@@ -89,7 +89,7 @@ class Param:
 
 class Member:
     __slots__ = ("name", "memid", "kind", "invkind", "type", "params", "flags", "helpcontext",
-                 "helpstring", "value", "vtoffset", "entry", "funckind", "callconv", "nopt")
+                 "helpstring", "value", "vtoffset", "entry", "funckind", "callconv", "nopt", "dllentry", "offset")
 
     def __init__(self, **kw):
         for k in self.__slots__:
@@ -150,6 +150,7 @@ class TypeInfo:
         self.helpcontext = 0
         self.helpstring = ""
         self.version = (0, 0)
+        self.dll = None         # a module: the DLL of its functions (their entries: Member.dllentry)
 
     @property
     def flag_names(self):
@@ -192,11 +193,14 @@ class TypeLib:
     def load(cls, path, index=1):
         with open(path, "rb") as f:
             data = f.read()
+        if data[:2] == b"MZ":
+            data = extract_typelib_resource(data, index)
         if data[:4] == b"MSFT":
             return cls(data, path)
-        if data[:2] == b"MZ":
-            return cls(extract_typelib_resource(data, index), path)
-        raise TypeLibError(f"{path}: not a type library (SLTG libraries are not supported)")
+        if data[:4] == b"SLTG":
+            from .sltg import SltgLib
+            return SltgLib(data, path)
+        raise TypeLibError(f"{path}: not a type library")
 
     # ---- low level -------------------------------------------------------------------
     def i32(self, o):
@@ -236,7 +240,7 @@ class TypeLib:
         base = self.seg(11)[0] + off
         vt = struct.unpack_from("<H", self.d, base)[0]
         p = base + 2
-        if vt in (0, 1):
+        if vt in (0, 1, 9, 13):           # Empty, Null, Nothing
             return None
         if vt == 8:                       # BSTR: length then chars
             n = struct.unpack_from("<i", self.d, p)[0]
@@ -333,6 +337,8 @@ class TypeLib:
         self.guid = self.guid_at(posguid)
         self.version = (version & 0xFFFF, version >> 16)
         self.lcid = lcid
+        self.syskind = varflags & 0xF           # SYS_WIN16 0, SYS_WIN32 1, SYS_MAC 2, SYS_WIN64 3
+        self.libflags = flags                   # LIBFLAG_FRESTRICTED 1, FCONTROL 2, FHIDDEN 4
         self.helpfile = self.string_at(helpfile)
         self.helpstring = self.string_at(helpstring)
         self.helpcontext = helpctx
@@ -369,6 +375,8 @@ class TypeLib:
             ti.impl.append((self.href_name(datatype1), 0))
         elif ti.kind == "alias":
             ti.alias = self.tdesc(datatype1)
+        elif ti.kind == "module" and datatype1 >= 0:
+            ti.dll = self.string_at(datatype1)   # (Wine: MSFT_ReadString of datatype1)
         if memoffset >= 0 and (cfuncs or cvars):
             self._members(ti, memoffset, cfuncs, cvars)
         return ti
@@ -397,13 +405,19 @@ class TypeLib:
                 dv = None
                 if has_def and pfl & PARAMFLAG_HASDEFAULT:
                     dv = self.value_at(self.i32(dbase + 4 * a))
-                params.append(Param(self.name_at(pname) or f"arg{a + 1}", self.tdesc(pt), pfl, dv))
+                ptd = self.tdesc(pt)
+                if ptd.vt in (9, 13):
+                    dv = None                     # an object's default is Nothing (HASDEFAULT stays in the flags)
+                params.append(Param(self.name_at(pname) or f"arg{a + 1}", ptd, pfl, dv))
             memid = self.i32(tbl + 4 * i)
             name = self.name_at(self.i32(tbl + 4 * (n + i)))
+            dllentry = None
+            if ti.kind == "module" and len(opt) > 2:     # the entry of the DLL: an ordinal, or a name
+                dllentry = f"#{opt[2] & 0xFFFF}" if fkccic & 0x2000 else (self.string_at(opt[2]) or None)
             ti.members.append(Member(
-                name=name, memid=memid, kind="func", invkind=INVKIND.get((fkccic >> 3) & 0xF, "func"),
+                name=name, memid=memid, kind="func", dllentry=dllentry, invkind=INVKIND.get((fkccic >> 3) & 0xF, "func"),
                 funckind=fkccic & 7, callconv=(fkccic >> 8) & 0xF, type=self.tdesc(dtype),
-                params=params, flags=fflags & 0xFFFF, vtoffset=vtoff,
+                params=params, flags=fflags & 0xFFFF, vtoffset=vtoff & ~1,  # bit 0: a flag (Wine)
                 nopt=noargs,                   # cParamsOpt: the last ones are optional Variants; -1: ParamArray
                 helpcontext=opt[0] if len(opt) > 0 else 0,
                 helpstring=self.string_at(opt[1]) if len(opt) > 1 else "",
@@ -424,6 +438,7 @@ class TypeLib:
                 const = varkind == 2
                 ti.members.append(Member(
                     name=name, memid=memid, kind="const" if const else "var", type=self.tdesc(dtype),
+                    offset=None if const else offsvalue,
                     flags=vflags & 0xFFFF, value=self.value_at(offsvalue) if const else None,
                     helpcontext=opt[0] if opt else 0,
                     helpstring=self.string_at(opt[1]) if len(opt) > 1 else ""))
@@ -433,20 +448,101 @@ class TypeLib:
         return f"TypeLib({self.name} {self.guid} v{self.version[0]}.{self.version[1]}, {len(self.types)} types)"
 
 
+def pe_resource(pe, rtype, index=None):
+    """the bytes of a resource of a PE image (.dll/.ocx/.exe/.olb): rtype a name ("TYPELIB") or a number,
+    index its id (None: the first); read from the resource directory itself, no other module needed"""
+    if pe[:2] != b"MZ":
+        return None
+    e = struct.unpack_from("<I", pe, 0x3C)[0]
+    if pe[e:e + 4] != b"PE\0\0":
+        return None
+    nsec, = struct.unpack_from("<H", pe, e + 6)
+    optsz, = struct.unpack_from("<H", pe, e + 20)
+    opt = e + 24
+    magic, = struct.unpack_from("<H", pe, opt)
+    ddir = opt + (96 if magic == 0x10B else 112)          # PE32 / PE32+
+    rva_res, = struct.unpack_from("<I", pe, ddir + 2 * 8)
+    secs = []
+    for i in range(nsec):
+        so = opt + optsz + 40 * i
+        vsize, va, rawsz, rawptr = struct.unpack_from("<IIII", pe, so + 8)
+        secs.append((va, max(vsize, rawsz), rawptr))
+
+    def off(rva):
+        for va, sz, raw in secs:
+            if va <= rva < va + sz:
+                return rva - va + raw
+        return None
+    base = off(rva_res) if rva_res else None
+    if base is None:
+        return None
+
+    def entries(d):
+        nn, ni = struct.unpack_from("<HH", pe, base + d + 12)
+        for k in range(nn + ni):
+            name, ptr = struct.unpack_from("<II", pe, base + d + 16 + 8 * k)
+            if name & 0x80000000:
+                so = base + (name & 0x7FFFFFFF)
+                ln, = struct.unpack_from("<H", pe, so)
+                key = pe[so + 2:so + 2 + 2 * ln].decode("utf-16-le", "replace").upper()
+            else:
+                key = name
+            yield key, ptr
+    want = rtype.upper() if isinstance(rtype, str) else rtype
+    for key, ptr in entries(0):
+        if key != want or not ptr & 0x80000000:
+            continue
+        ids = list(entries(ptr & 0x7FFFFFFF))
+        pick = [x for x in ids if x[0] == index] or (ids[:1] if index in (None, 1) else [])
+        for _, p2 in pick:
+            node = p2
+            while node & 0x80000000:                  # the language level
+                node = next(entries(node & 0x7FFFFFFF))[1]
+            rva, size = struct.unpack_from("<II", pe, base + node)
+            o = off(rva)
+            return pe[o:o + size] if o is not None else None
+    return None
+
+
+def pe_exports(pe):
+    """{ordinal: name} of the exported functions of a PE image (MSVBVM60.DLL: the export behind each function of
+    VBA, tools/rea/dump_typelibs.py)"""
+    if pe[:2] != b"MZ":
+        return {}
+    e = struct.unpack_from("<I", pe, 0x3C)[0]
+    if pe[e:e + 4] != b"PE\0\0":
+        return {}
+    nsec, = struct.unpack_from("<H", pe, e + 6)
+    optsz, = struct.unpack_from("<H", pe, e + 20)
+    opt = e + 24
+    magic, = struct.unpack_from("<H", pe, opt)
+    ddir = opt + (96 if magic == 0x10B else 112)
+    rva_exp, = struct.unpack_from("<I", pe, ddir)
+    secs = [struct.unpack_from("<IIII", pe, opt + optsz + 40 * i + 8) for i in range(nsec)]
+
+    def off(rva):
+        for vsize, va, rawsz, raw in secs:
+            if va <= rva < va + max(vsize, rawsz):
+                return rva - va + raw
+        return None
+    o = off(rva_exp) if rva_exp else None
+    if o is None:
+        return {}
+    base, nfun, nnames, afun, anames, aords = struct.unpack_from("<IIIIII", pe, o + 16)
+    out = {}
+    no, oo = off(anames), off(aords)
+    for i in range(nnames):
+        name_rva, = struct.unpack_from("<I", pe, no + 4 * i)
+        idx, = struct.unpack_from("<H", pe, oo + 2 * i)
+        so = off(name_rva)
+        end = pe.index(b"\0", so)
+        out[base + idx] = pe[so:end].decode("ascii", "replace")
+    return out
+
+
 def extract_typelib_resource(pe_bytes, index=1):
     """Return the raw TYPELIB resource of a PE image (.dll/.ocx/.exe)."""
-    try:
-        import pefile
-    except ImportError:            # pragma: no cover
-        raise TypeLibError("reading a TYPELIB resource needs the 'pefile' module")
-    pe = pefile.PE(data=pe_bytes, fast_load=True)
-    pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_RESOURCE"]])
-    for t in getattr(pe, "DIRECTORY_ENTRY_RESOURCE", []).entries if hasattr(pe, "DIRECTORY_ENTRY_RESOURCE") else []:
-        if t.name is not None and str(t.name).upper() == "TYPELIB":
-            for e in t.directory.entries:
-                if e.id == index or (index is None):
-                    leaf = e.directory.entries[0].data.struct
-                    return pe.get_data(leaf.OffsetToData, leaf.Size)
-            leaf = t.directory.entries[0].directory.entries[0].data.struct
-            return pe.get_data(leaf.OffsetToData, leaf.Size)
-    raise TypeLibError("no TYPELIB resource")
+    r = pe_resource(pe_bytes, "TYPELIB", index)
+    if r is None:
+        raise TypeLibError("no TYPELIB resource")
+    return r

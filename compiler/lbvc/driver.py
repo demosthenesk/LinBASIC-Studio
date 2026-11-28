@@ -282,6 +282,7 @@ TYPELIB_GUIDS = {
     '{ef53050b-882e-4776-b643-eda472e8e3f2}': 'adodb',    # ADO 2.7
     '{2a75196c-d9eb-4129-b803-931327f72d5c}': 'adodb',    # ADO 2.8
     '{b691e011-1797-432e-907a-4d8c69339129}': 'adodb',    # ADO 6.0
+    '{00000300-0000-0010-8000-00aa006d2ea4}': 'adodb',    # ADOR: the Recordset library of ADO (msador15.dll)
     '{56bf9020-7a2f-11d0-9482-00a0c91110ed}': 'msbind',   # Microsoft Data Binding Collection
     '{6b263850-900b-11d0-9484-00a0c91110ed}': 'stdformat',   # Microsoft Data Formatting Object Library
     '{420b2830-e718-11cf-893d-00a0c9054228}': 'scripting',   # Microsoft Scripting Runtime (its constants)
@@ -295,20 +296,50 @@ TYPELIB_GUIDS = {
 
 class TypeLibs(set):
     """the type libraries of a project; .order: as the project lists them (Recordset of DAO or of ADO:
-    the one listed first, as VB6 resolves it)"""
+    the one listed first, as VB6 resolves it); .ext: the documents of the other libraries it references
+    (reflibs.py, Phase 15.1); .missing: the descriptions of those not found (VB6's MISSING:)"""
     order = ()
+    ext = ()
+    missing = ()
 
 
 def project_typelibs(pr):
     out = TypeLibs()
-    order = []
+    order, ext, missing = [], [], []
+    from .reflibs import known_libs, load_reference
+    known = known_libs()
+    vbp = os.path.abspath(pr.path) if getattr(pr, 'path', None) else None
+    real = os.environ.get('LBVC_PROJECT_VBP')    # a run of the IDE compiles a copy: the project's own .vbp
+    if vbp and real and os.path.basename(real).lower() == os.path.basename(vbp).lower():
+        vbp = real
+    pdir = os.path.dirname(vbp) if vbp else None
     for r in pr.references():
+        if r.kind != 'G':
+            continue
         lib = TYPELIB_GUIDS.get(r.guid.lower())
         if lib:
             out.add(lib)
             if lib not in order:
                 order.append(lib)
+            continue
+        if r.guid.upper() in known:             # VBA, VB, stdole, the controls ...: data/vb6/typelibs has it
+            continue
+        doc = load_reference(r, pdir, vbp)
+        if doc is None:
+            missing.append(r.description or r.path or r.guid)
+        elif all(d['guid'] != doc['guid'] for d in ext):
+            ext.append(doc)
+    from types import SimpleNamespace
+    for o in pr.objects():                      # Object={GUID}#7.0#0; MSCAL.OCX: its type library, as VB6 has it
+        if not o.guid or o.guid.upper() in known or TYPELIB_GUIDS.get(o.guid.lower()):
+            continue
+        ref = SimpleNamespace(kind='G', guid=o.guid, version=o.version, lcid=o.lcid, path=o.file, description=o.file)
+        doc = load_reference(ref, pdir, vbp)
+        if doc is not None and all(d['guid'] != doc['guid'] for d in ext):
+            ext.append(doc)
     out.order = tuple(order)
+    out.ext = tuple(ext)
+    out.missing = tuple(missing)
     return out
 
 
@@ -343,6 +374,31 @@ def project_order(pr):
         return PCODE
     mode = 'noopt' if (pr.get('OptimizationType', '0') or '0').strip() == '2' else 'fast'
     return (mode, flag('OverflowCheck'), flag('BoundsCheck'), flag('FlPointCheck'), flag('UnroundedFP'))
+
+
+def tlb_modules(docs, modules, encoding, file):
+    """the hidden modules of the records and of the DLL entries of the referenced type libraries (tlbdecl.py)"""
+    from .tlbdecl import sources
+    texts = []
+    for _, ast in modules:
+        try:
+            texts.append(open(ast.file, 'rb').read().decode(encoding, 'replace'))
+        except (OSError, AttributeError, TypeError):
+            pass
+    out = []
+    for name, text, wides in sources(docs, texts, [m for m, _ in modules]):
+        ast = parse_module(text, file, name)
+        ast.is_class = ast.is_form = ast.is_uctl = False
+        ast.vb_attrs, ast.form_root, ast.multiuse = {'vb_name': name.lower()}, None, True
+        ast.form_dir, ast.form_enc = os.path.dirname(os.path.abspath(file)), encoding
+        ast.tlb_module = True
+        for it in ast.items:
+            w = wides.get(getattr(it, 'name', '').lower()) if getattr(it, 'kind', None) == 'proc' else None
+            for p in (it.params if w else ()):
+                if p.name.lower() in w:
+                    p.wide = True               # [in] LPWSTR: the String as it is (Unicode)
+        out.append((name, ast))
+    return out
 
 
 def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, _done=None, order=None, ide=False):
@@ -465,6 +521,10 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
         for p in inputs:
             modules.append(load_module(p, encoding))
         name = os.path.splitext(os.path.basename(inputs[0]))[0]
+    from .symbols import set_ext_libs
+    set_ext_libs(getattr(typelibs, 'ext', ()))    # the other type libraries it references (Phase 15.1)
+    if getattr(typelibs, 'ext', ()):              # their records and modules of DLL entries: Types and Declares
+        modules.extend(tlb_modules(typelibs.ext, modules, encoding, inputs[0]))
     comp = Compiler(modules, name, startup, app, debug=debug and not component, component=component,
                     components=comps)
     comp.ptype = ptype if len(inputs) == 1 and inputs[0].lower().endswith('.vbp') else 'exe'
@@ -597,11 +657,14 @@ def runtime_files(csrc, rt, target, exe=None):
             files = [(os.path.join(kit, 'dll', n + '.dll'), n + '.dll')
                      for n in ['vbrt'] + (['vbdb'] if db else []) + (['vbforms'] if forms else [])]
         return files + windows_dll_list(kit, target, forms)
+    files = []
     if forms and exe and os.path.exists(exe):
         with open(exe, 'rb') as f:
             if b'libvbforms.so' in f.read():
-                return [(os.path.join(rt, 'forms', 'libvbforms.so'), 'libvbforms.so')]
-    return []
+                files.append((os.path.join(rt, 'forms', 'libvbforms.so'), 'libvbforms.so'))
+    if uses_com(csrc) and comhost_exe(rt):      # COM: the host in Wine (15.6)
+        files.append((comhost_exe(rt), 'lbcomhost.exe'))
+    return files
 
 
 def write_units(csrc, td):
@@ -620,6 +683,25 @@ def write_units(csrc, td):
 
 def uses_forms(csrc):
     return '/* lbvc:forms */' in csrc or any('/* lbvc:forms */' in u for _, u in getattr(csrc, 'units', ()))
+
+
+def uses_com(csrc):
+    """objects of COM (CreateObject of a class the runtime has not, New Lib.Class, GetObject): on Linux through
+    lbcomhost.exe in Wine (runtime/comhost.c, Phase 15.6)"""
+    return '/* lbvc:com */' in csrc or any('/* lbvc:com */' in u for _, u in getattr(csrc, 'units', ()))
+
+
+def comhost_exe(rt):
+    """lbcomhost.exe, the COM host of the programs on Linux (32-bit: it reaches the classes of 32 and, in a prefix of
+    win64, the system's ones too): runtime/lbcomhost.exe (the AppImage), else runtime/win32/ (build-win.sh)"""
+    for p in (os.path.join(rt, 'lbcomhost.exe'), os.path.join(rt, 'win32', 'lbcomhost.exe')):
+        if os.path.exists(p):
+            return p
+    return None
+
+
+COM_WARNING = ("the program uses objects of COM: on Linux they run in Wine (lbcomhost.exe goes next to the "
+               "program; Tools > Options: which Wine and prefix, or a file <program>.wine next to it)")
 
 
 def use_tcc(target):
@@ -810,6 +892,15 @@ def build_exe(csrc, out, rt, cc=None, optimize=True, debug_build=False, target='
         if r.returncode != 0:
             sys.stderr.write(r.stderr)
             raise SystemExit("lbvc: C compiler failed (this is a bug in lbvc)")
+    if uses_com(csrc):                          # COM: the host in Wine goes next to the program (15.6)
+        host = comhost_exe(rt)
+        if host:
+            dest = os.path.dirname(os.path.abspath(out))
+            if os.path.abspath(host) != os.path.join(dest, 'lbcomhost.exe'):
+                shutil.copyfile(host, os.path.join(dest, 'lbcomhost.exe'))
+        else:
+            sys.stderr.write("lbvc: warning: lbcomhost.exe not found (runtime/build-win.sh win32): the objects of COM "
+                             "of the program will not be created\n")
 
 
 def main(argv=None):
@@ -867,6 +958,8 @@ def main(argv=None):
         csrc, name = compile_project(a.inputs, a.codepage, a.debug, order=order, ide=a.ide)
         for w in WARNINGS:
             sys.stderr.write(w + '\n')
+        if a.target == 'linux' and uses_com(csrc):
+            sys.stderr.write(f"{name}:0:0: warning: {COM_WARNING}\n")
     except VBError as e:
         sys.stderr.write(str(e) + '\n')
         return 1

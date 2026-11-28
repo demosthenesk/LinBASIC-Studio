@@ -975,7 +975,6 @@ static const struct { const char *progid; const vb_class *cls; } progids[] = {
 };
 vbobj vb_createobject(vbs progid, vbvar server)
 {
-    (void)server;
     char *p = vb_stoutf8(progid);
     char low[256]; int k = 0;
     for (; p[k] && k < 255; k++) low[k] = (char)tolower((unsigned char)p[k]);
@@ -990,6 +989,8 @@ vbobj vb_createobject(vbs progid, vbvar server)
     }
     int found;
     vbobj o = vb_component_create(low, &found);  /* a component compiled into the program */
+    if (found || vb_errpend) return o;
+    o = vb_com_create(p, server, &found);       /* a class of COM (com.c, Windows; Phase 15.2) */
     if (found || vb_errpend) return o;
     vb_raise(429);                              /* ActiveX component can't create object */
     return 0;

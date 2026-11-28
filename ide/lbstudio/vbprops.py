@@ -663,6 +663,7 @@ FRAMES = {0: (0, 0, 0, 0), 1: (3, 25, 3, 3), 2: (8, 30, 8, 8), 3: (3, 25, 3, 3),
 
 # the user controls of the project (designer.set_user_controls): lower name -> their properties
 DYNAMIC = {}
+AX_PROPS = {}                                   # the controls of COM (ocxlib.register: their type libraries)
 _UC_KIND = {"boolean": "bool", "string": "string", "long": "num", "integer": "num", "byte": "num", "single": "num",
             "double": "num", "currency": "num", "ole_color": "color", "stdole.ole_color": "color"}
 
@@ -743,7 +744,8 @@ def _uc_default(expr, consts, kind):
 def props_of(type_name):
     """the properties of a class in the order of the Alphabetic tab: (Name) first"""
     seen, out = set(), []
-    for p in CLASSES.get(type_name, DYNAMIC.get((type_name or "").lower(), [NAME])):
+    low = (type_name or "").lower()
+    for p in CLASSES.get(type_name, DYNAMIC.get(low, AX_PROPS.get(low, [NAME]))):
         if p.name.lower() in seen:
             continue
         seen.add(p.name.lower())
@@ -1867,3 +1869,63 @@ def clear_raw(c):
                 q.raw = None
     for ch in c.children:
         clear_raw(ch)
+
+
+# ---------------------------------------------------------------- the properties of a control of COM (Phase 15.4)
+_AX_KIND = {"string": "string", "boolean": "bool", "integer": "int", "long": "int", "byte": "int",
+            "single": "single", "double": "single", "currency": "single", "date": "string", "variant": "string",
+            "ole_color": "color", "stdole.ole_color": "color"}
+_AX_SKIP = {"left", "top", "width", "height", "visible", "tabindex", "tabstop", "tag", "tooltiptext", "name",
+            "index", "parent", "container", "object", "hwnd", "helpcontextid", "whatsthishelpid", "dragmode",
+            "dragicon", "causesvalidation", "_extentx", "_extenty", "_version"}
+
+
+def ax_props(doc, cls):
+    """the Extender's properties and those of the default interface of the class that can be read and written
+    (a property get with a let or set, not hidden), as the Properties window of VB6 lists a control of an .ocx"""
+    types = {t["name"].lower(): t for t in doc.get("types", [])}
+    co = types.get(cls.lower())
+    out = list(_OCX_EXT)
+    if co is None:
+        return out
+    dflt = next((i["name"] for i in co.get("implements", []) if i.get("default") and not i.get("source")), None)
+    it = types.get((dflt or "").split(".")[-1].lower())
+    if it is None:
+        return out
+    gets, puts = {}, set()
+    for m in it.get("members", []):
+        fl = set(m.get("flags", []))
+        if fl & {"hidden", "restricted", "nonbrowsable"} or m["name"].lower() in _AX_SKIP:
+            continue
+        if m["kind"] == "var":                  # a property of a dispinterface
+            gets[m["name"].lower()] = (m["name"], m.get("type"))
+            puts.add(m["name"].lower())
+        elif m["kind"] == "func":
+            ins = [p for p in m.get("params", []) if not set(p.get("flags", [])) & {"retval", "lcid"}]
+            rv = [p for p in m.get("params", []) if "retval" in p.get("flags", [])]
+            if m.get("invoke") == "get" and not ins:
+                gets[m["name"].lower()] = (m["name"], rv[0]["type"] if rv and m.get("returns") == "HRESULT"
+                                           else m.get("returns"))
+            elif m.get("invoke") in ("let", "set") and len(ins) == 1:
+                puts.add(m["name"].lower())
+    have = {p.name.lower() for p in out}
+    for low, (name, ty) in sorted(gets.items()):
+        if low not in puts or low in have:
+            continue
+        t = (ty or "Variant").split("(")[0].strip()
+        tl = t.lower()
+        base = tl.split(".")[-1]
+        if base in ("stdfont", "font", "ifontdisp"):
+            out.append(P(name, "font", None, category="Font"))
+        elif base in ("stdpicture", "picture", "ipicturedisp"):
+            out.append(_pic(name, "Misc"))
+        elif base in types and types[base]["kind"] == "enum":
+            key = f"ax:{doc['library']}.{types[base]['name']}"
+            ENUMS[key] = [(c.get("value"), c["name"]) for c in types[base].get("members", [])
+                          if c.get("kind") == "const" and isinstance(c.get("value"), int)]
+            out.append(P(name, "enum", None, key, "Misc"))
+        elif base in types and types[base]["kind"] == "alias" and (types[base].get("alias") or "").lower() in _AX_KIND:
+            out.append(P(name, _AX_KIND[types[base]["alias"].lower()], None, category="Misc"))
+        elif tl in _AX_KIND or base in _AX_KIND:
+            out.append(P(name, _AX_KIND.get(tl, _AX_KIND.get(base)), None, category="Misc"))
+    return out

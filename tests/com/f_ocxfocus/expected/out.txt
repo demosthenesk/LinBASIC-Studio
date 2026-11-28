@@ -1,0 +1,22 @@
+t1+
+start Text1
+t1-
+cal+
+tab1 Calendar1
+right Calendar1 2026-11-29
+cal-
+t2+
+tab2 Text2
+t2-
+cal+
+stab Calendar1
+cal-
+t1+
+set1 Text1
+t1-
+cal+
+setcal Calendar1
+cal-
+t2+
+set2 Text2
+

@@ -95,6 +95,58 @@ class Sym:
 
 _VBA_CONSTS = None
 
+# the documents of the other type libraries the project references (reflibs.py, Phase 15.1); driver.py sets them
+EXT_DOCS = ()
+
+
+def set_ext_libs(docs):
+    global EXT_DOCS, _LIB_ENUMS, _PARAMS
+    EXT_DOCS = tuple(docs or ())
+    _LIB_ENUMS = _PARAMS = None
+
+
+def const_entry(v, ty):
+    """(value, VB type) of a constant of a type library, or None"""
+    if isinstance(v, str):
+        return (v, 'String')
+    if isinstance(v, bool):
+        return (-1 if v else 0, 'Boolean')
+    if isinstance(v, float):
+        return (v, 'Double')
+    if v is not None:
+        return (v, 'Integer' if ty == 'Integer' else 'Long')
+    return None
+
+
+def ext_constants():
+    """name (lower) -> (value, type): the constants of the Enums and modules of the referenced libraries"""
+    out = {}
+    for doc in EXT_DOCS:
+        for t in doc.get('types', []):
+            if t['kind'] not in ('enum', 'module'):
+                continue
+            for m in t.get('members', []):
+                if m['kind'] != 'const':
+                    continue
+                e = const_entry(m.get('value'), m.get('type', 'Long'))
+                if e is not None:
+                    out.setdefault(m['name'].lower(), e)
+    return out
+
+
+def ext_type(name):
+    """(document, type) of a name of a referenced library: 'Shell32.Folder' or 'Folder' (the first library that
+    has it, in the order of the references), or (None, None)"""
+    low = name.lower()
+    lib, _, short = low.rpartition('.')
+    for doc in EXT_DOCS:
+        if lib and lib != doc['library'].lower():
+            continue
+        for t in doc.get('types', []):
+            if t['name'].lower() == short:
+                return doc, t
+    return None, None
+
 
 def vba_constants():
     """name (lower) -> (value, type) for every constant of the VBA, VBRUN and MSComDlg libraries"""
@@ -160,6 +212,11 @@ def lib_const_names(lib):
         for t in json.load(open(p, encoding='utf-8'))['types']:
             if t['kind'] in ('enum', 'module'):
                 out |= {m['name'].lower() for m in t.get('members', []) if m['kind'] == 'const'}
+    for doc in EXT_DOCS:
+        if doc['library'].lower() == lib.lower():
+            for t in doc.get('types', []):
+                if t['kind'] in ('enum', 'module'):
+                    out |= {m['name'].lower() for m in t.get('members', []) if m['kind'] == 'const'}
     return out
 
 
@@ -184,6 +241,11 @@ def lib_enums():
             if t['kind'] == 'enum' and not t['name'].startswith('_'):
                 out.add(t['name'].lower())
                 out.add(f"{lib.lower()}.{t['name'].lower()}")
+    for doc in EXT_DOCS:                        # and those of the other libraries the project references
+        for t in doc.get('types', []):
+            if t['kind'] == 'enum' and not t['name'].startswith('_'):
+                out.add(t['name'].lower())
+                out.add(f"{doc['library'].lower()}.{t['name'].lower()}")
     _LIB_ENUMS = out
     return out
 
@@ -320,13 +382,16 @@ def member_params():
     here = os.path.dirname(os.path.abspath(__file__))
     base = os.path.join(here, '..', '..', 'data', 'vb6', 'typelibs')
     out = {}
+    docs = []
     for fn in sorted(os.listdir(base)) if os.path.isdir(base) else []:
         if not fn.endswith('.json') or fn == 'index.json':
             continue
         try:
-            types = json.load(open(os.path.join(base, fn), encoding='utf-8')).get('types', [])
+            docs.append(json.load(open(os.path.join(base, fn), encoding='utf-8')).get('types', []))
         except (OSError, ValueError):
             continue
+    docs += [d.get('types', []) for d in EXT_DOCS]
+    for types in docs:
         for t in types:
             if t.get('kind') not in ('dispatch', 'interface'):
                 continue

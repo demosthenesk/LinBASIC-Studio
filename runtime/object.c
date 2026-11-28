@@ -6,7 +6,6 @@
 #include <strings.h>
 
 extern vb_i32 vb_errpend;
-struct vb_sink { vbobj listener; vbobj *field; const vb_fn *handlers; vb_sink *next; };
 
 /* ---------------------------------------------------------------- lifetime */
 vbobj vb_onew(const vb_class *c)
@@ -123,13 +122,14 @@ void *vb_ofields(vbobj o, void *dummy)
     return vb_oid(o);
 }
 
+/* TypeOf Nothing Is ...: error 91, whatever the type (VB6, oracle DEV-15/c_typeof) */
 vb_bool vb_typeof_name(vbobj o, const char *name)
 {
     o = vb_oid(o);
-    if (!o) return 0;
+    if (!o) { vb_raise(91); return 0; }
     if (!strcmp(name, "form")) return o->cls->form ? -1 : 0;
     if (!strcmp(name, "mdiform")) return o->cls->form && ((const vbf_formdef *)o->cls->form)->mdi ? -1 : 0;
-    if (!strcmp(name, "control")) return !o->cls->form && o->cls->fallback && strcmp(o->cls->name, "Object") && strcmp(o->cls->name, "StdFont") ? -1 : 0;
+    if (!strcmp(name, "control")) return !o->cls->form && o->cls->fallback && !vb_is_com(o) && strcmp(o->cls->name, "Object") && strcmp(o->cls->name, "StdFont") ? -1 : 0;
     if (!strcmp(name, "picture")) name = "stdpicture";
     if (!strcmp(name, "font")) name = "stdfont";
     return strcasecmp(o->cls->name, name) == 0 ? -1 : 0;
@@ -137,7 +137,7 @@ vb_bool vb_typeof_name(vbobj o, const char *name)
 vb_bool vb_typeof(vbobj o, const vb_class *c)
 {
     o = vb_oid(o);
-    if (!o) return 0;
+    if (!o) { vb_raise(91); return 0; }
     if (!c || vb_implements(o->cls, c)) return -1;
     vbobj in = vb_obj_inner ? vb_obj_inner(o) : 0;
     return in && vb_implements(in->cls, c) ? -1 : 0;
@@ -167,6 +167,8 @@ void vb_wev_set(vbobj listener, vbobj *field, vbobj src, const vb_fn *handlers)
             *pp = k;
         }
     }
+    if (old && old != src && vb_is_com(old)) vb_com_wev(old);   /* an object of COM: its connection point */
+    if (src && vb_is_com(src)) vb_com_wev(src);
     vb_orelease(old);                           /* last: may run Class_Terminate */
 }
 
@@ -268,6 +270,23 @@ vbvar vb_late(vbvar target, const char *name, vb_i32 kind, vb_i32 argc, vbvar *a
     if (target.vt == VT_RECORD) return vb_rec_member(target, name, kind, argc, argv);   /* v.Qty: a Type */
     if (target.vt != VT_DISPATCH) { vb_raise(424); return vb_v_empty(); }
     return vb_late_o(target.u.o, name, kind, argc, argv);
+}
+
+vbvar vb_late_on(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, vb_i32 nnamed, const char *const *names)
+{
+    if (vb_errpend) return vb_v_empty();
+    o = vb_oid(o);
+    if (!o) { vb_raise(91); return vb_v_empty(); }
+    if (vb_is_com(o)) return vb_com_named(o, name, kind, argc, argv, nnamed, names);
+    (void)names;
+    vb_raise(446);                              /* Object doesn't support named arguments */
+    return vb_v_empty();
+}
+vbvar vb_late_n(vbvar target, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, vb_i32 nnamed, const char *const *names)
+{
+    if (vb_errpend) return vb_v_empty();
+    if (target.vt != VT_DISPATCH) { vb_raise(424); return vb_v_empty(); }
+    return vb_late_on(target.u.o, name, kind, argc, argv, nnamed, names);
 }
 
 /* For Each over an object (a Collection) */

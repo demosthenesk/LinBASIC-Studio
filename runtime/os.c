@@ -410,6 +410,23 @@ void *vbos_dlsym(void *h, const char *name)
 #endif
 }
 
+/* Command$ of Windows: the command line after the name of the program and the blanks after it, as it is (its
+   quotes, its blanks at the end: "prog a b > f" gives "a b "), UTF-8; 0 elsewhere (the arguments then) */
+int vbos_command_line(char *out, int cap)
+{
+#ifdef _WIN32
+    const WCHAR *c = GetCommandLineW();
+    if (!c) return 0;
+    if (*c == L'"') { c++; while (*c && *c != L'"') c++; if (*c) c++; }
+    else while (*c && *c != L' ' && *c != L'\t') c++;
+    while (*c == L' ' || *c == L'\t') c++;
+    return WideCharToMultiByte(CP_UTF8, 0, c, -1, out, cap, 0, 0) > 0;
+#else
+    (void)out; (void)cap;
+    return 0;
+#endif
+}
+
 /* Windows: the code page and the locale of the user; the console shows UTF-8 */
 int vbos_ansi_codepage(void)
 {

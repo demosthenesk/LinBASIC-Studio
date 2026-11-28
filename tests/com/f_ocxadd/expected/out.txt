@@ -1,0 +1,14 @@
+Placed True True True 2000 1500
+Added Calendar cal2 False True True Calendar
+Direct 2026
+DirectErr 0
+Size 4320 2880 0 0
+Moved 2200 2400 False 1999 3
+Script ScriptControl ScriptControl 4
+DirectEvalErr 438
+DirectLangErr 438
+ObjLang []
+ObjEval 6
+Bad 711
+Removed 0 3
+end

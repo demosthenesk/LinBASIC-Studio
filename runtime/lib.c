@@ -792,7 +792,7 @@ vb_i32 vb_qbcolor(vb_i32 c)
     return t[c];
 }
 void (*vb_doevents_hook)(void);
-void vb_doevents(void) { fflush(stdout); if (vb_doevents_hook) vb_doevents_hook(); }
+void vb_doevents(void) { fflush(stdout); if (vb_doevents_hook) vb_doevents_hook(); vb_comhost_poll(); }
 
 /* ---------------------------------------------------------------- Like
  * ? one character, * any characters, # a digit, [list] [!list] with ranges a-z;

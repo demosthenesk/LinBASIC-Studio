@@ -591,6 +591,18 @@ void vb_err_unstash(void *p)
     free(e);
 }
 void vb_err_clear_pending(void) { vb_errpend = 0; }
+/* the pending error as COM gives it back (com.c: an error under a wrapper of the program): number, Source (the
+ * project, as vb_err_take gives it) and Description; temporaries */
+void vb_err_pending_parts(vb_i32 *num, vbs *src, vbs *desc)
+{
+    *num = pend_num;
+    vbs d = { 0, 0, 0 }, s = { 0, 0, 0 };
+    if (pend_has_desc && pend_desc.len) vb_sset(&d, pend_desc); else vb_set_error_text(&d, pend_num);
+    if (pend_has_desc && pend_src.len) vb_sset(&s, pend_src);
+    else if (vb_project_title) { vb_i32 m = vb_mark(); vb_sset(&s, vb_sfromutf8(vb_project_title)); vb_release(m); }
+    *desc = vb_scopy(d); *src = vb_scopy(s);
+    vb_sfree(&d); vb_sfree(&s);
+}
 const char *vb_err_text_pending(void)
 {
     if (!vb_errpend) return "";
@@ -1027,6 +1039,7 @@ const char *vb_argv0(void) { return g_argc > 0 ? g_argv[0] : "program"; }
 vbs vb_command(void)
 {
     char buf[4096]; size_t k = 0; buf[0] = 0;
+    if (vbos_command_line(buf, (int)sizeof buf)) return vb_sfromutf8(buf);
     for (int i = 1; i < g_argc && k < sizeof buf - 2; i++) {
         if (i > 1) buf[k++] = ' ';
         size_t n = strlen(g_argv[i]); if (k + n >= sizeof buf - 1) n = sizeof buf - 1 - k;

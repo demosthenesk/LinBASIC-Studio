@@ -1,0 +1,9 @@
+new           IXMLDOMDocument3            True          1
+typed         r              1            5             IXMLDOMElement
+auto          False         IXMLDOMDocument3            True
+get1          IXMLDOMDocument3
+get2           429          ActiveX component can't create object
+get3           432          File name or class name not found during Automation operation
+sax           loc;sd;<a x=1 y=2;<b;c:hi;/b;<c;/c;/a;ed;
+saxerr        True          fatal 80004005 line 1;
+stop           5000         stopped at b  loc;sd;<a;<b;

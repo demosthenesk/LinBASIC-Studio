@@ -7,7 +7,8 @@ packages carry, the following software of other authors, each under its own lice
 texts are in this folder; GPL-3.0 is `LICENSE`.
 
 No Microsoft file is part of LinBASIC Studio: not VB6, not its runtime, not MSDN, not the `.mdb`
-samples. The IDE opens the user's own MSDN help when the user owns it.
+samples, not the type libraries or `.ocx` files of COM (the IDE and the programs use the user's own:
+the registry of Windows or of Wine, `atl.dll`, `ole32.dll`, `oleaut32.dll` of the system). The IDE opens the user's own MSDN help when the user owns it.
 
 ## In the source and in every package
 
@@ -65,6 +66,11 @@ terms of your choice, open or closed source; only a changed runtime must be give
   LinBASIC Studio's own code (`runtime/db/jet*.c`, part of the runtime);
 * Windows: the DLLs of the mingw-w64 C++ runtime that Qt needs (GCC Runtime Library Exception,
   winpthreads MIT);
+* objects of COM on Linux: `lbcomhost.exe` next to the program, LinBASIC Studio's own program (runtime,
+  GPL-3.0 with the Runtime Library Exception), built with mingw-w64 (its C runtime: public domain / ZPL;
+  libgcc: GCC Runtime Library Exception). It runs in the user's own Wine (LGPL), which is not part of
+  the program or of LinBASIC Studio. The type libraries, `.ocx` files and COM servers a program uses are
+  the user's: none is given with LinBASIC Studio;
 * the portable package for Linux (`lbvc --package`, Package and Deployment Wizard): Qt 6 and the
   libraries it needs in `lib/` and `plugins/` (Qt LGPL-3.0, ICU Unicode license, the xcb / xkbcommon
   libraries MIT/X11, double-conversion and pcre2 BSD, md4c MIT, libb2 CC0); an AppImage also the

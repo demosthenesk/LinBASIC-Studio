@@ -231,3 +231,111 @@ def is_invisible(cls):
 def is_container(cls):
     lc = control_of(cls)
     return bool(lc and lc[1].container)
+
+
+# ---------------------------------------------------------------- the .ocx of COM (Phase 15.4)
+# A library the forms runtime does not have: found by its type library (the registry, the Wine prefix, the folder of
+# the project, the folders of Tools > Options / of the project: compiler/lbvc/reflibs.py); its controls are the
+# coclasses of the type library marked as controls. VB6 names them Lib.Class, or LibCtl.Class when the library is
+# not only of controls (no LIBFLAG_FCONTROL: MSScriptControlCtl, WMPLibCtl, SHDocVwCtl). On Windows the program has
+# the control itself (com.c, AtlAxWin); the designer shows a box with its name.
+import os
+from types import SimpleNamespace
+
+EXT = {}                                        # GUID (upper) -> OcxLib, or None (not found)
+EXT_DOCS = {}                                   # key of an OcxLib of COM -> its type library document
+SEARCH = {"vbp": None, "folders": None}
+
+
+def set_search(vbp, folders=None):
+    """where the type libraries of a project are looked for (its .vbp, the folders of Tools > Options)"""
+    SEARCH["vbp"], SEARCH["folders"] = vbp, folders
+
+
+def parse_object_line(value):
+    """'{GUID}#7.0#0; MSCAL.OCX' (.vbp) or the .frm line -> (guid, version, lcid, file), or None"""
+    import re
+    m = re.search(r"(\{[0-9A-Fa-f-]{36}\})#([^#\"]*)#([^;\"]*)\"?\s*;\s*\"?([^\"]*)", value or "")
+    if not m:
+        return None
+    return m.group(1).upper(), m.group(2).strip(), m.group(3).strip() or "0", m.group(4).strip()
+
+
+def is_ext(cls_or_lib):
+    """a control (Lib.Class) or a library (OcxLib) of COM, not one of the forms runtime"""
+    if isinstance(cls_or_lib, OcxLib):
+        return cls_or_lib.key in EXT_DOCS
+    lc = control_of(cls_or_lib)
+    return bool(lc and lc[0].key in EXT_DOCS)
+
+
+def lib_from_doc(doc, file, version=None):
+    """the OcxLib of a type library document (reflibs.lib_doc): its controls, the name VB6 gives them"""
+    key = doc["library"] if doc.get("libflags", 2) & 2 else doc["library"] + "Ctl"
+    controls = []
+    for t in doc.get("types", []):
+        fl = t.get("flags", [])
+        if t.get("kind") == "coclass" and "control" in fl and "hidden" not in fl and "restricted" not in fl:
+            oc = OcxControl(t["name"], t["name"], 2400, 1800, version=None)
+            oc.clsid = (t.get("guid") or "").upper()
+            controls.append(oc)
+    if not controls:
+        return None
+    title = doc.get("helpstring") or doc.get("description") or doc["library"]
+    lib = OcxLib(key, doc["guid"].upper(), version or doc.get("version", "1.0"), file, title, controls)
+    return lib
+
+
+def register(lib, doc):
+    """an OcxLib of COM among the libraries the IDE knows (Components, Toolbox, the designer, Properties)"""
+    if lib.key.lower() in LIB_BY_KEY:
+        return LIB_BY_KEY[lib.key.lower()]
+    LIBS.append(lib)
+    LIB_BY_KEY[lib.key.lower()] = lib
+    LIB_BY_GUID[lib.guid.upper()] = lib
+    for c in lib.controls:
+        CONTROL[f"{lib.key}.{c.cls}"] = (lib, c)
+        CONTROL_LOW[f"{lib.key}.{c.cls}".lower()] = (lib, c)
+    EXT_DOCS[lib.key] = doc
+    try:
+        from . import vbprops
+        for c in lib.controls:
+            vbprops.AX_PROPS[c.cls.lower()] = vbprops.ax_props(doc, c.cls)
+    except Exception:                           # noqa: BLE001 - the Properties window then shows (Name) only
+        import traceback
+        if os.environ.get("LBSTUDIO_DEBUG"):
+            traceback.print_exc()
+    return lib
+
+
+def ext_lib(guid, version="", lcid="0", file="", path=None):
+    """the OcxLib of an .ocx of COM by its Object= line (or a file chosen with Browse: path), or None"""
+    key = (guid or "").upper()
+    if key in LIB_BY_GUID and LIB_BY_GUID[key].key not in EXT_DOCS:
+        return LIB_BY_GUID[key]                 # one of the forms runtime
+    if key in EXT and path is None:
+        return EXT[key]
+    lib = None
+    try:
+        from lbvc.reflibs import load_reference
+        vbp = SEARCH["vbp"]
+        ref = SimpleNamespace(kind="G", guid=key, version=version, lcid=lcid or "0", path=path or file,
+                              description=file)
+        doc = load_reference(ref, os.path.dirname(vbp) if vbp else None, vbp, SEARCH["folders"])
+        if doc is not None:
+            lib = lib_from_doc(doc, file or os.path.basename(path or ""), version or None)
+            if lib is not None:
+                lib = register(lib, doc)
+    except Exception:                           # noqa: BLE001 - not a type library we can read: a box, as before
+        lib = None
+    EXT[key] = lib
+    return lib
+
+
+def ext_of_object_line(value):
+    """lib_of_object_line, and an .ocx of COM when the forms runtime does not have it"""
+    lib = lib_of_object_line(value)
+    if lib is not None:
+        return lib
+    p = parse_object_line(value)
+    return ext_lib(*p) if p else None

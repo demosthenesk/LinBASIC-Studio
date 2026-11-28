@@ -1,0 +1,11 @@
+Empty 3 [] [] False E31004 2 2 0 0 0 0 E394 [] 0 False
+BadFile 31039 Unable to access source document | 3 [] [] False E31004
+Embed 31032 System Error &H800401EA (-2147221014).   Το αναγνωριστικό δεν είναι σε θέση να ανοίξει το αρχείο  | 3 [] [] False E31004
+Saved 31004 1 False
+Deleted 0 3 [] [] False E31004
+SaveNone 31004 No object
+Read 31037 Error loading from file | 3 [] [] False E31004 1
+Closed 31004 No object | 3 [] [] False E31004
+Action1 31024 System Error &H8004000A (-2147221494).   Δεν είναι δυνατή η σύνδεση με την προέλευση  | 3 [] [pic.bmp] False E31004
+Link 31024 System Error &H8004000A (-2147221494).   Δεν είναι δυνατή η σύνδεση με την προέλευση  | 3 [] [pic.bmp] False E31004 2
+end 3 [] [pic.bmp] False E31004

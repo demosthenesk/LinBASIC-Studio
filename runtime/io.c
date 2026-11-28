@@ -109,6 +109,16 @@ static void pb_add(const char *s, int n)
     for (int i = 0; i < n; i++) if ((s[i] & 0xC0) != 0x80) pb_col++;
 }
 
+/* Print # / Write # to a file: the line is made first and written at its end, so that an error in one of its
+ * expressions writes none of it (VB6 oracle DEV-15/c_com1: Print #f, "err3", re.Test("x") under On Error Resume
+ * Next writes nothing); fb_col: the column the file will be at */
+static char *fb_buf; static int fb_len, fb_cap, fb_col;
+static void fb_add(const char *s, int n)
+{
+    if (fb_len + n + 1 > fb_cap) { fb_cap = (fb_len + n + 1) * 2; fb_buf = (char *)realloc(fb_buf, (size_t)fb_cap); }
+    memcpy(fb_buf + fb_len, s, (size_t)n); fb_len += n;
+}
+
 static void ch_write(const char *s, int n)
 {
     if (pr_ch == -2) pb_add(s, n);
@@ -117,17 +127,26 @@ static void ch_write(const char *s, int n)
         fwrite(s, 1, n, stdout);
         for (int i = 0; i < n; i++) if ((s[i] & 0xC0) != 0x80) debug_col++;
     } else if (pr_f) {
-        fwrite(s, 1, n, pr_f->f);
-        pr_f->col += n;
+        fb_add(s, n);
+        fb_col += n;
     }
 }
 static void ch_nl(void)
 {
     if (pr_ch == -2) { pb_add("\n", 1); pb_col = 0; }
     else if (pr_ch == 0) { fputs("\n", stdout); debug_col = 0; }
-    else if (pr_f) { fputs("\r\n", pr_f->f); pr_f->col = 0; }
+    else if (pr_f) { fb_add("\r\n", 2); fb_col = 0; }
 }
-static int ch_col(void) { return pr_ch == -2 ? pb_col : pr_ch == 0 ? debug_col : pr_f ? pr_f->col : 0; }
+static int ch_col(void) { return pr_ch == -2 ? pb_col : pr_ch == 0 ? debug_col : pr_f ? fb_col : 0; }
+/* the end of a Print # / Write #: its text into the file, unless an error came */
+static void fb_flush(void)
+{
+    if (pr_f && pr_ch > 0 && !vb_errpend) {
+        if (fb_len) fwrite(fb_buf, 1, (size_t)fb_len, pr_f->f);
+        pr_f->col = fb_col;
+    }
+    fb_len = 0;
+}
 
 static void put_vbs(vbs s)
 {
@@ -138,7 +157,7 @@ static void put_vbs(vbs s)
 /* a Print inside the expression of a Print (Print #f, "pk " & uc.MoveToPK(3), whose events Print #f too:
  * VB6 oracle do1): each Print keeps the state of the one around it and gives it back at its end */
 static int wr_count;
-typedef struct prstate { int ch; vbfile *f; int wr; char *buf; int len, cap, col, nl; } prstate;
+typedef struct prstate { int ch; vbfile *f; int wr; char *buf; int len, cap, col, nl; char *fbuf; int flen, fcap, fcol; } prstate;
 #define PR_DEPTH 64
 static prstate pr_stack[PR_DEPTH]; static int pr_depth;
 static char *pb_done; static int pb_done_nl;   /* the text of the Print method that ended (vb_pr_take) */
@@ -152,15 +171,20 @@ static void pr_push(void)
     prstate *x = &pr_stack[pr_depth++];
     x->ch = pr_ch; x->f = pr_f; x->wr = wr_count;
     x->buf = pb_buf; x->len = pb_len; x->cap = pb_cap; x->col = pb_col; x->nl = pb_nl;
+    x->fbuf = fb_buf; x->flen = fb_len; x->fcap = fb_cap; x->fcol = fb_col;
     pb_buf = 0; pb_len = pb_cap = pb_col = pb_nl = 0;
+    fb_buf = 0; fb_len = fb_cap = fb_col = 0;
 }
 static void pr_pop(void)
 {
     free(pb_buf);
-    if (!pr_depth) { pr_ch = 0; pr_f = 0; wr_count = 0; pb_buf = 0; pb_len = pb_cap = pb_col = pb_nl = 0; return; }
+    free(fb_buf);
+    if (!pr_depth) { pr_ch = 0; pr_f = 0; wr_count = 0; pb_buf = 0; pb_len = pb_cap = pb_col = pb_nl = 0;
+                     fb_buf = 0; fb_len = fb_cap = fb_col = 0; return; }
     prstate *x = &pr_stack[--pr_depth];
     pr_ch = x->ch; pr_f = x->f; wr_count = x->wr;
     pb_buf = x->buf; pb_len = x->len; pb_cap = x->cap; pb_col = x->col; pb_nl = x->nl;
+    fb_buf = x->fbuf; fb_len = x->flen; fb_cap = x->fcap; fb_col = x->fcol;
     if (pr_f && !pr_f->open) { pr_f = 0; pr_ch = -1; }   /* its file was closed meanwhile */
 }
 
@@ -169,7 +193,7 @@ void vb_pr_begin(vb_i32 fileno)
     pr_push();
     pr_ch = fileno; pr_f = 0;
     if (fileno == -2) { pb_add("", 0); return; }
-    if (fileno) { pr_f = getf(fileno, VBF_OUTPUT | VBF_APPEND); if (!pr_f) pr_ch = -1; }
+    if (fileno) { pr_f = getf(fileno, VBF_OUTPUT | VBF_APPEND); if (!pr_f) pr_ch = -1; else fb_col = pr_f->col; }
 }
 static int live(void) { return !vb_errpend && (pr_ch >= 0 || pr_ch == -2); }
 
@@ -232,6 +256,7 @@ void vb_pr_end(vb_i32 newline)
     }
     if (live() && newline) ch_nl();
     if (pr_ch == 0) fflush(stdout);
+    fb_flush();
     pr_pop();
 }
 
@@ -256,7 +281,7 @@ void vb_wr_v(vbvar v)
     default: { vb_i32 m = vb_mark(); put_vbs(vb_v2s(v)); vb_release(m); }
     }
 }
-void vb_wr_end(void) { if (live()) ch_nl(); pr_pop(); }
+void vb_wr_end(void) { if (live()) ch_nl(); fb_flush(); pr_pop(); }
 
 /* ---------------------------------------------------------------- reading */
 static int rdc(vbfile *f) { return fgetc(f->f); }

@@ -1,0 +1,18 @@
+re            IRegExp2      True
+m             12-34          2             5            12             2 
+m             5-6            10            3            5              2 
+replace       a 34:12 b 6:5
+xml           True
+nodes          2            yo            hi
+b             1             b
+b             2             b
+bin           SGVsbG8=      Byte()        Hello
+err1           438          Object doesn't support this property or method
+err2           429          ActiveX component can't create object
+parse         False         True
+sc            vb+script     hello a2 vb+script           3 
+byref         51
+run           hello t1 51|hello u1 51
+same          True
+err4           1007         failed 7
+events        scerr:1002;e1002;rs;rs;rs;rs;end

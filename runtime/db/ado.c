@@ -2539,6 +2539,7 @@ const vb_class vb_cls_ado_properties = { "Properties", sizeof(alist), 0, 0, alis
 /* CreateObject("ADODB.Connection") ... */
 vbobj ado_createobject(const char *progid)
 {
+    if (!strcmp(progid, "ador.recordset")) return vb_onew(&vb_cls_ado_recordset);   /* (ADOR: msador15.dll) */
     if (strncmp(progid, "adodb.", 6)) return 0;
     const char *c = progid + 6;
     size_t n = strcspn(c, ".");

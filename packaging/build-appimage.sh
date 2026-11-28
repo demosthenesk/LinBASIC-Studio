@@ -117,6 +117,15 @@ for k in win32 win64; do
     echo "   (no runtime/$k: no programs for $k - packaging/build-tcc.sh, build-qt-windows.sh, runtime/build-dll-win.sh)"
   fi
 done
+# COM (Phase 15.4 / 15.6): the helper of the designer for ActiveX controls and the COM host of the programs, both
+# 32-bit programs of Windows that run in the user's Wine (runtime/build-win.sh win32)
+for x in lbaxhost.exe lbcomhost.exe; do
+  if [ -f "$SRC/runtime/win32/$x" ]; then
+    mkdir -p "$SHARE/runtime/win32" && cp -a "$SRC/runtime/win32/$x" "$SHARE/runtime/win32/" && echo "   + runtime/win32/$x"
+  else
+    echo "   (no runtime/win32/$x: runtime/build-win.sh win32)"
+  fi
+done
 # the AppImages of the users' programs (lbvc --package --format appimage): appimagetool and the type2 runtime
 mkdir -p "$SHARE/runtime/appimage"
 cp "$APPIMAGETOOL" "$SHARE/runtime/appimage/appimagetool"

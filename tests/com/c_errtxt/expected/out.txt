@@ -1,0 +1,3 @@
+create         0 
+quit           0 
+after         1CE            462          [The remote server machine does not exist or is unavailable]          ErrTxt

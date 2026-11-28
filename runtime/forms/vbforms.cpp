@@ -18,6 +18,7 @@ extern "C" {
 #include "../vbrt.h"
 }
 #include <QApplication>
+#include <QSocketNotifier>
 #include <QWidget>
 #include <QFrame>
 #include <QPushButton>
@@ -201,6 +202,17 @@ static bool system_dark()
 #endif
 }
 static int hwnd_of(QWidget *w);
+#ifndef _WIN32
+/* COM on Linux (comhost.c, 15.6): the host in Wine may send the events of its objects while the program waits in
+   its event loop; the pipe is watched (and the host started before the application: when it is made) */
+static int comhost_pending = -1;
+static void comhost_watch(int fd)
+{
+    if (!app) { comhost_pending = fd; return; }
+    auto *n = new QSocketNotifier(fd, QSocketNotifier::Read, app);
+    QObject::connect(n, &QSocketNotifier::activated, [] { vb_comhost_poll(); });
+}
+#endif
 static void ensure_app()
 {
     if (app) return;
@@ -209,6 +221,9 @@ static void ensure_app()
     static char *argv[] = { name, nullptr };
     app = new QApplication(argc, argv);
     QApplication::setQuitOnLastWindowClosed(false);
+#ifndef _WIN32
+    if (comhost_pending >= 0) { comhost_watch(comhost_pending); comhost_pending = -1; }
+#endif
     {                                           /* the icon of a form without one: a small window */
         QIcon ic;
         for (int sz : { 16, 32 }) {
@@ -649,7 +664,7 @@ protected:
 /* ---------------------------------------------------------------- state */
 enum Kind { K_COMMAND, K_LABEL, K_TEXT, K_CHECK, K_OPTION, K_LIST, K_COMBO, K_TIMER, K_FRAME, K_PICTURE, K_MENU,
             K_IMAGE, K_SHAPE, K_LINE, K_HSCROLL, K_VSCROLL, K_DRIVE, K_DIR, K_FILE, K_DIALOG, K_OCX, K_USER, K_OTHER,
-            K_DATA };
+            K_DATA, K_OLE };
 
 struct FormState;
 struct Ocx;                                     /* the ActiveX controls (ocx.inc) */
@@ -669,6 +684,12 @@ static void ocx_shown(FormState *st);
 static void ocx_loaded(FormState *st);
 static void ocx_delete(Ocx *x);
 static const char *ocx_default(const std::string &type);
+/* the OLE container control (ole.inc) */
+struct OleState;
+static QWidget *ole_make(Ctl *c, QWidget *parent);
+static void ole_free(Ctl *c);
+static void ole_dblclick(Ctl *c);
+static vbvar ole_member(Ctl *c, const std::string &n, vb_i32 kind, bool set, vbvar val, vb_i32 argc, vbvar *argv, int *found);
 /* the CommonDialog control (MSComDlg.CommonDialog, comdlg32.ocx) */
 struct CDlg {
     QString filename, filetitle, filter, title, initdir, defaultext, fontname = "MS Sans Serif";
@@ -722,6 +743,10 @@ struct Ctl {
     const vbf_ctldef *def = nullptr;
     CDlg *dlg = nullptr;                        /* CommonDialog */
     Ocx *ocx = nullptr;                         /* a control of an .ocx */
+    void *ax = nullptr;                         /* an ActiveX control of COM (Windows: vb_ax_create, 15.4) */
+    OleState *ole_st = nullptr;                 /* the OLE container control (ole.inc, 15.5) */
+    bool axunseen = false;                      /* invisible at run time: no Left Top Visible ... (VB6: 438) */
+    bool axhidden = false;                      /* Controls.Add of one without class information: only .Object */
     vbobj uc = nullptr;                         /* a user control (.ctl): its object */
     vbobj bag = nullptr;                        /* Load of an element: the PropertyBag of its ReadProperties */
     bool uc_shown = false;                      /* its Show came (Hide when it goes) */
@@ -1015,7 +1040,7 @@ static Kind kind_of(const std::string &cls, std::string *type)
         { "Frame", K_FRAME }, { "PictureBox", K_PICTURE }, { "Menu", K_MENU },
         { "Image", K_IMAGE }, { "Shape", K_SHAPE }, { "Line", K_LINE }, { "HScrollBar", K_HSCROLL }, { "VScrollBar", K_VSCROLL },
         { "DriveListBox", K_DRIVE }, { "DirListBox", K_DIR }, { "FileListBox", K_FILE },
-        { "CommonDialog", K_DIALOG }, { "Data", K_DATA } };
+        { "CommonDialog", K_DIALOG }, { "Data", K_DATA }, { "OLE", K_OLE } };
     auto it = m.find(t);
     if (it == m.end()) return uctl_class(cls.c_str()) ? K_USER : ocx_type(t) ? K_OCX : K_OTHER;
     return it->second;
@@ -1521,6 +1546,64 @@ static void drive_fill(Ctl *c)
 }
 
 static const char *const PROP_KEY = "vbctl";
+/* ---------------------------------------------------------------- ActiveX controls of COM (15.4)
+ * A control of an .ocx the runtime does not have: on Windows the control itself (com.c: AtlAxWin of atl.dll) in a
+ * window of its own under a native widget at its place; its members (but those of the Extender) go to it, its events
+ * to the event procedures of the form. Elsewhere, or when it cannot be made: the box. */
+class AxWidget : public QWidget {
+public:
+    Ctl *ctl;
+    bool unseen = false;                        /* invisible at run time (ScriptControl ...) */
+    AxWidget(Ctl *c, QWidget *parent) : QWidget(parent), ctl(c) {
+        setAttribute(Qt::WA_NativeWindow);
+        setAttribute(Qt::WA_DontCreateNativeAncestors);
+    }
+    void setVisible(bool v) override { QWidget::setVisible(v && !unseen); }
+protected:
+    void resizeEvent(QResizeEvent *e) override {
+        QWidget::resizeEvent(e);
+        if (ctl && ctl->ax) { qreal r = devicePixelRatioF(); vb_ax_move(ctl->ax, (int)std::lround(width() * r), (int)std::lround(height() * r)); }
+    }
+};
+static void ax_event(void *ctx, const char *name, vb_i32 argc, vbvar *argv) { fire_ctl((Ctl *)ctx, name, argc, argv); }
+static bool focus_to(FormState *st, Ctl *c, bool events, bool user);
+static void tab_move(FormState *st, bool back);
+/* the focus went into the window of an ActiveX control (a click, Tab of the control), or Tab was pressed in it: later,
+   from the event loop (the hooks of com.c run inside the messages of Windows) */
+static void ax_focus_event(void *ctx, int what)
+{
+    vbobj self = ((Ctl *)ctx)->self;
+    vb_oaddref(self);
+    post([self, what]() {
+        Ctl *c = C(self);
+        if (c && c->form && c->form->loaded) {
+            if (what == 1) { if (c->form->focus != self) focus_to(c->form, c, true, true); }
+            else if (c->form->focus == self) tab_move(c->form, what == 3);
+        }
+        vb_orelease(self);
+    });
+}
+static void ax_attach(Ctl *c)
+{
+    QString clsid;
+    auto *w = dynamic_cast<AxWidget *>(c->w.data());
+    if (!w || !c->def || !prop(c->def->props, "_LbClsid", &clsid)) return;
+    qreal r = w->devicePixelRatioF();
+    c->ax = vb_ax_create(clsid.toUtf8().constData(), c->def->props, (void *)w->winId(),
+                         (int)std::lround(w->width() * r), (int)std::lround(w->height() * r));
+    if (!c->ax) return;
+    vb_ax_events(c->ax, ax_event, c);
+    vb_ax_focus_events(c->ax, ax_focus_event, c);
+    if (vb_ax_invisible(c->ax)) { w->unseen = c->axunseen = true; w->hide(); }
+}
+static bool ax_extender(const std::string &n)   /* what the Extender of VB6 answers for an ActiveX control */
+{
+    static const std::set<std::string> ext = { "visible", "left", "top", "width", "height", "move", "container",
+        "tabindex", "tabstop", "tooltiptext", "setfocus", "zorder", "helpcontextid", "whatsthishelpid", "dragmode",
+        "dragicon", "drag", "causesvalidation", "showwhatsthis", "datafield", "datasource", "datamember", "datachanged" };
+    return ext.count(n) != 0;
+}
+
 static void make_widget(Ctl *c, QWidget *parent)
 {
     QWidget *w = nullptr;
@@ -1617,6 +1700,9 @@ static void make_widget(Ctl *c, QWidget *parent)
         data_load(c, c->def ? c->def->props : nullptr);
         w = data_make(c, parent);
         break;
+    case K_OLE:
+        w = ole_make(c, parent);
+        break;
     case K_OCX:
         c->ocx = ocx_new(c);
         w = ocx_make(c, parent);
@@ -1687,6 +1773,11 @@ static void make_widget(Ctl *c, QWidget *parent)
         QObject::connect(lw, &QListWidget::itemClicked, [self](QListWidgetItem *) { fire_ctl(C(self), "click"); });
         w = lw; break;
     }
+#ifdef _WIN32
+    case K_OTHER:
+        if (c->def && prop(c->def->props, "_LbClsid", nullptr)) { w = new AxWidget(c, parent); break; }
+        w = new QWidget(parent); break;
+#endif
     default: w = new QWidget(parent); break;
     }
     c->w = w;
@@ -1702,6 +1793,7 @@ static void make_widget(Ctl *c, QWidget *parent)
     apply_look(c);
     w->setEnabled(c->enabled);
     w->setVisible(c->visible);
+    if (c->kind == K_OTHER) ax_attach(c);
 }
 
 static void timer_update(Ctl *c)
@@ -1818,6 +1910,7 @@ static bool can_focus(Ctl *c)
     case K_COMMAND: case K_TEXT: case K_CHECK: case K_OPTION: case K_LIST: case K_COMBO: case K_PICTURE:
     case K_HSCROLL: case K_VSCROLL: case K_DRIVE: case K_DIR: case K_FILE: break;
     case K_OCX: if (!ocx_focusable(c->ocx)) return false; break;
+    case K_OTHER: if (!c->ax || c->axunseen || !vb_ax_focusable(c->ax)) return false; break;   /* an ActiveX control */
     default: return false;
     }
     if (propn(c->def->props, "TabStop", -1) == 0 && c->kind != K_PICTURE) return true;
@@ -1839,6 +1932,20 @@ static bool validate(Ctl *c)
     fire_ctl(c, "validate", 1, a);
     return !vb_v2bool(a[0]);
 }
+/* the focus of Qt, and of the window of an ActiveX control (its own window: Qt does not move the focus into or out
+   of it; com.c vb_ax_focus / vb_ax_release_focus) */
+static void ax_focus_qt(Ctl *c)
+{
+    QWidget *w = focus_widget(c);
+    if (c && c->ax) {                           /* into the control: the widget of Qt keeps none */
+        if (QWidget *fw = QApplication::focusWidget()) if (fw->window() == (w ? w->window() : fw->window())) fw->clearFocus();
+        vb_ax_focus(c->ax);
+        return;
+    }
+    if (!w) return;
+    if (vb_ax_release_focus((void *)w->window()->winId())) w->clearFocus();   /* (out of a control: Qt again) */
+    w->setFocus(Qt::OtherFocusReason);
+}
 static bool focus_to(FormState *st, Ctl *c, bool events = true, bool user = false)
 {
     vbobj old = st->focus, now = c ? c->self : nullptr;
@@ -1858,7 +1965,7 @@ static bool focus_to(FormState *st, Ctl *c, bool events = true, bool user = fals
     vbobj old_in = oin ? oin->self : nullptr, new_in = nin ? nin->self : nullptr;
     if (new_uc) fstate(new_uc)->focus = new_in;
     st->focus = now;
-    if (QWidget *w = focus_widget(c)) w->setFocus(Qt::OtherFocusReason);
+    ax_focus_qt(c);
     if (!events) return true;
     for (vbobj x : { old, now, old_uc, new_uc, old_in, new_in }) if (x) vb_oaddref(x);
     post([old, now, old_uc, new_uc, old_in, new_in]() {
@@ -2197,7 +2304,7 @@ static bool mouse_event(QObject *obj, QMouseEvent *me)
     switch (me->type()) {
     case QEvent::MouseButtonPress: dbl = false; ev("mousedown", 4); break;
     case QEvent::MouseMove: ev("mousemove", 4); break;
-    case QEvent::MouseButtonDblClick: dbl = true; ev("dblclick", 0); break;
+    case QEvent::MouseButtonDblClick: dbl = true; ev("dblclick", 0); if (c && c->kind == K_OLE) ole_dblclick(c); break;
     case QEvent::MouseButtonRelease: {
         bool inside = c && c->kind == K_OCX ? ocx_inside(c->ocx, cw, lp.toPoint()) : cw->rect().contains(lp.toPoint());
         if (c && c->kind == K_COMMAND) {        /* a CommandButton: Click comes before MouseUp (f_mouse) */
@@ -2341,6 +2448,11 @@ static void send_one(const SKey &k0, int mods)
     if (to_modal(k.key, mods, k.text, true, true)) return;
     FormState *st = key_target_form();
     if (!st) return;
+    if (Ctl *fc = st->focus ? C(st->focus) : nullptr) if (fc->ax && vb_ax_has_focus(fc->ax)) {
+        /* an ActiveX control has the focus (its own window): the keys of Windows, as VB6's SendKeys */
+        vb_ax_sendkey(k.vk, k.text.size() == 1 ? k.text[0].unicode() : 0, mods);
+        return;
+    }
     Qt::KeyboardModifiers m;
     if (mods & 1) m |= Qt::ShiftModifier;
     if (mods & 2) m |= Qt::ControlModifier;
@@ -2356,6 +2468,7 @@ static void send_mod(int which, bool down, int mods)
     if (to_modal(keys[which], mods, QString(), down, !down)) return;
     FormState *st = key_target_form();
     if (!st) return;
+    if (Ctl *fc = st->focus ? C(st->focus) : nullptr) if (fc->ax && vb_ax_has_focus(fc->ax)) return;   /* (send_one) */
     Qt::KeyboardModifiers m;
     if (mods & 1) m |= Qt::ShiftModifier;
     if (mods & 2) m |= Qt::ControlModifier;
@@ -2844,6 +2957,8 @@ static void ctl_clear(vbobj o)
     Ctl *c = (Ctl *)o->ext;
     if (!c) return;
     delete c->timer;
+    if (c->ax) { vb_ax_destroy(c->ax); c->ax = nullptr; }   /* before its window goes */
+    ole_free(c);
     if (c->uc) uctl_release(c);
     if (c->bag) vb_orelease(c->bag);
     if (c->w) { c->w->hide(); c->w->setParent(nullptr); c->w->deleteLater(); }   /* (no event of it after c->g goes) */
@@ -3174,12 +3289,24 @@ static vbvar ctl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     if (n == "index") { if (c->index < 0) { vb_raise(343); return vb_v_empty(); } return vb_v_i((vb_i16)c->index); }
     if (n == "tag") { if (set) { c->tag = qs(vb_v2s(val)); return vb_v_empty(); } return vstr(c->tag); }
     if (n == "parent") return vb_vtmp(vb_v_obj(c->form->form));
+    if (c->ax) {                                /* an ActiveX control: the Extender, else the control itself */
+        if (n == "object") { if (set) { vb_raise(383); return vb_v_empty(); } return vb_vtmp(vb_v_obj(vb_ax_object(c->ax))); }
+        /* invisible at run time: Left / Top only at design time (VB6 oracle f_ocxscript), the rest the control's */
+        if (c->axunseen && (n == "left" || n == "top")) { vb_raise(set ? 382 : 393); return vb_v_empty(); }
+        if (c->axhidden && !ax_extender(n)) { vb_raise(438); return vb_v_empty(); }
+        if (c->axunseen || !ax_extender(n)) return vb_late_o(vb_ax_object(c->ax), n.c_str(), kind, argc, argv);
+    }
     if (c->kind == K_USER) {                    /* its own members, then those of the Extender */
         vbvar r = uctl_member(c, n, kind, set, val, argc, argv, found);
         if (*found || vb_errpend) return r;
         *found = 1;
     }
     if (c->kind == K_DIALOG) return dialog_member(c, n, set, val, found);
+    if (c->kind == K_OLE) {
+        vbvar r = ole_member(c, n, kind, set, val, argc, argv, found);
+        if (*found || vb_errpend) return r;
+        *found = 1;
+    }
     if (c->kind == K_DATA) {
         vbvar r = data_member(c, n, kind, set, val, argc, argv, found);
         if (*found || vb_errpend) return r;
@@ -3705,7 +3832,7 @@ static void font_changed(vbobj owner)
 }
 
 /* ---------------------------------------------------------------- loading */
-static bool white_kind(Kind k) { return k == K_TEXT || k == K_LIST || k == K_COMBO || k == K_DRIVE || k == K_DIR || k == K_FILE; }
+static bool white_kind(Kind k) { return k == K_TEXT || k == K_LIST || k == K_COMBO || k == K_DRIVE || k == K_DIR || k == K_FILE || k == K_OLE; }
 static long default_back(Kind k) { return white_kind(k) ? 0x80000005L : 0x8000000FL; }
 static long default_fore(Kind k) { return white_kind(k) ? 0x80000008L : 0x80000012L; }
 
@@ -4112,6 +4239,7 @@ static void build_ctls(FormState *st)
     for (int i = 0; i < d->nctls; i++) {
         const vbf_ctldef *cd = &d->ctls[i];
         std::string type; Kind k = kind_of(cd->cls, &type);
+        if (k == K_OCX && prop(cd->props, "_LbClsid", nullptr)) k = K_OTHER;   /* not ours: the control of COM */
         vbobj co = new_ctl_object(st, cd, k, type);
         Ctl *c = C(co);
         std::string key = lower(cd->name);
@@ -4555,11 +4683,20 @@ static vbvar ctls_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
         if (cname.isEmpty()) { vb_raise(5); return vb_v_empty(); }
         if (st->byname.count(key)) { vb_raise(727); return vb_v_empty(); }   /* There is already a control with the name */
         std::string type; Kind k = kind_of(progid.toUtf8().constData(), &type);
-        if (k == K_OTHER || k == K_MENU) { vb_raise(711); return vb_v_empty(); }   /* Invalid class string */
         static const char *const no_props[] = { nullptr };
+        const char *const *props = no_props;
+        if (k == K_OTHER) {                     /* an ActiveX control of COM by its ProgID (Windows) */
+            char clsid[64];
+            if (!vb_ax_clsid_of(progid.toUtf8().constData(), clsid + 1, (int)sizeof clsid - 1)) { vb_raise(711); return vb_v_empty(); }
+            clsid[0] = 's';
+            const char **ap = new const char *[3];
+            ap[0] = "_LbClsid"; ap[1] = strdup(clsid); ap[2] = nullptr;
+            props = ap;
+        }
+        if (k == K_MENU) { vb_raise(711); return vb_v_empty(); }   /* Invalid class string */
         auto *d = new vbf_ctldef;
         d->cls = strdup(progid.toUtf8().constData()); d->name = strdup(cname.toUtf8().constData());
-        d->index = -1; d->parent = -1; d->props = no_props;
+        d->index = -1; d->parent = -1; d->props = props;
         vbobj co = new_ctl_object(st, d, k, type);
         Ctl *c = C(co);
         c->added = true;
@@ -4581,6 +4718,17 @@ static vbvar ctls_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
             if (!po->cls->form && C(po) && C(po)->w) { c->container = po; parent = C(po)->w; }
         }
         make_widget(c, parent);
+        if (k == K_OTHER && !c->ax) {           /* it could not be made */
+            st->byname.erase(key);
+            st->ctls.erase(std::remove(st->ctls.begin(), st->ctls.end(), co), st->ctls.end());
+            vb_orelease(co);
+            vb_raise(711); return vb_v_empty();
+        }
+        double ew, eh;
+        /* the VBControlExtender of one invisible at run time (or without class information) reaches its members
+           only through .Object (VB6 oracle f_ocxadd: ScriptControl 438, Calendar its own) */
+        if (c->ax && (c->axunseen || !vb_ax_classinfo(c->ax))) c->axhidden = true;
+        if (c->ax && vb_ax_extent(c->ax, &ew, &eh)) { c->width = std::round(ew); c->height = std::round(eh); ctl_geometry(c); }
         apply_after_widget(c);
         timer_update(c);
         return vb_vtmp(vb_v_obj(co));
@@ -6041,6 +6189,7 @@ extern "C" void vbf_run(void)
 #include "ocx_rdc.inc"
 #include "ocx_drep.inc"
 #include "help.inc"
+#include "ole.inc"
 
 static struct Init {
     Init()
@@ -6051,6 +6200,9 @@ static struct Init {
         vb_api_hook = api_hook;
         vb_ds_changed_ctls_hook = ds_changed_ctls;
         vb_obj_inner = uctl_inner;
+#ifndef _WIN32
+        vb_comhost_started_hook = comhost_watch;
+#endif
         monkey_on = getenv("VBRT_MONKEY") != nullptr;
         vb_unhandled_hook = monkey_on ? monkey_error : error_box;
         vb_compile_hook = monkey_on ? monkey_compile_error : compile_box;

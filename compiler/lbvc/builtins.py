@@ -1221,20 +1221,37 @@ def f_licenses(pg, node, args):
 
 @func('getobject')
 def f_getobject(pg, node, args):
-    """GetObject(, class): a new object of the class (no program runs one to be found here);
-    GetObject(file): a file opened by its program cannot be had (error 432)"""
+    """GetObject(file, class) (com.c; Linux: comhost.c, in Wine): the file through its moniker, the running object of
+    the class (the ROT), a new one for GetObject("", class)"""
     a = _args(pg, node, args, 0, 2, 'GetObject')
-    if a[1] is None:
-        f = _x(pg, a[0], 'String', node) if a[0] is not None else 'vb_stmp(0)'
-        return _E()(f"((void)({f}), vb_raise(432), (vbobj)0)", 'Object')
-    if a[0] is not None:
-        pg.pre.append(f"(void)({_x(pg, a[0], 'String', node)});")
-    return _E()(f"vb_createobject({_x(pg, a[1], 'String', node)}, vb_v_missing())", 'Object')
+    pg.c.uses_com = True                        # (Linux: lbcomhost.exe in Wine, 15.6)
+    f = _x(pg, a[0], 'String', node) if a[0] is not None else 'vb_stmp(0)'
+    c = _x(pg, a[1], 'String', node) if len(a) > 1 and a[1] is not None else 'vb_stmp(0)'
+    return _E()(f"vb_getobject({f}, {-1 if a[0] is not None else 0}, {c}, "
+                f"{-1 if len(a) > 1 and a[1] is not None else 0})", 'Object')
+
+
+def _runtime_progid(c, progid):
+    """a class CreateObject finds without COM (vb_createobject of scripting.c): Scripting, the classes of libvbdb, the
+    classes of the project and of its components"""
+    p = progid.lower()
+    head, _, ver = p.rpartition('.')
+    if head and '.' in head and ver.isdigit():  # "Scripting.Dictionary.1": the version does not matter
+        p = head
+    if p in ('scripting.filesystemobject', 'scripting.dictionary'):
+        return True
+    if p.startswith(('dao.dbengine', 'dao.privatedbengine', 'adodb.', 'ador.', 'rdo.', 'msrdo20.')):
+        return True
+    names = {(c.project_name or '').lower()} | {getattr(ci, 'name', '').lower() for ci in c.components}
+    return p.partition('.')[0] in names - {''}
 
 
 @func('createobject')
 def f_createobject(pg, node, args):
     a = _args(pg, node, args, 1, 2, 'CreateObject')
+    lit = a[0].value if getattr(a[0], 'kind', None) == 'str' else None
+    if lit is None or not _runtime_progid(pg.c, lit):
+        pg.c.uses_com = True                    # a class of COM (Linux: lbcomhost.exe in Wine, 15.6)
     srv = 'vb_v_missing()' if len(a) < 2 or a[1] is None else _x(pg, a[1], 'Variant', node)
     return _E()(f"vb_createobject({_x(pg, a[0], 'String', node)}, {srv})", 'Object')
 

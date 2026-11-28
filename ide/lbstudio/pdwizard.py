@@ -477,6 +477,9 @@ class PackageWizard(QDialog):
         p = QProcess(self)
         env = QProcessEnvironment.systemEnvironment()
         env.insert("LBVC_RUNTIME", paths.RUNTIME)
+        from . import settings                  # the folders of type libraries of Tools > Options (Phase 15.1)
+        if settings.S is not None and settings.S["typelib_folders"]:
+            env.insert("LBVC_TYPELIB_PATH", os.pathsep.join(settings.S["typelib_folders"]))
         p.setProcessEnvironment(env)
         loop = QEventLoop()
         p.finished.connect(lambda *a: loop.quit())

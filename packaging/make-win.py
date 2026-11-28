@@ -154,6 +154,11 @@ def main():
         shutil.copytree(os.path.join(rt, "tcc"), os.path.join(r, t, "tcc"), ignore=shutil.ignore_patterns("cross-tcc"))
         for sub in ("bin", "plugins"):
             shutil.copytree(os.path.join(rt, "qt", sub), os.path.join(r, t, "qt", sub))
+        # the helper of the designer for ActiveX controls (Phase 15.4): 32-bit, as the .ocx of VB6
+        ax = os.path.join(SRC, "runtime", "win32", "lbaxhost.exe")
+        if os.path.exists(ax):
+            os.makedirs(os.path.join(r, "win32"), exist_ok=True)
+            shutil.copy(ax, os.path.join(r, "win32"))
         # the launcher, the command line, the settings
         cc = shutil.which(MINGW[t] + "-gcc")
         if cc is None:

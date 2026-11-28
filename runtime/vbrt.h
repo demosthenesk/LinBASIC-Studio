@@ -175,11 +175,14 @@ typedef struct vbobjh {
 } vbobjh;
 typedef vbobjh *vbobj;
 typedef void (*vb_fn)(void);           /* any procedure (tables of event handlers) */
+struct vb_sink { vbobj listener; vbobj *field; const vb_fn *handlers; vb_sink *next; };   /* a WithEvents variable */
 
 /* ---- Variant ----------------------------------------------------------- */
+#ifndef VB_WINDOWS_VT                  /* com.c includes the headers of Windows first: the same values (VARENUM) */
 enum { VT_EMPTY = 0, VT_NULL = 1, VT_I2 = 2, VT_I4 = 3, VT_R4 = 4, VT_R8 = 5, VT_CY = 6,
        VT_DATE = 7, VT_BSTR = 8, VT_DISPATCH = 9, VT_ERROR = 10, VT_BOOL = 11, VT_VARIANT = 12, VT_DECIMAL = 14, VT_UI1 = 17,
        VT_RECORD = 36, VT_ARRAY = 0x2000 };
+#endif
 struct vbrec;                          /* VT_RECORD: a Type in a Variant (u.rec, its own copy) */
 struct vbarr;
 /* vt = VT_ARRAY | element type: the Variant owns a copy of an array (u.a) */
@@ -239,6 +242,8 @@ struct vb_class {
     const char *enummember;            /* NewEnum of a class (VB_UserMemId = -4), lower case, or 0 */
     const char *progid;                /* an exposed class: "project.class", lower case; the same
                                           interface compiled into two units is one class */
+    const struct vb_comvt *const *comvts;   /* Implements of interfaces of type libraries: their vtables
+                                               (0-terminated; com.c gives them to COM, Phase 15.3) */
 };
 vbobj vb_onew(const vb_class *c);              /* New c: a temporary reference */
 void vb_oaddref(vbobj o);
@@ -254,6 +259,11 @@ vb_bool vb_typeof(vbobj o, const vb_class *c); /* TypeOf o Is c (c = 0: Object) 
 vbs vb_otypename(vbobj o);
 vbvar vb_late(vbvar target, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv);  /* name "" = default member */
 vbvar vb_late_o(vbobj target, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv);
+/* late binding with named arguments (x.PrintOut Copies:=2): the last nnamed of argv are named (names); an object of
+   COM gets them by their DISPIDs (IDispatch), as VB6 */
+vbvar vb_late_on(vbobj target, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, vb_i32 nnamed, const char *const *names);
+vbvar vb_late_n(vbvar target, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, vb_i32 nnamed, const char *const *names);
+vbvar vb_com_named(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, vb_i32 nnamed, const char *const *names);
 vbvar vb_callbyname(vbobj target, vbs name, vb_i32 calltype, vb_i32 argc, vbvar *argv);   /* CallByName */
 vbobj vb_v2obj(vbvar v);                       /* error 424 if v holds no object */
 vbvar vb_v_obj(vbobj o);
@@ -359,6 +369,99 @@ void *vb_ctx_enter(vbobj o, vb_ctxdef *d);              /* a call into o */
 void vb_ctx_end(vb_ctxdef *d, void *prev);
 void vb_register_component(const char *proj, const vb_progclass *classes, vb_i32 n, void (*init)(void));
 vbobj vb_component_create(const char *lowprogid, int *found);
+/* COM (com.c, Phase 15.2): a class of COM by its ProgID or "{CLSID}" (Windows; *found = 0 elsewhere or when not
+   registered); vb_is_com: an object of COM inside the program */
+vbobj vb_com_create(const char *progid, vbvar server, int *found);
+vb_bool vb_is_com(vbobj o);
+/* WithEvents x As Lib.Class of a type library: the end of its table of handlers (name 0, kind VBM_COMEV) carries the
+   default source interface; vb_wev_set has the runtime connect to it (IConnectionPoint) while x has the object */
+typedef struct vb_comev { const char *iid; vb_i32 n; const vb_i32 *ids; const char *const *names; } vb_comev;
+#define VBM_COMEV 0x100
+void vb_com_wev(vbobj o);                      /* the listeners of o changed: connect / disconnect its events */
+const vb_class *vb_com_class(const char *clsid, const char *name);   /* Dim x As New Lib.Class */
+vbobj vb_com_new(const char *clsid, const char *name);               /* New Lib.Class */
+vbobj vb_getobject(vbs path, vb_bool has_path, vbs cls, vb_bool has_cls);   /* GetObject */
+vb_bool vb_typeof_iid(vbobj o, const char *iid);   /* TypeOf x Is Lib.IFace / Lib.Class: QueryInterface (VB6) */
+/* Linux: COM through lbcomhost.exe in Wine (comhost.c, 15.6). The requests of the host that come while the program
+   does something else (its events, its calls of our objects): DoEvents, and the forms runtime watches the pipe */
+void vb_comhost_poll(void);
+#ifndef _WIN32
+int vb_comhost_fd(void);                        /* the pipe of the host, -1: not running */
+extern void (*vb_comhost_started_hook)(int fd); /* the host started: its pipe */
+#endif
+/* Implements Lib.IFace of a type library (Phase 15.3): the compiler makes a vtable whose functions have the signatures of
+   the type library and call vb_comvt_call with the addresses of their arguments; the slots name the procedures
+   (thunks) that implement each member. kinds: one letter for each parameter, upper case when it is passed by
+   reference: i Integer, l Long, f Single, d Double, c Currency, t Date, s String (BSTR), o object, b Boolean,
+   v Variant, y Byte, a array (SAFEARRAY*); ret: the letter of the [out, retval] parameter, 0 if none */
+#if defined(_WIN32) && !defined(_WIN64)
+#define VB_STDCALL __stdcall
+#else
+#define VB_STDCALL
+#endif
+typedef struct vb_VARIANT { vb_u16 vt, r1, r2, r3; union { vb_i64 ll; double d; void *p; struct { void *pv, *rec; } br; } u; } vb_VARIANT;
+typedef struct vb_comslot { const char *name; vb_i32 kind; vb_thunk fn; vb_i32 memid; const char *kinds; char ret; } vb_comslot;
+typedef struct vb_comvt {
+    const char *iid; vb_i32 dual;      /* dual: IDispatch's four functions after IUnknown's three */
+    vb_i32 nslots; const vb_comslot *slots;
+    void *const *vtbl;                 /* what COM calls: the first 3 (dual: 7) are the runtime's */
+} vb_comvt;
+vb_i32 VB_STDCALL vb_comvt_qi(void *t, const void *riid, void **pv);
+vb_u32 VB_STDCALL vb_comvt_addref(void *t);
+vb_u32 VB_STDCALL vb_comvt_release(void *t);
+vb_i32 VB_STDCALL vb_comvt_tic(void *t, vb_u32 *n);
+vb_i32 VB_STDCALL vb_comvt_ti(void *t, vb_u32 i, vb_u32 lcid, void **ti);
+vb_i32 VB_STDCALL vb_comvt_ids(void *t, const void *riid, vb_wchar **names, vb_u32 n, vb_u32 lcid, vb_i32 *ids);
+vb_i32 VB_STDCALL vb_comvt_invoke(void *t, vb_i32 id, const void *riid, vb_u32 lcid, vb_u16 flags, void *dp, void *res,
+                                  void *ei, vb_u32 *argerr);
+vb_i32 vb_comvt_call(void *t, vb_i32 slot, void **args);   /* slot: index in vb_comvt.slots */
+/* early binding (Phase 15.3): x.Member of a variable As Lib.IFace goes through the vtable of IFace (DispCallFunc),
+   as VB6 calls it; kinds / ret as vb_comslot; iids: the interface of each object parameter (0: IDispatch) and, last,
+   of the object the member gives */
+typedef struct vb_comcall { const char *iid; const char *name; vb_i32 slot; const char *kinds; char ret;
+                            const char *const *iids; } vb_comcall;
+vbvar vb_com_call(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 argc, vbvar *argv);
+/* ActiveX controls of the forms (com.c; Windows: AtlAxWin of atl.dll, 15.4): made from the CLSID with the
+   design-time properties of the .frm ("name", "typed value" ...) in a child window of parent (an HWND); 0 when it
+   cannot be made (always on Linux) */
+void *vb_ax_create(const char *clsid, const char *const *props, void *parent, int w, int h);
+vbobj vb_ax_object(void *ax);           /* its RCW (no new reference) */
+int vb_ax_invisible(void *ax);          /* OLEMISC_INVISIBLEATRUNTIME: no window while the program runs */
+int vb_ax_classinfo(void *ax);          /* it has IProvideClassInfo */
+int vb_ax_save(void *ax, void (*fn)(void *ctx, const char *name, const char *value), void *ctx);   /* what it saves */
+int vb_ax_draw(void *ax, void *hdc, int w, int h);   /* its picture (OleDraw) into an HDC */
+/* the OLE container control (com.c, Windows; 15.5): an object embedded or linked, kept in a storage in memory */
+void *vb_ole_new(void *hwnd, void (*cb)(void *ctx, int what, int code), void *ctx);   /* what 0: Updated(code); 1: draw */
+void vb_ole_free(void *p);
+int vb_ole_create_embed(void *p, const char *doc, const char *cls, vb_i32 *hr);   /* 0, or VB6's error number */
+int vb_ole_create_link(void *p, const char *doc, const char *item, vb_i32 *hr);
+int vb_ole_load(void *p, const unsigned char *data, long n);   /* a docfile */
+int vb_ole_save(void *p, unsigned char **data, long *n);        /* its docfile now (malloc'd) */
+int vb_ole_type(void *p);               /* OLEType: 0 linked, 1 embedded, 3 none */
+const char *vb_ole_class(void *p);
+int vb_ole_verbs(void *p);              /* ObjectVerbsCount; -1: no object */
+const char *vb_ole_verb(void *p, int i, int *flags);
+int vb_ole_running(void *p);
+int vb_ole_doverb(void *p, int verb, void *hwnd, int w, int h);
+int vb_ole_close(void *p);
+void vb_ole_delete(void *p);
+int vb_ole_update(void *p);
+vbobj vb_ole_object(void *p);           /* its IDispatch as an object, or 0 */
+int vb_ole_extent(void *p, int icon, double *w, double *h);
+int vb_ole_render(void *p, int icon, int w, int h, int x, int y, int cw, int ch, unsigned back, unsigned *pix);
+void vb_ole_raise(int err, vb_i32 hr);  /* 31004 31023 31032 with VB6's texts */
+long vb_file_rawio(vb_i32 fileno, int wr, void *p, long n);   /* bytes at the position of a Binary file (it stays) */
+int vb_ax_clsid_of(const char *progid, char *out, int n);   /* Controls.Add "Lib.Class": its CLSID */
+int vb_ax_extent(void *ax, double *w, double *h);           /* the size the control wants (twips) */
+void vb_ax_move(void *ax, int w, int h);
+int vb_ax_events(void *ax, void (*fn)(void *ctx, const char *name, vb_i32 argc, vbvar *argv), void *ctx);
+void vb_ax_destroy(void *ax);
+int vb_ax_focus_events(void *ax, void (*fn)(void *ctx, int what), void *ctx);   /* 1 focus in, 2 Tab, 3 Shift+Tab */
+int vb_ax_focusable(void *ax);
+void vb_ax_focus(void *ax);
+int vb_ax_release_focus(void *top);             /* the focus out of a control (into the form's window top) */
+int vb_ax_has_focus(void *ax);
+void vb_ax_sendkey(int vk, int ch, int mods);   /* SendKeys into a control that has the focus: SendInput */
 void vb_err_source_default(const char *project);   /* an error leaving a component: Source = its name */
 vbobj vb_component_new(const char *progid);          /* New Proj.Class */
 vbobj vb_component_global(const char *progid);       /* a GlobalMultiUse class: its one instance */

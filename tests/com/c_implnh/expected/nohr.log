@@ -1,0 +1,3 @@
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\DEV-15\c_implnh\CNoHr.cls', Line 1 : Bad interface for Implements: method does not return HRESULT
+Build of 'ImplNoHr.exe' failed.

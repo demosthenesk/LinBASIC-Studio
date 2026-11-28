@@ -341,6 +341,7 @@ class VBProject:
         p.encoding = encoding or p.encoding
         p.path = os.path.abspath(path)
         p.vbp = load_project(p.path, p.encoding)
+        p.load_ext_components()
         for kind, name, rel in p.vbp.members():
             full = p.vbp.resolve(rel)
             sf = load_source(full, encoding=p.encoding) if os.path.exists(full) else None
@@ -561,9 +562,22 @@ class VBProject:
         return m
 
     # ------------------------------------------------------------------ components (.ocx)
+    def load_ext_components(self):
+        """the .ocx of COM of the Object= lines (ocxlib.ext_lib: their type libraries), before the forms are read"""
+        from . import ocxlib
+        try:
+            from .references import ide_folders
+            folders = ide_folders()
+        except Exception:                       # noqa: BLE001 - no settings (tests): config.json
+            folders = None
+        ocxlib.set_search(self.path, folders)
+        for k, v in self.vbp.entries if self.vbp else []:
+            if v is not None and k.strip() == "Object":
+                ocxlib.ext_of_object_line(v)
+
     def components(self):
         """the keys of the control libraries of the project (Object= lines it has and LinBASIC knows)"""
-        from .ocxlib import lib_of_object_line
+        from .ocxlib import ext_of_object_line as lib_of_object_line
         out = []
         for k, v in self.vbp.entries if self.vbp else []:
             if v is not None and k.strip() == "Object":
@@ -587,7 +601,7 @@ class VBProject:
 
     def set_components(self, keys):
         """the Object= lines of the project for these libraries (others it has stay)"""
-        from .ocxlib import lib_of_object_line, LIB_BY_KEY
+        from .ocxlib import ext_of_object_line as lib_of_object_line, LIB_BY_KEY
         keys = list(keys)
         entries, have = [], set()
         for k, v in self.vbp.entries:

@@ -883,7 +883,7 @@ class DesignItem(QWidget):
             w = QListWidget()
         elif t == "Data":
             w = DataLook(strip_amp(cap))
-        elif ocxlib.control_of(c.cls) and t not in FIXED:
+        elif ocxlib.control_of(c.cls) and not ocxlib.is_ext(c.cls) and t not in FIXED:
             w = ocx_visual(c, t, val, lambda n: list_images(self.designer.module, self.designer.root, n))
         elif uctl_of(c.cls):                    # a user control: as its designer has it
             w = QLabel()
@@ -924,6 +924,30 @@ class DesignItem(QWidget):
         self.visual = w
         self.place()
         self.update()
+        if w is not None and ocxlib.is_ext(c.cls) and isinstance(w, QLabel):
+            self._ax_draw(w)                    # a control of COM: its own picture when the helper can draw it
+
+    def _ax_draw(self, label):
+        """the picture of a control of COM (axhost: lbaxhost.exe, in the background) into its box"""
+        from . import axhost
+        lc = ocxlib.control_of(self.ctl.cls)
+        clsid = getattr(lc[1], "clsid", None) if lc else None
+        if not clsid or not axhost.available():
+            return
+        r = self.rect_twips()
+        w, h = max(1, r.width() // TPP), max(1, r.height() // TPP)
+
+        def done(img, label=label):
+            try:                                # (at once from what was drawn before: before rebuild keeps it)
+                if img is None or label.parent() is not self:
+                    return
+            except RuntimeError:                # the box is gone
+                return
+            from PyQt6.QtGui import QPixmap
+            label.setFrameStyle(QFrame.Shape.NoFrame)
+            label.setText("")
+            label.setPixmap(QPixmap.fromImage(img))
+        axhost.draw(clsid, axhost.typed_items(self.ctl), w, h, done)
 
     def val(self, name, default=None):
         """a property, with the data of the .frx (List, multi-line Text, pictures)"""
@@ -2052,6 +2076,19 @@ class FormDesigner(QScrollArea):
                 y = 0 if oc.cls == "Toolbar" else max(0, geti(self.root, "ClientHeight", 3600) - h)
             for k, v in (("Height", h), ("Left", x), ("TabIndex", self.next_tabindex()), ("Top", y), ("Width", w)):
                 set_prop(c, k, v)
+        if ocxlib.is_ext(lib):                  # a control of COM: what it saves itself (axhost), as VB6 writes it
+            from . import axhost
+            saved = axhost.save(getattr(oc, "clsid", ""), w // TPP, h // TPP)
+            if saved is not None:
+                kinds = {p.name.lower(): p.kind for p in V.props_of(oc.cls)}
+                axhost.apply_saved(c, saved[2], kinds)
+            else:
+                set_prop(c, "_ExtentX", ocxlib.extent(w))
+                set_prop(c, "_ExtentY", ocxlib.extent(h))
+            sf = self.module.sf
+            if sf is not None and not any(ocxlib.ext_of_object_line(o) is lib for o in sf.objects):
+                sf.objects.append(lib.frm_line)
+            return c
         if oc.cls == "DBGrid":                  # its properties: in an OleObjectBlob of the .frx (oleblob.py)
             from lbvc.project.oleblob import new_blob
             from lbvc.project.frx import FrxData

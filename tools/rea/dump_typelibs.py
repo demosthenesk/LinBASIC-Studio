@@ -14,7 +14,8 @@ user's own MSDN help through helpfile + helpcontext instead.
 import json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "compiler"))
-from lbvc.typelib import TypeLib, FUNCFLAG, _flags   # noqa: E402
+from lbvc.typelib import TypeLib, pe_exports   # noqa: E402
+from lbvc.reflibs import lib_doc   # noqa: E402
 
 LIBS = [  # (file in VB6-REA, TYPELIB resource index, output name)
     ("System32/stdole2.tlb", 1, "stdole"),
@@ -60,16 +61,13 @@ LIBS = [  # (file in VB6-REA, TYPELIB resource index, output name)
     # Phase 12.5: the Add-In Designer of the add-ins (Connect: IDTExtensibility2, ext_ConnectMode ...)
     ("CommonFiles/Designer/MSADDNDR.TLB", 1, "AddInDesignerObjects"),
 ]
-PFLAGS = {1: "in", 2: "out", 4: "lcid", 8: "retval", 0x10: "optional", 0x20: "hasdefault"}
 
 
 def exports_by_ordinal(path):
     try:
-        import pefile
-        pe = pefile.PE(path, fast_load=True)
-        pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_EXPORT"]])
-        return {e.ordinal: e.name.decode() for e in pe.DIRECTORY_ENTRY_EXPORT.symbols if e.name}
-    except Exception:
+        with open(path, "rb") as f:
+            return pe_exports(f.read())
+    except OSError:
         return {}
 
 
@@ -109,9 +107,6 @@ def main(src, out):
         """'stdole2.tlb:{GUID}' -> 'stdole.IDispatch' when the library is loaded."""
         return ref_re.sub(lambda m: by_guid.get(m.group(1), m.group(0)), name) if name else name
 
-    def tdesc(td):
-        return None if td is None else fix(td.vb())
-
     index = []
     for lib, rel, short, path in libs:
         if lib is None:
@@ -119,45 +114,9 @@ def main(src, out):
                 index.append(old[short])
             continue
         exports = exports_by_ordinal(path) if short == "VBA" else {}
-        types = []
-        for t in lib.types:
-            ty = {"name": t.name, "kind": t.kind, "guid": t.guid, "flags": t.flag_names,
-                  "helpcontext": t.helpcontext}
-            if t.impl:
-                ty["implements"] = [{"name": fix(n), "default": bool(f & 1), "source": bool(f & 2)}
-                                    for n, f in t.impl]
-            if t.alias is not None:
-                ty["alias"] = tdesc(t.alias)
-            mems = []
-            for m in t.members:
-                e = {"name": m.name, "memid": m.memid, "kind": m.kind}
-                if m.kind == "func":
-                    e["invoke"] = m.invkind
-                    e["returns"] = tdesc(m.vb_type())
-                    e["params"] = [{"name": p.name, "type": tdesc(p.type.inner if p.type.is_ptr() and p.type.inner else p.type),
-                                    "byref": p.type.is_ptr(), "flags": _flags(p.flags, PFLAGS),
-                                    **({"default": p.default} if p.default is not None else {})}
-                                   for p in m.params]
-                    if m.nopt:              # cParamsOpt: the last n are optional (Variant); -1: ParamArray
-                        e["optcount"] = m.nopt
-                    if m.entry not in (None, -1, 0) and exports:
-                        e["export"] = exports.get(m.entry, m.entry)
-                else:
-                    e["type"] = tdesc(m.type)
-                    if m.kind == "const":
-                        e["value"] = m.value
-                fl = _flags(m.flags or 0, FUNCFLAG)
-                if fl:
-                    e["flags"] = fl
-                if m.helpcontext:
-                    e["helpcontext"] = m.helpcontext
-                mems.append(e)
-            if mems:
-                ty["members"] = mems
-            types.append(ty)
-        doc = {"library": lib.name, "short": short, "guid": lib.guid,
-               "version": "%d.%d" % lib.version, "lcid": lib.lcid, "helpfile": lib.helpfile,
-               "file": os.path.basename(rel), "types": types}
+        # the document as the compiler makes it of any library a project references (lbvc/reflibs.py)
+        doc = lib_doc(lib, short, os.path.basename(rel), fix, exports)
+        types = doc["types"]
         fn = os.path.join(out, short + ".json")
         with open(fn, "w", encoding="utf-8") as f:
             json.dump(doc, f, ensure_ascii=False, indent=1, default=str)

@@ -6,6 +6,8 @@ checked in the files the IDE writes and in the program it runs.
     t_types    New Project of each type (Standard EXE, ActiveX EXE / DLL / Control), Instancing, Make
     t_uctl     a user control: its designer, the Toolbox, placed on a form, its properties, F5
     t_group    a project group: Add Project, References, Save Project Group, F5, open again
+    t_refs15   Project > References (phase 15.1): a type library of the user (VB6_REA), MISSING:, the folders of the
+               project, IntelliSense, F5 with its constants and types
     t_dsr      Add Data Environment / Add Data Report: a connection and a hierarchy of commands (the
                fields from the database), the report's sections from it (Retrieve Structure), its
                controls, the code window's objects, Save (the .dsr / .dsx as VB6 writes them), F5
@@ -283,11 +285,14 @@ def t_group(d):
                                          "Lib/Lib.vbp", "Both.vbg")])
     assert w.save_group()
     w.set_active(app_p)
-    from lbstudio.dialogs import ReferencesDialog
+    from lbstudio.references import ReferencesDialog
     dlg = ReferencesDialog(w, app_p, w.group)
-    mine = [(it, path) for it, path in dlg.items if "project of the group" in it.text()]
-    assert len(mine) == 1, [it.text() for it, _ in dlg.items]
-    mine[0][0].setCheckState(Qt.CheckState.Checked)
+    mine = [i for i, x in enumerate(dlg.items) if x["kind"] == "A" and x.get("where") == "group"]
+    assert len(mine) == 1, [x["desc"] for x in dlg.items]
+    assert [x["desc"] for x in dlg.items[:3]] == ["Visual Basic For Applications",
+                                                  "Visual Basic runtime objects and procedures",
+                                                  "Visual Basic objects and procedures"]
+    dlg.list.item(mine[0]).setCheckState(Qt.CheckState.Checked)
     dlg._ok()
     assert w.save_project()
     vbg = open(os.path.join(d, "Both.vbg")).read().splitlines()
@@ -7064,8 +7069,193 @@ def t_menuframe13(d):
         m.dirty = False
 
 
+def t_refs15(d):
+    """Project > References of phase 15.1: a type library LinBASIC Studio does not carry (wshom.ocx of the user's
+    VB6, VB6_REA), MISSING: until the folders of the project (<project>.lbproj) name its folder, its Location,
+    IntelliSense, and F5 with its constants and types (the compiler finds it from the copy of the project)"""
+    rea = os.environ.get("VB6_REA", "")
+    src = os.path.join(rea, "System32", "wshom.ocx")
+    if not os.path.isfile(src):
+        print("    (no VB6_REA/System32/wshom.ocx: skipped)")
+        return
+    old_wine = os.environ.get("WINEPREFIX")
+    os.environ["WINEPREFIX"] = os.path.join(d, "no-wine")     # not the Wine of this computer
+    try:
+        pdir = os.path.join(d, "P")
+        os.makedirs(os.path.join(pdir, "libs"))
+        shutil.copy(src, os.path.join(pdir, "libs", "wshom.ocx"))
+        vbp = os.path.join(pdir, "R.vbp")
+        with open(vbp, "w", encoding="cp1252", newline="\r\n") as f:
+            f.write("Type=Exe\nReference=*\\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\\WINDOWS\\system32\\"
+                    "stdole2.tlb#OLE Automation\nReference=*\\G{F935DC20-1CF0-11D0-ADB9-00C04FD58A0B}#1.0#0#"
+                    "C:\\NoSuch\\wshom.ocx#Windows Script Host Object Model\nModule=Module1; Module1.bas\n"
+                    "Startup=\"Sub Main\"\nName=\"R\"\n")
+        with open(os.path.join(pdir, "Module1.bas"), "w", encoding="cp1252", newline="\r\n") as f:
+            f.write("Attribute VB_Name = \"Module1\"\nOption Explicit\nSub Main()\n"
+                    "    Dim sh As IWshRuntimeLibrary.WshShell, st As WshWindowStyle, f As Integer\n"
+                    "    st = WshMaximizedFocus\n    f = FreeFile\n    Open App.Path & \"/out.txt\" For Output As #f\n"
+                    "    Print #f, st; IWshRuntimeLibrary.WshHide; TypeName(sh)\n    Close #f\nEnd Sub\n")
+        w = MainWindow()
+        w.open_project(vbp)
+        from lbstudio.references import ReferencesDialog
+        from lbvc import reflibs
+        dlg = ReferencesDialog(w, w.project, w.group)
+        descs = [x["desc"] for x in dlg.items]
+        i = descs.index("Windows Script Host Object Model")
+        assert dlg.items[i].get("missing") and dlg.list.item(i).text().startswith("MISSING:"), dlg.items[i]
+        assert descs[3] == "OLE Automation", descs[:5]
+        reflibs.save_project_folders(vbp, [os.path.join(pdir, "libs")])
+        assert open(os.path.join(pdir, "R.lbproj")).read().splitlines() == ["[TypeLibs]", "Folder1=libs"]
+        dlg._fill()
+        x = dlg.items[i]
+        assert not x.get("missing") and x["location"].endswith("wshom.ocx"), x
+        dlg._ok()                               # nothing changed: the .vbp stays
+        assert not w.project.dirty
+        from lbstudio.intellisense import IntelliSense
+        eng = IntelliSense(w.project)
+        assert "IWshRuntimeLibrary" in eng.tl.libs, sorted(eng.tl.libs)
+        names = [m.name for m in eng.tl.members("IWshRuntimeLibrary.WshShell")]
+        assert "Run" in names and "RegRead" in names, names
+        w.run_start()
+        wait(w)
+        out = open(os.path.join(pdir, "out.txt")).read().split()
+        assert out == ["3", "0", "Nothing"], out
+        done(w)
+    finally:
+        if old_wine is None:
+            os.environ.pop("WINEPREFIX", None)
+        else:
+            os.environ["WINEPREFIX"] = old_wine
+
+
+def t_ocx15(d):
+    """Phase 15.4: an .ocx of COM the forms runtime does not have (MSCAL.OCX of the user's VB6, VB6_REA): its type
+    library from the folders of the project, its controls (MSACAL.Calendar) known to the designer, the Properties
+    window from its type library, Components lists it, place_new makes a Calendar with the Extender's properties and
+    its extent (no Wine here: the box with its name), the .frm and the .vbp as VB6 writes them, and the compiler gives
+    the runtime its CLSID (on Windows the program has the control itself)"""
+    import subprocess
+    rea = os.environ.get("VB6_REA", "")
+    src = os.path.join(rea, "System32", "MSCAL.OCX")
+    if not os.path.isfile(src):
+        print("    (no VB6_REA/System32/MSCAL.OCX: skipped)")
+        return
+    old_wine = os.environ.get("WINEPREFIX")
+    os.environ["WINEPREFIX"] = os.path.join(d, "no-wine")     # not the Wine of this computer
+    os.environ["LBSTUDIO_NO_AX"] = "1"                         # (the designer's helper: not here)
+    try:
+        from lbvc import reflibs
+        from lbstudio import ocxlib
+        from lbstudio.dialogs import ComponentsDialog
+        pdir = os.path.join(d, "P")
+        os.makedirs(os.path.join(pdir, "libs"))
+        shutil.copy(src, os.path.join(pdir, "libs", "MSCAL.OCX"))
+        vbp = os.path.join(pdir, "Cal.vbp")
+        with open(vbp, "w", encoding="cp1252", newline="\r\n") as f:
+            f.write("Type=Exe\nObject={8E27C92E-1264-101C-8A2F-040224009C02}#7.0#0; MSCAL.OCX\nForm=Form1.frm\n"
+                    "Startup=\"Form1\"\nName=\"Cal\"\n")
+        with open(os.path.join(pdir, "Form1.frm"), "w", encoding="cp1252", newline="\r\n") as f:
+            f.write('VERSION 5.00\nObject = "{8E27C92E-1264-101C-8A2F-040224009C02}#7.0#0"; "MSCAL.OCX"\n'
+                    "Begin VB.Form Form1 \n   Caption         =   \"Form1\"\n   ClientHeight    =   3600\n"
+                    "   ClientLeft      =   60\n   ClientTop       =   345\n   ClientWidth     =   4800\n"
+                    "   LinkTopic       =   \"Form1\"\n   ScaleHeight     =   3600\n   ScaleWidth      =   4800\n"
+                    "   Begin MSACAL.Calendar Calendar1 \n      Height          =   1500\n      Left            =   120\n"
+                    "      TabIndex        =   0\n      Top             =   120\n      Width           =   2000\n"
+                    "      _Version        =   524288\n      _ExtentX        =   3528\n      _ExtentY        =   2646\n"
+                    "      _StockProps     =   1\n      ShowTitle       =   0   'False\n   End\nEnd\n"
+                    'Attribute VB_Name = "Form1"\nAttribute VB_GlobalNameSpace = False\nAttribute VB_Creatable = False\n'
+                    "Attribute VB_PredeclaredId = True\nAttribute VB_Exposed = False\n")
+        reflibs.save_project_folders(vbp, [os.path.join(pdir, "libs")])
+        w = MainWindow()
+        w.show()
+        w.open_project(vbp)
+        lc = ocxlib.control_of("MSACAL.Calendar")
+        assert lc and ocxlib.is_ext("MSACAL.Calendar") and lc[1].clsid == "{8E27C92B-1264-101C-8A2F-040224009C02}", lc
+        kinds = {p.name: p.kind for p in V.props_of("Calendar")}
+        assert kinds.get("ShowTitle") == "bool" and kinds.get("DayFont") == "font" and "Year" in kinds and \
+            kinds.get("BackColor") == "color" and "Left" in kinds, kinds
+        assert w.project.components() == ["MSACAL"], w.project.components()
+        dlg = ComponentsDialog(w, w.project)
+        rows = {dlg.list.item(i).data(Qt.ItemDataRole.UserRole): dlg.list.item(i).checkState()
+                for i in range(dlg.list.count())}
+        assert rows.get("MSACAL") == Qt.CheckState.Checked, rows
+        dlg.reject()
+        f = w.open_designer(w.project.module("Form1"))
+        it1 = f.items.get(f.root.children[0])
+        assert it1 is not None and "Calendar1" in it1.visual.text(), it1 and it1.visual
+        c = f.place_new("MSACAL.Calendar", QRect(10, 120, 160, 120), None)
+        assert c is not None and c.name == "Calendar2", c
+        names = [x.name for x in c.items]
+        assert names[:5] == ["Height", "Left", "TabIndex", "Top", "Width"] and "_ExtentX" in names, names
+        w.props.show_object(f.module, f, c)
+        assert "ShowTitle" in [r.name for r in w.props.rows]
+        assert w.save_project()
+        frm = open(os.path.join(pdir, "Form1.frm"), encoding="cp1252").read()
+        assert "Begin MSACAL.Calendar Calendar2" in frm and frm.count('Object = "{8E27C92E') == 1, frm[:400]
+        cp = subprocess.run([sys.executable, os.path.join(ROOT, "compiler", "lbvc.py"), vbp, "-C", "-o",
+                             os.path.join(d, "cal.c")], capture_output=True, text=True)
+        assert cp.returncode == 0, cp.stderr
+        csrc = open(os.path.join(d, "cal.c")).read()
+        assert csrc.count('"_LbClsid", "s{8E27C92B-1264-101C-8A2F-040224009C02}"') == 2, cp.stderr
+        done(w)
+    finally:
+        os.environ.pop("LBSTUDIO_NO_AX", None)
+        if old_wine is None:
+            os.environ.pop("WINEPREFIX", None)
+        else:
+            os.environ["WINEPREFIX"] = old_wine
+
+
+def t_wine15(d):
+    """Phase 15.6: Tools > Options > Environment "Objects of COM (Wine)" writes the global setting of the programs
+    (comhost.conf of XDG_CONFIG_HOME), which reflibs and lbvc/wine.py read; the compiler marks a program that needs
+    COM (CreateObject of a class the runtime has not, GetObject, New of a type library), not one of Scripting"""
+    if os.name == "nt":
+        print("    (Windows: COM itself, no Wine)")
+        return
+    from lbstudio.dialogs import OptionsDialog
+    from lbvc import wine, reflibs
+    from lbvc.driver import compile_project, uses_com
+    old = os.environ.get("XDG_CONFIG_HOME")
+    os.environ["XDG_CONFIG_HOME"] = os.path.join(d, "cfg")
+    try:
+        pfx = os.path.join(d, "pfx")
+        os.makedirs(os.path.join(pfx, "drive_c"))
+        w = MainWindow()
+        dlg = OptionsDialog(w)
+        assert dlg.wine_prog is not None and dlg.wine_prog.text() == "" and dlg.wine_prog.placeholderText() == "wine"
+        dlg.wine_prog.setText("/usr/bin/wine")
+        dlg.wine_prefix.setText(pfx)
+        dlg._ok()
+        conf = os.path.join(d, "cfg", "linbasic-studio", "comhost.conf")
+        assert os.path.isfile(conf) and wine.conf_path() == conf
+        assert wine.read_conf() == {"wine": "/usr/bin/wine", "prefix": pfx}, wine.read_conf()
+        assert wine.prefix() == pfx and wine.program() == "/usr/bin/wine" and reflibs.wine_prefix() == pfx
+        dlg = OptionsDialog(w)                  # what it shows: the setting
+        assert dlg.wine_prefix.text() == pfx
+        dlg.wine_prog.setText("")
+        dlg.wine_prefix.setText("")
+        dlg._ok()
+        assert not os.path.exists(conf)         # both empty: the defaults, no file
+        w.close()
+        for code, com in (('Set o = CreateObject("Scripting.Dictionary")', False),
+                          ('Set o = CreateObject("Scripting.Dictionary.1")', False),
+                          ('Set o = CreateObject("VBScript.RegExp")', True), ('Set o = CreateObject(n)', True),
+                          ('Set o = GetObject(, "Excel.Application")', True)):
+            bas = os.path.join(d, "m.bas")
+            with open(bas, "w", encoding="cp1252", newline="\r\n") as f:
+                f.write(f'Attribute VB_Name = "M"\nSub Main()\nDim o As Object, n As String\n{code}\nEnd Sub\n')
+            csrc, _ = compile_project([bas], "cp1252")
+            assert uses_com(csrc) is com, (code, com)
+    finally:
+        if old is None:
+            os.environ.pop("XDG_CONFIG_HOME", None)
+        else:
+            os.environ["XDG_CONFIG_HOME"] = old
+
+
 TESTS = {"t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
-         "t_dsr2": t_dsr2}
+         "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15}
 
 
 def main():

@@ -1,0 +1,8 @@
+Type=Exe
+Object={8E27C92E-1264-101C-8A2F-040224009C02}#7.0#0; MSCAL.OCX
+Form=Form1.frm
+Startup="Form1"
+Command32=""
+Name="OcxFocus"
+ExeName32="OcxFocus.exe"
+CompilationType=0

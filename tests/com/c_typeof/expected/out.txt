@@ -1,0 +1,8 @@
+doc           True          True          False         True          True
+elem          False         True          True
+ours          True          False         True          False
+coll          False         True
+nothing1      False          91 
+nothing2      True           91 
+nothing3      True           91 
+nothing4      True           91 

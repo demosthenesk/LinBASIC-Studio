@@ -58,6 +58,7 @@ they did on Windows: the same events in the same order, the same numbers and dat
 * [Forms and controls](#forms-and-controls)
 * [Databases](#databases)
 * [Windows API](#windows-api)
+* [COM and OLE](#com-and-ole)
 * [Help](#help)
 * [The compiler](#the-compiler)
 * [Running compiled programs](#running-compiled-programs)
@@ -743,6 +744,44 @@ Strings, Variants and Types are passed as in VB6 (measured on VB6 SP6):
   `Err.Clear` and a missing DLL also leave 0. On Linux, the procedures of the runtime give the Windows
   error codes (2, 3, 5, 80, 183, 203 ...).
 
+## COM and OLE
+
+Programs can use the COM objects and ActiveX controls of Windows: references to type libraries,
+`CreateObject`, `GetObject`, `New`, `WithEvents`, `Implements` of an interface of a type library,
+ActiveX controls of other `.ocx` files on the forms, and the OLE container control.
+
+* **References** (Project → References): the type libraries of the registry (on Linux, of the Wine prefix),
+  of the folders of Tools → Options → Environment (all projects) or of the project
+  (References → Folders…), and any `.tlb`, `.olb`, `.dll` or `.ocx` file you browse to. Their constants,
+  Enums, records (`Type`) and modules of DLL functions (as `Declare`) can be used as in VB6.
+* **Objects:** late and early binding, the default member, `For Each`, `ByRef` arguments, events,
+  `TypeOf x Is Lib.Interface`, the errors of VB6 (`Err.Number`, `Err.Source`, `Err.Description`,
+  "Automation error"). Objects of the program given to COM (`ScriptControl.AddObject`, a SAX handler of
+  MSXML) are called back.
+* **ActiveX controls** (Project → Components, then the Toolbox): the control itself runs inside the form
+  on Windows, with the properties saved in the `.frm` / `.frx`, its events, the Extender (Left, Visible,
+  TabIndex …, `Controls.Add`), the focus and Tab. In the designer it is drawn by the control itself
+  (on Linux through Wine, when Wine is installed).
+* **The OLE container control:** `CreateEmbed`, `CreateLink`, the object saved in the `.frx`, its picture
+  on the form, `DoVerb` (the object is edited in its own window), `SaveToFile` / `ReadFromFile` in VB6's
+  format. In-place editing and the menus of the server are not supported.
+
+**On Linux** the objects run in [Wine](https://www.winehq.org/), which you install yourself
+(`sudo apt install wine`): `lbcomhost.exe`, a small program of LinBASIC Studio, runs in Wine, makes the
+objects there and does the calls of the program. File → Make copies it next to the program, and warns
+that the program needs Wine. Which Wine is used:
+
+1. a file `<program>.wine` next to the program, if there is one (lines `wine=` and `prefix=`;
+   a relative path is relative to the program's folder), so a program can carry its own prefix;
+2. Tools → Options → Environment → **Objects of COM (Wine)**: the Wine program and the prefix, for all
+   programs (`~/.config/linbasic-studio/comhost.conf`);
+3. `WINEPREFIX`, else `~/.wine`.
+
+What the objects can do is what Wine and the libraries installed in the prefix can do: Wine has its own
+VBScript, RegExp, MSXML and ScriptControl, and the libraries of Windows you install there (for example
+with `winetricks`) are used too. ActiveX controls and the OLE container run on Windows only; on Linux
+they are empty boxes with their names.
+
 ## Help
 
 LinBASIC Studio does **not** include any help files: the MSDN Library is Microsoft's work and is
@@ -863,10 +902,9 @@ network and no access to your desktop session or your screen.
 ## Known differences
 
 * **Not available:**
-  * OLE and COM: the OLE container control, Excel / Word automation, MSMQ, a bridge to the real COM
-    objects of Windows, and `.ocx` controls of other companies
-  * DirectX 7 / 8, the Script control, MSXML, ADOX and Microsoft Agent (libraries of Microsoft that are
-    not part of VB6), and DDE (the Link properties do nothing)
+  * on Linux, ActiveX controls of other `.ocx` files and the OLE container control (they need Windows; the
+    COM objects without a window run in Wine, see [COM and OLE](#com-and-ole))
+  * DirectX 7 / 8 and Microsoft Agent on Linux, and DDE (the Link properties do nothing)
   * setup programs: the Package and Deployment Wizard makes portable packages (an AppImage, a folder or
     an archive)
 * **Win32 API:** a window of another program cannot be found or changed on Linux. `FindWindow`

@@ -60,5 +60,7 @@
  "t_arrbyref": "T_ArrByRef",
  "t_lenvba": "T_LenVba",
  "t_fixarr": "T_FixArr",
- "t_varptrarr": "T_VarPtrArr"
+ "t_varptrarr": "T_VarPtrArr",
+ "t_errord": "T_ErrOrd",
+ "t_typeof91": "T_TypeOf91"
 }

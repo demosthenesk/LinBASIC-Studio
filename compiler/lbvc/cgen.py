@@ -171,6 +171,7 @@ class ClassInfo:
         self.bindable = []               # the properties marked data bound (VB_MemberFlags with "bindable"), as written
         self.events = {}                 # lower name -> N('event') with .index .psyms
         self.implements = []             # (class key, node) of Implements lines
+        self.com_impls = []              # (interface of a type library (com_iface), node): Implements Lib.IFace
         self.implementors = []           # keys of the classes that implement this one
         self.dispatch = {}               # C name of a member proc -> Sym of its interface dispatcher
         self.is_form = False
@@ -223,6 +224,7 @@ class Compiler:
         self.ptype = 'exe'               # the type of the project (exe, oleexe, oledll, control)
         self.typelibs = set()            # the type libraries it references: 'dao', 'adodb'
         self.uses_db = False             # a Data control, CreateObject("DAO.DBEngine..."): libvbdb
+        self.uses_com = False            # CreateObject of a class the runtime has not: COM (Linux: Wine, 15.6)
         self.global_cnames = []          # the module variables and Static locals: a copy of the server swaps them
         self.static_cnames = []
         self.warnings = []               # (file, message): what compiles but will not work
@@ -235,6 +237,10 @@ class Compiler:
         self.protos = []
         self.inits = []
         self.consts = dict(vba_constants())
+        from . import symbols as _sym       # the other type libraries the project references (Phase 15.1)
+        for k, v in _sym.ext_constants().items():
+            self.consts.setdefault(k, v)
+        self.ext_quals = {d['library'].lower() for d in _sym.EXT_DOCS}
         self.comp_enums = set()          # the Public Enums of the components it uses (lower names)
         for comp in self.components:     # the members of the Public Enums of the components it uses
             for k, v in getattr(comp, 'consts', {}).items():
@@ -321,6 +327,8 @@ class Compiler:
                 self.err("invalid use of New keyword", node)
             return 'U:' + key
         lib, _, short = low.rpartition('.')
+        if lib == 'ador':                        # ADOR.Recordset: the Recordset of ADO (its library of MDAC)
+            lib = 'adodb'
         if short in STDFMT_TYPES and (lib == 'stdformat' or (not lib and 'stdformat' in self.typelibs)):
             t = STDFMT_TYPES[short]                # StdDataFormat ... (runtime/stdfmt.c)
             if new and t not in STDFMT_NEW:
@@ -367,7 +375,328 @@ class Compiler:
                 if new:
                     self.err("invalid use of New keyword", node)
                 return 'O:dao.coll'
+        t = self.ext_lib_type(low, new, node)
+        if t:
+            return t
+        missing = getattr(self.typelibs, 'missing', ())
+        if missing:                              # VB6: a reference marked MISSING: in Project > References
+            self.err(f"Can't find project or library (MISSING: {missing[0]}): {name}", node)
         self.err(f"user-defined type not defined: {name}", node)
+
+    def com_events(self, tn, node):
+        """WithEvents x As Lib.Class of a type library: (IID of its default source interface, [(DISPID, lower name)])
+        for the sink of the runtime (com.c); None if tn is no class of such a library"""
+        from .symbols import ext_type
+        doc, t = ext_type(tn)
+        if t is None or t['kind'] != 'coclass':
+            return None
+        src = [i for i in t.get('implements', []) if i.get('source')]
+        src = [i for i in src if i.get('default')] or src
+        if not src:
+            self.err(f"object does not source automation events: {t['name']}", node)
+            return None
+        name = src[0]['name'].split('.')[-1]
+        _, it = ext_type(f"{doc['library']}.{name}")
+        if it is None or not it.get('guid'):
+            self.err(f"object does not source automation events: {t['name']}", node)
+            return None
+        evs = [(m['memid'], m['name'].lower()) for m in it.get('members', []) if m.get('kind') == 'func'
+               and not (0x60000000 <= (m.get('memid') or 0) < 0x60020000)]
+        return it['guid'], evs
+
+    COM_LETTER = {2: 'i', 3: 'l', 4: 'f', 5: 'd', 6: 'c', 7: 't', 8: 's', 9: 'o', 13: 'o', 11: 'b', 12: 'v', 17: 'y',
+                  16: 'y', 18: 'i', 19: 'l', 22: 'l', 23: 'l'}
+    COM_CTYPE = {'i': 'short', 'l': 'int', 'f': 'float', 'd': 'double', 'c': 'long long', 't': 'double',
+                 's': 'vb_wchar *', 'o': 'void *', 'b': 'short', 'v': 'vb_VARIANT', 'y': 'unsigned char', 'a': 'void *'}
+
+    def com_iface(self, name, node):
+        """Implements Lib.IFace of a referenced type library: {'name', 'iid', 'dual', 'members'} (the members of the
+        interface and of those it derives from, but IUnknown's and IDispatch's), or None"""
+        from .symbols import ext_type
+        doc, t = ext_type(name)
+        if t is None or t['kind'] not in ('interface', 'dispatch') or not t.get('guid'):
+            return None
+        if t['kind'] == 'dispatch' and 'dual' not in t.get('flags', []):
+            self.err(f"bad interface for Implements: {name} (a dispinterface; only dual and vtable interfaces)", node)
+            return None
+        members, seen, dual = [], set(), t['kind'] == 'dispatch'
+        cur, depth = t, 0
+        chain = []
+        while cur is not None and depth < 16:
+            chain.append(cur)
+            base = [i['name'] for i in cur.get('implements', [])]
+            if not base:
+                break
+            bn = base[0].split('.')[-1].lower()
+            if bn == 'idispatch':
+                dual = True
+                break
+            if bn == 'iunknown':
+                break
+            _, cur = ext_type(base[0] if '.' in base[0] else f"{doc['library']}.{base[0]}")
+            depth += 1
+        for it in reversed(chain):
+            for m in it.get('members', []):
+                if m.get('kind') != 'func' or 0x60000000 <= (m.get('memid') or 0) < 0x60020000:
+                    continue
+                if 'sig' not in m:
+                    self.err(f"bad interface for Implements: {name} (no vtable in its type library)", node)
+                    return None
+                key = (m['name'].lower(), m.get('invoke'))
+                if key not in seen:
+                    seen.add(key)
+                    members.append(m)
+        return {'name': t['name'], 'iid': t['guid'], 'dual': dual, 'members': members, 'lib': doc['library']}
+
+    def com_t_of(self, t, tnode):
+        """x As Lib.IFace / Lib.Class of a type library: the name of the type, for early binding, or None"""
+        if t != 'Object' or tnode is None or getattr(tnode, 'new', False) and False:
+            return None
+        return tnode.name if self.com_static_iface(tnode.name) is not None else None
+
+    def com_static_iface(self, name, depth=0):
+        """{'name', 'iid', 'lib', 'members'} of an interface (or dual interface; a coclass: its default interface) of a
+        referenced type library, its members and those of the interfaces it derives from; None otherwise"""
+        if not name or depth > 8:
+            return None
+        cache = self.__dict__.setdefault('_com_ifaces', {})
+        key = name.lower()
+        if key in cache:
+            return cache[key]
+        from .symbols import ext_type
+        doc, t = ext_type(name)
+        res = None
+        if t is not None and t['kind'] == 'coclass':
+            imp = [i for i in t.get('implements', []) if i.get('default') and not i.get('source')] or \
+                  [i for i in t.get('implements', []) if not i.get('source')]
+            if imp:
+                n = imp[0]['name']
+                res = self.com_static_iface(n if '.' in n else f"{doc['library']}.{n}", depth + 1)
+        elif t is not None and t.get('guid') and (t['kind'] == 'interface' or (
+                t['kind'] == 'dispatch' and 'dual' in t.get('flags', []))):
+            members, chain, cur = [], [], t
+            while cur is not None and len(chain) < 16:
+                chain.append(cur)
+                base = [i['name'] for i in cur.get('implements', [])]
+                if not base or base[0].split('.')[-1].lower() in ('idispatch', 'iunknown'):
+                    break
+                _, cur = ext_type(base[0] if '.' in base[0] else f"{doc['library']}.{base[0]}")
+            for it in reversed(chain):
+                members += [m for m in it.get('members', []) if m.get('kind') == 'func' and 'sig' in m
+                            and not 0x60000000 <= (m.get('memid') or 0) < 0x60020000]
+            res = {'name': t['name'], 'iid': t['guid'], 'lib': doc['library'], 'members': members}
+        cache[key] = res
+        return res
+
+    def com_ret_iface(self, iface, mem):
+        """the interface of the object a member gives ([out, retval] IFoo **), or None"""
+        raw = None
+        for p in mem['sig']['params']:
+            if len(p) > 3 and p[3] & 8:
+                raw = p
+        if raw is None or raw[0] != 29 or not raw[2]:
+            return None
+        return self.com_static_iface(raw[2] if '.' in raw[2] else f"{iface['lib']}.{raw[2]}")
+
+    def com_member(self, iface, low, kind):
+        """the member of an interface a call of kind uses (Get / a function, Let, Set), or None"""
+        want = {'VBM_GET': ('get', 'func'), 'VBM_METHOD': ('func', 'get'), 'VBM_LET': ('let',),
+                'VBM_SET': ('set', 'let')}[kind]
+        for w in want:
+            for m in iface['members']:
+                if m['name'].lower() == low and m.get('invoke', 'func') == w and m['sig']['ret'][0] == 25:
+                    return m
+        return None
+
+    def com_call_fn(self, iface, mem, node):
+        """a C function calling vb_com_call with the descriptor of the member (vb_comcall), or None when a parameter
+        is of a type early binding does not take (the call is then late bound)"""
+        from .symbols import ext_type
+        sig = mem['sig']
+        kinds, ret, iids, riid = '', '0', [], '0'
+        for raw in sig['params']:
+            flags = raw[3] if len(raw) > 3 else 1
+            if flags & 4:
+                return None
+            try:
+                k = self.com_kind_quiet(raw, iface['lib'])
+            except ValueError:
+                return None
+            iid = '0'
+            if k.lower() == 'o' and raw[0] == 29 and raw[2]:
+                _, rt = ext_type(raw[2] if '.' in raw[2] else f"{iface['lib']}.{raw[2]}")
+                if rt is not None and rt.get('guid') and rt['kind'] in ('interface', 'dispatch'):
+                    iid = f'"{rt["guid"]}"'
+            if flags & 8:
+                ret, riid = f"'{k.lower()}'", iid
+                continue
+            kinds += k
+            iids.append(iid)
+        n = self.__dict__.setdefault('_ncc', [0])
+        n[0] += 1
+        i = n[0]
+        self.protos.append(f"static const char *const CCI_{i}[] = {{ {', '.join(iids + [riid])} }};")
+        self.protos.append(f'static const vb_comcall CC_{i} = {{ "{iface["iid"]}", "{c_utf8(mem["name"].lower())}", '
+                           f'{sig["slot"]}, "{kinds}", {ret}, CCI_{i} }};')
+        self.protos.append(f"static vbvar CCF_{i}(vbobj o, const char *nm, vb_i32 k, vb_i32 c, vbvar *v) "
+                           f"{{ (void)nm; return vb_com_call(o, &CC_{i}, k, c, v); }}")
+        return f"CCF_{i}"
+
+    def com_kind_quiet(self, raw, lib):
+        """com_kind without errors: ValueError for a type early binding does not take"""
+        errs = []
+        saved = self.err
+        self.err = lambda msg, node=None: errs.append(msg)
+        try:
+            k = self.com_kind(raw, lib, None)
+        finally:
+            self.err = saved
+        if errs:
+            raise ValueError(errs[0])
+        return k
+
+    def com_kind(self, raw, lib, node):
+        """the letter of a parameter of a vtable function (upper case: by reference) from [vt, pointer levels, ref]"""
+        from .symbols import ext_type
+        vt, pl, ref = raw[0], raw[1], raw[2]
+        letter = None
+        if vt == 29 and ref:
+            _, t = ext_type(ref if '.' in ref else f"{lib}.{ref}")
+            depth = 0
+            while t is not None and t['kind'] == 'alias' and depth < 8:
+                a = (t.get('alias') or '')
+                vb = {'Integer': 'i', 'Long': 'l', 'Single': 'f', 'Double': 'd', 'Currency': 'c', 'Date': 't',
+                      'String': 's', 'Boolean': 'b', 'Variant': 'v', 'Byte': 'y', 'Object': 'o', 'ULong': 'l',
+                      'UShort': 'i', 'LongPtr': 'l'}.get(a)
+                if vb:
+                    letter = vb
+                    t = None
+                    break
+                _, t = ext_type(a if '.' in a else f"{lib}.{a}")
+                depth += 1
+            if t is not None and t['kind'] in ('interface', 'dispatch', 'coclass'):
+                letter, pl = 'o', pl - 1          # IFoo *: an object passed by value
+            elif t is not None and t['kind'] == 'enum':
+                letter = 'l'
+        elif vt & 0x2000:
+            letter, pl = 'a', pl                  # SAFEARRAY(x): a SAFEARRAY * by value, ** by reference
+        else:
+            letter = self.COM_LETTER.get(vt)
+        if letter is None or pl not in (0, 1):
+            self.err(f"a parameter type of the type library is not supported yet in Implements: {raw}", node)
+            return 'l'
+        return letter.upper() if pl == 1 else letter
+
+    def com_vtables(self, ci, k, th, out):
+        """the vtables of Implements Lib.IFace (vb_comvt): a function for each member with the signature of the type
+        library, calling vb_comvt_call; the slots name the thunks of the procedures that implement the members"""
+        names = []
+        for j, (iface, node) in enumerate(ci.com_impls):
+            slots, funcs, vt = [], [], {}
+            for m in iface['members']:          # what VB6 refuses of the interface itself (oracle DEV-15/c_implnh)
+                if m['sig']['ret'][0] != 25:
+                    self.err("Bad interface for Implements: method does not return HRESULT", node)
+                for raw in m['sig']['params']:
+                    fl = raw[3] if len(raw) > 3 else 1
+                    if fl & 4 or (fl & 2 and not fl & 1 and not fl & 8):
+                        self.err("Bad interface for Implements: method has out-only or LCID parameter", node)
+            for m in iface['members']:
+                inv = m.get('invoke', 'func')
+                pk = {'func': ('sub', 'function'), 'get': ('property get',), 'let': ('property let',),
+                      'set': ('property set',)}[inv]
+                pname = f"{iface['name']}_{m['name']}".lower()
+                p = ci.members.get(pname)
+                if p is not None and p.kind == 'prop':
+                    p = getattr(p, inv if inv in ('get', 'let', 'set') else 'get', None)
+                if p is None or p.kind != 'proc' or p.pkind not in pk:
+                    self.err(f"object module needs to implement '{m['name']}' for interface '{iface['name']}'", node)
+                    continue
+                sig = m['sig']
+                kinds, ret, cdecl = '', '0', []
+                for i, raw in enumerate(sig['params']):
+                    flags = raw[3] if len(raw) > 3 else 1
+                    kl = self.com_kind(raw, iface['lib'], node)
+                    if flags & 8:                 # [out, retval]: the value of the Function / Property Get
+                        ret = f"'{kl.lower()}'"
+                        cdecl.append(f"{self.COM_CTYPE[kl.lower()]} *a{i}")
+                        continue
+                    kinds += kl
+                    ct = self.COM_CTYPE[kl.lower()]
+                    cdecl.append(f"{ct} {'*' if kl.isupper() else ''}a{i}")
+                idx = len(slots)
+                fname = f"CVF_{k}_{j}_{idx}"
+                addrs = ', '.join(f"&a{i}" for i in range(len(sig['params'])))
+                funcs.append(f"static vb_i32 VB_STDCALL {fname}({', '.join(['void *t'] + cdecl)}) "
+                             f"{{ void *a[] = {{ {addrs + ', ' if addrs else ''}0 }}; return vb_comvt_call(t, {idx}, a); }}")
+                kd = {'func': 'VBM_METHOD', 'get': 'VBM_GET', 'let': 'VBM_LET', 'set': 'VBM_SET'}[inv]
+                slots.append(f'{{ "{c_utf8(m["name"].lower())}", {kd}, {th.proc(p)}, {m["memid"]}, "{kinds}", {ret} }}')
+                vt[sig['slot']] = fname
+            base = ['(void *)vb_comvt_qi', '(void *)vb_comvt_addref', '(void *)vb_comvt_release']
+            if iface['dual']:
+                base += ['(void *)vb_comvt_tic', '(void *)vb_comvt_ti', '(void *)vb_comvt_ids', '(void *)vb_comvt_invoke']
+            top = max(list(vt) + [len(base) - 1])
+            tbl = [base[i] if i < len(base) else (f"(void *){vt[i]}" if i in vt else '0') for i in range(top + 1)]
+            out.extend(funcs)
+            out.append(f"static const vb_comslot CS_{k}_{j}[] = {{ {', '.join(slots) or '{ 0, 0, 0, 0, 0, 0 }'} }};")
+            out.append(f"static void *const CVT_{k}_{j}[] = {{ {', '.join(tbl)} }};")
+            out.append(f'static const vb_comvt CV_{k}_{j} = {{ "{iface["iid"]}", {1 if iface["dual"] else 0}, '
+                       f'{len(slots)}, CS_{k}_{j}, CVT_{k}_{j} }};')
+            names.append(f"&CV_{k}_{j}")
+        out.append(f"static const vb_comvt *const CVL_{k}[] = {{ {', '.join(names)}, 0 }};")
+        return f"CVL_{k}"
+
+    def com_events_end(self, f, key, out):
+        """the end of the table of handlers of a WithEvents variable; for a class of COM it carries the source interface
+        (vb_comev): the runtime connects to it when the variable is Set"""
+        ce = getattr(f, 'wev_com', None)
+        if not ce:
+            return '{ 0, 0, 0 }'
+        iid, evs = ce
+        n = len(evs)
+        ids = ', '.join(str(i) for i, _ in evs) or '0'
+        names = ', '.join(f'"{c_utf8(nm)}"' for _, nm in evs) or '0'
+        out.append(f"static const vb_i32 CEI_{key}[] = {{ {ids} }};")
+        out.append(f"static const char *const CEN_{key}[] = {{ {names} }};")
+        out.append(f'static const vb_comev CE_{key} = {{ "{iid}", {n}, CEI_{key}, CEN_{key} }};')
+        return f"{{ 0, VBM_COMEV, (vb_thunk)(void *)&CE_{key} }}"
+
+    VB_NAMES = {'Integer', 'Long', 'Single', 'Double', 'Currency', 'Date', 'String', 'Boolean', 'Variant', 'Byte',
+                'Object'}
+    VT_NAMES = {'ULong': 'Long', 'UShort': 'Integer', 'SByte': 'Byte', 'LongPtr': 'Long', 'ULongPtr': 'Long',
+                'SCODE': 'Long', 'IUnknown': 'Object', 'LPSTR': 'String', 'LPWSTR': 'String', 'Decimal': 'Variant',
+                'LongLong': 'Currency', 'ULongLong': 'Currency'}
+
+    def ext_lib_type(self, low, new, node, depth=0):
+        """As Lib.Type of another type library the project references (Phase 15.1): an Enum is a Long, an alias
+        the type it names, an interface or a class an object (late bound until 15.3)"""
+        from .symbols import ext_type
+        doc, t = ext_type(low)
+        if t is None or depth > 8:
+            return None
+        kind = t['kind']
+        if kind in ('enum', 'alias', 'record', 'union') and new:
+            self.err("invalid use of New keyword", node)
+        if kind == 'enum':
+            return 'Long'
+        if kind == 'alias':
+            a = (t.get('alias') or '').replace('()', '')
+            if a in self.VB_NAMES:
+                return a
+            if a in self.VT_NAMES:
+                return self.VT_NAMES[a]
+            r = self.ext_lib_type(a.lower() if '.' in a else f"{doc['library'].lower()}.{a.lower()}", False, node,
+                                  depth + 1)
+            return r or 'Variant'
+        if kind in ('record', 'union'):
+            key = self.udt_names.get(('', t['name'].lower()))   # As Lib.RECT: its Type (tlbdecl.py)
+            if key is not None:
+                return 'U:' + key
+            self.err(f"a Type of the type library {doc['library']} is not supported yet: {t['name']}", node)
+        if kind == 'module':
+            self.err(f"user-defined type not defined: {t['name']}", node)
+        if new and kind != 'coclass':
+            self.err("invalid use of New keyword", node)
+        return 'Object'
 
     def ext_of(self, t, tnode):
         """As Lib.Class (a class of a component, late bound in C): its ClassInfo, for the members VB6
@@ -378,9 +707,23 @@ class Compiler:
         return e[1] if e else None
 
     def autonew_of(self, t, tnode):
-        """the class of Dim x As New C: a type, or 'P:proj.class' for a class of a component"""
+        """the class of Dim x As New C: a type, 'P:proj.class' for a class of a component, 'C:{CLSID}|Name' for a class
+        of a type library (COM)"""
         ext = self.ext_class(tnode.name.lower()) if t == 'Object' and tnode is not None else None
-        return f"P:{ext[0].name}.{ext[1].name}" if ext else t
+        if ext:
+            return f"P:{ext[0].name}.{ext[1].name}"
+        co = self.com_coclass(tnode.name, tnode) if t == 'Object' and tnode is not None else None
+        return f"C:{co[0]}|{co[1]}" if co else t
+
+    def com_coclass(self, name, node):
+        """New Lib.Class of a referenced type library: (CLSID, its name), or None; VB6's error when it cannot be made"""
+        from .symbols import ext_type
+        doc, t = ext_type(name)
+        if t is None or t['kind'] != 'coclass' or not t.get('guid'):
+            return None
+        if 'cancreate' not in t.get('flags', []):
+            self.err("invalid use of New keyword", node)
+        return t['guid'], t['name']
 
     def ext_class(self, low):
         """'proj.class' or 'class' of a component the program uses -> (CompInfo, ClassInfo), or None"""
@@ -545,14 +888,53 @@ class Compiler:
     DB_OCX = {'msadodclib.adodc', 'msdatagridlib.datagrid', 'msdatalistlib.datalist', 'msdatalistlib.datacombo',
               'msdbgrid.dbgrid', 'msdbctls.dblist', 'msdbctls.dbcombo', 'msrdc.msrdc', 'msdatarepeaterlib.datarepeater'}
 
+    def is_ax(self, c):
+        """a control of an .ocx the forms runtime does not have: the control of COM (Windows, 15.4)"""
+        lib, _, cls = c.cls.rpartition('.')
+        low = c.cls.lower()
+        if not lib or lib.lower() == 'vb' or low in self.SUPPORTED_OCX or low in getattr(self, 'uctl_names', ()):
+            return False
+        return low not in self.DB_OCX
+
+    def ax_clsid(self, c):
+        """the CLSID of the class of an ActiveX control, from the type library of its .ocx (Object= of the .vbp)"""
+        from . import symbols as _sym
+        lib, _, cls = c.cls.rpartition('.')
+        libs = {lib.lower()}
+        if lib.lower().endswith('ctl'):         # the controls of a library that also has classes: MSScriptControlCtl,
+            libs.add(lib.lower()[:-3])          # WMPLibCtl (VB6 names them so)
+        for doc in _sym.EXT_DOCS:
+            if (doc.get('library') or '').lower() not in libs:
+                continue
+            for t in doc.get('types', []):
+                if t.get('kind') == 'coclass' and (t.get('name') or '').lower() == cls.lower() and t.get('guid'):
+                    return t['guid'].upper()
+        return None
+
     def check_control(self, ast, c):
         """a warning for a control that the forms runtime does not have (it stays an empty box)"""
         lib, _, cls = c.cls.rpartition('.')
+        if self.is_ax(c):
+            if (ast.file, c.cls.lower()) in {(f, k) for f, k, _ in self.warnings}:
+                return
+            if self.ax_clsid(c):
+                msg = (f"{c.name} is an ActiveX control ({c.cls}): the control itself on Windows; "
+                       f"on Linux it stays an empty box")
+            else:
+                msg = (f"{c.name} is an ActiveX control ({c.cls}) whose type library was not found "
+                       f"(Project > References > Folders): it stays an empty box")
+            self.warnings.append((ast.file, c.cls.lower(), msg))
+            return
         if c.cls.lower() == 'vb.data' or c.cls.lower() in self.DB_OCX:   # the database runtime (libvbdb)
             self.uses_db = True
             if c.cls.lower() == 'vb.data':
                 return
         if lib.lower() == 'vb' and cls.lower() in self.INTRINSIC:
+            return
+        if c.cls.lower() == 'vb.ole':           # the OLE container (Phase 15.5): on Windows the object itself
+            if (ast.file, 'vb.ole') not in {(f, k) for f, k, _ in self.warnings}:
+                self.warnings.append((ast.file, 'vb.ole', f"{c.name} is an OLE container: the object itself on "
+                                                           f"Windows; on Linux it stays an empty box"))
             return
         if c.cls.lower() in self.SUPPORTED_OCX or c.cls.lower() in self.uctl_names:
             return
@@ -1073,6 +1455,7 @@ class Compiler:
                         sym.fixlen = self.fixlen_of(mk, v.type, v)
                         sym.autonew = self.autonew_of(t, v.type) if (v.type is not None and v.type.new) else None
                         sym.ext = self.ext_of(t, v.type)
+                        sym.com_t = self.com_t_of(t, v.type)
                         sym.withevents = getattr(v, 'withevents', False)
                         if sym.withevents:
                             if not cls:
@@ -1092,6 +1475,9 @@ class Compiler:
                                 sym.wev_rt = True
                             elif t == 'Object' and self.ext_class(tn):
                                 sym.wev_ext = self.ext_class(tn)[1]   # a class of a component: its events
+                            elif t == 'Object' and self.com_events(tn, v) is not None:
+                                sym.wev_ctl = True       # a class of a type library (COM, Phase 15.2): its events by name
+                                sym.wev_com = self.com_events(tn, v)
                             elif not (t.startswith('O:') and t[2:] in self.classes):
                                 self.err("WithEvents needs a class of this project", v)
                         if cls:
@@ -1126,7 +1512,8 @@ class Compiler:
                             self.err("user-defined types cannot be passed ByVal", p)
                         params.append(Sym('param', p.name, t=pt, byval=p.byval, optional=p.optional,
                                           default=dv, array=p.isarray, paramarray=getattr(p, 'paramarray', False),
-                                          ext=self.ext_of(pt, p.type)))
+                                          ext=self.ext_of(pt, p.type), wide=getattr(p, 'wide', False)))
+                        params[-1].com_t = self.com_t_of(pt, p.type)
                         if params[-1].paramarray and p is not it.params[-1]:
                             self.err("ParamArray must be the last parameter", p)
                     seen_opt = False
@@ -1202,6 +1589,11 @@ class Compiler:
                             if last.lower() in self.classes and (q.lower() == self.project_name.lower() or any(
                                     q.lower() == c.name.lower() for c in self.components)):
                                 iname = last
+                        if iname.lower() not in self.classes:
+                            ci_com = self.com_iface(iname, it)
+                            if ci_com is not None:   # an interface of a type library: a vtable for COM (com.c)
+                                self.classes[mk].com_impls.append((ci_com, it))
+                                continue
                         t = self.resolve_type(mk, iname, it)
                         if not (t.startswith('O:') and t[2:] in self.classes) or t[2:] == mk:
                             self.err(f"bad interface for Implements: {it.name}", it)
@@ -1467,6 +1859,8 @@ class Compiler:
             head.insert(1, '/* lbvc:forms */')
         if self.needs_db():
             head.insert(1, '/* lbvc:db */')
+        if self.uses_com:
+            head.insert(1, '/* lbvc:com */')
         for s, cname in self.strings.items():
             units = unescape_bytes(s).encode('utf-16-le')
             vals = [str(int.from_bytes(units[i:i + 2], 'little')) for i in range(0, len(units), 2)]
@@ -1556,6 +1950,10 @@ class Compiler:
             return f"&vb_cls_{t[12:]}"
         if t.startswith('P:'):                  # a class of a component (Dim x As New Proj.Class)
             return f'vb_component_class("{c_utf8(t[2:])}")'
+        if t.startswith('C:'):                  # a class of a type library (COM): made when first used
+            clsid, _, name = t[2:].partition('|')
+            self.uses_com = True
+            return f'vb_com_class("{clsid}", "{c_utf8(name)}")'
         return f"&CLS_{cident(t[2:])}"
 
     # ---------------------------------------------------------------- user-defined types
@@ -1653,6 +2051,25 @@ class Compiler:
         from .project.source import Property, PropertyBlock, FrxRef
         from .project.frx import FrxStore
         out = []
+        ax = self.ax_clsid(ctl) if ctl is not ci.form_root and self.is_ax(ctl) else None
+        ole = ctl is not ci.form_root and ctl.cls.lower() == 'vb.ole'   # its object: the bytes of the .frx
+        if ax:
+            out.extend(['"_LbClsid"', f'"s{ax}"'])
+
+        def frx_raw(it):
+            """the bytes of a value of the .frx (an ActiveX control: IPersistPropertyBag / IPersistStreamInit)"""
+            from .project.fsutil import ci_path
+            v = it.value
+            path = ci_path(os.path.join(ci.form_dir or '.', v.file))
+            if not os.path.exists(path):
+                return None
+            key = (path, ci.form_enc)
+            st = self.frx_cache.get(key)
+            if st is None:
+                offs = [x.value.offset for c in ci.form_root.walk() for x in c.items
+                        if isinstance(x, Property) and isinstance(x.value, FrxRef) and x.value.file == v.file]
+                st = self.frx_cache[key] = FrxStore.load(path, offs, encoding=ci.form_enc or 'cp1252')
+            return 'b' + bytes(st.raw(v.offset)).hex()
 
         def value(it):
             v = it.value
@@ -1721,7 +2138,16 @@ class Compiler:
         def walk(items, prefix):
             for it in items:
                 if isinstance(it, PropertyBlock):
+                    if ax and it.guid:              # an object of the control (StdFont ...): its CLSID, then its properties
+                        g = it.guid.strip()
+                        g = g if g.startswith('{') else '{' + g + '}'
+                        out.extend([f'"{c_utf8(prefix + it.name)}"', f'"c{g.upper()}"'])
                     walk(it.items, prefix + it.name + '.')
+                elif (ax or ole) and isinstance(it, Property) and isinstance(it.value, FrxRef) and \
+                        (it.name.lower() == 'oleobjectblob' or value(it) is None):
+                    val = frx_raw(it)
+                    if val is not None:
+                        out.extend([f'"{c_utf8(prefix + it.name)}"', f'"{val}"'])
                 elif isinstance(it, Property) and it.name.lower() == 'oleobjectblob' and isinstance(it.value, FrxRef):
                     blob(it)
                 elif isinstance(it, Property) and it.name.lower() == 'buddyproperty' and not prefix:
@@ -1776,7 +2202,8 @@ class Compiler:
         sup.append(f"static const vb_member EV_{k}[] = {{ {tbl} }};")
         for f in ci.fields:                     # WithEvents variables of controls: event name -> handler
             if getattr(f, 'wev_ctl', False):
-                rows = [f'{{ "{c_utf8(n)}", VBM_METHOD, {th.proc(m)} }}' for n, m in f.wev_handlers] + ['{ 0, 0, 0 }']
+                rows = [f'{{ "{c_utf8(n)}", VBM_METHOD, {th.proc(m)} }}' for n, m in f.wev_handlers] + \
+                    [self.com_events_end(f, f"{k}_{f.cname}", sup)]
                 sup.append(f"static const vb_member HT_{k}_{f.cname}_m[{len(rows)}] = {{ {', '.join(rows)} }};")
         sup.append(f'static const vbf_formdef FD_{k} = {{ "{c_utf8(ci.name)}", FP_{k}, {len(ctls)}, CD_{k}, EV_{k}, {len(evs)}, {1 if ci.is_mdi else 2 if ci.is_uctl else 0} }};')
 
@@ -1826,7 +2253,8 @@ class Compiler:
         if not ci.is_form:                       # WithEvents variables of controls, forms, ADO objects: event name -> handler
             for f in ci.fields:
                 if getattr(f, 'wev_ctl', False):
-                    rows = [f'{{ "{c_utf8(n)}", VBM_METHOD, {th.proc(m)} }}' for n, m in f.wev_handlers] + ['{ 0, 0, 0 }']
+                    rows = [f'{{ "{c_utf8(n)}", VBM_METHOD, {th.proc(m)} }}' for n, m in f.wev_handlers] + \
+                        [self.com_events_end(f, f"{k}_{f.cname}", out)]
                     out.append(f"static const vb_member HT_{k}_{f.cname}_m[{len(rows)}] = {{ {', '.join(rows)} }};")
         for low, m in ci.members.items():
             if m.kind == 'var':
@@ -1885,6 +2313,8 @@ class Compiler:
         em = getattr(ci, 'enummember', None)
         form += f', "{c_utf8(em)}"' if em else ', 0'
         form += f', "{c_utf8(ci.progid)}"' if ci.progid else ', 0'
+        if ci.com_impls:                         # Implements Lib.IFace: the vtables COM calls
+            form += f', {self.com_vtables(ci, k, th, out)}'
         out.append(f'static const vb_class CLS_{k} = {{ "{c_utf8(ci.name)}", sizeof(C_{k}), CI_{k}, '
                    f'{"CT_" + k if ci.term else "0"}, CC_{k}, MB_{k}, {len(members)}, {dm}, 0, 0, {ifl}{form} }};')
         out.append('')
@@ -1932,7 +2362,7 @@ class Compiler:
 
     def needs_db(self):
         return bool({'dao', 'adodb', 'msbind', 'rdo'} & self.typelibs) or self.uses_db or \
-            any(s.lower().startswith(('dao.dbengine', 'dao.privatedbengine', 'adodb.', 'rdo.', 'msrdo20.')) for s in self.strings)
+            any(s.lower().startswith(('dao.dbengine', 'dao.privatedbengine', 'adodb.', 'ador.', 'rdo.', 'msrdo20.')) for s in self.strings)
 
     def check_init(self):
         """the run-time switches of the code VB6 makes: Remove Floating Point Error Checks"""
@@ -2024,6 +2454,8 @@ class ProcGen:
 
     def __init__(self, comp, mk, ast, sym):
         self.c = comp
+        if getattr(comp, 'ext_quals', None):
+            self.LIB_QUALS = ProcGen.LIB_QUALS | comp.ext_quals     # Shell32.ssfWINDOWS
         self.mk = mk
         self.ast = ast
         self.sym = sym
@@ -2113,6 +2545,7 @@ class ProcGen:
                                                   storage='param', optional=p.optional)
             self.locals[p.name.lower()].ismissing_ok = p.optional and p.t == 'Variant'
             self.locals[p.name.lower()].ext = getattr(p, 'ext', None)
+            self.locals[p.name.lower()].com_t = getattr(p, 'com_t', None)
         # Out of stack space (28): an endless recursion is an error the program can trap, as in VB6
         prologue.append("{ char vb_sc; if ((char *)&vb_sc < vb_stack_lim) { vb_raise(28); goto vb_exit; } }")
         if self.cls:
@@ -2623,7 +3056,9 @@ class ProcGen:
             if self.ev_count(u.base):
                 return self._leaf(e, evs, True)     # a.b().c: the whole chain is one event
             if u.base.kind == 'name' and self._lookup_quiet(u.base) is None:
-                return ('var', e)                # App.Path, Err.Number, an Enum's member
+                if u.base.name.lower() == 'err':  # Err.Number ...: what the calls around it change, in its place
+                    return self._leaf(e, evs, True)   # (VB6 oracle DEV-15/l_errord, native code)
+                return ('var', e)                # App.Path, an Enum's member
             bt = self.dry_type(u.base)
             if bt is None or is_udt(bt):         # Enum.Member, a field of a Type
                 return ('var', e)
@@ -3237,7 +3672,65 @@ class ProcGen:
                     return E("(vb_raise(438), vb_v_empty())", 'Variant')
                 if obj in ('err', 'app', 'debug'):
                     self.err(f"{self.describe(m)} is not supported yet", node)
+        cc = self.com_early(m, kind if not args else 'VBM_GET')
+        if cc is not None:                       # x.Member of x As Lib.IFace: through its vtable (VB6)
+            fn, np = cc
+            b = self.member_base(m)
+            if b.t == 'Object':
+                if args and np == 0:             # x.Attributes(0): the default member of what Attributes gives
+                    got = self.late(b, m.name.lower(), [], node, 'VBM_GET', None, callfn=fn)
+                    return self.default_member(got, args, node, kind, value)
+                if args and kind != 'VBM_GET':
+                    cc = self.com_early(m, kind)
+                    if cc is None:
+                        return self.member_of(b, m.name, args, node, kind, value)
+                    fn = cc[0]
+                return self.late(b, m.name.lower(), args, node, kind, value, callfn=fn)
         return self.member_of(self.member_base(m), m.name, args, node, kind, value)
+
+    def com_expr_iface(self, node, depth=0):
+        """the interface of a type library an expression is statically of (x As Lib.IFace, x.Member that gives one),
+        as com_static_iface gives it, or None"""
+        if node is None or depth > 16:
+            return None
+        if node.kind == 'name':
+            sy = self._lookup_quiet(node)
+            ct = getattr(sy, 'com_t', None) if sy is not None and sy.kind == 'var' else None
+            return self.c.com_static_iface(ct) if ct else None
+        m, base = None, None
+        if node.kind == 'member':
+            m, base = node, node.base
+        elif node.kind == 'apply' and node.base.kind == 'member':
+            m, base = node.base, node.base.base
+        if m is None:
+            return None
+        par = self.com_expr_iface(base, depth + 1)
+        if par is None:
+            return None
+        mem = self.c.com_member(par, m.name.lower(), 'VBM_GET')
+        if mem is None:
+            return None
+        res = self.c.com_ret_iface(par, mem)
+        nparams = sum(1 for p in mem['sig']['params'] if not (len(p) > 3 and p[3] & 8))
+        if res is not None and node.kind == 'apply' and node.args and nparams == 0:
+            dm = next((x for x in res['members'] if x.get('memid') == 0 and x.get('invoke', 'func') in ('get', 'func')
+                       and x['sig']['ret'][0] == 25), None)       # x.Attributes(0): of the default member
+            res = self.c.com_ret_iface(res, dm) if dm is not None else None
+        return res
+
+    def com_early(self, m, kind):
+        """(the call function, the number of its parameters) of x.Member when x is statically of an interface of a type
+        library (early binding), or None"""
+        iface = self.com_expr_iface(m.base)
+        if iface is None:
+            return None
+        mem = self.c.com_member(iface, m.name.lower(), kind)
+        if mem is None:
+            return None
+        fn = self.c.com_call_fn(iface, mem, m)
+        if fn is None:
+            return None
+        return fn, sum(1 for p in mem['sig']['params'] if not (len(p) > 3 and p[3] & 8))
 
     def member_of(self, b, name, args, node, kind='VBM_GET', value=None):
         """b.name(args): read (VBM_GET / VBM_METHOD), or assign value (VBM_LET / VBM_SET)"""
@@ -3335,8 +3828,25 @@ class ProcGen:
         """late-bound call (Object, Variant, Collection)"""
         vals = []
         args = list(args or [])
+        names = []
         if any(a is not None and a.kind == 'named' for a in args):
-            args = self.order_named(b.t, name, args, node)
+            if b.t in ('Object', 'Variant') and not self.named_known(b.t, name, args, node):
+                # an object known only when the program runs (CreateObject("Word.Application")): the names go to
+                # it (IDispatch, as VB6: vb_late_on); the named ones last
+                pos = []
+                for a in args:
+                    if a is not None and a.kind == 'named':
+                        break
+                    pos.append(a)
+                rest = args[len(pos):]
+                if any(a is None or a.kind != 'named' for a in rest):
+                    self.err("named arguments must come after the others", node)
+                if len({a.name.lower() for a in rest}) != len(rest):
+                    self.err("named argument already specified", node)
+                names = [a.name for a in rest]
+                args = pos + [a.e for a in rest]
+            else:
+                args = self.order_named(b.t, name, args, node)
         back = []                                # ByRef: plain variables get the callee's value back
         owned = False                            # an object among the arguments: the callee may write a ByRef
         for i, a in enumerate(args):             # value over it (Solve(Text1)), so the arguments are copies
@@ -3388,7 +3898,11 @@ class ProcGen:
                 backs.append(f"vb_vfree(&{arr}[{i}]);")
             argv = f"{len(vals)}, {arr}"
         lname = c_utf8(name)
-        if callfn:                               # (UserControl.TextHeight: the built-in member, not the class's own)
+        if names:
+            nl = ', '.join(f'"{c_utf8(n)}"' for n in names)
+            fn = 'vb_late_on' if is_obj(b.t) else 'vb_late_n'
+            call = f"{fn}({b.code}, \"{lname}\", {kind}, {argv}, {len(names)}, (const char *const[]){{ {nl} }})"
+        elif callfn:                             # (UserControl.TextHeight: the built-in member, not the class's own)
             call = f"{callfn}({b.code}, \"{lname}\", {kind}, {argv})"
         elif is_obj(b.t):
             call = f"vb_late_o({b.code}, \"{lname}\", {kind}, {argv})"
@@ -3419,6 +3933,15 @@ class ProcGen:
                    'O:scripting.textstream': 'itextstream', 'O:scripting.file': 'ifile', 'O:scripting.folder': 'ifolder',
                    'O:scripting.drive': 'idrive', 'O:scripting.files': 'ifilecollection',
                    'O:scripting.folders': 'ifoldercollection', 'O:scripting.drives': 'idrivecollection'}
+
+    def named_known(self, t, name, args, node):
+        """can the compiler put the named arguments in order itself (an object of the runtime by the name of its
+        member: order_named)? Else they go to the object when the program runs"""
+        try:
+            self.order_named(t, name, args, node)
+            return True
+        except VBError:
+            return False
 
     def order_named(self, t, name, args, node):
         """Add Item:=x, Key:=k on an object of the runtime: the arguments in the order of the type library"""
@@ -3592,6 +4115,11 @@ class ProcGen:
         ext = self.c.ext_class(e.cls.lower())
         if ext and e.cls.lower() not in self.c.classes:  # New Proj.Class: a class of a component
             return E(f'vb_component_new("{c_utf8(ext[0].name)}.{c_utf8(ext[1].name)}")', 'Object')
+        if e.cls.lower() not in self.c.classes:
+            co = self.c.com_coclass(e.cls, e)
+            if co:                               # New Lib.Class of a type library: CoCreateInstance (com.c)
+                self.c.uses_com = True
+                return E(f'vb_com_new("{co[0]}", "{c_utf8(co[1])}")', 'Object')
         t = self.c.resolve_type(self.mk, e.cls, e, new=True)
         if not t.startswith('O:'):
             self.err(f"invalid use of New keyword: {e.cls}", e)
@@ -3606,6 +4134,10 @@ class ProcGen:
         t = self.c.resolve_type(self.mk, e.cls, e)
         if not is_obj(t):
             self.err(f"expected: class name ({e.cls})", e)
+        if t == 'Object' and e.cls.lower() != 'object':
+            st = self.c.com_static_iface(e.cls)  # Lib.IFace / Lib.Class of a type library: QueryInterface (com.c)
+            if st is not None and st.get('iid'):
+                return E(f'vb_typeof_iid({self.conv(x, "Object", e)}, "{st["iid"]}")', 'Boolean')
         return E(f"vb_typeof({self.conv(x, 'Object', e)}, {self.c.cls_ref(t)})", 'Boolean')
 
     def x_un(self, e):
@@ -3900,6 +4432,11 @@ class ProcGen:
                     continue
                 if t == 'Variant':
                     t = 'Long'
+                if t == 'String' and getattr(p, 'wide', False):
+                    # [in] LPWSTR of a type library: the String itself, Unicode (VB6 passes its BSTR as it is)
+                    sx = f"*{x.ptr}" if x.ptr is not None and x.t == 'String' and not x.prop else self.conv(x, 'String', a)
+                    out.append(f"{{ VBD_INT, (vb_i64)vb_strptr({sx}), 0, 0, 0 }}")
+                    continue
                 if t == 'String':
                     if x.ptr is not None and x.t == 'String' and not x.prop:
                         ptr = x.ptr
@@ -4324,7 +4861,7 @@ class ProcGen:
                 return
             if r.code is None:
                 self.err("can't assign to array", st)
-            if r.t == 'void' or (r.t == 'Variant' and r.ptr is None and (r.code.startswith(('vb_late', 'vb_late_o', 'vbf_uc_member')) or getattr(r, 'late_call', False))):
+            if r.t == 'void' or (r.t == 'Variant' and r.ptr is None and (r.code.startswith(('vb_late', 'vb_late_o', 'vbf_uc_member', 'CCF_')) or getattr(r, 'late_call', False))):
                 self.emit(f"(void)({r.code});" if r.t != 'void' else r.code + ';')
                 return
             if r.ptr is None:
@@ -4594,6 +5131,7 @@ class ProcGen:
             if v.dims is None:
                 sym = self.new_local(v.name, t, v, static=static)
                 sym.ext = self.c.ext_of(t, v.type)
+                sym.com_t = self.c.com_t_of(t, v.type)
                 if v.type is not None and v.type.new:
                     sym.autonew = self.c.autonew_of(t, v.type)
                 if fixlen:

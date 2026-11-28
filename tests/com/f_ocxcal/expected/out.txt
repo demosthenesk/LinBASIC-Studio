@@ -1,0 +1,34 @@
+TypeName Calendar Calendar
+Saved 2026 11 28 2026-11-28
+Font Arial 8,25 True
+Grid Arial 9,75 True 161
+Title Times New Roman 12
+Props False 2 255 1
+Ext 240 240 4215 2895 Calendar1 cal False 0
+  ev NewYear 2000-11-28
+  ev NewMonth 2000-02-28
+Set 2000-02-29
+Default 2000-02-29
+  ev BeforeUpdate 2000-03-29
+  ev NewMonth 2000-03-29
+  ev AfterUpdate 2000-03-29
+NextMonth 2000-03-29
+  ev BeforeUpdate 1999-03-29
+  ev NewYear 1999-03-29
+  ev AfterUpdate 1999-03-29
+PreviousYear 1999-03-29
+  ev NewMonth 2024-12-31
+  ev NewYear 2024-12-31
+Value 2024-12-31
+  ev BeforeUpdate 2025-01-01
+  ev NewMonth 2025-01-01
+  ev NewYear 2025-01-01
+  ev AfterUpdate 2025-01-01
+NextDay 2025-01-01
+Moved 120 120 4000 3000
+Ext2 x False
+Obj Calendar 2025
+Err1 438
+Err2 0 2025-01-01
+FontSet 9,75
+end

@@ -20,6 +20,7 @@ tests/comp/work/
 tests/debugger/work/
 tests/vb6/work/
 tests/package/work/
+tests/com/work/
 # the database runtime: objects, the design-time tool, SQLite copies of .mdb files
 runtime/db/obj/
 runtime/db/obj-*/
@@ -48,6 +49,9 @@ VB6.EXE
 *.vbw
 MSSCCPRJ.SCC
 *.log
+# ...except the type libraries made for the COM tests (not Microsoft's) and their expected compile logs
+!tests/com/*/*.tlb
+!tests/com/*/expected/*.log
 
 # the Windows kits: runtime + Qt + tcc for Windows (packaging/build-qt-windows.sh, build-tcc.sh)
 runtime/win32/

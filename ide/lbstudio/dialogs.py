@@ -232,6 +232,35 @@ class OptionsDialog(QDialog):
         row.addWidget(self.msdn)
         row.addWidget(b)
         f.addRow("MSDN Library (your own copy):", row)
+        from .references import FolderList
+        self.tl_folders = FolderList(list(S["typelib_folders"] or []))
+        self.tl_folders.setToolTip("Where Project > References and the compiler look for .tlb .olb .dll .ocx files, "
+                                   "for all projects (after the registry and the path of the reference)")
+        f.addRow("Type library folders:", self.tl_folders)
+        self.wine_prog = self.wine_prefix = None
+        if os.name != "nt":                     # Linux: the Wine of the objects of COM (Phase 15.6)
+            from lbvc import wine
+            conf = wine.read_conf()
+            gb = QGroupBox("Objects of COM (Wine)")
+            gl = QGridLayout(gb)
+            self.wine_prog = QLineEdit(conf.get("wine", ""))
+            self.wine_prog.setPlaceholderText("wine")
+            self.wine_prefix = QLineEdit(conf.get("prefix", ""))
+            self.wine_prefix.setPlaceholderText(wine.default_prefix())
+            for i, (lab, ed, how) in enumerate((("Wine program:", self.wine_prog, self._browse_wine),
+                                                 ("Prefix:", self.wine_prefix, self._browse_prefix))):
+                gl.addWidget(QLabel(lab), i, 0)
+                gl.addWidget(ed, i, 1)
+                b = QPushButton("...")
+                b.clicked.connect(how)
+                gl.addWidget(b, i, 2)
+            note = QLabel("CreateObject, GetObject and New of a type library run in this Wine on Linux, for all "
+                          "programs. A program can have its own: a file <program>.wine next to it (wine=, prefix=).")
+            note.setWordWrap(True)
+            gl.addWidget(note, 2, 0, 1, 3)
+            gb.setToolTip("Empty: wine of the PATH, and WINEPREFIX or ~/.wine. The References and the ActiveX "
+                          "controls of the designer use the same prefix.")
+            f.addRow(gb)
         bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel |
                               QDialogButtonBox.StandardButton.Help)
         bb.accepted.connect(self._ok)
@@ -244,14 +273,35 @@ class OptionsDialog(QDialog):
         if path:
             self.msdn.setText(path)
 
+    def _browse_wine(self):
+        path, _ = QFileDialog.getOpenFileName(self, "The program of Wine", self.wine_prog.text() or "/usr/bin")
+        if path:
+            self.wine_prog.setText(path)
+
+    def _browse_prefix(self):
+        path = QFileDialog.getExistingDirectory(self, "The prefix of Wine (WINEPREFIX)",
+                                                self.wine_prefix.text() or self.wine_prefix.placeholderText())
+        if path:
+            self.wine_prefix.setText(path)
+
     def _ok(self):
         S = self.main.S
         S["dark_mode"] = self.theme.currentText()
         S["codepage"] = self.cp.currentText().strip()
         S["msdn_path"] = self.msdn.text().strip()
+        S["typelib_folders"] = self.tl_folders.folders()
         S["auto_list_members"] = self.auto_list.isChecked()
         S["auto_quick_info"] = self.auto_info.isChecked()
         S["error_trapping"] = next(n for n, rb in enumerate(self.trap) if rb.isChecked())
+        if self.wine_prog is not None:
+            from lbvc import wine
+            new = (self.wine_prog.text().strip(), self.wine_prefix.text().strip())
+            conf = wine.read_conf()
+            if new != (conf.get("wine", ""), conf.get("prefix", "")):
+                try:
+                    wine.write_conf(*new)
+                except OSError as e:
+                    QMessageBox.warning(self, "Options", f"The settings of Wine could not be saved: {e}")
         S["show_grid"] = self.show_grid.isChecked()
         S["grid_width"] = self.grid_w.value()
         S["grid_height"] = self.grid_h.value()
@@ -891,43 +941,102 @@ class MakeDialog(QDialog):
 
 
 class ComponentsDialog(QDialog):
-    """Project > Components: the control libraries (.ocx) of the project, as VB6 lists them"""
+    """Project > Components: the control libraries (.ocx) of the project, as VB6 lists them: those of the forms
+    runtime, and the .ocx of COM of the registry (Windows; the Wine prefix on Linux) and of the folders of type
+    libraries, Browse... for another (Phase 15.4: on Windows the program has the control itself)"""
 
     def __init__(self, main, project):
         super().__init__(main)
-        from PyQt6.QtWidgets import QListWidget, QListWidgetItem
-        from PyQt6.QtCore import Qt
+        from PyQt6.QtWidgets import QListWidget, QPushButton, QHBoxLayout
         from .ocxlib import LIBS
         self.project = project
         self.setWindowTitle("Components")
         v = QVBoxLayout(self)
         v.addWidget(QLabel("Controls"))
         self.list = QListWidget()
-        self.list.setMinimumSize(420, 260)
+        self.list.setMinimumSize(460, 280)
         have, self.used = set(project.components()), project.used_components()
+        self.paths = {}                         # key of a row -> the file of the library (Location)
         for lib in LIBS:
-            it = QListWidgetItem(lib.title)
-            it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-            it.setCheckState(Qt.CheckState.Checked if lib.key in have else Qt.CheckState.Unchecked)
-            it.setData(Qt.ItemDataRole.UserRole, lib.key)
-            self.list.addItem(it)
+            self._add(lib.title, lib.key, lib.key in have, lib.file)
+        try:                                    # the .ocx of COM LinBASIC can find (not among those above)
+            for e in sorted(self._com_ocx(), key=lambda e: (e.get("description") or "").lower()):
+                self._add(e["description"], "ext:" + "#".join([e["guid"], e["version"], e.get("lcid") or "0",
+                                                               e["path"]]), False, e["path"])
+        except Exception:                       # noqa: BLE001 - no registry, no Wine: the libraries above only
+            pass
         v.addWidget(self.list)
         self.where = QLabel()
+        self.where.setWordWrap(True)
         v.addWidget(self.where)
         self.list.currentItemChanged.connect(self._show)
+        row = QHBoxLayout()
+        browse = QPushButton("Browse...")
+        browse.clicked.connect(self._browse)
+        row.addWidget(browse)
+        row.addStretch(1)
         bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         bb.accepted.connect(self._ok)
         bb.rejected.connect(self.reject)
-        v.addWidget(bb)
+        row.addWidget(bb)
+        v.addLayout(row)
         self.list.setCurrentRow(0)
+
+    def _add(self, title, key, checked, path):
+        from PyQt6.QtWidgets import QListWidgetItem
+        from PyQt6.QtCore import Qt
+        it = QListWidgetItem(title)
+        it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+        it.setCheckState(Qt.CheckState.Checked if checked else Qt.CheckState.Unchecked)
+        it.setData(Qt.ItemDataRole.UserRole, key)
+        self.paths[key] = path
+        self.list.addItem(it)
+        return it
+
+    def _com_ocx(self):
+        """the .ocx of the registry and of the folders of type libraries that the forms runtime does not have"""
+        from lbvc import reflibs
+        from .ocxlib import LIB_BY_GUID
+        from .references import ide_folders
+        seen, out = set(LIB_BY_GUID), []
+        found = reflibs.registered_typelibs() + reflibs.folder_typelibs(
+            reflibs.extra_dirs(self.project.path, ide_folders()))
+        for e in found:
+            g = (e.get("guid") or "").upper()
+            if g in seen or not (e.get("path") or "").lower().endswith(".ocx"):
+                continue
+            seen.add(g)
+            out.append(e)
+        return out
 
     def _show(self, it, _prev=None):
         from PyQt6.QtCore import Qt
         from .ocxlib import LIB_BY_KEY
         if it is None:
             return
-        lib = LIB_BY_KEY[it.data(Qt.ItemDataRole.UserRole).lower()]
-        self.where.setText(f"Location: {lib.file}  -  {', '.join(c.cls for c in lib.controls)}")
+        key = it.data(Qt.ItemDataRole.UserRole)
+        lib = LIB_BY_KEY.get(key.lower())
+        if lib is not None:
+            self.where.setText(f"Location: {self.paths.get(key) or lib.file}  -  {', '.join(c.cls for c in lib.controls)}")
+        else:
+            self.where.setText(f"Location: {self.paths.get(key, '')}")
+
+    def _browse(self):
+        """another .ocx: its type library (it need not be registered)"""
+        from PyQt6.QtCore import Qt
+        from lbvc.typelib import TypeLib
+        path, _ = QFileDialog.getOpenFileName(self, "Add ActiveX Control", "",
+                                              "ActiveX Controls (*.ocx);;All Files (*)")
+        if not path:
+            return
+        try:
+            lib = TypeLib.load(path)
+        except Exception:                       # noqa: BLE001
+            QMessageBox.warning(self, "Components", f"'{path}' could not be registered.")
+            return
+        key = "ext:" + "#".join([(lib.guid or "").upper(), "%x.%x" % lib.version, "0", path])
+        it = self._add(lib.helpstring or lib.name, key, True, path)
+        self.list.setCurrentItem(it)
 
     def checked(self):
         from PyQt6.QtCore import Qt
@@ -935,8 +1044,18 @@ class ComponentsDialog(QDialog):
                 if self.list.item(i).checkState() == Qt.CheckState.Checked]
 
     def _ok(self):
-        from .ocxlib import LIB_BY_KEY
-        keys = self.checked()
+        import os
+        from .ocxlib import LIB_BY_KEY, ext_lib
+        keys = []
+        for k in self.checked():
+            if k.startswith("ext:"):            # an .ocx of COM: its controls from its type library
+                guid, version, lcid, path = k[4:].split("#", 3)
+                lib = ext_lib(guid, version, lcid, os.path.basename(path), path=path)
+                if lib is None:
+                    QMessageBox.warning(self, "Components", f"{os.path.basename(path)}: no controls in it")
+                    return
+                k = lib.key
+            keys.append(k)
         busy = [k for k in self.used if k not in keys]
         if busy:
             QMessageBox.warning(self, "Components",
@@ -1000,78 +1119,6 @@ class NewProjectDialog(QDialog):
         from PyQt6.QtCore import Qt
         it = self.list.currentItem()
         return it.data(Qt.ItemDataRole.UserRole) if it is not None else "Exe"
-
-
-class ReferencesDialog(QDialog):
-    """Project > References: the projects of the group and the registered components (Make) that the
-    project uses; a reference is Reference=*\\A<path of the .vbp>, as VB6 writes it in a group"""
-
-    def __init__(self, main, project, group):
-        from PyQt6.QtWidgets import QListWidget, QListWidgetItem, QVBoxLayout, QDialogButtonBox
-        from PyQt6.QtCore import Qt
-        super().__init__(main)
-        self.p, self.g = project, group
-        self.setWindowTitle(f"References - {project.name}")
-        lay = QVBoxLayout(self)
-        lay.addWidget(QLabel("Available References:"))
-        self.list = QListWidget()
-        self.list.setMinimumSize(460, 260)
-        lay.addWidget(self.list)
-        self.items = []
-        have = {os.path.normcase(os.path.normpath(project.resolve(v.strip()[3:])))
-                for k, v in project.vbp.entries
-                if v is not None and k.strip() == "Reference" and v.strip().startswith("*\\A")}
-        seen = set()
-        cands = []
-        for q in (group.projects if group is not None else []):
-            if q is not project and q.path and q.ptype in ("OleDll", "OleExe", "Control"):
-                cands.append((q.name, q.path, "project of the group"))
-        try:
-            import sys
-            from . import paths
-            if paths.COMPILER not in sys.path:
-                sys.path.insert(0, paths.COMPILER)
-            from lbvc.driver import load_registry
-            for e in load_registry().values():
-                if e.get("vbp") and os.path.exists(e["vbp"]):
-                    cands.append((e.get("name", "?"), e["vbp"], "registered (Make)"))
-        except Exception:                       # noqa: BLE001 - no registry: the group only
-            pass
-        for name, path, where in cands:
-            key = os.path.normcase(os.path.normpath(path))
-            if key in seen or (project.path and key == os.path.normcase(os.path.normpath(project.path))):
-                continue
-            seen.add(key)
-            it = QListWidgetItem(f"{name}    ({where}: {path})")
-            it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-            it.setCheckState(Qt.CheckState.Checked if key in have else Qt.CheckState.Unchecked)
-            self.list.addItem(it)
-            self.items.append((it, path))
-        if not self.items:
-            lay.addWidget(QLabel("No ActiveX projects: add one to the group (File > Add Project) or Make one."))
-        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        bb.accepted.connect(self._ok)
-        bb.rejected.connect(self.reject)
-        lay.addWidget(bb)
-
-    def _ok(self):
-        from PyQt6.QtCore import Qt
-        p = self.p
-        for it, path in self.items:
-            on = it.checkState() == Qt.CheckState.Checked
-            rel = os.path.relpath(path, os.path.dirname(p.path)).replace("/", "\\")
-            line = "*\\A" + rel
-            entries = [e for e in p.vbp.entries if not (e[1] is not None and e[0].strip() == "Reference" and
-                       os.path.normcase(os.path.normpath(p.resolve(e[1].strip()[3:]))) == os.path.normcase(os.path.normpath(path))
-                       and e[1].strip().startswith("*\\A"))]
-            if on:
-                last = max([i for i, (k, v) in enumerate(entries) if v is not None and k.strip() == "Reference"] or [0])
-                entries.insert(last + 1, ["Reference", line])
-            if entries != p.vbp.entries:
-                p.vbp.entries = entries
-                p.dirty = True
-        self.accept()
-
 
 
 class AddProcedureDialog(QDialog):

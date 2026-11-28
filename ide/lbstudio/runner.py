@@ -60,6 +60,13 @@ class Runner(QObject):
     def _env(self, codepage):
         env = QProcessEnvironment.systemEnvironment()
         env.insert("LBVC_RUNTIME", paths.RUNTIME)
+        # the type libraries (Phase 15.1): the compiler gets a copy of the project; it finds them through the
+        # project's own .vbp (its folder, <project>.lbproj) and the folders of Tools > Options
+        if getattr(self, "project_vbp", None):
+            env.insert("LBVC_PROJECT_VBP", self.project_vbp)
+        from . import settings
+        if settings.S is not None and settings.S["typelib_folders"]:
+            env.insert("LBVC_TYPELIB_PATH", os.pathsep.join(settings.S["typelib_folders"]))
         return env
 
     def start(self, project, codepage, make_target=None, debug=False, first="go", target=None):
@@ -76,6 +83,7 @@ class Runner(QObject):
         group = getattr(project, "group", None)
         vbp = group.write_copy(self.copy_dir, project) if group is not None else project.write_copy(self.copy_dir)
         self.project_dir = os.path.dirname(project.path) if project.path else os.path.expanduser("~")
+        self.project_vbp = project.path
         target = target or paths.host_target()
         self.exe = make_target or os.path.join(self.tmp, project.name + (".exe" if os.name == "nt" else ""))
         self.make_target = make_target

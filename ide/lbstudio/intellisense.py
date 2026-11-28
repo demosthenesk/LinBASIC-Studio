@@ -124,6 +124,12 @@ class TypeLibs:
                         vals.setdefault(m.get("value"), m["name"])
 
     @classmethod
+    def register(cls, doc):
+        """a library the project references that data/vb6 does not have (references.py, Phase 15.1)"""
+        cls._cache[doc["library"]] = doc
+        return doc["library"]
+
+    @classmethod
     def _load(cls, lib):
         if lib not in cls._cache:
             path = os.path.join(paths.VB6_DATA, "typelibs", lib + ".json")
@@ -154,6 +160,21 @@ class TypeLibs:
             return hit
         return hit
 
+    def inherited(self, lib, t, depth=0):
+        """the members of the interfaces an interface derives from (IWshShell3 <- IWshShell2 <- IWshShell), not
+        those of IUnknown / IDispatch"""
+        out = []
+        if t["kind"] not in ("interface", "dispatch") or depth > 8:
+            return out
+        for i in t.get("implements", []):
+            n = i.get("name") or ""
+            if i.get("source") or n.split(".")[-1].lower() in ("iunknown", "idispatch"):
+                continue
+            base = self.find(n if "." in n else f"{lib}.{n}")
+            if base is not None and base[1] is not t:
+                out += self.inherited(base[0], base[1], depth + 1) + base[1].get("members", [])
+        return out
+
     def events_of(self, name):
         hit = self.find(name)
         if hit and hit[1]["kind"] == "coclass":
@@ -172,7 +193,7 @@ class TypeLibs:
         if t["kind"] == "enum":
             return [Member(m["name"], "const", value=m.get("value"), help=m.get("helpcontext"), lib=lib)
                     for m in t.get("members", [])]
-        for m in t.get("members", []):
+        for m in self.inherited(lib, t) + t.get("members", []):
             n = m["name"]
             flags = m.get("flags", [])
             if "hidden" in flags or "restricted" in flags or n.startswith("_"):
@@ -470,6 +491,15 @@ class IntelliSense:
                 for f, lib in LIB_OF_FILE.items():
                     if f in low:
                         extra.append(lib)
+            try:                                # Reference=*\G{GUID}...: by GUID, and the other libraries
+                from .references import project_references
+                for _r, short, doc in project_references(project):
+                    if short:
+                        extra.append(short)
+                    elif doc is not None:
+                        extra.append(TypeLibs.register(doc))
+            except Exception:                   # noqa: BLE001 - no library: the members of the others still show
+                pass
         self.tl = TypeLibs(extra)
         self._globals = None
         self._infos = {}

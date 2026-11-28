@@ -3093,7 +3093,7 @@ class MainWindow(QMainWindow):
         return True
 
     def references_dialog(self):
-        from .dialogs import ReferencesDialog
+        from .references import ReferencesDialog
         if self.project is None:
             return
         if self.project.untitled:
@@ -3101,7 +3101,11 @@ class MainWindow(QMainWindow):
                                     "project by its place relative to this one.")
             return
         if ReferencesDialog(self, self.project, self.group).exec():
+            self._intellisense = None           # the members of the libraries it references now
             self.update_title()
+            ob = getattr(self, "_objbrowser", None)
+            if ob is not None and ob.widget() is not None:
+                ob.widget().refresh()
 
     def components_dialog(self):
         from .dialogs import ComponentsDialog

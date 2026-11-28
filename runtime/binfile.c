@@ -332,3 +332,16 @@ vb_i32 vb_loc(vb_i32 fileno)
     if (f->mode & VBF_BINARY) return (vb_i32)p;
     return (vb_i32)((p + 127) / 128);           /* sequential files: position / 128 */
 }
+
+/* the OLE control's SaveToFile / ReadFromFile: bytes at the position of a Binary file, which stays where it was
+   (VB6 oracle f_olep: Seek is 1 after both) */
+long vb_file_rawio(vb_i32 fileno, int wr, void *p, long n)
+{
+    vbfile *f = binfile(fileno);
+    if (!f) return -1;
+    long at = ftell(f->f);
+    long k = wr ? (long)fwrite(p, 1, (size_t)n, f->f) : (long)fread(p, 1, (size_t)n, f->f);
+    if (wr) fflush(f->f);
+    fseek(f->f, at, SEEK_SET);
+    return k;
+}

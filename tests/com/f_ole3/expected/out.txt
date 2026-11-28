@@ -1,0 +1,7 @@
+Loaded 1 [Package] [] True 4
+  verb 0 [Activate Contents] 0
+  verb 1 [Activate Contents] 0
+  verb 2 [Rename Package] 0
+  verb 3 [P&roperties] 0
+Object Nothing 0
+end 1 [Package] [] True 4

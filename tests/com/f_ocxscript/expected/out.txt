@@ -1,0 +1,20 @@
+TypeName ScriptControl
+Saved VBScript False
+Ext SC1 t1 Form1 ScriptControl
+LeftErr 393
+VisErr 438
+TopErr 382
+WidthErr 438
+MoveErr 438
+Eval 50
+Run 25
+Text abcdef
+Modules 1 1 Sq
+  ev Error 11 Division by zero
+Err 11 Division by zero | 11 1
+Err2 380 VBScript
+Reset 0
+ctl Timer1 Timer
+ctl Text1 TextBox
+ctl SC1 ScriptControl
+end

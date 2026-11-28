@@ -1,0 +1,7 @@
+Type=Exe
+Reference=*\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\Windows\system32\stdole2.tlb#OLE Automation
+Reference=*\G{6A1E2F40-1B2C-4D5E-8F90-A1B2C3D4E5F6}#1.0#0#LbImpl.tlb#LbImpl
+Module=ModMain; ModMain.bas
+Class=CNoHr; CNoHr.cls
+Startup="Sub Main"
+Name="ImplNoHr"

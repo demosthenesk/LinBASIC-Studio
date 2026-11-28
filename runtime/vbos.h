@@ -29,6 +29,7 @@ const char *vbos_environ_n(int n);
 void *vbos_dlopen(const char *lib);
 void *vbos_dlsym(void *h, const char *name);
 int vbos_ansi_codepage(void);
+int vbos_command_line(char *out, int cap);       /* Windows: Command$ as VB6 has it; 0 elsewhere */
 int vbos_user_lcid(void);
 void vbos_console_utf8(void);
 /* the Scripting runtime (scripting.c) */

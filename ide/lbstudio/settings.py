@@ -9,6 +9,8 @@ DEFAULTS = {
     # LinBASIC Studio
     "codepage": "",                    # code page of VB6 source files; "" = from the locale (cp1253 for Greek)
     "msdn_path": "",                   # the user's own MSDN Library (VB6), for Help
+    "typelib_folders": [],             # Tools > Options > Environment: folders of type libraries, all projects
+                                       # (Phase 15.1; a project's own: <project>.lbproj, References > Folders...)
     "auto_list_members": True,         # Tools > Options > Editor of VB6
     "auto_quick_info": True,
     "recent_projects": [],
