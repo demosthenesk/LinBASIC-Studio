@@ -694,7 +694,11 @@ def uses_forms(csrc):
 STATIC_SWAP = {'.obj': '.o', '.o': '.obj', '.lib': '.a', '.a': '.lib'}
 
 
-def static_objects(csrc, target, td, tcc=False):
+WIN_SYSLIBS = ('user32', 'gdi32', 'advapi32', 'shell32', 'ole32', 'oleaut32', 'comctl32', 'comdlg32', 'shlwapi',
+               'version', 'winmm', 'winspool', 'wininet', 'msimg32')
+
+
+def static_objects(csrc, target, td, tcc=False, tlib=None):
     """the object files of Declare ... Lib "x.obj" (the lbvc:link lines of the C), as the linker of the target takes
     them: Linux an ELF object or archive (x.o, x.a); Windows a COFF object or library (x.obj, x.lib: Pelles C, POASM,
     MASM, MSVC, mingw-w64, NASM), which tcc gets made into ELF (coff.py). The other kind of the same name is used
@@ -758,7 +762,29 @@ def static_objects(csrc, target, td, tcc=False):
             with open(o, 'wb') as fh:
                 fh.write(elf)
             out.append(o)
+    if win and out:
+        # the DLLs of Windows an object file may call besides kernel32 and msvcrt: tcc has their .def files in its
+        # lib/ (packaging/tcc-defs.py), mingw-w64 its import libraries; only what is called gets imported
+        for n in WIN_SYSLIBS:
+            if not tcc or (tlib and os.path.exists(os.path.join(tlib, n + '.def'))):
+                out.append('-l' + n)
     return out
+
+
+def uses_links(csrc):
+    """object files of the user (Declare ... Lib "x.obj")"""
+    return '/* lbvc:link ' in csrc or any('/* lbvc:link ' in u for _, u in getattr(csrc, 'units', ()))
+
+
+def link_failed(r, csrc):
+    """the C compiler or the linker failed: a procedure an object file of the user calls that is not found is the
+    user's to fix, not a bug of lbvc"""
+    text = (r.stdout or '') + (r.stderr or '')
+    sys.stderr.write(text)
+    if uses_links(csrc) and re.search(r'undefined (symbol|reference)|unresolved reference', text):
+        raise SystemExit("lbvc: an object file of a Declare calls a procedure that is not found (see above): it needs "
+                         "a library that is not linked, or the Declare and the procedure differ in calling convention")
+    raise SystemExit("lbvc: C compiler failed (this is a bug in lbvc)")
 
 
 def uses_com(csrc):
@@ -818,13 +844,12 @@ def build_exe_windows_tcc(csrc, out, rt, target):
         if not os.path.exists(os.path.join(dlld, n + '.dll')):
             raise SystemExit(f"lbvc: {os.path.join(dlld, n + '.dll')} not found (runtime/build-dll-win.sh {target})")
     with tempfile.TemporaryDirectory() as td:
-        cfiles = write_units(csrc, td) + static_objects(csrc, target, td, tcc=True)
+        cfiles = write_units(csrc, td) + static_objects(csrc, target, td, tcc=True, tlib=os.path.join(tdir, 'lib'))
         cmd = [tcc, '-B' + tdir, '-DVB_DLL_IMPORT', '-w', '-I', rt] + cfiles + ['-L', dlld] + \
             [f'-l{n}' for n in libs] + (['-Wl,-subsystem=gui'] if forms else []) + ['-o', out]
         r = subprocess.run(cmd, capture_output=True, text=True, **NO_WINDOW)
         if r.returncode != 0:
-            sys.stderr.write(r.stdout + r.stderr)
-            raise SystemExit("lbvc: C compiler failed (this is a bug in lbvc)")
+            link_failed(r, csrc)
     dest = os.path.dirname(os.path.abspath(out))
     for n in libs:
         shutil.copyfile(os.path.join(dlld, n + '.dll'), os.path.join(dest, n + '.dll'))
@@ -883,8 +908,7 @@ def build_exe_windows(csrc, out, rt, target):
                    '-static', '-s', '-o', out]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode != 0:
-            sys.stderr.write(r.stderr)
-            raise SystemExit("lbvc: C compiler failed (this is a bug in lbvc)")
+            link_failed(r, csrc)
     windows_dlls(kit, target, out, forms)
     return out
 
@@ -966,8 +990,7 @@ def build_exe(csrc, out, rt, cc=None, optimize=True, debug_build=False, target='
                 cmd[1] = '-O0'                      # quick to compile; the program waits for the IDE anyway
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode != 0:
-            sys.stderr.write(r.stderr)
-            raise SystemExit("lbvc: C compiler failed (this is a bug in lbvc)")
+            link_failed(r, csrc)
     if uses_com(csrc):                          # COM: the host in Wine goes next to the program (15.6)
         host = comhost_exe(rt)
         if host:

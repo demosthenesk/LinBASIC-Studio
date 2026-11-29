@@ -31,6 +31,7 @@ for a in i386 x86_64; do
     cp -r "$work/src/win32/include/." "$out/include/"
     cp "$work/src/include/"*.h "$out/include/"
     cp "$work/src/win32/lib/"*.def "$out/lib/"
+    cp "$here/tcc-defs/"*.def "$out/lib/"          # more DLLs of Windows for the object files of the user (tcc-defs.py)
     cp "$work/src/$a-win32-libtcc1.a" "$out/lib/libtcc1.a"
     cp "$work/src/$a-win32-libtcc1.a" "$out/lib/$a-win32-libtcc1.a"     # the name cross-tcc asks for
     cp "$work/src/$a-win32-tcc" "$out/cross-tcc"
