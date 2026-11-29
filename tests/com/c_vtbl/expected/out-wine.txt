@@ -1,0 +1,12 @@
+clsid F6D90F11 9C73 11D3 C0002EB3 B40B994F
+count 1
+typeinfo False
+doc [IXMLDOMDocument3] 0
+lib False True
+types True
+coclass [domDocument]
+mops [] 0
+nothing 91
+settype 13
+setprog 13
+bstrmod 0 F6D90F11

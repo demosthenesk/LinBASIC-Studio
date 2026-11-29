@@ -814,7 +814,9 @@ void vb_doevents(void);
 enum { VBD_INT = 1, VBD_DBL, VBD_PTR, VBD_STR, VBD_UDT,     /* a value, a double, ByRef pointer, ByVal String,
                                                                a Type (p: the value, s: its vb_udt) */
        VBD_SREF, VBD_VAR, VBD_BADCC, VBD_OREF,
-       VBD_SNG, VBD_CUR };                          /* a ByVal Single (d), a ByVal Currency (i: 8 bytes) */   /* VBD_OREF: an object variable ByRef to As Any (p: vbobj *) */                      /* ByRef String (s: the variable), ByRef Variant (p),
+       VBD_SNG, VBD_CUR,
+       VBD_BSTR, VBD_BSREF, VBD_OBJ };              /* a method of a vtable: ByVal String as a BSTR (s), ByRef String
+                                                       as a BSTR * (s), ByVal IFoo * (p: the object, s: its IID) */                          /* a ByVal Single (d), a ByVal Currency (i: 8 bytes) */   /* VBD_OREF: an object variable ByRef to As Any (p: vbobj *) */                      /* ByRef String (s: the variable), ByRef Variant (p),
                                                                a Variant ByVal to As Any (error 49) */
 typedef struct vb_dllarg { vb_i32 kind; vb_i64 i; double d; void *p; vbs *s; } vb_dllarg;
 /* cconv 1: Declare ... CDecl Lib (the caller takes the arguments off the stack: x86); fn and state 2 set by the
@@ -843,6 +845,17 @@ vb_i64 vb_dllcall(vb_declare *d, vb_i32 argc, vb_dllarg *argv);
 double vb_dllcall_d(vb_declare *d, vb_i32 argc, vb_dllarg *argv);   /* As Double, As Date */
 double vb_dllcall_f(vb_declare *d, vb_i32 argc, vb_dllarg *argv);   /* As Single */
 vbs vb_dllcall_s(vb_declare *d, vb_i32 argc, vb_dllarg *argv);   /* As String: the BSTR (ANSI) as a String */
+/* x.Member of x As Lib.IFace with parameters only a Declare can pass (void *, records ...): VB6 calls the vtable as a
+   Declare; the interface pointer (this) of the object, and d (Lib "*vtbl", Alias "<slot>") made to call its slot */
+vb_i64 vb_com_vtthis(vbobj o, const char *iid, vb_declare *d);   /* (the pointer as a number) */
+vbobj vb_com_from_unk(void *unk);          /* an interface pointer a procedure left (As Any): the object, its reference */
+void vb_com_hrchk(vb_i32 hr);              /* an HRESULT a vtable call gave: the error of VB6 when it failed */
+void *vb_com_bstr_make(const vbs *s);      /* a BSTR (Unicode) copy of a String */
+vbs vb_com_bstr_take(void *b);             /* the String of a BSTR, which is freed */
+void vb_com_bstr_free(void *b);
+void *vb_com_unk_of(vbobj o, const char *iid);   /* the interface iid of an object (a reference), 0 for Nothing */
+void vb_com_unref(void *p);
+vbobj vb_com_as(vbobj o, const char *iid);   /* Set x = o, x As Lib.IFace: o, or error 13 without the interface */
 extern VB_IMPORT vb_i32 vb_lastdllerr;                     /* Err.LastDllError */
 vb_i32 vb_varptr_elem(const void *p, vb_i32 size, const vbarr *a);   /* VarPtr(a(0)): the rest too */
 vb_i32 vb_varptr(const void *p, vb_i32 size);

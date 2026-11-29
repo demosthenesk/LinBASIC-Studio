@@ -1495,7 +1495,13 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
      * ByRef String: the address of one, and what the procedure leaves there comes back */
     char *ansi[16] = { 0 };
     vb_i64 slot[16] = { 0 };            /* the BSTR of a ByRef String: its number here, its address for a DLL */
+    int post[16] = { 0 }; vbs *psv[16] = { 0 };   /* (the BSTRs and interfaces of a method of a vtable) */
     int real = d->state == 2;
+    if (!real)                                  /* (a procedure of the runtime: a BSTR as StrPtr / an ANSI BSTR *) */
+        for (int i = 0; i < argc; i++) {
+            if (argv[i].kind == VBD_BSTR) { argv[i].kind = VBD_INT; argv[i].i = vb_strptr(*argv[i].s); argv[i].s = 0; }
+            else if (argv[i].kind == VBD_BSREF) argv[i].kind = VBD_SREF;
+        }
     mvar mv[16]; int nv = 0;
     for (int i = 0; i < argc; i++) {
         if (argv[i].kind == VBD_STR) ansi[i] = bstr_ansi(argv[i].s);
@@ -1505,6 +1511,16 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
             argv[i].kind = VBD_PTR;
             argv[i].p = &slot[i];
             argv[i].i = -1;                     /* (marks it, for after the call) */
+        } else if (argv[i].kind == VBD_BSTR) {   /* a method of a vtable: ByVal String, a BSTR as it is (Unicode) */
+            slot[i] = (vb_i64)(intptr_t)vb_com_bstr_make(argv[i].s);
+            post[i] = 1; argv[i].kind = VBD_INT; argv[i].i = slot[i]; argv[i].s = 0;
+        } else if (argv[i].kind == VBD_BSREF) {  /* ByRef String: a BSTR *, and what the method leaves there */
+            slot[i] = (vb_i64)(intptr_t)vb_com_bstr_make(argv[i].s);
+            post[i] = 2; psv[i] = argv[i].s;
+            argv[i].kind = VBD_PTR; argv[i].p = &slot[i]; argv[i].s = 0; argv[i].i = -2;
+        } else if (argv[i].kind == VBD_OBJ) {    /* ByVal IFoo *: the interface pointer of the object */
+            slot[i] = (vb_i64)(intptr_t)vb_com_unk_of((vbobj)argv[i].p, (const char *)argv[i].s);
+            post[i] = 3; argv[i].kind = VBD_INT; argv[i].i = slot[i]; argv[i].s = 0;
         } else if (argv[i].kind == VBD_OREF) {   /* an object ByRef to As Any: its ObjPtr (CopyMemory o, lPtr, 4) */
             vbobj *ov = (vbobj *)argv[i].p;
             slot[i] = *ov ? (vb_i64)vb_varptr(vb_oid(*ov), (vb_i32)sizeof(vbobjh)) : 0;
@@ -1587,6 +1603,13 @@ bstr_done:
 #if defined(_WIN32) && defined(__i386__)
 copied:
 #endif
+    for (int i = 0; i < argc; i++) {          /* the BSTRs and interfaces of a method of a vtable */
+        if (post[i] == 1) vb_com_bstr_free((void *)(intptr_t)slot[i]);
+        else if (post[i] == 2) {
+            vb_sset(psv[i], vb_com_bstr_take((void *)(intptr_t)slot[i]));
+            argv[i].kind = VBD_SREF; argv[i].s = psv[i];
+        } else if (post[i] == 3) vb_com_unref((void *)(intptr_t)slot[i]);
+    }
     for (int i = 0; i < argc; i++) {
         if (ansi[i]) {
             vbs *s = argv[i].s;
@@ -1597,7 +1620,10 @@ copied:
         if (argv[i].kind == VBD_PTR && argv[i].p == &slot[i] && argv[i].s && argv[i].i != -1) {
             vbobj *ov = (vbobj *)argv[i].s;     /* the object variable: what the procedure wrote, as VB6 (no AddRef) */
             vb_i32 nv = (vb_i32)slot[i];
-            if (nv != (vb_i32)argv[i].i) *ov = nv ? (vbobj)vb_ptr_resolve(nv, 1) : 0;
+            if (d->lib && d->lib[0] == '*') {   /* a method of a vtable (ppvObject): an interface pointer of COM */
+                if (slot[i] != argv[i].i) vb_oset(ov, slot[i] ? vb_com_from_unk((void *)(intptr_t)slot[i]) : 0);
+            }
+            else if (nv != (vb_i32)argv[i].i) *ov = nv ? (vbobj)vb_ptr_resolve(nv, 1) : 0;
             argv[i].kind = VBD_OREF; argv[i].p = ov; argv[i].s = 0;
             continue;
         }
@@ -1626,6 +1652,17 @@ double vb_dllcall_d(vb_declare *d, vb_i32 argc, vb_dllarg *argv) { return call_d
 double vb_dllcall_f(vb_declare *d, vb_i32 argc, vb_dllarg *argv) { return call_d(d, argc, argv, 2); }
 /* As String: the procedure returns a BSTR of ANSI bytes; VB6 makes them a String and frees the BSTR.
  * (A shared object of Linux returns a C string, which stays its own.) */
+/* Set x = o with x As Lib.IFace: VB6 asks the object for the interface, error 13 when it has not (VB6 oracle
+   DEV-15/c_vtbl: a DOMDocument As ITypeInfo, a Collection As IPersistStream); the controls of the forms (their
+   Extender) are left as they are */
+vbobj vb_com_as(vbobj o, const char *iid)
+{
+    vbobj p = vb_oid(o);
+    if (!p || vb_errpend || p->ext) return o;
+    if (!vb_typeof_iid(p, iid)) { vb_raise(13); return 0; }
+    return o;
+}
+
 vbs vb_dllcall_s(vb_declare *d, vb_i32 argc, vb_dllarg *argv)
 {
     int ok;

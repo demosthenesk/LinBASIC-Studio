@@ -51,6 +51,22 @@ vb_i32 VB_STDCALL vb_comvt_invoke(void *t, vb_i32 id, const void *riid, vb_u32 l
                                   void *ei, vb_u32 *argerr)
 { (void)t; (void)id; (void)riid; (void)lcid; (void)flags; (void)dp; (void)res; (void)ei; (void)argerr; return (vb_i32)0x80004001; }
 vb_i32 vb_comvt_call(void *t, vb_i32 slot, void **args) { (void)t; (void)slot; (void)args; return (vb_i32)0x80004001; }
+/* a vtable call as a Declare (void *, records ...): the objects are in Wine, in another process, so no vtable is
+   reachable from here: error 430 (Class does not support Automation or does not support expected interface) */
+vb_i64 vb_com_vtthis(vbobj o, const char *iid, vb_declare *d)
+{
+    (void)iid;
+    d->state = 0; d->fn = 0;
+    if (!vb_oid(o)) vb_raise(91); else vb_raise(430);
+    return 0;
+}
+vbobj vb_com_from_unk(void *unk) { (void)unk; return 0; }
+void vb_com_hrchk(vb_i32 hr) { if (hr < 0 && !vb_errpend) vb_raise(440); }
+void *vb_com_bstr_make(const vbs *s) { (void)s; return 0; }
+vbs vb_com_bstr_take(void *b) { (void)b; return vb_stmp(0); }
+void vb_com_bstr_free(void *b) { (void)b; }
+void *vb_com_unk_of(vbobj o, const char *iid) { (void)o; (void)iid; return 0; }
+void vb_com_unref(void *p) { (void)p; }
 
 /* ActiveX controls of the forms: none here (the box of the forms runtime) */
 void *vb_ax_create(const char *clsid, const char *const *props, void *parent, int w, int h)
@@ -1421,6 +1437,37 @@ static IUnknown *obj_as(vbvar v, const char *iid)
     if (!p) vb_raise(13);                       /* not that interface: Type mismatch */
     return p;
 }
+
+/* x.Member of x As Lib.IFace whose parameters only a Declare can pass (void *, a record, LPSTR ...): VB6 calls the
+   slot of the vtable as a Declare, the interface pointer first (issue #2: IClassFactory.CreateInstance of Win32API.tlb) */
+vb_i64 vb_com_vtthis(vbobj o, const char *iid, vb_declare *d)
+{
+    d->state = 0; d->fn = 0;
+    o = vb_oid(o);
+    if (!o) { vb_raise(91); return 0; }
+    if (!vb_is_com(o)) { vb_raise(430); return 0; }   /* an object of the program has no vtable of that interface */
+    IUnknown *p = com_iface_of((comobj *)o, iid);
+    if (!p) { vb_raise(13); return 0; }
+    d->fn = (*(void ***)p)[atoi(d->entry)];
+    d->state = 2;
+    return (vb_i64)(intptr_t)p;
+}
+
+vbobj vb_com_from_unk(void *unk)            /* takes the reference of unk; a statement temporary */
+{
+    if (!unk) return 0;
+    vbobj r = rcw_of((IUnknown *)unk);
+    IUnknown_Release((IUnknown *)unk);
+    return r;
+}
+
+void vb_com_hrchk(vb_i32 hr) { if (hr < 0 && !vb_errpend) raise_com((HRESULT)hr, 0); }
+void *vb_com_bstr_make(const vbs *s) { return (ole_load() && s) ? (void *)bstr_of(*s) : 0; }
+vbs vb_com_bstr_take(void *b) { vbs r = vbs_of((BSTR)b); if (b) ole.SysFreeString((BSTR)b); return r; }
+void vb_com_bstr_free(void *b) { if (b) ole.SysFreeString((BSTR)b); }
+void *vb_com_unk_of(vbobj o, const char *iid)   /* (the Variant only lends the object: not released) */
+{ o = vb_oid(o); return o ? (void *)obj_as(vb_v_obj(o), iid) : 0; }
+void vb_com_unref(void *p) { if (p) IUnknown_Release((IUnknown *)p); }
 
 vbvar vb_com_call(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 argc, vbvar *argv)
 {

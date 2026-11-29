@@ -398,6 +398,8 @@ def tlb_modules(docs, modules, encoding, file):
             for p in (it.params if w else ()):
                 if p.name.lower() in w:
                     p.wide = True               # [in] LPWSTR: the String as it is (Unicode)
+                if p.name.lower() + ':bstr' in w:
+                    p.bstr = True               # a BSTR (ByVal or ByRef): as COM has it
         out.append((name, ast))
     return out
 

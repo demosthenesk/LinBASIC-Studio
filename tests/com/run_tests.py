@@ -13,9 +13,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'compiler'))
 from lbvc.driver import compile_project, build_exe, find_runtime, comhost_exe   # noqa: E402
 
-TESTS = ['c_com1', 'c_com2', 'c_typeof', 'c_tlbapi', 'c_implnh', 'c_named']
+TESTS = ['c_com1', 'c_com2', 'c_typeof', 'c_tlbapi', 'c_implnh', 'c_named', 'c_vtbl', 'c_vtblerr']
+# Windows programs (in Wine, which gives COM in the process): vtable calls reach the object itself (issue #2);
+# expected/out.txt is VB6's (VB-TESTS/DEV-15/c_vtbl, with the LbVt.tlb mktlb.exe /vtbl made there)
+WIN_TESTS = {'c_vtbl'}
 # what Wine's own objects do otherwise than Windows' (not LinBASIC): the lines of the output, and why
 KNOWN = {
+    'c_vtbl': {
+        'doc': "Wine's msxml3 gives the typeinfo of IXMLDOMDocument3, Windows' msxml3 that of IXMLDOMDocument2",
+        'coclass': "the coclass is domDocument in the type library of Wine's msxml3, DOMDocument in Windows' one",
+    },
     'c_com1': {
         'err4': "Wine's msscript.ocx does not keep the description of an error of an object of the script (AddObject); "
                 "with the msscript.ocx of Windows in the prefix it is VB6's (\"failed 7\")",
@@ -39,6 +46,8 @@ KNOWN = {
 COMPILE_ERRORS = {
     'c_implnh': [('ImplNoHr.vbp', 'Bad interface for Implements: method does not return HRESULT'),
                  ('ImplLcid.vbp', 'Bad interface for Implements: method has out-only or LCID parameter')],
+    'c_vtblerr': [('VoidPp.vbp', 'Function or interface marked as restricted, or the function uses an Automation type '
+                                 'not supported in Visual Basic')],
 }
 
 
@@ -74,11 +83,20 @@ def run(name, prefix):
     vbp = next(f for f in os.listdir(work) if f.lower().endswith('.vbp'))
     exe = os.path.join(work, os.path.splitext(vbp)[0])
     csrc, _ = compile_project([os.path.join(work, vbp)], 'cp1252')
-    build_exe(csrc, exe, find_runtime())
     env = dict(os.environ, WINEPREFIX=prefix, WINEDEBUG='-all', QT_QPA_PLATFORM='offscreen')
     env.pop('LBVC_COMHOST', None)
-    subprocess.run([exe], cwd=work, env=env, capture_output=True, timeout=600)
     out = os.path.join(work, 'out.txt')
+    if name in WIN_TESTS:                        # win32 and win64 must both give it
+        got = []
+        for target in ('win32', 'win64'):
+            if os.path.exists(out):
+                os.remove(out)
+            exe2 = build_exe(csrc, exe + '-' + target, find_runtime(), target=target) or exe + '-' + target + '.exe'
+            subprocess.run(['wine', exe2], cwd=work, env=env, capture_output=True, timeout=600)
+            got.append(open(out, 'rb').read() if os.path.exists(out) else b'')
+        return got[0] if got[0] == got[1] else got[0] + b'[win64]\r\n' + got[1]
+    build_exe(csrc, exe, find_runtime())
+    subprocess.run([exe], cwd=work, env=env, capture_output=True, timeout=600)
     return open(out, 'rb').read() if os.path.exists(out) else b''
 
 
@@ -104,7 +122,8 @@ def main():
             fails += bool(bad)
             continue
         got = run(n, prefix)
-        vb6 = open(os.path.join(HERE, n, 'expected', 'out.txt'), 'rb').read()
+        exp = os.path.join(HERE, n, 'expected', 'out.txt')
+        vb6 = open(exp, 'rb').read() if os.path.exists(exp) else None
         wine = os.path.join(HERE, n, 'expected', 'out-wine.txt')
         want = open(wine, 'rb').read() if os.path.exists(wine) else vb6
         if got != want:
@@ -115,6 +134,9 @@ def main():
                 a, b = (g[i] if i < len(g) else '<none>'), (w[i] if i < len(w) else '<none>')
                 if a != b:
                     print(f'    line {i + 1}: got  {a!r}\n             want {b!r}')
+            continue
+        if vb6 is None:
+            print(f'PASS {n} (no VB6 output: checked by hand)')
             continue
         diff = [ln.split()[0] for ln, v in zip(got.decode('cp1252').splitlines(), vb6.decode('cp1252').splitlines())
                 if ln != v and ln.split()]

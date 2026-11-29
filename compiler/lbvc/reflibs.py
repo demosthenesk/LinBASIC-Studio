@@ -25,8 +25,9 @@ SRC_ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 
 
 # ---------------------------------------------------------------- the JSON document of a library
-SCHEMA = 4      # 2: "sig" of the functions of interfaces (Implements of a library, Phase 15.3); 3: libflags;
-                # 4: modules of DLL entries ("dll", "entry"), the offsets of records
+SCHEMA = 5      # 2: "sig" of the functions of interfaces (Implements of a library, Phase 15.3); 3: libflags;
+                # 4: modules of DLL entries ("dll", "entry"), the offsets of records; 5: the types of an imported
+                # library by its index (Win32API.tlb:#174 -> Win32Tlb_Lib.BGRA, issue #2)
 
 
 def raw_type(td, fix):
@@ -144,8 +145,33 @@ def known_guids():
     return _KNOWN
 
 
-def make_fix(lib):
-    """'stdole2.tlb:{GUID}' -> 'stdole.IDispatch' (a type of a library data/vb6 has or of this one)"""
+_IMPORTED = {}
+
+
+def imported_names(base, dirs):
+    """(library name, [type names in their order]) of a type library another one imports by its file name (a type by
+    its index: Win32API.tlb:#174), found in dirs (the folder of the importing library, the project's ...), or None"""
+    for d in dirs:
+        if not d:
+            continue
+        p = ci_join(d, [base])
+        if not os.path.isfile(p):
+            continue
+        key = (os.path.abspath(p), os.path.getmtime(p))
+        if key not in _IMPORTED:
+            try:
+                lb = TypeLib.load(p, 1)
+                _IMPORTED[key] = (re.sub(r'\W', '_', lb.name or 'Library'), [t.name for t in lb.types])
+            except Exception:                   # noqa: BLE001 - not a type library
+                _IMPORTED[key] = None
+        if _IMPORTED[key]:
+            return _IMPORTED[key]
+    return None
+
+
+def make_fix(lib, dirs=()):
+    """'stdole2.tlb:{GUID}' -> 'stdole.IDispatch' (a type of a library data/vb6 has or of this one); a type of another
+    library by its index ('Win32API.tlb:#174' -> 'Win32Tlb_Lib.BGRA', issue #2) when that library is in dirs"""
     types = dict(known_guids()[0])
     for t in lib.types:
         if t.guid:
@@ -160,6 +186,9 @@ def make_fix(lib):
             i = int(m.group(2))
             if i < len(names):
                 return "stdole." + names[i]
+        imp = imported_names(re.split(r"[\\/]", m.group(1))[-1], dirs)
+        if imp and int(m.group(2)) < len(imp[1]):
+            return f"{imp[0]}.{imp[1][int(m.group(2))]}"
         return m.group(0)
 
     def fix(name):
@@ -435,6 +464,10 @@ def find_typelib(ref, project_dir=None, vbp=None, ide_folders=None):
         hit = attempt(wpath, widx)
         if hit:
             return hit
+    if wpath and project_dir and not re.match(r'^([A-Za-z]:|[\\/])', wpath):   # ..\lib\x.tlb: from the project
+        hit = attempt(ci_join(project_dir, [x for x in re.split(r'[\\/]', wpath) if x]), widx)
+        if hit:
+            return hit
     base = re.split(r'[\\/]', wpath)[-1] if wpath else ''
     if base:
         for d in ([project_dir] if project_dir else []) + extra_dirs(vbp, ide_folders):
@@ -475,7 +508,8 @@ def load_reference(ref, project_dir=None, vbp=None, ide_folders=None):
     except (OSError, ValueError):
         pass
     short = re.sub(r'\W', '_', lib.name or 'Library')
-    doc = lib_doc(lib, short, os.path.basename(path), make_fix(lib))
+    doc = lib_doc(lib, short, os.path.basename(path), make_fix(lib, [os.path.dirname(os.path.abspath(path)),
+                                                                     project_dir] + extra_dirs(vbp, ide_folders)))
     doc['source'] = stamp
     try:
         os.makedirs(os.path.dirname(cf), exist_ok=True)

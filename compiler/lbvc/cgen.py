@@ -480,6 +480,8 @@ class Compiler:
             return None
         return tnode.name if self.com_static_iface(tnode.name) is not None else None
 
+    IUNK_IDISP = {'queryinterface', 'addref', 'release', 'gettypeinfocount', 'gettypeinfo', 'getidsofnames', 'invoke'}
+
     def com_static_iface(self, name, depth=0):
         """{'name', 'iid', 'lib', 'members'} of an interface (or dual interface; a coclass: its default interface) of a
         referenced type library, its members and those of the interfaces it derives from; None otherwise"""
@@ -508,8 +510,12 @@ class Compiler:
                     break
                 _, cur = ext_type(base[0] if '.' in base[0] else f"{doc['library']}.{base[0]}")
             for it in reversed(chain):
+                # (the members of IUnknown and IDispatch a dual interface lists; an interface derived from IUnknown
+                # numbers its own from 0x60010000 too: IClassFactory.CreateInstance, issue #2)
                 members += [m for m in it.get('members', []) if m.get('kind') == 'func' and 'sig' in m
-                            and not 0x60000000 <= (m.get('memid') or 0) < 0x60020000]
+                            and not (0x60000000 <= (m.get('memid') or 0) < 0x60020000
+                                     and m['name'].lower() in self.IUNK_IDISP
+                                     and it['name'].lower() not in ('iunknown', 'idispatch'))]
             res = {'name': t['name'], 'iid': t['guid'], 'lib': doc['library'], 'members': members}
         cache[key] = res
         return res
@@ -567,6 +573,117 @@ class Compiler:
         self.protos.append(f"static vbvar CCF_{i}(vbobj o, const char *nm, vb_i32 k, vb_i32 c, vbvar *v) "
                            f"{{ (void)nm; return vb_com_call(o, &CC_{i}, k, c, v); }}")
         return f"CCF_{i}"
+
+    def com_vt_decl(self, iface, mem):
+        """a member of a vtable or dual interface whose parameters early binding through VARIANTs does not take (void *,
+        a record, LPSTR ...): VB6 calls its slot with the parameters as a Declare passes them. The Declare (Lib "*vtbl",
+        Alias "<slot>") a call gives its arguments to, the interface pointer first (vb_com_vtthis): a Sym of kind proc
+        with .vtbl, .hresult, .retval (the type of an [out, retval], a pointer the call passes last) and .bad (what this
+        cannot pass yet: the call is error 458 when it runs, as VB6 makes the program all the same). Issue #2:
+        IClassFactory.CreateInstance of Win32API.tlb, the records of the members of BaseEx.tlb"""
+        from .symbols import ext_type
+        from . import tlbdecl
+        cache = self.__dict__.setdefault('_vtdecls', {})
+        key = (iface['iid'], mem['name'].lower())
+        if key in cache:
+            return cache[key]
+        cache[key] = None
+        doc, _ = ext_type(f"{iface['lib']}.{iface['name']}")
+        if doc is None or 'slot' not in mem.get('sig', {}):
+            return None
+        lb = tlbdecl._Lib(doc)
+        params, retval, bad, used = [], None, None, set()
+        # a void ** VB6 refuses when it compiles the call (VB6 oracle DEV-15/c_vtblerr: void * is As Any, a record with a
+        # C array and the names of IDispatch are taken)
+        restricted = any(raw[0] == 24 and raw[1] >= 2 for raw in mem['sig']['params'])
+
+        def qual(t):
+            return t if '.' in t else f"{doc['library']}.{t}"
+
+        for i, pr in enumerate(mem.get('params', [])):
+            fl = pr.get('flags') or []
+            ty, byref = pr.get('type'), bool(pr.get('byref'))
+            if 'lcid' in fl:
+                return None
+            if 'retval' in fl:
+                v = lb.vb(ty) if isinstance(ty, str) else None
+                ukey = self.udt_names.get(('', v[0].lower())) if v and lb.kind_of(ty) == 'record' else None
+                if ukey is not None:
+                    retval = 'U:' + ukey        # a record: the method fills one the call gives
+                elif v is None or v[0].endswith('()') or v[0] == 'Variant' or lb.kind_of(ty) == 'record':
+                    bad = bad or f"an [out, retval] {ty}"
+                    retval = 'Variant'
+                else:
+                    retval = v[0]
+                continue
+            name = tlbdecl._ident(pr.get('name') or f"p{i + 1}", used)
+            used.add(name.lower())
+            ps = Sym('param', name, t='Long', byval=not byref, optional='optional' in fl, default=None, array=False,
+                     paramarray=False, ext=None, wide=False)
+            params.append(ps)
+            if not isinstance(ty, str):
+                bad = bad or f"the parameter {name}"
+                continue
+            low = ty.lower()
+            if low == 'void' and byref:
+                ps.t, ps.byval = 'Any', False   # void *: As Any
+                continue
+            v = lb.vb(ty)
+            if v is None or v[0].endswith('()') or v[0] == 'Variant':
+                bad = bad or f"the parameter {name} As {ty}"
+                continue
+            vt, wide = v
+            k = lb.kind_of(ty)
+            if k == 'record':
+                ukey = self.udt_names.get(('', vt.lower()))
+                if ukey is None or not byref:
+                    bad = bad or f"the parameter {name} As {ty}"
+                    continue
+                ps.t = 'U:' + ukey
+            elif vt == 'String':
+                ps.t = 'String'
+                if low == 'lpwstr':
+                    ps.wide = True
+                elif low != 'lpstr':
+                    ps.bstr = True              # a BSTR, Unicode, as COM has it (not the ANSI of a Declare)
+            elif vt == 'Object':
+                ps.t = 'Object'
+                _, it = ext_type(qual(ty)) if low not in ('iunknown', 'idispatch', 'object') else (None, None)
+                ps.iid = (it or {}).get('guid') or ''
+                # the pointer levels of the signature: IFoo * (an interface of the library: 1, IUnknown: 0) is the
+                # object, IFoo ** what the method leaves in the variable (VBD_OREF)
+                sigp = mem['sig']['params']
+                raw = sigp[i] if i < len(sigp) else None
+                levels = raw[1] if raw else (1 if byref else 0)
+                ps.byval = levels - (1 if raw and raw[0] == 29 else 0) <= 0
+            else:
+                ps.t = vt
+        n = self.__dict__.setdefault('_nvt', [0])
+        n[0] += 1
+        ret = mem['sig']['ret'][0]
+        rt = None if ret in (24, 0) else 'Long' if ret == 25 else (lb.vb(mem.get('returns')) or ('Long',))[0]
+        if rt not in (None, 'Long', 'Integer', 'Byte', 'Boolean', 'Single', 'Double', 'Currency', 'Date'):
+            bad = bad or f"the result {mem.get('returns')}"
+            rt = 'Long'
+        sym = Sym('proc', mem['name'], pkind='function' if rt else 'sub', rt=rt, params=params, node=None,
+                  module='', cname=f"DV_{n[0]}", cls=None, public=True)
+        sym.dll = sym.vtbl = True
+        sym.hresult = ret == 25                 # an HRESULT VB6 checks: an error when it failed
+        sym.retval, sym.bad, sym.restricted = retval, bad, restricted
+        self.protos.append(f'static vb_declare DV_{n[0]} = {{ "*vtbl", "{mem["sig"]["slot"]}", 0, 0, 0 }};')
+        cache[key] = sym
+        return sym
+
+    def com_call_fn_quiet(self, iface, mem):
+        """whether early binding through VARIANTs takes every parameter of a member (com_call_fn would make it)"""
+        for raw in mem['sig']['params']:
+            if (raw[3] if len(raw) > 3 else 1) & 4:
+                return False
+            try:
+                self.com_kind_quiet(raw, iface['lib'])
+            except ValueError:
+                return False
+        return mem['sig']['ret'][0] == 25
 
     def com_kind_quiet(self, raw, lib):
         """com_kind without errors: ValueError for a type early binding does not take"""
@@ -1539,6 +1656,8 @@ class Compiler:
                         params.append(Sym('param', p.name, t=pt, byval=p.byval, optional=p.optional,
                                           default=dv, array=p.isarray, paramarray=getattr(p, 'paramarray', False),
                                           ext=self.ext_of(pt, p.type), wide=getattr(p, 'wide', False)))
+                        if getattr(p, 'bstr', False):
+                            params[-1].bstr = True   # a BSTR of a function of a type library (tlbdecl)
                         params[-1].com_t = self.com_t_of(pt, p.type)
                         if params[-1].paramarray and p is not it.params[-1]:
                             self.err("ParamArray must be the last parameter", p)
@@ -3738,6 +3857,10 @@ class ProcGen:
                 if obj in ('err', 'app', 'debug'):
                     self.err(f"{self.describe(m)} is not supported yet", node)
         cc = self.com_early(m, kind if not args else 'VBM_GET')
+        if cc is None and kind in ('VBM_GET', 'VBM_METHOD'):
+            vt = self.com_vtcall(m, args, node)   # a member only a Declare can call (void *, records ...)
+            if vt is not None:
+                return vt
         if cc is not None:                       # x.Member of x As Lib.IFace: through its vtable (VB6)
             fn, np = cc
             b = self.member_base(m)
@@ -3782,6 +3905,53 @@ class ProcGen:
                        and x['sig']['ret'][0] == 25), None)       # x.Attributes(0): of the default member
             res = self.c.com_ret_iface(res, dm) if dm is not None else None
         return res
+
+    def com_vtcall(self, m, args, node):
+        """x.Member(args) of x As Lib.IFace (a vtable interface) whose parameters early binding through VARIANTs does
+        not take: VB6 calls the slot as a Declare, the interface pointer first; so does this (call_dll, Compiler.com_vt_decl)"""
+        iface = self.com_expr_iface(m.base)
+        if iface is None:
+            return None
+        low = m.name.lower()
+        mem = next((x for x in iface['members'] if x['name'].lower() == low and x.get('invoke', 'func') == 'func'), None)
+        if mem is None or self.c.com_call_fn_quiet(iface, mem):
+            return None
+        sym = self.c.com_vt_decl(iface, mem)
+        if sym is None:
+            return None
+        b = self.member_base(m)
+        if b.t != 'Object':
+            return None
+        if sym.restricted:
+            self.err("Function or interface marked as restricted, or the function uses an Automation type not supported "
+                     "in Visual Basic", node)
+        if sym.bad:                              # VB6 makes the program; the call is an error when it runs
+            # (458: Variable uses an Automation type not supported in Visual Basic)
+            return E("(vb_raise(458), vb_v_empty())", 'Variant')
+        this = f'vb_com_vtthis({self.conv(b, "Object", node)}, "{iface["iid"]}", &{sym.cname})'
+        rv = sym.retval
+        if rv is None:
+            r = self.call_dll(sym, [a for a in (args or [])], node, this=this)
+            if getattr(sym, 'hresult', False):   # an HRESULT: VB6 raises its error, the member is a Sub
+                return E(f"vb_com_hrchk((vb_i32)({r.code}))", 'void')
+            return r
+        self.ntmp += 1
+        k = self.ntmp
+        ex = f"{{ VBD_PTR, 0, 0, (void *)&_r{k}, 0 }}"
+        if rv in ('String', 'Object'):
+            decl, tail = f"void *_r{k} = 0;", (f"vb_com_bstr_take(_r{k})" if rv == 'String' else
+                                              f"vb_com_from_unk(_r{k})")
+        elif is_udt(rv):                         # a record: in VB6's layout, made and read back by the runtime
+            u, tv = rv[2:], self.tmp(rv, init=False)
+            r = self.call_dll(sym, [a for a in (args or [])], node, this=this,
+                              extra=f"{{ VBD_UDT, 0, 0, (void *)&{tv}, (vbs *)&UD_{u} }}")
+            self.pre.append(f"memset(&{tv}, 0, sizeof {tv}); U_{u}_init(&{tv}); vb_com_hrchk((vb_i32)({r.code}));")
+            self.post.append(udt_free_code(rv, '&' + tv))
+            return E(tv, rv, ptr=f"&{tv}")
+        else:
+            decl, tail = f"{ctype(rv)} _r{k} = 0;", f"_r{k}"
+        r = self.call_dll(sym, [a for a in (args or [])], node, this=this, extra=ex)
+        return E(f"({{ {decl} vb_com_hrchk((vb_i32)({r.code})); {tail}; }})", rv)
 
     def com_early(self, m, kind):
         """(the call function, the number of its parameters) of x.Member when x is statically of an interface of a type
@@ -4116,11 +4286,14 @@ class ProcGen:
             s = self.c.mscopes.get(e.mod.lower(), {}).get(e.name.lower())
         else:
             s = self.lookup(e.name, e, create=False)
+        if s is not None and s.kind == 'prop' and not getattr(s, 'cls', None):
+            s = s.get or s.let or s.set          # a Property of a module: VB6 takes its address too (issue #2)
         if s is None or s.kind != 'proc' or getattr(s, 'cls', None) or getattr(s, 'dll', False):
             self.err(f"AddressOf needs a Sub or Function of a standard module: {e.name}", e)
         th = 'AO_' + s.cname
         if th not in self.c.addressof:
             args, pre, post = [], [], []
+            bad = None                           # a parameter a callback cannot give: VB6 compiles it all the same
             k = 0                                # the slot of argv (a ByVal Currency takes two)
             for p in s.params:
                 i = k
@@ -4154,7 +4327,10 @@ class ProcGen:
                         args.append(f"&a{i}")
                     continue
                 if p.array or p.t not in ('Long', 'Integer', 'Byte', 'Boolean', 'Single', 'Double', 'Variant', 'String'):
-                    self.err(f"AddressOf {s.name}: a parameter of type {p.t} cannot come from a callback", e)
+                    # (an array, a Date ...: VB6 makes AddressOf of any procedure of a module; such a procedure is
+                    # used as an address only, e.g. patched by the program, issue #2 BaseEx.bas: error 5 if called)
+                    bad = p
+                    break
                 if p.t == 'Variant':
                     v = f"vb_v_l({v})"
                 elif p.t == 'String':
@@ -4166,6 +4342,11 @@ class ProcGen:
                 else:
                     pre.append(f"{ctype(p.t)} a{i} = {v};")
                     args.append(f"&a{i}")
+            if bad is not None:
+                self.c.addressof[th] = (f"static vb_i32 {th}(vb_i32 argc, vb_i32 *argv) {{ (void)argc; (void)argv; "
+                                        f"vb_raise(5); return 0; }}")
+                self.c.protos.append(f"static vb_i32 {th}(vb_i32 argc, vb_i32 *argv);")
+                return E(f"vb_addressof({th})", 'Long')
             call = f"{s.cname}({', '.join(args)})"
             self.c.addressof[th] = (f"static vb_i32 {th}(vb_i32 argc, vb_i32 *argv) {{ vb_i32 m = vb_mark(); "
                                     f"{' '.join(pre)} {self.c.ao_body(call, s, ' '.join(post))} }}")
@@ -4461,8 +4642,9 @@ class ProcGen:
         return f"(({x.code}) != 0)"
 
     # ---------------------------------------------------------------- calls
-    def call_dll(self, s, args, node):
-        """call of a Declare procedure: vb_dllcall with one vb_dllarg per argument"""
+    def call_dll(self, s, args, node, this=None, extra=None):
+        """call of a Declare procedure: vb_dllcall with one vb_dllarg per argument (this: the interface pointer a
+        method of a vtable gets first, com_vtcall)"""
         if any(a is not None and a.kind == 'named' for a in args):
             self.err("named arguments are not supported with Declare procedures yet", node)
         if len(args) > len(s.params):
@@ -4480,6 +4662,22 @@ class ProcGen:
             else:
                 x = self.expr(a)
             byval = p.byval or (p.t == 'Any' and a is not None and a.kind == 'paren')
+            if getattr(p, 'bstr', False):        # a method of a vtable: a BSTR (Unicode) as COM has it
+                if x.ptr is not None and x.t == 'String' and not x.prop and not x.fix:
+                    ptr = x.ptr
+                else:
+                    tmp = self.tmp('String')
+                    self.pre.append(f"vb_sset(&{tmp}, {self.conv(x, 'String', a)});")
+                    if not byval and x.ptr is not None and not x.prop:
+                        self.post.append(f"if (!vb_errpend) {self.store_code(x, E(tmp, 'String'), a)}")
+                    self.post.append(f"vb_sfree(&{tmp});")
+                    ptr = f"&{tmp}"
+                out.append(f"{{ {'VBD_BSTR' if byval else 'VBD_BSREF'}, 0, 0, 0, {ptr} }}")
+                continue
+            if getattr(p, 'iid', None) is not None and byval:   # IFoo *: the interface pointer of the object
+                iid = f'"{p.iid}"' if p.iid else '0'
+                out.append(f"{{ VBD_OBJ, 0, 0, (void *)({self.conv(x, 'Object', a)}), (vbs *){iid} }}")
+                continue
             if p.array:
                 ref, _, _ = self.array_target(a, a)
                 out.append(f"{{ VBD_PTR, 0, 0, (void *)(({ref})->data), 0 }}")
@@ -4552,6 +4750,10 @@ class ProcGen:
                 self.post.append(f"if (!vb_errpend) {self.store_code(x, E(tmp, t), a)}")
             self.free_after(tmp, t, self.post)
             out.append(arg(f"&{tmp}"))
+        if this is not None:
+            out.insert(0, f"{{ VBD_INT, (vb_i64)({this}), 0, 0, 0 }}")
+        if extra is not None:
+            out.append(extra)
         argv = f"{len(out)}, (vb_dllarg[]){{ {', '.join(out)} }}" if out else "0, 0"
         rt = s.rt
         if rt is None:
@@ -4994,7 +5196,14 @@ class ProcGen:
         target = self.lvalue(tg)
         if target is None:
             self.err(f"invalid assignment target ({self.describe(tg)})", st)
-        self.assign_to(target, self.expr(st.value), st)
+        value = self.expr(st.value)
+        if st.set and tg.kind == 'name' and st.value.kind != 'nothing':
+            sy = self._lookup_quiet(tg)
+            ct = getattr(sy, 'com_t', None) if sy is not None and sy.kind == 'var' and not sy.array else None
+            iface = self.c.com_static_iface(ct) if ct else None
+            if iface is not None:               # Set x = obj, x As Lib.IFace: VB6 asks the object (error 13 without it)
+                value = E(f'vb_com_as({self.conv(value, "Object", st)}, "{iface["iid"]}")', 'Object')
+        self.assign_to(target, value, st)
 
     def assign_elem(self, tg, st):
         """a(i) = v with calls in i: P-code (and native code without the array bounds checks) evaluates v, then

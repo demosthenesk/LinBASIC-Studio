@@ -2,9 +2,11 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
-> **1.2.0** adds COM and OLE: references to type libraries, COM objects with early and late binding,
+> **1.2.1** takes custom type libraries further (issue #2): records, `void *` and BSTRs in the members of their
+> interfaces, types one library takes from another, and the checks of VB6 on `Set` and on `void **`.
+> **1.2.0** added COM and OLE: references to type libraries, COM objects with early and late binding,
 > their events and `Implements`, the ActiveX controls of other `.ocx` files and the OLE container control
-> on Windows, and COM objects on Linux through Wine (see [COM and OLE](#com-and-ole)). It has its own
+> on Windows, and COM objects on Linux through Wine (see [COM and OLE](#com-and-ole)). It added its own
 > ADOX, and it links object files of C and assembler into the program, with `CDecl` (see
 > [Your own C and assembler code](#your-own-c-and-assembler-code-object-files)). **1.1.0** read and wrote
 > Access `.mdb` files itself (Jet 3 and Jet 4), so Access and VB6 can still open them (see
@@ -1094,7 +1096,8 @@ LinBASIC Studio uses them on Windows directly, and on Linux through [Wine](https
   the project (**References → Folders…**)
 * any `.tlb`, `.olb`, `.dll`, `.exe` or `.ocx` file you browse to (**Browse…**)
 
-A checked reference is saved in the `.vbp` as VB6 saves it, so the project opens in VB6 too:
+A checked reference is saved in the `.vbp` as VB6 saves it, so the project opens in VB6 too. A reference with a
+relative path (`..\libs\my.tlb`) is found from the folder of the project, as in VB6:
 
 ```
 Reference=*\G{F5078F18-C551-11D3-89B9-0000F81FE221}#3.0#0#C:\Windows\System32\msxml3.dll#Microsoft XML, v3.0
@@ -1109,6 +1112,11 @@ show the classes, members, constants and Enums of every referenced type library.
 * the functions of their modules as `Declare` (the DLL entries of a type library, such as those of
   a `WinApi.tlb`)
 * their interfaces with `Implements`
+* the members of their interfaces that only a `Declare` could pass (records, `void *` as `As Any`, BSTRs and
+  objects the member fills, an `[out, retval]` record): VB6 calls them through the vtable, and so does
+  LinBASIC Studio on Windows
+* the types one type library takes from another (a record of `Win32API.tlb` in `BaseEx.tlb`), when that
+  library is next to it or in the folders of the references
 
 ```vb
 ' with a reference to Microsoft XML, v3.0
@@ -1407,6 +1415,8 @@ stays a Linux program, so the examples above run on Linux unchanged.
 ### What is not supported
 
 * ActiveX controls of other `.ocx` files and the OLE container control on Linux (see above)
+* on Linux, the members of an interface that only a `Declare` could pass (records, `void *`): the objects are
+  in Wine, another process, so such a call is error 430
 * in-place editing of OLE objects, and the menus of an OLE server inside the form
 * the classes of the program as COM servers for other programs (ActiveX DLL and EXE projects are
   compiled into the program that uses them, without registration)

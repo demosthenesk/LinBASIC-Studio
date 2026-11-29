@@ -116,8 +116,133 @@ static int impl(const char *file)
     return 0;
 }
 
+/* LbVt.tlb (issue #2): interfaces of COM whose members only a Declare can call (void *, records, BSTR *, [out,
+   retval] records and BSTRs, IFoo **, a result that is no HRESULT), with the IIDs of IDispatch, ITypeInfo, ITypeLib
+   and IPersistStream, so that any automation object of Windows or Wine answers them (test c_vtbl) */
+static const GUID LIBID3 = { 0x6a1e2f50, 0x1b2c, 0x4d5e, { 0x8f, 0x90, 0xa1, 0xb2, 0xc3, 0xd4, 0xe5, 0xf6 } };
+static const GUID G_GUID = { 0x6a1e2f51, 0x1b2c, 0x4d5e, { 0x8f, 0x90, 0xa1, 0xb2, 0xc3, 0xd4, 0xe5, 0xf6 } };
+static const GUID G_GUIDA = { 0x6a1e2f52, 0x1b2c, 0x4d5e, { 0x8f, 0x90, 0xa1, 0xb2, 0xc3, 0xd4, 0xe5, 0xf6 } };
+static const GUID IID_D2 = { 0x6a1e2f54, 0x1b2c, 0x4d5e, { 0x8f, 0x90, 0xa1, 0xb2, 0xc3, 0xd4, 0xe5, 0xf6 } };
+static const GUID IID_PSA = { 0x6a1e2f53, 0x1b2c, 0x4d5e, { 0x8f, 0x90, 0xa1, 0xb2, 0xc3, 0xd4, 0xe5, 0xf6 } };
+static const GUID IID_TL = { 0x00020402, 0, 0, { 0xc0, 0, 0, 0, 0, 0, 0, 0x46 } };
+static const GUID IID_PS = { 0x00000109, 0, 0, { 0xc0, 0, 0, 0, 0, 0, 0, 0x46 } };
+static void dummies(ICreateTypeInfo *ti, int from, int to)      /* the slots a test does not call */
+{
+    static WCHAR nm[32][16];
+    for (int i = from; i < to; i++) { swprintf(nm[i], 16, L"Slot%d", i + 3); vfunc(ti, i, nm[i], VT_HRESULT, 0, 0, 0, 0); }
+}
+static int vtbl(const char *file)
+{
+    WCHAR out[MAX_PATH]; MultiByteToWideChar(CP_ACP, 0, file, -1, out, MAX_PATH);
+    ITypeLib *std; ITypeInfo *unk;
+    CHK(LoadTypeLib(L"stdole2.tlb", &std));
+    CHK(ITypeLib_GetTypeInfoOfGuid(std, &IID_IUnknown, &unk));
+    CHK(CreateTypeLib2(SYS_WIN32, out, &tl));
+    CHK(ICreateTypeLib2_SetName(tl, L"LbVt"));
+    CHK(ICreateTypeLib2_SetGuid(tl, &LIBID3));
+    CHK(ICreateTypeLib2_SetVersion(tl, 1, 0));
+    CHK(ICreateTypeLib2_SetLcid(tl, 0));
+    CHK(ICreateTypeLib2_SetDocString(tl, L"LinBASIC Studio test: vtable calls as a Declare"));
+    TYPEDESC L = { .vt = VT_I4 }, I = { .vt = VT_I2 }, B = { .vt = VT_UI1 }, S = { .vt = VT_BSTR }, V = { .vt = VT_VOID };
+    TYPEDESC PL; PL.vt = VT_PTR; PL.lptdesc = &L;
+    TYPEDESC PS; PS.vt = VT_PTR; PS.lptdesc = &S;
+    TYPEDESC PV; PV.vt = VT_PTR; PV.lptdesc = &V;
+    TYPEDESC PPV; PPV.vt = VT_PTR; PPV.lptdesc = &PV;
+    ARRAYDESC *ad = (ARRAYDESC *)calloc(1, sizeof(ARRAYDESC));
+    ad->tdescElem = B; ad->cDims = 1; ad->rgbounds[0].cElements = 8; ad->rgbounds[0].lLbound = 0;
+    TYPEDESC carr; carr.vt = VT_CARRAY; carr.lpadesc = ad;
+    static const WCHAR *gf[] = { L"Data1", L"Data2", L"Data3", L"Data4" };
+    TYPEDESC gt[] = { L, I, I, carr }; int gs[] = { 4, 2, 2, 8 };
+    ICreateTypeInfo *guida = record(L"LBGUIDA", &G_GUIDA, 4, gf, gt, gs);     /* Data4(0 To 7): a C array */
+    ITypeInfo *guida_i; HREFTYPE h;
+    CHK(ICreateTypeInfo_QueryInterface(guida, &IID_ITypeInfo, (void **)&guida_i));
+    static const WCHAR *gf2[] = { L"Data1", L"Data2", L"Data3", L"Data4a", L"Data4b" };
+    TYPEDESC gt2[] = { L, I, I, L, L }; int gs2[] = { 4, 2, 2, 4, 4 };
+    ICreateTypeInfo *guid = record(L"LBGUID", &G_GUID, 5, gf2, gt2, gs2);       /* the same 16 bytes */
+    ITypeInfo *guid_i;
+    CHK(ICreateTypeInfo_QueryInterface(guid, &IID_ITypeInfo, (void **)&guid_i));
+    USHORT in1[] = { PARAMFLAG_FIN }, o1[] = { PARAMFLAG_FOUT }, rv[] = { PARAMFLAG_FOUT | PARAMFLAG_FRETVAL };
+    USHORT gti[] = { PARAMFLAG_FIN, PARAMFLAG_FIN, PARAMFLAG_FOUT };
+    USHORT doc[] = { PARAMFLAG_FIN, PARAMFLAG_FOUT, PARAMFLAG_FOUT, PARAMFLAG_FOUT, PARAMFLAG_FOUT };
+    USHORT mops[] = { PARAMFLAG_FIN, PARAMFLAG_FOUT | PARAMFLAG_FRETVAL }, oo[] = { PARAMFLAG_FOUT, PARAMFLAG_FOUT };
+    USHORT byg[] = { PARAMFLAG_FIN, PARAMFLAG_FOUT };
+    static const WCHAR *pc[] = { L"pctinfo" }, *pg[] = { L"iTInfo", L"lcid", L"ppTInfo" };
+    static const WCHAR *pd[] = { L"memid", L"pBstrName", L"pBstrDocString", L"pdwHelpContext", L"pBstrHelpFile" };
+    static const WCHAR *pm[] = { L"memid", L"pBstrMops" }, *pl[] = { L"ppTLib", L"pIndex" };
+    static const WCHAR *pb[] = { L"guid", L"ppTInfo" }, *pi[] = { L"pClassID" };
+
+    ICreateTypeInfo *lib = iface(L"ILbTypeLib", &IID_TL, unk);        /* ITypeLib */
+    vfunc(lib, 0, L"GetTypeInfoCount", VT_I4, 0, 0, 0, 0);          /* (UINT: no HRESULT) */
+    dummies(lib, 1, 3);
+    CHK(ICreateTypeInfo_AddRefTypeInfo(lib, guid_i, &h));
+    TYPEDESC ug = { .vt = VT_USERDEFINED }; ug.hreftype = h;
+    TYPEDESC pug; pug.vt = VT_PTR; pug.lptdesc = &ug;
+    TYPEDESC bg[] = { pug, PV };
+    vfunc(lib, 3, L"GetTypeInfoOfGuid", VT_HRESULT, 2, bg, byg, pb);   /* a record in, void * (As Any) */
+    ITypeInfo *lib_i;
+    CHK(ICreateTypeInfo_LayOut(lib));
+    CHK(ICreateTypeInfo_QueryInterface(lib, &IID_ITypeInfo, (void **)&lib_i));
+
+    ICreateTypeInfo *ti = iface(L"ILbTypeInfo", &IID_ITypeInfo, unk);  /* ITypeInfo */
+    dummies(ti, 0, 9);
+    TYPEDESC dd[] = { L, PS, PS, PL, PS };
+    vfunc(ti, 9, L"GetDocumentation", VT_HRESULT, 5, dd, doc, pd);      /* slot 12: BSTR * out */
+    dummies(ti, 10, 14);
+    TYPEDESC md[] = { L, PS };
+    vfunc(ti, 14, L"GetMops", VT_HRESULT, 2, md, mops, pm);             /* slot 17: [out, retval] BSTR */
+    CHK(ICreateTypeInfo_AddRefTypeInfo(ti, lib_i, &h));
+    TYPEDESC ul = { .vt = VT_USERDEFINED }; ul.hreftype = h;
+    TYPEDESC pul; pul.vt = VT_PTR; pul.lptdesc = &ul;
+    TYPEDESC ppul; ppul.vt = VT_PTR; ppul.lptdesc = &pul;
+    TYPEDESC cl[] = { ppul, PL };
+    vfunc(ti, 15, L"GetContainingTypeLib", VT_HRESULT, 2, cl, oo, pl);  /* slot 18: ILbTypeLib ** */
+
+    ICreateTypeInfo *di = iface(L"ILbDispatch", &IID_IDispatch, unk);  /* IDispatch */
+    vfunc(di, 0, L"TypeInfoCount", VT_HRESULT, 1, &PL, o1, pc);       /* (other names than IDispatch's) */
+    TYPEDESC gt3[] = { L, L, PV }, gpp[] = { L, L, PPV };
+    vfunc(di, 1, L"TypeInfo", VT_HRESULT, 3, gt3, gti, pg);             /* void * (As Any) */
+
+    /* the names of IDispatch with another IID are callable; a void ** is not (VB6: "Function or interface marked as
+       restricted, or the function uses an Automation type not supported in Visual Basic") */
+    ICreateTypeInfo *d2 = iface(L"ILbDispatch2", &IID_D2, unk);
+    vfunc(d2, 0, L"GetTypeInfoCount", VT_HRESULT, 1, &PL, o1, pc);
+    vfunc(d2, 1, L"Pp", VT_HRESULT, 3, gpp, gti, pg);                   /* void **: VB6 refuses a call of it */
+
+    ICreateTypeInfo *ps = iface(L"ILbPersist", &IID_PS, unk);         /* IPersistStream: GetClassID */
+    CHK(ICreateTypeInfo_AddRefTypeInfo(ps, guid_i, &h));
+    TYPEDESC ug2 = { .vt = VT_USERDEFINED }; ug2.hreftype = h;
+    TYPEDESC pug2; pug2.vt = VT_PTR; pug2.lptdesc = &ug2;
+    vfunc(ps, 0, L"GetClassID", VT_HRESULT, 1, &pug2, rv, pi);          /* [out, retval] a record */
+
+    ICreateTypeInfo *pa = iface(L"ILbPersistA", &IID_PSA, unk);      /* a record with an array: [out, retval], ByRef */
+    CHK(ICreateTypeInfo_AddRefTypeInfo(pa, guida_i, &h));
+    TYPEDESC ua = { .vt = VT_USERDEFINED }; ua.hreftype = h;
+    TYPEDESC pua; pua.vt = VT_PTR; pua.lptdesc = &ua;
+    vfunc(pa, 0, L"GetClassID", VT_HRESULT, 1, &pua, rv, pi);
+    USHORT inout[] = { PARAMFLAG_FIN | PARAMFLAG_FOUT };
+    vfunc(pa, 1, L"SetClassID", VT_HRESULT, 1, &pua, inout, pi);
+
+    ICreateTypeInfo *om;                                             /* a module: a BSTR parameter of a DLL entry */
+    CHK(ICreateTypeLib2_CreateTypeInfo(tl, L"LbOle", TKIND_MODULE, &om));
+    CHK(ICreateTypeInfo_AddRefTypeInfo(om, guid_i, &h));
+    TYPEDESC ug3 = { .vt = VT_USERDEFINED }; ug3.hreftype = h;
+    TYPEDESC pug3; pug3.vt = VT_PTR; pug3.lptdesc = &ug3;
+    TYPEDESC cs[] = { S, pug3 };
+    USHORT csf[] = { PARAMFLAG_FIN, PARAMFLAG_FIN | PARAMFLAG_FOUT };
+    static const WCHAR *csn[] = { L"lpsz", L"pclsid" };
+    func(om, 0, L"CLSIDFromString", L"ole32", L"CLSIDFromString", VT_I4, 2, cs, csf, csn);
+
+    CHK(ICreateTypeInfo_LayOut(guida)); CHK(ICreateTypeInfo_LayOut(pa)); CHK(ICreateTypeInfo_LayOut(d2));
+    CHK(ICreateTypeInfo_LayOut(guid)); CHK(ICreateTypeInfo_LayOut(ti));
+    CHK(ICreateTypeInfo_LayOut(di)); CHK(ICreateTypeInfo_LayOut(ps)); CHK(ICreateTypeInfo_LayOut(om));
+    CHK(ICreateTypeLib2_SaveAllChanges(tl));
+    printf("written\n");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 3 && !strcmp(argv[1], "/vtbl")) return vtbl(argv[2]);
     if (argc == 3 && !strcmp(argv[1], "/register")) {
         WCHAR w[MAX_PATH]; ITypeLib *t;
         MultiByteToWideChar(CP_ACP, 0, argv[2], -1, w, MAX_PATH);

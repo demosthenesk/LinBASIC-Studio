@@ -38,7 +38,21 @@ class _Lib:
         short = name.rpartition('.')[2].lower()
         lib = name.rpartition('.')[0].lower()
         if lib and lib != self.lib.lower():
-            return None
+            try:                                # a type of another referenced library (Win32Tlb_Lib.BGRA, issue #2)
+                from .symbols import ext_type
+                _, t = ext_type(name.lower())
+            except Exception:                   # noqa: BLE001 - the libraries are not registered (yet)
+                t = None
+            if t is not None and t['kind'] == 'alias':
+                return None
+            if t is None:                       # an Enum of VB's own libraries (VBA.VbCompareMethod)
+                try:
+                    from .symbols import lib_enums
+                    if short in lib_enums():
+                        return 'enum'
+                except Exception:               # noqa: BLE001
+                    pass
+            return t['kind'] if t else None
         t = self.types.get(short)
         return t['kind'] if t else None
 
@@ -97,6 +111,14 @@ def _declare(lb, t, m):
         if 'retval' in fl or 'lcid' in fl:
             return None
         ty, byref = p.get('type'), p.get('byref')
+        if isinstance(ty, str) and ty.lower() == 'void' and byref:
+            name = _ident(p.get('name') or f"p{i + 1}", used)   # void *: As Any, as VB6 shows it
+            used.add(name.lower())
+            s = f"{name} As Any"
+            if 'optional' in fl:
+                s = 'Optional ' + s
+            params.append(s)
+            continue
         v = lb.vb(ty)
         if v is None:
             return None
@@ -110,6 +132,9 @@ def _declare(lb, t, m):
             s = f"ByVal {name} As String"
             if w:
                 wide.add(name.lower())
+        elif ty and ty.lower() == 'string':     # a BSTR: as it is (Unicode), not the ANSI of a Declare (VB6)
+            s = f"{'' if byref else 'ByVal '}{name} As String"
+            wide.add(name.lower() + ':bstr')
         elif byref and k in ('interface', 'dispatch', 'coclass'):
             s = f"ByVal {name} As Object"       # IFoo *: the object
         elif byref or k == 'record':
@@ -134,12 +159,16 @@ def _declare(lb, t, m):
 def sources(docs, project_texts, module_names):
     """[(module name, VB source, {procedure (lower): {wide parameters (lower)}})] for the referenced libraries
     (docs: in the order of the references); the names the project declares itself are left to the project"""
-    own = set()
+    # VB6 keeps the names of types (Type, Enum, classes) apart from those of procedures: a project's Function BGRA
+    # does not hide the BGRA record of a type library (issue #2: Win32API.tlb and BaseEx.bas)
+    own_types, own_procs = set(), set()
     for text in project_texts:
-        own |= {n.lower() for n in re.findall(r'(?im)^\s*(?:(?:public|private|global|friend)\s+)?(?:static\s+)?'
-                                              r'(?:declare\s+)?(?:sub|function|type|enum)\s+(\w+)', text)}
+        for kw, n in re.findall(r'(?im)^\s*(?:(?:public|private|global|friend)\s+)?(?:static\s+)?'
+                                r'(?:declare\s+)?(sub|function|type|enum)\s+(\w+)', text):
+            (own_types if kw.lower() in ('type', 'enum') else own_procs).add(n.lower())
     taken = {n.lower() for n in module_names}
-    seen = set(own)
+    seen = set(own_types)                       # the records
+    seen_procs = set(own_procs)                 # the functions of the modules
     out = []
     for doc in docs:
         lb = _Lib(doc)
@@ -159,12 +188,12 @@ def sources(docs, project_texts, module_names):
                 continue
             lines, wides = [], {}
             for m in t.get('members', []):
-                if m['kind'] != 'func' or m['name'].lower() in seen:
+                if m['kind'] != 'func' or m['name'].lower() in seen_procs:
                     continue
                 d = _declare(lb, t, m)
                 if d is None:
                     continue
-                seen.add(m['name'].lower())
+                seen_procs.add(m['name'].lower())
                 lines.append(d[0])
                 if d[1]:
                     wides[m['name'].lower()] = d[1]
