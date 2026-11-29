@@ -7254,8 +7254,38 @@ def t_wine15(d):
             os.environ["XDG_CONFIG_HOME"] = old
 
 
+def t_pastelink16(d):
+    """Edit > Paste Link (phase 16): grey without a DDE link on the clipboard or with no TextBox / Label / PictureBox
+    selected; with a link (vbCFLink, as Clipboard.SetText "DdeSrv|SrvTopic!txtData", vbCFLink writes it) the
+    LinkTopic, LinkItem and LinkMode of the TextBox, in the .frm as the VB6 IDE writes them"""
+    from PyQt6.QtCore import QMimeData
+    w = MainWindow()
+    w.show()
+    p = w.project
+    f = w.open_designer(p.module("Form1"))
+    t = f.place_new("TextBox", QRect(8, 8, 100, 30), None)
+    f.select_control(t)
+    app.processEvents()
+    QApplication.clipboard().setText("plain")
+    w.update_edit_menu()
+    assert not w.a_paste_link.isEnabled()
+    m = QMimeData()
+    m.setData("application/x-linbasic-dde-link", b"DdeSrv|SrvTopic!txtData")
+    QApplication.clipboard().setMimeData(m)
+    w.update_edit_menu()
+    assert w.a_paste_link.isEnabled()
+    w.a_paste_link.trigger()
+    saves(os.path.join(d, "Form1.frm"), os.path.join(d, "Project1.vbp"))
+    assert w.save_project_as()
+    frm = open(os.path.join(d, "Form1.frm"), encoding="cp1252").read()
+    want = ('      LinkItem        =   "txtData"\n      LinkMode        =   1  \'Automatic\n'
+            '      LinkTopic       =   "DdeSrv|SrvTopic"\n')
+    assert want in frm.replace("\r\n", "\n"), frm
+    done(w)
+
+
 TESTS = {"t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
-         "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15}
+         "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16}
 
 
 def main():

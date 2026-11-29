@@ -593,7 +593,11 @@ class Parser:
                 return n
             if up in ('MID', 'MIDB') and self.peek().is_op('(') and self._is_mid_assignment():
                 return self.st_mid()
-            if up == 'NAME' and not self.peek().is_op('='):
+            # Name old As new; Name.pid = pid (a variable or parameter called Name: fafalone, mIID.bas
+            # DEFINE_PROPERTYKEY) and Name = ... are not the statement; nor is Name .a As .b in a With (VB6: a
+            # syntax error, VB-TESTS/DEV-15/namevar)
+            nx = self.peek()
+            if up == 'NAME' and not (nx.is_op('=') or nx.is_op('!') or nx.is_op('.')):
                 self.next()
                 a = self.expr()
                 self.expect_kw('AS')

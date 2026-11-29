@@ -1,0 +1,5 @@
+Type=Exe
+Module=Mod1; c35_name_var.bas
+Startup="Sub Main"
+Name="c35_name_var"
+ExeName32="c35_name_var.exe"

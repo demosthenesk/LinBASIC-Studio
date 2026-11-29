@@ -147,3 +147,13 @@ ran 1 err=92
 
 Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\tests-6.8\compile-6.8\c34_default_before_enum\c34_default_before_enum.bas', Line 0 : Constant expression required
 Build of 'c34_default_before_enum.exe' failed.
+==== c35_name_var 
+
+Build of 'c35_name_var.exe' succeeded.
+F29F85E0      4FF9          D9             2            c.tmp
+==== c36_redim_result 
+
+Build of 'c36_redim_result.exe' succeeded.
+ 5            abcdef         4             16 
+ 3            b             []
+erase          9 

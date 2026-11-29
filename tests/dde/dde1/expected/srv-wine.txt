@@ -1,0 +1,14 @@
+load 1 [SrvTopic] DdeSrv DdeSrv
+linkopen 0
+linkopen 0
+linkopen 0
+linkopen 0
+execute [[set]] -1
+change [changed]
+change [poked]
+execute [[refuse]] -1
+linkopen 0
+linkclose
+linkclose
+execute [[quit]] -1
+unload [poked]

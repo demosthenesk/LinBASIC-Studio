@@ -2,6 +2,10 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **1.2.2** adds DDE: links between programs with the `Link…` properties, methods and events of VB6, with
+> VB6's programs on Windows, and between LinBASIC Studio's programs on Linux (see [DDE](#dde)). It also
+> fixes `ReDim F(n)` inside a function `F` that returns an array, a `Private Type` or `Function` that hid a
+> name of a type library, `Name.x = …` with a variable called `Name`, and the colour of `#If` lines.
 > **1.2.1** takes custom type libraries further (issue #2): records, `void *` and BSTRs in the members of their
 > interfaces, types one library takes from another, and the checks of VB6 on `Set` and on `void **`.
 > **1.2.0** added COM and OLE: references to type libraries, COM objects with early and late binding,
@@ -71,6 +75,7 @@ they did on Windows: the same events in the same order, the same numbers and dat
 * [Windows API](#windows-api)
 * [Your own C and assembler code](#your-own-c-and-assembler-code-object-files)
 * [COM and OLE](#com-and-ole)
+* [DDE](#dde)
 * [Help](#help)
 * [The compiler](#the-compiler)
 * [Running compiled programs](#running-compiled-programs)
@@ -411,9 +416,16 @@ The whole VB6 language is compiled:
     `String * n` and Variant
   * user-defined types (nested, with arrays, `As New`) and Enum
   * fixed and dynamic arrays of all of them (`ReDim Preserve`, `Erase`, `LBound`/`UBound`), arrays as
-    values (functions returning arrays, arrays in Variants, `Array`, `Split`, `Join`, `Filter`)
+    values (functions returning arrays, arrays in Variants, `Array`, `Split`, `Join`, `Filter`); inside a
+    function that returns an array its name is its result, as in VB6 (`ReDim LoadIcoFile(LOF(f))`,
+    `Get #f, , LoadIcoFile`)
 * **Procedures:**
   * Sub, Function and Property Get / Let / Set, with ByRef / ByVal, Optional with defaults
+  * names as VB6 scopes them: a `Private` Type or procedure of a module hides a name of a type library
+    only in that module; types and procedures keep separate names; `Name` can be a variable
+    (`Name.pid = pid`) beside the `Name … As …` statement
+  * conditional compilation: `#If` / `#ElseIf` / `#Else` / `#End If`, `#Const` and the arguments of
+    Project Properties (`Win32` is True, `Win16` False, names not defined are False, as in VB6)
   * named arguments, ParamArray, Static, recursion, GoSub, `On … GoTo`, `AddressOf`
 * **Classes:**
   * Class_Initialize / Class_Terminate at the same moment as in VB6 (objects are reference counted)
@@ -1422,6 +1434,119 @@ stays a Linux program, so the examples above run on Linux unchanged.
   compiled into the program that uses them, without registration)
 * Users and Groups of ADOX (they need the workgroup file of Jet, `system.mdw`)
 
+## DDE
+
+Dynamic Data Exchange links a control of one program to an item of another program, as VB6 does it:
+the `Link…` properties, methods and events of TextBoxes, Labels, PictureBoxes and forms. Existing VB6
+programs that use DDE work without changes:
+
+* **On Windows** LinBASIC Studio uses DDEML, the DDE of Windows, as VB6 does. Its programs exchange data
+  with VB6's programs in both directions, and with other DDE programs (Excel, Word …) through the same
+  messages.
+* **On Linux** LinBASIC Studio programs exchange data with each other over local sockets, with the same
+  properties, events and errors.
+
+These were checked against VB6 on Windows 7, with every pair of source and destination: VB6 with
+VB6, LinBASIC Studio with LinBASIC Studio, and each with the other. They give the same results, event
+for event.
+
+### A destination: a control linked to another program
+
+`LinkTopic` is `Application|Topic`, `LinkItem` is the item, and `LinkMode` opens the link:
+
+```vb
+Private Sub Form_Load()
+    txtPrice.LinkTopic = "Excel|Sheet1"       ' Application|Topic
+    txtPrice.LinkItem = "R1C1"                ' a cell of the sheet
+    txtPrice.LinkMode = vbLinkAutomatic       ' 1: the data now, and every change
+End Sub
+
+Private Sub txtPrice_Change()
+    lblStatus.Caption = "Excel says " & txtPrice.Text
+End Sub
+```
+
+| `LinkMode` | What the link does |
+| --- | --- |
+| `vbLinkNone` (0) | no link; setting it ends the conversation (`LinkClose`) |
+| `vbLinkAutomatic` (1) | the data now, then each change of the source (`Change`) |
+| `vbLinkManual` (2) | data only when the program asks for it: `LinkRequest` |
+| `vbLinkNotify` (3) | `LinkNotify` when the data changes; `LinkRequest` gets it |
+
+The methods of a linked control:
+
+* `LinkRequest` gets the item now.
+* `LinkPoke` sends the control's text (or picture) to the item.
+* `LinkExecute "[command]"` asks the source to run a command.
+* `LinkTimeout` is how long a method waits, in tenths of a second. The default is 50 (5 seconds); -1 waits
+  as long as it takes.
+
+A link set in the Properties window, or pasted with **Edit → Paste Link**, opens when the form loads,
+before `Form_Load`.
+
+### A source: a form that other programs link to
+
+A form whose `LinkMode` is `1 - Source` is a topic, under the name in its `LinkTopic`. Its TextBoxes,
+Labels and PictureBoxes are the items, by name (`txtData`, or `txtArr(1)` in a control array). The
+application name is the program's `App.Title`, the Title of the project.
+
+```vb
+' Form1: LinkMode = 1 - Source, LinkTopic = "Prices" in the Properties window
+Private Sub Form_LinkExecute(CmdStr As String, Cancel As Integer)
+    Select Case CmdStr
+    Case "[reset]"
+        txtData.Text = "0"                    ' every Automatic link of txtData gets "0"
+        Cancel = False                        ' done; Cancel left True: the destination gets error 285
+    End Select
+End Sub
+```
+
+Another program links to it with `LinkTopic = "MyApp|Prices"` and `LinkItem = "txtData"`. A TextBox or
+Label sends each change to its Automatic links. A PictureBox sends its picture when `Picture` is set, and
+with `LinkSend` after drawing in it.
+
+### Events
+
+| Event | Of | When |
+| --- | --- | --- |
+| `LinkOpen(Cancel)` | a control | before its conversation opens; `Cancel = True` does not open it |
+| `LinkOpen(Cancel)` | a source form | a destination opened a conversation; `Cancel = True` ends it |
+| `LinkClose` | both | the conversation ended (on the other side, or `LinkMode = 0`) |
+| `Change` | a control | an Automatic link brought data (not the data of `LinkRequest`) |
+| `LinkNotify` | a control | a Notify link's data changed |
+| `LinkExecute(CmdStr, Cancel)` | a source form | a destination's `LinkExecute` |
+| `LinkError(LinkErr)` | both | an error with no code running, e.g. 6 after the source's `LinkMode = 0` |
+
+### Errors
+
+| Error | When |
+| --- | --- |
+| 282 | No foreign application responded to a DDE initiate: no program with that name and topic, or the source ended the conversation |
+| 285 | Foreign application won't perform DDE method or operation: an item it does not have, a command it refused |
+| 286 | Timeout while waiting for DDE response (`LinkTimeout`) |
+| 293 | DDE method invoked with no channel open (`LinkMode` is 0) |
+| 380 | `LinkMode` out of range |
+| 382 | a form's `LinkMode` set to 1 at run time when it was 0 in the form |
+
+As in VB6:
+
+* A program does not answer its own links (282).
+* An Automatic link to an item the source does not have gives error 285 and stays as a Manual link.
+
+### Paste Link and the clipboard
+
+`Clipboard.SetText "MyApp|Prices!txtData", vbCFLink` puts a link on the clipboard, and
+`Clipboard.GetText(vbCFLink)` reads one (on Windows this is the clipboard format "Link", which Excel's Copy
+also writes). In the IDE, **Edit → Paste Link** puts the link on the clipboard into the selected TextBox,
+Label or PictureBox: its `LinkTopic` and `LinkItem`, and `LinkMode` 1 - Automatic.
+
+### DDE on Linux
+
+The programs of LinBASIC Studio find each other through sockets in `$XDG_RUNTIME_DIR/linbasic-dde` (or
+`/tmp/linbasic-dde-<user>`). Each source program has one socket, named after its `App.Title`. Programs of
+other users, and Windows programs running in Wine, are not reached. Text is sent as Unicode, and pictures
+as bitmaps.
+
 ## Help
 
 LinBASIC Studio does **not** include any help files: the MSDN Library is Microsoft's work and is
@@ -1544,7 +1669,8 @@ network and no access to your desktop session or your screen.
 * **Not available:**
   * on Linux, ActiveX controls of other `.ocx` files and the OLE container control (they need Windows; the
     COM objects without a window run in Wine, see [COM and OLE](#com-and-ole))
-  * DirectX 7 / 8 and Microsoft Agent on Linux, and DDE (the Link properties do nothing)
+  * DirectX 7 / 8 and Microsoft Agent on Linux
+  * on Linux, DDE with programs that are not of LinBASIC Studio (see [DDE](#dde))
   * setup programs: the Package and Deployment Wizard makes portable packages (an AppImage, a folder or
     an archive)
 * **Win32 API:** a window of another program cannot be found or changed on Linux. `FindWindow`
@@ -1595,6 +1721,7 @@ ide/run.sh examples/Hello/Hello.vbp            # the IDE from the source tree
 * `lang` (the language, 23 tests), `forms` (11), `db` (databases), `comp` (ActiveX components),
   `designer` (forms made by the designer, compared byte for byte with the same forms saved by VB6),
   `dev` (MCI, MSComm, SysInfo), `com` (COM objects, in Wine), `link` (object files of C and assembler),
+  `dde` (DDE between programs, on Linux and with `--wine` in Wine),
   `debugger` and `ide`.
 * The language, forms, database and component tests compare the output of each program, byte for
   byte, with the output of the same program compiled by VB6.

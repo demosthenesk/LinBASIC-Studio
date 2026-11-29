@@ -396,7 +396,7 @@ class MainWindow(QMainWindow):
         self.a_cut = self._act(m, "Cu&t", lambda: self._ed_call("cut"), "Ctrl+X")
         self.a_copy = self._act(m, "&Copy", lambda: self._ed_call("copy"), "Ctrl+C")
         self.a_paste = self._act(m, "&Paste", lambda: self._ed_call("paste"), "Ctrl+V")
-        self.a_paste_link = self._act(m, "Paste Lin&k", lambda: None)          # OLE links: always grey here
+        self.a_paste_link = self._act(m, "Paste Lin&k", self.paste_link)       # a DDE link (phase 16)
         self.a_delete = self._act(m, "&Delete", lambda: self._ed_call("removeSelectedText"), "Del")
         self.a_select_all = self._act(m, "Select &All", lambda: self._ed_call("selectAll"), "Ctrl+A")
         m.addSeparator()
@@ -679,7 +679,7 @@ class MainWindow(QMainWindow):
                 self.a_view_props, self.a_view_toolbox, self.a_objbrowser, self.a_options}
         self.project_actions = [a for a in self.project_actions if a not in keep]
         # always grey: not made by LinBASIC Studio yet, or not on these systems
-        self.never_actions = [self.a_paste_link, self.a_add_udoc, self.a_add_webclass, self.a_add_dhtml,
+        self.never_actions = [self.a_add_udoc, self.a_add_webclass, self.a_add_dhtml,
                               self.m_more_designers.menuAction()]
         self.project_actions = [a for a in self.project_actions if a not in self.never_actions]
         for a in self.never_actions:
@@ -4380,9 +4380,57 @@ class MainWindow(QMainWindow):
         for a in (self.a_cut, self.a_copy):
             a.setEnabled(sel or has_ctl)
         self.a_delete.setEnabled(ed is not None or has_ctl)
+        self.a_paste_link.setEnabled(ed is None and self._paste_link_target()[0] is not None
+                                     and self._dde_link_on_clipboard() is not None)
         for a in (self.a_find, self.a_find_next, self.a_replace, self.a_indent, self.a_outdent, self.a_insert_file,
                   self.a_list_members, self.a_list_consts, self.a_quick_info, self.a_param_info, self.a_complete):
             a.setEnabled(ed is not None)
+
+    @staticmethod
+    def _dde_link_on_clipboard():
+        """the DDE link on the clipboard (vbCFLink: Application|Topic!Item, which a program puts there with
+        Clipboard.SetText s, vbCFLink, as Excel's Copy does on Windows): (application, topic, item) or None"""
+        md = QApplication.clipboard().mimeData()
+        if md is None:
+            return None
+        s = None
+        if md.hasFormat("application/x-linbasic-dde-link"):
+            s = bytes(md.data("application/x-linbasic-dde-link")).decode("utf-8", "replace")
+        else:
+            fmt = 'application/x-qt-windows-mime;value="Link"'   # Windows: "Link", Application NUL Topic NUL Item
+            if md.hasFormat(fmt):
+                parts = bytes(md.data(fmt)).split(b"\0")
+                if len(parts) >= 3:
+                    enc = "mbcs" if os.name == "nt" else "cp1252"
+                    s = "%s|%s!%s" % tuple(x.decode(enc, "replace") for x in parts[:3])
+        if not s or "|" not in s:
+            return None
+        app, rest = s.split("|", 1)
+        topic, _, item = rest.partition("!")
+        return (app, topic, item) if app and topic else None
+
+    def _paste_link_target(self):
+        """the one TextBox, Label or PictureBox selected in a form designer: (designer, control)"""
+        d = self.current_designer() if self.current_editor() is None else None
+        sel = [getattr(it, "ctl", it) for it in (getattr(d, "selection", None) or [])] if d is not None else []
+        if len(sel) != 1 or getattr(sel[0], "type_name", None) not in ("TextBox", "Label", "PictureBox"):
+            return None, None
+        return d, sel[0]
+
+    def paste_link(self):
+        """Edit > Paste Link (VB6): the DDE link of the clipboard to the selected TextBox, Label or PictureBox, its
+        LinkTopic, LinkItem and LinkMode 1 - Automatic; the program opens it when the form loads (phase 16)"""
+        from . import vbprops as V
+        d, ctl = self._paste_link_target()
+        link = self._dde_link_on_clipboard()
+        if d is None or link is None:
+            return
+        app, topic, item = link
+        for name, value in (("LinkTopic", f"{app}|{topic}"), ("LinkItem", item), ("LinkMode", 1)):
+            p = V.prop_def(ctl.type_name, name)
+            if p is not None:
+                d.set_property(ctl, p, value)
+        self.fill_properties()
 
     def update_project_menu(self):
         """Project > Remove <name>, <Project> Properties... (VB6: the name of the module); Add MDI Form grey when

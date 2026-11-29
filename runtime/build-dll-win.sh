@@ -31,7 +31,7 @@ $CC -shared -o "$D/vbdb.dll" -Wl,--whole-archive "$K/libvbdb.a" -Wl,--no-whole-a
 # vbforms.dll: the forms on Qt 5 (its DLLs go next to the program), on vbrt.dll
 Q=$K/qt/lib
 $CXX -shared -o "$D/vbforms.dll" -Wl,--whole-archive "$K/libvbforms.a" -Wl,--no-whole-archive \
-    "$D/vbrt.dll" -L"$Q" -lQt5Widgets -lQt5Gui -lQt5Core -lwinmm -lws2_32 -lwininet -Wl,--export-all-symbols \
+    "$D/vbrt.dll" -L"$Q" -lQt5Widgets -lQt5Gui -lQt5Core -lwinmm -lws2_32 -lwininet -lgdi32 -luser32 -Wl,--export-all-symbols \
     -static-libgcc -static-libstdc++ -static -s || exit 1
 # what tcc links with
 case "$TCC" in /*) ;; */*) TCC="$PWD/$TCC" ;; esac

@@ -1,0 +1,6 @@
+init
+  txtOk linkopen
+load [hello] 1 [] 0
+  txtOk change [hello]
+activate [hello] 1 0
+timer [hello] 1 0

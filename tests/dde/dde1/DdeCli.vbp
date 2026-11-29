@@ -1,0 +1,8 @@
+Type=Exe
+Form=frmCli.frm
+Startup="frmCli"
+ExeName32="DdeCli.exe"
+Name="DdeCli"
+Title="DdeCli"
+CompilationType=0
+OptimizationType=0

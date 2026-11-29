@@ -161,10 +161,14 @@ def sources(docs, project_texts, module_names):
     (docs: in the order of the references); the names the project declares itself are left to the project"""
     # VB6 keeps the names of types (Type, Enum, classes) apart from those of procedures: a project's Function BGRA
     # does not hide the BGRA record of a type library (issue #2: Win32API.tlb and BaseEx.bas)
+    # A Private Type / Function of a module hides the library's name in that module only: the library keeps its own
+    # (fafalone: a Private Type BITMAPINFOHEADER of a module, and oleexp.tlb's BITMAPINFOHEADER in its interfaces)
     own_types, own_procs = set(), set()
     for text in project_texts:
-        for kw, n in re.findall(r'(?im)^\s*(?:(?:public|private|global|friend)\s+)?(?:static\s+)?'
-                                r'(?:declare\s+)?(sub|function|type|enum)\s+(\w+)', text):
+        for vis, kw, n in re.findall(r'(?im)^\s*(?:(public|private|global|friend)\s+)?(?:static\s+)?'
+                                     r'(?:declare\s+)?(sub|function|type|enum)\s+(\w+)', text):
+            if vis.lower() == 'private':
+                continue
             (own_types if kw.lower() in ('type', 'enum') else own_procs).add(n.lower())
     taken = {n.lower() for n in module_names}
     seen = set(own_types)                       # the records

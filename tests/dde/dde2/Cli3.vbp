@@ -1,0 +1,8 @@
+Type=Exe
+Form=frmC3.frm
+Startup="frmC3"
+ExeName32="Cli3.exe"
+Name="Cli3"
+Title="Cli3"
+CompilationType=0
+OptimizationType=0

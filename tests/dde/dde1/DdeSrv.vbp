@@ -1,0 +1,8 @@
+Type=Exe
+Form=frmSrv.frm
+Startup="frmSrv"
+ExeName32="DdeSrv.exe"
+Name="DdeSrv"
+Title="DdeSrv"
+CompilationType=0
+OptimizationType=0

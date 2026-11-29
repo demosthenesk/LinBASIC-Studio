@@ -76,6 +76,8 @@ extern "C" {
 #include <QKeyEvent>
 #include <QPainter>
 #include <QImage>
+#include <QBuffer>
+#include <QElapsedTimer>
 #include <QPointer>
 #include <QFontMetrics>
 #include <QProgressBar>
@@ -884,9 +886,11 @@ static bool fire_sinks(vbobj self, const char *event, int argc, vbvar *argv)
     return r;
 }
 static bool data_filling;
+static void dde_changed(Ctl *c);
 static bool fire_ctl(Ctl *c, const char *event, int argc = 0, vbvar *argv = nullptr)
 {
     if (!c->form) return false;
+    if (!strcmp(event, "change")) dde_changed(c);   /* an item of a DDE source: its Automatic links (dde.inc) */
     /* a bound control the program or the user changed (not the Data control filling it) */
     if (!data_filling && !c->datafield.isEmpty() && (!strcmp(event, "change") || (c->kind == K_CHECK && !strcmp(event, "click"))))
         c->datachanged = true;
@@ -2824,7 +2828,11 @@ static vbvar more_member(Ctl *c, const std::string &n, vb_i32 kind, bool set, vb
 {
     *found = 1;
     if (n == "picture" && (c->kind == K_IMAGE || c->kind == K_PICTURE)) {
-        if (set) { set_picture(c, val.vt == VT_DISPATCH ? val.u.o : nullptr); return vb_v_empty(); }
+        if (set) {
+            set_picture(c, val.vt == VT_DISPATCH ? val.u.o : nullptr);
+            if (c->kind == K_PICTURE) fire_ctl(c, "change");    /* VB6: the Change of a PictureBox (DEV-16 dde2) */
+            return vb_v_empty();
+        }
         return vb_vtmp(vb_v_obj(picture_get(&c->picture)));
     }
     switch (c->kind) {
@@ -2952,10 +2960,12 @@ static vbvar more_member(Ctl *c, const std::string &n, vb_i32 kind, bool set, vb
 
 /* ---------------------------------------------------------------- controls: members */
 static vbvar ctl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found);
+static void dde_ctl_gone(Ctl *c);
 static void ctl_clear(vbobj o)
 {
     Ctl *c = (Ctl *)o->ext;
     if (!c) return;
+    dde_ctl_gone(c);
     delete c->timer;
     if (c->ax) { vb_ax_destroy(c->ax); c->ax = nullptr; }   /* before its window goes */
     ole_free(c);
@@ -3256,27 +3266,21 @@ static vbvar dialog_member(Ctl *c, const std::string &n, bool set, vbvar val, in
     return vb_v_empty();
 }
 
-/* DDE (LinkMode, LinkTopic ...): there is no DDE here. The properties are kept; a control that starts a
- * conversation (LinkMode 1, 2 or 3) gets error 282 "No foreign application responded to a DDE initiate",
- * as VB6 when no program answers - programs use it to find out that they are the first instance. */
-static std::map<std::pair<const void *, std::string>, QString> dde_props;
-static bool dde_member(const void *who, bool is_ctl, const std::string &n, bool set, vbvar val, vbvar *r)
+/* Caption of a Label: its Change when the text is another (VB6 oracle DEV-16 dde2: lblC change [lpoked]) */
+static void label_caption(Ctl *c, const QString &t, bool event)
 {
-    *r = vb_v_empty();
-    if (n == "linkexecute" || n == "linkpoke" || n == "linkrequest" || n == "linksend") return true;
-    bool num = n == "linkmode" || n == "linktimeout";
-    if (!(num || n == "linktopic" || n == "linkitem")) return false;
-    auto key = std::make_pair(who, n);
-    if (set) {
-        if (n == "linkmode" && is_ctl && vb_v2l(val) != 0) { vb_raise(282); return true; }
-        dde_props[key] = num ? QString::number(vb_v2l(val)) : qs(vb_v2s(val));
-        return true;
-    }
-    auto it = dde_props.find(key);
-    if (num) *r = vb_v_i((vb_i16)(it != dde_props.end() ? it->second.toInt() : n == "linkmode" ? 0 : 50));
-    else *r = vstr(it != dde_props.end() ? it->second : QString());
-    return true;
+    bool other = t != c->caption;
+    c->caption = t;
+    if (auto *l = qobject_cast<QLabel *>(c->w.data())) l->setText(label_shown(c));
+    label_fit(c);
+    if (event && other) fire_ctl(c, "change");
 }
+/* DDE (dde.inc, Phase 16) */
+static bool dde_member(Ctl *c, FormState *st, const std::string &n, bool set, vb_i32 argc, vbvar *argv, vbvar *r);
+static void dde_changed(Ctl *c);
+static void dde_form_loaded(FormState *st);
+static void dde_form_unloading(FormState *st);
+static void dde_ctl_gone(Ctl *c);
 static vbvar ctl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
 {
     Ctl *c = C(o);
@@ -3342,7 +3346,7 @@ static vbvar ctl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
         if (set) { c->tooltip = qs(vb_v2s(val)); if (c->w) c->w->setToolTip(c->tooltip); return vb_v_empty(); }
         return vstr(c->tooltip);
     }
-    { vbvar dr; if (dde_member(c, true, n, set, val, &dr)) return dr; }
+    { vbvar dr; if (dde_member(c, nullptr, n, set, argc, argv, &dr)) return dr; }
     if (n == "whatsthishelpid" || n == "helpcontextid") {     /* F1, What's This (help.inc) */
         if (set) { c->misc[n] = vb_v2l(val); return vb_v_empty(); }
         return vb_v_l(ctl_helpid(c, n.c_str()));
@@ -3466,10 +3470,10 @@ static vbvar ctl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     case K_LABEL: case K_FRAME:
         if (n == "caption") {
             if (set) {
-                c->caption = qs(vb_v2s(val));
-                if (auto *l = qobject_cast<QLabel *>(c->w.data())) l->setText(label_shown(c));
+                QString t = qs(vb_v2s(val));
+                if (c->kind == K_LABEL) { label_caption(c, t, true); return vb_v_empty(); }
+                c->caption = t;
                 if (auto *g = qobject_cast<QGroupBox *>(c->w.data())) g->setTitle(c->caption);
-                label_fit(c);
                 return vb_v_empty();
             }
             return vstr(c->caption);
@@ -4407,6 +4411,7 @@ static void load_form(vbobj o)
     for (vbobj co : st->ctls) timer_update(C(co));
     ocx_loaded(st);                             /* a Toolbar finds the ImageList written after it (aw24) */
     if (!vb_errpend) adodc_after_load(st);      /* an ADO Data control opens before Load (VB6 oracle f_dfmt3) */
+    dde_form_loaded(st);                        /* a DDE source; the links of the .frm open before Load (DEV-16 dde2) */
     fire_form(o, "load");
     if (st->loaded && !vb_errpend) data_after_load(st);    /* the Data controls open their recordsets */
     if (st->mdichild && st->loaded && !vb_errpend && fstate(mdi_form())->autoshow) form_show(o, 0);
@@ -4567,6 +4572,7 @@ static void unload_destroy(vbobj o)            /* the Unload event; then the for
     if (st->mdichild) child_gone(o); else lost_active(o, !st->taskbar && active_form == o);
     st->focus = nullptr;
     for (vbobj co : st->ctls) { Ctl *c = C(co); if (c && c->kind == K_DATA) data_unload(c); }
+    dde_form_unloading(st);                     /* its DDE conversations end (no LinkClose of its own) */
     for (vbobj co : st->ctls) { Ctl *c = C(co); if (c) { if (c->timer) c->timer->stop(); c->form = nullptr; } }
     if (st->sub) {
         QMdiSubWindow *sw = st->sub;
@@ -4880,7 +4886,7 @@ extern "C" vbvar vbf_form_member(vbobj o, const char *name, vb_i32 kind, vb_i32 
     if (n == "enabled") { if (set) { st->enabled = vb_v2bool(val) != 0; if (st->w) st->w->setEnabled(st->enabled); return vb_v_empty(); } return vb_v_bool(st->enabled ? -1 : 0); }
     if (n == "tag") { if (set) { st->tag = qs(vb_v2s(val)); return vb_v_empty(); } return vstr(st->tag); }
     if (n == "printform") return vb_v_empty();  /* the printout of the form: no printer at hand here */
-    { vbvar dr; if (dde_member(st, false, n, set, val, &dr)) return dr; }
+    { vbvar dr; if (dde_member(nullptr, st, n, set, argc, argv, &dr)) return dr; }
     if (n == "helpcontextid") { if (set) { st->helpctx = vb_v2l(val); return vb_v_empty(); } return vb_v_l(st->helpctx); }
     if (n == "whatsthishelp") { if (set) { vb_raise(382); return vb_v_empty(); } return vb_v_bool(st->whatsthis ? -1 : 0); }   /* read-only at run time (f_help: 382) */
     if (n == "whatsthisbutton") { if (set) { vb_raise(382); return vb_v_empty(); } return vb_v_bool(st->whatsthisbtn ? -1 : 0); }
@@ -5123,6 +5129,30 @@ extern "C" vbobj vbf_screen(void)
 }
 
 /* ---------------------------------------------------------------- Clipboard */
+/* vbCFLink (&HBF00): a DDE link "Application|Topic!Item" (Paste Link; Phase 16). Windows' "Link" format is
+ * Application NUL Topic NUL Item NUL NUL in ANSI; the programs of LinBASIC on Linux have a format of their own */
+#define CLIP_LINK_W "application/x-qt-windows-mime;value=\"Link\""
+#define CLIP_LINK "application/x-linbasic-dde-link"
+static void clip_set_link(QMimeData *m, const QString &s)
+{
+    int bar = s.indexOf('|'), bang = s.indexOf('!', bar < 0 ? 0 : bar + 1);
+    QString app = bar < 0 ? s : s.left(bar);
+    QString topic = bar < 0 ? QString() : s.mid(bar + 1, bang < 0 ? -1 : bang - bar - 1);
+    QString item = bang < 0 ? QString() : s.mid(bang + 1);
+    QByteArray w = app.toLocal8Bit() + '\0' + topic.toLocal8Bit() + '\0' + item.toLocal8Bit() + '\0' + '\0';
+    m->setData(CLIP_LINK_W, w);
+    m->setData(CLIP_LINK, s.toUtf8());
+}
+static QString clip_link(const QMimeData *md)
+{
+    if (!md) return QString();
+    if (md->hasFormat(CLIP_LINK)) return QString::fromUtf8(md->data(CLIP_LINK));
+    if (!md->hasFormat(CLIP_LINK_W)) return QString();
+    QList<QByteArray> p = md->data(CLIP_LINK_W).split('\0');
+    if (p.size() < 3) return QString();
+    return QString::fromLocal8Bit(p[0]) + "|" + QString::fromLocal8Bit(p[1]) + "!" + QString::fromLocal8Bit(p[2]);
+}
+static bool clip_has_link(const QMimeData *md) { return md && (md->hasFormat(CLIP_LINK) || md->hasFormat(CLIP_LINK_W)); }
 static vbvar clip_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
 {
     (void)o; (void)kind;
@@ -5134,14 +5164,20 @@ static vbvar clip_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
     long fmt = arg_l(argc, argv, n == "settext" || n == "setdata" ? 1 : 0, n == "setdata" || n == "getdata" ? 2 : 1);
     if (n == "clear") { cb->clear(); return vb_v_empty(); }
     if (n == "settext") {
-        auto *m = new QMimeData;
+        auto *m = new QMimeData;                /* the other formats stay (SetText of one format) */
         if (md && md->hasImage()) m->setImageData(md->imageData());
-        if (fmt == -16639) m->setData("text/rtf", arg_s(argc, argv, 0).toUtf8()); else m->setText(arg_s(argc, argv, 0));
+        if (md && fmt != 1 && md->hasText()) m->setText(md->text());
+        if (md && fmt != -16639 && md->hasFormat("text/rtf")) m->setData("text/rtf", md->data("text/rtf"));
+        if (md && fmt != -16640 && clip_has_link(md)) clip_set_link(m, clip_link(md));
+        if (fmt == -16639) m->setData("text/rtf", arg_s(argc, argv, 0).toUtf8());
+        else if (fmt == -16640) clip_set_link(m, arg_s(argc, argv, 0));
+        else m->setText(arg_s(argc, argv, 0));
         cb->setMimeData(m);
         return vb_v_empty();
     }
     if (n == "gettext") {
         if (fmt == -16639) return vstr(md && md->hasFormat("text/rtf") ? QString::fromUtf8(md->data("text/rtf")) : QString());
+        if (fmt == -16640) return vstr(clip_link(md));
         return vstr(md && md->hasText() ? md->text() : QString());
     }
     if (n == "getformat") {
@@ -5150,6 +5186,7 @@ static vbvar clip_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
             case 1: r = md->hasText(); break;
             case 2: case 8: case 3: r = md->hasImage(); break;
             case -16639: r = md->hasFormat("text/rtf"); break;
+            case -16640: r = clip_has_link(md); break;
             default: r = false; break;
         }
         return vb_v_bool(r ? -1 : 0);
@@ -6190,6 +6227,7 @@ extern "C" void vbf_run(void)
 #include "ocx_drep.inc"
 #include "help.inc"
 #include "ole.inc"
+#include "dde.inc"
 
 static struct Init {
     Init()

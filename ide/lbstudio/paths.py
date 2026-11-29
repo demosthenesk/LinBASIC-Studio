@@ -1,6 +1,7 @@
 """Where LinBASIC Studio keeps its read-only data, the user's settings, and where the
 compiler and the runtime are (based on paths.py of Linpad++)."""
 import os
+import re
 import shutil
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -88,8 +89,32 @@ def ensure_user_files():
                 shutil.copyfile(data(src), target)
             except OSError:
                 pass
+    _vb_preprocessor_blue(os.path.join(d, "stylers.xml"))
     os.makedirs(os.path.join(d, "themes"), exist_ok=True)
     return d
+
+
+def _vb_preprocessor_blue(path):
+    """#If / #Const lines are keywords in VB6 (blue); the stylers.xml of earlier versions had Notepad++'s red,
+    which looked like an error (fafalone, Discord 29/11/2026): the old default is changed, a colour the user chose
+    is kept (the file as bytes: its line ends stay)"""
+    try:
+        with open(path, "rb") as f:
+            s = f.read()
+    except OSError:
+        return
+    i = s.find(b'<LexerType name="vb"')
+    j = s.find(b'</LexerType>', i) if i >= 0 else -1
+    if j < 0:
+        return
+    blk = s[i:j]
+    new = re.sub(rb'(<WordsStyle name="PREPROCESSOR" styleID="5" fgColor=")FF0000(" bgColor="FFFFFF")', rb'\g<1>0000FF\2', blk)
+    if new != blk:
+        try:
+            with open(path, "wb") as f:
+                f.write(s[:i] + new + s[j:])
+        except OSError:
+            pass
 
 
 def user_or_model(user_name, model_name):

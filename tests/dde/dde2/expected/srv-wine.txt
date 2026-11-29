@@ -1,0 +1,57 @@
+picchange
+frmB mode 382 0
+mode2 380 1
+load 1 [T2] Srv2 SrvTitle
+built 
+linkopen 0 False
+linkclose
+linkopen 0 False
+linkclose
+linkopen 0 False
+linkclose
+linkopen 0 False
+linkopen 0 False
+linkclose
+linkopen 0 False
+execute [[arr]] -1
+arrchange 1 [a1x]
+linkclose
+linkopen 0 False
+linkclose
+linkopen 0 False
+lblchange [lpoked]
+linkopen 0 False
+linkopen 0 False
+execute [[crlf]] -1
+lblchange [a
+b]
+execute [[nosuch]] -1
+execute [[send]] -1
+picchange
+send 0
+execute [[cancelopen]] -1
+linkopen 0 True
+linkclose
+execute [[topic]] -1
+linkclose
+linkclose
+linkclose
+linkclose
+topic 0 T3
+linkopen 0 False
+execute [[topicback]] -1
+linkclose
+topicback 0 T2
+linkopen 0 False
+execute [[mode0]] -1
+linkclose
+mode0 0 0
+linkerror 6
+mode1 0 1
+linkopen 0 False
+linkclose
+linkopen 0 False
+linkclose
+linkopen 0 False
+execute [[quit]] -1
+unload [hello]

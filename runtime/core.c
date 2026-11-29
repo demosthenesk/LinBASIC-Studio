@@ -1120,6 +1120,9 @@ vbs vb_app_helpfile(void) { return vb_app_str(2, app_get("helpfile")); }
 vbs vb_app_title(void)                          /* App.Title now: the title of VB6's own boxes (Run-time error) */
 {
     vbs d = app_get("title");
+    /* the Title of the .vbp also when the program does not use App as an object (the name a DDE source answers to,
+     * Phase 16: App.Title, VB6 oracle DEV-16 dde2) */
+    if (!d.len && vb_project_title && *vb_project_title) d = vb_sfromutf8(vb_project_title);
     if (!d.len) d = vb_app_exename();
     return vb_app_str(1, d);
 }
@@ -1135,9 +1138,8 @@ static vbvar app_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     if (!strcmp(n, "title") || !strcmp(n, "helpfile")) {
         int w = n[0] == 't' ? 1 : 2;
         if (set) { vb_app_set_str(w, vb_v2s(val)); return vb_v_empty(); }
-        vbs d = app_get(n);
-        if (w == 1 && !d.len) d = vb_app_exename();
-        return vb_v_s(vb_app_str(w, d));
+        if (w == 1) return vb_v_s(vb_app_title());
+        return vb_v_s(vb_app_str(w, app_get(n)));
     }
     if (set && (!strcmp(n, "taskvisible") || !strcmp(n, "oleserverbusytimeout") || !strcmp(n, "olerequestpendingtimeout")
                 || !strcmp(n, "oleserverbusyraiseerror") || !strcmp(n, "olerequestpendingmsgtext")

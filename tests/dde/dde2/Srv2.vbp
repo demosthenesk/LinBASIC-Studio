@@ -1,0 +1,9 @@
+Type=Exe
+Form=frmS2.frm
+Form=frmB.frm
+Startup="frmS2"
+ExeName32="Srv2.exe"
+Name="Srv2"
+Title="SrvTitle"
+CompilationType=0
+OptimizationType=0

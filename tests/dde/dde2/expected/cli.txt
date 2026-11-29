@@ -1,0 +1,80 @@
+exec0 293 DDE Method invoked with no channel open
+poke0 293
+request0 293
+mode4 380 0
+timeout0 0 0
+timeout-1 0 -1
+  txtX linkopen 0
+title 0 0 [hello] 2
+  txtX linkclose
+  txtX change []
+  txtX linkopen 0
+exename 282 0 [] 0
+  txtX linkopen 0
+case 0 0 [hello] 2
+  txtX linkclose
+  txtX change []
+  txtX linkopen 0
+formB 282 0 [] 0
+  txtX linkopen 0
+arr 0 0 [a1] 1
+arrnoidx 0 [] 2
+  txtM linkclose
+manual 0 []
+  txtX change [a1x]
+arrhot [a1x]
+  txtX linkclose
+auto 0 [hello]
+  txtA change []
+autoreq 0 [hello]
+settopic 0 1
+setitem 0 1 [label]
+  txtA change [label]
+setitem2 [label]
+switch 0 2
+  txtA linkclose
+lbl 0 [lbl]
+lblreq 0 [label]
+  lblC change [lpoked]
+lblpoke 0
+pic 0 True 1 953
+notify 0 []
+crlf 0 4 13
+badexec 285
+send 0
+  picC change 953
+  picC change 953
+sent True 953
+  txtX change []
+  txtX linkopen 0
+cancelled 0 282 [] 0
+  lblC linkclose
+  picC linkclose
+  txtN linkclose
+oldconv 293 []
+  txtX linkopen 0
+t2 282 0 [] 0
+  txtX linkopen 0
+t3 0 0 [hello] 2
+topicback 282
+t3after 293 0
+relink 0
+mode0 282
+aftermode0 293 0
+  txtX change []
+  txtX linkopen 0
+newmode0 282 0 [] 0
+  txtX linkopen 0
+restored 0 0 [hello] 2
+  txtX linkclose
+  txtX change []
+  txtX linkopen 0
+baditem2 0 285 [] 2
+badpoke 285
+badreq 285
+  txtX linkclose
+self 282 []
+selfhot []
+quit 0
+  txtM linkclose
+end 0 0 0

@@ -22,6 +22,8 @@ tests/vb6/work/
 tests/package/work/
 tests/com/work/
 tests/link/work/
+tests/dde/work/
+tests/compile/work/
 # the database runtime: objects, the design-time tool, SQLite copies of .mdb files
 runtime/db/obj/
 runtime/db/obj-*/

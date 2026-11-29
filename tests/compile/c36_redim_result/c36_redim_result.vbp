@@ -1,0 +1,5 @@
+Type=Exe
+Module=M; c36_redim_result.bas
+Startup="Sub Main"
+Name="c36_redim_result"
+ExeName32="c36_redim_result.exe"

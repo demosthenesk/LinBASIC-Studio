@@ -3503,6 +3503,9 @@ class ProcGen:
         self.target_fixlen = None                # (String * n elements: the length, for ReDim)
         if e.kind == 'name':
             sy = self.lookup(e.name, e)
+            if sy is not None and sy.kind == 'var' and sy.storage == 'ret' and is_arr(sy.t):
+                self.target_fixlen = None        # the result of the function (Get #f, , F; Erase F)
+                return f"&{sy.cname}", sy.t[2:], None
             if sy is None or sy.kind != 'var' or not sy.array:
                 self.err(f"expected array: {e.name}", node)
             self.target_fixlen = getattr(sy, 'fixlen', None)
@@ -3558,6 +3561,8 @@ class ProcGen:
             self.check_suffix(s, e)
             if s.array:
                 return E(None, 'A:' + s.t, arr=self.arr_ref(s))     # the whole array (assignment, Join ...)
+            if s.storage == 'ret' and is_arr(s.t):   # a = F in Function F() As Long(): its result so far
+                return E(None, s.t, arr=f"&{s.cname}")
             return self.var_ref(s)
         self.err(f"invalid use of {s.name}", e)
 
@@ -3571,7 +3576,8 @@ class ProcGen:
                      'activeform', 'arrange', 'autoshowchildren', 'mdichild', 'minbutton', 'maxbutton', 'controlbox',
                      'showintaskbar', 'moveable', 'startupposition', 'paint', 'icon', 'whatsthisbutton',
                      'whatsthishelp', 'whatsthismode', 'helpcontextid',
-                     'validatecontrols', 'mousepointer', 'drag', 'dragmode', 'hdc', 'paintpicture', 'mouseicon', 'count'}
+                     'validatecontrols', 'mousepointer', 'drag', 'dragmode', 'hdc', 'paintpicture', 'mouseicon', 'count',
+                     'linkmode', 'linktopic'}
     UCTL_BUILTINS = {'ambient', 'extender', 'propertychanged', 'canpropertychange', 'size', 'parent',
                      'parentcontrols', 'backstyle', 'hasdc', 'clipcontrols', 'accesskeys', 'eventsfrozen',
                      'containedcontrols', 'canGetFocus', 'forwardfocus', 'controlcontainer', 'maskcolor',
@@ -5488,6 +5494,19 @@ class ProcGen:
             elif s.kind == 'var' and not s.array and s.t == 'Variant':
                 self.redim_variant(s, it, st.preserve)   # Dim v: ReDim v(10) makes it an array
                 continue
+            elif s.kind == 'var' and s.storage == 'ret' and is_arr(s.t):
+                # ReDim F(n) in Function F() As Byte(): its result (VB6 oracle DEV-15/redimf; wqweto,
+                # ReDim LoadIcoFile(LOF(f)))
+                et = s.t[2:]
+                bounds = []
+                for lb, ub in it.dims:
+                    lo = self.conv(self.expr(lb), 'Long', lb) if lb is not None else str(base)
+                    bounds += [lo, self.conv(self.expr(ub), 'Long', ub)]
+                if is_udt(et):
+                    self.emit(f"(&{s.cname})->udt = &UD_{et[2:]};")
+                self.emit(f"vb_aredim(&{s.cname}, sizeof({ctype(et)}), {akind(et)}, {1 if st.preserve else 0}, "
+                          f"{len(it.dims)}, {', '.join(bounds)});")
+                continue
             elif s.kind != 'var' or not s.array:
                 self.err(f"expected array: {it.name}", it)
             elif s.fixed_dims if hasattr(s, 'fixed_dims') else False:
@@ -6106,6 +6125,8 @@ class ProcGen:
             sy = self.lookup(tg.name, tg)
             if sy is not None and sy.kind == 'var' and sy.array:
                 arr = (self.arr_ref(sy), sy.t, not getattr(sy, 'fixed_dims', None), getattr(sy, 'fixlen', None))
+            elif sy is not None and sy.kind == 'var' and sy.storage == 'ret' and is_arr(sy.t):
+                arr = (f"&{sy.cname}", sy.t[2:], True, None)    # Get #f, , F in Function F() As Byte()
         elif tg.kind == 'member':
             x = self.member(tg, None, tg)
             if x.arr is not None:
