@@ -913,14 +913,24 @@ static void odbc_refresh_params(acmd *cmd)
 }
 
 /* ---------------------------------------------------------------- Properties */
-typedef struct aprop { vbobjh h; char *name; vbvar value; int type, attrs; } aprop;
-static void prop_clear(vbobj o) { aprop *p = (aprop *)o; free(p->name); vb_vfree(&p->value); }
+/* hook: the property of an object of ADOX (adox.inc): its value read from the object (set 0) or given to it (set 1) */
+typedef struct aprop {
+    vbobjh h; char *name; vbvar value; int type, attrs;
+    vbobj owner; int (*hook)(vbobj owner, const char *name, vbvar *v, int set);
+} aprop;
+static void prop_clear(vbobj o) { aprop *p = (aprop *)o; free(p->name); vb_vfree(&p->value); if (p->owner) vb_orelease(p->owner); }
 static vbvar prop_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
 {
     aprop *p = (aprop *)vb_oid(o);
     *found = 1;
     if (!strcmp(name, "value") || !strcmp(name, "")) {
-        if (is_set(kind)) { vb_vset(&p->value, vb_v_letval(argv[argc - 1])); return vb_v_empty(); }
+        if (is_set(kind)) {
+            vbvar v = vb_v_letval(argv[argc - 1]);
+            if (p->hook && p->hook(p->owner, p->name, &v, 1)) return vb_v_empty();
+            vb_vset(&p->value, v);
+            return vb_v_empty();
+        }
+        if (p->hook) { vbvar v = vb_v_empty(); if (!p->hook(p->owner, p->name, &v, 0)) vb_vset(&p->value, v); }
         return vb_vtmp(p->value);
     }
     if (!strcmp(name, "name")) return vstr(p->name);

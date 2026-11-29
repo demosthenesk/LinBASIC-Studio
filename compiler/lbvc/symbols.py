@@ -157,7 +157,7 @@ def vba_constants():
     base = os.path.join(here, '..', '..', 'data', 'vb6', 'typelibs')
     out = {}
     for lib in ('VBA', 'VBRUN', 'MSComDlg', 'Scripting', 'MSComctlLib', 'MSComCtl2', 'MSFlexGridLib', 'TabDlg',
-                'RichTextLib', 'MSChart20Lib', 'MCI', 'MSCommLib', 'PicClip', 'DAO', 'ADODB', 'MSBind', 'MSAdodcLib', 'MSDataGridLib', 'MSDataListLib', 'MSDataReportLib', 'MSWinsockLib', 'InetCtlsObjects', 'MSMask', 'MSDBGrid', 'MSDBCtls', 'StdFormat', 'ComCtl3', 'RDO', 'MSRDC', 'MSDataRepeaterLib', 'MSMAPI', 'SHDocVw', 'VBIDE', 'AddInDesignerObjects', 'stdole'):   # MSComDlg: CommonDialog (cdl...); Scripting: ForReading ...
+                'RichTextLib', 'MSChart20Lib', 'MCI', 'MSCommLib', 'PicClip', 'DAO', 'ADODB', 'ADOX', 'MSBind', 'MSAdodcLib', 'MSDataGridLib', 'MSDataListLib', 'MSDataReportLib', 'MSWinsockLib', 'InetCtlsObjects', 'MSMask', 'MSDBGrid', 'MSDBCtls', 'StdFormat', 'ComCtl3', 'RDO', 'MSRDC', 'MSDataRepeaterLib', 'MSMAPI', 'SHDocVw', 'VBIDE', 'AddInDesignerObjects', 'stdole'):   # MSComDlg: CommonDialog (cdl...); Scripting: ForReading ...
         p = os.path.join(base, lib + '.json')
         if not os.path.exists(p):
             continue
@@ -233,7 +233,7 @@ def lib_enums():
     base = os.path.join(here, '..', '..', 'data', 'vb6', 'typelibs')
     out = set()
     for lib in ('VBA', 'VBRUN', 'VB', 'stdole', 'MSComDlg', 'Scripting', 'MSComctlLib', 'MSComCtl2', 'MSFlexGridLib',
-                'TabDlg', 'RichTextLib', 'MSChart20Lib', 'MCI', 'MSCommLib', 'PicClip', 'DAO', 'ADODB', 'MSBind', 'MSAdodcLib', 'MSDataGridLib', 'MSDataListLib', 'MSDataReportLib', 'MSWinsockLib', 'InetCtlsObjects', 'MSMask', 'MSDBGrid', 'MSDBCtls', 'StdFormat', 'ComCtl3', 'RDO', 'MSRDC', 'MSDataRepeaterLib', 'MSMAPI', 'SHDocVw', 'VBIDE', 'AddInDesignerObjects'):
+                'TabDlg', 'RichTextLib', 'MSChart20Lib', 'MCI', 'MSCommLib', 'PicClip', 'DAO', 'ADODB', 'ADOX', 'MSBind', 'MSAdodcLib', 'MSDataGridLib', 'MSDataListLib', 'MSDataReportLib', 'MSWinsockLib', 'InetCtlsObjects', 'MSMask', 'MSDBGrid', 'MSDBCtls', 'StdFormat', 'ComCtl3', 'RDO', 'MSRDC', 'MSDataRepeaterLib', 'MSMAPI', 'SHDocVw', 'VBIDE', 'AddInDesignerObjects'):
         p = os.path.join(base, lib + '.json')
         if not os.path.exists(p):
             continue

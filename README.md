@@ -657,6 +657,15 @@ or when you replaced it.
   * the Access ODBC driver (`DRIVER={Microsoft Access Driver (*.mdb)};DBQ=…`) opens it too
   * the errors are the HRESULTs and native errors of the Jet provider
   * ADO can make `DECIMAL(p, s)` fields with Jet SQL in ANSI mode; DAO cannot, as in VB6
+* **ADOX 2.x (Microsoft ADO Ext. for DDL and Security):**
+  * Catalog (`Create` of a new `.mdb`, `ActiveConnection` as an ADO Connection or a connection string),
+    Tables, Columns, Indexes, Keys (primary, unique, foreign with cascades), Views and Procedures with
+    their ADO Command, and the Properties of the Jet provider (Autoincrement, Nullable, Default,
+    Description, Allow Zero Length, validation rules, linked tables)
+  * it is LinBASIC Studio's own, like ADO: it needs neither MDAC nor Wine, and an ADO Connection of the
+    program can be given to it
+  * Users and Groups need Jet's workgroup security (`system.mdw`), which LinBASIC Studio has not: they
+    give Jet's errors for a database without one
 * **RDO 2.0:** rdoEngine, rdoEnvironment, rdoConnection, rdoQuery, rdoResultset and their
   collections, over ODBC, with the error numbers of RDO.
 * **Data binding:**
@@ -781,6 +790,14 @@ What the objects can do is what Wine and the libraries installed in the prefix c
 VBScript, RegExp, MSXML and ScriptControl, and the libraries of Windows you install there (for example
 with `winetricks`) are used too. ActiveX controls and the OLE container run on Windows only; on Linux
 they are empty boxes with their names.
+
+DAO, ADO, ADOX and RDO are not taken from COM: LinBASIC Studio has its own (see
+[The object libraries](#the-object-libraries)), on Linux and on Windows.
+
+`lbcomhost.exe` is a 32-bit program, as VB6 programs are, so it reaches the 32-bit libraries of a
+prefix. Some `winetricks` packages (`mdac28`, `jet40` …) install only into a 32-bit prefix: make one
+with `WINEARCH=win32 WINEPREFIX=~/.wine32 wineboot`, install the packages there
+(`WINEPREFIX=~/.wine32 winetricks …`), and choose it in Tools → Options or in `<program>.wine`.
 
 ## Help
 

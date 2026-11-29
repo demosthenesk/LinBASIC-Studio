@@ -225,6 +225,7 @@ int schema_create_table(ddb *d, dtd *t);      /* a TableDef appended */
 int schema_drop_table(ddb *d, const char *name);
 int schema_add_field(ddb *d, const char *table, dfld *f);
 int schema_drop_field(ddb *d, const char *table, const char *field);
+int schema_rename_field(ddb *d, const char *table, const char *old, const char *nw);
 int schema_create_index(ddb *d, const char *table, dix *ix);
 int schema_drop_index(ddb *d, const char *table, const char *index);
 int schema_drop_relation(ddb *d, const char *name);

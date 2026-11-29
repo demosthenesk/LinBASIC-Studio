@@ -141,9 +141,16 @@ DAO_NEW = {'tabledef', 'field', 'index', 'relation', 'querydef', 'dbengine'}
 # the classes of ADO (runtime/db/ado.c)
 ADO_TYPES = {'connection': 'connection', 'recordset': 'recordset', 'command': 'command', 'field': 'field',
              'fields': 'fields', 'parameter': 'parameter', 'parameters': 'parameters', 'error': 'error',
-             'errors': 'errors', 'properties': 'properties', 'property': 'properties',
+             'errors': 'errors', 'properties': 'properties', 'property': 'property',
              '_connection': 'connection', '_recordset': 'recordset', '_command': 'command', '_parameter': 'parameter'}
 ADO_NEW = {'connection', 'recordset', 'command', 'parameter'}
+# the classes of ADOX (runtime/db/adox.inc); Properties and Property are ADO's
+ADOX_TYPES = {'catalog': 'catalog', '_catalog': 'catalog', 'table': 'table', '_table': 'table', 'tables': 'tables',
+              'column': 'column', '_column': 'column', 'columns': 'columns', 'index': 'index', '_index': 'index',
+              'indexes': 'indexes', 'key': 'key', '_key': 'key', 'keys': 'keys', 'view': 'view', 'views': 'views',
+              'procedure': 'procedure', 'procedures': 'procedures', 'group': 'group', '_group': 'group',
+              '_group25': 'group', 'user': 'user', '_user': 'user', '_user25': 'user'}
+ADOX_NEW = {'catalog', 'table', 'column', 'index', 'key', 'group', 'user'}
 # the classes of RDO 2.0 (runtime/db/rdo.inc); the collections are one class
 RDO_TYPES = {'rdoengine': 'engine', '_rdoengine': 'engine', 'rdoenvironment': 'environment',
              '_rdoenvironment': 'environment', 'rdoconnection': 'connection', '_rdoconnection': 'connection',
@@ -357,6 +364,16 @@ class Compiler:
             if new and t not in ADO_NEW:
                 self.err("invalid use of New keyword", node)
             return 'O:adodb.' + t
+        dao_before = 'dao' in self.typelibs and 'adox' in order and 'dao' in order and \
+            order.index('dao') < order.index('adox') and (short in DAO_TYPES or short in DAO_COLLS)
+        if 'adox' in self.typelibs and (lib == 'adox' or (not lib and not dao_before)) and short in ADOX_TYPES:
+            # ADOX (runtime/db/adox.inc); Index, Indexes of DAO when DAO is listed first
+            t = ADOX_TYPES[short]
+            if new and t not in ADOX_NEW:
+                self.err("invalid use of New keyword", node)
+            return 'O:adox.' + t
+        if lib == 'adox' and short in ('properties', 'property') and 'adox' in self.typelibs:   # (ADO's, in ADOX)
+            return 'O:adodb.' + ADO_TYPES[short]
         if 'rdo' in self.typelibs and (not lib or lib == 'rdo') and short in RDO_TYPES:   # RDO (runtime/db/rdo.inc)
             t = RDO_TYPES[short]
             if new and t not in RDO_NEW:
@@ -1942,6 +1959,8 @@ class Compiler:
             return f"&vb_cls_dao_{t[6:]}"
         if t.startswith('O:adodb.'):
             return f"&vb_cls_ado_{t[8:]}"
+        if t.startswith('O:adox.'):
+            return f"&vb_cls_adox_{t[7:]}"
         if t.startswith('O:rdo.'):
             return f"&vb_cls_rdo_{t[6:]}"
         if t.startswith('O:msbind.'):
@@ -2361,8 +2380,8 @@ class Compiler:
         return out
 
     def needs_db(self):
-        return bool({'dao', 'adodb', 'msbind', 'rdo'} & self.typelibs) or self.uses_db or \
-            any(s.lower().startswith(('dao.dbengine', 'dao.privatedbengine', 'adodb.', 'ador.', 'rdo.', 'msrdo20.')) for s in self.strings)
+        return bool({'dao', 'adodb', 'adox', 'msbind', 'rdo'} & self.typelibs) or self.uses_db or \
+            any(s.lower().startswith(('dao.dbengine', 'dao.privatedbengine', 'adodb.', 'ador.', 'adox.', 'rdo.', 'msrdo20.')) for s in self.strings)
 
     def check_init(self):
         """the run-time switches of the code VB6 makes: Remove Floating Point Error Checks"""
@@ -2872,7 +2891,7 @@ class ProcGen:
     # ---------------------------------------------------------------- expressions
     VBA_QUALS = {'vba', 'vb', 'strings', 'datetime', 'math', 'interaction', 'filesystem', 'conversion', 'information',
                  'financial', 'vbrun'}
-    LIB_QUALS = {'vba', 'vb', 'vbrun', 'stdole', 'dao', 'adodb', 'msbind', 'rdo', 'msrdc', 'msadodclib', 'msdatagridlib',
+    LIB_QUALS = {'vba', 'vb', 'vbrun', 'stdole', 'dao', 'adodb', 'adox', 'msbind', 'rdo', 'msrdc', 'msadodclib', 'msdatagridlib',
                  'msdatalistlib', 'msdatareportlib', 'mscomdlg', 'scripting', 'mscomctllib', 'mscomctl2',
                  'msflexgridlib', 'mshierarchicalflexgridlib', 'tabdlg', 'richtextlib', 'mschart20lib', 'mci',
                  'mscommlib', 'picclip', 'comctl3', 'sysinfolib', 'msdbctls', 'msdbgrid', 'stdformat', 'mswinsocklib', 'inetctlsobjects',
@@ -3926,6 +3945,10 @@ class ProcGen:
                    'O:adodb.recordset': 'recordset15', 'O:adodb.connection': 'connection15',
                    'O:adodb.command': 'command15', 'O:adodb.field': 'field20', 'O:adodb.fields': 'fields',
                    'O:adodb.parameter': '_parameter', 'O:adodb.parameters': 'parameters',
+                   'O:adox.catalog': '_catalog', 'O:adox.table': '_table', 'O:adox.column': '_column',
+                   'O:adox.index': '_index', 'O:adox.key': '_key', 'O:adox.tables': 'tables', 'O:adox.columns': 'columns',
+                   'O:adox.indexes': 'indexes', 'O:adox.keys': 'keys', 'O:adox.views': 'views',
+                   'O:adox.procedures': 'procedures',
                    'O:rdo.engine': '_rdoengine', 'O:rdo.environment': '_rdoenvironment',
                    'O:rdo.connection': '_rdoconnection', 'O:rdo.query': 'rdopreparedstatement',
                    'O:rdo.resultset': '_rdoresultset', 'O:rdo.column': '_rdocolumn', 'O:rdo.table': 'rdotable',

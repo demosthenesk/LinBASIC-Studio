@@ -280,7 +280,11 @@ extern VB_IMPORT const vb_class vb_cls_dao_dbengine, vb_cls_dao_workspace, vb_cl
     vb_cls_dao_recordset, vb_cls_dao_error, vb_cls_dao_coll, vb_cls_dao_property;
 extern VB_IMPORT const vb_class vb_cls_ado_connection, vb_cls_ado_recordset, vb_cls_ado_fields, vb_cls_ado_field,
     vb_cls_ado_command, vb_cls_ado_parameters, vb_cls_ado_parameter, vb_cls_ado_errors, vb_cls_ado_error,
-    vb_cls_ado_properties;
+    vb_cls_ado_properties, vb_cls_ado_property;
+extern VB_IMPORT const vb_class vb_cls_adox_catalog, vb_cls_adox_table, vb_cls_adox_column, vb_cls_adox_index,
+    vb_cls_adox_key, vb_cls_adox_view, vb_cls_adox_procedure, vb_cls_adox_tables, vb_cls_adox_columns,
+    vb_cls_adox_indexes, vb_cls_adox_keys, vb_cls_adox_views, vb_cls_adox_procedures, vb_cls_adox_group,
+    vb_cls_adox_user;
 extern VB_IMPORT const vb_class vb_cls_bindingcollection, vb_cls_binding;
 /* RDO 2.0 (runtime/db/rdo.inc): the objects of MSRDO20.DLL; rdoEngine, the one engine of the program */
 extern VB_IMPORT const vb_class vb_cls_rdo_engine, vb_cls_rdo_environment, vb_cls_rdo_connection, vb_cls_rdo_query,

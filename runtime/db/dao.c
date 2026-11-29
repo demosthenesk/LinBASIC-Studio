@@ -1765,6 +1765,8 @@ static vbvar tabledef_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc
                 jb_s(&s, "UPDATE MSysLB_Tables SET name = "); jb_qstr(&s, nn, -1); jb_s(&s, " WHERE name = "); jb_qstr(&s, t->name, -1); jb_s(&s, ";");
                 jb_s(&s, "UPDATE MSysLB_Fields SET tbl = "); jb_qstr(&s, nn, -1); jb_s(&s, " WHERE tbl = "); jb_qstr(&s, t->name, -1); jb_s(&s, ";");
                 jb_s(&s, "UPDATE MSysLB_Indexes SET tbl = "); jb_qstr(&s, nn, -1); jb_s(&s, " WHERE tbl = "); jb_qstr(&s, t->name, -1); jb_s(&s, ";");
+                jb_s(&s, "UPDATE MSysLB_Relations SET tbl = "); jb_qstr(&s, nn, -1); jb_s(&s, " WHERE tbl = "); jb_qstr(&s, t->name, -1); jb_s(&s, ";");
+                jb_s(&s, "UPDATE MSysLB_Relations SET ftbl = "); jb_qstr(&s, nn, -1); jb_s(&s, " WHERE ftbl = "); jb_qstr(&s, t->name, -1); jb_s(&s, ";");
                 int r = dao_exec(d, s.p);
                 jb_free(&s);
                 if (r) return vb_v_empty();
@@ -1907,7 +1909,15 @@ static vbvar field_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, v
     /* a field of a TableDef, an Index or a Relation */
     int appended = f->appended && f->fk == FK_TABLE;
     if (!strcmp(name, "name")) {
-        if (set) { if (appended) { dao_raise(3219, "DAO.Field", "Invalid operation."); return vb_v_empty(); } free(f->name); f->name = dao_strdup_v(argv[argc - 1]); return vb_v_empty(); }
+        if (set) {
+            char *nn = dao_strdup_v(argv[argc - 1]);
+            if (appended) {                     /* a field of a table of the database: renamed there */
+                dtd *ft = (dtd *)vb_oid(f->owner);
+                if (!ft->appended || !ft->db || schema_rename_field(DB(ft->db), ft->name, f->name, nn)) { free(nn); return vb_v_empty(); }
+            }
+            free(f->name); f->name = nn;
+            return vb_v_empty();
+        }
         return dao_vstr(f->name);
     }
     if (!strcmp(name, "type")) {

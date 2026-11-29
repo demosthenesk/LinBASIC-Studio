@@ -60,6 +60,8 @@ LIBS = [  # (file in VB6-REA, TYPELIB resource index, output name)
     ("System32/ieframe.dll", 1, "SHDocVw"),
     # Phase 12.5: the Add-In Designer of the add-ins (Connect: IDTExtensibility2, ext_ConnectMode ...)
     ("CommonFiles/Designer/MSADDNDR.TLB", 1, "AddInDesignerObjects"),
+    # Phase 15: ADOX (Microsoft ADO Ext. 2.8 for DDL and Security), written again in libvbdb (runtime/db/adox.c)
+    ("CommonFiles/ado/msadox28.tlb", 1, "ADOX"),
 ]
 
 

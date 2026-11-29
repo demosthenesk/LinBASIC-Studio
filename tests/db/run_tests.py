@@ -146,6 +146,7 @@ def main():
         exp = re.sub(rb'\\\\VBoxSvr\\VMShared\\[A-Za-z0-9_]+\\' + re.escape(n.encode()), b'<App.Path>', exp)
         got = got.replace(work.encode(), b'<App.Path>')
         got = got.replace(('Z:' + work.replace('/', '\\')).encode(), b'<App.Path>')   # in Wine
+        got = got.replace(b'<App.Path>/', b'<App.Path>\\')     # (a path in a message of Jet: d_adox)
         if n.startswith('d_rpt') or n == 'd_de2':               # the files a DataReport exported: their text, not their layout
             drop = os.path.join(src, 'normalize.txt')   # what is where the pages break (page header / footer)
             drop = [re.compile(l.strip().encode()) for l in open(drop, encoding='utf-8') if l.strip() and not l.startswith('#')] \

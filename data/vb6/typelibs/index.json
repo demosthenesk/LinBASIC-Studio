@@ -388,5 +388,15 @@
   "helpfile": "",
   "types": 8,
   "members": 11
+ },
+ {
+  "short": "ADOX",
+  "library": "ADOX",
+  "guid": "{00000600-0000-0010-8000-00AA006D2EA4}",
+  "version": "2.8",
+  "file": "msadox28.tlb",
+  "helpfile": "ado270.chm",
+  "types": 40,
+  "members": 220
  }
 ]

@@ -1240,7 +1240,7 @@ def _runtime_progid(c, progid):
         p = head
     if p in ('scripting.filesystemobject', 'scripting.dictionary'):
         return True
-    if p.startswith(('dao.dbengine', 'dao.privatedbengine', 'adodb.', 'ador.', 'rdo.', 'msrdo20.')):
+    if p.startswith(('dao.dbengine', 'dao.privatedbengine', 'adodb.', 'ador.', 'adox.', 'rdo.', 'msrdo20.')):
         return True
     names = {(c.project_name or '').lower()} | {getattr(ci, 'name', '').lower() for ci in c.components}
     return p.partition('.')[0] in names - {''}

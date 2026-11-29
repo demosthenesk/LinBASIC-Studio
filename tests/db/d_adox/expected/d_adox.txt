@@ -1,0 +1,188 @@
+-- closed
+conn obj Nothing
+tables 0
+-- create
+file True conn Connection state 1
+provider Microsoft.Jet.OLEDB.4.0
+tables 4
+  MSysACEs [SYSTEM TABLE]
+  MSysObjects [SYSTEM TABLE]
+  MSysQueries [SYSTEM TABLE]
+  MSysRelationships [SYSTEM TABLE]
+  err create again: -2147217897 Database already exists. [Microsoft JET Database Engine]
+-- new table
+new name [] type [] cols 0
+  err parent get: 3420 Object is no longer valid. [ADOX.Table]
+new col [] type 202 size 0 attr 0 prec 0 props 0
+new index [] pk False uniq False nulls 1 clus False
+new key [] type 1 upd 0 del 0 rel []
+before append cols 15 keys 1
+after append [] count 5
+  err fk: 3219 Operation is not allowed in this context. [ADOX.Key]
+-- list
+tables 6
+table MSysACEs [SYSTEM TABLE]
+table MSysObjects [SYSTEM TABLE]
+table MSysQueries [SYSTEM TABLE]
+table MSysRelationships [SYSTEM TABLE]
+table People [TABLE] created 7 cols 15
+  col Age type 2 size 0 prec 5 scale 0 attr 3 auto False:11 null True:11 def 18:8 desc :8 azl False:11 vr >=0:8 comp False:11
+  col Bin type 204 size 20 prec 0 scale 0 attr 0 auto False:11 null False:11 def Empty desc :8 azl True:11 vr :8 comp False:11
+  col Born type 7 size 0 prec 0 scale 0 attr 3 auto False:11 null True:11 def Empty desc :8 azl False:11 vr :8 comp False:11
+  col Code type 130 size 10 prec 0 scale 0 attr 1 auto False:11 null False:11 def Empty desc :8 azl False:11 vr :8 comp True:11
+  col Dbl type 5 size 0 prec 15 scale 0 attr 1 auto False:11 null False:11 def Empty desc :8 azl False:11 vr :8 comp False:11
+  col Flag type 11 size 2 prec 0 scale 0 attr 1 auto False:11 null False:11 def Empty desc :8 azl False:11 vr :8 comp False:11
+  col G type 72 size 0 prec 0 scale 0 attr 1 auto False:11 null False:11 def Empty desc :8 azl False:11 vr :8 comp False:11
+  col ID type 3 size 0 prec 10 scale 0 attr 1 auto True:11 null True:11 def Empty desc :8 azl False:11 vr :8 comp False:11
+  col Money type 6 size 0 prec 19 scale 0 attr 1 auto False:11 null False:11 def Empty desc :8 azl False:11 vr :8 comp False:11
+  col Name type 202 size 50 prec 0 scale 0 attr 0 auto False:11 null False:11 def Empty desc the name:8 azl True:11 vr :8 comp True:11
+  col Notes type 203 size 0 prec 0 scale 0 attr 0 auto False:11 null False:11 def Empty desc :8 azl True:11 vr :8 comp True:11
+  col Num type 131 size 0 prec 10 scale 2 attr 1 auto False:11 null False:11 def Empty desc :8 azl False:11 vr :8 comp False:11
+  col Pic type 205 size 0 prec 0 scale 0 attr 0 auto False:11 null False:11 def Empty desc :8 azl True:11 vr :8 comp False:11
+  col Small type 17 size 0 prec 3 scale 0 attr 1 auto False:11 null False:11 def Empty desc :8 azl False:11 vr :8 comp False:11
+  col Sng type 4 size 0 prec 7 scale 0 attr 1 auto False:11 null False:11 def Empty desc :8 azl False:11 vr :8 comp False:11
+  index PrimaryKey pk True uniq True nulls 1 clus False cols ID/1
+  index ByName pk False uniq False nulls 2 clus False cols Name/2
+  index UBorn pk False uniq True nulls 1 clus False cols Born/1 Age/1
+  index ByAge pk False uniq False nulls 1 clus False cols Age/1
+  key PrimaryKey type 1 rel [] upd 0 del 0 cols ID>
+  key UBorn type 3 rel [] upd 0 del 0 cols Born> Age>
+table Pets [TABLE] created 7 cols 3
+  col Owner type 3 size 0 prec 10 scale 0 attr 1 auto False:11 null False:11 def Empty desc :8 azl False:11 vr :8 comp False:11
+  col PetID type 3 size 0 prec 10 scale 0 attr 1 auto False:11 null False:11 def Empty desc :8 azl False:11 vr :8 comp False:11
+  col PetName type 202 size 30 prec 0 scale 0 attr 0 auto False:11 null False:11 def Empty desc :8 azl True:11 vr :8 comp True:11
+  index PK_Pets pk True uniq True nulls 1 clus False cols PetID/1
+  index UQ_Name pk False uniq True nulls 0 clus False cols PetName/1
+  index FK_Owner pk False uniq False nulls 0 clus False cols Owner/1
+  key FK_Owner type 2 rel [People] upd 0 del 0 cols Owner>ID
+  key PK_Pets type 1 rel [] upd 0 del 0 cols PetID>
+  key UQ_Name type 3 rel [] upd 0 del 0 cols PetName>
+-- properties
+col props 15
+  Autoincrement = False:11 type 11 attr 1537
+  Default = Empty type 12 attr 1537
+  Description = the name:8 type 8 attr 1537
+  Nullable = False:11 type 11 attr 1537
+  Fixed Length = False:11 type 11 attr 1537
+  Seed = 1:3 type 3 attr 1537
+  Increment = 1:3 type 3 attr 1537
+  Jet OLEDB:Column Validation Text = :8 type 8 attr 1537
+  Jet OLEDB:Column Validation Rule = :8 type 8 attr 1537
+  Jet OLEDB:IISAM Not Last Column = False:11 type 11 attr 1537
+  Jet OLEDB:AutoGenerate = False:11 type 11 attr 1537
+  Jet OLEDB:One BLOB per Page = False:11 type 11 attr 1537
+  Jet OLEDB:Compressed UNICODE Strings = True:11 type 11 attr 1537
+  Jet OLEDB:Allow Zero Length = True:11 type 11 attr 1537
+  Jet OLEDB:Hyperlink = False:11 type 11 attr 1537
+table props 10
+  Temporary Table = False:11 type 11
+  Jet OLEDB:Table Validation Text = :8 type 8
+  Jet OLEDB:Table Validation Rule = :8 type 8
+  Jet OLEDB:Cache Link Name/Password = False:11 type 11
+  Jet OLEDB:Remote Table Name = :8 type 8
+  Jet OLEDB:Link Provider String = :8 type 8
+  Jet OLEDB:Link Datasource = :8 type 8
+  Jet OLEDB:Exclusive Link = False:11 type 11
+  Jet OLEDB:Create Link = False:11 type 11
+  Jet OLEDB:Table Hidden In Access = False:11 type 11
+index props 11
+  Auto-Update = True:11
+  Clustered = False:11
+  Fill Factor = 100:3
+  Initial Size = 4096:3
+  NULL Collation = 4:3
+  NULL Keys = 2:3
+  Primary Key = False:11
+  Sort Bookmarks = False:11
+  Index Type = 1:3
+  Unique = False:11
+  Temporary Index = False:11
+-- views and procedures
+views 1
+  view Adults [SELECT Name, Age
+FROM People
+WHERE Age > 20;
+] Command 7
+procedures 2
+  proc DelX [DELETE *
+FROM Pets
+WHERE PetName = 'x';
+] params 0
+  proc OlderThan [PARAMETERS [MinAge] Short;
+SELECT *
+FROM People
+WHERE Age >= [MinAge];
+] params 1
+tables now 7
+  Adults [VIEW]
+  People [TABLE]
+  Pets [TABLE]
+  param [[MinAge]] type 2 dir 1 size 2 value Empty
+cmd conn Connection type 8 name []
+-- data
+  err kids neg: -2147467259 no negative age [Microsoft JET Database Engine]
+  err kids nonote: -2147467259 The field 'Kids.KNote' cannot contain a Null value because the Required property for this field is set to True.  Enter a value in this field. [Microsoft JET Database Engine]
+  kid 1 Ann:8 30:2 a:8
+  kid 2 Bob:8 7:2 b:8
+  kid 3 Null 7:2 c:8
+  kid 6 Empty:8 1:2 :8
+  err people insert: -2147467259 The field 'People.Pic' cannot contain a Null value because the Required property for this field is set to True.  Enter a value in this field. [Microsoft JET Database Engine]
+  err insert: -2147467259 The field 'People.Small' cannot contain a Null value because the Required property for this field is set to True.  Enter a value in this field. [Microsoft JET Database Engine]
+  err insert neg: -2147467259 no negative age [Microsoft JET Database Engine]
+  err insert empty: -2147467259 The field 'People.Small' cannot contain a Null value because the Required property for this field is set to True.  Enter a value in this field. [Microsoft JET Database Engine]
+  err adults: 3021 Either BOF or EOF is True, or the current record has been deleted. Requested operation requires a current record. [ADODB.Field]
+  err older: 3021 Either BOF or EOF is True, or the current record has been deleted. Requested operation requires a current record. [ADODB.Field]
+-- delete
+  err del people (fk): -2147467259 Cannot delete this index or table.  It is either the current index or is used in a relationship. [Microsoft JET Database Engine]
+people cols 15 indexes 3
+  Age Born Code Dbl Flag G ID Money Name Notes Num Pic Small Sng Extra
+views 0 procs 1
+-- errors
+  err item: 3265 Item cannot be found in the collection corresponding to the requested name or ordinal. [ADOX.Tables]
+  err item 99: 3265 Item cannot be found in the collection corresponding to the requested name or ordinal. [ADOX.Tables]
+  err dup table: -2147217857 Table 'Pets' already exists. [Microsoft JET Database Engine]
+empty1 [] 0
+  err no name: -2147217860 Table ID is invalid. [Microsoft JET Database Engine]
+  err no name col: -2147217860 Table ID is invalid. [Microsoft JET Database Engine]
+  err empty col name: 3001 Arguments are of the wrong type, are out of acceptable range, or are in conflict with one another. [ADOX.Columns]
+  err dup col: -2147217858 Cannot define field more than once. [Microsoft JET Database Engine]
+  err del nope: 3265 Item cannot be found in the collection corresponding to the requested name or ordinal. [ADOX.Tables]
+renamed Pets2
+renamed col 30
+  err props no parent: 3265 Item cannot be found in the collection corresponding to the requested name or ordinal. [ADODB.Properties]
+  err users: 3251 Object or provider is not capable of performing requested operation. [Provider]
+  err groups: 3251 Object or provider is not capable of performing requested operation. [Provider]
+  err owner: -2147467259 Could not find file '<App.Path>\system.mdb'. [Microsoft JET Database Engine]
+-- connection
+same True tables 9
+let Connection False 3
+after nothing obj Nothing
+let obj Connection True
+closed conn 0
+-- link
+linked [LINK] 1 remote Remote
+-- all tables
+  Empty1 [TABLE]
+  Kids [TABLE]
+  Linked [LINK]
+  MSysACEs [SYSTEM TABLE]
+  MSysObjects [SYSTEM TABLE]
+  MSysQueries [SYSTEM TABLE]
+  MSysRelationships [SYSTEM TABLE]
+  NoColName [TABLE]
+  People [TABLE]
+  Pets2 [TABLE]
+empty1 now 1 E1
+-- dao
+table DaoT [TABLE] created 7 cols 7
+  col DBool type 11 size 2 prec 0 scale 0 attr 1 auto False:11 null True:11 def Empty desc :8 azl False:11 vr :8 comp False:11
+  col DByte type 17 size 0 prec 3 scale 0 attr 3 auto False:11 null True:11 def Empty desc :8 azl False:11 vr :8 comp False:11
+  col DDate type 7 size 0 prec 0 scale 0 attr 3 auto False:11 null True:11 def Empty desc :8 azl False:11 vr :8 comp False:11
+  col DID type 3 size 0 prec 10 scale 0 attr 1 auto True:11 null True:11 def Empty desc :8 azl False:11 vr :8 comp False:11
+  col DMemo type 203 size 0 prec 0 scale 0 attr 2 auto False:11 null True:11 def Empty desc :8 azl False:11 vr :8 comp False:11
+  col DReq type 202 size 5 prec 0 scale 0 attr 0 auto False:11 null False:11 def Empty desc :8 azl False:11 vr :8 comp False:11
+  col DText type 202 size 40 prec 0 scale 0 attr 2 auto False:11 null True:11 def x:8 desc :8 azl False:11 vr :8 comp False:11
+-- typename
+Catalog Tables Table Columns Column Indexes Keys Views Procedures Properties
+createobject Catalog
+end

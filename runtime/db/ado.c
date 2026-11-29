@@ -11,6 +11,7 @@
 #include "daoint.h"
 #include <ctype.h>
 #include <math.h>
+#include <unistd.h>
 
 extern const vb_class vb_cls_ado_connection, vb_cls_ado_recordset, vb_cls_ado_fields, vb_cls_ado_field,
     vb_cls_ado_command, vb_cls_ado_parameters, vb_cls_ado_parameter, vb_cls_ado_errors, vb_cls_ado_error,
@@ -2172,6 +2173,11 @@ vbvar alist_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *a
             vb_vset(&p->value, vb_v_letval(argv[argc - 1]));
             return vb_v_empty();
         }
+        if (is_set(kind) && l->kind == L_PROPS && argc > 1) {   /* x.Properties("Nullable") = False (ADOX) */
+            vbvar v = argv[argc - 1];
+            vb_late_o(l->items[i], "value", VBM_LET, 1, &v);
+            return vb_v_empty();
+        }
         return retobj(l->items[i]);
     }
     if (!strcmp(name, "clear")) { alist_clear(l); return vb_v_empty(); }
@@ -2525,6 +2531,7 @@ static vbvar cn_openschema(acn *c, vb_i32 argc, vbvar *argv)
 
 /* ---------------------------------------------------------------- the classes */
 #define FB(f) 0, 0, 0, f
+#include "adox.inc"                     /* ADOX: Catalog, Tables ... (decision 29/11/2026) */
 const vb_class vb_cls_ado_connection = { "Connection", sizeof(acn), cn_init, 0, cn_clear, 0, 0, "connectionstring", FB(cn_member) };
 const vb_class vb_cls_ado_recordset = { "Recordset", sizeof(ars), rs_init, 0, rs_clear2, 0, 0, "fields", FB(rs_member2) };
 const vb_class vb_cls_ado_fields = { "Fields", sizeof(aflds), 0, 0, flds_clear, 0, 0, "item", flds_each_count, flds_each_item, 0, flds_member };
@@ -2539,6 +2546,7 @@ const vb_class vb_cls_ado_properties = { "Properties", sizeof(alist), 0, 0, alis
 /* CreateObject("ADODB.Connection") ... */
 vbobj ado_createobject(const char *progid)
 {
+    if (!strncmp(progid, "adox.", 5)) return adox_createobject(progid);
     if (!strcmp(progid, "ador.recordset")) return vb_onew(&vb_cls_ado_recordset);   /* (ADOR: msador15.dll) */
     if (strncmp(progid, "adodb.", 6)) return 0;
     const char *c = progid + 6;

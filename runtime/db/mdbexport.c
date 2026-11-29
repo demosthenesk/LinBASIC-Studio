@@ -341,6 +341,7 @@ static jtable *build_table(ex *e, ctable *ct, jtable *orig)
             int sort = e->db->page0[0x6E] | e->db->page0[0x6F] << 8;     /* a new text column: the database's order */
             c->misc = jt == JT_TEXT ? (sort ? sort : 0x409) : 0;
             if (jt == JT_NUMERIC) c->misc = f->numps ? f->numps : 18 | 0 << 8;   /* DECIMAL(p, s) of ADO; else 18, 0 */
+            if ((jt == JT_TEXT || jt == JT_MEMO) && (f->numps & 0x10000)) c->xflags |= 1;   /* compressed (ADOX: adox.inc) */
         } else {
             c->misc = 0x409; c->misc2 = 0x4E4; c->fileflag = 1;
         }

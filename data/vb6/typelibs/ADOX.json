@@ -1,0 +1,4233 @@
+{
+ "library": "ADOX",
+ "short": "ADOX",
+ "guid": "{00000600-0000-0010-8000-00AA006D2EA4}",
+ "version": "2.8",
+ "lcid": 1033,
+ "helpfile": "ado270.chm",
+ "file": "msadox28.tlb",
+ "types": [
+  {
+   "name": "_Collection",
+   "kind": "dispatch",
+   "guid": "{00000512-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Count",
+     "memid": 1610743808,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "c",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261646
+    },
+    {
+     "name": "_NewEnum",
+     "memid": -4,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IUnknown",
+     "params": [
+      {
+       "name": "ppvObject",
+       "type": "IUnknown",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "flags": [
+      "restricted"
+     ]
+    },
+    {
+     "name": "Refresh",
+     "memid": 1610743810,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [],
+     "helpcontext": 2261607
+    }
+   ]
+  },
+  {
+   "name": "_DynaCollection",
+   "kind": "dispatch",
+   "guid": "{00000513-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "_Collection",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Append",
+     "memid": 1610809344,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "Object",
+       "type": "Object",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Delete",
+     "memid": 1610809345,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "Item",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "_Catalog",
+   "kind": "dispatch",
+   "guid": "{00000603-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 2264153,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Tables",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Tables",
+     "params": [
+      {
+       "name": "ppvObject",
+       "type": "Tables",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261671
+    },
+    {
+     "name": "ActiveConnection",
+     "memid": 1,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261642
+    },
+    {
+     "name": "ActiveConnection",
+     "memid": 1,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261642
+    },
+    {
+     "name": "ActiveConnection",
+     "memid": 1,
+     "kind": "func",
+     "invoke": "set",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Object",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261642
+    },
+    {
+     "name": "Procedures",
+     "memid": 2,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Procedures",
+     "params": [
+      {
+       "name": "ppvObject",
+       "type": "Procedures",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261669
+    },
+    {
+     "name": "Views",
+     "memid": 3,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Views",
+     "params": [
+      {
+       "name": "ppvObject",
+       "type": "Views",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261673
+    },
+    {
+     "name": "Groups",
+     "memid": 4,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Groups",
+     "params": [
+      {
+       "name": "ppvObject",
+       "type": "Groups",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261666
+    },
+    {
+     "name": "Users",
+     "memid": 5,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Users",
+     "params": [
+      {
+       "name": "ppvObject",
+       "type": "Users",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261672
+    },
+    {
+     "name": "Create",
+     "memid": 6,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "ConnectString",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "Connection",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261603
+    },
+    {
+     "name": "GetObjectOwner",
+     "memid": 7,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "String",
+     "params": [
+      {
+       "name": "ObjectName",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "ObjectType",
+       "type": "ObjectTypeEnum",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "ObjectTypeId",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional"
+       ]
+      },
+      {
+       "name": "OwnerName",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "optcount": 1,
+     "helpcontext": 2264150
+    },
+    {
+     "name": "SetObjectOwner",
+     "memid": 8,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "ObjectName",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "ObjectType",
+       "type": "ObjectTypeEnum",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "UserName",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "ObjectTypeId",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional"
+       ]
+      }
+     ],
+     "optcount": 1,
+     "helpcontext": 2264151
+    }
+   ]
+  },
+  {
+   "name": "Tables",
+   "kind": "dispatch",
+   "guid": "{00000611-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 2261671,
+   "implements": [
+    {
+     "name": "_Collection",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Item",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Table",
+     "params": [
+      {
+       "name": "Item",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "ppvObject",
+       "type": "Table",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261606
+    },
+    {
+     "name": "Append",
+     "memid": 1610809345,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "Item",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261598
+    },
+    {
+     "name": "Delete",
+     "memid": 1610809346,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "Item",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261604
+    }
+   ]
+  },
+  {
+   "name": "Table",
+   "kind": "coclass",
+   "guid": "{00000609-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "cancreate"
+   ],
+   "helpcontext": 2264154,
+   "implements": [
+    {
+     "name": "_Table",
+     "default": true,
+     "source": false
+    }
+   ]
+  },
+  {
+   "name": "_Table",
+   "kind": "dispatch",
+   "guid": "{00000610-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 2264154,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Columns",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Columns",
+     "params": [
+      {
+       "name": "ppvObject",
+       "type": "Columns",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261665
+    },
+    {
+     "name": "Name",
+     "memid": 1,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261651
+    },
+    {
+     "name": "Name",
+     "memid": 1,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261651
+    },
+    {
+     "name": "Type",
+     "memid": 2,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261661
+    },
+    {
+     "name": "Indexes",
+     "memid": 3,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Indexes",
+     "params": [
+      {
+       "name": "ppvObject",
+       "type": "Indexes",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261667
+    },
+    {
+     "name": "Keys",
+     "memid": 4,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Keys",
+     "params": [
+      {
+       "name": "ppvObject",
+       "type": "Keys",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261668
+    },
+    {
+     "name": "Properties",
+     "memid": 5,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Properties",
+     "params": [
+      {
+       "name": "ppvObject",
+       "type": "Properties",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261670
+    },
+    {
+     "name": "DateCreated",
+     "memid": 6,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2264145
+    },
+    {
+     "name": "DateModified",
+     "memid": 7,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2264149
+    },
+    {
+     "name": "ParentCatalog",
+     "memid": 8,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "_Catalog",
+     "params": [
+      {
+       "name": "ppvObject",
+       "type": "_Catalog",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2264152
+    },
+    {
+     "name": "ParentCatalog",
+     "memid": 8,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "_Catalog",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2264152
+    },
+    {
+     "name": "ParentCatalog",
+     "memid": 8,
+     "kind": "func",
+     "invoke": "set",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "_Catalog",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2264152
+    }
+   ]
+  },
+  {
+   "name": "Columns",
+   "kind": "dispatch",
+   "guid": "{0000061D-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 2261665,
+   "implements": [
+    {
+     "name": "_Collection",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Item",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Column",
+     "params": [
+      {
+       "name": "Item",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "ppvObject",
+       "type": "Column",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261606
+    },
+    {
+     "name": "Append",
+     "memid": 1610809345,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "Item",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "Type",
+       "type": "DataTypeEnum",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional",
+        "hasdefault"
+       ],
+       "default": 202
+      },
+      {
+       "name": "DefinedSize",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional",
+        "hasdefault"
+       ],
+       "default": 0
+      }
+     ],
+     "helpcontext": 2261593
+    },
+    {
+     "name": "Delete",
+     "memid": 1610809346,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "Item",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261604
+    }
+   ]
+  },
+  {
+   "name": "Column",
+   "kind": "coclass",
+   "guid": "{0000061B-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "cancreate"
+   ],
+   "helpcontext": 2265155,
+   "implements": [
+    {
+     "name": "_Column",
+     "default": true,
+     "source": false
+    }
+   ]
+  },
+  {
+   "name": "_Column",
+   "kind": "dispatch",
+   "guid": "{0000061C-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 2265155,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Name",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261651
+    },
+    {
+     "name": "Name",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261651
+    },
+    {
+     "name": "Attributes",
+     "memid": 1,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "ColumnAttributesEnum",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "ColumnAttributesEnum",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261643
+    },
+    {
+     "name": "Attributes",
+     "memid": 1,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "ColumnAttributesEnum",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261643
+    },
+    {
+     "name": "DefinedSize",
+     "memid": 3,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261648
+    },
+    {
+     "name": "DefinedSize",
+     "memid": 3,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261648
+    },
+    {
+     "name": "NumericScale",
+     "memid": 4,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Byte",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "Byte",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261652
+    },
+    {
+     "name": "NumericScale",
+     "memid": 4,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Byte",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261652
+    },
+    {
+     "name": "Precision",
+     "memid": 5,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261653
+    },
+    {
+     "name": "Precision",
+     "memid": 5,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261653
+    },
+    {
+     "name": "RelatedColumn",
+     "memid": 6,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261655
+    },
+    {
+     "name": "RelatedColumn",
+     "memid": 6,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261655
+    },
+    {
+     "name": "SortOrder",
+     "memid": 7,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "SortOrderEnum",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "SortOrderEnum",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261658
+    },
+    {
+     "name": "SortOrder",
+     "memid": 7,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "SortOrderEnum",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Type",
+     "memid": 8,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "DataTypeEnum",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "DataTypeEnum",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261659
+    },
+    {
+     "name": "Type",
+     "memid": 8,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "DataTypeEnum",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261659
+    },
+    {
+     "name": "Properties",
+     "memid": 9,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Properties",
+     "params": [
+      {
+       "name": "ppvObject",
+       "type": "Properties",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261670
+    },
+    {
+     "name": "ParentCatalog",
+     "memid": 10,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "_Catalog",
+     "params": [
+      {
+       "name": "ppvObject",
+       "type": "_Catalog",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2264152
+    },
+    {
+     "name": "ParentCatalog",
+     "memid": 10,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "_Catalog",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2264152
+    },
+    {
+     "name": "ParentCatalog",
+     "memid": 10,
+     "kind": "func",
+     "invoke": "set",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "_Catalog",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2264152
+    }
+   ]
+  },
+  {
+   "name": "ColumnAttributesEnum",
+   "kind": "enum",
+   "guid": null,
+   "flags": [],
+   "helpcontext": 2265275,
+   "members": [
+    {
+     "name": "adColFixed",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 1,
+     "helpcontext": 2265275
+    },
+    {
+     "name": "adColNullable",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 2,
+     "helpcontext": 2265275
+    }
+   ]
+  },
+  {
+   "name": "SortOrderEnum",
+   "kind": "enum",
+   "guid": null,
+   "flags": [],
+   "helpcontext": 2265300,
+   "members": [
+    {
+     "name": "adSortAscending",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 1,
+     "helpcontext": 2265300
+    },
+    {
+     "name": "adSortDescending",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 2,
+     "helpcontext": 2265300
+    }
+   ]
+  },
+  {
+   "name": "DataTypeEnum",
+   "kind": "enum",
+   "guid": null,
+   "flags": [],
+   "helpcontext": 2265350,
+   "members": [
+    {
+     "name": "adEmpty",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adTinyInt",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 16,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adSmallInt",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adInteger",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adBigInt",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 20,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adUnsignedTinyInt",
+     "memid": 1073741829,
+     "kind": "const",
+     "type": "Long",
+     "value": 17,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adUnsignedSmallInt",
+     "memid": 1073741830,
+     "kind": "const",
+     "type": "Long",
+     "value": 18,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adUnsignedInt",
+     "memid": 1073741831,
+     "kind": "const",
+     "type": "Long",
+     "value": 19,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adUnsignedBigInt",
+     "memid": 1073741832,
+     "kind": "const",
+     "type": "Long",
+     "value": 21,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adSingle",
+     "memid": 1073741833,
+     "kind": "const",
+     "type": "Long",
+     "value": 4,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adDouble",
+     "memid": 1073741834,
+     "kind": "const",
+     "type": "Long",
+     "value": 5,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adCurrency",
+     "memid": 1073741835,
+     "kind": "const",
+     "type": "Long",
+     "value": 6,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adDecimal",
+     "memid": 1073741836,
+     "kind": "const",
+     "type": "Long",
+     "value": 14,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adNumeric",
+     "memid": 1073741837,
+     "kind": "const",
+     "type": "Long",
+     "value": 131,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adBoolean",
+     "memid": 1073741838,
+     "kind": "const",
+     "type": "Long",
+     "value": 11,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adError",
+     "memid": 1073741839,
+     "kind": "const",
+     "type": "Long",
+     "value": 10,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adUserDefined",
+     "memid": 1073741840,
+     "kind": "const",
+     "type": "Long",
+     "value": 132,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adVariant",
+     "memid": 1073741841,
+     "kind": "const",
+     "type": "Long",
+     "value": 12,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adIDispatch",
+     "memid": 1073741842,
+     "kind": "const",
+     "type": "Long",
+     "value": 9,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adIUnknown",
+     "memid": 1073741843,
+     "kind": "const",
+     "type": "Long",
+     "value": 13,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adGUID",
+     "memid": 1073741844,
+     "kind": "const",
+     "type": "Long",
+     "value": 72,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adDate",
+     "memid": 1073741845,
+     "kind": "const",
+     "type": "Long",
+     "value": 7,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adDBDate",
+     "memid": 1073741846,
+     "kind": "const",
+     "type": "Long",
+     "value": 133,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adDBTime",
+     "memid": 1073741847,
+     "kind": "const",
+     "type": "Long",
+     "value": 134,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adDBTimeStamp",
+     "memid": 1073741848,
+     "kind": "const",
+     "type": "Long",
+     "value": 135,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adBSTR",
+     "memid": 1073741849,
+     "kind": "const",
+     "type": "Long",
+     "value": 8,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adChar",
+     "memid": 1073741850,
+     "kind": "const",
+     "type": "Long",
+     "value": 129,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adVarChar",
+     "memid": 1073741851,
+     "kind": "const",
+     "type": "Long",
+     "value": 200,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adLongVarChar",
+     "memid": 1073741852,
+     "kind": "const",
+     "type": "Long",
+     "value": 201,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adWChar",
+     "memid": 1073741853,
+     "kind": "const",
+     "type": "Long",
+     "value": 130,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adVarWChar",
+     "memid": 1073741854,
+     "kind": "const",
+     "type": "Long",
+     "value": 202,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adLongVarWChar",
+     "memid": 1073741855,
+     "kind": "const",
+     "type": "Long",
+     "value": 203,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adBinary",
+     "memid": 1073741856,
+     "kind": "const",
+     "type": "Long",
+     "value": 128,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adVarBinary",
+     "memid": 1073741857,
+     "kind": "const",
+     "type": "Long",
+     "value": 204,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adLongVarBinary",
+     "memid": 1073741858,
+     "kind": "const",
+     "type": "Long",
+     "value": 205,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adChapter",
+     "memid": 1073741859,
+     "kind": "const",
+     "type": "Long",
+     "value": 136,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adFileTime",
+     "memid": 1073741860,
+     "kind": "const",
+     "type": "Long",
+     "value": 64,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adPropVariant",
+     "memid": 1073741861,
+     "kind": "const",
+     "type": "Long",
+     "value": 138,
+     "helpcontext": 2265350
+    },
+    {
+     "name": "adVarNumeric",
+     "memid": 1073741862,
+     "kind": "const",
+     "type": "Long",
+     "value": 139,
+     "helpcontext": 2265350
+    }
+   ]
+  },
+  {
+   "name": "Properties",
+   "kind": "dispatch",
+   "guid": "{00000504-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 2261670,
+   "implements": [
+    {
+     "name": "_Collection",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Item",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Property",
+     "params": [
+      {
+       "name": "Item",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "ppvObject",
+       "type": "Property",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261606
+    }
+   ]
+  },
+  {
+   "name": "Property",
+   "kind": "dispatch",
+   "guid": "{00000503-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 2265162,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Value",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261664
+    },
+    {
+     "name": "Value",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261664
+    },
+    {
+     "name": "Name",
+     "memid": 1,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pbstr",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261651
+    },
+    {
+     "name": "Type",
+     "memid": 2,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "DataTypeEnum",
+     "params": [
+      {
+       "name": "ptype",
+       "type": "DataTypeEnum",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261663
+    },
+    {
+     "name": "Attributes",
+     "memid": 3,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "plAttributes",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261643
+    },
+    {
+     "name": "Attributes",
+     "memid": 3,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261643
+    }
+   ]
+  },
+  {
+   "name": "Indexes",
+   "kind": "dispatch",
+   "guid": "{00000620-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 2261667,
+   "implements": [
+    {
+     "name": "_Collection",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Item",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Index",
+     "params": [
+      {
+       "name": "Item",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "ppvObject",
+       "type": "Index",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261606
+    },
+    {
+     "name": "Append",
+     "memid": 1610809345,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "Item",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "Columns",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional"
+       ]
+      }
+     ],
+     "optcount": 1,
+     "helpcontext": 2261595
+    },
+    {
+     "name": "Delete",
+     "memid": 1610809346,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "Item",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261604
+    }
+   ]
+  },
+  {
+   "name": "Index",
+   "kind": "coclass",
+   "guid": "{0000061E-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "cancreate"
+   ],
+   "helpcontext": 2265158,
+   "implements": [
+    {
+     "name": "_Index",
+     "default": true,
+     "source": false
+    }
+   ]
+  },
+  {
+   "name": "_Index",
+   "kind": "dispatch",
+   "guid": "{0000061F-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 2265158,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Name",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261651
+    },
+    {
+     "name": "Name",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261651
+    },
+    {
+     "name": "Clustered",
+     "memid": 1,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Boolean",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "Boolean",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261644
+    },
+    {
+     "name": "Clustered",
+     "memid": 1,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Boolean",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261644
+    },
+    {
+     "name": "IndexNulls",
+     "memid": 2,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "AllowNullsEnum",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "AllowNullsEnum",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261650
+    },
+    {
+     "name": "IndexNulls",
+     "memid": 2,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "AllowNullsEnum",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261650
+    },
+    {
+     "name": "PrimaryKey",
+     "memid": 3,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Boolean",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "Boolean",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261654
+    },
+    {
+     "name": "PrimaryKey",
+     "memid": 3,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Boolean",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261654
+    },
+    {
+     "name": "Unique",
+     "memid": 4,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Boolean",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "Boolean",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261662
+    },
+    {
+     "name": "Unique",
+     "memid": 4,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Boolean",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261662
+    },
+    {
+     "name": "Columns",
+     "memid": 5,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Columns",
+     "params": [
+      {
+       "name": "ppvObject",
+       "type": "Columns",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261665
+    },
+    {
+     "name": "Properties",
+     "memid": 6,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Properties",
+     "params": [
+      {
+       "name": "ppvObject",
+       "type": "Properties",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261670
+    }
+   ]
+  },
+  {
+   "name": "AllowNullsEnum",
+   "kind": "enum",
+   "guid": null,
+   "flags": [],
+   "helpcontext": 2265400,
+   "members": [
+    {
+     "name": "adIndexNullsAllow",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0,
+     "helpcontext": 2265400
+    },
+    {
+     "name": "adIndexNullsDisallow",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1,
+     "helpcontext": 2265400
+    },
+    {
+     "name": "adIndexNullsIgnore",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2,
+     "helpcontext": 2265400
+    },
+    {
+     "name": "adIndexNullsIgnoreAny",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 4,
+     "helpcontext": 2265400
+    }
+   ]
+  },
+  {
+   "name": "Keys",
+   "kind": "dispatch",
+   "guid": "{00000623-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 2261668,
+   "implements": [
+    {
+     "name": "_Collection",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Item",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Key",
+     "params": [
+      {
+       "name": "Item",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "ppvObject",
+       "type": "Key",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261606
+    },
+    {
+     "name": "Append",
+     "memid": 1610809345,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "Item",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "Type",
+       "type": "KeyTypeEnum",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional",
+        "hasdefault"
+       ],
+       "default": 1
+      },
+      {
+       "name": "Column",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional"
+       ]
+      },
+      {
+       "name": "RelatedTable",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional",
+        "hasdefault"
+       ],
+       "default": ""
+      },
+      {
+       "name": "RelatedColumn",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional",
+        "hasdefault"
+       ],
+       "default": ""
+      }
+     ],
+     "helpcontext": 2261596
+    },
+    {
+     "name": "Delete",
+     "memid": 1610809346,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "Item",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261604
+    }
+   ]
+  },
+  {
+   "name": "Key",
+   "kind": "coclass",
+   "guid": "{00000621-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "cancreate"
+   ],
+   "helpcontext": 2265159,
+   "implements": [
+    {
+     "name": "_Key",
+     "default": true,
+     "source": false
+    }
+   ]
+  },
+  {
+   "name": "_Key",
+   "kind": "dispatch",
+   "guid": "{00000622-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 2265159,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Name",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261651
+    },
+    {
+     "name": "Name",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261651
+    },
+    {
+     "name": "DeleteRule",
+     "memid": 1,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "RuleEnum",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "RuleEnum",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261649
+    },
+    {
+     "name": "DeleteRule",
+     "memid": 1,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "RuleEnum",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261649
+    },
+    {
+     "name": "Type",
+     "memid": 2,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "KeyTypeEnum",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "KeyTypeEnum",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261660
+    },
+    {
+     "name": "Type",
+     "memid": 2,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "KeyTypeEnum",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261660
+    },
+    {
+     "name": "RelatedTable",
+     "memid": 3,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261656
+    },
+    {
+     "name": "RelatedTable",
+     "memid": 3,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261656
+    },
+    {
+     "name": "UpdateRule",
+     "memid": 4,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "RuleEnum",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "RuleEnum",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261613
+    },
+    {
+     "name": "UpdateRule",
+     "memid": 4,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "RuleEnum",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261613
+    },
+    {
+     "name": "Columns",
+     "memid": 5,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Columns",
+     "params": [
+      {
+       "name": "ppvObject",
+       "type": "Columns",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261665
+    }
+   ]
+  },
+  {
+   "name": "RuleEnum",
+   "kind": "enum",
+   "guid": null,
+   "flags": [],
+   "helpcontext": 2265200,
+   "members": [
+    {
+     "name": "adRINone",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0,
+     "helpcontext": 2265200
+    },
+    {
+     "name": "adRICascade",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1,
+     "helpcontext": 2265200
+    },
+    {
+     "name": "adRISetNull",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2,
+     "helpcontext": 2265200
+    },
+    {
+     "name": "adRISetDefault",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3,
+     "helpcontext": 2265200
+    }
+   ]
+  },
+  {
+   "name": "KeyTypeEnum",
+   "kind": "enum",
+   "guid": null,
+   "flags": [],
+   "helpcontext": 2265225,
+   "members": [
+    {
+     "name": "adKeyPrimary",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 1,
+     "helpcontext": 2265225
+    },
+    {
+     "name": "adKeyForeign",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 2,
+     "helpcontext": 2265225
+    },
+    {
+     "name": "adKeyUnique",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 3,
+     "helpcontext": 2265225
+    }
+   ]
+  },
+  {
+   "name": "Procedures",
+   "kind": "dispatch",
+   "guid": "{00000626-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 2261669,
+   "implements": [
+    {
+     "name": "_Collection",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Item",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Procedure",
+     "params": [
+      {
+       "name": "Item",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "ppvObject",
+       "type": "Procedure",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261606
+    },
+    {
+     "name": "Append",
+     "memid": 1610809345,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "Name",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "Command",
+       "type": "Object",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261597
+    },
+    {
+     "name": "Delete",
+     "memid": 1610809346,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "Item",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261604
+    }
+   ]
+  },
+  {
+   "name": "Procedure",
+   "kind": "dispatch",
+   "guid": "{00000625-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 2265157,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Command",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "pVar",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261645
+    },
+    {
+     "name": "Command",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261645
+    },
+    {
+     "name": "Command",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "set",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Object",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261645
+    },
+    {
+     "name": "Name",
+     "memid": 1,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261651
+    },
+    {
+     "name": "DateCreated",
+     "memid": 2,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2264145
+    },
+    {
+     "name": "DateModified",
+     "memid": 3,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2264149
+    }
+   ]
+  },
+  {
+   "name": "Views",
+   "kind": "dispatch",
+   "guid": "{00000614-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 2261673,
+   "implements": [
+    {
+     "name": "_Collection",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Item",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "View",
+     "params": [
+      {
+       "name": "Item",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "ppvObject",
+       "type": "View",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261606
+    },
+    {
+     "name": "Append",
+     "memid": 1610809345,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "Name",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "Command",
+       "type": "Object",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261600
+    },
+    {
+     "name": "Delete",
+     "memid": 1610809346,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "Item",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261604
+    }
+   ]
+  },
+  {
+   "name": "View",
+   "kind": "dispatch",
+   "guid": "{00000613-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 2265156,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Command",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261645
+    },
+    {
+     "name": "Command",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261645
+    },
+    {
+     "name": "Command",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "set",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Object",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261645
+    },
+    {
+     "name": "Name",
+     "memid": 1,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261651
+    },
+    {
+     "name": "DateCreated",
+     "memid": 2,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2264145
+    },
+    {
+     "name": "DateModified",
+     "memid": 3,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2264149
+    }
+   ]
+  },
+  {
+   "name": "Groups",
+   "kind": "dispatch",
+   "guid": "{00000617-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 2261666,
+   "implements": [
+    {
+     "name": "_Collection",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Item",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Group",
+     "params": [
+      {
+       "name": "Item",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "ppvObject",
+       "type": "Group",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261606
+    },
+    {
+     "name": "Append",
+     "memid": 1610809345,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "Item",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261594
+    },
+    {
+     "name": "Delete",
+     "memid": 1610809346,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "Item",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261604
+    }
+   ]
+  },
+  {
+   "name": "Group",
+   "kind": "coclass",
+   "guid": "{00000615-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "cancreate"
+   ],
+   "helpcontext": 2265160,
+   "implements": [
+    {
+     "name": "_Group",
+     "default": true,
+     "source": false
+    }
+   ]
+  },
+  {
+   "name": "_Group",
+   "kind": "dispatch",
+   "guid": "{00000628-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 2265160,
+   "implements": [
+    {
+     "name": "_Group25",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Properties",
+     "memid": 5,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Properties",
+     "params": [
+      {
+       "name": "ppvObject",
+       "type": "Properties",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261670
+    },
+    {
+     "name": "ParentCatalog",
+     "memid": 6,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "_Catalog",
+     "params": [
+      {
+       "name": "ppvObject",
+       "type": "_Catalog",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2264152
+    },
+    {
+     "name": "ParentCatalog",
+     "memid": 6,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "_Catalog",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2264152
+    },
+    {
+     "name": "ParentCatalog",
+     "memid": 6,
+     "kind": "func",
+     "invoke": "set",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "_Catalog",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2264152
+    }
+   ]
+  },
+  {
+   "name": "_Group25",
+   "kind": "dispatch",
+   "guid": "{00000616-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "hidden",
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 2265160,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Name",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261651
+    },
+    {
+     "name": "Name",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261651
+    },
+    {
+     "name": "GetPermissions",
+     "memid": 2,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "RightsEnum",
+     "params": [
+      {
+       "name": "Name",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "ObjectType",
+       "type": "ObjectTypeEnum",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "ObjectTypeId",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional"
+       ]
+      },
+      {
+       "name": "Rights",
+       "type": "RightsEnum",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "optcount": 1,
+     "helpcontext": 2261605
+    },
+    {
+     "name": "SetPermissions",
+     "memid": 3,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "Name",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "ObjectType",
+       "type": "ObjectTypeEnum",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "Action",
+       "type": "ActionEnum",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "Rights",
+       "type": "RightsEnum",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "Inherit",
+       "type": "InheritTypeEnum",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional",
+        "hasdefault"
+       ],
+       "default": 0
+      },
+      {
+       "name": "ObjectTypeId",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional"
+       ]
+      }
+     ],
+     "optcount": 1,
+     "helpcontext": 2261608
+    },
+    {
+     "name": "Users",
+     "memid": 4,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Users",
+     "params": [
+      {
+       "name": "ppvObject",
+       "type": "Users",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261672
+    }
+   ]
+  },
+  {
+   "name": "ObjectTypeEnum",
+   "kind": "enum",
+   "guid": null,
+   "flags": [],
+   "helpcontext": 2265425,
+   "members": [
+    {
+     "name": "adPermObjProviderSpecific",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": -1,
+     "helpcontext": 2265425
+    },
+    {
+     "name": "adPermObjTable",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1,
+     "helpcontext": 2265425
+    },
+    {
+     "name": "adPermObjColumn",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2,
+     "helpcontext": 2265425
+    },
+    {
+     "name": "adPermObjDatabase",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3,
+     "helpcontext": 2265425
+    },
+    {
+     "name": "adPermObjProcedure",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 4,
+     "helpcontext": 2265425
+    },
+    {
+     "name": "adPermObjView",
+     "memid": 1073741829,
+     "kind": "const",
+     "type": "Long",
+     "value": 5,
+     "helpcontext": 2265425
+    }
+   ]
+  },
+  {
+   "name": "RightsEnum",
+   "kind": "enum",
+   "guid": null,
+   "flags": [],
+   "helpcontext": 2265325,
+   "members": [
+    {
+     "name": "adRightNone",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0,
+     "helpcontext": 2265325
+    },
+    {
+     "name": "adRightDrop",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 256,
+     "helpcontext": 2265325
+    },
+    {
+     "name": "adRightExclusive",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 512,
+     "helpcontext": 2265325
+    },
+    {
+     "name": "adRightReadDesign",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 1024,
+     "helpcontext": 2265325
+    },
+    {
+     "name": "adRightWriteDesign",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 2048,
+     "helpcontext": 2265325
+    },
+    {
+     "name": "adRightWithGrant",
+     "memid": 1073741829,
+     "kind": "const",
+     "type": "Long",
+     "value": 4096,
+     "helpcontext": 2265325
+    },
+    {
+     "name": "adRightReference",
+     "memid": 1073741830,
+     "kind": "const",
+     "type": "Long",
+     "value": 8192,
+     "helpcontext": 2265325
+    },
+    {
+     "name": "adRightCreate",
+     "memid": 1073741831,
+     "kind": "const",
+     "type": "Long",
+     "value": 16384,
+     "helpcontext": 2265325
+    },
+    {
+     "name": "adRightInsert",
+     "memid": 1073741832,
+     "kind": "const",
+     "type": "Long",
+     "value": 32768,
+     "helpcontext": 2265325
+    },
+    {
+     "name": "adRightDelete",
+     "memid": 1073741833,
+     "kind": "const",
+     "type": "Long",
+     "value": 65536,
+     "helpcontext": 2265325
+    },
+    {
+     "name": "adRightReadPermissions",
+     "memid": 1073741834,
+     "kind": "const",
+     "type": "Long",
+     "value": 131072,
+     "helpcontext": 2265325
+    },
+    {
+     "name": "adRightWritePermissions",
+     "memid": 1073741835,
+     "kind": "const",
+     "type": "Long",
+     "value": 262144,
+     "helpcontext": 2265325
+    },
+    {
+     "name": "adRightWriteOwner",
+     "memid": 1073741836,
+     "kind": "const",
+     "type": "Long",
+     "value": 524288,
+     "helpcontext": 2265325
+    },
+    {
+     "name": "adRightMaximumAllowed",
+     "memid": 1073741837,
+     "kind": "const",
+     "type": "Long",
+     "value": 33554432,
+     "helpcontext": 2265325
+    },
+    {
+     "name": "adRightFull",
+     "memid": 1073741838,
+     "kind": "const",
+     "type": "Long",
+     "value": 268435456,
+     "helpcontext": 2265325
+    },
+    {
+     "name": "adRightExecute",
+     "memid": 1073741839,
+     "kind": "const",
+     "type": "Long",
+     "value": 536870912,
+     "helpcontext": 2265325
+    },
+    {
+     "name": "adRightUpdate",
+     "memid": 1073741840,
+     "kind": "const",
+     "type": "Long",
+     "value": 1073741824,
+     "helpcontext": 2265325
+    },
+    {
+     "name": "adRightRead",
+     "memid": 1073741841,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147483648,
+     "helpcontext": 2265325
+    }
+   ]
+  },
+  {
+   "name": "ActionEnum",
+   "kind": "enum",
+   "guid": null,
+   "flags": [],
+   "helpcontext": 2265250,
+   "members": [
+    {
+     "name": "adAccessGrant",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 1,
+     "helpcontext": 2265250
+    },
+    {
+     "name": "adAccessSet",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 2,
+     "helpcontext": 2265250
+    },
+    {
+     "name": "adAccessDeny",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 3,
+     "helpcontext": 2265250
+    },
+    {
+     "name": "adAccessRevoke",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 4,
+     "helpcontext": 2265250
+    }
+   ]
+  },
+  {
+   "name": "InheritTypeEnum",
+   "kind": "enum",
+   "guid": null,
+   "flags": [],
+   "helpcontext": 2265450,
+   "members": [
+    {
+     "name": "adInheritNone",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0,
+     "helpcontext": 2265450
+    },
+    {
+     "name": "adInheritObjects",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1,
+     "helpcontext": 2265450
+    },
+    {
+     "name": "adInheritContainers",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2,
+     "helpcontext": 2265450
+    },
+    {
+     "name": "adInheritBoth",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3,
+     "helpcontext": 2265450
+    },
+    {
+     "name": "adInheritNoPropogate",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 4,
+     "helpcontext": 2265450
+    }
+   ]
+  },
+  {
+   "name": "Users",
+   "kind": "dispatch",
+   "guid": "{0000061A-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 2261672,
+   "implements": [
+    {
+     "name": "_Collection",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Item",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "User",
+     "params": [
+      {
+       "name": "Item",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "ppvObject",
+       "type": "User",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261606
+    },
+    {
+     "name": "Append",
+     "memid": 1610809345,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "Item",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "Password",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional",
+        "hasdefault"
+       ],
+       "default": ""
+      }
+     ],
+     "helpcontext": 2261599
+    },
+    {
+     "name": "Delete",
+     "memid": 1610809346,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "Item",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261604
+    }
+   ]
+  },
+  {
+   "name": "User",
+   "kind": "coclass",
+   "guid": "{00000618-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "cancreate"
+   ],
+   "helpcontext": 2265161,
+   "implements": [
+    {
+     "name": "_User",
+     "default": true,
+     "source": false
+    }
+   ]
+  },
+  {
+   "name": "_User",
+   "kind": "dispatch",
+   "guid": "{00000627-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 2265161,
+   "implements": [
+    {
+     "name": "_User25",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Properties",
+     "memid": 6,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Properties",
+     "params": [
+      {
+       "name": "ppvObject",
+       "type": "Properties",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261670
+    },
+    {
+     "name": "ParentCatalog",
+     "memid": 7,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "_Catalog",
+     "params": [
+      {
+       "name": "ppvObject",
+       "type": "_Catalog",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2264152
+    },
+    {
+     "name": "ParentCatalog",
+     "memid": 7,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "_Catalog",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2264152
+    },
+    {
+     "name": "ParentCatalog",
+     "memid": 7,
+     "kind": "func",
+     "invoke": "set",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "_Catalog",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2264152
+    }
+   ]
+  },
+  {
+   "name": "_User25",
+   "kind": "dispatch",
+   "guid": "{00000619-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 2265161,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Name",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pVal",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261651
+    },
+    {
+     "name": "Name",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261651
+    },
+    {
+     "name": "GetPermissions",
+     "memid": 2,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "RightsEnum",
+     "params": [
+      {
+       "name": "Name",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "ObjectType",
+       "type": "ObjectTypeEnum",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "ObjectTypeId",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional"
+       ]
+      },
+      {
+       "name": "Rights",
+       "type": "RightsEnum",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "optcount": 1,
+     "helpcontext": 2261605
+    },
+    {
+     "name": "SetPermissions",
+     "memid": 3,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "Name",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "ObjectType",
+       "type": "ObjectTypeEnum",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "Action",
+       "type": "ActionEnum",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "Rights",
+       "type": "RightsEnum",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "Inherit",
+       "type": "InheritTypeEnum",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional",
+        "hasdefault"
+       ],
+       "default": 0
+      },
+      {
+       "name": "ObjectTypeId",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional"
+       ]
+      }
+     ],
+     "optcount": 1,
+     "helpcontext": 2261608
+    },
+    {
+     "name": "ChangePassword",
+     "memid": 4,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "OldPassword",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "NewPassword",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 2261601
+    },
+    {
+     "name": "Groups",
+     "memid": 5,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Groups",
+     "params": [
+      {
+       "name": "ppvObject",
+       "type": "Groups",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 2261666
+    }
+   ]
+  },
+  {
+   "name": "Catalog",
+   "kind": "coclass",
+   "guid": "{00000602-0000-0010-8000-00AA006D2EA4}",
+   "flags": [
+    "cancreate"
+   ],
+   "helpcontext": 2264153,
+   "implements": [
+    {
+     "name": "_Catalog",
+     "default": true,
+     "source": false
+    }
+   ]
+  }
+ ]
+}

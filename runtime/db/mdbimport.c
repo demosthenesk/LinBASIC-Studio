@@ -303,7 +303,9 @@ static int import_schema(cat *c, jtable *t, jprops *props, sqlite3 *s, char *err
             sqlite3_bind_text(st, 9, dv, -1, free);
             sqlite3_bind_text(st, 10, fr, -1, free);
             sqlite3_bind_text(st, 11, ft, -1, free);
-            if (k->type == JT_NUMERIC) sqlite3_bind_int(st, 12, k->misc & 0xFFFF); else sqlite3_bind_null(st, 12);
+            if (k->type == JT_NUMERIC) sqlite3_bind_int(st, 12, k->misc & 0xFFFF);
+            else if ((k->type == JT_TEXT || k->type == JT_MEMO) && (k->xflags & 1)) sqlite3_bind_int(st, 12, 0x10000);   /* compressed */
+            else sqlite3_bind_null(st, 12);
             sqlite3_step(st);
             sqlite3_reset(st);
         }

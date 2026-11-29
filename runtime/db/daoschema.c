@@ -886,7 +886,8 @@ static int meta_insert_field(ddb *d, const char *table, dfld *f, int ord)
     sqlite3_stmt *st = prep(d, "INSERT INTO MSysLB_Fields (tbl, name, ord, type, size, attrs, required, allowzero, defval, vrule, vtext, misc) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)");
     if (!st) return dao_raise_sqlite(d, sqlite3_errcode(d->db), "DAO.Fields");
     int attrs = f->attrs;
-    if (f->type == dbText || f->type == dbMemo || f->type == dbBinary || f->type == dbLongBinary) attrs = (attrs & ~dbFixedField) | dbVariableField;
+    if ((f->type == dbText || f->type == dbBinary) && (attrs & dbFixedField)) attrs &= ~dbVariableField;   /* fixed width (ADOX adWChar) */
+    else if (f->type == dbText || f->type == dbMemo || f->type == dbBinary || f->type == dbLongBinary) attrs = (attrs & ~dbFixedField) | dbVariableField;
     else attrs = (attrs & ~dbVariableField) | dbFixedField;
     attrs &= ~dbUpdatableField;
     sqlite3_bind_text(st, 1, table, -1, SQLITE_STATIC);
@@ -1000,6 +1001,15 @@ int schema_drop_table(ddb *d, const char *name)
         sqlite3_finalize(st);
         return rc == SQLITE_DONE ? 0 : dao_raise_sqlite(d, rc, "DAO.TableDefs");
     }
+    {   /* Jet keeps a table a relationship uses (3303: d_adox) */
+        sqlite3_stmt *rq = prep(d, "SELECT 1 FROM MSysLB_Relations WHERE tbl = ?1 OR ftbl = ?1");
+        int used = 0;
+        if (rq) { sqlite3_bind_text(rq, 1, real, -1, SQLITE_STATIC); used = sqlite3_step(rq) == SQLITE_ROW; sqlite3_finalize(rq); }
+        if (used) {
+            dao_raise(3303, "DAO.TableDefs", "Cannot delete this index or table.  It is either the current index or is used in a relationship.");
+            return 3303;
+        }
+    }
     int r = begin(d);
     if (r) return r;
     jbuf s = { 0 };
@@ -1011,6 +1021,90 @@ int schema_drop_table(ddb *d, const char *name)
     jb_s(&s, " OR ftbl = "); jb_qstr(&s, real, -1); jb_s(&s, ";");
     r = dao_exec(d, s.p);
     jb_free(&s);
+    if (!r) r = regen_triggers(d);
+    return end(d, r);
+}
+
+/* the name of a field of a table changed (Field.Name of DAO, Column.Name of ADOX): its column, its meta data, the
+ * indexes and the relationships that name it, its properties */
+static char *rename_in_list(const char *list, const char *old, const char *nw, int sides)
+{
+    /* sides 1: "+a;-b" (an index), 2: "pk=fk;..." left side, 3: right side */
+    jbuf o = { 0 };
+    char *cp = strdup(list ? list : ""), *save = 0;
+    int first = 1;
+    for (char *p = strtok_r(cp, ";", &save); p; p = strtok_r(0, ";", &save)) {
+        if (!first) jb_s(&o, ";");
+        first = 0;
+        if (sides == 1) {
+            const char *n = (*p == '+' || *p == '-') ? p + 1 : p;
+            if (n != p) jb_put(&o, p, 1);
+            jb_s(&o, !strcasecmp(n, old) ? nw : n);
+        } else {
+            char *eq = strchr(p, '=');
+            if (eq) *eq = 0;
+            const char *a = p, *b = eq ? eq + 1 : p;
+            jb_s(&o, sides == 2 && !strcasecmp(a, old) ? nw : a);
+            if (eq) { jb_s(&o, "="); jb_s(&o, sides == 3 && !strcasecmp(b, old) ? nw : b); }
+        }
+    }
+    free(cp);
+    return o.p ? o.p : strdup("");
+}
+int schema_rename_field(ddb *d, const char *table, const char *old, const char *nw)
+{
+    char real[256];
+    if (schema_has_table(d, table, real, sizeof real) != 1) { dao_raise(3265, "DAO.Fields", "Item not found in this collection."); return 3265; }
+    int r = begin(d);
+    if (r) return r;
+    r = schema_drop_triggers(d);                /* (made again below with the new name) */
+    if (r) return end(d, r);
+    jbuf s = { 0 };
+    jb_s(&s, "ALTER TABLE "); jb_qid(&s, real, -1); jb_s(&s, " RENAME COLUMN "); jb_qid(&s, old, -1);
+    jb_s(&s, " TO "); jb_qid(&s, nw, -1); jb_s(&s, ";");
+    jb_s(&s, "UPDATE MSysLB_Fields SET name = "); jb_qstr(&s, nw, -1); jb_s(&s, " WHERE tbl = "); jb_qstr(&s, real, -1);
+    jb_s(&s, " AND name = "); jb_qstr(&s, old, -1); jb_s(&s, ";");
+    r = dao_exec(d, s.p);
+    jb_free(&s);
+    sqlite3_stmt *st = r ? 0 : prep(d, "SELECT rowid, fields FROM MSysLB_Indexes WHERE tbl = ?1");
+    if (st) {
+        sqlite3_bind_text(st, 1, real, -1, SQLITE_STATIC);
+        jbuf u = { 0 };
+        while (sqlite3_step(st) == SQLITE_ROW) {
+            char *nl = rename_in_list(col_text(st, 1), old, nw, 1);
+            jb_s(&u, "UPDATE MSysLB_Indexes SET fields = "); jb_qstr(&u, nl, -1);
+            jb_f(&u, " WHERE rowid = %lld;", (long long)sqlite3_column_int64(st, 0));
+            free(nl);
+        }
+        sqlite3_finalize(st);
+        st = prep(d, "SELECT rowid, fields, tbl = ?1 COLLATE NOCASE, ftbl = ?1 COLLATE NOCASE FROM MSysLB_Relations WHERE tbl = ?1 OR ftbl = ?1");
+        if (st) {
+            sqlite3_bind_text(st, 1, real, -1, SQLITE_STATIC);
+            while (sqlite3_step(st) == SQLITE_ROW) {
+                char *nl = strdup(col_text(st, 1));
+                if (sqlite3_column_int(st, 2)) { char *x = rename_in_list(nl, old, nw, 2); free(nl); nl = x; }
+                if (sqlite3_column_int(st, 3)) { char *x = rename_in_list(nl, old, nw, 3); free(nl); nl = x; }
+                jb_s(&u, "UPDATE MSysLB_Relations SET fields = "); jb_qstr(&u, nl, -1);
+                jb_f(&u, " WHERE rowid = %lld;", (long long)sqlite3_column_int64(st, 0));
+                free(nl);
+            }
+            sqlite3_finalize(st);
+        }
+        if (u.p) r = dao_exec(d, u.p);
+        jb_free(&u);
+    }
+    if (!r) {
+        sqlite3_stmt *pt = prep(d, "SELECT 1 FROM sqlite_master WHERE name = 'MSysLB_Properties'");
+        int has = pt && sqlite3_step(pt) == SQLITE_ROW;
+        if (pt) sqlite3_finalize(pt);
+        if (has) {
+            jbuf p = { 0 };
+            jb_s(&p, "UPDATE MSysLB_Properties SET sub = "); jb_qstr(&p, nw, -1); jb_s(&p, " WHERE kind = 'F' AND obj = ");
+            jb_qstr(&p, real, -1); jb_s(&p, " AND sub = "); jb_qstr(&p, old, -1);
+            r = dao_exec(d, p.p);
+            jb_free(&p);
+        }
+    }
     if (!r) r = regen_triggers(d);
     return end(d, r);
 }
@@ -1682,6 +1776,15 @@ char *jet_pretty_sql(const char *sql)
             s = semi + 1;
             while (*s && isspace((unsigned char)*s)) s++;
             start = s;
+        }
+    }
+    if (!strncasecmp(s, "delete", 6) && isspace((unsigned char)s[6])) {   /* DELETE FROM t: Jet shows DELETE * (d_adox) */
+        const char *w = s + 6;
+        while (isspace((unsigned char)*w)) w++;
+        if (!strncasecmp(w, "from", 4) && !isalnum((unsigned char)w[4]) && w[4] != '_') {
+            jb_put(&b, s, 6);
+            jb_s(&b, " *");
+            s = w - 1;                          /* the space before FROM: the loop breaks the line there */
         }
     }
     for (const char *p = s; *p; p++) {
