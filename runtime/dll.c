@@ -1020,32 +1020,104 @@ static __attribute__((unused)) vb_i64 real_int(vb_i64 v)
     return v;
 }
 #if defined(__i386__)
-/* Declare is __stdcall: the procedure takes its arguments off the stack, so it is called with
- * exactly as many 32-bit words as it expects (a ByVal Double is two) */
 typedef unsigned W;
-static vb_i64 call_std(void *fn, W *w, int n)
+#define W1 W
+#define W2 W, W
+#define W4 W2, W2
+#define W8 W4, W4
+#define A(i) w[i]
+/* the same call for a result in EDX:EAX (RT vb_i64) and in ST0 (RT double: Double, Single, Date) */
+#define CALL_STD(NAME, RT)                                                                                  \
+static RT NAME(void *fn, W *w, int n)                                                                       \
+{                                                                                                           \
+    switch (n) {                                                                                            \
+    case 0: return ((RT (__stdcall *)(void))fn)();                                                          \
+    case 1: return ((RT (__stdcall *)(W1))fn)(A(0));                                                        \
+    case 2: return ((RT (__stdcall *)(W2))fn)(A(0), A(1));                                                  \
+    case 3: return ((RT (__stdcall *)(W2, W1))fn)(A(0), A(1), A(2));                                        \
+    case 4: return ((RT (__stdcall *)(W4))fn)(A(0), A(1), A(2), A(3));                                      \
+    case 5: return ((RT (__stdcall *)(W4, W1))fn)(A(0), A(1), A(2), A(3), A(4));                            \
+    case 6: return ((RT (__stdcall *)(W4, W2))fn)(A(0), A(1), A(2), A(3), A(4), A(5));                      \
+    case 7: return ((RT (__stdcall *)(W4, W2, W1))fn)(A(0), A(1), A(2), A(3), A(4), A(5), A(6));            \
+    case 8: return ((RT (__stdcall *)(W8))fn)(A(0), A(1), A(2), A(3), A(4), A(5), A(6), A(7));              \
+    case 9: return ((RT (__stdcall *)(W8, W1))fn)(A(0), A(1), A(2), A(3), A(4), A(5), A(6), A(7), A(8));    \
+    case 10: return ((RT (__stdcall *)(W8, W2))fn)(A(0), A(1), A(2), A(3), A(4), A(5), A(6), A(7), A(8), A(9)); \
+    case 11: return ((RT (__stdcall *)(W8, W2, W1))fn)(A(0), A(1), A(2), A(3), A(4), A(5), A(6), A(7), A(8), A(9), A(10)); \
+    case 12: return ((RT (__stdcall *)(W8, W4))fn)(A(0), A(1), A(2), A(3), A(4), A(5), A(6), A(7), A(8), A(9), A(10), A(11)); \
+    case 13: return ((RT (__stdcall *)(W8, W4, W1))fn)(A(0), A(1), A(2), A(3), A(4), A(5), A(6), A(7), A(8), A(9), A(10), A(11), A(12)); \
+    case 14: return ((RT (__stdcall *)(W8, W4, W2))fn)(A(0), A(1), A(2), A(3), A(4), A(5), A(6), A(7), A(8), A(9), A(10), A(11), A(12), A(13)); \
+    case 15: return ((RT (__stdcall *)(W8, W4, W2, W1))fn)(A(0), A(1), A(2), A(3), A(4), A(5), A(6), A(7), A(8), A(9), A(10), A(11), A(12), A(13), A(14)); \
+    }                                                                                                       \
+    vb_raise(450);                                                                                          \
+    return 0;                                                                                               \
+}                                                                                                           \
+/* Declare ... CDecl Lib: the caller takes the arguments off the stack, so the words the procedure has not  \
+ * do no harm */                                                                                            \
+static RT NAME##_c(void *fn, W *w)                                                                          \
+{                                                                                                           \
+    return ((RT (__cdecl *)(W8, W8))fn)(A(0), A(1), A(2), A(3), A(4), A(5), A(6), A(7), A(8), A(9), A(10), \
+                                         A(11), A(12), A(13), A(14), A(15));                                \
+}
+/* Declare is __stdcall: the procedure takes its arguments off the stack, so it is called with
+ * exactly as many 32-bit words as it expects (a ByVal Double or Currency is two, a ByVal Single one) */
+CALL_STD(call_std, vb_i64)
+CALL_STD(call_std_d, double)
+#undef A
+#endif
+#endif
+
+#if !defined(__i386__)
+/* x86-64: the integers (and pointers) and the floating-point numbers go in different registers. Windows gives the
+ * first four arguments a register each by their place (RCX or XMM0, RDX or XMM1 ...), the rest go on the stack;
+ * Linux (System V) gives the integers RDI, RSI, RDX, RCX, R8, R9 in their order and the numbers XMM0-XMM7 in theirs.
+ * A Single goes as the low 32 bits of its XMM register; a result is in RAX, or in XMM0 (rk 1 double, 2 float). */
+typedef vb_i64 Q; typedef double D;
+#define Q2 Q, Q
+#define Q4 Q2, Q2
+#define Q8 Q4, Q4
+#define D4 D, D, D, D
+#if defined(_WIN32)
+#define TY_0 Q
+#define TY_1 D
+#define AV_0(k) q[k]
+#define AV_1(k) dd[k]
+#define SQ s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8], s[9], s[10], s[11]
+#define WCASE(a, b, c, e)                                                                                   \
+    case a | b << 1 | c << 2 | e << 3:                                                                      \
+        if (rk) { *dres = ((D (*)(TY_##a, TY_##b, TY_##c, TY_##e, Q8, Q4))fn)(AV_##a(0), AV_##b(1), AV_##c(2), AV_##e(3), SQ); return 0; } \
+        return ((Q (*)(TY_##a, TY_##b, TY_##c, TY_##e, Q8, Q4))fn)(AV_##a(0), AV_##b(1), AV_##c(2), AV_##e(3), SQ);
+static vb_i64 call64(void *fn, int n, const int *isd, const Q *q, const D *dd, int rk, double *dres)
 {
-#define F(...) ((vb_i64 (__stdcall *)(__VA_ARGS__))fn)
-    switch (n) {
-    case 0: return F(void)();
-    case 1: return F(W)(w[0]);
-    case 2: return F(W, W)(w[0], w[1]);
-    case 3: return F(W, W, W)(w[0], w[1], w[2]);
-    case 4: return F(W, W, W, W)(w[0], w[1], w[2], w[3]);
-    case 5: return F(W, W, W, W, W)(w[0], w[1], w[2], w[3], w[4]);
-    case 6: return F(W, W, W, W, W, W)(w[0], w[1], w[2], w[3], w[4], w[5]);
-    case 7: return F(W, W, W, W, W, W, W)(w[0], w[1], w[2], w[3], w[4], w[5], w[6]);
-    case 8: return F(W, W, W, W, W, W, W, W)(w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7]);
-    case 9: return F(W, W, W, W, W, W, W, W, W)(w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8]);
-    case 10: return F(W, W, W, W, W, W, W, W, W, W)(w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9]);
-    case 11: return F(W, W, W, W, W, W, W, W, W, W, W)(w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9], w[10]);
-    case 12: return F(W, W, W, W, W, W, W, W, W, W, W, W)(w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9], w[10], w[11]);
-    case 13: return F(W, W, W, W, W, W, W, W, W, W, W, W, W)(w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9], w[10], w[11], w[12]);
-    case 14: return F(W, W, W, W, W, W, W, W, W, W, W, W, W, W)(w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9], w[10], w[11], w[12], w[13]);
+    int mask = 0;
+    Q s[12];
+    for (int k = 0; k < 4; k++) if (k < n && isd[k]) mask |= 1 << k;
+    for (int k = 4; k < 16; k++) {
+        if (k < n && isd[k]) { union { D d; Q q; } c; c.d = dd[k]; s[k - 4] = c.q; }
+        else s[k - 4] = k < n ? q[k] : 0;
     }
-#undef F
-    vb_raise(450);
+    switch (mask) {
+    WCASE(0, 0, 0, 0) WCASE(1, 0, 0, 0) WCASE(0, 1, 0, 0) WCASE(1, 1, 0, 0)
+    WCASE(0, 0, 1, 0) WCASE(1, 0, 1, 0) WCASE(0, 1, 1, 0) WCASE(1, 1, 1, 0)
+    WCASE(0, 0, 0, 1) WCASE(1, 0, 0, 1) WCASE(0, 1, 0, 1) WCASE(1, 1, 0, 1)
+    WCASE(0, 0, 1, 1) WCASE(1, 0, 1, 1) WCASE(0, 1, 1, 1) WCASE(1, 1, 1, 1)
+    }
     return 0;
+}
+#else
+static vb_i64 call64(void *fn, int n, const int *isd, const Q *q, const D *dd, int rk, double *dres)
+{
+    Q iv[16] = { 0 }; D dv[8] = { 0 };
+    int ni = 0, nd = 0;
+    for (int k = 0; k < n; k++) {
+        if (isd[k] && nd < 8) dv[nd++] = dd[k];
+        else if (isd[k]) { union { D d; Q q; } c; c.d = dd[k]; if (ni < 16) iv[ni++] = c.q; }   /* (a ninth: on the stack) */
+        else if (ni < 16) iv[ni++] = q[k];
+    }
+#define IV6 iv[0], iv[1], iv[2], iv[3], iv[4], iv[5]
+#define DV8 dv[0], dv[1], dv[2], dv[3], dv[4], dv[5], dv[6], dv[7]
+#define IVS iv[6], iv[7], iv[8], iv[9], iv[10], iv[11], iv[12], iv[13], iv[14], iv[15]
+    if (rk) { *dres = ((D (*)(Q4, Q2, D4, D4, Q8, Q2))fn)(IV6, DV8, IVS); return 0; }
+    return ((Q (*)(Q4, Q2, D4, D4, Q8, Q2))fn)(IV6, DV8, IVS);
 }
 #endif
 #endif
@@ -1404,11 +1476,17 @@ static void var_get(mvar *m)
     bstr_free(m->bstr);
 }
 
-static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok)
+static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk, double *dres)
 {
     *ok = 0;
+    if (dres) *dres = 0;
     if (vb_errpend || !resolve(d)) return 0;
     if (argc > 16) { vb_raise(450); return 0; }
+    if (d->state != 2)                          /* the procedures of the runtime take a Single as a Double, a Currency */
+        for (int i = 0; i < argc; i++) {        /* as its 64-bit number */
+            if (argv[i].kind == VBD_SNG) argv[i].kind = VBD_DBL;
+            else if (argv[i].kind == VBD_CUR) argv[i].kind = VBD_INT;
+        }
     for (int i = 0; i < argc; i++)            /* a Variant ByVal to As Any: VB6 pushes its 16 bytes */
         if (argv[i].kind == VBD_BADCC) { vb_raise(49); return 0; }
     marg mbuf[16];
@@ -1470,25 +1548,36 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok)
 #ifdef _WIN32
         if (bstr_intercept(d->entry, &x)) { r = 0; goto bstr_done; }
 #if defined(__i386__)
-        unsigned w[16]; int nw = 0;
+        unsigned w[16] = { 0 }; int nw = 0;
         for (int i = 0; i < argc && nw < 15; i++) {
-            if (argv[i].kind == VBD_DBL) { union { double d; unsigned u[2]; } c; c.d = argv[i].d; w[nw++] = c.u[0]; w[nw++] = c.u[1]; }
-            else w[nw++] = argv[i].kind == VBD_PTR ? (unsigned)(uintptr_t)argv[i].p : argv[i].kind == VBD_STR ? (unsigned)(uintptr_t)ansi[i]
+            int k = argv[i].kind;
+            if (k == VBD_DBL || k == VBD_CUR) {  /* 8 bytes: two words */
+                union { double d; vb_i64 q; unsigned u[2]; } c;
+                if (k == VBD_DBL) c.d = argv[i].d; else c.q = argv[i].i;
+                w[nw++] = c.u[0]; w[nw++] = c.u[1];
+            } else if (k == VBD_SNG) { union { float f; unsigned u; } c; c.f = (float)argv[i].d; w[nw++] = c.u; }
+            else w[nw++] = k == VBD_PTR ? (unsigned)(uintptr_t)argv[i].p : k == VBD_STR ? (unsigned)(uintptr_t)ansi[i]
                          : (unsigned)argv[i].i;
         }
-        r = (vb_i32)call_std(d->fn, w, nw);
+        if (rk) *dres = d->cconv ? call_std_d_c(d->fn, w) : call_std_d(d->fn, w, nw);
+        else r = d->cconv ? call_std_c(d->fn, w) : call_std(d->fn, w, nw);
         LASTERR();
         goto copied;
 #else
         for (int i = 0; i < argc; i++) if (argv[i].kind == VBD_INT) argv[i].i = real_int(argv[i].i);
 #endif
 #endif
-        vb_i64 v[8] = { 0 };
-        for (int i = 0; i < argc && i < 8; i++)
-            v[i] = argv[i].kind == VBD_PTR ? (vb_i64)(intptr_t)argv[i].p : argv[i].kind == VBD_STR ? (vb_i64)(intptr_t)ansi[i]
-                 : argv[i].kind == VBD_DBL ? (vb_i64)argv[i].d : argv[i].i;
-        r = ((vb_i64 (*)(vb_i64, vb_i64, vb_i64, vb_i64, vb_i64, vb_i64, vb_i64, vb_i64))d->fn)
-            (v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
+        vb_i64 q[16] = { 0 }; double dd[16] = { 0 }; int isd[16] = { 0 };
+        for (int i = 0; i < argc; i++) {
+            int k = argv[i].kind;
+            if (k == VBD_DBL) { isd[i] = 1; dd[i] = argv[i].d; }
+            else if (k == VBD_SNG) {             /* the float in the low 32 bits of its register */
+                union { double d; float f[2]; } c; c.d = 0; c.f[0] = (float)argv[i].d; isd[i] = 1; dd[i] = c.d;
+            }
+            else q[i] = k == VBD_PTR ? (vb_i64)(intptr_t)argv[i].p : k == VBD_STR ? (vb_i64)(intptr_t)ansi[i] : argv[i].i;
+        }
+        r = call64(d->fn, argc, isd, q, dd, rk, dres);
+        if (rk == 2 && dres) { union { double d; float f[2]; } c; c.d = *dres; *dres = c.f[0]; }   /* a float in XMM0 */
         LASTERR();
     }
 #undef LASTERR
@@ -1525,14 +1614,22 @@ copied:
     return r;
 }
 
-vb_i64 vb_dllcall(vb_declare *d, vb_i32 argc, vb_dllarg *argv) { int ok; return call(d, argc, argv, &ok); }
-double vb_dllcall_d(vb_declare *d, vb_i32 argc, vb_dllarg *argv) { int ok; return (double)call(d, argc, argv, &ok); }
+vb_i64 vb_dllcall(vb_declare *d, vb_i32 argc, vb_dllarg *argv) { int ok; return call(d, argc, argv, &ok, 0, 0); }
+/* As Double / Date, As Single: the result in ST0 (x86) or XMM0 (x86-64); a procedure of the runtime gives a number */
+static double call_d(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int rk)
+{
+    int ok; double x;
+    vb_i64 r = call(d, argc, argv, &ok, d->state == 2 ? rk : 0, &x);
+    return ok && d->state == 2 ? x : (double)r;
+}
+double vb_dllcall_d(vb_declare *d, vb_i32 argc, vb_dllarg *argv) { return call_d(d, argc, argv, 1); }
+double vb_dllcall_f(vb_declare *d, vb_i32 argc, vb_dllarg *argv) { return call_d(d, argc, argv, 2); }
 /* As String: the procedure returns a BSTR of ANSI bytes; VB6 makes them a String and frees the BSTR.
  * (A shared object of Linux returns a C string, which stays its own.) */
 vbs vb_dllcall_s(vb_declare *d, vb_i32 argc, vb_dllarg *argv)
 {
     int ok;
-    vb_i64 r = call(d, argc, argv, &ok);
+    vb_i64 r = call(d, argc, argv, &ok, 0, 0);
     vbs z = { 0, 0, 0 };
     if (!ok || !r) return z;
     vb_lastdllerr = 0;                          /* (VB6: making the String of the result leaves 0) */

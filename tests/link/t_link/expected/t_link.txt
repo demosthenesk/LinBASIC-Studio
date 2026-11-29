@@ -1,0 +1,14 @@
+add 5
+muld 3.375
+halff 2.5
+curadd 3.7345
+mix 16.25
+strlen 5
+upper ABC DEF
+swap 2 1
+format 4 [<42>]
+many 220
+calls 9
+subc 7
+divc .25
+triple 42

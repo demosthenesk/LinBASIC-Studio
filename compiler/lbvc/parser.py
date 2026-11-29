@@ -351,13 +351,14 @@ class Parser:
         return N('type', line, scope=scope, name=name, fields=fields)
 
     def declare_stmt(self, scope):
-        """Declare Sub|Function Name Lib "lib" [Alias "entry"] [(params)] [As type]"""
+        """Declare Sub|Function Name [CDecl] Lib "lib" [Alias "entry"] [(params)] [As type]"""
         line = self.next().line
         k = self.next()
         if not k.is_kw('SUB', 'FUNCTION'):
             self.err("expected: Sub or Function", k)
         kind = k.value.lower()
         name, suffix = self.ident("procedure name")
+        cdecl = bool(self.accept_word('CDECL'))  # VB6 takes it; LinBASIC Studio calls the procedure as cdecl
         if not self.accept_kw('LIB'):
             self.err("expected: Lib")
         lt = self.next()
@@ -382,7 +383,7 @@ class Parser:
             self.err("Sub procedures do not return a value")
         self.end_stmt()
         return N('proc', line, pkind=kind, name=name, suffix=suffix, scope=scope, static=False, params=params,
-                 rtype=rtype, body=[], lib=lt.value, alias=alias or name)
+                 rtype=rtype, body=[], lib=lt.value, alias=alias or name, cdecl=cdecl)
 
     def attribute_stmt(self):
         """Attribute X.VB_UserMemId = 0 (inside a procedure of a class)"""

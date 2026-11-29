@@ -756,6 +756,47 @@ Strings, Variants and Types are passed as in VB6 (measured on VB6 SP6):
   `Err.Clear` and a missing DLL also leave 0. On Linux, the procedures of the runtime give the Windows
   error codes (2, 3, 5, 80, 183, 203 ...).
 
+### Your own C and assembler code
+
+Code of your own in C or assembler can be called with `Declare`, in two ways:
+
+* **A DLL** (Windows) or a shared object `.so` (Linux), as in VB6: `Lib "mycode.dll"`.
+* **An object file linked into the program** (an extension of LinBASIC Studio): `Lib` names the object
+  file, and File → Make links it into the program, so nothing is given with the program.
+  * Windows: `.obj` or `.lib` in Microsoft's COFF format, for example from Pelles C, POASM, MASM, Visual C++,
+    mingw-w64, or NASM (`-f win32` / `-f win64`)
+  * Linux: `.o` or `.a` (ELF, x86-64), for example from gcc or NASM (`-f elf64`)
+
+  The path is relative to the folder of the project. A project for several systems keeps one file of
+  each kind: `Lib "mycode.obj"` uses `mycode.o` for a Linux program. If the folders `win32\`, `win64\` or
+  `linux/` are next to the file, the file of the target in them is used first.
+
+```vb
+Private Declare Function AddS Lib "mycode.obj" (ByVal a As Long, ByVal b As Long) As Long
+Private Declare Function AddC CDecl Lib "mycode.obj" (ByVal a As Long, ByVal b As Long) As Long
+```
+
+**Calling conventions.** `Declare` calls a procedure as `__stdcall`, as VB6 does. `CDecl` before `Lib`
+calls a C (`__cdecl`) procedure, in a DLL or in an object file. VB6 accepts the word, but calls the
+procedure as `__stdcall` anyway, which unbalances the stack. On 64-bit Windows and on Linux there is
+only one calling convention, so `CDecl` changes nothing there.
+
+**The names in an object file.** LinBASIC Studio finds the name the compiler gave the procedure. For
+32-bit Windows that is `_AddS@8` for a `__stdcall` procedure (the bytes of its arguments) and `_AddC`
+for a C one. An `Alias` with `@` is used as it is (`Alias "_AddS@8"`). On 64-bit Windows and on Linux
+the name is not decorated.
+
+**Arguments and results** are passed as VB6 passes them to a DLL: `ByVal Long`, `Integer`, `Byte`,
+`Single`, `Double`, `Currency` (8 bytes, the number × 10000) and `Date`; strings as ANSI (`ByVal String`
+is a `char *` that the procedure may change); `ByRef` as pointers; `Type`s in VB6's layout. Results can
+be `Long`, `Integer`, `Byte`, `Boolean`, `Single`, `Double`, `Currency` and `Date`. A result `As String`
+is a BSTR of ANSI bytes on Windows, as VB6 expects (`SysAllocStringByteLen`), and a C string on Linux.
+
+An object file can use the C library of Windows (`msvcrt`: `sprintf`, `strlen` …) and the DLLs of
+Windows. It cannot use the C library of another compiler: Pelles C's own `crt.lib` is not linked in.
+Give such code as a DLL instead. An import library (`.lib` of a DLL) is not linked either: give the DLL
+itself to `Declare`.
+
 ## COM and OLE
 
 A VB6 program can use the COM objects and ActiveX controls that are installed on the computer, as in

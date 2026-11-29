@@ -1,0 +1,4 @@
+Type=Exe
+Module=ModLink; ModLink.bas
+Startup="Sub Main"
+Name="LinkTest"

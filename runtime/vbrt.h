@@ -399,7 +399,7 @@ extern void (*vb_comhost_started_hook)(int fd); /* the host started: its pipe */
    reference: i Integer, l Long, f Single, d Double, c Currency, t Date, s String (BSTR), o object, b Boolean,
    v Variant, y Byte, a array (SAFEARRAY*); ret: the letter of the [out, retval] parameter, 0 if none */
 #if defined(_WIN32) && !defined(_WIN64)
-#define VB_STDCALL __stdcall
+#define VB_STDCALL __attribute__((__stdcall__))   /* (tcc has no __stdcall without the headers of Windows) */
 #else
 #define VB_STDCALL
 #endif
@@ -813,10 +813,26 @@ void vb_doevents(void);
  * 32-bit handles into a map of real addresses, so they fit in a Long like in VB6. */
 enum { VBD_INT = 1, VBD_DBL, VBD_PTR, VBD_STR, VBD_UDT,     /* a value, a double, ByRef pointer, ByVal String,
                                                                a Type (p: the value, s: its vb_udt) */
-       VBD_SREF, VBD_VAR, VBD_BADCC, VBD_OREF };   /* VBD_OREF: an object variable ByRef to As Any (p: vbobj *) */                      /* ByRef String (s: the variable), ByRef Variant (p),
+       VBD_SREF, VBD_VAR, VBD_BADCC, VBD_OREF,
+       VBD_SNG, VBD_CUR };                          /* a ByVal Single (d), a ByVal Currency (i: 8 bytes) */   /* VBD_OREF: an object variable ByRef to As Any (p: vbobj *) */                      /* ByRef String (s: the variable), ByRef Variant (p),
                                                                a Variant ByVal to As Any (error 49) */
 typedef struct vb_dllarg { vb_i32 kind; vb_i64 i; double d; void *p; vbs *s; } vb_dllarg;
-typedef struct vb_declare { const char *lib, *entry; void *fn; vb_i32 state; } vb_declare;
+/* cconv 1: Declare ... CDecl Lib (the caller takes the arguments off the stack: x86); fn and state 2 set by the
+ * compiler for a procedure of an object file linked into the program (Lib "x.obj" / "x.o") */
+typedef struct vb_declare { const char *lib, *entry; void *fn; vb_i32 state; vb_i32 cconv; } vb_declare;
+/* the name of a procedure of an object file (__asm__ of lbvc): a C name of x86 Windows is _Name for gcc (mingw-w64),
+ * Name for tcc; a __stdcall one _Name@bytes for both; elsewhere the name itself */
+#if defined(_WIN32) && defined(__i386__)
+#  if defined(__TINYC__)
+#    define LBX_CDECL ""
+#  else
+#    define LBX_CDECL "_"
+#  endif
+#  define LBX_STDCALL(name, bytes) "_" name "@" bytes
+#else
+#  define LBX_CDECL ""
+#  define LBX_STDCALL(name, bytes) name
+#endif
 typedef vb_i64 (*vb_apiext)(vb_i32 argc, vb_dllarg *argv);
 extern VB_IMPORT vb_apiext (*vb_api_hook)(const char *lib, const char *name);   /* more Windows procedures (user32 of the forms runtime) */
 void *vb_dllarg_ptr(vb_dllarg *a, vb_i32 size);           /* the address an argument stands for */
@@ -824,7 +840,8 @@ char *vb_dllarg_str(vb_dllarg *a);
 void vb_udt_lset(void *d, const vb_udt *du, const void *s, const vb_udt *su);   /* LSet a = b (Types) */
 void vb_slset(vbs *dst, vbs src, vb_i32 right);                              /* LSet / RSet s = v */                         /* the ANSI text of a String argument (or address) */
 vb_i64 vb_dllcall(vb_declare *d, vb_i32 argc, vb_dllarg *argv);
-double vb_dllcall_d(vb_declare *d, vb_i32 argc, vb_dllarg *argv);
+double vb_dllcall_d(vb_declare *d, vb_i32 argc, vb_dllarg *argv);   /* As Double, As Date */
+double vb_dllcall_f(vb_declare *d, vb_i32 argc, vb_dllarg *argv);   /* As Single */
 vbs vb_dllcall_s(vb_declare *d, vb_i32 argc, vb_dllarg *argv);   /* As String: the BSTR (ANSI) as a String */
 extern VB_IMPORT vb_i32 vb_lastdllerr;                     /* Err.LastDllError */
 vb_i32 vb_varptr_elem(const void *p, vb_i32 size, const vbarr *a);   /* VarPtr(a(0)): the rest too */

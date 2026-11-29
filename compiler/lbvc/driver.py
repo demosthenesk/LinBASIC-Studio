@@ -1,6 +1,6 @@
 # LinBASIC Studio - lbvc driver: VB6 project -> C -> native executable
 # Copyright (C) 2026 Demosthenes Koptsis. GPL-3.0-or-later.
-import argparse, os, shutil, subprocess, sys, tempfile
+import argparse, os, re, shutil, subprocess, sys, tempfile
 
 from .lexer import VBError
 from .parser import parse_module
@@ -431,6 +431,11 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
                'companyname': pr.get('VersionCompanyName', ''), 'filedescription': pr.get('VersionFileDescription', ''),
                'legalcopyright': pr.get('VersionLegalCopyright', ''), 'legaltrademarks': pr.get('VersionLegalTrademarks', ''),
                'productname': pr.get('VersionProductName', ''), 'helpfile': pr.get('HelpFile', '')}
+        vbp = os.path.abspath(pr.path) if getattr(pr, 'path', None) else os.path.abspath(inputs[0])
+        real = os.environ.get('LBVC_PROJECT_VBP')  # a run of the IDE compiles a copy: the project's own folder
+        if real and os.path.basename(real).lower() == os.path.basename(vbp).lower():
+            vbp = real
+        app['dir'] = os.path.dirname(os.path.abspath(vbp))   # (Declare ... Lib "x.obj": relative to it)
         startup = pr.startup or 'Sub Main'
         if order_set is None:
             order = project_order(pr)
@@ -686,6 +691,76 @@ def uses_forms(csrc):
     return '/* lbvc:forms */' in csrc or any('/* lbvc:forms */' in u for _, u in getattr(csrc, 'units', ()))
 
 
+STATIC_SWAP = {'.obj': '.o', '.o': '.obj', '.lib': '.a', '.a': '.lib'}
+
+
+def static_objects(csrc, target, td, tcc=False):
+    """the object files of Declare ... Lib "x.obj" (the lbvc:link lines of the C), as the linker of the target takes
+    them: Linux an ELF object or archive (x.o, x.a); Windows a COFF object or library (x.obj, x.lib: Pelles C, POASM,
+    MASM, MSVC, mingw-w64, NASM), which tcc gets made into ELF (coff.py). The other kind of the same name is used
+    when it is there (x.obj for Windows, x.o for Linux), so one project can carry both."""
+    from .coff import coff_to_elf, lib_members, is_coff, CoffError, I386, AMD64
+    paths = []
+    for t in [csrc] + [u for _, u in getattr(csrc, 'units', ())]:
+        for m in re.finditer(r'/\* lbvc:link (.*?) \*/', t):
+            if m.group(1) not in paths:
+                paths.append(m.group(1))
+    win = target in TARGETS
+    out = []
+    for p in paths:
+        base, ext = os.path.splitext(p)
+        alt = base + STATIC_SWAP.get(ext.lower(), ext)
+        want_win = ext.lower() in ('.obj', '.lib')
+        cands = [p, alt] if want_win == win else [alt, p]
+        sub = target if win else 'linux'          # win32\x.obj, win64\x.obj, linux/x.o next to it: first
+        cands = [os.path.join(os.path.dirname(c), sub, os.path.basename(c)) for c in cands] + cands
+        from .project.fsutil import ci_path
+        f = next((ci_path(c) for c in cands if os.path.isfile(ci_path(c))), None)
+        if f is None:
+            raise SystemExit(f"lbvc: {p}: the object file a Declare names is not found")
+        data = open(f, 'rb').read()
+        name = os.path.basename(f)
+        if not win:
+            if data[:4] == b'\x7fELF' or data.startswith(b'!<arch>\n') and not f.lower().endswith('.lib'):
+                if data[:4] == b'\x7fELF' and data[4] != 2:
+                    raise SystemExit(f"lbvc: {f}: a 32-bit object; a Linux program of LinBASIC Studio is 64-bit")
+                out.append(f)
+                continue
+            raise SystemExit(f"lbvc: {f}: an object file of Windows; for a Linux program put an ELF object "
+                             f"({os.path.splitext(name)[0]}.o or .a) next to it")
+        machine = I386 if target == 'win32' else AMD64
+        members = []
+        if is_coff(data):
+            members = [(name, data)]
+        elif data.startswith(b'!<arch>\n'):
+            try:
+                members = lib_members(data, f)
+            except CoffError as e:
+                raise SystemExit(f"lbvc: {e}")
+        elif data[:4] == b'\x7fELF' and tcc:
+            out.append(f)                     # an object of tcc itself (tcc -c)
+            continue
+        else:
+            raise SystemExit(f"lbvc: {f}: not an object file of Windows (COFF .obj or .lib)")
+        for mname, m in members:
+            mm = int.from_bytes(m[:2], 'little')
+            if mm != machine:
+                raise SystemExit(f"lbvc: {f}: an object of {'x64' if mm == AMD64 else 'x86'}, the program is {target}")
+        if not tcc:
+            out.append(f)                     # mingw-w64's ld reads them as they are
+            continue
+        for k, (mname, m) in enumerate(members):
+            try:
+                elf = coff_to_elf(m, f if len(members) == 1 else f"{f}({mname})")
+            except CoffError as e:
+                raise SystemExit(f"lbvc: {e}")
+            o = os.path.join(td, f"lbx{len(out)}_{k}.o")
+            with open(o, 'wb') as fh:
+                fh.write(elf)
+            out.append(o)
+    return out
+
+
 def uses_com(csrc):
     """objects of COM (CreateObject of a class the runtime has not, New Lib.Class, GetObject): on Linux through
     lbcomhost.exe in Wine (runtime/comhost.c, Phase 15.6)"""
@@ -743,7 +818,7 @@ def build_exe_windows_tcc(csrc, out, rt, target):
         if not os.path.exists(os.path.join(dlld, n + '.dll')):
             raise SystemExit(f"lbvc: {os.path.join(dlld, n + '.dll')} not found (runtime/build-dll-win.sh {target})")
     with tempfile.TemporaryDirectory() as td:
-        cfiles = write_units(csrc, td)
+        cfiles = write_units(csrc, td) + static_objects(csrc, target, td, tcc=True)
         cmd = [tcc, '-B' + tdir, '-DVB_DLL_IMPORT', '-w', '-I', rt] + cfiles + ['-L', dlld] + \
             [f'-l{n}' for n in libs] + (['-Wl,-subsystem=gui'] if forms else []) + ['-o', out]
         r = subprocess.run(cmd, capture_output=True, text=True, **NO_WINDOW)
@@ -800,11 +875,11 @@ def build_exe_windows(csrc, out, rt, target):
                     sys.stderr.write(r.stderr)
                     raise SystemExit("lbvc: C compiler failed (this is a bug in lbvc)")
                 objs.append(obj)
-            cmd = [mingw_cc(target, cxx=True)] + objs + [fl] + dblibs + [os.path.join(kit, 'libvbrt.a'), '-lwinmm', '-lws2_32', '-lwininet', '-L', qt,
+            cmd = [mingw_cc(target, cxx=True)] + objs + static_objects(csrc, target, td) + [fl] + dblibs + [os.path.join(kit, 'libvbrt.a'), '-lwinmm', '-lws2_32', '-lwininet', '-L', qt,
                    f'-lQt{qt_major(kit)}Widgets', f'-lQt{qt_major(kit)}Gui', f'-lQt{qt_major(kit)}Core',
                    '-mwindows', '-s', '-o', out]
         else:
-            cmd = [mingw_cc(target), '-O1', '-w', '-I', rt] + cfiles + dblibs + [os.path.join(kit, 'libvbrt.a'), '-lwinmm', '-lws2_32', '-lwininet', '-lm',
+            cmd = [mingw_cc(target), '-O1', '-w', '-I', rt] + cfiles + static_objects(csrc, target, td) + dblibs + [os.path.join(kit, 'libvbrt.a'), '-lwinmm', '-lws2_32', '-lwininet', '-lm',
                    '-static', '-s', '-o', out]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode != 0:
@@ -860,7 +935,7 @@ def build_exe(csrc, out, rt, cc=None, optimize=True, debug_build=False, target='
     if not tcc:
         ensure_runtime(rt)
     with tempfile.TemporaryDirectory() as td:
-        cfiles = write_units(csrc, td)
+        cfiles = write_units(csrc, td) + static_objects(csrc, target, td)
         libs = [os.path.join(rt, 'libvbrt.a'), '-lm', '-ldl']
         if uses_db(csrc):                          # DAO / ADO: SQLite and the database runtime
             dl = os.path.join(rt, 'libvbdb.a')

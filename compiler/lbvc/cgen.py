@@ -218,6 +218,14 @@ class CompInfo:
         self.name, self.reg, self.classes = name, reg, classes
 
 
+STATIC_EXTS = ('.obj', '.lib', '.o', '.a')
+
+
+def is_static_lib(lib):
+    """Declare ... Lib "x.obj" / "x.lib" (Windows) or "x.o" / "x.a" (Linux): an object file linked into the program"""
+    return lib.lower().endswith(STATIC_EXTS)
+
+
 class Compiler:
     def __init__(self, modules, project_name='Project1', startup='Sub Main', app=None, debug=False,
                  component=False, components=None):
@@ -232,6 +240,7 @@ class Compiler:
         self.typelibs = set()            # the type libraries it references: 'dao', 'adodb'
         self.uses_db = False             # a Data control, CreateObject("DAO.DBEngine..."): libvbdb
         self.uses_com = False            # CreateObject of a class the runtime has not: COM (Linux: Wine, 15.6)
+        self.static_libs = []            # Declare ... Lib "x.obj" / "x.o": the object files linked into the program
         self.global_cnames = []          # the module variables and Static locals: a copy of the server swaps them
         self.static_cnames = []
         self.warnings = []               # (file, message): what compiles but will not work
@@ -1551,8 +1560,16 @@ class Compiler:
                         sym.dll = True
                         sym.cls = None
                         sym.cname = f"DD_{cident(mname)}_{cident(it.name)}"
+                        cconv = 1 if getattr(it, 'cdecl', False) else 0
+                        fn, state = '0', 0
+                        if is_static_lib(it.lib):   # an object file of the program: linked in (issue #7)
+                            label = self.static_label(it, params, cconv)
+                            self.protos.append(f'extern char LBX_{sym.cname}[] __asm__({label});')
+                            fn, state = f'(void *)LBX_{sym.cname}', 2
+                            if it.lib not in self.static_libs:
+                                self.static_libs.append(it.lib)
                         self.protos.append(f'static vb_declare {sym.cname} = {{ "{c_utf8(it.lib)}", '
-                                           f'"{c_utf8(it.alias)}", 0, 0 }};')
+                                           f'"{c_utf8(it.alias)}", {fn}, {state}, {cconv} }};')
                     scope = 'private' if (it.scope == 'private' or cls) else 'public'
                     if it.pkind.startswith('property'):
                         if it.pkind in ('property let', 'property set') and (
@@ -1878,6 +1895,10 @@ class Compiler:
             head.insert(1, '/* lbvc:db */')
         if self.uses_com:
             head.insert(1, '/* lbvc:com */')
+        base = self.app.get('dir') or os.getcwd()
+        for lib in self.static_libs:              # the object files Declare names (driver.static_libs)
+            p = lib if os.path.isabs(lib.replace('\\', '/')) else os.path.join(base, lib.replace('\\', '/'))
+            head.insert(1, f'/* lbvc:link {os.path.normpath(p)} */')
         for s, cname in self.strings.items():
             units = unescape_bytes(s).encode('utf-16-le')
             vals = [str(int.from_bytes(units[i:i + 2], 'little')) for i in range(0, len(units), 2)]
@@ -1944,6 +1965,31 @@ class Compiler:
         if fixlen:                               # Dim a(9) As String * 8: each element is 8 characters
             out.append(f"vb_afix_init({ref}, {fixlen});")
         return out
+
+    def static_label(self, it, params, cconv):
+        """the name of the procedure in an object file, as a C string for __asm__: a __stdcall name of x86 is
+        _Name@bytes (the bytes of its arguments), a C (cdecl) name is _Name for Microsoft's tools and mingw-w64, Name
+        for tcc (LBX_CDECL of vbrt.h); on x64 and Linux the name as it is. An Alias with @ is the name itself."""
+        name = it.alias
+        m = re.fullmatch(r'_?([A-Za-z_$?][\w$?@]*?)@(\d+)', name)
+        if m:                                  # Alias "_AddS@8": __stdcall with its bytes
+            return f'LBX_STDCALL("{m.group(1)}", "{m.group(2)}")'
+        if name.startswith('@') or name.startswith('?'):
+            self.err(f"the procedure {name} of {it.lib}: only C (cdecl) and __stdcall procedures can be declared", it)
+        if cconv:
+            return f'LBX_CDECL "{name[1:] if name.startswith("_") else name}"'
+        if name.startswith('_'):               # Alias "_Name": the C name of Microsoft's tools
+            return f'LBX_CDECL "{name[1:]}"'
+        nb = 0
+        for p in params:                       # the bytes __stdcall takes off the stack (as dll.c pushes them)
+            t = p.t if isinstance(p.t, str) else ''
+            if p.byval and t in ('Double', 'Currency', 'Date'):
+                nb += 8
+            elif p.byval and t == 'Variant':
+                nb += 16
+            else:
+                nb += 4
+        return f'LBX_STDCALL("{name}", "{nb}")'
 
     def cls_ref(self, t):
         """C pointer to the vb_class of an object type (0 for Object)"""
@@ -4469,10 +4515,12 @@ class ProcGen:
                         self.post.append(f"vb_sfree(&{tmp});")
                         ptr = f"&{tmp}"
                     out.append(f"{{ VBD_STR, 0, 0, 0, {ptr} }}")
-                elif t in ('Double', 'Single', 'Date'):
+                elif t in ('Double', 'Date'):
                     out.append(f"{{ VBD_DBL, 0, (double)({self.conv(x, t, a)}), 0, 0 }}")
-                elif t == 'Currency':
-                    out.append(f"{{ VBD_INT, (vb_i64)({self.conv(x, t, a)}), 0, 0, 0 }}")
+                elif t == 'Single':                  # 4 bytes on the stack of x86, a float in XMM on x86-64
+                    out.append(f"{{ VBD_SNG, 0, (double)({self.conv(x, t, a)}), 0, 0 }}")
+                elif t == 'Currency':                # its 8 bytes
+                    out.append(f"{{ VBD_CUR, (vb_i64)({self.conv(x, t, a)}), 0, 0, 0 }}")
                 elif is_obj(t):
                     out.append(f"{{ VBD_INT, (vb_i64)vb_varptr(vb_oid({self.conv(x, 'Object', a)}), "
                                f"(vb_i32)sizeof(vbobjh)), 0, 0, 0 }}")
@@ -4508,8 +4556,10 @@ class ProcGen:
         rt = s.rt
         if rt is None:
             return E(f"(void)vb_dllcall(&{s.cname}, {argv})", 'void')
-        if rt in ('Double', 'Single', 'Date'):
+        if rt in ('Double', 'Date'):
             return E(f"(({ctype(rt)})vb_dllcall_d(&{s.cname}, {argv}))", rt)
+        if rt == 'Single':
+            return E(f"(({ctype(rt)})vb_dllcall_f(&{s.cname}, {argv}))", rt)
         if rt in ('Long', 'Integer', 'Byte', 'Boolean', 'Currency'):
             return E(f"(({ctype(rt)})vb_dllcall(&{s.cname}, {argv}))", rt)
         if rt == 'Variant':

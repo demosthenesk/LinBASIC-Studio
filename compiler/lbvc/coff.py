@@ -1,0 +1,294 @@
+# LinBASIC Studio - lbvc: object files of Windows (Microsoft COFF: Pelles C, POASM, MASM, MSVC, MinGW, NASM -f win32 /
+# win64) made into ELF objects, for the Tiny C Compiler that links the Windows programs of the AppImage and of the IDE
+# of Windows (it reads only ELF). A Declare whose Lib is a .obj or .lib links it into the program (issue #7).
+# Copyright (C) 2026 Demosthenes Koptsis. GPL-3.0-or-later.
+"""coff_to_elf(data) -> bytes of an ELF relocatable object (ELF32 i386 or ELF64 x86-64), or raise CoffError.
+lib_members(data) -> [(name, COFF bytes)] of a .lib archive (raises CoffError for an import library)."""
+import struct
+
+I386, AMD64 = 0x14c, 0x8664
+
+
+class CoffError(Exception):
+    pass
+
+
+# COFF section flags
+SCN_CNT_CODE, SCN_CNT_INIT, SCN_CNT_UNINIT = 0x20, 0x40, 0x80
+SCN_LNK_INFO, SCN_LNK_REMOVE, SCN_MEM_DISCARDABLE = 0x200, 0x800, 0x02000000
+SCN_MEM_EXECUTE, SCN_MEM_WRITE = 0x20000000, 0x80000000
+
+
+def is_coff(data):
+    return len(data) >= 20 and struct.unpack_from('<H', data, 0)[0] in (I386, AMD64)
+
+
+def _out_section(name, flags):
+    """the ELF section a COFF section goes to, or None (directives, debug data, unwind tables)"""
+    base = name.split('$', 1)[0]
+    if flags & (SCN_LNK_INFO | SCN_LNK_REMOVE) or base in ('.drectve', '.debug', '.pdata', '.xdata', '.eh_frame',
+                                                           '.comment', '.note', '.llvm_addrsig') \
+            or (flags & SCN_MEM_DISCARDABLE) or base.startswith('.debug'):
+        return None
+    if flags & SCN_CNT_UNINIT or base == '.bss':
+        return '.bss'
+    if flags & SCN_CNT_CODE or flags & SCN_MEM_EXECUTE:
+        return '.text'
+    if flags & SCN_MEM_WRITE:
+        return '.data'
+    return '.rodata'
+
+
+def tcc_name(name):
+    """a global name of an x86 COFF object as the tcc of LinBASIC Studio names it: a C (cdecl) name has no
+    underscore there (_strlen -> strlen); __stdcall (_F@8), __fastcall (@F@8) and C++ (?F@@...) names stay. The
+    pointer to a procedure of a DLL (dllimport) is __imp_ and the plain name for tcc: __imp__GetTickCount@0 ->
+    __imp_GetTickCount"""
+    if name.startswith('__imp_'):
+        base = name[6:]
+        if base.startswith('_'):
+            base = base[1:]
+            at = base.rfind('@')
+            if at > 0 and base[at + 1:].isdigit():
+                base = base[:at]
+        return '__imp_' + base
+    if name.startswith('_') and '@' not in name:
+        return name[1:]
+    return name
+
+
+def coff_to_elf(data, what='object', rename=True):
+    if not is_coff(data):
+        raise CoffError(f"{what}: not an object file of Windows (Microsoft COFF)")
+    machine, nsec, _, symoff, nsym, optsize, _ = struct.unpack_from('<HHIIIHH', data, 0)
+    is64 = machine == AMD64
+    strtab_off = symoff + nsym * 18
+
+    def cname(raw):                              # an 8-byte name, or /offset into the string table
+        if raw[:1] == b'/' and raw[1:].rstrip(b'\0').isdigit():
+            o = strtab_off + int(raw[1:].rstrip(b'\0'))
+            return data[o:data.index(b'\0', o)].decode('latin-1')
+        return raw.rstrip(b'\0').decode('latin-1')
+
+    def symname(raw):
+        if raw[:4] == b'\0\0\0\0':
+            o = strtab_off + struct.unpack_from('<I', raw, 4)[0]
+            return data[o:data.index(b'\0', o)].decode('latin-1')
+        return raw.rstrip(b'\0').decode('latin-1')
+
+    secs = []
+    for i in range(nsec):
+        o = 20 + optsize + i * 40
+        raw = data[o:o + 8]
+        vsize, vaddr, rsize, rptr, relptr, _, nrel, _, flags = struct.unpack_from('<IIIIIIHHI', data, o + 8)
+        name = cname(raw)
+        align = (flags >> 20) & 0xF
+        align = 1 << (align - 1) if align else (16 if is64 else 4)
+        if flags & 0x01000000 and nrel == 0xFFFF:  # IMAGE_SCN_LNK_NRELOC_OVFL: the real count is the first relocation
+            nrel = struct.unpack_from('<I', data, relptr + 4)[0]
+            relptr += 10
+        secs.append(dict(name=name, flags=flags, size=rsize, ptr=rptr, relptr=relptr, nrel=nrel, align=align,
+                         out=_out_section(name, flags)))
+    # the symbols
+    syms = []                                    # index in COFF -> dict
+    i = 0
+    while i < nsym:
+        o = symoff + i * 18
+        raw = data[o:o + 8]
+        value, secno, typ, sclass, naux = struct.unpack_from('<IhHBB', data, o + 8)
+        syms.append(dict(i=i, name=symname(raw), value=value, sec=secno, type=typ, sclass=sclass))
+        i += 1 + naux
+        for _ in range(naux):
+            syms.append(None)
+    # ELF sections: the kept COFF sections, each with its relocations
+    kept = [k for k, s in enumerate(secs) if s['out']]
+    shstr = bytearray(b'\0')
+    strtab = bytearray(b'\0')
+
+    def add_str(tab, s):
+        off = len(tab)
+        tab += s.encode('latin-1') + b'\0'
+        return off
+
+    elf_index = {}                               # COFF section number (1-based) -> ELF section index
+    for n, k in enumerate(kept):
+        elf_index[k + 1] = 1 + n
+    # ELF symbols: null, a section symbol for each kept section, the locals, then the globals
+    esyms = [(0, 0, 0, 0, 0, 0)]                 # (name, value, size, info, other, shndx)
+    sym_map = {}                                 # COFF symbol index -> ELF symbol index
+    for k in kept:
+        esyms.append((0, 0, 0, 3, 0, elf_index[k + 1]))   # STT_SECTION, STB_LOCAL
+    sec_sym = {k + 1: 1 + n for n, k in enumerate(kept)}
+    locals_, globals_ = [], []
+    for s in syms:
+        if s is None or s['sclass'] in (103, 104):  # FILE, SECTION (of COMDAT) / debug ones
+            continue
+        if s['sclass'] == 3 and s['value'] == 0 and s['sec'] > 0 and s['name'] == secs[s['sec'] - 1]['name']:
+            if s['sec'] in sec_sym:
+                sym_map[s['i']] = sec_sym[s['sec']]   # the symbol of a section: the section symbol
+            continue
+        if s['sclass'] in (2, 105):              # EXTERNAL, WEAK_EXTERNAL
+            if rename and not is64:
+                s['name'] = tcc_name(s['name'])
+            globals_.append(s)
+        elif s['sclass'] in (3, 6, 101):         # STATIC, LABEL, FUNCTION
+            if s['sec'] > 0 and s['sec'] in elf_index:
+                locals_.append(s)
+    for s in locals_:
+        sym_map[s['i']] = len(esyms)
+        typ = 2 if (s['type'] >> 4) == 2 else 0  # STT_FUNC for a function
+        esyms.append((add_str(strtab, s['name']), s['value'], 0, typ, 0, elf_index[s['sec']]))
+    first_global = len(esyms)
+    for s in globals_:
+        sym_map[s['i']] = len(esyms)
+        if s['sec'] > 0:
+            if s['sec'] not in elf_index:         # defined in a section left out: unusable, but known
+                esyms.append((add_str(strtab, s['name']), 0, 0, 0x10, 0, 0))
+                continue
+            typ = 2 if (s['type'] >> 4) == 2 else 1 if secs[s['sec'] - 1]['out'] in ('.data', '.rodata', '.bss') else 0
+            esyms.append((add_str(strtab, s['name']), s['value'], 0, 0x10 | typ, 0, elf_index[s['sec']]))
+        elif s['sec'] == 0 and s['value']:       # a common symbol: its size
+            esyms.append((add_str(strtab, s['name']), 16 if is64 else 4, s['value'], 0x11, 0, 0xFFF2))
+        elif s['sec'] == -1:                     # absolute
+            esyms.append((add_str(strtab, s['name']), s['value'], 0, 0x10, 0, 0xFFF1))
+        else:                                    # undefined
+            esyms.append((add_str(strtab, s['name']), 0, 0, 0x10, 0, 0))
+    # the contents and the relocations
+    contents = []
+    relocs = []
+    for k in kept:
+        s = secs[k]
+        body = bytearray(data[s['ptr']:s['ptr'] + s['size']]) if s['out'] != '.bss' and s['ptr'] else bytearray(s['size'])
+        rel = []
+        for r in range(s['nrel']):
+            o = s['relptr'] + r * 10
+            va, si, rtype = struct.unpack_from('<IIH', data, o)
+            if si not in sym_map:
+                sm = syms[si] if si < len(syms) else None
+                raise CoffError(f"{what}: a relocation against {sm['name'] if sm else si} that cannot be kept")
+            es = sym_map[si]
+            if is64:
+                if rtype == 1:                   # ADDR64
+                    a = struct.unpack_from('<q', body, va)[0]; struct.pack_into('<q', body, va, 0)
+                    rel.append((va, es, 1, a))   # R_X86_64_64
+                elif rtype == 2:                 # ADDR32
+                    a = struct.unpack_from('<i', body, va)[0]; struct.pack_into('<i', body, va, 0)
+                    rel.append((va, es, 10, a))  # R_X86_64_32
+                elif 4 <= rtype <= 9:            # REL32, REL32_1 .. REL32_5
+                    a = struct.unpack_from('<i', body, va)[0]; struct.pack_into('<i', body, va, 0)
+                    rel.append((va, es, 2, a - 4 - (rtype - 4)))   # R_X86_64_PC32
+                elif rtype == 3:                 # ADDR32NB: an address relative to the image (unwind data)
+                    raise CoffError(f"{what}: an image-relative address (ADDR32NB) in {s['name']} is not supported")
+                elif rtype == 0:
+                    continue
+                else:
+                    raise CoffError(f"{what}: relocation type {rtype} of x64 is not supported")
+            else:
+                if rtype == 6:                   # DIR32
+                    rel.append((va, es, 1, None))    # R_386_32, the addend in place
+                elif rtype == 0x14:              # REL32: COFF counts from the end of the field, ELF from its start
+                    a = struct.unpack_from('<i', body, va)[0]
+                    struct.pack_into('<i', body, va, a - 4)
+                    rel.append((va, es, 2, None))    # R_386_PC32
+                elif rtype == 0:
+                    continue
+                else:
+                    raise CoffError(f"{what}: relocation type {rtype} of x86 is not supported")
+        contents.append(body)
+        relocs.append(rel)
+    # the ELF file
+    sh = []                                      # (name, type, flags, data, link, info, align, entsize)
+    for n, k in enumerate(kept):
+        s = secs[k]
+        out = s['out']
+        flags = 2 | (4 if out == '.text' else 0) | (1 if out in ('.data', '.bss') else 0)   # ALLOC, EXEC, WRITE
+        sh.append([out, 8 if out == '.bss' else 1, flags, contents[n], 0, 0, s['align'], 0, len(contents[n])])
+    nprog = len(sh)
+    symtab_index = 1 + nprog + sum(1 for r in relocs if r)
+    for n, rel in enumerate(relocs):
+        if not rel:
+            continue
+        b = bytearray()
+        for va, es, rt, a in rel:
+            if is64:
+                b += struct.pack('<QQq', va, (es << 32) | rt, a)
+            else:
+                b += struct.pack('<II', va, (es << 8) | rt)
+        sh.append([('.rela' if is64 else '.rel') + sh[n][0], 4 if is64 else 9, 0x40, bytes(b), symtab_index, 1 + n,
+                   8 if is64 else 4, 24 if is64 else 8, len(b)])
+    sb = bytearray()
+    for name, value, size, info, other, shndx in esyms:
+        if is64:
+            sb += struct.pack('<IBBHQQ', name, info, other, shndx, value, size)
+        else:
+            sb += struct.pack('<IIIBBH', name, value, size, info, other, shndx)
+    sh.append(['.symtab', 2, 0, bytes(sb), symtab_index + 1, first_global, 8 if is64 else 4, 24 if is64 else 16, len(sb)])
+    sh.append(['.strtab', 3, 0, bytes(strtab), 0, 0, 1, 0, len(strtab)])
+    sh.append(['.shstrtab', 3, 0, None, 0, 0, 1, 0, 0])
+    names = [add_str(shstr, x[0]) for x in sh]
+    sh[-1][3] = bytes(shstr)
+    sh[-1][8] = len(shstr)
+    ehsize = 64 if is64 else 52
+    shentsize = 64 if is64 else 40
+    body = bytearray()
+    offsets = []
+    pos = ehsize
+    for x in sh:
+        al = max(x[6], 1)
+        pad = (-pos) % al
+        body += b'\0' * pad
+        pos += pad
+        offsets.append(pos)
+        if x[1] != 8:                            # NOBITS (.bss): no bytes in the file
+            body += x[3]
+            pos += len(x[3])
+    pad = (-pos) % 8
+    body += b'\0' * pad
+    pos += pad
+    shoff = pos
+    shdrs = bytearray(shentsize)                 # the null section
+    for n, x in enumerate(sh):
+        name, typ, flags, _, link, info, align, entsize, size = x
+        if is64:
+            shdrs += struct.pack('<IIQQQQIIQQ', names[n], typ, flags, 0, offsets[n], size, link, info, align, entsize)
+        else:
+            shdrs += struct.pack('<IIIIIIIIII', names[n], typ, flags, 0, offsets[n], size, link, info, align, entsize)
+    nsh = len(sh) + 1
+    ident = b'\x7fELF' + bytes([2 if is64 else 1, 1, 1, 0]) + b'\0' * 8
+    if is64:
+        eh = ident + struct.pack('<HHIQQQIHHHHHH', 1, 62, 1, 0, 0, shoff, 0, ehsize, 0, 0, shentsize, nsh, nsh - 1)
+    else:
+        eh = ident + struct.pack('<HHIIIIIHHHHHH', 1, 3, 1, 0, 0, shoff, 0, ehsize, 0, 0, shentsize, nsh, nsh - 1)
+    return bytes(eh) + bytes(body) + bytes(shdrs)
+
+
+def lib_members(data, what='library'):
+    """the object files of a static library of Windows (.lib: an archive of COFF objects)"""
+    if not data.startswith(b'!<arch>\n'):
+        raise CoffError(f"{what}: not a library of Windows (.lib)")
+    out = []
+    pos = 8
+    longnames = b''
+    while pos + 60 <= len(data):
+        hdr = data[pos:pos + 60]
+        name = hdr[:16].decode('latin-1').rstrip()
+        size = int(hdr[48:58].decode('latin-1').strip() or 0)
+        body = data[pos + 60:pos + 60 + size]
+        pos += 60 + size + (size & 1)
+        if name in ('/', '/SYM64/'):              # the symbol indexes
+            continue
+        if name == '//':
+            longnames = body
+            continue
+        if name.startswith('/') and name[1:].isdigit():
+            o = int(name[1:])
+            end = longnames.find(b'\0', o)
+            end = longnames.find(b'/\n', o) if end < 0 else end
+            name = longnames[o:end].decode('latin-1').rstrip('/')
+        else:
+            name = name.rstrip('/')
+        if body[:4] == b'\0\0\xff\xff':          # an import object: a function of a DLL
+            raise CoffError(f"{what} is an import library of a DLL: give the DLL itself to Declare (Lib \"x.dll\")")
+        if is_coff(body):
+            out.append((name, body))
+    return out
