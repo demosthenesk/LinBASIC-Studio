@@ -27,6 +27,9 @@ they did on Windows: the same events in the same order, the same numbers and dat
   controls of the common `.ocx` libraries, DAO and ADO databases, files, printing and multimedia.
 * **Access databases:** `.mdb` files of Jet 3 and Jet 4 are read and written by LinBASIC Studio itself,
   with their tables, indexes, relations, queries and sort orders (see [Databases](#databases)).
+* **COM and OLE:** references to type libraries, COM objects with early and late binding, events and
+  `Implements`, the ActiveX controls of other `.ocx` files and the OLE container control on Windows; on
+  Linux the COM objects run in Wine (see [COM and OLE](#com-and-ole)).
 * **Windows programs:** the same project becomes a Windows `.exe` (32-bit or 64-bit) that runs on
   Windows 7 to 11 without installing anything.
 * **Runs on Windows too:** portable 32-bit and 64-bit editions of the IDE and the compiler for
@@ -755,49 +758,140 @@ Strings, Variants and Types are passed as in VB6 (measured on VB6 SP6):
 
 ## COM and OLE
 
-Programs can use the COM objects and ActiveX controls of Windows: references to type libraries,
-`CreateObject`, `GetObject`, `New`, `WithEvents`, `Implements` of an interface of a type library,
-ActiveX controls of other `.ocx` files on the forms, and the OLE container control.
+A VB6 program can use the COM objects and ActiveX controls that are installed on the computer, as in
+VB6. LinBASIC Studio uses them on Windows directly. On Linux it uses them through
+[Wine](https://www.winehq.org/).
 
-* **References** (Project → References): the type libraries of the registry (on Linux, of the Wine prefix),
-  of the folders of Tools → Options → Environment (all projects) or of the project
-  (References → Folders…), and any `.tlb`, `.olb`, `.dll` or `.ocx` file you browse to. Their constants,
-  Enums, records (`Type`) and modules of DLL functions (as `Declare`) can be used as in VB6.
-* **Objects:** late and early binding, the default member, `For Each`, `ByRef` arguments, events,
-  `TypeOf x Is Lib.Interface`, the errors of VB6 (`Err.Number`, `Err.Source`, `Err.Description`,
-  "Automation error"). Objects of the program given to COM (`ScriptControl.AddObject`, a SAX handler of
-  MSXML) are called back.
-* **ActiveX controls** (Project → Components, then the Toolbox): the control itself runs inside the form
-  on Windows, with the properties saved in the `.frm` / `.frx`, its events, the Extender (Left, Visible,
-  TabIndex …, `Controls.Add`), the focus and Tab. In the designer it is drawn by the control itself
-  (on Linux through Wine, when Wine is installed).
-* **The OLE container control:** `CreateEmbed`, `CreateLink`, the object saved in the `.frx`, its picture
-  on the form, `DoVerb` (the object is edited in its own window), `SaveToFile` / `ReadFromFile` in VB6's
-  format. In-place editing and the menus of the server are not supported.
+* [References and type libraries](#references-and-type-libraries)
+* [Objects of COM](#objects-of-com)
+* [ActiveX controls of other .ocx files](#activex-controls-of-other-ocx-files)
+* [The OLE container control](#the-ole-container-control)
+* [What LinBASIC Studio has itself](#what-linbasic-studio-has-itself)
+* [COM on Linux: Wine](#com-on-linux-wine)
+* [What is not supported](#what-is-not-supported)
 
-**On Linux** the objects run in [Wine](https://www.winehq.org/), which you install yourself
-(`sudo apt install wine`): `lbcomhost.exe`, a small program of LinBASIC Studio, runs in Wine, makes the
-objects there and does the calls of the program. File → Make copies it next to the program, and warns
-that the program needs Wine. Which Wine is used:
+### References and type libraries
 
-1. a file `<program>.wine` next to the program, if there is one (lines `wine=` and `prefix=`;
-   a relative path is relative to the program's folder), so a program can carry its own prefix;
-2. Tools → Options → Environment → **Objects of COM (Wine)**: the Wine program and the prefix, for all
-   programs (`~/.config/linbasic-studio/comhost.conf`);
-3. `WINEPREFIX`, else `~/.wine`.
+**Project → References** lists the type libraries that can be referenced:
 
-What the objects can do is what Wine and the libraries installed in the prefix can do: Wine has its own
-VBScript, RegExp, MSXML and ScriptControl, and the libraries of Windows you install there (for example
-with `winetricks`) are used too. ActiveX controls and the OLE container run on Windows only; on Linux
-they are empty boxes with their names.
+* the type libraries in the registry (on Linux, the registry of the Wine prefix)
+* the type libraries in the folders of **Tools → Options → Environment** (for all projects), or of
+  the project (**References → Folders…**)
+* any `.tlb`, `.olb`, `.dll`, `.exe` or `.ocx` file you browse to
 
-DAO, ADO, ADOX and RDO are not taken from COM: LinBASIC Studio has its own (see
-[The object libraries](#the-object-libraries)), on Linux and on Windows.
+The type libraries are read by LinBASIC Studio itself, in both formats (MSFT and the older SLTG). A
+reference that is not found shows as `MISSING:`, as in VB6. The Object Browser and IntelliSense show
+the classes, members, constants and Enums of every referenced type library. The program can use:
 
-`lbcomhost.exe` is a 32-bit program, as VB6 programs are, so it reaches the 32-bit libraries of a
-prefix. Some `winetricks` packages (`mdac28`, `jet40` …) install only into a 32-bit prefix: make one
-with `WINEARCH=win32 WINEPREFIX=~/.wine32 wineboot`, install the packages there
-(`WINEPREFIX=~/.wine32 winetricks …`), and choose it in Tools → Options or in `<program>.wine`.
+* their constants and Enums, also qualified (`MSXML2.NODE_ELEMENT`)
+* their records as `Type` (`Dim r As Lib.RECT`)
+* the functions of their modules as `Declare` (the DLL entries of a type library, such as those of
+  a `WinApi.tlb`)
+* their interfaces with `Implements`
+
+### Objects of COM
+
+* `CreateObject` and `GetObject` (also `GetObject` of a file), `New Lib.Class` and `Dim x As New Lib.Class`;
+  `CreateObject(class, server)` makes the object on another computer through DCOM (Windows)
+* **Late binding** (`As Object`, `Variant`) and **early binding** (`As Lib.Class`)
+* the default member, `For Each`, `ByRef` arguments, optional arguments, and named arguments
+  (`doc.PrintOut Background:=False`)
+* **Events:** `WithEvents x As Lib.Class`, also when the object fires them later, while the program
+  waits in `DoEvents` or in its forms
+* **Implements** of an interface of a type library. Objects of the program can be given to COM and
+  called back: `ScriptControl.AddObject`, a SAX handler of MSXML, a sink of events.
+  An interface that VB6 refuses gives VB6's compile error ("Bad interface for Implements: …").
+* `TypeOf x Is Lib.Interface` (through `QueryInterface`). `TypeOf Nothing Is …` is error 91, as in VB6.
+* **The errors of VB6:** `Err.Number`, `Err.Source` and `Err.Description` of the object
+  (`IErrorInfo`), and "Automation error" with the text of Windows for an HRESULT without a number of
+  VB. A server that is gone gives error 462.
+
+```vb
+Dim re As Object
+Set re = CreateObject("VBScript.RegExp")
+re.Pattern = "\d+"
+re.Global = True
+Debug.Print re.Replace("a1b22c333", "#")     ' a#b#c#
+```
+
+### ActiveX controls of other .ocx files
+
+**Project → Components** lists the controls that are registered or in the folders of the
+references. A checked control goes to the Toolbox, and it is drawn on the form like the built-in ones.
+
+* **On Windows** the control itself runs inside the form (it is hosted by `AtlAxWin` of Windows). It
+  keeps the properties saved in the `.frm` and `.frx`. It has its events and the Extender
+  (`Left`, `Top`, `Visible`, `TabIndex`, `Tag` …), and it takes part in the focus and Tab order.
+  `Controls.Add "Lib.Control", "Name"` makes one while the program runs.
+* **In the designer** the control draws itself. On Linux it is drawn through Wine, if Wine is
+  installed; without Wine it is a box with its name. Its properties are shown in the Properties
+  window, as the type library describes them, and they are saved as VB6 saves them.
+
+The common controls of VB6 (MSCOMCTL, COMDLG32, the grids, MSChart, Winsock …) are not taken
+from COM: LinBASIC Studio has its own (see [Forms and controls](#forms-and-controls)). They work on
+Linux too.
+
+### The OLE container control
+
+The OLE container (`OLE1`) embeds or links a document of another program (a Word document, a Paint
+picture, a package):
+
+* `CreateEmbed` and `CreateLink`; the object saved in the `.frx` of the form
+* its picture on the form, `DoVerb` (the object is edited in the window of its program), and the
+  `Updated` event
+* `SaveToFile` and `ReadFromFile` in VB6's format
+
+It works on Windows. In-place editing and the menus of the server inside the form are not supported.
+
+### What LinBASIC Studio has itself
+
+These libraries are LinBASIC Studio's own, so they work on Linux and on Windows without anything of
+Microsoft installed. A reference to them, or `CreateObject` of one of their classes, uses LinBASIC
+Studio's version and not COM:
+
+* DAO, ADO (also ADOR), ADOX and RDO (see [The object libraries](#the-object-libraries))
+* the Scripting Runtime: `FileSystemObject`, `Dictionary`, `TextStream`
+* the binding and formatting libraries: `BindingCollection`, `StdDataFormat`
+* the classes of the program and of its ActiveX DLL and EXE projects (see [The language](#the-language))
+
+### COM on Linux: Wine
+
+On Linux, the objects of COM run in Wine, which you install yourself (`sudo apt install wine`).
+A small Windows program of LinBASIC Studio, `lbcomhost.exe`, runs in Wine. It makes the objects
+there and carries out the calls of the program, its events and its errors. The program itself
+stays a Linux program.
+
+* **File → Make** copies `lbcomhost.exe` next to the program, and warns that the program needs Wine.
+  Give that file with the program.
+* **Which Wine and which prefix**, the first that is set:
+  1. a file `<program>.wine` next to the program, with lines `wine=` and `prefix=` (a relative path
+     is relative to the program's folder), so a program can carry its own prefix
+  2. **Tools → Options → Environment → Objects of COM (Wine):** the Wine program and the prefix, for
+     all programs (`~/.config/linbasic-studio/comhost.conf`)
+  3. `WINEPREFIX`, else `~/.wine`
+* **What is there:** Wine has its own VBScript, JScript, RegExp, MSXML, ScriptControl and
+  WScript.Shell. Other libraries of Windows can be installed in the prefix (for example with
+  `winetricks`), and they are used too. So can the programs whose objects the program uses (Excel,
+  Word): only if they are installed in the prefix.
+* **A 32-bit prefix:** `lbcomhost.exe` is a 32-bit program, as the programs of VB6 are, so it uses the
+  32-bit libraries. Some `winetricks` packages install only into a 32-bit prefix (`mdac28`, `jet40` …). Make one and install them there:
+
+  ```sh
+  WINEARCH=win32 WINEPREFIX=~/.wine32 wineboot
+  WINEPREFIX=~/.wine32 winetricks <package>
+  ```
+
+  Then choose `~/.wine32` in Tools → Options, or in `<program>.wine`.
+* **ActiveX controls and the OLE container** need the windows of Windows inside the form, so on Linux
+  they are boxes with their names. The objects without a window (most libraries) work.
+
+### What is not supported
+
+* ActiveX controls of other `.ocx` files and the OLE container control on Linux (see above)
+* in-place editing of OLE objects, and the menus of an OLE server inside the form
+* the classes of the program as COM servers for other programs (ActiveX DLL and EXE projects are
+  compiled into the program that uses them, without registration)
+* Users and Groups of ADOX (they need the workgroup file of Jet, `system.mdw`)
 
 ## Help
 
