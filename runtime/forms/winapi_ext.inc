@@ -1511,9 +1511,16 @@ static bool sub_hooked(vb_i32 h)
     auto it = subwins.find(h);
     return (it != subwins.end() && !it->second.chain.empty()) || wndproc_of(h);
 }
+static bool sys_input(vb_i32 h, vb_u32 msg, vb_i64 wp, vb_i64 lp, vb_i64 *r);   /* (winapi_ctl.inc: trackbar.inc) */
 static vb_i64 sub_base(SubFrame *f)
 {
-    if (f->src == 0) { f->passed = true; return 0; }   /* an event: it goes on to the form / control */
+    if (f->src == 0) {
+        /* a trackbar of CreateWindowEx: its default procedure does it now, inside the chain, as comctl32's (Krool's
+           Slider raises MouseDown after it: the position already moved); the event of Qt stops here */
+        vb_i64 r;
+        if (sys_input(f->h, f->msg, f->wp, f->lp, &r)) { f->passed = false; return r; }
+        f->passed = true; return 0;             /* an event: it goes on to the form / control */
+    }
     if (f->src == 2) {                                  /* a window of a class of the program: its own procedure */
         ApiWnd *w = apiwnd(f->h);
         if (!w || !w->proc) return 0;
@@ -1602,6 +1609,15 @@ public:
     {
         QWidget *w = qobject_cast<QWidget *>(o);
         if (!w) return false;
+        QVariant fv = w->property("lbsubfocus");
+        if (fv.isValid()) {                     /* the canvas of a UserControl: its focus is the UserControl's */
+            if (e->type() != QEvent::FocusIn && e->type() != QEvent::FocusOut) return false;
+            vb_i32 fh = fv.toInt();
+            if (!sub_hooked(fh)) return false;
+            bool in = e->type() == QEvent::FocusIn, p = true;
+            sub_dispatch(fh, in ? 7 : 8, in ? focus_from() : focus_to(), 0, 0, nullptr, &p);
+            return false;
+        }
         QVariant hv = w->property("vbhwnd");
         if (!hv.isValid()) hv = w->property("lbsubhwnd");   /* (the control of Qt in a window of CreateWindowEx) */
         if (!hv.isValid()) return false;
@@ -1698,6 +1714,14 @@ static void sub_watch(vb_i32 h)
         in->setProperty("lbsubhwnd", h);
         in->installEventFilter(sub_filter_obj);
         in->setMouseTracking(true);
+    }
+    /* a UserControl: the focus is on its canvas (no constituent controls) - WM_SETFOCUS / WM_KILLFOCUS of its hWnd
+       come from there, as on Windows its window gets them (Krool's VBCCR controls give the focus on to their window of
+       CreateWindowEx then: its keys) */
+    QVariant uv = w->property("vbuctl");
+    if (uv.isValid()) {
+        FormState *us = fstate((vbobj)(quintptr)uv.toULongLong());
+        if (us && us->canvas && us->canvas != w) { us->canvas->setProperty("lbsubfocus", h); us->canvas->installEventFilter(sub_filter_obj); }
     }
     s.filter = true;
     if (w->isWindow() && w->isVisible()) sub_minmax(h, w);

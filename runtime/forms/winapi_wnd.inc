@@ -41,8 +41,11 @@
 #define WM_MOUSEWHEEL 0x020A
 #endif
 
-struct WinClass { QString name; vb_i64 proc = 0; vb_i32 style = 0, brush = 0, cursor = 0, icon = 0, hinst = 0, clsextra = 0, wndextra = 0; };
+struct WinClass { QString name; vb_i64 proc = 0; vb_i32 style = 0, brush = 0, cursor = 0, icon = 0, hinst = 0, clsextra = 0, wndextra = 0;
+                  QString base; };                       /* base: a superclass of a class of Windows (GetClassInfoEx "ComboBox") */
 static std::map<QString, WinClass> wclasses;             /* (the name in lower case) */
+static QString super_pending;                            /* the class of Windows of the last GetClassInfoEx */
+static const vb_u32 SYS_PROC_TOKEN = 0x7FFC0000u;        /* its procedure (CallWindowProc: the window's own) */
 struct WinMsg { vb_i32 hwnd, msg, wp, lp, time, x, y; };
 static std::deque<WinMsg> msgq;
 static bool quit_posted; static vb_i32 quit_code;
@@ -205,6 +208,8 @@ static vb_i64 u_RegisterClassAny(vb_i32 argc, vb_dllarg *a, bool ex)
     if (c.name.isEmpty() || !vb_callback_fn(c.proc)) { vb_setlasterr(87); return 0; }   /* ERROR_INVALID_PARAMETER */
     QString key = c.name.toLower();
     if (wclasses.count(key)) { vb_setlasterr(1410); return 0; }  /* ERROR_CLASS_ALREADY_EXISTS */
+    c.base = super_pending;                     /* (the class of Windows GetClassInfoEx gave just before: a superclass) */
+    super_pending.clear();
     wclasses[key] = c;
     static vb_i32 atom = 0xC100;
     return atom++;
@@ -220,17 +225,55 @@ static vb_i64 u_UnregisterClassA(vb_i32 argc, vb_dllarg *a)
     wclasses.erase(it);
     return 1;
 }
-static vb_i64 u_GetClassInfoExA(vb_i32 argc, vb_dllarg *a)
+static vb_i64 u_UnregisterClassW(vb_i32 argc, vb_dllarg *a)
 {
-    QString key = argc > 1 ? astr(&a[1]).toLower() : QString();
+    if (!argc) return 0;
+    vb_i32 np = (vb_i32)A(&a[0]);
+    if (a[0].kind == VBD_INT && (vb_u32)np < 0x10000) return 1;   /* (an atom: the class goes with the program) */
+    QString key = (a[0].kind == VBD_INT || a[0].kind == VBD_PTR ? wstr_arg(&a[0]) : astr(&a[0])).toLower();
     auto it = wclasses.find(key);
     if (it == wclasses.end()) { vb_setlasterr(1411); return 0; }
+    wclasses.erase(it);
+    return 1;
+}
+static vb_i64 class_info(vb_i32 argc, vb_dllarg *a, const QString &key)
+{
+    auto it = wclasses.find(key);
+    if (it == wclasses.end()) {
+        /* a class of Windows (Krool's VirtualCombo superclasses "ComboBox"): its procedure is a number of the runtime
+           (SYS_PROC_TOKEN | the class), which CallWindowProc gives to the window itself (send_message) */
+        static const char *const sys[] = { "button", "edit", "static", "combobox", "listbox", 0 };
+        int k = -1;
+        for (int i = 0; sys[i]; i++) if (key == sys[i]) k = i;
+        if (k < 0) { vb_setlasterr(1411); return 0; }
+        unsigned char *d = argc > 2 ? (unsigned char *)vb_dllarg_ptr(&a[2], 48) : nullptr;
+        if (d) {
+            vb_i32 v[12] = { 48, k == 3 || k == 4 ? 0x88 : 0x8, (vb_i32)(SYS_PROC_TOKEN | k), 0, k == 3 || k == 4 ? 4 : 0, 0, 0,
+                             0x7F00, k == 0 || k == 2 ? 16 : 6, 0, 0, 0 };   /* (CS_DBLCLKS | CS_PARENTDC, IDC_ARROW, COLOR_...+1) */
+            vb_i32 name; memcpy(&name, d + 40, 4);
+            v[10] = name;
+            memcpy(d, v, sizeof v);
+        }
+        super_pending = sys[k];
+        return 0xC000 + k;
+    }
     unsigned char *d = argc > 2 ? (unsigned char *)vb_dllarg_ptr(&a[2], 48) : nullptr;
     if (d) {
         vb_i32 p = (vb_i32)it->second.proc;
         memcpy(d + 4, &it->second.style, 4); memcpy(d + 8, &p, 4); memcpy(d + 32, &it->second.brush, 4);
     }
     return 1;
+}
+static vb_i64 u_GetClassInfoExA(vb_i32 argc, vb_dllarg *a) { return class_info(argc, a, argc > 1 ? astr(&a[1]).toLower() : QString()); }
+static vb_i64 u_GetClassInfoExW(vb_i32 argc, vb_dllarg *a)
+{
+    QString n;
+    if (argc > 1) {
+        vb_i32 np = (vb_i32)A(&a[1]);
+        n = a[1].kind == VBD_INT && (vb_u32)np < 0x10000 ? QString("#%1").arg(np)
+            : a[1].kind == VBD_INT || a[1].kind == VBD_PTR ? wstr_arg(&a[1]) : astr(&a[1]);
+    }
+    return class_info(argc, a, n.toLower());
 }
 
 /* ---------------------------------------------------------------- windows */
@@ -251,6 +294,24 @@ static vb_i64 create_window(vb_i32 argc, vb_dllarg *a, bool wide)
         return h;
     }
     const WinClass &c = it->second;
+    if (!c.base.isEmpty()) {
+        /* a superclass of a class of Windows: that window (winapi_ctl.inc), the class's procedure its GWL_WNDPROC (the
+           messages go to it first; CallWindowProc of the procedure GetClassInfoEx gave goes on to the window), and
+           WM_CREATE to it with the CREATESTRUCT */
+        vb_i64 proc = c.proc;
+        vb_i32 h = sys_create(c.base, wide, exstyle, title, style, (int)A(&a[4]), (int)A(&a[5]), (int)A(&a[6]), (int)A(&a[7]),
+                              (vb_i32)A(&a[8]), (vb_i32)A(&a[9]));
+        if (!h) { vb_setlasterr(1407); return 0; }
+        wlongs[h][-4] = (vb_i32)proc;
+        sub_wndproc_set(h, (vb_i32)proc);
+        static unsigned char cs[48];
+        vb_i32 v[12] = { (vb_i32)A(&a[11]), (vb_i32)A(&a[10]), (vb_i32)A(&a[9]), (vb_i32)A(&a[8]), (vb_i32)A(&a[7]),
+                         (vb_i32)A(&a[6]), (vb_i32)A(&a[5]), (vb_i32)A(&a[4]), style, (vb_i32)A(&a[2]), (vb_i32)A(&a[1]), exstyle };
+        memcpy(cs, v, sizeof v);
+        vb_i32 args[4] = { h, WM_CREATE, 0, (vb_i32)vb_varptr(cs, 48) };
+        if (vb_callback_ok(proc)) vb_callback(proc, 4, args);
+        return h;
+    }
     int x = (int)A(&a[4]), y = (int)A(&a[5]), cx = (int)A(&a[6]), cy = (int)A(&a[7]);
     vb_i32 parent = (vb_i32)A(&a[8]), menu = (vb_i32)A(&a[9]), param = (vb_i32)A(&a[11]);
     ensure_app();

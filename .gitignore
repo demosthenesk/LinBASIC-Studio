@@ -58,6 +58,7 @@ MSSCCPRJ.SCC
 *.log
 # ...except the type libraries made for the COM tests (not Microsoft's) and their expected compile logs
 !tests/com/*/*.tlb
+!tests/dev/w_vbccr/OLEGuids.tlb
 !tests/com/*/expected/*.log
 # ...and the object files of the tests of linking (tests/link/*/src makes them)
 !tests/link/*/linux/*.o

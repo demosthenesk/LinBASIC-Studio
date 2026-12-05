@@ -1,0 +1,10 @@
+Initialize
+ReadProperties Hello usermode False name UcLog1
+Resize 2400x1200
+WriteProperties
+Show
+Paint
+Timer usermode False
+Timer usermode False
+Hide
+Terminate

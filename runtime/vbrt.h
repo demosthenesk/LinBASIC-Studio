@@ -998,6 +998,7 @@ vb_i32 vb_varptr_elem(const void *p, vb_i32 size, const vbarr *a);   /* VarPtr(a
 vb_i32 vb_varptr(const void *p, vb_i32 size);
 vb_i32 vb_varptr_udt(const void *p, vb_i32 size, const vb_udt *u);   /* VarPtr of a Type (its VB6 layout for a DLL) */
 vb_i32 vb_varptr_str(const vbs *p);           /* VarPtr of a String variable (its 4-byte BSTR pointer for CopyMemory) */
+vb_i32 vb_varptr_var(const vbvar *p);        /* VarPtr of a Variant variable (its bytes 8..11 as VB6's for CopyMemory) */
 vb_i32 vb_varptr_obj(const vbobj *p);         /* VarPtr of an object variable (its 4 bytes: the ObjPtr, for CopyMemory) */
 vb_i32 vb_strptr(vbs s);
 void *vb_ptr_resolve(vb_i64 addr, vb_i32 size);  /* real address of a VarPtr/StrPtr value (0: error 5) */
@@ -1040,6 +1041,7 @@ void vbf_unload(vbobj o);
 vbobj vbf_forms(void);
 void vbf_mdi_register(vbobj *slot, const vb_class *cls); /* the MDIForm of the project (its default instance) */
 void vbf_uctl_register(const char *progid, const vb_class *cls);   /* a user control: "project.name" */
+void vbf_uc_design(void);                     /* LBVC_UC_DESIGN: a user control drawn for the IDE's designer, then the end */
 void vbf_uctl_event(vbobj uc, const char *event, vb_i32 argc, vbvar *argv);   /* RaiseEvent: to its form */
 void vb_fire_named(vbobj src, const char *event, vb_i32 argc, vbvar *argv);    /* RaiseEvent of a form (object.c) */
 void vb_addin_run(vbobj connect);              /* the host of an add-in (addin.c, phase 12.5) */
@@ -1070,6 +1072,7 @@ vbs vb_pr_take(vb_i32 *newline);               /* the text of a Print method (vb
 
 /* ---- program ----------------------------------------------------------- */
 void vb_init(int argc, char **argv);
+void vb_project_codepage(int cp);           /* [LinBASIC] CodePage of the .vbp: the ANSI code page on Linux */
 
 /* ---- the debugger (lbvc --debug, debug.c) ----------------------------- */
 typedef struct vb_dbgvar { const char *name; vb_i32 vt; void *p; } vb_dbgvar;  /* vt: VT_*, VT_ARRAY|elem (p: vbarr), 36 a Type */

@@ -60,6 +60,10 @@ checked in the files the IDE writes and in the program it runs.
     t_ppages11 the property pages of the ActiveX controls (phase 11): (Custom), Shift+F4, the tabs and the layout of VB6
                (VB6 oracle DEV-11/ppcap), General / Color / Font set on Apply, the .frm
 
+    t_ucdesign21  the user controls of the project drawn by their own code in the form designer (issue #5): the events
+               and Ambient.UserMode False as VB6's designer runs them (VB6 oracle DEV-21/ucdes), the picture its Paint
+               draws, a property changed in the Properties window drawn again without compiling the project again
+
     t_api94    the API Viewer (phase 9.4): Add-Ins > API Viewer, the lists, Add, Declare Scope, Line Item, Remove,
                Copy, Insert into a module, Convert Text to Database, Load Last File, F5 with the inserted code
 
@@ -82,6 +86,7 @@ shutil.rmtree(work, ignore_errors=True)
 os.makedirs(os.path.join(work, ".xdg"), mode=0o700)
 os.environ["XDG_RUNTIME_DIR"] = os.path.join(work, ".xdg")
 os.environ["LBVC_REGISTRY"] = os.path.join(work, "components.json")     # not the user's
+os.environ["LBSTUDIO_NO_UCDESIGN"] = "1"        # (no programs made in the background for the user controls: t_ucdesign21)
 
 from lbstudio import paths, settings  # noqa: E402
 
@@ -7415,8 +7420,61 @@ def t_pastelink16(d):
     done(w)
 
 
+def t_ucdesign21(d):
+    """issue #5: a user control on a form drawn in the designer by its own code (ucdesign: the project compiled in the
+    background, its program makes the control with Ambient.UserMode False): the events in VB6's order (oracle
+    DEV-21/ucdes), the picture of its Paint ("UC: Hello"), then Caption changed in the Properties window"""
+    from lbstudio import ucdesign
+    from lbstudio import designer as D
+    src = os.path.join(HERE, "ucdes21")
+    for n in ("Form1.frm", "UcDes.vbp", "UcLog.ctl"):
+        shutil.copy(os.path.join(src, n), d)
+    os.environ["LBSTUDIO_UCDESIGN"] = "1"
+    os.environ["LBSTUDIO_UCDESIGN_WAIT"] = "1000"     # (its Timer: 400 ms, two Timer events as in VB6's designer)
+    log = os.path.join(d, "log.txt")
+    try:
+        w = MainWindow()
+        w.show()
+        assert w.open_project(os.path.join(d, "UcDes.vbp"))
+        f = w.open_designer(w.project.module("Form1"))
+        ctl = next(c for c in f.items if c.name == "UcLog1")
+
+        def drawn(text, seconds=120):
+            t0 = time.time()
+            while time.time() - t0 < seconds:
+                app.processEvents()
+                time.sleep(0.03)
+                if os.path.exists(log) and text in open(log).read() and not ucdesign._PENDING:
+                    app.processEvents()
+                    return
+            raise AssertionError("not drawn: " + (open(log).read() if os.path.exists(log) else "(no log)"))
+        drawn("Terminate")
+        want = open(os.path.join(src, "expected.txt")).read().split("\n")
+        got = open(log).read().split("\n")
+        assert [x.strip() for x in got] == [x.strip() for x in want], got
+        pm = f.items[ctl].visual.pixmap()
+        assert pm is not None and not pm.isNull() and (pm.width(), pm.height()) == (160, 80), pm
+        img = pm.toImage()
+        dark = sum(1 for x in range(0, 80) for y in range(0, 16) if img.pixelColor(x, y).lightness() < 100)
+        assert dark > 20, dark                  # "UC: Hello" of its Paint (the designer's look has no text)
+        back = img.pixelColor(150, 70)
+        assert (back.red(), back.green(), back.blue()) == (0xF0, 0xF0, 0xF0), back.name()   # ButtonFace, light
+        builds = len(ucdesign._BUILDS)
+        os.unlink(log)
+        w.props.show_object(f.module, f, ctl)
+        w.props.commit(V.prop_def("UcLog", "Caption"), "World")
+        drawn("Terminate")
+        assert "ReadProperties World usermode False name UcLog1" in open(log).read(), open(log).read()
+        assert len(ucdesign._BUILDS) == builds  # (a property of the form: the same program)
+        done(w)
+    finally:
+        os.environ.pop("LBSTUDIO_UCDESIGN", None)
+        os.environ.pop("LBSTUDIO_UCDESIGN_WAIT", None)
+
+
 TESTS = {"t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
-         "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16}
+         "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
+         "t_ucdesign21": t_ucdesign21}
 
 
 def main():

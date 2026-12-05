@@ -68,6 +68,7 @@ static bool sys_getlong(vb_i32 h, int idx, vb_i64 *r);
 static bool sys_setlong(vb_i32 h, int idx, vb_i32 v, vb_i64 *r);
 static vb_i32 sys_dlgitem(vb_i32 parent, vb_i32 id);
 static QString wstr_arg(vb_dllarg *a);
+static void wstr_put(vb_wchar *w, int cap, const QString &s);
 
 /* subclassing (winapi_ext.inc) */
 static bool sub_send(vb_i32 h, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa, vb_i64 *r);
@@ -224,9 +225,22 @@ static vb_i64 u_SetWindowTextA(vb_i32 argc, vb_dllarg *a)
 {
     if (argc < 2) return 0;
     if (sys_settext_h((vb_i32)A(&a[0]), astr(&a[1]))) return 1;
+    QWidget *w = widget_of_hwnd((vb_i32)A(&a[0]));
+    {   /* a window inside a UserControl (the Edit of its own ComboBox ...): its text, never the UC's Text again */
+        Ctl *k = w ? ctl_of_widget(w) : nullptr;
+        if (k && k->kind == K_USER && k->w != w) {
+            QString t = astr(&a[1]);
+            if (auto *e = qobject_cast<QLineEdit *>(w)) e->setText(t);
+            else if (auto *e = qobject_cast<QPlainTextEdit *>(w)) e->setPlainText(t);
+            else if (auto *e = qobject_cast<QTextEdit *>(w)) e->setPlainText(t);
+            else if (auto *b = qobject_cast<QAbstractButton *>(w)) b->setText(t);
+            else if (auto *l = qobject_cast<QLabel *>(w)) l->setText(t);
+            else w->setWindowTitle(t);
+            return 1;
+        }
+    }
     vbobj o = obj_of_hwnd((vb_i32)A(&a[0]));
     if (!o) return 0;
-    QWidget *w = widget_of_hwnd((vb_i32)A(&a[0]));
     vb_i32 mk = vb_mark();
     vbvar v = vb_v_s(vs(astr(&a[1])));
     bool text = qobject_cast<QLineEdit *>(w) || qobject_cast<QPlainTextEdit *>(w) || qobject_cast<QTextEdit *>(w);
@@ -296,6 +310,18 @@ static vb_i64 u_GetParent(vb_i32 argc, vb_dllarg *a)
         if (c && c->w == p) return hwnd_of(p);
     }
     return 0;
+}
+/* GetAncestor(hwnd, GA_PARENT 1 / GA_ROOT 2 / GA_ROOTOWNER 3) */
+static vb_i64 u_GetAncestor(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 2) return 0;
+    vb_i32 how = (vb_i32)A(&a[1]);
+    if (how == 1) return u_GetParent(argc, a);
+    QWidget *w = widget_of_hwnd((vb_i32)A(&a[0]));
+    if (!w) return 0;
+    QWidget *top = nullptr;
+    for (QWidget *p = w; p; p = p->parentWidget()) if (dynamic_cast<FormWidget *>(p) || p->isWindow()) { top = p; if (p->isWindow()) break; }
+    return top ? hwnd_of(top) : 0;
 }
 static vb_i64 u_SetParent(vb_i32 argc, vb_dllarg *a)
 {
@@ -500,6 +526,45 @@ static vb_i64 u_SetWindowLongA(vb_i32 argc, vb_dllarg *a)
             t->setWindowFlag(Qt::FramelessWindowHint, !caption);
             if (vis) t->show();
         }
+    }
+    if ((idx == -16 || idx == -20) && !w->isWindow() && w->property("vbuctl").isValid()) {
+        /* a UserControl's window: its border by WS_BORDER / WS_EX_CLIENTEDGE / WS_EX_STATICEDGE (Krool's
+           ComCtlsChangeBorderStyle - the sunken box of his IPAddress) */
+        auto &wl = wlongs[h];
+        vb_i32 st = idx == -16 ? v : (wl.count(-16) ? wl[-16] : 0);
+        vb_i32 ex = idx == -20 ? v : (wl.count(-20) ? wl[-20] : 0);
+        /* (a frame over the canvas, the canvas inside it as the client area of Windows; the themed edge of
+           comctl32 6: one line of #ABADB3; WS_BORDER: a dark one) */
+        int m = (ex & 0x200) ? 2 : ((ex & 0x20000) || (st & 0x800000)) ? 1 : 0;
+        QFrame *fr = w->findChild<QFrame *>("lbucframe", Qt::FindDirectChildrenOnly);
+        if (m && !fr) {
+            fr = new QFrame(w);
+            fr->setObjectName("lbucframe");
+            fr->setAttribute(Qt::WA_TransparentForMouseEvents);
+            struct Fit : QObject {
+                QPointer<QFrame> f; explicit Fit(QFrame *x, QObject *p) : QObject(p), f(x) {}
+                bool eventFilter(QObject *o, QEvent *e) override
+                {
+                    if (f && (e->type() == QEvent::Resize || e->type() == QEvent::Show || e->type() == QEvent::ChildAdded)) {
+                        f->setGeometry(static_cast<QWidget *>(o)->rect());
+                        f->raise();
+                    }
+                    return false;
+                }
+            };
+            w->installEventFilter(new Fit(fr, w));
+        }
+        if (fr) {
+            QPalette p = fr->palette();
+            p.setColor(QPalette::WindowText, (ex & 0x200) ? QColor(0xAB, 0xAD, 0xB3) : QColor(0x64, 0x64, 0x64));
+            fr->setPalette(p);
+            fr->setFrameStyle(m ? QFrame::Box | QFrame::Plain : QFrame::NoFrame);
+            fr->setLineWidth(1);
+            fr->setGeometry(w->rect());
+            fr->setVisible(m != 0);
+            fr->raise();
+        }
+        if (QLayout *lay = w->layout()) lay->setContentsMargins(m, m, m, m);
     }
     if (idx == -20 && w->isWindow() && ((v ^ old) & 0x8)) {   /* WS_EX_TOPMOST */
         bool vis = t->isVisible();
@@ -1349,6 +1414,43 @@ static vb_i64 g_TextOutA(vb_i32 argc, vb_dllarg *a)
     gfx_update(g);
     return 1;
 }
+/* TabbedTextOut(hdc, x, y, lpString, nCount, nTabPositions, lpnTabStopPositions, nTabOrigin): the parts between the
+   tabs at the tab stops (none: every 8 average characters; one: every that many pixels); MAKELONG(width, height) */
+static vb_i64 u_TabbedTextOutA(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 8) return 0;
+    vb_i32 dc = (vb_i32)A(&a[0]);
+    QString t = astr(&a[3]);
+    if (A(&a[4]) >= 0) t = t.left((int)A(&a[4]));
+    int n = (int)A(&a[5]), org = (int)A(&a[7]);
+    vb_i32 *stops = n > 0 ? (vb_i32 *)vb_dllarg_ptr(&a[6], n * 4) : nullptr;
+    Gfx *g = gfx_of_dc(dc);
+    if (!g) return 0;
+    DcState &s = dc_state(dc);
+    QFont f = dc_font(dc);
+    QFontMetrics fm(f);
+    int x0 = (int)A(&a[1]), y = (int)A(&a[2]), x = x0;
+    int every = n == 1 && stops ? std::max(1, (int)stops[0]) : 8 * std::max(1, fm.averageCharWidth());
+    QPainter p(&g->img);
+    p.setFont(f);
+    p.setPen(s.text);
+    QStringList parts = t.split('\t');
+    for (int i = 0; i < parts.size(); i++) {
+        if (i > 0) {
+            int nx = -1;
+            if (n > 1 && stops) for (int k = 0; k < n; k++) if (org + std::abs((int)stops[k]) > x) { nx = org + std::abs((int)stops[k]); break; }
+            if (nx < 0) nx = org + ((x - org) / every + 1) * every;
+            x = nx;
+        }
+        int w = fm.horizontalAdvance(parts[i]);
+        if (s.bkmode == 2) p.fillRect(QRect(x, y, w, fm.height()), s.back);
+        p.drawText(x, y + fm.ascent(), parts[i]);
+        x += w;
+    }
+    p.end();
+    gfx_update(g);
+    return (vb_i64)(((vb_u32)fm.height() << 16) | (vb_u32)((x - x0) & 0xFFFF));
+}
 static vb_i64 u_DrawTextA(vb_i32 argc, vb_dllarg *a)
 {
     if (argc < 5) return 0;
@@ -1832,6 +1934,64 @@ static vb_i64 g_GetTextMetricsA(vb_i32 argc, vb_dllarg *a)
     return 1;
 }
 
+static vb_i64 g_GetTextMetricsW(vb_i32 argc, vb_dllarg *a)   /* TEXTMETRICW: its characters as WCHARs */
+{
+    if (argc < 2) return 0;
+    unsigned char *tm = (unsigned char *)vb_dllarg_ptr(&a[1], 57);
+    if (!tm) return 0;
+    QFont f = dc_font((vb_i32)A(&a[0]));
+    QFontMetrics fm(f);
+    vb_i32 v[8] = { fm.height(), fm.ascent(), fm.descent(), 0, fm.leading(), fm.averageCharWidth(), fm.maxWidth(), f.bold() ? 700 : 400 };
+    memset(tm, 0, 57);
+    memcpy(tm, v, sizeof v);
+    vb_u16 ch[4] = { ' ', 0xFFFD, '?', ' ' };
+    memcpy(tm + 44, ch, 8);
+    tm[52] = f.italic(); tm[53] = f.underline(); tm[54] = f.strikeOut(); tm[55] = 0x26; tm[56] = 1;
+    return 1;
+}
+/* EnumFontFamiliesExW(hDC, LOGFONTW, proc, lParam, 0): the families of the fonts of the system, each to the program's
+   procedure (ENUMLOGFONTEXW, NEWTEXTMETRICEXW, TRUETYPE_FONTTYPE, lParam) until it gives 0 (Krool's FontCombo) */
+static vb_i64 g_EnumFontFamiliesExW(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 4) return 0;
+    vb_i64 proc = A(&a[2]);
+    if (!vb_callback_fn(proc)) return 0;
+    const unsigned char *lf = (const unsigned char *)vb_dllarg_ptr(&a[1], 92);
+    QString want = lf ? QString::fromUtf16((const char16_t *)(lf + 28), 32) : QString();
+    want.truncate(want.indexOf(QChar(0)) < 0 ? 32 : want.indexOf(QChar(0)));
+    static unsigned char elf[348], ntm[100];
+    vb_i32 r = 1;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    struct { QStringList families() const { return QFontDatabase::families(); }
+             bool isPrivateFamily(const QString &f) const { return QFontDatabase::isPrivateFamily(f); }
+             bool isFixedPitch(const QString &f) const { return QFontDatabase::isFixedPitch(f); } } fdb;
+#else
+    QFontDatabase fdb;                          /* (Qt 5 of the Windows builds: not static there) */
+#endif
+    QStringList fams = fdb.families();
+    for (const QString &fam : fams) {
+        if (!want.isEmpty() && fam.compare(want, Qt::CaseInsensitive)) continue;
+        if (fdb.isPrivateFamily(fam)) continue;
+        memset(elf, 0, sizeof elf); memset(ntm, 0, sizeof ntm);
+        /* (the metrics of a 10-point face, not of each font: loading every font of the system took minutes) */
+        struct { int height() const { return 16; } int ascent() const { return 13; } int descent() const { return 3; }
+                 int leading() const { return 0; } int averageCharWidth() const { return 7; } int maxWidth() const { return 20; } } fm;
+        vb_i32 h = -fm.height(); memcpy(elf, &h, 4);
+        vb_i32 wt = 400; memcpy(elf + 16, &wt, 4);
+        elf[23] = 1;                                          /* lfCharSet: DEFAULT_CHARSET */
+        elf[27] = fdb.isFixedPitch(fam) ? 0x31 : 0x22;   /* FIXED_PITCH | FF_MODERN, VARIABLE_PITCH | FF_SWISS */
+        wstr_put((vb_wchar *)(elf + 28), 32, fam);
+        wstr_put((vb_wchar *)(elf + 92), 64, fam);            /* elfFullName */
+        wstr_put((vb_wchar *)(elf + 220), 32, "Regular");    /* elfStyle */
+        wstr_put((vb_wchar *)(elf + 284), 32, "Western");    /* elfScript */
+        vb_i32 tv[8] = { fm.height(), fm.ascent(), fm.descent(), 0, fm.leading(), fm.averageCharWidth(), fm.maxWidth(), 400 };
+        memcpy(ntm, tv, sizeof tv);
+        vb_i32 args[4] = { vb_varptr(elf, sizeof elf), vb_varptr(ntm, sizeof ntm), 4, (vb_i32)A(&a[3]) };   /* TRUETYPE_FONTTYPE */
+        r = vb_callback(proc, 4, args);
+        if (vb_errpend || !r) break;
+    }
+    return r;
+}
 static vb_i64 g_FrameRgn(vb_i32 argc, vb_dllarg *a)
 {
     if (argc < 5) return 0;
@@ -2037,6 +2197,28 @@ static vb_i64 u_RemovePropA(vb_i32 argc, vb_dllarg *a)
     if (it == wprops.end()) return 0;
     vb_i64 v = it->second; wprops.erase(it); return v;
 }
+/* SetPropW / GetPropW / RemovePropW (Windows: of the program's windows - Krool's ComCtlsSetSubclass marks its trackbar
+   with GetPropW / SetPropW "ComCtlsSubclassInit"; user32's went to a window of Windows of the same number, and the
+   second run found the mark there and did not subclass) */
+static QString prop_key_w(vb_dllarg *a)
+{
+    if (a->kind == VBD_INT && (vb_u64)a->i < 0x10000) return QString("#%1").arg(a->i);
+    return (a->kind == VBD_INT || a->kind == VBD_PTR) ? wstr_arg(a).toLower() : prop_key(a);
+}
+static vb_i64 u_SetPropW(vb_i32 argc, vb_dllarg *a) { if (argc < 3) return 0; wprops[{ (vb_i32)A(&a[0]), prop_key_w(&a[1]) }] = A(&a[2]); return 1; }
+static vb_i64 u_GetPropW(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 2) return 0;
+    auto it = wprops.find({ (vb_i32)A(&a[0]), prop_key_w(&a[1]) });
+    return it == wprops.end() ? 0 : it->second;
+}
+static vb_i64 u_RemovePropW(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 2) return 0;
+    auto it = wprops.find({ (vb_i32)A(&a[0]), prop_key_w(&a[1]) });
+    if (it == wprops.end()) return 0;
+    vb_i64 v = it->second; wprops.erase(it); return v;
+}
 /* DrawFrameControl: the face and the 3-D edges of a button (the frame types are drawn alike) */
 static vb_i64 u_DrawFrameControl(vb_i32 argc, vb_dllarg *a)
 {
@@ -2118,7 +2300,7 @@ static const ApiName gui_user32[] = {
     { "IsWindowEnabled", u_IsWindowEnabled }, { "IsIconic", u_IsIconic }, { "IsZoomed", u_IsZoomed },
     { "EnableWindow", u_EnableWindow }, { "MoveWindow", u_MoveWindow }, { "BringWindowToTop", u_BringWindowToTop },
     { "SetForegroundWindow", u_BringWindowToTop }, { "SetActiveWindow", u_BringWindowToTop },
-    { "GetParent", u_GetParent }, { "SetParent", u_SetParent }, { "DestroyWindow", u_DestroyWindow },
+    { "GetParent", u_GetParent }, { "GetAncestor", u_GetAncestor }, { "SetParent", u_SetParent }, { "DestroyWindow", u_DestroyWindow },
     { "CloseWindow", u_CloseWindow }, { "FlashWindow", u_FlashWindow }, { "FlashWindowEx", u_FlashWindow },
     { "GetWindow", u_GetWindow }, { "GetClassNameA", u_GetClassNameA },
     { "WindowFromPoint", u_WindowFromPoint }, { "ChildWindowFromPoint", u_WindowFromPoint },
@@ -2134,6 +2316,7 @@ static const ApiName gui_user32[] = {
     { "SendMessageLong", u_SendMessageA }, { "SendMessageString", u_SendMessageA },
     { "PostMessageA", u_PostMessageA }, { "SendMessageTimeoutA", u_SendMessageA },
     { "FillRect", u_FillRect }, { "FrameRect", u_FrameRect }, { "DrawTextA", u_DrawTextA }, { "DrawTextExA", u_DrawTextA },
+    { "TabbedTextOutA", u_TabbedTextOutA }, { "TabbedTextOut", u_TabbedTextOutA },
     { "SetWindowRgn", u_SetWindowRgn }, { "LoadImageA", u_LoadImageA }, { "LoadBitmapA", u_LoadImageA },
     { "DrawEdge", u_DrawEdge }, { "RegisterWindowMessageA", u_RegisterWindowMessageA },
     { "GetWindowThreadProcessId", u_GetWindowThreadProcessId }, { "MapVirtualKeyA", u_MapVirtualKeyA },
@@ -2164,6 +2347,16 @@ static const ApiName gui_user32[] = {
     { "PostThreadMessageA", u_PostThreadMessageA }, { "BeginPaint", u_BeginPaint }, { "EndPaint", u_EndPaint },
     { "EnumThreadWindows", u_EnumThreadWindows }, { "GetCurrentThreadId", gui_ret1 },
 };
+/* SetViewportOrgEx ... (hDC, [x, y,] lpPoint): the old origin 0, 0 (a DC of the runtime has none); 1 */
+static vb_i64 g_org_ex(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc >= 2 && (a[argc - 1].kind == VBD_PTR || (a[argc - 1].kind == VBD_INT && a[argc - 1].i))) {
+        vb_i32 *p = (vb_i32 *)vb_dllarg_ptr(&a[argc - 1], 8);
+        if (p) { p[0] = 0; p[1] = 0; }
+    }
+    return 1;
+}
+static vb_i64 g_simplergn(vb_i32, vb_dllarg *) { return 2; }   /* SIMPLEREGION */
 static const ApiName gui_gdi32[] = {
     { "GetBitmapBits", g_GetBitmapBits }, { "SetBitmapBits", g_SetBitmapBits }, { "PlgBlt", g_PlgBlt },
     { "ExtCreateRegion", g_ExtCreateRegion }, { "GetTextColor", g_GetTextColor }, { "GetBkColor", g_GetBkColor },
@@ -2184,7 +2377,7 @@ static const ApiName gui_gdi32[] = {
     { "PtInRegion", g_PtInRegion }, { "FillRgn", g_FillRgn },
     { "FrameRgn", g_FrameRgn }, { "InvertRgn", g_InvertRgn }, { "PaintRgn", g_FillRgn }, { "GetRgnBox", g_GetRgnBox },
     { "GetTextExtentPoint32A", g_GetTextExtentPoint32A }, { "GetTextExtentPointA", g_GetTextExtentPoint32A },
-    { "GetTextMetricsA", g_GetTextMetricsA },
+    { "GetTextMetricsA", g_GetTextMetricsA }, { "GetTextMetricsW", g_GetTextMetricsW }, { "EnumFontFamiliesExW", g_EnumFontFamiliesExW },
     { "GetDIBits", g_GetDIBits }, { "SetDIBits", g_SetDIBits }, { "StretchDIBits", g_StretchDIBits },
     { "SetDIBitsToDevice", g_SetDIBitsToDevice }, { "CreateBrushIndirect", g_CreateBrushIndirect },
     { "CreateFontIndirectA", g_CreateFontIndirectA }, { "CreateFontIndirect", g_CreateFontIndirectA }, { "Pie", g_Pie },
@@ -2193,6 +2386,12 @@ static const ApiName gui_gdi32[] = {
     { "GdiTransparentBlt", m_TransparentBlt }, { "SetROP2", gui_ret1 }, { "GetDeviceGammaRamp", gui_ret0 },
     { "SetDeviceGammaRamp", gui_ret0 }, { "AddFontResourceA", gui_ret1 }, { "RemoveFontResourceA", gui_ret1 },
     { "BeginPath", gui_ret1 }, { "EndPath", gui_ret1 }, { "SelectClipRgn", gui_ret1 }, { "GdiFlush", gui_ret1 },
+    /* (VBCCR's drawing of a parent's background: the origins and clips of a DC kept as they are) */
+    { "SetViewportOrgEx", g_org_ex }, { "SetWindowOrgEx", g_org_ex }, { "OffsetWindowOrgEx", g_org_ex },
+    { "OffsetViewportOrgEx", g_org_ex }, { "GetViewportOrgEx", g_org_ex }, { "GetWindowOrgEx", g_org_ex },
+    { "ExcludeClipRect", g_simplergn }, { "IntersectClipRect", g_simplergn }, { "ExtSelectClipRgn", g_simplergn },
+    { "GetClipRgn", gui_ret0 }, { "GetLayout", gui_ret0 }, { "SetLayout", gui_ret0 }, { "GetTextAlign", gui_ret0 },
+    { "SetTextAlign", gui_ret0 },
 };
 /* OleCreatePictureIndirect(PICTDESC, riid, fOwn, IPic): a StdPicture of a bitmap (or an icon) handle */
 static vb_i64 o_OleCreatePictureIndirect(vb_i32 argc, vb_dllarg *a)
@@ -2248,6 +2447,7 @@ static const ApiName gui_ext[] = {          /* winapi_ext.inc (Phase 20.17): bef
     { "SystemParametersInfoW", u_SystemParametersInfoW }, { "GetMonitorInfoA", u_GetMonitorInfoA2 },
     { "GetMonitorInfo", u_GetMonitorInfoA2 }, { "GetMonitorInfoW", u_GetMonitorInfoW },
     { "RegisterClassExW", u_RegisterClassExW }, { "RegisterClassW", u_RegisterClassW }, { "SendMessageW", u_SendMessageW },
+    { "GetClassInfoExW", u_GetClassInfoExW }, { "UnregisterClassW", u_UnregisterClassW }, { "SetClassLongW", gui_ret0 }, { "SetClassLongPtrW", gui_ret0 },
     { "SendMessageTimeoutW", u_SendMessageW }, { "TrackMouseEvent", u_TrackMouseEvent }, { "_TrackMouseEvent", u_TrackMouseEvent },
     { "ImageList_Create", c_ImageList_Create }, { "ImageList_Destroy", c_ImageList_Destroy },
     { "ImageList_Duplicate", c_ImageList_Duplicate }, { "ImageList_Add", c_ImageList_Add },
@@ -2349,6 +2549,12 @@ static vb_apiext gui_api(const char *lib, const char *name)
         if (!strcmp(wsame_w[i], name)) { snprintf(anw, sizeof anw, "%.*sA", (int)strlen(name) - 1, name); name = anw; break; }
     if (!strcmp(lib, "user32") && !strcmp(name, "SendMessageW")) { ensure_app(); return u_SendMessageW; }
     if (!strcmp(lib, "user32") && !strcmp(name, "IsWindowUnicode")) { ensure_app(); return u_IsWindowUnicode; }
+    if (!strcmp(lib, "user32") && !strcmp(name, "GetDlgItem")) { ensure_app(); return uw_GetDlgItem; }
+    if (!strcmp(lib, "user32") && !strcmp(name, "SetPropW")) { ensure_app(); return u_SetPropW; }
+    if (!strcmp(lib, "user32") && !strcmp(name, "GetPropW")) { ensure_app(); return u_GetPropW; }
+    if (!strcmp(lib, "user32") && !strcmp(name, "RemovePropW")) { ensure_app(); return u_RemovePropW; }
+    if (!strcmp(lib, "user32") && !strcmp(name, "GetDlgCtrlID")) { ensure_app(); return uw_GetDlgCtrlID; }
+    if (!strcmp(lib, "user32") && (!strcmp(name, "SendDlgItemMessageA") || !strcmp(name, "SendDlgItemMessage"))) { ensure_app(); return uw_SendDlgItemMessageA; }
 #else
     /* the W ones that take no string (fafalone's ucSimplePlayer: GetWindowLongW): the A ones here */
     static const char *const wsame[] = { "GetWindowLongW", "SetWindowLongW", "GetClassLongW", "CallWindowProcW",

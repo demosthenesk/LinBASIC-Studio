@@ -185,3 +185,288 @@ ok
 
 Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\DEV-20\rd58\M.bas', Line 7 : Expected Sub, Function, or Property
 Build of 'c43_var_hides_sub.exe' failed.
+==== c44_condcomp_values 
+
+Build of 'c44_condcomp_values.exe' succeeded.
+0|0
+1|0,333333333333333
+2|0,3333333
+3|1,5
+4|1,1
+5|1,10000002384186
+6|1E+15
+7|100000000000000
+8|0,00001
+9|0,0001
+10|1,23456789012346E+17
+11|1,2346
+12|2,5
+13|4
+14|3
+15|-3
+16|-2
+17|0
+18|2
+19|4
+20|-2
+21|2
+22|-3
+23|-2
+24|-1
+25|0,5
+26|64
+27|-4
+28|-1
+29|-32768
+30|-1
+31|65536
+32|-1
+33|2
+34|11
+35|2,5
+36|16
+37|12
+38|-2
+39|True
+40|-1
+41|False
+42|-2
+43|1
+44|1
+45|True
+46|True
+47|True
+48|True
+49|True
+50|True
+51|False
+52|False
+53|True
+54|True
+55|True
+56|True
+57|True
+58|True
+59|True
+60|True
+61|1,5
+62|0,1
+63|31/12/1899
+64|31/12/1899 12:00:00 לל
+65|12:00:00 נל
+66|1:30:00 לל
+67|1/2/2000
+68|1/1/1900 6:00:00 נל
+69|2
+70|x
+71|1
+72|
+73|4,5
+74|255
+75|-5
+76|100000
+77|2147483648
+78|3
+79|0,333333333333333
+80|1,5
+81|1,5
+82|1,5
+83|0
+84|1
+85|0
+86|0
+87|0
+88|-2
+89|-1
+90|6
+91|1
+92|250
+93|1,5
+94|1234,5
+95|65535
+96|32767
+97|1E+20
+98|-0,5
+99|0,3333333
+100|0,3333333
+101|0,333333333333333
+102|0,333333333333333
+103|0,3
+104|1
+105|1,4142135623731
+106|1,4142135623731
+107|2
+108|1
+109|1
+110|3
+111|6
+112|3
+113|4
+114|5
+115|0
+116|7
+117|T
+118|F
+119|T
+120|F
+121|T
+122|T
+123|T
+124|F
+125|T
+126|F
+127|F
+==== c45_condcomp_variants 
+
+Build of 'c45_condcomp_variants.exe' succeeded.
+0|0
+1|1
+2|0
+3|0
+4|0
+5|1
+6|2
+7|65535
+8|-1
+9|32768
+10|-1
+11|0
+12|True
+13|False
+14|True
+15|1
+16|00
+17|1
+18|True
+19|False
+20|True
+21|True
+22|101
+23|11
+24|11
+25|11
+26|5
+27|True
+28|False
+29|True
+30|True
+31|True
+32|True
+33|True
+34|True
+35|True
+36|True
+37|0,000001
+38|0,0000001
+39|0,000015
+40|0,0000015
+41|0,00000015
+42|1,23456789012345E-04
+43|1E+15
+44|999999999999999
+45|1,23456789012346E+15
+46|0,00001
+47|1E+07
+48|1,234568E+07
+49|1234567
+50|100000000000000
+51|29/12/1899
+52|29/12/1899 12:00:00 לל
+53|12:00:00 לל
+54|1/1/2000
+55|1/1/2000 10:00:00 נל
+56|31/12/2000
+57|9
+58|8
+==== c46_condcomp_compare 
+
+Build of 'c46_condcomp_compare.exe' succeeded.
+0|False
+1|True
+2|False
+3|True
+4|1
+5|-2
+6|1
+7|True
+8|True
+9|-1
+10|32768
+11|1073676289
+12|2147483648
+13|-32769
+14|32768
+15|32768
+16|32768
+17|True
+18|False
+19|True
+20|False
+21|True
+22|True
+23|False
+24|True
+25|True
+26|True
+27|True
+28|True
+29|16
+30|65535
+31|32768
+32|65535
+33|255
+34|65535
+35|0,000001
+36|0,0000001
+37|0,000000000000001
+38|1E-16
+39|1,23E-14
+40|0,123456789012346
+41|-0,000015
+42|0,000001
+43|1,5E-07
+44|0,1234567
+45|123456789012346
+46|4,5
+47|3
+48|3
+49|4
+50|a5
+51|6
+52|5a
+53|1
+54|01
+55|0
+56|False
+57|F
+58|T
+59|T
+60|F
+==== c47_condcomp_clng 
+
+Build of 'c47_condcomp_clng.exe' succeeded.
+not shared
+no capture
+log 1
+==== c48_condcomp_clng_vbp 
+
+Build of 'c48_condcomp_clng_vbp.exe' succeeded.
+shared
+capture 1
+capture 2
+==== c49_condcomp_dup 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\DEV-22\compile\c49_condcomp_dup\c49_condcomp_dup.bas', Line 4 : Duplicate definition
+Build of 'c49_condcomp_dup.exe' failed.
+==== c50_condcomp_func 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\DEV-22\compile\c50_condcomp_func\c50_condcomp_func.bas', Line 1 : Variable not defined
+Build of 'c50_condcomp_func.exe' failed.
+==== c51_condcomp_inactive 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\DEV-22\compile\c51_condcomp_inactive\c51_condcomp_inactive.bas', Line 5 : Division by zero
+Build of 'c51_condcomp_inactive.exe' failed.
+==== c52_condcomp_overflow 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\DEV-22\compile\c52_condcomp_overflow\c52_condcomp_overflow.bas', Line 1 : Overflow
+Build of 'c52_condcomp_overflow.exe' failed.

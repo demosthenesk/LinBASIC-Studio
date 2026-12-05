@@ -35,6 +35,10 @@ int vbos_ansi_codepage(void);
 int vbos_command_line(char *out, int cap);       /* Windows: Command$ as VB6 has it; 0 elsewhere */
 int vbos_user_lcid(void);
 void vbos_console_utf8(void);
+/* Windows, a stream that is the console: n bytes of UTF-8 written with WriteConsoleW (1), else 0 (then fwrite);
+   a line typed there with ReadConsoleW, UTF-8 without its end (malloc), else 0. Linux: always 0 */
+int vbos_console_write(FILE *f, const char *u8, int n);
+char *vbos_console_line(FILE *f);
 /* the Scripting runtime (scripting.c) */
 int vbos_times(const char *path, long long *created, long long *accessed, long long *modified);
 int vbos_disk(const char *path, double *total, double *freeb, double *avail);   /* bytes; 0 = ok */

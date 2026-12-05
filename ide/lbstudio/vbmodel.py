@@ -42,6 +42,60 @@ def default_codepage():
 
 ADDIN_GUID = "{AC0714F6-3D04-11D1-AE7D-00A0C90F26F4}"   # the Add-In designer of an add-in project (12.5)
 
+# ------------------------------------------------------------ the code page of a project
+# VB6 keeps its files in one ANSI code page. When the code has characters the project's code page has not, the
+# IDE offers the code page that has them all and keeps it in the .vbp ([LinBASIC] CodePage=cp1253); the compiler
+# reads the files with it, and the program uses it as its ANSI code page on Linux.
+CODEPAGE_NAMES = {"cp1252": "Western European", "cp1253": "Greek", "cp1250": "Central European",
+                  "cp1251": "Cyrillic", "cp1254": "Turkish", "cp1255": "Hebrew", "cp1256": "Arabic",
+                  "cp1257": "Baltic", "cp1258": "Vietnamese", "cp874": "Thai", "cp932": "Japanese",
+                  "cp936": "Chinese Simplified", "cp949": "Korean", "cp950": "Chinese Traditional"}
+CODEPAGE_ASK = None     # (project, old, new, chars) -> bool: the question to the user (None: a message box)
+
+
+class CodePageError(OSError):
+    """the project was not written: characters its code page has not (shown like other errors of a save)"""
+
+
+def codepage_label(cp):
+    return f"{cp} ({CODEPAGE_NAMES[cp]})" if cp in CODEPAGE_NAMES else cp
+
+
+def _ask_codepage(project, old, new, chars):
+    """the question of a save (or F5 / Make) when the code has characters the code page has not"""
+    try:
+        from PyQt6.QtWidgets import QApplication, QMessageBox
+    except ImportError:
+        return True
+    app = QApplication.instance()
+    if app is None:
+        return True
+    sample = " ".join(chars[:16]) + (" …" if len(chars) > 16 else "")
+    r = QMessageBox.question(
+        app.activeWindow(), "LinBASIC Studio",
+        f"The code has characters that the code page of the project, {codepage_label(old)}, does not have:\n\n"
+        f"{sample}\n\nVB6 keeps the files of a project in one ANSI code page. Use {codepage_label(new)} for "
+        f"this project?\n\n(It is kept in the .vbp as [LinBASIC] CodePage={new}. Tools > Options > Environment "
+        f"sets the code page of new projects.)",
+        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.Yes)
+    return r == QMessageBox.StandardButton.Yes
+
+
+def _bad_chars(text, cp):
+    """the characters of text that the code page cp has not (in their order, once each)"""
+    try:
+        text.encode(cp, errors="surrogateescape")
+        return []
+    except UnicodeEncodeError:
+        pass
+    out = []
+    for ch in dict.fromkeys(text):
+        try:
+            ch.encode(cp, errors="surrogateescape")
+        except UnicodeEncodeError:
+            out.append(ch)
+    return out
+
 
 class Module:
     """One source file of the project (form, module, class ...)."""
@@ -155,10 +209,21 @@ class Module:
     def save(self, path=None):
         self.sync()
         target = path or self.path
+        if self.kind == "Module" and self.sf is not None and self.sf.attribute("VB_Name") is None:
+            # (a .bas that was empty or lost its header: VB6 needs its name, and writes CR LF)
+            self.sf.attributes.insert(0, ("VB_Name", f'"{self.name}"', f'Attribute VB_Name = "{self.name}"'))
+            self.sf.crlf = self.sf.trailing_newline = True
+        old_cp = self.project.encoding
+        self.project.check_codepage([self])     # (a code page it needs: asked, or CodePageError)
         if FILE_HOOK is not None and not FILE_HOOK("before", self.project, self, target):
             return False                        # (an add-in cancelled it: RequestWriteFile)
         os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
         self.write_form(target, permanent=True)
+        if self.project.encoding != old_cp and self.project.path and path is None:
+            self.project.vbp.save(self.project.path)   # the .vbp says the new code page of the file at once
+            for m in self.project.modules:      # and the other files with letters outside ASCII are written in it
+                if m is not self and m.dirty and m.sf is not None and os.path.exists(m.path):
+                    m.save()
         self.dirty = False
         if FILE_HOOK is not None:
             FILE_HOOK("after", self.project, self, target)
@@ -341,6 +406,9 @@ class VBProject:
         p.encoding = encoding or p.encoding
         p.path = os.path.abspath(path)
         p.vbp = load_project(p.path, p.encoding)
+        if p.vbp.codepage and p.vbp.codepage != p.encoding:   # its own code page ([LinBASIC] CodePage)
+            p.encoding = p.vbp.codepage
+            p.vbp = load_project(p.path, p.encoding)
         p.load_ext_components()
         for kind, name, rel in p.vbp.members():
             full = p.vbp.resolve(rel)
@@ -412,7 +480,53 @@ class VBProject:
     def any_dirty(self):
         return self.dirty or any(m.dirty for m in self.modules)
 
+    # ------------------------------------------------------------------ the code page
+    def check_codepage(self, modules=None):
+        """before the files are written (Save, F5, Make): when the code of modules (default: all) has characters
+        the project's code page has not, the code page that has them all is offered (and kept in the .vbp);
+        CodePageError when there is none or the user says No (nothing is written then)"""
+        mods = [m for m in (self.modules if modules is None else modules) if m.sf is not None]
+        texts = []
+        for m in mods:
+            m.sync()
+            texts.append(m.sf.dumps())
+        if modules is None and self.vbp is not None:
+            texts.append(self.vbp.dumps())      # (its Title, its version texts ...)
+        bad = []
+        for t in texts:
+            bad += [c for c in _bad_chars(t, self.encoding) if c not in bad]
+        if not bad:
+            return
+        every = "".join(texts) + "".join(m.sf.dumps() for m in self.modules if m.sf is not None and m not in mods)
+        from . import settings
+        pref = [(settings.S["codepage"] if settings.S is not None else "") or "", default_codepage()]
+        new = next((cp for cp in dict.fromkeys([c for c in pref if c] + list(CODEPAGE_NAMES))
+                    if cp != self.encoding and not _bad_chars(every, cp)), None)
+        sample = " ".join(bad[:16])
+        if new is None:
+            raise CodePageError(f"Not saved: the code has characters that no single ANSI code page has ({sample}); "
+                                f"VB6 keeps the files of a project in one code page")
+        ask = CODEPAGE_ASK or _ask_codepage
+        if not ask(self, self.encoding, new, bad):
+            raise CodePageError(f"Not saved: the code has characters that the code page of the project, "
+                                f"{codepage_label(self.encoding)}, does not have ({sample})")
+        self.set_codepage(new)
+
+    def set_codepage(self, cp):
+        """the code page of the project's files from now on: kept in the .vbp ([LinBASIC] CodePage); the files
+        with letters outside ASCII are to be written again in it"""
+        self.encoding = cp
+        self.vbp.encoding = cp
+        self.vbp.section_set("LinBASIC", "CodePage", cp)
+        self.dirty = True
+        for m in self.modules:
+            if m.sf is not None:
+                m.sf.encoding = cp
+                if any(ord(c) > 127 for c in m.sf.dumps()):
+                    m.dirty = True
+
     def save(self, path=None):
+        self.check_codepage()                   # (before anything is written)
         if self.path is None:
             self.never_saved = True             # (the add-ins: DoGetNewFileName for the .vbp)
         if path:
@@ -465,6 +579,7 @@ class VBProject:
 
     def write_copy(self, folder):
         """the project as it is in the editors (not saved yet) into folder: what F5 compiles"""
+        self.check_codepage()                   # (the copy is written in the project's code page too)
         os.makedirs(folder, exist_ok=True)
         src_dir = os.path.dirname(self.path) if self.path else None
         for m in self.modules:

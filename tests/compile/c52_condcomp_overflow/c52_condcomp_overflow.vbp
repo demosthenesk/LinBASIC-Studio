@@ -1,0 +1,5 @@
+Type=Exe
+Module=ModMain; c52_condcomp_overflow.bas
+Startup="Sub Main"
+ExeName32="c52_condcomp_overflow.exe"
+Name="c52_condcomp_overflow"

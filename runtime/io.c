@@ -9,6 +9,12 @@
 #include <strings.h>
 #include <ctype.h>
 #include <time.h>
+#ifndef _WIN32
+#include <unistd.h>
+#else
+#include <io.h>
+#include <fcntl.h>
+#endif
 
 #define NFILES 1024                             /* (VB6 takes #512 too) */
 static vbfile files[NFILES];
@@ -62,25 +68,60 @@ static int open_as(const char *p)
     return r;
 }
 
+/* a console program: Open "/dev/stdout" (stdin, stderr, /dev/fd/0-2, /proc/self/fd/0-2) or "CON" (Input: the
+ * standard input, else the standard output), "CONIN$", "CONOUT$" For Output / Append / Input, on Linux and on
+ * Windows. The stream is taken by its descriptor (dup), not opened by its name: that also works when it is a socket
+ * (a launcher, a service) or redirected, and the same stream may be open for input and for output at once (on a
+ * terminal both names are the same /dev/pts/N). Its text is UTF-8, as the terminal's (on the console of Windows:
+ * WideChar, vbos_console_write / vbos_console_line). std_fd: 0, 1, 2; -1: a file; 3: /dev/tty (Linux), opened by
+ * name but UTF-8 too */
+static int std_fd(const char *p, int mode)
+{
+    static const char *names[3][3] = { { "/dev/stdin", "/dev/fd/0", "/proc/self/fd/0" },
+                                       { "/dev/stdout", "/dev/fd/1", "/proc/self/fd/1" },
+                                       { "/dev/stderr", "/dev/fd/2", "/proc/self/fd/2" } };
+    for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) if (!strcmp(p, names[i][j])) return i;
+    if (!strcasecmp(p, "CONIN$")) return 0;
+    if (!strcasecmp(p, "CONOUT$")) return 1;
+    if (!strcasecmp(p, "CON")) return mode == VBF_INPUT ? 0 : 1;
+#ifndef _WIN32
+    if (!strcmp(p, "/dev/tty")) return 3;
+#endif
+    return -1;
+}
+
 void vb_open(vbs path, vb_i32 mode, vb_i32 fileno, vb_i32 reclen)
 {
     if (fileno < 1 || fileno >= NFILES) { vb_raise(52); return; }
     if (files[fileno].open) { vb_raise(55); return; }
     char *p = native_path(path);
     if (!*p) { vb_raise(75); return; }
-    {   /* open already: only Input, Binary or Random again in the same mode (VB6) */
+    int sfd = -1;
+    if (mode == VBF_INPUT || mode == VBF_OUTPUT || mode == VBF_APPEND) sfd = std_fd(p, mode);
+    if (sfd < 0) {  /* open already: only Input, Binary or Random again in the same mode (VB6) */
         int k = open_as(p);
         if (k && (mode == VBF_OUTPUT || mode == VBF_APPEND || files[k].mode != mode)) { vb_raise(55); return; }
     }
     const char *m = mode == VBF_INPUT ? "rb" : mode == VBF_OUTPUT ? "wb" : mode == VBF_APPEND ? "ab" : "r+b";
-    FILE *f = vbos_fopen(p, m);
+    FILE *f = 0;
+    if (sfd >= 0 && sfd < 3) {                  /* ("wb", not "ab": fdopen "a" would set O_APPEND on the stream) */
+        fflush(sfd == 2 ? stderr : stdout);
+        int d = dup(sfd);
+#ifdef _WIN32
+        if (d >= 0) _setmode(d, _O_BINARY);     /* (the line ends are written as they are: CR LF) */
+#endif
+        f = d >= 0 ? fdopen(d, mode == VBF_INPUT ? "rb" : "wb") : 0;
+        if (!f && d >= 0) close(d);
+        if (!f) errno = EACCES;                 /* (no such stream: a program without a console) */
+    } else
+        f = vbos_fopen(p, m);
     if (!f && (mode == VBF_BINARY || mode == VBF_RANDOM)) f = vbos_fopen(p, "w+b");
     if (!f) { vb_raise(errno == ENOENT ? (mode == VBF_INPUT ? 53 : 76) : errno == EACCES ? 75 : 75); return; }
     if (getenv("VBRT_UNBUFFERED")) setvbuf(f, 0, _IONBF, 0);   /* (tests: what a program that hangs wrote so far) */
     files[fileno].f = f; files[fileno].mode = mode; files[fileno].col = 0;
     files[fileno].reclen = reclen > 0 ? reclen : 128; files[fileno].open = 1;
-    files[fileno].eofflag = 0; files[fileno].lastrec = 0;
-    free(fpath[fileno]); fpath[fileno] = full_path(p);
+    files[fileno].eofflag = 0; files[fileno].lastrec = 0; files[fileno].utf8 = sfd >= 0;
+    free(fpath[fileno]); fpath[fileno] = sfd >= 0 ? 0 : full_path(p);
 }
 
 void vb_close(vb_i32 fileno)
@@ -119,30 +160,50 @@ static void fb_add(const char *s, int n)
     memcpy(fb_buf + fb_len, s, (size_t)n); fb_len += n;
 }
 
+/* the Immediate window of the IDE: standard output, or the file VBRT_DEBUG_OUT names (a console program that
+ * runs in a terminal with F5: its own output stays in the terminal, Debug.Print goes to the IDE) */
+static FILE *dbg_out(void)
+{
+    static FILE *d; static int done;
+    if (!done) {
+        done = 1;
+        const char *p = getenv("VBRT_DEBUG_OUT");
+        if (p && *p && (d = fopen(p, "ab")) != 0) setvbuf(d, 0, _IOLBF, 0);
+    }
+    return d ? d : stdout;
+}
+
 static void ch_write(const char *s, int n)
 {
     if (pr_ch == -2) pb_add(s, n);
     else if (pr_ch == 0) {
         /* Debug window: UTF-8 on standard output */
-        fwrite(s, 1, n, stdout);
+        fwrite(s, 1, n, dbg_out());
         for (int i = 0; i < n; i++) if ((s[i] & 0xC0) != 0x80) debug_col++;
     } else if (pr_f) {
         fb_add(s, n);
-        fb_col += n;
+        if (pr_f->utf8) { for (int i = 0; i < n; i++) if ((s[i] & 0xC0) != 0x80) fb_col++; }
+        else fb_col += n;
     }
 }
 static void ch_nl(void)
 {
     if (pr_ch == -2) { pb_add("\n", 1); pb_col = 0; }
-    else if (pr_ch == 0) { fputs("\n", stdout); debug_col = 0; }
+    else if (pr_ch == 0) { fputs("\n", dbg_out()); debug_col = 0; }
+#ifdef _WIN32
     else if (pr_f) { fb_add("\r\n", 2); fb_col = 0; }
+#else
+    else if (pr_f) { if (pr_f->utf8) fb_add("\n", 1); else fb_add("\r\n", 2); fb_col = 0; }   /* (the console: "\n") */
+#endif
 }
 static int ch_col(void) { return pr_ch == -2 ? pb_col : pr_ch == 0 ? debug_col : pr_f ? fb_col : 0; }
 /* the end of a Print # / Write #: its text into the file, unless an error came */
 static void fb_flush(void)
 {
     if (pr_f && pr_ch > 0 && !vb_errpend) {
-        if (fb_len) fwrite(fb_buf, 1, (size_t)fb_len, pr_f->f);
+        if (fb_len && !(pr_f->utf8 && vbos_console_write(pr_f->f, fb_buf, fb_len)))   /* (Windows: its console) */
+            fwrite(fb_buf, 1, (size_t)fb_len, pr_f->f);
+        if (pr_f->utf8) fflush(pr_f->f);        /* the console: a prompt shows before the Line Input after it */
         pr_f->col = fb_col;
     }
     fb_len = 0;
@@ -150,7 +211,7 @@ static void fb_flush(void)
 
 static void put_vbs(vbs s)
 {
-    if (pr_ch <= 0) { char *u = vb_stoutf8(s); ch_write(u, (int)strlen(u)); }
+    if (pr_ch <= 0 || (pr_f && pr_f->utf8)) { char *u = vb_stoutf8(s); ch_write(u, (int)strlen(u)); }
     else { int n; char *a = vb_stoansi(s, &n); ch_write(a, n); }
 }
 
@@ -257,7 +318,7 @@ void vb_pr_end(vb_i32 newline)
         return;
     }
     if (live() && newline) ch_nl();
-    if (pr_ch == 0) fflush(stdout);
+    if (pr_ch == 0) fflush(dbg_out());
     fb_flush();
     pr_pop();
 }
@@ -287,11 +348,25 @@ void vb_wr_end(void) { if (live()) ch_nl(); fb_flush(); pr_pop(); }
 
 /* ---------------------------------------------------------------- reading */
 static int rdc(vbfile *f) { return fgetc(f->f); }
+/* the text read from a file: ANSI, or UTF-8 from the console (vbfile.utf8) */
+static vbs str_in(vbfile *f, const char *b, int n)
+{
+    if (!f->utf8) return vb_sfromansi(b, n);
+    char *t = (char *)malloc((size_t)n + 1);
+    memcpy(t, b, (size_t)n); t[n] = 0;
+    vbs r = vb_sfromutf8(t);
+    free(t);
+    return r;
+}
 
 void vb_line_input(vb_i32 fileno, vbs *dst)
 {
     vbfile *f = getf(fileno, VBF_INPUT);
     if (!f) return;
+    if (f->utf8) {                              /* the console of Windows: the line as typed, any language */
+        char *l = vbos_console_line(f->f);
+        if (l) { vb_i32 m = vb_mark(); vb_sset(dst, vb_sfromutf8(l)); vb_release(m); free(l); return; }
+    }
     int c = rdc(f);
     if (c == EOF) { vb_raise(62); return; }
     char *buf = 0; size_t n = 0, cap = 0;
@@ -301,7 +376,7 @@ void vb_line_input(vb_i32 fileno, vbs *dst)
     }
     if (c == '\r') { int d = rdc(f); if (d != '\n' && d != EOF) ungetc(d, f->f); }
     vb_i32 m = vb_mark();
-    vb_sset(dst, vb_sfromansi(buf ? buf : "", (int)n));
+    vb_sset(dst, str_in(f, buf ? buf : "", (int)n));
     vb_release(m);
     free(buf);
 }
@@ -325,7 +400,7 @@ static vbs read_field(vbfile *f, int *quoted)
     }
     if (c == '\r') { int d = rdc(f); if (d != '\n' && d != EOF) ungetc(d, f->f); }
 #undef PUT
-    vbs r = vb_sfromansi(buf ? buf : "", (int)n);
+    vbs r = str_in(f, buf ? buf : "", (int)n);
     free(buf);
     return r;
 }

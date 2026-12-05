@@ -456,6 +456,82 @@ void vbos_console_utf8(void)
 #endif
 }
 
+#ifdef _WIN32
+static HANDLE console_of(FILE *f)
+{
+    DWORD mode;
+    HANDLE h = f ? (HANDLE)_get_osfhandle(_fileno(f)) : INVALID_HANDLE_VALUE;
+    return h != INVALID_HANDLE_VALUE && GetConsoleMode(h, &mode) ? h : 0;
+}
+/* Windows 7: with the output code page 65001 (vbos_console_utf8) WriteConsoleW fails (error 31) and the echo of
+ * ReadConsoleW shows nothing, in the raster fonts of the console; the OEM code page while the console is used */
+static UINT oem_cp_push(void)
+{
+    UINT cp = GetConsoleOutputCP();
+    if (cp == 65001) SetConsoleOutputCP(GetOEMCP());
+    return cp;
+}
+static void oem_cp_pop(UINT cp) { if (cp == 65001) SetConsoleOutputCP(65001); }
+#endif
+int vbos_console_write(FILE *f, const char *u8, int n)
+{
+#ifdef _WIN32
+    HANDLE h = console_of(f);
+    if (!h || n <= 0) return 0;
+    fflush(f);
+    int k = MultiByteToWideChar(CP_UTF8, 0, u8, n, 0, 0);
+    wchar_t *w = (wchar_t *)malloc(sizeof(wchar_t) * (k > 0 ? k : 1));
+    k = MultiByteToWideChar(CP_UTF8, 0, u8, n, w, k);
+    DWORD done = 0;
+    UINT cp = GetConsoleOutputCP();
+    for (int at = 0; at < k; at += (int)done) {     /* (Windows 7: at most about 64 KB at a time) */
+        int part = k - at > 8192 ? 8192 : k - at;
+        if (!WriteConsoleW(h, w + at, (DWORD)part, &done, 0) || !done) {
+            if (cp != 65001 || GetConsoleOutputCP() != 65001) break;
+            UINT old = oem_cp_push();               /* (Windows 7, error 31: again in the OEM code page) */
+            BOOL ok = WriteConsoleW(h, w + at, (DWORD)part, &done, 0);
+            oem_cp_pop(old);
+            if (!ok || !done) break;
+        }
+    }
+    free(w);
+    return 1;
+#else
+    (void)f; (void)u8; (void)n;
+    return 0;
+#endif
+}
+char *vbos_console_line(FILE *f)
+{
+#ifdef _WIN32
+    HANDLE h = console_of(f);
+    if (!h) return 0;
+    wchar_t buf[512], *all = 0;
+    size_t len = 0;
+    DWORD got;
+    UINT cp = oem_cp_push();                    /* (the echo of what is typed: Windows 7) */
+    for (;;) {
+        if (!ReadConsoleW(h, buf, 512, &got, 0) || got == 0) break;
+        all = (wchar_t *)realloc(all, sizeof(wchar_t) * (len + got + 1));
+        memcpy(all + len, buf, sizeof(wchar_t) * got);
+        len += got;
+        if (buf[got - 1] == L'\n') break;
+    }
+    oem_cp_pop(cp);
+    while (len && (all[len - 1] == L'\n' || all[len - 1] == L'\r')) len--;
+    if (!all) all = (wchar_t *)malloc(sizeof(wchar_t));
+    all[len] = 0;
+    int k = WideCharToMultiByte(CP_UTF8, 0, all, -1, 0, 0, 0, 0);
+    char *out = (char *)malloc(k > 0 ? (size_t)k : 1);
+    if (k > 0) WideCharToMultiByte(CP_UTF8, 0, all, -1, out, k, 0, 0); else out[0] = 0;
+    free(all);
+    return out;
+#else
+    (void)f;
+    return 0;
+#endif
+}
+
 /* ---------------------------------------------------------------- for the Scripting runtime */
 /* created / accessed / modified, seconds since 1970 (Linux has no creation time: the change time) */
 int vbos_times(const char *path, long long *created, long long *accessed, long long *modified)

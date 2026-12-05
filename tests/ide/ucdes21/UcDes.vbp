@@ -1,0 +1,6 @@
+Type=Exe
+Form=Form1.frm
+UserControl=UcLog.ctl
+Startup="Form1"
+Name="UcDes"
+ExeName32="UcDes.exe"

@@ -1,0 +1,5 @@
+Type=Exe
+Module=ModMain; c49_condcomp_dup.bas
+Startup="Sub Main"
+ExeName32="c49_condcomp_dup.exe"
+Name="c49_condcomp_dup"

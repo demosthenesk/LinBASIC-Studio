@@ -1,0 +1,6 @@
+Type=Exe
+Module=ModMain; c48_condcomp_clng_vbp.bas
+Startup="Sub Main"
+ExeName32="c48_condcomp_clng_vbp.exe"
+Name="c48_condcomp_clng_vbp"
+CondComp="ASYNCSOCKET_USE_SHARED = 1 : ASYNCSOCKET_CAPTURE_TRAFFIC = 3 : ASYNCSOCKET_LOG = -1"

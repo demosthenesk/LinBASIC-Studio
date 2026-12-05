@@ -388,6 +388,29 @@ static vb_i64 k_GetCommandLineA(args *x)
     }
     return map_addr(cl, (vb_i32)strlen(cl) + 1);
 }
+static vb_i64 k_GetCommandLineW(args *x)       /* the same, UTF-16 (VBCCR's Common.bas) */
+{
+    static vb_wchar *cl;
+    static vb_i32 n;
+    if (!cl) {
+        k_GetCommandLineA(x);
+        char exe[1024] = "";
+        ssize_t k = readlink("/proc/self/exe", exe, sizeof exe - 1);
+        exe[k > 0 ? k : 0] = 0;
+        vb_i32 mk = vb_mark();
+        vbs a = vb_sfromutf8(exe), c = vb_command();
+        n = a.len + c.len + 4;
+        cl = (vb_wchar *)calloc((size_t)n + 1, sizeof(vb_wchar));
+        if (cl) {
+            vb_i32 at = 0;
+            cl[at++] = '"'; for (vb_i32 i = 0; i < a.len; i++) cl[at++] = a.p[i]; cl[at++] = '"'; cl[at++] = ' ';
+            for (vb_i32 i = 0; i < c.len; i++) cl[at++] = c.p[i];
+            cl[at] = 0; n = at + 1;
+        }
+        vb_release(mk);
+    }
+    return cl ? map_addr(cl, n * 2) : 0;
+}
 static vb_i64 k_lstrcpynA(args *x)
 {
     char *d = a_str(x, 0), *s = a_str(x, 1);
@@ -676,8 +699,50 @@ static vb_i64 k_OpenFile(args *x)
     return -1;
 }
 static FILE *fh_of(vb_i64 h) { vb_i64 i = h - FH_BASE; return i > 0 && i < 64 ? fh[i] : 0; }
+/* the handles of GetStdHandle (STD_INPUT_HANDLE -10, OUTPUT -11, ERROR -12): 0, 1, 2; -1 for another handle.
+ * ReadFile / WriteFile (and ReadConsoleA / WriteConsoleA) on them are a console program's input and output, as
+ * on Windows; the program's ANSI text is UTF-8 on the terminal */
+static int std_of(vb_i64 h) { return h == 0x00600001 ? 0 : h == 0x00600002 ? 1 : h == 0x00600003 ? 2 : -1; }
+static vb_i64 std_read(args *x)
+{
+    vb_i32 n = (vb_i32)a_int(x, 2);
+    char *b = n > 0 ? (char *)a_ptr(x, 1, n) : 0;
+    vb_i32 *done = x->n > 3 && x->a[3].kind == VBD_PTR ? a_long(x, 3) : 0;
+    if (!b) { if (done) *done = 0; return 0; }
+    fflush(stdout); fflush(stderr);
+    ssize_t k = read(0, b, (size_t)n);          /* (what there is: a line from the terminal, as ReadFile) */
+    if (k < 0) k = 0;
+    if (k > 0) {                                /* UTF-8 -> ANSI (never longer) */
+        vb_i32 m = vb_mark();
+        char *t = (char *)malloc((size_t)k + 1); memcpy(t, b, (size_t)k); t[k] = 0;
+        int an = 0; char *a = vb_stoansi(vb_sfromutf8(t), &an);
+        free(t);
+        if (an > k) an = (int)k;
+        memcpy(b, a, (size_t)an); k = an;
+        vb_release(m);
+    }
+    if (done) *done = (vb_i32)k;
+    return 1;
+}
+static vb_i64 std_write(args *x, int fd)
+{
+    vb_i32 n = (vb_i32)a_int(x, 2);
+    const char *b = n > 0 ? (const char *)a_ptr(x, 1, n) : 0;
+    vb_i32 *done = x->n > 3 && x->a[3].kind == VBD_PTR ? a_long(x, 3) : 0;
+    FILE *f = fd == 2 ? stderr : stdout;
+    if (b) {
+        vb_i32 m = vb_mark();
+        char *u = vb_stoutf8(vb_sfromansi(b, n));
+        fwrite(u, 1, strlen(u), f);
+        fflush(f);
+        vb_release(m);
+    }
+    if (done) *done = b ? n : 0;
+    return 1;
+}
 static vb_i64 k_ReadFile(args *x)
 {
+    if (std_of(a_int(x, 0)) == 0) return std_read(x);
     FILE *f = fh_of(a_int(x, 0));
     vb_i32 n = (vb_i32)a_int(x, 2);
     void *b = n > 0 ? a_ptr(x, 1, n) : 0;
@@ -689,6 +754,7 @@ static vb_i64 k_ReadFile(args *x)
 }
 static vb_i64 k_WriteFile(args *x)
 {
+    { int s = std_of(a_int(x, 0)); if (s == 1 || s == 2) return std_write(x, s); }
     FILE *f = fh_of(a_int(x, 0));
     vb_i32 n = (vb_i32)a_int(x, 2);
     void *b = n > 0 ? a_ptr(x, 1, n) : 0;
@@ -762,6 +828,31 @@ static vb_i64 k_GlobalFree(args *x)
     for (int i = 0; i < 256; i++) if (gm[i].p && gm[i].used && gm[i].h == h) { gm[i].used = 0; return 0; }
     return h;                                   /* (not a handle: Windows gives it back) */
 }
+/* CoTaskMemAlloc / CoTaskMemFree: blocks of the same pool (VBCCR: its lightweight objects of COM) */
+static vb_i64 o_CoTaskMemAlloc(args *x)
+{
+    vb_dllarg d[2]; memset(d, 0, sizeof d);
+    d[0].kind = VBD_INT; d[0].i = 0x40; d[1].kind = VBD_INT; d[1].i = a_int(x, 0);
+    args y = { d, 2, 0 };
+    return k_GlobalAlloc(&y);
+}
+static vb_i64 o_CoTaskMemFree(args *x) { k_GlobalFree(x); return 0; }
+/* VariantCopy(dest, src) / VariantClear(v): a Variant of the program at an address (VarPtr) or ByRef */
+static vbvar *var_at(args *x, int i)
+{
+    if (i >= x->n) return 0;
+    if (x->a[i].kind == VBD_VAR) return (vbvar *)x->a[i].p;
+    if (x->a[i].kind == VBD_INT && x->a[i].i) return (vbvar *)vb_ptr_try(x->a[i].i, (vb_i32)sizeof(vbvar));
+    return 0;
+}
+static vb_i64 o_VariantCopy(args *x)
+{
+    vbvar *d = var_at(x, 0), *s = var_at(x, 1);
+    if (!d || !s) return (vb_i32)0x80070057;   /* E_INVALIDARG */
+    if (d != s) vb_vset(d, *s);
+    return 0;
+}
+static vb_i64 o_VariantClear(args *x) { vbvar *v = var_at(x, 0); if (!v) return (vb_i32)0x80070057; vb_vfree(v); return 0; }
 /* (20.20) an HGLOBAL with these bytes for the forms runtime (the data objects of the shell: CF_HDROP ...); its size */
 vb_i32 vb_galloc(const void *data, vb_i32 n)
 {
@@ -894,7 +985,7 @@ static vb_i64 k_CloseHandleProc(vb_i32 h)
  * WIN32_FIND_DATA (318 bytes in VB6's layout): dwFileAttributes, ftCreationTime, ftLastAccessTime,
  * ftLastWriteTime, nFileSizeHigh, nFileSizeLow, dwReserved0, dwReserved1, cFileName (260), cAlternate (14) */
 #define FF_BASE 0x4F000
-typedef struct { DIR *d; char dir[1500]; char pat[1500]; } findh;
+typedef struct { DIR *d; char dir[1500]; char pat[1500]; int wide; } findh;   /* (wide: FindFirstFileW's 592 bytes) */
 static findh *ffh[32];
 static void ft_put(unsigned char *p, time_t t)
 {
@@ -911,7 +1002,7 @@ static int ff_next(findh *f, unsigned char *wfd)
         char full[1800]; struct stat st;
         snprintf(full, sizeof full, "%s/%s", f->dir, e->d_name);
         if (stat(full, &st) != 0) memset(&st, 0, sizeof st);
-        memset(wfd, 0, 318);
+        memset(wfd, 0, f->wide ? 592 : 318);
         vb_i32 at = S_ISDIR(st.st_mode) ? 0x10 : 0x20;
         if (access(full, W_OK) != 0 && getuid() != 0) at |= 1;
         if (e->d_name[0] == '.' && strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) at |= 2;
@@ -919,21 +1010,59 @@ static int ff_next(findh *f, unsigned char *wfd)
         ft_put(wfd + 4, st.st_ctime); ft_put(wfd + 12, st.st_atime); ft_put(wfd + 20, st.st_mtime);
         vb_u32 hi = (vb_u32)((unsigned long long)st.st_size >> 32), lo = (vb_u32)st.st_size;
         memcpy(wfd + 28, &hi, 4); memcpy(wfd + 32, &lo, 4);
-        put_ansi(e->d_name, (char *)wfd + 44, 260);         /* the name in the ANSI code page of the program */
+        if (f->wide) {                          /* WIN32_FIND_DATAW: cFileName as 260 WCHARs */
+            vb_i32 mk = vb_mark();
+            vbs w = vb_sfromutf8(e->d_name);
+            memcpy(wfd + 44, w.p, (size_t)(w.len < 259 ? w.len : 259) * 2);
+            vb_release(mk);
+        } else
+            put_ansi(e->d_name, (char *)wfd + 44, 260);     /* the name in the ANSI code page of the program */
         return 1;
     }
     return 0;
 }
+static vb_i64 ff_first(char *p, unsigned char *wfd, int wide);
 static vb_i64 k_FindFirstFileA(args *x)
 {
     char p[1500];
     lpath(a_str(x, 0), p, sizeof p);
     unsigned char *wfd = (unsigned char *)a_ptr(x, 1, 318);
     if (!wfd) return -1;
+    return ff_first(p, wfd, 0);
+}
+/* FindFirstFileW (Krool's VBCCR: its own Dir in Common.bas): the path in UTF-16, "\\?\" before it as Windows
+   allows; WIN32_FIND_DATAW */
+static vb_i64 k_FindFirstFileW(args *x)
+{
+    const vb_wchar *w = a_wstr(x, 0, 1);
+    unsigned char *wfd = (unsigned char *)a_ptr(x, 1, 592);
+    if (!w || !wfd) return -1;
+    vb_i32 n = 0; while (w[n]) n++;
+    if (n >= 4 && w[0] == '\\' && w[1] == '\\' && w[2] == '?' && w[3] == '\\') { w += 4; n -= 4; }
+    vb_i32 mk = vb_mark();
+    vbs t = { (vb_wchar *)w, n, 0 };
+    char p[1500];
+    snprintf(p, sizeof p, "%s", vb_stoutf8(t));
+    vb_release(mk);
+    for (char *q = p; *q; q++) if (*q == '\\') *q = '/';
+    if (((p[0] | 0x20) >= 'a' && (p[0] | 0x20) <= 'z') && p[1] == ':') memmove(p, p + 2, strlen(p + 2) + 1);
+    if (!p[0]) snprintf(p, sizeof p, ".");
+    return ff_first(p, wfd, 1);
+}
+static vb_i64 k_FindNextFileW(args *x)
+{
+    vb_i64 i = a_int(x, 0) - FF_BASE;
+    unsigned char *wfd = (unsigned char *)a_ptr(x, 1, 592);
+    if (i < 1 || i >= 32 || !ffh[i] || !wfd) return seterr(6, 0);
+    return ff_next(ffh[i], wfd) ? 1 : seterr(18, 0);                /* ERROR_NO_MORE_FILES */
+}
+static vb_i64 ff_first(char *p, unsigned char *wfd, int wide)
+{
     int slot = -1;
     for (int i = 1; i < 32; i++) if (!ffh[i]) { slot = i; break; }
     if (slot < 0) return -1;
     findh *f = (findh *)calloc(1, sizeof *f);
+    f->wide = wide;
     char *b = strrchr(p, '/');
     if (b) { *b = 0; snprintf(f->dir, sizeof f->dir, "%s", *p ? p : "/"); snprintf(f->pat, sizeof f->pat, "%s", b + 1); }
     else { snprintf(f->dir, sizeof f->dir, "."); snprintf(f->pat, sizeof f->pat, "%s", p); }
@@ -1759,6 +1888,16 @@ static vb_i64 sh_DllGetVersion(args *x)
     memcpy(p + 4, v, 12);
     return 0;
 }
+/* comctl32 6.10 of Windows 7 (the oracle): Krool's ComCtlsSupportLevel 2 - the Vista features of his controls (group
+   subsets, LVN_GETEMPTYMARKUP ...) as there */
+static vb_i64 cc_DllGetVersion(args *x)
+{
+    unsigned char *p = (unsigned char *)a_ptr(x, 0, 20);
+    if (!p) return 0x80004005;
+    vb_i32 v[4] = { 6, 10, 7601, 0 };
+    memcpy(p + 4, v, 12);
+    return 0;
+}
 /* ---------------------------------------------------------------- the W string procedures of kernel32 / shlwapi
  * (Phase 20.17): the strings are UTF-16 (StrPtr, LPWSTR); the ones that give a pointer into their argument give that
  * number plus the offset, so it stays a number of VarPtr's map */
@@ -1966,7 +2105,7 @@ static const struct { const char *lib, *name; apifn fn; } apis2[] = {
     { "ntdll", "RtlInitUnicodeString", nt_RtlInitUnicodeString }, { "ntdll", "RtlFreeUnicodeString", ret0 },
     { "ntdll", "NtCreateFile", nt_NtCreateFile }, { "ntdll", "NtOpenFile", nt_NtCreateFile },
     { "ntdll", "NtQueryDirectoryFile", nt_NtQueryDirectoryFile }, { "ntdll", "NtClose", nt_NtClose },
-    { "kernel32", "GetVersion", k_GetVersion }, { "kernel32", "GetCommandLineA", k_GetCommandLineA },
+    { "kernel32", "GetVersion", k_GetVersion }, { "kernel32", "GetCommandLineA", k_GetCommandLineA }, { "kernel32", "GetCommandLineW", k_GetCommandLineW },
     { "kernel32", "lstrcpynA", k_lstrcpynA }, { "kernel32", "lstrcpyn", k_lstrcpynA },
     { "kernel32", "GetCurrentDirectoryA", k_GetCurrentDirectoryA }, { "kernel32", "SetCurrentDirectoryA", k_SetCurrentDirectoryA },
     { "kernel32", "ExpandEnvironmentStringsA", k_ExpandEnvironmentStringsA },
@@ -1986,7 +2125,9 @@ static const struct { const char *lib, *name; apifn fn; } apis2[] = {
     { "kernel32", "CreateFileA", k_CreateFileA }, { "kernel32", "CreateFile", k_CreateFileA },
     { "kernel32", "OpenFile", k_OpenFile },
     { "kernel32", "ReadFile", k_ReadFile }, { "kernel32", "WriteFile", k_WriteFile },
+    { "kernel32", "ReadConsoleA", k_ReadFile }, { "kernel32", "WriteConsoleA", k_WriteFile },   /* (the same arguments) */
     { "kernel32", "FindFirstFileA", k_FindFirstFileA }, { "kernel32", "FindNextFileA", k_FindNextFileA },
+    { "kernel32", "FindFirstFileW", k_FindFirstFileW }, { "kernel32", "FindNextFileW", k_FindNextFileW },
     { "kernel32", "FindFirstFile", k_FindFirstFileA }, { "kernel32", "FindNextFile", k_FindNextFileA },
     { "kernel32", "FindClose", k_FindClose }, { "kernel32", "CreateToolhelp32Snapshot", k_CreateToolhelp32Snapshot },
     { "kernel32", "Process32First", k_Process32First }, { "kernel32", "Process32Next", k_Process32Next },
@@ -2035,7 +2176,10 @@ static const struct { const char *lib, *name; apifn fn; } apis2[] = {
     { "shell32", "ShellAboutA", s_ShellAboutA }, { "shell32", "SHAddToRecentDocs", ret0 },
     { "shell32", "SHAppBarMessage", ret0 }, { "shell32", "ExtractIconA", ret0 }, { "shell32", "DragAcceptFiles", ret0 },
     { "shell32", "SHEmptyRecycleBinA", ret0 }, { "shell32", "SHChangeNotify", ret0 },
-    { "ole32", "CoTaskMemFree", ret0 }, { "ole32", "CoCreateGuid", o_CoCreateGuid },
+    { "ole32", "CoTaskMemFree", o_CoTaskMemFree }, { "ole32", "CoTaskMemAlloc", o_CoTaskMemAlloc },
+    { "ole32", "CoTaskMemRealloc", ret0 }, { "oleaut32", "VariantCopy", o_VariantCopy }, { "oleaut32", "VariantClear", o_VariantClear },
+    { "oleaut32", "VariantInit", o_VariantClear }, { "user32", "LoadStringW", ret0 }, { "user32", "LoadStringA", ret0 },
+    { "ole32", "CoCreateGuid", o_CoCreateGuid },
     { "ole32", "CoInitialize", ret0 }, { "ole32", "CoUninitialize", ret0 },
     { "winmm", "timeBeginPeriod", ret0 }, { "winmm", "timeEndPeriod", ret0 }, { "winmm", "midiOutGetNumDevs", ret0 },
     { "winmm", "waveOutSetVolume", ret0 }, { "winmm", "waveOutGetVolume", w_waveOutGetVolume },
@@ -2079,7 +2223,7 @@ static const struct { const char *lib, *name; apifn fn; } apis2[] = {
     { "shlwapi", "PathRemoveFileSpecW", sh_PathRemoveFileSpecW }, { "shlwapi", "PathAddBackslashW", sh_PathAddBackslashW },
     { "shlwapi", "PathStripPathW", sh_PathStripPathW }, { "shlwapi", "PathCombineW", sh_PathCombineW },
     { "shlwapi", "PathMatchSpecW", sh_PathMatchSpecW },
-    { "shlwapi", "SHAutoComplete", ret0 }, { "comctl32", "DllGetVersion", sh_DllGetVersion },
+    { "shlwapi", "SHAutoComplete", ret0 }, { "comctl32", "DllGetVersion", cc_DllGetVersion },
     { "shell32", "DllGetVersion", sh_DllGetVersion }, { "shell32", "IsUserAnAdmin", ret0 },
     { "winmm", "midiOutOpen", ret0 }, { "winmm", "midiOutClose", ret0 }, { "winmm", "midiOutShortMsg", ret0 },
     { "winmm", "midiOutReset", ret0 }, { "winmm", "midiOutSetVolume", ret0 },

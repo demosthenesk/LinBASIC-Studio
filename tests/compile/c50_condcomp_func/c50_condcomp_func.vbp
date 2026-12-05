@@ -1,0 +1,5 @@
+Type=Exe
+Module=ModMain; c50_condcomp_func.bas
+Startup="Sub Main"
+ExeName32="c50_condcomp_func.exe"
+Name="c50_condcomp_func"

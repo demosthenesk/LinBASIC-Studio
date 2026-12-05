@@ -1,6 +1,6 @@
 /* winapi_ctl.inc - the window classes of Windows and comctl32 for CreateWindowEx on Linux (Phase 20.17; part of
  * winapi_gui.inc, after winapi_ext.inc): Button, Edit, Static, ComboBox, ListBox, msctls_progress32,
- * msctls_trackbar32, msctls_updown32, msctls_statusbar32, SysLink, SysListView32, SysHeader32, SysTreeView32,
+ * msctls_trackbar32 (trackbar.inc), msctls_updown32, msctls_statusbar32, SysLink, SysListView32, SysHeader32, SysTreeView32,
  * ComboBoxEx32, SysDateTimePick32, SysMonthCal32 - a widget of Qt behind each, driven by its messages (the A and W
  * forms), which tells its parent what happens with WM_COMMAND / WM_NOTIFY / WM_HSCROLL as Windows does (to the
  * procedure of a window of the program's class, or to the subclass procedure of a form / user control).
@@ -15,6 +15,7 @@
 #include <QCalendarWidget>
 #include <QStatusBar>
 #include <QToolButton>
+#include <QBoxLayout>
 
 class SysWnd;
 static std::map<vb_i32, SysWnd *> syswnds;
@@ -30,11 +31,20 @@ public:
     bool quiet = false;                         /* (a change the program made: no notification) */
     std::vector<int> parts;                     /* a status bar */
     QStringList partText;
+    std::map<int, vb_i32> partOwner;            /* its parts of SBT_OWNERDRAW: their lParam (DRAWITEMSTRUCT.itemData) */
+    Gfx *odg = nullptr;                         /* the hDC of WM_DRAWITEM (its "vbapigfx") */
     int lo = 0, hi = 100, step = 10;            /* progress / trackbar / up-down */
     vb_i32 buddy = 0;
     vb_i32 ledit = 0; int lerow = -1; bool leend = false;   /* a list's label edit (LVM_EDITLABEL): its Edit, the row */
+    /* a list view's groups (LVM_INSERTGROUP ...); in the group view (LVM_ENABLEGROUPVIEW) its rows go by group and
+       lvord keeps the items in the order of their indices (lv_at / lv_idx) */
+    struct LvGroup { vb_i32 id = 0; QString header, subset; vb_i32 state = 0; bool all = false; };
+    std::vector<LvGroup> groups;
+    bool lvordered = false;
+    int subsetcount = 0;
+    std::vector<QTreeWidgetItem *> lvord;
     explicit SysWnd(QWidget *parent) : QWidget(parent) {}
-    ~SysWnd() override { syswnds.erase(h); }
+    ~SysWnd() override { syswnds.erase(h); delete odg; }
 protected:
     void resizeEvent(QResizeEvent *) override
     {
@@ -49,6 +59,7 @@ protected:
     }
 };
 static SysWnd *syswnd(vb_i32 h) { auto it = syswnds.find(h); return it == syswnds.end() ? nullptr : it->second; }
+static void tv_image_cb_schedule(SysWnd *s);   /* (SysTreeView32: I_IMAGECALLBACK) */
 /* the height a window of these keeps when the program sizes it (SetWindowPos / MoveWindow): a combo box its edit's, also
    while it is hidden (Qt gives a hidden widget its resizeEvent only when shown: GetClientRect saw the list's height -
    fafalone's ucShellBrowse placed its file list under a combo box 300 pixels high) */
@@ -250,29 +261,10 @@ static vb_i64 sys_progress(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
     }
     return -2;
 }
-static vb_i64 sys_trackbar(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
-{
-    auto *sl = qobject_cast<QSlider *>(s->in);
-    if (!sl) return -2;
-    vb_i64 lp = lpa ? A(lpa) : 0;
-    s->quiet = true;
-    vb_i64 r = 0;
-    switch (msg) {
-    case 0x400: r = sl->value(); break;        /* TBM_GETPOS */
-    case 0x401: r = sl->minimum(); break;      /* TBM_GETRANGEMIN */
-    case 0x402: r = sl->maximum(); break;      /* TBM_GETRANGEMAX */
-    case 0x405: sl->setValue((int)lp); break;  /* TBM_SETPOS */
-    case 0x406: sl->setRange((int)(lp & 0xFFFF), (int)((lp >> 16) & 0xFFFF)); break;   /* TBM_SETRANGE */
-    case 0x407: sl->setMinimum((int)lp); break;   /* TBM_SETRANGEMIN */
-    case 0x408: sl->setMaximum((int)lp); break;   /* TBM_SETRANGEMAX */
-    case 0x414: sl->setTickInterval((int)wp); sl->setTickPosition(QSlider::TicksBelow); break;   /* TBM_SETTICFREQ */
-    case 0x415: r = sl->pageStep(); sl->setPageStep((int)lp); break;   /* TBM_SETPAGESIZE */
-    case 0x417: r = sl->singleStep(); sl->setSingleStep((int)lp); break;   /* TBM_SETLINESIZE */
-    default: s->quiet = false; return -2;
-    }
-    s->quiet = false;
-    return r;
-}
+#include "trackbar.inc"                       /* msctls_trackbar32 (issue #5: Krool's VBCCR Slider) */
+#include "comctl2.inc"                       /* SysTabControl32, ToolbarWindow32, ReBarWindow32, msctls_hotkey32,
+                                                SysAnimate32, SysPager (issue #5: ComCtlsDemo) */
+#include "odlist.inc"                        /* owner-drawn ListBox / ComboBox (LBS_NODATA: VListBox, VirtualCombo) */
 static vb_i64 sys_updown(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
 {
     auto *sp = qobject_cast<QSpinBox *>(s->in);
@@ -294,6 +286,35 @@ static vb_i64 sys_updown(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
     s->quiet = false;
     return r;
 }
+/* a part of SBT_OWNERDRAW: WM_DRAWITEM to the parent, which draws into the hDC of the status bar (a Gfx of its own:
+   Krool's StatusBar draws its panels so - their pictures, texts, the disabled look) */
+static void sb_owner_draw(SysWnd *s, int part)
+{
+    auto *bar = s->in;
+    QList<QLabel *> ls = bar ? bar->findChildren<QLabel *>(QString(), Qt::FindDirectChildrenOnly) : QList<QLabel *>();
+    if (part < 0 || part >= ls.size() || !s->partOwner.count(part)) return;
+    QLabel *l = ls[part];
+    if (!s->odg) {
+        s->odg = new Gfx();
+        s->odg->w = s; s->odg->scalemode = 3;
+        s->setProperty("vbapigfx", (qulonglong)(quintptr)s->odg);
+    }
+    int W = std::max(1, s->width()), H = std::max(1, s->height());
+    if (s->odg->pw != W || s->odg->ph != H) gfx_resize(s->odg, W, H);
+    QRect r = l->geometry().adjusted(1, 1, -1, -1);
+    { QPainter p(&s->odg->img); p.fillRect(r, s->palette().color(QPalette::Window)); }
+    static unsigned char dis[48];
+    memset(dis, 0, sizeof dis);
+    vb_i32 v[11] = { 0, s->id, part, 1, 0, s->h, s->h, r.left(), r.top(), r.right() + 1, r.bottom() + 1 };   /* ODA_DRAWENTIRE */
+    memcpy(dis, v, sizeof v);
+    vb_i32 data = s->partOwner[part];
+    memcpy(dis + 44, &data, 4);
+    sys_to_parent(s, 0x2B, s->id, vb_varptr(dis, 48));         /* WM_DRAWITEM */
+    l->setText(QString());
+    l->setPixmap(QPixmap::fromImage(s->odg->img.copy(r)));
+    l->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+    l->setContentsMargins(0, 0, 0, 0);
+}
 static void sys_statusbar_layout(SysWnd *s)
 {
     auto *bar = s->in;
@@ -307,6 +328,7 @@ static void sys_statusbar_layout(SysWnd *s)
         ls[i]->setVisible(i < std::max(1, n));
         x = r;
     }
+    for (auto &po : s->partOwner) sb_owner_draw(s, po.first);
 }
 static vb_i64 sys_statusbar(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
 {
@@ -327,7 +349,18 @@ static vb_i64 sys_statusbar(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
         int part = (int)(wp & 0xFF);
         QList<QLabel *> ls = bar->findChildren<QLabel *>(QString(), Qt::FindDirectChildrenOnly);
         if (part == 255) part = 0;
-        if (part < ls.size()) ls[part]->setText(t);
+        if (part < ls.size()) {
+            if (wp & 0x100) ls[part]->setFrameShape(QFrame::NoFrame);   /* SBT_NOBORDERS */
+            else { ls[part]->setFrameShape(QFrame::Panel); ls[part]->setFrameShadow((wp & 0x200) ? QFrame::Raised : QFrame::Sunken); }   /* SBT_POPOUT */
+        }
+        if (wp & 0x1000) {                      /* SBT_OWNERDRAW: lParam is the data of WM_DRAWITEM */
+            s->partOwner[part] = lpa ? (vb_i32)A(lpa) : 0;
+            QPointer<SysWnd> sp(s);
+            QTimer::singleShot(0, s, [sp, part]() { if (sp) sb_owner_draw(sp, part); });   /* (as Windows: when it paints) */
+            return 1;
+        }
+        s->partOwner.erase(part);
+        if (part < ls.size()) { ls[part]->setPixmap(QPixmap()); ls[part]->setText(t); }
         return 1;
     }
     case 0x402: case 0x40D: {                  /* SB_GETTEXTA / W */
@@ -367,7 +400,24 @@ static QWidget *sys_client(QWidget *pw) { return client_of(pw); }
  * texts by LVN_GETDISPINFO */
 static std::map<vb_i32, SysWnd *> sys_headers;  /* LVM_GETHEADER: the header's hwnd -> its list view */
 static QTreeWidget *sys_tree(SysWnd *s) { return qobject_cast<QTreeWidget *>(s->in); }
+/* the item of an index of the list, the index of an item: its row - or, in the group view, its place in lvord */
+static QTreeWidgetItem *lv_at(SysWnd *s, QTreeWidget *t, int i)
+{
+    if (!s->lvordered) return t->topLevelItem(i);
+    return i >= 0 && i < (int)s->lvord.size() ? s->lvord[(size_t)i] : nullptr;
+}
+static int lv_idx(SysWnd *s, QTreeWidget *t, QTreeWidgetItem *it)
+{
+    if (!it) return -1;
+    if (!s->lvordered) return t->indexOfTopLevelItem(it);
+    auto f = std::find(s->lvord.begin(), s->lvord.end(), it);
+    return f == s->lvord.end() ? -1 : (int)(f - s->lvord.begin());
+}
+static void lv_groups_apply(SysWnd *s);
+static void lv_groups_schedule(SysWnd *s);
 static void lv_dispinfo(SysWnd *s, int row);
+static void lv_cell(SysWnd *s, QTreeWidgetItem *it, int row, int col, vb_i32 mask);
+static void lv_virtual_schedule(SysWnd *s);
 static void lv_cb_schedule(SysWnd *s);
 static vb_i32 lv_iml(SysWnd *s)                 /* the image list of the view: normal for the icons and tiles, small else */
 {
@@ -396,6 +446,11 @@ static void lv_set_item(SysWnd *s, QTreeWidgetItem *it, const unsigned char *lv,
             it->setIcon(0, sys_icon(lv_iml(s), image));
         }
     }
+    if ((mask & 2) && sub > 0) {                /* a subitem's picture (LVS_EX_SUBITEMIMAGES: Krool sets it later) */
+        it->setData(sub, Qt::UserRole + 5, image == -1 ? QVariant(true) : QVariant());
+        if (image == -1) lv_cb_schedule(s);
+        else if (image >= 0) { it->setData(sub, Qt::UserRole + 1, image); it->setIcon(sub, sys_icon(lv_iml(s), image)); }
+    }
     if (insert) lv_cb_schedule(s);              /* (its subitems: the program gives them, as comctl32's callback items) */
     if ((mask & 4) && sub == 0) it->setData(0, Qt::UserRole, lparam);   /* LVIF_PARAM */
     if ((mask & 8) && sub == 0) {               /* LVIF_STATE */
@@ -404,6 +459,13 @@ static void lv_set_item(SysWnd *s, QTreeWidgetItem *it, const unsigned char *lv,
         if ((smask & 1) && (state & 1)) t->setCurrentItem(it, 0, QItemSelectionModel::NoUpdate);
         if (smask & 0xF000) it->setCheckState(0, ((state >> 12) & 0xF) == 2 ? Qt::Checked : Qt::Unchecked);
         s->quiet = false;
+    }
+    if ((mask & 0x100) && sub == 0) {           /* LVIF_GROUPID: iGroupId (LVITEM of 6.0: after iIndent) */
+        vb_i32 gid; memcpy(&gid, lv + 40, 4);
+        if (it->data(0, Qt::UserRole + 10).toInt() != gid || !it->data(0, Qt::UserRole + 10).isValid()) {
+            it->setData(0, Qt::UserRole + 10, gid);
+            lv_groups_schedule(s);
+        }
     }
     (void)insert;
 }
@@ -420,6 +482,10 @@ static void lv_get_item(SysWnd *s, QTreeWidgetItem *it, unsigned char *lv, bool 
         if (t->headerItem() && (s->lvex & 4)) st |= (it->checkState(0) == Qt::Checked ? 2 : 1) << 12;
         memcpy(lv + 12, &st, 4);
     }
+    if (mask & 0x100) {                         /* LVIF_GROUPID (I_GROUPIDNONE -2) */
+        vb_i32 gid = it->data(0, Qt::UserRole + 10).isValid() ? it->data(0, Qt::UserRole + 10).toInt() : -2;
+        memcpy(lv + 40, &gid, 4);
+    }
 }
 static vb_i64 lv_notify_item(SysWnd *s, vb_i32 code, int row, vb_i32 newst, vb_i32 oldst, vb_i32 changed, int sub = 0)
 {
@@ -429,7 +495,7 @@ static vb_i64 lv_notify_item(SysWnd *s, vb_i32 code, int row, vb_i32 newst, vb_i
     memcpy(b + 12, v, 20);
     QPoint p = t->viewport()->mapFromGlobal(QCursor::pos());
     vb_i32 pt[2] = { p.x(), p.y() }; memcpy(b + 32, pt, 8);
-    QTreeWidgetItem *it = row >= 0 ? t->topLevelItem(row) : nullptr;
+    QTreeWidgetItem *it = row >= 0 ? lv_at(s, t, row) : nullptr;
     vb_i32 lp = it ? it->data(0, Qt::UserRole).toInt() : 0; memcpy(b + 40, &lp, 4);
     return sys_notify(s, code, b, sizeof b);
 }
@@ -531,16 +597,167 @@ static void lv_grid(SysWnd *s, QTreeWidget *t, int wp)
     t->setFocusProxy(g);
     if (f) g->setFocus();
 }
+/* LVS_EX_GRIDLINES: each cell as it is, then its right and bottom line. The group view: over the first row of a group
+   its header (its name in blue, a line after it), under the last one shown of a subset its link ("Click here to
+   display all items" - a click shows them all), as comctl32 6.10 draws them (roles: UserRole + 11 the header, + 12
+   the link) */
+static const int LV_GROUP_HEAD = 26, LV_GROUP_LINK = 20;
+class LvGridDelegate : public QStyledItemDelegate {
+public:
+    QPointer<SysWnd> sw;
+    LvGridDelegate(QObject *parent, SysWnd *s) : QStyledItemDelegate(parent), sw(s) {}
+    /* NM_CUSTOMDRAW (NMLVCUSTOMDRAW of 32 bits: NMHDR, dwDrawStage, hdc, rc, dwItemSpec, uItemState, lItemlParam,
+       clrText 48, clrTextBk 52, iSubItem 56 ... 104 bytes): CDDS_PREPAINT once (CDRF_NOTIFYITEMDRAW 0x20), then
+       CDDS_ITEMPREPAINT for each row shown (CDRF_NOTIFYSUBITEMDRAW 0x20: CDDS_SUBITEM for each cell too); the text's
+       colour and the font the program selects into the hdc (CDRF_NEWFONT 2) - Krool's ForeColor / Bold of the items
+       and subitems. Its hdc is the list's hwnd (dc_state: the font of SelectObject) */
+    mutable int prepaint = -1;
+    mutable int lastrow = -1;
+    mutable vb_i32 rowres = 0, rowclr = -1, rowfont = 0;
+    vb_i32 cd(vb_i32 stage, int idx, int sub, QTreeWidgetItem *it, const QRect &r, bool sel, vb_i32 *clr, vb_i32 *font) const
+    {
+        static unsigned char b[104];
+        memset(b, 0, sizeof b);
+        vb_i32 v[12] = { stage, sw->h, r.left(), r.top(), r.left() + r.width(), r.top() + r.height(), idx, sel ? 1 : 0,
+                         it ? it->data(0, Qt::UserRole).toInt() : 0, (vb_i32)0xFF000000, (vb_i32)0xFF000000, sub };
+        memcpy(b + 12, v, sizeof v);
+        DcState &d = dc_state(sw->h);
+        d.font = 0;
+        vb_i32 res = (vb_i32)sys_notify(sw, -12, b, sizeof b);
+        if (clr) memcpy(clr, b + 48, 4);
+        if (font) *font = dc_state(sw->h).font;
+        return res;
+    }
+    void custom_draw(QStyleOptionViewItem &c, const QModelIndex &i) const
+    {
+        if (!sw || sw->cls != "syslistview32" || sw->quiet) return;
+        auto *t = sys_tree(sw);
+        if (!t || !t->isVisible()) return;
+        QPointer<SysWnd> keep(sw);
+        if (prepaint < 0) prepaint = (int)cd(1, -1, 0, nullptr, t->viewport()->rect(), false, nullptr, nullptr);   /* CDDS_PREPAINT */
+        if (!keep || !(prepaint & 0x20)) return;
+        QTreeWidgetItem *it = i.parent().isValid() ? nullptr : t->topLevelItem(i.row());   /* (the rows: top-level items) */
+        if (!it) return;
+        int idx = lv_idx(sw, t, it);
+        bool sel = it->isSelected();
+        if (i.column() == 0 || lastrow != idx) {   /* CDDS_ITEMPREPAINT: once a row (with its first cell) */
+            lastrow = idx;
+            rowres = cd(0x10001, idx, 0, it, c.rect, sel, &rowclr, &rowfont);
+            if (!keep) return;
+        }
+        vb_i32 clr = rowclr, font = (rowres & 2) ? rowfont : 0;
+        if (rowres & 0x20) {                    /* CDDS_ITEMPREPAINT | CDDS_SUBITEM */
+            vb_i32 r = cd(0x30001, idx, i.column(), it, c.rect, sel, &clr, &font);
+            if (!keep) return;
+            if (!(r & 2)) font = 0;
+        }
+        if (!sel && clr != (vb_i32)0xFF000000 && clr != -1) {
+            QColor q((clr & 0xFF), (clr >> 8) & 0xFF, (clr >> 16) & 0xFF);
+            c.palette.setColor(QPalette::Text, q);
+        }
+        if (font) if (GdiObj *f = gdi_of(font)) if (f->type == 5) c.font = f->font;
+    }
+    static QString head(const QModelIndex &i) { return i.sibling(i.row(), 0).data(Qt::UserRole + 11).toString(); }
+    static QString link(const QModelIndex &i) { return i.sibling(i.row(), 0).data(Qt::UserRole + 12).toString(); }
+    QSize sizeHint(const QStyleOptionViewItem &o, const QModelIndex &i) const override
+    {
+        QSize z = QStyledItemDelegate::sizeHint(o, i);
+        z.setHeight(std::max(z.height(), 17));
+        if (!head(i).isEmpty()) z.rheight() += LV_GROUP_HEAD;
+        if (!link(i).isEmpty()) z.rheight() += LV_GROUP_LINK;
+        return z;
+    }
+    void paint(QPainter *p, const QStyleOptionViewItem &o, const QModelIndex &i) const override
+    {
+        QStyleOptionViewItem c(o);
+        QString h = head(i), l = link(i);
+        QColor base = o.palette.color(QPalette::Base);
+        /* (the bands across the whole row, painted with the first column: the cells after it paint below them) */
+        int right = o.widget ? std::max(o.rect.right(), o.widget->width() + 2000) : o.rect.right();
+        if (!h.isEmpty()) {
+            QRect band(o.rect.left(), o.rect.top(), right - o.rect.left(), LV_GROUP_HEAD);
+            if (i.column() == 0) {
+                p->save();
+                p->fillRect(band, base);
+                int y = band.top() + band.height() / 2 + 2;
+                QFont f = o.font; f.setPointSizeF(f.pointSizeF() > 0 ? f.pointSizeF() * 1.1 : 9);
+                p->setFont(f);
+                p->setPen(QColor(0x1E, 0x39, 0x87));
+                QFontMetrics fm(f);
+                p->drawText(QPoint(band.left() + 10, y + fm.ascent() / 2 - 1), h);
+                int x = band.left() + 10 + fm.horizontalAdvance(h) + 8;
+                p->setPen(QColor(0xE2, 0xE2, 0xE2));
+                p->drawLine(x, y, band.right(), y);
+                p->restore();
+            }
+            c.rect.setTop(o.rect.top() + LV_GROUP_HEAD);
+        }
+        if (!l.isEmpty()) {
+            QRect band(o.rect.left(), o.rect.bottom() - LV_GROUP_LINK + 1, right - o.rect.left(), LV_GROUP_LINK);
+            if (i.column() == 0) {
+                p->fillRect(band, base);
+                p->save();
+                p->setPen(QColor(0x00, 0x66, 0xCC));
+                QFont f = o.font; f.setUnderline(true); p->setFont(f);
+                p->drawText(band.adjusted(14, 0, 0, 0), Qt::AlignLeft | Qt::AlignVCenter, l);
+                p->restore();
+            }
+            c.rect.setBottom(o.rect.bottom() - LV_GROUP_LINK);
+        }
+        custom_draw(c, i);
+        QStyledItemDelegate::paint(p, c, i);
+        if (sw && (sw->lvex & 1)) {
+            p->save();
+            p->setPen(QColor(0xD0, 0xD0, 0xD0));
+            p->drawLine(c.rect.topRight(), c.rect.bottomRight());
+            p->drawLine(c.rect.bottomLeft(), c.rect.bottomRight());
+            p->restore();
+        }
+    }
+    bool editorEvent(QEvent *e, QAbstractItemModel *m, const QStyleOptionViewItem &o, const QModelIndex &i) override
+    {
+        if (sw && e->type() == QEvent::MouseButtonRelease && !link(i).isEmpty()) {
+            QPoint pt = ev_pos(static_cast<QMouseEvent *>(e)).toPoint();
+            if (pt.y() > o.rect.bottom() - LV_GROUP_LINK) {   /* the link: the whole group */
+                vb_i32 gid = i.sibling(i.row(), 0).data(Qt::UserRole + 10).toInt();
+                for (auto &g : sw->groups) if (g.id == gid) g.all = true;
+                lv_groups_schedule(sw);
+                return true;
+            }
+        }
+        return QStyledItemDelegate::editorEvent(e, m, o, i);
+    }
+};
 /* LV_VIEW_TILE (LVM_SETVIEW 4): each row its text and, in a second line in grey, that of its first subitem (the
    columns of the tile: fafalone's ucPrinterComboEx shows the info tip of a printer there); that text as its tooltip */
 class LvTileDelegate : public QStyledItemDelegate {
 public:
     using QStyledItemDelegate::QStyledItemDelegate;
-    static QString sub(const QModelIndex &i) { return i.sibling(i.row(), 1).data().toString().simplified(); }
+    /* the lines under the text: the subitems of LVM_SETTILEINFO (UserRole + 13), else the first one; at most the
+       cLines of LVM_SETTILEVIEWINFO (the list's "lvtilelines") */
+    static QStringList subs(const QModelIndex &i)
+    {
+        QStringList r;
+        QVariant cv = i.sibling(i.row(), 0).data(Qt::UserRole + 13);
+        QList<int> cols;
+        if (cv.isValid()) for (const QVariant &c : cv.toList()) cols << c.toInt(); else cols << 1;
+        int max = 99;
+        if (const QAbstractItemModel *m = i.model()) if (auto *t = qobject_cast<QTreeWidget *>(m->parent())) {
+            QVariant ln = t->property("lvtilelines");
+            if (ln.isValid()) max = ln.toInt();
+        }
+        for (int c : cols) {
+            if (r.size() >= max) break;
+            QString x = i.sibling(i.row(), c).data().toString().simplified();
+            if (!x.isEmpty()) r << x;
+        }
+        return r;
+    }
+    static QString sub(const QModelIndex &i) { QStringList l = subs(i); return l.isEmpty() ? QString() : l[0]; }
     void paint(QPainter *p, const QStyleOptionViewItem &o, const QModelIndex &i) const override
     {
-        QString sb = sub(i);
-        if (sb.isEmpty()) { QStyledItemDelegate::paint(p, o, i); return; }
+        QStringList sl = subs(i);
+        if (sl.isEmpty()) { QStyledItemDelegate::paint(p, o, i); return; }
         QStyleOptionViewItem opt(o);
         initStyleOption(&opt, i);
         QString main = opt.text;
@@ -549,21 +766,26 @@ public:
         QStyle *st = w ? w->style() : QApplication::style();
         st->drawControl(QStyle::CE_ItemViewItem, &opt, p, w);
         QRect tr = st->subElementRect(QStyle::SE_ItemViewItemText, &opt, w);
-        bool sel = opt.state & QStyle::State_Selected;
+        /* (selected in a list without the focus: the style may draw no highlight - the text in its normal colours then,
+           not white on white: Krool's ListView3, its first tile) */
+        bool sel = (opt.state & QStyle::State_Selected) && (!w || w->hasFocus() || (opt.state & QStyle::State_Active && w->isActiveWindow() && w->hasFocus()));
         QFontMetrics fm(opt.font);
-        int lh = fm.height(), y = tr.top() + std::max(0, (tr.height() - 2 * lh) / 2);
+        int n = 1 + (int)sl.size();
+        int lh = fm.height(), y = tr.top() + std::max(0, (tr.height() - n * lh) / 2);
         p->save();
         p->setFont(opt.font);
         p->setPen(opt.palette.color(QPalette::Normal, sel ? QPalette::HighlightedText : QPalette::Text));
         p->drawText(QRect(tr.left(), y, tr.width(), lh), Qt::AlignLeft | Qt::AlignVCenter, fm.elidedText(main, Qt::ElideRight, tr.width()));
-        p->setPen(sel ? opt.palette.color(QPalette::Normal, QPalette::HighlightedText) : opt.palette.color(QPalette::Disabled, QPalette::Text));
-        p->drawText(QRect(tr.left(), y + lh, tr.width(), lh), Qt::AlignLeft | Qt::AlignVCenter, fm.elidedText(sb, Qt::ElideRight, tr.width()));
+        p->setPen(sel ? opt.palette.color(QPalette::Normal, QPalette::HighlightedText) : QColor(0x6D, 0x6D, 0x6D));   /* (comctl32: grey) */
+        for (int k = 0; k < sl.size(); k++)
+            p->drawText(QRect(tr.left(), y + (k + 1) * lh, tr.width(), lh), Qt::AlignLeft | Qt::AlignVCenter, fm.elidedText(sl[k], Qt::ElideRight, tr.width()));
         p->restore();
     }
     QSize sizeHint(const QStyleOptionViewItem &o, const QModelIndex &i) const override
     {
         QSize z = QStyledItemDelegate::sizeHint(o, i);
-        if (!sub(i).isEmpty()) z.setHeight(std::max(z.height(), 2 * QFontMetrics(o.font).height() + 6));
+        int n = (int)subs(i).size();
+        if (n) z.setHeight(std::max(z.height(), (1 + n) * QFontMetrics(o.font).height() + 6));
         return z;
     }
     bool helpEvent(QHelpEvent *e, QAbstractItemView *v, const QStyleOptionViewItem &o, const QModelIndex &i) override
@@ -586,7 +808,7 @@ static vb_i64 lv_label_notify(SysWnd *s, vb_i32 code_a, vb_i32 code_w, int row, 
 {
     unsigned char b[12 + 72]; memset(b, 0, sizeof b);
     QTreeWidget *t = sys_tree(s);
-    QTreeWidgetItem *it = row >= 0 ? t->topLevelItem(row) : nullptr;
+    QTreeWidgetItem *it = row >= 0 ? lv_at(s, t, row) : nullptr;
     vb_i32 v[3] = { 1, row, 0 };                /* LVIF_TEXT, iItem, iSubItem */
     memcpy(b + 12, v, 12);
     std::vector<vb_wchar> w; QByteArray an;
@@ -614,7 +836,7 @@ static void lv_label_end(SysWnd *s, bool ok)
     vb_i64 keep = lv_label_notify(s, -106, -176, row, ok ? &tx : nullptr);   /* LVN_ENDLABELEDIT(A / W) */
     if (!sp) return;
     QTreeWidget *t = sys_tree(s);
-    if (ok && keep && row >= 0 && row < t->topLevelItemCount()) t->topLevelItem(row)->setText(0, tx);
+    if (ok && keep && row >= 0 && row < t->topLevelItemCount()) lv_at(s, t, row)->setText(0, tx);
     if (e) { e->hide(); e->deleteLater(); }
     s->ledit = 0; s->lerow = -1; s->leend = false;
     QListView *g = lv_grid_shown(t);
@@ -642,7 +864,7 @@ static vb_i64 lv_label_begin(SysWnd *s, int row)
     QTreeWidget *t = sys_tree(s);
     if (s->ledit) lv_label_end(s, false);
     if (row < 0 || row >= t->topLevelItemCount()) return 0;
-    QTreeWidgetItem *it = t->topLevelItem(row);
+    QTreeWidgetItem *it = lv_at(s, t, row);
     QListView *g = lv_grid_shown(t);
     QRect r;
     if (g) {
@@ -687,6 +909,8 @@ static vb_i64 sys_listview(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
     unsigned char *lp = sys_lp(lpa, 40);
     vb_i64 lv = lpa ? A(lpa) : 0;
     bool wide = false;
+    /* an LVCOLUMN of 8 fields (32 bytes: Krool's ListView) reads as one of 24 at least */
+    if (!lp && (msg == 0x1061 || msg == 0x101B || msg == 0x105F || msg == 0x1019 || msg == 0x1060 || msg == 0x101A)) lp = sys_lp(lpa, 24);
     switch (msg) {
     case 0x1061: wide = true; [[fallthrough]];
     case 0x101B: {                              /* LVM_INSERTCOLUMNA / W */
@@ -709,6 +933,9 @@ static vb_i64 sys_listview(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
         if (getenv("LBLV_DEBUG")) fprintf(stderr, "LVM_INSERTCOLUMN %d at %d cx %d (%s) cols %d\n", (int)wp, at, (mask & 2) ? cx : -1, qPrintable(heads.value(at)), t->columnCount());
         if (mask & 1) t->headerItem()->setTextAlignment(at, (fmt & 3) == 1 ? Qt::AlignRight : (fmt & 3) == 2 ? Qt::AlignHCenter : Qt::AlignLeft);
         t->setProperty("lvcols", true);
+        if (t->property("lvview").isValid() && t->property("lvview").toInt() != 1)   /* (a view other than the details: the
+                                                                                         columns stay hidden, as LVM_SETVIEW has them) */
+            for (int i = 1; i < t->columnCount(); i++) t->setColumnHidden(i, true);
         return at;
     }
     case 0x101C: {                              /* LVM_DELETECOLUMN */
@@ -726,7 +953,7 @@ static vb_i64 sys_listview(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
         QList<int> widths;
         for (int c = 0; c < n; c++) if (c != (int)wp) widths << t->columnWidth(c);
         shift(t->headerItem());
-        for (int i = 0; i < t->topLevelItemCount(); i++) shift(t->topLevelItem(i));
+        for (int i = 0; i < t->topLevelItemCount(); i++) shift(lv_at(s, t, i));
         t->setColumnCount(n - 1);
         for (int c = 0; c < widths.size(); c++) t->setColumnWidth(c, widths[c]);
         hd_set_lparams(t, hl);
@@ -743,7 +970,11 @@ static vb_i64 sys_listview(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
         auto *it = new QTreeWidgetItem();
         if (s->lvex & 4) it->setCheckState(0, Qt::Unchecked);
         s->quiet = true;
-        t->insertTopLevelItem(row, it);
+        if (s->lvordered) {                     /* (the group view: its index in lvord, its row by its group soon) */
+            s->lvord.insert(s->lvord.begin() + row, it);
+            t->addTopLevelItem(it);
+            lv_groups_schedule(s);
+        } else t->insertTopLevelItem(row, it);
         lv_set_item(s, it, lp, wide, true);
         s->quiet = false;
         lv_notify_item(s, -102, row, 0, 0, 0);   /* LVN_INSERTITEM */
@@ -753,14 +984,14 @@ static vb_i64 sys_listview(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
     case 0x1006: {                              /* LVM_SETITEMA / W */
         if (!lp) return 0;
         vb_i32 row; memcpy(&row, lp + 4, 4);
-        QTreeWidgetItem *it = t->topLevelItem(row);
+        QTreeWidgetItem *it = lv_at(s, t, row);
         if (!it) return 0;
         lv_set_item(s, it, lp, wide, false);
         return 1;
     }
     case 0x1074: wide = true; [[fallthrough]];
     case 0x102E: {                              /* LVM_SETITEMTEXTA / W (wp: the item; LVITEM: iSubItem, pszText) */
-        QTreeWidgetItem *it = t->topLevelItem((int)wp);
+        QTreeWidgetItem *it = lv_at(s, t, (int)wp);
         if (!it || !lp) return 0;
         vb_i32 mask = 1; unsigned char c[40]; memcpy(c, lp, 40); memcpy(c, &mask, 4);
         lv_set_item(s, it, c, wide, false);
@@ -770,16 +1001,24 @@ static vb_i64 sys_listview(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
     case 0x1005: {                              /* LVM_GETITEMA / W */
         if (!lp) return 0;
         vb_i32 row; memcpy(&row, lp + 4, 4);
-        QTreeWidgetItem *it = t->topLevelItem(row);
+        QTreeWidgetItem *it = lv_at(s, t, row);
         if (!it) return 0;
         lv_get_item(s, it, lp, wide);
         return 1;
     }
     case 0x1073: wide = true; [[fallthrough]];
     case 0x102D: {                              /* LVM_GETITEMTEXTA / W: the length */
-        QTreeWidgetItem *it = t->topLevelItem((int)wp);
+        QTreeWidgetItem *it = lv_at(s, t, (int)wp);
         if (!it || !lp) return 0;
         vb_i32 sub, ptext, cap; memcpy(&sub, lp + 8, 4); memcpy(&ptext, lp + 20, 4); memcpy(&cap, lp + 24, 4);
+        /* a text of the program (LPSTR_TEXTCALLBACK, a subitem never set): comctl32 asks for it (LVN_GETDISPINFO) - the
+           texts Krool's sort compares, before lv_cb_fill came */
+        if (sub >= 0 && sub < t->columnCount() && !(s->style & 0x1000) &&
+            (it->data(sub, Qt::UserRole + 2).toBool() || (sub > 0 && !it->data(sub, Qt::UserRole + 3).toBool()))) {
+            QPointer<SysWnd> sp(s);
+            lv_cell(s, it, (int)wp, sub, 1);
+            if (!sp) return 0;
+        }
         QString v = sub >= 0 && sub < t->columnCount() ? it->text(sub) : QString();
         sys_ptext_out(ptext, cap, v, wide);
         return std::min((int)v.size(), std::max(0, cap - 1));
@@ -788,20 +1027,48 @@ static vb_i64 sys_listview(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
         if (wp < 0 || wp >= t->topLevelItemCount()) return 0;
         lv_notify_item(s, -100, (int)wp, 0, 0, 8);
         lv_notify_item(s, -103, (int)wp, 0, 0, 0);
-        s->quiet = true; delete t->takeTopLevelItem((int)wp); s->quiet = false;
+        s->quiet = true;
+        if (s->lvordered) {
+            QTreeWidgetItem *it = lv_at(s, t, (int)wp);
+            if (it) { s->lvord.erase(s->lvord.begin() + wp); delete t->takeTopLevelItem(t->indexOfTopLevelItem(it)); }
+            lv_groups_schedule(s);
+        } else delete t->takeTopLevelItem((int)wp);
+        s->quiet = false;
         return 1;
     }
     case 0x1009: {                              /* LVM_DELETEALLITEMS: LVN_DELETEALLITEMS; FALSE: LVN_DELETEITEM of each */
         if (!lv_notify_item(s, -104, -1, 0, 0, 0)) for (int i = 0; i < t->topLevelItemCount(); i++) lv_notify_item(s, -103, i, 0, 0, 0);
-        s->quiet = true; t->clear(); s->quiet = false;
+        s->quiet = true; t->clear(); s->lvord.clear(); s->quiet = false;
         return 1;
     }
-    case 0x1004: return t->topLevelItemCount();  /* LVM_GETITEMCOUNT */
+    case 0x1004:                                /* LVM_GETITEMCOUNT */
+        if (getenv("LBLV_DEBUG") && t->topLevelItemCount()) {
+            QTreeWidgetItem *i0 = lv_at(s, t, 0);
+            QPalette pl = t->palette();
+            fprintf(stderr, "lvdump %d style %s sel0 %d cur0 %d focus %d active %d hl %06x hlt %06x text0 [%s] fg0 %06x bg0 valid %d deleg %s\n",
+                    (int)s->h, qPrintable(t->style()->objectName()), i0->isSelected(), t->currentItem() == i0, t->hasFocus(),
+                    t->isActiveWindow(), pl.color(QPalette::Highlight).rgb() & 0xFFFFFF, pl.color(QPalette::HighlightedText).rgb() & 0xFFFFFF,
+                    qPrintable(i0->text(0)), i0->foreground(0).color().rgb() & 0xFFFFFF, i0->background(0).style() != Qt::NoBrush,
+                    t->itemDelegate()->metaObject()->className());
+        }
+        return t->topLevelItemCount();
     case 0x1032: return t->selectedItems().size();   /* LVM_GETSELECTEDCOUNT */
     case 0x100C: {                              /* LVM_GETNEXTITEM (wp: after; LVNI_FOCUSED 1, LVNI_SELECTED 2) */
         int fl = (int)(lv & 0xFFFF);
+        if ((fl & 0x10) && s->lvordered) {      /* LVNI_VISIBLEORDER in the group view: the rows as shown */
+            QTreeWidgetItem *from = wp >= 0 ? lv_at(s, t, (int)wp) : nullptr;
+            for (int r = from ? t->indexOfTopLevelItem(from) + 1 : 0; r < t->topLevelItemCount(); r++) {
+                QTreeWidgetItem *it = t->topLevelItem(r);
+                if (it->isHidden()) continue;
+                if ((fl & 2) && !it->isSelected()) continue;
+                if ((fl & 1) && t->currentItem() != it) continue;
+                return lv_idx(s, t, it);
+            }
+            return -1;
+        }
+        fl &= ~0x10;
         for (int i = (int)wp + 1; i < t->topLevelItemCount(); i++) {
-            QTreeWidgetItem *it = t->topLevelItem(i);
+            QTreeWidgetItem *it = lv_at(s, t, i);
             if (fl == 0) return i;
             if ((fl & 2) && it->isSelected()) return i;
             if ((fl & 1) && t->currentItem() == it) return i;
@@ -814,7 +1081,7 @@ static vb_i64 sys_listview(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
         vb_i32 mask = 8, st, sm; memcpy(c, &mask, 4); memcpy(&st, lp + 12, 4); memcpy(&sm, lp + 16, 4);
         for (int i = 0; i < t->topLevelItemCount(); i++) {
             if (wp >= 0 && i != wp) continue;
-            QTreeWidgetItem *it = t->topLevelItem(i);
+            QTreeWidgetItem *it = lv_at(s, t, i);
             vb_i32 old = (it->isSelected() ? 2 : 0) | (t->currentItem() == it ? 1 : 0), nw = (old & ~(sm & 3)) | (st & sm & 3);
             if (nw != old || (sm & 0xF000)) {   /* LVN_ITEMCHANGING (TRUE: not), the change, LVN_ITEMCHANGED */
                 if (lv_notify_item(s, -100, i, nw, old, 8)) continue;
@@ -826,7 +1093,7 @@ static vb_i64 sys_listview(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
         return 1;
     }
     case 0x102C: {                              /* LVM_GETITEMSTATE (wp item, lp mask) */
-        QTreeWidgetItem *it = t->topLevelItem((int)wp);
+        QTreeWidgetItem *it = lv_at(s, t, (int)wp);
         if (!it) return 0;
         vb_i32 st = (it->isSelected() ? 2 : 0) | (t->currentItem() == it ? 1 : 0);
         if (s->lvex & 4) st |= (it->checkState(0) == Qt::Checked ? 2 : 1) << 12;
@@ -836,8 +1103,9 @@ static vb_i64 sys_listview(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
         vb_i32 old = s->lvex, m = wp ? (vb_i32)wp : -1;
         s->lvex = (old & ~m) | ((vb_i32)lv & m);
         t->setSelectionBehavior(QAbstractItemView::SelectRows);
-        t->setStyleSheet((s->lvex & 1) ? "QTreeView::item { border-right: 1px solid #d0d0d0; border-bottom: 1px solid #d0d0d0; }" : "");
-        if (s->lvex & 4) for (int i = 0; i < t->topLevelItemCount(); i++) if (!t->topLevelItem(i)->data(0, Qt::CheckStateRole).isValid()) t->topLevelItem(i)->setCheckState(0, Qt::Unchecked);
+        t->viewport()->update();                /* (LVS_EX_GRIDLINES: LvGridDelegate draws the lines; a style sheet's items
+                                                   drew the selection on their own: white text on a pale row) */
+        if (s->lvex & 4) for (int i = 0; i < t->topLevelItemCount(); i++) if (!lv_at(s, t, i)->data(0, Qt::CheckStateRole).isValid()) lv_at(s, t, i)->setCheckState(0, Qt::Unchecked);
         return old;
     }
     case 0x1037: return s->lvex;             /* LVM_GETEXTENDEDLISTVIEWSTYLE */
@@ -846,7 +1114,7 @@ static vb_i64 sys_listview(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
         vb_i32 old = s->iml[wp]; s->iml[wp] = (vb_i32)lv;
         if (ImgList *l = iml_of(lv_iml(s))) t->setIconSize(QSize(l->cx, l->cy));
         for (int i = 0; i < t->topLevelItemCount(); i++) {
-            QTreeWidgetItem *it = t->topLevelItem(i);
+            QTreeWidgetItem *it = lv_at(s, t, i);
             if (it->data(0, Qt::UserRole + 1).isValid()) it->setIcon(0, sys_icon(lv_iml(s), it->data(0, Qt::UserRole + 1).toInt()));
         }
         lv_grid_sync(t);
@@ -861,12 +1129,12 @@ static vb_i64 sys_listview(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
         sys_headers[hh] = s;
         return hh;
     }
-    case 0x1013: { QTreeWidgetItem *it = t->topLevelItem((int)wp); if (it) t->scrollToItem(it); if (it) if (QListView *g = lv_grid_shown(t)) g->scrollTo(t->model()->index((int)wp, 0)); return it ? 1 : 0; }   /* LVM_ENSUREVISIBLE */
-    case 0x1028: { int rh = t->topLevelItemCount() ? std::max(1, t->visualItemRect(t->topLevelItem(0)).height()) : 18; return std::max(1, t->viewport()->height() / rh); }   /* LVM_GETCOUNTPERPAGE */
-    case 0x1027: { QTreeWidgetItem *it = t->itemAt(0, 0); return it ? t->indexOfTopLevelItem(it) : 0; }   /* LVM_GETTOPINDEX */
+    case 0x1013: { QTreeWidgetItem *it = lv_at(s, t, (int)wp); if (it) t->scrollToItem(it); if (it) if (QListView *g = lv_grid_shown(t)) g->scrollTo(t->model()->index((int)wp, 0)); return it ? 1 : 0; }   /* LVM_ENSUREVISIBLE */
+    case 0x1028: { int rh = t->topLevelItemCount() ? std::max(1, t->visualItemRect(lv_at(s, t, 0)).height()) : 18; return std::max(1, t->viewport()->height() / rh); }   /* LVM_GETCOUNTPERPAGE */
+    case 0x1027: { QTreeWidgetItem *it = t->itemAt(0, 0); return it ? lv_idx(s, t, it) : 0; }   /* LVM_GETTOPINDEX */
     case 0x100E: {                              /* LVM_GETITEMRECT (wp: the item; RECT.left: LVIR_BOUNDS 0, ICON 1,
                                                    LABEL 2, SELECTBOUNDS 3): in the client area of the list */
-        QTreeWidgetItem *it = t->topLevelItem((int)wp);
+        QTreeWidgetItem *it = lv_at(s, t, (int)wp);
         if (!it || !lp) return 0;
         vb_i32 code; memcpy(&code, lp, 4);
         if (dynamic_cast<LvTileDelegate *>(t->itemDelegateForColumn(0))) t->doItemsLayout();   /* (the subitems just set) */
@@ -882,6 +1150,8 @@ static vb_i64 sys_listview(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
             return 1;
         }
         QRect r = t->visualItemRect(it);
+        if (it->data(0, Qt::UserRole + 11).isValid()) r.setTop(r.top() + LV_GROUP_HEAD);   /* (the group's header / link) */
+        if (it->data(0, Qt::UserRole + 12).isValid()) r.setBottom(r.bottom() - LV_GROUP_LINK);
         if (r.height() <= 0) {                  /* (not laid out yet: a hidden list) */
             int rh = std::max(18, t->fontMetrics().height() + 4), i = (int)wp;
             r = QRect(0, i * rh, std::max(1, t->viewport()->width()), rh);
@@ -900,11 +1170,16 @@ static vb_i64 sys_listview(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
         while (t->topLevelItemCount() > n) delete t->takeTopLevelItem(t->topLevelItemCount() - 1);
         while (t->topLevelItemCount() < n) { auto *it = new QTreeWidgetItem(); it->setData(0, Qt::UserRole + 3, true); t->addTopLevelItem(it); }
         s->quiet = false;
-        if (s->style & 0x1000) for (int i = 0; i < n; i++) lv_dispinfo(s, i);
+        if (s->style & 0x1000) lv_virtual_schedule(s);   /* (the rows in sight: lv_virtual_fill) */
         return 1;
     }
     case 0x1015: case 0x102A:                   /* LVM_REDRAWITEMS, LVM_UPDATE: owner data again; the cells of the program */
-        if (s->style & 0x1000) for (int i = 0; i < t->topLevelItemCount(); i++) lv_dispinfo(s, i);
+        if (s->style & 0x1000) {
+            int a = msg == 0x1015 ? (int)wp : 0, b = msg == 0x1015 ? (int)lv : t->topLevelItemCount() - 1;
+            if (msg == 0x102A) a = b = (int)wp;
+            for (int i = std::max(0, a); i <= b && i < t->topLevelItemCount(); i++) lv_at(s, t, i)->setData(0, Qt::UserRole + 9, QVariant());
+            lv_virtual_schedule(s);
+        }
         else lv_cb_schedule(s);
         t->viewport()->update();
         return 1;
@@ -927,7 +1202,7 @@ static vb_i64 sys_listview(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
         }
         if (ImgList *l = iml_of(lv_iml(s))) t->setIconSize(QSize(l->cx, l->cy));   /* (the image list of the new view) */
         for (int i = 0; i < t->topLevelItemCount(); i++) {
-            QTreeWidgetItem *it = t->topLevelItem(i);
+            QTreeWidgetItem *it = lv_at(s, t, i);
             if (it->data(0, Qt::UserRole + 1).isValid()) it->setIcon(0, sys_icon(lv_iml(s), it->data(0, Qt::UserRole + 1).toInt()));
         }
         QAbstractItemDelegate *was = t->itemDelegateForColumn(0);
@@ -957,15 +1232,160 @@ static vb_i64 sys_listview(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
     case 0x1030: case 0x1051: {                 /* LVM_SORTITEMS (lParam1, lParam2) / LVM_SORTITEMSEX (indices): the program's compare */
         vb_i64 proc = lv;
         if (!vb_callback_fn(proc)) return 0;
-        std::vector<QTreeWidgetItem *> items;
-        while (t->topLevelItemCount()) items.push_back(t->takeTopLevelItem(0));
-        std::vector<int> idx(items.size());
-        for (size_t i = 0; i < idx.size(); i++) idx[i] = (int)i;
+        /* (the items stay in their places while the program compares: LVM_SORTITEMSEX gives indices, which Krool's
+           compare reads with LVM_GETITEMTEXT; then they go in the new order) */
+        int n = t->topLevelItemCount();
+        std::vector<int> idx((size_t)n);
+        std::vector<vb_i32> lps((size_t)n);
+        for (int i = 0; i < n; i++) { idx[(size_t)i] = i; lps[(size_t)i] = lv_at(s, t, i)->data(0, Qt::UserRole).toInt(); }
+        QPointer<SysWnd> sp(s);
         std::stable_sort(idx.begin(), idx.end(), [&](int a, int b) {
-            vb_i32 args[3] = { msg == 0x1051 ? a : items[(size_t)a]->data(0, Qt::UserRole).toInt(), msg == 0x1051 ? b : items[(size_t)b]->data(0, Qt::UserRole).toInt(), (vb_i32)wp };
-            return vb_callback(proc, 3, args) < 0;
+            if (!sp) return false;
+            vb_i32 args[3] = { msg == 0x1051 ? a : lps[(size_t)a], msg == 0x1051 ? b : lps[(size_t)b], (vb_i32)wp };
+            vb_i32 c = (vb_i32)vb_callback(proc, 3, args);   /* (a Long: -1 as 32 bits) */
+            static int dbg = getenv("LBLV_DEBUG") ? 8 : 0;
+            if (dbg > 0) { dbg--; fprintf(stderr, "lvsort %d %d -> %d [%s][%s] ordered %d\n", a, b, c, qPrintable(lv_at(s, t, a)->text(0)), qPrintable(lv_at(s, t, b)->text(0)), s->lvordered); }
+            return c < 0;
         });
+        if (!sp || t->topLevelItemCount() != n) return 0;
+        if (s->lvordered) {                     /* (the group view: the indices in the new order, the rows by group) */
+            std::vector<QTreeWidgetItem *> o;
+            for (int i : idx) o.push_back(s->lvord[(size_t)i]);
+            s->lvord = o;
+            lv_groups_apply(s);
+            return 1;
+        }
+        QTreeWidgetItem *cur = t->currentItem();
+        QList<QTreeWidgetItem *> sel = t->selectedItems();
+        std::vector<QTreeWidgetItem *> items;
+        s->quiet = true;
+        while (t->topLevelItemCount()) items.push_back(t->takeTopLevelItem(0));
         for (int i : idx) t->addTopLevelItem(items[(size_t)i]);
+        for (QTreeWidgetItem *it : sel) it->setSelected(true);
+        if (cur) t->setCurrentItem(cur, 0, QItemSelectionModel::NoUpdate);
+        s->quiet = false;
+        return 1;
+    }
+    /* the tiles: LVTILEINFO (cbSize, iItem, cColumns, puColumns, piColFmt) - the subitems under an item's text;
+       LVTILEVIEWINFO (cbSize, dwMask, dwFlags, sizeTile, cLines, rcLabelMargin) - LVTVIM_COLUMNS 2: cLines */
+    case 0x10A4: {                              /* LVM_SETTILEINFO */
+        unsigned char *ti = sys_lp(lpa, 16);
+        if (!ti) return 0;
+        vb_i32 item, nc, pc; memcpy(&item, ti + 4, 4); memcpy(&nc, ti + 8, 4); memcpy(&pc, ti + 12, 4);
+        QTreeWidgetItem *it = lv_at(s, t, item);
+        if (!it) return 0;
+        QVariantList cols;
+        const vb_i32 *cv = nc > 0 && nc < 64 ? (const vb_i32 *)vb_ptr_try(pc, nc * 4) : nullptr;
+        if (cv) for (int k = 0; k < nc; k++) cols << (int)cv[k];
+        it->setData(0, Qt::UserRole + 13, cols);
+        if (dynamic_cast<LvTileDelegate *>(t->itemDelegateForColumn(0))) t->doItemsLayout();
+        return 1;
+    }
+    case 0x10A5: {                              /* LVM_GETTILEINFO */
+        unsigned char *ti = sys_lp(lpa, 16);
+        if (!ti) return 0;
+        vb_i32 item; memcpy(&item, ti + 4, 4);
+        QTreeWidgetItem *it = lv_at(s, t, item);
+        QVariantList cols = it ? it->data(0, Qt::UserRole + 13).toList() : QVariantList();
+        vb_i32 nc, pc; memcpy(&nc, ti + 8, 4); memcpy(&pc, ti + 12, 4);
+        vb_i32 *cv = nc > 0 && nc < 64 ? (vb_i32 *)vb_ptr_try(pc, nc * 4) : nullptr;
+        int k = 0;
+        for (; cv && k < nc && k < cols.size(); k++) cv[k] = cols[k].toInt();
+        memcpy(ti + 8, &k, 4);
+        return 1;
+    }
+    case 0x10A2: {                              /* LVM_SETTILEVIEWINFO */
+        unsigned char *tv = sys_lp(lpa, 24);
+        if (!tv) return 0;
+        vb_i32 m, ln; memcpy(&m, tv + 4, 4); memcpy(&ln, tv + 20, 4);
+        if (m & 2) { t->setProperty("lvtilelines", (int)std::max(0, ln)); if (dynamic_cast<LvTileDelegate *>(t->itemDelegateForColumn(0))) t->doItemsLayout(); }
+        return 1;
+    }
+    case 0x10A3: {                              /* LVM_GETTILEVIEWINFO */
+        unsigned char *tv = sys_lp(lpa, 24);
+        if (!tv) return 0;
+        vb_i32 m; memcpy(&m, tv + 4, 4);
+        if (m & 2) { vb_i32 ln = t->property("lvtilelines").isValid() ? t->property("lvtilelines").toInt() : 1; memcpy(tv + 20, &ln, 4); }
+        return 1;
+    }
+    /* the groups: LVGROUP (cbSize, mask, pszHeader, cchHeader, pszFooter, cchFooter, iGroupId, stateMask, state, uAlign
+       ... pszSubsetTitle at 88 of the one of 6.10, 96 bytes); LVGF_HEADER 1, LVGF_STATE 4, LVGF_GROUPID 0x10,
+       LVGF_SUBSET 0x8000; LVGS_SUBSETED 0x40 */
+    case 0x1091: case 0x1093: {                 /* LVM_INSERTGROUP (wp: the place), LVM_SETGROUPINFO (wp: the id) */
+        unsigned char *g = sys_lp(lpa, 40);
+        if (!g || (s->style & 0x1000)) return -1;
+        vb_i32 cb, mask, ph, id, sm, st; memcpy(&cb, g, 4); memcpy(&mask, g + 4, 4); memcpy(&ph, g + 8, 4);
+        memcpy(&id, g + 24, 4); memcpy(&sm, g + 28, 4); memcpy(&st, g + 32, 4);
+        SysWnd::LvGroup *gr = nullptr;
+        if (msg == 0x1093) { for (auto &x : s->groups) if (x.id == (vb_i32)wp) gr = &x; if (!gr) return -1; }
+        else {
+            if (!(mask & 0x10)) return -1;
+            for (auto &x : s->groups) if (x.id == id) return -1;
+            SysWnd::LvGroup ng; ng.id = id;
+            int at = wp < 0 || wp > (vb_i64)s->groups.size() ? (int)s->groups.size() : (int)wp;
+            s->groups.insert(s->groups.begin() + at, ng);
+            gr = &s->groups[(size_t)at];
+        }
+        if (mask & 1) gr->header = sys_ptext(ph, true);
+        if (mask & 4) gr->state = (gr->state & ~sm) | (st & sm);
+        if ((mask & 0x8000) && cb >= 96) { if (unsigned char *g2 = sys_lp(lpa, 96)) { vb_i32 pt; memcpy(&pt, g2 + 88, 4); gr->subset = sys_ptext(pt, true); } }
+        if ((mask & 0x10) && msg == 0x1093) gr->id = id;
+        lv_groups_schedule(s);
+        if (msg == 0x1093) return gr->id;
+        for (size_t i = 0; i < s->groups.size(); i++) if (s->groups[i].id == id) return (vb_i64)i;
+        return -1;
+    }
+    case 0x1095: case 0x1099: {                 /* LVM_GETGROUPINFO (wp: the id), LVM_GETGROUPINFOBYINDEX (wp: the place) */
+        unsigned char *g = sys_lp(lpa, 40);
+        SysWnd::LvGroup *gr = nullptr;
+        if (msg == 0x1099) { if (wp >= 0 && wp < (vb_i64)s->groups.size()) gr = &s->groups[(size_t)wp]; }
+        else for (auto &x : s->groups) if (x.id == (vb_i32)wp) gr = &x;
+        if (!gr || !g) return msg == 0x1099 ? 0 : -1;
+        vb_i32 mask, ph, ch; memcpy(&mask, g + 4, 4); memcpy(&ph, g + 8, 4); memcpy(&ch, g + 12, 4);
+        if (mask & 1) sys_ptext_out(ph, ch, gr->header, true);
+        if (mask & 0x10) memcpy(g + 24, &gr->id, 4);
+        if (mask & 4) { vb_i32 sm; memcpy(&sm, g + 28, 4); vb_i32 st = gr->state & sm; memcpy(g + 32, &st, 4); }
+        return msg == 0x1099 ? 1 : gr->id;
+    }
+    case 0x105C: { for (auto &x : s->groups) if (x.id == (vb_i32)wp) return x.state & (vb_i32)lv; return 0; }   /* LVM_GETGROUPSTATE */
+    case 0x1096: {                              /* LVM_REMOVEGROUP: its items in no group */
+        for (size_t i = 0; i < s->groups.size(); i++) if (s->groups[i].id == (vb_i32)wp) {
+            s->groups.erase(s->groups.begin() + (long)i);
+            for (int k = 0; k < t->topLevelItemCount(); k++) if (t->topLevelItem(k)->data(0, Qt::UserRole + 10).toInt() == (vb_i32)wp) t->topLevelItem(k)->setData(0, Qt::UserRole + 10, QVariant());
+            lv_groups_schedule(s);
+            return (vb_i64)i;
+        }
+        return -1;
+    }
+    case 0x10A0: s->groups.clear(); lv_groups_schedule(s); return 0;   /* LVM_REMOVEALLGROUPS */
+    case 0x1098: return (vb_i64)s->groups.size();   /* LVM_GETGROUPCOUNT */
+    case 0x10A1: { for (auto &x : s->groups) if (x.id == (vb_i32)wp) return 1; return 0; }   /* LVM_HASGROUP */
+    case 0x10AF: return s->lvordered ? 1 : 0;   /* LVM_ISGROUPVIEWENABLED */
+    case 0x10BE: s->subsetcount = std::max(0, (int)lv); lv_groups_schedule(s); return 1;   /* LVM_SETGROUPSUBSETCOUNT */
+    case 0x109B: case 0x109E: return 0;         /* LVM_SETGROUPMETRICS, LVM_SORTGROUPS */
+    case 0x109D: {                              /* LVM_ENABLEGROUPVIEW: 1 changed, 0 as it was, -1 not (owner data) */
+        if (s->style & 0x1000) return -1;
+        bool on = wp != 0;
+        if (on == s->lvordered) return 0;
+        if (on) {
+            s->lvord.clear();
+            for (int k = 0; k < t->topLevelItemCount(); k++) s->lvord.push_back(t->topLevelItem(k));
+            s->lvordered = true;
+            lv_groups_apply(s);
+        } else {                                /* the rows in the order of the indices again, no group lines */
+            std::vector<QTreeWidgetItem *> o = s->lvord;
+            s->lvordered = false;
+            s->lvord.clear();
+            lv_groups_apply(s);
+            QList<QTreeWidgetItem *> sel = t->selectedItems();
+            QTreeWidgetItem *cur = t->currentItem();
+            s->quiet = true;
+            while (t->topLevelItemCount()) t->takeTopLevelItem(0);
+            for (QTreeWidgetItem *it : o) t->addTopLevelItem(it);
+            for (QTreeWidgetItem *it : sel) it->setSelected(true);
+            if (cur) t->setCurrentItem(cur, 0, QItemSelectionModel::NoUpdate);
+            s->quiet = false;
+        }
         return 1;
     }
     case 0x1012: case 0x1039: {                 /* LVM_HITTEST / LVM_SUBITEMHITTEST: LVHITTESTINFO (pt, flags, iItem, iSubItem) */
@@ -978,7 +1398,7 @@ static vb_i64 sys_listview(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
             return row;
         }
         QTreeWidgetItem *it = t->itemAt(x, y - (t->header()->isVisible() ? t->header()->height() : 0));
-        vb_i32 row = it ? t->indexOfTopLevelItem(it) : -1, col = it ? t->columnAt(x) : -1, fl = it ? 0x6 : 1;   /* LVHT_ONITEM / NOWHERE */
+        vb_i32 row = it ? lv_idx(s, t, it) : -1, col = it ? t->columnAt(x) : -1, fl = it ? 0x6 : 1;   /* LVHT_ONITEM / NOWHERE */
         memcpy(lp + 8, &fl, 4); memcpy(lp + 12, &row, 4); if (msg == 0x1039) memcpy(lp + 16, &col, 4);
         return row;
     }
@@ -1010,24 +1430,146 @@ static void lv_cell(SysWnd *s, QTreeWidgetItem *it, int row, int col, vb_i32 mas
     vb_i32 ptr = s->nwide ? vb_varptr(wbuf, sizeof wbuf) : vb_varptr(abuf, sizeof abuf);
     if (s->nwide) wbuf[0] = 0; else abuf[0] = 0;
     vb_i32 lparam = it->data(0, Qt::UserRole).toInt();
-    vb_i32 v[9] = { mask, row, col, 0, 0, (mask & 1) ? ptr : 0, (mask & 1) ? 1024 : 0, -1, lparam };   /* (lParam: as comctl32 gives it) */
+    vb_i32 v[9] = { mask, row, col, 0, (mask & 8) ? 0xF000 : 0, (mask & 1) ? ptr : 0, (mask & 1) ? 1024 : 0, -1, lparam };   /* (lParam: as comctl32 gives it) */
     memcpy(b + 12, v, sizeof v);
     sys_notify(s, s->nwide ? -177 : -150, b, sizeof b);
+    if ((mask & 8) && col == 0) {               /* LVIF_STATE: the check box (its state image: 1 off, 2 on) */
+        vb_i32 st; memcpy(&st, b + 12 + 12, 4);
+        s->quiet = true;
+        it->setCheckState(0, ((st >> 12) & 0xF) == 2 ? Qt::Checked : Qt::Unchecked);
+        s->quiet = false;
+    }
     if (mask & 1) {
         vb_i32 rp; memcpy(&rp, b + 12 + 20, 4);   /* (the program may point pszText elsewhere) */
         it->setText(col, rp == -1 ? QString() : sys_ptext(rp ? rp : ptr, s->nwide));
+        if (getenv("LBLV_DEBUG")) fprintf(stderr, "lv_cell %d row %d col %d lparam %d -> [%s]\n", (int)s->h, row, col, (int)lparam, qPrintable(it->text(col)));
     }
-    if ((mask & 2) && col == 0) {
+    if (mask & 2) {                             /* (a subitem's: LVS_EX_SUBITEMIMAGES) */
         vb_i32 im; memcpy(&im, b + 12 + 28, 4);
-        if (im >= 0) { it->setData(0, Qt::UserRole + 1, im); it->setIcon(0, sys_icon(lv_iml(s), im)); }
+        if (im >= 0) { it->setData(col, Qt::UserRole + 1, im); it->setIcon(col, sys_icon(lv_iml(s), im)); }
     }
 }
 static void lv_dispinfo(SysWnd *s, int row)
 {
     QTreeWidget *t = sys_tree(s);
-    QTreeWidgetItem *it = t->topLevelItem(row);
+    QTreeWidgetItem *it = lv_at(s, t, row);
     if (!it) return;
-    for (int col = 0; col < std::max(1, t->columnCount()); col++) lv_cell(s, it, row, col, 1 | (col == 0 ? 2 : 0));
+    QPointer<SysWnd> sp(s);
+    for (int col = 0; sp && col < std::max(1, t->columnCount()); col++)
+        lv_cell(s, it, row, col, 1 | (col == 0 ? 2 | ((s->lvex & 4) ? 8 : 0) : (s->lvex & 2) ? 2 : 0));   /* (LVS_EX_CHECKBOXES: its state) */
+    if (sp) it->setData(0, Qt::UserRole + 9, true);
+}
+/* owner data: the rows in sight only, as comctl32 asks for them (100000 rows of Krool's demo: not each at once) */
+static void lv_virtual_fill(SysWnd *s)
+{
+    QTreeWidget *t = sys_tree(s);
+    if (!t) return;
+    s->setProperty("lvvfpend", false);
+    int n = t->topLevelItemCount();
+    if (!n) return;
+    QModelIndex a = t->indexAt(QPoint(2, 2)), b = t->indexAt(QPoint(2, t->viewport()->height() - 2));
+    int first = a.isValid() ? a.row() : 0;
+    int last = b.isValid() ? b.row() : std::min(n - 1, first + std::max(1, t->viewport()->height() / 14) + 1);
+    first = std::max(0, first - 2); last = std::min(n - 1, last + 2);
+    QPointer<SysWnd> sp(s);
+    for (int r = first; sp && r <= last; r++) {
+        QTreeWidgetItem *it = sys_tree(s) ? lv_at(s, sys_tree(s), r) : nullptr;
+        if (it && !it->data(0, Qt::UserRole + 9).toBool()) lv_dispinfo(s, r);
+    }
+    if (sp && getenv("LBLV_DEBUG") && lv_at(s, sys_tree(s), 0)) {
+        QTreeWidgetItem *i0 = lv_at(s, sys_tree(s), 0);
+        fprintf(stderr, "lvfill %d rows %d-%d row0 [%s][%s] filled %d check %d\n", (int)s->h, first, last, qPrintable(i0->text(0)),
+                qPrintable(i0->text(1)), i0->data(0, Qt::UserRole + 9).toBool(), (int)i0->checkState(0));
+    }
+}
+static void lv_virtual_schedule(SysWnd *s)
+{
+    QTreeWidget *t = sys_tree(s);
+    if (!t || !(s->style & 0x1000)) return;
+    if (!s->property("lvvfconn").toBool()) {    /* (scrolling and sizing show other rows) */
+        s->setProperty("lvvfconn", true);
+        QPointer<SysWnd> sp(s);
+        QObject::connect(t->verticalScrollBar(), &QScrollBar::valueChanged, s, [sp](int) { if (sp) lv_virtual_schedule(sp); });
+        struct Rs : QObject {
+            QPointer<SysWnd> s; explicit Rs(SysWnd *w) : QObject(w), s(w) {}
+            bool eventFilter(QObject *, QEvent *e) override { if (e->type() == QEvent::Resize && s) lv_virtual_schedule(s); return false; }
+        };
+        t->viewport()->installEventFilter(new Rs(s));
+    }
+    if (s->property("lvvfpend").toBool()) return;
+    s->setProperty("lvvfpend", true);
+    QPointer<SysWnd> sp(s);
+    QTimer::singleShot(0, s, [sp]() { if (sp) lv_virtual_fill(sp); });
+}
+/* the group view: the rows by group (in the order of the groups, each by its indices), the header over the first row
+   of each, a subset (LVGS_SUBSETED, LVM_SETGROUPSUBSETCOUNT) its first rows and the link under them; the items of no
+   group are not shown (comctl32) */
+static void lv_groups_apply(SysWnd *s)
+{
+    QTreeWidget *t = s ? sys_tree(s) : nullptr;
+    if (!t) return;
+    s->setProperty("lvgrpend", false);
+    int n = t->topLevelItemCount();
+    s->quiet = true;
+    for (int r = 0; r < n; r++) {
+        QTreeWidgetItem *it = t->topLevelItem(r);
+        if (it->data(0, Qt::UserRole + 11).isValid()) it->setData(0, Qt::UserRole + 11, QVariant());
+        if (it->data(0, Qt::UserRole + 12).isValid()) it->setData(0, Qt::UserRole + 12, QVariant());
+        if (it->isHidden()) it->setHidden(false);
+    }
+    s->quiet = false;
+    if (!s->lvordered || (int)s->lvord.size() != n) { t->setUniformRowHeights(true); t->doItemsLayout(); return; }
+    if (!dynamic_cast<LvGridDelegate *>(t->itemDelegate())) {
+        QAbstractItemDelegate *was = t->itemDelegate();
+        t->setItemDelegate(new LvGridDelegate(t, s));
+        if (was && was->parent() == t) was->deleteLater();
+    }
+    t->setUniformRowHeights(false);
+    std::map<vb_i32, int> pos;
+    for (size_t g = 0; g < s->groups.size(); g++) pos[s->groups[g].id] = (int)g;
+    auto gpos = [&](QTreeWidgetItem *it) {
+        QVariant v = it->data(0, Qt::UserRole + 10);
+        auto f = v.isValid() ? pos.find(v.toInt()) : pos.end();
+        return f == pos.end() ? INT_MAX : f->second;
+    };
+    std::vector<int> order((size_t)n);
+    for (int i = 0; i < n; i++) order[(size_t)i] = i;
+    std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return gpos(s->lvord[(size_t)a]) < gpos(s->lvord[(size_t)b]); });
+    bool same = true;
+    for (int r = 0; r < n && same; r++) if (t->topLevelItem(r) != s->lvord[(size_t)order[(size_t)r]]) same = false;
+    s->quiet = true;
+    if (!same) {
+        QList<QTreeWidgetItem *> sel = t->selectedItems();
+        QTreeWidgetItem *cur = t->currentItem();
+        while (t->topLevelItemCount()) t->takeTopLevelItem(0);
+        for (int i : order) t->addTopLevelItem(s->lvord[(size_t)i]);
+        for (QTreeWidgetItem *it : sel) it->setSelected(true);
+        if (cur) t->setCurrentItem(cur, 0, QItemSelectionModel::NoUpdate);
+    }
+    int r = 0;
+    while (r < n) {
+        QTreeWidgetItem *first = t->topLevelItem(r);
+        int gp = gpos(first), e = r;
+        while (e < n && gpos(t->topLevelItem(e)) == gp) e++;
+        if (gp == INT_MAX) { for (int k = r; k < e; k++) t->topLevelItem(k)->setHidden(true); r = e; continue; }
+        const SysWnd::LvGroup &g = s->groups[(size_t)gp];
+        first->setData(0, Qt::UserRole + 11, g.header.isEmpty() ? QString(" ") : g.header);
+        if ((g.state & 0x40) && s->subsetcount > 0 && !g.all && e - r > s->subsetcount) {
+            for (int k = r + s->subsetcount; k < e; k++) t->topLevelItem(k)->setHidden(true);
+            t->topLevelItem(r + s->subsetcount - 1)->setData(0, Qt::UserRole + 12, g.subset.isEmpty() ? QString("Show all") : g.subset);
+        }
+        r = e;
+    }
+    s->quiet = false;
+    t->doItemsLayout();
+    t->viewport()->update();
+}
+static void lv_groups_schedule(SysWnd *s)
+{
+    if (!s || !sys_tree(s) || s->property("lvgrpend").toBool()) return;
+    s->setProperty("lvgrpend", true);
+    QPointer<SysWnd> sp(s);
+    QTimer::singleShot(0, s, [sp]() { if (sp) lv_groups_apply(sp); });
 }
 static void lv_cb_fill(SysWnd *s)
 {
@@ -1037,13 +1579,13 @@ static void lv_cb_fill(SysWnd *s)
     QPointer<SysWnd> sp(s);
     int cols = std::max(1, t->columnCount());
     for (int row = 0; sp && row < t->topLevelItemCount(); row++) {
-        QTreeWidgetItem *it = t->topLevelItem(row);
+        QTreeWidgetItem *it = lv_at(s, t, row);
         for (int col = 0; sp && it && col < cols; col++) {
             vb_i32 mask = 0;
             if (it->data(col, Qt::UserRole + 2).toBool() || (col > 0 && !it->data(col, Qt::UserRole + 3).toBool())) mask |= 1;
-            if (col == 0 && it->data(0, Qt::UserRole + 5).toBool()) mask |= 2;
+            if (it->data(col, Qt::UserRole + 5).toBool()) mask |= 2;   /* (I_IMAGECALLBACK: of a subitem too) */
             if (mask) lv_cell(s, it, row, col, mask);
-            if (sp) it = sys_tree(s)->topLevelItem(row);
+            if (sp) it = lv_at(s, sys_tree(s), row);
         }
     }
 }
@@ -1120,8 +1662,13 @@ static void tv_set(SysWnd *s, QTreeWidgetItem *it, const unsigned char *tv, bool
     memcpy(&mask, tv, 4); memcpy(&state, tv + 8, 4); memcpy(&smask, tv + 12, 4); memcpy(&ptext, tv + 16, 4);
     memcpy(&image, tv + 24, 4); memcpy(&simage, tv + 28, 4); memcpy(&children, tv + 32, 4); memcpy(&lparam, tv + 36, 4);
     if (mask & 1) { if (ptext == -1) it->setData(0, Qt::UserRole + 5, true); else it->setText(0, sys_ptext(ptext, wide)); }
-    if (mask & 2) { it->setData(0, Qt::UserRole + 1, image); it->setIcon(0, sys_icon(s->iml[0], image)); }
+    if (mask & 2) {
+        it->setData(0, Qt::UserRole + 1, image);
+        if (image == -1) { it->setData(0, Qt::UserRole + 8, true); tv_image_cb_schedule(s); }   /* I_IMAGECALLBACK */
+        else { it->setData(0, Qt::UserRole + 8, QVariant()); it->setIcon(0, sys_icon(s->iml[0], image)); }
+    }
     if (mask & 0x20) it->setData(0, Qt::UserRole + 6, simage);
+    if (sys_tree(s) && sys_tree(s)->property("checks").toBool() && !it->data(0, Qt::CheckStateRole).isValid()) it->setCheckState(0, Qt::Unchecked);
     if (mask & 4) it->setData(0, Qt::UserRole, lparam);
     if (mask & 0x40) it->setChildIndicatorPolicy(children ? QTreeWidgetItem::ShowIndicator : QTreeWidgetItem::DontShowIndicatorWhenChildless);
     if (mask & 8) {
@@ -1162,11 +1709,41 @@ static vb_i64 tv_notify(SysWnd *s, int code_a, int code_w, vb_i32 action, QTreeW
     tv_fill(b + 16, olditem); tv_fill(b + 56, newitem);
     return sys_notify(s, s->nwide ? code_w : code_a, b, sizeof b);
 }
+/* the images of I_IMAGECALLBACK: TVN_GETDISPINFOA (-403) / W (-452), NMTVDISPINFO (NMHDR, TVITEM: TVIF_IMAGE |
+   TVIF_SELECTEDIMAGE) - after the items change, and when the selection does (Krool's TreeView) */
+static void tv_image_cb_fill(SysWnd *s)
+{
+    QTreeWidget *t = sys_tree(s);
+    if (!t) return;
+    QTreeWidgetItemIterator i(t);
+    while (*i) {
+        QTreeWidgetItem *it = *i;
+        ++i;
+        if (!it->data(0, Qt::UserRole + 8).toBool()) continue;
+        static unsigned char b[52];
+        memset(b, 0, sizeof b);
+        vb_i32 v[10] = { 0x22, tv_handle(it), (it->isExpanded() ? 0x20 : 0) | (it->isSelected() ? 2 : 0), 0xFF, 0, 0, 0, 0, 0,
+                         it->data(0, Qt::UserRole).toInt() };
+        memcpy(b + 12, v, 40);
+        sys_notify(s, s->nwide ? -452 : -403, b, sizeof b);
+        vb_i32 img, simg; memcpy(&img, b + 12 + 24, 4); memcpy(&simg, b + 12 + 28, 4);
+        int use = it->isSelected() && simg >= 0 ? simg : img;
+        it->setIcon(0, sys_icon(s->iml[0], use));
+    }
+}
+static void tv_image_cb_schedule(SysWnd *s)
+{
+    if (s->property("tvcb").toBool()) return;
+    s->setProperty("tvcb", true);
+    QPointer<SysWnd> sp(s);
+    QTimer::singleShot(0, s, [sp]() { if (!sp) return; sp->setProperty("tvcb", false); tv_image_cb_fill(sp); });
+}
 static vb_i64 sys_treeview(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
 {
     QTreeWidget *t = sys_tree(s);
     if (!t) return -2;
     unsigned char *lp = sys_lp(lpa, 48);
+    if (!lp) lp = sys_lp(lpa, 40);              /* a TVITEM (40 bytes: Krool's TreeView), not a TVINSERTSTRUCT */
     vb_i64 lv = lpa ? A(lpa) : 0;
     bool wide = false;
     switch (msg) {
@@ -1222,6 +1799,7 @@ static vb_i64 sys_treeview(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
             if (ImgList *l = iml_of((vb_i32)lv)) t->setIconSize(QSize(l->cx, l->cy));
             QTreeWidgetItemIterator i(t);
             while (*i) { if ((*i)->data(0, Qt::UserRole + 1).isValid()) (*i)->setIcon(0, sys_icon(s->iml[0], (*i)->data(0, Qt::UserRole + 1).toInt())); ++i; }
+            tv_image_cb_schedule(s);
         }
         return old;
     }
@@ -1307,7 +1885,8 @@ static vb_i64 sys_treeview(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
     case 0x111D: { QPalette p = t->palette(); p.setColor(QPalette::Base, qcolor((long)(lv & 0xFFFFFF))); t->setPalette(p); return -1; }   /* TVM_SETBKCOLOR */
     case 0x112C: return 1;                      /* TVM_SETEXTENDEDSTYLE */
     case 0x1106: return t->indentation();       /* TVM_GETINDENT */
-    case 0x1107: t->setIndentation((int)wp); return 1;   /* TVM_SETINDENT */
+    case 0x1107: t->setIndentation(std::max(19, (int)wp)); return 1;   /* TVM_SETINDENT (below the least of comctl32: that one;
+                                                              Krool's TreeView sends 0) */
     }
     return -2;
 }
@@ -1380,15 +1959,55 @@ static QString dt_format(QString f)            /* the format of Windows (tt: AM/
     f.replace("tt", "AP"); f.replace(QRegularExpression("(?<![A])t(?![P])"), "A");
     return f;
 }
+/* the callback fields of a format (X, XX ...): DTN_FORMATW (-743) / A (-756) to the parent, NMDATETIMEFORMAT (NMHDR,
+   pszFormat, st, pszDisplay, szDisplay[64]); its text as a literal of the format (Krool's DTPicker: CallbackField) */
+static QString dt_callback(SysWnd *s, const QString &run, const QDateTime &d)
+{
+    static vb_wchar wf[64]; static char af[64]; static unsigned char b[164];
+    memset(b, 0, sizeof b);
+    vb_i32 pf;
+    if (s->nwide) { wstr_put(wf, 64, run); pf = vb_varptr(wf, sizeof wf); }
+    else { QByteArray a = run.toLatin1().left(63); memset(af, 0, sizeof af); memcpy(af, a.constData(), (size_t)a.size()); pf = vb_varptr(af, sizeof af); }
+    memcpy(b + 12, &pf, 4);
+    st_put(b + 16, d);
+    vb_i32 pd = vb_varptr(b + 36, 128);
+    memcpy(b + 32, &pd, 4);
+    sys_notify(s, s->nwide ? -743 : -756, b, sizeof b);
+    vb_i32 rp; memcpy(&rp, b + 32, 4);
+    if (rp && rp != pd) return sys_ptext(rp, s->nwide);
+    return s->nwide ? QString::fromUtf16((const char16_t *)(b + 36)) : QString::fromLatin1((const char *)(b + 36));
+}
+static void dt_apply(SysWnd *s)
+{
+    auto *de = qobject_cast<QDateTimeEdit *>(s->in);
+    if (!de) return;
+    QString f = s->property("dtfmt").toString(), out;
+    bool q = false, cb = false;
+    for (int i = 0; i < f.size();) {
+        QChar c = f[i];
+        if (c == '\'') { q = !q; out += c; i++; continue; }
+        if (!q && c == 'X') {
+            int j = i;
+            while (j < f.size() && f[j] == 'X') j++;
+            QString t = dt_callback(s, f.mid(i, j - i), de->dateTime());
+            out += "'" + t.replace("'", "''") + "'";
+            i = j; cb = true;
+            continue;
+        }
+        out += c; i++;
+    }
+    s->setProperty("dtcb", cb);
+    s->quiet = true; de->setDisplayFormat(dt_format(out)); s->quiet = false;
+}
 static vb_i64 sys_datetime(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
 {
     unsigned char *lp = sys_lp(lpa, 16);
     if (auto *de = qobject_cast<QDateTimeEdit *>(s->in)) {
         switch (msg) {
         case 0x1001: if (lp) st_put(lp, de->dateTime()); return 0;   /* DTM_GETSYSTEMTIME: GDT_VALID */
-        case 0x1002: if (lp && wp == 0) { s->quiet = true; de->setDateTime(st_get(lp)); s->quiet = false; } return 1;   /* DTM_SETSYSTEMTIME */
-        case 0x1005: de->setDisplayFormat(dt_format(sys_lptext(lpa))); return 1;   /* DTM_SETFORMATA */
-        case 0x1032: de->setDisplayFormat(dt_format(lpa && (lpa->kind == VBD_INT || lpa->kind == VBD_PTR) ? wstr_arg(lpa) : sys_lptext(lpa))); return 1;   /* DTM_SETFORMATW */
+        case 0x1002: if (lp && wp == 0) { s->quiet = true; de->setDateTime(st_get(lp)); s->quiet = false; if (s->property("dtcb").toBool()) dt_apply(s); } return 1;   /* DTM_SETSYSTEMTIME */
+        case 0x1005: s->setProperty("dtfmt", sys_lptext(lpa)); dt_apply(s); return 1;   /* DTM_SETFORMATA */
+        case 0x1032: s->setProperty("dtfmt", lpa && (lpa->kind == VBD_INT || lpa->kind == VBD_PTR) ? wstr_arg(lpa) : sys_lptext(lpa)); dt_apply(s); return 1;   /* DTM_SETFORMATW */
         case 0x1004: {                          /* DTM_SETRANGE (GDTR_MIN 1, GDTR_MAX 2; two SYSTEMTIMEs) */
             unsigned char *r = sys_lp(lpa, 32);
             if (!r) return 0;
@@ -1435,6 +2054,9 @@ static void sys_settext(SysWnd *s, const QString &v)
  * -2: not one of its own (send_message's general ones then) */
 static vb_i64 sys_msg(SysWnd *s, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
 {
+    static int trace = getenv("VBRT_TRACE_SYSMSG") ? 1 : 0;
+    if (trace) fprintf(stderr, "sysmsg %d %s 0x%x %lld\n", (int)s->h, s->cls.toUtf8().constData(), (unsigned)msg, (long long)wp);
+    if (auto *cc = dynamic_cast<CcBase *>(s->in)) { vb_i64 r = cc->msg(msg, wp, lpa); if (r != -2) return r; }   /* comctl2.inc */
     switch (msg) {
     case 0x0C: sys_settext(s, sys_lptext(lpa)); return 1;   /* WM_SETTEXT */
     case 0x0D: { QString t; sys_text(s, &t); return lpa ? put_astr(lpa, wp, t) : 0; }   /* WM_GETTEXT */
@@ -1478,6 +2100,7 @@ static bool sys_send(vb_i32 h, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa, vb_i64 *r)
     if (!s) {                                   /* the combo box / edit inside a ComboBoxEx32 (CBEM_GETCOMBOCONTROL ...) */
         QWidget *w = widget_of_hwnd(h);
         if (!w) return false;
+        if (od_send(w, msg, wp, lpa, r)) return true;   /* (the list of an owner-drawn combo box) */
         auto *le = qobject_cast<QLineEdit *>(w);
         SysWnd *own = nullptr;
         for (QWidget *p = w->parentWidget(); p && !own; p = p->parentWidget()) own = dynamic_cast<SysWnd *>(p);
@@ -1510,7 +2133,8 @@ static vb_i32 sys_create(const QString &cname, bool wide, vb_i32 exstyle, const 
     QString c = cname.toLower();
     static const char *const known[] = { "button", "edit", "static", "combobox", "listbox", "msctls_progress32",
         "msctls_trackbar32", "msctls_updown32", "msctls_statusbar32", "syslink", "syslistview32", "systreeview32",
-        "comboboxex32", "sysdatetimepick32", "sysmonthcal32", 0 };
+        "comboboxex32", "sysdatetimepick32", "sysmonthcal32", "systabcontrol32", "toolbarwindow32",
+        "rebarwindow32", "msctls_hotkey32", "sysanimate32", "syspager", "richedit50w", "richedit20w", "richedit20a", "richedit", 0 };
     bool ok = false;
     for (int i = 0; known[i]; i++) if (c == known[i]) ok = true;
     if (!ok) return 0;
@@ -1519,10 +2143,13 @@ static vb_i32 sys_create(const QString &cname, bool wide, vb_i32 exstyle, const 
     bool child = (style & 0x40000000) && pw;
     auto *s = new SysWnd(child ? sys_client(pw) : nullptr);
     s->cls = c; s->wide = wide; s->style = style; s->exstyle = exstyle; s->id = child ? id : 0; s->parent_h = pw ? parent : 0;
+    s->setProperty("lbapiwnd", true);           /* (its mouse: no VB events of the form / UserControl - vbforms.cpp) */
     s->setWindowTitle(title);
     QWidget *in = nullptr;
     QPointer<SysWnd> sp(s);
-    if (c == "button") {
+    in = od_make(c, s);                         /* (odlist.inc: owner-drawn list / combo boxes) */
+    if (in) {
+    } else if (c == "button") {
         int bs = style & 0xF;
         if (bs == 7) in = new QGroupBox(title, s);
         else if (bs == 2 || bs == 3 || bs == 5 || bs == 6) { auto *b = new QCheckBox(title, s); b->setTristate(bs == 5 || bs == 6); in = b; }
@@ -1537,6 +2164,8 @@ static vb_i32 sys_create(const QString &cname, bool wide, vb_i32 exstyle, const 
             in = e;
         } else {
             auto *e = new QLineEdit(title, s); e->setReadOnly(style & 0x800);
+            e->setFrame((style & 0x800000) || (exstyle & 0x200));   /* (a border only with WS_BORDER / WS_EX_CLIENTEDGE:
+                                                                       the four fields of Krool's IPAddress have none) */
             if (style & 0x20) e->setEchoMode(QLineEdit::Password);
             if (style & 0x2000) e->setValidator(new QRegularExpressionValidator(QRegularExpression("[0-9]*"), e));
             if (style & 2) e->setAlignment(Qt::AlignRight); else if (style & 1) e->setAlignment(Qt::AlignHCenter);
@@ -1586,14 +2215,8 @@ static vb_i32 sys_create(const QString &cname, bool wide, vb_i32 exstyle, const 
         if (style & 8) pb->setRange(0, 0);                 /* PBS_MARQUEE */
         in = pb;
     } else if (c == "msctls_trackbar32") {
-        auto *sl = new QSlider((style & 2) ? Qt::Vertical : Qt::Horizontal, s); sl->setRange(0, 100);
-        QObject::connect(sl, &QSlider::valueChanged, s, [sp](int v) {
-            if (!sp || sp->quiet) return;
-            sys_to_parent(sp, (sp->style & 2) ? 0x115 : 0x114, (vb_i64)(vb_u32)(5 | ((vb_u32)v << 16)), sp->h);   /* WM_H/VSCROLL, TB_THUMBTRACK */
-            sys_to_parent(sp, (sp->style & 2) ? 0x115 : 0x114, 8, sp->h);   /* TB_ENDTRACK */
-        });
-        in = sl;
-    } else if (c == "msctls_updown32") {
+        in = new TrackBar(s, s);                 /* (trackbar.inc: the messages to the parent are its own) */
+    } else if (c == "msctls_updown32_qspinbox") {   /* (before 21: a QSpinBox; comctl2.inc's UpDownCtl now) */
         auto *sp2 = new QSpinBox(s); sp2->setRange(0, 100); sp2->setButtonSymbols(QAbstractSpinBox::UpDownArrows);
         QObject::connect(sp2, QOverload<int>::of(&QSpinBox::valueChanged), s, [sp](int v) {
             if (!sp || sp->quiet) return;
@@ -1620,7 +2243,36 @@ static vb_i32 sys_create(const QString &cname, bool wide, vb_i32 exstyle, const 
         }
     } else if (c == "syslistview32" || c == "systreeview32") {
         auto *t = new QTreeWidget(s);
-        t->setRootIsDecorated(c == "systreeview32" && (style & 0x2));   /* TVS_HASLINES / LINESATROOT */
+        t->setRootIsDecorated(c == "systreeview32" && ((style & 0x2) || ((style & 1) && (style & 4))));   /* TVS_HASLINES; HASBUTTONS + LINESATROOT */
+        {                                       /* the selection without the focus: grey, its text the normal one (as
+                                                   comctl32's; white on a pale blue before - the first row of Krool's lists) */
+            QPalette pl = t->palette();
+            pl.setColor(QPalette::Inactive, QPalette::Highlight, QColor(0xD9, 0xD9, 0xD9));
+            pl.setColor(QPalette::Inactive, QPalette::HighlightedText, pl.color(QPalette::Active, QPalette::Text));
+            t->setPalette(pl);
+            /* and so while another control has the focus (comctl32: grey with LVS_SHOWSELALWAYS / TVS_SHOWSELALWAYS,
+               else no selection to be seen); blue with white text again with the focus */
+            struct SelLook : QObject {
+                QPointer<SysWnd> s; explicit SelLook(SysWnd *w) : QObject(w), s(w) {}
+                static void apply(SysWnd *s, QTreeWidget *t, bool focus)
+                {
+                    QPalette p = t->palette(), app = QApplication::palette();
+                    bool always = s->cls == "syslistview32" ? (s->style & 8) : (s->style & 0x20);
+                    QColor hl = focus ? app.color(QPalette::Active, QPalette::Highlight) : always ? QColor(0xD9, 0xD9, 0xD9) : p.color(QPalette::Active, QPalette::Base);
+                    QColor ht = focus ? app.color(QPalette::Active, QPalette::HighlightedText) : p.color(QPalette::Active, QPalette::Text);
+                    for (QPalette::ColorGroup g : { QPalette::Active, QPalette::Inactive }) { p.setColor(g, QPalette::Highlight, hl); p.setColor(g, QPalette::HighlightedText, ht); }
+                    t->setPalette(p);
+                }
+                bool eventFilter(QObject *o, QEvent *e) override
+                {
+                    auto *t = qobject_cast<QTreeWidget *>(o);
+                    if (s && t && (e->type() == QEvent::FocusIn || e->type() == QEvent::FocusOut)) apply(s, t, e->type() == QEvent::FocusIn);
+                    return false;
+                }
+            };
+            SelLook::apply(s, t, false);
+            t->installEventFilter(new SelLook(s));
+        }
         t->setUniformRowHeights(true);
         t->setAllColumnsShowFocus(true);
         /* (20.20.7) LVN_BEGINDRAG / LVN_BEGINRDRAG, TVN_BEGINDRAG / TVN_BEGINRDRAG: an item the mouse drags away (the
@@ -1647,7 +2299,7 @@ static vb_i32 sys_create(const QString &cname, bool wide, vb_i32 exstyle, const 
                     if (!it) return false;
                     dragging = true;
                     if (tree) tv_notify(s, bb == Qt::RightButton ? -408 : -407, bb == Qt::RightButton ? -457 : -456, 0, nullptr, it);
-                    else lv_notify_item(s, bb == Qt::RightButton ? -111 : -109, t->indexOfTopLevelItem(it), 0, 0, 0);
+                    else lv_notify_item(s, bb == Qt::RightButton ? -111 : -109, lv_idx(s, t, it), 0, 0, 0);
                     return true;
                 }
                 return false;
@@ -1656,6 +2308,11 @@ static vb_i32 sys_create(const QString &cname, bool wide, vb_i32 exstyle, const 
         t->viewport()->installEventFilter(new DragStart(s, c == "systreeview32"));
         if (c == "syslistview32") {
             t->setRootIsDecorated(false);
+            {   /* (its cells: the grid lines, the group view, NM_CUSTOMDRAW) */
+                QAbstractItemDelegate *was = t->itemDelegate();
+                t->setItemDelegate(new LvGridDelegate(t, s));
+                if (was && was->parent() == t) was->deleteLater();
+            }
             t->setHeaderHidden((style & 3) != 1 || (style & 0x4000));   /* LVS_REPORT, LVS_NOCOLUMNHEADER */
             t->setSelectionMode((style & 4) ? QAbstractItemView::SingleSelection : QAbstractItemView::ExtendedSelection);   /* LVS_SINGLESEL */
             t->setColumnCount(1);
@@ -1666,20 +2323,49 @@ static vb_i32 sys_create(const QString &cname, bool wide, vb_i32 exstyle, const 
                 if (!sp || sp->quiet) return;
                 QTreeWidget *tt = sys_tree(sp);
                 for (int i = 0; i < tt->topLevelItemCount(); i++) {
-                    QTreeWidgetItem *it = tt->topLevelItem(i);
+                    QTreeWidgetItem *it = lv_at(sp, tt, i);
                     bool sel = it->isSelected(), was = it->data(0, Qt::UserRole + 7).toBool();
                     if (sel != was) { it->setData(0, Qt::UserRole + 7, sel); lv_notify_item(sp, -101, i, sel ? 3 : 0, was ? 3 : 0, 8); }   /* LVN_ITEMCHANGED */
                 }
             });
-            QObject::connect(t, &QTreeWidget::itemClicked, s, [sp](QTreeWidgetItem *it, int col) { if (sp) lv_notify_item(sp, -2, sys_tree(sp)->indexOfTopLevelItem(it), 0, 0, 0, col); });   /* NM_CLICK */
-            QObject::connect(t, &QTreeWidget::itemDoubleClicked, s, [sp](QTreeWidgetItem *it, int col) { if (sp) lv_notify_item(sp, -3, sys_tree(sp)->indexOfTopLevelItem(it), 0, 0, 0, col); });   /* NM_DBLCLK */
+            QObject::connect(t, &QTreeWidget::itemClicked, s, [sp](QTreeWidgetItem *it, int col) { if (sp) lv_notify_item(sp, -2, lv_idx(sp, sys_tree(sp), it), 0, 0, 0, col); });   /* NM_CLICK */
+            QObject::connect(t, &QTreeWidget::itemDoubleClicked, s, [sp](QTreeWidgetItem *it, int col) { if (sp) lv_notify_item(sp, -3, lv_idx(sp, sys_tree(sp), it), 0, 0, 0, col); });   /* NM_DBLCLK */
             QObject::connect(t->header(), &QHeaderView::sectionClicked, s, [sp](int col) { if (sp) lv_notify_item(sp, -108, -1, 0, 0, 0, col); });   /* LVN_COLUMNCLICK */
+            /* LVN_GETEMPTYMARKUP (Vista): the text of an empty list, NMLVEMPTYMARKUP (NMHDR, dwFlags EMF_CENTERED 1,
+               szMarkup[2084]) - Krool's ListView2.GetEmptyMarkup */
+            auto *mk = new QLabel(t->viewport());
+            mk->setWordWrap(true);
+            mk->setAttribute(Qt::WA_TransparentForMouseEvents);
+            mk->setAlignment(Qt::AlignTop | Qt::AlignHCenter);
+            mk->hide();
+            QPointer<QLabel> mkp(mk);
+            auto empty_markup = [sp, mkp]() {
+                if (!sp || !mkp) return;
+                QTreeWidget *tt = sys_tree(sp);
+                if (!tt || tt->topLevelItemCount()) { mkp->hide(); return; }
+                static unsigned char b[12 + 4 + 2084 * 2];
+                memset(b, 0, sizeof b);
+                sys_notify(sp, -187, b, sizeof b);
+                QString txt = QString::fromUtf16((const char16_t *)(b + 16));
+                vb_i32 fl; memcpy(&fl, b + 12, 4);
+                if (txt.isEmpty()) { mkp->hide(); return; }
+                mkp->setText(txt);
+                QPalette pl = mkp->palette(); pl.setColor(QPalette::WindowText, tt->palette().color(QPalette::Disabled, QPalette::Text)); mkp->setPalette(pl);
+                mkp->setAlignment(Qt::AlignTop | ((fl & 1) ? Qt::AlignHCenter : Qt::AlignLeft));
+                mkp->setGeometry(tt->viewport()->rect().adjusted(4, 6, -4, -4));
+                mkp->show();
+            };
+            QObject::connect(t->model(), &QAbstractItemModel::rowsInserted, s, empty_markup);
+            QObject::connect(t->model(), &QAbstractItemModel::rowsRemoved, s, empty_markup);
+            QObject::connect(t->model(), &QAbstractItemModel::modelReset, s, empty_markup);
+            QTimer::singleShot(0, s, empty_markup);
             t->setContextMenuPolicy(Qt::CustomContextMenu);
-            QObject::connect(t, &QWidget::customContextMenuRequested, s, [sp](const QPoint &p) { if (sp) { QTreeWidgetItem *it = sys_tree(sp)->itemAt(p); lv_notify_item(sp, -5, it ? sys_tree(sp)->indexOfTopLevelItem(it) : -1, 0, 0, 0); } });   /* NM_RCLICK */
+            QObject::connect(t, &QWidget::customContextMenuRequested, s, [sp](const QPoint &p) { if (sp) { QTreeWidgetItem *it = sys_tree(sp)->itemAt(p); lv_notify_item(sp, -5, it ? lv_idx(sp, sys_tree(sp), it) : -1, 0, 0, 0); } });   /* NM_RCLICK */
         } else {
             t->setHeaderHidden(true);
             t->setColumnCount(1);
             QObject::connect(t, &QTreeWidget::currentItemChanged, s, [sp](QTreeWidgetItem *cur, QTreeWidgetItem *prev) {
+                if (sp) tv_image_cb_schedule(sp);
                 if (sp && !sp->quiet) { tv_notify(sp, -401, -450, 1, prev, cur); tv_notify(sp, -402, -451, 1, prev, cur); }   /* TVN_SELCHANGING / ED, TVC_BYMOUSE */
             });
             QObject::connect(t, &QTreeWidget::itemExpanded, s, [sp](QTreeWidgetItem *it) {
@@ -1702,6 +2388,7 @@ static vb_i32 sys_create(const QString &cname, bool wide, vb_i32 exstyle, const 
         de->setDisplayFormat((style & 9) == 9 ? "hh:mm:ss" : (style & 4) ? "dddd, MMMM d, yyyy" : "d/M/yyyy");
         QObject::connect(de, &QDateTimeEdit::dateTimeChanged, s, [sp](const QDateTime &d) {
             if (!sp || sp->quiet) return;
+            if (sp->property("dtcb").toBool()) { QPointer<SysWnd> s2(sp); QTimer::singleShot(0, sp, [s2]() { if (s2) dt_apply(s2); }); }
             unsigned char b[32]; memset(b, 0, sizeof b); st_put(b + 16, d);
             sys_notify(sp, -759, b, sizeof b);   /* DTN_DATETIMECHANGE */
         });
@@ -1715,11 +2402,26 @@ static vb_i32 sys_create(const QString &cname, bool wide, vb_i32 exstyle, const 
             st_put(b + 12, QDateTime(m->selectedDate(), QTime(0, 0))); st_put(b + 28, QDateTime(m->selectedDate(), QTime(0, 0)));
             sys_notify(sp, -749, b, sizeof b); sys_notify(sp, -746, b, sizeof b);   /* MCN_SELCHANGE, MCN_SELECT */
         });
+        mc->setVerticalHeaderFormat((style & 4) ? QCalendarWidget::ISOWeekNumbers : QCalendarWidget::NoVerticalHeader);   /* MCS_WEEKNUMBERS */
+        if (!(style & 0x10))                    /* "Today: <date>" under the month, as comctl32 (not MCS_NOTODAY) */
+            if (auto *bl = qobject_cast<QBoxLayout *>(mc->layout())) {
+                auto *tl = new QLabel(QString("Today: %1").arg(QLocale().toString(QDate::currentDate(), QLocale::ShortFormat)), mc);
+                tl->setObjectName("lbtoday");
+                tl->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+                tl->setContentsMargins(8, 1, 2, 1);
+                QFont f = tl->font(); f.setBold(true); tl->setFont(f);
+                bl->addWidget(tl);
+            }
         in = mc;
+    }
+    if (!in) {                                  /* comctl2.inc */
+        in = cc_make(c, s);
+        if (in && (c == "systabcontrol32" || c == "msctls_hotkey32") && !(style & 0x8000 && c == "systabcontrol32")) in->setFocusPolicy(c == "msctls_hotkey32" ? Qt::StrongFocus : Qt::ClickFocus);
     }
     if (!sp) return 0;
     s->in = in;
     s->h = hwnd_of(s);
+    if (getenv("VBRT_TRACE_SYSMSG")) fprintf(stderr, "syscreate %d %s in=%p\n", (int)s->h, c.toUtf8().constData(), (void *)in);
     syswnds[s->h] = s;
     sys_notifyformat(s);
     const int CW = (int)0x80000000;
@@ -1759,7 +2461,8 @@ static bool sys_classname(vb_i32 h, QString *out)
     if (!s) return false;
     static const char *const names[] = { "Button", "Edit", "Static", "ComboBox", "ListBox", "msctls_progress32",
         "msctls_trackbar32", "msctls_updown32", "msctls_statusbar32", "SysLink", "SysListView32", "SysTreeView32",
-        "ComboBoxEx32", "SysDateTimePick32", "SysMonthCal32", 0 };
+        "ComboBoxEx32", "SysDateTimePick32", "SysMonthCal32", "SysTabControl32", "ToolbarWindow32",
+        "ReBarWindow32", "msctls_hotkey32", "SysAnimate32", "SysPager", "RICHEDIT50W", "RichEdit20W", "RichEdit20A", "RichEdit", 0 };
     *out = s->cls;
     for (int i = 0; names[i]; i++) if (s->cls == QString(names[i]).toLower()) *out = names[i];
     return true;
@@ -1777,12 +2480,33 @@ static bool sys_getlong(vb_i32 h, int idx, vb_i64 *r)
     }
     return false;
 }
+/* SetWindowLong GWL_STYLE of a window of these classes: what its new style changes (Krool's TreeView sets its lines,
+   buttons and check boxes so, after CreateWindowEx) */
+static void tv_image_cb_schedule(SysWnd *s);
+static void sys_restyle(SysWnd *s, vb_i32 old)
+{
+    QTreeWidget *t = sys_tree(s);
+    if (s->cls == "systreeview32" && t) {
+        t->setRootIsDecorated((s->style & 2) || ((s->style & 1) && (s->style & 4)));   /* TVS_HASLINES, TVS_HASBUTTONS + LINESATROOT */
+        bool cb = s->style & 0x100;                               /* TVS_CHECKBOXES */
+        t->setProperty("checks", cb);
+        if (cb != ((old & 0x100) != 0)) {
+            QTreeWidgetItemIterator i(t);
+            while (*i) { if (cb) { if (!(*i)->data(0, Qt::CheckStateRole).isValid()) (*i)->setCheckState(0, Qt::Unchecked); } else (*i)->setData(0, Qt::CheckStateRole, QVariant()); ++i; }
+        }
+    } else if (s->cls == "syslistview32" && t && ((old ^ s->style) & 0x4003)) {
+        int v = s->style & 3;
+        if (!t->property("lvview").isValid() || ((old ^ s->style) & 3)) t->setHeaderHidden(v != 1 || (s->style & 0x4000));
+        else t->setHeaderHidden(t->property("lvview").toInt() != 1 || (s->style & 0x4000));
+    }
+    if (s->in) s->in->update();
+}
 static bool sys_setlong(vb_i32 h, int idx, vb_i32 v, vb_i64 *r)
 {
     SysWnd *s = syswnd(h);
     if (!s) return false;
     switch (idx) {
-    case -16: *r = s->style; s->style = v; s->setEnabled(!(v & 0x08000000)); s->setVisible(v & 0x10000000); return true;
+    case -16: *r = s->style; s->style = v; s->setEnabled(!(v & 0x08000000)); s->setVisible(v & 0x10000000); sys_restyle(s, (vb_i32)*r); return true;
     case -12: *r = s->id; s->id = v; return true;
     case -21: *r = s->userdata; s->userdata = v; return true;
     }
@@ -1803,6 +2527,43 @@ static vb_i64 u_SendDlgItemMessageA(vb_i32 argc, vb_dllarg *a)   /* (hDlg, nIDDl
     vb_dllarg b[4] = { { VBD_INT, h, 0, nullptr, nullptr }, a[2], a[3], a[4] };
     return u_SendMessageA(4, b);
 }
+#ifdef _WIN32
+/* Windows: GetDlgItem / GetDlgCtrlID / SendDlgItemMessageA of a window of these classes that the runtime made (64-bit:
+   dll.c vb_syswnd_create) are the runtime's; of any other window user32's own (w_sysctl in Win7 64-bit: GetDlgItem of
+   user32 did not know the runtime's buttons - "dlgitem False", also with 1.3.0) */
+extern "C" void *vbos_dlopen(const char *lib);
+extern "C" void *vbos_dlsym(void *h, const char *name);
+static void *user32_proc(const char *name)
+{
+    static void *u = nullptr;
+    if (!u) u = vbos_dlopen("user32.dll");
+    return u ? vbos_dlsym(u, name) : nullptr;
+}
+static vb_i64 uw_GetDlgItem(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 2) return 0;
+    if (vb_i32 h = sys_dlgitem((vb_i32)A(&a[0]), (vb_i32)A(&a[1]))) return h;
+    typedef void *(__stdcall *F)(void *, int);
+    F f = (F)user32_proc("GetDlgItem");
+    return f ? (vb_i32)(intptr_t)f((void *)(intptr_t)A(&a[0]), (int)A(&a[1])) : 0;
+}
+static vb_i64 uw_GetDlgCtrlID(vb_i32 argc, vb_dllarg *a)
+{
+    if (!argc) return 0;
+    if (syswnd((vb_i32)A(&a[0]))) return u_GetDlgCtrlID(argc, a);
+    typedef int (__stdcall *F)(void *);
+    F f = (F)user32_proc("GetDlgCtrlID");
+    return f ? f((void *)(intptr_t)A(&a[0])) : 0;
+}
+static vb_i64 uw_SendDlgItemMessageA(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 5) return 0;
+    if (sys_dlgitem((vb_i32)A(&a[0]), (vb_i32)A(&a[1]))) return u_SendDlgItemMessageA(argc, a);
+    typedef intptr_t (__stdcall *F)(void *, int, unsigned, uintptr_t, intptr_t);
+    F f = (F)user32_proc("SendDlgItemMessageA");
+    return f ? (vb_i64)f((void *)(intptr_t)A(&a[0]), (int)A(&a[1]), (unsigned)A(&a[2]), (uintptr_t)A(&a[3]), (intptr_t)A(&a[4])) : 0;
+}
+#endif
 static vb_i64 u_InitCommonControls(vb_i32, vb_dllarg *) { return 1; }
 /* GetComboBoxInfo(hwndCombo, COMBOBOXINFO): cbSize, rcItem, rcButton, stateButton, hwndCombo, hwndItem, hwndList (52) */
 static vb_i64 u_GetComboBoxInfo(vb_i32 argc, vb_dllarg *a)
@@ -1811,6 +2572,11 @@ static vb_i64 u_GetComboBoxInfo(vb_i32 argc, vb_dllarg *a)
     vb_i32 h = (vb_i32)A(&a[0]);
     QWidget *w = widget_of_hwnd(h);
     SysWnd *s = syswnd(h);
+    {
+        vb_i32 v[13];
+        unsigned char *p = (unsigned char *)vb_dllarg_ptr(&a[1], 52);
+        if (p && od_combo_info(s, v)) { memcpy(p, v, 52); return 1; }
+    }
     QComboBox *cb = s ? qobject_cast<QComboBox *>(s->in) : qobject_cast<QComboBox *>(w);
     if (!cb && w) cb = w->findChild<QComboBox *>();
     unsigned char *p = (unsigned char *)vb_dllarg_ptr(&a[1], 52);
@@ -2152,7 +2918,8 @@ static vb_i64 syswnd_create_hook(vb_i32 argc, vb_dllarg *a, int wide, int *done)
     QString c = (wide && (a[1].kind == VBD_INT || a[1].kind == VBD_PTR) ? wstr_arg(&a[1]) : astr(&a[1])).toLower();
     static const char *const known[] = { "button", "edit", "static", "combobox", "listbox", "msctls_progress32",
         "msctls_trackbar32", "msctls_updown32", "msctls_statusbar32", "syslink", "syslistview32", "systreeview32",
-        "comboboxex32", "sysdatetimepick32", "sysmonthcal32", 0 };
+        "comboboxex32", "sysdatetimepick32", "sysmonthcal32", "systabcontrol32", "toolbarwindow32",
+        "rebarwindow32", "msctls_hotkey32", "sysanimate32", "syspager", "richedit50w", "richedit20w", "richedit20a", "richedit", 0 };
     bool ok = false;
     for (int i = 0; known[i]; i++) if (c == known[i]) ok = true;
     if (!ok) return 0;

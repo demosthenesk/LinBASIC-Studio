@@ -6,6 +6,28 @@ found again by its letters."""
 import os
 
 
+def write_file(path, data):
+    """data into the file at path: first into a temporary file next to it, then in its place. An error (a full
+    disk, no permission) leaves the old file as it was, never an empty or half-written one."""
+    if os.path.islink(path):                    # (a link stays a link: its file is written)
+        path = os.path.realpath(path)
+    tmp = os.path.join(os.path.dirname(path) or ".", "." + os.path.basename(path) + ".lbsave")
+    try:
+        with open(tmp, "wb") as f:
+            f.write(data)
+        try:
+            os.chmod(tmp, os.stat(path).st_mode & 0o7777)   # (the permissions of the old file stay)
+        except OSError:
+            pass
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+
+
 def ci_path(path):
     """path itself when it exists, else the existing file whose name differs only in case;
     the path as given when there is none"""

@@ -381,7 +381,9 @@ struct Gfx {
     VFont *font = nullptr;
     QImage pic;                                 /* the Picture: the background that Cls restores */
     double tpp = 15;                            /* twips per pixel of img (the Printer: 7.5 = 192 dpi) */
+    void *uhost = nullptr;                      /* a UserControl's: the Ctl of its Extender (vbContainerPosition) */
 };
+static const Gfx *uctl_container_gfx(void *host);   /* (the Gfx of the container of a UserControl: uctl.inc) */
 
 static double units_per_twip(int mode, bool vert)
 {
@@ -618,9 +620,23 @@ static vbvar gfx_member(Gfx *g, const std::string &n, bool set, vbvar val, int a
         bool vert = n == "scaley";
         double v = arg_d(argc, argv, 0);
         int from = (int)arg_l(argc, argv, 1, 8), to = (int)arg_l(argc, argv, 2, g->scalemode);
-        auto twips = [&](int m, double x) { return m == 0 ? (vert ? x * g->ph * g->tpp / g->sh : x * g->pw * g->tpp / g->sw) : m == 8 ? x * 1440 / 2540 : x / units_per_twip(m, vert); };
+        /* vbContainerPosition 9 / vbContainerSize 10 (a UserControl): the units of its container (ScaleMode of the
+           form / PictureBox the Extender is on), through whole HIMETRIC as OLE's TransformCoords - ScaleX(31,
+           vbPixels, vbContainerPosition) is 464.8819 on a form in twips, not 465 (VBCCR's GetTickPosition) */
+        const Gfx *cg = (from == 9 || from == 10 || to == 9 || to == 10) ? uctl_container_gfx(g->uhost) : nullptr;
+        auto twips_in = [&](const Gfx *q, int m, double x) {
+            return m == 0 ? (vert ? x * q->ph * q->tpp / q->sh : x * q->pw * q->tpp / q->sw) : m == 8 ? x * 1440 / 2540 : x / units_per_twip(m, vert);
+        };
+        auto twips_out = [&](const Gfx *q, int m, double t) {
+            return m == 0 ? (vert ? t * q->sh / (q->ph * q->tpp) : t * q->sw / (q->pw * q->tpp)) : m == 8 ? t * 2540 / 1440 : t * units_per_twip(m, vert);
+        };
+        auto twips = [&](int m, double x) {
+            if (m == 9 || m == 10) return cg ? twips_in(cg, cg->scalemode, x) : x;
+            return twips_in(g, m, x);
+        };
         double t = twips(from, v);
-        double r = to == 0 ? (vert ? t * g->sh / (g->ph * g->tpp) : t * g->sw / (g->pw * g->tpp)) : to == 8 ? t * 2540 / 1440 : t * units_per_twip(to, vert);
+        if (from == 9 || from == 10 || to == 9 || to == 10) t = std::round(t * 2540 / 1440) * 1440 / 2540;   /* (whole HIMETRIC) */
+        double r = (to == 9 || to == 10) ? (cg ? twips_out(cg, cg->scalemode, t) : t) : twips_out(g, to, t);
         return vb_v_f((float)r);
     }
     if (n == "drawwidth") { if (set) { int v = vb_v2i(val); if (v < 1) { vb_raise(380); return vb_v_empty(); } g->drawwidth = v; return vb_v_empty(); } return vb_v_i((vb_i16)g->drawwidth); }
@@ -1014,7 +1030,10 @@ static void ctl_geometry(Ctl *c)
     /* a drop-down ComboBox and the DriveListBox: the height comes from the font, not from the .frm */
     if ((c->kind == K_COMBO && (!c->def || propn(c->def->props, "Style", 0) != 1)) || c->kind == K_DRIVE)
         c->height = c->font.size <= 10 ? 315 : std::ceil(QFontMetrics(qfont(c->font)).height() * 1.4) * TPP;
-    if (c->w) c->w->setGeometry((int)(c->left / TPP), (int)(c->top / TPP), (int)(c->width / TPP), (int)(c->height / TPP));
+    if (c->w && c->kind == K_USER)              /* a UserControl: to the nearest pixel - its Extender.Move of ScaleX(px,
+                                                   vbPixels, vbContainerSize) gives 4454.93 twips for 297 pixels */
+        c->w->setGeometry((int)std::lround(c->left / TPP), (int)std::lround(c->top / TPP), (int)std::lround(c->width / TPP), (int)std::lround(c->height / TPP));
+    else if (c->w) c->w->setGeometry((int)(c->left / TPP), (int)(c->top / TPP), (int)(c->width / TPP), (int)(c->height / TPP));
     if (c->g) gfx_resize(c->g, (int)(c->width / TPP) - 2 * border_px(c), (int)(c->height / TPP) - 2 * border_px(c));
     if (c->kind == K_USER) uctl_geometry(c);    /* its Resize */
     if (c->ocx) ocx_resized(c);                 /* a CoolBar: its bands */
@@ -2379,6 +2398,9 @@ static bool mouse_event(QObject *obj, QMouseEvent *me)
     if (!w) return false;
     FormState *st = form_of_widget(w);
     if (!st || !st->loaded || !st->canvas || !(w == st->canvas || st->canvas->isAncestorOf(w))) return false;
+    /* a window of CreateWindowEx (a trackbar of Krool's Slider ...): its mouse is its own, as on Windows - neither the
+       UserControl nor the Extender on the form gets a MouseDown of it (the control raises its own events) */
+    for (QWidget *p = w; p && p != st->canvas; p = p->parentWidget()) if (p->property("lbapiwnd").toBool()) return false;
     last_t = me->type(); last_ts = me->timestamp(); last_gp = ev_gpos(me);
     cursor_pos = ev_gpos(me).toPoint();
     Ctl *c = ctl_of_widget(w);
@@ -3831,12 +3853,21 @@ static vbvar ctl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
         lw->scrollToItem(lw->item(i), QAbstractItemView::PositionAtTop);
         return vb_v_empty();
     }
-    if (n == "align" && c->def && c->def->parent < 0 && (c->kind == K_PICTURE || c->kind == K_DATA || c->kind == K_OCX)) {
+    if (n == "align" && c->def && c->def->parent < 0 && (c->kind == K_PICTURE || c->kind == K_DATA || c->kind == K_OCX || c->kind == K_USER)) {
         if (!set) return vb_v_i((vb_i16)c->align);
         int v = (int)vb_v2l(val);
         if (v < 0 || v > 4) { vb_raise(380); return vb_v_empty(); }
         c->align = v;
         if (c->form) align_layout(c->form);
+        return vb_v_empty();
+    }
+    if (n == "align" && c->def && c->def->parent >= 0 && c->kind == K_USER) {
+        /* an alignable UserControl inside a container (Krool's ToolBar in a CoolBar: Extender.Align = vbAlignTop in
+           InitProperties): the value is kept, the container places it */
+        if (!set) return vb_v_i((vb_i16)c->align);
+        int v = (int)vb_v2l(val);
+        if (v < 0 || v > 4) { vb_raise(380); return vb_v_empty(); }
+        c->align = v;
         return vb_v_empty();
     }
     if (n == "borderstyle") {                    /* a design-time property: read back, kept when set */
@@ -4903,7 +4934,12 @@ static int hwnd_of(QWidget *w, bool native)
 #else
     if (v.isValid()) return v.toInt();
 #endif
+#ifdef _WIN32
+    static vb_i32 next = 0x7E010010;            /* (Windows: not a number of its windows - 0x00010010 is the desktop's, and
+                                                   a procedure of user32 the runtime does not give went to it) */
+#else
     static vb_i32 next = 0x00010010;
+#endif
     vb_i32 h;
 #ifdef _WIN32
     /* a form: its real HWND, for the Declares of user32; a PictureBox too (a native child window): what a program
@@ -5689,6 +5725,21 @@ static vb_i64 map_point(vb_i32 argc, vb_dllarg *a, bool to_screen)
 }
 static vb_i64 u_ClientToScreen(vb_i32 argc, vb_dllarg *a) { return map_point(argc, a, true); }
 static vb_i64 u_ScreenToClient(vb_i32 argc, vb_dllarg *a) { return map_point(argc, a, false); }
+/* MapWindowPoints(hFrom, hTo, pts, n): from the client area of one window to another's (0: the screen); the offset as
+   VB6's callers read it (LOWORD dx, HIWORD dy) */
+static vb_i64 u_MapWindowPoints(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 4) return 0;
+    vb_i32 hf = (vb_i32)A(&a[0]), ht = (vb_i32)A(&a[1]), n = (vb_i32)A(&a[3]);
+    QWidget *wf = hf ? widget_of_hwnd(hf) : nullptr, *wt = ht ? widget_of_hwnd(ht) : nullptr;
+    QPoint o0(0, 0);
+    QPoint g = wf ? client_of(wf)->mapToGlobal(o0) : o0;
+    QPoint t = wt ? client_of(wt)->mapToGlobal(o0) : o0;
+    int dx = g.x() - t.x(), dy = g.y() - t.y();
+    vb_i32 *p = n > 0 && n < 100000 ? (vb_i32 *)vb_dllarg_ptr(&a[2], 8 * n) : nullptr;
+    for (vb_i32 i = 0; p && i < n; i++) { p[2 * i] += dx; p[2 * i + 1] += dy; }
+    return (vb_i64)(vb_u32)(((dy & 0xFFFF) << 16) | (dx & 0xFFFF));
+}
 static vb_i64 u_GetWindowRect(vb_i32 argc, vb_dllarg *a)
 {
     QWidget *w = argc >= 2 ? widget_of_hwnd((vb_i32)A(&a[0])) : nullptr;
@@ -6092,7 +6143,7 @@ static vb_apiext api_hook(const char *lib, const char *name)
     for (auto &e : t2) if (!strcmp(e.n, name)) return e.f;
     static const struct { const char *n; vb_apiext f; } t[] = {
         { "SetCursorPos", u_SetCursorPos }, { "GetCursorPos", u_GetCursorPos }, { "ClientToScreen", u_ClientToScreen },
-        { "ScreenToClient", u_ScreenToClient }, { "GetWindowRect", u_GetWindowRect }, { "GetClientRect", u_GetClientRect },
+        { "ScreenToClient", u_ScreenToClient }, { "MapWindowPoints", u_MapWindowPoints }, { "GetWindowRect", u_GetWindowRect }, { "GetClientRect", u_GetClientRect },
         { "mouse_event", u_mouse_event }, { "GetDoubleClickTime", u_GetDoubleClickTime },
         { "GetActiveWindow", u_GetActiveWindow }, { "GetForegroundWindow", u_GetActiveWindow } };
     for (auto &e : t) if (!strcmp(e.n, name)) return e.f;
@@ -6470,6 +6521,7 @@ extern "C" void vbf_run(void)
 #include "realdc.inc"
 #include "ocxhost.inc"
 #include "ppghost.inc"
+#include "ucdesign.inc"
 
 static struct Init {
     Init()

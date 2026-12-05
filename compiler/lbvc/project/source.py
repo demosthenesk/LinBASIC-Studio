@@ -307,9 +307,10 @@ class SourceFile:
         return s + nl if self.trailing_newline else s
 
     def save(self, path=None):
+        from .fsutil import write_file
         path = path or self.path
-        with open(path, "wb") as f:
-            f.write(self.dumps().encode(self.encoding, errors="surrogateescape"))
+        # the text is encoded first: a character the code page has not stops the save before the file is touched
+        write_file(path, self.dumps().encode(self.encoding, errors="surrogateescape"))
 
 
 class VB6FormatError(Exception):

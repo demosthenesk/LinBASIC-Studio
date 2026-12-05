@@ -1,0 +1,77 @@
+load: value 5 min 0 max 10 tick 1 small 1 large 2 orient 0
+Change 7
+set: value 7 max 20
+Change 20
+over max: value 20
+ticks 21
+-- keys
+KeyDown 37 value 20
+KeyUp 37 value 19
+Change 19
+KeyDown 37 value 19
+KeyUp 37 value 18
+Change 18
+KeyDown 36 value 18
+KeyUp 36 value 0
+Change 0
+KeyDown 35 value 0
+KeyUp 35 value 20
+Change 20
+KeyDown 33 value 20
+KeyUp 33 value 18
+Change 18
+KeyDown 34 value 18
+KeyUp 34 value 20
+Change 20
+KeyDown 39 value 20
+KeyUp 39 value 20
+Change 20
+KeyDown 38 value 20
+KeyUp 38 value 19
+Change 19
+KeyDown 40 value 19
+KeyUp 40 value 20
+Change 20
+before page: thumb 278 2 289 24 channel 8 10 289 14
+-- page click
+MouseDown 1 value 18
+Change 18
+MouseUp 1 value 18
+Click 18
+after page: value 18
+before drag: thumb 251 2 262 24 channel 8 10 289 14
+-- drag
+Scroll 18
+MouseDown 1 value 18
+Scroll 15
+Scroll 12
+Scroll 12
+Change 12
+MouseUp 1 value 12
+Click 12
+after drag: value 12
+-- code
+small 2 large 4
+min 5: value 12 ticks 16
+freq 5: ticks 4 pos1 464,8819
+tic 0: 6 at 31
+tic 1: 7 at 49
+tic 2: 8 at 67
+tic 3: 9 at 85
+freq 5: thumb 134 2 145 24 channel 8 10 289 14
+-- styles
+top: thumb 134 10 145 32 channel 8 20 289 24
+both: thumb 134 10 145 32 channel 8 19 289 23
+none: thumb 134 2 145 24 channel 8 10 289 14
+none: ticks 0
+sel: start 8 length 6 msg 8 14
+selrange: thumb 134 2 145 26 channel 8 4 289 22
+vertical: thumb 2 134 24 145 channel 8 10 289 14
+KeyDown 38 value 12
+KeyUp 38 value 10
+Change 10
+KeyDown 40 value 10
+KeyUp 40 value 12
+Change 12
+vertical: value 12
+end: value 12

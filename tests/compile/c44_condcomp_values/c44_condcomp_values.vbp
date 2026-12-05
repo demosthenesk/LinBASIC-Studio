@@ -1,0 +1,8 @@
+Type=Exe
+Module=ModMain; c44_condcomp_values.bas
+Startup="Sub Main"
+ExeName32="c44_condcomp_values.exe"
+Name="c44_condcomp_values"
+
+[LinBASIC]
+CodePage=1253

@@ -2350,7 +2350,11 @@ class MainWindow(QMainWindow):
         g = self.group
         if not (g.any_dirty() if g is not None else self.project.any_dirty()):
             return True
-        names = "\n".join([g.name] + [q.name for q in g.projects if q.any_dirty()]) if g is not None else self.project.name
+        def files(q):                           # VB6 lists the files: the .vbp and each changed file
+            out = [os.path.basename(q.path) if q.path else q.name + ".vbp"] if q.dirty or q.path is None else []
+            return (out + [f"{m.name} ({os.path.basename(m.rel)})" for m in q.modules if m.dirty]) or [q.name]
+        names = "\n".join([g.name] + [n for q in g.projects if q.any_dirty() for n in files(q)]) \
+            if g is not None else "\n".join(files(self.project))
         r = QMessageBox.question(self, APP_NAME, f"Save changes to the following files?\n\n{names}",
                                  QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No |
                                  QMessageBox.StandardButton.Cancel)
@@ -2570,13 +2574,17 @@ class MainWindow(QMainWindow):
             self.save_project_as()
             return
         self._sync_editors()
-        if getattr(m, "never_saved", False):
-            if not self._ask_new_file(m):
-                return
-            m.save()                            # (the .vbp has its new name when the project is saved)
-            self.fill_tree()
-        else:
-            m.save()
+        try:
+            if getattr(m, "never_saved", False):
+                if not self._ask_new_file(m):
+                    return
+                m.save()                        # (the .vbp has its new name when the project is saved)
+                self.fill_tree()
+            else:
+                m.save()
+        except OSError as e:                    # (CodePageError too: nothing was written)
+            self.message(f"Can't save {m.name}: {e}", "error", show=True)
+            return
         sw = self.code_windows.get(m)
         if sw:
             sw.widget().mark_saved()
@@ -2599,8 +2607,11 @@ class MainWindow(QMainWindow):
         for e in p.vbp.entries:
             if e[1] is not None and e[0].strip() == m.kind and old in e[1]:
                 e[1] = e[1].replace(old, m.rel)
-        m.save()
-        p.vbp.save()
+        try:
+            m.save()
+            p.vbp.save()
+        except OSError as e:
+            self.message(f"Can't save {m.name}: {e}", "error", show=True)
         self.fill_tree()
 
     def add_module(self, kind):
@@ -4845,6 +4856,8 @@ class MainWindow(QMainWindow):
             from . import addinhost as AH
             AH.close_events(self)               # the projects close: ItemRemoved ... AfterCloseFile
         self.unload_user_addins(shutdown=True)  # OnDisconnection (ext_dm_HostShutdown)
+        from . import ucdesign
+        ucdesign.forget()                       # the programs that drew the user controls
         e.accept()
 
     def restore_layout(self):

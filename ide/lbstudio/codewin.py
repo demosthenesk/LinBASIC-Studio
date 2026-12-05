@@ -15,6 +15,105 @@ from . import vbmodel, vbtypes
 GENERAL = "(General)"
 DECLARATIONS = "(Declarations)"
 
+# ------------------------------------------------------------ file numbers in the colours of the code
+# Scintilla's VB lexer takes "#" followed by a letter for the start of a date literal (#January 1, 2000#): in
+# Close #fi, #fo it colours "#fi, #" as a date, and in Print #f, "x" the rest of the line. A file number is a
+# variable (VB6 writes dates as #1/1/2000#, digits first): the rest of such a line is coloured again here.
+B_DEFAULT, B_COMMENT, B_NUMBER, B_KEYWORD, B_STRING, B_OPERATOR, B_IDENTIFIER, B_DATE, B_STRINGEOL = \
+    0, 1, 2, 3, 4, 6, 7, 8, 9
+# (the keywords: those the VB lexer colours, Settings > Style Configurator / langs.xml: keyword_lists)
+
+
+def _alnum(c):
+    return c < 0x80 and chr(c).isalnum()
+
+
+def _style_rest(data, keywords=frozenset()):
+    """the styles of the bytes of a line from a file number on (the VB lexer's style numbers); keywords: lower case"""
+    out = bytearray(len(data))
+    i, n = 0, len(data)
+    while i < n:
+        c = data[i]
+        if c in b" \t\r\n":
+            out[i] = B_DEFAULT
+            i += 1
+        elif c == 0x22:                                         # "...", "" inside
+            j = i + 1
+            while j < n:
+                if data[j] == 0x22:
+                    if j + 1 < n and data[j + 1] == 0x22:
+                        j += 2
+                        continue
+                    j += 1
+                    break
+                if data[j] in b"\r\n":
+                    break
+                j += 1
+            out[i:j] = bytes([B_STRING]) * (j - i)
+            i = j
+        elif c == 0x27:                                         # ' a comment
+            j = i
+            while j < n and data[j] not in b"\r\n":
+                j += 1
+            out[i:j] = bytes([B_COMMENT]) * (j - i)
+            i = j
+        elif 0x30 <= c <= 0x39 or (c == 0x26 and i + 1 < n and data[i + 1] in b"HhOo"):   # 12, &HFF
+            j = i + 1
+            while j < n and (_alnum(data[j]) or data[j] in b".&!#@%"):
+                j += 1
+            out[i:j] = bytes([B_NUMBER]) * (j - i)
+            i = j
+        elif _alnum(c) or c == 0x5F or c >= 0x80:               # a name (letters of any language: UTF-8)
+            j = i + 1
+            while j < n and (_alnum(data[j]) or data[j] == 0x5F or data[j] >= 0x80):
+                j += 1
+            if j < n and data[j] in b"$%&!#@" and not (j + 1 < n and _alnum(data[j + 1])):
+                j += 1                                          # Left$, n%
+            word = data[i:j].decode("utf-8", "replace").rstrip("$%&!#@").lower()
+            if word == "rem":
+                j = i
+                while j < n and data[j] not in b"\r\n":
+                    j += 1
+                out[i:j] = bytes([B_COMMENT]) * (j - i)
+            else:
+                out[i:j] = bytes([B_KEYWORD if word in keywords else B_IDENTIFIER]) * (j - i)
+            i = j
+        else:
+            out[i] = B_OPERATOR
+            i += 1
+    return bytes(out)
+
+
+def fix_file_numbers(ed, keywords=frozenset()):
+    """the lines on screen with "#name" that the lexer took for a date: their rest coloured again (_style_rest)"""
+    if sip.isdeleted(ed):
+        return
+    snd = ed.SendScintilla
+    top = snd(S.SCI_DOCLINEFROMVISIBLE, snd(S.SCI_GETFIRSTVISIBLELINE))
+    start = snd(S.SCI_POSITIONFROMLINE, top)
+    end = min(snd(S.SCI_GETENDSTYLED), snd(S.SCI_GETLINEENDPOSITION, top + snd(S.SCI_LINESONSCREEN) + 1))
+    if end <= start:
+        return
+    data = bytes(ed.bytes(start, end))[:end - start]
+    i = data.find(b"#")
+    while i >= 0:
+        pos = start + i
+        nxt = data[i + 1:i + 2]
+        if nxt and (nxt.isalpha() or nxt == b"_" or nxt[0] >= 0x80) and \
+                snd(S.SCI_GETSTYLEAT, pos) in (B_DATE, B_STRINGEOL):
+            line = snd(S.SCI_LINEFROMPOSITION, pos)
+            le = snd(S.SCI_POSITIONFROMLINE, line + 1)          # (with the end of the line: the next one is
+            if le <= pos:                                       # lexed from its own start)
+                le = snd(S.SCI_GETLENGTH)
+            styles = _style_rest(bytes(ed.bytes(pos, le))[:le - pos], keywords)   # (bytes() adds the 0 at the end)
+            snd(S.SCI_STARTSTYLING, pos, 0)
+            snd(S.SCI_SETSTYLINGEX, len(styles), styles)
+            if le - start >= len(data):
+                return
+            i = data.find(b"#", le - start)
+            continue
+        i = data.find(b"#", i + 1)
+
 
 class CodeWindow(QWidget):
     modified_changed = pyqtSignal(object, bool)
@@ -367,6 +466,12 @@ class CodeAssist:
         ed.SendScintilla(S.SCI_AUTOCSETFILLUPS, 0, b" .(=,)")
         ed.SendScintilla(S.SCI_AUTOCSETMAXHEIGHT, 9)
         ed.SendScintilla(S.SCI_AUTOCSETAUTOHIDE, False)
+        try:
+            main = self.cw.main
+            kw = frozenset(main.langdb.keyword_lists("vb", main.styles).get(0, "").lower().split())
+        except Exception:                       # noqa: BLE001 - (no keywords: the names stay black)
+            kw = frozenset()
+        ed.SCN_UPDATEUI.connect(lambda *a, e=ed, k=kw: fix_file_numbers(e, k))   # (Close #fi, #fo: not a date)
 
     @property
     def engine(self):

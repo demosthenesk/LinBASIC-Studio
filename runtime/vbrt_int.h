@@ -51,6 +51,7 @@ vbs vb_sascii(const char *s);
 const char *vb_errtext(int n);
 void vb_set_error_text(vbs *dst, int n);
 void vb_files_flush(void);
-typedef struct vbfile { FILE *f; int mode; int col; int reclen; int open; int eofflag; vb_i32 lastrec; } vbfile;
+/* utf8: a standard stream or the terminal opened by name (/dev/stdout ... on Linux): its text is UTF-8 */
+typedef struct vbfile { FILE *f; int mode; int col; int reclen; int open; int eofflag; vb_i32 lastrec; int utf8; } vbfile;
 vbfile *vb_getfile(vb_i32 n, int need_mode);
 #endif

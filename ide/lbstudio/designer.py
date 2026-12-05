@@ -926,6 +926,33 @@ class DesignItem(QWidget):
         self.update()
         if w is not None and ocxlib.is_ext(c.cls) and isinstance(w, QLabel):
             self._ax_draw(w)                    # a control of COM: its own picture when the helper can draw it
+        elif w is not None and uctl_of(c.cls) and isinstance(w, QLabel):
+            self._uc_draw(w)                    # a user control: drawn by its own code, as VB6's designer runs it
+
+    def _uc_draw(self, label):
+        """the picture of a user control of the project as its code draws it (ucdesign: the project compiled, its
+        program makes the control with Ambient.UserMode False), into its box"""
+        from . import ucdesign
+        from .axhost import typed_items
+        if not ucdesign.available():
+            return
+        uc = uctl_of(self.ctl.cls)
+        main = self.designer.main
+        project = getattr(self.designer.module, "project", None)
+        r = self.rect_twips()
+        cp = main.codepage() if hasattr(main, "codepage") else "1252"
+
+        def done(img, label=label):
+            try:
+                if img is None or label.parent() is not self:
+                    return
+            except RuntimeError:                # the box is gone
+                return
+            from PyQt6.QtGui import QPixmap
+            label.setText("")
+            label.setPixmap(QPixmap.fromImage(img))
+        ucdesign.draw(project, cp, f"{uc[0]}.{uc[1]}", self.ctl.name, typed_items(self.ctl), r.width(), r.height(), done,
+                      int(os.environ.get("LBSTUDIO_UCDESIGN_WAIT") or 0))   # (a test: its Timers run that long)
 
     def _ax_draw(self, label):
         """the picture of a control of COM (axhost: lbaxhost.exe, in the background) into its box"""

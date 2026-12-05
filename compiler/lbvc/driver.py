@@ -6,6 +6,7 @@ from .lexer import VBError
 from .parser import parse_module
 from .cgen import Compiler, CompInfo
 from .project import load_project, load_source
+from .project.vbp import codepage_number
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC_ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
@@ -498,10 +499,15 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
     component = False
     addin = []
     console_prj = False
+    project_cp = 0
     if len(inputs) == 1 and inputs[0].lower().endswith('.vbp'):
         pr = load_project(inputs[0], encoding)
+        if pr.codepage and pr.codepage != encoding:   # the code page of its files ([LinBASIC] CodePage) decides
+            encoding = pr.codepage
+            pr = load_project(inputs[0], encoding)
         name = pr.name
         console_prj = pr.console
+        project_cp = codepage_number(pr.codepage)
         exe = os.path.splitext(os.path.basename(pr.exe_name))[0]
         app = {'title': pr.get('Title', name), 'exename': exe,
                'major': int(pr.get('MajorVer', '1') or 1), 'minor': int(pr.get('MinorVer', '0') or 0),
@@ -648,6 +654,7 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
     comp.keep_debug = bool(debug or ide)
     comp.on_demand = bool(debug or ide)          # Compile On Demand, as a run in the VB6 IDE
     comp.on_demand_warn = not ide
+    comp.project_cp = project_cp
     csrc = CSource(comp.compile())
     csrc.console = bool(console_prj) or os.environ.get('LBVC_CONSOLE', '') not in ('', '0')
     csrc.resfile = app.get('res_path') if isinstance(app, dict) else None

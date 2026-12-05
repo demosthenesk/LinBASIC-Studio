@@ -1091,6 +1091,17 @@ void vb_init(int argc, char **argv)
 #endif
     setvbuf(stdout, 0, _IOLBF, 0);
 }
+/* the code page of the project ([LinBASIC] CodePage of the .vbp, called by main after vb_init): on Linux the ANSI
+ * code page of the program (files, ByVal String of Declares, Asc / Chr), unless VBRT_CODEPAGE says another; on
+ * Windows the ANSI code page of Windows stays, as VB6's */
+void vb_project_codepage(int cp)
+{
+#ifndef _WIN32
+    if (cp > 0 && !getenv("VBRT_CODEPAGE")) vb_codepage = cp;
+#else
+    (void)cp;
+#endif
+}
 const char *vb_argv0(void) { return g_argc > 0 ? g_argv[0] : "program"; }
 vbs vb_command(void)
 {

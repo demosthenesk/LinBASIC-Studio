@@ -2,10 +2,18 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
-> **1.3.0** makes ActiveX DLL, ActiveX EXE and ActiveX Control projects real COM servers for Windows:
+> **1.3.1** runs Krool's VBCCR controls (the common controls written in VB6, MIT) from their source on Linux
+> as on Windows: his whole `ComCtlsDemo` builds and runs on Linux as in VB6 (issue #5), with what it makes with
+> `CreateWindowEx` - the ListView's groups, tiles, virtual mode and custom draw, the ReBar, the Pager, the rich
+> edit, owner-drawn list and combo boxes and superclassed windows (see
+> [Krool's VBCCR controls from their source](#krools-vbccr-controls-from-their-source)). User controls are drawn
+> in the designer by their own code, as in VB6. `#Const` and `#If` take the expressions of VB6 and give its
+> errors, `GetDlgItem` works in 64-bit programs, and a ListView sort callback that returns a negative `Long`
+> sorts as in VB6.
+> **1.3.0** made ActiveX DLL, ActiveX EXE and ActiveX Control projects real COM servers for Windows:
 > `.dll`, `.exe` and `.ocx` files that VB6, VBScript, Office and C programs use, with VB6's type library,
 > registry and streams, and with break points in them from the IDE (see
-> [COM servers](#com-servers-activex-dll-exe-and-ocx)). It adds the Microsoft Agent control and DirectX 7 and 8
+> [COM servers](#com-servers-activex-dll-exe-and-ocx)). It added the Microsoft Agent control and DirectX 7 and 8
 > for VB of LinBASIC Studio itself, on Linux and Windows without Microsoft's files: DirectDraw, DirectSound,
 > DirectInput, Direct3D Retained and Immediate Mode, Direct3D 8 with D3DX, DirectMusic and DirectPlay 8 with
 > voice and lobbies (see [Microsoft Agent](#microsoft-agent), [DirectX 7](#directx-7), [DirectX 8](#directx-8)).
@@ -208,10 +216,10 @@ Each zip also has `README.md`, `LICENSE` and `licenses/`, the licenses of the th
 it carries. The AppImage runs on Ubuntu 24.04 and other current x86-64 Linux distributions:
 
 ```sh
-unzip LinBASIC-Studio-1.3.0-linux-x86_64.zip
-cd LinBASIC-Studio-1.3.0-linux-x86_64
-chmod +x LinBASIC-Studio-1.3.0-x86_64.AppImage
-./LinBASIC-Studio-1.3.0-x86_64.AppImage
+unzip LinBASIC-Studio-1.3.1-linux-x86_64.zip
+cd LinBASIC-Studio-1.3.1-linux-x86_64
+chmod +x LinBASIC-Studio-1.3.1-x86_64.AppImage
+./LinBASIC-Studio-1.3.1-x86_64.AppImage
 ```
 
 ## Quick start
@@ -228,9 +236,9 @@ chmod +x LinBASIC-Studio-1.3.0-x86_64.AppImage
 **On the command line**
 
 ```sh
-./LinBASIC-Studio-1.3.0-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
+./LinBASIC-Studio-1.3.1-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
 ./hello
-./LinBASIC-Studio-1.3.0-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
+./LinBASIC-Studio-1.3.1-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
 ```
 
 A program with forms gets `libvbforms.so` next to it and uses the Qt 6 of the computer when it runs on
@@ -243,7 +251,7 @@ Documents folder or a USB stick (not *Program Files*), and start `LinBASIC Studi
 installed, and the settings stay in the `settings` folder next to it.
 
 ```
-LinBASIC-Studio-1.3.0-win64\
+LinBASIC-Studio-1.3.1-win64\
   LinBASIC Studio.exe   the IDE
   lbvc.cmd              the compiler:  lbvc MyProject.vbp -o MyProject.exe
   python\               Python 3.8 with PyQt5 and QScintilla (the IDE)
@@ -856,10 +864,15 @@ and the Direct2D demos of The trick's type library were the test.
   `DefSubclassProc` / `RemoveWindowSubclass` of comctl32, on forms and controls: the messages are made of Qt's
   events. The machine-code thunks of Paul Caton and LaVolpe (`ssc_Subclass`) work too.
 * **Controls of Windows** made with `CreateWindowEx` on a form: `Button`, `Edit`, `Static`, `ComboBox`,
-  `ListBox`, and of comctl32 `msctls_progress32`, `msctls_trackbar32`, `msctls_statusbar32`,
-  `SysListView32`, `SysTreeView32`, `SysHeader32`, `ComboBoxEx32`, `SysTabControl32`, `ToolbarWindow32`,
-  `tooltips_class32`, with their messages and notifications (`WM_NOTIFY`, `LVN_GETDISPINFO`, label editing,
-  drag), image lists (`ImageList_*`, `IImageList`) and `TaskDialog` / `TaskDialogIndirect`.
+  `ListBox`, and of comctl32 `msctls_progress32`, `msctls_trackbar32` (as comctl32's: its geometry, keys, mouse
+  and messages - Krool's VBCCR Slider), `msctls_statusbar32`,
+  `SysListView32` (owner data, groups and group subsets, tiles, custom draw, sorting), `SysTreeView32`,
+  `SysHeader32`, `ComboBoxEx32`, `SysTabControl32`, `ToolbarWindow32`, `ReBarWindow32`, `SysPager`,
+  `msctls_updown32`, `msctls_hotkey32`, `SysAnimate32`, `RichEdit20W` / `RICHEDIT50W`, owner-drawn list and combo
+  boxes (`LBS_NODATA`, `WM_DRAWITEM`), a class of the program that superclasses one of Windows
+  (`GetClassInfoEx`), `tooltips_class32`, with their messages and notifications (`WM_NOTIFY`, `LVN_GETDISPINFO`,
+  `NM_CUSTOMDRAW`, label editing, drag), image lists (`ImageList_*`, `IImageList`) and `TaskDialog` /
+  `TaskDialogIndirect`.
 * **Menus:** `CreatePopupMenu`, `AppendMenu`, `InsertMenuItem`, `TrackPopupMenu(Ex)` with
   `WM_INITMENUPOPUP`, `WM_MENUSELECT` and `WM_COMMAND`.
 * **Drawing:** GDI on the windows of the program (`BeginPaint`, DIB sections, `Set/GetDIBColorTable`, icons with
@@ -1576,6 +1589,71 @@ End Sub
 The common controls of VB6 (MSCOMCTL, COMDLG32, the grids, MSChart, Winsock …) are not taken from
 COM: LinBASIC Studio has its own (see [Forms and controls](#forms-and-controls)). They work on Linux
 too.
+
+#### Krool's VBCCR controls from their source
+
+On Linux a control of another `.ocx` is still a box with its name while the program runs. When the source of
+the control is free, the source can take the place of the `.ocx`: its controls are then user controls of the
+program, and they run on Linux and on Windows. Krool's VBCCR (MIT, https://github.com/Kr00l/VBCCR) has a
+*Standard EXE Version* for this. Its `Slider` (the `CCRSlider.ocx` of GitHub issue #5) is checked against VB6:
+its properties, the keys and the mouse, its events (`KeyDown`, `MouseDown`, `Scroll`, `Change`, `Click`) in the
+order of VB6, and the geometry of its trackbar (`tests/dev/w_vbccr`).
+
+1. From VBCCR's `Standard EXE Version` copy to the project's folder: `Common\Common.bas`,
+   `Common\VisualStyles.bas`, `Builds\ISubclass.cls`, `Builds\ComCtlsBase.bas`, `Builds\VTableHandle.bas`,
+   the folder of the control (`Builds\Slider`: `Slider.ctl`, `Slider.ctx` and its two `.pag`) and
+   `OLEGuids\OLEGuids.tlb`.
+2. In the `.vbp`, the `Object=` line of the `.ocx` is replaced by the source and the type library:
+
+   ```
+   Reference=*\G{5A2B9220-BF07-11E6-9598-0800200C9A66}#1.0#0#OLEGuids.tlb#OLE Guid and interface definitions
+   Module=Common; Common\Common.bas
+   Module=VisualStyles; Common\VisualStyles.bas
+   Class=ISubclass; Builds\ISubclass.cls
+   Module=ComCtlsBase; Builds\ComCtlsBase.bas
+   Module=VTableHandle; Builds\VTableHandle.bas
+   UserControl=Builds\Slider\Slider.ctl
+   PropertyPage=Builds\Slider\PPSliderGeneral.pag
+   PropertyPage=Builds\Slider\PPSliderAppearance.pag
+   ```
+
+3. In the `.frm`, the library of the `.ocx` becomes the project's name: `Begin CCRSlider.Slider Slider1`
+   becomes `Begin MyProject.Slider Slider1` (`Name="MyProject"` in the `.vbp`). The properties stay as they are.
+
+The code of the form does not change:
+
+```vb
+Private Sub Form_Load()
+    Slider1.Min = 0: Slider1.Max = 20
+    Slider1.TickFrequency = 2
+    Slider1.SmallChange = 1: Slider1.LargeChange = 5
+    Slider1.Value = 10
+End Sub
+
+Private Sub Slider1_Scroll()                  ' while the thumb is dragged
+    Label1.Caption = "Scroll " & Slider1.Value
+End Sub
+
+Private Sub Slider1_Change()                  ' the keys, a click on the channel, the end of a drag
+    Label1.Caption = "Value " & Slider1.Value
+End Sub
+```
+
+The Slider makes a window of comctl32's `msctls_trackbar32` with `CreateWindowEx` and subclasses it. On Linux
+that window is LinBASIC Studio's own (`runtime/forms/trackbar.inc`): the same messages (`TBM_GETTHUMBRECT`,
+`TBM_GETCHANNELRECT`, `TBM_GETTICPOS`, the selection range, the tics), the same `WM_HSCROLL` / `WM_VSCROLL`
+(`TB_PAGEUP` … `TB_ENDTRACK`) in Windows' order, drawn in the classic look of Windows.
+
+VBCCR's whole demo (`ComCtlsDemo`, all its controls and its four forms) builds and runs on Linux and was compared
+with the same demo in VB6 on Windows 7: the ToolBar, CoolBar, TabStrip, StatusBar (its owner-drawn panels),
+ProgressBar, Slider, UpDown, SpinBox, DTPicker, MonthView, Animation, ListView (tiles, groups with their subset
+link, sorting, check boxes, subitem pictures, colours and bold of custom draw, the virtual mode), TreeView,
+ImageCombo, FontCombo, HotKey, IPAddress, Pager, RichTextBox, VListBox and VirtualCombo. Some look different:
+the month view is Qt's calendar, the tree shows arrows, the tiles are in one column.
+
+In the form designer a user control of the project is drawn by its own code, as VB6 does: LinBASIC Studio
+builds the project in the background and runs the control's `UserControl_Paint` (with `Ambient.UserMode`
+False and its properties of the form) for each box of the designer.
 
 ### The OLE container control
 

@@ -138,6 +138,19 @@ class Project:
             self.sections.append((section, [[key, value]]))
 
     @property
+    def codepage(self):
+        """the code page of the project's files ([LinBASIC] CodePage=cp1253), or None: the IDE's setting"""
+        cp = (self.section_get("LinBASIC", "CodePage") or "").strip().lower()
+        if not cp:
+            return None
+        try:
+            import codecs
+            codecs.lookup(cp)
+        except LookupError:
+            return None
+        return cp
+
+    @property
     def console(self):
         """a Windows console program ([LinBASIC] Subsystem=Console); else a GUI program, as VB6 makes them"""
         return (self.section_get("LinBASIC", "Subsystem") or "").strip().lower() == "console"
@@ -203,9 +216,9 @@ class Project:
         return nl.join(out) + nl
 
     def save(self, path=None):
+        from .fsutil import write_file
         path = path or self.path
-        with open(path, "wb") as f:
-            f.write(self.dumps().encode(self.encoding, errors="surrogateescape"))
+        write_file(path, self.dumps().encode(self.encoding, errors="surrogateescape"))
 
 
 class ProjectGroup:
@@ -241,6 +254,12 @@ class ProjectGroup:
     def dumps(self):
         nl = "\r\n" if self.crlf else "\n"
         return nl.join([self.header] + [f"{k}={v}" for k, v in self.entries]) + nl
+
+
+def codepage_number(cp):
+    """cp1253 -> 1253, cp932 -> 932; 0 for None or another name"""
+    cp = (cp or "").lower()
+    return int(cp[2:]) if cp.startswith("cp") and cp[2:].isdigit() else 0
 
 
 def load_project(path, encoding=DEFAULT_ENCODING):

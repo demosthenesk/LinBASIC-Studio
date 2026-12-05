@@ -1,0 +1,5 @@
+Type=Exe
+Module=ModMain; c47_condcomp_clng.bas
+Startup="Sub Main"
+ExeName32="c47_condcomp_clng.exe"
+Name="c47_condcomp_clng"

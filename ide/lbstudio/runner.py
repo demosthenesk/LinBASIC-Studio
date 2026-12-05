@@ -24,6 +24,124 @@ def lbvc_command():
     return [exe, os.path.join(paths.COMPILER, "lbvc.py")]
 
 
+# ------------------------------------------------------------ a console program with F5 (Linux)
+# A project without forms runs in a terminal window: its standard input and output there (Open "/dev/stdout",
+# Line Input from "/dev/stdin", GetStdHandle + WriteFile / ReadFile). Debug.Print still goes to the Immediate
+# window (VBRT_DEBUG_OUT), run-time errors to the Output window, and the debugger works as for any program.
+TERMINALS = (("gnome-terminal", ["--"]), ("konsole", ["-e"]), ("xfce4-terminal", ["-x"]),
+             ("mate-terminal", ["-x"]), ("tilix", ["-e"]), ("terminator", ["-x"]), ("kitty", []),
+             ("alacritty", ["-e"]), ("xterm", ["-e"]), ("x-terminal-emulator", ["-e"]))
+
+# run in the terminal: the program, its exit code into console.rc; the window stays until Enter
+CONSOLE_RUN = r'''#!/bin/bash
+echo $$ > "$LB_T/console.pid"
+printf '\033]0;%s\007' "$LB_TITLE"
+cd "$LB_DIR" 2>/dev/null
+exec 3>&2
+"$LB_EXE" 2> >(tee -a "$LB_T/console.err" >&3)
+rc=$?
+wait $! 2>/dev/null
+echo "$rc" > "$LB_T/console.rc.tmp" && mv "$LB_T/console.rc.tmp" "$LB_T/console.rc"
+echo
+read -r -p "Press Enter to close this window..." _
+'''
+# run by the IDE (QProcess): starts the terminal, gives Debug.Print to the Immediate window, ends with the program
+CONSOLE_LAUNCH = r'''#!/bin/bash
+T="$1"; EXE="$2"; shift 2
+"$@" > /dev/null 2>&1 &
+tp=$!
+n=0
+while [ ! -s "$T/console.pid" ]; do
+    sleep 0.1; n=$((n + 1))
+    if [ $n -gt 150 ]; then             # no terminal window: the program runs without one (output: Immediate)
+        kill $tp 2> /dev/null
+        echo "(the terminal window $1 did not open: the program runs here, without its input)"
+        exec "$EXE" < /dev/null
+    fi
+done
+pid=$(cat "$T/console.pid")
+tail -n +1 -f --pid=$$ "$T/debug.out" &
+while [ ! -e "$T/console.rc" ] && kill -0 "$pid" 2> /dev/null; do sleep 0.1; done
+sleep 0.3
+[ -e "$T/console.err" ] && cat "$T/console.err" >&2
+[ -e "$T/console.rc" ] && exit "$(cat "$T/console.rc")"
+exit 0
+'''
+
+
+# Windows: run by the IDE's Python (QProcess): cmd.exe in a console of its own (CREATE_NEW_CONSOLE) runs the program
+# (its exit code into console.rc, its errors into console.err and shown again), the window waits for a key; this
+# gives Debug.Print (debug.out) to the Immediate window and ends with the program
+CONSOLE_WIN = r'''import os, subprocess, sys, time
+T, EXE, DIR, TITLE = sys.argv[1:5]
+err, rc, dbg = (os.path.join(T, n) for n in ("console.err", "console.rc", "debug.out"))
+line = ('cmd.exe /v:on /c "title %s & cd /d "%s" & "%s" 2>"%s" & (echo !ERRORLEVEL!)>"%s" & type "%s" & echo. & pause"'
+        % (TITLE, DIR, EXE, err, rc, err))
+c = subprocess.Popen(line, creationflags=subprocess.CREATE_NEW_CONSOLE)
+with open(os.path.join(T, "console.pid"), "w") as f:
+    f.write(str(c.pid))
+pos = 0
+
+
+def debug_print():
+    global pos
+    try:
+        with open(dbg, "rb") as f:
+            f.seek(pos)
+            data = f.read()
+    except OSError:
+        return
+    if data:
+        pos += len(data)
+        sys.stdout.buffer.write(data)
+        sys.stdout.flush()
+
+
+while not os.path.exists(rc) and c.poll() is None:
+    debug_print()
+    time.sleep(0.1)
+time.sleep(0.3)
+debug_print()
+try:
+    with open(err, "rb") as f:
+        sys.stderr.buffer.write(f.read())
+    sys.stderr.flush()
+except OSError:
+    pass
+try:
+    with open(rc) as f:
+        sys.exit(int(f.read().strip() or 0))
+except (OSError, ValueError):
+    sys.exit(0)
+'''
+
+CONSOLE_RE = re.compile(r'"(?:/dev/(?:stdin|stdout|stderr|tty|fd/[012])|CON|CONIN\$|CONOUT\$)"|'
+                        r'\b(?:GetStdHandle|ReadConsole[AW]?|WriteConsole[AW]?|AllocConsole)\b', re.I)
+
+
+def is_console_program(project):
+    """a Standard EXE without forms that is a console program: Project Properties > Make > Console program
+    ([LinBASIC] Subsystem=Console), or code that reads / writes the console (Open "/dev/stdout", GetStdHandle ...).
+    A program without forms that only shows MsgBox or its own windows gets no terminal window."""
+    if getattr(project, "ptype", "Exe") != "Exe" or any(m.kind == "Form" for m in project.modules):
+        return False
+    vbp = getattr(project, "vbp", None)
+    if vbp is not None and getattr(vbp, "console", False):
+        return True
+    return any(m.sf is not None and CONSOLE_RE.search(m.code_text()) for m in project.modules)
+
+
+def find_terminal():
+    """[program, arguments before the command] of a terminal window, or None (no display: none)"""
+    if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")) or os.environ.get("LBSTUDIO_NO_TERMINAL"):
+        return None
+    for name, args in TERMINALS:
+        path = shutil.which(name)
+        if path:
+            return [path] + args
+    return None
+
+
 def component_debug_file(name):
     """the file a program of LinBASIC reads at the registration of a component it has compiled into itself: the
     socket of the IDE that runs that component (debug.c vb_dbg_component)"""
@@ -96,9 +214,27 @@ class Runner(QObject):
         self.tmp = tempfile.mkdtemp(prefix="lbstudio-")
         self.copy_dir = os.path.join(self.tmp, "src")
         group = getattr(project, "group", None)
-        vbp = group.write_copy(self.copy_dir, project) if group is not None else project.write_copy(self.copy_dir)
+        try:
+            vbp = group.write_copy(self.copy_dir, project) if group is not None else project.write_copy(self.copy_dir)
+        except Exception as e:                  # noqa: BLE001 - a code page the code does not fit, a disk error ...
+            self.cleanup()
+            self.compile_error.emit("", 0, 0, str(e) if isinstance(e, OSError) and not e.errno else
+                                    f"can't write the project for the compiler: {e}")
+            return
+        # the files are in the project's own code page ([LinBASIC] CodePage, or the one of Tools > Options)
+        codepage = getattr(project, "encoding", None) or codepage
+        self.codepage = codepage
         self.project_dir = os.path.dirname(project.path) if project.path else os.path.expanduser("~")
         self.project_vbp = project.path
+        # F5 of a console program: in a terminal window (Linux) or a console window (Windows)
+        self.console_run = make_target is None and getattr(self, "session", None) is None and \
+            is_console_program(project)
+        self.console_title = project.name
+        if make_target and (target or paths.host_target()) in ("win32", "win64") and is_console_program(project) \
+                and not getattr(getattr(project, "vbp", None), "console", False):
+            self.info.emit("The program reads or writes the console, but Project Properties > Make says "
+                           "\"Windows program\": in Windows its console output will not show. Choose "
+                           "\"Console program\" there for a console program.", "info")
         com_server = target is not None and target != "linux"   # (Phase 21: Make of a COM server of Windows)
         target = target or paths.host_target()
         self.exe = make_target or os.path.join(self.tmp, project.name + (".exe" if os.name == "nt" else ""))
@@ -120,6 +256,9 @@ class Runner(QObject):
                 # Run (F5) is a run of the IDE: the order of P-code and Debug.Print; Make: the order the Compile
                 # settings of the project ask for, and no Debug.Print (as VB6)
                 (["--ide"] if make_target is None else []) +
+                # F5 of a console program on Windows: a console program (its standard input and output in the
+                # console window of the run), whatever Project Properties > Make says
+                (["--console"] if self.console_run and os.name == "nt" else []) +
                 (["--target", target] if target != paths.host_target() else []))
 
     def _collect_err(self, p):
@@ -190,7 +329,69 @@ class Runner(QObject):
         p.finished.connect(self._ended)
         self.proc = p
         self._set("running")
+        if getattr(self, "console_run", False) and os.name == "nt":
+            p.start(lbvc_command()[0], self._console_win(p, env))
+            return
+        term = find_terminal() if getattr(self, "console_run", False) else None
+        if term:
+            p.start("/bin/bash", self._console_scripts(env, term))
+            return
         p.start(self.exe, [])
+
+    def _console_scripts(self, env, term):
+        """the scripts of a run in a terminal window (CONSOLE_RUN, CONSOLE_LAUNCH): the arguments of the launcher.
+        The values go into the script itself: a terminal that is already running (its server) does not pass the
+        environment of the IDE on."""
+        import shlex
+        t = self.tmp
+        open(os.path.join(t, "debug.out"), "wb").close()
+        names = ["VBRT_APP_PATH", "VBRT_NO_ERRBOX", "VBRT_DEBUG", "LBVC_RUNTIME", "LD_LIBRARY_PATH",
+                 "LINBASIC_AGENT_CHARS", "LBVC_TYPELIB_PATH"]
+        lines = ["#!/bin/bash"] + [f"export {n}={shlex.quote(env.value(n))}" for n in names if env.contains(n)]
+        lines += [f"export VBRT_DEBUG_OUT={shlex.quote(os.path.join(t, 'debug.out'))}",
+                  f"LB_T={shlex.quote(t)}", f"LB_EXE={shlex.quote(self.exe)}",
+                  f"LB_DIR={shlex.quote(self.project_dir)}", f"LB_TITLE={shlex.quote(self.console_title)}"]
+        run = os.path.join(t, "console-run.sh")
+        with open(run, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n" + CONSOLE_RUN.split("\n", 1)[1])
+        launch = os.path.join(t, "console-launch.sh")
+        with open(launch, "w", encoding="utf-8") as f:
+            f.write(CONSOLE_LAUNCH)
+        return [launch, t, self.exe] + term + ["/bin/bash", run]
+
+    def _console_win(self, p, env):
+        """Windows: the arguments of the Python of the IDE for CONSOLE_WIN (a console window of its own for the
+        program); Debug.Print through VBRT_DEBUG_OUT as on Linux"""
+        t = self.tmp
+        open(os.path.join(t, "debug.out"), "wb").close()
+        env.insert("VBRT_DEBUG_OUT", os.path.join(t, "debug.out"))
+        p.setProcessEnvironment(env)
+        helper = os.path.join(t, "console-win.py")
+        with open(helper, "w", encoding="utf-8") as f:
+            f.write(CONSOLE_WIN)
+        return [helper, t, self.exe, self.project_dir, self.console_title]
+
+    def _console_kill(self):
+        """Run > End of a program in a terminal window: the program and its window"""
+        import signal
+        try:
+            with open(os.path.join(self.tmp, "console.pid")) as f:
+                pid = int(f.read().strip())
+        except (OSError, ValueError, TypeError):
+            return
+        if os.name == "nt":                     # cmd.exe of the window and the program in it
+            import subprocess
+            subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08000000)
+            return
+        try:
+            pg = os.getpgid(pid)
+            if pg == pid:
+                os.killpg(pg, signal.SIGHUP)
+            else:
+                os.kill(pid, signal.SIGHUP)
+        except OSError:
+            pass
 
     # ------------------------------------------------------------ the debugger
     def _connected(self):
@@ -449,6 +650,8 @@ class Runner(QObject):
             self._session_end()
             return
         if self.proc is not None:
+            if getattr(self, "console_run", False) and self.tmp:
+                self._console_kill()
             self.proc.kill()
             self.proc.waitForFinished(2000)
 

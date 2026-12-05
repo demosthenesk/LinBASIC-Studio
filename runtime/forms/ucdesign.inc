@@ -1,0 +1,202 @@
+/* ucdesign.inc - a user control of the program drawn for the form designer of the IDE (issue #5): VB6's designer
+ * runs the code of a project's user controls on the forms it shows (oracle DEV-21/ucdes: Initialize, ReadProperties
+ * with Ambient.UserMode False, Resize, WriteProperties, Show, Paint; its Timers run). The IDE compiles the project
+ * and runs it with LBVC_UC_DESIGN=<request file>: main() calls vbf_uc_design after the user controls are registered,
+ * which makes the control as an .ocx's container would (ocxhost.inc: its Ambient and Extender from the designer),
+ * writes its picture and ends the program before its startup form or Sub Main.
+ *
+ * The request (UTF-8, a line each, fields by tabs):
+ *   class  Project.UserControl         size  <width> <height> (twips)     out  <the .png>
+ *   name   <the control's name>        pos   <left> <top>                 new  1 (InitProperties, not ReadProperties)
+ *   wait   <ms of events before the picture>                              prop <name> <typed value: s..., n...>
+ * The answer (stdout): "saved <name> <typed value>" for each property of WriteProperties, then "ok <w> <h>"; or
+ * "error <number> <description>" (exit 3).
+ * Included by vbforms.cpp (after ocxhost.inc).
+ * Copyright (C) 2026 Demosthenes Koptsis.
+ * GPL-3.0-or-later WITH the LinBASIC Studio Runtime Library Exception (RUNTIME-EXCEPTION). */
+#include <QElapsedTimer>
+
+struct UcDesign {
+    std::string name;
+    double x = 0, y = 0, w = 2400, h = 1200;
+    vbobj uc = nullptr, ext = nullptr;
+};
+
+static int ucd_ambient(void *site, const char *name, vbvar *out)
+{
+    UcDesign *d = (UcDesign *)site;
+    std::string n = lower(name);
+    if (n == "usermode") { *out = vb_v_bool(0); return 1; }        /* the designer's */
+    if (n == "displayname") { *out = vstr(QString::fromUtf8(d->name.c_str())); return 1; }
+    return 0;                                   /* the rest as a form says them */
+}
+static void ucd_size_req(void *site, double w, double h)
+{
+    UcDesign *d = (UcDesign *)site;
+    d->w = w; d->h = h;
+    if (d->uc) vbf_ocx_set_extent(d->uc, w, h);
+}
+/* the Extender of the designer: the control's name and place */
+static vbvar ucd_ext_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
+{
+    (void)argc;
+    UcDesign *d = (UcDesign *)vb_oid(o)->ext;
+    std::string n = lower(name);
+    *found = 1;
+    if (kind == VBM_LET || kind == VBM_SET) {
+        vbvar v = argc > 0 ? argv[argc - 1] : vb_v_empty();
+        if (n == "width") ucd_size_req(d, vb_v2d(v), d->h);
+        else if (n == "height") ucd_size_req(d, d->w, vb_v2d(v));
+        else if (n == "left") d->x = vb_v2d(v);
+        else if (n == "top") d->y = vb_v2d(v);
+        return vb_v_empty();
+    }
+    if (n == "name") return vstr(QString::fromUtf8(d->name.c_str()));
+    if (n == "left") return vb_v_f((float)d->x);
+    if (n == "top") return vb_v_f((float)d->y);
+    if (n == "width") return vb_v_f((float)d->w);
+    if (n == "height") return vb_v_f((float)d->h);
+    if (n == "visible" || n == "enabled" || n == "tabstop") return vb_v_bool(-1);
+    if (n == "tag" || n == "tooltiptext" || n == "datafield" || n == "datamember") return vstr(QString());
+    if (n == "index") { vb_raise(343); return vb_v_empty(); }      /* not an element of an array */
+    if (n == "parent" || n == "container" || n == "datasource") return vb_vtmp(vb_v_obj(nullptr));
+    if (n == "tabindex" || n == "helpcontextid" || n == "whatsthishelpid" || n == "dragmode") return vb_v_i(0);
+    if (n == "move" || n == "zorder" || n == "setfocus" || n == "drag" || n == "showwhatsthis") return vb_v_empty();
+    *found = 0;
+    return vb_v_empty();
+}
+static const vb_class CLS_UCDEXT = { "Extender", (vb_i32)sizeof(vbobjh), nullptr, nullptr, nullptr, nullptr, 0, nullptr,
+                                     nullptr, nullptr, nullptr, ucd_ext_member, nullptr };
+static int ucd_extender(void *site, vbvar *out)
+{
+    UcDesign *d = (UcDesign *)site;
+    if (!d->ext) { d->ext = vb_onew(&CLS_UCDEXT); d->ext->ext = d; vb_oaddref(d->ext); }
+    *out = vb_vtmp(vb_v_obj(d->ext));
+    return 1;
+}
+static const vbf_ocx_cb UCD_CB = { ucd_ambient, ucd_extender, nullptr, ucd_size_req, nullptr };
+
+[[noreturn]] static void ucd_fail()
+{
+    vb_err_take(0);
+    vb_i32 m = vb_mark();
+    QString t = QString::fromUtf8(vb_stoutf8(vb_err_description())).replace('\t', ' ').replace('\n', ' ');
+    printf("error\t%d\t%s\n", (int)vb_err_number(), t.toUtf8().constData());
+    vb_release(m);
+    fflush(stdout);
+    std::_Exit(3);
+}
+static void ucd_saved(void *ctx, const char *name, vbvar v)
+{
+    (void)ctx;
+    vb_i32 m = vb_mark();
+    if (v.vt == VT_BSTR) {
+        QString s = qs(v.u.s).replace('\t', ' ').replace('\r', ' ').replace('\n', ' ');
+        printf("saved\t%s\ts%s\n", name, s.toUtf8().constData());
+    } else if (v.vt == VT_BOOL) printf("saved\t%s\tn%d\n", name, v.u.i ? -1 : 0);
+    else if (v.vt != VT_DISPATCH && v.vt != VT_EMPTY && v.vt != VT_NULL && !(v.vt & VT_ARRAY)) {
+        double x = vb_v2d(v);
+        if (x == (double)(long long)x) printf("saved\t%s\tn%lld\n", name, (long long)x);
+        else printf("saved\t%s\tn%.17g\n", name, x);
+    }
+    vb_release(m);
+    vb_err_clear_pending();                     /* (a value it could not give as a number) */
+}
+
+extern "C" void vbf_uc_design(void)
+{
+    const char *req = getenv("LBVC_UC_DESIGN");
+    if (!req || !*req) return;
+    QFile f(QString::fromUtf8(req));
+    if (!f.open(QIODevice::ReadOnly)) { printf("error\t53\tFile not found\n"); fflush(stdout); std::_Exit(3); }
+    static UcDesign d;
+    std::string clsname, out;
+    bool fresh = false;
+    int wait = 0;
+    static std::vector<std::string> keep;       /* the properties as the .frm has them (PropBag.props) */
+    for (const QByteArray &raw : f.readAll().split('\n')) {
+        QList<QByteArray> p = raw.split('\t');
+        for (QByteArray &x : p) x = x.trimmed();
+        if (p.size() < 2) continue;
+        const QByteArray &k = p[0];
+        if (k == "class") clsname = p[1].toStdString();
+        else if (k == "name") d.name = p[1].toStdString();
+        else if (k == "out") out = p[1].toStdString();
+        else if (k == "new") fresh = p[1] == "1";
+        else if (k == "wait") wait = p[1].toInt();
+        else if (k == "size" && p.size() > 2) { d.w = p[1].toDouble(); d.h = p[2].toDouble(); }
+        else if (k == "pos" && p.size() > 2) { d.x = p[1].toDouble(); d.y = p[2].toDouble(); }
+        else if (k == "prop" && p.size() > 2) {
+            QByteArray v = raw.mid(raw.indexOf('\t', raw.indexOf('\t') + 1) + 1);   /* (its own spaces kept) */
+            while (v.endsWith('\r')) v.chop(1);
+            keep.push_back(p[1].toStdString());
+            keep.push_back(v.toStdString());
+        }
+    }
+    static std::vector<const char *> props;
+    for (const std::string &s : keep) props.push_back(s.c_str());
+    props.push_back(nullptr);
+    const vb_class *cls = uctl_class(clsname.c_str());
+    if (!cls) { printf("error\t429\tno user control %s\n", clsname.c_str()); fflush(stdout); std::_Exit(3); }
+    ensure_app();
+    vb_i32 m = vb_mark();
+    vbobj uc = vb_onew(cls);                    /* UserControl_Initialize */
+    if (vb_errpend || !uc) ucd_fail();
+    vb_oaddref(uc);
+    d.uc = uc = vb_oid(uc);
+    vbf_ocx_attach(uc, &d, &UCD_CB);
+    FormState *st = fstate(uc);
+    st->clientw = d.w; st->clienth = d.h;
+    /* its size is the designer's before it loads (SetExtent): its Ambient in ReadProperties brings no Resize, which
+       comes after (oracle DEV-21/ucdes) */
+    st->ocx_sized = true;
+    if (fresh) ocx_load(uc, nullptr, nullptr, nullptr);              /* InitProperties */
+    else {
+        PropBag *pb = new PropBag;
+        pb->props = props.data();
+        ocx_load(uc, pb, nullptr, nullptr);     /* ReadProperties (the bag is its object's now) */
+    }
+    if (vb_errpend) ucd_fail();
+    st->ocx_sized = false;
+    ocx_size_px(uc, (int)std::lround(st->clientw / TPP), (int)std::lround(st->clienth / TPP), true);   /* Resize */
+    if (vb_errpend) ucd_fail();
+    vbf_ocx_save(uc, ucd_saved, nullptr);      /* WriteProperties: the designer keeps them (VB6 asks them too) */
+    if (vb_errpend) ucd_fail();
+    vb_release(m);
+    /* on a window nobody sees, as the designer's form: Show, then its Paint as it is drawn */
+    QWidget *top = new QWidget(nullptr);
+    top->setAttribute(Qt::WA_DontShowOnScreen, true);
+    int pw = std::max(1, (int)std::lround(d.w / TPP)), ph = std::max(1, (int)std::lround(d.h / TPP));
+    top->resize(pw, ph);
+    QWidget *w = st->w;
+    w->setParent(top);
+    w->setGeometry(0, 0, pw, ph);
+    w->show();                                  /* (top is never shown: grab draws it, one Paint as VB6's) */
+    st->ocx_shown = true;
+    m = vb_mark();
+    fire_form(uc, "show");
+    vb_release(m);
+    if (vb_errpend) ucd_fail();
+    QImage img = w->grab().toImage();           /* Paint */
+    if (vb_errpend) ucd_fail();
+    if (!out.empty() && !img.save(QString::fromUtf8(out.c_str()), "PNG")) {
+        printf("error\t75\tcan't write %s\n", out.c_str()); fflush(stdout); std::_Exit(3);
+    }
+    QElapsedTimer t;                            /* (wait: its Timers run, as in VB6's designer) */
+    t.start();
+    while (t.elapsed() < wait) {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+        if (vb_errpend) ucd_fail();
+    }
+    /* the designer closes: Hide, Terminate */
+    vbf_ocx_hide(uc);
+    vbf_ocx_detach(uc);
+    if (d.ext) { d.ext->ext = nullptr; vb_orelease(d.ext); d.ext = nullptr; }
+    d.uc = nullptr;
+    vb_orelease(uc);
+    vb_err_clear_pending();
+    printf("ok\t%d\t%d\n", img.width(), img.height());
+    fflush(stdout);
+    fflush(stderr);
+    vb_end();                                    /* (its files closed, as at the end of a program: exit) */
+}

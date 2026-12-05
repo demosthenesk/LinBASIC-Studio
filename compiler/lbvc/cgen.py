@@ -293,6 +293,10 @@ def udt_free_code(t, ref):
     return None
 
 
+class NullStr(str):
+    """the value of vbNullString as the default of an Optional String (a null pointer, not an empty string)"""
+
+
 class CompInfo:
     """a component (ActiveX DLL / EXE project) compiled into the program: its name, the C function that
     registers it, and its public classes (lower name -> ClassInfo)"""
@@ -398,7 +402,8 @@ class Compiler:
         if new and low in ('stdfont', 'stdole.stdfont', 'stdpicture', 'stdole.stdpicture', 'propertybag', 'vb.propertybag'):
             self.uses_forms = True               # New StdFont / New StdPicture: objects of the forms runtime
             return 'O:' + low.split('.')[-1]
-        if low in ('object', 'iunknown', 'stdole.iunknown', 'idispatch', 'stdole.idispatch'):
+        if low in ('object', 'iunknown', 'stdole.iunknown', 'idispatch', 'stdole.idispatch', 'ienumvariant',
+                   'stdole.ienumvariant'):     # (IEnumVARIANT: stdole's, hidden; As IEnumVARIANT in VBCCR's NewEnum)
             if new:
                 self.err("invalid use of New keyword", node)
             return 'Object'
@@ -1234,6 +1239,8 @@ class Compiler:
 
     def const_code(self, v, t):
         if t == 'String':
+            if isinstance(v, NullStr):
+                return "((vbs){ 0, 0, 0 })"
             return self.strlit(v)
         if t == 'Boolean':
             return '((vb_bool)-1)' if v else '((vb_bool)0)'
@@ -1918,6 +1925,11 @@ class Compiler:
                             # (Optional b = 16, a Variant: the constant as its own type, an Integer 16 - VB6;
                             # not a Variant constant, which was Null: PSC DX8 SDK ActionMapper)
                             dv = (self.coerce_const(v, t, pt, p), t if pt == 'Variant' and t != 'Variant' else pt)
+                            d0 = p.default
+                            if pt == 'String' and dv[0] == '' and \
+                                    str(getattr(d0, 'name', '') or getattr(d0, 'member', '') or '').lower() == 'vbnullstring':
+                                dv = (NullStr(''), dv[1])   # = vbNullString: StrPtr 0 when it is left out (Krool's
+                                                             # Animation.LoadRes: LoadLibrary("") before, error 53)
                         if p.optional and p.isarray:
                             self.err("an Optional parameter cannot be an array", p)
                         if p.byval and is_udt(pt) and not p.isarray and not dll:
@@ -2583,6 +2595,21 @@ class Compiler:
                 st = self.frx_cache[key] = FrxStore.load(path, offs, encoding=ci.form_enc or 'cp1252')
             return 'b' + bytes(st.raw(v.offset)).hex()
 
+        def frx_bytes(it):
+            """a Byte array VB6 wrote into the .frx for a user control's WriteProperty: the size, 16 bytes, VT_UI1, the
+            dimensions (1), the number of bytes, the lower bound, the bytes -> 'b' + their hex"""
+            r = frx_raw(it)
+            if r is None:
+                return None
+            d = bytes.fromhex(r[1:])
+            if len(d) < 32 or d[4:20] != bytes.fromhex('0074e8b1f901d011b3de00a0c90f2731') or \
+                    d[20:22] != b'\x11\x00' or d[22:24] != b'\x01\x00':
+                return None
+            n = int.from_bytes(d[24:28], 'little')
+            if 32 + n > len(d):
+                return None
+            return 'b' + d[32:32 + n].hex()
+
         def value(it):
             v = it.value
             if isinstance(v, FrxRef):
@@ -2665,7 +2692,13 @@ class Compiler:
                 elif isinstance(it, Property) and it.name.lower() == 'buddyproperty' and not prefix:
                     out.extend(['"BuddyProperty"', f'"s{c_utf8(buddy_property(it))}"'])
                 elif isinstance(it, Property):
-                    val = value(it)
+                    val = None
+                    if isinstance(it.value, FrxRef) and ctl is not ci.form_root:
+                        val = frx_bytes(it)     # a Byte array of a user control's PropertyBag (Krool's InitPanels =
+                                                # "MainForm.frx":0000: the Contents of a bag - error 13 before; its
+                                                # Text = "MainForm.frx":0F5C: StrToVar's bytes, not a String)
+                    if val is None:
+                        val = value(it)
                     if val is not None:
                         out.extend([f'"{c_utf8(prefix + it.name)}"', f'"{c_utf8(val)}"'])
 
@@ -3120,8 +3153,11 @@ class Compiler:
             any(s.lower().startswith(('dao.dbengine', 'dao.privatedbengine', 'adodb.', 'ador.', 'adox.', 'rdo.', 'msrdo20.')) for s in self.strings)
 
     def check_init(self):
-        """the run-time switches of the code VB6 makes: Remove Floating Point Error Checks"""
-        return ['    vb_fpchecks = 0;'] if self.order[0] != 'pcode' and self.order[3] else []
+        """the run-time switches of the code VB6 makes: Remove Floating Point Error Checks; the code page of the
+        project ([LinBASIC] CodePage of the .vbp): the ANSI code page of the program on Linux"""
+        cp = getattr(self, 'project_cp', 0)
+        return (['    vb_fpchecks = 0;'] if self.order[0] != 'pcode' and self.order[3] else []) + \
+               ([f'    vb_project_codepage({cp});'] if cp else [])
 
     def entry_point(self):
         if self.component:
@@ -3157,6 +3193,9 @@ class Compiler:
                 pre.append(f'    vbf_mdi_register(&G_FORM_{cident(key)}, &CLS_{cident(key)});')
             if ci.is_uctl:
                 pre.append(f'    vbf_uctl_register("{c_utf8(self.project_name.lower())}.{c_utf8(key)}", &CLS_{cident(key)});')
+        if forms and (any(ci.is_uctl for ci in self.classes.values()) or
+                      any(getattr(k, 'is_uctl', False) for c in self.components for k in (c.classes or {}).values())):
+            pre.append('    vbf_uc_design();')     # the IDE's designer: a user control drawn, then the end (ucdesign.inc)
         if main is not None:
             start = [f'    {main.cname}();', '    if (vb_errpend) vb_unhandled();']
         else:
@@ -3450,6 +3489,12 @@ class ProcGen:
             return Sym('me', 'Me', t='O:' + self.cls)
         s = self.c.mscopes[self.mk].get(key)
         if s:
+            sfx = getattr(node, 'suffix', None)
+            if sfx and s.kind in ('proc', 'prop') and B.lookup(name, sfx) is not None:
+                from .lexer import SUFFIX_TYPE
+                if getattr(s, 'rt', None) != SUFFIX_TYPE.get(sfx):
+                    return None                  # Left$(s, 1) in a user control with a Property Get Left() As
+                                                 # Single: VBA's Left$, as VB6 (VBCCR's controls)
             return s
         if self.cls and self.c.classes[self.cls].is_form and key in self.c.classes[self.cls].controls:
             return Sym('ctl', name, t='Object')
@@ -4302,6 +4347,10 @@ class ProcGen:
                         is_obj(s.get.rt or '') or s.get.rt in ('Object', 'Variant')):
                     # Menus(i) with Property Get Menus() As Collection: the default member of what it gives
                     return self.default_member(self.prop_get(s, [], e), e.args, e)
+                if e.args and s.get is not None and not s.get.params and not str(s.get.rt or '').startswith('A:'):
+                    b = B.lookup(base.name, base.suffix)
+                    if b:                        # Left(Text, 2) in a user control with Property Get Left() As
+                        return b(self, base, e.args)   # Single: VBA's Left, as VB6 compiles it (VBCCR)
                 return self.prop_get(s, e.args, e)
             if s is not None and s.kind in ('var', 'me', 'ctl', 'formdefault') and (is_obj(s.t) or s.t == 'Variant'):
                 return self.default_member(self.var_ref(s), e.args, e)
@@ -5644,6 +5693,11 @@ class ProcGen:
                 if named:
                     self.err("expected: named argument", node)
                 pos.append(a)
+        if pos and isinstance(pos[-1], _Pre) and len(pos) < len(params) and \
+                not getattr(params[-1], 'paramarray', False):
+            # Property Let / Set: the value is the last parameter, also when Optional ones before it are left out
+            # (VBCCR's Set FBandPicture(ID) = v with Optional ByRef Picture before ByVal Value)
+            pos = pos[:-1] + [None] * (len(params) - len(pos)) + [pos[-1]]
         cargs, post = [], []
         if params and getattr(params[-1], 'paramarray', False):
             rest = pos[len(params) - 1:]
@@ -7298,6 +7352,11 @@ class ThunkGen:
             body[len(decls) + 1] = body[len(decls) + 1].replace("{ vb_raise(450); return vb_v_empty(); }",
                                                                   "{ vb_raise(450); vb_ctx_end(&LB_CTX, lb_sv); return vb_v_empty(); }")
             post = post + ["vb_ctx_end(&LB_CTX, lb_sv);"]
+        if not params and not pa and m.rt and (is_obj(m.rt) or m.rt in ('Object', 'Variant')) and not self.c.ctx:
+            # x.Items(1) late bound, Items without parameters: its object's default member gets them, as VB6
+            # (Krool's ListView1.ColumnHeaders(1) on a form: error 450 before)
+            body.insert(len(decls), f"if (argc > 0) {{ vbvar o = {fn}(self, 0, argv); if (vb_errpend) return vb_v_empty(); "
+                                    f"return vb_late(o, \"\", VBM_GET, argc, argv); }}")
         if self.c.component:                    # an error going back to the client: Source = this project
             post = [f'if (vb_errpend) vb_err_source_default("{c_utf8(self.c.project_name)}");'] + post
         if m.rt and is_arr(m.rt):               # a Function returning an array: a Variant holding it

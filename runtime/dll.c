@@ -196,11 +196,17 @@ void *vb_ptr_resolve(vb_i64 addr, vb_i32 size)
 }
 
 vb_i32 (*vb_objptr_hook)(vbobj o);             /* the forms runtime: an object whose ObjPtr is a handle (IImageList) */
+#ifndef _WIN32
+static vb_i32 lw_objptr(vbobj o);
+#endif
 vb_i32 vb_objptr(vbobj o, const char *iid)
 {
     o = vb_oid(o);
     if (!o) return 0;
     if (vb_objptr_hook) { vb_i32 h = vb_objptr_hook(o); if (h) return h; }
+#ifndef _WIN32
+    { vb_i32 lw = lw_objptr(o); if (lw) return lw; }   /* (a lightweight object: its memory) */
+#endif
 #ifdef _WIN32
     if (vb_is_com(o)) { extern vb_i32 vb_objptr_com(vbobj o, const char *iid); return vb_objptr_com(o, iid); }
 #endif
@@ -563,6 +569,49 @@ static void arr_from_sa(vbarr *a, vb_i32 v)
  * then CopyMemory oCallback, 0&, 4 of the thunks of Paul Caton / LaVolpe: zTerminateThunks of fafalone's
  * ucShellTree - the 4 bytes of the number in an 8-byte pointer were a crash) */
 vb_i32 vb_varptr_obj(const vbobj *p) { return map_addr_k(p, (vb_i32)sizeof(vbobj), 4); }
+/* VarPtr of a Variant variable: an entry of kind 6, so that its bytes 8..11 read as VB6's (CopyMemory Ptr, ByVal
+   VarPtr(v) + 8, 4 of Krool's ListView: the SAFEARRAY of the array it holds, a BSTR, an object's pointer) */
+vb_i32 vb_varptr_var(const vbvar *p) { return map_addr_k(p, (vb_i32)sizeof(vbvar), 6); }
+/* the SAFEARRAY of VB6 that describes an array of the program (cDims, fFeatures, cbElements, cLocks, pvData, the bounds
+   from the rightmost dimension): a block kept for each array, filled again each time */
+static vb_i32 sa_of(const vbarr *a)
+{
+    static struct { const vbarr *a; unsigned char *b; } c[64];
+    static int nc, rr;
+    int k = 0;
+    while (k < nc && c[k].a != a) k++;
+    if (k == nc) {
+        if (nc < 64) { c[nc].b = (unsigned char *)calloc(1, 16 + 8 * 8); if (!c[nc].b) return 0; nc++; }
+        else k = rr++ % 64;
+        c[k].a = a;
+    }
+    unsigned char *b = c[k].b;
+    memset(b, 0, 16 + 8 * 8);
+    vb_i16 nd = (vb_i16)(a->nd > 8 ? 8 : a->nd);
+    vb_i32 esz = a->esz, pv = a->data && a->n > 0 ? map_addr(a->data, a->n * a->esz) : 0;
+    memcpy(b, &nd, 2); memcpy(b + 4, &esz, 4); memcpy(b + 12, &pv, 4);
+    for (int i = 0; i < nd; i++) {
+        vb_i32 cnt = a->ub[i] - a->lb[i] + 1, lo = a->lb[i];
+        memcpy(b + 16 + 8 * (nd - 1 - i), &cnt, 4); memcpy(b + 20 + 8 * (nd - 1 - i), &lo, 4);
+    }
+    return map_addr(b, 16 + 8 * 8);
+}
+/* CopyMemory x, ByVal VarPtr(v) + 8, 4: 1 when done */
+static int var_word(args *x, int di, int si, vb_i32 n)
+{
+    if (n != 4 || si >= x->n || x->a[si].kind != VBD_INT || !x->a[si].i) return 0;
+    amap *m = map_find(x->a[si].i, 4);
+    if (!m || m->kind != 6 || x->a[si].i - m->fake != 8) return 0;
+    const vbvar *v = (const vbvar *)m->real;
+    vb_i32 w;
+    if ((v->vt & VT_ARRAY) && v->u.a) w = sa_of(v->u.a);
+    else if (v->vt == VT_BSTR) w = vb_strptr(v->u.s);
+    else if (v->vt == VT_DISPATCH) w = v->u.o ? vb_objptr(v->u.o, 0) : 0;
+    else return 0;
+    void *d = a_ptr(x, di, 4);
+    if (d) memcpy(d, &w, 4);
+    return 1;
+}
 static vbobj *obj_slot(args *x, int i)
 {
     if (i >= x->n || x->a[i].kind != VBD_INT || !x->a[i].i) return 0;
@@ -570,12 +619,77 @@ static vbobj *obj_slot(args *x, int i)
     amap *m = map_find(x->a[i].i, 1);
     return m && m->kind == 4 && m->fake == x->a[i].i ? (vbobj *)m->real : 0;
 }
+#ifndef _WIN32
+/* a lightweight object of COM the program made itself in memory (Krool's GetNewEnum of VBCCR: a block of
+ * CoTaskMemAlloc with the address of a vtable of AddressOf procedures, put into an object variable with CopyMemory):
+ * an object of the runtime that keeps that address (ObjPtr gives it back) and calls the procedures of the vtable -
+ * IEnumVARIANT's Next for For Each (each item fetched once, when the loop begins), Release when it goes */
+typedef struct { vbobjh h; vb_i32 addr; vbvar *items; vb_i32 n, cap; int filled; } lwobj;
+static vb_i32 lw_slot(vb_i32 addr, int k)
+{
+    vb_i32 *p = (vb_i32 *)vb_ptr_try(addr, 4);
+    if (!p || !*p) return 0;
+    vb_i32 *vt = (vb_i32 *)vb_ptr_try((vb_i64)(vb_u32)*p + 4 * k, 4);
+    return vt ? *vt : 0;
+}
+static void lw_fill(lwobj *w)
+{
+    if (w->filled) return;
+    w->filled = 1;
+    vb_i32 next = lw_slot(w->addr, 3);
+    if (!vb_callback_fn(next)) return;
+    for (;;) {
+        vbvar v = vb_v_empty(); vb_i32 got = 0;
+        vb_i32 a[4] = { w->addr, 1, vb_varptr(&v, (vb_i32)sizeof v), vb_varptr(&got, 4) };
+        vb_i32 hr = vb_callback(next, 4, a);
+        if (vb_errpend || got < 1) { vb_vfree(&v); break; }
+        if (w->n == w->cap) {
+            vb_i32 nc = w->cap ? w->cap * 2 : 16;
+            vbvar *ni = (vbvar *)realloc(w->items, sizeof(vbvar) * (size_t)nc);
+            if (!ni) { vb_vfree(&v); break; }
+            w->items = ni; w->cap = nc;
+        }
+        w->items[w->n++] = v;
+        if (hr != 0) break;                     /* S_FALSE: the last */
+    }
+}
+static vb_i32 lw_count(vbobj o) { lwobj *w = (lwobj *)vb_oid(o); lw_fill(w); return w->n; }
+static vbvar lw_item(vbobj o, vb_i32 i)
+{
+    lwobj *w = (lwobj *)vb_oid(o);
+    return i >= 0 && i < w->n ? vb_vtmp(w->items[i]) : vb_v_empty();
+}
+static void lw_clear(vbobj o)
+{
+    lwobj *w = (lwobj *)o;
+    for (vb_i32 i = 0; i < w->n; i++) vb_vfree(&w->items[i]);
+    free(w->items); w->items = 0; w->n = w->cap = 0;
+    vb_i32 rel = lw_slot(w->addr, 2);
+    if (w->addr && vb_callback_fn(rel)) { vb_i32 a[1] = { w->addr }; vb_i32 e = vb_errpend; vb_callback(rel, 1, a); if (!e) vb_errpend = 0; }
+    w->addr = 0;
+}
+static const vb_class CLS_LWOBJ = { "Object", (vb_i32)sizeof(lwobj), 0, 0, lw_clear, 0, 0, 0, lw_count, lw_item, 0, 0, 0, 0, 0, 0 };
+static vbobj lw_new(vb_i32 addr)
+{
+    if (!vb_callback_fn(lw_slot(addr, 0))) return 0;   /* (its QueryInterface: a procedure of the program) */
+    lwobj *w = (lwobj *)calloc(1, sizeof *w);
+    if (!w) return 0;
+    w->h.cls = &CLS_LWOBJ; w->h.refs = 1;
+    w->addr = addr;
+    return (vbobj)w;
+}
+static vb_i32 lw_objptr(vbobj o) { return o && o->cls == &CLS_LWOBJ ? ((lwobj *)o)->addr : 0; }
+#endif
 static void obj_put_ptr(vbobj *d, vb_i32 v)
 {
     if (!v) { *d = 0; return; }
     amap *m = map_find(v, 1);
     if (m && m->kind == 0 && m->fake == v && m->size >= (vb_i32)sizeof(vbobjh)) *d = (vbobj)m->real;
+#ifndef _WIN32
+    else { vbobj w = lw_new(v); if (w) *d = w; else vb_raise(5); }
+#else
     else vb_raise(5);
+#endif
 }
 static __attribute__((unused)) void num_put(vb_i32 addr, vb_i32 v)   /* a 4-byte out parameter: a Long, or an object variable (its ObjPtr) */
 {
@@ -668,6 +782,7 @@ static vb_i64 k_RtlMoveMemory(args *x)
 {
     vb_i32 n = (vb_i32)a_int(x, 2);
     if (n <= 0) return 0;
+    if (var_word(x, 0, 1, n)) return 0;
     if (bstr_copy(x, 0, 1, n)) return 0;
     void *d = a_ptr(x, 0, n), *s = a_ptr(x, 1, n);
     if (d && s) memmove(d, s, (size_t)n);
@@ -1747,6 +1862,7 @@ static wspec wspecs[] = {
     { "user32", "ModifyMenuW", "ModifyMenuA", "-,-,-,-,i", 0 },
     { "user32", "CharUpperW", "CharUpperA", "-", 0 },
     { "gdi32", "TextOutW", "TextOutA", "-,-,-,i,c", 0 },
+    { "user32", "TabbedTextOutW", "TabbedTextOutA", "-,-,-,i,c,-,-,-", 0 },
     { "gdi32", "GetTextExtentPoint32W", "GetTextExtentPoint32A", "-,i,c,-", 0 },
     { "gdi32", "GetTextExtentPointW", "GetTextExtentPoint32A", "-,i,c,-", 0 },
     { "gdi32", "CreateFontW", "CreateFontA", "-,-,-,-,-,-,-,-,-,-,-,-,-,i", 0 },
@@ -1884,6 +2000,7 @@ static vb_i64 wcall(wspec *ws, vb_i32 argc, vb_dllarg *argv, int *ok, int rk, do
 
 /* find the procedure once: state 1 = runtime procedure, 2 = shared object, -1 = error */
 vb_apiext (*vb_api_first)(const char *lib, const char *name);
+static vb_i64 api_missing(vb_i32 argc, vb_dllarg *argv) { (void)argc; (void)argv; return 0; }
 static int resolve(vb_declare *d)
 {
     if (d->state) return d->state;
@@ -1919,7 +2036,13 @@ static int resolve(vb_declare *d)
     if (vb_api_hook) { vb_apiext f = vb_api_hook(key, d->entry); if (f) { d->fn = (void *)f; return d->state = 3; } }
 #ifndef _WIN32
     for (int i = 0; win_libs[i]; i++)
-        if (!strcmp(win_libs[i], key)) { entry_error(d, 453); return 0; }
+        if (!strcmp(win_libs[i], key)) {
+            if (getenv("VBRT_API_MISSING")) {   /* (porting: each missing procedure listed once, then 0) */
+                fprintf(stderr, "api-missing: %s %s\n", key, d->entry); fflush(stderr);
+                d->fn = (void *)api_missing; return d->state = 3;
+            }
+            entry_error(d, 453); return 0;
+        }
     char path[600];
     const char *tries[] = { "%s", "%s.so", "lib%s.so", 0 };
     void *h = 0;
@@ -1968,7 +2091,7 @@ static int hwnd_first(const char *e)
         "ScreenToClient", "ClientToScreen", "GetWindowText", "SetWindowText", "GetClassName", "GetWindowLong",
         "SetWindowLong", "SetWindowSubclass", "#410", "GetWindowSubclass", "#411", "RemoveWindowSubclass", "#412",
         "DefSubclassProc", "#413", "GetWindowLongW", "SetWindowLongW", "GetClassLongW", "PostMessageW", "SendMessageW",
-        "IsWindowUnicode", 0 };
+        "IsWindowUnicode", "SetPropW", "GetPropW", "RemovePropW", 0 };
     for (int i = 0; n[i]; i++) if (!strcmp(n[i], e)) return 1;
     return 0;
 }
@@ -3133,6 +3256,10 @@ vbobj vb_com_as(vbobj o, const char *iid)
 {
     vbobj p = vb_oid(o);
     if (!p || vb_errpend || p->ext) return o;
+#ifndef _WIN32
+    if (p->cls == &CLS_LWOBJ) return o;         /* (an interface the program built itself - a vtable of AddressOf
+                                                   procedures in memory: Krool's IRichEditOleCallback - is its own) */
+#endif
     if (!vb_typeof_iid(p, iid)) { vb_raise(13); return 0; }
     return o;
 }

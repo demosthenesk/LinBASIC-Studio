@@ -4,6 +4,8 @@
  * GPL-3.0-or-later WITH the LinBASIC Studio Runtime Library Exception (RUNTIME-EXCEPTION). */
 #include "vbrt_int.h"
 #include <strings.h>
+#include <ctype.h>
+#include <stdint.h>
 
 extern vb_i32 vb_errpend;
 
@@ -236,6 +238,88 @@ vbvar vb_v_letval(vbvar v)
 vb_bool vb_ismissing(vbvar v) { return v.vt == VT_ERROR && v.u.l == (vb_i32)0x80020004 ? -1 : 0; }
 
 /* ---------------------------------------------------------------- late binding */
+/* IDispatch of an object of the program, called through an interface of a type library (Krool's VBCCR: GetDispId,
+ * CallByDispId of VTableHandle.bas - PropDispatch.GetIDsOfNames / .Invoke on Me, on a control's Object): the names
+ * get numbers of their own (as VB6's, &H68030000 + n), Invoke calls the member by its name (DISPID_VALUE: the
+ * default member, DISPID_HWND -515: hWnd); its DISPPARAMS and VARIANTs are the program's own (VarPtr) */
+static char **disp_names;
+static vb_i32 disp_count;
+static const char *disp_name(vb_i32 id)
+{
+    if (id == -515) return "hwnd";
+    if (id == 0) return "";
+    vb_i32 k = id - 0x68030000;
+    return k >= 0 && k < disp_count ? disp_names[k] : 0;
+}
+static vb_i32 disp_id(const char *name)
+{
+    for (vb_i32 i = 0; i < disp_count; i++) if (!strcmp(disp_names[i], name)) return 0x68030000 + i;
+    char **nn = (char **)realloc(disp_names, sizeof(char *) * (size_t)(disp_count + 1));
+    char *d = strdup(name);
+    if (!nn || !d) { free(d); return -1; }
+    disp_names = nn; disp_names[disp_count] = d;
+    return 0x68030000 + disp_count++;
+}
+static void *disp_ptr(vb_i64 a, vb_i32 n)     /* an address of the program (VarPtr, StrPtr) */
+{
+    void *p = vb_ptr_try(a, n);
+#ifdef _WIN32
+    if (!p && a) p = (void *)(intptr_t)a;      /* (Windows: the addresses are real) */
+#endif
+    return p;
+}
+static vbvar own_dispatch(vbobj o, const char *name, vb_i32 argc, vbvar *argv, int *found)
+{
+    *found = 1;
+    if (!strcmp(name, "getidsofnames") && argc >= 5) {          /* (riid, rgszNames, cNames, lcid, rgDispId) */
+        vb_i64 p = vb_v2ll(argv[1]);
+        char buf[256]; int n = 0;
+        for (; n < 255; n++) {                  /* the name: UTF-16 (StrPtr) */
+            const unsigned short *ch = (const unsigned short *)disp_ptr(p + 2 * n, 2);
+            if (!ch || !*ch) break;
+            buf[n] = (char)tolower(*ch < 128 ? *ch : '?');
+        }
+        buf[n] = 0;
+        if (vb_errpend) return vb_v_empty();
+        vb_i32 id = -1;
+        const vb_class *c = vb_oid(o)->cls;
+        int known = 0;
+        for (vb_i32 i = 0; i < c->nmembers && !known; i++) if (!strcasecmp(c->members[i].name, buf)) known = 1;
+        if (known || c->fallback) id = disp_id(buf);     /* (a form's, a control's members: the runtime's) */
+        vb_vfree(&argv[4]);
+        argv[4] = vb_v_l(id);
+        if (id == -1) vb_raise_full(-2147352570, vb_sascii(""), vb_sascii("Unknown name."));
+        return vb_v_l(0);
+    }
+    if (!strcmp(name, "invoke") && argc >= 6) {   /* (dispid, riid, lcid, wFlags, pDispParams, pVarResult ...) */
+        const char *m = disp_name(vb_v2l(argv[0]));
+        if (!m) { vb_raise_full(-2147352573, vb_sascii(""), vb_sascii("Member not found.")); return vb_v_empty(); }
+        vb_i32 fl = vb_v2l(argv[3]);
+        vb_i32 kind = (fl & 8) ? VBM_SET : (fl & 4) ? VBM_LET : (fl & 2) ? VBM_GET : VBM_METHOD;
+        const vb_i32 *dp = (const vb_i32 *)disp_ptr(vb_v2ll(argv[4]), 16);   /* rgvarg, rgdispidNamedArgs, cArgs, cNamed */
+        vb_i32 n = dp ? dp[2] : 0;
+        vbvar *args = 0;
+        if (n > 0) {
+            vbvar *rg = (vbvar *)disp_ptr((vb_i64)(vb_u32)dp[0], (vb_i32)sizeof(vbvar) * n);
+            args = (vbvar *)calloc((size_t)n, sizeof(vbvar));
+            if (!rg || !args) { free(args); vb_raise(5); return vb_v_empty(); }
+            for (vb_i32 i = 0; i < n; i++) args[i] = rg[n - 1 - i];   /* (rgvarg: the last first) */
+        }
+        if (vb_errpend) { free(args); return vb_v_empty(); }
+        vbvar r = vb_late_o(o, m, kind, n, args);
+        free(args);
+        vb_i64 pr = vb_v2ll(argv[5]);
+        if (!vb_errpend && pr) {
+            vbvar *dst = (vbvar *)disp_ptr(pr, (vb_i32)sizeof(vbvar));
+            if (dst) vb_vset(dst, r);
+        }
+        return vb_v_l(0);
+    }
+    if (!strcmp(name, "gettypeinfocount") && argc >= 1) { vb_vfree(&argv[0]); argv[0] = vb_v_l(0); return vb_v_l(0); }
+    *found = 0;
+    return vb_v_empty();
+}
+
 vbvar vb_late_o(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv)
 {
     if (vb_errpend) return vb_v_empty();
@@ -256,6 +340,11 @@ vbvar vb_late_o(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv
         int found = 0;
         vb_oaddref(o); vb_otmp(o);
         vbvar r = c->fallback(o, name, kind, argc, argv, &found);
+        if (found || vb_errpend) return r;
+    }
+    if (!vb_is_com(o)) {                        /* IDispatch of an object of the program (x As IDispatchUnrestricted) */
+        int found = 0;
+        vbvar r = own_dispatch(o, name, argc, argv, &found);
         if (found || vb_errpend) return r;
     }
     static int trace = -1;

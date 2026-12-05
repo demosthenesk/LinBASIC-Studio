@@ -97,7 +97,7 @@ static void uctl_size(Ctl *c, bool event)
 {
     if (!c->uc) return;
     FormState *us = fstate(c->uc);
-    int pw = std::max(0, (int)(c->width / TPP)), ph = std::max(0, (int)(c->height / TPP));
+    int pw = std::max(0, (int)std::lround(c->width / TPP)), ph = std::max(0, (int)std::lround(c->height / TPP));   /* (nearest: ctl_geometry) */
     double cw = pw * TPP, ch = ph * TPP;
     bool changed = cw != us->clientw || ch != us->clienth || !c->uc_sized;
     us->clientw = cw; us->clienth = ch;
@@ -119,6 +119,7 @@ static QWidget *uctl_make(Ctl *c, QWidget *parent)
     uctl_load(uc);
     FormState *us = fstate(uc);
     us->host = c;
+    us->g.uhost = c;
     QWidget *w = us->w;
     w->setParent(parent);
     w->show();
@@ -154,6 +155,7 @@ static vbvar bag_contents(PropBag *b, vb_i32 kind, vb_i32 argc, vbvar *argv)
         vb_afree(&a);
         for (auto &kv : b->written) vb_vfree(&kv.second);
         b->written.clear(); b->order.clear(); b->names.clear();
+        if (in.isEmpty()) return vb_v_empty();  /* no bytes: an empty bag (Krool's ToolBar: a button without menus) */
         if (ps_read(b, (const unsigned char *)in.constData(), in.size())) return vb_v_empty();   /* VB6's bytes */
         int at = 0;
         auto get32 = [&](vb_u32 *v) { if (at + 4 > in.size()) return false; memcpy(v, in.constData() + at, 4); at += 4; return true; };
@@ -306,6 +308,15 @@ static vbvar bag_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
         QString s = QString::fromUtf8(raw + 1);
         switch (raw[0]) {
         case 's': case 'l': return vstr(s);
+        case 'b': {                               /* bytes of the .frx: a Byte array (WriteProperty of one) */
+            QByteArray by = QByteArray::fromHex(QByteArray(raw + 1));
+            vbarr r = { 0 };
+            if (by.size()) { vb_aredim(&r, 1, VBA_PLAIN, 0, 1, 0, by.size() - 1); memcpy(r.data, by.constData(), (size_t)by.size()); }
+            else { r.nd = 1; r.esz = 1; r.kind = VBA_PLAIN; r.ub[0] = -1; r.mul[0] = 1; }
+            vbvar v = vb_v_arr(&r, VT_UI1);
+            vb_afree(&r);
+            return vb_vtmp(v);
+        }
         case 'x': {                               /* a picture from the .frx */
             QImage img = frx_image(b->props, k.constData());
             return vb_vtmp(vb_v_obj(new_pic(img, img.isNull() ? 0 : 1)));
@@ -445,6 +456,7 @@ static void uctl_release(Ctl *c)
     if (c->uc_shown) { c->uc_shown = false; vb_i32 m = vb_mark(); fire_form(uc, "hide"); vb_release(m); }
     FormState *us = fstate(uc);
     us->host = nullptr;
+    us->g.uhost = nullptr;
     /* its form went: the Timers inside stop and the drawing surface sends no more Paint events */
     for (vbobj co : us->ctls) { Ctl *ic = C(co); if (ic && ic->timer) ic->timer->stop(); }
     if (us->canvas) { us->canvas->on_paint = nullptr; us->canvas->on_resize = nullptr; }
@@ -472,7 +484,9 @@ static vbvar uctl_member(Ctl *c, const std::string &n, vb_i32 kind, bool set, vb
      * Property Get ToolTipText is the container's, not an endless recursion) */
     /* (Default and Cancel are the Extender's only with DefaultCancel = True: else the control's own, as
      * Loader1.Cancel "Slow" of f_inetasync) */
-    if (extender_name(n) && !((n == "cancel" || n == "default") && !propn(fstate(uc)->def->props, "DefaultCancel", 0))) {
+    /* (Align is the Extender's with Alignable = True: VBCCR's StatusBar has Property Get Align = Extender.Align) */
+    if ((extender_name(n) && !((n == "cancel" || n == "default") && !propn(fstate(uc)->def->props, "DefaultCancel", 0))) ||
+        (n == "align" && propn(fstate(uc)->def->props, "Alignable", 0))) {
         *found = 0; return vb_v_empty();
     }
     const vb_class *cls = uc->cls;
@@ -724,3 +738,13 @@ static bool uctl_access_key(FormState *st, int ascii)
     return false;
 }
 
+
+/* the Gfx of the container of a UserControl's Extender (ScaleX ... vbContainerPosition): a PictureBox / Frame, or its
+   form; null when it is not on one */
+static const Gfx *uctl_container_gfx(void *host)
+{
+    Ctl *c = (Ctl *)host;
+    if (!c) return nullptr;
+    if (c->container) { Ctl *k = C(c->container); if (k && k->g) return k->g; }
+    return c->form ? &c->form->g : nullptr;
+}

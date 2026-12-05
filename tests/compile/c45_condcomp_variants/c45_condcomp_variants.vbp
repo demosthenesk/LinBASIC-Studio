@@ -1,0 +1,8 @@
+Type=Exe
+Module=ModMain; c45_condcomp_variants.bas
+Startup="Sub Main"
+ExeName32="c45_condcomp_variants.exe"
+Name="c45_condcomp_variants"
+
+[LinBASIC]
+CodePage=1253

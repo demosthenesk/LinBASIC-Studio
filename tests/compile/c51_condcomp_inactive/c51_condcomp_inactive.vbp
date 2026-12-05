@@ -1,0 +1,5 @@
+Type=Exe
+Module=ModMain; c51_condcomp_inactive.bas
+Startup="Sub Main"
+ExeName32="c51_condcomp_inactive.exe"
+Name="c51_condcomp_inactive"
