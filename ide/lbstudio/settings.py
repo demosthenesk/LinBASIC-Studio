@@ -9,6 +9,7 @@ DEFAULTS = {
     # LinBASIC Studio
     "codepage": "",                    # code page of VB6 source files; "" = from the locale (cp1253 for Greek)
     "msdn_path": "",                   # the user's own MSDN Library (VB6), for Help
+    "agent_chars": "",                 # Tools > Options > Environment: the folder of the Microsoft Agent characters (17.7)
     "typelib_folders": [],             # Tools > Options > Environment: folders of type libraries, all projects
                                        # (Phase 15.1; a project's own: <project>.lbproj, References > Folders...)
     "auto_list_members": True,         # Tools > Options > Editor of VB6

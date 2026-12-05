@@ -1,0 +1,58 @@
+# ag7: voice input, the same in the Win7 VM (VB6: phrases spoken by the voice of Windows, played into the audio
+# input of the VM) and here (LinBASIC: the phrases given to a recognizer of the test, LINBASIC_AGENT_SR). "say" is
+# a phrase spoken; "hotkey down/up" the listening key (Scroll Lock) held and let go.
+wait 4
+step state
+# Listen True: ListenStart, a command spoken, ListenComplete 2 (the program's time is over)
+step listen 1
+wait 1.5
+say say hello
+wait 12
+# the alternatives of (red | green | blue) color
+step listen 1
+wait 1.5
+say red color
+wait 12
+# [please] open file, with and without the optional word; Listen False ends it (ListenComplete 1)
+step listen 1
+wait 1.5
+say please open file
+wait 3
+step listen 0
+wait 1
+step listen 1
+wait 1.5
+say open file
+wait 12
+# not a command; the command that is disabled: nothing
+step listen 1
+wait 1.5
+say banana split
+wait 12
+step listen 1
+wait 1.5
+say disabled thing
+wait 12
+# a global command: the name of the character (Command with no Name and no CharacterID)
+step listen 1
+wait 1.5
+say Merlin
+wait 12
+# the hot key: ListenStart when pressed, ListenComplete 4 when let go
+hotkey down
+wait 1
+say first command
+wait 2.5
+hotkey up
+wait 3
+# another character is the input one: Merlin cannot listen (SRStatus 2, Listen False); Genie has no commands
+step genie
+wait 2
+step state
+step listen 1
+step glisten 1
+wait 1.5
+say say hello
+wait 12
+step quit
+wait 3

@@ -18,16 +18,17 @@ LIB_OF_FILE = {"mscomctl.ocx": "MSComctlLib", "comctl32.ocx": "ComctlLib", "msco
                "comct332.ocx": "ComCtl3", "comdlg32.ocx": "MSComDlg", "msflxgrd.ocx": "MSFlexGridLib",
                "richtx32.ocx": "RichTextLib", "tabctl32.ocx": "TabDlg", "scrrun.dll": "Scripting",
                "msado15.dll": "ADODB", "mschrt20.ocx": "MSChart20Lib", "picclp32.ocx": "PicClip",
-               "mci32.ocx": "MCI", "mscomm32.ocx": "MSCommLib",
+               "mci32.ocx": "MCI", "mscomm32.ocx": "MSCommLib", "agentctl.dll": "AgentObjects",
                "ieframe.dll": "SHDocVw", "shdocvw.dll": "SHDocVw"}
 
 KEYWORDS = ("And As Boolean ByRef Byte ByVal Call Case Close Const Currency Date Declare Dim Do Double Each Else "
             "ElseIf End Enum Erase Error Event Exit False For Friend Function Get Global GoSub GoTo If Implements "
-            "In Input Integer Is Let Lib Like Line Load Long Loop LSet Me Mod New Next Not Nothing Object On Open "
+            "In Input Integer Is Let Lib Like Line Load Long LongLong LongPtr Loop LSet Me Mod New Next Not Nothing Object "
+            "On Open PtrSafe "
             "Option Optional Or ParamArray Preserve Print Private Property Public Put RaiseEvent ReDim Rem Resume "
             "Return RSet Select Set Single Static Step Stop String Sub Then To True Type TypeOf Unload Until "
             "Variant Wend While With WithEvents Write Xor").split()
-TYPES = ("Boolean Byte Collection Control Currency Date Double Form Integer Long Object Single String "
+TYPES = ("Boolean Byte Collection Control Currency Date Double Form Integer Long LongLong LongPtr Object Single String "
          "Variant").split()
 
 # the VB constants that go with an enumerated property of the Properties window
@@ -286,7 +287,8 @@ VAR_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)(\$|%|&|!|#|@)?(?:\s*(\([^)]*\)))?
 PROC_RE = re.compile(r"^\s*(?:(Public|Private|Friend|Global)\s+)?(?:Static\s+)?"
                      r"(Sub|Function|Property\s+Get|Property\s+Let|Property\s+Set|Event|Declare\s+(?:Sub|Function))\s+"
                      r"([A-Za-z_][A-Za-z0-9_]*)([$%&!#@])?(.*)$", re.I)
-SUFFIX_TYPE = {"$": "String", "%": "Integer", "&": "Long", "!": "Single", "#": "Double", "@": "Currency"}
+SUFFIX_TYPE = {"$": "String", "%": "Integer", "&": "Long", "!": "Single", "#": "Double", "@": "Currency",
+               "^": "LongLong"}
 
 
 def strip_comment(line):

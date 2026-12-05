@@ -1,0 +1,41 @@
+vol0 0 5 5
+init 0
+vol 0 5 5
+setvol 0
+vol -500 0
+setvol -20000 0
+vol -20000 0
+tempo 0 5 5
+settempo 0
+tempo 2 0
+settempo 200 0
+auto False 0
+auto True 0
+groove 0 5 5
+prep 1000 0
+bump 50 0
+prep 500 0
+latency True 0
+queue True 0
+clock True 0
+music True 0
+ports 3 0
+  port 1 True 0
+  port 2 True 0
+  port 3 True 0
+setport 0
+timesig 4/4 grids 4 0
+gettempo 0 -2005397151 88781161
+timesig 4/4 grids 4 0
+gettempo 120 0
+midi 0
+note 0
+patch 0
+tempopmsg 0
+gettempo 120 0
+clone 0 3072
+clone2 0 4608
+reset 0
+closedown 0
+after 0 5 5
+end

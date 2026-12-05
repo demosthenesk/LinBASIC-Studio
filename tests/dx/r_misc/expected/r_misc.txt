@@ -1,0 +1,27 @@
+getvisual 0 err=0 nothing=False
+getvisual 1 err=80004005 nothing=True
+visuals n=2 e0 mb=True
+t5 pos 0.0000 0.0000 0.0000
+t5 dir 0.0000 0.0000 1.0000 / 0.0000 1.0000 0.0000
+t5 transform(1,0,0) 1.0000 0.0000 0.0000
+t15 pos 0.0000 0.0000 0.0000
+t25 pos 0.0000 0.0000 0.0000
+t-5 pos 0.0000 0.0000 0.0000
+spline t5 pos 5.0000 -0.6250 0.0000
+spline t15 pos 10.6250 5.0000 0.0000
+spline t25 pos 10.0000 10.0000 0.0000
+pos-only dir 0.0000 0.0000 1.0000
+keys=7
+new face color=FFFFFFFF verts=0
+face v0 0.0000 0.0000 0.0000 n 0.0000 0.0000 -1.0000
+mb normal0 0.0000 0.0000 -1.0000
+before gen: v=6 n=6
+gen: v=6 n=6 fd=15
+gen n0 0.0000 0.0000 -1.0000
+gen face1 v0 1.0000 0.0000 0.0000 n 0.5774 0.5774 -0.5774
+addfaces n=1 v=4 nn=1 fd=8
+tex err=0 nothing=False class=Texture colors=8 shades=16
+decal o=0,0 size=1.0000,1.0000 scale=1 trans=0 tc=FF000000
+tex name=t.bmp
+mesh group=0 sizes=4,2,3,6 color=FFFFFFFF q=89 map=0 err=0
+done

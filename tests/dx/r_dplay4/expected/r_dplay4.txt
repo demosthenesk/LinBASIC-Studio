@@ -1,0 +1,60 @@
+host 5 5
+flags 4 0
+enum True 0
+found True
+connectB 9 9
+connectC 0
+A players 3 0: Alice/6 Bob/0 Carl/0 0
+B players 3 0: Alice/4 Bob/2 Carl/0 0
+C players 3 0: Alice/4 Bob/0 Carl/2 0
+descB 4 3 0
+closeA 0
+B players 2 0: Bob/6 Carl/0 0
+C players 2 0: Bob/4 Carl/2 0
+descB 4 2 0
+descC 4 2 0
+sendC True 0
+sendB True 0
+closeB 0
+C players 1 0: Carl/6 0
+closeC 0
+-----
+A:CreatePlayer Alice 6 3 5
+A:EnumHostsQuery 0 0 err9 True True
+A:EnumHostsQuery 0 0 err9 True True
+A:CreatePlayer Bob 0 3 0
+A:CreatePlayer Carl 0 3 0
+A:DestroyPlayer Alice 1
+A:DestroyPlayer Bob 1
+A:DestroyPlayer Carl 1
+
+-----
+B:EnumHostsResponse 0 Mig 1/4 4 {5E5D7B2C-1A2B-4C3D-9E8F-0123456789AB} True 72 [] True
+B:  sender x-directplay:/provider=%7BEBFE7BA0-628D-11D2-AE0F-006097B01411%7D;hostname=192.168.56.3;port=2399
+B:  device x-directplay:/provider=%7BEBFE7BA0-628D-11D2-AE0F-006097B01411%7D;device=%7B4CE725F6-D3C0-40AF-BA6F-11F965BC4299%7D;port=2302;pk_ipsp_pns=932899275;traversalmode=1;pk_c_uaa=1
+B:AsyncOpComplete 0 True 0
+B:CreatePlayer Bob 2 3 5
+B:CreatePlayer Alice 4 3 0
+B:ConnectComplete 0 True 0 err9
+B:CreatePlayer Carl 0 3 0
+B:DestroyPlayer Alice 1
+B:HostMigrate Bob
+B:Receive 0 Carl 18 0..17 5 after 0
+B:SendComplete 0 True 0
+B:DestroyPlayer Bob 1
+B:DestroyPlayer Carl 1
+
+-----
+C:CreatePlayer Carl 2 3 5
+C:CreatePlayer Alice 4 3 0
+C:CreatePlayer Bob 0 3 0
+C:ConnectComplete 0 True 0 err9
+C:DestroyPlayer Alice 1
+C:HostMigrate Bob
+C:SendComplete 0 True 0
+C:Receive 0 Bob 22 0..21 6 newhost 0
+C:DestroyPlayer Bob 1
+C:HostMigrate Carl
+C:DestroyPlayer Carl 1
+
+end

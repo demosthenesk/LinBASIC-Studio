@@ -471,6 +471,7 @@ static void dec_source(vbvar v)
 }
 vbs vb_format(vbvar v, vbs fmt, vb_i32 has_fmt, vb_i32 firstday, vb_i32 firstweek)
 {
+    if (v.vt == VT_I8 && has_fmt && fmt.len) v = vb_dec_from_i64(v.u.ll);   /* (a LongLong: all its digits) */
     if (v.vt != VT_DECIMAL) return format_impl(v, fmt, has_fmt, firstday, firstweek);
     dec_source(v);
     vbs r = format_impl(v, fmt, has_fmt, firstday, firstweek);

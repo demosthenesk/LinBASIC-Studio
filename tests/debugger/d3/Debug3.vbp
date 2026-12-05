@@ -1,0 +1,4 @@
+Type=Exe
+Module=Module3; Module3.bas
+Startup="Sub Main"
+Name="Debug3"

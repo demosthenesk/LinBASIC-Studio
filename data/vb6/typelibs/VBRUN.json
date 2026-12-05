@@ -7540,6 +7540,7 @@
      "invoke": "func",
      "returns": "HRESULT",
      "params": [],
+     "vtoffset": 12,
      "helpcontext": 915736
     },
     {
@@ -7549,6 +7550,7 @@
      "invoke": "func",
      "returns": "HRESULT",
      "params": [],
+     "vtoffset": 16,
      "helpcontext": 915737
     }
    ]
@@ -7576,6 +7578,7 @@
      "invoke": "func",
      "returns": "HRESULT",
      "params": [],
+     "vtoffset": 12,
      "helpcontext": 915736
     },
     {
@@ -7585,6 +7588,7 @@
      "invoke": "func",
      "returns": "HRESULT",
      "params": [],
+     "vtoffset": 16,
      "helpcontext": 915737
     },
     {
@@ -7612,6 +7616,7 @@
        ]
       }
      ],
+     "vtoffset": 20,
      "helpcontext": 915738
     }
    ]
@@ -7639,6 +7644,7 @@
      "invoke": "func",
      "returns": "HRESULT",
      "params": [],
+     "vtoffset": 12,
      "helpcontext": 915736
     },
     {
@@ -7648,6 +7654,7 @@
      "invoke": "func",
      "returns": "HRESULT",
      "params": [],
+     "vtoffset": 16,
      "helpcontext": 915737
     },
     {
@@ -7656,7 +7663,8 @@
      "kind": "func",
      "invoke": "func",
      "returns": "HRESULT",
-     "params": []
+     "params": [],
+     "vtoffset": 20
     },
     {
      "name": "ReadProperties",
@@ -7674,7 +7682,8 @@
         "out"
        ]
       }
-     ]
+     ],
+     "vtoffset": 24
     },
     {
      "name": "WriteProperties",
@@ -7692,7 +7701,8 @@
         "out"
        ]
       }
-     ]
+     ],
+     "vtoffset": 28
     }
    ]
   },
@@ -7719,6 +7729,7 @@
      "invoke": "func",
      "returns": "HRESULT",
      "params": [],
+     "vtoffset": 12,
      "helpcontext": 915736
     },
     {
@@ -7728,6 +7739,7 @@
      "invoke": "func",
      "returns": "HRESULT",
      "params": [],
+     "vtoffset": 16,
      "helpcontext": 915737
     },
     {
@@ -7755,6 +7767,7 @@
        ]
       }
      ],
+     "vtoffset": 20,
      "helpcontext": 915738
     },
     {
@@ -7763,7 +7776,8 @@
      "kind": "func",
      "invoke": "func",
      "returns": "HRESULT",
-     "params": []
+     "params": [],
+     "vtoffset": 24
     },
     {
      "name": "ReadProperties",
@@ -7781,7 +7795,8 @@
         "out"
        ]
       }
-     ]
+     ],
+     "vtoffset": 28
     },
     {
      "name": "WriteProperties",
@@ -7799,7 +7814,8 @@
         "out"
        ]
       }
-     ]
+     ],
+     "vtoffset": 32
     }
    ]
   },
@@ -7826,6 +7842,7 @@
      "invoke": "func",
      "returns": "HRESULT",
      "params": [],
+     "vtoffset": 12,
      "helpcontext": 915736
     },
     {
@@ -7835,6 +7852,7 @@
      "invoke": "func",
      "returns": "HRESULT",
      "params": [],
+     "vtoffset": 16,
      "helpcontext": 915737
     },
     {
@@ -7862,6 +7880,7 @@
        ]
       }
      ],
+     "vtoffset": 20,
      "helpcontext": 915738
     },
     {
@@ -7880,6 +7899,7 @@
        ]
       }
      ],
+     "vtoffset": 24,
      "helpcontext": 915738
     }
    ]
@@ -7907,6 +7927,7 @@
      "invoke": "func",
      "returns": "HRESULT",
      "params": [],
+     "vtoffset": 12,
      "helpcontext": 915736
     },
     {
@@ -7916,6 +7937,7 @@
      "invoke": "func",
      "returns": "HRESULT",
      "params": [],
+     "vtoffset": 16,
      "helpcontext": 915737
     },
     {
@@ -7943,6 +7965,7 @@
        ]
       }
      ],
+     "vtoffset": 20,
      "helpcontext": 915738
     },
     {
@@ -7961,6 +7984,7 @@
        ]
       }
      ],
+     "vtoffset": 24,
      "helpcontext": 915738
     },
     {
@@ -7969,7 +7993,8 @@
      "kind": "func",
      "invoke": "func",
      "returns": "HRESULT",
-     "params": []
+     "params": [],
+     "vtoffset": 28
     },
     {
      "name": "ReadProperties",
@@ -7987,7 +8012,8 @@
         "out"
        ]
       }
-     ]
+     ],
+     "vtoffset": 32
     },
     {
      "name": "WriteProperties",
@@ -8005,7 +8031,8 @@
         "out"
        ]
       }
-     ]
+     ],
+     "vtoffset": 36
     }
    ]
   },
@@ -8533,6 +8560,7 @@
      "invoke": "func",
      "returns": "HRESULT",
      "params": [],
+     "vtoffset": 12,
      "helpcontext": 915812
     },
     {
@@ -8542,6 +8570,7 @@
      "invoke": "func",
      "returns": "HRESULT",
      "params": [],
+     "vtoffset": 16,
      "helpcontext": 915813
     },
     {
@@ -8561,6 +8590,7 @@
        ]
       }
      ],
+     "vtoffset": 20,
      "helpcontext": 915814
     },
     {
@@ -8580,6 +8610,7 @@
        ]
       }
      ],
+     "vtoffset": 24,
      "helpcontext": 915815
     }
    ]
@@ -8624,7 +8655,8 @@
         "out"
        ]
       }
-     ]
+     ],
+     "vtoffset": 12
     }
    ]
   }

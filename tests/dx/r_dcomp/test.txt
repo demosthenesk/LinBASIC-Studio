@@ -1,0 +1,2 @@
+# Phase 20.10: the composer of DirectMusic 8 - templates, segments of templates with our chord maps and style (mkdm.py), ChangeChordMap, transitions, commands and groove levels (VB6 with dx8vb.dll in the VM, VB-TESTS/DEV-20/r_dcomp)
+env LINBASIC_DM_SEED=2048

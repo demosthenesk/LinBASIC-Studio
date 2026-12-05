@@ -1,0 +1,8 @@
+Type=Exe
+Reference=*\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\Windows\System32\stdole2.tlb#OLE Automation
+Module=M; M.bas
+Startup="Sub Main"
+Title="f_cs21"
+ExeName32="f_cs21.exe"
+Name="f_cs21"
+CompilationType=0

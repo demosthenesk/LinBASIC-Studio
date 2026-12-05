@@ -1,0 +1,7 @@
+name: rex
+speak: woof woof 
+legs: 4
+fetch: ball of rex
+typeof: True True
+late: ball of rex CDog CDog
+late iface: 438 Object doesn't support this property or method

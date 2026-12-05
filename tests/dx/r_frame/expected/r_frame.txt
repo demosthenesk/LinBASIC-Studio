@@ -1,0 +1,42 @@
+dev 40x100 model=2 q=88
+plane portrait -0.5000 0.5000 -0.5000 0.5000
+vp portrait (1,1,2) 70.0000 0.0000 0.5051 w=2.0000
+plane nonuni -0.5000 0.5000 -0.5000 0.5000
+vp nonuni (1,1,2) 40.0000 0.0000
+plane field1 -1.0000 1.0000 -1.0000 1.0000
+setplane -1.0000 2.0000 -0.5000 0.2500 field=0.9375
+vp setplane (1,1,2) 20.0000 -33.3333
+vp ortho (1,1,2) 120.0000 -50.0000 0.0101 w=1.0000
+b in a after SetPosition Nothing -13.0000 2.0000 1.0000
+b in Nothing 1.0000 2.0000 3.0000
+b in scene 1.0000 2.0000 3.0000
+b SetPosition a; in Nothing 3.0000 2.0000 -11.0000
+a orient 1.0000 0.0000 0.0000 / 0.0000 1.0000 0.0000
+b orient nothing 1.0000 0.0000 0.0000 / 0.0000 1.0000 0.0000
+b orient a 0.0000 0.0000 1.0000 / 0.0000 1.0000 0.0000
+b SetOrientation Nothing (1,0,0); in a 0.0000 0.0000 1.0000 / 0.0000 1.0000 0.0000
+a transform 0.0000 0.0000 -1.0000 0.0000 | 0.0000 1.0000 0.0000 0.0000 | 1.0000 0.0000 0.0000 0.0000 | 0.0000 0.0000 -10.0000 1.0000
+T then R before: pos 1.0000 0.0000 0.0000
+T then R after: pos 0.0000 1.0000 0.0000
+scale transform 2.0000 3.0000 4.0000
+scaled orient 0.0000 0.0000 1.0000 / 0.0000 1.0000 0.0000
+rotation 0.0000 1.0000 0.0000 th=0.1000
+velocity 1.0000 0.0000 0.0000
+after move 2 pos 2.0000 0.0000 0.0000
+after move 2 dir 0.1987 0.0000 0.9801
+after tick 1 pos 3.0000 0.0000 0.0000
+after scene move 1 pos 4.0000 0.0000 0.0000
+lookat0 0.4243 0.5657 0.7071 / -0.2910 0.8246 -0.4851
+lookat Y 0.4243 0.5657 0.7071 / 0.4243 0.5657 -0.7071
+cls frame=Frame mesh=Mesh face=Face mat=Material anim=Animation aset=AnimationSet pm=ProgressiveMesh
+cls light=Light wrap=Wrap
+err 0
+cls shadow=Shadow clipped=ClippedVisual
+err 0
+names: |
+named Scene1 get=False
+appdata 0
+vis typeof mb=True frame=False
+children=5
+err 80004005
+done

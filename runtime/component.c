@@ -170,6 +170,22 @@ void *vb_ctx_begin(vbobj o, vb_ctxdef *d, int single)
     }
     return prev;
 }
+/* an ActiveX EXE started by its user (Phase 21.6): the first copy starts now (its Sub Main) */
+void vb_ctx_start0(vb_ctxdef *d)
+{
+    ctxlist *l = copies(d);
+    if (l->v[0].started) return;
+    l->v[0].started = 1;
+    if (d->main) d->main();
+}
+/* the same without SingleUse classes: the component's Sub Main now (it runs once) */
+void vb_component_start(const char *proj)
+{
+    char low[256]; int k = 0;
+    for (; proj[k] && k < 255; k++) low[k] = (char)tolower((unsigned char)proj[k]);
+    low[k] = 0;
+    for (int i = 0; i < ncomps; i++) if (!strcmp(comps[i].name, low)) { start(&comps[i]); return; }
+}
 void *vb_ctx_enter(vbobj o, vb_ctxdef *d)
 {
     void *prev = d->cur;
@@ -195,12 +211,81 @@ vb_i32 vb_addressof(vb_cbfn f)
     aofns[naofns] = f;
     return AO_BASE + naofns++;
 }
+#ifdef _WIN32
+/* Windows: AddressOf gives a real procedure (__stdcall, nargs 32-bit arguments; winui.c makes its code, in the low
+ * 2 GB on 64-bit Windows so that it fits in a Long), which RegisterClassEx, SetWindowLong, SetTimer, EnumWindows ...
+ * of Windows call themselves (issue #10: a window procedure in a WNDCLASSEX) */
+void *vb_win_thunk(vb_cbfn f, int nargs);
+static struct { vb_cbfn f; vb_i32 addr; } *aoreal;
+static int naoreal;
+#endif
+vb_i32 vb_addressof_n(vb_cbfn f, vb_i32 nargs)
+{
+#ifdef _WIN32
+    for (int i = 0; i < naoreal; i++) if (aoreal[i].f == f) return aoreal[i].addr;
+    void *t = vb_win_thunk(f, nargs);
+    if (t) {
+        aoreal = realloc(aoreal, (size_t)(naoreal + 1) * sizeof *aoreal);
+        aoreal[naoreal].f = f; aoreal[naoreal].addr = (vb_i32)(intptr_t)t;
+        return aoreal[naoreal++].addr;
+    }
+#else
+    (void)nargs;
+#endif
+    return vb_addressof(f);
+}
 vb_cbfn vb_callback_fn(vb_i64 h)
 {
-    return h >= AO_BASE && h < (vb_i64)AO_BASE + naofns ? aofns[h - AO_BASE] : 0;
+    if (h >= AO_BASE && h < (vb_i64)AO_BASE + naofns) return aofns[h - AO_BASE];
+#ifdef _WIN32
+    for (int i = 0; i < naoreal; i++) if (aoreal[i].addr == (vb_i32)h) return aoreal[i].f;
+#endif
+    return 0;
+}
+#if defined(_WIN32) && defined(__i386__)
+/* 32-bit Windows: a procedure of machine code the program made itself (the thunk of Paul Caton / LaVolpe's ssc_Subclass
+   that SetWindowLong GWL_WNDPROC gets): executable memory (Phase 20.17; winui.c) */
+int lbw_native_proc(long long h);
+#define native_proc(h) lbw_native_proc(h)
+#endif
+#ifndef _WIN32
+/* Linux (Phase 20.19.3): the thunk of Paul Caton / LaVolpe in memory of VirtualAlloc, done by dll.c */
+int vb_thunk_is(vb_i64 h);
+vb_i32 vb_thunk_call(vb_i64 h, vb_i32 argc, vb_i32 *argv);
+#endif
+int vb_callback_ok(vb_i64 h)
+{
+    if (vb_callback_fn(h)) return 1;
+#if defined(_WIN32) && defined(__i386__)
+    return native_proc(h);
+#elif !defined(_WIN32)
+    return vb_thunk_is(h);
+#else
+    return 0;
+#endif
 }
 vb_i32 vb_callback(vb_i64 h, vb_i32 argc, vb_i32 *argv)
 {
     vb_cbfn f = vb_callback_fn(h);
-    return f ? f(argc, argv) : 0;
+    if (f) return f(argc, argv);
+#ifndef _WIN32
+    if (vb_thunk_is(h)) return vb_thunk_call(h, argc, argv);
+#endif
+#if defined(_WIN32) && defined(__i386__)
+    if (getenv("VBRT_TRACE")) fprintf(stderr, "callback %08x argc %d native %d\n", (unsigned)h, argc, native_proc(h));
+    if (native_proc(h)) {                       /* __stdcall, argc 32-bit arguments */
+        typedef int (__stdcall *P2)(int, int); typedef int (__stdcall *P3)(int, int, int);
+        typedef int (__stdcall *P4)(int, int, int, int); typedef int (__stdcall *P5)(int, int, int, int, int);
+        typedef int (__stdcall *P6)(int, int, int, int, int, int);
+        void *q = (void *)(intptr_t)h;
+        switch (argc) {
+        case 2: return ((P2)q)(argv[0], argv[1]);
+        case 3: return ((P3)q)(argv[0], argv[1], argv[2]);
+        case 4: return ((P4)q)(argv[0], argv[1], argv[2], argv[3]);
+        case 5: return ((P5)q)(argv[0], argv[1], argv[2], argv[3], argv[4]);
+        case 6: return ((P6)q)(argv[0], argv[1], argv[2], argv[3], argv[4], argv[5]);
+        }
+    }
+#endif
+    return 0;
 }

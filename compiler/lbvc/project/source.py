@@ -409,6 +409,8 @@ def parse_source(text, path=None, kind=None, crlf=True, encoding=DEFAULT_ENCODIN
                     owner.order.append(("p", p))
         if stack:
             raise VB6FormatError(f"'{stack[-1].name}' has no End", n)
+        if sf.kind == "Module":                 # a form saved as .bas (Form=MainForm.bas of the DirectX SDK's fire)
+            sf.kind = None
         sf.kind = sf.kind or {"Form": "Form", "MDIForm": "Form", "UserControl": "UserControl",
                               "UserDocument": "UserDocument",
                               "PropertyPage": "PropertyPage"}.get(sf.root.type_name, "Form")

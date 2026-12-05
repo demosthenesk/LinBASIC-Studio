@@ -1,0 +1,4 @@
+shot 8 30 300 200
+wait 1500
+# the text "lb" (DrawText with the System font of Windows)
+mask 38 128 20 20

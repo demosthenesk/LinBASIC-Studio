@@ -1,0 +1,40 @@
+client started
+hello
+break CCalc 57 bp
+  var a Long 2
+  var b Long 3
+  var Add Long 0
+  mvar m_Value Long 0
+  mvar m_Mode Long 1
+  mvar Tag String ""
+  frame CCalc Add 57
+break CCalc 44 bp
+  var v Long 7
+  var c Boolean False
+  mvar m_Value Long 0
+  mvar m_Mode Long 1
+  mvar Tag String ""
+  frame CCalc Value 44
+break CCalc 96 error -2147220989 Failure number 2
+  var n Long 2
+  var Fail Long 0
+  mvar m_Value Long 7
+  mvar m_Mode Long 2
+  mvar Tag String ""
+  frame CCalc Fail 96
+break CCalc 44 bp
+  var v Long 5
+  var c Boolean False
+  mvar m_Value Long 7
+  mvar m_Mode Long 2
+  mvar Tag String "tagged"
+  frame CCalc Value 44
+break CCalc 44 bp
+  var v Long 99
+  var c Boolean False
+  mvar m_Value Long 5
+  mvar m_Mode Long 2
+  mvar Tag String "tagged"
+  frame CCalc Value 44
+the connection ended
+client: 0, breaks: 5

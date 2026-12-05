@@ -1,0 +1,14 @@
+other process: True
+multiuse same process: True
+bump: 1 2
+started: 1
+single: True False True
+single bump: 3 1 4
+echo: [x] 6
+cmdline: [-Embedding]
+global: 42
+events: [tick 5]
+late: 7 CTime True
+err: 600 LbExe1.CTime Out of process failure
+late missing: 438 Object doesn't support this property or method
+end

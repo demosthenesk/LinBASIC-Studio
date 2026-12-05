@@ -1,0 +1,5 @@
+Type=Exe
+Module=M; c41_type_after_prop.bas
+Startup="Sub Main"
+Name="c41_type_after_prop"
+ExeName32="c41_type_after_prop.exe"

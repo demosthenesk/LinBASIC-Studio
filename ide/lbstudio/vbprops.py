@@ -616,6 +616,8 @@ CLASSES.update({
                            _b("NullDiscard", False, "Misc"), P("OutBufferSize", "int", 512),
                            _s("ParityReplace", "?"), P("RThreshold", "int", 0), _b("RTSEnable", False, "Misc"),
                            _s("Settings", "9600,n,8,1"), P("SThreshold", "int", 0)],
+    # (Name), Connected, Index, Left, RaiseRequestErrors, Tag, Top (VB6 oracle DEV-17/ide1)
+    "Agent": _OCX_ICON + [_b("Connected", False, "Misc"), _b("RaiseRequestErrors", True, "Misc")],
     "Winsock": _OCX_ICON + [P("LocalPort", "int", 0), _e("Protocol", "sckprotocol", 0, "Misc"),
                             _s("RemoteHost", ""), P("RemotePort", "int", 0)],
     "MAPISession": _OCX_ICON + [_b("DownloadMail", True, "Misc"), _b("LogonUI", True, "Misc"),

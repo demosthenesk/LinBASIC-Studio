@@ -1,0 +1,68 @@
+connected True
+InternetOpen -> True
+OpenUrl /hello.txt -> True err 0
+  status [200] len 3 / number 200 len 256
+  text [OK] len 2 version [HTTP/1.1] len 8
+  type [text/plain] len 10 length [22] len 2 x-test [one] len 3
+  missing header <fail 12150>
+  body 22 in 4: Hello, Inet!\r\nline 2\r\n
+  close 1
+OpenUrl /missing -> True err 0
+  status [404] len 3 / number 404 len 256
+  text [Not Found] len 9 version [HTTP/1.1] len 8
+  type [text/plain] len 10 length [8] len 1 x-test [one] len 3
+  missing header <fail 12150>
+  body 8 in 2: not here
+  close 1
+OpenUrl /redirect -> True err 0
+  status [200] len 3 / number 200 len 256
+  text [OK] len 2 version [HTTP/1.1] len 8
+  type [text/plain] len 10 length [22] len 2 x-test [one] len 3
+  missing header <fail 12150>
+  body 22 in 4: Hello, Inet!\r\nline 2\r\n
+  close 1
+OpenUrl /empty -> True err 0
+  status [200] len 3 / number 200 len 256
+  text [OK] len 2 version [HTTP/1.1] len 8
+  type [text/plain] len 10 length [0] len 1 x-test [one] len 3
+  missing header <fail 12150>
+  body 0 in 0: 
+  close 1
+bin -> 1 got 256 sum 97920
+bin again -> 1 got 0
+nohost -> False err 12007
+refused -> False err 12029
+scheme -> False err 12006
+small buffer -> 0 err 122 len 11
+connect -> True
+open request -> True
+add headers -> 1
+send -> 1 status [200] len 3
+  echo POST /echo HTTP/1.1
+  echo X-Mine: seven
+  echo Content-Type: application/x-www-form-urlencoded
+  echo Content-Length: 9
+  echo <body 9> a=1&b=two
+GET missing -> 1 status [404] len 3
+close connect 1
+ftp connect -> True err 0
+pwd -> 1 [/] len 1
+cd sub -> True
+pwd -> 1 [/sub]
+get inner.txt -> 1 [inside\r\n]
+get again, fail if exists -> 0 err 80
+get again, replace -> 1
+get missing -> 0 err 12003
+put -> True
+rename -> True
+get up2.txt -> 1 [uploaded by wininet\r\n]
+delete -> True
+delete again -> False err 12003
+mkdir -> True
+rmdir -> True
+cd missing -> False err 12003
+close ftp 1
+ftp bad password -> False err 12014
+close session 1
+close again 0 err 6
+done

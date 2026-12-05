@@ -104,6 +104,7 @@ vb_bool vb_implements(const vb_class *cls, const vb_class *iface)
 
 /* Set x = o for x As c (c = 0: As Object keeps the reference as it is) */
 vbobj (*vb_obj_inner)(vbobj o);                 /* a control of a user control: its object (forms runtime) */
+const vb_ownif_ops *vb_ownif;                  /* DirectX 7 for VB: the objects with vtables (forms runtime) */
 
 vbobj vb_ocast(vbobj o, const vb_class *c)
 {
@@ -129,9 +130,10 @@ vb_bool vb_typeof_name(vbobj o, const char *name)
     if (!o) { vb_raise(91); return 0; }
     if (!strcmp(name, "form")) return o->cls->form ? -1 : 0;
     if (!strcmp(name, "mdiform")) return o->cls->form && ((const vbf_formdef *)o->cls->form)->mdi ? -1 : 0;
-    if (!strcmp(name, "control")) return !o->cls->form && o->cls->fallback && !vb_is_com(o) && strcmp(o->cls->name, "Object") && strcmp(o->cls->name, "StdFont") ? -1 : 0;
-    if (!strcmp(name, "picture")) name = "stdpicture";
-    if (!strcmp(name, "font")) name = "stdfont";
+    if (!strcmp(name, "control")) return !o->cls->form && o->cls->fallback && !vb_is_com(o) && strcmp(o->cls->name, "Object") && strcmp(o->cls->name, "Font") ? -1 : 0;
+    /* (the runtime's Font and Picture: TypeName "Font", "Picture" as VB6, oracle DEV-21/tn; StdFont, StdPicture too) */
+    if (!strcmp(name, "stdpicture")) name = "picture";
+    if (!strcmp(name, "stdfont")) name = "font";
     return strcasecmp(o->cls->name, name) == 0 ? -1 : 0;
 }
 vb_bool vb_typeof(vbobj o, const vb_class *c)
@@ -279,6 +281,10 @@ vbvar vb_late_on(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *arg
     if (!o) { vb_raise(91); return vb_v_empty(); }
     if (vb_is_com(o)) return vb_com_named(o, name, kind, argc, argv, nnamed, names);
     (void)names;
+#ifndef _WIN32
+    { extern int vb_xml_obj(vbobj o);            /* MSXML (runtime/xml.c): its IDispatch knows no names */
+      if (vb_xml_obj(o)) { vb_raise(448); return vb_v_empty(); } }
+#endif
     vb_raise(446);                              /* Object doesn't support named arguments */
     return vb_v_empty();
 }

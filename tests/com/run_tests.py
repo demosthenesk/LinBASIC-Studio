@@ -9,11 +9,15 @@
 # Copyright (C) 2026 Demosthenes Koptsis. GPL-3.0-or-later.
 #   python3 tests/com/run_tests.py [names...]       (LBVC_COM_PREFIX: the Wine prefix; default work/wpfx)
 import os, shutil, subprocess, sys
+# these tests are of COM: MSXML is the library of COM they use, Wine's (since Phase 20.8 a program has MSXML of its
+# own, runtime/xml.c: LBVC_MSXML / LINBASIC_MSXML = com keep the COM one here)
+os.environ['LBVC_MSXML'] = 'com'
+os.environ['LINBASIC_MSXML'] = 'com'
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'compiler'))
 from lbvc.driver import compile_project, build_exe, find_runtime, comhost_exe   # noqa: E402
 
-TESTS = ['c_com1', 'c_com2', 'c_typeof', 'c_tlbapi', 'c_implnh', 'c_named', 'c_vtbl', 'c_vtblerr', 'c_privtype']
+TESTS = ['c_com1', 'c_com2', 'c_typeof', 'c_tlbapi', 'c_implnh', 'c_named', 'c_vtbl', 'c_vtblerr', 'c_privtype', 'c_tlblibq']
 # Windows programs (in Wine, which gives COM in the process): vtable calls reach the object itself (issue #2);
 # expected/out.txt is VB6's (VB-TESTS/DEV-15/c_vtbl, with the LbVt.tlb mktlb.exe /vtbl made there)
 WIN_TESTS = {'c_vtbl'}

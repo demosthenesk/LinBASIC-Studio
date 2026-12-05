@@ -1,0 +1,9 @@
+Load -> 0 [] IAgentCtlRequest
+Name=Genie W=128 H=128 Ver=2.00 Lang=1033
+GUID={C3B28D02-B254-11D0-B464-0080C7F5EE85} Speed=170 Pitch=0 TTS=
+Balloon Enabled=True Lines=2 CPL=28 Font=MS Shell Dlg/10
+Desc len=88 Extra len=116
+AnimationNames n=5 first=RestPose,Show,Hide,Explain,Greet,
+RequestComplete st=0 n=0
+final Visible=False
+done

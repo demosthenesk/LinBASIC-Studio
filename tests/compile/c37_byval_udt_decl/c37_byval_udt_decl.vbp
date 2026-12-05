@@ -1,0 +1,5 @@
+Type=Exe
+Module=M; c37_byval_udt_decl.bas
+Startup="Sub Main"
+Name="c37_byval_udt_decl"
+ExeName32="c37_byval_udt_decl.exe"

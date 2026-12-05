@@ -22,6 +22,11 @@ Sub Main()
     Set cn = New ADODB.Connection
     cn.Open "Driver={SQLite3 ODBC Driver};Database=" & p
     Chk "open"
+    If cn.State <> adStateOpen Then          ' (no SQLite3 ODBC Driver: the loops of the test would not end, as in VB6)
+        Out "not open"
+        CloseOut
+        Exit Sub
+    End If
     cn.Execute "CREATE TABLE T (ID INTEGER PRIMARY KEY AUTOINCREMENT, Name VARCHAR(20), Age SMALLINT, Born DATE, Salary NUMERIC(10,2), Notes TEXT)"
     cn.Execute "INSERT INTO T (Name, Age, Born, Salary, Notes) VALUES ('Ann', 30, '2000-01-01', 10.5, 'n1')"
     cn.Execute "INSERT INTO T (Name, Age) VALUES ('Bob', 40)"

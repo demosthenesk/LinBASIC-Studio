@@ -1,0 +1,28 @@
+create
+rm options=1 search=[]
+device
+default model=1
+dev w=256 h=192 q=88 mode=0 shades=32 dither=1 bufs=1 model=2 texq=0 wire=3 class=Device
+frame class=Frame color=FFFFFFFF mm=0 bg=FF000000 sort=0 zb=0 trav=3 inherit=1 boxen=0
+cam pos=0.000 0.000 0.000
+cam dir=0.000 0.000 1.000 up=0.000 1.000 0.000
+parent is scene=True scene of cam is scene=True scene parent nothing=True
+vp x=0 y=0 w=256 h=192 field=0.500 front=1.000 back=100.000 proj=0 uni=1 class=Viewport
+mb class=Builder q=89 persp=1 cs=0
+mb faces=6 verts=24 normals=24 fdsize=55
+mb box=-1.000 -1.000 -1.000 1.000 1.000 1.000
+mb v0=-1.000 -1.000 -1.000
+face0 normal=0.000 0.000 -1.000 verts=4 color=FFFF0000
+box dir=0.399 -0.399 0.825 up=0.087 0.913 0.399
+box transform(1,1,1)=1.399 0.601 0.825
+box inverse=1.000 1.000 1.000
+light type=3 color=FFFFFFFF range=256.000 umbra=0.400 pen=0.500 ca=1.000 la=0.000 qa=0.000 class=Light
+bg=FF193366
+vp transform(0,0,0)=768.000 576.000 5.051 6.000
+vp transform(1,1,-1)=896.000 224.000 4.040 5.000
+pick n=1
+pick visual is mb=True face=0 group=0 pos=128.000 96.000 0.799
+pick frames=2
+loadtexture missing err=0 0 
+viewport nothing err=-2005531891 8876030D Automation error
+typename rm=Unknown frame=Unknown mb=Unknown

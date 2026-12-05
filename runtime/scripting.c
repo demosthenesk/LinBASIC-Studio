@@ -983,6 +983,18 @@ vbobj vb_createobject(vbs progid, vbvar server)
     if (ver && ver != strchr(low, '.') && isdigit((unsigned char)ver[1])) *ver = 0;
     for (size_t i = 0; i < sizeof progids / sizeof *progids; i++)
         if (!strcmp(low, progids[i].progid)) return vb_onew(progids[i].cls);
+#ifndef _WIN32
+    {                                           /* MSXML: the runtime's own (xml.c); on Windows the system's, by COM */
+        extern const vb_class *vb_xml_progid(const char *low);
+        const char *mode = getenv("LINBASIC_MSXML");   /* ("com": MSXML by COM, in Wine; tests/com) */
+        extern const vb_class *vb_xmlhttp_progid(const char *low);   /* XMLHTTP, ServerXMLHTTP (xmlhttp.c) */
+        const vb_class *xc = mode && !strcmp(mode, "com") ? 0 : vb_xml_progid(low);
+        if (!xc && !(mode && !strcmp(mode, "com"))) xc = vb_xmlhttp_progid(low);
+        extern const vb_class *vb_xmlsax_progid(const char *low);     /* SAX (xmlsax.c) */
+        if (!xc && !(mode && !strcmp(mode, "com"))) xc = vb_xmlsax_progid(low);
+        if (xc) return vb_onew(xc);
+    }
+#endif
     if (vb_dbhooks.createobject) {              /* DAO.DBEngine.36 ... (libvbdb) */
         vbobj d = vb_dbhooks.createobject(low);
         if (d || vb_errpend) return d;

@@ -1,0 +1,13 @@
+As New XMLHTTP: IXMLHTTPRequest readyState 0
+  200 Hello, Inet!\r\nline 2\r\n
+  a: err 0 
+ServerXMLHTTP30: IServerXMLHTTPRequest
+  200 <body 21> <doc><a>1</a></doc>\r\n\r\n
+  b: err 0 
+XMLHTTP30: IXMLHTTPRequest
+TypeOf a Is XMLHTTP True, Is IXMLHTTPRequest True, Is ServerXMLHTTP False
+TypeOf b Is ServerXMLHTTP30 True, Is IXMLHTTPRequest True, Is IServerXMLHTTPRequest True
+As IXMLHTTPRequest: IServerXMLHTTPRequest
+TypeOf CreateObject Is XMLHTTP True IXMLHTTPRequest
+  end: err 0 
+done

@@ -323,6 +323,7 @@ vbvar vb_cdec(vbvar v)
     case VT_I4: return vb_dec_from_i64(v.u.l);
     case VT_UI1: return vb_dec_from_i64(v.u.b);
     case VT_CY: return vb_dec_from_cy(v.u.cy);
+    case VT_I8: return vb_dec_from_i64(v.u.ll);
     case VT_R4: return vb_dec_from_double(v.u.f, 7);
     case VT_R8: case VT_DATE: return vb_dec_from_double(v.u.d, 15);
     case VT_BSTR: return vb_dec_from_str(v.u.s);

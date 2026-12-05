@@ -1,0 +1,5 @@
+param: 41 72 69 61 6C 00 00
+byval param, (Name): 41 72 69 00
+module var: 41 72 69 61 6C 00
+stdole.StdFont: 41 72 00
+variant: 49

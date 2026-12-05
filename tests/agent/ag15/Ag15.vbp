@@ -1,0 +1,10 @@
+Type=Exe
+Reference=*\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\Windows\system32\stdole2.tlb#OLE Automation
+Object={F5BE8BC2-7DE6-11D0-91FE-00C04FD701A5}#2.0#0; AgentCtl.dll
+Form=frmAg15.frm
+Startup="frmAg15"
+ExeName32="Ag15.exe"
+Name="Ag15"
+Title="Ag15"
+CompilationType=0
+OptimizationType=0

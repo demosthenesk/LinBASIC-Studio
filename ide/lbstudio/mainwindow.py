@@ -194,6 +194,7 @@ class MainWindow(QMainWindow):
         self.runner.runtime_error.connect(self.on_runtime_error)
         self.runner.state_changed.connect(self.on_run_state)
         self.runner.built.connect(self.on_built)
+        self.runner.info.connect(lambda text, kind: self.message(text, kind))
         self.resize(1200, 800)
         self._build_ui()
         self._build_menus()
@@ -3188,10 +3189,7 @@ class MainWindow(QMainWindow):
                     return
             self.set_active(st)
         if self.project.ptype in ("OleDll", "Control") and getattr(self.project, "group", None) is None:
-            what = "An ActiveX DLL" if self.project.ptype == "OleDll" else "An ActiveX Control"
-            QMessageBox.information(self, APP_NAME, f"{what} project does not run on its own: add a Standard EXE "
-                                    "project that uses it (File > Add Project) and make that the startup project.")
-            return
+            return self.run_component()
         self._sync_editors()
         self.immediate.clear()
         self.output.clear()
@@ -3209,6 +3207,25 @@ class MainWindow(QMainWindow):
             for p in changed:
                 p.res_unsaved = None
 
+    def run_component(self):
+        """F5 of an ActiveX DLL / Control project: what Project Properties > Debugging says (VB6): wait for components
+        to be created, or start a program (runner.start_component); Start component / browser: waiting too"""
+        p = self.project
+        if p.untitled and not self.save_project_as():
+            return
+        self._sync_editors()
+        self.output.clear()
+        from . import projprops as P
+        try:
+            s = P.read(p.vbp, [], p.path)
+        except Exception:                       # noqa: BLE001 - the defaults then
+            s = {"debug": 0, "debug_program": ""}
+        option, program = s.get("debug", 0), (s.get("debug_program") or "").strip().strip('"')
+        if option == 2 and not program:
+            option = 0
+        self.message(f"------ {p.name}: " + ("compiling ------" if os.name == "nt" else "registering ------"), "head")
+        self.runner.start_component(p, self.codepage(), option, program)
+
     def run_end(self):
         self.runner.stop()
 
@@ -3222,29 +3239,39 @@ class MainWindow(QMainWindow):
         p = self.project
         if p.is_addin:                          # an add-in (phase 12.5): a program the Add-In Manager loads
             return self.make_addin()
-        if p.ptype in ("OleDll", "Control"):    # no program: checked, then registered for the programs that use it
+        from .dialogs import MakeDialog
+        ext = {"OleDll": ".dll", "Control": ".ocx"}.get(p.ptype, ".exe")
+        component = p.ptype in ("OleDll", "Control", "OleExe")
+        if p.ptype in ("OleDll", "Control"):
             if p.untitled and not self.save_project_as():
                 return
+        start = os.path.dirname(p.path) if p.path else (self.S["last_dir"] or os.path.expanduser("~"))
+        name = os.path.splitext(os.path.basename(p.vbp.exe_name.replace(chr(92), "/")))[0] if p.vbp and p.vbp.exe_name \
+            else p.name
+        saved = self.S["make_target"]
+        if saved not in dict(MakeDialog.targets()) or not MakeDialog.available(saved)[0]:
+            saved = paths.host_target()
+        dlg = MakeDialog(self, start, name or p.name, saved, ext=ext, component=component)
+        if not dlg.exec():
+            return
+        target, path = dlg.result_values()
+        if not path:
+            return
+        if p.ptype in ("OleDll", "Control") and target == "linux":
+            # no program: checked, then registered for the programs that use it
+            self.S["make_target"] = target
             self._sync_editors()
             self.output.clear()
             what = "ActiveX DLL" if p.ptype == "OleDll" else "ActiveX Control"
             self.message(f"------ {p.name}: making the {what} (registering it) ------", "head", show=True)
             import tempfile
             out = os.path.join(tempfile.gettempdir(), f"lbstudio-make-{os.getpid()}-{p.name}")
+            self._com_target = None
             self.runner.start(p, self.codepage(), make_target=out)
             return
-        start = os.path.dirname(p.path) if p.path else (self.S["last_dir"] or os.path.expanduser("~"))
-        name = os.path.splitext(os.path.basename(p.vbp.exe_name.replace(chr(92), "/")))[0] if p.vbp else p.name
-        from .dialogs import MakeDialog
-        saved = self.S["make_target"]
-        if saved not in dict(MakeDialog.targets()) or not MakeDialog.available(saved)[0]:
-            saved = paths.host_target()
-        dlg = MakeDialog(self, start, name or p.name, saved)
-        if not dlg.exec():
-            return
-        target, path = dlg.result_values()
-        if not path:
-            return
+        # a COM server of Windows (Phase 21): .dll / .ocx / .exe with its type library (registered for the programs of
+        # LinBASIC too); on Windows registered there as VB6's Make does
+        self._com_target = target if component and target != "linux" else None
         self.S["make_target"] = target
         self._made_name(path)
         self._sync_editors()
@@ -3302,7 +3329,8 @@ class MainWindow(QMainWindow):
         if (v.get("ExeName32") or "") != rel:
             projprops.put(v, "ExeName32", rel, quote=True)
             p.dirty = True
-        if p.ptype == "OleExe" and (v.get("CompatibleMode") or "0").strip('"') != "0" and not v.get("CompatibleEXE32"):
+        if p.ptype in ("OleExe", "OleDll", "Control") and (v.get("CompatibleMode") or "0").strip('"') != "0" and \
+                not v.get("CompatibleEXE32"):
             projprops.put(v, "CompatibleEXE32", rel, quote=True)
             p.dirty = True
         self.update_title()
@@ -3318,6 +3346,12 @@ class MainWindow(QMainWindow):
         p = getattr(self, "_making", None) or self.project
         if getattr(self, "_group_jobs", None) is not None:   # Make Project Group: the next project
             QTimer.singleShot(0, self._next_group_job)
+        if getattr(self, "_com_target", None) and p is not None:   # a COM server of Windows (Phase 21)
+            self._com_target = None
+            self.message(f"Built {path}: a COM server with its type library", "ok", show=True)
+            self.message(self.register_com_server(path), "ok", show=True)
+            self.statusBar().showMessage(f"Built {path}", 8000)
+            return
         if p is not None and p.ptype in ("OleDll", "Control"):
             self.message(f"{p.name} is registered: the programs that use it compile it into themselves", "ok", show=True)
             self.statusBar().showMessage(f"{p.name} registered", 8000)
@@ -3328,6 +3362,24 @@ class MainWindow(QMainWindow):
             return
         self.message(f"Built {path}", "ok", show=True)
         self.statusBar().showMessage(f"Built {path}", 8000)
+
+    def register_com_server(self, path, unregister=False):
+        """a COM server made by Make: on Windows registered as VB6's Make does (regsvr32 for a .dll / .ocx, which falls
+        back to the user's own registry without administrator rights; /regserver for an ActiveX EXE); elsewhere the
+        command that registers it on Windows. The text for the Output window."""
+        exe = path.lower().endswith(".exe")
+        cmd = [path, "/unregserver" if unregister else "/regserver"] if exe else \
+            ["regsvr32", "/s"] + (["/u"] if unregister else []) + [path]
+        shown = " ".join(f'"{c}"' if " " in c else c for c in cmd if c != "/s")
+        if os.name != "nt":
+            return f"On Windows register it with: {shown}"
+        import subprocess
+        try:
+            r = subprocess.run(cmd, capture_output=True, timeout=120)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return f"{shown}: {e}"
+        what = "unregistered" if unregister else "registered"
+        return f"{os.path.basename(path)} {what}" if r.returncode == 0 else f"{shown} failed ({r.returncode})"
 
     def on_run_state(self, state):
         prev = getattr(self, "_prev_state", "design")

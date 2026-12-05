@@ -1,0 +1,8819 @@
+{
+ "library": "MSXML",
+ "short": "MSXML",
+ "guid": "{D63E0CE2-A0A2-11D0-9C02-00C04FC99C8E}",
+ "version": "2.0",
+ "lcid": 1033,
+ "helpfile": "",
+ "file": "msxml.dll",
+ "types": [
+  {
+   "name": "IXMLDOMImplementation",
+   "kind": "dispatch",
+   "guid": "{2933BF8F-7B36-11D2-B20E-00C04F983E60}",
+   "flags": [
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "hasFeature",
+     "memid": 145,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Boolean",
+     "params": [
+      {
+       "name": "feature",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "version",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "pbool",
+       "type": "Boolean",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 7,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        11,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "IXMLDOMNode",
+   "kind": "dispatch",
+   "guid": "{2933BF80-7B36-11D2-B20E-00C04F983E60}",
+   "flags": [
+    "dual",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "nodeName",
+     "memid": 2,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "name",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 7,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "nodeValue",
+     "memid": 3,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "value",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 8,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        12,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "nodeValue",
+     "memid": 3,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 9,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        12,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "nodeType",
+     "memid": 4,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "tagDOMNodeType",
+     "params": [
+      {
+       "name": "type",
+       "type": "tagDOMNodeType",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 10,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        1,
+        "tagDOMNodeType",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "parentNode",
+     "memid": 6,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "IXMLDOMNode",
+     "params": [
+      {
+       "name": "parent",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 11,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        2,
+        "IXMLDOMNode",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "childNodes",
+     "memid": 7,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "IXMLDOMNodeList",
+     "params": [
+      {
+       "name": "childList",
+       "type": "IXMLDOMNodeList",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 12,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        2,
+        "IXMLDOMNodeList",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "firstChild",
+     "memid": 8,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "IXMLDOMNode",
+     "params": [
+      {
+       "name": "firstChild",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 13,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        2,
+        "IXMLDOMNode",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "lastChild",
+     "memid": 9,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "IXMLDOMNode",
+     "params": [
+      {
+       "name": "lastChild",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 14,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        2,
+        "IXMLDOMNode",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "previousSibling",
+     "memid": 10,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "IXMLDOMNode",
+     "params": [
+      {
+       "name": "previousSibling",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 15,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        2,
+        "IXMLDOMNode",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "nextSibling",
+     "memid": 11,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "IXMLDOMNode",
+     "params": [
+      {
+       "name": "nextSibling",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 16,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        2,
+        "IXMLDOMNode",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "attributes",
+     "memid": 12,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "IXMLDOMNamedNodeMap",
+     "params": [
+      {
+       "name": "attributeMap",
+       "type": "IXMLDOMNamedNodeMap",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 17,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        2,
+        "IXMLDOMNamedNodeMap",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "insertBefore",
+     "memid": 13,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMNode",
+     "params": [
+      {
+       "name": "newChild",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "refChild",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "outNewChild",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 18,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        1,
+        "IXMLDOMNode",
+        1
+       ],
+       [
+        12,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMNode",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "replaceChild",
+     "memid": 14,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMNode",
+     "params": [
+      {
+       "name": "newChild",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "oldChild",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "outOldChild",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 19,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        1,
+        "IXMLDOMNode",
+        1
+       ],
+       [
+        29,
+        1,
+        "IXMLDOMNode",
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMNode",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "removeChild",
+     "memid": 15,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMNode",
+     "params": [
+      {
+       "name": "childNode",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "oldChild",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 20,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        1,
+        "IXMLDOMNode",
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMNode",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "appendChild",
+     "memid": 16,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMNode",
+     "params": [
+      {
+       "name": "newChild",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "outNewChild",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 21,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        1,
+        "IXMLDOMNode",
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMNode",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "hasChildNodes",
+     "memid": 17,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Boolean",
+     "params": [
+      {
+       "name": "hasChild",
+       "type": "Boolean",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 22,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        11,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "ownerDocument",
+     "memid": 18,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "IXMLDOMDocument",
+     "params": [
+      {
+       "name": "DOMDocument",
+       "type": "IXMLDOMDocument",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 23,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        2,
+        "IXMLDOMDocument",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "cloneNode",
+     "memid": 19,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMNode",
+     "params": [
+      {
+       "name": "deep",
+       "type": "Boolean",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "cloneRoot",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 24,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        11,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMNode",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "nodeTypeString",
+     "memid": 21,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "nodeType",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 25,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "text",
+     "memid": 24,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "text",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 26,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "text",
+     "memid": 24,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 27,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "specified",
+     "memid": 22,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Boolean",
+     "params": [
+      {
+       "name": "isSpecified",
+       "type": "Boolean",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 28,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        11,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "definition",
+     "memid": 23,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "IXMLDOMNode",
+     "params": [
+      {
+       "name": "definitionNode",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 29,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        2,
+        "IXMLDOMNode",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "nodeTypedValue",
+     "memid": 25,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "typedValue",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 30,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        12,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "nodeTypedValue",
+     "memid": 25,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 31,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        12,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "dataType",
+     "memid": 26,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "dataTypeName",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 32,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        12,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "dataType",
+     "memid": 26,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 33,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "xml",
+     "memid": 27,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "xmlString",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 34,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "transformNode",
+     "memid": 28,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "String",
+     "params": [
+      {
+       "name": "styleSheet",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "xmlString",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 35,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        1,
+        "IXMLDOMNode",
+        1
+       ],
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "selectNodes",
+     "memid": 29,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMNodeList",
+     "params": [
+      {
+       "name": "queryString",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "resultList",
+       "type": "IXMLDOMNodeList",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 36,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMNodeList",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "selectSingleNode",
+     "memid": 30,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMNode",
+     "params": [
+      {
+       "name": "queryString",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "resultNode",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 37,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMNode",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "parsed",
+     "memid": 31,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Boolean",
+     "params": [
+      {
+       "name": "isParsed",
+       "type": "Boolean",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 38,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        11,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "namespaceURI",
+     "memid": 32,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "namespaceURI",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 39,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "prefix",
+     "memid": 33,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "prefixString",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 40,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "baseName",
+     "memid": 34,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "nameString",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 41,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "transformNodeToObject",
+     "memid": 35,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "styleSheet",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "outputObject",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 42,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        1,
+        "IXMLDOMNode",
+        1
+       ],
+       [
+        12,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tagDOMNodeType",
+   "kind": "enum",
+   "guid": null,
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "NODE_INVALID",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "NODE_ELEMENT",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "NODE_ATTRIBUTE",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "NODE_TEXT",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    },
+    {
+     "name": "NODE_CDATA_SECTION",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 4
+    },
+    {
+     "name": "NODE_ENTITY_REFERENCE",
+     "memid": 1073741829,
+     "kind": "const",
+     "type": "Long",
+     "value": 5
+    },
+    {
+     "name": "NODE_ENTITY",
+     "memid": 1073741830,
+     "kind": "const",
+     "type": "Long",
+     "value": 6
+    },
+    {
+     "name": "NODE_PROCESSING_INSTRUCTION",
+     "memid": 1073741831,
+     "kind": "const",
+     "type": "Long",
+     "value": 7
+    },
+    {
+     "name": "NODE_COMMENT",
+     "memid": 1073741832,
+     "kind": "const",
+     "type": "Long",
+     "value": 8
+    },
+    {
+     "name": "NODE_DOCUMENT",
+     "memid": 1073741833,
+     "kind": "const",
+     "type": "Long",
+     "value": 9
+    },
+    {
+     "name": "NODE_DOCUMENT_TYPE",
+     "memid": 1073741834,
+     "kind": "const",
+     "type": "Long",
+     "value": 10
+    },
+    {
+     "name": "NODE_DOCUMENT_FRAGMENT",
+     "memid": 1073741835,
+     "kind": "const",
+     "type": "Long",
+     "value": 11
+    },
+    {
+     "name": "NODE_NOTATION",
+     "memid": 1073741836,
+     "kind": "const",
+     "type": "Long",
+     "value": 12
+    }
+   ]
+  },
+  {
+   "name": "IXMLDOMNodeList",
+   "kind": "dispatch",
+   "guid": "{2933BF82-7B36-11D2-B20E-00C04F983E60}",
+   "flags": [
+    "dual",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "item",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "IXMLDOMNode",
+     "params": [
+      {
+       "name": "index",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "listItem",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 7,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMNode",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "length",
+     "memid": 74,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "listLength",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 8,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "nextNode",
+     "memid": 76,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMNode",
+     "params": [
+      {
+       "name": "nextItem",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 9,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        2,
+        "IXMLDOMNode",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "reset",
+     "memid": 77,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [],
+     "sig": {
+      "slot": 10,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": []
+     }
+    },
+    {
+     "name": "_newEnum",
+     "memid": -4,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IUnknown",
+     "params": [
+      {
+       "name": "ppUnk",
+       "type": "IUnknown",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 11,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        13,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "IXMLDOMNamedNodeMap",
+   "kind": "dispatch",
+   "guid": "{2933BF83-7B36-11D2-B20E-00C04F983E60}",
+   "flags": [
+    "dual",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "getNamedItem",
+     "memid": 83,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMNode",
+     "params": [
+      {
+       "name": "name",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "namedItem",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 7,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMNode",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "setNamedItem",
+     "memid": 84,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMNode",
+     "params": [
+      {
+       "name": "newItem",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "namedItem",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 8,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        1,
+        "IXMLDOMNode",
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMNode",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "removeNamedItem",
+     "memid": 85,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMNode",
+     "params": [
+      {
+       "name": "name",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "namedItem",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 9,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMNode",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "item",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "IXMLDOMNode",
+     "params": [
+      {
+       "name": "index",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "listItem",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 10,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMNode",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "length",
+     "memid": 74,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "listLength",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 11,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "getQualifiedItem",
+     "memid": 87,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMNode",
+     "params": [
+      {
+       "name": "baseName",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "namespaceURI",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "qualifiedItem",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 12,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMNode",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "removeQualifiedItem",
+     "memid": 88,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMNode",
+     "params": [
+      {
+       "name": "baseName",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "namespaceURI",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "qualifiedItem",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 13,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMNode",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "nextNode",
+     "memid": 89,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMNode",
+     "params": [
+      {
+       "name": "nextItem",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 14,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        2,
+        "IXMLDOMNode",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "reset",
+     "memid": 90,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [],
+     "sig": {
+      "slot": 15,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": []
+     }
+    },
+    {
+     "name": "_newEnum",
+     "memid": -4,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IUnknown",
+     "params": [
+      {
+       "name": "ppUnk",
+       "type": "IUnknown",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 16,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        13,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "IXMLDOMDocument",
+   "kind": "dispatch",
+   "guid": "{2933BF81-7B36-11D2-B20E-00C04F983E60}",
+   "flags": [
+    "dual",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IXMLDOMNode",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "doctype",
+     "memid": 38,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "IXMLDOMDocumentType",
+     "params": [
+      {
+       "name": "documentType",
+       "type": "IXMLDOMDocumentType",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 43,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        2,
+        "IXMLDOMDocumentType",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "implementation",
+     "memid": 39,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "IXMLDOMImplementation",
+     "params": [
+      {
+       "name": "impl",
+       "type": "IXMLDOMImplementation",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 44,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        2,
+        "IXMLDOMImplementation",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "documentElement",
+     "memid": 40,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "IXMLDOMElement",
+     "params": [
+      {
+       "name": "DOMElement",
+       "type": "IXMLDOMElement",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 45,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        2,
+        "IXMLDOMElement",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "documentElement",
+     "memid": 40,
+     "kind": "func",
+     "invoke": "set",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "IXMLDOMElement",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 46,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        1,
+        "IXMLDOMElement",
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "createElement",
+     "memid": 41,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMElement",
+     "params": [
+      {
+       "name": "tagName",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "element",
+       "type": "IXMLDOMElement",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 47,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMElement",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "createDocumentFragment",
+     "memid": 42,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMDocumentFragment",
+     "params": [
+      {
+       "name": "docFrag",
+       "type": "IXMLDOMDocumentFragment",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 48,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        2,
+        "IXMLDOMDocumentFragment",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "createTextNode",
+     "memid": 43,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMText",
+     "params": [
+      {
+       "name": "data",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "text",
+       "type": "IXMLDOMText",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 49,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMText",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "createComment",
+     "memid": 44,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMComment",
+     "params": [
+      {
+       "name": "data",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "comment",
+       "type": "IXMLDOMComment",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 50,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMComment",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "createCDATASection",
+     "memid": 45,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMCDATASection",
+     "params": [
+      {
+       "name": "data",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "cdata",
+       "type": "IXMLDOMCDATASection",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 51,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMCDATASection",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "createProcessingInstruction",
+     "memid": 46,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMProcessingInstruction",
+     "params": [
+      {
+       "name": "target",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "data",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "pi",
+       "type": "IXMLDOMProcessingInstruction",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 52,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMProcessingInstruction",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "createAttribute",
+     "memid": 47,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMAttribute",
+     "params": [
+      {
+       "name": "name",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "attribute",
+       "type": "IXMLDOMAttribute",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 53,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMAttribute",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "createEntityReference",
+     "memid": 49,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMEntityReference",
+     "params": [
+      {
+       "name": "name",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "entityRef",
+       "type": "IXMLDOMEntityReference",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 54,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMEntityReference",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "getElementsByTagName",
+     "memid": 50,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMNodeList",
+     "params": [
+      {
+       "name": "tagName",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "resultList",
+       "type": "IXMLDOMNodeList",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 55,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMNodeList",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "createNode",
+     "memid": 54,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMNode",
+     "params": [
+      {
+       "name": "type",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "name",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "namespaceURI",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "node",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 56,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        12,
+        0,
+        null,
+        1
+       ],
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMNode",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "nodeFromID",
+     "memid": 56,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMNode",
+     "params": [
+      {
+       "name": "idString",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "node",
+       "type": "IXMLDOMNode",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 57,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMNode",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "load",
+     "memid": 58,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Boolean",
+     "params": [
+      {
+       "name": "xmlSource",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "isSuccessful",
+       "type": "Boolean",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 58,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        12,
+        0,
+        null,
+        1
+       ],
+       [
+        11,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "readyState",
+     "memid": -525,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "value",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 59,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "parseError",
+     "memid": 59,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "IXMLDOMParseError",
+     "params": [
+      {
+       "name": "errorObj",
+       "type": "IXMLDOMParseError",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 60,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        2,
+        "IXMLDOMParseError",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "url",
+     "memid": 60,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "urlString",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 61,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "async",
+     "memid": 61,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Boolean",
+     "params": [
+      {
+       "name": "isAsync",
+       "type": "Boolean",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 62,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        11,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "async",
+     "memid": 61,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Boolean",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 63,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        11,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "abort",
+     "memid": 62,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [],
+     "sig": {
+      "slot": 64,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": []
+     }
+    },
+    {
+     "name": "loadXML",
+     "memid": 63,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Boolean",
+     "params": [
+      {
+       "name": "bstrXML",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "isSuccessful",
+       "type": "Boolean",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 65,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        11,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "save",
+     "memid": 64,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "destination",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 66,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        12,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "validateOnParse",
+     "memid": 65,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Boolean",
+     "params": [
+      {
+       "name": "isValidating",
+       "type": "Boolean",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 67,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        11,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "validateOnParse",
+     "memid": 65,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Boolean",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 68,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        11,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "resolveExternals",
+     "memid": 66,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Boolean",
+     "params": [
+      {
+       "name": "isResolving",
+       "type": "Boolean",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 69,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        11,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "resolveExternals",
+     "memid": 66,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Boolean",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 70,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        11,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "preserveWhiteSpace",
+     "memid": 67,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Boolean",
+     "params": [
+      {
+       "name": "isPreserving",
+       "type": "Boolean",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 71,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        11,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "preserveWhiteSpace",
+     "memid": 67,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Boolean",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 72,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        11,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "onreadystatechange",
+     "memid": 68,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 73,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        12,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "ondataavailable",
+     "memid": 69,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 74,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        12,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "ontransformnode",
+     "memid": 70,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 75,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        12,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "IXMLDOMDocumentType",
+   "kind": "dispatch",
+   "guid": "{2933BF8B-7B36-11D2-B20E-00C04F983E60}",
+   "flags": [
+    "dual",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IXMLDOMNode",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "name",
+     "memid": 131,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "rootName",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 43,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "entities",
+     "memid": 132,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "IXMLDOMNamedNodeMap",
+     "params": [
+      {
+       "name": "entityMap",
+       "type": "IXMLDOMNamedNodeMap",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 44,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        2,
+        "IXMLDOMNamedNodeMap",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "notations",
+     "memid": 133,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "IXMLDOMNamedNodeMap",
+     "params": [
+      {
+       "name": "notationMap",
+       "type": "IXMLDOMNamedNodeMap",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 45,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        2,
+        "IXMLDOMNamedNodeMap",
+        10
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "IXMLDOMElement",
+   "kind": "dispatch",
+   "guid": "{2933BF86-7B36-11D2-B20E-00C04F983E60}",
+   "flags": [
+    "dual",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IXMLDOMNode",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "tagName",
+     "memid": 97,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "tagName",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 43,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "getAttribute",
+     "memid": 99,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "name",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "value",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 44,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        12,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "setAttribute",
+     "memid": 100,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "name",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "value",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 45,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        12,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "removeAttribute",
+     "memid": 101,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "name",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 46,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "getAttributeNode",
+     "memid": 102,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMAttribute",
+     "params": [
+      {
+       "name": "name",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "attributeNode",
+       "type": "IXMLDOMAttribute",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 47,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMAttribute",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "setAttributeNode",
+     "memid": 103,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMAttribute",
+     "params": [
+      {
+       "name": "DOMAttribute",
+       "type": "IXMLDOMAttribute",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "attributeNode",
+       "type": "IXMLDOMAttribute",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 48,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        1,
+        "IXMLDOMAttribute",
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMAttribute",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "removeAttributeNode",
+     "memid": 104,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMAttribute",
+     "params": [
+      {
+       "name": "DOMAttribute",
+       "type": "IXMLDOMAttribute",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "attributeNode",
+       "type": "IXMLDOMAttribute",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 49,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        1,
+        "IXMLDOMAttribute",
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMAttribute",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "getElementsByTagName",
+     "memid": 105,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMNodeList",
+     "params": [
+      {
+       "name": "tagName",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "resultList",
+       "type": "IXMLDOMNodeList",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 50,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMNodeList",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "normalize",
+     "memid": 106,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [],
+     "sig": {
+      "slot": 51,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "IXMLDOMAttribute",
+   "kind": "dispatch",
+   "guid": "{2933BF85-7B36-11D2-B20E-00C04F983E60}",
+   "flags": [
+    "dual",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IXMLDOMNode",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "name",
+     "memid": 118,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "attributeName",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 43,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "value",
+     "memid": 120,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "attributeValue",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 44,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        12,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "value",
+     "memid": 120,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 45,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        12,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "IXMLDOMDocumentFragment",
+   "kind": "dispatch",
+   "guid": "{3EFAA413-272F-11D2-836F-0000F87A7782}",
+   "flags": [
+    "dual",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IXMLDOMNode",
+     "default": false,
+     "source": false
+    }
+   ]
+  },
+  {
+   "name": "IXMLDOMCharacterData",
+   "kind": "dispatch",
+   "guid": "{2933BF84-7B36-11D2-B20E-00C04F983E60}",
+   "flags": [
+    "dual",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IXMLDOMNode",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "data",
+     "memid": 109,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "data",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 43,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "data",
+     "memid": 109,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 44,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "length",
+     "memid": 110,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "dataLength",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 45,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "substringData",
+     "memid": 111,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "String",
+     "params": [
+      {
+       "name": "offset",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "count",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "data",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 46,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "appendData",
+     "memid": 112,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "data",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 47,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "insertData",
+     "memid": 113,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "offset",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "data",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 48,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "deleteData",
+     "memid": 114,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "offset",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "count",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 49,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "replaceData",
+     "memid": 115,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "offset",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "count",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "data",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 50,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "IXMLDOMText",
+   "kind": "dispatch",
+   "guid": "{2933BF87-7B36-11D2-B20E-00C04F983E60}",
+   "flags": [
+    "dual",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IXMLDOMCharacterData",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "splitText",
+     "memid": 123,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLDOMText",
+     "params": [
+      {
+       "name": "offset",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "rightHandTextNode",
+       "type": "IXMLDOMText",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 51,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        2,
+        "IXMLDOMText",
+        10
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "IXMLDOMComment",
+   "kind": "dispatch",
+   "guid": "{2933BF88-7B36-11D2-B20E-00C04F983E60}",
+   "flags": [
+    "dual",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IXMLDOMCharacterData",
+     "default": false,
+     "source": false
+    }
+   ]
+  },
+  {
+   "name": "IXMLDOMCDATASection",
+   "kind": "dispatch",
+   "guid": "{2933BF8A-7B36-11D2-B20E-00C04F983E60}",
+   "flags": [
+    "dual",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IXMLDOMText",
+     "default": false,
+     "source": false
+    }
+   ]
+  },
+  {
+   "name": "IXMLDOMProcessingInstruction",
+   "kind": "dispatch",
+   "guid": "{2933BF89-7B36-11D2-B20E-00C04F983E60}",
+   "flags": [
+    "dual",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IXMLDOMNode",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "target",
+     "memid": 127,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "name",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 43,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "data",
+     "memid": 128,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "value",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 44,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "data",
+     "memid": 128,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 45,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "IXMLDOMEntityReference",
+   "kind": "dispatch",
+   "guid": "{2933BF8E-7B36-11D2-B20E-00C04F983E60}",
+   "flags": [
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IXMLDOMNode",
+     "default": false,
+     "source": false
+    }
+   ]
+  },
+  {
+   "name": "IXMLDOMParseError",
+   "kind": "dispatch",
+   "guid": "{3EFAA426-272F-11D2-836F-0000F87A7782}",
+   "flags": [
+    "dual",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "errorCode",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "errCode",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 7,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "url",
+     "memid": 178,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 8,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "reason",
+     "memid": 179,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 9,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "srcText",
+     "memid": 180,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 10,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "line",
+     "memid": 181,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "lineNo",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 11,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "linepos",
+     "memid": 182,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "linepos",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 12,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "filepos",
+     "memid": 183,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "filepos",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 13,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "IXMLDOMNotation",
+   "kind": "dispatch",
+   "guid": "{2933BF8C-7B36-11D2-B20E-00C04F983E60}",
+   "flags": [
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IXMLDOMNode",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "publicId",
+     "memid": 136,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "publicId",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 43,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        12,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "systemId",
+     "memid": 137,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "systemId",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 44,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        12,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "IXMLDOMEntity",
+   "kind": "dispatch",
+   "guid": "{2933BF8D-7B36-11D2-B20E-00C04F983E60}",
+   "flags": [
+    "dual",
+    "nonextensible",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IXMLDOMNode",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "publicId",
+     "memid": 140,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "publicId",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 43,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        12,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "systemId",
+     "memid": 141,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "systemId",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 44,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        12,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "notationName",
+     "memid": 142,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "name",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 45,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "XMLDOMDocumentEvents",
+   "kind": "dispatch",
+   "guid": "{3EFAA427-272F-11D2-836F-0000F87A7782}",
+   "flags": [
+    "hidden",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "ondataavailable",
+     "memid": 197,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": []
+    },
+    {
+     "name": "onreadystatechange",
+     "memid": -609,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": []
+    }
+   ]
+  },
+  {
+   "name": "DOMDocument",
+   "kind": "coclass",
+   "guid": "{2933BF90-7B36-11D2-B20E-00C04F983E60}",
+   "flags": [
+    "cancreate"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IXMLDOMDocument",
+     "default": true,
+     "source": false
+    },
+    {
+     "name": "XMLDOMDocumentEvents",
+     "default": true,
+     "source": true
+    }
+   ]
+  },
+  {
+   "name": "DOMFreeThreadedDocument",
+   "kind": "coclass",
+   "guid": "{2933BF91-7B36-11D2-B20E-00C04F983E60}",
+   "flags": [
+    "cancreate"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IXMLDOMDocument",
+     "default": true,
+     "source": false
+    },
+    {
+     "name": "XMLDOMDocumentEvents",
+     "default": true,
+     "source": true
+    }
+   ]
+  },
+  {
+   "name": "IXMLHttpRequest",
+   "kind": "dispatch",
+   "guid": "{ED8C108D-4349-11D2-91A4-00C04F7969E8}",
+   "flags": [
+    "dual",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "open",
+     "memid": 1,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "bstrMethod",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "bstrUrl",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "varAsync",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional"
+       ]
+      },
+      {
+       "name": "varUser",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional"
+       ]
+      },
+      {
+       "name": "varPassword",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional"
+       ]
+      }
+     ],
+     "optcount": 3,
+     "sig": {
+      "slot": 7,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        12,
+        0,
+        null,
+        17
+       ],
+       [
+        12,
+        0,
+        null,
+        17
+       ],
+       [
+        12,
+        0,
+        null,
+        17
+       ]
+      ]
+     }
+    },
+    {
+     "name": "setRequestHeader",
+     "memid": 2,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "bstrHeader",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "bstrValue",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 8,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "getResponseHeader",
+     "memid": 3,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "String",
+     "params": [
+      {
+       "name": "bstrHeader",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "pbstrValue",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 9,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "getAllResponseHeaders",
+     "memid": 4,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pbstrHeaders",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 10,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "send",
+     "memid": 5,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "varBody",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional"
+       ]
+      }
+     ],
+     "optcount": 1,
+     "sig": {
+      "slot": 11,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        12,
+        0,
+        null,
+        17
+       ]
+      ]
+     }
+    },
+    {
+     "name": "abort",
+     "memid": 6,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [],
+     "sig": {
+      "slot": 12,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": []
+     }
+    },
+    {
+     "name": "status",
+     "memid": 7,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "plStatus",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 13,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "statusText",
+     "memid": 8,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "bstrStatus",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 14,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "responseXML",
+     "memid": 9,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Object",
+     "params": [
+      {
+       "name": "ppBody",
+       "type": "Object",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 15,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        9,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "responseText",
+     "memid": 10,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pbstrBody",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 16,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "responseBody",
+     "memid": 11,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "pvarBody",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 17,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        12,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "responseStream",
+     "memid": 12,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "pvarBody",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 18,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        12,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "readyState",
+     "memid": 13,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "plState",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 19,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "onreadystatechange",
+     "memid": 14,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Object",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 20,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        9,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "XMLHTTPRequest",
+   "kind": "coclass",
+   "guid": "{ED8C108E-4349-11D2-91A4-00C04F7969E8}",
+   "flags": [
+    "cancreate"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IXMLHttpRequest",
+     "default": true,
+     "source": false
+    }
+   ]
+  },
+  {
+   "name": "IXMLDSOControl",
+   "kind": "dispatch",
+   "guid": "{310AFA62-0575-11D2-9CA9-0060B0EC3D39}",
+   "flags": [
+    "dual",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "XMLDocument",
+     "memid": 65537,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "IXMLDOMDocument",
+     "params": [
+      {
+       "name": "ppDoc",
+       "type": "IXMLDOMDocument",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 7,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        2,
+        "IXMLDOMDocument",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "XMLDocument",
+     "memid": 65537,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "IXMLDOMDocument",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 8,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        1,
+        "IXMLDOMDocument",
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "JavaDSOCompatible",
+     "memid": 65538,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "fJavaDSOCompatible",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 9,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "JavaDSOCompatible",
+     "memid": 65538,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 10,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "readyState",
+     "memid": -525,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "state",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 11,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "XMLDSOControl",
+   "kind": "coclass",
+   "guid": "{550DDA30-0541-11D2-9CA9-0060B0EC3D39}",
+   "flags": [
+    "cancreate"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IXMLDSOControl",
+     "default": true,
+     "source": false
+    }
+   ]
+  },
+  {
+   "name": "IXMLElementCollection",
+   "kind": "dispatch",
+   "guid": "{65725580-9B5D-11D0-9BFE-00C04FC99C8E}",
+   "flags": [
+    "dual",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "length",
+     "memid": 65537,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 7,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "length",
+     "memid": 65537,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "p",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 8,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "_newEnum",
+     "memid": -4,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "IUnknown",
+     "params": [
+      {
+       "name": "ppUnk",
+       "type": "IUnknown",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 9,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        13,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "item",
+     "memid": 65539,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Object",
+     "params": [
+      {
+       "name": "var1",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional"
+       ]
+      },
+      {
+       "name": "var2",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional"
+       ]
+      },
+      {
+       "name": "ppDisp",
+       "type": "Object",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "optcount": 2,
+     "sig": {
+      "slot": 10,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        12,
+        0,
+        null,
+        17
+       ],
+       [
+        12,
+        0,
+        null,
+        17
+       ],
+       [
+        9,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "IXMLElement",
+   "kind": "interface",
+   "guid": "{3F7F31AC-E15F-11D0-9C25-00C04FC99C8E}",
+   "flags": [
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "tagName",
+     "memid": 65737,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 56,
+     "sig": {
+      "slot": 7,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "tagName",
+     "memid": 65737,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 64,
+     "sig": {
+      "slot": 8,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "parent",
+     "memid": 65738,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "IXMLElement",
+     "params": [
+      {
+       "name": "parent",
+       "type": "IXMLElement",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 72,
+     "sig": {
+      "slot": 9,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        2,
+        "IXMLElement",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "setAttribute",
+     "memid": 65739,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "strPropertyName",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "PropertyValue",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 80,
+     "sig": {
+      "slot": 10,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        12,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "getAttribute",
+     "memid": 65740,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "strPropertyName",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "PropertyValue",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 88,
+     "sig": {
+      "slot": 11,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        12,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "removeAttribute",
+     "memid": 65741,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "strPropertyName",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 96,
+     "sig": {
+      "slot": 12,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "children",
+     "memid": 65742,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "IXMLElementCollection",
+     "params": [
+      {
+       "name": "p",
+       "type": "IXMLElementCollection",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 104,
+     "sig": {
+      "slot": 13,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        2,
+        "IXMLElementCollection",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "type",
+     "memid": 65743,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "p",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 112,
+     "sig": {
+      "slot": 14,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "text",
+     "memid": 65744,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 120,
+     "sig": {
+      "slot": 15,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "text",
+     "memid": 65744,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 128,
+     "sig": {
+      "slot": 16,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "addChild",
+     "memid": 65745,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "pChildElem",
+       "type": "IXMLElement",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "lIndex",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "lreserved",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 136,
+     "sig": {
+      "slot": 17,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        1,
+        "IXMLElement",
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "removeChild",
+     "memid": 65746,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "pChildElem",
+       "type": "IXMLElement",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 144,
+     "sig": {
+      "slot": 18,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        1,
+        "IXMLElement",
+        1
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "IXMLDocument",
+   "kind": "interface",
+   "guid": "{F52E2B61-18A1-11D1-B105-00805F49916B}",
+   "flags": [
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "root",
+     "memid": 65637,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "IXMLElement",
+     "params": [
+      {
+       "name": "p",
+       "type": "IXMLElement",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 56,
+     "sig": {
+      "slot": 7,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        2,
+        "IXMLElement",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "fileSize",
+     "memid": 65638,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 64,
+     "sig": {
+      "slot": 8,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "fileModifiedDate",
+     "memid": 65639,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 72,
+     "sig": {
+      "slot": 9,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "fileUpdatedDate",
+     "memid": 65640,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 80,
+     "sig": {
+      "slot": 10,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "url",
+     "memid": 65641,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 88,
+     "sig": {
+      "slot": 11,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "url",
+     "memid": 65641,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 96,
+     "sig": {
+      "slot": 12,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "mimeType",
+     "memid": 65642,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 104,
+     "sig": {
+      "slot": 13,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "readyState",
+     "memid": 65643,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "p",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 112,
+     "sig": {
+      "slot": 14,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "charset",
+     "memid": 65645,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 120,
+     "sig": {
+      "slot": 15,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "charset",
+     "memid": 65645,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 128,
+     "sig": {
+      "slot": 16,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "version",
+     "memid": 65646,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 136,
+     "sig": {
+      "slot": 17,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "doctype",
+     "memid": 65647,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 144,
+     "sig": {
+      "slot": 18,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "dtdURl",
+     "memid": 65648,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 152,
+     "sig": {
+      "slot": 19,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "createElement",
+     "memid": 65644,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLElement",
+     "params": [
+      {
+       "name": "vType",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "var1",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional"
+       ]
+      },
+      {
+       "name": "ppElem",
+       "type": "IXMLElement",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "optcount": 1,
+     "vtoffset": 160,
+     "sig": {
+      "slot": 20,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        12,
+        0,
+        null,
+        1
+       ],
+       [
+        12,
+        0,
+        null,
+        17
+       ],
+       [
+        29,
+        2,
+        "IXMLElement",
+        10
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "IXMLElement2",
+   "kind": "interface",
+   "guid": "{2B8DE2FF-8D2D-11D1-B2FC-00C04FD915A9}",
+   "flags": [
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "tagName",
+     "memid": 65737,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 56,
+     "sig": {
+      "slot": 7,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "tagName",
+     "memid": 65737,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 64,
+     "sig": {
+      "slot": 8,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "parent",
+     "memid": 65738,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "IXMLElement2",
+     "params": [
+      {
+       "name": "ppParent",
+       "type": "IXMLElement2",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 72,
+     "sig": {
+      "slot": 9,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        2,
+        "IXMLElement2",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "setAttribute",
+     "memid": 65739,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "strPropertyName",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "PropertyValue",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 80,
+     "sig": {
+      "slot": 10,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        12,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "getAttribute",
+     "memid": 65740,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "strPropertyName",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "PropertyValue",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 88,
+     "sig": {
+      "slot": 11,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        12,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "removeAttribute",
+     "memid": 65741,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "strPropertyName",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 96,
+     "sig": {
+      "slot": 12,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "children",
+     "memid": 65742,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "IXMLElementCollection",
+     "params": [
+      {
+       "name": "pp",
+       "type": "IXMLElementCollection",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 104,
+     "sig": {
+      "slot": 13,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        2,
+        "IXMLElementCollection",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "type",
+     "memid": 65743,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "plType",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 112,
+     "sig": {
+      "slot": 14,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "text",
+     "memid": 65744,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 120,
+     "sig": {
+      "slot": 15,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "text",
+     "memid": 65744,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 128,
+     "sig": {
+      "slot": 16,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "addChild",
+     "memid": 65745,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "pChildElem",
+       "type": "IXMLElement2",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "lIndex",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "lreserved",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 136,
+     "sig": {
+      "slot": 17,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        1,
+        "IXMLElement2",
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "removeChild",
+     "memid": 65746,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "pChildElem",
+       "type": "IXMLElement2",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 144,
+     "sig": {
+      "slot": 18,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        1,
+        "IXMLElement2",
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "attributes",
+     "memid": 65747,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "IXMLElementCollection",
+     "params": [
+      {
+       "name": "pp",
+       "type": "IXMLElementCollection",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 152,
+     "sig": {
+      "slot": 19,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        2,
+        "IXMLElementCollection",
+        10
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "IXMLDocument2",
+   "kind": "interface",
+   "guid": "{2B8DE2FE-8D2D-11D1-B2FC-00C04FD915A9}",
+   "flags": [
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "root",
+     "memid": 65637,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "IXMLElement2",
+     "params": [
+      {
+       "name": "p",
+       "type": "IXMLElement2",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 56,
+     "sig": {
+      "slot": 7,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        2,
+        "IXMLElement2",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "fileSize",
+     "memid": 65638,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 64,
+     "sig": {
+      "slot": 8,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "fileModifiedDate",
+     "memid": 65639,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 72,
+     "sig": {
+      "slot": 9,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "fileUpdatedDate",
+     "memid": 65640,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 80,
+     "sig": {
+      "slot": 10,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "url",
+     "memid": 65641,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 88,
+     "sig": {
+      "slot": 11,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "url",
+     "memid": 65641,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 96,
+     "sig": {
+      "slot": 12,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "mimeType",
+     "memid": 65642,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 104,
+     "sig": {
+      "slot": 13,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "readyState",
+     "memid": 65643,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "pl",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 112,
+     "sig": {
+      "slot": 14,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "charset",
+     "memid": 65645,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 120,
+     "sig": {
+      "slot": 15,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "charset",
+     "memid": 65645,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 128,
+     "sig": {
+      "slot": 16,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "version",
+     "memid": 65646,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 136,
+     "sig": {
+      "slot": 17,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "doctype",
+     "memid": 65647,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 144,
+     "sig": {
+      "slot": 18,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "dtdURl",
+     "memid": 65648,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 152,
+     "sig": {
+      "slot": 19,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     },
+     "flags": [
+      "restricted"
+     ]
+    },
+    {
+     "name": "createElement",
+     "memid": 65644,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IXMLElement2",
+     "params": [
+      {
+       "name": "vType",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "var",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional"
+       ]
+      },
+      {
+       "name": "ppElem",
+       "type": "IXMLElement2",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "optcount": 1,
+     "vtoffset": 160,
+     "sig": {
+      "slot": 20,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        12,
+        0,
+        null,
+        1
+       ],
+       [
+        12,
+        0,
+        null,
+        17
+       ],
+       [
+        29,
+        2,
+        "IXMLElement2",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "async",
+     "memid": 65649,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Boolean",
+     "params": [
+      {
+       "name": "pf",
+       "type": "Boolean",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 168,
+     "sig": {
+      "slot": 21,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        11,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "async",
+     "memid": 65649,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Boolean",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 176,
+     "sig": {
+      "slot": 22,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        11,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tagXMLEMEM_TYPE",
+   "kind": "enum",
+   "guid": null,
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "XMLELEMTYPE_ELEMENT",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "XMLELEMTYPE_TEXT",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "XMLELEMTYPE_COMMENT",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "XMLELEMTYPE_DOCUMENT",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    },
+    {
+     "name": "XMLELEMTYPE_DTD",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 4
+    },
+    {
+     "name": "XMLELEMTYPE_PI",
+     "memid": 1073741829,
+     "kind": "const",
+     "type": "Long",
+     "value": 5
+    },
+    {
+     "name": "XMLELEMTYPE_OTHER",
+     "memid": 1073741830,
+     "kind": "const",
+     "type": "Long",
+     "value": 6
+    }
+   ]
+  },
+  {
+   "name": "_xml_error",
+   "kind": "record",
+   "guid": null,
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "_nLine",
+     "memid": 1073741824,
+     "kind": "var",
+     "type": "ULong",
+     "offset": 0
+    },
+    {
+     "name": "_pchBuf",
+     "memid": 1073741825,
+     "kind": "var",
+     "type": "String",
+     "offset": 8
+    },
+    {
+     "name": "_cchBuf",
+     "memid": 1073741826,
+     "kind": "var",
+     "type": "String",
+     "offset": 16
+    },
+    {
+     "name": "_ich",
+     "memid": 1073741827,
+     "kind": "var",
+     "type": "ULong",
+     "offset": 24
+    },
+    {
+     "name": "_pszFound",
+     "memid": 1073741828,
+     "kind": "var",
+     "type": "String",
+     "offset": 32
+    },
+    {
+     "name": "_pszExpected",
+     "memid": 1073741829,
+     "kind": "var",
+     "type": "String",
+     "offset": 40
+    },
+    {
+     "name": "_reserved1",
+     "memid": 1073741830,
+     "kind": "var",
+     "type": "ULong",
+     "offset": 48
+    },
+    {
+     "name": "_reserved2",
+     "memid": 1073741831,
+     "kind": "var",
+     "type": "ULong",
+     "offset": 52
+    }
+   ]
+  },
+  {
+   "name": "IXMLAttribute",
+   "kind": "interface",
+   "guid": "{D4D4A0FC-3B73-11D1-B2B4-00C04FB92596}",
+   "flags": [
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "name",
+     "memid": 65937,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 56,
+     "sig": {
+      "slot": 7,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "value",
+     "memid": 65938,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "p",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 64,
+     "sig": {
+      "slot": 8,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "IXMLError",
+   "kind": "interface",
+   "guid": "{948C5AD3-C58D-11D0-9C0B-00C04FC99C8E}",
+   "flags": [],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole.IUnknown",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "GetErrorInfo",
+     "memid": 1610678272,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "pErrorReturn",
+       "type": "_xml_error",
+       "byref": true,
+       "flags": [
+        "out"
+       ]
+      }
+     ],
+     "vtoffset": 24,
+     "sig": {
+      "slot": 3,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        1,
+        "_xml_error",
+        2
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "IXMLElementNotificationSink",
+   "kind": "interface",
+   "guid": "{D9F1E15A-CCDB-11D0-9C0C-00C04FC99C8E}",
+   "flags": [
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "ChildAdded",
+     "memid": 65837,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "pChildElem",
+       "type": "Object",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 56,
+     "sig": {
+      "slot": 7,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        9,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "XMLDocument",
+   "kind": "coclass",
+   "guid": "{CFC399AF-D876-11D0-9C10-00C04FC99C8E}",
+   "flags": [
+    "cancreate"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IXMLDocument",
+     "default": true,
+     "source": false
+    }
+   ]
+  }
+ ],
+ "lbdoc": 5,
+ "libflags": 0
+}

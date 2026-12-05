@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include <stdio.h>
 
 typedef void (*ncb)(void *, int, int);
 typedef struct { ncb cb; void *ctx; } wnot;
@@ -18,6 +19,7 @@ static LRESULT CALLBACK nproc(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     if (m == MM_MCINOTIFY) {
         int id = (int)l;
+        if (getenv("VBRT_TRACE")) { fprintf(stderr, "mci %lu: notify dev %d code %d\n", (unsigned long)GetTickCount(), id, (int)w); fflush(stderr); }
         if (id > 0 && id < nwn && wn[id].cb) wn[id].cb(wn[id].ctx, id, (int)w);
         return 0;
     }
@@ -43,6 +45,11 @@ int lbmci_send(const char *cmd, char *ret, int retlen, ncb cb, void *ctx, long l
     MCIERROR e = mciSendStringW(w, r, 512, cbw);
     free(w);
     if (ret && retlen > 0) { ret[0] = 0; WideCharToMultiByte(CP_UTF8, 0, r, -1, ret, retlen, 0, 0); ret[retlen - 1] = 0; }
+    if (getenv("VBRT_TRACE")) {
+        char t[1024]; t[0] = 0; WideCharToMultiByte(CP_UTF8, 0, r, -1, t, sizeof t, 0, 0); t[sizeof t - 1] = 0;
+        fprintf(stderr, "mci %lu: %s -> %d '%s'\n", (unsigned long)GetTickCount(), cmd, (int)e, t);
+        fflush(stderr);
+    }
     if (cb && !e) {                             /* the device of the command: its notifications go to cb */
         wchar_t dev[256];
         char a[256]; int k = 0; const char *q = cmd;

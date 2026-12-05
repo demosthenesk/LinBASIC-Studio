@@ -1,0 +1,76 @@
+start Left=0 Top=0
+set Left=100 Top=150
+Width 64 -> W=64 H=128
+G MoveTo speed0 hidden L=400 T=150
+q1 Show id=105 st=2 n=0
+q2 Play Greet id=106 st=2 n=0
+q3 Speak bm id=109 st=2 n=0
+q4 Play Pleased id=110 st=2 n=0
+q5 Play Surprised id=111 st=2 n=0
+q6 MoveTo 0 id=112 st=2 n=0
+q7 Show again id=115 st=2 n=0
+queued at 0,1
+0,1 Move Merlin 100 0 2
+0,1 Move Merlin 100 150 2
+0,1 Size Merlin 64 128
+0,1 Size Merlin 128 128
+0,1 Size Merlin 128 128
+0,1 Move Genie 400 150 2
+0,1 RequestStart q1 id=105 st=4 n=0
+0,1 Show Merlin 4
+0,1 ActivateInput Merlin
+t1 0,6 statuses: 4 2 2 2 2 2 2
+Stop q5 -> id=111 st=2 n=0
+0,6 RequestComplete q5 id=111 st=1 n=-2147213048
+1,1 RequestComplete q1 id=105 st=0 n=0
+1,1 RequestStart q2 id=106 st=4 n=0
+2,2 RequestComplete q2 id=106 st=0 n=0
+2,8 RequestStart q3 id=109 st=4 n=0
+2,8 BalloonShow Merlin
+4,5 RequestComplete q3 id=109 st=0 n=0
+4,5 RequestStart q4 id=110 st=4 n=0
+5,4 RequestComplete q4 id=110 st=0 n=0
+5,4 RequestStart q6 id=112 st=4 n=0
+5,4 Move Merlin 200 150 2
+5,4 BalloonHide Merlin
+5,4 RequestComplete q6 id=112 st=0 n=0
+5,4 RequestStart q7 id=115 st=4 n=0
+5,4 RequestComplete q7 id=115 st=0 n=0
+phase2 5,4
+q8 G Show id=118 st=2 n=0
+q9 G Play Explain id=119 st=2 n=0
+q10 M Wait G id=120 st=2 n=0
+q11 M Play Wave id=121 st=2 n=0
+q12 G Play Read id=122 st=2 n=0
+q13 G Speak id=125 st=2 n=0
+q14 M Interrupt G id=126 st=2 n=0
+q15 M Play Think id=127 st=2 n=0
+q16 G Hide id=130 st=2 n=0
+q17 M Hide fast id=131 st=2 n=0
+q18 M Hide again id=134 st=2 n=0
+5,4 RequestStart q8 id=118 st=4 n=0
+5,4 Show Genie 4
+5,4 DeactivateInput Merlin
+5,4 ActivateInput Genie
+5,4 RequestStart q10 id=120 st=4 n=0
+6,4 RequestComplete q8 id=118 st=0 n=0
+6,4 RequestStart q9 id=119 st=4 n=0
+6,9 RequestComplete q9 id=119 st=0 n=0
+6,9 RequestComplete q10 id=120 st=0 n=0
+6,9 RequestStart q11 id=121 st=4 n=0
+6,9 RequestStart q12 id=122 st=4 n=0
+8,9 RequestComplete q11 id=121 st=0 n=0
+8,9 RequestStart q14 id=126 st=4 n=0
+8,9 RequestComplete q14 id=126 st=0 n=0
+8,9 RequestStart q15 id=127 st=4 n=0
+8,9 RequestComplete q12 id=122 st=3 n=-2147213044
+8,9 RequestStart q13 id=125 st=4 n=0
+10,0 RequestComplete q15 id=127 st=0 n=0
+10,0 RequestStart q17 id=131 st=4 n=0
+10,0 Hide Merlin 3
+10,0 RequestComplete q17 id=131 st=0 n=0
+10,0 RequestStart q18 id=134 st=4 n=0
+10,0 RequestComplete q18 id=134 st=0 n=0
+fin 10,0 statuses: 0 0 0 0 1 0 0 0 0 0 0 3 4 0 0 2 0 0
+M Visible=False L=200 T=150 G Visible=True
+done

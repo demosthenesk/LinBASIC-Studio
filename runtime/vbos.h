@@ -17,6 +17,9 @@ int vbos_stat(const char *path, long long *size, long long *mtime, int *attr);
 int vbos_realdir(const char *path);              /* 1: a folder itself, not a symbolic link or junction to one */
 void vbos_ci_path(char *p);                      /* Linux: the names of p as they are on the disk, without case */
 void vbos_exe_path(char *out, int cap);
+/* n bytes in the encoding enc (an IANA name: windows-1253, iso-8859-7, koi8-r ...) as UTF-8 (malloc, 0 at the end;
+   *outn its length), or 0: an encoding not known */
+char *vbos_enc_utf8(const char *enc, const unsigned char *p, long n, int *outn);
 typedef struct vbos_dir vbos_dir;
 vbos_dir *vbos_opendir(const char *path);
 const char *vbos_readdir(vbos_dir *d, int *is_dir);

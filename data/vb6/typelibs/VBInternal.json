@@ -128,6 +128,7 @@
      "invoke": "func",
      "returns": "HRESULT",
      "params": [],
+     "vtoffset": 12,
      "helpcontext": 914007
     },
     {
@@ -137,6 +138,7 @@
      "invoke": "func",
      "returns": "HRESULT",
      "params": [],
+     "vtoffset": 16,
      "helpcontext": 914008
     }
    ]
@@ -705,6 +707,7 @@
        ]
       }
      ],
+     "vtoffset": 28,
      "helpcontext": 914010
     },
     {
@@ -723,6 +726,7 @@
        ]
       }
      ],
+     "vtoffset": 32,
      "helpcontext": 914010
     }
    ]

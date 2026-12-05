@@ -1,0 +1,11 @@
+pick 32,24 n=1 [boxA face=0 grp=0 pos=32.000,24.000,0.786 frames=2 scene a]
+pick 37,21 n=2 [boxB face=0 grp=0 pos=37.000,21.000,0.737 frames=3 scene a b] [boxA face=0 grp=0 pos=37.000,21.000,0.786 frames=2 scene a]
+pick 20,24 n=1 [boxA face=0 grp=0 pos=20.000,24.000,0.826 frames=2 scene c]
+pick 2,2 n=0
+pick 26,27 n=1 [boxA face=0 grp=0 pos=26.000,27.000,0.786 frames=2 scene a]
+after tick 0.5 x=0.500
+after move 2 x=2.500
+index=10.000 attached=1
+interp 2.5 color=FFBF003F range=12.500
+nearest 2.5 color=FFFF0000 range=10.000
+done

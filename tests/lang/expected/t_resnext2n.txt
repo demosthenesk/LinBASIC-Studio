@@ -1,0 +1,14 @@
+order: limit step start [1] [2] after=3
+bad start: limit step start! [7] [9] after=11
+bad limit: limit! [7] after=7
+bad step: limit step! [7] [7] [7] [7] [7] after=7
+bad limit neg: limit! [-3] [-3] [-3] [-3] [-3] after=-3
+no step, bad limit: n=5 i=0
+variant bad limit: limit! [x] after=x String
+double bad limit: limit! [9] after=9
+select: sel! c1 bodyE err=91
+case list: sel c1 c2! body1 err=91
+case range: sel lo hi! range err=91
+select no else: n=1 err=91
+select else: n=2
+end

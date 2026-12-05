@@ -1,0 +1,5 @@
+Type=Exe
+Module=M; c42_var_named_sub.bas
+Startup="Sub Main"
+Name="c42_var_named_sub"
+ExeName32="c42_var_named_sub.exe"

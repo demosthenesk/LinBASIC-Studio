@@ -1,0 +1,40 @@
+write errors: bytes 0 longs 328 strs 328 var 0
+contents: as VB6's
+-- ours read back
+caption: hello String
+count: 7 Integer
+big: 100000 Long
+flag: True Boolean
+ratio: 1,5 Double
+single: 2,25 Single
+when: 2003-01-02 04:05:06 Date
+money: 12,3456 Currency
+byte: 200 Byte
+font: Arial 12 True True Font
+pic: 106 79 1 Picture
+none: Nothing
+default: 9
+empty: []
+missing: dflt
+bytes back: 0 1 65 66 Byte()
+var: Byte()
+neg: -2
+-- VB6's read
+caption: hello String
+count: 7 Integer
+big: 100000 Long
+flag: True Boolean
+ratio: 1,5 Double
+single: 2,25 Single
+when: 2003-01-02 04:05:06 Date
+money: 12,3456 Currency
+byte: 200 Byte
+font: Arial 12 True True Font
+pic: 106 79 1 Picture
+none: Nothing
+default: 9
+empty: []
+missing: dflt
+bytes back: 0 1 65 66 Byte()
+var: Byte()
+neg: -2

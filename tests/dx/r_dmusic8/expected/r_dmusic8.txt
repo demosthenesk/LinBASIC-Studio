@@ -1,0 +1,27 @@
+loader 0
+seg 0 len 6144
+wav 0 len 1 rep 0
+initaudio 0 False
+again -2005397167 88781151
+default 0 False
+path3d 0
+3dbuffer 0 False
+buffer 0 False
+setpos 0
+pathvol 0
+pathvol+ 5 5
+download 0
+play 0 False
+playing True 0
+after False 0
+seg: 5/0 5/2 5/1
+playwav 0
+wavplaying False 0
+wavstopped True 0
+wav: 5/2 5/0
+stopstate False 0
+stoppath False 0
+stops: 5/4 5/0 5/4 5/0 5/2 5/4 5/1
+name 0 [Z:\VB-TESTS\DEV-20\rd39\t36.mid]
+closedown 0
+end

@@ -1,0 +1,3 @@
+load          False         True          True          False          1 
+set d         False         True          False         True
+set a         True          False         False         True

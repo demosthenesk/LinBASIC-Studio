@@ -1,0 +1,5 @@
+Type=Exe
+Module=M; c38_byval_udt_call.bas
+Startup="Sub Main"
+Name="c38_byval_udt_call"
+ExeName32="c38_byval_udt_call.exe"

@@ -1,0 +1,5 @@
+Type=Exe
+Module=M; c40_decl_after_proc.bas
+Startup="Sub Main"
+Name="c40_decl_after_proc"
+ExeName32="c40_decl_after_proc.exe"

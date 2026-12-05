@@ -86,6 +86,9 @@ extern "C" {
 #include <QTabBar>
 #include <QHBoxLayout>
 #include <QToolTip>
+#include <QStyledItemDelegate>
+#include <QHelpEvent>
+#include <QWheelEvent>
 #include <QStyleOptionSlider>
 #include <QStylePainter>
 #include <QStyleOptionButton>
@@ -203,7 +206,10 @@ static bool system_dark()
     return qt_scheme() == 1;
 #endif
 }
-static int hwnd_of(QWidget *w);
+static int hwnd_of(QWidget *w, bool native = false);
+#ifdef _WIN32
+static void rdc_hook_native(vb_i32 h);         /* realdc.inc: our procedure before Qt's */
+#endif
 #ifndef _WIN32
 /* COM on Linux (comhost.c, 15.6): the host in Wine may send the events of its objects while the program waits in
    its event loop; the pipe is watched (and the host started before the application: when it is made) */
@@ -346,6 +352,8 @@ struct VFont {
     double size = 8.25;
     bool bold = false, italic = false, underline = false, strike = false;
     int weight = 400, charset = 0;
+    bool cs_given = false;                      /* Charset given (Charset = 0 too: VB6 writes it as it is; a font left
+                                                   as it was is DEFAULT_CHARSET in a stream: propstream.inc, f_cs21) */
 };
 /* Windows makes fonts in whole pixels: 10 points -> 13 px -> 9.75 points */
 static double real_size(double pt) { double px = std::floor(pt * 4.0 / 3.0 + 0.5); if (px < 1) px = 1; return px * 0.75; }
@@ -411,7 +419,11 @@ static double un_w(Gfx *g, double px) { return g->pw ? px * g->sw / g->pw : 0; }
 static double un_h(Gfx *g, double px) { return g->ph ? px * g->sh / g->ph : 0; }
 static int ipx(double v) { return (int)std::floor(v + 0.5); }
 static bool painting;                            /* in a Paint event: drawing does not ask for another one */
-static void gfx_update(Gfx *g) { if (g->w && !painting) g->w->update(); }
+static void dib_out(Gfx *g);                    /* a DIB section: what was drawn into its bits (winapi_ext.inc) */
+/* the real hDC of a picture on Windows (realdc.inc) */
+static void rdc_in(Gfx *g); static void rdc_out(Gfx *g); static vb_i32 rdc_hdc(Gfx *g); static Gfx *rdc_gfx(vb_i32 h);
+static void rdc_forget(Gfx *g);
+static void gfx_update(Gfx *g) { dib_out(g); rdc_out(g); if (g->w && !painting) g->w->update(); }
 static void gfx_clear(Gfx *g)
 {
     g->img.fill(qcolor(g->back));
@@ -640,11 +652,15 @@ public:
     std::function<void(int, int)> on_resize;
     std::function<void()> on_paint;             /* the Paint event (AutoRedraw = False) */
     bool transparent = false;                   /* a user control with BackStyle = 0: the form shows through */
+    bool native_paint = false;                  /* Windows: a DLL draws into the form's window (Direct2D's HWND render
+                                                   target, Direct3D): Qt paints nothing there (realdc.inc) */
     Canvas(Gfx *gfx, QWidget *parent) : QFrame(parent), g(gfx) { g->w = this; setAttribute(Qt::WA_OpaquePaintEvent); }
     void set_transparent() { transparent = true; setAttribute(Qt::WA_OpaquePaintEvent, false); setAutoFillBackground(false); }
 protected:
     void paintEvent(QPaintEvent *) override
     {
+        rdc_in(g);                              /* (what a DLL drew into its real hDC on Windows) */
+        if (native_paint) return;               /* (the Paint event after Qt's WM_PAINT: rdc_wndproc) */
         if (on_paint && !g->autoredraw && !painting) { painting = true; on_paint(); painting = false; }
         QPainter p(this);
         QRect cr = contentsRect();
@@ -652,7 +668,17 @@ protected:
             p.fillRect(cr, qcolor(g->back));
             p.drawImage(cr.topLeft(), g->img, QRect(0, 0, cr.width(), cr.height()));
         }
-        drawFrame(&p);
+        if (frameShape() == QFrame::Panel && frameShadow() == QFrame::Sunken && lineWidth() == 2) {
+            /* the sunken edge of Windows (EDGE_SUNKEN): outside shadow / highlight, inside dark shadow / light
+               (VB6 oracle DEV-18/dx1: a PictureBox) */
+            int w = width(), h = height();
+            auto edge = [&](int i, long tl, long br) {
+                p.setPen(qcolor(tl)); p.drawLine(i, i, w - 2 - i, i); p.drawLine(i, i, i, h - 2 - i);
+                p.setPen(qcolor(br)); p.drawLine(i, h - 1 - i, w - 1 - i, h - 1 - i); p.drawLine(w - 1 - i, i, w - 1 - i, h - 1 - i);
+            };
+            edge(0, 0x80000010, 0x80000014);
+            edge(1, 0x80000015, 0x80000016);
+        } else drawFrame(&p);
     }
     void resizeEvent(QResizeEvent *e) override
     {
@@ -804,6 +830,17 @@ struct FormState {
     /* a user control: the control of the form that has it (its Extender) */
     Ctl *host = nullptr;
     std::map<std::string, vbvar> extra;         /* UserControl properties kept as they are set (MaskPicture ...) */
+    /* a user control of an .ocx made by LinBASIC (ocxhost.inc, Phase 21.7): its container is a program of COM */
+    void *ocx = nullptr;                        /* its site (ocxsrv.c) */
+    const vbf_ocx_cb *ocx_cb = nullptr;
+    bool ocx_loading = false, ocx_sized = false, ocx_ready = false, ocx_shown = false;
+    bool ocx_windowless = false;                /* activated without a window (IOleInPlaceSiteWindowless) */
+    bool ocx_down = false;                      /* windowless: a button went down on it (its Click at the button up) */
+    /* a property page of an .ocx (ppghost.inc, vbf_formdef.mdi == 3): its site (ocxsrv.c), Changed, SelectedControls */
+    void *ppg = nullptr;
+    const vbf_ppg_cb *ppg_cb = nullptr;
+    bool ppg_changed = false;
+    std::vector<vbvar> ppg_sel;
 };
 
 static std::vector<vbobj> loaded_forms;          /* the Forms collection (holds a reference each) */
@@ -821,6 +858,9 @@ static QWidget *uctl_make(Ctl *c, QWidget *parent);
 static void uctl_after(Ctl *c);
 static vbvar uctl_member(Ctl *c, const std::string &n, vb_i32 kind, bool set, vbvar val, vb_i32 argc, vbvar *argv, int *found);
 static vbvar uctl_self_member(vbobj o, const std::string &n, bool set, vbvar val, vb_i32 argc, vbvar *argv, int *found);
+struct FormState;
+static vbvar ppg_self_member(vbobj o, FormState *st, const std::string &n, bool set, vbvar val, vb_i32 argc, vbvar *argv,
+                             int *found);   /* ppghost.inc */
 static void uctl_geometry(Ctl *c);
 static void uctl_visible(Ctl *c);
 static void uctl_shown(FormState *st);
@@ -913,7 +953,7 @@ static bool fire_ctl(Ctl *c, const char *event, int argc = 0, vbvar *argv = null
     return r;
 }
 
-static std::string ev_prefix(vbobj form) { const vbf_formdef *d = formdef(form); return d && d->mdi == 2 ? "usercontrol_" : d && d->mdi ? "mdiform_" : "form_"; }
+static std::string ev_prefix(vbobj form) { const vbf_formdef *d = formdef(form); return d && d->mdi == 2 ? "usercontrol_" : d && d->mdi == 3 ? "propertypage_" : d && d->mdi ? "mdiform_" : "form_"; }
 static bool fire_form(vbobj form, const char *event, int argc = 0, vbvar *argv = nullptr)
 {
     vb_i32 m = vb_mark();
@@ -1006,7 +1046,7 @@ static void font_from_props(VFont *f, const char *const *props)
     QString v;
     if (prop(props, "Font.Name", &v)) f->name = v;
     f->size = real_size(propn(props, "Font.Size", f->size));
-    f->charset = (int)propn(props, "Font.Charset", f->charset);
+    if (prop(props, "Font.Charset", &v)) { f->charset = v.toInt(); f->cs_given = true; }
     f->weight = (int)propn(props, "Font.Weight", f->weight);
     f->bold = f->weight >= 600;
     f->italic = propn(props, "Font.Italic", f->italic ? -1 : 0) != 0;
@@ -1593,6 +1633,7 @@ static void ax_attach(Ctl *c)
     auto *w = dynamic_cast<AxWidget *>(c->w.data());
     if (!w || !c->def || !prop(c->def->props, "_LbClsid", &clsid)) return;
     qreal r = w->devicePixelRatioF();
+    vb_ax_extender(c->self);                    /* (its Extender while it loads: ReadProperties) */
     c->ax = vb_ax_create(clsid.toUtf8().constData(), c->def->props, (void *)w->winId(),
                          (int)std::lround(w->width() * r), (int)std::lround(w->height() * r));
     if (!c->ax) return;
@@ -1678,7 +1719,10 @@ static void make_widget(Ctl *c, QWidget *parent)
             QObject::connect(cb->lineEdit(), &QLineEdit::textChanged, [self](const QString &) { fire_ctl(C(self), "change"); });
         w = cb; break;
     }
-    case K_FRAME: w = new QGroupBox(c->caption, parent); break;
+    case K_FRAME:                               /* BorderStyle 0: no border, no caption (the panes of a wizard) */
+        if (c->def && propn(c->def->props, "BorderStyle", 1) == 0) { auto *f = new QFrame(parent); f->setFrameShape(QFrame::NoFrame); w = f; }
+        else w = new QGroupBox(c->caption, parent);
+        break;
     case K_PICTURE: {
         c->g = new Gfx;
         c->g->font = &c->font;
@@ -1811,6 +1855,8 @@ static void timer_update(Ctl *c)
 struct FontRef { vbobj owner; VFont own; };     /* owner 0: a font of its own (New StdFont) */
 static VFont *font_of(vbobj owner);
 static void font_changed(vbobj owner);
+static vbvar font_own(const VFont &f);
+static VFont *font_in(vbobj o);
 static vbvar font_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
 {
     FontRef *r = (FontRef *)vb_oid(o)->ext;
@@ -1827,15 +1873,28 @@ static vbvar font_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
     else if (n == "underline") { if (!set) return vb_v_bool(f->underline ? -1 : 0); f->underline = vb_v2bool(val) != 0; }
     else if (n == "strikethrough") { if (!set) return vb_v_bool(f->strike ? -1 : 0); f->strike = vb_v2bool(val) != 0; }
     else if (n == "weight") { if (!set) return vb_v_i((vb_i16)f->weight); f->weight = vb_v2i(val) > 550 ? 700 : 400; f->bold = f->weight == 700; }
-    else if (n == "charset") { if (!set) return vb_v_i((vb_i16)f->charset); f->charset = vb_v2i(val); }
+    else if (n == "charset") { if (!set) return vb_v_i((vb_i16)f->charset); f->charset = vb_v2i(val); f->cs_given = true; }
     else if (n == "hfont" && !set) return vb_v_l(font_handle(*f));    /* IFont.hFont: for SelectObject */
+    else if (n == "clone" && (kind & VBM_METHOD)) {   /* IFont.Clone f2: a font of its own, the same settings */
+        if (argc < 1) { vb_raise(450); return vb_v_empty(); }
+        vb_vset(&argv[0], font_own(*f));
+        return vb_v_empty();
+    }
+    else if (n == "isequal" && (kind & VBM_METHOD)) {  /* S_OK (0) or S_FALSE (1) */
+        VFont *g = argc && argv[0].vt == VT_DISPATCH ? font_in(vb_oid(argv[0].u.o)) : nullptr;
+        return vb_v_l(g && g->name == f->name && g->size == f->size && g->bold == f->bold && g->italic == f->italic &&
+                      g->underline == f->underline && g->strike == f->strike && g->charset == f->charset ? 0 : 1);
+    }
+    /* IFont.SetRatio / SetHdc / AddRefHfont / ReleaseHfont (fafalone's ucShellBrowse): nothing to do here */
+    else if ((n == "setratio" || n == "sethdc" || n == "addrefhfont" || n == "releasehfont") && (kind & VBM_METHOD))
+        return vb_v_empty();
     else { *found = 0; return vb_v_empty(); }
     if (r->owner) font_changed(r->owner);
     return vb_v_empty();
 }
 static void font_clear(vbobj o) { FontRef *r = (FontRef *)o->ext; if (r) { if (r->owner) vb_orelease(r->owner); delete r; } o->ext = nullptr; }
 static void font_init(vbobj o) { if (!o->ext) o->ext = new FontRef{ nullptr, VFont() }; }
-static const vb_class CLS_FONT = { "StdFont", (vb_i32)sizeof(vbobjh), font_init, nullptr, font_clear, nullptr, 0, "name",
+static const vb_class CLS_FONT = { "Font", (vb_i32)sizeof(vbobjh), font_init, nullptr, font_clear, nullptr, 0, "name",
                                    nullptr, nullptr, nullptr, font_member, nullptr };
 static vbvar font_object(vbobj owner)
 {
@@ -1843,6 +1902,47 @@ static vbvar font_object(vbobj owner)
     FontRef *r = (FontRef *)o->ext;
     r->owner = owner; vb_oaddref(owner);
     return vb_vtmp(vb_v_obj(o));
+}
+static vbvar font_own(const VFont &f)            /* a new font of its own with f's settings (IFont.Clone) */
+{
+    vbobj o = vb_onew(&CLS_FONT);
+    ((FontRef *)o->ext)->own = f;
+    return vb_vtmp(vb_v_obj(o));
+}
+static VFont *font_in(vbobj o)                  /* the settings of a Font object, or null */
+{
+    if (!o) return nullptr;
+    if (o->cls != &CLS_FONT) {
+        /* a StdFont of COM (the container's, a client's: Set UCPage1.Font = f of a form of VB6): its settings read
+           by its IDispatch, into a copy (only read) */
+        if (!vb_is_com(o)) return nullptr;
+        static VFont cf;
+        vb_i32 m = vb_mark();
+        void *stash = vb_err_stash();
+        vbvar nm = vb_late_o(o, "Name", VBM_GET, 0, nullptr);
+        bool ok = !vb_errpend && nm.vt == VT_BSTR;
+        if (ok) {
+            VFont f;
+            f.name = qs(vb_v2s(nm));
+            f.size = vb_v2d(vb_late_o(o, "Size", VBM_GET, 0, nullptr));
+            f.weight = (int)vb_v2l(vb_late_o(o, "Weight", VBM_GET, 0, nullptr));
+            f.bold = vb_v2bool(vb_late_o(o, "Bold", VBM_GET, 0, nullptr)) != 0;
+            if (f.bold && f.weight < 600) f.weight = 700;
+            f.italic = vb_v2bool(vb_late_o(o, "Italic", VBM_GET, 0, nullptr)) != 0;
+            f.underline = vb_v2bool(vb_late_o(o, "Underline", VBM_GET, 0, nullptr)) != 0;
+            f.strike = vb_v2bool(vb_late_o(o, "Strikethrough", VBM_GET, 0, nullptr)) != 0;
+            f.charset = (int)vb_v2l(vb_late_o(o, "Charset", VBM_GET, 0, nullptr));
+            f.cs_given = true;
+            ok = !vb_errpend;
+            if (ok) cf = f;
+        }
+        vb_err_clear_pending();
+        vb_err_unstash(stash);
+        vb_release(m);
+        return ok ? &cf : nullptr;
+    }
+    FontRef *r = (FontRef *)o->ext;
+    return r->owner ? font_of(r->owner) : &r->own;
 }
 /* New StdFont, New StdPicture (the compiler: Dim f As New StdFont) */
 extern "C" const vb_class *vbf_cls_stdfont(void) { return &CLS_FONT; }
@@ -1859,10 +1959,9 @@ static vbvar font_prop(vbobj owner, VFont *f, const std::string &n, bool set, vb
         }
         /* Set Text1.Font = f: the control takes the font's settings */
         vbobj fo = val.vt == VT_DISPATCH ? vb_oid(val.u.o) : nullptr;
-        if (!fo || fo->cls != &CLS_FONT) { vb_raise(13); return vb_v_empty(); }
-        FontRef *r = (FontRef *)fo->ext;
-        VFont *src = r->owner ? font_of(r->owner) : &r->own;
-        if (src && src != f) *f = *src;
+        VFont *src = font_in(fo);               /* (a StdFont of COM too) */
+        if (!src) { vb_raise(13); return vb_v_empty(); }
+        if (src != f) *f = *src;
         font_changed(owner);
         return vb_v_empty();
     }
@@ -2356,6 +2455,9 @@ protected:
         if (et == QEvent::KeyPress && static_cast<QKeyEvent *>(e)->key() == Qt::Key_F1)   /* F1 in an open menu */
             if (auto *mn = qobject_cast<QMenu *>(obj)) if (help_menu_f1(mn)) return true;
         if (obj != QApplication::focusWidget()) return false;
+        /* (20.20) a window of CreateWindowEx in a form (an Edit in a PictureBox: fafalone's ucShellBrowse's search box)
+           takes its keys itself, as on Windows: no KeyDown / KeyPress of the control it is in */
+        for (QObject *o = obj; o; o = o->parent()) if (o->property("lbsyswnd").toBool()) return false;
         FormState *st = form_of_widget(obj);
         if (!st || !st->loaded) return false;
         auto *ke = static_cast<QKeyEvent *>(e);
@@ -2973,6 +3075,7 @@ static void ctl_clear(vbobj o)
     if (c->bag) vb_orelease(c->bag);
     if (c->w) { c->w->hide(); c->w->setParent(nullptr); c->w->deleteLater(); }   /* (no event of it after c->g goes) */
     if (c->picture) vb_orelease(c->picture);
+    if (c->g) rdc_forget(c->g);
     delete c->g;
     bound_release(c);
     if (c->dfmt) vb_orelease(c->dfmt);
@@ -3428,7 +3531,10 @@ static vbvar ctl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     }
     if (n == "mouseicon") return mouseicon_member(&c->mouseicon, c->w, c->mousepointer, set, val);
     if (n == "container") return vb_vtmp(vb_v_obj(c->container ? c->container : c->form->form));
-    if (n == "hwnd" || n == "hdc") return vb_v_l(hwnd_of(c->w));
+#ifdef _WIN32
+    if (n == "hdc" && c->g) { vb_i32 d = rdc_hdc(c->g); if (d) return vb_v_l(d); }   /* a real DC (realdc.inc) */
+#endif
+    if (n == "hwnd" || n == "hdc") return vb_v_l(hwnd_of(c->w, c->kind == K_PICTURE));
     if (n == "setfocus") {
         if (!can_focus(c) || !c->form->visible) { vb_raise(5); return vb_v_empty(); }   /* Invalid procedure call or argument */
         focus_to(c->form, c);
@@ -3442,7 +3548,30 @@ static vbvar ctl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
         ctl_geometry(c);
         return vb_v_empty();
     }
-    if (n == "refresh" || n == "zorder") return vb_v_empty();
+    if (n == "zorder") {                        /* ZOrder [0 | 1]: to the top / the bottom of its container, the graphical
+                                                   controls (Label, Image, Shape, Line) staying under the others (the
+                                                   panes of a wizard: fraWiz(i).ZOrder of the DirectPlay samples) */
+        if (c->w && c->w->parentWidget()) {
+            auto light = [](Ctl *x) { return x->kind == K_LABEL || x->kind == K_SHAPE || x->kind == K_LINE || x->kind == K_IMAGE; };
+            QWidget *par = c->w->parentWidget();
+            const QObjectList &kids = par->children();
+            QWidget *lowest = nullptr;               /* the lowest windowed control beside it */
+            int at = INT_MAX;
+            for (vbobj h : c->form->ctls) {
+                Ctl *d = C(h);
+                if (d == c || !d->w || d->w->parentWidget() != par || light(d) || d->kind == K_MENU) continue;
+                int k = (int)kids.indexOf(d->w);
+                if (k >= 0 && k < at) { at = k; lowest = d->w; }
+            }
+            bool bottom = argc > 0 && !vb_ismissing(argv[0]) && vb_v2l(argv[0]) != 0;
+            if (light(c)) { if (bottom || !lowest) { if (bottom) c->w->lower(); else c->w->raise(); } else c->w->stackUnder(lowest); }
+            else if (bottom && lowest) c->w->stackUnder(lowest);
+            else if (bottom) c->w->lower();
+            else c->w->raise();
+        }
+        return vb_v_empty();
+    }
+    if (n == "refresh") return vb_v_empty();
     if (c->kind != K_TIMER) {
         if (n == "backcolor") {
             if (!set) return vb_v_l((vb_i32)c->back);
@@ -4006,7 +4135,10 @@ static void apply_after_widget(Ctl *c)
         file_fill(c);
     } else if (c->kind == K_DRIVE) {
         drive_fill(c);
-    } else if (c->kind == K_CHECK) {
+    }
+    /* (the Value of the .frm: not in the chain above, whose branch of the pictures of the buttons took the CheckBox
+       and the OptionButton too - an OptionButton with Value = True was False in Form_Load: the DX8 SDK's AudTut2) */
+    if (c->kind == K_CHECK) {
         if (auto *b = qobject_cast<QCheckBox *>(c->w.data())) { QSignalBlocker bl(b); b->setCheckState(c->value == 1 ? Qt::Checked : c->value == 2 ? Qt::PartiallyChecked : Qt::Unchecked); }
     } else if (c->kind == K_OPTION) {
         if (auto *b = qobject_cast<QRadioButton *>(c->w.data())) { QSignalBlocker bl(b); b->setChecked(propn(p, "Value", 0) != 0); }
@@ -4275,7 +4407,7 @@ static void load_form(vbobj o)
     o = vb_oid(o);
     FormState *st = fstate(o);
     if (st->loaded) return;
-    if (st->def && st->def->mdi == 2) { uctl_load(o); return; }   /* a user control: inside its form */
+    if (st->def && st->def->mdi >= 2) { uctl_load(o); return; }   /* a user control: inside its form (a page too) */
     ensure_app();
     const vbf_formdef *d = st->def;
     st->mdi = d->mdi != 0;
@@ -4483,7 +4615,7 @@ static bool load_checked(vbobj o)
     o = vb_oid(o);
     FormState *st = fstate(o);
     if (st->loaded) return true;
-    if (st->def && st->def->mdi == 2) { load_form(o); return !vb_errpend; }
+    if (st->def && st->def->mdi >= 2) { load_form(o); return !vb_errpend; }
     load_form(o);
     if (vb_errpend) return false;
     if (!st->loaded) { vb_raise(364); return false; }
@@ -4761,20 +4893,35 @@ static vbvar ctls_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
 
 /* ---------------------------------------------------------------- hWnd: numbers for the windows of forms and controls */
 static std::map<vb_i32, QPointer<QWidget>> hwnds;
-static int hwnd_of(QWidget *w)
+static int hwnd_of(QWidget *w, bool native)
 {
     if (!w) return 0;
     QVariant v = w->property("vbhwnd");
+#ifdef _WIN32
+    /* (a number given before, then the real window asked for: UserControl.hWnd after a Declare had its number) */
+    if (v.isValid() && !(native && !w->isWindow() && !w->testAttribute(Qt::WA_NativeWindow))) return v.toInt();
+#else
     if (v.isValid()) return v.toInt();
+#endif
     static vb_i32 next = 0x00010010;
     vb_i32 h;
 #ifdef _WIN32
-    if (w->isWindow()) h = (vb_i32)(intptr_t)w->winId();    /* a form: its real HWND, for the Declares of user32 */
+    /* a form: its real HWND, for the Declares of user32; a PictureBox too (a native child window): what a program
+       draws into with Direct2D / Direct3D / OpenGL of Windows (The trick's Direct2D demos: CreateHwndRenderTarget of
+       picResult.hWnd was "Invalid window handle") */
+    if (w->isWindow() || native) { h = (vb_i32)(intptr_t)w->winId(); rdc_hook_native(h); }
     else
+#else
+    (void)native;
 #endif
     { h = next; next += 4; }
     w->setProperty("vbhwnd", h);
     hwnds[h] = w;
+    if (getenv("VBRT_TRACE")) {
+        fprintf(stderr, "hwnd: %s %s %d%s\n", w->metaObject()->className(), w->objectName().toUtf8().constData(), (int)h,
+                native ? " (native)" : "");
+        fflush(stderr);
+    }
     return h;
 }
 static QWidget *widget_of_hwnd(vb_i32 h)
@@ -4782,6 +4929,35 @@ static QWidget *widget_of_hwnd(vb_i32 h)
     auto it = hwnds.find(h);
     return it == hwnds.end() ? nullptr : it->second.data();
 }
+/* WM_SETFOCUS / WM_KILLFOCUS of a window of the API (subclassed, CreateWindowEx): wParam is the window that loses /
+   gets the focus, as Windows has it (fafalone's ucPrinterComboEx moves the focus between its UserControl and its combo
+   box by it: with 0 the two gave it to each other without end). The window with a handle that has the widget or holds
+   it; 0 for none */
+static QPointer<QWidget> focus_last;            /* (the widget that lost the focus last: Qt sends its FocusOut right
+                                                   before the FocusIn of the next one, a nested change too) */
+class FocusSpy : public QObject {
+public:
+    using QObject::QObject;
+    bool eventFilter(QObject *o, QEvent *e) override
+    {
+        if (e->type() == QEvent::FocusOut && o->isWidgetType()) focus_last = static_cast<QWidget *>(o);
+        return false;
+    }
+};
+static void focus_track(void)
+{
+    static bool on = false;
+    if (on || !qApp) return;
+    on = true;
+    qApp->installEventFilter(new FocusSpy(qApp));
+}
+static vb_i32 hwnd_known(QWidget *w)
+{
+    for (; w; w = w->parentWidget()) { QVariant v = w->property("vbhwnd"); if (v.isValid()) return v.toInt(); }
+    return 0;
+}
+static vb_i32 focus_from(void) { focus_track(); return hwnd_known(focus_last.data()); }       /* (at FocusIn) */
+static vb_i32 focus_to(void) { focus_track(); return hwnd_known(QApplication::focusWidget()); }   /* (at FocusOut) */
 
 /* ---------------------------------------------------------------- the form's built-in members */
 extern "C" vbvar vbf_form_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
@@ -4797,7 +4973,20 @@ extern "C" vbvar vbf_form_member(vbobj o, const char *name, vb_i32 kind, vb_i32 
         if (*found || vb_errpend) return r;
         *found = 1;
     }
-    if (n == "show") { if (load_checked(o)) form_show(o, (int)arg_l(argc, argv, 0, 0)); return vb_v_empty(); }
+    if (st->def && st->def->mdi == 3) {         /* PropertyPage.Changed, .SelectedControls ... */
+        vbvar r = ppg_self_member(o, st, n, set, val, argc, argv, found);
+        if (*found || vb_errpend) return r;
+        *found = 1;
+    }
+    if (n == "show") {
+        int modal = (int)arg_l(argc, argv, 0, 0);
+        if (load_checked(o)) {
+            /* a DLL's form in a host without VB's runtime (cscript ...): only modal (VB6: 406, App.NonModalAllowed) */
+            if (!modal && !vb_nonmodal_allowed && !fstate(o)->visible) { vb_raise(406); return vb_v_empty(); }
+            form_show(o, modal);
+        }
+        return vb_v_empty();
+    }
     if (n == "hide") { form_hide(o); return vb_v_empty(); }
     if (!load_checked(o)) return vb_v_empty(); /* any other member loads the form */
     if (n == "name") return vstr(QString::fromUtf8(st->def->name));
@@ -4814,20 +5003,22 @@ extern "C" vbvar vbf_form_member(vbobj o, const char *name, vb_i32 kind, vb_i32 
             return vb_v_f((float)v);
         }
         double v = vb_v2d(val);
-        if (st->wstate != 0) { vb_raise(384); return vb_v_empty(); }   /* can't be changed while minimized or maximized */
+        if (st->wstate != 0 && st->visible) { vb_raise(384); return vb_v_empty(); }   /* can't be changed while minimized or
+                                                 * maximized (VB6: only once shown; hidden it is fine, ws384) */
         if (wd) set_window(o, v, st->winh, true); else set_window(o, st->winw, v, true);
         return vb_v_empty();
     }
     if (n == "left" || n == "top") {
         double *p = n == "left" ? &st->left : &st->top;
         if (!set) return vb_v_f((float)*p);
+        if (st->wstate != 0 && st->visible) { vb_raise(384); return vb_v_empty(); }
         *p = vb_v2d(val);
         if (st->w && !st->mdichild) { Frame f = frame_of(st); st->w->move((int)(st->left / TPP) + f.l, (int)(st->top / TPP) + f.t); }
         else if (st->sub) st->sub->move((int)(st->left / TPP), (int)(st->top / TPP));
         return vb_v_empty();
     }
     if (n == "move") {
-        if (st->wstate != 0) { vb_raise(384); return vb_v_empty(); }
+        if (st->wstate != 0 && st->visible) { vb_raise(384); return vb_v_empty(); }
         if (given(argc, argv, 0)) st->left = vb_v2d(argv[0]);
         if (given(argc, argv, 1)) st->top = vb_v2d(argv[1]);
         if (st->w && !st->mdichild) { Frame f = frame_of(st); st->w->move((int)(st->left / TPP) + f.l, (int)(st->top / TPP) + f.t); }
@@ -4880,7 +5071,13 @@ extern "C" vbvar vbf_form_member(vbobj o, const char *name, vb_i32 kind, vb_i32 
         return vb_v_empty();
     }
     if (n == "visible") {
-        if (set) { if (vb_v2bool(val)) form_show(o, 0); else form_hide(o); return vb_v_empty(); }
+        if (set) {
+            if (vb_v2bool(val)) {
+                if (!vb_nonmodal_allowed && !st->visible) { vb_raise(406); return vb_v_empty(); }   /* (as Show) */
+                form_show(o, 0);
+            } else form_hide(o);
+            return vb_v_empty();
+        }
         return vb_v_bool(st->visible ? -1 : 0);
     }
     if (n == "enabled") { if (set) { st->enabled = vb_v2bool(val) != 0; if (st->w) st->w->setEnabled(st->enabled); return vb_v_empty(); } return vb_v_bool(st->enabled ? -1 : 0); }
@@ -4920,6 +5117,13 @@ extern "C" vbvar vbf_form_member(vbobj o, const char *name, vb_i32 kind, vb_i32 
         if (!st->focus) { vb_raise(91); return vb_v_empty(); }
         return vb_vtmp(vb_v_obj(st->focus));
     }
+#ifdef _WIN32
+    if (n == "hdc") { vb_i32 d = rdc_hdc(&st->g); if (d) return vb_v_l(d); }   /* a real DC (realdc.inc) */
+    /* UserControl.hWnd: a real child window, as in VB6 - the parent of the windows of comctl32 a control makes
+       (fafalone's ucShellTree: CreateWindowEx(WC_TREEVIEW, ..., UserControl.hWnd) was error 1400 with a number) */
+    if (n == "hwnd" && st->def && st->def->mdi == 2 && st->ocx_windowless) return vb_v_l(0);   /* Windowless = True */
+    if (n == "hwnd" && st->def && st->def->mdi >= 2) return vb_v_l(hwnd_of(st->w, true));
+#endif
     if (n == "hwnd" || n == "hdc") return vb_v_l(hwnd_of(st->w));     /* hDC: a handle for the Declares */
     if (n == "count" && !set) return vb_v_i((vb_i16)st->ctls.size());   /* Form.Count: of its controls */
     if (n == "controls" || (n.empty() && argc > 0 && !set)) {   /* Controls("Text1"), Controls(0), Form!Text1: an item */
@@ -4992,9 +5196,13 @@ extern "C" void vbf_form_clear(vbobj o)
 {
     FormState *st = (FormState *)o->ext;
     if (!st) return;
-    if (st->w) st->w->deleteLater();
+    if (st->canvas) { st->canvas->on_paint = nullptr; st->canvas->on_resize = nullptr; }
+    /* (hidden and out of its parent first: no paint of its Canvas comes after its Gfx goes with st - a user control
+       of an .ocx that a container released, with a paint of Qt still queued: ppcli.c in Wine) */
+    if (st->w) { st->w->hide(); st->w->setParent(nullptr); st->w->deleteLater(); }
     if (st->picture) vb_orelease(st->picture);
     if (st->icon) vb_orelease(st->icon);
+    rdc_forget(&st->g);
     delete st;
     o->ext = nullptr;
 }
@@ -5546,15 +5754,21 @@ static vb_i64 u_GetActiveWindow(vb_i32, vb_dllarg *) { return active_form ? hwnd
  * be read (a picture of the screen), drawing on it does nothing. */
 static const vb_i32 DESKTOP = 0x7FFE0010;
 static Gfx *memdc_gfx(vb_i32 h);                /* a memory DC (winapi_gui.inc) */
-static Gfx *gfx_of_dc(vb_i32 h)
+static Gfx *gfx_of_dc_(vb_i32 h)
 {
     if (Gfx *m = memdc_gfx(h)) return m;
+    if (Gfx *r = rdc_gfx(h)) return r;          /* the real hDC of a picture (Windows) */
     QWidget *w = widget_of_hwnd(h);
     if (!w) return nullptr;
     if (auto *fw = dynamic_cast<FormWidget *>(w)) return &fstate(fw->form)->g;
+    QVariant ag = w->property("vbapigfx");      /* a window of a class of the program (winapi_wnd.inc) */
+    if (ag.isValid()) return (Gfx *)(quintptr)ag.toULongLong();
+    QVariant uv = w->property("vbuctl");        /* UserControl.hWnd / hDC: the user control's own drawing */
+    if (uv.isValid()) return &fstate((vbobj)(quintptr)uv.toULongLong())->g;
     Ctl *c = ctl_of_widget(w);
     return c && c->g ? c->g : nullptr;
 }
+static Gfx *gfx_of_dc(vb_i32 h) { Gfx *g = gfx_of_dc_(h); if (g) rdc_in(g); return g; }
 static QImage desktop_image(int x, int y, int w, int h)
 {
     QScreen *s = QGuiApplication::primaryScreen();
@@ -5710,14 +5924,25 @@ static QSize max_window()
     QRect scr = QGuiApplication::primaryScreen() ? QGuiApplication::primaryScreen()->virtualGeometry() : QRect(0, 0, 1280, 1024);
     return QSize(scr.width() + 24, scr.height() + 24);
 }
+static int sys_clamp_cy(QWidget *w, int cy);     /* (winapi_ctl.inc) */
 static vb_i64 u_SetWindowPos(vb_i32 argc, vb_dllarg *a)
 {
     if (argc < 7) return 0;
     QWidget *w = widget_of_hwnd((vb_i32)A(&a[0]));
     if (!w) return 0;
-    w = w->window();
     vb_i64 after = A(&a[1]);
     int flags = (int)A(&a[6]);
+    if (!w->isWindow() && !dynamic_cast<FormWidget *>(w)) {
+        /* a child window (the list view, combo box ... of a user control: fafalone's ucShellBrowse): itself, in its
+           parent's client area - not its form (the form became as small as the combo box: Form_Resize without end) */
+        if (!(flags & 2)) w->move((int)A(&a[2]), (int)A(&a[3]));
+        if (!(flags & 1)) w->resize(std::max(0, (int)A(&a[4])), sys_clamp_cy(w, std::max(0, (int)A(&a[5]))));
+        if (!(flags & 4)) { if (after == 0 || after == -1) w->raise(); else if (after == 1) w->lower(); }   /* HWND_TOP / TOPMOST, BOTTOM */
+        if (flags & 0x80) w->hide();
+        if (flags & 0x40) w->show();
+        return 1;
+    }
+    w = w->window();
     if (!(flags & 4) && (after == -1 || after == -2) &&           /* HWND_TOPMOST / HWND_NOTOPMOST */
         w->windowFlags().testFlag(Qt::WindowStaysOnTopHint) != (after == -1)) {
         /* (Qt makes the window anew: later, not inside a Paint event that is drawing it) */
@@ -5792,12 +6017,16 @@ static vb_i64 u_TrackPopupMenu(vb_i32 argc, vb_dllarg *a)
 
 /* SetTimer / KillTimer with a TimerProc (AddressOf): the runtime's timers call the procedure */
 static std::map<vb_i32, QTimer *> api_timers;
+static bool timer_fire(vb_i32 hwnd, vb_i32 id, vb_i64 proc);   /* winapi_wnd.inc: WM_TIMER through the queue */
+static bool timer_window(vb_i32 hwnd);
+static void timer_unqueue(vb_i32 hwnd, vb_i32 id);
 static vb_i64 u_SetTimer(vb_i32 argc, vb_dllarg *a)
 {
     if (argc < 4) return 0;
     vb_i32 hwnd = (vb_i32)A(&a[0]), id = (vb_i32)A(&a[1]), ms = (vb_i32)A(&a[2]);
     vb_i64 proc = A(&a[3]);
-    if (!vb_callback_fn(proc)) return 0;        /* a TimerProc that is no AddressOf of the program */
+    if (!proc && timer_window(hwnd)) ;          /* (no TimerProc: WM_TIMER to the window's procedure) */
+    else if (!vb_callback_fn(proc)) return 0;   /* a TimerProc that is no AddressOf of the program */
     static vb_i32 next_id = 1;
     if (!hwnd || !id) id = 0x4000 + next_id++;   /* SetTimer(0, 0, ...): a new timer number */
     auto old = api_timers.find(id);
@@ -5805,6 +6034,7 @@ static vb_i64 u_SetTimer(vb_i32 argc, vb_dllarg *a)
     auto *t = new QTimer();
     t->setInterval(std::max(1, ms));
     QObject::connect(t, &QTimer::timeout, [hwnd, id, proc]() {
+        if (timer_fire(hwnd, id, proc)) return;
         vb_i32 args[4] = { hwnd, 0x113, id, (vb_i32)QDateTime::currentMSecsSinceEpoch() };   /* WM_TIMER */
         vb_callback(proc, 4, args);
         if (vb_errpend) vb_unhandled();
@@ -5816,6 +6046,7 @@ static vb_i64 u_SetTimer(vb_i32 argc, vb_dllarg *a)
 static vb_i64 u_KillTimer(vb_i32 argc, vb_dllarg *a)
 {
     if (argc < 2) return 0;
+    timer_unqueue((vb_i32)A(&a[0]), (vb_i32)A(&a[1]));
     auto it = api_timers.find((vb_i32)A(&a[1]));
     if (it == api_timers.end()) return 0;
     it->second->stop();
@@ -5839,9 +6070,11 @@ static void appactivate_hook(vbs title)
     }
 }
 
+static vb_apiext dx8_api(const char *lib, const char *name);   /* dx8.inc: the procedures of dx8vb.dll (Phase 20) */
 static vb_apiext api_hook(const char *lib, const char *name)
 {
     if (vb_apiext f = gui_api(lib, name)) return f;
+    if (vb_apiext f = dx8_api(lib, name)) return f;
     if (!strcmp(lib, "gdi32")) {
         static const struct { const char *n; vb_apiext f; } t[] = {
             { "BitBlt", g_BitBlt }, { "StretchBlt", g_StretchBlt }, { "GetPixel", g_GetPixel },
@@ -6219,6 +6452,7 @@ extern "C" void vbf_run(void)
 
 #include "ocx.inc"
 #include "uctl.inc"
+#include "propstream.inc"
 #include "uctl_async.inc"
 #include "data.inc"
 #include "report.inc"
@@ -6228,6 +6462,14 @@ extern "C" void vbf_run(void)
 #include "help.inc"
 #include "ole.inc"
 #include "dde.inc"
+#include "dx.inc"
+#include "shellimg.inc"
+#include "shellns.inc"
+#include "shellops.inc"
+#include "shellsrch.inc"
+#include "realdc.inc"
+#include "ocxhost.inc"
+#include "ppghost.inc"
 
 static struct Init {
     Init()
@@ -6236,10 +6478,23 @@ static struct Init {
         vb_loadpicture_hook = loadpicture_hook; vb_savepicture_hook = savepicture_hook; vb_picture_data_hook = picture_data_hook;
         vb_msgbox_hook = msgbox_hook; vb_inputbox_hook = inputbox_hook;
         vb_api_hook = api_hook;
+#ifndef _WIN32
+        vb_api_first = shellops_first;           /* (20.20: the shell's file operations, drag and drop, clipboard) */
+        vb_ownif_nslots = shx_nslots;
+#endif
         vb_ds_changed_ctls_hook = ds_changed_ctls;
         vb_obj_inner = uctl_inner;
 #ifndef _WIN32
         vb_comhost_started_hook = comhost_watch;
+        vb_objptr_hook = imlo_objptr;
+        vb_vtcall_hook = shns_vtcall;
+        vb_com_class_hook = shell_com_class;
+#else
+        vb_hwnd_foreign = hwnd_foreign;
+        vb_native_target_hook = rdc_mark_native;
+#if defined(_WIN64)
+        vb_syswnd_create = syswnd_create_hook;
+#endif
 #endif
         monkey_on = getenv("VBRT_MONKEY") != nullptr;
         vb_unhandled_hook = monkey_on ? monkey_error : error_box;

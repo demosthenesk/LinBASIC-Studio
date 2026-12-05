@@ -1,0 +1,33 @@
+create 0 (0) 
+enum all 2 0 (0) 
+  1 Mouse|Mouse|GUID_SysMouse|{6F1D2B60-D5A0-11CF-BFC7-444553540000}|102 0 (0) 
+  2 Keyboard|Keyboard|GUID_SysKeyboard|{6F1D2B61-D5A0-11CF-BFC7-444553540000}|403 0 (0) 
+enum kb 1 0 (0) 
+enum joy 0 0 (0) 
+item0 -2147467259 (80004005) Automation error|Unspecified error 
+kb 0 (0) 
+ms 0 (0) 
+kb guid 0 (0) 
+bad 5 (5) Invalid procedure call or argument
+state before format -2147024875 (80070015) Automation error|The device is not ready. 
+format 0 (0) 
+state before acquire -2147024884 (8007000C) Automation error|The access code is invalid. 
+coop 0 (0) 
+caps 5 403 0 128 0 0 (0) 
+setprop 0 (0) 
+getprop 32 0 (0) 
+acquire 0 (0) 
+acquire2 0 (0) 
+notify -2147024726 (800700AA) Automation error|The requested resource is in use. 
+state 0 (0)  a=0
+mouse noformat -2147024875 (80070015) Automation error|The device is not ready. 
+mouse 0 0 0 0 0 (0) 
+mcaps 5 102 3 5 0 (0) 
+info Keyboard 0 (0) 
+data none 0 0 (0) 
+seen CB=128 C8=128 39=128
+buffered CB:80:True CB:0:True C8:80:True C8:0:True 39:80:True 39:0:True
+fired>0 False
+unacquire 0 (0) 
+state unacquired -2147024884 (8007000C) Automation error|The access code is invalid. 
+end

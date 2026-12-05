@@ -1,0 +1,1 @@
+# Phase 20.2: DirectX 8 for VB, the math of D3DX8 (rd31; VB6 with dx8vb.dll in the VM)

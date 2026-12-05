@@ -30,11 +30,72 @@
 #include <stdio.h>
 #include <wchar.h>
 #include <stddef.h>
+#include <stdint.h>
 
 void vb_err_pending_parts(vb_i32 *num, vbs *src, vbs *desc);   /* core.c */
 void *vb_err_stash(void);
 void vb_err_unstash(void *p);
 void vb_err_clear_pending(void);
+
+/* the number of Err for an HRESULT, as VB6 makes it */
+vb_i32 vb_com_err_of_hr(vb_i32 hr)
+{
+    switch ((vb_u32)hr) {
+    case 0x80020003: case 0x80020006: return 438;   /* DISP_E_MEMBERNOTFOUND, DISP_E_UNKNOWNNAME */
+    case 0x8002000E: return 450;                     /* DISP_E_BADPARAMCOUNT: Wrong number of arguments */
+    case 0x80020005: return 13;                      /* DISP_E_TYPEMISMATCH */
+    case 0x8002000F: return 449;                     /* DISP_E_PARAMNOTOPTIONAL: Argument not optional */
+    case 0x8002000A: return 6;                       /* DISP_E_OVERFLOW */
+    case 0x80020008: return 458;                     /* DISP_E_BADVARTYPE */
+    case 0x8002000B: return 9;                       /* DISP_E_BADINDEX */
+    case 0x80020011: return 451;                     /* DISP_E_NOTACOLLECTION */
+    case 0x80020012: return 11;                      /* DISP_E_DIVBYZERO */
+    case 0x8002000D: return 10;                      /* DISP_E_ARRAYISLOCKED */
+    case 0x80020007: return 446;                     /* DISP_E_NONAMEDARGS: Object doesn't support named arguments */
+    case 0x8007000E: return 7;                       /* E_OUTOFMEMORY */
+    case 0x80004001: return 445;                     /* E_NOTIMPL: Object doesn't support this action (oracle DEV-18/dx2) */
+    case 0x80004002: return 430;                     /* E_NOINTERFACE: Class doesn't support Automation */
+    case 0x80040154: return 429;                     /* REGDB_E_CLASSNOTREG: ActiveX component can't create object (DEV-20 rd52) */
+    case 0x80070057: return 5;                       /* E_INVALIDARG */
+    case 0x80070005: return 70;                      /* E_ACCESSDENIED: Permission denied */
+    case 0x800706BA: return 462;                     /* RPC_S_SERVER_UNAVAILABLE: The remote server machine ... (oracle c_errtxt) */
+    }
+    if (((vb_u32)hr & 0xFFFF0000u) == 0x800A0000u) return (vb_i32)(hr & 0xFFFF);   /* FACILITY_CONTROL: VB's own */
+    return hr;
+}
+
+/* the error of a failed HRESULT with no IErrorInfo (the objects of the runtime: DirectX 7 for VB): its number, and for
+   an HRESULT VB has no number for "Automation error", a line feed and the system's text (Windows) */
+void vb_com_raise_hr(vb_i32 hr)
+{
+    if (hr >= 0 || vb_errpend) return;
+    vb_i32 num = vb_com_err_of_hr(hr);
+    if (num != hr) { vb_raise(num); return; }
+    vb_i32 m = vb_mark();
+    static const vb_wchar ae[] = { 'A','u','t','o','m','a','t','i','o','n',' ','e','r','r','o','r' };
+#ifdef _WIN32
+    WCHAR buf[512]; DWORD n = FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS |
+                                             FORMAT_MESSAGE_MAX_WIDTH_MASK, 0, (DWORD)hr, 0, buf, 512, 0);
+#else
+    /* the system's text (English; Windows: the language of the user interface), with the blank of MAX_WIDTH_MASK */
+    static const struct { vb_u32 hr; const char *t; } sys[] = {
+        { 0x80004005, "Unspecified error " }, { 0x8000FFFF, "Catastrophic failure " }, { 0x80004003, "Invalid pointer " },
+        { 0x80070006, "The handle is invalid. " }, { 0x80004004, "Operation aborted " },
+        { 0x80070005, "Access is denied. " }, { 0x8007000E, "Not enough storage is available to complete this operation. " },
+        { 0x80070015, "The device is not ready. " }, { 0x800700AA, "The requested resource is in use. " },
+        { 0x8007000C, "The access code is invalid. " },
+        { 0x80040207, "The owner SID on a per-user subscription doesn't exist " },
+    };
+    vb_wchar buf[96]; vb_i32 n = 0;
+    for (size_t i = 0; i < sizeof sys / sizeof sys[0]; i++)
+        if (sys[i].hr == (vb_u32)hr) { for (const char *p = sys[i].t; *p && n < 95; p++) buf[n++] = (vb_wchar)*p; break; }
+#endif
+    vbs d = vb_stmp((vb_i32)(16 + (n ? 1 + n : 0)));
+    memcpy(d.p, ae, sizeof ae);
+    if (n) { d.p[16] = '\n'; memcpy(d.p + 17, buf, 2 * (size_t)n); }
+    vb_raise_full(num, vb_stmp(0), d);
+    vb_release(m);
+}
 
 #ifndef _WIN32
 
@@ -53,22 +114,69 @@ vb_i32 VB_STDCALL vb_comvt_invoke(void *t, vb_i32 id, const void *riid, vb_u32 l
 vb_i32 vb_comvt_call(void *t, vb_i32 slot, void **args) { (void)t; (void)slot; (void)args; return (vb_i32)0x80004001; }
 /* a vtable call as a Declare (void *, records ...): the objects are in Wine, in another process, so no vtable is
    reachable from here: error 430 (Class does not support Automation or does not support expected interface) */
+int (*vb_ownif_nslots)(void *iface);
+static vb_i64 vtbl_notimpl(void) { return (vb_i32)0x80004001; }
 vb_i64 vb_com_vtthis(vbobj o, const char *iid, vb_declare *d)
 {
-    (void)iid;
     d->state = 0; d->fn = 0;
-    if (!vb_oid(o)) vb_raise(91); else vb_raise(430);
+    o = vb_oid(o);
+    if (!o) { vb_raise(91); return 0; }
+    if (vb_ownif && vb_ownif->ours && !vb_ownif->ours(o)) {   /* an object of the program that Implements it */
+        const vb_comvt *cv = vb_comvt_find(o, iid);
+        if (cv) { d->fn = (void *)cv; d->state = 4; return (vb_i64)(intptr_t)o; }
+    }
+    void *p = vb_ownif ? vb_ownif->iface(o, iid) : 0;   /* an object of the runtime with vtables (DirectX 7) */
+    if (p) {
+        int n = vb_ownif_nslots ? vb_ownif_nslots(p) : -1;
+        /* (20.20) a slot past the end of its vtable (IShellFolder2.MapColumnToSCID of a folder that had only
+           IShellFolder's: the next vtable's function, memory overwritten): E_NOTIMPL */
+        if (n >= 0 && atoi(d->entry) >= n) d->fn = (void *)vtbl_notimpl;
+        else d->fn = (*(void ***)p)[atoi(d->entry)];
+        d->state = 2;
+        return (vb_i64)(intptr_t)p;
+    }
+    vb_raise(430);
     return 0;
 }
-vbobj vb_com_from_unk(void *unk) { (void)unk; return 0; }
-void vb_com_hrchk(vb_i32 hr) { if (hr < 0 && !vb_errpend) vb_raise(440); }
-void *vb_com_bstr_make(const vbs *s) { (void)s; return 0; }
-vbs vb_com_bstr_take(void *b) { (void)b; return vb_stmp(0); }
-void vb_com_bstr_free(void *b) { (void)b; }
-void *vb_com_unk_of(vbobj o, const char *iid) { (void)o; (void)iid; return 0; }
-void vb_com_unref(void *p) { (void)p; }
+vbobj vb_com_from_unk(void *unk)            /* (only the objects of the runtime have vtables here) */
+{
+    vbobj r = unk && vb_ownif ? vb_ownif->object(unk) : 0;
+    return r ? vb_otmp(r) : 0;
+}
+void vb_com_hrchk(vb_i32 hr) { if (hr < 0 && !vb_errpend) vb_com_raise_hr(hr); }
+/* BSTRs of our own: the length in bytes before the characters (UTF-16), a 0 after them, as OLE has them */
+void *vb_com_bstr_make(const vbs *s)
+{
+    vb_i32 n = s ? s->len : 0;
+    unsigned char *b = (unsigned char *)malloc(4 + 2 * (size_t)n + 2);
+    if (!b) return 0;
+    vb_u32 bytes = 2 * (vb_u32)n; memcpy(b, &bytes, 4);
+    if (n) memcpy(b + 4, s->p, 2 * (size_t)n);
+    b[4 + 2 * n] = b[5 + 2 * n] = 0;
+    return b + 4;
+}
+vbs vb_com_bstr_take(void *b)
+{
+    if (!b) return vb_stmp(0);
+    vb_u32 bytes; memcpy(&bytes, (char *)b - 4, 4);
+    vbs r = vb_stmp((vb_i32)(bytes / 2));
+    if (bytes) memcpy(r.p, b, bytes & ~1u);
+    free((char *)b - 4);
+    return r;
+}
+void vb_com_bstr_free(void *b) { if (b) free((char *)b - 4); }
+/* an object of the runtime with vtables as an interface pointer: a reference (AddRef), vb_com_unref gives it back */
+void *vb_com_unk_of(vbobj o, const char *iid)
+{
+    o = vb_oid(o);
+    void *p = o && vb_ownif ? vb_ownif->iface(o, iid) : 0;
+    if (p) ((vb_u32 (VB_STDCALL *)(void *))(*(void ***)p)[1])(p);
+    return p;
+}
+void vb_com_unref(void *p) { if (p) ((vb_u32 (VB_STDCALL *)(void *))(*(void ***)p)[2])(p); }
 
 /* ActiveX controls of the forms: none here (the box of the forms runtime) */
+void vb_ax_extender(vbobj ctl) { (void)ctl; }
 void *vb_ax_create(const char *clsid, const char *const *props, void *parent, int w, int h)
 { (void)clsid; (void)props; (void)parent; (void)w; (void)h; return 0; }
 vbobj vb_ax_object(void *ax) { (void)ax; return 0; }
@@ -174,6 +282,7 @@ static int ole_load(void)
     ole.state = 1;
     return 1;
 }
+void vb_com_startup(void) { ole_load(); }     /* (vb_init: COM from the start, as VB6) */
 
 static const GUID g_IID_IUnknown = { 0x00000000, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
 static const GUID g_IID_IDispatch = { 0x00020400, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
@@ -210,6 +319,7 @@ typedef struct comobj {
     struct { DISPID id; WORD flags; int argc; unsigned mask; } *refs; int nrefs;
     VARIANT *each; ULONG neach;                 /* For Each: what _NewEnum gave */
     struct evsink *sink;                        /* WithEvents: the sink connected to its events */
+    IUnknown *given;                            /* the pointer it was made from, when not its IUnknown (a reference) */
 } comobj;
 static void ev_disconnect(comobj *c);
 
@@ -274,6 +384,25 @@ static char *com_type_name(IUnknown *unk, IDispatch *disp)
 
 static void *ccw_object(IUnknown *u);           /* the object of the program behind a wrapper, or 0 */
 static IDispatch *ccw_of(vbobj o);
+static int stdole_ti_kind(vbobj o);
+static IDispatch *ccw_default(vbobj o);
+int vb_com_own_default;                         /* (below: the COM server) */
+static const vb_comvt sei_cv, cpc_cv, cp_cv, pci_cv;
+static void *ccw_enum(vbobj o);
+void (*vb_com_ccw_count_hook)(int delta);
+/* an .ocx (ocxsrv.c, Phase 21.7): the OLE interfaces of a user control (IOleObject ...), given with the wrapper as
+   the object's identity; and the end of the wrapper (the control's OLE state goes with it) */
+vb_i32 (*vb_com_qi_hook)(vbobj o, void *identity, const void *riid, void **pv);
+void (*vb_com_ccw_gone_hook)(vbobj o);
+extern void *(*vb_com_classinfo_hook)(const vb_class *cls);
+static int evt_iid(vbobj o, IID *iid);
+static const IID iid_cpc_lb = { 0xB196B284, 0xBAB4, 0x101A, { 0xB6, 0x9C, 0x00, 0xAA, 0x00, 0x34, 0x1D, 0x07 } };
+static const IID iid_cp_lb = { 0xB196B286, 0xBAB4, 0x101A, { 0xB6, 0x9C, 0x00, 0xAA, 0x00, 0x34, 0x1D, 0x07 } };
+static const IID iid_null_lb = { 0, 0, 0, { 0, 0, 0, 0, 0, 0, 0, 0 } };
+#ifndef CONNECT_E_NOCONNECTION
+#define CONNECT_E_NOCONNECTION ((HRESULT)0x80040200L)
+#define CONNECT_E_CANNOTCONNECT ((HRESULT)0x80040202L)
+#endif
 
 /* an interface pointer of COM as an object of the program (a temporary reference); takes no reference of u */
 static vbobj rcw_of(IUnknown *u)
@@ -291,6 +420,7 @@ static vbobj rcw_of(IUnknown *u)
     if (!o) { if (d) IDispatch_Release(d); IUnknown_Release(unk); return 0; }
     ((comobj *)o)->disp = d;
     ((comobj *)o)->unk = unk;
+    if (u != unk) { IUnknown_AddRef(u); ((comobj *)o)->given = u; }
     return o;
 }
 
@@ -313,32 +443,11 @@ static void com_clear(vbobj o)
     if (c->ti) { ITypeInfo_Release(c->ti); c->ti = 0; }
     if (c->disp) { IDispatch_Release(c->disp); c->disp = 0; }
     if (c->unk) { IUnknown_Release(c->unk); c->unk = 0; }
+    if (c->given) { IUnknown_Release(c->given); c->given = 0; }
 }
 
 /* ---------------------------------------------------------------- errors */
-static vb_i32 vb_number_of_hr(HRESULT hr)
-{
-    switch ((unsigned)hr) {
-    case 0x80020003: case 0x80020006: return 438;   /* DISP_E_MEMBERNOTFOUND, DISP_E_UNKNOWNNAME */
-    case 0x8002000E: return 450;                     /* DISP_E_BADPARAMCOUNT: Wrong number of arguments */
-    case 0x80020005: return 13;                      /* DISP_E_TYPEMISMATCH */
-    case 0x8002000F: return 449;                     /* DISP_E_PARAMNOTOPTIONAL: Argument not optional */
-    case 0x8002000A: return 6;                       /* DISP_E_OVERFLOW */
-    case 0x80020008: return 458;                     /* DISP_E_BADVARTYPE */
-    case 0x8002000B: return 9;                       /* DISP_E_BADINDEX */
-    case 0x80020011: return 451;                     /* DISP_E_NOTACOLLECTION */
-    case 0x80020012: return 11;                      /* DISP_E_DIVBYZERO */
-    case 0x8002000D: return 10;                      /* DISP_E_ARRAYISLOCKED */
-    case 0x80020007: return 446;                     /* DISP_E_NONAMEDARGS: Object doesn't support named arguments */
-    case 0x8007000E: return 7;                       /* E_OUTOFMEMORY */
-    case 0x80004002: return 430;                     /* E_NOINTERFACE: Class doesn't support Automation */
-    case 0x80070057: return 5;                       /* E_INVALIDARG */
-    case 0x80070005: return 70;                      /* E_ACCESSDENIED: Permission denied */
-    case 0x800706BA: return 462;                     /* RPC_S_SERVER_UNAVAILABLE: The remote server machine ... (oracle c_errtxt) */
-    }
-    if (((unsigned)hr & 0xFFFF0000u) == 0x800A0000u) return (vb_i32)(hr & 0xFFFF);   /* FACILITY_CONTROL: VB's own */
-    return (vb_i32)hr;
-}
+static vb_i32 vb_number_of_hr(HRESULT hr) { return vb_com_err_of_hr((vb_i32)hr); }
 
 static void raise_com(HRESULT hr, EXCEPINFO *ei)
 {
@@ -347,10 +456,15 @@ static void raise_com(HRESULT hr, EXCEPINFO *ei)
     vbs src = vb_stmp(0), desc = vb_stmp(0);
     vb_i32 num;
     int has = 0;
+    HRESULT eff = hr;                           /* (DISP_E_EXCEPTION: the scode of the EXCEPINFO) */
     if (ei) {
         if (ei->pfnDeferredFillIn) ei->pfnDeferredFillIn(ei);
         HRESULT sc = ei->scode ? ei->scode : (ei->wCode ? (HRESULT)(0x800A0000u | ei->wCode) : hr);
-        num = vb_number_of_hr(sc);
+        eff = sc;
+        /* the error of the server, as it is: VB6 gives its HRESULT (oracle f_xmlhttp in Win7: getOption(-1) of
+           ServerXMLHTTP, E_INVALIDARG in the EXCEPINFO: -2147024809, not 5); a number of VB's own (FACILITY_CONTROL,
+           Excel's 1004, the 53 of the FileSystemObject ...) is its low word */
+        num = ((vb_u32)sc & 0xFFFF0000u) == 0x800A0000u ? (vb_i32)(sc & 0xFFFF) : (vb_i32)sc;
         if (ei->bstrSource) { src = vbs_of(ei->bstrSource); has = 1; }
         if (ei->bstrDescription) { desc = vbs_of(ei->bstrDescription); has = 1; }
         if (ei->bstrSource) ole.SysFreeString(ei->bstrSource);
@@ -367,11 +481,11 @@ static void raise_com(HRESULT hr, EXCEPINFO *ei)
             IErrorInfo_Release(e);
         }
     }
-    if (!has && num == (vb_i32)hr) {            /* an HRESULT VB has no number for: "Automation error" + the system's */
+    if (!has && num == (vb_i32)eff) {            /* an HRESULT VB has no number for: "Automation error" + the system's */
         /* VB6 (oracle DEV-15/c_errtxt): "Automation error", a line feed alone, then the system's text in the language
            of the user interface (langid 0) on one line (MAX_WIDTH_MASK: its line break at the end becomes a blank) */
         WCHAR buf[512]; DWORD n = FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS |
-                                                 FORMAT_MESSAGE_MAX_WIDTH_MASK, 0, (DWORD)hr, 0, buf, 512, 0);
+                                                 FORMAT_MESSAGE_MAX_WIDTH_MASK, 0, (DWORD)eff, 0, buf, 512, 0);
         static const WCHAR ae[] = L"Automation error";
         vbs d = vb_stmp((vb_i32)(16 + (n ? 1 + n : 0)));
         memcpy(d.p, ae, 32);
@@ -443,8 +557,20 @@ static vbvar arr_of(SAFEARRAY *sa, VARTYPE et)
                  et == VT_DISPATCH ? (vb_i32)sizeof(vbobj) : vt_esz(et);
     if (!esz) { vb_raise(458); return vb_v_empty(); }
     LONG lb[8], ub[8];
-    for (UINT k = 0; k < nd; k++) { ole.SafeArrayGetLBound(sa, k + 1, &lb[k]); ole.SafeArrayGetUBound(sa, k + 1, &ub[k]); }
+    int none = 0;
+    for (UINT k = 0; k < nd; k++) {
+        ole.SafeArrayGetLBound(sa, k + 1, &lb[k]); ole.SafeArrayGetUBound(sa, k + 1, &ub[k]);
+        if (ub[k] < lb[k]) none = 1;
+    }
     vbarr a; memset(&a, 0, sizeof a);
+    if (none) {                                 /* no elements (XMLHTTP responseBody of a HEAD): LBound 0, UBound -1, as VB6
+                                                   (oracle f_xmlhttp "body Byte() 8209 0 from 0") */
+        vb_aempty(&a, esz, kind);
+        a.lb[0] = lb[0]; a.ub[0] = lb[0] - 1;
+        vbvar r = vb_v_arr(&a, et == VT_DISPATCH ? VT_DISPATCH : et);
+        vb_afree(&a);
+        return r;
+    }
     switch (nd) {                               /* (vb_adim takes the bounds as arguments) */
     case 1: vb_adim(&a, esz, kind, 0, 1, lb[0], ub[0]); break;
     case 2: vb_adim(&a, esz, kind, 0, 2, lb[0], ub[0], lb[1], ub[1]); break;
@@ -488,6 +614,7 @@ static int to_variant(vbvar v, VARIANT *out)
     case VT_R4: out->vt = VT_R4; out->fltVal = v.u.f; return 1;
     case VT_R8: out->vt = VT_R8; out->dblVal = v.u.d; return 1;
     case VT_CY: out->vt = VT_CY; out->cyVal.int64 = v.u.cy; return 1;
+    case VT_I8: out->vt = VT_I8; out->llVal = v.u.ll; return 1;
     case VT_DATE: out->vt = VT_DATE; out->date = v.u.d; return 1;
     case VT_BOOL: out->vt = VT_BOOL; out->boolVal = v.u.i ? VARIANT_TRUE : VARIANT_FALSE; return 1;
     case VT_UI1: out->vt = VT_UI1; out->bVal = v.u.b; return 1;
@@ -508,10 +635,11 @@ static int to_variant(vbvar v, VARIANT *out)
             else { out->vt = VT_UNKNOWN; out->punkVal = c->unk; IUnknown_AddRef(c->unk); }
             return 1;
         }
-        out->pdispVal = ccw_of(o);              /* an object of the program: its wrapper */
+        out->pdispVal = ccw_default(o);         /* an object of the program: its wrapper */
         return out->pdispVal != 0;
     }
     }
+    if (vb_vt_raw(v.vt)) { out->vt = v.vt; memcpy(&out->llVal, &v.u.ll, 8); return 1; }   /* (from_variant: as it came) */
     vb_raise(458);                              /* Variable uses an Automation type not supported (a Type) */
     return 0;
 }
@@ -542,8 +670,7 @@ static vbvar from_variant(VARIANT *in)
     case VT_I1: return vb_v_i(in->cVal);
     case VT_UI2: return vb_v_l(in->uiVal);
     case VT_UI4: case VT_UINT: return in->ulVal <= 0x7FFFFFFFu ? vb_v_l((vb_i32)in->ulVal) : vb_v_d((double)in->ulVal);
-    case VT_I8: return in->llVal >= -2147483647LL - 1 && in->llVal <= 2147483647LL ? vb_v_l((vb_i32)in->llVal)
-                                                                                 : vb_v_d((double)in->llVal);
+    case VT_I8: return vb_v_ll(in->llVal);   /* (a LongLong: Phase 20.14) */
     case VT_UI8: return in->ullVal <= 0x7FFFFFFFull ? vb_v_l((vb_i32)in->ullVal) : vb_v_d((double)in->ullVal);
     case VT_ERROR: { vbvar r = vb_v_empty(); r.vt = VT_ERROR; r.u.l = in->scode; return r; }
     case VT_BSTR: return vb_v_s(vbs_of(in->bstrVal));
@@ -555,10 +682,21 @@ static vbvar from_variant(VARIANT *in)
     }
     case VT_DISPATCH: return vb_v_obj(rcw_of((IUnknown *)in->pdispVal));
     case VT_UNKNOWN: return vb_v_obj(rcw_of(in->punkVal));
+    case VT_VOID: case VT_HRESULT: case VT_VARIANT:   /* the result of a Sub some servers write: ServerXMLHTTP's
+                                                         setOption gives VT_VARIANT (Win7, f_xmlhttp); VB6 no error */
+        return vb_v_empty();
     }
+    if (vb_vt_raw(in->vt)) {                    /* VT_LPWSTR of a PROPVARIANT ...: kept as it is (VB6), for a DLL */
+        vbvar r = vb_v_empty(); r.vt = in->vt; memcpy(&r.u.ll, &in->llVal, 8);
+        return r;
+    }
+    if (getenv("VBRT_TRACE")) fprintf(stderr, "com: a VARIANT of type %d (458)\n", (int)in->vt);
     vb_raise(458);
     return vb_v_empty();
 }
+/* (ocxsrv.c: the properties and the Ambient of an ActiveX control of an .ocx, Phase 21.7) */
+vbvar vb_com_from_variant(void *var) { ole_load(); return from_variant((VARIANT *)var); }
+int vb_com_to_variant(vbvar v, void *var) { ole_load(); return to_variant(v, (VARIANT *)var); }
 
 /* ---------------------------------------------------------------- late binding through IDispatch */
 static DISPID com_dispid(comobj *c, const char *name, HRESULT *hr)
@@ -667,6 +805,11 @@ static vbvar com_invoke(comobj *c, DISPID id, WORD flags, vb_i32 argc, vbvar *ar
         hr = IDispatch_Invoke(c->disp, id, &g_IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_PROPERTYPUT, &dp, 0, &ei, &argerr);
     }
     IDispatch_Release(c->disp);
+    if (getenv("VBRT_TRACE")) {
+        fprintf(stderr, "com: invoke id %ld flags %d argc %d [", (long)id, (int)flags, (int)argc);
+        for (vb_i32 i = 0; i < argc; i++) fprintf(stderr, "%s%x", i ? " " : "", (unsigned)args[argc - 1 - i].vt);
+        fprintf(stderr, "] -> %08lx res %x\n", (unsigned long)hr, (unsigned)res.vt);
+    }
     vbvar r = vb_v_empty();
     if (FAILED(hr)) raise_com(hr, hr == DISP_E_EXCEPTION ? &ei : 0);
     else {
@@ -694,6 +837,13 @@ static vbvar com_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     if (FAILED(hr)) { raise_com(hr, 0); return vb_v_empty(); }
     WORD flags = kind == VBM_LET ? DISPATCH_PROPERTYPUT : kind == VBM_SET ? DISPATCH_PROPERTYPUTREF
                : (WORD)(DISPATCH_METHOD | DISPATCH_PROPERTYGET);
+    if (getenv("VBRT_TRACE")) fprintf(stderr, "com: member %s id %ld\n", name, (long)id);
+    if (argc > 0 && !_stricmp(name, "send") && vb_typeof_iid(o, "{ED8C108D-4349-11D2-91A4-00C04F7969E8}")) {
+        extern vbvar vb_xmlhttp_send_arg(vbvar v);   /* a DOMDocument of ours as the body (xmlhttp.c) */
+        vbvar b = vb_xmlhttp_send_arg(argv[0]);
+        if (vb_errpend) return vb_v_empty();
+        if (b.vt != argv[0].vt) return com_invoke(c, id, flags, 1, &b, 0);
+    }
     return com_invoke(c, id, flags, argc, argv, 1);
 }
 
@@ -818,6 +968,7 @@ typedef struct ccw {
     struct { char *name; } *names; int nnames;   /* DISPID n = names[n - 1] */
     struct ccw *next;
     tearoff *tears;
+    IDispatch **sinks; int nsinks;              /* a COM server's: the clients connected to its events (cookie i + 1) */
 } ccw;
 static ccw *ccws;                               /* one wrapper for each object */
 
@@ -828,34 +979,66 @@ static void StringFromGUID2_lb(REFIID g, WCHAR *out)
 }
 static HRESULT STDMETHODCALLTYPE ccw_qi(IDispatch *This, REFIID riid, void **pv)
 {
-    if (IsEqualGUID(riid, &g_IID_IUnknown) || IsEqualGUID(riid, &g_IID_IDispatch) || IsEqualGUID(riid, &g_IID_LbCcw)) {
-        *pv = This; IDispatch_AddRef(This); return S_OK;
-    }
     ccw *w = (ccw *)This;                       /* an interface of a type library the class Implements */
     const vb_comvt *const *cvs = w->obj->cls->comvts;
+    /* a COM server's object: its IDispatch is that of its dual _Class (the DISPIDs of the type library) */
+    int own = vb_com_own_default && cvs && cvs[0] && cvs[0]->dual && IsEqualGUID(riid, &g_IID_IDispatch);
+    if (!own && (IsEqualGUID(riid, &g_IID_IUnknown) || IsEqualGUID(riid, &g_IID_IDispatch) || IsEqualGUID(riid, &g_IID_LbCcw))) {
+        *pv = This; IDispatch_AddRef(This); return S_OK;
+    }
+    /* a Font / Picture of the program as stdole's Font / Picture (dispinterfaces: IFontDisp, IPictureDisp): a form of
+       VB6 takes UCPage1.Font into a StdFont so (oracle DEV-21/axocx2 OcxCli3); its DISPIDs: STD_DISPIDS */
+    static const IID iid_fontdisp = { 0xBEF6E003, 0xA874, 0x101A, { 0x8B, 0xBA, 0x00, 0xAA, 0x00, 0x30, 0x0C, 0xAB } };
+    static const IID iid_picdisp = { 0x7BF80981, 0xBF32, 0x101A, { 0x8B, 0xBB, 0x00, 0xAA, 0x00, 0x30, 0x0C, 0xAB } };
+    if (w->obj->cls->name && ((!strcmp(w->obj->cls->name, "Font") && IsEqualGUID(riid, &iid_fontdisp)) ||
+                              (!strcmp(w->obj->cls->name, "Picture") && IsEqualGUID(riid, &iid_picdisp)))) {
+        *pv = This; IDispatch_AddRef(This); return S_OK;
+    }
     if (getenv("VBRT_TRACE")) {
         WCHAR g[64]; char a[64];
         StringFromGUID2_lb(riid, g);
         WideCharToMultiByte(CP_UTF8, 0, g, -1, a, sizeof a, 0, 0);
         fprintf(stderr, "com: QueryInterface %s of a %s\n", a, w->obj->cls->name);
     }
-    for (int i = 0; cvs && cvs[i]; i++) {
+    static const IID iid_sei = { 0xDF0B3D60, 0x548F, 0x101B, { 0x8E, 0x65, 0x08, 0x00, 0x2B, 0x2B, 0xD1, 0x19 } };
+    const vb_comvt *found = 0;
+    if (vb_com_own_default && IsEqualGUID(riid, &iid_sei)) found = &sei_cv;   /* (a server's: ISupportErrorInfo) */
+    if (own) found = cvs[0];
+    if (!found && vb_com_own_default && (IsEqualGUID(riid, &iid_cpc_lb) || IsEqualGUID(riid, &iid_cp_lb))) {
+        IID ei;                                 /* (a server's class with events: its connection point) */
+        if (evt_iid(w->obj, &ei)) found = IsEqualGUID(riid, &iid_cpc_lb) ? &cpc_cv : &cp_cv;
+    }
+    static const IID iid_pci = { 0xB196B283, 0xBAB4, 0x101A, { 0xB6, 0x9C, 0x00, 0xAA, 0x00, 0x34, 0x1D, 0x07 } };
+    static const IID iid_pci2 = { 0xA6BC3AC0, 0xDBAA, 0x11CE, { 0x9D, 0xE3, 0x00, 0xAA, 0x00, 0x4B, 0xB8, 0x51 } };
+    if (!found && vb_com_own_default && vb_com_classinfo_hook && (IsEqualGUID(riid, &iid_pci) || IsEqualGUID(riid, &iid_pci2)) &&
+        !stdole_ti_kind(w->obj))
+        found = &pci_cv;                        /* (a server's: IProvideClassInfo2; not of a Font / Picture) */
+    static const IID iid_enumv = { 0x00020404, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
+    if (IsEqualGUID(riid, &iid_enumv)) {        /* For Each of a client over a Collection of ours */
+        *pv = ccw_enum(w->obj);
+        return *pv ? S_OK : E_NOINTERFACE;
+    }
+    for (int i = 0; !found && cvs && cvs[i]; i++) {
         WCHAR iw[64]; IID iid;
         if (MultiByteToWideChar(CP_UTF8, 0, cvs[i]->iid, -1, iw, 64) <= 0 || !ole_load() ||
             FAILED(ole.CLSIDFromString(iw, &iid)) || !IsEqualGUID(riid, &iid))
             continue;
+        found = cvs[i];
+    }
+    if (found) {
         tearoff *t;
-        for (t = w->tears; t; t = t->next) if (t->cv == cvs[i]) break;
+        for (t = w->tears; t; t = t->next) if (t->cv == found) break;
         if (!t) {
             t = (tearoff *)calloc(1, sizeof *t);
             if (!t) { *pv = 0; return E_OUTOFMEMORY; }
-            t->vtbl = cvs[i]->vtbl; t->owner = w; t->cv = cvs[i];
+            t->vtbl = found->vtbl; t->owner = w; t->cv = found;
             t->next = w->tears; w->tears = t;
         }
         IDispatch_AddRef(This);
         *pv = t;
         return S_OK;
     }
+    if (vb_com_qi_hook && vb_com_qi_hook(w->obj, This, riid, pv) == S_OK) return S_OK;   /* (an .ocx: ocxsrv.c) */
     *pv = 0; return E_NOINTERFACE;
 }
 static ULONG STDMETHODCALLTYPE ccw_addref(IDispatch *This) { return (ULONG)InterlockedIncrement(&((ccw *)This)->refs); }
@@ -867,15 +1050,90 @@ static ULONG STDMETHODCALLTYPE ccw_release(IDispatch *This)
     for (ccw **pp = &ccws; *pp; pp = &(*pp)->next) if (*pp == w) { *pp = w->next; break; }
     for (int i = 0; i < w->nnames; i++) free(w->names[i].name);
     free(w->names);
+    for (int i = 0; i < w->nsinks; i++) if (w->sinks[i]) IDispatch_Release(w->sinks[i]);
+    free(w->sinks);
     while (w->tears) { tearoff *t = w->tears; w->tears = t->next; free(t); }
     vbobj o = w->obj;
     free(w);
+    if (vb_com_ccw_gone_hook) vb_com_ccw_gone_hook(o);   /* (an .ocx: the OLE state of the control goes) */
     vb_orelease(o);                             /* may run Class_Terminate */
+    if (vb_com_ccw_count_hook) vb_com_ccw_count_hook(-1);
     return 0;
 }
-static HRESULT STDMETHODCALLTYPE ccw_tic(IDispatch *This, UINT *n) { (void)This; *n = 0; return S_OK; }
+/* the type information of an object of a COM server (comserver.c): its _Class in the server's type library */
+void *(*vb_com_typeinfo_hook)(const char *iid);
+static const char *ccw_own_iid(vbobj o)
+{
+    const vb_comvt *const *cvs = o->cls->comvts;
+    return vb_com_typeinfo_hook && vb_com_own_default && cvs && cvs[0] && cvs[0]->dual ? cvs[0]->iid : 0;
+}
+/* a Font / Picture of the program: stdole's ITypeInfo of Font / Picture (TypeName of a client: "Font", oracle
+   DEV-21/axocx2 OcxCli3) */
+static int stdole_ti_kind(vbobj o)
+{
+    const char *n = o && o->cls ? o->cls->name : 0;
+    return n && !strcmp(n, "Font") ? 1 : n && !strcmp(n, "Picture") ? 2 : 0;
+}
+static ITypeInfo *stdole_ti(vbobj o)
+{
+    static ITypeInfo *ti[2];
+    const char *n = o && o->cls ? o->cls->name : 0;
+    int k = n && !strcmp(n, "Font") ? 0 : n && !strcmp(n, "Picture") ? 1 : -1;
+    if (k < 0) return 0;
+    if (!ti[k]) {
+        static const GUID lib = { 0x00020430, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
+        static const IID ifs[2] = { { 0xBEF6E003, 0xA874, 0x101A, { 0x8B, 0xBA, 0x00, 0xAA, 0x00, 0x30, 0x0C, 0xAB } },
+                                    { 0x7BF80981, 0xBF32, 0x101A, { 0x8B, 0xBB, 0x00, 0xAA, 0x00, 0x30, 0x0C, 0xAB } } };
+        HMODULE m = LoadLibraryA("oleaut32.dll");
+        HRESULT (WINAPI *lrt)(REFGUID, WORD, WORD, LCID, ITypeLib **) = 0;
+        FARPROC f = m ? GetProcAddress(m, "LoadRegTypeLib") : 0;
+        memcpy(&lrt, &f, sizeof f);
+        ITypeLib *tl = 0;
+        if (lrt && SUCCEEDED(lrt(&lib, 2, 0, 0, &tl)) && tl) {
+            ITypeLib_GetTypeInfoOfGuid(tl, &ifs[k], &ti[k]);
+            ITypeLib_Release(tl);
+        }
+    }
+    if (ti[k]) ITypeInfo_AddRef(ti[k]);
+    return ti[k];
+}
+static HRESULT STDMETHODCALLTYPE ccw_tic(IDispatch *This, UINT *n)
+{
+    vbobj o = ((ccw *)This)->obj;
+    *n = ccw_own_iid(o) || (o->cls && o->cls->name && (!strcmp(o->cls->name, "Font") || !strcmp(o->cls->name, "Picture"))) ? 1 : 0;
+    return S_OK;
+}
 static HRESULT STDMETHODCALLTYPE ccw_ti(IDispatch *This, UINT i, LCID l, ITypeInfo **t)
-{ (void)This; (void)i; (void)l; *t = 0; return E_NOTIMPL; }
+{
+    (void)l;
+    if (i == 0 && (*t = stdole_ti(((ccw *)This)->obj)) != 0) return S_OK;
+    const char *iid = ccw_own_iid(((ccw *)This)->obj);
+    *t = iid && i == 0 ? (ITypeInfo *)vb_com_typeinfo_hook(iid) : 0;
+    return *t ? S_OK : iid ? DISP_E_BADINDEX : E_NOTIMPL;
+}
+/* the DISPIDs of stdole's Font and Picture: a Font / Picture of the program given to COM is called with them (a form of
+   VB6: UCPage1.Font.Charset, early bound, without GetIDsOfNames; oracle DEV-21/axocx2 OcxCli3) */
+static const struct { const char *cls, *name; DISPID id; } STD_DISPIDS[] = {
+    { "Font", "name", 0 }, { "Font", "size", 2 }, { "Font", "bold", 3 }, { "Font", "italic", 4 },
+    { "Font", "underline", 5 }, { "Font", "strikethrough", 6 }, { "Font", "weight", 7 }, { "Font", "charset", 8 },
+    { "Picture", "handle", 0 }, { "Picture", "hpal", 2 }, { "Picture", "type", 3 }, { "Picture", "width", 4 },
+    { "Picture", "height", 5 },
+};
+static int std_dispid(const vb_class *cls, const char *name, DISPID *id)
+{
+    for (size_t i = 0; i < sizeof STD_DISPIDS / sizeof STD_DISPIDS[0]; i++)
+        if (cls && cls->name && !strcmp(cls->name, STD_DISPIDS[i].cls) && !strcmp(name, STD_DISPIDS[i].name)) {
+            *id = STD_DISPIDS[i].id; return 1;
+        }
+    return 0;
+}
+static const char *std_dispid_name(const vb_class *cls, DISPID id)
+{
+    for (size_t i = 0; i < sizeof STD_DISPIDS / sizeof STD_DISPIDS[0]; i++)
+        if (cls && cls->name && !strcmp(cls->name, STD_DISPIDS[i].cls) && STD_DISPIDS[i].id == id) return STD_DISPIDS[i].name;
+    return 0;
+}
+#define CCW_DYN 0x10000                         /* (the DISPIDs given by name: above those of stdole) */
 static HRESULT STDMETHODCALLTYPE ccw_ids(IDispatch *This, REFIID riid, LPOLESTR *names, UINT n, LCID lcid, DISPID *ids)
 {
     (void)riid; (void)lcid;
@@ -889,6 +1147,8 @@ static HRESULT STDMETHODCALLTYPE ccw_ids(IDispatch *This, REFIID riid, LPOLESTR 
         if (k) { ids[k] = DISPID_UNKNOWN; hr = DISP_E_UNKNOWNNAME; continue; }   /* (named arguments: none) */
         int found = 0;
         const vb_class *cls = w->obj->cls;
+        DISPID sid;
+        if (std_dispid(cls, nm, &sid)) { ids[k] = sid; continue; }
         for (vb_i32 i = 0; i < cls->nmembers; i++) if (!strcmp(cls->members[i].name, nm)) { found = 1; break; }
         if (!found && !cls->fallback) { ids[k] = DISPID_UNKNOWN; hr = DISP_E_UNKNOWNNAME; continue; }
         int i;
@@ -898,9 +1158,38 @@ static HRESULT STDMETHODCALLTYPE ccw_ids(IDispatch *This, REFIID riid, LPOLESTR 
             if (!nt) return E_OUTOFMEMORY;
             w->names = nt; w->names[w->nnames++].name = strdup(nm);
         }
-        ids[k] = (DISPID)(i + 1);
+        ids[k] = (DISPID)(i + 1 + (std_dispid_name(cls, 2) ? CCW_DYN : 0));
     }
     return hr;
+}
+/* IDispatch::Invoke: the ByRef arguments (VT_BYREF) our code changed get their new values */
+static void dispatch_byref_back(DISPPARAMS *dp, vb_i32 argc, vbvar *orig, vbvar *argv)
+{
+    for (vb_i32 i = 0; i < argc; i++) {
+        VARIANT *a = &dp->rgvarg[argc - 1 - i];
+        if (!(a->vt & VT_BYREF) || (orig && !val_changed(orig[i], argv[i]))) continue;
+        VARIANT nv;
+        if (!to_variant(argv[i], &nv)) break;
+        if (a->vt == (VT_BYREF | VT_VARIANT)) { ole.VariantClear(a->pvarVal); *a->pvarVal = nv; }
+        else {
+            VARIANT cv; ole.VariantInit(&cv);
+            if (SUCCEEDED(ole.VariantChangeType(&cv, &nv, 0, (VARTYPE)(a->vt & ~VT_BYREF)))) {
+                switch (a->vt & ~VT_BYREF) {
+                case VT_I2: *a->piVal = cv.iVal; break;
+                case VT_I4: *a->plVal = cv.lVal; break;
+                case VT_R4: *a->pfltVal = cv.fltVal; break;
+                case VT_R8: *a->pdblVal = cv.dblVal; break;
+                case VT_BOOL: *a->pboolVal = cv.boolVal; break;
+                case VT_UI1: *a->pbVal = cv.bVal; break;
+                case VT_CY: *a->pcyVal = cv.cyVal; break;
+                case VT_DATE: *a->pdate = cv.date; break;
+                case VT_BSTR: ole.SysFreeString(*a->pbstrVal); *a->pbstrVal = cv.bstrVal; cv.vt = VT_EMPTY; break;
+                }
+            }
+            ole.VariantClear(&cv);
+            ole.VariantClear(&nv);
+        }
+    }
 }
 static HRESULT STDMETHODCALLTYPE ccw_invoke(IDispatch *This, DISPID id, REFIID riid, LCID lcid, WORD flags,
                                             DISPPARAMS *dp, VARIANT *res, EXCEPINFO *ei, UINT *argerr)
@@ -908,8 +1197,11 @@ static HRESULT STDMETHODCALLTYPE ccw_invoke(IDispatch *This, DISPID id, REFIID r
     (void)riid; (void)lcid; (void)argerr;
     ccw *w = (ccw *)This;
     const char *name;
-    if (id == DISPID_VALUE) name = "";
-    else if (id >= 1 && id <= w->nnames) name = w->names[id - 1].name;
+    int base = std_dispid_name(w->obj->cls, 2) ? CCW_DYN : 0;   /* a Font / Picture: stdole's DISPIDs first */
+    const char *sn = base ? std_dispid_name(w->obj->cls, id) : 0;
+    if (sn) name = sn;
+    else if (id == DISPID_VALUE) name = "";
+    else if (id >= base + 1 && id <= base + w->nnames) name = w->names[id - base - 1].name;
     else return DISP_E_MEMBERNOTFOUND;
     vb_i32 argc = dp ? (vb_i32)dp->cArgs : 0;
     vb_i32 kind = (flags & DISPATCH_PROPERTYPUTREF) ? VBM_SET : (flags & DISPATCH_PROPERTYPUT) ? VBM_LET
@@ -927,31 +1219,7 @@ static HRESULT STDMETHODCALLTYPE ccw_invoke(IDispatch *This, DISPID id, REFIID r
     if (!vb_errpend) r = vb_late_o(w->obj, name, kind, argc, argv);
     HRESULT hr = S_OK;
     if (!vb_errpend) {
-        for (vb_i32 i = 0; i < argc; i++) {     /* ByRef: what our code changed goes back */
-            VARIANT *a = &dp->rgvarg[argc - 1 - i];
-            if (!(a->vt & VT_BYREF) || (orig && !val_changed(orig[i], argv[i]))) continue;
-            VARIANT nv;
-            if (!to_variant(argv[i], &nv)) break;
-            if (a->vt == (VT_BYREF | VT_VARIANT)) { ole.VariantClear(a->pvarVal); *a->pvarVal = nv; }
-            else {
-                VARIANT cv; ole.VariantInit(&cv);
-                if (SUCCEEDED(ole.VariantChangeType(&cv, &nv, 0, (VARTYPE)(a->vt & ~VT_BYREF)))) {
-                    switch (a->vt & ~VT_BYREF) {
-                    case VT_I2: *a->piVal = cv.iVal; break;
-                    case VT_I4: *a->plVal = cv.lVal; break;
-                    case VT_R4: *a->pfltVal = cv.fltVal; break;
-                    case VT_R8: *a->pdblVal = cv.dblVal; break;
-                    case VT_BOOL: *a->pboolVal = cv.boolVal; break;
-                    case VT_UI1: *a->pbVal = cv.bVal; break;
-                    case VT_CY: *a->pcyVal = cv.cyVal; break;
-                    case VT_DATE: *a->pdate = cv.date; break;
-                    case VT_BSTR: ole.SysFreeString(*a->pbstrVal); *a->pbstrVal = cv.bstrVal; cv.vt = VT_EMPTY; break;
-                    }
-                }
-                ole.VariantClear(&cv);
-                ole.VariantClear(&nv);
-            }
-        }
+        dispatch_byref_back(dp, argc, orig, argv);
         if (res && !vb_errpend) { if (!to_variant(r, res)) ole.VariantInit(res); }
     }
     if (vb_errpend) {                           /* our error: DISP_E_EXCEPTION with its number and text */
@@ -981,6 +1249,7 @@ static IDispatch *ccw_of(vbobj o)
     if (!w) { vb_raise(7); return 0; }
     w->vtbl = &ccw_vtbl; w->refs = 1; w->obj = o; vb_oaddref(o);
     w->next = ccws; ccws = w;
+    if (vb_com_ccw_count_hook) vb_com_ccw_count_hook(1);   /* (an ActiveX EXE counts the objects of its clients) */
     return (IDispatch *)w;
 }
 
@@ -993,13 +1262,263 @@ static void *ccw_object(IUnknown *u)
     return 0;
 }
 
+/* ---------------------------------------------------------------- the COM server (Phase 21, comserver.c)
+ * In a server the classes' own dual interfaces (_Class) come first in their vtables (cgen own_vtable); an object
+ * given to a client is that interface, which a client compiled against the type library calls by its vtable. */
+static IDispatch *ccw_default(vbobj o)
+{
+    IDispatch *d = ccw_of(o);
+    const vb_comvt *const *cvs = o->cls->comvts;
+    if (!d || !vb_com_own_default || !cvs || !cvs[0] || !cvs[0]->dual) return d;
+    WCHAR iw[64]; IID iid; void *p = 0;
+    if (MultiByteToWideChar(CP_UTF8, 0, cvs[0]->iid, -1, iw, 64) > 0 && SUCCEEDED(ole.CLSIDFromString(iw, &iid)) &&
+        SUCCEEDED(ccw_qi(d, &iid, &p)) && p) {
+        IDispatch_Release(d);
+        return (IDispatch *)p;
+    }
+    return d;
+}
+/* the object of a new instance as the interface a client asks for (IClassFactory::CreateInstance) */
+vb_i32 vb_com_server_qi(vbobj o, const void *riid, void **pv)
+{
+    *pv = 0;
+    IDispatch *d = ccw_of(o);
+    if (!d) return E_OUTOFMEMORY;
+    HRESULT hr = ccw_qi(d, (REFIID)riid, pv);
+    ccw_release(d);
+    return hr;
+}
+/* IEnumVARIANT of an object of the program that For Each goes over (a Collection, a class with NewEnum): what the
+   NewEnum of a server's class gives a client (Set NewEnum = m_c.[_NewEnum]: VBScript's and VB6's For Each). The items
+   are taken when the enumerator is made (as the runtime's own For Each does) */
+typedef struct ccwenum {
+    const IEnumVARIANTVtbl *vtbl;
+    LONG refs;
+    vbvar v;                                    /* the object (or its enumerator) */
+    vb_i32 i, n;
+} ccwenum;
+static HRESULT STDMETHODCALLTYPE ce_qi(IEnumVARIANT *This, REFIID riid, void **pv)
+{
+    static const IID iid_enum = { 0x00020404, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
+    if (IsEqualGUID(riid, &g_IID_IUnknown) || IsEqualGUID(riid, &iid_enum)) {
+        *pv = This; InterlockedIncrement(&((ccwenum *)This)->refs); return S_OK;
+    }
+    *pv = 0; return E_NOINTERFACE;
+}
+static ULONG STDMETHODCALLTYPE ce_addref(IEnumVARIANT *This) { return (ULONG)InterlockedIncrement(&((ccwenum *)This)->refs); }
+static ULONG STDMETHODCALLTYPE ce_release(IEnumVARIANT *This)
+{
+    ccwenum *e = (ccwenum *)This;
+    LONG n = InterlockedDecrement(&e->refs);
+    if (!n) { vb_vfree(&e->v); free(e); }
+    return (ULONG)n;
+}
+static HRESULT STDMETHODCALLTYPE ce_next(IEnumVARIANT *This, ULONG celt, VARIANT *out, ULONG *fetched)
+{
+    ccwenum *e = (ccwenum *)This;
+    ULONG k = 0;
+    void *stash = vb_err_stash();
+    vb_i32 m = vb_mark();
+    for (; k < celt && e->i < e->n; k++, e->i++) {
+        vbvar it = vb_each_item(e->v, e->i);
+        if (vb_errpend || !to_variant(it, &out[k])) { vb_err_clear_pending(); ole.VariantInit(&out[k]); }
+    }
+    vb_release(m);
+    vb_err_unstash(stash);
+    if (fetched) *fetched = k;
+    return k == celt ? S_OK : S_FALSE;
+}
+static HRESULT STDMETHODCALLTYPE ce_skip(IEnumVARIANT *This, ULONG celt)
+{
+    ccwenum *e = (ccwenum *)This;
+    e->i += (vb_i32)celt;
+    if (e->i > e->n) { e->i = e->n; return S_FALSE; }
+    return S_OK;
+}
+static HRESULT STDMETHODCALLTYPE ce_reset(IEnumVARIANT *This) { ((ccwenum *)This)->i = 0; return S_OK; }
+static HRESULT STDMETHODCALLTYPE ce_clone(IEnumVARIANT *This, IEnumVARIANT **out);
+static const IEnumVARIANTVtbl ce_vtbl = { ce_qi, ce_addref, ce_release, ce_next, ce_skip, ce_reset, ce_clone };
+static ccwenum *ce_make(vbvar v)
+{
+    ccwenum *e = (ccwenum *)calloc(1, sizeof *e);
+    if (!e) return 0;
+    e->vtbl = &ce_vtbl; e->refs = 1;
+    vb_vset(&e->v, v);
+    void *stash = vb_err_stash();
+    vb_i32 m = vb_mark();
+    e->n = vb_each_count(e->v);
+    vb_release(m);
+    int bad = vb_errpend != 0;
+    vb_err_clear_pending();
+    vb_err_unstash(stash);
+    if (bad || e->n < 0) { vb_vfree(&e->v); free(e); return 0; }
+    return e;
+}
+static HRESULT STDMETHODCALLTYPE ce_clone(IEnumVARIANT *This, IEnumVARIANT **out)
+{
+    ccwenum *e = ce_make(((ccwenum *)This)->v);
+    if (!e) { *out = 0; return E_OUTOFMEMORY; }
+    e->i = ((ccwenum *)This)->i;
+    *out = (IEnumVARIANT *)e;
+    return S_OK;
+}
+static void *ccw_enum(vbobj o)
+{
+    if (!o->cls->each_count && !o->cls->enummember) return 0;
+    void *stash = vb_err_stash();
+    vb_i32 m = vb_mark();
+    vbvar v = vb_v_empty();
+    vb_vset(&v, vb_v_obj(o));
+    vb_each_begin(&v);                          /* (a class with NewEnum: its enumerator) */
+    int bad = vb_errpend != 0;
+    vb_err_clear_pending();
+    vb_err_unstash(stash);
+    ccwenum *e = bad ? 0 : ce_make(v);
+    vb_vfree(&v);
+    vb_release(m);
+    return e;
+}
+
+/* ISupportErrorInfo of the objects of a server: the error of a call (error_out: SetErrorInfo) is for the client, so
+   that it shows the number, source and description of Err.Raise (VB6: "Failure number 2", not "Automation error") */
+static vb_i32 VB_STDCALL sei_supports(void *t, const void *riid) { (void)t; (void)riid; return S_OK; }
+static void *const sei_vtbl[] = { (void *)vb_comvt_qi, (void *)vb_comvt_addref, (void *)vb_comvt_release,
+                                  (void *)sei_supports };
+static const vb_comvt sei_cv = { "{DF0B3D60-548F-101B-8E65-08002B2BD119}", 0, 0, 0, sei_vtbl };
+
+/* the events of a server's object (RaiseEvent): IConnectionPointContainer with the one connection point of its
+   __Class (comserver.c gives its IID); the clients' sinks get IDispatch::Invoke with the DISPID of the event */
+const char *(*vb_com_evt_iid_hook)(const vb_class *cls);
+static int evt_iid(vbobj o, IID *iid)
+{
+    const char *s = vb_com_evt_iid_hook && vb_com_own_default ? vb_com_evt_iid_hook(o->cls) : 0;
+    WCHAR w[64];
+    return s && MultiByteToWideChar(CP_UTF8, 0, s, -1, w, 64) > 0 && SUCCEEDED(ole.CLSIDFromString(w, iid));
+}
+static vb_i32 VB_STDCALL cpc_enum(void *t, void **e) { (void)t; *e = 0; return E_NOTIMPL; }
+int (*vb_com_evt_old_hook)(const vb_class *cls, const void *iid);   /* (an earlier IID of __Class: Binary Compatibility) */
+static vb_i32 VB_STDCALL cpc_find(void *t, const IID *riid, void **cp)
+{
+    tearoff *to = (tearoff *)t;
+    IID iid;
+    *cp = 0;
+    if (!evt_iid(to->owner->obj, &iid) || (!IsEqualGUID(riid, &iid) &&
+        !(vb_com_evt_old_hook && vb_com_evt_old_hook(to->owner->obj->cls, riid)))) return CONNECT_E_NOCONNECTION;
+    return ccw_qi((IDispatch *)to->owner, &iid_cp_lb, cp);
+}
+static vb_i32 VB_STDCALL cp_iface(void *t, IID *iid)
+{ return evt_iid(((tearoff *)t)->owner->obj, iid) ? S_OK : E_UNEXPECTED; }
+static vb_i32 VB_STDCALL cp_container(void *t, void **c)
+{ return ccw_qi((IDispatch *)((tearoff *)t)->owner, &iid_cpc_lb, c); }
+static vb_i32 VB_STDCALL cp_advise(void *t, IUnknown *sink, DWORD *cookie)
+{
+    ccw *w = ((tearoff *)t)->owner;
+    IID iid;
+    IDispatch *d = 0;
+    *cookie = 0;
+    if (!sink) return E_POINTER;
+    if (!evt_iid(w->obj, &iid) || FAILED(IUnknown_QueryInterface(sink, &iid, (void **)&d)) || !d)
+        if (FAILED(IUnknown_QueryInterface(sink, &g_IID_IDispatch, (void **)&d)) || !d) return CONNECT_E_CANNOTCONNECT;
+    int i;
+    for (i = 0; i < w->nsinks && w->sinks[i]; i++) ;
+    if (i == w->nsinks) {
+        IDispatch **ns = (IDispatch **)realloc(w->sinks, sizeof *ns * (size_t)(w->nsinks + 1));
+        if (!ns) { IDispatch_Release(d); return E_OUTOFMEMORY; }
+        w->sinks = ns; w->nsinks++;
+    }
+    w->sinks[i] = d;
+    *cookie = (DWORD)(i + 1);
+    return S_OK;
+}
+static vb_i32 VB_STDCALL cp_unadvise(void *t, DWORD cookie)
+{
+    ccw *w = ((tearoff *)t)->owner;
+    if (!cookie || (int)cookie > w->nsinks || !w->sinks[cookie - 1]) return CONNECT_E_NOCONNECTION;
+    IDispatch *d = w->sinks[cookie - 1];
+    w->sinks[cookie - 1] = 0;
+    IDispatch_Release(d);
+    return S_OK;
+}
+static vb_i32 VB_STDCALL cp_enum(void *t, void **e) { (void)t; *e = 0; return E_NOTIMPL; }
+static void *const cpc_vtbl[] = { (void *)vb_comvt_qi, (void *)vb_comvt_addref, (void *)vb_comvt_release,
+                                  (void *)cpc_enum, (void *)cpc_find };
+static void *const cp_vtbl[] = { (void *)vb_comvt_qi, (void *)vb_comvt_addref, (void *)vb_comvt_release,
+                                 (void *)cp_iface, (void *)cp_container, (void *)cp_advise, (void *)cp_unadvise,
+                                 (void *)cp_enum };
+static const vb_comvt cpc_cv = { "{B196B284-BAB4-101A-B69C-00AA00341D07}", 0, 0, 0, cpc_vtbl };
+static const vb_comvt cp_cv = { "{B196B286-BAB4-101A-B69C-00AA00341D07}", 0, 0, 0, cp_vtbl };
+
+/* IProvideClassInfo2 of a server's object: its coclass (comserver.c) and the IID of its events (hosts that connect
+   to the default source interface by themselves: WScript.CreateObject with a prefix, scripting hosts) */
+void *(*vb_com_classinfo_hook)(const vb_class *cls);
+static vb_i32 VB_STDCALL pci_classinfo(void *t, void **ti)
+{
+    *ti = vb_com_classinfo_hook ? vb_com_classinfo_hook(((tearoff *)t)->owner->obj->cls) : 0;
+    return *ti ? S_OK : E_NOTIMPL;
+}
+static vb_i32 VB_STDCALL pci_guid(void *t, DWORD kind, GUID *g)
+{
+    if (kind != 1 /* GUIDKIND_DEFAULT_SOURCE_DISP_IID */) return E_INVALIDARG;
+    return evt_iid(((tearoff *)t)->owner->obj, g) ? S_OK : E_NOTIMPL;
+}
+static void *const pci_vtbl[] = { (void *)vb_comvt_qi, (void *)vb_comvt_addref, (void *)vb_comvt_release,
+                                  (void *)pci_classinfo, (void *)pci_guid };
+static const vb_comvt pci_cv = { "{A6BC3AC0-DBAA-11CE-9DE3-00AA004BB851}", 0, 0, 0, pci_vtbl };
+
+vbvar vb_com_notimpl(vbobj o, vb_i32 argc, vbvar *argv) { (void)o; (void)argc; (void)argv; vb_raise(445); return vb_v_empty(); }
+vb_i32 VB_STDCALL vb_comvt_pad(void *t) { (void)t; return E_NOTIMPL; }
+
+/* RaiseEvent of a server's class (cgen): to every connected client, the arguments as VARIANTs, the ByRef ones
+   (bit i of byref) as VT_BYREF of their own type, whose new values come back (Cancel = True) */
+void vb_com_srv_fire(vbobj src, vb_i32 dispid, vb_i32 argc, vbvar *argv, vb_u32 byref)
+{
+    ccw *w;
+    src = vb_oid(src);
+    for (w = ccws; w; w = w->next) if (w->obj == src) break;
+    if (!w || !w->nsinks || argc > 32) return;
+    VARIANT vals[32], args[32];
+    for (int s = 0; s < w->nsinks && !vb_errpend; s++) {
+        IDispatch *d = w->sinks[s];
+        if (!d) continue;
+        int ok = 1;
+        for (vb_i32 i = 0; i < argc; i++) {
+            ole.VariantInit(&vals[i]); ole.VariantInit(&args[argc - 1 - i]);
+            if (ok && !to_variant(argv[i], &vals[i])) ok = 0;
+            VARIANT *a = &args[argc - 1 - i];
+            if (byref & (1u << i)) {
+                if (vals[i].vt == VT_VARIANT || vals[i].vt & VT_ARRAY) { a->vt = VT_BYREF | VT_VARIANT; a->pvarVal = &vals[i]; }
+                else { a->vt = (VARTYPE)(VT_BYREF | vals[i].vt); a->byref = &vals[i].lVal; }
+            } else *a = vals[i];
+        }
+        if (ok) {
+            IDispatch_AddRef(d);
+            DISPPARAMS dp = { argc ? args : 0, 0, (UINT)argc, 0 };
+            EXCEPINFO ei; memset(&ei, 0, sizeof ei);
+            UINT ae = 0;
+            HRESULT hr = IDispatch_Invoke(d, dispid, &iid_null_lb, 0, DISPATCH_METHOD, &dp, 0, &ei, &ae);
+            if (hr == DISP_E_EXCEPTION) { ole.SysFreeString(ei.bstrSource); ole.SysFreeString(ei.bstrDescription);
+                                          ole.SysFreeString(ei.bstrHelpFile); }
+            IDispatch_Release(d);
+            for (vb_i32 i = 0; i < argc; i++)
+                if ((byref & (1u << i)) && SUCCEEDED(hr)) vb_vset(&argv[i], from_variant(&vals[i]));
+        }
+        for (vb_i32 i = 0; i < argc; i++) ole.VariantClear(&vals[i]);
+    }
+}
+
 /* ---------------------------------------------------------------- the vtables of Implements Lib.IFace */
 vb_i32 VB_STDCALL vb_comvt_qi(void *t, const void *riid, void **pv)
 { return ccw_qi((IDispatch *)((tearoff *)t)->owner, (REFIID)riid, pv); }
 vb_u32 VB_STDCALL vb_comvt_addref(void *t) { return ccw_addref((IDispatch *)((tearoff *)t)->owner); }
 vb_u32 VB_STDCALL vb_comvt_release(void *t) { return ccw_release((IDispatch *)((tearoff *)t)->owner); }
-vb_i32 VB_STDCALL vb_comvt_tic(void *t, vb_u32 *n) { (void)t; *n = 0; return S_OK; }
-vb_i32 VB_STDCALL vb_comvt_ti(void *t, vb_u32 i, vb_u32 lcid, void **ti) { (void)t; (void)i; (void)lcid; *ti = 0; return E_NOTIMPL; }
+vb_i32 VB_STDCALL vb_comvt_tic(void *t, vb_u32 *n)
+{ *n = vb_com_typeinfo_hook && vb_com_own_default ? 1 : 0; (void)t; return S_OK; }
+vb_i32 VB_STDCALL vb_comvt_ti(void *t, vb_u32 i, vb_u32 lcid, void **ti)
+{
+    (void)lcid;
+    *ti = vb_com_typeinfo_hook && vb_com_own_default && i == 0 ? vb_com_typeinfo_hook(((tearoff *)t)->cv->iid) : 0;
+    return *ti ? S_OK : E_NOTIMPL;
+}
 
 static const vb_comslot *slot_named(const vb_comvt *cv, const char *nm)
 {
@@ -1049,6 +1568,8 @@ static HRESULT error_out(void)
     return hr;
 }
 
+vb_i32 vb_com_error_out(void) { return error_out(); }   /* (comserver.c: an error of Class_Initialize) */
+
 static VARTYPE kind_vt(char k)
 {
     switch (k | 0x20) {
@@ -1083,6 +1604,7 @@ static vbvar nat_in(char k, void *p)
 /* a value of the program into a native out argument (q: its storage; fresh: nothing to free there before) */
 static void nat_out(char k, void *q, vbvar v, int fresh)
 {
+    if ((k | 0x20) == 'r') return;              /* a record (DPNMSG_RECEIVE): the runtime's callbacks pass it as a Variant */
     if ((k | 0x20) == 'v') {
         VARIANT nv;
         if (!to_variant(v, &nv)) return;
@@ -1121,6 +1643,154 @@ static void nat_out(char k, void *q, vbvar v, int fresh)
     ole.VariantClear(&cv);
 }
 
+/* ---------------------------------------------------------------- records of a COM server (Phase 21)
+ * A Public Type of the server's type library in COM's memory: the fields in order, each aligned to min(its size, 4)
+ * as VB6 lays them out (comsrv/tlbwrite write the same offsets), a String a BSTR, an object an IDispatch, a Variant a
+ * VARIANT, a dynamic array a SAFEARRAY *, a Type inside a Type in place. */
+static size_t crec_size(const vb_udt *u, size_t *align);
+static size_t crec_kind(vb_i32 kind, const vb_udt *u, size_t *align)
+{
+    size_t sz;
+    switch (kind) {
+    case VBK_I2: case VBK_BOOL: sz = 2; break;
+    case VBK_I4: case VBK_R4: sz = 4; break;
+    case VBK_R8: case VBK_CY: case VBK_DATE: case VBK_I8: sz = 8; break;
+    case VBK_U8: sz = 1; break;
+    case VBK_STR: case VBK_OBJ: sz = sizeof(void *); break;
+    case VBK_VAR: sz = sizeof(VARIANT); break;
+    case VBK_UDT: return u ? crec_size(u, align) : (*align = 4, 0);
+    default: sz = 4; break;
+    }
+    *align = sz < 4 ? sz : 4;
+    return sz;
+}
+static size_t crec_field(const vb_ufield *f, const char *src, size_t *align, vb_i32 *count)
+{
+    *count = 1;
+    if (f->arr == 2) { *align = 4; return sizeof(void *); }
+    size_t one = crec_kind(f->kind, f->udt, align);
+    if (f->arr == 1) { const vbarr *a = (const vbarr *)(src + f->offset); *count = a->nd ? a->n : 0; }
+    return one * (size_t)*count;
+}
+static size_t crec_size(const vb_udt *u, size_t *align)
+{
+    size_t off = 0, al = 1;
+    for (int i = 0; i < u->nfields; i++) {
+        size_t a; vb_i32 n;
+        /* (the count of a fixed array: from a copy of the Type, made by its init) */
+        void *tmp = calloc(1, (size_t)u->size + 16);
+        if (tmp && u->init) u->init(tmp);
+        size_t sz = crec_field(&u->fields[i], tmp ? (const char *)tmp : "", &a, &n);
+        if (tmp) { if (u->free) u->free(tmp); free(tmp); }
+        if (a > al) al = a;
+        off = (off + a - 1) / a * a + sz;
+    }
+    if (align) *align = al;
+    return (off + al - 1) / al * al;
+}
+static void crec_put_value(vb_i32 kind, const vb_udt *u, const char *src, char *d, int fresh);
+static void crec_put(const vb_udt *u, const char *src, char *dst, int fresh)
+{
+    size_t off = 0;
+    for (int i = 0; i < u->nfields; i++) {
+        const vb_ufield *f = &u->fields[i];
+        size_t a; vb_i32 cnt;
+        size_t sz = crec_field(f, src, &a, &cnt);
+        off = (off + a - 1) / a * a;
+        if (f->arr == 2) {
+            SAFEARRAY **pp = (SAFEARRAY **)(dst + off);
+            if (!fresh && *pp) ole.SafeArrayDestroy(*pp);
+            vb_i32 vt = f->kind == VBK_STR ? VT_BSTR : f->kind == VBK_VAR ? VT_VARIANT : f->kind == VBK_OBJ ? VT_DISPATCH :
+                        f->kind == VBK_I2 ? VT_I2 : f->kind == VBK_BOOL ? VT_BOOL : f->kind == VBK_R4 ? VT_R4 :
+                        f->kind == VBK_R8 ? VT_R8 : f->kind == VBK_CY ? VT_CY : f->kind == VBK_DATE ? VT_DATE :
+                        f->kind == VBK_U8 ? VT_UI1 : VT_I4;
+            const vbarr *ar = (const vbarr *)(src + f->offset);
+            *pp = ar->nd ? sa_of((vbarr *)ar, vt) : 0;
+        } else if (f->arr == 1 && cnt) {
+            const vbarr *ar = (const vbarr *)(src + f->offset);
+            size_t one = sz / (size_t)cnt;
+            for (vb_i32 k = 0; k < cnt; k++)
+                crec_put_value(f->kind, f->udt, ar->data + (size_t)k * (size_t)ar->esz, dst + off + (size_t)k * one, fresh);
+        } else if (f->arr == 0) crec_put_value(f->kind, f->udt, src + f->offset, dst + off, fresh);
+        off += sz;
+    }
+}
+static void crec_put_value(vb_i32 kind, const vb_udt *u, const char *src, char *d, int fresh)
+{
+    switch (kind) {
+    case VBK_I2: case VBK_BOOL: memcpy(d, src, 2); break;
+    case VBK_I4: case VBK_R4: memcpy(d, src, 4); break;
+    case VBK_R8: case VBK_CY: case VBK_DATE: case VBK_I8: memcpy(d, src, 8); break;
+    case VBK_U8: *d = *src; break;
+    case VBK_STR: {
+        BSTR *b = (BSTR *)d;
+        if (!fresh && *b) ole.SysFreeString(*b);
+        *b = ((const vbs *)src)->p ? bstr_of(*(const vbs *)src) : 0;
+        break;
+    }
+    case VBK_OBJ: {
+        IDispatch **p = (IDispatch **)d;
+        if (!fresh && *p) IDispatch_Release(*p);
+        *p = 0;
+        VARIANT t;
+        if (*(vbobj const *)src && to_variant(vb_v_obj(*(vbobj const *)src), &t)) *p = t.vt == VT_DISPATCH ? t.pdispVal : 0;
+        break;
+    }
+    case VBK_VAR: {
+        VARIANT *v = (VARIANT *)d;
+        if (!fresh) ole.VariantClear(v);
+        if (!to_variant(*(const vbvar *)src, v)) ole.VariantInit(v);
+        break;
+    }
+    case VBK_UDT: if (u) crec_put(u, src, d, fresh); break;
+    }
+}
+static void crec_get_value(vb_i32 kind, const vb_udt *u, char *dst, const char *s);
+static void crec_get(const vb_udt *u, char *dst, const char *src)
+{
+    size_t off = 0;
+    for (int i = 0; i < u->nfields; i++) {
+        const vb_ufield *f = &u->fields[i];
+        size_t a; vb_i32 cnt;
+        size_t sz = crec_field(f, dst, &a, &cnt);
+        off = (off + a - 1) / a * a;
+        if (f->arr == 2) {
+            SAFEARRAY *sa = *(SAFEARRAY *const *)(src + off);
+            vbarr *ar = (vbarr *)(dst + f->offset);
+            if (sa) {
+                VARTYPE et = VT_VARIANT;
+                ole.SafeArrayGetVartype(sa, &et);
+                vbvar t = arr_of(sa, et);
+                if (t.vt & VT_ARRAY) { vb_afree(ar); vb_acopy(ar, t.u.a); }
+            }
+        } else if (f->arr == 1 && cnt) {
+            vbarr *ar = (vbarr *)(dst + f->offset);
+            size_t one = sz / (size_t)cnt;
+            for (vb_i32 k = 0; k < cnt; k++)
+                crec_get_value(f->kind, f->udt, ar->data + (size_t)k * (size_t)ar->esz, src + off + (size_t)k * one);
+        } else if (f->arr == 0) crec_get_value(f->kind, f->udt, dst + f->offset, src + off);
+        off += sz;
+    }
+}
+static void crec_get_value(vb_i32 kind, const vb_udt *u, char *dst, const char *s)
+{
+    switch (kind) {
+    case VBK_I2: case VBK_BOOL: memcpy(dst, s, 2); break;
+    case VBK_I4: case VBK_R4: memcpy(dst, s, 4); break;
+    case VBK_R8: case VBK_CY: case VBK_DATE: case VBK_I8: memcpy(dst, s, 8); break;
+    case VBK_U8: *dst = *s; break;
+    case VBK_STR: vb_sset((vbs *)dst, vbs_of(*(BSTR const *)s)); break;
+    case VBK_OBJ: vb_oset((vbobj *)dst, rcw_of(*(IUnknown *const *)s)); break;
+    case VBK_VAR: vb_vset((vbvar *)dst, from_variant((VARIANT *)s)); break;
+    case VBK_UDT: if (u) crec_get(u, dst, s); break;
+    }
+}
+/* a record argument of a vtable function: from the client's memory, and back (fresh: memory with nothing to free) */
+static void rec_from_client(const vb_udt *u, void *mem, const void *p)
+{ if (vb_com_own_default) crec_get(u, (char *)mem, (const char *)p); else vb_udt_from_native(u, mem, p); }
+static void rec_to_client(const vb_udt *u, const void *mem, void *p, int fresh)
+{ if (vb_com_own_default) crec_put(u, (const char *)mem, (char *)p, fresh); else vb_udt_to_native(u, mem, p); }
+
 /* a function of the vtable: args[i] the address of the i-th argument as it was passed (for one passed by reference:
    the address of the pointer); the slot's procedure runs with them as Variants, the ByRef ones go back */
 vb_i32 vb_comvt_call(void *t, vb_i32 slot, void **args)
@@ -1129,15 +1799,42 @@ vb_i32 vb_comvt_call(void *t, vb_i32 slot, void **args)
     const vb_comslot *sl = &to->cv->slots[slot];
     vbobj o = to->owner->obj;
     if (getenv("VBRT_TRACE")) fprintf(stderr, "com: %s.%s (vtable)\n", o->cls->name, sl->name);
-    vb_i32 argc = (vb_i32)strlen(sl->kinds);
+    vb_i32 argc = (vb_i32)strlen(sl->kinds), nk = argc;
+    /* a ParamArray (P, the last: a SAFEARRAY ** of Variants, COM server): its elements, the procedure's arguments */
+    SAFEARRAY *pa = 0; LONG palb = 0, paub = -1; VARIANT *pav = 0;
+    if (nk && sl->kinds[nk - 1] == 'P') {
+        nk--; argc--;
+        SAFEARRAY **pp = *(SAFEARRAY ***)args[nk];
+        pa = pp ? *pp : 0;
+        if (pa && ole.SafeArrayGetDim(pa) == 1 && SUCCEEDED(ole.SafeArrayGetLBound(pa, 1, &palb)) &&
+            SUCCEEDED(ole.SafeArrayGetUBound(pa, 1, &paub)) && paub >= palb &&
+            SUCCEEDED(ole.SafeArrayAccessData(pa, (void **)&pav)))
+            argc += (vb_i32)(paub - palb + 1);
+        else pa = 0;
+    }
     void *stash = vb_err_stash();
     vb_i32 m = vb_mark();
     vbvar *argv = (vbvar *)calloc((size_t)(argc ? argc : 1), sizeof(vbvar));
     vbvar *orig = (vbvar *)calloc((size_t)(argc ? argc : 1), sizeof(vbvar));
-    if (!argv || !orig) { free(argv); free(orig); vb_err_unstash(stash); return E_OUTOFMEMORY; }
-    for (vb_i32 i = 0; i < argc && !vb_errpend; i++) {
+    if (!argv || !orig) { free(argv); free(orig); if (pa) ole.SafeArrayUnaccessData(pa); vb_err_unstash(stash); return E_OUTOFMEMORY; }
+    for (vb_i32 i = nk; i < argc && !vb_errpend; i++) vb_vset(&argv[i], from_variant(&pav[i - nk]));
+    if (pa) ole.SafeArrayUnaccessData(pa);
+    for (vb_i32 i = 0; i < nk && !vb_errpend; i++) {
         char k = sl->kinds[i];
         void *p = (k >= 'A' && k <= 'Z') ? *(void **)args[i] : args[i];
+        const vb_udt *ru = (k | 0x20) == 'r' && sl->udts ? (const vb_udt *)sl->udts[i] : 0;
+        if (ru) {                               /* a record: a copy of the caller's, in the layout of the program */
+            void *mem = calloc(1, (size_t)ru->size + 16);
+            if (mem) {
+                if (ru->init) ru->init(mem);
+                rec_from_client(ru, mem, (k >= 'A' && k <= 'Z') ? p : args[i]);
+                vb_vset(&argv[i], vb_v_rec(mem, ru));
+                if (ru->free) ru->free(mem);
+                free(mem);
+            }
+            vb_vset(&orig[i], argv[i]);
+            continue;
+        }
         vb_vset(&argv[i], p ? nat_in(k, p) : vb_v_empty());
         vb_vset(&orig[i], argv[i]);
     }
@@ -1145,16 +1842,39 @@ vb_i32 vb_comvt_call(void *t, vb_i32 slot, void **args)
     vb_oaddref(o);
     if (!vb_errpend) r = sl->fn(o, argc, argv);
     HRESULT hr = S_OK;
+    vb_i32 ri = (vb_i32)strlen(sl->kinds);      /* the native position of the [out, retval] */
     if (!vb_errpend) {
-        for (vb_i32 i = 0; i < argc && !vb_errpend; i++) {
+        for (vb_i32 i = 0; i < nk && !vb_errpend; i++) {
             char k = sl->kinds[i];
+            const vb_udt *ru = k == 'R' && sl->udts ? (const vb_udt *)sl->udts[i] : 0;
+            if (ru && *(void **)args[i]) {      /* a record ByRef: what the procedure left in it, back */
+                void *mem = calloc(1, (size_t)ru->size + 16);
+                if (mem) {
+                    if (ru->init) ru->init(mem);
+                    vb_v2rec(argv[i], ru, mem);
+                    if (!vb_errpend) rec_to_client(ru, mem, *(void **)args[i], 0);
+                    if (ru->free) ru->free(mem);
+                    free(mem);
+                }
+                continue;
+            }
             if (k >= 'A' && k <= 'Z' && *(void **)args[i] && val_changed(orig[i], argv[i]))
                 nat_out(k, *(void **)args[i], argv[i], 0);
         }
-        if (sl->ret && !vb_errpend && *(void **)args[argc]) nat_out(sl->ret, *(void **)args[argc], r, 1);
+        const vb_udt *rru = (sl->ret | 0x20) == 'r' && sl->udts ? (const vb_udt *)sl->udts[ri] : 0;
+        if (rru && !vb_errpend && *(void **)args[ri]) {   /* a record the Function gives (DWRITE_MATRIX) */
+            void *mem = calloc(1, (size_t)rru->size + 16);
+            if (mem) {
+                if (rru->init) rru->init(mem);
+                vb_v2rec(r, rru, mem);
+                if (!vb_errpend) rec_to_client(rru, mem, *(void **)args[ri], 1);
+                if (rru->free) rru->free(mem);
+                free(mem);
+            }
+        } else if (sl->ret && !vb_errpend && *(void **)args[ri]) nat_out(sl->ret, *(void **)args[ri], r, 1);
     }
     if (vb_errpend) hr = error_out();
-    vb_vfree(&r);
+    /* (r: a temporary of the thunk, freed by vb_release as in ccw_invoke) */
     for (vb_i32 i = 0; i < argc; i++) { vb_vfree(&argv[i]); vb_vfree(&orig[i]); }
     free(argv); free(orig);
     vb_release(m);
@@ -1183,15 +1903,33 @@ vb_i32 VB_STDCALL vb_comvt_invoke(void *t, vb_i32 id, const void *riid, vb_u32 l
     if (!sl) return DISP_E_MEMBERNOTFOUND;
     vbobj o = to->owner->obj;
     vb_i32 argc = dp ? (vb_i32)dp->cArgs : 0;
+    if (dp && dp->cNamedArgs && !(dp->cNamedArgs == 1 && dp->rgdispidNamedArgs[0] == DISPID_PROPERTYPUT))
+        return DISP_E_NONAMEDARGS;
+    /* a parameter ByRef of a type (Long *): what DispInvoke takes, a VT_BYREF of that type, or Type mismatch (VB6:
+       a Variant of VBScript given to ByRef n As Long, oracle DEV-21 vbs.txt "byref: 13") */
+    for (vb_i32 i = 0; i < argc && sl->kinds[i]; i++) {
+        char k = sl->kinds[i];
+        if (k < 'A' || k > 'Z' || k == 'V' || k == 'A' || k == 'R' || k == 'P') continue;
+        VARTYPE want = (VARTYPE)(VT_BYREF | kind_vt(k)), got = dp->rgvarg[argc - 1 - i].vt;
+        if (k == 'O' && (got == (VT_BYREF | VT_UNKNOWN) || got == (VT_BYREF | VT_DISPATCH))) continue;
+        if (got != want && got != VT_ERROR) { if (argerr) *argerr = (vb_u32)(argc - 1 - i); return DISP_E_TYPEMISMATCH; }
+    }
     void *stash = vb_err_stash();
     vb_i32 m = vb_mark();
     vbvar *argv = (vbvar *)calloc((size_t)(argc ? argc : 1), sizeof(vbvar));
-    if (!argv) { vb_err_unstash(stash); return E_OUTOFMEMORY; }
-    for (vb_i32 i = 0; i < argc && !vb_errpend; i++) vb_vset(&argv[i], from_variant(&dp->rgvarg[argc - 1 - i]));
+    vbvar *orig = (vbvar *)calloc((size_t)(argc ? argc : 1), sizeof(vbvar));
+    if (!argv || !orig) { free(argv); free(orig); vb_err_unstash(stash); return E_OUTOFMEMORY; }
+    for (vb_i32 i = 0; i < argc && !vb_errpend; i++) {
+        vb_vset(&argv[i], from_variant(&dp->rgvarg[argc - 1 - i]));
+        vb_vset(&orig[i], argv[i]);
+    }
     vbvar r = vb_v_empty();
     vb_oaddref(o);
     if (!vb_errpend) r = sl->fn(o, argc, argv);
     HRESULT hr = S_OK;
+    if (!vb_errpend) dispatch_byref_back(dp, argc, orig, argv);
+    for (vb_i32 i = 0; i < argc; i++) vb_vfree(&orig[i]);
+    free(orig);
     if (!vb_errpend && res) { if (!to_variant(r, res)) ole.VariantInit(res); }
     if (vb_errpend) {
         vb_i32 num; vbs src = { 0, 0, 0 }, desc = { 0, 0, 0 };
@@ -1204,7 +1942,7 @@ vb_i32 VB_STDCALL vb_comvt_invoke(void *t, vb_i32 id, const void *riid, vb_u32 l
         }
         hr = DISP_E_EXCEPTION;
     }
-    vb_vfree(&r);
+    /* (r: a temporary of the thunk, freed by vb_release) */
     for (vb_i32 i = 0; i < argc; i++) vb_vfree(&argv[i]);
     free(argv);
     vb_release(m);
@@ -1418,9 +2156,23 @@ static IUnknown *com_iface_of(comobj *c, const char *iid)
     if (MultiByteToWideChar(CP_UTF8, 0, iid, -1, w, 64) <= 0 || FAILED(ole.CLSIDFromString(w, &g)) ||
         FAILED(IUnknown_QueryInterface(c->unk, &g, (void **)&p)))
         p = 0;
+    /* no such interface, but the object was made from another pointer than its IUnknown: that pointer, as VB6 passes
+       what the variable holds (The trick's CustomRenderer: vbaObjSetAddref cSimpSink, ObjPtr(cSink) - a sink whose
+       QueryInterface does not give ID2D1SimplifiedGeometrySink on some systems; error 13 before) */
+    if (!p && c->given) { p = c->given; IUnknown_AddRef(p); }
     void *nt = realloc(c->ifs, sizeof *c->ifs * (size_t)(c->nifs + 1));
     if (nt) { c->ifs = nt; c->ifs[c->nifs].iid = iid; c->ifs[c->nifs].p = p; c->nifs++; }
     return p;
+}
+
+/* ObjPtr of an object of COM: its interface (the variable's, else IDispatch / IUnknown), kept by the object, as a
+   number for the Declares (VB6: ObjPtr(pps) is the IPropertyStore pointer) */
+vb_i32 vb_objptr_com(vbobj o, const char *iid)
+{
+    comobj *c = (comobj *)o;
+    IUnknown *p = iid ? com_iface_of(c, iid) : 0;
+    if (!p) p = c->disp ? (IUnknown *)c->disp : c->unk;
+    return p ? vb_varptr(p, (vb_i32)sizeof(void *)) : 0;
 }
 
 /* an object (a value of the program) as the interface iid wants (0: IDispatch), a reference the caller releases */
@@ -1434,6 +2186,10 @@ static IUnknown *obj_as(vbvar v, const char *iid)
     if (MultiByteToWideChar(CP_UTF8, 0, iid, -1, w, 64) > 0 && SUCCEEDED(ole.CLSIDFromString(w, &g)))
         IUnknown_QueryInterface(u, &g, (void **)&p);
     IUnknown_Release(u);
+    if (!p && vb_is_com(v.u.o)) {               /* the pointer it was made from (com_iface_of: vbaObjSetAddref) */
+        comobj *c = (comobj *)vb_oid(v.u.o);
+        if (c->given) { p = c->given; IUnknown_AddRef(p); }
+    }
     if (!p) vb_raise(13);                       /* not that interface: Type mismatch */
     return p;
 }
@@ -1445,7 +2201,15 @@ vb_i64 vb_com_vtthis(vbobj o, const char *iid, vb_declare *d)
     d->state = 0; d->fn = 0;
     o = vb_oid(o);
     if (!o) { vb_raise(91); return 0; }
-    if (!vb_is_com(o)) { vb_raise(430); return 0; }   /* an object of the program has no vtable of that interface */
+    if (!vb_is_com(o)) {
+        if (vb_ownif && vb_ownif->ours && !vb_ownif->ours(o)) {   /* an object of the program that Implements it */
+            const vb_comvt *cv = vb_comvt_find(o, iid);
+            if (cv) { d->fn = (void *)cv; d->state = 4; return (vb_i64)(intptr_t)o; }
+        }
+        void *q = vb_ownif ? vb_ownif->iface(o, iid) : 0;   /* an object of the runtime with vtables (DirectX 7) */
+        if (q) { d->fn = (*(void ***)q)[atoi(d->entry)]; d->state = 2; return (vb_i64)(intptr_t)q; }
+        vb_raise(430); return 0;                /* an object of the program has no vtable of that interface */
+    }
     IUnknown *p = com_iface_of((comobj *)o, iid);
     if (!p) { vb_raise(13); return 0; }
     d->fn = (*(void ***)p)[atoi(d->entry)];
@@ -1456,6 +2220,8 @@ vb_i64 vb_com_vtthis(vbobj o, const char *iid, vb_declare *d)
 vbobj vb_com_from_unk(void *unk)            /* takes the reference of unk; a statement temporary */
 {
     if (!unk) return 0;
+    vbobj own = vb_ownif ? vb_ownif->object(unk) : 0;   /* one of the runtime's (DirectX 7) */
+    if (own) return vb_otmp(own);
     vbobj r = rcw_of((IUnknown *)unk);
     IUnknown_Release((IUnknown *)unk);
     return r;
@@ -1466,7 +2232,12 @@ void *vb_com_bstr_make(const vbs *s) { return (ole_load() && s) ? (void *)bstr_o
 vbs vb_com_bstr_take(void *b) { vbs r = vbs_of((BSTR)b); if (b) ole.SysFreeString((BSTR)b); return r; }
 void vb_com_bstr_free(void *b) { if (b) ole.SysFreeString((BSTR)b); }
 void *vb_com_unk_of(vbobj o, const char *iid)   /* (the Variant only lends the object: not released) */
-{ o = vb_oid(o); return o ? (void *)obj_as(vb_v_obj(o), iid) : 0; }
+{
+    o = vb_oid(o);
+    void *p = o && !vb_is_com(o) && vb_ownif ? vb_ownif->iface(o, iid) : 0;   /* the runtime's (DirectX 7) */
+    if (p) { IUnknown_AddRef((IUnknown *)p); return p; }
+    return o ? (void *)obj_as(vb_v_obj(o), iid) : 0;
+}
 void vb_com_unref(void *p) { if (p) IUnknown_Release((IUnknown *)p); }
 
 vbvar vb_com_call(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 argc, vbvar *argv)
@@ -1578,6 +2349,7 @@ vb_bool vb_typeof_iid(vbobj o, const char *iid)
 {
     o = vb_oid(o);
     if (!o) { vb_raise(91); return 0; }         /* (VB6: TypeOf Nothing Is ... is error 91) */
+    { extern int vb_xml_iid(vbobj o, const char *iid); if (vb_xml_iid(o, iid)) return -1; }   /* (xmlsax.c) */
     if (!vb_is_com(o)) return comvts_have(o, iid) ? -1 : 0;
     if (!ole_load()) return 0;
     comobj *c = (comobj *)o;
@@ -1996,6 +2768,93 @@ static HRESULT ax_new(const CLSID *cl, IUnknown **u)
     return hr;
 }
 
+/* the site of a control while it loads (OLEMISC_SETCLIENTSITEFIRST): the container's Extender (the control of the form:
+   Name, Left, Top ...) and its ambient properties (UserMode, DisplayName), as a form of VB6 gives them to the control's
+   ReadProperties / InitProperties (a user control of VB6 or of LinBASIC: PropBag.ReadProperty("Caption",
+   Extender.Name)); AtlAxWin's own site has no Extender (and Wine's AtlAxWin has none before a control is in it) */
+static vbobj ax_ext_next;                       /* vb_ax_extender: the control of the form of the next vb_ax_create */
+void vb_ax_extender(vbobj ctl) { ax_ext_next = ctl; }
+static const GUID g_IID_IOleControlSite = { 0xB196B289, 0xBAB4, 0x101A, { 0xB6, 0x9C, 0x00, 0xAA, 0x00, 0x34, 0x1D, 0x07 } };
+typedef struct axsite {
+    const IOleClientSiteVtbl *cs;
+    const IOleControlSiteVtbl *ocs;
+    const IDispatchVtbl *amb;
+    LONG refs;
+    vbobj ext;
+} axsite;
+#define AXS(p, f) ((axsite *)((char *)(p) - offsetof(axsite, f)))
+static HRESULT axs_qi(axsite *s, REFIID r, void **pv)
+{
+    if (IsEqualGUID(r, &g_IID_IUnknown) || IsEqualGUID(r, &g_IID_IOleClientSite)) *pv = &s->cs;
+    else if (IsEqualGUID(r, &g_IID_IOleControlSite)) *pv = &s->ocs;
+    else if (IsEqualGUID(r, &g_IID_IDispatch)) *pv = &s->amb;
+    else { *pv = 0; return E_NOINTERFACE; }
+    InterlockedIncrement(&s->refs);
+    return S_OK;
+}
+static ULONG axs_release(axsite *s)
+{
+    LONG n = InterlockedDecrement(&s->refs);
+    if (!n) free(s);
+    return (ULONG)n;
+}
+#define AXS_UNK(I, f) \
+    static HRESULT STDMETHODCALLTYPE axs_##f##_qi(I *This, REFIID r, void **pv) { return axs_qi(AXS(This, f), r, pv); } \
+    static ULONG STDMETHODCALLTYPE axs_##f##_ar(I *This) { return (ULONG)InterlockedIncrement(&AXS(This, f)->refs); } \
+    static ULONG STDMETHODCALLTYPE axs_##f##_rl(I *This) { return axs_release(AXS(This, f)); }
+AXS_UNK(IOleClientSite, cs)
+AXS_UNK(IOleControlSite, ocs)
+AXS_UNK(IDispatch, amb)
+static HRESULT STDMETHODCALLTYPE axs_SaveObject(IOleClientSite *This) { (void)This; return S_OK; }
+static HRESULT STDMETHODCALLTYPE axs_GetMoniker(IOleClientSite *This, DWORD a, DWORD w, IMoniker **m) { (void)This; (void)a; (void)w; if (m) *m = 0; return E_NOTIMPL; }
+static HRESULT STDMETHODCALLTYPE axs_GetContainer(IOleClientSite *This, IOleContainer **c) { (void)This; if (c) *c = 0; return E_NOINTERFACE; }
+static HRESULT STDMETHODCALLTYPE axs_ShowObject(IOleClientSite *This) { (void)This; return S_OK; }
+static HRESULT STDMETHODCALLTYPE axs_OnShowWindow(IOleClientSite *This, BOOL b) { (void)This; (void)b; return S_OK; }
+static HRESULT STDMETHODCALLTYPE axs_RequestNewObjectLayout(IOleClientSite *This) { (void)This; return E_NOTIMPL; }
+static const IOleClientSiteVtbl axs_cs_vtbl = { axs_cs_qi, axs_cs_ar, axs_cs_rl, axs_SaveObject, axs_GetMoniker,
+                                                axs_GetContainer, axs_ShowObject, axs_OnShowWindow, axs_RequestNewObjectLayout };
+static HRESULT STDMETHODCALLTYPE axs_OnControlInfoChanged(IOleControlSite *This) { (void)This; return S_OK; }
+static HRESULT STDMETHODCALLTYPE axs_LockInPlaceActive(IOleControlSite *This, BOOL b) { (void)This; (void)b; return S_OK; }
+static HRESULT STDMETHODCALLTYPE axs_GetExtendedControl(IOleControlSite *This, IDispatch **d)
+{
+    axsite *s = AXS(This, ocs);
+    if (!d) return E_POINTER;
+    *d = s->ext ? ccw_of(s->ext) : 0;
+    return *d ? S_OK : E_NOTIMPL;
+}
+static HRESULT STDMETHODCALLTYPE axs_TransformCoords(IOleControlSite *This, POINTL *a, POINTF *b, DWORD f) { (void)This; (void)a; (void)b; (void)f; return E_NOTIMPL; }
+static HRESULT STDMETHODCALLTYPE axs_TranslateAccelerator(IOleControlSite *This, MSG *m, DWORD k) { (void)This; (void)m; (void)k; return S_FALSE; }
+static HRESULT STDMETHODCALLTYPE axs_OnFocus(IOleControlSite *This, BOOL f) { (void)This; (void)f; return S_OK; }
+static HRESULT STDMETHODCALLTYPE axs_ShowPropertyFrame(IOleControlSite *This) { (void)This; return E_NOTIMPL; }
+static const IOleControlSiteVtbl axs_ocs_vtbl = { axs_ocs_qi, axs_ocs_ar, axs_ocs_rl, axs_OnControlInfoChanged,
+                                                  axs_LockInPlaceActive, axs_GetExtendedControl, axs_TransformCoords,
+                                                  axs_TranslateAccelerator, axs_OnFocus, axs_ShowPropertyFrame };
+static HRESULT STDMETHODCALLTYPE axs_tic(IDispatch *This, UINT *n) { (void)This; if (n) *n = 0; return S_OK; }
+static HRESULT STDMETHODCALLTYPE axs_ti(IDispatch *This, UINT i, LCID l, ITypeInfo **t) { (void)This; (void)i; (void)l; if (t) *t = 0; return E_NOTIMPL; }
+static HRESULT STDMETHODCALLTYPE axs_ids(IDispatch *This, REFIID r, LPOLESTR *n, UINT c, LCID l, DISPID *id)
+{ (void)This; (void)r; (void)n; (void)l; for (UINT i = 0; i < c; i++) id[i] = DISPID_UNKNOWN; return DISP_E_UNKNOWNNAME; }
+static HRESULT STDMETHODCALLTYPE axs_invoke(IDispatch *This, DISPID id, REFIID r, LCID l, WORD f, DISPPARAMS *dp,
+                                            VARIANT *res, EXCEPINFO *ei, UINT *ae)
+{
+    (void)r; (void)l; (void)f; (void)dp; (void)ei; (void)ae;
+    axsite *s = AXS(This, amb);
+    if (!res) return DISP_E_MEMBERNOTFOUND;
+    ole.VariantInit(res);
+    if (id == -709) { res->vt = VT_BOOL; res->boolVal = VARIANT_TRUE; return S_OK; }      /* UserMode */
+    if (id == -702 && s->ext) {                                                         /* DisplayName: its Name */
+        vb_i32 m = vb_mark();
+        void *stash = vb_err_stash();
+        vbvar n = vb_late_o(s->ext, "Name", VBM_GET, 0, 0);
+        int ok = !vb_errpend && to_variant(n, res);
+        vb_err_clear_pending();
+        vb_err_unstash(stash);
+        vb_release(m);
+        return ok ? S_OK : DISP_E_MEMBERNOTFOUND;
+    }
+    return DISP_E_MEMBERNOTFOUND;
+}
+static const IDispatchVtbl axs_amb_vtbl = { axs_amb_qi, axs_amb_ar, axs_amb_rl, axs_tic, axs_ti, axs_ids, axs_invoke };
+
 void *vb_ax_create(const char *clsid, const char *const *props, void *parent, int w, int h)
 {
     int trace = getenv("VBRT_TRACE") != 0;
@@ -2019,10 +2878,20 @@ void *vb_ax_create(const char *clsid, const char *const *props, void *parent, in
     SIZEL ext = { 0, 0 }; int has_ext = 0;
     IOleObject *oo = 0;
     DWORD misc = 0;
+    vbobj axext = ax_ext_next;
+    ax_ext_next = 0;
     if (SUCCEEDED(IUnknown_QueryInterface(u, &g_IID_IOleObject, (void **)&oo)) && oo) {
         IUnknown *host = 0; IOleClientSite *site = 0;
         if (FAILED(IOleObject_GetMiscStatus(oo, DVASPECT_CONTENT, &misc))) misc = 0;
-        if ((misc & (OLEMISC_SETCLIENTSITEFIRST | OLEMISC_INVISIBLEATRUNTIME)) &&
+        if ((misc & OLEMISC_SETCLIENTSITEFIRST) && !(misc & OLEMISC_INVISIBLEATRUNTIME) && axext) {
+            /* (the Extender for its ReadProperties: our site while it loads; AtlAxWin's when it is put in its window) */
+            axsite *as = (axsite *)calloc(1, sizeof *as);
+            if (as) {
+                as->cs = &axs_cs_vtbl; as->ocs = &axs_ocs_vtbl; as->amb = &axs_amb_vtbl; as->refs = 1; as->ext = axext;
+                IOleObject_SetClientSite(oo, (IOleClientSite *)&as->cs);
+                axs_release(as);
+            }
+        } else if ((misc & (OLEMISC_SETCLIENTSITEFIRST | OLEMISC_INVISIBLEATRUNTIME)) &&
             SUCCEEDED(atl.AtlAxGetHost(hw, &host)) && host) {
             if (SUCCEEDED(IUnknown_QueryInterface(host, &g_IID_IOleClientSite, (void **)&site)) && site) {
                 IOleObject_SetClientSite(oo, site);
@@ -2855,3 +3724,7 @@ void vb_ole_raise(int err, vb_i32 hr)
 }
 
 #endif
+
+/* a Declare ... As IFoo / As Object: the interface pointer the procedure gives (SHCreateMemStream of oleexp), the
+   object with its reference (cgen call_dll) */
+vbobj vb_com_from_ret(vb_i64 p) { return vb_com_from_unk((void *)(intptr_t)p); }

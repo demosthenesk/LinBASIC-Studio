@@ -10,6 +10,8 @@
 import glob, os, shutil, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'compiler'))
+sys.path.insert(0, os.path.join(HERE, '..'))
+from progrun import run_prog   # noqa: E402  (tests/progrun.py: a program that does not end, with its Wine)
 from lbvc.driver import compile_project, build_exe, find_runtime   # noqa: E402
 
 
@@ -34,7 +36,7 @@ def main():
             continue
         cmd = [exe] if target == 'linux' else ['wine', exe]
         env = dict(os.environ, WINEDEBUG='-all', QT_QPA_PLATFORM='offscreen')
-        r = subprocess.run(cmd, cwd=work, capture_output=True, text=True, timeout=120, env=env)
+        r = run_prog(cmd, 120, cwd=work, capture_output=True, text=True, env=env)
         out = os.path.join(work, 'out.txt')
         got = open(out, 'rb').read() if os.path.exists(out) else b''
         if r.returncode != 0:

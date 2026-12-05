@@ -28,7 +28,7 @@ The types of leaves, constants, variables and calls come from the callback tyof(
 """
 
 FLOAT = {'Single', 'Double', 'Date'}
-RANK = ['Byte', 'Boolean', 'Integer', 'Long', 'Single', 'Double', 'Currency', 'Date']
+RANK = ['Byte', 'Boolean', 'Integer', 'Long', 'LongLong', 'Single', 'Double', 'Currency', 'Date']
 CONV = {'cint': 'Integer', 'clng': 'Long', 'cdbl': 'Double', 'cdate': 'Date'}
 TRANSPARENT = ('abs', 'cdbl', 'clng', 'cint', 'cdate', 'len')
 NARROW = ('Integer', 'Byte', 'Boolean')

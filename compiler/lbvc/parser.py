@@ -18,10 +18,13 @@ class N:
 
 TYPE_WORDS = {'INTEGER': 'Integer', 'LONG': 'Long', 'SINGLE': 'Single', 'DOUBLE': 'Double',
               'CURRENCY': 'Currency', 'BOOLEAN': 'Boolean', 'BYTE': 'Byte', 'STRING': 'String',
-              'VARIANT': 'Variant', 'DATE': 'Date', 'OBJECT': 'Object', 'ANY': 'Any'}
+              'VARIANT': 'Variant', 'DATE': 'Date', 'OBJECT': 'Object', 'ANY': 'Any',
+              # VBA 7 (Phase 20.14): LongLong (8 bytes); LongPtr is a Long, as in 32-bit Office - a program's pointers
+              # are numbers of 32 bits here (VarPtr, AddressOf), on 64-bit Windows too
+              'LONGLONG': 'LongLong', 'LONGPTR': 'Long'}
 DEFTYPES = {'DEFINT': 'Integer', 'DEFLNG': 'Long', 'DEFSNG': 'Single', 'DEFDBL': 'Double', 'DEFCUR': 'Currency',
             'DEFBOOL': 'Boolean', 'DEFBYTE': 'Byte', 'DEFSTR': 'String', 'DEFVAR': 'Variant', 'DEFDATE': 'Date',
-            'DEFOBJ': 'Object'}
+            'DEFOBJ': 'Object', 'DEFLNGLNG': 'LongLong', 'DEFLNGPTR': 'Long'}
 CMP_OPS = ('=', '<>', '<', '>', '<=', '>=')
 
 
@@ -122,6 +125,7 @@ class Parser:
     # ---------------------------------------------------------------- module
     def parse_module(self):
         items = self.module.items
+        seen_proc = False
         while True:
             self.skip_nl()
             t = self.t
@@ -131,7 +135,15 @@ class Parser:
                 while self.t.kind not in ('nl', 'eof'):
                     self.pos += 1
                 continue
-            items.append(self.module_item())
+            item = self.module_item()
+            if item.kind == 'proc' and not getattr(item, 'lib', None):   # (a Declare is a declaration)
+                seen_proc = True
+            elif seen_proc and getattr(self.module, 'late_err', None) is None:
+                # (VB6 Make, oracle DEV-20 rd35, rd48, rd50, rd51: a declaration after a procedure; VB6 reports it
+                # after the errors of the declarations, compile-6.8 c34: cgen raises it then)
+                self.module.late_err = VBError("Only comments may appear after End Sub, End Function, or End Property",
+                                               t.line, t.col, self.filename)
+            items.append(item)
         return self.module
 
     def module_item(self):
@@ -353,6 +365,7 @@ class Parser:
     def declare_stmt(self, scope):
         """Declare Sub|Function Name [CDecl] Lib "lib" [Alias "entry"] [(params)] [As type]"""
         line = self.next().line
+        self.accept_word('PTRSAFE')              # Declare PtrSafe (VBA 7): the same Declare here
         k = self.next()
         if not k.is_kw('SUB', 'FUNCTION'):
             self.err("expected: Sub or Function", k)

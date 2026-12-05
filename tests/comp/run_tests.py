@@ -8,6 +8,8 @@
 import glob, os, re, shutil, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'compiler'))
+sys.path.insert(0, os.path.join(HERE, '..'))
+from progrun import run_prog   # noqa: E402  (tests/progrun.py: a program that does not end, with its Wine)
 sys.path.insert(0, os.path.join(HERE, '..', 'forms'))
 from lbvc.driver import compile_project, build_exe, find_runtime, register_component   # noqa: E402
 from run_tests import oracle_env                                  # noqa: E402  (tests/forms)
@@ -58,7 +60,7 @@ def main():
             cmd = ['xvfb-run', '-a', '-s', '-screen 0 1024x768x24', 'wine', exe]
             env.pop('QT_QPA_PLATFORM', None)
             env.setdefault('WINEDEBUG', '-all')
-        r = subprocess.run(cmd, cwd=exe_dir, capture_output=True, text=True, timeout=180, env=env)
+        r = run_prog(cmd, 180, cwd=exe_dir, capture_output=True, text=True, env=env)
         out = os.path.join(work, 'expected', n + '.txt')
         got = open(out, 'rb').read() if os.path.exists(out) else b''
         if r.returncode != 0:

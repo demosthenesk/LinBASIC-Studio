@@ -25,9 +25,11 @@ SRC_ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 
 
 # ---------------------------------------------------------------- the JSON document of a library
-SCHEMA = 5      # 2: "sig" of the functions of interfaces (Implements of a library, Phase 15.3); 3: libflags;
+SCHEMA = 7      # 2: "sig" of the functions of interfaces (Implements of a library, Phase 15.3); 3: libflags;
                 # 4: modules of DLL entries ("dll", "entry"), the offsets of records; 5: the types of an imported
-                # library by its index (Win32API.tlb:#174 -> Win32Tlb_Lib.BGRA, issue #2)
+                # library by its index (Win32API.tlb:#174 -> Win32Tlb_Lib.BGRA, issue #2); 6: by its GUID
+                # (dwvb_impl.tlb's DWVB.tlb:{GUID} -> DWVBLib.IDWriteFontFileLoader, Phase 20.15); 7: "byref2" of
+                # a parameter IFoo ** (Phase 20.20)
 
 
 def raw_type(td, fix):
@@ -72,6 +74,7 @@ def lib_doc(lib, short, file, fix=lambda n: n, exports=None):
                 e["params"] = [{"name": p.name,
                                 "type": tdesc(p.type.inner if p.type.is_ptr() and p.type.inner else p.type),
                                 "byref": p.type.is_ptr(), "flags": _flags(p.flags, PFLAGS),
+                                **({"byref2": True} if p.type.is_ptr() and p.type.inner and p.type.inner.is_ptr() else {}),
                                 **({"default": p.default} if p.default is not None else {})}
                                for p in m.params]
                 if m.nopt:                      # cParamsOpt: the last n are optional (Variant); -1: ParamArray
@@ -155,7 +158,7 @@ def imported_names(base, dirs):
         if not d:
             continue
         p = ci_join(d, [base])
-        if not os.path.isfile(p):
+        if not p or not os.path.isfile(p):
             continue
         key = (os.path.abspath(p), os.path.getmtime(p))
         if key not in _IMPORTED:
@@ -167,6 +170,31 @@ def imported_names(base, dirs):
         if _IMPORTED[key]:
             return _IMPORTED[key]
     return None
+
+
+_IMPORTED_G = {}
+
+
+def imported_guids(base, dirs):
+    """{GUID: 'Lib.Type'} of a type library another one imports by its file name (dwvb_impl.tlb's
+    'DWVB.tlb:{GUID}' of The trick's DirectWrite libraries), found in dirs, or {}"""
+    for d in dirs:
+        if not d:
+            continue
+        p = ci_join(d, [base])
+        if not p or not os.path.isfile(p):
+            continue
+        key = (os.path.abspath(p), os.path.getmtime(p))
+        if key not in _IMPORTED_G:
+            try:
+                lb = TypeLib.load(p, 1)
+                nm = re.sub(r'\W', '_', lb.name or 'Library')
+                _IMPORTED_G[key] = {t.guid.upper(): f"{nm}.{t.name}" for t in lb.types if t.guid}
+            except Exception:                   # noqa: BLE001 - not a type library
+                _IMPORTED_G[key] = {}
+        if _IMPORTED_G[key]:
+            return _IMPORTED_G[key]
+    return {}
 
 
 def make_fix(lib, dirs=()):
@@ -191,10 +219,19 @@ def make_fix(lib, dirs=()):
             return f"{imp[0]}.{imp[1][int(m.group(2))]}"
         return m.group(0)
 
+    full_re = re.compile(r"([\w.\\]+):(\{[0-9A-Fa-f-]+\})")
+
+    def by_guid(m):
+        g = m.group(2).upper()
+        if g in types:
+            return types[g]
+        other = imported_guids(re.split(r"[\\/]", m.group(1))[-1], dirs)   # a type of another library
+        return other.get(g, m.group(0))
+
     def fix(name):
         if not name:
             return name
-        return idx_re.sub(by_index, ref_re.sub(lambda m: types.get(m.group(1).upper(), m.group(0)), name))
+        return idx_re.sub(by_index, full_re.sub(by_guid, name))
     return fix
 
 

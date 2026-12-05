@@ -35,6 +35,11 @@ Sub Main()
     Set cn = New ADODB.Connection
     cn.Open "Driver={SQLite3 ODBC Driver};Database=" & p
     Chk "open"
+    If cn.State <> adStateOpen Then          ' (no SQLite3 ODBC Driver: the loops of the test would not end, as in VB6)
+        Out "not open"
+        CloseOut
+        Exit Sub
+    End If
     Out "state=" & cn.State & " provider=" & cn.Provider & " cursorloc=" & cn.CursorLocation & " errors=" & cn.Errors.Count
     Out "dbms=" & cn.Properties("DBMS Name").Value
     Chk "props"

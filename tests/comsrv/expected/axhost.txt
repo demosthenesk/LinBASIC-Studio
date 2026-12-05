@@ -1,0 +1,11 @@
+caption: hello
+value: 5
+backcolor: FFC0C0
+log: [read]
+value2: 10
+usermode: True
+font: MS Sans Serif
+extender: UCDemo1 240 240 False UCDemo
+object: UCDemo
+dyn: Dyn1 [init] False
+events: [changed 8][changed 10]

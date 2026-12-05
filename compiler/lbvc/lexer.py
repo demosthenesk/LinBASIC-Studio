@@ -14,7 +14,7 @@ class VBError(Exception):
 
 KEYWORDS = set("""
 ADDRESSOF AND ANY APPEND AS BINARY BOOLEAN BYREF BYTE BYVAL CALL CASE CLOSE CONST CURRENCY DATE DECLARE
-DEFBOOL DEFBYTE DEFCUR DEFDATE DEFDBL DEFINT DEFLNG DEFOBJ DEFSNG DEFSTR DEFVAR DIM DO DOUBLE EACH ELSE ELSEIF
+DEFBOOL DEFBYTE DEFCUR DEFDATE DEFDBL DEFINT DEFLNG DEFLNGLNG DEFLNGPTR DEFOBJ DEFSNG DEFSTR DEFVAR DIM DO DOUBLE EACH ELSE ELSEIF
 EMPTY END ENUM EQV ERASE ERROR EVENT EXIT FALSE FOR FRIEND FUNCTION GET GLOBAL GOSUB GOTO IF IMP IMPLEMENTS
 IN INPUT INTEGER IS LET LIB LIKE LINE LOCK LONG LOOP LSET ME MOD NEW NEXT NOT NOTHING NULL ON OPEN OPTION
 OPTIONAL OR OUTPUT PARAMARRAY PRESERVE PRINT PRIVATE PROPERTY PUBLIC PUT RAISEEVENT RANDOM READ REDIM REM
@@ -26,7 +26,17 @@ SOFT = {"BINARY", "TEXT", "COMPARE", "EXPLICIT", "BASE", "MODULE", "ACCESS", "SH
         "INPUT", "OUTPUT", "APPEND", "RANDOM", "READ", "WRITE", "LINE", "ERROR", "STRING", "DATE", "PRINT",
         "GET", "PUT", "SEEK", "LOCK", "RESET", "NAME", "STEP", "TO"}
 
-SUFFIX_TYPE = {'%': 'Integer', '&': 'Long', '!': 'Single', '#': 'Double', '@': 'Currency', '$': 'String'}
+SUFFIX_TYPE = {'%': 'Integer', '&': 'Long', '!': 'Single', '#': 'Double', '@': 'Currency', '$': 'String',
+               '^': 'LongLong'}
+# x^ (LongLong) and x ^ y (power): '^' is a suffix when it touches the name or the number and no operand follows it
+# (the end, ')', ',', ':', a comment, a comparison, * / \ &, or a keyword: To, Then, Step, And ...)
+_LL_AFTER = re.compile(r"\s*(?:$|[),:'=<>*/\\&^]|(?:To|Then|Step|And|Or|Xor|Eqv|Imp|Mod|Else|As|Is|Like)\b)|\s+[+-]",
+                       re.I)                    # (x^ + 1: a space after it, none before: the suffix; x^-1 the power)
+
+
+def ll_suffix(s, p):
+    """s[p] == '^' right after a name or a number: the LongLong suffix (not the power operator)"""
+    return p < len(s) and s[p] == '^' and _LL_AFTER.match(s, p + 1) is not None
 
 
 class Tok:
@@ -55,7 +65,7 @@ class Tok:
 
 
 _NUM = re.compile(r'(\d+\.?\d*|\.\d+)([eEdD][+-]?\d+)?([%&!#@]?)')
-_HEX = re.compile(r'&([hH][0-9A-Fa-f]+|[oO][0-7]+|[0-7]+)(&?)')
+_HEX = re.compile(r'&([hH][0-9A-Fa-f]+|[oO][0-7]+|[0-7]+)([&^]?)')
 _ID = re.compile(r'[A-Za-z_\u0080-￿][A-Za-z0-9_\u0080-￿]*')
 _DATE = re.compile(r'#([^#\r\n]+)#')
 FILE_HASH_AFTER = {"PRINT", "WRITE", "INPUT", "GET", "PUT", "AS", "CLOSE", "LOCK", "UNLOCK", "SEEK", "WIDTH",
@@ -149,11 +159,17 @@ def _tok_line(s, ln, toks, filename):
                 body = m.group(1)
                 if body[0] in 'hH':
                     v = int(body[1:], 16)
-                    bits = 16 if (not m.group(2) and v <= 0xFFFF) else 32
                 else:
                     v = int(body[1:] if body[0] in 'oO' else body, 8)
-                    bits = 16 if (not m.group(2) and v <= 0xFFFF) else 32
-                if bits == 16:
+                if m.group(2) == '^' and not ll_suffix(s, m.end() - 1):
+                    m = _HEX.match(s[:m.end() - 1], p)      # (&HFF^2: the power of &HFF)
+                bits = 64 if m.group(2) == '^' else 16 if (not m.group(2) and v <= 0xFFFF) else 32
+                if bits == 64:                  # &HFFFFFFFFFFFFFFFF^ = -1
+                    v &= 0xFFFFFFFFFFFFFFFF
+                    if v >= 0x8000000000000000:
+                        v -= 0x10000000000000000
+                    t = 'LongLong'
+                elif bits == 16:
                     if v >= 0x8000:
                         v -= 0x10000
                     t = 'Integer'
@@ -172,22 +188,30 @@ def _tok_line(s, ln, toks, filename):
             else:
                 m = _NUM.match(s, p)
                 txt, exp, suf = m.group(1), m.group(2), m.group(3)
-                is_float = '.' in txt or bool(exp)
-                if suf == '#' and m.end() < n and s[m.end()] not in ' \t,;):+-*/\\^=<>&':
-                    suf = ''          # e.g. a date literal follows, not a suffix
-                    end = m.end() - 1
+                if not suf and ll_suffix(s, m.end()):
+                    suf = '^'                   # 123^: a LongLong
+                    m = re.match(r'.*', s[p:m.end() + 1])
+                    m_end = p + len(m.group(0))
                 else:
-                    end = m.end()
+                    m_end = m.end()
+                is_float = '.' in txt or bool(exp)
+                if suf == '#' and m_end < n and s[m_end] not in ' \t,;):+-*/\\^=<>&':
+                    suf = ''          # e.g. a date literal follows, not a suffix
+                    end = m_end - 1
+                else:
+                    end = m_end
                 lit = txt + (exp.replace('d', 'e').replace('D', 'e') if exp else '')
                 # (922337203685477@: an integer stays exact; a float has only 53 bits)
                 v = float(lit) if is_float or suf in ('!', '#') else int(lit)
+                if suf == '^' and is_float:
+                    v = int(round(float(lit)))  # (1.5^: VBA keeps it a LongLong, rounded)
                 if suf == '@' and is_float:   # 922337203685477.5807@: exact (a Fraction), not 53 bits
                     from fractions import Fraction
                     v = Fraction(lit)
                 if not is_float and not suf and v > 2147483647:
                     v = float(v)
                 t = number_type(is_float, suf, v)
-                if t in ('Integer', 'Long') and isinstance(v, float):
+                if t in ('Integer', 'Long', 'LongLong') and isinstance(v, float):
                     v = int(v)
                 toks.append(Tok('num', v, ln, col, suffix=t, space_before=sp))
                 p = end
@@ -222,7 +246,10 @@ def _tok_line(s, ln, toks, filename):
             word = m.group(0)
             p = m.end()
             suffix = None
-            if p < n and s[p] in '%&!#@$' and not (s[p] == '&' and p + 1 < n and s[p + 1] in 'hHoO'):
+            if p < n and s[p] == '^' and ll_suffix(s, p):
+                suffix = '^'                    # x^: a LongLong
+                p += 1
+            elif p < n and s[p] in '%&!#@$' and not (s[p] == '&' and p + 1 < n and s[p + 1] in 'hHoO'):
                 # 'a& b' is concatenation only when written with a space; 'a&' is a suffix
                 if not (s[p] == '!' and p + 1 < n and (s[p + 1].isalpha() or s[p + 1] == '[')):
                     suffix = s[p]
@@ -231,7 +258,13 @@ def _tok_line(s, ln, toks, filename):
             if up == 'REM' and not suffix and not (toks and toks[-1].kind == 'op' and toks[-1].value in ('!', '.')
                                                    and not sp):
                 break                              # (rs!Rem, x.Rem: a name, not a comment)
-            if up in KEYWORDS and not suffix:
+            if up == 'ENDIF' and not suffix and (not toks or toks[-1].kind == 'nl' or
+                                                 (toks[-1].kind == 'op' and toks[-1].value == ':')):
+                # EndIf at the start of a statement: End If, as VB6 reads a file (VB6 oracle DEV-20/rd24; the DX7
+                # SDK mipmap sample)
+                toks.append(Tok('kw', 'END', ln, col, text='End', space_before=sp))
+                toks.append(Tok('kw', 'IF', ln, col + 3, text='If', space_before=True))
+            elif up in KEYWORDS and not suffix:
                 toks.append(Tok('kw', up, ln, col, text=word, space_before=sp))
             elif up in ('MID', 'LEFT', 'RIGHT', 'CHR', 'STR', 'UCASE', 'LCASE', 'TRIM', 'LTRIM', 'RTRIM',
                         'SPACE', 'STRING', 'HEX', 'OCT', 'INPUT', 'DATE', 'TIME', 'ERROR', 'COMMAND',

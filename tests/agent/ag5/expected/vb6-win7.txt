@@ -1,0 +1,56 @@
+0,1 TTS M=[Microsoft Anna - English (United States)] G=[Microsoft Anna - English (United States)]
+0,1 set Lili -> 0 G=[Microsoft Anna - English (United States)]
+0,1 set Anna -> 0 G=[Microsoft Anna - English (United States)]
+0,1 set guid -> 0 G=[Microsoft Anna - English (United States)]
+0,1 set Nobody -> 0 G=[Microsoft Anna - English (United States)]
+0,1 q1 G Speak hidden id=104
+0,1 q2 M Show fast id=113
+0,1 q3 M Speak ten id=116
+0,1 q4 M Speak mrk id=119
+0,1 q5 M Speak xml id=122
+0,1 q6 M Speak spd300 id=125
+0,1 q7 M Speak wav id=128
+0,1 q8 M Speak nofile id=131
+0,1 q9 M Think id=132
+0,1 q10 G Show fast id=133
+0,1 q11 G Wait M Think id=134
+0,1 q12 G Speak both id=137
+0,1 q13 M Speak both id=140
+0,1 q14 M Hide fast id=141
+0,1 q15 G Hide fast id=142
+0,1 RequestStart q1 st=4 n=0
+0,1 RequestStart q2 st=4 n=0
+0,1 RequestComplete q2 st=0 n=0 []
+0,1 RequestStart q3 st=4 n=0
+0,2 RequestComplete q1 st=1 n=-2147213302 [The specified method failed because the character is hidden.]
+0,2 RequestStart q10 st=4 n=0
+0,2 RequestComplete q10 st=0 n=0 []
+0,2 RequestStart q11 st=4 n=0
+0,7 BalloonShow Merlin
+4,5 RequestComplete q3 st=0 n=0 []
+4,8 RequestStart q4 st=4 n=0
+6,6 RequestComplete q4 st=0 n=0 []
+6,8 RequestStart q5 st=4 n=0
+7,3 Bookmark 21
+7,9 Bookmark 22
+8,8 RequestComplete q5 st=0 n=0 []
+9,0 RequestStart q6 st=4 n=0
+12,7 RequestComplete q6 st=0 n=0 []
+13,0 RequestStart q7 st=4 n=0
+14,7 RequestComplete q7 st=0 n=0 []
+14,7 RequestStart q8 st=4 n=0
+14,8 RequestComplete q8 st=1 n=-2147024894 [Δεν είναι δυνατή η εύρεση του καθορισμένου αρχείου από το σύστημα.\r\n]
+14,8 RequestStart q9 st=4 n=0
+15,9 RequestComplete q9 st=0 n=0 []
+16,1 RequestComplete q11 st=0 n=0 []
+16,1 RequestStart q12 st=4 n=0
+16,1 RequestStart q13 st=4 n=0
+16,1 BalloonShow Genie
+18,3 RequestComplete q13 st=1 n=-2147212287 [The audio device cannot be accessed.\nVerify that the sound card and drivers are correctly installed.]
+18,3 RequestStart q14 st=4 n=0
+18,3 RequestComplete q14 st=0 n=0 []
+19,3 RequestComplete q12 st=0 n=0 []
+19,3 RequestStart q15 st=4 n=0
+19,3 RequestComplete q15 st=0 n=0 []
+19,3 fin statuses: 1 0 0 0 0 0 0 1 0 0 0 0 1 0 0
+19,5 done

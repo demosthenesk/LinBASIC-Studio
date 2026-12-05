@@ -1,0 +1,17 @@
+devs>0 True
+open bad 2
+open 0 h<>0 True
+line 4 rc 0 type 4 src False ctls>0 True
+  control 50030001 rc 0 type 50030001 min 0 max 65535
+  set 0 get 12345
+  set 0 get 0
+line 4 rc 0 type 4 src False ctls>0 True
+  control 20010002 rc 0 type 20010002 min 0 max 1
+  set 0 get 1
+line 1008 rc 0 type 1008 src True ctls>0 True
+  control 50030001 rc 0 type 50030001 min 0 max 65535
+line 4 rc 0 type 4 src False ctls>0 True
+  control 50030003 rc 1025 type 50030001 min 0 max 65535
+line 100A rc 1024 type 100A src False ctls>0 False
+bad control -1025
+close 0 again 5

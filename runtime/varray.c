@@ -60,7 +60,28 @@ void vb_v2arr(vbvar v, vbarr *dst, vb_i32 elemvt)
 {
     if (v.vt == VT_BSTR && elemvt == VT_UI1) { vb_s2barr(v.u.s, dst); return; }   /* b = StrConv(s, vbFromUnicode) */
     if (!(v.vt & VT_ARRAY) || (v.vt & 0xFFF) != elemvt) { vb_raise(13); return; }
-    if (dst->fixed || vb_alocked(dst)) { vb_raise(10); return; }
+    if (dst->fixed == 1 && v.u.a && v.u.a != dst && v.u.a->nd == dst->nd && v.u.a->n == dst->n && v.u.a->esz == dst->esz &&
+        v.u.a->kind == dst->kind && !vb_alocked(dst)) {
+        /* a fixed array given ByRef to a member of a type library (pe() of CreatePalette, GetEntries): what the member
+           left comes back into its elements (VB6 passes the array itself) */
+        vbarr t = *dst;
+        t.fixed = 0; t.data = 0;
+        vb_acopy(&t, v.u.a);
+        if (t.data) {
+            vbarr old = *dst;
+            old.fixed = 0;
+            vb_afree(&old);
+            dst->data = t.data;
+        }
+        return;
+    }
+    if (dst->fixed == 1 || vb_alocked(dst)) { vb_raise(10); return; }
+    if (v.u.a && v.u.a->fixed == VBA_EXTERN) {  /* GetLockedArray a: a is the memory of the surface */
+        vb_afree(dst);
+        *dst = *v.u.a;
+        vb_aextern_bind(dst);
+        return;
+    }
     vb_acopy(dst, v.u.a);
 }
 
@@ -75,6 +96,7 @@ static vbvar elem_get(vbarr *a, vb_i32 vt, const char *e)
     case VT_R4: return vb_v_f(*(const float *)e);
     case VT_R8: return vb_v_d(*(const double *)e);
     case VT_CY: return vb_v_c(*(const vb_cy *)e);
+    case VT_I8: return vb_v_ll(*(const vb_i64 *)e);
     case VT_DATE: return vb_v_date(*(const double *)e);
     case VT_UI1: return vb_v_byte(*(const vb_u8 *)e);
     case VT_BSTR: return vb_v_s(vb_scopy(*(const vbs *)e));
@@ -92,6 +114,7 @@ static void elem_set(vb_i32 vt, char *e, vbvar v, int set)
     case VT_R4: *(float *)e = vb_v2f(v); break;
     case VT_R8: *(double *)e = vb_v2d(v); break;
     case VT_CY: *(vb_cy *)e = vb_v2c(v); break;
+    case VT_I8: *(vb_i64 *)e = vb_v2ll(v); break;
     case VT_DATE: *(double *)e = vb_v2date(v); break;
     case VT_UI1: *(vb_u8 *)e = vb_v2byte(v); break;
     case VT_BSTR: vb_sset((vbs *)e, vb_v2s(v)); break;

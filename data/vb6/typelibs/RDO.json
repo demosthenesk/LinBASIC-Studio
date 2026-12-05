@@ -11991,7 +11991,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 12
     },
     {
      "name": "GetData",
@@ -12032,7 +12033,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 16
     }
    ]
   },
@@ -12059,7 +12061,8 @@
      "kind": "func",
      "invoke": "func",
      "returns": "HRESULT",
-     "params": []
+     "params": [],
+     "vtoffset": 12
     },
     {
      "name": "CanGetDataBlock",
@@ -12076,7 +12079,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 16
     },
     {
      "name": "SetRowsetSize",
@@ -12093,7 +12097,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 20
     },
     {
      "name": "SetRowLen",
@@ -12110,7 +12115,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 24
     },
     {
      "name": "GetRows",
@@ -12151,7 +12157,8 @@
         "out"
        ]
       }
-     ]
+     ],
+     "vtoffset": 28
     },
     {
      "name": "get_DaoBOF",
@@ -12169,7 +12176,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 32
     },
     {
      "name": "get_DaoEOF",
@@ -12187,7 +12195,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 36
     },
     {
      "name": "get_DaoBookmark",
@@ -12205,7 +12214,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 40
     },
     {
      "name": "MoveTo",
@@ -12222,7 +12232,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 44
     },
     {
      "name": "get_DaoRowsetPos",
@@ -12255,7 +12266,8 @@
         "out"
        ]
       }
-     ]
+     ],
+     "vtoffset": 48
     }
    ]
   }

@@ -37,6 +37,22 @@ static char *tmpkind;
 static vb_i32 ntmp, captmp;
 
 vb_i32 vb_mark(void) { return ntmp; }
+/* StrPtr of a temporary string (tVI.pszText = StrPtr(String$(260, 0)) of fafalone's ucShellTree, then TVM_GETITEM
+ * writes there): VB6 frees the BSTR into OLE's cache, so the late writes land in memory still its own; here such a
+ * buffer waits in a ring of the last 1024 before it is freed (kind 4) - it was a corruption of the heap */
+static void *pinring[1024];
+static int pinpos;
+static void pin_free(void *p)
+{
+    if (pinring[pinpos]) free(pinring[pinpos]);
+    pinring[pinpos] = p;
+    pinpos = (pinpos + 1) % (int)(sizeof pinring / sizeof pinring[0]);
+}
+void vb_tmp_pin(const void *p)
+{
+    for (vb_i32 i = ntmp - 1; i >= 0 && i >= ntmp - 256; i--)
+        if (tmpbuf[i] == p && tmpkind[i] == 0) { tmpkind[i] = 4; return; }
+}
 void vb_release(vb_i32 mark)
 {
     while (ntmp > mark) {
@@ -44,6 +60,7 @@ void vb_release(vb_i32 mark)
         if (tmpkind[ntmp] == 1) vb_orelease((vbobj)tmpbuf[ntmp]);
         else if (tmpkind[ntmp] == 2) { vb_afree((vbarr *)tmpbuf[ntmp]); free(tmpbuf[ntmp]); }
         else if (tmpkind[ntmp] == 3) vb_rec_free((struct vbrec *)tmpbuf[ntmp]);
+        else if (tmpkind[ntmp] == 4) pin_free(tmpbuf[ntmp]);
         else free(tmpbuf[ntmp]);
     }
 }
@@ -121,6 +138,16 @@ static int rec_same(const vb_udt *a, const vb_udt *b)
     return a && b && a->name && b->name && a->size == b->size && a->nfields == b->nfields &&
            ascii_ieq(a->name, b->name);
 }
+/* the records of the type libraries the program uses ("DxVBLibA.DPNMSG_RECEIVE"), for the records the runtime makes */
+static const vb_udt *const *rec_tab;
+static vb_i32 rec_n;
+void vb_rec_table(const vb_udt *const *t, vb_i32 n) { rec_tab = t; rec_n = n; }
+const vb_udt *vb_rec_find(const char *name)
+{
+    for (vb_i32 i = 0; i < rec_n; i++)
+        if (rec_tab[i] && rec_tab[i]->name && ascii_ieq(rec_tab[i]->name, name)) return rec_tab[i];
+    return 0;
+}
 void vb_v2rec(vbvar v, const vb_udt *u, void *dst)
 {
     if (v.vt != VT_RECORD || !v.u.rec || !rec_same(v.u.rec->udt, u)) { vb_raise(13); return; }
@@ -133,7 +160,7 @@ static vb_i32 vbk_vt(vb_i32 k)
 {
     switch (k) {
     case VBK_I2: return VT_I2; case VBK_I4: return VT_I4; case VBK_R4: return VT_R4; case VBK_R8: return VT_R8;
-    case VBK_CY: return VT_CY; case VBK_DATE: return VT_DATE; case VBK_BOOL: return VT_BOOL; case VBK_U8: return VT_UI1;
+    case VBK_CY: return VT_CY; case VBK_I8: return VT_I8; case VBK_DATE: return VT_DATE; case VBK_BOOL: return VT_BOOL; case VBK_U8: return VT_UI1;
     case VBK_STR: case VBK_FSTR: return VT_BSTR; case VBK_VAR: return VT_VARIANT; case VBK_OBJ: return VT_DISPATCH;
     default: return -1;
     }
@@ -146,6 +173,7 @@ static vbvar ufield_get(const vb_ufield *f, const char *p)
     case VBK_R4: return vb_v_f(*(const float *)p);
     case VBK_R8: return vb_v_d(*(const double *)p);
     case VBK_CY: return vb_v_c(*(const vb_cy *)p);
+    case VBK_I8: return vb_v_ll(*(const vb_i64 *)p);
     case VBK_DATE: return vb_v_date(*(const vb_date *)p);
     case VBK_BOOL: return vb_v_bool(*(const vb_bool *)p);
     case VBK_U8: return vb_v_byte(*(const vb_u8 *)p);
@@ -171,6 +199,7 @@ static void ufield_let(const vb_ufield *f, char *p, vbvar x, vb_i32 kind)
     case VBK_R4: { float t = vb_v2f(x); if (!vb_errpend) *(float *)p = t; break; }
     case VBK_R8: { double t = vb_v2d(x); if (!vb_errpend) *(double *)p = t; break; }
     case VBK_CY: { vb_cy t = vb_v2c(x); if (!vb_errpend) *(vb_cy *)p = t; break; }
+    case VBK_I8: { vb_i64 t = vb_v2ll(x); if (!vb_errpend) *(vb_i64 *)p = t; break; }
     case VBK_DATE: { vb_date t = vb_v2date(x); if (!vb_errpend) *(vb_date *)p = t; break; }
     case VBK_BOOL: { vb_bool t = vb_v2bool(x); if (!vb_errpend) *(vb_bool *)p = t; break; }
     case VBK_U8: { vb_u8 t = vb_v2byte(x); if (!vb_errpend) *(vb_u8 *)p = t; break; }
@@ -397,6 +426,7 @@ vbs vb_ucase(vbs s) { vbs r = vb_stmp(s.len); for (vb_i32 i = 0; i < s.len; i++)
 /* ---------------------------------------------------------------- errors */
 vb_i32 vb_errpend;
 vb_i32 vb_fpchecks = 1;       /* 0: Remove Floating Point Error Checks (native code of VB6) */
+vb_i32 vb_nonmodal_allowed = 1;   /* (comserver.c: an ActiveX DLL / control in a host without VB's runtime: 0) */
 vb_i32 vb_fpstore;            /* the pending error comes from a floating-point operation: VB6 stores its result
                                  (Inf, NaN) and then raises the error */
 static vb_i32 pend_num, err_num, err_erl;
@@ -433,8 +463,21 @@ static vb_i32 help_context(vb_i32 n)
 extern const char *vb_project_title;
 static vbs persist(vbs *slot, vbs v) { vb_sset(slot, v); return *slot; }
 
+static int raise_trace = -1;
+static void trace_raise(vb_i32 n, void *ra)    /* VBRT_TRACE: each error raised, and where (nm of an unstripped build) */
+{
+    if (raise_trace < 0) raise_trace = getenv("VBRT_TRACE") != 0;
+    if (!raise_trace) return;
+#ifdef _WIN32
+    { extern void lbw_trace_addr(const char *what, void *a); char w[32]; snprintf(w, sizeof w, "raise %d at", (int)n); lbw_trace_addr(w, ra); }
+    { extern const char *vb_dll_ring_last(void); fprintf(stderr, "  (last call: %s)\n", vb_dll_ring_last()); fflush(stderr); }
+#else
+    fprintf(stderr, "raise %d at %p\n", (int)n, ra);
+#endif
+}
 void vb_raise(vb_i32 number)
 {
+    if (!vb_errpend) trace_raise(number, __builtin_return_address(0));
     if (vb_errpend) return;                     /* the first error of a statement wins */
     vb_errpend = 1; pend_num = number; pend_has_desc = 0; pend_has_ctx = 0; pend_has_hfile = 0; vb_fpstore = 0;
 }
@@ -448,11 +491,20 @@ void vb_fpraise(vb_i32 number)
 
 void vb_raise_full(vb_i32 number, vbs source, vbs description)
 {
+    if (!vb_errpend) trace_raise(number, __builtin_return_address(0));
     if (vb_errpend) return;
     vb_errpend = 1; pend_num = number; vb_fpstore = 0; pend_has_ctx = 0;
     persist(&pend_src, source);
     persist(&pend_desc, description);
     pend_has_desc = 1;
+}
+/* the same, with a Description that stays as it is when it is empty (COM: an IErrorInfo without a text - SAX of
+   msxml3.dll for an error inside an element) */
+void vb_raise_full_keep(vb_i32 number, vbs source, vbs description)
+{
+    if (vb_errpend) return;
+    vb_raise_full(number, source, description);
+    pend_has_desc = 2;
 }
 
 /* an HRESULT given to Err.Raise: the VB error it stands for (VB6 maps the common ones) */
@@ -597,7 +649,7 @@ void vb_err_pending_parts(vb_i32 *num, vbs *src, vbs *desc)
 {
     *num = pend_num;
     vbs d = { 0, 0, 0 }, s = { 0, 0, 0 };
-    if (pend_has_desc && pend_desc.len) vb_sset(&d, pend_desc); else vb_set_error_text(&d, pend_num);
+    if (pend_has_desc && (pend_desc.len || pend_has_desc == 2)) vb_sset(&d, pend_desc); else vb_set_error_text(&d, pend_num);
     if (pend_has_desc && pend_src.len) vb_sset(&s, pend_src);
     else if (vb_project_title) { vb_i32 m = vb_mark(); vb_sset(&s, vb_sfromutf8(vb_project_title)); vb_release(m); }
     *desc = vb_scopy(d); *src = vb_scopy(s);
@@ -626,7 +678,7 @@ void vb_err_take(vb_i32 erl)
 {
     vb_errpend = 0;
     err_num = pend_num; err_erl = erl;
-    if (pend_has_desc && pend_desc.len) vb_sset(&err_desc, pend_desc);
+    if (pend_has_desc && (pend_desc.len || pend_has_desc == 2)) vb_sset(&err_desc, pend_desc);
     else vb_set_error_text(&err_desc, err_num);
     if (pend_has_desc && pend_src.len) vb_sset(&err_src, pend_src);
     else if (vb_project_title) { vb_i32 m = vb_mark(); vb_sset(&err_src, vb_sfromutf8(vb_project_title)); vb_release(m); }
@@ -1027,6 +1079,10 @@ void vb_init(int argc, char **argv)
         vb_codepage = vbos_ansi_codepage();     /* the ANSI code page of Windows (1253 on a Greek system) */
         vbos_console_utf8();
     }
+    /* COM of the thread from the start, as MSVBVM60 does: a program's Declares of COM's DLLs (propsys'
+       PSGetPropertyDescription in fafalone's ucShellBrowse: CO_E_NOTINITIALIZED) before any object of its own */
+    { extern void vb_com_startup(void); vb_com_startup(); }
+    { extern void lbw_crash_init(void); lbw_crash_init(); }   /* VBRT_TRACE: where a crash was (winui.c) */
 #else
     else {
         const char *l = getenv("LC_ALL"); if (!l || !*l) l = getenv("LC_CTYPE"); if (!l || !*l) l = getenv("LANG");
@@ -1155,10 +1211,11 @@ static vbvar app_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     if (!strcmp(n, "comments") || !strcmp(n, "companyname") || !strcmp(n, "filedescription") || !strcmp(n, "legalcopyright")
         || !strcmp(n, "legaltrademarks") || !strcmp(n, "productname")) return vb_v_s(app_get(n));
     if (!strcmp(n, "previnstance") || !strcmp(n, "unattendedapp")) return vb_v_bool(0);
-    if (!strcmp(n, "nonmodalallowed") || !strcmp(n, "taskvisible")) return vb_v_bool(-1);
+    if (!strcmp(n, "nonmodalallowed")) return vb_v_bool(vb_nonmodal_allowed ? -1 : 0);
+    if (!strcmp(n, "taskvisible")) return vb_v_bool(-1);
     if (!strcmp(n, "startmode")) return vb_v_i(0);
     if (!strcmp(n, "threadid")) return vb_v_l(1);
-    if (!strcmp(n, "hinstance")) return vb_v_l(0x400000);
+    if (!strcmp(n, "hinstance")) return vb_v_l(vb_app_hinstance());
     if (!strcmp(n, "logmode")) return vb_v_l(0);
     if (!strcmp(n, "logpath")) return vb_v_s(vb_stmp(0));
     if (!strcmp(n, "logevent") || !strcmp(n, "startlogging")) return vb_v_empty();
@@ -1280,4 +1337,18 @@ vbvar vb_callbyname(vbobj target, vbs name, vb_i32 calltype, vb_i32 argc, vbvar 
 void vb_prop_changed(vbobj o, vbs name)
 {
     if (vb_dbhooks.prop_changed) vb_dbhooks.prop_changed(o, vb_stoutf8(name));
+}
+
+/* App.hInstance: Windows: the program's own module (GetModuleHandle; a 64-bit one above 2 GB: &H400000), else
+   &H400000 as a VB6 program has it */
+#ifdef _WIN32
+int lbw_hinstance(void);
+#endif
+vb_i32 vb_app_hinstance(void)
+{
+#ifdef _WIN32
+    return lbw_hinstance();
+#else
+    return 0x400000;
+#endif
 }

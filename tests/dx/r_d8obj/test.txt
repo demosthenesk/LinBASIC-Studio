@@ -1,0 +1,1 @@
+# Phase 20.2: DirectX 8 for VB, the objects of Direct3D8 (rd30; the VM with 3D acceleration: the caps of its card masked)

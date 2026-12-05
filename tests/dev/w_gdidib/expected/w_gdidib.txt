@@ -1,0 +1,36 @@
+dib32 True True
+zero 00 00 00 00 00 00 00 00
+getpixel 00443322
+row1 00 00 00 00 00 00 00 00 1E 14 0A 00 1E 14 0A 00
+row0 00 00 00 00 44 33 22 11 00 00 00 00 00 00 00 00
+row2 32 64 C8 00 00 00 00 00
+getobject 84 4 3 16 32 True 3 32 48
+getobject24 24
+getobject0 24
+types 7 10 2
+dib24 00 00 00 00 00 00 00 00 1E 14 0A 1E 14 0A 00 00
+dib8 00 02 02 00
+pixel8 00FF0000 0000FF00
+gettable 4 00FF0000 000000FF
+settable 1
+pixel8b 00808080
+pen 16 0 3 00030201 1
+brush 12 0 001E140A
+font 60 -13 700 1 Arial 6
+iml add 0 count 3
+iml size 4 4
+iml bk -1
+iml bk2 00FFFFFF
+iml draw 1
+drawn 00FFFFFF 00FFFFFF 001E140A 001E140A
+geticon True
+replaceicon 3 count 4
+remove 1 count 3
+remove all 1 count 0
+destroy 1
+icon True
+drawiconex 1
+drawn 00808080 000000FF 007F8080 00808080
+iconinfo 1 1 True True
+destroyicon 1 1
+end

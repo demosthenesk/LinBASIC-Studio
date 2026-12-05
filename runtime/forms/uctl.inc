@@ -16,6 +16,10 @@ static void async_read(vbobj uc, vb_i32 argc, vbvar *argv);      /* uctl_async.i
 static void async_cancel(vbobj uc, vb_i32 argc, vbvar *argv);
 static void async_cancel_all(vbobj uc);
 static vbvar async_hyperlink(vbobj uc);
+static vbvar ocx_self_member(vbobj o, FormState *st, const std::string &n, bool set, vbvar val, vb_i32 argc, vbvar *argv,
+                             int *found);   /* ocxhost.inc: a user control of an .ocx */
+static vbvar ppg_self_member(vbobj o, FormState *st, const std::string &n, bool set, vbvar val, vb_i32 argc, vbvar *argv,
+                             int *found);   /* ppghost.inc: a property page of an .ocx */
 
 /* the user controls of the program and of the control projects it has: "project.name" and "name" */
 static std::map<std::string, const vb_class *> &uctl_registry()
@@ -55,6 +59,7 @@ static void uctl_load(vbobj o)
     if (!holder) { holder = new QWidget(nullptr); holder->setAttribute(Qt::WA_DontShowOnScreen, true); }
     QWidget *w = new QWidget(holder);
     w->setAutoFillBackground(false);          /* the form under it shows where it paints nothing */
+    w->setProperty("vbuctl", QVariant::fromValue((qulonglong)(quintptr)o));   /* gfx_of_dc of its hWnd */
     st->w = w;
     st->clientw = propn(d->props, "ClientWidth", 4800); st->clienth = propn(d->props, "ClientHeight", 3600);
     st->font = VFont();
@@ -125,8 +130,15 @@ struct PropBag {
     const char *const *props = nullptr;         /* the .frm */
     VFont font;
     std::map<std::string, vbvar> written;       /* WriteProperties (Load of a control array element) */
+    std::map<std::string, std::string> names;   /* the names as WriteProperty wrote them (an .ocx saves them so) */
+    std::vector<std::string> order;             /* the order WriteProperty wrote them in (VB6's stream keeps it) */
+    vbf_ocx_reader ext_read = nullptr;          /* an .ocx: the properties its container keeps (ocxsrv.c) */
+    void *ext_ctx = nullptr;
     ~PropBag() { for (auto &kv : written) vb_vfree(&kv.second); }
 };
+/* propstream.inc: the property stream of msvbvm60 (Contents, the stream of an .ocx's control) */
+static QByteArray ps_write(PropBag *bag, const vb_i32 *extx = nullptr, const vb_i32 *exty = nullptr, int *err = nullptr);
+static bool ps_read(PropBag *bag, const unsigned char *d, int n);
 /* Contents: the written properties as a Byte array (to keep in a file, and give back to a new bag).
  * The bytes are LinBASIC's own: "LBPB" 1, the number of properties, then each one: its name (UTF-8),
  * its VarType and its value - numbers, dates, Booleans, Strings and Byte arrays. */
@@ -141,7 +153,8 @@ static vbvar bag_contents(PropBag *b, vb_i32 kind, vb_i32 argc, vbvar *argv)
         QByteArray in(a.data, a.n);
         vb_afree(&a);
         for (auto &kv : b->written) vb_vfree(&kv.second);
-        b->written.clear();
+        b->written.clear(); b->order.clear(); b->names.clear();
+        if (ps_read(b, (const unsigned char *)in.constData(), in.size())) return vb_v_empty();   /* VB6's bytes */
         int at = 0;
         auto get32 = [&](vb_u32 *v) { if (at + 4 > in.size()) return false; memcpy(v, in.constData() + at, 4); at += 4; return true; };
         vb_u32 magic, cnt;
@@ -172,11 +185,23 @@ static vbvar bag_contents(PropBag *b, vb_i32 kind, vb_i32 argc, vbvar *argv)
                 memcpy(&v.u, in.constData() + at, 8); at += 8;
                 v.vt = (vb_i16)vt;
             } else v.vt = (vb_i16)vt;
+            if (!b->written.count(key)) b->order.push_back(key);
             vbvar &slot = b->written[key];
             slot = vb_v_empty();
             vb_vset(&slot, v);
         }
         return vb_v_empty();
+    }
+    {                                           /* VB6's property stream (oracle DEV-21/pbag) */
+        int err = 0;
+        QByteArray o = ps_write(b, nullptr, nullptr, &err);
+        if (err) { vb_raise(err); return vb_v_empty(); }
+        vbarr r = { 0 };
+        vb_aredim(&r, 1, VBA_PLAIN, 0, 1, 0, o.size() - 1);
+        memcpy(r.data, o.constData(), (size_t)o.size());
+        vbvar res = vb_v_arr(&r, VT_UI1);
+        vb_afree(&r);
+        return res;
     }
     QByteArray o;
     bag_put32(o, 0x4250424C); bag_put32(o, 0);
@@ -215,14 +240,27 @@ static vbvar bag_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
         if (argc < 2) { vb_raise(450); return vb_v_empty(); }
         std::string key = lower(vb_stoutf8(vb_v2s(argv[0])));
         vbvar v = argv[1];
-        if (argc > 2 && !vb_ismissing(argv[2]) && v.vt != VT_DISPATCH && argv[2].vt != VT_DISPATCH) {
+        if ((v.vt & VT_ARRAY) && v.vt != (VT_ARRAY | VT_UI1)) { vb_raise(328); return vb_v_empty(); }   /* (VB6: only Byte arrays) */
+        bool objs = v.vt == VT_DISPATCH && argc > 2 && argv[2].vt == VT_DISPATCH;
+        if (argc > 2 && !vb_ismissing(argv[2]) && ((v.vt != VT_DISPATCH && argv[2].vt != VT_DISPATCH) || objs)) {
             vb_i32 m = vb_mark();
-            bool same = vb_stoutf8(vb_v2s(v)) == std::string(vb_stoutf8(vb_v2s(argv[2])));
+            /* objects: the same object (Nothing and its default Nothing: not written, VB6's ppcli.c) */
+            bool same = objs ? vb_oid(v.u.o) == vb_oid(argv[2].u.o)
+                             : vb_stoutf8(vb_v2s(v)) == std::string(vb_stoutf8(vb_v2s(argv[2])));
             vb_release(m);
-            if (same) { auto it = b->written.find(key); if (it != b->written.end()) { vb_vfree(&it->second); b->written.erase(it); } return vb_v_empty(); }
+            if (same) {
+                auto it = b->written.find(key);
+                if (it != b->written.end()) {
+                    vb_vfree(&it->second); b->written.erase(it);
+                    b->order.erase(std::remove(b->order.begin(), b->order.end(), key), b->order.end());
+                }
+                return vb_v_empty();
+            }
         }
+        if (!b->written.count(key)) b->order.push_back(key);
         vbvar &slot = b->written[key];
         vb_vset(&slot, v);
+        b->names[key] = vb_stoutf8(vb_v2s(argv[0]));
         return vb_v_empty();
     }
     if (n == "contents" && b) return bag_contents(b, kind, argc, argv);
@@ -233,6 +271,12 @@ static vbvar bag_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     if (b) {
         auto it = b->written.find(lower(key.toUtf8().constData()));
         if (it != b->written.end()) { vbvar r = vb_v_empty(); vb_vset(&r, it->second); return vb_vtmp(r); }
+        if (b->ext_read) {                      /* an .ocx: what its container kept (IPersistStreamInit, PropertyBag) */
+            vbvar r = vb_v_empty();
+            QByteArray k8 = key.toUtf8();
+            if (b->ext_read(b->ext_ctx, k8.constData(), &r)) return r;
+            return dflt;
+        }
     }
     if (!b || !b->props) return dflt;
     QByteArray k = key.toUtf8();
@@ -453,6 +497,11 @@ static vbvar ambient_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc,
     std::string n = lower(name);
     *found = 1;
     if (kind == VBM_LET || kind == VBM_SET) { vb_raise(383); return vb_v_empty(); }
+    if (uc && fstate(uc)->ocx && fstate(uc)->ocx_cb && fstate(uc)->ocx_cb->ambient) {   /* an .ocx: its container's */
+        vbvar r = vb_v_empty();
+        if (fstate(uc)->ocx_cb->ambient(fstate(uc)->ocx, n.c_str(), &r)) return r;
+        if (vb_errpend) return vb_v_empty();
+    }
     Ctl *c = uc ? fstate(uc)->host : nullptr;
     FormState *hf = c ? c->form : nullptr;
     if (n == "usermode") return vb_v_bool(-1);
@@ -489,6 +538,11 @@ static vbvar uctl_self_member(vbobj o, const std::string &n, bool set, vbvar val
     FormState *st = fstate(o);
     Ctl *c = st->host;
     *found = 1;
+    if (st->ocx) {                              /* an .ocx: its container (ocxhost.inc) */
+        vbvar r = ocx_self_member(o, st, n, set, val, argc, argv, found);
+        if (*found) return r;
+        *found = 1;
+    }
     if (n == "extender") {
         if (!c) { vb_raise(398); return vb_v_empty(); }   /* Client Site not available */
         return vb_vtmp(vb_v_obj(c->self));
@@ -518,6 +572,17 @@ static vbvar uctl_self_member(vbobj o, const std::string &n, bool set, vbvar val
         return vb_vtmp(vb_v_obj(make_coll(c->form->ctls)));
     }
     if (n == "propertychanged") { if (argc > 0) drep_prop_changed(o, argv[0]); return vb_v_empty(); }
+    if (n == "containerhwnd") {                 /* the window of its container: the form, or the control it is in
+                                                   (fafalone's ucShellTree: error 438 before) */
+        if (set) { vb_raise(383); return vb_v_empty(); }
+        if (!c || !c->form) return vb_v_l(0);
+        QWidget *cw = c->container && C(c->container) && C(c->container)->w ? C(c->container)->w.data() : c->form->w.data();
+#ifdef _WIN32
+        return vb_v_l(hwnd_of(cw, true));
+#else
+        return vb_v_l(hwnd_of(cw));
+#endif
+    }
     if (n == "canpropertychange") return vb_v_bool(-1);
     if (n == "name") return vstr(QString::fromUtf8(st->def->name));
     if (n == "width" || n == "height") {
@@ -558,7 +623,7 @@ static vbvar uctl_self_member(vbobj o, const std::string &n, bool set, vbvar val
                                     : vb_v_i((vb_i16)propn(st->def->props, k->second.first, d));
         }
     }
-    if (n == "eventsfrozen") return vb_v_bool(0);
+    if (n == "eventsfrozen") return vb_v_bool(st->host && st->host->uc_loading ? -1 : 0);
     if (n == "asyncread") { async_read(o, argc, argv); return vb_v_empty(); }
     if (n == "cancelasyncread") { async_cancel(o, argc, argv); return vb_v_empty(); }
     if (n == "hyperlink") return async_hyperlink(o);
@@ -579,6 +644,10 @@ extern "C" void vbf_uctl_event(vbobj uc, const char *event, vb_i32 argc, vbvar *
     if (!uc || !uc->ext) return;
     FormState *st = (FormState *)uc->ext;
     if (!st->host || !st->host->form) return;
+    /* VB6: the form connects to a control's events after loading it - what it raises in its own InitProperties /
+       ReadProperties is lost (fafalone's ucShellBrowse: DirectoryChanged of its first folder, whose handler sets the
+       other control of the form, not there yet - error 91) */
+    if (st->host->uc_loading) return;
     fire_ctl(st->host, event, argc, argv);
 }
 

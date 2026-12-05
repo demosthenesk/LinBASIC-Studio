@@ -398,5 +398,25 @@
   "helpfile": "ado270.chm",
   "types": 40,
   "members": 220
+ },
+ {
+  "short": "AgentObjects",
+  "library": "AgentObjects",
+  "guid": "{F5BE8BC2-7DE6-11D0-91FE-00C04FD701A5}",
+  "version": "2.0",
+  "file": "AgentCtl.dll",
+  "helpfile": "",
+  "types": 21,
+  "members": 205
+ },
+ {
+  "short": "DxVBLib",
+  "library": "DxVBLib",
+  "guid": "{E1211242-8E94-11D1-8808-00C04FC2C602}",
+  "version": "1.0",
+  "file": "dx7vb.dll",
+  "helpfile": "directx.chm",
+  "types": 405,
+  "members": 4366
  }
 ]

@@ -135,7 +135,7 @@ void vb_aredim(vbarr *a, vb_i32 esz, vb_i32 kind, vb_i32 preserve, vb_i32 nd, ..
 void vb_aerase(vbarr *a)
 {
     if (vb_alocked(a)) { vb_raise(10); return; }
-    if (a->fixed) {                               /* fixed arrays are reset, not freed */
+    if (a->fixed == 1) {                               /* fixed arrays are reset, not freed */
         free_elems(a);
         memset(a->data, 0, (size_t)a->n * a->esz);
         init_elems(a, a->data, 0, a->n);
@@ -144,8 +144,36 @@ void vb_aerase(vbarr *a)
     vb_afree(a);
 }
 
+/* the arrays of the program over memory of an object (GetLockedArray a): Unlock of the surface lets them go (VB6:
+   a(0, 0) after Unlock is error 9) */
+static vbarr *ext_bound[64]; static int next_bound;
+void vb_aextern_bind(vbarr *a)
+{
+    for (int i = 0; i < next_bound; i++) if (ext_bound[i] == a) return;
+    if (next_bound < 64) ext_bound[next_bound++] = a;
+}
+static void ext_unbind(vbarr *a)
+{
+    for (int i = 0; i < next_bound; i++) if (ext_bound[i] == a) { ext_bound[i] = ext_bound[--next_bound]; return; }
+}
+void vb_aextern_drop(const void *lo, vb_i64 n)
+{
+    for (int i = next_bound - 1; i >= 0; i--) {
+        vbarr *a = ext_bound[i];
+        if (a->fixed == VBA_EXTERN && a->data >= (const char *)lo && a->data < (const char *)lo + n) {
+            ext_bound[i] = ext_bound[--next_bound];
+            a->data = 0; a->nd = 0; a->n = 0; a->fixed = 0;
+        }
+    }
+}
+
 void vb_afree(vbarr *a)
 {
+    if (a->fixed == VBA_EXTERN) {                 /* the memory of an object (a locked surface): only let go */
+        ext_unbind(a);
+        a->data = 0; a->nd = 0; a->n = 0; a->fixed = 0;
+        return;
+    }
     free_elems(a);
     free(a->data);
     a->data = 0; a->nd = 0; a->n = 0;
@@ -212,6 +240,7 @@ void vb_acopy(vbarr *dst, const vbarr *src)
     if (dst == src) return;
     vbarr nw = *src;
     nw.data = 0;
+    if (nw.fixed == VBA_EXTERN) nw.fixed = 0;   /* a copy of the memory of an object: an array of its own */
     if (src->data && src->nd) {
         nw.data = (char *)calloc((size_t)src->n ? (size_t)src->n : 1, (size_t)src->esz);
         if (!nw.data) { vb_raise(7); return; }
@@ -227,8 +256,19 @@ void vb_acopy(vbarr *dst, const vbarr *src)
             }
         }
     }
-    free_elems(dst); free(dst->data);
+    if (dst->fixed != VBA_EXTERN) { free_elems(dst); free(dst->data); }
     *dst = nw;
+}
+
+/* an array over memory of an object of the runtime (GetLockedArray of a DirectDraw surface, Phase 18): its elements are
+   that memory, as the SAFEARRAY VB6 is given; freeing it only lets the memory go; ReDim is error 10 */
+void vb_aextern(vbarr *a, void *data, vb_i32 esz, vb_i32 kind, vb_i32 nd, const vb_i32 *lb, const vb_i32 *ub)
+{
+    vb_afree(a);
+    vb_i32 l[8], u[8], n = 1;
+    for (int d = 0; d < nd && d < 8; d++) { l[d] = lb[d]; u[d] = ub[d]; n *= ub[d] - lb[d] + 1; }
+    a->data = (char *)data; a->esz = esz; a->kind = kind; a->fixed = VBA_EXTERN;
+    setup(a, nd, l, u, n);
 }
 
 void *vb_aelem_lin(vbarr *a, vb_i32 i)

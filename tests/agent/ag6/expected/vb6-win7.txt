@@ -1,0 +1,108 @@
+0,1 start: Count=6 Caption=[Ag6 Commands] Voice=[ag six] Visible=True Default=[] Auto=True
+0,1   First cap=[&First command] voice=[first] en=True vis=True
+0,1   Hello cap=[Say &hello] voice=[hello] en=True vis=True
+0,1   Off cap=[Disabled one] voice=[off] en=False vis=True
+0,1   Inv cap=[Invisible one] voice=[inv] en=True vis=False
+0,1   NoCap cap=[] voice=[no caption] en=True vis=True
+0,1   Quit cap=[&Quit] voice=[quit] en=True vis=True
+0,2   CommandsWindow Visible=False L=1720 T=706 W=200 H=200
+0,2 Move Merlin 400,300 cause=2
+0,2 Show Merlin cause=4
+0,2 ActivateInput Merlin
+4,2 step play RestPose
+6,6 step state
+6,6 state: Count=6 Caption=[Ag6 Commands] Voice=[ag six] Visible=True Default=[] Auto=True
+6,6   First cap=[&First command] voice=[first] en=True vis=True
+6,6   Hello cap=[Say &hello] voice=[hello] en=True vis=True
+6,6   Off cap=[Disabled one] voice=[off] en=False vis=True
+6,6   Inv cap=[Invisible one] voice=[inv] en=True vis=False
+6,6   NoCap cap=[] voice=[no caption] en=True vis=True
+6,6   Quit cap=[&Quit] voice=[quit] en=True vis=True
+6,6   CommandsWindow Visible=False L=1720 T=706 W=200 H=200
+7,5 Click Merlin b=2 s=0 x=465 y=370
+9,8 Command Name=[Hello] Char=[Merlin] Conf=100 Voice=[] Count=1 Alt1=[] Alt1Conf=0 Alt1Voice=[] Alt2=[] Type=IAgentCtlUserInput
+13,0 Click Merlin b=2 s=0 x=464 y=369
+14,1 Command Name=[First] Char=[Merlin] Conf=100 Voice=[] Count=1 Alt1=[] Alt1Conf=0 Alt1Voice=[] Alt2=[] Type=IAgentCtlUserInput
+17,2 Click Merlin b=2 s=0 x=464 y=369
+18,3 Command Name=[Quit] Char=[Merlin] Conf=100 Voice=[] Count=1 Alt1=[] Alt1Conf=0 Alt1Voice=[] Alt2=[] Type=IAgentCtlUserInput
+21,5 Click Merlin b=2 s=0 x=464 y=369
+24,7 Click Merlin b=2 s=0 x=464 y=369
+28,3 Hide Merlin cause=7
+28,3 DeactivateInput Merlin
+32,1 step show
+32,1 Show Merlin cause=4
+32,1 ActivateInput Merlin
+32,5 step play RestPose
+35,4 Click Merlin b=2 s=0 x=464 y=369
+39,3 step state
+39,3 state: Count=6 Caption=[Ag6 Commands] Voice=[ag six] Visible=True Default=[] Auto=True
+39,3   First cap=[&First command] voice=[first] en=True vis=True
+39,3   Hello cap=[Say &hello] voice=[hello] en=True vis=True
+39,3   Off cap=[Disabled one] voice=[off] en=False vis=True
+39,3   Inv cap=[Invisible one] voice=[inv] en=True vis=False
+39,3   NoCap cap=[] voice=[no caption] en=True vis=True
+39,3   Quit cap=[&Quit] voice=[quit] en=True vis=True
+39,3   CommandsWindow Visible=True L=1720 T=706 W=200 H=200
+40,1 Click Merlin b=2 s=0 x=465 y=370
+43,9 step state
+43,9 state: Count=6 Caption=[Ag6 Commands] Voice=[ag six] Visible=True Default=[] Auto=True
+43,9   First cap=[&First command] voice=[first] en=True vis=True
+43,9   Hello cap=[Say &hello] voice=[hello] en=True vis=True
+43,9   Off cap=[Disabled one] voice=[off] en=False vis=True
+43,9   Inv cap=[Invisible one] voice=[inv] en=True vis=False
+43,9   NoCap cap=[] voice=[no caption] en=True vis=True
+43,9   Quit cap=[&Quit] voice=[quit] en=True vis=True
+43,9   CommandsWindow Visible=False L=1720 T=706 W=200 H=200
+44,3 step cw 1
+45,7 step state
+45,7 state: Count=6 Caption=[Ag6 Commands] Voice=[ag six] Visible=True Default=[] Auto=True
+45,7   First cap=[&First command] voice=[first] en=True vis=True
+45,7   Hello cap=[Say &hello] voice=[hello] en=True vis=True
+45,7   Off cap=[Disabled one] voice=[off] en=False vis=True
+45,7   Inv cap=[Invisible one] voice=[inv] en=True vis=False
+45,7   NoCap cap=[] voice=[no caption] en=True vis=True
+45,7   Quit cap=[&Quit] voice=[quit] en=True vis=True
+45,7   CommandsWindow Visible=True L=1720 T=706 W=200 H=200
+46,1 step cw 0
+47,9 Click Merlin b=1 s=0 x=464 y=369
+49,9 Click Merlin b=1 s=0 x=464 y=369
+49,9 DblClick Merlin b=1 s=0 x=464 y=369
+52,1 step auto 0
+54,0 Click Merlin b=2 s=0 x=464 y=369
+55,5 step auto 1
+55,9 step vis 0
+57,9 Click Merlin b=2 s=0 x=464 y=369
+60,8 Hide Merlin cause=7
+60,8 DeactivateInput Merlin
+64,7 step vis 1
+65,1 step show
+65,1 Show Merlin cause=4
+65,1 ActivateInput Merlin
+65,5 step play RestPose
+67,9 step genie
+68,0 ActiveClientChange Genie True
+68,0 Move Genie 700,300 cause=2
+68,0 Show Genie cause=4
+68,0 DeactivateInput Merlin
+68,0 ActivateInput Genie
+68,4 step gplay RestPose
+72,2 Click Genie b=2 s=0 x=764 y=369
+73,3 Command Name=[Wish] Char=[Genie] Conf=100 Voice=[] Count=1 Alt1=[] Alt1Conf=0 Alt1Voice=[] Alt2=[] Type=IAgentCtlUserInput
+76,3 DeactivateInput Genie
+76,3 ActivateInput Merlin
+76,3 Click Merlin b=1 s=0 x=465 y=370
+78,0 step remove Hello
+79,8 Click Merlin b=2 s=0 x=464 y=369
+82,7 Hide Merlin cause=7
+82,7 DeactivateInput Merlin
+82,7 ActivateInput Genie
+86,7 step state
+86,7 state: Count=5 Caption=[Ag6 Commands] Voice=[ag six] Visible=True Default=[] Auto=True
+86,7   First cap=[&First command] voice=[first] en=True vis=True
+86,7   Off cap=[Disabled one] voice=[off] en=False vis=True
+86,7   Inv cap=[Invisible one] voice=[inv] en=True vis=False
+86,7   NoCap cap=[] voice=[no caption] en=True vis=True
+86,7   Quit cap=[&Quit] voice=[quit] en=True vis=True
+86,7   CommandsWindow Visible=False L=1720 T=706 W=200 H=200
+87,1 step quit
+87,1 quit

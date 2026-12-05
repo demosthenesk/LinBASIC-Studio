@@ -1,0 +1,1 @@
+# Phase 20.6: the effects of DirectSound 8 - SetFX, GetObjectinPath, the parameters, the errors (rd52)

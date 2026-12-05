@@ -94,6 +94,26 @@ class Http(BaseHTTPRequestHandler):
             lines.append(f'<body {len(data)}> ' + data.decode('latin-1'))
             del host
             return self.reply(200, ('\r\n'.join(lines) + '\r\n').encode('latin-1'))
+        if p == '/xml':                          # (f_xmlhttp: responseXML, the charsets of responseText)
+            return self.reply(200, b'<?xml version="1.0"?>\r\n<root a="1"><item>one</item><item>two</item></root>\r\n',
+                              'text/xml')
+        if p == '/badxml':
+            return self.reply(200, b'<root><item></root>', 'text/xml')
+        if p == '/utf8':
+            return self.reply(200, 'Καλημέρα é\r\n'.encode('utf-8'), 'text/plain; charset=utf-8')
+        if p == '/utf8bom':
+            return self.reply(200, b'\xef\xbb\xbf' + 'Καλημέρα é'.encode('utf-8'), 'text/plain')
+        if p == '/headers':                      # (f_xmlhttp: getAllResponseHeaders, the order WinHTTP gives)
+            return self.reply(200, b'h', extra=[('Cache-Control', 'no-cache'), ('X-B', 'b'), ('Set-Cookie', 'a=1'),
+                                                ('Expires', 'Tue, 02 Jan 2024 00:00:00 GMT'), ('Set-Cookie', 'b=2'),
+                                                ('Last-Modified', 'Sun, 31 Dec 2023 00:00:00 GMT'), ('ETag', '"e1"'),
+                                                ('Accept-Ranges', 'bytes'), ('Vary', 'Accept'), ('Pragma', 'no-cache'),
+                                                ('X-A', 'a'), ('Connection', 'keep-alive'), ('Age', '5'),
+                                                ('Content-Language', 'el'), ('Allow', 'GET'), ('Via', '1.1 p'),
+                                                ('WWW-Authenticate', 'Basic realm="x"'), ('Location', '/hello.txt'),
+                                                ('Refresh', '5'), ('Warning', '199 - w'), ('X-A', 'second')])
+        if p == '/latin':
+            return self.reply(200, b'caf\xe9 \xe1\xe2', 'text/plain')
         if p == '/missing':
             return self.reply(404, b'not here')
         if p == '/redirect':

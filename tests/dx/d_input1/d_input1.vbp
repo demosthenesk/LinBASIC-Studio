@@ -1,0 +1,7 @@
+Type=Exe
+Reference=*\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\Windows\System32\stdole2.tlb#OLE Automation
+Reference=*\G{E1211242-8E94-11D1-8808-00C04FC2C602}#1.0#0#C:\Windows\System32\dx7vb.dll#DirectX 7 for Visual Basic Type Library
+Form=frmDi.frm
+Startup="frmDi"
+ExeName32="d_input1.exe"
+Name="d_input1"

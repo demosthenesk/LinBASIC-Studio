@@ -12,6 +12,8 @@ def tests():
     """name -> (Sub, [extra files]) from tests.json"""
     out = {}
     for n, v in json.load(open(os.path.join(HERE, 'tests.json'))).items():
+        if isinstance(v, dict) and v.get('order'):   # (a test of native code: its own VB6 build, not this P-code one)
+            continue
         out[n] = (v, []) if isinstance(v, str) else (v['sub'], v.get('files', []))
     return out
 

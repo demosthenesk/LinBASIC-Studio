@@ -1,0 +1,86 @@
+load 0 
+kind acs version 2.1 set 2.0 guid {C3B28D02-B254-11D0-B464-0080C7F5EE85} size 128x128 transparent 10 flags 00110220
+voice 1 engine {CA141FD0-AC7F-11D1-97A3-0060082730FF} mode {CA141FD0-AC7F-11D1-97A3-006008273000} speed 157 pitch 64 lang 1033 gender 2 age 30 style 8:d6e6cb19
+balloon 1 lines 2 cpl 28 fg 000000 bg ffffe1 border 000000 font MS Sans Serif height -13 weight 400 italic 0
+palette 256 transparent ff00ff tray 16x16 83f3a9b606
+languages 30: 0009 0401 0404 0407 040d 0411 0412 0804 041e 042d 0416 041a 0405 0406 0413 040b 040c 040e 0816 0410 0414 0415 0418 0419 041b 0424 0c0a 041d 041f 0408
+localized 0409 -> 0009 name 5:c852fa10 desc 88:152a03d2 extra 116:cb1ab9b1
+states 16: SHOWING=1 HEARING=4 IDLINGLEVEL1=7 IDLINGLEVEL2=10 HIDING=1 GESTURINGLEFT=1 GESTURINGRIGHT=1 GESTURINGUP=1 GESTURINGDOWN=1 LISTENING=1 IDLINGLEVEL3=2 MOVINGLEFT=1 MOVINGRIGHT=1 MOVINGUP=1 MOVINGDOWN=1 SPEAKING=1
+images 591 sounds 14 animations 76
+anim RestPose transition 2 return - frames 1 ms 100 overlays 7 branches 0 sounds 0 render aadf1cb351
+anim Blink transition 2 return - frames 4 ms 700 overlays 0 branches 0 sounds 0 render 50e2e97c20
+anim Idle1_4 transition 2 return - frames 21 ms 7880 overlays 0 branches 3 sounds 0 render c9feb89bf2
+anim Idle1_2 transition 2 return - frames 10 ms 2200 overlays 0 branches 0 sounds 0 render 6d8e0da16f
+anim Idle1_1 transition 2 return - frames 9 ms 2700 overlays 0 branches 0 sounds 0 render 08bc6f7c12
+anim Idle1_3 transition 1 return - frames 11 ms 4480 overlays 0 branches 1 sounds 0 render 3c7a0d1a83
+anim Idle3_2 transition 1 return - frames 28 ms 8190 overlays 0 branches 5 sounds 1 render 88d9b02ae6
+anim Idle3_1 transition 2 return - frames 19 ms 2520 overlays 0 branches 3 sounds 1 render 1b99f1dabf
+anim Idle2_2 transition 1 return - frames 25 ms 4200 overlays 0 branches 1 sounds 0 render 057ebc3826
+anim Idle2_3 transition 1 return - frames 26 ms 3300 overlays 0 branches 1 sounds 0 render fd033ab219
+anim Show transition 2 return - frames 11 ms 1000 overlays 0 branches 0 sounds 1 render 05e77b7e24
+anim Hide transition 2 return - frames 13 ms 1100 overlays 0 branches 0 sounds 1 render 911cba8879
+anim GestureRight transition 1 return - frames 7 ms 600 overlays 7 branches 0 sounds 0 render 5e5eb148c6
+anim Announce transition 1 return - frames 7 ms 600 overlays 7 branches 0 sounds 0 render 600eb86449
+anim GestureLeft transition 1 return - frames 7 ms 600 overlays 7 branches 0 sounds 0 render 9b6598d62d
+anim Acknowledge transition 2 return - frames 9 ms 1000 overlays 0 branches 0 sounds 0 render 569a6a5206
+anim Think transition 1 return - frames 9 ms 800 overlays 7 branches 1 sounds 0 render 2d09eb741b
+anim Pleased transition 1 return - frames 7 ms 600 overlays 7 branches 1 sounds 0 render 850c05c778
+anim Hearing_4 transition 2 return - frames 3 ms 230 overlays 0 branches 1 sounds 0 render a064c0e52f
+anim Hearing_1 transition 1 return - frames 3 ms 250 overlays 0 branches 1 sounds 0 render d5bfd49306
+anim Hearing_2 transition 1 return - frames 3 ms 200 overlays 0 branches 1 sounds 0 render f0bc12d1bd
+anim Hearing_3 transition 1 return - frames 3 ms 230 overlays 0 branches 1 sounds 0 render 004005126d
+anim Congratulate_2 transition 1 return - frames 13 ms 1250 overlays 7 branches 1 sounds 0 render 2ce7a695c4
+anim Decline transition 1 return - frames 15 ms 1600 overlays 7 branches 0 sounds 0 render 1776faccc3
+anim Confused transition 1 return - frames 15 ms 1140 overlays 7 branches 0 sounds 0 render 5abd6f48db
+anim DontRecognize transition 1 return - frames 7 ms 600 overlays 7 branches 0 sounds 0 render c3a49b09db
+anim StopListening transition 1 return - frames 7 ms 600 overlays 7 branches 1 sounds 0 render d99df41f4f
+anim Alert transition 1 return - frames 4 ms 90 overlays 7 branches 1 sounds 0 render 9eb52567a5
+anim Sad transition 2 return - frames 5 ms 400 overlays 7 branches 1 sounds 0 render 6643de4af8
+anim Explain transition 1 return - frames 7 ms 480 overlays 7 branches 0 sounds 0 render 555c056b6e
+anim Wave transition 1 return - frames 15 ms 1800 overlays 7 branches 1 sounds 0 render d27cc95fa9
+anim GetAttention transition 2 return - frames 16 ms 1500 overlays 7 branches 0 sounds 0 render b9d6ebe11f
+anim GetAttentionReturn transition 2 return - frames 5 ms 500 overlays 0 branches 0 sounds 0 render 10fc2e47f7
+anim Surprised transition 1 return - frames 10 ms 800 overlays 7 branches 1 sounds 0 render d645505ac1
+anim Greet transition 1 return - frames 15 ms 1130 overlays 7 branches 1 sounds 0 render 9481be8ed0
+anim Uncertain transition 1 return - frames 9 ms 800 overlays 7 branches 1 sounds 0 render 309f9fcbfa
+anim GestureUp transition 1 return - frames 7 ms 600 overlays 7 branches 0 sounds 0 render 8b4df57cbf
+anim GestureDown transition 1 return - frames 7 ms 600 overlays 7 branches 0 sounds 0 render 5a56d00990
+anim Processing transition 1 return - frames 40 ms 4500 overlays 0 branches 6 sounds 0 render 28fb1ac3dc
+anim Suggest transition 1 return - frames 20 ms 2300 overlays 7 branches 1 sounds 0 render 3b712ab8e5
+anim Idle1_6 transition 2 return - frames 10 ms 2200 overlays 0 branches 0 sounds 0 render 13c787b94e
+anim Idle1_5 transition 1 return - frames 11 ms 2170 overlays 0 branches 1 sounds 0 render ab3ed651f4
+anim Searching transition 1 return - frames 34 ms 5500 overlays 0 branches 4 sounds 0 render 08a0ada0ce
+anim MoveRight transition 1 return - frames 11 ms 1050 overlays 0 branches 1 sounds 2 render 4510579a4e
+anim MoveLeft transition 1 return - frames 11 ms 1150 overlays 0 branches 1 sounds 2 render 1947e87cb9
+anim MoveUp transition 1 return - frames 10 ms 1100 overlays 0 branches 1 sounds 2 render 2d2e4ed717
+anim MoveDown transition 1 return - frames 17 ms 1600 overlays 0 branches 1 sounds 2 render 7d57e5576c
+anim Read transition 2 return - frames 20 ms 2500 overlays 7 branches 2 sounds 1 render 45af8794c1
+anim ReadReturn transition 1 return - frames 12 ms 1300 overlays 0 branches 0 sounds 0 render 9640864700
+anim Writing transition 1 return - frames 29 ms 6350 overlays 0 branches 8 sounds 3 render f420d5bc75
+anim Reading transition 1 return - frames 20 ms 2700 overlays 0 branches 5 sounds 1 render 5c107ab99d
+anim Write transition 2 return - frames 31 ms 3160 overlays 7 branches 2 sounds 2 render 6f8388e4d9
+anim WriteReturn transition 2 return - frames 11 ms 1200 overlays 0 branches 0 sounds 0 render 13aaa9c9b1
+anim StartListening transition 1 return - frames 7 ms 600 overlays 7 branches 1 sounds 0 render c3a49b09db
+anim LookDown transition 2 return - frames 5 ms 400 overlays 0 branches 0 sounds 0 render 1021b5b2ac
+anim LookLeft transition 2 return - frames 4 ms 300 overlays 0 branches 0 sounds 0 render f043be2d7a
+anim LookRight transition 2 return - frames 4 ms 400 overlays 0 branches 0 sounds 0 render d7c0899e7c
+anim LookUp transition 2 return - frames 5 ms 400 overlays 0 branches 0 sounds 0 render 5fe29caf16
+anim LookUpBlink transition 2 return - frames 8 ms 700 overlays 0 branches 1 sounds 0 render 0b5328d1af
+anim LookRightBlink transition 2 return - frames 8 ms 900 overlays 0 branches 1 sounds 0 render 245f536d1f
+anim LookLeftBlink transition 2 return - frames 8 ms 900 overlays 0 branches 1 sounds 0 render 69c84dac50
+anim LookDownBlink transition 2 return - frames 8 ms 700 overlays 0 branches 1 sounds 0 render 29641fcdd7
+anim LookDownReturn transition 2 return - frames 3 ms 300 overlays 0 branches 0 sounds 0 render 864065a678
+anim LookLeftReturn transition 2 return - frames 3 ms 300 overlays 0 branches 0 sounds 0 render 3730c33fda
+anim LookRightReturn transition 2 return - frames 3 ms 300 overlays 0 branches 0 sounds 0 render 65d02e1005
+anim LookUpReturn transition 2 return - frames 3 ms 300 overlays 0 branches 0 sounds 0 render 5c42bb511a
+anim ReadContinued transition 2 return - frames 19 ms 2350 overlays 7 branches 1 sounds 0 render 0bec8ab550
+anim WriteContinued transition 2 return - frames 36 ms 3850 overlays 7 branches 3 sounds 2 render d9a2c9b9aa
+anim Idle2_1 transition 2 return - frames 19 ms 1900 overlays 0 branches 1 sounds 0 render be981a7ac1
+anim GetAttentionContinued transition 2 return - frames 13 ms 1150 overlays 7 branches 1 sounds 0 render dc8519db7a
+anim DoMagic2 transition 1 return - frames 22 ms 2100 overlays 7 branches 1 sounds 1 render 5dbed21eba
+anim DoMagic1 transition 2 return - frames 8 ms 650 overlays 7 branches 0 sounds 0 render 7d4e730ab8
+anim Process transition 2 return - frames 27 ms 2970 overlays 0 branches 0 sounds 0 render 87b081e692
+anim Search transition 2 return - frames 34 ms 4900 overlays 0 branches 0 sounds 0 render 429f8651b8
+anim Congratulate transition 2 return - frames 24 ms 1540 overlays 7 branches 0 sounds 7 render af9a591301
+anim Thinking transition 1 return - frames 16 ms 6300 overlays 0 branches 4 sounds 0 render 1fd6c7b5e0
+bad 0

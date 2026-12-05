@@ -4,6 +4,7 @@
 #   vbrt.dll     libvbrt (the language)            vbrt.def
 #   vbdb.dll     libvbdb (DAO / ADO over SQLite)   vbdb.def
 #   vbforms.dll  libvbforms (the forms, Qt 5)      vbforms.def
+#   lbsrv.o, lbsrv-ocx.o, lbsrv-exe.o   the COM server of an ActiveX DLL, Control, EXE (comserver.c, ocxsrv.c)
 # The .def files are what tcc links with (tcc -impdef). The static libraries are built first
 # (build-win.sh, db/build-win.sh, forms/build-win.sh).
 #   ./build-dll-win.sh win64 | win32 [a tcc that runs here; default <target>/tcc/cross-tcc of
@@ -24,7 +25,8 @@ for f in "$K/libvbrt.a" "$K/libvbdb.a" "$K/libvbforms.a"; do
 done
 # vbrt.dll: everything of libvbrt; the C runtime of mingw inside (no libgcc DLL)
 $CC -shared -o "$D/vbrt.dll" -Wl,--whole-archive "$K/libvbrt.a" -Wl,--no-whole-archive \
-    -Wl,--export-all-symbols -static-libgcc -lwinmm -lws2_32 -lwininet -lm -s || exit 1
+    -Wl,--export-all-symbols -Wl,--add-stdcall-alias -static-libgcc -lwinmm -lws2_32 -lwininet -lm -s || exit 1
+# (--add-stdcall-alias: vb_comvt_qi as well as vb_comvt_qi@12, the name tcc looks for - the vtables of a COM server)
 # vbdb.dll: SQLite, the .mdb import and DAO / ADO, on vbrt.dll
 $CC -shared -o "$D/vbdb.dll" -Wl,--whole-archive "$K/libvbdb.a" -Wl,--no-whole-archive \
     "$D/vbrt.dll" -Wl,--export-all-symbols -static-libgcc -static -s || exit 1
@@ -33,6 +35,24 @@ Q=$K/qt/lib
 $CXX -shared -o "$D/vbforms.dll" -Wl,--whole-archive "$K/libvbforms.a" -Wl,--no-whole-archive \
     "$D/vbrt.dll" -L"$Q" -lQt5Widgets -lQt5Gui -lQt5Core -lwinmm -lws2_32 -lwininet -lgdi32 -luser32 -Wl,--export-all-symbols \
     -static-libgcc -static-libstdc++ -static -s || exit 1
+# the COM servers that tcc links (Phase 21: an ActiveX DLL / EXE / Control made by the IDE of Windows): comserver.c
+# (and ocxsrv.c for an .ocx) made here, with what they take of mingw-w64's libuuid (the IIDs) in the same object;
+# entries lb_srv_* (LB_SRV_STUB) that the compiler's stub exports; the runtime's data from vbrt.dll (VB_DLL_IMPORT)
+LD=$(command -v $T-ld) || { echo "$T-ld not found"; exit 1; }
+UUID=$(dirname "$($CC -print-file-name=libuuid.a)")
+for v in "" ocx exe; do
+    case $v in
+        ocx) defs="-DVB_OCX" ;; *) defs="" ;;
+    esac
+    $CC -O1 -w -D__USE_MINGW_ANSI_STDIO=0 -DVB_DLL_IMPORT -DLB_SRV_STUB $defs -I. -c comserver.c -o "$D/cs.o" || exit 1
+    objs="$D/cs.o"
+    if [ "$v" = ocx ]; then
+        $CC -O1 -w -D__USE_MINGW_ANSI_STDIO=0 -DVB_DLL_IMPORT -DVB_OCX -I. -c ocxsrv.c -o "$D/ocxsrv.o" || exit 1
+        objs="$objs $D/ocxsrv.o"
+    fi
+    $LD -r -o "$D/lbsrv${v:+-$v}.o" $objs -L"$UUID" -luuid -lmingwex || exit 1
+    rm -f "$D/cs.o" "$D/ocxsrv.o"
+done
 # what tcc links with
 case "$TCC" in /*) ;; */*) TCC="$PWD/$TCC" ;; esac
 if command -v "$TCC" >/dev/null 2>&1; then

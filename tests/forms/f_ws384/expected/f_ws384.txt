@@ -1,0 +1,8 @@
+hidden Left err= 0 
+hidden Height err= 0 
+hidden Move err= 0 
+shown Left err= 384 
+shown Width err= 384 
+shown Move err= 384 
+ws= 2 
+ws set hidden Top err= 0 

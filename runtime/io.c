@@ -200,6 +200,7 @@ static int live(void) { return !vb_errpend && (pr_ch >= 0 || pr_ch == -2); }
 void vb_pr_s(vbs s) { if (live()) put_vbs(s); }
 static void pr_num(const char *txt) { char b[64]; snprintf(b, sizeof b, "%s%s ", txt[0] == '-' ? "" : " ", txt); ch_write(b, (int)strlen(b)); }
 void vb_pr_i(vb_i32 v) { if (!live()) return; char b[24]; snprintf(b, sizeof b, "%d", v); pr_num(b); }
+void vb_pr_ll(vb_i64 v) { if (!live()) return; vb_i32 m = vb_mark(); char b[32]; vbs t = vb_cstr_ll(v); int n = 0; for (; n < t.len && n < 31; n++) b[n] = (char)t.p[n]; b[n] = 0; vb_release(m); pr_num(b); }
 void vb_pr_f(float v) { if (!live()) return; char b[48]; vb_fmt_real(v, 7, VB_FMT_LOCALE, b); pr_num(b); }
 void vb_pr_d(double v) { if (!live()) return; char b[48]; vb_fmt_real(v, 15, VB_FMT_LOCALE, b); pr_num(b); }
 void vb_pr_c(vb_cy v) { if (!live()) return; char b[48]; vb_fmt_cy(v, VB_FMT_LOCALE, b); pr_num(b); }
@@ -217,6 +218,7 @@ void vb_pr_v(vbvar v)
     case VT_R4: vb_pr_f(v.u.f); break;
     case VT_R8: vb_pr_d(v.u.d); break;
     case VT_CY: vb_pr_c(v.u.cy); break;
+    case VT_I8: vb_pr_ll(v.u.ll); break;
     case VT_DECIMAL: { char b[100]; vb_dec_text(v, 1, b); pr_num(b); break; }
     case VT_BOOL: vb_pr_bool(v.u.i); break;
     case VT_DATE: vb_pr_date(v.u.d); break;

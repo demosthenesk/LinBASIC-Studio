@@ -1,0 +1,1 @@
+# Phase 20.6: DirectPlay 8 - RegisterMessageHandler with a private class gives error 98 (rd46)

@@ -1,0 +1,17 @@
+lib LbCtl1 version=(1, 0) syskind=1 doc='LinBASIC Phase 21 ActiveX control oracle'
+== _UCDemo kind=dispatch flags=0x11d0 version=(1, 0) doc='' impl=[('stdole2.tlb:{00020400-0000-0000-C000-000000000046}', 0)] alias=None
+   - Log func get memid=0x40030002 vt=1956 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [Log:String:0xa:None]
+   - Log func let memid=0x40030002 vt=1960 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:String:0x1:None]
+   - Caption func get memid=0x68030001 vt=1964 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:String:0xa:None]
+   - Caption func let memid=0x68030001 vt=1968 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:String:0x1:None]
+   - Value func get memid=0x0 vt=1972 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:Long:0xa:None]
+   - Value func let memid=0x0 vt=1976 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:Long:0x1:None]
+   - BackColor func get memid=0x68030000 vt=1980 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:stdole2.tlb:{66504301-BE0F-101A-8BBB-00AA00300CAB}:0xa:None]
+   - BackColor func let memid=0x68030000 vt=1984 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:stdole2.tlb:{66504301-BE0F-101A-8BBB-00AA00300CAB}:0x1:None]
+   - Increment func func memid=0x60030002 vt=1988 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [by:Long:0x31:1]
+   - UserModeNow func func memid=0x60030003 vt=1992 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:Boolean:0xa:None]
+   - AmbientFont func func memid=0x60030004 vt=1996 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:String:0xa:None]
+== UCDemo kind=coclass flags=0x20 version=(1, 0) doc='' impl=[('_UCDemo', 1), ('__UCDemo', 3)] alias=None
+== __UCDemo kind=dispatch flags=0x1090 version=(1, 0) doc='' impl=[] alias=None
+   - Click func func memid=0x1 vt=0 flags=0x0 nopt=0 ret=Void value=None offset=None doc='' 
+   - Changed func func memid=0x2 vt=4 flags=0x0 nopt=0 ret=Void value=None offset=None doc='' [NewValue:Long:0x1:None]

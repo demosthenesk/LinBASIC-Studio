@@ -45,7 +45,8 @@ checked in the files the IDE writes and in the program it runs.
                order of the project, Form As Text, Form Image, Selection; the Print dialog; a PDF of 5 pages
     t_projprops85  Project > Properties (phase 8.5): the five pages, what is on for each Project Type, the .vbp lines as
                the VB6 IDE wrote them (VB6 oracle DEV-8/pp1: General, Make, Compile, Advanced Optimizations, Component,
-               Debugging, Version Compatibility and its message, a new Project Type and "Start Mode has been changed")
+               Debugging, Version Compatibility and its message, a new Project Type and "Start Mode has been changed";
+               and Make > Windows Program, GUI / Console: [LinBASIC] Subsystem=Console, phase 20.11)
     t_formdesign84  the form designer (phase 8.4): Horizontal / Vertical Spacing, Size to Grid, Lock Controls, the arrow
                keys, the tab order, the Form Layout window, the grid of Tools > Options, the .frm as the VB6 IDE wrote it
                at each step (VB6 oracle DEV-8/fd1)
@@ -191,11 +192,80 @@ def t_types(d):
     vbp = open(os.path.join(d, "MyLib.vbp"), encoding="cp1252").read()
     assert vbp.startswith("Type=OleDll") and 'Startup="(None)"' in vbp and "Class=Class1; Class1.cls" in vbp, vbp
     assert w.a_make.text() == "Ma&ke Project1.dll...", w.a_make.text()
-    w.make_exe()
+    from lbstudio.dialogs import MakeDialog     # (Phase 21: the Make dialog of a component: LinBASIC or a COM server)
+    real_exec = MakeDialog.exec
+    seen = {}
+
+    def make_exec(self):
+        seen.update({k: b.text() for k, b in self.buttons.items()})
+        self.buttons["linux"].setChecked(True)
+        return 1
+    MakeDialog.exec = make_exec
+    try:
+        w.make_exe()
+    finally:
+        MakeDialog.exec = real_exec
+    assert seen["linux"].startswith("LinBASIC component") and seen["win32"] == \
+        "Windows 32-bit (ActiveX DLL, .dll: a COM server)", seen
     wait(w)
     import json
     reg = json.load(open(os.environ["LBVC_REGISTRY"]))
     assert reg["project1"]["vbp"] == os.path.join(d, "MyLib.vbp") and reg["project1"]["exe"] == "Project1.dll", reg
+    # F5 of an ActiveX DLL (Project Properties > Debugging: "Wait for components to be created", as VB6): registered
+    # for the programs while it runs, the registry as it was at Run > End
+    del reg["project1"]
+    json.dump(reg, open(os.environ["LBVC_REGISTRY"], "w"))
+    w.run_start()
+    assert w.runner.state == "running", w.runner.state
+    assert "project1" in json.load(open(os.environ["LBVC_REGISTRY"]))
+    assert not w.a_start.isEnabled() and w.a_end.isEnabled()
+    w.run_end()
+    assert w.runner.state == "design" and w.a_start.isEnabled()
+    assert "project1" not in json.load(open(os.environ["LBVC_REGISTRY"]))
+    # its break points while another program of LinBASIC calls it (Start program; Linux: the component's code is in
+    # that program, with the hooks of the debugger, and linbasic-debug-project1 names the IDE's socket)
+    import subprocess
+    from lbvc import driver as D
+    from PyQt6.QtCore import QTimer
+    cdir = os.path.join(d, "cli")
+    os.makedirs(cdir)
+    with open(os.path.join(cdir, "Client.bas"), "w", encoding="cp1252") as f:
+        f.write('Attribute VB_Name = "Client"\nSub Main()\n    Dim o As Object, f As Integer\n'
+                '    Set o = CreateObject("Project1.Class1")\n    f = FreeFile\n'
+                '    Open App.Path & "/out.txt" For Output As #f\n    Print #f, o.Twice(21)\n    Close #f\nEnd Sub\n')
+    with open(os.path.join(cdir, "Client.vbp"), "w", encoding="cp1252") as f:
+        f.write('Type=Exe\nModule=Client; Client.bas\nStartup="Sub Main"\nName="Client"\n')
+    D.register_component(os.path.join(d, "MyLib.vbp"), "cp1252")
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "compiler", "lbvc.py"), os.path.join(cdir, "Client.vbp"),
+                        "-o", os.path.join(cdir, "client")], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    reg = json.load(open(os.environ["LBVC_REGISTRY"]))
+    del reg["project1"]
+    json.dump(reg, open(os.environ["LBVC_REGISTRY"], "w"))
+    ln = open(os.path.join(d, "Class1.cls"), encoding="cp1252").read().splitlines().index("    Twice = n * 2") + 1
+    breaks, seen = [], []
+
+    def broke(mod, line, why, det):             # (after the signal: the socket's answers come to the event loop)
+        breaks.append((mod, line, why))
+
+        def locals_seen(rows):
+            seen.append(" ".join("=".join(r[1:4:2]) for r in rows if r and r[0] == "var"))
+            w.runner.resume("go")
+        QTimer.singleShot(0, lambda: w.runner.request("locals", locals_seen, multi=True))
+    w.runner.broke.connect(broke)
+    keep = w.runner.bp_provider
+    w.runner.bp_provider = lambda: [("Class1", ln)]
+    try:
+        w.runner.start_component(w.project, w.codepage(), 2, os.path.join(cdir, "client"))
+        assert w.runner.state == "running", w.runner.state
+        wait(w)
+    finally:
+        w.runner.bp_provider = keep
+        w.runner.broke.disconnect(broke)
+    assert breaks == [("Class1", ln, "bp")] and seen == ["n=21 Twice=0"], (breaks, seen)
+    assert open(os.path.join(cdir, "out.txt")).read().strip() == "42"
+    assert "project1" not in json.load(open(os.environ["LBVC_REGISTRY"]))
+    assert not os.path.exists(os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "linbasic-debug-project1"))
     # Instancing a Standard EXE allows: Private only
     w.new_project("Exe")
     w.add_module("Class")
@@ -1158,6 +1228,48 @@ def t_mapi(d):
     assert got == exp, "\n".join(f"{a!r} | {b!r}" for a, b in zip(got + [''] * len(exp), exp + [''] * len(got)) if a != b)
     vbp = open(os.path.join(d, "Mapi.vbp"), encoding="cp1252").read()
     assert "Object={20C62CAE-15DA-101B-B9A8-444553540000}#1.1#0; msmapi32.Ocx" in vbp, vbp
+    done(w)
+
+
+AGENT_FRM = '''   Begin AgentObjectsCtl.Agent Agent1
+      Left            =   600
+      Top             =   480
+   End
+   Begin AgentObjectsCtl.Agent Agent2
+      Left            =   2160
+      Top             =   1320
+   End'''
+
+
+def t_agent17(d):
+    """the Agent control (Phase 17) as the VB6 IDE writes it (VB6 oracle DEV-17/ide1: Form1.frm): Left and Top only,
+    "agentctl.dll"; its properties (Name), Connected, Index, Left, RaiseRequestErrors, Tag, Top; a 32 x 32 icon"""
+    w = MainWindow()
+    w.show()
+    p = w.project
+    f = w.current_designer()
+    p.set_components(["AgentObjectsCtl"])
+    a1 = f.place_new("AgentObjectsCtl.Agent", QRect(40, 32, 32, 32), None)
+    a2 = f.place_new("AgentObjectsCtl.Agent", QRect(144, 88, 32, 32), None)
+    assert a1 is not None and a1.name == "Agent1" and a2 is not None and a2.name == "Agent2", (a1, a2)
+    names = [q.name for q in V.props_of("Agent")]
+    assert names == ["(Name)", "Connected", "Index", "Left", "RaiseRequestErrors", "Tag", "Top"], names
+    saves(os.path.join(d, "Form1.frm"), os.path.join(d, "Agent.vbp"))
+    assert w.save_project_as()
+    frm = open(os.path.join(d, "Form1.frm"), encoding="cp1252").read()
+    assert 'Object = "{F5BE8BC2-7DE6-11D0-91FE-00C04FD701A5}#2.0#0"; "agentctl.dll"' in frm, frm[:300]
+    got = []
+    for head in ("   Begin AgentObjectsCtl.Agent Agent1", "   Begin AgentObjectsCtl.Agent Agent2"):
+        assert head in frm, frm
+        blk = frm[frm.index(head):]
+        got += [x.rstrip() for x in blk[:blk.index("\n   End") + len("\n   End")].splitlines()]
+    exp = AGENT_FRM.splitlines()
+    assert got == exp, "\n".join(f"{a!r} | {b!r}" for a, b in zip(got + [''] * len(exp), exp + [''] * len(got)) if a != b)
+    vbp = open(os.path.join(d, "Agent.vbp"), encoding="cp1252").read()
+    assert "Object={F5BE8BC2-7DE6-11D0-91FE-00C04FD701A5}#2.0#0; agentctl.dll" in vbp, vbp
+    it = f.items[a1] if hasattr(f, "items") and isinstance(f.items, dict) else None
+    if it is not None:
+        assert (it.width(), it.height()) == (32, 32), (it.width(), it.height())
     done(w)
 
 
@@ -3639,6 +3751,19 @@ def t_projprops85(d):
         dlg.remove_unused.setChecked(False)
         dlg._ok()
         _pp1_check(p, "make")
+        # (LinBASIC Studio's own, Phase 20.11: Make > Windows Program - GUI by default with no line, Console as
+        # [LinBASIC] Subsystem=Console at the end of the .vbp, GUI again takes it away)
+        pc = _pp1_project(d + "-console", "make")
+        dlg = _pp1_dialog(w, pc, "make")
+        assert dlg.gui.isChecked() and not dlg.console.isChecked()
+        dlg.console.setChecked(True)
+        dlg._ok()
+        assert pc.vbp.dumps().replace("\r\n", "\n").endswith("[LinBASIC]\nSubsystem=Console\n") and pc.vbp.console
+        dlg = _pp1_dialog(w, pc, "make")
+        assert dlg.console.isChecked()
+        dlg.gui.setChecked(True)
+        dlg._ok()
+        assert pc.vbp.dumps().replace("\r\n", "\n") == PP1["make"] and not pc.vbp.console
         # Compile: Small Code, Pentium Pro, Symbolic Debug Info, the six Advanced Optimizations; then P-Code
         p = _pp1_project(d, "make")
         dlg = _pp1_dialog(w, p, "compile")
@@ -5591,6 +5716,12 @@ def t_pdw95(d):
     finally:
         MakeDialog.available = real
     assert MakeDialog.available("win64")[0] in (True, False)
+    # an ActiveX Control (Phase 21.7): a COM server .ocx for Windows, in a folder of its own
+    md = MakeDialog(w, d, "LbCtl1", "win32", ext=".ocx", component=True)
+    assert md.default_path("win32") == os.path.join(d, "LbCtl1-win32", "LbCtl1.ocx"), md.default_path("win32")
+    assert md.buttons["win64"].text() == "Windows 64-bit (ActiveX Control, .ocx: a COM server)", md.buttons["win64"].text()
+    if md.buttons["win32"].isEnabled():
+        assert md.result_values() == ("win32", os.path.join(d, "LbCtl1-win32", "LbCtl1.ocx")), md.result_values()
     done(w)
 
 
@@ -7284,7 +7415,7 @@ def t_pastelink16(d):
     done(w)
 
 
-TESTS = {"t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
+TESTS = {"t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16}
 
 

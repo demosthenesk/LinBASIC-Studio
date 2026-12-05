@@ -1,0 +1,21 @@
+typename: CCalc
+add: 5
+default: 7
+calc: 3,5 4,5 13
+mode: 2 20
+byref: 42 abab
+sum: 6,5
+array: 1 4 16 total 30
+udt: 10 2,5 pair10
+err: 515 LbSrv1.CCalc Failure number 2
+hidden: ABC CHidden
+foreach: one,two,three, count 3 item two
+global: 2,25 hello from LbSrv1
+tag: tagged
+events: [changed 5][changed 99] value 5
+late: CCalc 42 5
+late default: 12 12
+late missing: 438 Object doesn't support this property or method
+notcreatable: 429 ActiveX component can't create object
+private: 429 ActiveX component can't create object
+end

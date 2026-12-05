@@ -1,0 +1,27 @@
+tn Unknown 0 (0)  src=
+tn dd Unknown is True 0 (0)  src=
+plain flags=100F caps=0 pitch=40 0 (0)  src=
+plain2 flags=100F caps=0 pitch=40 0 (0)  src=
+sys flags=100F caps=0 pitch=40 0 (0)  src=
+zero flags=100F caps=0 pitch=40 0 (0)  src=
+tex flags=100F caps=0 pitch=40 0 (0)  src=
+big flags=100F caps=0 pitch=12000 0 (0)  src=
+w5 flags=100F caps=0 pitch=24 0 (0)  src=
+w3 flags=100F caps=0 pitch=16 0 (0)  src=
+w1 flags=100F caps=0 pitch=8 0 (0)  src=
+neg 5 (5) Invalid procedure call or argument src=d_draw2
+noheight 5 (5) Invalid procedure call or argument src=d_draw2
+nocaps 0 (0)  src=
+fill inverted -2005532522 0 (0)  src=
+fill outside -2005532522 0 (0)  src=
+bltfast nothing -2005532522 5 (5) Invalid procedure call or argument src=d_draw2
+bltfast self 0 0 (0)  src=
+blt nothing 0 5 (5) Invalid procedure call or argument src=d_draw2
+bltfast emptysrc -2005532522 0 (0)  src=
+bltfast invsrc -2005532522 0 (0)  src=
+blt colorfill flag -2147024809 0 (0)  src=
+flip -2005532090 (88760246) Automation error src=d_draw2
+pal 0 (0)  src=
+pal get 255 0 (0)  src=
+setpal 32bit -2005532527 (88760091) Automation error src=d_draw2
+item0 5 (5) Invalid procedure call or argument src=d_draw2

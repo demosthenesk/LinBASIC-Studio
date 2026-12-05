@@ -1,0 +1,10 @@
+lib LbImpl version=(1, 0) syskind=1 doc='LinBASIC Phase 21 Implements oracle'
+== _IAnimal kind=dispatch flags=0x11d0 version=(1, 0) doc='' impl=[('stdole2.tlb:{00020400-0000-0000-C000-000000000046}', 0)] alias=None
+   - Name func get memid=0x40030000 vt=28 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [Name:String:0xa:None]
+   - Name func let memid=0x40030000 vt=32 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:String:0x1:None]
+   - Speak func func memid=0x60030001 vt=36 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [times:Long:0x1:None] [arg2:String:0xa:None]
+   - Legs func get memid=0x68030000 vt=40 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:Long:0xa:None]
+== IAnimal kind=coclass flags=0x0 version=(1, 0) doc='' impl=[('_IAnimal', 1)] alias=None
+== _CDog kind=dispatch flags=0x11d0 version=(1, 0) doc='' impl=[('stdole2.tlb:{00020400-0000-0000-C000-000000000046}', 0)] alias=None
+   - Fetch func func memid=0x60030003 vt=40 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:String:0xa:None]
+== CDog kind=coclass flags=0x2 version=(1, 0) doc='' impl=[('_CDog', 1), ('_IAnimal', 0)] alias=None

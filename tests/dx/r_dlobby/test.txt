@@ -1,0 +1,1 @@
+# Phase 20.6: the lobby of DirectPlay 8 - RegisterProgram, the local programs, the errors (rd56)

@@ -4,6 +4,8 @@ to the IDE (breakpoints, Step Into/Over/Out, Locals, Call Stack, ? expressions, 
 the Immediate window, Stop, the break at an unhandled error). d2 (phase 8.2): Set Next Statement, watches that
 break (Break When Value Changes / Is True), Error Trapping (Break in Class Module, on All Errors, on Unhandled
 Errors: MSDN "Debugging Class Modules"), F5 at an error runs the statement again, Alt+F5 (errgo) goes on with it.
+d3 (phase 21): a component compiled into the program has the hooks of the debugger, idle (not shown) in the program's
+own run.
 
     python3 tests/debugger/run_tests.py
     python.exe tests\\debugger\\run_tests.py     (Windows: a named pipe, as QLocalServer has there)
@@ -81,8 +83,20 @@ SCRIPT_C = [
     ("go", None),
 ]
 OUT_C = "x 111 \ncount 5 \nend\n"
+# d3/Debug3.vbp: a program with the debugger that uses a component (d3/Lib3.vbp, compiled into it with its hooks
+# idle): its break points are not there, Step Into goes over its call (VB6: the code of a component made into a DLL)
+SCRIPT_D = [
+    ("bp+ CLib 13", None),                                              # (a module the debugger does not show)
+    ("bp+ Module3 9", None),
+    ("go", ["break\tModule3\t9\tbp"]),
+    ("step", ["break\tModule3\t10\tstep"]),                            # not into CLib.Twice
+    ("eval 0\tr", ["ok\t42"]),
+    ("go", None),
+]
+OUT_D = " 42 \n"
 RUNS = [("Module1.bas", SCRIPT, OUT1), (os.path.join("d2", "Debug2.vbp"), SCRIPT_A, OUT_A),
-        (os.path.join("d2", "Debug2.vbp"), SCRIPT_B, OUT_B), (os.path.join("d2", "Debug2.vbp"), SCRIPT_C, OUT_C)]
+        (os.path.join("d2", "Debug2.vbp"), SCRIPT_B, OUT_B), (os.path.join("d2", "Debug2.vbp"), SCRIPT_C, OUT_C),
+        (os.path.join("d3", "Debug3.vbp"), SCRIPT_D, OUT_D)]
 
 
 def pipe_server(name):

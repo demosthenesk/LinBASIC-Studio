@@ -1,0 +1,34 @@
+loader 0
+dir 0
+seg 0 False
+smf 0
+len 6144 rep 0 start 0 loop 0 0
+missing -2005397118 88781182 True
+perf 0
+init 0
+ports True 0
+setport 0
+download 5 5
+notify 0
+play 0 False
+playing True True 0
+state start True point 0 rep 0 True 0
+1s ~ 1,0 s of music (120 bpm)
+tempo 120 0
+m2c 1536 = 0 ms 0
+c2m 1535 0
+seek True 0
+after False 0
+note type=5 opt=2
+note type=5 opt=1
+notes 0
+rep2 2 0
+stopped False 0
+note type=5 opt=0
+note type=5 opt=4
+startpt 3072 0
+looppts 0 1536 0
+setlen 4000 0
+unload 0
+closedown 0
+end

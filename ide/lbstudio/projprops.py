@@ -97,6 +97,11 @@ def _on(vbp, key):
     return _num(vbp.get(key), 0) != 0
 
 
+def _section(vbp, section, key):
+    f = getattr(vbp, "section_get", None)
+    return f(section, key) if f else None
+
+
 def norm_type(t):
     return {"exe": "Exe", "oleexe": "OleExe", "oledll": "OleDll", "control": "Control"}.get((t or "Exe").lower(), "Exe")
 
@@ -134,6 +139,7 @@ def read(vbp, modules=(), path=None):
         "compat": _num(g("CompatibleMode")), "compat_path": g("CompatibleEXE32") or "",
         "use_existing": not has(vbp, "UseExistingBrowser") or _on(vbp, "UseExistingBrowser"),
         "forms": forms, "components": ucs,
+        "console": (_section(vbp, "LinBASIC", "Subsystem") or "").strip().lower() == "console",
         "ui": any(k in UI_KINDS for k, _ in modules),
     }
     opt = g("DebugStartupOption")
@@ -237,6 +243,8 @@ def write(vbp, old, s, visited):
             drop(vbp, "RemoveUnusedControlInfo")
         else:
             put(vbp, "RemoveUnusedControlInfo", "0")
+        if hasattr(vbp, "section_set"):        # (LinBASIC Studio's own, in a section VB6 leaves alone; GUI: none)
+            vbp.section_set("LinBASIC", "Subsystem", "Console" if s.get("console") else None)
     else:
         put(vbp, "Command32", s["command"], quote=True)
     put(vbp, "CompatibleMode", str(s["compat"]), quote=True)

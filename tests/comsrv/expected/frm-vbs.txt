@@ -1,0 +1,5 @@
+modal done: timer / 1
+nonmodal False
+err 406 LbFrm1: Non-modal forms cannot be displayed in this host application from an ActiveX DLL, ActiveX Control, or Property Page.
+0
+end

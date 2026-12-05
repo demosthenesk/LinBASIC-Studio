@@ -195,6 +195,11 @@ LIBS = [
                             "RegisterAsDropTarget", "AutoArrange", "NoClientEdge", "AlignLeft", "NoWebView",
                             "HideFileNames", "SingleClick", "SingleSelection", "NoFolders", "Transparent", "ViewID",
                             "Location"])]),
+    # phase 17: Microsoft Agent (runtime/forms/ocx_agent.inc): an icon of 32 x 32 pixels on the form; VB6 writes only
+    # Left and Top (no size, no _Version: VB6 oracle DEV-17/ide1) and names the file "agentctl.dll"
+    OcxLib("AgentObjectsCtl", "{F5BE8BC2-7DE6-11D0-91FE-00C04FD701A5}", "2.0", "agentctl.dll",
+           "Microsoft Agent Control 2.0",
+           [OcxControl("Agent", "Agent", 480, 480, version=None, invisible=True, extent=None)]),
     OcxLib("PicClip", "{27395F88-0C0C-101B-A3C9-08002B2F49FB}", "1.1", "PICCLP32.OCX",
            "Microsoft PictureClip Control 6.0 (SP6)",
            [OcxControl("PictureClip", "PictureClip", 1215, 1215, extra=[("_StockProps", 0)])]),
@@ -216,6 +221,13 @@ def lib_of_object_line(value):
 def control_of(cls):
     """'MSComctlLib.TreeView' -> (library, control) or None"""
     return CONTROL_LOW.get((cls or "").lower())
+
+
+def extent_names(oc):
+    """the names of the size in HIMETRIC a control writes: _ExtentX / _ExtentY, ExtentX / ExtentY (WebBrowser);
+    None: none (Agent)"""
+    px = getattr(oc, "extent", "_")
+    return None if px is None else (px + "ExtentX", px + "ExtentY")
 
 
 def extent(twips):

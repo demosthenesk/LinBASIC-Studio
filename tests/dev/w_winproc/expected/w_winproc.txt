@@ -1,0 +1,13 @@
+hinstance True
+register True
+create True wm_create 1
+text Our window
+wndproc 7 9 True
+send 42
+wndproc -1 123456
+send -5
+enum 1
+timer True
+destroy
+loop end 18 ticks 3
+unregister True

@@ -37,7 +37,7 @@ TOOLS = [
 TOOL = {t[0]: t for t in TOOLS}
 CONTAINERS = ("Frame", "PictureBox", "SSTab", "CoolBar")
 # controls of an .ocx that have no window when the program runs: a fixed icon on the form
-FIXED = ("Timer", "CommonDialog", "ImageList", "MSComm", "Winsock", "Inet", "MAPISession", "MAPIMessages")
+FIXED = ("Timer", "CommonDialog", "ImageList", "MSComm", "Winsock", "Inet", "MAPISession", "MAPIMessages", "Agent")
 
 
 # the user controls the forms can have: of the project, and of the control projects of the group
@@ -1667,10 +1667,10 @@ class FormDesigner(QScrollArea):
         lc = ocxlib.control_of(c.cls)
         if lc and lc[1].cls in ("DBGrid", "MSChart"):   # in its OleObjectBlob (vbmodel.sync_ole_blobs)
             pass
-        elif lc:                               # an .ocx keeps its size in HIMETRIC too
-            px = getattr(lc[1], "extent", "_")
-            set_prop(c, px + "ExtentX", ocxlib.extent(int(w)))
-            set_prop(c, px + "ExtentY", ocxlib.extent(int(h)))
+        elif lc and not lc[1].invisible and ocxlib.extent_names(lc[1]):    # an .ocx keeps its size in HIMETRIC too
+            nx, ny = ocxlib.extent_names(lc[1])
+            set_prop(c, nx, ocxlib.extent(int(w)))
+            set_prop(c, ny, ocxlib.extent(int(h)))
         it.place()
         self.geometry_changed.emit()
 
@@ -2097,6 +2097,8 @@ class FormDesigner(QScrollArea):
             from lbvc.project.chartblob import new_blob
             from lbvc.project.frx import FrxData
             set_prop(c, "OleObjectBlob", FrxData("raw", new_blob(w, h, x, y)))
+        elif getattr(oc, "extent", "_") is None:  # Agent: Left and Top only (DEV-17/ide1)
+            pass
         elif getattr(oc, "extent", "_") != "_":   # the WebBrowser: ExtentX / ExtentY after Width, no _Version
             append_prop(c, oc.extent + "ExtentX", ocxlib.extent(w))
             append_prop(c, oc.extent + "ExtentY", ocxlib.extent(h))
@@ -2663,6 +2665,15 @@ def ocx_icon(p, cls, size=24):
     elif cls == "MMControl":
         p.setBrush(face); p.drawRect(QRect(2, 7, 20, 10)); p.setBrush(QColor("#000000"))
         p.drawPolygon(QPolygon([QPoint(5, 9), QPoint(10, 12), QPoint(5, 15)])); p.drawRect(QRect(13, 9, 2, 6)); p.drawRect(QRect(17, 9, 2, 6))
+    elif cls == "Agent":                        # a word balloon and a star (the Agent control: our own picture)
+        p.setBrush(QColor("#FFF6C0")); p.drawRoundedRect(QRect(2, 3, 18, 12), 4, 4)
+        p.drawPolygon(QPolygon([QPoint(6, 14), QPoint(5, 20), QPoint(11, 14)]))
+        p.setPen(QColor("#FFF6C0")); p.drawLine(7, 14, 10, 14); p.setPen(QColor("#000000"))
+        for x in (6, 10, 14):
+            p.fillRect(QRect(x, 8, 2, 2), blue)
+        p.setBrush(QColor("#F0B000"))
+        p.drawPolygon(QPolygon([QPoint(19, 13), QPoint(20, 16), QPoint(23, 16), QPoint(21, 18), QPoint(22, 21),
+                                QPoint(19, 19), QPoint(16, 21), QPoint(17, 18), QPoint(15, 16), QPoint(18, 16)]))
     elif cls == "MSComm":
         p.setBrush(QColor("#303030")); p.drawRoundedRect(QRect(4, 6, 16, 9), 2, 2)
         p.setBrush(QColor("#FFD040"))

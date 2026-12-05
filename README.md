@@ -2,7 +2,18 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
-> **1.2.2** adds DDE: links between programs with the `Link…` properties, methods and events of VB6, with
+> **1.3.0** makes ActiveX DLL, ActiveX EXE and ActiveX Control projects real COM servers for Windows:
+> `.dll`, `.exe` and `.ocx` files that VB6, VBScript, Office and C programs use, with VB6's type library,
+> registry and streams, and with break points in them from the IDE (see
+> [COM servers](#com-servers-activex-dll-exe-and-ocx)). It adds the Microsoft Agent control and DirectX 7 and 8
+> for VB of LinBASIC Studio itself, on Linux and Windows without Microsoft's files: DirectDraw, DirectSound,
+> DirectInput, Direct3D Retained and Immediate Mode, Direct3D 8 with D3DX, DirectMusic and DirectPlay 8 with
+> voice and lobbies (see [Microsoft Agent](#microsoft-agent), [DirectX 7](#directx-7), [DirectX 8](#directx-8)).
+> On Linux a program has MSXML's DOM and SAX without Wine, and the windows, common controls, GDI+, menus and
+> shell of Windows for what it calls with `Declare` and type libraries (see
+> [The windows and the shell of Windows on Linux](#the-windows-and-the-shell-of-windows-on-linux)). The language
+> has LongLong, LongPtr and `PtrSafe` of VBA 7.
+> **1.2.2** added DDE: links between programs with the `Link…` properties, methods and events of VB6, with
 > VB6's programs on Windows, and between LinBASIC Studio's programs on Linux (see [DDE](#dde)). It also
 > fixes `ReDim F(n)` inside a function `F` that returns an array, a `Private Type` or `Function` that hid a
 > name of a type library, `Name.x = …` with a variable called `Name`, and the colour of `#If` lines.
@@ -39,6 +50,17 @@ they did on Windows: the same events in the same order, the same numbers and dat
 * **COM and OLE:** references to type libraries, COM objects with early and late binding, events and
   `Implements`, the ActiveX controls of other `.ocx` files and the OLE container control on Windows; on
   Linux the COM objects run in Wine (see [COM and OLE](#com-and-ole)).
+* **COM servers for Windows:** ActiveX DLL, ActiveX EXE and ActiveX Control projects become real `.dll`,
+  `.exe` and `.ocx` COM servers, 32-bit and 64-bit, with the type library, registry entries and DISPIDs of
+  VB6, so VB6, VBScript, Office and other programs of Windows use them (see
+  [COM servers](#com-servers-activex-dll-exe-and-ocx)).
+* **Microsoft Agent and DirectX:** the Agent control and DirectX 7 / 8 for VB are LinBASIC Studio's own, on
+  Linux and on Windows, with the pictures, sounds and network messages of Microsoft's (see
+  [Microsoft Agent](#microsoft-agent), [DirectX 7](#directx-7) and [DirectX 8](#directx-8)).
+* **The Windows API on Linux:** window classes and message loops, subclassing, GDI and GDI+, the common
+  controls of comctl32, menus of user32, task dialogs and the shell of Windows (folders, file operations,
+  context menus, thumbnails, searches, previews) for the programs that call them (see
+  [Windows API](#windows-api)).
 * **C and assembler:** `Declare` calls procedures of object files that are linked into the program:
   Microsoft COFF `.obj` / `.lib` (Pelles C, Visual C++, POASM, MASM, NASM, mingw-w64) and ELF `.o` / `.a`,
   with `CDecl` for C procedures (see [Your own C and assembler code](#your-own-c-and-assembler-code-object-files)).
@@ -76,6 +98,9 @@ they did on Windows: the same events in the same order, the same numbers and dat
 * [Your own C and assembler code](#your-own-c-and-assembler-code-object-files)
 * [COM and OLE](#com-and-ole)
 * [DDE](#dde)
+* [Microsoft Agent](#microsoft-agent)
+* [DirectX 7](#directx-7)
+* [DirectX 8](#directx-8)
 * [Help](#help)
 * [The compiler](#the-compiler)
 * [Running compiled programs](#running-compiled-programs)
@@ -183,10 +208,10 @@ Each zip also has `README.md`, `LICENSE` and `licenses/`, the licenses of the th
 it carries. The AppImage runs on Ubuntu 24.04 and other current x86-64 Linux distributions:
 
 ```sh
-unzip LinBASIC-Studio-1.1.2-linux-x86_64.zip
-cd LinBASIC-Studio-1.1.2-linux-x86_64
-chmod +x LinBASIC-Studio-1.1.2-x86_64.AppImage
-./LinBASIC-Studio-1.1.2-x86_64.AppImage
+unzip LinBASIC-Studio-1.3.0-linux-x86_64.zip
+cd LinBASIC-Studio-1.3.0-linux-x86_64
+chmod +x LinBASIC-Studio-1.3.0-x86_64.AppImage
+./LinBASIC-Studio-1.3.0-x86_64.AppImage
 ```
 
 ## Quick start
@@ -203,9 +228,9 @@ chmod +x LinBASIC-Studio-1.1.2-x86_64.AppImage
 **On the command line**
 
 ```sh
-./LinBASIC-Studio-1.1.2-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
+./LinBASIC-Studio-1.3.0-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
 ./hello
-./LinBASIC-Studio-1.1.2-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
+./LinBASIC-Studio-1.3.0-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
 ```
 
 A program with forms gets `libvbforms.so` next to it and uses the Qt 6 of the computer when it runs on
@@ -218,7 +243,7 @@ Documents folder or a USB stick (not *Program Files*), and start `LinBASIC Studi
 installed, and the settings stay in the `settings` folder next to it.
 
 ```
-LinBASIC-Studio-1.1.2-win64\
+LinBASIC-Studio-1.3.0-win64\
   LinBASIC Studio.exe   the IDE
   lbvc.cmd              the compiler:  lbvc MyProject.vbp -o MyProject.exe
   python\               Python 3.8 with PyQt5 and QScintilla (the IDE)
@@ -232,8 +257,24 @@ LinBASIC-Studio-1.1.2-win64\
   The 64-bit edition makes 64-bit programs.
 * A program with forms goes into a folder with the DLLs it needs (`vbrt.dll`, `vbforms.dll`, Qt 5.15).
   The folder runs on Windows 7, 8, 10 and 11 without installing anything.
+* A Windows program is a GUI program, as VB6 makes it, also when it has no forms: `MsgBox` and `InputBox`
+  show the dialogs of Windows. **Project → Properties → Make → Windows Program** can make it a console
+  program instead (its standard input and output in a console window; LinBASIC Studio keeps the choice as
+  `Subsystem=Console` under `[LinBASIC]` at the end of the `.vbp`, which VB6 leaves alone; `lbvc --console`
+  does the same).
 * On Windows, `Declare` calls the real DLLs (kernel32, user32 and your own, `__stdcall` on 32-bit).
+  `AddressOf` gives a real procedure that Windows calls back: a window procedure in a `WNDCLASSEX` for
+  `RegisterClassEx`, `SetWindowLong`, `SetTimer`, `EnumWindows` … So a program without forms can make its
+  own windows with `CreateWindowEx` and run its own message loop. Its Types are those of 32-bit Windows
+  (a `Long` for a handle or a pointer): the 64-bit edition gives `RegisterClassEx`, `GetMessage`,
+  `DispatchMessage`, `BeginPaint`, `GetWindowLong(GWL_WNDPROC)` … Windows' own 64-bit structures and
+  takes them back, and `DefWindowProc` gets the whole `lParam` of the message.
   The code page and the regional settings are those of Windows.
+* On Linux the same program runs too: LinBASIC Studio has the window classes of `user32` itself
+  (`RegisterClassEx`, `CreateWindowEx`, the window procedure with `WM_CREATE`, `WM_PAINT`, `WM_SIZE`, the
+  mouse and the keys, `WM_TIMER`, `WM_CLOSE`, `WM_DESTROY` …, `DefWindowProc`, `GetMessage`, `PeekMessage`,
+  `DispatchMessage`, `PostMessage`, `BeginPaint` with the GDI procedures on the window, `SetWindowLong`
+  subclassing with `CallWindowProc`).
 * Windows 7 needs SP1 with the Universal C Runtime update KB2999226, which Windows Update installs.
 * Qt 6 needs Windows 10, so the Windows IDE and the Windows programs use Qt 5.15 and Python 3.8, the
   last versions for Windows 7. The IDE is written for PyQt6 and runs on PyQt5 under the names of PyQt6.
@@ -415,6 +456,16 @@ The whole VB6 language is compiled:
   * Integer, Long, Single, Double, Currency, Boolean, Byte, Date, String (UTF-16, as in VB6),
     `String * n` and Variant
   * user-defined types (nested, with arrays, `As New`) and Enum
+  * **LongLong** of VBA 7, which VB6 does not have: a whole number of 8 bytes (±9,223,372,036,854,775,807),
+    on Linux and on 32-bit and 64-bit Windows. `As LongLong`, the suffix `^` (`Dim n^`, `5^`, `&HFF^`),
+    `CLngLng`, `DefLngLng`, `VarType` 20 (`vbLongLong`), `TypeName` "LongLong". Its arithmetic is exact and
+    gives error 6 (Overflow) outside its range, also in a Variant; `\`, `Mod`, `And`, `Or`, `Not`, `Hex$`
+    and `Oct$` work on all 64 bits; with a Single or a Double it gives a Double, with a Currency a
+    Currency. It goes into Types, arrays, `Get` / `Put` (8 bytes), `Declare` (`ByVal` and `ByRef`, a
+    LongLong result) and Variants (`VT_I8` for COM).
+  * `LongPtr`, `CLngPtr` and `Declare PtrSafe` of VBA 7 are accepted. `LongPtr` is a Long, as in 32-bit
+    Office: the addresses a program sees (`VarPtr`, `StrPtr`, `ObjPtr`, `AddressOf`) are numbers of 32
+    bits on every system. Write `x^ ^ 2` (with spaces) for the power of a LongLong: `x^2` is `x ^ 2`.
   * fixed and dynamic arrays of all of them (`ReDim Preserve`, `Erase`, `LBound`/`UBound`), arrays as
     values (functions returning arrays, arrays in Variants, `Array`, `Split`, `Join`, `Filter`); inside a
     function that returns an array its name is its result, as in VB6 (`ReDim LoadIcoFile(LOF(f))`,
@@ -468,7 +519,9 @@ The whole VB6 language is compiled:
   separator and date order of the regional settings (`CStr`, `Print`, `CDate`). `Str`, `Val` and
   `Write #` always use the invariant format.
 * **ActiveX components** are compiled into the program that uses them, without COM or registration:
-  * ActiveX DLL and EXE projects, with Instancing (including SingleUse and GlobalMultiUse)
+  * ActiveX DLL and EXE projects, with Instancing (including SingleUse and GlobalMultiUse); for other
+    programs of Windows the same projects become COM servers (see
+    [COM servers](#com-servers-activex-dll-exe-and-ocx))
   * user controls (`.ctl`) with PropertyBag, Extender and Ambient, and property pages
   * AsyncRead / CancelAsyncRead in user controls, with the events AsyncReadProgress and
     AsyncReadComplete and the AsyncProperty object of VB6 (files, `file:`, `http:`, `https:` and `ftp:`
@@ -526,7 +579,11 @@ The whole VB6 language is compiled:
 | MSMAPI32.OCX | MAPISession, MAPIMessages (Linux: sends through SMTP / sendmail or the mail program, reads a local Maildir; Windows: the system's Simple MAPI) |
 
 * **Multimedia:** `mciSendString` and the MCI devices waveaudio, sequencer (MIDI), avivideo,
-  mpegvideo and cdaudio. On Linux they play through GStreamer.
+  mpegvideo and cdaudio. On Linux they play through GStreamer. The mixer API of winmm (`mixerOpen`,
+  `mixerGetLineInfo`, `mixerGetLineControls`, `mixerGetControlDetails`, `mixerSetControlDetails` …) sees one
+  mixer with lines and controls laid out as on Windows 7 (speakers and recording, with the wave, SW synth,
+  CD audio and line-in sources; volume, mute and peak meter controls); the volumes a
+  program sets are kept but do not change the system's.
 
 ## Databases
 
@@ -757,6 +814,10 @@ Source Code projects.
 * **comdlg32:** `GetOpenFileName`, `GetSaveFileName`, `ChooseColor`.
 * **oleaut32:** `SysAllocString`, `SysAllocStringLen`, `SysAllocStringByteLen`, `SysStringLen`,
   `SysStringByteLen`, `SysReAllocString`, `SysFreeString`.
+* **wininet:** HTTP, HTTPS and FTP: `InternetOpen`, `InternetOpenUrl`, `InternetReadFile`, `InternetConnect`,
+  `HttpOpenRequest`, `HttpAddRequestHeaders`, `HttpSendRequest`, `HttpQueryInfo`, `FtpGetFile`, `FtpPutFile`,
+  the other `Ftp…` folder and file procedures, `InternetCloseHandle`, with WinINet's error codes
+  (12007, 12029 …) in `Err.LastDllError`.
 * **Other libraries:** any other library is loaded as a shared object. `VarPtr`, `StrPtr` and
   `ObjPtr` give 32-bit numbers, so they fit in a Long as in VB6.
 
@@ -779,6 +840,184 @@ Strings, Variants and Types are passed as in VB6 (measured on VB6 SP6):
 
 Code of your own in C or assembler is called with `Declare` too, from a DLL or from an object file linked
 into the program: see [Your own C and assembler code](#your-own-c-and-assembler-code-object-files).
+
+### The windows and the shell of Windows on Linux
+
+Programs that go below the forms of VB6, to the windows and the shell of Windows, run on Linux too. LinBASIC
+Studio has these parts of Windows itself, made of Qt's windows and events; on Windows the program calls
+Windows' own. The programs of fafalone's VB6 projects (ucShellBrowse, ucShellTree, ucPrinterComboEx, ucAniGif)
+and the Direct2D demos of The trick's type library were the test.
+
+* **Windows of the program** (user32): `RegisterClassEx`, `CreateWindowEx`, the window procedure (`WM_CREATE`,
+  `WM_PAINT`, `WM_SIZE`, the mouse and the keys, `WM_TIMER`, `WM_CLOSE`, `WM_DESTROY` …), `DefWindowProc`,
+  `GetMessage` / `PeekMessage` / `DispatchMessage`, `SendMessage` / `PostMessage`, `SetParent`, `SetWindowPos`,
+  hooks (`SetWindowsHookEx` with `WH_MOUSE` and `WH_MOUSE_LL`).
+* **Subclassing:** `SetWindowLong(GWL_WNDPROC)` with `CallWindowProc`, and `SetWindowSubclass` /
+  `DefSubclassProc` / `RemoveWindowSubclass` of comctl32, on forms and controls: the messages are made of Qt's
+  events. The machine-code thunks of Paul Caton and LaVolpe (`ssc_Subclass`) work too.
+* **Controls of Windows** made with `CreateWindowEx` on a form: `Button`, `Edit`, `Static`, `ComboBox`,
+  `ListBox`, and of comctl32 `msctls_progress32`, `msctls_trackbar32`, `msctls_statusbar32`,
+  `SysListView32`, `SysTreeView32`, `SysHeader32`, `ComboBoxEx32`, `SysTabControl32`, `ToolbarWindow32`,
+  `tooltips_class32`, with their messages and notifications (`WM_NOTIFY`, `LVN_GETDISPINFO`, label editing,
+  drag), image lists (`ImageList_*`, `IImageList`) and `TaskDialog` / `TaskDialogIndirect`.
+* **Menus:** `CreatePopupMenu`, `AppendMenu`, `InsertMenuItem`, `TrackPopupMenu(Ex)` with
+  `WM_INITMENUPOPUP`, `WM_MENUSELECT` and `WM_COMMAND`.
+* **Drawing:** GDI on the windows of the program (`BeginPaint`, DIB sections, `Set/GetDIBColorTable`, icons with
+  their masks) and the flat API of GDI+ (`GdiplusStartup`, `GdipCreateFromHDC`, pens, brushes, lines,
+  rectangles, ellipses, polygons, images from files, `GdipSaveImageToFile` in PNG, JPEG, BMP and GIF,
+  transforms, smoothing). On Windows a form and a PictureBox have a real `hDC`.
+* **The shell:** the folders of the computer as Windows shows them (Desktop, Computer, the drives, the known
+  folders, Libraries, the Printers folder from CUPS) through `IShellItem`, `IShellFolder`, `IEnumShellItems`,
+  PIDLs (`SHGetFolderLocation`, `ILCombine` …) and the property system (`PSGetPropertyDescription`,
+  `PSFormatPropertyValue` …); `SHGetFileInfo` with the icons of the desktop's theme for every type; thumbnails
+  (the cache of the desktop and its thumbnailers, so videos too); file operations with the dialogs of Windows 7
+  (`SHFileOperation`, `IFileOperation`; a deleted file goes to the Trash); `IContextMenu` (Open, Open with, Cut,
+  Copy, Paste, Copy as path, Create shortcut, Delete, Rename, Properties); the clipboard and drag and drop
+  between programs (`RegisterDragDrop`, `DoDragDrop`, `DragQueryFile`); change notices; searches with
+  `ISearchFolderItemFactory` and the conditions of `IConditionFactory`; preview handlers (text, HTML, PDF,
+  pictures, fonts, OpenDocument, video and sound).
+* **Strings and the rest:** the W procedures (`…W`) through their A ones, `SysReAllocString`, `lstrlenW`, the
+  procedures of kernel32 for resources, FILETIMEs and memory (`VirtualAlloc`) that these programs call.
+
+A form that notices the clicks of the mouse before its controls do, with `SetWindowSubclass`:
+
+```vb
+' Module1.bas
+Public Declare Function SetWindowSubclass Lib "comctl32" Alias "#410" (ByVal hWnd As Long, _
+    ByVal pfnSubclass As Long, ByVal uIdSubclass As Long, ByVal dwRefData As Long) As Long
+Public Declare Function RemoveWindowSubclass Lib "comctl32" Alias "#412" (ByVal hWnd As Long, _
+    ByVal pfnSubclass As Long, ByVal uIdSubclass As Long) As Long
+Public Declare Function DefSubclassProc Lib "comctl32" Alias "#413" (ByVal hWnd As Long, _
+    ByVal uMsg As Long, ByVal wParam As Long, ByVal lParam As Long) As Long
+Public Const WM_LBUTTONDOWN = &H201
+
+Public Function FormProc(ByVal hWnd As Long, ByVal uMsg As Long, ByVal wParam As Long, ByVal lParam As Long, _
+                         ByVal uIdSubclass As Long, ByVal dwRefData As Long) As Long
+    If uMsg = WM_LBUTTONDOWN Then
+        Form1.Caption = "Click at " & (lParam And &HFFFF&) & ", " & (lParam \ &H10000)
+    End If
+    FormProc = DefSubclassProc(hWnd, uMsg, wParam, lParam)
+End Function
+
+' Form1.frm
+Private Sub Form_Load()
+    SetWindowSubclass Me.hWnd, AddressOf FormProc, 1, 0
+End Sub
+
+Private Sub Form_Unload(Cancel As Integer)
+    RemoveWindowSubclass Me.hWnd, AddressOf FormProc, 1
+End Sub
+```
+
+A progress bar of comctl32, a menu of user32 and a task dialog, from the code of a form:
+
+```vb
+Private Declare Function CreateWindowEx Lib "user32" Alias "CreateWindowExA" (ByVal dwExStyle As Long, _
+    ByVal lpClassName As String, ByVal lpWindowName As String, ByVal dwStyle As Long, ByVal x As Long, _
+    ByVal y As Long, ByVal nWidth As Long, ByVal nHeight As Long, ByVal hWndParent As Long, _
+    ByVal hMenu As Long, ByVal hInstance As Long, lpParam As Any) As Long
+Private Declare Function SendMessage Lib "user32" Alias "SendMessageA" (ByVal hWnd As Long, _
+    ByVal wMsg As Long, ByVal wParam As Long, ByVal lParam As Long) As Long
+Private Declare Function CreatePopupMenu Lib "user32" () As Long
+Private Declare Function AppendMenu Lib "user32" Alias "AppendMenuA" (ByVal hMenu As Long, _
+    ByVal wFlags As Long, ByVal wIDNewItem As Long, ByVal lpNewItem As String) As Long
+Private Declare Function TrackPopupMenu Lib "user32" (ByVal hMenu As Long, ByVal wFlags As Long, _
+    ByVal x As Long, ByVal y As Long, ByVal nReserved As Long, ByVal hWnd As Long, ByVal lprc As Long) As Long
+Private Declare Function DestroyMenu Lib "user32" (ByVal hMenu As Long) As Long
+Private Declare Function TaskDialog Lib "comctl32" (ByVal hWndParent As Long, ByVal hInstance As Long, _
+    ByVal pszWindowTitle As Long, ByVal pszMainInstruction As Long, ByVal pszContent As Long, _
+    ByVal dwCommonButtons As Long, ByVal pszIcon As Long, pnButton As Long) As Long
+
+Private Const WS_CHILD = &H40000000, WS_VISIBLE = &H10000000
+Private Const PBM_SETRANGE32 = &H406, PBM_SETPOS = &H402
+Private Const TPM_RETURNCMD = &H100, MF_STRING = 0, MF_SEPARATOR = &H800
+Private Const TDCBF_YES_BUTTON = 2, TDCBF_NO_BUTTON = 4, IDYES = 6
+Private hBar As Long
+
+Private Sub Form_Load()
+    Me.ScaleMode = vbPixels
+    hBar = CreateWindowEx(0, "msctls_progress32", "", WS_CHILD Or WS_VISIBLE, 10, 10, 200, 20, _
+                          Me.hWnd, 0, App.hInstance, ByVal 0&)
+    SendMessage hBar, PBM_SETRANGE32, 0, 100
+    SendMessage hBar, PBM_SETPOS, 40, 0
+End Sub
+
+Private Sub Form_MouseUp(Button As Integer, Shift As Integer, X As Single, Y As Single)
+    Dim m As Long, cmd As Long, answer As Long
+    If Button <> vbRightButton Then Exit Sub
+    m = CreatePopupMenu()
+    AppendMenu m, MF_STRING, 1, "&Fill the bar"
+    AppendMenu m, MF_SEPARATOR, 0, vbNullString
+    AppendMenu m, MF_STRING, 2, "&Quit"
+    cmd = TrackPopupMenu(m, TPM_RETURNCMD, Me.Left \ Screen.TwipsPerPixelX + X, _
+                         Me.Top \ Screen.TwipsPerPixelY + Y, 0, Me.hWnd, 0)
+    DestroyMenu m
+    If cmd = 1 Then SendMessage hBar, PBM_SETPOS, 100, 0
+    If cmd = 2 Then
+        TaskDialog Me.hWnd, 0, StrPtr("LinBASIC Studio"), StrPtr("Quit now?"), _
+                   StrPtr("The bar is at its place."), TDCBF_YES_BUTTON Or TDCBF_NO_BUTTON, 0, answer
+        If answer = IDYES Then Unload Me
+    End If
+End Sub
+```
+
+Drawing with the flat API of GDI+ and saving the picture as a PNG file:
+
+```vb
+Private Type GdiplusStartupInput
+    GdiplusVersion As Long
+    DebugEventCallback As Long
+    SuppressBackgroundThread As Long
+    SuppressExternalCodecs As Long
+End Type
+Private Type CLSID
+    Data1 As Long
+    Data2 As Integer
+    Data3 As Integer
+    Data4(7) As Byte
+End Type
+Private Declare Function GdiplusStartup Lib "gdiplus" (token As Long, inputbuf As GdiplusStartupInput, _
+    ByVal outputbuf As Long) As Long
+Private Declare Function GdiplusShutdown Lib "gdiplus" (ByVal token As Long) As Long
+Private Declare Function GdipCreateBitmapFromScan0 Lib "gdiplus" (ByVal Width As Long, ByVal Height As Long, _
+    ByVal Stride As Long, ByVal PixelFormat As Long, scan0 As Any, Bitmap As Long) As Long
+Private Declare Function GdipGetImageGraphicsContext Lib "gdiplus" (ByVal Image As Long, Graphics As Long) As Long
+Private Declare Function GdipSetSmoothingMode Lib "gdiplus" (ByVal Graphics As Long, ByVal Mode As Long) As Long
+Private Declare Function GdipGraphicsClear Lib "gdiplus" (ByVal Graphics As Long, ByVal lColor As Long) As Long
+Private Declare Function GdipCreatePen1 Lib "gdiplus" (ByVal Color As Long, ByVal Width As Single, _
+    ByVal Unit As Long, Pen As Long) As Long
+Private Declare Function GdipCreateSolidFill Lib "gdiplus" (ByVal argb As Long, Brush As Long) As Long
+Private Declare Function GdipFillEllipseI Lib "gdiplus" (ByVal Graphics As Long, ByVal Brush As Long, _
+    ByVal x As Long, ByVal y As Long, ByVal Width As Long, ByVal Height As Long) As Long
+Private Declare Function GdipDrawLineI Lib "gdiplus" (ByVal Graphics As Long, ByVal Pen As Long, _
+    ByVal x1 As Long, ByVal y1 As Long, ByVal x2 As Long, ByVal y2 As Long) As Long
+Private Declare Function GdipSaveImageToFile Lib "gdiplus" (ByVal Image As Long, ByVal FileName As Long, _
+    clsidEncoder As CLSID, ByVal encoderParams As Long) As Long
+Private Declare Function GdipDeletePen Lib "gdiplus" (ByVal Pen As Long) As Long
+Private Declare Function GdipDeleteBrush Lib "gdiplus" (ByVal Brush As Long) As Long
+Private Declare Function GdipDeleteGraphics Lib "gdiplus" (ByVal Graphics As Long) As Long
+Private Declare Function GdipDisposeImage Lib "gdiplus" (ByVal Image As Long) As Long
+Private Declare Function CLSIDFromString Lib "ole32" (ByVal lpsz As Long, pclsid As CLSID) As Long
+
+Sub Main()
+    Dim si As GdiplusStartupInput, token As Long, bmp As Long, g As Long, pen As Long, brush As Long
+    Dim png As CLSID
+    si.GdiplusVersion = 1
+    GdiplusStartup token, si, 0
+    GdipCreateBitmapFromScan0 200, 100, 0, &H26200A, ByVal 0&, bmp     ' 32 bpp ARGB
+    GdipGetImageGraphicsContext bmp, g
+    GdipSetSmoothingMode g, 4                                            ' anti-aliased
+    GdipGraphicsClear g, &HFFFFFFFF
+    GdipCreateSolidFill &HFF3070C0, brush
+    GdipFillEllipseI g, brush, 10, 10, 80, 80
+    GdipCreatePen1 &HFFC03030, 3, 2, pen
+    GdipDrawLineI g, pen, 100, 90, 190, 10
+    CLSIDFromString StrPtr("{557CF406-1A04-11D3-9A73-0000F81EF32E}"), png    ' the PNG encoder
+    GdipSaveImageToFile bmp, StrPtr(App.Path & "\picture.png"), png, 0
+    GdipDeletePen pen: GdipDeleteBrush brush: GdipDeleteGraphics g: GdipDisposeImage bmp
+    GdiplusShutdown token
+End Sub
+```
 
 ## Your own C and assembler code (object files)
 
@@ -1095,6 +1334,7 @@ LinBASIC Studio uses them on Windows directly, and on Linux through [Wine](https
 * [Errors](#errors)
 * [ActiveX controls of other .ocx files](#activex-controls-of-other-ocx-files)
 * [The OLE container control](#the-ole-container-control)
+* [COM servers: ActiveX DLL, EXE and OCX](#com-servers-activex-dll-exe-and-ocx)
 * [What LinBASIC Studio has itself](#what-linbasic-studio-has-itself)
 * [COM on Linux: Wine](#com-on-linux-wine)
 * [What is not supported](#what-is-not-supported)
@@ -1369,6 +1609,199 @@ End Sub
 It works on Windows. In-place editing and the menus of the server inside the form are not supported:
 the object is edited in the window of its own program.
 
+### COM servers: ActiveX DLL, EXE and OCX
+
+For Windows, an ActiveX DLL, ActiveX EXE or ActiveX Control project is made as a COM server that other
+programs use, as VB6 makes it: VB6's own programs, VBScript and the scripts of Windows, Office's VBA, C and
+C++ programs, and the forms of VB6 with the controls of an `.ocx`.
+
+```sh
+lbvc --target win32 MyLib.vbp       # Type=OleDll   -> MyLib.dll
+lbvc --target win64 MyExe.vbp       # Type=OleExe   -> MyExe.exe
+lbvc --target win32 MyCtl.vbp       # Type=Control  -> MyCtl.ocx
+```
+
+An example: the ActiveX DLL `MyLib` with one class, `CCalc` (Instancing 5 - MultiUse):
+
+```vb
+' CCalc.cls of MyLib.vbp (Type=OleDll, Name="MyLib")
+Option Explicit
+Public Event Changed(ByVal Total As Long)
+Private m_Total As Long
+
+Public Property Get Total() As Long
+Attribute Total.VB_UserMemId = 0
+    Total = m_Total
+End Property
+
+Public Function Add(ByVal n As Long) As Long
+    If n < 0 Then Err.Raise vbObjectError + 1, "MyLib.CCalc", "Only positive numbers"
+    m_Total = m_Total + n
+    RaiseEvent Changed(m_Total)
+    Add = m_Total
+End Function
+```
+
+`lbvc --target win32 MyLib.vbp` makes `MyLib-win32\MyLib.dll`; after `regsvr32 MyLib.dll` a VBScript uses it:
+
+```vb
+' test.vbs:  cscript test.vbs
+Set c = CreateObject("MyLib.CCalc")
+c.Add 5
+WScript.Echo c.Add(7)            ' 12
+WScript.Echo c                   ' 12: Total is the default member
+On Error Resume Next
+c.Add -1
+WScript.Echo Hex(Err.Number) & " " & Err.Source & ": " & Err.Description
+' 80040001 MyLib.CCalc: Only positive numbers
+```
+
+and a program of VB6 (Project → References → MyLib), with its event:
+
+```vb
+Private WithEvents Calc As MyLib.CCalc
+
+Private Sub Form_Load()
+    Set Calc = New MyLib.CCalc
+    Calc.Add 40
+    Calc.Add 2
+End Sub
+
+Private Sub Calc_Changed(ByVal Total As Long)
+    Me.Caption = "Total: " & Total            ' 40, then 42
+End Sub
+```
+
+In the IDE, File → Make offers the same: **Windows 32-bit / 64-bit (… a COM server)**. The file goes into
+a folder of its own with the DLLs it needs (Qt for the forms and the controls). On Linux the choice
+**LinBASIC component** keeps the old way: the programs of LinBASIC Studio compile the project into
+themselves, without COM.
+
+**Registration.** On Windows the IDE registers what it makes, as VB6's Make does. By hand:
+
+```bat
+regsvr32 MyLib.dll                  :: HKEY_CLASSES_ROOT; for the user alone without administrator rights
+regsvr32 /n /i:user MyLib.dll       :: always for the user alone (HKEY_CURRENT_USER)
+regsvr32 /u MyLib.dll               :: unregister
+MyExe.exe /regserver                :: an ActiveX EXE (/unregserver to remove it)
+```
+
+**What is the same as VB6's.** The type library is VB6's, member by member: the dual interface `_Class`,
+the coclass, the events `__Class`, the public Enums and Types, the DISPIDs and the order of the vtable. The
+registry gets VB6's keys (ProgID, CLSID, InprocServer32 or LocalServer32, TypeLib, Implemented Categories,
+and for a control Control, MiscStatus and ToolboxBitmap32). So a program made by VB6 against a VB6 server
+works with the server made by LinBASIC Studio from the same project, built with Binary Compatibility
+against VB6's file:
+
+* **Version Compatibility** (Project → Properties → Component): No Compatibility (new GUIDs), Project
+  Compatibility (the library and the classes keep their GUIDs, the version major + 1) and Binary
+  Compatibility (everything is kept, new members are added at the end of the interface, the earlier
+  interface stays available; a member removed or changed is an error, as in VB6)
+* Instancing: MultiUse, GlobalMultiUse, PublicNotCreatable and, in an ActiveX EXE, SingleUse (a process
+  for each object)
+* events (`RaiseEvent`) for `WithEvents` of VB6 and the event handlers of scripts, ByRef arguments
+  included; `For Each` over a class with `NewEnum` or a Collection; Optional, ParamArray, arrays, Types,
+  Enums; `Implements` of the project's own interfaces
+* `Err.Raise` reaches the client with its number, Source and Description
+* an ActiveX EXE runs Sub Main in each of its processes, its `Command$` is `-Embedding`, and it ends with
+  the last object of its clients
+
+**An ActiveX Control (.ocx).** Its user controls are controls of OLE, in the forms of VB6 and of other
+containers: they are activated in place in the container's window, they load and save their properties
+with ReadProperties and WriteProperties (in the container's stream of VB6, or a property bag), they ask
+`Ambient` (UserMode, Font, BackColor …) and `Extender` (Name, Left, Visible …) of the container, and their
+events reach it. A form of VB6 with such a control behaves as with the `.ocx` made by VB6 (Form_Load,
+Controls.Add, the events, Form_Activate and Unload). Also as VB6's:
+
+* the container's stream of the properties is VB6's byte for byte, objects included (a `Font` or `Picture`
+  property of the user control: the StdFont and StdPicture of COM in it); the controls also load and save
+  through IPersistStorage (Office, Access) and take IQuickActivate (the forms of VB6 use it)
+* a user control with `Windowless = True` has no window in a container that has windowless controls (a form
+  of VB6): the container draws it, `UserControl.hWnd` is 0; in another container it gets a window. The mouse
+  comes to it from the container: MouseDown, MouseUp, Click, DblClick and MouseMove, and with
+  `BackStyle = 0` (transparent) only where it has drawn something, as in VB6
+* the property pages (`.pag`) of the project and the standard ones (StandardFont, StandardColor,
+  StandardPicture) are the pages of the controls' `PropertyPages` in the designers of other programs
+  (VB6's IDE, Access): `SelectedControls`, `Changed`, `SelectionChanged`, `ApplyChanges`, and `EditProperty`
+  when the designer opens a page for one property
+* a `Font` of the control given to the container is a `StdFont` there (`TypeName` is Font)
+
+A program of LinBASIC Studio uses such an `.ocx` as any ActiveX control on Windows (the control of COM in
+its form) when only the `.ocx` is there; with the source of the control project next to it, it compiles the
+control into itself as before.
+
+**Forms in a DLL or a control.** Modal forms work in any client. A modeless form (`Show` without
+`vbModal`) needs a client that is a VB program, as in VB6: in VBScript or in a C program it is error 406,
+and `App.NonModalAllowed` is False there.
+
+**Packages.** The Package and Deployment Wizard (or `lbvc --package --target win32 MyLib.vbp`) makes the
+folder of the server with its DLLs and a `register.cmd` and `unregister.cmd` to run on the other computer.
+
+**Made by the IDE of Windows.** The IDE of Windows makes the servers with its own C compiler (tcc), as its
+programs: the runtime is then `vbrt.dll` (and `vbforms.dll`) next to the server, and the type library is
+the `.tlb` of the same name next to it (keep it with the server; `regsvr32` registers it from there).
+
+An ActiveX Control project is made the same way. Its `.ocx` goes into VB6's Toolbox (Project → Components →
+Browse), its controls are drawn by the forms of VB6 at design time and when the program runs, and their
+property pages open from VB6's Properties window:
+
+```vb
+' UCGauge.ctl of MyCtl.vbp (Type=Control): a gauge with a Value and a Caption
+Public Event Clicked(ByVal Value As Long)
+Private m_Value As Long
+
+Public Property Get Value() As Long
+    Value = m_Value
+End Property
+Public Property Let Value(ByVal v As Long)
+    m_Value = v
+    PropertyChanged "Value"
+    UserControl.Refresh
+End Property
+
+Private Sub UserControl_Paint()
+    UserControl.Line (0, 0)-(ScaleWidth * m_Value / 100, ScaleHeight), vbBlue, BF
+End Sub
+Private Sub UserControl_Click()
+    RaiseEvent Clicked(m_Value)
+End Sub
+Private Sub UserControl_ReadProperties(PropBag As PropertyBag)
+    m_Value = PropBag.ReadProperty("Value", 0)
+End Sub
+Private Sub UserControl_WriteProperties(PropBag As PropertyBag)
+    PropBag.WriteProperty "Value", m_Value, 0
+End Sub
+```
+
+`lbvc --target win32 MyCtl.vbp` makes `MyCtl.ocx`. On a form of VB6 the control keeps its `Value` in the
+form's `.frm` and `.frx`, and its `Clicked` event goes to the form's code, as with the `.ocx` made by VB6.
+
+**Debugging a server.** Run (F5) of an ActiveX DLL or Control does what Project → Properties →
+Debugging says, as in VB6: **Wait for components to be created** registers the project while it runs, for
+the programs that create its objects, and **Start program** starts a program too (the run ends with it);
+Run → End gives the registry back. On Windows the server is made into a temporary folder and registered
+for the user; on Linux the project is registered for the programs of LinBASIC Studio, which compile it into
+themselves. On Windows its break points stop in the IDE while the other program calls it: the server of
+the run is made with the debugger in it, and the IDE shows the line, the locals and the call stack there
+(F5, F8, Alt+F5 at an error go on). With Error Trapping "Break on Unhandled Errors" an error of the
+component goes to the program that called it; "Break in Class Module" stops at it first. On Linux the
+component's code is compiled into the other program of LinBASIC Studio with the hooks of the debugger, idle
+there: while the IDE runs the component, that program stops at its break points in the same way (a program
+made before this version needs to be made again once). In a run of the program itself, the code of a
+component it uses runs as compiled code, as in VB6: Step Into goes over its calls. (`LBVC_COMPONENT_HOOKS=0` in the
+environment of `lbvc` leaves the hooks out of the components.)
+
+Step by step, for the `MyLib` above and a program that uses it:
+
+1. Open `MyLib.vbp` and set a break point (F9) on `m_Total = m_Total + n`.
+2. Project → MyLib Properties → Debugging: **Start program**, and choose the program (on Windows a VB6 program
+   or `cscript.exe` with the script's path; on Linux a program of LinBASIC Studio made with File → Make).
+   **Wait for components to be created** instead lets you start the program yourself.
+3. Press F5. The Output window says that the component is registered for this run.
+4. When the program calls `Add`, the IDE stops at the line: the Locals window shows `n` and `Add`, the Call
+   Stack the procedure, the Immediate window answers `? m_Total`. F8 steps, F5 goes on.
+5. Run → End (or the end of the started program) ends the run and gives the registry back.
+
 ### What LinBASIC Studio has itself
 
 These libraries are LinBASIC Studio's own, so they work on Linux and on Windows without anything of
@@ -1378,6 +1811,10 @@ Studio's version and not COM:
 * DAO, ADO (also ADOR), ADOX and RDO (see [The object libraries](#the-object-libraries))
 * the Scripting Runtime: `FileSystemObject`, `Dictionary`, `TextStream`
 * the binding and formatting libraries: `BindingCollection`, `StdDataFormat`
+* on Linux, MSXML (the libraries `MSXML2` and `MSXML`): `DOMDocument` (also `DOMDocument26`, `30`, `40`,
+  `60`, `FreeThreadedDOMDocument`, `Microsoft.XMLDOM`) and its nodes, node lists, attribute maps and
+  `parseError`, `XMLHTTP`, `ServerXMLHTTP`, `SAXXMLReader`, `MXXMLWriter`, `SAXAttributes`, with no Wine (see
+  [XML: MSXML's DOM](#xml-msxmls-dom))
 * the classes of the program and of its ActiveX DLL and EXE projects (see [The language](#the-language))
 
 ```vb
@@ -1385,6 +1822,72 @@ Dim cat As Object                        ' ADOX of LinBASIC Studio: no MDAC, no 
 Set cat = CreateObject("ADOX.Catalog")
 cat.Create "Provider=Microsoft.Jet.OLEDB.4.0;Data Source=" & App.Path & "\new.mdb"
 ```
+
+### XML: MSXML's DOM
+
+On Linux a program has MSXML's DOM of its own, written again for LinBASIC Studio, so it needs no Wine. A
+reference to *Microsoft XML, v3.0* (or v2.0), `New MSXML2.DOMDocument` and `CreateObject("MSXML2.DOMDocument")`
+use it. On Windows the program uses the MSXML of Windows, through COM.
+
+```vb
+Dim d As New MSXML2.DOMDocument, n As MSXML2.IXMLDOMNode
+d.async = False
+If Not d.loadXML("<books><book id='1'>VB6</book><book id='2'>Linux</book></books>") Then
+    Debug.Print d.parseError.reason, d.parseError.Line
+End If
+For Each n In d.selectNodes("//book")
+    Debug.Print n.Attributes.getNamedItem("id").Text, n.Text
+Next
+d.documentElement.appendChild(d.createElement("book")).Text = "More"
+d.save App.Path & "\books.xml"
+```
+
+* **What there is:** `load`, `loadXML`, `save`, `xml` and `text` as msxml3 writes them (its line breaks and tabs),
+  the nodes (elements, attributes, text, CDATA, comments, processing instructions, fragments, entity
+  references) and their members, namespaces, `selectNodes` / `selectSingleNode` with XSL patterns (the
+  default of `DOMDocument`) or XPath (`setProperty "SelectionLanguage", "XPath"`; the default of
+  `DOMDocument40` / `60`), `SelectionNamespaces`, typed values (`dataType`, `nodeTypedValue`), `parseError`
+  with msxml3's codes and texts, and the event `onreadystatechange` (`WithEvents`).
+* **HTTP:** `XMLHTTP` and `ServerXMLHTTP` (`CreateObject("Microsoft.XMLHTTP")`, `"MSXML2.ServerXMLHTTP"`,
+  `New MSXML2.XMLHTTP` …) over libcurl: `open`, `send` (a String, a Byte array, a DOMDocument),
+  `setRequestHeader`, `status`, `statusText`, `responseText` (the charset of the reply, a BOM, else UTF-8),
+  `responseBody`, `responseXML`, `getResponseHeader`, `getAllResponseHeaders`, `abort`, user and password,
+  redirects, `setTimeouts`, `waitForResponse` and the errors of msxml3. One difference: when a server asks for
+  a password that `open` did not give, `XMLHTTP` of Windows shows a dialog; LinBASIC Studio's gives the 401.
+* **SAX:** `SAXXMLReader` calls the handlers of the program (a class that `Implements IVBSAXContentHandler`,
+  `IVBSAXErrorHandler`, `IVBSAXLexicalHandler`, `IVBSAXDTDHandler`) with the events, attributes and locator
+  positions msxml3 gives; `parse` (a String, a DOMDocument, bytes) and `parseURL`; `MXXMLWriter` and
+  `SAXAttributes`. For example, a class `CBooks` that counts the books of a file:
+
+  ```vb
+  ' CBooks.cls
+  Implements IVBSAXContentHandler
+  Public Count As Long
+
+  Private Sub IVBSAXContentHandler_startElement(strNamespaceURI As String, strLocalName As String, _
+                                                strQName As String, ByVal oAttributes As MSXML2.IVBSAXAttributes)
+      If strLocalName = "book" Then
+          Count = Count + 1
+          Debug.Print Count, oAttributes.getValueFromName("", "id")
+      End If
+  End Sub
+  ' ... and the other members of IVBSAXContentHandler, empty: documentLocator, startDocument, endDocument,
+  ' startPrefixMapping, endPrefixMapping, endElement, characters, ignorableWhitespace,
+  ' processingInstruction, skippedEntity
+
+  ' Module1.bas
+  Sub Main()
+      Dim reader As New MSXML2.SAXXMLReader, books As New CBooks
+      Set reader.contentHandler = books
+      reader.parse "<books><book id='1'>VB6</book><book id='2'>Linux</book></books>"
+      Debug.Print books.Count & " books"
+  End Sub
+  ```
+* **Not in it:** DTD and schema validation and XSLT (`transformNode`) of a DOMDocument. Other classes of the
+  library (`XSLTemplate`, `MXHTMLWriter`, `MXNamespaceManager` …) are made through COM (Wine), as other
+  libraries. A program that needs the MSXML of Wine instead is compiled with `LBVC_MSXML=com` and run with
+  `LINBASIC_MSXML=com`.
+* As in VB6, MSXML's objects take no named arguments: `d.createNode(Type:=1, ...)` is error 448.
 
 ### COM on Linux: Wine
 
@@ -1407,7 +1910,7 @@ stays a Linux program, so the examples above run on Linux unchanged.
   2. **Tools → Options → Environment → Objects of COM (Wine):** the Wine program and the prefix, for
      all programs (`~/.config/linbasic-studio/comhost.conf`)
   3. `WINEPREFIX`, else `~/.wine`
-* **What is there:** Wine has its own VBScript, JScript, RegExp, MSXML, Script Control and
+* **What is there:** Wine has its own VBScript, JScript, RegExp, MSXML (SAX, XMLHTTP), Script Control and
   WScript.Shell, so the examples of this section work in a new prefix. Other libraries of Windows can
   be installed in the prefix (for example with `winetricks`), and they are used too. So can the programs
   whose objects the program uses (Excel, Word), if they are installed in the prefix.
@@ -1430,8 +1933,7 @@ stays a Linux program, so the examples above run on Linux unchanged.
 * on Linux, the members of an interface that only a `Declare` could pass (records, `void *`): the objects are
   in Wine, another process, so such a call is error 430
 * in-place editing of OLE objects, and the menus of an OLE server inside the form
-* the classes of the program as COM servers for other programs (ActiveX DLL and EXE projects are
-  compiled into the program that uses them, without registration)
+* COM servers on Linux
 * Users and Groups of ADOX (they need the workgroup file of Jet, `system.mdw`)
 
 ## DDE
@@ -1546,6 +2048,489 @@ The programs of LinBASIC Studio find each other through sockets in `$XDG_RUNTIME
 `/tmp/linbasic-dde-<user>`). Each source program has one socket, named after its `App.Title`. Programs of
 other users, and Windows programs running in Wine, are not reached. Text is sent as Unicode, and pictures
 as bitmaps.
+
+## Microsoft Agent
+
+The Microsoft Agent control (`AgentObjectsCtl.Agent`, Project → Components: *Microsoft Agent Control 2.0*)
+puts animated characters on the desktop: they move, play animations, speak in word balloons, think, and
+listen for spoken commands. Programs written for it in VB6 run without changes, on Linux and on Windows.
+LinBASIC Studio has the control itself and does not need Microsoft Agent installed.
+
+* **Characters.** LinBASIC Studio ships no characters. It reads the character files you have: `.acs` files
+  (Agent 2 and Agent 1.5), and `.acf` files with their `.aca` animations. `Characters.Load "Merlin",
+  "merlin.acs"` looks for the file in these places, in this order:
+  * the folders in `LINBASIC_AGENT_CHARS`;
+  * on Windows, `%WINDIR%\msagent\chars`;
+  * on Linux, `~/.local/share/linbasic-studio/windows/msagent/chars`, the `msagent\chars` folder of the
+    Windows folder that LinBASIC Studio's programs see, so programs that list that folder find the characters;
+  * the folder of the program.
+
+  In the IDE, *Tools → Options → Environment → Agent characters* sets the folder for the programs you run
+  from the IDE.
+* **Requests and events** work as in Agent 2.0:
+  * `Show`, `Hide`, `Play`, `MoveTo`, `GestureAt`, `Speak`, `Think`, `Wait`, `Interrupt`, `Stop` and `StopAll`;
+  * the `Request` objects, with their IDs, statuses and error numbers;
+  * the events, in the same order as Agent's: `RequestStart` / `RequestComplete`, `Show` / `Hide`, `Move`,
+    `Bookmark`, `BalloonShow` / `BalloonHide`, `Click`, `DragStart` …;
+  * the word balloon, with its fonts, colours and pacing.
+* **Speech.** On Windows, characters speak with the SAPI 5 voices of the system (as Agent 2 does on
+  Windows 7 and later). On Linux they speak with `espeak-ng`, if it is installed. A recorded `.wav` given
+  to `Speak` is played on both systems.
+* **Commands.** Right-clicking a character opens its menu: "Open Voice Commands Window", "Hide", and the
+  program's `Commands`. A command chosen there raises the `Command` event. The Voice Commands window and
+  `CommandsWindow` work as in Agent.
+* **Voice input.** `Listen`, the listening key (Scroll Lock) and the `Voice` grammar of the commands
+  (`[optional] words`, `(one | another)`) work as in Agent. On Windows the program listens with the speech
+  recogniser of the system (SAPI 5). On Linux it uses CMU PocketSphinx, if `libpocketsphinx` and its
+  `en-us` model are installed, and records with `parec`, `pw-record` or `arecord`. The listening key works on
+  X11. `LINBASIC_AGENT_SR=none` turns voice input off.
+
+All of this was checked against VB6 with Agent 2.0 on Windows 7: the same programs give the same events,
+statuses and errors with LinBASIC Studio, on Linux and as Windows programs.
+
+An example, with an Agent control `Agent1` on a form and the character `merlin.acs` in one of the folders
+above:
+
+```vb
+Private Merlin As IAgentCtlCharacterEx
+Private ReqDone As IAgentCtlRequest
+
+Private Sub Form_Load()
+    Agent1.Characters.Load "Merlin", "merlin.acs"
+    Set Merlin = Agent1.Characters("Merlin")
+    Merlin.LanguageID = &H409
+    Merlin.Commands.Caption = "Merlin"
+    Merlin.Commands.Add "Time", "What time is it?", "(time | what time is it)"
+    Merlin.Commands.Add "Bye", "Goodbye", "[good] bye"
+    Merlin.MoveTo 400, 300
+    Merlin.Show
+    Merlin.Play "Greet"
+    Merlin.Speak "Hello! Right-click me, or press Scroll Lock and speak."
+End Sub
+
+Private Sub Agent1_Command(ByVal UserInput As Object)
+    Select Case UserInput.Name
+    Case "Time"
+        Merlin.Play "Explain"
+        Merlin.Speak "It is " & Format$(Now, "h:nn") & "."
+    Case "Bye"
+        Merlin.Play "Wave"
+        Set ReqDone = Merlin.Hide
+    End Select
+End Sub
+
+Private Sub Agent1_RequestComplete(ByVal Request As Object)
+    If Request Is ReqDone Then Unload Me
+End Sub
+```
+
+## DirectX 7
+
+Programs that use *DirectX 7 for Visual Basic Type Library* (`dx7vb.dll`, Project → References) compile and
+run on Linux and on Windows. LinBASIC Studio has its own DirectX 7 for VB: `dx7vb.dll` and the DirectX runtime
+are not needed, on either system. The objects behave as they do with `dx7vb.dll` on Windows 7: the same errors,
+the same values of `Blt` and `BltFast`, the same descriptions of surfaces.
+
+* **DirectDraw** (`dx.DirectDrawCreate`):
+  * surfaces in memory in the pixel format of the display or their own (8 bits with a palette, 16, 24, 32);
+  * `Blt`, `BltFast`, `BltFx`, `BltColorFill`, color keys (source and destination), stretching and mirroring,
+    `BltToDC`;
+  * `CreateSurfaceFromFile` / `FromResource`;
+  * `Lock`, `GetLockedPixel`, `SetLockedPixel`, `GetLockedArray` (the array is the memory of the surface,
+    until `Unlock`);
+  * the drawing members (`DrawLine`, `DrawBox`, `DrawCircle`, `DrawText`, `SetFont` …) and `GetDC` for the
+    GDI calls of the program;
+  * clippers and palettes.
+* **The screen.**
+  * Windowed (`DDSCL_NORMAL`): what is blitted to the primary surface appears in the program's windows,
+    clipped to the window of the clipper, as on Windows.
+  * Full screen (`DDSCL_FULLSCREEN`, `SetDisplayMode`): the form fills the screen and the display mode is
+    scaled into it, keeping its proportions. Any size, and 8, 16, 24 or 32 bits.
+  * `Flip` shows the back buffer.
+* **DirectSound** (`dx.DirectSoundCreate`):
+  * buffers from WAV files, resources or memory (`WriteBuffer`);
+  * play and loop; volume, pan and frequency;
+  * the play and write cursors;
+  * notifications at positions;
+  * 3D buffers and the listener (distance and side);
+  * `DuplicateSoundBuffer`;
+  * capture.
+
+  Sound goes to PulseAudio / PipeWire on Linux and to waveOut on Windows. `LINBASIC_DX_SOUND=none` turns it
+  off. The cursors then follow the clock.
+* **DirectInput** (`dx.DirectInputCreate`):
+  * the system keyboard (`GetDeviceStateKeyboard`, the `DIK_` scan codes) and mouse (relative moves, buttons,
+    wheel);
+  * joysticks (`/dev/input/js*` on Linux, the joysticks of Windows);
+  * buffered data (`GetDeviceData`);
+  * the event of a device.
+
+  On Linux the keys are read from X11. Under Wayland only the keys pressed in the program's windows are seen.
+* **DirectX7 helpers:** `TickCount`, `GetWindowRect`, colors, vectors, matrices and quaternions, events
+  (`CreateEvent` with a form or class that `Implements DirectXEvent`: `DXCallback` runs from the program's
+  message loop).
+
+* **Direct3D Retained Mode** (`dx.Direct3DRMCreate`):
+  * frames (positions, orientations, `LookAt`, velocities and rotations that `Move` and `Tick` apply, move
+    callbacks), meshes and mesh builders (faces, vertices, normals, texture coordinates, `GenerateNormals`,
+    `CreateMesh`), materials, textures (`.bmp` files, `CreateTextureFromSurface`, decals), lights (ambient,
+    directional, point, spot, parallel point), wraps, shadows, progressive meshes, animations and animation
+    sets, interpolators;
+  * devices from a clipper (drawn into the window of the clipper) or from a DirectDraw surface, viewports
+    (perspective and orthographic, front and back clipping, `Transform` / `InverseTransform`);
+  * `.x` files, text and binary: meshes with their materials, textures and normals, frames and animation sets
+    (`LoadFromFile` of a mesh builder, a frame, an animation set or `Direct3DRM3.Load`), and `Save` of a mesh
+    builder or a frame as text;
+  * picking: `Viewport.Pick`, `Frame.RayPick`;
+  * drawing: flat and Gouraud shading, wireframe and points, perspective-correct textures, transparency,
+    fog, the z-buffer.
+
+  The pictures are drawn by LinBASIC Studio's own software renderer, the same on Linux and Windows, with the
+  colors and pixel rules of the RGB device of `d3drm.dll`. The RMCanvas control of the SDK samples
+  (`RMControl7.RMCanvas`) is compiled from its source project (`rmcontrol.vbp`) when that project has been
+  made (File → Make) once.
+
+Checked against VB6 with `dx7vb.dll` (and `d3drm.dll`) on Windows 7 (VB6 oracles), including pixel-for-pixel
+screenshots of windowed and full-screen programs and of rendered scenes, and with the Visual Basic samples of
+the DirectX 7 SDK.
+
+* **Direct3D Immediate Mode** (`dd.GetDirect3D`): the RGB and HAL devices (both LinBASIC Studio's software
+  device), z-buffers, render and texture stage states, transforms, viewports, materials and lights, clip planes,
+  state blocks, `DrawPrimitive` / `DrawIndexedPrimitive` and their vertex-buffer and strided forms, vertex
+  buffers (`Lock`, `ProcessVertices`, `Optimize`). The rasterizer follows the RGB device of Windows: the same
+  spans, colors, blending and texels (checked pixel by pixel against VB6). The IMCanvas control of the SDK
+  samples is compiled from its source project, as the RMCanvas.
+* **DirectMusic** (`dx.DirectMusicLoaderCreate`, `dx.DirectMusicPerformanceCreate`): MIDI files, segments of
+  DirectMusic Producer (`.sgt`: sequences, curves, tempo, bands, waves and styles), styles with their patterns,
+  motifs and bands, chord maps, WAV files, `...FromResource`; the performance with its music time, tempo,
+  boundaries (measure, beat, grid), notifications, master volume / tempo / groove, `Send*PMSG`. The notes are
+  played by FluidSynth (LGPL, loaded when there) with a General MIDI SoundFont (`LINBASIC_SOUNDFONT`, or
+  `/usr/share/sounds/sf2/FluidR3_GM.sf2`, or an `.sf2` beside the program), mixed into the sound of
+  DirectSound; on Windows the MIDI mapper plays them. DLS collections (`.dls`, `ConnectToCollection`, the
+  `.dls` files of bands, `LoadCollectionFromResource`) are loaded into FluidSynth through libinstpatch, so
+  their own instruments play. Styles of DirectMusic Producer and the older IMA styles play their patterns
+  over the chords of the chord track: the notes follow the chord and the scale as the play mode of each part
+  says. The composer composes as the composer of Windows (`dmcompos.dll`) does: `ComposeTemplateFromShape`
+  makes the same templates (signposts, groove levels, fills, breaks, intro, end), `ComposeSegmentFromTemplate`
+  the same chords from the chord map's signposts and graph of chords (its activity, cadences and beats), and
+  `ChangeChordMap` the same chords of the new map, for the same random numbers (they come from the time, as on
+  Windows; `LINBASIC_DM_SEED` fixes them for tests). The composed segment plays the style's patterns over its
+  chords, by the groove level of each measure; `GetCommand` and `GetGrooveLevel` of the performance answer from
+  its command track. What Windows answers a VB program is kept: `ComposeSegmentFromShape`, `AutoTransition` and
+  `ComposeTransition` from a segment give error &H80004003 and `Nothing` (the composition behind
+  `ComposeSegmentFromShape` is written too and composes as Windows' does, but a VB program never reaches it).
+  Where the composer of Windows never returns (a path round a loop of the chord map's graph), LinBASIC
+  Studio's goes on to another path.
+
+DirectPlay of DirectX 7 (`DirectPlay4`) is not there: no program of the corpus used it. DirectPlay 8 is, see
+[DirectX 8](#directx-8).
+
+### Examples of DirectX 7
+
+A sprite that moves in a PictureBox, with DirectDraw in a window, a sound with DirectSound and the Esc key
+read with DirectInput (Project → References → *DirectX 7 for Visual Basic Type Library*; a Timer `Timer1`
+with `Interval = 15`, a PictureBox `Picture1`, and `ball.bmp` and `ding.wav` beside the program):
+
+```vb
+Private dx As New DirectX7
+Private dd As DirectDraw7, primary As DirectDrawSurface7, back As DirectDrawSurface7, ball As DirectDrawSurface7
+Private ds As DirectSound, ding As DirectSoundBuffer
+Private di As DirectInput, kb As DirectInputDevice
+Private bx As Long, by As Long, vx As Long, vy As Long, bw As Long, bh As Long
+
+Private Sub Form_Load()
+    Dim sd As DDSURFACEDESC2, clip As DirectDrawClipper, bd As DSBUFFERDESC, wf As WAVEFORMATEX
+    Picture1.ScaleMode = vbPixels
+    Set dd = dx.DirectDrawCreate("")
+    dd.SetCooperativeLevel Me.hWnd, DDSCL_NORMAL
+    sd.lFlags = DDSD_CAPS
+    sd.ddsCaps.lCaps = DDSCAPS_PRIMARYSURFACE
+    Set primary = dd.CreateSurface(sd)                      ' the screen ...
+    Set clip = dd.CreateClipper(0)
+    clip.SetHWnd Picture1.hWnd                              ' ... seen through the PictureBox
+    primary.SetClipper clip
+    sd.lFlags = DDSD_CAPS Or DDSD_WIDTH Or DDSD_HEIGHT
+    sd.ddsCaps.lCaps = DDSCAPS_OFFSCREENPLAIN
+    sd.lWidth = Picture1.ScaleWidth: sd.lHeight = Picture1.ScaleHeight
+    Set back = dd.CreateSurface(sd)                         ' the picture is made here, then shown
+    sd.lFlags = DDSD_CAPS
+    sd.lWidth = 0: sd.lHeight = 0                           ' the picture's own size (a width and a height
+    Set ball = dd.CreateSurfaceFromFile(App.Path & "\ball.bmp", sd)   ' stretch it, as in dx7vb)
+    ball.GetSurfaceDesc sd
+    bw = sd.lWidth: bh = sd.lHeight
+    Dim key As DDCOLORKEY                                   ' black is transparent
+    ball.SetColorKey DDCKEY_SRCBLT, key
+
+    Set ds = dx.DirectSoundCreate("")
+    ds.SetCooperativeLevel Me.hWnd, DSSCL_PRIORITY
+    bd.lFlags = DSBCAPS_CTRLPAN Or DSBCAPS_CTRLVOLUME
+    Set ding = ds.CreateSoundBufferFromFile(App.Path & "\ding.wav", bd, wf)
+
+    Set di = dx.DirectInputCreate()
+    Set kb = di.CreateDevice("GUID_SysKeyboard")
+    kb.SetCommonDataFormat DIFORMAT_KEYBOARD
+    kb.SetCooperativeLevel Me.hWnd, DISCL_NONEXCLUSIVE Or DISCL_BACKGROUND
+    kb.Acquire
+    vx = 3: vy = 2
+End Sub
+
+Private Sub Timer1_Timer()
+    Dim keys As DIKEYBOARDSTATE, r As RECT, src As RECT, w As Long, h As Long
+    kb.GetDeviceStateKeyboard keys
+    If keys.Key(DIK_ESCAPE) <> 0 Then Unload Me: Exit Sub
+    w = Picture1.ScaleWidth: h = Picture1.ScaleHeight
+    bx = bx + vx: by = by + vy
+    If bx < 0 Or bx + bw > w Then vx = -vx: ding.SetPan IIf(bx < 0, -3000, 3000): ding.Play DSBPLAY_DEFAULT
+    If by < 0 Or by + bh > h Then vy = -vy: ding.SetPan 0: ding.Play DSBPLAY_DEFAULT
+    back.BltColorFill r, &H40&                              ' dark blue (a pixel of a 32-bit surface);
+                                                            ' an empty RECT: the whole surface
+    src.Right = bw: src.Bottom = bh
+    back.BltFast bx, by, ball, src, DDBLTFAST_SRCCOLORKEY Or DDBLTFAST_WAIT
+    dx.GetWindowRect Picture1.hWnd, r                       ' where the PictureBox is on the screen
+    src.Right = w: src.Bottom = h
+    primary.Blt r, back, src, DDBLT_WAIT
+End Sub
+
+Private Sub Form_Unload(Cancel As Integer)
+    kb.Unacquire
+End Sub
+```
+
+A turning model of an `.x` file with Direct3D Retained Mode, in the same PictureBox:
+
+```vb
+Private dx As New DirectX7, dd As DirectDraw7, rm As Direct3DRM3
+Private dev As Direct3DRMDevice3, vp As Direct3DRMViewport2
+Private scene As Direct3DRMFrame3, camera As Direct3DRMFrame3, model As Direct3DRMFrame3
+
+Private Sub Form_Load()
+    Dim clip As DirectDrawClipper, mesh As Direct3DRMMeshBuilder3, w As Long, h As Long
+    Picture1.ScaleMode = vbPixels
+    w = Picture1.ScaleWidth: h = Picture1.ScaleHeight
+    Set dd = dx.DirectDrawCreate("")
+    Set clip = dd.CreateClipper(0)
+    clip.SetHWnd Picture1.hWnd
+    Set rm = dx.Direct3DRMCreate()
+    Set dev = rm.CreateDeviceFromClipper(clip, "", w, h)
+    dev.SetQuality D3DRMRENDER_GOURAUD
+    Set scene = rm.CreateFrame(Nothing)
+    Set camera = rm.CreateFrame(scene)
+    camera.SetPosition Nothing, 0, 0, -8
+    Set vp = rm.CreateViewport(dev, camera, 0, 0, w, h)
+    scene.SetSceneBackgroundRGB 0, 0, 0.25
+    scene.AddLight rm.CreateLightRGB(D3DRMLIGHT_AMBIENT, 0.3, 0.3, 0.3)
+    Dim sun As Direct3DRMFrame3
+    Set sun = rm.CreateFrame(scene)
+    sun.SetOrientation Nothing, 1, -1, 1, 0, 1, 0
+    sun.AddLight rm.CreateLightRGB(D3DRMLIGHT_DIRECTIONAL, 1, 1, 1)
+    Set mesh = rm.CreateMeshBuilder()
+    mesh.LoadFromFile App.Path & "\teapot.x", 0, 0, Nothing, Nothing  ' the first mesh of the file
+    Set model = rm.CreateFrame(scene)
+    model.AddVisual mesh
+    model.SetRotation Nothing, 0, 1, 0.2, 0.04              ' Move turns it a little at each frame
+End Sub
+
+Private Sub Timer1_Timer()
+    scene.Move 1
+    vp.Clear D3DRMCLEAR_ALL
+    vp.Render scene
+    dev.Update
+End Sub
+```
+
+## DirectX 8
+
+Programs that use *DirectX 8 for Visual Basic Type Library* (`dx8vb.dll`) compile and run on Linux and on
+Windows, with LinBASIC Studio's own DirectX 8 for VB (no file of Microsoft is needed):
+
+* **Direct3D 8 and D3DX 8** (`dx.Direct3DCreate`, `New D3DX8`): devices, surfaces, textures, vertex and index
+  buffers, state blocks, `Present` into the window; the D3DX math (vectors, matrices, quaternions, planes,
+  colors: the same values as `dx8vb.dll`), textures from files, sprites, fonts, meshes (box, sphere, cylinder,
+  torus, `.x` files), `RenderToSurface`; vertex shaders (`vs.1.0`, `vs.1.1`, declarations of several streams)
+  and pixel shaders (`ps.1.0`–`1.3`) assembled by `D3DXAssembleShader` as `dx8vb.dll` assembles them and run by
+  the software device.
+* **DirectSound 8 and DirectInput 8**: those of DirectX 7 under the interfaces of DirectX 8, with the action
+  maps of DirectInput 8 (`GetDevicesBySemantics`, `BuildActionMap`, `SetActionMap`).
+* **DirectSound 8 effects** (`SetFX` on a buffer made with `DSBCAPS_CTRLFX`): chorus, compressor,
+  distortion, echo, flanger, gargle, parametric equalizer, waves reverb and I3DL2 reverb (with its presets
+  and quality), each with its parameters, defaults and limits as in DirectX 8 (`GetAllParameters`,
+  `SetAllParameters`, `AcquireResources`, `GetObjectinPath`). The effects of 8- and 16-bit buffers are
+  computed as the DMOs of Windows (`dsdmo.dll`) compute them: the same samples, bit for bit.
+* **DirectMusic 8**: that of DirectX 7, with `InitAudio` (it makes the DirectSound object when the program
+  gives `Nothing`), audio paths (their own buffers, volume, 3D and effects), `PlaySegmentEx` / `StopEx`,
+  segments of WAV files.
+* **DirectPlay 8** (`dx.DirectPlayPeerCreate`, `…ClientCreate`, `…ServerCreate`, `…AddressCreate`):
+  * peer-to-peer sessions and client/server sessions over TCP/IP, on one computer or on a network, between
+    LinBASIC Studio programs and with Windows programs that use `dx8vb.dll`: `Host`, `EnumHosts` (the sessions of the network are found by broadcast, or ask a
+    computer by name), `Connect` (with a password), `SendTo` / `Send` (to a player, a group or everyone),
+    groups, player and session information, `DestroyPeer` / `DestroyClient`, `TerminateSession`, `Close`;
+  * the messages of `DirectPlay8Event` (a form or class that `Implements DirectPlay8Event` and is given to
+    `RegisterMessageHandler`) in the order and with the values of DirectPlay 8 on Windows: `CreatePlayer`,
+    `Receive`, `SendComplete`, `ConnectComplete`, `EnumHostsResponse` …; they run from the program's message
+    loop (`DoEvents`, or the program waiting), as the connection wizard of the SDK samples expects;
+  * `DirectPlay8Address` and its URLs (`x-directplay:/provider=…;hostname=…;port=…`), and the buffer helpers
+    `NewBuffer`, `AddDataToBuffer`, `AddStringToBuffer`, `GetDataFromBuffer`, `GetStringFromBuffer`.
+
+  The protocol on the network is Microsoft's DirectPlay 8 protocol ([MC-DPL8R] reliable UDP, [MC-DPL8CS]
+  core and service, [MC-DPLHP] enumerations), so a LinBASIC program and a VB6 program on Windows join each
+  other's sessions either way: enumeration (also through DPNSVR, UDP port 6073), connect, data in both
+  directions (large messages too), groups, player and session information, host migration and closing were
+  checked against `dpnet.dll` of Windows 7. A session uses UDP port 2302 (the next free port up to 2400, or
+  the port of its address); a firewall must let these ports through.
+  * **Host migration:** in a peer-to-peer session hosted with `DPNSESSION_MIGRATE_HOST`, when the host leaves,
+    the remaining peers reconnect to the one with the lowest player id, which becomes the host
+    (`DestroyPlayer` of the old host, then `HostMigrate`), and the session goes on.
+  * **DirectPlay Voice** (`DirectPlayVoiceClient`, `…Server`, `…Test`) with Microsoft's protocol
+    ([MC-DPLVP]): the session types peer, forwarding, mixing and echo, server-controlled targets, host
+    migration of the voice server. The voice of each player is captured from the microphone (8 kHz, voice
+    activation, or push to talk with `DVCLIENTCONFIG_RECORDMUTE`), coded with MS-PCM, MS-ADPCM or GSM 6.10
+    (GSM needs `libgsm`), sent through the session and played by the others, mixed with the program's sound,
+    with the messages `ConnectResult`, `DisconnectResult`, `SessionLost`, `HostMigrated`, `RecordStart` /
+    `RecordStop`, `PlayerVoiceStart` / `PlayerVoiceStop`, `CreateVoicePlayer`, `DeleteVoicePlayer`,
+    `InputLevel` and `OutputLevel`. `LINBASIC_DX_SOUND_IN=file.wav` takes the voice from a WAV file (8 kHz,
+    16 bits, mono, played again and again) instead of the microphone. The list of `GetCompressionType`, the
+    errors of the members and the messages are those of `dpvoice.dll` of Windows XP, and VB6 programs there
+    played the speech of LinBASIC programs, with either side as the voice server (Windows Vista and later have no DirectPlay Voice: there
+    `DirectPlayVoiceClientCreate` fails with error 429). The Voxware and TrueSpeech codecs are not there: a
+    session that names one of them sends MS-ADPCM, and a client refuses a Windows session that uses one
+    (`ConnectResult` with `DVERR_COMPRESSIONNOTSUPPORTED`).
+  * **Lobbies** (`DirectPlay8LobbyClient`, `DirectPlay8LobbiedApplication`): a program registers itself
+    (`RegisterProgram`), a lobby client finds the registered programs (`GetCountLocalPrograms`), launches one
+    or connects to one that waits (`ConnectApplication`), and the two send each other data, the connection
+    settings and the session status (`Send`, `SetConnectionSettings`, `UpdateStatus`, the messages
+    `Connect`, `Receive`, `SessionStatus`, `Disconnect`), on one computer, between LinBASIC programs. The
+    registered programs are kept in `~/.local/share/linbasic-studio/dplay8-applications.ini` (on Windows in
+    `%LOCALAPPDATA%\linbasic-studio`).
+  * A message that arrives while the program is inside a DirectPlay call (`Host`, `Connect` with the sync
+    flag) runs there, as in VB6, so an `Err` it leaves reaches the caller.
+
+Checked against VB6 with `dx8vb.dll` on Windows 7 (VB6 oracles, the pictures of Direct3D 8 with the 3D
+acceleration of the VM), and with the Visual Basic samples of the DirectX 8.1 SDK (Direct3D, DirectDraw,
+DirectInput, DirectSound, DirectMusic, DirectPlay and the AirHockey demo).
+
+### Examples of DirectX 8
+
+A triangle with Direct3D 8, drawn into the form (Project → References → *DirectX 8 for Visual Basic Type
+Library*; a Timer `Timer1`):
+
+```vb
+Private Type TLVERTEX                    ' a transformed, lit vertex: x, y in pixels
+    x As Single: y As Single: z As Single: rhw As Single
+    color As Long
+End Type
+Private Const FVF_TL = D3DFVF_XYZRHW Or D3DFVF_DIFFUSE
+Private dx As New DirectX8, d3d As Direct3D8, dev As Direct3DDevice8
+Private v(2) As TLVERTEX
+
+Private Sub Form_Load()
+    Dim pp As D3DPRESENT_PARAMETERS, mode As D3DDISPLAYMODE
+    Set d3d = dx.Direct3DCreate()
+    d3d.GetAdapterDisplayMode D3DADAPTER_DEFAULT, mode
+    pp.Windowed = 1
+    pp.SwapEffect = D3DSWAPEFFECT_COPY
+    pp.BackBufferFormat = mode.Format
+    Set dev = d3d.CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, Me.hWnd, _
+                               D3DCREATE_SOFTWARE_VERTEXPROCESSING, pp)
+    Vertex v(0), 150, 30, &HFFFF0000
+    Vertex v(1), 260, 220, &HFF00FF00
+    Vertex v(2), 40, 220, &HFF0000FF
+End Sub
+
+Private Sub Vertex(t As TLVERTEX, ByVal x As Single, ByVal y As Single, ByVal c As Long)
+    t.x = x: t.y = y: t.z = 0.5: t.rhw = 1: t.color = c
+End Sub
+
+Private Sub Timer1_Timer()
+    dev.Clear 0, ByVal 0, D3DCLEAR_TARGET, &HFF202040, 1, 0
+    dev.BeginScene
+    dev.SetVertexShader FVF_TL
+    dev.DrawPrimitiveUP D3DPT_TRIANGLELIST, 1, v(0), Len(v(0))
+    dev.EndScene
+    dev.Present ByVal 0, ByVal 0, 0, ByVal 0
+End Sub
+```
+
+A MIDI file with DirectMusic 8 (its notes played by FluidSynth on Linux, by the MIDI mapper of Windows):
+
+```vb
+Private dx As New DirectX8, loader As DirectMusicLoader8, perf As DirectMusicPerformance8
+Private song As DirectMusicSegment8
+
+Private Sub Form_Load()
+    Dim ap As DMUS_AUDIOPARAMS
+    Set loader = dx.DirectMusicLoaderCreate()
+    Set perf = dx.DirectMusicPerformanceCreate()
+    perf.InitAudio Me.hWnd, DMUS_AUDIOF_ALL, ap, Nothing, DMUS_APATH_SHARED_STEREOPLUSREVERB, 64
+    Set song = loader.LoadSegment(App.Path & "\canyon.mid")
+    song.SetStandardMidiFile
+    song.Download perf.GetDefaultAudioPath
+    perf.PlaySegmentEx song, 0, 0
+End Sub
+
+Private Sub Form_Unload(Cancel As Integer)
+    perf.StopEx song, 0, 0
+    perf.CloseDown
+End Sub
+```
+
+A session of DirectPlay 8 between two programs, one that hosts it and one that joins it (on one computer
+or on a network, LinBASIC Studio's or VB6's):
+
+```vb
+Implements DirectPlay8Event                  ' Form1, with a Timer Timer1 (Interval 500): the messages come
+Private Const APP_GUID = "{6C1A2D4F-3B5E-4F60-9A71-82C3D4E5F601}"   ' to the DirectPlay8Event_ procedures
+Private dx As New DirectX8, peer As DirectPlay8Peer
+Private desc As DPN_APPLICATION_DESC, hostUrl As String, devUrl As String
+
+Private Function Address(ByVal url As String) As DirectPlay8Address
+    Set Address = dx.DirectPlayAddressCreate()
+    If url = "" Then Address.SetSP DP8SP_TCPIP Else Address.BuildFromURL url
+End Function
+
+Private Sub Form_Load()
+    Set peer = dx.DirectPlayPeerCreate()
+    peer.RegisterMessageHandler Me
+    desc.guidApplication = APP_GUID
+    If Command$ = "host" Then                ' the program started with "host" makes the session
+        desc.SessionName = "LinBASIC Studio"
+        desc.lMaxPlayers = 8
+        peer.Host desc, Address(""), 0
+    Else                                     ' the others look for it on the network
+        peer.EnumHosts desc, Address(""), Address(""), 3, 500, 2000, 0, ByVal 0&, 0
+    End If
+End Sub
+
+Private Sub DirectPlay8Event_EnumHostsResponse(dpnotify As DPNMSG_ENUM_HOSTS_RESPONSE, fRejectMsg As Boolean)
+    If hostUrl = "" Then hostUrl = dpnotify.AddressSenderUrl: devUrl = dpnotify.AddressDeviceUrl
+End Sub
+
+Private Sub Timer1_Timer()                   ' join the session that answered (not inside its message)
+    If hostUrl = "" Or Not Timer1.Enabled Then Exit Sub
+    Timer1.Enabled = False
+    peer.Connect desc, Address(hostUrl), Address(devUrl), 0, ByVal 0&, 0
+End Sub
+
+Private Sub DirectPlay8Event_CreatePlayer(ByVal lPlayerID As Long, fRejectMsg As Boolean)
+    Dim buf() As Byte, offset As Long
+    offset = NewBuffer(buf)
+    AddStringToBuffer buf, "Hello from " & IIf(Command$ = "host", "the host", "a peer"), offset
+    peer.SendTo DPNID_ALL_PLAYERS_GROUP, buf, 0, DPNSEND_NOLOOPBACK
+End Sub
+
+Private Sub DirectPlay8Event_Receive(dpnotify As DPNMSG_RECEIVE, fRejectMsg As Boolean)
+    Dim offset As Long
+    Debug.Print GetStringFromBuffer(dpnotify.ReceivedData, offset)
+End Sub
+
+' ... and the other members of DirectPlay8Event, empty: AddRemovePlayerGroup, AppDesc, AsyncOpComplete,
+' ConnectComplete, CreateGroup, DestroyGroup, DestroyPlayer, EnumHostsQuery, HostMigrate, IndicateConnect,
+' IndicatedConnectAborted, InfoNotify, SendComplete, TerminateSession
+
+Private Sub Form_Unload(Cancel As Integer)
+    peer.UnRegisterMessageHandler
+    peer.Close 0
+End Sub
+```
 
 ## Help
 
@@ -1669,7 +2654,8 @@ network and no access to your desktop session or your screen.
 * **Not available:**
   * on Linux, ActiveX controls of other `.ocx` files and the OLE container control (they need Windows; the
     COM objects without a window run in Wine, see [COM and OLE](#com-and-ole))
-  * DirectX 7 / 8 and Microsoft Agent on Linux
+  * DirectPlay of DirectX 7 (`DirectPlay4`); the Voxware and TrueSpeech codecs of DirectPlay Voice (see
+    [DirectX 8](#directx-8))
   * on Linux, DDE with programs that are not of LinBASIC Studio (see [DDE](#dde))
   * setup programs: the Package and Deployment Wizard makes portable packages (an AppImage, a folder or
     an archive)
@@ -1686,6 +2672,25 @@ network and no access to your desktop session or your screen.
 * **Databases:** crosstab queries (`TRANSFORM … PIVOT`) do not run, and the ISAM formats of Jet and
   its workgroup security (`SYSTEM.MDW`, Groups / Users) are not supported. A `.mdb` file is not shared
   between programs that change it at the same time. See [Database limits](#database-limits).
+* **Microsoft Agent:** no characters are included (use your own `.acs` / `.acf` files). The timing of
+  speech can differ from Agent's by a fraction of a second. On Linux voice input needs PocketSphinx, and the
+  listening key works on X11 only (not under Wayland). See [Microsoft Agent](#microsoft-agent).
+* **DirectX 7:** text drawn on surfaces uses the fonts of the computer. The following follow a real display
+  card rather than the VM's software DirectDraw:
+  * surfaces in video memory can be made;
+  * there are display modes of 8, 16 and 32 bits;
+  * the color helpers of `DirectX7` (`CreateColorRGB` …) work (on Windows 7 without `d3drm.dll` they give
+    error 430).
+
+  `CreateSurfaceFromFile` stretches a picture to its nearest pixels, not with GDI's HALFTONE.
+
+  Direct3D Retained Mode:
+  * every device draws as the RGB device (also the Ramp device that the empty GUID `""` gives, which draws
+    nothing at 32 bits per pixel on Windows 7; `GetColorModel` still says Ramp);
+  * a texel at the very edge of a face can be the neighboring one of `d3drm.dll`'s;
+  * the update callbacks of a device (`AddUpdateCallback`) are kept but not called;
+  * compressed `.x` files (`tzip`, `bzip`) are not read;
+  * hardware devices (`IID_IDirect3DHALDevice`) are made as the RGB device.
 * **The IDE is in English only.**
 
 ## Building from source

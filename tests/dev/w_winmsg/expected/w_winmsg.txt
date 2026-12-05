@@ -1,0 +1,53 @@
+register True
+register again False 1410
+unknown class 0 1407
+  nccreate (fail)
+  create (fails)
+  destroy (fail)
+  ncdestroy (fail)
+create -1: 0 window 0
+  nccreate main
+  create main
+  size main 200x150
+main True
+  nccreate child
+  create child
+  size child 30x40
+child True parent main
+class LinBASICMsgClass
+  erase main True
+shown
+  paint hdc True fErase 1 rc 200x150
+  paint child
+  erase child True
+paints 1 erases 2
+pixel FF
+invalidated
+  erase main True
+  paint hdc True fErase 1 rc 200x150
+  paint child
+  erase child True
+paints 2 erases 4
+paints again 2
+userdata 0 12345
+wndproc True
+old True
+send sub 5
+send through 40
+send back 99
+peek 1 main 40A 1
+peek range 1 40C 3
+peek range again 0
+got 40A 1
+  posted 40A 1
+got 40B 2
+  posted 40B 2
+settimer True
+  timer 5 main
+  destroy main
+  destroy child
+  ncdestroy child
+  ncdestroy main
+loop end 12 3 timers 3
+window 0 0
+unregister True

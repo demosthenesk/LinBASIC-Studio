@@ -1,0 +1,14 @@
+typename: CCalc
+add: 5
+default: 7
+calc: 3,5 4,5 13
+mode: 2 20
+sum: 6,5
+array: 1 4 Long()
+err: 80040203 LbSrv1.CCalc Failure number 2
+hidden: ABC
+foreach: one,two, count 2 item two
+byref: 13 21 ab
+missing: 1B6 Object doesn't support this property or method
+global: 9 hello from LbSrv1
+end

@@ -1,0 +1,43 @@
+load 0 False False False
+scale AB5AB5 25AD5AD
+t0 0
+t1 0
+t2 0
+t3 0
+t4 5 True
+t5 5 True
+tlen 0 24576
+tlen 1 18432
+tlen 2 101376
+tlen 3 49152
+s1 0 len 24576
+s2 0 len 18432
+s3 0 len 101376
+s4 0 len 49152
+s5 0 len 18432
+nostyle 5 Nothing
+nomap 5 Nothing
+notemplate 80004003 Nothing
+s1 False s3 False
+change3 0
+change1f 0
+change1 0
+change2 0
+change template 88781161
+change nomap 80004003
+trans cmd 0 80004003 True
+trans cmd 1 80004003 True
+trans cmd 2 80004003 True
+trans from nothing 0 False
+trans to nothing 80004003 True
+init 0
+cmd before 88781161
+play 0
+m0 cmd 2 groove 62 0
+m1 cmd 0 groove 37 0
+m2 cmd 0 groove 37 0
+m3 cmd 0 groove 37 0
+m4 cmd 4 groove 37 0
+m5 cmd 0 groove 37 0
+auto 80004003 True
+done

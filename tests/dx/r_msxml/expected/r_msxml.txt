@@ -1,0 +1,151 @@
+new DOMDocument async=True vop=True pws=False rs=4
+empty xml=[] text=[] de=Nothing 0
+loadXML True 0 err=0 rs=4
+xml=[<?xml version="1.0"?>\r\n<!-- top -->\r\n<lib name="main" xmlns:b="urn:b">\r\n\t<book id="1" lang="en"><title>Alpha &amp; Omega</title><price>10.50</price><b:note>n1</b:note></book>\r\n\t<book id="2"><title> Beta  Gamma </title><price>7</price><![CDATA[<raw> & stuff]]></book>\r\n\t<?proc data here?>\r\n\t<empty/>\r\n\t<mixed>a<i>b</i> c </mixed>\r\n</lib>\r\n]
+text=[Alpha & Omega10.50n1  Beta  Gamma 7<raw> & stuff ab c]
+DOMDocument 9 document [#document]
+  IXMLDOMProcessingInstruction 7 processinginstruction [xml] value=[version="1.0"] @version=1.0
+  IXMLDOMComment 8 comment [#comment] value=[ top ]
+  IXMLDOMElement 1 element [lib] @name=main @xmlns:b=urn:b
+    IXMLDOMElement 1 element [book] @id=1 @lang=en
+      IXMLDOMElement 1 element [title]
+        IXMLDOMText 3 text [#text] value=[Alpha & Omega]
+      IXMLDOMElement 1 element [price]
+        IXMLDOMText 3 text [#text] value=[10.50]
+      IXMLDOMElement 1 element [b:note]
+        IXMLDOMText 3 text [#text] value=[n1]
+    IXMLDOMElement 1 element [book] @id=2
+      IXMLDOMElement 1 element [title]
+        IXMLDOMText 3 text [#text] value=[ Beta  Gamma ]
+      IXMLDOMElement 1 element [price]
+        IXMLDOMText 3 text [#text] value=[7]
+      IXMLDOMCDATASection 4 cdatasection [#cdata-section] value=[<raw> & stuff]
+    IXMLDOMProcessingInstruction 7 processinginstruction [proc] value=[data here]
+    IXMLDOMElement 1 element [empty]
+    IXMLDOMElement 1 element [mixed]
+      IXMLDOMText 3 text [#text] value=[a]
+      IXMLDOMElement 1 element [i]
+        IXMLDOMText 3 text [#text] value=[b]
+      IXMLDOMText 3 text [#text] value=[ c ]
+de IXMLDOMElement 1 element [lib] tag=lib childs=5 has=True
+attr name=main missing=True 0
+first IXMLDOMElement 1 element [book] last IXMLDOMElement 1 element [mixed] next IXMLDOMElement 1 element [book] prev Nothing
+parent IXMLDOMElement 1 element [lib] owner DOMDocument 9 document [#document] docparent Nothing
+ns IXMLDOMElement 1 element [b:note] 0
+note IXMLDOMElement 1 element [b:note] base=note prefix=b uri=urn:b
+book xml=[<book id="1" lang="en"><title>Alpha &amp; Omega</title><price>10.50</price><b:note xmlns:b="urn:b">n1</b:note></book>]
+book2 text=[Beta  Gamma 7<raw> & stuff] xml=[<book id="2"><title> Beta  Gamma </title><price>7</price><![CDATA[<raw> & stuff]]></book>]
+mixed text=[ab c] tv=[ab c]
+price tv=10.50 String
+lang IXMLDOMAttribute 2 attribute [lang] v=en text=en xml=lang="en" spec=True
+attrs 2 item1=lang miss=Nothing
+lang=XSLPattern 0
+sel lib/book -> 2: book=Alpha & Omega10.50n1 book=Beta  Gamma 7<raw> & stuff
+  single IXMLDOMElement 1 element [book] 0
+sel //title -> 2: title=Alpha & Omega title=Beta  Gamma
+  single IXMLDOMElement 1 element [title] 0
+sel book[@id='2']/title -> 1: title=Beta  Gamma
+  single IXMLDOMElement 1 element [title] 0
+sel book[price>8] -> 1: book=Alpha & Omega10.50n1
+  single IXMLDOMElement 1 element [book] 0
+sel * -> 4: book=Alpha & Omega10.50n1 book=Beta  Gamma 7<raw> & stuff empty= mixed=ab c
+  single IXMLDOMElement 1 element [book] 0
+sel book/@id -> 2: id=1 id=2
+  single IXMLDOMAttribute 2 attribute [id] 0
+sel book[1] -> 1: book=Beta  Gamma 7<raw> & stuff
+  single IXMLDOMElement 1 element [book] 0
+sel book[0] -> 1: book=Alpha & Omega10.50n1
+  single IXMLDOMElement 1 element [book] 0
+sel book[end()] -> 1: book=Beta  Gamma 7<raw> & stuff
+  single IXMLDOMElement 1 element [book] 0
+sel book[last()] -> -2147467259 80004005 Unknown method.
+
+book[-->last()<--]
+sel .//i -> 1: i=b
+  single IXMLDOMElement 1 element [i] 0
+sel nothing -> 0:
+  single Nothing 0
+sel book[@id=2] -> 1: book=Beta  Gamma 7<raw> & stuff
+  single IXMLDOMElement 1 element [book] 0
+sel [ -> -2147467259 80004005 Unexpected token '['.
+
+-->[<--
+setProperty 0 lang=XPath
+sel book[1] -> 1: book=Alpha & Omega10.50n1
+  single IXMLDOMElement 1 element [book] 0
+sel book[last()] -> 1: book=Beta  Gamma 7<raw> & stuff
+  single IXMLDOMElement 1 element [book] 0
+sel book[price>8]/title -> 1: title=Alpha & Omega
+  single IXMLDOMElement 1 element [title] 0
+sel book[position()=2]/@id -> 1: id=2
+  single IXMLDOMAttribute 2 attribute [id] 0
+sel //book[title='Alpha & Omega'] -> 1: book=Alpha & Omega10.50n1
+  single IXMLDOMElement 1 element [book] 0
+sel count(book) -> -2147467259 80004005 Expression does not return a DOM node.
+
+-->count(book)<--
+sel book/title/text() -> 2: #text=Alpha & Omega #text=Beta  Gamma
+  single IXMLDOMText 3 text [#text] 0
+sel descendant::price -> 2: price=10.50 price=7
+  single IXMLDOMElement 1 element [price] 0
+sel book[contains(title,'Beta')] -> 1: book=Beta  Gamma 7<raw> & stuff
+  single IXMLDOMElement 1 element [book] 0
+setProperty ns 0
+sel //q:note -> 1: b:note=n1
+  single IXMLDOMElement 1 element [b:note] 0
+setProperty bad -2147467259 80004005 Property name is invalid.
+
+created IXMLDOMElement 1 element [root] xml=[<root/>\r\n] 0
+built xml=[<root><q:x xmlns:q="urn:q"/><item k="a&lt;b&amp;&quot;c'" extra="1">x &lt; y &amp; z</item>tail<!--c--><![CDATA[cd]]]><?pi v=1?></root>\r\n] 0
+built text=[x < y & ztailcd]]
+removed xml=[<root><item k="a&lt;b&amp;&quot;c'" extra="1">x &lt; y &amp; z</item>tail<!--c--><![CDATA[cd]]]><?pi v=1?></root>] 0
+replaced xml=[<root><item k="a&lt;b&amp;&quot;c'" extra="1">x &lt; y &amp; z</item>tail<!--c--><![CDATA[cd]]]><r/></root>] 0
+clone0 xml=[<root/>] parent Nothing
+clone1 xml=[<root><item k="a&lt;b&amp;&quot;c'" extra="1">x &lt; y &amp; z</item>tail<!--c--><![CDATA[cd]]]><r/></root>]
+remattr xml=[<item extra="1">x &lt; y &amp; z</item>] 0
+append nothing 5 5 Invalid procedure call or argument
+remove other -2147024809 80070057 The parameter Node is not a child of this Node.
+
+second root -2147467259 80004005 Only one top level element is allowed in an XML document.
+
+append self -2147467259 80004005 Inserting a Node or its ancestor under itself is not allowed.
+
+byname 3: root item r 0
+list item(99) Nothing 0
+nextNode IXMLDOMElement 1 element [item] IXMLDOMText 3 text [#text]
+save 0
+saved 338 3C3F786D6C2076657273696F6E3D22312E30223F3E0D0A3C212D2D20746F70202D2D3E0D0A3C6C6962
+save2 0
+saved2 [<root><item extra="1">x &lt; y &amp; z</item>tail<!--c--><![CDATA[cd]]]><r/></root>\r\n]
+load True 0 same=True url=True
+load none False 0 err=800C0006 reason=[The system cannot locate the object specified.\r\n]
+bad1 False C00CE56D line=1 pos=9 fpos=8 src=[<a><b></a>] reason=[End tag 'a' does not match the start tag 'b'.\r\n]
+after bad xml=[] de=Nothing
+bad2 False C00CE558 reason=[XML document must have a top level element.\r\n]
+bad3 False C00CE554 reason=[Duplicate attribute.\r\n]
+bad4 False C00CE002 reason=[Reference to undefined entity 'nope'.\r\n]
+bad5 False C00CE555 reason=[Only one top level element is allowed in an XML document.\r\n]
+bad6 False C00CE556 reason=[Invalid at the top level of the document.\r\n]
+pws True childs=3 xml=[<a>\r\n  <b> x AB&lt;&gt;"' </b>\r\n</a>\r\n] text=[\n   x AB<>"' \n]
+nows True childs=1 xml=[<a>\r\n\t<b> x AB&lt;&gt;"' </b>\r\n</a>\r\n] text=[x AB<>"']
+decl True 0 xml=[<?xml version="1.0" standalone="yes"?>\r\n<a><e-acute></a>\r\n] code=233 first=IXMLDOMProcessingInstruction 7 processinginstruction [xml] <?xml version="1.0" standalone="yes"?>
+cdata text=[123] tv=[123]
+typed int Long 42 dataType=int 0
+typed float Double 1,5
+typed bool Boolean True
+typed bin Byte() 2 0
+set dataType 0 string
+bin.hex 0 xml=[<bin xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="bin.hex">415a</bin>]
+nodeTypeString doc=document #document True
+set nodeValue el -2147467259 80004005 This operation can not be performed with a Node of type ELEMENT.
+
+createNode 99 5 5 Invalid procedure call or argument
+createElement empty -2147467259 80004005 To create nodes of type 'ELEMENT', a valid name must be specified.
+
+createElement space -2147467259 80004005 This name may not contain the ' ' character:
+
+a--> <--b
+
+textnode -1|42|1.5|a&amp;b 0 IXMLDOMText 3 text [#text] String
+row <Row>a&amp;b</Row> True 0
+end

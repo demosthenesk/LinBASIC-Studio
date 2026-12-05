@@ -5,21 +5,52 @@
 # (VBRT_MCI_SINK); the serial ports COM1 and COM2 are a pair of pseudo terminals made by socat; the Inet
 # tests (f_inet*) talk to inet_server.py (HTTP 47120, FTP 47121) on this computer; the MAPI tests (f_mapi*) have
 # LinBASIC's provider of Simple MAPI with a store of their own (work/.mapi/<name>: LBMAPI_DIR), f_mapi1 none at all
-# (LBMAPI_NONE: VB6 without a mail program).
+# (LBMAPI_NONE: VB6 without a mail program). w_* tests (a program's own window classes): Linux (winapi_wnd.inc), win32, win64 (winui.c).
 # Copyright (C) 2026 Demosthenes Koptsis. GPL-3.0-or-later.
 #   python3 tests/dev/run_tests.py [names...]
 import glob, os, shutil, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'compiler'))
+sys.path.insert(0, os.path.join(HERE, '..'))
+from progrun import run_prog, WINE_D3D   # noqa: E402  (tests/progrun.py: a program that does not end, with its Wine)
 from lbvc.driver import compile_project, build_exe, find_runtime   # noqa: E402
 
 
 # in Wine (LBVC_TARGET win32/win64) these differ from VB6 because of Wine, not of LinBASIC: reported as KNOWN
+# tests of what only a 32-bit program of Windows can do (machine code of the program calling into ours): not on Linux
+WIN32_ONLY = {
+    'w_vt6': "the vtable of VB6 at ObjPtr (cgen vt6_code): real procedures that machine code calls",
+}   # (w_ssc runs on Linux too, Phase 20.19.3: dll.c does the thunk of Paul Caton / LaVolpe itself)
+# 64-bit Windows: the Types of 32-bit Windows a program has (VB6's) given to 64-bit DLLs (winui.c lbw_x64 converts
+# the ones of user32's windows and messages, the winmm mixer, GetObject of gdi32, ICONINFO, GDI+'s ImageCodecInfo;
+# the windows of comctl32's classes are the runtime's on win64, winapi_ctl.inc: w_sysctl)
+WIN64_SKIP = {
+}
+WIN64_KNOWN = {
+}
 WINE_KNOWN = {
     'd_mci': "Wine's MCI (winmm) is not the one of Windows: error numbers and texts, the sequencer, the AVI window",
     'd_mci2': "Wine's MCI (winmm): error texts and numbers, the notify codes",
     'f_mci': "Wine's MCI (winmm): error texts and numbers, the notify codes, the device of a sound file",
     'f_comm': "Wine: COM1/COM2 are the serial ports of the Wine prefix, not the socat pair of the test",
+    # (Phase 20.13 d: what Windows' own DLLs do, which the program calls as they are: Wine's differ)
+    'd_mixer': "Wine's winmm: mixerGetLineControls wants cbmxctrl = 148 exactly (the program's MIXERCONTROL is 152, "
+               "Windows takes it), mixerClose of a closed mixer gives 0 (Windows 5)",
+    'f_inetapi': "Wine's WinINet: HttpQueryInfo with HTTP_QUERY_FLAG_NUMBER sets the length to 4 (Windows leaves it), "
+                 "the order of the request headers, FtpGetCurrentDirectory counts the NUL, a bad FTP password 12015 "
+                 "(Windows 12014)",
+    'f_xmlhttp': "Wine's msxml3 (XMLHTTP of Windows on Windows): no texts of its errors, the state before open / send, "
+                 "the header of a name sent twice, responseBody of no body, the charset of responseText",
+    'f_xmlhttp2': "Wine's msxml3: responseText of an XML reply without a charset is empty",
+    'w_gdip': "Wine's gdiplus: the size of its encoder list is only the 76-byte ImageCodecInfos (Windows adds the "
+              "strings and signatures after them), GdipLoadImageFromFile of a missing file gives 1 GenericError "
+              "(Windows 3 OutOfMemory)",
+    'w_sysctl': "Wine's edit control: no EN_UPDATE / EN_CHANGE when CreateWindowEx gives it its text (Windows sends them)",
+    'w_ssc': "Wine's IsBadCodePtr returns with flags the thunk of Paul Caton / LaVolpe does not expect (it tests ZF after "
+             "the call, as Windows' leaves it): the thunk takes the callback for a bad one and passes every message on "
+             "(the same exe on Windows 7: as VB6, DEV-20/w_ssc_lb)",
+    'w_winmsg': "Wine's user32: CreateWindowEx of an unknown class sets 1411 (Windows 1407), a window whose WM_CREATE "
+                "gives -1 gets no WM_DESTROY (only WM_NCDESTROY)",
 }
 
 
@@ -130,7 +161,13 @@ def main():
     rt = find_runtime()
     passed = failed = pending = known = 0
     target = os.environ.get('LBVC_TARGET', 'linux')
-    trusted = wine_trust(True) if target != 'linux' and any(n.startswith('f_inet') for n in names) else []
+    for n in [n for n in names if n in WIN64_SKIP and target == 'win64']:
+        print(f"skip {n} ({target}): {WIN64_SKIP[n]}")
+    names = [n for n in names if not (n in WIN64_SKIP and target == 'win64')]
+    for n in [n for n in names if n in WIN32_ONLY and target != 'win32']:
+        print(f"skip {n} ({target}): {WIN32_ONLY[n]}")
+    names = [n for n in names if not (n in WIN32_ONLY and target != 'win32')]
+    trusted = wine_trust(True) if target != 'linux' and any(n.startswith(('f_inet', 'f_xmlhttp')) for n in names) else []
     try:
         passed, failed, pending, known = run_all(names, rt, target)
     finally:
@@ -200,7 +237,7 @@ def run_all(names, rt, target):
         env.update(ports)
         if n.startswith('f_mapi'):
             env.update(mapi_store(n, target))
-        if n.startswith('f_inet'):
+        if n.startswith(('f_inet', 'f_xmlhttp')):
             sp = inet_server(work)
             ca = os.path.join(HERE, 'work', '.tls', 'ca.pem')    # HTTPS: the certificates the tests trust
             env['VBRT_CA_FILE'] = ca if target == 'linux' else 'Z:' + ca.replace('/', '\\')
@@ -209,12 +246,15 @@ def run_all(names, rt, target):
             cmd = ['xvfb-run', '-a', '-s', '-screen 0 1024x768x24', 'wine', exe]
             env.pop('QT_QPA_PLATFORM', None)
             env.setdefault('WINEDEBUG', '-all')
+            # Wine's own Direct3D for Qt's windows (tests/progrun.py WINE_D3D: the "*" form, which undoes the
+            # "*d3d9" = native of a DXVK in the prefix - the old 'd3d11,dxgi=b' did not, and DXVK went on running)
+            env.setdefault('WINEDLLOVERRIDES', WINE_D3D)
         try:
-            r = subprocess.run(cmd, cwd=work, capture_output=True, text=True, timeout=180, env=env)
-        except subprocess.TimeoutExpired:              # a program that does not end: a failure, the others go on
-            print(f"FAIL {n}: it did not end in 180 seconds")
-            failed += 1
-            continue
+            r = run_prog(cmd, 180, cwd=work, capture_output=True, text=True, env=env)
+            if r.timed_out:                            # a program that does not end: a failure, the others go on
+                print(f"FAIL {n}: it did not end in 180 seconds")
+                failed += 1
+                continue
         finally:
             if sp:
                 sp.kill()
@@ -222,6 +262,12 @@ def run_all(names, rt, target):
         got = open(out, 'rb').read() if os.path.exists(out) else b''
         if r.returncode != 0:
             got += f"[exit {r.returncode}] {r.stderr}".encode()
+            # Wine through xvfb-run: the program's stderr (Wine's report of a crash, VBRT_TRACE) is in its stdout
+            tail = [l for l in (r.stdout or '').splitlines() if l.strip() and 'fixme:' not in l][-15:]
+            if target != 'linux' and tail:
+                print(f"---- {n}: exit {r.returncode} (0x{r.returncode & 0xFF:02X}); the end of its output:")
+                for l in tail:
+                    print(f"     | {l}")
         exp_path = os.path.join(src, 'expected', n + '.txt')
         if not os.path.exists(exp_path):
             print(f"---- {n}: no VB6 output yet; lbvc wrote work/{n}/expected/{n}.txt")
@@ -231,6 +277,10 @@ def run_all(names, rt, target):
         if got == exp:
             print(f"ok   {n}")
             passed += 1
+            continue
+        if target == 'win64' and n in WIN64_KNOWN:
+            known += 1
+            print(f"KNOWN {n} ({target}): {WIN64_KNOWN[n]}")
             continue
         if target != 'linux' and n in WINE_KNOWN:
             known += 1

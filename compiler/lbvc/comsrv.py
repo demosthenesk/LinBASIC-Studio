@@ -1,0 +1,608 @@
+"""comsrv.py - LinBASIC Studio: the COM server of an ActiveX project (Phase 21, Windows only).
+
+From the public classes of a compiled project (cgen.Compiler) it makes:
+  - the description of its type library, as VB6 writes it (tlbwrite.TypeLibDesc): for each public class a dual
+    dispinterface _Class, a dispinterface __Class for its events and a coclass; the public Enums (of the classes and
+    of the standard modules) and the public Types of the classes;
+  - the members of each _Class in the order of its vtable, with the procedures that implement them, for the vtables
+    of the runtime (cgen.own_vtables, com.c vb_comvt_call);
+  - the GUIDs: new ones, or those of the compatible component (Project / Binary Compatibility, 21.3).
+
+The DISPIDs follow VB6 (oracle VB-TESTS/DEV-21/axdll): a public variable 0x40030000 + its index among the variables of
+the module; a property 0x68030000 + n, n counting the properties; a method 0x60030000 + (number of properties) + k;
+a member with VB_UserMemId keeps it (0: the default member, -4: NewEnum) and is not counted. An event: 1, 2 ...
+Copyright (C) 2026 Demosthenes Koptsis. GPL-3.0-or-later WITH the LinBASIC Studio Runtime Library Exception."""
+import os
+from . import tlbwrite as tw
+from .tlbwrite import Func, Param, TypeLibDesc, new_guid
+
+SIMPLE = {'Integer': 'i2', 'Long': 'i4', 'Single': 'r4', 'Double': 'r8', 'Currency': 'cy', 'Date': 'date',
+          'String': 'bstr', 'Boolean': 'bool', 'Variant': 'variant', 'Byte': 'ui1', 'LongLong': 'i8',
+          'Object': 'dispatch'}
+LETTER = {'i2': 'i', 'i4': 'l', 'r4': 'f', 'r8': 'd', 'cy': 'c', 'date': 't', 'bstr': 's', 'bool': 'b', 'variant': 'v',
+          'ui1': 'y', 'dispatch': 'o', 'unknown': 'o', 'i8': 'l'}
+
+IN, OUT, OPT, HASDEF = tw.PARAMFLAG_FIN, tw.PARAMFLAG_FOUT, tw.PARAMFLAG_FOPT, tw.PARAMFLAG_FHASDEFAULT
+COMPAT_NONE, COMPAT_PROJECT, COMPAT_BINARY = 0, 1, 2
+
+
+class Slot:
+    """a function of the vtable of _Class: name, memid, invkind; target ('proc', Sym) or ('field', Sym, 'get'|'let'|'set');
+    kinds: the letters of its parameters for com.c (upper case: by reference; p: a ParamArray); ret: the letter of its
+    [out, retval] or None; udts: the record keys of 'r' parameters (and of the value, last)"""
+
+    def __init__(self, name, memid, invkind, target, func, kinds, ret, udts):
+        self.name, self.memid, self.invkind, self.target, self.func = name, memid, invkind, target, func
+        self.kinds, self.ret, self.udts = kinds, ret, udts
+        self.vtindex = None                     # its place in the vtable after IDispatch's (None: its index)
+
+
+class ClassModel:
+    def __init__(self, key, ci, ast):
+        self.key, self.ci, self.ast, self.name = key, ci, ast, ci.name
+        self.slots, self.events = [], []
+        self.iid = self.clsid = self.evt_iid = None
+        self.helpstring = ''
+
+
+class ServerModel:
+    """the server of a project: .lib (TypeLibDesc), .classes ([ClassModel] of the public classes, in project order),
+    .lib_guid, .version"""
+
+    def __init__(self):
+        self.lib = None
+        self.classes = []
+
+
+# ---------------------------------------------------------------- GUIDs (21.3)
+def compat_guids(pr, mode=None):
+    """(mode, (library GUID, version) or None, {type name (lower): GUID}, the compatible type library or None) from
+    the compatible component of the .vbp (CompatibleEXE32). What VB6 keeps (oracle DEV-21/compat, compatp):
+    Project Compatibility the library's GUID (its version major + 1) and the CLSIDs; Binary Compatibility all of them
+    (build() checks the interfaces). Without a compatible component: new GUIDs, as No Compatibility."""
+    mode = int(pr.get('CompatibleMode', '0') or 0) if mode is None else mode
+    exe = (pr.get('CompatibleEXE32') or '').strip('"')
+    if mode == COMPAT_NONE or not exe:
+        return mode, None, {}, None
+    from .project.fsutil import ci_path
+    p = ci_path(pr.resolve(exe.replace('\\', '/')) if hasattr(pr, 'resolve') else exe)
+    real = os.environ.get('LBVC_PROJECT_VBP')     # a Make of the IDE compiles a copy: the project's own folder
+    if not os.path.isfile(p) and real and not os.path.isabs(exe.replace('\\', '/')):
+        p = ci_path(os.path.join(os.path.dirname(os.path.abspath(real)), exe.replace('\\', '/')))
+    if not os.path.isfile(p):
+        return mode, None, {}, None
+    from . import typelib
+    try:
+        data = open(p, 'rb').read()
+        if data[:2] == b'MZ':
+            data = typelib.extract_typelib_resource(data, 1)
+        lib = typelib.TypeLib(data)
+    except Exception:                           # noqa: BLE001 - not a component with a type library: new GUIDs
+        return mode, None, {}, None
+    if mode == COMPAT_BINARY:
+        guids = {t.name.lower(): t.guid for t in lib.types}
+    else:                                       # Project Compatibility: the classes keep their CLSIDs
+        guids = {t.name.lower(): t.guid for t in lib.types if t.kind == 'coclass'}
+    return mode, (lib.guid, tuple(lib.version)), guids, lib
+
+
+def _sig(m):
+    """what Binary Compatibility compares of a member of an interface (the reader's Member)"""
+    return (m.invkind, tuple((str(p.type), p.flags & 0x3B) for p in (m.params or [])), m.nopt)
+
+
+from .lexer import VBError
+
+
+class CompatError(VBError):
+    """Binary Compatibility broken (VB6 asks whether to break it)"""
+
+
+def _binary_merge(cm, new_ti, old_ti):
+    """the members of the class in the order of the compatible _Class (their DISPIDs too), new ones after them;
+    'same', 'added', or CompatError when a member of the compatible interface is gone or changed"""
+    new_by = {(m.name.lower(), m.invkind): m for m in new_ti.members}
+    slots_by = {(s.name.lower(), s.invkind): s for s in cm.slots}
+    order = []
+    for om in old_ti.members:
+        key = (om.name.lower(), om.invkind)
+        nm = new_by.get(key)
+        if nm is None:
+            raise CompatError(f"'{om.name}' of the class {cm.name} was removed or changed")
+        if _sig(nm) != _sig(om):
+            raise CompatError(f"the declaration of '{om.name}' of the class {cm.name} was changed")
+        s = slots_by[key]
+        s.memid = s.func.memid = om.memid
+        if om.vtoffset is not None and om.vtoffset >= 0:
+            s.vtindex = s.func.vtindex = om.vtoffset // (8 if new_ti.lib.syskind == 3 else 4) - 7
+        order.append(s)
+    added = [s for s in cm.slots if s not in order]
+    if not added:
+        cm.slots = order
+        return 'same'
+    # a new member keeps its new DISPID unless an old member has that number; then the next number after the old
+    # members' (oracle: Triple keeps 0x6003000E; Version, whose 0x68030000 is Mode's, gets 0x6803000B, the old ones
+    # ending at 0x6003000A)
+    old_used = {s.memid & 0xFFFF for s in order if s.memid > 0}
+    used = old_used | {s.memid & 0xFFFF for s in added if s.memid > 0}
+    top = max(old_used) if old_used else 0
+    done = set()
+    for s in added:
+        if s.memid <= 0 or (s.name.lower(), s.memid) in done or (s.memid & 0xFFFF) not in old_used:
+            continue
+        same = [x for x in added if x.name.lower() == s.name.lower() and x.memid == s.memid]
+        top += 1
+        while top in used:
+            top += 1
+        used.add(top)
+        for x in same:
+            x.memid = x.func.memid = (x.memid & ~0xFFFF) | top
+            done.add((x.name.lower(), x.memid))
+    top_vt = max([x.vtindex for x in order if x.vtindex is not None] + [-1])
+    for x in added:
+        top_vt += 1
+        x.vtindex = x.func.vtindex = top_vt
+    cm.slots = order + added
+    return 'added'
+
+
+# ---------------------------------------------------------------- types
+class _Types:
+    def __init__(self, comp, model):
+        self.c, self.m = comp, model
+
+    def of(self, t, tnode, mk, byref=False, array=False, ret=False):
+        """(type of the type library, letter for com.c, record key or None) of a VB type of the compiler (t) and its
+        declaration (tnode: the As of the source, for the Enum types the compiler makes Longs)"""
+        base, letter, ud = self.base(t[2:] if t and t.startswith('A:') else t, tnode, mk)
+        if array or (t and t.startswith('A:')):
+            ty = ('array', base)
+            return (ty if ret else ('ptr', ty)), ('a' if ret else 'A'), None
+        if byref:
+            return ('ptr', base), letter.upper(), ud
+        return base, letter, ud
+
+    def base(self, t, tnode, mk):
+        name = (getattr(tnode, 'name', '') or '').lower()
+        if name.startswith(self.c.project_name.lower() + '.'):
+            name = name[len(self.c.project_name) + 1:]
+        short = name[7:] if name.startswith('stdole.') else name
+        if short.startswith('ole_') and tw.stdole_type(short) and t in SIMPLE:   # As OLE_COLOR: stdole2's alias
+            return ('import', tw.stdole_type(short) and short.upper()), LETTER[SIMPLE[t]], None
+        if short in ('stdfont', 'font', 'stdpicture', 'picture', 'ipicturedisp', 'ifontdisp'):
+            return ('ptr', ('import', 'Font' if 'font' in short else 'Picture')), 'o', None
+        if t == 'Long' and name and name not in ('long',):
+            e = self.enum(name, mk)
+            if e:
+                return ('user', e), 'l', None
+        if t in SIMPLE:
+            if t == 'Object' and name in ('iunknown', 'stdole.iunknown'):
+                return ('ptr', ('import', 'IUnknown')), 'o', None
+            return SIMPLE[t], LETTER[SIMPLE[t]], None
+        if t and t.startswith('O:'):
+            k = t[2:]
+            ci = self.c.classes.get(k)
+            if ci is not None and ci.exposed and not ci.is_form:
+                return ('ptr', ('user', '_' + ci.name)), 'o', None
+            return 'dispatch', 'o', None
+        if t and t.startswith('U:'):
+            it = self.c.udts.get(t[2:])
+            if it is not None and getattr(it, 'public_obj', False):
+                return ('user', it.name), 'r', t[2:]
+            return 'variant', 'v', None
+        return 'variant', 'v', None
+
+    def enum(self, low, mk):
+        """the name of a public Enum of the project As low names, or None"""
+        if '.' in low:
+            low = low.split('.')[-1]
+        for e in self.m.enums:
+            if e[0].lower() == low:
+                return e[0]
+        return None
+
+
+# ---------------------------------------------------------------- the model
+def _member_attrs(ast):
+    """{member (lower): {attribute (lower): value}} of a module's Attribute lines"""
+    out = {}
+    for target, attr, val in getattr(ast, 'attrs', []):
+        if target:
+            out.setdefault(target.lower(), {})[attr.lower()] = val
+    return out
+
+
+def _field_nodes(ast):
+    out = {}
+    for it in ast.items:
+        if it.kind == 'dim':
+            for v in it.vars:
+                out[v.name.lower()] = v
+    return out
+
+
+def _default_value(p, ty):
+    """the defaultvalue of an Optional parameter, as VB6 writes it: the declared one, else the empty value of a typed
+    parameter (a Variant has none: it may be missing)"""
+    if p.default is not None:
+        v = p.default[0]
+        return v
+    if ty == 'variant' or (isinstance(ty, tuple)):
+        return None
+    if ty == 'bstr':
+        return ''
+    if ty == 'bool':
+        return False
+    if ty in ('r4', 'r8', 'date'):
+        return 0.0
+    return 0
+
+
+def _params(types, sym, mk, drop_last_name=False):
+    """the Params of a procedure, its kinds and record keys"""
+    out, kinds, uds = [], '', []
+    nodes = list(getattr(sym.node, 'params', []) or [])
+    n = len(sym.params)
+    for i, p in enumerate(sym.params):
+        tnode = nodes[i].type if i < len(nodes) else None
+        if getattr(p, 'paramarray', False):
+            ty = ('ptr', ('array', 'variant'))
+            out.append(Param(p.name, ty, IN | OUT))
+            kinds += 'P'
+            continue
+        byref = not p.byval and not p.array
+        ty, letter, ud = types.of(p.t, tnode, mk, byref=byref, array=p.array)
+        flags = IN | (OUT if (byref or p.array) else 0)
+        default = None
+        if p.optional:
+            flags |= OPT
+            dv = _default_value(p, ty)
+            if dv is not None:
+                flags |= HASDEF
+                default = dv
+        name = None if (drop_last_name and i == n - 1) else p.name
+        out.append(Param(name, ty, flags, default))
+        kinds += letter
+        if letter.lower() == 'r':
+            uds.append(ud)
+    nopt = -1 if kinds.endswith('P') else sum(1 for q in out if q.flags & OPT and not q.flags & HASDEF)
+    return out, kinds, uds, nopt
+
+
+def build(comp, pr=None, syskind=1, compat=None):
+    """the ServerModel of a compiled project (comp: cgen.Compiler after compile()); pr: its vbp.Project;
+    syskind 1 win32, 3 win64; compat: (mode, (lib guid, version) or None, {type name: guid}) - compat_guids"""
+    m = ServerModel()
+    asts = {mn.lower(): a for mn, a in comp.modules}
+    mode, libinfo, guids, old = (tuple(compat) + (None,))[:4] if compat is not None else \
+        (compat_guids(pr) if pr is not None else (0, None, {}, None))
+    made = {}
+
+    def guid(name):                             # (the same new GUID for a name in both passes of Binary)
+        low = name.lower()
+        if low not in made:
+            made[low] = guids.get(low) or new_guid()
+        return made[low]
+
+    desc = (pr.get('Description', '') if pr is not None else '') or ''
+    lib_guid = libinfo[0] if libinfo else new_guid()
+    version = libinfo[1] if libinfo else (1, 0)
+    m.lib_guid, m.version = lib_guid, version
+    # the public Enums: of the public classes and of the standard modules
+    m.enums = []                                # [(name, [(member, value)], helpstring)]
+    for mn, ast in comp.modules:
+        mk = mn.lower()
+        ci = comp.classes.get(mk)
+        if ci is not None and (not ci.exposed or (ci.is_form and not ci.is_uctl and not getattr(ci, 'is_ppg', False))):
+            continue
+        hs = (getattr(ast, 'vb_attrs_raw', {}) or {}).get('vb_description', '') if ci is not None else ''
+        for it in ast.items:
+            if it.kind == 'enum' and it.scope in ('public', 'global'):
+                vals = []
+                for mem in it.members:
+                    s = comp.mscopes.get(mk, {}).get(mem.name.lower())
+                    vals.append((mem.name, int(getattr(s, 'value', 0) or 0)))
+                m.enums.append((it.name, vals, hs))
+    types = _Types(comp, m)
+    for mn, ast in comp.modules:
+        mk = mn.lower()
+        ci = comp.classes.get(mk)
+        if ci is None or not ci.exposed or (ci.is_form and not ci.is_uctl and not getattr(ci, 'is_ppg', False)):
+            continue
+        cm = ClassModel(mk, ci, ast)
+        cm.helpstring = (getattr(ast, 'vb_attrs_raw', {}) or {}).get('vb_description', '')
+        cm.iid, cm.clsid = guid('_' + ci.name), guid(ci.name)
+        # (a user control: its events interface even without events, as VB6's: oracle DEV-21/axocx2 __UCPage)
+        cm.evt_iid = guid('__' + ci.name) if ci.events or ci.is_uctl else None
+        _class_slots(comp, types, cm, ast)
+        m.classes.append(cm)
+    m.by_key = {cm.key: cm for cm in m.classes}
+    for cm in m.classes:
+        cm.old_iids, cm.old_evt_iids, cm.version = [], [], (1, 0)
+    m.aliases = []                              # [(name, guid, of)]: the earlier interfaces kept (Binary)
+    if mode == COMPAT_PROJECT and old is not None:
+        m.version = version = (old.version[0] + 1, 0)          # (oracle compatp: 1.0 -> 2.0)
+    elif mode == COMPAT_BINARY and old is not None:
+        # the interfaces against those of the compatible component (oracle DEV-21/compat): a class whose interface
+        # has new members gets a new IID, the old one stays (an alias Class___vN of the type library, and QueryInterface
+        # takes it), the versions of its types and of the library go up by 0.1; a member removed or changed breaks the
+        # compatibility (VB6 asks; here an error, or with LBVC_BREAK_COMPAT=1 as Project Compatibility)
+        from . import typelib as _tl
+        prov = _tl.TypeLib(tw.write_typelib(_make_lib(comp, m, types, asts, guid, version, desc, syskind)))
+        changed = False
+        try:
+            for cm in m.classes:
+                oti = old.by_name.get('_' + cm.name.lower())
+                nti = prov.by_name.get('_' + cm.name.lower())
+                if oti is None:                 # a new public class: the library changes
+                    changed = True
+                    continue
+                if nti is None or oti.kind != 'dispatch':
+                    continue
+                r = _binary_merge(cm, nti, oti)
+                ov = tuple(old.by_name[cm.name.lower()].version) if cm.name.lower() in old.by_name else (1, 0)
+                cm.version = ov
+                if r == 'added':
+                    changed = True
+                    cm.old_iids.append(cm.iid)
+                    cm.iid = new_guid()
+                    if cm.evt_iid:
+                        cm.old_evt_iids.append(cm.evt_iid)
+                        cm.evt_iid = new_guid()
+                    cm.version = (ov[0], ov[1] + 1)
+                    n = sum(1 for t in old.types if t.kind == 'alias' and t.name.lower().startswith(cm.name.lower() + '___v'))
+                    m.aliases.append((f"{cm.name}___v{n}", cm.old_iids[-1], '_' + cm.name))
+        except CompatError as e:
+            if os.environ.get('LBVC_BREAK_COMPAT') != '1':
+                raise CompatError(f"{e.msg}: this breaks the binary compatibility with the existing component "
+                                  f"(CompatibleEXE32); keep the declaration, or make it with LBVC_BREAK_COMPAT=1 "
+                                  f"(new interfaces, version {old.version[0] + 1}.0) or without Binary Compatibility",
+                                  0, 0, getattr(pr, 'path', None))
+            for cm in m.classes:                # broken: new interfaces, as Project Compatibility
+                cm.iid = new_guid()
+                cm.evt_iid = new_guid() if cm.evt_iid else None
+                cm.old_iids, cm.old_evt_iids = [], []
+            guids.clear()
+            guids.update({t.name.lower(): t.guid for t in old.types if t.kind == 'coclass'})
+            m.version = version = (old.version[0] + 1, 0)
+            changed = False
+        for t in old.types:                     # the aliases of earlier builds stay, and QueryInterface takes them
+            if t.kind == 'alias' and version[0] == old.version[0]:
+                m.aliases.insert(0, (t.name, t.guid, t.alias if isinstance(t.alias, str) else '_' + t.name.split('___')[0]))
+                cm0 = next((c for c in m.classes if t.name.lower().startswith(c.name.lower() + '___')), None)
+                if cm0 is not None and t.guid not in cm0.old_iids:
+                    cm0.old_iids.insert(0, t.guid)
+        if changed:
+            m.version = version = (old.version[0], old.version[1] + 1)
+    m.lib = _make_lib(comp, m, types, asts, guid, version, desc, syskind)
+    m.lib_guid = m.lib.guid
+    return m
+
+
+def _make_lib(comp, m, types, asts, guid, version, desc, syskind):
+    """the type library: _Class and Class of each public class, its earlier interfaces (aliases), the event
+    interfaces, the Enums, the Types (the order of VB6)"""
+    lib = TypeLibDesc(comp.project_name, m.lib_guid, version, desc.strip('"'), syskind=syskind,
+                      flags=2 if getattr(comp, 'ptype', '') == 'control' else 0)   # (LIBFLAG_FCONTROL of an .ocx)
+    for cm in m.classes:
+        ci = cm.ci
+        ver = getattr(cm, 'version', (1, 0))
+        lib.dispatch('_' + ci.name, cm.iid, [s.func for s in cm.slots], helpstring=cm.helpstring, version=ver)
+        impls = [('_' + ci.name, tw.IMPLTYPEFLAG_FDEFAULT)]
+        for ik, _ in ci.implements:              # Implements of a public class of the project: its interface too
+            ic = comp.classes.get(ik)
+            if ic is not None and ic.exposed:
+                impls.append(('_' + ic.name, 0))
+        if ci.events or ci.is_uctl:
+            impls.append(('__' + ci.name, tw.IMPLTYPEFLAG_FDEFAULT | tw.IMPLTYPEFLAG_FSOURCE))
+        if ci.is_uctl:                           # (oracle DEV-21/axocx: FCONTROL alone)
+            flags = tw.TYPEFLAG_FCONTROL
+        elif getattr(ci, 'is_ppg', False):       # a property page: no flags (oracle DEV-21/axocx2)
+            flags = 0
+        elif ci.global_ns:
+            flags = tw.TYPEFLAG_FAPPOBJECT | tw.TYPEFLAG_FCANCREATE | tw.TYPEFLAG_FPREDECLID
+        elif ci.creatable:
+            flags = tw.TYPEFLAG_FCANCREATE
+        else:
+            flags = 0
+        lib.coclass(ci.name, cm.clsid, impls, flags=flags, helpstring=cm.helpstring, version=ver)
+        for an, ag, of in getattr(m, 'aliases', []):
+            if of.lower() == '_' + ci.name.lower():
+                lib.alias(an, ag, of)
+    for cm in m.classes:
+        if cm.events or cm.ci.is_uctl:
+            lib.dispatch('__' + cm.ci.name, cm.evt_iid, cm.events, dual=False, helpstring=cm.helpstring,
+                         version=getattr(cm, 'version', (1, 0)))
+    for name, vals, hs in m.enums:
+        lib.enum(name, guid(name), vals, helpstring=hs)
+    for key in comp.udt_order:
+        it = comp.udts[key]
+        if not getattr(it, 'public_obj', False) or getattr(it, 'imported', False) or getattr(it, 'tlb_rec', False):
+            continue
+        ci = comp.classes.get(it.mk)
+        if ci is None or not ci.exposed:
+            continue
+        hs = (getattr(asts.get(it.mk), 'vb_attrs_raw', {}) or {}).get('vb_description', '')
+        fields = [(f.name, types.of(f.t, f.type, it.mk, array=f.dims is not None, ret=True)[0]) for f in it.fields]
+        lib.record(it.name, guid(it.name), fields, helpstring=hs)
+    return lib
+
+
+def _class_slots(comp, types, cm, ast):
+    ci, mk = cm.ci, cm.key
+    attrs = _member_attrs(ast)
+    fnodes = _field_nodes(ast)
+    field_index = {f.name.lower(): i for i, f in enumerate(ci.fields)}
+
+    def user_memid(low):
+        v = attrs.get(low, {}).get('vb_usermemid')
+        return int(v) if isinstance(v, (int, float)) else None
+
+    def extras(low):
+        a = attrs.get(low, {})
+        hs = a.get('vb_description') or ''
+        ff = 0
+        mf = a.get('vb_memberflags')
+        if isinstance(mf, str):
+            try:
+                ff = int(mf, 16)
+            except ValueError:
+                ff = 0
+        return (hs if isinstance(hs, str) else ''), ff
+
+    def friend(sym):
+        return getattr(getattr(sym, 'node', None), 'scope', '') == 'friend'
+
+    # numbering (oracle DEV-21/order): every property of the class, Private and Friend ones too, from the last in the
+    # source (0) to the first; then every procedure, Private and Friend ones (Class_Initialize) too, in the order of the
+    # source, after them; members with VB_UserMemId apart
+    # Public x As T of a class another one Implements: cgen.interface_vars made it a property kept in lbIf_x; in the
+    # type library it stays the variable (oracle DEV-21/impl: IAnimal's Name, 0x40030000, first)
+    synth = {low for low, s in ci.members.items() if s.kind == 'prop' and f"lbif_{low}" in field_index}
+    props = [low for low, s in ci.members.items() if s.kind == 'prop' and user_memid(low) is None and low not in synth]
+    procs = [low for low, s in ci.members.items() if s.kind == 'proc' and not getattr(s, 'dll', False)
+             and user_memid(low) is None]
+    nprops = len(props)
+    prop_index = {low: nprops - 1 - i for i, low in enumerate(props)}
+    proc_index = {low: nprops + i for i, low in enumerate(procs)}
+    # the procedures that implement a member of an interface (Implements): a place each in the vtable, not in the
+    # type library (oracle DEV-21/impl: CDog's Fetch at 40, after IAnimal_Name, IAnimal_Speak, IAnimal_Legs)
+    impl_members = set()
+    for ik, _ in ci.implements:
+        ic = comp.classes.get(ik)
+        if ic is not None:
+            impl_members |= {f"{ic.name.lower()}_{n}" for n in ic.members}
+    for iface, _ in ci.com_impls:
+        impl_members |= {f"{iface['name'].lower()}_{m['name'].lower()}" for m in iface['members']}
+    vti = 482 if ci.is_uctl else 445 if getattr(ci, 'is_ppg', False) else 0   # (VB6's own vtable first: a user control's members at 0x7A4, a page's at 0x710)
+    for low, s in ci.members.items():
+        hs, ff = extras(low)
+        um = user_memid(low)
+        if low in impl_members and s.kind in ('proc', 'prop'):
+            vti += 1
+            continue
+        first = len(cm.slots)
+        if s.kind == 'prop' and low in synth:
+            continue
+        if s.kind == 'var' and low.startswith('lbif_') and low[5:] in synth:
+            ps = ci.members[low[5:]]
+            name = ps.name
+            memid = 0x40030000 + field_index[low]
+            g = ps.get
+            ty, letter, ud = types.of(g.rt, getattr(g.node, 'rtype', None), mk)
+            hs, ff = extras(low[5:])
+            cm.slots.append(Slot(name, memid, 'get', ('proc', g), Func(name, memid, 'get', [], ty, hs, ff,
+                                                                         retval_name=name), '', letter, []))
+            for sl in ('let', 'set'):
+                p = getattr(ps, sl)
+                if p is not None:
+                    cm.slots.append(Slot(name, memid, sl, ('proc', p), Func(name, memid, sl, [Param(None, ty)], None,
+                                                                              hs, ff), letter, None, []))
+        elif s.kind == 'var':
+            if not s.public:
+                continue
+            memid = um if um is not None else 0x40030000 + field_index[low]
+            tnode = getattr(fnodes.get(low), 'type', None)
+            ty, letter, ud = types.of(s.t, tnode, mk)
+            uds = [ud] if ud else []
+            cm.slots.append(Slot(s.name, memid, 'get', ('field', s, 'get'),
+                                 Func(s.name, memid, 'get', [], ty, hs, ff, retval_name=s.name), '', letter, uds))
+            put = 'set' if letter == 'o' else 'let'
+            cm.slots.append(Slot(s.name, memid, put, ('field', s, put),
+                                 Func(s.name, memid, put, [Param(None, ty)], None, hs, ff), letter, None, uds))
+            if s.t == 'Variant':
+                cm.slots.append(Slot(s.name, memid, 'set', ('field', s, 'set'),
+                                     Func(s.name, memid, 'set', [Param(None, ty)], None, hs, ff), letter, None, []))
+        elif s.kind == 'prop':
+            if not _prop_public(s):
+                continue
+            memid = um if um is not None else 0x68030000 + prop_index[low]
+            procs = [(sl, getattr(s, sl)) for sl in ('get', 'let', 'set') if getattr(s, sl) is not None]
+            procs.sort(key=lambda x: getattr(x[1].node, 'line', 0))
+            for sl, p in procs:
+                if not p.public or friend(p):
+                    continue
+                if sl == 'get':
+                    params, kinds, uds, nopt = _params(types, p, mk)
+                    rty, rl, rud = types.of(p.rt, getattr(p.node, 'rtype', None), mk, ret=True)
+                    if rud:
+                        uds = uds + [rud]
+                    f = Func(s.name, memid, 'get', params, rty, hs, ff, nopt)
+                    cm.slots.append(Slot(s.name, memid, 'get', ('proc', p), f, kinds, rl, uds))
+                else:
+                    params, kinds, uds, nopt = _params(types, p, mk, drop_last_name=True)
+                    f = Func(s.name, memid, sl, params, None, hs, ff, nopt)
+                    cm.slots.append(Slot(s.name, memid, sl, ('proc', p), f, kinds, None, uds))
+        elif s.kind == 'proc':
+            if not s.public or friend(s) or getattr(s, 'dll', False):
+                continue
+            memid = um if um is not None else 0x60030000 + proc_index[low]
+            params, kinds, uds, nopt = _params(types, s, mk)
+            rty = rl = None
+            if s.pkind == 'function':
+                rty, rl, rud = types.of(s.rt, getattr(s.node, 'rtype', None), mk, ret=True)
+                if rud:
+                    uds = uds + [rud]
+            f = Func(s.name, memid, 'func', params, rty, hs, ff, nopt)
+            cm.slots.append(Slot(s.name, memid, 'func', ('proc', s), f, kinds, rl, uds))
+        for x in cm.slots[first:]:
+            x.vtindex = x.func.vtindex = vti
+            vti += 1
+    # the events: a dispinterface of their own (DISPIDs 1, 2 ...)
+    for low, ev in ci.events.items():
+        params = []
+        for i, p in enumerate(ev.psyms):
+            tnode = ev.params[i].type if i < len(ev.params) else None
+            byref = not p.byval and not p.array
+            ty, _, _ = types.of(p.t, tnode, mk, byref=byref, array=p.array)
+            params.append(Param(p.name, ty, IN | (OUT if byref or p.array else 0)))
+        cm.events.append(Func(ev.name, ev.index + 1, 'func', params))
+
+
+def _prop_public(s):
+    return any(getattr(s, sl) is not None and getattr(s, sl).public and
+               getattr(getattr(s, sl), 'node', None) is not None and getattr(s, sl).node.scope != 'friend'
+               for sl in ('get', 'let', 'set'))
+
+
+def canon_names(lib):
+    """one spelling for each name of the library (its name table is shared, without case), the one VB6 keeps: of the
+    types and members first, then of the parameters, then of the fields and Enum members (oracle: the ParamArray
+    items() of Sum is "Items", as the Function Items after it; the fields A, B of CalcPair "a", "b" as the
+    parameters of Add)"""
+    spell = {}
+    for t in lib.types:
+        spell.setdefault(t.name.lower(), t.name)
+    for t in lib.types:
+        for f in t.funcs:
+            spell.setdefault(f.name.lower(), f.name)
+    for t in lib.types:
+        for f in t.funcs:
+            for p in f.params:
+                if p.name:
+                    spell.setdefault(p.name.lower(), p.name)
+            if f.retval_name:
+                spell.setdefault(f.retval_name.lower(), f.retval_name)
+    for t in lib.types:
+        for v in t.vars:
+            spell.setdefault(v.name.lower(), v.name)
+    for t in lib.types:
+        for f in t.funcs:
+            f.name = spell[f.name.lower()]
+            for p in f.params:
+                if p.name:
+                    p.name = spell[p.name.lower()]
+            if f.retval_name:
+                f.retval_name = spell[f.retval_name.lower()]
+        for v in t.vars:
+            if v.helpstring == v.name:          # (an Enum member's, a field's: its name)
+                v.helpstring = spell[v.name.lower()]
+            v.name = spell[v.name.lower()]
+
+
+def write_tlb(model, path):
+    canon_names(model.lib)
+    data = tw.write_typelib(model.lib)
+    with open(path, 'wb') as f:
+        f.write(data)
+    return data

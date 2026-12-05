@@ -1,0 +1,3 @@
+arial 0: 0, stream 0, back 0 Arial
+arial 161: 161, stream 161, back 161 Arial
+times 0: 0, stream 0, back 0 Times New Roman

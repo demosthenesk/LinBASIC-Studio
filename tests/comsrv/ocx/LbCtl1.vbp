@@ -1,0 +1,14 @@
+Type=Control
+Reference=*\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\Windows\System32\stdole2.tlb#OLE Automation
+UserControl=UCDemo.ctl
+Startup="(None)"
+Title="LbCtl1"
+ExeName32="LbCtl1.ocx"
+Name="LbCtl1"
+Description="LinBASIC Phase 21 ActiveX control oracle"
+CompatibleMode="0"
+MajorVer=1
+MinorVer=0
+RevisionVer=0
+CompilationType=0
+ThreadingModel=1

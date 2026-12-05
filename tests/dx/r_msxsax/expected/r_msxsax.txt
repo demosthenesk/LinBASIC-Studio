@@ -1,0 +1,201 @@
+reader IVBSAXXMLReader 0
+putProperty lexical-handler 0
+handlers H H 0
+== simple
+documentLocator IVBSAXLocator
+startDocument @0,0
+comment [ a comment ] @2,5
+startElement [] [root] [root] 2 @3,27
+    attr 0 [] [a] [a] [1] CDATA
+    attr 1 [] [b] [b] [x & y] CDATA
+startElement [] [item] [item] 0 @3,33
+characters [one ] @3,33
+characters [<] @3,38
+characters [ two] @3,41
+endElement [] [item] [item] @3,47
+startElement [] [e] [e] 0 @3,56
+endElement [] [e] [e] @3,56
+characters [text] @3,56
+startCDATA @3,69
+characters [cd<>&] @3,69
+endCDATA @3,69
+processingInstruction [pi] [some data] @3,82
+endElement [] [root] [root] @3,95
+endDocument @0,0
+-> 0
+== lines
+documentLocator IVBSAXLocator
+startDocument @0,0
+startElement [] [doc] [doc] 0 @1,6
+characters [\n] @1,6
+characters [  ] @1,8
+startElement [] [p] [p] 0 @2,6
+characters [line one\n] @2,6
+characters [line two] @2,16
+characters [\r] @3,11
+characters [\u03A9] @3,17
+characters [\u03A9] @3,23
+endElement [] [p] [p] @3,29
+characters [\n  ] @3,31
+startElement [] [q] [q] 0 @4,6
+characters [ spaced  out ] @4,6
+endElement [] [q] [q] @4,21
+characters [\n] @4,23
+endElement [] [doc] [doc] @5,3
+endDocument @0,0
+-> 0
+== namespaces
+documentLocator IVBSAXLocator
+startDocument @0,0
+startPrefixMapping [p] [urn:p] @1,39
+startPrefixMapping [] [urn:d] @1,39
+startElement [urn:p] [root] [p:root] 2 @1,39
+    attr 0 [] [] [xmlns:p] [urn:p] CDATA
+    attr 1 [] [] [xmlns] [urn:d] CDATA
+startElement [urn:d] [child] [child] 2 @1,64
+    attr 0 [urn:p] [at] [p:at] [v] CDATA
+    attr 1 [] [at2] [at2] [w] CDATA
+endElement [urn:d] [child] [child] @1,64
+startPrefixMapping [p] [urn:q] @1,86
+startElement [urn:q] [x] [p:x] 1 @1,86
+    attr 0 [] [] [xmlns:p] [urn:q] CDATA
+endElement [urn:q] [x] [p:x] @1,86
+endPrefixMapping [p] @1,86
+endElement [urn:p] [root] [p:root] @1,88
+endPrefixMapping [] @1,88
+endPrefixMapping [p] @1,88
+endDocument @0,0
+-> 0
+== entities
+documentLocator IVBSAXLocator
+startDocument @0,0
+startDTD [doc] [] []
+endDTD
+startElement [] [doc] [doc] 1 @1,74
+    attr 0 [] [a] [a] [entity text] CDATA
+startEntity [e]
+characters [entity text] @1,75
+endEntity [e]
+characters [ and ] @1,77
+characters [&] @1,83
+characters [>] @1,88
+characters ["] @1,92
+characters ['] @1,98
+endElement [] [doc] [doc] @1,105
+endDocument @0,0
+-> 0
+== error: end tag
+documentLocator IVBSAXLocator
+startDocument @0,0
+startElement [] [root] [root] 0 @1,7
+startElement [] [item] [item] 0 @1,13
+fatalError C00CE56D [End tag 'root' does not match the start tag 'item'.\r\n] @1,15
+-> -1072896659 C00CE56D [] msxml3.dll
+== error: second root
+documentLocator IVBSAXLocator
+startDocument @0,0
+startElement [] [a] [a] 0 @1,5
+endElement [] [a] [a] @1,5
+fatalError C00CE555 [Only one top level element is allowed in an XML document.\r\n] @1,6
+-> -1072896683 C00CE555 [Only one top level element is allowed in an XML document.\r\n] msxml3.dll
+== error: unknown entity
+documentLocator IVBSAXLocator
+startDocument @0,0
+startElement [] [a] [a] 0 @1,4
+fatalError C00CE002 [Reference to undefined entity 'nope'.\r\n] @1,5
+-> -1072898046 C00CE002 [] msxml3.dll
+== error: empty
+documentLocator IVBSAXLocator
+startDocument @0,0
+fatalError C00CE558 [XML document must have a top level element.\r\n] @0,0
+-> -1072896680 C00CE558 [XML document must have a top level element.\r\n] msxml3.dll
+== error: bad attribute
+documentLocator IVBSAXLocator
+startDocument @0,0
+fatalError C00CE502 [A string literal was expected, but no opening quote character was found.\r\n] @1,6
+-> -1072896766 C00CE502 [A string literal was expected, but no opening quote character was found.\r\n] msxml3.dll
+== handler error
+documentLocator IVBSAXLocator
+startDocument @0,0
+startElement [] [a] [a] 0 @1,4
+startElement [] [b] [b] 0 @1,7
+fatalError 800A1388 [System error: -2146823288.\r\n] @1,7
+-> 5000 1388 [System error: -2146823288.\r\n] msxml3.dll
+== handler changes a ByRef
+documentLocator IVBSAXLocator
+startDocument @0,0
+startElement [] [a] [a] 0 @1,4
+startElement [] [b] [b] 0 @1,8
+endElement [] [b] [b] @1,8
+endElement [] [a] [a] @1,10
+endDocument @0,0
+-> 0
+== a DOMDocument
+documentLocator IVBSAXLocator
+startDocument @0,0
+startElement [] [doc] [doc] 1 @1,17
+    attr 0 [] [from] [from] [dom] CDATA
+startElement [] [x] [x] 0 @1,20
+characters [1] @1,20
+endElement [] [x] [x] @1,23
+comment [c] @1,29
+endElement [] [doc] [doc] @1,35
+endDocument @0,0
+-> 0
+== bytes
+documentLocator IVBSAXLocator
+startDocument @0,0
+startElement [] [b] [b] 0 @1,4
+characters [bytes] @1,4
+endElement [] [b] [b] @1,11
+endDocument @0,0
+-> 0
+== a number
+-> -2147024809 80070057 [The parameter is incorrect.\r\n] msxml3.dll
+== parseURL
+documentLocator IVBSAXLocator
+startDocument @0,0
+startElement [] [file] [file] 1 @2,13
+    attr 0 [] [n] [n] [2] CDATA
+characters [\u0391] @2,13
+endElement [] [file] [file] @2,16
+endDocument @0,0
+-> 0
+== parseURL missing
+-> -2146697210 800C0006 [The system cannot locate the object specified.\r\n] msxml3.dll
+baseURL [] 0
+namespaces True 0
+namespace-prefixes True 0
+put namespace-prefixes 5 5 [Invalid procedure call or argument] r_msxsax
+== namespace-prefixes
+documentLocator IVBSAXLocator
+startDocument @0,0
+startPrefixMapping [p] [urn:p] @1,32
+startElement [urn:p] [root] [p:root] 2 @1,32
+    attr 0 [] [] [xmlns:p] [urn:p] CDATA
+    attr 1 [] [a] [a] [1] CDATA
+endElement [urn:p] [root] [p:root] @1,32
+endPrefixMapping [p] @1,32
+endDocument @0,0
+-> 0
+put namespaces False -2147467259 80004005 [Unspecified error\r\n] msxml3.dll
+== no namespaces
+documentLocator IVBSAXLocator
+startDocument @0,0
+startPrefixMapping [p] [urn:p] @1,34
+startElement [urn:p] [root] [p:root] 1 @1,34
+    attr 0 [urn:p] [a] [p:a] [1] CDATA
+endElement [urn:p] [root] [p:root] @1,34
+endPrefixMapping [p] @1,34
+endDocument @0,0
+-> 0
+== no handlers
+-> 0
+== no handlers, error
+-> -1072896685 C00CE553 [] msxml3.dll
+writer IMXWriter indent False omit False standalone False encoding [UTF-16] version [1.0] bom True 0
+writer output [<?xml version="1.0" encoding="UTF-16" standalone="no"?>\r\n<root a="1"><b>x &amp; y</b><c/>z&lt;</root>] 0
+indent, no declaration [<root>\r\n\t<b>x</b>\r\n\t<c>\r\n\t\t<d/>\r\n\t</c>text</root>] 0
+standalone, ISO-8859-1 [<?xml version="1.0" encoding="UTF-16" standalone="yes"?>\r\n<r>\u03A9</r>] 0
+by hand [<?xml version="1.0" encoding="UTF-16" standalone="no"?>\r\n<top k="v&lt;&amp;&gt;&quot;">a&lt;b &amp; c&gt;<?pi data?></top>] 0
+done

@@ -1,0 +1,4 @@
+Type=OleDll
+Class=CLib; CLib.cls
+Startup="(None)"
+Name="Lib3"

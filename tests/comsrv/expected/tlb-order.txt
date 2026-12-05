@@ -1,0 +1,14 @@
+lib LbOrder version=(1, 0) syskind=1 doc=''
+== _COrder kind=dispatch flags=0x11d0 version=(1, 0) doc='' impl=[('stdole2.tlb:{00020400-0000-0000-C000-000000000046}', 0)] alias=None
+   - Pub1 func get memid=0x40030001 vt=28 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [Pub1:Long:0xa:None]
+   - Pub1 func let memid=0x40030001 vt=32 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:Long:0x1:None]
+   - Mike func get memid=0x68030006 vt=36 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:Long:0xa:None]
+   - M1 func func memid=0x60030007 vt=40 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' 
+   - Alpha func get memid=0x68030004 vt=44 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:Long:0xa:None]
+   - Alpha func let memid=0x68030004 vt=48 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:Long:0x1:None]
+   - Zulu func get memid=0x68030003 vt=52 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:Long:0xa:None]
+   - M2 func func memid=0x6003000a vt=56 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:Long:0xa:None]
+   - Bravo func get memid=0x68030002 vt=60 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:Long:0xa:None]
+   - M3 func func memid=0x6003000b vt=64 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' 
+   - Charlie func get memid=0x68030000 vt=68 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:Long:0xa:None]
+== COrder kind=coclass flags=0x2 version=(1, 0) doc='' impl=[('_COrder', 1)] alias=None

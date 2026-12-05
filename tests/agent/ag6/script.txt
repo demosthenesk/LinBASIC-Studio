@@ -1,0 +1,92 @@
+# ag6: what the user does, the same in the Win7 VM (VB6) and in Xvfb (LinBASIC): the mouse, the keys (names of
+# tools/vm.sh: letters, enter, esc), and steps the program reads from step.txt. Merlin is at 400,300 (128 x 128),
+# Genie at 700,300; the screen 1920 x 906 (the work area of the VM).
+wait 4
+step play RestPose
+wait 2
+step state
+# the menu, a command chosen by its two letters (h: Hide first, then Say hello) and Enter
+rclick 465 370
+wait 1
+key h h enter
+wait 2
+# a command by its letter
+rclick 465 370
+wait 1
+key f
+wait 2
+rclick 465 370
+wait 1
+key q
+wait 2
+# the menu closed without a choice
+rclick 465 370
+wait 1
+key esc
+wait 1
+# Hide from the menu (cause 7), then shown again by the program
+rclick 465 370
+wait 1
+key h enter
+wait 5
+step show
+step play RestPose
+wait 2
+# the Voice Commands window from the menu, and closed from the menu
+rclick 465 370
+wait 1
+key v
+wait 2
+step state
+rclick 465 370
+wait 1
+key v
+wait 2
+step state
+step cw 1
+wait 1
+step state
+step cw 0
+wait 1
+# left click, double click
+click 465 370
+wait 1.5
+dclick 465 370
+wait 2
+# AutoPopupMenu False: Click only
+step auto 0
+wait 1
+rclick 465 370
+wait 1.5
+step auto 1
+# Commands.Visible False: only "Open Voice Commands Window" and "Hide": h hides at once
+step vis 0
+wait 1
+rclick 465 370
+wait 1
+key h
+wait 5
+step vis 1
+step show
+step play RestPose
+wait 2
+# a second character: its own menu
+step genie
+step gplay RestPose
+wait 3
+rclick 765 370
+wait 1
+key w
+wait 2
+click 465 370
+wait 1.5
+# Say hello removed: h is only Hide
+step remove Hello
+wait 1
+rclick 465 370
+wait 1
+key h
+wait 5
+step state
+step quit
+wait 3

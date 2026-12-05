@@ -1,0 +1,11 @@
+tick type=Long
+prim: flags=100F w=1920 h=946 pitch=7680 caps=200 bpp=32 pf=40 r=FF0000 g=FF00 b=FF
+back-in: flags=7 w=160 h=120 pitch=0 caps=840 bpp=0 pf=0 r=0 g=0 b=0
+back: flags=100F w=160 h=120 pitch=640 caps=840 bpp=32 pf=40 r=FF0000 g=FF00 b=FF
+badrect err=0 
+zero create err=5 Invalid procedure call or argument nothing=True
+bltcolorfill ret=0
+lock px(15,15)=FF0000 px(0,0)=203040
+lock: flags=100F w=160 h=120 pitch=640 caps=0 bpp=32 pf=40 r=FF0000 g=FF00 b=FF
+pic rect 28,50,194,176
+blt ret=0

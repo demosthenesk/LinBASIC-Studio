@@ -1,0 +1,26 @@
+create 0
+reg la False 0
+reg lc 0
+before count -2146074240 80158180 0 0
+register noexe 5 5
+register 0
+after count 0 1 [1:LbTest 1 0 0] 0
+all count 0 [1:LbTest 1 0 0] 0
+other count -2146074240 80158180 0 0
+get0 5 5
+register again 0
+register changed 0
+changed count 0 1 [1:LbTest2 1 0 0] 0
+connect unknown -2146074240 80158180
+send bad -2146073760 80158360
+release bad -2146073760 80158360
+available 0
+status -2146073760 80158360
+getcs -2146073760 80158360
+unregister 0
+gone count -2146074240 80158180 0 0
+unregister again -2146073312 80158520
+close la 0
+close lc 0
+-----
+end

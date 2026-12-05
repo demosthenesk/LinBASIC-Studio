@@ -1,0 +1,6 @@
+peer class 98 A property or method call cannot include a reference to a private object, either as an argument or as a return value
+client class 98
+server class 98
+peer iface 98
+unregister 0
+close 0

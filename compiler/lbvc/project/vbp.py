@@ -107,6 +107,41 @@ class Project:
                 return
         self.entries.append([key, value])
 
+    def section_get(self, section, key, default=None):
+        """key= of a [section] (LinBASIC Studio's own keys go in [LinBASIC], which VB6 leaves alone)"""
+        for name, lines in self.sections:
+            if name.lower() != section.lower():
+                continue
+            for k, v in lines:
+                if v is not None and k.strip().lower() == key.lower():
+                    return _unquote(v)
+        return default
+
+    def section_set(self, section, key, value):
+        """key= of a [section]; None takes it away (and the section, when nothing is left in it)"""
+        for i, (name, lines) in enumerate(self.sections):
+            if name.lower() != section.lower():
+                continue
+            for e in lines:
+                if e[1] is not None and e[0].strip().lower() == key.lower():
+                    if value is None:
+                        lines.remove(e)
+                        if not any(v is not None for _, v in lines):
+                            del self.sections[i]
+                    else:
+                        e[1] = value
+                    return
+            if value is not None:
+                lines.append([key, value])
+            return
+        if value is not None:
+            self.sections.append((section, [[key, value]]))
+
+    @property
+    def console(self):
+        """a Windows console program ([LinBASIC] Subsystem=Console); else a GUI program, as VB6 makes them"""
+        return (self.section_get("LinBASIC", "Subsystem") or "").strip().lower() == "console"
+
     @property
     def name(self):
         return self.get("Name", "Project1")

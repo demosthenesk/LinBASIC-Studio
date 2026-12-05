@@ -51,15 +51,34 @@ def exe_path(vbp, target, project=None):
     the other Windows (win64 for win32, E8) is left alone: <name>-<target>/<name>.exe"""
     project = project or load_project(vbp)
     folder = os.path.dirname(os.path.abspath(vbp))
+    ext = server_ext(project) if target != 'linux' else '.exe'   # (a COM server of Windows: .dll, .ocx, .exe)
     exe = (project.get('ExeName32') or '').strip('"').replace('\\', '/')
-    if exe and (target == 'linux') == (not exe.lower().endswith('.exe')):
+    if exe and (target == 'linux') == (not exe.lower().endswith(ext)):
         exe = os.path.normpath(exe if os.path.isabs(exe) else os.path.join(folder, exe))
         if program_target(exe) in (None, target):
             return exe
     name = program_name(project)
     if target == 'linux':
         return os.path.join(folder, name)
-    return os.path.join(folder, f'{name}-{target}', name + '.exe')
+    return os.path.join(folder, f'{name}-{target}', name + ext)
+
+
+def server_ext(project):
+    """the file of a project made for Windows: .dll (ActiveX DLL), .ocx (ActiveX Control), else .exe"""
+    return {'oledll': '.dll', 'control': '.ocx'}.get(project.type.lower(), '.exe')
+
+
+def register_scripts(exe):
+    """register.cmd and unregister.cmd of the package of a COM server (Phase 21): regsvr32 for a .dll / .ocx (for all
+    users as administrator, else for the user alone), /regserver for an ActiveX EXE"""
+    n = os.path.basename(exe)
+    if n.lower().endswith('.exe'):
+        reg, unreg = f'"{n}" /regserver', f'"{n}" /unregserver'
+    else:
+        reg, unreg = f'regsvr32 "{n}"', f'regsvr32 /u "{n}"'
+    head = '@echo off\r\nrem {what} {n} for the programs of Windows (made with LinBASIC Studio)\r\ncd /d "%~dp0"\r\n'
+    return [PackageFile(None, 'register.cmd', 'added', data=(head.format(what='Registers', n=n) + reg + '\r\n').encode()),
+            PackageFile(None, 'unregister.cmd', 'added', data=(head.format(what='Unregisters', n=n) + unreg + '\r\n').encode())]
 
 
 def project_sources(vbp, project=None):
@@ -175,7 +194,7 @@ def license_files(csrc, target, icu=False, appimage=False):
     lic = os.path.join(SRC_ROOT, 'licenses')
     out = [(os.path.join(SRC_ROOT, 'RUNTIME-EXCEPTION'), 'RUNTIME-EXCEPTION.txt'),
            (os.path.join(SRC_ROOT, 'LICENSE'), 'GPL-3.0.txt')]
-    if uses_forms(csrc):
+    if uses_forms(csrc, target):
         out.append((os.path.join(lic, 'LGPL-3.0.txt'), 'LGPL-3.0.txt'))
         out.append((os.path.join(lic, 'LGPL-2.1.txt'), 'LGPL-2.1.txt'))      # CHMLib (the .chm help), linked in
         if target in TARGETS:
@@ -184,7 +203,7 @@ def license_files(csrc, target, icu=False, appimage=False):
     if icu:
         out.append((os.path.join(lic, 'ICU-Unicode.txt'), 'ICU-Unicode.txt'))
     if appimage:
-        if not uses_forms(csrc):
+        if not uses_forms(csrc, target):
             out.append((os.path.join(lic, 'LGPL-2.1.txt'), 'LGPL-2.1.txt'))
         _, rtf = appimage_tools()
         if rtf and os.path.exists(rtf + '.LICENSE'):
@@ -203,7 +222,7 @@ def license_note(csrc, target, title, qt_libs=(), appimage=False):
     lines = [f'{title}', '', 'This program was made with LinBASIC Studio. Its runtime (libvbrt, libvbforms, libvbdb) is',
              'GPL-3.0-or-later with the LinBASIC Studio Runtime Library Exception (licenses/RUNTIME-EXCEPTION.txt):',
              'the program may be given to others under terms of its author\'s choice.']
-    if uses_forms(csrc):
+    if uses_forms(csrc, target):
         lines += ['', 'Forms: Qt (The Qt Company), LGPL-3.0 (licenses/LGPL-3.0.txt, licenses/GPL-3.0.txt), as shared',
                   'libraries that can be replaced. Source: https://download.qt.io/archive/qt/',
                   'The .chm help: CHMLib (Jed Wing), LGPL-2.1 (licenses/LGPL-2.1.txt), linked in.']
@@ -563,6 +582,10 @@ def report(vbp, target, app, archive, files, csrc):
         lines.append(f'Copy the folder (or unpack the archive) anywhere on the other computer and run {exe} in it.')
         if uses_forms(csrc) and not any(f.checked and f.kind == 'qt' and f.name.startswith('lib/') for f in files):
             lines.append('The program needs Qt 6 on the computer that runs it (Ubuntu: sudo apt install libqt6widgets6).')
+    elif exe.lower().endswith(('.dll', '.ocx')) or any(f.name == 'register.cmd' for f in files):
+        lines.append(f'Copy the folder (or unpack the archive) anywhere on the other computer and run register.cmd in '
+                     f'it: {exe} is a COM server, registered for all users when register.cmd runs as administrator, '
+                     f'else for the user alone. unregister.cmd removes it again.')
     else:
         lines.append(f'Copy the folder (or unpack the archive) anywhere on the other computer and run {exe} in it; '
                      'nothing has to be installed.')
@@ -583,11 +606,14 @@ def run(vbp, target, folder=None, fmt=None, add=(), remove=(), recompile='auto',
         log=print):
     """lbvc --package: -> the report. recompile: auto (VB6's question answered Yes when a source is newer than
     the program, or there is none), yes, no"""
-    from .driver import compile_project, build_exe, find_runtime, COMPONENT_TYPES
+    from .driver import compile_project, build_exe, find_runtime, COMPONENT_TYPES, build_server_windows
     vbp = os.path.abspath(vbp)
     project = load_project(vbp, codepage)
-    if project.type.lower() in ('oledll', 'control'):
-        raise SystemExit(f"lbvc: {COMPONENT_TYPES[project.type.lower()]} has no program of its own to package")
+    # a COM server for Windows (Phase 21): the .dll / .ocx / .exe of an ActiveX project, with register.cmd
+    server = target != 'linux' and project.type.lower() in COMPONENT_TYPES
+    if project.type.lower() in ('oledll', 'control') and not server:
+        raise SystemExit(f"lbvc: {COMPONENT_TYPES[project.type.lower()]} has no program of its own to package "
+                         f"for Linux (its programs compile it into themselves); for Windows it is a COM server")
     pdir = os.path.dirname(vbp)
     settings = Settings.load(vbp)
     script = script or settings.recent or DEFAULT_SCRIPT
@@ -602,7 +628,7 @@ def run(vbp, target, folder=None, fmt=None, add=(), remove=(), recompile='auto',
     added = list(old.get('added', [])) + [rel_to(a, pdir) for a in add if rel_to(a, pdir) not in old.get('added', [])]
     removed = list(old.get('removed', [])) + [r for r in remove if r not in old.get('removed', [])]
     exe = exe_path(vbp, target, project)
-    csrc, _ = compile_project([vbp], codepage)
+    csrc, _ = compile_project([vbp], codepage, com_syskind=(3 if target == 'win64' else 1) if server else 0)
     stale = stale_sources(vbp, exe)
     made_for = program_target(exe)
     if made_for not in (None, target):          # a program for another system is never packaged (E8)
@@ -614,7 +640,10 @@ def run(vbp, target, folder=None, fmt=None, add=(), remove=(), recompile='auto',
         if stale and os.path.exists(exe):
             log("lbvc: newer than the program: " + ', '.join(os.path.relpath(s, pdir) for s in stale))
         log(f"lbvc: making {exe}")
-        build_exe(csrc, exe, find_runtime(), target=target)
+        if server:
+            build_server_windows(csrc, exe, find_runtime(), target)
+        else:
+            build_exe(csrc, exe, find_runtime(), target=target)
     elif not os.path.exists(exe):
         raise SystemExit(f"lbvc: {exe} not found (make the program first, or --recompile yes)")
     if target == 'linux':
@@ -624,6 +653,9 @@ def run(vbp, target, folder=None, fmt=None, add=(), remove=(), recompile='auto',
                 raise SystemExit(f"lbvc: {exe} was made by an older LinBASIC Studio: it would not find the Qt of "
                                  f"its package; make it again (--recompile yes)")
     files = package_files(vbp, target, csrc, exe, added, removed, fmt)
+    if server:                                  # (the runtime is linked into the server: no vbrt.dll ...)
+        files = [f for f in files if not (f.kind == 'runtime' and f.name.lower() in ('vbrt.dll', 'vbdb.dll', 'vbforms.dll'))]
+        files += register_scripts(exe)
     title = project.get('Title') or project.name
     app, archive, rep = build_package(vbp, target, folder, fmt, files, csrc, title)
     settings.put(script, {'Target': target, 'Format': fmt, 'PackageFolder': rel_to(folder, pdir),

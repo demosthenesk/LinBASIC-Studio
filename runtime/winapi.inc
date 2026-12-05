@@ -1,7 +1,7 @@
 /* winapi.inc - more Windows procedures for the Declares of programs on Linux (part of dll.c):
  * kernel32 (files, memory, modules, locale, time), advapi32 (the registry, kept in a file),
  * shell32 (ShellExecute, the special folders, SHFileOperation), user32 (rectangles, MessageBox),
- * comctl32, ole32, winmm, wininet. The procedures of windows and drawing are in the forms runtime
+ * comctl32, ole32, winmm, wininet (wininet.inc: HTTP and FTP over inet.c). The procedures of windows and drawing are in the forms runtime
  * (forms/winapi_gui.inc). Seen in the Planet Source Code test corpus: the procedures that VB6
  * programs call most.
  * Copyright (C) 2026 Demosthenes Koptsis.
@@ -155,6 +155,18 @@ static vb_i64 k_GetLogicalDriveStringsA(args *x)
     memcpy(b, "C:\\\0\0", 5);
     return 4;
 }
+static vb_i64 k_GetLogicalDriveStringsW(args *x)   /* "C:\\" and the empty string after it, UTF-16 */
+{
+    vb_wchar *b = (vb_wchar *)a_ptr(x, 1, 10);
+    vb_i64 n = a_int(x, 0);
+    if (!b || n < 5) return 4;
+    static const vb_wchar d[5] = { 'C', ':', '\\', 0, 0 };
+    memcpy(b, d, sizeof d);
+    return 4;
+}
+/* activation contexts (the manifest of comctl32 6 of cTaskDialog and others): nothing to do */
+static vb_i64 k_CreateActCtx(args *x) { (void)x; return 0x00ACC001; }
+static vb_i64 k_ActivateActCtx(args *x) { vb_i32 *c = (vb_i32 *)a_ptr(x, 1, 4); if (c) *c = 0x00ACC002; return 1; }
 static vb_i64 k_GetLogicalDrives(args *x) { (void)x; return 4; }      /* C: */
 static vb_i64 k_GetDriveTypeA(args *x)
 {
@@ -213,6 +225,153 @@ static vb_i64 k_LoadLibraryA(args *x)
     return 0;                                   /* another DLL: none on this computer */
 }
 static vb_i64 k_GetProcAddress(args *x) { (void)x; return 0; }
+/* FindResource(W)(hModule, name, type), LoadResource, LockResource, SizeofResource, FreeResource: the version resource
+   of a system DLL (RT_VERSION 16: fafalone's ucShellBrowse reads kernel32's to know the version of Windows) - 6.1.7601,
+   as GetVersion; other resources of other modules: none (ERROR_RESOURCE_TYPE_NOT_FOUND) */
+#define RES_VER 0x7E5E0010
+static unsigned char res_ver[92];
+static vb_i64 k_FindResource(args *x)
+{
+    if (a_int(x, 2) != 16) { emu_lasterr = 1813; return 0; }
+    return RES_VER;
+}
+static vb_i64 k_LoadResource(args *x) { return a_int(x, 1) == RES_VER ? RES_VER : 0; }
+static vb_i64 k_LockResource(args *x)
+{
+    if (a_int(x, 0) != RES_VER) return 0;
+    unsigned char *b = res_ver;
+    memset(b, 0, sizeof res_ver);
+    vb_u16 len = sizeof res_ver, vlen = 52; memcpy(b, &len, 2); memcpy(b + 2, &vlen, 2);
+    static const char key[] = "VS_VERSION_INFO";
+    for (int i = 0; key[i]; i++) b[6 + 2 * i] = (unsigned char)key[i];
+    vb_u32 f[13] = { 0xFEEF04BDu, 0x10000u, 0x60001u, 0x1DB1446Au, 0x60001u, 0x1DB1446Au, 0x3F, 0, 0x40004u, 2, 0, 0, 0 };
+    memcpy(b + 40, f, sizeof f);                /* VS_FIXEDFILEINFO: 6.1.7601.17514, VOS_NT_WINDOWS32, VFT_DLL */
+    return vb_varptr(b, (vb_i32)sizeof res_ver);
+}
+static vb_i64 k_SizeofResource(args *x) { return a_int(x, 1) == RES_VER ? (vb_i64)sizeof res_ver : 0; }
+/* ole32: CoCreateInstance(rclsid, pUnkOuter, dwClsContext, riid, ppv) of a class no program here has (the classes of
+   the runtime: New / CreateObject) - REGDB_E_CLASSNOTREG; CreateStreamOnHGlobal(hGlobal, fDeleteOnRelease, ppstm):
+   no IStream (E_OUTOFMEMORY: ucShellBrowse then draws its ratings as text) */
+/* ntdll on Linux: the directory functions fafalone's ucShellBrowse lists a folder with (its high-performance loader):
+   RtlInitUnicodeString, RtlFreeUnicodeString (the program's own buffer: nothing), NtCreateFile of a directory
+   (OBJECT_ATTRIBUTES' name "\??\C:\x" - the runtime's C:\x is /x - or a path of Linux), NtQueryDirectoryFile with
+   FileDirectoryInformation (1): FILE_DIRECTORY_INFORMATION records, as many as fit (one with ReturnSingleEntry), then
+   STATUS_NO_MORE_FILES; NtClose */
+typedef struct { char name[256]; int dir; long long size; long long mt, at, ct; unsigned attr; } ntent;
+typedef struct { int used; ntent *e; int n, pos; } ntdir;
+static ntdir ntdirs[64];
+static vb_i64 nt_RtlInitUnicodeString(args *x)
+{
+    unsigned char *us = (unsigned char *)a_ptr(x, 0, 8);
+    vb_i32 src = (vb_i32)a_int(x, 1);
+    const vb_wchar *w = src ? (const vb_wchar *)vb_ptr_try(src, 2) : 0;
+    if (!us) return 0;
+    vb_u16 n = (vb_u16)(w ? wlen(w) * 2 : 0), m = (vb_u16)(w ? n + 2 : 0);
+    memcpy(us, &n, 2); memcpy(us + 2, &m, 2); memcpy(us + 4, &src, 4);
+    return 0;
+}
+static int nt_cmp(const void *a, const void *b) { return strcasecmp(((const ntent *)a)->name, ((const ntent *)b)->name); }
+static long long nt_ft(struct timespec t) { return ((long long)t.tv_sec + 11644473600LL) * 10000000LL + t.tv_nsec / 100; }
+static vb_i64 nt_NtCreateFile(args *x)
+{
+    vb_i32 *ph = (vb_i32 *)a_ptr(x, 0, 4);
+    unsigned char *oa = (unsigned char *)a_ptr(x, 2, 24);
+    if (!ph || !oa) return (vb_i32)0xC000000D;  /* STATUS_INVALID_PARAMETER */
+    *ph = -1;
+    vb_i32 un; memcpy(&un, oa + 8, 4);
+    unsigned char *us = un ? (unsigned char *)vb_ptr_try(un, 8) : 0;
+    if (!us) return (vb_i32)0xC000000D;
+    vb_u16 len; vb_i32 buf; memcpy(&len, us, 2); memcpy(&buf, us + 4, 4);
+    const vb_wchar *w = buf ? (const vb_wchar *)vb_ptr_try(buf, len > 0 ? len : 2) : 0;
+    if (!w) return (vb_i32)0xC000000D;
+    vb_i32 mk = vb_mark();
+    char *u = vb_stoutf8(vb_slit(w, len / 2));
+    char path[4096]; snprintf(path, sizeof path, "%s", u ? u : "");
+    vb_release(mk);
+    char *p = path;
+    if (!strncmp(p, "\\??\\", 4)) p += 4;
+    if (isalpha((unsigned char)p[0]) && p[1] == ':') p += 2;
+    for (char *q = p; *q; q++) if (*q == '\\') *q = '/';
+    if (!*p) p = (char *)"/";
+    DIR *d = opendir(p);
+    if (!d) return (vb_i32)0xC0000034;          /* STATUS_OBJECT_NAME_NOT_FOUND */
+    int k = 0;
+    while (k < 64 && ntdirs[k].used) k++;
+    if (k == 64) { closedir(d); return (vb_i32)0xC000009A; }   /* STATUS_INSUFFICIENT_RESOURCES */
+    ntdir *nd = &ntdirs[k];
+    memset(nd, 0, sizeof *nd); nd->used = 1;
+    int cap = 0;
+    struct dirent *de;
+    while ((de = readdir(d))) {
+        if (nd->n == cap) { cap = cap ? cap * 2 : 64; ntent *ne = (ntent *)realloc(nd->e, (size_t)cap * sizeof *ne); if (!ne) break; nd->e = ne; }
+        ntent *e = &nd->e[nd->n];
+        memset(e, 0, sizeof *e);
+        snprintf(e->name, sizeof e->name, "%s", de->d_name);
+        char fp[4352]; snprintf(fp, sizeof fp, "%s/%s", p, de->d_name);
+        struct stat st;
+        if (stat(fp, &st) && lstat(fp, &st)) continue;
+        e->dir = S_ISDIR(st.st_mode);
+        e->size = e->dir ? 0 : (long long)st.st_size;
+        e->mt = nt_ft(st.st_mtim); e->at = nt_ft(st.st_atim); e->ct = nt_ft(st.st_ctim);
+        e->attr = e->dir ? 0x10 : 0x20;
+        if (de->d_name[0] == '.' && strcmp(de->d_name, ".") && strcmp(de->d_name, "..")) e->attr |= 0x2;   /* HIDDEN */
+        if (!(st.st_mode & S_IWUSR)) e->attr |= 0x1;   /* READONLY */
+        nd->n++;
+    }
+    closedir(d);
+    if (nd->n > 1) qsort(nd->e, (size_t)nd->n, sizeof *nd->e, nt_cmp);
+    *ph = 0x7E6E0000 + k;
+    unsigned char *io = (unsigned char *)a_ptr(x, 3, 8);
+    if (io) { vb_i32 z = 0, inf = 1; memcpy(io, &z, 4); memcpy(io + 4, &inf, 4); }   /* (FILE_OPENED) */
+    return 0;
+}
+static ntdir *nt_of(vb_i64 h) { int k = (int)(h - 0x7E6E0000); return k >= 0 && k < 64 && ntdirs[k].used ? &ntdirs[k] : 0; }
+static vb_i64 nt_NtQueryDirectoryFile(args *x)
+{
+    ntdir *nd = nt_of(a_int(x, 0));
+    vb_i32 len = (vb_i32)a_int(x, 6);
+    unsigned char *b = len > 0 ? (unsigned char *)a_ptr(x, 5, len) : 0, *io = (unsigned char *)a_ptr(x, 4, 8);
+    if (!nd) return (vb_i32)0xC0000008;         /* STATUS_INVALID_HANDLE */
+    if (!b) return (vb_i32)0xC000000D;
+    if (a_int(x, 7) != 1) return (vb_i32)0xC0000003;   /* STATUS_INVALID_INFO_CLASS: only FileDirectoryInformation */
+    if (x->n > 10 && a_int(x, 10)) nd->pos = 0; /* RestartScan */
+    int single = a_int(x, 8) != 0, off = 0, last = -1, cnt = 0;
+    while (nd->pos < nd->n) {
+        ntent *e = &nd->e[nd->pos];
+        vb_i32 m = vb_mark();
+        vbs ws = vb_sfromutf8(e->name);
+        int need = 64 + ws.len * 2, rec = (need + 7) & ~7;
+        if (off + need > len) { vb_release(m); break; }
+        unsigned char *r = b + off;
+        memset(r, 0, (size_t)(off + rec <= len ? rec : need));
+        vb_u32 idx = (vb_u32)nd->pos; memcpy(r + 4, &idx, 4);
+        memcpy(r + 8, &e->ct, 8); memcpy(r + 16, &e->at, 8); memcpy(r + 24, &e->mt, 8); memcpy(r + 32, &e->ct, 8);
+        long long alloc = (e->size + 4095) / 4096 * 4096;
+        memcpy(r + 40, &e->size, 8); memcpy(r + 48, &alloc, 8);
+        memcpy(r + 56, &e->attr, 4);
+        vb_u32 fl = (vb_u32)ws.len * 2; memcpy(r + 60, &fl, 4);
+        if (ws.len) memcpy(r + 64, ws.p, (size_t)ws.len * 2);
+        vb_release(m);
+        if (last >= 0) { vb_u32 nx = (vb_u32)(off - last); memcpy(b + last, &nx, 4); }
+        last = off; off += rec; nd->pos++; cnt++;
+        if (single) break;
+    }
+    if (!cnt) {
+        if (io) { vb_i32 st = (vb_i32)0x80000006, z = 0; memcpy(io, &st, 4); memcpy(io + 4, &z, 4); }
+        return nd->pos >= nd->n ? (vb_i32)0x80000006 : (vb_i32)0x80000005;   /* STATUS_NO_MORE_FILES / BUFFER_OVERFLOW */
+    }
+    if (io) { vb_i32 z = 0, inf = off; memcpy(io, &z, 4); memcpy(io + 4, &inf, 4); }
+    return 0;
+}
+static vb_i64 nt_NtClose(args *x)
+{
+    ntdir *nd = nt_of(a_int(x, 0));
+    if (!nd) return 0;
+    free(nd->e); memset(nd, 0, sizeof *nd);
+    return 0;
+}
+static vb_i64 o_CoCreateInstance(args *x) { void *p = x->n > 4 ? a_ptr(x, 4, 4) : 0; if (p) memset(p, 0, 4); return (vb_i32)0x80040154; }
+static vb_i64 o_CreateStreamOnHGlobal(args *x) { (void)x; return (vb_i32)0x8007000E; }
 static vb_i64 k_GetVersion(args *x) { (void)x; return 0x1DB10106; }   /* 6.1 build 7601 */
 static vb_i64 k_GetCommandLineA(args *x)
 {
@@ -282,6 +441,83 @@ static void systime(unsigned char *p, int local)
 }
 static vb_i64 k_GetSystemTime(args *x) { unsigned char *p = (unsigned char *)a_ptr(x, 0, 16); if (p) systime(p, 0); return 0; }
 static vb_i64 k_GetLocalTime(args *x) { unsigned char *p = (unsigned char *)a_ptr(x, 0, 16); if (p) systime(p, 1); return 0; }
+/* FILETIME (100 ns since 1601-01-01 UTC) and SYSTEMTIME: SystemTimeToFileTime, FileTimeToSystemTime, FileTimeToLocalFileTime,
+   LocalFileTimeToFileTime, CompareFileTime, GetSystemTimeAsFileTime (fafalone's ucShellBrowse: the dates of its columns) */
+#define FT_EPOCH 116444736000000000LL           /* (1970-01-01 as a FILETIME) */
+static vb_u16 get16(const unsigned char *p) { vb_u16 v; memcpy(&v, p, 2); return v; }
+static long long ft_get64(const unsigned char *p) { long long v; memcpy(&v, p, 8); return v; }
+static void ft_put64(unsigned char *p, long long v) { memcpy(p, &v, 8); }
+static long long days_from_civil(long long y, unsigned m, unsigned d)   /* (days since 1970-01-01, proleptic Gregorian) */
+{
+    y -= m <= 2;
+    long long era = (y >= 0 ? y : y - 399) / 400;
+    unsigned yoe = (unsigned)(y - era * 400), doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1, doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + (long long)doe - 719468;
+}
+static vb_i64 k_SystemTimeToFileTime(args *x)
+{
+    unsigned char *st = (unsigned char *)a_ptr(x, 0, 16), *ft = (unsigned char *)a_ptr(x, 1, 8);
+    if (!st || !ft) return 0;
+    unsigned y = get16(st), mo = get16(st + 2), d = get16(st + 6), h = get16(st + 8), mi = get16(st + 10), se = get16(st + 12), ms = get16(st + 14);
+    if (y < 1601 || y > 30827 || mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || se > 59 || ms > 999) { emu_lasterr = 87; return 0; }
+    long long sec = days_from_civil(y, mo, d) * 86400LL + h * 3600 + mi * 60 + se;
+    ft_put64(ft, sec * 10000000LL + ms * 10000LL + FT_EPOCH);
+    return 1;
+}
+static vb_i64 k_FileTimeToSystemTime(args *x)
+{
+    unsigned char *ft = (unsigned char *)a_ptr(x, 0, 8), *st = (unsigned char *)a_ptr(x, 1, 16);
+    if (!st || !ft) return 0;
+    long long v = ft_get64(ft);
+    if (v < 0) { emu_lasterr = 87; return 0; }
+    long long u = v - FT_EPOCH, sec = u >= 0 ? u / 10000000LL : -((-u + 9999999) / 10000000LL);
+    int ms = (int)((v / 10000) % 1000);
+    time_t t = (time_t)sec; struct tm tm;
+    gmtime_r(&t, &tm);
+    put16(st, (vb_u16)(tm.tm_year + 1900)); put16(st + 2, (vb_u16)(tm.tm_mon + 1)); put16(st + 4, (vb_u16)tm.tm_wday);
+    put16(st + 6, (vb_u16)tm.tm_mday); put16(st + 8, (vb_u16)tm.tm_hour); put16(st + 10, (vb_u16)tm.tm_min);
+    put16(st + 12, (vb_u16)tm.tm_sec); put16(st + 14, (vb_u16)ms);
+    return 1;
+}
+static long long ft_offset(long long v, int tolocal)   /* the offset of the local time zone (seconds) at that time */
+{
+    time_t t = (time_t)((v - FT_EPOCH) / 10000000LL); struct tm tm;
+    localtime_r(&t, &tm);
+    long long off = tm.tm_gmtoff;
+    if (!tolocal) { t -= (time_t)off; localtime_r(&t, &tm); off = tm.tm_gmtoff; }
+    return off;
+}
+static vb_i64 k_FileTimeToLocalFileTime(args *x)
+{
+    unsigned char *a = (unsigned char *)a_ptr(x, 0, 8), *b = (unsigned char *)a_ptr(x, 1, 8);
+    if (!a || !b) return 0;
+    long long v = ft_get64(a);
+    ft_put64(b, v + ft_offset(v, 1) * 10000000LL);
+    return 1;
+}
+static vb_i64 k_LocalFileTimeToFileTime(args *x)
+{
+    unsigned char *a = (unsigned char *)a_ptr(x, 0, 8), *b = (unsigned char *)a_ptr(x, 1, 8);
+    if (!a || !b) return 0;
+    long long v = ft_get64(a);
+    ft_put64(b, v - ft_offset(v, 0) * 10000000LL);
+    return 1;
+}
+static vb_i64 k_CompareFileTime(args *x)
+{
+    unsigned char *a = (unsigned char *)a_ptr(x, 0, 8), *b = (unsigned char *)a_ptr(x, 1, 8);
+    if (!a || !b) return 0;
+    unsigned long long va, vb; memcpy(&va, a, 8); memcpy(&vb, b, 8);
+    return va < vb ? -1 : va > vb ? 1 : 0;
+}
+static vb_i64 k_GetSystemTimeAsFileTime(args *x)
+{
+    unsigned char *ft = (unsigned char *)a_ptr(x, 0, 8);
+    if (!ft) return 0;
+    struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
+    ft_put64(ft, (long long)ts.tv_sec * 10000000LL + ts.tv_nsec / 100 + FT_EPOCH);
+    return 0;
+}
 static vb_i64 k_GetTimeZoneInformation(args *x)
 {
     unsigned char *p = (unsigned char *)a_ptr(x, 0, 172);
@@ -497,29 +733,48 @@ static vb_i64 k_SetEndOfFile(args *x)
 static vb_i64 k_FlushFileBuffers(args *x) { FILE *f = fh_of(a_int(x, 0)); if (f) fflush(f); return f != 0; }
 
 /* ---------------------------------------------------------------- kernel32: memory */
-typedef struct { vb_i32 h; char *p; vb_i32 n; } gmem;
+/* the map of addresses keeps a block for good: a freed block is given again to an allocation of its size (a
+   program that allocates and frees in a loop, as clsVolume of Invasion does for each mixer call, uses a few) */
+typedef struct { vb_i32 h; char *p; vb_i32 n; int used; } gmem;
 static gmem gm[256];
 static vb_i64 k_GlobalAlloc(args *x)
 {
     vb_i32 n = (vb_i32)a_int(x, 1);
     if (n < 0) return 0;
+    for (int i = 0; i < 256; i++)
+        if (gm[i].p && !gm[i].used && gm[i].n == n) { memset(gm[i].p, 0, (size_t)n + 1); gm[i].used = 1; return gm[i].h; }
     char *p = (char *)calloc(1, (size_t)n + 1);
     if (!p) return 0;
     vb_i32 h = (vb_i32)map_addr(p, n + 1);
-    for (int i = 0; i < 256; i++) if (!gm[i].p) { gm[i].h = h; gm[i].p = p; gm[i].n = n; break; }
+    for (int i = 0; i < 256; i++) if (!gm[i].p) { gm[i].h = h; gm[i].p = p; gm[i].n = n; gm[i].used = 1; break; }
     return h;
 }
 static vb_i64 k_GlobalLock(args *x) { return a_int(x, 0); }
 static vb_i64 k_GlobalSize(args *x)
 {
     vb_i32 h = (vb_i32)a_int(x, 0);
-    for (int i = 0; i < 256; i++) if (gm[i].p && gm[i].h == h) return gm[i].n;
+    for (int i = 0; i < 256; i++) if (gm[i].p && gm[i].used && gm[i].h == h) return gm[i].n;
     return 0;
 }
 static vb_i64 k_GlobalFree(args *x)
 {
     vb_i32 h = (vb_i32)a_int(x, 0);
-    for (int i = 0; i < 256; i++) if (gm[i].p && gm[i].h == h) { gm[i].p = 0; break; }   /* the map keeps the memory */
+    for (int i = 0; i < 256; i++) if (gm[i].p && gm[i].used && gm[i].h == h) { gm[i].used = 0; return 0; }
+    return h;                                   /* (not a handle: Windows gives it back) */
+}
+/* (20.20) an HGLOBAL with these bytes for the forms runtime (the data objects of the shell: CF_HDROP ...); its size */
+vb_i32 vb_galloc(const void *data, vb_i32 n)
+{
+    vb_dllarg d[2]; memset(d, 0, sizeof d);
+    d[0].kind = VBD_INT; d[0].i = 0x40; d[1].kind = VBD_INT; d[1].i = n;
+    args x = { d, 2, 0 };
+    vb_i32 h = (vb_i32)k_GlobalAlloc(&x);
+    for (int i = 0; h && data && n > 0 && i < 256; i++) if (gm[i].h == h && gm[i].used) { memcpy(gm[i].p, data, (size_t)n); break; }
+    return h;
+}
+vb_i32 vb_gsize(vb_i32 h)
+{
+    for (int i = 0; i < 256; i++) if (gm[i].p && gm[i].used && gm[i].h == h) return gm[i].n;
     return 0;
 }
 
@@ -768,6 +1023,168 @@ static vb_i64 w_timeGetDevCaps(args *x)
     return 0;
 }
 
+/* winmm mixer: one mixer of its own (the volume of the computer is not the program's to change): the lines of a
+   sound card of Windows 7 (Speakers with Wave, SW Synth, CD Audio, Line In, Microphone; Recording with Microphone and
+   Line In), a Volume and a Mute on each, a Peak Meter on Wave and Recording; the values are kept here (Invasion's
+   clsVolume: mixerOpen, mixerGetLineInfoA by component type, mixerGetLineControlsA one by type, Get/SetControlDetails) */
+#define MX_HANDLE 0x00610001
+typedef struct { vb_u32 id; int dest, src; vb_u32 type, target; int ch; const char *sn, *nm; int meter; } mxline;
+static const mxline mxl_[] = {
+    { 0xFFFF0000u, 0, -1, 4, 1, 2, "Volume", "Speakers", 0 },             /* DST_SPEAKERS (WAVEOUT target) */
+    { 0xFFFF0001u, 1, -1, 7, 2, 2, "Recording", "Recording", 1 },         /* DST_WAVEIN */
+    { 0x00000000u, 0, 0, 0x1008, 1, 2, "Wave", "Wave", 1 },               /* SRC_WAVEOUT */
+    { 0x00010000u, 0, 1, 0x1004, 3, 2, "SW Synth", "SW Synth", 0 },       /* SRC_SYNTHESIZER (MIDIOUT) */
+    { 0x00020000u, 0, 2, 0x1005, 5, 2, "CD Audio", "CD Audio", 0 },       /* SRC_COMPACTDISC (AUX) */
+    { 0x00030000u, 0, 3, 0x1002, 0, 2, "Line In", "Line In", 0 },         /* SRC_LINE */
+    { 0x00040000u, 0, 4, 0x1003, 0, 1, "Microphone", "Microphone", 0 },   /* SRC_MICROPHONE */
+    { 0x00000001u, 1, 0, 0x1003, 2, 1, "Microphone", "Microphone", 0 },
+    { 0x00010001u, 1, 1, 0x1002, 2, 2, "Line In", "Line In", 0 },
+};
+#define MX_NL ((int)(sizeof mxl_ / sizeof mxl_[0]))
+static vb_i32 mx_val[MX_NL][3][2];             /* volume, mute, meter: two channels */
+static int mx_inited, mx_opens;           /* (one handle for every mixerOpen: open while one is not closed) */
+static void mx_init(void)
+{
+    if (mx_inited) return;
+    mx_inited = 1;
+    for (int i = 0; i < MX_NL; i++) mx_val[i][0][0] = mx_val[i][0][1] = 0xC000;
+}
+static int mx_ncontrols(int l) { return 2 + mxl_[l].meter; }
+static vb_u32 mx_ctype(int k) { return k == 0 ? 0x50030001u : k == 1 ? 0x20010002u : 0x10020001u; }   /* VOLUME, MUTE, PEAKMETER */
+static void mx_name(unsigned char *d, int n, const char *v) { memset(d, 0, (size_t)n); memcpy(d, v, strnlen(v, (size_t)n - 1)); }
+static int mx_handle_ok(vb_i64 h) { return h == 0 || (h == MX_HANDLE && mx_opens > 0); }
+static void mx_fill_line(unsigned char *p, int l)
+{
+    const mxline *m = &mxl_[l];
+    int conns = 0;
+    if (m->src < 0) for (int i = 0; i < MX_NL; i++) if (mxl_[i].src >= 0 && mxl_[i].dest == m->dest) conns++;
+    put32(p + 4, (vb_u32)m->dest); put32(p + 8, m->src < 0 ? 0 : (vb_u32)m->src); put32(p + 12, m->id);
+    put32(p + 16, m->src < 0 ? 1u : 0x80000001u);           /* ACTIVE (| SOURCE) */
+    put32(p + 20, 0); put32(p + 24, m->type); put32(p + 28, (vb_u32)m->ch); put32(p + 32, (vb_u32)conns);
+    put32(p + 36, (vb_u32)mx_ncontrols(l));
+    mx_name(p + 40, 16, m->sn); mx_name(p + 56, 64, m->nm);
+    put32(p + 120, m->target); put32(p + 124, 0); put16(p + 128, 1); put16(p + 130, 104); put32(p + 132, 0x0500);
+    mx_name(p + 136, 32, "LinBASIC Mixer");
+}
+static void mx_fill_control(unsigned char *p, int l, int k)
+{
+    static const char *const sn[] = { "Volume", "Mute", "Peak" }, *const nm[] = { "Volume", "Mute", "Peak Meter" };
+    memset(p + 4, 0, 144);
+    put32(p, 148);
+    put32(p + 4, (vb_u32)(l * 16 + k)); put32(p + 8, mx_ctype(k));
+    put32(p + 12, mxl_[l].ch == 1 || k == 1 ? 1u : 0u);    /* UNIFORM */
+    mx_name(p + 20, 16, sn[k]); mx_name(p + 36, 64, nm[k]);
+    if (k == 2) { put32(p + 100, (vb_u32)-32768); put32(p + 104, 32767); put32(p + 124, 32767); }
+    else { put32(p + 100, 0); put32(p + 104, k ? 1 : 65535); put32(p + 124, k ? 0 : 192); }
+}
+static vb_i64 w_mixerGetNumDevs(args *x) { (void)x; return 1; }
+static vb_i64 w_mixerOpen(args *x)
+{
+    vb_i32 *ph = a_long(x, 0);
+    if (a_int(x, 1) != 0 && a_int(x, 1) != MX_HANDLE) return 2;   /* MMSYSERR_BADDEVICEID */
+    mx_init();
+    mx_opens++;
+    if (ph) *ph = MX_HANDLE;
+    return 0;
+}
+static vb_i64 w_mixerClose(args *x) { if (a_int(x, 0) != MX_HANDLE || mx_opens <= 0) return 5; mx_opens--; return 0; }
+static vb_i64 w_mixerGetID(args *x) { vb_i32 *id = a_long(x, 1); if (!mx_handle_ok(a_int(x, 0))) return 5; if (id) *id = 0; return 0; }
+static vb_i64 w_mixerMessage(args *x) { (void)x; return 8; }      /* MMSYSERR_NOTSUPPORTED */
+static vb_i64 w_mixerGetDevCapsA(args *x)
+{
+    vb_i32 n = (vb_i32)a_int(x, 2);
+    if (a_int(x, 0) != 0 && a_int(x, 0) != MX_HANDLE) return 2;
+    unsigned char *p = n > 0 ? (unsigned char *)a_ptr(x, 1, n < 48 ? n : 48) : 0;
+    if (!p) return 11;
+    unsigned char c[48];
+    memset(c, 0, sizeof c);
+    put16(c, 1); put16(c + 2, 104); put32(c + 4, 0x0500); mx_name(c + 8, 32, "LinBASIC Mixer"); put32(c + 44, 2);
+    memcpy(p, c, (size_t)(n < 48 ? n : 48));
+    return 0;
+}
+static vb_i64 w_mixerGetLineInfoA(args *x)
+{
+    if (!mx_handle_ok(a_int(x, 0))) return 5;
+    unsigned char *p = (unsigned char *)a_ptr(x, 1, 168);
+    if (!p) return 11;
+    mx_init();
+    vb_u32 f = (vb_u32)a_int(x, 2) & 0xF, v;
+    int l = -1;
+    switch (f) {
+    case 0: memcpy(&v, p + 4, 4); for (int i = 0; i < MX_NL; i++) if (mxl_[i].src < 0 && (vb_u32)mxl_[i].dest == v) { l = i; break; } break;
+    case 1: { vb_u32 d, sr; memcpy(&d, p + 4, 4); memcpy(&sr, p + 8, 4);
+        for (int i = 0; i < MX_NL; i++) if (mxl_[i].src >= 0 && (vb_u32)mxl_[i].dest == d && (vb_u32)mxl_[i].src == sr) { l = i; break; }
+        break; }
+    case 2: memcpy(&v, p + 12, 4); for (int i = 0; i < MX_NL; i++) if (mxl_[i].id == v) { l = i; break; } break;
+    case 3: memcpy(&v, p + 24, 4); for (int i = 0; i < MX_NL; i++) if (mxl_[i].type == v) { l = i; break; } break;
+    case 4: memcpy(&v, p + 120, 4); for (int i = 0; i < MX_NL; i++) if (mxl_[i].target == v) { l = i; break; } break;
+    default: return 10;                         /* MMSYSERR_INVALFLAG */
+    }
+    if (l < 0) return 1024;                     /* MIXERR_INVALLINE */
+    mx_fill_line(p, l);
+    return 0;
+}
+static vb_i64 w_mixerGetLineControlsA(args *x)
+{
+    if (!mx_handle_ok(a_int(x, 0))) return 5;
+    unsigned char *p = (unsigned char *)a_ptr(x, 1, 24);
+    if (!p) return 11;
+    mx_init();
+    vb_u32 f = (vb_u32)a_int(x, 2) & 0xF, lid, sel, n, cb, pa;
+    memcpy(&lid, p + 4, 4); memcpy(&sel, p + 8, 4); memcpy(&n, p + 12, 4); memcpy(&cb, p + 16, 4); memcpy(&pa, p + 20, 4);
+    if (cb < 148 || !pa) return 11;
+    int l = -1, k = -1;
+    if (f == 1) { l = (int)(sel / 16); k = (int)(sel % 16); if (l >= MX_NL || k >= mx_ncontrols(l)) return 1025; }
+    else {
+        for (int i = 0; i < MX_NL; i++) if (mxl_[i].id == lid) { l = i; break; }
+        if (l < 0) return 1024;
+        if (f == 2) { for (int j = 0; j < mx_ncontrols(l); j++) if (mx_ctype(j) == sel) { k = j; break; } if (k < 0) return 1025; }
+        else if (f != 0) return 10;
+    }
+    if (f == 0) {
+        if ((int)n != mx_ncontrols(l)) return 11;
+        unsigned char *a = (unsigned char *)vb_ptr_resolve(pa, (vb_i32)(cb * n));
+        if (!a) return 11;
+        for (int j = 0; j < (int)n; j++) mx_fill_control(a + j * cb, l, j);
+        return 0;
+    }
+    unsigned char *a = (unsigned char *)vb_ptr_resolve(pa, (vb_i32)cb);
+    if (!a) return 11;
+    mx_fill_control(a, l, k);
+    if (f == 1) put32(p + 4, mxl_[l].id);
+    return 0;
+}
+static vb_i64 mx_details(args *x, int set)
+{
+    if (!mx_handle_ok(a_int(x, 0))) return 5;
+    unsigned char *p = (unsigned char *)a_ptr(x, 1, 24);
+    if (!p) return 11;
+    mx_init();
+    if (((vb_u32)a_int(x, 2) & 0xF) != 0) return 10;   /* (LISTTEXT: no list controls) */
+    vb_u32 id, ch, cb, pa;
+    memcpy(&id, p + 4, 4); memcpy(&ch, p + 8, 4); memcpy(&cb, p + 16, 4); memcpy(&pa, p + 20, 4);
+    int l = (int)(id / 16), k = (int)(id % 16);
+    if (l >= MX_NL || k >= mx_ncontrols(l)) return 1025;
+    int nch = k == 1 ? 1 : mxl_[l].ch;
+    if (ch == 0 || (int)ch > nch || cb < 4 || !pa) return 11;
+    unsigned char *a = (unsigned char *)vb_ptr_resolve(pa, (vb_i32)(cb * ch));
+    if (!a) return 11;
+    if (set) {
+        if (k == 2) return 0;
+        for (int c = 0; c < 2; c++) {
+            vb_i32 v; memcpy(&v, a + (ch == 1 ? 0 : (c < (int)ch ? c : 0)) * cb, 4);
+            if (k == 0) v = v < 0 ? 0 : v > 65535 ? 65535 : v; else v = v != 0;
+            mx_val[l][k][c] = v;
+        }
+    } else
+        for (int c = 0; c < (int)ch; c++) put32(a + c * cb, (vb_u32)mx_val[l][k][c]);
+    return 0;
+}
+static vb_i64 w_mixerGetControlDetailsA(args *x) { return mx_details(x, 0); }
+static vb_i64 w_mixerSetControlDetails(args *x) { return mx_details(x, 1); }
+/* no recording device here: the programs ask waveInGetNumDevs and see none */
+static vb_i64 w_waveInOpen(args *x) { (void)x; return 2; }
+
 /* ---------------------------------------------------------------- advapi32: the registry
  * kept in ~/.local/share/linbasic-studio/registry.txt: one line per value,
  *   <key path>\t<value name>\t<type>\t<hex data>   (a key without values: <path>\t\t-1\t) */
@@ -897,6 +1314,16 @@ static vb_i64 reg_open(args *x, int sub, int out, int create)
     if (ph) *ph = reg_handle(p);
     return 0;
 }
+/* RegConnectRegistry: this computer only (lpMachineName empty): the predefined key itself; another one: ERROR_BAD_NETPATH
+   (the media.bas of the DirectX 8 SDK samples) */
+static vb_i64 a_RegConnectRegistryA(args *x)
+{
+    const char *m = a_str(x, 0);
+    vb_i32 *ph = a_long(x, 2);
+    if (m && *m && strcmp(m, "\\\\.") ) return 53;
+    if (ph) *ph = (vb_i32)a_int(x, 1);
+    return reg_root(a_int(x, 1)) ? 0 : 6;
+}
 static vb_i64 a_RegOpenKeyA(args *x) { return reg_open(x, 1, 2, 0); }
 static vb_i64 a_RegOpenKeyExA(args *x) { return reg_open(x, 1, 4, 0); }
 static vb_i64 a_RegCreateKeyA(args *x) { return reg_open(x, 1, 2, 1); }
@@ -961,6 +1388,31 @@ static vb_i64 a_RegQueryValueExA(args *x)
     if (!d) return 0;
     if (room < rv[i].n) return 234;               /* ERROR_MORE_DATA */
     memcpy(d, rv[i].data, (size_t)rv[i].n);
+    return 0;
+}
+/* RegQueryValueExW: the name in UTF-16; a string value (REG_SZ, EXPAND_SZ, MULTI_SZ) in UTF-16, its size in bytes */
+static vb_i64 a_RegQueryValueExW(args *x)
+{
+    reg_load();
+    const char *k = reg_root(a_int(x, 0));
+    if (!k) return 6;
+    const vb_wchar *wn = a_wstr(x, 1, 1);
+    char name[512]; int m = 0;
+    for (; wn && wn[m] && m < 511; m++) name[m] = wn[m] < 128 ? (char)wn[m] : '?';
+    name[m] = 0;
+    int i = reg_find(k, name);
+    vb_i32 *type = x->n > 3 && x->a[3].kind == VBD_PTR ? a_long(x, 3) : 0;
+    vb_i32 *size = x->n > 5 ? a_long(x, 5) : 0;
+    if (i < 0) return 2;
+    if (type) *type = rv[i].type;
+    int str = rv[i].type == 1 || rv[i].type == 2 || rv[i].type == 7;
+    vb_i32 need = str ? rv[i].n * 2 : rv[i].n, room = size ? *size : 0;
+    unsigned char *d = x->n > 4 && !(x->a[4].kind == VBD_INT && x->a[4].i == 0) ? (unsigned char *)a_ptr(x, 4, room > 0 ? room : 1) : 0;
+    if (size) *size = need;
+    if (!d) return 0;
+    if (room < need) return 234;                  /* ERROR_MORE_DATA */
+    if (str) { vb_wchar *w = (vb_wchar *)d; for (int j = 0; j < rv[i].n; j++) w[j] = (unsigned char)rv[i].data[j]; }
+    else memcpy(d, rv[i].data, (size_t)rv[i].n);
     return 0;
 }
 static vb_i64 a_RegQueryValueA(args *x)
@@ -1072,11 +1524,15 @@ static vb_i64 s_ShellExecuteA(args *x)
 static char *pidls[256];
 vb_i32 vb_pidl_make(const char *path)
 {
+    /* (one number for one path: the programs never free them - CoTaskMemFree, ILFree do nothing - and the list
+       of the Printers folder, of ucShellBrowse, asks for the same ones again and again) */
+    for (int i = 1; i < 256 && pidls[i]; i++) if (!strcmp(pidls[i], path)) return 0x00800000 + i * 16;
     for (int i = 1; i < 256; i++) if (!pidls[i]) { pidls[i] = strdup(path); return 0x00800000 + i * 16; }
     free(pidls[1]); pidls[1] = strdup(path);
     return 0x00800000 + 16;
 }
 static const char *pidl_path(vb_i64 p) { vb_i64 i = (p - 0x00800000) / 16; return i > 0 && i < 256 ? pidls[i] : 0; }
+const char *vb_pidl_path(vb_i32 p) { return pidl_path(p); }   /* (SHGetFileInfo of winapi_ext.inc) */
 static void csidl_path(int c, char *out, size_t n)
 {
     const char *h = getenv("HOME"); if (!h) h = "/tmp";
@@ -1101,6 +1557,81 @@ static vb_i64 s_SHGetSpecialFolderLocation(args *x)
     char p[1024]; csidl_path((int)a_int(x, 1), p, sizeof p);
     vb_i32 *out = a_long(x, 2);
     if (out) *out = vb_pidl_make(p);
+    return 0;
+}
+/* SHGetFolderLocation(hwnd, csidl, hToken, dwReserved, ppidl): as SHGetSpecialFolderLocation; CSIDL_PRINTERS (4) the
+   Printers folder of the shell (forms/shellns.inc: "::printers") */
+/* IsBadCodePtr(p): a number that is no memory of the runtime is bad (0 too: the end of a vtable the self-subclassers
+   of Paul Caton probe, Phase 20.19.3) */
+static vb_i64 k_IsBadCodePtr(args *x) { vb_i64 a = a_int(x, 0); return a && vb_ptr_try(a, 1) ? 0 : 1; }
+static vb_i64 s_SHGetFolderLocation(args *x)
+{
+    vb_i32 *out = a_long(x, 4);
+    if (!out) return (vb_i32)0x80070057;
+    int c = (int)a_int(x, 1) & 0xFF;
+    if (c == 4) { *out = vb_pidl_make("::printers"); return 0; }
+    char p[1024]; csidl_path(c, p, sizeof p);
+    *out = vb_pidl_make(p);
+    return 0;
+}
+/* ILCombine(pidl1, pidl2): the item list of the second under the first (a whole path of its own: that one) */
+static vb_i64 s_ILCombine(args *x)
+{
+    const char *a = pidl_path(a_int(x, 0)), *b = pidl_path(a_int(x, 1));
+    if (!b) return a ? vb_pidl_make(a) : 0;
+    if (!a || b[0] == '/' || !strncmp(b, "::", 2)) return vb_pidl_make(b);
+    char p[2048]; snprintf(p, sizeof p, "%s/%s", a, b);
+    return vb_pidl_make(p);
+}
+/* ILFindLastID(pidl): the last name of the list (a PIDL of the runtime for it, as ILCombine joins), ILIsEqual(a, b),
+   ILClone / ILCloneFull(pidl): the same number (the numbers are never freed), ILGetSize(pidl) */
+static vb_i64 s_ILFindLastID(args *x)
+{
+    vb_i32 p = (vb_i32)a_int(x, 0);
+    const char *a = pidl_path(p);
+    if (!a) return p;
+    if (!strncmp(a, "::", 2) && !strchr(a + 2, '/')) return p;
+    const char *b = strrchr(a, '/');
+    if (!b || !b[1]) return p;
+    return vb_pidl_make(b + 1);
+}
+static vb_i64 s_ILIsEqual(args *x)
+{
+    const char *a = pidl_path(a_int(x, 0)), *b = pidl_path(a_int(x, 1));
+    return a && b ? !strcmp(a, b) : a_int(x, 0) == a_int(x, 1);
+}
+static vb_i64 s_ILClone(args *x) { return a_int(x, 0); }
+static vb_i64 s_ILGetSize(args *x) { const char *a = pidl_path(a_int(x, 0)); return a ? (vb_i64)strlen(a) + 4 : 2; }
+/* SHParseDisplayName(pszName, pbc, ppidl, sfgaoIn, psfgaoOut): a PIDL of the runtime for the name (UTF-16) */
+static vb_i64 s_SHParseDisplayName(args *x)
+{
+    const vb_wchar *w = a_wstr(x, 0, 1);
+    vb_i32 *out = a_long(x, 2), *att = x->n > 4 && !(x->a[4].kind == VBD_INT && !x->a[4].i) ? a_long(x, 4) : 0;
+    if (!w || !out) return (vb_i32)0x80070057;    /* E_INVALIDARG */
+    char p[1024]; int n = 0;
+    for (; w[n] && n < 1023; n++) p[n] = w[n] < 128 ? (char)w[n] : '?';
+    p[n] = 0;
+    *out = vb_pidl_make(p);
+    if (att) *att = 0;
+    return 0;
+}
+/* SHGetNameFromIDList(pidl, sigdnName, ppszName): SIGDN_NORMALDISPLAY its name ("Local Disk (C:)" of a drive),
+ * SIGDN_FILESYSPATH and the others its path; a string the program frees with CoTaskMemFree */
+static vb_i64 s_SHGetNameFromIDList(args *x)
+{
+    const char *p = pidl_path(a_int(x, 0));
+    vb_i32 *out = a_long(x, 2);
+    if (!p || !out) return (vb_i32)0x80070057;
+    char nm[1100];
+    vb_i32 how = (vb_i32)a_int(x, 1);
+    size_t L = strlen(p);
+    if (how == 0 && L >= 2 && L <= 3 && p[1] == ':') snprintf(nm, sizeof nm, "Local Disk (%c:)", p[0]);
+    else if (how == 0) { const char *b = p + L; while (b > p && b[-1] != '\\' && b[-1] != '/') b--; snprintf(nm, sizeof nm, "%s", *b ? b : p); }
+    else snprintf(nm, sizeof nm, "%s", p);
+    vb_wchar w[1100]; int n = 0;
+    for (; nm[n] && n < 1099; n++) w[n] = (unsigned char)nm[n];
+    w[n] = 0;
+    *out = (vb_i32)bstr_ret(bstr_new(w, n * 2));
     return 0;
 }
 static vb_i64 s_SHGetPathFromIDListA(args *x)
@@ -1228,29 +1759,178 @@ static vb_i64 sh_DllGetVersion(args *x)
     memcpy(p + 4, v, 12);
     return 0;
 }
-/* VarPtr / VarPtrArray of msvbvm60: the address of the variable, as the VarPtr of VB */
-static vb_i64 v_VarPtr(args *x) { void *p = a_ptr(x, 0, 4); return p ? vb_varptr(p, 16) : 0; }
-static vb_i64 v_vbaCopyBytes(args *x)
+/* ---------------------------------------------------------------- the W string procedures of kernel32 / shlwapi
+ * (Phase 20.17): the strings are UTF-16 (StrPtr, LPWSTR); the ones that give a pointer into their argument give that
+ * number plus the offset, so it stays a number of VarPtr's map */
+static vb_wchar *wp_arg(args *x, int i, vb_i32 bytes)
 {
-    vb_i32 n = (vb_i32)a_int(x, 0);
-    if (bstr_copy(x, 1, 2, n)) return 0;
-    void *d = n > 0 ? a_ptr(x, 1, n) : 0, *s = n > 0 ? a_ptr(x, 2, n) : 0;
-    if (d && s) memmove(d, s, (size_t)n);
+    if (i >= x->n) return 0;
+    vb_dllarg *a = &x->a[i];
+    if (a->kind == VBD_INT) return a->i ? (vb_wchar *)vb_ptr_resolve(a->i, bytes) : 0;
+    if (a->kind == VBD_PTR) return (vb_wchar *)a->p;
     return 0;
 }
-static vb_i64 v_vbaCopyBytesZero(args *x)
+static vb_i32 wp_len(const vb_wchar *w) { vb_i32 n = 0; if (w) while (w[n]) n++; return n; }
+static vb_i64 wp_ret(args *x, int i, vb_i32 off)    /* the argument's pointer + off characters */
 {
-    vb_i32 n = (vb_i32)a_int(x, 0);
-    void *d = n > 0 ? a_ptr(x, 1, n) : 0, *s = n > 0 ? a_ptr(x, 2, n) : 0;
-    if (d && s) { memmove(d, s, (size_t)n); memset(s, 0, (size_t)n); }
+    vb_dllarg *a = &x->a[i];
+    if (a->kind == VBD_INT) return a->i + 2 * off;
     return 0;
 }
-static vb_i64 v_GetMem4(args *x) { if (bstr_copy(x, 1, 0, 4)) return 0; void *s = a_ptr(x, 0, 4), *d = a_ptr(x, 1, 4); if (s && d) memmove(d, s, 4); return 0; }
-static vb_i64 v_GetMem2(args *x) { void *s = a_ptr(x, 0, 2), *d = a_ptr(x, 1, 2); if (s && d) memmove(d, s, 2); return 0; }
-static vb_i64 v_GetMem1(args *x) { void *s = a_ptr(x, 0, 1), *d = a_ptr(x, 1, 1); if (s && d) memmove(d, s, 1); return 0; }
-static vb_i64 v_PutMem4(args *x) { vbs *ds = str_slot(x, 0); if (ds) { str_put_ptr(ds, (vb_i32)a_int(x, 1)); return 0; } vb_i32 *d = (vb_i32 *)a_ptr(x, 0, 4); if (d) *d = (vb_i32)a_int(x, 1); return 0; }
-static vb_i64 v_PutMem2(args *x) { vb_i16 *d = (vb_i16 *)a_ptr(x, 0, 2); if (d) *d = (vb_i16)a_int(x, 1); return 0; }
-static vb_i64 v_PutMem1(args *x) { vb_u8 *d = (vb_u8 *)a_ptr(x, 0, 1); if (d) *d = (vb_u8)a_int(x, 1); return 0; }
+static vb_wchar wp_low(vb_wchar c) { return c < 128 ? (vb_wchar)tolower(c) : c; }
+static vb_i64 k_lstrcpyW(args *x)
+{
+    vb_wchar *d = wp_arg(x, 0, 2), *s = wp_arg(x, 1, 2);
+    if (!d || !s) return 0;
+    vb_i32 n = wp_len(s);
+    memmove(d, s, (size_t)(n + 1) * 2);
+    return wp_ret(x, 0, 0);
+}
+static vb_i64 k_lstrcpynW(args *x)
+{
+    vb_wchar *d = wp_arg(x, 0, 2), *s = wp_arg(x, 1, 2);
+    vb_i32 m = (vb_i32)a_int(x, 2);
+    if (!d || !s || m <= 0) return 0;
+    vb_i32 n = 0;
+    while (n < m - 1 && s[n]) { d[n] = s[n]; n++; }
+    d[n] = 0;
+    return wp_ret(x, 0, 0);
+}
+static vb_i64 k_lstrcatW(args *x)
+{
+    vb_wchar *d = wp_arg(x, 0, 2), *s = wp_arg(x, 1, 2);
+    if (!d || !s) return 0;
+    vb_i32 n = wp_len(d), m = wp_len(s);
+    memmove(d + n, s, (size_t)(m + 1) * 2);
+    return wp_ret(x, 0, 0);
+}
+static vb_i64 wcmp(const vb_wchar *a, const vb_wchar *b, int ci)
+{
+    static const vb_wchar wz[1] = { 0 };
+    if (!a) a = wz;
+    if (!b) b = wz;
+    vb_i32 mk = vb_mark();
+    vbs sa = { (vb_wchar *)a, wp_len(a), 0 }, sb = { (vb_wchar *)b, wp_len(b), 0 };
+    int r = strcoll(ci ? vb_stoutf8(vb_lcase(sa)) : vb_stoutf8(sa), ci ? vb_stoutf8(vb_lcase(sb)) : vb_stoutf8(sb));
+    vb_release(mk);
+    return r < 0 ? -1 : r > 0;
+}
+static vb_i64 k_lstrcmpW(args *x) { return wcmp(wp_arg(x, 0, 2), wp_arg(x, 1, 2), 0); }
+static vb_i64 k_lstrcmpiW(args *x) { return wcmp(wp_arg(x, 0, 2), wp_arg(x, 1, 2), 1); }
+/* StrCmpLogicalW: the digits as numbers ("file2" < "file10"), the rest without case */
+static vb_i64 sh_StrCmpLogicalW(args *x)
+{
+    const vb_wchar *a = wp_arg(x, 0, 2), *b = wp_arg(x, 1, 2);
+    if (!a || !b) return a ? 1 : b ? -1 : 0;
+    while (*a && *b) {
+        if (*a >= '0' && *a <= '9' && *b >= '0' && *b <= '9') {
+            while (*a == '0') a++;
+            while (*b == '0') b++;
+            const vb_wchar *ea = a, *eb = b;
+            while (*ea >= '0' && *ea <= '9') ea++;
+            while (*eb >= '0' && *eb <= '9') eb++;
+            if (ea - a != eb - b) return ea - a < eb - b ? -1 : 1;
+            for (; a < ea; a++, b++) if (*a != *b) return *a < *b ? -1 : 1;
+            continue;
+        }
+        vb_wchar ca = wp_low(*a), cb = wp_low(*b);
+        if (ca != cb) { vb_wchar s1[2] = { ca, 0 }, s2[2] = { cb, 0 }; return wcmp(s1, s2, 1); }
+        a++; b++;
+    }
+    return *a ? 1 : *b ? -1 : 0;
+}
+static vb_i32 wp_name(const vb_wchar *s)     /* the offset of the name after the last \ / : */
+{
+    vb_i32 n = wp_len(s), k = 0;
+    for (vb_i32 i = 0; i < n; i++) if ((s[i] == '\\' || s[i] == '/' || s[i] == ':') && i + 1 < n) k = i + 1;
+    return k;
+}
+static vb_i64 sh_PathFindFileNameW(args *x) { const vb_wchar *s = wp_arg(x, 0, 2); return s ? wp_ret(x, 0, wp_name(s)) : 0; }
+static vb_i64 sh_PathFindExtensionW(args *x)
+{
+    const vb_wchar *s = wp_arg(x, 0, 2);
+    if (!s) return 0;
+    vb_i32 n = wp_len(s), k = n;
+    for (vb_i32 i = n - 1; i >= 0 && s[i] != '\\' && s[i] != '/' && s[i] != ' '; i--) if (s[i] == '.') { k = i; break; }
+    return wp_ret(x, 0, k);
+}
+static vb_i64 sh_PathGetArgsW(args *x)
+{
+    const vb_wchar *s = wp_arg(x, 0, 2);
+    if (!s) return 0;
+    vb_i32 i = 0, q = 0;
+    for (; s[i]; i++) { if (s[i] == '"') q = !q; else if (s[i] == ' ' && !q) { i++; break; } }
+    return wp_ret(x, 0, i);
+}
+static vb_i64 sh_PathIsUNCW(args *x) { const vb_wchar *s = wp_arg(x, 0, 2); return s && s[0] == '\\' && s[1] == '\\'; }
+static vb_i64 sh_PathRemoveFileSpecW(args *x)
+{
+    vb_wchar *s = wp_arg(x, 0, 2);
+    if (!s) return 0;
+    vb_i32 n = wp_len(s), k = -1;
+    for (vb_i32 i = 0; i < n; i++) if (s[i] == '\\' || s[i] == '/') k = i;
+    if (k < 0) { if (n) { s[0] = 0; return 1; } return 0; }
+    if (k == 2 && s[1] == ':') k = 3;           /* C:\ stays */
+    if (k >= n) return 0;
+    s[k] = 0;
+    return 1;
+}
+static vb_i64 sh_PathAddBackslashW(args *x)
+{
+    vb_wchar *s = wp_arg(x, 0, 2);
+    if (!s) return 0;
+    vb_i32 n = wp_len(s);
+    if (n && s[n - 1] != '\\') { s[n] = '\\'; s[n + 1] = 0; n++; }
+    return wp_ret(x, 0, n);
+}
+static vb_i64 sh_PathStripPathW(args *x)
+{
+    vb_wchar *s = wp_arg(x, 0, 2);
+    if (!s) return 0;
+    vb_i32 k = wp_name(s), n = wp_len(s);
+    memmove(s, s + k, (size_t)(n - k + 1) * 2);
+    return 0;
+}
+static vb_i64 sh_PathCombineW(args *x)
+{
+    vb_wchar *d = wp_arg(x, 0, 520), *a = wp_arg(x, 1, 2), *b = wp_arg(x, 2, 2);
+    if (!d) return 0;
+    vb_wchar t[1040]; vb_i32 n = 0;
+    if (b && (b[0] == '\\' || (b[0] && b[1] == ':'))) a = 0;
+    if (a) { for (vb_i32 i = 0; a[i] && n < 1000; i++) t[n++] = a[i]; if (n && t[n - 1] != '\\' && b && b[0]) t[n++] = '\\'; }
+    if (b) for (vb_i32 i = 0; b[i] && n < 1030; i++) t[n++] = b[i];
+    if (n > 259) n = 259;
+    memcpy(d, t, (size_t)n * 2); d[n] = 0;
+    return wp_ret(x, 0, 0);
+}
+/* PathMatchSpecW(file, spec): * and ? without case; the spec may have several, separated by ; */
+static int wmatch(const vb_wchar *f, const vb_wchar *p, const vb_wchar *pe)
+{
+    if (p == pe) return !*f;
+    if (*p == '*') { for (;; f++) { if (wmatch(f, p + 1, pe)) return 1; if (!*f) return 0; } }
+    if (!*f) return 0;
+    if (*p != '?' && wp_low(*p) != wp_low(*f)) return 0;
+    return wmatch(f + 1, p + 1, pe);
+}
+static vb_i64 sh_PathMatchSpecW(args *x)
+{
+    const vb_wchar *f = wp_arg(x, 0, 2), *p = wp_arg(x, 1, 2);
+    if (!f || !p) return 0;
+    const vb_wchar *nm = f + wp_name(f);
+    while (*p) {
+        while (*p == ' ' || *p == ';') p++;
+        const vb_wchar *e = p;
+        while (*e && *e != ';') e++;
+        const vb_wchar *t = e;
+        while (t > p && t[-1] == ' ') t--;
+        if (t > p && (wmatch(nm, p, t) || wmatch(f, p, t))) return 1;
+        p = e;
+    }
+    return 0;
+}
+static vb_i64 sh_PathIsNetworkPathW(args *x) { return sh_PathIsUNCW(x); }
+
+#include "wininet.inc"
 
 static const struct { const char *lib, *name; apifn fn; } apis2[] = {
     { "user32", "SetRect", u_SetRect }, { "user32", "SetRectEmpty", u_SetRectEmpty }, { "user32", "CopyRect", u_CopyRect },
@@ -1261,13 +1941,16 @@ static const struct { const char *lib, *name; apifn fn; } apis2[] = {
     { "user32", "CharUpperA", u_CharUpperA }, { "user32", "CharLowerA", u_CharLowerA },
     { "user32", "ExitWindowsEx", ret0 }, { "user32", "SwapMouseButton", ret0 }, { "user32", "ClipCursor", ret1 },
     { "user32", "RegisterHotKey", ret1 }, { "user32", "UnregisterHotKey", ret1 }, { "user32", "WinHelpA", ret0 },
-    { "user32", "SetWindowsHookExA", k_handle }, { "user32", "SetWindowsHookEx", k_handle },
+    { "user32", "SetWindowsHookExA", k_handle }, { "user32", "SetWindowsHookEx", k_handle }, { "user32", "SetWindowsHookExW", k_handle },
     { "user32", "UnhookWindowsHookEx", ret1 }, { "user32", "CallNextHookEx", ret0 },
     { "comctl32", "InitCommonControls", ret1 }, { "comctl32", "InitCommonControlsEx", ret1 },
     { "kernel32", "GetShortPathNameA", k_GetShortPathNameA }, { "kernel32", "GetLongPathNameA", k_GetShortPathNameA },
     { "kernel32", "GetFullPathNameA", k_GetFullPathNameA },
     { "kernel32", "GetVolumeInformationA", k_GetVolumeInformationA }, { "kernel32", "GetVolumeInformation", k_GetVolumeInformationA },
-    { "kernel32", "GetLogicalDriveStringsA", k_GetLogicalDriveStringsA }, { "kernel32", "GetLogicalDrives", k_GetLogicalDrives },
+    { "kernel32", "GetLogicalDriveStringsA", k_GetLogicalDriveStringsA }, { "kernel32", "GetLogicalDriveStringsW", k_GetLogicalDriveStringsW },
+    { "kernel32", "CreateActCtxA", k_CreateActCtx }, { "kernel32", "CreateActCtxW", k_CreateActCtx },
+    { "kernel32", "CreateActCtx", k_CreateActCtx }, { "kernel32", "ActivateActCtx", k_ActivateActCtx },
+    { "kernel32", "DeactivateActCtx", ret1 }, { "kernel32", "ReleaseActCtx", ret1 }, { "kernel32", "GetLogicalDrives", k_GetLogicalDrives },
     { "kernel32", "GetDriveTypeA", k_GetDriveTypeA }, { "kernel32", "GetDriveType", k_GetDriveTypeA },
     { "kernel32", "GetDiskFreeSpaceA", k_GetDiskFreeSpaceA }, { "kernel32", "GetDiskFreeSpaceExA", k_GetDiskFreeSpaceExA },
     { "kernel32", "GetModuleHandleA", k_GetModuleHandleA }, { "kernel32", "GetModuleFileNameA", k_GetModuleFileNameA },
@@ -1275,11 +1958,22 @@ static const struct { const char *lib, *name; apifn fn; } apis2[] = {
     { "kernel32", "GetCurrentThreadId", k_GetCurrentThreadId },
     { "kernel32", "LoadLibraryA", k_LoadLibraryA }, { "kernel32", "LoadLibrary", k_LoadLibraryA },
     { "kernel32", "FreeLibrary", ret1 }, { "kernel32", "GetProcAddress", k_GetProcAddress },
+    { "kernel32", "FindResourceW", k_FindResource }, { "kernel32", "FindResourceA", k_FindResource },
+    { "kernel32", "FindResource", k_FindResource }, { "kernel32", "LoadResource", k_LoadResource },
+    { "kernel32", "LockResource", k_LockResource }, { "kernel32", "SizeofResource", k_SizeofResource },
+    { "kernel32", "FreeResource", ret0 },
+    { "ole32", "CoCreateInstance", o_CoCreateInstance }, { "ole32", "CreateStreamOnHGlobal", o_CreateStreamOnHGlobal },
+    { "ntdll", "RtlInitUnicodeString", nt_RtlInitUnicodeString }, { "ntdll", "RtlFreeUnicodeString", ret0 },
+    { "ntdll", "NtCreateFile", nt_NtCreateFile }, { "ntdll", "NtOpenFile", nt_NtCreateFile },
+    { "ntdll", "NtQueryDirectoryFile", nt_NtQueryDirectoryFile }, { "ntdll", "NtClose", nt_NtClose },
     { "kernel32", "GetVersion", k_GetVersion }, { "kernel32", "GetCommandLineA", k_GetCommandLineA },
     { "kernel32", "lstrcpynA", k_lstrcpynA }, { "kernel32", "lstrcpyn", k_lstrcpynA },
     { "kernel32", "GetCurrentDirectoryA", k_GetCurrentDirectoryA }, { "kernel32", "SetCurrentDirectoryA", k_SetCurrentDirectoryA },
     { "kernel32", "ExpandEnvironmentStringsA", k_ExpandEnvironmentStringsA },
     { "kernel32", "GetSystemTime", k_GetSystemTime }, { "kernel32", "GetLocalTime", k_GetLocalTime },
+    { "kernel32", "SystemTimeToFileTime", k_SystemTimeToFileTime }, { "kernel32", "FileTimeToSystemTime", k_FileTimeToSystemTime },
+    { "kernel32", "FileTimeToLocalFileTime", k_FileTimeToLocalFileTime }, { "kernel32", "LocalFileTimeToFileTime", k_LocalFileTimeToFileTime },
+    { "kernel32", "CompareFileTime", k_CompareFileTime }, { "kernel32", "GetSystemTimeAsFileTime", k_GetSystemTimeAsFileTime },
     { "kernel32", "GetTimeZoneInformation", k_GetTimeZoneInformation },
     { "kernel32", "GetUserDefaultLCID", k_GetUserDefaultLCID }, { "kernel32", "GetSystemDefaultLCID", k_GetUserDefaultLCID },
     { "kernel32", "GetThreadLocale", k_GetUserDefaultLCID }, { "kernel32", "GetUserDefaultLangID", k_GetUserDefaultLangID },
@@ -1297,7 +1991,7 @@ static const struct { const char *lib, *name; apifn fn; } apis2[] = {
     { "kernel32", "FindClose", k_FindClose }, { "kernel32", "CreateToolhelp32Snapshot", k_CreateToolhelp32Snapshot },
     { "kernel32", "Process32First", k_Process32First }, { "kernel32", "Process32Next", k_Process32Next },
     { "kernel32", "GetPriorityClass", k_GetPriorityClass },
-    { "kernel32", "IsBadCodePtr", ret0 }, { "kernel32", "LoadLibraryExA", k_LoadLibraryA },
+    { "kernel32", "IsBadCodePtr", k_IsBadCodePtr }, { "kernel32", "LoadLibraryExA", k_LoadLibraryA },
     { "winmm", "timeGetDevCaps", w_timeGetDevCaps },
     { "kernel32", "CloseHandle", k_CloseHandle }, { "kernel32", "GetFileSize", k_GetFileSize },
     { "kernel32", "SetFilePointer", k_SetFilePointer }, { "kernel32", "SetEndOfFile", k_SetEndOfFile },
@@ -1318,20 +2012,23 @@ static const struct { const char *lib, *name; apifn fn; } apis2[] = {
     { "kernel32", "AllocConsole", ret1 }, { "kernel32", "FreeConsole", ret1 },
     { "advapi32", "RegOpenKeyA", a_RegOpenKeyA }, { "advapi32", "RegOpenKey", a_RegOpenKeyA },
     { "advapi32", "RegOpenKeyExA", a_RegOpenKeyExA }, { "advapi32", "RegOpenKeyEx", a_RegOpenKeyExA },
+    { "advapi32", "RegConnectRegistryA", a_RegConnectRegistryA }, { "advapi32", "RegConnectRegistry", a_RegConnectRegistryA },
     { "advapi32", "RegCreateKeyA", a_RegCreateKeyA }, { "advapi32", "RegCreateKey", a_RegCreateKeyA },
     { "advapi32", "RegCreateKeyExA", a_RegCreateKeyExA }, { "advapi32", "RegCreateKeyEx", a_RegCreateKeyExA },
     { "advapi32", "RegCloseKey", a_RegCloseKey }, { "advapi32", "RegFlushKey", ret0 },
     { "advapi32", "RegSetValueExA", a_RegSetValueExA }, { "advapi32", "RegSetValueEx", a_RegSetValueExA },
     { "advapi32", "RegSetValueExString", a_RegSetValueExA }, { "advapi32", "RegSetValueExLong", a_RegSetValueExA },
     { "advapi32", "RegSetValueA", a_RegSetValueA },
-    { "advapi32", "RegQueryValueExA", a_RegQueryValueExA }, { "advapi32", "RegQueryValueEx", a_RegQueryValueExA },
+    { "advapi32", "RegQueryValueExA", a_RegQueryValueExA }, { "advapi32", "RegQueryValueExW", a_RegQueryValueExW }, { "advapi32", "RegQueryValueEx", a_RegQueryValueExA },
     { "advapi32", "RegQueryValueA", a_RegQueryValueA },
     { "advapi32", "RegDeleteValueA", a_RegDeleteValueA }, { "advapi32", "RegDeleteKeyA", a_RegDeleteKeyA },
     { "advapi32", "RegEnumKeyA", a_RegEnumKeyA }, { "advapi32", "RegEnumKeyExA", a_RegEnumKeyA },
     { "advapi32", "RegEnumValueA", a_RegEnumValueA }, { "advapi32", "RegQueryInfoKeyA", a_RegQueryInfoKeyA },
     { "shell32", "ShellExecuteA", s_ShellExecuteA }, { "shell32", "ShellExecute", s_ShellExecuteA },
     { "shell32", "SHGetSpecialFolderLocation", s_SHGetSpecialFolderLocation },
-    { "shell32", "SHGetPathFromIDListA", s_SHGetPathFromIDListA }, { "shell32", "SHGetPathFromIDList", s_SHGetPathFromIDListA },
+    { "shell32", "SHGetFolderLocation", s_SHGetFolderLocation }, { "shell32", "ILCombine", s_ILCombine }, { "shell32", "ILFindLastID", s_ILFindLastID }, { "shell32", "ILIsEqual", s_ILIsEqual },
+    { "shell32", "ILClone", s_ILClone }, { "shell32", "ILCloneFull", s_ILClone }, { "shell32", "ILGetSize", s_ILGetSize },
+    { "shell32", "SHGetPathFromIDListA", s_SHGetPathFromIDListA }, { "shell32", "SHParseDisplayName", s_SHParseDisplayName }, { "shell32", "SHGetNameFromIDList", s_SHGetNameFromIDList }, { "shell32", "ILFree", ret0 }, { "shell32", "SHGetPathFromIDList", s_SHGetPathFromIDListA },
     { "shell32", "SHGetSpecialFolderPathA", s_SHGetSpecialFolderPathA }, { "shell32", "SHGetFolderPathA", s_SHGetFolderPathA },
     { "shfolder", "SHGetFolderPathA", s_SHGetFolderPathA },
     { "shell32", "SHFileOperationA", s_SHFileOperationA }, { "shell32", "SHFileOperation", s_SHFileOperationA },
@@ -1342,7 +2039,27 @@ static const struct { const char *lib, *name; apifn fn; } apis2[] = {
     { "ole32", "CoInitialize", ret0 }, { "ole32", "CoUninitialize", ret0 },
     { "winmm", "timeBeginPeriod", ret0 }, { "winmm", "timeEndPeriod", ret0 }, { "winmm", "midiOutGetNumDevs", ret0 },
     { "winmm", "waveOutSetVolume", ret0 }, { "winmm", "waveOutGetVolume", w_waveOutGetVolume },
+    { "winmm", "mixerGetNumDevs", w_mixerGetNumDevs }, { "winmm", "mixerOpen", w_mixerOpen }, { "winmm", "mixerClose", w_mixerClose },
+    { "winmm", "mixerGetID", w_mixerGetID }, { "winmm", "mixerMessage", w_mixerMessage },
+    { "winmm", "mixerGetDevCapsA", w_mixerGetDevCapsA }, { "winmm", "mixerGetLineInfoA", w_mixerGetLineInfoA },
+    { "winmm", "mixerGetLineControlsA", w_mixerGetLineControlsA },
+    { "winmm", "mixerGetControlDetailsA", w_mixerGetControlDetailsA }, { "winmm", "mixerSetControlDetails", w_mixerSetControlDetails },
+    { "winmm", "waveInGetNumDevs", ret0 }, { "winmm", "waveInOpen", w_waveInOpen },
     { "wininet", "InternetGetConnectedState", i_InternetGetConnectedState }, { "wininet", "InternetAttemptConnect", ret0 },
+    { "wininet", "InternetOpenA", wi_InternetOpenA }, { "wininet", "InternetOpenUrlA", wi_InternetOpenUrlA },
+    { "wininet", "InternetReadFile", wi_InternetReadFile }, { "wininet", "InternetCloseHandle", wi_InternetCloseHandle },
+    { "wininet", "InternetConnectA", wi_InternetConnectA }, { "wininet", "HttpOpenRequestA", wi_HttpOpenRequestA },
+    { "wininet", "HttpAddRequestHeadersA", wi_HttpAddRequestHeadersA }, { "wininet", "HttpSendRequestA", wi_HttpSendRequestA },
+    { "wininet", "HttpQueryInfoA", wi_HttpQueryInfoA }, { "wininet", "FtpGetFileA", wi_FtpGetFileA },
+    { "wininet", "FtpPutFileA", wi_FtpPutFileA }, { "wininet", "FtpSetCurrentDirectoryA", wi_FtpSetCurrentDirectoryA },
+    { "wininet", "FtpGetCurrentDirectoryA", wi_FtpGetCurrentDirectoryA }, { "wininet", "FtpCreateDirectoryA", wi_FtpCreateDirectoryA },
+    { "wininet", "FtpRemoveDirectoryA", wi_FtpRemoveDirectoryA }, { "wininet", "FtpDeleteFileA", wi_FtpDeleteFileA },
+    { "wininet", "FtpRenameFileA", wi_FtpRenameFileA }, { "wininet", "InternetGetLastResponseInfoA", wi_InternetGetLastResponseInfoA },
+    { "wininet", "InternetGetConnectedStateExA", wi_InternetGetConnectedStateExA },
+    { "wininet", "InternetGetConnectedStateEx", wi_InternetGetConnectedStateExA },
+    { "wininet", "InternetCheckConnectionA", ret1 }, { "wininet", "InternetSetOptionA", ret1 },
+    { "wininet", "InternetAutodial", ret1 }, { "wininet", "InternetAutodialHangup", ret1 },
+    { "wininet", "InternetDial", ret0 }, { "wininet", "InternetHangUp", ret0 },
     { "version", "GetFileVersionInfoSizeA", ret0 }, { "version", "GetFileVersionInfoA", ret0 },
     { "kernel32", "SleepEx", k_SleepEx }, { "kernel32", "GetStdHandle", k_GetStdHandle },
     { "kernel32", "GlobalAddAtomA", k_GlobalAddAtomA }, { "kernel32", "GlobalDeleteAtom", ret0 },
@@ -1354,12 +2071,16 @@ static const struct { const char *lib, *name; apifn fn; } apis2[] = {
     { "kernel32", "SetConsoleTitleA", ret1 }, { "kernel32", "SetProcessWorkingSetSize", ret1 },
     { "shlwapi", "PathFileExistsA", sh_PathFileExistsA }, { "shlwapi", "PathFileExists", sh_PathFileExistsA },
     { "shlwapi", "PathIsDirectoryA", sh_PathIsDirectoryA }, { "shlwapi", "DllGetVersion", sh_DllGetVersion },
+    { "kernel32", "lstrcpyW", k_lstrcpyW }, { "kernel32", "lstrcpynW", k_lstrcpynW }, { "kernel32", "lstrcatW", k_lstrcatW },
+    { "kernel32", "lstrcmpW", k_lstrcmpW }, { "kernel32", "lstrcmpiW", k_lstrcmpiW },
+    { "shlwapi", "StrCmpLogicalW", sh_StrCmpLogicalW }, { "shlwapi", "PathFindFileNameW", sh_PathFindFileNameW },
+    { "shlwapi", "PathFindExtensionW", sh_PathFindExtensionW }, { "shlwapi", "PathGetArgsW", sh_PathGetArgsW },
+    { "shlwapi", "PathIsUNCW", sh_PathIsUNCW }, { "shlwapi", "PathIsNetworkPathW", sh_PathIsNetworkPathW },
+    { "shlwapi", "PathRemoveFileSpecW", sh_PathRemoveFileSpecW }, { "shlwapi", "PathAddBackslashW", sh_PathAddBackslashW },
+    { "shlwapi", "PathStripPathW", sh_PathStripPathW }, { "shlwapi", "PathCombineW", sh_PathCombineW },
+    { "shlwapi", "PathMatchSpecW", sh_PathMatchSpecW },
     { "shlwapi", "SHAutoComplete", ret0 }, { "comctl32", "DllGetVersion", sh_DllGetVersion },
     { "shell32", "DllGetVersion", sh_DllGetVersion }, { "shell32", "IsUserAnAdmin", ret0 },
-    { "msvbvm60", "VarPtr", v_VarPtr }, { "msvbvm60", "__vbaCopyBytes", v_vbaCopyBytes },
-    { "msvbvm60", "__vbaCopyBytesZero", v_vbaCopyBytesZero },
-    { "msvbvm60", "GetMem4", v_GetMem4 }, { "msvbvm60", "GetMem2", v_GetMem2 }, { "msvbvm60", "GetMem1", v_GetMem1 },
-    { "msvbvm60", "PutMem4", v_PutMem4 }, { "msvbvm60", "PutMem2", v_PutMem2 }, { "msvbvm60", "PutMem1", v_PutMem1 },
     { "winmm", "midiOutOpen", ret0 }, { "winmm", "midiOutClose", ret0 }, { "winmm", "midiOutShortMsg", ret0 },
     { "winmm", "midiOutReset", ret0 }, { "winmm", "midiOutSetVolume", ret0 },
     { "advapi32", "CloseEventLog", ret1 }, { "advapi32", "OpenEventLogA", k_handle }, { "advapi32", "ReportEventA", ret1 },

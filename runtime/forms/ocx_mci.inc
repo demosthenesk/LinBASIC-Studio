@@ -392,8 +392,10 @@ struct OcxMMControl : Ocx {
         else if (cmd == "pause" && mode() != 526 && mode() != 527) e = 0;
         else if (cmd == "pause") e = send("pause " + alias + flags, &r, use_notify);
         else if (cmd == "stop") e = send("stop " + alias + flags, &r, use_notify);
-        else if (cmd == "back") e = send(QString("step %1 reverse by %2").arg(alias).arg(frames) + flags, &r, use_notify);
-        else if (cmd == "step") e = send(QString("step %1 by %2").arg(alias).arg(frames) + flags, &r, use_notify);
+        /* Step / Back wait for the frames (VB6 in Win7, oracle f_mci: Mode 525 right after them, four runs; the
+           AVIVideo of Windows is still seeking / playing after a step without wait) */
+        else if (cmd == "back") e = send(QString("step %1 reverse by %2").arg(alias).arg(frames) + (flags.contains(" wait") ? flags : flags + " wait"), &r, use_notify);
+        else if (cmd == "step") e = send(QString("step %1 by %2").arg(alias).arg(frames) + (flags.contains(" wait") ? flags : flags + " wait"), &r, use_notify);
         else if (cmd == "prev") e = send("seek " + alias + " to start" + flags, &r, use_notify);
         else if (cmd == "next") e = send("seek " + alias + " to end" + flags, &r, use_notify);
         else if (cmd == "seek") e = send("seek " + alias + " to " + (to_set ? time_text(to) : QString("start")) + flags, &r, use_notify);

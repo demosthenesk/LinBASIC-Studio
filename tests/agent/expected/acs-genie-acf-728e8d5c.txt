@@ -1,0 +1,15 @@
+load 0 
+kind acf version 2.1 set 2.0 guid {C3B28D02-B254-11D0-B464-0080C7F5EE85} size 128x128 transparent 10 flags 00000210
+voice 0
+balloon 1 lines 2 cpl 28 fg 000000 bg ffffe1 border 000000 font MS Sans Serif height -13 weight 400 italic 0
+palette 256 transparent ff00ff tray 0x0 -
+languages 1: 0009
+localized 0409 -> 0009 name 5:c852fa10 desc 88:152a03d2 extra 116:cb1ab9b1
+states 3: SHOWING=1 HIDING=1 SPEAKING=1
+images 0 sounds 0 animations 5
+anim RestPose transition 2 return - frames 1 ms 100 overlays 7 branches 0 sounds 0 render aadf1cb351
+anim Show transition 2 return - frames 11 ms 1000 overlays 0 branches 0 sounds 1 render 05e77b7e24
+anim Hide transition 2 return - frames 13 ms 1100 overlays 0 branches 0 sounds 1 render 911cba8879
+anim Explain transition 1 return - frames 7 ms 480 overlays 7 branches 0 sounds 0 render 555c056b6e
+anim Greet transition 1 return - frames 15 ms 1130 overlays 7 branches 1 sounds 0 render 9481be8ed0
+bad 0

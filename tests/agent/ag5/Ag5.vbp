@@ -1,0 +1,10 @@
+Type=Exe
+Reference=*\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\Windows\system32\stdole2.tlb#OLE Automation
+Object={F5BE8BC2-7DE6-11D0-91FE-00C04FD701A5}#2.0#0; AgentCtl.dll
+Form=frmAg5.frm
+Startup="frmAg5"
+ExeName32="Ag5.exe"
+Name="Ag5"
+Title="Ag5"
+CompilationType=0
+OptimizationType=0

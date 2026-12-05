@@ -1,0 +1,5 @@
+Type=Exe
+Module=M; c43_var_hides_sub.bas
+Startup="Sub Main"
+Name="c43_var_hides_sub"
+ExeName32="c43_var_hides_sub.exe"

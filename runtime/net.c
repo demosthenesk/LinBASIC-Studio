@@ -136,6 +136,27 @@ long long lbnet_open(int udp)
 #endif
     return (long long)s;
 }
+/* a UDP socket that shares its port with others and sends to broadcast addresses (the enumerations of DirectPlay 8:
+   every session of the computer on the port of DPNSVR) */
+int lbnet_udp_share(long long h)
+{
+    int one = 1;
+    if (setsockopt(S(h), SOL_SOCKET, SO_REUSEADDR, (const char *)&one, sizeof one)) return lasterr();
+    if (setsockopt(S(h), SOL_SOCKET, SO_BROADCAST, (const char *)&one, sizeof one)) return lasterr();
+    return 0;
+}
+/* the socket joins a multicast group ("239.255.80.73"), the datagrams it sends there come back to the computer too */
+int lbnet_mcast_join(long long h, const char *group)
+{
+    struct ip_mreq m;
+    memset(&m, 0, sizeof m);
+    if (inet_pton(AF_INET, group, &m.imr_multiaddr) != 1) return 10049;
+    m.imr_interface.s_addr = htonl(INADDR_ANY);
+    if (setsockopt(S(h), IPPROTO_IP, IP_ADD_MEMBERSHIP, (const char *)&m, sizeof m)) return lasterr();
+    int one = 1;
+    setsockopt(S(h), IPPROTO_IP, IP_MULTICAST_LOOP, (const char *)&one, sizeof one);
+    return 0;
+}
 void lbnet_close(long long h)
 {
     if (h == -1) return;

@@ -1,0 +1,7 @@
+== start
+signature True first at +&H6F8
+methods 4
+ordinal 1: hr 0 result 42
+ordinal 2: hr 0 y 12 z True seen 7
+first: hr 0 result 304
+== end

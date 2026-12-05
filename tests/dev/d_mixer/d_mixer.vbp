@@ -1,0 +1,5 @@
+Type=Exe
+Module=M; M.bas
+Startup="Sub Main"
+ExeName32="d_mixer.exe"
+Name="d_mixer"

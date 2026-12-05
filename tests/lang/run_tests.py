@@ -7,7 +7,9 @@
 import json, os, shutil, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'compiler'))
-from lbvc.driver import compile_project, build_exe, find_runtime   # noqa: E402
+sys.path.insert(0, os.path.join(HERE, '..'))
+from progrun import run_prog   # noqa: E402  (tests/progrun.py: a program that does not end, with its Wine)
+from lbvc.driver import compile_project, build_exe, find_runtime, parse_order   # noqa: E402
 
 HARNESS = '''Attribute VB_Name = "HARNESS"
 Option Explicit
@@ -39,6 +41,8 @@ def oracle_env():
 
 def run(name, spec, rt, work):
     sub, extra = (spec, []) if isinstance(spec, str) else (spec['sub'], spec.get('files', []))
+    # "order": the test as VB6 compiles it to native code ("fast" ...: lbvc --order); P-code otherwise
+    order = parse_order(spec['order']) if isinstance(spec, dict) and spec.get('order') else None
     d = os.path.join(work, name)
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(d)
@@ -46,7 +50,8 @@ def run(name, spec, rt, work):
     with open(h, 'wb') as f:
         f.write(HARNESS.format(sub=sub).replace('\n', '\r\n').encode('cp1252'))
     try:
-        csrc, _ = compile_project([os.path.join(HERE, name + '.bas')] + [os.path.join(HERE, x) for x in extra] + [h])
+        csrc, _ = compile_project([os.path.join(HERE, (spec.get('file') if isinstance(spec, dict) else None) or name + '.bas')]
+                                  + [os.path.join(HERE, x) for x in extra] + [h], order=order)
     except Exception as e:
         return 'compile', str(e)
     exe = os.path.join(d, 'prog')
@@ -56,7 +61,7 @@ def run(name, spec, rt, work):
     env = oracle_env()
     if target != 'linux':
         env.setdefault('WINEDEBUG', '-all')
-    r = subprocess.run(cmd, cwd=d, capture_output=True, text=True, timeout=120, env=env)
+    r = run_prog(cmd, 120, cwd=d, capture_output=True, text=True, env=env)
     out = os.path.join(d, 'out.txt')
     got = open(out, 'rb').read() if os.path.exists(out) else b''
     if r.returncode != 0:
@@ -68,8 +73,8 @@ def run(name, spec, rt, work):
 # counted as failures
 WINE_KNOWN = {
     't_declare': "Wine: Sleep 50 between two GetTickCount can measure less than 40 ms",
-    't_declare2': "Wine: lstrlenA(vbNullString) sets LastDllError 87 (Windows: unchanged, 71); win64: a BSTR "
-                  "pointer is 8 bytes, so CopyMemory p, b(8), 4 of a VARIANT reads half of it (VB6 is 32-bit)",
+    't_declare2': "Wine: lstrlenA(vbNullString) sets LastDllError 87 (Windows: unchanged, 71); on Windows 7 32-bit "
+                  "and 64-bit the test passes (tools/vmtest.sh, 2026-12-02)",
 }
 
 

@@ -1,0 +1,7 @@
+Type=Exe
+Reference=*\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\Windows\system32\stdole2.tlb#OLE Automation
+Form=F.frm
+Module=ModMain; ModMain.bas
+Startup="Sub Main"
+ExeName32="WS384.exe"
+Name="WS384"

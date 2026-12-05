@@ -57,11 +57,15 @@ char *vb_stoutf8(vbs s);                       /* temporary C string       */
 extern VB_IMPORT vb_i32 vb_errpend;                      /* error raised, not handled yet */
 extern VB_IMPORT char *vb_stack_lim;                   /* below it: Out of stack space (28) */
 extern VB_IMPORT vb_i32 vb_fpchecks;     /* 0: Remove Floating Point Error Checks (native code) */
+extern VB_IMPORT vb_i32 vb_dbg_server;         /* a COM server in a run of the IDE: its errors go to the program
+                                                   that called it (Break on Unhandled Errors does not stop) */
+extern VB_IMPORT vb_i32 vb_nonmodal_allowed;   /* App.NonModalAllowed: 0 in a COM server whose host is no VB program */
 extern VB_IMPORT vb_i32 vb_fpstore;      /* the pending error is a floating-point one: the result is stored */
 void vb_fpraise(vb_i32 number);          /* error 6 / 11 of a floating-point operation (none without checks) */
 void vb_raise(vb_i32 number);                  /* run-time error with the standard text */
 void vb_raise_arg(vb_i32 number, const char *arg);   /* ... whose |1 is arg */
 void vb_raise_full(vb_i32 number, vbs source, vbs description);
+void vb_raise_full_keep(vb_i32 number, vbs source, vbs description);   /* (an empty Description stays empty) */
 void vb_err_raise(vb_i32 number, vbs source, vbs description, vb_i32 ctx, vb_i32 flags);   /* Err.Raise, Error */
 void vb_err_raise_hf(vb_i32 number, vbs source, vbs description, vbs helpfile, vb_i32 ctx, vb_i32 flags);   /* with HelpFile (flag 8) */
 vb_i32 vb_err_helpcontext(void);
@@ -181,16 +185,42 @@ struct vb_sink { vbobj listener; vbobj *field; const vb_fn *handlers; vb_sink *n
 #ifndef VB_WINDOWS_VT                  /* com.c includes the headers of Windows first: the same values (VARENUM) */
 enum { VT_EMPTY = 0, VT_NULL = 1, VT_I2 = 2, VT_I4 = 3, VT_R4 = 4, VT_R8 = 5, VT_CY = 6,
        VT_DATE = 7, VT_BSTR = 8, VT_DISPATCH = 9, VT_ERROR = 10, VT_BOOL = 11, VT_VARIANT = 12, VT_DECIMAL = 14, VT_UI1 = 17,
-       VT_RECORD = 36, VT_ARRAY = 0x2000 };
+       VT_I8 = 20, VT_RECORD = 36, VT_ARRAY = 0x2000 };
 #endif
 struct vbrec;                          /* VT_RECORD: a Type in a Variant (u.rec, its own copy) */
 struct vbarr;
 /* vt = VT_ARRAY | element type: the Variant owns a copy of an array (u.a) */
 typedef struct vbvar {
     vb_u16 vt; vb_u16 pad;             /* VT_DECIMAL: pad = scale | 0x8000 when negative */
-    union { vb_i16 i; vb_i32 l; float f; double d; vb_cy cy; vb_u8 b; vbs s; vbobj o; struct vbarr *a; struct vbrec *rec;
+    union { vb_i16 i; vb_i32 l; float f; double d; vb_cy cy; vb_i64 ll; vb_u8 b; vbs s; vbobj o; struct vbarr *a; struct vbrec *rec;
             struct { vb_u32 hi, lo, mid; } dec; } u;   /* (12 bytes: the size of the union does not change) */
 } vbvar;
+/* the types of a VARIANT / PROPVARIANT VB6 cannot use but keeps in a Variant as they are (8 bytes in u.ll), to give
+   them back to a DLL (IPropertyEnumType's GetValue: VT_LPWSTR, then PropVariantToVariant): VT_I1, VT_UI2, VT_UI4,
+   VT_UI8, VT_INT, VT_UINT, VT_LPSTR, VT_LPWSTR, VT_FILETIME, VT_CLSID; using one is 458 */
+static inline int vb_vt_raw(unsigned vt)
+{
+    return vt == 16 || vt == 18 || vt == 19 || vt == 21 || vt == 22 || vt == 23 || vt == 30 || vt == 31 || vt == 64 || vt == 72;
+}
+
+/* ---- LongLong (VBA 7; Phase 20.14): 8 bytes, VarType 20 (VT_I8), suffix ^, CLngLng; LongPtr is a Long here */
+vbvar vb_v_ll(vb_i64 x);
+vb_i64 vb_v2ll(vbvar v);
+vb_i64 vb_cll(double v);                       /* CLngLng of a number: rounded half to even, error 6 outside */
+vb_i64 vb_cy2ll(vb_cy c);
+vb_cy vb_ll2cy(vb_i64 x);
+vb_i64 vb_s2ll(vbs s);                         /* CLngLng("...") with all 19 digits */
+vb_i64 vb_add_ll(vb_i64 a, vb_i64 b);
+vb_i64 vb_sub_ll(vb_i64 a, vb_i64 b);
+vb_i64 vb_mul_ll(vb_i64 a, vb_i64 b);
+vb_i64 vb_idiv_ll(vb_i64 a, vb_i64 b);
+vb_i64 vb_mod_ll(vb_i64 a, vb_i64 b);
+vb_i64 vb_abs_ll(vb_i64 v);
+static inline vb_i64 vb_abs_llw(vb_i64 v) { return (vb_i64)(v < 0 ? 0ull - (vb_u64)v : (vb_u64)v); }
+vbs vb_cstr_ll(vb_i64 v);
+vbs vb_str_ll(vb_i64 v);
+vbs vb_hex_v(vbvar v);                         /* Hex$ / Oct$ of a Variant: the size of its subtype */
+vbs vb_oct_v(vbvar v);
 
 /* ---- Decimal (decimal.c): a Variant only, as in VB6 --------------------- */
 vbvar vb_cdec(vbvar v);                          /* CDec */
@@ -274,6 +304,11 @@ vb_bool vb_ismissing(vbvar v);
 /* the Scripting runtime (scripting.c) and CreateObject */
 extern VB_IMPORT const vb_class vb_cls_fso, vb_cls_drive, vb_cls_drives, vb_cls_folder, vb_cls_folders, vb_cls_file,
     vb_cls_files, vb_cls_textstream, vb_cls_dictionary;
+/* MSXML (xml.c): DOMDocument and its nodes */
+extern VB_IMPORT const vb_class vb_cls_xml_document, vb_cls_xml_document26, vb_cls_xml_document30, vb_cls_xml_document40,
+    vb_cls_xml_document60, vb_cls_xml_ftdocument, vb_cls_xml_xmlhttp, vb_cls_xml_serverxmlhttp,   /* (xml.c, xmlhttp.c) */
+    vb_cls_xml_saxreader, vb_cls_xml_mxwriter, vb_cls_xml_saxattributes;             /* (xmlsax.c) */
+vb_bool vb_xml_typeof(vbobj o, const char *iface);   /* TypeOf o Is IXMLDOMElement ... (lower case) */
 /* DAO (runtime/db, libvbdb.a: linked when the project references DAO) */
 extern VB_IMPORT const vb_class vb_cls_dao_dbengine, vb_cls_dao_workspace, vb_cls_dao_database, vb_cls_dao_tabledef,
     vb_cls_dao_field, vb_cls_dao_index, vb_cls_dao_relation, vb_cls_dao_querydef, vb_cls_dao_parameter,
@@ -356,7 +391,8 @@ void vb_db_init(void);
 vbobj vb_createobject(vbs progid, vbvar server);
 /* components (ActiveX DLL / EXE projects compiled into the program, component.c) */
 typedef struct vb_progclass { const char *name; const vb_class *cls; vb_i32 flags; } vb_progclass;   /* name: lower case */
-enum { VBC_CREATABLE = 1, VBC_GLOBAL = 2, VBC_SINGLE = 4 };
+enum { VBC_CREATABLE = 1, VBC_GLOBAL = 2, VBC_SINGLE = 4, VBC_CONTROL = 8,    /* VBC_CONTROL: a user control of an .ocx */
+       VBC_PAGE = 16, VBC_WINDOWLESS = 32 };    /* a property page of an .ocx; a user control with Windowless = True */
 /* an ActiveX EXE with SingleUse classes: each of their objects has a copy of the server of its own (its
  * module variables, its Sub Main); the calls into an object run with the globals of its copy */
 typedef struct vb_ctxdef {
@@ -371,8 +407,43 @@ typedef struct vb_ctxdef {
 void *vb_ctx_begin(vbobj o, vb_ctxdef *d, int single);   /* Class_Initialize: the copy of a new object */
 void *vb_ctx_enter(vbobj o, vb_ctxdef *d);              /* a call into o */
 void vb_ctx_end(vb_ctxdef *d, void *prev);
+void vb_ctx_start0(vb_ctxdef *d);                        /* ActiveX EXE started by the user: copy 0 */
+void vb_component_start(const char *proj);              /* its Sub Main now (once) */
+int vb_comsrv_exe_main(int argc, char **argv, void (*standalone)(void));   /* comserver.c (Phase 21.6) */
 void vb_register_component(const char *proj, const vb_progclass *classes, vb_i32 n, void (*init)(void));
 vbobj vb_component_create(const char *lowprogid, int *found);
+/* the COM server of an ActiveX DLL (Phase 21, comserver.c, Windows): the public classes and the type library the
+   compiler describes (vb_comsrv_def); DllGetClassObject, DllRegisterServer ... */
+typedef struct vb_comsrv_class {
+    const char *name, *clsid, *iid, *evt_iid;   /* Class, its CLSID, the IIDs of _Class and __Class (or 0) */
+    vb_i32 flags;                               /* VBC_CREATABLE, VBC_GLOBAL */
+    const char *desc;
+    const char *evt_old;                        /* Binary Compatibility: the earlier IIDs of __Class, ';' between, or 0 */
+    const char *pages;                          /* a user control: the CLSIDs of its property pages, ';' between, or 0 */
+    vb_i32 bmp;                                 /* a user control: its toolbox bitmap (the resource, 30000 ...) */
+} vb_comsrv_class;
+typedef struct vb_comsrv {
+    const char *name, *lib_guid; vb_i32 major, minor; const char *desc;
+    const vb_comsrv_class *classes; vb_i32 n;
+    void (*reg)(void);                          /* the component's registration (lbvc_comp_<Project>) */
+} vb_comsrv;
+void vb_com_srv_fire(vbobj src, vb_i32 dispid, vb_i32 argc, vbvar *argv, vb_u32 byref);   /* RaiseEvent to clients */
+/* an ActiveX control of an .ocx (Phase 21.7): ocxsrv.c (the OLE interfaces) <-> forms/ocxhost.inc (the user control) */
+typedef struct vbf_ocx_cb {
+    int (*ambient)(void *site, const char *name, vbvar *out);   /* Ambient.X from the container (1: *out is set) */
+    int (*extender)(void *site, vbvar *out);                    /* Extender: the container's extended control */
+    void (*changed)(void *site, const char *prop);              /* PropertyChanged */
+    void (*size_req)(void *site, double w, double h);           /* UserControl.Width / Height / Size (twips) */
+    void *(*container_hwnd)(void *site);
+} vbf_ocx_cb;
+typedef struct vbf_ppg_cb {                     /* a property page of an .ocx (ocxsrv.c <-> forms/ppghost.inc) */
+    void (*status)(void *site, vb_i32 flags);   /* Changed = True: IPropertyPageSite::OnStatusChange */
+} vbf_ppg_cb;
+typedef int (*vbf_ocx_reader)(void *ctx, const char *name, vbvar *out);   /* ReadProperty: 1 when it has it */
+typedef void (*vbf_ocx_writer)(void *ctx, const char *name, vbvar v);     /* WriteProperties: each property */
+vbvar vb_com_from_variant(void *var);           /* com.c: a VARIANT as a value of the program (a temporary) */
+int vb_com_to_variant(vbvar v, void *var);
+vbvar vb_com_notimpl(vbobj o, vb_i32 argc, vbvar *argv);   /* a member of an interface the class does not have: 445 */
 /* COM (com.c, Phase 15.2): a class of COM by its ProgID or "{CLSID}" (Windows; *found = 0 elsewhere or when not
    registered); vb_is_com: an object of COM inside the program */
 vbobj vb_com_create(const char *progid, vbvar server, int *found);
@@ -392,6 +463,7 @@ void vb_comhost_poll(void);
 #ifndef _WIN32
 int vb_comhost_fd(void);                        /* the pipe of the host, -1: not running */
 extern void (*vb_comhost_started_hook)(int fd); /* the host started: its pipe */
+extern const vb_class *(*vb_com_class_hook)(const char *clsid);   /* (Linux) classes of COM the runtime has itself */
 #endif
 /* Implements Lib.IFace of a type library (Phase 15.3): the compiler makes a vtable whose functions have the signatures of
    the type library and call vb_comvt_call with the addresses of their arguments; the slots name the procedures
@@ -404,7 +476,8 @@ extern void (*vb_comhost_started_hook)(int fd); /* the host started: its pipe */
 #define VB_STDCALL
 #endif
 typedef struct vb_VARIANT { vb_u16 vt, r1, r2, r3; union { vb_i64 ll; double d; void *p; struct { void *pv, *rec; } br; } u; } vb_VARIANT;
-typedef struct vb_comslot { const char *name; vb_i32 kind; vb_thunk fn; vb_i32 memid; const char *kinds; char ret; } vb_comslot;
+typedef struct vb_comslot { const char *name; vb_i32 kind; vb_thunk fn; vb_i32 memid; const char *kinds; char ret;
+                            const void *const *udts; } vb_comslot;   /* udts: the vb_udt of each record parameter ('r'/'R'), else 0 */
 typedef struct vb_comvt {
     const char *iid; vb_i32 dual;      /* dual: IDispatch's four functions after IUnknown's three */
     vb_i32 nslots; const vb_comslot *slots;
@@ -418,6 +491,7 @@ vb_i32 VB_STDCALL vb_comvt_ti(void *t, vb_u32 i, vb_u32 lcid, void **ti);
 vb_i32 VB_STDCALL vb_comvt_ids(void *t, const void *riid, vb_wchar **names, vb_u32 n, vb_u32 lcid, vb_i32 *ids);
 vb_i32 VB_STDCALL vb_comvt_invoke(void *t, vb_i32 id, const void *riid, vb_u32 lcid, vb_u16 flags, void *dp, void *res,
                                   void *ei, vb_u32 *argerr);
+vb_i32 VB_STDCALL vb_comvt_pad(void *t);       /* a place of a vtable VB6 leaves (Implements): E_NOTIMPL */
 vb_i32 vb_comvt_call(void *t, vb_i32 slot, void **args);   /* slot: index in vb_comvt.slots */
 /* early binding (Phase 15.3): x.Member of a variable As Lib.IFace goes through the vtable of IFace (DispCallFunc),
    as VB6 calls it; kinds / ret as vb_comslot; iids: the interface of each object parameter (0: IDispatch) and, last,
@@ -425,10 +499,21 @@ vb_i32 vb_comvt_call(void *t, vb_i32 slot, void **args);   /* slot: index in vb_
 typedef struct vb_comcall { const char *iid; const char *name; vb_i32 slot; const char *kinds; char ret;
                             const char *const *iids; } vb_comcall;
 vbvar vb_com_call(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 argc, vbvar *argv);
+/* (Linux) the forms runtime: x.Member of an object of the runtime that has the vtable of that interface (the shell's
+   items, property descriptions ... of shellns.inc), called there; *done 0: by name, as before */
+extern VB_IMPORT vbvar (*vb_vtcall_hook)(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 argc, vbvar *argv, int *done);
+/* (20.20, Linux) the clipboard formats of RegisterClipboardFormat, the HGLOBALs of GlobalAlloc, for the shell's data
+   objects of the forms runtime; its procedures before the runtime's own (vb_api_first) */
+vb_i32 vb_cf_register(const char *name);
+const char *vb_cf_name(vb_i32 id);
+vb_i32 vb_galloc(const void *data, vb_i32 n);
+vb_i32 vb_gsize(vb_i32 h);
+extern VB_IMPORT int (*vb_ownif_nslots)(void *iface);   /* (Linux) the slots of a vtable of the runtime's objects; -1 unknown */
 /* ActiveX controls of the forms (com.c; Windows: AtlAxWin of atl.dll, 15.4): made from the CLSID with the
    design-time properties of the .frm ("name", "typed value" ...) in a child window of parent (an HWND); 0 when it
    cannot be made (always on Linux) */
 void *vb_ax_create(const char *clsid, const char *const *props, void *parent, int w, int h);
+void vb_ax_extender(vbobj ctl);                 /* the control of the form (its Extender) for the next vb_ax_create */
 vbobj vb_ax_object(void *ax);           /* its RCW (no new reference) */
 int vb_ax_invisible(void *ax);          /* OLEMISC_INVISIBLEATRUNTIME: no window while the program runs */
 int vb_ax_classinfo(void *ax);          /* it has IProvideClassInfo */
@@ -473,8 +558,15 @@ const vb_class *vb_component_class(const char *progid);  /* Dim x As New Proj.Cl
 /* AddressOf: the number of a procedure; the callers of callbacks (SetTimer ...) call it through vb_callback */
 typedef vb_i32 (*vb_cbfn)(vb_i32 argc, vb_i32 *argv);
 vb_i32 vb_addressof(vb_cbfn f);
+vb_i32 vb_addressof_n(vb_cbfn f, vb_i32 nargs);   /* (Windows: a real procedure of nargs Long arguments) */
+#ifdef _WIN32
+void vb_vt6_fill(void **vt, const vb_cbfn *fns, const unsigned char *na, int n);   /* the vtable of VB6 (win32) */
+#endif
+typedef vb_i32 (*vb_cbfn64)(vb_i32 argc, vb_i64 *argv);
+void vb_vt6_register(const vb_class *c, const vb_cbfn64 *fns, const unsigned char *na, int n, int uctl);   /* (Linux) */
 vb_cbfn vb_callback_fn(vb_i64 h);                    /* 0 if h is no AddressOf number */
 vb_i32 vb_callback(vb_i64 h, vb_i32 argc, vb_i32 *argv);
+int vb_callback_ok(vb_i64 h);                     /* an AddressOf number, or (32-bit Windows) a procedure of machine code */
 void vb_each_begin(vbvar *v);                  /* For Each: an object with NewEnum gives its enumerator */
 vb_i32 vb_each_count(vbvar v);                 /* For Each over a Collection */
 vbvar vb_each_item(vbvar v, vb_i32 i);
@@ -550,9 +642,14 @@ vbs vb_error_str(vb_i32 n);                     /* Error(n) */
 enum { VBA_PLAIN = 0, VBA_STR = 1, VBA_VAR = 2, VBA_OBJ = 3, VBA_UDT = 4 };
 /* a user-defined type (Type ... End Type): how to set up, free and copy one */
 /* kinds of data for Get/Put (and the fields of a Type) */
-enum { VBK_I2 = 1, VBK_I4, VBK_R4, VBK_R8, VBK_CY, VBK_DATE, VBK_BOOL, VBK_U8, VBK_STR, VBK_FSTR, VBK_VAR, VBK_UDT, VBK_OBJ };
+enum { VBK_I2 = 1, VBK_I4, VBK_R4, VBK_R8, VBK_CY, VBK_DATE, VBK_BOOL, VBK_U8, VBK_STR, VBK_FSTR, VBK_VAR, VBK_UDT, VBK_OBJ,
+       VBK_I8 };                                        /* (VBK_I8: a LongLong, Phase 20.14) */
 typedef struct vb_udt vb_udt;
 void vb_cb_udt_in(const vb_udt *u, void *dst, vb_i32 addr);    /* AddressOf: a ByRef Type parameter */
+struct vbarr;
+vb_i64 vb_arest(const void *p, const struct vbarr *a);   /* the elements of a from p to its end (1 if p is not in it) */
+void vb_udt_from_native(const vb_udt *u, void *dst, const void *src);   /* a Type from its VB6 layout at src */
+void vb_udt_to_native(const vb_udt *u, const void *src, void *dst);     /* a Type into its VB6 layout at dst */
 void vb_cb_udt_out(const vb_udt *u, const void *src, vb_i32 addr);
 vbobj vb_cb_obj(vb_i32 addr);
 /* arr: 0 a value, 1 a fixed array, 2 a dynamic array */
@@ -567,6 +664,8 @@ struct vb_udt {
 /* a Type in a Variant (VB6: only a Public Type of a public class or user control of an ActiveX project) */
 vbvar vb_v_rec(const void *p, const vb_udt *u);       /* a Variant holding a copy (a temporary, as vb_v_s) */
 void vb_v2rec(vbvar v, const vb_udt *u, void *dst);
+void vb_rec_table(const vb_udt *const *t, vb_i32 n);   /* the records of the type libraries of the program */
+const vb_udt *vb_rec_find(const char *name);          /* one of them by its name "Lib.Type"; 0: none */
 vbvar vb_rec_member(vbvar v, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv);   /* v.Field (late) */   /* the Type in the Variant into dst (error 13: not that Type) */
 struct vbrec *vb_rec_new(const vb_udt *u, const void *src);   /* a copy of src (0: an empty one) */
 struct vbrec *vb_rec_tmp(const vb_udt *u, const void *src);
@@ -580,7 +679,7 @@ typedef struct vbarr {
     vb_i32 nd;        /* dimensions, 0 = not dimensioned (dynamic) */
     vb_i32 esz;       /* element size                              */
     vb_i32 kind;      /* VBA_PLAIN, VBA_STR, VBA_VAR, VBA_OBJ, VBA_UDT */
-    vb_i32 fixed;     /* 1 = Dim a(10): cannot be ReDim'ed          */
+    vb_i32 fixed;     /* 1 = Dim a(10): cannot be ReDim'ed; VBA_EXTERN: memory of an object (vb_aextern) */
     vb_i32 n;
     vb_i32 lb[8], ub[8], mul[8];
     const vb_udt *udt;                 /* VBA_UDT: the element type (set before vb_adim) */
@@ -590,6 +689,10 @@ void vb_adim(vbarr *a, vb_i32 esz, vb_i32 kind, vb_i32 fixed, vb_i32 nd, ...);  
 void vb_aredim(vbarr *a, vb_i32 esz, vb_i32 kind, vb_i32 preserve, vb_i32 nd, ...);
 void vb_aerase(vbarr *a);
 void vb_afree(vbarr *a);
+#define VBA_EXTERN 2
+void vb_aextern(vbarr *a, void *data, vb_i32 esz, vb_i32 kind, vb_i32 nd, const vb_i32 *lb, const vb_i32 *ub);
+void vb_aextern_bind(vbarr *a);              /* a variable of the program is such an array */
+void vb_aextern_drop(const void *lo, vb_i64 n);   /* those over [lo, lo + n) are let go (Unlock) */
 void vb_acopy(vbarr *dst, const vbarr *src);     /* deep copy (arrays inside a Type) */
 void *vb_aelem_lin(vbarr *a, vb_i32 i);           /* i-th element in memory order (For Each) */
 vbarr *vb_atmp(void);                             /* a new empty array, freed at the end of the statement */
@@ -629,6 +732,7 @@ static inline void *vb_aelem1_nc(vbarr *a, vb_i32 i) {
 void vb_pr_begin(vb_i32 fileno);               /* 0 = Debug (standard output) */
 void vb_pr_s(vbs s);
 void vb_pr_i(vb_i32 v);
+void vb_pr_ll(vb_i64 v);
 void vb_pr_f(float v);
 void vb_pr_d(double v);
 void vb_pr_c(vb_cy v);
@@ -679,6 +783,7 @@ vbs vb_dir(vbs pattern, vb_i32 attr, vb_i32 has_pattern);
 void vb_name(vbs from, vbs to);
 vbs vb_app_path(void);
 vbs vb_app_exename(void);
+vb_i32 vb_app_hinstance(void);                    /* App.hInstance */
 vbobj vb_err_obj(void);                       /* Err as an object */
 vbobj vb_global_obj(void);                    /* VB.Global as an object */
 vbobj vb_app_obj(void);                       /* App as an object */
@@ -815,10 +920,16 @@ enum { VBD_INT = 1, VBD_DBL, VBD_PTR, VBD_STR, VBD_UDT,     /* a value, a double
                                                                a Type (p: the value, s: its vb_udt) */
        VBD_SREF, VBD_VAR, VBD_BADCC, VBD_OREF,
        VBD_SNG, VBD_CUR,
-       VBD_BSTR, VBD_BSREF, VBD_OBJ };              /* a method of a vtable: ByVal String as a BSTR (s), ByRef String
+       VBD_BSTR, VBD_BSREF, VBD_OBJ,
+       VBD_ARR };                                   /* an array (a() As T): p its vbarr; a DLL gets its data, a procedure
+                                                       of the runtime the array itself (NewBuffer of DirectX 8) */
+                                                    /* a method of a vtable: ByVal String as a BSTR (s), ByRef String
                                                        as a BSTR * (s), ByVal IFoo * (p: the object, s: its IID) */                          /* a ByVal Single (d), a ByVal Currency (i: 8 bytes) */   /* VBD_OREF: an object variable ByRef to As Any (p: vbobj *) */                      /* ByRef String (s: the variable), ByRef Variant (p),
                                                                a Variant ByVal to As Any (error 49) */
 typedef struct vb_dllarg { vb_i32 kind; vb_i64 i; double d; void *p; vbs *s; } vb_dllarg;
+extern VB_IMPORT vb_i32 (*vb_objptr_hook)(vbobj o);
+vb_i32 vb_objptr(vbobj o, const char *iid);   /* ObjPtr: the number of the object, or of COM's interface (Windows) */
+vb_dllarg vb_dllarg_obj(vbobj o, const char *iid);   /* ByVal object to a Declare: ObjPtr number, or COM's interface */
 /* cconv 1: Declare ... CDecl Lib (the caller takes the arguments off the stack: x86); fn and state 2 set by the
  * compiler for a procedure of an object file linked into the program (Lib "x.obj" / "x.o") */
 typedef struct vb_declare { const char *lib, *entry; void *fn; vb_i32 state; vb_i32 cconv; } vb_declare;
@@ -837,6 +948,14 @@ typedef struct vb_declare { const char *lib, *entry; void *fn; vb_i32 state; vb_
 #endif
 typedef vb_i64 (*vb_apiext)(vb_i32 argc, vb_dllarg *argv);
 extern VB_IMPORT vb_apiext (*vb_api_hook)(const char *lib, const char *name);   /* more Windows procedures (user32 of the forms runtime) */
+extern VB_IMPORT vb_apiext (*vb_api_first)(const char *lib, const char *name);   /* (20.20, Linux) the forms runtime's, before the runtime's own */
+/* a procedure of vb_api_hook giving a Double / Single (the D3DX math of DirectX 8: D3DXVec3Length): its value here,
+   vb_api_dres_set = 1 */
+extern VB_IMPORT double vb_api_dres;
+extern VB_IMPORT int vb_api_dres_set;
+/* (giving a String as it is, Unicode: GetStringFromBuffer of DirectX 8) its value here (a temporary), vb_api_sres_set = 1 */
+extern VB_IMPORT vbs vb_api_sres;
+extern VB_IMPORT int vb_api_sres_set;
 void *vb_dllarg_ptr(vb_dllarg *a, vb_i32 size);           /* the address an argument stands for */
 char *vb_dllarg_str(vb_dllarg *a);
 void vb_udt_lset(void *d, const vb_udt *du, const void *s, const vb_udt *su);   /* LSet a = b (Types) */
@@ -849,6 +968,7 @@ vbs vb_dllcall_s(vb_declare *d, vb_i32 argc, vb_dllarg *argv);   /* As String: t
    Declare; the interface pointer (this) of the object, and d (Lib "*vtbl", Alias "<slot>") made to call its slot */
 vb_i64 vb_com_vtthis(vbobj o, const char *iid, vb_declare *d);   /* (the pointer as a number) */
 vbobj vb_com_from_unk(void *unk);          /* an interface pointer a procedure left (As Any): the object, its reference */
+vbobj vb_com_from_ret(vb_i64 p);                /* a Declare As Object: the interface pointer it gives */
 void vb_com_hrchk(vb_i32 hr);              /* an HRESULT a vtable call gave: the error of VB6 when it failed */
 void *vb_com_bstr_make(const vbs *s);      /* a BSTR (Unicode) copy of a String */
 vbs vb_com_bstr_take(void *b);             /* the String of a BSTR, which is freed */
@@ -856,12 +976,32 @@ void vb_com_bstr_free(void *b);
 void *vb_com_unk_of(vbobj o, const char *iid);   /* the interface iid of an object (a reference), 0 for Nothing */
 void vb_com_unref(void *p);
 vbobj vb_com_as(vbobj o, const char *iid);   /* Set x = o, x As Lib.IFace: o, or error 13 without the interface */
+/* objects of the runtime with the vtables of a type library it implements itself (DirectX 7 for VB, Phase 18:
+   runtime/forms/dx.inc, which sets vb_ownif): iface: the interface pointer of such an object (no reference; 0: not
+   one of them, or not that interface); object: the object of such a pointer, an owned reference (0: not ours) */
+typedef struct vb_ownif_ops { void *(*iface)(vbobj o, const char *iid); vbobj (*object)(void *p);
+                               int (*ours)(vbobj o); } vb_ownif_ops;      /* ours: one of the runtime's objects */
+extern VB_IMPORT const vb_ownif_ops *vb_ownif;
+/* x.Member of x As Lib.IFace when x is an object of the program that Implements Lib.IFace (moCallback.Receive of the
+   DirectPlay samples, a record argument): the procedure of its class, with the arguments of the vtable call as
+   Variants (dll.c; vb_com_vtthis gives d->state 4, d->fn the vb_comvt) */
+const vb_comvt *vb_comvt_find(vbobj o, const char *iid);
+vb_i64 vb_comvt_dllcall(vbobj o, const vb_comvt *cv, vb_i32 vtidx, vb_i32 argc, vb_dllarg *argv);
+const vb_class *vb_dx_class(void);         /* DxVBLib.DirectX7 (forms runtime) */
+const vb_class *vb_dx8_class(void);        /* DxVBLibA.DirectX8 (forms runtime, Phase 20) */
+const vb_class *vb_d3dx8_class(void);      /* DxVBLibA.D3DX8 */
+vb_i32 vb_com_err_of_hr(vb_i32 hr);        /* the number of Err for an HRESULT (E_INVALIDARG: 5 ...), as VB6 */
+void vb_com_raise_hr(vb_i32 hr);           /* the error of VB6 for a failed HRESULT, without IErrorInfo */
 extern VB_IMPORT vb_i32 vb_lastdllerr;                     /* Err.LastDllError */
+void vb_setlasterr(vb_i32 e);                             /* the last error of a procedure of the runtime */
 vb_i32 vb_varptr_elem(const void *p, vb_i32 size, const vbarr *a);   /* VarPtr(a(0)): the rest too */
 vb_i32 vb_varptr(const void *p, vb_i32 size);
+vb_i32 vb_varptr_udt(const void *p, vb_i32 size, const vb_udt *u);   /* VarPtr of a Type (its VB6 layout for a DLL) */
 vb_i32 vb_varptr_str(const vbs *p);           /* VarPtr of a String variable (its 4-byte BSTR pointer for CopyMemory) */
+vb_i32 vb_varptr_obj(const vbobj *p);         /* VarPtr of an object variable (its 4 bytes: the ObjPtr, for CopyMemory) */
 vb_i32 vb_strptr(vbs s);
 void *vb_ptr_resolve(vb_i64 addr, vb_i32 size);  /* real address of a VarPtr/StrPtr value (0: error 5) */
+void *vb_ptr_try(vb_i64 addr, vb_i32 size);      /* the same, 0 (no error) for a number that is no address */
 
 /* ---- MCI (mci.c): the multimedia commands of winmm; Linux has its own MCI, Windows the real one */
 typedef void (*vb_mci_notify)(void *ctx, vb_i32 devid, vb_i32 code);   /* MM_MCINOTIFY: 1 ok, 2 superseded, 4 aborted, 8 failure */
@@ -949,6 +1089,8 @@ void vb_dbg_stop(vb_dbgframe *f);
 void vb_dbg_error(vb_dbgframe *f);
 void vb_dbg_trap(vb_dbgframe *f);              /* an error the procedure handles: Break on All Errors     */
 void vb_dbg_kinds(const char *kinds);          /* a letter a module: C class, U user control, F form, M module */
+void vb_dbg_component(const char *name, const char *const *mods, int nmods, const char *kinds,
+                      const vb_dbgvar *globals, int nglobals, vb_i32 *base);   /* a component's modules (debug.c) */
 vb_i32 vb_err_number_pending(void);
 void vb_err_clear_pending(void);
 void vb_set_project(const char *title);         /* Err.Source of the program's own errors */

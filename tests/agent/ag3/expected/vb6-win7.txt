@@ -1,0 +1,71 @@
+Load text file -> -2147024894 [Δεν είναι δυνατή η εύρεση του καθορισμένου αρχείου από το σύστημα.\r\n] src=Agent.Control.2
+Load missing -> -2147024894 [Δεν είναι δυνατή η εύρεση του καθορισμένου αρχείου από το σύστημα.\r\n] src=Agent.Control.2
+Load -> 0 [] src=
+Load again lower -> -2147213301 [The character is already loaded.\nCheck for previous Load method calls.] src=Agent.Control.2
+Load same file other id -> -2147213301 [The character is already loaded.\nCheck for previous Load method calls.] src=Agent.Control.2
+Unload M2 -> -2147213310 [The character ID is not valid.\nVerify that ID has been defined and is spelled correctly.] src=Agent.Control.2
+Unload not loaded -> -2147213310 [The character ID is not valid.\nVerify that ID has been defined and is spelled correctly.] src=Agent.Control.2
+Item not loaded -> -2147213310 [The character ID is not valid.\nVerify that ID has been defined and is spelled correctly.] src=Agent.Control.2
+Character not loaded -> -2147213310 [The character ID is not valid.\nVerify that ID has been defined and is spelled correctly.] src=Agent.Control.2
+Item upper -> 0 [] src=
+Name=Merlin
+Play bad -> -2147213309 [The specified animation is not supported.\nVerify the animation name is correct.] src=Agent.Control.2
+Play empty -> -2147213309 [The specified animation is not supported.\nVerify the animation name is correct.] src=Agent.Control.2
+Play lower -> 0 [] src=
+Get animation -> 0 [] src=
+Get state -> 0 [] src=
+Get wave -> -2147213298 [The Get method was specified with an invalid Type parameter.\nVerify the type you specified is supported and spelled correctly.] src=Agent.Control.2
+Get bogus -> -2147213298 [The Get method was specified with an invalid Type parameter.\nVerify the type you specified is supported and spelled correctly.] src=Agent.Control.2
+Wait Nothing -> -2147024809 [Η παράμετρος είναι εσφαλμένη.\r\n] src=Agent.Control.2
+Interrupt Nothing -> -2147024809 [Η παράμετρος είναι εσφαλμένη.\r\n] src=Agent.Control.2
+Stop Nothing -> -2147213054 [The specified Request object is not valid.] src=Agent.Control.2
+StopAll Bogus -> -2147024809 [Η παράμετρος είναι εσφαλμένη.\r\n] src=Agent.Control.2
+StopAll Play,Move -> 0 [] src=
+Width 0 -> 0 [] src=
+Width -5 -> -2147024809 [Η παράμετρος είναι εσφαλμένη.\r\n] src=Agent.Control.2
+Height 32767 -> 0 [] src=
+Balloon.FontSize 0 -> -2147024809 [Η παράμετρος είναι εσφαλμένη.\r\n] src=Agent.Control.2
+Balloon.FontName empty -> -2147024809 [Η παράμετρος είναι εσφαλμένη.\r\n] src=Agent.Control.2
+Balloon.Style get -> 0 [] src=
+Balloon.Style 0 -> 0 [] src=
+Balloon.Visible True (hidden char) -> 0 [] src=
+Commands.Add -> 0 [] src=
+Commands.Add dup -> -2147213305 [The specified command Name parameter has already been defined.] src=Agent.Control.2
+Commands.Remove missing -> -2147213306 [The command name was not found.\nVerify that command name you specified is correct.] src=Agent.Control.2
+Commands item missing -> -2147213306 [The command name was not found.\nVerify that command name you specified is correct.] src=Agent.Control.2
+Commands.Insert ref missing -> -2147213306 [The command name was not found.\nVerify that command name you specified is correct.] src=Agent.Control.2
+Commands.Count=1
+Activate 5 -> -2147024809 [Η παράμετρος είναι εσφαλμένη.\r\n] src=Agent.Control.2
+Activate 2 (hidden) =False -> 0 [] src=
+TTSModeID bogus -> 0 [] src=
+LanguageID 12345 -> -2147213294 [The specified language for the character is not supported on this computer.] src=Agent.Control.2
+Listen True =False -> 0 [] src=
+Speed let -> 450 [Wrong number of arguments or invalid property assignment] src=Ag3
+Name empty -> -2147024809 [Η παράμετρος είναι εσφαλμένη.\r\n] src=Agent.Control.2
+Name now=[Merlin]
+MoveTo far -> 0 [] src=
+after far L=-30000 T=-30000
+GestureAt hidden -> 0 [] src=
+Speak empty -> -2147024809 [Η παράμετρος είναι εσφαλμένη.\r\n] src=Agent.Control.2
+Speak no args -> -2147024809 [Η παράμετρος είναι εσφαλμένη.\r\n] src=Agent.Control.2
+Speak missing wav -> 0 [] src=
+Play bad visible -> -2147213309 [The specified animation is not supported.\nVerify the animation name is correct.] src=Agent.Control.2
+RQ3 after Stop 2 0 []
+Connected=True -> 0 [] src=
+Connected False -> 0 [] src=
+Suspended=False -> 0 [] src=
+RaiseRequestErrors=True -> 0 [] src=
+AudioOutput.Enabled=True -> 0 [] src=
+AudioOutput.SoundEffects=True -> 0 [] src=
+SpeechInput.Enabled=True -> 0 [] src=
+PropertySheet.Visible=False -> 0 [] src=
+CommandsWindow.Visible=False -> 0 [] src=
+Characters.Count -> 438 [Object doesn't support this property or method] src=Ag3
+RequestComplete st=1 n=-2147213048 [The specified Request object has already been removed from the character's queue.]
+RequestComplete st=0 n=0 []
+RQ1 0 0 []
+RQ2 4 0 []
+RQ3 1 -2147213048 [The specified Request object has already been removed from the character's queue.]
+Unload -> 0 [] src=
+M.Name after Unload -> -2147213310 [The character ID is not valid.\nVerify that ID has been defined and is spelled correctly.] src=Agent.Control.2
+done

@@ -1,0 +1,9 @@
+Type=Exe
+Reference=*\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\Windows\System32\stdole2.tlb#OLE Automation
+Object={CA853B12-9494-439D-A93F-21EB8FB6A7DF}#1.0#0; LbCtl1.ocx
+Form=Form1.frm
+Startup="Form1"
+Title="OcxCli"
+ExeName32="OcxCli.exe"
+Name="OcxCli"
+CompilationType=0

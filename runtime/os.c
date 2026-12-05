@@ -403,6 +403,11 @@ void *vbos_dlopen(const char *lib)
 void *vbos_dlsym(void *h, const char *name)
 {
 #ifdef _WIN32
+    /* Alias "#410": the procedure by its ordinal, as VB6 (SetWindowSubclass of comctl32: fafalone's ucDriveCombo) */
+    if (name && name[0] == '#' && name[1] >= '0' && name[1] <= '9') {
+        unsigned long n = strtoul(name + 1, 0, 10);
+        return n > 0 && n < 65536 ? (void *)GetProcAddress((HMODULE)h, (LPCSTR)(ULONG_PTR)n) : 0;
+    }
     return (void *)GetProcAddress((HMODULE)h, name);
 #else
     (void)h; (void)name;
@@ -645,3 +650,57 @@ int vbos_setattr(const char *path, int attr)
     return chmod(path, m);
 #endif
 }
+
+/* bytes of an encoding as UTF-8 (the documents of MSXML: xml.c, xmlsax.c) */
+#ifdef _WIN32
+static unsigned enc_codepage(const char *e)
+{
+    char l[64]; int k = 0;
+    for (; e[k] && k < 63; k++) l[k] = (char)(e[k] >= 'A' && e[k] <= 'Z' ? e[k] + 32 : e[k]);
+    l[k] = 0;
+    if (!strncmp(l, "windows-", 8)) return (unsigned)atoi(l + 8);
+    if (!strncmp(l, "cp", 2) && l[2] >= '0' && l[2] <= '9') return (unsigned)atoi(l + 2);
+    if (!strncmp(l, "iso-8859-", 9)) return 28590u + (unsigned)atoi(l + 9);
+    if (!strncmp(l, "iso8859-", 8)) return 28590u + (unsigned)atoi(l + 8);
+    if (!strcmp(l, "latin1") || !strcmp(l, "latin-1")) return 28591;
+    if (!strcmp(l, "us-ascii") || !strcmp(l, "ascii")) return 20127;
+    if (!strcmp(l, "koi8-r")) return 20866;
+    if (!strcmp(l, "koi8-u")) return 21866;
+    if (!strcmp(l, "shift_jis") || !strcmp(l, "shift-jis") || !strcmp(l, "sjis")) return 932;
+    if (!strcmp(l, "gb2312") || !strcmp(l, "gbk")) return 936;
+    if (!strcmp(l, "big5")) return 950;
+    if (!strcmp(l, "euc-kr") || !strcmp(l, "ks_c_5601-1987")) return 949;
+    if (!strcmp(l, "euc-jp")) return 20932;
+    if (!strncmp(l, "ibm", 3)) return (unsigned)atoi(l + 3);
+    return 0;
+}
+char *vbos_enc_utf8(const char *enc, const unsigned char *p, long n, int *outn)
+{
+    unsigned cp = enc_codepage(enc);
+    if (!cp || n > 0x3FFFFFFF) return 0;
+    int wn = n ? MultiByteToWideChar(cp, 0, (const char *)p, (int)n, 0, 0) : 0;
+    if (n && wn <= 0) return 0;
+    wchar_t *w = malloc(((size_t)wn + 1) * sizeof(wchar_t));
+    if (n) MultiByteToWideChar(cp, 0, (const char *)p, (int)n, w, wn);
+    int un = wn ? WideCharToMultiByte(CP_UTF8, 0, w, wn, 0, 0, 0, 0) : 0;
+    char *out = malloc((size_t)un + 1);
+    if (un) WideCharToMultiByte(CP_UTF8, 0, w, wn, out, un, 0, 0);
+    out[un] = 0; free(w);
+    *outn = un;
+    return out;
+}
+#else
+#include <iconv.h>
+char *vbos_enc_utf8(const char *enc, const unsigned char *p, long n, int *outn)
+{
+    iconv_t cd = iconv_open("UTF-8", enc);
+    if (cd == (iconv_t)-1) return 0;
+    size_t cap = (size_t)n * 4 + 16, il = (size_t)n, ol = cap;
+    char *out = malloc(cap + 1), *op = out, *ip = (char *)p;
+    size_t r = iconv(cd, &ip, &il, &op, &ol);
+    iconv_close(cd);
+    if (r == (size_t)-1) { free(out); return 0; }
+    *op = 0; *outn = (int)(op - out);
+    return out;
+}
+#endif

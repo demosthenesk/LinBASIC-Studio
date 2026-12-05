@@ -1,0 +1,54 @@
+ds 0
+buf 0
+guid GUID_DSFX_STANDARD_GARGLE GUID_DSFX_WAVES_REVERB
+setfx9 0 results 2 2 2 2 2 2 2 2 2 ub 8
+gargle obj 0 Unknown
+gargle 0 20 0
+chorus 0 50 10 25 1.1 1 16 3
+flanger 0 50 100 -50 .25 1 2 2
+echo 0 50 50 500 500 0
+distortion 0 -18 15 2400 2400 7350
+compressor 0 0 10 200 -20 3 4
+parameq 0 7350 12 0
+wavesreverb 0 0 0 1000 .001
+i3dl2 0 -1000 -100 0 1.49 .83 -2602 .007 200 .011 100 100 5000
+gargle set 5 5 50 1
+gargle bad 5 5
+gargle bad2 5 5 50
+chorus set 0 25.5 50 -20 3.3 0 7 4
+chorus bad 5 5
+flanger bad 5 5
+echo set 0 50 40 100 2000 1
+echo bad 5 5
+distortion set 0 -30 75
+compressor bad 5 5
+compressor set 0 -30 4
+parameq set 0 1000 12 -6
+parameq bad 5 5
+wavesreverb set 0 1000 .5
+wavesreverb bad 5 5
+i3dl2 hall 0 8 -1000 -500 0 3.92 .7 -1230 .02 -2 .029 100 100 5000
+i3dl2 plate 0 29 -1000 -200 1.3 .9 0 .002 0 .01 100 75
+i3dl2 bad preset 5 5
+i3dl2 quality 5 5 3
+i3dl2 quality bad 5 5
+path index 1 -2005397151 88781161
+path wrong iid 430 1AE
+path all 3 5 5 Nothing
+path braces 5 5 Nothing
+setfx playing -2005401550 88780032
+setfx 1 0 2
+old gargle gone -2005397151 88781161
+old echo obj 0 100
+setfx 0 0
+after none -2005397151 88781161
+no ctrlfx -2005401570 8878001E
+short buf -2005401420 887800B4
+short setfx -2005401570 8878001E 2
+8 bits 0 2
+ctrlfx+freq 0
+unknown 429 1AD 2
+hardware 445 1BD 2
+software 0 2
+count 2 of 1 -2147467259 80004005
+end

@@ -20,25 +20,29 @@
      "name": "Data1",
      "memid": 1073741824,
      "kind": "var",
-     "type": "ULong"
+     "type": "ULong",
+     "offset": 0
     },
     {
      "name": "Data2",
      "memid": 1073741825,
      "kind": "var",
-     "type": "UShort"
+     "type": "UShort",
+     "offset": 4
     },
     {
      "name": "Data3",
      "memid": 1073741826,
      "kind": "var",
-     "type": "UShort"
+     "type": "UShort",
+     "offset": 6
     },
     {
      "name": "Data4",
      "memid": 1073741827,
      "kind": "var",
-     "type": "Byte(0 To 7)"
+     "type": "Byte(0 To 7)",
+     "offset": 8
     }
    ]
   },
@@ -55,25 +59,29 @@
      "name": "rgvarg",
      "memid": 1073741824,
      "kind": "var",
-     "type": "Variant"
+     "type": "Variant",
+     "offset": 0
     },
     {
      "name": "rgdispidNamedArgs",
      "memid": 1073741825,
      "kind": "var",
-     "type": "Long"
+     "type": "Long",
+     "offset": 4
     },
     {
      "name": "cArgs",
      "memid": 1073741826,
      "kind": "var",
-     "type": "ULong"
+     "type": "ULong",
+     "offset": 8
     },
     {
      "name": "cNamedArgs",
      "memid": 1073741827,
      "kind": "var",
-     "type": "ULong"
+     "type": "ULong",
+     "offset": 12
     }
    ]
   },
@@ -90,55 +98,64 @@
      "name": "wCode",
      "memid": 1073741824,
      "kind": "var",
-     "type": "UShort"
+     "type": "UShort",
+     "offset": 0
     },
     {
      "name": "wReserved",
      "memid": 1073741825,
      "kind": "var",
-     "type": "UShort"
+     "type": "UShort",
+     "offset": 2
     },
     {
      "name": "bstrSource",
      "memid": 1073741826,
      "kind": "var",
-     "type": "String"
+     "type": "String",
+     "offset": 4
     },
     {
      "name": "bstrDescription",
      "memid": 1073741827,
      "kind": "var",
-     "type": "String"
+     "type": "String",
+     "offset": 8
     },
     {
      "name": "bstrHelpFile",
      "memid": 1073741828,
      "kind": "var",
-     "type": "String"
+     "type": "String",
+     "offset": 12
     },
     {
      "name": "dwHelpContext",
      "memid": 1073741829,
      "kind": "var",
-     "type": "ULong"
+     "type": "ULong",
+     "offset": 16
     },
     {
      "name": "pvReserved",
      "memid": 1073741830,
      "kind": "var",
-     "type": "Void"
+     "type": "Void",
+     "offset": 20
     },
     {
      "name": "pfnDeferredFillIn",
      "memid": 1073741831,
      "kind": "var",
-     "type": "Void"
+     "type": "Void",
+     "offset": 24
     },
     {
      "name": "scode",
      "memid": 1073741832,
      "kind": "var",
-     "type": "SCODE"
+     "type": "SCODE",
+     "offset": 28
     }
    ]
   },
@@ -175,6 +192,7 @@
        ]
       }
      ],
+     "vtoffset": 0,
      "flags": [
       "restricted"
      ]
@@ -186,6 +204,7 @@
      "invoke": "func",
      "returns": "ULong",
      "params": [],
+     "vtoffset": 4,
      "flags": [
       "restricted"
      ]
@@ -197,6 +216,7 @@
      "invoke": "func",
      "returns": "ULong",
      "params": [],
+     "vtoffset": 8,
      "flags": [
       "restricted"
      ]
@@ -235,6 +255,7 @@
        ]
       }
      ],
+     "vtoffset": 12,
      "flags": [
       "restricted"
      ]
@@ -271,6 +292,7 @@
        ]
       }
      ],
+     "vtoffset": 16,
      "flags": [
       "restricted"
      ]
@@ -323,6 +345,7 @@
        ]
       }
      ],
+     "vtoffset": 20,
      "flags": [
       "restricted"
      ]
@@ -399,6 +422,7 @@
        ]
       }
      ],
+     "vtoffset": 24,
      "flags": [
       "restricted"
      ]
@@ -452,7 +476,8 @@
         "out"
        ]
       }
-     ]
+     ],
+     "vtoffset": 12
     },
     {
      "name": "Skip",
@@ -469,7 +494,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 16
     },
     {
      "name": "Reset",
@@ -477,7 +503,8 @@
      "kind": "func",
      "invoke": "func",
      "returns": "HRESULT",
-     "params": []
+     "params": [],
+     "vtoffset": 20
     },
     {
      "name": "Clone",
@@ -494,7 +521,8 @@
         "out"
        ]
       }
-     ]
+     ],
+     "vtoffset": 24
     }
    ]
   },
@@ -782,7 +810,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 12
     },
     {
      "name": "Name",
@@ -799,7 +828,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 16
     },
     {
      "name": "Size",
@@ -817,7 +847,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 20
     },
     {
      "name": "Size",
@@ -834,7 +865,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 24
     },
     {
      "name": "Bold",
@@ -852,7 +884,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 28
     },
     {
      "name": "Bold",
@@ -869,7 +902,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 32
     },
     {
      "name": "Italic",
@@ -887,7 +921,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 36
     },
     {
      "name": "Italic",
@@ -904,7 +939,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 40
     },
     {
      "name": "Underline",
@@ -922,7 +958,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 44
     },
     {
      "name": "Underline",
@@ -939,7 +976,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 48
     },
     {
      "name": "Strikethrough",
@@ -957,7 +995,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 52
     },
     {
      "name": "Strikethrough",
@@ -974,7 +1013,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 56
     },
     {
      "name": "Weight",
@@ -992,7 +1032,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 60
     },
     {
      "name": "Weight",
@@ -1009,7 +1050,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 64
     },
     {
      "name": "Charset",
@@ -1027,7 +1069,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 68
     },
     {
      "name": "Charset",
@@ -1044,7 +1087,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 72
     },
     {
      "name": "hFont",
@@ -1062,7 +1106,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 76
     },
     {
      "name": "Clone",
@@ -1079,7 +1124,8 @@
         "out"
        ]
       }
-     ]
+     ],
+     "vtoffset": 80
     },
     {
      "name": "IsEqual",
@@ -1096,7 +1142,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 84
     },
     {
      "name": "SetRatio",
@@ -1121,7 +1168,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 88
     },
     {
      "name": "AddRefHfont",
@@ -1138,7 +1186,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 92
     },
     {
      "name": "ReleaseHfont",
@@ -1155,7 +1204,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 96
     }
    ]
   },
@@ -1284,7 +1334,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 12
     },
     {
      "name": "hPal",
@@ -1302,7 +1353,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 16
     },
     {
      "name": "Type",
@@ -1320,7 +1372,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 20
     },
     {
      "name": "Width",
@@ -1338,7 +1391,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 24
     },
     {
      "name": "Height",
@@ -1356,7 +1410,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 28
     },
     {
      "name": "Render",
@@ -1445,7 +1500,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 32
     },
     {
      "name": "hPal",
@@ -1462,7 +1518,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 36
     },
     {
      "name": "CurDC",
@@ -1480,7 +1537,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 40
     },
     {
      "name": "SelectPicture",
@@ -1513,7 +1571,8 @@
         "out"
        ]
       }
-     ]
+     ],
+     "vtoffset": 44
     },
     {
      "name": "KeepOriginalFormat",
@@ -1531,7 +1590,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 48
     },
     {
      "name": "KeepOriginalFormat",
@@ -1548,7 +1608,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 52
     },
     {
      "name": "PictureChanged",
@@ -1556,7 +1617,8 @@
      "kind": "func",
      "invoke": "func",
      "returns": "HRESULT",
-     "params": []
+     "params": [],
+     "vtoffset": 56
     },
     {
      "name": "SaveAsFile",
@@ -1589,7 +1651,8 @@
         "out"
        ]
       }
-     ]
+     ],
+     "vtoffset": 60
     },
     {
      "name": "Attributes",
@@ -1607,7 +1670,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 64
     },
     {
      "name": "SetHdc",
@@ -1624,7 +1688,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 68
     }
    ]
   },
@@ -1822,6 +1887,7 @@
    "guid": "{91209AC0-60F6-11CF-9C5D-00AA00C1489E}",
    "flags": [],
    "helpcontext": 10101,
+   "dll": "oleaut32.dll",
    "members": [
     {
      "name": "LoadPicture",
@@ -1882,6 +1948,7 @@
        ]
       }
      ],
+     "entry": "OleLoadPictureFileEx",
      "helpcontext": 10101
     },
     {
@@ -1908,6 +1975,7 @@
        ]
       }
      ],
+     "entry": "OleSavePictureFile",
      "helpcontext": 10101
     }
    ]

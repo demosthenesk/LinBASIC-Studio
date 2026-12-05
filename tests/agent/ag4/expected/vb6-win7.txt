@@ -1,0 +1,50 @@
+0,0 q1 G Show id=112
+0,0 q2 G Play Read id=113
+0,1 q3 G Speak id=116
+0,1 q4 M Play Read hidden id=117
+0,1 q5 M MoveTo hidden queued id=121
+0,1 M after MoveTo L=450 T=320
+0,1 q6 M Show id=124
+0,1 q7 M Play Read id=125
+0,1 q8 M Speak id=128
+0,1 q9 M MoveTo id=132
+0,1 q10 M Hide id=135
+0,1 Move Genie 100 300 2
+0,1 Move Merlin 400 300 2
+0,1 RequestStart q1 st=4 n=0 []
+0,1 Show Genie 4
+0,1 RequestStart q4 st=4 n=0 []
+0,1 RequestComplete q4 st=1 n=-2147213302 [The specified method failed because the character is hidden.]
+0,1 RequestStart q5 st=4 n=0 []
+0,1 Move Merlin 450 320 2
+0,1 RequestComplete q5 st=1 n=-2147213302 [The specified method failed because the character is hidden.]
+0,1 RequestStart q6 st=4 n=0 []
+0,1 Show Merlin 4
+1,1 RequestComplete q1 st=0 n=0 []
+1,1 RequestStart q2 st=4 n=0 []
+1,1 G Stop q2 -> st=4
+1,1 RequestComplete q2 st=3 n=-2147213044 [The operation was interrupted by the application.]
+1,1 RequestStart q3 st=4 n=0 []
+1,1 RequestComplete q6 st=0 n=0 []
+1,1 RequestStart q7 st=4 n=0 []
+1,7 BalloonShow Genie
+3,6 RequestComplete q7 st=0 n=0 []
+3,6 RequestStart q8 st=4 n=0 []
+3,6 BalloonShow Merlin
+3,8 RequestComplete q3 st=0 n=0 []
+3,8 q11 G Hide fast id=136
+3,8 RequestStart q11 st=4 n=0 []
+3,8 Hide Genie 3
+3,8 RequestComplete q11 st=0 n=0 []
+5,0 RequestComplete q8 st=1 n=-2147212287 [The audio device cannot be accessed.
+Verify that the sound card and drivers are correctly installed.]
+5,0 RequestStart q9 st=4 n=0 []
+5,3 BalloonHide Genie
+6,5 BalloonHide Merlin
+7,0 Move Merlin 600 300 2
+8,4 RequestComplete q9 st=0 n=0 []
+8,4 RequestStart q10 st=4 n=0 []
+9,6 Hide Merlin 3
+9,6 RequestComplete q10 st=0 n=0 []
+9,6 fin statuses: 0 3 0 1 1 0 0 1 0 0 0 G Visible=False M Visible=False
+9,6 done

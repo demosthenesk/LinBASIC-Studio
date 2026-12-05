@@ -1,0 +1,13 @@
+download 0
+download2 0
+one: 4/0 5/0 5/2 5/1 4/1
+two: 4/0 5/0 5/2 5/1 4/1
+repeat: 5/3 5/2 5/1 4/1
+queued 0 3072
+measure: 4/0 5/0 5/2 5/1 4/1
+state False 0
+stopall: 4/0 5/0 5/2 5/4 4/1
+removed: 4/0 4/1
+unload 0
+unload2 0
+end

@@ -952,15 +952,20 @@ int lbftp_open(lbftp *f, const char *host, int port, const char *user, const cha
     snprintf(f->pass, sizeof f->pass, "%s", user && *user ? (pass ? pass : "") : "IEUser@");
     f->cwd_known = 0;
     buf t = { 0 };
-    int c = ftp_reply(r, f, &t);
+    int c = ftp_reply(r, f, &t), fail = 12015;  /* ERROR_INTERNET_LOGIN_FAILURE */
     char cmd[600];
     if (c / 100 == 2) {
         snprintf(cmd, sizeof cmd, "USER %s", f->user);
         c = ftp_cmd(r, f, cmd, &t);
-        if (c == 331) { snprintf(cmd, sizeof cmd, "PASS %s", f->pass); c = ftp_cmd(r, f, cmd, &t); }
+        if (c / 100 != 2 && c != 331) fail = 12013;             /* the user rejected: INCORRECT_USER_NAME */
+        if (c == 331) {
+            snprintf(cmd, sizeof cmd, "PASS %s", f->pass);
+            c = ftp_cmd(r, f, cmd, &t);
+            fail = 12014;                       /* the password rejected: INCORRECT_PASSWORD (VB6 f_inetapi) */
+        }
     }
     bfree(&t);
-    if (c / 100 != 2) { conn_close(&f->c); return c < 0 ? 12030 : 12015; }
+    if (c / 100 != 2) { conn_close(&f->c); return c < 0 ? 12030 : fail; }
     struct sockaddr_storage me, peer; socklen_t l1 = sizeof me, l2 = sizeof peer;
     getsockname(f->c.s, (struct sockaddr *)&me, &l1);
     getpeername(f->c.s, (struct sockaddr *)&peer, &l2);
@@ -1451,3 +1456,5 @@ int lbinet_ftp_open(void *f, const char *host, int port, const char *user, const
 int lbinet_ftp_isopen(void *f) { return lbftp_isopen((lbftp *)f); }
 int lbinet_ftp_same(void *f, const char *host, int port, const char *user) { return lbftp_same((lbftp *)f, host, port, user); }
 void lbinet_ftp_close(void *f) { lbftp_close((lbftp *)f, 1); }
+/* WinINet's INTERNET_FLAG_PASSIVE (the Declares of wininet.inc) */
+void lbinet_ftp_passive(void *f, int on) { if (on) ((lbftp *)f)->passive = 1; }

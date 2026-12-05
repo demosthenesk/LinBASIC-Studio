@@ -1,0 +1,53 @@
+bnd0 (err 9)
+new 0 0 0..19
+addl 4 0 0..19 0700000000000000000000000000000000000000
+addi 6 0 0..19
+addy 7 0 0..19
+adds 21 0 0..33 07000000FEFFC80A000000480065006C006C006F0000000000000000000000000000
+adds0 25 0 0..33
+addw 35 0 0..43 07000000FEFFC80A000000480065006C006C006F0000000000060000004100A9034200000000000000000000
+addd 43 0 0..43
+getl 7 4 0
+geti -2 6 0
+gety 200 7 0
+gets Hello 5 21 0
+gets0 [] 0 25 0
+getw 937 3 35 0
+getd 1,5 43 0
+getpast 43 5 5
+getmid FFFE0000 6 0
+addnew 4 0 0..3
+getsbad [AÙB] 4 5 5
+renew 0 0 0..19
+addr 0 False
+url0 [x-directplay:/] 0
+n0 0 0
+setsp -2146074240 80158180 [x-directplay:/provider=%7BEBFE7BA0-628D-11D2-AE0F-006097B01411%7D] 1
+host 0 [x-directplay:/provider=%7BEBFE7BA0-628D-11D2-AE0F-006097B01411%7D;hostname=localhost]
+port 0 [x-directplay:/provider=%7BEBFE7BA0-628D-11D2-AE0F-006097B01411%7D;hostname=localhost;port=2399] 3
+gets localhost 0
+getl 2399 0
+getls ? 0
+getsl 7274604 0
+sp {EBFE7BA0-628D-11D2-AE0F-006097B01411} -2146074240 80158180
+host2 -2146074240 80158180 [x-directplay:/provider=%7BEBFE7BA0-628D-11D2-AE0F-006097B01411%7D;hostname=127.0.0.1;port=2399] 3
+dup 0 [x-directplay:/provider=%7BEBFE7BA0-628D-11D2-AE0F-006097B01411%7D;hostname=127.0.0.1;port=2399]
+clear 0 [x-directplay:/] 0
+build 0 [x-directplay:/provider=%7BEBFE7BA0-628D-11D2-AE0F-006097B01411%7D;hostname=myhost;port=6000] 3 myhost 6000
+bad -2146073520 80158450 [x-directplay:/]
+equal 0 [x-directplay:/provider=%7BEBFE7BA0-628D-11D2-AE0F-006097B01411%7D;hostname=127.0.0.1;port=2399]
+keys hostname port provider device CLSID_DP8SP_TCPIP IP
+peer 0
+nsp 0 -2146073024 80158640
+spbad -2146073024 80158640
+caps -2146073024 80158640 0 0 0 0 0
+spcaps -2146073024 80158640 0 0 0 0 0 0 0 0
+appdesc -2146073024 80158640
+send -2146073024 80158640
+setinfo -2146073024 80158640
+getinfo -2146073568 80158420
+close 0
+close2 0
+consts 0 32 -2147483648 8 1 16 2 4
+errs 80158420 80158480 80158640 80158610 80158160 80158270 80158260
+end

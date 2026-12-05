@@ -90,18 +90,20 @@ static double num(vbvar v, int *ok)
     case VT_CY: return vb_cy2d(v.u.cy);
     case VT_DECIMAL: return vb_dec2d(v);
     case VT_UI1: return v.u.b;
+    case VT_I8: return (double)v.u.ll;
     case VT_BSTR: return vb_s2d(v.u.s);
     case VT_NULL: vb_raise(94); *ok = 0; return 0;
     default: vb_raise(13); *ok = 0; return 0;
     }
 }
-vb_i16 vb_v2i(vbvar v) { int ok; if (v.vt == VT_I2 || v.vt == VT_BOOL) return v.u.i; if (v.vt == VT_DECIMAL) return (vb_i16)vb_dec2i64(v, -32768, 32767); double d = num(v, &ok); return ok ? vb_cint(d) : 0; }
-vb_i32 vb_v2l(vbvar v) { int ok; if (v.vt == VT_I4) return v.u.l; if (v.vt == VT_DECIMAL) return (vb_i32)vb_dec2i64(v, -2147483647 - 1, 2147483647); double d = num(v, &ok); return ok ? vb_clng(d) : 0; }
+static vb_i64 ll_in(vb_i64 x, vb_i64 lo, vb_i64 hi) { if (x < lo || x > hi) { vb_raise(6); return 0; } return x; }
+vb_i16 vb_v2i(vbvar v) { int ok; if (v.vt == VT_I2 || v.vt == VT_BOOL) return v.u.i; if (v.vt == VT_I8) return (vb_i16)ll_in(v.u.ll, -32768, 32767); if (v.vt == VT_DECIMAL) return (vb_i16)vb_dec2i64(v, -32768, 32767); double d = num(v, &ok); return ok ? vb_cint(d) : 0; }
+vb_i32 vb_v2l(vbvar v) { int ok; if (v.vt == VT_I4) return v.u.l; if (v.vt == VT_I8) return (vb_i32)ll_in(v.u.ll, -2147483647 - 1, 2147483647); if (v.vt == VT_DECIMAL) return (vb_i32)vb_dec2i64(v, -2147483647 - 1, 2147483647); double d = num(v, &ok); return ok ? vb_clng(d) : 0; }
 float vb_v2f(vbvar v) { int ok; if (v.vt == VT_R4) return v.u.f; double d = num(v, &ok); return ok ? vb_csng(d) : 0; }
 double vb_v2d(vbvar v) { int ok; return num(v, &ok); }
-vb_cy vb_v2c(vbvar v) { int ok; if (v.vt == VT_CY) return v.u.cy; if (v.vt == VT_DECIMAL) return vb_dec2cy(v); double d = num(v, &ok); return ok ? vb_ccur(d) : 0; }
+vb_cy vb_v2c(vbvar v) { int ok; if (v.vt == VT_CY) return v.u.cy; if (v.vt == VT_I8) return vb_ll2cy(v.u.ll); if (v.vt == VT_DECIMAL) return vb_dec2cy(v); double d = num(v, &ok); return ok ? vb_ccur(d) : 0; }
 vb_bool vb_v2bool(vbvar v) { int ok; if (v.vt == VT_DISPATCH) v = deref(v); if (v.vt == VT_BSTR) return vb_s2bool(v.u.s); double d = num(v, &ok); return ok && d != 0 ? -1 : 0; }
-vb_u8 vb_v2byte(vbvar v) { int ok; if (v.vt == VT_DECIMAL) return (vb_u8)vb_dec2i64(v, 0, 255); double d = num(v, &ok); return ok ? vb_cbyte(d) : 0; }
+vb_u8 vb_v2byte(vbvar v) { int ok; if (v.vt == VT_I8) return (vb_u8)ll_in(v.u.ll, 0, 255); if (v.vt == VT_DECIMAL) return (vb_u8)vb_dec2i64(v, 0, 255); double d = num(v, &ok); return ok ? vb_cbyte(d) : 0; }
 vb_date vb_v2date(vbvar v) { int ok; if (v.vt == VT_DISPATCH) v = deref(v); if (v.vt == VT_BSTR) return vb_s2date(v.u.s); return num(v, &ok); }
 
 vbs vb_v2s(vbvar v)
@@ -116,6 +118,7 @@ vbs vb_v2s(vbvar v)
     case VT_R8: return vb_cstr_d(v.u.d);
     case VT_CY: return vb_cstr_c(v.u.cy);
     case VT_DECIMAL: return vb_dec2s(v);
+    case VT_I8: return vb_cstr_ll(v.u.ll);
     case VT_BOOL: return vb_cstr_b(v.u.i);
     case VT_DATE: return vb_cstr_date(v.u.d);
     case VT_BSTR: return v.u.s;
@@ -132,7 +135,7 @@ static int rank(vbvar v)
     switch (v.vt) {
     case VT_UI1: return 1;
     case VT_EMPTY: case VT_I2: case VT_BOOL: return 2;
-    case VT_I4: return 3;
+    case VT_I4: case VT_I8: return 3;     /* (a LongLong: as a Long here; arith, intop, logic take it first) */
     case VT_R4: return 4;
     case VT_CY: return 5;
     case VT_R8: case VT_BSTR: return 6;
@@ -170,6 +173,19 @@ static vbvar arith(vbvar a, vbvar b, int op)
     if (a.vt == VT_EMPTY && b.vt == VT_EMPTY) return vb_v_i(0);
     int ra = rank(a), rb = rank(b);
     if (!ra || !rb) { vb_raise(13); return vb_v_empty(); }
+    if (a.vt == VT_I8 || b.vt == VT_I8) {      /* a LongLong (VBA 7): with whole numbers exact, error 6 outside */
+        vbvar o = a.vt == VT_I8 ? b : a;
+        int ro = rank(o);
+        if (ro <= 3) {
+            vb_i64 x = vb_v2ll(a), y = vb_v2ll(b);
+            if (vb_errpend) return vb_v_empty();
+            return vb_v_ll(op == 0 ? vb_add_ll(x, y) : op == 1 ? vb_sub_ll(x, y) : vb_mul_ll(x, y));
+        }
+        if (ro == 4) {                          /* with a Single: a Double */
+            int ok; double x = num(a, &ok), y = num(b, &ok);
+            return vb_v_d(vb_chkd(op == 0 ? x + y : op == 1 ? x - y : x * y));
+        }
+    }
     int r = ra > rb ? ra : rb;
     if ((ra == 4 && rb == 3) || (ra == 3 && rb == 4)) r = 6;          /* Single with Long gives Double */
     if (r == 7 && op == 2) r = 6;                                       /* Date * x is a Double */
@@ -220,6 +236,11 @@ vbvar vb_v_div(vbvar a, vbvar b)
 static vbvar intop(vbvar a, vbvar b, int op)
 {
     if (both_null(a, b)) return vb_v_null();
+    if (a.vt == VT_I8 || b.vt == VT_I8) {      /* \ and Mod of a LongLong: all 64 bits */
+        vb_i64 x = vb_v2ll(a); if (vb_errpend) return vb_v_empty();
+        vb_i64 y = vb_v2ll(b); if (vb_errpend) return vb_v_empty();
+        return vb_v_ll(op == 0 ? vb_idiv_ll(x, y) : vb_mod_ll(x, y));
+    }
     int ok; double x = num(a, &ok); if (!ok) return vb_v_empty();
     double y = num(b, &ok); if (!ok) return vb_v_empty();
     vb_i32 xi = vb_clng(x), yi = vb_clng(y);
@@ -248,6 +269,7 @@ vbvar vb_v_neg(vbvar a)
     case VT_UI1: return mk(2, -(double)a.u.b);
     case VT_I2: case VT_BOOL: return mk(2, -(double)a.u.i);
     case VT_I4: return mk(3, -(double)a.u.l);
+    case VT_I8: return vb_v_ll(vb_sub_ll(0, a.u.ll));
     case VT_R4: return vb_v_f(-a.u.f);
     case VT_CY: return vb_v_c(vb_sub_c(0, a.u.cy));
     case VT_DECIMAL: return vb_dec_neg(a);
@@ -280,6 +302,18 @@ static vbvar logic(vbvar a, vbvar b, int op)
         return vb_v_null();
     }
     int bools = a.vt == VT_BOOL && b.vt == VT_BOOL;
+    if (a.vt == VT_I8 || b.vt == VT_I8) {      /* And Or Xor Eqv Imp of a LongLong: 64 bits */
+        vb_i64 x = vb_v2ll(a), y = vb_v2ll(b), z;
+        if (vb_errpend) return vb_v_empty();
+        switch (op) {
+        case 0: z = x & y; break;
+        case 1: z = x | y; break;
+        case 2: z = x ^ y; break;
+        case 3: z = ~(x ^ y); break;
+        default: z = (~x) | y; break;
+        }
+        return vb_v_ll(z);
+    }
     vb_i32 x = vb_v2l(a), y = vb_v2l(b), r;
     switch (op) {
     case 0: r = x & y; break;
@@ -302,6 +336,7 @@ vbvar vb_v_not(vbvar a)
 {
     if (a.vt == VT_NULL) return a;
     if (a.vt == VT_BOOL) return vb_v_bool(~a.u.i);
+    if (a.vt == VT_I8) return vb_v_ll(~a.u.ll);
     vb_i32 x = vb_v2l(a);
     return rank(a) <= 2 ? vb_v_i((vb_i16)~x) : vb_v_l(~x);
 }
@@ -337,6 +372,9 @@ vbvar vb_v_cmp(vbvar a, vbvar b, vb_i32 op, vb_i32 flags)
         y = dec_of(b);
         if (vb_errpend) return vb_v_bool(0);
         c = vb_dec_cmp(x, y);
+    } else if ((a.vt == VT_I8 || b.vt == VT_I8) && rank(a) <= 3 && rank(b) <= 3) {
+        vb_i64 x = vb_v2ll(a), y = vb_v2ll(b);  /* (a LongLong with a whole number: all 64 bits) */
+        c = x < y ? -1 : x > y ? 1 : 0;
     } else {
         int ok; double x = num(a, &ok), y;
         if (!ok) return vb_v_bool(0);
@@ -387,6 +425,7 @@ vbs vb_typename(vbvar v)
     case VT_CY: n = "Currency"; break; case VT_DATE: n = "Date"; break; case VT_BSTR: n = "String"; break;
     case VT_BOOL: n = "Boolean"; break; case VT_UI1: n = "Byte"; break; case VT_ERROR: n = "Error"; break;
     case VT_DECIMAL: n = "Decimal"; break;
+    case VT_I8: n = "LongLong"; break;
     case VT_DISPATCH: return vb_otypename(v.u.o);
     case VT_RECORD: {                           /* the name of the Type, without its project */
         const vb_udt *u = vb_rec_udt(v.u.rec);
@@ -424,7 +463,7 @@ vb_bool vb_isnumeric(vbvar v)
     }
     switch (v.vt) {
     case VT_EMPTY: case VT_I2: case VT_I4: case VT_R4: case VT_R8: case VT_CY: case VT_BOOL: case VT_UI1:
-    case VT_DECIMAL: return -1;
+    case VT_DECIMAL: case VT_I8: return -1;
     case VT_BSTR: {
         vb_i32 save = vb_errpend; double d;
         extern vb_i32 vb_errpend;
@@ -447,6 +486,7 @@ vbvar vb_v_intfix(vbvar v, vb_i32 kind)
     case VT_DECIMAL: return kind == 2 ? vb_dec_abs(v) : vb_dec_int(v, kind);
     case VT_I2: case VT_BOOL: return kind == 2 ? mk(2, fabs((double)v.u.i)) : vb_v_i(v.u.i);
     case VT_I4: return kind == 2 ? mk(3, fabs((double)v.u.l)) : v;
+    case VT_I8: return kind == 2 ? vb_v_ll(vb_abs_ll(v.u.ll)) : v;
     case VT_UI1: return v;
     case VT_CY: {
         double d = vb_cy2d(v.u.cy);
@@ -477,6 +517,7 @@ vbvar vb_v_round(vbvar v, vb_i32 n)
     v = deref(v);
     if (v.vt == VT_NULL) return v;
     if (v.vt == VT_DECIMAL) return vb_dec_round(v, n);
+    if (v.vt == VT_I8 && n >= 0) return v;      /* (a whole number) */
     int ok; double d = num(v, &ok);
     return ok ? vb_v_d(vb_round(d, n)) : vb_v_empty();
 }
@@ -491,6 +532,7 @@ vbs vb_str_v(vbvar v)
     case VT_UI1: return vb_str_i(v.u.b);
     case VT_R4: return vb_str_f(v.u.f);
     case VT_CY: return vb_str_c(v.u.cy);
+    case VT_I8: return vb_str_ll(v.u.ll);
     case VT_DECIMAL: { char b[100]; b[0] = ' '; vb_dec_text(v, 0, b + 1); return vb_sascii(b[1] == '-' ? b + 1 : b); }
     default: { int ok; double d = num(v, &ok); return ok ? vb_str_d(d) : vb_stmp(0); }
     }

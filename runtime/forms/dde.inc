@@ -1213,7 +1213,7 @@ static HDDEDATA CALLBACK ddw_cb(UINT type, UINT fmt, HCONV hconv, HSZ hsz1, HSZ 
         DdeSConv *sc = ddw_server(hconv);
         int df = ddw_df(fmt);
         if (!sc || !df || !hdata) return (HDDEDATA)DDE_FNOTPROCESSED;
-        return (HDDEDATA)(dde_s_poke(sc, ddw_str(hsz2), df, ddw_take(hdata, fmt)) ? DDE_FACK : DDE_FNOTPROCESSED);
+        return (HDDEDATA)(INT_PTR)(dde_s_poke(sc, ddw_str(hsz2), df, ddw_take(hdata, fmt)) ? DDE_FACK : DDE_FNOTPROCESSED);
     }
     case XTYP_EXECUTE: {
         DdeSConv *sc = ddw_server(hconv);
@@ -1224,7 +1224,7 @@ static HDDEDATA CALLBACK ddw_cb(UINT type, UINT fmt, HCONV hconv, HSZ hsz1, HSZ 
         QString cmd;                            /* Unicode from a Unicode program, ANSI from VB6's */
         if (b.size() >= 2 && b.at(1) == '\0') cmd = QString::fromWCharArray((const wchar_t *)b.constData(), (int)wcsnlen((const wchar_t *)b.constData(), b.size() / 2));
         else cmd = QString::fromUtf8(ddw_from_ansi(b));
-        return (HDDEDATA)(dde_s_exec(sc, cmd) ? DDE_FACK : DDE_FNOTPROCESSED);
+        return (HDDEDATA)(INT_PTR)(dde_s_exec(sc, cmd) ? DDE_FACK : DDE_FNOTPROCESSED);
     }
     case XTYP_ADVDATA: {                        /* an Automatic link's data, a Notify link's notice (no data) */
         DdwConv *c = ddw_client(hconv);

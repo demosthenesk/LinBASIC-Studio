@@ -1,0 +1,2 @@
+# Phase 20.1: Direct3D 7 IM, which texel a pixel takes (rd23)
+dumptol 0 10

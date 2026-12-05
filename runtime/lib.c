@@ -154,7 +154,7 @@ vbs vb_hex(vb_i64 v, vb_i32 bytes)
 {
     char b[24];
     unsigned long long u = (unsigned long long)v;
-    if (v < 0) u &= bytes <= 2 ? 0xFFFFULL : 0xFFFFFFFFULL;
+    if (v < 0 && bytes < 8) u &= bytes <= 2 ? 0xFFFFULL : 0xFFFFFFFFULL;
     snprintf(b, sizeof b, "%llX", u);
     return vb_sascii(b);
 }
@@ -162,7 +162,7 @@ vbs vb_oct(vb_i64 v, vb_i32 bytes)
 {
     char b[32];
     unsigned long long u = (unsigned long long)v;
-    if (v < 0) u &= bytes <= 2 ? 0xFFFFULL : 0xFFFFFFFFULL;
+    if (v < 0 && bytes < 8) u &= bytes <= 2 ? 0xFFFFULL : 0xFFFFFFFFULL;
     snprintf(b, sizeof b, "%llo", u);
     return vb_sascii(b);
 }
@@ -489,9 +489,31 @@ vb_date vb_s2date(vbs s)
 /* ---------------------------------------------------------------- interaction (console until the forms runtime) */
 vb_i32 (*vb_msgbox_hook)(vbs prompt, vb_i32 buttons, vbs title);
 vbs (*vb_inputbox_hook)(vbs prompt, vbs title, vbs def);
+#ifdef _WIN32
+/* a Windows GUI program without forms: the dialogs of Windows (winui.c; issue #10) */
+int lbw_gui(void);
+int lbw_msgbox(const vb_wchar *prompt, const vb_wchar *title, unsigned flags);
+int lbw_inputbox(const vb_wchar *prompt, const vb_wchar *title, const vb_wchar *def, vb_wchar *out, int cap, int x, int y);
+static vb_wchar *wz(vbs s)                      /* (a copy with its 0 at the end) */
+{
+    vb_wchar *w = (vb_wchar *)malloc(sizeof(vb_wchar) * ((size_t)s.len + 1));
+    if (w) { if (s.len) memcpy(w, s.p, sizeof(vb_wchar) * (size_t)s.len); w[s.len] = 0; }
+    return w;
+}
+#endif
 vb_i32 vb_msgbox(vbs prompt, vb_i32 buttons, vbs title)
 {
     if (vb_msgbox_hook) return vb_msgbox_hook(prompt, buttons, title.len ? title : vb_app_exename());
+#ifdef _WIN32
+    if (lbw_gui()) {
+        vb_i32 m0 = vb_mark();
+        vb_wchar *p = wz(prompt), *t = wz(title.len ? title : vb_app_exename());
+        vb_i32 r = p && t ? lbw_msgbox(p, t, (unsigned)buttons) : 1;
+        free(p); free(t);
+        vb_release(m0);
+        return r;
+    }
+#endif
     vb_i32 m = vb_mark();
     fflush(stdout);
     if (title.len) fprintf(stderr, "[%s] ", vb_stoutf8(title));
@@ -520,6 +542,20 @@ vb_i32 vb_msgbox_helpinfo(vbs *helpfile)
 vbs vb_inputbox(vbs prompt, vbs title, vbs def)
 {
     if (vb_inputbox_hook) return vb_inputbox_hook(prompt, title.len ? title : vb_app_exename(), def);
+#ifdef _WIN32
+    if (lbw_gui()) {
+        vb_i32 m0 = vb_mark();
+        vb_wchar *p = wz(prompt), *t = wz(title.len ? title : vb_app_exename()), *d = wz(def);
+        vb_wchar out[2048];
+        int ok = p && t && d ? lbw_inputbox(p, t, d, out, 2048, -2147483647 - 1, -2147483647 - 1) : 0;
+        free(p); free(t); free(d);
+        vb_release(m0);
+        if (!ok) return vb_stmp(0);              /* (Cancel: "") */
+        size_t n = 0; while (n < 2047 && out[n]) n++;
+        vbs src = { out, (vb_i32)n, 0 };
+        return vb_scopy(src);
+    }
+#endif
     vb_i32 m = vb_mark();
     if (title.len) fprintf(stderr, "[%s] ", vb_stoutf8(title));
     fprintf(stderr, "%s ", vb_stoutf8(prompt));

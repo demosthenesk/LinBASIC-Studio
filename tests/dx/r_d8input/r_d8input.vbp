@@ -1,0 +1,7 @@
+Type=Exe
+Reference=*\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\Windows\System32\stdole2.tlb#OLE Automation
+Reference=*\G{E1211242-8E94-11D1-8808-00C04FC2C603}#1.0#0#C:\Windows\System32\dx8vb.dll#DirectX 8 for Visual Basic Type Library
+Module=M; M.bas
+Startup="Sub Main"
+ExeName32="r_d8input.exe"
+Name="r_d8input"

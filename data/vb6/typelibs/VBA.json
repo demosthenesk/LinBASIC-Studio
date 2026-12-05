@@ -1172,6 +1172,7 @@
    "guid": "{35BFBDA0-2BCC-1069-82D5-00DD010EDFAA}",
    "flags": [],
    "helpcontext": 1011396,
+   "dll": "VBA6.DLL",
    "members": [
     {
      "name": "Asc",
@@ -1189,6 +1190,7 @@
        ]
       }
      ],
+     "entry": "#516",
      "export": "rtcAnsiValueBstr",
      "helpcontext": 1009247
     },
@@ -1208,6 +1210,7 @@
        ]
       }
      ],
+     "entry": "#537",
      "export": "rtcBstrFromAnsi",
      "helpcontext": 1011359
     },
@@ -1227,6 +1230,7 @@
        ]
       }
      ],
+     "entry": "#608",
      "export": "rtcVarBstrFromAnsi",
      "helpcontext": 1008866
     },
@@ -1246,6 +1250,7 @@
        ]
       }
      ],
+     "entry": "#517",
      "export": "rtcLowerCaseBstr",
      "helpcontext": 1011360
     },
@@ -1265,6 +1270,7 @@
        ]
       }
      ],
+     "entry": "#518",
      "export": "rtcLowerCaseVar",
      "helpcontext": 1008957
     },
@@ -1302,6 +1308,7 @@
       }
      ],
      "optcount": 1,
+     "entry": "#631",
      "export": "rtcMidCharBstr",
      "helpcontext": 1011353
     },
@@ -1339,6 +1346,7 @@
       }
      ],
      "optcount": 1,
+     "entry": "#632",
      "export": "rtcMidCharVar",
      "helpcontext": 1011354
     },
@@ -1376,6 +1384,7 @@
       }
      ],
      "optcount": 1,
+     "entry": "#628",
      "export": "rtcMidBstr",
      "helpcontext": 1011355
     },
@@ -1413,6 +1422,7 @@
       }
      ],
      "optcount": 1,
+     "entry": "#629",
      "export": "rtcMidVar",
      "helpcontext": 1011070
     },
@@ -1462,6 +1472,7 @@
        "default": 0
       }
      ],
+     "entry": "#633",
      "export": "rtcInStrChar",
      "helpcontext": 1008946
     },
@@ -1511,6 +1522,7 @@
        "default": 0
       }
      ],
+     "entry": "#630",
      "export": "rtcInStr",
      "helpcontext": 1011069
     },
@@ -1538,6 +1550,7 @@
        ]
       }
      ],
+     "entry": "#616",
      "export": "rtcLeftCharBstr",
      "helpcontext": 1011361
     },
@@ -1565,6 +1578,7 @@
        ]
       }
      ],
+     "entry": "#617",
      "export": "rtcLeftCharVar",
      "helpcontext": 1008958
     },
@@ -1592,6 +1606,7 @@
        ]
       }
      ],
+     "entry": "#512",
      "export": "rtcLeftBstr",
      "helpcontext": 1012573
     },
@@ -1619,6 +1634,7 @@
        ]
       }
      ],
+     "entry": "#513",
      "export": "rtcLeftVar",
      "helpcontext": 1011067
     },
@@ -1638,6 +1654,7 @@
        ]
       }
      ],
+     "entry": "#521",
      "export": "rtcLeftTrimBstr",
      "helpcontext": 1011363
     },
@@ -1657,6 +1674,7 @@
        ]
       }
      ],
+     "entry": "#522",
      "export": "rtcLeftTrimVar",
      "helpcontext": 1009293
     },
@@ -1684,6 +1702,7 @@
        ]
       }
      ],
+     "entry": "#514",
      "export": "rtcRightBstr",
      "helpcontext": 1012574
     },
@@ -1711,6 +1730,7 @@
        ]
       }
      ],
+     "entry": "#515",
      "export": "rtcRightVar",
      "helpcontext": 1011068
     },
@@ -1738,6 +1758,7 @@
        ]
       }
      ],
+     "entry": "#618",
      "export": "rtcRightCharBstr",
      "helpcontext": 1011365
     },
@@ -1765,6 +1786,7 @@
        ]
       }
      ],
+     "entry": "#619",
      "export": "rtcRightCharVar",
      "helpcontext": 1009006
     },
@@ -1784,6 +1806,7 @@
        ]
       }
      ],
+     "entry": "#523",
      "export": "rtcRightTrimBstr",
      "helpcontext": 1011366
     },
@@ -1803,6 +1826,7 @@
        ]
       }
      ],
+     "entry": "#524",
      "export": "rtcRightTrimVar",
      "helpcontext": 1008797
     },
@@ -1822,6 +1846,7 @@
        ]
       }
      ],
+     "entry": "#525",
      "export": "rtcSpaceBstr",
      "helpcontext": 1011368
     },
@@ -1841,6 +1866,7 @@
        ]
       }
      ],
+     "entry": "#526",
      "export": "rtcSpaceVar",
      "helpcontext": 1009026
     },
@@ -1879,6 +1905,7 @@
        "default": 0
       }
      ],
+     "entry": "#717",
      "export": "rtcStrConvVar2",
      "helpcontext": 1011063
     },
@@ -1906,6 +1933,7 @@
        ]
       }
      ],
+     "entry": "#606",
      "export": "rtcStringBstr",
      "helpcontext": 1011358
     },
@@ -1933,6 +1961,7 @@
        ]
       }
      ],
+     "entry": "#607",
      "export": "rtcStringVar",
      "helpcontext": 1011041
     },
@@ -1952,6 +1981,7 @@
        ]
       }
      ],
+     "entry": "#519",
      "export": "rtcTrimBstr",
      "helpcontext": 1011370
     },
@@ -1971,6 +2001,7 @@
        ]
       }
      ],
+     "entry": "#520",
      "export": "rtcTrimVar",
      "helpcontext": 1009293
     },
@@ -1990,6 +2021,7 @@
        ]
       }
      ],
+     "entry": "#527",
      "export": "rtcUpperCaseBstr",
      "helpcontext": 1011371
     },
@@ -2009,6 +2041,7 @@
        ]
       }
      ],
+     "entry": "#528",
      "export": "rtcUpperCaseVar",
      "helpcontext": 1009051
     },
@@ -2047,6 +2080,7 @@
        "default": 0
       }
      ],
+     "entry": "#649",
      "export": "rtcCompareBstr",
      "helpcontext": 1009035
     },
@@ -2097,6 +2131,7 @@
        "default": 1
       }
      ],
+     "entry": "#650",
      "export": "rtcBstrFromFormatVar",
      "helpcontext": 1008925
     },
@@ -2147,6 +2182,7 @@
        "default": 1
       }
      ],
+     "entry": "#660",
      "export": "rtcVarFromFormatVar",
      "helpcontext": 1008925
     },
@@ -2166,6 +2202,7 @@
        ]
       }
      ],
+     "entry": "#653",
      "export": "rtcLenCharVar",
      "helpcontext": 1019262
     },
@@ -2185,6 +2222,7 @@
        ]
       }
      ],
+     "entry": "#654",
      "export": "rtcLenVar",
      "helpcontext": 1011065
     },
@@ -2204,6 +2242,7 @@
        ]
       }
      ],
+     "entry": "#693",
      "export": "rtcByteValueBstr",
      "helpcontext": 1009247
     },
@@ -2223,6 +2262,7 @@
        ]
       }
      ],
+     "entry": "#694",
      "export": "rtcBstrFromByte",
      "helpcontext": 1011359
     },
@@ -2242,6 +2282,7 @@
        ]
       }
      ],
+     "entry": "#695",
      "export": "rtcVarBstrFromByte",
      "helpcontext": 1008866
     },
@@ -2261,6 +2302,7 @@
        ]
       }
      ],
+     "entry": "#696",
      "export": "rtcCharValueBstr",
      "helpcontext": 1009247
     },
@@ -2280,6 +2322,7 @@
        ]
       }
      ],
+     "entry": "#697",
      "export": "rtcBstrFromChar",
      "helpcontext": 1011359
     },
@@ -2299,6 +2342,7 @@
        ]
       }
      ],
+     "entry": "#698",
      "export": "rtcVarBstrFromChar",
      "helpcontext": 1008866
     },
@@ -2329,6 +2373,7 @@
        "default": 0
       }
      ],
+     "entry": "#705",
      "export": "rtcFormatDateTime",
      "helpcontext": 1011367
     },
@@ -2392,6 +2437,7 @@
        "default": -2
       }
      ],
+     "entry": "#702",
      "export": "rtcFormatNumber",
      "helpcontext": 1008937
     },
@@ -2455,6 +2501,7 @@
        "default": -2
       }
      ],
+     "entry": "#704",
      "export": "rtcFormatPercent",
      "helpcontext": 1008936
     },
@@ -2518,6 +2565,7 @@
        "default": -2
       }
      ],
+     "entry": "#703",
      "export": "rtcFormatCurrency",
      "helpcontext": 1008933
     },
@@ -2559,6 +2607,7 @@
        "default": 0
       }
      ],
+     "entry": "#706",
      "export": "rtcWeekdayName",
      "helpcontext": 1008932
     },
@@ -2589,6 +2638,7 @@
        "default": false
       }
      ],
+     "entry": "#707",
      "export": "rtcMonthName",
      "helpcontext": 1008931
     },
@@ -2657,6 +2707,7 @@
        "default": 0
       }
      ],
+     "entry": "#712",
      "export": "rtcReplace",
      "helpcontext": 1008930
     },
@@ -2676,6 +2727,7 @@
        ]
       }
      ],
+     "entry": "#713",
      "export": "rtcStrReverse",
      "helpcontext": 1008923
     },
@@ -2705,6 +2757,7 @@
       }
      ],
      "optcount": 1,
+     "entry": "#710",
      "export": "rtcJoin",
      "helpcontext": 1008915
     },
@@ -2754,6 +2807,7 @@
        "default": 0
       }
      ],
+     "entry": "#708",
      "export": "rtcFilter",
      "helpcontext": 1008912
     },
@@ -2803,6 +2857,7 @@
        "default": 0
       }
      ],
+     "entry": "#709",
      "export": "rtcInStrRev",
      "helpcontext": 1008911
     },
@@ -2853,6 +2908,7 @@
        "default": 0
       }
      ],
+     "entry": "#711",
      "export": "rtcSplit",
      "helpcontext": 1008907
     }
@@ -2864,6 +2920,7 @@
    "guid": "{36785F40-2BCC-1069-82D6-00DD010EDFAA}",
    "flags": [],
    "helpcontext": 1011390,
+   "dll": "VBA6.DLL",
    "members": [
     {
      "name": "_B_str_Hex",
@@ -2881,6 +2938,7 @@
        ]
       }
      ],
+     "entry": "#572",
      "export": "rtcHexBstrFromVar",
      "helpcontext": 1011362
     },
@@ -2900,6 +2958,7 @@
        ]
       }
      ],
+     "entry": "#573",
      "export": "rtcHexVarFromVar",
      "helpcontext": 1008938
     },
@@ -2919,6 +2978,7 @@
        ]
       }
      ],
+     "entry": "#574",
      "export": "rtcOctBstrFromVar",
      "helpcontext": 1011364
     },
@@ -2938,6 +2998,7 @@
        ]
       }
      ],
+     "entry": "#575",
      "export": "rtcOctVarFromVar",
      "helpcontext": 1008983
     },
@@ -2957,6 +3018,7 @@
        ]
       }
      ],
+     "entry": "#590",
      "export": "rtcMacId",
      "flags": [
       "hidden"
@@ -2979,6 +3041,7 @@
        ]
       }
      ],
+     "entry": "#536",
      "export": "rtcStrFromVar",
      "helpcontext": 1011369
     },
@@ -2998,6 +3061,7 @@
        ]
       }
      ],
+     "entry": "#613",
      "export": "rtcVarStrFromVar",
      "helpcontext": 1009034
     },
@@ -3017,6 +3081,7 @@
        ]
       }
      ],
+     "entry": "#581",
      "export": "rtcR8ValFromBstr",
      "helpcontext": 1009055
     },
@@ -3036,6 +3101,7 @@
        ]
       }
      ],
+     "entry": "#634",
      "export": "rtBstrFromErrVar",
      "helpcontext": 1074266
     },
@@ -3055,6 +3121,7 @@
        ]
       }
      ],
+     "entry": "#686",
      "export": "rtUI1FromErrVar",
      "helpcontext": 1074266
     },
@@ -3074,6 +3141,7 @@
        ]
       }
      ],
+     "entry": "#635",
      "export": "rtBoolFromErrVar",
      "helpcontext": 1074266
     },
@@ -3093,6 +3161,7 @@
        ]
       }
      ],
+     "entry": "#636",
      "export": "rtCyFromErrVar",
      "helpcontext": 1074266
     },
@@ -3112,6 +3181,7 @@
        ]
       }
      ],
+     "entry": "#641",
      "export": "rtcDateFromVar",
      "helpcontext": 1074266
     },
@@ -3131,6 +3201,7 @@
        ]
       }
      ],
+     "entry": "#687",
      "export": "rtcVarDateFromVar",
      "helpcontext": 1011322
     },
@@ -3150,6 +3221,7 @@
        ]
       }
      ],
+     "entry": "#637",
      "export": "rtI2FromErrVar",
      "helpcontext": 1074266
     },
@@ -3169,6 +3241,7 @@
        ]
       }
      ],
+     "entry": "#638",
      "export": "rtI4FromErrVar",
      "helpcontext": 1074266
     },
@@ -3188,6 +3261,7 @@
        ]
       }
      ],
+     "entry": "#639",
      "export": "rtR4FromErrVar",
      "helpcontext": 1074266
     },
@@ -3207,6 +3281,7 @@
        ]
       }
      ],
+     "entry": "#640",
      "export": "rtR8FromErrVar",
      "helpcontext": 1074266
     },
@@ -3226,6 +3301,7 @@
        ]
       }
      ],
+     "entry": "#642",
      "export": "rtcVarFromVar",
      "helpcontext": 1074266
     },
@@ -3245,6 +3321,7 @@
        ]
       }
      ],
+     "entry": "#643",
      "export": "rtcCVErrFromVar",
      "helpcontext": 1008821
     },
@@ -3266,6 +3343,7 @@
       }
      ],
      "optcount": 1,
+     "entry": "#651",
      "export": "rtcBstrFromError",
      "helpcontext": 1010797
     },
@@ -3287,6 +3365,7 @@
       }
      ],
      "optcount": 1,
+     "entry": "#652",
      "export": "rtcVarFromError",
      "helpcontext": 1010797
     },
@@ -3306,6 +3385,7 @@
        ]
       }
      ],
+     "entry": "#655",
      "export": "rtcFixVar",
      "helpcontext": 1008795
     },
@@ -3325,6 +3405,7 @@
        ]
       }
      ],
+     "entry": "#657",
      "export": "rtcIntVar",
      "helpcontext": 1008947
     },
@@ -3353,6 +3434,7 @@
        ]
       }
      ],
+     "entry": "#564",
      "export": "rtDecFromVar",
      "helpcontext": 1074266
     }
@@ -3364,6 +3446,7 @@
    "guid": "{3738A200-2BCC-1069-82D7-00DD010EDFAA}",
    "flags": [],
    "helpcontext": 1011392,
+   "dll": "VBA6.DLL",
    "members": [
     {
      "name": "ChDir",
@@ -3381,6 +3464,7 @@
        ]
       }
      ],
+     "entry": "#530",
      "export": "rtcChangeDir",
      "helpcontext": 1008864
     },
@@ -3400,6 +3484,7 @@
        ]
       }
      ],
+     "entry": "#533",
      "export": "rtcChangeDrive",
      "helpcontext": 1008865
     },
@@ -3419,6 +3504,7 @@
        ]
       }
      ],
+     "entry": "#571",
      "export": "rtcEndOfFile",
      "helpcontext": 1008908
     },
@@ -3449,6 +3535,7 @@
        "default": 1
       }
      ],
+     "entry": "#555",
      "export": "rtcFileAttributes",
      "helpcontext": 1008919
     },
@@ -3476,6 +3563,7 @@
        ]
       }
      ],
+     "entry": "#576",
      "export": "rtcFileCopy",
      "helpcontext": 1008920
     },
@@ -3495,6 +3583,7 @@
        ]
       }
      ],
+     "entry": "#577",
      "export": "rtcFileDateTime",
      "helpcontext": 1008921
     },
@@ -3514,6 +3603,7 @@
        ]
       }
      ],
+     "entry": "#578",
      "export": "rtcFileLen",
      "helpcontext": 1008922
     },
@@ -3533,6 +3623,7 @@
        ]
       }
      ],
+     "entry": "#579",
      "export": "rtcGetFileAttr",
      "helpcontext": 1008929
     },
@@ -3552,6 +3643,7 @@
        ]
       }
      ],
+     "entry": "#529",
      "export": "rtcKillFiles",
      "helpcontext": 1008955
     },
@@ -3571,6 +3663,7 @@
        ]
       }
      ],
+     "entry": "#569",
      "export": "rtcFileLocation",
      "helpcontext": 1008963
     },
@@ -3590,6 +3683,7 @@
        ]
       }
      ],
+     "entry": "#570",
      "export": "rtcFileLength",
      "helpcontext": 1008965
     },
@@ -3609,6 +3703,7 @@
        ]
       }
      ],
+     "entry": "#531",
      "export": "rtcMakeDir",
      "helpcontext": 1008975
     },
@@ -3619,6 +3714,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "entry": "#554",
      "export": "rtcFileReset",
      "helpcontext": 1009002
     },
@@ -3638,6 +3734,7 @@
        ]
       }
      ],
+     "entry": "#532",
      "export": "rtcRemoveDir",
      "helpcontext": 1009007
     },
@@ -3657,6 +3754,7 @@
        ]
       }
      ],
+     "entry": "#568",
      "export": "rtcFileSeek",
      "helpcontext": 1009012
     },
@@ -3684,6 +3782,7 @@
        ]
       }
      ],
+     "entry": "#580",
      "export": "rtcSetFileAttr",
      "helpcontext": 1009017
     },
@@ -3705,6 +3804,7 @@
       }
      ],
      "optcount": 1,
+     "entry": "#646",
      "export": "rtcCurrentDirBstr",
      "helpcontext": 1008881
     },
@@ -3726,6 +3826,7 @@
       }
      ],
      "optcount": 1,
+     "entry": "#647",
      "export": "rtcCurrentDir",
      "helpcontext": 1008881
     },
@@ -3747,6 +3848,7 @@
       }
      ],
      "optcount": 1,
+     "entry": "#648",
      "export": "rtcFreeFile",
      "helpcontext": 1008926
     },
@@ -3778,6 +3880,7 @@
        "default": 0
       }
      ],
+     "entry": "#645",
      "export": "rtcDir",
      "helpcontext": 1008898
     }
@@ -3789,6 +3892,7 @@
    "guid": "{37D75300-2BCC-1069-82D8-00DD010EDFAA}",
    "flags": [],
    "helpcontext": 1011391,
+   "dll": "VBA6.DLL",
    "members": [
     {
      "name": "_B_var_Date",
@@ -3797,6 +3901,7 @@
      "invoke": "get",
      "returns": "Variant",
      "params": [],
+     "entry": "#610",
      "export": "rtcGetDateVar",
      "helpcontext": 1011038
     },
@@ -3816,6 +3921,7 @@
        ]
       }
      ],
+     "entry": "#549",
      "export": "rtcSetDateBstr",
      "helpcontext": 1011038
     },
@@ -3835,6 +3941,7 @@
        ]
       }
      ],
+     "entry": "#548",
      "export": "rtcSetDateVar",
      "helpcontext": 1011038
     },
@@ -3845,6 +3952,7 @@
      "invoke": "get",
      "returns": "String",
      "params": [],
+     "entry": "#609",
      "export": "rtcGetDateBstr",
      "helpcontext": 1011038
     },
@@ -3880,6 +3988,7 @@
        ]
       }
      ],
+     "entry": "#538",
      "export": "rtcPackDate",
      "helpcontext": 1008888
     },
@@ -3899,6 +4008,7 @@
        ]
       }
      ],
+     "entry": "#540",
      "export": "rtcGetDateValue",
      "helpcontext": 1008889
     },
@@ -3918,6 +4028,7 @@
        ]
       }
      ],
+     "entry": "#542",
      "export": "rtcGetDayOfMonth",
      "helpcontext": 1008890
     },
@@ -3937,6 +4048,7 @@
        ]
       }
      ],
+     "entry": "#543",
      "export": "rtcGetHourOfDay",
      "helpcontext": 1008939
     },
@@ -3956,6 +4068,7 @@
        ]
       }
      ],
+     "entry": "#544",
      "export": "rtcGetMinuteOfHour",
      "helpcontext": 1008974
     },
@@ -3975,6 +4088,7 @@
        ]
       }
      ],
+     "entry": "#545",
      "export": "rtcGetMonthOfYear",
      "helpcontext": 1008977
     },
@@ -3985,6 +4099,7 @@
      "invoke": "get",
      "returns": "Variant",
      "params": [],
+     "entry": "#546",
      "export": "rtcGetPresentDate",
      "helpcontext": 1008982
     },
@@ -4004,6 +4119,7 @@
        ]
       }
      ],
+     "entry": "#547",
      "export": "rtcGetSecondOfMinute",
      "helpcontext": 1009011
     },
@@ -4014,6 +4130,7 @@
      "invoke": "get",
      "returns": "Variant",
      "params": [],
+     "entry": "#612",
      "export": "rtcGetTimeVar",
      "helpcontext": 1011039
     },
@@ -4033,6 +4150,7 @@
        ]
       }
      ],
+     "entry": "#551",
      "export": "rtcSetTimeBstr",
      "helpcontext": 1011039
     },
@@ -4052,6 +4170,7 @@
        ]
       }
      ],
+     "entry": "#550",
      "export": "rtcSetTimeVar",
      "helpcontext": 1011039
     },
@@ -4062,6 +4181,7 @@
      "invoke": "get",
      "returns": "String",
      "params": [],
+     "entry": "#611",
      "export": "rtcGetTimeBstr",
      "helpcontext": 1011039
     },
@@ -4072,6 +4192,7 @@
      "invoke": "get",
      "returns": "Single",
      "params": [],
+     "entry": "#535",
      "export": "rtcGetTimer",
      "helpcontext": 1009043
     },
@@ -4107,6 +4228,7 @@
        ]
       }
      ],
+     "entry": "#539",
      "export": "rtcPackTime",
      "helpcontext": 1009044
     },
@@ -4126,6 +4248,7 @@
        ]
       }
      ],
+     "entry": "#541",
      "export": "rtcGetTimeValue",
      "helpcontext": 1009045
     },
@@ -4156,6 +4279,7 @@
        "default": 1
       }
      ],
+     "entry": "#552",
      "export": "rtcGetDayOfWeek",
      "helpcontext": 1009058
     },
@@ -4175,6 +4299,7 @@
        ]
       }
      ],
+     "entry": "#553",
      "export": "rtcGetYear",
      "helpcontext": 1009063
     },
@@ -4210,6 +4335,7 @@
        ]
       }
      ],
+     "entry": "#661",
      "export": "rtcDateAdd",
      "helpcontext": 1013094
     },
@@ -4267,6 +4393,7 @@
        "default": 1
       }
      ],
+     "entry": "#662",
      "export": "rtcDateDiff",
      "helpcontext": 1012950
     },
@@ -4316,6 +4443,7 @@
        "default": 1
       }
      ],
+     "entry": "#663",
      "export": "rtcDatePart",
      "helpcontext": 1012951
     },
@@ -4326,6 +4454,7 @@
      "invoke": "get",
      "returns": "VbCalendar",
      "params": [],
+     "entry": "#700",
      "export": "rtcGetCurrentCalendar",
      "helpcontext": 1117202
     },
@@ -4345,6 +4474,7 @@
        ]
       }
      ],
+     "entry": "#699",
      "export": "rtcSetCurrentCalendar",
      "helpcontext": 1117202
     }
@@ -4356,6 +4486,7 @@
    "guid": "{38885380-2BCC-1069-82D9-00DD010EDFAA}",
    "flags": [],
    "helpcontext": 1011393,
+   "dll": "VBA6.DLL",
    "members": [
     {
      "name": "Erl",
@@ -4364,6 +4495,7 @@
      "invoke": "func",
      "returns": "Long",
      "params": [],
+     "entry": "#605",
      "export": "rtcGetErl",
      "flags": [
       "hidden"
@@ -4377,6 +4509,7 @@
      "invoke": "func",
      "returns": "ErrObject",
      "params": [],
+     "entry": "#685",
      "export": "rtcErrObj",
      "helpcontext": 1012954
     },
@@ -4387,6 +4520,7 @@
      "invoke": "func",
      "returns": "VbIMEStatus",
      "params": [],
+     "entry": "#615",
      "export": "rtcIMEStatus",
      "helpcontext": 1011064
     },
@@ -4406,6 +4540,7 @@
        ]
       }
      ],
+     "entry": "#556",
      "export": "rtcIsArray",
      "helpcontext": 1008823
     },
@@ -4425,6 +4560,7 @@
        ]
       }
      ],
+     "entry": "#557",
      "export": "rtcIsDate",
      "helpcontext": 1008951
     },
@@ -4444,6 +4580,7 @@
        ]
       }
      ],
+     "entry": "#558",
      "export": "rtcIsEmpty",
      "helpcontext": 1008952
     },
@@ -4463,6 +4600,7 @@
        ]
       }
      ],
+     "entry": "#559",
      "export": "rtcIsError",
      "helpcontext": 1008824
     },
@@ -4482,6 +4620,7 @@
        ]
       }
      ],
+     "entry": "#592",
      "export": "rtcIsMissing",
      "helpcontext": 1010101
     },
@@ -4501,6 +4640,7 @@
        ]
       }
      ],
+     "entry": "#560",
      "export": "rtcIsNull",
      "helpcontext": 1008953
     },
@@ -4520,6 +4660,7 @@
        ]
       }
      ],
+     "entry": "#561",
      "export": "rtcIsNumeric",
      "helpcontext": 1008954
     },
@@ -4539,6 +4680,7 @@
        ]
       }
      ],
+     "entry": "#562",
      "export": "rtcIsObject",
      "helpcontext": 1008825
     },
@@ -4558,6 +4700,7 @@
        ]
       }
      ],
+     "entry": "#591",
      "export": "rtcTypeName",
      "helpcontext": 1010100
     },
@@ -4577,6 +4720,7 @@
        ]
       }
      ],
+     "entry": "#563",
      "export": "rtcVarType",
      "helpcontext": 1009057
     },
@@ -4596,6 +4740,7 @@
        ]
       }
      ],
+     "entry": "#589",
      "export": "rtcQBColor",
      "helpcontext": 1012946
     },
@@ -4631,6 +4776,7 @@
        ]
       }
      ],
+     "entry": "#588",
      "export": "rtcRgb",
      "helpcontext": 1009005
     }
@@ -4642,6 +4788,7 @@
    "guid": "{39302C40-2BCC-1069-82DA-00DD010EDFAA}",
    "flags": [],
    "helpcontext": 1011394,
+   "dll": "VBA6.DLL",
    "members": [
     {
      "name": "AppActivate",
@@ -4669,6 +4816,7 @@
       }
      ],
      "optcount": 1,
+     "entry": "#597",
      "export": "rtcAppActivate",
      "helpcontext": 1008855
     },
@@ -4679,6 +4827,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "entry": "#534",
      "export": "rtcBeep",
      "helpcontext": 1008861
     },
@@ -4709,6 +4858,7 @@
        "default": ""
       }
      ],
+     "entry": "#716",
      "export": "rtcCreateObject2",
      "helpcontext": 1010851
     },
@@ -4719,6 +4869,7 @@
      "invoke": "func",
      "returns": "Integer",
      "params": [],
+     "entry": "#598",
      "export": "rtcDoEvents",
      "helpcontext": 1014016
     },
@@ -4749,6 +4900,7 @@
       }
      ],
      "optcount": 2,
+     "entry": "#626",
      "export": "rtcGetObject",
      "helpcontext": 1010959
     },
@@ -4823,6 +4975,7 @@
       }
      ],
      "optcount": 6,
+     "entry": "#596",
      "export": "rtcInputBox",
      "helpcontext": 1008945
     },
@@ -4842,6 +4995,7 @@
        ]
       }
      ],
+     "entry": "#627",
      "export": "rtcAppleScript",
      "flags": [
       "hidden"
@@ -4903,6 +5057,7 @@
       }
      ],
      "optcount": 3,
+     "entry": "#595",
      "export": "rtcMsgBox",
      "helpcontext": 1008978
     },
@@ -4932,6 +5087,7 @@
       }
      ],
      "optcount": 1,
+     "entry": "#599",
      "export": "rtcSendKeys",
      "helpcontext": 1009015
     },
@@ -4962,6 +5118,7 @@
        "default": 2
       }
      ],
+     "entry": "#600",
      "export": "rtcShell",
      "helpcontext": 1009023
     },
@@ -5005,6 +5162,7 @@
        ]
       }
      ],
+     "entry": "#664",
      "export": "rtcPartition",
      "helpcontext": 1010095
     },
@@ -5033,6 +5191,7 @@
       }
      ],
      "optcount": -1,
+     "entry": "#665",
      "export": "rtcChoose",
      "helpcontext": 1010091
     },
@@ -5052,6 +5211,7 @@
        ]
       }
      ],
+     "entry": "#666",
      "export": "rtcEnvironVar",
      "helpcontext": 1013096
     },
@@ -5071,6 +5231,7 @@
        ]
       }
      ],
+     "entry": "#667",
      "export": "rtcEnvironBstr",
      "helpcontext": 1013110
     },
@@ -5091,6 +5252,7 @@
       }
      ],
      "optcount": -1,
+     "entry": "#668",
      "export": "rtcSwitch",
      "helpcontext": 1010096
     },
@@ -5101,6 +5263,7 @@
      "invoke": "func",
      "returns": "Variant",
      "params": [],
+     "entry": "#670",
      "export": "rtcCommandVar",
      "helpcontext": 1010876
     },
@@ -5111,6 +5274,7 @@
      "invoke": "func",
      "returns": "String",
      "params": [],
+     "entry": "#669",
      "export": "rtcCommandBstr",
      "helpcontext": 1010876
     },
@@ -5146,6 +5310,7 @@
        ]
       }
      ],
+     "entry": "#681",
      "export": "rtcImmediateIf",
      "helpcontext": 1012957
     },
@@ -5191,6 +5356,7 @@
       }
      ],
      "optcount": 1,
+     "entry": "#689",
      "export": "rtcGetSetting",
      "helpcontext": 1020902
     },
@@ -5234,6 +5400,7 @@
        ]
       }
      ],
+     "entry": "#690",
      "export": "rtcSaveSetting",
      "helpcontext": 1020904
     },
@@ -5272,6 +5439,7 @@
       }
      ],
      "optcount": 2,
+     "entry": "#691",
      "export": "rtcDeleteSetting",
      "helpcontext": 1020901
     },
@@ -5299,6 +5467,7 @@
        ]
       }
      ],
+     "entry": "#692",
      "export": "rtcGetAllSettings",
      "helpcontext": 1020903
     },
@@ -5352,6 +5521,7 @@
       }
      ],
      "optcount": -1,
+     "entry": "#715",
      "export": "rtcCallByName",
      "helpcontext": 1020905
     }
@@ -5363,6 +5533,7 @@
    "guid": "{39D67E60-2BCC-1069-82DB-00DD010EDFAA}",
    "flags": [],
    "helpcontext": 1011395,
+   "dll": "VBA6.DLL",
    "members": [
     {
      "name": "Abs",
@@ -5380,6 +5551,7 @@
        ]
       }
      ],
+     "entry": "#656",
      "export": "rtcAbsVar",
      "helpcontext": 1008850
     },
@@ -5399,6 +5571,7 @@
        ]
       }
      ],
+     "entry": "#585",
      "export": "rtcAtn",
      "helpcontext": 1008860
     },
@@ -5418,6 +5591,7 @@
        ]
       }
      ],
+     "entry": "#583",
      "export": "rtcCos",
      "helpcontext": 1008879
     },
@@ -5437,6 +5611,7 @@
        ]
       }
      ],
+     "entry": "#586",
      "export": "rtcExp",
      "helpcontext": 1008917
     },
@@ -5456,6 +5631,7 @@
        ]
       }
      ],
+     "entry": "#587",
      "export": "rtcLog",
      "helpcontext": 1008966
     },
@@ -5477,6 +5653,7 @@
       }
      ],
      "optcount": 1,
+     "entry": "#594",
      "export": "rtcRandomize",
      "helpcontext": 1008998
     },
@@ -5498,6 +5675,7 @@
       }
      ],
      "optcount": 1,
+     "entry": "#593",
      "export": "rtcRandomNext",
      "helpcontext": 1009008
     },
@@ -5517,6 +5695,7 @@
        ]
       }
      ],
+     "entry": "#582",
      "export": "rtcSin",
      "helpcontext": 1009024
     },
@@ -5536,6 +5715,7 @@
        ]
       }
      ],
+     "entry": "#614",
      "export": "rtcSqr",
      "helpcontext": 1009029
     },
@@ -5555,6 +5735,7 @@
        ]
       }
      ],
+     "entry": "#584",
      "export": "rtcTan",
      "helpcontext": 1009040
     },
@@ -5574,6 +5755,7 @@
        ]
       }
      ],
+     "entry": "#658",
      "export": "rtcSgnVar",
      "helpcontext": 1009021
     },
@@ -5604,6 +5786,7 @@
        "default": 0
       }
      ],
+     "entry": "#714",
      "export": "rtcRound",
      "helpcontext": 1009020
     }
@@ -5615,6 +5798,7 @@
    "guid": "{59B600C0-1C02-101B-8D72-00DD010EDFAA}",
    "flags": [],
    "helpcontext": 1018936,
+   "dll": "VBA6.DLL",
    "members": [
     {
      "name": "SLN",
@@ -5648,6 +5832,7 @@
        ]
       }
      ],
+     "entry": "#671",
      "export": "rtcSLN",
      "helpcontext": 1009289
     },
@@ -5691,6 +5876,7 @@
        ]
       }
      ],
+     "entry": "#672",
      "export": "rtcSYD",
      "helpcontext": 1009290
     },
@@ -5744,6 +5930,7 @@
       }
      ],
      "optcount": 1,
+     "entry": "#673",
      "export": "rtcDDB",
      "helpcontext": 1009279
     },
@@ -5806,6 +5993,7 @@
       }
      ],
      "optcount": 2,
+     "entry": "#674",
      "export": "rtcIPMT",
      "helpcontext": 1009281
     },
@@ -5868,6 +6056,7 @@
       }
      ],
      "optcount": 2,
+     "entry": "#675",
      "export": "rtcPPMT",
      "helpcontext": 1009286
     },
@@ -5922,6 +6111,7 @@
       }
      ],
      "optcount": 2,
+     "entry": "#676",
      "export": "rtcPMT",
      "helpcontext": 1009285
     },
@@ -5976,6 +6166,7 @@
       }
      ],
      "optcount": 2,
+     "entry": "#677",
      "export": "rtcPV",
      "helpcontext": 1009287
     },
@@ -6030,6 +6221,7 @@
       }
      ],
      "optcount": 2,
+     "entry": "#678",
      "export": "rtcFV",
      "helpcontext": 1009280
     },
@@ -6084,6 +6276,7 @@
       }
      ],
      "optcount": 2,
+     "entry": "#679",
      "export": "rtcNPer",
      "helpcontext": 1009446
     },
@@ -6147,6 +6340,7 @@
       }
      ],
      "optcount": 3,
+     "entry": "#680",
      "export": "rtcRate",
      "helpcontext": 1009288
     },
@@ -6176,6 +6370,7 @@
       }
      ],
      "optcount": 1,
+     "entry": "#682",
      "export": "rtcIRR",
      "helpcontext": 1009282
     },
@@ -6211,6 +6406,7 @@
        ]
       }
      ],
+     "entry": "#683",
      "export": "rtcMIRR",
      "helpcontext": 1009283
     },
@@ -6238,6 +6434,7 @@
        ]
       }
      ],
+     "entry": "#684",
      "export": "rtcNPV",
      "helpcontext": 1009284
     }
@@ -6249,6 +6446,7 @@
    "guid": "{CF1C2C60-0D25-1069-9427-00DD0111BF30}",
    "flags": [],
    "helpcontext": 0,
+   "dll": "VBA6.DLL",
    "members": [
     {
      "name": "Array",
@@ -6267,6 +6465,7 @@
       }
      ],
      "optcount": -1,
+     "entry": "#601",
      "export": "rtcArray",
      "helpcontext": 1010845
     },
@@ -6294,6 +6493,7 @@
        ]
       }
      ],
+     "entry": "#566",
      "export": "rtcInputCount",
      "helpcontext": 1012575
     },
@@ -6321,6 +6521,7 @@
        ]
       }
      ],
+     "entry": "#567",
      "export": "rtcInputCountVar",
      "helpcontext": 1012575
     },
@@ -6348,6 +6549,7 @@
        ]
       }
      ],
+     "entry": "#620",
      "export": "rtcInputCharCount",
      "helpcontext": 1012575
     },
@@ -6375,6 +6577,7 @@
        ]
       }
      ],
+     "entry": "#621",
      "export": "rtcInputCharCountVar",
      "helpcontext": 1012575
     },
@@ -6402,6 +6605,7 @@
        ]
       }
      ],
+     "entry": "#565",
      "export": "rtcFileWidth",
      "helpcontext": 1009060
     },
@@ -6421,6 +6625,7 @@
        ]
       }
      ],
+     "entry": "#644",
      "export": "VarPtr",
      "flags": [
       "hidden"
@@ -6442,6 +6647,7 @@
        ]
       }
      ],
+     "entry": "#644",
      "export": "VarPtr",
      "flags": [
       "hidden"
@@ -6463,6 +6669,7 @@
        ]
       }
      ],
+     "entry": "#644",
      "export": "VarPtr",
      "flags": [
       "hidden"
@@ -6484,6 +6691,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 0,
      "flags": [
       "restricted"
      ],
@@ -6496,6 +6704,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 4,
      "flags": [
       "restricted"
      ],
@@ -6508,6 +6717,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 8,
      "flags": [
       "restricted"
      ],
@@ -6520,6 +6730,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 12,
      "flags": [
       "restricted"
      ],
@@ -6532,6 +6743,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 16,
      "flags": [
       "restricted"
      ],
@@ -6544,6 +6756,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 20,
      "flags": [
       "restricted"
      ],
@@ -6556,6 +6769,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 24,
      "flags": [
       "restricted"
      ],
@@ -6568,6 +6782,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 28,
      "flags": [
       "restricted"
      ],
@@ -6580,6 +6795,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 32,
      "flags": [
       "restricted"
      ],
@@ -6592,6 +6808,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 36,
      "flags": [
       "restricted"
      ],
@@ -6604,6 +6821,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 40,
      "flags": [
       "restricted"
      ],
@@ -6616,6 +6834,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 44,
      "flags": [
       "restricted"
      ],
@@ -6628,6 +6847,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 48,
      "flags": [
       "restricted"
      ],
@@ -6640,6 +6860,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 52,
      "flags": [
       "restricted"
      ],
@@ -6652,6 +6873,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 56,
      "flags": [
       "restricted"
      ],
@@ -6664,6 +6886,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 60,
      "flags": [
       "restricted"
      ],
@@ -6676,6 +6899,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 64,
      "flags": [
       "restricted"
      ],
@@ -6688,6 +6912,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 68,
      "flags": [
       "restricted"
      ],
@@ -6700,6 +6925,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 72,
      "flags": [
       "restricted"
      ],
@@ -6712,6 +6938,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 76,
      "flags": [
       "restricted"
      ],
@@ -6724,6 +6951,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 80,
      "flags": [
       "restricted"
      ],
@@ -6736,6 +6964,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 84,
      "flags": [
       "restricted"
      ],
@@ -6748,6 +6977,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 88,
      "flags": [
       "restricted"
      ],
@@ -6760,6 +6990,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 92,
      "flags": [
       "restricted"
      ],
@@ -6772,6 +7003,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 96,
      "flags": [
       "restricted"
      ],
@@ -6784,6 +7016,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 100,
      "flags": [
       "restricted"
      ],
@@ -6796,6 +7029,7 @@
      "invoke": "func",
      "returns": "Void",
      "params": [],
+     "vtoffset": 104,
      "flags": [
       "restricted"
      ],

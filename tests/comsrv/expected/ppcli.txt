@@ -1,0 +1,45 @@
+caption: UCPage1
+font: Arial 8.25 False False
+set font: ok
+font: Arial 12 True True
+saved: 124 bytes: _extentx:3 _extenty:3 font:13
+pages: 2 LbCtl2.PPCap StandardFont
+page LbCtl2.PPCap: dispatch yes
+info: Caption 200x100
+setobjects: ok
+activate: ok
+textbox: UCPage1
+dirty: yes
+status: 1, dirty: yes
+apply: ok, dirty: no
+caption: from the page
+editproperty: S_OK, Caption
+deactivate: ok
+vb6 stream: loaded, paged, Arial 12 True True
+saved again: as VB6's
+picture: none
+set picture: ok
+picture: 1 106 53
+saved: 252 bytes: _extentx:3 _extenty:3 font:13 picture:13
+pic stream: as VB6's
+vb6 pic stream: loaded, 1 106 53
+saved again: as VB6's
+windowless site:
+activate ex: windowless
+IOleInPlaceObjectWindowless: yes
+getwindow: no window
+hwnd: 0
+draw: ok, paint: yes
+hit beside the caption: outside
+click: S_OK S_OK, events: , uiactive: yes, capture: 0
+windowed site:
+IOleInPlaceObjectWindowless: yes
+getwindow: a window in the form
+hwnd: not 0
+draw: ok, paint: yes
+click: S_OK S_OK, events: , uiactive: yes, capture: 0
+opaque:
+hit: hit
+click: [event 1 down 1 0 300 150][event 1 up 1 0 300 150][event 1 click]
+capture: 2 calls, free; focus: 1 calls, on
+closed

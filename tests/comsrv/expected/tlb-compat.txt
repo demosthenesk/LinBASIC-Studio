@@ -1,0 +1,46 @@
+lib LbSrv1 version=(1, 1) syskind=1 doc='LinBASIC Phase 21 oracle server'
+== _CCalc kind=dispatch flags=0x11d0 version=(1, 1) doc='A calculator of the oracle' impl=[('stdole2.tlb:{00020400-0000-0000-C000-000000000046}', 0)] alias=None
+   - Tag func get memid=0x40030002 vt=28 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [Tag:String:0xa:None]
+   - Tag func let memid=0x40030002 vt=32 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:String:0x1:None]
+   - Value func get memid=0x0 vt=36 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='The value' [arg1:Long:0xa:None]
+   - Value func let memid=0x0 vt=40 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='The value' [arg1:Long:0x1:None]
+   - Mode func get memid=0x68030000 vt=44 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:CalcMode:0xa:None]
+   - Mode func let memid=0x68030000 vt=48 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:CalcMode:0x1:None]
+   - Add func func memid=0x60030001 vt=52 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [a:Long:0x1:None] [b:Long:0x1:None] [arg3:Long:0xa:None]
+   - Calc func func memid=0x60030002 vt=56 flags=0x0 nopt=1 ret=HRESULT value=None offset=None doc='' [a:Double:0x1:None] [b:Double:0x31:2.0] [c:Variant:0x13:None] [arg4:Double:0xa:None]
+   - Twice func func memid=0x60030003 vt=60 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [n:Long:0x3:None] [s:String:0x3:None]
+   - Sum func func memid=0x60030004 vt=64 flags=0x0 nopt=-1 ret=HRESULT value=None offset=None doc='' [Items:Variant():0x3:None] [arg2:Double:0xa:None]
+   - MakeArray func func memid=0x60030005 vt=68 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [n:Long:0x1:None] [arg2:Long():0xa:None]
+   - Total func func memid=0x60030006 vt=72 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [a:Long():0x3:None] [arg2:Long:0xa:None]
+   - Pair func func memid=0x60030007 vt=76 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [a:Long:0x1:None] [arg2:CalcPair:0xa:None]
+   - Fail func func memid=0x60030008 vt=80 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [n:Long:0x1:None] [arg2:Long:0xa:None]
+   - MakeHidden func func memid=0x60030009 vt=84 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [s:String:0x1:None] [arg2:_CHidden:0xa:None]
+   - Items func func memid=0x6003000a vt=88 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:_CItems:0xa:None]
+   - Triple func func memid=0x6003000e vt=92 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [n:Long:0x1:None] [arg2:Long:0xa:None]
+   - Version func get memid=0x6803000b vt=96 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:String:0xa:None]
+== CCalc kind=coclass flags=0x2 version=(1, 1) doc='A calculator of the oracle' impl=[('_CCalc', 1), ('__CCalc', 3)] alias=None
+== CCalc___v0 kind=alias flags=0x10 version=(1, 0) doc='' impl=[] alias=_CCalc
+== _CItems kind=dispatch flags=0x11d0 version=(1, 0) doc='' impl=[('stdole2.tlb:{00020400-0000-0000-C000-000000000046}', 0)] alias=None
+   - AddItem func func memid=0x60030001 vt=28 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [s:String:0x1:None]
+   - Item func func memid=0x0 vt=32 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [i:Variant:0x1:None] [arg2:String:0xa:None]
+   - Count func get memid=0x68030000 vt=36 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:Long:0xa:None]
+   - NewEnum func func memid=0xfffffffc vt=40 flags=0x40 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:stdole2.tlb:{00000000-0000-0000-C000-000000000046}:0xa:None]
+== CItems kind=coclass flags=0x2 version=(1, 0) doc='' impl=[('_CItems', 1)] alias=None
+== _CGlobal kind=dispatch flags=0x11d0 version=(1, 0) doc='' impl=[('stdole2.tlb:{00020400-0000-0000-C000-000000000046}', 0)] alias=None
+   - Square func func memid=0x60030001 vt=28 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [n:Double:0x1:None] [arg2:Double:0xa:None]
+   - Greeting func get memid=0x68030000 vt=32 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:String:0xa:None]
+== CGlobal kind=coclass flags=0xb version=(1, 0) doc='' impl=[('_CGlobal', 1)] alias=None
+== _CHidden kind=dispatch flags=0x11d0 version=(1, 0) doc='' impl=[('stdole2.tlb:{00020400-0000-0000-C000-000000000046}', 0)] alias=None
+   - Text func get memid=0x40030000 vt=28 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [Text:String:0xa:None]
+   - Text func let memid=0x40030000 vt=32 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:String:0x1:None]
+   - Upper func func memid=0x60030000 vt=36 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:String:0xa:None]
+== CHidden kind=coclass flags=0x0 version=(1, 0) doc='' impl=[('_CHidden', 1)] alias=None
+== __CCalc kind=dispatch flags=0x1090 version=(1, 1) doc='A calculator of the oracle' impl=[] alias=None
+   - Changed func func memid=0x1 vt=0 flags=0x0 nopt=0 ret=Void value=None offset=None doc='' [NewValue:Long:0x1:None] [Cancel:Boolean:0x3:None]
+== CalcMode kind=enum flags=0x0 version=(1, 0) doc='A calculator of the oracle' impl=[] alias=None
+   - cmAdd const None memid=0x40000000 vt=None flags=0x0 nopt=None ret=Long value=1 offset=None doc='cmAdd' 
+   - cmMul const None memid=0x40000001 vt=None flags=0x0 nopt=None ret=Long value=2 offset=None doc='cmMul' 
+== CalcPair kind=record flags=0x0 version=(1, 0) doc='A calculator of the oracle' impl=[] alias=None
+   - a var None memid=0x40000000 vt=None flags=0x0 nopt=None ret=Long value=None offset=0 doc='a' 
+   - b var None memid=0x40000001 vt=None flags=0x0 nopt=None ret=Double value=None offset=4 doc='b' 
+   - Name var None memid=0x40000002 vt=None flags=0x0 nopt=None ret=String value=None offset=12 doc='Name' 

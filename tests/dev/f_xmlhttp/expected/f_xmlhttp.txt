@@ -1,0 +1,347 @@
+Microsoft.XMLHTTP new: readyState 0
+  status before open: err -2147467259 Unspecified error\r\n
+  statusText before open: err -2147467259 Unspecified error\r\n
+  responseText before open: err -2147483638 The data necessary to complete this operation is not yet available.\r\n
+  responseBody before open: err -2147483638 The data necessary to complete this operation is not yet available.\r\n
+  getAllResponseHeaders before open: err -2147467259 Unspecified error\r\n
+  send before open: err -2147467259 Unspecified error\r\n
+  setRequestHeader before open: err -2147467259 Unspecified error\r\n
+  open: readyState 1
+  status before send: err -2147467259 Unspecified error\r\n
+  responseText before send: err -2147467259 Unspecified error\r\n
+  sent: readyState 4 status 200
+  setRequestHeader after send: err -2147467259 Unspecified error\r\n
+  send again: err -2147467259 Unspecified error\r\n
+  all headers: Server: LinBASIC-Test/1.0\r\nDate: Mon, 01 Jan 2024 00:00:00 GMT\r\nContent-Type: text/plain\r\nContent-Length: 22\r\nX-Test: one\r\n\r\n
+  abort: readyState 0
+  status after abort: err -2147467259 Unspecified error\r\n
+  open again: status 200 Hello, Inet!\r\nline 2\r\n
+  open again: err 0 
+  TypeName IXMLHTTPRequest
+  /headers: Server: LinBASIC-Test/1.0\r\nDate: Mon, 01 Jan 2024 00:00:00 GMT\r\nContent-Type: text/plain\r\nContent-Length: 1\r\nX-Test: one\r\nCache-Control: no-cache\r\nX-B: b\r\nSet-Cookie: a=1\r\nExpires: Tue, 02 Jan 2024 00:00:00 GMT\r\nSet-Cookie: b=2\r\nLast-Modified: Sun, 31 Dec 2023 00:00:00 GMT\r\nETag: "e1"\r\nAccept-Ranges: bytes\r\nVary: Accept\r\nPragma: no-cache\r\nX-A: a\r\nConnection: keep-alive\r\nAge: 5\r\nContent-Language: el\r\nAllow: GET\r\nVia: 1.1 p\r\nWWW-Authenticate: Basic realm="x"\r\nLocation: /hello.txt\r\nRefresh: 5\r\nWarning: 199 - w\r\nX-A: second\r\n\r\n
+  Set-Cookie [a=1] X-A [a] Location [/hello.txt]
+  headers: err 0 
+Microsoft.XMLHTTP GET /hello.txt
+  after open readyState 1
+  readyState 4 status 200 [OK]
+  text 22: Hello, Inet!\r\nline 2\r\n
+  body Byte() 8209 22 from 0
+  Content-Type [text/plain] X-Test [one]
+  X-None []
+Microsoft.XMLHTTP GET /missing
+  after open readyState 1
+  readyState 4 status 404 [Not Found]
+  text 8: not here
+  body Byte() 8209 8 from 0
+  Content-Type [text/plain] X-Test [one]
+  X-None []
+Microsoft.XMLHTTP GET /redirect
+  after open readyState 1
+  readyState 4 status 200 [OK]
+  text 22: Hello, Inet!\r\nline 2\r\n
+  body Byte() 8209 22 from 0
+  Content-Type [text/plain] X-Test [one]
+  X-None []
+Microsoft.XMLHTTP GET /empty
+  after open readyState 1
+  readyState 4 status 200 [OK]
+  text 0: 
+  responseBody bounds: err 13 Type mismatch
+  Content-Type [text/plain] X-Test [one]
+  X-None []
+Microsoft.XMLHTTP GET /error
+  after open readyState 1
+  readyState 4 status 500 [Internal Server Error]
+  text 6: broken
+  body Byte() 8209 6 from 0
+  Content-Type [text/plain] X-Test [one]
+  X-None []
+Microsoft.XMLHTTP HEAD /hello.txt
+  after open readyState 1
+  readyState 4 status 200 [OK]
+  text 0: 
+  body Byte() 8209 0 from 0
+  Content-Type [text/plain] X-Test [one]
+  X-None []
+Microsoft.XMLHTTP GET /greek
+  after open readyState 1
+  readyState 4 status 200 [OK]
+  text 10: \u039A\u03B1\u03BB\u03B7\u03BC\u03AD\u03C1\u03B1\r\n
+  body Byte() 8209 10 from 0
+  Content-Type [text/plain; charset=windows-1253] X-Test [one]
+  X-None []
+Microsoft.XMLHTTP GET /utf8
+  after open readyState 1
+  readyState 4 status 200 [OK]
+  text 12: \u039A\u03B1\u03BB\u03B7\u03BC\u03AD\u03C1\u03B1 \u00E9\r\n
+  body Byte() 8209 21 from 0
+  Content-Type [text/plain; charset=utf-8] X-Test [one]
+  X-None []
+Microsoft.XMLHTTP GET /utf8bom
+  after open readyState 1
+  readyState 4 status 200 [OK]
+  text 10: \u039A\u03B1\u03BB\u03B7\u03BC\u03AD\u03C1\u03B1 \u00E9
+  body Byte() 8209 22 from 0
+  Content-Type [text/plain] X-Test [one]
+  X-None []
+Microsoft.XMLHTTP GET /latin
+  after open readyState 1
+  readyState 4 status 200 [OK]
+  responseText: err -1072896748 System error: -1072896748.\r\n
+  body Byte() 8209 7 from 0
+  Content-Type [text/plain] X-Test [one]
+  X-None []
+Microsoft.XMLHTTP GET /bin
+  after open readyState 1
+  readyState 4 status 200 [OK]
+  responseText: err -1072896748 System error: -1072896748.\r\n
+  body Byte() 8209 256 from 0
+  Content-Type [application/octet-stream] X-Test [one]
+  X-None []
+Microsoft.XMLHTTP GET /auth as vb/six
+  after open readyState 1
+  readyState 4 status 200 [OK]
+  text 7: welcome
+  body Byte() 8209 7 from 0
+  Content-Type [text/plain] X-Test [one]
+  X-None []
+  /bin bytes 000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F202122232425262728292A2B2C2D2E2F303132333435363738393A3B3C3D3E3F404142434445464748494A4B4C4D4E4F505152535455565758595A5B5C5D5E5F606162636465666768696A6B6C6D6E6F707172737475767778797A7B7C7D7E7F808182838485868788898A8B8C8D8E8F909192939495969798999A9B9C9D9E9FA0A1A2A3A4A5A6A7A8A9AAABACADAEAFB0B1B2B3B4B5B6B7B8B9BABBBCBDBEBFC0C1C2C3C4C5C6C7C8C9CACBCCCDCECFD0D1D2D3D4D5D6D7D8D9DADBDCDDDEDFE0E1E2E3E4E5E6E7E8E9EAEBECEDEEEFF0F1F2F3F4F5F6F7F8F9FAFBFCFDFEFF
+  xml: DOMDocument [root] items 2 a=1 parseError 0
+  xml text: <?xml version="1.0"?>\r\n<root a="1"><item>one</item><item>two</item></root>\r\n
+  badxml: DOMDocument root True parseError C00CE56D [End tag 'root' does not match the start tag 'item'.\r\n]
+  text as xml: DOMDocument root True parseError 0
+Microsoft.XMLHTTP echo POST String 
+  POST /echo?q=1 HTTP/1.1
+  x-mine: mine
+  Content-Length: 9
+  <body 9> a=1&b=two
+Microsoft.XMLHTTP echo POST String application/x-www-form-urlencoded
+  POST /echo?q=1 HTTP/1.1
+  x-mine: mine
+  Content-Type: application/x-www-form-urlencoded
+  Content-Length: 9
+  <body 9> a=1&b=two
+Microsoft.XMLHTTP echo POST String 
+  POST /echo?q=1 HTTP/1.1
+  x-mine: mine
+  Content-Length: 16
+  <body 16> \u039A\u03B1\u03BB\u03B7\u03BC\u03AD\u03C1\u03B1
+Microsoft.XMLHTTP echo PUT Byte() application/octet-stream
+  PUT /echo?q=1 HTTP/1.1
+  x-mine: mine
+  Content-Type: application/octet-stream
+  Content-Length: 5
+  <body 5> bytes
+  bytes 2: readyState 4
+  <body 5> bytes\r\n
+  bytes 3: readyState 4
+  <body 5> bytes\r\n
+Microsoft.XMLHTTP echo POST Integer 
+  POST /echo?q=1 HTTP/1.1
+  x-mine: mine
+  Content-Length: 2
+  <body 2> 42
+Microsoft.XMLHTTP echo GET Empty 
+  GET /echo?q=1 HTTP/1.1
+  x-mine: mine
+  <body 0> 
+Microsoft.XMLHTTP echo DELETE Empty 
+  DELETE /echo?q=1 HTTP/1.1
+  x-mine: mine
+  Content-Length: 0
+  <body 0> 
+  no server: err -2146697211 The system cannot locate the resource specified.\r\n
+  no server: readyState 4
+  no server: status 12029
+  no server status: err 0 
+  no server: text []
+  no server responseText: err 0 
+  no server: headers []
+  no server headers: err 0 
+  bad url open: err 0 
+  bad url send: err -2147221020 Invalid syntax\r\n
+  bad verb: err 0 
+MSXML2.ServerXMLHTTP new: readyState 0
+  status before open: err -2147467259 Unspecified error\r\n
+  statusText before open: err -2147467259 Unspecified error\r\n
+  responseText before open: err -2147467259 Unspecified error\r\n
+  responseBody before open: err -2147467259 Unspecified error\r\n
+  getAllResponseHeaders before open: err -2147467259 Unspecified error\r\n
+  send before open: err -2147467259 Unspecified error\r\n
+  setRequestHeader before open: err -2147467259 Unspecified error\r\n
+  open: readyState 1
+  status before send: err -2147012795 This method cannot be called until the Send method has been called\r\n
+  responseText before send: err -2147467259 Unspecified error\r\n
+  sent: readyState 4 status 200
+  setRequestHeader after send: err -2147467259 Unspecified error\r\n
+  send again: err -2147467259 Unspecified error\r\n
+  all headers: Date: Mon, 01 Jan 2024 00:00:00 GMT\r\nContent-Length: 22\r\nContent-Type: text/plain\r\nServer: LinBASIC-Test/1.0\r\nX-Test: one\r\n\r\n
+  abort: readyState 0
+  status after abort: err -2147467259 Unspecified error\r\n
+  open again: status 200 Hello, Inet!\r\nline 2\r\n
+  open again: err 0 
+  TypeName IServerXMLHTTPRequest
+  /headers: Cache-Control: no-cache\r\nConnection: keep-alive\r\nDate: Mon, 01 Jan 2024 00:00:00 GMT\r\nPragma: no-cache\r\nVia: 1.1 p\r\nWarning: 199 - w\r\nAllow: GET\r\nContent-Length: 1\r\nContent-Type: text/plain\r\nContent-Language: el\r\nExpires: Tue, 02 Jan 2024 00:00:00 GMT\r\nLast-Modified: Sun, 31 Dec 2023 00:00:00 GMT\r\nAccept-Ranges: bytes\r\nAge: 5\r\nETag: "e1"\r\nLocation: /hello.txt\r\nServer: LinBASIC-Test/1.0\r\nSet-Cookie: a=1\r\nSet-Cookie: b=2\r\nVary: Accept\r\nWWW-Authenticate: Basic realm="x"\r\nX-Test: one\r\nX-B: b\r\nX-A: a\r\nRefresh: 5\r\nX-A: second\r\n\r\n
+  Set-Cookie [a=1] X-A [a] Location [/hello.txt]
+  headers: err 0 
+MSXML2.ServerXMLHTTP GET /hello.txt
+  after open readyState 1
+  readyState 4 status 200 [OK]
+  text 22: Hello, Inet!\r\nline 2\r\n
+  body Byte() 8209 22 from 0
+  Content-Type [text/plain] X-Test [one]
+  getResponseHeader X-None: err -2147012746 The requested header was not found\r\n
+MSXML2.ServerXMLHTTP GET /missing
+  after open readyState 1
+  readyState 4 status 404 [Not Found]
+  text 8: not here
+  body Byte() 8209 8 from 0
+  Content-Type [text/plain] X-Test [one]
+  getResponseHeader X-None: err -2147012746 The requested header was not found\r\n
+MSXML2.ServerXMLHTTP GET /redirect
+  after open readyState 1
+  readyState 4 status 200 [OK]
+  text 22: Hello, Inet!\r\nline 2\r\n
+  body Byte() 8209 22 from 0
+  Content-Type [text/plain] X-Test [one]
+  getResponseHeader X-None: err -2147012746 The requested header was not found\r\n
+MSXML2.ServerXMLHTTP GET /empty
+  after open readyState 1
+  readyState 4 status 200 [OK]
+  text 0: 
+  responseBody bounds: err 13 Type mismatch
+  Content-Type [text/plain] X-Test [one]
+  getResponseHeader X-None: err -2147012746 The requested header was not found\r\n
+MSXML2.ServerXMLHTTP GET /error
+  after open readyState 1
+  readyState 4 status 500 [Internal Server Error]
+  text 6: broken
+  body Byte() 8209 6 from 0
+  Content-Type [text/plain] X-Test [one]
+  getResponseHeader X-None: err -2147012746 The requested header was not found\r\n
+MSXML2.ServerXMLHTTP HEAD /hello.txt
+  after open readyState 1
+  readyState 4 status 200 [OK]
+  text 0: 
+  responseBody bounds: err 13 Type mismatch
+  Content-Type [text/plain] X-Test [one]
+  getResponseHeader X-None: err -2147012746 The requested header was not found\r\n
+MSXML2.ServerXMLHTTP GET /greek
+  after open readyState 1
+  readyState 4 status 200 [OK]
+  text 10: \u039A\u03B1\u03BB\u03B7\u03BC\u03AD\u03C1\u03B1\r\n
+  body Byte() 8209 10 from 0
+  Content-Type [text/plain; charset=windows-1253] X-Test [one]
+  getResponseHeader X-None: err -2147012746 The requested header was not found\r\n
+MSXML2.ServerXMLHTTP GET /utf8
+  after open readyState 1
+  readyState 4 status 200 [OK]
+  text 12: \u039A\u03B1\u03BB\u03B7\u03BC\u03AD\u03C1\u03B1 \u00E9\r\n
+  body Byte() 8209 21 from 0
+  Content-Type [text/plain; charset=utf-8] X-Test [one]
+  getResponseHeader X-None: err -2147012746 The requested header was not found\r\n
+MSXML2.ServerXMLHTTP GET /utf8bom
+  after open readyState 1
+  readyState 4 status 200 [OK]
+  text 10: \u039A\u03B1\u03BB\u03B7\u03BC\u03AD\u03C1\u03B1 \u00E9
+  body Byte() 8209 22 from 0
+  Content-Type [text/plain] X-Test [one]
+  getResponseHeader X-None: err -2147012746 The requested header was not found\r\n
+MSXML2.ServerXMLHTTP GET /latin
+  after open readyState 1
+  readyState 4 status 200 [OK]
+  responseText: err -1072896748 System error: -1072896748.\r\n
+  body Byte() 8209 7 from 0
+  Content-Type [text/plain] X-Test [one]
+  getResponseHeader X-None: err -2147012746 The requested header was not found\r\n
+MSXML2.ServerXMLHTTP GET /bin
+  after open readyState 1
+  readyState 4 status 200 [OK]
+  responseText: err -1072896748 System error: -1072896748.\r\n
+  body Byte() 8209 256 from 0
+  Content-Type [application/octet-stream] X-Test [one]
+  getResponseHeader X-None: err -2147012746 The requested header was not found\r\n
+MSXML2.ServerXMLHTTP GET /auth
+  after open readyState 1
+  readyState 4 status 401 [Unauthorized]
+  text 12: who are you?
+  body Byte() 8209 12 from 0
+  Content-Type [text/plain] X-Test [one]
+  getResponseHeader X-None: err -2147012746 The requested header was not found\r\n
+MSXML2.ServerXMLHTTP GET /auth as vb/six
+  after open readyState 1
+  readyState 4 status 200 [OK]
+  text 7: welcome
+  body Byte() 8209 7 from 0
+  Content-Type [text/plain] X-Test [one]
+  getResponseHeader X-None: err -2147012746 The requested header was not found\r\n
+  /bin bytes 000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F202122232425262728292A2B2C2D2E2F303132333435363738393A3B3C3D3E3F404142434445464748494A4B4C4D4E4F505152535455565758595A5B5C5D5E5F606162636465666768696A6B6C6D6E6F707172737475767778797A7B7C7D7E7F808182838485868788898A8B8C8D8E8F909192939495969798999A9B9C9D9E9FA0A1A2A3A4A5A6A7A8A9AAABACADAEAFB0B1B2B3B4B5B6B7B8B9BABBBCBDBEBFC0C1C2C3C4C5C6C7C8C9CACBCCCDCECFD0D1D2D3D4D5D6D7D8D9DADBDCDDDEDFE0E1E2E3E4E5E6E7E8E9EAEBECEDEEEFF0F1F2F3F4F5F6F7F8F9FAFBFCFDFEFF
+  xml: DOMDocument [root] items 2 a=1 parseError 0
+  xml text: <?xml version="1.0"?>\r\n<root a="1"><item>one</item><item>two</item></root>\r\n
+  badxml: DOMDocument root True parseError C00CE56D [End tag 'root' does not match the start tag 'item'.\r\n]
+  text as xml: DOMDocument root True parseError 0
+MSXML2.ServerXMLHTTP echo POST String 
+  POST /echo?q=1 HTTP/1.1
+  Content-Type: text/plain; Charset=UTF-8
+  X-Mine: mine
+  Content-Length: 9
+  <body 9> a=1&b=two
+MSXML2.ServerXMLHTTP echo POST String application/x-www-form-urlencoded
+  POST /echo?q=1 HTTP/1.1
+  Content-Type: application/x-www-form-urlencoded; Charset=UTF-8
+  X-Mine: mine
+  Content-Length: 9
+  <body 9> a=1&b=two
+MSXML2.ServerXMLHTTP echo POST String 
+  POST /echo?q=1 HTTP/1.1
+  X-Mine: mine
+  Content-Length: 16
+  <body 16> \u039A\u03B1\u03BB\u03B7\u03BC\u03AD\u03C1\u03B1
+MSXML2.ServerXMLHTTP echo PUT Byte() application/octet-stream
+  PUT /echo?q=1 HTTP/1.1
+  Content-Type: application/octet-stream
+  X-Mine: mine
+  Content-Length: 5
+  <body 5> bytes
+  bytes 2: readyState 4
+  <body 5> bytes\r\n
+  bytes 3: readyState 4
+  <body 5> bytes\r\n
+MSXML2.ServerXMLHTTP echo POST Integer 
+  POST /echo?q=1 HTTP/1.1
+  Content-Type: text/plain; Charset=UTF-8
+  X-Mine: mine
+  Content-Length: 2
+  <body 2> 42
+MSXML2.ServerXMLHTTP echo GET Empty 
+  GET /echo?q=1 HTTP/1.1
+  X-Mine: mine
+  <body 0> 
+MSXML2.ServerXMLHTTP echo DELETE Empty 
+  DELETE /echo?q=1 HTTP/1.1
+  X-Mine: mine
+  Content-Length: 0
+  <body 0> 
+  no server: err -2147012867 A connection with the server could not be established\r\n
+  no server: readyState 1
+  no server status: err -2147483638 The data necessary to complete this operation is not yet available.\r\n
+  no server responseText: err -2147467259 Unspecified error\r\n
+  no server headers: err -2147012877 The handle is in the wrong state for the requested operation\r\n
+  bad url open: err -2147012890 The URL does not use a recognized protocol\r\n
+  bad url send: err -2147467259 Unspecified error\r\n
+  bad verb: err 0 
+  slow with 1 s: err -2147012894 The operation timed out\r\n
+  slow: readyState 1
+  async sent: readyState 1
+  waitForResponse(10) True
+  async: readyState 4 status 200 late
+  async: err 0 
+  getOption(-1): err -2147024809 The parameter is incorrect.\r\n
+  getOption(2) 13056
+  getOption(2): err 0 
+  setOption(2): err 0 
+  getOption(2) 13056
+  getOption(2) again: err 0 
+XMLHTTP async: readyState 4 status 200 Hello, Inet!\r\nline 2\r\n
+  XMLHTTP async: err 0 
+done

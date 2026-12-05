@@ -1,0 +1,31 @@
+== start
+hooked True
+wndproc user1 5 7
+user1 -> 12
+set A 1
+set B 1
+subB 3 id 2 ref 200
+subA 30 id 1 ref 100
+wndproc user2 30
+user2 -> 1131
+subB keeps user4
+user4 -> 77
+get A 1 100
+get B9 0
+remove B 1
+subA 4 id 1 ref 100
+wndproc user2 4
+user2 -> 105
+posted before 0
+wndproc posted 9
+posted after 9
+wndproc settext
+caption New caption
+text1 user1 -> 0
+remove A 1
+remove A again 0
+subA close
+wndproc close
+queryunload 0
+unload
+end

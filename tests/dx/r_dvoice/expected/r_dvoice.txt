@@ -1,0 +1,72 @@
+create 0 False False
+cts 7 0 server 7 0
+ct 0 0 {00000000-0000-0000-0000-000000000000} [] [] 655433 524727
+ct 1 0 {FE44A9FE-8ED4-48BF-9D66-1B1ADFF9FF6D} [Voxware VR12 1.4kbit/s] [] 0 1822
+ct 2 0 {53DEF900-7168-4633-B47F-D143916A13C7} [Voxware SC06 6.4kbit/s] [] 0 6400
+ct 3 0 {7D82A29B-2242-4F82-8F39-5D1153DF3E41} [Voxware SC03 3.2kbit/s] [] 0 3200
+ct 4 0 {8DE12FD4-7CB3-48CE-A7E8-9C47A22E8AC5} [MS-PCM 64 kbit/s] [] 0 64000
+ct 5 0 {699B52C1-A885-46A8-A308-97172419ADC7} [MS-ADPCM 32.8 kbit/s] [] 0 32768
+ct 6 0 {24768C60-5A0D-11D3-9BE4-525400D985E7} [Microsoft GSM 6.10 13 kbit/s] [] 0 13000
+ct 7 0 {D7954361-5A0B-11D3-9BE4-525400D985E7} [TrueSpeech(TM) 8.6 kbit/s] [] 0 8536
+ct 8 5 5  [] [] -1 -1
+caps 0 0
+s desc0 -2146107031 80150169 flags=0 type=0 ct= q=0 a=0
+s stop0 -2146107031 80150169
+s start0 -2146107031 80150169
+c desc0 -2146107031 80150169 flags=0 type=3 ct={699B52C1-A885-46A8-A308-97172419ADC7} q=0 a=0
+c disc0 -2146107031 80150169
+host 0
+me 0 True
+s init 0
+c init 0
+s start null -2146107022 80150172
+s start bad -2146107022 80150172
+s start 0
+s start2 -2146107014 8015017A
+s desc 0 flags=2 type=3 ct={699B52C1-A885-46A8-A308-97172419ADC7} q=15 a=15
+c connect 0
+c connect2 -2146107030 8015016A
+c desc 0 flags=2 type=3 ct={699B52C1-A885-46A8-A308-97172419ADC7} q=0 a=0
+c targets -2146107025 8015016F
+s gettargets 0 Long() (no elements 9)
+s targets 0
+s targets bad -2146107257 80150087
+s gettargets2 0 Long() 0..0 0
+c gettargets 0 Long() 0..0 0
+c disc 0
+c disc2 -2146107029 8015016B
+s stop 0
+s stop2 -2146107013 8015017B
+--- forwarding: the messages
+ConnectResult 0
+DisconnectResult 0
+
+s start peer 0
+s desc peer 0 flags=1 type=1 ct={8DE12FD4-7CB3-48CE-A7E8-9C47A22E8AC5} q=15 a=15
+c connect peer 0
+c desc peer 0 flags=1 type=1 ct={8DE12FD4-7CB3-48CE-A7E8-9C47A22E8AC5} q=0 a=0
+c targets bad 5 5
+c targets me -2146107024 80150170
+c gettargets peer 0 Long() (no elements 9)
+s gettargets peer -2146107025 8015016F Long() (no elements 9)
+c disc peer 0
+s stop peer 0
+--- peer: the messages
+ConnectResult 0
+CreateVoicePlayer me 3
+DeleteVoicePlayer me
+DisconnectResult 0
+
+s start 3 0
+c connect 3 0
+s stop 3 0
+c desc lost -2146107029 8015016B flags=1 type=1 ct={699B52C1-A885-46A8-A308-97172419ADC7} q=0 a=0
+c disc lost -2146107029 8015016B
+--- lost: the messages
+ConnectResult 0
+CreateVoicePlayer me 3
+DeleteVoicePlayer me
+SessionLost 8015012C
+
+close 0
+end

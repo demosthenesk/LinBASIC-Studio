@@ -1,0 +1,16 @@
+stream: as VB6's
+caption: hello
+value: 5
+backcolor: FFC0C0
+log: [read]
+value2: 10
+usermode: True
+font: MS Sans Serif
+dyn: Dyn1 [init]
+events: [changed 8][changed 10]
+dirty: yes
+save: ok, dirty: no
+loaded: hello 10 FFC0C0 [read]
+extent: 5292 2117
+window: in the form
+closed

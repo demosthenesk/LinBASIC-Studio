@@ -135,6 +135,14 @@ class FindDialog(QDialog):
         QMessageBox.information(self, "Replace", f"{n} replacement(s) were made.")
 
 
+def default_agent_chars():
+    """where a program looks for the characters of Agent when nothing else is set (runtime ag_char_dirs)"""
+    if os.name == "nt":
+        return os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "msagent", "chars")
+    data = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
+    return os.path.join(data, "linbasic-studio", "windows", "msagent", "chars")     # the Windows folder of the runtime
+
+
 class OptionsDialog(QDialog):
     """Tools > Options, in VB6's tabs (DEV-8/me4 picture 1): Editor, General, Docking, Environment (without
     Editor Format and Advanced: the colours of the code are the theme's, the rest is not LinBASIC's)"""
@@ -237,6 +245,18 @@ class OptionsDialog(QDialog):
         self.tl_folders.setToolTip("Where Project > References and the compiler look for .tlb .olb .dll .ocx files, "
                                    "for all projects (after the registry and the path of the reference)")
         f.addRow("Type library folders:", self.tl_folders)
+        # Phase 17: Microsoft Agent: LinBASIC Studio has no characters of its own: the user's .acs / .acf files
+        row = QHBoxLayout()
+        self.agent_chars = QLineEdit(S["agent_chars"] or "")
+        self.agent_chars.setPlaceholderText(default_agent_chars())
+        self.agent_chars.setToolTip("The .acs / .acf files of Microsoft Agent characters (Merlin, Genie ...) that "
+                                    "programs run from the IDE load. Empty: the folder shown. A compiled program "
+                                    "looks in that folder, in LINBASIC_AGENT_CHARS and in its own folder.")
+        b = QPushButton("...")
+        b.clicked.connect(self._browse_agent)
+        row.addWidget(self.agent_chars)
+        row.addWidget(b)
+        f.addRow("Agent characters:", row)
         self.wine_prog = self.wine_prefix = None
         if os.name != "nt":                     # Linux: the Wine of the objects of COM (Phase 15.6)
             from lbvc import wine
@@ -273,6 +293,12 @@ class OptionsDialog(QDialog):
         if path:
             self.msdn.setText(path)
 
+    def _browse_agent(self):
+        path = QFileDialog.getExistingDirectory(self, "The folder of the Agent characters (.acs)",
+                                                self.agent_chars.text() or self.agent_chars.placeholderText())
+        if path:
+            self.agent_chars.setText(path)
+
     def _browse_wine(self):
         path, _ = QFileDialog.getOpenFileName(self, "The program of Wine", self.wine_prog.text() or "/usr/bin")
         if path:
@@ -290,6 +316,7 @@ class OptionsDialog(QDialog):
         S["codepage"] = self.cp.currentText().strip()
         S["msdn_path"] = self.msdn.text().strip()
         S["typelib_folders"] = self.tl_folders.folders()
+        S["agent_chars"] = self.agent_chars.text().strip()
         S["auto_list_members"] = self.auto_list.isChecked()
         S["auto_quick_info"] = self.auto_info.isChecked()
         S["error_trapping"] = next(n for n, rb in enumerate(self.trap) if rb.isChecked())
@@ -485,7 +512,19 @@ class ProjectPropertiesDialog(QDialog):
         self.remove_unused = QCheckBox("Remove information about unused ActiveX Controls")
         self.remove_unused.setChecked(self.s["remove_unused"])
         ml.addWidget(self.remove_unused, 4, 0, 1, 2)
-        ml.setRowStretch(5, 1)
+        # (LinBASIC Studio's own: the kind of program Make builds for Windows; VB6 always builds a GUI program)
+        wg = QGroupBox("Windows Program")
+        wl = QHBoxLayout(wg)
+        self.gui = QRadioButton("GUI program")
+        self.console = QRadioButton("Console program")
+        (self.console if self.s["console"] else self.gui).setChecked(True)
+        self.gui.setToolTip("A Windows program with no console window, as VB6 makes them (the default)")
+        self.console.setToolTip("A Windows program that runs in a console window (its standard input and output)")
+        wl.addWidget(self.gui)
+        wl.addWidget(self.console)
+        wl.addStretch(1)
+        ml.addWidget(wg, 5, 0, 1, 2)
+        ml.setRowStretch(6, 1)
         self.tabs.addTab(mk, "Make")
         self.info_list.currentRowChanged.connect(self._info_row)
         self.info_value.textChanged.connect(self._info_text)
@@ -756,6 +795,7 @@ class ProjectPropertiesDialog(QDialog):
         s["command"] = self.command.text()
         s["condcomp"] = self.condcomp.text()
         s["remove_unused"] = self.remove_unused.isChecked()
+        s["console"] = self.console.isChecked()
         s["pcode"] = self.pcode.isChecked()
         s["opt"] = max(0, self.opt_group.checkedId())
         s["pentium"] = self.pentium.isChecked()
@@ -864,17 +904,27 @@ class MakeDialog(QDialog):
         ok = (cc and kit) or tcc
         return ok, ("" if ok else cls.NOT_HERE)
 
-    def __init__(self, parent, project_dir, exe_name, target="linux"):
+    # an ActiveX DLL / Control / EXE (Phase 21): Linux keeps a component for the programs of LinBASIC, Windows makes
+    # a COM server (.dll, .ocx, .exe) that any program of Windows uses
+    COMPONENT = {".dll": "ActiveX DLL", ".ocx": "ActiveX Control", ".exe": "ActiveX EXE"}
+
+    def __init__(self, parent, project_dir, exe_name, target="linux", ext=".exe", component=False):
         from PyQt6.QtWidgets import QRadioButton, QButtonGroup, QHBoxLayout, QVBoxLayout, QGroupBox, QDialogButtonBox
         super().__init__(parent)
         self.setWindowTitle("Make Project")
         self.project_dir, self.exe_name = project_dir, exe_name
+        self.ext, self.component = ext, component
         lay = QVBoxLayout(self)
         box = QGroupBox("Target system")
         bl = QVBoxLayout(box)
         self.group = QButtonGroup(self)
         self.buttons = {}
         for key, text in self.targets():
+            if component:
+                kind = self.COMPONENT.get(ext, "component")
+                text = (f"LinBASIC component (the programs of LinBASIC compile it into themselves)" if key == "linux" and
+                        ext != ".exe" else text.replace("(.exe)", f"({kind}, {ext}: a COM server)") if key != "linux"
+                        else text)
             rb = QRadioButton(text)
             self.group.addButton(rb)
             self.buttons[key] = rb
@@ -908,14 +958,23 @@ class MakeDialog(QDialog):
     def default_path(self, target):
         if target == "linux":
             return os.path.join(self.project_dir, self.exe_name)
-        return os.path.join(self.project_dir, f"{self.exe_name}-{target}", self.exe_name + ".exe")
+        return os.path.join(self.project_dir, f"{self.exe_name}-{target}", self.exe_name + self.ext)
 
     def _target_changed(self, target):
         self.target_key = target
         cur = self.path.text().strip()
         if not cur or cur in {self.default_path(k) for k, _ in self.targets()}:
             self.path.setText(self.default_path(target))
-        if target == "linux":
+        if self.component and target == "linux" and self.ext != ".exe":
+            self.note.setText("Registered for the programs of LinBASIC Studio, which compile it into themselves "
+                              "(no file is made).")
+        elif self.component and target != "linux":
+            how = f"{self.exe_name}{self.ext} /regserver" if self.ext == ".exe" else f"regsvr32 {self.exe_name}{self.ext}"
+            self.note.setText(f"A COM server for Windows with its type library: VB6, VBScript, Office and the other "
+                              f"programs of Windows use it once it is registered there ({how}; LinBASIC Studio on "
+                              f"Windows registers it when it makes it). The DLLs it needs go into its folder." +
+                              ("" if os.name == "nt" else " Needs mingw-w64 on this computer."))
+        elif target == "linux":
             self.note.setText("A native program for Linux (x86_64). It needs Qt 6 on the computer that runs it "
                               "when it has forms.")
         else:
@@ -926,17 +985,17 @@ class MakeDialog(QDialog):
 
     def _browse(self):
         from PyQt6.QtWidgets import QFileDialog
-        flt = "Executable (*)" if self.target_key == "linux" else "Windows program (*.exe)"
+        flt = "Executable (*)" if self.target_key == "linux" else f"Windows program (*{self.ext})"
         p, _ = QFileDialog.getSaveFileName(self, "Make Project", self.path.text(), flt)
         if p:
-            if self.target_key != "linux" and not p.lower().endswith(".exe"):
-                p += ".exe"
+            if self.target_key != "linux" and not p.lower().endswith(self.ext):
+                p += self.ext
             self.path.setText(p)
 
     def result_values(self):
         p = self.path.text().strip()
-        if self.target_key != "linux" and not p.lower().endswith(".exe"):
-            p += ".exe"
+        if self.target_key != "linux" and not p.lower().endswith(self.ext):
+            p += self.ext
         return self.target_key, p
 
 

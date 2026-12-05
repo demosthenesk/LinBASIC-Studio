@@ -157,3 +157,31 @@ Build of 'c36_redim_result.exe' succeeded.
  5            abcdef         4             16 
  3            b             []
 erase          9 
+==== c37_byval_udt_decl 
+
+Build of 'c37_byval_udt_decl.exe' succeeded.
+ran
+==== c38_byval_udt_call 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\DEV-20\rd45\M.bas', Line 15 : User-defined type may not be passed ByVal
+Build of 'c38_byval_udt_call.exe' failed.
+==== c39_var_after_proc 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\DEV-20\rd48\M.bas', Line 5 : Only comments may appear after End Sub, End Function, or End Property
+Build of 'c39_var_after_proc.exe' failed.
+==== c40_decl_after_proc 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\DEV-20\rd50\M.bas', Line 5 : Only comments may appear after End Sub, End Function, or End Property
+Build of 'c40_decl_after_proc.exe' failed.
+==== c41_type_after_prop 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\DEV-20\rd51\M.bas', Line 5 : Only comments may appear after End Sub, End Function, or End Property
+Build of 'c41_type_after_prop.exe' failed.
+==== c42_var_named_sub 
+
+Build of 'c42_var_named_sub.exe' succeeded.
+ok
+==== c43_var_hides_sub 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\DEV-20\rd58\M.bas', Line 7 : Expected Sub, Function, or Property
+Build of 'c43_var_hides_sub.exe' failed.

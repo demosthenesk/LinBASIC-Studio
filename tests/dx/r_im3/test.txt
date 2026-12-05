@@ -1,0 +1,2 @@
+# Phase 20.1: Direct3D 7 IM, textures: stages, addressing, filters, color keys, alpha (rd22)
+dumptol 3 6

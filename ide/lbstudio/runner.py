@@ -24,6 +24,13 @@ def lbvc_command():
     return [exe, os.path.join(paths.COMPILER, "lbvc.py")]
 
 
+def component_debug_file(name):
+    """the file a program of LinBASIC reads at the registration of a component it has compiled into itself: the
+    socket of the IDE that runs that component (debug.c vb_dbg_component)"""
+    d = os.environ.get("XDG_RUNTIME_DIR") or (os.environ.get("TEMP") if os.name == "nt" else "") or "/tmp"
+    return os.path.join(d, "linbasic-debug-" + name.lower())
+
+
 class Runner(QObject):
     output = pyqtSignal(str)                    # text for the Immediate window
     compile_error = pyqtSignal(str, int, int, str)   # file, line (1-based, of the file), column, message
@@ -32,6 +39,7 @@ class Runner(QObject):
     state_changed = pyqtSignal(str)             # "design" | "compiling" | "running" | "break"
     built = pyqtSignal(str)                     # Make EXE: the executable
     broke = pyqtSignal(str, int, str, str)      # module, line of the file, reason, detail (error n<TAB>text)
+    info = pyqtSignal(str, str)                 # a line for the Output window, its kind ("info", "ok", "error")
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -52,6 +60,7 @@ class Runner(QObject):
         self.bp_provider = lambda: []           # [(module, line of the file)] of the IDE
         self.trap_provider = lambda: 1          # Error Trapping: 0 all errors, 1 in class module, 2 unhandled
         self.watch_provider = lambda: []        # the watch commands of the watches that break
+        self.session = None                     # Run of an ActiveX DLL / Control: its components for other programs
 
     def _set(self, st):
         self.state = st
@@ -67,6 +76,11 @@ class Runner(QObject):
         from . import settings
         if settings.S is not None and settings.S["typelib_folders"]:
             env.insert("LBVC_TYPELIB_PATH", os.pathsep.join(settings.S["typelib_folders"]))
+        # the characters of Microsoft Agent (Phase 17): the folder of Tools > Options first (the runtime then looks
+        # in its own folders: runtime/forms/ocx_agent.inc ag_char_dirs)
+        if settings.S is not None and (settings.S["agent_chars"] or "").strip():
+            old = env.value("LINBASIC_AGENT_CHARS", "")
+            env.insert("LINBASIC_AGENT_CHARS", os.pathsep.join([settings.S["agent_chars"].strip()] + ([old] if old else [])))
         return env
 
     def start(self, project, codepage, make_target=None, debug=False, first="go", target=None):
@@ -74,7 +88,8 @@ class Runner(QObject):
         debugger (F5 and F8 of the IDE), first: "go" or "step" (F8 stops at the first line)"""
         if self.state != "design":
             return
-        self.debug = debug and make_target is None
+        # (a run of an ActiveX DLL / Control on Windows: its COM server made with the hooks of the debugger)
+        self.debug = debug and (make_target is None or self.session is not None)
         self.codepage = codepage
         self.first = first
         self.cleanup()
@@ -84,13 +99,14 @@ class Runner(QObject):
         vbp = group.write_copy(self.copy_dir, project) if group is not None else project.write_copy(self.copy_dir)
         self.project_dir = os.path.dirname(project.path) if project.path else os.path.expanduser("~")
         self.project_vbp = project.path
+        com_server = target is not None and target != "linux"   # (Phase 21: Make of a COM server of Windows)
         target = target or paths.host_target()
         self.exe = make_target or os.path.join(self.tmp, project.name + (".exe" if os.name == "nt" else ""))
         self.make_target = make_target
         # Make of an ActiveX DLL or Control: no program; the registry names the project (its real .vbp)
         self.register = project.path if make_target and getattr(project, "is_component", False) else None
         self.no_exe = make_target is not None and getattr(project, "ptype", "Exe") in ("OleDll", "Control") and \
-            not getattr(project, "is_addin", False)       # (an add-in is made as a program, phase 12.5)
+            not getattr(project, "is_addin", False) and not com_server   # (an add-in is made as a program, 12.5)
         self.stderr = ""
         p = QProcess(self)
         p.setProcessEnvironment(self._env(codepage))
@@ -134,6 +150,9 @@ class Runner(QObject):
                 if self.copy_dir and f.startswith(self.copy_dir):
                     f = f[len(self.copy_dir) + 1:]
                 self.compile_warning.emit(f, int(m.group(2)), int(m.group(3)), m.group(4))
+        if self.make_target and self.session is not None:
+            self._session_begin()
+            return
         if self.make_target:
             if self.register:
                 from lbvc.driver import register_component
@@ -175,8 +194,27 @@ class Runner(QObject):
 
     # ------------------------------------------------------------ the debugger
     def _connected(self):
-        self.sock = self.server.nextPendingConnection()
+        sock = self.server.nextPendingConnection()
+        if sock is None:
+            return
+        if self.session is not None:            # a component: each program that loads it connects (the last one is
+            if self.sock is not None:           # the one that breaks; an earlier one goes on)
+                self.sock.close()
+            self.buf = b""
+            self.pending.clear()
+            sock.disconnected.connect(lambda s=sock: self._gone(s))
+        self.sock = sock
         self.sock.readyRead.connect(self._read)
+
+    def _gone(self, sock):
+        """the program that called the component ended (or unloaded it): the run waits for the next one"""
+        if sock is not self.sock:
+            return
+        self.sock = None
+        self.pending.clear()
+        self.buf = b""
+        if self.state == "break":
+            self._set("running")
 
     def _read(self):
         if self.sock is None:
@@ -268,8 +306,148 @@ class Runner(QObject):
             self.runtime_error.emit(int(m.group(1)), m.group(2).strip())
         self.cleanup()
 
+    # ------------------------------------------------------------ Run of an ActiveX DLL / Control (Project Properties >
+    # Debugging, as VB6's): "Wait for components to be created" - the project's classes are registered while it runs,
+    # for the programs that create its objects (CreateObject, New, a control on their forms); "Start program" - that
+    # program starts too, and the run ends with it. On Windows the COM server is made into a temporary folder and
+    # registered (regsvr32: the user's own registry without administrator rights), unregistered at the end; on Linux
+    # the project is registered for the programs of LinBASIC (which compile it into themselves) and the registry is
+    # given back at the end. Its code breaks in the IDE while the other program calls it: on Windows the server is
+    # made with the hooks of the debugger and <server>.dbg next to it names the IDE's pipe (comserver.c); on Linux
+    # the component's code in the other program has the hooks (lbvc: idle there) and <XDG_RUNTIME_DIR or
+    # /tmp>/linbasic-debug-<component> names the IDE's socket (debug.c vb_dbg_component).
+    def start_component(self, project, codepage, option=0, program="", target=None, debug=True):
+        if self.state != "design":
+            return
+        ext = {"OleDll": ".dll", "Control": ".ocx"}.get(getattr(project, "ptype", ""), ".dll")
+        self.session = {"name": project.name, "program": program if option == 2 else "", "vbp": project.path,
+                        "codepage": codepage, "path": None, "proc": None, "prev": None, "native": os.name == "nt"}
+        if os.name == "nt":                     # the COM server, made as Make makes it, in a temporary folder
+            target = target or ("win64" if sys.maxsize > 2 ** 32 else "win32")
+            tmp_out = os.path.join(tempfile.mkdtemp(prefix="lbstudio-comp-"), project.name + ext)
+            self.session["path"] = tmp_out
+            self.start(project, codepage, make_target=tmp_out, target=target, debug=debug)
+            return
+        self.debug = debug
+        self._session_begin()
+
+    def _session_begin(self):
+        ss = self.session
+        if ss["native"]:
+            ok, text = self._regsvr(ss["path"], False)
+            self.info.emit(text, "ok" if ok else "error")
+            if not ok:
+                self._session_end()
+                return
+            if self.debug:                      # the debugger: the pipe the server finds in <server>.dbg
+                path = "\\\\.\\pipe\\" + os.path.basename(os.path.dirname(ss["path"])) + "-debug"
+                self.server = QLocalServer(self)
+                QLocalServer.removeServer(path)
+                if self.server.listen(path):
+                    self.server.newConnection.connect(self._connected)
+                    try:
+                        with open(ss["path"] + ".dbg", "w", encoding="utf-8") as f:
+                            f.write(path + "\n")
+                    except OSError as e:
+                        self.info.emit(f"no break points in the component: {e}", "error")
+                else:
+                    self.server = None
+        else:
+            from lbvc import driver
+            try:
+                ss["prev"] = driver.load_registry().get(ss["name"].lower())
+                driver.register_component(ss["vbp"], ss["codepage"])
+                self.info.emit(f"{ss['name']} is registered for the programs of LinBASIC while it runs", "ok")
+            except Exception as e:              # noqa: BLE001 - shown in the Output window
+                self.info.emit(f"can't register the component: {e}", "error")
+                self.session = None
+                self._set("design")
+                return
+            if self.debug:                      # the debugger: the socket the programs find in linbasic-debug-<name>
+                self.tmp = tempfile.mkdtemp(prefix="lbstudio-comp-")
+                path = os.path.join(self.tmp, "debug.sock")
+                self.server = QLocalServer(self)
+                QLocalServer.removeServer(path)
+                if self.server.listen(path):
+                    self.server.newConnection.connect(self._connected)
+                    ss["dbgfile"] = component_debug_file(ss["name"])
+                    try:
+                        with open(ss["dbgfile"], "w", encoding="utf-8") as f:
+                            f.write(path + "\n")
+                    except OSError as e:
+                        self.info.emit(f"no break points in the component: {e}", "error")
+                else:
+                    self.server = None
+        self._set("running")
+        if ss["program"]:
+            p = QProcess(self)
+            p.setWorkingDirectory(os.path.dirname(ss["program"]) or self.project_dir or os.path.expanduser("~"))
+            p.finished.connect(lambda *a: self._session_end())
+            p.errorOccurred.connect(lambda e: self._session_end() if e == QProcess.ProcessError.FailedToStart else None)
+            ss["proc"] = p
+            self.info.emit(f"Started {ss['program']}: the run ends with it", "info")
+            p.start(ss["program"], [])
+        else:
+            self.info.emit("Waiting for components to be created (Run > End to stop)", "info")
+
+    def _regsvr(self, path, unregister):
+        import subprocess
+        cmd = ["regsvr32", "/s"] + (["/u"] if unregister else []) + [path]
+        try:
+            r = subprocess.run(cmd, capture_output=True, timeout=120)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return False, f"regsvr32 {path}: {e}"
+        what = "unregistered" if unregister else "registered for this run"
+        return r.returncode == 0, (f"{os.path.basename(path)} {what}" if r.returncode == 0 else
+                                   f"regsvr32 {path} failed ({r.returncode})")
+
+    def _session_end(self):
+        ss, self.session = self.session, None
+        if ss is None:
+            return
+        p = ss.get("proc")
+        if p is not None and p.state() != QProcess.ProcessState.NotRunning:
+            p.kill()
+            p.waitForFinished(2000)
+        if self.sock is not None:               # (a program stopped in the component goes on)
+            self.sock.close()
+            self.sock = None
+        if self.server is not None:
+            self.server.close()
+            self.server = None
+        self.pending.clear()
+        self.buf = b""
+        self.debug = False
+        if ss.get("dbgfile"):
+            try:
+                os.remove(ss["dbgfile"])
+            except OSError:
+                pass
+        if ss["native"] and ss.get("path") and os.path.exists(ss["path"]):
+            ok, text = self._regsvr(ss["path"], True)
+            self.info.emit(text, "info" if ok else "error")
+            shutil.rmtree(os.path.dirname(ss["path"]), ignore_errors=True)
+        elif not ss["native"]:
+            from lbvc import driver
+            import json
+            try:                                # the registry as it was before the run
+                reg = driver.load_registry()
+                if ss.get("prev") is None:
+                    reg.pop(ss["name"].lower(), None)
+                else:
+                    reg[ss["name"].lower()] = ss["prev"]
+                with open(driver.registry_path(), "w", encoding="utf-8") as f:
+                    json.dump(reg, f, indent=1, ensure_ascii=False)
+            except Exception:                   # noqa: BLE001 - best effort
+                pass
+        self._set("design")
+        self.cleanup()
+
     def stop(self):
         """Run > End"""
+        if self.session is not None and self.proc is None:
+            self._session_end()
+            return
         if self.proc is not None:
             self.proc.kill()
             self.proc.waitForFinished(2000)

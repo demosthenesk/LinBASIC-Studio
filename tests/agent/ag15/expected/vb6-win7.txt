@@ -1,0 +1,9 @@
+Load -> 0 [] IAgentCtlRequest
+Name=Merlin W=128 H=128 Ver=1.50 Lang=1033
+GUID={4E574F44-B521-11D0-9E9A-00C04FD7081F} Speed=156 Pitch=50 TTS=Microsoft Anna - English (United States)
+Balloon Enabled=True Lines=2 CPL=28 Font=MS Shell Dlg/10
+Desc len=130 Extra len=76
+AnimationNames n=104 first=RestPose,Blink,Idle2_2,Idle2_1,Idle1_1,Idle1_3,
+RequestComplete st=0 n=0
+final Visible=False
+done

@@ -1302,6 +1302,7 @@ static OcxItem *tab_add(OcxTabStrip *ts, vb_i32 argc, vbvar *argv)
 #include "ocx_mapi.inc"
 #include "ocx_mask.inc"
 #include "ocx_cool.inc"
+#include "ocx_agent.inc"
 
 /* ---------------------------------------------------------------- PictureClip */
 struct OcxPictureClip : Ocx {
@@ -1418,6 +1419,7 @@ static const OcxType *ocx_type(const std::string &t)
         { "CoolBar", nullptr, new_coolbar },
         { "MSRDC", nullptr, new_rdc },
         { "DataRepeater", nullptr, new_drep },
+        { "Agent", nullptr, new_agent },
     };
     for (auto &e : types) if (t == e.name) return &e;
     return nullptr;

@@ -1,0 +1,6 @@
+Type=Exe
+Object={F5BE8BC2-7DE6-11D0-91FE-00C04FD701A5}#2.0#0; AgentCtl.dll
+Form=frmDemo.frm
+Startup="frmDemo"
+Name="Demo"
+Title="Demo"

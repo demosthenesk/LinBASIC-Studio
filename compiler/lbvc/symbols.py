@@ -2,9 +2,10 @@
 # Copyright (C) 2026 Demosthenes Koptsis. GPL-3.0-or-later.
 import json, os, re
 
-NUMERIC = ('Byte', 'Integer', 'Long', 'Single', 'Currency', 'Double')
-RANK = {'Byte': 1, 'Boolean': 2, 'Integer': 2, 'Long': 3, 'Single': 4, 'Currency': 5, 'Double': 6, 'Date': 7}
-CT = {'Integer': 'vb_i16', 'Long': 'vb_i32', 'Single': 'float', 'Double': 'double', 'Currency': 'vb_cy',
+NUMERIC = ('Byte', 'Integer', 'Long', 'LongLong', 'Single', 'Currency', 'Double')
+RANK = {'Byte': 1, 'Boolean': 2, 'Integer': 2, 'Long': 3, 'LongLong': 3.5, 'Single': 4, 'Currency': 5, 'Double': 6,
+        'Date': 7}
+CT = {'Integer': 'vb_i16', 'Long': 'vb_i32', 'Single': 'float', 'Double': 'double', 'Currency': 'vb_cy', 'LongLong': 'vb_i64',
       'Boolean': 'vb_bool', 'Byte': 'vb_u8', 'String': 'vbs', 'Variant': 'vbvar', 'Date': 'vb_date'}
 ZERO = {'vbs': '{0, 0, 0}', 'vbvar': '{0}'}
 ARRAY_KIND = {'String': 'VBA_STR', 'Variant': 'VBA_VAR'}
@@ -30,7 +31,7 @@ def is_arr(t):
     return bool(t) and t.startswith('A:')
 
 
-VT_OF = {'Integer': 'VT_I2', 'Long': 'VT_I4', 'Single': 'VT_R4', 'Double': 'VT_R8', 'Currency': 'VT_CY',
+VT_OF = {'Integer': 'VT_I2', 'Long': 'VT_I4', 'Single': 'VT_R4', 'Double': 'VT_R8', 'Currency': 'VT_CY', 'LongLong': 'VT_I8',
          'Date': 'VT_DATE', 'String': 'VT_BSTR', 'Boolean': 'VT_BOOL', 'Variant': 'VT_VARIANT', 'Byte': 'VT_UI1'}
 
 
@@ -157,7 +158,7 @@ def vba_constants():
     base = os.path.join(here, '..', '..', 'data', 'vb6', 'typelibs')
     out = {}
     for lib in ('VBA', 'VBRUN', 'MSComDlg', 'Scripting', 'MSComctlLib', 'MSComCtl2', 'MSFlexGridLib', 'TabDlg',
-                'RichTextLib', 'MSChart20Lib', 'MCI', 'MSCommLib', 'PicClip', 'DAO', 'ADODB', 'ADOX', 'MSBind', 'MSAdodcLib', 'MSDataGridLib', 'MSDataListLib', 'MSDataReportLib', 'MSWinsockLib', 'InetCtlsObjects', 'MSMask', 'MSDBGrid', 'MSDBCtls', 'StdFormat', 'ComCtl3', 'RDO', 'MSRDC', 'MSDataRepeaterLib', 'MSMAPI', 'SHDocVw', 'VBIDE', 'AddInDesignerObjects', 'stdole'):   # MSComDlg: CommonDialog (cdl...); Scripting: ForReading ...
+                'RichTextLib', 'MSChart20Lib', 'MCI', 'MSCommLib', 'PicClip', 'DAO', 'ADODB', 'ADOX', 'MSBind', 'MSAdodcLib', 'MSDataGridLib', 'MSDataListLib', 'MSDataReportLib', 'MSWinsockLib', 'InetCtlsObjects', 'MSMask', 'MSDBGrid', 'MSDBCtls', 'StdFormat', 'ComCtl3', 'RDO', 'MSRDC', 'MSDataRepeaterLib', 'MSMAPI', 'SHDocVw', 'MSXML2', 'MSXML', 'VBIDE', 'AddInDesignerObjects', 'stdole'):   # MSComDlg: CommonDialog (cdl...); Scripting: ForReading ...
         p = os.path.join(base, lib + '.json')
         if not os.path.exists(p):
             continue
@@ -180,6 +181,7 @@ def vba_constants():
                     out[m['name'].lower()] = (v, 'Integer' if ty == 'Integer' else 'Long')
     for k, v in OFFICE_CONSTS.items():           # the command bars of an add-in (Office; no type library here)
         out.setdefault(k.lower(), (v, 'Long'))
+    out.setdefault('vblonglong', (20, 'Integer'))   # VbVarType of VBA 7 (LongLong, Phase 20.14)
     _VBA_CONSTS = out
     return out
 
@@ -233,7 +235,7 @@ def lib_enums():
     base = os.path.join(here, '..', '..', 'data', 'vb6', 'typelibs')
     out = set()
     for lib in ('VBA', 'VBRUN', 'VB', 'stdole', 'MSComDlg', 'Scripting', 'MSComctlLib', 'MSComCtl2', 'MSFlexGridLib',
-                'TabDlg', 'RichTextLib', 'MSChart20Lib', 'MCI', 'MSCommLib', 'PicClip', 'DAO', 'ADODB', 'ADOX', 'MSBind', 'MSAdodcLib', 'MSDataGridLib', 'MSDataListLib', 'MSDataReportLib', 'MSWinsockLib', 'InetCtlsObjects', 'MSMask', 'MSDBGrid', 'MSDBCtls', 'StdFormat', 'ComCtl3', 'RDO', 'MSRDC', 'MSDataRepeaterLib', 'MSMAPI', 'SHDocVw', 'VBIDE', 'AddInDesignerObjects'):
+                'TabDlg', 'RichTextLib', 'MSChart20Lib', 'MCI', 'MSCommLib', 'PicClip', 'DAO', 'ADODB', 'ADOX', 'MSBind', 'MSAdodcLib', 'MSDataGridLib', 'MSDataListLib', 'MSDataReportLib', 'MSWinsockLib', 'InetCtlsObjects', 'MSMask', 'MSDBGrid', 'MSDBCtls', 'StdFormat', 'ComCtl3', 'RDO', 'MSRDC', 'MSDataRepeaterLib', 'MSMAPI', 'SHDocVw', 'MSXML2', 'MSXML', 'VBIDE', 'AddInDesignerObjects'):
         p = os.path.join(base, lib + '.json')
         if not os.path.exists(p):
             continue
@@ -386,6 +388,8 @@ def member_params():
     for fn in sorted(os.listdir(base)) if os.path.isdir(base) else []:
         if not fn.endswith('.json') or fn == 'index.json':
             continue
+        if fn.lower().startswith('msxml'):      # MSXML's IDispatch takes no named arguments (448 in VB6,
+            continue                             # VB-TESTS/DEV-20/cnamed): the names go to the object
         try:
             docs.append(json.load(open(os.path.join(base, fn), encoding='utf-8')).get('types', []))
         except (OSError, ValueError):

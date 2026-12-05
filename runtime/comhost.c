@@ -92,6 +92,7 @@ static void lower(char *s) { for (; *s; s++) *s = (char)tolower((unsigned char)*
 static int ch_state;                            /* 0 not started, 1 running, -1 not there / gone */
 static int ch_wr = -1, ch_rd = -1;              /* its stdin, its stdout */
 static pid_t ch_pid;
+const vb_class *(*vb_com_class_hook)(const char *clsid);   /* the forms runtime: ShellImageDataFactory ... */
 void (*vb_comhost_started_hook)(int fd);        /* the forms runtime: watch the pipe (events while it waits) */
 int vb_comhost_fd(void) { return ch_state > 0 ? ch_rd : -1; }
 
@@ -348,7 +349,7 @@ static int vt_esz(int t)
     switch (t) {
     case VT_I2: case VT_BOOL: return 2;
     case VT_I4: case VT_R4: case VT_ERROR: return 4;
-    case VT_R8: case VT_CY: case VT_DATE: return 8;
+    case VT_R8: case VT_CY: case VT_DATE: case VT_I8: return 8;
     case VT_UI1: return 1;
     }
     return 0;
@@ -387,7 +388,7 @@ static int put_var(wbuf *w, vbvar v)            /* 0: a type COM cannot have (er
     case VT_I4: case VT_ERROR: put_u16(w, v.vt); put(w, &v.u.l, 4); return 1;
     case VT_R4: put_u16(w, v.vt); put(w, &v.u.f, 4); return 1;
     case VT_R8: case VT_DATE: put_u16(w, v.vt); put(w, &v.u.d, 8); return 1;
-    case VT_CY: put_u16(w, v.vt); put(w, &v.u.cy, 8); return 1;
+    case VT_CY: case VT_I8: put_u16(w, v.vt); put(w, &v.u.cy, 8); return 1;
     case VT_UI1: put_u16(w, v.vt); put_u8(w, v.u.b); return 1;
     case VT_DECIMAL: {                          /* as DECIMAL: wReserved, scale, sign, Hi32, Lo64 */
         unsigned char d[16]; memset(d, 0, sizeof d);
@@ -486,6 +487,7 @@ static vbvar get_var(rbuf *r)                   /* a temporary */
     case VT_R8: { double x; get(r, &x, 8); return vb_v_d(x); }
     case VT_DATE: { double x; get(r, &x, 8); return vb_v_date(x); }
     case VT_CY: { vb_cy x; get(r, &x, 8); return vb_v_c(x); }
+    case VT_I8: { vb_i64 x; get(r, &x, 8); return vb_v_ll(x); }
     case VT_UI1: return vb_v_byte((vb_u8)get_u8(r));
     case VT_DECIMAL: {
         unsigned char d[16]; get(r, d, 16);
@@ -527,7 +529,7 @@ static int val_changed(vbvar a, vbvar b)
     case VT_I4: case VT_ERROR: return a.u.l != b.u.l;
     case VT_R4: return memcmp(&a.u.f, &b.u.f, sizeof a.u.f) != 0;
     case VT_R8: case VT_DATE: return memcmp(&a.u.d, &b.u.d, sizeof a.u.d) != 0;
-    case VT_CY: return a.u.cy != b.u.cy;
+    case VT_CY: case VT_I8: return a.u.cy != b.u.cy;
     }
     return 0;
 }
@@ -791,10 +793,16 @@ void vb_com_wev(vbobj o)
 
 /* early binding: an object of the program (Implements) through its own members; an object of the host through
    IDispatch (the host has no vtables of the program) */
+vbvar (*vb_vtcall_hook)(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 argc, vbvar *argv, int *done);
 vbvar vb_com_call(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 argc, vbvar *argv)
 {
     o = vb_oid(o);
     if (!o) { vb_raise(91); return vb_v_empty(); }
+    if (!vb_is_com(o) && vb_vtcall_hook) {      /* an object of the runtime with that vtable (shellns.inc) */
+        int done = 0;
+        vbvar r = vb_vtcall_hook(o, d, kind, argc, argv, &done);
+        if (done) return r;
+    }
     if (!vb_is_com(o)) {
         const vb_comvt *const *cvs = o->cls->comvts;
         for (int i = 0; cvs && cvs[i]; i++)
@@ -812,6 +820,7 @@ vb_bool vb_typeof_iid(vbobj o, const char *iid)
 {
     o = vb_oid(o);
     if (!o) { vb_raise(91); return 0; }         /* (VB6: TypeOf Nothing Is ... is error 91) */
+    { extern int vb_xml_iid(vbobj o, const char *iid); if (vb_xml_iid(o, iid)) return -1; }   /* (xmlsax.c) */
     if (!vb_is_com(o)) {
         const vb_comvt *const *cvs = o->cls->comvts;
         for (int i = 0; cvs && cvs[i]; i++) if (!strcasecmp(cvs[i]->iid, iid)) return -1;
@@ -888,6 +897,10 @@ static void ch_init_new(vbobj o)
 const vb_class *vb_com_class(const char *clsid, const char *name)
 {
     static struct { char *clsid; vb_class *cls; } *tab; static int n;
+    if (vb_com_class_hook && clsid) {           /* (one the runtime makes itself, no host) */
+        const vb_class *own = vb_com_class_hook(clsid);
+        if (own) return own;
+    }
     for (int i = 0; i < n; i++) if (!strcmp(tab[i].clsid, clsid)) return tab[i].cls;
     void *nt = realloc(tab, sizeof *tab * (size_t)(n + 1));
     vb_class *c = (vb_class *)malloc(sizeof *c);

@@ -1,0 +1,9 @@
+children 1
+position 1.000 2.000 3.000
+name scene parent True
+transform 1.000 2.000 -4.000
+inverse 1.000 2.000 4.000
+children 2
+pixel center FF
+pixel corner 0
+size 128x96

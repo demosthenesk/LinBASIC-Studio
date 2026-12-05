@@ -62,5 +62,18 @@
  "t_fixarr": "T_FixArr",
  "t_varptrarr": "T_VarPtrArr",
  "t_errord": "T_ErrOrd",
- "t_typeof91": "T_TypeOf91"
+ "t_typeof91": "T_TypeOf91",
+ "t_resnext2": "T_ResNext2",
+ "t_resnext2n": {
+  "sub": "T_ResNext2",
+  "file": "t_resnext2.bas",
+  "order": "fast"
+ },
+ "t_endif": "T_EndIf",
+ "t_optvar": "T_OptVar",
+ "t_longlong": "T_LongLong",
+ "t_stdbyval": "T_StdByVal",
+ "t_safearr": "T_SafeArr",
+ "t_arymove": "T_AryMove",
+ "t_varptrudt": "T_VarPtrUdt"
 }

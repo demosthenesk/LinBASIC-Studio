@@ -47,24 +47,65 @@
 int vb_dbg_on;
 static int sock = -1;           /* >= 0: connected to the IDE */
 static vb_dbgframe *top;
-static const char *const *modnames;
-static int nmods;
-static const vb_dbgvar *gvars;
-static int ngvars;
+/* the modules: the program's first (vb_dbg_init), then those of the components compiled into it (vb_dbg_component:
+   their frames say vb_mbase + their own index; the program's modules put before them move their bases) */
+static const char **modnames;
+static int nmods, capmods;
+static char *modkinds;                          /* C class, U user control, F form, M module: one a module */
+static char *modhidden;                         /* 1: a module of a component the debugger does not show (a program
+                                                   of the IDE that uses a component: its code runs as compiled code
+                                                   does, as in VB6; shown when the IDE runs that component) */
+static const char *prog_kinds;                  /* (vb_dbg_kinds, before vb_dbg_init) */
+typedef struct { const vb_dbgvar *v; int n; } gseg_t;   /* the global variables: the program's, the components' */
+static gseg_t *gsegs;
+static int ngsegs;
+static vb_i32 **cbases;                         /* the vb_mbase of each component */
+static int ncbases;
 enum { RUN, STEP_INTO, STEP_OVER, STEP_OUT, RUN_TO };
 static int mode = RUN, step_depth, runto_mod = -1, runto_line;
 static volatile int pause_req;
 static unsigned poll_count;
 static int err_reported;
+vb_i32 vb_dbg_server;                           /* (comserver.c: its code called by another program) */
 static int trap_mode = 1;                       /* 0 Break on All Errors, 1 Break in Class Module, 2 Unhandled */
-static const char *modkinds;                    /* C class, U user control, F form, M module (vb_dbg_kinds) */
 static int brk_how;                             /* how break_loop ended: 0 go/step, 1 next, 2 errgo/errstep */
 
+static int hidden(int mod) { return modhidden && mod >= 0 && mod < nmods && modhidden[mod]; }
 static int is_class(int mod)
 {
-    return modkinds && mod >= 0 && mod < (int)strlen(modkinds) && (modkinds[mod] == 'C' || modkinds[mod] == 'U');
+    return modkinds && mod >= 0 && mod < nmods && (modkinds[mod] == 'C' || modkinds[mod] == 'U');
 }
-void vb_dbg_kinds(const char *kinds) { modkinds = kinds; }
+void vb_dbg_kinds(const char *kinds) { prog_kinds = kinds; }
+
+/* modules into the table at `at` (0: the program's, before the components'; nmods: a component's) */
+static void mods_insert(int at, const char *const *mods, int n, const char *kinds, int hide)
+{
+    if (n <= 0) return;
+    if (nmods + n > capmods) {
+        capmods = (nmods + n) * 2;
+        modnames = realloc(modnames, (size_t)capmods * sizeof *modnames);
+        modkinds = realloc(modkinds, (size_t)capmods + 1);
+        modhidden = realloc(modhidden, (size_t)capmods);
+    }
+    memmove(modnames + at + n, modnames + at, (size_t)(nmods - at) * sizeof *modnames);
+    memmove(modkinds + at + n, modkinds + at, (size_t)(nmods - at));
+    memmove(modhidden + at + n, modhidden + at, (size_t)(nmods - at));
+    for (int i = 0; i < n; i++) {
+        modnames[at + i] = mods[i];
+        modkinds[at + i] = kinds && (int)strlen(kinds) > i ? kinds[i] : 'M';
+        modhidden[at + i] = (char)hide;
+    }
+    nmods += n;
+    modkinds[nmods] = 0;
+}
+static void globals_add(int first, const vb_dbgvar *v, int n)
+{
+    if (!v || n <= 0) return;
+    gsegs = realloc(gsegs, (size_t)(ngsegs + 1) * sizeof *gsegs);
+    if (first) { memmove(gsegs + 1, gsegs, (size_t)ngsegs * sizeof *gsegs); gsegs[0].v = v; gsegs[0].n = n; }
+    else { gsegs[ngsegs].v = v; gsegs[ngsegs].n = n; }
+    ngsegs++;
+}
 
 /* ---------------------------------------------------------------- watches that break */
 typedef struct { int id, kind, mod; char proc[128]; char expr[1024]; int has; char last[512]; } watch_t;
@@ -84,7 +125,7 @@ static int bp_find(int mod, int line)
 
 static int mod_index(const char *name)
 {
-    for (int i = 0; i < nmods; i++) if (strcasecmp(modnames[i], name) == 0) return i;
+    for (int i = 0; i < nmods; i++) if (!hidden(i) && strcasecmp(modnames[i], name) == 0) return i;
     return -1;
 }
 
@@ -299,16 +340,9 @@ static void crash_handlers(void)
     for (int i = 0; i < 5; i++) sigaction(sigs[i], &sa, 0);
 }
 #endif
-void vb_dbg_init(const char *const *mods, int n, const vb_dbgvar *globals, int ng)
+/* connected to the IDE at path: hello, then its break points ... until go (or step, runto) */
+static void handshake(const char *path)
 {
-    modnames = mods; nmods = n; gvars = globals; ngvars = ng;
-    vb_where_hook = vb_dbg_where;
-    const char *path = getenv("VBRT_DEBUG");
-    if (getenv("VBRT_MONKEY") || getenv("VBRT_TRACE")) vb_dbg_on = 2;   /* only where the program is (errors) */
-#ifndef _WIN32
-    if (getenv("VBRT_MONKEY")) { signal(SIGUSR1, where_signal); crash_handlers(); }
-#endif
-    if (!path || !*path) return;
     if (conn_open(path) != 0) return;
 #ifdef _WIN32
     sock = 0;
@@ -329,6 +363,58 @@ void vb_dbg_init(const char *const *mods, int n, const vb_dbgvar *globals, int n
     }
 }
 
+void vb_dbg_init(const char *const *mods, int n, const vb_dbgvar *globals, int ng)
+{
+    mods_insert(0, mods, n, prog_kinds, 0);        /* the program's modules first: the components' move on */
+    for (int i = 0; i < ncbases; i++) *cbases[i] += n;
+    globals_add(1, globals, ng);
+    vb_where_hook = vb_dbg_where;
+    const char *path = getenv("VBRT_DEBUG");
+    if (getenv("VBRT_MONKEY") || getenv("VBRT_TRACE")) vb_dbg_on = 2;   /* only where the program is (errors) */
+#ifndef _WIN32
+    if (getenv("VBRT_MONKEY")) { signal(SIGUSR1, where_signal); crash_handlers(); }
+#endif
+    if (!path || !*path || sock >= 0) return;
+    handshake(path);
+}
+
+/* a component compiled into the program (its registration): its modules and global variables, its base in the
+   table (*base: the frames of its code say *base + their index). Its code has the hooks of the debugger, idle
+   unless a debugger is there. A run of the component in the IDE (F5 of the ActiveX DLL / Control on Linux: the
+   program that uses it is another one) writes the IDE's socket into <XDG_RUNTIME_DIR or /tmp>/linbasic-debug-
+   <component>: the program connects to it at the registration, and the component's code breaks in the IDE */
+void vb_dbg_component(const char *name, const char *const *mods, int n, const char *kinds, const vb_dbgvar *globals,
+                      int ng, vb_i32 *base)
+{
+    *base = nmods;
+    mods_insert(nmods, mods, n, kinds, 1);
+    cbases = realloc(cbases, (size_t)(ncbases + 1) * sizeof *cbases);
+    cbases[ncbases++] = base;
+    globals_add(0, globals, ng);
+    const char *own = getenv("VBRT_DEBUG");
+    if (sock >= 0 || (own && *own) || !name) return;    /* (the program's own run: vb_dbg_init connects) */
+    const char *dir = getenv("XDG_RUNTIME_DIR");
+#ifdef _WIN32
+    if (!dir || !*dir) dir = getenv("TEMP");
+#endif
+    if (!dir || !*dir) dir = "/tmp";
+    char p[1024], line[1024];
+    int k = snprintf(p, sizeof p, "%s/linbasic-debug-", dir);
+    for (const char *c = name; *c && k < (int)sizeof p - 1; c++) p[k++] = (char)tolower((unsigned char)*c);
+    p[k] = 0;
+    FILE *fp = fopen(p, "r");
+    if (!fp) return;
+    int ok = fgets(line, sizeof line, fp) != 0;
+    fclose(fp);
+    if (!ok) return;
+    line[strcspn(line, "\r\n")] = 0;
+    if (!*line) return;
+    vb_where_hook = vb_dbg_where;
+    vb_dbg_server = 1;                          /* (its errors go to the program that called it, as a COM server's) */
+    for (int i = 0; i < n; i++) modhidden[*base + i] = 0;   /* the IDE runs this component: its code is shown */
+    handshake(line);
+}
+
 /* ---------------------------------------------------------------- values */
 static vbvar var_value(const vb_dbgvar *v, int *ok)
 {
@@ -340,6 +426,7 @@ static vbvar var_value(const vb_dbgvar *v, int *ok)
     case VT_R4: return vb_v_f(*(float *)v->p);
     case VT_R8: return vb_v_d(*(double *)v->p);
     case VT_CY: return vb_v_c(*(vb_cy *)v->p);
+    case VT_I8: return vb_v_ll(*(vb_i64 *)v->p);
     case VT_DATE: return vb_v_date(*(vb_date *)v->p);
     case VT_BOOL: return vb_v_bool(*(vb_bool *)v->p);
     case VT_UI1: return vb_v_byte(*(vb_u8 *)v->p);
@@ -361,7 +448,7 @@ static const char *vt_name(int vt)
 {
     switch (vt & 0xFFF) {
     case VT_I2: return "Integer"; case VT_I4: return "Long"; case VT_R4: return "Single"; case VT_R8: return "Double";
-    case VT_CY: return "Currency"; case VT_DATE: return "Date"; case VT_BOOL: return "Boolean"; case VT_UI1: return "Byte";
+    case VT_CY: return "Currency"; case VT_I8: return "LongLong"; case VT_DATE: return "Date"; case VT_BOOL: return "Boolean"; case VT_UI1: return "Byte";
     case VT_BSTR: return "String"; case VT_VARIANT: return "Variant"; case VT_DISPATCH: return "Object";
     case VT_DECIMAL: return "Decimal";
     case 36: return "(Type)";
@@ -469,7 +556,9 @@ static const vb_dbgvar *find_var(vb_dbgframe *f, const char *name)
 {
     if (f) for (int i = 0; i < f->nvars; i++) if (f->vars[i].name && strcasecmp(f->vars[i].name, name) == 0) return &f->vars[i];
     if (f) for (int i = 0; i < f->nmvars; i++) if (f->mvars[i].name && strcasecmp(f->mvars[i].name, name) == 0) return &f->mvars[i];
-    for (int i = 0; i < ngvars; i++) if (strcasecmp(gvars[i].name, name) == 0) return &gvars[i];
+    for (int k = 0; k < ngsegs; k++)
+        for (int i = 0; i < gsegs[k].n; i++)
+            if (gsegs[k].v[i].name && strcasecmp(gsegs[k].v[i].name, name) == 0) return &gsegs[k].v[i];
     return 0;
 }
 
@@ -870,6 +959,7 @@ static void do_exec(const char *text, int depth)
         case VT_R4: *(float *)dv->p = vb_v2f(val); break;
         case VT_R8: *(double *)dv->p = vb_v2d(val); break;
         case VT_CY: *(vb_cy *)dv->p = vb_v2c(val); break;
+        case VT_I8: *(vb_i64 *)dv->p = vb_v2ll(val); break;
         case VT_DATE: *(vb_date *)dv->p = vb_v2date(val); break;
         case VT_BOOL: *(vb_bool *)dv->p = vb_v2bool(val); break;
         case VT_UI1: *(vb_u8 *)dv->p = vb_v2byte(val); break;
@@ -1001,6 +1091,7 @@ const char *vb_dbg_where(void)
 /* ---------------------------------------------------------------- the hooks */
 void vb_dbg_enter(vb_dbgframe *f)
 {
+    if (hidden(f->mod)) return;
     f->parent = top;
     f->depth = top ? top->depth + 1 : 0;
     top = f;
@@ -1008,6 +1099,7 @@ void vb_dbg_enter(vb_dbgframe *f)
 
 void vb_dbg_leave(vb_dbgframe *f)
 {
+    if (hidden(f->mod)) return;
     if (top == f) top = f->parent;
     if (mode == STEP_OUT && f->depth <= step_depth) { mode = STEP_INTO; }
 }
@@ -1054,6 +1146,7 @@ static const char *check_watches(vb_dbgframe *f)
 
 void vb_dbg_line(vb_dbgframe *f, vb_i32 line)
 {
+    if (hidden(f->mod)) return;
     top = f;                                   /* after an error the frames of the callee are gone */
     if (f->jump) return;                       /* Set Next Statement: VB_DBG goes there first */
     f->line = line;
@@ -1073,7 +1166,7 @@ void vb_dbg_line(vb_dbgframe *f, vb_i32 line)
 
 void vb_dbg_stop(vb_dbgframe *f)
 {
-    if (vb_dbg_on != 1) { vb_stop(); return; }
+    if (vb_dbg_on != 1 || hidden(f->mod)) { vb_stop(); return; }
     break_loop(f, "stop");
 }
 
@@ -1095,12 +1188,16 @@ static void error_break(vb_dbgframe *f)
 
 void vb_dbg_error(vb_dbgframe *f)
 {
+    if (hidden(f->mod)) return;
     if (vb_dbg_on == 2 && vb_errpend && !err_where[0]) where_of(f, err_where, sizeof err_where);
     if (vb_dbg_on != 1 || !vb_errpend || err_reported) return;
     int cls = is_class(f->mod);
     /* Break on Unhandled Errors: an error of a class module stops at the call, in the caller (MSDN: Debugging Class
      * Modules) - it goes up as the caller's error, and stops there */
     if (trap_mode == 2 && cls && f->parent) return;
+    /* a COM server in a run of the IDE: unhandled in it, the error goes to the program that called it (VB6: the
+       caller is outside the IDE, it stops nowhere) */
+    if (trap_mode == 2 && vb_dbg_server) return;
     if (trap_mode != 0)
         for (vb_dbgframe *g = f->parent; g; g = g->parent) {
             if (trap_mode == 1 && cls && !is_class(g->mod)) break;   /* Break in Class Module: unhandled in the class */
@@ -1112,6 +1209,6 @@ void vb_dbg_error(vb_dbgframe *f)
 /* an error that the procedure itself handles (On Error GoTo / Resume Next): only Break on All Errors stops */
 void vb_dbg_trap(vb_dbgframe *f)
 {
-    if (vb_dbg_on != 1 || !vb_errpend || trap_mode != 0 || err_reported) return;   /* (once an error) */
+    if (vb_dbg_on != 1 || !vb_errpend || trap_mode != 0 || err_reported || hidden(f->mod)) return;   /* (once) */
     error_break(f);
 }

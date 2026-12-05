@@ -1,0 +1,13 @@
+coop 0 (0) 
+mode 0 (0) 
+display flags=4100E w=640 h=480 pitch=2560 bb=0 caps=0 bpp=32
+primary 0 (0) 
+prim flags=102F w=640 h=480 pitch=2560 bb=1 caps=218 bpp=32
+back 0 (0) 
+backdesc flags=100F w=640 h=480 pitch=2560 bb=0 caps=218 bpp=32
+prim caps 8A38
+back caps 81C
+before flip back=102040 0 (0) 
+flip 0 (0) 
+after flip back=102040 0 (0) 
+attached after flip True 0 (0) 

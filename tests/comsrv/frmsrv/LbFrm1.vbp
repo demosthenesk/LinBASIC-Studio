@@ -1,0 +1,15 @@
+Type=OleDll
+Reference=*\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\Windows\System32\stdole2.tlb#OLE Automation
+Class=CDlg; CDlg.cls
+Form=FDlg.frm
+Startup="(None)"
+Title="LbFrm1"
+ExeName32="LbFrm1.dll"
+Name="LbFrm1"
+Description="LinBASIC Phase 21 forms in an ActiveX DLL"
+CompatibleMode="0"
+MajorVer=1
+MinorVer=0
+RevisionVer=0
+CompilationType=0
+ThreadingModel=1

@@ -154,7 +154,8 @@ def len_of(pg, x, node):
         return E(f"(vb_i32)vb_len(vb_v2s(vb_late_o({x.code}, \"\", VBM_GET, 0, 0)))", 'Long')
     if x.ptr is None:                    # Len(12345): VB6 wants a variable (the size of its type)
         pg.err("variable required - can't assign to this expression", node)
-    size = {'Integer': 2, 'Long': 4, 'Single': 4, 'Double': 8, 'Currency': 8, 'Boolean': 2, 'Byte': 1, 'Date': 8}
+    size = {'Integer': 2, 'Long': 4, 'Single': 4, 'Double': 8, 'Currency': 8, 'Boolean': 2, 'Byte': 1, 'Date': 8,
+            'LongLong': 8}
     return E(f"((vb_i32){size[x.t]})", 'Long')
 
 
@@ -173,6 +174,42 @@ def f_lenb(pg, node, args):
     return len_of(pg, x, node)
 
 
+_P4 = {'Long': 'vb_i32', 'Integer': 'vb_i16', 'Boolean': 'vb_bool', 'Byte': 'vb_u8', 'Single': 'float'}
+
+
+def _param_block(pg, x):
+    """VarPtr(p1) of a ByVal parameter with ByVal parameters after it: in VB6 they lie on the stack 4 bytes apart, and
+    code reads them so (CallInterface of fafalone's ucShellTree: GetMem4 VarPtr(p1) + i * 4). A block of their values
+    now, 4 bytes each, whose address VarPtr gives (a copy: what is read, not written)"""
+    sym = getattr(pg, 'sym', None)
+    params = getattr(sym, 'params', None) or []
+    loc = getattr(pg, 'locals', {}) or {}
+    names = []
+    for p in params:
+        q = loc.get(p.name.lower())
+        names.append((p, q.cname if q is not None and getattr(q, 'storage', None) == 'param' else None))
+    for i, (p, cn) in enumerate(names):
+        if cn and x.ptr == '&' + cn and p.byval and not getattr(p, 'array', False) and p.t in _P4:
+            run = []
+            for q, qn in names[i:]:
+                if not qn or not q.byval or getattr(q, 'array', False) or q.t not in _P4:
+                    break
+                run.append((q, qn))
+            if len(run) < 2:
+                return None
+            pg.ntmp += 1
+            b, m = f"t{pg.ntmp}", len(run)
+            pg.decls.append(f"vb_i32 {b}[{2 * m}];")   # (the values, then as they were: a write through it goes back)
+            for k, (q, qn) in enumerate(run):
+                pg.pre.append(f"{{ float f_ = (float){qn}; memcpy(&{b}[{k}], &f_, 4); }}" if q.t == 'Single'
+                              else f"{b}[{k}] = (vb_i32){qn};")
+                pg.pre.append(f"{b}[{m + k}] = {b}[{k}];")
+                pg.post.append(f"if ({b}[{k}] != {b}[{m + k}]) " +
+                               (f"memcpy(&{qn}, &{b}[{k}], 4);" if q.t == 'Single' else f"{qn} = ({_P4[q.t]}){b}[{k}];"))
+            return _E()(f"vb_varptr({b}, (vb_i32)(4 * {m}))", 'Long')
+    return None
+
+
 @func('varptr')
 def f_varptr(pg, node, args):
     a = _args(pg, node, args, 1, 1, 'VarPtr')[0]
@@ -187,10 +224,17 @@ def f_varptr(pg, node, args):
         x = _E()(tmp, x.t, ptr=f"&{tmp}")
     if x.ptr is None:
         pg.err("VarPtr needs a variable", node)
+    blk = _param_block(pg, x)
+    if blk:
+        return blk
     if ctype(x.t) == 'vbs':                    # a String: CopyMemory of its 4 bytes copies the String (dll.c)
         return _E()(f"vb_varptr_str({x.ptr})", 'Long')
+    if ctype(x.t) == 'vbobj' and not getattr(x, 'aref', None):   # an object: its 4 bytes are its ObjPtr (dll.c)
+        return _E()(f"vb_varptr_obj({x.ptr})", 'Long')
     if getattr(x, 'aref', None):              # VarPtr(Vert(0)) for an API that reads the array from there
         return _E()(f"vb_varptr_elem({x.ptr}, (vb_i32)sizeof({ctype(x.t)}), {x.aref})", 'Long')
+    if is_udt(x.t) and ctype(x.t).startswith('U_'):   # a Type: its VB6 layout for a DLL (dll.c: vb_varptr_udt)
+        return _E()(f"vb_varptr_udt({x.ptr}, (vb_i32)sizeof({ctype(x.t)}), &UD_{ctype(x.t)[2:]})", 'Long')
     return _E()(f"vb_varptr({x.ptr}, (vb_i32)sizeof({ctype(x.t)}))", 'Long')
 
 
@@ -203,7 +247,14 @@ def f_strptr(pg, node, args):
 @func('objptr')
 def f_objptr(pg, node, args):
     a = _args(pg, node, args, 1, 1, 'ObjPtr')[0]
-    return _E()(f"vb_varptr(vb_oid({_x(pg, a, 'Object', node)}), (vb_i32)sizeof(vbobjh))", 'Long')
+    # an object of COM (Windows): the pointer of the interface of the variable, as VB6 (PSFormatPropertyValue
+    # ObjPtr(pps), ObjPtr(ppd) of fafalone's ucShellBrowse: the object of the runtime was called as one - a crash)
+    try:
+        ifc = pg.com_expr_iface(a)
+    except Exception:                            # noqa: BLE001
+        ifc = None
+    iid = f'"{ifc["iid"]}"' if ifc and ifc.get('iid') else '0'
+    return _E()(f"vb_objptr({_x(pg, a, 'Object', node)}, {iid})", 'Long')
 
 
 @func('left', 'left$')
@@ -394,7 +445,7 @@ def f_str(pg, node, args):
     a = _args(pg, node, args, 1, 1, 'Str')[0]
     x = pg.expr(a)
     fn = {'Integer': 'vb_str_i', 'Long': 'vb_str_i', 'Byte': 'vb_str_i', 'Boolean': 'vb_str_i',
-          'Single': 'vb_str_f', 'Currency': 'vb_str_c', 'Variant': 'vb_str_v'}.get(x.t)
+          'Single': 'vb_str_f', 'Currency': 'vb_str_c', 'Variant': 'vb_str_v', 'LongLong': 'vb_str_ll'}.get(x.t)
     if fn:
         return _E()(f"{fn}({x.code})", 'String')
     return _E()(f"vb_str_d({pg.conv(x, 'Double', node)})", 'String')
@@ -405,6 +456,10 @@ def f_hex(pg, node, args):
     name = node.name.lower().rstrip('$')
     a = _args(pg, node, args, 1, 1, name)[0]
     x = pg.expr(a)
+    if x.t == 'LongLong':                       # all 16 digits (VBA 7)
+        return _E()(f"vb_{name}({x.code}, 8)", 'String')
+    if x.t == 'Variant':                        # the size of its subtype (an Integer 4 digits, a LongLong 16)
+        return _E()(f"vb_{name}_v({x.code})", 'String')
     small = x.t in ('Integer', 'Byte', 'Boolean')
     v = pg.conv(x, 'Long', node)
     return _E()(f"vb_{name}((vb_i64){v}, {2 if small else 4})", 'String')
@@ -426,7 +481,8 @@ def conversion(name, t):
 
 for _n, _t in [('CStr', 'String'), ('CInt', 'Integer'), ('CLng', 'Long'), ('CSng', 'Single'),
                ('CDbl', 'Double'), ('CCur', 'Currency'), ('CBool', 'Boolean'), ('CByte', 'Byte'),
-               ('CVar', 'Variant'), ('CDate', 'Date'), ('CVDate', 'Date')]:
+               ('CVar', 'Variant'), ('CDate', 'Date'), ('CVDate', 'Date'),
+               ('CLngLng', 'LongLong'), ('CLngPtr', 'Long')]:   # (VBA 7: LongPtr is a Long here)
     conversion(_n, _t)
 
 
@@ -453,7 +509,13 @@ def f_numfun(pg, node, args):
     if x.t == 'String':
         x = E(pg.conv(x, 'Double', node), 'Double')
     if name == 'sgn':
+        if x.t == 'LongLong':
+            return E(f"((vb_i16)(({x.code}) > 0 ? 1 : ({x.code}) < 0 ? -1 : 0))", 'Integer')
         return E(f"((vb_i16)vb_sgn((double)({pg.conv(x, 'Double') if x.t == 'Currency' else x.code})))", 'Integer')
+    if x.t == 'LongLong':
+        if name == 'abs':
+            return E(f"vb_abs_ll{'w' if pg.noovf else ''}({x.code})", 'LongLong')
+        return E(x.code, 'LongLong')
     if x.t in ('Integer', 'Long', 'Byte', 'Boolean'):
         t = 'Integer' if x.t == 'Boolean' else x.t
         if name == 'abs' and t != 'Byte':
@@ -846,8 +908,10 @@ def lookup_member(obj, name):
     if obj == 'app':
         m = {'path': ("vb_app_path()", 'String'), 'previnstance': ("((vb_bool)0)", 'Boolean'),
              'taskvisible': ("((vb_bool)-1)", 'Boolean'), 'startmode': ("((vb_i16)0)", 'Integer'),
-             'threadid': ("((vb_i32)1)", 'Long'), 'hinstance': ("((vb_i32)0x400000)", 'Long'),
-             'logmode': ("((vb_i32)0)", 'Long'), 'unattendedapp': ("((vb_bool)0)", 'Boolean')}.get(name)
+             'threadid': ("((vb_i32)1)", 'Long'), 'hinstance': ("vb_app_hinstance()", 'Long'),
+             'logmode': ("((vb_i32)0)", 'Long'), 'unattendedapp': ("((vb_bool)0)", 'Boolean'),
+             # (False in a COM server whose host has no VB runtime: comserver.c, Phase 21)
+             'nonmodalallowed': ("((vb_bool)(vb_nonmodal_allowed ? -1 : 0))", 'Boolean')}.get(name)
         if m:
             return lambda pg, node, args: _E()(*m)
         if name in ('major', 'minor', 'revision'):
@@ -1240,6 +1304,12 @@ def _runtime_progid(c, progid):
         p = head
     if p in ('scripting.filesystemobject', 'scripting.dictionary'):
         return True
+    if os.environ.get('LBVC_MSXML') != 'com' and (p.startswith(('msxml2.domdocument', 'msxml2.freethreadeddomdocument')) or             p in ('msxml.domdocument', 'microsoft.xmldom', 'msxml.freethreadeddomdocument', 'microsoft.freethreadedxmldom')):
+        return True                             # (runtime/xml.c on Linux; the system's MSXML by COM on Windows)
+    if os.environ.get('LBVC_MSXML') != 'com' and (p.startswith(('msxml2.xmlhttp', 'msxml2.serverxmlhttp')) or
+                                                  p in ('microsoft.xmlhttp', 'msxml.xmlhttprequest')) or \
+            p.startswith(('msxml2.saxxmlreader', 'msxml2.mxxmlwriter', 'msxml2.saxattributes')):
+        return True                             # (runtime/xmlhttp.c on Linux; by COM on Windows)
     if p.startswith(('dao.dbengine', 'dao.privatedbengine', 'adodb.', 'ador.', 'adox.', 'rdo.', 'msrdo20.')):
         return True
     names = {(c.project_name or '').lower()} | {getattr(ci, 'name', '').lower() for ci in c.components}

@@ -62,6 +62,10 @@ LIBS = [  # (file in VB6-REA, TYPELIB resource index, output name)
     ("CommonFiles/Designer/MSADDNDR.TLB", 1, "AddInDesignerObjects"),
     # Phase 15: ADOX (Microsoft ADO Ext. 2.8 for DDL and Security), written again in libvbdb (runtime/db/adox.c)
     ("CommonFiles/ado/msadox28.tlb", 1, "ADOX"),
+    # Phase 17: Microsoft Agent Control 2.0 (Windows 7 KB969168, C:\Windows\msagent\AgentCtl.dll), written again in runtime/agent
+    ("msagent/AgentCtl.dll", 1, "AgentObjects"),
+    # Phase 18: DirectX 7 for Visual Basic (the DirectX 7.0 runtime dx70eng.exe, dx7vb.dll), written again in runtime/forms/dx*.inc
+    ("dx7/dx7vb.dll", 1, "DxVBLib"),
 ]
 
 

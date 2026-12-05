@@ -51,7 +51,7 @@ static vb_i32 scalar_size(vb_i32 kind)
     switch (kind) {
     case VBK_I2: case VBK_BOOL: return 2;
     case VBK_I4: case VBK_R4: return 4;
-    case VBK_R8: case VBK_CY: case VBK_DATE: return 8;
+    case VBK_R8: case VBK_CY: case VBK_DATE: case VBK_I8: return 8;
     case VBK_U8: return 1;
     }
     return 0;
@@ -75,7 +75,7 @@ static void w_variant(buf *w, const vbvar *v)
     case VT_I4: case VT_ERROR: put_bytes(w, &v->u.l, 4); break;
     case VT_R4: put_bytes(w, &v->u.f, 4); break;
     case VT_R8: case VT_DATE: put_bytes(w, &v->u.d, 8); break;
-    case VT_CY: put_bytes(w, &v->u.cy, 8); break;
+    case VT_CY: case VT_I8: put_bytes(w, &v->u.cy, 8); break;
     case VT_DECIMAL: { unsigned char d[16]; vb_dec_bytes(*v, d); put_bytes(w, d, 16); break; }   /* the whole DECIMAL */
     case VT_UI1: put_bytes(w, &v->u.b, 1); break;
     case VT_BSTR: w_str(w, v->u.s, 1); break;
@@ -139,7 +139,7 @@ static void r_variant(buf *r, vbvar *v)
     case VT_I4: case VT_ERROR: get_bytes(r, &t.u.l, 4); break;
     case VT_R4: get_bytes(r, &t.u.f, 4); break;
     case VT_R8: case VT_DATE: get_bytes(r, &t.u.d, 8); break;
-    case VT_CY: get_bytes(r, &t.u.cy, 8); break;
+    case VT_CY: case VT_I8: get_bytes(r, &t.u.cy, 8); break;
     case VT_DECIMAL: { unsigned char d[16]; get_bytes(r, d, 16); t = vb_dec_from_bytes(d); break; }
     case VT_UI1: get_bytes(r, &t.u.b, 1); break;
     case VT_BSTR: t.u.s = r_str(r, (long)get_u16(r)); break;

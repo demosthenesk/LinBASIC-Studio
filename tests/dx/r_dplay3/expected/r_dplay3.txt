@@ -1,0 +1,69 @@
+reg 0
+srvinfo 0
+host -2146073568 80158420
+appdesc 0 84 CS 1/3 129 [pw]
+count 1 0
+enum True 0
+found True [x-directplay:/provider=%7BEBFE7BA0-628D-11D2-AE0F-006097B01411%7D;hostname=192.168.56.3;port=2397]
+clinfo 9 9
+connect1 0
+connect2 9 9
+appdescK 0 CS 0/3 129 [pw]
+srvinfoK Srv 4 0
+connect3 -2146073792 80158340
+S players 3: Lee/4/80158420 Kay/0/0 /0/0
+send1 True 0
+send2 True 0
+send3 True 0
+group 0
+counts 1 0
+destroy -2146073568 80158420
+closeK 0
+S count 2 0
+phost 0
+pconnect 0
+nconnect 9 9
+enum2 True 0
+cancel 0
+closeS 0
+-----
+S:CreatePlayer  0 0 80158420
+S:EnumHostsQuery 0 0 err9 True True
+S:IndicateConnect 0 err9 0 True True
+S:CreatePlayer Kay 0 3 0
+S:IndicateConnect 0 err9 0 True True
+S:CreatePlayer  0 3 0
+S:Receive 0 Kay 26 0..25 1 to server 0
+S:SendComplete 0 True 0
+S:SendComplete 0 True 0
+S:Receive 0 ? 20 0..19 3 to all 5
+S:CreateGroup G all 0
+S:DestroyPlayer Kay 1
+S:DestroyPlayer ? 1
+S:DestroyPlayer  1
+S:DestroyGroup G 1
+
+-----
+K:EnumHostsResponse 0 CS 1/3 129 {6E5D7B2C-1A2B-4C3D-9E8F-0123456789AC} True 72 [] True
+K:  sender x-directplay:/provider=%7BEBFE7BA0-628D-11D2-AE0F-006097B01411%7D;hostname=192.168.56.3;port=2397
+K:  device x-directplay:/provider=%7BEBFE7BA0-628D-11D2-AE0F-006097B01411%7D;device=%7B4CE725F6-D3C0-40AF-BA6F-11F965BC4299%7D;port=2302;pk_ipsp_pns=2406561052;traversalmode=1;pk_c_uaa=1
+K:AsyncOpComplete 0 True 0
+K:ConnectComplete 0 True 80158410 err9
+K:ConnectComplete 0 True 0 err9
+K:SendComplete 0 True 0
+K:Receive 0 all 20 0..19 2 to kay 0
+K:Receive 0 all 20 0..19 3 to all 0
+Q:ConnectComplete 0 True 80158410 err9
+
+-----
+L:ConnectComplete 0 True 0 err9
+L:Receive 0 all 20 0..19 3 to all 0
+R:AsyncOpComplete 0 True 80158650
+R:ConnectComplete 0 True 80158650 err9
+R:TerminateSession 0 80158160 err9
+
+-----
+P:CreatePlayer Pat 6 3 0
+P:DestroyPlayer Pat 1
+
+end

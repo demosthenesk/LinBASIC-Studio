@@ -1,0 +1,13 @@
+tick          True
+lenA           5             3             2             0 
+lenW           5             0 
+muldiv         35            2 
+libq           35            4             7 
+libq2         True
+const          7 
+time          True          True          True
+setrect        1             1             2             30            40 
+offset         1             6             45            0 
+qualified      35 
+named          16            65            0             15 
+len            16            16            20 

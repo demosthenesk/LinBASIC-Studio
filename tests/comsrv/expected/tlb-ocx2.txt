@@ -1,0 +1,29 @@
+lib LbCtl2 version=(1, 0) syskind=1 doc='LinBASIC Phase 21 controls: property page, Font, windowless'
+== _UCPage kind=dispatch flags=0x11d0 version=(1, 0) doc='' impl=[('stdole2.tlb:{00020400-0000-0000-C000-000000000046}', 0)] alias=None
+   - Caption func get memid=0x68030002 vt=1956 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:String:0xa:None]
+   - Caption func let memid=0x68030002 vt=1960 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:String:0x1:None]
+   - Font func get memid=0x68030001 vt=1964 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:stdole2.tlb:{BEF6E003-A874-101A-8BBA-00AA00300CAB}:0xa:None]
+   - Font func set memid=0x68030001 vt=1968 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:stdole2.tlb:{BEF6E003-A874-101A-8BBA-00AA00300CAB}:0x1:None]
+   - Picture func get memid=0x68030000 vt=1972 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:stdole2.tlb:{7BF80981-BF32-101A-8BBB-00AA00300CAB}:0xa:None]
+   - Picture func set memid=0x68030000 vt=1976 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:stdole2.tlb:{7BF80981-BF32-101A-8BBB-00AA00300CAB}:0x1:None]
+   - PicDesc func func memid=0x60030003 vt=1980 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:String:0xa:None]
+   - FontDesc func func memid=0x60030004 vt=1984 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:String:0xa:None]
+== UCPage kind=coclass flags=0x20 version=(1, 0) doc='' impl=[('_UCPage', 1), ('__UCPage', 3)] alias=None
+== _UCWl kind=dispatch flags=0x11d0 version=(1, 0) doc='' impl=[('stdole2.tlb:{00020400-0000-0000-C000-000000000046}', 0)] alias=None
+   - Caption func get memid=0x68030000 vt=1956 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:String:0xa:None]
+   - Caption func let memid=0x68030000 vt=1960 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:String:0x1:None]
+   - HwndNow func func memid=0x60030001 vt=1964 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:Long:0xa:None]
+   - Paints func func memid=0x60030002 vt=1968 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:Long:0xa:None]
+== UCWl kind=coclass flags=0x20 version=(1, 0) doc='' impl=[('_UCWl', 1), ('__UCWl', 3)] alias=None
+== _UCWo kind=dispatch flags=0x11d0 version=(1, 0) doc='' impl=[('stdole2.tlb:{00020400-0000-0000-C000-000000000046}', 0)] alias=None
+== UCWo kind=coclass flags=0x20 version=(1, 0) doc='' impl=[('_UCWo', 1), ('__UCWo', 3)] alias=None
+== _PPCap kind=dispatch flags=0x11d0 version=(1, 0) doc='' impl=[('stdole2.tlb:{00020400-0000-0000-C000-000000000046}', 0)] alias=None
+   - LastEdit func get memid=0x68030001 vt=1808 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:String:0xa:None]
+   - CapText func get memid=0x68030000 vt=1812 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:String:0xa:None]
+   - CapText func let memid=0x68030000 vt=1816 flags=0x0 nopt=0 ret=HRESULT value=None offset=None doc='' [arg1:String:0x1:None]
+== PPCap kind=coclass flags=0x0 version=(1, 0) doc='' impl=[('_PPCap', 1)] alias=None
+== __UCPage kind=dispatch flags=0x1090 version=(1, 0) doc='' impl=[] alias=None
+== __UCWl kind=dispatch flags=0x1090 version=(1, 0) doc='' impl=[] alias=None
+   - Clicked func func memid=0x1 vt=0 flags=0x0 nopt=0 ret=Void value=None offset=None doc='' 
+== __UCWo kind=dispatch flags=0x1090 version=(1, 0) doc='' impl=[] alias=None
+   - Mouse func func memid=0x1 vt=0 flags=0x0 nopt=0 ret=Void value=None offset=None doc='' [What:String:0x1:None]

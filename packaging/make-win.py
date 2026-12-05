@@ -12,7 +12,7 @@ anywhere (a USB stick too) on Windows 7 and later, 32-bit or 64-bit.
     python\\                  Python 3.8.10 embeddable (the last Python for Windows 7) + PyQt5 5.15,
                              QScintilla 2.14, pefile in Lib\\site-packages
     ide\\lbstudio, compiler\\, data\\vb6
-    runtime\\vbrt.h, runtime\\<target>\\{dll, tcc, qt\\bin, qt\\plugins, lbdbinfo.exe}
+    runtime\\vbrt.h, runtime\\<target>\\{dll (+ lbsrv*.o of the COM servers), tcc, qt\\bin, qt\\plugins, lbdbinfo.exe}
                              what the programs are built with: the Tiny C Compiler (LGPL), the runtime
                              as DLLs (build-dll-win.sh), Qt 5 for the forms (build-qt-windows.sh)
     README.md, LICENSE, RUNTIME-EXCEPTION, licenses\\       the licenses of the third-party software (licenses/README.md)
@@ -112,7 +112,8 @@ def main():
     a = ap.parse_args()
     t = a.target
     rt = os.path.join(SRC, "runtime", t)
-    for need in ("dll/vbrt.dll", "dll/vbrt.def", "tcc/tcc.exe", "qt/bin", "lbdbinfo.exe"):
+    for need in ("dll/vbrt.dll", "dll/vbrt.def", "dll/lbsrv.o", "dll/lbsrv-exe.o", "dll/lbsrv-ocx.o", "tcc/tcc.exe",
+                 "qt/bin", "lbdbinfo.exe"):
         if not os.path.exists(os.path.join(rt, need)):
             raise SystemExit(f"runtime/{t}/{need} is missing (packaging/build-tcc.sh, runtime/build-dll-win.sh {t}, "
                              f"runtime/db/build-win.sh {t})")
@@ -149,7 +150,9 @@ def main():
         shutil.copy(os.path.join(SRC, "runtime", "vbrt.h"), r)
         shutil.copy(os.path.join(rt, "lbdbinfo.exe"), os.path.join(r, t))
         os.makedirs(os.path.join(r, t, "dll"))
-        for f in glob.glob(os.path.join(rt, "dll", "*.dll")) + glob.glob(os.path.join(rt, "dll", "*.def")):
+        # (lbsrv*.o: the COM servers of Phase 21 - ActiveX DLL / EXE / Control - are linked with them)
+        for f in glob.glob(os.path.join(rt, "dll", "*.dll")) + glob.glob(os.path.join(rt, "dll", "*.def")) + \
+                glob.glob(os.path.join(rt, "dll", "lbsrv*.o")):
             shutil.copy(f, os.path.join(r, t, "dll"))
         shutil.copytree(os.path.join(rt, "tcc"), os.path.join(r, t, "tcc"), ignore=shutil.ignore_patterns("cross-tcc"))
         for sub in ("bin", "plugins"):

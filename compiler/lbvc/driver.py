@@ -1,6 +1,6 @@
 # LinBASIC Studio - lbvc driver: VB6 project -> C -> native executable
 # Copyright (C) 2026 Demosthenes Koptsis. GPL-3.0-or-later.
-import argparse, os, re, shutil, subprocess, sys, tempfile
+import argparse, json, os, re, shutil, subprocess, sys, tempfile
 
 from .lexer import VBError
 from .parser import parse_module
@@ -37,7 +37,7 @@ def find_runtime():
 def load_module(path, encoding, consts=None):
     """(module name, syntax tree) of a .bas file; consts: the CondComp constants of the project"""
     sf = load_source(path, encoding=encoding)
-    if sf.kind not in ('Module', 'Class', 'Form', 'UserControl'):
+    if sf.kind not in ('Module', 'Class', 'Form', 'UserControl', 'PropertyPage'):
         what = {'UserControl': 'user controls', 'UserDocument': 'user documents',
                 'PropertyPage': 'property pages'}.get(sf.kind, sf.kind)
         raise VBError(f"{what} are not supported yet", 1, 1, path)
@@ -51,12 +51,14 @@ def load_module(path, encoding, consts=None):
         code = preprocess(code, consts or {}, hl + 1, path)
     text = '\n' * hl + '\n'.join(code)    # keep the line numbers of the file
     ast = parse_module(text, path, name)
-    ast.is_class = sf.kind in ('Class', 'Form', 'UserControl')
+    ast.is_class = sf.kind in ('Class', 'Form', 'UserControl', 'PropertyPage')
     ast.vb_attrs = {n.lower(): v.strip('"').strip().lower() for n, v, _ in sf.attributes}
+    ast.vb_attrs_raw = {n.lower(): v.strip().strip('"') for n, v, _ in sf.attributes}   # (VB_Description: its case)
     # MultiUse = 0 in the header of a class: SingleUse (an ActiveX EXE: a copy of the server for each object)
     ast.multiuse = not any(p.name.lower() == 'multiuse' and p.value in (0, '0') for p in (sf.class_props or []))
-    ast.is_form = sf.kind in ('Form', 'UserControl')       # a user control: a form inside another form
+    ast.is_form = sf.kind in ('Form', 'UserControl', 'PropertyPage')   # a user control: a form inside another form
     ast.is_uctl = sf.root is not None and sf.root.type_name == 'UserControl'
+    ast.is_ppg = sf.root is not None and sf.root.type_name == 'PropertyPage'   # a property page of an .ocx
     ast.form_root = sf.root if ast.is_form else None
     ast.form_dir = os.path.dirname(os.path.abspath(path))
     ast.form_enc = encoding
@@ -131,6 +133,7 @@ class CSource(str):
     infos = ()
     component = False
     addin = False
+    console = False                              # a Windows console program (Project Properties > Make)
 
 
 COMPONENT_TYPES = {'oledll': 'an ActiveX DLL', 'oleexe': 'an ActiveX EXE', 'control': 'an ActiveX Control'}
@@ -208,7 +211,7 @@ def find_components(pr, vbp_path, encoding):
                 out.append(os.path.abspath(p))
         elif k.strip() == 'Object' and ';' in v:
             ocx_files.add(v.rsplit(';', 1)[1].strip().lower())
-    names, bare = set(), set()
+    names, bare, ctls = set(), set(), set()
     for kind, mname, rel in pr.members():
         try:
             text = open(pr.resolve(rel), 'rb').read().decode(encoding, 'replace')
@@ -220,6 +223,8 @@ def find_components(pr, vbp_path, encoding):
             if os.path.exists(p):
                 out.append(os.path.abspath(p))
         names |= {a.lower() for a in re.findall(r'(?im)^\s*Begin\s+([A-Za-z_]\w*)\.\w+\s+\w+', text)} - {'vb'}
+        ctls |= {(a.lower(), b.lower()) for a, b in
+                 re.findall(r'(?im)^\s*Begin\s+([A-Za-z_]\w*)\.(\w+)\s+\w+', text) if a.lower() != 'vb'}
         text = re.sub(r"'[^\n]*", '', text)
         # "Proj.Class" in any string (CreateObject("..."), a constant with the ProgID ...)
         names |= {a.lower() for a in re.findall(r'"\s*([A-Za-z_]\w*)\.[A-Za-z_]\w*\s*"', text)}
@@ -230,7 +235,7 @@ def find_components(pr, vbp_path, encoding):
     own = {m.lower() for _, m, _ in pr.members()}
     bare -= own
     reg = load_registry()
-    local, local_classes = {}, {}               # the component projects next to this one
+    local, local_classes, local_ctls = {}, {}, {}   # the component projects next to this one
     for v in glob.glob(os.path.join(base, '*.[vV][bB][pP]')):
         if os.path.abspath(v) == os.path.abspath(vbp_path):
             continue
@@ -246,6 +251,8 @@ def find_components(pr, vbp_path, encoding):
         for kind, mname, _ in lp.members():
             if kind == 'Class':
                 local_classes.setdefault(mname.lower(), os.path.abspath(v))
+            elif kind == 'UserControl':
+                local_ctls.setdefault(mname.lower(), os.path.abspath(v))
     for e in reg.values():
         if e.get('exe', '').lower() in ocx_files and os.path.exists(e.get('vbp', '')):
             out.append(os.path.abspath(e['vbp']))
@@ -255,6 +262,19 @@ def find_components(pr, vbp_path, encoding):
             out.append(os.path.abspath(e['vbp']))
         elif n in local:
             out.append(local[n])
+    # Begin RMControl7.RMCanvas of an .ocx whose library is named otherwise than the control project that makes
+    # it (its source, RMControl7Sample, with the user control RMCanvas): the project that has that user control
+    for lib, ctl in sorted(ctls):
+        if lib in reg or lib in local or f'{lib}.{ctl}' in Compiler.SUPPORTED_OCX or f'{lib}.{ctl}' in Compiler.DB_OCX:
+            continue
+        if ctl in local_ctls:
+            out.append(local_ctls[ctl])
+            continue
+        for e in reg.values():
+            if e.get('type', '').lower() == 'control' and ctl in {c.lower() for c in e.get('controls', [])} \
+                    and os.path.exists(e.get('vbp', '')):
+                out.append(os.path.abspath(e['vbp']))
+                break
     for n in sorted(bare):
         if n in local_classes:
             out.append(local_classes[n])
@@ -287,12 +307,33 @@ TYPELIB_GUIDS = {
     '{56bf9020-7a2f-11d0-9482-00a0c91110ed}': 'msbind',   # Microsoft Data Binding Collection
     '{6b263850-900b-11d0-9484-00a0c91110ed}': 'stdformat',   # Microsoft Data Formatting Object Library
     '{420b2830-e718-11cf-893d-00a0c9054228}': 'scripting',   # Microsoft Scripting Runtime (its constants)
+    '{d63e0ce2-a0a2-11d0-9c02-00c04fc99c8e}': 'msxml',    # Microsoft XML, version 2.0 (msxml.dll): runtime/xml.c
+    '{f5078f18-c551-11d3-89b9-0000f81fe221}': 'msxml',    # Microsoft XML, v2.6 / v3.0 / v4.0 / v6.0 (MSXML2)
     '{ee008642-64a8-11ce-920f-08002b369a33}': 'rdo',      # Microsoft Remote Data Object 2.0
     # an add-in (phase 12.5): the objects of the IDE through the host of the runtime (addin.c), late bound
     '{ef404e00-eda6-101a-8daf-00dd010f7ebb}': 'vbide',    # Microsoft Visual Basic 6.0 Extensibility (VB6EXT.OLB)
     '{2df8d04c-5bfa-101b-bde5-00aa0044de52}': 'office',   # Microsoft Office 8.0 Object Library (CommandBars)
     '{ac0714f2-3d04-11d1-ae7d-00a0c90f26f4}': 'addindesignerobjects',   # Add-In Designer/Instance Control Library
 }
+
+
+# type libraries the runtime implements itself, described by a document of data/vb6/typelibs/own (made from the
+# type library: its interfaces, slots and records), so a project compiles without the library on the computer
+OWN_TYPELIBS = {
+    '{e1211242-8e94-11d1-8808-00c04fc2c602}': ('dxvblib', 'DxVBLib'),   # DirectX 7 for Visual Basic (Phase 18)
+    '{e1211242-8e94-11d1-8808-00c04fc2c603}': ('dxvbliba', 'DxVBLibA'), # DirectX 8 for Visual Basic (Phase 20)
+}
+_OWN_DOCS = {}
+
+
+def own_typelib_doc(short):
+    if short not in _OWN_DOCS:
+        from .reflibs import DATA
+        try:
+            _OWN_DOCS[short] = json.load(open(os.path.join(DATA, 'own', short + '.json'), encoding='utf-8'))
+        except (OSError, ValueError):
+            _OWN_DOCS[short] = None
+    return _OWN_DOCS[short]
 
 
 class TypeLibs(set):
@@ -317,11 +358,36 @@ def project_typelibs(pr):
     for r in pr.references():
         if r.kind != 'G':
             continue
+        own = OWN_TYPELIBS.get(r.guid.lower())
+        if own:                                 # DirectX 7 for VB ...: the runtime's own (OWN_TYPELIBS)
+            doc = own_typelib_doc(own[1])
+            if doc is None:
+                missing.append(r.description or r.path or r.guid)
+                continue
+            out.add(own[0])
+            if all(d['guid'] != doc['guid'] for d in ext):
+                ext.append(doc)
+            continue
         lib = TYPELIB_GUIDS.get(r.guid.lower())
+        if lib == 'msxml' and os.environ.get('LBVC_MSXML') == 'com':
+            lib = None                          # (LBVC_MSXML=com: MSXML by COM, as before Phase 20.8: tests/com)
         if lib:
             out.add(lib)
             if lib not in order:
                 order.append(lib)
+            if lib != 'msxml':
+                continue
+            # MSXML: DOMDocument and its nodes are the runtime's (xml.c); the rest of the library (SAX, XMLHTTP,
+            # XSLTemplate ...) stays the library's, by COM, when its type library is there
+        if lib == 'msxml':
+            doc = load_reference(r, pdir, vbp)
+            if doc is not None and all(d['guid'] != doc['guid'] for d in ext):
+                from .cgen import MSXML_DOCS, MSXML_NAMES   # (the DOM is the runtime's: its types are not COM's,
+                own = lambda n: n in MSXML_DOCS or n in MSXML_NAMES or n.startswith('ixmldom') or \
+                    n in ('xmldomdocumentevents', 'ixmlerror')   # also when the type library is there)
+                doc = dict(doc, types=[t for t in doc.get('types', []) if t.get('kind') == 'enum' or
+                                       not own(t['name'].lower())])
+                ext.append(doc)
             continue
         if r.guid.upper() in known:             # VBA, VB, stdole, the controls ...: data/vb6/typelibs has it
             continue
@@ -387,12 +453,14 @@ def tlb_modules(docs, modules, encoding, file):
         except (OSError, AttributeError, TypeError):
             pass
     out = []
-    for name, text, wides in sources(docs, texts, [m for m, _ in modules]):
+    for name, text, wides, lib in sources(docs, texts, [m for m, _ in modules]):
         ast = parse_module(text, file, name)
         ast.is_class = ast.is_form = ast.is_uctl = False
         ast.vb_attrs, ast.form_root, ast.multiuse = {'vb_name': name.lower()}, None, True
         ast.form_dir, ast.form_enc = os.path.dirname(os.path.abspath(file)), encoding
         ast.tlb_module = True
+        ast.tlb_lib = (lib or '').lower()      # oleexp.SHCreateItemFromParsingName: the library before it
+        ast.tlb_lib_name = lib or ''
         for it in ast.items:
             w = wides.get(getattr(it, 'name', '').lower()) if getattr(it, 'kind', None) == 'proc' else None
             for p in (it.params if w else ()):
@@ -400,11 +468,17 @@ def tlb_modules(docs, modules, encoding, file):
                     p.wide = True               # [in] LPWSTR: the String as it is (Unicode)
                 if p.name.lower() + ':bstr' in w:
                     p.bstr = True               # a BSTR (ByVal or ByRef): as COM has it
+            for x in (w or ()):
+                if x.startswith(':retval:'):    # [out, retval]: the Function's value (cgen call_dll)
+                    it.tlb_retval = x[8:]
+                if x.startswith(':recret:'):    # a record returned by value: its address first (cgen call_dll)
+                    it.tlb_recret = x[8:]
         out.append((name, ast))
     return out
 
 
-def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, _done=None, order=None, ide=False):
+def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, _done=None, order=None, ide=False,
+                    com_syskind=0):
     """inputs: one .vbp, or .bas files -> CSource (the C of the program; .units: the C of the
     components it uses) and the project name. order: (mode, no overflow checks, no bounds checks) of
     the evaluation order (see evalorder.py); None: the settings of the .vbp (P-code for .bas files).
@@ -423,9 +497,11 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
     _done = {} if _done is None else _done        # vbp -> (CompInfo, units) of components already compiled
     component = False
     addin = []
+    console_prj = False
     if len(inputs) == 1 and inputs[0].lower().endswith('.vbp'):
         pr = load_project(inputs[0], encoding)
         name = pr.name
+        console_prj = pr.console
         exe = os.path.splitext(os.path.basename(pr.exe_name))[0]
         app = {'title': pr.get('Title', name), 'exename': exe,
                'major': int(pr.get('MajorVer', '1') or 1), 'minor': int(pr.get('MinorVer', '0') or 0),
@@ -445,7 +521,7 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
         ptype = pr.type.lower()
         if ptype not in ('exe',) and ptype not in COMPONENT_TYPES:
             raise VBError(f"this project is a {pr.type} project, which LinBASIC Studio does not compile", 0, 0, inputs[0])
-        component = as_component or ptype in ('oledll', 'control')
+        component = as_component or ptype in ('oledll', 'control') or (ptype == 'oleexe' and bool(com_syskind))
         res = pr.get('ResFile32', '').strip('"')
         if res and not component:
             from .project.resfile import read_res
@@ -457,16 +533,17 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
                 missing.append(f"{inputs[0]}:0:0: warning: resource file not found: {res} (the project is loaded without it)")
             else:
                 app['res'] = read_res(rp)
+                app['res_path'] = rp            # (Windows: linked as the resources of the .exe, as VB6: its manifest)
         from .condcomp import parse_condcomp
         consts = parse_condcomp(pr.get('CondComp', ''))
         for kind, mname, rel in pr.members():
             path = pr.resolve(rel)
-            if kind == 'PropertyPage':              # design time only: the program does not need it
-                continue
+            if kind == 'PropertyPage' and not (com_syskind and ptype == 'control' and not as_component):
+                continue                        # design time only: the program does not need it (an .ocx: its pages)
             if kind == 'Designer':
                 modules.extend(load_designer(path, encoding, consts))
                 continue
-            if kind not in ('Module', 'Class', 'Form', 'UserControl'):
+            if kind not in ('Module', 'Class', 'Form', 'UserControl', 'PropertyPage'):
                 raise VBError(f"{kind} {mname} is not supported yet", 0, 0, path)
             if (ide or debug) and not os.path.isfile(path):
                 # a run in the IDE: VB6 says the file is not found and goes on loading the project without it
@@ -533,9 +610,38 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
     set_ext_libs(getattr(typelibs, 'ext', ()))    # the other type libraries it references (Phase 15.1)
     if getattr(typelibs, 'ext', ()):              # their records and modules of DLL entries: Types and Declares
         modules.extend(tlb_modules(typelibs.ext, modules, encoding, inputs[0]))
-    comp = Compiler(modules, name, startup, app, debug=debug and not component, component=component,
-                    components=comps)
-    comp.ptype = ptype if len(inputs) == 1 and inputs[0].lower().endswith('.vbp') else 'exe'
+    # a control of an .ocx named otherwise than the control project compiled for it (RMControl7.RMCanvas made by
+    # RMControl7Sample): the form has the user control of that project
+    if comps:
+        known = {c.name.lower() for c in comps} | {name.lower(), 'vb'}
+        for _m, ast in modules:
+            root = getattr(ast, 'form_root', None)
+            if root is None:
+                continue
+            for c in root.walk():
+                lib = c.library.lower()
+                if not lib or lib in known or c.cls.lower() in Compiler.SUPPORTED_OCX or c.cls.lower() in Compiler.DB_OCX:
+                    continue
+                for ci in comps:
+                    u = ci.classes.get(c.type_name.lower())
+                    if u is not None and getattr(u, 'is_uctl', False):
+                        c.cls = f"{ci.name}.{u.name}"
+                        break
+    ptype_of = ptype if len(inputs) == 1 and inputs[0].lower().endswith('.vbp') else 'exe'
+    com_server = bool(com_syskind and component and not as_component and ptype_of in ('oledll', 'oleexe', 'control'))
+    # the hooks of the debugger: a program, or a COM server of Windows made for a run of the IDE (F5 of an ActiveX
+    # DLL / Control: its code breaks in the IDE while another program calls it; comserver.c finds the IDE by the
+    # <server>.dbg the IDE writes next to it)
+    # a component compiled into a program: the hooks of the debugger in its code, idle unless a debugger is there (a
+    # run of the component in the IDE: vb_dbg_component, debug.c; LBVC_COMPONENT_HOOKS=0 leaves them out)
+    hooks = bool(as_component and not com_server and os.environ.get('LBVC_COMPONENT_HOOKS', '1') != '0')
+    comp = Compiler(modules, name, startup, app, debug=(debug and (not component or com_server)) or hooks,
+                    component=component, components=comps)
+    comp.comp_hooks = hooks
+    comp.ptype = ptype_of
+    if com_server:
+        from . import comsrv                      # a COM server of Windows (Phase 21): its type library and vtables
+        comp.com_server = lambda c: comsrv.build(c, pr, com_syskind)
     comp.typelibs = typelibs
     comp.from_vbp = len(inputs) == 1 and inputs[0].lower().endswith('.vbp')
     comp.order = order or PCODE
@@ -543,10 +649,14 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
     comp.on_demand = bool(debug or ide)          # Compile On Demand, as a run in the VB6 IDE
     comp.on_demand_warn = not ide
     csrc = CSource(comp.compile())
+    csrc.console = bool(console_prj) or os.environ.get('LBVC_CONSOLE', '') not in ('', '0')
+    csrc.resfile = app.get('res_path') if isinstance(app, dict) else None
     csrc.units = tuple(units)
     csrc.infos = tuple(comps)
     csrc.component = component
     csrc.addin = bool(addin) and not as_component
+    csrc.comp = comp                              # (the COM server of an ActiveX project: comsrv.py)
+    csrc.project = pr if len(inputs) == 1 and inputs[0].lower().endswith('.vbp') else None
     if component:
         files = {m.lower(): a.file for m, a in modules}
         exposed = {}
@@ -657,7 +767,7 @@ def runtime_files(csrc, rt, target, exe=None):
     """[(file, name)]: what a made program needs next to it, so that its folder runs on another computer as
     it is (the portable package, lbvc --package): on Windows the DLLs of the runtime (tcc) and of Qt, on
     Linux libvbforms.so when the program was linked with it (tcc). Qt for Linux: the system's."""
-    forms, db = uses_forms(csrc), uses_db(csrc)
+    forms, db = uses_forms(csrc, target), uses_db(csrc)
     if target in TARGETS:
         kit = os.path.join(rt, target)
         files = []
@@ -689,8 +799,12 @@ def write_units(csrc, td):
     return files
 
 
-def uses_forms(csrc):
-    return '/* lbvc:forms */' in csrc or any('/* lbvc:forms */' in u for _, u in getattr(csrc, 'units', ()))
+def uses_forms(csrc, target='linux'):
+    """the program needs the forms runtime (Qt): forms, Screen, Clipboard ...; on Linux also the Declares of window
+    classes (lbvc:wingui: RegisterClassEx, CreateWindowEx, GetMessage ... of winapi_wnd.inc), which Windows has"""
+    marks = ('/* lbvc:forms */',) if target in TARGETS else ('/* lbvc:forms */', '/* lbvc:wingui */')
+    texts = [csrc] + [u for _, u in getattr(csrc, 'units', ())]
+    return any(m in t for m in marks for t in texts)
 
 
 STATIC_SWAP = {'.obj': '.o', '.o': '.obj', '.lib': '.a', '.a': '.lib'}
@@ -778,6 +892,38 @@ def uses_links(csrc):
     return '/* lbvc:link ' in csrc or any('/* lbvc:link ' in u for _, u in getattr(csrc, 'units', ()))
 
 
+def pe_low_addresses(exe, target):
+    """64-bit Windows: the program's memory below 2 GB, as a VB6 program's. A program of VB6 keeps addresses in a Long
+    (GlobalLock, HeapAlloc, VirtualAlloc, lstrcpy ... into a Type of 32-bit Windows); a 64-bit .exe without
+    IMAGE_FILE_LARGE_ADDRESS_AWARE gets an address space of 2 GB from Windows (and Wine), so they fit. The flag and
+    IMAGE_DLLCHARACTERISTICS_HIGH_ENTROPY_VA are cleared in the PE header after the link.
+    32-bit Windows: no IMAGE_DLLCHARACTERISTICS_NX_COMPAT, as a VB6 .exe - its machine code written into GlobalAlloc /
+    a Byte array and called (CallWindowProc, the CallInterface thunk of fafalone's ShellControls) runs without DEP,
+    as in VB6 (the policy OptIn of Windows: DEP only for the programs that ask for it)."""
+    if target not in ('win64', 'win32'):
+        return
+    import struct
+    with open(exe, 'r+b') as f:
+        head = bytearray(f.read(4096))
+        if head[:2] != b'MZ':
+            return
+        pe = struct.unpack_from('<I', head, 0x3c)[0]
+        if head[pe:pe + 4] != b'PE\0\0':
+            return
+        if target == 'win32':
+            if struct.unpack_from('<H', head, pe + 24)[0] != 0x10b:            # PE32
+                return
+            dc = struct.unpack_from('<H', head, pe + 24 + 70)[0] & ~0x0100     # NX_COMPAT
+            f.seek(pe + 24 + 70); f.write(struct.pack('<H', dc))
+            return
+        if struct.unpack_from('<H', head, pe + 24)[0] != 0x20b:   # PE32+
+            return
+        ch = struct.unpack_from('<H', head, pe + 22)[0] & ~0x0020          # IMAGE_FILE_LARGE_ADDRESS_AWARE
+        dc = struct.unpack_from('<H', head, pe + 24 + 70)[0] & ~0x0020     # HIGH_ENTROPY_VA
+        f.seek(pe + 22); f.write(struct.pack('<H', ch))
+        f.seek(pe + 24 + 70); f.write(struct.pack('<H', dc))
+
+
 def link_failed(r, csrc):
     """the C compiler or the linker failed: a procedure an object file of the user calls that is not found is the
     user's to fix, not a bug of lbvc"""
@@ -837,7 +983,7 @@ def build_exe_windows_tcc(csrc, out, rt, target):
     kit = os.path.join(rt, target)
     dlld = os.path.join(kit, 'dll')
     tcc, tdir = windows_tcc(rt, target)
-    forms, db = uses_forms(csrc), uses_db(csrc)
+    forms, db = uses_forms(csrc, target), uses_db(csrc)
     if not out.lower().endswith('.exe'):
         out += '.exe'
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
@@ -848,7 +994,7 @@ def build_exe_windows_tcc(csrc, out, rt, target):
     with tempfile.TemporaryDirectory() as td:
         cfiles = write_units(csrc, td) + static_objects(csrc, target, td, tcc=True, tlib=os.path.join(tdir, 'lib'))
         cmd = [tcc, '-B' + tdir, '-DVB_DLL_IMPORT', '-w', '-I', rt] + cfiles + ['-L', dlld] + \
-            [f'-l{n}' for n in libs] + (['-Wl,-subsystem=gui'] if forms else []) + ['-o', out]
+            [f'-l{n}' for n in libs] + ([] if getattr(csrc, 'console', False) else ['-Wl,-subsystem=gui']) + ['-o', out]
         r = subprocess.run(cmd, capture_output=True, text=True, **NO_WINDOW)
         if r.returncode != 0:
             link_failed(r, csrc)
@@ -856,15 +1002,37 @@ def build_exe_windows_tcc(csrc, out, rt, target):
     for n in libs:
         shutil.copyfile(os.path.join(dlld, n + '.dll'), os.path.join(dest, n + '.dll'))
     windows_dlls(kit, target, out, forms)
+    pe_low_addresses(out, target)
     return out
 
 
+def windows_res_object(csrc, target, td):
+    """the .res of the project (ResFile32) as the resources of the .exe, as VB6 links it: the manifest of comctl32 6
+    (fafalone's ShellControls: CreateWindowEx(WC_TREEVIEW) needs its window classes), the icons, the version; [] if
+    none, or if windres cannot read it (a warning: LoadResData still has the data)"""
+    rp = getattr(csrc, 'resfile', None)
+    if not rp or not os.path.isfile(rp):
+        return []
+    t = TARGETS[target]
+    wr = shutil.which(f"{t}-windres")
+    if not wr:
+        return []
+    obj = os.path.join(td, 'lbvc_res.o')
+    r = subprocess.run([wr, '-J', 'res', '-O', 'coff', '-i', rp, '-o', obj], capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.stderr.write(f"lbvc: warning: the resources of {os.path.basename(rp)} are not linked into the .exe "
+                         f"({(r.stderr or '').strip().splitlines()[-1:] or ''})\n")
+        return []
+    return [obj]
+
+
 def build_exe_windows(csrc, out, rt, target):
-    """a Windows .exe with mingw-w64: a console program, or a GUI program with its DLLs (Qt)"""
+    """a Windows .exe with mingw-w64, with the DLLs of Qt when it has forms: a GUI program as VB6 makes them, or a
+    console one when the project says so ([LinBASIC] Subsystem=Console of the .vbp, LBVC_CONSOLE=1, --console)"""
     if use_tcc(target):
         return build_exe_windows_tcc(csrc, out, rt, target)
     kit = windows_kit(rt, target)
-    forms = uses_forms(csrc)
+    forms = uses_forms(csrc, target)
     if not out.lower().endswith('.exe'):
         out += '.exe'
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
@@ -902,16 +1070,217 @@ def build_exe_windows(csrc, out, rt, target):
                     sys.stderr.write(r.stderr)
                     raise SystemExit("lbvc: C compiler failed (this is a bug in lbvc)")
                 objs.append(obj)
-            cmd = [mingw_cc(target, cxx=True)] + objs + static_objects(csrc, target, td) + [fl] + dblibs + [os.path.join(kit, 'libvbrt.a'), '-lwinmm', '-lws2_32', '-lwininet', '-L', qt,
+            cmd = [mingw_cc(target, cxx=True)] + objs + windows_res_object(csrc, target, td) + static_objects(csrc, target, td) + [fl] + dblibs + [os.path.join(kit, 'libvbrt.a'), '-lwinmm', '-lws2_32', '-lwininet', '-L', qt,
                    f'-lQt{qt_major(kit)}Widgets', f'-lQt{qt_major(kit)}Gui', f'-lQt{qt_major(kit)}Core',
-                   '-mwindows', '-s', '-o', out]
+                   '-mconsole' if getattr(csrc, 'console', False) else '-mwindows'] + \
+                  ([] if os.environ.get('LBVC_NOSTRIP') else ['-s']) + ['-o', out]   # (LBVC_NOSTRIP=1: the symbols kept, for winedbg)
         else:
-            cmd = [mingw_cc(target), '-O1', '-w', '-I', rt] + cfiles + static_objects(csrc, target, td) + dblibs + [os.path.join(kit, 'libvbrt.a'), '-lwinmm', '-lws2_32', '-lwininet', '-lm',
-                   '-static', '-s', '-o', out]
+            cmd = [mingw_cc(target), '-O1', '-w', '-I', rt] + cfiles + windows_res_object(csrc, target, td) + static_objects(csrc, target, td) + dblibs + [os.path.join(kit, 'libvbrt.a'), '-lwinmm', '-lws2_32', '-lwininet', '-lm',
+                   '-static', '-s'] + ([] if getattr(csrc, 'console', False) else ['-mwindows']) + ['-o', out]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode != 0:
             link_failed(r, csrc)
     windows_dlls(kit, target, out, forms)
+    pe_low_addresses(out, target)
+    return out
+
+
+def _rc_str(s):
+    return '"' + str(s).replace('\\', '\\\\').replace('"', '""') + '"'
+
+
+def server_rc(csrc, tlb, fname):
+    """the resources of a COM server: its type library (TYPELIB 1, as VB6 links it) and its version (the Make tab of
+    Project Properties)"""
+    app = getattr(csrc.comp, 'app', {}) or {}
+    ma, mi, rv = app.get('major', 1), app.get('minor', 0), app.get('revision', 0)
+    vals = [('CompanyName', app.get('companyname', '')), ('FileDescription', app.get('filedescription', '')),
+            ('FileVersion', f"{ma}.{mi:02d}.{rv:04d}"), ('InternalName', os.path.splitext(fname)[0]),
+            ('LegalCopyright', app.get('legalcopyright', '')), ('LegalTrademarks', app.get('legaltrademarks', '')),
+            ('OriginalFilename', fname), ('ProductName', app.get('productname', '') or app.get('title', '')),
+            ('ProductVersion', f"{ma}.{mi:02d}.{rv:04d}"), ('Comments', app.get('comments', ''))]
+    lines = [f'1 TYPELIB {_rc_str(tlb)}',
+             '1 VERSIONINFO', f'FILEVERSION {ma},{mi},0,{rv}', f'PRODUCTVERSION {ma},{mi},0,{rv}',
+             'FILEOS 0x4', 'FILETYPE ' + ('0x1' if fname.lower().endswith('.exe') else '0x2'), 'BEGIN', ' BLOCK "StringFileInfo"', ' BEGIN', '  BLOCK "040904b0"', '  BEGIN']
+    lines += [f'   VALUE {_rc_str(k)}, {_rc_str(v)}' for k, v in vals if v != '']
+    lines += ['   VALUE "OLESelfRegister", ""', '  END', ' END', ' BLOCK "VarFileInfo"', ' BEGIN',
+              '  VALUE "Translation", 0x409, 0x4b0', ' END', 'END']
+    return '\n'.join(lines) + '\n'
+
+
+def toolbox_bitmap():
+    """the picture of an .ocx's controls in a toolbox (resource BITMAP 30000): 16 x 15, a small control of our own"""
+    import struct
+    w, h = 16, 15
+    rows = []
+    for y in range(h - 1, -1, -1):              # (bottom-up)
+        row = b''
+        for x in range(w):
+            if x in (1, 14) or y in (1, 13):
+                px = (64, 64, 64)               # the border
+            elif 1 < x < 14 and 1 < y < 13:
+                px = (166, 84, 0) if y < 5 else (255, 255, 255)   # a title bar (BGR) and the client area
+            else:
+                px = (192, 192, 192)
+            row += bytes(px)
+        rows.append(row + b'\0' * ((4 - len(row) % 4) % 4))
+    data = b''.join(rows)
+    info = struct.pack('<IiiHHIIiiII', 40, w, h, 1, 24, 0, len(data), 2835, 2835, 0, 0)
+    return b'BM' + struct.pack('<IHHI', 14 + len(info) + len(data), 0, 0, 14 + len(info)) + info + data
+
+
+SERVER_EXPORTS = ('DllCanUnloadNow', 'DllGetClassObject', 'DllRegisterServer', 'DllUnregisterServer', 'DllInstall')
+
+
+SERVER_STUB = r"""/* the entries of a COM server made by tcc (lbvc): comserver.c's (runtime/<target>/dll/lbsrv*.o) by their names
+   (asm labels: the names without tcc's decoration of __stdcall, _DllGetClassObject@12) */
+typedef long HRESULT_;
+HRESULT_ lb_srv_getclassobject(const void *c, const void *i, void **pv);
+HRESULT_ lb_srv_canunloadnow(void);
+HRESULT_ lb_srv_registerserver(void);
+HRESULT_ lb_srv_unregisterserver(void);
+HRESULT_ lb_srv_install(int install, const unsigned short *cmd);
+#define LB_EXPORT __attribute__((dllexport, __stdcall__)) HRESULT_
+LB_EXPORT DllGetClassObject(const void *c, const void *i, void **pv) __asm__("DllGetClassObject");
+LB_EXPORT DllCanUnloadNow(void) __asm__("DllCanUnloadNow");
+LB_EXPORT DllRegisterServer(void) __asm__("DllRegisterServer");
+LB_EXPORT DllUnregisterServer(void) __asm__("DllUnregisterServer");
+LB_EXPORT DllInstall(int install, const unsigned short *cmd) __asm__("DllInstall");
+LB_EXPORT DllGetClassObject(const void *c, const void *i, void **pv) { return lb_srv_getclassobject(c, i, pv); }
+LB_EXPORT DllCanUnloadNow(void) { return lb_srv_canunloadnow(); }
+LB_EXPORT DllRegisterServer(void) { return lb_srv_registerserver(); }
+LB_EXPORT DllUnregisterServer(void) { return lb_srv_unregisterserver(); }
+LB_EXPORT DllInstall(int install, const unsigned short *cmd) { return lb_srv_install(install, cmd); }
+"""
+
+
+def build_server_windows_tcc(csrc, out, rt, target):
+    """a COM server made by tcc (the IDE of Windows, LBVC_WIN_CC=tcc; Phase 21): the program's C by tcc, comserver.c
+    (and ocxsrv.c) as runtime/<target>/dll/lbsrv*.o (build-dll-win.sh: made by mingw-w64, made ELF here as the objects
+    of a Declare), the runtime in vbrt.dll / vbforms.dll next to it. tcc links no resources: the type library is the
+    .tlb of the same name next to the server (comserver.c finds it there and registers it), and the toolbox has no
+    picture of its own"""
+    from . import comsrv
+    from .coff import coff_to_elf, CoffError
+    model = csrc.comp.com_model
+    kit = os.path.join(rt, target)
+    dlld = os.path.join(kit, 'dll')
+    tcc, tdir = windows_tcc(rt, target)
+    exe = csrc.comp.ptype == 'oleexe'
+    ocx = csrc.comp.ptype == 'control'
+    if not out.lower().endswith(('.exe',) if exe else ('.dll', '.ocx')):
+        out += '.exe' if exe else '.ocx' if ocx else '.dll'
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+    forms, db = uses_forms(csrc, target) or ocx, uses_db(csrc)
+    libs = ['vbrt'] + (['vbdb'] if db else []) + (['vbforms'] if forms else [])
+    srv = os.path.join(dlld, 'lbsrv-ocx.o' if ocx else 'lbsrv-exe.o' if exe else 'lbsrv.o')
+    for f in [os.path.join(dlld, n + '.dll') for n in libs] + [srv]:
+        if not os.path.exists(f):
+            raise SystemExit(f"lbvc: {f} not found (runtime/build-dll-win.sh {target})")
+    comsrv.write_tlb(model, os.path.splitext(out)[0] + '.tlb')
+    with tempfile.TemporaryDirectory() as td:
+        try:
+            elf = coff_to_elf(open(srv, 'rb').read(), srv)
+        except CoffError as e:
+            raise SystemExit(f"lbvc: {e}")
+        so = os.path.join(td, 'lbsrv.o')
+        with open(so, 'wb') as fh:
+            fh.write(elf)
+        cfiles = write_units(csrc, td) + [so]
+        if not exe:
+            stub = os.path.join(td, 'lbsrv_exports.c')
+            with open(stub, 'w') as fh:
+                fh.write(SERVER_STUB)
+            cfiles.append(stub)
+        cfiles += static_objects(csrc, target, td, tcc=True, tlib=os.path.join(tdir, 'lib'))
+        sys_libs = [f'-l{n}' for n in ('ole32', 'oleaut32', 'advapi32', 'user32', 'gdi32')
+                    if os.path.exists(os.path.join(tdir, 'lib', n + '.def'))]
+        cmd = [tcc, '-B' + tdir, '-DVB_DLL_IMPORT', '-w', '-I', rt] + (['-shared'] if not exe else []) + cfiles + \
+            ['-L', dlld] + [f'-l{n}' for n in libs] + sys_libs + \
+            (['-Wl,-subsystem=gui'] if exe and not getattr(csrc, 'console', False) else []) + ['-o', out]
+        r = subprocess.run(cmd, capture_output=True, text=True, **NO_WINDOW)
+        if r.returncode != 0:
+            link_failed(r, csrc)
+    dest = os.path.dirname(os.path.abspath(out))
+    for n in libs:
+        shutil.copyfile(os.path.join(dlld, n + '.dll'), os.path.join(dest, n + '.dll'))
+    for junk in (os.path.splitext(out)[0] + '.def',):   # (tcc -shared writes the .def of what it exports)
+        if os.path.exists(junk):
+            os.remove(junk)
+    windows_dlls(kit, target, out, forms)
+    if exe:
+        pe_low_addresses(out, target)
+    return out
+
+
+def build_server_windows(csrc, out, rt, target):
+    """an ActiveX DLL as a COM server of Windows (Phase 21): the program's C, runtime/comserver.c, the type library and
+    the version as resources, the runtime linked in; the exports of a COM server (.def)"""
+    if use_tcc(target):
+        return build_server_windows_tcc(csrc, out, rt, target)
+    from . import comsrv
+    model = csrc.comp.com_model
+    kit = windows_kit(rt, target)
+    exe = csrc.comp.ptype == 'oleexe'           # an ActiveX EXE (21.6): a program, the server of its own process
+    ocx = csrc.comp.ptype == 'control'          # an ActiveX control (21.7): a DLL whose user controls are OLE controls
+    if not out.lower().endswith(('.exe',) if exe else ('.dll', '.ocx')):
+        out += '.exe' if exe else '.ocx' if ocx else '.dll'
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+    forms = uses_forms(csrc, target) or ocx
+    with tempfile.TemporaryDirectory() as td:
+        tlb = os.path.join(td, 'server.tlb')
+        comsrv.write_tlb(model, tlb)
+        rc = os.path.join(td, 'server.rc')
+        with open(rc, 'w', encoding='utf-8') as f:
+            f.write(server_rc(csrc, tlb, os.path.basename(out)))
+            if ocx:                             # ToolboxBitmap32 "<the .ocx>, 30000" ... (VB6's registration): one each
+                bmp = os.path.join(td, 'toolbox.bmp')
+                with open(bmp, 'wb') as b:
+                    b.write(toolbox_bitmap())
+                nctl = max(1, sum(1 for cm in model.classes if cm.ci.is_uctl))
+                for i in range(nctl):
+                    f.write(f'{30000 + i} BITMAP {_rc_str(bmp)}\n')
+        res = os.path.join(td, 'server_res.o')
+        wr = shutil.which(f"{TARGETS[target]}-windres")
+        if not wr:
+            raise SystemExit(f"lbvc: {TARGETS[target]}-windres not found (mingw-w64)")
+        r = subprocess.run([wr, '-c', '65001', '-i', rc, '-O', 'coff', '-o', res], capture_output=True, text=True)
+        if r.returncode != 0:
+            sys.stderr.write(r.stdout + r.stderr)
+            raise SystemExit("lbvc: the resources of the server could not be made (this is a bug in lbvc)")
+        df = os.path.join(td, 'server.def')
+        with open(df, 'w') as f:
+            f.write(f'LIBRARY "{os.path.basename(out)}"\nEXPORTS\n' + ''.join(f'    {e} PRIVATE\n' for e in SERVER_EXPORTS))
+        link = (['-mconsole' if getattr(csrc, 'console', False) else '-mwindows'] if exe else ['-shared']) + \
+            windows_res_object(csrc, target, td)
+        cfiles = write_units(csrc, td) + [os.path.join(rt, 'comserver.c')] + ([os.path.join(rt, 'ocxsrv.c')] if ocx else [])
+        dblibs = [os.path.join(kit, 'libvbdb.a')] if uses_db(csrc) else []
+        syslibs = ['-lwinmm', '-lws2_32', '-lwininet', '-lole32', '-loleaut32', '-luuid', '-ladvapi32', '-lgdi32']
+        defs = ['-DVB_OCX'] if ocx else []
+        if forms:
+            qt = os.path.join(kit, 'qt', 'lib')
+            objs = []
+            for c in cfiles:
+                obj = c[:-2] + '.o' if c.startswith(td) else os.path.join(td, 'rt_' + os.path.basename(c)[:-2] + '.o')
+                r = subprocess.run([mingw_cc(target), '-O1', '-w', '-I', rt] + defs + ['-c', c, '-o', obj], capture_output=True, text=True)
+                if r.returncode != 0:
+                    sys.stderr.write(r.stderr)
+                    raise SystemExit("lbvc: C compiler failed (this is a bug in lbvc)")
+                objs.append(obj)
+            cmd = [mingw_cc(target, cxx=True)] + link + objs + [res] + ([] if exe else [df]) + static_objects(csrc, target, td) + \
+                [os.path.join(kit, 'libvbforms.a')] + dblibs + [os.path.join(kit, 'libvbrt.a')] + syslibs + \
+                ['-L', qt, f'-lQt{qt_major(kit)}Widgets', f'-lQt{qt_major(kit)}Gui', f'-lQt{qt_major(kit)}Core'] + \
+                ([] if os.environ.get('LBVC_NOSTRIP') else ['-s']) + ['-o', out]
+        else:
+            cmd = [mingw_cc(target)] + link + ['-O1', '-w', '-I', rt] + cfiles + [res] + ([] if exe else [df]) + \
+                static_objects(csrc, target, td) + dblibs + [os.path.join(kit, 'libvbrt.a')] + syslibs + \
+                ['-lm', '-static'] + ([] if os.environ.get('LBVC_NOSTRIP') else ['-s']) + ['-o', out]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode != 0:
+            link_failed(r, csrc)
+    windows_dlls(kit, target, out, forms)
+    if exe:
+        pe_low_addresses(out, target)
     return out
 
 
@@ -1011,6 +1380,8 @@ def main(argv=None):
     ap.add_argument('-C', '--emit-c', action='store_true', help='write the generated C and stop')
     ap.add_argument('--codepage', default='cp1252', help='code page of the source files (default cp1252)')
     ap.add_argument('--check', action='store_true', help='check syntax and types only')
+    ap.add_argument('--console', action='store_true',
+                    help='Windows: a console program (default: a GUI program, as VB6; the .vbp: [LinBASIC] Subsystem=Console)')
     ap.add_argument('--debug', action='store_true', help='with the hooks of the debugger of LinBASIC Studio')
     ap.add_argument('--target', choices=['linux', 'win32', 'win64'], default=host_target(),
                     help='the system of the executable: linux, win32 or win64 (.exe; with mingw-w64 on Linux, '
@@ -1053,10 +1424,19 @@ def main(argv=None):
         ap.error(str(e))
     if os.environ.get('LBVC_DEBUG') == '1' and a.target == host_target():   # the tests: with the hooks of the debugger
         a.debug = True
-    if a.target != host_target() and not (a.target in TARGETS and use_tcc(a.target)):
-        a.debug = False                         # the debugger: a program that runs here
+    com_syskind = 0                             # an ActiveX DLL for Windows: a COM server (Phase 21)
+    if a.target in TARGETS and len(a.inputs) == 1 and a.inputs[0].lower().endswith('.vbp') and not a.check:
+        try:
+            if load_project(a.inputs[0], a.codepage).type.lower() in ('oledll', 'oleexe', 'control'):
+                com_syskind = 3 if a.target == 'win64' else 1
+        except Exception:                       # noqa: BLE001 - compile_project reports what is wrong with it
+            pass
+    if a.target != host_target() and not (a.target in TARGETS and use_tcc(a.target)) and not com_syskind:
+        a.debug = False                         # the debugger: a program that runs here (a COM server: <server>.dbg)
     try:
-        csrc, name = compile_project(a.inputs, a.codepage, a.debug, order=order, ide=a.ide)
+        csrc, name = compile_project(a.inputs, a.codepage, a.debug, order=order, ide=a.ide, com_syskind=com_syskind)
+        if a.console:
+            csrc.console = True
         for w in WARNINGS:
             sys.stderr.write(w + '\n')
         if a.target == 'linux' and uses_com(csrc):
@@ -1068,6 +1448,23 @@ def main(argv=None):
         sys.stderr.write(f"lbvc: {e}\n")
         return 1
     if a.check:
+        return 0
+    if csrc.component and getattr(csrc.comp, 'com_model', None) is not None:
+        # an ActiveX DLL for Windows: the COM server (Phase 21); registered for the programs of LinBASIC too, which
+        # compile it into themselves
+        pr = csrc.project
+        ext = {'oleexe': '.exe', 'control': '.ocx'}.get(csrc.comp.ptype, '.dll')
+        dll = a.output or os.path.join(os.path.dirname(os.path.abspath(a.inputs[0])),
+                                       os.path.basename(pr.exe_name) if pr.exe_name.lower().endswith(ext)
+                                       else name + ext)
+        if a.emit_c:
+            with open(os.path.splitext(dll)[0] + '.c', 'w') as f:
+                f.write(csrc)
+            return 0
+        out = build_server_windows(csrc, dll, find_runtime(), a.target)
+        nm = register_component(a.inputs[0], a.codepage)
+        how = f"{os.path.basename(out)} /regserver" if ext == '.exe' else "regsvr32"
+        sys.stderr.write(f"lbvc: COM server {out} made ({a.target}); register it with {how}\n")
         return 0
     if csrc.component:                          # an ActiveX DLL: no program of its own; Make registers it
         with tempfile.TemporaryDirectory() as td:

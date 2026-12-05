@@ -19,10 +19,62 @@
 extern "C" {
 #ifndef _WIN32
 vb_i32 vb_pidl_make(const char *path);
+const char *vb_pidl_path(vb_i32 p);
 #endif
 vbs vb_sfromansi(const char *s, int n);
 char *vb_stoansi(vbs s, int *n);
 }
+
+/* the windows of the program's own classes (winapi_wnd.inc: RegisterClass, CreateWindowEx) */
+class ApiWnd;
+static ApiWnd *apiwnd(vb_i32 h);
+static void wnd_destroy(ApiWnd *w);
+static QString wnd_class(ApiWnd *w);
+static bool wnd_invalidate(vb_i32 h, bool erase);
+static bool wnd_update(vb_i32 h);
+static bool wnd_getlong(vb_i32 h, int idx, vb_i64 *r);
+static bool wnd_setlong(vb_i32 h, int idx, vb_i32 v, vb_i64 *r);
+static bool wnd_sendmsg(vb_i32 argc, vb_dllarg *a, vb_i64 *r);
+static bool wnd_postmsg(vb_i32 argc, vb_dllarg *a, vb_i64 *r);
+static void wnd_tops(std::vector<vb_i32> &hs);
+static vb_i32 wnd_parent(ApiWnd *w);
+/* the window classes of Windows and comctl32 (winapi_ctl.inc, Phase 20.17) */
+static bool sys_send(vb_i32 h, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa, vb_i64 *r);
+static vb_i32 sys_create(const QString &cname, bool wide, vb_i32 exstyle, const QString &title, vb_i32 style, int x, int y,
+                         int cx, int cy, vb_i32 parent, vb_i32 id);
+static bool sys_gettext(vb_i32 h, QString *out);
+static bool sys_settext_h(vb_i32 h, const QString &v);
+static bool sys_destroy(vb_i32 h);
+static bool sys_is(vb_i32 h);
+#ifndef _WIN32
+static vb_i64 s_SHCreateItemFromParsingName(vb_i32 argc, vb_dllarg *a);   /* (shellns.inc) */
+static vb_i64 s_SHCreateItemFromIDList(vb_i32 argc, vb_dllarg *a);
+static vb_i64 s_SHGetKnownFolderItem(vb_i32 argc, vb_dllarg *a);
+static vb_i64 s_SHGetKnownFolderIDList(vb_i32 argc, vb_dllarg *a);
+static vb_i64 s_SHGetKnownFolderPath(vb_i32 argc, vb_dllarg *a);
+static vb_i64 s_ILCreateFromPathW(vb_i32 argc, vb_dllarg *a);
+static vb_i64 ps_GetPropertySystem(vb_i32 argc, vb_dllarg *a);   /* (propsys.inc) */
+static vb_i64 ps_GetPropertyDescription(vb_i32 argc, vb_dllarg *a);
+static vb_i64 ps_GetPropertyDescriptionByName(vb_i32 argc, vb_dllarg *a);
+static vb_i64 ps_GetPropertyDescriptionListFromString(vb_i32 argc, vb_dllarg *a);
+static vb_i64 ps_GetPropertyKeyFromName(vb_i32 argc, vb_dllarg *a);
+static vb_i64 ps_GetNameFromPropertyKey(vb_i32 argc, vb_dllarg *a);
+static vb_i64 ps_FormatPropertyValue(vb_i32 argc, vb_dllarg *a);
+static vb_i64 s_SHGetIDListFromObject(vb_i32 argc, vb_dllarg *a);
+static vb_i64 s_ExtractIconExW(vb_i32 argc, vb_dllarg *a);
+#endif                   /* (winapi_ctl.inc: a window of CreateWindowEx of comctl32 / user32) */
+static bool sys_classname(vb_i32 h, QString *out);
+static bool sys_getlong(vb_i32 h, int idx, vb_i64 *r);
+static bool sys_setlong(vb_i32 h, int idx, vb_i32 v, vb_i64 *r);
+static vb_i32 sys_dlgitem(vb_i32 parent, vb_i32 id);
+static QString wstr_arg(vb_dllarg *a);
+
+/* subclassing (winapi_ext.inc) */
+static bool sub_send(vb_i32 h, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa, vb_i64 *r);
+static bool sub_api(vb_i32 h, vb_u32 msg, vb_i64 wp, vb_i64 lp, vb_i64 *r);
+static bool sub_callorig(vb_i64 proc, vb_i32 h, vb_u32 msg, vb_i64 wp, vb_i64 lp, vb_i64 *r);
+static void sub_wndproc_set(vb_i32 h, vb_i32 v);
+static vb_i64 orig_token(vb_i32 h);
 
 /* ---------------------------------------------------------------- arguments */
 static QString astr(vb_dllarg *a)
@@ -148,6 +200,7 @@ static vb_i64 u_FindWindowExA(vb_i32 argc, vb_dllarg *a)
 static QString window_text(QWidget *w)
 {
     if (!w) return QString();
+    { QString t; if (sys_gettext(hwnd_of(w), &t)) return t; }
     if (dynamic_cast<FormWidget *>(w)) return w->windowTitle();
     if (auto *e = qobject_cast<QLineEdit *>(w)) return e->text();
     if (auto *e = qobject_cast<QPlainTextEdit *>(w)) return e->toPlainText();
@@ -170,6 +223,7 @@ static vb_i64 u_GetWindowTextLengthA(vb_i32 argc, vb_dllarg *a)
 static vb_i64 u_SetWindowTextA(vb_i32 argc, vb_dllarg *a)
 {
     if (argc < 2) return 0;
+    if (sys_settext_h((vb_i32)A(&a[0]), astr(&a[1]))) return 1;
     vbobj o = obj_of_hwnd((vb_i32)A(&a[0]));
     if (!o) return 0;
     QWidget *w = widget_of_hwnd((vb_i32)A(&a[0]));
@@ -221,7 +275,7 @@ static vb_i64 u_MoveWindow(vb_i32 argc, vb_dllarg *a)
         cx = std::min(cx, mx.width()); cy = std::min(cy, mx.height());
         w->move(x, y);
         w->resize(std::max(1, cx - (fg.width() - g.width())), std::max(1, cy - (fg.height() - g.height())));
-    } else w->setGeometry(x, y, cx, cy);
+    } else w->setGeometry(x, y, cx, sys_clamp_cy(w, cy));
     return 1;
 }
 static vb_i64 u_BringWindowToTop(vb_i32 argc, vb_dllarg *a)
@@ -233,6 +287,7 @@ static vb_i64 u_BringWindowToTop(vb_i32 argc, vb_dllarg *a)
 }
 static vb_i64 u_GetParent(vb_i32 argc, vb_dllarg *a)
 {
+    if (ApiWnd *aw = argc ? apiwnd((vb_i32)A(&a[0])) : nullptr) return wnd_parent(aw);
     QWidget *w = argc ? widget_of_hwnd((vb_i32)A(&a[0])) : nullptr;
     if (!w || w->isWindow()) return 0;
     for (QWidget *p = w->parentWidget(); p; p = p->parentWidget()) {
@@ -255,11 +310,21 @@ static vb_i64 u_SetParent(vb_i32 argc, vb_dllarg *a)
         w->setParent(host);
         w->move(at);
         if (vis) w->show();
+    } else if (!A(&a[1]) && !w->isWindow() && (apiwnd((vb_i32)A(&a[0])) || sys_is((vb_i32)A(&a[0])))) {
+        /* SetParent h, 0: a window of the desktop, where its place is of the screen (fafalone's ucPrinterComboEx: its
+           drop-down list, a ListView, shown under the combo box with SetWindowPos) */
+        bool vis = !w->isHidden();
+        QPoint at = w->mapToGlobal(QPoint(0, 0));
+        w->setParent(nullptr, Qt::Tool | Qt::FramelessWindowHint);
+        w->move(at);
+        if (vis) w->show();
     }
     return old ? old : 1;
 }
 static vb_i64 u_DestroyWindow(vb_i32 argc, vb_dllarg *a)
 {
+    if (ApiWnd *aw = argc ? apiwnd((vb_i32)A(&a[0])) : nullptr) { wnd_destroy(aw); return 1; }
+    if (argc && sys_destroy((vb_i32)A(&a[0]))) return 1;
     QWidget *w = argc ? widget_of_hwnd((vb_i32)A(&a[0])) : nullptr;
     if (!w) return 0;
     if (w->isWindow()) w->close(); else w->hide();
@@ -288,7 +353,9 @@ static vb_i64 u_GetClassNameA(vb_i32 argc, vb_dllarg *a)
     QWidget *w = widget_of_hwnd((vb_i32)A(&a[0]));
     if (!w) return 0;
     QString n = "ThunderRT6FormDC";
-    if (!dynamic_cast<FormWidget *>(w)) {
+    if (sys_classname((vb_i32)A(&a[0]), &n)) return put_astr(&a[1], A(&a[2]), n);
+    if (ApiWnd *aw = apiwnd((vb_i32)A(&a[0]))) n = wnd_class(aw);
+    else if (!dynamic_cast<FormWidget *>(w)) {
         Ctl *c = ctl_of_widget(w);
         n = c ? "ThunderRT6" + QString::fromStdString(c->type) : "Static";
         if (c && c->kind == K_TEXT) n = "ThunderRT6TextBox";
@@ -309,6 +376,7 @@ static vb_i64 u_WindowFromPoint(vb_i32 argc, vb_dllarg *a)
 static vb_i64 u_GetFocus(vb_i32, vb_dllarg *)
 {
     for (QWidget *w = QApplication::focusWidget(); w; w = w->parentWidget()) {
+        if (w->property("lbsyswnd").toBool()) return hwnd_of(w);   /* (a window of CreateWindowEx: winapi_ctl.inc) */
         Ctl *c = ctl_of_widget(w);
         if (c && c->w == w) return hwnd_of(w);
         if (dynamic_cast<FormWidget *>(w)) return hwnd_of(w);
@@ -326,8 +394,26 @@ static vb_i32 capture_hwnd;
 static vb_i64 u_SetCapture(vb_i32 argc, vb_dllarg *a) { vb_i32 old = capture_hwnd; capture_hwnd = argc ? (vb_i32)A(&a[0]) : 0; return old; }
 static vb_i64 u_GetCapture(vb_i32, vb_dllarg *) { return capture_hwnd; }
 static vb_i64 u_ReleaseCapture(vb_i32, vb_dllarg *) { capture_hwnd = 0; return 1; }
-static vb_i64 u_InvalidateRect(vb_i32 argc, vb_dllarg *a) { QWidget *w = argc ? widget_of_hwnd((vb_i32)A(&a[0])) : nullptr; if (w) w->update(); return 1; }
-static vb_i64 u_UpdateWindow(vb_i32 argc, vb_dllarg *a) { QWidget *w = argc ? widget_of_hwnd((vb_i32)A(&a[0])) : nullptr; if (w) w->repaint(); return 1; }
+static vb_i64 u_InvalidateRect(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc && wnd_invalidate((vb_i32)A(&a[0]), argc > 2 ? A(&a[2]) != 0 : true)) return 1;
+    QWidget *w = argc ? widget_of_hwnd((vb_i32)A(&a[0])) : nullptr; if (w) w->update(); return 1;
+}
+static vb_i64 u_RedrawWindow(vb_i32 argc, vb_dllarg *a)   /* (hWnd, lprcUpdate, hrgnUpdate, flags) */
+{
+    vb_i32 h = argc ? (vb_i32)A(&a[0]) : 0, fl = argc > 3 ? (vb_i32)A(&a[3]) : 0;
+    if (apiwnd(h)) {
+        if (fl & 1) wnd_invalidate(h, (fl & 4) != 0);          /* RDW_INVALIDATE, RDW_ERASE */
+        if (fl & 0x100) wnd_update(h);                         /* RDW_UPDATENOW */
+        return 1;
+    }
+    return u_InvalidateRect(argc ? 1 : 0, a);
+}
+static vb_i64 u_UpdateWindow(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc && wnd_update((vb_i32)A(&a[0]))) return 1;
+    QWidget *w = argc ? widget_of_hwnd((vb_i32)A(&a[0])) : nullptr; if (w) w->repaint(); return 1;
+}
 static QPointer<QWidget> locked_window;
 static vb_i64 u_LockWindowUpdate(vb_i32 argc, vb_dllarg *a)
 {
@@ -344,6 +430,7 @@ static vb_i64 u_EnumWindows(vb_i32 argc, vb_dllarg *a)
     if (!vb_callback_fn(proc)) return 0;
     std::vector<vb_i32> hs;
     for (vbobj f : loaded_forms) if (fstate(f)->w) hs.push_back(hwnd_of(fstate(f)->w));
+    wnd_tops(hs);
     for (vb_i32 h : hs) {
         vb_i32 args[2] = { h, lp };
         if (!vb_callback(proc, 2, args) || vb_errpend) break;
@@ -374,7 +461,7 @@ static vb_i32 default_wlong(QWidget *w, int idx)
     switch (idx) {
     case -16: return top ? (vb_i32)0x16CF0000 : (vb_i32)0x56010000;     /* GWL_STYLE */
     case -20: return top ? 0x00040100 : 0;                               /* GWL_EXSTYLE */
-    case -4: return (vb_i32)(0x7FFD0000 | (hwnd_of(w) & 0xFFFF));          /* GWL_WNDPROC: a number of its own */
+    case -4: return (vb_i32)orig_token(hwnd_of(w));   /* GWL_WNDPROC: a number of its own (Windows: a real procedure) */
     case -6: return 0x00400000;                                          /* GWL_HINSTANCE */
     case -8: case -12: return 0;
     }
@@ -385,6 +472,9 @@ static vb_i64 u_GetWindowLongA(vb_i32 argc, vb_dllarg *a)
     if (argc < 2) return 0;
     vb_i32 h = (vb_i32)A(&a[0]);
     int idx = (int)A(&a[1]);
+    vb_i64 r;
+    if (wnd_getlong(h, idx, &r)) return r;
+    if (sys_getlong(h, idx, &r)) return r;
     QWidget *w = widget_of_hwnd(h);
     if (!w) return 0;
     auto it = wlongs[h].find(idx);
@@ -395,10 +485,13 @@ static vb_i64 u_SetWindowLongA(vb_i32 argc, vb_dllarg *a)
     if (argc < 3) return 0;
     vb_i32 h = (vb_i32)A(&a[0]), v = (vb_i32)A(&a[2]);
     int idx = (int)A(&a[1]);
+    { vb_i64 r; if (wnd_setlong(h, idx, v, &r)) return r; }
+    { vb_i64 r; if (sys_setlong(h, idx, v, &r)) return r; }
     QWidget *w = widget_of_hwnd(h);
     if (!w) return 0;
     vb_i32 old = (vb_i32)u_GetWindowLongA(2, a);
     wlongs[h][idx] = v;
+    if (idx == -4) sub_wndproc_set(h, v);       /* GWL_WNDPROC: the messages to the program's procedure */
     QWidget *t = w->window();
     if (idx == -16 && w->isWindow()) {
         bool caption = (v & 0x00C00000) != 0, was = (old & 0x00C00000) != 0;
@@ -520,6 +613,7 @@ static vb_i64 send_message(vb_i32 h, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
 {
     QWidget *w = widget_of_hwnd(h);
     if (!w) return 0;
+    { vb_i64 r; if (sys_send(h, msg, wp, lpa, &r)) return r; }
     auto lp_int = [&]() -> vb_i64 { return lpa ? A(lpa) : 0; };
     auto lp_text = [&]() -> QString { return lpa ? astr(lpa) : QString(); };
     QWidget *top = w->window();
@@ -744,14 +838,21 @@ static vb_i64 send_message(vb_i32 h, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
 static vb_i64 u_SendMessageA(vb_i32 argc, vb_dllarg *a)
 {
     if (argc < 2) return 0;
+    { vb_i64 r; if (wnd_sendmsg(argc, a, &r)) return r; }
+    { vb_i64 r; if (sub_send((vb_i32)A(&a[0]), (vb_u32)A(&a[1]), argc > 2 ? A(&a[2]) : 0, argc > 3 ? &a[3] : nullptr, &r)) return r; }
     return send_message((vb_i32)A(&a[0]), (vb_u32)A(&a[1]), argc > 2 ? A(&a[2]) : 0, argc > 3 ? &a[3] : nullptr);
 }
 static vb_i64 u_PostMessageA(vb_i32 argc, vb_dllarg *a)
 {
     if (argc < 2) return 0;
+    { vb_i64 r; if (wnd_postmsg(argc, a, &r)) return r; }
     vb_i32 h = (vb_i32)A(&a[0]); vb_u32 msg = (vb_u32)A(&a[1]);
     vb_i64 wp = argc > 2 ? A(&a[2]) : 0, lp = argc > 3 ? A(&a[3]) : 0;
-    QTimer::singleShot(0, [h, msg, wp, lp]() { vb_dllarg l = { VBD_INT, lp, 0, 0, 0 }; send_message(h, msg, wp, &l); });
+    QTimer::singleShot(0, [h, msg, wp, lp]() {
+        vb_dllarg l = { VBD_INT, lp, 0, 0, 0 };
+        vb_i64 r;
+        if (!sub_send(h, msg, wp, &l, &r)) send_message(h, msg, wp, &l);
+    });
     return 1;
 }
 
@@ -941,12 +1042,15 @@ static vb_i64 s_SHBrowseForFolderA(vb_i32 argc, vb_dllarg *a)
  * Pens, brushes, bitmaps, fonts and regions are handles of the runtime. A memory DC (CreateCompatibleDC)
  * draws on the bitmap selected into it; BitBlt between it and a form or PictureBox works as on Windows. */
 struct GdiObj {
-    int type = 0;                               /* 1 pen, 2 brush, 3 bitmap, 4 region, 5 font */
+    int type = 0;                               /* 1 pen, 2 brush, 3 bitmap, 4 region, 5 font, 6 icon (winapi_ext.inc) */
     QColor color; int style = 0, width = 1;
     Gfx *bmp = nullptr;                         /* a bitmap */
     QRegion rgn;
     QFont font;
     QImage pattern;                             /* a brush of CreatePatternBrush */
+    QImage icon;                                /* an icon: its picture with transparency (ARGB32) */
+    QPoint hot;                                 /* its hot spot (a cursor) */
+    bool cursor = false;
 };
 struct DcState {
     vb_i32 pen = 0, brush = 0, bitmap = 0, font = 0;
@@ -968,12 +1072,15 @@ static Gfx *new_bitmap(int w, int h)
     g->scalemode = 3; gfx_rescale(g);
     return g;
 }
+static void dib_in(Gfx *g);                     /* a DIB section: the picture from its bits (winapi_ext.inc) */
+static void dib_forget(Gfx *g);
 static Gfx *memdc_gfx(vb_i32 h)
 {
     auto it = dcs.find(h);
     if (it == dcs.end() || !it->second.memory) return nullptr;
     GdiObj *b = gdi_of(it->second.bitmap);
-    return b && b->bmp ? b->bmp : it->second.own;
+    if (b && b->bmp) { dib_in(b->bmp); return b->bmp; }
+    return it->second.own;
 }
 static DcState &dc_state(vb_i32 h) { return dcs[h]; }
 /* a Picture's Handle (StdPicture) as a bitmap */
@@ -1088,6 +1195,7 @@ static vb_i64 g_DeleteObject(vb_i32 argc, vb_dllarg *a)
 {
     auto it = argc ? gdi.find((vb_i32)A(&a[0])) : gdi.end();
     if (it == gdi.end()) return 0;
+    if (it->second.bmp) dib_forget(it->second.bmp);
     delete it->second.bmp;
     gdi.erase(it);
     return 1;
@@ -1454,6 +1562,7 @@ static Gfx *bitmap_gfx(vb_i32 h)
 {
     GdiObj *o = gdi_of(h);
     if (!o && pic_handles.count(h)) o = gdi_of(bitmap_of_pic(h));
+    if (o && o->type == 3 && o->bmp) dib_in(o->bmp);
     return o && o->type == 3 ? o->bmp : nullptr;
 }
 static void dib_copy(QImage &img, unsigned char *bits, const unsigned char *bi, int start, int lines, bool to_bits)
@@ -1657,7 +1766,6 @@ static vb_i64 u_GetWindowThreadProcessId(vb_i32 argc, vb_dllarg *a)
     return 1;
 }
 static vb_i64 u_MapVirtualKeyA(vb_i32 argc, vb_dllarg *a) { return argc ? A(&a[0]) & 0xFF : 0; }
-static vb_i64 u_PeekMessageA(vb_i32, vb_dllarg *) { if (app) QCoreApplication::processEvents(); return 0; }
 static vb_i64 u_GetMonitorInfoA(vb_i32 argc, vb_dllarg *a)
 {
     vb_i32 *mi = argc > 1 ? (vb_i32 *)vb_dllarg_ptr(&a[1], 40) : nullptr;
@@ -1990,6 +2098,11 @@ static vb_i64 w_timeKillEvent(vb_i32 argc, vb_dllarg *a)
     return 0;
 }
 
+#include "winapi_wnd.inc"
+#include "winapi_ext.inc"
+#include "winapi_ctl.inc"
+#include "apimenu.inc"
+
 static const ApiName gui_user32[] = {
     { "GetWindowPlacement", u_GetWindowPlacement }, { "SetWindowPlacement", u_SetWindowPlacement },
     { "SetPropA", u_SetPropA }, { "GetPropA", u_GetPropA }, { "RemovePropA", u_RemovePropA },
@@ -2011,7 +2124,7 @@ static const ApiName gui_user32[] = {
     { "WindowFromPoint", u_WindowFromPoint }, { "ChildWindowFromPoint", u_WindowFromPoint },
     { "GetFocus", u_GetFocus }, { "SetFocus", u_SetFocus }, { "SetCapture", u_SetCapture }, { "GetCapture", u_GetCapture },
     { "ReleaseCapture", u_ReleaseCapture }, { "InvalidateRect", u_InvalidateRect }, { "UpdateWindow", u_UpdateWindow },
-    { "RedrawWindow", u_InvalidateRect }, { "LockWindowUpdate", u_LockWindowUpdate },
+    { "RedrawWindow", u_RedrawWindow }, { "LockWindowUpdate", u_LockWindowUpdate },
     { "EnumWindows", u_EnumWindows }, { "EnumChildWindows", u_EnumChildWindows },
     { "GetWindowLongA", u_GetWindowLongA }, { "SetWindowLongA", u_SetWindowLongA },
     { "SetLayeredWindowAttributes", u_SetLayeredWindowAttributes },
@@ -2038,7 +2151,18 @@ static const ApiName gui_user32[] = {
     { "DestroyIcon", gui_ret1 }, { "DrawIconEx", gui_ret1 }, { "DrawIcon", gui_ret1 }, { "SetKeyboardState", gui_ret1 },
     { "GetQueueStatus", gui_ret0 }, { "PaintDesktop", gui_ret1 }, { "BlockInput", gui_ret1 }, { "SetDoubleClickTime", gui_ret1 },
     { "GetClipCursor", gui_ret1 }, { "DrawFocusRect", gui_ret1 }, { "InvertRect", gui_ret1 }, { "DrawStateA", gui_ret1 },
-    { "CreateWindowExA", gui_ret0 }, { "AnimateWindow", u_ShowWindow }, { "UpdateLayeredWindow", gui_ret1 },
+    { "CreateWindowExA", u_CreateWindowExA }, { "CreateWindowEx", u_CreateWindowExA }, { "CreateWindowExW", u_CreateWindowExW },
+    { "AnimateWindow", u_ShowWindow }, { "UpdateLayeredWindow", gui_ret1 },
+    { "RegisterClassExA", u_RegisterClassExA }, { "RegisterClassA", u_RegisterClassA },
+    { "RegisterClassEx", u_RegisterClassExA }, { "RegisterClass", u_RegisterClassA },
+    { "UnregisterClassA", u_UnregisterClassA }, { "UnregisterClass", u_UnregisterClassA },
+    { "GetClassInfoExA", u_GetClassInfoExA }, { "DefWindowProcA", u_DefWindowProcA }, { "DefWindowProc", u_DefWindowProcA },
+    { "CallWindowProcA", u_CallWindowProcA }, { "CallWindowProc", u_CallWindowProcA },
+    { "GetMessageA", u_GetMessageA }, { "GetMessage", u_GetMessageA }, { "PeekMessage", u_PeekMessageA },
+    { "TranslateMessage", u_TranslateMessage }, { "DispatchMessageA", u_DispatchMessageA },
+    { "DispatchMessage", u_DispatchMessageA }, { "PostQuitMessage", u_PostQuitMessage },
+    { "PostThreadMessageA", u_PostThreadMessageA }, { "BeginPaint", u_BeginPaint }, { "EndPaint", u_EndPaint },
+    { "EnumThreadWindows", u_EnumThreadWindows }, { "GetCurrentThreadId", gui_ret1 },
 };
 static const ApiName gui_gdi32[] = {
     { "GetBitmapBits", g_GetBitmapBits }, { "SetBitmapBits", g_SetBitmapBits }, { "PlgBlt", g_PlgBlt },
@@ -2098,6 +2222,105 @@ static const ApiName gui_other[] = {
     { "TransparentBlt", m_TransparentBlt }, { "AlphaBlend", m_AlphaBlend }, { "OleTranslateColor", o_OleTranslateColor },
     { "GradientFill", m_GradientFill }, { "timeSetEvent", w_timeSetEvent }, { "timeKillEvent", w_timeKillEvent },
 };
+#ifndef _WIN32
+static const ApiName gui_ext[] = {          /* winapi_ext.inc (Phase 20.17): before the tables above */
+    /* the menus of user32 (apimenu.inc, 20.20.2) */
+    { "CreatePopupMenu", u_CreatePopupMenu }, { "CreateMenu", u_CreateMenu }, { "DestroyMenu", u_DestroyMenu },
+    { "IsMenu", u_IsMenu }, { "AppendMenuA", u_AppendMenuA }, { "AppendMenu", u_AppendMenuA }, { "AppendMenuW", u_AppendMenuW },
+    { "InsertMenuA", u_InsertMenuA }, { "InsertMenu", u_InsertMenuA }, { "InsertMenuW", u_InsertMenuW },
+    { "ModifyMenuA", u_ModifyMenuA }, { "ModifyMenu", u_ModifyMenuA }, { "ModifyMenuW", u_ModifyMenuW },
+    { "InsertMenuItemA", u_InsertMenuItemA }, { "InsertMenuItem", u_InsertMenuItemA }, { "InsertMenuItemW", u_InsertMenuItemW },
+    { "SetMenuItemInfoA", u_SetMenuItemInfoA }, { "SetMenuItemInfo", u_SetMenuItemInfoA }, { "SetMenuItemInfoW", u_SetMenuItemInfoW },
+    { "GetMenuItemInfoA", u_GetMenuItemInfoA }, { "GetMenuItemInfo", u_GetMenuItemInfoA }, { "GetMenuItemInfoW", u_GetMenuItemInfoW },
+    { "RemoveMenu", u_RemoveMenu }, { "DeleteMenu", u_DeleteMenu }, { "CheckMenuItem", u_CheckMenuItem },
+    { "CheckMenuRadioItem", u_CheckMenuRadioItem }, { "EnableMenuItem", u_EnableMenuItem },
+    { "SetMenuDefaultItem", u_SetMenuDefaultItem }, { "GetMenuDefaultItem", u_GetMenuDefaultItem },
+    { "GetMenuItemCount", u_GetMenuItemCount2 }, { "GetMenuItemID", u_GetMenuItemID2 }, { "GetSubMenu", u_GetSubMenu2 },
+    { "GetMenuState", u_GetMenuState }, { "GetMenuStringA", u_GetMenuStringA }, { "GetMenuString", u_GetMenuStringA },
+    { "GetMenuStringW", u_GetMenuStringW }, { "TrackPopupMenu", u_TrackPopupMenu2 }, { "TrackPopupMenuEx", u_TrackPopupMenuEx },
+    { "CreateDIBSection", g_CreateDIBSection }, { "SetDIBColorTable", g_SetDIBColorTable },
+    { "GetDIBColorTable", g_GetDIBColorTable }, { "GetObjectA", g_GetObjectA2 }, { "GetObject", g_GetObjectA2 },
+    { "GetObjectW", g_GetObjectW }, { "GetObjectType", g_GetObjectType }, { "CreateFontIndirectW", g_CreateFontIndirectW },
+    { "CreateIconIndirect", u_CreateIconIndirect }, { "GetIconInfo", u_GetIconInfo }, { "CopyIcon", u_CopyIcon },
+    { "CreateIconFromResourceEx", u_CreateIconFromResourceEx }, { "CreateIconFromResource", u_CreateIconFromResourceEx },
+    { "DestroyIcon", u_DestroyIcon }, { "DestroyCursor", u_DestroyIcon }, { "DrawIconEx", u_DrawIconEx }, { "DrawIcon", u_DrawIcon },
+    { "SystemParametersInfoA", u_SystemParametersInfoA2 }, { "SystemParametersInfo", u_SystemParametersInfoA2 },
+    { "SystemParametersInfoW", u_SystemParametersInfoW }, { "GetMonitorInfoA", u_GetMonitorInfoA2 },
+    { "GetMonitorInfo", u_GetMonitorInfoA2 }, { "GetMonitorInfoW", u_GetMonitorInfoW },
+    { "RegisterClassExW", u_RegisterClassExW }, { "RegisterClassW", u_RegisterClassW }, { "SendMessageW", u_SendMessageW },
+    { "SendMessageTimeoutW", u_SendMessageW }, { "TrackMouseEvent", u_TrackMouseEvent }, { "_TrackMouseEvent", u_TrackMouseEvent },
+    { "ImageList_Create", c_ImageList_Create }, { "ImageList_Destroy", c_ImageList_Destroy },
+    { "ImageList_Duplicate", c_ImageList_Duplicate }, { "ImageList_Add", c_ImageList_Add },
+    { "ImageList_AddMasked", c_ImageList_AddMasked }, { "ImageList_Replace", c_ImageList_Replace },
+    { "ImageList_ReplaceIcon", c_ImageList_ReplaceIcon }, { "ImageList_AddIcon", c_ImageList_AddIcon },
+    { "ImageList_Remove", c_ImageList_Remove }, { "ImageList_RemoveAll", c_ImageList_RemoveAll },
+    { "ImageList_GetImageCount", c_ImageList_GetImageCount }, { "ImageList_SetImageCount", c_ImageList_SetImageCount },
+    { "ImageList_GetIconSize", c_ImageList_GetIconSize }, { "ImageList_SetIconSize", c_ImageList_SetIconSize },
+    { "ImageList_SetBkColor", c_ImageList_SetBkColor }, { "ImageList_GetBkColor", c_ImageList_GetBkColor },
+    { "ImageList_SetOverlayImage", c_ImageList_SetOverlayImage }, { "ImageList_Draw", c_ImageList_Draw },
+    { "ImageList_DrawEx", c_ImageList_DrawEx }, { "ImageList_DrawIndirect", c_ImageList_DrawIndirect },
+    { "ImageList_GetIcon", c_ImageList_GetIcon }, { "ImageList_ExtractIcon", c_ImageList_GetIcon },
+    { "ImageList_Copy", c_ImageList_Copy }, { "ImageList_GetImageInfo", c_ImageList_GetImageInfo },
+    { "ImageList_LoadImageA", c_ImageList_LoadImageA }, { "ImageList_LoadImage", c_ImageList_LoadImageA },
+    { "ImageList_LoadImageW", c_ImageList_LoadImageW }, { "ImageList_BeginDrag", c_iml_one },
+    { "ImageList_EndDrag", c_iml_one }, { "ImageList_DragEnter", c_iml_one }, { "ImageList_DragLeave", c_iml_one },
+    { "ImageList_DragMove", c_iml_one }, { "ImageList_DragShowNolock", c_iml_one },
+    { "SetWindowSubclass", c_SetWindowSubclass }, { "#410", c_SetWindowSubclass },
+    { "GetWindowSubclass", c_GetWindowSubclass }, { "#411", c_GetWindowSubclass },
+    { "RemoveWindowSubclass", c_RemoveWindowSubclass }, { "#412", c_RemoveWindowSubclass },
+    { "DefSubclassProc", c_DefSubclassProc }, { "#413", c_DefSubclassProc },
+    { "GetComboBoxInfo", u_GetComboBoxInfo },
+    { "GetDlgItem", u_GetDlgItem }, { "GetDlgCtrlID", u_GetDlgCtrlID }, { "SendDlgItemMessageA", u_SendDlgItemMessageA },
+    { "SendDlgItemMessage", u_SendDlgItemMessageA }, { "InitCommonControls", u_InitCommonControls },
+    { "InitCommonControlsEx", u_InitCommonControls }, { "TaskDialogIndirect", c_TaskDialogIndirect }, { "IsWindowUnicode", u_IsWindowUnicode }, { "RegisterDeviceNotificationW", u_RegisterDeviceNotification }, { "RegisterDeviceNotificationA", u_RegisterDeviceNotification }, { "RegisterDeviceNotification", u_RegisterDeviceNotification }, { "UnregisterDeviceNotification", u_InitCommonControls }, { "TaskDialog", c_TaskDialog },
+    { "SHGetFileInfoA", s_SHGetFileInfoA }, { "SHGetFileInfo", s_SHGetFileInfoA }, { "SHGetFileInfoW", s_SHGetFileInfoW },
+    { "SHCreateItemFromParsingName", s_SHCreateItemFromParsingName }, { "SHCreateItemFromIDList", s_SHCreateItemFromIDList },
+    { "SHGetKnownFolderItem", s_SHGetKnownFolderItem }, { "SHGetKnownFolderIDList", s_SHGetKnownFolderIDList },
+    { "SHGetKnownFolderPath", s_SHGetKnownFolderPath }, { "ILCreateFromPathW", s_ILCreateFromPathW }, { "ILCreateFromPath", s_ILCreateFromPathW },
+    { "PSGetPropertySystem", ps_GetPropertySystem }, { "PSGetPropertyDescription", ps_GetPropertyDescription },
+    { "PSGetPropertyDescriptionByName", ps_GetPropertyDescriptionByName },
+    { "PSGetPropertyDescriptionListFromString", ps_GetPropertyDescriptionListFromString },
+    { "PSGetPropertyKeyFromName", ps_GetPropertyKeyFromName }, { "PSGetNameFromPropertyKey", ps_GetNameFromPropertyKey },
+    { "PSFormatPropertyValue", ps_FormatPropertyValue },
+    { "SHGetIDListFromObject", s_SHGetIDListFromObject }, { "ExtractIconExW", s_ExtractIconExW }, { "ExtractIconExA", s_ExtractIconExW },
+    { "InsertMenuItemW", gui_ret1 },
+    { "SetWindowsHookExW", u_SetWindowsHookEx }, { "SetWindowsHookExA", u_SetWindowsHookEx }, { "SetWindowsHookEx", u_SetWindowsHookEx },
+    { "UnhookWindowsHookEx", u_UnhookWindowsHookEx }, { "CallNextHookEx", u_CallNextHookEx },
+    { "SHGetImageList", s_SHGetImageList }, { "#727", s_SHGetImageList },
+    { "ImageList_CoCreateInstance", c_ImageList_CoCreateInstance }, { "HIMAGELIST_QueryInterface", c_HIMAGELIST_QueryInterface },
+    { "GdiplusStartup", gp_Startup }, { "GdiplusShutdown", gp_ok }, { "GdipLoadImageFromFile", gp_LoadImageFromFile },
+    { "GdipLoadImageFromFileICM", gp_LoadImageFromFile }, { "GdipCreateBitmapFromFile", gp_CreateBitmapFromFile },
+    { "GdipCreateBitmapFromFileICM", gp_CreateBitmapFromFile }, { "GdipCreateBitmapFromHBITMAP", gp_CreateBitmapFromHBITMAP },
+    { "GdipCreateBitmapFromHICON", gp_CreateBitmapFromHICON }, { "GdipCreateBitmapFromScan0", gp_CreateBitmapFromScan0 },
+    { "GdipCloneImage", gp_CloneImage }, { "GdipDisposeImage", gp_DisposeImage }, { "GdipGetImageWidth", gp_GetImageWidth },
+    { "GdipGetImageHeight", gp_GetImageHeight }, { "GdipGetImageDimension", gp_GetImageDimension },
+    { "GdipGetImagePixelFormat", gp_GetImagePixelFormat }, { "GdipGetImageType", gp_GetImageType },
+    { "GdipBitmapGetPixel", gp_BitmapGetPixel }, { "GdipBitmapSetPixel", gp_BitmapSetPixel },
+    { "GdipBitmapLockBits", gp_BitmapLockBits }, { "GdipBitmapUnlockBits", gp_BitmapUnlockBits },
+    { "GdipCreateHBITMAPFromBitmap", gp_CreateHBITMAPFromBitmap }, { "GdipCreateHICONFromBitmap", gp_CreateHICONFromBitmap },
+    { "GdipGetImageEncodersSize", gp_GetImageEncodersSize }, { "GdipGetImageEncoders", gp_GetImageEncoders },
+    { "GdipGetImageDecodersSize", gp_GetImageEncodersSize }, { "GdipGetImageDecoders", gp_GetImageEncoders },
+    { "GdipSaveImageToFile", gp_SaveImageToFile }, { "GdipCreateFromHDC", gp_CreateFromHDC },
+    { "GdipCreateFromHWND", gp_CreateFromHWND }, { "GdipGetImageGraphicsContext", gp_GetImageGraphicsContext },
+    { "GdipDeleteGraphics", gp_DeleteGraphics }, { "GdipGraphicsClear", gp_GraphicsClear },
+    { "GdipSetSmoothingMode", gp_SetSmoothingMode }, { "GdipSetInterpolationMode", gp_SetInterpolationMode },
+    { "GdipSetPixelOffsetMode", gp_set_any }, { "GdipSetCompositingQuality", gp_set_any }, { "GdipSetCompositingMode", gp_set_any },
+    { "GdipSetTextRenderingHint", gp_set_any }, { "GdipSetPageUnit", gp_set_any },
+    { "GdipDrawImage", gp_DrawImage }, { "GdipDrawImageI", gp_DrawImage }, { "GdipDrawImageRect", gp_DrawImageRect },
+    { "GdipDrawImageRectI", gp_DrawImageRect }, { "GdipDrawImageRectRect", gp_DrawImageRectRect },
+    { "GdipDrawImageRectRectI", gp_DrawImageRectRect }, { "GdipCreatePen1", gp_CreatePen1 }, { "GdipDeletePen", gp_DeleteObj },
+    { "GdipSetPenColor", gp_SetPenColor }, { "GdipSetPenWidth", gp_SetPenWidth }, { "GdipCreateSolidFill", gp_CreateSolidFill },
+    { "GdipDeleteBrush", gp_DeleteObj }, { "GdipSetSolidFillColor", gp_SetSolidFillColor },
+    { "GdipDrawLine", gp_DrawLine }, { "GdipDrawLineI", gp_DrawLine }, { "GdipDrawRectangle", gp_DrawRectangle },
+    { "GdipDrawRectangleI", gp_DrawRectangle }, { "GdipFillRectangle", gp_FillRectangle }, { "GdipFillRectangleI", gp_FillRectangle },
+    { "GdipDrawEllipse", gp_DrawEllipse }, { "GdipDrawEllipseI", gp_DrawEllipse }, { "GdipFillEllipse", gp_FillEllipse },
+    { "GdipFillEllipseI", gp_FillEllipse }, { "GdipDrawPolygon", gp_DrawPolygon }, { "GdipDrawPolygonI", gp_DrawPolygonI },
+    { "GdipFillPolygon", gp_FillPolygon }, { "GdipFillPolygonI", gp_FillPolygonI },
+    { "GdipTranslateWorldTransform", gp_TranslateWorldTransform }, { "GdipScaleWorldTransform", gp_ScaleWorldTransform },
+    { "GdipRotateWorldTransform", gp_RotateWorldTransform }, { "GdipResetWorldTransform", gp_ResetWorldTransform },
+    { "GdipImageRotateFlip", gp_ImageRotateFlip }, { "GdipGetImageThumbnail", gp_GetImageThumbnail },
+};
+#endif
 static vb_apiext gui_api(const char *lib, const char *name)
 {
 #ifdef _WIN32
@@ -2109,8 +2332,43 @@ static vb_apiext gui_api(const char *lib, const char *name)
         "SetCursor", "DestroyCursor", "DestroyIcon", "BlockInput", "SetDoubleClickTime", "GetClipCursor",
         "GetQueueStatus", "GetDeviceGammaRamp", "SetDeviceGammaRamp", "PaintDesktop", "timeSetEvent", "timeKillEvent",
         "GetInputState", "ChangeDisplaySettingsA", "ChangeDisplaySettings", "CreateCaret", "ShowCaret", "HideCaret",
-        "DestroyCaret", "SetCaretPos", 0 };
+        "DestroyCaret", "SetCaretPos",
+        /* the window classes and the message loop: Windows' own (winapi_wnd.inc is the one of Linux) */
+        "RegisterClassExA", "RegisterClassA", "RegisterClassEx", "RegisterClass", "UnregisterClassA", "UnregisterClass",
+        "GetClassInfoExA", "CreateWindowExA", "CreateWindowEx", "DefWindowProcA", "DefWindowProc", "CallWindowProcA",
+        "CallWindowProc", "GetMessageA", "GetMessage", "TranslateMessage",
+        "DispatchMessageA", "DispatchMessage", "PostQuitMessage", "PostThreadMessageA", "BeginPaint", "EndPaint",
+        "EnumThreadWindows", "GetCurrentThreadId", 0 };
     for (int i = 0; real[i]; i++) if (!strcmp(real[i], name)) return nullptr;
+    /* the W ones of the program's windows (their numbers are the runtime's; dll.c gives a window of Windows itself to
+       user32): GetWindowLongW / SetWindowLongW of ssc_Subclass (bUnicode) went to a window of Windows of the same
+       number - "SetWindowLong failed, error #5" */
+    static const char *const wsame_w[] = { "GetWindowLongW", "SetWindowLongW", "GetClassLongW", "PostMessageW", 0 };
+    char anw[64];
+    for (int i = 0; wsame_w[i]; i++)
+        if (!strcmp(wsame_w[i], name)) { snprintf(anw, sizeof anw, "%.*sA", (int)strlen(name) - 1, name); name = anw; break; }
+    if (!strcmp(lib, "user32") && !strcmp(name, "SendMessageW")) { ensure_app(); return u_SendMessageW; }
+    if (!strcmp(lib, "user32") && !strcmp(name, "IsWindowUnicode")) { ensure_app(); return u_IsWindowUnicode; }
+#else
+    /* the W ones that take no string (fafalone's ucSimplePlayer: GetWindowLongW): the A ones here */
+    static const char *const wsame[] = { "GetWindowLongW", "SetWindowLongW", "GetClassLongW", "CallWindowProcW",
+        "DefWindowProcW", "GetMessageW", "PeekMessageW", "DispatchMessageW", "PostMessageW", "PostThreadMessageW", 0 };
+    char an[64];
+    for (int i = 0; wsame[i]; i++)
+        if (!strcmp(wsame[i], name)) { snprintf(an, sizeof an, "%.*sA", (int)strlen(name) - 1, name); name = an; break; }
+#endif
+#ifndef _WIN32
+    for (size_t i = 0; i < sizeof gui_ext / sizeof *gui_ext; i++)
+        if (!strcmp(gui_ext[i].n, name)) { ensure_app(); return gui_ext[i].f; }
+#else
+    /* SetWindowSubclass & co. of a form / control: the runtime's (the messages it makes of Qt's events, as GWL_WNDPROC);
+       of a window of Windows itself dll.c calls comctl32's (vb_hwnd_foreign) */
+    static const ApiName subcls[] = { { "SetWindowSubclass", c_SetWindowSubclass }, { "#410", c_SetWindowSubclass },
+        { "GetWindowSubclass", c_GetWindowSubclass }, { "#411", c_GetWindowSubclass },
+        { "RemoveWindowSubclass", c_RemoveWindowSubclass }, { "#412", c_RemoveWindowSubclass },
+        { "DefSubclassProc", c_DefSubclassProc }, { "#413", c_DefSubclassProc } };
+    if (!strcmp(lib, "comctl32"))
+        for (auto &e : subcls) if (!strcmp(e.n, name)) { ensure_app(); return e.f; }
 #endif
     const ApiName *t = nullptr; size_t n = 0;
     if (!strcmp(lib, "user32")) { t = gui_user32; n = sizeof gui_user32 / sizeof *gui_user32; }

@@ -1,0 +1,61 @@
+0,1 start: SpeechInput Enabled=True Installed=False Language=[] HotKey=[Scroll Lock] Engine=[] ListeningTip=True
+0,3   SRModeID=[Microsoft Speech Recognizer 8.0 for Windows (English - US)] SRStatus=0
+0,3 Show Merlin cause=4
+0,3 ActivateInput Merlin
+4,1 step state
+4,1 state: SpeechInput Enabled=True Installed=False Language=[] HotKey=[Scroll Lock] Engine=[] ListeningTip=True
+4,3   SRModeID=[Microsoft Speech Recognizer 8.0 for Windows (English - US)] SRStatus=0
+4,5 step listen 1
+5,4   Listen(True) -> True Boolean
+5,4 ListenStart Merlin
+7,7 Command Name=[Hello] Char=[Merlin] Conf=50 Voice=[say hello] Count=1 Alt1=[] Alt1Conf=0 Alt1Voice=[] Alt2=[] Alt2Conf=0 Alt2Voice=[]
+14,5 ListenComplete Merlin cause=2
+20,2 step listen 1
+20,9   Listen(True) -> True Boolean
+20,9 ListenStart Merlin
+23,7 Command Name=[Color] Char=[Merlin] Conf=100 Voice=[red color] Count=1 Alt1=[] Alt1Conf=0 Alt1Voice=[] Alt2=[] Alt2Conf=0 Alt2Voice=[]
+30,6 ListenComplete Merlin cause=2
+35,8 step listen 1
+36,3   Listen(True) -> True Boolean
+36,3 ListenStart Merlin
+38,9 Command Name=[Open] Char=[Merlin] Conf=100 Voice=[please open file] Count=1 Alt1=[] Alt1Conf=0 Alt1Voice=[] Alt2=[] Alt2Conf=0 Alt2Voice=[]
+41,7 step listen 0
+41,7   Listen(False) -> True Boolean
+41,7 ListenComplete Merlin cause=1
+43,0 step listen 1
+43,5   Listen(True) -> True Boolean
+43,5 ListenStart Merlin
+45,9 Command Name=[Open] Char=[Merlin] Conf=100 Voice=[open file] Count=1 Alt1=[] Alt1Conf=0 Alt1Voice=[] Alt2=[] Alt2Conf=0 Alt2Voice=[]
+52,7 ListenComplete Merlin cause=2
+58,1 step listen 1
+58,7   Listen(True) -> True Boolean
+58,7 ListenStart Merlin
+68,6 ListenComplete Merlin cause=2
+73,8 step listen 1
+74,2   Listen(True) -> True Boolean
+74,2 ListenStart Merlin
+84,6 ListenComplete Merlin cause=2
+90,2 step listen 1
+90,6   Listen(True) -> True Boolean
+90,6 ListenStart Merlin
+93,0 Command Name=[] Char=[] Conf=100 Voice=[Merlin] Count=1 Alt1=[] Alt1Conf=0 Alt1Voice=[] Alt2=[] Alt2Conf=0 Alt2Voice=[]
+99,7 ListenComplete Merlin cause=2
+104,4 ListenStart Merlin
+106,6 Command Name=[First] Char=[Merlin] Conf=100 Voice=[first command] Count=1 Alt1=[] Alt1Conf=0 Alt1Voice=[] Alt2=[] Alt2Conf=0 Alt2Voice=[]
+109,0 ListenComplete Merlin cause=4
+112,1 step genie
+112,1 ActiveClientChange Genie True
+112,1 Show Genie cause=4
+112,1 DeactivateInput Merlin
+112,1 ActivateInput Genie
+114,5 step state
+114,5 state: SpeechInput Enabled=True Installed=False Language=[] HotKey=[Scroll Lock] Engine=[] ListeningTip=True
+114,5   SRModeID=[Microsoft Speech Recognizer 8.0 for Windows (English - US)] SRStatus=2
+114,9 step listen 1
+114,9   Listen(True) -> False Boolean
+115,3 step glisten 1
+116,0   G.Listen(True) -> True Boolean
+116,0 ListenStart Genie
+126,0 ListenComplete Genie cause=2
+131,3 step quit
+131,3 quit

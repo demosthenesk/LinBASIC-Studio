@@ -21,9 +21,13 @@ tests/debugger/work/
 tests/vb6/work/
 tests/package/work/
 tests/com/work/
+tests/comsrv/work/
 tests/link/work/
 tests/dde/work/
+tests/agent/work/
 tests/compile/work/
+# every other suite's output too (dx, order, checks, ondemand, comsrv, agent ...)
+tests/**/work/
 # the database runtime: objects, the design-time tool, SQLite copies of .mdb files
 runtime/db/obj/
 runtime/db/obj-*/

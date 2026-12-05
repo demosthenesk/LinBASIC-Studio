@@ -1,0 +1,10 @@
+== start
+subclass True
+wndproc before True user+1 5 7 param 77 ret 0 hwnd True
+user1 -> 12
+wndproc before False user+2 3 4 param 77 ret 0 hwnd True
+user2 -> 100
+user3 -> 0
+lParamUser 77
+after unsubclass user1 -> 0
+== end

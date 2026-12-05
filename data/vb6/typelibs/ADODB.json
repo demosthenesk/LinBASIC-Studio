@@ -8136,6 +8136,7 @@
        ]
       }
      ],
+     "vtoffset": 12,
      "helpcontext": 1233780
     },
     {
@@ -8179,6 +8180,7 @@
        ]
       }
      ],
+     "vtoffset": 16,
      "helpcontext": 1233732
     },
     {
@@ -8214,6 +8216,7 @@
        ]
       }
      ],
+     "vtoffset": 20,
      "helpcontext": 1000001
     },
     {
@@ -8249,6 +8252,7 @@
        ]
       }
      ],
+     "vtoffset": 24,
      "helpcontext": 1000002
     },
     {
@@ -8328,6 +8332,7 @@
        ]
       }
      ],
+     "vtoffset": 28,
      "helpcontext": 1233751
     },
     {
@@ -8387,6 +8392,7 @@
        ]
       }
      ],
+     "vtoffset": 32,
      "helpcontext": 1233767
     },
     {
@@ -8450,6 +8456,7 @@
        ]
       }
      ],
+     "vtoffset": 36,
      "helpcontext": 1233749
     },
     {
@@ -8485,6 +8492,7 @@
        ]
       }
      ],
+     "vtoffset": 40,
      "helpcontext": 1233750
     },
     {
@@ -8512,6 +8520,7 @@
        ]
       }
      ],
+     "vtoffset": 44,
      "helpcontext": 1000003
     }
    ]
@@ -8573,6 +8582,7 @@
        ]
       }
      ],
+     "vtoffset": 12,
      "helpcontext": 1233783
     },
     {
@@ -8624,6 +8634,7 @@
        ]
       }
      ],
+     "vtoffset": 16,
      "helpcontext": 1000004
     },
     {
@@ -8667,6 +8678,7 @@
        ]
       }
      ],
+     "vtoffset": 20,
      "helpcontext": 1233784
     },
     {
@@ -8718,6 +8730,7 @@
        ]
       }
      ],
+     "vtoffset": 24,
      "helpcontext": 1000005
     },
     {
@@ -8753,6 +8766,7 @@
        ]
       }
      ],
+     "vtoffset": 28,
      "helpcontext": 1233785
     },
     {
@@ -8796,6 +8810,7 @@
        ]
       }
      ],
+     "vtoffset": 32,
      "helpcontext": 1000006
     },
     {
@@ -8831,6 +8846,7 @@
        ]
       }
      ],
+     "vtoffset": 36,
      "helpcontext": 1233782
     },
     {
@@ -8874,6 +8890,7 @@
        ]
       }
      ],
+     "vtoffset": 40,
      "helpcontext": 1000007
     },
     {
@@ -8910,6 +8927,7 @@
        ]
       }
      ],
+     "vtoffset": 44,
      "helpcontext": 1233786
     },
     {
@@ -8953,6 +8971,7 @@
        ]
       }
      ],
+     "vtoffset": 48,
      "helpcontext": 1234045
     },
     {
@@ -8988,6 +9007,7 @@
        ]
       }
      ],
+     "vtoffset": 52,
      "helpcontext": 1234046
     }
    ]
@@ -9915,7 +9935,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 12
     },
     {
      "name": "Session",
@@ -9933,7 +9954,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 16
     },
     {
      "name": "WrapDSOandSession",
@@ -9958,7 +9980,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 20
     }
    ]
   },
@@ -11187,7 +11210,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 28
     },
     {
      "name": "Row",
@@ -11204,7 +11228,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 32
     },
     {
      "name": "ParentRow",
@@ -11221,7 +11246,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 36
     }
    ]
   },
@@ -11258,7 +11284,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 28
     },
     {
      "name": "Stream",
@@ -11275,7 +11302,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 32
     }
    ]
   },
@@ -11311,7 +11339,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 12
     },
     {
      "name": "OLEDBCommand",
@@ -11328,7 +11357,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 16
     }
    ]
   },
@@ -11404,7 +11434,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 28
     },
     {
      "name": "Rowset",
@@ -11421,7 +11452,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 32
     },
     {
      "name": "Chapter",
@@ -11439,7 +11471,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 36
     },
     {
      "name": "Chapter",
@@ -11456,7 +11489,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 40
     },
     {
      "name": "RowPosition",
@@ -11474,7 +11508,8 @@
         "retval"
        ]
       }
-     ]
+     ],
+     "vtoffset": 44
     },
     {
      "name": "RowPosition",
@@ -11491,7 +11526,8 @@
         "in"
        ]
       }
-     ]
+     ],
+     "vtoffset": 48
     }
    ]
   },

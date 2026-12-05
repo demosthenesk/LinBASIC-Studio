@@ -1,0 +1,84 @@
+== start
+InitCommonControlsEx 1
+subclass 1
+BUTTON: True class Button id 101 dlgitem True
+text Check me
+check 1
+click
+  WM_COMMAND id 101 code 0
+check 0
+  WM_COMMAND id 102 code 1024
+  WM_COMMAND id 102 code 768
+EDIT: True class Edit id 102 dlgitem True
+settext
+  WM_COMMAND id 102 code 1024
+  WM_COMMAND id 102 code 768
+length 11
+gettext 11 hello world
+COMBOBOX: True class ComboBox id 103 dlgitem True
+add 012
+count 3
+setcursel 2
+getcursel 2
+lbtext 3 two len 5
+LISTBOX: True class ListBox id 104 dlgitem True
+add 01
+count 2
+setcursel 1
+getcursel 1
+gettext 5 alpha
+msctls_progress32: True class msctls_progress32 id 105 dlgitem True
+setrange32 6553600
+setpos 0
+setpos 50
+getpos 80
+msctls_trackbar32: True class msctls_trackbar32 id 106 dlgitem True
+getpos 7 max 10
+SysListView32: True class SysListView32 id 107 dlgitem True
+insertcolumn 0
+insertcolumn 1
+columnwidth 100 60
+  WM_NOTIFY id 107 code -102
+insertitem 0
+  WM_NOTIFY id 107 code -102
+insertitem 1
+  WM_NOTIFY id 107 code -102
+insertitem 2
+count 3
+text item1 20 30
+getitem 1 param 102
+select 1
+  WM_NOTIFY id 107 code -100 item 1 new 2 old 0 changed 8
+  WM_NOTIFY id 107 code -101 item 1 new 2 old 0 changed 8
+selected 1 next 1
+delete 0
+  WM_NOTIFY id 107 code -100 item 0 new 0 old 0 changed 8
+  WM_NOTIFY id 107 code -103
+count 2 text item1
+SysTreeView32: True class SysTreeView32 id 108 dlgitem True
+count 3 handles True
+root A/1
+child A1/2
+next Bee/3
+parent A/1
+next of last (none)
+  WM_NOTIFY id 108 code -405
+  WM_NOTIFY id 108 code -406
+expand 1
+state 32
+select A1
+  WM_NOTIFY id 108 code -401
+  WM_NOTIFY id 108 code -402
+caret A1/2
+SysDateTimePick32: True class SysDateTimePick32 id 109 dlgitem True
+setsystemtime 1
+getsystemtime 0 2026-12-2 10:20:30 dow 3
+msctls_statusbar32: True class msctls_statusbar32 id 110 dlgitem True
+text ready
+setparts 1
+getparts 2
+settext 1
+gettext 3 two
+destroy 1 iswindow 0 dlgitem 0
+unsubclass 1
+== end

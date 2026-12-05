@@ -1,0 +1,27 @@
+di 0
+kbd 0 1
+  413 GUID_SysKeyboard
+ptr 0 1
+  112 GUID_SysMouse
+sem 0 2
+  413 Keyboard
+  build 0
+    up how=20 obj=C804 g=6F1D2B61
+    fire how=20 obj=2104 g=6F1D2B61
+    turn how=0 obj=0 g=0
+    shoot how=0 obj=0 g=0
+    gfire how=0 obj=0 g=0
+  112 Mouse
+  build 0
+    up how=0 obj=0 g=0
+    fire how=0 obj=0 g=0
+    turn how=20 obj=1 g=6F1D2B60
+    shoot how=20 obj=304 g=6F1D2B60
+    gfire how=0 obj=0 g=0
+ds 0
+sb 5 5
+caps 0 4410 E8
+vol -600 pan 300 freq 11025 0
+fmt 22050 1 16 0
+dsc 0
+end

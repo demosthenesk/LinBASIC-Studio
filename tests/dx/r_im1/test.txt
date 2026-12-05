@@ -1,0 +1,2 @@
+# Phase 20.1: Direct3D 7 IM, TL triangles, lines, points, blending (VB-TESTS/DEV-20/rd20)
+dumptol 2 3
