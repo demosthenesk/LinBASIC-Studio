@@ -802,6 +802,7 @@ void vb_name(vbs from, vbs to);
 vbs vb_app_path(void);
 vbs vb_app_exename(void);
 vb_i32 vb_app_hinstance(void);                    /* App.hInstance */
+vb_i32 vb_app_threadid(void);                     /* App.ThreadID: GetCurrentThreadId */
 vbobj vb_err_obj(void);                       /* Err as an object */
 vbobj vb_global_obj(void);                    /* VB.Global as an object */
 vbobj vb_app_obj(void);                       /* App as an object */

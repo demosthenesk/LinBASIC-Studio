@@ -910,7 +910,7 @@ def lookup_member(obj, name):
     if obj == 'app':
         m = {'path': ("vb_app_path()", 'String'), 'previnstance': ("((vb_bool)0)", 'Boolean'),
              'taskvisible': ("((vb_bool)-1)", 'Boolean'), 'startmode': ("((vb_i16)0)", 'Integer'),
-             'threadid': ("((vb_i32)1)", 'Long'), 'hinstance': ("vb_app_hinstance()", 'Long'),
+             'threadid': ("vb_app_threadid()", 'Long'), 'hinstance': ("vb_app_hinstance()", 'Long'),
              'logmode': ("((vb_i32)0)", 'Long'), 'unattendedapp': ("((vb_bool)0)", 'Boolean'),
              # (False in a COM server whose host has no VB runtime: comserver.c, Phase 21)
              'nonmodalallowed': ("((vb_bool)(vb_nonmodal_allowed ? -1 : 0))", 'Boolean')}.get(name)

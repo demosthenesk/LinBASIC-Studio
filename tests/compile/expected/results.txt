@@ -625,3 +625,10 @@ form px 5,466667 6,4 80,6 20,53333
 form twips 82 96 1209 308
 rot 800A0062 0 800401E3 True
 done
+==== c67_app_threadid 
+Build of 'c67_app_threadid.exe' succeeded.
+same True
+nonzero True True
+late True
+type Long
+done

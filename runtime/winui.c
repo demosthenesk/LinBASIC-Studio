@@ -30,6 +30,7 @@ int lbw_hinstance(void)
     return (int)(DWORD)h;                       /* (64-bit above 4 GB: its low 32 bits, as GetModuleHandle gives a Long;
                                                    winui.c's procedures of 64-bit Windows take it for the module) */
 }
+int lbw_threadid(void) { return (int)GetCurrentThreadId(); }   /* App.ThreadID (core.c) */
 
 int lbw_msgbox(const WCHAR *prompt, const WCHAR *title, unsigned flags)
 {

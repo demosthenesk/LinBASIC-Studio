@@ -1233,7 +1233,7 @@ static vbvar app_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     if (!strcmp(n, "nonmodalallowed")) return vb_v_bool(vb_nonmodal_allowed ? -1 : 0);
     if (!strcmp(n, "taskvisible")) return vb_v_bool(-1);
     if (!strcmp(n, "startmode")) return vb_v_i(0);
-    if (!strcmp(n, "threadid")) return vb_v_l(1);
+    if (!strcmp(n, "threadid")) return vb_v_l(vb_app_threadid());
     if (!strcmp(n, "hinstance")) return vb_v_l(vb_app_hinstance());
     if (!strcmp(n, "logmode")) return vb_v_l(0);
     if (!strcmp(n, "logpath")) return vb_v_s(vb_stmp(0));
@@ -1358,6 +1358,24 @@ vbvar vb_callbyname(vbobj target, vbs name, vb_i32 calltype, vb_i32 argc, vbvar 
 void vb_prop_changed(vbobj o, vbs name)
 {
     if (vb_dbhooks.prop_changed) vb_dbhooks.prop_changed(o, vb_stoutf8(name));
+}
+
+/* App.ThreadID: the thread's own ID, as GetCurrentThreadId gives it (wqweto: it was always 1 - cAsyncSocket names
+   its helper window with it); Linux: the kernel's thread ID (the process ID on the main thread, as winapi.inc's
+   GetCurrentThreadId) */
+#ifdef _WIN32
+int lbw_threadid(void);
+#else
+#include <sys/syscall.h>
+#include <unistd.h>
+#endif
+vb_i32 vb_app_threadid(void)
+{
+#ifdef _WIN32
+    return lbw_threadid();
+#else
+    return (vb_i32)syscall(SYS_gettid);
+#endif
 }
 
 /* App.hInstance: Windows: the program's own module (GetModuleHandle; a 64-bit one above 2 GB: &H400000), else

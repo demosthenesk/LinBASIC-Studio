@@ -2,6 +2,8 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **1.4.1** fixes `App.ThreadID`: it returns the id of the running thread (`GetCurrentThreadId` on Windows, the
+> thread id of the kernel on Linux), as VB6, and no longer always 1.
 > **1.4.0** adds three add-ins of VB6: the **Add-In Toolbar** (a button for each add-in you choose), the
 > **Template Manager** (Tools → Add Code Snippet, Add Menu and Add Control Set) and the **Wizard Manager**
 > (a new wizard project and its steps); Make of an add-in works on Windows too (see

@@ -215,7 +215,7 @@ static vb_i64 k_GetModuleFileNameA(args *x)
 }
 static vb_i64 k_GetCurrentProcess(args *x) { (void)x; return -1; }
 static vb_i64 k_GetCurrentThread(args *x) { (void)x; return -2; }
-static vb_i64 k_GetCurrentThreadId(args *x) { (void)x; return (vb_i64)getpid(); }
+static vb_i64 k_GetCurrentThreadId(args *x) { (void)x; return (vb_i64)vb_app_threadid(); }   /* (gettid) */
 static vb_i64 k_LoadLibraryA(args *x)
 {
     char key[256], *n = a_str(x, 0);
