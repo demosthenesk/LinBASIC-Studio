@@ -450,6 +450,13 @@ static vbvar get_arr(rbuf *r, int et)
                  et == VT_DISPATCH ? (vb_i32)sizeof(vbobj) : vt_esz(et);
     if (!esz) { r->bad = 1; return vb_v_empty(); }
     vbarr a; memset(&a, 0, sizeof a);
+    if (nd == 1 && ub[0] < lb[0]) {             /* no elements (Array(), a Byte() of "" - RotServer's EnumFolder of an
+                                                   empty folder): LBound 0, UBound -1, as VB6 has it (vb_adim: 9) */
+        vb_aempty(&a, esz, kind);
+        vbvar v = vb_v_arr(&a, et);
+        vb_afree(&a);
+        return v;
+    }
     switch (nd) {                               /* (vb_adim takes the bounds as arguments) */
     case 1: vb_adim(&a, esz, kind, 0, 1, lb[0], ub[0]); break;
     case 2: vb_adim(&a, esz, kind, 0, 2, lb[0], ub[0], lb[1], ub[1]); break;
@@ -696,6 +703,71 @@ static int ch_call(unsigned type, const wbuf *req, unsigned char **buf, size_t *
     }
 }
 
+/* the same, for a request whose error the caller returns (a HRESULT of an API, not an error of VB): 1 RET, 0 ERR or gone */
+static int ch_call_hr(unsigned type, const wbuf *req, unsigned char **buf, size_t *n, vb_u32 *hr)
+{
+    *buf = 0; *n = 0; *hr = 0x800706BAu;        /* RPC_S_SERVER_UNAVAILABLE */
+    if (!ch_send(type, req)) return 0;
+    for (;;) {
+        unsigned t; unsigned char *p; size_t len;
+        if (!ch_recv(&t, &p, &len)) return 0;
+        if (t == CH_RET) { *buf = p; *n = len; *hr = 0; return 1; }
+        rbuf r = { p, len, 0, 0 };
+        if (t == CH_ERR) { *hr = get_u32(&r); free(p); return 0; }
+        serve(t, &r);
+        free(p);
+    }
+}
+
+/* RegisterActiveObject / RevokeActiveObject / GetActiveObject of oleaut32 (dll.c; wqweto's RotServer): the running
+   object table of Wine through the host, which other programs of the same prefix share - the calls of their
+   objects come back here (CALL). -1: no host (dll.c then keeps a table of the program's own) */
+vb_i32 vb_comhost_regactive(vbobj o, const char *clsid, vb_i32 flags, vb_i32 *cookie)
+{
+    if (!o || !ch_start()) return -1;
+    wbuf w = { 0 };
+    vb_i32 m = vb_mark();
+    put_var(&w, vb_v_obj(o)); put_str(&w, clsid); put_u32(&w, (vb_u32)flags);
+    vb_release(m);
+    unsigned char *p; size_t n; vb_u32 hr;
+    int ok = ch_call_hr(CH_REGACTIVE, &w, &p, &n, &hr);
+    free(w.p);
+    if (!ok) return (vb_i32)hr;
+    rbuf r = { p, n, 0, 0 };
+    if (get_u16(&r) == VT_I4) *cookie = (vb_i32)get_u32(&r);
+    free(p);
+    return 0;
+}
+vb_i32 vb_comhost_revoke(vb_i32 cookie)
+{
+    if (ch_state <= 0) return -1;
+    wbuf w = { 0 }; put_u32(&w, (vb_u32)cookie);
+    unsigned char *p; size_t n; vb_u32 hr;
+    int ok = ch_call_hr(CH_REVOKE, &w, &p, &n, &hr);
+    free(w.p); free(p);
+    return ok ? 0 : (vb_i32)hr;
+}
+vb_i32 vb_comhost_getactive(const char *clsid, vbobj *out)
+{
+    *out = 0;
+    if (!ch_start()) return -1;
+    wbuf w = { 0 };
+    put_str(&w, ""); put_u8(&w, 0); put_str(&w, clsid); put_u8(&w, 1);
+    unsigned char *p; size_t n; vb_u32 hr;
+    int ok = ch_call_hr(CH_GETOBJ, &w, &p, &n, &hr);
+    free(w.p);
+    if (!ok) return (vb_i32)hr;
+    rbuf r = { p, n, 0, 0 };
+    vb_i32 m = vb_mark();
+    vbvar v = get_var(&r);
+    vbobj o = v.vt == VT_DISPATCH ? v.u.o : 0;
+    if (o) vb_oaddref(o);
+    vb_release(m);
+    free(p);
+    *out = o;
+    return o ? 0 : (vb_i32)0x800401E3u;         /* MK_E_UNAVAILABLE */
+}
+
 /* the host's requests that came while the program did something else (DoEvents, the event loop of the forms) */
 void vb_comhost_poll(void)
 {
@@ -821,6 +893,7 @@ vb_bool vb_typeof_iid(vbobj o, const char *iid)
     o = vb_oid(o);
     if (!o) { vb_raise(91); return 0; }         /* (VB6: TypeOf Nothing Is ... is error 91) */
     { extern int vb_xml_iid(vbobj o, const char *iid); if (vb_xml_iid(o, iid)) return -1; }   /* (xmlsax.c) */
+    { extern int vb_tli_iid(vbobj o, const char *iid); if (vb_tli_iid(o, iid)) return -1; }   /* (tli.c) */
     if (!vb_is_com(o)) {
         const vb_comvt *const *cvs = o->cls->comvts;
         for (int i = 0; cvs && cvs[i]; i++) if (!strcasecmp(cvs[i]->iid, iid)) return -1;
@@ -837,6 +910,36 @@ vb_bool vb_typeof_iid(vbobj o, const char *iid)
     vbvar v = get_var(&r);
     free(p);
     return v.vt == VT_BOOL && v.u.i ? -1 : 0;
+}
+
+/* the pixels of a StdPicture of an object in Wine (CH_PICBITS): Set UserControl.Picture = RC6's Srf.Picture */
+int vb_com_picbits(vbobj o, vb_i32 *w, vb_i32 *h, vb_u32 **px)
+{
+    o = vb_oid(o);
+    *px = 0; *w = *h = 0;
+    if (!o || !vb_is_com(o)) return 0;
+    chobj *c = (chobj *)o;
+    if (!c->id || ch_state <= 0) return 0;
+    wbuf wb = { 0 }; put_u32(&wb, c->id);
+    unsigned char *p; size_t n;
+    int ok = ch_call(CH_PICBITS, &wb, &p, &n, 0);
+    free(wb.p);
+    if (!ok) return 0;
+    rbuf r = { p, n, 0, 0 };
+    vb_i32 m = vb_mark();
+    vbvar v = get_var(&r);
+    free(p);
+    int res = 0;
+    if ((v.vt & VT_ARRAY) && v.u.a && v.u.a->n >= 2) {
+        const vb_i32 *d = (const vb_i32 *)vb_aelem_lin(v.u.a, 0);
+        vb_i32 pw = d[0], ph = d[1];
+        if (pw > 0 && ph > 0 && (vb_i64)pw * ph + 2 <= v.u.a->n && (*px = (vb_u32 *)malloc((size_t)pw * ph * 4))) {
+            memcpy(*px, d + 2, (size_t)pw * ph * 4);
+            *w = pw; *h = ph; res = 1;
+        }
+    }
+    vb_release(m);
+    return res;
 }
 
 /* ---------------------------------------------------------------- CreateObject, New Lib.Class, GetObject */

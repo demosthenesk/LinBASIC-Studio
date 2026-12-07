@@ -145,3 +145,10 @@ vbobj vb_loadrespicture(vbvar idv, vb_i32 format)
     if (!o) vb_raise(481);                       /* Invalid picture */
     return o;
 }
+
+/* the resources of a component (its own .res, as those of a DLL / OCX of VB6: SimplyVBUnit's SVBUnit.RES): the
+   same functions with its table in place of the program's while they run (builtins _res_unit) */
+#define RES_IN(call) const vb_res *st = res_tab; vb_i32 sn = res_n; res_tab = t; res_n = n; call; res_tab = st; res_n = sn
+vbs vb_loadresstring_in(const vb_res *t, vb_i32 n, vb_i32 id) { vbs r; RES_IN(r = vb_loadresstring(id)); return r; }
+vbvar vb_loadresdata_in(const vb_res *t, vb_i32 n, vbvar idv, vbvar typev) { vbvar r; RES_IN(r = vb_loadresdata(idv, typev)); return r; }
+vbobj vb_loadrespicture_in(const vb_res *t, vb_i32 n, vbvar idv, vb_i32 format) { vbobj r; RES_IN(r = vb_loadrespicture(idv, format)); return r; }

@@ -1298,7 +1298,7 @@ static vbobj imlo_new(vb_i32 h)
 static vb_i32 imlo_objptr(vbobj o) { o = vb_oid(o); return o && o->cls == &CLS_IML ? imlo_h(o) : 0; }
 static void imlo_out(vb_dllarg *a, vbobj o)     /* ppv: an object variable (As Any / As IImageList) */
 {
-    if (a->kind == VBD_PTR && a->p) *(vb_i64 *)a->p = vb_varptr(o, (vb_i32)sizeof(vbobjh));
+    if (a->kind == VBD_PTR && a->p) *(vb_i64 *)a->p = vb_objmap(o);   /* (the object: map kind 5) */
 }
 /* SHGetImageList(iImageList, riid, ppv): SHIL_LARGE 0, SMALL 1, EXTRALARGE 2, SYSSMALL 3, JUMBO 4 */
 static vb_i64 s_SHGetImageList(vb_i32 argc, vb_dllarg *a)
@@ -1506,10 +1506,87 @@ static vb_i64 wndproc_of(vb_i32 h)                   /* the GWL_WNDPROC the prog
     auto p = it->second.find(-4);
     return p != it->second.end() && vb_callback_ok(p->second) && p->second != orig_token(h) ? p->second : 0;
 }
+/* Paul Caton's cSuperClass (2002; SimplyVBUnit's SuperClass, the owner-drawn list of its runner): GWL_WNDPROC is the
+ * machine code of x86 it writes into a Byte array of the class - WNDPROC_FILTERED (the owner's address at 31, the call
+ * of the procedure before it at 62, then for each message "cmp eax, msg / je" to the code of Before (8) or After (70))
+ * or WNDPROC_ALL (the owner at 43, the procedure before it at 19, After for each message). The runtime reads that code
+ * and does what it does: the owner's ISuperClass_Before (lHandled, lReturn ...) / ISuperClass_After (lReturn ...) */
+struct CatonThunk { bool all = false; vb_i32 owner = 0; vb_i64 prev = 0; std::vector<std::pair<vb_u32, bool>> msgs; };
+static bool caton_parse(vb_i64 v, CatonThunk *t)
+{
+    if (!v || vb_callback_ok(v)) return false;
+    const unsigned char *b = (const unsigned char *)vb_ptr_try(v, 62);
+    if (!b) return false;
+    static const unsigned char F[] = { 0x55, 0x8B, 0xEC, 0x83, 0xC4, 0xF8, 0xEB, 0x6A };
+    static const unsigned char AL[] = { 0x55, 0x8B, 0xEC, 0x83, 0xC4, 0xFC, 0xFF, 0x75, 0x14 };
+    auto rd = [](const unsigned char *p) { vb_i32 x; memcpy(&x, p, 4); return x; };
+    if (!memcmp(b, AL, sizeof AL)) {
+        if (t) { t->all = true; t->owner = rd(b + 43); t->prev = (vb_i32)((vb_u32)rd(b + 19) + (vb_u32)v + 23u); }
+        return true;
+    }
+    if (memcmp(b, F, sizeof F)) return false;
+    int n = 0;                                  /* the messages: 11 bytes each after the 127 of WNDPROC_FILTERED */
+    const unsigned char *m;
+    while ((m = (const unsigned char *)vb_ptr_try(v, 127 + 11 * (n + 1))) && m[127 + 11 * n] == 0x3D) n++;
+    if (!(m = (const unsigned char *)vb_ptr_try(v, 127 + 11 * n + 1)) || m[127 + 11 * n] != 0xE8) return false;
+    if (t) {
+        t->all = false; t->owner = rd(m + 31); t->prev = (vb_i32)((vb_u32)rd(m + 62) + (vb_u32)v + 66u);
+        for (int i = 0; i < n; i++) {
+            const unsigned char *e = m + 127 + 11 * i;
+            vb_i32 target = 127 + 11 * i + 11 + rd(e + 7);
+            t->msgs.push_back({ (vb_u32)rd(e + 1), target == 8 });
+        }
+    }
+    return true;
+}
+static bool caton_of(vb_i32 h, CatonThunk *t)
+{
+    auto it = wlongs.find(h);
+    if (it == wlongs.end()) return false;
+    auto p = it->second.find(-4);
+    return p != it->second.end() && p->second != orig_token(h) && caton_parse(p->second, t);
+}
+static vb_i64 sub_base(SubFrame *f);
+static vb_i64 caton_run(const CatonThunk &t, SubFrame *f)
+{
+    auto prev = [&]() -> vb_i64 {               /* the procedure before it: the window's own, or the program's */
+        if (t.prev != orig_token(f->h) && vb_callback_ok(t.prev)) {
+            vb_i32 args[4] = { f->h, (vb_i32)f->msg, (vb_i32)f->wp, (vb_i32)f->lp };
+            return vb_callback(t.prev, 4, args);
+        }
+        return sub_base(f);
+    };
+    int how = t.all ? 2 : 0;                    /* 1 Before, 2 After */
+    for (auto &e : t.msgs) if (e.first == f->msg) { how = e.second ? 1 : 2; break; }
+    vbobj o = how ? (vbobj)vb_ptr_try(t.owner, (vb_i32)sizeof(vbobjh)) : nullptr;
+    if (!o) return prev();
+    vb_i32 mk = vb_mark();
+    vb_i64 r = 0;
+    if (how == 1) {
+        vbvar av[6] = { vb_v_l(0), vb_v_l(0), vb_v_l(f->h), vb_v_l((vb_i32)f->msg), vb_v_l((vb_i32)f->wp), vb_v_l((vb_i32)f->lp) };
+        vbvar x = vb_late_o(o, "isuperclass.before", VBM_METHOD, 6, av);
+        vb_vfree(&x);
+        bool handled = !vb_errpend && vb_v2l(av[0]) != 0;
+        r = vb_errpend ? 0 : vb_v2l(av[1]);
+        for (vbvar &v : av) vb_vfree(&v);
+        if (vb_errpend) vb_unhandled();
+        vb_release(mk);
+        return handled ? r : prev();
+    }
+    r = prev();
+    vbvar av[5] = { vb_v_l((vb_i32)r), vb_v_l(f->h), vb_v_l((vb_i32)f->msg), vb_v_l((vb_i32)f->wp), vb_v_l((vb_i32)f->lp) };
+    vbvar x = vb_late_o(o, "isuperclass.after", VBM_METHOD, 5, av);
+    vb_vfree(&x);
+    if (!vb_errpend) r = vb_v2l(av[0]);
+    for (vbvar &v : av) vb_vfree(&v);
+    if (vb_errpend) vb_unhandled();
+    vb_release(mk);
+    return r;
+}
 static bool sub_hooked(vb_i32 h)
 {
     auto it = subwins.find(h);
-    return (it != subwins.end() && !it->second.chain.empty()) || wndproc_of(h);
+    return (it != subwins.end() && !it->second.chain.empty()) || wndproc_of(h) || caton_of(h, nullptr);
 }
 static bool sys_input(vb_i32 h, vb_u32 msg, vb_i64 wp, vb_i64 lp, vb_i64 *r);   /* (winapi_ctl.inc: trackbar.inc) */
 static vb_i64 sub_base(SubFrame *f)
@@ -1543,6 +1620,10 @@ static vb_i64 sub_next(SubFrame *f)
         return vb_callback(e.proc, 6, args);
     }
     f->level = -1;
+    if (f->src != 2 && !f->wndproc_done) {
+        CatonThunk ct;
+        if (caton_of(f->h, &ct)) { f->wndproc_done = true; return caton_run(ct, f); }
+    }
     vb_i64 wp = f->src == 2 ? 0 : wndproc_of(f->h);
     if (wp && !f->wndproc_done) {
         f->wndproc_done = true;
@@ -1742,7 +1823,10 @@ static void sub_minmax(vb_i32 h, QWidget *w)
     if (mmi[8] != d[8] || mmi[9] != d[9]) w->setMaximumSize(std::max(1, mmi[8] - fw), std::max(1, mmi[9] - fh));
 }
 /* SetWindowLong(GWL_WNDPROC) of a form / control: winapi_gui.inc stores it; the messages come from here on */
-static void sub_wndproc_set(vb_i32 h, vb_i32 v) { if (vb_callback_ok(v) && v != orig_token(h)) sub_watch(h); }
+static void sub_wndproc_set(vb_i32 h, vb_i32 v)
+{
+    if ((vb_callback_ok(v) || caton_parse(v, nullptr)) && v != orig_token(h)) sub_watch(h);
+}
 /* SetWindowSubclass(hWnd, pfnSubclass, uIdSubclass, dwRefData) */
 static vb_i64 c_SetWindowSubclass(vb_i32 argc, vb_dllarg *a)
 {
@@ -1823,8 +1907,9 @@ static vb_i64 u_TrackMouseEvent(vb_i32 argc, vb_dllarg *a)
  * ellipses, polygons, the quality settings), pens and solid brushes. The objects are handles of the runtime; a
  * Graphics of a DC draws on the DC's picture at once. Status: Ok 0, InvalidParameter 2, OutOfMemory 3,
  * GenericError 1, FileNotFound 10, UnknownImageFormat 13, NotImplemented 6 */
+struct GpState { QTransform tr; QRectF clip; bool hasclip; };   /* a container of a Graphics (gdipx.inc) */
 struct GpObj {
-    int type = 0;                               /* 1 image, 2 graphics, 3 pen, 4 brush */
+    int type = 0;                               /* 1 image, 2 graphics, 3 pen, 4 brush; 5.. gdipx.inc */
     QImage img;                                 /* an image: ARGB32 (premultiplied for drawing) */
     vb_i32 pixfmt = 0x26200A;                   /* PixelFormat32bppARGB */
     vb_i32 dc = 0, image = 0;                   /* a graphics: on a DC, or on an image */
@@ -1833,6 +1918,13 @@ struct GpObj {
     QTransform tr;
     std::vector<unsigned char> lockbuf;         /* LockBits: the program's copy */
     QRect lockrect; vb_i32 lockfmt = 0, lockmode = 0;
+    /* gdipx.inc: image attributes, fonts, string formats, paths, textures, dashes, clipping, containers, effects */
+    float cm[25] = {}; bool hascm = false, haskey = false; vb_u32 keylo = 0, keyhi = 0;
+    QString name; QFont font; QStringList families; int sflags = 0, salign = 0, slalign = 0;
+    QPainterPath path; bool newfig = true;
+    QImage tex; QTransform btr; int dash = 0;
+    QRectF clip; bool hasclip = false; std::vector<GpState> states;
+    vb_u32 effect = 0; float radius = 0;
 };
 static std::map<vb_i32, GpObj> gpobjs;
 static vb_i32 gp_next = 0x00600010;
@@ -1861,6 +1953,17 @@ static vb_i64 gp_LoadImageFromFile(vb_i32 argc, vb_dllarg *a)
     if (!QFileInfo::exists(f)) return 3;        /* (GDI+ of Windows 7: OutOfMemory for a file that is not there) */
     QImage img(f);
     if (img.isNull()) return 13;
+    return gp_img_ret(&a[1], img, img.hasAlphaChannel() ? 0x26200A : 0x22009);
+}
+/* GdipLoadImageFromStream(stream, image): a memory stream of the runtime (CreateStreamOnHGlobal / SHCreateMemStream) -
+   the pictures of NinePatch, AlphaBlendImage, ucShellBrowse from arrays of bytes */
+static vb_i64 gp_LoadImageFromStream(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 2) return 2;
+    const unsigned char *p = nullptr; vb_i64 n = 0;
+    if (!vb_memstm_bytes(&a[0], &p, &n)) return 2;
+    QImage img;
+    if (!p || n <= 0 || n > 0x7FFFFFFF || !img.loadFromData(p, (int)n)) return 13;   /* UnknownImageFormat */
     return gp_img_ret(&a[1], img, img.hasAlphaChannel() ? 0x26200A : 0x22009);
 }
 static vb_i64 gp_CreateBitmapFromHBITMAP(vb_i32 argc, vb_dllarg *a)
@@ -2078,6 +2181,21 @@ static vb_i64 gp_SaveImageToFile(vb_i32 argc, vb_dllarg *a)
     if (!strcmp(fmt, "JPG") || !strcmp(fmt, "BMP")) img = img.convertToFormat(QImage::Format_RGB32);
     return img.save(f, fmt) ? 0 : 1;
 }
+/* GdipSaveImageToStream(image, stream, clsidEncoder, params): the picture in the encoder's format into the stream */
+static vb_i64 gp_SaveImageToStream(vb_i32 argc, vb_dllarg *a)
+{
+    GpObj *o = argc > 2 ? gp_of((vb_i32)A(&a[0]), 1) : nullptr;
+    const unsigned char *cl = argc > 2 ? (const unsigned char *)vb_dllarg_ptr(&a[2], 16) : nullptr;
+    if (!o || !cl) return 2;
+    const char *fmt = nullptr;
+    for (auto &c : gp_codecs) { unsigned char g[16]; gp_guid(g, c.clsid_last); if (!memcmp(g, cl, 16)) fmt = c.qfmt; }
+    if (!fmt) return 13;
+    QImage img = o->img;
+    if (!strcmp(fmt, "JPG") || !strcmp(fmt, "BMP")) img = img.convertToFormat(QImage::Format_RGB32);
+    QByteArray ba; QBuffer buf(&ba); buf.open(QIODevice::WriteOnly);
+    if (!img.save(&buf, fmt)) return 1;
+    return vb_memstm_put(&a[1], ba.constData(), ba.size()) ? 0 : 2;
+}
 /* Graphics */
 static vb_i64 gp_CreateFromHDC(vb_i32 argc, vb_dllarg *a)
 {
@@ -2108,6 +2226,7 @@ struct GpPaint {
         ok = p.begin(target);
         p.setRenderHint(QPainter::Antialiasing, gr->smooth);
         p.setRenderHint(QPainter::SmoothPixmapTransform, gr->hq);
+        if (gr->hasclip) p.setClipRect(gr->clip);   /* (GdipSetClipRectI: in the device's pixels) */
         p.setTransform(gr->tr);
     }
     ~GpPaint() { if (ok) { p.end(); if (g) gfx_update(g); } }
@@ -2125,6 +2244,20 @@ static vb_i64 gp_SetSmoothingMode(vb_i32 argc, vb_dllarg *a) { GpObj *g = argc >
 static vb_i64 gp_SetInterpolationMode(vb_i32 argc, vb_dllarg *a) { GpObj *g = argc > 1 ? gp_of((vb_i32)A(&a[0]), 2) : nullptr; if (!g) return 2; int m = (int)A(&a[1]); g->hq = m != 5 && m != 1; return 0; }
 static vb_i64 gp_set_any(vb_i32 argc, vb_dllarg *a) { return argc > 0 && gp_of((vb_i32)A(&a[0]), 0) ? 0 : 2; }
 static float gp_f(vb_dllarg *a) { return a->kind == VBD_DBL ? (float)a->d : (float)a->i; }
+/* the brush of a brush object (a color, or a texture: GdipCreateTexture2I) and the pen of a pen (its dash style) */
+static QBrush gp_qbrush(const GpObj *o)
+{
+    if (!o->tex.isNull()) { QBrush b(o->tex); b.setTransform(o->btr); return b; }
+    return QBrush(o->color);
+}
+static QPen gp_qpen(const GpObj *o)
+{
+    QPen p(gp_qbrush(o), o->width);
+    static const Qt::PenStyle st[] = { Qt::SolidLine, Qt::DashLine, Qt::DotLine, Qt::DashDotLine, Qt::DashDotDotLine };
+    p.setStyle(o->dash >= 0 && o->dash < 5 ? st[o->dash] : Qt::SolidLine);
+    return p;
+}
+#include "gdipx.inc"
 /* GdipDrawImage(g, img, x, y) / I; GdipDrawImageRect(g, img, x, y, w, h) / I;
    GdipDrawImageRectRect(g, img, dx, dy, dw, dh, sx, sy, sw, sh, unit, attrs, callback, data) / I */
 static vb_i64 gp_draw_img(vb_i32 argc, vb_dllarg *a, int kind)
@@ -2132,6 +2265,7 @@ static vb_i64 gp_draw_img(vb_i32 argc, vb_dllarg *a, int kind)
     GpObj *gr = argc > 1 ? gp_of((vb_i32)A(&a[0]), 2) : nullptr, *im = argc > 1 ? gp_of((vb_i32)A(&a[1]), 1) : nullptr;
     if (!gr || !im) return 2;
     QImage src = im->img;
+    if (kind == 2 && argc > 11) src = gp_apply_attrs(src, gp_of((vb_i32)A(&a[11]), GPT_ATTR));   /* image attributes */
     GpPaint pp(gr);
     if (!pp.ok) return 2;
     if (kind == 0 && argc >= 4) pp.p.drawImage(QPointF(gp_f(&a[2]), gp_f(&a[3])), src);
@@ -2170,8 +2304,8 @@ static vb_i64 gp_shape(vb_i32 argc, vb_dllarg *a, int kind, bool fill)
     if (!gr || !pb) return 2;
     GpPaint pp(gr);
     if (!pp.ok) return 2;
-    if (fill) { pp.p.setPen(Qt::NoPen); pp.p.setBrush(pb->color); }
-    else { pp.p.setPen(QPen(pb->color, pb->width)); pp.p.setBrush(Qt::NoBrush); }
+    if (fill) { pp.p.setPen(Qt::NoPen); pp.p.setBrush(gp_qbrush(pb)); }
+    else { pp.p.setPen(gp_qpen(pb)); pp.p.setBrush(Qt::NoBrush); }
     float x = gp_f(&a[2]), y = gp_f(&a[3]), c = gp_f(&a[4]), d = gp_f(&a[5]);
     if (kind == 0) pp.p.drawLine(QPointF(x, y), QPointF(c, d));
     else if (kind == 1) pp.p.drawRect(QRectF(x, y, c, d));
@@ -2197,8 +2331,8 @@ static vb_i64 gp_poly(vb_i32 argc, vb_dllarg *a, bool fill, bool ints)
     }
     GpPaint pp(gr);
     if (!pp.ok) return 2;
-    if (fill) { pp.p.setPen(Qt::NoPen); pp.p.setBrush(pb->color); pp.p.drawPolygon(poly, argc > 4 && A(&a[4]) ? Qt::WindingFill : Qt::OddEvenFill); }
-    else { pp.p.setPen(QPen(pb->color, pb->width)); pp.p.setBrush(Qt::NoBrush); pp.p.drawPolygon(poly); }
+    if (fill) { pp.p.setPen(Qt::NoPen); pp.p.setBrush(gp_qbrush(pb)); pp.p.drawPolygon(poly, argc > 4 && A(&a[4]) ? Qt::WindingFill : Qt::OddEvenFill); }
+    else { pp.p.setPen(gp_qpen(pb)); pp.p.setBrush(Qt::NoBrush); pp.p.drawPolygon(poly); }
     return 0;
 }
 static vb_i64 gp_DrawPolygon(vb_i32 argc, vb_dllarg *a) { return gp_poly(argc, a, false, false); }
@@ -2308,4 +2442,264 @@ static vb_i64 u_UnhookWindowsHookEx(vb_i32 argc, vb_dllarg *a)
     return 1;
 }
 static vb_i64 u_CallNextHookEx(vb_i32 argc, vb_dllarg *a) { (void)argc; (void)a; return 0; }
+#endif
+
+#ifndef _WIN32
+/* ---------------------------------------------------------------- Raw Input (wqweto's UsbBarcodeScanner)
+ * RegisterRawInputDevices of the keyboard (usage page 1, usage 6): every key the program's windows get also comes as
+ * WM_INPUT to the window of the registration (its window procedure, or the queue of GetMessage when the program is
+ * inside one), and GetRawInputData gives its RAWINPUT (the layout of 32-bit Windows: RAWINPUTHEADER 16 bytes, RAWKEYBOARD
+ * 16). One keyboard device: GetRawInputDeviceList / GetRawInputDeviceInfo (its name of Windows, the vendor and product
+ * of the first keyboard of /proc/bus/input/devices). Keys the program reads in a GetMessage loop of its WM_INPUT (the
+ * scanner's barcode) are its own: the controls do not get them, as the WM_KEYDOWN it eats on Windows. */
+#define WM_INPUT_ 0x00FF
+struct RawReg { int page, usage; vb_i32 flags, hwnd; };
+struct RawRec { vb_i32 h; vb_u16 make, flags, vk; vb_i32 msg; QString text; };
+static std::vector<RawReg> rawregs;
+static std::deque<RawRec> rawrecs;
+static const vb_i32 RAW_KBD = 0x00650011;      /* hDevice of the keyboard */
+static QString raw_kbd_name()
+{
+    static QString name;
+    if (!name.isEmpty()) return name;
+    QString vid = "0000", pid = "0000";
+    QFile f("/proc/bus/input/devices");
+    if (f.open(QIODevice::ReadOnly)) {
+        QString cur_v, cur_p;
+        for (const QString &l : QString::fromLatin1(f.readAll()).split('\n')) {
+            if (l.startsWith("I:")) {
+                QRegularExpressionMatch m = QRegularExpression("Vendor=([0-9a-fA-F]{4}) Product=([0-9a-fA-F]{4})").match(l);
+                cur_v = m.hasMatch() ? m.captured(1) : QString(); cur_p = m.hasMatch() ? m.captured(2) : QString();
+            } else if (l.startsWith("H:") && l.contains("kbd") && !cur_v.isEmpty() && cur_v != "0000") {
+                vid = cur_v.toUpper(); pid = cur_p.toUpper();
+                break;
+            }
+        }
+    }
+    name = QString("\\\\?\\HID#VID_%1&PID_%2&MI_00#7&2d595ca7&0&0000#{884b96c3-56ef-11d1-bc8c-00a0c91405dd}").arg(vid, pid);
+    return name;
+}
+static const RawReg *raw_kbd_reg()
+{
+    for (auto &r : rawregs) if (r.page == 1 && r.usage == 6) return &r;
+    return nullptr;
+}
+class RawInputSpy : public QObject {
+public:
+    using QObject::QObject;
+    ulong last_t = 0; int last_k = 0; QEvent::Type last_ty = QEvent::None; bool last_rep = false;
+    bool eventFilter(QObject *o, QEvent *e) override
+    {
+        if (e->type() != QEvent::KeyPress && e->type() != QEvent::KeyRelease) return false;
+        if (!o->isWidgetType()) return false;
+        auto *k = static_cast<QKeyEvent *>(e);
+        /* (once a key: its parents, and the copies the runtime sends on to Qt's widgets, have its time) */
+        if (k->timestamp() == last_t && k->key() == last_k && e->type() == last_ty && k->isAutoRepeat() == last_rep) return eat;
+        last_t = k->timestamp(); last_k = k->key(); last_ty = e->type(); last_rep = k->isAutoRepeat(); eat = false;
+        const RawReg *r = raw_kbd_reg();
+        if (!r || !r->hwnd) return false;
+        bool down = e->type() == QEvent::KeyPress;
+        int vk = vk_of_qt(k->key(), k->text());
+        if (!vk) return false;
+        bool alt = (k->modifiers() & Qt::AltModifier) != 0;
+        static vb_i32 next = 0x00660010;
+        RawRec rec;
+        rec.h = next; next += 4; if (next > 0x00670000) next = 0x00660010;
+        int sc = (int)k->nativeScanCode();
+        rec.make = (vb_u16)(sc > 8 ? (sc - 8) & 0x7F : 0);
+        rec.flags = (vb_u16)((down ? 0 : 1) | (vk >= 33 && vk <= 46 ? 2 : 0));   /* RI_KEY_BREAK, RI_KEY_E0 */
+        rec.vk = (vb_u16)vk;
+        rec.msg = alt ? (down ? 0x104 : 0x105) : (down ? 0x100 : 0x101);
+        rec.text = k->text();
+        rawrecs.push_back(rec);
+        if (rawrecs.size() > 256) rawrecs.pop_front();
+        QWidget *top = static_cast<QWidget *>(o)->window();
+        bool fg = top && top->isActiveWindow();
+        if (!fg && !(r->flags & 0x100)) return false;   /* (RIDEV_INPUTSINK: also in the background) */
+        vb_i32 hwnd = r->hwnd, wp = fg ? 0 : 1;         /* RIM_INPUT / RIM_INPUTSINK */
+        if (msgloop_depth > 0) {                        /* the program reads its messages: the queue */
+            QPoint c = QCursor::pos();
+            msgq.push_back({ hwnd, WM_INPUT_, wp, rec.h, tick_ms(), c.x(), c.y() });
+            eat = rawin_depth > 0;
+            return eat;
+        }
+        int loops = rawin_loops;
+        rawin_depth++;
+        vb_dllarg l = { VBD_INT, rec.h, 0, 0, 0 };
+        vb_i64 rr;
+        bool sent = sub_send(hwnd, WM_INPUT_, wp, &l, &rr);
+        if (getenv("VBRT_TRACE")) fprintf(stderr, "rawinput vk %d %s -> %x subclassed %d\n", vk, down ? "down" : "up", (unsigned)hwnd, sent);
+        if (!sent) { ApiWnd *w = apiwnd(hwnd); if (w) w->send(WM_INPUT_, wp, rec.h); }
+        rawin_depth--;
+        if (vb_errpend) vb_unhandled();
+        eat = rawin_loops != loops;                     /* (its scan of the barcode took the key) */
+        return eat;
+    }
+    bool eat = false;
+};
+/* WM_ACTIVATEAPP to the hidden windows of the registrations (Windows sends it to every top-level window of the program;
+   the visible ones get it from their activation) */
+static void raw_activateapp(bool on)
+{
+    for (auto &r : rawregs) {
+        QWidget *w = widget_of_hwnd(r.hwnd);
+        if (!w || w->isVisible()) continue;
+        vb_dllarg l = { VBD_INT, 0, 0, 0, 0 };
+        vb_i64 rr;
+        sub_send(r.hwnd, 0x1C, on ? 1 : 0, &l, &rr);
+        if (vb_errpend) vb_unhandled();
+    }
+}
+static vb_i64 u_RegisterRawInputDevices(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 3) return 0;
+    int n = (int)A(&a[1]), cb = (int)A(&a[2]);
+    if (n <= 0 || cb < 12) { vb_setlasterr(87); return 0; }
+    unsigned char *p = (unsigned char *)vb_dllarg_ptr(&a[0], (vb_i64)n * cb);
+    if (!p) { vb_setlasterr(87); return 0; }
+    for (int i = 0; i < n; i++) {
+        vb_u16 page, usage; vb_i32 flags, hwnd;
+        memcpy(&page, p + i * cb, 2); memcpy(&usage, p + i * cb + 2, 2); memcpy(&flags, p + i * cb + 4, 4); memcpy(&hwnd, p + i * cb + 8, 4);
+        for (size_t k = 0; k < rawregs.size(); k++)
+            if (rawregs[k].page == page && rawregs[k].usage == usage) { rawregs.erase(rawregs.begin() + (long)k); break; }
+        if (!(flags & 1)) rawregs.push_back({ page, usage, flags, hwnd });   /* (RIDEV_REMOVE) */
+        if (getenv("VBRT_TRACE")) fprintf(stderr, "rawinput register %d/%d flags %x hwnd %x\n", page, usage, (unsigned)flags, (unsigned)hwnd);
+    }
+    static RawInputSpy *spy = nullptr;
+    if (!spy && qApp) {
+        spy = new RawInputSpy(qApp);
+        qApp->installEventFilter(spy);
+        QObject::connect(qApp, &QGuiApplication::applicationStateChanged, [](Qt::ApplicationState s) {
+            static int last = -1;
+            int on = s == Qt::ApplicationActive;
+            if (on != last) { last = on; raw_activateapp(on); }
+        });
+        if (QGuiApplication::applicationState() == Qt::ApplicationActive) QTimer::singleShot(0, []() { raw_activateapp(true); });
+    }
+    return 1;
+}
+static vb_i64 u_GetRegisteredRawInputDevices(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 3) return -1;
+    vb_i32 *num = (vb_i32 *)vb_dllarg_ptr(&a[1], 4);
+    if (!num) return -1;
+    unsigned char *p = A(&a[0]) ? (unsigned char *)vb_dllarg_ptr(&a[0], (vb_i64)rawregs.size() * 12) : nullptr;
+    if (!p || *num < (vb_i32)rawregs.size()) { *num = (vb_i32)rawregs.size(); if (p) vb_setlasterr(122); return p ? -1 : 0; }
+    for (size_t i = 0; i < rawregs.size(); i++) {
+        vb_u16 page = (vb_u16)rawregs[i].page, usage = (vb_u16)rawregs[i].usage;
+        memcpy(p + i * 12, &page, 2); memcpy(p + i * 12 + 2, &usage, 2);
+        memcpy(p + i * 12 + 4, &rawregs[i].flags, 4); memcpy(p + i * 12 + 8, &rawregs[i].hwnd, 4);
+    }
+    return (vb_i64)rawregs.size();
+}
+/* GetRawInputData(hRawInput, uiCommand, pData, pcbSize, cbSizeHeader) */
+static vb_i64 u_GetRawInputData(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 5) return -1;
+    vb_i32 h = (vb_i32)A(&a[0]), cmd = (vb_i32)A(&a[1]);
+    vb_i32 *pcb = (vb_i32 *)vb_dllarg_ptr(&a[3], 4);
+    if (!pcb || A(&a[4]) != 16) { vb_setlasterr(87); return -1; }
+    const RawRec *rec = nullptr;
+    for (auto it = rawrecs.rbegin(); it != rawrecs.rend(); ++it) if (it->h == h) { rec = &*it; break; }
+    if (!rec) { vb_setlasterr(6); return -1; }   /* ERROR_INVALID_HANDLE */
+    vb_i32 need = cmd == 0x10000005 ? 16 : 32;  /* RID_HEADER / RID_INPUT */
+    bool none = a[2].kind == VBD_INT ? A(&a[2]) == 0 : !vb_dllarg_ptr(&a[2], 1);
+    if (none) { *pcb = need; return 0; }
+    if (*pcb < need) { vb_setlasterr(122); return -1; }
+    unsigned char *d = (unsigned char *)vb_dllarg_ptr(&a[2], need);
+    if (!d) { vb_setlasterr(998); return -1; }
+    vb_i32 hd[4] = { 1, 32, RAW_KBD, 0 };      /* RIM_TYPEKEYBOARD */
+    memcpy(d, hd, 16);
+    if (need == 32) {
+        vb_u16 k[4] = { rec->make, rec->flags, 0, rec->vk };
+        vb_i32 m[2] = { rec->msg, 0 };
+        memcpy(d + 16, k, 8); memcpy(d + 24, m, 8);
+    }
+    return need;
+}
+/* GetRawInputDeviceList(pRawInputDeviceList, puiNumDevices, cbSize) */
+static vb_i64 u_GetRawInputDeviceList(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 3) return -1;
+    vb_i32 *num = (vb_i32 *)vb_dllarg_ptr(&a[1], 4);
+    if (!num || A(&a[2]) != 8) { vb_setlasterr(87); return -1; }
+    bool none = a[0].kind == VBD_INT ? A(&a[0]) == 0 : !vb_dllarg_ptr(&a[0], 1);
+    if (none) { *num = 1; return 0; }
+    if (*num < 1) { *num = 1; vb_setlasterr(122); return -1; }
+    vb_i32 *p = (vb_i32 *)vb_dllarg_ptr(&a[0], 8);
+    if (!p) return -1;
+    p[0] = RAW_KBD; p[1] = 1;
+    return 1;
+}
+/* GetRawInputDeviceInfo(hDevice, uiCommand, pData, pcbSize): RIDI_DEVICENAME (characters) / RIDI_DEVICEINFO */
+static vb_i64 raw_devinfo(vb_i32 argc, vb_dllarg *a, bool wide)
+{
+    if (argc < 4) return -1;
+    vb_i32 h = (vb_i32)A(&a[0]), cmd = (vb_i32)A(&a[1]);
+    vb_i32 *pcb = (vb_i32 *)vb_dllarg_ptr(&a[3], 4);
+    if (h != RAW_KBD) { vb_setlasterr(6); return -1; }
+    if (!pcb) { vb_setlasterr(87); return -1; }
+    bool none = a[2].kind == VBD_INT ? A(&a[2]) == 0 : !vb_dllarg_ptr(&a[2], 1);
+    if (cmd == 0x20000007) {                    /* RIDI_DEVICENAME */
+        QString nm = raw_kbd_name();
+        vb_i32 need = (vb_i32)nm.size() + 1;
+        if (none) { *pcb = need; return 0; }
+        if (*pcb < need) { *pcb = need; vb_setlasterr(122); return -1; }
+        if (wide) {
+            vb_wchar *w = (vb_wchar *)vb_dllarg_ptr(&a[2], need * 2);
+            if (!w) return -1;
+            for (int i = 0; i < nm.size(); i++) w[i] = nm[i].unicode();
+            w[nm.size()] = 0;
+        } else {
+            char *c = (char *)vb_dllarg_ptr(&a[2], need);
+            if (!c) return -1;
+            QByteArray b = nm.toLatin1();
+            memcpy(c, b.constData(), (size_t)b.size() + 1);
+        }
+        return need - 1;
+    }
+    if (cmd == 0x2000000b) {                    /* RIDI_DEVICEINFO: RID_DEVICE_INFO of a keyboard (32 bytes) */
+        if (none) { *pcb = 32; return 0; }
+        if (*pcb < 32) { *pcb = 32; vb_setlasterr(122); return -1; }
+        vb_i32 *d = (vb_i32 *)vb_dllarg_ptr(&a[2], 32);
+        if (!d) return -1;
+        vb_i32 v[8] = { 32, 1, 4, 0, 1, 12, 3, 101 };   /* (type 4 (enhanced 101/102), 12 function keys, 3 LEDs, 101 keys) */
+        memcpy(d, v, 32);
+        return 32;
+    }
+    vb_setlasterr(87);
+    return -1;
+}
+static vb_i64 u_GetRawInputDeviceInfoW(vb_i32 argc, vb_dllarg *a) { return raw_devinfo(argc, a, true); }
+static vb_i64 u_GetRawInputDeviceInfoA(vb_i32 argc, vb_dllarg *a) { return raw_devinfo(argc, a, false); }
+/* ToUnicode(wVirtKey, wScanCode, lpKeyState, pwszBuff, cchBuff, wFlags): the text of the key - Qt's of its last
+   press (the keyboard layout of the desktop), else the US keyboard's */
+static vb_i64 u_ToUnicode(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 5) return 0;
+    int vk = (int)A(&a[0]) & 0xFF, cch = (int)A(&a[4]);
+    const unsigned char *ks = (const unsigned char *)vb_dllarg_ptr(&a[2], 256);
+    bool shift = ks && (ks[0x10] & 0x80), caps = ks && (ks[0x14] & 1), ctrl = ks && (ks[0x11] & 0x80);
+    QString t;
+    for (auto it = rawrecs.rbegin(); it != rawrecs.rend(); ++it)
+        if (it->vk == vk && !(it->flags & 1)) { t = it->text; break; }
+    if (t.isEmpty()) {
+        if (vk >= 'A' && vk <= 'Z') t = QChar((shift != caps) ? vk : vk + 32);
+        else if (vk >= '0' && vk <= '9') t = QChar(shift ? ")!@#$%^&*("[vk - '0'] : vk);
+        else if (vk >= 0x60 && vk <= 0x69) t = QChar('0' + vk - 0x60);
+        else if (vk == 32 || vk == 13 || vk == 8 || vk == 9 || vk == 27) t = QChar(vk);
+        else if (ctrl && vk >= 'A' && vk <= 'Z') t = QChar(vk & 31);
+    }
+    if (t.isEmpty() || cch <= 0) return 0;
+    vb_wchar *w = (vb_wchar *)vb_dllarg_ptr(&a[3], (vb_i64)cch * 2);
+    if (!w) return 0;
+    int n = std::min((int)t.size(), cch);
+    for (int i = 0; i < n; i++) w[i] = t[i].unicode();
+    if (n < cch) w[n] = 0;
+    return n;
+}
+/* setupapi: no device information sets here (UsbBarcodeScanner then names the devices by their names of Raw Input) */
+static vb_i64 sa_SetupDiGetClassDevs(vb_i32, vb_dllarg *) { vb_setlasterr(13); return -1; }   /* INVALID_HANDLE_VALUE */
+static vb_i64 sa_zero(vb_i32, vb_dllarg *) { vb_setlasterr(259); return 0; }                 /* ERROR_NO_MORE_ITEMS */
+static vb_i64 sa_one(vb_i32, vb_dllarg *) { return 1; }
 #endif

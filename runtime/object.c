@@ -85,7 +85,17 @@ void vb_ofree(vbobj *v) { vbobj old = *v; *v = 0; vb_orelease(old); }
 
 vbobj vb_oauto(vbobj *v, const vb_class *c)
 {
-    if (!*v && c) { vbobj o = vb_onew(c); if (o) vb_oset(v, o); }
+    /* As New: the variable has the object before its Class_Initialize runs, as in VB6 - code there that names the
+       variable (SimplyVBUnit: Public TestContextManager As New TestContextManager, whose mDefault As New TestContext
+       calls TestContextManager.BeginContext Me) gets this one, not a new one each time (error 28; oracle DEV-22/asnew) */
+    if (!*v && c) {
+        vbobj o = (vbobj)calloc(1, (size_t)c->size);
+        if (!o) { vb_raise(7); return 0; }
+        o->cls = c; o->refs = 1;
+        vb_otmp(o);
+        vb_oset(v, o);
+        if (c->init) c->init(o);
+    }
     return *v;
 }
 
@@ -260,6 +270,8 @@ static vb_i32 disp_id(const char *name)
     disp_names = nn; disp_names[disp_count] = d;
     return 0x68030000 + disp_count++;
 }
+vb_i32 vb_disp_id(const char *name) { return disp_id(name); }        /* (tli.c: TLI's MemberId, InvokeHook) */
+const char *vb_disp_name(vb_i32 id) { return disp_name(id); }
 static void *disp_ptr(vb_i64 a, vb_i32 n)     /* an address of the program (VarPtr, StrPtr) */
 {
     void *p = vb_ptr_try(a, n);
@@ -320,6 +332,23 @@ static vbvar own_dispatch(vbobj o, const char *name, vb_i32 argc, vbvar *argv, i
     return vb_v_empty();
 }
 
+/* the private classes of the program (cgen): VB6 does not marshal their objects - RegisterActiveObject of one gives
+   0x800A0062 (oracle DEV-22/apis) */
+static const vb_class **priv_cls; static int npriv;
+void vb_class_private(const vb_class *c)
+{
+    const vb_class **n = (const vb_class **)realloc((void *)priv_cls, sizeof *priv_cls * (size_t)(npriv + 1));
+    if (!n) return;
+    priv_cls = n; priv_cls[npriv++] = c;
+}
+int vb_obj_private(vbobj o)
+{
+    o = vb_oid(o);
+    if (!o) return 0;
+    for (int i = 0; i < npriv; i++) if (priv_cls[i] == o->cls) return 1;
+    return 0;
+}
+
 vbvar vb_late_o(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv)
 {
     if (vb_errpend) return vb_v_empty();
@@ -369,6 +398,51 @@ vbvar vb_late_on(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *arg
     o = vb_oid(o);
     if (!o) { vb_raise(91); return vb_v_empty(); }
     if (vb_is_com(o)) return vb_com_named(o, name, kind, argc, argv, nnamed, names);
+    /* a member of a class of the program: the named arguments go to the places of their parameters, those not given
+       are missing (the Optional ones take their defaults) */
+    if (nnamed > 0 && nnamed <= argc && kind != VBM_LET && kind != VBM_SET) {
+        const vb_class *c = o->cls;
+        vb_i32 want = kind == VBM_GET ? (VBM_GET | VBM_METHOD) : (VBM_METHOD | VBM_GET);
+        for (vb_i32 i = 0; i < c->nmembers; i++) {
+            const vb_member *m = &c->members[i];
+            if (!(m->kind & want) || strcmp(m->name, name) || !m->pname || !m->pnames) continue;
+            vb_i32 npos = argc - nnamed, n = m->nparams > npos ? m->nparams : npos;
+            vbvar *av = (vbvar *)calloc((size_t)(n > 0 ? n : 1), sizeof(vbvar));
+            if (!av) { vb_raise(7); return vb_v_empty(); }
+            for (vb_i32 k = 0; k < n; k++) av[k] = vb_v_missing();
+            for (vb_i32 k = 0; k < npos; k++) av[k] = argv[k];
+            vb_i32 top = npos;
+            for (vb_i32 j = 0; j < nnamed; j++) {
+                const char *want_n = names[j], *p = m->pnames;
+                vb_i32 at = -1, k = 0;
+                while (p && *p) {
+                    const char *e = strchr(p, ',');
+                    size_t len = e ? (size_t)(e - p) : strlen(p);
+                    if (len == strlen(want_n) && !strncasecmp(p, want_n, len)) { at = k; break; }
+                    if (!e) break;
+                    p = e + 1; k++;
+                }
+                if (at < 0 || at < npos) { free(av); vb_raise(448); return vb_v_empty(); }   /* Named argument not found */
+                av[at] = argv[npos + j];
+                if (at + 1 > top) top = at + 1;
+            }
+            vb_oaddref(o); vb_otmp(o);
+            vbvar r = m->fn(o, top, av);
+            for (vb_i32 k = 0; k < npos; k++) argv[k] = av[k];   /* (ByRef: what the member left there goes back) */
+            for (vb_i32 j = 0; j < nnamed; j++) {
+                const char *p = m->pnames; vb_i32 k = 0;
+                while (p && *p) {
+                    const char *e = strchr(p, ',');
+                    size_t len = e ? (size_t)(e - p) : strlen(p);
+                    if (len == strlen(names[j]) && !strncasecmp(p, names[j], len)) { argv[npos + j] = av[k]; break; }
+                    if (!e) break;
+                    p = e + 1; k++;
+                }
+            }
+            free(av);
+            return r;
+        }
+    }
     (void)names;
 #ifndef _WIN32
     { extern int vb_xml_obj(vbobj o);            /* MSXML (runtime/xml.c): its IDispatch knows no names */

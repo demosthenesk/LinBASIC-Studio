@@ -148,6 +148,26 @@ def known_guids():
     return _KNOWN
 
 
+_KINDS = None
+
+
+def known_kind(guid):
+    """the kind ('enum', 'interface' ...) of a type of data/vb6/typelibs by its GUID, or None"""
+    global _KINDS
+    if _KINDS is None:
+        _KINDS = {}
+        for short in known_libs().values():
+            try:
+                doc = json.load(open(os.path.join(DATA, short + '.json'), encoding='utf-8'))
+            except (OSError, ValueError):
+                continue
+            for t in doc.get('types', []):
+                if t.get('guid'):
+                    _KINDS[t['guid'].upper()] = t.get('kind')
+                _KINDS[f"{doc.get('library', short)}.{t.get('name')}".upper()] = t.get('kind')   # (by 'Lib.Name' too)
+    return _KINDS.get((guid or '').upper())
+
+
 _IMPORTED = {}
 
 
@@ -511,6 +531,30 @@ def find_typelib(ref, project_dir=None, vbp=None, ide_folders=None):
             hit = attempt(ci_join(d, [base]), widx)
             if hit:
                 return hit
+        # the same library (its GUID) elsewhere in the project's tree - VB6 finds it by the registry of the computer
+        # it was made on (wqweto's VbVncServer: ..\..\..\Dreem\1.5\Bin\VBD3D11.tlb, the file in lib\VBD3D11\typelib).
+        # Only when the compiler looks (no folders of the IDE): the References dialog says MISSING until the
+        # project's folders name it, as VB6's (tests/ide t_refs15)
+        if project_dir and ide_folders is None:
+            hit = _tree_search(os.path.dirname(os.path.dirname(os.path.abspath(project_dir))), base.lower(), widx,
+                               attempt)
+            if hit:
+                return hit
+    return None
+
+
+def _tree_search(root, base, idx, attempt, limit=20000):
+    seen = 0
+    for d, dirs, files in os.walk(root):
+        dirs[:] = [x for x in dirs if not x.startswith('.') and x.lower() not in ('node_modules', '__pycache__')]
+        for f in files:
+            seen += 1
+            if f.lower() == base:
+                hit = attempt(os.path.join(d, f), idx)
+                if hit:
+                    return hit
+        if seen > limit:
+            break
     return None
 
 

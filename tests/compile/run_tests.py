@@ -11,6 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LBVC = os.path.join(HERE, '..', '..', 'compiler', 'lbvc.py')
 WORK = os.path.join(HERE, 'work')
 os.environ['VBRT_LCID'] = '1032'                 # the Greek Windows 7 of the VM (c14: "3.5" -> 35)
+os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')   # (the tests with a form - c64 - or GDI - c65: no screen)
 
 
 def vb6_results():

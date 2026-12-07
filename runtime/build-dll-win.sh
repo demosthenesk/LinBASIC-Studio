@@ -25,7 +25,7 @@ for f in "$K/libvbrt.a" "$K/libvbdb.a" "$K/libvbforms.a"; do
 done
 # vbrt.dll: everything of libvbrt; the C runtime of mingw inside (no libgcc DLL)
 $CC -shared -o "$D/vbrt.dll" -Wl,--whole-archive "$K/libvbrt.a" -Wl,--no-whole-archive \
-    -Wl,--export-all-symbols -Wl,--add-stdcall-alias -static-libgcc -lwinmm -lws2_32 -lwininet -lm -s || exit 1
+    -Wl,--export-all-symbols -Wl,--add-stdcall-alias -static-libgcc -lwinmm -lws2_32 -lwininet -lgdi32 -lm -s || exit 1
 # (--add-stdcall-alias: vb_comvt_qi as well as vb_comvt_qi@12, the name tcc looks for - the vtables of a COM server)
 # vbdb.dll: SQLite, the .mdb import and DAO / ADO, on vbrt.dll
 $CC -shared -o "$D/vbdb.dll" -Wl,--whole-archive "$K/libvbdb.a" -Wl,--no-whole-archive \

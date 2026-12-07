@@ -198,7 +198,7 @@ def _size(t, ptr=4):
         if t == 'variant':
             return 16 if ptr == 4 else 24
         return _SIZES.get(t, 4)
-    if t[0] in ('ptr', 'array', 'import'):
+    if t[0] in ('ptr', 'array', 'import', 'ext'):
         return ptr
     return 4                                    # (a record inside a record: not used by the writer's callers)
 
@@ -215,8 +215,8 @@ class _Writer:
         self.strings = {}
         self.guids = {}
         self.tdescs = {}
-        self.impfile = None
-        self.impinfos = {}                      # IID -> offset
+        self.impfiles = {}                      # (library GUID, version) -> offset of its ImpFile
+        self.impinfos = {}                      # (ImpFile, IID or type index) -> offset
         self.ti_index = {t.name.lower(): i for i, t in enumerate(lib.types)}
         self.nchars = 0
 
@@ -266,22 +266,35 @@ class _Writer:
         self.guids[k] = off
         return off
 
-    # -- imports (stdole2: IDispatch, IUnknown)
-    def import_href(self, iid, kind=TKIND_INTERFACE):
-        if iid.upper() in self.impinfos:
-            return self.impinfos[iid.upper()] | 1
-        if self.impfile is None:
-            goff = self.guid(STDOLE_GUID, 2)
-            nb = b'stdole2.tlb'
-            self.impfile = len(self.seg[2])
-            self.seg[2] += _pad57(_i32(goff, 0, 2) + struct.pack('<H', (len(nb) << 2) | 1) + nb)
+    # -- imports (stdole2: IDispatch, IUnknown; a type of another referenced library: ('ext', ...))
+    def ext_href(self, filename, lib_guid, version, key, kind):
+        """the reference of a type of an imported library: key its GUID, or its index there (a record without one:
+        VB6's 'VBWebView2Impl.tlb:#1')"""
+        fk = (lib_guid.upper(), tuple(version))
+        if fk not in self.impfiles:
+            goff = self.guid(lib_guid, 2)
+            nb = filename.encode('cp1252', 'replace')
+            self.impfiles[fk] = len(self.seg[2])
+            self.seg[2] += _pad57(_i32(goff, 0, (version[0] & 0xFFFF) | ((version[1] & 0xFFFF) << 16)) +
+                                  struct.pack('<H', (len(nb) << 2) | 1) + nb)
+        ofile = self.impfiles[fk]
+        ik = (ofile, key.upper() if isinstance(key, str) else key)
+        if ik in self.impinfos:
+            return self.impinfos[ik] | 1
         off = len(self.seg[1])
-        goff = self.guid(iid, off | 1)
-        self.seg[1] += _i32((kind << 24) | 0x10000 | len(self.impinfos), self.impfile, goff)
-        self.impinfos[iid.upper()] = off
+        if isinstance(key, str):
+            self.seg[1] += _i32((kind << 24) | 0x10000 | len(self.impinfos), ofile, self.guid(key, off | 1))
+        else:
+            self.seg[1] += _i32((kind << 24) | len(self.impinfos), ofile, int(key))
+        self.impinfos[ik] = off
         return off | 1
 
+    def import_href(self, iid, kind=TKIND_INTERFACE):
+        return self.ext_href('stdole2.tlb', STDOLE_GUID, (2, 0), iid, kind)
+
     def href(self, typename):
+        if isinstance(typename, tuple) and typename[0] == 'ext':   # ('ext', file, lib GUID, version, key, kind)
+            return self.ext_href(*typename[1:])
         if isinstance(typename, tuple):         # ('import', 'IDispatch'), ('import', 'OLE_COLOR') of stdole2
             iid, kind = stdole_type(typename[1]) or (IID_IUNKNOWN, TKIND_INTERFACE)
             return self.import_href(iid, kind)
@@ -310,7 +323,7 @@ class _Writer:
             ti = self.lib.types[self.ti_index[t[1].lower()]]
             mix = VT['i4'] if ti.kind == TKIND_ENUM else 0x7FFF
             data = struct.pack('<HHI', VT['userdefined'], mix, self.href(t[1]))
-        elif kind == 'import':
+        elif kind in ('import', 'ext'):
             data = struct.pack('<HHI', VT['userdefined'], 0x7FFF, self.href(t))
         else:
             raise ValueError(f"tlbwrite: type {t!r}")

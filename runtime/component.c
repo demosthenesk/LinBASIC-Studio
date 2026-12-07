@@ -92,6 +92,22 @@ vbobj vb_component_global(const char *progid)
     }
     return c->globals[j];
 }
+/* the appobject of a referenced type library (TYPEFLAG_FAPPOBJECT: TLBINF32's TLI.TLIApplication): its members used
+   without an object (TypeLibInfoFromFile, TLI.TypeLibInfoFromFile) - one object, made by CreateObject on first use */
+vbobj vb_appobject(const char *progid)
+{
+    static struct { char *id; vbobj o; } t[16];
+    static int n;
+    for (int i = 0; i < n; i++) if (!strcmp(t[i].id, progid)) return t[i].o;
+    vb_i32 m = vb_mark();
+    vbobj o = vb_createobject(vb_sfromutf8(progid), vb_v_missing());
+    if (o && !vb_errpend) vb_oaddref(o);        /* (a temporary reference of the statement - New of the runtime's
+                                                   own, TLI of tli.c: freed at vb_release - the table keeps one) */
+    vb_release(m);
+    if (!o || vb_errpend) return 0;
+    if (n < 16) { t[n].id = strdup(progid); t[n].o = o; n++; }   /* (its reference: it lives to the end) */
+    return o;
+}
 /* Dim x As New Proj.Class: the class, made on first use */
 const vb_class *vb_component_class(const char *progid)
 {
@@ -233,6 +249,35 @@ vb_i32 vb_addressof_n(vb_cbfn f, vb_i32 nargs)
     (void)nargs;
 #endif
     return vb_addressof(f);
+}
+/* Linux: a procedure of the program with the C signature of its parameters (cgen x_addressof: NA_ - ByVal Long /
+   Single / Double ..., a flat Type as its value), for a shared object of Linux that calls it itself (wqweto's VbYoga:
+   YGNodeSetMeasureFunc of libyoga.so) - the number of AddressOf goes to such a library as this address (dll.c) */
+static void **aonat;
+static int naonat;
+vb_i32 vb_addressof_nat(vb_cbfn f, vb_i32 nargs, void *native)
+{
+    vb_i32 h = vb_addressof_n(f, nargs);
+#ifndef _WIN32
+    vb_i32 k = h - AO_BASE;
+    if (native && k >= 0 && k < naofns) {
+        if (k >= naonat) {
+            void **nn = realloc(aonat, (size_t)(k + 1) * sizeof *aonat);
+            if (!nn) return h;
+            for (int i = naonat; i <= k; i++) nn[i] = 0;
+            aonat = nn; naonat = k + 1;
+        }
+        aonat[k] = native;
+    }
+#else
+    (void)native;
+#endif
+    return h;
+}
+void *vb_callback_native(vb_i64 h)
+{
+    vb_i64 k = h - AO_BASE;
+    return k >= 0 && k < naonat ? aonat[k] : 0;
 }
 vb_cbfn vb_callback_fn(vb_i64 h)
 {

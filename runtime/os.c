@@ -10,6 +10,9 @@
 #include "vbos.h"
 #include <errno.h>
 #include <sys/stat.h>
+#ifndef _WIN32
+#include <sys/xattr.h>
+#endif
 #ifdef _WIN32
 #include <windows.h>
 #include <direct.h>
@@ -133,6 +136,11 @@ int vbos_stat(const char *path, long long *size, long long *mtime, int *attr)
         b = b ? b + 1 : path;
         *attr = (S_ISDIR(st.st_mode) ? 16 : 0) | (access(path, W_OK) != 0 || !(st.st_mode & S_IWUSR) ? 1 : 0) |
                 (b[0] == '.' && strcmp(b, ".") && strcmp(b, "..") ? 2 : 0);
+        /* Hidden, System, Archive as Wine keeps them (the extended attribute user.DOSATTRIB, "0x20"); a file without
+           it: Archive, as Wine and Windows give for nearly every file (wqweto's RotServer: If GetAttr(sFile) Then) */
+        char x[32]; ssize_t k = getxattr(path, "user.DOSATTRIB", x, sizeof x - 1);
+        if (k > 0) { x[k] = 0; *attr |= (int)(strtoul(x, 0, 16) & 0x26); }
+        else if (S_ISREG(st.st_mode)) *attr |= 32;
     }
     return 0;
 #endif
@@ -723,6 +731,10 @@ int vbos_setattr(const char *path, int attr)
     if (stat(path, &st) != 0) return -1;
     mode_t m = st.st_mode & 07777;
     if (attr & 1) m &= ~(mode_t)0222; else m |= S_IWUSR;
+    /* Hidden, System, Archive: user.DOSATTRIB as Wine writes it (a file system without extended attributes: they are
+       not kept) */
+    char x[16]; int k = snprintf(x, sizeof x, "0x%x", (unsigned)(attr & 0x26));
+    if (S_ISREG(st.st_mode) || S_ISDIR(st.st_mode)) setxattr(path, "user.DOSATTRIB", x, (size_t)k, 0);
     return chmod(path, m);
 #endif
 }

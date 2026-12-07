@@ -983,6 +983,11 @@ vbobj vb_createobject(vbs progid, vbvar server)
     if (ver && ver != strchr(low, '.') && isdigit((unsigned char)ver[1])) *ver = 0;
     for (size_t i = 0; i < sizeof progids / sizeof *progids; i++)
         if (!strcmp(low, progids[i].progid)) return vb_onew(progids[i].cls);
+    {                                           /* TLI.TLIApplication: the runtime's own (tli.c) */
+        extern const vb_class *vb_tli_progid(const char *low);
+        const vb_class *tc = vb_tli_progid(low);
+        if (tc) return vb_onew(tc);
+    }
 #ifndef _WIN32
     {                                           /* MSXML: the runtime's own (xml.c); on Windows the system's, by COM */
         extern const vb_class *vb_xml_progid(const char *low);

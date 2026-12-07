@@ -371,7 +371,182 @@ static vb_i64 nt_NtClose(args *x)
     return 0;
 }
 static vb_i64 o_CoCreateInstance(args *x) { void *p = x->n > 4 ? a_ptr(x, 4, 4) : 0; if (p) memset(p, 0, 4); return (vb_i32)0x80040154; }
-static vb_i64 o_CreateStreamOnHGlobal(args *x) { (void)x; return (vb_i32)0x8007000E; }
+/* a memory stream of the runtime (IStream): CreateStreamOnHGlobal(hGlobal, fDeleteOnRelease, ppstm) - the bytes of
+   the block, or none - and SHCreateMemStream(pInit, cbInit) of shlwapi (#12); what takes it: GDI+'s
+   GdipLoadImageFromStream / GdipSaveImageToStream (forms: vb_memstm_bytes / vb_memstm_put), so NinePatch's,
+   AlphaBlendImage's, ucShellBrowse's and VBCCR's pictures from arrays of bytes load. Its methods of IStream through a
+   vtable are not there (DispCallFunc of VbQRCodegen). */
+typedef struct { vbobjh h; unsigned char *b; vb_i64 n, cap, pos; } memstm;
+static int gmem_find(vb_i32 h, const void **p, vb_i64 *n, int release);
+static void memstm_clear(vbobj o) { memstm *m = (memstm *)o; free(m->b); m->b = 0; m->n = m->cap = m->pos = 0; }
+static const vb_class CLS_MEMSTM = { "IStream", (vb_i32)sizeof(memstm), 0, 0, memstm_clear, 0, 0, 0, 0, 0, 0, 0 };
+static vbobj memstm_new(const void *p, vb_i64 n)
+{
+    vbobj o = vb_onew(&CLS_MEMSTM);
+    if (!o) return 0;
+    memstm *m = (memstm *)o;
+    if (n > 0) {
+        if (!(m->b = (unsigned char *)malloc((size_t)n))) return o;
+        if (p) memcpy(m->b, p, (size_t)n); else memset(m->b, 0, (size_t)n);
+        m->n = m->cap = n;
+    }
+    return o;
+}
+static memstm *memstm_of(vbobj o)
+{
+    if (o && o->main) o = o->main;
+    return o && o->cls == &CLS_MEMSTM ? (memstm *)o : 0;
+}
+/* the stream an argument stands for: a ByVal object (its ObjPtr number), the object itself */
+static memstm *memstm_arg(const vb_dllarg *a)
+{
+    if (!a) return 0;
+    if (a->kind == VBD_OBJ) return memstm_of((vbobj)a->p);
+    if (a->kind != VBD_INT || !a->i) return 0;
+    amap *m = map_find(a->i, 1);
+    if (m && m->fake == a->i && (m->kind == 5 || m->kind == 0)) return memstm_of((vbobj)m->real);
+    return 0;
+}
+int vb_memstm_bytes(const vb_dllarg *a, const unsigned char **p, vb_i64 *n)
+{
+    memstm *m = memstm_arg(a);
+    if (!m) return 0;
+    *p = m->b; *n = m->n;
+    return 1;
+}
+int vb_memstm_put(const vb_dllarg *a, const void *p, vb_i64 n)   /* (GdipSaveImageToStream: at its position) */
+{
+    memstm *m = memstm_arg(a);
+    if (!m || n < 0) return 0;
+    if (m->pos + n > m->cap) {
+        vb_i64 c = (m->pos + n) * 2;
+        unsigned char *b = (unsigned char *)realloc(m->b, (size_t)c);
+        if (!b) return 0;
+        m->b = b; m->cap = c;
+    }
+    memcpy(m->b + m->pos, p, (size_t)n);
+    m->pos += n;
+    if (m->pos > m->n) m->n = m->pos;
+    return 1;
+}
+/* (a Declare ... As IUnknown that gives such a stream: the object, its reference - com.c vb_com_from_unk) */
+static vbobj memstm_made[16]; static int memstm_nmade;
+vbobj vb_memstm_from(void *p)
+{
+    for (int i = 0; p && i < memstm_nmade; i++)
+        if (memstm_made[i] == (vbobj)p) { memstm_made[i] = memstm_made[--memstm_nmade]; return (vbobj)p; }
+    return 0;
+}
+static vbobj memstm_slot(args *x, int i, vbobj s)   /* ppstm As Any / As IStream: the program's object variable */
+{
+    vbobj *d = 0;
+    if (i < x->n && x->a[i].kind == VBD_OREF) d = (vbobj *)x->a[i].p;
+    if (!d) d = obj_slot(x, i);
+    if (d) { vb_oset(d, s); return s; }
+    if (i < x->n && x->a[i].kind == VBD_PTR && x->a[i].p) {   /* (an object variable ByRef: the slot of call() gets
+                                                                 its number, the variable the object - as
+                                                                 OleCreatePictureIndirect) */
+        vb_oaddref(s);
+        vb_i64 n = map_addr_k(s, (vb_i32)sizeof(vbobjh), 5);
+        memcpy(x->a[i].p, &n, sizeof n);
+        return s;
+    }
+    return 0;
+}
+static vb_i64 o_CreateStreamOnHGlobal(args *x)
+{
+    vb_i32 h = (vb_i32)a_int(x, 0);
+    const void *p = 0; vb_i64 n = 0;
+    if (h && !gmem_find(h, &p, &n, a_int(x, 1) != 0)) return (vb_i32)0x80070057;   /* E_INVALIDARG */
+    vbobj s = memstm_new(p, n);
+    if (!s) return (vb_i32)0x8007000E;
+    if (!memstm_slot(x, 2, s)) return (vb_i32)0x80004003;   /* E_POINTER */
+    return 0;
+}
+/* the running object table of oleaut32 - RegisterActiveObject(pUnk, rclsid, dwFlags, pdwRegister),
+   RevokeActiveObject(dwRegister, pvReserved), GetActiveObject(rclsid, pvReserved, ppunk) (wqweto's RotServer): Wine's,
+   through the host of COM (comhost.c), which the other programs of the same prefix share, so that RotClient finds the
+   object RotServerUI registered and calls it; without Wine, the program's own table. GetActiveObject in the program
+   that registered the object: the object itself */
+static struct { vb_i32 cookie, host, strong; char clsid[40]; vbobj o; } rot[32];
+static int nrot; static vb_i32 rot_next = 0x2D10;
+static void rot_guid(const unsigned char *g, char *t)
+{
+    vb_u32 d1; vb_u16 d2, d3;
+    memcpy(&d1, g, 4); memcpy(&d2, g + 4, 2); memcpy(&d3, g + 6, 2);
+    sprintf(t, "{%08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X}", d1, d2, d3, g[8], g[9], g[10], g[11], g[12], g[13], g[14], g[15]);
+}
+static vbobj rot_obj(args *x, int i)            /* ByVal pUnk As IUnknown: the object (VBD_OBJ) or its ObjPtr number */
+{
+    if (i >= x->n) return 0;
+    vb_dllarg *a = &x->a[i];
+    if (a->kind == VBD_OBJ) return vb_oid((vbobj)a->p);
+    if (a->kind == VBD_OREF) return a->p ? vb_oid(*(vbobj *)a->p) : 0;
+    if (a->kind != VBD_INT || !a->i) return 0;
+    amap *m = map_find(a->i, 1);
+    return m && m->fake == a->i && m->kind == 5 ? vb_oid((vbobj)m->real) : 0;
+}
+static vb_i64 o_RegisterActiveObject(args *x)
+{
+    vbobj o = rot_obj(x, 0);
+    const unsigned char *g = (const unsigned char *)a_ptr(x, 1, 16);
+    vb_i32 flags = (vb_i32)a_int(x, 2);
+    if (!o || !g) return (vb_i32)0x80070057;   /* E_INVALIDARG */
+    if (vb_obj_private(o)) return (vb_i32)0x800A0062;   /* an object of a private class: VB6 does not marshal it */
+    if (nrot == (int)(sizeof rot / sizeof *rot)) return (vb_i32)0x8007000E;
+    char t[40]; rot_guid(g, t);
+    vb_i32 cookie = 0, hr = vb_comhost_regactive(o, t, flags, &cookie);
+    if (hr != 0 && hr != -1) return hr;
+    rot[nrot].host = hr == 0;
+    rot[nrot].cookie = hr == 0 ? cookie : rot_next++;
+    rot[nrot].strong = 1;                       /* (held, ACTIVEOBJECT_WEAK too: no object of the table goes before
+                                                   RevokeActiveObject - the host holds the one it registered as well) */
+    rot[nrot].o = o;                            /* (GetActiveObject of this program: the object itself, as COM gives) */
+    if (rot[nrot].strong) vb_oaddref(o);
+    memcpy(rot[nrot].clsid, t, sizeof t);
+    vb_i32 *pc = x->n > 3 ? (vb_i32 *)a_ptr(x, 3, 4) : 0;
+    if (pc) *pc = rot[nrot].cookie;
+    nrot++;
+    return 0;
+}
+static vb_i64 o_RevokeActiveObject(args *x)
+{
+    vb_i32 c = (vb_i32)a_int(x, 0);
+    for (int i = 0; i < nrot; i++) {
+        if (rot[i].cookie != c) continue;
+        int host = rot[i].host, strong = rot[i].strong; vbobj o = rot[i].o;
+        rot[i] = rot[--nrot];
+        vb_i32 hr = host ? vb_comhost_revoke(c) : 0;
+        if (strong && o) vb_orelease(o);
+        return hr == -1 ? 0 : hr;
+    }
+    return (vb_i32)0x80070057;
+}
+static vb_i64 o_GetActiveObject(args *x)
+{
+    const unsigned char *g = (const unsigned char *)a_ptr(x, 0, 16);
+    if (!g) return (vb_i32)0x80070057;
+    char t[40]; rot_guid(g, t);
+    for (int i = 0; i < nrot; i++)
+        if (rot[i].o && !strcmp(rot[i].clsid, t))
+            return memstm_slot(x, 2, rot[i].o) ? 0 : (vb_i32)0x80004003;
+    vbobj o = 0;
+    vb_i32 hr = vb_comhost_getactive(t, &o);
+    if (hr == -1 || !o) return hr == -1 || hr == 0 ? (vb_i32)0x800401E3 : hr;   /* MK_E_UNAVAILABLE */
+    vb_i64 r = memstm_slot(x, 2, o) ? 0 : (vb_i32)0x80004003;
+    vb_orelease(o);
+    return r;
+}
+static vb_i64 sh_SHCreateMemStream(args *x)
+{
+    vb_i64 n = a_int(x, 1);
+    const void *p = n > 0 ? a_ptr(x, 0, (vb_i32)n) : 0;
+    vbobj s = memstm_new(p, n > 0 ? n : 0);
+    if (!s) return 0;
+    vb_oaddref(s);                              /* (the reference the caller takes: vb_com_from_unk) */
+    if (memstm_nmade < 16) memstm_made[memstm_nmade++] = s;
+    return (vb_i64)(intptr_t)s;
+}
 static vb_i64 k_GetVersion(args *x) { (void)x; return 0x1DB10106; }   /* 6.1 build 7601 */
 static vb_i64 k_GetCommandLineA(args *x)
 {
@@ -764,6 +939,109 @@ static vb_i64 k_WriteFile(args *x)
     if (done) *done = (vb_i32)k;
     return 1;
 }
+/* WriteConsoleW(h, chars, count, &written, 0): the UTF-16 text to the terminal (wqweto's vbzip) */
+static vb_i64 k_WriteConsoleW(args *x)
+{
+    int sd = std_of(a_int(x, 0));
+    vb_i32 n = (vb_i32)a_int(x, 2);
+    const vb_wchar *w = n > 0 ? (const vb_wchar *)a_ptr(x, 1, n * 2) : 0;
+    vb_i32 *done = x->n > 3 && x->a[3].kind == VBD_PTR ? a_long(x, 3) : 0;
+    if (sd != 1 && sd != 2) { if (done) *done = 0; return 0; }
+    if (w) {
+        vb_i32 m = vb_mark();
+        vbs t = { (vb_wchar *)w, n, 0 };
+        char *u = vb_stoutf8(t);
+        FILE *f = sd == 2 ? stderr : stdout;
+        fwrite(u, 1, strlen(u), f); fflush(f);
+        vb_release(m);
+    }
+    if (done) *done = n;
+    return 1;
+}
+/* MultiByteToWideChar(cp, flags, mb, cb, wide, cch) / WideCharToMultiByte(cp, flags, wide, cch, mb, cb, def, &used):
+   CP_UTF8 (65001), any other code page as the program's ANSI one; -1: up to the zero, which is counted; a size of 0:
+   the size needed (wqweto's VbQRCodegen, VbAsyncSocket, ZipArchive) */
+static vb_i64 k_MultiByteToWideChar(args *x)
+{
+    vb_i32 cp = (vb_i32)a_int(x, 0), n = (vb_i32)a_int(x, 3), room = (vb_i32)a_int(x, 5);
+    const char *s = (const char *)a_ptr(x, 2, n > 0 ? n : 1);
+    if (!s || n == 0) return seterr(87, 0);
+    int z = n < 0;
+    if (z) n = (vb_i32)strlen(s);
+    vb_i32 m = vb_mark();
+    vbs r;
+    if (cp == 65001) { char *c = (char *)malloc((size_t)n + 1); memcpy(c, s, (size_t)n); c[n] = 0; r = vb_sfromutf8(c); free(c); }
+    else r = vb_sfromansi(s, n);
+    vb_i32 need = r.len + z;
+    if (room) {
+        vb_wchar *w = (vb_wchar *)a_ptr(x, 4, room * 2);
+        if (!w || room < need) { vb_release(m); return seterr(122, 0); }
+        memcpy(w, r.p, (size_t)r.len * 2);
+        if (z) w[r.len] = 0;
+    }
+    vb_release(m);
+    return need;
+}
+static vb_i64 k_WideCharToMultiByte(args *x)
+{
+    vb_i32 cp = (vb_i32)a_int(x, 0), n = (vb_i32)a_int(x, 3), room = (vb_i32)a_int(x, 5);
+    const vb_wchar *w = (const vb_wchar *)a_ptr(x, 2, n > 0 ? n * 2 : 2);
+    if (!w || n == 0) return seterr(87, 0);
+    int z = n < 0;
+    if (z) { n = 0; while (w[n]) n++; }
+    vb_i32 m = vb_mark();
+    vbs t = { (vb_wchar *)w, n, 0 };
+    int k = 0;
+    char *o;
+    if (cp == 65001) { o = vb_stoutf8(t); k = (int)strlen(o); }
+    else o = vb_stoansi(t, &k);
+    vb_i32 need = k + z;
+    vb_i32 *used = x->n > 7 && x->a[7].kind == VBD_PTR ? a_long(x, 7) : 0;
+    if (used) *used = 0;
+    if (room) {
+        char *d = (char *)a_ptr(x, 4, room);
+        if (!d || room < need) { vb_release(m); return seterr(122, 0); }
+        memcpy(d, o, (size_t)k);
+        if (z) d[k] = 0;
+    }
+    vb_release(m);
+    return need;
+}
+/* CharToOem* / OemToChar*: the text as it is (one code page here; wqweto's VbPeg) */
+static vb_i64 u_CharToOemBuffA(args *x)
+{
+    vb_i32 n = (vb_i32)a_int(x, 2);
+    const char *s = n > 0 ? (const char *)a_ptr(x, 0, n) : 0;
+    char *d = n > 0 ? (char *)a_ptr(x, 1, n) : 0;
+    if (s && d && s != d) memmove(d, s, (size_t)n);
+    return 1;
+}
+static vb_i64 u_CharToOemA(args *x)
+{
+    const char *s = a_str(x, 0);
+    char *d = (char *)a_ptr(x, 1, s ? (vb_i32)strlen(s) + 1 : 1);
+    if (s && d && s != d) memmove(d, s, strlen(s) + 1);
+    return 1;
+}
+/* advapi32 CryptAcquireContext / CryptGenRandom / CryptReleaseContext: random bytes of the system (VbAsyncSocket) */
+static vb_i64 a_CryptAcquireContext(args *x)
+{
+    vb_i32 *h = (vb_i32 *)a_ptr(x, 0, 4);
+    if (!h) return seterr(87, 0);
+    *h = 0x00700001;
+    return 1;
+}
+static vb_i64 a_CryptGenRandom(args *x)
+{
+    vb_i32 n = (vb_i32)a_int(x, 1);
+    unsigned char *b = n > 0 ? (unsigned char *)a_ptr(x, 2, n) : 0;
+    if (!b) return n == 0 ? 1 : seterr(87, 0);
+    FILE *f = fopen("/dev/urandom", "rb");
+    size_t k = f ? fread(b, 1, (size_t)n, f) : 0;
+    if (f) fclose(f);
+    for (; k < (size_t)n; k++) b[k] = (unsigned char)rand();
+    return 1;
+}
 static vb_i64 k_CloseHandleProc(vb_i32 h);
 static vb_i64 k_CloseHandle(args *x)
 {
@@ -822,6 +1100,14 @@ static vb_i64 k_GlobalSize(args *x)
     for (int i = 0; i < 256; i++) if (gm[i].p && gm[i].used && gm[i].h == h) return gm[i].n;
     return 0;
 }
+/* the block of a handle of GlobalAlloc: its bytes (release: fDeleteOnRelease of CreateStreamOnHGlobal - the stream has
+   its own copy, the handle goes) */
+static int gmem_find(vb_i32 h, const void **p, vb_i64 *n, int release)
+{
+    for (int i = 0; i < 256; i++)
+        if (gm[i].p && gm[i].used && gm[i].h == h) { *p = gm[i].p; *n = gm[i].n; if (release) gm[i].used = 0; return 1; }
+    return 0;
+}
 static vb_i64 k_GlobalFree(args *x)
 {
     vb_i32 h = (vb_i32)a_int(x, 0);
@@ -842,6 +1128,8 @@ static vbvar *var_at(args *x, int i)
 {
     if (i >= x->n) return 0;
     if (x->a[i].kind == VBD_VAR) return (vbvar *)x->a[i].p;
+    if (x->a[i].kind == VBD_PTR)                /* (a Variant ByRef: the buffer call() made of it) */
+        for (int k = 0; k < cur_nvars; k++) if (cur_vars[k].buf == x->a[i].p) return cur_vars[k].v;
     if (x->a[i].kind == VBD_INT && x->a[i].i) return (vbvar *)vb_ptr_try(x->a[i].i, (vb_i32)sizeof(vbvar));
     return 0;
 }
@@ -2102,6 +2390,9 @@ static const struct { const char *lib, *name; apifn fn; } apis2[] = {
     { "kernel32", "LockResource", k_LockResource }, { "kernel32", "SizeofResource", k_SizeofResource },
     { "kernel32", "FreeResource", ret0 },
     { "ole32", "CoCreateInstance", o_CoCreateInstance }, { "ole32", "CreateStreamOnHGlobal", o_CreateStreamOnHGlobal },
+    { "shlwapi", "#12", sh_SHCreateMemStream }, { "shlwapi", "SHCreateMemStream", sh_SHCreateMemStream },
+    { "oleaut32", "RegisterActiveObject", o_RegisterActiveObject }, { "oleaut32", "RevokeActiveObject", o_RevokeActiveObject },
+    { "oleaut32", "GetActiveObject", o_GetActiveObject },
     { "ntdll", "RtlInitUnicodeString", nt_RtlInitUnicodeString }, { "ntdll", "RtlFreeUnicodeString", ret0 },
     { "ntdll", "NtCreateFile", nt_NtCreateFile }, { "ntdll", "NtOpenFile", nt_NtCreateFile },
     { "ntdll", "NtQueryDirectoryFile", nt_NtQueryDirectoryFile }, { "ntdll", "NtClose", nt_NtClose },
@@ -2126,6 +2417,12 @@ static const struct { const char *lib, *name; apifn fn; } apis2[] = {
     { "kernel32", "OpenFile", k_OpenFile },
     { "kernel32", "ReadFile", k_ReadFile }, { "kernel32", "WriteFile", k_WriteFile },
     { "kernel32", "ReadConsoleA", k_ReadFile }, { "kernel32", "WriteConsoleA", k_WriteFile },   /* (the same arguments) */
+    { "kernel32", "WriteConsoleW", k_WriteConsoleW }, { "kernel32", "MultiByteToWideChar", k_MultiByteToWideChar },
+    { "kernel32", "WideCharToMultiByte", k_WideCharToMultiByte },
+    { "user32", "CharToOemBuffA", u_CharToOemBuffA }, { "user32", "OemToCharBuffA", u_CharToOemBuffA },
+    { "user32", "CharToOemA", u_CharToOemA }, { "user32", "OemToCharA", u_CharToOemA },
+    { "advapi32", "CryptAcquireContextA", a_CryptAcquireContext }, { "advapi32", "CryptAcquireContextW", a_CryptAcquireContext },
+    { "advapi32", "CryptGenRandom", a_CryptGenRandom }, { "advapi32", "CryptReleaseContext", t_one },
     { "kernel32", "FindFirstFileA", k_FindFirstFileA }, { "kernel32", "FindNextFileA", k_FindNextFileA },
     { "kernel32", "FindFirstFileW", k_FindFirstFileW }, { "kernel32", "FindNextFileW", k_FindNextFileW },
     { "kernel32", "FindFirstFile", k_FindFirstFileA }, { "kernel32", "FindNextFile", k_FindNextFileA },
@@ -2178,7 +2475,8 @@ static const struct { const char *lib, *name; apifn fn; } apis2[] = {
     { "shell32", "SHEmptyRecycleBinA", ret0 }, { "shell32", "SHChangeNotify", ret0 },
     { "ole32", "CoTaskMemFree", o_CoTaskMemFree }, { "ole32", "CoTaskMemAlloc", o_CoTaskMemAlloc },
     { "ole32", "CoTaskMemRealloc", ret0 }, { "oleaut32", "VariantCopy", o_VariantCopy }, { "oleaut32", "VariantClear", o_VariantClear },
-    { "oleaut32", "VariantInit", o_VariantClear }, { "user32", "LoadStringW", ret0 }, { "user32", "LoadStringA", ret0 },
+    { "oleaut32", "VariantInit", o_VariantClear }, { "oleaut32", "VariantCopyInd", o_VariantCopy },   /* (no VT_BYREF here) */
+    { "user32", "LoadStringW", ret0 }, { "user32", "LoadStringA", ret0 },
     { "ole32", "CoCreateGuid", o_CoCreateGuid },
     { "ole32", "CoInitialize", ret0 }, { "ole32", "CoUninitialize", ret0 },
     { "winmm", "timeBeginPeriod", ret0 }, { "winmm", "timeEndPeriod", ret0 }, { "winmm", "midiOutGetNumDevs", ret0 },

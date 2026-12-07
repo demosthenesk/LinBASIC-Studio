@@ -23,6 +23,7 @@
 #include <io.h>
 #include <fcntl.h>
 #include "comhost_proto.h"
+#include "picbits.h"
 
 #define VT_UNCHANGED 0xFFFF                     /* an argument of RET that did not change */
 static int trace;
@@ -569,6 +570,7 @@ static void do_invoke(rbuf *r)
         memset(&ei, 0, sizeof ei);
         hr = IDispatch_Invoke(d, did, &IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_PROPERTYPUT, &dp, 0, &ei, &argerr);
     }
+    __asm__ volatile("fnclex");                 /* the FPU's exception flags the method left: cleared, as VB6 does */
     free(rg);
     if (FAILED(hr)) send_hr(hr, hr == DISP_E_EXCEPTION ? &ei : 0);
     else {
@@ -644,6 +646,40 @@ static void do_getobj(rbuf *r)
     send_unk(u);
 out:
     free(path); free(cls);
+}
+
+/* RegisterActiveObject / RevokeActiveObject of a program (wqweto's RotServer): the proxy of its object in the running
+   object table of Wine - another program's host (the same prefix) finds it with GetActiveObject (do_getobj) and its
+   calls come here through COM, then to the program (CALL) */
+static struct { DWORD cookie; IDispatch *d; } *actives; static unsigned nactives;
+static void do_regactive(rbuf *r)
+{
+    VARIANT v; VariantInit(&v);
+    get_var(r, &v);
+    char *cls = get_str(r); unsigned long flags = get_u32(r);
+    WCHAR *w = wide(cls); CLSID cl; DWORD cookie = 0;
+    HRESULT hr = CLSIDFromString(w, &cl);
+    if (SUCCEEDED(hr) && (v.vt != VT_DISPATCH || !v.pdispVal)) hr = E_INVALIDARG;
+    if (SUCCEEDED(hr)) hr = RegisterActiveObject((IUnknown *)v.pdispVal, &cl, flags, &cookie);
+    TRACE("register active %s: %08lx (%lu)\n", cls, (unsigned long)hr, (unsigned long)cookie);
+    if (SUCCEEDED(hr)) {                        /* (the proxy lives while it is registered) */
+        actives = realloc(actives, sizeof *actives * (nactives + 1));
+        actives[nactives].cookie = cookie; actives[nactives].d = v.pdispVal; nactives++;
+        v.vt = VT_EMPTY;
+        wbuf b = { 0 }; put_u16(&b, VT_I4); put_u32(&b, cookie); put_u32(&b, 0);
+        send_msg(CH_RET, &b); free(b.p);
+    } else send_err(hr, 0, 0, 0);
+    VariantClear(&v);
+    free(w); free(cls);
+}
+static void do_revoke(rbuf *r)
+{
+    DWORD cookie = (DWORD)get_u32(r);
+    HRESULT hr = RevokeActiveObject(cookie, 0);
+    TRACE("revoke active %lu: %08lx\n", (unsigned long)cookie, (unsigned long)hr);
+    for (unsigned i = 0; i < nactives; i++)
+        if (actives[i].cookie == cookie) { IDispatch *d = actives[i].d; actives[i] = actives[--nactives]; IDispatch_Release(d); break; }
+    send_empty();
 }
 
 static void do_enum(rbuf *r)
@@ -1325,6 +1361,7 @@ static int call_program(unsigned type, wbuf *req, VARIANT *ret, VARIANT *args, u
 
 static void quit(void)
 {
+    for (unsigned i = 0; i < nactives; i++) RevokeActiveObject(actives[i].cookie, 0);   /* (RegisterActiveObject) */
     for (unsigned i = 0; i < nobjs; i++) if (objs[i].d) drop(&objs[i]);   /* a server of its own (Excel) ends too */
     CoUninitialize();
     ExitProcess(0);
@@ -1336,6 +1373,8 @@ static void serve(qmsg *m)
     switch (m->type) {
     case CH_CREATE: do_create(&r); break;
     case CH_GETOBJ: do_getobj(&r); break;
+    case CH_REGACTIVE: do_regactive(&r); break;
+    case CH_REVOKE: do_revoke(&r); break;
     case CH_INVOKE: do_invoke(&r); break;
     case CH_ENUM: do_enum(&r); break;
     case CH_ADVISE: do_advise(&r); break;
@@ -1348,6 +1387,26 @@ static void serve(qmsg *m)
         free(w); free(si);
         wbuf b = { 0 }; put_u16(&b, VT_BOOL); { SHORT x = yes ? -1 : 0; put(&b, &x, 2); } put_u32(&b, 0);
         send_msg(CH_RET, &b); free(b.p);
+        break;
+    }
+    case CH_PICBITS: {                          /* Set UserControl.Picture = RC6's Srf.Picture of a program on Linux */
+        hobj *o = obj_of(get_u32(&r));
+        int w = 0, h = 0;
+        unsigned *px = o ? picbits_render((IUnknown *)o->d, &w, &h) : 0;
+        VARIANT v; VariantInit(&v);
+        if (px) {
+            SAFEARRAY *sa = SafeArrayCreateVector(VT_I4, 0, (ULONG)(2 + (size_t)w * h));
+            LONG *d = 0;
+            if (sa && SUCCEEDED(SafeArrayAccessData(sa, (void **)&d))) {
+                d[0] = w; d[1] = h; memcpy(d + 2, px, (size_t)w * h * 4);
+                SafeArrayUnaccessData(sa);
+                v.vt = VT_ARRAY | VT_I4; v.parray = sa;
+            }
+            free(px);
+        }
+        wbuf b = { 0 }; put_var(&b, &v); put_u32(&b, 0);
+        send_msg(CH_RET, &b); free(b.p);
+        VariantClear(&v);
         break;
     }
     case CH_UNADVISE: {

@@ -37,6 +37,11 @@ enum {
     CH_CALL = 9,        /* host: u32 program's id, str name, u8 kind, u32 argc, Variant[argc] -> as INVOKE */
     CH_FREE = 10,       /* host: u32 program's id, u32 times received: COM let it go (no answer) */
     CH_QI = 11,         /* u32 id, str IID: TypeOf x Is Lib.IFace                  -> RET Boolean */
+    CH_REGACTIVE = 12,  /* Variant (the program's object), str CLSID, u32 flags: RegisterActiveObject in the running object
+                           table of Wine, where GetActiveObject (GETOBJ "{CLSID}") of another program finds it
+                                                                          -> RET i32 (its number) | ERR */
+    CH_REVOKE = 13,     /* u32 its number: RevokeActiveObject                     -> RET */
+    CH_PICBITS = 14,    /* u32 id: the pixels of a StdPicture (picbits.h)  -> RET Long(): w, h, w * h ARGB | RET Empty */
     CH_RET = 20,        /* Variant value, u32 n, Variant[n] (the arguments after the call: ByRef; vt 0xFFFF alone:
                            this one did not change, or did not go ByRef) */
     CH_ERR = 21,        /* i32 HRESULT, i32 VB error number (0: from the HRESULT; -1: CREATE of a class that is not

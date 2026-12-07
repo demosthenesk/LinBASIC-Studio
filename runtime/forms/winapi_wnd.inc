@@ -50,6 +50,7 @@ struct WinMsg { vb_i32 hwnd, msg, wp, lp, time, x, y; };
 static std::deque<WinMsg> msgq;
 static bool quit_posted; static vb_i32 quit_code;
 static int msgloop_depth;                                /* inside GetMessage / PeekMessage: timers go to the queue */
+static int rawin_depth, rawin_loops;                     /* inside a WM_INPUT of Raw Input (winapi_ext.inc) / its GetMessage calls */
 
 static vb_i32 tick_ms() { return (vb_i32)(QDateTime::currentMSecsSinceEpoch() & 0x7FFFFFFF); }
 static vb_i32 makelp(int lo, int hi) { return (vb_i32)((vb_u32)(lo & 0xFFFF) | ((vb_u32)(hi & 0xFFFF) << 16)); }
@@ -278,6 +279,10 @@ static vb_i64 u_GetClassInfoExW(vb_i32 argc, vb_dllarg *a)
 
 /* ---------------------------------------------------------------- windows */
 static void wnd_destroy(ApiWnd *w);
+#ifdef _WIN32
+static vb_i32 win_create_window(const QString &cls, vb_i32 atom, const QString &title, vb_i32 ex, vb_i32 style, int x, int y,
+                                int cx, int cy, vb_i32 parent, vb_i32 menu, vb_i32 inst, void *param, vb_i32 *err);
+#endif
 static vb_i64 create_window(vb_i32 argc, vb_dllarg *a, bool wide)
 {
     if (argc < 12) return 0;
@@ -286,6 +291,19 @@ static vb_i64 create_window(vb_i32 argc, vb_dllarg *a, bool wide)
     QString cname = (a[1].kind == VBD_INT && (vb_u32)np < 0x10000 && np) ? QString("#%1").arg(np)
                     : wide && (a[1].kind == VBD_INT || a[1].kind == VBD_PTR) ? wstr_arg(&a[1]) : astr(&a[1]);
     QString title = wide && (a[2].kind == VBD_INT || a[2].kind == VBD_PTR) ? wstr_arg(&a[2]) : astr(&a[2]);
+#ifdef _WIN32
+    if ((vb_i32)A(&a[8]) == -3 && wclasses.find(cname.toLower()) == wclasses.end()) {
+        /* a message-only window (HWND_MESSAGE) of a class of Windows: Windows' own, as the program's machine code and
+           WSAAsyncSelect want a real window (wqweto's cAsyncSocket: its helper window, subclassed by its thunk) */
+        vb_i32 err = 0;
+        vb_i32 h = win_create_window(cname.startsWith('#') ? QString() : cname, cname.startsWith('#') ? np : 0, title,
+                                     exstyle, style, (int)A(&a[4]), (int)A(&a[5]), (int)A(&a[6]), (int)A(&a[7]), -3,
+                                     (vb_i32)A(&a[9]), (vb_i32)A(&a[10]),
+                                     a[11].kind == VBD_PTR ? a[11].p : (void *)(intptr_t)(vb_i32)A(&a[11]), &err);
+        if (!h) vb_setlasterr(err);
+        return h;
+    }
+#endif
     auto it = wclasses.find(cname.toLower());
     if (it == wclasses.end()) {                 /* the classes of Windows and comctl32 (winapi_ctl.inc) */
         vb_i32 h = sys_create(cname, wide, exstyle, title, style, (int)A(&a[4]), (int)A(&a[5]), (int)A(&a[6]), (int)A(&a[7]),
@@ -462,6 +480,7 @@ static vb_i64 u_GetMessageA(vb_i32 argc, vb_dllarg *a)
     if (h && h != -1 && !widget_of_hwnd(h)) { vb_setlasterr(1400); return -1; }   /* ERROR_INVALID_WINDOW_HANDLE */
     ensure_app();
     flush_pending();
+    if (rawin_depth > 0) rawin_loops++;
     WinMsg m;
     msgloop_depth++;
     while (!msg_next(&m, h, lo, hi, true)) {
@@ -502,7 +521,7 @@ static vb_i64 u_DispatchMessageA(vb_i32 argc, vb_dllarg *a)
     unsigned char *d = argc ? (unsigned char *)vb_dllarg_ptr(&a[0], 28) : nullptr;
     if (!d) return 0;
     vb_i32 h, msg, wp, lp; memcpy(&h, d, 4); memcpy(&msg, d + 4, 4); memcpy(&wp, d + 8, 4); memcpy(&lp, d + 12, 4);
-    if (msg == WM_TIMER && lp && vb_callback_fn(lp)) {   /* a TimerProc */
+    if (msg == WM_TIMER && lp && vb_callback_ok(lp)) {   /* a TimerProc */
         vb_i32 args[4] = { h, WM_TIMER, wp, tick_ms() };
         return vb_callback(lp, 4, args);
     }

@@ -2,6 +2,14 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **1.3.2** runs console programs: with F5 a program without forms that reads and writes the console opens
+> in a terminal window on Linux and in a console window on Windows, and `Open "/dev/stdout"`, `"CON"` and
+> `GetStdHandle` work on both, in any language (see [Console programs](#console-programs)). A project keeps
+> its code page in the `.vbp` when its code needs one, and a save never leaves an empty file. It builds 72 of
+> wqweto's 80 public VB6 projects on Linux, with TLI, memory streams, enhanced metafiles kept as vectors, Raw
+> Input, the running object table, Paul Caton's and Matthew Curland's thunks and VB6's whole twips (see
+> [Advanced VB6 code](#advanced-vb6-code)); user controls that draw with vbRichClient 6 (RC6) look as in VB6;
+> and the launcher of the Windows editions says why the IDE could not start (see [Windows](#windows)).
 > **1.3.1** runs Krool's VBCCR controls (the common controls written in VB6, MIT) from their source on Linux
 > as on Windows: his whole `ComCtlsDemo` builds and runs on Linux as in VB6 (issue #5), with what it makes with
 > `CreateWindowEx` - the ListView's groups, tiles, virtual mode and custom draw, the ReBar, the Pager, the rich
@@ -69,6 +77,10 @@ they did on Windows: the same events in the same order, the same numbers and dat
   controls of comctl32, menus of user32, task dialogs and the shell of Windows (folders, file operations,
   context menus, thumbnails, searches, previews) for the programs that call them (see
   [Windows API](#windows-api)).
+* **Advanced VB6 code:** typed `#Const` expressions, machine-code thunks, message-only windows, memory
+  streams with GDI+, enhanced metafiles kept as vectors, Raw Input, the running object table, TLI and
+  windowless transparent user controls, checked against wqweto's public projects (see
+  [Advanced VB6 code](#advanced-vb6-code)).
 * **C and assembler:** `Declare` calls procedures of object files that are linked into the program:
   Microsoft COFF `.obj` / `.lib` (Pelles C, Visual C++, POASM, MASM, NASM, mingw-w64) and ELF `.o` / `.a`,
   with `CDecl` for C procedures (see [Your own C and assembler code](#your-own-c-and-assembler-code-object-files)).
@@ -96,6 +108,7 @@ they did on Windows: the same events in the same order, the same numbers and dat
 * [Download](#download)
 * [Quick start](#quick-start)
 * [Windows](#windows)
+* [Console programs](#console-programs)
 * [Examples](#examples)
 * [The IDE](#the-ide)
 * [Add-Ins and wizards](#add-ins-and-wizards)
@@ -103,6 +116,7 @@ they did on Windows: the same events in the same order, the same numbers and dat
 * [Forms and controls](#forms-and-controls)
 * [Databases](#databases)
 * [Windows API](#windows-api)
+* [Advanced VB6 code](#advanced-vb6-code)
 * [Your own C and assembler code](#your-own-c-and-assembler-code-object-files)
 * [COM and OLE](#com-and-ole)
 * [DDE](#dde)
@@ -216,10 +230,10 @@ Each zip also has `README.md`, `LICENSE` and `licenses/`, the licenses of the th
 it carries. The AppImage runs on Ubuntu 24.04 and other current x86-64 Linux distributions:
 
 ```sh
-unzip LinBASIC-Studio-1.3.1-linux-x86_64.zip
-cd LinBASIC-Studio-1.3.1-linux-x86_64
-chmod +x LinBASIC-Studio-1.3.1-x86_64.AppImage
-./LinBASIC-Studio-1.3.1-x86_64.AppImage
+unzip LinBASIC-Studio-1.3.2-linux-x86_64.zip
+cd LinBASIC-Studio-1.3.2-linux-x86_64
+chmod +x LinBASIC-Studio-1.3.2-x86_64.AppImage
+./LinBASIC-Studio-1.3.2-x86_64.AppImage
 ```
 
 ## Quick start
@@ -236,9 +250,9 @@ chmod +x LinBASIC-Studio-1.3.1-x86_64.AppImage
 **On the command line**
 
 ```sh
-./LinBASIC-Studio-1.3.1-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
+./LinBASIC-Studio-1.3.2-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
 ./hello
-./LinBASIC-Studio-1.3.1-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
+./LinBASIC-Studio-1.3.2-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
 ```
 
 A program with forms gets `libvbforms.so` next to it and uses the Qt 6 of the computer when it runs on
@@ -251,7 +265,7 @@ Documents folder or a USB stick (not *Program Files*), and start `LinBASIC Studi
 installed, and the settings stay in the `settings` folder next to it.
 
 ```
-LinBASIC-Studio-1.3.1-win64\
+LinBASIC-Studio-1.3.2-win64\
   LinBASIC Studio.exe   the IDE
   lbvc.cmd              the compiler:  lbvc MyProject.vbp -o MyProject.exe
   python\               Python 3.8 with PyQt5 and QScintilla (the IDE)
@@ -269,7 +283,8 @@ LinBASIC-Studio-1.3.1-win64\
   show the dialogs of Windows. **Project → Properties → Make → Windows Program** can make it a console
   program instead (its standard input and output in a console window; LinBASIC Studio keeps the choice as
   `Subsystem=Console` under `[LinBASIC]` at the end of the `.vbp`, which VB6 leaves alone; `lbvc --console`
-  does the same).
+  does the same). **F5** runs a console program in a console window of its own (see
+  [Console programs](#console-programs)).
 * On Windows, `Declare` calls the real DLLs (kernel32, user32 and your own, `__stdcall` on 32-bit).
   `AddressOf` gives a real procedure that Windows calls back: a window procedure in a `WNDCLASSEX` for
   `RegisterClassEx`, `SetWindowLong`, `SetTimer`, `EnumWindows` … So a program without forms can make its
@@ -284,8 +299,55 @@ LinBASIC-Studio-1.3.1-win64\
   `DispatchMessage`, `PostMessage`, `BeginPaint` with the GDI procedures on the window, `SetWindowLong`
   subclassing with `CallWindowProc`).
 * Windows 7 needs SP1 with the Universal C Runtime update KB2999226, which Windows Update installs.
+* When `LinBASIC Studio.exe` cannot start the IDE it shows why, and what Python wrote is in
+  `LinBASIC Studio.log` next to it (or in `%TEMP%` when that folder cannot be written).
+* **Known issue, Windows 7 (issue #10):** a hidden `api-ms-win-core-path-l1-1-0.dll` in
+  `C:\Windows\System32` (Windows 7 has no such file: another program put it there) breaks the paths of
+  Python 3.8, so the 64-bit IDE stops with *No module named 'encodings'*. The launcher names the file when it
+  is there; rename it in a Command Prompt run as administrator:
+  `ren C:\Windows\System32\api-ms-win-core-path-l1-1-0.dll api-ms-win-core-path-l1-1-0.dll.bak`
 * Qt 6 needs Windows 10, so the Windows IDE and the Windows programs use Qt 5.15 and Python 3.8, the
   last versions for Windows 7. The IDE is written for PyQt6 and runs on PyQt5 under the names of PyQt6.
+
+## Console programs
+
+A Standard EXE without forms that starts in `Sub Main` is a console program when it reads and writes the
+console. VB6 has no console object; LinBASIC Studio opens the standard streams as files, on Linux and on
+Windows:
+
+```vb
+Sub Main()
+    Dim fo As Integer, fi As Integer, s As String
+    fo = FreeFile: Open "/dev/stdout" For Output As #fo
+    fi = FreeFile: Open "/dev/stdin" For Input As #fi
+    Print #fo, "What is your name?"
+    Line Input #fi, s
+    Print #fo, "Hello, "; s
+    Close #fi, #fo
+End Sub
+```
+
+* `"/dev/stdout"`, `"/dev/stdin"`, `"/dev/stderr"`, `"CON"` (for input the standard input, else the standard
+  output), `"CONIN$"` and `"CONOUT$"` work on both systems, also when the output goes to a pipe or a file
+  (`./prog | less`, `./prog > out.txt`). The text is UTF-8 on Linux and Unicode in the console of Windows, so
+  Greek or any other language shows as it was typed. `Do While Not EOF(fi)` reads all of the input, as a filter.
+* `GetStdHandle` with `WriteFile` / `ReadFile` (and `WriteConsoleA` / `ReadConsoleA`), as VB6 programs do it,
+  work too; on Linux LinBASIC Studio has these procedures itself.
+* **F5** runs a console program in a window of its own: a terminal on Linux (GNOME Terminal, Konsole, Xfce
+  Terminal, MATE Terminal, Tilix, Terminator, kitty, Alacritty or xterm), a console window on Windows.
+  `Debug.Print` still goes to the Immediate window and run-time errors to the IDE; the window waits for a key
+  at the end, and **Run → End** closes it. The IDE takes a project for a console program when
+  **Project → Properties → Make** says *Console program*, or when its code opens one of the names above or
+  calls `GetStdHandle`, `ReadConsole` or `WriteConsole`. A program without forms that only shows `MsgBox`
+  gets no window.
+* **File → Make:** on Linux the program uses the terminal it is started from. For Windows choose
+  **Project → Properties → Make → Console program**: a Windows program (the default, as in VB6) has no
+  console, and Make says so in the Output window.
+* **The code page:** VB6 keeps the files of a project in one ANSI code page. When the code has characters that
+  the project's code page has not (Greek text in a project of cp1252), the IDE offers the code page that has
+  them all and keeps it in the `.vbp` as `CodePage=cp1253` under `[LinBASIC]`; the compiler reads the files
+  with it, and on Linux the program uses it as its ANSI code page (files, `Declare`s). A save goes through a
+  temporary file, so an error never leaves an empty file.
 
 ## Examples
 
@@ -1031,6 +1093,299 @@ Sub Main()
     GdiplusShutdown token
 End Sub
 ```
+
+## Advanced VB6 code
+
+Some VB6 projects go far past forms and controls: they write machine code into memory, call COM interfaces
+through type libraries, keep objects in the running object table, draw with GDI+ into streams and record
+enhanced metafiles. LinBASIC Studio was checked against such code with the public projects of Vladimir Vissoultchev
+(wqweto, 80 `.vbp` files: VbAsyncSocket, VbYoga, NinePatch, VbQRCodegen, VbVncServer, ZipArchive, PrintersCombo
+and others) and every behaviour below was compared with what VB6 itself does. This section shows what works and
+how, with small examples you can paste into a project.
+
+### Conditional compilation with typed values
+
+`#Const` and `#If` take the same expressions as VB6, with typed values and VB6's errors. The functions VB6
+allows there are `Int`, `Fix`, `Abs`, `Sgn`, `Len`, `LenB` and the conversions `CBool`, `CByte`, `CCur`,
+`CDate`, `CDbl`, `CInt`, `CLng`, `CSng`, `CStr` and `CVar`; any other name is "Variable not defined", as in VB6.
+
+```vb
+' in the project's properties (Make tab), Conditional Compilation Arguments: ASYNCSOCKET_CAPTURE_TRAFFIC = 1
+#Const ImplCaptureTraffic = CLng(ASYNCSOCKET_CAPTURE_TRAFFIC)
+#Const ImplUseShared = (ImplCaptureTraffic <> 0) And Not Win16
+
+#If ImplCaptureTraffic Then
+    Private m_sTraffic As String
+#End If
+```
+
+A name that was never defined is a `Variant` 0 (not `Empty`), `Win32` is 1, and text comparisons ignore
+case, as VB6's do. A `#Const` inside a branch that is left out still counts, and a second `#Const` of the
+same name in a module is "Duplicate definition" even in another branch.
+
+### Named arguments
+
+Named arguments may follow positional ones, also on late-bound objects of the program's own classes:
+
+```vb
+' cBuffer.cls
+Public Sub WriteLong(Buffer() As Byte, ByVal Value As Long, Optional ByVal Size As Long = 4, Optional ByVal Pos As Long = -1)
+    ...
+End Sub
+
+' anywhere
+Dim o As Object
+Set o = New cBuffer
+o.WriteLong baBuf, &H1234, Size:=2          ' positional, then named
+o.WriteLong Pos:=10, Value:=7, Buffer:=baBuf ' any order
+```
+
+A name that is not a parameter gives error 448 ("Named argument not found"), as in VB6, and a `ByRef`
+argument passed by name is written back.
+
+### Declare functions that return an array or a Type
+
+A `Declare` can return an array (VB6 takes it for `SafeArrayCreateVector`) or a user-defined type (returned
+in registers up to 8 bytes, through a hidden pointer above that):
+
+```vb
+Private Declare Function SafeArrayCreateVector Lib "oleaut32" (ByVal vt As VbVarType, ByVal lLow As Long, ByVal lCount As Long) As Byte()
+Private Declare Function YGNodeStyleGetWidth Lib "yoga" (ByVal node As Long) As YogaValue   ' Type YogaValue: Value As Single, Unit As Long
+
+Dim b() As Byte
+b = SafeArrayCreateVector(vbByte, 4, 0)      ' an empty array: LBound 4, UBound 3, as in VB6
+```
+
+### Machine code (thunks)
+
+Projects write small x86 programs into memory and call them with `CallWindowProc`, or make COM objects of
+them for subclassing and callbacks. On Windows that code runs as it is. On Linux (x86-64) it cannot run, so
+the runtime reads the well-known thunks and does what they do:
+
+* Paul Caton's `cSuperClass` (2002): the window procedure filter with its `Before` / `After` messages;
+* Matthew Curland's `PushParamThunk` (`mdSubclass` and others), also through `CallWindowProc` and `SetTimer`;
+* the thunks that write a "lightweight object" into an object variable (wqweto's `InitAddressOfMethod`): the
+  variable stays `Nothing`, so the program takes its own fallback path instead of crashing.
+
+`AddressOf` procedures work everywhere (window procedures, timers, enumerations, sort callbacks), and so do
+`VirtualProtect`, `VirtualAlloc`, `FlushInstructionCache`, `CopyMemory` / `RtlMoveMemory` and `PutMem4` on
+the memory of the program's own variables.
+
+### Message-only windows
+
+A class of Windows made without a parent or with `HWND_MESSAGE` is found again by `FindWindowEx`, and keeps
+its `GWL_USERDATA`. VbAsyncSocket's helper window is made this way:
+
+```vb
+Private Const HWND_MESSAGE As Long = -3
+Private Const GWL_USERDATA As Long = -21
+
+sName = GetCurrentProcessId() & ":" & App.ThreadID & ":My Helper Window"
+hWnd = FindWindowEx(HWND_MESSAGE, 0, StrPtr("STATIC"), StrPtr(sName))
+If hWnd = 0 Then
+    hWnd = CreateWindowEx(0, StrPtr("STATIC"), StrPtr(sName), 0, 0, 0, 0, 0, HWND_MESSAGE, 0, App.hInstance, ByVal 0)
+End If
+Call SetWindowLong(hWnd, GWL_USERDATA, ObjPtr(Me))
+Debug.Print GetWindowLong(hWnd, GWL_USERDATA) = ObjPtr(Me)    ' True
+```
+
+On Linux the window belongs to the runtime; on Windows a message-only window is a real one of `user32`, so
+`WSAAsyncSelect` and the program's own machine code can use it.
+
+### Windowless and transparent user controls
+
+A user control with `BackStyle = 0 - Transparent` (and `Windowless = True`, `HasDC = False`) shows the form
+behind it, and what its `Paint` event draws into `hDC` is shown on top. NinePatch's `ctxNineButton` draws its
+buttons this way, with GDI+ or with `FillRect`:
+
+```vb
+' UserControl: BackStyle = 0 'Transparent, HasDC = False, Windowless = True
+Private Declare Function FillRect Lib "user32" (ByVal hDC As Long, lpRect As RECT, ByVal hBrush As Long) As Long
+Private Declare Function CreateSolidBrush Lib "gdi32" (ByVal crColor As Long) As Long
+Private Declare Function DeleteObject Lib "gdi32" (ByVal hObject As Long) As Long
+
+Private Sub UserControl_Paint()
+    Dim r As RECT, hBrush As Long
+    r.Right = ScaleX(ScaleWidth, ScaleMode, vbPixels)
+    r.Bottom = ScaleY(ScaleHeight, ScaleMode, vbPixels) \ 2
+    hBrush = CreateSolidBrush(vbRed)
+    FillRect hDC, r, hBrush          ' the upper half is red, the lower half shows the form
+    DeleteObject hBrush
+End Sub
+```
+
+### Memory streams and GDI+
+
+`SHCreateMemStream` and `CreateStreamOnHGlobal` give an `IStream` of memory, which `GdipLoadImageFromStream`
+and `GdipSaveImageToStream` read and write. More than 110 functions of GDI+ are there on Linux too (bitmaps,
+graphics, pens, brushes, paths, matrices, image attributes with color matrices, fonts and text, the blur effect).
+
+```vb
+Private Declare Function SHCreateMemStream Lib "shlwapi" Alias "#12" (pInit As Any, ByVal cbInit As Long) As IUnknown
+Private Declare Function GdipLoadImageFromStream Lib "gdiplus" (ByVal Stream As IUnknown, Image As Long) As Long
+Private Declare Function GdipGetImageWidth Lib "gdiplus" (ByVal Image As Long, Width As Long) As Long
+
+Dim baPng() As Byte, pStream As IUnknown, hImage As Long, lWidth As Long
+baPng = LoadResData("LOGO", "PNG")
+Set pStream = SHCreateMemStream(baPng(0), UBound(baPng) + 1)
+If GdipLoadImageFromStream(pStream, hImage) = 0 Then
+    GdipGetImageWidth hImage, lWidth
+End If
+```
+
+### Enhanced metafiles
+
+`CreateEnhMetaFile` gives a device context that records a picture; `CloseEnhMetaFile` gives its handle and
+`OleCreatePictureIndirect` with `PICTYPE_ENHMETAFILE` makes a `StdPicture` of it (`Picture.Type` = 4). The
+picture keeps its drawing as vectors: an `Image` with `Stretch = True` and `PaintPicture` draw it again at the
+size asked, so lines stay sharp at any size, as when VB6 plays a metafile. The map modes `MM_TEXT`,
+`MM_LOMETRIC`, `MM_HIMETRIC`, `MM_LOENGLISH`, `MM_HIENGLISH` and `MM_TWIPS` are there.
+
+```vb
+Private Const MM_TWIPS As Long = 6
+Private Const PICTYPE_ENHMETAFILE As Long = 4
+
+hDC = CreateEnhMetaFile(0, vbNullString, ByVal 0, vbNullString)
+SetMapMode hDC, MM_TWIPS                        ' y goes up, as in Windows
+hBrush = SelectObject(hDC, GetStockObject(BLACK_BRUSH))
+Rectangle hDC, 0, 0, 1440, -1440                ' one inch
+hEmf = CloseEnhMetaFile(hDC)
+
+With uDesc
+    .Size = Len(uDesc)
+    .Type = PICTYPE_ENHMETAFILE
+    .hPic = hEmf
+End With
+OleCreatePictureIndirect uDesc, IID_IPicture(0), 1, oPic
+Set Image1.Picture = oPic                       ' Image1.Stretch = True: a sharp square at any size
+```
+
+wqweto's VbQRCodegen draws its QR codes this way. Lines, shapes, polygons (`PolyPolygon`, `PolyPolyline`),
+text and `FillRect` are kept as vectors; regions, edges and gradients drawn into a metafile are kept as pixels.
+
+### Raw Input
+
+`RegisterRawInputDevices` with `RIDEV_INPUTSINK` sends `WM_INPUT` to the window procedure of the program
+(or to the queue of its `GetMessage` loop), and `GetRawInputData` gives the `RAWINPUT` of 32-bit Windows.
+`GetRawInputDeviceList` and `GetRawInputDeviceInfo` list the keyboard. A barcode scanner that types like a
+keyboard can be read this way (wqweto's UsbBarcodeScanner):
+
+```vb
+Private Type RAWINPUTDEVICE
+    usUsagePage As Integer
+    usUsage As Integer
+    dwFlags As Long
+    hwndTarget As Long
+End Type
+Private Const RIDEV_INPUTSINK As Long = &H100
+
+Dim uDev As RAWINPUTDEVICE
+uDev.usUsagePage = 1: uDev.usUsage = 6          ' the keyboard
+uDev.dwFlags = RIDEV_INPUTSINK
+uDev.hwndTarget = hWnd                          ' a window of the program, subclassed for WM_INPUT (&HFF)
+RegisterRawInputDevices uDev, 1, Len(uDev)
+```
+
+### The running object table
+
+`RegisterActiveObject`, `RevokeActiveObject` and `GetActiveObject` keep and find objects by CLSID. On Linux
+with Wine the table is Wine's, so two programs (also a program of LinBASIC Studio and one of Windows in the same
+Wine prefix) find each other's objects; without Wine the table is the program's own. As in VB6, an object of a
+private class (`Instancing = Private` or `VB_Exposed = False`) cannot be registered:
+
+```vb
+hr = RegisterActiveObject(oWorker, uClsid, ACTIVEOBJECT_WEAK, lCookie)
+' oWorker of a public class (an ActiveX DLL / EXE project): hr = 0, lCookie <> 0
+' oWorker of a private class:                              hr = &H800A0062, and GetActiveObject finds nothing
+```
+
+### ActiveX DLLs made with VB6 (vbRichClient / RC6)
+
+Libraries that were themselves written in VB6, such as Olaf Schmidt's vbRichClient 6 (`RC6.dll`, cairo
+drawing), are used as VB6 uses them: early-bound calls with the Optional parameters left out (their default
+values, or 0 / "" / False / Nothing for one without a default), enums of VB6's own libraries in their parameters
+(`AlignmentConstants`), and a `StdPicture` the library returns can be put into `Picture` properties:
+
+```vb
+' a reference to RC6 (vbRichClient 6); in a UserControl with ScaleMode = vbPixels
+Dim Srf As cCairoSurface, CC As cCairoContext
+Set Srf = Cairo.CreateSurface(ScaleWidth, ScaleHeight)
+Set CC = Srf.CreateContext
+CC.RoundedRect 1, 1, Srf.Width - 2, Srf.Height - 2, 5     ' DrawInsideBounds, CornerMask = 15 ... left out
+CC.SetSourceColor vbYellow
+CC.Stroke
+CC.SelectFont "Arial", 10, vbBlack, True
+CC.DrawText 0, 0, Srf.Width, Srf.Height, "Caption", False, vbCenter, , 1
+Set UserControl.Picture = Srf.Picture                     ' the library's picture, drawn by the control
+```
+
+On Windows the library runs in the program. On Linux it runs in Wine through `lbcomhost.exe`: register it there
+(`wine regsvr32 RC6.dll`, with `cairo_sqlite.dll` and `DirectCOM.dll` next to it), and put the VB6 runtime
+`msvbvm60.dll` into the prefix's `system32` if the prefix does not have it.
+
+### Type library information (TLI)
+
+`CreateObject("TLI.TLIApplication")` (and `TLI.TLIApplication` of a reference to `TLBINF32.DLL`) is the
+runtime's own for the objects of the program, so test runners such as SimplyVBUnit can list the members of a
+class and call them by name:
+
+```vb
+Dim oTli As Object, oMember As Object
+Set oTli = CreateObject("TLI.TLIApplication")
+For Each oMember In oTli.InterfaceInfoFromObject(oTests).Members
+    If oMember.Name Like "Test*" Then oTli.InvokeHookSub oTests, oMember.Name, INVOKE_FUNC
+Next
+```
+
+For the objects of other COM libraries the real `TLBINF32.DLL` is used (on Linux through Wine).
+
+### Positions in whole twips
+
+VB6 keeps the `Left`, `Top`, `Width` and `Height` of a control in whole twips, rounded half to even, whatever
+the `ScaleMode` of its container; so does LinBASIC Studio. Millimeters and centimeters use VB6's own
+56.692857 twips per millimeter, and a user scale goes through pixels in `Single` as VB6 does:
+
+```vb
+Command1.Left = 100.5: Command1.Top = 101.5
+Debug.Print Command1.Left, Command1.Top          ' 100   102
+
+Picture1.ScaleMode = vbPixels                     ' 15 twips a pixel
+Command2.Left = 10.4                              ' 156 twips
+Debug.Print Command2.Left                         ' 10,4
+Command2.Width = 60.6                             ' 909 twips
+Debug.Print Command2.Width                        ' 60,6
+
+Picture1.ScaleMode = vbMillimeters
+Command2.Left = 3.33                              ' 189 twips
+Debug.Print Command2.Left                         ' 3,333753 (as VB6)
+```
+
+A control is placed at the nearest pixel (a PictureBox 4000 twips wide is 267 pixels, 263 inside its border),
+as VB6 places it.
+
+### Other DLLs next to the program
+
+A `Declare` of a DLL that is not part of Windows looks for it in the program's folder (`App.Path`) first, as
+Windows does. On Linux the same `Declare` loads a shared library of the same name: `Lib "yoga"` is `yoga.dll`
+on Windows and `libyoga.so` on Linux, so a project like VbYoga's FlexContainer only needs the library built
+for each system and put next to the program.
+
+### What does not work
+
+* **Direct3D 11** is Windows only: on Linux there is no `d3d11`. In Wine, swap chains with multisampling
+  (`SampleDesc.Count` above 1, which VBD3D11's tutorials 8 and 9 ask for) fail with `0x8876086A` because Wine
+  does not support them (a C program fails the same way there); on Windows they run. DXGI Desktop Duplication
+  (VbVncServer's screen capture) is not implemented by Wine either.
+* **Winsock on Linux:** `ws2_32` / `wsock32` (sockets through `Declare`: `WSAStartup`, `socket`,
+  `WSAAsyncSelect` ...) is not emulated on Linux (VbAsyncSocket, VbVncServer); the Winsock control is. On
+  Windows they work.
+* **Certificates:** `CertCreateSelfSignCertificate` and the private keys of `crypt32` / `advapi32`
+  (`CryptGenKey`, `CryptExportKey`) are not emulated on Linux, so a TLS server of VbAsyncSocket has no
+  certificate of its own there.
+* **Thunks** other than the ones listed above do nothing on Linux: a program that needs them for its work
+  (not only for subclassing) runs on Windows.
+* Reading the internal tables of a VB6 executable (VbPeg's runner) or the VB6 IDE's `VBE` object (Xbrz's
+  test) cannot work in a program that VB6 did not compile.
 
 ## Your own C and assembler code (object files)
 
@@ -2738,7 +3093,9 @@ network and no access to your desktop session or your screen.
   * setup programs: the Package and Deployment Wizard makes portable packages (an AppImage, a folder or
     an archive)
 * **Win32 API:** a window of another program cannot be found or changed on Linux. `FindWindow`
-  finds the program's own forms.
+  finds the program's own forms, and `FindWindowEx` also the windows it made with `CreateWindowEx`. Direct3D 11,
+  Winsock through `Declare` and the certificates of `crypt32` are not there on Linux (see
+  [What does not work](#what-does-not-work)).
 * **Help:** on Linux the `.hlp` files are shown by the reader of the runtime: the files of WinHelp 3.0
   (1990) are not read, annotations and the hotspots of `.shg` pictures are not supported, and the macros
   that the reader does not know are ignored. CommonDialog.ShowHelp opens a `.chm` file (VB6 calls WinHelp,
@@ -2837,7 +3194,7 @@ ide/run.sh examples/Hello/Hello.vbp            # the IDE from the source tree
 compiler/lbvc/     the compiler: lexer, parser, code generator, driver; project/ (the VB6 file
                    formats), typelib.py (COM type libraries)
 runtime/           the runtime (C): libvbrt (language, VBA, files, Declare and the Windows API,
-                   Scripting, MCI, MSComm, the debugger's end), forms/ (libvbforms, C++ and Qt: forms,
+                   Scripting, MCI, MSComm, TLI in tli.c, the debugger's end), forms/ (libvbforms, C++ and Qt: forms,
                    controls, .ocx controls, user controls, Data Report, the GUI Windows API, the
                    help of the programs with CHMLib in forms/chm and the .hlp reader forms/hlp.inc),
                    db/ (libvbdb: DAO, ADO, ODBC, data binding, SQLite, Jet .mdb files)

@@ -1,0 +1,6 @@
+Type=Exe
+Module=ModMain; ModMain.bas
+Class=cT; cT.cls
+Startup="Sub Main"
+ExeName32="c53_named_args_after_positional.exe"
+Name="c53_named_args_after_positional"

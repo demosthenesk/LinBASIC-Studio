@@ -286,9 +286,11 @@ def _retval_declare(lb, t, m):
     rty = ps[-1].get('type') or ''
     rv = lb.vb(rty)
     kind = lb.kind_of(rty) if isinstance(rty, str) else None
-    if rv is None or rv[0] in ('Variant', 'String') or rv[0].endswith('()') or kind == 'record':
-        return None                             # (a record, a Variant or a BSTR of the DLL: not here)
-    if rv[0] == 'Object':                       # IShellFolder of SHGetDesktopFolder: the interface of the library
+    if rv is None or rv[0] in ('Variant', 'String') or rv[0].endswith('()'):
+        return None                             # (a Variant or a BSTR of the DLL: not here)
+    if kind == 'record':                        # IIDFromString(sz) As VBGUID (wqweto's VBD3D11.tlb, SevenZip.tlb):
+        rt_name, mark = rv[0], 'rec:' + rv[0]   # the record in VB6's layout, made and read back by the runtime
+    elif rv[0] == 'Object':                       # IShellFolder of SHGetDesktopFolder: the interface of the library
         rt_name = rty if kind in ('interface', 'dispatch', 'coclass') and rty.lower() not in ('iunknown', 'idispatch') \
             else 'Object'
         mark = 'Object'
@@ -335,8 +337,11 @@ def sources(docs, project_texts, module_names):
         for t in doc.get('types', []):
             if t['kind'] != 'module' or not t.get('dll'):
                 continue
-            lines, wides = [], {}
+            lines, wides, lets = [], {}, []
             for m in t.get('members', []):
+                if m['kind'] == 'func' and m.get('invoke') in ('let', 'set') and m.get('params'):
+                    lets.append(m)              # [propput] of a module: after the [propget] of the same name
+                    continue
                 if m['kind'] != 'func' or m['name'].lower() in seen_procs:
                     continue
                 d = _declare(lb, t, m)
@@ -346,6 +351,23 @@ def sources(docs, project_texts, module_names):
                 lines.append(d[0])
                 if d[1]:
                     wides[m['name'].lower()] = d[1]
+            for m in lets:
+                # MemLong(Address) = v, ObjectPtr(o) = p of the VBVM60 module of SimplyVBUnitType.tlb ([propput,
+                # entry("PutMem4")]): a hidden Declare Sub with the value last; ':let:<it>' on the Function of that
+                # name tells cgen to call it for an assignment (wqweto's VbYogaTests)
+                g = m['name'].lower()
+                if g not in wides and not any(re.match(rf'Public Declare \w+ {re.escape(m["name"])} ', x, re.I)
+                                              for x in lines):
+                    continue
+                ln = _ident('LbLet_' + m['name'], taken | seen_procs)
+                d = _declare(lb, t, dict(m, name=ln, returns='void'))
+                if d is None:
+                    continue
+                seen_procs.add(ln.lower())
+                lines.append(d[0])
+                if d[1]:
+                    wides[ln.lower()] = d[1]
+                wides[g] = set(wides.get(g) or ()) | {':let:' + ln}
             if not lines:
                 continue
             name = t['name'] if t['name'].lower() not in taken and t['name'].upper() not in KEYWORDS else \

@@ -167,10 +167,47 @@ void vb_aextern_drop(const void *lo, vb_i64 n)
     }
 }
 
+/* an array over a SAFEARRAY of the program (SetSAPtr a(), VarPtr(sa) / CopyMemory ByVal VarPtrArray(a), VarPtr(sa)):
+   in VB6 the array IS that descriptor, so what the program writes into sa afterwards - its pvData (SimplyVBUnit's
+   UIListBox: SetSAPtr mDrawItem, VarPtr(mDrawItemSA) then mDrawItemSA.pvData = lParam), its cElements - shows in
+   the array: an element of it reads the descriptor again (vb_aextern_sync) while such arrays exist */
+int vb_live_n;
+static struct { vbarr *a; const unsigned char *sa; vb_i32 pv, cnt; } live[32];
+static void live_drop(vbarr *a)
+{
+    for (int i = 0; i < vb_live_n; i++) if (live[i].a == a) { live[i] = live[--vb_live_n]; return; }
+}
+void vb_aextern_live(vbarr *a, const void *sa)
+{
+    live_drop(a);
+    if (!sa || a->fixed != VBA_EXTERN || a->nd != 1 || vb_live_n >= 32) return;
+    live[vb_live_n].a = a; live[vb_live_n].sa = (const unsigned char *)sa;
+    memcpy(&live[vb_live_n].pv, (const unsigned char *)sa + 12, 4);
+    memcpy(&live[vb_live_n].cnt, (const unsigned char *)sa + 16, 4);
+    vb_live_n++;
+}
+void vb_aextern_sync(vbarr *a)
+{
+    for (int i = 0; i < vb_live_n; i++) {
+        if (live[i].a != a) continue;
+        vb_i32 pv, cnt, lo;
+        memcpy(&pv, live[i].sa + 12, 4); memcpy(&cnt, live[i].sa + 16, 4); memcpy(&lo, live[i].sa + 20, 4);
+        if (pv == live[i].pv && cnt == live[i].cnt) return;
+        live[i].pv = pv; live[i].cnt = cnt;
+        if (cnt < 0) cnt = 0;
+        void *d = pv && cnt ? vb_ptr_try(pv, cnt * (a->esz > 0 ? a->esz : 1)) : 0;
+        a->data = (char *)d;
+        a->lb[0] = lo; a->ub[0] = lo + cnt - 1; a->n = d ? cnt : 0;
+        if (!d) a->ub[0] = lo - 1;
+        return;
+    }
+}
+
 void vb_afree(vbarr *a)
 {
     if (a->fixed == VBA_EXTERN) {                 /* the memory of an object (a locked surface): only let go */
         ext_unbind(a);
+        if (vb_live_n) live_drop(a);
         a->data = 0; a->nd = 0; a->n = 0; a->fixed = 0;
         return;
     }
@@ -194,6 +231,7 @@ void *vb_aelem_err(vbarr *a)
 void *vb_aelem_nc(vbarr *a, vb_i32 nd, ...)
 {
     static char scratch[65536];
+    if (a->fixed == VBA_EXTERN) vb_aextern_sync(a);
     if (!a->nd || !a->data) { vb_raise(91); memset(scratch, 0, sizeof scratch); return scratch; }
     va_list ap; va_start(ap, nd);
     vb_i64 off = 0;
@@ -211,6 +249,7 @@ void *vb_aelem_nc(vbarr *a, vb_i32 nd, ...)
 
 void *vb_aelem(vbarr *a, vb_i32 nd, ...)
 {
+    if (a->fixed == VBA_EXTERN) vb_aextern_sync(a);
     if (a->nd != nd) return vb_aelem_err(a);
     va_list ap; va_start(ap, nd);
     vb_i64 off = 0;
@@ -230,6 +269,7 @@ vb_i32 vb_lbound(vbarr *a, vb_i32 dim)
 }
 vb_i32 vb_ubound(vbarr *a, vb_i32 dim)
 {
+    if (a->fixed == VBA_EXTERN) vb_aextern_sync(a);
     if (dim < 1 || dim > a->nd) { vb_raise(9); return 0; }
     return a->ub[dim - 1];
 }

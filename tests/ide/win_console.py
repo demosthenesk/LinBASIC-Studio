@@ -95,7 +95,7 @@ def screen_text(pid, rows=12):
 
 
 def log(s):
-    with open(os.path.join(SIG, "con.txt"), "a", encoding="utf-8") as f:
+    with open(os.path.join(SIG, "wincon.txt"), "a", encoding="utf-8") as f:
         f.write(s + "\n")
 
 

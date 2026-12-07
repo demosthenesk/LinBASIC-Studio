@@ -103,7 +103,8 @@ OCX_LIBS = {'mscomctllib', 'comctllib', 'mscomctl2', 'comct2lib', 'msflexgridlib
             'picclip', 'mschart20lib', 'mscomdlg', 'mci', 'mscommlib', 'msadodclib', 'msdatagridlib',
             'msdatalistlib', 'msdatareportlib', 'stdformat', 'sysinfolib', 'mswinsocklib', 'inetctlsobjects',
             'msmask', 'msdbgrid', 'msdbctls', 'comctl3', 'msrdc', 'msdatarepeaterlib', 'msmapi',
-            'mshierarchicalflexgridlib', 'shdocvw', 'shdocvwctl', 'agentobjects', 'agentobjectsctl'}
+            'mshierarchicalflexgridlib', 'shdocvw', 'shdocvwctl', 'agentobjects', 'agentobjectsctl',
+            'inkedlib', 'inkedlibctl'}   # (InkEdit of Tablet PC: the RichTextBox of the forms runtime)
 OCX_TYPES = {'node', 'nodes', 'listitem', 'listitems', 'listsubitem', 'listsubitems', 'columnheader',
              'columnheaders', 'panel', 'panels', 'button', 'buttons', 'buttonmenu', 'buttonmenus', 'tab', 'tabs',
              'listimage', 'listimages', 'comboitem', 'comboitems', 'imagelist', 'treeview', 'listview', 'toolbar',
@@ -112,7 +113,7 @@ OCX_TYPES = {'node', 'nodes', 'listitem', 'listitems', 'listsubitem', 'listsubit
              'commondialog', 'adodc', 'datagrid', 'datalist', 'datacombo', 'column', 'columns', 'split', 'splits',
              'selbookmarks', 'mmcontrol', 'mscomm', 'sysinfo', 'winsock', 'inet', 'maskedbox', 'dbgrid', 'dblist',
              'dbcombo', 'coolbar', 'band', 'bands', 'msrdc', 'datarepeater', 'repeaterbindings', 'repeaterbinding',
-             'mapisession', 'mapimessages', 'mshflexgrid', 'webbrowser',
+             'mapisession', 'mapimessages', 'mshflexgrid', 'webbrowser', 'inkedit',
              # Microsoft Agent (runtime/forms/ocx_agent.inc, Phase 17)
              'iagentctl', 'iagentctlex', 'iagentctlcharacters', 'iagentctlcharacter', 'iagentctlcharacterex',
              'iagentctlballoon', 'iagentctlballoonex', 'iagentctlcommands', 'iagentctlcommandsex', 'iagentctlcommand',
@@ -597,6 +598,8 @@ class Compiler:
         """x As Lib.IFace / Lib.Class of a type library: the name of the type, for early binding, or None"""
         if t != 'Object' or tnode is None or getattr(tnode, 'new', False) and False:
             return None
+        if self.ext_class(tnode.name.lower()):   # a class of a component compiled in (its project in the group: wqweto's
+            return None                         # RotServerUI references RotServer.dll and has RotServer.vbp), as New
         return tnode.name if self.com_static_iface(tnode.name) is not None else None
 
     IUNK_IDISP = {'queryinterface', 'addref', 'release', 'gettypeinfocount', 'gettypeinfo', 'getidsofnames', 'invoke'}
@@ -877,8 +880,20 @@ class Compiler:
         from .symbols import ext_type
         vt, pl, ref = raw[0], raw[1], raw[2]
         letter = None
+        if vt == 29 and ref and ':{' in ref:
+            # a type another library imports from a file, by its GUID: RC6's DrawText(..., Alignment As
+            # AlignmentConstants) is 'msvbvm60.dll\3:{AD4EF4DE-...}' - VBRUN.AlignmentConstants of data/vb6
+            from .reflibs import known_guids, known_kind
+            g = ref[ref.index(':{') + 1:].upper()
+            ref = known_guids()[0].get(g, ref)
+            if known_kind(g) == 'enum':
+                letter = 'l'                      # (an enum of VBRUN / VBA: a Long; ByRef: its address)
+        elif vt == 29 and ref and '.' in ref and ext_type(ref)[1] is None:
+            from .reflibs import known_kind
+            if known_kind(ref) == 'enum':         # (already 'VBRUN.AlignmentConstants': a library of data/vb6
+                letter = 'l'                      # the project does not reference)
         if vt == 29 and ref:
-            _, t = ext_type(ref if '.' in ref else f"{lib}.{ref}")
+            _, t = (None, None) if letter else ext_type(ref if '.' in ref else f"{lib}.{ref}")
             depth = 0
             while t is not None and t['kind'] == 'alias' and depth < 8:
                 a = (t.get('alias') or '')
@@ -1375,6 +1390,19 @@ class Compiler:
                     for c in ast.form_root.walk():
                         if c is ast.form_root:
                             continue
+                        if c.cls.lower() == 'inkedlibctl.inkedit':
+                            # Tablet PC's InkEdit (Inked.dll: a RichEdit that also takes ink; wqweto's RotClient):
+                            # the RichTextBox of the forms runtime, multi-line with its scroll bar as InkEdit's
+                            # defaults; its OleObjectBlob (ink settings) is left out
+                            from .project.source import Property
+                            c.cls = 'RichTextLib.RichTextBox'
+                            c.items = [it for it in c.items
+                                       if not (isinstance(it, Property) and it.name.lower() == 'oleobjectblob')]
+                            have = {it.name.lower() for it in c.items if isinstance(it, Property)}
+                            if 'multiline' not in have:
+                                c.items.append(Property('MultiLine', -1, "-1  'True"))
+                            if 'scrollbars' not in have:
+                                c.items.append(Property('ScrollBars', 2, '2'))
                         self.check_control(ast, c)
                         key = c.name.lower()
                         arr = c.index is not None
@@ -1534,8 +1562,8 @@ class Compiler:
                     slots = [('proc', m)] if m.kind == 'proc' else \
                         [(sl, getattr(m, sl)) for sl in ('get', 'let', 'set') if getattr(m, sl) is not None]
                     for sl, p in slots:
-                        if not p.public:
-                            continue
+                        if not p.public or getattr(p, 'friend', False):   # (a Friend member is no part of the
+                            continue                                       # interface: SimplyVBUnit's ContextMethods.Init)
                         ip = impl if sl == 'proc' else (getattr(impl, sl, None) if impl is not None and impl.kind == 'prop' else None)
                         if ip is None or ip.kind != 'proc' or ip.pkind != p.pkind:
                             self.err(f"object module needs to implement '{p.name}' for interface '{iface.name}'",
@@ -1682,6 +1710,17 @@ class Compiler:
             return f"return {pg.conv(E(call, 'Variant'), p.rt)};"
         return f"(void){call}; return;"
 
+    def minfo(self, name, params, rt):
+        """what TLI's MemberInfo tells of a member of the late-binding table (runtime tli.c): its name as written,
+        its parameters, the Optional ones among them and the VarType of its value (24, VT_VOID: none)"""
+        ps = list(params or [])
+        nopt = sum(1 for p in ps if getattr(p, 'optional', False) or getattr(p, 'paramarray', False))
+        rvt = 24 if not rt else vt_of(rt[2:] if is_arr(rt) else rt) + (' | VT_ARRAY' if is_arr(rt) else '')
+        # the names of the parameters, lower case, for named arguments of a late-bound call (object.c vb_late_on:
+        # With ctxFlexContainer1.Root: .AddLabel(CssClass:="x") of wqweto's FlexContainer - error 446 before)
+        pn = ','.join((getattr(p, 'name', '') or '').lower() for p in ps)
+        return f'"{c_utf8(name)}", {len(ps)}, {nopt}, {rvt}, "{c_utf8(pn)}"'
+
     def res_code(self):
         """the resource file of the project as C data (LoadResString, LoadResData, LoadResPicture)"""
         res = self.app.get('res') or []
@@ -1776,7 +1815,9 @@ class Compiler:
                             self.declare(mk, it.scope, Sym('const', m.name, value=v, t='Long', enum_member=True,
                                                            public=it.scope != 'private',
                                                            decl_line=getattr(m, 'line', 0)), m)
-                        self.declare(mk, it.scope, Sym('enum', it.name, public=it.scope != 'private'), it)
+                        es = Sym('enum', it.name, public=it.scope != 'private')
+                        es.members = {m.name.lower(): v for m, v in zip(it.members, vals)}   # (ErrorCode.Argument)
+                        self.declare(mk, it.scope, es, it)
                         done.add(id(it))
                         progress = True
                         continue
@@ -1843,14 +1884,17 @@ class Compiler:
                         v = self.coerce_const(v, t, tt, c)
                         self.declare(mk, it.scope, Sym('const', c.name, value=v, t=tt), c)
                 elif it.kind == 'enum' and id(it) not in done:
-                    nxt = 0
+                    nxt, mems = 0, {}
                     for m in it.members:
                         if m.value is not None:
                             v, t = self.eval_const(m.value, mk)
                             nxt = int(self.coerce_const(v, t, 'Long', m))
                         self.declare(mk, it.scope, Sym('const', m.name, value=nxt, t='Long', enum_member=True, public=it.scope != 'private'), m)
+                        mems[m.name.lower()] = nxt
                         nxt += 1
-                    self.declare(mk, it.scope, Sym('enum', it.name, public=it.scope != 'private'), it)
+                    es = Sym('enum', it.name, public=it.scope != 'private')
+                    es.members = mems
+                    self.declare(mk, it.scope, es, it)
                 elif it.kind == 'dim':
                     cls = self.classes.get(mk)
                     for v in it.vars:
@@ -1942,6 +1986,7 @@ class Compiler:
                         if getattr(p, 'bstr', False):
                             params[-1].bstr = True   # a BSTR of a function of a type library (tlbdecl)
                         params[-1].com_t = self.com_t_of(pt, p.type)
+                        params[-1].decl_tname = (getattr(p.type, 'name', '') or '') if p.type is not None else ''
                         params[-1].std_t = std_t_of(pt, p.type)
                         if params[-1].paramarray and p is not it.params[-1]:
                             self.err("ParamArray must be the last parameter", p)
@@ -1958,6 +2003,7 @@ class Compiler:
                     sym = Sym('proc', it.name, pkind=it.pkind, rt=rt, params=params, node=it, module=mk,
                               cname=f"{prefix}_{cident(mname)}_{cident(it.name)}", cls=mk if cls else None,
                               public=it.scope != 'private')
+                    sym.friend = it.scope == 'friend'            # (no member of the class's interface)
                     it.sym = sym
                     if rt and rt == 'Object':                    # Function F() As Lib.IFace: F(1).Member early bound
                         sym.com_t = self.com_t_of(rt, it.rtype)
@@ -1965,6 +2011,8 @@ class Compiler:
                         sym.dll = True
                         sym.tlb_retval = getattr(it, 'tlb_retval', None)   # (a type library's [out, retval])
                         sym.tlb_recret = getattr(it, 'tlb_recret', None)   # (a record returned by value)
+                        sym.tlb_let = getattr(it, 'tlb_let', None)         # (its [propput]: MemLong(a) = v)
+                        sym.dll_entry, sym.dll_lib = it.alias or it.name, it.lib   # (SafeArrayCreateVector)
                         if sym.tlb_recret and params:
                             sym.rt = params[0].t                # the Function's value: the record (call_dll)
                             sym.pkind = 'function'
@@ -1976,6 +2024,8 @@ class Compiler:
                         if lb.endswith('.dll'):
                             lb = lb[:-4]
                         en = (it.alias or it.name).lower()
+                        if lb == 'oleaut32' and en in ('registeractiveobject', 'getactiveobject'):
+                            self.uses_com = True        # the running object table: Wine's, through lbcomhost.exe (Linux)
                         if (lb == 'user32' and (en in WINGUI_PROCS or en not in USER32_NOGUI)) or lb in GUI_LIBS or \
                                 (lb == 'shell32' and en.startswith(('shgetfileinfo', 'shell_notifyicon', 'shbrowseforfolder'))):
                             self.wingui = True      # (Linux: the GDI / windows / image lists of the forms runtime)
@@ -2270,6 +2320,25 @@ class Compiler:
                 for k in lib_const_names('MSXML2') | lib_const_names('MSXML'):
                     self.consts.pop(k, None)
         self.mopts = {name.lower(): ast.options for name, ast in self.modules}
+        for _, ast in self.modules:
+            # Implements I1 gives the class a hidden Private I1 As I1 too (Nothing until set): SimplyVBUnit's
+            # UniqueItemsConstraint has Set IEqualityExpression = mExpression.OrElse (oracle DEV-22/implname)
+            own = set()
+            for it in ast.items:
+                if getattr(it, 'name', None) and it.kind != 'implements':
+                    own.add(it.name.lower())
+                for v in (getattr(it, 'vars', None) or ()) if it.kind == 'dim' else ():
+                    own.add(v.name.lower())
+                for c in (getattr(it, 'items', None) or ()) if it.kind == 'const' else ():
+                    own.add(c.name.lower())
+            for it in [i for i in ast.items if i.kind == 'implements']:
+                last = it.name.rpartition('.')[2]
+                if last.lower() in own:
+                    continue
+                own.add(last.lower())
+                ast.items.append(N('dim', it.line, scope='private', vars=[
+                    N('var', it.line, name=last, suffix=None, dims=None, withevents=False, hidden=True,
+                      type=N('type', it.line, name=it.name, new=False, fixlen=None))]))
         self.collect()
         if getattr(self, 'com_server', None):    # an ActiveX DLL made as a COM server (Phase 21): comsrv.ServerModel
             self.com_model = self.com_server(self)
@@ -2806,19 +2875,20 @@ class Compiler:
             if m.kind == 'var':
                 if not m.public:
                     continue
-                members.append((low, 'VBM_GET', th.field(m, 'get')))
-                members.append((low, 'VBM_SET' if is_obj(m.t) else 'VBM_LET', th.field(m, 'set' if is_obj(m.t) else 'let')))
+                members.append((low, 'VBM_GET', th.field(m, 'get'), self.minfo(m.name, [], m.t)))
+                members.append((low, 'VBM_SET' if is_obj(m.t) else 'VBM_LET', th.field(m, 'set' if is_obj(m.t) else 'let'),
+                                self.minfo(m.name, [m], None)))
                 if m.t == 'Variant':
-                    members.append((low, 'VBM_SET', th.field(m, 'set')))
+                    members.append((low, 'VBM_SET', th.field(m, 'set'), self.minfo(m.name, [m], None)))
             elif m.kind == 'proc':
                 if not m.public or (is_udt(m.rt or '') and not self.rec_ok(m.rt)):   # a Public Type: a Variant
                     continue
-                members.append((low, 'VBM_METHOD', th.proc(m)))
+                members.append((low, 'VBM_METHOD', th.proc(m), self.minfo(m.name, m.params, m.rt)))
             elif m.kind == 'prop':
                 for slot, kind in (('get', 'VBM_GET'), ('let', 'VBM_LET'), ('set', 'VBM_SET')):
                     p = getattr(m, slot)
                     if p is not None and p.public and not (is_udt(p.rt or '') and not self.rec_ok(p.rt)):
-                        members.append((low, kind, th.proc(p)))
+                        members.append((low, kind, th.proc(p), self.minfo(p.name, p.params, p.rt if slot == 'get' else None)))
         # a data source (DataSourceBehavior = vbDataSource): its GetDataMember, for the runtime's binders
         gdm = ci.members.get('class_getdatamember') or ci.members.get('usercontrol_getdatamember')
         if gdm is not None and gdm.kind == 'proc':
@@ -2844,7 +2914,9 @@ class Compiler:
         for b in getattr(ci, 'bindable', []):
             if b.lower() in ci.members:
                 members.append((f"lb_bind:{b}", '0', '0'))
-        tbl = ', '.join(f'{{ "{c_utf8(n)}", {kd}, {fn} }}' for n, kd, fn in members) or '{ 0, 0, 0 }'
+        # (the name as written, the parameters, Optional ones among them, the VarType of the value: TLI's MemberInfo)
+        tbl = ', '.join(f'{{ "{c_utf8(x[0])}", {x[1]}, {x[2]}' + (f', {x[3]}' if len(x) > 3 else '') + ' }'
+                        for x in members) or '{ 0, 0, 0 }'
         out.append(f"static const vb_member MB_{k}[] = {{ {tbl} }};")
         dm = f'"{c_utf8(ci.defmember)}"' if ci.defmember else '0'
         ifl = '0'
@@ -2888,6 +2960,9 @@ class Compiler:
             out.append("#endif")
         else:
             out.append(f'static const vb_class CLS_{k} = {init};')
+        if not ci.progid:                       # a private class (a Standard EXE's, Instancing Private, a form): its
+            # objects cannot leave the program - RegisterActiveObject gives 0x800A0062 as VB6 (oracle DEV-22/apis)
+            out.append(f"__attribute__((constructor)) static void PV_{k}(void) {{ vb_class_private(&CLS_{k}); }}")
         out.append('')
 
     def vt6_slots(self, ci):
@@ -3604,7 +3679,9 @@ class ProcGen:
                     return f"vb_oview({c}, {self.c.cls_ref(to)})"
                 if self.c.implements(to[2:], f[2:]):           # interface -> class: checked when it runs
                     return f"vb_ocast({c}, {self.c.cls_ref(to)})"
-                self.err("type mismatch", node)
+                # unrelated classes: VB6 compiles it and asks the object when it runs (error 13 if it has no such
+                # interface; oracle DEV-22/setcls; SimplyVBUnit Set ITest = <TestFixture> that is a TestSuite)
+                return f"vb_ocast({c}, {self.c.cls_ref(to)})"
             if f == 'Variant':
                 oc = f"vb_v2obj({c})"
                 return oc if to == 'Object' else f"vb_ocast({oc}, {self.c.cls_ref(to)})"
@@ -4202,7 +4279,8 @@ class ProcGen:
             x = self.member(e, None, e)
             if x.arr is not None:
                 self.target_fixlen = x.fix
-                return x.arr, x.t, None
+                # (o.Contents of a Property Get / Function As Byte(): its result, an array type 'A:Byte')
+                return x.arr, (x.t[2:] if is_arr(x.t) else x.t), None
         if e.kind == 'apply' and not e.args:     # Erase a()
             return self.array_target(e.base, node)
         if e.kind == 'pre' and e.value.arr is not None and e.value.code is None:   # (an argument made already: r.Data)
@@ -4272,7 +4350,9 @@ class ProcGen:
                      'parentcontrols', 'backstyle', 'hasdc', 'clipcontrols', 'accesskeys', 'eventsfrozen',
                      'containedcontrols', 'canGetFocus', 'forwardfocus', 'controlcontainer', 'maskcolor',
                      'maskpicture', 'palette', 'palettemode', 'toolboxbitmap', 'windowless', 'invisibleatruntime',
-                     'hyperlink', 'righttoleft', 'scalemode', 'olemousepointer', 'asyncread', 'cancelasyncread'}
+                     'hyperlink', 'righttoleft', 'scalemode', 'olemousepointer', 'asyncread', 'cancelasyncread',
+                     'containerhwnd'}
+    # (ContainerHwnd without UserControl.: wqweto's AlphaBlendImage, NinePatch, VBTixyLand, FlexContainer)
     PPG_BUILTINS = {'changed', 'selectedcontrols', 'standardsize'}   # a property page (.pag)
 
     def form_builtin(self, name, node=None):
@@ -4446,6 +4526,10 @@ class ProcGen:
             for ci in comp.classes.values():
                 if getattr(ci, 'global_ns', False) and low in ci.members:
                     return E(f'vb_component_global("{c_utf8(comp.name.lower())}.{c_utf8(ci.name.lower())}")', 'Object')
+        from .symbols import ext_appobject
+        doc, co = ext_appobject(name, proj)          # TypeLibInfoFromFile of TLBINF32 (wqweto's UMMM, VbCodeLines)
+        if doc is not None:
+            return E(f'vb_appobject("{c_utf8(doc["library"] + "." + co["name"])}")', 'Object')
         return None
 
     # members of the Extender of a control (Counter1.Left ...): not the user control's own
@@ -4571,6 +4655,10 @@ class ProcGen:
             bl = m.base.name.lower()
             is_enum = (sy is not None and sy.kind == 'enum') or (sy is None and (
                 (self.mk, bl) in self.c.enum_names or ('', bl) in self.c.enum_names or bl in self.c.comp_enums))
+            if is_enum and sy is not None and m.name.lower() in (getattr(sy, 'members', None) or {}):
+                # ErrorCode.Argument inside a class with a Sub Argument (SimplyVBUnit's ErrorHelper): that Enum's
+                v = sy.members[m.name.lower()]
+                return E(self.c.const_code(v, 'Long'), 'Long', const=(v, 'Long'))
             if is_enum:
                 cv = self.c.lookup_const(m.name, self.mk, None)
                 if cv is not None:
@@ -4834,7 +4922,7 @@ class ProcGen:
                 if p is None:
                     self.err(f"invalid use of property: {name} has no Property {'Let' if kind == 'VBM_LET' else 'Set'}",
                              node)
-                return self.call_proc(disp(p), list(args or []) + [_Pre(value)], node, as_stmt=True, self_code=b.code)
+                return self.call_proc(disp(p), list(args or []) + [_PropVal(value)], node, as_stmt=True, self_code=b.code)
             if m.kind == 'proc':
                 if kind in ('VBM_LET', 'VBM_SET'):
                     self.err(f"function call on left-hand side of assignment: {name}", node)
@@ -4850,6 +4938,24 @@ class ProcGen:
         if is_udt(t):
             return self.c.udts[t[2:]].name
         return t[2:] if t.startswith('O:') else t
+
+    def late_byref_field(self, a, x):
+        """a field of a Type (r.Width, .Width in With, the function's own result Redir.Width) given to a late-bound
+        call or CallByName: VB6 passes it ByRef, so what the callee leaves there comes back (VbYoga's
+        YogaNodeMeasureRedirect: CallByName oFunc, ..., YogaNodeMeasureRedirect.Width, .Height)"""
+        if a is not None and a.kind == 'pre':     # (an argument made already: its expression)
+            a = getattr(a, 'orig', None)
+        return (a is not None and a.kind in ('member', 'withref') and x.ptr is not None and not x.prop and not x.fix
+                and x.arr is None and not is_obj(x.t) and not is_udt(x.t) and not is_arr(x.t))
+
+    def late_back_ok(self, a, x):
+        """an argument of CallByName that gets the callee's value back: a plain variable (not an array, an object or
+        a Type) or a field of a Type"""
+        if a is not None and a.kind == 'name' and x.ptr is not None and not x.prop and not x.fix and x.arr is None \
+                and not is_udt(x.t) and not is_obj(x.t):
+            sy = self.lookup(a.name, a)
+            return sy is not None and sy.kind == 'var' and not sy.array
+        return self.late_byref_field(a, x)
 
     def late(self, b, name, args, node, kind, value=None, callfn=None):
         """late-bound call (Object, Variant, Collection)"""
@@ -4897,6 +5003,8 @@ class ProcGen:
                 sy = self.lookup(a.name, a)      # XChart1.AddItem item: a Type ByRef, its new value back
                 if sy is not None and sy.kind == 'var' and not sy.array:
                     back.append((i, x, a))
+            elif self.late_byref_field(a, x):
+                back.append((i, x, a))
             elif x.arr is not None and (a.kind == 'name' or (callfn and a.kind == 'apply' and not a.args and
                                                              a.base.kind == 'name')):
                 # a dynamic array: the callee may give another one back (Winsock GetData b, vbArray + vbByte)
@@ -4914,9 +5022,16 @@ class ProcGen:
             for j, a in enumerate(args):
                 if a is None and j < len(defs) and defs[j] and defs[j] != 'vb_v_missing()':
                     vals[j] = defs[j]
+            # the ones at the end up to the last with a [defaultvalue]: an Optional without one before it is missing
+            # (RC6's cCairoContext.DrawText ..., ExtendedFlags, Alpha = 1: Alpha 0 drew no text); none after the last
+            # default (the runtime's own objects - DirectX 8 - take fewer)
+            last = len(vals) - 1
             for j in range(len(vals), len(defs)):
-                if defs[j] is None or defs[j] == 'vb_v_missing()':
-                    break                        # (the runtime's own objects - DirectX 8 - take fewer)
+                if defs[j] is None:
+                    break
+                if defs[j] != 'vb_v_missing()':
+                    last = j
+            for j in range(len(vals), last + 1):
                 vals.append(defs[j])
         if value is not None:
             vals.append(self.conv(value, 'Variant', node))
@@ -5141,14 +5256,31 @@ class ProcGen:
                     # used as an address only, e.g. patched by the program, issue #2 BaseEx.bas: error 5 if called)
                     bad = p
                     break
+                if p.t == 'Variant' and not p.byval:
+                    # ByRef prgVar As Variant (IEnumVARIANT's Next of SimplyVBUnit's lightweight objects): the
+                    # caller's Variant, as VB6 (before: a Variant holding the address)
+                    pre.append(f"vbvar a{i}t; vbvar *a{i} = vb_cb_var({v}, &a{i}t);")
+                    post.append(f"vb_cb_var_out({v}, a{i}, &a{i}t);")
+                    args.append(f"a{i}")
+                    continue
                 if p.t == 'Variant':
                     v = f"vb_v_l({v})"
                 elif p.t == 'String':
                     v = "vb_stmp(0)"
+                elif p.t == 'Single' and p.byval:
+                    v = f"vb_bits2f({v})"        # (its bits, as a caller of Windows pushes it: not its value)
                 else:
                     v = f"({ctype(p.t)}){v}"
                 if p.byval:
                     args.append(v)
+                elif p.t != 'String':
+                    # ByRef pcvFetched As Long: the caller's variable at that address, written back after the call
+                    # (VB6); a number that is no address: the value itself, as before
+                    ct = ctype(p.t)
+                    pre.append(f"{ct} *a{i}p = (argc > {i} && argv[{i}]) ? ({ct} *)vb_ptr_try(argv[{i}], "
+                               f"(vb_i32)sizeof({ct})) : 0; {ct} a{i} = a{i}p ? *a{i}p : {v};")
+                    post.append(f"if (a{i}p) *a{i}p = a{i};")
+                    args.append(f"&a{i}")
                 else:
                     pre.append(f"{ctype(p.t)} a{i} = {v};")
                     args.append(f"&a{i}")
@@ -5164,7 +5296,43 @@ class ProcGen:
             self.c.addressof[th] = (f"static vb_i32 {th}(vb_i32 argc, vb_i32 *argv) {{ vb_i32 m = vb_mark(); "
                                     f"{' '.join(pre)} {self.c.ao_body(call, s, ' '.join(post))} }}")
             self.c.protos.append(f"static vb_i32 {th}(vb_i32 argc, vb_i32 *argv);")
+            na = self.native_callback(s)
+            if na:
+                self.c.addressof['NA_' + th[3:]] = na
+                self.c.protos.append(na.split(' {', 1)[0] + ';')
+        if 'NA_' + th[3:] in self.c.addressof:
+            return E(f"vb_addressof_nat({th}, {self.c.ao_nargs.get(th, len(s.params))}, (void *)NA_{th[3:]})", 'Long')
         return E(f"vb_addressof_n({th}, {self.c.ao_nargs.get(th, len(s.params))})", 'Long')
+
+    NATIVE_CB = {'Long': 'int', 'Integer': 'int', 'Byte': 'int', 'Boolean': 'int', 'Single': 'float', 'Double': 'double'}
+
+    def native_callback(self, s):
+        """the procedure of AddressOf s with the C signature of its parameters, for a shared object of Linux that
+        calls it itself (runtime vb_addressof_nat; wqweto's VbYoga: YGMeasureFunc of libyoga.so - ByVal Long /
+        Single ..., a Type of Singles and Longs as its value); None when its parameters are not such"""
+        ps = []
+        for i, p in enumerate(s.params):
+            if not p.byval or p.array or p.t not in self.NATIVE_CB:
+                return None
+            ps.append((self.NATIVE_CB[p.t], f"({ctype(p.t)})a{i}"))
+        rt = s.rt
+        if rt and is_udt(rt):
+            u = self.c.udts.get(rt[2:])
+            if u is None or any(f.dims is not None or f.fixlen or f.t not in self.NATIVE_CB for f in u.fields):
+                return None
+            ret = f"U_{rt[2:]}"
+        elif rt:
+            if rt not in self.NATIVE_CB:
+                return None
+            ret = self.NATIVE_CB[rt]
+        else:
+            ret = 'void'
+        sig = ', '.join(f"{t} a{i}" for i, (t, _) in enumerate(ps)) or 'void'
+        call = f"{s.cname}({', '.join(c for _, c in ps)})"
+        body = (f"{ret} r = ({ret}){call}; " if ret not in ('void',) and not ret.startswith('U_') else
+                f"{ret} r = {call}; " if ret.startswith('U_') else f"{call}; ")
+        tail = "vb_release(m); if (vb_errpend) vb_native_cb_error();" + ("" if ret == 'void' else " return r;")
+        return f"static {ret} NA_{s.cname}({sig}) {{ vb_i32 m = vb_mark(); {body}{tail} }}"
 
     def x_nothing(self, e):
         return E('((vbobj)0)', 'Object')
@@ -5477,6 +5645,53 @@ class ProcGen:
         return f"(({x.code}) != 0)"
 
     # ---------------------------------------------------------------- calls
+    def safearray_vector(self, s, args, node):
+        """Declare Function EmptyByteArray Lib "oleaut32" Alias "SafeArrayCreateVector" (Optional ByVal VarType As
+        VbVarType = vbByte, Optional ByVal Low As Long = 0, Optional ByVal Count As Long = 0) As Byte(): the VB6 idiom
+        for an array with Count elements from Low (UBound = Low - 1 when Count is 0); made here as an array of the
+        program, on every system (wqweto's Biff12Writer, VbPeg, ZipArchive, NinePatch, VbGcp)"""
+        entry = (getattr(s, 'dll_entry', None) or s.name or '').lower()
+        lib = os.path.basename((getattr(s, 'dll_lib', '') or '').replace('\\', '/')).lower()
+        if entry != 'safearraycreatevector' or not lib.startswith('oleaut32'):
+            self.err(f"a Declare that returns an array is supported only for oleaut32's SafeArrayCreateVector: "
+                     f"{s.name}", node)
+        params = list(s.params)
+        vals = [None] * len(params)
+        for i, a in enumerate(args):
+            if a is None:
+                continue
+            if a.kind == 'named':
+                k = next((j for j, p in enumerate(params) if p.name.lower() == a.name.lower()), None)
+                if k is None:
+                    self.err(f"named argument not found: {a.name}", node)
+                vals[k] = a.e
+            elif i < len(vals):
+                vals[i] = a
+            else:
+                self.err(f"wrong number of arguments: {s.name}", node)
+        codes = []
+        for j, p in enumerate(params[:3]):
+            if vals[j] is not None:
+                codes.append(self.conv(self.expr(vals[j]), 'Long', vals[j]))
+            elif p.default:
+                codes.append(self.conv(E(self.c.const_code(*p.default), p.default[1]), 'Long'))
+            elif p.optional:
+                codes.append('0')
+            else:
+                self.err(f"argument not optional: {p.name}", node)
+        while len(codes) < 3:
+            codes.append('0')
+        et = s.rt[2:]
+        if is_udt(et):
+            self.err("SafeArrayCreateVector of a Type is not supported", node)
+        r = self.tmp(s.rt)
+        self.pre.append(f"{{ vb_i32 lb_lo = {codes[1]}, lb_n = {codes[2]}; if (lb_n < 0) vb_raise(5); "
+                        f"else if (lb_n == 0) {{ vb_aempty(&{r}, sizeof({ctype(et)}), {akind(et)}); {r}.lb[0] = lb_lo; "
+                        f"{r}.ub[0] = lb_lo - 1; }} "
+                        f"else vb_adim(&{r}, sizeof({ctype(et)}), {akind(et)}, 0, 1, lb_lo, lb_lo + lb_n - 1); }}")
+        self.post.append(f"vb_afree(&{r});")
+        return E(None, s.rt, arr=f"&{r}")
+
     def call_dll(self, s, args, node, this=None, extra=None, raw=False, first=None):
         """call of a Declare procedure: vb_dllcall with one vb_dllarg per argument (this: the interface pointer a
         method of a vtable gets first, com_vtcall)"""
@@ -5496,6 +5711,14 @@ class ProcGen:
             self.pre.append(f"{r.code};")
             return E(slot, t, ptr=f"&{slot}")
         rv = getattr(s, 'tlb_retval', None)
+        if rv and rv.startswith('rec:') and extra is None and this is None and is_udt(s.rt or ''):
+            # [out, retval] of a record (IIDFromString of wqweto's VBD3D11.tlb As VBGUID): a record of ours in VB6's
+            # layout for the DLL (VBD_UDT), the HRESULT raised when it fails
+            u, tv = s.rt[2:], self.tmp(s.rt, init=False)
+            r = self.call_dll(s, args, node, extra=f"{{ VBD_UDT, 0, 0, (void *)&{tv}, (vbs *)&UD_{u} }}", raw=True)
+            self.pre.append(f"memset(&{tv}, 0, sizeof {tv}); U_{u}_init(&{tv}); vb_com_hrchk((vb_i32)({r.code}));")
+            self.post.append(udt_free_code(s.rt, '&' + tv))
+            return E(tv, s.rt, ptr=f"&{tv}")
         if rv and extra is None and this is None:
             # a module function of a type library with an [out, retval] parameter (oleexp's SHGetDesktopFolder,
             # OleTranslateColor): the slot of the value as the last argument, the HRESULT raised when it fails
@@ -5506,6 +5729,8 @@ class ProcGen:
             val = f"vb_com_from_ret({slot})" if rv == 'Object' else slot
             fail = '(vbobj)0' if rv == 'Object' else '0'
             return E(f"({{ vb_com_hrchk({hr}); vb_errpend ? {fail} : {val}; }})", s.rt)
+        if s.rt and is_arr(s.rt) and extra is None and this is None:
+            return self.safearray_vector(s, args, node)
         if any(a is not None and a.kind == 'named' for a in args):
             self.err("named arguments are not supported with Declare procedures yet", node)
         if len(args) > len(s.params):
@@ -5601,7 +5826,9 @@ class ProcGen:
                     # a Declare: the ObjPtr number of an object of the program; an object of COM: its interface
                     # pointer, as VB6 passes it (GdipLoadImageFromStream(ByVal Stream As IUnknown, ...) of an IStream
                     # from CreateStreamOnHGlobal: fafalone's ucShellBrowse crashed in gdiplus) - dll.c vb_dllarg_obj
-                    iid = '"{00000000-0000-0000-C000-000000000046}"' if str(p.t).lower().split('.')[-1] == 'iunknown' else '0'
+                    iid = '"{00000000-0000-0000-C000-000000000046}"' if (
+                        str(p.t).lower().split('.')[-1] == 'iunknown' or
+                        (getattr(p, 'decl_tname', '') or '').lower().split('.')[-1] == 'iunknown') else '0'
                     if iid == '0':                   # ByVal x As Lib.IFace: its IID (an object of the program that
                         try:                         # Implements it passes its interface: RegisterDragDrop(h, Me))
                             ifc = self.c.com_static_iface(getattr(p, 'com_t', None) or str(p.t))
@@ -5675,6 +5902,20 @@ class ProcGen:
             return E(f"vb_dllcall_s(&{s.cname}, {argv})", rt)
         if is_obj(rt):                          # an interface pointer (SHCreateMemStream As IStream of oleexp): the
             return E(f"vb_com_from_ret(vb_dllcall(&{s.cname}, {argv}))", rt)   # object, its reference
+        if is_udt(rt):
+            # a Type returned by value (VbYoga's YGNodeStyleGetWidth As YogaValue; VB6 takes it): one of 8 bytes or
+            # less comes back in EAX:EDX (x64: RAX), a larger one through a hidden first pointer - in VB6's layout,
+            # made into ours by the runtime
+            u, tv = rt[2:], self.tmp(rt, init=False)
+            self.pre.append(f"memset(&{tv}, 0, sizeof {tv}); U_{u}_init(&{tv});")
+            self.post.append(udt_free_code(rt, '&' + tv))
+            if self.c.udt_lenb(rt) <= 8:
+                self.pre.append(f"{{ vb_i64 lb_rv = vb_dllcall(&{s.cname}, {argv}); "
+                                f"if (!vb_errpend) vb_udt_from_native(&UD_{u}, &{tv}, &lb_rv); }}")
+            else:
+                out2 = [f"{{ VBD_UDT, 0, 0, (void *)&{tv}, (vbs *)&UD_{u} }}"] + out
+                self.pre.append(f"(void)vb_dllcall(&{s.cname}, {len(out2)}, (vb_dllarg[]){{ {', '.join(out2)} }});")
+            return E(tv, rt, ptr=f"&{tv}")
         self.err(f"Declare functions returning {rt} are not supported yet", node)
 
     def call_proc(self, s, args, node, as_stmt=False, self_code=None):
@@ -5693,7 +5934,7 @@ class ProcGen:
                 if named:
                     self.err("expected: named argument", node)
                 pos.append(a)
-        if pos and isinstance(pos[-1], _Pre) and len(pos) < len(params) and \
+        if pos and isinstance(pos[-1], _PropVal) and len(pos) < len(params) and \
                 not getattr(params[-1], 'paramarray', False):
             # Property Let / Set: the value is the last parameter, also when Optional ones before it are left out
             # (VBCCR's Set FBandPicture(ID) = v with Optional ByRef Picture before ByVal Value)
@@ -5740,7 +5981,17 @@ class ProcGen:
             if p.array:
                 if a.kind == 'apply' and not a.args:           # Fill s(): the array named with ()
                     a = a.base
-                if a.kind in ('name', 'member'):
+                if a.kind == 'member':
+                    x = self.member(a, None, a)
+                    if x.arr is None:            # a member that gives no array variable (a late-bound method of a
+                        cargs.append(self.array_temp(x, p.t, a))   # component: oRs.ToJSONUTF8() of wqweto's TC6
+                        continue                 # TestRunnerBin): its value, as a temporary array
+                    et = x.t[2:] if is_arr(x.t) else x.t
+                    if et != p.t:
+                        self.err(f"ByRef argument type mismatch: {self.describe(a)}", a)
+                    cargs.append(x.arr)
+                    continue
+                if a.kind == 'name':
                     ref, et, _ = self.array_target(a, a)
                     if et != p.t:
                         self.err(f"ByRef argument type mismatch: {self.describe(a)}", a)
@@ -6007,9 +6258,16 @@ class ProcGen:
                     return
                 if p is None:
                     self.err(f"invalid use of property: {sy.name} has no Property {'Set' if st.set else 'Let'}", st)
-                r = self.call_proc(p, args + [_Pre(self.expr(st.value))], st, as_stmt=True)
+                r = self.call_proc(p, args + [_PropVal(self.expr(st.value))], st, as_stmt=True)
                 self.emit(r.code + ';')
                 return
+            if sy is not None and sy.kind == 'proc' and getattr(sy, 'tlb_let', None):
+                # MemLong(a) = v: the [propput] of a type library's module (a hidden Declare Sub, value last)
+                ls = self.lookup(sy.tlb_let, nm)
+                if ls is not None:
+                    r = self.call_dll(ls, (list(tg.args) if tg.kind == 'apply' else []) + [st.value], st)
+                    self.emit(r.code + ';' if r.t == 'void' else f"(void)({r.code});")
+                    return
             if sy is not None and sy.kind == 'me' and tg.kind == 'apply' and not st.set and \
                     self.c.classes[self.cls].is_form:
                 # Me!txtOut = s, Me("Text1") = s: the default property of that control of the form
@@ -6185,6 +6443,8 @@ class ProcGen:
         if st.set:
             if not (is_obj(target.t) or target.t == 'Variant'):
                 self.err("Set needs an object variable (or a Variant)", st)
+            if value.code == 'vb_err_number()':  # Set LastError = Err (As VBA.ErrObject, wqweto's cAsyncSocket)
+                value = E('vb_err_obj()', 'Object')
             if not (is_obj(value.t) or value.t == 'Variant'):
                 self.err("type mismatch: Set needs an object", st)
             if value.code == 'vb_global_obj()':
@@ -6301,6 +6561,11 @@ class ProcGen:
                 r = self.call_proc(self.sym, st.args, st, as_stmt=True)
                 if r.code is not None:
                     self.emit(r.code + ';')
+                return
+            if s.kind == 'var' and (is_obj(s.t) or s.t == 'Variant') and not getattr(s, 'array', False):
+                # Call oFunc(a, b): the default member of the object, as VB6 (wqweto's VbYoga mdYogaGlobals)
+                r = self.expr(N('apply', st.line, base=tgt, args=st.args or []))
+                self.emit(f"(void)({r.code});" if r.t != 'void' else r.code + ';')
                 return
             self.err(f"Expected Sub, Function, or Property: {tgt.name}", st)
         if tgt.kind == 'member':
@@ -7399,6 +7664,11 @@ class _Pre(N):
 
     def __init__(self, e):
         super().__init__('pre', 0, value=e)
+
+
+class _PropVal(_Pre):
+    """the value of a Property Let / Set (x.P(i) = v): the last parameter, also when Optional ones before it are left
+    out - only this one (a call P a, b, Size:=2 keeps b where it is: wqweto's pvBufferWriteLong)"""
 
 
 def op_c(op):

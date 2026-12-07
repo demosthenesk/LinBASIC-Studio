@@ -1,0 +1,5 @@
+Type=Exe
+Module=ModMain; ModMain.bas
+Startup="Sub Main"
+ExeName32="c62_safearray_live.exe"
+Name="c62_safearray_live"

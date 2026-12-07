@@ -1,0 +1,6 @@
+Type=Exe
+Form=Form1.frm
+Module=ModMain; ModMain.bas
+Startup="Form1"
+ExeName32="c64_picturebox_resize.exe"
+Name="c64_picturebox_resize"

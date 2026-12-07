@@ -1,0 +1,8 @@
+Type=Exe
+Class=I1; I1.cls
+Class=C1; C1.cls
+Class=C2; C2.cls
+Module=ModMain; ModMain.bas
+Startup="Sub Main"
+ExeName32="c55_set_unrelated_classes.exe"
+Name="c55_set_unrelated_classes"

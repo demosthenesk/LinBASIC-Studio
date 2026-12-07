@@ -23,6 +23,11 @@
 #include <objbase.h>
 #define VB_WINDOWS_VT                           /* VT_* of vbrt.h: those of wtypes.h (the same values) */
 #endif
+#if defined(__i386__)
+#define COM_FNCLEX() __asm__ volatile("fnclex")
+#else
+#define COM_FNCLEX() ((void)0)
+#endif
 #include "vbrt.h"
 #include <stdlib.h>
 #include <string.h>
@@ -138,8 +143,11 @@ vb_i64 vb_com_vtthis(vbobj o, const char *iid, vb_declare *d)
     vb_raise(430);
     return 0;
 }
+vbobj vb_memstm_from(void *p);              /* (dll.c: a memory stream of SHCreateMemStream) */
 vbobj vb_com_from_unk(void *unk)            /* (only the objects of the runtime have vtables here) */
 {
+    vbobj ms = vb_memstm_from(unk);
+    if (ms) return vb_otmp(ms);
     vbobj r = unk && vb_ownif ? vb_ownif->object(unk) : 0;
     return r ? vb_otmp(r) : 0;
 }
@@ -804,6 +812,7 @@ static vbvar com_invoke(comobj *c, DISPID id, WORD flags, vb_i32 argc, vbvar *ar
         memset(&ei, 0, sizeof ei);
         hr = IDispatch_Invoke(c->disp, id, &g_IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_PROPERTYPUT, &dp, 0, &ei, &argerr);
     }
+    COM_FNCLEX();                               /* (as after DispCallFunc: vb_com_call) */
     IDispatch_Release(c->disp);
     if (getenv("VBRT_TRACE")) {
         fprintf(stderr, "com: invoke id %ld flags %d argc %d [", (long)id, (int)flags, (int)argc);
@@ -2263,6 +2272,14 @@ vbvar vb_com_call(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 argc, vbvar 
     IUnknown *pif = DispCallFunc_ ? com_iface_of(c, d->iid) : 0;
     if (!pif) return vb_late_o(o, d->name, kind, argc, argv);   /* not that interface: through IDispatch */
     vb_i32 n = (vb_i32)strlen(d->kinds);
+    /* the Optional parameters at the end a call leaves out, without a [defaultvalue] (VB6 classes of an ActiveX DLL:
+       RC6's cCairoContext.Rectangle x, y, w, h - its DrawInsideBounds As Boolean): missing, below the type's zero */
+    vbvar padv[16];
+    vbvar *argv0 = argv; vb_i32 argc0 = argc;   /* (ByRef values go back into the caller's, not into the copies) */
+    if (argc < n && n <= 16) {
+        for (vb_i32 i = 0; i < n; i++) padv[i] = i < argc ? argv[i] : vb_v_missing();
+        argv = padv; argc = n;
+    }
     if (argc != n) { vb_raise(450); return vb_v_empty(); }
     vb_i32 total = n + (d->ret ? 1 : 0);
     VARIANT *store = (VARIANT *)calloc((size_t)(total ? total : 1), sizeof(VARIANT));   /* the values */
@@ -2286,6 +2303,10 @@ vbvar vb_com_call(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 argc, vbvar 
             vt = t.vt;
         } else if ((k | 0x20) == 'v') {
             ok = to_variant(argv[i], &store[i]);
+        } else if (vb_ismissing(argv[i])) {
+            /* an Optional parameter of a type, left out and without a [defaultvalue]: VB6 passes 0 / "" / False */
+            store[i].vt = vt;
+            if (vt == VT_BSTR) store[i].bstrVal = ole.SysAllocStringLen(L"", 0);
         } else {
             VARIANT t;
             if (!to_variant(argv[i], &t)) { ok = 0; break; }
@@ -2319,11 +2340,12 @@ vbvar vb_com_call(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 argc, vbvar 
         }
         VARIANT res; ole.VariantInit(&res);
         HRESULT hr = DispCallFunc_(pif, (ULONG_PTR)d->slot * sizeof(void *), CC_STDCALL, VT_I4, (UINT)total, vts, pp, &res);
+        COM_FNCLEX();                           /* the FPU's exception flags the method left: cleared, as VB6 does */
         if (SUCCEEDED(hr)) hr = (HRESULT)res.lVal;
         if (FAILED(hr)) raise_com(hr, 0);
         else {
             for (vb_i32 i = 0; i < n && !vb_errpend; i++)
-                if (d->kinds[i] >= 'A' && d->kinds[i] <= 'Z') vb_vset(&argv[i], from_variant(&store[i]));
+                if (d->kinds[i] >= 'A' && d->kinds[i] <= 'Z' && i < argc0) vb_vset(&argv0[i], from_variant(&store[i]));
             if (d->ret && !vb_errpend) {
                 if ((d->ret | 0x20) == 'o') {
                     IUnknown *u = store[n].punkVal;
@@ -2350,6 +2372,7 @@ vb_bool vb_typeof_iid(vbobj o, const char *iid)
     o = vb_oid(o);
     if (!o) { vb_raise(91); return 0; }         /* (VB6: TypeOf Nothing Is ... is error 91) */
     { extern int vb_xml_iid(vbobj o, const char *iid); if (vb_xml_iid(o, iid)) return -1; }   /* (xmlsax.c) */
+    { extern int vb_tli_iid(vbobj o, const char *iid); if (vb_tli_iid(o, iid)) return -1; }   /* (tli.c) */
     if (!vb_is_com(o)) return comvts_have(o, iid) ? -1 : 0;
     if (!ole_load()) return 0;
     comobj *c = (comobj *)o;
@@ -3721,6 +3744,23 @@ void vb_ole_raise(int err, vb_i32 hr)
     vb_raise_full(err, vb_stmp(0), vbs_of(b));
     vb_release(m);
     ole.SysFreeString(b);
+}
+
+/* the pixels of a StdPicture of an object of COM (picbits.h): Set UserControl.Picture = RC6's Srf.Picture */
+#include "picbits.h"
+int vb_com_picbits(vbobj o, vb_i32 *w, vb_i32 *h, vb_u32 **px)
+{
+    o = vb_oid(o);
+    *px = 0; *w = *h = 0;
+    if (!o || !vb_is_com(o)) return 0;
+    void *u = vb_com_unk_of(o, "{7BF80980-BF32-101A-8BBB-00AA00300CAB}");
+    if (!u) { vb_err_clear_pending(); return 0; }
+    int pw = 0, ph = 0;
+    unsigned *b = picbits_render((IUnknown *)u, &pw, &ph);
+    vb_com_unref(u);
+    if (!b) return 0;
+    *w = pw; *h = ph; *px = (vb_u32 *)b;
+    return 1;
 }
 
 #endif

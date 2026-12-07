@@ -12,6 +12,27 @@
    in a form): dll.c calls the real procedure of user32 for it (vb_hwnd_foreign) */
 extern "C" int (*vb_hwnd_foreign)(vb_i32 h);
 extern "C" void (*vb_native_target_hook)(vb_i64 h);
+/* FindWindowEx(0 / HWND_MESSAGE) on Windows: the windows CreateWindowEx of user32 made (winapi_gui.inc) */
+static vb_i32 win_find_window(vb_i32 parent, vb_i32 after, const QString &cls, const QString &title, vb_i32 *err)
+{
+    std::wstring wc = cls.toStdWString(), wt = title.toStdWString();
+    SetLastError(0);
+    HWND r = FindWindowExW((HWND)(intptr_t)parent, (HWND)(intptr_t)after, cls.isEmpty() ? nullptr : wc.c_str(),
+                           title.isEmpty() ? nullptr : wt.c_str());
+    if (!r) *err = (vb_i32)GetLastError();
+    return (vb_i32)(intptr_t)r;
+}
+/* CreateWindowEx of a message-only window on Windows: user32's own (winapi_wnd.inc) */
+static vb_i32 win_create_window(const QString &cls, vb_i32 atom, const QString &title, vb_i32 ex, vb_i32 style, int x, int y,
+                                int cx, int cy, vb_i32 parent, vb_i32 menu, vb_i32 inst, void *param, vb_i32 *err)
+{
+    std::wstring wc = cls.toStdWString(), wt = title.toStdWString();
+    SetLastError(0);
+    HWND r = CreateWindowExW((DWORD)ex, atom ? (LPCWSTR)(intptr_t)atom : wc.c_str(), wt.c_str(), (DWORD)style, x, y, cx, cy,
+                             (HWND)(intptr_t)parent, (HMENU)(intptr_t)menu, (HINSTANCE)(intptr_t)inst, param);
+    if (!r) *err = (vb_i32)GetLastError();
+    return (vb_i32)(intptr_t)r;
+}
 static int hwnd_foreign(vb_i32 h) { return h && !widget_of_hwnd(h) && IsWindow((HWND)(intptr_t)h) ? 1 : 0; }
 /* the native window of a form / PictureBox (hwnd_of): a procedure of ours before Qt's (Phase 20.17, w_sysctl):
    - WM_NOTIFYFORMAT NF_QUERY: NFR_ANSI - the windows of Qt are Unicode ones, the forms of VB6 ANSI, so a control of
@@ -95,6 +116,9 @@ struct RealDC {
     QImage shadow;                              /* the picture as the bits have it */
 };
 static std::map<Gfx *, RealDC> realdcs;
+/* a transparent user control (Gfx::transparent): its Paint is drawn on black and on white, and the two give the alpha
+   of each pixel (GDI leaves the alpha bytes of a DIB alone; AlphaBlend and GDI+ blend with what is there) */
+static vb_u32 rdc_pix(const Gfx *, QRgb c) { return (vb_u32)(c & 0xFFFFFF); }
 static std::map<vb_i32, Gfx *> realdc_of;
 static QTimer *rdc_timer;
 static bool rdc_alloc(Gfx *g, RealDC &r)
@@ -110,8 +134,11 @@ static bool rdc_alloc(Gfx *g, RealDC &r)
     HGDIOBJ prev = SelectObject(r.dc, bm);
     if (r.bm) DeleteObject(r.bm); else r.old = (HBITMAP)prev;
     r.bm = bm; r.bits = (unsigned char *)bits; r.w = w; r.h = h;
-    for (int y = 0; y < h && y < g->img.height(); y++)   /* the picture as it is now */
-        memcpy(r.bits + (size_t)y * w * 4, g->img.constScanLine(y), (size_t)std::min(w, g->img.width()) * 4);
+    for (int y = 0; y < h && y < g->img.height(); y++) {  /* the picture as it is now */
+        const QRgb *sl = (const QRgb *)g->img.constScanLine(y);
+        vb_u32 *dl = (vb_u32 *)(r.bits + (size_t)y * w * 4);
+        for (int x = 0; x < std::min(w, g->img.width()); x++) dl[x] = g->transparent ? rdc_pix(g, sl[x]) : sl[x];
+    }
     r.last.assign(r.bits, r.bits + (size_t)w * h * 4);
     r.shadow = g->img.copy();
     return true;
@@ -123,6 +150,7 @@ static void rdc_in(Gfx *g)                      /* what a DLL drew into the DIB:
     if (it == realdcs.end()) return;
     RealDC &r = it->second;
     if (r.w != g->img.width() || r.h != g->img.height()) { rdc_alloc(g, r); return; }   /* (resized: a new DIB) */
+    if (g->transparent) return;                 /* (its Paint: rdc_paint2) */
     size_t n = (size_t)r.w * r.h * 4;
     if (r.last.size() == n && !memcmp(r.last.data(), r.bits, n)) return;
     for (int y = 0; y < r.h; y++) {
@@ -144,12 +172,57 @@ static void rdc_out(Gfx *g)                     /* what the runtime drew: into t
     for (int y = 0; y < r.h; y++) {
         const QRgb *now = (const QRgb *)g->img.constScanLine(y), *was = (const QRgb *)r.shadow.constScanLine(y);
         vb_u32 *dl = (vb_u32 *)(r.bits + (size_t)y * r.w * 4);
-        for (int x = 0; x < r.w; x++) if ((now[x] ^ was[x]) & 0xFFFFFF) { dl[x] = now[x] & 0xFFFFFF; any = true; }
+        for (int x = 0; x < r.w; x++) if (now[x] != was[x]) { dl[x] = rdc_pix(g, now[x]); any = true; }
     }
     if (!any) return;
     r.shadow = g->img.copy();
     r.last.assign(r.bits, r.bits + (size_t)r.w * r.h * 4);
 }
+static bool rdc_fill(Gfx *g, vb_u32 c)         /* the DIB of a transparent user control as one color */
+{
+    auto it = realdcs.find(g);
+    if (it == realdcs.end()) return false;
+    RealDC &r = it->second;
+    if (r.w != g->img.width() || r.h != g->img.height()) rdc_alloc(g, r);
+    vb_u32 *b = (vb_u32 *)r.bits;
+    for (size_t i = 0, n = (size_t)r.w * r.h; i < n; i++) b[i] = c;
+    r.last.assign(r.bits, r.bits + (size_t)r.w * r.h * 4);
+    r.shadow = g->img.copy();
+    return true;
+}
+static void rdc_clear(Gfx *g) { rdc_fill(g, 0); }
+/* the Paint of a transparent user control whose hDC is a real one: on black, then on white; a pixel that is the same
+   on both is opaque, one that is white on white and black on black is not drawn, and between them the alpha */
+static void rdc_paint2(Gfx *g, const std::function<void()> &paint, const std::function<void()> &reset)
+{
+    auto it = realdcs.find(g);
+    if (it == realdcs.end()) return;
+    RealDC &r = it->second;
+    std::vector<vb_u32> blk((vb_u32 *)r.bits, (vb_u32 *)r.bits + (size_t)r.w * r.h);   /* (the Paint just made on black) */
+    reset();
+    rdc_fill(g, 0x00FFFFFFu);
+    paint();
+    it = realdcs.find(g);
+    if (it == realdcs.end()) return;
+    RealDC &q = it->second;
+    if ((size_t)q.w * q.h != blk.size() || q.w != g->img.width() || q.h != g->img.height()) return;
+    const vb_u32 *wht = (const vb_u32 *)q.bits;
+    for (int y = 0; y < q.h; y++) {
+        QRgb *dl = (QRgb *)g->img.scanLine(y);
+        for (int x = 0; x < q.w; x++) {
+            size_t i = (size_t)y * q.w + x;
+            vb_u32 b = blk[i], w = wht[i];
+            int a = 0;
+            for (int s = 0; s < 24; s += 8) a = std::max(a, 255 - (int)(((w >> s) & 255) - ((b >> s) & 255)));
+            a = std::min(255, std::max(0, a));
+            int rr = std::min(a, (int)((b >> 16) & 255)), gg = std::min(a, (int)((b >> 8) & 255)), bb = std::min(a, (int)(b & 255));
+            dl[x] = qRgba(rr, gg, bb, a);       /* (premultiplied: the color on black) */
+        }
+    }
+    q.last.assign(q.bits, q.bits + (size_t)q.w * q.h * 4);
+    q.shadow = g->img.copy();
+}
+static bool rdc_has(Gfx *g) { return realdcs.count(g) != 0; }
 static vb_i32 rdc_hdc(Gfx *g)                   /* the hDC of a picture: a real DC, made the first time */
 {
     if (!g || g->img.isNull()) return 0;
@@ -194,6 +267,9 @@ static void rdc_forget(Gfx *g)                  /* (a form / control that goes a
 #else
 static void rdc_in(Gfx *) {}
 static void rdc_out(Gfx *) {}
+static void rdc_clear(Gfx *) {}
+static void rdc_paint2(Gfx *, const std::function<void()> &, const std::function<void()> &) {}
+static bool rdc_has(Gfx *) { return false; }
 [[maybe_unused]] static vb_i32 rdc_hdc(Gfx *) { return 0; }
 static Gfx *rdc_gfx(vb_i32) { return nullptr; }
 static void rdc_forget(Gfx *) {}

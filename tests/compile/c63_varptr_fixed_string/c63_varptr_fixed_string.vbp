@@ -1,0 +1,5 @@
+Type=Exe
+Module=ModMain; ModMain.bas
+Startup="Sub Main"
+ExeName32="c63_varptr_fixed_string.exe"
+Name="c63_varptr_fixed_string"

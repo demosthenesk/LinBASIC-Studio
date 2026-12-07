@@ -108,6 +108,8 @@ static vb_i32 map_addr_k(const void *p, vb_i32 size, int kind)
     return (vb_i32)m->fake;
 }
 static vb_i32 map_addr(const void *p, vb_i32 size) { return map_addr_k(p, size, 0); }
+/* (kind 5: the ObjPtr of an object of the program - its own kind, so that memory a freed object leaves to calloc
+   - CoTaskMemAlloc of SimplyVBUnit's lightweight enumerators - is not taken for that object again) */
 
 /* the entry whose range holds [addr, addr + size) */
 static amap *map_find(vb_i64 addr, vb_i32 size)
@@ -175,11 +177,33 @@ static void *kuser(vb_i64 addr, vb_i32 size)
     return k + (addr - 0x7FFE0000);
 }
 #endif
+#ifndef _WIN32
+/* memory of a shared object of Linux made for LinBASIC below 2 GB (its export lb_lowmem: libyoga.so of wqweto's VbYoga
+   keeps its nodes there): its real addresses are the program's numbers too, as a DLL's pointers in VB6 */
+static struct { vb_i64 base, size; } lowr[8];
+static int nlowr;
+static void *low_native(vb_i64 addr, vb_i32 size)
+{
+    for (int i = 0; i < nlowr; i++)
+        if (addr >= lowr[i].base && addr + size <= lowr[i].base + lowr[i].size) return (void *)(intptr_t)addr;
+    return 0;
+}
+static void low_register(void *h)
+{
+    void (*lm)(void **, size_t *) = (void (*)(void **, size_t *))dlsym(h, "lb_lowmem");
+    if (!lm || nlowr == 8) return;
+    void *b = 0; size_t n = 0;
+    lm(&b, &n);
+    if (!b || !n || (uintptr_t)b + n > 0x80000000u) return;
+    for (int i = 0; i < nlowr; i++) if (lowr[i].base == (vb_i64)(intptr_t)b) return;
+    lowr[nlowr].base = (vb_i64)(intptr_t)b; lowr[nlowr].size = (vb_i64)n; nlowr++;
+}
+#endif
 void *vb_ptr_try(vb_i64 addr, vb_i32 size)   /* vb_ptr_resolve without the error: 0 for no address of the runtime */
 {
     amap *m = addr ? map_find(addr, size) : 0;
 #ifndef _WIN32
-    if (!m && addr) return kuser(addr, size);
+    if (!m && addr) { void *k = kuser(addr, size); return k ? k : low_native(addr, size); }
 #endif
     return m ? m->real + (addr - m->fake) : 0;
 }
@@ -190,6 +214,7 @@ void *vb_ptr_resolve(vb_i64 addr, vb_i32 size)
 #ifndef _WIN32
     void *k = kuser(addr, size);
     if (k) return k;
+    if ((k = low_native(addr, size))) return k;
 #endif
     vb_raise(5);
     return 0;
@@ -199,6 +224,9 @@ vb_i32 (*vb_objptr_hook)(vbobj o);             /* the forms runtime: an object w
 #ifndef _WIN32
 static vb_i32 lw_objptr(vbobj o);
 #endif
+/* the number of the map that stands for an object (kind 5), without the ObjPtr of COM or of a handle (an out argument
+   of a procedure of the runtime the program's object variable gets: OleCreatePictureIndirect, ImageList_*) */
+vb_i32 vb_objmap(vbobj o) { o = vb_oid(o); return o ? map_addr_k(o, (vb_i32)sizeof(vbobjh), 5) : 0; }
 vb_i32 vb_objptr(vbobj o, const char *iid)
 {
     o = vb_oid(o);
@@ -211,7 +239,7 @@ vb_i32 vb_objptr(vbobj o, const char *iid)
     if (vb_is_com(o)) { extern vb_i32 vb_objptr_com(vbobj o, const char *iid); return vb_objptr_com(o, iid); }
 #endif
     (void)iid;
-    return vb_varptr(o, (vb_i32)sizeof(vbobjh));
+    return map_addr_k(o, (vb_i32)sizeof(vbobjh), 5);
 }
 /* an object ByVal to a Declare (ByVal x As IUnknown / As Object / As SomeClass): the ObjPtr number of an object of
    the program, as before; an object of COM on Windows: its interface pointer (VBD_OBJ: vb_com_unk_of), as VB6 */
@@ -225,9 +253,14 @@ vb_dllarg vb_dllarg_obj(vbobj o, const char *iid)
        fafalone's ucShellTree, ByVal DropTarget As IDropTarget): its interface of COM (com.c), as VB6 passes it - the
        ObjPtr number was a crash in ole32 */
     if (o && iid && *iid && vb_comvt_find(o, iid)) { a.kind = VBD_OBJ; a.p = (void *)o; a.s = (vbs *)iid; return a; }
+    /* ByVal pUnk As IUnknown: the IUnknown of the object (its CCW), as VB6's ObjPtr is one (RegisterActiveObject(Me,
+       ...) of wqweto's RotServer: oleaut32 called the ObjPtr number - a crash) */
+    if (o && iid && !strcmp(iid, "{00000000-0000-0000-C000-000000000046}")) {
+        a.kind = VBD_OBJ; a.p = (void *)o; a.s = (vbs *)iid; return a;
+    }
 #endif
     (void)iid;
-    a.kind = VBD_INT; a.i = o ? (vb_i64)vb_varptr(o, (vb_i32)sizeof(vbobjh)) : 0;
+    a.kind = VBD_INT; a.i = o ? (vb_i64)map_addr_k(o, (vb_i32)sizeof(vbobjh), 5) : 0;
     return a;
 }
 
@@ -503,6 +536,11 @@ static void str_put_ptr(vbs *d, vb_i32 v)       /* the BSTR pointer of d = v (0,
     else if (m && m->kind == 1 && m->fake == v) *d = *(vbs *)m->real;
     else vb_raise(5);
 }
+/* the Variants of the call that runs (call): the buffer of the VB6 layout each was put in, and the program's Variant
+   (var_at of winapi.inc: VariantCopy a, b got only the buffers - E_INVALIDARG; var_target) */
+struct cvar { void *buf; vbvar *v; };
+static struct cvar *cur_vars;
+static int cur_nvars;
 /* CopyMemory ByVal VarPtrArray(a()), VarPtr(sa), 4: the array is over the memory the SAFEARRAY Type sa describes
  * (cDims, fFeatures, cbElements, cLocks, pvData, then the bounds, the rightmost dimension first) - the VB6 idiom
  * for the bits of a DIB (fafalone's Lems64); CopyMemory ByVal VarPtrArray(a()), 0&, 4 lets the memory go. The
@@ -543,6 +581,17 @@ static void arr_from_sa(vbarr *a, vb_i32 v)
     }
     vb_i32 esz, pv, lb[8], ub[8];
     memcpy(&esz, sa + 4, 4); memcpy(&pv, sa + 12, 4);
+    /* (an array not dimensioned yet has no kind of element - Data() As Variant of SimplyVBUnit's ArrayProxy, its
+       pvData = VarPtr(FirstArgument): cbElements 16 over a Variant of the program is an array of Variants) */
+    if (a->nd == 0 && a->kind == VBA_PLAIN && esz == 16 && pv) {
+        amap *vm = map_find(pv, 1);
+        if (vm && vm->kind == 6) a->kind = VBA_VAR;
+    }
+    /* the size of an element as VB6 has it (cbElements = 16 for a Variant: SimplyVBUnit's ArrayProxy over a
+       ParamArray): the program's own */
+    if (a->kind == VBA_VAR && esz == 16) esz = (vb_i32)sizeof(vbvar);
+    else if (a->kind == VBA_STR && esz == 4) esz = (vb_i32)sizeof(vbs);
+    else if (a->kind == VBA_OBJ && esz == 4) esz = (vb_i32)sizeof(vbobj);
     vb_i64 total = esz > 0 ? esz : 1;
     for (int k = 0; k < nd; k++) {
         vb_i32 cnt, lo;
@@ -552,6 +601,8 @@ static void arr_from_sa(vbarr *a, vb_i32 v)
     void *data = 0;
     if (pv && total > 0) {
         amap *dm = map_find(pv, total > 0x7FFFFFFF ? 0x7FFFFFFF : (vb_i32)total);
+        if (!dm && (dm = map_find(pv, 1)) && dm->kind != 6) dm = 0;   /* (VarPtr of an element of a Variant array,
+                                                       ByRef FirstArgument: the elements after it, as in VB6) */
         if (dm) data = dm->real + (pv - dm->fake);
 #ifdef _WIN32
         else data = (void *)(uintptr_t)(vb_u32)pv;   /* memory of Windows (CreateDIBSection's bits): its address */
@@ -562,6 +613,7 @@ static void arr_from_sa(vbarr *a, vb_i32 v)
     if (esz <= 0) esz = a->esz > 0 ? a->esz : 1;
     vb_aextern(a, data, esz, a->kind, nd, lb, ub);
     vb_aextern_bind(a);
+    if (nd == 1) vb_aextern_live(a, sa);   /* (its pvData / cElements set after: they show) */
     return;
 }
 /* VarPtr of an object variable (kind 4 of the map): its 4 bytes are the ObjPtr of the object, as in VB6; a number
@@ -640,7 +692,7 @@ static void lw_fill(lwobj *w)
     if (!vb_callback_fn(next)) return;
     for (;;) {
         vbvar v = vb_v_empty(); vb_i32 got = 0;
-        vb_i32 a[4] = { w->addr, 1, vb_varptr(&v, (vb_i32)sizeof v), vb_varptr(&got, 4) };
+        vb_i32 a[4] = { w->addr, 1, vb_varptr_var(&v), vb_varptr(&got, 4) };   /* (ByRef prgVar As Variant: v itself) */
         vb_i32 hr = vb_callback(next, 4, a);
         if (vb_errpend || got < 1) { vb_vfree(&v); break; }
         if (w->n == w->cap) {
@@ -684,9 +736,16 @@ static void obj_put_ptr(vbobj *d, vb_i32 v)
 {
     if (!v) { *d = 0; return; }
     amap *m = map_find(v, 1);
-    if (m && m->kind == 0 && m->fake == v && m->size >= (vb_i32)sizeof(vbobjh)) *d = (vbobj)m->real;
+    if (m && m->kind == 5 && m->fake == v) *d = (vbobj)m->real;
 #ifndef _WIN32
-    else { vbobj w = lw_new(v); if (w) *d = w; else vb_raise(5); }
+    else {
+        vbobj w = lw_new(v);
+        if (w) *d = w;
+        /* memory of the program that is no object the runtime can call (SimplyVBUnit's ArrayProxy: ObjectPtr(.This)
+           = VarPtr(.pVTable), a Release in the Type's VB6 layout only): the variable stays Nothing, no error */
+        else if (map_find(v, 1)) *d = 0;
+        else vb_raise(5);
+    }
 #else
     else vb_raise(5);
 #endif
@@ -1377,6 +1436,125 @@ static vb_i64 k_VirtualAlloc(args *x)
     return num;
 }
 static vb_i64 k_VirtualFree(args *x) { (void)x; return 1; }   /* (the number stays valid: a thunk may still be read) */
+/* crypt32: CryptStringToBinaryA / W and CryptBinaryToStringA / W - base64 (CRYPT_STRING_BASE64 1, with a header 0 / 3,
+   any 6 / 7) and hex (4 with spaces, 12 raw, 5 / 8 any) - the pictures wqweto's NinePatch / AlphaBlendImage keep in
+   their source as text, VbAsyncSocket's keys. Windows' text: base64 in lines of 64 with CRLF (NOCRLF 0x40000000, NOCR
+   0x80000000: LF), hex as bytes with spaces, 16 a line */
+static int c_b64(int c)
+{
+    return c >= 'A' && c <= 'Z' ? c - 'A' : c >= 'a' && c <= 'z' ? c - 'a' + 26 : c >= '0' && c <= '9' ? c - '0' + 52 :
+           c == '+' || c == '-' ? 62 : c == '/' || c == '_' ? 63 : -1;
+}
+static vb_i64 c_s2b(args *x, int wide)
+{
+    vb_i32 cch = (vb_i32)a_int(x, 1), mode = (vb_i32)a_int(x, 2) & 0xFFFF;
+    const char *as = wide ? 0 : a_str(x, 0);
+    const vb_wchar *ws = wide ? a_wstr(x, 0, cch > 0 ? cch : 1) : 0;
+    if (!as && !ws) return seterr(87, 0);
+    if (cch <= 0) { cch = 0; if (ws) while (ws[cch]) cch++; else cch = (vb_i32)strlen(as); }
+    char *t = (char *)malloc((size_t)cch + 1);
+    if (!t) return seterr(8, 0);
+    for (vb_i32 i = 0; i < cch; i++) t[i] = ws ? (ws[i] < 128 ? (char)ws[i] : '?') : as[i];
+    t[cch] = 0;
+    unsigned char *buf = (unsigned char *)malloc((size_t)cch + 1);
+    vb_i32 n = 0, used = mode;
+    int b64 = mode == 0 || mode == 1 || mode == 3 || mode == 6 || mode == 7;
+    int ok = 1;
+    if (b64) {
+        char *p = t;
+        if (mode != 1) {                        /* a header line "-----BEGIN ...-----": the text after it */
+            char *h = strstr(p, "-----BEGIN");
+            if (h) { char *e = strchr(h + 10, '\n'); p = e ? e + 1 : p; char *f = strstr(p, "-----END"); if (f) *f = 0; used = 0; }
+            else if (mode == 0 || mode == 3) ok = 0;
+            else used = 1;
+        }
+        unsigned v = 0; int bits = 0;
+        for (; ok && *p; p++) {
+            int c = (unsigned char)*p;
+            if (c == '=' || c == ' ' || c == '\r' || c == '\n' || c == '\t') continue;
+            int d = c_b64(c);
+            if (d < 0) { ok = 0; break; }
+            v = (v << 6) | (unsigned)d; bits += 6;
+            if (bits >= 8) { bits -= 8; buf[n++] = (unsigned char)(v >> bits); }
+        }
+        if (!ok && mode == 7) { b64 = 0; ok = 1; n = 0; used = 4; }
+    }
+    if (!b64) {
+        int hi = -1;
+        for (char *p = t; *p; p++) {
+            int c = (unsigned char)*p, d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 :
+                                       c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+            if (d < 0) { if (c == ' ' || c == '\r' || c == '\n' || c == '\t' || c == ',') continue; ok = 0; break; }
+            if (hi < 0) hi = d; else { buf[n++] = (unsigned char)(hi * 16 + d); hi = -1; }
+        }
+        if (mode == 8 || mode == 7) used = 4;
+    }
+    free(t);
+    vb_i32 *pcb = (vb_i32 *)a_ptr(x, 4, 4);
+    if (!ok || !pcb) { free(buf); return seterr(13, 0); }   /* ERROR_INVALID_DATA */
+    unsigned char *out = a_int(x, 3) ? (unsigned char *)a_ptr(x, 3, *pcb > 0 ? *pcb : 1) : 0;
+    vb_i32 room = *pcb;
+    *pcb = n;
+    vb_i32 *sk = (vb_i32 *)a_ptr(x, 5, 4), *pfl = (vb_i32 *)a_ptr(x, 6, 4);
+    if (sk) *sk = 0;
+    if (pfl) *pfl = used;
+    if (out) {
+        if (room < n) { free(buf); return seterr(234, 0); }   /* ERROR_MORE_DATA */
+        memcpy(out, buf, (size_t)n);
+    }
+    free(buf);
+    return 1;
+}
+static vb_i64 c_CryptStringToBinaryA(args *x) { return c_s2b(x, 0); }
+static vb_i64 c_CryptStringToBinaryW(args *x) { return c_s2b(x, 1); }
+static vb_i64 c_b2s(args *x, int wide)
+{
+    vb_i32 cb = (vb_i32)a_int(x, 1), fl = (vb_i32)a_int(x, 2), mode = fl & 0xFFFF;
+    const unsigned char *in = cb > 0 ? (const unsigned char *)a_ptr(x, 0, cb) : 0;
+    vb_i32 *pcch = (vb_i32 *)a_ptr(x, 4, 4);
+    if ((cb > 0 && !in) || !pcch) return seterr(87, 0);
+    const char *eol = (fl & 0x40000000) ? "" : (fl & 0x80000000) ? "\n" : "\r\n";
+    size_t cap = (size_t)cb * 4 + 64, k = 0;
+    char *t = (char *)malloc(cap);
+    if (!t) return seterr(8, 0);
+    if (mode == 1 || mode == 0) {
+        static const char al[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        if (mode == 0) { const char *h = "-----BEGIN CERTIFICATE-----"; memcpy(t + k, h, strlen(h)); k += strlen(h); memcpy(t + k, eol, strlen(eol)); k += strlen(eol); }
+        int col = 0;
+        for (vb_i32 i = 0; i < cb; i += 3) {
+            unsigned v = (unsigned)in[i] << 16 | (i + 1 < cb ? (unsigned)in[i + 1] << 8 : 0) | (i + 2 < cb ? in[i + 2] : 0);
+            char q[4] = { al[v >> 18 & 63], al[v >> 12 & 63], i + 1 < cb ? al[v >> 6 & 63] : '=', i + 2 < cb ? al[v & 63] : '=' };
+            for (int j = 0; j < 4; j++) { t[k++] = q[j]; if (++col == 64) { memcpy(t + k, eol, strlen(eol)); k += strlen(eol); col = 0; } }
+        }
+        if (col) { memcpy(t + k, eol, strlen(eol)); k += strlen(eol); }
+        if (mode == 0) { const char *h = "-----END CERTIFICATE-----"; memcpy(t + k, h, strlen(h)); k += strlen(h); memcpy(t + k, eol, strlen(eol)); k += strlen(eol); }
+    } else if (mode == 4 || mode == 12) {
+        for (vb_i32 i = 0; i < cb; i++) {
+            if (mode == 4 && i % 16) t[k++] = ' ';
+            k += (size_t)sprintf(t + k, "%02x", in[i]);
+            if (mode == 4 && (i % 16 == 15 || i == cb - 1)) { memcpy(t + k, eol, strlen(eol)); k += strlen(eol); }
+        }
+        if (mode == 12) { memcpy(t + k, eol, strlen(eol)); k += strlen(eol); }
+    } else { free(t); return seterr(87, 0); }
+    vb_i32 need = (vb_i32)k + 1;
+    if (!a_int(x, 3)) { *pcch = need; free(t); return 1; }
+    if (*pcch < need) { *pcch = need; free(t); return seterr(234, 0); }
+    if (wide) { vb_wchar *w = (vb_wchar *)a_ptr(x, 3, need * 2); if (!w) { free(t); return seterr(87, 0); } for (size_t i = 0; i < k; i++) w[i] = (unsigned char)t[i]; w[k] = 0; }
+    else { char *o = (char *)a_ptr(x, 3, need); if (!o) { free(t); return seterr(87, 0); } memcpy(o, t, k); o[k] = 0; }
+    *pcch = (vb_i32)k;
+    free(t);
+    return 1;
+}
+static vb_i64 c_CryptBinaryToStringA(args *x) { return c_b2s(x, 0); }
+static vb_i64 c_CryptBinaryToStringW(args *x) { return c_b2s(x, 1); }
+/* VirtualProtect(addr, size, new, &old): the memory of the runtime is read / write / execute already; the old one is
+   PAGE_EXECUTE_READWRITE (wqweto's UsbBarcodeScanner); FlushInstructionCache: nothing to do */
+static vb_i64 k_VirtualProtect(args *x)
+{
+    vb_i32 *old = (vb_i32 *)a_ptr(x, 3, 4);
+    if (old) *old = 0x40;
+    return 1;
+}
 /* VirtualQuery(addr, MEMORY_BASIC_INFORMATION *, size): memory of the runtime (a number it gave) is committed, read /
    write / execute, one region; other numbers are free (GetAddressOfEx of LaVolpe probes the vtable so) */
 static vb_i64 k_VirtualQuery(args *x)
@@ -1421,7 +1599,7 @@ static void *vt6_cell(vb_i64 addr)
 {
     if (!nvt6 || !addr) return 0;
     amap *m = map_find(addr, 1);
-    if (!m || m->kind != 0 || m->fake != addr || m->size != (vb_i32)sizeof(vbobjh)) return 0;
+    if (!m || m->kind != 5 || m->fake != addr) return 0;
     vbobj o = (vbobj)m->real;
     for (int i = 0; i < nvt6; i++) if (vt6s[i].cls == o->cls) return &vt6s[i].cell;
     return 0;
@@ -1468,7 +1646,7 @@ static vb_i32 ifcall_run(const ifcall *c)
     vb_i32 self = c->a[c->n - 1], p[16] = { 0 };
     for (int i = 0; i < c->n - 1; i++) p[i] = c->a[c->n - 2 - i];
     amap *m = self ? map_find(self, 1) : 0;
-    if (!m || m->kind != 0 || m->fake != self || m->size != (vb_i32)sizeof(vbobjh)) return (vb_i32)0x80004003;   /* E_POINTER */
+    if (!m || m->kind != 5 || m->fake != self) return (vb_i32)0x80004003;   /* E_POINTER */
     for (int k = 0; k < nvt6; k++) {   /* (a slot of a procedure: E_NOTIMPL - its ByRef arguments would be numbers) */
         int u = (c->target - (vt6s[k].code + 8 * vt6s[k].n)) / 8;
         if (c->target < vt6s[k].code + 8 * vt6s[k].n || u > 2) continue;
@@ -1482,8 +1660,29 @@ static vb_i32 ifcall_run(const ifcall *c)
     }
     return (vb_i32)0x80004001;
 }
+/* the PushParamThunk of mdSubclass (wqweto's UsbBarcodeScanner, after Matthew Curland): 24 bytes of a Type of the
+   program - push [esp] / mov eax, ParamValue / mov [esp+4], eax / mov eax, pfnDest / jmp eax - that call pfnDest with
+   ParamValue in front of their arguments (two of them in a row: FireOnceTimer's) */
+static int pushparam_read(vb_i64 h, vb_i32 *param, vb_i32 *dest)
+{
+    const vb_i32 *d = h ? (const vb_i32 *)vb_ptr_try(h, 24) : 0;
+    if (!d) return 0;
+    /* (Code As ThunkBytes: a Type whose fixed array Thunk(0 To 5) As Long is a vbarr of the runtime) */
+    if ((vb_u32)d[0] != 0xB82434FFu) {
+        const vbarr *v = (const vbarr *)vb_ptr_try(h, (vb_i32)sizeof(vbarr));
+        if (!v || v->nd != 1 || v->esz != 4 || v->kind != VBA_PLAIN || v->n < 6 || !v->data) return 0;
+        d = (const vb_i32 *)v->data;
+    }
+    if ((vb_u32)d[0] != 0xB82434FFu || (vb_u32)d[2] != 0x04244489u || (vb_u32)d[3] != 0xB8909090u ||
+        ((vb_u32)d[5] & 0xFFFFu) != 0xE0FFu) return 0;
+    *param = d[1]; *dest = d[4];
+    return 1;
+}
+static int pushparam_depth;
 int vb_thunk_is(vb_i64 h)
 {
+    { vb_i32 p, d; if (pushparam_read(h, &p, &d)) { if (d == h || pushparam_depth > 8) return 0;
+        pushparam_depth++; int ok = vb_callback_ok(d); pushparam_depth--; return ok; } }
     { ifcall c; if (ifcall_read(h, &c)) return 1; }
     int b = thmem_of(h);
     if (b < 0 || h - thmem[b].num != 0x60 || thmem[b].size < 0x70) return 0;
@@ -1522,6 +1721,14 @@ static int thunk_cb(int b, vb_bool before, vb_bool *handled, vb_i32 *ret, const 
 }
 vb_i32 vb_thunk_call(vb_i64 h, vb_i32 argc, vb_i32 *argv)
 {
+    { vb_i32 p, d;
+      if (pushparam_read(h, &p, &d)) {
+          if (d == h || argc < 0 || argc > 15 || pushparam_depth > 8) return 0;
+          vb_i32 v[16]; v[0] = p;
+          for (int i = 0; i < argc; i++) v[i + 1] = argv[i];
+          pushparam_depth++; vb_i32 r = vb_callback(d, argc + 1, v); pushparam_depth--;
+          return r;
+      } }
     { ifcall c; if (ifcall_read(h, &c)) return ifcall_run(&c); }
     int b = thmem_of(h);
     if (b < 0 || argc < 4) return 0;
@@ -1541,6 +1748,14 @@ vb_i32 vb_thunk_call(vb_i64 h, vb_i32 argc, vb_i32 *argv)
     }
     return ret;
 }
+/* ws2_32 htonl / ntohl / htons / ntohs: the byte order (cSuperClass of Paul Caton in SimplyVBUnit's component makes
+   the bytes of its machine code with htonl) */
+static vb_i64 w_htonl(args *x) { vb_u32 v = (vb_u32)a_int(x, 0); return (vb_i32)((v >> 24) | ((v >> 8) & 0xFF00u) | ((v << 8) & 0xFF0000u) | (v << 24)); }
+/* SafeArrayGetDim / SafeArrayGetElemsize of the SAFEARRAY at a VarPtr (sa_of: the one of an array of the program -
+   SimplyVBUnit's GetArrayRank) */
+static vb_i64 o_SafeArrayGetDim(args *x) { const vb_u16 *p = (const vb_u16 *)vb_ptr_try(a_int(x, 0), 4); return p ? p[0] : 0; }
+static vb_i64 o_SafeArrayGetElemsize(args *x) { const unsigned char *p = (const unsigned char *)vb_ptr_try(a_int(x, 0), 8); vb_i32 e = 0; if (p) memcpy(&e, p + 4, 4); return e; }
+static vb_i64 w_htons(args *x) { vb_u16 v = (vb_u16)a_int(x, 0); return (vb_u16)((v >> 8) | (v << 8)); }
 static vb_i64 ps_PropVariantToVariant(args *x)
 {
     unsigned char *s = (unsigned char *)a_ptr(x, 0, 16), *d = (unsigned char *)a_ptr(x, 1, 16);
@@ -1605,6 +1820,13 @@ static const struct { const char *lib, *name; apifn fn; } apis[] __attribute__((
     { "ole32", "RegisterDragDrop", ps_ok }, { "ole32", "RevokeDragDrop", ps_ok },
     { "shell32", "SHCreateShellItemArrayFromDataObject", ps_notimpl }, { "shell32", "SHCreateShellItemArrayFromIDLists", ps_notimpl },
     { "kernel32", "VirtualAlloc", k_VirtualAlloc }, { "kernel32", "VirtualFree", k_VirtualFree }, { "kernel32", "VirtualQuery", k_VirtualQuery },
+    { "crypt32", "CryptStringToBinaryA", c_CryptStringToBinaryA }, { "crypt32", "CryptStringToBinaryW", c_CryptStringToBinaryW },
+    { "crypt32", "CryptBinaryToStringA", c_CryptBinaryToStringA }, { "crypt32", "CryptBinaryToStringW", c_CryptBinaryToStringW },
+    { "kernel32", "VirtualProtect", k_VirtualProtect }, { "kernel32", "FlushInstructionCache", t_one },
+    { "ole32", "CoDisconnectObject", ps_ok }, { "ole32", "CoLockObjectExternal", ps_ok },   /* (wqweto's RotServer) */
+    { "oleaut32", "SafeArrayGetDim", o_SafeArrayGetDim }, { "oleaut32", "SafeArrayGetElemsize", o_SafeArrayGetElemsize },
+    { "ws2_32", "htonl", w_htonl }, { "ws2_32", "ntohl", w_htonl }, { "ws2_32", "htons", w_htons }, { "ws2_32", "ntohs", w_htons },
+    { "wsock32", "htonl", w_htonl }, { "wsock32", "ntohl", w_htonl }, { "wsock32", "htons", w_htons }, { "wsock32", "ntohs", w_htons },
     { "winmm", "PlaySoundW", ps_ok },
     { "uxtheme", "GetThemeSysColor", t_ok }, { "uxtheme", "BufferedPaintInit", t_ok }, { "uxtheme", "BufferedPaintUnInit", t_ok },
     { "winmm", "sndPlaySoundA", w_sndPlaySoundA }, { "winmm", "sndPlaySound", w_sndPlaySoundA },
@@ -1706,7 +1928,21 @@ static vb_i64 u_CallWindowProc(vb_i32 argc, vb_dllarg *a, const char *real)
     void *u = vbos_dlopen("user32.dll");
     typedef intptr_t (__stdcall *cwp)(void *, void *, unsigned, uintptr_t, intptr_t);
     cwp f = u ? (cwp)vbos_dlsym(u, real) : 0;
-    if (f) return f((void *)(intptr_t)h, (void *)(intptr_t)v[0], (unsigned)v[1], (uintptr_t)(unsigned)v[2], (intptr_t)v[3]);
+    if (!f) return 0;
+    /* machine code of the program that writes an object of its own making into an object variable whose VarPtr it
+       got (wqweto's InitAddressOfMethod of PrintersCombo / OpenGridEX20: a block with a vtable after VB6's objects,
+       put at VarPtr(InitAddressOfMethod)): no object of the runtime - the variable stays Nothing, as on Linux, where
+       that code does not run (a crash in vb_ocast before) */
+    vbobj *os[4] = { 0 }, ov[4] = { 0 };
+    for (int i = 0; i < 4 && i + 1 < argc; i++)
+        if (a[i + 1].kind == VBD_INT && a[i + 1].i) { args xa = { &a[i + 1], 1, 0 }; if ((os[i] = obj_slot(&xa, 0))) ov[i] = *os[i]; }
+    vb_i64 r = f((void *)(intptr_t)h, (void *)(intptr_t)v[0], (unsigned)v[1], (uintptr_t)(unsigned)v[2], (intptr_t)v[3]);
+    for (int i = 0; i < 4; i++)
+        if (os[i] && *os[i] != ov[i]) {
+            if (getenv("VBRT_TRACE")) { fprintf(stderr, "thunk: wrote %p into an object variable: Nothing\n", (void *)*os[i]); fflush(stderr); }
+            *os[i] = 0;
+        }
+    return r;
 #else
     /* Linux: a window of a class of the program or a subclassed form / control (winapi_wnd.inc, winapi_ext.inc) */
     if (vb_api_hook) { vb_apiext f = vb_api_hook("user32", "CallWindowProcA"); if (f) return f(argc, a); }
@@ -1772,7 +2008,9 @@ static vb_i64 v_vbaCopyBytesZero(args *x)
     if (d && s) { memmove(d, s, (size_t)n); memset(s, 0, (size_t)n); }
     return 0;
 }
-static vb_i64 v_GetMem4(args *x) { if (bstr_copy(x, 1, 0, 4)) return 0; void *s = a_ptr(x, 0, 4), *d = a_ptr(x, 1, 4); if (s && d) memmove(d, s, 4); return 0; }
+static vb_i64 v_GetMem4(args *x) { if (bstr_copy(x, 1, 0, 4)) return 0;
+    if (var_word(x, 1, 0, 4)) return 0;         /* (MemLong(VarPtr(v) + 8): VB6's word of the Variant - SimplyVBUnit) */
+    void *s = a_ptr(x, 0, 4), *d = a_ptr(x, 1, 4); if (s && d) memmove(d, s, 4); return 0; }
 static vb_i64 v_GetMem2(args *x) { void *s = a_ptr(x, 0, 2), *d = a_ptr(x, 1, 2); if (s && d) memmove(d, s, 2); return 0; }
 static vb_i64 v_GetMem8(args *x) { void *s = a_ptr(x, 0, 8), *d = a_ptr(x, 1, 8); if (s && d) memmove(d, s, 8); return 0; }
 static vb_i64 v_PutMem8(args *x)            /* PutMem8 p, ByVal c As Currency: its 8 bytes (VBD_CUR: the 64-bit number) */
@@ -1802,7 +2040,7 @@ static vb_i64 v_ObjSetAddref(args *x)
     vbobj o = 0;
     if (src) {
         amap *mp = map_find(src, 1);
-        if (mp && mp->kind == 0 && src == mp->fake && mp->size >= (vb_i32)sizeof(vbobjh))
+        if (mp && mp->kind == 5 && src == mp->fake)
             o = (vbobj)mp->real;                /* the ObjPtr of an object of the program */
 #ifdef _WIN32
         else if (real_mem(src, 4)) {            /* an interface of COM (an object of ours through COM: that object) */
@@ -1816,8 +2054,52 @@ static vb_i64 v_ObjSetAddref(args *x)
     vb_oset(ov, o);
     return src;
 }
-static vb_i64 v_PutMem4(args *x) { vbs *ds = str_slot(x, 0); if (ds) { str_put_ptr(ds, (vb_i32)a_int(x, 1)); return 0; } { vbobj *od = obj_slot(x, 0); if (od) { obj_put_ptr(od, (vb_i32)a_int(x, 1)); return 0; } } vb_i32 *d = (vb_i32 *)a_ptr(x, 0, 4); if (d) *d = (vb_i32)a_int(x, 1); return 0; }
-static vb_i64 v_PutMem2(args *x) { vb_i16 *d = (vb_i16 *)a_ptr(x, 0, 2); if (d) *d = (vb_i16)a_int(x, 1); return 0; }
+static vbvar *var_target(args *x, int i, vb_i32 *off);
+static void var_set_sa(vbvar *v, vb_i32 p);
+static vb_i64 v_PutMem4(args *x) {
+    /* PutMem4 VarPtrArray(a()), VarPtr(sa) (0: let go): a() over the memory sa describes, as CopyMemory's arr_overlay */
+    if (x->n == 2 && x->a[0].kind == VBD_INT && x->a[0].i) {
+        vb_i64 at = x->a[0].i;
+        amap *m;
+        if (sizeof(void *) == 4) { int j = map_hget((void *)(uintptr_t)at, 3); m = j >= 0 ? &maps[j] : 0; }
+        else { m = map_find(at, 4); if (m && (m->kind != 3 || m->fake != at)) m = 0; }
+        if (m) { arr_from_sa((vbarr *)m->real, (vb_i32)a_int(x, 1)); return 0; }
+    }
+    { vb_i32 off = -1; vbvar *pv = var_target(x, 0, &off); if (pv && off == 8 && (pv->vt & VT_ARRAY)) { var_set_sa(pv, (vb_i32)a_int(x, 1)); return 0; } } vbs *ds = str_slot(x, 0); if (ds) { str_put_ptr(ds, (vb_i32)a_int(x, 1)); return 0; } { vbobj *od = obj_slot(x, 0); if (od) { obj_put_ptr(od, (vb_i32)a_int(x, 1)); return 0; } } vb_i32 *d = (vb_i32 *)a_ptr(x, 0, 4); if (d) *d = (vb_i32)a_int(x, 1); return 0; }
+/* a Variant of the program an argument stands for: ByRef (the buffer of call()) or its VarPtr (kind 6) + off */
+static vbvar *var_target(args *x, int i, vb_i32 *off)
+{
+    if (i >= x->n) return 0;
+    if (x->a[i].kind == VBD_PTR)
+        for (int k = 0; k < cur_nvars; k++) if (cur_vars[k].buf == x->a[i].p) { *off = 0; return cur_vars[k].v; }
+    if (x->a[i].kind != VBD_INT || !x->a[i].i) return 0;
+    amap *m = map_find(x->a[i].i, 1);
+    if (!m || m->kind != 6) return 0;
+    *off = (vb_i32)(x->a[i].i - m->fake);
+    return (vbvar *)m->real;
+}
+/* VariantType(v) = vt (PutMem2 of SimplyVBUnit's type library): the type of the Variant, its value not freed (VB6);
+   MemLong(VarPtr(v) + 8) = VarPtr(sa) of a Variant whose type is an array: the array over the memory the SAFEARRAY
+   sa describes (arr_from_sa: ArrayEnumerator / GetArrayElement of SimplyVBUnit - the bytes of a pointer were a crash) */
+static void var_set_vt(vbvar *v, vb_u16 vt)
+{
+    if ((v->vt & VT_ARRAY) && v->u.a && v->u.a->fixed == VBA_EXTERN) { vb_afree(v->u.a); free(v->u.a); }
+    memset(&v->u, 0, sizeof v->u);
+    v->vt = vt; v->pad = 0;
+}
+static void var_set_sa(vbvar *v, vb_i32 p)
+{
+    vbarr *a = v->u.a;
+    if (!p) { if (a) { vb_afree(a); free(a); } v->u.a = 0; return; }
+    if (!a && !(a = (vbarr *)calloc(1, sizeof *a))) return;
+    vb_i32 et = v->vt & ~VT_ARRAY;
+    a->kind = et == VT_VARIANT ? VBA_VAR : et == VT_BSTR ? VBA_STR : (et == VT_DISPATCH || et == 13) ? VBA_OBJ : VBA_PLAIN;
+    a->esz = 0;
+    v->u.a = a;
+    arr_from_sa(a, p);
+}
+static vb_i64 v_PutMem2(args *x) {
+    { vb_i32 off; vbvar *pv = var_target(x, 0, &off); if (pv && off == 0) { var_set_vt(pv, (vb_u16)a_int(x, 1)); return 0; } } vb_i16 *d = (vb_i16 *)a_ptr(x, 0, 2); if (d) *d = (vb_i16)a_int(x, 1); return 0; }
 static vb_i64 v_PutMem1(args *x) { vb_u8 *d = (vb_u8 *)a_ptr(x, 0, 1); if (d) *d = (vb_u8)a_int(x, 1); return 0; }
 
 static const struct { const char *name; apifn fn; } vbvm_apis[] = {
@@ -1827,6 +2109,19 @@ static const struct { const char *name; apifn fn; } vbvm_apis[] = {
     { "PutMem4", v_PutMem4 }, { "PutMem2", v_PutMem2 }, { "PutMem1", v_PutMem1 }, { "__vbaObjSetAddref", v_ObjSetAddref }, { 0, 0 }
 };
 
+#ifndef _WIN32
+#include <setjmp.h>
+static jmp_buf *native_jb;                      /* (call: the call of a shared object of Linux that runs) */
+#endif
+/* the end of a procedure of the program a shared object of Linux called (cgen NA_) with an error: back to the
+   Declare that called that library, the error with it, as VB6's error goes up through the frames of the DLL */
+void vb_native_cb_error(void)
+{
+#ifndef _WIN32
+    if (vb_errpend && native_jb) longjmp(*native_jb, 1);
+#endif
+    if (vb_errpend) vb_unhandled();
+}
 #include "winapi.inc"
 
 #ifndef _WIN32
@@ -2047,8 +2342,26 @@ static int resolve(vb_declare *d)
     const char *tries[] = { "%s", "%s.so", "lib%s.so", 0 };
     void *h = 0;
     for (int i = 0; tries[i] && !h; i++) { snprintf(path, sizeof path, tries[i], i ? key : d->lib); h = dlopen(path, RTLD_NOW); }
+    if (!h && !strchr(d->lib, '/')) {           /* the folder of the program, as Windows looks there first
+                                                   (wqweto's VbYoga: Lib "yoga" -> libyoga.so next to it) */
+        char exe[512]; ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
+        if (n > 0) {
+            exe[n] = 0;
+            char *sl = strrchr(exe, '/');
+            if (sl) *sl = 0;
+            const char *t2[] = { "%s/%s.so", "%s/lib%s.so", 0 };
+            for (int i = 0; t2[i] && !h; i++) { snprintf(path, sizeof path, t2[i], exe, key); h = dlopen(path, RTLD_NOW); }
+        }
+    }
     if (!h) { entry_error(d, 53); return 0; }
+    low_register(h);
     d->fn = dlsym(h, d->entry);
+    if (!d->fn && d->entry[0] == '_' && strchr(d->entry, '@')) {   /* "_YGNodeNew@0": a name of __stdcall of 32-bit
+                                                                        Windows - the plain one on Linux */
+        char nm[300]; snprintf(nm, sizeof nm, "%s", d->entry + 1);
+        char *at = strrchr(nm, '@'); if (at) *at = 0;
+        d->fn = dlsym(h, nm);
+    }
     if (!d->fn) { entry_error(d, 453); return 0; }
     return d->state = 2;
 #else
@@ -2173,6 +2486,7 @@ static vb_i64 call_std_chk(void *fn, W *w, int n, int *bad)
                      "jnz 1b\n"
                      "2:\n\t"
                      "call *%%edi\n\t"
+                     "fnclex\n\t"                 /* (VB6 after each call: no FPU exception of the callee stays) */
                      "movl %%esp, %%ecx\n\t"
                      "subl %%esi, %%ecx\n\t"
                      "movl %%esi, %%esp\n\t"
@@ -2195,6 +2509,7 @@ static double call_std_d_chk(void *fn, W *w, int n, int *bad)
                      "jnz 1b\n"
                      "2:\n\t"
                      "call *%%edi\n\t"
+                     "fnclex\n\t"                 /* (VB6 after each call: no FPU exception of the callee stays) */
                      "movl %%esp, %%ecx\n\t"
                      "subl %%esi, %%ecx\n\t"
                      "movl %%esi, %%esp\n\t"
@@ -2288,6 +2603,10 @@ static vb_i32 udt_layout(const vb_udt *u, vb_i32 *align)
     if (align) *align = al;
     return (off + al - 1) / al * al;
 }
+/* 1: the layout of a Type in the memory of VB6 (VarPtr of it: its String * n as n Unicode characters, LenB) and not
+   the one a Declare gets it in (ANSI) - PrintersCombo's SystemParametersInfoW(..., VarPtr(uFont), ...) wrote 92
+   bytes into a copy of 60 */
+static int fstr_wide;
 static vb_i32 kind_size(vb_i32 kind, vb_i32 fixlen, const vb_udt *u, vb_i32 *align)
 {
     switch (kind) {
@@ -2295,7 +2614,7 @@ static vb_i32 kind_size(vb_i32 kind, vb_i32 fixlen, const vb_udt *u, vb_i32 *ali
     case VBK_I4: case VBK_R4: case VBK_STR: case VBK_OBJ: *align = 4; return 4;
     case VBK_R8: case VBK_CY: case VBK_DATE: case VBK_I8: *align = 4; return 8;
     case VBK_U8: *align = 1; return 1;
-    case VBK_FSTR: *align = 1; return fixlen;
+    case VBK_FSTR: *align = fstr_wide ? 2 : 1; return fstr_wide ? 2 * fixlen : fixlen;
     case VBK_VAR: *align = 4; return 16;
     case VBK_UDT: return u ? udt_layout(u, align) : (*align = 4, 0);
     }
@@ -2412,9 +2731,23 @@ static void put_value(vb_i32 kind, vb_i32 fixlen, const vb_udt *u, const char *s
     case VBK_I4: case VBK_R4: memcpy(d, src, 4); break;
     case VBK_R8: case VBK_CY: case VBK_DATE: case VBK_I8: memcpy(d, src, 8); break;
     case VBK_U8: *d = *src; break;
+#ifndef _WIN32
+    /* an object: its ObjPtr, as VB6 has it in the Type's memory (no reference of its own): CopyMemory ByVal p,
+       ByVal VarPtr(Wrapper), LenB(Wrapper) of SimplyVBUnit's modIEnumerator puts the enumerator into a lightweight
+       object; the procedures of its vtable get it back in This.UserEnum (get_value) */
+    case VBK_OBJ: { vbobj o = *(vbobj const *)src; vb_i32 z = o ? vb_objptr(o, 0) : 0; memcpy(d, &z, 4); break; }
+#else
     case VBK_OBJ: { vb_i32 z = 0; memcpy(d, &z, 4); break; }
+#endif
     case VBK_FSTR: {
         const vbs *v = (const vbs *)src;
+        if (fstr_wide) {
+            for (vb_i32 k = 0; k < fixlen; k++) {
+                vb_u16 c = k < v->len && v->p ? (vb_u16)v->p[k] : 0;
+                memcpy(d + 2 * k, &c, 2);
+            }
+            break;
+        }
         for (vb_i32 k = 0; k < fixlen; k++) {
             int c = k < v->len && v->p ? vb_w2ansi(v->p[k]) : 0;
             d[k] = (char)(c < 0 ? '?' : c);
@@ -2447,6 +2780,7 @@ static void put_value(vb_i32 kind, vb_i32 fixlen, const vb_udt *u, const char *s
     }
 }
 static void get_value(vb_i32 kind, vb_i32 fixlen, const vb_udt *u, char *dstv, const char *buf, vb_i32 boff);
+static int udt_cb_in;                           /* (get_value of vb_cb_udt_in: objects with a reference of their own) */
 static void udt_get(const vb_udt *u, char *dstv, const char *buf, vb_i32 base)
 {
     vb_i32 off = 0;
@@ -2488,12 +2822,36 @@ static void get_value(vb_i32 kind, vb_i32 fixlen, const vb_udt *u, char *dstv, c
     case VBK_FSTR: {
         vbs *v = (vbs *)dstv;
         if (v->p && v->len >= fixlen) {
+            if (fstr_wide) {
+                for (vb_i32 k = 0; k < fixlen; k++) { vb_u16 c; memcpy(&c, s + 2 * k, 2); v->p[k] = (vb_wchar)c; }
+                break;
+            }
             vbs t = vb_sfromansi(s, fixlen);
             memcpy(v->p, t.p, sizeof(vb_wchar) * (size_t)fixlen);
         }
         break;
     }
     case VBK_UDT: if (u) udt_get(u, dstv, buf, boff); break;
+#ifndef _WIN32
+    case VBK_OBJ: {
+        /* the ObjPtr in the memory (put_value): another number there is what the procedure wrote - ZeroMemory
+           ByVal VarPtr(Wrapper) clears the variable without a Release (the memory keeps the reference, as in
+           VB6); a callback's ByRef Type (vb_cb_udt_in) gets the object with a reference of its own, which its
+           end releases */
+        vbobj *o = (vbobj *)dstv;
+        vb_i32 n; memcpy(&n, s, 4);
+        vb_i32 cur = *o ? vb_objptr(*o, 0) : 0;
+        if (n == cur) break;
+        vbobj t = 0;
+        if (n) {
+            amap *m = map_find(n, 1);
+            if (m && m->kind == 5 && m->fake == n) t = (vbobj)m->real;
+            else break;                         /* (not an object of the program: left as it was) */
+        }
+        if (udt_cb_in) vb_oset(o, t); else *o = t;
+        break;
+    }
+#endif
     default: break;                             /* Strings: after, from their buffers */
     }
 }
@@ -2512,7 +2870,7 @@ void vb_cb_udt_in(const vb_udt *u, void *dst, vb_i32 addr)
 {
     vb_i32 al, sz = udt_size(u, (const char *)dst, &al);
     char *p = cb_addr(addr, sz);
-    if (p) udt_get(u, (char *)dst, p, 0);
+    if (p) { udt_cb_in = 1; udt_get(u, (char *)dst, p, 0); udt_cb_in = 0; }
 }
 void vb_cb_udt_out(const vb_udt *u, const void *src, vb_i32 addr)
 {
@@ -2668,7 +3026,9 @@ static void marshal_out(vb_dllarg *argv, marg *ms, int n)
 vb_i32 vb_varptr_udt(const void *p, vb_i32 size, const vb_udt *u)
 {
     if (!p || !u || udt_flat(u)) return map_addr(p, size);
+    fstr_wide = 1;
     vb_i32 al, vs = udt_size(u, (const char *)p, &al);
+    fstr_wide = 0;
     vb_i32 r = map_addr(p, vs > size ? vs : size);
     int j = map_hget(p, 0);
     if (j >= 0) maps[j].u = u;
@@ -2799,6 +3159,28 @@ static void var_get(mvar *m)
     }
     bstr_free(m->bstr);
 }
+/* a ByRef Variant parameter of a callback (AddressOf): the Variant of the program at that address (VarPtr of a
+   Variant, kind 6: IEnumVARIANT's Next of a lightweight object, lw_fill), else a VARIANT of 16 bytes in memory, in
+   tmp before the call and back after it (cgen x_addressof; SimplyVBUnit's modIEnumerator: VariantCopyInd prgVar, ...) */
+vbvar *vb_cb_var(vb_i32 addr, vbvar *tmp)
+{
+    *tmp = vb_v_empty();
+    if (!addr) return tmp;
+#ifndef _WIN32
+    amap *m = map_find(addr, 1);
+    if (m && m->kind == 6 && m->fake == addr) return (vbvar *)m->real;
+#endif
+    char *p = cb_addr(addr, 16);
+    if (p) { mvar mm; memset(&mm, 0, sizeof mm); mm.v = tmp; memcpy(mm.buf, p, 16); var_get(&mm); }
+    return tmp;
+}
+void vb_cb_var_out(vb_i32 addr, vbvar *v, vbvar *tmp)
+{
+    if (v != tmp) return;
+    char *p = addr ? cb_addr(addr, 16) : 0;
+    if (p) { mvar mm; memset(&mm, 0, sizeof mm); mm.v = tmp; var_put(&mm); memcpy(p, mm.buf, 16); }   /* (its BSTR: the caller's) */
+    vb_vfree(tmp);
+}
 
 static char dll_ring[64][256];
 static vb_declare *dll_cur;                     /* (the Declare being called: its arguments being made, for the crash filter) */
@@ -2828,6 +3210,15 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
         if (argv[i].kind == VBD_PTR && argv[i].i == -4) { argv[i].i = 0; lref[i] = (vb_i32 *)argv[i].p; }
     (void)lref;
     if (vb_errpend || !resolve(d)) return 0;
+#ifdef _WIN32
+    /* RegisterActiveObject of an object of a private class (a Standard EXE's): VB6's object does not let COM marshal
+       it - 0x800A0062 (oracle DEV-22/apis); the CCW of the runtime would (Linux: winapi.inc) */
+    if (d->state == 2 && d->entry && !strcmp(d->entry, "RegisterActiveObject") && argc > 0 &&
+        argv[0].kind == VBD_OBJ && vb_obj_private((vbobj)argv[0].p)) {
+        *ok = 1;
+        return (vb_i32)0x800A0062;
+    }
+#endif
     if (d->state == 4) {                        /* an object of the program behind an interface (vb_com_vtthis) */
         vb_i64 r = argc > 0 ? vb_comvt_dllcall((vbobj)(intptr_t)argv[0].i, (const vb_comvt *)d->fn, atoi(d->entry),
                                                argc - 1, argv + 1) : 0;
@@ -2854,6 +3245,22 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
         else if (argv[1].kind == VBD_INT) v = (vb_i32)argv[1].i;
         else { vb_raise(5); return 0; }
         arr_from_sa((vbarr *)argv[0].p, v);
+        return 0;
+    }
+    /* SAPtr(a) = VarPtr(sa) / SAPtr(a) of SimplyVBUnit's type library (PutMem4 / GetMem4 of the array argument, a
+       SAFEARRAY ** in VB6): the array over the memory sa describes (arr_from_sa), 0 lets it go; its SAFEARRAY (sa_of) */
+    if (d->state == 1 && (d->fn == (void *)v_PutMem4 || d->fn == (void *)v_GetMem4) && argc == 2 &&
+        argv[0].kind == VBD_ARR && argv[0].p) {
+        *ok = 1;
+        vbarr *a = (vbarr *)argv[0].p;
+        if (d->fn == (void *)v_PutMem4) {
+            vb_i32 v = argv[1].kind == VBD_INT ? (vb_i32)argv[1].i : 0;
+            if (!v && a->fixed == VBA_EXTERN) vb_afree(a);   /* (only lets the memory go) */
+            else if (v) arr_from_sa(a, v);
+        } else if (argv[1].kind == VBD_PTR && argv[1].p) {
+            vb_i32 v = a->nd > 0 ? sa_of(a) : 0;
+            memcpy(argv[1].p, &v, 4);
+        }
         return 0;
     }
     for (int i = 0; i < argc; i++)            /* an array: its data (DirectX 8's procedures take the array) */
@@ -2885,12 +3292,14 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
         while (k < nsh && sh[k].real != m->real) k++;
         if (k == nsh) {
             if (!udt_sane(m->u, m->real, 0)) continue;   /* (a Type that is no more: see udt_sane) */
+            fstr_wide = 1;                      /* (the memory of VB6: its fixed-length Strings in Unicode) */
             vb_i32 al, vs = udt_size(m->u, m->real, &al);
-            if (nsh == 4 || argv[i].i - m->fake >= vs) continue;
+            if (nsh == 4 || argv[i].i - m->fake >= vs) { fstr_wide = 0; continue; }
             memset(&sh[k], 0, sizeof sh[k]);
             sh[k].real = m->real; sh[k].u = m->u; sh[k].fake = m->fake; sh[k].strs.wide = wide;
-            if (!(sh[k].buf = (char *)calloc(1, (size_t)vs + 16))) continue;
+            if (!(sh[k].buf = (char *)calloc(1, (size_t)vs + 16))) { fstr_wide = 0; continue; }
             udt_put(m->u, m->real, sh[k].buf, 0, &sh[k].strs);
+            fstr_wide = 0;
             nsh++;
         }
         argv[i].kind = VBD_PTR;
@@ -2905,6 +3314,15 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
     void *ounk[16] = { 0 };                     /* (an object of COM ByRef: the interface given, released after) */
     (void)ounk;
     int real = d->state == 2;
+#ifndef _WIN32
+    /* the number of AddressOf to a shared object of Linux: the C procedure cgen made for it (vb_addressof_nat) */
+    if (real)
+        for (int i = 0; i < argc; i++)
+            if (argv[i].kind == VBD_INT && argv[i].i) {
+                void *nat = vb_callback_native(argv[i].i);
+                if (nat) argv[i].i = (vb_i64)(intptr_t)nat;
+            }
+#endif
     if (!real)                                  /* (a procedure of the runtime: a BSTR as StrPtr / an ANSI BSTR *) */
         for (int i = 0; i < argc; i++) {
             if (argv[i].kind == VBD_BSTR) { argv[i].kind = VBD_INT; argv[i].i = vb_strptr(*argv[i].s); argv[i].s = 0; }
@@ -2931,7 +3349,7 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
             post[i] = 3; argv[i].kind = VBD_INT; argv[i].i = slot[i]; argv[i].s = 0;
         } else if (argv[i].kind == VBD_OREF) {   /* an object ByRef to As Any: its ObjPtr (CopyMemory o, lPtr, 4) */
             vbobj *ov = (vbobj *)argv[i].p;
-            slot[i] = *ov ? (vb_i64)vb_varptr(vb_oid(*ov), (vb_i32)sizeof(vbobjh)) : 0;
+            slot[i] = *ov ? (vb_i64)map_addr_k(vb_oid(*ov), (vb_i32)sizeof(vbobjh), 5) : 0;
 #ifdef _WIN32
             /* an object of COM ByRef to a DLL of Windows: its interface pointer, as VB6 passes it (fafalone's
                ucShellBrowse: shell32 called the object of the runtime as an interface - a crash) */
@@ -2952,6 +3370,10 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
             argv[i].p = m->buf;
         }
     }
+    struct cvar cvl[16];                        /* (var_at: the program's Variants behind their buffers) */
+    for (int k = 0; k < nv; k++) { cvl[k].buf = mv[k].buf; cvl[k].v = mv[k].v; }
+    struct cvar *cv_was = cur_vars; int cn_was = cur_nvars;
+    cur_vars = cvl; cur_nvars = nv;
     for (int i = 0; i < argc; i++)            /* VB6: a call with a String argument (not vbNullString) starts from 0 */
         if (ansi[i] || (argv[i].kind == VBD_PTR && argv[i].p == &slot[i] && slot[i])) {   /* (not vbNullString) */
 #ifdef _WIN32
@@ -2992,7 +3414,7 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
         cur_argv = argv; cur_ansi = ansi; cur_argc = argc;   /* (vb_dllarg_str: the ANSI class name) */
         vb_i64 h = vb_syswnd_create(argc, argv, name_is(d->entry, "CreateWindowExW"), &done);
         cur_argv = sa; cur_ansi = sn; cur_argc = sc;
-        if (done) { dll_cur = 0; *ok = 1; return h; }
+        if (done) { dll_cur = 0; *ok = 1; cur_vars = cv_was; cur_nvars = cn_was; return h; }
     }
 #endif
 #endif
@@ -3065,6 +3487,17 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
             if (lbw_x64(lk64, d->entry, argc, (long long *)q, sz, x64_res, &xr)) { r = xr; LASTERR(); goto x64_done; }
         }
 #endif
+#ifndef _WIN32
+        if (st == 2) {                          /* a shared object of Linux: an error of a procedure of the program
+                                                   it calls back comes out here, as VB6 unwinds through the DLL
+                                                   (vb_native_cb_error; VbYoga: the logger of a fatal error of Yoga) */
+            jmp_buf jb; jmp_buf *jb_was = native_jb;
+            native_jb = &jb;
+            if (!setjmp(jb)) r = call64(fn, argc, isd, q, dd, rk, dres);
+            else r = 0;
+            native_jb = jb_was;
+        } else
+#endif
         r = call64(fn, argc, isd, q, dd, rk, dres);
         if (rk == 2 && dres) { union { double d; float f[2]; } c; c.d = *dres; *dres = c.f[0]; }   /* a float in XMM0 */
         LASTERR();
@@ -3117,7 +3550,14 @@ copied:
             else if (slot[i] != argv[i].i && slot[i] && !vb_ptr_try(nv, 1))
                 vb_oset(ov, vb_com_from_unk((void *)(intptr_t)slot[i]));
 #endif
+#ifndef _WIN32
+            /* an object's ObjPtr, or the block of a lightweight object the program made (ObjectPtr(CreateEnumerator)
+               = This of SimplyVBUnit's modIEnumerator: PutMem4 of its type library - the block taken for an object
+               was a crash) */
+            else if (nv != (vb_i32)argv[i].i) obj_put_ptr(ov, nv);
+#else
             else if (nv != (vb_i32)argv[i].i) *ov = nv ? (vbobj)vb_ptr_resolve(nv, 1) : 0;
+#endif
             argv[i].kind = VBD_OREF; argv[i].p = ov; argv[i].s = 0;
             continue;
         }
@@ -3128,10 +3568,13 @@ copied:
             argv[i].kind = VBD_SREF;
         }
     }
+    cur_vars = cv_was; cur_nvars = cn_was;
     for (int k = 0; k < nv; k++) { var_get(&mv[k]); argv[mv[k].i].kind = VBD_VAR; argv[mv[k].i].p = mv[k].v; }
     if (nm) marshal_out(argv, mbuf, nm);
     for (int k = 0; k < nsh; k++) {
+        fstr_wide = 1;
         udt_get(sh[k].u, sh[k].real, sh[k].buf, 0);
+        fstr_wide = 0;
         for (int j = 0; j < sh[k].strs.n; j++) mstr_free(&sh[k].strs.s[j], wide);
         free(sh[k].strs.s);
         free(sh[k].buf);
@@ -3241,6 +3684,9 @@ static double call_d(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int rk)
 {
     int ok; double x;
     vb_api_dres_set = 0;
+    /* (the first call: the procedure found first, so that a shared object's float comes from XMM0 then too -
+       VbYoga's first LayoutWidth was 0) */
+    if (d->state == 0 && !vb_errpend) resolve(d);
     vb_i64 r = call(d, argc, argv, &ok, d->state == 2 ? rk : 0, &x);
     if (ok && d->state == 3 && vb_api_dres_set) { vb_api_dres_set = 0; return vb_api_dres; }
     return ok && d->state == 2 ? x : (double)r;

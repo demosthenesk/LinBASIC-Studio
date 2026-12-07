@@ -246,6 +246,14 @@ vbvar vb_rec_member(vbvar v, const char *name, vb_i32 kind, vb_i32 argc, vbvar *
 }
 
 vbarr *vb_atmp(void) { vbarr *a = (vbarr *)calloc(1, sizeof(vbarr)); if (!a) { vb_raise(7); return 0; } tmp_push(a, 2); return a; }
+/* an array of the temporaries of the statements that run (vb_release frees it): a Variant that holds it - a
+   temporary passed ByRef to a late-bound procedure, which writes the argument back (VbYoga's Assert.AreEqual
+   Array(...), x through SimplyVBUnit: double free) - does not free it (vb_vfree) */
+int vb_atmp_owned(const vbarr *a)
+{
+    for (vb_i32 i = ntmp - 1; i >= 0; i--) if (tmpbuf[i] == a && tmpkind[i] == 2) return 1;
+    return 0;
+}
 
 vbs vb_stmp(vb_i32 len)
 {
@@ -1340,8 +1348,10 @@ vbvar vb_callbyname(vbobj target, vbs name, vb_i32 calltype, vb_i32 argc, vbvar 
     char low[256]; int i = 0;
     for (; n[i] && i < 255; i++) low[i] = (char)((n[i] >= 'A' && n[i] <= 'Z') ? n[i] + 32 : n[i]);
     low[i] = 0;
-    vb_i32 kind = calltype == 2 ? VBM_GET : calltype == 4 ? VBM_LET : calltype == 8 ? VBM_SET : VBM_METHOD;
-    if (calltype != 1 && calltype != 2 && calltype != 4 && calltype != 8) { vb_raise(5); return vb_v_empty(); }
+    /* (the flags of IDispatch::Invoke: VbMethod Or VbGet (3) as VbYoga's mdYogaGlobals has it - a method, else the
+       Property Get of that name) */
+    vb_i32 kind = (calltype & 1) ? VBM_METHOD : (calltype & 2) ? VBM_GET : (calltype & 4) ? VBM_LET : VBM_SET;
+    if (calltype <= 0 || calltype > 15 || ((calltype & 3) && (calltype & 12))) { vb_raise(5); return vb_v_empty(); }
     return vb_late_o(target, low, kind, argc, argv);
 }
 

@@ -392,6 +392,9 @@ class Parser:
                         break
             self.expect_op(')')
         rtype = self.type_ref() if self.accept_kw('AS') else None
+        if rtype is not None and self.t.is_op('(') and self.peek().is_op(')'):
+            self.next(); self.next()             # As Byte(): an array (SafeArrayCreateVector, wqweto's EmptyByteArray)
+            rtype.isarray = True
         if kind == 'sub' and rtype is not None:
             self.err("Sub procedures do not return a value")
         self.end_stmt()

@@ -105,6 +105,7 @@ static void uctl_size(Ctl *c, bool event)
     if (us->g.pw != pw || us->g.ph != ph) gfx_resize(&us->g, pw, ph);
     if (us->g.scalemode == 1) { us->g.sw = cw; us->g.sh = ch; }
     else if (us->g.scalemode != 0) gfx_rescale(&us->g);
+    align_layout(us);                           /* its aligned controls (SimplyVBUnit's runner: its StatusBar at the bottom) */
     if (event && changed) { c->uc_sized = true; fire_form(c->uc, "resize"); }
 }
 

@@ -1,0 +1,5 @@
+Type=Exe
+Module=ModMain; ModMain.bas
+Startup="Sub Main"
+ExeName32="c60_callback_byref.exe"
+Name="c60_callback_byref"

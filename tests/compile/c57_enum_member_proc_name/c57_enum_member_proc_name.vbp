@@ -1,0 +1,6 @@
+Type=Exe
+Class=C1; C1.cls
+Module=ModMain; ModMain.bas
+Startup="Sub Main"
+ExeName32="c57_enum_member_proc_name.exe"
+Name="c57_enum_member_proc_name"

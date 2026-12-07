@@ -149,6 +149,26 @@ def ext_type(name):
     return None, None
 
 
+def ext_appobject(name, lib=None):
+    """(document, coclass) of the appobject coclass of a referenced library (flags 'appobject': TLBINF32's
+    TLIApplication) whose default interface has the member name, or (None, None); lib: the library's name given
+    (TLI.TypeLibInfoFromFile)"""
+    low = name.lower()
+    for doc in EXT_DOCS:
+        if lib and lib.lower() != doc['library'].lower():
+            continue
+        types = {t['name'].lower(): t for t in doc.get('types', [])}
+        for t in doc.get('types', []):
+            if t['kind'] != 'coclass' or 'appobject' not in (t.get('flags') or []):
+                continue
+            for imp in t.get('implements', []):
+                if imp.get('default') and not imp.get('source'):
+                    it = types.get((imp.get('name') or '').lower())
+                    if it and any(m['name'].lower() == low for m in it.get('members', [])):
+                        return doc, t
+    return None, None
+
+
 def vba_constants():
     """name (lower) -> (value, type) for every constant of the VBA, VBRUN and MSComDlg libraries"""
     global _VBA_CONSTS

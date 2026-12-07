@@ -474,6 +474,8 @@ def tlb_modules(docs, modules, encoding, file):
                     it.tlb_retval = x[8:]
                 if x.startswith(':recret:'):    # a record returned by value: its address first (cgen call_dll)
                     it.tlb_recret = x[8:]
+                if x.startswith(':let:'):       # [propput] of the module: MemLong(a) = v (cgen s_assign)
+                    it.tlb_let = x[5:]
         out.append((name, ast))
     return out
 
@@ -529,7 +531,14 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
             raise VBError(f"this project is a {pr.type} project, which LinBASIC Studio does not compile", 0, 0, inputs[0])
         component = as_component or ptype in ('oledll', 'control') or (ptype == 'oleexe' and bool(com_syskind))
         res = pr.get('ResFile32', '').strip('"')
-        if res and not component:
+        if res and component:
+            # a component's own resources (SimplyVBUnit's SVBUnit.RES: its LoadResString), as a DLL / OCX of VB6
+            # has them: a table of its unit (cgen res_code, builtins LoadResString)
+            from .project.resfile import read_res
+            rp = pr.resolve(res)
+            if os.path.exists(rp):
+                app['res'] = read_res(rp)
+        elif res:
             from .project.resfile import read_res
             rp = pr.resolve(res)
             if not os.path.exists(rp):
@@ -668,7 +677,9 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
         files = {m.lower(): a.file for m, a in modules}
         exposed = {}
         for k, ci in comp.classes.items():
-            if ci.exposed and (not ci.is_form or ci.is_uctl):     # its user controls too
+            # its user controls too - every one of an ActiveX control project: the .ctl may say VB_Exposed = False
+            # when the same file also serves Standard EXE projects (wqweto's ctxWinsock of WinsockTls.ocx)
+            if (ci.exposed or (ci.is_uctl and ptype_of == 'control')) and (not ci.is_form or ci.is_uctl):
                 ci.src_file = files.get(k)
                 exposed[k] = ci
         csrc.info = CompInfo(name, comp.reg_name, exposed)

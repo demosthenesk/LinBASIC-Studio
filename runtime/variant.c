@@ -23,7 +23,10 @@ void vb_vfree(vbvar *v)
     memset(v, 0, sizeof *v);
     if (old.vt == VT_BSTR) vb_sfree(&old.u.s);
     else if (old.vt == VT_DISPATCH && old.u.o) vb_orelease(old.u.o);   /* may run Class_Terminate */
-    else if ((old.vt & VT_ARRAY) && old.u.a) { vb_afree(old.u.a); free(old.u.a); }
+    else if ((old.vt & VT_ARRAY) && old.u.a) {
+        extern int vb_atmp_owned(const vbarr *a);
+        if (!vb_atmp_owned(old.u.a)) { vb_afree(old.u.a); free(old.u.a); }   /* (a temporary: vb_release, core.c) */
+    }
     else if (old.vt == VT_RECORD && !vb_rec_istmp(old.u.rec)) vb_rec_free(old.u.rec);   /* (a temporary: vb_release) */
 }
 

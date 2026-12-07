@@ -1,0 +1,6 @@
+Type=Exe
+Class=C1; C1.cls
+Module=ModMain; ModMain.bas
+Startup="Sub Main"
+ExeName32="c61_callbyname_byref.exe"
+Name="c61_callbyname_byref"

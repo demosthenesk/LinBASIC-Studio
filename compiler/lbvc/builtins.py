@@ -1196,8 +1196,12 @@ def s_load(pg, st, args):
         pg.emit(f"vbf_load({_x(pg, a, 'Object', st)});")
         return
     if a.kind == 'apply' and len(a.args) == 1 and a.args[0] is not None:
-        # Load Text1(3): a new element of a control array
-        arr = pg.expr(a.base)
+        # Load Text1(3): a new element of a control array; Load labLabel.Item(3) the same (wqweto's FlexContainer:
+        # error 450 of the array's Item before)
+        base = a.base
+        if base.kind == 'member' and (base.name or '').lower() == 'item':
+            base = base.base
+        arr = pg.expr(base)
         pg.emit(f"vbf_load_elem({pg.conv(arr, 'Object', st)}, {_x(pg, a.args[0], 'Long', st)});")
         return
     pg.emit(f"vbf_load({_x(pg, a, 'Object', st)});")
@@ -1272,7 +1276,35 @@ def f_callbyname(pg, node, args):
     obj = _x(pg, a[0], 'Object', node)
     name = _x(pg, a[1], 'String', node)
     ct = _x(pg, a[2], 'Long', node)
-    rest = [('vb_v_missing()' if x is None else _x(pg, x, 'Variant', node)) for x in a[3:]]
+    rest, back = [], []
+    for i, x in enumerate(a[3:]):
+        if x is None:
+            rest.append('vb_v_missing()')
+            continue
+        e = pg.expr(x)
+        rest.append(pg.conv(e, 'Variant', node))
+        if pg.late_back_ok(x, e):
+            back.append((i, e, x))
+    if back:
+        # the arguments are a ParamArray in VB6, ByRef: a variable or a field of a Type gets back what the member
+        # leaves there (VbYoga's YogaNodeMeasureRedirect: CallByName oFunc, ..., .Width, .Height)
+        E = _E()
+        pg.ntmp += 1
+        arr = f"t{pg.ntmp}"
+        pg.decls.append(f"vbvar {arr}[{len(rest)}] = {{ {{ 0 }} }};")
+        for i, v in enumerate(rest):
+            pg.pre.append(f"vb_vset(&{arr}[{i}], {v});")
+        pg.ntmp += 1
+        r = f"t{pg.ntmp}"
+        pg.decls.append(f"vbvar {r};")
+        pg.pre.append(f"{r} = vb_callbyname({obj}, {name}, {ct}, {len(rest)}, {arr});")
+        for i, e, x in back:
+            pg.pre.append(f"if (!vb_errpend) {pg.store_code(e, E(f'{arr}[{i}]', 'Variant'), x)}")
+        for i in range(len(rest)):
+            pg.pre.append(f"vb_vfree(&{arr}[{i}]);")
+        res = E(r, 'Variant')
+        res.late_call = True
+        return res
     arr = f"(vbvar[]){{ {', '.join(rest)} }}" if rest else '0'
     return _E()(f"vb_callbyname({obj}, {name}, {ct}, {len(rest)}, {arr})", 'Variant')
 
@@ -1337,23 +1369,32 @@ def f_loadpicture(pg, node, args):
     return _E()(f"vb_loadpicture({_x(pg, a[0], 'String', node)}, 1)", 'Object')
 
 
+def _res_unit(pg):
+    """the resources of a component are its own, as those of a DLL / OCX of VB6 (SimplyVBUnit's SVBUnit.RES):
+    '_in(table, n, ' then; the program's (vb_res_init): '('"""
+    if not getattr(pg.c, 'component', False):
+        return '('
+    res = pg.c.app.get('res') or []
+    return f"_in({'VB_RES' if res else '0'}, {len(res)}, "
+
+
 @func('loadresstring', 'loadresstring$')
 def f_loadresstring(pg, node, args):
     a = _args(pg, node, args, 1, 1, 'LoadResString')
-    return _E()(f"vb_loadresstring({_x(pg, a[0], 'Long', node)})", 'String')
+    return _E()(f"vb_loadresstring{_res_unit(pg)}{_x(pg, a[0], 'Long', node)})", 'String')
 
 
 @func('loadresdata')
 def f_loadresdata(pg, node, args):
     a = _args(pg, node, args, 2, 2, 'LoadResData')
-    return _E()(f"vb_loadresdata({_x(pg, a[0], 'Variant', node)}, {_x(pg, a[1], 'Variant', node)})", 'Variant')
+    return _E()(f"vb_loadresdata{_res_unit(pg)}{_x(pg, a[0], 'Variant', node)}, {_x(pg, a[1], 'Variant', node)})", 'Variant')
 
 
 @func('loadrespicture')
 def f_loadrespicture(pg, node, args):
     pg.c.uses_forms = True
     a = _args(pg, node, args, 2, 2, 'LoadResPicture')
-    return _E()(f"vb_loadrespicture({_x(pg, a[0], 'Variant', node)}, {_x(pg, a[1], 'Long', node)})", 'Object')
+    return _E()(f"vb_loadrespicture{_res_unit(pg)}{_x(pg, a[0], 'Variant', node)}, {_x(pg, a[1], 'Long', node)})", 'Object')
 
 
 @stmt('savepicture')

@@ -2467,6 +2467,18 @@ static bool sys_classname(vb_i32 h, QString *out)
     for (int i = 0; names[i]; i++) if (s->cls == QString(names[i]).toLower()) *out = names[i];
     return true;
 }
+static vb_i32 sys_find(vb_i32 after, const QString &cls, const QString &title)   /* FindWindowEx(0 / HWND_MESSAGE) */
+{
+    auto it = after ? syswnds.upper_bound(after) : syswnds.begin();
+    for (; it != syswnds.end(); ++it) {
+        SysWnd *s = it->second;
+        if (!s || s->parent_h) continue;
+        if (!cls.isEmpty() && s->cls != cls.toLower()) continue;
+        if (!title.isEmpty() && s->windowTitle().compare(title, Qt::CaseInsensitive) != 0) continue;
+        return it->first;
+    }
+    return 0;
+}
 static bool sys_getlong(vb_i32 h, int idx, vb_i64 *r)
 {
     SysWnd *s = syswnd(h);

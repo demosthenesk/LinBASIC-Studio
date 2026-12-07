@@ -23,6 +23,8 @@ extern "C" {
 #include <QFrame>
 #include <QPushButton>
 #include <QLabel>
+#include <QPicture>
+#include <memory>
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QTextCursor>
@@ -33,6 +35,7 @@ extern "C" {
 #include <QTextLayout>
 #include <QAbstractTextDocumentLayout>
 #include <QFile>
+#include <QRegularExpression>
 #include <QSet>
 #include <QtEndian>
 #include <QCheckBox>
@@ -382,6 +385,8 @@ struct Gfx {
     QImage pic;                                 /* the Picture: the background that Cls restores */
     double tpp = 15;                            /* twips per pixel of img (the Printer: 7.5 = 192 dpi) */
     void *uhost = nullptr;                      /* a UserControl's: the Ctl of its Extender (vbContainerPosition) */
+    bool transparent = false;                   /* a UserControl with BackStyle = 0: img has alpha, what is not drawn
+                                                   shows the container (wqweto's ctxNineButton paints into its hDC) */
 };
 static const Gfx *uctl_container_gfx(void *host);   /* (the Gfx of the container of a UserControl: uctl.inc) */
 
@@ -389,7 +394,9 @@ static double units_per_twip(int mode, bool vert)
 {
     switch (mode) {
     case 2: return 1.0 / 20; case 3: return 1.0 / TPP; case 4: return vert ? 1.0 / 240 : 1.0 / 120;
-    case 5: return 1.0 / 1440; case 6: return 1.0 / 56.6929133858; case 7: return 1.0 / 566.929133858;
+    /* millimeters / centimeters: VB6's own 56.692857 twips per mm, not 1440 / 25.4 = 56.692913 (VB6 oracle DEV-22/twips:
+       ScaleX(1, vbMillimeters, vbTwips) = 56.69286, 3945 twips = 69.58549 mm, 1000 twips = 17.63891 mm) */
+    case 5: return 1.0 / 1440; case 6: return 1.0 / 56.6928571; case 7: return 1.0 / 566.928571;
     default: return 1.0;
     }
 }
@@ -407,8 +414,8 @@ static void gfx_resize(Gfx *g, int pw, int ph)
     int ow = g->img.width(), oh = g->img.height();
     g->pw = pw; g->ph = ph;
     if (pw > ow || ph > oh || g->img.isNull()) {
-        QImage n(std::max(pw, ow), std::max(ph, oh), QImage::Format_RGB32);
-        n.fill(qcolor(g->back));
+        QImage n(std::max(pw, ow), std::max(ph, oh), g->transparent ? QImage::Format_ARGB32_Premultiplied : QImage::Format_RGB32);
+        if (g->transparent) n.fill(Qt::transparent); else n.fill(qcolor(g->back));
         if (!g->pic.isNull()) { QPainter p(&n); p.drawImage(0, 0, g->pic); }
         if (!g->img.isNull()) { QPainter p(&n); p.drawImage(0, 0, g->img); }
         g->img = n;
@@ -425,10 +432,13 @@ static void dib_out(Gfx *g);                    /* a DIB section: what was drawn
 /* the real hDC of a picture on Windows (realdc.inc) */
 static void rdc_in(Gfx *g); static void rdc_out(Gfx *g); static vb_i32 rdc_hdc(Gfx *g); static Gfx *rdc_gfx(vb_i32 h);
 static void rdc_forget(Gfx *g);
+static void rdc_clear(Gfx *g);
+static void rdc_paint2(Gfx *g, const std::function<void()> &paint, const std::function<void()> &reset);
+static bool rdc_has(Gfx *g);
 static void gfx_update(Gfx *g) { dib_out(g); rdc_out(g); if (g->w && !painting) g->w->update(); }
 static void gfx_clear(Gfx *g)
 {
-    g->img.fill(qcolor(g->back));
+    if (g->transparent) g->img.fill(Qt::transparent); else g->img.fill(qcolor(g->back));
     if (!g->pic.isNull()) { QPainter p(&g->img); p.drawImage(0, 0, g->pic); }
     gfx_update(g);
 }
@@ -551,6 +561,10 @@ static vbvar gfx_method(Gfx *g, const std::string &n, int argc, vbvar *argv)
 /* members shared by forms and PictureBoxes; *found = 0 when n is not one */
 static const QImage *image_of_value(vbvar v);
 static vbobj new_pic(const QImage &img, int type);
+struct Pic;
+static Pic *pic_of_value(vbvar v);
+static bool pic_vec(const Pic *p);
+static void pic_draw_vec(QPainter &p, const Pic *pc, const QRectF &src, const QRectF &dst);
 static vbvar gfx_member(Gfx *g, const std::string &n, bool set, vbvar val, int argc, vbvar *argv, int *found)
 {
     *found = 1;
@@ -573,6 +587,13 @@ static vbvar gfx_member(Gfx *g, const std::string &n, bool set, vbvar val, int a
         QRectF dst(std::min(x1, x1 + w1), std::min(y1, y1 + h1), std::abs(w1), std::abs(h1));
         QPainter p(&g->img);
         p.setRenderHint(QPainter::SmoothPixmapTransform, false);
+        if (Pic *pv = op == 0xCC0020 ? pic_of_value(argv[0]) : nullptr; pic_vec(pv)) {
+            /* an enhanced metafile: played at the size asked (vbSrcCopy), as VB6's PlayEnhMetaFile */
+            pic_draw_vec(p, pv, QRectF(x2, y2, w2, h2), QRectF(x1, y1, w1, h1));
+            p.end();
+            gfx_update(g);
+            return vb_v_empty();
+        }
         switch (op) {
         case 0x8800C6: p.setCompositionMode(QPainter::RasterOp_SourceAndDestination); break;   /* vbSrcAnd */
         case 0xEE0086: p.setCompositionMode(QPainter::RasterOp_SourceOrDestination); break;    /* vbSrcPaint */
@@ -671,19 +692,35 @@ public:
     bool native_paint = false;                  /* Windows: a DLL draws into the form's window (Direct2D's HWND render
                                                    target, Direct3D): Qt paints nothing there (realdc.inc) */
     Canvas(Gfx *gfx, QWidget *parent) : QFrame(parent), g(gfx) { g->w = this; setAttribute(Qt::WA_OpaquePaintEvent); }
-    void set_transparent() { transparent = true; setAttribute(Qt::WA_OpaquePaintEvent, false); setAutoFillBackground(false); }
+    void set_transparent()
+    {
+        transparent = true; setAttribute(Qt::WA_OpaquePaintEvent, false); setAutoFillBackground(false);
+        g->transparent = true;
+        if (!g->img.isNull()) { g->img = g->img.convertToFormat(QImage::Format_ARGB32_Premultiplied); g->img.fill(Qt::transparent); }
+    }
 protected:
     void paintEvent(QPaintEvent *) override
     {
         rdc_in(g);                              /* (what a DLL drew into its real hDC on Windows) */
         if (native_paint) return;               /* (the Paint event after Qt's WM_PAINT: rdc_wndproc) */
-        if (on_paint && !g->autoredraw && !painting) { painting = true; on_paint(); painting = false; }
+        if (on_paint && !g->autoredraw && !painting) {
+            /* transparent: what the Paint event draws now is all there is (the container shows elsewhere) */
+            auto reset = [this]() {
+                if (g->img.isNull()) return;
+                g->img.fill(Qt::transparent);
+                if (!g->pic.isNull()) { QPainter q(&g->img); q.drawImage(0, 0, g->pic); }
+            };
+            auto paint = [this]() { painting = true; on_paint(); painting = false; };
+            if (transparent) { reset(); rdc_clear(g); }
+            bool real = transparent && rdc_has(g);
+            paint();
+            if (transparent && !real && rdc_has(g)) { reset(); rdc_clear(g); paint(); real = true; }   /* (its hDC was made now) */
+            if (real) rdc_paint2(g, paint, reset);      /* Windows: the alpha of what was drawn into the real hDC */
+        }
         QPainter p(this);
         QRect cr = contentsRect();
-        if (!transparent) {
-            p.fillRect(cr, qcolor(g->back));
-            p.drawImage(cr.topLeft(), g->img, QRect(0, 0, cr.width(), cr.height()));
-        }
+        if (!transparent) p.fillRect(cr, qcolor(g->back));
+        p.drawImage(cr.topLeft(), g->img, QRect(0, 0, cr.width(), cr.height()));
         if (frameShape() == QFrame::Panel && frameShadow() == QFrame::Sunken && lineWidth() == 2) {
             /* the sunken edge of Windows (EDGE_SUNKEN): outside shadow / highlight, inside dark shadow / light
                (VB6 oracle DEV-18/dx1: a PictureBox) */
@@ -755,6 +792,7 @@ struct Ctl {
     QPointer<QWidget> w;
     QTimer *timer = nullptr;
     double left = 0, top = 0, width = 0, height = 0;
+    double rs_w = -1, rs_h = -1;                /* a PictureBox: the size of its last Resize (none when it is made) */
     bool visible = true, enabled = true, checked = false;
     int tabindex = 0;
     QString tag, caption, shortcut, tooltip;
@@ -1023,6 +1061,7 @@ void FormWidget::resizeEvent(QResizeEvent *e)
 static bool aligning;
 static void align_layout(FormState *st);
 static double propn(const char *const *props, const char *name, double dflt);
+static void image_show(Ctl *c);
 static void ctl_geometry(Ctl *c)
 {
     if (c->kind == K_LINE) { line_geometry(c); return; }
@@ -1030,13 +1069,22 @@ static void ctl_geometry(Ctl *c)
     /* a drop-down ComboBox and the DriveListBox: the height comes from the font, not from the .frm */
     if ((c->kind == K_COMBO && (!c->def || propn(c->def->props, "Style", 0) != 1)) || c->kind == K_DRIVE)
         c->height = c->font.size <= 10 ? 315 : std::ceil(QFontMetrics(qfont(c->font)).height() * 1.4) * TPP;
-    if (c->w && c->kind == K_USER)              /* a UserControl: to the nearest pixel - its Extender.Move of ScaleX(px,
-                                                   vbPixels, vbContainerSize) gives 4454.93 twips for 297 pixels */
-        c->w->setGeometry((int)std::lround(c->left / TPP), (int)std::lround(c->top / TPP), (int)std::lround(c->width / TPP), (int)std::lround(c->height / TPP));
-    else if (c->w) c->w->setGeometry((int)(c->left / TPP), (int)(c->top / TPP), (int)(c->width / TPP), (int)(c->height / TPP));
-    if (c->g) gfx_resize(c->g, (int)(c->width / TPP) - 2 * border_px(c), (int)(c->height / TPP) - 2 * border_px(c));
+    /* to the nearest pixel, as VB6 (MulDiv): a UserControl's Extender.Move of ScaleX(px, vbPixels, vbContainerSize)
+       gives 4454.93 twips for 297 pixels; a PictureBox 4000 twips wide is 267 pixels, 263 inside (VB6 oracle DEV-22/twips) */
+    if (c->w) c->w->setGeometry((int)std::lround(c->left / TPP), (int)std::lround(c->top / TPP), (int)std::lround(c->width / TPP), (int)std::lround(c->height / TPP));
+    if (c->g) gfx_resize(c->g, (int)std::lround(c->width / TPP) - 2 * border_px(c), (int)std::lround(c->height / TPP) - 2 * border_px(c));
+    if (c->kind == K_IMAGE && c->stretch) image_show(c);   /* (an enhanced metafile drawn at the new size) */
     if (c->kind == K_USER) uctl_geometry(c);    /* its Resize */
     if (c->ocx) ocx_resized(c);                 /* a CoolBar: its bands */
+    /* a PictureBox: its Resize when its size changes, at once (VB6 oracle DEV-22/picrs: not when it is made, not for
+       Left / Top or ScaleMode, also hidden; SimplyVBUnit's runner places its panels' controls in picLeftPanel_Resize) */
+    if (c->kind == K_PICTURE && c->form) {
+        if (c->rs_w < 0) { c->rs_w = c->width; c->rs_h = c->height; }
+        else if (c->width != c->rs_w || c->height != c->rs_h) {
+            c->rs_w = c->width; c->rs_h = c->height;
+            fire_ctl(c, "resize");
+        }
+    }
 }
 
 /* ---------------------------------------------------------------- design-time properties */
@@ -1269,10 +1317,32 @@ static Qt::CursorShape pointer_shape(int v)
 }
 
 /* ---------------------------------------------------------------- Picture objects (LoadPicture, .Picture) */
-struct Pic { QImage img; int type = 0; };      /* type: 0 none, 1 bitmap, 3 icon */
+struct Pic {
+    QImage img; int type = 0;                   /* type: 0 none, 1 bitmap, 3 icon, 4 enhanced metafile */
+    std::shared_ptr<QPicture> vec;              /* an EMF of CloseEnhMetaFile: its drawing as vectors (img: at 96 dpi) */
+    QPointF vorg;                               /* where img's top left corner is in vec */
+};
+static bool pic_vec(const Pic *p) { return p && p->vec; }
+/* a vector picture into dst, the whole of it (Image Stretch, PaintPicture): the lines stay lines at any size */
+static void pic_draw_vec(QPainter &p, const Pic *pc, const QRectF &src, const QRectF &dst)
+{
+    if (!pc->vec || src.width() == 0 || src.height() == 0) return;
+    p.save();
+    p.setClipRect(dst.normalized(), Qt::IntersectClip);
+    p.translate(dst.topLeft());
+    p.scale(dst.width() / src.width(), dst.height() / src.height());
+    p.translate(-src.topLeft() - pc->vorg);
+    p.drawPicture(0, 0, *pc->vec);
+    p.restore();
+}
 static std::map<vb_i32, Pic *> pic_handles;    /* the Handle of a Picture: for SelectObject, GetObject (winapi_gui.inc) */
 static vb_i32 pic_handle(Pic *p) { vb_i32 h = (vb_i32)(((quintptr)p >> 4) & 0x7FFFFFFF); pic_handles[h] = p; return h; }
 static Pic *pic_of(vbobj o);
+static Pic *pic_of_value(vbvar v)
+{
+    if (v.vt != VT_DISPATCH || !v.u.o) return nullptr;
+    return pic_of(v.u.o);
+}
 static const QImage *image_of_value(vbvar v)
 {
     if (v.vt != VT_DISPATCH || !v.u.o) return nullptr;
@@ -1312,6 +1382,22 @@ static vbobj new_pic(const QImage &img, int type)
     return o;
 }
 static Pic *pic_of(vbobj o) { o = vb_oid(o); return o && o->cls == &CLS_PIC ? (Pic *)o->ext : nullptr; }
+/* a StdPicture of an object of COM (RC6's cCairoSurface.Picture - axisdj's vbButton: UserControl.Picture = Srf.Picture)
+   as a Picture of the runtime: its pixels at 96 dpi (com.c / comhost.c in Wine); nullptr when it is none */
+static vbobj pic_from_com(vbobj o)
+{
+    o = vb_oid(o);
+    vb_i32 w = 0, h = 0; vb_u32 *px = nullptr;
+    if (!o || !vb_is_com(o) || !vb_com_picbits(o, &w, &h, &px)) return nullptr;
+    QImage img(w, h, QImage::Format_ARGB32_Premultiplied);
+    bool opaque = true;
+    for (int y = 0; y < h; y++) {
+        memcpy(img.scanLine(y), px + (size_t)y * w, (size_t)w * 4);
+        for (int x = 0; x < w && opaque; x++) if ((px[(size_t)y * w + x] >> 24) != 255) opaque = false;
+    }
+    free(px);
+    return new_pic(img.convertToFormat(opaque ? QImage::Format_RGB32 : QImage::Format_ARGB32), opaque ? 1 : 3);
+}
 extern "C" void vbos_ci_path(char *p);
 static QString native(const QString &path)
 {
@@ -1750,6 +1836,7 @@ static void make_widget(Ctl *c, QWidget *parent)
         double bw = border ? 4 * TPP : 0;
         gfx_from_props(c->g, c->def->props, c->width - bw, c->height - bw);
         auto *cv = new Canvas(c->g, parent);
+        c->rs_w = c->width; c->rs_h = c->height;    /* (its Resize only from a change of this size) */
         if (border) { cv->setFrameStyle(QFrame::Panel | QFrame::Sunken); cv->setLineWidth(2); }
         cv->setFocusPolicy(Qt::StrongFocus);
         w = cv; break;
@@ -2871,11 +2958,22 @@ static void image_show(Ctl *c)
     if (!l) return;
     Pic *p = pic_of(c->picture);
     l->setScaledContents(c->stretch);
+    if (p && p->vec && c->stretch && l->width() > 0 && l->height() > 0) {
+        /* an enhanced metafile stretched: drawn again at the size of the Image (vectors, not its pixels) */
+        QImage im(l->size(), QImage::Format_ARGB32_Premultiplied);
+        im.fill(Qt::transparent);
+        QPainter q(&im);
+        pic_draw_vec(q, p, QRectF(0, 0, p->img.width(), p->img.height()), QRectF(0, 0, im.width(), im.height()));
+        q.end();
+        l->setPixmap(QPixmap::fromImage(im));
+        return;
+    }
     l->setPixmap(p && p->type ? QPixmap::fromImage(p->img) : QPixmap());
 }
 static void set_picture(Ctl *c, vbobj pic)
 {
-    vbobj np = pic && pic_of(pic) ? vb_oid(pic) : new_pic(QImage(), 0);
+    vbobj cp = pic && !pic_of(pic) ? pic_from_com(pic) : nullptr;   /* (a StdPicture of COM) */
+    vbobj np = cp ? cp : pic && pic_of(pic) ? vb_oid(pic) : new_pic(QImage(), 0);
     vb_oaddref(np);
     if (c->picture) vb_orelease(c->picture);
     c->picture = np;
@@ -2915,6 +3013,9 @@ static double to_twips(Ctl *c, double v, bool vert, bool pos)
     if (!span || !tw) return v;
     return ((pos ? v - (vert ? g->st : g->sl) : v) * tw / span);
 }
+/* VB6 keeps the Left / Top / Width / Height of a control in whole twips, rounded half to even (10.5 pixels: 157.5 ->
+   158 twips, 10.5333 back; oracle DEV-22/twips, tests/compile c66) */
+static double whole_twips(double t) { return std::nearbyint(t); }
 static double from_twips(Ctl *c, double t, bool vert, bool pos)
 {
     Gfx *g = coord_gfx(c);
@@ -2922,7 +3023,9 @@ static double from_twips(Ctl *c, double t, bool vert, bool pos)
     if (g->scalemode != 0) return t * units_per_twip(g->scalemode, vert);
     double span = vert ? g->sh : g->sw, tw = (vert ? g->ph : g->pw) * g->tpp;
     if (!span || !tw) return t;
-    return t * span / tw + (pos ? (vert ? g->st : g->sl) : 0);
+    /* a user scale: VB6 goes through pixels in Single (229 twips of 2940 for 1000: 77.89115, not 77.89116) */
+    float px = (float)(t / g->tpp), k = (float)(span / (vert ? g->ph : g->pw));
+    return (double)(float)(px * k) + (pos ? (vert ? g->st : g->sl) : 0);
 }
 
 /* the Picture of a CommandButton, CheckBox or OptionButton: shown when its Style is 1 - Graphical */
@@ -3170,8 +3273,10 @@ static vbvar list_member(Ctl *c, const std::string &n, vb_i32 kind, vb_i32 argc,
             QString t = cb->currentText();
             int was = cb->currentIndex();
             cb->insertItem(at, item);
+            /* no item chosen yet stays so (ListIndex -1: Qt chose the first item of an empty combo - wqweto's NinePatch:
+               ListIndex = 0 was then no change, no Click); a Dropdown Combo keeps its text */
+            if (was < 0) cb->setCurrentIndex(-1);
             if (cb->isEditable()) cb->setEditText(t);
-            else if (was < 0) cb->setCurrentIndex(-1);   /* a Dropdown List: no item chosen yet (ListIndex -1) */
         }
         c->itemdata.insert(c->itemdata.begin() + at, 0);
         c->newindex = at;
@@ -3509,7 +3614,7 @@ static vbvar ctl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     if (n == "left" || n == "top" || n == "width" || n == "height") {
         double *p = n == "left" ? &c->left : n == "top" ? &c->top : n == "width" ? &c->width : &c->height;
         bool vert = n == "top" || n == "height", pos = n == "left" || n == "top";
-        if (set) { *p = to_twips(c, vb_v2d(val), vert, pos); ctl_geometry(c); return vb_v_empty(); }
+        if (set) { *p = whole_twips(to_twips(c, vb_v2d(val), vert, pos)); ctl_geometry(c); return vb_v_empty(); }
         return vb_v_f((float)from_twips(c, *p, vert, pos));
     }
     if (n == "visible") {
@@ -3563,10 +3668,10 @@ static vbvar ctl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
         return vb_v_empty();
     }
     if (n == "move") {
-        if (argc > 0) c->left = to_twips(c, vb_v2d(argv[0]), false, true);
-        if (argc > 1 && !vb_ismissing(argv[1])) c->top = to_twips(c, vb_v2d(argv[1]), true, true);
-        if (argc > 2 && !vb_ismissing(argv[2])) c->width = to_twips(c, vb_v2d(argv[2]), false, false);
-        if (argc > 3 && !vb_ismissing(argv[3])) c->height = to_twips(c, vb_v2d(argv[3]), true, false);
+        if (argc > 0) c->left = whole_twips(to_twips(c, vb_v2d(argv[0]), false, true));
+        if (argc > 1 && !vb_ismissing(argv[1])) c->top = whole_twips(to_twips(c, vb_v2d(argv[1]), true, true));
+        if (argc > 2 && !vb_ismissing(argv[2])) c->width = whole_twips(to_twips(c, vb_v2d(argv[2]), false, false));
+        if (argc > 3 && !vb_ismissing(argv[3])) c->height = whole_twips(to_twips(c, vb_v2d(argv[3]), true, false));
         ctl_geometry(c);
         return vb_v_empty();
     }
@@ -4111,7 +4216,7 @@ static void align_layout(FormState *st)
         if (!c->align || !c->w) continue;
         if (st->mdi && c->w->parentWidget() != st->w) { c->w->setParent(st->w); c->w->setVisible(c->visible); }
         if (!c->visible) continue;
-        int w = (int)(c->width / TPP), h = (int)(c->height / TPP);
+        int w = (int)std::lround(c->width / TPP), h = (int)std::lround(c->height / TPP);
         QRect g;
         switch (c->align) {
         case 1: g = QRect(l, t, r - l, h); t += h; break;
@@ -4311,8 +4416,8 @@ static QSize mdi_client_size(FormState *ps)
     int h = (int)(ps->clienth / TPP), w = (int)(ps->clientw / TPP);
     for (vbobj co : ps->ctls) {                 /* the aligned controls take their part */
         Ctl *c = C(co);
-        if (c->align == 1 || c->align == 2) h -= (int)(c->height / TPP);
-        else if (c->align == 3 || c->align == 4) w -= (int)(c->width / TPP);
+        if (c->align == 1 || c->align == 2) h -= (int)std::lround(c->height / TPP);
+        else if (c->align == 3 || c->align == 4) w -= (int)std::lround(c->width / TPP);
     }
     return QSize(std::max(w, 50), std::max(h, 50));
 }
@@ -5140,7 +5245,8 @@ extern "C" vbvar vbf_form_member(vbobj o, const char *name, vb_i32 kind, vb_i32 
     if (n == "forecolor") { if (!set) return vb_v_l((vb_i32)st->g.fore); st->g.fore = vb_v2l(val); return vb_v_empty(); }
     if (n == "picture") {
         if (!set) return vb_vtmp(vb_v_obj(picture_get(&st->picture)));
-        vbobj np = val.vt == VT_DISPATCH && pic_of(val.u.o) ? vb_oid(val.u.o) : new_pic(QImage(), 0);
+        vbobj cp = val.vt == VT_DISPATCH && !pic_of(val.u.o) ? pic_from_com(val.u.o) : nullptr;
+        vbobj np = cp ? cp : val.vt == VT_DISPATCH && pic_of(val.u.o) ? vb_oid(val.u.o) : new_pic(QImage(), 0);
         vb_oaddref(np);
         if (st->picture) vb_orelease(st->picture);
         st->picture = np;
@@ -6077,7 +6183,7 @@ static vb_i64 u_SetTimer(vb_i32 argc, vb_dllarg *a)
     vb_i32 hwnd = (vb_i32)A(&a[0]), id = (vb_i32)A(&a[1]), ms = (vb_i32)A(&a[2]);
     vb_i64 proc = A(&a[3]);
     if (!proc && timer_window(hwnd)) ;          /* (no TimerProc: WM_TIMER to the window's procedure) */
-    else if (!vb_callback_fn(proc)) return 0;   /* a TimerProc that is no AddressOf of the program */
+    else if (!vb_callback_ok(proc)) return 0;   /* a TimerProc that is no AddressOf of the program (or its thunk) */
     static vb_i32 next_id = 1;
     if (!hwnd || !id) id = 0x4000 + next_id++;   /* SetTimer(0, 0, ...): a new timer number */
     auto old = api_timers.find(id);
@@ -6553,3 +6659,19 @@ static struct Init {
         vb_compile_hook = monkey_on ? monkey_compile_error : compile_box;
     }
 } init_hook;
+
+/* (a debugger's view of the windows: gdb "call lbf_dump_widgets()" - each widget, its class, place, visibility) */
+static void dump_widget(QWidget *w, int depth)
+{
+    QRect g = w->geometry();
+    fprintf(stderr, "%*s%s %s %d,%d %dx%d%s hwnd=%d\n", depth * 2, "", w->metaObject()->className(),
+            w->objectName().toUtf8().constData(), g.x(), g.y(), g.width(), g.height(), w->isVisible() ? "" : " hidden",
+            w->property("vbhwnd").isValid() ? w->property("vbhwnd").toInt() : 0);
+    for (QObject *o : w->children())
+        if (auto *c = qobject_cast<QWidget *>(o)) dump_widget(c, depth + 1);
+}
+extern "C" void lbf_dump_widgets(void)
+{
+    for (QWidget *w : QApplication::topLevelWidgets()) if (w->isVisible()) dump_widget(w, 0);
+    fflush(stderr);
+}

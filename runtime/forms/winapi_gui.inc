@@ -186,10 +186,33 @@ static vb_i64 u_FindWindowA(vb_i32 argc, vb_dllarg *a)
     }
     return 0;
 }
+static vb_i32 sys_find(vb_i32 after, const QString &cls, const QString &title);
+#ifdef _WIN32
+static vb_i32 win_find_window(vb_i32 parent, vb_i32 after, const QString &cls, const QString &title, vb_i32 *err);
+#endif
 static vb_i64 u_FindWindowExA(vb_i32 argc, vb_dllarg *a)
 {
-    QWidget *parent = argc > 0 ? widget_of_hwnd((vb_i32)A(&a[0])) : nullptr;
+    vb_i32 ph = argc > 0 ? (vb_i32)A(&a[0]) : 0;
     QString title = argc > 3 ? astr(&a[3]) : QString();
+    if (ph == 0 || ph == -3) {
+        /* the desktop / HWND_MESSAGE: the windows of a class of Windows the program made without a parent (wqweto's
+           cAsyncSocket finds its "STATIC" helper window by its name - else it makes one more and recurses) */
+        QString cls = argc > 2 && !(a[2].kind == VBD_INT && (vb_u32)A(&a[2]) < 0x10000) ? astr(&a[2]) : QString();
+        vb_i32 h = sys_find(argc > 1 ? (vb_i32)A(&a[1]) : 0, cls, title);
+#ifdef _WIN32
+        /* (on 32-bit Windows CreateWindowEx is Windows' own: its windows are found there) */
+        if (!h) {
+            vb_i32 err = 0;
+            vb_i32 r = win_find_window(ph, argc > 1 ? (vb_i32)A(&a[1]) : 0, cls, title, &err);   /* (realdc.inc) */
+            if (r) return r;
+            if (err) vb_setlasterr(err);
+            if (ph == -3) return 0;
+        }
+#endif
+        if (h || ph == -3) return h;
+        return argc > 3 ? u_FindWindowA(2, a + 2) : 0;
+    }
+    QWidget *parent = widget_of_hwnd(ph);
     if (!parent) return 0;
     for (QWidget *c : parent->findChildren<QWidget *>()) {
         Ctl *k = ctl_of_widget(c);
@@ -198,6 +221,23 @@ static vb_i64 u_FindWindowExA(vb_i32 argc, vb_dllarg *a)
     }
     return 0;
 }
+#ifdef _WIN32
+/* FindWindowExW on 32-bit Windows: CreateWindowExW of a form's program is the runtime's (a class of Windows: SysWnd),
+   so its windows are looked for here first, then by user32 (VbVncServer's cAsyncSocket: the helper window) */
+static vb_i64 u_FindWindowExW(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 4) return 0;
+    vb_i32 ph = (vb_i32)A(&a[0]), after = (vb_i32)A(&a[1]);
+    bool atom = a[2].kind == VBD_INT && (vb_u32)A(&a[2]) < 0x10000;
+    QString cls = atom ? QString() : wstr_arg(&a[2]), title = wstr_arg(&a[3]);
+    if (ph == 0 || ph == -3) { vb_i32 h = sys_find(after, cls, title); if (h) return h; }
+    if (atom && A(&a[2])) return 0;
+    vb_i32 err = 0;
+    vb_i32 r = win_find_window(ph, after, cls, title, &err);
+    if (!r && err) vb_setlasterr(err);
+    return r;
+}
+#endif
 static QString window_text(QWidget *w)
 {
     if (!w) return QString();
@@ -712,6 +752,18 @@ static vb_i64 send_message(vb_i32 h, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
     case 0x0D: return lpa ? put_astr(lpa, wp, window_text(w)) : 0;   /* WM_GETTEXT */
     case 0x0E: return window_text(w).size();   /* WM_GETTEXTLENGTH */
     }
+    /* the ProgressBar of MSCOMCTL (its hWnd): its colours (SimplyVBUnit's runner: green, red, yellow) */
+    if (auto *pb = qobject_cast<QProgressBar *>(w)) {
+        if (msg == 0x409 || msg == 0x2001) {    /* PBM_SETBARCOLOR, PBM_SETBKCOLOR (CCM_SETBKCOLOR) */
+            QPalette p = pb->palette();
+            QPalette::ColorRole role = msg == 0x409 ? QPalette::Highlight : QPalette::Base;
+            vb_i64 lp = lp_int();
+            if ((vb_u32)lp == 0xFF000000u) p.setColor(role, QApplication::palette().color(role));   /* CLR_DEFAULT */
+            else p.setColor(role, qcolor((long)(lp & 0xFFFFFF)));
+            pb->setPalette(p);
+            return 0xFF000000;                  /* (the colour before: CLR_DEFAULT) */
+        }
+    }
     /* text boxes */
     auto *le = qobject_cast<QLineEdit *>(w);
     auto *pe = qobject_cast<QPlainTextEdit *>(w);
@@ -1116,12 +1168,19 @@ struct GdiObj {
     QImage icon;                                /* an icon: its picture with transparency (ARGB32) */
     QPoint hot;                                 /* its hot spot (a cursor) */
     bool cursor = false;
+    bool stock = false;                         /* GetStockObject / GetSysColorBrush: DeleteObject leaves it */
+    std::shared_ptr<QPicture> emf;              /* an enhanced metafile (CloseEnhMetaFile): its vectors */
+    QPoint emforg;                              /* where its bitmap's top left corner is in them */
 };
 struct DcState {
     vb_i32 pen = 0, brush = 0, bitmap = 0, font = 0;
     QColor text = Qt::black, back = Qt::white; int bkmode = 2;   /* OPAQUE */
     QPoint pos; bool memory = false;
     Gfx *own = nullptr;                         /* the 1x1 bitmap of a new memory DC */
+    int mapmode = 1;                            /* SetMapMode: MM_TEXT, MM_LOMETRIC ... MM_TWIPS (y upwards) */
+    bool emf = false; QPoint org;               /* CreateEnhMetaFile: a picture with the origin in its middle */
+    std::vector<std::shared_ptr<QPicture>> recs;   /* its drawing as vectors: a QPicture for each call (a QPainter that
+                                                      begins on a QPicture starts it again) */
 };
 static std::map<vb_i32, GdiObj> gdi;
 static std::map<vb_i32, DcState> dcs;
@@ -1148,6 +1207,34 @@ static Gfx *memdc_gfx(vb_i32 h)
     return it->second.own;
 }
 static DcState &dc_state(vb_i32 h) { return dcs[h]; }
+/* where a drawing call paints: the picture of the DC, or for a metafile's DC a new QPicture of its record (vectors) */
+static QPaintDevice *dc_dev(vb_i32 h, Gfx *g)
+{
+    auto it = dcs.find(h);
+    if (it == dcs.end() || !it->second.emf) return &g->img;
+    it->second.recs.push_back(std::make_shared<QPicture>());
+    return it->second.recs.back().get();
+}
+/* the logical units of a DC in its pixels: the mapping mode (96 pixels an inch; the metric and English ones and
+   MM_TWIPS with y upwards), the origin of a metafile's DC */
+static QTransform dc_xf(vb_i32 h)
+{
+    auto it = dcs.find(h);
+    QTransform t;
+    if (it == dcs.end()) return t;
+    const DcState &s = it->second;
+    double k = 0;
+    switch (s.mapmode) {
+    case 2: k = 96.0 / 254; break;              /* MM_LOMETRIC 0.1 mm */
+    case 3: k = 96.0 / 2540; break;             /* MM_HIMETRIC 0.01 mm */
+    case 4: k = 0.96; break;                    /* MM_LOENGLISH 0.01 inch */
+    case 5: k = 0.096; break;                   /* MM_HIENGLISH 0.001 inch */
+    case 6: k = 96.0 / 1440; break;             /* MM_TWIPS */
+    }
+    t.translate(s.org.x(), s.org.y());
+    if (k) t.scale(k, -k);
+    return t;
+}
 /* a Picture's Handle (StdPicture) as a bitmap */
 static vb_i32 bitmap_of_pic(vb_i32 h)
 {
@@ -1176,6 +1263,76 @@ static vb_i64 g_DeleteDC(vb_i32 argc, vb_dllarg *a)
     delete it->second.own;
     dcs.erase(it);
     return 1;
+}
+static vb_i64 g_SetMapMode(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 2) return 0;
+    DcState &s = dc_state((vb_i32)A(&a[0]));
+    int o = s.mapmode, m = (int)A(&a[1]);
+    if (m >= 1 && m <= 8) s.mapmode = m >= 7 ? 1 : m;   /* (MM_ISOTROPIC / ANISOTROPIC: as MM_TEXT) */
+    return o;
+}
+static vb_i64 g_GetMapMode(vb_i32 argc, vb_dllarg *a) { return argc ? dc_state((vb_i32)A(&a[0])).mapmode : 0; }
+/* CreateEnhMetaFile(hdcRef, file, lpRect, desc): a DC that records a picture (VbQRCodegen's QR codes, drawn in
+   MM_TWIPS): here a transparent picture 2048 pixels wide with the origin in its middle; CloseEnhMetaFile gives the
+   part that was drawn on, as a handle OleCreatePictureIndirect (PICTYPE_ENHMETAFILE) makes a StdPicture of */
+static const int EMF_SIDE = 2048;
+static std::set<vb_i32> emf_handles;
+static vb_i64 g_CreateEnhMetaFile(vb_i32, vb_dllarg *)
+{
+    vb_i32 h = (vb_i32)g_CreateCompatibleDC(0, nullptr);
+    DcState &s = dc_state(h);
+    Gfx *g = s.own;
+    g->pw = g->ph = EMF_SIDE;
+    g->img = QImage(EMF_SIDE, EMF_SIDE, QImage::Format_ARGB32_Premultiplied);
+    g->img.fill(Qt::transparent);
+    gfx_rescale(g);
+    s.emf = true; s.org = QPoint(EMF_SIDE / 2, EMF_SIDE / 2);
+    return h;
+}
+static vb_i64 g_CloseEnhMetaFile(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 1) return 0;
+    vb_i32 h = (vb_i32)A(&a[0]);
+    auto it = dcs.find(h);
+    if (it == dcs.end() || !it->second.emf) return 0;
+    /* what was drawn as bits (regions, edges, gradients ...): the part with something on it */
+    QImage img = it->second.own->img.convertToFormat(QImage::Format_ARGB32);
+    int x0 = img.width(), y0 = img.height(), x1 = -1, y1 = -1;
+    for (int y = 0; y < img.height(); y++) {
+        const QRgb *row = (const QRgb *)img.constScanLine(y);
+        for (int x = 0; x < img.width(); x++)
+            if (qAlpha(row[x])) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    QRect box = x1 >= x0 ? QRect(QPoint(x0, y0), QPoint(x1, y1)) : QRect();
+    /* and what was drawn as vectors (lines, shapes, polygons, text, FillRect): one picture of both */
+    auto vec = std::make_shared<QPicture>();
+    {
+        QPainter q(vec.get());
+        for (auto &r : it->second.recs) { if (!r->isNull()) { box |= r->boundingRect(); q.drawPicture(0, 0, *r); } }
+        if (x1 >= x0) q.drawImage(QPoint(x0, y0), img.copy(x0, y0, x1 - x0 + 1, y1 - y0 + 1));
+    }
+    QImage pic = box.isEmpty() ? QImage(1, 1, QImage::Format_ARGB32_Premultiplied)
+                               : QImage(box.size(), QImage::Format_ARGB32_Premultiplied);
+    pic.fill(Qt::transparent);
+    if (!box.isEmpty()) { QPainter q(&pic); q.translate(-box.topLeft()); q.drawPicture(0, 0, *vec); }
+    pic = pic.convertToFormat(QImage::Format_ARGB32);
+    delete it->second.own;
+    dcs.erase(it);
+    Gfx *g = new Gfx;
+    g->pw = pic.width(); g->ph = pic.height(); g->img = pic;
+    g->scalemode = 3; gfx_rescale(g);
+    GdiObj o; o.type = 3; o.bmp = g;
+    if (!box.isEmpty()) { o.emf = vec; o.emforg = box.topLeft(); }
+    vb_i32 r = gdi_new(o);
+    emf_handles.insert(r);
+    return r;
+}
+static vb_i64 g_DeleteObject(vb_i32 argc, vb_dllarg *a);
+static vb_i64 g_DeleteEnhMetaFile(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc) emf_handles.erase((vb_i32)A(&a[0]));
+    return g_DeleteObject(argc, a);
 }
 static vb_i64 g_CreateCompatibleBitmap(vb_i32 argc, vb_dllarg *a)
 {
@@ -1215,6 +1372,18 @@ static vb_i64 g_CreatePatternBrush(vb_i32 argc, vb_dllarg *a)   /* a brush that 
     GdiObj o; o.type = 2; o.style = 3; o.pattern = g->img.copy();
     return gdi_new(o);
 }
+/* GetSysColorBrush(COLOR_x): a brush of that system colour that belongs to the system (DeleteObject leaves it) -
+   SimplyVBUnit's owner-drawn list fills its items with it */
+static vb_i64 u_GetSysColorBrush(vb_i32 argc, vb_dllarg *a)
+{
+    int i = argc ? (int)A(&a[0]) & 0xFF : 0;
+    static std::map<int, vb_i32> brushes;
+    if (i < 0 || i > 40) return 0;
+    auto it = brushes.find(i);
+    if (it != brushes.end()) return it->second;
+    GdiObj o; o.type = 2; o.color = qcolor(sys_color(i) & 0xFFFFFF); o.stock = true;
+    return brushes[i] = gdi_new(o);
+}
 static vb_i64 g_GetStockObject(vb_i32 argc, vb_dllarg *a)
 {
     int i = argc ? (int)A(&a[0]) : 0;
@@ -1234,6 +1403,7 @@ static vb_i64 g_GetStockObject(vb_i32 argc, vb_dllarg *a)
         case 8: o.type = 1; o.style = 5; break;           /* NULL_PEN */
         default: o.type = 5; o.font = QApplication::font(); break;
         }
+        o.stock = true;
         stock[i] = gdi_new(o);
     }
     return stock[i];
@@ -1260,6 +1430,7 @@ static vb_i64 g_DeleteObject(vb_i32 argc, vb_dllarg *a)
 {
     auto it = argc ? gdi.find((vb_i32)A(&a[0])) : gdi.end();
     if (it == gdi.end()) return 0;
+    if (it->second.stock) return 1;
     if (it->second.bmp) dib_forget(it->second.bmp);
     delete it->second.bmp;
     gdi.erase(it);
@@ -1290,7 +1461,8 @@ static bool dc_painter(vb_i32 dc, QPainter &p, Gfx **out)
     Gfx *g = gfx_of_dc(dc);
     if (!g || g->img.isNull()) return false;
     *out = g;
-    p.begin(&g->img);
+    p.begin(dc_dev(dc, g));
+    p.setTransform(dc_xf(dc));
     DcState &s = dc_state(dc);
     GdiObj *pen = gdi_of(s.pen), *br = gdi_of(s.brush);
     if (pen && pen->style == 5) p.setPen(Qt::NoPen);
@@ -1364,6 +1536,34 @@ static vb_i64 g_poly(vb_i32 argc, vb_dllarg *a, int kind)
 }
 static vb_i64 g_Polygon(vb_i32 argc, vb_dllarg *a) { return g_poly(argc, a, 0); }
 static vb_i64 g_Polyline(vb_i32 argc, vb_dllarg *a) { return g_poly(argc, a, 1); }
+/* PolyPolygon(hdc, points, counts, n) / PolyPolyline: several polygons, filled as one (ALTERNATE: holes stay) */
+static vb_i64 g_polypoly(vb_i32 argc, vb_dllarg *a, bool line)
+{
+    if (argc < 4) return 0;
+    vb_i32 dc = (vb_i32)A(&a[0]);
+    int n = (int)A(&a[3]);
+    vb_i32 *cnt = n > 0 ? (vb_i32 *)vb_dllarg_ptr(&a[2], n * 4) : nullptr;
+    if (!cnt) return 0;
+    vb_i64 total = 0;
+    for (int i = 0; i < n; i++) { if (cnt[i] < 0) return 0; total += cnt[i]; }
+    vb_i32 *pt = total > 0 ? (vb_i32 *)vb_dllarg_ptr(&a[1], total * 8) : nullptr;
+    if (!pt) return 0;
+    QPainterPath path; path.setFillRule(Qt::OddEvenFill);
+    vb_i64 k = 0;
+    for (int i = 0; i < n; i++) {
+        QPolygon poly;
+        for (int j = 0; j < cnt[i]; j++, k++) poly << QPoint(pt[2 * k], pt[2 * k + 1]);
+        if (line) path.addPolygon(QPolygonF(poly)); else if (!poly.isEmpty()) { path.addPolygon(QPolygonF(poly)); path.closeSubpath(); }
+    }
+    QPainter p; Gfx *g;
+    if (!dc_painter(dc, p, &g)) return 0;
+    if (line) { p.setBrush(Qt::NoBrush); }
+    p.drawPath(path);
+    dc_done(p, g);
+    return 1;
+}
+static vb_i64 g_PolyPolygon(vb_i32 argc, vb_dllarg *a) { return g_polypoly(argc, a, false); }
+static vb_i64 g_PolyPolyline(vb_i32 argc, vb_dllarg *a) { return g_polypoly(argc, a, true); }
 static vb_i64 g_PolyBezier(vb_i32 argc, vb_dllarg *a) { return g_poly(argc, a, 2); }
 static vb_i64 g_FillRect(vb_i32 argc, vb_dllarg *a, bool frame)
 {
@@ -1375,7 +1575,8 @@ static vb_i64 g_FillRect(vb_i32 argc, vb_dllarg *a, bool frame)
     QColor c = b ? b->color : (hb > 0 && hb <= 31 ? qcolor(sys_color(hb - 1)) : QColor(Qt::white));   /* COLOR_x + 1 */
     Gfx *g = gfx_of_dc(dc);
     if (!g || !r) return 0;
-    QPainter p(&g->img);
+    QPainter p(dc_dev(dc, g));
+    p.setTransform(dc_xf(dc));
     QRect rr(QPoint(r[0], r[1]), QPoint(r[2] - 1, r[3] - 1));
     if (frame) { p.setPen(c); p.setBrush(Qt::NoBrush); p.drawRect(rr.adjusted(0, 0, -1, -1)); }
     else if (b && b->style == 3 && !b->pattern.isNull()) p.fillRect(rr, QBrush(b->pattern));
@@ -1402,7 +1603,7 @@ static vb_i64 g_TextOutA(vb_i32 argc, vb_dllarg *a)
     Gfx *g = gfx_of_dc(dc);
     if (!g) return 0;
     DcState &s = dc_state(dc);
-    QPainter p(&g->img);
+    QPainter p(dc_dev(dc, g));
     QFont f = dc_font(dc);
     p.setFont(f);
     QFontMetrics fm(f);
@@ -2311,7 +2512,7 @@ static const ApiName gui_user32[] = {
     { "GetWindowLongA", u_GetWindowLongA }, { "SetWindowLongA", u_SetWindowLongA },
     { "SetLayeredWindowAttributes", u_SetLayeredWindowAttributes },
     { "GetSystemMenu", u_GetSystemMenu }, { "GetMenuItemID", u_GetMenuItemID },
-    { "ShowCursor", u_ShowCursor }, { "SystemParametersInfoA", u_SystemParametersInfoA }, { "GetSysColor", u_GetSysColor },
+    { "ShowCursor", u_ShowCursor }, { "SystemParametersInfoA", u_SystemParametersInfoA }, { "GetSysColor", u_GetSysColor }, { "GetSysColorBrush", u_GetSysColorBrush },
     { "SendMessageA", u_SendMessageA }, { "SendMessageLongA", u_SendMessageA }, { "SendMessageStringA", u_SendMessageA },
     { "SendMessageLong", u_SendMessageA }, { "SendMessageString", u_SendMessageA },
     { "PostMessageA", u_PostMessageA }, { "SendMessageTimeoutA", u_SendMessageA },
@@ -2361,7 +2562,10 @@ static const ApiName gui_gdi32[] = {
     { "GetBitmapBits", g_GetBitmapBits }, { "SetBitmapBits", g_SetBitmapBits }, { "PlgBlt", g_PlgBlt },
     { "ExtCreateRegion", g_ExtCreateRegion }, { "GetTextColor", g_GetTextColor }, { "GetBkColor", g_GetBkColor },
     { "GetColorAdjustment", g_GetColorAdjustment }, { "SetColorAdjustment", one_true }, { "SetTextJustification", one_true },
-    { "CreateCompatibleDC", g_CreateCompatibleDC }, { "CreateDCA", g_CreateDCA }, { "DeleteDC", g_DeleteDC },
+    { "CreateCompatibleDC", g_CreateCompatibleDC },
+    { "CreateEnhMetaFileA", g_CreateEnhMetaFile }, { "CreateEnhMetaFileW", g_CreateEnhMetaFile },
+    { "CreateEnhMetaFile", g_CreateEnhMetaFile }, { "CloseEnhMetaFile", g_CloseEnhMetaFile },
+    { "DeleteEnhMetaFile", g_DeleteEnhMetaFile }, { "CreateDCA", g_CreateDCA }, { "DeleteDC", g_DeleteDC },
     { "CreateCompatibleBitmap", g_CreateCompatibleBitmap }, { "CreateBitmap", g_CreateBitmap }, { "CreatePen", g_CreatePen },
     { "CreateSolidBrush", g_CreateSolidBrush }, { "CreateHatchBrush", g_CreateHatchBrush }, { "GetStockObject", g_GetStockObject },
     { "CreatePatternBrush", g_CreatePatternBrush }, { "Escape", zero_false },
@@ -2369,7 +2573,7 @@ static const ApiName gui_gdi32[] = {
     { "SetTextColor", g_SetTextColor }, { "SetBkColor", g_SetBkColor }, { "SetBkMode", g_SetBkMode },
     { "SetStretchBltMode", g_SetStretchBltMode }, { "MoveToEx", g_MoveToEx }, { "LineTo", g_LineTo },
     { "Rectangle", g_Rectangle }, { "Ellipse", g_Ellipse }, { "RoundRect", g_RoundRect },
-    { "Polygon", g_Polygon }, { "Polyline", g_Polyline }, { "PolyBezier", g_PolyBezier }, { "TextOutA", g_TextOutA },
+    { "Polygon", g_Polygon }, { "PolyPolygon", g_PolyPolygon }, { "PolyPolyline", g_PolyPolyline }, { "Polyline", g_Polyline }, { "PolyBezier", g_PolyBezier }, { "TextOutA", g_TextOutA },
     { "CreateFontA", g_CreateFontA },
     { "CreateRectRgn", g_CreateRectRgn }, { "CreateEllipticRgn", g_CreateEllipticRgn },
     { "CreateRoundRectRgn", g_CreateRoundRectRgn }, { "CreatePolygonRgn", g_CreatePolygonRgn },
@@ -2382,7 +2586,7 @@ static const ApiName gui_gdi32[] = {
     { "SetDIBitsToDevice", g_SetDIBitsToDevice }, { "CreateBrushIndirect", g_CreateBrushIndirect },
     { "CreateFontIndirectA", g_CreateFontIndirectA }, { "CreateFontIndirect", g_CreateFontIndirectA }, { "Pie", g_Pie },
     { "FloodFill", g_FloodFill4 }, { "ExtFloodFill", g_ExtFloodFill },
-    { "SetGraphicsMode", gui_ret1 }, { "SetMapMode", gui_ret1 }, { "GetPolyFillMode", gui_ret1 }, { "SetPolyFillMode", gui_ret1 },
+    { "SetGraphicsMode", gui_ret1 }, { "SetMapMode", g_SetMapMode }, { "GetMapMode", g_GetMapMode }, { "GetPolyFillMode", gui_ret1 }, { "SetPolyFillMode", gui_ret1 },
     { "GdiTransparentBlt", m_TransparentBlt }, { "SetROP2", gui_ret1 }, { "GetDeviceGammaRamp", gui_ret0 },
     { "SetDeviceGammaRamp", gui_ret0 }, { "AddFontResourceA", gui_ret1 }, { "RemoveFontResourceA", gui_ret1 },
     { "BeginPath", gui_ret1 }, { "EndPath", gui_ret1 }, { "SelectClipRgn", gui_ret1 }, { "GdiFlush", gui_ret1 },
@@ -2405,9 +2609,13 @@ static vb_i64 o_OleCreatePictureIndirect(vb_i32 argc, vb_dllarg *a)
     Gfx *g = bitmap_gfx(h);
     if (g) img = g->img.copy();
     else { auto it = pic_handles.find(h); if (it != pic_handles.end() && it->second) img = it->second->img; }
-    vbobj pic = new_pic(img, type == 3 ? 3 : 1);
+    vbobj pic = new_pic(img, type == 3 ? 3 : type == 4 && emf_handles.count(h) ? 4 : 1);   /* (an EMF of CloseEnhMetaFile) */
+    if (type == 4 && emf_handles.count(h)) {
+        GdiObj *eo = gdi_of(h);
+        if (eo && eo->emf) { Pic *pp = pic_of(pic); pp->vec = eo->emf; pp->vorg = eo->emforg; }   /* (its vectors) */
+    }
     vb_oaddref(pic);                            /* the object variable's reference */
-    if (a[3].kind == VBD_PTR && a[3].p) *(vb_i64 *)a[3].p = vb_varptr(pic, (vb_i32)sizeof(vbobjh));
+    if (a[3].kind == VBD_PTR && a[3].p) *(vb_i64 *)a[3].p = vb_objmap(pic);   /* (the object: map kind 5) */
     return 0;                                   /* S_OK */
 }
 static const ApiName gui_other[] = {
@@ -2423,6 +2631,15 @@ static const ApiName gui_other[] = {
 };
 #ifndef _WIN32
 static const ApiName gui_ext[] = {          /* winapi_ext.inc (Phase 20.17): before the tables above */
+    /* Raw Input of the keyboard, ToUnicode, setupapi's device lists (UsbBarcodeScanner) */
+    { "RegisterRawInputDevices", u_RegisterRawInputDevices }, { "GetRegisteredRawInputDevices", u_GetRegisteredRawInputDevices },
+    { "GetRawInputData", u_GetRawInputData }, { "GetRawInputDeviceList", u_GetRawInputDeviceList },
+    { "GetRawInputDeviceInfoW", u_GetRawInputDeviceInfoW }, { "GetRawInputDeviceInfoA", u_GetRawInputDeviceInfoA },
+    { "GetRawInputDeviceInfo", u_GetRawInputDeviceInfoA }, { "ToUnicode", u_ToUnicode }, { "ToUnicodeEx", u_ToUnicode },
+    { "SetupDiGetClassDevsA", sa_SetupDiGetClassDevs }, { "SetupDiGetClassDevsW", sa_SetupDiGetClassDevs },
+    { "SetupDiGetClassDevs", sa_SetupDiGetClassDevs }, { "SetupDiDestroyDeviceInfoList", sa_one },
+    { "SetupDiEnumDeviceInfo", sa_zero }, { "SetupDiGetDeviceRegistryPropertyA", sa_zero },
+    { "SetupDiGetDeviceRegistryPropertyW", sa_zero }, { "SetupDiGetDevicePropertyW", sa_zero },
     /* the menus of user32 (apimenu.inc, 20.20.2) */
     { "CreatePopupMenu", u_CreatePopupMenu }, { "CreateMenu", u_CreateMenu }, { "DestroyMenu", u_DestroyMenu },
     { "IsMenu", u_IsMenu }, { "AppendMenuA", u_AppendMenuA }, { "AppendMenu", u_AppendMenuA }, { "AppendMenuW", u_AppendMenuW },
@@ -2519,6 +2736,30 @@ static const ApiName gui_ext[] = {          /* winapi_ext.inc (Phase 20.17): bef
     { "GdipTranslateWorldTransform", gp_TranslateWorldTransform }, { "GdipScaleWorldTransform", gp_ScaleWorldTransform },
     { "GdipRotateWorldTransform", gp_RotateWorldTransform }, { "GdipResetWorldTransform", gp_ResetWorldTransform },
     { "GdipImageRotateFlip", gp_ImageRotateFlip }, { "GdipGetImageThumbnail", gp_GetImageThumbnail },
+    /* gdipx.inc (wqweto's controls) */
+    { "GdipCreateImageAttributes", gp_CreateImageAttributes }, { "GdipDisposeImageAttributes", gp_DeleteObj },
+    { "GdipSetImageAttributesColorMatrix", gp_SetImageAttributesColorMatrix },
+    { "GdipSetImageAttributesColorKeys", gp_SetImageAttributesColorKeys },
+    { "GdipCreateFontFamilyFromName", gp_CreateFontFamilyFromName }, { "GdipDeleteFontFamily", gp_DeleteObj },
+    { "GdipGetGenericFontFamilySansSerif", gp_GetGenericFontFamilySansSerif }, { "GdipCreateFont", gp_CreateFont },
+    { "GdipCreateFontFromDC", gp_CreateFontFromDC }, { "GdipDeleteFont", gp_DeleteObj },
+    { "GdipCreateStringFormat", gp_CreateStringFormat }, { "GdipDeleteStringFormat", gp_DeleteObj },
+    { "GdipSetStringFormatAlign", gp_SetStringFormatAlign }, { "GdipSetStringFormatLineAlign", gp_SetStringFormatLineAlign },
+    { "GdipSetStringFormatFlags", gp_SetStringFormatFlags }, { "GdipDrawString", gp_DrawString },
+    { "GdipMeasureString", gp_MeasureString }, { "GdipNewPrivateFontCollection", gp_NewPrivateFontCollection },
+    { "GdipPrivateAddFontFile", gp_PrivateAddFontFile }, { "GdipGetFontCollectionFamilyList", gp_GetFontCollectionFamilyList },
+    { "GdipDeletePrivateFontCollection", gp_DeletePrivateFontCollection },
+    { "GdipCreatePath", gp_CreatePath }, { "GdipDeletePath", gp_DeleteObj }, { "GdipAddPathArc", gp_AddPathArc },
+    { "GdipClosePathFigure", gp_ClosePathFigure }, { "GdipDrawPath", gp_DrawPath }, { "GdipFillPath", gp_FillPath },
+    { "GdipCreateMatrix", gp_CreateMatrix }, { "GdipDeleteMatrix", gp_DeleteObj }, { "GdipCloneMatrix", gp_CloneMatrix },
+    { "GdipTranslateMatrix", gp_TranslateMatrix }, { "GdipSetWorldTransform", gp_SetWorldTransform },
+    { "GdipCreateTexture2I", gp_CreateTexture2I }, { "GdipScaleTextureTransform", gp_ScaleTextureTransform },
+    { "GdipSetPenDashStyle", gp_SetPenDashStyle }, { "GdipSetClipRectI", gp_SetClipRectI },
+    { "GdipBeginContainer2", gp_BeginContainer2 }, { "GdipEndContainer", gp_EndContainer },
+    { "GdipCreateEffect", gp_CreateEffect }, { "GdipSetEffectParameters", gp_SetEffectParameters },
+    { "GdipBitmapApplyEffect", gp_BitmapApplyEffect }, { "GdipDeleteEffect", gp_DeleteObj },
+    { "GdipCloneBitmapAreaI", gp_CloneBitmapAreaI }, { "GdipLoadImageFromStream", gp_LoadImageFromStream },
+    { "GdipSaveImageToStream", gp_SaveImageToStream },
 };
 #endif
 static vb_apiext gui_api(const char *lib, const char *name)
@@ -2547,6 +2788,7 @@ static vb_apiext gui_api(const char *lib, const char *name)
     char anw[64];
     for (int i = 0; wsame_w[i]; i++)
         if (!strcmp(wsame_w[i], name)) { snprintf(anw, sizeof anw, "%.*sA", (int)strlen(name) - 1, name); name = anw; break; }
+    if (!strcmp(lib, "user32") && !strcmp(name, "FindWindowExW")) { ensure_app(); return u_FindWindowExW; }
     if (!strcmp(lib, "user32") && !strcmp(name, "SendMessageW")) { ensure_app(); return u_SendMessageW; }
     if (!strcmp(lib, "user32") && !strcmp(name, "IsWindowUnicode")) { ensure_app(); return u_IsWindowUnicode; }
     if (!strcmp(lib, "user32") && !strcmp(name, "GetDlgItem")) { ensure_app(); return uw_GetDlgItem; }

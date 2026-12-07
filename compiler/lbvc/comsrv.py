@@ -147,6 +147,33 @@ def _binary_merge(cm, new_ti, old_ti):
 
 
 # ---------------------------------------------------------------- types
+def _ext_ref(library, name):
+    """('ext', file, library GUID, version, GUID or index, TYPEKIND) of a type of a referenced type library, as VB6
+    imports it into the library it makes (wqweto's TC6SQLite.cmp: VBA6.dll's _Collection; VbWebView2.cmp:
+    VBWebView2Impl.tlb's record APIPOINT by its index)"""
+    from . import symbols as _sym
+    docs = list(_sym.EXT_DOCS)
+    if (library or '').lower() == 'vba':        # (VBA is not among the references of the project: the builtin one)
+        import json
+        from .reflibs import DATA
+        try:
+            docs.append(json.load(open(os.path.join(DATA, 'VBA.json'), encoding='utf-8')))
+        except (OSError, ValueError):
+            pass
+    kinds = {'enum': 0, 'record': 1, 'module': 2, 'interface': 3, 'dispatch': 4, 'coclass': 5, 'alias': 6, 'union': 7}
+    for doc in docs:
+        if (doc.get('library') or '').lower() != (library or '').lower() or not doc.get('guid'):
+            continue
+        for i, t in enumerate(doc.get('types', [])):
+            if t['name'].lower() != name.lower() or t.get('kind') not in kinds:
+                continue
+            ver = tuple(int(x) for x in str(doc.get('version') or '1.0').split('.')[:2]) + (0,)
+            f = 'VBA6.dll' if doc['library'].lower() == 'vba' else os.path.basename(
+                (doc.get('file') or doc['library'] + '.tlb').replace('\\', '/'))
+            return ('ext', f, doc['guid'], ver[:2], t.get('guid') or i, kinds[t['kind']])
+    return None
+
+
 class _Types:
     def __init__(self, comp, model):
         self.c, self.m = comp, model
@@ -175,6 +202,14 @@ class _Types:
             e = self.enum(name, mk)
             if e:
                 return ('user', e), 'l', None
+            if name.rpartition('.')[2].startswith('vb') and (not name.count('.') or name.startswith('vba.')):
+                ext = _ext_ref('VBA', name.rpartition('.')[2])   # an Enum of VBA (As VbCallType): imported
+                if ext and ext[5] == 0:
+                    return ext, 'l', None
+        if t == 'O:collection' and 'collection' not in self.c.classes:
+            ext = _ext_ref('VBA', '_Collection')   # As Collection: VBA's, imported as VB6 writes it (VBA6.dll)
+            if ext:
+                return ('ptr', ext), 'o', None
         if t in SIMPLE:
             if t == 'Object' and name in ('iunknown', 'stdole.iunknown'):
                 return ('ptr', ('import', 'IUnknown')), 'o', None
@@ -187,6 +222,10 @@ class _Types:
             return 'dispatch', 'o', None
         if t and t.startswith('U:'):
             it = self.c.udts.get(t[2:])
+            if it is not None and getattr(it, 'tlb_rec', False):
+                ext = _ext_ref(it.rec_name.rpartition('.')[0], it.name)   # a Type of a referenced type library
+                if ext:
+                    return ext, 'r', t[2:]
             if it is not None and getattr(it, 'public_obj', False):
                 return ('user', it.name), 'r', t[2:]
             return 'variant', 'v', None
@@ -222,20 +261,11 @@ def _field_nodes(ast):
 
 
 def _default_value(p, ty):
-    """the defaultvalue of an Optional parameter, as VB6 writes it: the declared one, else the empty value of a typed
-    parameter (a Variant has none: it may be missing)"""
+    """the defaultvalue of an Optional parameter, as VB6 writes it: only the declared one - Optional ByVal a As Long has
+    none (oracle DEV-22/optdef: [in, optional] 0x11; wqweto's OpenGridEX20.cmp: Binary Compatibility broken before)"""
     if p.default is not None:
-        v = p.default[0]
-        return v
-    if ty == 'variant' or (isinstance(ty, tuple)):
-        return None
-    if ty == 'bstr':
-        return ''
-    if ty == 'bool':
-        return False
-    if ty in ('r4', 'r8', 'date'):
-        return 0.0
-    return 0
+        return p.default[0]
+    return None
 
 
 def _params(types, sym, mk, drop_last_name=False):
@@ -265,7 +295,15 @@ def _params(types, sym, mk, drop_last_name=False):
         kinds += letter
         if letter.lower() == 'r':
             uds.append(ud)
-    nopt = -1 if kinds.endswith('P') else sum(1 for q in out if q.flags & OPT and not q.flags & HASDEF)
+    # cParamsOpt: the Optional Variants without a default at the end of the list (oracles: DEV-21/axdll Calc's c 1,
+    # DEV-22/optdef M's v before an "= 3" 0, typed ones 0; OpenGridEX20.cmp SetCondition's ByVal Value2 1)
+    nopt = 0
+    for q in reversed(out):
+        if not (q.flags & OPT) or q.flags & HASDEF or q.type not in ('variant', ('ptr', 'variant')):
+            break
+        nopt += 1
+    if kinds.endswith('P'):
+        nopt = -1
     return out, kinds, uds, nopt
 
 

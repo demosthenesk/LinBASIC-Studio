@@ -1,0 +1,5 @@
+Type=Exe
+Module=ModMain; ModMain.bas
+Startup="Sub Main"
+ExeName32="c54_safearray_vector.exe"
+Name="c54_safearray_vector"

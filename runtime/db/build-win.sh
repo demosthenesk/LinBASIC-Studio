@@ -29,6 +29,6 @@ rm -f $OUT && $T-ar rcs $OUT $OBJ/*.o
 echo "runtime/$1/libvbdb.a built"
 # the tool of the IDE of Windows (the tables and fields of a database at design time)
 if [ -f ../$1/libvbrt.a ]; then
-    $CC -O2 -w $SQLITE_FLAGS -I.. lbdbinfo.c $OUT ../$1/libvbrt.a -lwinmm -lodbc32 -lole32 -loleaut32 -static -s -o ../$1/lbdbinfo.exe || exit 1
+    $CC -O2 -w $SQLITE_FLAGS -I.. lbdbinfo.c $OUT ../$1/libvbrt.a -lwinmm -lodbc32 -lole32 -loleaut32 -lgdi32 -static -s -o ../$1/lbdbinfo.exe || exit 1
     echo "runtime/$1/lbdbinfo.exe built"
 fi
