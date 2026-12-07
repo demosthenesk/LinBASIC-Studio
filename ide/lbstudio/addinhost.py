@@ -105,9 +105,41 @@ def load_addin(main, progid, mode=CM_AFTERSTARTUP):
     return h
 
 
+def run_external(main, progid):
+    """a button of the Add-In Toolbar (phase 22.1): OnConnection with ext_cm_External - the add-in runs without being
+    loaded in the Add-In Manager (VB6: the Addin template shows its form at once, it adds no command); another press:
+    OnConnection again. It ends with the IDE (OnDisconnection with ext_dm_HostShutdown)"""
+    key = "ext:" + progid.lower()
+    if not hasattr(main, "addin_hosts"):
+        main.addin_hosts = {}
+    h = main.addin_hosts.get(key)
+    if h is None or not h.running():
+        info = next((a for a in user_addins(main) if a["progid"].lower() == progid.lower()), None)
+        if info is None:
+            return None
+        h = AddInHost(main, info)
+        if not h.start():
+            main.addin_error(info, h.error)
+            return None
+        main.addin_hosts[key] = h
+        install_file_hook(main)
+        h.snap = Snap.of(main)
+    try:
+        h.connect(CM_EXTERNAL)
+    except AddInError as e:
+        main.addin_error(h.info, f"{e.description} ({e.number})")
+    return h
+
+
 def unload_addin(main, progid, mode=DM_USERCLOSED):
     """Unloaded: OnDisconnection, then the program ends"""
-    h = getattr(main, "addin_hosts", {}).pop(progid.lower(), None)
+    unload_key(main, progid.lower(), mode)
+
+
+def unload_key(main, key, mode=DM_USERCLOSED):
+    """the program of an add-in under its key in main.addin_hosts (its ProgID, or "ext:" + it for the Add-In
+    Toolbar)"""
+    h = getattr(main, "addin_hosts", {}).pop(key, None)
     if h is None:
         return
     try:

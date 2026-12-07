@@ -46,6 +46,12 @@ DEFAULTS = {
     "dowiz_default_uc": False,  # Data Object Wizard: "Save current settings as default": a user control first
     "dowiz_default_uctype": "Single Record",  # and its kind
     "addin_apiviewer_startup": False,  # Add-In Manager: VB 6 API Viewer, Load on Startup (9.4)
+    "addin_aitool_startup": False,  # Add-In Manager: VB 6 Add-In Toolbar, Load on Startup (22.1)
+    "aitool_items": [],  # Add-In Toolbar: the add-ins that have a button (their names in the Add-In Manager)
+    "aitool_deleted": [],  # Add-In Toolbar > Add/Remove Toolbar Items: the add-ins Delete took from its list
+    "addin_tempmgr_startup": False,  # Add-In Manager: VB 6 Template Manager, Load on Startup (22.2)
+    "addin_wizmgr_startup": False,  # Add-In Manager: VB 6 Wizard Manager, Load on Startup (22.3)
+    "templates_dir": "",  # Tools > Options > Environment: the templates of the Template Manager (empty: our own)
     "user_addins": [],  # the add-ins of the user (phase 12.5): [{"progid", "name", "description", "exe", "vbp",
                         # "startup", "cmdline", "cmdsafe"}], registered by Make of an add-in project
     "apiviewer_last": "",  # API Viewer: the file loaded last (View > Load Last File)

@@ -848,7 +848,12 @@ class DesignItem(QWidget):
                 if c.get("PasswordChar"):
                     w.setEchoMode(QLineEdit.EchoMode.Password)
         elif t == "Frame":
-            w = QGroupBox(strip_amp(cap))
+            if geti(c, "BorderStyle", 1):
+                w = QGroupBox(strip_amp(cap))
+            else:                               # BorderStyle 0 - None: no border, no caption (VB6; the steps of a
+                w = QGroupBox("")               # wizard, phase 22.3)
+                w.setFlat(True)
+                w.setStyleSheet("QGroupBox { border: 0; margin: 0; padding: 0; }")
         elif t == "CheckBox":
             w = QCheckBox(strip_amp(cap))
             w.setCheckState({1: Qt.CheckState.Checked, 2: Qt.CheckState.PartiallyChecked}.get(geti(c, "Value"), Qt.CheckState.Unchecked))
@@ -2208,24 +2213,7 @@ class FormDesigner(QScrollArea):
         new = []
         forms = self.form_names()
         for c in list(sf.root.children):
-            existing = [x for x in self.all_controls() if x.name.lower() == c.name.lower()]
-            if c.name.lower() in forms:                 # the name of a form: a name of its own, no question
-                c.name = self.new_name(TOOL.get(c.type_name, (0, c.type_name))[1])
-                c.raw_begin = None
-                if c.type_name in CAPTIONED and c.prop("Caption") is not None:
-                    set_prop(c, "Caption", c.name)
-            elif existing:
-                # VB6 (DEV-8/me10): an array of that name already: the next Index, no question; else "create a
-                # control array?" (Yes / No / Help, Esc does nothing); No, or another type: a name of its own
-                same = all(x.type_name == c.type_name for x in existing)
-                is_array = any(geti(x, "Index", -1) >= 0 for x in existing)
-                if same and (is_array or self.ask_control_array(c.name)):
-                    self.join_array(existing, c)
-                else:
-                    c.name = self.new_name(TOOL.get(c.type_name, (0, c.type_name))[1])
-                    c.raw_begin = None
-                    if c.type_name in CAPTIONED and c.prop("Caption") is not None:
-                        set_prop(c, "Caption", c.name)
+            self._paste_name(c, forms)
             set_prop(c, "Left", 0) if c.type_name != "Line" else None
             set_prop(c, "Top", 0) if c.type_name != "Line" else None
             if c.get("TabIndex") is not None:
@@ -2236,6 +2224,87 @@ class FormDesigner(QScrollArea):
         self.build()
         self.select([self.items[c] for c in new if c in self.items])
         self.changed()
+
+    def _paste_name(self, c, forms):
+        """the name of a pasted control"""
+        existing = [x for x in self.all_controls() if x.name.lower() == c.name.lower()]
+        if c.name.lower() in forms:                 # the name of a form: a name of its own, no question
+            c.name = self.new_name(TOOL.get(c.type_name, (0, c.type_name))[1])
+            c.raw_begin = None
+            if c.type_name in CAPTIONED and c.prop("Caption") is not None:
+                set_prop(c, "Caption", c.name)
+        elif existing:
+            # VB6 (DEV-8/me10): an array of that name already: the next Index, no question; else "create a
+            # control array?" (Yes / No / Help, Esc does nothing); No, or another type: a name of its own
+            same = all(x.type_name == c.type_name for x in existing)
+            is_array = any(geti(x, "Index", -1) >= 0 for x in existing)
+            if same and (is_array or self.ask_control_array(c.name)):
+                self.join_array(existing, c)
+            else:
+                c.name = self.new_name(TOOL.get(c.type_name, (0, c.type_name))[1])
+                c.raw_begin = None
+                if c.type_name in CAPTIONED and c.prop("Caption") is not None:
+                    set_prop(c, "Caption", c.name)
+
+    # ------------------------------------------------------------ the Template Manager (phase 22.2)
+    def insert_template_controls(self, ctls):
+        """Tools > Add Control Set: the controls of a template form, pasted as VB6's Template Manager pastes them
+        (VB6 oracle DEV-22/addins: the names as Paste gives them, "create a control array?"; the set at the top left
+        (0, 0) with its controls where they were to each other; selected)"""
+        self.checkpoint()
+        lefts = [geti(c, "X1" if c.type_name == "Line" else "Left", 0) for c in ctls]
+        tops = [geti(c, "Y1" if c.type_name == "Line" else "Top", 0) for c in ctls]
+        for c in ctls:
+            if c.type_name == "Line":
+                lefts.append(geti(c, "X2", 0))
+                tops.append(geti(c, "Y2", 0))
+        dx, dy = (min(lefts), min(tops)) if ctls else (0, 0)
+        new = []
+        forms = self.form_names()
+        for c in ctls:
+            self._paste_name(c, forms)
+            if c.type_name == "Line":
+                for k, d in (("X1", dx), ("X2", dx), ("Y1", dy), ("Y2", dy)):
+                    set_prop(c, k, geti(c, k, 0) - d)
+            else:
+                if c.prop("Left") is not None:
+                    set_prop(c, "Left", geti(c, "Left", 0) - dx)
+                if c.prop("Top") is not None:
+                    set_prop(c, "Top", geti(c, "Top", 0) - dy)
+            if c.get("TabIndex") is not None:
+                set_prop(c, "TabIndex", self.next_tabindex())
+            self._clear_raw(c)
+            self._insert(self.root, c)
+            new.append(c)
+        self.build()
+        self.select([self.items[c] for c in new if c in self.items])
+        self.changed()
+        return new
+
+    def insert_template_menus(self, menus):
+        """Tools > Add Menu: the menus of a template form after the form's own (VB6 oracle DEV-22/addins: the
+        ClientHeight stays, the window grows by the menu bar; a menu whose name the form has already: an empty menu
+        "Menu1" in its place)"""
+        self.checkpoint()
+        root = self.root
+        taken = {c.name.lower() for c in self.all_controls()} | self.form_names()
+        added = []
+        for m in menus:
+            names = [x.name.lower() for x in m.walk()]
+            if any(n in taken for n in names):
+                e = Control("VB.Menu", self.new_name("Menu"))
+                set_prop(e, "Caption", "")
+                m = e
+            taken |= {x.name.lower() for x in m.walk()}
+            self._clear_raw(m)
+            m.parent = root
+            root.children.append(m)
+            added.append(m)
+        normalize_children(root)
+        self.rescale(root)
+        self.build()
+        self.changed()
+        return added
 
     def ask_control_array(self, name):
         """VB6's question (DEV-8/me10-01): "You already have a control named 'X'.  Do you want to create a control

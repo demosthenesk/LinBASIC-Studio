@@ -269,6 +269,11 @@ class Runner(QObject):
         self._collect_err(p)
         out = bytes(p.readAllStandardOutput()).decode("utf-8", "replace")
         self.proc = None
+        if code == 0 and not os.path.exists(self.exe) and os.path.exists(self.exe + ".exe"):
+            # a program for Windows whose name has no .exe (an add-in: <name>.dll, phase 22.3): lbvc adds .exe
+            self.exe += ".exe"
+            if self.make_target:
+                self.make_target = self.exe
         if code != 0 or (not os.path.exists(self.exe) and not self.no_exe):
             self._set("design")
             msg = (self.stderr + out).strip()

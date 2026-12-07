@@ -245,6 +245,19 @@ class OptionsDialog(QDialog):
         self.tl_folders.setToolTip("Where Project > References and the compiler look for .tlb .olb .dll .ocx files, "
                                    "for all projects (after the registry and the path of the reference)")
         f.addRow("Type library folders:", self.tl_folders)
+        # Phase 22.2: the templates of the Template Manager (Code, Menus, Controls): ours, or another folder (VB6:
+        # Templates Directory, VB98\Template)
+        from .templmgr import default_dir
+        row = QHBoxLayout()
+        self.templates = QLineEdit(S["templates_dir"] or "")
+        self.templates.setPlaceholderText(default_dir())
+        self.templates.setToolTip("The folder of the templates of Tools > Add Code Snippet, Add Menu and Add Control "
+                                  "Set (its folders Code, Menus, Controls). Empty: the templates of LinBASIC Studio.")
+        b = QPushButton("...")
+        b.clicked.connect(self._browse_templates)
+        row.addWidget(self.templates)
+        row.addWidget(b)
+        f.addRow("Templates folder:", row)
         # Phase 17: Microsoft Agent: LinBASIC Studio has no characters of its own: the user's .acs / .acf files
         row = QHBoxLayout()
         self.agent_chars = QLineEdit(S["agent_chars"] or "")
@@ -293,6 +306,12 @@ class OptionsDialog(QDialog):
         if path:
             self.msdn.setText(path)
 
+    def _browse_templates(self):
+        path = QFileDialog.getExistingDirectory(self, "The folder of the templates",
+                                                self.templates.text() or self.templates.placeholderText())
+        if path:
+            self.templates.setText(path)
+
     def _browse_agent(self):
         path = QFileDialog.getExistingDirectory(self, "The folder of the Agent characters (.acs)",
                                                 self.agent_chars.text() or self.agent_chars.placeholderText())
@@ -317,6 +336,7 @@ class OptionsDialog(QDialog):
         S["msdn_path"] = self.msdn.text().strip()
         S["typelib_folders"] = self.tl_folders.folders()
         S["agent_chars"] = self.agent_chars.text().strip()
+        S["templates_dir"] = self.templates.text().strip()
         S["auto_list_members"] = self.auto_list.isChecked()
         S["auto_quick_info"] = self.auto_info.isChecked()
         S["error_trapping"] = next(n for n, rb in enumerate(self.trap) if rb.isChecked())

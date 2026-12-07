@@ -42,10 +42,18 @@ AXWIZ = "VB 6 ActiveX Ctrl Interface Wizard"   # phase 9.2d (DEV-9/ax1: Add-Ins 
 PPWIZ = "VB 6 Property Page Wizard"    # phase 9.2e (DEV-9/pp1: Add-Ins > Property Page Wizard...)
 DOWIZ = "VB 6 Data Object Wizard"      # phase 9.2f (DEV-9/do1: Add-Ins > VB 6 Data Object Wizard)
 APIVIEW = "VB 6 API Viewer"             # phase 9.4 (DEV-9 api-w: Add-Ins > API Viewer)
-ADDINS = [("DTC Framework Registrar", ""), (PDW, PDW), ("Source Code Control", ""),
+AITOOL = "VB 6 Add-In Toolbar"            # phase 22.1 (DEV-22/addins: the toolbar "Add-In Toolbar")
+TEMPMGR = "VB 6 Template Manager"          # phase 22.2 (Tools > Add Code Snippet, Add Menu, Add Control Set)
+WIZMGR = "VB 6 Wizard Manager"             # phase 22.3 (Add-Ins > Wizard Manager...)
+NOT_HERE = " Not part of LinBASIC Studio."
+# the add-ins of VB6 that LinBASIC Studio does not have (decision of the user, 2026-12-07): in the list, grey
+ADDINS = [("DTC Framework Registrar", "Registers the Design-Time Controls of web pages." + NOT_HERE), (PDW, PDW),
+          ("Source Code Control", "Puts the projects into Visual SourceSafe." + NOT_HERE),
           (AXWIZ, "Makes the properties, methods and events of a user control and the code under them "
-                  "(ActiveX Control Interface Wizard)"), ("VB 6 ActiveX Doc Migration Wizard", ""),
-          ("VB 6 Add-In Toolbar", ""),
+                  "(ActiveX Control Interface Wizard)"),
+          ("VB 6 ActiveX Doc Migration Wizard", "Makes ActiveX documents of the forms of a project." + NOT_HERE),
+          (AITOOL, "A toolbar with a button for each add-in you choose: the button starts the add-in without "
+                   "loading it here (Add-In Toolbar)"),
           (APIVIEW, "Shows the Constants, Declares and Types of the Windows API and puts them into the code (API "
                     "Viewer)"),
           (APPWIZ, "Makes the start of a new application: its main form, menus, toolbar and standard forms "
@@ -55,7 +63,13 @@ ADDINS = [("DTC Framework Registrar", ""), (PDW, PDW), ("Source Code Control", "
                                                             "Wizard)"), (DOWIZ, "Makes classes that are a source of data from the commands of a Data Environment, and user "
                                                             "controls bound to them (Data Object Wizard)"),
           (PPWIZ, "Makes the property pages of a user control (Property Page Wizard)"), (ADDIN, "Visual Basic 6 Resource Editor"),
-          ("VB 6 Template Manager", ""), ("VB 6 Wizard Manager", "")]
+          (TEMPMGR, "Adds Add Code Snippet, Add Menu and Add Control Set to the Tools menu: code, menus and controls "
+                    "of the templates into a form or a module (Template Manager)"),
+          (WIZMGR, "Makes a wizard project and manages the steps of its wizard (Wizard Manager)"),
+          ("VB T-SQL Debugger", "Debugs the stored procedures of SQL Server." + NOT_HERE),
+          ("Visual Component Manager 6.0", "Publishes and finds components in a repository." + NOT_HERE),
+          ("Visual Modeler Add-In", "Visual Modeler." + NOT_HERE),
+          ("Visual Modeler Menus Add-In", "The menus of Visual Modeler." + NOT_HERE)]
 
 
 def short_list(combo):
@@ -268,7 +282,10 @@ class AddInManagerDialog(QDialog):
                       AXWIZ: [bool(main.axwiz_loaded), bool(S["addin_axwiz_startup"]), False],
                       PPWIZ: [bool(main.ppwiz_loaded), bool(S["addin_ppwiz_startup"]), False],
                       DOWIZ: [bool(main.dowiz_loaded), bool(S["addin_dowiz_startup"]), False],
-                      APIVIEW: [bool(main.apiviewer_loaded), bool(S["addin_apiviewer_startup"]), False]}
+                      APIVIEW: [bool(main.apiviewer_loaded), bool(S["addin_apiviewer_startup"]), False],
+                      AITOOL: [bool(main.aitool_loaded), bool(S["addin_aitool_startup"]), False],
+                      TEMPMGR: [bool(main.tempmgr_loaded), bool(S["addin_tempmgr_startup"]), False],
+                      WIZMGR: [bool(main.wizmgr_loaded), bool(S["addin_wizmgr_startup"]), False]}
         # the add-ins of the user (phase 12.5): registered by Make of an add-in project, among VB6's in the order of
         # their names (VB6 oracle 12.5/addinmgr-1: "My Add-In" after "DTC Framework Registrar")
         from . import addinhost as AH
@@ -380,6 +397,15 @@ class AddInManagerDialog(QDialog):
         loaded, startup, _ = self.state[APIVIEW]
         self.main.apiviewer_loaded = loaded
         self.main.S["addin_apiviewer_startup"] = startup
+        loaded, startup, _ = self.state[AITOOL]
+        self.main.aitool_loaded = loaded
+        self.main.S["addin_aitool_startup"] = startup
+        loaded, startup, _ = self.state[TEMPMGR]
+        self.main.tempmgr_loaded = loaded
+        self.main.S["addin_tempmgr_startup"] = startup
+        loaded, startup, _ = self.state[WIZMGR]
+        self.main.wizmgr_loaded = loaded
+        self.main.S["addin_wizmgr_startup"] = startup
         # the add-ins of the user: Load on Startup / Command Line kept; Loaded / Unloaded now (OnConnection with
         # ext_cm_AfterStartup, OnDisconnection with ext_dm_UserClosed)
         from . import addinhost as AH

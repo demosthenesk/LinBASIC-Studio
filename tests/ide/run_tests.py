@@ -7472,7 +7472,379 @@ def t_ucdesign21(d):
         os.environ.pop("LBSTUDIO_UCDESIGN_WAIT", None)
 
 
-TESTS = {"t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
+def t_aitool22(d):
+    """the VB 6 Add-In Toolbar (phase 22.1, VB6 oracle DEV-22/addins): loaded in the Add-In Manager, the toolbar "Add-In
+    Toolbar" (View > Toolbars, the menu of the right button) with Add/Remove Toolbar Items; the add-ins chosen there get a
+    button that runs them without loading them (the API Viewer opens, the Add-In Manager says nothing); Delete ("Are you
+    sure ...?"), Browse... with a file that is not an add-in; an add-in of the user: OnConnection with ext_cm_External
+    (the template shows its form, no command in Add-Ins); unloaded: the toolbar goes, its buttons are kept"""
+    from lbstudio import addinhost as AH
+    from lbstudio import resedit as R
+    from lbstudio.aitoolbar import AddRemoveDialog, TITLE, TOOLBAR
+    w = MainWindow()
+    w.show()
+    try:
+        assert w.aitool.tb is None and any(n == R.AITOOL and desc for n, desc in R.ADDINS)
+        names = [n for n, _ in R.ADDINS]
+        for n in ("VB T-SQL Debugger", "Visual Component Manager 6.0", "Visual Modeler Add-In", R.TEMPMGR, R.WIZMGR):
+            assert n in names, n
+        am = R.AddInManagerDialog(w)
+        row = [i for i, (n, _) in enumerate(am.rows) if n == "DTC Framework Registrar"][0]
+        am.list.setCurrentCell(row, 0)
+        assert not am.cb_loaded.isEnabled() and R.NOT_HERE.strip() in am.desc.toPlainText()
+        am.state[R.AITOOL] = [True, False, False]
+        am._ok()
+        w.apply_addins()
+        tb = w.aitool.tb
+        assert tb is not None and tb.windowTitle() == TOOLBAR and tb.isVisible()
+        acts = [a for a in tb.actions() if not a.isSeparator()]
+        assert [a.text() for a in acts] == [TITLE] and tb.actions()[1].isSeparator()
+        assert TOOLBAR in [a.text().replace("&", "") for a in w.m_toolbars.actions()]
+        assert TOOLBAR in [a.text() for a in w.cmdbars.popup_menu().actions()]
+        assert not w.menuBar().actions() or "Add-In Toolbar" not in str([a.text() for a in w.m_addins.actions()])
+        # Add/Remove Toolbar Items
+        dlg = AddRemoveDialog(w.aitool)
+        listed = [dlg.list.item(i).text() for i in range(dlg.list.count())]
+        assert R.APIVIEW in listed and R.PDW in listed and R.AITOOL not in listed, listed
+        assert "DTC Framework Registrar" not in listed and "Source Code Control" not in listed
+        assert listed == sorted(listed, key=str.lower)
+        assert dlg.set_checked(R.APIVIEW) and dlg.set_checked(R.ADDIN)
+        msgs, asked = [], []
+        w.addin_message = lambda icon, title, text: msgs.append((title, text))
+        w.addin_question = lambda title, text, cancel=False: asked.append(text) or "yes"
+        bad = os.path.join(d, "notanaddin.exe")
+        open(bad, "w").close()
+        assert dlg.browse(bad) is None and msgs == [(TITLE, f"'{bad}' is not a Valid Add-In!")], msgs
+        dlg.list.setCurrentRow(-1)
+        dlg.list.clearSelection()
+        assert not dlg.delete() and not asked              # (nothing chosen: nothing)
+        i = listed.index(R.CBUILDER)
+        dlg.list.setCurrentRow(i)
+        assert dlg.delete() and asked == ["Are you sure you want to Delete this Add-In?"]
+        assert R.CBUILDER not in [dlg.list.item(k).text() for k in range(dlg.list.count())]
+        assert dlg.chosen() == [R.APIVIEW, R.ADDIN], dlg.chosen()
+        w.S["aitool_items"] = dlg.chosen()
+        w.S["aitool_deleted"] = sorted(dlg.deleted)
+        w.aitool.fill()
+        assert [a.toolTip() for a in tb.actions()[2:]] == [R.APIVIEW, R.ADDIN]
+        assert all(not a.icon().isNull() for a in tb.actions()[2:])
+        # a button: the add-in runs, not loaded
+        assert w.aitool.press(R.APIVIEW)
+        v = getattr(w, "_apiviewer", None)
+        assert v is not None and v.isVisible() and not w.apiviewer_loaded and not w.a_apiview.isVisible()
+        am = R.AddInManagerDialog(w)
+        row = [i for i, (n, _) in enumerate(am.rows) if n == R.APIVIEW][0]
+        assert am.list.item(row, 1).text() == ""
+        am._ok()
+        w.apply_addins()
+        assert v.isVisible()                    # (not loaded, not closed by the Add-In Manager)
+        v.close()
+        # unloaded: the toolbar goes; loaded again: the same buttons
+        am = R.AddInManagerDialog(w)
+        am.state[R.AITOOL] = [False, False, False]
+        am._ok()
+        w.apply_addins()
+        assert w.aitool.tb is None and TOOLBAR not in [a.text().replace("&", "") for a in w.m_toolbars.actions()]
+        am = R.AddInManagerDialog(w)
+        am.state[R.AITOOL] = [True, True, False]
+        am._ok()
+        w.apply_addins()
+        assert [a.toolTip() for a in w.aitool.tb.actions()[2:]] == [R.APIVIEW, R.ADDIN] and w.S["addin_aitool_startup"]
+        # an add-in of the user: the template, Make, its button: OnConnection with ext_cm_External
+        w.new_project("Addin")
+        tpl = os.path.join(d, "tpl")
+        os.makedirs(tpl)
+        saves(os.path.join(tpl, "frmAddIn.frm"), os.path.join(tpl, "Connect.Dsr"), os.path.join(tpl, "MyAddIn.vbp"),
+              os.path.join(tpl, "MyAddIn.dll"))
+        w.make_exe()
+        wait(w, 600)
+        reg = [a for a in AH.user_addins(w) if a["progid"] == "MyAddIn.Connect"]
+        assert reg, w.output.toPlainText() if hasattr(w.output, "toPlainText") else ""
+        dlg = AddRemoveDialog(w.aitool)
+        assert dlg.browse(reg[0]["exe"]) == "My Add-In" and "My Add-In" in dlg.chosen()
+        w.S["aitool_items"] = dlg.chosen()
+        w.aitool.fill()
+        assert [a.toolTip() for a in w.aitool.tb.actions()[2:]] == ["My Add-In", R.APIVIEW, R.ADDIN]
+        assert w.aitool.press("My Add-In")
+        t0 = time.time()
+        while time.time() - t0 < 1:
+            app.processEvents()
+            time.sleep(0.02)
+        h = w.addin_hosts.get("ext:myaddin.connect")
+        assert h is not None and h.running() and not w.addin_errors, w.addin_errors
+        assert AH.loaded_host(w, "MyAddIn.Connect") is None
+        assert "My AddIn" not in [a.text() for a in w.m_addins.actions()]
+        am = R.AddInManagerDialog(w)
+        row = [i for i, (n, _) in enumerate(am.rows) if n == "My Add-In"][0]
+        assert "Loaded" not in am.list.item(row, 1).text(), am.list.item(row, 1).text()
+        w.aitool.press("My Add-In")             # (again: OnConnection again, the same program)
+        assert w.addin_hosts.get("ext:myaddin.connect") is h and not w.addin_errors, w.addin_errors
+        w.unload_user_addins(shutdown=True)
+        assert not w.addin_hosts
+        done(w)
+    finally:
+        w.S["user_addins"] = []
+        w.S["aitool_items"] = []
+        w.S["aitool_deleted"] = []
+        w.S["addin_aitool_startup"] = False
+        w.S.save()
+
+
+def t_tempmgr22(d):
+    """the VB 6 Template Manager (phase 22.2, VB6 oracle DEV-22/addins): loaded, Tools > Add Code Snippet / Add Menu /
+    Add Control Set; "No VB Module active!", "Cannot contain add menus to 'Module1'!"; a snippet at the caret (a double
+    click keeps the dialog open, Open closes it); the File Menu after the form's menus (the window grows), its code; the
+    Mover ListBox at the top left with its pictures (the .frx of the form); the project compiles; the same menu again:
+    an empty Menu1; the same controls again: "create a control array?" No -> names of their own"""
+    import subprocess
+    from PyQt6.QtCore import QTimer as _QT
+    from lbstudio import resedit as R
+    from lbstudio import templmgr as TM
+    from lbvc.project.frx import FrxData
+    from lbstudio.designer import geti
+    w = MainWindow()
+    w.show()
+    app.processEvents()
+    try:
+        assert not w.a_snippet.isVisible()
+        am = R.AddInManagerDialog(w)
+        am.state[R.TEMPMGR] = [True, False, False]
+        am._ok()
+        w.apply_addins()
+        tools = next(a.menu() for a in w.menuBar().actions() if a.text() == "&Tools").actions()
+        i = tools.index(w.a_proc_attr)
+        assert tools[i + 1].isSeparator() and tools[i + 2:i + 5] == [w.a_snippet, w.a_addmenu, w.a_ctlset]
+        assert [a.text().replace("&", "") for a in tools[i + 2:i + 5]] == ["Add Code Snippet", "Add Menu",
+                                                                           "Add Control Set"]
+        assert tools[i + 5].isSeparator() and all(a.isVisible() and not a.icon().isNull() for a in tools[i + 2:i + 5])
+        msgs = []
+        w.addin_message = lambda icon, title, text: msgs.append((title, text))
+        w.mdi.closeAllSubWindows()
+        app.processEvents()
+        assert TM.run(w, "code") is None and msgs[-1] == (TM.TITLE, "No VB Module active!"), msgs
+        p = w.project
+        w.add_module("Module")
+        app.processEvents()
+        mod = p.module("Module1")
+        assert TM.active_module(w) is mod
+        assert TM.run(w, "menu") is None and msgs[-1] == (TM.TITLE, "Cannot contain add menus to 'Module1'!")
+        assert TM.run(w, "controls") is None and msgs[-1] == (TM.TITLE, "Cannot contain add controls to 'Module1'!")
+        cw = w.code_windows[mod].widget()
+        cw.set_text("Option Explicit\n\nPublic Sub Hello()\n    MsgBox \"hello\"\nEnd Sub\n")
+        cw.editor.setCursorPosition(2, 0)           # (the empty line before Hello)
+        seen = {}
+
+        def snippet():
+            dl = w._template_dialog
+            seen["title"], seen["names"] = dl.windowTitle(), dl.names()
+            dl.select("Center Form")
+            dl.add()                                # a double click: in, the dialog stays
+            seen["open"] = dl.isVisible()
+            dl.select("INI Files")
+            dl.open_b.click()
+        _QT.singleShot(0, snippet)
+        TM.run(w, "code")
+        assert seen == {"title": "Add Code Snippet - Module1", "names": ["Center Form", "INI Files", "Resource Strings"],
+                        "open": True}, seen
+        text = cw.text()
+        assert text.startswith("Option Explicit\n\n' Reads and writes the keys"), text[:200]
+        assert "Attribute VB_Name" not in text and "Public Sub CenterForm(" in text and "Public Sub IniWrite(" in text
+        assert text.index("Public Sub CenterForm(") > text.index("Option Explicit") and \
+            text.index("Public Sub Hello()") > text.index("Public Sub CenterForm(")
+        # the File Menu on Form1
+        frm = p.module("Form1")
+        dz = w.open_designer(frm)
+        w.mdi.setActiveSubWindow(w.design_windows[frm])
+        app.processEvents()
+        assert TM.active_module(w) is frm
+        ch = geti(dz.root, "ClientHeight", 0)
+
+        def pick(name, *more):
+            def go():
+                dl = w._template_dialog
+                seen["title"] = dl.windowTitle()
+                seen["names"] = dl.names()
+                dl.select(name)
+                dl.open_b.click()
+            _QT.singleShot(0, go)
+        pick("File Menu")
+        TM.run(w, "menu")
+        assert seen["title"] == "Add Menu - Form1" and seen["names"] == ["Edit Menu", "File Menu", "Help Menu",
+                                                                           "View Menu", "Window Menu"], seen
+        menus = [c for c in dz.root.children if c.type_name == "Menu"]
+        assert [c.name for c in menus] == ["mnuFile"] and [c.name for c in menus[0].children][:3] == \
+            ["mnuFileNew", "mnuFileOpen", "mnuFileSave"]
+        assert geti(dz.root, "ClientHeight", 0) == ch
+        assert "Private Sub mnuFileExit_Click()" in frm.code_text()
+        # the Mover ListBox
+        pick("Mover ListBox")
+        TM.run(w, "controls")
+        assert seen["names"] == ["File Picker", "Mover ListBox", "OK Cancel Buttons"], seen
+        names = {c.name: c for c in dz.all_controls()}
+        for n in ("lstAvailable", "lstSelected", "cmdAdd", "cmdUp", "cmdDown", "lblAvailable"):
+            assert n in names, n
+        assert geti(names["lstAvailable"], "Left", -1) == 0 and geti(names["lblAvailable"], "Top", -1) == 0
+        assert geti(names["cmdUp"], "Left", -1) == 5160 and isinstance(names["cmdUp"].prop("Picture").value, FrxData)
+        assert sorted(it.ctl.name for it in dz.selection) == sorted(["lstAvailable", "lstSelected", "cmdAdd",
+                                                                     "cmdAddAll", "cmdRemove", "cmdRemoveAll", "cmdUp",
+                                                                     "cmdDown", "lblAvailable", "lblSelected"])
+        assert "Private Sub cmdUp_Click()" in frm.code_text()
+        # saved and compiled
+        saves(os.path.join(d, "Form1.frm"), os.path.join(d, "Module1.bas"), os.path.join(d, "Project1.vbp"))
+        w.save_project()
+        assert os.path.getsize(os.path.join(d, "Form1.frx")) > 400
+        cp = subprocess.run([sys.executable, os.path.join(ROOT, "compiler", "lbvc.py"), os.path.join(d, "Project1.vbp"),
+                             "-o", os.path.join(d, "p1")], capture_output=True, text=True, timeout=900)
+        assert cp.returncode == 0, (cp.stdout[-3000:], cp.stderr[-3000:])
+        # the same again (VB6: an empty Menu1; "create a control array?" No: names of their own)
+        pick("File Menu")
+        TM.run(w, "menu")
+        menus = [c for c in dz.root.children if c.type_name == "Menu"]
+        assert [c.name for c in menus] == ["mnuFile", "Menu1"] and dz.root.children[-1].prop("Caption").value == ""
+        asked = []
+        dz.ask_control_array = lambda n: asked.append(n) or False
+        pick("Mover ListBox")
+        TM.run(w, "controls")
+        assert asked and "List1" in [c.name for c in dz.all_controls()] and "Command1" in [c.name for c in dz.all_controls()]
+        done(w)
+        # every other template of ours compiles: a new project, Form1 with the Edit, View, Help menus, the File
+        # Picker and the OK / Cancel buttons, Module1 with Resource Strings
+        w = MainWindow()
+        w.show()
+        app.processEvents()
+        p = w.project
+        frm = p.module("Form1")
+        for name, path in TM.templates(w, "menu"):
+            if name in ("Edit Menu", "View Menu", "Help Menu"):
+                TM.add_template(w, "menu", frm, path)
+        for name, path in TM.templates(w, "controls"):
+            if name in ("File Picker", "OK Cancel Buttons"):
+                TM.add_template(w, "controls", frm, path)
+        w.add_module("Module")
+        TM.add_template(w, "code", p.module("Module1"), dict(TM.templates(w, "code"))["Resource Strings"])
+        d2 = os.path.join(d, "all")
+        os.makedirs(d2)
+        saves(os.path.join(d2, "Form1.frm"), os.path.join(d2, "Module1.bas"), os.path.join(d2, "Project1.vbp"))
+        w.save_project()
+        cp = subprocess.run([sys.executable, os.path.join(ROOT, "compiler", "lbvc.py"), os.path.join(d2, "Project1.vbp"),
+                             "-o", os.path.join(d2, "p2")], capture_output=True, text=True, timeout=900)
+        assert cp.returncode == 0, (cp.stdout[-3000:], cp.stderr[-3000:])
+        done(w)
+    finally:
+        w.S["addin_tempmgr_startup"] = False
+        w.S.save()
+
+
+def t_wizmgr22(d):
+    """the VB 6 Wizard Manager (phase 22.3, VB6 oracle DEV-22/addins): loaded, Add-Ins > Wizard Manager...; without
+    frmWizard: "No Wizard Form Found! ...", "'Project1' has been changed, proceed anyway?", Save New Wizard As..., the
+    wizard project (our template) opened; the steps; a click puts a step in view; Add New Step before Finished! (Index,
+    lblStep / imgStep, NUM_STEPS), Insert Step, Move Up / Down, Move All Steps Off Screen; Make: the add-in "My Wizard";
+    the form of the wizard as a program: Next / Back through the 8 steps"""
+    import subprocess
+    from lbstudio import addinhost as AH
+    from lbstudio import resedit as R
+    from lbstudio import wizmgr as WM
+    from lbstudio.designer import geti
+    w = MainWindow()
+    w.show()
+    app.processEvents()
+    try:
+        assert not w.a_wizmgr.isVisible()
+        am = R.AddInManagerDialog(w)
+        am.state[R.WIZMGR] = [True, False, False]
+        am._ok()
+        w.apply_addins()
+        acts = w.m_addins.actions()
+        assert w.a_wizmgr.isVisible() and acts[acts.index(w.a_wizmgr) - 1].isSeparator()
+        assert w.a_wizmgr.text() == "Wizard Manager..." and not w.a_wizmgr.icon().isNull()
+        asked = []
+        w.addin_question = lambda title, text, cancel=False: asked.append((title, text)) or "yes"
+        w.project.dirty = True
+        wz = os.path.join(d, "wiz")
+        os.makedirs(wz)
+        saves(os.path.join(wz, "MyWizard.vbp"))
+        wm = WM.open_manager(w)
+        assert asked == [(WM.TITLE, WM.NO_FORM), (WM.TITLE, "'Project1' has been changed, proceed anyway?")], asked
+        assert wm.windowTitle() == "Wizard Manager" and [a.toolTip() for a in wm.actions_] == WM.BUTTONS
+        p = w.project
+        assert p.name == "MyWizard" and sorted(m.name for m in p.modules) == ["Connect", "frmWizard", "modWizard"]
+        assert wm.steps() == WM.STEPS, wm.steps()
+        frm = p.module("frmWizard")
+        dz = w.open_designer(frm)
+
+        def lefts():
+            return [geti(f, "Left", 0) for f in WM.steps_of(dz.root)]
+        assert lefts() == [WM.OFF] * 6
+        wm.show_step(2)
+        assert lefts() == [WM.OFF, WM.OFF, 0, WM.OFF, WM.OFF, WM.OFF]
+        wm.ask_name = lambda: "Options"
+        wm.add_step()
+        assert wm.steps() == ["Introduction Screen", "Step 1", "Step 2", "Step 3", "Step 4", "Options", "Finished!"]
+        fr = WM.steps_of(dz.root)
+        assert [geti(f, "Index", -1) for f in fr] == list(range(7)) and lefts()[5] == 0
+        assert [c.name for c in fr[5].children] == ["lblStep", "imgStep"] and geti(fr[5].children[0], "Index", -1) == 6
+        assert "Const NUM_STEPS = 7" in frm.code_text()
+        wm.list.setCurrentRow(1)
+        wm.ask_name = lambda: "Welcome"
+        wm.insert_step()
+        assert wm.steps()[:3] == ["Introduction Screen", "Welcome", "Step 1"] and "Const NUM_STEPS = 8" in frm.code_text()
+        wm.list.setCurrentRow(1)
+        wm.move_down()
+        assert wm.steps()[:3] == ["Introduction Screen", "Step 1", "Welcome"] and wm.list.currentRow() == 2
+        wm.move_up()
+        assert wm.steps()[:3] == ["Introduction Screen", "Welcome", "Step 1"]
+        wm.list.setCurrentRow(-1)
+        assert wm.insert_step() is None                 # (nothing chosen: nothing)
+        wm.move_off()
+        assert lefts() == [WM.OFF] * 8
+        # Make: the add-in, in the Add-In Manager; its button / External start
+        saves(os.path.join(wz, "MyWizard.dll"))
+        w.save_project()
+        w.make_exe()
+        wait(w, 600)
+        reg = [a for a in AH.user_addins(w) if a["progid"] == "MyWizard.Connect"]
+        assert reg and reg[0]["name"] == "My Wizard", (AH.user_addins(w), w.output.toPlainText()[-2000:]
+                                                        if hasattr(w.output, "toPlainText") else "")
+        h = AH.run_external(w, "MyWizard.Connect")
+        t0 = time.time()
+        while time.time() - t0 < 1:
+            app.processEvents()
+            time.sleep(0.02)
+        assert h is not None and h.running() and not w.addin_errors, w.addin_errors
+        w.unload_user_addins(shutdown=True)
+        # the form of the wizard in a program of its own: Next / Back
+        t = os.path.join(d, "t")
+        os.makedirs(t)
+        for fn in ("Wizard.frm", "Wizard.frx"):
+            shutil.copy(os.path.join(wz, fn), t)
+        with open(os.path.join(t, "T.vbp"), "w", newline="\r\n") as f:
+            f.write('Type=Exe\nForm=Wizard.frm\nModule=modTest; T.bas\nStartup="Sub Main"\nName="T"\n')
+        with open(os.path.join(t, "T.bas"), "w", newline="\r\n") as f:
+            f.write('Attribute VB_Name = "modTest"\nSub Main()\n    Dim f As Integer, i As Integer\n    f = FreeFile\n'
+                    '    Open App.Path & "/out.txt" For Output As #f\n    Load frmWizard\n'
+                    '    Print #f, frmWizard.Caption\n    For i = 1 To 8\n        frmWizard.cmdNext.Value = True\n'
+                    '        Print #f, frmWizard.Caption & "|" & frmWizard.cmdNext.Enabled\n    Next\n'
+                    '    frmWizard.cmdBack.Value = True\n    Print #f, frmWizard.Caption\n    Unload frmWizard\n'
+                    '    Close #f\nEnd Sub\n')
+        cp = subprocess.run([sys.executable, os.path.join(ROOT, "compiler", "lbvc.py"), os.path.join(t, "T.vbp"),
+                             "-o", os.path.join(t, "t")], capture_output=True, text=True, timeout=900)
+        assert cp.returncode == 0, (cp.stdout[-3000:], cp.stderr[-3000:])
+        subprocess.run([os.path.join(t, "t")], cwd=t, timeout=60, capture_output=True,
+                       env=dict(os.environ, QT_QPA_PLATFORM="offscreen"))
+        out = open(os.path.join(t, "out.txt")).read().replace("\r\n", "\n").split("\n")
+        assert out[:9] == ["My Wizard - Introduction Screen", "My Wizard - Welcome|True", "My Wizard - Step 1|True",
+                           "My Wizard - Step 2|True", "My Wizard - Step 3|True", "My Wizard - Step 4|True",
+                           "My Wizard - Options|True", "My Wizard - Finished!|False", "My Wizard - Finished!|False"], out
+        assert out[9] == "My Wizard - Options", out
+        done(w)
+    finally:
+        w.S["user_addins"] = []
+        w.S["addin_wizmgr_startup"] = False
+        w.S.save()
+
+
+TESTS = {"t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21}
 

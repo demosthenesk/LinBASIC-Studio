@@ -2,6 +2,11 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **1.4.0** adds three add-ins of VB6: the **Add-In Toolbar** (a button for each add-in you choose), the
+> **Template Manager** (Tools → Add Code Snippet, Add Menu and Add Control Set) and the **Wizard Manager**
+> (a new wizard project and its steps); Make of an add-in works on Windows too (see
+> [Add-Ins and wizards](#add-ins-and-wizards)). The add-ins of VB6 that LinBASIC Studio does not have stay in
+> the Add-In Manager, grey, as VB6 lists them.
 > **1.3.2** runs console programs: with F5 a program without forms that reads and writes the console opens
 > in a terminal window on Linux and in a console window on Windows, and `Open "/dev/stdout"`, `"CON"` and
 > `GetStdHandle` work on both, in any language (see [Console programs](#console-programs)). A project keeps
@@ -230,10 +235,10 @@ Each zip also has `README.md`, `LICENSE` and `licenses/`, the licenses of the th
 it carries. The AppImage runs on Ubuntu 24.04 and other current x86-64 Linux distributions:
 
 ```sh
-unzip LinBASIC-Studio-1.3.2-linux-x86_64.zip
-cd LinBASIC-Studio-1.3.2-linux-x86_64
-chmod +x LinBASIC-Studio-1.3.2-x86_64.AppImage
-./LinBASIC-Studio-1.3.2-x86_64.AppImage
+unzip LinBASIC-Studio-1.4.0-linux-x86_64.zip
+cd LinBASIC-Studio-1.4.0-linux-x86_64
+chmod +x LinBASIC-Studio-1.4.0-x86_64.AppImage
+./LinBASIC-Studio-1.4.0-x86_64.AppImage
 ```
 
 ## Quick start
@@ -250,9 +255,9 @@ chmod +x LinBASIC-Studio-1.3.2-x86_64.AppImage
 **On the command line**
 
 ```sh
-./LinBASIC-Studio-1.3.2-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
+./LinBASIC-Studio-1.4.0-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
 ./hello
-./LinBASIC-Studio-1.3.2-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
+./LinBASIC-Studio-1.4.0-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
 ```
 
 A program with forms gets `libvbforms.so` next to it and uses the Qt 6 of the computer when it runs on
@@ -265,7 +270,7 @@ Documents folder or a USB stick (not *Program Files*), and start `LinBASIC Studi
 installed, and the settings stay in the `settings` folder next to it.
 
 ```
-LinBASIC-Studio-1.3.2-win64\
+LinBASIC-Studio-1.4.0-win64\
   LinBASIC Studio.exe   the IDE
   lbvc.cmd              the compiler:  lbvc MyProject.vbp -o MyProject.exe
   python\               Python 3.8 with PyQt5 and QScintilla (the IDE)
@@ -506,6 +511,25 @@ pictures are LinBASIC Studio's own.
   2351 Types), is made by `tools/mkapi.py` from the headers and import libraries of MinGW-w64; the
   status bar tells which procedures the runtime carries out itself on Linux. It also runs on its own:
   `python3 -m lbstudio.apiviewer`.
+
+* **Add-In Toolbar:** a toolbar under the Standard one with a button for each add-in you choose
+  (Add/Remove Toolbar Items, also the add-ins you made); a button starts its add-in without loading it in the
+  Add-In Manager (an add-in of your own gets `ext_cm_External`).
+* **Template Manager:** Tools → Add Code Snippet, Add Menu and Add Control Set put code, menus or a set of
+  controls of a template into the form or module in front: a snippet goes in at the caret, menus after the
+  form's own, controls at its top left (as Paste: "create a control array?"), each with its code. The templates
+  are LinBASIC Studio's own (code: Center Form, INI Files, Resource Strings; menus: File, Edit, View, Window,
+  Help; controls: File Picker, Mover ListBox, OK Cancel Buttons); Tools → Options → Environment → Templates
+  folder can name another one, such as the `VB98\Template` of your VB6.
+* **Wizard Manager:** Add-Ins → Wizard Manager... makes a wizard project (an add-in: the form `frmWizard` with
+  the steps Introduction Screen, Step 1–4 and Finished!, Help, Cancel, Back, Next, Finish) and manages its steps:
+  a click puts a step in view, Add New Step, Insert Step, Move Up / Down, Move All Steps Off Screen; `NUM_STEPS` in
+  the code follows.
+
+The add-ins of VB6 that are not in LinBASIC Studio stay in the Add-In Manager, grey: DTC Framework Registrar,
+Source Code Control (SourceSafe), ActiveX Doc Migration Wizard, T-SQL Debugger, Visual Component Manager and the
+Visual Modeler add-ins. Add-ins compiled for VB6 (COM DLLs, such as MZ-Tools) do not load; add-ins are written in
+BASIC in LinBASIC Studio.
 
 ### Add-ins of your own
 
@@ -3092,6 +3116,9 @@ network and no access to your desktop session or your screen.
   * on Linux, DDE with programs that are not of LinBASIC Studio (see [DDE](#dde))
   * setup programs: the Package and Deployment Wizard makes portable packages (an AppImage, a folder or
     an archive)
+  * the add-ins DTC Framework Registrar, Source Code Control, ActiveX Doc Migration Wizard, T-SQL Debugger,
+    Visual Component Manager and Visual Modeler, and add-ins compiled for VB6 (see
+    [Add-Ins and wizards](#add-ins-and-wizards))
 * **Win32 API:** a window of another program cannot be found or changed on Linux. `FindWindow`
   finds the program's own forms, and `FindWindowEx` also the windows it made with `CreateWindowEx`. Direct3D 11,
   Winsock through `Declare` and the certificates of `crypt32` are not there on Linux (see

@@ -589,8 +589,9 @@ class CommandBars(QObject):
         """VB6: the toolbars with a check when shown, then Customize... (the Menu Bar and the Shortcut Menus are not
         in it)"""
         m = QMenu(self.mw)
-        for name in ["Debug", "Edit", "Form Editor", "Standard"] + list(self.state()["custom"]):
-            tb = self.toolbar(name)
+        extra = {t.windowTitle(): t for t in (self.mw.extra_toolbars() if hasattr(self.mw, "extra_toolbars") else [])}
+        for name in ["Debug", "Edit", "Form Editor", "Standard"] + list(extra) + list(self.state()["custom"]):
+            tb = extra.get(name) or self.toolbar(name)
             if tb is None:
                 continue
             a = m.addAction(name)

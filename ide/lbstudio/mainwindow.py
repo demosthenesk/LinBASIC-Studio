@@ -185,6 +185,10 @@ class MainWindow(QMainWindow):
         self.ppwiz_loaded = bool(self.S["addin_ppwiz_startup"])   # and the VB 6 Property Page Wizard (9.2e)
         self.dowiz_loaded = bool(self.S["addin_dowiz_startup"])   # and the VB 6 Data Object Wizard (9.2f)
         self.apiviewer_loaded = bool(self.S["addin_apiviewer_startup"])   # and the VB 6 API Viewer (9.4)
+        self.aitool_loaded = bool(self.S["addin_aitool_startup"])   # and the VB 6 Add-In Toolbar (22.1)
+        self.tempmgr_loaded = bool(self.S["addin_tempmgr_startup"])   # and the VB 6 Template Manager (22.2)
+        self.wizmgr_loaded = bool(self.S["addin_wizmgr_startup"])   # and the VB 6 Wizard Manager (22.3)
+        self.aitool = None
         self.res_editor = None
         self.res_sub = None
         self.runner = Runner(self)
@@ -598,6 +602,14 @@ class MainWindow(QMainWindow):
         m = mb.addMenu("&Tools")
         self.a_add_proc = self._act(m, "Add &Procedure...", self.add_procedure)
         self.a_proc_attr = self._act(m, "Procedure &Attributes...", self.procedure_attributes)
+        # the VB 6 Template Manager loaded (phase 22.2, VB6 oracle DEV-22/addins): Add Code Snippet, Add Menu, Add
+        # Control Set (with their pictures, without "...")
+        from .templmgr import snippet_icon, menu_icon, controls_icon
+        self.sep_tempmgr = m.addSeparator()
+        self.a_snippet = self._act(m, "Add &Code Snippet", lambda: self.template_manager("code"), icon=snippet_icon(16))
+        self.a_addmenu = self._act(m, "Add Me&nu", lambda: self.template_manager("menu"), icon=menu_icon(16))
+        self.a_ctlset = self._act(m, "Add Con&trol Set", lambda: self.template_manager("controls"),
+                                  icon=controls_icon(16))
         m.addSeparator()
         self.a_menu_editor = self._act(m, "&Menu Editor...", lambda: self._designer_do("menu_editor", None), "Ctrl+E")
         m.addSeparator()
@@ -646,6 +658,10 @@ class MainWindow(QMainWindow):
         self.sep_apiview = m.addSeparator()
         from .apiviewer import apiviewer_icon
         self.a_apiview = self._act(m, "API Viewer", self.api_viewer, icon=apiviewer_icon(16))
+        # the VB 6 Wizard Manager: Wizard Manager... (VB6 DEV-22/addins, phase 22.3)
+        self.sep_wizmgr = m.addSeparator()
+        from .wizmgr import wizmgr_icon
+        self.a_wizmgr = self._act(m, "Wizard Manager...", self.wizard_manager, icon=wizmgr_icon(16))
 
         m = mb.addMenu("&Window")              # VB6 (DEV-8/me1, pictures 24, 37)
         self.window_menu = m
@@ -2727,12 +2743,91 @@ class MainWindow(QMainWindow):
         for a in (self.sep_apiview, self.a_apiview):                # the VB 6 API Viewer (9.4)
             a.setVisible(bool(self.apiviewer_loaded))
         v = getattr(self, "_apiviewer", None)
-        if not self.apiviewer_loaded and v is not None:
+        if not self.apiviewer_loaded and v is not None and not getattr(self, "_apiviewer_external", False):
             v.close()                           # (VB6: unloading the add-in closes its window)
-        if not on and self.res_sub is not None:
+        if not on and self.res_sub is not None and not getattr(self, "_res_external", False):
             self.res_sub.hide()
             if self.res_editor.strings_win is not None:
                 self.res_editor.close_strings()
+        for a in (self.sep_tempmgr, self.a_snippet, self.a_addmenu, self.a_ctlset):   # the Template Manager (22.2)
+            a.setVisible(bool(self.tempmgr_loaded))
+        for a in (self.sep_wizmgr, self.a_wizmgr):                  # the Wizard Manager (22.3)
+            a.setVisible(bool(self.wizmgr_loaded))
+        wm = getattr(self, "_wizmgr", None)
+        if not self.wizmgr_loaded and wm is not None and not getattr(self, "_wizmgr_external", False):
+            wm.close()                          # (unloading the add-in closes its window)
+        from .aitoolbar import AddInToolbar     # the VB 6 Add-In Toolbar (phase 22.1)
+        if self.aitool is None:
+            self.aitool = AddInToolbar(self)
+        if self.aitool_loaded:
+            self.aitool.show()
+        else:
+            self.aitool.hide()
+
+    # ------------------------------------------------------------ the Add-In Toolbar (phase 22.1)
+    def builtin_addin_commands(self):
+        """[(the name in the Add-In Manager, its picture, what its button does)]: the add-ins of LinBASIC Studio that
+        the Add-In Toolbar runs without loading them (VB6: its button opens the API Viewer, the wizard ...)"""
+        from . import resedit as R
+
+        def ext(flag, f):
+            def run():
+                setattr(self, flag, True)
+                return f()
+            return run
+        return [(R.PDW, self.a_pdw.icon(), self.package_wizard),
+                (R.AXWIZ, self.a_axwiz.icon(), self.activex_wizard),
+                (R.APIVIEW, self.a_apiview.icon(), ext("_apiviewer_external", self.api_viewer)),
+                (R.APPWIZ, self.a_appwiz.icon(), self.application_wizard),
+                (R.CBUILDER, self.a_cbuilder.icon(), self.class_builder),
+                (R.DFWIZ, self.a_dfwiz.icon(), self.data_form_wizard),
+                (R.DOWIZ, self.a_dowiz.icon(), self.data_object_wizard),
+                (R.PPWIZ, self.a_ppwiz.icon(), self.property_page_wizard),
+                (R.ADDIN, self.a_res_editor.icon(), ext("_res_external", self.show_res_editor)),
+                (R.TEMPMGR, self.a_snippet.icon(), lambda: self.template_manager("code")),
+                (R.WIZMGR, self.a_wizmgr.icon(), ext("_wizmgr_external", self.wizard_manager))]
+
+    def wizard_manager(self):
+        """Add-Ins > Wizard Manager... (phase 22.3, wizmgr.py)"""
+        from .wizmgr import open_manager
+        return open_manager(self)
+
+    def template_manager(self, kind):
+        """Tools > Add Code Snippet / Add Menu / Add Control Set (phase 22.2, templmgr.py)"""
+        from .templmgr import run
+        return run(self, kind)
+
+    def view_toolbars_action(self, tb, text):
+        """View > Toolbars: a toolbar of an add-in after Standard (VB6: "Add-In Toolbar" last, before Customize...)"""
+        a = tb.toggleViewAction()
+        a.setText(text)
+        sep = next((x for x in self.m_toolbars.actions() if x.isSeparator()), None)
+        self.m_toolbars.insertAction(sep, a)
+        return a
+
+    def remove_view_toolbars_action(self, a):
+        if a is not None:
+            try:
+                self.m_toolbars.removeAction(a)
+            except RuntimeError:
+                pass
+
+    def extra_toolbars(self):
+        """the toolbars of the add-ins (the menu of the right button on the bars)"""
+        t = getattr(self.aitool, "tb", None) if self.aitool is not None else None
+        return [t] if t is not None else []
+
+    def addin_message(self, icon, title, text):
+        """a message of an add-in of LinBASIC Studio (the tests replace it)"""
+        QMessageBox(icon, title, text, QMessageBox.StandardButton.Ok, self).exec()
+
+    def addin_question(self, title, text, cancel=False):
+        """a question Yes / No (/ Cancel) of an add-in of LinBASIC Studio: "yes", "no", "cancel" (the tests replace
+        it)"""
+        B = QMessageBox.StandardButton
+        buttons = B.Yes | B.No | (B.Cancel if cancel else B.NoButton)
+        r = QMessageBox.question(self, title, text, buttons)
+        return {B.Yes: "yes", B.No: "no", B.Cancel: "cancel"}.get(r, "cancel" if cancel else "no")
 
     def application_wizard(self):
         """File > New Project > VB Application Wizard, Add-Ins > Application Wizard... (phase 9.2, appwizard.py)"""
@@ -2847,11 +2942,11 @@ class MainWindow(QMainWindow):
 
     def unload_user_addins(self, shutdown=False):
         from . import addinhost as AH
-        hosts = list(self.addin_hosts.values())
+        keys = list(self.addin_hosts)
         if shutdown:
             self.addins_begin_shutdown()
-        for h in hosts:
-            AH.unload_addin(self, h.info["progid"], AH.DM_HOSTSHUTDOWN if shutdown else AH.DM_USERCLOSED)
+        for k in keys:                          # (the loaded ones, and those of the Add-In Toolbar: "ext:<ProgID>")
+            AH.unload_key(self, k, AH.DM_HOSTSHUTDOWN if shutdown else AH.DM_USERCLOSED)
 
     def addins_begin_shutdown(self):
         """OnBeginShutdown of each add-in, once"""
