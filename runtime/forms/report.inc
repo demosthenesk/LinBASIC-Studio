@@ -309,6 +309,15 @@ struct RFunc {
 };
 
 /* ---------------------------------------------------------------- the pages */
+/* the paper of the report: the printer's (VB6 oracle DEV-23 pr6: an A4 of the XPS Writer puts "Page 1 of 1" lower), Letter
+   with the runtime's PDF printer (the VB6 outputs of d_rpt1 / d_rpt2 were made with Letter) */
+static bool prn_report_paper(double *w, double *h);
+static void rpt_paper(const Report *r, double &w, double &h)
+{
+    w = 12240; h = 15840;
+    prn_report_paper(&w, &h);
+    if (r->orientation == 2) std::swap(w, h);
+}
 struct Layout {
     Report *r;
     double pw = 12240, ph = 15840;              /* the paper: Letter (the printer of VB6's test machine) */
@@ -417,7 +426,7 @@ struct Layout {
     }
     void run()
     {
-        if (r->orientation == 2) std::swap(pw, ph);
+        rpt_paper(r, pw, ph);
         std::vector<RptSec *> headers, footers;
         for (RptSec *s : r->secs) {
             switch (s->code) {
@@ -667,7 +676,9 @@ static void rpt_export(Report *r, vb_i32 argc, vbvar *argv)
     if (!overwrite && QFileInfo::exists(path)) { rpt_raise(8512, "DataReport", QString("File already exists: '%1'").arg(file)); return; }
     if (!rpt_layout(r)) return;
     if (range != 1) { from = 1; to = (int)r->pages.size(); }
-    double ph = r->orientation == 2 ? 12240 : 15840;
+    double pw_, ph;
+    rpt_paper(r, pw_, ph);
+    (void)pw_;
     QString body;
     for (int p = std::max(1, from); p <= std::min(to, (int)r->pages.size()); p++)
         body += (f->type == 0 || f->type == 3) ? rpt_html(r, r->pages[p - 1], ph) : rpt_textpage(r, r->pages[p - 1], ph);
@@ -741,24 +752,13 @@ static void rpt_draw(QPainter &p, const RptPage &pg, double scale)
         }
     }
 }
-static void rpt_print(Report *r)
+/* PrintReport: the pages on the printer (printer.inc: the Print dialog with ShowDialog, a range of pages) */
+static vb_i32 rpt_cookie, rpt_async;
+static void rpt_print(Report *r, bool dialog = false, int range = 0, int from = 0, int to = 0)
 {
     if (!rpt_layout(r)) return;
-    QString file;
-    const char *e = getenv("VBRT_PRINTER_FILE");
-    vb_i32 m = vb_mark();
-    file = e && *e ? QString::fromUtf8(e) : qs(vb_app_path()) + "/" + qs(vb_app_exename()) + "-report.pdf";
-    vb_release(m);
-    QPdfWriter pdf(file);
-    pdf.setResolution(1440);
-    pdf.setPageSize(QPageSize(QPageSize::Letter));
-    pdf.setPageOrientation(r->orientation == 2 ? QPageLayout::Landscape : QPageLayout::Portrait);
-    pdf.setPageMargins(QMarginsF(0, 0, 0, 0));
-    QPainter p(&pdf);
-    for (size_t i = 0; i < r->pages.size(); i++) {
-        if (i) pdf.newPage();
-        rpt_draw(p, r->pages[i], 1.0);
-    }
+    prn_print_pages((int)r->pages.size(), 0, [r](QPainter &p, int i, double k) { rpt_draw(p, r->pages[(size_t)i], k); },
+                    dialog, range, from, to, r->title.isEmpty() ? r->caption : r->title);
 }
 
 /* the preview window */
@@ -767,8 +767,8 @@ public:
     Report *r;
     explicit ReportView(Report *rep) : r(rep) { setAutoFillBackground(true); }
     QSize sizeHint() const override { return QSize(pagew(), pageh()); }
-    int pagew() const { return (int)std::lround((r->orientation == 2 ? 15840 : 12240) / 15.0 * r->zoom / 100); }
-    int pageh() const { return (int)std::lround((r->orientation == 2 ? 12240 : 15840) / 15.0 * r->zoom / 100); }
+    int pagew() const { double w, h; rpt_paper(r, w, h); return (int)std::lround(w / 15.0 * r->zoom / 100); }
+    int pageh() const { double w, h; rpt_paper(r, w, h); return (int)std::lround(h / 15.0 * r->zoom / 100); }
 protected:
     void paintEvent(QPaintEvent *) override
     {
@@ -799,7 +799,7 @@ public:
         auto *lay = new QVBoxLayout(this);
         lay->setContentsMargins(0, 0, 0, 0); lay->setSpacing(0);
         auto *tb = new QToolBar(this);
-        tb->addAction("Print", [this] { rpt_print(r); });
+        tb->addAction("Print", [this] { rpt_print(r, true); });
         tb->addAction("Export", [this] { vbvar a[4] = { vb_v_l(1), vb_v_s(vb_sfromutf8("")), vb_v_bool(-1), vb_v_bool(-1) }; rpt_export(r, 4, a); if (vb_errpend) vb_unhandled(); });
         auto *zoom = new QComboBox(tb);
         for (int z : { 50, 75, 100, 150, 200 }) zoom->addItem(QString("%1%").arg(z), z);
@@ -1111,7 +1111,7 @@ static vbvar rep_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
 #undef TW
     if (n == "orientation") { if (set) { r->orientation = vb_v2l(val); return vb_v_empty(); } return vb_v_l(r->orientation); }
     if (n == "font") { if (set) { rfont_from(r->font, val); return vb_v_empty(); } return rfont_obj(r->font); }
-    if (n == "asynccount") return vb_v_l(0);    /* the work is done when the call returns */
+    if (n == "asynccount") return vb_v_l(rpt_async);   /* the work is done when the call returns */
     if (n == "sections") {
         if (!r->secsobj) { r->secsobj = vb_onew(&CLS_RSECTIONS); r->secsobj->ext = r; vb_oaddref(r->secsobj); }
         if (argc && !set) { int f2; return rsecs_member(r->secsobj, "item", VBM_GET, argc, argv, &f2); }
@@ -1123,10 +1123,16 @@ static vbvar rep_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
         return rpt_obj(r->fmtsobj);
     }
     if (n == "exportreport") { rpt_export(r, argc, argv); return vb_v_l(0); }
-    if (n == "printreport") {
-        if (!miss(0) && vb_v_truth(argv[0]) && !monkey_on) {}
-        rpt_print(r);
-        return vb_v_l(0);
+    if (n == "printreport") {                  /* (ShowDialog, Range, PageFrom, PageTo): VB6 oracle DEV-23 pr6 */
+        int range = miss(1) ? 0 : vb_v2i(argv[1]);
+        if (vb_errpend) return vb_v_empty();
+        if (range != 0 && range != 1) { rpt_raise(8507, "DataReport", "Invalid argument"); return vb_v_empty(); }
+        bool dlg = !miss(0) && vb_v_truth(argv[0]);
+        rpt_print(r, dlg, range, miss(2) ? 0 : vb_v2i(argv[2]), miss(3) ? 0 : vb_v2i(argv[3]));
+        if (vb_errpend) return vb_v_empty();
+        rpt_async = 1;                          /* (VB6 prints in the background: AsyncCount 1 until the next events) */
+        QTimer::singleShot(0, [] { rpt_async = 0; });
+        return vb_v_l(++rpt_cookie);
     }
     if (n == "refresh") { if (r->win && r->win->isVisible()) { rpt_layout(r); ((ReportWin *)r->win)->go(r->curpage); } return vb_v_empty(); }
     if (n == "show") { rpt_show(r, !miss(0) && vb_v2l(argv[0]) == 1); return vb_v_empty(); }

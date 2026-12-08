@@ -325,7 +325,8 @@ def _sync_once(h):
         if p in old.projects:
             continue
         changed = True
-        if p.path and os.path.exists(p.path):
+        if (p.path and os.path.exists(p.path)) or getattr(p, "template_path", None):
+            # (a project of a template too: VB6 DEV-25 evlog-templates "PE renamed DataProject")
             fire(h, "VBProjectsEvents", "ItemRenamed", None, ("p", p), "")
         for m in p.modules:
             fire(h, "VBComponentsEvents", "ItemAdded", p, ("c", m))
@@ -416,6 +417,25 @@ def _sync_once(h):
     if changed:
         h.snap = Snap.of(main)
     return changed
+
+
+def template_added(main, project, m, old_name, binfile):
+    """Add Form ... > a template (mainwindow.add_template_file): its events in VB6's order (oracle DEV-25
+    evlog-templates) - a class ItemRenamed from Class1 first, ItemAdded, AfterCloseFile of its .frx (type 10, dirty),
+    ItemSelected; what the add-in saw is then the IDE as it is"""
+    for h in hosts(main):
+        if getattr(h, "syncing", False) or getattr(h, "hide_projects", False):
+            continue
+        old = getattr(h, "snap", None)
+        if old is not None and m in [x for x, _ in old.comps.get(id(project), [])]:
+            continue                            # (seen already)
+        if old_name:
+            fire(h, "VBComponentsEvents", "ItemRenamed", project, ("c", m), old_name)
+        fire(h, "VBComponentsEvents", "ItemAdded", project, ("c", m))
+        if binfile:
+            fire(h, "FileControlEvents", "AfterCloseFile", project, ("p", project), 10, binfile, True)
+        fire(h, "VBComponentsEvents", "ItemSelected", project, ("c", m))
+        h.snap = Snap.of(main)
 
 
 def sync_all(main):

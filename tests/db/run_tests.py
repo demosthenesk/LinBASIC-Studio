@@ -31,6 +31,7 @@ def oracle_env():
     os.makedirs(rt, mode=0o700, exist_ok=True)
     os.chmod(rt, 0o700)
     env = dict(os.environ, QT_QPA_PLATFORM='offscreen', XDG_RUNTIME_DIR=rt, VBRT_NO_ERRBOX='1')
+    env.setdefault('VBRT_PRINTERS', 'pdf')      # never a printer of the system (Phase 23)
     p = os.path.join(HERE, '..', 'lang', 'expected', 'LOCALE.txt')
     if os.path.exists(p):
         lcid, cp = open(p).read().split()[:2]
@@ -124,6 +125,12 @@ def main():
         target = os.environ.get('LBVC_TARGET', 'linux')   # win32 / win64: the .exe runs in Wine
         exe = build_exe(csrc, exe, rt, target=target) or exe
         env = oracle_env()
+        envf = os.path.join(src, 'env.txt')     # the environment of the test: KEY=VALUE lines (VBRT_PRINTERS=fake ...)
+        if os.path.exists(envf):
+            for ln in open(envf).read().splitlines():
+                if '=' in ln:
+                    k, v = ln.split('=', 1)
+                    env[k.strip()] = v.strip()
         if os.path.exists(os.path.join(work, 'odbc.ini')):   # the data sources of ODBC the test names (user DSNs)
             env['ODBCINI'] = os.path.join(work, 'odbc.ini')
         if target == 'win32' and os.path.exists(os.path.join(ODBC32, 'odbcinst.ini')):

@@ -1,0 +1,10 @@
+sum0  0 
+sum1  1.5 
+sum4  12 
+sum9  45 
+sum2  3 
+mix  4 i42;stext;d2.500;q1234/56789;
+mix2  11 d1.500;i1;d2.500;i2;d3.500;i3;d4.500;i4;d5.500;i5;d6.500;
+mix0  0 
+list  4 slist;i-7;d0.125;q1234/56789;
+list0  0 

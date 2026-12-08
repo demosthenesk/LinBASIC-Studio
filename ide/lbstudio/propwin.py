@@ -290,8 +290,16 @@ class PropertiesWindow(QWidget):
         elif self.ctl is None:                   # a module or class: (Name) and the class attributes
             self.rows = [V.P("(Name)", "name")]
             if m.kind == "Class":
-                self.rows.append(V.P("Instancing", "enum", 1, f"instancing_{m.project.ptype.lower()}"))
-            if m.sf.class_props:
+                # VB6 (oracle DEV-24 ide2, ide3): DataBindingBehavior, DataSourceBehavior; Instancing outside a
+                # Standard EXE; MTSTransactionMode and Persistable for a class that is not Private
+                self.rows.append(V.P("DataBindingBehavior", "classattr", 0, "databindingbehavior"))
+                self.rows.append(V.P("DataSourceBehavior", "classattr", 0, "datasourcebehavior"))
+                if m.project.ptype != "Exe":
+                    self.rows.append(V.P("Instancing", "enum", 1, f"instancing_{m.project.ptype.lower()}"))
+                    if m.instancing() != 1:
+                        self.rows.append(V.P("MTSTransactionMode", "classattr", 0, "mtstransactionmode"))
+                        self.rows.append(V.P("Persistable", "enum", 0, "persistable"))
+            elif m.sf.class_props:
                 for p in m.sf.class_props:
                     if p.name.lower() != "multiuse":
                         self.rows.append(V.P(p.name, "readonly", p.raw_value))
@@ -343,6 +351,8 @@ class PropertiesWindow(QWidget):
         if self.ctl is None:
             if p.name == "Instancing":
                 return self.module.instancing()
+            if p.kind == "classattr" or p.name == "Persistable":   # a number of the class's header (Phase 24)
+                return self.module.class_prop(p.name, p.default)
             return self.module.name if p.kind == "name" else p.default
         form = self.designer.root if self.designer is not None else None
         if p.name == "Public" and self.module is not None and self.module.kind in ("UserControl", "PropertyPage"):
@@ -364,6 +374,9 @@ class PropertiesWindow(QWidget):
             it.setIcon(swatch(v))
         if p.kind == "readonly" and self.ctl is None:
             it.setText(str(p.default))
+        if p.kind == "classattr":                # (a number of the class's header shown as VB6: "0 - vbNone")
+            t = dict(V.ENUMS.get(p.enum, [])).get(v)
+            it.setText(f"{v} - {t}" if t is not None else str(v))
         if p.kind == "readonly":
             it.setForeground(QColor("#808080"))
         self.grid.setItem(i, 1, it)
@@ -400,8 +413,10 @@ class PropertiesWindow(QWidget):
             return
         self.last_prop = p.name
         self.desc.setText(self._description(p))
-        if self.ctl is None and p.kind != "name" and p.name != "Instancing":
+        if self.ctl is None and p.kind != "name" and p.name not in ("Instancing", "Persistable"):
             return
+        if self.ctl is None and p.name == "Persistable" and self.module.instancing() == 2:
+            return                              # (PublicNotCreatable: never Persistable)
         ed = self._make_editor(p)
         if ed is not None:
             self.editor = ed
@@ -887,6 +902,10 @@ class PropertiesWindow(QWidget):
                 self.main.rename_module(self.module, value)
             elif p.name == "Instancing":
                 self.module.set_instancing(int(value))
+                self.main.update_tree_marks()
+                self.fill_rows()                # (Private: no MTSTransactionMode / Persistable rows)
+            elif p.name == "Persistable":
+                self.module.set_class_prop("Persistable", int(value))
                 self.main.update_tree_marks()
                 self.refresh_values()
             return

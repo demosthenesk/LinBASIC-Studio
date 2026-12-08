@@ -2357,6 +2357,124 @@ static vb_i64 sh_PathMatchSpecW(args *x)
 }
 static vb_i64 sh_PathIsNetworkPathW(args *x) { return sh_PathIsUNCW(x); }
 
+/* ---------------------------------------------------------------- wsprintfA / wsprintfW (issue #11)
+ * The formatting of user32's wsprintf: %[-][#][0][width][.precision][h|l|I64]type with the types c C d i u x X s S
+ * (no floating point), "%%" and any other character after % as itself, 1024 characters at most with the 0 at the
+ * end (as Windows 7 does them: VB-TESTS/DEV-I11, tests/lang t_vararg). The arguments come from the "..." of a variadic Declare (or from a Declare with a
+ * fixed number of them), each with its own kind: a number, a String (its ANSI copy; for W its StrPtr) or an
+ * address (StrPtr, VarPtr). wide: wsprintfW (c / s are WCHAR / LPWSTR, C / S CHAR / LPSTR). */
+static vb_i64 wsp_int(args *x, int i) { return i < x->n ? (x->a[i].kind == VBD_DBL ? (vb_i64)x->a[i].d : x->a[i].i) : 0; }
+static int wsp_put(vb_wchar *o, int n, vb_wchar c) { if (n < 1023) o[n] = c; return n + 1; }
+static int wsp_ansi_w(const char *s, vb_wchar *w, int max)   /* an ANSI string as UTF-16 code units */
+{
+    if (!s) return -1;
+    vbs t = vb_sfromansi(s, (vb_i32)strlen(s));
+    int n = t.len < max ? t.len : max;
+    for (int k = 0; k < n; k++) w[k] = t.p[k];
+    return n;
+}
+static vb_i64 wsp_format(args *x, int first, int wide, vb_wchar *o)
+{
+    const vb_wchar *fw = 0; const char *fa = 0;
+    if (wide) fw = wp_arg(x, 1, 2); else fa = a_str(x, 1);
+    static vb_wchar fbuf[1100];
+    if (!wide) { int n = wsp_ansi_w(fa, fbuf, 1024); if (n < 0) return -1; fbuf[n] = 0; fw = fbuf; }
+    if (!fw) return -1;
+    int n = 0, ai = first;
+    vb_wchar tmp[1100];
+    for (const vb_wchar *p = fw; *p; p++) {
+        if (*p != '%') { n = wsp_put(o, n, *p); continue; }
+        p++;
+        int left = 0, alt = 0, zero = 0, width = 0, prec = -1, sz = 0;   /* sz: 'h', 'l', '6' (I64) */
+        for (;; p++) {
+            if (*p == '-') left = 1; else if (*p == '#') alt = 1; else if (*p == '0') zero = 1; else break;
+        }
+        while (*p >= '0' && *p <= '9') width = width * 10 + (*p++ - '0');
+        if (*p == '.') { p++; prec = 0; while (*p >= '0' && *p <= '9') prec = prec * 10 + (*p++ - '0'); }
+        if (*p == 'h' || *p == 'l' || *p == 'L') sz = *p++ == 'h' ? 'h' : 'l';
+        else if (p[0] == 'I' && p[1] == '6' && p[2] == '4') { sz = '6'; p += 3; }
+        else if (p[0] == 'I' && p[1] == '3' && p[2] == '2') p += 3;
+        if (!*p) break;
+        vb_wchar ty = *p;
+        int len = 0, pre = 0; vb_wchar pfx[2];
+        if (ty == 'c' || ty == 'C') {
+            int wch = sz == 'l' ? 1 : sz == 'h' ? 0 : (ty == 'c') == !!wide;
+            vb_i64 v = wsp_int(x, ai++);
+            if (wch) tmp[0] = (vb_wchar)v;
+            else { char c[2] = { (char)v, 0 }; if (wsp_ansi_w(c, tmp, 1) < 1) tmp[0] = 0; }
+            len = 1;                            /* (a character 0 too: Windows 7 writes it, DEV-I11) */
+        } else if (ty == 's' || ty == 'S') {
+            int wch = sz == 'l' ? 1 : sz == 'h' ? 0 : (ty == 's') == !!wide;
+            int i = ai++;
+            int max = prec >= 0 && prec < 1024 ? prec : 1024;
+            if (i >= x->n) len = -1;
+            else if (wch) {
+                const vb_wchar *w = x->a[i].kind == VBD_INT && !x->a[i].i ? 0 : wp_arg(x, i, 2);
+                if (!w) len = -1;
+                else while (len < max && w[len]) { tmp[len] = w[len]; len++; }
+            } else {
+                const char *a = x->a[i].kind == VBD_INT && !x->a[i].i ? 0 : a_str(x, i);
+                len = a ? wsp_ansi_w(a, tmp, max) : -1;
+            }
+            if (len < 0) len = 0;               /* (a null pointer: nothing - Windows 7, DEV-I11; Wine: "(null)") */
+        } else if (ty == 'd' || ty == 'i' || ty == 'u' || ty == 'x' || ty == 'X') {
+            vb_i64 v = wsp_int(x, ai++);
+            unsigned long long u;
+            int neg = 0;
+            if (sz == '6') u = (unsigned long long)v;
+            else if (ty == 'd' || ty == 'i') { vb_i32 s32 = (vb_i32)v; if (sz == 'h') s32 = (vb_i16)s32; neg = s32 < 0; u = neg ? (unsigned long long)(-(long long)s32) : (unsigned long long)s32; }
+            else { vb_u32 u32 = (vb_u32)v; if (sz == 'h') u32 = (vb_u16)u32; u = u32; }
+            if (sz == '6' && (ty == 'd' || ty == 'i') && v < 0) { neg = 1; u = (unsigned long long)(-(v + 1)) + 1; }
+            char d[32]; int nd = 0;
+            int base = (ty == 'x' || ty == 'X') ? 16 : 10;
+            const char *dig = ty == 'X' ? "0123456789ABCDEF" : "0123456789abcdef";
+            do { d[nd++] = dig[u % (unsigned)base]; u /= (unsigned)base; } while (u);
+            if (prec == 0 && nd == 1 && d[0] == '0') nd = 0;
+            while (nd < prec && nd < 30) d[nd++] = '0';
+            if (neg) pfx[pre++] = '-';
+            else if (alt && base == 16 && !(nd == 1 && d[0] == '0') && nd) { pfx[pre++] = '0'; pfx[pre++] = ty; }
+            if (zero && !left && prec < 0) while (pre + nd < width && nd < 30) d[nd++] = '0';
+            for (int k = 0; k < nd; k++) tmp[k] = (vb_wchar)d[nd - 1 - k];
+            len = nd;
+        } else {                                /* "%%", or another character: itself */
+            n = wsp_put(o, n, ty);
+            continue;
+        }
+        int pad = width - len - pre;
+        if (!left) while (pad-- > 0) n = wsp_put(o, n, ' ');
+        for (int k = 0; k < pre; k++) n = wsp_put(o, n, pfx[k]);
+        for (int k = 0; k < len; k++) n = wsp_put(o, n, tmp[k]);
+        if (left) while (pad-- > 0) n = wsp_put(o, n, ' ');
+    }
+    if (n > 1023) n = 1023;
+    o[n] = 0;
+    return n;
+}
+static vb_i64 u_wsprintfA(args *x)
+{
+    vb_wchar o[1024];
+    vb_i64 n = wsp_format(x, 2, 0, o);
+    if (n < 0) return 0;
+    vbs t = { o, (vb_i32)n, 0 };
+    int na; char *a = vb_stoansi(t, &na);
+    char *d = (char *)a_ptr(x, 0, na + 1);
+    if (!d) return 0;
+    if (x->a[0].kind == VBD_STR && x->a[0].s && na > x->a[0].s->len) na = x->a[0].s->len;   /* (its ANSI copy) */
+    memcpy(d, a, (size_t)na);
+    d[na] = 0;
+    return na;
+}
+static vb_i64 u_wsprintfW(args *x)
+{
+    vb_wchar o[1024];
+    vb_i64 n = wsp_format(x, 2, 1, o);
+    if (n < 0) return 0;
+    vb_wchar *d = wp_arg(x, 0, (vb_i32)(n + 1) * 2);
+    if (!d) return 0;
+    memcpy(d, o, (size_t)(n + 1) * 2);
+    return n;
+}
+
 #include "wininet.inc"
 
 static const struct { const char *lib, *name; apifn fn; } apis2[] = {
@@ -2366,6 +2484,7 @@ static const struct { const char *lib, *name; apifn fn; } apis2[] = {
     { "user32", "PtInRect", u_PtInRect }, { "user32", "EqualRect", u_EqualRect }, { "user32", "IsRectEmpty", u_IsRectEmpty },
     { "user32", "MessageBoxA", u_MessageBoxA }, { "user32", "MessageBox", u_MessageBoxA },
     { "user32", "CharUpperA", u_CharUpperA }, { "user32", "CharLowerA", u_CharLowerA },
+    { "user32", "wsprintfA", u_wsprintfA }, { "user32", "wsprintf", u_wsprintfA }, { "user32", "wsprintfW", u_wsprintfW },
     { "user32", "ExitWindowsEx", ret0 }, { "user32", "SwapMouseButton", ret0 }, { "user32", "ClipCursor", ret1 },
     { "user32", "RegisterHotKey", ret1 }, { "user32", "UnregisterHotKey", ret1 }, { "user32", "WinHelpA", ret0 },
     { "user32", "SetWindowsHookExA", k_handle }, { "user32", "SetWindowsHookEx", k_handle }, { "user32", "SetWindowsHookExW", k_handle },

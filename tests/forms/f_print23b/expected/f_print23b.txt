@@ -1,0 +1,8 @@
+dev Microsoft XPS Document Writer W=11906 H=16838 tpp=2,4
+after line1 CurrentY=269 TH=269
+after tabs CurrentX=0 CurrentY=806
+page1 DrawWidth=2 CurrentX=5000 CurrentY=11000
+page2 Page=2 CurrentX=0 CurrentY=0 FontSize=8,04
+page2 scale SW=100 SH=100
+after EndDoc Page=3 CurrentY=0 FontSize=14,04 SM=0 FontName=Arial
+end

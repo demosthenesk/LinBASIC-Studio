@@ -1,0 +1,9 @@
+Type=OleExe
+Module=M; M.bas
+UserControl=UC1.ctl
+Form=Form1.frm
+Class=CPoint; CPoint.cls
+Startup="Sub Main"
+ExeName32="PsIde.exe"
+Name="PsIde"
+StartMode=0

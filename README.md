@@ -2,6 +2,14 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **1.5.0** prints on real printers: the **Printer** object and the **Printers** collection, `PrintForm`,
+> `CommonDialog.ShowPrinter` and `DataReport.PrintReport` on the printers of CUPS (Linux) and of Windows, and to
+> PDF (see [Printing](#printing)). **Persistable** classes save themselves into a `PropertyBag` with the bytes of
+> VB6 (see [Persistable classes](#com-servers-activex-dll-exe-and-ocx)). New Project and Add Form, Module,
+> Class… have VB6's dialogs and templates, with LinBASIC Studio's own templates (About Dialog, Splash Screen, Data
+> Project …; see [Add-Ins and wizards](#add-ins-and-wizards)). Variadic C procedures (`wsprintf`, `printf`) can be
+> declared with `ByVal ParamArray Args() As Any`, as in twinBASIC, on 32-bit and 64-bit Windows and on Linux
+> (issue #11; see [Calling conventions and names](#calling-conventions-and-names)).
 > **1.4.1** fixes `App.ThreadID`: it returns the id of the running thread (`GetCurrentThreadId` on Windows, the
 > thread id of the kernel on Linux), as VB6, and no longer always 1.
 > **1.4.0** adds three add-ins of VB6: the **Add-In Toolbar** (a button for each add-in you choose), the
@@ -527,6 +535,19 @@ pictures are LinBASIC Studio's own.
   the steps Introduction Screen, Step 1–4 and Finished!, Help, Cancel, Back, Next, Finish) and manages its steps:
   a click puts a step in view, Add New Step, Insert Step, Move Up / Down, Move All Steps Off Screen; `NUM_STEPS` in
   the code follows.
+* **Templates of New Project and Add Form, Module, Class…:** the dialogs of VB6. When LinBASIC Studio starts,
+  New Project has the tabs New, Existing and Recent and "Don't show this dialog in the future"; File → New Project
+  and File → Add Project list the project types, the wizards (`.vbz`) and the project templates. Project → Add Form,
+  Add MDI Form, Add Module, Add Class Module, Add User Control and Add Property Page have New (the plain module, the
+  wizards and the templates) and Existing. The templates are LinBASIC Studio's own, with their own code: forms About
+  Dialog, Dialog, Log in Dialog, ODBC Log In, Options Dialog, Splash Screen, Tip of the Day, Web Browser; classes
+  Complex Data Consumer and Data Source; user controls Colorful Control and Control Events; projects Addin, Data
+  Project (a Data Environment, a Data Report and a form) and VB Enterprise Edition Controls (the toolbox of the
+  Enterprise Edition). A template added twice gets a new name (`frmAbout`, `frmAbout1`), as in VB6, and the add-ins
+  see it as a new component (ItemAdded, ItemSelected). Tools → Options → Environment: When Visual Basic starts
+  (Prompt for project / Create default project), When a program starts (Save Changes / Prompt To Save Changes /
+  Don't Save Changes), Show Templates For (unchecked: Add Form adds a form at once) and the Templates Directory,
+  which can be the `VB98\Template` of your VB6.
 
 The add-ins of VB6 that are not in LinBASIC Studio stay in the Add-In Manager, grey: DTC Framework Registrar,
 Source Code Control (SourceSafe), ActiveX Doc Migration Wizard, T-SQL Debugger, Visual Component Manager and the
@@ -619,6 +640,9 @@ The whole VB6 language is compiled:
     programs of Windows the same projects become COM servers (see
     [COM servers](#com-servers-activex-dll-exe-and-ocx))
   * user controls (`.ctl`) with PropertyBag, Extender and Ambient, and property pages
+  * Persistable classes: objects that save themselves into a PropertyBag (Class_InitProperties,
+    Class_ReadProperties, Class_WriteProperties), with the bytes of VB6 (see
+    [Persistable classes](#com-servers-activex-dll-exe-and-ocx))
   * AsyncRead / CancelAsyncRead in user controls, with the events AsyncReadProgress and
     AsyncReadComplete and the AsyncProperty object of VB6 (files, `file:`, `http:`, `https:` and `ftp:`
     addresses, as a file, a byte array or a picture; the status codes of VB6), and UserControl.Hyperlink
@@ -647,7 +671,7 @@ The whole VB6 language is compiled:
   ExecFile, CreateButton, BrowseButtons …); on Windows by WinHelp, as VB6.
 * **Graphics:** `Print`, `Cls`, `PSet`, `Line`, `Circle`, `Point`, `PaintPicture`, Scale and ScaleMode,
   AutoRedraw, the Paint event, LoadPicture / SavePicture, the Screen, Clipboard and App objects.
-  The Printer object writes a PDF file.
+  The Printer object prints on the printers of the computer (see [Printing](#printing)).
 * **The controls of the `.ocx` libraries**, drawn and run by the runtime itself, with the members,
   events and error numbers of VB6:
 
@@ -1642,6 +1666,41 @@ For Linux: `gcc -c -O2 -fPIC mycode.c -o linux/mycode.o` and
 Private Declare Function strlen CDecl Lib "msvcrt.dll" (ByVal s As String) As Long   ' Windows
 ```
 
+**Variadic C procedures** (`printf(const char *fmt, ...)`, `wsprintf`) are declared with a last parameter
+`ByVal ParamArray Args() As Any` and `CDecl`, as in twinBASIC (`ByVal ParamArray Args As Any()` is the same).
+VB6 has no way to declare them.
+
+```vb
+Private Declare Function wsprintf CDecl Lib "user32" Alias "wsprintfA" _
+    (ByVal lpOut As String, ByVal lpFmt As String, ByVal ParamArray Args() As Any) As Long
+Private Declare Function printf CDecl Lib "msvcrt.dll" (ByVal fmt As String, ByVal ParamArray Args() As Any) As Long
+' Linux: Private Declare Function printf CDecl Lib "libc.so.6" (ByVal fmt As String, ByVal ParamArray Args() As Any) As Long
+
+Sub Main()
+    Dim b As String, n As Long
+    b = String$(1024, 0)
+    n = wsprintf(b, "%s has %d items (%#x)", "The list", 12, 255)
+    Debug.Print Left$(b, n)                 ' The list has 12 items (0xff)
+    printf "%d + %.2f = %.2f" & vbLf, 2, 0.5, 2.5   ' a console program (see Console programs)
+End Sub
+```
+
+* Each argument goes as its own type, with the promotions of C: `Byte`, `Integer`, `Long` and `Boolean` as an
+  `int`; `Single`, `Double` and `Date` as a `double`; `LongLong` and `Currency` as 8 bytes (a `Currency` is the
+  number × 10000); a `String` as the address of its ANSI copy, as for a `ByVal String` of a `Declare`, or of the
+  String itself (Unicode, UTF-16) when the name of the procedure ends in `W` (`wsprintfW`); a `Variant` as
+  what it holds. `StrPtr`, `VarPtr` and `ObjPtr` are numbers (addresses). A `Type`, an array or an object cannot
+  be passed (the compiler says so).
+* The calls follow the convention of each system: on 32-bit Windows the caller takes the arguments off the stack;
+  on 64-bit Windows a `Double` of `...` goes in its XMM register and in its integer register both; on Linux the
+  number of XMM registers goes in AL. A `Declare` may have 16 arguments in all.
+* `ByRef ParamArray Args() As Any` gives the arguments to a procedure that takes a `va_list`
+  (`vsprintf(char *, const char *, va_list)`, `wvsprintfA`), built in the layout of the system.
+* On Linux, `wsprintfA` and `wsprintfW` of `user32` are LinBASIC Studio's own, with the formats of Windows
+  (`%c %C %d %i %u %x %X %s %S`, `h`, `l`, `I64`, the flags `-`, `#`, `0`, width and precision; no floating
+  point; 1024 characters at most). On Windows they are those of Windows.
+* A procedure of an object file can be variadic too (`Lib "mycode.obj"`, see above).
+
 **The names in an object file.** The compiler of the procedure decorates its name on 32-bit Windows,
 and LinBASIC Studio makes the same name from the `Declare`:
 
@@ -2234,6 +2293,42 @@ End Sub
 
 `lbvc --target win32 MyCtl.vbp` makes `MyCtl.ocx`. On a form of VB6 the control keeps its `Value` in the
 form's `.frm` and `.frx`, and its `Clicked` event goes to the form's code, as with the `.ocx` made by VB6.
+
+**Persistable classes.** A class of an ActiveX project that VB6 can create (MultiUse, GlobalMultiUse, SingleUse
+…) with **Persistable** set to 1 - Persistable in the Properties window saves itself into a `PropertyBag`, as in
+VB6. `New` runs its `Class_InitProperties` after `Class_Initialize`; `WriteProperty` asks its
+`Class_WriteProperties` at once; `ReadProperty` makes a new object and runs its `Class_ReadProperties` (objects
+inside objects too):
+
+```vb
+' CPoint.cls (Persistable = 1)
+Public X As Long, Name As String, Child As CPoint
+Private Sub Class_ReadProperties(PropBag As PropertyBag)
+    X = PropBag.ReadProperty("X", 0)
+    Name = PropBag.ReadProperty("Name", "")
+    Set Child = PropBag.ReadProperty("Child", Nothing)
+End Sub
+Private Sub Class_WriteProperties(PropBag As PropertyBag)
+    PropBag.WriteProperty "X", X, 0
+    PropBag.WriteProperty "Name", Name, ""
+    PropBag.WriteProperty "Child", Child, Nothing
+End Sub
+
+' elsewhere
+Dim pb As New PropertyBag, p As New CPoint, q As CPoint
+p.X = 10
+pb.WriteProperty "P", p           ' CPoint's WriteProperties runs now
+Set q = pb.ReadProperty("P")      ' a new CPoint (q Is p is False), its ReadProperties ran
+```
+
+`Contents` has the bytes of VB6: the class's CLSID, then its own properties. The CLSID is the one of the
+compatible component (Project → Properties → Component → Binary Compatibility: a component made by VB6, or its
+`.tlb`), so a `Contents` written by a VB6 program is read by the program of LinBASIC Studio and the other way
+round; without one the class has a CLSID of its own that stays the same from one build to the next (VB6 makes a
+new one each time). A class of a Standard EXE cannot be Persistable (the compiler says so, as VB6), nor a
+PublicNotCreatable one; a Private one is written but cannot be read back (713, as VB6). An object of a
+Persistable class as a property of a user control is kept in the form's `.frm` as
+`BeginProperty P {CLSID}` … `EndProperty`, as VB6's designer writes it.
 
 **Debugging a server.** Run (F5) of an ActiveX DLL or Control does what Project → Properties →
 Debugging says, as in VB6: **Wait for components to be created** registers the project while it runs, for
@@ -3088,13 +3183,48 @@ lbvc [options] PROJECT.vbp | MODULE.bas ...
 * **The runtime:** only the libraries a program uses are linked into it — `libvbrt` always,
   `libvbforms` for forms, `libvbdb` for databases.
 
+## Printing
+
+The **Printer** object, the **Printers** collection, **PrintForm**, **CommonDialog.ShowPrinter** and the
+**Data Report** (`PrintReport`, the Print button of its window) print on the printers of the computer: on
+Linux the printers of CUPS (no package more is needed: LinBASIC Studio uses CUPS when it is there), on
+Windows the printers of Windows. A printer named **LinBASIC PDF** is always in `Printers`: it writes the
+printout as a PDF file (`VBRT_PRINTER_FILE`, or `<program>-printer.pdf` next to the program), and it is the
+default printer when the computer has none.
+
+As in VB6, checked against VB6 on Windows 7 with the Microsoft XPS Document Writer and the Fax printer:
+
+* `Printers(i)` in the order of Windows, with `DeviceName`, `DriverName`, `Port` and the settings of each
+  printer; `Set Printer = Printers(i)`; `TrackDefault`.
+* The page in the printer's resolution: `Width` / `Height` of the paper, `ScaleWidth` / `ScaleHeight` of the
+  part that can be printed, `TwipsPerPixelX` / `Y`, the default font Arial 8.28 and font sizes in whole
+  pixels of the printer.
+* `Orientation`, `PaperSize`, `Copies`, `Duplex`, `ColorMode`, `PrintQuality`, `PaperBin`, `Zoom` are checked
+  against the printer (error 380 for a paper or a tray it does not have), and within a page they are
+  error 396; `NewPage`, `EndDoc`, `KillDoc` and `Page` as VB6 counts them.
+* `Printer.hDC` for the `Declare`s of GDI (on Linux the runtime's GDI draws on the page; `GetDeviceCaps`
+  gives the printer's resolution and paper).
+* `PrintForm`: the picture of the form at its size, at the top left of the page.
+* `CommonDialog.ShowPrinter`: the Print and Print Setup dialogs of Windows 7 (printers, page range, copies,
+  collate, print to file; paper, tray, orientation), `Flags`, `Copies`, `FromPage` / `ToPage`, `Min` /
+  `Max`, `hDC` with `cdlPDReturnDC`, `PrinterDefault`, error 32755 with `CancelError`.
+* `DataReport.PrintReport(ShowDialog, Range, PageFrom, PageTo)` on the paper of the printer.
+* `Tab(n)` and `Spc(n)` of the `Print` method of the Printer, forms and PictureBoxes in columns of the
+  font's average character width, as VB6.
+
+| Variable | Effect |
+|---|---|
+| `VBRT_PRINTER=name` | the default printer of the program |
+| `VBRT_PRINTERS=pdf` | only the LinBASIC PDF printer (the tests: no printer of the computer is used) |
+| `VBRT_PRINTER_OUTPUT=file.pdf` | what would go to a printer of the computer is written to this PDF file |
+
 ## Running compiled programs
 
 | Variable | Effect |
 |---|---|
 | `VBRT_LCID=1033` | the regional settings (1033 English US, 1032 Greek…; default: `LANG`) |
 | `VBRT_CODEPAGE=1253` | the ANSI code page of `Asc`, `Chr` and the files |
-| `VBRT_PRINTER_FILE=file.pdf` | where the Printer object and the reports print (default `<program>-printer.pdf`) |
+| `VBRT_PRINTER_FILE=file.pdf` | the file of the LinBASIC PDF printer, which is then the default printer (default `<program>-printer.pdf`) |
 | `VBRT_COM1=/dev/ttyUSB0` | the device of a serial port of MSComm |
 | `VBRT_NO_ERRBOX=1` | an unhandled run-time error is written to stderr instead of a message box |
 | `VBRT_MONKEY=1` | the test robot: clicks every button, option, list and menu item and reports every run-time error |
@@ -3133,6 +3263,10 @@ network and no access to your desktop session or your screen.
   Shift+F1 and WhatsThisMode do the same.
 * **Reports** follow the fonts of the computer, so an exported report has the text of VB6's but
   not always its page breaks.
+* **Printing:** the page is drawn at the printer's resolution up to 600 dpi; `TextWidth` follows the
+  fonts of the computer (GDI's hinted widths differ by a pixel or two); `PrintForm` prints what the form
+  shows (also the AutoRedraw drawing of a PictureBox, which VB6 leaves out) in the colours of the system's
+  theme.
 * **Databases:** crosstab queries (`TRANSFORM … PIVOT`) do not run, and the ISAM formats of Jet and
   its workgroup security (`SYSTEM.MDW`, Groups / Users) are not supported. A `.mdb` file is not shared
   between programs that change it at the same time. See [Database limits](#database-limits).

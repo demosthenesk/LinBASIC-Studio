@@ -1,0 +1,14 @@
+Type=OleExe
+Reference=*\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\Windows\System32\stdole2.tlb#OLE Automation
+Module=M; M.bas
+Class=CPoint; CPoint.cls
+Class=CPlain; CPlain.cls
+Class=CEmpty; CEmpty.cls
+Class=CPriv; CPriv.cls
+Startup="Sub Main"
+Title="f_ps24"
+ExeName32="f_ps24.exe"
+Name="f_ps24"
+StartMode=0
+CompatibleMode="2"
+CompatibleEXE32="f_ps24c.tlb"

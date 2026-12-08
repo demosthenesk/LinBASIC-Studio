@@ -136,8 +136,25 @@ struct PropBag {
     std::vector<std::string> order;             /* the order WriteProperty wrote them in (VB6's stream keeps it) */
     vbf_ocx_reader ext_read = nullptr;          /* an .ocx: the properties its container keeps (ocxsrv.c) */
     void *ext_ctx = nullptr;
+    /* Phase 24: the objects of Persistable classes written into it (their CLSID, then their own stream: VB6 asks
+       the object's Class_WriteProperties at WriteProperty, and ReadProperty makes a new object from them) */
+    std::map<std::string, QByteArray> blobs;
+    bool inner = false;                         /* the bag of a Persistable object's Class_Read/WriteProperties */
+    bool started = false;                       /* a value reached it (empty: VB6's stream flag 0x80000000) */
+    bool strict = false;                        /* New PropertyBag, an object's bag: ReadProperty of a name it does
+                                                   not have and no default: 327 (VB6, DEV-24/ps1) */
+    std::vector<std::string> own;               /* props of its own (an object's BeginProperty block of a .frm) */
+    std::vector<const char *> ownp;
     ~PropBag() { for (auto &kv : written) vb_vfree(&kv.second); }
 };
+/* the names as WriteProperty wrote them (the stream keeps them in lower case; the IDE's designer writes the .frm with
+   these: ucdesign.inc) */
+static std::map<std::string, std::string> ps_case;
+/* propstream.inc: the objects of Persistable classes (Phase 24) */
+static int ps_obj_save(vbobj o, QByteArray *out);
+static vbvar ps_obj_load(const QByteArray &blob);
+static vbvar ps_obj_frm(const char *const *props, const QByteArray &key, const char *guid);
+static bool ps_std_clsid(const char *guid);
 /* propstream.inc: the property stream of msvbvm60 (Contents, the stream of an .ocx's control) */
 static QByteArray ps_write(PropBag *bag, const vb_i32 *extx = nullptr, const vb_i32 *exty = nullptr, int *err = nullptr);
 static bool ps_read(PropBag *bag, const unsigned char *d, int n);
@@ -155,9 +172,14 @@ static vbvar bag_contents(PropBag *b, vb_i32 kind, vb_i32 argc, vbvar *argv)
         QByteArray in(a.data, a.n);
         vb_afree(&a);
         for (auto &kv : b->written) vb_vfree(&kv.second);
-        b->written.clear(); b->order.clear(); b->names.clear();
+        b->written.clear(); b->order.clear(); b->names.clear(); b->blobs.clear();
+        b->started = false;
         if (in.isEmpty()) return vb_v_empty();  /* no bytes: an empty bag (Krool's ToolBar: a button without menus) */
-        if (ps_read(b, (const unsigned char *)in.constData(), in.size())) return vb_v_empty();   /* VB6's bytes */
+        if (in.size() >= 8 && ((vb_u8)in[0] | ((vb_u8)in[1] << 8)) == 0xB293) {
+            vb_u32 size; memcpy(&size, in.constData() + 4, 4);
+            if (size > (vb_u32)in.size()) { vb_raise(5); return vb_v_empty(); }   /* cut short (VB6: 5, DEV-24/ps1) */
+        }
+        if (ps_read(b, (const unsigned char *)in.constData(), in.size())) { b->started = true; return vb_v_empty(); }   /* VB6's bytes */
         int at = 0;
         auto get32 = [&](vb_u32 *v) { if (at + 4 > in.size()) return false; memcpy(v, in.constData() + at, 4); at += 4; return true; };
         vb_u32 magic, cnt;
@@ -197,9 +219,15 @@ static vbvar bag_contents(PropBag *b, vb_i32 kind, vb_i32 argc, vbvar *argv)
     }
     {                                           /* VB6's property stream (oracle DEV-21/pbag) */
         int err = 0;
-        QByteArray o = ps_write(b, nullptr, nullptr, &err);
+        QByteArray o = b->order.empty() && !b->started ? QByteArray() : ps_write(b, nullptr, nullptr, &err);
         if (err) { vb_raise(err); return vb_v_empty(); }
         vbarr r = { 0 };
+        if (o.isEmpty()) {                      /* a bag nothing was written into: no bytes (VB6, DEV-24/ps1) */
+            r.nd = 1; r.esz = 1; r.kind = VBA_PLAIN; r.lb[0] = 0; r.ub[0] = -1; r.mul[0] = 1;
+            vbvar res = vb_v_arr(&r, VT_UI1);
+            vb_afree(&r);
+            return res;
+        }
         vb_aredim(&r, 1, VBA_PLAIN, 0, 1, 0, o.size() - 1);
         memcpy(r.data, o.constData(), (size_t)o.size());
         vbvar res = vb_v_arr(&r, VT_UI1);
@@ -257,13 +285,33 @@ static vbvar bag_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
                     vb_vfree(&it->second); b->written.erase(it);
                     b->order.erase(std::remove(b->order.begin(), b->order.end(), key), b->order.end());
                 }
+                b->blobs.erase(key);
                 return vb_v_empty();
             }
         }
+        QByteArray blob;
+        bool persisted = false;
+        if (v.vt == VT_DISPATCH) {              /* objects (Phase 24, oracle DEV-24/ps1) */
+            vbobj ob = vb_oid(v.u.o);
+            if (!ob && b->inner) return vb_v_empty();   /* Nothing in an object's bag: not written */
+            if (ob && ob->cls->persist) {       /* a Persistable class: its Class_WriteProperties now */
+                b->started = true;
+                int e = ps_obj_save(ob, &blob);
+                if (e) { vb_raise(e); return vb_v_empty(); }
+                persisted = true;
+            } else if (ob && !ob->cls->persist && (ob->cls->progid || vb_obj_private(ob) || !strcmp(ob->cls->name, "Collection"))) {
+                b->started = true;              /* an object of a class that is not Persistable */
+                vb_raise(330);
+                return vb_v_empty();
+            }
+        }
+        b->started = true;
         if (!b->written.count(key)) b->order.push_back(key);
         vbvar &slot = b->written[key];
-        vb_vset(&slot, v);
+        if (persisted) { vb_vfree(&slot); slot = vb_v_empty(); slot.vt = VT_DISPATCH; b->blobs[key] = blob; }
+        else { vb_vset(&slot, v); b->blobs.erase(key); }
         b->names[key] = vb_stoutf8(vb_v2s(argv[0]));
+        ps_case[key] = b->names[key];
         return vb_v_empty();
     }
     if (n == "contents" && b) return bag_contents(b, kind, argc, argv);
@@ -271,7 +319,19 @@ static vbvar bag_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     if (argc < 1) { vb_raise(450); return vb_v_empty(); }
     QString key = qs(vb_v2s(argv[0]));
     vbvar dflt = argc > 1 && !vb_ismissing(argv[1]) ? argv[1] : vb_v_empty();
+    if (b && b->strict && (argc < 2 || vb_ismissing(argv[1])) && !b->ext_read) {
+        std::string lk = lower(key.toUtf8().constData());
+        bool have = b->written.count(lk) || b->blobs.count(lk);
+        if (!have && b->props) {
+            QByteArray k8 = key.toUtf8(), pre = k8 + ".";
+            for (int i = 0; b->props[i] && !have; i += 2)
+                have = !strcasecmp(b->props[i], k8.constData()) || !strncasecmp(b->props[i], pre.constData(), (size_t)pre.size());
+        }
+        if (!have) { vb_raise_arg(327, key.toUtf8().constData()); return vb_v_empty(); }
+    }
     if (b) {
+        auto bl = b->blobs.find(lower(key.toUtf8().constData()));
+        if (bl != b->blobs.end()) return ps_obj_load(bl->second);   /* a Persistable object: a new one (Phase 24) */
         auto it = b->written.find(lower(key.toUtf8().constData()));
         if (it != b->written.end()) { vbvar r = vb_v_empty(); vb_vset(&r, it->second); return vb_vtmp(r); }
         if (b->ext_read) {                      /* an .ocx: what its container kept (IPersistStreamInit, PropertyBag) */
@@ -283,6 +343,10 @@ static vbvar bag_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     }
     if (!b || !b->props) return dflt;
     QByteArray k = key.toUtf8();
+    /* an object of a Persistable class: its BeginProperty block with its CLSID (VB6's .frm, oracle DEV-24/uc1) */
+    for (int i = 0; b->props[i]; i += 2)
+        if (!strcasecmp(b->props[i], k.constData()) && b->props[i + 1][0] == 'c' && !ps_std_clsid(b->props[i + 1] + 1))
+            return ps_obj_frm(b->props, k, b->props[i + 1] + 1);
     /* a Font: its BeginProperty block (Font.Name ...) */
     QString v;
     if (prop(b->props, (k + ".Name").constData(), nullptr) || prop(b->props, (k + ".Size").constData(), nullptr)) {
@@ -346,7 +410,7 @@ static void bag_clear(vbobj o) { delete (PropBag *)o->ext; o->ext = nullptr; }
 static const vb_class CLS_BAG = { "PropertyBag", (vb_i32)sizeof(vbobjh), nullptr, nullptr, bag_clear, nullptr, 0, nullptr,
                                   nullptr, nullptr, nullptr, bag_member, nullptr };
 /* New PropertyBag: a bag of the program's own (WriteProperty, ReadProperty, Contents) */
-static void bag_init(vbobj o) { if (!o->ext) o->ext = new PropBag; }
+static void bag_init(vbobj o) { if (!o->ext) { PropBag *b = new PropBag; b->strict = true; o->ext = b; } }
 static const vb_class CLS_NEWBAG = { "PropertyBag", (vb_i32)sizeof(vbobjh), bag_init, nullptr, bag_clear, nullptr, 0, nullptr,
                                      nullptr, nullptr, nullptr, bag_member, nullptr };
 extern "C" const vb_class *vbf_cls_propertybag(void) { return &CLS_NEWBAG; }

@@ -1,0 +1,5 @@
+Type=Exe
+Module=ModMain; ModMain.bas
+Startup="Sub Main"
+ExeName32="f_print23b.exe"
+Name="f_print23b"

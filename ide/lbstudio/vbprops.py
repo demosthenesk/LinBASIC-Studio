@@ -772,6 +772,12 @@ INSTANCING_OF_TYPE = {"Exe": [1], "Control": [1, 2], "OleDll": [1, 2, 5, 6], "Ol
 ENUMS.update({f"instancing_{t.lower()}": [(n, ["", "Private", "PublicNotCreatable", "SingleUse", "GlobalSingleUse",
                                                "MultiUse", "GlobalMultiUse"][n]) for n in ns]
               for t, ns in INSTANCING_OF_TYPE.items()})
+# the attributes of a class module in its header (BEGIN ... END), as VB6's Properties window names them (Phase 24)
+ENUMS["databindingbehavior"] = [(0, "vbNone"), (1, "vbSimpleBound"), (2, "vbComplexBound")]
+ENUMS["datasourcebehavior"] = [(0, "vbNone"), (1, "vbDataSource")]
+ENUMS["mtstransactionmode"] = [(0, "NotAnMTSObject"), (1, "NoTransactions"), (2, "RequiresTransaction"),
+                               (3, "UsesTransaction"), (4, "RequiresNewTransaction")]
+ENUMS["persistable"] = [(0, "NotPersistable"), (1, "Persistable")]
 # Public of a user control: True in an ActiveX Control project (False: it can't be)
 ENUMS["public"] = [(0, "False"), (1, "True")]
 

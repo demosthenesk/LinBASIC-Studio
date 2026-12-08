@@ -179,7 +179,7 @@ WINGUI_PROCS = {'registerclassexa', 'registerclassa', 'registerclassex', 'regist
 # user32 procedures without windows or device contexts (winapi.inc of the runtime itself): no forms runtime for them
 USER32_NOGUI = {'setrect', 'setrectempty', 'copyrect', 'inflaterect', 'offsetrect', 'intersectrect', 'unionrect',
                 'ptinrect', 'equalrect', 'isrectempty', 'subtractrect', 'charuppera', 'charlowera', 'charupper',
-                'charlower', 'wsprintfa', 'wsprintf', 'getsystemmetrics', 'getdoubleclicktime', 'getkeyboardlayout',
+                'charlower', 'wsprintfa', 'wsprintf', 'wsprintfw', 'getsystemmetrics', 'getdoubleclicktime', 'getkeyboardlayout',
                 'getkeyboardlayoutname', 'getkeyboardlayoutnamea', 'messagebeep'}
 GUI_LIBS = {'gdi32', 'comctl32', 'comdlg32', 'msimg32', 'gdiplus'}
 
@@ -277,6 +277,9 @@ class ClassInfo:
         self.progid = None               # an exposed class: "project.class" (one class in every unit)
         self.single_ast = False          # MultiUse = 0 (SingleUse / GlobalSingleUse of an ActiveX EXE)
         self.comp = None                 # a class of a component (ActiveX DLL/EXE) the program uses: CompInfo
+        self.persistable = False         # Persistable = 1 where VB6 keeps it (Phase 24)
+        self.databinding = False         # DataBindingBehavior <> 0
+        self.initprops = self.readprops = self.writeprops = None   # Class_InitProperties / Read / WriteProperties
 
 
 def udt_free_code(t, ref):
@@ -1377,6 +1380,18 @@ class Compiler:
                     if ci.exposed:            # its identity across the units of a program (Implements)
                         owner = getattr(ast, 'vb_owner', None) or self.project_name
                         ci.progid = f"{owner}.{mname}".lower()
+                if not getattr(ast, 'is_form', False):
+                    ci.databinding = bool(getattr(ast, 'databinding', False))
+                    # Persistable (VB6, oracle DEV-24): an ActiveX project's creatable class (MultiUse ..., and
+                    # Private); PublicNotCreatable loses it, and a Standard EXE with a warning
+                    if getattr(ast, 'persistable', False):
+                        ax = getattr(ast, 'vb_owner', None) or getattr(self, 'ptype', 'exe') in ('oledll', 'oleexe', 'control')
+                        if not ax:
+                            self.warnings.append((ast.file, 'persistable:' + mname.lower(),
+                                                  f"'{mname}' cannot support persistence in this type of project.  "
+                                                  f"The Persistable property has been removed."))
+                        elif va.get('vb_creatable') == 'true':
+                            ci.persistable = True
                 if not getattr(ast, 'is_form', False) and va.get('vb_predeclaredid') == 'true':
                     ci.predeclared = True
                 if getattr(ast, 'is_form', False):
@@ -1957,7 +1972,11 @@ class Compiler:
                     dll = getattr(it, 'lib', None) is not None
                     if dll and mk in self.classes and it.scope != 'private':
                         self.err("Declare statements are not allowed as Public members of class modules", it)
+                    vararg = None
                     for p in it.params:
+                        if dll and getattr(p, 'vararg', None):
+                            vararg = p.vararg            # ByVal / ByRef ParamArray Args() As Any: C's "..." (issue #11)
+                            continue
                         pt = self.type_of_decl(mk, p.name, p.suffix, p.type, p, allow_any=dll)
                         dv = None
                         if p.default is not None:
@@ -2019,6 +2038,9 @@ class Compiler:
                         sym.cls = None
                         sym.cname = f"DD_{cident(mname)}_{cident(it.name)}"
                         cconv = 1 if getattr(it, 'cdecl', False) else 0
+                        sym.vararg = vararg
+                        if vararg:                      # (dll.c: 2 variadic, 4 its arguments as a va_list, the
+                            cconv |= 2 | (4 if vararg == 'byref' else 0) | (len(params) << 8)   # fixed ones << 8)
                         fn, state = '0', 0
                         lb = os.path.basename((it.lib or '').replace('\\', '/')).lower()
                         if lb.endswith('.dll'):
@@ -2071,6 +2093,13 @@ class Compiler:
                                 cls.init = sym
                             if low == term_name and it.pkind == 'sub' and not params:
                                 cls.term = sym
+                            if pfx == 'class' and it.pkind == 'sub':     # a Persistable class's events (Phase 24)
+                                if low == 'class_initproperties' and not params:
+                                    cls.initprops = sym
+                                elif low == 'class_readproperties' and len(params) == 1:
+                                    cls.readprops = sym
+                                elif low == 'class_writeproperties' and len(params) == 1:
+                                    cls.writeprops = sym
             if mk in self.classes:
                 for it in ast.items:
                     if it.kind == 'event':
@@ -2743,13 +2772,18 @@ class Compiler:
                     val = 'n' + str(x)
                 out.extend([f'"{c_utf8(k)}"', f'"{c_utf8(val)}"'])
 
+        uc = ctl is not ci.form_root and ctl.cls.lower() in getattr(self, 'uctl_names', ())
+        std = ('{0BE35203-8F91-11CE-9DE3-00AA004BB851}', '{0BE35204-8F91-11CE-9DE3-00AA004BB851}')
+
         def walk(items, prefix):
             for it in items:
                 if isinstance(it, PropertyBlock):
-                    if ax and it.guid:              # an object of the control (StdFont ...): its CLSID, then its properties
-                        g = it.guid.strip()
-                        g = g if g.startswith('{') else '{' + g + '}'
-                        out.extend([f'"{c_utf8(prefix + it.name)}"', f'"c{g.upper()}"'])
+                    g = (it.guid or '').strip()
+                    g = (g if g.startswith('{') else '{' + g + '}').upper() if g else ''
+                    if g and (ax or (uc and g not in std)):
+                        # an object of the control (StdFont ...; of a user control: a Persistable class, Phase 24):
+                        # its CLSID, then its properties
+                        out.extend([f'"{c_utf8(prefix + it.name)}"', f'"c{g}"'])
                     walk(it.items, prefix + it.name + '.')
                 elif (ax or ole) and isinstance(it, Property) and isinstance(it.value, FrxRef) and \
                         (it.name.lower() == 'oleobjectblob' or value(it) is None):
@@ -2939,6 +2973,13 @@ class Compiler:
                 own += self.own_vtable(icm, k, th, out, tag=f"impl_{cident(ik)}", impl=ci)
         if ci.com_impls or own:                  # Implements Lib.IFace: the vtables COM calls
             form += f', {self.com_vtables(ci, k, th, out, own)}'
+        if ci.persistable:                       # Phase 24: its CLSID and events for PropertyBag
+            if not (ci.com_impls or own):
+                form += ', 0'
+            cb = ', '.join(f'0x{x:02x}' for x in self.persist_clsid(ci, cm))
+            ev = [th.proc(m) if m is not None else '0' for m in (ci.initprops, ci.readprops, ci.writeprops)]
+            out.append(f"static const vb_persist PS_{k} = {{ {{ {cb} }}, {ev[0]}, {ev[1]}, {ev[2]} }};")
+            form += f', &PS_{k}'
         init = (f'{{ "{c_utf8(ci.name)}", sizeof(C_{k}), CI_{k}, '
                 f'{"CT_" + k if ci.term else "0"}, CC_{k}, MB_{k}, {len(members)}, {dm}, 0, 0, {ifl}{form} }}')
         slots = self.vt6_slots(ci)
@@ -2960,10 +3001,37 @@ class Compiler:
             out.append("#endif")
         else:
             out.append(f'static const vb_class CLS_{k} = {init};')
+        if ci.persistable and ci.exposed:        # (a Private one is written, but not made by ReadProperty: 713 as VB6)
+            out.append(f"__attribute__((constructor)) static void PSR_{k}(void) {{ vb_persist_register(&CLS_{k}); }}")
         if not ci.progid:                       # a private class (a Standard EXE's, Instancing Private, a form): its
             # objects cannot leave the program - RegisterActiveObject gives 0x800A0062 as VB6 (oracle DEV-22/apis)
             out.append(f"__attribute__((constructor)) static void PV_{k}(void) {{ vb_class_private(&CLS_{k}); }}")
         out.append('')
+
+    def persist_clsid(self, ci, cm=None):
+        """the 16 bytes of the CLSID of a Persistable class in PropertyBag.Contents: the COM server's, the compatible
+        component's (CompatibleEXE32 of the .vbp: a VB6 component or its type library - the same bytes as VB6), else
+        one of its own that stays the same from build to build (VB6 makes a new one each time)"""
+        import uuid
+        g = getattr(cm, 'clsid', None) if cm is not None else None
+        if not g and ci.exposed and not getattr(ci, 'comp', None):
+            if not hasattr(self, '_persist_compat'):
+                self._persist_compat = {}
+                pr = getattr(self, 'vbp_project', None)
+                if pr is not None:
+                    try:
+                        from .comsrv import compat_guids
+                        self._persist_compat = compat_guids(pr)[2] or {}
+                    except Exception:           # noqa: BLE001 - no compatible component: its own
+                        self._persist_compat = {}
+            g = self._persist_compat.get(ci.name.lower())
+        if g:
+            try:
+                return uuid.UUID(g.strip('{}')).bytes_le
+            except ValueError:
+                pass
+        owner = ci.progid.split('.')[0] if ci.progid else self.project_name
+        return uuid.uuid5(uuid.NAMESPACE_URL, f"linbasic:persistable:{owner}.{ci.name}".lower()).bytes_le
 
     def vt6_slots(self, ci):
         """win32 (Phase 20.17): the slots of the vtable of VB6 of a form / user control, in VB6's order - its public
@@ -3268,6 +3336,13 @@ class Compiler:
                 pre.append(f'    vbf_mdi_register(&G_FORM_{cident(key)}, &CLS_{cident(key)});')
             if ci.is_uctl:
                 pre.append(f'    vbf_uctl_register("{c_utf8(self.project_name.lower())}.{c_utf8(key)}", &CLS_{cident(key)});')
+        if getattr(self, 'ptype', 'exe') in ('oleexe', 'oledll', 'control'):
+            # an ActiveX project run as a program: CreateObject("Proj.Class") of its own classes (VB6, DEV-24/ps1)
+            own = [f'{{ "{c_utf8(key)}", &CLS_{cident(key)}, {"VBC_CREATABLE" if ci.creatable else "0"} }}'
+                   for key, ci in self.classes.items() if ci.exposed and not ci.is_form]
+            if own:
+                pre.append(f"    static const vb_progclass VB_OWN[] = {{ {', '.join(own)} }};")
+                pre.append(f'    vb_register_component("{c_utf8(self.project_name)}", VB_OWN, {len(own)}, 0);')
         if forms and (any(ci.is_uctl for ci in self.classes.values()) or
                       any(getattr(k, 'is_uctl', False) for c in self.components for k in (c.classes or {}).values())):
             pre.append('    vbf_uc_design();')     # the IDE's designer: a user control drawn, then the end (ucdesign.inc)
@@ -3689,8 +3764,8 @@ class ProcGen:
         if is_obj(f):
             if to == 'Variant':
                 return f"vb_v_obj({c})"
-            if f != 'Object' and f[2:] in self.c.classes and not self.c.classes[f[2:]].defmember:
-                self.err("type mismatch (an object has no value here)", node)
+            # (a class of the project without a default member: VB6 compiles it, and it is error 438 when it runs -
+            # s = n, l = n + 1, If n = 1: oracle DEV-24/ve, vc1-3)
             return self.conv(E(f"vb_late_o({c}, \"\", VBM_GET, 0, 0)", 'Variant'), to, node)
         if to == 'Variant':
             return {'Integer': f"vb_v_i({c})", 'Long': f"vb_v_l({c})", 'Single': f"vb_v_f({c})",
@@ -4421,6 +4496,11 @@ class ProcGen:
             if s is not None and s.kind == 'proc':
                 if s.pkind == 'sub':
                     self.err(f"expected function or variable: {s.name} is a Sub", e)
+                if e.args and not s.params and not getattr(s, 'dll', False) and (
+                        is_obj(s.rt or '') or s.rt in ('Object', 'Variant')):
+                    # Coll(1) with Function Coll() As Collection: the default member of what it gives (VB6:
+                    # oracle DEV-24/ve)
+                    return self.default_member(self.call_proc(s, [], e), e.args, e)
                 return self.call_proc(s, e.args, e)
             if s is not None and s.kind == 'prop':
                 if e.args and s.get is not None and not s.get.params and (
@@ -5692,6 +5772,46 @@ class ProcGen:
         self.post.append(f"vb_afree(&{r});")
         return E(None, s.rt, arr=f"&{r}")
 
+    def vararg_arg(self, s, a, node):
+        """an argument of the "..." of a variadic C procedure (issue #11): as its own type, with C's default argument
+        promotions - an integer as an int (8 bytes for LongLong / Currency), a Single or Double as a double, a String
+        as the address of its ANSI copy (of the String itself, Unicode, when the procedure's name ends in W), a
+        Variant as what it holds"""
+        if a is None:
+            self.err(f"an argument of {s.name} is missing", node)
+        if a.kind == 'named':
+            self.err("named arguments are not supported with Declare procedures yet", node)
+        x = self.expr(a.e if a.kind == 'paren' else a)
+        t = x.t
+        wide = str(getattr(s, 'dll_entry', '') or '').endswith('W')
+        if t == 'String':
+            if wide:
+                sx = f"*{x.ptr}" if x.ptr is not None and not x.prop and not x.fix else self.conv(x, 'String', a)
+                return f"{{ VBD_INT, (vb_i64)vb_strptr({sx}), 0, 0, 0 }}"
+            if x.ptr is not None and not x.prop and not x.fix:
+                ptr = x.ptr
+            else:
+                tmp = self.tmp('String')
+                self.pre.append(f"vb_sset(&{tmp}, {self.conv(x, 'String', a)});")
+                self.post.append(f"vb_sfree(&{tmp});")
+                ptr = f"&{tmp}"
+            return f"{{ VBD_STR, 0, 0, 0, {ptr} }}"
+        if t in ('Double', 'Date', 'Single'):
+            return f"{{ VBD_DBL, 0, (double)({self.conv(x, t, a)}), 0, 0 }}"
+        if t in ('Currency', 'LongLong'):
+            return f"{{ VBD_CUR, (vb_i64)({self.conv(x, t, a)}), 0, 0, 0 }}"
+        if t in ('Byte', 'Integer', 'Long', 'Boolean'):
+            return f"{{ VBD_INT, (vb_i64)({self.conv(x, 'Long', a)}), 0, 0, 0 }}"
+        if t == 'LongPtr':
+            return f"{{ VBD_INT, (vb_i64)({self.conv(x, t, a)}), 0, 0, 0 }}"
+        if t == 'Variant':
+            tmp = self.tmp('String')
+            self.post.append(f"vb_sfree(&{tmp});")
+            return f"vb_dllarg_var({self.conv(x, 'Variant', a)}, &{tmp}, {1 if wide else 0})"
+        what = 'a user-defined type' if is_udt(t) else 'an array' if is_arr(t) else 'an object' if (
+            is_obj(t) or t == 'Object') else t
+        self.err(f"an argument of a variadic procedure is a number or a String, not {what}", node)
+
     def call_dll(self, s, args, node, this=None, extra=None, raw=False, first=None):
         """call of a Declare procedure: vb_dllcall with one vb_dllarg per argument (this: the interface pointer a
         method of a vtable gets first, com_vtcall)"""
@@ -5733,7 +5853,8 @@ class ProcGen:
             return self.safearray_vector(s, args, node)
         if any(a is not None and a.kind == 'named' for a in args):
             self.err("named arguments are not supported with Declare procedures yet", node)
-        if len(args) > len(s.params):
+        vararg = getattr(s, 'vararg', None)
+        if len(args) > len(s.params) and not vararg:
             self.err(f"wrong number of arguments: {s.name}", node)
         if any(getattr(p, 'byval_udt', False) for p in s.params):
             self.err("User-defined type may not be passed ByVal", node)
@@ -5878,6 +5999,9 @@ class ProcGen:
                 self.post.append(f"if (!vb_errpend) {self.store_code(x, E(tmp, t), a)}")
             self.free_after(tmp, t, self.post)
             out.append(arg(f"&{tmp}"))
+        if vararg:
+            for a in args[len(s.params):]:
+                out.append(self.vararg_arg(s, a, node))
         if this is not None:
             out.insert(0, f"{{ VBD_INT, (vb_i64)({this}), 0, 0, 0 }}")
         if first is not None:
@@ -6283,8 +6407,8 @@ class ProcGen:
                 self.emit(f"(void)({r.code});" if r.t != 'void' else r.code + ';')
                 return
             if sy is None and tg.kind == 'name' and nm.name.lower() == 'printer' and st.set:
-                # Set Printer = Printers(i): the program's printer stays the one it prints to
-                self.emit(f"(void)({self.conv(self.expr(st.value), 'Object', st)});")
+                # Set Printer = Printers(i): the Printer prints on that printer (runtime printer.inc)
+                self.emit(f"vbf_set_printer({self.conv(self.expr(st.value), 'Object', st)});")
                 return
             if sy is None and tg.kind == 'name' and nm.name.lower() == 'err' and not st.set:   # Err = 0: Err.Number
                 B.lookup_member_set('err', 'number')(self, st, self.expr(st.value))
@@ -6471,6 +6595,20 @@ class ProcGen:
             self.emit(f'(void)vb_late_o({target.code}, "", VBM_LET, 1, (vbvar[]){{ {self.conv(value, "Variant", st)} }});')
             return
         if target.t == 'Variant':               # v = Label1 (Let): the value of the default property, not the object
+            if value.ptr is None and (is_obj(value.t) or (value.t == 'Variant' and value.const is None)) and \
+                    not getattr(value, 'prop', False) and value.code and '(' in value.code:
+                # the object a call gave (v = GetObj(), v = col(1)): VB6 puts it in v, then takes its default value
+                # - when that fails (438, 91, an error of the default property) v is Empty; an error of the call
+                # itself leaves v as it was (oracle DEV-24/ve). An object variable: v keeps what it had.
+                if is_obj(value.t):
+                    o, get = self.conv(value, "Object", st), 'vb_late_o(lb_lo, "", VBM_GET, 0, 0)'
+                    ot = 'vbobj'
+                else:
+                    o, get, ot = value.code, 'vb_v_letval(lb_lo)', 'vbvar'
+                self.emit(f"{{ {ot} lb_lo = {o}; if (!vb_errpend) {{ vbvar lb_sv = {get}; "
+                          f"if (!vb_errpend) {self.store_code(target, E('lb_sv', 'Variant'), st)} "
+                          f"else {self.store_code(target, E('vb_v_empty()', 'Variant'), st)} }} }}")
+                return
             if is_obj(value.t):
                 value = E(f'vb_late_o({self.conv(value, "Object", st)}, "", VBM_GET, 0, 0)', 'Variant')
             elif value.t == 'Variant' and value.const is None:
@@ -6537,6 +6675,9 @@ class ProcGen:
                     self.emit(f"(void)({r.code});")
                     return
                 if tgt.name.lower() == 'propertychanged' and self.cls and len(st.args or []) == 1:
+                    ci0 = self.c.classes.get(self.cls)
+                    if ci0 is not None and not ci0.is_form and not (ci0.persistable or ci0.databinding):
+                        self.err("Sub or Function not defined", tgt)   # (VB6: a class neither Persistable nor bound)
                     # a class bound by a BindingCollection: the binding learns that the property changed
                     a = self.conv(self.expr(st.args[0] if st.args[0].kind != 'named' else st.args[0].e), 'String', st)
                     self.emit(f"vb_prop_changed(vb_self, {a});")

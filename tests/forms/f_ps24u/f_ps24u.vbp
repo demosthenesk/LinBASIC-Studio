@@ -1,0 +1,13 @@
+Type=OleExe
+Reference=*\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\Windows\System32\stdole2.tlb#OLE Automation
+Module=ModMain; ModMain.bas
+Class=CPoint; CPoint.cls
+UserControl=UC1.ctl
+Form=Form1.frm
+Startup="Sub Main"
+Title="f_ps24u"
+ExeName32="f_ps24u.exe"
+Name="PsUc"
+StartMode=0
+CompatibleMode="2"
+CompatibleEXE32="f_ps24uc.tlb"

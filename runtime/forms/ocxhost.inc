@@ -188,6 +188,8 @@ extern "C" int vbf_pic_bytes(vbvar v, void **out, int *n)
 }
 extern "C" vbvar vbf_pic_make(const void *d, int n) { return vb_vtmp(vb_v_obj(ps_picture_parse((const unsigned char *)d, n))); }
 
+/* the IDE's designer (ucdesign.inc): an object of a Persistable class the control wrote (its CLSID and stream) */
+static void (*ocx_blob_writer)(void *ctx, const char *name, const QByteArray &blob);
 extern "C" void vbf_ocx_save(vbobj uc, vbf_ocx_writer wr, void *ctx)
 {
     uc = vb_oid(uc);
@@ -204,6 +206,11 @@ extern "C" void vbf_ocx_save(vbobj uc, vbf_ocx_writer wr, void *ctx)
             auto it = b->written.find(k);
             if (it == b->written.end()) continue;
             auto nm = b->names.find(k);
+            auto bl = b->blobs.find(k);
+            if (bl != b->blobs.end()) {         /* (Phase 24) */
+                if (ocx_blob_writer) ocx_blob_writer(ctx, nm != b->names.end() ? nm->second.c_str() : k.c_str(), bl->second);
+                continue;
+            }
             wr(ctx, nm != b->names.end() ? nm->second.c_str() : k.c_str(), it->second);
         }
     vb_orelease(bag);

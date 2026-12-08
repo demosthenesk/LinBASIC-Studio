@@ -75,6 +75,9 @@ WINE_KNOWN = {
     't_declare': "Wine: Sleep 50 between two GetTickCount can measure less than 40 ms",
     't_declare2': "Wine: lstrlenA(vbNullString) sets LastDllError 87 (Windows: unchanged, 71); on Windows 7 32-bit "
                   "and 64-bit the test passes (tools/vmtest.sh, 2026-12-02)",
+    't_vararg': "Wine's wsprintf: %hd of 70000 is 70000 (Windows 7: 4464), %s of a null pointer \"(null)\" and a %c "
+                "of 0 nothing (Windows 7: nothing, and the character 0); Windows 7 32-bit and 64-bit give expected/ "
+                "(VB-TESTS/DEV-I11)",
 }
 
 

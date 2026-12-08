@@ -75,5 +75,6 @@
  "t_stdbyval": "T_StdByVal",
  "t_safearr": "T_SafeArr",
  "t_arymove": "T_AryMove",
- "t_varptrudt": "T_VarPtrUdt"
+ "t_varptrudt": "T_VarPtrUdt",
+ "t_vararg": "T_Vararg"
 }

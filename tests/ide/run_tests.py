@@ -64,6 +64,12 @@ checked in the files the IDE writes and in the program it runs.
                and Ambient.UserMode False as VB6's designer runs them (VB6 oracle DEV-21/ucdes), the picture its Paint
                draws, a property changed in the Properties window drawn again without compiling the project again
 
+    t_persist24   Persistable classes (phase 24): the Properties window of a class as VB6's, Persistable in the .cls; the
+                  objects a user control makes in the designer written into the .frm (BeginProperty P {CLSID}), read back
+
+    t_templates25  the templates of New Project / Add Project / Add Form ... (phase 25): VB6's lists and tabs, Don't show,
+                  Options > Environment, each template added, compiled and run, the project templates
+
     t_api94    the API Viewer (phase 9.4): Add-Ins > API Viewer, the lists, Add, Declare Scope, Line Item, Remove,
                Copy, Insert into a module, Convert Text to Database, Load Last File, F5 with the inserted code
 
@@ -271,14 +277,13 @@ def t_types(d):
     assert open(os.path.join(cdir, "out.txt")).read().strip() == "42"
     assert "project1" not in json.load(open(os.environ["LBVC_REGISTRY"]))
     assert not os.path.exists(os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "linbasic-debug-project1"))
-    # Instancing a Standard EXE allows: Private only
+    # a Standard EXE: Private only, and VB6's Properties window has no Instancing there (oracle DEV-24/ide3)
     w.new_project("Exe")
     w.add_module("Class")
     c = w.project.module("Class1")
     w.select_in_tree(c)
     w.fill_properties()
-    inst = next(r for r in w.props.rows if r.name == "Instancing")
-    assert [n for n, _ in V.enum_items(inst)] == [1] and c.instancing() == 1
+    assert not any(r.name == "Instancing" for r in w.props.rows) and c.instancing() == 1
     done(w)
 
 
@@ -1317,7 +1322,8 @@ def t_appwiz92(d):
     w.S["appwiz_no_created"] = True             # no "Application Created" in the test
     npd = NewProjectDialog(w)
     items = [npd.list.item(i).text() for i in range(npd.list.count())]
-    assert items[4:] == ["VB Application Wizard", "Addin"], items    # (VB6: after ActiveX Control; Addin after it)
+    assert items[4:] == ["VB Application Wizard", "VB Wizard Manager", "Addin", "Data Project",
+                         "VB Enterprise Edition Controls"], items    # (VB6 DEV-25: the wizards, then the templates)
     dlg = AppWizard(w)
     assert dlg.windowTitle() == "Application Wizard - Introduction" and not dlg.b_finish.isEnabled()
     dlg.go(1)
@@ -7472,6 +7478,308 @@ def t_ucdesign21(d):
         os.environ.pop("LBSTUDIO_UCDESIGN_WAIT", None)
 
 
+def t_persist24(d):
+    """Phase 24: Persistable classes in the IDE. The Properties window of a class as VB6's (oracle DEV-24 ide2, ide3):
+    (Name), DataBindingBehavior, DataSourceBehavior, Instancing, MTSTransactionMode, Persistable; Persistable = 1 in the
+    header of the .cls; PublicNotCreatable: 0; Private: no MTSTransactionMode / Persistable; a Standard EXE's class: no
+    Instancing. A user control that makes an object of a Persistable class in the designer: the designer writes it into
+    the .frm as BeginProperty P {CLSID} (VB6's designer, oracle DEV-24/uc1), and the program reads it back."""
+    from lbstudio import ucdesign
+    w = MainWindow()
+    w.show()
+    w.new_project("OleDll")
+    m = w.project.modules[0]
+    w.select_in_tree(m)
+    w.fill_properties()
+    names = [r.name for r in w.props.rows]
+    assert names == ["(Name)", "DataBindingBehavior", "DataSourceBehavior", "Instancing", "MTSTransactionMode",
+                     "Persistable"], names
+    per = next(r for r in w.props.rows if r.name == "Persistable")
+    assert [n for n, _ in V.enum_items(per)] == [0, 1] and w.props.value(per) == 0
+    w.props.commit(per, 1)
+    assert m.class_prop("Persistable") == 1
+    saves(os.path.join(d, "Class1.cls"), os.path.join(d, "PsLib.vbp"))
+    assert w.save_project_as()
+    cls = open(os.path.join(d, "Class1.cls"), encoding="cp1252").read()
+    assert "  Persistable = 1  'Persistable" in cls, cls
+    inst = next(r for r in w.props.rows if r.name == "Instancing")
+    w.props.commit(inst, 2)                     # PublicNotCreatable: never Persistable
+    assert m.class_prop("Persistable") == 0
+    w.props.commit(next(r for r in w.props.rows if r.name == "Instancing"), 1)   # Private: no such rows
+    assert [r.name for r in w.props.rows] == ["(Name)", "DataBindingBehavior", "DataSourceBehavior", "Instancing"], \
+        [r.name for r in w.props.rows]
+    w.project.dirty = m.dirty = False          # (no "Save changes?")
+    w.new_project("Exe")
+    w.add_module("Class")
+    w.select_in_tree(w.project.module("Class1"))
+    w.fill_properties()
+    assert [r.name for r in w.props.rows] == ["(Name)", "DataBindingBehavior", "DataSourceBehavior"], \
+        [r.name for r in w.props.rows]
+    done(w)
+    # the designer saves the objects a user control makes (ActiveX EXE PsIde: UC1 with P As CPoint)
+    src = os.path.join(HERE, "ps24ide")
+    for n in os.listdir(src):
+        shutil.copy(os.path.join(src, n), d)
+    os.environ["LBSTUDIO_UCDESIGN"] = "1"
+    try:
+        w = MainWindow()
+        w.show()
+        assert w.open_project(os.path.join(d, "PsIde.vbp"))
+        f = w.open_designer(w.project.module("Form1"))
+        ctl = next(c for c in f.items if c.name == "UC11")
+        from lbvc.project.source import PropertyBlock
+        t0 = time.time()
+        while time.time() - t0 < 180:
+            app.processEvents()
+            time.sleep(0.03)
+            if any(isinstance(it, PropertyBlock) for it in ctl.items) and not ucdesign._PENDING:
+                break
+        blk = next((it for it in ctl.items if isinstance(it, PropertyBlock)), None)
+        assert blk is not None and blk.name == "P" and blk.guid.startswith("{"), ctl.items
+        assert w.project.module("Form1").dirty
+        assert w.save_project()
+        frm = open(os.path.join(d, "Form1.frm"), encoding="cp1252").read().replace("\r\n", "\n")
+        import re
+        assert re.search(r"\n      BeginProperty P \{[0-9A-F-]{36}\} \n         X               =   5\n"
+                         r"         Name            =   \"pp\"\n         BeginProperty Child \{[0-9A-F-]{36}\} \n"
+                         r"            X               =   6\n         EndProperty\n      EndProperty\n", frm), frm
+        done(w)
+    finally:
+        os.environ.pop("LBSTUDIO_UCDESIGN", None)
+    # the program reads the object of the .frm (lbvc)
+    import subprocess
+    from lbvc.driver import compile_project, build_exe, find_runtime
+    csrc, _ = compile_project([os.path.join(d, "PsIde.vbp")])
+    exe = build_exe(csrc, os.path.join(d, "psprog"), find_runtime()) or os.path.join(d, "psprog")
+    subprocess.run([exe], cwd=d, timeout=120, env=dict(os.environ, QT_QPA_PLATFORM="offscreen", VBRT_NO_ERRBOX="1"))
+    out = open(os.path.join(d, "out.txt")).read().split()
+    assert out == ["5", "pp", "6"], out
+
+
+def t_templates25(d):
+    """Phase 25: the templates of New Project / Add Project / Add Form ... as VB6's dialogs (oracle DEV-25): the lists
+    (what VB6 makes, the wizards, the templates), New / Existing / Recent, "Don't show this dialog in the future" and
+    Options > Environment (When Visual Basic starts, Show Templates For); each template added, compiled and run; the
+    project templates (Data Project, VB Enterprise Edition Controls, Addin)"""
+    import subprocess
+    from PyQt6.QtCore import QTimer as _QT
+    from lbstudio.dialogs import NewProjectDialog, OptionsDialog
+    from lbstudio import templdlg as TD
+    from lbvc.driver import compile_project, build_exe, find_runtime
+    w = MainWindow()
+    w.show()
+    texts = lambda lw: [lw.item(i).text() for i in range(lw.count())]
+    npd = NewProjectDialog(w)
+    assert texts(npd.list) == ["Standard EXE", "ActiveX EXE", "ActiveX DLL", "ActiveX Control", "VB Application Wizard",
+                               "VB Wizard Manager", "Addin", "Data Project", "VB Enterprise Edition Controls"], \
+        texts(npd.list)
+    pd = TD.ProjectDialog(w, "New Project", start=True)
+    assert [pd.tabs.tabText(i) for i in range(3)] == ["New", "Existing", "Recent"] and not pd.dont_show.isHidden()
+    assert texts(pd.list) == texts(npd.list)
+    ap = TD.ProjectDialog(w, "Add Project", start=False)
+    assert ap.windowTitle() == "Add Project" and ap.dont_show.isHidden()
+    want = {"Form": ("Add Form", ["Form", "VB Data Form Wizard", "About Dialog", "Dialog", "Log in Dialog",
+                                  "ODBC Log In", "Options Dialog", "Splash Screen", "Tip of the Day", "Web Browser"]),
+            "MDIForm": ("Add MDI Form", ["MDI Form"]), "Module": ("Add Module", ["Module"]),
+            "Class": ("Add Class Module", ["Class Module", "VB Class Builder", "Complex Data Consumer", "Data Source"]),
+            "UserControl": ("Add User Control", ["User Control", "VB ActiveX Control Interface Wizard",
+                                                 "Colorful Control", "Control Events"]),
+            "PropertyPage": ("Add PropertyPage", ["Property Page", "VB Property Page Wizard"])}
+    for kind, (title, items) in want.items():
+        dlg = TD.AddItemDialog(w, kind, d)
+        assert dlg.windowTitle() == title and texts(dlg.items) == items, (kind, dlg.windowTitle(), texts(dlg.items))
+        assert [dlg.tabs.tabText(i) for i in range(2)] == ["New", "Existing"]
+    # Add Form > About Dialog twice: frmAbout, frmAbout1 (VB6 p25-about); Web Browser brings its control's library
+    p = w.project
+    for name in ("frmAbout", "frmAbout1"):
+        def pick(name=name):
+            dlg = w._last_add_item
+            dlg.items.setCurrentRow(2)
+            dlg.b_open.click()
+        _QT.singleShot(0, pick)
+        m = w.add_item("Form")
+        assert m is not None and m.name == name and m.rel == name + ".frm", (m and m.name)
+    tpl = dict((t, c[1]) for t, c in TD.entries(w, "Form"))
+    # a public class or user control of a template in a Standard EXE: private, with VB6's message (p25-c4, p25-c7)
+    said = []
+    ow = QMessageBox.warning
+    QMessageBox.warning = lambda *a, **k: said.append(a[2])
+    try:
+        for kind, text, name in (("Class", "Data Source", "clsDataSource"), ("UserControl", "Colorful Control",
+                                                                            "ctlColorful")):
+            path = dict((t, c[1]) for t, c in TD.entries(w, kind))[text]
+            assert "VB_Exposed = True" in open(path, encoding="cp1252").read(), path
+            m = w.add_template_file(path, kind)
+            assert m.name == name and m.instancing() == 1, (m.name, m.instancing())
+        assert said == ["'clsDataSource' can not be public in this type of project.  The item has been changed to "
+                        "private.", "'ctlColorful' can not be public in this type of project.  The item has been "
+                        "changed to private."], said
+        w.project.remove_module(w.project.module("clsDataSource"))
+        w.project.remove_module(w.project.module("ctlColorful"))
+        w.fill_tree()
+    finally:
+        QMessageBox.warning = ow
+    m = w.add_template_file(tpl["Web Browser"], "Form")
+    assert m.name == "frmBrowser" and any(v and "EAB22AC0" in v for k, v in p.vbp.entries if k.strip() == "Object")
+    # Don't show this dialog in the future: Open takes the dialog away (Show Templates For: Modules off), Cancel not
+    def dont(open_=True):
+        dlg = w._last_add_item
+        dlg.dont_show.setChecked(True)
+        (dlg.b_open if open_ else dlg.b_cancel).click()
+    _QT.singleShot(0, lambda: dont(False))
+    assert w.add_item("Module") is None and not w.S["add_module_nodialog"]
+    _QT.singleShot(0, dont)
+    m = w.add_item("Module")
+    assert m is not None and m.name == "Module1" and w.S["add_module_nodialog"], (m and m.name, w.S["add_module_nodialog"])
+    m = w.add_item("Module")                    # no dialog now
+    assert m is not None and m.name == "Module2"
+    od = OptionsDialog(w)
+    assert not od.show_tpl["Module"].isChecked() and od.show_tpl["Form"].isChecked() and od.start_prompt.isChecked()
+    od.show_tpl["Module"].setChecked(True)
+    od.start_default.setChecked(True)
+    od._ok()
+    assert not w.S["add_module_nodialog"] and w.S["startup_default_project"]
+    w.S["startup_default_project"] = False
+    # the add-ins (25e): the events of a template as VB6 gives them; a new component of its kind as before - a form:
+    # ItemAdded, ItemSelected; a code module: ItemSelected, ItemAdded (VB6 evlog, "gui add module" / "gui add form")
+    from lbstudio import addinhost as AH
+
+    class FakeHost:
+        main, snap, syncing, hide_projects, quiet_active = w, None, False, False, False
+
+        def running(self):
+            return True
+    log = []
+    ofire, osrc = AH.fire, AH._sources
+    AH.fire = lambda h, typename, name, project, *args, root=None: log.append((name, getattr(args[0][1], 'name', args[0][1]))) or []
+    AH._sources = lambda *a, **k: []
+    w.addin_hosts = {"fake": FakeHost()}
+    try:
+        AH.sync_all(w)
+        del log[:]
+        tc = dict((t, c[1]) for t, c in TD.entries(w, "Class"))
+        for path, kind in ((tpl["Splash Screen"], "Form"), (tc["Data Source"], "Class")):
+            w.add_template_file(path, kind)
+        w.add_module("Form")
+        w.add_module("Class")
+        # a template with its .frx (as VB6's are): AfterCloseFile of the .frx between ItemAdded and ItemSelected
+        os.makedirs(os.path.join(d, "tplx"))
+        shutil.copy(tpl["Dialog"], os.path.join(d, "tplx", "Mine.frm"))
+        open(os.path.join(d, "tplx", "Mine.frx"), "wb").close()
+        w.add_template_file(os.path.join(d, "tplx", "Mine.frm"), "Form")
+        assert log[-4:] == [("ItemAdded", "Dialog"), ("AfterCloseFile", "Project1"), ("ItemSelected", "Dialog"),
+                            ("AfterAddFile", "Project1")], log[-4:]
+        del log[-4:]
+        # Add Project > a project template: ItemRenamed "" first, as for a project of a file (VB6: PE renamed)
+        n0 = len(log)
+        dp = dict((t, c[1]) for t, c in TD.entries(w, "Project"))["Data Project"]
+        w.add_project(project=w.project.from_template(dp))
+        AH.sync_all(w)
+        assert log[n0:n0 + 5] == [("ItemRenamed", "DataProject"), ("ItemAdded", "frmDataEnv"),
+                                  ("ItemAdded", "DataEnvironment1"), ("ItemAdded", "DataReport1"),
+                                  ("ItemAdded", "DataProject")], log[n0:]
+        del log[n0:]
+        p1 = w.group.projects[0]                # (back to the one project: no group for the rest)
+        for q in w.group.projects:
+            q.dirty = False
+            for m in q.modules:
+                m.dirty = False
+        w.group, w.project = None, p1
+        w.fill_tree()
+        AH.sync_all(w)
+        del log[n0:]
+        # (VB6 DEV-25 evlog-templates: a class template is first a new Class1 renamed; AfterAddFile of the template
+        # after ItemSelected; a .frx of the template - VB6's, not ours - AfterCloseFile between)
+        assert log == [("ItemAdded", "frmSplash"), ("ItemSelected", "frmSplash"), ("AfterAddFile", "Project1"),
+                       ("ItemRenamed", "clsDataSource"), ("ItemAdded", "clsDataSource"),
+                       ("ItemSelected", "clsDataSource"), ("AfterAddFile", "Project1"),
+                       ("ItemAdded", "Form2"), ("ItemSelected", "Form2"),
+                       ("ItemSelected", "Class1"), ("ItemAdded", "Class1")], log
+    finally:
+        AH.fire, AH._sources = ofire, osrc
+        w.addin_hosts = {}
+    # When a program starts: Prompt To Save Changes (Cancel: no run), Save Changes (not saved: no run)
+    assert od.run_save[2].isChecked() and w.S["run_save"] == 2
+    asked = []
+    w.project.dirty = True
+    w.confirm_discard = lambda: asked.append("prompt") and False
+    w.save_project = lambda *a, **k: asked.append("save") and False
+    for mode in (1, 0):
+        w.S["run_save"] = mode
+        w.run_start()
+        assert w.runner.state == "design" and "compiling" not in w.output.toPlainText(), mode
+    assert asked == ["prompt", "save"], asked
+    w.S["run_save"] = 2
+    done(w)
+    # every form, class and user control template in one project: compiled, its forms loaded and unloaded
+    w = MainWindow()
+    w.show()
+    p = w.project
+    forms = []
+    for kind in ("Form", "Class", "UserControl"):
+        for text, (what, path) in TD.entries(w, kind):
+            if what == "template":
+                m = w.add_template_file(path, kind)
+                assert m is not None, path
+                if kind == "Form":
+                    forms.append(m.name)
+    mm = w.project.add_module("Module", "modMain")
+    code(w, mm, "\n".join(["Sub Main()"] + [f"    Load {n}" for n in forms] + [f"    Unload {n}" for n in forms] +
+                           ['    Open App.Path & "/out.txt" For Output As #1', '    Print #1, "ok"', "    Close #1",
+                            "End Sub"]) + "\n")
+    p.vbp.set("Startup", "Sub Main", quote=True)
+    pdir = os.path.join(d, "all")
+    os.makedirs(pdir)
+    saves(*[os.path.join(pdir, m.rel) for m in p.modules], os.path.join(pdir, "All.vbp"))
+    assert w.save_project_as()
+    csrc, _ = compile_project([os.path.join(pdir, "All.vbp")])
+    exe = build_exe(csrc, os.path.join(pdir, "prog"), find_runtime()) or os.path.join(pdir, "prog")
+    subprocess.run([exe], cwd=pdir, timeout=120, env=dict(os.environ, QT_QPA_PLATFORM="offscreen", VBRT_NO_ERRBOX="1"))
+    assert open(os.path.join(pdir, "out.txt")).read().strip() == "ok"
+    done(w)
+    # the project templates: a new project of each, not saved; saved and compiled
+    w = MainWindow()
+    w.show()
+    prj = dict((t, c) for t, c in TD.entries(w, "Project"))
+    for name, mods, compile_it in (("Data Project", ["frmDataEnv", "DataEnvironment1", "DataReport1"], True),
+                                   ("VB Enterprise Edition Controls", ["Form1"], True),
+                                   ("Addin", ["frmAddIn", "Connect"], False)):
+        w.project.dirty = False
+        for m in w.project.modules:
+            m.dirty = False
+        q = w.project_choice(prj[name])
+        assert q is w.project and q.path is None and [m.name for m in q.modules] == mods, (name, q.modules)
+        if name == "Addin":
+            assert q.is_addin and q.name == "MyAddIn"
+        if compile_it:
+            pdir = os.path.join(d, name.replace(" ", "_"))
+            os.makedirs(pdir)
+            saves(*[os.path.join(pdir, m.rel) for m in q.modules], os.path.join(pdir, "P.vbp"))
+            assert w.save_project_as()
+            compile_project([os.path.join(pdir, "P.vbp")])
+    # Add Project > Data Project twice: DataProject, DataProject2 in the group
+    w.project.dirty = False
+    for _ in range(2):
+        w.add_project(project=w.project.from_template(prj["Data Project"][1]))
+    names = [q.name for q in w.group.projects]
+    assert names == ["MyAddIn", "DataProject", "DataProject2"], names
+    # the start: New Project with New / Existing / Recent; Data Project
+    for q in w.group.projects:
+        q.dirty = False
+        for m in q.modules:
+            m.dirty = False
+    w.group.dirty = False
+
+    def start():
+        dlg = w._last_startup
+        dlg.list.setCurrentRow(7)
+        dlg.b_open.click()
+    _QT.singleShot(0, start)
+    q = w.startup_dialog()
+    assert q is not None and q.name == "DataProject" and w.group is None
+    done(w)
+
+
 def t_aitool22(d):
     """the VB 6 Add-In Toolbar (phase 22.1, VB6 oracle DEV-22/addins): loaded in the Add-In Manager, the toolbar "Add-In
     Toolbar" (View > Toolbars, the menu of the right button) with Add/Remove Toolbar Items; the add-ins chosen there get a
@@ -7846,7 +8154,8 @@ def t_wizmgr22(d):
 
 TESTS = {"t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
-         "t_ucdesign21": t_ucdesign21}
+         "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
+         "t_templates25": t_templates25}
 
 
 def main():

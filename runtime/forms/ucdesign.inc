@@ -103,6 +103,26 @@ static void ucd_saved(void *ctx, const char *name, vbvar v)
     vb_err_clear_pending();                     /* (a value it could not give as a number) */
 }
 
+/* an object of a Persistable class (Phase 24): "saved P c{CLSID}", then its own properties as "P.X", "P.Child" ...
+   (the IDE writes them as BeginProperty P {CLSID}, as VB6's designer does: oracle DEV-24/uc1) */
+static void ucd_blob(void *ctx, const char *name, const QByteArray &blob)
+{
+    if (blob.size() < 16) return;
+    QByteArray pre = QByteArray(name).replace('\t', ' ');
+    printf("saved\t%s\tc%s\n", pre.constData(), ps_guid_text((const unsigned char *)blob.constData()).toUtf8().constData());
+    PropBag tmp;
+    tmp.inner = true;
+    if (blob.size() > 16) ps_read(&tmp, (const unsigned char *)blob.constData() + 16, blob.size() - 16);
+    for (const std::string &k : tmp.order) {
+        auto nm = ps_case.find(k);              /* (the stream has the names in lower case) */
+        QByteArray sub = pre + "." + QByteArray((nm != ps_case.end() ? nm->second : k).c_str());
+        auto bl = tmp.blobs.find(k);
+        if (bl != tmp.blobs.end()) { ucd_blob(ctx, sub.constData(), bl->second); continue; }
+        auto it = tmp.written.find(k);
+        if (it != tmp.written.end()) ucd_saved(ctx, sub.constData(), it->second);
+    }
+}
+
 extern "C" void vbf_uc_design(void)
 {
     const char *req = getenv("LBVC_UC_DESIGN");
@@ -160,6 +180,7 @@ extern "C" void vbf_uc_design(void)
     st->ocx_sized = false;
     ocx_size_px(uc, (int)std::lround(st->clientw / TPP), (int)std::lround(st->clienth / TPP), true);   /* Resize */
     if (vb_errpend) ucd_fail();
+    ocx_blob_writer = ucd_blob;
     vbf_ocx_save(uc, ucd_saved, nullptr);      /* WriteProperties: the designer keeps them (VB6 asks them too) */
     if (vb_errpend) ucd_fail();
     vb_release(m);

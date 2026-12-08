@@ -10,7 +10,7 @@
 extern vb_i32 vb_errpend;
 
 /* ---------------------------------------------------------------- lifetime */
-vbobj vb_onew(const vb_class *c)
+vbobj vb_onew_bare(const vb_class *c)
 {
     vbobj o = (vbobj)calloc(1, (size_t)c->size);
     if (!o) { vb_raise(7); return 0; }
@@ -18,6 +18,38 @@ vbobj vb_onew(const vb_class *c)
     vb_otmp(o);                                 /* the expression's reference */
     if (c->init) c->init(o);
     return o;
+}
+/* a Persistable class: Class_InitProperties after Class_Initialize (New, CreateObject; not ReadProperty), an error
+   there ends the program as one in an event (VB6, oracle DEV-24/ps1) */
+static void persist_init(vbobj o)
+{
+    const vb_persist *p = o ? o->cls->persist : 0;
+    if (!p || !p->initp || vb_errpend) return;
+    vb_oaddref(o);
+    p->initp(o, 0, 0);
+    if (vb_errpend) vb_unhandled();
+    vb_orelease(o);
+}
+vbobj vb_onew(const vb_class *c)
+{
+    vbobj o = vb_onew_bare(c);
+    if (o && c->persist) persist_init(o);
+    return o;
+}
+/* the Persistable classes of the program, by their CLSIDs (PropertyBag.ReadProperty makes their objects) */
+static const vb_class **pers_cls;
+static int npers;
+void vb_persist_register(const vb_class *c)
+{
+    const vb_class **n = (const vb_class **)realloc((void *)pers_cls, sizeof *pers_cls * (size_t)(npers + 1));
+    if (!n) return;
+    pers_cls = n; pers_cls[npers++] = c;
+}
+const vb_class *vb_persist_find(const unsigned char *clsid)
+{
+    for (int i = 0; i < npers; i++)
+        if (!memcmp(pers_cls[i]->persist->clsid, clsid, 16)) return pers_cls[i];
+    return 0;
 }
 
 vbobj vb_oid(vbobj o) { return o && o->main ? o->main : o; }
@@ -32,6 +64,7 @@ vbobj vb_odefault(vbobj *slot, const vb_class *cls)
         vb_otmp(o);
         vb_oset(slot, o);
         if (cls->init) cls->init(o);
+        if (cls->persist) persist_init(o);
     }
     return *slot;
 }
@@ -243,7 +276,9 @@ vbvar vb_v_letval(vbvar v)
 {
     if (v.vt != VT_DISPATCH) return v;
     if (!v.u.o) { vb_raise(91); return vb_v_empty(); }
-    return vb_late_o(v.u.o, "", VBM_GET, 0, 0);
+    vbvar r = vb_late_o(v.u.o, "", VBM_GET, 0, 0);
+    if (vb_errpend) return vb_v_empty();        /* (438: the Variant keeps no object - VB6, DEV-24/ps1) */
+    return r;
 }
 vb_bool vb_ismissing(vbvar v) { return v.vt == VT_ERROR && v.u.l == (vb_i32)0x80020004 ? -1 : 0; }
 

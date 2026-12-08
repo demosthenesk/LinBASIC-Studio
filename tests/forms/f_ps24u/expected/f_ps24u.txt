@@ -1,0 +1,11 @@
+== run
+UC ReadProperties
+  CPoint ReadProperties X=6 Name= D=0 Child=Nothing
+  CPoint ReadProperties X=5 Name=pp D=1,25 Child=CPoint
+  CPoint ReadProperties X=0 Name= D=0 Child=Nothing
+UC read P=CPoint Q=CPoint N=Nothing
+Form P X=5 Name=pp D=1,25 Child=CPoint
+Form P.Child X=6
+Form Q X=0
+P len 188
+done

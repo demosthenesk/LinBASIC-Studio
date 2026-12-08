@@ -383,17 +383,19 @@ struct Gfx {
     bool autoredraw = false, fonttransparent = true, clipcontrols = true;
     VFont *font = nullptr;
     QImage pic;                                 /* the Picture: the background that Cls restores */
-    double tpp = 15;                            /* twips per pixel of img (the Printer: 7.5 = 192 dpi) */
+    double tpp = 15;                            /* twips per pixel of img (the Printer: 1440 / its dpi) */
+    double tww = 0, twh = 0;                    /* the Printer: its page in whole twips (VB6 keeps it so: ScaleWidth
+                                                   in pixels 11906 / 2.4 for an A4 at 600 dpi, printer.inc) */
     void *uhost = nullptr;                      /* a UserControl's: the Ctl of its Extender (vbContainerPosition) */
     bool transparent = false;                   /* a UserControl with BackStyle = 0: img has alpha, what is not drawn
                                                    shows the container (wqweto's ctxNineButton paints into its hDC) */
 };
 static const Gfx *uctl_container_gfx(void *host);   /* (the Gfx of the container of a UserControl: uctl.inc) */
 
-static double units_per_twip(int mode, bool vert)
+static double units_per_twip(int mode, bool vert, double tpp = TPP)
 {
     switch (mode) {
-    case 2: return 1.0 / 20; case 3: return 1.0 / TPP; case 4: return vert ? 1.0 / 240 : 1.0 / 120;
+    case 2: return 1.0 / 20; case 3: return 1.0 / tpp; case 4: return vert ? 1.0 / 240 : 1.0 / 120;
     /* millimeters / centimeters: VB6's own 56.692857 twips per mm, not 1440 / 25.4 = 56.692913 (VB6 oracle DEV-22/twips:
        ScaleX(1, vbMillimeters, vbTwips) = 56.69286, 3945 twips = 69.58549 mm, 1000 twips = 17.63891 mm) */
     case 5: return 1.0 / 1440; case 6: return 1.0 / 56.6928571; case 7: return 1.0 / 566.928571;
@@ -404,8 +406,8 @@ static void gfx_rescale(Gfx *g)
 {
     if (g->scalemode == 0) return;
     g->sl = g->st = 0;
-    g->sw = g->pw * g->tpp * units_per_twip(g->scalemode, false);
-    g->sh = g->ph * g->tpp * units_per_twip(g->scalemode, true);
+    g->sw = (g->tww ? g->tww : g->pw * g->tpp) * units_per_twip(g->scalemode, false, g->tpp);
+    g->sh = (g->twh ? g->twh : g->ph * g->tpp) * units_per_twip(g->scalemode, true, g->tpp);
 }
 static void gfx_resize(Gfx *g, int pw, int ph)
 {
@@ -542,10 +544,29 @@ static vbvar gfx_method(Gfx *g, const std::string &n, int argc, vbvar *argv)
                     double nx = (std::floor(x / zone) + 1) * zone;
                     g->cx = g->sl + un_w(g, nx);
                 }
-                double x = px_x(g, g->cx), y = px_y(g, g->cy);
-                if (!g->fonttransparent) p.fillRect(QRectF(x, y, fm.horizontalAdvance(parts[k]), fm.height()), qcolor(g->back));
-                p.drawText(QPointF(x, y + fm.ascent()), parts[k]);
-                g->cx += un_w(g, fm.horizontalAdvance(parts[k]));
+                /* Tab(n) / Spc(n) (io.c: \x01n; \x02n;): columns of the average character width */
+                static const QRegularExpression tabspc("([\\x01\\x02])(\\d+);");
+                QString part = parts[k];
+                int at = 0;
+                while (true) {
+                    QRegularExpressionMatch m = tabspc.match(part, at);
+                    QString piece = part.mid(at, m.hasMatch() ? m.capturedStart() - at : -1);
+                    if (!piece.isEmpty()) {
+                        double x = px_x(g, g->cx), y = px_y(g, g->cy);
+                        if (!g->fonttransparent) p.fillRect(QRectF(x, y, fm.horizontalAdvance(piece), fm.height()), qcolor(g->back));
+                        p.drawText(QPointF(x, y + fm.ascent()), piece);
+                        g->cx += un_w(g, fm.horizontalAdvance(piece));
+                    }
+                    if (!m.hasMatch()) break;
+                    double col = m.captured(2).toDouble(), aw = fm.averageCharWidth();
+                    if (m.captured(1) == QString(QChar(2))) g->cx += un_w(g, col * aw);
+                    else {
+                        double target = (col - 1) * aw;
+                        if (px_x(g, g->cx) > target + 0.5) { g->cy += un_h(g, fm.height()); }
+                        g->cx = g->sl + un_w(g, target);
+                    }
+                    at = m.capturedEnd();
+                }
             }
             if (li < lines.size() - 1 || nl) {
                 if (li == lines.size() - 1 && !nl) break;
@@ -646,10 +667,10 @@ static vbvar gfx_member(Gfx *g, const std::string &n, bool set, vbvar val, int a
            vbPixels, vbContainerPosition) is 464.8819 on a form in twips, not 465 (VBCCR's GetTickPosition) */
         const Gfx *cg = (from == 9 || from == 10 || to == 9 || to == 10) ? uctl_container_gfx(g->uhost) : nullptr;
         auto twips_in = [&](const Gfx *q, int m, double x) {
-            return m == 0 ? (vert ? x * q->ph * q->tpp / q->sh : x * q->pw * q->tpp / q->sw) : m == 8 ? x * 1440 / 2540 : x / units_per_twip(m, vert);
+            return m == 0 ? (vert ? x * q->ph * q->tpp / q->sh : x * q->pw * q->tpp / q->sw) : m == 8 ? x * 1440 / 2540 : x / units_per_twip(m, vert, q->tpp);
         };
         auto twips_out = [&](const Gfx *q, int m, double t) {
-            return m == 0 ? (vert ? t * q->sh / (q->ph * q->tpp) : t * q->sw / (q->pw * q->tpp)) : m == 8 ? t * 2540 / 1440 : t * units_per_twip(m, vert);
+            return m == 0 ? (vert ? t * q->sh / (q->ph * q->tpp) : t * q->sw / (q->pw * q->tpp)) : m == 8 ? t * 2540 / 1440 : t * units_per_twip(m, vert, q->tpp);
         };
         auto twips = [&](int m, double x) {
             if (m == 9 || m == 10) return cg ? twips_in(cg, cg->scalemode, x) : x;
@@ -780,6 +801,8 @@ struct CDlg {
     double fontsize = 8.25;
     QString helpfile, helpkey;                  /* ShowHelp (help.inc) */
     vb_i32 helpcommand = 0, helpcontext = 0;
+    bool printerdefault = true;                 /* ShowPrinter (printer.inc) */
+    vb_i32 hdc = 0;
 };
 struct Ctl {
     Kind kind;
@@ -3420,6 +3443,15 @@ static void dlg_file(Ctl *c, bool save)
         d->filename = r; d->filetitle.clear();
     }
 }
+/* the printers (printer.inc, included at the end) */
+static void prn_showprinter(CDlg *d, bool *cancelled);
+static void prn_printform(FormState *st);
+static Gfx *prn_dc_gfx(vb_i32 h);
+static void prn_touch(Gfx *g);
+static bool prn_devcaps(Gfx *g, int idx, vb_i64 *r);
+static Gfx *prn_gfx();
+static void prn_print_pages(int npages, double, const std::function<void(QPainter &, int, double)> &draw, bool dialog,
+                            int range, int from, int to, const QString &title);
 static vbvar dialog_member(Ctl *c, const std::string &n, bool set, vbvar val, int *found)
 {
     CDlg *d = c->dlg;
@@ -3453,7 +3485,9 @@ static vbvar dialog_member(Ctl *c, const std::string &n, bool set, vbvar val, in
     if (n == "helpkey") { if (set) { d->helpkey = qs(vb_v2s(val)); return vb_v_empty(); } return vstr(d->helpkey); }
     if (n == "helpcommand") { if (set) { d->helpcommand = vb_v2l(val); return vb_v_empty(); } return vb_v_i((vb_i16)d->helpcommand); }
     if (n == "helpcontext") { if (set) { d->helpcontext = vb_v2l(val); return vb_v_empty(); } return vb_v_l(d->helpcontext); }
-    if (n == "maxfilesize" || n == "printerdefault" || n == "hdc")
+    if (n == "printerdefault") return flag(&d->printerdefault);
+    if (n == "hdc") { if (set) { vb_raise(383); return vb_v_empty(); } return vb_v_l(d->hdc); }
+    if (n == "maxfilesize")
         return set ? vb_v_empty() : vb_v_l(0);
     if (n == "showopen" || n == "showsave") { dlg_file(c, n == "showsave"); return vb_v_empty(); }
     if (n == "showcolor") {
@@ -3476,10 +3510,10 @@ static vbvar dialog_member(Ctl *c, const std::string &n, bool set, vbvar val, in
         if (d->flags & 0x100) d->color = d->color;                       /* cdlCFEffects: the color stays */
         return vb_v_empty();
     }
-    if (n == "showprinter") {                   /* the printer of the program is the PDF of Printer */
-        if (monkey_on) { monkey_log("CommonDialog ShowPrinter"); return vb_v_empty(); }
-        QMessageBox::information(dialog_parent(), d->title.isEmpty() ? "Print" : d->title,
-                                 "The printout is written as a PDF file (Printer object).");
+    if (n == "showprinter") {                   /* the Print dialog (printer.inc) */
+        bool cancelled = false;
+        prn_showprinter(d, &cancelled);
+        if (cancelled) dlg_cancel(c);
         return vb_v_empty();
     }
     if (n == "showhelp") { dlg_showhelp(c); return vb_v_empty(); }
@@ -5223,7 +5257,7 @@ extern "C" vbvar vbf_form_member(vbobj o, const char *name, vb_i32 kind, vb_i32 
     }
     if (n == "enabled") { if (set) { st->enabled = vb_v2bool(val) != 0; if (st->w) st->w->setEnabled(st->enabled); return vb_v_empty(); } return vb_v_bool(st->enabled ? -1 : 0); }
     if (n == "tag") { if (set) { st->tag = qs(vb_v2s(val)); return vb_v_empty(); } return vstr(st->tag); }
-    if (n == "printform") return vb_v_empty();  /* the printout of the form: no printer at hand here */
+    if (n == "printform") { prn_printform(st); return vb_v_empty(); }   /* the picture of the form on the printer */
     { vbvar dr; if (dde_member(nullptr, st, n, set, argc, argv, &dr)) return dr; }
     if (n == "helpcontextid") { if (set) { st->helpctx = vb_v2l(val); return vb_v_empty(); } return vb_v_l(st->helpctx); }
     if (n == "whatsthishelp") { if (set) { vb_raise(382); return vb_v_empty(); } return vb_v_bool(st->whatsthis ? -1 : 0); }   /* read-only at run time (f_help: 382) */
@@ -5614,134 +5648,7 @@ extern "C" vbobj vbf_licenses(void)
 }
 
 
-/* ---------------------------------------------------------------- Printer: pages drawn like a PictureBox, EndDoc writes a PDF
- * The file: $VBRT_PRINTER_FILE, or <App.Path>/<EXEName>-printer.pdf (A4, 192 dpi pages). */
-struct PrinterState {
-    std::vector<QImage> pages;
-    Gfx g;
-    VFont font;
-    int orientation = 1, copies = 1, page = 1;
-    bool started = false;
-    QString lastfile;
-};
-static PrinterState *prn;
-static void prn_page_setup()
-{
-    Gfx &g = prn->g;
-    g.tpp = 7.5;
-    int w = 1588, h = 2245;                      /* A4 at 192 dpi */
-    if (prn->orientation == 2) std::swap(w, h);
-    g.back = 0xFFFFFF; g.fore = 0;
-    g.img = QImage(); g.pic = QImage();
-    gfx_resize(&g, w, h);
-    g.img.fill(Qt::white);
-    g.cx = g.cy = 0;
-}
-static QString prn_file()
-{
-    const char *e = getenv("VBRT_PRINTER_FILE");
-    if (e && *e) return QString::fromUtf8(e);
-    vb_i32 m = vb_mark();
-    QString r = qs(vb_app_path()) + "/" + qs(vb_app_exename()) + "-printer.pdf";
-    vb_release(m);
-    return r;
-}
-static void prn_enddoc(bool write)
-{
-    if (!prn->started) return;
-    prn->pages.push_back(prn->g.img);
-    if (write) {
-        QString f = prn_file();
-        QPdfWriter pdf(f);
-        pdf.setResolution(192);
-        pdf.setPageSize(QPageSize(QPageSize::A4));
-        pdf.setPageOrientation(prn->orientation == 2 ? QPageLayout::Landscape : QPageLayout::Portrait);
-        pdf.setPageMargins(QMarginsF(0, 0, 0, 0));
-        QPainter p(&pdf);
-        for (size_t i = 0; i < prn->pages.size(); i++) {
-            if (i) pdf.newPage();
-            p.drawImage(QRect(0, 0, pdf.width(), pdf.height()), prn->pages[i]);
-        }
-        p.end();
-        prn->lastfile = f;
-    }
-    prn->pages.clear();
-    prn->started = false;
-    prn->page = 1;
-    prn_page_setup();
-}
-static vbvar prn_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
-{
-    (void)o;
-    ensure_app();
-    std::string n = lower(name);
-    bool set = kind == VBM_LET || kind == VBM_SET;
-    vbvar val = set && argc ? argv[argc - 1] : vb_v_empty();
-    *found = 1;
-    if (n == "devicename") return vstr("LinBASIC PDF");
-    if (n == "drivername") return vstr("PDF");
-    if (n == "port") return vstr(prn_file());
-    if (n == "enddoc") { prn_enddoc(true); return vb_v_empty(); }
-    if (n == "killdoc") { prn_enddoc(false); return vb_v_empty(); }
-    if (n == "newpage") {
-        prn->started = true;
-        prn->pages.push_back(prn->g.img);
-        int mode = prn->g.scalemode; double sl = prn->g.sl, st = prn->g.st, sw = prn->g.sw, sh = prn->g.sh;
-        prn_page_setup();
-        prn->g.scalemode = mode;
-        if (mode == 0) { prn->g.sl = sl; prn->g.st = st; prn->g.sw = sw; prn->g.sh = sh; } else gfx_rescale(&prn->g);
-        prn->page++;
-        return vb_v_empty();
-    }
-    if (n == "page") return vb_v_i((vb_i16)prn->page);
-    if (n == "orientation") {
-        if (!set) return vb_v_i((vb_i16)prn->orientation);
-        int v = vb_v2i(val);
-        if (v != 1 && v != 2) { vb_raise(380); return vb_v_empty(); }
-        if (v != prn->orientation) { prn->orientation = v; if (!prn->started) prn_page_setup(); }
-        return vb_v_empty();
-    }
-    if (n == "copies") { if (set) { prn->copies = vb_v2i(val); return vb_v_empty(); } return vb_v_i((vb_i16)prn->copies); }
-    if (n == "papersize") return vb_v_i(9);    /* vbPRPSA4 */
-    if (n == "duplex" || n == "colormode" || n == "paperbin" || n == "trackdefault" || n == "zoom") {   /* kept, not used */
-        static std::map<std::string, vb_i32> kept = { { "duplex", 1 }, { "colormode", 2 }, { "paperbin", 15 }, { "trackdefault", -1 }, { "zoom", 0 } };
-        if (set) { kept[n] = vb_v2l(val); return vb_v_empty(); }
-        return n == "trackdefault" ? vb_v_bool(kept[n] ? -1 : 0) : vb_v_i((vb_i16)kept[n]);
-    }
-    if (n == "printquality") return set ? vb_v_empty() : vb_v_i(-4);   /* vbPRPQHigh */
-    if (n == "fontcount") return vb_v_i((vb_i16)font_families().size());
-    if (n == "fonts") { int i = argc ? vb_v2i(argv[0]) : 0; QStringList f = font_families(); if (i < 0 || i >= f.size()) { vb_raise(381); return vb_v_empty(); } return vstr(f[i]); }
-    if (n == "width") return vb_v_l((vb_i32)std::lround(prn->g.pw * prn->g.tpp));
-    if (n == "height") return vb_v_l((vb_i32)std::lround(prn->g.ph * prn->g.tpp));
-    if (n == "twipsperpixelx" || n == "twipsperpixely") return vb_v_f((float)prn->g.tpp);
-    if (n == "colormode") return vb_v_i(2);
-    if (n == "forecolor") { if (set) { prn->g.fore = vb_v2l(val); return vb_v_empty(); } return vb_v_l((vb_i32)prn->g.fore); }
-    if (n[0] == '$' || n == "cls") prn->started = true;
-    vbvar r = gfx_member(&prn->g, n, set, val, argc, argv, found);
-    if (*found || vb_errpend) return r;
-    return font_prop(o, &prn->font, n, set, val, found);
-}
-static VFont *printer_font() { return prn ? &prn->font : nullptr; }
-static const vb_class CLS_PRINTER = { "Printer", (vb_i32)sizeof(vbobjh), nullptr, nullptr, nullptr, nullptr, 0, nullptr,
-                                      nullptr, nullptr, nullptr, prn_member, nullptr };
-extern "C" vbobj vbf_printer(void)
-{
-    static vbobj p;
-    if (!p) {
-        ensure_app();
-        prn = new PrinterState;
-        prn->font.name = "Arial"; prn->font.size = real_size(10);
-        prn->g.font = &prn->font;
-        prn_page_setup();
-        p = vb_onew(&CLS_PRINTER); vb_oaddref(p);
-    }
-    return p;
-}
-extern "C" vbobj vbf_printers(void)
-{
-    std::vector<vbobj> v { vbf_printer() };
-    return make_coll(v);
-}
+/* the Printer object and the Printers collection: printer.inc (Phase 23) */
 
 /* ---------------------------------------------------------------- user32: the cursor and the mouse
  * SetCursorPos, GetCursorPos, mouse_event, ClientToScreen ... work on the windows of the
@@ -5910,11 +5817,13 @@ static vb_i64 u_GetActiveWindow(vb_i32, vb_dllarg *) { return active_form ? hwnd
  * draw on its picture (the image that AutoRedraw keeps). The desktop is a handle of its own: it can
  * be read (a picture of the screen), drawing on it does nothing. */
 static const vb_i32 DESKTOP = 0x7FFE0010;
+static const vb_i32 PRINTER_DC = 0x7FFD0010;    /* Printer.hDC on Linux: the Printer's page (printer.inc) */
 static Gfx *memdc_gfx(vb_i32 h);                /* a memory DC (winapi_gui.inc) */
 static Gfx *gfx_of_dc_(vb_i32 h)
 {
     if (Gfx *m = memdc_gfx(h)) return m;
-    if (Gfx *r = rdc_gfx(h)) return r;          /* the real hDC of a picture (Windows) */
+    if (Gfx *p = prn_dc_gfx(h)) return p;       /* the Printer's (printer.inc) */
+    if (Gfx *r = rdc_gfx(h)) { prn_touch(r); return r; }   /* the real hDC of a picture (Windows) */
     QWidget *w = widget_of_hwnd(h);
     if (!w) return nullptr;
     if (auto *fw = dynamic_cast<FormWidget *>(w)) return &fstate(fw->form)->g;
@@ -6020,6 +5929,12 @@ static vb_i64 g_GetDeviceCaps(vb_i32 argc, vb_dllarg *a)
 {
     if (argc < 2) return 0;
     ensure_app();
+    {                                           /* the Printer's DC: the printer's (printer.inc) */
+        vb_i32 h = (vb_i32)A(&a[0]);
+        Gfx *pg = h == PRINTER_DC ? prn_gfx() : rdc_gfx(h);
+        vb_i64 r = 0;
+        if (pg && prn_devcaps(pg, (int)A(&a[1]), &r)) return r;
+    }
     QScreen *s = QGuiApplication::primaryScreen();
     QRect r = s ? s->geometry() : QRect(0, 0, 1024, 768);
     switch ((int)A(&a[1])) {
@@ -6628,6 +6543,7 @@ extern "C" void vbf_run(void)
 #include "ocxhost.inc"
 #include "ppghost.inc"
 #include "ucdesign.inc"
+#include "printer.inc"
 
 static struct Init {
     Init()

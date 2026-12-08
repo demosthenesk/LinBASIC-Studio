@@ -1,0 +1,302 @@
+Printers.Count = 2
+Printer.DeviceName = Microsoft XPS Document Writer
+---- Printers(0)
+P0.DeviceName = String Microsoft XPS Document Writer
+P0.DriverName = String winspool
+P0.Port = String Ne00:
+P0.Copies = Integer 1
+P0.Orientation = Integer 1
+P0.PaperSize = Integer 9
+P0.PaperBin = Integer 15
+P0.Duplex = Integer 1
+P0.ColorMode = Integer 2
+P0.PrintQuality = Integer 600
+P0.Zoom = Long 0
+P0.Width = Long 11906
+P0.Height = Long 16838
+P0.ScaleMode = Integer 1
+P0.ScaleLeft = Single 0
+P0.ScaleTop = Single 0
+P0.ScaleWidth = Single 11906
+P0.ScaleHeight = Single 16838
+P0.TwipsPerPixelX = Single 2,4
+P0.TwipsPerPixelY = Single 2,4
+P0.Page = Integer 1
+P0.hDC = Boolean True
+P0.TrackDefault = Boolean False
+P0.FontName = String Arial
+P0.FontSize = Single 8,28
+P0.FontCount = Boolean True
+P0.CurrentX = Single 0
+P0.CurrentY = Single 0
+P0.DrawWidth = Integer 1
+P0.DrawMode = Integer 13
+P0.DrawStyle = Integer 0
+P0.FillStyle = Integer 1
+P0.FillColor = Long 0
+P0.ForeColor = Long 0
+P0.FontTransparent = Boolean True
+P0.RightToLeft = Boolean False
+P0.TextHeightX = ERR 438 Object doesn't support this property or method
+---- Printers(1)
+P1.DeviceName = String Fax
+P1.DriverName = String winspool
+P1.Port = String Ne01:
+P1.Copies = Integer 0
+P1.Orientation = Integer 1
+P1.PaperSize = Integer 1
+P1.PaperBin = Integer 1
+P1.Duplex = Integer 1
+P1.ColorMode = Integer 1
+P1.PrintQuality = Integer 200
+P1.Zoom = Long 0
+P1.Width = Long 12240
+P1.Height = Long 15840
+P1.ScaleMode = Integer 1
+P1.ScaleLeft = Single 0
+P1.ScaleTop = Single 0
+P1.ScaleWidth = Single 12240
+P1.ScaleHeight = Single 15840
+P1.TwipsPerPixelX = Single 7,2
+P1.TwipsPerPixelY = Single 7,2
+P1.Page = Integer 1
+P1.hDC = Boolean True
+P1.TrackDefault = Boolean False
+P1.FontName = String Arial
+P1.FontSize = Single 8,28
+P1.FontCount = Boolean True
+P1.CurrentX = Single 0
+P1.CurrentY = Single 0
+P1.DrawWidth = Integer 1
+P1.DrawMode = Integer 13
+P1.DrawStyle = Integer 0
+P1.FillStyle = Integer 1
+P1.FillColor = Long 0
+P1.ForeColor = Long 0
+P1.FontTransparent = Boolean True
+P1.RightToLeft = Boolean False
+P1.TextHeightX = ERR 438 Object doesn't support this property or method
+Printers(Count): 9 Subscript out of range
+Printers(-1): 9 Subscript out of range
+Printers(name): 13 Type mismatch
+For Each: 2 err 0
+---- Printer (default)
+D.DeviceName = String Microsoft XPS Document Writer
+D.DriverName = String winspool
+D.Port = String Ne00:
+D.Copies = Integer 1
+D.Orientation = Integer 1
+D.PaperSize = Integer 9
+D.PaperBin = Integer 15
+D.Duplex = Integer 1
+D.ColorMode = Integer 2
+D.PrintQuality = Integer 600
+D.Zoom = Long 0
+D.Width = Long 11906
+D.Height = Long 16838
+D.ScaleMode = Integer 1
+D.ScaleLeft = Single 0
+D.ScaleTop = Single 0
+D.ScaleWidth = Single 11906
+D.ScaleHeight = Single 16838
+D.TwipsPerPixelX = Single 2,4
+D.TwipsPerPixelY = Single 2,4
+D.Page = Integer 1
+D.hDC = Boolean True
+D.TrackDefault = Boolean True
+D.FontName = String Arial
+D.FontSize = Single 8,28
+D.FontCount = Boolean True
+D.CurrentX = Single 0
+D.CurrentY = Single 0
+D.DrawWidth = Integer 1
+D.DrawMode = Integer 13
+D.DrawStyle = Integer 0
+D.FillStyle = Integer 1
+D.FillColor = Long 0
+D.ForeColor = Long 0
+D.FontTransparent = Boolean True
+D.RightToLeft = Boolean False
+D.TextHeightX = Single 185
+xps index = 0
+Set Printer = Printers(xps): 0  -> Microsoft XPS Document Writer
+---- Printer (xps)
+X.DeviceName = String Microsoft XPS Document Writer
+X.DriverName = String winspool
+X.Port = String Ne00:
+X.Copies = Integer 1
+X.Orientation = Integer 1
+X.PaperSize = Integer 9
+X.PaperBin = Integer 15
+X.Duplex = Integer 1
+X.ColorMode = Integer 2
+X.PrintQuality = Integer 600
+X.Zoom = Long 0
+X.Width = Long 11906
+X.Height = Long 16838
+X.ScaleMode = Integer 1
+X.ScaleLeft = Single 0
+X.ScaleTop = Single 0
+X.ScaleWidth = Single 11906
+X.ScaleHeight = Single 16838
+X.TwipsPerPixelX = Single 2,4
+X.TwipsPerPixelY = Single 2,4
+X.Page = Integer 1
+X.hDC = Boolean True
+X.TrackDefault = Boolean False
+X.FontName = String Arial
+X.FontSize = Single 8,28
+X.FontCount = Boolean True
+X.CurrentX = Single 0
+X.CurrentY = Single 0
+X.DrawWidth = Integer 1
+X.DrawMode = Integer 13
+X.DrawStyle = Integer 0
+X.FillStyle = Integer 1
+X.FillColor = Long 0
+X.ForeColor = Long 0
+X.FontTransparent = Boolean True
+X.RightToLeft = Boolean False
+X.TextHeightX = Single 185
+---- sets
+set Orientation = 2 -> ok ; read Integer 2
+  after O=2: W=Long 16838 H=Long 11906 SW=Single 16838 SH=Single 11906 PS=Integer 9 O=Integer 2
+set Orientation = 1 -> ok ; read Integer 1
+  after O=1: W=Long 11906 H=Long 16838 SW=Single 11906 SH=Single 16838 PS=Integer 9 O=Integer 1
+set Orientation = 0 -> ERR 380 Invalid property value ; read Integer 1
+set Orientation = 3 -> ERR 380 Invalid property value ; read Integer 1
+set PaperSize = 1 -> ok ; read Integer 1
+  Letter: W=Long 12240 H=Long 15840 SW=Single 12240 SH=Single 15840 PS=Integer 1 O=Integer 1
+set PaperSize = 5 -> ok ; read Integer 5
+  Legal: W=Long 12240 H=Long 20160 SW=Single 12240 SH=Single 20160 PS=Integer 5 O=Integer 1
+set PaperSize = 8 -> ok ; read Integer 8
+  A3: W=Long 16838 H=Long 23810 SW=Single 16838 SH=Single 23810 PS=Integer 8 O=Integer 1
+set PaperSize = 11 -> ok ; read Integer 11
+  A5: W=Long 8390 H=Long 11906 SW=Single 8390 SH=Single 11906 PS=Integer 11 O=Integer 1
+set PaperSize = 256 -> ERR 380 Invalid property value ; read Integer 11
+  256: W=Long 8390 H=Long 11906 SW=Single 8390 SH=Single 11906 PS=Integer 11 O=Integer 1
+set PaperSize = 999 -> ERR 380 Invalid property value ; read Integer 11
+  999: W=Long 8390 H=Long 11906 SW=Single 8390 SH=Single 11906 PS=Integer 11 O=Integer 1
+set PaperSize = 0 -> ERR 380 Invalid property value ; read Integer 11
+set PaperSize = -1 -> ERR 380 Invalid property value ; read Integer 11
+set PaperSize = 9 -> ok ; read Integer 9
+  A4: W=Long 11906 H=Long 16838 SW=Single 11906 SH=Single 16838 PS=Integer 9 O=Integer 1
+set Width = 10000 -> ok ; read Long 12240
+  W=10000: W=Long 12240 H=Long 15840 SW=Single 12240 SH=Single 15840 PS=Integer 256 O=Integer 1
+set Height = 15000 -> ok ; read Long 15840
+  H=15000: W=Long 12240 H=Long 15840 SW=Single 12240 SH=Single 15840 PS=Integer 256 O=Integer 1
+set Width = 100 -> ok ; read Long 12240
+  W=100: W=Long 12240 H=Long 15840 SW=Single 12240 SH=Single 15840 PS=Integer 256 O=Integer 1
+set PaperSize = 9 -> ok ; read Integer 9
+  A4 again: W=Long 11906 H=Long 16838 SW=Single 11906 SH=Single 16838 PS=Integer 9 O=Integer 1
+set Orientation = 2 -> ok ; read Integer 2
+set PaperSize = 1 -> ok ; read Integer 1
+  landscape letter: W=Long 15840 H=Long 12240 SW=Single 15840 SH=Single 12240 PS=Integer 1 O=Integer 2
+set Orientation = 1 -> ok ; read Integer 1
+set PaperSize = 9 -> ok ; read Integer 9
+set Copies = 2 -> ERR 380 Invalid property value ; read Integer 1
+set Copies = 0 -> ERR 380 Invalid property value ; read Integer 1
+set Copies = -1 -> ERR 380 Invalid property value ; read Integer 1
+set Copies = 1000 -> ERR 380 Invalid property value ; read Integer 1
+set Copies = 32767 -> ERR 380 Invalid property value ; read Integer 1
+set Copies = 1 -> ok ; read Integer 1
+set Duplex = 2 -> ERR 380 Invalid property value ; read Integer 1
+set Duplex = 3 -> ERR 380 Invalid property value ; read Integer 1
+set Duplex = 0 -> ERR 380 Invalid property value ; read Integer 1
+set Duplex = 4 -> ERR 380 Invalid property value ; read Integer 1
+set Duplex = 1 -> ok ; read Integer 1
+set ColorMode = 1 -> ok ; read Integer 1
+set ColorMode = 0 -> ERR 380 Invalid property value ; read Integer 1
+set ColorMode = 3 -> ERR 380 Invalid property value ; read Integer 1
+set ColorMode = 2 -> ok ; read Integer 2
+set PrintQuality = -1 -> ok ; read Integer 600
+  PQ-1: W=Long 11906 H=Long 16838 SW=Single 11906 SH=Single 16838 PS=Integer 9 O=Integer 1
+set PrintQuality = -2 -> ok ; read Integer 600
+set PrintQuality = -3 -> ok ; read Integer 600
+set PrintQuality = 300 -> ok ; read Integer 600
+  PQ300: W=Long 11906 H=Long 16838 SW=Single 11906 SH=Single 16838 PS=Integer 9 O=Integer 1
+set PrintQuality = 600 -> ok ; read Integer 600
+  PQ600: W=Long 11906 H=Long 16838 SW=Single 11906 SH=Single 16838 PS=Integer 9 O=Integer 1
+set PrintQuality = 0 -> ERR 380 Invalid property value ; read Integer 600
+set PrintQuality = -5 -> ERR 380 Invalid property value ; read Integer 600
+set PrintQuality = -4 -> ok ; read Integer 600
+  PQ-4: W=Long 11906 H=Long 16838 SW=Single 11906 SH=Single 16838 PS=Integer 9 O=Integer 1
+set PaperBin = 1 -> ERR 380 Invalid property value ; read Integer 15
+set PaperBin = 7 -> ERR 380 Invalid property value ; read Integer 15
+set PaperBin = 0 -> ERR 380 Invalid property value ; read Integer 15
+set PaperBin = 999 -> ERR 380 Invalid property value ; read Integer 15
+set PaperBin = 15 -> ok ; read Integer 15
+set Zoom = 50 -> ok ; read Long 0
+  Z50: W=Long 11906 H=Long 16838 SW=Single 11906 SH=Single 16838 PS=Integer 9 O=Integer 1
+set Zoom = 0 -> ERR 380 Invalid property value ; read Long 0
+set Zoom = -1 -> ERR 380 Invalid property value ; read Long 0
+set Zoom = 1000 -> ok ; read Long 0
+set Zoom = 100 -> ok ; read Long 0
+set TrackDefault = True -> ok ; read Boolean True
+set TrackDefault = False -> ok ; read Boolean False
+set ScaleMode = 3 -> ok ; read Integer 3
+  pixels: W=Long 11906 H=Long 16838 SW=Single 4960,833 SH=Single 7015,833 PS=Integer 9 O=Integer 1
+set ScaleMode = 6 -> ok ; read Integer 6
+  mm: W=Long 11906 H=Long 16838 SW=Single 210,0088 SH=Single 297,0039 PS=Integer 9 O=Integer 1
+set ScaleMode = 1 -> ok ; read Integer 1
+---- in a page
+Page before = 1
+Print: 0 Page=1 CurrentY=185 CurrentX=0
+set Orientation = 2 -> ERR 396 'Orientation' property cannot be set within a page ; read Integer 1
+set PaperSize = 1 -> ERR 396 'PaperSize' property cannot be set within a page ; read Integer 9
+set Copies = 2 -> ERR 396 'Copies' property cannot be set within a page ; read Integer 1
+set Duplex = 2 -> ERR 396 'Duplex' property cannot be set within a page ; read Integer 1
+set ColorMode = 1 -> ERR 396 'ColorMode' property cannot be set within a page ; read Integer 2
+set PrintQuality = -1 -> ERR 396 'PrintQuality' property cannot be set within a page ; read Integer 600
+set PaperBin = 7 -> ERR 396 'PaperBin' property cannot be set within a page ; read Integer 15
+set Zoom = 50 -> ERR 396 'Zoom' property cannot be set within a page ; read Long 0
+set Width = 10000 -> ERR 396 'Width' property cannot be set within a page ; read Long 11906
+set Height = 15000 -> ERR 396 'Height' property cannot be set within a page ; read Long 16838
+set FontSize = 20 -> ok ; read Single 20,04
+  in page: W=Long 11906 H=Long 16838 SW=Single 11906 SH=Single 16838 PS=Integer 9 O=Integer 1
+Set Printer in page: 0  -> Fax
+NewPage: 0 Page=2 CurrentY=0
+KillDoc: 0  Page=2
+KillDoc again: 0 
+NewPage w/o doc: 0 Page=2
+KillDoc 3: 0
+EndDoc w/o doc: 0 
+Fonts(FontCount):  err 0
+E.DeviceName = String Microsoft XPS Document Writer
+E.DriverName = String winspool
+E.Port = String Ne00:
+E.Copies = Integer 1
+E.Orientation = Integer 1
+E.PaperSize = Integer 9
+E.PaperBin = Integer 15
+E.Duplex = Integer 1
+E.ColorMode = Integer 2
+E.PrintQuality = Integer 600
+E.Zoom = Long 0
+E.Width = Long 11906
+E.Height = Long 16838
+E.ScaleMode = Integer 1
+E.ScaleLeft = Single 0
+E.ScaleTop = Single 0
+E.ScaleWidth = Single 11906
+E.ScaleHeight = Single 16838
+E.TwipsPerPixelX = Single 2,4
+E.TwipsPerPixelY = Single 2,4
+E.Page = Integer 1
+E.hDC = Boolean True
+E.TrackDefault = Boolean False
+E.FontName = String Arial
+E.FontSize = Single 20,04
+E.FontCount = Boolean True
+E.CurrentX = Single 0
+E.CurrentY = Single 0
+E.DrawWidth = Integer 1
+E.DrawMode = Integer 13
+E.DrawStyle = Integer 0
+E.FillStyle = Integer 1
+E.FillColor = Long 0
+E.ForeColor = Long 0
+E.FontTransparent = Boolean True
+E.RightToLeft = Boolean False
+E.TextHeightX = Single 449
+end

@@ -486,12 +486,13 @@ class MainWindow(QMainWindow):
 
         m = mb.addMenu("&Project")             # VB6's Project menu (DEV-8/me1, picture 10)
         self.project_menu = m
-        self._act(m, "Add &Form", lambda: self.add_module("Form"))
+        # (phase 25: each with VB6's dialog of templates, unless Options > Environment > Show Templates For says not)
+        self.a_add_form = self._act(m, "Add &Form", lambda: self.add_item("Form"))
         self.a_add_mdi = self._act(m, "Add MD&I Form", self.add_mdi_form)
-        self._act(m, "Add &Module", lambda: self.add_module("Module"))
+        self._act(m, "Add &Module", lambda: self.add_item("Module"))
         self._act(m, "Add &Class Module", self.add_class_module)
-        self.a_add_uctl = self._act(m, "Add &User Control", lambda: self.add_module("UserControl"))
-        self._act(m, "Add &Property Page", lambda: self.add_module("PropertyPage"))
+        self.a_add_uctl = self._act(m, "Add &User Control", lambda: self.add_item("UserControl"))
+        self._act(m, "Add &Property Page", lambda: self.add_item("PropertyPage"))
         # not made by LinBASIC Studio yet (User Document: Phase 10.2, WebClass: 10.3, DHTML Page: never)
         self.a_add_udoc = self._act(m, "Add User &Document", lambda: None)
         self.a_add_webclass = self._act(m, "Add WebClass", lambda: None)
@@ -2423,12 +2424,13 @@ class MainWindow(QMainWindow):
         self.update_title()
 
     def new_project(self, ptype=None):
-        if ptype is None:                       # VB6 asks for the type of the project
+        if ptype is None:                       # VB6 asks for the type of the project (and its templates, phase 25)
             from .dialogs import NewProjectDialog
             dlg = NewProjectDialog(self)
+            self._last_new_project = dlg
             if not dlg.exec():
                 return
-            ptype = dlg.ptype()
+            return self.project_choice(dlg.choice())
         if ptype == "AppWizard":                # VB Application Wizard (phase 9.2): the wizard makes the project
             self.application_wizard()
             return
@@ -2447,6 +2449,133 @@ class MainWindow(QMainWindow):
         self.immediate.clear()
         if self.project.modules:
             self.open_designer(self.project.modules[0])
+
+    # ------------------------------------------------------------ templates (phase 25, templdlg.py)
+    def project_choice(self, choice, add=False):
+        """what New Project / Add Project chose: ("builtin", ptype), ("wizard", .vbz), ("template", .vbp),
+        ("existing" / "recent", path)"""
+        if not choice:
+            return None
+        what, data = choice
+        if what == "builtin":
+            return self.add_project(data) if add else self.new_project(data)
+        if what == "wizard":
+            from .templdlg import run_wizard
+            return run_wizard(self, data)
+        if what in ("existing", "recent"):
+            if add:
+                return self.add_project(path=data)
+            if not self.confirm_discard():
+                return None
+            return self.open_project(data)
+        if what == "template":
+            return self.project_from_template(data, add)
+        return None
+
+    def project_from_template(self, path, add=False):
+        """a project template (Projects\\*.vbp): a new project of it, not saved yet; Add Project: into the group"""
+        try:
+            q = VBProject.from_template(path, self.codepage())
+        except Exception as e:                  # noqa: BLE001 - shown to the user
+            self.message(f"Can't open {path}: {e}", "error", show=True)
+            return None
+        if add:
+            return self.add_project(project=q)
+        if not self.confirm_discard() or not self.res_confirm():
+            return None
+        self.close_all_code()
+        self.group = None
+        self.project = q
+        self.res_rebind()
+        self.fill_tree()
+        self.update_title()
+        self.immediate.clear()
+        return q
+
+    def startup_dialog(self):
+        """the New Project of the start (Options > Environment > When Visual Basic starts: Prompt for project), with
+        New, Existing, Recent; "Don't show this dialog in the future": Create default project from then on"""
+        from .templdlg import ProjectDialog
+        dlg = ProjectDialog(self, "New Project", start=True)
+        self._last_startup = dlg
+        if not dlg.exec():
+            return None
+        if dlg.dont_show.isChecked():
+            self.S["startup_default_project"] = True
+            self.S.save()
+        for m in self.project.modules if self.project is not None else []:
+            m.dirty = False                     # (the default project of the start is replaced, never asked about)
+        if self.project is not None:
+            self.project.dirty = False
+        return self.project_choice(dlg.choice)
+
+    def add_item(self, kind):
+        """Project > Add Form / Add MDI Form / Add Module / Add Class Module / Add User Control / Add Property Page:
+        VB6's dialog (New: the module, the wizards, the templates; Existing) unless Show Templates For says not"""
+        from .templdlg import AddItemDialog, KINDS, run_wizard
+        p = self.project
+        if p is None:
+            return None
+        if kind == "MDIForm" and p.mdi_form() is not None:
+            return None
+        key = KINDS[kind][5]
+        if self.S[key]:
+            return self.add_module(kind)
+        start = os.path.dirname(p.path) if p.path else (self.S["last_dir"] or os.path.expanduser("~"))
+        dlg = AddItemDialog(self, kind, start)
+        self._last_add_item = dlg
+        if kind == "MDIForm":
+            self._last_add_mdi = dlg
+        elif kind == "Class":
+            self._last_add_class = dlg
+        if not dlg.exec():
+            return None
+        if dlg.dont_show.isChecked():
+            self.S[key] = True
+            self.S.save()
+        if dlg.path:
+            return self.add_file_path(dlg.path)
+        what, data = dlg.choice
+        if what == "wizard":
+            return run_wizard(self, data)
+        if what == "template":
+            return self.add_template_file(data, kind)
+        return self.add_module(kind)
+
+    def add_template_file(self, path, kind):
+        """a template of Add Form ... into the project. The add-ins get VB6's events (oracle DEV-25 evlog-templates):
+        a class ItemRenamed from the name a new class would have (Class1), ItemAdded, AfterCloseFile of the template's
+        .frx / .ctx, ItemSelected, then - after the message of a public one made private - AfterAddFile of the
+        template"""
+        from . import addinhost as AH
+        from .vbide import file_type
+        p = self.project
+        old = p.unique_name("Class") if kind == "Class" else None
+        with AH.hold(self):
+            try:
+                m = p.add_from_template(path, kind)
+            except Exception as e:              # noqa: BLE001 - shown to the user
+                self.message(f"Can't add {path}: {e}", "error", show=True)
+                return None
+            self.fill_tree()
+            if m.has_designer:
+                self.open_designer(m)
+            else:
+                self.open_code(m)
+            self.select_in_tree(m)
+            self.update_title()
+        stem, ext = os.path.splitext(os.path.abspath(path))
+        bin_ext = {".frm": ".frx", ".ctl": ".ctx", ".pag": ".pgx"}.get(ext.lower())
+        binf = next((stem + e for e in ((bin_ext, bin_ext.upper()) if bin_ext else ()) if os.path.isfile(stem + e)),
+                    None)
+        AH.template_added(self, p, m, old, binf)
+        if getattr(m, "made_private", False):
+            QMessageBox.warning(self, APP_NAME, f"'{m.name}' can not be public in this type of project.  "
+                                "The item has been changed to private.")
+        if getattr(self, "addin_hosts", None):
+            AH.file_event(self, "AfterAddFile", p, file_type(m), os.path.abspath(path))
+        self.addins_sync()
+        return m
 
     def open_project_dialog(self):
         if not self.confirm_discard():
@@ -2642,6 +2771,7 @@ class MainWindow(QMainWindow):
             self.select_in_tree(m)
             self.update_title()
         self.addins_sync()
+        return m
 
     def add_file(self):
         start = os.path.dirname(self.project.path) if self.project.path else os.path.expanduser("~")
@@ -2872,32 +3002,8 @@ class MainWindow(QMainWindow):
 
     def add_class_module(self):
         """Project > Add Class Module: the dialog of VB6 (Class Module, VB Class Builder, Complex Data Consumer,
-        Data Source; Existing) unless "Don't show this dialog in the future" (DEV-9/cb1-01, cb4)"""
-        p = self.project
-        if p is None:
-            return None
-        if self.S["add_class_nodialog"]:
-            return self.add_module("Class")
-        from .classbuilder import AddClassModuleDialog, add_template
-        start = os.path.dirname(p.path) if p.path else (self.S["last_dir"] or os.path.expanduser("~"))
-        dlg = AddClassModuleDialog(self, start)
-        self._last_add_class = dlg
-        if not dlg.exec():
-            return None
-        if dlg.dont_show.isChecked():
-            self.S["add_class_nodialog"] = True
-            self.S.save()
-        if dlg.path:
-            return self.add_file_path(dlg.path)
-        if dlg.kind == "builder":       # the Class Builder, loaded or not as an add-in (DEV-9/cb4-01)
-            return self.class_builder()
-        if dlg.kind in ("source", "consumer"):
-            m = add_template(p, dlg.kind)
-            self.fill_tree()
-            self.open_code(m)
-            self.update_title()
-            return m
-        return self.add_module("Class")
+        Data Source; Existing) unless "Don't show this dialog in the future" (DEV-9/cb1-01, cb4; phase 25)"""
+        return self.add_item("Class")
 
     def toolbar_wizard(self):
         """Add-Ins > Toolbar Wizard... (phase 9.2a-4)"""
@@ -3082,18 +3188,18 @@ class MainWindow(QMainWindow):
         self.update_title()
 
     # ================================================================ project groups
-    def add_project(self, ptype=None, path=None):
-        """File > Add Project: a new project of a type, or an existing .vbp; the project and the one
-        open make a group (VB6)"""
+    def add_project(self, ptype=None, path=None, project=None):
+        """File > Add Project: a new project of a type, an existing .vbp, or one of a template (project); the
+        project and the one open make a group (VB6)"""
         if self.project is None:
             return None
-        if ptype is None and path is None:
-            from .dialogs import NewProjectDialog
-            dlg = NewProjectDialog(self, "Add Project", existing=True)
+        if ptype is None and path is None and project is None:
+            from .templdlg import ProjectDialog   # (New, Existing, Recent: VB6 DEV-25 p25-addproj)
+            dlg = ProjectDialog(self, "Add Project", start=False)
+            self._last_add_project = dlg
             if not dlg.exec():
                 return None
-            path = dlg.existing_path
-            ptype = None if path else dlg.ptype()
+            return self.project_choice(dlg.choice, add=True)
         if self.group is None:
             g = VBGroup()
             g.add(self.project)
@@ -3111,7 +3217,13 @@ class MainWindow(QMainWindow):
                 i = 1
                 while f"project{i}" in names:
                     i += 1
-                if ptype == "Addin":            # (phase 12.5) MyAddIn, as New Project makes it
+                if project is not None:         # a project of a template (phase 25): a name of its own
+                    q = project
+                    base, k = q.name, 1
+                    while q.name.lower() in names:
+                        k += 1
+                        q.vbp.set("Name", f"{base}{k}", quote=True)
+                elif ptype == "Addin":          # (phase 12.5) MyAddIn, as New Project makes it
                     from .vbmodel import new_addin_project
                     q = new_addin_project(self.codepage())
                     k = 1
@@ -3294,6 +3406,8 @@ class MainWindow(QMainWindow):
                 if not self.save_group():
                     return
             self.set_active(st)
+        if not self.save_before_run():
+            return
         if self.project.ptype in ("OleDll", "Control") and getattr(self.project, "group", None) is None:
             return self.run_component()
         self._sync_editors()
@@ -3312,6 +3426,20 @@ class MainWindow(QMainWindow):
         finally:
             for p in changed:
                 p.res_unsaved = None
+
+    def save_before_run(self):
+        """Options > Environment > When a program starts (VB6 DEV-25 p25-env): Save Changes, Prompt To Save Changes
+        (Cancel: no run), Don't Save Changes; False when the run doesn't go on"""
+        mode = self.S["run_save"]
+        if mode == 2 or self.project is None:
+            return True
+        if mode == 1:
+            return self.confirm_discard()
+        self._sync_editors()
+        g = self.group
+        if not (g.any_dirty() if g is not None else self.project.any_dirty()):
+            return True
+        return bool(self.save_group() if g is not None else self.save_project())
 
     def run_component(self):
         """F5 of an ActiveX DLL / Control project: what Project Properties > Debugging says (VB6): wait for components
@@ -4599,23 +4727,7 @@ class MainWindow(QMainWindow):
     def add_mdi_form(self):
         """Project > Add MDI Form: the dialog of VB6 (New / Existing) unless "Don't show this dialog in the
         future"; one MDI form per project"""
-        p = self.project
-        if p is None or p.mdi_form() is not None:
-            return
-        if not self.S["add_mdi_nodialog"]:
-            from .dialogs import AddMDIFormDialog
-            start = os.path.dirname(p.path) if p.path else (self.S["last_dir"] or os.path.expanduser("~"))
-            dlg = AddMDIFormDialog(self, start)
-            self._last_add_mdi = dlg
-            if not dlg.exec():
-                return
-            if dlg.dont_show.isChecked():
-                self.S["add_mdi_nodialog"] = True
-                self.S.save()
-            if dlg.path:
-                self.add_file_path(dlg.path)
-                return
-        self.add_module("MDIForm")
+        return self.add_item("MDIForm")
 
     def fill_window_menu(self):
         """Window: Split | Tile Horizontally, Tile Vertically, Cascade, Arrange Icons | the open windows (VB6,

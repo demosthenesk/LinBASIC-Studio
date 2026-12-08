@@ -947,11 +947,16 @@ class DesignItem(QWidget):
         r = self.rect_twips()
         cp = main.codepage() if hasattr(main, "codepage") else "1252"
 
-        def done(img, label=label):
+        def done(img, saved=None, label=label):
             try:
-                if img is None or label.parent() is not self:
+                if label.parent() is not self:
                     return
             except RuntimeError:                # the box is gone
+                return
+            # the objects of Persistable classes it wrote: into the .frm (VB6's designer saves them, Phase 24)
+            if saved is not None and ucdesign.apply_objects(self.ctl, saved):
+                self.designer.changed()
+            if img is None:
                 return
             from PyQt6.QtGui import QPixmap
             label.setText("")

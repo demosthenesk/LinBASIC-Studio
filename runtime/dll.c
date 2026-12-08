@@ -243,6 +243,30 @@ vb_i32 vb_objptr(vbobj o, const char *iid)
 }
 /* an object ByVal to a Declare (ByVal x As IUnknown / As Object / As SomeClass): the ObjPtr number of an object of
    the program, as before; an object of COM on Windows: its interface pointer (VBD_OBJ: vb_com_unk_of), as VB6 */
+/* a Variant to the "..." of a variadic procedure (issue #11): what it holds, as the compiler passes that type (a
+   String through *tmp, which the caller frees; wide: its Unicode, for a procedure whose name ends in W) */
+vb_dllarg vb_dllarg_var(vbvar v, vbs *tmp, vb_i32 wide)
+{
+    vb_dllarg a = { VBD_INT, 0, 0, 0, 0 };
+    switch (v.vt) {
+    case VT_I2: a.i = v.u.i; break;
+    case VT_I4: case VT_ERROR: a.i = v.u.l; break;
+    case VT_UI1: a.i = v.u.b; break;
+    case VT_BOOL: a.i = v.u.i ? -1 : 0; break;
+    case VT_R4: a.kind = VBD_DBL; a.d = v.u.f; break;
+    case VT_R8: case VT_DATE: a.kind = VBD_DBL; a.d = v.u.d; break;
+    case VT_CY: case VT_I8: a.kind = VBD_CUR; a.i = v.u.ll; break;
+    case VT_BSTR:
+        vb_sset(tmp, v.u.s);
+        if (wide) a.i = vb_strptr(*tmp);
+        else { a.kind = VBD_STR; a.s = tmp; }
+        break;
+    case VT_EMPTY: break;
+    default: vb_raise(13);
+    }
+    return a;
+}
+
 vb_dllarg vb_dllarg_obj(vbobj o, const char *iid)
 {
     vb_dllarg a; memset(&a, 0, sizeof a);
@@ -2563,11 +2587,12 @@ static vb_i64 call64(void *fn, int n, const int *isd, const Q *q, const D *dd, i
 static vb_i64 call64(void *fn, int n, const int *isd, const Q *q, const D *dd, int rk, double *dres)
 {
     Q iv[16] = { 0 }; D dv[8] = { 0 };
-    int ni = 0, nd = 0;
+    int ni = 0, nd = 0, ns = 6;                 /* iv[0..5] the registers, iv[6..] the stack in its order */
     for (int k = 0; k < n; k++) {
         if (isd[k] && nd < 8) dv[nd++] = dd[k];
-        else if (isd[k]) { union { D d; Q q; } c; c.d = dd[k]; if (ni < 16) iv[ni++] = c.q; }   /* (a ninth: on the stack) */
-        else if (ni < 16) iv[ni++] = q[k];
+        else if (isd[k]) { union { D d; Q q; } c; c.d = dd[k]; if (ns < 16) iv[ns++] = c.q; }   /* (a ninth: on the stack) */
+        else if (ni < 6) iv[ni++] = q[k];
+        else if (ns < 16) iv[ns++] = q[k];
     }
 #define IV6 iv[0], iv[1], iv[2], iv[3], iv[4], iv[5]
 #define DV8 dv[0], dv[1], dv[2], dv[3], dv[4], dv[5], dv[6], dv[7]
@@ -2575,8 +2600,81 @@ static vb_i64 call64(void *fn, int n, const int *isd, const Q *q, const D *dd, i
     if (rk) { *dres = ((D (*)(Q4, Q2, D4, D4, Q8, Q2))fn)(IV6, DV8, IVS); return 0; }
     return ((Q (*)(Q4, Q2, D4, D4, Q8, Q2))fn)(IV6, DV8, IVS);
 }
+/* a variadic procedure (printf(const char *, ...), issue #11): the same registers, and AL = the number of XMM
+   registers used, which the procedure reads (the compiler sets it for a call through a prototype with "...") */
+static vb_i64 call64v(void *fn, int n, const int *isd, const Q *q, const D *dd, int rk, double *dres)
+{
+    Q iv[16] = { 0 }; D dv[8] = { 0 };
+    int ni = 0, nd = 0, ns = 6;                 /* iv[0..5] the registers, iv[6..] the stack in its order */
+    for (int k = 0; k < n; k++) {
+        if (isd[k] && nd < 8) dv[nd++] = dd[k];
+        else if (isd[k]) { union { D d; Q q; } c; c.d = dd[k]; if (ns < 16) iv[ns++] = c.q; }   /* (a ninth: on the stack) */
+        else if (ni < 6) iv[ni++] = q[k];
+        else if (ns < 16) iv[ns++] = q[k];
+    }
+    if (rk) { *dres = ((D (*)(Q4, Q2, ...))fn)(IV6, DV8, IVS); return 0; }
+    return ((Q (*)(Q4, Q2, ...))fn)(IV6, DV8, IVS);
+}
+#endif
+#if defined(_WIN32)
+/* a variadic procedure on 64-bit Windows (issue #11): a double of the "..." goes in its XMM register and in the
+   integer one of its place both (the procedure copies RCX ... R9 next to its stack arguments for va_arg), which
+   the compiler does for a call through a prototype with "..."; from the fifth on, its 8 bytes on the stack */
+#define VCASE(b, c, e)                                                                                      \
+    case b | c << 1 | e << 2:                                                                               \
+        if (rk) { *dres = ((D (*)(Q, ...))fn)(q0, AV_##b(1), AV_##c(2), AV_##e(3), SQ); return 0; }        \
+        return ((Q (*)(Q, ...))fn)(q0, AV_##b(1), AV_##c(2), AV_##e(3), SQ);
+static vb_i64 call64v(void *fn, int n, const int *isd, const Q *q, const D *dd, int rk, double *dres)
+{
+    int mask = 0;
+    Q s[12], q0 = n > 0 ? q[0] : 0;
+    if (n > 0 && isd[0]) { union { D d; Q q; } c; c.d = dd[0]; q0 = c.q; }
+    for (int k = 1; k < 4; k++) if (k < n && isd[k]) mask |= 1 << (k - 1);
+    for (int k = 4; k < 16; k++) {
+        if (k < n && isd[k]) { union { D d; Q q; } c; c.d = dd[k]; s[k - 4] = c.q; }
+        else s[k - 4] = k < n ? q[k] : 0;
+    }
+    switch (mask) {
+    VCASE(0, 0, 0) VCASE(1, 0, 0) VCASE(0, 1, 0) VCASE(1, 1, 0)
+    VCASE(0, 0, 1) VCASE(1, 0, 1) VCASE(0, 1, 1) VCASE(1, 1, 1)
+    }
+    return 0;
+}
 #endif
 #endif
+/* ByRef ParamArray ... As Any (issue #11): the arguments of the "..." as a va_list - on x86 and 64-bit Windows the
+   address of their words / 8-byte slots as the stack has them; on Linux (System V) a va_list whose registers are
+   all used, its arguments in the area of the stack (vl: its 24 bytes) */
+static __attribute__((unused)) void *va_block(vb_dllarg *a, int n, char **ans, vb_i64 *blk, void *vl)
+{
+#if defined(__i386__)
+    unsigned *w = (unsigned *)blk; int k = 0;
+    for (int i = 0; i < n && k < 38; i++) {
+        if (a[i].kind == VBD_DBL || a[i].kind == VBD_CUR) {
+            union { double d; vb_i64 q; unsigned u[2]; } c;
+            if (a[i].kind == VBD_DBL) c.d = a[i].d; else c.q = a[i].i;
+            w[k++] = c.u[0]; w[k++] = c.u[1];
+        } else w[k++] = a[i].kind == VBD_PTR ? (unsigned)(uintptr_t)a[i].p : a[i].kind == VBD_STR ?
+                        (unsigned)(uintptr_t)ans[i] : (unsigned)a[i].i;
+    }
+    (void)vl;
+    return blk;
+#else
+    for (int i = 0; i < n && i < 20; i++) {
+        if (a[i].kind == VBD_DBL) { union { double d; vb_i64 q; } c; c.d = a[i].d; blk[i] = c.q; }
+        else blk[i] = a[i].kind == VBD_PTR ? (vb_i64)(intptr_t)a[i].p : a[i].kind == VBD_STR ?
+                      (vb_i64)(intptr_t)ans[i] : a[i].i;
+    }
+#  if defined(_WIN32)
+    (void)vl;
+    return blk;
+#  else
+    struct { unsigned gp, fp; void *ovf, *reg; } v = { 48, 176, blk, blk };
+    memcpy(vl, &v, sizeof v);
+    return vl;
+#  endif
+#endif
+}
 
 /* ---------------------------------------------------------------- Type arguments
  * A user-defined type passed to a Declare (ByRef, or As Any) goes as VB6 passes it: in the layout
@@ -3442,8 +3540,17 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
 #ifdef _WIN32
         if (bstr_intercept(d->entry, &x)) { r = 0; goto bstr_done; }
 #if defined(__i386__)
-        unsigned w[16] = { 0 }; int nw = 0;
-        for (int i = 0; i < argc && nw < 15; i++) {
+        /* a variadic procedure (cconv 2, issue #11): as many words as its arguments make (the caller takes them
+           off: call_std_chk puts the stack back); ByRef ParamArray (cconv 4): the words of the "..." in a block,
+           its address one word (a va_list) */
+        int va = d->cconv & 2, nfix = d->cconv >> 8, wmax = va ? 38 : 15;
+        unsigned w[40] = { 0 }; int nw = 0;
+        vb_i64 wblk[20];
+        for (int i = 0; i < argc && nw < wmax; i++) {
+            if ((d->cconv & 4) && i == nfix) {
+                w[nw++] = (unsigned)(uintptr_t)va_block(argv + i, argc - i, ansi + i, wblk, 0);
+                break;
+            }
             int k = argv[i].kind;
             if (k == VBD_DBL || k == VBD_CUR) {  /* 8 bytes: two words */
                 union { double d; vb_i64 q; unsigned u[2]; } c;
@@ -3453,7 +3560,13 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
             else w[nw++] = k == VBD_PTR ? (unsigned)(uintptr_t)argv[i].p : k == VBD_STR ? (unsigned)(uintptr_t)ansi[i]
                          : (unsigned)argv[i].i;
         }
-        if (rk) *dres = d->cconv ? call_std_d_c(fn, w) : call_std_d_chk(fn, w, nw, &badcc);
+        if ((d->cconv & 4) && argc == nfix) w[nw++] = (unsigned)(uintptr_t)va_block(argv, 0, ansi, wblk, 0);
+        if (va) {
+            if (rk) *dres = call_std_d_chk(fn, w, nw, &badcc);
+            else r = call_std_chk(fn, w, nw, &badcc);
+            badcc = 0;
+        }
+        else if (rk) *dres = d->cconv ? call_std_d_c(fn, w) : call_std_d_chk(fn, w, nw, &badcc);
         else r = d->cconv ? call_std_c(fn, w) : call_std_chk(fn, w, nw, &badcc);
         LASTERR();
         goto copied;
@@ -3467,7 +3580,14 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
         for (int i = 0; i < argc; i++)
             if (lref[i] && argv[i].kind == VBD_PTR && argv[i].p == lref[i]) { wide8[i] = *lref[i]; argv[i].p = &wide8[i]; }
 #endif
+        int cn = argc;                          /* (ByRef ParamArray: the fixed ones and the va_list) */
+        vb_i64 vblk[20], vlist[4];
         for (int i = 0; i < argc; i++) {
+            if ((d->cconv & 4) && i == (d->cconv >> 8)) {
+                q[i] = (vb_i64)(intptr_t)va_block(argv + i, argc - i, ansi + i, vblk, vlist);
+                cn = i + 1;
+                break;
+            }
             int k = argv[i].kind;
             if (k == VBD_DBL) { isd[i] = 1; dd[i] = argv[i].d; }
             else if (k == VBD_SNG) {             /* the float in the low 32 bits of its register */
@@ -3475,6 +3595,11 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
             }
             else q[i] = k == VBD_PTR ? (vb_i64)(intptr_t)argv[i].p : k == VBD_STR ? (vb_i64)(intptr_t)ansi[i] : argv[i].i;
         }
+        if ((d->cconv & 4) && argc == (d->cconv >> 8) && argc < 16) {
+            q[argc] = (vb_i64)(intptr_t)va_block(argv, 0, ansi, vblk, vlist);
+            cn = argc + 1;
+        }
+        int vac = (d->cconv & 6) == 2;          /* the arguments of "..." themselves (issue #11) */
 #if defined(_WIN32) && defined(_WIN64)
         /* the structures of user32 in the layout of 32-bit Windows (WNDCLASSEX, MSG, PAINTSTRUCT ...): winui.c */
         if (!rk && d->lib) {
@@ -3493,12 +3618,12 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
                                                    (vb_native_cb_error; VbYoga: the logger of a fatal error of Yoga) */
             jmp_buf jb; jmp_buf *jb_was = native_jb;
             native_jb = &jb;
-            if (!setjmp(jb)) r = call64(fn, argc, isd, q, dd, rk, dres);
+            if (!setjmp(jb)) r = vac ? call64v(fn, cn, isd, q, dd, rk, dres) : call64(fn, cn, isd, q, dd, rk, dres);
             else r = 0;
             native_jb = jb_was;
         } else
 #endif
-        r = call64(fn, argc, isd, q, dd, rk, dres);
+        r = vac ? call64v(fn, cn, isd, q, dd, rk, dres) : call64(fn, cn, isd, q, dd, rk, dres);
         if (rk == 2 && dres) { union { double d; float f[2]; } c; c.d = *dres; *dres = c.f[0]; }   /* a float in XMM0 */
         LASTERR();
 #if defined(_WIN32) && defined(_WIN64)

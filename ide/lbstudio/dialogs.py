@@ -221,8 +221,45 @@ class OptionsDialog(QDialog):
             self.dock_boxes[key] = cb
             dl.addWidget(cb)
         f.addRow(db)
-        # Environment: what LinBASIC Studio needs to know
+        # Environment: When Visual Basic starts and Show Templates For as VB6's (phase 25, DEV-25 p25-env), then what
+        # LinBASIC Studio needs to know
         f = page("Environment")
+        from .templdlg import KINDS
+        top = QHBoxLayout()
+        sb = QGroupBox("When Visual Basic starts:")
+        sl = QVBoxLayout(sb)
+        self.start_prompt = QRadioButton("&Prompt for project")
+        self.start_default = QRadioButton("Create &default project")
+        (self.start_default if S["startup_default_project"] else self.start_prompt).setChecked(True)
+        sl.addWidget(self.start_prompt)
+        sl.addWidget(self.start_default)
+        left = QVBoxLayout()
+        left.addWidget(sb)
+        rb_ = QGroupBox("When a program starts:")
+        rl = QVBoxLayout(rb_)
+        self.run_save = [QRadioButton("&Save Changes"), QRadioButton("Prompt To Sa&ve Changes"),
+                         QRadioButton("Don't Save Cha&nges")]
+        for rb in self.run_save:
+            rl.addWidget(rb)
+        self.run_save[S["run_save"] if S["run_save"] in (0, 1, 2) else 2].setChecked(True)
+        left.addWidget(rb_)
+        top.addLayout(left)
+        tb = QGroupBox("Show Templates For:")
+        tl = QVBoxLayout(tb)
+        self.show_tpl = {}
+        for kind, mn in (("Form", "&Forms"), ("MDIForm", "MDI F&orms"), ("Module", "&Modules"),
+                         ("Class", "&Class Modules"), ("UserControl", "&User Controls"),
+                         ("PropertyPage", "P&roperty Pages")):
+            cb = QCheckBox(mn)
+            cb.setChecked(not S[KINDS[kind][5]])
+            self.show_tpl[kind] = cb
+            tl.addWidget(cb)
+        ud = QCheckBox("User Document")
+        ud.setEnabled(False)                    # (LinBASIC Studio has no user documents)
+        ud.setToolTip("User documents (ActiveX Document projects) are not made by LinBASIC Studio")
+        tl.addWidget(ud)
+        top.addWidget(tb)
+        f.addRow(top)
         self.theme = QComboBox()
         self.theme.addItems(["system", "light", "dark"])     # system: as Ubuntu / Windows is
         self.theme.setCurrentText(S["dark_mode"] if S["dark_mode"] in ("system", "light", "dark") else "system")
@@ -251,13 +288,15 @@ class OptionsDialog(QDialog):
         row = QHBoxLayout()
         self.templates = QLineEdit(S["templates_dir"] or "")
         self.templates.setPlaceholderText(default_dir())
-        self.templates.setToolTip("The folder of the templates of Tools > Add Code Snippet, Add Menu and Add Control "
-                                  "Set (its folders Code, Menus, Controls). Empty: the templates of LinBASIC Studio.")
+        self.templates.setToolTip("The folder of the templates: New Project, Add Form ... (its folders Projects, Forms, "
+                                  "MDIForms, Modules, Classes, Userctls, Proppage) and Tools > Add Code Snippet, Add "
+                                  "Menu, Add Control Set (Code, Menus, Controls). Empty: the templates of LinBASIC "
+                                  "Studio; the VB98\\Template folder of your VB6 can be named here.")
         b = QPushButton("...")
         b.clicked.connect(self._browse_templates)
         row.addWidget(self.templates)
         row.addWidget(b)
-        f.addRow("Templates folder:", row)
+        f.addRow("Templates Directory:", row)
         # Phase 17: Microsoft Agent: LinBASIC Studio has no characters of its own: the user's .acs / .acf files
         row = QHBoxLayout()
         self.agent_chars = QLineEdit(S["agent_chars"] or "")
@@ -337,6 +376,11 @@ class OptionsDialog(QDialog):
         S["typelib_folders"] = self.tl_folders.folders()
         S["agent_chars"] = self.agent_chars.text().strip()
         S["templates_dir"] = self.templates.text().strip()
+        S["startup_default_project"] = self.start_default.isChecked()
+        S["run_save"] = next(n for n, rb in enumerate(self.run_save) if rb.isChecked())
+        from .templdlg import KINDS
+        for kind, cb in self.show_tpl.items():
+            S[KINDS[kind][5]] = not cb.isChecked()
         S["auto_list_members"] = self.auto_list.isChecked()
         S["auto_quick_info"] = self.auto_info.isChecked()
         S["error_trapping"] = next(n for n, rb in enumerate(self.trap) if rb.isChecked())
@@ -1145,59 +1189,40 @@ class ComponentsDialog(QDialog):
 
 
 class NewProjectDialog(QDialog):
-    """File > New Project: the type of the project (VB6's New Project dialog)"""
+    """File > New Project: the types of projects VB6 makes, then the wizards and templates of the Projects folder of
+    the templates (phase 25; VB6 DEV-25 p25-fnp: the list, OK, Cancel, Help)"""
 
     def __init__(self, parent, title="New Project", existing=False):
-        from PyQt6.QtWidgets import QListWidget, QListWidgetItem, QVBoxLayout, QDialogButtonBox, QStyle
-        from PyQt6.QtCore import QSize, Qt
+        from PyQt6.QtWidgets import QHBoxLayout, QPushButton
+        from .templdlg import _NewList
         super().__init__(parent)
         self.setWindowTitle(title)
-        self.existing_path = None               # Add Project: an existing .vbp instead
-        lay = QVBoxLayout(self)
-        self.list = QListWidget()
-        self.list.setViewMode(QListWidget.ViewMode.IconMode)
-        self.list.setIconSize(QSize(32, 32))
-        self.list.setGridSize(QSize(120, 80))
-        self.list.setWordWrap(True)             # "VB Application Wizard" on two lines, as in VB6 (aw1-01)
-        self.list.setMovement(QListWidget.Movement.Static)
-        self.list.setMinimumSize(520, 120)
-        icons = {"Exe": QStyle.StandardPixmap.SP_ComputerIcon, "OleExe": QStyle.StandardPixmap.SP_DriveNetIcon,
-                 "OleDll": QStyle.StandardPixmap.SP_FileIcon, "Control": QStyle.StandardPixmap.SP_DialogApplyButton}
-        for key, text in vbmodel.PROJECT_TYPES:
-            it = QListWidgetItem(self.style().standardIcon(icons[key]), text)
-            it.setData(Qt.ItemDataRole.UserRole, key)
-            self.list.addItem(it)
-        if not existing:                        # VB6 (DEV-9/aw1-01): after ActiveX Control (not in Add Project)
-            from .appwizard import wizard_icon
-            it = QListWidgetItem(wizard_icon(32), "VB Application Wizard")
-            it.setData(Qt.ItemDataRole.UserRole, "AppWizard")
-            self.list.addItem(it)
-        # an add-in of LinBASIC Studio (phase 12.5; VB6's Addin, a template of Projects: in Add Project too)
-        it = QListWidgetItem(self.style().standardIcon(QStyle.StandardPixmap.SP_FileDialogDetailedView), "Addin")
-        it.setData(Qt.ItemDataRole.UserRole, "Addin")
-        self.list.addItem(it)
-        self.list.setCurrentRow(0)
+        self.existing_path = None
+        lay = QHBoxLayout(self)
+        self.list = _NewList(parent, "Project")
+        self.list.setMinimumSize(420, 220)
         self.list.itemDoubleClicked.connect(lambda _: self.accept())
-        lay.addWidget(self.list)
-        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        bb.accepted.connect(self.accept)
-        bb.rejected.connect(self.reject)
-        if existing:
-            b = bb.addButton("&Existing Project...", QDialogButtonBox.ButtonRole.ActionRole)
-            b.clicked.connect(self._existing)
-        lay.addWidget(bb)
+        lay.addWidget(self.list, 1)
+        col = QVBoxLayout()
+        for text, how in (("OK", self.accept), ("Cancel", self.reject),
+                          ("&Help", lambda: parent.help_contents() if hasattr(parent, "help_contents") else None)):
+            b = QPushButton(text)
+            b.clicked.connect(how)
+            col.addWidget(b)
+            if text == "OK":
+                b.setDefault(True)
+        col.addStretch(1)
+        lay.addLayout(col)
 
-    def _existing(self):
-        from PyQt6.QtWidgets import QFileDialog
-        path, _ = QFileDialog.getOpenFileName(self, "Add Project", os.path.expanduser("~"), "Project Files (*.vbp)")
-        if path:
-            self.existing_path = path
-            self.accept()
+    def choice(self):
+        return self.list.choice()
 
     def ptype(self):
-        from PyQt6.QtCore import Qt
-        it = self.list.currentItem()
-        return it.data(Qt.ItemDataRole.UserRole) if it is not None else "Exe"
+        """the type of project chosen (Exe ...), or the name of the template / wizard"""
+        c = self.choice()
+        if c is None:
+            return "Exe"
+        return c[1] if c[0] == "builtin" else os.path.splitext(os.path.basename(c[1]))[0]
 
 
 class AddProcedureDialog(QDialog):
@@ -1624,65 +1649,9 @@ class MakeGroupDialog(QDialog):
         return [i for i in range(self.list.count()) if self.list.item(i).isSelected()]
 
 
-class AddMDIFormDialog(QDialog):
-    """Project > Add MDI Form: New (the MDI Form) or Existing (a .frm), and "Don't show this dialog in the
-    future" (DEV-8/me2 picture 1)"""
+class AddMDIFormDialog:
+    """Project > Add MDI Form (phase 25: templdlg.AddItemDialog, kind MDIForm)"""
 
-    def __init__(self, parent, start_dir):
-        from PyQt6.QtWidgets import QTabWidget, QListWidget, QListWidgetItem, QListView
-        from PyQt6.QtGui import QIcon
-        super().__init__(parent)
-        self.setWindowTitle("Add MDI Form")
-        lay = QVBoxLayout(self)
-        self.tabs = QTabWidget()
-        new = QWidget()
-        nl = QHBoxLayout(new)
-        self.items = QListWidget()
-        self.items.setViewMode(QListView.ViewMode.IconMode)
-        self.items.setIconSize(self.items.iconSize().expandedTo(self.items.iconSize()) * 2)
-        it = QListWidgetItem(QIcon.fromTheme("window-new"), "MDI Form")
-        self.items.addItem(it)
-        self.items.setCurrentItem(it)
-        self.items.itemDoubleClicked.connect(lambda *_: self._open())
-        nl.addWidget(self.items, 1)
-        self.tabs.addTab(new, "New")
-        self.files = QFileDialog(self, "Existing", start_dir, "Form Files (*.frm);;All Files (*)")
-        self.files.setOption(QFileDialog.Option.DontUseNativeDialog, True)
-        self.files.setWindowFlags(Qt.WindowType.Widget)
-        self.files.setFileMode(QFileDialog.FileMode.ExistingFile)
-        self.files.accepted.connect(self._open)
-        self.files.rejected.connect(self.reject)
-        self.tabs.addTab(self.files, "Existing")
-        row = QHBoxLayout()
-        row.addWidget(self.tabs, 1)
-        col = QVBoxLayout()
-        self.b_open = QPushButton("Open")
-        self.b_cancel = QPushButton("Cancel")
-        self.b_help = QPushButton("Help")
-        for b in (self.b_open, self.b_cancel, self.b_help):
-            col.addWidget(b)
-        col.addStretch(1)
-        row.addLayout(col)
-        lay.addLayout(row, 1)
-        self.dont_show = QCheckBox("Don't show this dialog in the future")
-        lay.addWidget(self.dont_show)
-        self.b_open.setDefault(True)
-        self.b_open.clicked.connect(self._open)
-        self.b_cancel.clicked.connect(self.reject)
-        self.b_help.clicked.connect(lambda: parent.help_contents() if hasattr(parent, "help_contents") else None)
-        self.tabs.currentChanged.connect(self._tab_changed)
-        self.path = None                        # Existing: the .frm chosen
-        self.resize(520, 380)
-
-    def _tab_changed(self, i):
-        """Existing: the file browser has its own Open / Cancel (as VB6's Existing tab)"""
-        for b in (self.b_open, self.b_cancel, self.b_help):
-            b.setVisible(i == 0)
-
-    def _open(self):
-        if self.tabs.currentIndex() == 1:
-            sel = self.files.selectedFiles()
-            if not sel or not os.path.isfile(sel[0]):
-                return
-            self.path = sel[0]
-        self.accept()
+    def __new__(cls, parent, start_dir):
+        from .templdlg import AddItemDialog
+        return AddItemDialog(parent, "MDIForm", start_dir)

@@ -1,0 +1,7 @@
+Type=Exe
+Module=M; M.bas
+Class=CNoDef; CNoDef.cls
+Class=CDef; CDef.cls
+Startup="Sub Main"
+Name="VE"
+ExeName32="c68_variant_letobj.exe"

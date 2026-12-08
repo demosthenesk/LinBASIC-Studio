@@ -57,6 +57,10 @@ def load_module(path, encoding, consts=None):
     ast.vb_attrs_raw = {n.lower(): v.strip().strip('"') for n, v, _ in sf.attributes}   # (VB_Description: its case)
     # MultiUse = 0 in the header of a class: SingleUse (an ActiveX EXE: a copy of the server for each object)
     ast.multiuse = not any(p.name.lower() == 'multiuse' and p.value in (0, '0') for p in (sf.class_props or []))
+    # Persistable = 1 (Phase 24: the compiler decides where VB6 keeps it), DataBindingBehavior (PropertyChanged)
+    ast.persistable = any(p.name.lower() == 'persistable' and str(p.value).strip() == '1' for p in (sf.class_props or []))
+    ast.databinding = any(p.name.lower() == 'databindingbehavior' and str(p.value).strip() not in ('0', '')
+                          for p in (sf.class_props or []))
     ast.is_form = sf.kind in ('Form', 'UserControl', 'PropertyPage')   # a user control: a form inside another form
     ast.is_uctl = sf.root is not None and sf.root.type_name == 'UserControl'
     ast.is_ppg = sf.root is not None and sf.root.type_name == 'PropertyPage'   # a property page of an .ocx
@@ -654,6 +658,7 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
                     component=component, components=comps)
     comp.comp_hooks = hooks
     comp.ptype = ptype_of
+    comp.vbp_project = pr if len(inputs) == 1 and inputs[0].lower().endswith('.vbp') else None
     if com_server:
         from . import comsrv                      # a COM server of Windows (Phase 21): its type library and vtables
         comp.com_server = lambda c: comsrv.build(c, pr, com_syskind)
@@ -1089,7 +1094,7 @@ def build_exe_windows(csrc, out, rt, target):
                     raise SystemExit("lbvc: C compiler failed (this is a bug in lbvc)")
                 objs.append(obj)
             cmd = [mingw_cc(target, cxx=True)] + objs + windows_res_object(csrc, target, td) + static_objects(csrc, target, td) + [fl] + dblibs + [os.path.join(kit, 'libvbrt.a'), '-lwinmm', '-lws2_32', '-lwininet', '-L', qt,
-                   f'-lQt{qt_major(kit)}Widgets', f'-lQt{qt_major(kit)}Gui', f'-lQt{qt_major(kit)}Core',
+                   f'-lQt{qt_major(kit)}Widgets', f'-lQt{qt_major(kit)}Gui', f'-lQt{qt_major(kit)}Core', '-lwinspool',
                    '-mconsole' if getattr(csrc, 'console', False) else '-mwindows'] + \
                   ([] if os.environ.get('LBVC_NOSTRIP') else ['-s']) + ['-o', out]   # (LBVC_NOSTRIP=1: the symbols kept, for winedbg)
         else:
@@ -1273,7 +1278,7 @@ def build_server_windows(csrc, out, rt, target):
             windows_res_object(csrc, target, td)
         cfiles = write_units(csrc, td) + [os.path.join(rt, 'comserver.c')] + ([os.path.join(rt, 'ocxsrv.c')] if ocx else [])
         dblibs = [os.path.join(kit, 'libvbdb.a')] if uses_db(csrc) else []
-        syslibs = ['-lwinmm', '-lws2_32', '-lwininet', '-lole32', '-loleaut32', '-luuid', '-ladvapi32', '-lgdi32']
+        syslibs = ['-lwinmm', '-lws2_32', '-lwininet', '-lole32', '-loleaut32', '-luuid', '-ladvapi32', '-lgdi32', '-lwinspool']
         defs = ['-DVB_OCX'] if ocx else []
         if forms:
             qt = os.path.join(kit, 'qt', 'lib')

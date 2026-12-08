@@ -33,7 +33,7 @@ $CC -shared -o "$D/vbdb.dll" -Wl,--whole-archive "$K/libvbdb.a" -Wl,--no-whole-a
 # vbforms.dll: the forms on Qt 5 (its DLLs go next to the program), on vbrt.dll
 Q=$K/qt/lib
 $CXX -shared -o "$D/vbforms.dll" -Wl,--whole-archive "$K/libvbforms.a" -Wl,--no-whole-archive \
-    "$D/vbrt.dll" -L"$Q" -lQt5Widgets -lQt5Gui -lQt5Core -lwinmm -lws2_32 -lwininet -lgdi32 -luser32 -Wl,--export-all-symbols \
+    "$D/vbrt.dll" -L"$Q" -lQt5Widgets -lQt5Gui -lQt5Core -lwinmm -lws2_32 -lwininet -lgdi32 -luser32 -lwinspool -Wl,--export-all-symbols \
     -static-libgcc -static-libstdc++ -static -s || exit 1
 # the COM servers that tcc links (Phase 21: an ActiveX DLL / EXE / Control made by the IDE of Windows): comserver.c
 # (and ocxsrv.c for an .ocx) made here, with what they take of mingw-w64's libuuid (the IIDs) in the same object;

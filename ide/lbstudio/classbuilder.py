@@ -1584,72 +1584,13 @@ def template_picture(kind, size=32):
     return pm
 
 
-class AddClassModuleDialog(QDialog):
+class AddClassModuleDialog:
     """Project > Add Class Module: New (Class Module, VB Class Builder, Complex Data Consumer, Data Source) or
-    Existing (a .cls), "Don't show this dialog in the future" (VB6 DEV-9/cb1-01)"""
+    Existing (a .cls), "Don't show this dialog in the future" (VB6 DEV-9/cb1-01; phase 25: templdlg.AddItemDialog)"""
 
-    def __init__(self, parent, start_dir):
-        from PyQt6.QtWidgets import QListWidgetItem, QListView, QFileDialog
-        super().__init__(parent)
-        self.setWindowTitle("Add Class Module")
-        lay = QVBoxLayout(self)
-        self.tabs = QTabWidget()
-        new = QWidget()
-        nl = QHBoxLayout(new)
-        self.items = QListWidget()
-        self.items.setViewMode(QListView.ViewMode.IconMode)
-        self.items.setIconSize(self.items.iconSize() * 2)
-        self.items.setMovement(QListView.Movement.Static)
-        self.items.setWordWrap(True)
-        self.items.setGridSize(self.items.gridSize().expandedTo(self.items.iconSize() * 3))
-        for text, kind in TEMPLATES:
-            it = QListWidgetItem(QIcon(template_picture(kind)), text)
-            it.setData(Qt.ItemDataRole.UserRole, kind)
-            self.items.addItem(it)
-        self.items.setCurrentRow(0)
-        self.items.itemDoubleClicked.connect(lambda *_: self._open())
-        nl.addWidget(self.items, 1)
-        self.tabs.addTab(new, "New")
-        self.files = QFileDialog(self, "Existing", start_dir, "Class Files (*.cls);;All Files (*)")
-        self.files.setOption(QFileDialog.Option.DontUseNativeDialog, True)
-        self.files.setWindowFlags(Qt.WindowType.Widget)
-        self.files.setFileMode(QFileDialog.FileMode.ExistingFile)
-        self.files.accepted.connect(self._open)
-        self.files.rejected.connect(self.reject)
-        self.tabs.addTab(self.files, "Existing")
-        row = QHBoxLayout()
-        row.addWidget(self.tabs, 1)
-        col = QVBoxLayout()
-        self.b_open = QPushButton("Open")
-        self.b_cancel = QPushButton("Cancel")
-        self.b_help = QPushButton("Help")
-        for b in (self.b_open, self.b_cancel, self.b_help):
-            col.addWidget(b)
-        col.addStretch(1)
-        row.addLayout(col)
-        lay.addLayout(row, 1)
-        self.dont_show = QCheckBox("Don't show this dialog in the future")
-        lay.addWidget(self.dont_show)
-        self.b_open.setDefault(True)
-        self.b_open.clicked.connect(self._open)
-        self.b_cancel.clicked.connect(self.reject)
-        self.b_help.clicked.connect(lambda: parent.help_contents() if hasattr(parent, "help_contents") else None)
-        self.tabs.currentChanged.connect(lambda i: [b.setVisible(i == 0) for b in (self.b_open, self.b_cancel,
-                                                                                   self.b_help)])
-        self.path = None
-        self.kind = "class"
-        self.resize(540, 380)
-
-    def _open(self):
-        if self.tabs.currentIndex() == 1:
-            sel = self.files.selectedFiles()
-            if not sel or not os.path.isfile(sel[0]):
-                return
-            self.path = sel[0]
-        else:
-            it = self.items.currentItem()
-            self.kind = it.data(Qt.ItemDataRole.UserRole) if it is not None else "class"
-        self.accept()
+    def __new__(cls, parent, start_dir):
+        from .templdlg import AddItemDialog
+        return AddItemDialog(parent, "Class", start_dir)
 
 
 def add_template(project, kind, name=None):

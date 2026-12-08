@@ -96,7 +96,7 @@ def run(src, outdir, vbp):
     open(os.path.join(out, 'build.txt'), 'w').write(b.stdout + b.stderr)
     if b.returncode != 0 or not os.path.exists(exe):
         return name, 'COMPILE', (b.stdout + b.stderr).strip().splitlines()[-3:]
-    env = dict(os.environ, DISPLAY=DISPLAY, VBRT_MONKEY='1', VBRT_APP_PATH=work, QT_QPA_PLATFORM='xcb',
+    env = dict(os.environ, DISPLAY=DISPLAY, VBRT_MONKEY='1', VBRT_APP_PATH=work, QT_QPA_PLATFORM='xcb', VBRT_PRINTERS='pdf',
                VBRT_MONKEY_SHOTS=out)
     log = open(os.path.join(out, 'run.txt'), 'w')
     env.pop('SESSION_MANAGER', None)            # (Qt: "Session management error" from the desktop's session)

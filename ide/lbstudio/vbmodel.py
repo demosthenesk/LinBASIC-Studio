@@ -162,6 +162,33 @@ class Module:
                 return
         self.sf.attributes.append((name, value, f"Attribute {name} = {value}"))
 
+    def class_prop(self, name, default=0):
+        """a number of the header of a class (Persistable, DataBindingBehavior ...)"""
+        for p in (self.sf.class_props or []) if self.sf is not None else []:
+            if p.name.lower() == name.lower():
+                try:
+                    return int(str(p.value).strip())
+                except ValueError:
+                    return default
+        return default
+
+    def set_class_prop(self, name, n):
+        """a number of the header of a class, with VB6's comment (Persistable = 1  'Persistable)"""
+        from .vbprops import ENUMS
+        if self.sf is None or self.sf.class_props is None:
+            return
+        com = dict(ENUMS.get(name.lower(), [])).get(n, "")
+        raw = f"  {name} = {n}" + (f"  '{com}" if com else "")
+        for i, p in enumerate(self.sf.class_props):
+            if p.name.lower() == name.lower():
+                if self.class_prop(name) != n:
+                    self.sf.class_props[i] = Property(p.name, n, str(n), com, raw=raw)
+                    self.dirty = True
+                return
+        at = next((i + 1 for i, p in enumerate(self.sf.class_props) if p.name.lower() == "multiuse"), 0)
+        self.sf.class_props.insert(at, Property(name, n, str(n), com, raw=raw))
+        self.dirty = True
+
     def set_instancing(self, n):
         exposed, creatable = n != 1, n not in (2,)
         if n == 1 and self.kind == "Class":
@@ -170,6 +197,8 @@ class Module:
         self._set_attr("VB_GlobalNameSpace", "True" if glob else "False")
         self._set_attr("VB_Creatable", "True" if creatable else "False")
         self._set_attr("VB_Exposed", "True" if exposed else "False")
+        if n == 2 and self.class_prop("Persistable"):
+            self.set_class_prop("Persistable", 0)   # (VB6: a PublicNotCreatable class is not Persistable, DEV-24)
         if self.sf.class_props is not None:
             multi = -1 if n in (1, 2, 5, 6) else 0
             for i, p in enumerate(self.sf.class_props):
@@ -675,6 +704,83 @@ class VBProject:
             self.vbp.set("Startup", name, quote=True)
         self.dirty = True
         return m
+
+    # ------------------------------------------------------------------ templates (phase 25)
+    def add_from_template(self, path, kind):
+        """Project > Add Form ... > a template: its module under its own name (frmAbout, then frmAbout1 ..., as VB6:
+        oracle DEV-25), not saved yet; the data of its .frx in memory; the controls of COM it has (its Object lines)
+        into the project"""
+        mk = "Form" if kind == "MDIForm" else kind
+        sf = load_source(path, encoding=self.encoding)
+        base = sf.name or os.path.splitext(os.path.basename(path))[0]
+        names = {m.name.lower() for m in self.modules}
+        name = base
+        i = 0
+        while name.lower() in names:
+            i += 1
+            name = f"{base}{i}"
+        holder = Module(self, mk, base, os.path.abspath(path), sf)   # (its .frx next to the template)
+        for p in holder.frx_props():
+            if isinstance(p.value, FrxRef):
+                d = holder.frx_data(p)
+                p.value = d if d is not None else FrxData("raw", b"")
+        sf.encoding = self.encoding
+        if name != base:
+            sf.attributes = [(n, f'"{name}"', f'Attribute VB_Name = "{name}"') if n == "VB_Name" else (n, v, raw)
+                             for n, v, raw in sf.attributes]
+            if sf.root is not None:
+                sf.root.name = name
+                sf.root.raw_begin = None
+        ext = {"Form": ".frm", "Module": ".bas", "Class": ".cls", "UserControl": ".ctl", "PropertyPage": ".pag"}[mk]
+        m = Module(self, mk, name, name + ext, sf)
+        m.dirty = True
+        m.never_saved = True
+        self.modules.append(m)
+        self._vbp_add(m)
+        import re as _re
+        have = {(v or "").split("#")[0].strip().lower() for k, v in self.vbp.entries
+                if v is not None and k.strip() == "Object"}
+        for o in list(getattr(sf, "objects", []) or []):
+            mo = _re.match(r'\s*Object\s*=\s*"(\{[^}]+\})#([^"]*)"\s*;\s*"([^"]+)"', o)
+            if mo and mo.group(1).lower() not in have:
+                entries = self.vbp.entries
+                last = max([j for j, (k, v) in enumerate(entries) if v is not None and k.strip() in ("Reference",
+                                                                                                    "Object")] or [0])
+                entries.insert(last + 1, ["Object", f"{mo.group(1)}#{mo.group(2)}; {mo.group(3)}"])
+                have.add(mo.group(1).lower())
+        if mk == "Form" and not (self.vbp.get("Startup") or "").strip('"'):
+            self.vbp.set("Startup", name, quote=True)
+        m.made_private = False
+        if mk in ("Class", "UserControl") and self.ptype not in ("OleExe", "OleDll", "Control") \
+                and m.instancing() != 1:
+            m.set_instancing(1)                 # VB6 (DEV-25 p25-c4, p25-c7): "'X' can not be public in this type of
+            m.made_private = True               # project.  The item has been changed to private."
+        self.dirty = True
+        return m
+
+    @classmethod
+    def from_template(cls, path, encoding=None):
+        """File > New Project > a template (.vbp of Projects): a new project from it, not saved yet (Save asks
+        where), its modules and the data of their .frx / .dsx in memory"""
+        p = cls.open(path, encoding)
+        for m in p.modules:
+            for q in m.frx_props():
+                if isinstance(q.value, FrxRef):
+                    d = m.frx_data(q)
+                    q.value = d if d is not None else FrxData("raw", b"")
+            if m.kind == "Designer":
+                dsx = os.path.splitext(m.path)[0] + ".dsx"
+                if os.path.exists(dsx):
+                    with open(dsx, "rb") as f:
+                        m.dsx_data = f.read()
+            m.never_saved = True
+            m.dirty = False
+        p.path = None
+        p.vbp.path = None
+        p.template_path = path                  # (the add-ins: ItemRenamed "" as for a project opened from a file)
+        p.never_saved = True
+        p.dirty = False
+        return p
 
     # ------------------------------------------------------------------ components (.ocx)
     def load_ext_components(self):

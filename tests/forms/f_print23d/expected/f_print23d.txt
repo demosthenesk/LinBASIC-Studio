@@ -1,0 +1,17 @@
+start O=1 Printer.O=1 W=11906
+show 1
+back 1 ok
+r1 Copies=1 From=0 To=0 Min=0 Max=0 Flags=&H40 hDC<>0=False PrinterDefault=True
+r1 Printer: Microsoft XPS Document Writer Copies=1 O=1 PS=9
+after1 CD.O=2 Printer.O=1 W=11906 H=16838
+show 2
+back 2 ok
+r2 Copies=1 From=0 To=0 Min=0 Max=0 Flags=&H40 hDC<>0=False PrinterDefault=False
+r2 Printer: Microsoft XPS Document Writer Copies=1 O=1 PS=9
+after2 CD.O=1 Printer.O=1 W=11906
+show 3
+back 3 ok
+r3 Copies=1 From=0 To=0 Min=0 Max=0 Flags=&H40 hDC<>0=False PrinterDefault=True
+r3 Printer: Microsoft XPS Document Writer Copies=1 O=1 PS=9
+after3 CD.O=1 Printer.O=1 W=11906
+end

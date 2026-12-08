@@ -15,6 +15,7 @@ from . import paths
 
 _BUILDS = {}                                    # hash of the project's code -> {"exe", "proc", "waiting", "failed"}
 _CACHE = {}                                     # key of a picture -> QImage
+_SAVED = {}                                     # key -> [(name, typed value)] its WriteProperties gave
 _PENDING = {}                                   # key -> [callbacks]
 _QUEUE = []                                     # draws waiting for a free helper
 _RUNNING = []
@@ -109,7 +110,8 @@ def _build(digest, folder, vbp, codepage, project):
 def draw(project, codepage, cls, name, items, w_twips, h_twips, done, wait_ms=0):
     """the picture (QImage) of the user control cls ("Project.Name") with its .frm properties items
     [(name, typed value)] and size, to done(image); done(None) when its code can't draw it"""
-    if not available() or project is None or getattr(project, "ptype", "Exe") != "Exe" or w_twips < 30 or h_twips < 30:
+    if not available() or project is None or getattr(project, "ptype", "Exe") not in ("Exe", "OleExe") or \
+            w_twips < 30 or h_twips < 30:      # (an ActiveX EXE too: a program, its Sub Main - Phase 24)
         done(None)
         return
     try:
@@ -119,7 +121,7 @@ def draw(project, codepage, cls, name, items, w_twips, h_twips, done, wait_ms=0)
         return
     key = hashlib.sha1(repr((digest, cls.lower(), name, list(items), int(w_twips), int(h_twips))).encode("utf-8")).hexdigest()
     if key in _CACHE:
-        done(_CACHE[key])
+        done(_CACHE[key], _SAVED.get(key))
         return
     if key in _PENDING:
         _PENDING[key].append(done)
@@ -180,6 +182,13 @@ def _next():
                 print("ucdesign: draw", req["cls"], req["name"], "->", code, text.strip()[-500:],
                       bytes(p.readAllStandardError()).decode("utf-8", "replace")[-500:])
             img = None
+            saved = []
+            for ln in text.splitlines():        # what WriteProperties wrote: "saved <name> <typed value>"
+                f3 = ln.split("\t", 2)
+                if len(f3) == 3 and f3[0] == "saved":
+                    saved.append((f3[1], f3[2]))
+            if code == 0:
+                _SAVED[req["key"]] = saved
             if code == 0 and os.path.exists(out) and any(ln.startswith("ok\t") for ln in text.splitlines()):
                 img = QImage(out)
                 if img.isNull():
@@ -205,9 +214,59 @@ def _finish(key, img):
         _CACHE[key] = img
     for cb in _PENDING.pop(key, []):
         try:
-            cb(img)
+            cb(img, _SAVED.get(key))
         except RuntimeError:                    # its box is gone (the form was closed)
             pass
+
+
+STD_OBJECTS = ("{0BE35203-8F91-11CE-9DE3-00AA004BB851}", "{0BE35204-8F91-11CE-9DE3-00AA004BB851}")
+
+
+def apply_objects(ctl, saved):
+    """the objects of Persistable classes the control's WriteProperties wrote (Phase 24: "P" c{CLSID}, then "P.X",
+    "P.Child" ...) into its .frm items as VB6's designer writes them: BeginProperty P {CLSID} ... EndProperty (oracle
+    DEV-24/uc1); one no longer written goes. True when the items changed."""
+    from lbvc.project.source import Property, PropertyBlock
+    blocks, tops = {}, []
+    for name, tv in saved or ():
+        tag, body = tv[:1], tv[1:]
+        head, _, last = name.rpartition(".")
+        parent = blocks.get(head.lower()) if head else None
+        if head and parent is None:
+            continue
+        if tag == "c":
+            if not head and body.upper() in STD_OBJECTS:
+                continue
+            blk = PropertyBlock(last, body.upper())
+            blocks[name.lower()] = blk
+            (parent.items if parent is not None else tops).append(blk)
+        elif parent is not None and tag in ("n", "s"):
+            if tag == "n":
+                try:
+                    v = int(body)
+                except ValueError:
+                    try:
+                        v = float(body)
+                    except ValueError:
+                        continue
+            else:
+                v = body
+            parent.items.append(Property(last, v))
+
+    def text(b):
+        return "\n".join(x.strip() for x in b.lines(0))
+    old = [it for it in ctl.items if isinstance(it, PropertyBlock) and it.guid and
+           (it.guid.strip() if it.guid.strip().startswith("{") else "{" + it.guid.strip() + "}").upper() not in STD_OBJECTS]
+    if [text(b) for b in old] == [text(b) for b in tops]:
+        return False
+    for b in old:
+        ctl.items.remove(b)
+        ctl.order[:] = [(k, it) for k, it in ctl.order if it is not b]
+    for b in tops:
+        ctl.items.append(b)
+        pos = next((i for i, (k, _) in enumerate(ctl.order) if k == "c"), len(ctl.order))
+        ctl.order.insert(pos, ("p", b))
+    return True
 
 
 def forget():

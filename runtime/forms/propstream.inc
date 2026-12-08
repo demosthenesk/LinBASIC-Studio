@@ -97,6 +97,7 @@ struct PsWriter {
     QByteArray b;
     int first = -1, last = -1;
     bool ctl = false;                           /* a control's stream (IPersistStreamInit): its objects are VT_UNKNOWN */
+    bool inner = false;                         /* a Persistable object's own stream: VT_UNKNOWN, Empty as "" (DEV-24) */
     PsWriter() { ps_u32(b, 0xB293); ps_u32(b, 0); }
     /* 0, or the error of VB6 (328: an array, 330: an object without persistence) */
     int add(const std::string &key, const vbvar &v)
@@ -105,7 +106,8 @@ struct PsWriter {
         QByteArray val;
         vb_u16 vt = (vb_u16)v.vt;
         switch (v.vt) {
-        case VT_EMPTY: case VT_NULL: break;
+        case VT_EMPTY: if (inner) { vt = VT_BSTR; ps_u32(val, 0); } break;   /* (VB6's ps1: a Variant Empty) */
+        case VT_NULL: break;
         case VT_I2: ps_put(val, &v.u.i, 2); break;
         case VT_BOOL: { vb_i16 t = v.u.i ? -1 : 0; ps_put(val, &t, 2); break; }
         case VT_I4: case VT_ERROR: ps_put(val, &v.u.l, 4); break;
@@ -116,7 +118,7 @@ struct PsWriter {
         case VT_BSTR: ps_u32(val, (vb_u32)v.u.s.len); ps_put(val, v.u.s.p, v.u.s.len * 2); break;
         case VT_DISPATCH: {
             vbobj o = vb_oid(v.u.o);
-            if (ctl) vt = 13;                   /* (VB6's OcxCli3.exe, oracle DEV-21/axocx2) */
+            if (ctl || inner) vt = 13;          /* (VB6's OcxCli3.exe, oracle DEV-21/axocx2; DEV-24/ps1) */
             const unsigned char zero[16] = { 0 };
             if (!o) { ps_put(val, zero, 16); break; }
             if (VFont *f = font_in(o)) { ps_put(val, PS_CLSID_FONT, 16); val.append(ps_font_bytes(*f)); break; }
@@ -144,6 +146,15 @@ struct PsWriter {
             if (v.vt & VT_ARRAY) return 328;
             return 330;
         }
+        return put(name, vt, val);
+    }
+    /* an object of a Persistable class: its CLSID and its stream (ps_obj_save) */
+    int add_blob(const std::string &key, const QByteArray &blob)
+    {
+        return put(QString::fromUtf8(key.c_str()).toLower(), (vb_u16)(ctl || inner ? 13 : VT_DISPATCH), blob);
+    }
+    int put(const QString &name, vb_u16 vt, const QByteArray &val)
+    {
         int at = b.size();
         vb_u32 h = 0;
         for (QChar c : name) h = ((h << 13) | (h >> 19)) ^ c.unicode();
@@ -159,6 +170,7 @@ struct PsWriter {
     QByteArray finish()
     {
         if (last >= 0) { vb_i32 back = first - last; memcpy(b.data() + last + 8, &back, 4); }
+        else { vb_u32 magic = 0x8000B293; memcpy(b.data(), &magic, 4); }   /* no properties (VB6: DEV-24/ps1) */
         vb_u32 size = (vb_u32)b.size();
         memcpy(b.data() + 4, &size, 4);
         return b;
@@ -183,6 +195,7 @@ static bool ps_read(PropBag *bag, const unsigned char *d, int n)
         QString name = QString::fromUtf16((const char16_t *)(d + p), nl);
         p += nl * 2;
         vbvar v = vb_v_empty();
+        QByteArray blob;
         vb_i32 m = vb_mark();
         auto fits = [&](int k) { return p + k <= end; };
         switch (vt) {
@@ -215,7 +228,17 @@ static bool ps_read(PropBag *bag, const unsigned char *d, int n)
                 break;
             }
             if (!memcmp(d + p, PS_CLSID_PICTURE, 16)) { v = vb_v_obj(ps_picture_parse(d + p + 16, end - p - 16)); break; }
-            break;                              /* (an object of another class: not read) */
+            {                                   /* an object of another class: its CLSID and its stream, kept for
+                                                   ReadProperty (a Persistable class of the program, Phase 24) */
+                int sz = end - p - 16;
+                if (sz >= 8) {
+                    vb_u32 mg, ss; memcpy(&mg, d + p + 16, 4); memcpy(&ss, d + p + 20, 4);
+                    if ((mg & 0xFFFF) == 0xB293 && ss >= 8 && (int)ss <= sz) sz = (int)ss;
+                }
+                blob = QByteArray((const char *)d + p, 16 + std::max(0, sz));
+                v.vt = VT_DISPATCH; v.u.o = nullptr;
+            }
+            break;
         }
         default:
             if (vt == (VT_ARRAY | VT_UI1) && fits(2)) {
@@ -246,6 +269,7 @@ static bool ps_read(PropBag *bag, const unsigned char *d, int n)
         vb_vfree(&slot);
         slot = vb_v_empty();
         vb_vset(&slot, v);
+        if (!blob.isEmpty()) bag->blobs[key] = blob; else bag->blobs.erase(key);
         bag->names[key] = name.toUtf8().constData();
         vb_release(m);
         if (off <= 0) break;                    /* the last one points back to the first */
@@ -259,14 +283,127 @@ static QByteArray ps_write(PropBag *bag, const vb_i32 *extx, const vb_i32 *exty,
 {
     PsWriter w;
     w.ctl = extx != nullptr;
+    w.inner = bag->inner;
     if (extx) w.add("_extentx", vb_v_l(*extx));
     if (exty) w.add("_extenty", vb_v_l(*exty));
     for (const std::string &k : bag->order) {
         auto it = bag->written.find(k);
         if (it == bag->written.end()) continue;
         auto nm = bag->names.find(k);
-        int e = w.add(nm != bag->names.end() ? nm->second : k, it->second);
+        const std::string &key = nm != bag->names.end() ? nm->second : k;
+        auto bl = bag->blobs.find(k);
+        int e = bl != bag->blobs.end() ? w.add_blob(key, bl->second) : w.add(key, it->second);
         if (e && err && !*err) *err = e;
     }
     return w.finish();
+}
+
+/* ---------------------------------------------------------------- Persistable classes (Phase 24)
+ * VB6 (oracle DEV-24/ps1, uc1): WriteProperty of such an object asks its Class_WriteProperties at once, into a bag
+ * of its own (TypeName PropertyBag: objects in it VT_UNKNOWN, Nothing not written); the property is the CLSID of its
+ * class and that bag's stream. ReadProperty makes a new object each time (Class_Initialize, Class_ReadProperties -
+ * not Class_InitProperties); an error in those events ends the program; a CLSID of no class: 713. */
+static bool ps_std_clsid(const char *guid)
+{
+    QString g = QString::fromUtf8(guid).toUpper();
+    return g == "{0BE35203-8F91-11CE-9DE3-00AA004BB851}" || g == "{0BE35204-8F91-11CE-9DE3-00AA004BB851}";
+}
+static QString ps_guid_text(const unsigned char *c)
+{
+    vb_u32 d1; vb_u16 d2, d3;
+    memcpy(&d1, c, 4); memcpy(&d2, c + 4, 2); memcpy(&d3, c + 6, 2);
+    QString s = QString::asprintf("{%08X-%04X-%04X-%02X%02X-", d1, d2, d3, c[8], c[9]);
+    for (int i = 10; i < 16; i++) s += QString::asprintf("%02X", c[i]);
+    return s + "}";
+}
+static bool ps_guid_bytes(const char *text, unsigned char *c)
+{
+    QByteArray h = QByteArray(text).replace("{", "").replace("}", "").replace("-", "");
+    if (h.size() != 32) return false;
+    QByteArray b = QByteArray::fromHex(h);
+    if (b.size() != 16) return false;
+    unsigned char t[16];
+    memcpy(t, b.constData(), 16);
+    c[0] = t[3]; c[1] = t[2]; c[2] = t[1]; c[3] = t[0]; c[4] = t[5]; c[5] = t[4]; c[6] = t[7]; c[7] = t[6];
+    memcpy(c + 8, t + 8, 8);
+    return true;
+}
+static vbobj ps_new_bag(PropBag **out)
+{
+    vbobj bag = vb_onew(&CLS_BAG);              /* (a statement temporary) */
+    PropBag *pb = new PropBag;
+    pb->inner = true;
+    pb->started = true;
+    pb->strict = true;
+    bag->ext = pb;
+    *out = pb;
+    return bag;
+}
+static void ps_event(vbobj o, vb_thunk fn, vbobj bag)
+{
+    if (!fn) return;
+    vb_oaddref(o);
+    vb_oaddref(bag);
+    vbvar a[1] = { vb_v_obj(bag) };
+    fn(o, 1, a);
+    if (vb_errpend) vb_unhandled();             /* an error in the event ends the program (VB6) */
+    vb_orelease(bag);
+    vb_orelease(o);
+}
+static int ps_obj_save(vbobj o, QByteArray *out)
+{
+    const vb_persist *pp = o->cls->persist;
+    vb_i32 m = vb_mark();
+    PropBag *pb;
+    vbobj bag = ps_new_bag(&pb);
+    ps_event(o, pp->writep, bag);
+    int err = 0;
+    QByteArray s = ps_write(pb, nullptr, nullptr, &err);
+    vb_release(m);
+    if (err) return err;
+    *out = QByteArray((const char *)pp->clsid, 16) + s;
+    return 0;
+}
+static vbvar ps_obj_make(const unsigned char *clsid, PropBag **pbo, vbobj *bago, vbobj *obj)
+{
+    const vb_class *c = vb_persist_find(clsid);
+    if (!c) {
+        vb_raise_arg(713, ("Looking for object with CLSID:" + ps_guid_text(clsid)).toUtf8().constData());
+        return vb_v_empty();
+    }
+    vbobj o = vb_onew_bare(c);                  /* Class_Initialize (a statement temporary) */
+    if (!o || vb_errpend) return vb_v_empty();
+    *obj = o;
+    *bago = ps_new_bag(pbo);
+    return vb_v_obj(o);
+}
+static vbvar ps_obj_load(const QByteArray &blob)
+{
+    if (blob.size() < 16) return vb_vtmp(vb_v_obj(nullptr));
+    PropBag *pb = nullptr; vbobj bag = nullptr, o = nullptr;
+    vbvar r = ps_obj_make((const unsigned char *)blob.constData(), &pb, &bag, &o);
+    if (!o) return r;
+    if (blob.size() > 16) ps_read(pb, (const unsigned char *)blob.constData() + 16, blob.size() - 16);
+    ps_event(o, o->cls->persist->readp, bag);
+    return vb_vtmp(r);
+}
+/* an object of a BeginProperty block of the .frm (P.X, P.Child.X ... after "P" = "c{CLSID}") */
+static vbvar ps_obj_frm(const char *const *props, const QByteArray &key, const char *guid)
+{
+    unsigned char clsid[16];
+    if (!ps_guid_bytes(guid, clsid)) return vb_vtmp(vb_v_obj(nullptr));
+    PropBag *pb = nullptr; vbobj bag = nullptr, o = nullptr;
+    vbvar r = ps_obj_make(clsid, &pb, &bag, &o);
+    if (!o) return r;
+    QByteArray pre = key + ".";
+    for (int i = 0; props[i]; i += 2)
+        if (!strncasecmp(props[i], pre.constData(), (size_t)pre.size())) {
+            pb->own.push_back(props[i] + pre.size());
+            pb->own.push_back(props[i + 1]);
+        }
+    for (const std::string &x : pb->own) pb->ownp.push_back(x.c_str());
+    pb->ownp.push_back(nullptr);
+    pb->props = pb->ownp.data();
+    ps_event(o, o->cls->persist->readp, bag);
+    return vb_vtmp(r);
 }

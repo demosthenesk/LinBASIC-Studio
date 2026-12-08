@@ -632,3 +632,19 @@ nonzero True True
 late True
 type Long
 done
+==== c68_variant_letobj 
+Build of 'c68_variant_letobj.exe' succeeded.
+obj 438 err 438  vt 2  
+early 438 err 438  vt 2  
+variant 438 err 438  vt 2  
+str before err 438  vt 8  
+v was obj err 438  vt 9  obj
+nothing 91 err 91  vt 2  
+default raises 5 err 5  vt 2  
+variant default 5 err 5  vt 2  
+string err 438  s=keep
+func obj 438 err 438  vt 0  
+func var 438 err 438  vt 0  
+coll item 438 err 438  vt 0  
+coll item2 438 err 438  vt 0  
+elem 438 err 438  vt 2  

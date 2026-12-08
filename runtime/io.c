@@ -295,15 +295,19 @@ void vb_pr_comma(void)
     int c = ch_col(), next = (c / 14 + 1) * 14;
     while (ch_col() < next) ch_write(" ", 1);
 }
+/* Tab / Spc of the Print method of a form, PictureBox or the Printer: columns of the font's average character width,
+   not spaces (VB6 oracle DEV-23 pr2: Tab(20) on the Printer); the object's Print reads them (vbforms.cpp $print) */
+static void pr_obj_code(char c, vb_i32 n) { char b[24]; snprintf(b, sizeof b, "%c%d;", c, n); pb_add(b, (int)strlen(b)); }
 void vb_pr_tab(vb_i32 col)
 {
     if (!live()) return;
+    if (pr_ch == -2 && col > 0) { pr_obj_code('\x01', col); return; }
     if (col <= 0) { vb_pr_comma(); return; }
     int target = col - 1;
     if (ch_col() > target) ch_nl();
     while (ch_col() < target) ch_write(" ", 1);
 }
-void vb_pr_spc(vb_i32 n) { if (!live()) return; for (int i = 0; i < n; i++) ch_write(" ", 1); }
+void vb_pr_spc(vb_i32 n) { if (!live()) return; if (pr_ch == -2) { if (n > 0) pr_obj_code('\x02', n); return; } for (int i = 0; i < n; i++) ch_write(" ", 1); }
 vbs vb_pr_take(vb_i32 *newline)
 {
     *newline = pb_done_nl;

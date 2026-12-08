@@ -387,10 +387,16 @@ class Parser:
         if self.accept_op('('):
             if not self.t.is_op(')'):
                 while True:
-                    params.append(self.param())
+                    params.append(self.param(declare=True))
                     if not self.accept_op(','):
                         break
             self.expect_op(')')
+        for p in params[:-1]:
+            if p.vararg:
+                self.err("ParamArray must be the last parameter")
+        if params and params[-1].vararg and not cdecl:
+            self.err("a variadic procedure (ParamArray ... As Any) is a C procedure: Declare Function Name CDecl "
+                     "Lib ...")
         rtype = self.type_ref() if self.accept_kw('AS') else None
         if rtype is not None and self.t.is_op('(') and self.peek().is_op(')'):
             self.next(); self.next()             # As Byte(): an array (SafeArrayCreateVector, wqweto's EmptyByteArray)
@@ -493,13 +499,13 @@ class Parser:
             i += 1
         self.pos = i
 
-    def param(self):
+    def param(self, declare=False):
         optional = self.accept_kw('OPTIONAL')
-        byval = False
+        byval = byref = False
         if self.accept_kw('BYVAL'):
             byval = True
         else:
-            self.accept_kw('BYREF')
+            byref = bool(self.accept_kw('BYREF'))
         paramarray = self.accept_kw('PARAMARRAY')
         t = self.t
         name, suffix = self.ident("parameter name")
@@ -508,6 +514,18 @@ class Parser:
             self.expect_op(')')
             isarray = True
         typ = self.type_ref() if self.accept_kw('AS') else None
+        if declare and paramarray and typ is not None and self.t.is_op('(') and self.peek().is_op(')'):
+            self.next(); self.next()             # ParamArray Args As Any() (twinBASIC's way of writing it)
+            isarray = True
+        if declare and paramarray:
+            # the arguments of a variadic C procedure (printf(const char *, ...)), as twinBASIC writes them:
+            # {ByVal | ByRef} ParamArray Args() As Any - ByVal: each argument as itself, ByRef: a va_list of them
+            if typ is None or typ.name != 'Any' or not isarray or optional:
+                self.err("the arguments of a variadic procedure: ByVal ParamArray Args() As Any")
+            if not byval and not byref:
+                self.err("ParamArray ... As Any needs ByVal (the arguments) or ByRef (a va_list of them)")
+            return N('param', t.line, name=name, suffix=suffix, byval=byval, optional=False, isarray=True,
+                     type=typ, default=None, paramarray=False, vararg='byval' if byval else 'byref')
         default = None
         if self.accept_op('='):
             if not optional:
@@ -517,7 +535,7 @@ class Parser:
             if not isarray or byval or optional or (typ is not None and typ.name != 'Variant'):
                 self.err("ParamArray must be an array of Variant: ParamArray name() As Variant")
         return N('param', t.line, name=name, suffix=suffix, byval=byval, optional=optional, isarray=isarray,
-                 type=typ, default=default, paramarray=paramarray)
+                 type=typ, default=default, paramarray=paramarray, vararg=None)
 
     def block(self, stop):
         """statements until stop() is true at the start of a statement"""

@@ -1,0 +1,4 @@
+Type=Exe
+Module=ModVar; ModVar.bas
+Startup="Sub Main"
+Name="VarargTest"

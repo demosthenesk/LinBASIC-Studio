@@ -31,4 +31,9 @@ def main(argv=None):
     if a.project and os.path.exists(a.project):
         w.open_project(a.project)
     w.show()
+    # Options > Environment > When Visual Basic starts: Prompt for project (phase 25): New, Existing, Recent
+    if not (a.project and os.path.exists(a.project)) and not w.S["startup_default_project"] and \
+            not os.environ.get("LBSTUDIO_NO_STARTUP_DIALOG"):
+        from PyQt6.QtCore import QTimer
+        QTimer.singleShot(0, w.startup_dialog)
     return app.exec()

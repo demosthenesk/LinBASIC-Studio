@@ -57,6 +57,14 @@ DEFAULTS = {
     "apiviewer_last": "",  # API Viewer: the file loaded last (View > Load Last File)
     "apiviewer_load_last": False,  # API Viewer: View > Load Last File (it is loaded when the viewer opens)
     "add_class_nodialog": False,  # Project > Add Class Module: "Don't show this dialog in the future"
+    # Phase 25: Tools > Options > Environment > Show Templates For (False here: the dialog of Add ...), and
+    # When Visual Basic starts (False: Prompt for project, the New Project dialog)
+    "add_form_nodialog": False,
+    "add_module_nodialog": False,
+    "add_uctl_nodialog": False,
+    "add_ppage_nodialog": False,
+    "startup_default_project": False,
+    "run_save": 2,                              # Environment > When a program starts: 0 Save, 1 Prompt, 2 Don't Save
     "dfwiz_no_created": False,  # Data Form Wizard: "Don't show this dialog in the future." (Data Form Created)
     # General / UI
     "localization": "english.xml",

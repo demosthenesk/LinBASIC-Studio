@@ -1,0 +1,15 @@
+makedb 0
+printer Microsoft XPS Document Writer
+show 1
+event DataReport_Initialize
+back 1 err 0  r<>0=True async=1
+after wait 1 async=0 pages? Printer.Page=1
+show 2
+back 2 err 0  r<>0=True
+show 3
+back 3 err 0  r=3
+show 4
+back 4 err 0  r<>0=True
+show 5
+back 5 err 8507 Invalid argument
+end

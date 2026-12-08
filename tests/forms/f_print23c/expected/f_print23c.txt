@@ -1,0 +1,26 @@
+start CancelError=False PrinterDefault=True Flags=&H0 Copies=1 From=0 To=0 Min=0 Max=0
+show 1
+back 1 ok
+r1 Copies=2 From=2 To=5 Min=1 Max=10 Flags=&H0 hDC<>0=False PrinterDefault=True
+r1 Printer: Microsoft XPS Document Writer Copies=1 O=1 PS=9
+show 2
+back 2 ok
+r2 Copies=2 From=2 To=5 Min=1 Max=10 Flags=&H102 hDC<>0=True PrinterDefault=True
+r2 Printer: Microsoft XPS Document Writer Copies=1 O=1 PS=9
+show 3
+back 3 ERR 32755 Cancel was selected.
+e3 Copies=2 From=2 To=5 Min=1 Max=10 Flags=&H0 hDC<>0=True PrinterDefault=True
+e3 Printer: Microsoft XPS Document Writer Copies=1 O=1 PS=9
+show 4
+back 4 ok
+r4 Copies=2 From=2 To=5 Min=1 Max=10 Flags=&H40 hDC<>0=False PrinterDefault=True
+r4 Printer: Microsoft XPS Document Writer Copies=1 O=1 PS=9
+show 5
+back 5 ok
+r5 Copies=2 From=2 To=5 Min=1 Max=10 Flags=&H0 hDC<>0=False PrinterDefault=True
+r5 Printer: Microsoft XPS Document Writer Copies=1 O=1 PS=9
+show 6
+back 6 ERR 28665 The PrintDlg function failed during initialization.
+e6 Copies=2 From=20 To=30 Min=1 Max=10 Flags=&H2 hDC<>0=False PrinterDefault=True
+e6 Printer: Microsoft XPS Document Writer Copies=1 O=1 PS=9
+end

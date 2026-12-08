@@ -1,0 +1,320 @@
+== New
+  CPoint1 Initialize
+  CPoint1 InitProperties
+== one object
+  CPoint1 WriteProperties PropertyBag
+write: err 0 
+P len=144
+  0000: 93 B2 00 00 90 00 00 00 09 00 01 00 70 00 00 00
+  0010: 00 00 00 00 70 00 FC 56 F2 43 E6 94 3E 40 AA 8F
+  0020: 16 F5 BC A8 CE 93 93 B2 00 00 68 00 00 00 03 00
+  0030: 01 00 78 00 00 00 14 00 00 00 78 00 0A 00 00 00
+  0040: 00 00 03 00 01 00 79 00 00 00 14 00 00 00 79 00
+  0050: 14 00 00 00 00 00 08 00 04 00 64 97 0D 84 1C 00
+  0060: 00 00 6E 00 61 00 6D 00 65 00 02 00 00 00 70 00
+  0070: 74 00 05 00 03 00 66 20 0C D0 BC FF FF FF 74 00
+  0080: 61 00 67 00 00 00 00 00 00 00 0C 40 00 00 00 00
+== defaults
+  CPoint2 Initialize
+  CPoint2 InitProperties
+  CPoint2 WriteProperties PropertyBag
+Q len=72
+  0000: 93 B2 00 00 48 00 00 00 09 00 01 00 71 00 00 00
+  0010: 00 00 00 00 71 00 FC 56 F2 43 E6 94 3E 40 AA 8F
+  0020: 16 F5 BC A8 CE 93 93 B2 00 00 20 00 00 00 08 00
+  0030: 03 00 66 20 0C D0 00 00 00 00 74 00 61 00 67 00
+  0040: 00 00 00 00 00 00 00 00
+  CPoint2 Terminate
+== nested
+  CPoint3 Initialize
+  CPoint3 InitProperties
+  CPoint1 WriteProperties PropertyBag
+  CPoint3 WriteProperties PropertyBag
+P nested len=304
+  0000: 93 B2 00 00 30 01 00 00 09 00 01 00 70 00 00 00
+  0010: 18 01 00 00 70 00 FC 56 F2 43 E6 94 3E 40 AA 8F
+  0020: 16 F5 BC A8 CE 93 93 B2 00 00 F8 00 00 00 03 00
+  0030: 01 00 78 00 00 00 14 00 00 00 78 00 0A 00 00 00
+  0040: 00 00 03 00 01 00 79 00 00 00 14 00 00 00 79 00
+  0050: 14 00 00 00 00 00 08 00 04 00 64 97 0D 84 1C 00
+  0060: 00 00 6E 00 61 00 6D 00 65 00 02 00 00 00 70 00
+  0070: 74 00 05 00 03 00 66 20 0C D0 1C 00 00 00 74 00
+  0080: 61 00 67 00 00 00 00 00 00 00 0C 40 00 00 0D 00
+  0090: 05 00 65 B4 3D A2 A0 FF FF FF 63 00 68 00 69 00
+  00A0: 6C 00 64 00 FC 56 F2 43 E6 94 3E 40 AA 8F 16 F5
+  00B0: BC A8 CE 93 93 B2 00 00 68 00 00 00 03 00 01 00
+  00C0: 78 00 00 00 14 00 00 00 78 00 01 00 00 00 00 00
+  00D0: 03 00 01 00 79 00 00 00 14 00 00 00 79 00 00 00
+  00E0: 00 00 00 00 08 00 04 00 64 97 0D 84 20 00 00 00
+  00F0: 6E 00 61 00 6D 00 65 00 03 00 00 00 6B 00 69 00
+  0100: 64 00 00 00 08 00 03 00 66 20 0C D0 B8 FF FF FF
+  0110: 74 00 61 00 67 00 00 00 00 00 00 00 00 00 00 00
+  0120: 02 00 01 00 7A 00 00 00 E8 FE FF FF 7A 00 05 00
+== read back
+  CPoint4 Initialize
+  CPoint4 ReadProperties PropertyBag
+  CPoint5 Initialize
+  CPoint5 ReadProperties PropertyBag
+  CPoint5 read X=1 Y=0 Name=kid Tag=String: Child=Nothing
+  CPoint4 read X=10 Y=20 Name=pt Tag=Double:3,5 Child=CPoint
+read: err 0 
+q CPoint X=10 Y=20 Name=pt Tag=3,5 child X=1 Name=kid same=False
+Z=5
+  CPoint4 Terminate
+  CPoint5 Terminate
+== read again
+  CPoint6 Initialize
+  CPoint6 ReadProperties PropertyBag
+  CPoint7 Initialize
+  CPoint7 ReadProperties PropertyBag
+  CPoint7 read X=1 Y=0 Name=kid Tag=String: Child=Nothing
+  CPoint6 read X=10 Y=20 Name=pt Tag=Double:3,5 Child=CPoint
+Id 6
+  CPoint6 Terminate
+  CPoint7 Terminate
+== the same object twice
+  CPoint1 WriteProperties PropertyBag
+  CPoint3 WriteProperties PropertyBag
+  CPoint1 WriteProperties PropertyBag
+  CPoint3 WriteProperties PropertyBag
+P1 P2 len=568
+  0000: 93 B2 00 00 38 02 00 00 09 00 02 00 31 00 0E 00
+  0010: 18 01 00 00 70 00 31 00 FC 56 F2 43 E6 94 3E 40
+  0020: AA 8F 16 F5 BC A8 CE 93 93 B2 00 00 F8 00 00 00
+  0030: 03 00 01 00 78 00 00 00 14 00 00 00 78 00 0A 00
+  0040: 00 00 00 00 03 00 01 00 79 00 00 00 14 00 00 00
+  0050: 79 00 14 00 00 00 00 00 08 00 04 00 64 97 0D 84
+  0060: 1C 00 00 00 6E 00 61 00 6D 00 65 00 02 00 00 00
+  0070: 70 00 74 00 05 00 03 00 66 20 0C D0 1C 00 00 00
+  0080: 74 00 61 00 67 00 00 00 00 00 00 00 0C 40 00 00
+  0090: 0D 00 05 00 65 B4 3D A2 A0 FF FF FF 63 00 68 00
+  00A0: 69 00 6C 00 64 00 FC 56 F2 43 E6 94 3E 40 AA 8F
+  00B0: 16 F5 BC A8 CE 93 93 B2 00 00 68 00 00 00 03 00
+  00C0: 01 00 78 00 00 00 14 00 00 00 78 00 01 00 00 00
+  00D0: 00 00 03 00 01 00 79 00 00 00 14 00 00 00 79 00
+  00E0: 00 00 00 00 00 00 08 00 04 00 64 97 0D 84 20 00
+  00F0: 00 00 6E 00 61 00 6D 00 65 00 03 00 00 00 6B 00
+  0100: 69 00 64 00 00 00 08 00 03 00 66 20 0C D0 B8 FF
+  0110: FF FF 74 00 61 00 67 00 00 00 00 00 00 00 00 00
+  0120: 09 00 02 00 32 00 0E 00 E8 FE FF FF 70 00 32 00
+  0130: FC 56 F2 43 E6 94 3E 40 AA 8F 16 F5 BC A8 CE 93
+  0140: 93 B2 00 00 F8 00 00 00 03 00 01 00 78 00 00 00
+  0150: 14 00 00 00 78 00 0A 00 00 00 00 00 03 00 01 00
+  0160: 79 00 00 00 14 00 00 00 79 00 14 00 00 00 00 00
+  0170: 08 00 04 00 64 97 0D 84 1C 00 00 00 6E 00 61 00
+  0180: 6D 00 65 00 02 00 00 00 70 00 74 00 05 00 03 00
+  0190: 66 20 0C D0 1C 00 00 00 74 00 61 00 67 00 00 00
+  01A0: 00 00 00 00 0C 40 00 00 0D 00 05 00 65 B4 3D A2
+  01B0: A0 FF FF FF 63 00 68 00 69 00 6C 00 64 00 FC 56
+  01C0: F2 43 E6 94 3E 40 AA 8F 16 F5 BC A8 CE 93 93 B2
+  01D0: 00 00 68 00 00 00 03 00 01 00 78 00 00 00 14 00
+  01E0: 00 00 78 00 01 00 00 00 00 00 03 00 01 00 79 00
+  01F0: 00 00 14 00 00 00 79 00 00 00 00 00 00 00 08 00
+  0200: 04 00 64 97 0D 84 20 00 00 00 6E 00 61 00 6D 00
+  0210: 65 00 03 00 00 00 6B 00 69 00 64 00 00 00 08 00
+  0220: 03 00 66 20 0C D0 B8 FF FF FF 74 00 61 00 67 00
+  0230: 00 00 00 00 00 00 00 00
+  CPoint8 Initialize
+  CPoint8 ReadProperties PropertyBag
+  CPoint9 Initialize
+  CPoint9 ReadProperties PropertyBag
+  CPoint9 read X=1 Y=0 Name=kid Tag=String: Child=Nothing
+  CPoint8 read X=10 Y=20 Name=pt Tag=Double:3,5 Child=CPoint
+  CPoint10 Initialize
+  CPoint10 ReadProperties PropertyBag
+  CPoint11 Initialize
+  CPoint11 ReadProperties PropertyBag
+  CPoint11 read X=1 Y=0 Name=kid Tag=String: Child=Nothing
+  CPoint10 read X=10 Y=20 Name=pt Tag=Double:3,5 Child=CPoint
+P1 is P2: False
+  CPoint8 Terminate
+  CPoint9 Terminate
+  CPoint10 Terminate
+  CPoint11 Terminate
+== child written without a default (gCM 1)
+  CPoint12 Initialize
+  CPoint12 InitProperties
+  CPoint12 WriteProperties PropertyBag
+Q gCM1 len=112
+  0000: 93 B2 00 00 70 00 00 00 09 00 01 00 71 00 00 00
+  0010: 00 00 00 00 71 00 FC 56 F2 43 E6 94 3E 40 AA 8F
+  0020: 16 F5 BC A8 CE 93 93 B2 00 00 48 00 00 00 03 00
+  0030: 01 00 78 00 00 00 14 00 00 00 78 00 FF FF FF FF
+  0040: 00 00 03 00 01 00 79 00 00 00 14 00 00 00 79 00
+  0050: 00 00 00 00 00 00 08 00 03 00 66 20 0C D0 D8 FF
+  0060: FF FF 74 00 61 00 67 00 00 00 00 00 00 00 00 00
+  CPoint12 Terminate
+== Object and Variant
+  CPoint1 WriteProperties PropertyBag
+  CPoint3 WriteProperties PropertyBag
+  CPoint1 WriteProperties PropertyBag
+  CPoint3 WriteProperties PropertyBag
+O V len=568 vt 9 0
+  CPoint13 Initialize
+  CPoint13 ReadProperties PropertyBag
+  CPoint14 Initialize
+  CPoint14 ReadProperties PropertyBag
+  CPoint14 read X=1 Y=0 Name=kid Tag=String: Child=Nothing
+  CPoint13 read X=10 Y=20 Name=pt Tag=Double:3,5 Child=CPoint
+v CPoint 9
+  CPoint13 Terminate
+  CPoint14 Terminate
+  CPoint15 Initialize
+  CPoint15 ReadProperties PropertyBag
+  CPoint16 Initialize
+  CPoint16 ReadProperties PropertyBag
+  CPoint16 read X=1 Y=0 Name=kid Tag=String: Child=Nothing
+  CPoint15 read X=10 Y=20 Name=pt Tag=Double:3,5 Child=CPoint
+o CPoint
+  CPoint15 Terminate
+  CPoint16 Terminate
+== wrong types
+  CPoint17 Initialize
+  CPoint17 ReadProperties PropertyBag
+  CPoint18 Initialize
+  CPoint18 ReadProperties PropertyBag
+  CPoint18 read X=1 Y=0 Name=kid Tag=String: Child=Nothing
+  CPoint17 read X=10 Y=20 Name=pt Tag=Double:3,5 Child=CPoint
+  CPoint17 Terminate
+  CPoint18 Terminate
+Set CPlain: err 13 Type mismatch
+  CPoint19 Initialize
+  CPoint19 ReadProperties PropertyBag
+  CPoint20 Initialize
+  CPoint20 ReadProperties PropertyBag
+  CPoint20 read X=1 Y=0 Name=kid Tag=String: Child=Nothing
+  CPoint19 read X=10 Y=20 Name=pt Tag=Double:3,5 Child=CPoint
+  CPoint19 Terminate
+  CPoint20 Terminate
+Let Long: err 438 Object doesn't support this property or method
+== missing
+default Nothing: err 0 
+Nothing
+no default: err 327 Data value named 'Nope' not found
+== Nothing
+N len=40
+  0000: 93 B2 00 00 28 00 00 00 09 00 01 00 6E 00 00 00
+  0010: 00 00 00 00 6E 00 00 00 00 00 00 00 00 00 00 00
+  0020: 00 00 00 00 00 00 00 00
+read N: err 0 
+Nothing
+== not persistable
+CPlain: err 330 Illegal parameter.  Can't write object because it does not support persistence.
+after len=8
+  0000: 93 B2 00 80 08 00 00 00
+Collection: err 330 Illegal parameter.  Can't write object because it does not support persistence.
+== a class without events
+CE len=48
+  0000: 93 B2 00 00 30 00 00 00 09 00 02 00 65 60 0C 00
+  0010: 00 00 00 00 63 00 65 00 64 85 EF 3B 7C 4D 41 4B
+  0020: 86 2D EF 4D 28 0F 83 73 93 B2 00 80 08 00 00 00
+ce.V=0
+== objects in an object's bag (gCM 2)
+  CPoint1 WriteProperties PropertyBag
+  CPoint3 WriteProperties PropertyBag
+P gCM2 len=528
+  0000: 93 B2 00 00 10 02 00 00 09 00 01 00 70 00 00 00
+  0010: 00 00 00 00 70 00 FC 56 F2 43 E6 94 3E 40 AA 8F
+  0020: 16 F5 BC A8 CE 93 93 B2 00 00 E8 01 00 00 03 00
+  0030: 01 00 78 00 00 00 14 00 00 00 78 00 0A 00 00 00
+  0040: 00 00 03 00 01 00 79 00 00 00 14 00 00 00 79 00
+  0050: 14 00 00 00 00 00 08 00 04 00 64 97 0D 84 1C 00
+  0060: 00 00 6E 00 61 00 6D 00 65 00 02 00 00 00 70 00
+  0070: 74 00 05 00 03 00 66 20 0C D0 1C 00 00 00 74 00
+  0080: 61 00 67 00 00 00 00 00 00 00 0C 40 00 00 0D 00
+  0090: 05 00 65 B4 3D A2 08 01 00 00 63 00 68 00 69 00
+  00A0: 6C 00 64 00 FC 56 F2 43 E6 94 3E 40 AA 8F 16 F5
+  00B0: BC A8 CE 93 93 B2 00 00 E0 00 00 00 03 00 01 00
+  00C0: 78 00 00 00 14 00 00 00 78 00 01 00 00 00 00 00
+  00D0: 03 00 01 00 79 00 00 00 14 00 00 00 79 00 00 00
+  00E0: 00 00 00 00 08 00 04 00 64 97 0D 84 20 00 00 00
+  00F0: 6E 00 61 00 6D 00 65 00 03 00 00 00 6B 00 69 00
+  0100: 64 00 00 00 08 00 03 00 66 20 0C D0 18 00 00 00
+  0110: 74 00 61 00 67 00 00 00 00 00 00 00 0D 00 02 00
+  0120: 31 A0 0C 00 28 00 00 00 65 00 31 00 64 85 EF 3B
+  0130: 7C 4D 41 4B 86 2D EF 4D 28 0F 83 73 93 B2 00 80
+  0140: 08 00 00 00 0D 00 02 00 31 E0 0D 00 28 00 00 00
+  0150: 6F 00 31 00 64 85 EF 3B 7C 4D 41 4B 86 2D EF 4D
+  0160: 28 0F 83 73 93 B2 00 80 08 00 00 00 0D 00 02 00
+  0170: 31 C0 0E 00 50 FF FF FF 76 00 31 00 64 85 EF 3B
+  0180: 7C 4D 41 4B 86 2D EF 4D 28 0F 83 73 93 B2 00 80
+  0190: 08 00 00 00 00 00 0D 00 02 00 31 A0 0C 00 28 00
+  01A0: 00 00 65 00 31 00 64 85 EF 3B 7C 4D 41 4B 86 2D
+  01B0: EF 4D 28 0F 83 73 93 B2 00 80 08 00 00 00 0D 00
+  01C0: 02 00 31 E0 0D 00 28 00 00 00 6F 00 31 00 64 85
+  01D0: EF 3B 7C 4D 41 4B 86 2D EF 4D 28 0F 83 73 93 B2
+  01E0: 00 80 08 00 00 00 0D 00 02 00 31 C0 0E 00 48 FE
+  01F0: FF FF 76 00 31 00 64 85 EF 3B 7C 4D 41 4B 86 2D
+  0200: EF 4D 28 0F 83 73 93 B2 00 80 08 00 00 00 00 00
+  CPoint21 Initialize
+  CPoint21 ReadProperties PropertyBag
+  CPoint22 Initialize
+  CPoint22 ReadProperties PropertyBag
+  E1 CEmpty 0
+  N2 Nothing
+  CPoint22 ReadProperties ERR 327 Data value named 'N1' not found
+  E1 CEmpty 0
+  N2 Nothing
+  CPoint21 ReadProperties ERR 327 Data value named 'N1' not found
+  CPoint21 Terminate
+  CPoint22 Terminate
+== Empty in an object's bag (gCM 3)
+  CPoint23 Initialize
+  CPoint23 InitProperties
+  CPoint23 WriteProperties PropertyBag
+  CPoint23 Terminate
+Q gCM3 len=180
+  0000: 93 B2 00 00 B4 00 00 00 09 00 01 00 71 00 00 00
+  0010: 00 00 00 00 71 00 FC 56 F2 43 E6 94 3E 40 AA 8F
+  0020: 16 F5 BC A8 CE 93 93 B2 00 00 8C 00 00 00 03 00
+  0030: 01 00 78 00 00 00 14 00 00 00 78 00 FF FF FF FF
+  0040: 00 00 03 00 01 00 79 00 00 00 14 00 00 00 79 00
+  0050: 00 00 00 00 00 00 08 00 04 00 64 97 0D 84 1C 00
+  0060: 00 00 6E 00 61 00 6D 00 65 00 01 00 00 00 65 00
+  0070: 00 00 08 00 03 00 66 20 0C D0 18 00 00 00 74 00
+  0080: 61 00 67 00 00 00 00 00 00 00 08 00 02 00 33 A0
+  0090: 0C 00 14 00 00 00 65 00 33 00 00 00 00 00 08 00
+  00A0: 02 00 34 A0 0C 00 90 FF FF FF 65 00 34 00 00 00
+  00B0: 00 00 00 00
+  CPoint24 Initialize
+  CPoint24 ReadProperties PropertyBag
+  E3 String E4 String
+  CPoint24 read X=-1 Y=0 Name=e Tag=String: Child=Nothing
+  CPoint24 Terminate
+== a Private class
+  CPriv InitProperties
+  CPriv WriteProperties
+read PV: err 713
+Nothing
+== cut short, a CLSID of no class
+cut: err 5 Invalid procedure call or argument
+  CPoint1 WriteProperties PropertyBag
+  CPoint3 WriteProperties PropertyBag
+CLSID: err 713 Class not registered. 
+Looking for object with CLSID:{43F25603-94E6-403E-AA8F-16F5BCA8CE93}
+Nothing
+== CreateObject
+  CPoint25 Initialize
+  CPoint25 InitProperties
+CreateObject: err 0 
+  CPoint25 Terminate
+== a default that is the object, a bag never written
+len 0
+== PropertyChanged
+  CPoint1 PropertyChanged err 0
+== the bytes in a file, VB6's bytes (vb6pb.bin: pb24.bin of VB6)
+  CPoint1 WriteProperties PropertyBag
+  CPoint3 WriteProperties PropertyBag
+  CPoint26 Initialize
+  CPoint26 ReadProperties PropertyBag
+  CPoint27 Initialize
+  CPoint27 ReadProperties PropertyBag
+  CPoint27 read X=1 Y=0 Name=kid Tag=String: Child=Nothing
+  CPoint26 read X=10 Y=20 Name=pt Tag=Double:3,5 Child=CPoint
+vb6pb: X=10 Name=pt Child=kid
+  CPoint26 Terminate
+  CPoint27 Terminate
+== end
+  CPoint1 Terminate
+  CPoint3 Terminate
+done

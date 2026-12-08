@@ -261,6 +261,9 @@ typedef struct vb_member { const char *name; vb_i32 kind; vb_thunk fn;   /* name
        of parameters, the Optional / ParamArray ones among them, the VarType of the value (24: none) */
     const char *pname; vb_i32 nparams, nopt, rvt;
     const char *pnames; /* the names of its parameters, lower case, separated by commas (named arguments) */ } vb_member;
+/* a Persistable class (Phase 24): its CLSID (the bytes of PropertyBag.Contents) and its Class_InitProperties,
+   Class_ReadProperties(PropBag), Class_WriteProperties(PropBag) (thunks, 0 if it has none) */
+typedef struct vb_persist { unsigned char clsid[16]; vb_thunk initp, readp, writep; } vb_persist;
 struct vb_class {
     const char *name;                  /* TypeName */
     vb_i32 size;
@@ -280,8 +283,12 @@ struct vb_class {
                                           interface compiled into two units is one class */
     const struct vb_comvt *const *comvts;   /* Implements of interfaces of type libraries: their vtables
                                                (0-terminated; com.c gives them to COM, Phase 15.3) */
+    const vb_persist *persist;         /* a Persistable class, or 0 */
 };
-vbobj vb_onew(const vb_class *c);              /* New c: a temporary reference */
+vbobj vb_onew(const vb_class *c);              /* New c: a temporary reference (+ Class_InitProperties) */
+vbobj vb_onew_bare(const vb_class *c);         /* the object ReadProperty makes: no Class_InitProperties */
+void vb_persist_register(const vb_class *c);   /* a Persistable class of the program (cgen) */
+const vb_class *vb_persist_find(const unsigned char *clsid);   /* the class of a CLSID, or 0 */
 void vb_class_private(const vb_class *c);       /* a private class of the program (cgen): its objects stay inside */
 int vb_obj_private(vbobj o);                    /* an object of such a class: COM may not have it elsewhere */
 void vb_oaddref(vbobj o);
@@ -953,6 +960,9 @@ extern VB_IMPORT vb_i32 (*vb_objptr_hook)(vbobj o);
 vb_i32 vb_objptr(vbobj o, const char *iid);   /* ObjPtr: the number of the object, or of COM's interface (Windows) */
 vb_i32 vb_objmap(vbobj o);                    /* the map number of the object itself (kind 5) */
 vb_dllarg vb_dllarg_obj(vbobj o, const char *iid);   /* ByVal object to a Declare: ObjPtr number, or COM's interface */
+vb_dllarg vb_dllarg_var(vbvar v, vbs *tmp, vb_i32 wide);   /* a Variant to the "..." of a variadic Declare (#11) */
+/* vb_declare.cconv: 1 CDecl; 2 a variadic procedure (ByVal ParamArray Args() As Any), 4 its arguments as a va_list
+   (ByRef ParamArray); the number of the fixed arguments << 8 */
 /* cconv 1: Declare ... CDecl Lib (the caller takes the arguments off the stack: x86); fn and state 2 set by the
  * compiler for a procedure of an object file linked into the program (Lib "x.obj" / "x.o") */
 typedef struct vb_declare { const char *lib, *entry; void *fn; vb_i32 state; vb_i32 cconv; } vb_declare;
@@ -1082,6 +1092,7 @@ vbobj vbf_clipboard(void);                               /* the Clipboard object
 vbobj vbf_licenses(void);                                /* the Licenses collection */
 vbobj vbf_printer(void);                                 /* the Printer object (a PDF file) */
 vbobj vbf_printers(void);
+void vbf_set_printer(vbobj p);                   /* Set Printer = Printers(i) */
 void vbf_start(vbobj form);                              /* Startup = a form */
 void vbf_run(void);                                      /* runs until no form is loaded */
 void vbf_use(void);                                      /* links the forms runtime */

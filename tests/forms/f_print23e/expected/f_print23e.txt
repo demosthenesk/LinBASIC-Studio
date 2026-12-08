@@ -1,0 +1,2 @@
+form W=5040 H=4170 SW=4800 SH=3600 tpp=15
+PrintForm err 0  Page=1
