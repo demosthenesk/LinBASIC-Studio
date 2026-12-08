@@ -7832,7 +7832,8 @@ VB_OBJECT_TYPES = {'control', 'form', 'mdiform', 'commandbutton', 'label', 'text
                    'containedcontrols', 'extender', 'datamembers', 'databindings', 'databinding', 'licenses',
                    'licenseinfo', 'dataobject', 'dataobjectfiles', 'ipicturedisp', 'ipicture', 'ifontdisp', 'ifont',
                    'errobject', 'printer', 'asyncproperty', 'vbcontrolextender', 'screen', 'app', 'clipboard', 'global',
-                   'propertypage', 'userdocument', 'selectedcontrols', 'hyperlink'}
+                   'propertypage', 'userdocument', 'selectedcontrols', 'hyperlink',
+                   'eventinfo', 'eventparameters', 'eventparameter'}   # (VBRUN: ObjectEvent of a VBControlExtender)
 
 # the numeric types of stdole that user controls use (OLE_COLOR ...)
 OLE_TYPES = {'ole_color': 'Long', 'ole_handle': 'Long', 'ole_tristate': 'Long', 'ole_optexclusive': 'Variant',

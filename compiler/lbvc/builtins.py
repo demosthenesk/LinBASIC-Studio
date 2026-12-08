@@ -114,7 +114,7 @@ for _n, _p, _r, _c in [
         ('EOF', ['Long'], 'Boolean', 'vb_eof'), ('LOF', ['Long'], 'Long', 'vb_lof'),
         ('Loc', ['Long'], 'Long', 'vb_loc'), ('Seek', ['Long'], 'Long', 'vb_seekpos'),
         ('FileLen', ['String'], 'Long', 'vb_filelen'),
-        ('VarType', ['Variant'], 'Long', 'vb_vartype'), ('TypeName', ['Variant'], 'String', 'vb_typename')]:
+        ('VarType', ['Variant'], 'Long', 'vb_vartype_def'), ('TypeName', ['Variant'], 'String', 'vb_typename')]:
     if _p is not None:
         simple(_n, _p, _r, _c, dollar=_r == 'String')
 

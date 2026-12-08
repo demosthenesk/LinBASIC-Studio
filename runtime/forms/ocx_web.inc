@@ -102,10 +102,13 @@ struct OcxWebBrowser : Ocx {
     }
 
     /* ------------------------------------------------ events */
+    int firing = 0;                             /* inside one of its events */
     bool fire(const char *ev, int argc = 0, vbvar *argv = nullptr)
     {
         std::shared_ptr<bool> a = alive;
+        firing++;
         fire_ctl(c, ev, argc, argv);
+        if (*a) firing--;
         return *a;
     }
     bool ev_s(const char *ev, const QString &s) { vbvar a = vstr(s); bool r = fire(ev, 1, &a); if (r) vb_vfree(&a); return r; }
@@ -122,7 +125,7 @@ struct OcxWebBrowser : Ocx {
     bool before(const QString &given, long flags, bool *gone)
     {
         vbvar a[7] = { vb_v_obj(c->self), vstr(given), vb_v_l((vb_i32)flags), vstr(QString()), vb_v_empty(),
-                       vb_v_empty(), vbool(false) };
+                       vstr(QString()), vbool(false) };   /* (Headers: "", as IE: VB6 oracle DEV-26X/objev) */
         *gone = !fire("beforenavigate2", 7, a);
         if (*gone) return false;
         bool cancel = vb_v2l(a[6]) != 0;
@@ -212,6 +215,14 @@ struct OcxWebBrowser : Ocx {
     /* mode 0: a new page, 1: back, 2: forward */
     void navigate(const QString &given, long flags, int mode)
     {
+        if (firing) {                           /* Navigate inside one of its events (DocumentComplete): IE starts it
+                                                   after the event, BeforeNavigate2 comes later (VB6 oracle objev) */
+            std::shared_ptr<bool> a = alive;
+            QTimer::singleShot(0, v ? (QObject *)v.data() : qApp, [this, a, given, flags, mode]() {
+                if (*a) navigate(given, flags, mode);
+            });
+            return;
+        }
         QUrl u = to_url(given, cur.url);
         bool gone = false;
         if (!before(given, flags, &gone)) {
@@ -341,6 +352,11 @@ struct OcxWebBrowser : Ocx {
                     n == "document" || n == "hwnd")) {
             vb_raise(383);                      /* read-only */
             return vb_v_empty();
+        }
+        if (n == "lbdefault") {                 /* the default property: IWebBrowser2.Name (VarType 8 of pDisp in the
+                                                   events, VB6 oracle DEV-26X/objev) */
+            if (set) { vb_raise(383); return vb_v_empty(); }
+            return vstr(QString("Microsoft Web Browser Control"));
         }
         if (n == "navigate" || n == "navigate2") {
             if (argc < 1) { vb_raise(449); return vb_v_empty(); }

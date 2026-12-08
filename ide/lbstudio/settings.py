@@ -52,6 +52,7 @@ DEFAULTS = {
     "addin_tempmgr_startup": False,  # Add-In Manager: VB 6 Template Manager, Load on Startup (22.2)
     "addin_wizmgr_startup": False,  # Add-In Manager: VB 6 Wizard Manager, Load on Startup (22.3)
     "templates_dir": "",  # Tools > Options > Environment: the templates of the Template Manager (empty: our own)
+    "temp_dir": "",       # Tools > Options > Environment > Temporary folder (empty: paths.default_temp_dir())
     "user_addins": [],  # the add-ins of the user (phase 12.5): [{"progid", "name", "description", "exe", "vbp",
                         # "startup", "cmdline", "cmdsafe"}], registered by Make of an add-in project
     "apiviewer_last": "",  # API Viewer: the file loaded last (View > Load Last File)

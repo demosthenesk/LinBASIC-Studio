@@ -70,7 +70,7 @@ def _env():
     from PyQt6.QtCore import QProcessEnvironment
     env = QProcessEnvironment.systemEnvironment()
     env.insert("LBVC_RUNTIME", paths.RUNTIME)
-    return env
+    return paths.temp_env(env)                  # (the temporary folder of the IDE)
 
 
 def _build(digest, folder, vbp, codepage, project):

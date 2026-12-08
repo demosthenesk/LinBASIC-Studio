@@ -227,6 +227,7 @@ int vb_ax_extent(void *ax, double *w, double *h) { (void)ax; (void)w; (void)h; r
 void vb_ax_move(void *ax, int w, int h) { (void)ax; (void)w; (void)h; }
 int vb_ax_events(void *ax, void (*fn)(void *ctx, const char *name, vb_i32 argc, vbvar *argv), void *ctx)
 { (void)ax; (void)fn; (void)ctx; return 0; }
+int vb_ax_evnames(void *ax, const char *lname, char *out, int cap) { (void)ax; (void)lname; (void)out; (void)cap; return 0; }
 void vb_ax_destroy(void *ax) { (void)ax; }
 int vb_ax_focus_events(void *ax, void (*fn)(void *ctx, int what), void *ctx) { (void)ax; (void)fn; (void)ctx; return 0; }
 int vb_ax_focusable(void *ax) { (void)ax; return 0; }
@@ -2030,7 +2031,10 @@ static HRESULT STDMETHODCALLTYPE ev_invoke(IDispatch *This, DISPID id, REFIID ri
     if (argv) {
         vbvar *orig = (vbvar *)calloc((size_t)(argc ? argc : 1), sizeof(vbvar));
         for (vb_i32 i = 0; i < argc && !vb_errpend; i++) {
-            vb_vset(&argv[i], from_variant(&dp->rgvarg[argc - 1 - i]));
+            vbvar v = from_variant(&dp->rgvarg[argc - 1 - i]);
+            if (vb_errpend) { vb_err_clear_pending(); v = vb_v_empty(); }   /* a type VB cannot have (PostData of
+                                                   BeforeNavigate2 of IE, 458): Empty, and the event still comes */
+            vb_vset(&argv[i], v);
             if (orig) vb_vset(&orig[i], argv[i]);
         }
         if (!vb_errpend) { if (k->cb) k->cb(k->ctx, name, argc, argv); else vb_fire_named(src, name, argc, argv); }
@@ -3009,6 +3013,45 @@ int vb_ax_events(void *ax, void (*fn)(void *ctx, const char *name, vb_i32 argc, 
     a->ev = k;
     if (getenv("VBRT_TRACE")) fprintf(stderr, "ax: events of %s connected\n", a->rcw->cls->name);
     return 1;
+}
+
+/* the name of an event of an ActiveX control and of its parameters as its type library writes them, for the
+   ObjectEvent of a VBControlExtender (EventInfo; VB6 oracle DEV-26X/objev): "Name\0p1\0p2\0\0" in out */
+int vb_ax_evnames(void *ax, const char *lname, char *out, int cap)
+{
+    vb_axc *a = (vb_axc *)ax;
+    if (!a || !a->ev || !a->ev->ti || !lname || cap < 4) return 0;
+    ITypeInfo *ti = a->ev->ti;
+    TYPEATTR *ta = 0;
+    int ok = 0;
+    if (FAILED(ITypeInfo_GetTypeAttr(ti, &ta)) || !ta) return 0;
+    for (UINT f = 0; f < ta->cFuncs && !ok; f++) {
+        FUNCDESC *fd = 0;
+        if (FAILED(ITypeInfo_GetFuncDesc(ti, f, &fd)) || !fd) continue;
+        BSTR nm[64]; UINT got = 0;
+        if (SUCCEEDED(ITypeInfo_GetNames(ti, fd->memid, nm, 64, &got)) && got) {
+            char n0[128];
+            WideCharToMultiByte(CP_UTF8, 0, nm[0], -1, n0, sizeof n0, 0, 0);
+            n0[sizeof n0 - 1] = 0;
+            char lo[128];
+            for (int i = 0; i < 128; i++) { lo[i] = (char)tolower((unsigned char)n0[i]); if (!n0[i]) break; }
+            if (!strcmp(lo, lname)) {
+                int pos = 0;
+                for (UINT i = 0; i < got; i++) {
+                    int room = cap - pos - 2;
+                    int w = room > 0 ? WideCharToMultiByte(CP_UTF8, 0, nm[i], -1, out + pos, room, 0, 0) : 0;
+                    if (w <= 0) break;
+                    pos += w;                   /* (w counts its 0) */
+                }
+                out[pos] = 0;
+                ok = 1;
+            }
+            for (UINT i = 0; i < got; i++) ole.SysFreeString(nm[i]);
+        }
+        ITypeInfo_ReleaseFuncDesc(ti, fd);
+    }
+    ITypeInfo_ReleaseTypeAttr(ti, ta);
+    return ok;
 }
 
 /* ---------------------------------------------------------------- the focus of the ActiveX controls (15.4)

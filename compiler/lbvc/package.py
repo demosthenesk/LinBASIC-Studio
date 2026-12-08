@@ -472,7 +472,7 @@ def make_appimage(app_files, added, out_dir, name, title, icon, console):
     if not tool:
         raise SystemExit("lbvc: appimagetool not found (LinBASIC Studio carries it in its AppImage; from the source: "
                          "packaging/build-appimage.sh fetches it into build/tools, or set LBVC_APPIMAGETOOL)")
-    with tempfile.TemporaryDirectory() as td:
+    with tempfile.TemporaryDirectory(prefix='lbvc-') as td:
         appdir = os.path.join(td, 'AppDir')
         shutil.copytree(app_files, os.path.join(appdir, 'usr', 'bin'))
         for a in added:

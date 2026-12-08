@@ -559,6 +559,7 @@ int vb_ax_clsid_of(const char *progid, char *out, int n);   /* Controls.Add "Lib
 int vb_ax_extent(void *ax, double *w, double *h);           /* the size the control wants (twips) */
 void vb_ax_move(void *ax, int w, int h);
 int vb_ax_events(void *ax, void (*fn)(void *ctx, const char *name, vb_i32 argc, vbvar *argv), void *ctx);
+int vb_ax_evnames(void *ax, const char *lname, char *out, int cap);   /* an event's name and parameters (ObjectEvent) */
 void vb_ax_destroy(void *ax);
 int vb_ax_focus_events(void *ax, void (*fn)(void *ctx, int what), void *ctx);   /* 1 focus in, 2 Tab, 3 Shift+Tab */
 int vb_ax_focusable(void *ax);

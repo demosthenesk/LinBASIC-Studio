@@ -1002,6 +1002,177 @@ static bool fire_sinks(vbobj self, const char *event, int argc, vbvar *argv)
     vb_sinks_end(ls, ts, ns);
     return r;
 }
+/* ---------------------------------------------------------------- ObjectEvent of a VBControlExtender
+ * WithEvents x As VBControlExtender (a control of Controls.Add): the events of the control that the extender has not
+ * itself (GotFocus, LostFocus, Validate, DragDrop, DragOver) come to x_ObjectEvent(Info As EventInfo) - Info.Name as
+ * the control's library names it, Info.EventParameters (Item by 0-based number or by name, Count, For Each), and
+ * EventParameter.Name / .Value; a Value set goes back to the control (Cancel of BeforeNavigate2). VB6 oracle
+ * VB-TESTS/DEV-26X/objev (MR, Discord 2026-12-08). */
+#include "ocx_evnames.inc"
+struct EvData {
+    QString name;
+    std::vector<QString> pnames;
+    vbvar *argv = nullptr;                      /* the control's arguments while the event runs */
+    std::vector<vbvar> vals;                    /* after it: a copy (an Info kept by the program) */
+    bool live = true;
+    ~EvData() { for (auto &v : vals) vb_vfree(&v); }
+    int count() const { return (int)(live ? pnames.size() : vals.size()); }
+    vbvar *slot(int i) { return live ? &argv[i] : &vals[(size_t)i]; }
+};
+struct EvRef { std::shared_ptr<EvData> d; int i; };
+static void evref_clear(vbobj o) { delete (EvRef *)o->ext; o->ext = nullptr; }
+static EvRef *ER(vbobj o) { return (EvRef *)vb_oid(o)->ext; }
+static vbvar evinfo_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found);
+static vbvar evparams_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found);
+static vbvar evparam_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found);
+static vb_i32 evparams_count(vbobj o) { EvRef *r = ER(o); return r ? r->d->count() : 0; }
+static vbvar evparams_item(vbobj o, vb_i32 i);
+static const vb_class CLS_EVINFO = { "EventInfo", (vb_i32)sizeof(vbobjh), nullptr, nullptr, evref_clear, nullptr, 0, "name",
+                                     nullptr, nullptr, nullptr, evinfo_member, nullptr, nullptr };
+static const vb_class CLS_EVPARAMS = { "EventParameters", (vb_i32)sizeof(vbobjh), nullptr, nullptr, evref_clear, nullptr, 0,
+                                       "item", evparams_count, evparams_item, nullptr, evparams_member, nullptr, nullptr };
+static const vb_class CLS_EVPARAM = { "EventParameter", (vb_i32)sizeof(vbobjh), nullptr, nullptr, evref_clear, nullptr, 0,
+                                      "value", nullptr, nullptr, nullptr, evparam_member, nullptr, nullptr };
+static vbobj ev_obj(const vb_class *cls, const std::shared_ptr<EvData> &d, int i)
+{
+    vbobj o = vb_onew(cls);
+    o->ext = new EvRef{ d, i };
+    return o;
+}
+static vbvar evparams_item(vbobj o, vb_i32 i)
+{
+    EvRef *r = ER(o);
+    if (!r || i < 0 || i >= r->d->count()) return vb_v_empty();
+    return vb_vtmp(vb_v_obj(ev_obj(&CLS_EVPARAM, r->d, (int)i)));
+}
+static vbvar evinfo_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
+{
+    (void)argc; (void)argv;
+    EvRef *r = ER(o);
+    std::string n = lower(name);
+    *found = 1;
+    if (!r) { vb_raise(91); return vb_v_empty(); }
+    bool set = kind == VBM_LET || kind == VBM_SET;
+    if (n == "name" || n.empty()) { if (set) { vb_raise(383); return vb_v_empty(); } return vstr(r->d->name); }
+    if (n == "eventparameters") { if (set) { vb_raise(383); return vb_v_empty(); } return vb_vtmp(vb_v_obj(ev_obj(&CLS_EVPARAMS, r->d, 0))); }
+    *found = 0;
+    return vb_v_empty();
+}
+static vbvar evparams_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
+{
+    (void)kind;
+    EvRef *r = ER(o);
+    std::string n = lower(name);
+    *found = 1;
+    if (!r) { vb_raise(91); return vb_v_empty(); }
+    EvData *d = r->d.get();
+    if (n == "count") return vb_v_l(d->count());
+    if (n == "item" || n.empty()) {
+        if (argc < 1) { vb_raise(450); return vb_v_empty(); }
+        vbvar k = argv[0];
+        int i = -1;
+        if ((k.vt & 0xFFF) == VT_BSTR) {        /* by its name (VB6: "URL") */
+            QString s = qs(vb_v2s(k));
+            for (int j = 0; j < d->count() && j < (int)d->pnames.size(); j++)
+                if (!d->pnames[(size_t)j].compare(s, Qt::CaseInsensitive)) { i = j; break; }
+        } else i = (int)vb_v2l(k);              /* 0-based: Item(0) is the first one */
+        if (vb_errpend) return vb_v_empty();
+        if (i < 0 || i >= d->count()) {         /* DISP_E_BADINDEX, as VB6's -2147352565 */
+            vb_raise_full((vb_i32)0x8002000B, vs(QString()), vs(QString("Invalid index.")));
+            return vb_v_empty();
+        }
+        return vb_vtmp(vb_v_obj(ev_obj(&CLS_EVPARAM, r->d, i)));
+    }
+    *found = 0;
+    return vb_v_empty();
+}
+static vbvar evparam_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
+{
+    EvRef *r = ER(o);
+    std::string n = lower(name);
+    *found = 1;
+    if (!r) { vb_raise(91); return vb_v_empty(); }
+    EvData *d = r->d.get();
+    bool set = kind == VBM_LET || kind == VBM_SET;
+    if (n == "name") {
+        if (set) { vb_raise(383); return vb_v_empty(); }
+        return vstr(r->i < (int)d->pnames.size() ? d->pnames[(size_t)r->i] : QString());
+    }
+    if (n == "value" || n.empty()) {
+        if (r->i >= d->count()) return vb_v_empty();
+        vbvar *s = d->slot(r->i);
+        if (set) { if (argc) vb_vset(s, argv[argc - 1]); return vb_v_empty(); }   /* back to the control (ByRef) */
+        return vb_vtmp(*s);
+    }
+    *found = 0;
+    return vb_v_empty();
+}
+/* the event's name and its parameters as the control's library names them: an ActiveX control of COM from its type
+   information (com.c), a control of LinBASIC Studio from ocx_evnames.inc, else the name the runtime fires */
+static std::shared_ptr<EvData> ev_data(Ctl *c, const char *event, int argc, vbvar *argv)
+{
+    auto d = std::make_shared<EvData>();
+    d->name = QString::fromUtf8(event);
+    d->argv = argv;
+    QStringList ps;
+    char buf[2048];
+    bool got = false;
+    if (c->ax && vb_ax_evnames(c->ax, event, buf, (int)sizeof buf)) {   /* "Name\0p1\0p2\0\0" */
+        const char *p = buf;
+        d->name = QString::fromUtf8(p);
+        for (p += strlen(p) + 1; *p; p += strlen(p) + 1) ps << QString::fromUtf8(p);
+        got = true;
+    }
+    if (!got) {
+        std::string t = lower(c->type.c_str());
+        for (const OcxEvName *e = OCX_EVNAMES; e->type; e++)
+            if (t == e->type && !strcmp(event, e->lname)) {
+                d->name = QString::fromUtf8(e->name);
+                if (*e->params) ps = QString::fromUtf8(e->params).split(',');
+                break;
+            }
+    }
+    for (int i = 0; i < argc; i++) d->pnames.push_back(i < ps.size() ? ps[i] : QString());
+    return d;
+}
+static bool ext_own_event(const char *e)        /* the events of the VBControlExtender itself */
+{
+    return !strcmp(e, "gotfocus") || !strcmp(e, "lostfocus") || !strcmp(e, "validate") || !strcmp(e, "dragdrop") ||
+           !strcmp(e, "dragover");
+}
+static bool fire_objectevent(Ctl *c, const char *event, int argc, vbvar *argv)
+{
+    vbobj self = c->self;
+    if (!self || !vb_oid(self)->sinks || ext_own_event(event)) return false;
+    bool r = false;
+    std::shared_ptr<EvData> d;
+    vbobj *ls; const vb_fn **ts;
+    vb_i32 ns = vb_sinks_begin(self, &ls, &ts);
+    for (vb_i32 k = 0; k < ns && !vb_errpend; k++) {
+        const vb_member *oe = nullptr;
+        bool own = false;                       /* the listener has a handler of that name: not an ObjectEvent */
+        for (const vb_member *mm = (const vb_member *)ts[k]; mm->name; mm++) {
+            if (!strcmp(mm->name, event)) own = true;
+            else if (!strcmp(mm->name, "objectevent")) oe = mm;
+        }
+        if (!oe || own) continue;
+        if (!d) d = ev_data(c, event, argc, argv);
+        vbvar a = vb_v_empty();
+        vb_vset(&a, vb_v_obj(ev_obj(&CLS_EVINFO, d, 0)));
+        oe->fn(ls[k], 1, &a);
+        vb_vfree(&a);
+        if (vb_errpend) vb_unhandled();
+        r = true;
+    }
+    vb_sinks_end(ls, ts, ns);
+    if (d) {                                    /* an Info the program keeps: the values as they are now */
+        for (int i = 0; i < argc; i++) { vbvar v = vb_v_empty(); vb_vset(&v, argv[i]); d->vals.push_back(v); }
+        d->live = false;
+        d->argv = nullptr;
+    }
+    return r;
+}
+
 static bool data_filling;
 static void dde_changed(Ctl *c);
 static bool fire_ctl(Ctl *c, const char *event, int argc = 0, vbvar *argv = nullptr)
@@ -1025,6 +1196,7 @@ static bool fire_ctl(Ctl *c, const char *event, int argc = 0, vbvar *argv = null
     bool r = fire(c->form->form, n, (int)a.size(), a.data());
     for (int i = 0; i < argc; i++) argv[i] = a[i + (c->index >= 0 ? 1 : 0)];
     if (fire_sinks(self, event, argc, argv)) r = true;
+    if (fire_objectevent(c, event, argc, argv)) r = true;   /* WithEvents x As VBControlExtender */
     vb_orelease(self);
     vb_release(m);
     return r;
@@ -3559,10 +3731,18 @@ static vbvar ctl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     if (n == "parent") return vb_vtmp(vb_v_obj(c->form->form));
     if (c->ax) {                                /* an ActiveX control: the Extender, else the control itself */
         if (n == "object") { if (set) { vb_raise(383); return vb_v_empty(); } return vb_vtmp(vb_v_obj(vb_ax_object(c->ax))); }
+        /* the VBControlExtender of one Controls.Add made has no default member: VarType 9, CStr(x) 438 (VB6 oracle
+           DEV-26X/tname); x.Object has the control's */
+        if (c->added && n.empty()) { vb_raise(438); return vb_v_empty(); }
         /* invisible at run time: Left / Top only at design time (VB6 oracle f_ocxscript), the rest the control's */
         if (c->axunseen && (n == "left" || n == "top")) { vb_raise(set ? 382 : 393); return vb_v_empty(); }
         if (c->axhidden && !ax_extender(n)) { vb_raise(438); return vb_v_empty(); }
         if (c->axunseen || !ax_extender(n)) return vb_late_o(vb_ax_object(c->ax), n.c_str(), kind, argc, argv);
+    }
+    if (c->kind == K_OCX && n == "object") {   /* a control of an .ocx: x.Object is the control itself (MR's
+                                                   mBrowser.Object.Navigate, Discord 2026-12-08) */
+        if (set) { vb_raise(383); return vb_v_empty(); }
+        return vb_vtmp(vb_v_obj(o));
     }
     if (c->kind == K_USER) {                    /* its own members, then those of the Extender */
         vbvar r = uctl_member(c, n, kind, set, val, argc, argv, found);
@@ -3697,6 +3877,9 @@ static vbvar ctl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
 #endif
     if (n == "hwnd" || n == "hdc") return vb_v_l(hwnd_of(c->w, c->kind == K_PICTURE));
     if (n == "setfocus") {
+        /* a control of an .ocx that does not take the focus here (the WebBrowser): no error, ActiveControl stays as it
+           is (VB6 oracle DEV-26X/focus: SetFocus of Internet Explorer's control) */
+        if (c->kind == K_OCX && c->visible && c->enabled && c->form->visible && !ocx_focusable(c->ocx)) return vb_v_empty();
         if (!can_focus(c) || !c->form->visible) { vb_raise(5); return vb_v_empty(); }   /* Invalid procedure call or argument */
         focus_to(c->form, c);
         return vb_v_empty();
@@ -4995,17 +5178,38 @@ static vbvar ctls_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
         const char *const *props = no_props;
         if (k == K_OTHER) {                     /* an ActiveX control of COM by its ProgID (Windows) */
             char clsid[64];
-            if (!vb_ax_clsid_of(progid.toUtf8().constData(), clsid + 1, (int)sizeof clsid - 1)) { vb_raise(711); return vb_v_empty(); }
-            clsid[0] = 's';
-            const char **ap = new const char *[3];
-            ap[0] = "_LbClsid"; ap[1] = strdup(clsid); ap[2] = nullptr;
-            props = ap;
+            if (vb_ax_clsid_of(progid.toUtf8().constData(), clsid + 1, (int)sizeof clsid - 1)) {
+                clsid[0] = 's';
+                const char **ap = new const char *[3];
+                ap[0] = "_LbClsid"; ap[1] = strdup(clsid); ap[2] = nullptr;
+                props = ap;
+            } else if (progid.startsWith("Shell.Explorer", Qt::CaseInsensitive)) {
+                k = K_OCX; type = "WebBrowser";   /* Internet Explorer's control where there is none (Linux): the
+                                                     WebBrowser of LinBASIC Studio (MR, Discord 2026-12-08) */
+            } else { vb_raise(711); return vb_v_empty(); }
         }
         if (k == K_MENU) { vb_raise(711); return vb_v_empty(); }   /* Invalid class string */
         auto *d = new vbf_ctldef;
         d->cls = strdup(progid.toUtf8().constData()); d->name = strdup(cname.toUtf8().constData());
         d->index = -1; d->parent = -1; d->props = props;
         vbobj co = new_ctl_object(st, d, k, type);
+        if (k == K_OTHER && progid.contains('.')) {
+            /* TypeName of an ActiveX control of COM added by its ProgID: the ProgID without its library and its
+               version, "Shell.Explorer.2" -> "Explorer.", "MSCAL.Calendar.7" -> "Calendar." (VB6 oracle
+               DEV-26X/tname); its .Object keeps the control's own ("WebBrowser"). (A control of LinBASIC Studio is
+               its own .Object too: its TypeName stays the control's, as TypeName(x.Object) of VB6.) */
+            QString tn = progid.mid(progid.indexOf('.') + 1);
+            while (!tn.isEmpty() && tn.back().isDigit()) tn.chop(1);
+            static std::map<std::string, vb_class *> named;
+            std::string key = type + "|" + tn.toStdString();
+            auto it = named.find(key);
+            if (it == named.end()) {
+                vb_class *nc = new vb_class(*vb_oid(co)->cls);
+                nc->name = strdup(tn.toUtf8().constData());
+                it = named.emplace(key, nc).first;
+            }
+            vb_oid(co)->cls = it->second;
+        }
         Ctl *c = C(co);
         c->added = true;
         c->visible = false;                     /* a new control is invisible, 1200 x 480, no caption (f_misc) */
@@ -5017,7 +5221,12 @@ static vbvar ctls_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
         }
         c->caption.clear();
         int maxtab = -1;
-        for (vbobj x : st->ctls) if (x != co) maxtab = std::max(maxtab, C(x)->tabindex);
+        for (vbobj x : st->ctls) {              /* (a Timer, Line, Shape, Image, Menu has no TabIndex: VB6 oracle
+                                                   DEV-26X/focus, TabIndex 0 next to a Timer) */
+            Kind xk = C(x)->kind;
+            if (x != co && xk != K_TIMER && xk != K_LINE && xk != K_SHAPE && xk != K_IMAGE && xk != K_MENU)
+                maxtab = std::max(maxtab, C(x)->tabindex);
+        }
         c->tabindex = maxtab + 1;
         st->byname[key] = co;
         QWidget *parent = st->canvas;

@@ -458,6 +458,79 @@ def t_ondemand(d):
     done(w)
 
 
+def t_tempdir(d):
+    """the temporary folder of the IDE (MR, Discord 2026-12-08: one folder the antivirus leaves alone): by default a
+    folder of LinBASIC Studio in the system's one; Tools > Options > Environment > Temporary folder; F5 builds and
+    runs its program there, and the program keeps the system's TEMP; leftovers of earlier runs removed, other files
+    kept; a folder that cannot be used falls back (a warning); lbvc --temp"""
+    import subprocess
+    import tempfile as tf
+    from lbstudio.dialogs import OptionsDialog
+    dflt = paths.default_temp_dir()
+    assert os.path.dirname(dflt) == paths.SYSTEM_TEMP and os.path.basename(dflt).lower().startswith("linbasic"), dflt
+    a = os.path.join(d, "tmpA")
+    os.makedirs(a)
+    old_t = time.time() - 2 * 86400
+    for n, isdir in (("lbstudio-old", True), ("lbvc-old", True), ("lbax1.txt", False), ("other.txt", False),
+                     ("lbstudio-new", True)):
+        p = os.path.join(a, n)
+        if isdir:
+            os.makedirs(os.path.join(p, "x"))
+        else:
+            open(p, "w").close()
+        if n != "lbstudio-new":
+            os.utime(p, (old_t, old_t))
+    try:
+        assert paths.set_temp_dir(a) == a and tf.gettempdir() == a and not paths.TEMP_ERROR
+        assert sorted(os.listdir(a)) == ["lbstudio-new", "other.txt"], os.listdir(a)
+        f = os.path.join(d, "afile")
+        open(f, "w").close()
+        got = paths.set_temp_dir(os.path.join(f, "sub"))       # (not a folder): the default one, and why
+        assert got == dflt and tf.gettempdir() == dflt and "cannot be used" in paths.TEMP_ERROR, paths.TEMP_ERROR
+        w = MainWindow()
+        w.show()
+        dlg = OptionsDialog(w)
+        assert dlg.temp_dir.text() == "" and dlg.temp_dir.placeholderText() == dflt
+        b = os.path.join(d, "tmp B")
+        dlg.temp_dir.setText(b)
+        dlg._ok()
+        assert w.S["temp_dir"] == b and tf.gettempdir() == b and os.path.isdir(b) and not paths.TEMP_ERROR
+        assert OptionsDialog(w).temp_dir.text() == b
+        p = w.project
+        w.add_module("Module")
+        code(w, p.module("Module1"),
+             "Option Explicit\n\nSub Main()\n    Dim f As Integer\n    f = FreeFile\n"
+             "    Open App.Path & \"/out.txt\" For Output As #f\n"
+             "    Print #f, \"[\" & Environ$(\"TMPDIR\") & \"|\" & Environ$(\"TEMP\") & \"]\"\n    Close #f\nEnd Sub\n")
+        p.vbp.set("Startup", "Sub Main", quote=True)
+        saves(os.path.join(d, "Form1.frm"), os.path.join(d, "Module1.bas"), os.path.join(d, "TempDir.vbp"))
+        assert w.save_project()
+        w.run_start()
+        assert os.path.commonpath([w.runner.exe, b]) == b, w.runner.exe      # built and run in the folder
+        wait(w)
+        out = open(os.path.join(d, "out.txt")).read().strip()
+        want = "[" + os.environ.get("TMPDIR", "") + "|" + os.environ.get("TEMP", "") + "]"
+        assert out == want, (out, want)         # the program: the system's TEMP, as in VB6
+        assert not [n for n in os.listdir(b) if n.startswith("lbstudio-")], os.listdir(b)   # (removed after the run)
+        done(w)
+        w.close()
+        # lbvc --temp (the compiler without the IDE)
+        c = os.path.join(d, "tmpC")
+        bas = os.path.join(d, "m.bas")
+        with open(bas, "w", encoding="cp1252", newline="\r\n") as fh:
+            fh.write('Attribute VB_Name = "M"\nSub Main()\nEnd Sub\n')
+        exe = os.path.join(d, "m" + (".exe" if os.name == "nt" else ""))
+        from lbstudio.runner import lbvc_command
+        env = dict(os.environ, LBVC_RUNTIME=paths.RUNTIME)
+        r = subprocess.run(lbvc_command() + [bas, "-o", exe, "--temp", c], capture_output=True, text=True, env=env,
+                           timeout=300)
+        assert r.returncode == 0 and os.path.isfile(exe) and os.path.isdir(c), (r.returncode, r.stderr[-2000:])
+        assert not os.listdir(c), os.listdir(c)    # (lbvc's own folders removed)
+    finally:
+        settings.S["temp_dir"] = ""
+        paths.set_temp_dir("")
+
+
 MAKE_DB = """Sub MakeDb()
     Dim e As Object, db As Object, p As String
     p = App.Path & "\\ide.mdb"
@@ -8155,7 +8228,7 @@ def t_wizmgr22(d):
 TESTS = {"t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
-         "t_templates25": t_templates25}
+         "t_templates25": t_templates25, "t_tempdir": t_tempdir}
 
 
 def main():

@@ -1014,7 +1014,7 @@ def build_exe_windows_tcc(csrc, out, rt, target):
     for n in libs:
         if not os.path.exists(os.path.join(dlld, n + '.dll')):
             raise SystemExit(f"lbvc: {os.path.join(dlld, n + '.dll')} not found (runtime/build-dll-win.sh {target})")
-    with tempfile.TemporaryDirectory() as td:
+    with tempfile.TemporaryDirectory(prefix='lbvc-') as td:
         cfiles = write_units(csrc, td) + static_objects(csrc, target, td, tcc=True, tlib=os.path.join(tdir, 'lib'))
         cmd = [tcc, '-B' + tdir, '-DVB_DLL_IMPORT', '-w', '-I', rt] + cfiles + ['-L', dlld] + \
             [f'-l{n}' for n in libs] + ([] if getattr(csrc, 'console', False) else ['-Wl,-subsystem=gui']) + ['-o', out]
@@ -1071,7 +1071,7 @@ def build_exe_windows(csrc, out, rt, target):
         if not os.path.exists(dl):
             raise SystemExit(f"lbvc: {dl} not found (the database runtime for {target} is missing)")
         dblibs = [dl]
-    with tempfile.TemporaryDirectory() as td:
+    with tempfile.TemporaryDirectory(prefix='lbvc-') as td:
         cfiles = write_units(csrc, td)
         if forms:
             fl = os.path.join(kit, 'libvbforms.a')
@@ -1201,7 +1201,7 @@ def build_server_windows_tcc(csrc, out, rt, target):
         if not os.path.exists(f):
             raise SystemExit(f"lbvc: {f} not found (runtime/build-dll-win.sh {target})")
     comsrv.write_tlb(model, os.path.splitext(out)[0] + '.tlb')
-    with tempfile.TemporaryDirectory() as td:
+    with tempfile.TemporaryDirectory(prefix='lbvc-') as td:
         try:
             elf = coff_to_elf(open(srv, 'rb').read(), srv)
         except CoffError as e:
@@ -1250,7 +1250,7 @@ def build_server_windows(csrc, out, rt, target):
         out += '.exe' if exe else '.ocx' if ocx else '.dll'
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     forms = uses_forms(csrc, target) or ocx
-    with tempfile.TemporaryDirectory() as td:
+    with tempfile.TemporaryDirectory(prefix='lbvc-') as td:
         tlb = os.path.join(td, 'server.tlb')
         comsrv.write_tlb(model, tlb)
         rc = os.path.join(td, 'server.rc')
@@ -1352,7 +1352,7 @@ def build_exe(csrc, out, rt, cc=None, optimize=True, debug_build=False, target='
         raise SystemExit("lbvc: no C compiler (gcc) on this computer: sudo apt install gcc")
     if not tcc:
         ensure_runtime(rt)
-    with tempfile.TemporaryDirectory() as td:
+    with tempfile.TemporaryDirectory(prefix='lbvc-') as td:
         cfiles = write_units(csrc, td) + static_objects(csrc, target, td)
         libs = [os.path.join(rt, 'libvbrt.a'), '-lm', '-ldl']
         if uses_db(csrc):                          # DAO / ADO: SQLite and the database runtime
@@ -1417,6 +1417,9 @@ def main(argv=None):
     ap.add_argument('--ide', action='store_true',
                     help='a run of the IDE (as Run in VB6): the order of P-code, and Debug.Print (a made program has '
                          'no Debug.Print, as in VB6)')
+    ap.add_argument('--temp', default=None, metavar='FOLDER',
+                    help='the folder of the temporary files of lbvc and of the C compiler it runs (default: TMPDIR, '
+                         'TEMP or TMP, else the folder of the system); one folder an antivirus can leave alone')
     pk = ap.add_argument_group('portable package (the Package and Deployment Wizard of VB6)')
     pk.add_argument('--package', nargs='?', const='', default=None, metavar='FOLDER',
                     help='make the portable package of a .vbp: FOLDER/<program>-<target>/ with all the program needs '
@@ -1430,6 +1433,15 @@ def main(argv=None):
                     help='make the program again: auto (when a source is newer than it, or there is none), yes, no')
     pk.add_argument('--script', default=None, metavar='NAME', help='the name of the settings (<project>.lbpkg)')
     a = ap.parse_args(argv)
+    if a.temp:                                  # --temp: tempfile here, TMPDIR / TEMP / TMP for tcc, gcc, mingw
+        t = os.path.abspath(os.path.expanduser(a.temp))
+        try:
+            os.makedirs(t, exist_ok=True)
+        except OSError as e:
+            ap.error(f'--temp {a.temp}: {e.strerror or e}')
+        tempfile.tempdir = t
+        for n in ('TMPDIR', 'TEMP', 'TMP'):
+            os.environ[n] = t
     if a.package is not None:
         if len(a.inputs) != 1 or not a.inputs[0].lower().endswith('.vbp'):
             ap.error('--package: one .vbp')
@@ -1490,7 +1502,7 @@ def main(argv=None):
         sys.stderr.write(f"lbvc: COM server {out} made ({a.target}); register it with {how}\n")
         return 0
     if csrc.component:                          # an ActiveX DLL: no program of its own; Make registers it
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(prefix='lbvc-') as td:
             rt = find_runtime()
             check = (linux_tcc() + ['-c', '-o', os.path.join(td, 'x.o')] if linux_tcc() else
                      [os.environ.get('CC') or 'gcc', '-fsyntax-only']) if os.name != 'nt' else \

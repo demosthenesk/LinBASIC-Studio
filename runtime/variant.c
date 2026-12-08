@@ -406,7 +406,7 @@ vb_bool vb_v_truth(vbvar v)
 vb_i32 vb_vartype(vbvar v) { return v.vt; }   /* VT_DISPATCH = vbObject (9) */
 /* IsNull, IsEmpty: an object is its default value (VB6: IsNull(rs!Name) of a Field, an rdoColumn; the VB6 oracle
  * f_rdo1 shows the default value read for each of them); one without a default value is an object */
-vb_i32 vb_vartype_def(vbvar v)
+vb_i32 vb_vartype_def(vbvar v)   /* (VarType too: an object with a default property is its type - VB6, oracle DEV-26X/objev) */
 {
     if (v.vt != VT_DISPATCH || !v.u.o) return v.vt;
     void *keep = vb_err_stash();

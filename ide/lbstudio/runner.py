@@ -187,6 +187,7 @@ class Runner(QObject):
     def _env(self, codepage):
         env = QProcessEnvironment.systemEnvironment()
         env.insert("LBVC_RUNTIME", paths.RUNTIME)
+        paths.temp_env(env)                     # lbvc and its C compiler: the temporary folder of the IDE
         # the type libraries (Phase 15.1): the compiler gets a copy of the project; it finds them through the
         # project's own .vbp (its folder, <project>.lbproj) and the folders of Tools > Options
         if getattr(self, "project_vbp", None):

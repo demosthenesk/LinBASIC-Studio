@@ -8,6 +8,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.Qsci import QsciScintilla as S
 
 from . import vbmodel
+from . import paths
 from . import APP_NAME
 
 
@@ -297,6 +298,19 @@ class OptionsDialog(QDialog):
         row.addWidget(self.templates)
         row.addWidget(b)
         f.addRow("Templates Directory:", row)
+        # the temporary folder of the IDE and the compiler (MR, Discord 2026-12-08: one folder for the antivirus)
+        row = QHBoxLayout()
+        self.temp_dir = QLineEdit(S["temp_dir"] or "")
+        self.temp_dir.setPlaceholderText(paths.default_temp_dir())
+        self.temp_dir.setToolTip("Where LinBASIC Studio writes its temporary files: the program Run (F5) builds and "
+                                 "runs, the work of Make and of the compiler, the user controls of the designer. "
+                                 "Empty: the folder shown. An antivirus can be told to leave this one folder alone. "
+                                 "The programs you run keep the TEMP folder of the system.")
+        b = QPushButton("...")
+        b.clicked.connect(self._browse_temp)
+        row.addWidget(self.temp_dir)
+        row.addWidget(b)
+        f.addRow("Temporary folder:", row)
         # Phase 17: Microsoft Agent: LinBASIC Studio has no characters of its own: the user's .acs / .acf files
         row = QHBoxLayout()
         self.agent_chars = QLineEdit(S["agent_chars"] or "")
@@ -351,6 +365,12 @@ class OptionsDialog(QDialog):
         if path:
             self.templates.setText(path)
 
+    def _browse_temp(self):
+        path = QFileDialog.getExistingDirectory(self, "The temporary folder of LinBASIC Studio",
+                                                self.temp_dir.text() or self.temp_dir.placeholderText())
+        if path:
+            self.temp_dir.setText(path)
+
     def _browse_agent(self):
         path = QFileDialog.getExistingDirectory(self, "The folder of the Agent characters (.acs)",
                                                 self.agent_chars.text() or self.agent_chars.placeholderText())
@@ -376,6 +396,12 @@ class OptionsDialog(QDialog):
         S["typelib_folders"] = self.tl_folders.folders()
         S["agent_chars"] = self.agent_chars.text().strip()
         S["templates_dir"] = self.templates.text().strip()
+        tmp = self.temp_dir.text().strip()
+        if tmp != (S["temp_dir"] or "").strip() or paths.TEMP_ERROR:
+            S["temp_dir"] = tmp
+            paths.set_temp_dir(tmp)             # (from the next Run / Make on)
+            if paths.TEMP_ERROR and hasattr(self.main, "message"):
+                self.main.message(paths.TEMP_ERROR, "warning", show=True)
         S["startup_default_project"] = self.start_default.isChecked()
         S["run_save"] = next(n for n, rb in enumerate(self.run_save) if rb.isChecked())
         from .templdlg import KINDS

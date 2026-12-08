@@ -1,0 +1,27 @@
+type WebBrowser webRuntime False 8
+nav1
+BeforeNavigate2 EventInfo EventParameters 7: pDisp=8(Microsoft Web Browser Control) URL=8(p1.html) Flags=3 TargetFrameName=8() PostData Headers=8() Cancel=11(False)
+item0 0 pDisp
+item1 0 URL
+itemN -2147352565 
+itemURL 0 URL
+item6 0 Cancel
+tn6 0 EventParameter
+def6 0 11
+infodef 0 BeforeNavigate2
+nav1 back
+TitleChange EventInfo EventParameters 1: Text=8(p1.html)
+NavigateComplete2 EventInfo EventParameters 2: pDisp=8(Microsoft Web Browser Control) URL=8(p1.html)
+TitleChange EventInfo EventParameters 1: Text=8(Page 1)
+DocumentComplete EventInfo EventParameters 2: pDisp=8(Microsoft Web Browser Control) URL=8(p1.html)
+after p2 p1.html
+BeforeNavigate2 EventInfo EventParameters 7: pDisp=8(Microsoft Web Browser Control) URL=8(p2.html) Flags=3 TargetFrameName=8() PostData Headers=8() Cancel=11(False)
+cancel p2 True
+timer p1.html
+BeforeNavigate2 EventInfo EventParameters 7: pDisp=8(Microsoft Web Browser Control) URL=8(p3.html) Flags=3 TargetFrameName=8() PostData Headers=8() Cancel=11(False)
+TitleChange EventInfo EventParameters 1: Text=8(p3.html)
+NavigateComplete2 EventInfo EventParameters 2: pDisp=8(Microsoft Web Browser Control) URL=8(p3.html)
+TitleChange EventInfo EventParameters 1: Text=8(Page 3)
+DocumentComplete EventInfo EventParameters 2: pDisp=8(Microsoft Web Browser Control) URL=8(p3.html)
+url p3.html
+done

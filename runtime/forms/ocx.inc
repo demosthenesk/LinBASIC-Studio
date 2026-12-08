@@ -1411,7 +1411,7 @@ static const OcxType *ocx_type(const std::string &t)
         { "MSComm", nullptr, new_mscomm },
         { "Winsock", "remotehost", new_winsock },
         { "Inet", "url", new_inet },
-        { "WebBrowser", nullptr, new_webbrowser },
+        { "WebBrowser", "lbdefault", new_webbrowser },
         { "MAPISession", nullptr, new_mapisession },
         { "MAPIMessages", nullptr, new_mapimessages },
         { "MaskEdBox", "text", new_maskedbox },

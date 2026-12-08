@@ -2,6 +2,13 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **1.5.1** keeps all the temporary files of the IDE and the compiler in one folder of their own:
+> `%TEMP%\LinBASIC Studio` on Windows, or another folder set in Tools → Options → Environment → Temporary folder.
+> An antivirus can then be told to leave that one folder alone (see [The IDE](#the-ide)). A `WithEvents x As
+> VBControlExtender` gets the events of a control that `Controls.Add` made in `x_ObjectEvent(Info As EventInfo)`,
+> and `Controls.Add("Shell.Explorer.2")` makes a WebBrowser on Linux too (see
+> [ActiveX controls of other .ocx files](#activex-controls-of-other-ocx-files)). `VarType` of an object that has a
+> default property gives the type of that property, as in VB6.
 > **1.5.0** prints on real printers: the **Printer** object and the **Printers** collection, `PrintForm`,
 > `CommonDialog.ShowPrinter` and `DataReport.PrintReport` on the printers of CUPS (Linux) and of Windows, and to
 > PDF (see [Printing](#printing)). **Persistable** classes save themselves into a `PropertyBag` with the bytes of
@@ -245,10 +252,10 @@ Each zip also has `README.md`, `LICENSE` and `licenses/`, the licenses of the th
 it carries. The AppImage runs on Ubuntu 24.04 and other current x86-64 Linux distributions:
 
 ```sh
-unzip LinBASIC-Studio-1.5.0-linux-x86_64.zip
-cd LinBASIC-Studio-1.5.0-linux-x86_64
-chmod +x LinBASIC-Studio-1.5.0-x86_64.AppImage
-./LinBASIC-Studio-1.5.0-x86_64.AppImage
+unzip LinBASIC-Studio-1.5.1-linux-x86_64.zip
+cd LinBASIC-Studio-1.5.1-linux-x86_64
+chmod +x LinBASIC-Studio-1.5.1-x86_64.AppImage
+./LinBASIC-Studio-1.5.1-x86_64.AppImage
 ```
 
 ## Quick start
@@ -265,9 +272,9 @@ chmod +x LinBASIC-Studio-1.5.0-x86_64.AppImage
 **On the command line**
 
 ```sh
-./LinBASIC-Studio-1.5.0-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
+./LinBASIC-Studio-1.5.1-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
 ./hello
-./LinBASIC-Studio-1.5.0-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
+./LinBASIC-Studio-1.5.1-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
 ```
 
 A program with forms gets `libvbforms.so` next to it and uses the Qt 6 of the computer when it runs on
@@ -280,7 +287,7 @@ Documents folder or a USB stick (not *Program Files*), and start `LinBASIC Studi
 installed, and the settings stay in the `settings` folder next to it.
 
 ```
-LinBASIC-Studio-1.5.0-win64\
+LinBASIC-Studio-1.5.1-win64\
   LinBASIC Studio.exe   the IDE
   lbvc.cmd              the compiler:  lbvc MyProject.vbp -o MyProject.exe
   python\               Python 3.8 with PyQt5 and QScintilla (the IDE)
@@ -316,6 +323,10 @@ LinBASIC-Studio-1.5.0-win64\
 * Windows 7 needs SP1 with the Universal C Runtime update KB2999226, which Windows Update installs.
 * When `LinBASIC Studio.exe` cannot start the IDE it shows why, and what Python wrote is in
   `LinBASIC Studio.log` next to it (or in `%TEMP%` when that folder cannot be written).
+* **Antivirus:** F5 builds a new `.exe` and runs it from the temporary folder of LinBASIC Studio
+  (`%TEMP%\LinBASIC Studio`, or the one set in Tools → Options → Environment → Temporary folder). An
+  antivirus that blocks or slows this down can be told to leave that one folder alone (see
+  [The IDE](#the-ide)).
 * **Known issue, Windows 7 (issue #10):** a hidden `api-ms-win-core-path-l1-1-0.dll` in
   `C:\Windows\System32` (Windows 7 has no such file: another program put it there) breaks the paths of
   Python 3.8, so the 64-bit IDE stops with *No module named 'encodings'*. The launcher names the file when it
@@ -474,6 +485,15 @@ VB6 writes, so the projects go on working in VB6.
 * **The designers of the Data Environment and the Data Report.**
 * **Output:** compile errors and run-time errors go to the Output tab at the bottom (with
   Immediate, Locals, Watches and References), and a double click opens the code at the line.
+* **Temporary files:** everything the IDE writes for a while goes into one folder of its own: the program
+  that **Run (F5)** builds and runs, the work of **File → Make** and of the compiler, and the user controls
+  that the designer draws. By default that folder is `%TEMP%\LinBASIC Studio` on Windows and
+  `/tmp/linbasic-studio-<uid>` on Linux. **Tools → Options → Environment → Temporary folder** can name
+  another one. What a run that ended badly left there is removed a day later. The programs you run keep the
+  `TEMP` folder of the system, as in VB6.
+  If an antivirus stops or slows down F5, exclude this one folder from scanning rather than all of
+  `%TEMP%`. Use a folder that only LinBASIC Studio writes to, because nothing in it is scanned. The `.exe`
+  that **File → Make** writes goes next to the project, so that folder may need the exclusion too.
 * **The window layout of VB6:** the menus and toolbars (Standard, Edit, Debug, Form Editor) of VB6;
   each tool window has its context menu with Dockable and Hide, and Tools → Options → Docking says
   which ones dock.
@@ -2026,6 +2046,39 @@ Private Sub Form_Load()
 End Sub
 ```
 
+**VBControlExtender:** a variable `WithEvents x As VBControlExtender` gets the events of the control it holds
+in `x_ObjectEvent(Info As EventInfo)`, as in VB6. The extender's own events (GotFocus, LostFocus, Validate,
+DragDrop, DragOver) come to their own procedures.
+* `Info.Name` gives the event's name as the control's type library writes it (`"NavigateComplete2"`).
+* `Info.EventParameters` holds the event's arguments. They can be taken by a number counted from 0
+  (`(0)` is the first argument), by name (`("URL")`), with `Count`, or with `For Each`.
+* Each `EventParameter` has a `Name` and a `Value`. Setting `Value` sends the new value back to the control,
+  for example `Cancel` of `BeforeNavigate2`.
+
+`Controls.Add("Shell.Explorer.2", …)` makes Internet Explorer's WebBrowser control on Windows. On Linux, where
+it does not exist, it makes the WebBrowser control of LinBASIC Studio, which raises the same events. That control
+is a simple browser: it shows HTML and CSS but runs no JavaScript.
+
+```vb
+Private WithEvents mBrowser As VBControlExtender
+
+Private Sub Form_Load()
+    Set mBrowser = Controls.Add("Shell.Explorer.2", "webRuntime", Me)
+    mBrowser.Move 300, 300, 6000, 4000
+    mBrowser.Visible = True
+    mBrowser.Object.Navigate "https://www.example.com/"
+End Sub
+
+Private Sub mBrowser_ObjectEvent(Info As EventInfo)
+    Select Case Info.Name
+    Case "BeforeNavigate2"
+        If InStr(Info.EventParameters("URL").Value, "ads.") Then Info.EventParameters("Cancel").Value = True
+    Case "DocumentComplete"
+        Debug.Print "DocumentComplete "; Info.EventParameters(1).Value
+    End Select
+End Sub
+```
+
 The common controls of VB6 (MSCOMCTL, COMDLG32, the grids, MSChart, Winsock …) are not taken from
 COM: LinBASIC Studio has its own (see [Forms and controls](#forms-and-controls)). They work on Linux
 too.
@@ -3156,6 +3209,9 @@ lbvc [options] PROJECT.vbp | MODULE.bas ...
                    for .bas files)
   --ide            a run as the IDE makes it (Run, F5): the order of P-code, and Debug.Print
                    (a made program has no Debug.Print, as in VB6: its arguments are not evaluated)
+  --temp FOLDER    the folder of the temporary files of lbvc and of the C compiler it runs
+                   (default: TMPDIR, TEMP or TMP, else the folder of the system; the IDE passes
+                   its own Temporary folder)
 ```
 
 * In the AppImage it runs as `LinBASIC-Studio-…AppImage --lbvc …`, and on Windows as `lbvc.cmd …`.

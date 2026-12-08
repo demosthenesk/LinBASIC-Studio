@@ -140,3 +140,99 @@ def list_themes():
     for name, path in out:
         final[name] = path
     return list(final.items())
+
+
+# ---------------------------------------------------------------- the temporary folder (MR, Discord 2026-12-08)
+# Everything LinBASIC Studio writes for a while - the program F5 builds and runs, Make's work folder, the C files and
+# objects of lbvc, the user controls of the designer - goes into one folder of its own, so that an antivirus can be
+# told to leave that one folder alone and not the whole %TEMP%: by default a folder of LinBASIC Studio in the
+# system's temporary folder (%TEMP%\LinBASIC Studio, /tmp/linbasic-studio-<uid>), or the folder of Tools > Options >
+# Environment > Temporary folder. The programs run by F5 keep the system's TEMP, as in VB6.
+import tempfile as _tempfile
+
+SYSTEM_TEMP = _tempfile.gettempdir()           # (before tempfile.tempdir is set: TMPDIR / TEMP / TMP or the default)
+TEMP_PREFIXES = ("lbstudio-", "lbvc-", "lbax")   # what is ours in the folder (the clean-up leaves the rest alone)
+TEMP_ERROR = ""                                 # why the folder of the Options could not be used (the Output window)
+
+
+def default_temp_dir():
+    if os.name == "nt":
+        return os.path.join(SYSTEM_TEMP, "LinBASIC Studio")
+    return os.path.join(SYSTEM_TEMP, f"linbasic-studio-{os.getuid()}")
+
+
+def _usable_temp(d):
+    """the folder exists (made if not), is ours on Linux (a folder of another user in /tmp is not used) and can be
+    written; else the reason"""
+    try:
+        os.makedirs(d, mode=0o700, exist_ok=True)
+        if os.name != "nt" and os.stat(d).st_uid != os.getuid():
+            return "it belongs to another user"
+        fd, t = _tempfile.mkstemp(prefix="lbstudio-w", dir=d)
+        os.close(fd)
+        os.remove(t)
+        return ""
+    except OSError as e:
+        return e.strerror or str(e)
+
+
+def set_temp_dir(path=""):
+    """use `path` (empty: the default folder) as the temporary folder of the IDE: tempfile and the processes of lbvc
+    it starts; a folder that cannot be used falls back to the default one, then to the system's (TEMP_ERROR says
+    why). Leftovers of earlier runs (a day old) are removed. -> the folder"""
+    global TEMP_ERROR
+    TEMP_ERROR = ""
+    want = os.path.abspath(os.path.expanduser(path.strip())) if path and path.strip() else default_temp_dir()
+    for d in dict.fromkeys([want, default_temp_dir(), SYSTEM_TEMP]):
+        why = _usable_temp(d)
+        if not why:
+            break
+        if not TEMP_ERROR:
+            TEMP_ERROR = f"The temporary folder {d} cannot be used ({why})"
+    else:
+        d = SYSTEM_TEMP
+    if TEMP_ERROR:
+        TEMP_ERROR += f": {d} is used instead (Tools > Options > Environment > Temporary folder)"
+    _tempfile.tempdir = d
+    clean_temp(d)
+    return d
+
+
+def temp_dir():
+    return _tempfile.gettempdir()
+
+
+def temp_env(env):
+    """the temporary folder for a process of lbvc (and the C compilers it runs): TMPDIR, TEMP, TMP of a
+    QProcessEnvironment or a dict"""
+    d = temp_dir()
+    for n in ("TMPDIR", "TEMP", "TMP"):
+        if hasattr(env, "insert"):
+            env.insert(n, d)
+        else:
+            env[n] = d
+    return env
+
+
+def clean_temp(d, age=86400):
+    """remove what LinBASIC Studio left in `d` (a run that ended badly), older than `age` seconds: only our own
+    names, so a folder shared with other programs keeps theirs; another IDE that runs now has newer files"""
+    import time
+    try:
+        names = os.listdir(d)
+    except OSError:
+        return
+    old = time.time() - age
+    for n in names:
+        if not n.startswith(TEMP_PREFIXES):
+            continue
+        p = os.path.join(d, n)
+        try:
+            if os.lstat(p).st_mtime > old:
+                continue
+            if os.path.isdir(p) and not os.path.islink(p):
+                shutil.rmtree(p, ignore_errors=True)
+            else:
+                os.remove(p)
+        except OSError:
+            pass

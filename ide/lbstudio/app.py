@@ -15,6 +15,7 @@ def main(argv=None):
         paths.set_config_dir(a.settingsDir)
     paths.ensure_user_files()
     settings.init()
+    paths.set_temp_dir(settings.S["temp_dir"] or "")    # (the folder of Tools > Options, or ours in %TEMP%)
 
     from PyQt6.QtWidgets import QApplication
     from .mainwindow import MainWindow
@@ -28,6 +29,8 @@ def main(argv=None):
         app.setWindowIcon(QIcon(icon))
     w = MainWindow()
     w.restore_layout()
+    if paths.TEMP_ERROR:                        # the temporary folder of the Options could not be used
+        w.message(paths.TEMP_ERROR, "warning", show=True)
     if a.project and os.path.exists(a.project):
         w.open_project(a.project)
     w.show()
