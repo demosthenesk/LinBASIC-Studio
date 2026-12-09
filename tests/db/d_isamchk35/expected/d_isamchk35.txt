@@ -1,0 +1,60 @@
+DAO 3.51
+== A: mdb
+  ok CREATE TABLE T (ID LONG, Name TEXT(20), Amount DOUBLE) (0)
+  ok INSERT INTO T VALUES (1, 'Alpha', 2.5) (1)
+  ok INSERT INTO T VALUES (2, 'Beta', -1) (1)
+  SELECT id, NAME FROM T -> id:4/4 NAME:10/20
+    1|'Alpha'
+    2|'Beta'
+  SELECT t.name, T.AMOUNT FROM T -> name:10/20 AMOUNT:7/8
+    'Alpha'|2.5
+    'Beta'|-1
+  SELECT * FROM T WHERE id = 1 -> ID:4/4 Name:10/20 Amount:7/8
+    1|'Alpha'|2.5
+  SELECT name AS nm, amount * 2 FROM T WHERE ID = 2 -> nm:10/20 Expr1001:7/8
+    'Beta'|-2
+  SELECT DISTINCT name FROM T -> name:10/20
+    'Alpha'
+    'Beta'
+  SELECT name FROM T UNION SELECT NAME FROM T -> name:10/0
+    'Alpha'
+    'Beta'
+  SELECT Max(amount), Count(*) FROM T -> Expr1000:7/8 Expr1001:4/4
+    2.5|2
+  indexes before:
+  ok CREATE INDEX IxName ON T (Name) (1)
+  indexes held: IxName(+Name)
+  indexes again: IxName(+Name)
+  indexes refreshed: IxName(+Name)
+  ok ALTER TABLE T ADD COLUMN Extra TEXT(5) (1)
+  fields held 4, again 4
+== B: dBASE IV
+  ok CREATE TABLE P (ID LONG, Name TEXT(10), Amt DOUBLE, Ok BIT, Notes MEMO) (1)
+  ok INSERT INTO P VALUES (1, 'One', 1.5, True, 'm1') (1)
+  ok INSERT INTO P VALUES (2, 'Two', 2.5, True, 'm2') (1)
+  ok INSERT INTO P VALUES (3, 'Three', 3.5, False, Null) (1)
+  ok DELETE FROM P WHERE ID = 2 (1)
+  ok INSERT INTO P (ID) VALUES (9) (1)
+  SELECT * FROM P -> ID:7/8 NAME:10/10 AMT:7/8 OK:1/1 NOTES:12/0
+    1|'One'|1.5|True|'m1'
+    3|'Three'|3.5|False|<null>
+    9|<null>|<null>|False|<null>
+  SELECT id, name, AMT FROM P WHERE ID < 5 -> id:7/8 name:10/10 AMT:7/8
+    1|'One'|1.5
+    3|'Three'|3.5
+  ok AddNew after Edit
+  ok Delete 3
+  ok INSERT INTO P (ID, Name) VALUES (11, 'Eleven') (1)
+  SELECT * FROM P -> ID:7/8 NAME:10/10 AMT:7/8 OK:1/1 NOTES:12/0
+    1|'Uno'|1.5|True|'m1'
+    9|<null>|<null>|False|<null>
+    10|<null>|<null>|False|<null>
+    11|'Eleven'|<null>|False|<null>
+  ok AddNew after Delete of 9
+  SELECT * FROM P -> ID:7/8 NAME:10/10 AMT:7/8 OK:1/1 NOTES:12/0
+    1|'Uno'|1.5|True|'m1'
+    10|<null>|<null>|False|<null>
+    11|'Eleven'|<null>|False|<null>
+    12|<null>|<null>|False|<null>
+  table RecordCount 7
+== end

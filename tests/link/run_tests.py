@@ -23,9 +23,14 @@ def main():
     passed = failed = 0
     for n in names:
         src = os.path.join(HERE, n)
+        if target == 'linux' and os.path.exists(os.path.join(src, 'WINDOWS-ONLY')):
+            print(f"skip {n} (Windows only)")
+            continue
         work = os.path.join(HERE, 'work', n)
         shutil.rmtree(work, ignore_errors=True)
         shutil.copytree(src, work, ignore=shutil.ignore_patterns('expected', 'src'))
+        for dll in glob.glob(os.path.join(work, target, '*.dll')):   # a DLL of the project (t_import): by the .exe
+            shutil.copy(dll, work)
         vbp = glob.glob(os.path.join(work, '*.vbp'))[0]
         try:
             csrc, _ = compile_project([vbp])

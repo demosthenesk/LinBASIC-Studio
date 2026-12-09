@@ -1,0 +1,82 @@
+DAO 3.51
+-- Jet Excel 8.0 <dir>\ours35\x8.xls
+  tables: [People$] [Second_Sheet$] [Copy1$] [Exp$] [Second_Sheet] [Copy1] [Exp]
+  table People$: F1:5/8 F2:10/255 F3:8/8
+    <null>|<null>|<null>
+  table Second_Sheet$: A:10/255 B:7/8
+    'x'|1
+  table Copy1$: A:10/255 B:7/8
+    'x'|1
+  table Exp$: ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/65535 Small:7/8 B:7/8 Sg:7/8
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...(305)'|<null>|<null>|<null>
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+  table Second_Sheet: A:10/255 B:7/8
+    'x'|1
+  table Copy1: A:10/255 B:7/8
+    'x'|1
+  table Exp: ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/65535 Small:7/8 B:7/8 Sg:7/8
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...(305)'|<null>|<null>|<null>
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+-- Jet Excel 5.0 <dir>\ours35\x5.xls
+  tables: [People$] [Second_Sheet$] [Copy1$] [Exp$] [Second_Sheet] [Copy1] [Exp]
+  table People$: F1:5/8 F2:10/255 F3:8/8
+    <null>|<null>|<null>
+  table Second_Sheet$: A:10/255 B:7/8
+    'x'|1
+  table Copy1$: A:10/255 B:7/8
+    'x'|1
+  table Exp$: ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:10/255 Small:7/8 B:7/8 Sg:7/8
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...(255)'|<null>|<null>|<null>
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+  table Second_Sheet: A:10/255 B:7/8
+    'x'|1
+  table Copy1: A:10/255 B:7/8
+    'x'|1
+  table Exp: ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:10/255 Small:7/8 B:7/8 Sg:7/8
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...(255)'|<null>|<null>|<null>
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+-- Jet Excel 4.0 <dir>\ours35\x4.xls
+  tables: [x4$] [Second_Sheet] [Copy1] [Exp]
+  table x4$: F1:10/255 F2:7/8 F3:10/255 F4:10/255 F5:10/255 F6:10/255 F7:10/255 F8:10/255 F9:10/255 F10:10/255
+    <null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>
+    <null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>
+    <null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>
+    <null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>
+    <null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>
+    'A'|<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>
+  table Second_Sheet: A:10/255 B:7/8
+    'x'|1
+  table Copy1: A:10/255 B:7/8
+    'x'|1
+  table Exp: ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/255 Small:7/8 B:7/8 Sg:7/8
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...(255)'|<null>|<null>|<null>
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+-- Jet Excel 3.0 <dir>\ours35\x3.xls
+  tables: [x3$] [Second_Sheet] [Copy1] [Exp]
+  table x3$: F1:10/255 F2:7/8 F3:10/255 F4:10/255 F5:10/255 F6:10/255 F7:10/255 F8:10/255 F9:10/255 F10:10/255
+    <null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>
+    <null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>
+    <null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>
+    <null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>
+    <null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>
+    'A'|<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>
+  table Second_Sheet: A:10/255 B:7/8
+    'x'|1
+  table Copy1: A:10/255 B:7/8
+    'x'|1
+  table Exp: ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/255 Small:7/8 B:7/8 Sg:7/8
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...(255)'|<null>|<null>|<null>
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+== end

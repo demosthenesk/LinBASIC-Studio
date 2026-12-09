@@ -376,7 +376,8 @@ class VisDataWindow(QMainWindow):
 
     # ---------------------------------------------------------------- opening and closing
     def open_local(self, kind, path=None, silent=False):
-        """Open DataBase > Microsoft Access... (and the ISAMs: Jet's own error, the runtime has none)"""
+        """Open DataBase > Microsoft Access... and the ISAMs (phase 28: dBASE, FoxPro, Paradox, Excel, Text; Btrieve:
+        Jet's 3170)"""
         titles = {C.MSACCESS: (C.MSG[36], "Microsoft Access MDBs (*.mdb)"),
                   C.DBASE3: (C.MSG[37], "Dbase DBs (*.dbf)"), C.DBASE4: (C.MSG[37], "Dbase DBs (*.dbf)"),
                   C.DBASE5: (C.MSG[37], "Dbase DBs (*.dbf)"), C.FOX20: (C.MSG[38], "FoxPro DBs (*.dbf)"),
@@ -403,7 +404,11 @@ class VisDataWindow(QMainWindow):
         try:
             self.s.start()
             cn = connect if connect is not None else ("" if kind == C.MSACCESS else kind)
-            db = self.s.ws.call("OpenDatabase", name, False, bool(self.s.readonly), cn)
+            # (an ISAM as VB6's VisData opens it: its project references DAO 3.5, so Jet 3.5's ISAMs - FoxPro too -
+            # and Jet 3.5's messages; an .mdb by DAO 3.6, so that Access 2000 files open as well)
+            isam = bool(cn) and not cn.upper().startswith("ODBC")
+            db = self.s.ws.call("lb_OpenDatabase35" if isam else "OpenDatabase", name, False,
+                                bool(self.s.readonly), cn)
         except RtError as e:
             self.show_error(e)
             return False
@@ -558,7 +563,7 @@ class VisDataWindow(QMainWindow):
         return self.open_db(path, C.MSACCESS)
 
     def new_isam(self, kind):
-        """New... > Dbase / FoxPro / Paradox / Btrieve / Text Files: Jet's ISAMs (not in the runtime)"""
+        """New... > Dbase / FoxPro / Paradox / Btrieve / Text Files: the folder of Jet's ISAM (phase 28), opened"""
         d = self.ask_text(C.MSG[47])
         if not d:
             return False

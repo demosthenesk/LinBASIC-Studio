@@ -148,6 +148,8 @@ class DataLinkDialog(QDialog):
         self.blank.setChecked(pw in (None, ""))
         self.password.setText(pw or "")
         self.save_pw.setChecked(get(props, "Persist Security Info", "False").lower() == "true")
+        # Jet: the ISAM of the Data Source (phase 28: "dBASE IV", "Excel 8.0;HDR=Yes" ...), kept and shown on All
+        self.jet_ext = get(props, "Extended Properties") if self.is_jet() else ""
         if not self.is_jet():
             ext = get(props, "Extended Properties")
             if ext:
@@ -279,6 +281,8 @@ class DataLinkDialog(QDialog):
                 props.append(("User ID", user))
             if not self.blank.isChecked() and self.password.text():
                 props.append(("Password", self.password.text()))
+            if getattr(self, "jet_ext", ""):
+                props.append(("Extended Properties", self.jet_ext))
         else:
             if self.rb_cs.isChecked():
                 props.append(("Extended Properties", self.cs.text().strip()))
@@ -326,6 +330,8 @@ class DataLinkDialog(QDialog):
             (self.user if self.is_jet() else self.odbc_user).setText(val)
         elif low == "connect timeout" and val.isdigit():
             self.timeout.setValue(int(val))
+        elif low == "extended properties" and self.is_jet():
+            self.jet_ext = val
         else:
             self.extra = [(k, v) for k, v in self.extra if k.lower() != low] + [(name, val)]
         self.fill_all()

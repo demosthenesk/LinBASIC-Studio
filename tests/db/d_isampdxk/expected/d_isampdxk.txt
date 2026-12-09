@@ -1,0 +1,67 @@
+DAO 3.6
+== memo sizes Paradox 4.x
+  ok SELECT * INTO [Paradox 4.x;DATABASE=<dir>\out36\m4].M FROM M (14)
+  SELECT ID, Len(Notes) AS L, Left(Notes, 3) AS S, Right(Notes, 3) AS E FROM [Paradox 4.x;DATABASE=<dir>\out36\m4].M -> ID:7/8 L:4/4 S:10/0 E:10/0 updatable False
+    10|10|'aaa'|'aaa'
+    16|16|'aaa'|'aaa'
+    17|17|'aaa'|'aaa'
+    100|100|'aaa'|'aaa'
+    1000|1000|'aaa'|'aaa'
+    2000|2000|'aaa'|'aaa'
+    2048|2048|'aaa'|'aaa'
+    2100|2100|'aaa'|'aaa'
+    3000|3000|'aaa'|'aaa'
+    3700|3700|'aaa'|'aaa'
+    3760|3760|'aaa'|'aaa'
+    3800|3800|'aaa'|'aaa'
+    4100|4100|'aaa'|'aaa'
+    5000|5000|'aaa'|'aaa'
+== memo sizes Paradox 5.x
+  ok SELECT * INTO [Paradox 5.x;DATABASE=<dir>\out36\m5].M FROM M (14)
+  SELECT ID, Len(Notes) AS L, Left(Notes, 3) AS S, Right(Notes, 3) AS E FROM [Paradox 5.x;DATABASE=<dir>\out36\m5].M -> ID:4/4 L:4/4 S:10/0 E:10/0 updatable False
+    10|10|'aaa'|'aaa'
+    16|16|'aaa'|'aaa'
+    17|17|'aaa'|'aaa'
+    100|100|'aaa'|'aaa'
+    1000|1000|'aaa'|'aaa'
+    2000|2000|'aaa'|'aaa'
+    2048|2048|'aaa'|'aaa'
+    2100|2100|'aaa'|'aaa'
+    3000|3000|'aaa'|'aaa'
+    3700|3700|'aaa'|'aaa'
+    3760|3760|'aaa'|'aaa'
+    3800|3800|'aaa'|'aaa'
+    4100|4100|'aaa'|'aaa'
+    5000|5000|'aaa'|'aaa'
+== Jet 4 on a keyed table of Jet 3.5
+  ! copy K: 53 File not found
+  ok OpenDatabase '<dir>\out36\kw' Paradox 5.x; name '<dir>\out36\kw' connect 'Paradox 5.x;' updatable True
+  fields of K: ID:4/4 Name:10/20 Born:8/8
+  indexes: K#PX(+ID P U)
+  updatable True, connect '', source ''
+  SELECT * FROM K -> ID:4/4 Name:10/20 Born:8/8 updatable True
+    1|'A'|<null>
+    3|'C'|#2024-01-15 10:30:00#
+  ok INSERT INTO K VALUES (5, 'E', #2000-02-29#) (1)
+  ok INSERT INTO K VALUES (2, 'B', Null) (1)
+  ! INSERT INTO K VALUES (2, 'dup', Null): 3022 The changes you requested to the table were not successful because they would create duplicate values in the index, primary key, or relationship.  Change the data in the field or fields that contain duplicate data, remove the index, or redefine the index to permit duplicate entries and try again.
+  ok UPDATE K SET Name = 'C2' WHERE ID = 3 (1)
+  ok DELETE FROM K WHERE ID = 1 (1)
+  SELECT * FROM K -> ID:4/4 Name:10/20 Born:8/8 updatable True
+    2|'B'|<null>
+    3|'C2'|#2024-01-15 10:30:00#
+    5|'E'|#2000-02-29 00:00:00#
+  ok Edit first of SELECT ID, Name FROM K
+  ok set field
+  ok Update
+  ok Delete
+  ok AddNew
+  ok Update of AddNew
+  SELECT * FROM K -> ID:4/4 Name:10/20 Born:8/8 updatable True
+    3|'C2'|#2024-01-15 10:30:00#
+    5|'E'|#2000-02-29 00:00:00#
+    77|'Added'|<null>
+  ! CREATE INDEX IxName ON K (Name): 3125 'IxName' is not a valid name.  Make sure that it does not include invalid characters or punctuation and that it is not too long.
+  ok DROP TABLE K (1)
+  tables:
+== end

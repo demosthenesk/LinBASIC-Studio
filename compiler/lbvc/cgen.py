@@ -2053,7 +2053,8 @@ class Compiler:
                             self.wingui = True      # (Linux: the GDI / windows / image lists of the forms runtime)
                         if is_static_lib(it.lib):   # an object file of the program: linked in (issue #7)
                             label = self.static_label(it, params, cconv)
-                            self.protos.append(f'extern char LBX_{sym.cname}[] __asm__({label});')
+                            proc = 'LBX_SPROC' if label.startswith('LBX_STDCALL') else 'LBX_CPROC'
+                            self.protos.append(f'{proc}(LBX_{sym.cname}) __asm__({label});')
                             fn, state = f'(void *)LBX_{sym.cname}', 2
                             if it.lib not in self.static_libs:
                                 self.static_libs.append(it.lib)
@@ -3234,7 +3235,7 @@ class Compiler:
             out += [f'void {c.reg}(void);' for c in self.components]
             title = c_utf8(str(self.app.get("title") or self.project_name).strip(chr(34)))
             out.append('static void lbvc_srv_start(void) {' + f' vb_set_project("{title}");' +
-                       (' vb_db_init();' if self.needs_db() else '') + ''.join(f' {c.reg}();' for c in self.components) +
+                       (' vb_db_init();' if self.needs_db() else '') + (' vb_db_dao35();' if 'dao35' in self.typelibs else '') + ''.join(f' {c.reg}();' for c in self.components) +
                        (' vbf_use();' if any(getattr(c, 'uses_forms', False) for c in self.components) or
                         self.uses_forms or any(ci.is_form for ci in self.classes.values()) else '') +
                        f' {self.reg_name}(); }}')
@@ -3329,7 +3330,7 @@ class Compiler:
                 raise VBError(f"startup object not found: {st}", 0, 0, self.project_name)
             main = None
         forms = any(ci.is_form for ci in self.classes.values())
-        pre = ['    vb_db_init();'] if self.needs_db() else []
+        pre = (['    vb_db_init();'] if self.needs_db() else []) + (['    vb_db_dao35();'] if 'dao35' in self.typelibs else [])
         pre.insert(0, f'    vb_set_project("{c_utf8(str(self.app.get("title") or self.project_name).strip(chr(34)))}");')
         for key, ci in self.classes.items():
             if ci.is_form and ci.is_mdi:

@@ -315,7 +315,7 @@ dtd *schema_load_table(ddb *d, const char *name)
             ix->ignorenulls = sqlite3_column_int(st, 5);
             ix->foreign = sqlite3_column_int(st, 6);
             ix->appended = 1;
-            ix->remote = remote && !g_q;        /* (of the database of ODBC itself; not through a link) */
+            ix->remote = remote && !g_q && !dao_isam_db(d);    /* (of the database of ODBC itself; not through a link; not an ISAM) */
             /* fields: "+A;-B" */
             char *fl = strdup(col_text(st, 1)), *save = 0;
             for (char *p = strtok_r(fl, ";", &save); p; p = strtok_r(0, ";", &save)) {
@@ -378,7 +378,10 @@ int schema_create_link(ddb *d, dtd *t)
     int n = dao_ext_link(d, t->connect, &err, msg, sizeof msg);
     if (n < 0) { dao_raise(err, "DAO.TableDef", "%s", msg); return err; }
     const char *full = dao_ext_connect(d, n);   /* a data source of ODBC: the copy of its table, its whole Connect */
-    if (full) dao_ext_table(d, n, t->srcname);
+    int isam = dao_ext_isam(d, n);              /* an installable ISAM (phase 28): the copy of its table; the Connect and
+                                                 * SourceTableName as the program gave them (VB6 oracle DEV-28 i4) */
+    if (isam) full = 0;
+    if (full || isam) dao_ext_table(d, n, t->srcname);
     char q[32]; snprintf(q, sizeof q, "lbext%d", n);
     if (n > 0) schema_qualify(q);
     char real[256];
@@ -386,6 +389,9 @@ int schema_create_link(ddb *d, dtd *t)
     schema_qualify(0);
     if (full) { free(t->connect); t->connect = strdup(full); }
     if (!has) {
+        char im[1024];
+        int ie = isam ? dao_isam_ext_missing(d, n, t->srcname, im, sizeof im) : 0;
+        if (ie) { dao_raise(ie, "DAO.TableDefs", "%s", im); return ie; }
         dao_raise(3011, "DAO.TableDefs", "The Microsoft Jet database engine could not find the object '%s'.  Make sure the object exists and that you spell its name and the path name correctly.", t->srcname);
         return 3011;
     }
@@ -396,7 +402,7 @@ int schema_create_link(ddb *d, dtd *t)
     int kindbit = full ? dbAttachedODBC : dbAttachedTable;
     sqlite3_bind_int(st, 2, (t->attrs & ~(dbAttachedTable | dbAttachedODBC)) | kindbit);
     sqlite3_bind_text(st, 3, tm, -1, SQLITE_STATIC);
-    sqlite3_bind_text(st, 4, real, -1, SQLITE_STATIC);
+    sqlite3_bind_text(st, 4, isam ? t->srcname : real, -1, SQLITE_STATIC);
     sqlite3_bind_text(st, 5, t->connect, -1, SQLITE_STATIC);
     int rc = sqlite3_step(st);
     sqlite3_finalize(st);
@@ -609,7 +615,8 @@ static int make_table_sql(ddb *d, const char *table, const char *as_name, jbuf *
         else if (f->type == dbBinary) jb_f(out, " BINARY_BLOB(%d)", f->size > 0 ? f->size : 255);
         else jb_f(out, " %s", jet_type_decl(f->type, 0, buf, sizeof buf));
         if (f->required) jb_s(out, " NOT NULL");
-        if (!default_sql(f->defval, out) && f->type == dbBoolean) jb_s(out, " DEFAULT 0");
+        if (!default_sql(f->defval, out) && f->type == dbBoolean && !(f->defval && !strcasecmp(f->defval, "Null")))
+            jb_s(out, " DEFAULT 0");                /* (a Yes/No with DefaultValue Null: an ISAM's copy, phase 28) */
     }
     /* (AllowZeroLength and the validation rules: triggers, table_triggers) */
     for (int i = 0; i < ni; i++) {
@@ -1351,7 +1358,40 @@ int schema_create_relation(ddb *d, drel *rl)
 }
 
 /* CREATE TABLE / INDEX, DROP, ALTER from SQL */
+static int schema_ddl2(ddb *d, jsql *q);
+/* DDL by SQL on a table whose TableDef was read: the TableDef read again, with its fields and indexes as they are now
+ * (VB6 oracle DEV-28 i4: TableDefs("People").Indexes after CREATE INDEX shows it) */
 int schema_ddl(ddb *d, jsql *q)
+{
+    int r = schema_ddl2(d, q);
+    if (!r && q->table && d->tds && d->tds->loaded && q->kind != J_CREATE_TABLE && q->kind != J_DROP_TABLE &&
+        q->kind >= J_CREATE_INDEX && q->kind <= J_DROP_CONSTRAINT) {
+        int i = coll_find(d->tds, q->table);
+        if (i >= 0) {
+            /* (in place: a TableDef the program holds shows them too, VB6 oracle DEV-28 i5 "indexes held") */
+            dtd *old = (dtd *)vb_oid(d->tds->items[i]);
+            dtd *l = old->connect && *old->connect ? 0 : schema_load_table(d, old->name);
+            if (l) {
+                coll_clear_items(old->fields); coll_clear_items(old->indexes);
+                for (int k = 0; k < l->fields->n; k++) {
+                    dfld *f = (dfld *)l->fields->items[k];
+                    if (f->owner) vb_orelease(f->owner);
+                    f->owner = (vbobj)old; vb_oaddref((vbobj)old);
+                    coll_add(old->fields, (vbobj)f);
+                }
+                for (int k = 0; k < l->indexes->n; k++) {
+                    dix *x = (dix *)l->indexes->items[k];
+                    if (x->td) vb_orelease(x->td);
+                    x->td = (vbobj)old; vb_oaddref((vbobj)old);
+                    coll_add(old->indexes, (vbobj)x);
+                }
+                vb_orelease((vbobj)l);
+            }
+        }
+    }
+    return r;
+}
+static int schema_ddl2(ddb *d, jsql *q)
 {
     char real[256];
     switch (q->kind) {
@@ -1386,8 +1426,10 @@ int schema_ddl(ddb *d, jsql *q)
             }
             coll_add(t->indexes, (vbobj)ix); vb_orelease((vbobj)ix);
         }
-        int r = schema_create_table(d, t);
-        if (r == 3010) { vb_err_clear_pending(); dao_raise(3010, "DAO.Database", "Table '%s' already exists.", q->table); }
+        int r;
+        if (dao_isam_db(d)) r = dao_odbc_create_table(d, t) ? (vb_errpend ? vb_err_number_pending() : 3290) : 0;   /* (phase 28) */
+        else r = schema_create_table(d, t);
+        if (r == 3010 && !dao_isam_db(d)) { vb_err_clear_pending(); dao_raise(3010, "DAO.Database", "Table '%s' already exists.", q->table); }
         /* REFERENCES and FOREIGN KEY: relations */
         for (int i = 0; !r && i < q->ncols; i++) {
             jcol *c = &q->cols[i];
@@ -1417,6 +1459,18 @@ int schema_ddl(ddb *d, jsql *q)
         return r;
     }
     case J_CREATE_INDEX: {
+        if (dao_isam_db(d)) {                   /* an installable ISAM: its index file (phase 28) */
+            dix *ix = index_new(0, q->index);
+            ix->unique = q->unique; ix->primary = q->primary; ix->required = q->disallow_null; ix->ignorenulls = q->ignore_null;
+            for (int i = 0; i < q->ncols; i++) {
+                dfld *g = field_new(FK_INDEX, (vbobj)ix, q->cols[i].name, 0, 0);
+                g->attrs = q->cols[i].attrs;
+                coll_add(ix->fields, (vbobj)g); vb_orelease((vbobj)g);
+            }
+            int r = dao_odbc_create_index(d, q->table, ix) ? vb_err_number_pending() : 0;
+            vb_orelease((vbobj)ix);
+            return r;
+        }
         if (schema_has_table(d, q->table, real, sizeof real) != 1) { dao_raise(3371, "DAO.Database", "Cannot find table or constraint."); return 3371; }
         dix *ix = index_new(0, q->index);
         ix->unique = q->unique; ix->primary = q->primary; ix->required = q->disallow_null; ix->ignorenulls = q->ignore_null;
@@ -1430,15 +1484,25 @@ int schema_ddl(ddb *d, jsql *q)
         return r;
     }
     case J_DROP_TABLE:
+        if (dao_isam_db(d)) return dao_odbc_drop_table(d, q->table) ? vb_err_number_pending() : 0;
         if (schema_has_table(d, q->table, real, sizeof real) != 1) {
             dao_raise(3376, "DAO.Database", "Table '%s' does not exist.", q->table);
             return 3376;
         }
         return schema_drop_table(d, real);
     case J_DROP_INDEX:
+        if (dao_isam_db(d)) return dao_odbc_drop_index(d, q->table, q->index) ? vb_err_number_pending() : 0;
         if (schema_has_table(d, q->table, real, sizeof real) != 1) { dao_raise(3371, "DAO.Database", "Cannot find table or constraint."); return 3371; }
         return schema_drop_index(d, real, q->index);
     case J_ALTER_ADD: {
+        if (dao_isam_db(d)) {
+            if (q->unique == -1) { dao_raise(3251, "DAO.Database", "Operation is not supported for this type of object."); return 3251; }
+            jcol *c = &q->cols[0];
+            dfld *f = field_new(FK_TABLE, 0, c->name, c->type, c->size);
+            int r = dao_odbc_add_field(d, q->table, f) ? vb_err_number_pending() : 0;
+            vb_orelease((vbobj)f);
+            return r;
+        }
         if (schema_has_table(d, q->table, real, sizeof real) != 1) { dao_raise(3371, "DAO.Database", "Cannot find table or constraint."); return 3371; }
         jcol *c = &q->cols[0];
         dfld *f = field_new(FK_TABLE, 0, c->name, c->type, c->size);
@@ -1459,9 +1523,11 @@ int schema_ddl(ddb *d, jsql *q)
         return r;
     }
     case J_ALTER_DROP:
+        if (dao_isam_db(d)) return dao_odbc_drop_field(d, q->table, q->cols[0].name) ? vb_err_number_pending() : 0;
         if (schema_has_table(d, q->table, real, sizeof real) != 1) { dao_raise(3371, "DAO.Database", "Cannot find table or constraint."); return 3371; }
         return schema_drop_field(d, real, q->cols[0].name);
     case J_ALTER_CONSTRAINT: {
+        if (dao_isam_db(d)) { dao_raise(3251, "DAO.Database", "Operation is not supported for this type of object."); return 3251; }
         if (schema_has_table(d, q->table, real, sizeof real) != 1) { dao_raise(3371, "DAO.Database", "Cannot find table or constraint."); return 3371; }
         jcons *c = &q->cons[0];
         if (c->kind == 3) {
@@ -1543,6 +1609,7 @@ void schema_list_tables(ddb *d, dcoll *c)
         sqlite3_finalize(st);
     }
     qsort(c->items, (size_t)c->n, sizeof(vbobj), cmp_name);
+    if (dao_isam_db(d)) dao_isam_order(d, c);  /* (Jet 3.5 xBase: the order of its ISAM) */
 }
 
 static void implicit_params(dqd *q);

@@ -81,6 +81,9 @@ void dao_err_set(int number, const char *desc, const char *src)
 #include "jet35msg.inc"
 static int dao_v35;                     /* the call is of a Data control's objects */
 static int dao_v35_force;               /* the Data control itself opens (lb_dao35 of the DBEngine) */
+static int dao_jet35;                   /* the program references DAO 3.51 (Jet 3.5): vb_db_dao35, phase 28 */
+void vb_db_dao35(void) { dao_jet35 = 1; jet_sql_jet35 = 1; }
+int dao_is_jet35(ddb *d) { return dao_jet35 || dao_v35_force || dao_v35 || (d && d->dao35); }
 /* t: a text with | (|1 ...) for the arguments; m: the message: its arguments into a[] (pointers into buf); 1 if it matches */
 static int t_match(const char *t, const char *m, char a[][256], int *na)
 {
@@ -128,7 +131,7 @@ void dao_raise(int number, const char *source, const char *fmt, ...)
     va_list ap; va_start(ap, fmt);
     vsnprintf(msg, sizeof msg, fmt, ap);
     va_end(ap);
-    if (dao_v35 || dao_v35_force) jet35_text(number, msg, sizeof msg);
+    if (dao_v35 || dao_v35_force || dao_jet35) jet35_text(number, msg, sizeof msg);
     if (!source) source = dao_src;
     dao_err_set(number, msg, source);
     vb_raise_full(number, vb_sfromutf8(source), vb_sfromutf8(msg));
@@ -176,6 +179,10 @@ int jet_sqlite_error(sqlite3 *db, int rc, char *msg, int cap)
         if (!strncmp(t, "lbext", 5)) { const char *dot = strchr(t, '.'); if (dot) t = dot + 1; }   /* another database's */
         snprintf(msg, (size_t)cap, "The Microsoft Jet database engine cannot find the input table or query '%s'.  Make sure it exists and that its name is spelled correctly.", t);
         return 3078;
+    }
+    if (strstr(m, " columns but ") && strstr(m, " values were supplied")) {     /* INSERT ... VALUES */
+        snprintf(msg, (size_t)cap, "Number of query values and destination fields are not the same.");
+        return 3346;
     }
     if (!strncmp(m, "no such column: ", 16)) {
         snprintf(msg, (size_t)cap, "Too few parameters. Expected 1.");
@@ -344,7 +351,9 @@ static ddb *coll_db(dcoll *c)
 /* a collection read from the database the first time it is used */
 static void coll_load(dcoll *c)
 {
-    if (c->loaded) return;
+    /* (TableDefs read when it was empty: read again - a table made since by SQL is in it; one made after it had
+     * tables is not, until Refresh. VB6 oracle DEV-28 i15: a folder of an ISAM) */
+    if (c->loaded && !(c->kind == C_TABLEDEFS && c->n == 0)) return;
     c->loaded = 1;
     ddb *d = c->owner && c->owner->cls == &vb_cls_dao_database ? (ddb *)c->owner : 0;
     if (!d || d->closed) return;
@@ -556,7 +565,7 @@ static vbvar engine_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, 
         int found2;
         return coll_member((vbobj)e->errs, "item", kind, argc, argv, &found2);
     }
-    if (!strcmp(name, "version")) return dao_vstr("3.6");
+    if (!strcmp(name, "version")) return dao_vstr(dao_jet35 ? "3.51" : "3.6");
     if (!strcmp(name, "inipath") || !strcmp(name, "systemdb") || !strcmp(name, "defaultuser") || !strcmp(name, "defaultpassword")) {
         char **p = name[0] == 'i' ? &e->inipath : name[0] == 's' ? &e->systemdb : name[7] == 'u' ? &e->defuser : &e->defpwd;
         if (set) { free(*p); *p = dao_strdup_v(argv[argc - 1]); return vb_v_empty(); }
@@ -1199,9 +1208,12 @@ int dao_ext_schema(ddb *d, const char *path, const char *connect, int *err, char
 {
     char kind[64];
     connect_kind(connect, kind, sizeof kind);
-    if (!strcasecmp(kind, "ODBC")) {
-        /* a data source of ODBC: the file of the copies of its tables (daoodbc.inc) */
-        osrc *o = osrc_open(connect, "DAO.Database");
+    int iver, ik = *kind ? isam_kind(connect, &iver) : IK_NONE;
+    if (!strcasecmp(kind, "ODBC") || (ik != IK_NONE && ik != IK_OTHER)) {
+        /* a data source of ODBC: the file of the copies of its tables (daoodbc.inc); an installable ISAM (phase 28:
+         * daoisam.inc) the same way */
+        isam_jet35 = dao_jet35 || dao_v35_force || dao_v35 || d->dao35;
+        osrc *o = strcasecmp(kind, "ODBC") ? isam_src_open(connect, path, "DAO.Database") : osrc_open(connect, "DAO.Database");
         if (!o) {
             *err = vb_err_number_pending();
             snprintf(msg, (size_t)cap, "%s", vb_stoutf8(vb_err_description()));
@@ -1221,13 +1233,13 @@ int dao_ext_schema(ddb *d, const char *path, const char *connect, int *err, char
         sqlite3_exec(d->db, sql, 0, 0, 0);
         d->ext[d->next].file = strdup(o->file);
         d->ext[d->next++].odbc = o;
-        if (!d->remote) { d->remote = odbc_remote; d->remote_ctx = d; }
+        if (!o->is && !d->remote) { d->remote = odbc_remote; d->remote_ctx = d; }
         return n;
     }
     if (*kind) {
-        /* dBASE, FoxPro, Paradox, Btrieve, Excel, Text, Lotus, HTML, Exchange: the installable ISAMs of Jet are not
-         * part of LinBASIC Studio (decision of 2026-11-27) */
-        *err = 3170; snprintf(msg, (size_t)cap, "Couldn't find installable ISAM.");
+        /* Btrieve, Lotus, HTML, Exchange ...: the installable ISAMs LinBASIC does not have (phase 28: Text, dBASE,
+         * FoxPro, Excel and Paradox it has) */
+        *err = 3170; snprintf(msg, (size_t)cap, "Could not find installable ISAM.");
         return -1;
     }
     if (!path || !*path) { *err = 3024; snprintf(msg, (size_t)cap, "Could not find file '%s'.", path ? path : ""); return -1; }
@@ -1311,6 +1323,11 @@ int dao_ext_table(ddb *d, int n, const char *table)
     osrc *o = ext_osrc(d, n);
     return o && n > 0 ? osrc_table(o, table) != 0 : 0;
 }
+int dao_ext_isam(ddb *d, int n)
+{
+    osrc *o = n > 0 ? ext_osrc(d, n) : 0;
+    return o && o->is;
+}
 const char *dao_ext_connect(ddb *d, int n)
 {
     osrc *o = n > 0 ? ext_osrc(d, n) : 0;
@@ -1325,15 +1342,35 @@ static int link_cb(void *ctx, const char *name, char *src, int cap, int *err, ch
 {
     ddb *d = ctx;
     char con[1024];
-    if (!schema_link(d, name, 0, 0, src, cap, con, sizeof con)) return 0;
+    if (!schema_link(d, name, 0, 0, src, cap, con, sizeof con)) {
+        src[0] = 0;
+        if (dao_isam_db(d)) dao_isam_alias(d, name, src, cap);    /* (an ISAM's table by another name: phase 28) */
+        return 0;
+    }
     int n = dao_ext_link(d, con, err, msg, mcap);
-    if (n == 0) return 0;                       /* (a link to a table of the database itself) */
+    if (n == 0) { src[0] = 0; return 0; }       /* (a link to a table of the database itself) */
     return n;
+}
+static int tabcol_cb(void *ctx, int ext, const char *table, const char *col, int idx)
+{
+    ddb *d = ctx;
+    char sq[300];
+    if (ext > 0) snprintf(sq, sizeof sq, "SELECT type FROM \"lbext%d\".MSysLB_Fields WHERE tbl = ?1 %s", ext, col ? "AND name = ?2" : "ORDER BY ord LIMIT 1 OFFSET ?2");
+    else snprintf(sq, sizeof sq, "SELECT type FROM MSysLB_Fields WHERE tbl = ?1 %s", col ? "AND name = ?2" : "ORDER BY ord LIMIT 1 OFFSET ?2");
+    sqlite3_stmt *st = 0;
+    int t = 0;
+    if (!d || !d->db || sqlite3_prepare_v2(d->db, sq, -1, &st, 0) != SQLITE_OK) return 0;
+    sqlite3_bind_text(st, 1, table, -1, SQLITE_STATIC);
+    if (col) sqlite3_bind_text(st, 2, col, -1, SQLITE_STATIC); else sqlite3_bind_int(st, 2, idx);
+    if (sqlite3_step(st) == SQLITE_ROW) t = sqlite3_column_int(st, 0);
+    sqlite3_finalize(st);
+    return t;
 }
 void dao_translate_hooks(ddb *d, int on)
 {
     jet_ext_fn = on ? ext_cb : 0;
     jet_link_fn = on ? link_cb : 0;
+    jet_tabcol_fn = on ? tabcol_cb : 0;
     jet_ext_ctx = on ? d : 0;
 }
 
@@ -1343,9 +1380,11 @@ static vbobj db_open(dws *w, const char *path, int exclusive, int ro, const char
     connect_kind(connect, kind, sizeof kind);
     if (!strcasecmp(kind, "ODBC")) return odbc_db_open(w, connect, ro);   /* a data source of ODBC (daoodbc.inc) */
     if (*kind) {
-        /* dBASE, FoxPro, Paradox, Btrieve, Excel, Text ...: the installable ISAMs of Jet are not part of LinBASIC
-         * Studio (decision of 2026-11-27) */
-        dao_raise(3170, "DAO.Workspace", "Couldn't find installable ISAM.");
+        /* Text, dBASE, FoxPro, Excel, Paradox: the installable ISAMs (phase 28, daoisam.inc); others: 3170 */
+        int iver, ik = isam_kind(connect, &iver);
+        isam_jet35 = dao_jet35 || dao_v35_force || dao_v35;
+        if (ik != IK_NONE && ik != IK_OTHER) return isam_db_open(w, path, connect, ro);
+        dao_raise(3170, "DAO.Workspace", "Could not find installable ISAM.");
         return 0;
     }
     char *file = native_path(path);
@@ -1421,6 +1460,13 @@ static void db_close(ddb *d)
 {
     if (d->closed) return;
     while (d->rss->n) rs_close((drs *)vb_oid(d->rss->items[0]));
+    if (!d->trans && sqlite3_get_autocommit(d->db)) {
+        /* (an error of the flush is not raised by Close; an error raised before stays) */
+        vb_i32 save = vb_errpend;
+        dao_isam_flush(d);
+        if (vb_errpend && !save) vb_err_clear_pending();
+    }
+    dao_isam_closed(d);
     jl_before_close(d);
     if (d->trans) sqlite3_exec(d->db, "ROLLBACK", 0, 0, 0);
     if (!sqlite3_get_autocommit(d->db)) sqlite3_exec(d->db, "ROLLBACK", 0, 0, 0);   /* (a transaction not committed) */
@@ -1482,15 +1528,24 @@ static int insert_names_counter(ddb *d, const char *table, const char *sql)
     return r;
 }
 
-/* Execute: an action query (or DDL) */
+/* Execute: an action query (or DDL); the changes of the copies of ISAMs written to their files (phase 28) */
+static int db_execute2(ddb *d, const char *sql, int options, vbobj qd, long *affected);
+static long dao_last_affected = 0;              /* the RecordsAffected of the last statement that did not fail */
 static int db_execute(ddb *d, const char *sql, int options, vbobj qd, long *affected)
+{
+    int r = db_execute2(d, sql, options, qd, affected);
+    if (!r && dao_isam_flush(d)) return -1;
+    if (!r) dao_last_affected = *affected;
+    return r;
+}
+static int db_execute2(ddb *d, const char *sql, int options, vbobj qd, long *affected)
 {
     *affected = 0;
     {   /* pass-through: the SQL to the data source of ODBC as it is (RecordsAffected 0, as Jet gives it) */
         dqd *pq = qd ? (dqd *)vb_oid(qd) : 0;
         osrc *po = 0;
         if (pq && pq->connect && !strncasecmp(pq->connect, "ODBC", 4) && !(po = qd_osrc(qd))) return -1;
-        if (!po && (options & dbSQLPassThrough)) po = (osrc *)d->odbc;
+        if (!po && (options & dbSQLPassThrough) && d->odbc && !((osrc *)d->odbc)->is) po = (osrc *)d->odbc;
         if (po) return odbc_pt_exec(po, sql, "DAO.QueryDef");
     }
     char real[256];
@@ -1533,6 +1588,9 @@ static int db_execute(ddb *d, const char *sql, int options, vbobj qd, long *affe
         if (d->ro) { dao_raise(3027, "DAO.Database", "Cannot update.  Database or object is read-only."); jsql_free(&j); return -1; }
         r = schema_ddl(d, &j);
         jsql_free(&j);
+        /* (DDL on an ISAM: RecordsAffected the engine's last, of any database (VB6 oracle DEV-28 i8: 150 after a SELECT
+         * INTO of 150 rows elsewhere); on a Jet database it stays as it was, VB6 oracle DEV-28 i1, i5) */
+        if (!r) *affected = dao_isam_db(d) ? (d->ado ? 0 : dao_last_affected) : d->affected;   /* (ADO: 0, VB6 oracle i13) */
         return r ? -1 : 0;
     }
     if ((j.kind == J_SELECT || j.kind == J_TRANSFORM) && j.returns) {
@@ -1545,11 +1603,19 @@ static int db_execute(ddb *d, const char *sql, int options, vbobj qd, long *affe
     int has_table = 1;
     if (j.table) {
         schema_qualify(extq);                   /* a table of another database: there */
-        has_table = schema_has_table(d, j.table, real, sizeof real) == 1;
+        has_table = schema_has_table(d, j.table_ext == 0 && j.table_src ? j.table_src : j.table, real, sizeof real) == 1;
         schema_qualify(0);
     }
+    if (has_table && j.table && (j.kind == J_INSERT || j.kind == J_UPDATE || j.kind == J_DELETE)) {
+        /* (Jet 3.5 Visual FoxPro, Paradox without a key: VB6 oracle DEV-28 i4, i8) */
+        char rm[256];
+        int rk = j.kind == J_INSERT ? 0 : j.kind == J_UPDATE ? 1 : 2;
+        int re = dao_isam_roerr(d, j.table, rk, rm, sizeof rm);     /* (the name: a link's too) */
+        if (!re && j.table_src) re = dao_isam_roerr(d, j.table_src, rk, rm, sizeof rm);
+        if (re) { dao_raise(re, "DAO.Database", "%s", rm); jsql_free(&j); return -1; }
+    }
     if (!has_table) {
-        if (j.kind == J_INSERT && !d->odbc) dao_raise(3192, "DAO.Database", "Could not find output table '%s'.", j.table);
+        if (j.kind == J_INSERT && !d->odbc && !dao_jet35) dao_raise(3192, "DAO.Database", "Could not find output table '%s'.", j.table);
         else dao_raise(3078, "DAO.Database", "The Microsoft Jet database engine cannot find the input table or query '%s'.  Make sure it exists and that its name is spelled correctly.", j.table);
         jsql_free(&j);
         return -1;
@@ -1651,14 +1717,14 @@ static int db_execute(ddb *d, const char *sql, int options, vbobj qd, long *affe
         rc = sqlite3_step(st);
     }
     if (rc == SQLITE_DONE) *affected = sqlite3_changes(d->db);
-    char emsg[1024]; int enr = 0;
-    if (rc != SQLITE_DONE) enr = jet_sqlite_error(d->db, rc, emsg, sizeof emsg);
+    char emsg[1024]; int enr = 0, lbj = 0;
+    if (rc != SQLITE_DONE) { lbj = !strncmp(sqlite3_errmsg(d->db), "LBJ", 3); enr = jet_sqlite_error(d->db, rc, emsg, sizeof emsg); }
     sqlite3_finalize(st);
     if (cap.on && ocap_end(d, &cap, rc == SQLITE_DONE, d->odbc && !j.table_src ? "???" : j.table)) { *affected = 0; jsql_free(&j); return -1; }
     if (rc != SQLITE_DONE) {
         if (j.kind == J_INSERT && !j.table_ext && !insert_names_counter(d, real, j.sql))
             schema_counter_bump(d, real);       /* Jet used up the counter value (not when the INSERT gave it) */
-        int fail = (options & dbFailOnError) || !((rc & 0xff) == SQLITE_CONSTRAINT);
+        int fail = (options & dbFailOnError) || !((rc & 0xff) == SQLITE_CONSTRAINT) || lbj;
         if (fail) { dao_raise(enr, "DAO.Database", "%s", emsg); jsql_free(&j); return -1; }
     }
     jsql_free(&j);
@@ -1676,9 +1742,12 @@ vbobj dao_open_path(const char *path, int ro, const char *pwd)
     return d;
 }
 /* ADO's (a Connection of Jet OLEDB): its own session (the user "Admin"); Mode adModeShareExclusive, ...DenyWrite */
-vbobj dao_open_path_ado(const char *path, int ro, const char *pwd, int excl, int denywrite)
+vbobj dao_open_path_ado(const char *path, int ro, const char *pwd, int excl, int denywrite, const char *ext)
 {
     jbuf c = { 0 };
+    /* Jet OLEDB's Extended Properties: an installable ISAM ("dBASE IV", "Excel 8.0;HDR=Yes": phase 28, VB6 oracle
+     * DEV-28 i13), the Connect of DAO */
+    if (ext && *ext) { jb_s(&c, ext); if (!strchr(ext, ';')) jb_s(&c, ";"); }
     if (pwd && *pwd) { jb_s(&c, ";PWD="); jb_s(&c, pwd); }
     open_engine = 1; open_denywrite = denywrite;
     vbobj d = db_open((dws *)vb_oid(dao_workspace0()), path, excl, ro, c.p ? c.p : "");

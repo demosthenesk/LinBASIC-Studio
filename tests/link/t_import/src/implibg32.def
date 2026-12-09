@@ -1,0 +1,9 @@
+; the import library of lbimp.dll in the long form of GNU dlltool (t_importg): the names the code calls, and
+; after == the names the DLL exports
+LIBRARY lbimp.dll
+EXPORTS
+    Add@8 == Add
+    Mul@8
+    Sub3
+    Neg@4 @7 NONAME
+    Counter DATA

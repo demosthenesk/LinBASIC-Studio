@@ -69,6 +69,7 @@ typedef struct jsql {
     jxtab *xt;                          /* J_TRANSFORM */
     char *sql;                          /* SQLite text (select / insert / update / delete) */
     int returns;                        /* a SELECT */
+    int is_union;                       /* a SELECT ... UNION: its text fields 255 (Jet 3.5: 0), VB6 oracle DEV-28 i5 */
     char *into;                         /* SELECT ... INTO into */
     char *table;                        /* the table of the statement (insert, update, delete, DDL) */
     char *index;                        /* CREATE / DROP INDEX */
@@ -110,6 +111,9 @@ extern void *jet_coltype_ctx;
  * -1 with *err / msg (Jet's error); a linked table: N and the name of the table there (0: not linked) */
 extern int (*jet_ext_fn)(void *ctx, const char *path, const char *connect, int *err, char *msg, int cap);
 extern int (*jet_link_fn)(void *ctx, const char *name, char *src, int cap, int *err, char *msg, int mcap);
+/* the DAO type of a column of a table (col, or the idx-th one when col is 0): 0 when not known (phase 28) */
+extern int (*jet_tabcol_fn)(void *ctx, int ext, const char *table, const char *col, int idx);
+extern int jet_sql_jet35;                /* jetsql.c: the SQL of Jet 3.5 (phase 28) */
 extern void *jet_ext_ctx;
 
 /* SQLite value <-> Variant (dtype: the DAO type it should have, 0 = by the value) */

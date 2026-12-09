@@ -1,0 +1,376 @@
+DAO 3.6
+== Greek Paradox 4.x
+  ok SELECT * INTO [Paradox 4.x;DATABASE=<dir>\out36\g4].G FROM G (2)
+  SELECT * FROM [Paradox 4.x;DATABASE=<dir>\out36\g4].G -> ID:7/8 Name:10/30 Notes:12/0 updatable False
+    1|'Ελληνικά άλφα'|'Ελληνικό σημείωμα'
+    2|'ascii'|'long memo λλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλ'
+== Greek Paradox 5.x
+  ok SELECT * INTO [Paradox 5.x;DATABASE=<dir>\out36\g5].G FROM G (2)
+  SELECT * FROM [Paradox 5.x;DATABASE=<dir>\out36\g5].G -> ID:4/4 Name:10/30 Notes:12/0 updatable False
+    1|'Ελληνικά άλφα'|'Ελληνικό σημείωμα'
+    2|'ascii'|'long memo λλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλλ'
+== Paradox 4.x <dir>\j4
+  ok OpenDatabase '<dir>\j4' Paradox 4.x; name '<dir>\j4' connect 'Paradox 4.x;' updatable True
+  fields of Copy1: ID:7/8 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Ok:3/2 Notes:12/0 Small:3/2
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [Copy1] -> ID:7/8 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Ok:3/2 Notes:12/0 Small:3/2 updatable False
+    1|'Alpha'|12.5|.25|#2024-01-15 00:00:00#|-1|'memo one'|7
+  fields of Exp: ID:7/8 Name:10/30 Amount:7/8 Rate:7/8 Born:8/8 Ok:3/2 Notes:12/0 Small:3/2 B:3/2 Sg:7/8
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [Exp] -> ID:7/8 Name:10/30 Amount:7/8 Rate:7/8 Born:8/8 Ok:3/2 Notes:12/0 Small:3/2 B:3/2 Sg:7/8 updatable False
+    1|'Alpha'|12.5|.25|#2024-01-15 00:00:00#|-1|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|0|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|0|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  fields of LongTabl: A:10/5
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [LongTabl] -> A:10/5 updatable False
+  fields of Many: ID:7/8 Name:10/40 V:7/8
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [Many] -> ID:7/8 Name:10/40 V:7/8 updatable False
+    1|'row 1 z'|1.5
+    2|'row 2 zz'|3
+    3|'row 3 zzz'|4.5
+    4|'row 4 zzzz'|6
+    5|'row 5 zzzzz'|7.5
+    6|'row 6 zzzzzz'|9
+    7|'row 7 zzzzzzz'|10.5
+    8|'row 8 zzzzzzzz'|12
+    9|'row 9 zzzzzzzzz'|13.5
+    10|'row 10 zzzzzzzzzz'|15
+    11|'row 11 zzzzzzzzzzz'|16.5
+    12|'row 12 zzzzzzzzzzzz'|18
+    13|'row 13 zzzzzzzzzzzzz'|19.5
+    14|'row 14 zzzzzzzzzzzzzz'|21
+    15|'row 15 zzzzzzzzzzzzzzz'|22.5
+    16|'row 16 zzzzzzzzzzzzzzzz'|24
+    17|'row 17 zzzzzzzzzzzzzzzzz'|25.5
+    18|'row 18 zzzzzzzzzzzzzzzzzz'|27
+    19|'row 19 zzzzzzzzzzzzzzzzzzz'|28.5
+    20|'row 20 zzzzzzzzzzzzzzzzzzzz'|30
+    21|'row 21 zzzzzzzzzzzzzzzzzzzzz'|31.5
+    22|'row 22 zzzzzzzzzzzzzzzzzzzzzz'|33
+    23|'row 23 zzzzzzzzzzzzzzzzzzzzzzz'|34.5
+    24|'row 24 zzzzzzzzzzzzzzzzzzzzzzzz'|36
+    25|'row 25 zzzzzzzzzzzzzzzzzzzzzzzzz'|37.5
+    26|'row 26 zzzzzzzzzzzzzzzzzzzzzzzzzz'|39
+    27|'row 27 zzzzzzzzzzzzzzzzzzzzzzzzzzz'|40.5
+    28|'row 28 zzzzzzzzzzzzzzzzzzzzzzzzzzzz'|42
+    29|'row 29 zzzzzzzzzzzzzzzzzzzzzzzzzzzzz'|43.5
+    30|'row 30'|45
+    31|'row 31 z'|46.5
+    32|'row 32 zz'|48
+    33|'row 33 zzz'|49.5
+    34|'row 34 zzzz'|51
+    35|'row 35 zzzzz'|52.5
+    36|'row 36 zzzzzz'|54
+    37|'row 37 zzzzzzz'|55.5
+    38|'row 38 zzzzzzzz'|57
+    39|'row 39 zzzzzzzzz'|58.5
+    40|'row 40 zzzzzzzzzz'|60
+    41|'row 41 zzzzzzzzzzz'|61.5
+  fields of My Table: A:10/5
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [My Table] -> A:10/5 updatable False
+  fields of People: ID:7/8 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Ok:3/2 Notes:12/0 Small:3/2
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [People] -> ID:7/8 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Ok:3/2 Notes:12/0 Small:3/2 updatable False
+    1|'Alpha'|12.5|.25|#2024-01-15 00:00:00#|-1|'memo one'|7
+  fields of Plain: ID:7/8 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Small:3/2
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [Plain] -> ID:7/8 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Small:3/2 updatable False
+    1|'One'|1.25|-.5|#1900-03-01 00:00:00#|32767
+  fields of TBin: A:10/5
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [TBin] -> A:10/5 updatable False
+  fields of TBit: A:3/2
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [TBit] -> A:3/2 updatable False
+  fields of TCounter: A:7/8
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [TCounter] -> A:7/8 updatable False
+  fields of TDate: A:8/8
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [TDate] -> A:8/8 updatable False
+  fields of TLBin: A:11/0
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [TLBin] -> A:11/0 updatable False
+  fields of TMemo: A:12/0
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [TMemo] -> A:12/0 updatable False
+  fields of TSingle: A:7/8
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [TSingle] -> A:7/8 updatable False
+  fields of TText: A:10/255
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [TText] -> A:10/255 updatable False
+== Paradox 5.x <dir>\j5
+  ok OpenDatabase '<dir>\j5' Paradox 5.x; name '<dir>\j5' connect 'Paradox 5.x;' updatable True
+  fields of Copy1: ID:4/4 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/0 Small:3/2
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [Copy1] -> ID:4/4 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/0 Small:3/2 updatable False
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7
+  fields of Exp: ID:4/4 Name:10/30 Amount:7/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/0 Small:3/2 B:3/2 Sg:7/8
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [Exp] -> ID:4/4 Name:10/30 Amount:7/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/0 Small:3/2 B:3/2 Sg:7/8 updatable False
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  fields of LongTabl: A:10/5
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [LongTabl] -> A:10/5 updatable False
+  fields of Many: ID:4/4 Name:10/40 V:7/8
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [Many] -> ID:4/4 Name:10/40 V:7/8 updatable False
+    1|'row 1 z'|1.5
+    2|'row 2 zz'|3
+    3|'row 3 zzz'|4.5
+    4|'row 4 zzzz'|6
+    5|'row 5 zzzzz'|7.5
+    6|'row 6 zzzzzz'|9
+    7|'row 7 zzzzzzz'|10.5
+    8|'row 8 zzzzzzzz'|12
+    9|'row 9 zzzzzzzzz'|13.5
+    10|'row 10 zzzzzzzzzz'|15
+    11|'row 11 zzzzzzzzzzz'|16.5
+    12|'row 12 zzzzzzzzzzzz'|18
+    13|'row 13 zzzzzzzzzzzzz'|19.5
+    14|'row 14 zzzzzzzzzzzzzz'|21
+    15|'row 15 zzzzzzzzzzzzzzz'|22.5
+    16|'row 16 zzzzzzzzzzzzzzzz'|24
+    17|'row 17 zzzzzzzzzzzzzzzzz'|25.5
+    18|'row 18 zzzzzzzzzzzzzzzzzz'|27
+    19|'row 19 zzzzzzzzzzzzzzzzzzz'|28.5
+    20|'row 20 zzzzzzzzzzzzzzzzzzzz'|30
+    21|'row 21 zzzzzzzzzzzzzzzzzzzzz'|31.5
+    22|'row 22 zzzzzzzzzzzzzzzzzzzzzz'|33
+    23|'row 23 zzzzzzzzzzzzzzzzzzzzzzz'|34.5
+    24|'row 24 zzzzzzzzzzzzzzzzzzzzzzzz'|36
+    25|'row 25 zzzzzzzzzzzzzzzzzzzzzzzzz'|37.5
+    26|'row 26 zzzzzzzzzzzzzzzzzzzzzzzzzz'|39
+    27|'row 27 zzzzzzzzzzzzzzzzzzzzzzzzzzz'|40.5
+    28|'row 28 zzzzzzzzzzzzzzzzzzzzzzzzzzzz'|42
+    29|'row 29 zzzzzzzzzzzzzzzzzzzzzzzzzzzzz'|43.5
+    30|'row 30'|45
+    31|'row 31 z'|46.5
+    32|'row 32 zz'|48
+    33|'row 33 zzz'|49.5
+    34|'row 34 zzzz'|51
+    35|'row 35 zzzzz'|52.5
+    36|'row 36 zzzzzz'|54
+    37|'row 37 zzzzzzz'|55.5
+    38|'row 38 zzzzzzzz'|57
+    39|'row 39 zzzzzzzzz'|58.5
+    40|'row 40 zzzzzzzzzz'|60
+    41|'row 41 zzzzzzzzzzz'|61.5
+  fields of My Table: A:10/5
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [My Table] -> A:10/5 updatable False
+  fields of People: ID:4/4 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/0 Small:3/2
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [People] -> ID:4/4 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/0 Small:3/2 updatable False
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7
+  fields of Plain: ID:4/4 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Small:3/2
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [Plain] -> ID:4/4 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Small:3/2 updatable False
+    1|'One'|1.25|-.5|#1900-03-01 23:59:59#|32767
+  fields of TBin: A:9/10
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [TBin] -> A:9/10 updatable False
+  fields of TBit: A:1/1
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [TBit] -> A:1/1 updatable False
+  fields of TCounter: A:4/4
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [TCounter] -> A:4/4 updatable False
+  fields of TDate: A:8/8
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [TDate] -> A:8/8 updatable False
+  fields of TLBin: A:11/0
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [TLBin] -> A:11/0 updatable False
+  fields of TMemo: A:12/0
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [TMemo] -> A:12/0 updatable False
+  fields of TSingle: A:7/8
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [TSingle] -> A:7/8 updatable False
+  fields of TText: A:10/255
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [TText] -> A:10/255 updatable False
+== Paradox 4.x <dir>\c4
+  ok OpenDatabase '<dir>\c4' Paradox 4.x; name '<dir>\c4' connect 'Paradox 4.x;' updatable True
+  fields of CALL4: Txt:10/10 Dt:8/8 Sh:3/2 Mo:7/8 Nu:7/8
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [CALL4] -> Txt:10/10 Dt:8/8 Sh:3/2 Mo:7/8 Nu:7/8 updatable False
+    '+ΈΈύΊώ’-'|#2024-01-15 00:00:00#|-7|1.5|-2
+    <null>|<null>|<null>|<null>|<null>
+  fields of CBLOB:
+  indexes:
+  updatable True, connect '', source ''
+  dump SELECT * FROM [CBLOB]: 3066 Query must have at least one destination field.
+  ! snapshot SELECT * FROM [CBLOB]: 3066 Query must have at least one destination field.
+  fields of CFMEMO:
+  indexes:
+  updatable True, connect '', source ''
+  dump SELECT * FROM [CFMEMO]: 3066 Query must have at least one destination field.
+  ! snapshot SELECT * FROM [CFMEMO]: 3066 Query must have at least one destination field.
+  fields of CGRAPH:
+  indexes:
+  updatable True, connect '', source ''
+  dump SELECT * FROM [CGRAPH]: 3066 Query must have at least one destination field.
+  ! snapshot SELECT * FROM [CGRAPH]: 3066 Query must have at least one destination field.
+  fields of CMEMO: Mm:12/0
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [CMEMO] -> Mm:12/0 updatable False
+    'memo text'
+    <null>
+  fields of CMONEY: M:7/8
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [CMONEY] -> M:7/8 updatable False
+    12.5
+    -3.25
+    <null>
+  fields of COLE: O:11/0
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [COLE] -> O:11/0 updatable False
+    <bytes 3>
+    <null>
+== Paradox 5.x <dir>\c5
+  ok OpenDatabase '<dir>\c5' Paradox 5.x; name '<dir>\c5' connect 'Paradox 5.x;' updatable True
+  fields of CALL4: Txt:10/10 Dt:8/8 Sh:3/2 Mo:7/8 Nu:7/8
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [CALL4] -> Txt:10/10 Dt:8/8 Sh:3/2 Mo:7/8 Nu:7/8 updatable False
+    '+ΈΈύΊώ’-'|#2024-01-15 00:00:00#|-7|1.5|-2
+    <null>|<null>|<null>|<null>|<null>
+  fields of CAUTO: A:4/4
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [CAUTO] -> A:4/4 updatable False
+    1
+    2
+    7
+  fields of CBCD: D:7/8
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [CBCD] -> D:7/8 updatable False
+    -1.66666666666667E+32
+  fields of CBLOB:
+  indexes:
+  updatable True, connect '', source ''
+  dump SELECT * FROM [CBLOB]: 3066 Query must have at least one destination field.
+  ! snapshot SELECT * FROM [CBLOB]: 3066 Query must have at least one destination field.
+  fields of CBYTES: Y:9/4
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [CBYTES] -> Y:9/4 updatable False
+    <bytes 4>
+    <bytes 4>
+  fields of CFMEMO:
+  indexes:
+  updatable True, connect '', source ''
+  dump SELECT * FROM [CFMEMO]: 3066 Query must have at least one destination field.
+  ! snapshot SELECT * FROM [CFMEMO]: 3066 Query must have at least one destination field.
+  fields of CGRAPH:
+  indexes:
+  updatable True, connect '', source ''
+  dump SELECT * FROM [CGRAPH]: 3066 Query must have at least one destination field.
+  ! snapshot SELECT * FROM [CGRAPH]: 3066 Query must have at least one destination field.
+  fields of CLOGIC: B:1/1
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [CLOGIC] -> B:1/1 updatable False
+    True
+    False
+    True
+  fields of CLONG: L:4/4
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [CLONG] -> L:4/4 updatable False
+    123456
+    -5
+    <null>
+  fields of CMEMO: Mm:12/0
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [CMEMO] -> Mm:12/0 updatable False
+    'memo text'
+    <null>
+  fields of CMONEY: M:7/8
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [CMONEY] -> M:7/8 updatable False
+    12.5
+    -3.25
+    <null>
+  fields of COLE: O:11/0
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [COLE] -> O:11/0 updatable False
+    <bytes 3>
+    <null>
+  fields of CSTAMP: S:8/8
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [CSTAMP] -> S:8/8 updatable False
+    #2024-01-15 10:30:00#
+    #1900-03-01 23:59:59#
+    <null>
+  fields of CTIME: T:8/8
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM [CTIME] -> T:8/8 updatable False
+    #1899-12-30 10:30:00#
+    <null>
+    <null>
+== Paradox 5.x <dir>\out35\k5
+  ok OpenDatabase '<dir>\out35\k5' Paradox 5.x; name '<dir>\out35\k5' connect 'Paradox 5.x;' updatable True
+  fields of K: ID:4/4 Name:10/20
+  indexes: K#PX(+ID P U)
+  updatable True, connect '', source ''
+  SELECT * FROM [K] -> ID:4/4 Name:10/20 updatable True
+    3|'C'
+    77|'Added'
+== Paradox 4.x <dir>\out35\k4
+  ok OpenDatabase '<dir>\out35\k4' Paradox 4.x; name '<dir>\out35\k4' connect 'Paradox 4.x;' updatable True
+  fields of K: ID:7/8 Name:10/20
+  indexes: K#PX(+ID P U)
+  updatable True, connect '', source ''
+  SELECT * FROM [K] -> ID:7/8 Name:10/20 updatable True
+    3|'C'
+    77|'Added'
+== end

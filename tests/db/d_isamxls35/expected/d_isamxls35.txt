@@ -1,0 +1,326 @@
+DAO 3.51
+== Excel 8.0
+  ok OpenDatabase '<dir>\out35\x8.xls' Excel 8.0; name '<dir>\out35\x8.xls' connect 'Excel 8.0;' updatable True
+  ok CREATE TABLE People (ID LONG, Name TEXT(20), Amount CURRENCY, Rate DOUBLE, Born DATETIME, Ok BIT, Notes MEMO) (1)
+  ok INSERT INTO People VALUES (1, 'Alpha', 12.5, 0.25, #2024-01-15 10:30:00#, True, 'memo one') (1)
+  ok INSERT INTO People VALUES (2, 'Beta', -3, 1000000.125, #1999-12-31#, False, Null) (1)
+  ok INSERT INTO People (ID, Name) VALUES (3, 'Ελληνικά άλφα') (1)
+  tables: [People$] [People]
+  fields of People: ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/65535
+  indexes:
+  updatable True, connect '', source ''
+  fields of People$: ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/65535
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM People -> ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/65535 updatable True
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'
+    2|'Beta'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>
+    3|'Ελληνικά άλφα'|<null>|<null>|<null>|<null>|<null>
+  SELECT * FROM [People$] -> ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/65535 updatable True
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'
+    2|'Beta'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>
+    3|'Ελληνικά άλφα'|<null>|<null>|<null>|<null>|<null>
+  SELECT * FROM [People$A1:C3] -> ID:7/8 Name:10/255 Amount:5/8 updatable True
+    1|'Alpha'|12.5
+    2|'Beta'|-3
+  SELECT * FROM [People$B2:C4] -> Alpha:10/255 F2:5/8 updatable True
+    'Beta'|-3
+    'Ελληνικά άλφα'|<null>
+  ok UPDATE People SET Name = 'Gamma' WHERE ID = 3 (1)
+  ! DELETE FROM People WHERE ID = 2: 3617 Deleting data in a linked table is not supported by this ISAM.
+  SELECT ID, Name FROM People -> ID:7/8 Name:10/255 updatable True
+    1|'Alpha'
+    2|'Beta'
+    3|'Gamma'
+  ok Edit first of SELECT ID, Name FROM People
+  ok set field
+  ok Update
+  ! Delete: 3617 Deleting data in a linked table is not supported by this ISAM.
+  ok AddNew
+  ok Update of AddNew
+  ! CREATE INDEX Ix ON People (ID): 3251 Operation is not supported for this type of object.
+  ok DROP TABLE People (1)
+  ok CREATE TABLE [Second Sheet] (A TEXT(10), B LONG) (1)
+  ok INSERT INTO [Second Sheet] VALUES ('x', 1) (1)
+  ok SELECT * INTO Copy1 FROM [Second Sheet] (1)
+  tables: [People$] [Second_Sheet$] [Copy1$] [Second_Sheet] [Copy1]
+  ok SELECT * INTO [Excel 8.0;DATABASE=<dir>\out35\x8.xls].Exp FROM T (3)
+  SELECT * FROM [Excel 8.0;DATABASE=<dir>\out35\x8.xls].Exp -> ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/65535 Small:7/8 B:7/8 Sg:7/8 updatable True
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  SELECT * FROM [Excel 8.0;HDR=No;DATABASE=<dir>\out35\x8.xls].[Exp$] -> F1:7/8 F2:10/255 F3:5/8 F4:7/8 F5:8/8 F6:1/1 F7:12/65535 F8:7/8 F9:7/8 F10:7/8 updatable True
+    |'Name'|'Notes'
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  ! read: 3349 Numeric field overflow.
+  ok OpenDatabase '<dir>\out35\x8.xls' Excel 8.0;HDR=No; name '<dir>\out35\x8.xls' connect 'Excel 8.0;HDR=No;' updatable True
+  tables: [People$] [Second_Sheet$] [Copy1$] [Exp$] [Second_Sheet] [Copy1] [Exp]
+  SELECT * FROM [Exp$] -> F1:7/8 F2:10/255 F3:5/8 F4:7/8 F5:8/8 F6:1/1 F7:12/65535 F8:7/8 F9:7/8 F10:7/8 updatable True
+    |'Name'|'Notes'
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  ! read: 3349 Numeric field overflow.
+  ok OpenDatabase '<dir>\out35\x8.xls' Excel 8.0;IMEX=1; name '<dir>\out35\x8.xls' connect 'Excel 8.0;IMEX=1;' updatable True
+  SELECT * FROM [Exp$] -> ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/65535 Small:7/8 B:7/8 Sg:7/8 updatable True
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  -- link Lx8 -> Excel 8.0;DATABASE=<dir>\out35\x8.xls Exp
+  ok Append link Lx8
+  fields of Lx8: ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/65535 Small:7/8 B:7/8 Sg:7/8
+  indexes:
+  updatable False, connect 'Excel 8.0;DATABASE=<dir>\out35\x8.xls', source 'Exp'
+  SELECT * FROM [Lx8] -> ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/65535 Small:7/8 B:7/8 Sg:7/8 updatable True
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  ok INSERT INTO [Lx8] SELECT TOP 1 * FROM [Lx8] (1)
+  ok RefreshLink
+  ok OpenDatabase '<dir>\out35\x8.xls' Excel 8.0; name '<dir>\out35\x8.xls' connect 'Excel 8.0;' updatable True
+  tables: [People$] [Second_Sheet$] [Copy1$] [Exp$] [Second_Sheet] [Copy1] [Exp]
+  SELECT * FROM Exp -> ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/65535 Small:7/8 B:7/8 Sg:7/8 updatable True
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+  SELECT * FROM Copy1 -> A:10/255 B:7/8 updatable True
+    'x'|1
+== Excel 5.0
+  ok OpenDatabase '<dir>\out35\x5.xls' Excel 5.0; name '<dir>\out35\x5.xls' connect 'Excel 5.0;' updatable True
+  ok CREATE TABLE People (ID LONG, Name TEXT(20), Amount CURRENCY, Rate DOUBLE, Born DATETIME, Ok BIT, Notes MEMO) (1)
+  ok INSERT INTO People VALUES (1, 'Alpha', 12.5, 0.25, #2024-01-15 10:30:00#, True, 'memo one') (1)
+  ok INSERT INTO People VALUES (2, 'Beta', -3, 1000000.125, #1999-12-31#, False, Null) (1)
+  ok INSERT INTO People (ID, Name) VALUES (3, 'Ελληνικά άλφα') (1)
+  tables: [People$] [People]
+  fields of People: ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/255
+  indexes:
+  updatable True, connect '', source ''
+  fields of People$: ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/255
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM People -> ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/255 updatable True
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'
+    2|'Beta'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>
+    3|'Ελληνικά άλφα'|<null>|<null>|<null>|<null>|<null>
+  SELECT * FROM [People$] -> ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/255 updatable True
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'
+    2|'Beta'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>
+    3|'Ελληνικά άλφα'|<null>|<null>|<null>|<null>|<null>
+  SELECT * FROM [People$A1:C3] -> ID:7/8 Name:10/255 Amount:5/8 updatable True
+    1|'Alpha'|12.5
+    2|'Beta'|-3
+  SELECT * FROM [People$B2:C4] -> Alpha:10/255 F2:5/8 updatable True
+    'Beta'|-3
+    'Ελληνικά άλφα'|<null>
+  ok UPDATE People SET Name = 'Gamma' WHERE ID = 3 (1)
+  ! DELETE FROM People WHERE ID = 2: 3617 Deleting data in a linked table is not supported by this ISAM.
+  SELECT ID, Name FROM People -> ID:7/8 Name:10/255 updatable True
+    1|'Alpha'
+    2|'Beta'
+    3|'Gamma'
+  ok Edit first of SELECT ID, Name FROM People
+  ok set field
+  ok Update
+  ! Delete: 3617 Deleting data in a linked table is not supported by this ISAM.
+  ok AddNew
+  ok Update of AddNew
+  ! CREATE INDEX Ix ON People (ID): 3251 Operation is not supported for this type of object.
+  ok DROP TABLE People (1)
+  ok CREATE TABLE [Second Sheet] (A TEXT(10), B LONG) (1)
+  ok INSERT INTO [Second Sheet] VALUES ('x', 1) (1)
+  ok SELECT * INTO Copy1 FROM [Second Sheet] (1)
+  tables: [People$] [Second_Sheet$] [Copy1$] [Second_Sheet] [Copy1]
+  ok SELECT * INTO [Excel 5.0;DATABASE=<dir>\out35\x5.xls].Exp FROM T (3)
+  SELECT * FROM [Excel 5.0;DATABASE=<dir>\out35\x5.xls].Exp -> ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:10/255 Small:7/8 B:7/8 Sg:7/8 updatable True
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  SELECT * FROM [Excel 5.0;HDR=No;DATABASE=<dir>\out35\x5.xls].[Exp$] -> F1:7/8 F2:10/255 F3:5/8 F4:7/8 F5:8/8 F6:1/1 F7:10/255 F8:7/8 F9:7/8 F10:7/8 updatable True
+    |'Name'|'Notes'
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  ! read: 3349 Numeric field overflow.
+  ok OpenDatabase '<dir>\out35\x5.xls' Excel 5.0;HDR=No; name '<dir>\out35\x5.xls' connect 'Excel 5.0;HDR=No;' updatable True
+  tables: [People$] [Second_Sheet$] [Copy1$] [Exp$] [Second_Sheet] [Copy1] [Exp]
+  SELECT * FROM [Exp$] -> F1:7/8 F2:10/255 F3:5/8 F4:7/8 F5:8/8 F6:1/1 F7:10/255 F8:7/8 F9:7/8 F10:7/8 updatable True
+    |'Name'|'Notes'
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  ! read: 3349 Numeric field overflow.
+  ok OpenDatabase '<dir>\out35\x5.xls' Excel 5.0;IMEX=1; name '<dir>\out35\x5.xls' connect 'Excel 5.0;IMEX=1;' updatable True
+  SELECT * FROM [Exp$] -> ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:10/255 Small:7/8 B:7/8 Sg:7/8 updatable True
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  -- link Lx5 -> Excel 5.0;DATABASE=<dir>\out35\x5.xls Exp
+  ok Append link Lx5
+  fields of Lx5: ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:10/255 Small:7/8 B:7/8 Sg:7/8
+  indexes:
+  updatable False, connect 'Excel 5.0;DATABASE=<dir>\out35\x5.xls', source 'Exp'
+  SELECT * FROM [Lx5] -> ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:10/255 Small:7/8 B:7/8 Sg:7/8 updatable True
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  ok INSERT INTO [Lx5] SELECT TOP 1 * FROM [Lx5] (1)
+  ok RefreshLink
+  ok OpenDatabase '<dir>\out35\x5.xls' Excel 5.0; name '<dir>\out35\x5.xls' connect 'Excel 5.0;' updatable True
+  tables: [People$] [Second_Sheet$] [Copy1$] [Exp$] [Second_Sheet] [Copy1] [Exp]
+  SELECT * FROM Exp -> ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:10/255 Small:7/8 B:7/8 Sg:7/8 updatable True
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+  SELECT * FROM Copy1 -> A:10/255 B:7/8 updatable True
+    'x'|1
+== Excel 4.0
+  ok OpenDatabase '<dir>\out35\x4.xls' Excel 4.0; name '<dir>\out35\x4.xls' connect 'Excel 4.0;' updatable True
+  ok CREATE TABLE People (ID LONG, Name TEXT(20), Amount CURRENCY, Rate DOUBLE, Born DATETIME, Ok BIT, Notes MEMO) (1)
+  ok INSERT INTO People VALUES (1, 'Alpha', 12.5, 0.25, #2024-01-15 10:30:00#, True, 'memo one') (1)
+  ok INSERT INTO People VALUES (2, 'Beta', -3, 1000000.125, #1999-12-31#, False, Null) (1)
+  ok INSERT INTO People (ID, Name) VALUES (3, 'Ελληνικά άλφα') (1)
+  tables: [People]
+  fields of People: ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/255
+  indexes:
+  updatable True, connect '', source ''
+  ! TableDefs(People$): 3265 Item not found in this collection.
+  SELECT * FROM People -> ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/255 updatable True
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'
+    2|'Beta'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>
+    3|'Ελληνικά άλφα'|<null>|<null>|<null>|<null>|<null>
+  dump SELECT * FROM [People$]: 3125 The database engine can't find 'People$'.  Make sure it is a valid parameter or alias name, that it doesn't include invalid characters or punctuation, and that the name isn't too long.
+  ! snapshot SELECT * FROM [People$]: 3125 The database engine can't find 'People$'.  Make sure it is a valid parameter or alias name, that it doesn't include invalid characters or punctuation, and that the name isn't too long.
+  dump SELECT * FROM [People$A1:C3]: 3011 The Microsoft Jet database engine could not find the object 'People$A1:C3'.  Make sure the object exists and that you spell its name and the path name correctly.
+  ! snapshot SELECT * FROM [People$A1:C3]: 3011 The Microsoft Jet database engine could not find the object 'People$A1:C3'.  Make sure the object exists and that you spell its name and the path name correctly.
+  dump SELECT * FROM [People$B2:C4]: 3011 The Microsoft Jet database engine could not find the object 'People$B2:C4'.  Make sure the object exists and that you spell its name and the path name correctly.
+  ! snapshot SELECT * FROM [People$B2:C4]: 3011 The Microsoft Jet database engine could not find the object 'People$B2:C4'.  Make sure the object exists and that you spell its name and the path name correctly.
+  ok UPDATE People SET Name = 'Gamma' WHERE ID = 3 (1)
+  ! DELETE FROM People WHERE ID = 2: 3617 Deleting data in a linked table is not supported by this ISAM.
+  SELECT ID, Name FROM People -> ID:7/8 Name:10/255 updatable True
+    1|'Alpha'
+    2|'Beta'
+    3|'Gamma'
+  ok Edit first of SELECT ID, Name FROM People
+  ok set field
+  ok Update
+  ! Delete: 3617 Deleting data in a linked table is not supported by this ISAM.
+  ok AddNew
+  ok Update of AddNew
+  ! CREATE INDEX Ix ON People (ID): 3251 Operation is not supported for this type of object.
+  ok DROP TABLE People (1)
+  ok CREATE TABLE [Second Sheet] (A TEXT(10), B LONG) (1)
+  ok INSERT INTO [Second Sheet] VALUES ('x', 1) (1)
+  ok SELECT * INTO Copy1 FROM [Second Sheet] (1)
+  tables: [x4$] [Second_Sheet] [Copy1]
+  ok SELECT * INTO [Excel 4.0;DATABASE=<dir>\out35\x4.xls].Exp FROM T (3)
+  SELECT * FROM [Excel 4.0;DATABASE=<dir>\out35\x4.xls].Exp -> ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/255 Small:7/8 B:7/8 Sg:7/8 updatable True
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  dump SELECT * FROM [Excel 4.0;HDR=No;DATABASE=<dir>\out35\x4.xls].[Exp$]: 3125 The database engine can't find 'Exp$'.  Make sure it is a valid parameter or alias name, that it doesn't include invalid characters or punctuation, and that the name isn't too long.
+  ! snapshot SELECT * FROM [Excel 4.0;HDR=No;DATABASE=<dir>\out35\x4.xls].[Exp$]: 3125 The database engine can't find 'Exp$'.  Make sure it is a valid parameter or alias name, that it doesn't include invalid characters or punctuation, and that the name isn't too long.
+  ok OpenDatabase '<dir>\out35\x4.xls' Excel 4.0;HDR=No; name '<dir>\out35\x4.xls' connect 'Excel 4.0;HDR=No;' updatable True
+  tables: [x4$] [Second_Sheet] [Copy1] [Exp]
+  dump SELECT * FROM [Exp$]: 3125 The database engine can't find 'Exp$'.  Make sure it is a valid parameter or alias name, that it doesn't include invalid characters or punctuation, and that the name isn't too long.
+  ! snapshot SELECT * FROM [Exp$]: 3125 The database engine can't find 'Exp$'.  Make sure it is a valid parameter or alias name, that it doesn't include invalid characters or punctuation, and that the name isn't too long.
+  ok OpenDatabase '<dir>\out35\x4.xls' Excel 4.0;IMEX=1; name '<dir>\out35\x4.xls' connect 'Excel 4.0;IMEX=1;' updatable True
+  dump SELECT * FROM [Exp$]: 3125 The database engine can't find 'Exp$'.  Make sure it is a valid parameter or alias name, that it doesn't include invalid characters or punctuation, and that the name isn't too long.
+  ! snapshot SELECT * FROM [Exp$]: 3125 The database engine can't find 'Exp$'.  Make sure it is a valid parameter or alias name, that it doesn't include invalid characters or punctuation, and that the name isn't too long.
+  -- link Lx4 -> Excel 4.0;DATABASE=<dir>\out35\x4.xls Exp
+  ok Append link Lx4
+  fields of Lx4: ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/255 Small:7/8 B:7/8 Sg:7/8
+  indexes:
+  updatable False, connect 'Excel 4.0;DATABASE=<dir>\out35\x4.xls', source 'Exp'
+  SELECT * FROM [Lx4] -> ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/255 Small:7/8 B:7/8 Sg:7/8 updatable True
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  ok INSERT INTO [Lx4] SELECT TOP 1 * FROM [Lx4] (1)
+  ok RefreshLink
+  ok OpenDatabase '<dir>\out35\x4.xls' Excel 4.0; name '<dir>\out35\x4.xls' connect 'Excel 4.0;' updatable True
+  tables: [x4$] [Second_Sheet] [Copy1] [Exp]
+  SELECT * FROM Exp -> ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/255 Small:7/8 B:7/8 Sg:7/8 updatable True
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+  SELECT * FROM Copy1 -> A:10/255 B:7/8 updatable True
+    'x'|1
+== Excel 3.0
+  ok OpenDatabase '<dir>\out35\x3.xls' Excel 3.0; name '<dir>\out35\x3.xls' connect 'Excel 3.0;' updatable True
+  ok CREATE TABLE People (ID LONG, Name TEXT(20), Amount CURRENCY, Rate DOUBLE, Born DATETIME, Ok BIT, Notes MEMO) (1)
+  ok INSERT INTO People VALUES (1, 'Alpha', 12.5, 0.25, #2024-01-15 10:30:00#, True, 'memo one') (1)
+  ok INSERT INTO People VALUES (2, 'Beta', -3, 1000000.125, #1999-12-31#, False, Null) (1)
+  ok INSERT INTO People (ID, Name) VALUES (3, 'Ελληνικά άλφα') (1)
+  tables: [People]
+  fields of People: ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/255
+  indexes:
+  updatable True, connect '', source ''
+  ! TableDefs(People$): 3265 Item not found in this collection.
+  SELECT * FROM People -> ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/255 updatable True
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'
+    2|'Beta'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>
+    3|'Ελληνικά άλφα'|<null>|<null>|<null>|<null>|<null>
+  dump SELECT * FROM [People$]: 3125 The database engine can't find 'People$'.  Make sure it is a valid parameter or alias name, that it doesn't include invalid characters or punctuation, and that the name isn't too long.
+  ! snapshot SELECT * FROM [People$]: 3125 The database engine can't find 'People$'.  Make sure it is a valid parameter or alias name, that it doesn't include invalid characters or punctuation, and that the name isn't too long.
+  dump SELECT * FROM [People$A1:C3]: 3011 The Microsoft Jet database engine could not find the object 'People$A1:C3'.  Make sure the object exists and that you spell its name and the path name correctly.
+  ! snapshot SELECT * FROM [People$A1:C3]: 3011 The Microsoft Jet database engine could not find the object 'People$A1:C3'.  Make sure the object exists and that you spell its name and the path name correctly.
+  dump SELECT * FROM [People$B2:C4]: 3011 The Microsoft Jet database engine could not find the object 'People$B2:C4'.  Make sure the object exists and that you spell its name and the path name correctly.
+  ! snapshot SELECT * FROM [People$B2:C4]: 3011 The Microsoft Jet database engine could not find the object 'People$B2:C4'.  Make sure the object exists and that you spell its name and the path name correctly.
+  ok UPDATE People SET Name = 'Gamma' WHERE ID = 3 (1)
+  ! DELETE FROM People WHERE ID = 2: 3617 Deleting data in a linked table is not supported by this ISAM.
+  SELECT ID, Name FROM People -> ID:7/8 Name:10/255 updatable True
+    1|'Alpha'
+    2|'Beta'
+    3|'Gamma'
+  ok Edit first of SELECT ID, Name FROM People
+  ok set field
+  ok Update
+  ! Delete: 3617 Deleting data in a linked table is not supported by this ISAM.
+  ok AddNew
+  ok Update of AddNew
+  ! CREATE INDEX Ix ON People (ID): 3251 Operation is not supported for this type of object.
+  ok DROP TABLE People (1)
+  ok CREATE TABLE [Second Sheet] (A TEXT(10), B LONG) (1)
+  ok INSERT INTO [Second Sheet] VALUES ('x', 1) (1)
+  ok SELECT * INTO Copy1 FROM [Second Sheet] (1)
+  tables: [x3$] [Second_Sheet] [Copy1]
+  ok SELECT * INTO [Excel 3.0;DATABASE=<dir>\out35\x3.xls].Exp FROM T (3)
+  SELECT * FROM [Excel 3.0;DATABASE=<dir>\out35\x3.xls].Exp -> ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/255 Small:7/8 B:7/8 Sg:7/8 updatable True
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  dump SELECT * FROM [Excel 3.0;HDR=No;DATABASE=<dir>\out35\x3.xls].[Exp$]: 3125 The database engine can't find 'Exp$'.  Make sure it is a valid parameter or alias name, that it doesn't include invalid characters or punctuation, and that the name isn't too long.
+  ! snapshot SELECT * FROM [Excel 3.0;HDR=No;DATABASE=<dir>\out35\x3.xls].[Exp$]: 3125 The database engine can't find 'Exp$'.  Make sure it is a valid parameter or alias name, that it doesn't include invalid characters or punctuation, and that the name isn't too long.
+  ok OpenDatabase '<dir>\out35\x3.xls' Excel 3.0;HDR=No; name '<dir>\out35\x3.xls' connect 'Excel 3.0;HDR=No;' updatable True
+  tables: [x3$] [Second_Sheet] [Copy1] [Exp]
+  dump SELECT * FROM [Exp$]: 3125 The database engine can't find 'Exp$'.  Make sure it is a valid parameter or alias name, that it doesn't include invalid characters or punctuation, and that the name isn't too long.
+  ! snapshot SELECT * FROM [Exp$]: 3125 The database engine can't find 'Exp$'.  Make sure it is a valid parameter or alias name, that it doesn't include invalid characters or punctuation, and that the name isn't too long.
+  ok OpenDatabase '<dir>\out35\x3.xls' Excel 3.0;IMEX=1; name '<dir>\out35\x3.xls' connect 'Excel 3.0;IMEX=1;' updatable True
+  dump SELECT * FROM [Exp$]: 3125 The database engine can't find 'Exp$'.  Make sure it is a valid parameter or alias name, that it doesn't include invalid characters or punctuation, and that the name isn't too long.
+  ! snapshot SELECT * FROM [Exp$]: 3125 The database engine can't find 'Exp$'.  Make sure it is a valid parameter or alias name, that it doesn't include invalid characters or punctuation, and that the name isn't too long.
+  -- link Lx3 -> Excel 3.0;DATABASE=<dir>\out35\x3.xls Exp
+  ok Append link Lx3
+  fields of Lx3: ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/255 Small:7/8 B:7/8 Sg:7/8
+  indexes:
+  updatable False, connect 'Excel 3.0;DATABASE=<dir>\out35\x3.xls', source 'Exp'
+  SELECT * FROM [Lx3] -> ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/255 Small:7/8 B:7/8 Sg:7/8 updatable True
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  ok INSERT INTO [Lx3] SELECT TOP 1 * FROM [Lx3] (1)
+  ok RefreshLink
+  ok OpenDatabase '<dir>\out35\x3.xls' Excel 3.0; name '<dir>\out35\x3.xls' connect 'Excel 3.0;' updatable True
+  tables: [x3$] [Second_Sheet] [Copy1] [Exp]
+  SELECT * FROM Exp -> ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/255 Small:7/8 B:7/8 Sg:7/8 updatable True
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+  SELECT * FROM Copy1 -> A:10/255 B:7/8 updatable True
+    'x'|1
+== end

@@ -25,6 +25,19 @@ WINE_KNOWN = {
               "odbc.ini, so the data source is not found (on Linux LinBASIC writes it to unixODBC's odbc.ini)",
 }
 
+# in Wine Dir$ gives the files of a folder sorted (Wine's FindFirstFile), Windows and Linux in the order of the folder:
+# the "files:" lines of these tests are compared as sets there (on Windows 7 the order is VB6's, VM run of phase 28)
+WINE_DIR_ORDER = {'d_isamdbf', 'd_isamdbf35'}
+
+
+def files_sorted(b):
+    out = []
+    for line in b.split(b'\r\n'):
+        if line.startswith(b'  files:'):
+            line = b'  files:' + b' '.join(sorted(re.findall(rb'[^ =][^=]*?=\d+', line[8:])))
+        out.append(line)
+    return b'\r\n'.join(out)
+
 
 def oracle_env():
     rt = os.path.join(HERE, 'work', '.xdg')
@@ -115,6 +128,8 @@ def main():
             fp = os.path.join(src, f)
             if os.path.isfile(fp) and os.path.splitext(f)[1].lower() not in ('.frm', '.frx', '.bas', '.cls', '.vbp', '.txt'):
                 shutil.copy(fp, work)
+            elif os.path.isdir(fp) and f != 'expected':     # (folders of data files: d_isamxlsrd)
+                shutil.copytree(fp, os.path.join(work, f))
         try:
             csrc, _ = compile_project([vbp])
         except Exception as e:
@@ -166,6 +181,8 @@ def main():
             drop = [re.compile(l.strip().encode()) for l in open(drop, encoding='utf-8') if l.strip() and not l.startswith('#')] \
                 if os.path.exists(drop) else []
             exp, got = rpt_normalize(exp, drop), rpt_normalize(got, drop)
+        if target != 'linux' and n in WINE_DIR_ORDER:
+            exp, got = files_sorted(exp), files_sorted(got)
         if got == exp:
             print(f"ok   {n}")
             passed += 1

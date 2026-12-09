@@ -403,6 +403,7 @@ typedef struct vb_db_hooks {
 extern VB_IMPORT vb_db_hooks vb_dbhooks;
 void vb_prop_changed(vbobj o, vbs name);               /* PropertyChanged "Name" in a class */
 void vb_db_init(void);
+void vb_db_dao35(void);              /* the program references DAO 3.51: Jet 3.5 (phase 28) */
 vbobj vb_createobject(vbs progid, vbvar server);
 /* components (ActiveX DLL / EXE projects compiled into the program, component.c) */
 typedef struct vb_progclass { const char *name; const vb_class *cls; vb_i32 flags; } vb_progclass;   /* name: lower case */
@@ -979,6 +980,21 @@ typedef struct vb_declare { const char *lib, *entry; void *fn; vb_i32 state; vb_
 #else
 #  define LBX_CDECL ""
 #  define LBX_STDCALL(name, bytes) name
+#endif
+/* the procedure itself (LBX_CPROC: C, LBX_SPROC: __stdcall). For tcc of Windows a function: a procedure of a DLL that
+ * comes from an import library (Lib "x.lib") gets the thunk of tcc to its DLL; and a __stdcall one is marked as tcc
+ * marks its own, so that tcc finds _Name@bytes in a DLL under the plain Name too (issue #12). Elsewhere an array of
+ * bytes: its address */
+#if defined(_WIN32) && defined(__TINYC__)
+#  define LBX_CPROC(v) extern void v(void)
+#  if defined(__i386__)
+#    define LBX_SPROC(v) extern void __attribute__((stdcall)) v(void)
+#  else
+#    define LBX_SPROC(v) extern void v(void)
+#  endif
+#else
+#  define LBX_CPROC(v) extern char v[]
+#  define LBX_SPROC(v) extern char v[]
 #endif
 typedef vb_i64 (*vb_apiext)(vb_i32 argc, vb_dllarg *argv);
 extern VB_IMPORT vb_apiext (*vb_api_hook)(const char *lib, const char *name);   /* more Windows procedures (user32 of the forms runtime) */

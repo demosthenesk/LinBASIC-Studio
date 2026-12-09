@@ -1,0 +1,7 @@
+LIBRARY lbimp.dll
+EXPORTS
+    Add
+    Mul
+    Sub3
+    Neg @7 NONAME
+    Counter DATA

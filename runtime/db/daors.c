@@ -231,6 +231,8 @@ static void infer_type(drs *r, int c)
 static int load_rows(drs *r, sqlite3_stmt *st, int ridcol)
 {
     int nc = sqlite3_column_count(st);
+    /* (Jet 3.5 xBase: a Yes/No may be Null - in a dynaset; a snapshot has False, VB6 oracle DEV-28 i4 / i5) */
+    int nb = r->type != dbOpenSnapshot && r->type != dbOpenForwardOnly && dao_isam_nullbool(DB(r->db));
     unsigned ep = jl_epoch();
     long long now = jl_now_ms();
     for (;;) {
@@ -243,7 +245,8 @@ static int load_rows(drs *r, sqlite3_stmt *st, int ridcol)
         vb_i32 m = vb_mark();
         for (int i = 0, k = 0; i < nc; i++) {
             if (i == ridcol) { w->rid = sqlite3_column_int64(st, i); continue; }
-            vbvar v = jet_column(st, i, r->cols[k].type);
+            vbvar v = nb && r->cols[k].type == dbBoolean && sqlite3_column_type(st, i) == SQLITE_NULL ? vb_v_null()
+                                                                                                 : jet_column(st, i, r->cols[k].type);
             vb_vset(&w->v[k], v);
             k++;
         }
@@ -254,6 +257,7 @@ static int load_rows(drs *r, sqlite3_stmt *st, int ridcol)
 
 /* the types of the computed columns of the statement being opened (from jet_translate) */
 static jctype *pend_ct; static int pend_nct;
+static int pend_union;                          /* (the statement is a UNION) */
 static int pend_bext;                   /* the base table is in the attached database "lbext<n>" */
 
 /* the table a change goes to, in SQL */
@@ -354,7 +358,7 @@ static void make_cols(drs *r, ddb *d, sqlite3_stmt *st, int ridcol)
                 if (!strcasecmp(pend_ct[k2].name, c->name)) {
                     c->type = pend_ct[k2].type;
                     switch (c->type) {
-                    case dbText: c->size = 255; c->attrs = dbVariableField; break;
+                    case dbText: c->size = 0; c->attrs = dbVariableField; break;   /* (a text Jet works out: 0, VB6 oracle DEV-28 i8, i10) */
                     case dbMemo: case dbLongBinary: c->size = 0; c->attrs = dbVariableField; break;
                     case dbBinary: c->size = 510; c->attrs = dbVariableField; break;
                     case dbBoolean: case dbByte: c->size = 1; c->attrs = dbFixedField; break;
@@ -383,6 +387,7 @@ static void make_cols(drs *r, ddb *d, sqlite3_stmt *st, int ridcol)
             schema_qualify(0);
             c->updatable = r->base && !strcasecmp(r->base, tn) && ext == r->bext;
         }
+        if (pend_union && c->type == dbText) c->size = dao_is_jet35(d) ? 0 : 255;   /* (a UNION: VB6 oracle DEV-28 i5) */
     }
     /* SQLite names a second "ID" "ID:1": the name itself */
     for (int k = 0; k < r->ncols; k++) {
@@ -503,8 +508,8 @@ vbobj rs_open_sqlite(ddb *d, const char *sqlite_sql, const char *base, int type,
     r->db = (vbobj)d; vb_oaddref((vbobj)d);
     r->type = type;
     r->source = sdup(source);
-    r->base = sdup(base);
-    r->bext = base ? pend_bext : 0;
+    r->base = base && dao_isam_rodata(d, base) ? 0 : sdup(base);   /* (Jet 3.5 Visual FoxPro: not updatable) */
+    r->bext = r->base ? pend_bext : 0;
     r->sqlite = sdup(sqlite_sql);
     r->d = calloc(1, sizeof(rdata));
     r->d->refs = 1;
@@ -514,6 +519,11 @@ vbobj rs_open_sqlite(ddb *d, const char *sqlite_sql, const char *base, int type,
     int rc = fill(r, d, sqlite_sql, nbinds, binds);
     if (rc != SQLITE_OK) {
         rs_error_from_sqlite(d, rc);
+        return 0;
+    }
+    if (r->ncols == 1 && r->cols[0].name && !strcmp(r->cols[0].name, "lbnone")) {   /* (an ISAM table of fields Jet does not
+                                                 * show only: Paradox Blob, VB6 oracle DEV-28 i9) */
+        dao_raise(3066, "DAO.Database", "Query must have at least one destination field.");
         return 0;
     }
     make_fields(r);
@@ -901,6 +911,9 @@ static vbobj rs_open2(ddb *d, const char *source, int type, int options, int loc
     char *sql = 0;
     vbobj qd_used = qd;
     if (!starts_sql(source) && !what) {
+        char im[1024];                          /* (an ISAM: its format's error, 3011 ..., VB6 oracle DEV-28 i8) */
+        int ie = dao_isam_missing(d, source, im, sizeof im);
+        if (ie) { dao_raise(ie, "DAO.Database", "%s", im); return 0; }
         dao_raise(3078, "DAO.Database", "The Microsoft Jet database engine cannot find the input table or query '%s'.  Make sure it exists and that its name is spelled correctly.", source);
         return 0;
     }
@@ -925,8 +938,9 @@ static vbobj rs_open2(ddb *d, const char *source, int type, int options, int loc
         return o;
     }
     if (what == 1 && d->odbc) {                 /* a table of a database of ODBC: a dynaset of its copy */
-        if (type == dbOpenTable) { dao_raise(3001, "DAO.Database", "Invalid argument."); return 0; }
-        if (!type) type = dbOpenDynaset;
+        int isam = dao_isam_db(d);              /* (an installable ISAM: a table-type recordset too, phase 28) */
+        if (type == dbOpenTable && !isam) { dao_raise(3001, "DAO.Database", "Invalid argument."); return 0; }
+        if (!type) type = isam ? dbOpenTable : dbOpenDynaset;
         if (dao_odbc_before_table(d, 0, real)) return 0;
     }
     if (what == 1) {                            /* a table */
@@ -1028,9 +1042,9 @@ static vbobj rs_open2(ddb *d, const char *source, int type, int options, int loc
         jb_s(&s, j.sql);
         base = 0;
     }
-    if (!xname[0]) { pend_ct = j.ctypes; pend_nct = j.nctypes; pend_bext = j.base_ext; }
+    if (!xname[0]) { pend_ct = j.ctypes; pend_nct = j.nctypes; pend_bext = j.base_ext; pend_union = j.is_union; }
     vbobj o = rs_open_sqlite(d, s.p, base, type, qd_used && what == 2 ? source : source, nb, vals);
-    pend_ct = 0; pend_nct = 0; pend_bext = 0;
+    pend_ct = 0; pend_nct = 0; pend_bext = 0; pend_union = 0;
     jb_free(&s);
     if (!o && xname[0]) xtab_drop(d, xname);
     if (o) {
@@ -1089,6 +1103,12 @@ vbvar rs_field_value(drs *r, int col, int *err)
     if (r->editmode && r->ebuf) return guid ? guid_shown(r->ebuf[col]) : vb_vtmp(r->ebuf[col]);
     if (!alive(r, r->cur)) { dao_raise(3021, "DAO.Field", "No current record."); *err = 1; return vb_v_empty(); }
     if (rs_fresh(r, r->cur)) { *err = 1; return vb_v_empty(); }   /* (deleted by another: 3167) */
+    {   /* text in a number field of a table (a file of an installable ISAM: phase 28): what Jet gives reading it */
+        vbvar *v = &r->d->r[r->cur].v[col];
+        int t = r->cols[col].type;
+        if (v->vt == VT_BSTR && r->cols[col].sfield && (t == dbByte || t == dbInteger || t == dbLong || t == dbCurrency ||
+            t == dbSingle || t == dbDouble || t == dbDate || t == dbBoolean)) { dao_raise(3349, "DAO.Field", "Numeric field overflow."); *err = 1; return vb_v_empty(); }
+    }
     return guid ? guid_shown(r->d->r[r->cur].v[col]) : vb_vtmp(r->d->r[r->cur].v[col]);
 }
 
@@ -1188,6 +1208,10 @@ int rs_field_let(drs *r, int col, vbvar v)
 {
     if (r->closed) { dao_raise(3420, "DAO.Field", "Object invalid or no longer set."); return -1; }
     if (col < 0 || col >= r->ncols) { dao_raise(3265, "DAO.Fields", "Item not found in this collection."); return -1; }
+    if (!r->editmode && !r->base && r->type == dbOpenDynaset && dao_isam_db(DB(r->db))) {   /* (not updatable: VB6 oracle DEV-28 i4) */
+        dao_raise(3027, "DAO.Field", "Cannot update.  Database or object is read-only.");
+        return -1;
+    }
     if (!r->editmode) { dao_raise(3020, "DAO.Field", "Update or CancelUpdate without AddNew or Edit."); return -1; }
     rcol *c = &r->cols[col];
     /* (an AutoNumber takes a value in AddNew: VB6 oracle f_xtab26, DAO 3.51 and 3.6) */
@@ -1289,7 +1313,10 @@ static int reload_row(drs *r, int idx)
             vb_i32 m = vb_mark();
             for (int i = 0, k = 0; i < r->ncols; i++) {
                 if (!r->cols[i].sfield || !r->cols[i].stable || strcasecmp(r->cols[i].stable, r->base)) continue;
-                vb_vset(&w->v[i], jet_column(st, k++, r->cols[i].type));
+                int nbk = r->cols[i].type == dbBoolean && sqlite3_column_type(st, k) == SQLITE_NULL && r->type != dbOpenSnapshot &&
+                          dao_isam_nullbool(DB(r->db));
+                vb_vset(&w->v[i], nbk ? vb_v_null() : jet_column(st, k, r->cols[i].type));
+                k++;
             }
             vb_release(m);
         }
@@ -1465,7 +1492,11 @@ static int do_delete2(drs *r)
 /* ---------------------------------------------------------------- moving */
 static int count(drs *r)
 {
-    if (r->type == dbOpenTable) return n_alive(r);
+    if (r->type == dbOpenTable) {
+        /* a dBASE table: the records of its file, the deleted ones too (VB6 oracle DEV-28 i4) */
+        int nf = dao_isam_db(DB(r->db)) ? dao_isam_nfile(DB(r->db), r->base ? r->base : r->source) : 0;
+        return nf > 0 ? nf : n_alive(r);
+    }
     int k = 0;
     for (int i = 0; i < r->reached && i < r->d->n; i++) if (!r->d->r[i].del) k++;
     return k + r->added;
@@ -1595,7 +1626,9 @@ static int set_index(drs *r, const char *name)
     sqlite3_bind_text(st, 2, name, -1, SQLITE_STATIC);
     if (sqlite3_step(st) != SQLITE_ROW) {
         sqlite3_finalize(st);
-        dao_raise(3800, SRC, "'%s' is not an index in this table.", name);
+        if (dao_isam_db(d) && dao_is_jet35(d)) dao_raise(3015, SRC, "'%s' isn't an index in this table.  Look in the Indexes collection of the TableDef object to determine the valid index names.", name);
+        else if (dao_isam_db(d)) dao_raise(3015, SRC, "Index not found.");     /* (an ISAM: VB6 oracle DEV-28 i8) */
+        else dao_raise(3800, SRC, "'%s' is not an index in this table.", name);
         return -1;
     }
     free(r->index); r->index = strdup((const char *)sqlite3_column_text(st, 0));
@@ -2086,6 +2119,10 @@ vbvar rs_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv
         return bookmark_of(r->lastmod);
     }
     if (name_is(name, "index")) {
+        if (set && r->type == dbOpenTable && !r->base && dao_isam_xbase(DB(r->db))) {   /* (Jet 3.5 Visual FoxPro) */
+            dao_raise(3219, SRC, "Invalid operation.");
+            return vb_v_empty();
+        }
         if (set) { set_index(r, dao_str(argv[argc - 1])); return vb_v_empty(); }
         if (r->type != dbOpenTable) { dao_raise(3251, SRC, "Operation is not supported for this type of object."); return vb_v_empty(); }
         return dao_vstr(r->index ? r->index : "");
@@ -2153,7 +2190,9 @@ vbvar rs_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv
     if (name_is(name, "update")) {
         int em = r->editmode;
         if (em && validate(r, ACT_UPDATE)) return vb_v_empty();
-        do_update(r);
+        int fl = 0;
+        if (do_update(r) == 0) { isam_from_rs = 1; fl = dao_isam_flush(DB(r->db)); isam_from_rs = 0; }
+        if (fl) return vb_v_empty();               /* (an ISAM: to its file) */
         /* AddNew: back to the record before it (VB6 oracle f_data); Edit: the same record again, its new values
          * (VB6 oracle f_dbgrid: Validate 6, then Reposition) */
         if (em && !vb_errpend) reposition(r);
@@ -2166,7 +2205,7 @@ vbvar rs_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv
     }
     if (name_is(name, "delete")) {
         if (alive(r, r->cur) && validate(r, ACT_DELETE)) return vb_v_empty();
-        if (do_delete(r) == 0) rows_changed(r, ACT_DELETE);
+        if (do_delete(r) == 0) { rows_changed(r, ACT_DELETE); dao_isam_flush(DB(r->db)); }
         return vb_v_empty();
     }
     if (name_is(name, "findfirst") || name_is(name, "findlast") || name_is(name, "findnext") || name_is(name, "findprevious")) {

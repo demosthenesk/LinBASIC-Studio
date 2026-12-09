@@ -109,6 +109,16 @@ static vb_wchar best_fit(int cp, vb_wchar u)
     if (u == 0xDF && (cp == 932 || cp == 950)) return 's';             /* sharp s */
     if (u == 0x30FB && (cp == 1252 || cp == 1250 || cp == 1254)) return 0xB7;   /* katakana middle dot */
     if (u >= 0xFF01 && u <= 0xFF5E && latinx) return (vb_wchar)(u - 0xFEE0);    /* fullwidth ASCII */
+    if (latinx) {                               /* box drawing, blocks, arrows (VB6 oracle DEV-28 i12: Print #, StrConv;
+                                                 * the others of the box: none, '?') */
+        static const vb_u16 bx[][2] = {
+            {0x2500,'-'}, {0x2502,0xA6}, {0x250C,'-'}, {0x2510,0xAC}, {0x2514,'L'}, {0x2518,'-'}, {0x251C,'+'},
+            {0x2524,'+'}, {0x252C,'T'}, {0x2534,'+'}, {0x253C,'+'}, {0x2550,'='}, {0x2551,0xA6}, {0x2554,'-'},
+            {0x2557,0xAC}, {0x255A,'L'}, {0x255D,'-'}, {0x2560,0xA6}, {0x2563,0xA6}, {0x2566,'T'}, {0x2569,0xA6},
+            {0x256C,'+'}, {0x2580,'-'}, {0x2584,'-'}, {0x2588,'-'}, {0x2591,'-'}, {0x2592,'-'}, {0x2593,'-'},
+            {0x25A0,0xA6}, {0x263A,'O'}, {0x2190,'<'}, {0x2192,'>'}, {0,0} };
+        for (int i = 0; bx[i][0]; i++) if (bx[i][0] == u) return bx[i][1];
+    }
     if (cp == 1252 || cp == 1250 || cp == 1254) {                       /* Greek letters of the old PC fonts */
         if (u == 0x3B2) return 0xDF;            /* β -> ß */
         if (u == 0x3BC) return 0xB5;            /* μ -> µ */

@@ -1,0 +1,4 @@
+Type=Exe
+Module=ModImport; ModImport.bas
+Startup="Sub Main"
+Name="ImportLibG"

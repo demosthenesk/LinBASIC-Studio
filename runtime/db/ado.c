@@ -178,7 +178,7 @@ vbvar alist_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *a
 static vb_i32 hr_of(int jet, int ctx)
 {
     switch (jet) {
-    case 3078: case 3192: return -2147217865;               /* DB_E_NOTABLE */
+    case 3011: case 3078: case 3192: return -2147217865;               /* DB_E_NOTABLE */
     case 3061: return -2147217904;                          /* DB_E_PARAMNOTOPTIONAL */
     case 3034: return -2147168242;                          /* XACT_E_NOTRANSACTION */
     case 3075: case 3076: case 3077: case 3079: case 3085: case 3125: case 3129: case 3131: case 3133: case 3134:
@@ -547,6 +547,13 @@ static int discover(acn *cn, ddb *d, const char *sql, jsql *j, char ***pnames, i
         }
         if (j->kind >= J_CREATE_TABLE && j->kind <= J_DROP_CONSTRAINT) break;
         if (!j->sql) break;
+        if (d->odbc && dao_odbc_before(d, j)) {     /* (the tables of an ISAM: its error for one it has not, 3011 ...) */
+            jsql_free(j);
+            for (int i = 0; i < nn; i++) free(names[i]);
+            free(names);
+            dao_failed(cn, 0);
+            return -1;
+        }
         if (dao_xtab_named(d, j, 0, 1) < 0) {         /* SELECT ... FROM a saved crosstab: its rows first */
             jsql_free(j);
             for (int i = 0; i < nn; i++) free(names[i]);
@@ -841,8 +848,9 @@ static int cn_open(acn *c)
     /* the password of a Jet file: Jet OLEDB:Database Password (the ODBC driver of Access: PWD) */
     char *pwd = cs_get(cs, "Jet OLEDB:Database Password");
     if (!pwd) pwd = cs_get(cs, "PWD");
-    vbobj d = dao_open_path_ado(path, ro, pwd, excl, denyw);
-    free(pwd);
+    char *ext = cs_get(cs, "Extended Properties");
+    vbobj d = dao_open_path_ado(path, ro, pwd, excl, denyw, ext);
+    free(pwd); free(ext);
     if (dao_failed(c, 0) || !d) { free(path); free(prov); return -1; }
     vb_oaddref(d);
     c->db = d;

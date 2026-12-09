@@ -2,6 +2,13 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **1.6.0** opens the files of Jet's **installable ISAMs**: text files, dBASE and FoxPro tables, Excel workbooks
+> and Paradox tables are read and written as Jet does it, through DAO, ADO, linked tables and Jet SQL, and in the
+> Visual Data Manager (see [Text, dBASE, FoxPro, Excel and Paradox files](#text-dbase-foxpro-excel-and-paradox-files)).
+> Object files of the assembler and C can call procedures of DLLs by the decorated names of 32-bit Windows
+> (`_MessageBoxA@16` of POASM's `invoke`), and **import libraries** (the `.lib` of a DLL: Visual C++, Pelles C,
+> llvm-dlltool, mingw-w64's dlltool) can be named in a `Declare` on 32-bit and 64-bit Windows (issue #12; see
+> [What an object file can call](#what-an-object-file-can-call)).
 > **1.5.2** runs user controls of VB6 `.ocx` files that ask their Extender for their size, such as Krool's
 > VBFlexGrid, also when `Controls.Add` makes them (they ended the program before). It also has **crosstab queries**
 > (`TRANSFORM … PIVOT`, see [Crosstab queries](#crosstab-queries)) and **one `.mdb` open in several programs at
@@ -256,10 +263,10 @@ Each zip also has `README.md`, `LICENSE` and `licenses/`, the licenses of the th
 it carries. The AppImage runs on Ubuntu 24.04 and other current x86-64 Linux distributions:
 
 ```sh
-unzip LinBASIC-Studio-1.5.2-linux-x86_64.zip
-cd LinBASIC-Studio-1.5.2-linux-x86_64
-chmod +x LinBASIC-Studio-1.5.2-x86_64.AppImage
-./LinBASIC-Studio-1.5.2-x86_64.AppImage
+unzip LinBASIC-Studio-1.6.0-linux-x86_64.zip
+cd LinBASIC-Studio-1.6.0-linux-x86_64
+chmod +x LinBASIC-Studio-1.6.0-x86_64.AppImage
+./LinBASIC-Studio-1.6.0-x86_64.AppImage
 ```
 
 ## Quick start
@@ -276,9 +283,9 @@ chmod +x LinBASIC-Studio-1.5.2-x86_64.AppImage
 **On the command line**
 
 ```sh
-./LinBASIC-Studio-1.5.2-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
+./LinBASIC-Studio-1.6.0-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
 ./hello
-./LinBASIC-Studio-1.5.2-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
+./LinBASIC-Studio-1.6.0-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
 ```
 
 A program with forms gets `libvbforms.so` next to it and uses the Qt 6 of the computer when it runs on
@@ -291,7 +298,7 @@ Documents folder or a USB stick (not *Program Files*), and start `LinBASIC Studi
 installed, and the settings stay in the `settings` folder next to it.
 
 ```
-LinBASIC-Studio-1.5.2-win64\
+LinBASIC-Studio-1.6.0-win64\
   LinBASIC Studio.exe   the IDE
   lbvc.cmd              the compiler:  lbvc MyProject.vbp -o MyProject.exe
   python\               Python 3.8 with PyQt5 and QScintilla (the IDE)
@@ -536,7 +543,9 @@ pictures are LinBASIC Studio's own.
   control, or a grid) with Find and Seek; Table Structure (Add Field, Add Index, Print Structure); Copy
   Structure, Query Builder, Data Form Designer (a form added to the project), Global Replace,
   Attachments, Import / Export, transactions, Compact and Repair. The ISAM formats (dBASE, FoxPro,
-  Paradox, Btrieve, Excel, Text) and workgroup security are in the menus and give the messages of Jet.
+  Paradox, Excel, Text) open and are made from the menus, through Jet 3.5 as VB6's VisData opens them
+  (Btrieve gives Jet's message, as on a computer without it); workgroup security is in the menus and
+  gives the messages of Jet.
 * **Package and Deployment Wizard** (and `lbvc --package`): a portable package of the program with
   everything it needs: on Linux an AppImage, a folder or a `.tar.gz`; for Windows a folder or a `.zip`
   (no setup program).
@@ -742,6 +751,9 @@ Access, VB6 and other programs can still open it.
 * [Sort orders and international text](#sort-orders-and-international-text)
 * [The object libraries](#the-object-libraries)
 * [Other databases: ODBC and linked tables](#other-databases-odbc-and-linked-tables)
+* [Crosstab queries](#crosstab-queries)
+* [One database, several programs](#one-database-several-programs)
+* [Text, dBASE, FoxPro, Excel and Paradox files](#text-dbase-foxpro-excel-and-paradox-files)
 * [Databases in the IDE](#databases-in-the-ide)
 * [Database limits](#database-limits)
 
@@ -974,6 +986,62 @@ open, the `.mdb` is written when a program that changed it closes it; a program 
 it at each `CommitTrans` too. This works between LinBASIC Studio programs only. A program of VB6 or
 Access cannot use the same file at the same time as LinBASIC programs.
 
+### Text, dBASE, FoxPro, Excel and Paradox files
+
+Jet's installable ISAMs are built in. A program opens a folder of text, dBASE, FoxPro or Paradox
+files, or an Excel workbook, as VB6 did. The program gives the format's name as the Connect
+argument of `OpenDatabase`, in a linked table, in Jet SQL or in ADO's `Extended Properties`.
+LinBASIC Studio reads and writes the files itself, the way Jet writes them. Jet and the programs
+of these formats can open what LinBASIC writes.
+
+| Connect | The database | A table |
+|---|---|---|
+| `Text;` | a folder | a `.txt`, `.csv`, `.tab` or `.asc` file, named `people#csv`; `schema.ini` describes it |
+| `dBASE III;`, `dBASE IV;`, `dBASE 5.0;` | a folder | a `.dbf` file, with its `.dbt` memo file and its `.ndx` / `.mdx` indexes |
+| `FoxPro 2.0;`, `2.5;`, `2.6;`, `3.0;` (DAO 3.51) | a folder | a `.dbf` file, with its `.fpt` memo file and its `.cdx` index |
+| `Excel 3.0;`, `4.0;`, `5.0;`, `8.0;` | a `.xls` workbook | a worksheet (`Sheet1$`), a named range, or a range by address (`Sheet1$A1:C9`) |
+| `Paradox 3.x;`, `4.x;`, `5.x;` | a folder | a `.DB` file, with its `.MB` memos and its `.PX` / `.Xnn` / `.Ynn` indexes |
+
+```vb
+Dim db As DAO.Database, rs As DAO.Recordset
+Set db = DBEngine.OpenDatabase(App.Path & "\data", False, False, "dBASE IV;")
+db.Execute "CREATE TABLE People (ID INTEGER, Name TEXT(30), Born DATETIME)"
+db.Execute "INSERT INTO People VALUES (1, 'Alpha', #2024-01-15#)"
+Set rs = db.OpenRecordset("SELECT * FROM People ORDER BY Name")
+
+' a worksheet, and a text file joined to a table of an .mdb
+Set db = DBEngine.OpenDatabase(App.Path & "\book.xls", False, False, "Excel 8.0;HDR=Yes;")
+Set rs = db.OpenRecordset("SELECT * FROM [Sheet1$]")
+Set db = DBEngine.OpenDatabase(App.Path & "\shop.mdb")
+Set rs = db.OpenRecordset("SELECT o.* FROM Orders AS o INNER JOIN [Text;DATABASE=" & App.Path & _
+                          "\in].[new#csv] AS n ON o.ID = n.ID")
+
+' ADO
+Dim cn As New ADODB.Connection
+cn.Open "Provider=Microsoft.Jet.OLEDB.4.0;Data Source=" & App.Path & "\pdx;Extended Properties=""Paradox 5.x"""
+```
+
+What each format allows is what Jet allows, with Jet's errors:
+
+* **Text:** rows are read and added; changing or deleting one gives errors 3616 and 3617. The types of
+  the fields come from `schema.ini`, or are guessed from the first rows, as Jet guesses them. Numbers
+  and dates follow the regional settings, so in a locale whose decimal separator is a comma a
+  comma-separated file needs a `schema.ini` with another delimiter (error 3441 otherwise).
+* **dBASE and FoxPro:** all the operations of a table, its indexes, Seek on them, and deleted rows
+  kept with their mark, as dBASE keeps them. Text is in the DOS (OEM) code page of the locale.
+* **Excel:** rows are read, added and changed; a row cannot be deleted (error 3617). The type of a
+  field is the one Jet recorded when it made the table, or is guessed from the first eight rows.
+  `CREATE TABLE` adds a worksheet and a named range; `DROP TABLE` empties it.
+* **Paradox:** a table without a primary key that has records is read-only (error 3073 and its
+  relatives). Under Jet 4 (DAO 3.6) a new table has no key; under Jet 3.5 (DAO 3.51) a table has
+  a key when its constraint is named `PrimaryKey`, and then it can have other indexes.
+* **DAO 3.51:** a program whose project references DAO 3.51 gets the ISAMs of Jet 3.5, as in VB6:
+  FoxPro (Jet 4 has none: error 3170), and the ways in which Jet 3.5 differs from Jet 4 (its
+  messages, the names of tables, keyed Paradox tables).
+
+Not included: Lotus 1-2-3, Btrieve, HTML, Exchange / Outlook and Paradox 7. They give the errors Jet
+gives when the ISAM is not installed (3170, and 3219 for Paradox 7.x under Jet 4).
+
 ### Databases in the IDE
 
 The database tools of the IDE work through the same runtime as the programs, so they read and write
@@ -986,8 +1054,9 @@ that Access opens.
 
 * **Not supported:**
   * the workgroup security of Jet (`SYSTEM.MDW`, users, groups and permissions)
-  * the ISAM formats of Jet (dBASE, FoxPro, Paradox, Excel, Text), which give error 3170 ("Couldn't
-    find installable ISAM")
+  * the ISAM formats Lotus 1-2-3, Btrieve, HTML, Exchange / Outlook and Paradox 7, which give error
+    3170 ("Couldn't find installable ISAM"); see
+    [Text, dBASE, FoxPro, Excel and Paradox files](#text-dbase-foxpro-excel-and-paradox-files)
   * replication: `MakeReplica` and `Synchronize` do nothing
 * **Access 2007 and later** `.accdb` files (the ACE engine) are not a format of VB6 and are not
   supported.
@@ -1832,14 +1901,26 @@ which is copied and not freed.
 * **The DLLs of Windows:** kernel32, user32, gdi32, advapi32, shell32, ole32, oleaut32, comctl32,
   comdlg32, shlwapi, version, winmm, winspool, wininet, msimg32 and ws2_32 are linked when the program
   has object files. Only the procedures it calls are imported.
-* **Another DLL:** call it from VB with its own `Declare`, or load it in the C code with
-  `LoadLibrary` and `GetProcAddress`.
+* **Another DLL, through its import library** (the `.lib` of the DLL, as Visual C++, Pelles C's POLIB,
+  llvm-dlltool or mingw-w64's dlltool make it): name the import library in a `Declare`, for example
+  `Private Declare Function Foo Lib "foo.lib" (ByVal a As Long) As Long`. The object files can then call
+  every procedure of the DLL, and the `Declare` calls `Foo` in it. The DLL goes with the program, next to
+  the `.exe`, as for `Lib "foo.dll"`. Procedures exported by ordinal only, variables of the DLL (`DATA`)
+  and libraries that hold object files and imports together work too.
+* **Another DLL, without an import library:** call it from VB with its own `Declare … Lib "foo.dll"`, or
+  load it in the C code with `LoadLibrary` and `GetProcAddress`.
+
+On 32-bit Windows an object file calls a procedure of a DLL by the name Microsoft's tools give it:
+`_MessageBoxA@16` (the `invoke MessageBox` of POASM or MASM, or a C call), or the pointer
+`__imp__MessageBoxA@16` of `__declspec(dllimport)`. LinBASIC Studio finds it in the DLL under the name
+the DLL exports (`MessageBoxA`), as the import libraries of Windows do (issue #12). The tests
+`tests/link/t_import` (an import library of Microsoft's form) and `tests/link/t_importg` (of dlltool) show
+each case, in assembler, for 32-bit and 64-bit Windows.
 
 It cannot use the C library of another compiler, which is not linked in: Pelles C's `crt.lib` and the
 `libcmt.lib` of Visual C++ are not available. Neither are the helpers that a compiler takes from its
 own library for some operations, for example `__chkstk` for a large array on the stack, or 64-bit
-division on 32-bit with some compilers. Such code can be given as a DLL instead. An import library (the `.lib` of a DLL) is not linked either: give the
-DLL itself to `Declare`.
+division on 32-bit with some compilers. Such code can be given as a DLL instead.
 
 ### When it does not link
 
@@ -1852,7 +1933,8 @@ File → Make stops with one of these messages in the Output window:
 * `an object file of Windows; for a Linux program put an ELF object … next to it`: there is no `.o` for Linux.
 * `a 32-bit object; a Linux program of LinBASIC Studio is 64-bit`: build the object with `-m64` (the default
   of gcc on x86-64).
-* `is an import library of a DLL`: the `.lib` only points to a DLL. Give the DLL to `Declare`.
+* `an import library of x86, the program is win64` (or of x64 for win32): the import library was made
+  for the other Windows. Put each in the folder of its target, as the object files.
 * `an object file of a Declare calls a procedure that is not found`: the object calls a procedure of a
   library that is not linked (see above), or the `Declare` and the procedure have different calling
   conventions (`CDecl`) or numbers of arguments. The procedure that is missing is named above the
@@ -3391,8 +3473,10 @@ network and no access to your desktop session or your screen.
   fonts of the computer (GDI's hinted widths differ by a pixel or two); `PrintForm` prints what the form
   shows (also the AutoRedraw drawing of a PictureBox, which VB6 leaves out) in the colours of the system's
   theme.
-* **Databases:** the ISAM formats of Jet and its workgroup security (`SYSTEM.MDW`, Groups / Users) are not supported. A `.mdb` file is not shared
-  between programs that change it at the same time. See [Database limits](#database-limits).
+* **Databases:** Jet's workgroup security (`SYSTEM.MDW`, Groups / Users) and the ISAMs Lotus, Btrieve, HTML, Exchange and
+  Paradox 7 are not supported. Jet 4 cannot read the Paradox memos of three blocks or more that it writes itself (error
+  -5016); LinBASIC reads them. A `.mdb` file is shared between LinBASIC programs, not with VB6 or Access
+  programs at the same time. See [Database limits](#database-limits).
 * **Microsoft Agent:** no characters are included (use your own `.acs` / `.acf` files). The timing of
   speech can differ from Agent's by a fraction of a second. On Linux voice input needs PocketSphinx, and the
   listening key works on X11 only (not under Wayland). See [Microsoft Agent](#microsoft-agent).

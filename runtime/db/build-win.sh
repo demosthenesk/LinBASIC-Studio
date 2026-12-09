@@ -19,7 +19,7 @@ if [ ! -f $OBJ/sqlite3.o ] || [ sqlite/sqlite3.c -nt $OBJ/sqlite3.o ] || [ "$(ca
     echo "$SQLITE_FLAGS" > $OBJ/sqlite3.flags
 fi
 rm -f $OBJ/mdb_*.o                              # (libmdb of mdbtools: no longer used)
-for f in jetread jetwrite jetsort jetprops jetquery jetnew jetcp jetlock; do
+for f in jetread jetwrite jetsort jetprops jetquery jetnew jetcp jetlock isam isamtext isamdbf isamidx isamxls isampdx; do
     $CC -O2 -g0 -w -I.. -c $f.c -o $OBJ/$f.o || exit 1
 done
 for f in jetsql dao daoschema daors mdbimport mdbexport ado bind odbc; do

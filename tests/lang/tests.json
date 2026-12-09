@@ -46,6 +46,7 @@
  "t_fin": "T_Fin",
  "t_decimal": "T_Decimal",
  "t_bytes": "T_Bytes",
+ "t_bestfit": "T_BestFit",
  "t_traperr": "T_TrapErr",
  "t_intl": "T_Intl",
  "t_ph68": {

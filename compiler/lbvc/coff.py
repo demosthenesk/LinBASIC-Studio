@@ -3,7 +3,10 @@
 # of Windows (it reads only ELF). A Declare whose Lib is a .obj or .lib links it into the program (issue #7).
 # Copyright (C) 2026 Demosthenes Koptsis. GPL-3.0-or-later.
 """coff_to_elf(data) -> bytes of an ELF relocatable object (ELF32 i386 or ELF64 x86-64), or raise CoffError.
-lib_members(data) -> [(name, COFF bytes)] of a .lib archive (raises CoffError for an import library)."""
+read_lib(data) -> ([(name, COFF bytes)], [import]) of a .lib archive: its object files, and the procedures of DLLs
+its import objects name (an import library of a DLL: the short form of Visual C++ / Pelles C / LLVM, and the long
+form of GNU dlltool). tcc_imports(imports, is64) -> the .def files and the archive of stubs that make tcc import them."""
+import re
 import struct
 
 I386, AMD64 = 0x14c, 0x8664
@@ -55,6 +58,9 @@ def tcc_name(name):
     if name.startswith('_') and '@' not in name:
         return name[1:]
     return name
+
+
+STDCALL_NAME = re.compile(r'^_[^@]+@\d+$')        # _F@8: a __stdcall procedure of 32-bit Windows
 
 
 def coff_to_elf(data, what='object', rename=True):
@@ -152,7 +158,10 @@ def coff_to_elf(data, what='object', rename=True):
         elif s['sec'] == -1:                     # absolute
             esyms.append((add_str(strtab, s['name']), s['value'], 0, 0x10, 0, 0xFFF1))
         else:                                    # undefined
-            esyms.append((add_str(strtab, s['name']), 0, 0, 0x10, 0, 0))
+            # a __stdcall procedure (_MessageBoxA@16, issue #12) marked as tcc marks its own (ST_PE_STDCALL): tcc
+            # then finds it in a DLL under its plain name (MessageBoxA), as the import libraries of Windows do
+            other = 0x40 if not is64 and STDCALL_NAME.match(s['name']) else 0
+            esyms.append((add_str(strtab, s['name']), 0, 0, 0x10, other, 0))
     # the contents and the relocations
     contents = []
     relocs = []
@@ -262,13 +271,16 @@ def coff_to_elf(data, what='object', rename=True):
     return bytes(eh) + bytes(body) + bytes(shdrs)
 
 
-def lib_members(data, what='library'):
-    """the object files of a static library of Windows (.lib: an archive of COFF objects)"""
+def read_lib(data, what='library'):
+    """the object files of a library of Windows (.lib: an archive of COFF objects) and the procedures of DLLs its
+    import objects name: ([(name, COFF bytes)], [import]); an import is a dict(dll, pub, name, ordinal, data):
+    pub the name the code calls (_MessageBoxA@16), name the one the DLL exports (MessageBoxA; None: by ordinal)"""
     if not data.startswith(b'!<arch>\n'):
         raise CoffError(f"{what}: not a library of Windows (.lib)")
-    out = []
+    out, imports = [], []
     pos = 8
     longnames = b''
+    seen = set()
     while pos + 60 <= len(data):
         hdr = data[pos:pos + 60]
         name = hdr[:16].decode('latin-1').rstrip()
@@ -287,8 +299,223 @@ def lib_members(data, what='library'):
             name = longnames[o:end].decode('latin-1').rstrip('/')
         else:
             name = name.rstrip('/')
-        if body[:4] == b'\0\0\xff\xff':          # an import object: a function of a DLL
-            raise CoffError(f"{what} is an import library of a DLL: give the DLL itself to Declare (Lib \"x.dll\")")
+        if body[:4] == b'\0\0\xff\xff':          # an import object (the short form): a procedure of a DLL
+            imp = _short_import(body, what)
+            if imp and (imp['dll'].lower(), imp['pub']) not in seen:
+                seen.add((imp['dll'].lower(), imp['pub']))
+                imports.append(imp)
+            continue
         if is_coff(body):
             out.append((name, body))
+    # the long form (GNU dlltool): objects with .idata$ sections, a head and a tail for each DLL
+    longs = [(n, m, _coff_parts(m)) for n, m in out]
+    if any(p['idata'] for _, _, p in longs):
+        imports += [i for i in _long_imports([p for _, _, p in longs if p['idata']], what)
+                    if (i['dll'].lower(), i['pub']) not in seen]
+        out = [(n, m) for n, m, p in longs if not p['idata']]
+    return out, imports
+
+
+def lib_members(data, what='library'):
+    """the object files of a static library of Windows (.lib: an archive of COFF objects)"""
+    return read_lib(data, what)[0]
+
+
+def _short_import(body, what):
+    """IMPORT_OBJECT_HEADER, the symbol name, the DLL name (and the export name of IMPORT_OBJECT_NAME_EXPORTAS)"""
+    if len(body) < 20:
+        raise CoffError(f"{what}: a broken import object")
+    _, _, _, machine, _, size, ordhint, flags = struct.unpack_from('<HHHHIIHH', body, 0)
+    parts = body[20:20 + size].split(b'\0')
+    if len(parts) < 2:
+        raise CoffError(f"{what}: a broken import object")
+    pub, dll = parts[0].decode('latin-1'), parts[1].decode('latin-1')
+    typ, ntype = flags & 3, (flags >> 2) & 7
+    if typ == 2:                                 # IMPORT_OBJECT_CONST: no code can use it
+        return None
+    if ntype == 0:                               # IMPORT_OBJECT_ORDINAL
+        exp = None
+    elif ntype == 1:                             # NAME: as the symbol
+        exp = pub
+    elif ntype in (2, 3):                        # NAME_NOPREFIX, NAME_UNDECORATE (the _ only of x86)
+        exp = pub[1:] if pub[:1] in ('?', '@') or pub[:1] == '_' and machine == I386 else pub
+        if ntype == 3 and '@' in exp:
+            exp = exp[:exp.index('@')]
+    else:                                        # NAME_EXPORTAS: the name after the DLL's
+        exp = parts[2].decode('latin-1') if len(parts) > 2 and parts[2] else pub
+    return dict(dll=dll, pub=pub, name=exp, ordinal=ordhint if ntype == 0 else 0, data=typ == 1,
+                machine=machine)
+
+
+def _coff_parts(data):
+    """the sections (name, bytes) and the symbols of a COFF object, and
+    whether it is a piece of an import library of GNU dlltool (.idata$ sections)"""
+    machine, nsec, _, symoff, nsym, optsize, _ = struct.unpack_from('<HHIIIHH', data, 0)
+    strtab_off = symoff + nsym * 18
+
+    def sname(raw, sym):
+        if sym and raw[:4] == b'\0\0\0\0':
+            o = strtab_off + struct.unpack_from('<I', raw, 4)[0]
+            return data[o:data.index(b'\0', o)].decode('latin-1')
+        if not sym and raw[:1] == b'/' and raw[1:].rstrip(b'\0').isdigit():
+            o = strtab_off + int(raw[1:].rstrip(b'\0'))
+            return data[o:data.index(b'\0', o)].decode('latin-1')
+        return raw.rstrip(b'\0').decode('latin-1')
+    secs = []
+    for i in range(nsec):
+        o = 20 + optsize + i * 40
+        _, _, rsize, rptr = struct.unpack_from('<IIII', data, o + 8)
+        secs.append(dict(name=sname(data[o:o + 8], False), data=data[rptr:rptr + rsize] if rptr else b''))
+    syms = {}
+    i = 0
+    while i < nsym:
+        o = symoff + i * 18
+        value, secno, _, sclass, naux = struct.unpack_from('<IhHBB', data, o + 8)
+        syms[i] = dict(name=sname(data[o:o + 8], True), value=value, sec=secno, sclass=sclass)
+        i += 1 + naux
+    return dict(machine=machine, secs=secs, syms=syms, idata=any(s['name'].startswith('.idata$') for s in secs))
+
+
+def _long_imports(parts, what):
+    """the procedures of DLLs in the pieces of an import library of GNU dlltool: a tail (.idata$7: the name of the
+    DLL, the symbol ..._iname), a head (_head_...: its import descriptor, pointing to the tail's _iname) and one
+    piece for each procedure (__imp_... in .idata$5, its name in .idata$6, pointing to the head)"""
+    is64 = parts[0]['machine'] == AMD64
+    iname_dll, head_iname = {}, {}
+    for p in parts:
+        defined = [s['name'] for s in p['syms'].values() if s['sec'] > 0 and s['sclass'] == 2]
+        undef = [s['name'] for s in p['syms'].values() if s['sec'] == 0 and s['sclass'] == 2 and not s['value']]
+        for d in defined:
+            if d.endswith('_iname'):
+                i7 = next((s['data'] for s in p['secs'] if s['name'] == '.idata$7'), b'')
+                iname_dll[d] = i7.split(b'\0', 1)[0].decode('latin-1')
+        for d in defined:
+            if 'head' in d:
+                head_iname[d] = next((u for u in undef if u.endswith('_iname')), None)
+    dlls = set(iname_dll.values())
+    out = []
+    for p in parts:
+        syms = p['syms']
+        secno = {s['name']: k + 1 for k, s in enumerate(p['secs'])}
+        if '.idata$5' not in secno:
+            continue
+        imps = [s for s in syms.values() if s['sclass'] == 2 and s['sec'] == secno['.idata$5']
+                and s['name'].startswith('__imp_')]
+        if not imps:
+            continue
+        pub = next((s['name'] for s in syms.values() if s['sclass'] == 2 and s['sec'] > 0
+                    and p['secs'][s['sec'] - 1]['name'].split('$')[0] == '.text'), None)
+        data_ = pub is None
+        pub = pub or imps[0]['name'][6:]
+        heads = [s['name'] for s in syms.values() if s['sclass'] == 2 and s['sec'] == 0 and s['name'] in head_iname]
+        dll = iname_dll.get(head_iname[heads[0]]) if heads else (next(iter(dlls)) if len(dlls) == 1 else None)
+        if not dll:
+            raise CoffError(f"{what}: an import library whose DLL of {pub} cannot be found")
+        i6 = next((s['data'] for s in p['secs'] if s['name'] == '.idata$6'), None)
+        if i6:
+            out.append(dict(dll=dll, pub=pub, name=i6[2:].split(b'\0', 1)[0].decode('latin-1'), ordinal=0,
+                            data=data_, machine=p['machine']))
+        else:
+            i5 = next((s['data'] for s in p['secs'] if s['name'] == '.idata$5'), b'')
+            ordv = int.from_bytes(i5[:8 if is64 else 4], 'little') if len(i5) >= (8 if is64 else 4) else 0
+            out.append(dict(dll=dll, pub=pub, name=None, ordinal=ordv & 0xFFFF, data=data_, machine=p['machine']))
     return out
+
+
+def _tcc_finds(n, stdcall, key):
+    """whether tcc finds the name n of the code as the import key of a .def (pe_check_symbols of tccpe.c: the name
+    itself, then without the decoration of __stdcall, or with an underscore, or without __imp_ / _imp__)"""
+    if n == key:
+        return True
+    if stdcall:
+        return n.startswith('_') and '@' in n and n[1:n.rindex('@')] == key
+    if not n.startswith('_'):
+        return '_' + n == key
+    return n[:6] in ('_imp__', '__imp_') and n[6:] == key
+
+
+def tcc_imports(imports, is64):
+    """what makes tcc import the procedures of an import library: a .def for each DLL ({dll: text}) and, for the
+    names tcc cannot match to the name the DLL exports (Foo@4 exported, _Foo@4 called), an archive (bytes or None)
+    of stubs: Foo@4's thunk under the name the code calls, and its __imp_ pointer"""
+    defs, stubs = {}, []
+    for i in imports:
+        pub = i['pub']
+        if i['name'] is None:                    # by ordinal: the key is the plain name
+            key = pub
+            if not is64 and STDCALL_NAME.match(key):
+                key = key[1:key.rindex('@')]
+            elif not is64 and key.startswith('_'):
+                key = key[1:]
+            line = f"{key} @{i['ordinal']}"
+        else:
+            key = line = i['name']
+        d = defs.setdefault(i['dll'], [])
+        if line not in d:
+            d.append(line)
+        thunk = pub if is64 else tcc_name(pub)
+        imp = '__imp_' + pub if is64 else tcc_name('__imp_' + pub)
+        need_thunk = not i['data'] and not _tcc_finds(thunk, not is64 and bool(STDCALL_NAME.match(thunk)), key)
+        need_imp = not _tcc_finds(imp, False, key) and not i['data']
+        if need_thunk or need_imp:
+            stubs.append((thunk if need_thunk else None, imp if need_imp else None, key))
+    texts = {dll: f'LIBRARY "{dll}"\nEXPORTS\n' + ''.join(f'{x}\n' for x in lines) for dll, lines in defs.items()}
+    if not stubs:
+        return texts, None
+    members = []
+    for k, (thunk, imp, key) in enumerate(stubs):
+        members.append((f'lbimp{k}.o', coff_to_elf(_stub_coff(thunk, imp, key, is64), rename=False),
+                        [n for n in (thunk, imp) if n]))
+    return texts, _ar(members)
+
+
+def _stub_coff(thunk, imp, key, is64):
+    """a COFF object: thunk: jmp key (the thunk tcc makes for the import key); imp: a pointer to it"""
+    secs, syms = [], [(key, 0, 0, 2)]           # (name, value, section, storage class): key undefined
+    if thunk:
+        secs.append(('.text', b'\xe9\0\0\0\0', [(1, 0, 4 if is64 else 0x14)], 0x60500020))
+        syms.append((thunk, 0, len(secs), 2))
+    if imp:
+        secs.append(('.data', bytes(8 if is64 else 4), [(0, 0, 1 if is64 else 6)], 0xC0400040 if is64 else 0xC0300040))
+        syms.append((imp, 0, len(secs), 2))
+    strtab = bytearray(4)
+    symtab = bytearray()
+    for name, value, sec, sclass in syms:
+        raw = name.encode('latin-1')
+        if len(raw) <= 8:
+            nm = raw.ljust(8, b'\0')
+        else:
+            nm = struct.pack('<II', 0, len(strtab))
+            strtab += raw + b'\0'
+        symtab += nm + struct.pack('<IhHBB', value, sec, 0x20 if sec and secs[sec - 1][0] == '.text' else 0, sclass, 0)
+    struct.pack_into('<I', strtab, 0, len(strtab))
+    pos = 20 + 40 * len(secs)
+    hdrs, body = bytearray(), bytearray()
+    for name, content, rel, flags in secs:
+        rptr = pos + len(body)
+        body += content
+        relptr = pos + len(body)
+        for va, si, rt in rel:
+            body += struct.pack('<IIH', va, si, rt)
+        hdrs += name.encode().ljust(8, b'\0') + struct.pack('<IIIIIIHHI', 0, 0, len(content), rptr, relptr, 0,
+                                                             len(rel), 0, flags)
+    symoff = pos + len(body)
+    head = struct.pack('<HHIIIHH', AMD64 if is64 else I386, len(secs), 0, symoff, len(syms), 0, 0)
+    return head + bytes(hdrs) + bytes(body) + bytes(symtab) + bytes(strtab)
+
+
+def _ar(members):
+    """an ar archive of ELF objects with the index tcc reads (the "/" member): [(name, bytes, [defined names])]"""
+    names = b''.join(n.encode('latin-1') + b'\0' for _, _, ns in members for n in ns)
+    nsyms = sum(len(ns) for _, _, ns in members)
+    index_size = 4 + 4 * nsyms + len(names)
+    off = 8 + 60 + index_size + (index_size & 1)
+    offsets, blobs = [], []
+    for name, data, ns in members:
+        offsets += [off] * len(ns)
+        hdr = f"{name + '/':<16}{0:<12}{0:<6}{0:<6}{'644':<8}{len(data):<10}`\n".encode('latin-1')
+        blobs.append(hdr + data + (b'\n' if len(data) & 1 else b''))
+        off += 60 + len(data) + (len(data) & 1)
+    index = struct.pack('>I', nsyms) + b''.join(struct.pack('>I', o) for o in offsets) + names
+    hdr = f"{'/':<16}{0:<12}{0:<6}{0:<6}{'0':<8}{len(index):<10}`\n".encode('latin-1')
+    return b'!<arch>\n' + hdr + index + (b'\n' if len(index) & 1 else b'') + b''.join(blobs)

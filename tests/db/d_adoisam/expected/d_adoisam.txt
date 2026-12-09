@@ -1,0 +1,63 @@
+== dBASE IV
+  ok CREATE TABLE People (ID INTEGER, Name TEXT(20)) (0)
+  ok INSERT INTO People VALUES (1, 'Alpha') (1)
+  ok INSERT INTO People VALUES (2, 'Ελληνικά') (1)
+  supports AddNew True, Update True
+  ok AddNew
+  SELECT * FROM People -> ID:5/8 NAME:202/20
+    1|'Alpha'
+    2|'Ελληνικά'
+    9|'added'
+  ok UPDATE People SET Name = 'Beta' WHERE ID = 2 (1)
+  SELECT * FROM People ORDER BY ID -> ID:5/8 NAME:202/20
+    1|'Alpha'
+    2|'Beta'
+    9|'added'
+  SELECT * FROM People ORDER BY ID -> ID:5/8 NAME:202/20
+    1|'Alpha'
+    2|'Beta'
+    9|'added'
+== Paradox 5.x
+  ok CREATE TABLE People (ID INTEGER, Name TEXT(20)) (0)
+  ok INSERT INTO People VALUES (1, 'Alpha') (1)
+  ! INSERT INTO People VALUES (2, 'Ελληνικά'): 80004005 Operation must use an updateable query.
+  supports AddNew True, Update True
+  ! AddNew: 80040E09 Cannot update.  Database or object is read-only.
+  SELECT * FROM People -> ID:3/4 Name:202/20
+    1|'Alpha'
+  ! UPDATE People SET Name = 'Beta' WHERE ID = 2: 80004005 Operation must use an updateable query.
+  SELECT * FROM People ORDER BY ID -> ID:3/4 Name:202/20
+    1|'Alpha'
+  SELECT * FROM People ORDER BY ID -> ID:3/4 Name:202/20
+    1|'Alpha'
+== Excel 8.0
+  ok CREATE TABLE People (ID INTEGER, Name TEXT(20)) (0)
+  ok INSERT INTO People VALUES (1, 'Alpha') (1)
+  ok INSERT INTO People VALUES (2, 'Ελληνικά') (1)
+  supports AddNew True, Update True
+  ok AddNew
+  SELECT * FROM People -> ID:5/8 Name:202/255
+    1|'Alpha'
+    2|'Ελληνικά'
+    9|'added'
+  ok UPDATE People SET Name = 'Beta' WHERE ID = 2 (1)
+  SELECT * FROM People ORDER BY ID -> ID:5/8 Name:202/255
+    1|'Alpha'
+    2|'Beta'
+    9|'added'
+  SELECT * FROM People ORDER BY ID -> ID:5/8 Name:202/255
+    1|'Alpha'
+    2|'Beta'
+    9|'added'
+== Text
+  ! CREATE TABLE People#txt (ID INTEGER, Name TEXT(20)): 80004005 Text file specification field separator matches decimal separator or text delimiter.
+  ! INSERT INTO People#txt VALUES (1, 'Alpha'): 80004005 Could not find file ''.
+  ! INSERT INTO People#txt VALUES (2, 'Ελληνικά'): 80004005 Could not find file ''.
+  ! open People#txt: 80004005 Could not find file ''.
+  ! open SELECT * FROM People#txt: 80004005 Could not find file ''.
+  ! UPDATE People#txt SET Name = 'Beta' WHERE ID = 2: 80004005 Could not find file ''.
+  ! open SELECT * FROM People#txt ORDER BY ID: 80004005 Could not find file ''.
+  ! open SELECT * FROM People#txt ORDER BY ID: 80040E37 The Microsoft Jet database engine could not find the object 'People.txt'.  Make sure the object exists and that you spell its name and the path name correctly.
+== Paradox 7.x
+  ! Open: 80004005 Invalid operation.
+== end

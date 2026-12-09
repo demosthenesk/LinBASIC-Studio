@@ -6545,6 +6545,14 @@ def t_dataview12(d):
     dl.tabs.setCurrentIndex(3)
     assert [dl.all.item(r, 0).text() for r in range(dl.all.rowCount())] == ["Provider", "Data Source",
                                                                             "Persist Security Info"]
+    # (Jet with the ISAM of a folder, phase 28: Extended Properties kept, the connection tested)
+    isd = os.path.join(d, "dl_dbf"); os.makedirs(isd, exist_ok=True)
+    ics = f"Provider=Microsoft.Jet.OLEDB.4.0;Data Source={isd};Extended Properties=dBASE IV;Persist Security Info=False"
+    dl2 = DataLinkDialog(w, ics, d)
+    dl2.quiet = True
+    assert dl2.connect_string() == ics, dl2.connect_string()
+    assert dl2.test() and dl2.last_test == (True, "Test connection succeeded."), dl2.last_test
+    dl2.close()
     dl.providers.setCurrentRow(1 + [k for k, _ in PROVIDERS].index("MSDASQL.1"))
     assert dl.conn.currentIndex() == 1
     dl.rb_cs.setChecked(True)
@@ -6840,10 +6848,35 @@ def t_visdata12(d):
     if "SQLite3 ODBC Driver" in odbc_drivers():
         assert vd.register_dsn("LBVD12", "SQLite3 ODBC Driver")
         assert "[LBVD12]" in open(os.environ["ODBCINI"]).read()
-    # ---- the ISAMs: Jet's message (decision of 2026-11-27); the security of Jet: a message
+    # ---- the ISAMs of phase 28, by DAO 3.5 as VB6's VisData opens them (Jet 3.5): Open DataBase > Dbase > IV (a folder:
+    # the file picked, its folder), FoxPro, New > Paradox > 5.0 (the folder typed), Btrieve: Jet's 3170; the security of
+    # Jet: a message
+    isd = os.path.join(d, "isam_dbf"); os.makedirs(isd, exist_ok=True)
+    vd.answers = [isd + "/x.dbf"]
+    assert vd.open_local(C.DBASE4) and vd.s.dbname == isd and vd.s.datatype == C.DBASE4
+    vd.s.db.call("Execute", "CREATE TABLE People (ID LONG, Name TEXT(20))")
+    vd.s.db.call("Execute", "INSERT INTO People VALUES (1, 'Alpha')")
+    vd.refresh_tables()
+    tops = [vd.dbwin.tree.topLevelItem(i).text(0) for i in range(vd.dbwin.tree.topLevelItemCount())]
+    assert "People" in tops and os.path.exists(os.path.join(isd, "PEOPLE.DBF")), tops   # (Jet 3.5's names)
+    # FoxPro: Jet 3.5's ISAM, as VB6's VisData (DAO 3.5) has it
+    fxd = os.path.join(d, "isam_fox"); os.makedirs(fxd, exist_ok=True)
+    vd.answers = [fxd + "/x.dbf"]
+    assert vd.open_local(C.FOX26) and vd.s.datatype == C.FOX26
+    vd.s.db.call("Execute", "CREATE TABLE Parts (ID LONG, Name TEXT(20))")
+    vd.refresh_tables()
+    tops = [vd.dbwin.tree.topLevelItem(i).text(0) for i in range(vd.dbwin.tree.topLevelItemCount())]
+    assert "Parts" in tops and os.path.exists(os.path.join(fxd, "PARTS.DBF")), (tops, os.listdir(fxd))
+    pxd = os.path.join(d, "isam_pdx"); os.makedirs(pxd, exist_ok=True)
+    vd.answers = [pxd]
+    assert vd.new_isam(C.PDOX5) and vd.s.datatype == C.PDOX5
+    vd.s.db.call("Execute", "CREATE TABLE Items (ID LONG, Name TEXT(10))")
+    vd.refresh_tables()
+    tops = [vd.dbwin.tree.topLevelItem(i).text(0) for i in range(vd.dbwin.tree.topLevelItemCount())]
+    assert "Items" in tops and os.path.exists(os.path.join(pxd, "Items.DB")), tops
     n = len(vd.messages)
-    vd.answers = [d + "/x.dbf"]
-    assert not vd.open_local(C.DBASE4)
+    vd.answers = [d + "/x.ddf"]
+    assert not vd.open_local(C.BTRIEVE)
     assert any("3170" in m and "Couldn't find installable ISAM." in m for m in vd.messages[n:]), vd.messages[n:]
     vd.groups_users()
     assert "not part of LinBASIC Studio" in vd.messages[-1]

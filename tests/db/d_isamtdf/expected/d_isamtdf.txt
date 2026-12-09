@@ -1,0 +1,32 @@
+== Access
+  open: (4)
+  after CREATE: (4)
+  after CREATE 2: (4)
+  Refresh: Other People (6)
+  after DROP: Other People (6)
+  Refresh: People (5)
+== dBASE IV
+  open: (0)
+  after CREATE: PEOPLE (1)
+  after CREATE 2: PEOPLE (1)
+  Refresh: OTHER PEOPLE (2)
+  after DROP: OTHER PEOPLE (2)
+  Refresh: PEOPLE (1)
+== Paradox 5.x
+  open: (0)
+  after CREATE: People (1)
+  after CREATE 2: People (1)
+  Refresh: Other People (2)
+  after DROP: Other People (2)
+  Refresh: People (1)
+== Excel 8.0
+  open: (0)
+  after CREATE: People$ People (2)
+  after CREATE 2: People$ People (2)
+  Refresh: People$ Other$ People (3)
+  after DROP: People$ Other$ People (3)
+  Refresh: People$ Other$ People (3)
+== Text
+  open: (0)
+  ! 3441 Text file specification field separator matches decimal separator or text delimiter.
+== end

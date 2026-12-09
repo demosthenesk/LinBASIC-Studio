@@ -1,0 +1,318 @@
+DAO 3.6
+== Paradox 3.x
+  ok OpenDatabase '<dir>\out36\p3' Paradox 3.x; name '<dir>\out36\p3' connect 'Paradox 3.x;' updatable True
+  ! CREATE TABLE People (ID LONG, Name TEXT(20), Amount CURRENCY, Rate DOUBLE, Born DATETIME, Ok BIT, Notes MEMO, Small SHORT): 3259 Invalid field data type.
+  ok CREATE TABLE Plain (ID LONG, Name TEXT(20), Amount CURRENCY, Rate DOUBLE, Born DATETIME, Small SHORT) (1)
+  ! INSERT INTO People VALUES (1, 'Alpha', 12.5, 0.25, #2024-01-15 10:30:00#, True, 'memo one', 7): 3011 The Microsoft Jet database engine could not find the object 'People'.  Make sure the object exists and that you spell its name and the path name correctly.
+  ! INSERT INTO People VALUES (2, 'Beta', -3, 1000000.125, #1999-12-31#, False, Null, -2): 3011 The Microsoft Jet database engine could not find the object 'People'.  Make sure the object exists and that you spell its name and the path name correctly.
+  ! INSERT INTO People (ID, Name) VALUES (3, 'Ελληνικά άλφα'): 3011 The Microsoft Jet database engine could not find the object 'People'.  Make sure the object exists and that you spell its name and the path name correctly.
+  ! INSERT INTO People (ID, Notes) VALUES (4, 'a longer memo: ' & String(200, 'm')): 3011 The Microsoft Jet database engine could not find the object 'People'.  Make sure the object exists and that you spell its name and the path name correctly.
+  ok INSERT INTO Plain VALUES (1, 'One', 1.25, -0.5, #1900-03-01 23:59:59#, 32767) (1)
+  ! INSERT INTO Plain VALUES (2, Null, Null, Null, Null, Null): 3073 Operation must use an updateable query.
+  ok CREATE TABLE TBit (A BIT) (1)
+  fields of TBit: A:3/2
+  indexes:
+  updatable True, connect '', source ''
+  ok CREATE TABLE TByte (A BYTE) (1)
+  ! TableDefs(TByte): 3265 Item not found in this collection.
+  ok CREATE TABLE TSingle (A SINGLE) (1)
+  ! TableDefs(TSingle): 3265 Item not found in this collection.
+  ok CREATE TABLE TCounter (A COUNTER) (1)
+  ! TableDefs(TCounter): 3265 Item not found in this collection.
+  ok CREATE TABLE TBin (A BINARY(10)) (1)
+  ! TableDefs(TBin): 3265 Item not found in this collection.
+  ! CREATE TABLE TLBin (A LONGBINARY): 3259 Invalid field data type.
+  ! TableDefs(TLBin): 3265 Item not found in this collection.
+  ok CREATE TABLE TText (A TEXT(255)) (1)
+  ! TableDefs(TText): 3265 Item not found in this collection.
+  ! CREATE TABLE TMemo (A MEMO): 3259 Invalid field data type.
+  ! TableDefs(TMemo): 3265 Item not found in this collection.
+  ok CREATE TABLE TDate (A DATETIME) (1)
+  ! TableDefs(TDate): 3265 Item not found in this collection.
+  ok CREATE TABLE LongTableName1 (A TEXT(5)) (1)
+  ok CREATE TABLE [My Table] (A TEXT(5)) (1)
+  ! CREATE TABLE K1 (ID LONG CONSTRAINT PK PRIMARY KEY, Name TEXT(20)): 3125 'PK' is not a valid name.  Make sure that it does not include invalid characters or punctuation and that it is not too long.
+  ! CREATE TABLE K3 (ID LONG, Name TEXT(20), CONSTRAINT PrimaryKey PRIMARY KEY (ID)): 3125 'PrimaryKey' is not a valid name.  Make sure that it does not include invalid characters or punctuation and that it is not too long.
+  ! CREATE UNIQUE INDEX PrimaryKey ON Plain (ID) WITH PRIMARY: 3125 'PrimaryKey' is not a valid name.  Make sure that it does not include invalid characters or punctuation and that it is not too long.
+  ! CREATE INDEX IxName ON Plain (Name): 3288 Paradox index is not primary.
+  tables: [LongTabl] [My Table] [Plain] [TBin] [TBit] [TByte] [TCounter] [TDate] [TSingle] [TText]
+  ! TableDefs(People): 3265 Item not found in this collection.
+  fields of Plain: ID:7/8 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Small:3/2
+  indexes:
+  updatable True, connect '', source ''
+  dump SELECT * FROM People: 3011 The Microsoft Jet database engine could not find the object 'People'.  Make sure the object exists and that you spell its name and the path name correctly.
+  ! snapshot SELECT * FROM People: 3011 The Microsoft Jet database engine could not find the object 'People'.  Make sure the object exists and that you spell its name and the path name correctly.
+  SELECT * FROM Plain -> ID:7/8 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Small:3/2 updatable False
+    1|'One'|1.25|-.5|#1900-03-01 00:00:00#|32767
+  dump SELECT ID, Name FROM People WHERE ID > 1 ORDER BY Name DESC: 3011 The Microsoft Jet database engine could not find the object 'People'.  Make sure the object exists and that you spell its name and the path name correctly.
+  ! snapshot SELECT ID, Name FROM People WHERE ID > 1 ORDER BY Name DESC: 3011 The Microsoft Jet database engine could not find the object 'People'.  Make sure the object exists and that you spell its name and the path name correctly.
+  ! UPDATE People SET Name = 'X': 3011 The Microsoft Jet database engine could not find the object 'People'.  Make sure the object exists and that you spell its name and the path name correctly.
+  ! DELETE FROM People WHERE ID = 2: 3011 The Microsoft Jet database engine could not find the object 'People'.  Make sure the object exists and that you spell its name and the path name correctly.
+  ! open SELECT ID, Name FROM People: 3011 The Microsoft Jet database engine could not find the object 'People'.  Make sure the object exists and that you spell its name and the path name correctly.
+  ! table People: 3011 The Microsoft Jet database engine could not find the object 'People'.  Make sure the object exists and that you spell its name and the path name correctly.
+  ! ALTER TABLE Plain ADD COLUMN Extra TEXT(5): 3370 Cannot modify the design of table 'Plain'.  It is in a read-only database.
+  ! ALTER TABLE Plain DROP COLUMN Small: 3370 Cannot modify the design of table 'Plain'.  It is in a read-only database.
+  fields of Plain: ID:7/8 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Small:3/2
+  indexes:
+  updatable True, connect '', source ''
+  ! SELECT * INTO Copy1 FROM People: 3011 The Microsoft Jet database engine could not find the object 'People'.  Make sure the object exists and that you spell its name and the path name correctly.
+  ! INSERT INTO Plain (ID, Name) SELECT ID, Name FROM People: 3011 The Microsoft Jet database engine could not find the object 'People'.  Make sure the object exists and that you spell its name and the path name correctly.
+  SELECT * FROM Plain -> ID:7/8 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Small:3/2 updatable False
+    1|'One'|1.25|-.5|#1900-03-01 00:00:00#|32767
+  ok DROP TABLE TByte (1)
+  tables: [LongTabl] [My Table] [Plain] [TBin] [TBit] [TCounter] [TDate] [TSingle] [TText]
+  ok SELECT * INTO [Paradox 3.x;DATABASE=<dir>\out36\p3].Exp FROM T (3)
+  SELECT * FROM [Paradox 3.x;DATABASE=<dir>\out36\p3].Exp -> ID:7/8 Name:10/30 Amount:7/8 Rate:7/8 Born:8/8 Ok:3/2 Notes:10/255 Small:3/2 B:3/2 Sg:7/8 updatable False
+    1|'Alpha'|12.5|.25|#2024-01-15 00:00:00#|-1|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|0|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|0|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  ok SELECT * INTO [Paradox 3.x;DATABASE=<dir>\out36\p3].Many FROM Many (150)
+  ! INSERT INTO [Paradox 3.x;DATABASE=<dir>\out36\p3].Many SELECT * FROM Many WHERE ID <= 60: 3073 Operation must use an updateable query.
+  SELECT COUNT(*) AS N, SUM(ID) AS S, MAX(Name) AS M FROM [Paradox 3.x;DATABASE=<dir>\out36\p3].Many -> N:4/4 S:7/8 M:10/0 updatable False
+    150|11325|'row 99 zzzzzzzzz'
+  SELECT * FROM [Paradox 3.x;DATABASE=<dir>\out36\p3].Many WHERE ID IN (1, 26, 27, 100, 150) -> ID:7/8 Name:10/40 V:7/8 updatable False
+    1|'row 1 z'|1.5
+    26|'row 26 zzzzzzzzzzzzzzzzzzzzzzzzzz'|39
+    27|'row 27 zzzzzzzzzzzzzzzzzzzzzzzzzzz'|40.5
+    100|'row 100 zzzzzzzzzz'|150
+    150|'row 150'|225
+  -- link Lp3 -> Paradox 3.x;DATABASE=<dir>\out36\p3 Exp
+  ok Append link Lp3
+  fields of Lp3: ID:7/8 Name:10/30 Amount:7/8 Rate:7/8 Born:8/8 Ok:3/2 Notes:10/255 Small:3/2 B:3/2 Sg:7/8
+  indexes:
+  updatable False, connect 'Paradox 3.x;DATABASE=<dir>\out36\p3', source 'Exp'
+  SELECT * FROM [Lp3] -> ID:7/8 Name:10/30 Amount:7/8 Rate:7/8 Born:8/8 Ok:3/2 Notes:10/255 Small:3/2 B:3/2 Sg:7/8 updatable False
+    1|'Alpha'|12.5|.25|#2024-01-15 00:00:00#|-1|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|0|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|0|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  ! INSERT INTO [Lp3] SELECT TOP 1 * FROM [Lp3]: 3207 Operation not supported on a Paradox table with no primary key.
+  SELECT COUNT(*) AS N FROM [Lp3] -> N:4/4 updatable False
+    3
+  ok RefreshLink
+  ok OpenDatabase '<dir>\out36\p3' Paradox 3.x; name '<dir>\out36\p3' connect 'Paradox 3.x;' updatable True
+  tables: [Exp] [LongTabl] [Many] [My Table] [Plain] [TBin] [TBit] [TCounter] [TDate] [TSingle] [TText]
+  SELECT * FROM Exp -> ID:7/8 Name:10/30 Amount:7/8 Rate:7/8 Born:8/8 Ok:3/2 Notes:10/255 Small:3/2 B:3/2 Sg:7/8 updatable False
+    1|'Alpha'|12.5|.25|#2024-01-15 00:00:00#|-1|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|0|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|0|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  SELECT COUNT(*) AS N FROM Many -> N:4/4 updatable False
+    150
+== Paradox 4.x
+  ok OpenDatabase '<dir>\out36\p4' Paradox 4.x; name '<dir>\out36\p4' connect 'Paradox 4.x;' updatable True
+  ok CREATE TABLE People (ID LONG, Name TEXT(20), Amount CURRENCY, Rate DOUBLE, Born DATETIME, Ok BIT, Notes MEMO, Small SHORT) (150)
+  ok CREATE TABLE Plain (ID LONG, Name TEXT(20), Amount CURRENCY, Rate DOUBLE, Born DATETIME, Small SHORT) (150)
+  ok INSERT INTO People VALUES (1, 'Alpha', 12.5, 0.25, #2024-01-15 10:30:00#, True, 'memo one', 7) (1)
+  ! INSERT INTO People VALUES (2, 'Beta', -3, 1000000.125, #1999-12-31#, False, Null, -2): 3073 Operation must use an updateable query.
+  ! INSERT INTO People (ID, Name) VALUES (3, 'Ελληνικά άλφα'): 3073 Operation must use an updateable query.
+  ! INSERT INTO People (ID, Notes) VALUES (4, 'a longer memo: ' & String(200, 'm')): 3073 Operation must use an updateable query.
+  ok INSERT INTO Plain VALUES (1, 'One', 1.25, -0.5, #1900-03-01 23:59:59#, 32767) (1)
+  ! INSERT INTO Plain VALUES (2, Null, Null, Null, Null, Null): 3073 Operation must use an updateable query.
+  ok CREATE TABLE TBit (A BIT) (1)
+  fields of TBit: A:3/2
+  indexes:
+  updatable True, connect '', source ''
+  ok CREATE TABLE TByte (A BYTE) (1)
+  ! TableDefs(TByte): 3265 Item not found in this collection.
+  ok CREATE TABLE TSingle (A SINGLE) (1)
+  ! TableDefs(TSingle): 3265 Item not found in this collection.
+  ok CREATE TABLE TCounter (A COUNTER) (1)
+  ! TableDefs(TCounter): 3265 Item not found in this collection.
+  ok CREATE TABLE TBin (A BINARY(10)) (1)
+  ! TableDefs(TBin): 3265 Item not found in this collection.
+  ok CREATE TABLE TLBin (A LONGBINARY) (1)
+  ! TableDefs(TLBin): 3265 Item not found in this collection.
+  ok CREATE TABLE TText (A TEXT(255)) (1)
+  ! TableDefs(TText): 3265 Item not found in this collection.
+  ok CREATE TABLE TMemo (A MEMO) (1)
+  ! TableDefs(TMemo): 3265 Item not found in this collection.
+  ok CREATE TABLE TDate (A DATETIME) (1)
+  ! TableDefs(TDate): 3265 Item not found in this collection.
+  ok CREATE TABLE LongTableName1 (A TEXT(5)) (1)
+  ok CREATE TABLE [My Table] (A TEXT(5)) (1)
+  ! CREATE TABLE K1 (ID LONG CONSTRAINT PK PRIMARY KEY, Name TEXT(20)): 3125 'PK' is not a valid name.  Make sure that it does not include invalid characters or punctuation and that it is not too long.
+  ! CREATE TABLE K3 (ID LONG, Name TEXT(20), CONSTRAINT PrimaryKey PRIMARY KEY (ID)): 3125 'PrimaryKey' is not a valid name.  Make sure that it does not include invalid characters or punctuation and that it is not too long.
+  ! CREATE UNIQUE INDEX PrimaryKey ON Plain (ID) WITH PRIMARY: 3125 'PrimaryKey' is not a valid name.  Make sure that it does not include invalid characters or punctuation and that it is not too long.
+  ! CREATE INDEX IxName ON Plain (Name): 3288 Paradox index is not primary.
+  tables: [LongTabl] [My Table] [People] [Plain] [TBin] [TBit] [TByte] [TCounter] [TDate] [TLBin] [TMemo] [TSingle] [TText]
+  fields of People: ID:7/8 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Ok:3/2 Notes:12/0 Small:3/2
+  indexes:
+  updatable True, connect '', source ''
+  fields of Plain: ID:7/8 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Small:3/2
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM People -> ID:7/8 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Ok:3/2 Notes:12/0 Small:3/2 updatable False
+    1|'Alpha'|12.5|.25|#2024-01-15 00:00:00#|-1|'memo one'|7
+  SELECT * FROM Plain -> ID:7/8 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Small:3/2 updatable False
+    1|'One'|1.25|-.5|#1900-03-01 00:00:00#|32767
+  SELECT ID, Name FROM People WHERE ID > 1 ORDER BY Name DESC -> ID:7/8 Name:10/20 updatable False
+  ! UPDATE People SET Name = 'X': 3073 Operation must use an updateable query.
+  ! DELETE FROM People WHERE ID = 2: 3086 Could not delete from specified tables.
+  ! Edit first of SELECT ID, Name FROM People: 3027 Cannot update.  Database or object is read-only.
+  ! set field: 3027 Cannot update.  Database or object is read-only.
+  ! Update: 3020 Update or CancelUpdate without AddNew or Edit.
+  ! Delete: 3027 Cannot update.  Database or object is read-only.
+  ! AddNew: 3027 Cannot update.  Database or object is read-only.
+  ! Update of AddNew: 3020 Update or CancelUpdate without AddNew or Edit.
+  table People: updatable False, count 1, index ''
+  ! AddNew (table): 3027 Cannot update.  Database or object is read-only.
+  ! Update (table): 3020 Update or CancelUpdate without AddNew or Edit.
+  count now 1
+  ! Index = PrimaryKey: 3015 Index not found.
+  ! ALTER TABLE Plain ADD COLUMN Extra TEXT(5): 3370 Cannot modify the design of table 'Plain'.  It is in a read-only database.
+  ! ALTER TABLE Plain DROP COLUMN Small: 3370 Cannot modify the design of table 'Plain'.  It is in a read-only database.
+  fields of Plain: ID:7/8 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Small:3/2
+  indexes:
+  updatable True, connect '', source ''
+  ok SELECT * INTO Copy1 FROM People (1)
+  ! INSERT INTO Plain (ID, Name) SELECT ID, Name FROM People: 3073 Operation must use an updateable query.
+  SELECT * FROM Plain -> ID:7/8 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Small:3/2 updatable False
+    1|'One'|1.25|-.5|#1900-03-01 00:00:00#|32767
+  ok DROP TABLE TByte (1)
+  tables: [Copy1] [LongTabl] [My Table] [People] [Plain] [TBin] [TBit] [TCounter] [TDate] [TLBin] [TMemo] [TSingle] [TText]
+  ok SELECT * INTO [Paradox 4.x;DATABASE=<dir>\out36\p4].Exp FROM T (3)
+  SELECT * FROM [Paradox 4.x;DATABASE=<dir>\out36\p4].Exp -> ID:7/8 Name:10/30 Amount:7/8 Rate:7/8 Born:8/8 Ok:3/2 Notes:12/0 Small:3/2 B:3/2 Sg:7/8 updatable False
+    1|'Alpha'|12.5|.25|#2024-01-15 00:00:00#|-1|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|0|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|0|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  ok SELECT * INTO [Paradox 4.x;DATABASE=<dir>\out36\p4].Many FROM Many (150)
+  ! INSERT INTO [Paradox 4.x;DATABASE=<dir>\out36\p4].Many SELECT * FROM Many WHERE ID <= 60: 3073 Operation must use an updateable query.
+  SELECT COUNT(*) AS N, SUM(ID) AS S, MAX(Name) AS M FROM [Paradox 4.x;DATABASE=<dir>\out36\p4].Many -> N:4/4 S:7/8 M:10/0 updatable False
+    150|11325|'row 99 zzzzzzzzz'
+  SELECT * FROM [Paradox 4.x;DATABASE=<dir>\out36\p4].Many WHERE ID IN (1, 26, 27, 100, 150) -> ID:7/8 Name:10/40 V:7/8 updatable False
+    1|'row 1 z'|1.5
+    26|'row 26 zzzzzzzzzzzzzzzzzzzzzzzzzz'|39
+    27|'row 27 zzzzzzzzzzzzzzzzzzzzzzzzzzz'|40.5
+    100|'row 100 zzzzzzzzzz'|150
+    150|'row 150'|225
+  -- link Lp4 -> Paradox 4.x;DATABASE=<dir>\out36\p4 Exp
+  ok Append link Lp4
+  fields of Lp4: ID:7/8 Name:10/30 Amount:7/8 Rate:7/8 Born:8/8 Ok:3/2 Notes:12/0 Small:3/2 B:3/2 Sg:7/8
+  indexes:
+  updatable False, connect 'Paradox 4.x;DATABASE=<dir>\out36\p4', source 'Exp'
+  SELECT * FROM [Lp4] -> ID:7/8 Name:10/30 Amount:7/8 Rate:7/8 Born:8/8 Ok:3/2 Notes:12/0 Small:3/2 B:3/2 Sg:7/8 updatable False
+    1|'Alpha'|12.5|.25|#2024-01-15 00:00:00#|-1|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|0|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|0|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  ! INSERT INTO [Lp4] SELECT TOP 1 * FROM [Lp4]: 3207 Operation not supported on a Paradox table with no primary key.
+  SELECT COUNT(*) AS N FROM [Lp4] -> N:4/4 updatable False
+    3
+  ok RefreshLink
+  ok OpenDatabase '<dir>\out36\p4' Paradox 4.x; name '<dir>\out36\p4' connect 'Paradox 4.x;' updatable True
+  tables: [Copy1] [Exp] [LongTabl] [Many] [My Table] [People] [Plain] [TBin] [TBit] [TCounter] [TDate] [TLBin] [TMemo] [TSingle] [TText]
+  SELECT * FROM Exp -> ID:7/8 Name:10/30 Amount:7/8 Rate:7/8 Born:8/8 Ok:3/2 Notes:12/0 Small:3/2 B:3/2 Sg:7/8 updatable False
+    1|'Alpha'|12.5|.25|#2024-01-15 00:00:00#|-1|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|0|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|0|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  SELECT COUNT(*) AS N FROM Many -> N:4/4 updatable False
+    150
+== Paradox 5.x
+  ok OpenDatabase '<dir>\out36\p5' Paradox 5.x; name '<dir>\out36\p5' connect 'Paradox 5.x;' updatable True
+  ok CREATE TABLE People (ID LONG, Name TEXT(20), Amount CURRENCY, Rate DOUBLE, Born DATETIME, Ok BIT, Notes MEMO, Small SHORT) (150)
+  ok CREATE TABLE Plain (ID LONG, Name TEXT(20), Amount CURRENCY, Rate DOUBLE, Born DATETIME, Small SHORT) (150)
+  ok INSERT INTO People VALUES (1, 'Alpha', 12.5, 0.25, #2024-01-15 10:30:00#, True, 'memo one', 7) (1)
+  ! INSERT INTO People VALUES (2, 'Beta', -3, 1000000.125, #1999-12-31#, False, Null, -2): 3073 Operation must use an updateable query.
+  ! INSERT INTO People (ID, Name) VALUES (3, 'Ελληνικά άλφα'): 3073 Operation must use an updateable query.
+  ! INSERT INTO People (ID, Notes) VALUES (4, 'a longer memo: ' & String(200, 'm')): 3073 Operation must use an updateable query.
+  ok INSERT INTO Plain VALUES (1, 'One', 1.25, -0.5, #1900-03-01 23:59:59#, 32767) (1)
+  ! INSERT INTO Plain VALUES (2, Null, Null, Null, Null, Null): 3073 Operation must use an updateable query.
+  ok CREATE TABLE TBit (A BIT) (1)
+  fields of TBit: A:1/1
+  indexes:
+  updatable True, connect '', source ''
+  ok CREATE TABLE TByte (A BYTE) (1)
+  ! TableDefs(TByte): 3265 Item not found in this collection.
+  ok CREATE TABLE TSingle (A SINGLE) (1)
+  ! TableDefs(TSingle): 3265 Item not found in this collection.
+  ok CREATE TABLE TCounter (A COUNTER) (1)
+  ! TableDefs(TCounter): 3265 Item not found in this collection.
+  ok CREATE TABLE TBin (A BINARY(10)) (1)
+  ! TableDefs(TBin): 3265 Item not found in this collection.
+  ok CREATE TABLE TLBin (A LONGBINARY) (1)
+  ! TableDefs(TLBin): 3265 Item not found in this collection.
+  ok CREATE TABLE TText (A TEXT(255)) (1)
+  ! TableDefs(TText): 3265 Item not found in this collection.
+  ok CREATE TABLE TMemo (A MEMO) (1)
+  ! TableDefs(TMemo): 3265 Item not found in this collection.
+  ok CREATE TABLE TDate (A DATETIME) (1)
+  ! TableDefs(TDate): 3265 Item not found in this collection.
+  ok CREATE TABLE LongTableName1 (A TEXT(5)) (1)
+  ok CREATE TABLE [My Table] (A TEXT(5)) (1)
+  ! CREATE TABLE K1 (ID LONG CONSTRAINT PK PRIMARY KEY, Name TEXT(20)): 3125 'PK' is not a valid name.  Make sure that it does not include invalid characters or punctuation and that it is not too long.
+  ! CREATE TABLE K3 (ID LONG, Name TEXT(20), CONSTRAINT PrimaryKey PRIMARY KEY (ID)): 3125 'PrimaryKey' is not a valid name.  Make sure that it does not include invalid characters or punctuation and that it is not too long.
+  ! CREATE UNIQUE INDEX PrimaryKey ON Plain (ID) WITH PRIMARY: 3125 'PrimaryKey' is not a valid name.  Make sure that it does not include invalid characters or punctuation and that it is not too long.
+  ! CREATE INDEX IxName ON Plain (Name): 3288 Paradox index is not primary.
+  tables: [LongTabl] [My Table] [People] [Plain] [TBin] [TBit] [TByte] [TCounter] [TDate] [TLBin] [TMemo] [TSingle] [TText]
+  fields of People: ID:4/4 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/0 Small:3/2
+  indexes:
+  updatable True, connect '', source ''
+  fields of Plain: ID:4/4 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Small:3/2
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM People -> ID:4/4 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/0 Small:3/2 updatable False
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7
+  SELECT * FROM Plain -> ID:4/4 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Small:3/2 updatable False
+    1|'One'|1.25|-.5|#1900-03-01 23:59:59#|32767
+  SELECT ID, Name FROM People WHERE ID > 1 ORDER BY Name DESC -> ID:4/4 Name:10/20 updatable False
+  ! UPDATE People SET Name = 'X': 3073 Operation must use an updateable query.
+  ! DELETE FROM People WHERE ID = 2: 3086 Could not delete from specified tables.
+  ! Edit first of SELECT ID, Name FROM People: 3027 Cannot update.  Database or object is read-only.
+  ! set field: 3027 Cannot update.  Database or object is read-only.
+  ! Update: 3020 Update or CancelUpdate without AddNew or Edit.
+  ! Delete: 3027 Cannot update.  Database or object is read-only.
+  ! AddNew: 3027 Cannot update.  Database or object is read-only.
+  ! Update of AddNew: 3020 Update or CancelUpdate without AddNew or Edit.
+  table People: updatable False, count 1, index ''
+  ! AddNew (table): 3027 Cannot update.  Database or object is read-only.
+  ! Update (table): 3020 Update or CancelUpdate without AddNew or Edit.
+  count now 1
+  ! Index = PrimaryKey: 3015 Index not found.
+  ! ALTER TABLE Plain ADD COLUMN Extra TEXT(5): 3370 Cannot modify the design of table 'Plain'.  It is in a read-only database.
+  ! ALTER TABLE Plain DROP COLUMN Small: 3370 Cannot modify the design of table 'Plain'.  It is in a read-only database.
+  fields of Plain: ID:4/4 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Small:3/2
+  indexes:
+  updatable True, connect '', source ''
+  ok SELECT * INTO Copy1 FROM People (1)
+  ! INSERT INTO Plain (ID, Name) SELECT ID, Name FROM People: 3073 Operation must use an updateable query.
+  SELECT * FROM Plain -> ID:4/4 Name:10/20 Amount:7/8 Rate:7/8 Born:8/8 Small:3/2 updatable False
+    1|'One'|1.25|-.5|#1900-03-01 23:59:59#|32767
+  ok DROP TABLE TByte (1)
+  tables: [Copy1] [LongTabl] [My Table] [People] [Plain] [TBin] [TBit] [TCounter] [TDate] [TLBin] [TMemo] [TSingle] [TText]
+  ok SELECT * INTO [Paradox 5.x;DATABASE=<dir>\out36\p5].Exp FROM T (3)
+  SELECT * FROM [Paradox 5.x;DATABASE=<dir>\out36\p5].Exp -> ID:4/4 Name:10/30 Amount:7/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/0 Small:3/2 B:3/2 Sg:7/8 updatable False
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  ok SELECT * INTO [Paradox 5.x;DATABASE=<dir>\out36\p5].Many FROM Many (150)
+  ! INSERT INTO [Paradox 5.x;DATABASE=<dir>\out36\p5].Many SELECT * FROM Many WHERE ID <= 60: 3073 Operation must use an updateable query.
+  SELECT COUNT(*) AS N, SUM(ID) AS S, MAX(Name) AS M FROM [Paradox 5.x;DATABASE=<dir>\out36\p5].Many -> N:4/4 S:7/8 M:10/0 updatable False
+    150|11325|'row 99 zzzzzzzzz'
+  SELECT * FROM [Paradox 5.x;DATABASE=<dir>\out36\p5].Many WHERE ID IN (1, 26, 27, 100, 150) -> ID:4/4 Name:10/40 V:7/8 updatable False
+    1|'row 1 z'|1.5
+    26|'row 26 zzzzzzzzzzzzzzzzzzzzzzzzzz'|39
+    27|'row 27 zzzzzzzzzzzzzzzzzzzzzzzzzzz'|40.5
+    100|'row 100 zzzzzzzzzz'|150
+    150|'row 150'|225
+  -- link Lp5 -> Paradox 5.x;DATABASE=<dir>\out36\p5 Exp
+  ok Append link Lp5
+  fields of Lp5: ID:4/4 Name:10/30 Amount:7/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/0 Small:3/2 B:3/2 Sg:7/8
+  indexes:
+  updatable False, connect 'Paradox 5.x;DATABASE=<dir>\out36\p5', source 'Exp'
+  SELECT * FROM [Lp5] -> ID:4/4 Name:10/30 Amount:7/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/0 Small:3/2 B:3/2 Sg:7/8 updatable False
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  ! INSERT INTO [Lp5] SELECT TOP 1 * FROM [Lp5]: 3207 Operation not supported on a Paradox table with no primary key.
+  SELECT COUNT(*) AS N FROM [Lp5] -> N:4/4 updatable False
+    3
+  ok RefreshLink
+  ok OpenDatabase '<dir>\out36\p5' Paradox 5.x; name '<dir>\out36\p5' connect 'Paradox 5.x;' updatable True
+  tables: [Copy1] [Exp] [LongTabl] [Many] [My Table] [People] [Plain] [TBin] [TBit] [TCounter] [TDate] [TLBin] [TMemo] [TSingle] [TText]
+  SELECT * FROM Exp -> ID:4/4 Name:10/30 Amount:7/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/0 Small:3/2 B:3/2 Sg:7/8 updatable False
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  SELECT COUNT(*) AS N FROM Many -> N:4/4 updatable False
+    150
+== Paradox 7.x
+  ! OpenDatabase '<dir>\out36\p7' Paradox 7.x;: 3219 Invalid operation.
+== end

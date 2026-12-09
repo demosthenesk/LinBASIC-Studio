@@ -26,6 +26,9 @@ typedef struct otab {
     int autocol;                        /* its identity column, or -1 */
     int *iskey;                         /* the primary key */
     int loaded;                         /* the statement (stamp) that read its rows last */
+    struct itab *it;                    /* phase 28: the table of an ISAM (daoisam.inc), its file */
+    char *alias;                        /* ... the name the program gave ("a.csv" for "a#csv") */
+    sqlite3_int64 *mrid; int *mrec; int nmap;   /* ... rows added whose number in the file is not their rowid */
 } otab;
 typedef struct osrc {
     char *key;                          /* the Connect the program gave */
@@ -38,10 +41,14 @@ typedef struct osrc {
     otab *tabs; int ntabs;
     int trans;                          /* BeginTrans depth */
     int stale;                          /* its data source registered again: a new connection for the next open */
+    struct isrc *is;                    /* phase 28: the source of an installable ISAM (daoisam.inc) */
+    int ierr; char imsg[512];           /* ... a file named that is not a table of it (3027 ...) */
 } osrc;
 static osrc **g_os; static int g_nos;
 static int g_stamp;                     /* a statement */
 static int g_ptno;                      /* temp.lbpt<n>: the rows of a pass-through query */
+static struct otab *isam_table(osrc *o, const char *name);
+static int isam_reload(ddb *d, const char *schema, osrc *o, struct otab *t, const char *src);
 
 static void os_cleanup(void)
 {
@@ -288,6 +295,7 @@ static osrc *osrc_open(const char *connect, const char *src)
 /* the copy of a table of the server (its schema; the rows come with osrc_reload): 0 when the server has none */
 static otab *osrc_table(osrc *o, const char *name)
 {
+    if (o->is) return isam_table(o, name);      /* (an installable ISAM: daoisam.inc) */
     for (int i = 0; i < o->ntabs; i++) if (!strcasecmp(o->tabs[i].name, name)) return &o->tabs[i];
     if (!strncasecmp(name, "sqlite_", 7) || !strncasecmp(name, "MSysLB_", 7)) return 0;   /* (no copy can have that name) */
     lbo_stmt *st = lbo_stmt_new(o->k);
@@ -424,6 +432,7 @@ static otab *osrc_table(osrc *o, const char *name)
  * once a statement. 0, or -1 with the error raised */
 static int osrc_reload(ddb *d, const char *schema, osrc *o, otab *t, const char *src)
 {
+    if (o->is) return isam_reload(d, schema, o, t, src);
     if (t->loaded == g_stamp) return 0;
     t->loaded = g_stamp;
     jbuf s = { 0 };
@@ -470,6 +479,7 @@ static int osrc_reload(ddb *d, const char *schema, osrc *o, otab *t, const char 
 
 static osrc *ext_osrc(ddb *d, int ext) { return ext > 0 && ext <= d->next ? (osrc *)d->ext[ext - 1].odbc : ext == 0 ? (osrc *)d->odbc : 0; }
 static void schema_name(int ext, char out[32]) { if (ext > 0) snprintf(out, 32, "lbext%d", ext); else snprintf(out, 32, "main"); }
+#include "daoisam.inc"
 
 /* before a statement: the rows of the tables of ODBC it names, read again. 0, or -1 with the error raised */
 static int odbc_before(ddb *d, jsql *j)
@@ -478,7 +488,11 @@ static int odbc_before(ddb *d, jsql *j)
     for (int i = 0; i < j->ntabs; i++) {
         osrc *o = ext_osrc(d, j->tabext[i]);
         if (!o) continue;
+        o->ierr = 0;
         otab *t = osrc_table(o, j->tabs[i]);
+        if (!t && o->is && o->ierr && j->kind != J_CREATE_TABLE && j->kind != J_DROP_TABLE && !(j->into && !strcasecmp(j->into, j->tabs[i]))) {
+            coll_clear_items(err_list()); dao_raise(o->ierr, "DAO.Database", "%s", o->imsg); return -1;
+        }
         if (!t) continue;
         char sch[32]; schema_name(j->tabext[i], sch);
         if (osrc_reload(d, sch, o, t, "DAO.Database")) return -1;
@@ -491,7 +505,9 @@ static int odbc_before_table(ddb *d, int ext, const char *name)
     osrc *o = ext_osrc(d, ext);
     if (!o) return 0;
     g_stamp++;
+    o->ierr = 0;
     otab *t = osrc_table(o, name);
+    if (!t && o->is && o->ierr) { coll_clear_items(err_list()); dao_raise(o->ierr, "DAO.Database", "%s", o->imsg); return -1; }
     if (!t) return 0;
     char sch[32]; schema_name(ext, sch);
     return osrc_reload(d, sch, o, t, "DAO.Database");
@@ -540,7 +556,7 @@ static int odbc_remote(void *ctx, drs *r, int op)
 {
     ddb *d = ctx;
     osrc *o = ext_osrc(d, r->bext);
-    if (!o || !r->base) return 0;
+    if (!o || !r->base || o->is) return 0;      /* (an ISAM: the triggers of its copy) */
     otab *t = osrc_table(o, r->base);
     if (!t) return 0;
     jbuf s = { 0 };
@@ -615,7 +631,7 @@ static int ocap_begin(ddb *d, jsql *j, ocap *c)
     memset(c, 0, sizeof *c);
     if (!(j->kind == J_INSERT || j->kind == J_UPDATE || j->kind == J_DELETE) || !j->table) return 0;
     osrc *o = ext_osrc(d, j->table_ext);
-    if (!o) return 0;
+    if (!o || o->is) return 0;
     otab *t = osrc_table(o, j->table_src ? j->table_src : j->table);
     if (!t) return 0;
     c->o = o; c->t = t; schema_name(j->table_ext, c->sch);
@@ -821,9 +837,11 @@ static void odbc_trans(ddb *d, int what)        /* 0 begin, 1 commit, 2 rollback
         for (int k = 0; k < ns; k++) if (seen[k] == o) dup = 1;
         if (dup) continue;
         seen[ns++] = o;
+        if (o->is) { if (what == 0) o->trans++; else if (o->trans > 0) o->trans--; continue; }   /* (an ISAM: the log) */
         if (what == 0) { if (o->trans++ == 0) lbo_autocommit(o->k, 0); }
         else if (o->trans > 0 && --o->trans == 0) { lbo_endtran(o->k, what == 1); lbo_autocommit(o->k, 1); }
     }
+    if (what == 1) dao_isam_flush(d);           /* (the changes of the ISAMs to their files at the CommitTrans) */
 }
 
 /* ---------------------------------------------------------------- OpenDatabase("", , , "ODBC;...") */
@@ -866,6 +884,7 @@ void dao_odbc_sync(ddb *d)
 {
     osrc *o = d->odbc;
     if (!o) return;
+    if (o->is) { isam_sync(o); return; }
     lbo_stmt *st = lbo_stmt_new(o->k);
     if (!st || lbo_tables(st, 0, 0, "%", "TABLE,VIEW")) { lbo_stmt_free(st); return; }
     char **names = 0; int n = 0;
@@ -889,7 +908,7 @@ vbobj dao_odbc_passthrough(ddb *d, const char *sql, int type, int options, vbobj
         *handled = 1;
         if (!(o = qd_osrc(qd))) return 0;
     }
-    if (!o && (options & dbSQLPassThrough) && d->odbc) o = (osrc *)d->odbc;
+    if (!o && (options & dbSQLPassThrough) && d->odbc && !((osrc *)d->odbc)->is) o = (osrc *)d->odbc;
     if (!o) return 0;
     *handled = 1;
     return odbc_pt_open(d, o, sql, type, "DAO.Database");
@@ -979,6 +998,7 @@ static int server_index(osrc *o, const char *table, dix *ix, const char *src)
 int dao_odbc_create_table(ddb *d, dtd *t)
 {
     osrc *o = d->odbc;
+    if (o->is) return isam_create_table(o, t, "DAO.TableDefs");
     if (!t->name || !*t->name || t->fields->n == 0) { dao_raise(3264, "DAO.TableDefs", "No field defined--cannot append TableDef or Index."); return -1; }
     jbuf s = { 0 };
     jb_s(&s, "CREATE TABLE "); put_qname(&s, o, t->name); jb_s(&s, " (");
@@ -1003,6 +1023,7 @@ int dao_odbc_create_table(ddb *d, dtd *t)
 int dao_odbc_drop_table(ddb *d, const char *name)
 {
     osrc *o = d->odbc;
+    if (o->is) return isam_drop_table(o, name, "DAO.TableDefs");
     jbuf s = { 0 };
     jb_s(&s, "DROP TABLE "); put_qname(&s, o, name);
     int r = server_ddl(o, s.p, "DAO.TableDefs");
@@ -1013,6 +1034,7 @@ int dao_odbc_drop_table(ddb *d, const char *name)
 int dao_odbc_create_index(ddb *d, const char *table, dix *ix)
 {
     osrc *o = d->odbc;
+    if (o->is) return isam_create_index(o, table, ix, "DAO.Indexes");
     int r = server_index(o, table, ix, "DAO.Indexes");
     if (!r) ix->remote = 1;
     osrc_forget(o, table);
@@ -1022,6 +1044,7 @@ int dao_odbc_create_index(ddb *d, const char *table, dix *ix)
 int dao_odbc_drop_index(ddb *d, const char *table, const char *index)
 {
     osrc *o = d->odbc;
+    if (o->is) return isam_drop_index2(o, table, index, "DAO.Indexes");
     jbuf s = { 0 };
     int f = family(o);
     jb_s(&s, "DROP INDEX ");
@@ -1037,6 +1060,7 @@ int dao_odbc_drop_index(ddb *d, const char *table, const char *index)
 int dao_odbc_add_field(ddb *d, const char *table, dfld *fl)
 {
     osrc *o = d->odbc;
+    if (o->is) return isam_add_field2(o, table, fl, "DAO.Fields");
     char b[64];
     jbuf s = { 0 };
     jb_s(&s, "ALTER TABLE "); put_qname(&s, o, table); jb_s(&s, " ADD ");
@@ -1051,6 +1075,7 @@ int dao_odbc_add_field(ddb *d, const char *table, dfld *fl)
 int dao_odbc_drop_field(ddb *d, const char *table, const char *field)
 {
     osrc *o = d->odbc;
+    if (o->is) return isam_drop_field2(o, table, field, "DAO.Fields");
     jbuf s = { 0 };
     jb_s(&s, "ALTER TABLE "); put_qname(&s, o, table); jb_s(&s, " DROP COLUMN "); put_qname(&s, o, field);
     int r = server_ddl(o, s.p, "DAO.Fields");
@@ -1065,6 +1090,7 @@ int dao_odbc_drop_field(ddb *d, const char *table, const char *field)
 long dao_odbc_select_into(ddb *d, jsql *j, vbvar *vals)
 {
     osrc *o = ext_osrc(d, j->into_ext);
+    if (o->is) return isam_select_into(d, o, j, vals);
     if (osrc_table(o, j->into)) { dao_raise(3010, "DAO.Database", "Table '%s' already exists.", j->into); return -1; }
     sqlite3_stmt *st = 0;
     int rc = sqlite3_prepare_v2(d->db, j->sql, -1, &st, 0);

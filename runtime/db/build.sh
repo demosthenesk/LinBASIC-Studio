@@ -15,7 +15,7 @@ rm -f obj/mdb_*.o obj/glib.map                  # (libmdb of mdbtools: no longer
 # SQLite gets names of its own (lbsq_sqlite3_...): GTK's file dialog and other libraries load the system's libsqlite3
 nm --defined-only -g obj/sqlite3.o | awk '$3 ~ /^(lbsq_)?sqlite3/ { n = $3; sub(/^lbsq_/, "", n); print n, "lbsq_" n }' > obj/sqlite.map
 objcopy --redefine-syms=obj/sqlite.map obj/sqlite3.o || exit 1
-for f in jetread jetwrite jetsort jetprops jetquery jetnew jetcp jetlock; do
+for f in jetread jetwrite jetsort jetprops jetquery jetnew jetcp jetlock isam isamtext isamdbf isamidx isamxls isampdx; do
     $CC -O2 -g -fPIC -Wall -Wno-unused-function -I.. -c $f.c -o obj/$f.o || exit 1
 done
 for f in jetsql dao daoschema daors mdbimport mdbexport ado bind odbc; do

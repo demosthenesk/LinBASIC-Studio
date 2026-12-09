@@ -9,6 +9,7 @@
  * Copyright (C) 2026 Demosthenes Koptsis.
  * GPL-3.0-or-later WITH the LinBASIC Studio Runtime Library Exception (RUNTIME-EXCEPTION). */
 #include "vbdb.h"
+int jet_sql_jet35;                      /* the SQL of Jet 3.5 (DAO 3.51, phase 28) */
 #include "jetfile.h"
 #include <ctype.h>
 #include <wctype.h>
@@ -112,7 +113,19 @@ static int tokenize(const char *s, tok **out, char *err, int cap)
         unsigned char c = (unsigned char)*p;
         if (is_idc(c, 1)) {
             const char *b = p;
-            while (*p && is_idc((unsigned char)*p, 0)) p++;
+            for (;;) {
+                while (*p && is_idc((unsigned char)*p, 0)) p++;
+                /* (a # in a name: People#txt, the table of a text file - not a date after a word, VB6 oracle DEV-28
+                 * i13) */
+                if (*p == '#' && is_idc((unsigned char)p[1], 0)) {
+                    static const char *const kw[] = { "and", "or", "not", "between", "in", "like", "is", "where", "select",
+                                                      "set", "values", "on", "having", "when", "then", "else", "by", "as", 0 };
+                    int iskw = 0;
+                    for (int q = 0; kw[q] && !iskw; q++) iskw = (int)strlen(kw[q]) == (int)(p - b) && !strncasecmp(b, kw[q], (size_t)(p - b));
+                    if (!iskw) { p++; continue; }
+                }
+                break;
+            }
             k->k = T_ID; k->s = b; k->n = (int)(p - b);
         } else if (c == '[') {
             const char *b = ++p;
@@ -207,13 +220,14 @@ static void fail_expr_kind(ps *p, int from, int missing)
 /* ---------------------------------------------------------------- expressions
  * Each part is written to its own buffer; boolean parts (comparisons, And/Or/Not) are kept as
  * SQLite conditions and become -1/0 values only where a value is needed. */
-typedef struct ex { jbuf b; int boolean; int simple_col; int type; } ex;
+typedef struct ex { jbuf b; int boolean; int simple_col; int type; char cname[128]; } ex;   /* cname: a column as written */
 
 /* the type of a column in an expression: the caller's catalog (dao.c) */
 int (*jet_coltype_fn)(void *ctx, const char *qual, const char *col);
 void *jet_coltype_ctx;
 int (*jet_ext_fn)(void *ctx, const char *path, const char *connect, int *err, char *msg, int cap);
 int (*jet_link_fn)(void *ctx, const char *name, char *src, int cap, int *err, char *msg, int mcap);
+int (*jet_tabcol_fn)(void *ctx, int ext, const char *table, const char *col, int idx);
 void *jet_ext_ctx;
 
 /* Jet's type of an arithmetic result */
@@ -282,6 +296,21 @@ static void ex_value(ex *e, jbuf *out)        /* as a value: a condition gives -
     else jb_put(out, e->b.p, e->b.n);
 }
 static void ex_cond(ex *e, jbuf *out) { jb_put(out, e->b.p, e->b.n); }
+/* a value for a column of a table (INSERT ... VALUES, UPDATE ... SET): a number, a date or a boolean into a Text
+ * field becomes the text Jet makes of it - the regional settings, as CStr (VB6 oracle VB-TESTS/DEV-28 i3: 2.5 ->
+ * "2,5", a date "15/1/2024 10:30:00 πμ", True "-1") */
+static void ex_value_col(ex *e, jbuf *out, int ext, const char *table, const char *col, int idx)
+{
+    int tt = jet_tabcol_fn && table ? jet_tabcol_fn(jet_ext_ctx, ext, table, col, idx) : 0;
+    int et = e->boolean ? dbBoolean : e->type;
+    if ((tt == dbText || tt == dbMemo) && et && et != dbText && et != dbMemo && et != dbGUID) {
+        jb_s(out, et == dbDate ? "jet_cstr(jet_cdate(" : "jet_cstr(");
+        ex_value(e, out);
+        jb_s(out, et == dbDate ? "))" : ")");
+        return;
+    }
+    ex_value(e, out);
+}
 static void ex_free(ex *e) { jb_free(&e->b); }
 
 static int parse_expr(ps *p, int minbp, ex *out);
@@ -552,6 +581,7 @@ static int parse_primary(ps *p, ex *e)
                     return 0;
                 }
                 jb_qid(b, t->s, t->n);
+                snprintf(e->cname, sizeof e->cname, "%.*s", t->n, t->s);
                 if (jet_coltype_fn) {
                     char col[256], qual[256] = "";
                     snprintf(col, sizeof col, "%.*s", t->n, t->s);
@@ -832,7 +862,7 @@ static int link_schema(ps *p, const char *name, int len, char **src)
     snprintf(nm, sizeof nm, "%.*s", len, name);
     int n = jet_link_fn(jet_ext_ctx, nm, s, sizeof s, &err, msg, sizeof msg);
     if (n < 0) { fail(p, err ? err : 3044, "%s", msg); return -1; }
-    if (n > 0) *src = strdup(s);
+    if (n > 0 || (n == 0 && s[0])) *src = strdup(s);   /* (0 with a name: the table of the database by its own name) */
     return n;
 }
 static void add_tab(ps *p, const char *name, int n, int ext)
@@ -1002,6 +1032,9 @@ static int parse_select_core(ps *p, jbuf *b, int top, int *topn, int *pct, int *
             snprintf(iname, sizeof iname, "%s", a);
             free(a);
             simple = simple && e.simple_col;
+        } else if (e.simple_col && !star && e.cname[0]) {
+            /* a field without AS: its name as the statement writes it (VB6 oracle DEV-28 i5: SELECT id, NAME -> id, NAME) */
+            jb_s(&list, " AS "); jb_qid(&list, e.cname, -1);
         } else if (!e.simple_col && !star) {
             snprintf(iname, sizeof iname, "Expr%d", 1000 + nitems - 1);   /* Jet: 1000 + the column's place (VB6 oracle d_ado1) */
             p->exprno++;
@@ -1119,6 +1152,7 @@ static int parse_select(ps *p, jbuf *out, int top)
     if (!top) p->exprno = 0;
     if (parse_select_core(p, &b, top, &topn, &pct, &simple) < 0) { jb_free(&b); return -1; }
     while (accept(p, "union")) {
+        p->q->is_union = 1;
         int all = accept(p, "all");
         jb_s(&b, all ? " UNION ALL " : " UNION ");
         int t2 = 0, p2 = 0, s2 = 0;
@@ -1220,7 +1254,13 @@ bad:
 static int parse_column_def(ps *p, jsql *q)
 {
     jcol c; memset(&c, 0, sizeof c);
-    if (parse_name(p, &c.name) < 0) return -1;
+    {   /* a reserved word followed by a type is a column's name (CREATE TABLE t (By BYTE): Jet takes it) */
+        tok *k0 = cur(p), *k1 = k0 + 1;
+        int ai;
+        if (k0->k == T_ID && reserved(k0) && k1->k == T_ID && jet_type_name(k1->s, k1->n, &ai)) {
+            c.name = dupn(k0->s, k0->n); p->i++;
+        } else if (parse_name(p, &c.name) < 0) return -1;
+    }
     tok *k = cur(p);
     if (k->k != T_ID) { free(c.name); return -1; }
     int ai;
@@ -1253,6 +1293,7 @@ static int parse_column_def(ps *p, jsql *q)
         if (accept(p, "null")) continue;
         if (iskw(p, "constraint") || iskw(p, "primary") || iskw(p, "unique") || iskw(p, "references")) {
             char *cn = 0;
+            if (jet_sql_jet35 && !iskw(p, "constraint")) { free(c.name); return -1; }   /* (Jet 3.5: CONSTRAINT and a name, VB6 oracle DEV-28 i8) */
             if (accept(p, "constraint")) { if (parse_name(p, &cn) < 0) { free(c.name); return -1; } }
             if (accept(p, "primary")) { if (!accept(p, "key")) { free(cn); free(c.name); return -1; } c.pk = 1; }
             else if (accept(p, "unique")) c.unique = 1;
@@ -1635,13 +1676,12 @@ static int parse_statement(ps *p, jsql *q)
         q->table_ext = ext;
         add_tab(p, q->table_src ? q->table_src : q->table, -1, ext);
         jb_s(&b, "INSERT INTO "); put_table(&b, ext, q->table_src ? q->table_src : q->table, -1);
+        char **inames = 0; int ninames = 0;
         if (isop(p, "(") && !iskw2(p, "select")) {
-            char **names; int n;
-            if (parse_name_list(p, &names, 0, &n) < 0) goto bad_insert;
+            if (parse_name_list(p, &inames, 0, &ninames) < 0) goto bad_insert;
             jb_s(&b, " (");
-            for (int i = 0; i < n; i++) { if (i) jb_s(&b, ", "); jb_qid(&b, names[i], -1); free(names[i]); }
+            for (int i = 0; i < ninames; i++) { if (i) jb_s(&b, ", "); jb_qid(&b, inames[i], -1); }
             jb_s(&b, ")");
-            free(names);
         }
         if (accept(p, "values")) {
             if (viain) goto bad_insert;           /* (Jet: INSERT INTO t IN 'file' ... VALUES is a syntax error) */
@@ -1650,16 +1690,20 @@ static int parse_statement(ps *p, jsql *q)
             for (int n = 0;; n++) {
                 int from = p->i;
                 ex e; memset(&e, 0, sizeof e);
-                if (parse_expr(p, 0, &e) < 0) { ex_free(&e); if (!p->err) fail_expr(p, from); jb_free(&b); return -1; }
+                if (parse_expr(p, 0, &e) < 0) { ex_free(&e); if (!p->err) fail_expr(p, from); jb_free(&b); for (int i = 0; i < ninames; i++) free(inames[i]); free(inames); return -1; }
                 if (n) jb_s(&b, ", ");
-                ex_value(&e, &b);
+                ex_value_col(&e, &b, ext, q->table_src ? q->table_src : q->table, ninames ? (n < ninames ? inames[n] : "") : 0, n);
                 ex_free(&e);
                 if (acceptop(p, ",")) continue;
                 if (acceptop(p, ")")) break;
                 goto bad_insert;
             }
             jb_s(&b, ")");
+            for (int i = 0; i < ninames; i++) free(inames[i]);
+            free(inames); inames = 0; ninames = 0;
         } else if (iskw(p, "select") || (isop(p, "(") && iskw2(p, "select"))) {
+            for (int i = 0; i < ninames; i++) free(inames[i]);
+            free(inames); inames = 0; ninames = 0;
             int paren = acceptop(p, "(");
             jb_s(&b, " ");
             jsql *save = p->q;
@@ -1698,7 +1742,7 @@ static int parse_statement(ps *p, jsql *q)
             ex e; memset(&e, 0, sizeof e);
             if (parse_expr(p, 0, &e) < 0) { free(col); ex_free(&e); if (!p->err) fail_expr(p, from); jb_free(&b); return -1; }
             if (n) jb_s(&b, ", ");
-            jb_qid(&b, col, -1); jb_s(&b, " = "); ex_value(&e, &b);
+            jb_qid(&b, col, -1); jb_s(&b, " = "); ex_value_col(&e, &b, q->table_ext, q->table_src ? q->table_src : q->table, col, -1);
             free(col); ex_free(&e);
             if (!acceptop(p, ",")) break;
         }

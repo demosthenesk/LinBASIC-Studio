@@ -303,11 +303,24 @@ int dao_ext_schema(ddb *d, const char *path, const char *connect, int *err, char
 int dao_ext_link(ddb *d, const char *connect, int *err, char *msg, int cap);   /* the database of a Connect */
 int dao_ext_table(ddb *d, int n, const char *table);   /* an ODBC source: the copy of its table made (1) or none (0) */
 const char *dao_ext_connect(ddb *d, int n);             /* an ODBC source: its full Connect, or 0 */
+int dao_ext_isam(ddb *d, int n);                        /* an installable ISAM (phase 28) */
+int dao_isam_nfile(ddb *d, const char *table);
+int dao_isam_alias(ddb *d, const char *name, char *real, int cap);          /* the records of an ISAM table's file (deleted too), or 0 */
+int dao_isam_rodata(ddb *d, const char *table);
+int dao_isam_roerr(ddb *d, const char *table, int kind, char *msg, int cap);   /* its error: 3073, 3086, 3207 */
+int dao_isam_xbase(ddb *d);
+int dao_isam_missing(ddb *d, const char *name, char *msg, int cap);
+int dao_isam_ext_missing(ddb *d, int n, const char *name, char *msg, int cap);         /* Jet 3.5 Visual FoxPro: a table not updatable */
+int dao_is_jet35(ddb *d);                               /* the database is of Jet 3.5 (DAO 3.51, a Data control) */
+int dao_isam_nullbool(ddb *d);                          /* Jet 3.5 xBase, FoxPro: a Yes/No may be Null */
+extern int isam_from_rs;                                /* isam.c: a Recordset's Update is being written */
+void dao_isam_order(ddb *d, dcoll *c);                  /* TableDefs in the order of a Jet 3.5 xBase ISAM */
 /* DAO over ODBC (daoodbc.inc) */
 vbobj dao_odbc_passthrough(ddb *d, const char *sql, int type, int options, vbobj qd, int *handled);
 void dao_odbc_table(ddb *d, const char *name);
 int dao_odbc_before_table(ddb *d, int ext, const char *name);
 int dao_odbc_before(ddb *d, jsql *j);
+void dao_isam_closed(ddb *d);
 void dao_odbc_sync(ddb *d);
 int dao_odbc_create_table(ddb *d, dtd *t);
 int dao_odbc_drop_table(ddb *d, const char *name);
@@ -317,6 +330,8 @@ int dao_odbc_add_field(ddb *d, const char *table, dfld *f);
 int dao_odbc_drop_field(ddb *d, const char *table, const char *field);
 long dao_odbc_select_into(ddb *d, jsql *j, vbvar *vals);
 int dao_odbc_into(ddb *d, jsql *j);
+int dao_isam_flush(ddb *d);
+int dao_isam_db(ddb *d);                /* the database is a folder / workbook of an installable ISAM */             /* phase 28: the changes of the copies of the ISAMs to their files (daoisam.inc) */
 int schema_counter_next(ddb *d, const char *table, sqlite3_int64 *next);   /* 1 if the table has a counter */
 void schema_counter_bump(ddb *d, const char *table);
 int schema_save_query(ddb *d, dqd *q, int replace);
@@ -342,7 +357,7 @@ void dao_field_settype(dfld *f, int type);
 
 /* dao.c, for ADO */
 vbobj dao_open_path(const char *path, int ro, const char *pwd);   /* pwd: the password of a Jet file, or 0 */
-vbobj dao_open_path_ado(const char *path, int ro, const char *pwd, int excl, int denywrite);
+vbobj dao_open_path_ado(const char *path, int ro, const char *pwd, int excl, int denywrite, const char *ext);
 vbobj dao_memory_db(void);
 int dao_execute_qd(ddb *d, const char *sql, vbobj qd, long *affected);
 void dao_db_close(vbobj o);

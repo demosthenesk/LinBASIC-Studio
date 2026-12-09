@@ -1,0 +1,208 @@
+DAO 3.6
+== dBASE III
+  ok OpenDatabase '<dir>\out36\d3' dBASE III; name '<dir>\out36\d3' connect 'dBASE III;' updatable True
+  ok CREATE TABLE People (ID LONG, Name TEXT(20), Amount CURRENCY, Rate DOUBLE, Born DATETIME, Ok BIT, Notes MEMO, Small SHORT, B BYTE, Sg SINGLE) (1)
+  ok INSERT INTO People VALUES (1, 'Alpha', 12.5, 0.25, #2024-01-15 10:30:00#, True, 'memo one', 7, 200, 1.5) (1)
+  ok INSERT INTO People VALUES (2, 'Beta', -3, 1000000.125, #1999-12-31#, False, Null, -2, 0, -0.5) (1)
+  ok INSERT INTO People VALUES (3, Null, Null, Null, Null, False, 'long memo', Null, Null, Null) (1)
+  ok INSERT INTO People (ID, Name) VALUES (4, 'Ελληνικά άλφα') (1)
+  tables: [PEOPLE]
+  fields of People: ID:7/8 NAME:10/20 AMOUNT:7/8 RATE:7/8 BORN:8/8 OK:1/1 NOTES:12/0 SMALL:7/8 B:7/8 SG:7/8
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM People -> ID:7/8 NAME:10/20 AMOUNT:7/8 RATE:7/8 BORN:8/8 OK:1/1 NOTES:12/0 SMALL:7/8 B:7/8 SG:7/8 updatable True
+    1|'Alpha'|12.5|.25|#2024-01-15 00:00:00#|True|'memo one'|7|200|1.5
+    2|'Beta'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long memo'|<null>|<null>|<null>
+    4|'Ελληνικά άλφα'|<null>|<null>|<null>|False|<null>|<null>|<null>|<null>
+  ok UPDATE People SET Name = 'Gamma' WHERE ID = 3 (1)
+  ok DELETE FROM People WHERE ID = 2 (1)
+  SELECT ID, Name FROM People -> ID:7/8 Name:10/20 updatable True
+    1|'Alpha'
+    3|'Gamma'
+    4|'Ελληνικά άλφα'
+  ok CREATE INDEX IxName ON People (Name) (1)
+  ok CREATE UNIQUE INDEX IxID ON People (ID) (1)
+  ! CREATE INDEX IxBoth ON People (Name, ID DESC): 3285 Invalid index definition.
+  fields of People: ID:7/8 NAME:10/20 AMOUNT:7/8 RATE:7/8 BORN:8/8 OK:1/1 NOTES:12/0 SMALL:7/8 B:7/8 SG:7/8
+  indexes: IXNAME(+NAME) IXID(+ID U)
+  updatable True, connect '', source ''
+  ok Edit first of SELECT ID, Name FROM People
+  ok set field
+  ok Update
+  ok Delete
+  ok AddNew
+  ok Update of AddNew
+  ok Index IxID
+  ok Seek 3
+  found 'Gamma'
+  RecordCount 5
+  ! ALTER TABLE People ADD COLUMN Extra TEXT(5): 3282 Operation not supported on a table that contains data.
+  ok CREATE TABLE [Long Name Table] (A LONG) (1)
+  ok CREATE TABLE T2 (A LONG CONSTRAINT PK PRIMARY KEY) (1)
+  ok DROP INDEX IxName ON People (1)
+  ok SELECT * INTO Copy1 FROM People (3)
+  SELECT * FROM People -> ID:7/8 NAME:10/20 AMOUNT:7/8 RATE:7/8 BORN:8/8 OK:1/1 NOTES:12/0 SMALL:7/8 B:7/8 SG:7/8 updatable True
+    3|'Gamma'|<null>|<null>|<null>|False|'long memo'|<null>|<null>|<null>
+    4|'Ελληνικά άλφα'|<null>|<null>|<null>|False|<null>|<null>|<null>|<null>
+    77|'Added'|12.5|.25|#2024-01-15 00:00:00#|True|'memo one'|7|200|1.5
+  tables: [COPY1] [LONG NAM] [PEOPLE] [T2]
+  files: T2.DBF=65 PEOPLE.DBT=1035 COPY1.DBF=816 COPY1.DBT=1034 People.INF=34 LONG NAM.DBF=65 T2.INF=42 PEOPLE.DBF=1124 IXID.NDX=1024 PK.NDX=1024
+  ok SELECT * INTO [dBASE III;DATABASE=<dir>\out36\d3].Exp FROM T (3)
+  SELECT * FROM [dBASE III;DATABASE=<dir>\out36\d3].Exp -> ID:7/8 NAME:10/30 AMOUNT:7/8 RATE:7/8 BORN:8/8 OK:1/1 NOTES:12/0 SMALL:7/8 B:7/8 SG:7/8 updatable True
+    1|'Alpha'|12.5|.25|#2024-01-15 00:00:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  -- link Ld3 -> dBASE III;DATABASE=<dir>\out36\d3 People
+  ok Append link Ld3
+  fields of Ld3: ID:7/8 NAME:10/20 AMOUNT:7/8 RATE:7/8 BORN:8/8 OK:1/1 NOTES:12/0 SMALL:7/8 B:7/8 SG:7/8
+  indexes: IXID(+ID U)
+  updatable False, connect 'dBASE III;DATABASE=<dir>\out36\d3', source 'People'
+  SELECT * FROM [Ld3] -> ID:7/8 NAME:10/20 AMOUNT:7/8 RATE:7/8 BORN:8/8 OK:1/1 NOTES:12/0 SMALL:7/8 B:7/8 SG:7/8 updatable True
+    3|'Gamma'|<null>|<null>|<null>|False|'long memo'|<null>|<null>|<null>
+    4|'Ελληνικά άλφα'|<null>|<null>|<null>|False|<null>|<null>|<null>|<null>
+    77|'Added'|12.5|.25|#2024-01-15 00:00:00#|True|'memo one'|7|200|1.5
+  ok INSERT INTO [Ld3] SELECT TOP 1 * FROM [Ld3] (1)
+  ok RefreshLink
+  files: T2.DBF=65 PEOPLE.DBT=1547 COPY1.DBF=816 EXP.DBT=1331 COPY1.DBT=1034 People.INF=34 LONG NAM.DBF=65 T2.INF=42 PEOPLE.DBF=1278 IXID.NDX=1024 EXP.DBF=846 PK.NDX=1024
+== dBASE IV
+  ok OpenDatabase '<dir>\out36\d4' dBASE IV; name '<dir>\out36\d4' connect 'dBASE IV;' updatable True
+  ok CREATE TABLE People (ID LONG, Name TEXT(20), Amount CURRENCY, Rate DOUBLE, Born DATETIME, Ok BIT, Notes MEMO, Small SHORT, B BYTE, Sg SINGLE) (1)
+  ok INSERT INTO People VALUES (1, 'Alpha', 12.5, 0.25, #2024-01-15 10:30:00#, True, 'memo one', 7, 200, 1.5) (1)
+  ok INSERT INTO People VALUES (2, 'Beta', -3, 1000000.125, #1999-12-31#, False, Null, -2, 0, -0.5) (1)
+  ok INSERT INTO People VALUES (3, Null, Null, Null, Null, False, 'long memo', Null, Null, Null) (1)
+  ok INSERT INTO People (ID, Name) VALUES (4, 'Ελληνικά άλφα') (1)
+  tables: [PEOPLE]
+  fields of People: ID:7/8 NAME:10/20 AMOUNT:7/8 RATE:7/8 BORN:8/8 OK:1/1 NOTES:12/0 SMALL:7/8 B:7/8 SG:7/8
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM People -> ID:7/8 NAME:10/20 AMOUNT:7/8 RATE:7/8 BORN:8/8 OK:1/1 NOTES:12/0 SMALL:7/8 B:7/8 SG:7/8 updatable True
+    1|'Alpha'|12.5|.25|#2024-01-15 00:00:00#|True|'memo one'|7|200|1.5
+    2|'Beta'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long memo'|<null>|<null>|<null>
+    4|'Ελληνικά άλφα'|<null>|<null>|<null>|False|<null>|<null>|<null>|<null>
+  ok UPDATE People SET Name = 'Gamma' WHERE ID = 3 (1)
+  ok DELETE FROM People WHERE ID = 2 (1)
+  SELECT ID, Name FROM People -> ID:7/8 Name:10/20 updatable True
+    1|'Alpha'
+    3|'Gamma'
+    4|'Ελληνικά άλφα'
+  ok CREATE INDEX IxName ON People (Name) (1)
+  ok CREATE UNIQUE INDEX IxID ON People (ID) (1)
+  ! CREATE INDEX IxBoth ON People (Name, ID DESC): 3285 Invalid index definition.
+  fields of People: ID:7/8 NAME:10/20 AMOUNT:7/8 RATE:7/8 BORN:8/8 OK:1/1 NOTES:12/0 SMALL:7/8 B:7/8 SG:7/8
+  indexes: IXNAME(+NAME) IXID(+ID U)
+  updatable True, connect '', source ''
+  ok Edit first of SELECT ID, Name FROM People
+  ok set field
+  ok Update
+  ok Delete
+  ok AddNew
+  ok Update of AddNew
+  ok Index IxID
+  ok Seek 3
+  found 'Gamma'
+  RecordCount 5
+  ! ALTER TABLE People ADD COLUMN Extra TEXT(5): 3282 Operation not supported on a table that contains data.
+  ok CREATE TABLE [Long Name Table] (A LONG) (1)
+  ok CREATE TABLE T2 (A LONG CONSTRAINT PK PRIMARY KEY) (1)
+  ok DROP INDEX IxName ON People (1)
+  ok SELECT * INTO Copy1 FROM People (3)
+  SELECT * FROM People -> ID:7/8 NAME:10/20 AMOUNT:7/8 RATE:7/8 BORN:8/8 OK:1/1 NOTES:12/0 SMALL:7/8 B:7/8 SG:7/8 updatable True
+    3|'Gamma'|<null>|<null>|<null>|False|'long memo'|<null>|<null>|<null>
+    4|'Ελληνικά άλφα'|<null>|<null>|<null>|False|<null>|<null>|<null>|<null>
+    77|'Added'|12.5|.25|#2024-01-15 00:00:00#|True|'memo one'|7|200|1.5
+  tables: [COPY1] [LONG NAM] [PEOPLE] [T2]
+  files: T2.DBF=65 PEOPLE.DBT=1041 COPY1.DBF=834 COPY1.DBT=1040 People.INF=32 T2.MDX=4096 LONG NAM.DBF=65 T2.INF=38 PEOPLE.MDX=6144 PEOPLE.DBF=1154
+  ok SELECT * INTO [dBASE IV;DATABASE=<dir>\out36\d4].Exp FROM T (3)
+  SELECT * FROM [dBASE IV;DATABASE=<dir>\out36\d4].Exp -> ID:7/8 NAME:10/30 AMOUNT:7/8 RATE:7/8 BORN:8/8 OK:1/1 NOTES:12/0 SMALL:7/8 B:7/8 SG:7/8 updatable True
+    1|'Alpha'|12.5|.25|#2024-01-15 00:00:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  -- link Ld4 -> dBASE IV;DATABASE=<dir>\out36\d4 People
+  ok Append link Ld4
+  fields of Ld4: ID:7/8 NAME:10/20 AMOUNT:7/8 RATE:7/8 BORN:8/8 OK:1/1 NOTES:12/0 SMALL:7/8 B:7/8 SG:7/8
+  indexes: IXID(+ID U)
+  updatable False, connect 'dBASE IV;DATABASE=<dir>\out36\d4', source 'People'
+  SELECT * FROM [Ld4] -> ID:7/8 NAME:10/20 AMOUNT:7/8 RATE:7/8 BORN:8/8 OK:1/1 NOTES:12/0 SMALL:7/8 B:7/8 SG:7/8 updatable True
+    3|'Gamma'|<null>|<null>|<null>|False|'long memo'|<null>|<null>|<null>
+    4|'Ελληνικά άλφα'|<null>|<null>|<null>|False|<null>|<null>|<null>|<null>
+    77|'Added'|12.5|.25|#2024-01-15 00:00:00#|True|'memo one'|7|200|1.5
+  ok INSERT INTO [Ld4] SELECT TOP 1 * FROM [Ld4] (1)
+  ok RefreshLink
+  files: T2.DBF=65 PEOPLE.DBT=1553 COPY1.DBF=834 EXP.DBT=1337 COPY1.DBT=1040 People.INF=32 T2.MDX=4096 LONG NAM.DBF=65 T2.INF=38 PEOPLE.MDX=6144 PEOPLE.DBF=1314 EXP.DBF=864
+== dBASE 5.0
+  ok OpenDatabase '<dir>\out36\d5' dBASE 5.0; name '<dir>\out36\d5' connect 'dBASE 5.0;' updatable True
+  ok CREATE TABLE People (ID LONG, Name TEXT(20), Amount CURRENCY, Rate DOUBLE, Born DATETIME, Ok BIT, Notes MEMO, Small SHORT, B BYTE, Sg SINGLE) (1)
+  ok INSERT INTO People VALUES (1, 'Alpha', 12.5, 0.25, #2024-01-15 10:30:00#, True, 'memo one', 7, 200, 1.5) (1)
+  ok INSERT INTO People VALUES (2, 'Beta', -3, 1000000.125, #1999-12-31#, False, Null, -2, 0, -0.5) (1)
+  ok INSERT INTO People VALUES (3, Null, Null, Null, Null, False, 'long memo', Null, Null, Null) (1)
+  ok INSERT INTO People (ID, Name) VALUES (4, 'Ελληνικά άλφα') (1)
+  tables: [PEOPLE]
+  fields of People: ID:7/8 NAME:10/20 AMOUNT:7/8 RATE:7/8 BORN:8/8 OK:1/1 NOTES:12/0 SMALL:7/8 B:7/8 SG:7/8
+  indexes:
+  updatable True, connect '', source ''
+  SELECT * FROM People -> ID:7/8 NAME:10/20 AMOUNT:7/8 RATE:7/8 BORN:8/8 OK:1/1 NOTES:12/0 SMALL:7/8 B:7/8 SG:7/8 updatable True
+    1|'Alpha'|12.5|.25|#2024-01-15 00:00:00#|True|'memo one'|7|200|1.5
+    2|'Beta'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long memo'|<null>|<null>|<null>
+    4|'Ελληνικά άλφα'|<null>|<null>|<null>|False|<null>|<null>|<null>|<null>
+  ok UPDATE People SET Name = 'Gamma' WHERE ID = 3 (1)
+  ok DELETE FROM People WHERE ID = 2 (1)
+  SELECT ID, Name FROM People -> ID:7/8 Name:10/20 updatable True
+    1|'Alpha'
+    3|'Gamma'
+    4|'Ελληνικά άλφα'
+  ok CREATE INDEX IxName ON People (Name) (1)
+  ok CREATE UNIQUE INDEX IxID ON People (ID) (1)
+  ! CREATE INDEX IxBoth ON People (Name, ID DESC): 3285 Invalid index definition.
+  fields of People: ID:7/8 NAME:10/20 AMOUNT:7/8 RATE:7/8 BORN:8/8 OK:1/1 NOTES:12/0 SMALL:7/8 B:7/8 SG:7/8
+  indexes: IXNAME(+NAME) IXID(+ID U)
+  updatable True, connect '', source ''
+  ok Edit first of SELECT ID, Name FROM People
+  ok set field
+  ok Update
+  ok Delete
+  ok AddNew
+  ok Update of AddNew
+  ok Index IxID
+  ok Seek 3
+  found 'Gamma'
+  RecordCount 5
+  ! ALTER TABLE People ADD COLUMN Extra TEXT(5): 3282 Operation not supported on a table that contains data.
+  ok CREATE TABLE [Long Name Table] (A LONG) (1)
+  ok CREATE TABLE T2 (A LONG CONSTRAINT PK PRIMARY KEY) (1)
+  ok DROP INDEX IxName ON People (1)
+  ok SELECT * INTO Copy1 FROM People (3)
+  SELECT * FROM People -> ID:7/8 NAME:10/20 AMOUNT:7/8 RATE:7/8 BORN:8/8 OK:1/1 NOTES:12/0 SMALL:7/8 B:7/8 SG:7/8 updatable True
+    3|'Gamma'|<null>|<null>|<null>|False|'long memo'|<null>|<null>|<null>
+    4|'Ελληνικά άλφα'|<null>|<null>|<null>|False|<null>|<null>|<null>|<null>
+    77|'Added'|12.5|.25|#2024-01-15 00:00:00#|True|'memo one'|7|200|1.5
+  tables: [COPY1] [LONG NAM] [PEOPLE] [T2]
+  files: T2.DBF=65 PEOPLE.DBT=1041 COPY1.DBF=834 COPY1.DBT=1040 People.INF=32 T2.MDX=4096 LONG NAM.DBF=65 T2.INF=38 PEOPLE.MDX=6144 PEOPLE.DBF=1154
+  ok SELECT * INTO [dBASE 5.0;DATABASE=<dir>\out36\d5].Exp FROM T (3)
+  SELECT * FROM [dBASE 5.0;DATABASE=<dir>\out36\d5].Exp -> ID:7/8 NAME:10/30 AMOUNT:7/8 RATE:7/8 BORN:8/8 OK:1/1 NOTES:12/0 SMALL:7/8 B:7/8 SG:7/8 updatable True
+    1|'Alpha'|12.5|.25|#2024-01-15 00:00:00#|True|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  -- link Ld5 -> dBASE 5.0;DATABASE=<dir>\out36\d5 People
+  ok Append link Ld5
+  fields of Ld5: ID:7/8 NAME:10/20 AMOUNT:7/8 RATE:7/8 BORN:8/8 OK:1/1 NOTES:12/0 SMALL:7/8 B:7/8 SG:7/8
+  indexes: IXID(+ID U)
+  updatable False, connect 'dBASE 5.0;DATABASE=<dir>\out36\d5', source 'People'
+  SELECT * FROM [Ld5] -> ID:7/8 NAME:10/20 AMOUNT:7/8 RATE:7/8 BORN:8/8 OK:1/1 NOTES:12/0 SMALL:7/8 B:7/8 SG:7/8 updatable True
+    3|'Gamma'|<null>|<null>|<null>|False|'long memo'|<null>|<null>|<null>
+    4|'Ελληνικά άλφα'|<null>|<null>|<null>|False|<null>|<null>|<null>|<null>
+    77|'Added'|12.5|.25|#2024-01-15 00:00:00#|True|'memo one'|7|200|1.5
+  ok INSERT INTO [Ld5] SELECT TOP 1 * FROM [Ld5] (1)
+  ok RefreshLink
+  files: T2.DBF=65 PEOPLE.DBT=1553 COPY1.DBF=834 EXP.DBT=1337 COPY1.DBT=1040 People.INF=32 T2.MDX=4096 LONG NAM.DBF=65 T2.INF=38 PEOPLE.MDX=6144 PEOPLE.DBF=1314 EXP.DBF=864
+== FoxPro 2.0
+  ! OpenDatabase '<dir>\out36\f20' FoxPro 2.0;: 3170 Could not find installable ISAM.
+== FoxPro 2.5
+  ! OpenDatabase '<dir>\out36\f25' FoxPro 2.5;: 3170 Could not find installable ISAM.
+== FoxPro 2.6
+  ! OpenDatabase '<dir>\out36\f26' FoxPro 2.6;: 3170 Could not find installable ISAM.
+== FoxPro 3.0
+  ! OpenDatabase '<dir>\out36\f30' FoxPro 3.0;: 3170 Could not find installable ISAM.
+== end

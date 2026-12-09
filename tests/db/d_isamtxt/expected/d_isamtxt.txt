@@ -1,0 +1,160 @@
+DAO 3.6
+  ok OpenDatabase
+  tables: [g#csv] [long#txt] [nohdr#csv] [semi#txt] [sp ace#txt]
+  fields of g#csv: Int:4/4/1 Big:7/8/1 Dbl:7/8/1 Grp:10/255/2 Dt1:8/8/1 Dt2:8/8/1 Dt3:8/8/1 Bool:10/255/2 Mix:4/4/1 Quot:10/255/2 Empty:10/255/2 Neg:4/4/1 Tm:8/8/1 | attrs 0 updatable True
+  SELECT * FROM [g#csv] -> Int:4/4 Big:7/8 Dbl:7/8 Grp:10/255 Dt1:8/8 Dt2:8/8 Dt3:8/8 Bool:10/255 Mix:4/4 Quot:10/255 Empty:10/255 Neg:4/4 Tm:8/8
+    1|3000000000|15|'1,5'|#2024-01-15 00:00:00#|#2024-01-15 00:00:00#|#2024-01-15 00:00:00#|'True'|10|'12'|<null>|-7|#1899-12-30 10:30:00#
+    2|4000000000|2|'2,25'|#1999-12-31 00:00:00#|#1999-12-31 00:00:00#|#1999-12-31 00:00:00#|'False'|'13'|<null>|-8|#1899-12-30 23:59:59#
+  ! MoveNext: 3349 Numeric field overflow.
+  fields of semi#txt: ID:4/4/1 Name:10/255/2 Amount:7/8/1 Day:8/8/1 | attrs 0 updatable True
+  SELECT * FROM [semi#txt] -> ID:4/4 Name:10/255 Amount:7/8 Day:8/8
+    1|'¢ëöá'|12.5|#2024-01-15 00:00:00#
+    2|'ÂÞôá; ìå ;'|-3.75|#1999-12-31 10:30:00#
+    3|<null>|1234.5|<null>
+  fields of nohdr#csv: | attrs 0 updatable True
+  ! open SELECT * FROM [nohdr#csv] WHERE F1 IS NULL OR F1 > 24: 3441 Text file specification field separator matches decimal separator or text delimiter.
+  fields of long#txt: Memo:12/600/2 | attrs 0 updatable True
+  SELECT Len(Memo) AS L FROM [long#txt] -> L:4/4
+    300
+    5
+  SELECT * FROM [sp ace#txt] -> A:4/4 B:4/4
+    1|2
+  ! open SELECT * FROM [other#dat]: 3027 Cannot update.  Database or object is read-only.
+  ! open SELECT * FROM [other.dat]: 3027 Cannot update.  Database or object is read-only.
+  SELECT COUNT(*) AS N, SUM(Int) AS S, MAX(Dt1) AS M FROM [g#csv] -> N:4/4 S:7/8 M:8/8
+    3|6|#2024-01-15 00:00:00#
+  ok CREATE TABLE [n1#txt] (ID LONG, Name TEXT(20), Amount CURRENCY, Born DATETIME, Ok BIT, Rate DOUBLE, Sm SHORT, By BYTE, Sg SINGLE, Mm MEMO)
+  ok INSERT INTO [n1#txt] VALUES (1, '¢ëöá', 2.5, #2024-01-15 10:30:00#, True, 0.125, 7, 200, 1.5, 'memo') (1)
+  ok INSERT INTO [n1#txt] VALUES (2, 'Two "q";x', -1, #1999-12-31#, False, Null, Null, Null, Null, Null) (1)
+  ok INSERT INTO [n1#txt] (ID) VALUES (3) (1)
+  -- file n1.txt (199 bytes)
+  | "ID";"Name";"Amount";"Born";"Ok";"Rate";"Sm";"By";"Sg";"Mm"
+  | "1";"¢ëöá";"2,5";"15/1/2024 10:30:00 ðì";"-1";"0,125";"7";"200";"1,5";"memo"
+  | "2";"Two ""q"";x";"-1";"31/12/1999";"0";;;;;
+  | "3";;;;;;;;;
+  ! TableDefs(n1#txt): 3265 Item not found in this collection.
+  SELECT * FROM [n1#txt] -> ID:10/255 Name:10/255 Amount:10/255 Born:10/255 Ok:10/255 Rate:10/255 Sm:10/255 By:10/255 Sg:10/255 Mm:10/255
+    '1'|'¢ëöá'|'2,5'|'15/1/2024 10:30:00 ðì'|'-1'|'0,125'|'7'|'200'|'1,5'|'memo'
+    '2'|'Two "q";x'|'-1'|'31/12/1999'|'0'|<null>|<null>|<null>|<null>|<null>
+    '3'|<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>|<null>
+  ok CREATE TABLE [n2#csv] (ID LONG, Name TEXT(20), Amount CURRENCY, Born DATETIME, Ok BIT, Rate DOUBLE)
+  ok INSERT INTO [n2#csv] VALUES (1, 'One, two', 2.5, #2024-01-15#, True, 1234567.125) (1)
+  -- file n2.csv (94 bytes)
+  | "ID","Name","Amount","Born","Ok","Rate"
+  | "1","One, two","2,5","15/1/2024","-1","1234567,125"
+  SELECT * FROM [n2#csv] -> ID:10/255 Name:10/255 Amount:10/255 Born:10/255 Ok:10/255 Rate:10/255
+    '1'|'One, two'|'2,5'|'15/1/2024'|'-1'|'1234567,125'
+  ! CREATE TABLE [n3#txt] (ID LONG, Name TEXT(10), Amount CURRENCY, Born DATETIME, Ok BIT): 3443 The fixed width specification '<dir>\t2\schema.ini' contains no column widths.
+  ! INSERT INTO [n3#txt] VALUES (1, 'Short', 2.5, #2024-01-15#, True): 3011 The Microsoft Jet database engine could not find the object 'n3.txt'.  Make sure the object exists and that you spell its name and the path name correctly.
+  ! INSERT INTO [n3#txt] VALUES (22, 'Longer than ten', -100, Null, False): 3011 The Microsoft Jet database engine could not find the object 'n3.txt'.  Make sure the object exists and that you spell its name and the path name correctly.
+  -- file n3.txt (0 bytes)
+  ! open SELECT * FROM [n3#txt]: 3443 The fixed width specification '<dir>\t2\schema.ini' contains no column widths.
+  ok CREATE TABLE [n4#txt] (A TEXT(5), B LONG)
+  ! INSERT INTO [n4#txt] VALUES ('x y', 5): 3346 Number of query values and destination fields are not the same.
+  -- file n4.txt (0 bytes)
+  ! CREATE TABLE [n5#txt] (A TEXT(5)): 3441 Text file specification field separator matches decimal separator or text delimiter.
+  ! CREATE TABLE [n1#txt] (A TEXT(5)): 3010 Table 'n1#txt' already exists.
+  ! CREATE TABLE n6 (A TEXT(5)): 3370 Cannot modify the design of table 'n6'.  It is in a read-only database.
+  ! CREATE TABLE [n7.xyz] (A TEXT(5)): 3370 Cannot modify the design of table 'n7#xyz'.  It is in a read-only database.
+  -- file schema.ini (563 bytes)
+  | [semi.txt]
+  | Format=Delimited(;)
+  | ColNameHeader=True
+  | CharacterSet=ANSI
+  | [nohdr.csv]
+  | ColNameHeader=False
+  | Format=CSVDelimited
+  | [n1.txt]
+  | Format=Delimited(;)
+  | ColNameHeader=True
+  | CharacterSet=ANSI
+  | [n2.csv]
+  | Format=CSVDelimited
+  | ColNameHeader=True
+  | DecimalSymbol=.
+  | CharacterSet=ANSI
+  | [n3.txt]
+  | Format=FixedLength
+  | ColNameHeader=False
+  | CharacterSet=ANSI
+  | [n4.txt]
+  | Format=TabDelimited
+  | ColNameHeader=False
+  | CharacterSet=ANSI
+  | [e1.txt]
+  | Format=Delimited(;)
+  | ColNameHeader=True
+  | CharacterSet=ANSI
+  | [e2.csv]
+  | Format=CSVDelimited
+  | DecimalSymbol=.
+  | ColNameHeader=True
+  ok INSERT INTO [semi#txt] (ID, Name, Amount, Day) VALUES (4, 'ÄÝëôá', 7.5, #2020-02-29#) (1)
+  -- file semi.txt (132 bytes)
+  | ID;Name;Amount;Day
+  | 1;¢ëöá;12,5;15/1/2024
+  | 2;"ÂÞôá; ìå ;";-3,75;31/12/1999 10:30:00
+  | 3;;1.234,5;
+  | 4;"ÄÝëôá";7,50;29/2/2020 0:00:00
+  ok table-type semi#txt
+  ok AddNew 5
+  snapshot count 5
+  SELECT * FROM [semi#txt] -> ID:4/4 Name:10/255 Amount:7/8 Day:8/8
+    1|'¢ëöá'|12.5|#2024-01-15 00:00:00#
+    2|'ÂÞôá; ìå ;'|-3.75|#1999-12-31 10:30:00#
+    3|<null>|1234.5|<null>
+    4|'ÄÝëôá'|7.5|#2020-02-29 00:00:00#
+    5|'¸øéëïí'|<null>|<null>
+  ok DROP TABLE [n4#txt]
+  n4 exists: False
+  tables: [g#csv] [long#txt] [n1#txt] [n2#csv] [n3#txt] [nohdr#csv] [semi#txt] [sp ace#txt]
+  ok SELECT * INTO [Text;DATABASE=<dir>\t2].[e1#txt] FROM T (2)
+  -- file e1.txt (207 bytes)
+  | "ID";"Name";"Amount";"Rate";"Born";"Ok";"Notes";"Small";"B";"Sg"
+  | 1;"Alpha";12,50 €;0,25;15/1/2024 10:30:00;1;"memo one";7;200;1,50
+  | 2;"Beta, ""quoted""";-3,00 €;1000000,12;31/12/1999 0:00:00;0;;-2;0;-0,50
+  ok SELECT * INTO [Text;DATABASE=<dir>\t2].[e2#csv] FROM T (2)
+  -- file e2.csv (207 bytes)
+  | "ID","Name","Amount","Rate","Born","Ok","Notes","Small","B","Sg"
+  | 1,"Alpha",12.50 €,0.25,15/1/2024 10:30:00,1,"memo one",7,200,1.50
+  | 2,"Beta, ""quoted""",-3.00 €,1000000.12,31/12/1999 0:00:00,0,,-2,0,-0.50
+  ! SELECT * INTO [Text;DATABASE=<dir>\t2].[e3#txt] FROM T: 3441 Text file specification field separator matches decimal separator or text delimiter.
+  -- file e3.txt (0 bytes)
+  -- file schema.ini (492 bytes)
+  | [semi.txt]
+  | Format=Delimited(;)
+  | ColNameHeader=True
+  | CharacterSet=ANSI
+  | [nohdr.csv]
+  | ColNameHeader=False
+  | Format=CSVDelimited
+  | [n1.txt]
+  | Format=Delimited(;)
+  | ColNameHeader=True
+  | CharacterSet=ANSI
+  | [n2.csv]
+  | Format=CSVDelimited
+  | ColNameHeader=True
+  | DecimalSymbol=.
+  | CharacterSet=ANSI
+  | [n3.txt]
+  | Format=FixedLength
+  | ColNameHeader=False
+  | CharacterSet=ANSI
+  | [e1.txt]
+  | Format=Delimited(;)
+  | ColNameHeader=True
+  | CharacterSet=ANSI
+  | [e2.csv]
+  | Format=CSVDelimited
+  | DecimalSymbol=.
+  | ColNameHeader=True
+  SELECT * FROM [Text;DATABASE=<dir>\t2].[e1#txt] -> ID:4/4 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:4/4 Notes:10/255 Small:4/4 B:4/4 Sg:7/8
+    1|'Alpha'|12.5|.25|#2024-01-15 10:30:00#|1|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.12|#1999-12-31 00:00:00#|0|<null>|-2|0|-.5
+  ok INSERT INTO [Text;DATABASE=<dir>\t2].[e1#txt] SELECT * FROM T WHERE ID = 1 (1)
+  SELECT ID, Name FROM [e1#txt] IN '<dir>\t2' 'Text;' -> ID:4/4 Name:10/255
+    1|'Alpha'
+    2|'Beta, "quoted"'
+    1|'Alpha'
+== end

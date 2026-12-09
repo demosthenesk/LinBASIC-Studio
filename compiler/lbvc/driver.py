@@ -374,6 +374,9 @@ def project_typelibs(pr):
                 ext.append(doc)
             continue
         lib = TYPELIB_GUIDS.get(r.guid.lower())
+        if lib == 'dao' and r.guid.lower() == '{00025e01-0000-0000-c000-000000000046}' and \
+                (r.version.split('.')[0] or '5').isdigit() and int(r.version.split('.')[0] or '5') < 5:
+            out.add('dao35')                    # DAO 3.51 / 3.5 (4.0): Jet 3.5 (DBEngine.Version, FoxPro ...), phase 28
         if lib == 'msxml' and os.environ.get('LBVC_MSXML') == 'com':
             lib = None                          # (LBVC_MSXML=com: MSXML by COM, as before Phase 20.8: tests/com)
         if lib:
@@ -841,16 +844,20 @@ def static_objects(csrc, target, td, tcc=False, tlib=None):
     """the object files of Declare ... Lib "x.obj" (the lbvc:link lines of the C), as the linker of the target takes
     them: Linux an ELF object or archive (x.o, x.a); Windows a COFF object or library (x.obj, x.lib: Pelles C, POASM,
     MASM, MSVC, mingw-w64, NASM), which tcc gets made into ELF (coff.py). The other kind of the same name is used
-    when it is there (x.obj for Windows, x.o for Linux), so one project can carry both."""
-    from .coff import coff_to_elf, lib_members, is_coff, CoffError, I386, AMD64
+    when it is there (x.obj for Windows, x.o for Linux), so one project can carry both. A .lib may be (or hold) the
+    import library of a DLL (issue #12): mingw-w64's ld reads it as it is; for tcc its procedures become .def files
+    and, where tcc cannot match the names, an archive of stubs (coff.tcc_imports)."""
+    from .coff import coff_to_elf, read_lib, tcc_imports, is_coff, CoffError, I386, AMD64
     paths = []
+    imports = []
     for t in [csrc] + [u for _, u in getattr(csrc, 'units', ())]:
         for m in re.finditer(r'/\* lbvc:link (.*?) \*/', t):
             if m.group(1) not in paths:
                 paths.append(m.group(1))
     win = target in TARGETS
     out = []
-    for p in paths:
+    archives = []                             # the libraries after all the objects: ld searches a library for what
+    for p in paths:                           # the files before it call
         base, ext = os.path.splitext(p)
         alt = base + STATIC_SWAP.get(ext.lower(), ext)
         want_win = ext.lower() in ('.obj', '.lib')
@@ -867,17 +874,17 @@ def static_objects(csrc, target, td, tcc=False, tlib=None):
             if data[:4] == b'\x7fELF' or data.startswith(b'!<arch>\n') and not f.lower().endswith('.lib'):
                 if data[:4] == b'\x7fELF' and data[4] != 2:
                     raise SystemExit(f"lbvc: {f}: a 32-bit object; a Linux program of LinBASIC Studio is 64-bit")
-                out.append(f)
+                (archives if data.startswith(b'!<arch>\n') else out).append(f)
                 continue
             raise SystemExit(f"lbvc: {f}: an object file of Windows; for a Linux program put an ELF object "
                              f"({os.path.splitext(name)[0]}.o or .a) next to it")
         machine = I386 if target == 'win32' else AMD64
-        members = []
+        members, imps = [], []
         if is_coff(data):
             members = [(name, data)]
         elif data.startswith(b'!<arch>\n'):
             try:
-                members = lib_members(data, f)
+                members, imps = read_lib(data, f)
             except CoffError as e:
                 raise SystemExit(f"lbvc: {e}")
         elif data[:4] == b'\x7fELF' and tcc:
@@ -889,9 +896,14 @@ def static_objects(csrc, target, td, tcc=False, tlib=None):
             mm = int.from_bytes(m[:2], 'little')
             if mm != machine:
                 raise SystemExit(f"lbvc: {f}: an object of {'x64' if mm == AMD64 else 'x86'}, the program is {target}")
-        if not tcc:
-            out.append(f)                     # mingw-w64's ld reads them as they are
+        for i in imps:
+            if i['machine'] != machine:
+                raise SystemExit(f"lbvc: {f}: an import library of {'x64' if i['machine'] == AMD64 else 'x86'}, "
+                                 f"the program is {target}")
+        if not tcc:                           # mingw-w64's ld reads them as they are
+            (archives if data.startswith(b'!<arch>\n') else out).append(f)
             continue
+        imports += imps
         for k, (mname, m) in enumerate(members):
             try:
                 elf = coff_to_elf(m, f if len(members) == 1 else f"{f}({mname})")
@@ -900,6 +912,19 @@ def static_objects(csrc, target, td, tcc=False, tlib=None):
             o = os.path.join(td, f"lbx{len(out)}_{k}.o")
             with open(o, 'wb') as fh:
                 fh.write(elf)
+            out.append(o)
+    out += archives
+    if imports:                               # tcc: the procedures of the import libraries (after the objects)
+        defs, stubs = tcc_imports(imports, target == 'win64')
+        for k, text in enumerate(defs.values()):
+            o = os.path.join(td, f"lbimp{k}.def")
+            with open(o, 'w', encoding='latin-1') as fh:
+                fh.write(text)
+            out.append(o)
+        if stubs:
+            o = os.path.join(td, 'lbimp.a')
+            with open(o, 'wb') as fh:
+                fh.write(stubs)
             out.append(o)
     if win and out:
         # the DLLs of Windows an object file may call besides kernel32 and msvcrt: tcc has their .def files in its
