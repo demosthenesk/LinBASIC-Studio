@@ -6,12 +6,15 @@
  * GPL-3.0-or-later WITH the LinBASIC Studio Runtime Library Exception (RUNTIME-EXCEPTION). */
 #include "daoint.h"
 #include "jetfile.h"                           /* (strndup on Windows) */
+#include "jetlock.h"                           /* (phase 27: other programs on the same file) */
 #include <ctype.h>
 
 #define RS(o) ((drs *)vb_oid(o))
 static const char *SRC = "DAO.Recordset";
 
 static char *sdup(const char *s) { return s ? strdup(s) : 0; }
+/* phase 27: the session of the database of a recordset's base table (the database itself, a linked table's) */
+static djl *J(drs *r) { return r->db ? dao_jl_of(DB(r->db), r->bext) : 0; }
 
 /* ---------------------------------------------------------------- rows */
 static int alive(drs *r, int i) { return i >= 0 && i < r->d->n && !r->d->r[i].del; }
@@ -99,6 +102,9 @@ static void edit_clear(drs *r)
     if (r->ebuf) { for (int i = 0; i < r->ncols; i++) vb_vfree(&r->ebuf[i]); free(r->ebuf); free(r->edirty); }
     r->ebuf = 0; r->edirty = 0;
     r->editmode = 0;
+    if (r->eorig) { for (int i = 0; i < r->ncols; i++) vb_vfree(&r->eorig[i]); free(r->eorig); r->eorig = 0; }
+    if (r->locked && r->db && r->base) dao_unlock_page(J(r), r->base, r->lpage);   /* (an Edit's page) */
+    r->locked = 0;
 }
 
 static void mirror_drop(drs *r)
@@ -108,9 +114,32 @@ static void mirror_drop(drs *r)
     r->mirror_ok = 0;
 }
 
+/* phase 27: the tables the recordset had open freed for the other programs */
+static void rs_untables(drs *r)
+{
+    ddb *d = r->db ? DB(r->db) : 0;
+    for (int i = 0; i < r->nlt; i++) {
+        djl *j = d ? dao_jl_of(d, r->ltx ? r->ltx[i] : 0) : 0;
+        if (j) { jl_untable(j->s, r->lt[i], 0); if (i == 0 && r->ldeny) jl_untable(j->s, r->lt[i], r->ldeny); }
+        free(r->lt[i]);
+    }
+    free(r->lt); free(r->ltx); r->lt = 0; r->ltx = 0; r->nlt = 0; r->ldeny = 0;
+}
+
+static void xtab_drop(ddb *d, const char *tname);
 void rs_clear(vbobj o)
 {
     drs *r = (drs *)o;
+    if (r->db && !r->closed) {                  /* the program let it go: out of Recordsets (it is not counted there) */
+        dcoll *c = DB(r->db)->rss;
+        for (int i = 0; c && i < c->n; i++)
+            if (vb_oid(c->items[i]) == (vbobj)r) { memmove(c->items + i, c->items + i + 1, sizeof(vbobj) * (size_t)(c->n - i - 1)); c->n--; break; }
+        r->closed = 1;
+    }
+    edit_clear(r);
+    rs_untables(r);
+    if (r->xtab && r->db && DB(r->db)->db) xtab_drop(DB(r->db), r->xtab);
+    free(r->xjet); free(r->xtab); free(r->xbase); r->xjet = r->xtab = r->xbase = 0;
     edit_clear(r);
     mirror_drop(r);
     data_release(r->d, r->ncols);
@@ -130,10 +159,12 @@ void rs_close(drs *r)
     if (r->closed) return;
     if (r->db) {
         ddb *d = DB(r->db);
-        if (d->rss) for (int i = 0; i < d->rss->n; i++) if (vb_oid(d->rss->items[i]) == (vbobj)r) { coll_remove(d->rss, i); break; }
+        if (d->rss) for (int i = 0; i < d->rss->n; i++)
+            if (vb_oid(d->rss->items[i]) == (vbobj)r) { vb_oaddref((vbobj)r); coll_remove(d->rss, i); break; }   /* (not counted) */
     }
     r->closed = 1;
     edit_clear(r);
+    rs_untables(r);
     mirror_drop(r);
 }
 
@@ -200,11 +231,14 @@ static void infer_type(drs *r, int c)
 static int load_rows(drs *r, sqlite3_stmt *st, int ridcol)
 {
     int nc = sqlite3_column_count(st);
+    unsigned ep = jl_epoch();
+    long long now = jl_now_ms();
     for (;;) {
         int rc = sqlite3_step(st);
         if (rc == SQLITE_DONE) break;
         if (rc != SQLITE_ROW) return rc;
         rrow *w = data_add(r->d);
+        w->ep = ep; w->t = now;
         w->v = calloc((size_t)(r->ncols ? r->ncols : 1), sizeof(vbvar));
         vb_i32 m = vb_mark();
         for (int i = 0, k = 0; i < nc; i++) {
@@ -334,6 +368,13 @@ static void make_cols(drs *r, ddb *d, sqlite3_stmt *st, int ridcol)
         if (tn && on) {
             const char *dn = sqlite3_column_database_name(st, i);
             int ext = dn && !strncmp(dn, "lbext", 5) ? atoi(dn + 5) : 0;
+            char tnb[300], dnb[32];
+            if (!strncmp(tn, "lbiso", 5) && isdigit((unsigned char)tn[5]) && strchr(tn, '_')) {
+                /* (the temp table of the old rows of a table of an attached database: dao_iso_begin) */
+                ext = atoi(tn + 5);
+                snprintf(tnb, sizeof tnb, "%s", strchr(tn, '_') + 1); tn = tnb;
+                snprintf(dnb, sizeof dnb, "lbext%d", ext); dn = dnb;
+            }
             c->stable = sdup(tn); c->sfield = sdup(on);
             schema_qualify(ext ? dn : 0);
             if (schema_field_info(d, tn, on, c)) {
@@ -380,8 +421,13 @@ static void make_fields(drs *r)
 static int fill(drs *r, ddb *d, const char *sql, int nbinds, vbvar *binds)
 {
     sqlite3_stmt *st = 0;
-    int rc = sqlite3_prepare_v2(d->db, sql, -1, &st, 0);
-    if (rc != SQLITE_OK) return rc;
+    char *alt = 0;                              /* (the rows other sessions' transactions changed: as they were) */
+    long long t0 = jl_now_ms();
+    int iso = dao_iso_begin(d, sql, 0, 0, 0, &alt);
+    jl_trace("iso", t0);
+    int rc = sqlite3_prepare_v2(d->db, alt ? alt : sql, -1, &st, 0);
+    free(alt);
+    if (rc != SQLITE_OK) { if (iso) dao_iso_end(d); return rc; }
     for (int i = 0; i < nbinds; i++) jet_bind(st, i + 1, binds[i], 0);
     int ridcol = -1;
     for (int i = 0; i < sqlite3_column_count(st); i++) if (!strcmp(sqlite3_column_name(st, i), "_lbrid")) ridcol = i;
@@ -389,6 +435,7 @@ static int fill(drs *r, ddb *d, const char *sql, int nbinds, vbvar *binds)
     rc = load_rows(r, st, ridcol);
     if (rc != SQLITE_OK) { sqlite3_reset(st); }
     sqlite3_finalize(st);
+    if (iso) dao_iso_end(d);
     if (rc != SQLITE_OK) return rc;
     for (int i = 0; i < r->ncols; i++) if (!r->cols[i].type) infer_type(r, i);
     return SQLITE_OK;
@@ -397,6 +444,57 @@ static int fill(drs *r, ddb *d, const char *sql, int nbinds, vbvar *binds)
 static int rs_error_from_sqlite(ddb *d, int rc)
 {
     return dao_raise_sqlite(d, rc, "DAO.Database");
+}
+
+static int pend_opts;                   /* the options of the recordset being opened (dbDenyWrite ...) */
+/* phase 27: the tables of a recordset in use; another program's dbDenyRead (3261), dbDenyWrite (a table-type
+ * recordset 3262), this one's dbDenyWrite / dbDenyRead (3262 when another has the table open); 0 or -1 raised */
+static int rs_tables(drs *r, ddb *d, const char *sql, int type)
+{
+    char **t = 0; int *tx = 0, n = 0;
+    if (r->base) {
+        if (!dao_jl_of(d, r->bext)) return 0;
+        t = malloc(sizeof(char *)); tx = malloc(sizeof(int));
+        t[0] = strdup(r->base); tx[0] = r->bext; n = 1;
+    } else if (sql) {                           /* the tables the SQL names ("T", "lbext2"."T" in the SQL of SQLite) */
+        for (int k = 0; k <= d->next && k <= DAO_MAXEXT; k++) {
+            djl *j = dao_jl_of(d, k);
+            if (!j) continue;
+            char q[200];
+            snprintf(q, sizeof q, "SELECT name FROM \"%s\".MSysLB_Tables", j->sch);
+            sqlite3_stmt *st = 0;
+            if (sqlite3_prepare_v2(d->db, q, -1, &st, 0) != SQLITE_OK) continue;
+            while (sqlite3_step(st) == SQLITE_ROW) {
+                const char *nm = (const char *)sqlite3_column_text(st, 0);
+                if (!nm) continue;
+                char qn[300];
+                if (k) snprintf(qn, sizeof qn, "\"%s\".\"%s\"", j->sch, nm); else snprintf(qn, sizeof qn, "\"%s\"", nm);
+                if (!strcasestr(sql, qn)) continue;
+                t = realloc(t, sizeof(char *) * (size_t)(n + 1)); tx = realloc(tx, sizeof(int) * (size_t)(n + 1));
+                t[n] = strdup(nm); tx[n] = k; n++;
+            }
+            sqlite3_finalize(st);
+        }
+    }
+    char msg[300];
+    for (int i = 0; i < n; i++) {
+        int st = jl_table_state(dao_jl_of(d, tx[i])->s, t[i], msg, sizeof msg);
+        if (st == 2 || (st == 1 && type == dbOpenTable)) {
+            dao_raise(st == 2 ? 3261 : 3262, "DAO.Database", "%s", msg);
+            for (int k = 0; k < n; k++) free(t[k]);
+            free(t); free(tx);
+            return -1;
+        }
+    }
+    int deny = r->base ? (pend_opts & dbDenyRead ? 2 : pend_opts & dbDenyWrite ? 1 : 0) : 0;
+    if (deny) {
+        int e = jl_table(dao_jl_of(d, tx[0])->s, t[0], deny, msg, sizeof msg);
+        if (e) { dao_raise(e, "DAO.Database", "%s", msg); for (int k = 0; k < n; k++) free(t[k]); free(t); free(tx); return -1; }
+        r->ldeny = deny;
+    }
+    for (int i = 0; i < n; i++) jl_table(dao_jl_of(d, tx[i])->s, t[i], 0, msg, sizeof msg);
+    r->lt = t; r->ltx = tx; r->nlt = n;
+    return 0;
 }
 
 vbobj rs_open_sqlite(ddb *d, const char *sqlite_sql, const char *base, int type, const char *source, int nbinds, vbvar *binds)
@@ -412,6 +510,7 @@ vbobj rs_open_sqlite(ddb *d, const char *sqlite_sql, const char *base, int type,
     r->d->refs = 1;
     r->lastmod = -1;
     vb_sset(&r->filter, vb_sfromutf8("")); vb_sset(&r->sort, vb_sfromutf8(""));
+    if (rs_tables(r, d, sqlite_sql, type)) return 0;   /* (r: a temporary, freed at the statement's end) */
     int rc = fill(r, d, sqlite_sql, nbinds, binds);
     if (rc != SQLITE_OK) {
         rs_error_from_sqlite(d, rc);
@@ -422,6 +521,8 @@ vbobj rs_open_sqlite(ddb *d, const char *sqlite_sql, const char *base, int type,
     if (r->cur >= 0) reach(r);
     if (r->type == dbOpenTable || sorted_sql(d, r->base, r->sqlite)) r->reached = r->d->n;
     coll_add(d->rss, (vbobj)r);
+    vb_orelease((vbobj)r);                      /* (Recordsets does not keep it: closed when the program lets it go, as
+                                                 * VB6 closes a recordset out of scope; its locks freed: phase 27) */
     return (vbobj)r;
 }
 
@@ -472,7 +573,321 @@ static int param_values(jsql *j, vbobj qd, vbvar **vals)
     return missing;
 }
 
+/* ---------------------------------------------------------------- crosstab queries (Phase 26)
+ * TRANSFORM ... PIVOT (jetsql.c parse_transform gives its parts): made here into a table of the connection's temp
+ * schema, which the recordset (read-only) or another query then reads. As Jet does (VB6 oracle DEV-26/x1): a row for
+ * each group of the GROUP BY, in its order (or the ORDER BY's); the row headings, then a column for each value of the
+ * PIVOT in its order ("<>" for Null, first) or for each value of IN (...) in that order; the value of a cell is the
+ * TRANSFORM's aggregate over the rows of its group and value, Null where there are none. A text of a group or a
+ * column is written as the first of its rows has it, the rows taken in the order of the groups and then of the
+ * PIVOT's values (Plum / plum). */
+static int xt_seq;
+static int xt_text(int t) { return t == dbText || t == dbMemo; }
+static void xt_coll(jbuf *b, const char *sql, int type)
+{
+    jb_s(b, sql);
+    if (xt_text(type)) jb_s(b, " COLLATE NOCASE");
+}
+static void xt_gorder(jbuf *b, jxtab *x, int sub)       /* the GROUP BY expressions (sub: _g0, _g1 ...) */
+{
+    for (int i = 0; i < x->ng; i++) {
+        if (i) jb_s(b, ", ");
+        if (sub) { char n[16]; snprintf(n, sizeof n, "_g%d", i); xt_coll(b, n, x->g[i].type); }
+        else xt_coll(b, x->g[i].sql, x->g[i].type);
+    }
+}
+static void xt_pi(jbuf *b, jxtab *x, const char *pv)     /* the number of the column of a row's PIVOT value */
+{
+    if (x->nin >= 0) {
+        jb_s(b, "CASE");
+        for (int k = 0; k < x->nin; k++) {
+            jb_s(b, " WHEN ("); jb_s(b, pv); jb_s(b, ") = ("); jb_s(b, x->in[k]); jb_s(b, ")");
+            if (xt_text(x->ptype)) jb_s(b, " COLLATE NOCASE");
+            jb_f(b, " THEN %d", k + 1);
+        }
+        jb_s(b, " END");
+    } else {
+        jb_s(b, "dense_rank() OVER (ORDER BY ");
+        xt_coll(b, pv, x->ptype);
+        jb_s(b, ")");
+    }
+}
+static int xt_prepare(ddb *d, const char *sql, sqlite3_stmt **st, int nbinds, vbvar *vals)
+{
+    int rc = sqlite3_prepare_v2(d->db, sql, -1, st, 0);
+    if (rc != SQLITE_OK) return rc;
+    int n = sqlite3_bind_parameter_count(*st);
+    for (int i = 1; i <= n && i <= nbinds; i++) jet_bind(*st, i, vals[i - 1], 0);
+    return SQLITE_OK;
+}
+
+/* the crosstab of j into the temp table tname (j->sql then reads it); 0 or SQLite's error (raised by the caller) */
+static int xtab_run(ddb *d, jsql *j, const char *tname, int nbinds, vbvar *vals)
+{
+    jxtab *x = j->xt;
+    jbuf a = { 0 }, bq = { 0 }, c = { 0 };
+    sqlite3_stmt *st = 0;
+    int rc = SQLITE_OK, G = 0, P = 0, nagg = 0;
+    vbvar *head = 0, *agg = 0, *cell = 0, *pvv = 0;
+    int *gseq = 0, *ghave = 0, *phave = 0;
+    vb_i32 m = vb_mark();
+    /* C: the groups in their order, with the aggregates of the SELECT list */
+    jb_s(&c, "SELECT dense_rank() OVER (ORDER BY "); xt_gorder(&c, x, 0); jb_s(&c, ") AS _gi");
+    for (int i = 0; i < x->nitems; i++) { jb_s(&c, ", "); jb_s(&c, x->items[i].sql); jb_s(&c, " AS "); jb_qid(&c, x->items[i].name, -1); }
+    jb_s(&c, x->from); jb_s(&c, " GROUP BY "); xt_gorder(&c, x, 0);
+    if (x->order) { jb_s(&c, x->order); jb_s(&c, ", 1"); } else jb_s(&c, " ORDER BY 1");
+    if ((rc = xt_prepare(d, c.p, &st, nbinds, vals)) != SQLITE_OK) goto out;
+    for (int cap = 0;;) {
+        int r = sqlite3_step(st);
+        if (r == SQLITE_DONE) break;
+        if (r != SQLITE_ROW) { rc = r; goto out; }
+        if (G == cap) {
+            cap = cap ? cap * 2 : 16;
+            gseq = realloc(gseq, sizeof(int) * (size_t)cap);
+            agg = realloc(agg, sizeof(vbvar) * (size_t)cap * (size_t)(x->nitems ? x->nitems : 1));
+        }
+        gseq[G] = sqlite3_column_int(st, 0);
+        for (int i = 0; i < x->nitems; i++) {
+            vbvar *v = &agg[(size_t)G * (size_t)x->nitems + (size_t)i];
+            memset(v, 0, sizeof *v);
+            if (x->items[i].agg) { vb_vset(v, jet_column(st, i + 1, x->items[i].type)); nagg++; }
+        }
+        G++;
+    }
+    sqlite3_finalize(st); st = 0;
+    /* A: the rows themselves, in the order of the groups and the PIVOT's values: the texts of the groups and of the
+       columns as their first rows have them */
+    jb_s(&a, "SELECT dense_rank() OVER (ORDER BY "); xt_gorder(&a, x, 0); jb_s(&a, ") AS _gi, ");
+    xt_pi(&a, x, x->pv); jb_s(&a, " AS _pi, "); jb_s(&a, x->pv); jb_s(&a, " AS _pv");
+    for (int i = 0; i < x->nitems; i++) if (!x->items[i].agg) { jb_f(&a, ", "); jb_s(&a, x->items[i].sql); }
+    /* (with IN too in the order of the values, not of the list: VB6 oracles d_xtab26, f_xtab26) */
+    jb_s(&a, x->from); jb_s(&a, " ORDER BY 1, "); xt_coll(&a, x->pv, x->ptype);
+    if ((rc = xt_prepare(d, a.p, &st, nbinds, vals)) != SQLITE_OK) goto out;
+    head = calloc((size_t)(G + 1) * (size_t)(x->nitems ? x->nitems : 1), sizeof(vbvar));
+    ghave = calloc((size_t)(G + 1), sizeof(int));
+    int pcap = x->nin >= 0 ? x->nin : 16;
+    pvv = calloc((size_t)pcap + 1, sizeof(vbvar)); phave = calloc((size_t)pcap + 1, sizeof(int));
+    if (x->nin >= 0) P = x->nin;
+    for (;;) {
+        int r = sqlite3_step(st);
+        if (r == SQLITE_DONE) break;
+        if (r != SQLITE_ROW) { rc = r; goto out; }
+        int gi = sqlite3_column_int(st, 0);
+        int pnull = sqlite3_column_type(st, 1) == SQLITE_NULL, pi = sqlite3_column_int(st, 1);
+        if (gi >= 1 && gi <= G && !ghave[gi]) {
+            ghave[gi] = 1;
+            for (int i = 0, k = 3; i < x->nitems; i++)
+                if (!x->items[i].agg) vb_vset(&head[(size_t)gi * (size_t)x->nitems + (size_t)i], jet_column(st, k++, x->items[i].type));
+        }
+        if (!pnull && pi >= 1) {
+            if (x->nin < 0 && pi > pcap) {
+                int nc = pi * 2;
+                pvv = realloc(pvv, sizeof(vbvar) * (size_t)(nc + 1)); phave = realloc(phave, sizeof(int) * (size_t)(nc + 1));
+                memset(pvv + pcap + 1, 0, sizeof(vbvar) * (size_t)(nc - pcap)); memset(phave + pcap + 1, 0, sizeof(int) * (size_t)(nc - pcap));
+                pcap = nc;
+            }
+            if (x->nin < 0 && pi > P) P = pi;
+            if (pi <= pcap && !phave[pi]) { phave[pi] = 1; vb_vset(&pvv[pi], jet_column(st, 2, x->ptype == dbDate ? dbDate : 0)); }
+        }
+    }
+    sqlite3_finalize(st); st = 0;
+    /* B: the value of each cell */
+    jb_s(&bq, "SELECT dense_rank() OVER (ORDER BY "); xt_gorder(&bq, x, 1); jb_s(&bq, ") AS _gi, ");
+    xt_pi(&bq, x, "_pv"); jb_s(&bq, " AS _pi, _val FROM (SELECT ");
+    for (int i = 0; i < x->ng; i++) { jb_s(&bq, x->g[i].sql); jb_f(&bq, " AS _g%d, ", i); }
+    jb_s(&bq, x->pv); jb_s(&bq, " AS _pv, "); jb_s(&bq, x->val); jb_s(&bq, " AS _val");
+    jb_s(&bq, x->from); jb_s(&bq, " GROUP BY "); xt_gorder(&bq, x, 0); jb_s(&bq, ", "); xt_coll(&bq, x->pv, x->ptype);
+    jb_s(&bq, ")");
+    if ((rc = xt_prepare(d, bq.p, &st, nbinds, vals)) != SQLITE_OK) goto out;
+    cell = calloc((size_t)(G + 1) * (size_t)(P + 1), sizeof(vbvar));
+    for (;;) {
+        int r = sqlite3_step(st);
+        if (r == SQLITE_DONE) break;
+        if (r != SQLITE_ROW) { rc = r; goto out; }
+        if (sqlite3_column_type(st, 1) == SQLITE_NULL) continue;
+        int gi = sqlite3_column_int(st, 0), pi = sqlite3_column_int(st, 1);
+        if (gi >= 1 && gi <= G && pi >= 1 && pi <= P) {
+            vbvar v = jet_column(st, 2, x->vtype);
+            if (v.vt == VT_BSTR && !v.u.s.len) v = vb_v_null();     /* Jet: a cell of "" is Null (First(Null & '')) */
+            vb_vset(&cell[(size_t)gi * (size_t)(P + 1) + (size_t)pi], v);
+        }
+    }
+    sqlite3_finalize(st); st = 0;
+    /* the table: the row headings, then the columns of the PIVOT */
+    {
+        jbuf t = { 0 }, ins = { 0 };
+        char buf[64];
+        jb_s(&t, "DROP TABLE IF EXISTS temp."); jb_qid(&t, tname, -1);
+        sqlite3_exec(d->db, t.p, 0, 0, 0);
+        t.n = 0; t.p[0] = 0;
+        jb_s(&t, "CREATE TEMP TABLE "); jb_qid(&t, tname, -1); jb_s(&t, " (");
+        jb_s(&ins, "INSERT INTO temp."); jb_qid(&ins, tname, -1); jb_s(&ins, " VALUES (");
+        int ncol = 0;
+        for (int i = 0; i < x->nitems; i++, ncol++) {
+            if (ncol) { jb_s(&t, ", "); jb_s(&ins, ", "); }
+            jb_qid(&t, x->items[i].name, -1);
+            if (x->items[i].type) { jb_s(&t, " "); jb_s(&t, jet_type_decl(x->items[i].type, 0, buf, sizeof buf)); }
+            jb_f(&ins, "?%d", ncol + 1);
+        }
+        for (int k = 1; k <= P; k++, ncol++) {
+            const char *nm;
+            char *own = 0;
+            if (x->nin >= 0) nm = x->inname[k - 1];
+            else if (pvv[k].vt == VT_NULL || pvv[k].vt == VT_EMPTY) nm = "<>";
+            else { vb_i32 mm = vb_mark(); own = strdup(vb_stoutf8(vb_v2s(pvv[k]))); vb_release(mm); nm = own; }
+            if (ncol) { jb_s(&t, ", "); jb_s(&ins, ", "); }
+            jb_qid(&t, nm, -1);
+            if (x->vtype) { jb_s(&t, " "); jb_s(&t, jet_type_decl(x->vtype, 0, buf, sizeof buf)); }
+            jb_f(&ins, "?%d", ncol + 1);
+            free(own);
+        }
+        jb_s(&t, ")"); jb_s(&ins, ")");
+        rc = sqlite3_exec(d->db, t.p, 0, 0, 0);
+        if (rc == SQLITE_OK) rc = sqlite3_prepare_v2(d->db, ins.p, -1, &st, 0);
+        jb_free(&t); jb_free(&ins);
+        if (rc != SQLITE_OK) goto out;
+        for (int g = 0; g < G; g++) {
+            int gi = gseq[g];
+            sqlite3_reset(st);
+            int col = 1;
+            for (int i = 0; i < x->nitems; i++, col++) {
+                vbvar v = x->items[i].agg ? agg[(size_t)g * (size_t)x->nitems + (size_t)i]
+                                          : (gi >= 1 && gi <= G ? head[(size_t)gi * (size_t)x->nitems + (size_t)i] : vb_v_null());
+                if (v.vt == VT_EMPTY) v = vb_v_null();
+                jet_bind(st, col, v, x->items[i].type);
+            }
+            for (int k = 1; k <= P; k++, col++) {
+                vbvar v = gi >= 1 && gi <= G ? cell[(size_t)gi * (size_t)(P + 1) + (size_t)k] : vb_v_null();
+                if (v.vt == VT_EMPTY) v = vb_v_null();
+                jet_bind(st, col, v, x->vtype);
+            }
+            int r = sqlite3_step(st);
+            if (r != SQLITE_DONE) { rc = r; goto out; }
+        }
+        sqlite3_finalize(st); st = 0;
+    }
+out:
+    if (st) sqlite3_finalize(st);
+    jb_free(&a); jb_free(&bq); jb_free(&c);
+    (void)nagg;
+    if (agg) for (int i = 0; i < G * (x->nitems ? x->nitems : 1); i++) vb_vfree(&agg[i]);
+    if (head) for (int i = 0; i < (G + 1) * (x->nitems ? x->nitems : 1); i++) vb_vfree(&head[i]);
+    if (cell) for (int i = 0; i < (G + 1) * (P + 1); i++) vb_vfree(&cell[i]);
+    if (pvv) for (int i = 0; i <= (x->nin >= 0 ? x->nin : P); i++) vb_vfree(&pvv[i]);
+    free(agg); free(head); free(cell); free(pvv); free(gseq); free(ghave); free(phave);
+    vb_release(m);
+    return rc;
+}
+
+/* a crosstab: made into a temp table, j becomes the SELECT of it (no base table: read-only); 0 or -1 (raised) */
+static int xtab_select(ddb *d, jsql *j, const char *tname, int nbinds, vbvar *vals)
+{
+    int rc = xtab_run(d, j, tname, nbinds, vals);
+    if (rc != SQLITE_OK) {
+        const char *m = sqlite3_errmsg(d->db);
+        if (m && !strncmp(m, "no such column: ", 16)) {    /* Jet: 3070, the name as a query would write it */
+            char cb[256];
+            const char *c = m + 16;
+            if (*c == '"') {                    /* "Nope" - should this be a string literal ...? */
+                const char *e = strchr(c + 1, '"');
+                snprintf(cb, sizeof cb, "%.*s", e ? (int)(e - c - 1) : (int)strlen(c + 1), c + 1);
+                c = cb;
+            }
+            int plain = isalpha((unsigned char)*c) || *c == '_';
+            for (const char *t = c; *t; t++) if (!isalnum((unsigned char)*t) && *t != '_' && *t != '.') plain = 0;
+            dao_raise(3070, "DAO.Database", plain ? "The Microsoft Jet database engine does not recognize '%s' as a valid field name or expression."
+                                                  : "The Microsoft Jet database engine does not recognize '[%s]' as a valid field name or expression.", c);
+        } else dao_raise_sqlite(d, rc, "DAO.Database");
+        return -1;
+    }
+    jbuf s = { 0 };
+    jb_s(&s, "SELECT * FROM temp."); jb_qid(&s, tname, -1);
+    free(j->sql); j->sql = s.p;
+    j->kind = J_SELECT;
+    free(j->base); j->base = 0; free(j->base_alias); j->base_alias = 0; free(j->base_src); j->base_src = 0;
+    return 0;
+}
+static void xtab_drop(ddb *d, const char *tname)
+{
+    jbuf t = { 0 };
+    jb_s(&t, "DROP TABLE IF EXISTS temp."); jb_qid(&t, tname, -1);
+    sqlite3_exec(d->db, t.p, 0, 0, 0);
+    jb_free(&t);
+}
+/* a parameter of a crosstab must be declared (PARAMETERS): Jet does not take one it does not know (3070) */
+static int xtab_params_ok(jsql *j)
+{
+    for (int i = 0; i < j->nbinds; i++) {
+        char a[256]; int ok = 0;
+        dao_param_plain(j->binds[i], a, sizeof a);
+        for (int k = 0; k < j->nparams && !ok; k++) {
+            char b[256];
+            dao_param_plain(j->params[k].name, b, sizeof b);
+            if (!strcasecmp(a, b)) ok = 1;
+        }
+        if (!ok) {
+            dao_raise(3070, "DAO.Database", "The Microsoft Jet database engine does not recognize '[%s]' as a valid field name or expression.", a);
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* the saved crosstab queries a statement names (SELECT * FROM qXtab): each made into a temp table of its name, which
+ * SQLite takes before the database's own names; their parameters from qd (by name). The number made, or -1 (raised).
+ * probe: the parameters without a value are Null (ADO looks at the statement before it has the values) */
+int dao_xtab_named(ddb *d, jsql *j, vbobj qd, int probe)
+{
+    int made = 0;
+    for (int i = 0; i < j->ntabs; i++) {
+        if (j->tabext && j->tabext[i]) continue;
+        char real[256];
+        if (schema_has_table(d, j->tabs[i], real, sizeof real) != 2) continue;
+        char *q = query_sql(d, real);
+        if (!q || !jet_sql_is_transform(q)) { free(q); continue; }
+        jsql x;
+        if (dao_translate(d, q, &x, 0) < 0) { dao_raise(x.err, "DAO.Database", "%s", x.errmsg); jsql_free(&x); free(q); return -1; }
+        free(q);
+        if (x.kind != J_TRANSFORM) { jsql_free(&x); continue; }
+        vbvar *vals = calloc((size_t)(x.nbinds ? x.nbinds : 1), sizeof(vbvar));
+        int missing = 0;
+        for (int k = 0; k < x.nbinds; k++) {
+            char a[256]; dao_param_plain(x.binds[k], a, sizeof a);
+            int found = 0;
+            if (qd) {
+                dqd *pq = (dqd *)vb_oid(qd);
+                for (int m = 0; m < pq->params->n && !found; m++) {
+                    dpar *pp = (dpar *)pq->params->items[m];
+                    char b[256]; dao_param_plain(pp->name, b, sizeof b);
+                    if (!strcasecmp(a, b) && pp->value.vt != VT_EMPTY) { vals[k] = pp->value; found = 1; }
+                }
+            }
+            if (!found) { missing++; vals[k] = vb_v_null(); }
+        }
+        if (missing && !probe) {                /* Jet: "Expected 0." (VB6 oracle d_xtab26b) */
+            dao_raise(3061, "DAO.Database", "Too few parameters. Expected 0.");
+            free(vals); jsql_free(&x);
+            return -1;
+        }
+        int rc = xtab_run(d, &x, real, x.nbinds, vals);
+        free(vals);
+        jsql_free(&x);
+        if (rc != SQLITE_OK) { dao_raise_sqlite(d, rc, "DAO.Database"); return -1; }
+        made++;
+    }
+    return made;
+}
+
+static vbobj rs_open2(ddb *d, const char *source, int type, int options, int lockedits, vbobj qd, vbvar *pvals, int npvals);
 vbobj rs_open(ddb *d, const char *source, int type, int options, int lockedits, vbobj qd, vbvar *pvals, int npvals)
+{
+    int keep = pend_opts;
+    pend_opts = options;
+    vbobj o = rs_open2(d, source, type, options, lockedits, qd, pvals, npvals);
+    pend_opts = keep;
+    return o;
+}
+static vbobj rs_open2(ddb *d, const char *source, int type, int options, int lockedits, vbobj qd, vbvar *pvals, int npvals)
 {
     (void)pvals; (void)npvals;
     char real[256];
@@ -570,11 +985,14 @@ vbobj rs_open(ddb *d, const char *source, int type, int options, int lockedits, 
         jsql_free(&j); free(sql);
         return 0;
     }
-    if (j.kind != J_SELECT || !j.returns) {
+    if ((j.kind != J_SELECT && j.kind != J_TRANSFORM) || !j.returns) {
         jsql_free(&j); free(sql);
         dao_raise(3219, "DAO.Database", "Invalid operation.");
         return 0;
     }
+    if (j.kind == J_TRANSFORM && !xtab_params_ok(&j)) { jsql_free(&j); free(sql); return 0; }
+    int xnamed = dao_xtab_named(d, &j, qd_used, 0);
+    if (xnamed < 0) { jsql_free(&j); free(sql); return 0; }
     if (dao_odbc_before(d, &j)) { jsql_free(&j); free(sql); return 0; }   /* the tables of ODBC: their rows again */
     vbvar *vals;
     int missing = param_values(&j, qd_used, &vals);
@@ -582,6 +1000,13 @@ vbobj rs_open(ddb *d, const char *source, int type, int options, int lockedits, 
         dao_raise(3061, "DAO.Database", "Too few parameters. Expected %d.", missing);
         free(vals); jsql_free(&j); free(sql);
         return 0;
+    }
+    char xname[32] = "";
+    int nb = j.nbinds;
+    if (j.kind == J_TRANSFORM) {               /* a crosstab: its rows into a temp table, read from there */
+        snprintf(xname, sizeof xname, "lbxt%d", ++xt_seq);
+        if (xtab_select(d, &j, xname, j.nbinds, vals) < 0) { xtab_drop(d, xname); free(vals); jsql_free(&j); free(sql); return 0; }
+        nb = 0;
     }
     const char *base = j.base_src ? j.base_src : j.base;
     char basebuf[256];
@@ -603,13 +1028,27 @@ vbobj rs_open(ddb *d, const char *source, int type, int options, int lockedits, 
         jb_s(&s, j.sql);
         base = 0;
     }
-    pend_ct = j.ctypes; pend_nct = j.nctypes; pend_bext = j.base_ext;
-    vbobj o = rs_open_sqlite(d, s.p, base, type, qd_used && what == 2 ? source : source, j.nbinds, vals);
+    if (!xname[0]) { pend_ct = j.ctypes; pend_nct = j.nctypes; pend_bext = j.base_ext; }
+    vbobj o = rs_open_sqlite(d, s.p, base, type, qd_used && what == 2 ? source : source, nb, vals);
     pend_ct = 0; pend_nct = 0; pend_bext = 0;
     jb_free(&s);
+    if (!o && xname[0]) xtab_drop(d, xname);
     if (o) {
         drs *r = (drs *)o;
         r->options = options; r->lockedits = lockedits;
+        if (xname[0]) {
+            r->xjet = sdup(source); r->xtab = sdup(xname);
+            /* the row headings that are columns of the one table of FROM: their base column (the Cursor Engine of
+             * ADO writes them, VB6 oracle d_xtab26b); the others have none */
+            jxtab *x = j.xt;
+            r->xbase = x && x->btable ? sdup(x->btable) : 0;
+            for (int i = 0; i < r->ncols; i++) {
+                rcol *c = &r->cols[i];
+                free(c->stable); free(c->sfield); c->stable = c->sfield = 0;
+                if (x && r->xbase && i < x->nitems && x->items[i].bcol) { c->stable = sdup(r->xbase); c->sfield = sdup(x->items[i].bcol); }
+            }
+        }
+        r->xnamed = xnamed > 0;
         if (qd_used) { r->parent_qd = qd_used; vb_oaddref(qd_used); }
     }
     free(vals);
@@ -649,7 +1088,61 @@ vbvar rs_field_value(drs *r, int col, int *err)
     int guid = r->cols[col].type == dbGUID;
     if (r->editmode && r->ebuf) return guid ? guid_shown(r->ebuf[col]) : vb_vtmp(r->ebuf[col]);
     if (!alive(r, r->cur)) { dao_raise(3021, "DAO.Field", "No current record."); *err = 1; return vb_v_empty(); }
+    if (rs_fresh(r, r->cur)) { *err = 1; return vb_v_empty(); }   /* (deleted by another: 3167) */
     return guid ? guid_shown(r->d->r[r->cur].v[col]) : vb_vtmp(r->d->r[r->cur].v[col]);
+}
+
+/* ---------------------------------------------------------------- phase 27: the changes of other sessions */
+static int reload_row(drs *r, int idx);
+static int shared_rs(drs *r)
+{
+    ddb *d = r->db ? DB(r->db) : 0;
+    return d && J(r) && r->base && (r->type == dbOpenDynaset || r->type == dbOpenTable || r->type == dbOpenDynamic);
+}
+/* a row of a dynaset read again when the others may have changed it (Idle dbRefreshCache, PageTimeout): 0, or 3167
+ * raised (another deleted it) */
+int rs_fresh(drs *r, int i)
+{
+    if (!shared_rs(r) || i < 0 || i >= r->d->n) return 0;
+    rrow *w = &r->d->r[i];
+    if (!w->gone && dao_jl_others(J(r))) {
+        long long now = jl_now_ms();
+        if (w->ep != jl_epoch() || now - w->t > jl_get(3)) {
+            reload_row(r, i);
+            w->ep = jl_epoch(); w->t = now;
+        }
+    }
+    if (w->gone) { dao_raise(3167, SRC, "Record is deleted."); return -1; }
+    return 0;
+}
+/* an Edit: the table not denied by another (3027), the page locked (pessimistic, 3260 / 3188), the row as it is now
+ * (3167); 0 or -1 raised */
+static int edit_lock(drs *r)
+{
+    if (!shared_rs(r)) return 0;
+    djl *jd = J(r);
+    if (dao_deny_state(jd, r->base, 0, SRC)) {
+        dao_raise(3027, SRC, "Cannot update.  Database or object is read-only.");
+        return -1;
+    }
+    rrow *w = &r->d->r[r->cur];
+    if (w->gone) { dao_raise(3167, SRC, "Record is deleted."); return -1; }
+    int pess = r->lockedits == 0 || r->lockedits == 2;
+    if (pess) {
+        long long pg = dao_page_of(jd, r->base, w->rid);
+        if (dao_lock_page(jd, r->base, pg, SRC)) return -1;
+        r->lpage = pg; r->locked = 1;
+    }
+    {                                           /* (always: another program may have opened it a moment ago) */
+        reload_row(r, r->cur);
+        w->ep = jl_epoch(); w->t = jl_now_ms();
+        if (w->gone) {
+            if (r->locked) { dao_unlock_page(jd, r->base, r->lpage); r->locked = 0; }
+            dao_raise(3167, SRC, "Record is deleted.");
+            return -1;
+        }
+    }
+    return 0;
 }
 
 /* a value as the type of the column; 0 or the Jet error */
@@ -697,7 +1190,8 @@ int rs_field_let(drs *r, int col, vbvar v)
     if (col < 0 || col >= r->ncols) { dao_raise(3265, "DAO.Fields", "Item not found in this collection."); return -1; }
     if (!r->editmode) { dao_raise(3020, "DAO.Field", "Update or CancelUpdate without AddNew or Edit."); return -1; }
     rcol *c = &r->cols[col];
-    if (!c->updatable || (c->attrs & dbAutoIncrField)) { dao_raise(3164, "DAO.Field", "Field cannot be updated."); return -1; }
+    /* (an AutoNumber takes a value in AddNew: VB6 oracle f_xtab26, DAO 3.51 and 3.6) */
+    if (!c->updatable || ((c->attrs & dbAutoIncrField) && r->editmode != dbEditAdd)) { dao_raise(3164, "DAO.Field", "Field cannot be updated."); return -1; }
     vbvar cv;
     int e = convert(c, v, &cv);
     if (e == 3421) { dao_raise(3421, "DAO.Field", "Data type conversion error."); return -1; }
@@ -714,7 +1208,10 @@ static int check_updatable(drs *r)
 {
     if (r->closed) { dao_raise(3420, SRC, "Object invalid or no longer set."); return -1; }
     if (r->type == dbOpenSnapshot || r->type == dbOpenForwardOnly) { dao_raise(3251, SRC, "Operation is not supported for this type of object."); return -1; }
-    if (!r->base || DB(r->db)->ro) { dao_raise(3027, SRC, "Cannot update.  Database or object is read-only."); return -1; }
+    if (!r->base || DB(r->db)->ro) {            /* (a Data control's recordset: DAO 3.51 says "Can't", VB6 oracle f_xtab26) */
+        dao_raise(3027, SRC, "Cannot update.  Database or object is read-only.");   /* (DAO 3.51: jet35msg.inc) */
+        return -1;
+    }
     return 0;
 }
 
@@ -763,11 +1260,12 @@ static void defaults(drs *r)
     }
 }
 
-/* the row again from its table */
-static void reload_row(drs *r, int idx)
+/* the row again from its table (another session deleted it: gone) */
+static int reload_row(drs *r, int idx)
 {
     ddb *d = DB(r->db);
     rrow *w = &r->d->r[idx];
+    int found = 1;
     jbuf s = { 0 };
     jb_s(&s, "SELECT ");
     int any = 0;
@@ -776,12 +1274,18 @@ static void reload_row(drs *r, int idx)
         if (any++) jb_s(&s, ", ");
         jb_qid(&s, r->cols[i].sfield, -1);
     }
-    if (!any) { jb_free(&s); return; }
+    if (!any) { jb_free(&s); return 1; }
     jb_s(&s, " FROM "); base_q(&s, r); jb_s(&s, " WHERE rowid = ?1");
     sqlite3_stmt *st = 0;
-    if (sqlite3_prepare_v2(d->db, s.p, -1, &st, 0) == SQLITE_OK) {
+    char *alt = 0;
+    int iso = dao_iso_begin(d, s.p, r->bext, r->base, w->rid, &alt);
+    int prc = sqlite3_prepare_v2(d->db, alt ? alt : s.p, -1, &st, 0);
+    free(alt);
+    if (prc == SQLITE_OK) {
         sqlite3_bind_int64(st, 1, w->rid);
-        if (sqlite3_step(st) == SQLITE_ROW) {
+        int rc = sqlite3_step(st);
+        if (rc == SQLITE_DONE && J(r)) { found = 0; w->gone = 1; }
+        if (rc == SQLITE_ROW) {
             vb_i32 m = vb_mark();
             for (int i = 0, k = 0; i < r->ncols; i++) {
                 if (!r->cols[i].sfield || !r->cols[i].stable || strcasecmp(r->cols[i].stable, r->base)) continue;
@@ -791,17 +1295,61 @@ static void reload_row(drs *r, int idx)
         }
         sqlite3_finalize(st);
     }
+    if (iso) dao_iso_end(d);
     jb_free(&s);
+    return found;
 }
 
 static int vcmp(vbvar a, vbvar b);
 static void sort_by_index(drs *r);
+static int do_update2(drs *r);
+
+/* phase 27: an Update of a shared file: the page locked for the write (AddNew: the last page; optimistic: the row's,
+ * 3197 when another changed the row since the Edit); 0, 1 (a page to free after it), -1 raised */
+static int update_lock(drs *r, long long *pg)
+{
+    ddb *d = DB(r->db);
+    if (!shared_rs(r)) return 0;
+    djl *jd = J(r);
+    dao_jl_prepare(d, 1);
+    if (r->editmode == dbEditAdd) {
+        if (dao_deny_state(jd, r->base, 0, SRC)) { dao_raise(3027, SRC, "Cannot update.  Database or object is read-only."); return -1; }
+        *pg = dao_page_new(jd, r->base);
+        return dao_lock_page(jd, r->base, *pg, SRC) ? -1 : 1;
+    }
+    if (r->locked || !r->eorig) return 0;       /* (pessimistic: locked at Edit) */
+    rrow *w = &r->d->r[r->cur];
+    *pg = dao_page_of(jd, r->base, w->rid);
+    if (dao_lock_page(jd, r->base, *pg, SRC)) return -1;
+    reload_row(r, r->cur);
+    int changed = w->gone;
+    for (int i = 0; i < r->ncols && !changed; i++)
+        if (r->cols[i].sfield && vcmp(w->v[i], r->eorig[i]) != 0) changed = 1;
+    if (changed) {
+        dao_unlock_page(jd, r->base, *pg);
+        if (w->gone) dao_raise(3167, SRC, "Record is deleted.");
+        else dao_raise(3197, SRC, "The Microsoft Jet database engine stopped the process because you and another user are attempting to change the same data at the same time.");
+        return -1;
+    }
+    return 1;
+}
 
 static int do_update(drs *r)
 {
     ddb *d = DB(r->db);
     if (!r->editmode) { dao_raise(3020, SRC, "Update or CancelUpdate without AddNew or Edit."); return -1; }
-    if (d->remote && d->remote(d->remote_ctx, r, r->editmode == dbEditAdd ? 1 : 2)) return -1;
+    long long lpg = 0;
+    int lk = update_lock(r, &lpg);
+    if (lk < 0) return -1;
+    int res = do_update2(r);
+    if (lk > 0) dao_unlock_page(J(r), r->base, lpg);
+    return res;
+}
+static int do_update2(drs *r)
+{
+    ddb *d = DB(r->db);
+    int rr = d->remote ? d->remote(d->remote_ctx, r, r->editmode == dbEditAdd ? 1 : 2) : 0;
+    if (rr && rr != 2) return -1;               /* (2: done there, with an error raised: done here too) */
     jbuf s = { 0 };
     int n = 0;
     int *map = calloc((size_t)(r->ncols ? r->ncols : 1), sizeof(int));
@@ -870,14 +1418,32 @@ static int do_update(drs *r)
         r->lastmod = r->cur;
     }
     edit_clear(r);
-    return 0;
+    return rr == 2 ? -1 : 0;
 }
 
+static int do_delete2(drs *r);
 static int do_delete(drs *r)
 {
     if (check_updatable(r) || need_current(r, SRC)) return -1;
+    if (!shared_rs(r)) return do_delete2(r);
     ddb *d = DB(r->db);
-    if (d->remote && d->remote(d->remote_ctx, r, 3)) return -1;
+    rrow *w = &r->d->r[r->cur];
+    if (w->gone) { dao_raise(3167, SRC, "Record is deleted."); return -1; }
+    djl *jd = J(r);
+    if (dao_deny_state(jd, r->base, 0, SRC)) { dao_raise(3027, SRC, "Cannot update.  Database or object is read-only."); return -1; }
+    dao_jl_prepare(d, 1);
+    long long pg = dao_page_of(jd, r->base, w->rid);
+    if (dao_lock_page(jd, r->base, pg, SRC)) return -1;
+    int res = do_delete2(r);
+    dao_unlock_page(jd, r->base, pg);
+    return res;
+}
+static int do_delete2(drs *r)
+{
+    if (check_updatable(r) || need_current(r, SRC)) return -1;
+    ddb *d = DB(r->db);
+    int rr = d->remote ? d->remote(d->remote_ctx, r, 3) : 0;
+    if (rr && rr != 2) return -1;
     jbuf s = { 0 };
     jb_s(&s, "DELETE FROM "); base_q(&s, r); jb_s(&s, " WHERE rowid = ?1");
     sqlite3_stmt *st = 0;
@@ -893,7 +1459,7 @@ static int do_delete(drs *r)
     r->d->r[r->cur].del = 1;
     edit_clear(r);
     r->mirror_ok = 0;
-    return 0;
+    return rr == 2 ? -1 : 0;
 }
 
 /* ---------------------------------------------------------------- moving */
@@ -1218,13 +1784,29 @@ static vbobj do_clone(drs *r)
         c->ixdesc = malloc(sizeof(int) * (size_t)(r->nix ? r->nix : 1)); memcpy(c->ixdesc, r->ixdesc, sizeof(int) * (size_t)r->nix);
     }
     make_fields(c);
+    if (r->nlt) {                               /* (phase 27: the tables it reads are in use while it is open) */
+        char m[300];
+        c->lt = malloc(sizeof(char *) * (size_t)r->nlt);
+        c->ltx = malloc(sizeof(int) * (size_t)r->nlt);
+        for (int i = 0; i < r->nlt; i++) {
+            c->lt[i] = strdup(r->lt[i]); c->ltx[i] = r->ltx ? r->ltx[i] : 0;
+            djl *j = dao_jl_of(DB(r->db), c->ltx[i]);
+            if (j) jl_table(j->s, c->lt[i], 0, m, sizeof m);
+        }
+        c->nlt = r->nlt;
+    }
     coll_add(DB(r->db)->rss, (vbobj)c);
+    vb_orelease((vbobj)c);                      /* (Recordsets does not keep it: closed when the program lets it go) */
     return (vbobj)c;
 }
 
 static int do_requery(drs *r)
 {
     if (r->closed) { dao_raise(3420, SRC, "Object invalid or no longer set."); return -1; }
+    if (r->xtab || r->xnamed) {                 /* a crosstab (or a query of one): Jet has no Requery (d_xtab26b) */
+        dao_raise(3251, SRC, "Operation is not supported for this type of object.");
+        return -1;
+    }
     ddb *d = DB(r->db);
     edit_clear(r);
     mirror_drop(r);
@@ -1435,7 +2017,11 @@ vbvar rs_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv
         vb_raise(450);
         return vb_v_empty();
     }
-    if (name_is(name, "close")) { rs_close(r); return vb_v_empty(); }
+    if (name_is(name, "close")) {              /* (closed already: 3420, VB6 oracle DEV-27 l4) */
+        if (r->closed) { dao_raise(3420, SRC, "Object invalid or no longer set."); return vb_v_empty(); }
+        rs_close(r);
+        return vb_v_empty();
+    }
     if (r->closed && !name_is(name, "name")) { dao_raise(3420, SRC, "Object invalid or no longer set."); return vb_v_empty(); }
     if (name_is(name, "bof")) return vb_v_bool(is_bof(r) ? -1 : 0);
     if (name_is(name, "eof")) return vb_v_bool(is_eof(r) ? -1 : 0);
@@ -1540,6 +2126,10 @@ vbvar rs_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv
     }
     if (name_is(name, "addnew")) {
         if (check_updatable(r)) return vb_v_empty();
+        if (shared_rs(r) && dao_deny_state(J(r), r->base, 0, SRC)) {   /* another program's dbDenyWrite (VB6 oracle l4) */
+            dao_raise(3027, SRC, "Cannot update.  Database or object is read-only.");
+            return vb_v_empty();
+        }
         if (validate(r, ACT_ADDNEW)) return vb_v_empty();
         edit_begin(r, 1);
         defaults(r);
@@ -1548,7 +2138,16 @@ vbvar rs_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv
     }
     if (name_is(name, "edit")) {
         if (check_updatable(r) || need_current(r, SRC)) return vb_v_empty();
+        if (r->editmode) edit_clear(r);
+        if (edit_lock(r)) return vb_v_empty();  /* (phase 27: the page locked, the row as it is now) */
+        int lk = r->locked; long long pg = r->lpage;
+        r->locked = 0;
         edit_begin(r, 0);
+        r->locked = lk; r->lpage = pg;
+        if (shared_rs(r) && r->lockedits != 0 && r->lockedits != 2) {   /* optimistic: the row as it was, for Update */
+            r->eorig = calloc((size_t)(r->ncols ? r->ncols : 1), sizeof(vbvar));
+            for (int i = 0; i < r->ncols; i++) vb_vset(&r->eorig[i], r->d->r[r->cur].v[i]);
+        }
         return vb_v_empty();
     }
     if (name_is(name, "update")) {
@@ -1560,7 +2159,11 @@ vbvar rs_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv
         if (em && !vb_errpend) reposition(r);
         return vb_v_empty();
     }
-    if (name_is(name, "cancelupdate")) { edit_clear(r); return vb_v_empty(); }
+    if (name_is(name, "cancelupdate")) {       /* nothing to cancel: 3020 (VB6 oracle f_xtab26) */
+        if (!r->editmode && !r->closed) { dao_raise(3020, SRC, "Update or CancelUpdate without AddNew or Edit."); return vb_v_empty(); }
+        edit_clear(r);
+        return vb_v_empty();
+    }
     if (name_is(name, "delete")) {
         if (alive(r, r->cur) && validate(r, ACT_DELETE)) return vb_v_empty();
         if (do_delete(r) == 0) rows_changed(r, ACT_DELETE);

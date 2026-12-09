@@ -1,0 +1,94 @@
+== types
+  created 0
+  select created 0
+  after refresh 16 0
+  after commit 16
+  after commit and refresh 16
+  each qX 16
+  each qS 0
+== requery
+-- crosstab before requery
+  cols: Region/10 <>/7 Apple/7 Pear/7 plum/7
+  Null Null Do6 Null Null
+  S'East' Null Do14 Do5 Do1
+  S'North' Do2 Null Do8 Null
+  S'South' Null Do12 Null Do9
+  S'West' Null Do7 Null Do3
+  rows 5
+  ! requery 1: 3251 Operation is not supported for this type of object. [DAO.Recordset]
+-- crosstab after requery
+  cols: Region/10 <>/7 Apple/7 Pear/7 plum/7
+  Null Null Do6 Null Null
+  S'East' Null Do14 Do5 Do1
+  S'North' Do2 Null Do8 Null
+  S'South' Null Do12 Null Do9
+  S'West' Null Do7 Null Do3
+  rows 5
+-- select from qX before requery
+  cols: Region/10 <>/7 Apple/7 Pear/7 plum/7
+  Null Null Do6 Null Null
+  S'East' Null Do14 Do5 Do1
+  S'North' Do2 Null Do8 Null
+  S'South' Null Do12 Null Do9
+  S'West' Null Do7 Null Do3
+  rows 5
+  ! requery 2: 3251 Operation is not supported for this type of object. [DAO.Recordset]
+-- select from qX after requery
+  cols: Region/10 <>/7 Apple/7 Pear/7 plum/7
+  Null Null Do6 Null Null
+  S'East' Null Do14 Do5 Do1
+  S'North' Do2 Null Do8 Null
+  S'South' Null Do12 Null Do9
+  S'West' Null Do7 Null Do3
+  rows 5
+== parameters in the from
+  ! open select from qP: 3061 Too few parameters. Expected 0. [DAO.Database]
+  params 1
+  param pMin/4
+-- select from qP, pMin 6
+  cols: Region/10 Apple/7 Kiwi/7 Pear/7 Plum/7
+  S'East' Do10 Do50 Do100 Null
+  S'North' Null Null Do8 Null
+  S'South' Do12 Null Null Do9
+  rows 3
+  qPS params 1 type 0
+== reopened
+  qX 16 qP 16 qPS 0 qS 0
+== ado
+  first value Null <> status 8
+  assigned Do99 editmode 1
+  updated Do99 editmode 1 status 2
+  after updatebatch Do99 status 8
+  ! resync: -2147467259 Insufficient key column information for updating or refreshing. [Microsoft Cursor Engine]
+  after resync Do99
+  after cancelbatch Do99
+  after requery Null
+  optimistic updated Do77
+  ! resync 2: -2147467259 Insufficient key column information for updating or refreshing. [Microsoft Cursor Engine]
+  optimistic after resync Do77
+  sales 13 east 5
+  ! delete: -2147467259 Key column information is insufficient or incorrect. Too many rows were affected by update. [Microsoft Cursor Engine]
+  after delete recordcount 4 sales 8 east 0
+  ! open 3: 3219 Operation is not allowed in this context. [ADODB.Recordset]
+  recordcount 4
+  addnew editmode 2
+  after addnew recordcount 5 sales 9 zed 1 editmode 0
+  last S'Zed'
+  heading S'Westish' west 3 westish 1
+  sales at the end 9
+-- ado select from qX
+  cols: Region/202 <>/5 Apple/5 Pear/5 Plum/5
+  S'North' Do2 Null Do8 Null
+  S'South' Null Do12 Null Do9
+  S'Westish' Null Null Null Null
+  rows 3
+-- ado select from qP 6
+  cols: Region/202 Apple/5 Pear/5 Plum/5
+  Null Do6 Null Null
+  S'North' Null Do8 Null
+  S'South' Do12 Null Do9
+  S'West' Do7 Null Null
+  rows 4
+  ! select from qP no value: -2147217904 No value given for one or more required parameters. [Microsoft JET Database Engine]
+  ! qPS by name: -2147217900 Invalid SQL statement; expected 'DELETE', 'INSERT', 'PROCEDURE', 'SELECT', or 'UPDATE'. [Microsoft JET Database Engine]
+done

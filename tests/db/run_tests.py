@@ -121,7 +121,12 @@ def main():
             print(f"FAIL {n} (compile): {e}")
             failed += 1
             continue
-        exe = os.path.join(work, 'prog')
+        # the program has the name VB6 gives it (ExeName32): a test that starts itself (Shell App.EXEName: d_lock27)
+        exen = 'prog'
+        for ln in open(vbp, encoding='latin-1').read().splitlines():
+            if ln.startswith('ExeName32='):
+                exen = os.path.splitext(ln.split('=', 1)[1].strip().strip('"'))[0] or 'prog'
+        exe = os.path.join(work, exen)
         target = os.environ.get('LBVC_TARGET', 'linux')   # win32 / win64: the .exe runs in Wine
         exe = build_exe(csrc, exe, rt, target=target) or exe
         env = oracle_env()

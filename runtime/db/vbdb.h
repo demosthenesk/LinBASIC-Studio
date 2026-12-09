@@ -51,8 +51,22 @@ typedef struct jcons {                  /* CONSTRAINT name PRIMARY KEY / UNIQUE 
 typedef struct jparam { char *name; int type; } jparam;
 typedef struct jctype { char name[64]; int type; } jctype;   /* the type of a computed column */
 
+/* a crosstab (TRANSFORM ... PIVOT, Phase 26): its parts in SQLite, run by the caller (daors.c xtab_run) */
+typedef struct jxitem { char *sql; char *name; int type, agg; char *bcol; } jxitem;   /* bcol: a column of the table */
+typedef struct jxtab {
+    char *from;                         /* " FROM ... [WHERE ...]" */
+    jxitem *g; int ng;                  /* GROUP BY */
+    jxitem *items; int nitems;          /* the SELECT list: the row headings (agg: an aggregate, as Sum(x) AS Total) */
+    char *val; int vtype;               /* TRANSFORM <aggregate>: the value of each cell */
+    char *pv; int ptype;                /* PIVOT <expr> */
+    char **in; char **inname; int nin;  /* PIVOT ... IN (...): the values and the names of the columns; -1: no IN */
+    char *order;                        /* " ORDER BY ..." or 0 */
+    char *btable;  /* FROM one table: its name (where a client cursor's changes go), or 0 */
+} jxtab;
+
 typedef struct jsql {
     int kind;
+    jxtab *xt;                          /* J_TRANSFORM */
     char *sql;                          /* SQLite text (select / insert / update / delete) */
     int returns;                        /* a SELECT */
     char *into;                         /* SELECT ... INTO into */

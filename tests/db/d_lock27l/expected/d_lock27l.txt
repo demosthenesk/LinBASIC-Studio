@@ -1,0 +1,33 @@
+== 1 the fronts open
+  ok A open front
+  ldb back after A's open: none
+  ok A dynaset of LT
+  ldb back after A's dynaset: 64 bytes [<pc>|admin]
+  ok B open front
+  ok B dynaset of LT
+  ok B open back
+  ldb back, both: 128 bytes [<pc>|admin] [<pc>|admin]
+== 2 an Edit of A through the link
+  ok A edit 20
+  ! B edit 20 through the link: 3260 Could not update; currently locked by user 'admin' on machine '<pc>'.
+  ! B edit 21 (the page of 20): 3260 Could not update; currently locked by user 'admin' on machine '<pc>'.
+  ok B edit 2 (another page)
+  ! B edit 20 in the back-end: 3260 Could not update; currently locked by user 'admin' on machine '<pc>'.
+  ! B execute 21 through the link: 3260 Could not update; currently locked by user 'admin' on machine '<pc>'.
+  ok A update 20
+  ok B edit 20 after A's update
+== 4 a transaction of A through the link
+  ok A update 55 in a transaction
+  B reads 55 through the link: 55
+  ! B edit 55: 3260 Could not update; currently locked by user 'admin' on machine '<pc>'.
+  ok B edit 2 (another page)
+  ! B execute 56 in the back-end: 3260 Could not update; currently locked by user 'admin' on machine '<pc>'.
+  ok A rollback
+  B reads 55 after the rollback: 55
+  ok B edit 55 after the rollback
+== 6 the back-end exclusive
+  ok B open back exclusive
+  ok A open back exclusive
+== 7 the end
+  ldb back, all closed: 128 bytes [<pc>|admin] [<pc>|admin]
+done

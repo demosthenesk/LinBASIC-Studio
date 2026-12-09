@@ -9,6 +9,7 @@
 #include "mdbjet.h"                            /* (the Jet files: mdbexport.c, jetread.c, jetwrite.c) */
 #include "../vbos.h"
 #include "odbc.h"                              /* (RegisterDatabase; daoodbc.inc) */
+#include "jetlock.h"                            /* (phase 27: other programs on the same file) */
 static void odbc_forget_dsn(const char *dsn);   /* daoodbc.inc */
 #include <ctype.h>
 #include <sys/stat.h>
@@ -76,12 +77,58 @@ void dao_err_set(int number, const char *desc, const char *src)
     coll_add(c, (vbobj)e);
 }
 
+/* ---- the messages of DAO 3.51 (Jet 3.5): the Data control of VB6 uses that DAO (VB6 oracle f_xtab26) */
+#include "jet35msg.inc"
+static int dao_v35;                     /* the call is of a Data control's objects */
+static int dao_v35_force;               /* the Data control itself opens (lb_dao35 of the DBEngine) */
+/* t: a text with | (|1 ...) for the arguments; m: the message: its arguments into a[] (pointers into buf); 1 if it matches */
+static int t_match(const char *t, const char *m, char a[][256], int *na)
+{
+    if (!*t) return !*m;
+    if (*t == '|') {
+        const char *rest = t + 1;
+        while (isdigit((unsigned char)*rest)) rest++;
+        for (const char *e = m; ; e++) {
+            int k = *na;
+            if (k < 8 && e - m < 255) {
+                snprintf(a[k], 256, "%.*s", (int)(e - m), m);
+                (*na)++;
+                if (t_match(rest, e, a, na)) return 1;
+                (*na)--;
+            }
+            if (!*e) return 0;
+        }
+    }
+    return *t == *m && t_match(t + 1, m + 1, a, na);
+}
+static void jet35_text(int n, char *msg, int cap)
+{
+    for (int i = 0; JET35[i].n; i++) {
+        if (JET35[i].n != n) continue;
+        char a[8][256]; int na = 0;
+        if (!t_match(JET35[i].t40, msg, a, &na)) continue;
+        /* the arguments in the order of the 3.5 text: |1 .. by number, | by place */
+        jbuf b = { 0 };
+        int k = 0;
+        for (const char *p = JET35[i].t35; *p; p++) {
+            if (*p != '|') { jb_put(&b, p, 1); continue; }
+            int idx = k++;
+            if (isdigit((unsigned char)p[1])) { idx = p[1] - '1'; p++; if (idx < 0 || idx > 8) idx = 0; }
+            if (idx < na) jb_s(&b, a[idx]);
+        }
+        snprintf(msg, (size_t)cap, "%s", b.p ? b.p : "");
+        jb_free(&b);
+        return;
+    }
+}
+
 void dao_raise(int number, const char *source, const char *fmt, ...)
 {
     char msg[1024];
     va_list ap; va_start(ap, fmt);
     vsnprintf(msg, sizeof msg, fmt, ap);
     va_end(ap);
+    if (dao_v35 || dao_v35_force) jet35_text(number, msg, sizeof msg);
     if (!source) source = dao_src;
     dao_err_set(number, msg, source);
     vb_raise_full(number, vb_sfromutf8(source), vb_sfromutf8(msg));
@@ -92,6 +139,11 @@ int jet_sqlite_error(sqlite3 *db, int rc, char *msg, int cap)
 {
     const char *m = sqlite3_errmsg(db);
     int ext = sqlite3_extended_errcode(db);
+    if (!strncmp(m, "LBJ", 3) && isdigit((unsigned char)m[3])) {   /* lb_lock() of the triggers (daolock.inc) */
+        const char *sp = strchr(m, ' ');
+        snprintf(msg, (size_t)cap, "%s", sp ? sp + 1 : "");
+        return atoi(m + 3);
+    }
     if ((rc & 0xff) == SQLITE_CONSTRAINT || (ext & 0xff) == SQLITE_CONSTRAINT) {
         const char *lb = strstr(m, "LB");
         if (lb && isdigit((unsigned char)lb[2])) {
@@ -349,8 +401,19 @@ static vbvar coll_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
             coll_load(fresh);
             dcoll *keep = coll_new(c->kind, 0);
             keep->loaded = 1;
+            if (c->kind == C_QUERYDEFS)         /* the QueryDefs read stay in their order, the new ones after them
+                                                 * (VB6 oracle d_xtab26b: qX, qS as made) */
+                for (int j = 0; j < c->n; j++) {
+                    int i = coll_find(fresh, obj_name(c->items[j]));
+                    if (i < 0) continue;
+                    ((dqd *)vb_oid(c->items[j]))->type = ((dqd *)vb_oid(fresh->items[i]))->type;
+                    coll_add(keep, c->items[j]);
+                }
             for (int i = 0; i < fresh->n; i++) {
+                if (c->kind == C_QUERYDEFS && coll_find(keep, obj_name(fresh->items[i])) >= 0) continue;
                 int j = coll_find(c, obj_name(fresh->items[i]));
+                if (j >= 0 && c->kind == C_QUERYDEFS)   /* (a crosstab: 0 when made, 16 after Refresh, d_xtab26b) */
+                    ((dqd *)vb_oid(c->items[j]))->type = ((dqd *)vb_oid(fresh->items[i]))->type;
                 coll_add(keep, j >= 0 ? c->items[j] : fresh->items[i]);
             }
             coll_clear_items(c);
@@ -507,7 +570,16 @@ static vbvar engine_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, 
         dws *w = ws_new(n, u);
         return dao_retobj((vbobj)w);
     }
-    if (!strcmp(name, "idle") || !strcmp(name, "setoption")) return vb_v_empty();
+    if (!strcmp(name, "idle")) {             /* dbRefreshCache: the rows the others changed read again (jetlock.c) */
+        if (argc < 1 || dao_missing(argc, argv, 0) || (vb_v2l(argv[0]) & 8)) jl_refresh();
+        return vb_v_empty();
+    }
+    if (!strcmp(name, "setoption")) {        /* dbPageTimeout 6, dbLockRetry 57, dbLockDelay 63 (the others: Jet's tuning) */
+        if (argc < 2) { vb_raise(450); return vb_v_empty(); }
+        long opt = vb_v2l(argv[0]), v = vb_v2l(argv[1]);
+        if (opt == 6) jl_set(3, v); else if (opt == 57) jl_set(1, v); else if (opt == 63) jl_set(2, v);
+        return vb_v_empty();
+    }
     if (!strcmp(name, "registerdatabase")) {
         /* RegisterDatabase Dsn, Driver, Silent, Attributes: a data source of the user (odbc.c) */
         char *dsn = strdup(argc > 0 ? dao_str(argv[0]) : ""), *drv = strdup(argc > 1 ? dao_str(argv[1]) : "");
@@ -575,6 +647,8 @@ static void db_close(ddb *d);
 static vbobj db_open(dws *w, const char *path, int exclusive, int ro, const char *connect);
 static vbobj db_create(dws *w, const char *path, const char *locale, int options);
 
+#include "daolock.inc"
+
 static void odbc_trans(ddb *d, int what);       /* daoodbc.inc */
 static int ws_trans(dws *w, int what)
 {
@@ -587,7 +661,8 @@ static int ws_trans(dws *w, int what)
     snprintf(sp, sizeof sp, "lbtrans%d", what ? w->trans : w->trans + 1);
     for (int i = 0; i < w->dbs->n; i++) {
         ddb *d = (ddb *)vb_oid(w->dbs->items[i]);
-        if (d->closed) continue;
+        if (d->closed || d->ado) continue;     /* (a Connection of ADO has its own transactions) */
+        if (dao_undo_trans(d, what, what ? w->trans : w->trans + 1)) continue;   /* shared with other programs */
         char sql[80];
         if (what == 0) snprintf(sql, sizeof sql, "SAVEPOINT %s", sp);
         else if (what == 1) snprintf(sql, sizeof sql, "RELEASE %s", sp);
@@ -596,13 +671,23 @@ static int ws_trans(dws *w, int what)
         odbc_trans(d, what);                    /* and the data sources of ODBC it uses */
     }
     w->trans += what ? -1 : 1;
-    if (what == 1 && w->trans == 0)             /* committed: the Jet files written */
-        for (int i = 0; i < w->dbs->n; i++) db_export((ddb *)vb_oid(w->dbs->items[i]));
+    if (what == 1 && w->trans == 0)             /* committed: the Jet files written (one another program has open: the
+                                                 * copy is the file while it is open, the last to close it writes it) */
+        for (int i = 0; i < w->dbs->n; i++) { ddb *d = (ddb *)vb_oid(w->dbs->items[i]); if (!dao_jl_others(d->jl)) db_export(d); }
     return 0;
 }
 
 static vbvar ws_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
 {
+    if (!strcmp(name, "lb_opendatabase35")) {  /* the Data control (data.inc): OpenDatabase of DAO 3.51 */
+        int save = dao_v35_force;
+        dao_v35_force = 1;
+        vbvar v = ws_member(o, "opendatabase", kind, argc, argv, found);
+        dao_v35_force = save;
+        vbobj dbo = vb_errpend ? 0 : vb_v2obj(v);
+        if (dbo && vb_oid(dbo)->cls == &vb_cls_dao_database) ((ddb *)vb_oid(dbo))->dao35 = 1;
+        return v;
+    }
     dws *w = (dws *)vb_oid(o);
     *found = 1;
     dao_src = "DAO.Workspace";
@@ -841,11 +926,12 @@ static char *jet_copy_path(const char *file)
 }
 
 /* the SQLite copy of a Jet file, made again when the .mdb is newer (malloc), 0 if it cannot be read */
-static char *jet_sqlite_copy(const char *file)
+static char *jet_sqlite_copy(const char *file, int may)
 {
     char *copy = jet_copy_path(file);
     struct stat a, b;
     int fresh = stat(copy, &b) == 0 && stat(file, &a) == 0 && b.st_mtime >= a.st_mtime;
+    if (!may && stat(copy, &b) == 0) fresh = 1;   /* (another program has it open: the copy is the file now) */
     if (!fresh) {
         char err[512];
         if (mdb_import(file, copy, err, sizeof err)) { free(copy); return 0; }
@@ -865,7 +951,17 @@ static long long file_mtime(const char *p, long long *sz)
 #ifdef __linux__
     return (long long)st.st_mtim.tv_sec * 1000000000LL + st.st_mtim.tv_nsec;
 #else
-    return (long long)st.st_mtime * 1000000000LL;
+    /* (whole seconds here: a change in the second of the attach was not seen, Wine d_jetlink; the change counter of
+     * the SQLite file, bytes 24..27 of its header, tells it) */
+    long long cc = 0;
+    FILE *f = fopen(p, "rb");
+    if (f) {
+        unsigned char h[28];
+        if (fread(h, 1, 28, f) == 28 && !memcmp(h, "SQLite format 3", 15))
+            cc = (long long)((unsigned)h[24] << 24 | (unsigned)h[25] << 16 | (unsigned)h[26] << 8 | h[27]) % 1000000000LL;
+        fclose(f);
+    }
+    return (long long)st.st_mtime * 1000000000LL + cc;
 #endif
 }
 static void copy_touch(const char *copy) { utime(copy, 0); }
@@ -874,8 +970,11 @@ static int db_export(ddb *d)
 {
     if (!d->jetfile || d->ro || !d->db || d->closed || !sqlite3_get_autocommit(d->db)) return 0;
     if (sqlite3_total_changes64(d->db) == d->jetbase) return 0;
+    if (!jl_may_export(d)) return 0;            /* a transaction of a session is open: its end writes the file */
     char err[512];
+    jl_lock_other(JS(d), 0, 1);                 /* (one program at a time writes it) */
     int r = mdb_export(d->db, d->jetfile, err, sizeof err);
+    jl_lock_other(JS(d), 0, 0);
     if (r) fprintf(stderr, "LinBASIC: %s was not written: %s (the changes are kept in %s)\n", d->jetfile, err, d->file);
     else {
         if (*err) fprintf(stderr, "LinBASIC: %s: %s\n", d->jetfile, err);
@@ -898,9 +997,19 @@ static void ext_export(ddb *d)
         sqlite3 *s = 0;
         if (mdb_is_jet(mdb) && sqlite3_open_v2(f, &s, SQLITE_OPEN_READWRITE, 0) == SQLITE_OK) {
             jet_register(s);
+            sqlite3_busy_timeout(s, 5000);
+            /* (phase 27: a transaction of another program open in it: that program writes it at its end) */
+            sqlite3_stmt *u = 0;
+            int pending = sqlite3_prepare_v2(s, "SELECT 1 FROM main.MSysLB_Undo LIMIT 1", -1, &u, 0) == SQLITE_OK && sqlite3_step(u) == SQLITE_ROW;
+            sqlite3_finalize(u);
+            jlsess *xs = d->xjl[i] ? d->xjl[i]->s : 0;
             char err[512];
-            if (mdb_export(s, mdb, err, sizeof err)) fprintf(stderr, "LinBASIC: %s was not written: %s\n", mdb, err);
-            else copy_touch(f);
+            if (!pending) {
+                jl_lock_other(xs, 0, 1);
+                if (mdb_export(s, mdb, err, sizeof err)) fprintf(stderr, "LinBASIC: %s was not written: %s\n", mdb, err);
+                else copy_touch(f);
+                jl_lock_other(xs, 0, 0);
+            }
         }
         sqlite3_close(s);
         free(mdb);
@@ -912,7 +1021,7 @@ static void ext_export(ddb *d)
 static ddb **jet_dbs; static int jet_ndbs;
 static void jet_at_end(void)
 {
-    for (int i = 0; i < jet_ndbs; i++) { db_export(jet_dbs[i]); ext_export(jet_dbs[i]); }
+    for (int i = 0; i < jet_ndbs; i++) { jl_before_close(jet_dbs[i]); db_export(jet_dbs[i]); ext_export(jet_dbs[i]); }
 }
 static void jet_track(ddb *d)
 {
@@ -946,6 +1055,12 @@ static void jet_compact(const char *a, const char *b, int compact, int opts, con
 {
     for (int i = 0; i < jet_ndbs; i++) if (jet_dbs[i]->jetfile && !strcmp(jet_dbs[i]->jetfile, a)) db_export(jet_dbs[i]);
     char err[512];
+    {   /* another program has it open: as Jet, not compacted (phase 27) */
+        int e; char m[600]; static int key;
+        jlsess *s = jl_open(a, a, 0, &key, 1, 0, 0, &e, m, sizeof m);
+        if (!s) { dao_raise(e, "DAO.DbEngine", "%s", m); return; }
+        jl_close(s);
+    }
     if (compact && file_exists(b)) { dao_raise(3204, "DAO.DbEngine", "Database already exists."); return; }
     int ver = mdb_is_jet(a), want = opts & (1 | 8 | 16 | 32) ? 3 : opts & 64 ? 4 : ver;
     if (ver == 4 && want == 3) {                /* Jet 4 into an older format: never (VB6 oracle d_jetdec) */
@@ -1128,9 +1243,16 @@ int dao_ext_schema(ddb *d, const char *path, const char *connect, int *err, char
     if (full_path(file, ra) && full_path(mine, rb) && same_file(ra, rb)) { free(file); free(mine); return 0; }
     free(mine);
     char *use = file;
+    jlsess *xs = 0;                             /* (phase 27: the session of the Jet file, as the other programs see it) */
     if (mdb_is_jet(file)) {
-        use = jet_sqlite_copy(file);
-        if (!use) { free(file); *err = 3343; snprintf(msg, (size_t)cap, "Unrecognized database format '%s'.", path); return -1; }
+        char *cp = jet_copy_path(file), rcp[4096];
+        if (!full_path(cp, rcp)) snprintf(rcp, sizeof rcp, "%s", cp);
+        free(cp);
+        for (int i = 0; i < d->next; i++) if (same_file(d->ext[i].file, rcp)) { free(file); return i + 1; }
+        xs = jl_attach_ext(d, file, path, err, msg, cap);
+        if (!xs) { free(file); return -1; }
+        use = jet_sqlite_copy(file, !jl_others(xs));
+        if (!use) { jl_close(xs); free(file); *err = 3343; snprintf(msg, (size_t)cap, "Unrecognized database format '%s'.", path); return -1; }
         free(file);
     } else {
         char head[16] = { 0 };
@@ -1145,9 +1267,10 @@ int dao_ext_schema(ddb *d, const char *path, const char *connect, int *err, char
     char real[4096];
     if (!full_path(use, real)) snprintf(real, sizeof real, "%s", use);
     for (int i = 0; i < d->next; i++)
-        if (same_file(d->ext[i].file, real)) { free(use); return i + 1; }
+        if (same_file(d->ext[i].file, real)) { free(use); jl_close(xs); return i + 1; }
     if (d->next >= DAO_MAXEXT) {
         free(use);
+        jl_close(xs);
         *err = 3048; snprintf(msg, (size_t)cap, "Can't open any more databases.");
         return -1;
     }
@@ -1162,6 +1285,7 @@ int dao_ext_schema(ddb *d, const char *path, const char *connect, int *err, char
     }
     free(use);
     if (rc != SQLITE_DONE && rc != SQLITE_OK) {
+        jl_close(xs);
         *err = 3051;
         snprintf(msg, (size_t)cap, "The Microsoft Jet database engine cannot open the file '%s'.  It is already opened exclusively by another user, or you need permission to view its data.", path);
         return -1;
@@ -1169,6 +1293,7 @@ int dao_ext_schema(ddb *d, const char *path, const char *connect, int *err, char
     d->ext[d->next].file = strdup(real);
     d->ext[d->next].mt = file_mtime(real, &d->ext[d->next].sz);
     d->next++;
+    jl_attached(d, xs, n);                      /* (its triggers, its locks: phase 27) */
     return n;
 }
 int dao_ext_link(ddb *d, const char *connect, int *err, char *msg, int cap)
@@ -1243,9 +1368,16 @@ static vbobj db_open(dws *w, const char *path, int exclusive, int ro, const char
         dao_raise(3031, "DAO.Workspace", "Not a valid password.");
         return 0;
     }
+    if (jet && jl_attach(d, file, path, w, exclusive, ro)) {   /* the other programs that have it open */
+        free(file); free(jetpw);
+        vb_orelease((vbobj)d);
+        return 0;
+    }
     if (jet) {
         /* a Jet file: read through its SQLite copy (made again when the .mdb is newer) */
-        char *copy = jet_sqlite_copy(file);
+        jl_mutex(JS(d), 1);
+        char *copy = jet_sqlite_copy(file, !dao_jl_others(d->jl));
+        jl_mutex(JS(d), 0);
         if (!copy) {
             free(file);
             vb_orelease((vbobj)d);
@@ -1271,6 +1403,7 @@ static vbobj db_open(dws *w, const char *path, int exclusive, int ro, const char
     if (!ro) schema_init(d);
     if (!jet) read_version(d);
     else db_order(d);                           /* (before jetbase: its REINDEX is not a change of the file) */
+    jl_connected(d);
     if (jet && !ro) {
         d->jetfile = native_path(path);
         d->jetbase = sqlite3_total_changes64(d->db);
@@ -1288,13 +1421,16 @@ static void db_close(ddb *d)
 {
     if (d->closed) return;
     while (d->rss->n) rs_close((drs *)vb_oid(d->rss->items[0]));
+    jl_before_close(d);
     if (d->trans) sqlite3_exec(d->db, "ROLLBACK", 0, 0, 0);
     if (!sqlite3_get_autocommit(d->db)) sqlite3_exec(d->db, "ROLLBACK", 0, 0, 0);   /* (a transaction not committed) */
     db_export(d);
     sqlite3_close_v2(d->db);
     d->db = 0;
     d->closed = 1;
+    jl_detach(d);
     ext_export(d);
+    jl_detach_ext(d);
     jet_untrack(d);
     dws *w = (dws *)d->ws;
     if (w) for (int i = 0; i < w->dbs->n; i++) if (vb_oid(w->dbs->items[i]) == (vbobj)d) { vb_oaddref((vbobj)d); coll_remove(w->dbs, i); vb_orelease((vbobj)d); break; }
@@ -1304,10 +1440,13 @@ static void db_clear(vbobj o)
 {
     ddb *d = (ddb *)o;
     if (!d->closed && d->db) {
+        jl_before_close(d);
         db_export(d);
         sqlite3_close_v2(d->db); d->db = 0;
         ext_export(d);
     }
+    jl_detach(d);
+    jl_detach_ext(d);
     jet_untrack(d);
     free(d->name); free(d->file); free(d->connect); free(d->jetfile); free(d->jetpw);
     for (int i = 0; i < d->next; i++) free(d->ext[i].file);
@@ -1396,7 +1535,7 @@ static int db_execute(ddb *d, const char *sql, int options, vbobj qd, long *affe
         jsql_free(&j);
         return r ? -1 : 0;
     }
-    if (j.kind == J_SELECT && j.returns) {
+    if ((j.kind == J_SELECT || j.kind == J_TRANSFORM) && j.returns) {
         jsql_free(&j);
         dao_raise(3065, "DAO.Database", "Cannot execute a select query.");
         return -1;
@@ -1489,6 +1628,8 @@ static int db_execute(ddb *d, const char *sql, int options, vbobj qd, long *affe
         if (j.into_ext > 0) jb_f(&s, "\"lbext%d\".", j.into_ext);
         jb_qid(&s, j.into, -1); jb_s(&s, " "); jb_s(&s, j.sql);
     } else jb_s(&s, j.sql);
+    dao_jl_prepare(d, (options & dbFailOnError) != 0);   /* phase 27: tables other programs deny, rows they locked */
+    if (j.table && !extq[0] && dao_deny_state(d->jl, real, 1, "DAO.Database")) { jb_free(&s); free(vals); jsql_free(&j); return -1; }
     ocap cap;
     ocap_begin(d, &j, &cap);                    /* a table of ODBC: its changes logged, to go to the server */
     sqlite3_stmt *st = 0;
@@ -1497,7 +1638,18 @@ static int db_execute(ddb *d, const char *sql, int options, vbobj qd, long *affe
     if (rc != SQLITE_OK) { ocap_end(d, &cap, 0, ""); dao_raise_sqlite(d, rc, "DAO.Database"); free(vals); jsql_free(&j); return -1; }
     for (int i = 0; i < j.nbinds; i++) jet_bind(st, i + 1, vals[i], 0);
     free(vals);
+    long long t0 = jl_now_ms();
     rc = sqlite3_step(st);
+    jl_trace("execute", t0);
+    /* a row of a page another program locked (dbFailOnError): the statement again, LockRetry times (phase 27) */
+    for (long tries = 0; rc != SQLITE_DONE && tries < jl_get(1); tries++) {
+        const char *m = sqlite3_errmsg(d->db);
+        if (strncmp(m, "LBJ3260", 7) && strncmp(m, "LBJ3188", 7)) break;
+        sqlite3_reset(st);
+        jl_sleep(jl_get(2));
+        dao_jl_prepare(d, (options & dbFailOnError) != 0);
+        rc = sqlite3_step(st);
+    }
     if (rc == SQLITE_DONE) *affected = sqlite3_changes(d->db);
     char emsg[1024]; int enr = 0;
     if (rc != SQLITE_DONE) enr = jet_sqlite_error(d->db, rc, emsg, sizeof emsg);
@@ -1523,6 +1675,18 @@ vbobj dao_open_path(const char *path, int ro, const char *pwd)
     jb_free(&c);
     return d;
 }
+/* ADO's (a Connection of Jet OLEDB): its own session (the user "Admin"); Mode adModeShareExclusive, ...DenyWrite */
+vbobj dao_open_path_ado(const char *path, int ro, const char *pwd, int excl, int denywrite)
+{
+    jbuf c = { 0 };
+    if (pwd && *pwd) { jb_s(&c, ";PWD="); jb_s(&c, pwd); }
+    open_engine = 1; open_denywrite = denywrite;
+    vbobj d = db_open((dws *)vb_oid(dao_workspace0()), path, excl, ro, c.p ? c.p : "");
+    open_engine = 0; open_denywrite = 0;
+    if (d) DB(d)->ado = 1;
+    jb_free(&c);
+    return d;
+}
 /* a database in memory (a recordset of ADO without a connection): an owned reference */
 vbobj dao_memory_db(void)
 {
@@ -1544,6 +1708,7 @@ static vbvar db_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbva
     ddb *d = (ddb *)vb_oid(o);
     int set = kind == VBM_LET || kind == VBM_SET;
     *found = 1;
+    (void)0;
     dao_src = "DAO.Database";
     if (d->closed && strcmp(name, "close")) { dao_raise(3420, "DAO.Database", "Object invalid or no longer set."); return vb_v_empty(); }
     if (!strcmp(name, "tabledefs") || !strcmp(name, "")) {
@@ -2246,17 +2411,36 @@ static void rsclear(vbobj o) { rs_clear(o); }
 #include "daoprops.inc"
 
 /* ---------------------------------------------------------------- the classes */
+/* the objects of a Data control's database: the calls on them give DAO 3.51's texts */
+static int obj35(vbobj o)
+{
+    o = vb_oid(o);
+    if (!o) return 0;
+    if (o->cls == &vb_cls_dao_database) return ((ddb *)o)->dao35;
+    if (o->cls == &vb_cls_dao_recordset) { drs *r = (drs *)o; return r->db && DB(r->db)->dao35; }
+    if (o->cls == &vb_cls_dao_querydef) { dqd *q = (dqd *)o; return q->db && DB(q->db)->dao35; }
+    if (o->cls == &vb_cls_dao_tabledef) { dtd *t = (dtd *)o; return t->db && DB(t->db)->dao35; }
+    if (o->cls == &vb_cls_dao_field) { dfld *f = (dfld *)o; return f->owner && obj35(f->owner); }
+    return 0;
+}
+#define W35(f) static vbvar f##35(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found) \
+    { int save = dao_v35; dao_v35 = save || obj35(o); vbvar v = f(o, name, kind, argc, argv, found); dao_v35 = save; return v; }
+W35(db_member)
+W35(rs_member)
+W35(field_member)
+W35(querydef_member)
+W35(tabledef_member)
 #define FB(f) 0, 0, 0, f
 const vb_class vb_cls_dao_dbengine = { "DBEngine", sizeof(deng), 0, 0, engine_clear, 0, 0, "workspaces", FB(engine_member) };
 const vb_class vb_cls_dao_workspace = { "Workspace", sizeof(dws), 0, 0, ws_clear, 0, 0, "databases", FB(ws_member) };
-const vb_class vb_cls_dao_database = { "Database", sizeof(ddb), 0, 0, db_clear, 0, 0, "tabledefs", FB(db_member) };
-const vb_class vb_cls_dao_tabledef = { "TableDef", sizeof(dtd), dao_tabledef_init, 0, tabledef_clear, 0, 0, "fields", FB(tabledef_member) };
-const vb_class vb_cls_dao_field = { "Field", sizeof(dfld), dao_field_init, 0, field_clear, 0, 0, "value", FB(field_member) };
+const vb_class vb_cls_dao_database = { "Database", sizeof(ddb), 0, 0, db_clear, 0, 0, "tabledefs", FB(db_member35) };
+const vb_class vb_cls_dao_tabledef = { "TableDef", sizeof(dtd), dao_tabledef_init, 0, tabledef_clear, 0, 0, "fields", FB(tabledef_member35) };
+const vb_class vb_cls_dao_field = { "Field", sizeof(dfld), dao_field_init, 0, field_clear, 0, 0, "value", FB(field_member35) };
 const vb_class vb_cls_dao_index = { "Index", sizeof(dix), dao_index_init, 0, index_clear, 0, 0, "name", FB(index_member) };
 const vb_class vb_cls_dao_relation = { "Relation", sizeof(drel), dao_relation_init, 0, relation_clear, 0, 0, "fields", FB(relation_member) };
-const vb_class vb_cls_dao_querydef = { "QueryDef", sizeof(dqd), dao_querydef_init, 0, querydef_clear, 0, 0, "parameters", FB(querydef_member) };
+const vb_class vb_cls_dao_querydef = { "QueryDef", sizeof(dqd), dao_querydef_init, 0, querydef_clear, 0, 0, "parameters", FB(querydef_member35) };
 const vb_class vb_cls_dao_parameter = { "Parameter", sizeof(dpar), 0, 0, param_clear, 0, 0, "value", FB(param_member) };
-const vb_class vb_cls_dao_recordset = { "Recordset", sizeof(drs), 0, 0, rsclear, 0, 0, "fields", FB(rs_member) };
+const vb_class vb_cls_dao_recordset = { "Recordset", sizeof(drs), 0, 0, rsclear, 0, 0, "fields", FB(rs_member35) };
 const vb_class vb_cls_dao_error = { "Error", sizeof(derr), 0, 0, error_clear, 0, 0, "description", FB(error_member) };
 const vb_class vb_cls_dao_coll = { "Collection", sizeof(dcoll), 0, 0, coll_clear, 0, 0, "item", coll_each_count, coll_each_item, 0, coll_member };
 const vb_class vb_cls_dao_property = { "Property", sizeof(dprop), 0, 0, prop_clear, 0, 0, "value", FB(prop_member) };

@@ -8225,7 +8225,67 @@ def t_wizmgr22(d):
         w.S.save()
 
 
-TESTS = {"t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
+def t_xtab26(d):
+    """crosstab queries in the IDE (phase 26): Run of the Query Designer shows a TRANSFORM ... PIVOT (a column for each
+    value of the PIVOT), VisData's SQL Statement window opens one (Execute: "Cannot execute a select query.", then the
+    rows), Save keeps it as a QueryDef and a query of it runs"""
+    settings.S["data_links"] = []
+    w = MainWindow()
+    w.show()
+    db = _qd_db(w, d)
+    cs = f"Provider=Microsoft.Jet.OLEDB.4.0;Data Source={db}"
+    # ---- the Query Designer of a command: Run
+    w.add_module("DataEnvironment")
+    dem = w.project.module("DataEnvironment1")
+    de = w.design_windows[dem].widget()
+    de.cpage.show_conn(de.model.conns[0])
+    de.cpage.cs.setText(cs)
+    de.cpage.apply()
+    de.add_command(False)
+    cmd = de.model.cmds[0]
+    de.mpage.show_cmd(cmd)
+    q = de.sql_builder(cmd)
+    q.quiet = True
+    q.set_sql("TRANSFORM Sum(Freight) SELECT CustID FROM Orders GROUP BY CustID PIVOT OrderID")
+    assert q.run() == 2, q.last_message
+    r = q.results
+    heads = [r.horizontalHeaderItem(j).text() for j in range(r.columnCount())]
+    assert heads == ["CustID", "10", "11", "12"], heads
+    assert [r.item(0, 0).text(), r.item(1, 0).text()] == ["ALFKI", "AROUT"]
+    assert r.item(0, 1).text().replace(",", ".").startswith("100.5") and r.item(1, 3).text().replace(",", ".").startswith("7.25")
+    q.set_sql("TRANSFORM Count(*) SELECT City FROM Customers GROUP BY City PIVOT Name IN ('Alfreds', 'Nobody')")
+    assert q.run() == 2
+    heads = [r.horizontalHeaderItem(j).text() for j in range(r.columnCount())]
+    assert heads == ["City", "Alfreds", "Nobody"], heads
+    # ---- VisData: the SQL Statement window, Save, a query of the saved crosstab
+    vd = w.visual_data_manager()
+    vd.quiet = True
+    db2 = os.path.join(d, "vx.mdb")
+    vd.answers = [db2]
+    assert vd.new_mdb(70) and vd.s.db is not None
+    vd.s.db.call("Execute", "CREATE TABLE Sales (ID COUNTER, Region TEXT(20), Product TEXT(20), Qty LONG)")
+    for row in ("'East', 'Apple', 10", "'East', 'Pear', 5", "'West', 'Apple', 7", "'North', 'Plum', 3"):
+        vd.s.db.call("Execute", f"INSERT INTO Sales (Region, Product, Qty) VALUES ({row})")
+    xt = "TRANSFORM Sum(Qty) SELECT Region FROM Sales GROUP BY Region PIVOT Product"
+    vd.sqlwin.text.setPlainText(xt)
+    vd.answers = [False]                        # (not a pass-through query)
+    f = vd.sqlwin.execute()
+    assert f is not None and f.nrows == 3, vd.messages
+    names = [f.rs.get("Fields", i).get("Name") for i in range(f.rs.get("Fields").get("Count"))]
+    assert names == ["Region", "Apple", "Pear", "Plum"], names
+    assert f.rs.get("Updatable") is False
+    f.close_form()
+    vd.answers = ["Xt", False]
+    assert vd.sqlwin.save() == "Xt"
+    assert vd.s.db.get("QueryDefs", "Xt").get("SQL").startswith("TRANSFORM Sum(Qty)\r\nSELECT Region")
+    vd.sqlwin.text.setPlainText("SELECT * FROM Xt WHERE Region <> 'West' ORDER BY Region DESC")
+    vd.answers = [False]
+    f = vd.sqlwin.execute()
+    assert f is not None and f.nrows == 2 and f.rs.get("Fields", "Region").get("Value") == "North", vd.messages
+    f.close_form()
+
+
+TESTS = {"t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir}

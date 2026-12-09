@@ -366,7 +366,31 @@ long vbos_shell(const char *cmd, int style)
     return (long)pi.dwProcessId;
 #else
     (void)style;
-    if (!shell_program_exists(cmd)) return -1;
+    /* a program of Windows: Shell App.Path & "\prog.exe" (the path with backslashes, the .exe of Windows): the
+     * program of that name here (phase 27: d_lock27 starts itself as B) */
+    char *alt = 0;
+    if (!shell_program_exists(cmd)) {
+        const char *c = cmd;
+        while (*c == ' ' || *c == '\t') c++;
+        int q = *c == '"';
+        const char *b = c + q, *e = b;
+        if (q) while (*e && *e != '"') e++;
+        else while (*e && *e != ' ' && *e != '\t') e++;
+        char prog[1024];
+        snprintf(prog, sizeof prog, "%.*s", (int)(e - b), b);
+        for (char *p = prog; *p; p++) if (*p == '\\') *p = '/';
+        size_t n = strlen(prog);
+        for (int k = 0; k < 2 && !alt; k++) {
+            if (k == 1) { if (n > 4 && !strcasecmp(prog + n - 4, ".exe")) prog[n - 4] = 0; else break; }
+            if (strchr(prog, '/') && access(prog, X_OK) == 0) {
+                const char *rest = q && *e == '"' ? e + 1 : e;
+                alt = malloc(strlen(prog) + strlen(rest) + 4);
+                sprintf(alt, "'%s'%s", prog, rest);
+            }
+        }
+        if (!alt) return -1;
+        cmd = alt;
+    }
     fflush(0);
     pid_t pid = fork();
     if (pid < 0) return -1;
@@ -376,6 +400,7 @@ long vbos_shell(const char *cmd, int style)
         _exit(0);
     }
     int st; waitpid(pid, &st, 0);               /* the grandchild runs on its own: no zombie */
+    free(alt);
     return (long)pid + 1;
 #endif
 }

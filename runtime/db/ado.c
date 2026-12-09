@@ -8,6 +8,7 @@
  * a client cursor set apart from its connection) has its rows in a SQLite database in memory.
  * Copyright (C) 2026 Demosthenes Koptsis.
  * GPL-3.0-or-later WITH the LinBASIC Studio Runtime Library Exception (RUNTIME-EXCEPTION). */
+#include "jetlock.h"
 #include "daoint.h"
 #include <ctype.h>
 #include <math.h>
@@ -134,6 +135,10 @@ typedef struct ars {
     char *datamember;                   /* DataMember, DataSource: kept in any state (the Data Object Wizard's
                                          * classes set DataMember of a closed recordset: VB6 oracle do1) */
     vbobj datasource;                   /* (counted) */
+    int xcc;                            /* a client cursor of a crosstab: in memory, the Cursor Engine's (d_xtab26b) */
+    char *xsql; vbobj xqd; int xtype;   /* ... and what made it (Requery): the Jet SQL, its QueryDef (counted), DAO type */
+    struct abatch { int row, op; vbvar *old; int *dirty; } *bat;   /* adLockBatchOptimistic: the changes UpdateBatch sends */
+    int nbat, batlast;                  /* ... the row its last Update kept (EditMode adEditInProgress there), -1 */
     int in_delete;                      /* the Update that follows a Delete of a client cursor: EditMode adEditDelete,
                                          * Status adRecDeleted in its WillChangeRecord (VB6 oracle do2) */
 } ars;
@@ -165,6 +170,7 @@ static void chap_free(struct achap *a);
 static int starts_word(const char *s, const char *w);
 static void odbc_rs_props(ars *r, alist *l);
 static void ot_free(struct otarget *t);
+static void batch_clear(struct ars *r);
 vbvar alist_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found);
 
 /* ---------------------------------------------------------------- errors of the provider */
@@ -180,7 +186,10 @@ static vb_i32 hr_of(int jet, int ctx)
     case 3306: case 3346: case 3065:
         return -2147217900;                                 /* DB_E_ERRORSINCOMMAND */
     case 3464: return -2147217913;                          /* DB_E_CANTCONVERTVALUE */
+    case 3027: return -2147217911;                          /* DB_SEC_E_PERMISSIONDENIED (a crosstab's field, d_xtab26) */
     case 3163: case 3349: case 3421: return -2147217887;    /* DB_E_ERRORSOCCURRED */
+    case 3197: return -2147217887;                          /* another changed the row since (VB6 oracle l1) */
+    case 3260: case 3188: case 3045: case 3356: case 3261: case 3262: case 3211: return -2147467259;   /* the locks */
     }
     if (ctx == 1) return -2147217887;
     return -2147467259;                                     /* E_FAIL */
@@ -538,6 +547,13 @@ static int discover(acn *cn, ddb *d, const char *sql, jsql *j, char ***pnames, i
         }
         if (j->kind >= J_CREATE_TABLE && j->kind <= J_DROP_CONSTRAINT) break;
         if (!j->sql) break;
+        if (dao_xtab_named(d, j, 0, 1) < 0) {         /* SELECT ... FROM a saved crosstab: its rows first */
+            jsql_free(j);
+            for (int i = 0; i < nn; i++) free(names[i]);
+            free(names);
+            dao_failed(cn, 0);
+            return -1;
+        }
         sqlite3_stmt *st = 0;
         int prc = sqlite3_prepare_v2(d->db, j->sql, -1, &st, 0);
         if (prc == SQLITE_OK) { sqlite3_finalize(st); break; }
@@ -617,6 +633,29 @@ static int run_sql(acn *cn, ddb *d, const char *sql, vbvar *vals, int nvals, int
         if (v.vt == VT_EMPTY) v = vb_v_null();
         vb_vset(&p->value, v);
     }
+    {   /* the parameters of the saved crosstabs it reads (SELECT * FROM qP): the values after the statement's own
+         * (VB6 oracle d_xtab26b); none given: "No value given ..." */
+        int k = nb > j.nparams ? nb : j.nparams;
+        for (int m = 0; m < q->params->n; m++) {
+            dpar *p = (dpar *)q->params->items[m];
+            char pn[256]; dao_param_plain(p->name, pn, sizeof pn);
+            int own = 0;
+            for (int i = 0; i < nb && !own; i++) { char b[256]; dao_param_plain(j.binds[i], b, sizeof b); own = !strcasecmp(b, pn); }
+            for (int i = 0; i < j.nparams && !own; i++) { char b[256]; dao_param_plain(j.params[i].name, b, sizeof b); own = !strcasecmp(b, pn); }
+            if (own || strchr(p->name, '!')) continue;   /* (Forms!x: the statement's own) */
+            if (k >= nvals) {
+                jsql_free(&j);
+                for (int i = 0; i < nn; i++) free(names[i]);
+                free(names);
+                vb_orelease((vbobj)q);
+                provider_raise(cn, -2147217904, 3061, "No value given for one or more required parameters.");
+                return -1;
+            }
+            vbvar v = vb_v_letval(vals[k++]);
+            if (v.vt == VT_EMPTY) v = vb_v_null();
+            vb_vset(&p->value, v);
+        }
+    }
     int returns = j.returns && (j.kind == J_SELECT || j.kind == J_TRANSFORM) && !j.into;
     jsql_free(&j);
     for (int i = 0; i < nn; i++) free(names[i]);
@@ -637,6 +676,16 @@ static int run_sql(acn *cn, ddb *d, const char *sql, vbvar *vals, int nvals, int
     }
     vb_orelease((vbobj)q);
     return r;
+}
+
+/* a saved query that reads saved crosstabs with parameters (SELECT * FROM qP): by its name it is not run (VB6 oracle
+ * d_xtab26b: "Invalid SQL statement ...", as a query of PARAMETERS) */
+static int nested_params_of(ddb *d, const char *sql)
+{
+    dqd *a = querydef_new(0, "", sql), *b = querydef_new((vbobj)d, "", sql);
+    int n = b->params->n - a->params->n;
+    vb_orelease((vbobj)a); vb_orelease((vbobj)b);
+    return n;
 }
 
 /* what a CommandText is: a table, a saved query, SQL; *sql: the statement, *src: the Source */
@@ -691,7 +740,7 @@ static int resolve_cmd(acn *cn, ddb *d, const char *text, int type, char **sql, 
             if (sqlite3_step(st) == SQLITE_ROW) qs = strdup((const char *)sqlite3_column_text(st, 0));
             sqlite3_finalize(st);
         }
-        if (qs && !starts_word(qs, "parameters")) { *sql = qs; *src = strdup(text); return 0; }
+        if (qs && !starts_word(qs, "parameters") && nested_params_of(d, qs) <= 0) { *sql = qs; *src = strdup(text); return 0; }
         free(qs);
     }
     provider_raise(cn, -2147217900, 3129, MSG_BADSQL);
@@ -781,11 +830,18 @@ static int cn_open(acn *c)
     }
     char *mode = cs_get(cs, "Mode");
     int ro = (c->mode == 1) || (mode && !strncasecmp(mode, "read", 4) && !strcasestr(mode, "write"));
+    /* adModeShareExclusive 12, adModeShareDenyWrite 8 (phase 27: the other programs) */
+    int excl = (c->mode & 12) == 12 || (mode && strcasestr(mode, "exclusive"));
+    int denyw = !excl && ((c->mode & 12) == 8 || (mode && strcasestr(mode, "deny write")));
     free(mode);
+    {   /* the settings of Jet's locks */
+        static const char *const K[3] = { "Jet OLEDB:Lock Retry", "Jet OLEDB:Lock Delay", "Jet OLEDB:Page Timeout" };
+        for (int k = 0; k < 3; k++) { char *v = cs_get(cs, K[k]); if (v) { jl_set(k + 1, atol(v)); free(v); } }
+    }
     /* the password of a Jet file: Jet OLEDB:Database Password (the ODBC driver of Access: PWD) */
     char *pwd = cs_get(cs, "Jet OLEDB:Database Password");
     if (!pwd) pwd = cs_get(cs, "PWD");
-    vbobj d = dao_open_path(path, ro, pwd);
+    vbobj d = dao_open_path_ado(path, ro, pwd, excl, denyw);
     free(pwd);
     if (dao_failed(c, 0) || !d) { free(path); free(prov); return -1; }
     vb_oaddref(d);
@@ -967,7 +1023,7 @@ static vbvar cn_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbva
         if (!c->state) { raise(3704, SRC_CN, MSG_CLOSED); return vb_v_empty(); }
         if (c->odbc) return odbc_trans(c, 0);
         char sp[40]; snprintf(sp, sizeof sp, "SAVEPOINT adotrans%d", c->trans + 1);
-        sqlite3_exec(DB(c->db)->db, sp, 0, 0, 0);
+        if (!dao_undo_trans(DB(c->db), 0, c->trans + 1)) sqlite3_exec(DB(c->db)->db, sp, 0, 0, 0);
         c->trans++;
         return vb_v_l(c->trans);
     }
@@ -981,9 +1037,9 @@ static vbvar cn_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbva
         char sp[80];
         if (name[0] == 'c') snprintf(sp, sizeof sp, "RELEASE adotrans%d", c->trans);
         else snprintf(sp, sizeof sp, "ROLLBACK TO adotrans%d; RELEASE adotrans%d", c->trans, c->trans);
-        sqlite3_exec(DB(c->db)->db, sp, 0, 0, 0);
+        if (!dao_undo_trans(DB(c->db), name[0] == 'c' ? 1 : 2, c->trans)) sqlite3_exec(DB(c->db)->db, sp, 0, 0, 0);
         c->trans--;
-        if (!c->trans && name[0] == 'c') dao_db_export(c->db);   /* committed: a Jet file written */
+        if (!c->trans && name[0] == 'c' && !dao_jl_others(DB(c->db)->jl)) dao_db_export(c->db);   /* committed: a Jet file written */
         return vb_v_empty();
     }
     if (!strcmp(name, "openschema")) return cn_openschema(c, argc, argv);
@@ -1014,12 +1070,14 @@ static void rs_drop_rows(ars *r)
     if (r->chaps) { for (int i = 0; i < r->ndefs; i++) chap_free(r->chaps[i]); free(r->chaps); r->chaps = 0; }
     r->exact = 0;
     r->odbc = 0; r->pdel = 0;
+    batch_clear(r);
 }
 
 static void rs_init(vbobj o)
 {
     ars *r = (ars *)o;
     r->cursortype = adOpenForwardOnly; r->locktype = adLockReadOnly; r->cursorloc = adUseServer;
+    r->batlast = -1;
     r->cachesize = 1; r->options = -1;
     r->source = strdup("");
     r->sort = strdup("");
@@ -1038,6 +1096,8 @@ static void rs_clear2(vbobj o)
     free(r->defs);
     free(r->hooks);
     free(r->osql);
+    free(r->xsql);
+    if (r->xqd) vb_orelease(r->xqd);
     for (int i = 0; i < r->novals; i++) vb_vfree(&r->ovals[i]);
     free(r->ovals);
     if (r->chparent) {                          /* out of the parent's list of chapters */
@@ -1058,33 +1118,179 @@ static vbobj rs_new_for(acn *c)
 }
 
 /* the rows of a DAO recordset become the recordset's; positioned at the first */
+static int to_memory(ars *r, int keepcn);
+static void jet_target(ars *r, ddb *d, drs *b);
+static int updatable(ars *r) { return r->locktype != adLockReadOnly; }
 static int rs_from_drs(ars *r, vbobj o, int fwd)
 {
     (void)fwd;
     rs_drop_rows(r);
     drs *d = (drs *)vb_oid(o);
+    d->lockedits = r->locktype == adLockPessimistic ? 2 : 3;   /* (Jet OLEDB: the lock at the first change, or at Update) */
     r->base = o; vb_oaddref(o);
     r->view = o; vb_oaddref(o);
     r->db = d->db; vb_oaddref(r->db);
     go_first(d);
     r->state = 1;
+    /* a crosstab in a client cursor: its rows are the cursor engine's, changed and updated there (VB6 oracle
+     * f_xtab26: a field of the Adodc's crosstab takes a value, Update keeps it) */
+    if (d->xtab && r->cursorloc == adUseClient && updatable(r)) {
+        struct otarget *keep_t = 0;
+        { ars tmp; memset(&tmp, 0, sizeof tmp); jet_target(&tmp, DB(d->db), d); keep_t = tmp.ot; }
+        char *xs = d->xjet ? strdup(d->xjet) : 0;
+        vbobj xq = d->parent_qd; if (xq) vb_oaddref(xq);
+        int xt = d->type;
+        if (to_memory(r, 1)) { ot_free(keep_t); free(xs); if (xq) vb_orelease(xq); return -1; }
+        r->ot = keep_t;                         /* (the row headings of a column of the table: written there) */
+        DB(r->db)->remote = cursor_write; DB(r->db)->remote_ctx = r;
+        r->xcc = 1;
+        free(r->xsql); r->xsql = xs;
+        if (r->xqd) vb_orelease(r->xqd);
+        r->xqd = xq; r->xtype = xt;
+        go_first(VW(r));
+    }
     return 0;
 }
 
-static int updatable(ars *r) { return r->locktype != adLockReadOnly; }
 
 /* a pending change saved before the recordset moves; -1 if it failed */
+static int is_batch(ars *r) { return r->cursorloc == adUseClient && r->locktype == adLockBatchOptimistic; }
+static void batch_clear(ars *r)
+{
+    for (int i = 0; i < r->nbat; i++) {
+        if (r->bat[i].old) { for (int c = 0; r->base && c < ((drs *)vb_oid(r->base))->ncols; c++) vb_vfree(&r->bat[i].old[c]); free(r->bat[i].old); }
+        free(r->bat[i].dirty);
+    }
+    free(r->bat); r->bat = 0; r->nbat = 0; r->batlast = -1;
+}
+/* a change of a batch cursor kept: its row, what it was (op 1 new, 2 changed, 3 deleted) */
+static void batch_note(ars *r, drs *v, int row, int op, vbvar *old, int *dirty)
+{
+    for (int i = 0; i < r->nbat; i++)
+        if (r->bat[i].row == row) {             /* changed again: the first old values, the columns of both */
+            if (op == 3) {
+                if (r->bat[i].op == 2) r->bat[i].op = 3;
+            } else if (dirty && r->bat[i].dirty)
+                for (int c = 0; c < v->ncols; c++) r->bat[i].dirty[c] |= dirty[c];
+            if (old) { for (int c = 0; c < v->ncols; c++) vb_vfree(&old[c]); free(old); }
+            free(dirty);
+            return;
+        }
+    r->bat = realloc(r->bat, sizeof *r->bat * (size_t)(r->nbat + 1));
+    r->bat[r->nbat].row = row; r->bat[r->nbat].op = op; r->bat[r->nbat].old = old; r->bat[r->nbat].dirty = dirty;
+    r->nbat++;
+}
+static vbvar *row_copy(drs *v, int row)
+{
+    vbvar *o = calloc((size_t)(v->ncols ? v->ncols : 1), sizeof(vbvar));
+    for (int c = 0; c < v->ncols; c++) vb_vset(&o[c], v->d->r[row].v[c]);
+    return o;
+}
 static int flush_edit(ars *r)
 {
     drs *v = VW(r);
     if (!v || !v->editmode) return 0;
     int add = v->editmode == 2;
     if (ev_willchangerecord(r, adRsnUpdate)) return -1;
+    /* adLockBatchOptimistic: the row changes here; where it goes (the server, the base table), with UpdateBatch */
+    ddb *bd = r->db ? DB(r->db) : 0;
+    int batch = is_batch(r) && bd && bd->remote;
+    int row = v->cur;
+    vbvar *old = batch && !add && v->cur >= 0 && v->cur < v->d->n ? row_copy(v, v->cur) : 0;
+    int *dirty = 0;
+    if (batch) {
+        dirty = calloc((size_t)(v->ncols ? v->ncols : 1), sizeof(int));
+        for (int c = 0; c < v->ncols && v->edirty; c++) dirty[c] = v->edirty[c];
+    }
+    int (*keep)(void *, drs *, int) = batch ? bd->remote : 0;
+    if (batch) bd->remote = 0;
     dao_call(r, r->view, "update", VBM_METHOD, 0, 0, 1);
-    if (vb_errpend) return -1;
+    if (batch) bd->remote = keep;
+    if (vb_errpend) {
+        if (old) { for (int c = 0; c < v->ncols; c++) vb_vfree(&old[c]); free(old); }
+        free(dirty);
+        return -1;
+    }
     if (add && v->lastmod >= 0) v->cur = v->lastmod;
+    if (batch) { batch_note(r, v, add ? v->cur : row, add ? 1 : 2, old, dirty); r->batlast = v->cur; }
     ev_recordchangecomplete(r, adRsnUpdate);
     return 0;
+}
+/* UpdateBatch: the kept changes, in their order (cursor_write) */
+static int update_batch(ars *r)
+{
+    if (flush_edit(r)) return -1;
+    drs *v = VW(r);
+    ddb *bd = r->db ? DB(r->db) : 0;
+    r->batlast = -1;
+    if (!bd || !bd->remote || !v) { batch_clear(r); return 0; }
+    int keepcur = v->cur, err = 0;
+    for (int i = 0; i < r->nbat && !err; i++) {
+        struct abatch *b = &r->bat[i];
+        if (b->row < 0 || b->row >= v->d->n) continue;
+        v->cur = b->row;
+        vbvar *now = v->d->r[b->row].v;
+        v->ebuf = row_copy(v, b->row);
+        v->edirty = b->dirty;
+        if (b->op == 2 && b->old) v->d->r[b->row].v = b->old;   /* the row as it was: where it is found */
+        int rc = bd->remote(bd->remote_ctx, v, b->op);
+        v->d->r[b->row].v = now;
+        for (int c = 0; c < v->ncols; c++) vb_vfree(&v->ebuf[c]);
+        free(v->ebuf); v->ebuf = 0; v->edirty = 0;
+        if (rc) err = 1;
+    }
+    v->cur = keepcur;
+    if (err) { remote_err = 0; return -1; }
+    batch_clear(r);
+    return 0;
+}
+/* Requery of a crosstab (or of a query of a saved one): the statement again, its rows anew */
+static int xtab_requery(ars *r)
+{
+    drs *b = (drs *)vb_oid(r->base);
+    acn *c = cn_of(r);
+    const char *sql = r->xcc ? r->xsql : (b->xjet ? b->xjet : b->source);
+    if (!sql) return 0;
+    ddb *d = c && c->db ? DB(c->db) : !r->xcc ? DB(b->db) : 0;
+    if (!d) { raise(3709, SRC_RS, MSG_NOCONN); return -1; }
+    char *s2 = strdup(sql);
+    vbobj qd = r->xcc ? r->xqd : b->parent_qd;
+    if (qd) vb_oaddref(qd);
+    int type = r->xcc ? r->xtype : b->type;
+    jet_ansi = 1;
+    vbobj o = rs_open(d, s2, type, 0, 0, qd, 0, 0);
+    jet_ansi = 0;
+    free(s2);
+    if (qd) vb_orelease(qd);
+    if (dao_failed(c, 0) || !o) return -1;
+    rs_drop_rows(r);
+    int e = rs_from_drs(r, o, 0);                /* (o: a temporary of the statement) */
+    return e;
+}
+/* CancelBatch: the kept changes undone here */
+static void cancel_batch(ars *r)
+{
+    drs *v = VW(r);
+    ddb *bd = r->db ? DB(r->db) : 0;
+    if (!v || !bd || !r->nbat) { batch_clear(r); return; }
+    int (*keep)(void *, drs *, int) = bd->remote;
+    bd->remote = 0;
+    int keepcur = v->cur, f;
+    for (int i = r->nbat - 1; i >= 0; i--) {
+        struct abatch *b = &r->bat[i];
+        if (b->row < 0 || b->row >= v->d->n || v->d->r[b->row].del) continue;
+        v->cur = b->row;
+        if (b->op == 1) rs_member(r->view, "delete", VBM_METHOD, 0, 0, &f);
+        else if (b->op == 2 && b->old) {
+            rs_member(r->view, "edit", VBM_METHOD, 0, 0, &f);
+            for (int c = 0; !vb_errpend && c < v->ncols; c++) if (b->dirty && b->dirty[c]) rs_field_let(v, c, b->old[c]);
+            if (!vb_errpend) rs_member(r->view, "update", VBM_METHOD, 0, 0, &f);
+        }
+        if (vb_errpend) vb_err_clear_pending();
+    }
+    bd->remote = keep;
+    v->cur = keepcur < v->d->n ? keepcur : v->d->n;
+    batch_clear(r);
 }
 
 /* the view again: Filter and Sort over the base */
@@ -1192,7 +1398,8 @@ static int make_memory(ars *r, adef *defs, int n)
     return 0;
 }
 /* a client recordset set apart from its connection: its rows into memory */
-static int disconnect(ars *r)
+static int disconnect(ars *r) { return to_memory(r, 0); }
+static int to_memory(ars *r, int keepcn)
 {
     drs *b = (drs *)vb_oid(r->base);
     int n = b->ncols;
@@ -1243,7 +1450,7 @@ static int disconnect(ars *r)
     free(rows);
     for (int i = 0; i < n; i++) free(defs[i].name);
     free(defs);
-    if (r->cn) { vb_orelease(r->cn); r->cn = 0; }
+    if (r->cn && !keepcn) { vb_orelease(r->cn); r->cn = 0; }
     return e;
 }
 
@@ -1403,6 +1610,7 @@ static int do_move(ars *r, int how, int n)
 {
     /* how: 1 first, 2 previous, 3 next, 4 last, 5 relative n */
     drs *v = VW(r);
+    r->batlast = -1;
     if (how == 2 && r->cursortype == adOpenForwardOnly) { raise(3219, SRC_RS, MSG_CONTEXT); return -1; }
     if (how == 5 && n < 0 && r->cursortype == adOpenForwardOnly) { raise(3219, SRC_RS, MSG_CONTEXT); return -1; }
     if (how == 3 && is_eof(v) && !v->editmode) { raise(3021, SRC_RS, MSG_BOFEOF); return -1; }
@@ -1808,6 +2016,12 @@ static vbvar rs_member2(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     }
     if (!strcmp(name, "status")) {
         if (need_open(r, SRC_RS)) return vb_v_empty();
+        if (is_batch(r) && !r->in_delete) {     /* a batch cursor: unmodified 8, its kept changes (VB6 oracle d_xtab26b) */
+            drs *bv = VW(r);
+            for (int i = 0; bv && i < r->nbat; i++)
+                if (r->bat[i].row == bv->cur) return vb_v_l(r->bat[i].op == 1 ? 1 : r->bat[i].op == 2 ? 2 : 4);
+            return vb_v_l(8);
+        }
         return vb_v_l(r->in_delete ? 0x40000 : r->status);      /* adRecDeleted */
     }
     if (!strcmp(name, "filter")) {
@@ -1873,7 +2087,8 @@ static vbvar rs_member2(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     if (!strcmp(name, "bof")) return vb_v_bool(is_bof(v) ? -1 : 0);
     if (!strcmp(name, "eof")) return vb_v_bool(is_eof(v) ? -1 : 0);
     if (!strcmp(name, "recordcount")) return vb_v_l(rcount(r));
-    if (!strcmp(name, "editmode")) return vb_v_l(r->pdel || r->in_delete ? 4 : v->editmode == 2 ? adEditAdd : v->editmode ? adEditInProgress : adEditNone);
+    if (!strcmp(name, "editmode")) return vb_v_l(r->pdel || r->in_delete ? 4 : v->editmode == 2 ? adEditAdd : v->editmode ? adEditInProgress :
+                                                 r->batlast >= 0 && r->batlast == v->cur ? adEditInProgress : adEditNone);   /* (a batch: d_xtab26b) */
     if (!strcmp(name, "absoluteposition")) {
         if (set) { note_save(r); if (!vb_errpend && !flush_edit(r)) { set_abs_pos(r, vb_v2l(argv[argc - 1])); note_fill(r); } return vb_v_empty(); }
         return vb_v_l(abs_pos(r));
@@ -1922,9 +2137,11 @@ static vbvar rs_member2(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     }
     if (!strcmp(name, "addnew")) { if (!odbc_pending(r)) addnew_m(r, argc, argv); return vb_v_empty(); }
     if (!strcmp(name, "update")) { if (!odbc_pending(r)) update_m(r, argc, argv); return vb_v_empty(); }
-    if (!strcmp(name, "updatebatch")) { flush_edit(r); return vb_v_empty(); }
+    if (!strcmp(name, "updatebatch")) { update_batch(r); return vb_v_empty(); }
     if (!strcmp(name, "cancelupdate") || !strcmp(name, "cancelbatch")) {
         if (v->editmode) { int f; rs_member(r->view, "cancelupdate", VBM_METHOD, 0, 0, &f); if (vb_errpend) vb_err_clear_pending(); }
+        if (name[6] == 'b') cancel_batch(r);
+        else r->batlast = -1;
         note_fill(r);
         return vb_v_empty();
     }
@@ -1968,6 +2185,8 @@ static vbvar rs_member2(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
             r->cursortype = ct; r->locktype = lt; r->cursorloc = cl;
             if (oc < 0) r->ocount = -1;
             if (e) return vb_v_empty();
+        } else if (r->xcc || ((drs *)vb_oid(r->base))->xtab || ((drs *)vb_oid(r->base))->xnamed) {
+            if (xtab_requery(r)) return vb_v_empty();   /* a crosstab: the statement again */
         } else {
             dao_call(r, r->base, "requery", VBM_METHOD, 0, 0, 0);
             if (vb_errpend) return vb_v_empty();
@@ -1978,7 +2197,10 @@ static vbvar rs_member2(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
         note_fill(r);
         return vb_v_empty();
     }
-    if (!strcmp(name, "resync")) return vb_v_empty();
+    if (!strcmp(name, "resync")) {             /* a crosstab has no key (VB6 oracle d_xtab26b) */
+        if (r->xcc) raise(-2147467259, "Microsoft Cursor Engine", "Insufficient key column information for updating or refreshing.");
+        return vb_v_empty();
+    }
     if (!strcmp(name, "getrows")) return getrows_m(r, argc, argv);
     if (!strcmp(name, "getstring")) return getstring_m(r, argc, argv);
     if (!strcmp(name, "collect")) {

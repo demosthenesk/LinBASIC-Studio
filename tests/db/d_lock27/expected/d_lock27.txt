@@ -1,0 +1,120 @@
+== 0 the file made
+  ldb after CreateDatabase: none
+== 1 the .ldb
+  ok A open
+  ldb bytes A open: [<pc> NUL spaces][admin NUL spaces]
+  ldb A open: 64 bytes [<pc>|admin]
+== 2 B exclusive, read-only while A has it shared
+  ! B open exclusive: 3356 You attempted to open a database that is already opened exclusively by user 'admin' on machine '<pc>'.  Try again when the database is available.
+  ok B open read-only
+  ldb B read-only: 128 bytes [<pc>|admin] [<pc>|admin]
+== 3 A exclusive while B has it shared
+  ok B open shared
+  ! A open exclusive: 3356 You attempted to open a database that is already opened exclusively by user 'admin' on machine '<pc>'.  Try again when the database is available.
+  ok A open shared
+  ldb both open: 128 bytes [<pc>|admin] [<pc>|admin]
+== 4 B open while A has it exclusive
+  ok A open exclusive (B closed)
+  ! B open shared: 3045 Could not use '<dir>\n4.mdb'; file already in use.
+  ! B open read-only: 3045 Could not use '<dir>\n4.mdb'; file already in use.
+  ok A open shared again
+  ok B open shared
+== 7 dbDenyWrite of A
+  ok A deny write
+  ok B open dynaset
+  B 40: 40
+  ! B edit 40: 3027 Cannot update.  Database or object is read-only.
+  ! B addnew 300: 3020 Update or CancelUpdate without AddNew or Edit.
+  ! B execute 41: 3262 Could not lock table 'T'; currently in use by user 'admin' on machine '<pc>'.
+  ok B open snapshot
+  ! B open table: 3262 Could not lock table 'T'; currently in use by user 'admin' on machine '<pc>'.
+  ! B open table deny write: 3262 Could not lock table 'T'; currently in use by user 'admin' on machine '<pc>'.
+  B reads 41: 41
+== 8 dbDenyRead of A
+  ok A deny read
+  ! B open dynaset: 3261 Table 'T' is exclusively locked by user 'admin' on machine '<pc>'.
+  ! B open snapshot: 3261 Table 'T' is exclusively locked by user 'admin' on machine '<pc>'.
+  ! B open table: 3261 Table 'T' is exclusively locked by user 'admin' on machine '<pc>'.
+  ! B execute 42: 3261 Table 'T' is exclusively locked by user 'admin' on machine '<pc>'.
+== 9 A deny write while B has the table open
+  ok B dynaset
+  ! A deny write: 3262 Could not lock table 'T'; currently in use by user 'admin' on machine '<pc>'.
+  ! A deny read: 3262 Could not lock table 'T'; currently in use by user 'admin' on machine '<pc>'.
+== 10 a table-type Edit of A (pessimistic)
+  ! A table edit 57: 3420 Object invalid or no longer set.
+  ! B edit 57: 3260 Could not update; currently locked by user 'admin' on machine '<pc>'.
+  ! B edit 58 (the page of 57): 3260 Could not update; currently locked by user 'admin' on machine '<pc>'.
+  ok B edit 2 (another page)
+  ok B execute 58
+  B rows affected 0
+  ! B execute 58 dbFailOnError: 3260 Could not update; currently locked by user 'admin' on machine '<pc>'.
+== 11 a dynaset Edit of A (pessimistic), another Workspace of A
+  ok A edit 20
+  ! B edit 20: 3260 Could not update; currently locked by user 'admin' on machine '<pc>'.
+  ! B optimistic update 21 (the page of 20): 3260 Could not update; currently locked by user 'admin' on machine '<pc>'.
+  ok A open in workspace 2
+  ! A2 edit 20: 3188 Could not update; currently locked by another session on this machine.
+  ! A2 edit 21: 3188 Could not update; currently locked by another session on this machine.
+  ! A2 optimistic update 22: 3188 Could not update; currently locked by another session on this machine.
+  ok A update 20
+  B reads 22: 22
+  ok B edit 20 after A's update
+== 13 a transaction of A, rolled back
+  ok A update 55 in a transaction
+  A reads 55: 999
+  B reads 55: 55
+  ! B edit 55: 3260 Could not update; currently locked by user 'admin' on machine '<pc>'.
+  ! B edit 56 (the page of 55): 3260 Could not update; currently locked by user 'admin' on machine '<pc>'.
+  ok B update 2 (another page)
+  ok B execute 11 (another page)
+  ! B execute 56 dbFailOnError: 3260 Could not update; currently locked by user 'admin' on machine '<pc>'.
+  ok A rollback
+  A reads 55 after the rollback: 55
+  B reads 55 after the rollback: 55
+  ok B edit 55 after the rollback
+  B reads 2: 22
+== 15 a transaction of A, committed
+  ok A update 30 in a transaction
+  B reads 30 before the commit: 30
+  ! B edit 30: 3260 Could not update; currently locked by user 'admin' on machine '<pc>'.
+  ok A commit
+  B reads 30 after the commit: 3030
+  ok B edit 30 after the commit
+== 17 an optimistic Edit of B, A changes the row
+  ok B optimistic edit 5
+  ok A update 5
+  ! B optimistic update 5: 3197 The Microsoft Jet database engine stopped the process because you and another user are attempting to change the same data at the same time.
+  A reads 5: 505
+== 19 a row B deletes, in A's dynaset
+  A at 9: 9
+  ok B delete 9
+  ! A read 9: 3167 Record is deleted.
+  ! A edit 9: 3167 Record is deleted.
+  A next: 10
+  ! A previous: 3167 Record is deleted.
+  A count 90
+  A count after Requery 89
+== 20 AddNew of both
+  ok A addnew 400
+  ok B addnew 401
+  A count after Requery 91, last 401
+== 21 DDL of B on a table A has open
+  ! B alter table T: 3211 The database engine could not lock table 'T' because it is already in use by another person or process.
+  ! B create index on T: 3211 The database engine could not lock table 'T' because it is already in use by another person or process.
+  ok B create table U
+  ok B drop table U
+  ok B create index on T (no recordset open)
+== 23 ADO
+  ! A ado exclusive while B has it: -2147467259 You attempted to open a database that is already opened exclusively by user 'admin' on machine '<pc>'.  Try again when the database is available.
+  ok A ado read
+  ado mode 1
+  ok A ado open
+  ok A ado pessimistic
+  ok A ado change 75
+  ! B edit 75: 3260 Could not update; currently locked by user 'Admin' on machine '<pc>'.
+  ok A ado update 75
+  ldb A has it open: 192 bytes [<pc>|admin] [<pc>|admin] [<pc>|Admin]
+== 24 the end
+  ldb B closed: 192 bytes [<pc>|admin] [<pc>|admin] [<pc>|Admin]
+  ldb A closed: none
+done

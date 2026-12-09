@@ -60,12 +60,45 @@ typedef struct dws {
 
 struct drs;
 #define DAO_MAXEXT 24
+/* phase 27: a Jet file shared with other programs (dao.c, jetlock.c) */
+struct jlsess;
+struct ddb;
+typedef struct djl {
+    struct jlsess *s;                   /* the session (a Workspace of DAO, a Connection of ADO) */
+    struct ddb *d;                      /* the connection */
+    int ext;                            /* 0 the database itself, n: the attached database "lbext<n>" (a linked table's) */
+    char sch[16];                       /* "main", "lbext<n>" */
+    int ulvl;                           /* the depth of a transaction kept in the undo log (lb_txn()) */
+    int trig;                           /* the temp triggers made: 1 of the locks, 2 and of the undo log */
+    int replay, fail;                   /* rolling back (no triggers); the statement running has dbFailOnError */
+    unsigned gen, cgen;                 /* the statements run, the one the cache of lb_lock is of */
+    long long ct, cpage; char *ctab; int cothers, cstate, cres; char cmsg[300];
+    long long ot; int others;           /* jl_others, cached */
+    int sver;                           /* the schema_version the triggers are of */
+    struct { char *t; int rpp; } *rpp; int nrpp;   /* the rows of a page of each table */
+} djl;
+djl *dao_jl_of(struct ddb *d, int ext); /* the session of the database itself (0) or of an attached one, or 0 */
+int dao_jl_others(djl *j);              /* another session has the file open (cached) */
+long long dao_page_of(djl *j, const char *table, sqlite3_int64 rid);   /* the page (or the row) of a row */
+long long dao_page_new(djl *j, const char *table);   /* the page a new row goes to */
+int dao_lock_page(djl *j, const char *table, long long page, const char *src);  /* 0, or 3260 / 3188 raised */
+void dao_unlock_page(djl *j, const char *table, long long page);
+int dao_deny_state(djl *j, const char *table, int raise, const char *src);    /* others' deny of the table */
+int dao_ddl_check(struct ddb *d, const char *table);  /* 0, or 3211 raised */
+/* the rows other sessions' transactions changed, as they were: temp tables (made for sql, or for one table / row of
+ * a database); *out: the SQL that reads them (malloc), when it had to change (a table of an attached database) */
+int dao_iso_begin(struct ddb *d, const char *sql, int ext, const char *table, sqlite3_int64 rid, char **out);
+void dao_iso_end(struct ddb *d);
+int dao_undo_trans(struct ddb *d, int what, int level);   /* 1: done in the undo log (the caller's SAVEPOINT not used) */
+void dao_jl_after_ddl(struct ddb *d);
+void dao_jl_prepare(struct ddb *d, int fail);   /* before a change: the triggers of tables made since, dbFailOnError */
 typedef struct ddb {
     vbobjh h;
     sqlite3 *db;
     char *name;                         /* as the program gave it */
     char *file;                         /* the SQLite file */
     int ro, closed, version;            /* version: 30, 40 */
+    int dao35;                          /* opened by a Data control: the texts of DAO 3.51 (jet35msg.inc) */
     vbobj ws;                           /* not counted */
     dcoll *tds, *qds, *rels, *rss;
     long affected;
@@ -84,6 +117,12 @@ typedef struct ddb {
     long long jetbase;                  /* the changes of the copy (sqlite3_total_changes64) when last written */
     char *jetpw;                        /* its password (NewPassword needs it and an exclusive Open) */
     int exclusive;
+    djl *jl;                            /* phase 27: a Jet file other programs may have open (its locks), 0 */
+    djl *xjl[DAO_MAXEXT];               /* ... the attached Jet files (linked tables, IN 'file') */
+    int ado;                            /* opened by ADO: a session of its own, the user "Admin" */
+    int jlfun;                          /* the functions of the triggers registered on the connection */
+    int txundo;                         /* the transaction is kept in the undo logs (1) or in a SAVEPOINT (0) */
+    char **iso; int niso;               /* the temp tables of the old rows of others' transactions (dao_iso_begin) */
 } ddb;
 
 typedef struct dfld dfld;
@@ -156,7 +195,11 @@ typedef struct rcol {
     int autoinc;
     int numps;                          /* Decimal: precision | scale << 8 (0: 18, 0) */
 } rcol;
-typedef struct rrow { vbvar *v; sqlite3_int64 rid; int del; } rrow;
+typedef struct rrow {
+    vbvar *v; sqlite3_int64 rid; int del;
+    int gone;                           /* deleted by another session (3167 when read) */
+    unsigned ep; long long t;           /* read in this epoch of Idle dbRefreshCache, at this time (PageTimeout) */
+} rrow;
 typedef struct rdata { int refs; rrow *r; int n, cap; } rdata;
 
 typedef struct drs {
@@ -188,7 +231,19 @@ typedef struct drs {
     sqlite3_int64 new_counter;
     void (*watch)(void *ctx, int what, int action, int *arg);   /* a Data control (Validate, Reposition) */
     void *watch_ctx;
+    char *xjet, *xtab;                  /* a crosstab: its Jet SQL and the temp table of its rows (dropped with r) */
+    int xnamed;                         /* it reads saved crosstabs (their temp tables): no Requery */
+    char *xbase;                        /* a crosstab of one table: that table (an ADO client cursor writes to it) */
+    /* phase 27: the tables it has open (other programs see them in use), its dbDenyWrite / dbDenyRead, the page its
+     * Edit locks, the values the row had at an optimistic Edit */
+    char **lt; int *ltx, nlt, ldeny;     /* (ltx: the database of each, 0 or the attached one) */
+    long long lpage; int locked;
+    vbvar *eorig;
 } drs;
+
+/* the saved crosstab queries a statement names: made into temp tables of their names (daors.c); 0 or -1 (raised) */
+int dao_xtab_named(ddb *d, jsql *j, vbobj qd, int probe);
+int jet_sql_is_transform(const char *s);   /* TRANSFORM (after PARAMETERS ...;) */
 
 typedef struct derr { vbobjh h; vb_i32 number; char *desc, *src; } derr;
 
@@ -287,6 +342,7 @@ void dao_field_settype(dfld *f, int type);
 
 /* dao.c, for ADO */
 vbobj dao_open_path(const char *path, int ro, const char *pwd);   /* pwd: the password of a Jet file, or 0 */
+vbobj dao_open_path_ado(const char *path, int ro, const char *pwd, int excl, int denywrite);
 vbobj dao_memory_db(void);
 int dao_execute_qd(ddb *d, const char *sql, vbobj qd, long *affected);
 void dao_db_close(vbobj o);
@@ -302,4 +358,5 @@ vbvar rs_field_value(drs *r, int col, int *err);
 int rs_field_let(drs *r, int col, vbvar v);
 void rs_close(drs *r);
 void rs_clear(vbobj o);
+int rs_fresh(drs *r, int i);             /* phase 27: a row the others may have changed read again; -1: 3167 */
 #endif

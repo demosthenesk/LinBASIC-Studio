@@ -169,17 +169,36 @@ static void fill_ctl(Ctl *c, vbobj rs, bool rec, bool ado = false, bool keep = f
     vb_release(m);
 }
 
-/* the bound controls show the current record (or nothing) */
+/* the bound controls show the current record (or nothing); a DataField the recordset does not have: the control
+ * empty and the Data control's Error 438, when there is a record (VB6 oracle f_xtab26) */
+static void data_error(Ctl *dc);
 static void data_fill(Ctl *dc)
 {
     DataCtl *d = dc->data;
     FormState *st = dc->form;
     if (!st) return;
     bool rec = data_has_record(d);
-    for (vbobj co : st->ctls) {
+    std::vector<vbobj> list = st->ctls;
+    for (vbobj co : list) {
         Ctl *c = C(co);
         if (!c || c->datafield.isEmpty() || data_source_of(c) != dc) continue;
-        fill_ctl(c, d->rs, rec);
+        bool missing = false;
+        if (rec && c->kind != K_OCX && d->rs) {   /* (not in AddNew / Edit: VB6 oracle f_xtab26) */
+            vb_i32 save = vb_errpend, m = vb_mark();
+            int em = vb_v2i(vb_late_o(d->rs, "editmode", VBM_GET, 0, nullptr));
+            if (vb_errpend && !save) { vb_err_clear_pending(); em = 0; }
+            if (em) { vb_release(m); fill_ctl(c, d->rs, rec); continue; }
+            vbvar key = vstr(c->datafield);
+            vb_late_o(d->rs, "fields", VBM_GET, 1, &key);
+            missing = vb_errpend && !save;
+            if (missing) vb_err_clear_pending();
+            vb_release(m);
+        }
+        fill_ctl(c, d->rs, rec && !missing);
+        if (missing && !vb_errpend) {
+            vb_raise_full(438, vb_sfromutf8(""), vb_sfromutf8("Object doesn't support this property or method"));
+            data_error(dc);
+        }
     }
 }
 
@@ -295,6 +314,17 @@ static bool data_changed(Ctl *dc)
 static void data_save(Ctl *dc, bool update)
 {
     DataCtl *d = dc->data;
+    {   /* a recordset that cannot be updated (a crosstab, a snapshot ...): the changes are dropped without a word and
+         * the controls show the record again (VB6 oracle f_xtab26: UpdateRecord, a move) */
+        vb_i32 save = vb_errpend;
+        bool upd = vb_v2bool(vb_late_o(d->rs, "updatable", VBM_GET, 0, nullptr)) != 0;
+        if (vb_errpend && !save) { vb_err_clear_pending(); upd = true; }
+        if (!upd) {
+            for (vbobj co : dc->form->ctls) { Ctl *c = C(co); if (c && data_source_of(c) == dc) c->datachanged = false; }
+            data_fill(dc);
+            return;
+        }
+    }
     int em = vb_v2i(vb_late_o(d->rs, "editmode", VBM_GET, 0, nullptr));
     if (vb_errpend) return;
     d->in_validate = true;
@@ -387,7 +417,7 @@ static int data_refresh(Ctl *dc, bool initial = false)
     if (vb_errpend) { vb_err_clear_pending(); same = false; }
     if (!same) {
         if (olddb) { vb_orelease(olddb); d->db = nullptr; }
-        vbvar dv = vb_late_o(ws, "opendatabase", VBM_METHOD, 4, a);
+        vbvar dv = vb_late_o(ws, "lb_opendatabase35", VBM_METHOD, 4, a);   /* DAO 3.51: its texts (VB6 oracle f_xtab26) */
         if (vb_errpend) return -1;
         d->db = vb_v2obj(dv);
         vb_oaddref(d->db);

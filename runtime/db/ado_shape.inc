@@ -303,19 +303,21 @@ static void shape_syntax_error(const char *text, int pos)
 static void jet_target(ars *r, ddb *d, drs *b)
 {
     ot_free(r->ot); r->ot = 0;
-    if (!b->base) return;
+    const char *bt = b->base ? b->base : b->xbase;   /* (a crosstab of one table: that table) */
+    if (!bt) return;
     otarget *t = calloc(1, sizeof *t);
-    t->table = strdup(b->base); t->ncols = b->ncols; t->autocol = -1;
+    t->table = strdup(bt); t->ncols = b->ncols; t->autocol = -1;
     t->cols = calloc((size_t)(b->ncols ? b->ncols : 1), sizeof(char *));
     t->iskey = calloc((size_t)(b->ncols ? b->ncols : 1), sizeof(int));
     for (int i = 0; i < b->ncols; i++) {
         rcol *c = &b->cols[i];
-        if (c->stable && strcasecmp(c->stable, b->base)) continue;
+        if (c->stable && strcasecmp(c->stable, bt)) continue;
+        if (!c->stable && b->xbase) continue;
         if (c->sfield) t->cols[i] = strdup(c->sfield);
         else if (c->stable) t->cols[i] = strdup(c->name);
         if (c->autoinc && t->autocol < 0) t->autocol = i;
     }
-    dtd *td = schema_load_table(d, b->base);
+    dtd *td = schema_load_table(d, bt);
     if (td) {
         for (int k = 0; k < td->indexes->n; k++) {
             dix *x = (dix *)vb_oid(td->indexes->items[k]);

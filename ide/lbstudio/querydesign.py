@@ -723,7 +723,8 @@ class QueryDesigner(QWidget):
             self.mark_stale()
 
     def eventFilter(self, obj, e):
-        if obj is self.sql and e.type() == QEvent.Type.FocusOut and self.sql_typed:
+        # (Qt can call it before the SQL pane exists, and while the window is being destroyed)
+        if obj is getattr(self, "sql", None) and e.type() == QEvent.Type.FocusOut and getattr(self, "sql_typed", False):
             self.apply_sql()
         return super().eventFilter(obj, e)
 

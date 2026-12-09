@@ -993,6 +993,7 @@ int schema_drop_table(ddb *d, const char *name)
         dao_raise(3265, "DAO.TableDefs", "Item not found in this collection.");
         return 3265;
     }
+    if (dao_ddl_check(d, real)) return 3211;    /* (another program has it open: phase 27) */
     if (!g_q && schema_link(d, real, 0, 0, 0, 0, 0, 0)) {   /* a link: the table it links to stays */
         sqlite3_stmt *st = prep(d, "DELETE FROM MSysLB_Tables WHERE name = ?1");
         if (!st) return dao_raise_sqlite(d, sqlite3_errcode(d->db), "DAO.TableDefs");
@@ -1055,6 +1056,7 @@ int schema_rename_field(ddb *d, const char *table, const char *old, const char *
 {
     char real[256];
     if (schema_has_table(d, table, real, sizeof real) != 1) { dao_raise(3265, "DAO.Fields", "Item not found in this collection."); return 3265; }
+    if (dao_ddl_check(d, real)) return 3211;
     int r = begin(d);
     if (r) return r;
     r = schema_drop_triggers(d);                /* (made again below with the new name) */
@@ -1111,6 +1113,7 @@ int schema_rename_field(ddb *d, const char *table, const char *old, const char *
 
 int schema_add_field(ddb *d, const char *table, dfld *f)
 {
+    if (dao_ddl_check(d, table)) return 3211;
     sqlite3_stmt *st = prep(d, "SELECT count(*), (SELECT count(*) FROM MSysLB_Fields WHERE tbl = ?1 AND name = ?2) FROM MSysLB_Fields WHERE tbl = ?1");
     int n = 0, dup = 0;
     if (st) {
@@ -1131,6 +1134,7 @@ int schema_add_field(ddb *d, const char *table, dfld *f)
 
 int schema_drop_field(ddb *d, const char *table, const char *field)
 {
+    if (dao_ddl_check(d, table)) return 3211;
     sqlite3_stmt *st = prep(d, "SELECT 1 FROM MSysLB_Fields WHERE tbl = ?1 AND name = ?2");
     int there = 0;
     if (st) {
@@ -1171,6 +1175,7 @@ int schema_drop_field(ddb *d, const char *table, const char *field)
 
 int schema_create_index(ddb *d, const char *table, dix *ix)
 {
+    if (dao_ddl_check(d, table)) return 3211;
     if (ix->fields->n == 0) { dao_raise(3264, "DAO.Indexes", "No field defined--cannot append TableDef or Index."); return 3264; }
     if (ix->primary) {
         sqlite3_stmt *st = prep(d, "SELECT 1 FROM MSysLB_Indexes WHERE tbl = ?1 AND isprimary = 1");
@@ -1205,6 +1210,7 @@ int schema_create_index(ddb *d, const char *table, dix *ix)
 
 int schema_drop_index(ddb *d, const char *table, const char *index)
 {
+    if (dao_ddl_check(d, table)) return 3211;
     sqlite3_stmt *st = prep(d, "SELECT isprimary FROM MSysLB_Indexes WHERE tbl = ?1 AND name = ?2");
     int there = 0;
     if (st) {
@@ -1541,11 +1547,53 @@ void schema_list_tables(ddb *d, dcoll *c)
 
 static void implicit_params(dqd *q);
 static void declared_params(dqd *q);
+/* a crosstab (TRANSFORM, after PARAMETERS ...;) */
+int jet_sql_is_transform(const char *s)
+{
+    if (!s) return 0;
+    while (*s && isspace((unsigned char)*s)) s++;
+    if (!strncasecmp(s, "parameters", 10)) {
+        const char *semi = strchr(s, ';');
+        if (!semi) return 0;
+        s = semi + 1;
+        while (*s && isspace((unsigned char)*s)) s++;
+    }
+    return !strncasecmp(s, "transform", 9) && !isalnum((unsigned char)s[9]) && s[9] != '_';
+}
+/* the parameters of the saved crosstabs the query reads (SELECT * FROM qP): Jet asks for them too (VB6 oracle
+ * d_xtab26b: Parameters.Count 1, pMin/4) */
+static void nested_params(dqd *q)
+{
+    ddb *d = q->db ? (ddb *)vb_oid(q->db) : 0;
+    if (!d || d->closed || !d->db || !q->sql || !*q->sql) return;
+    jsql j;
+    if (jet_translate(q->sql, &j, 0) < 0) { jsql_free(&j); return; }
+    for (int i = 0; i < j.ntabs; i++) {
+        if (j.tabext && j.tabext[i]) continue;
+        sqlite3_stmt *st = prep(d, "SELECT sql FROM MSysLB_Queries WHERE name = ?1");
+        if (!st) break;
+        sqlite3_bind_text(st, 1, j.tabs[i], -1, SQLITE_STATIC);
+        char *qs = sqlite3_step(st) == SQLITE_ROW && sqlite3_column_text(st, 0) ? strdup((const char *)sqlite3_column_text(st, 0)) : 0;
+        sqlite3_finalize(st);
+        if (qs && jet_sql_is_transform(qs)) {
+            dqd *n = querydef_new(0, "", qs);
+            for (int k = 0; k < n->params->n; k++) {
+                dpar *p = (dpar *)n->params->items[k];
+                char plain[256]; dao_param_plain(p->name, plain, sizeof plain);
+                if (coll_find(q->params, plain) < 0) coll_add(q->params, (vbobj)p);
+            }
+            vb_orelease((vbobj)n);
+        }
+        free(qs);
+    }
+    jsql_free(&j);
+}
 void querydef_parse_params(dqd *q)
 {
     coll_clear_items(q->params);
     declared_params(q);
     implicit_params(q);
+    nested_params(q);
 }
 /* Forms!Dialog!Date in a query without PARAMETERS: Jet makes it a parameter too */
 static void implicit_params(dqd *q)
@@ -1750,8 +1798,18 @@ static int has_union(const char *sql)
 }
 char *jet_pretty_sql(const char *sql)
 {
-    static const char *const KW[] = { "FROM", "WHERE", "GROUP BY", "HAVING", "ORDER BY", "UNION", 0 };
-    if (has_union(sql)) {                       /* a union query as Jet shows it: its parts as written (d_jetrel) */
+    static const char *const KW0[] = { "FROM", "WHERE", "GROUP BY", "HAVING", "ORDER BY", "UNION", 0 };
+    /* a crosstab: TRANSFORM, SELECT and PIVOT each on its line too (VB6 oracle d_xtab26) */
+    static const char *const KWX[] = { "SELECT", "FROM", "WHERE", "GROUP BY", "HAVING", "ORDER BY", "PIVOT", 0 };
+    const char *const *KW = KW0;
+    {
+        const char *t = sql;
+        while (*t && isspace((unsigned char)*t)) t++;
+        if (!strncasecmp(t, "parameters", 10)) { const char *semi = strchr(t, ';'); if (semi) t = semi + 1; }
+        while (*t && isspace((unsigned char)*t)) t++;
+        if (!strncasecmp(t, "transform", 9) && !isalnum((unsigned char)t[9])) KW = KWX;
+    }
+    if (KW == KW0 && has_union(sql)) {                       /* a union query as Jet shows it: its parts as written (d_jetrel) */
         char err[200];
         int n = 0, qt = 0;
         jqrow *rows = jq_compile(sql, &n, err, sizeof err);
@@ -1836,13 +1894,16 @@ static void query_view(ddb *d, const char *name, const char *sql)
 
 int schema_save_query(ddb *d, dqd *q, int replace)
 {
-    sqlite3_stmt *st = prep(d, replace ? "UPDATE MSysLB_Queries SET sql = ?2, updated = ?4 WHERE name = ?1"
+    /* a crosstab is kept as dbQCrosstab (16): the QueryDef in hand still says 0, QueryDefs.Refresh and the file 16
+     * (VB6 oracle d_xtab26b) */
+    sqlite3_stmt *st = prep(d, replace ? "UPDATE MSysLB_Queries SET sql = ?2, updated = ?4, "
+                                         "type = CASE WHEN ?3 = 16 THEN 16 WHEN type = 16 THEN 0 ELSE type END WHERE name = ?1"
                                        : "INSERT INTO MSysLB_Queries (name, sql, type, created, updated) VALUES (?1, ?2, ?3, ?4, ?4)");
     if (!st) return dao_raise_sqlite(d, sqlite3_errcode(d->db), "DAO.QueryDefs");
     char t[24]; date_text(now_date(), t);
     sqlite3_bind_text(st, 1, q->name, -1, SQLITE_STATIC);
     sqlite3_bind_text(st, 2, q->sql, -1, SQLITE_STATIC);
-    sqlite3_bind_int(st, 3, q->type);
+    sqlite3_bind_int(st, 3, q->type ? q->type : jet_sql_is_transform(q->sql) ? 16 : 0);
     sqlite3_bind_text(st, 4, t, -1, SQLITE_STATIC);
     int rc = sqlite3_step(st);
     sqlite3_finalize(st);

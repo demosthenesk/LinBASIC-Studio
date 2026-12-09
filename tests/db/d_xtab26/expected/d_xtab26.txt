@@ -1,0 +1,539 @@
+== jet 4 (dbVersion40)
+-- sum by region / product
+  cols: Region/10 <>/7 Apple/7 Pear/7 plum/7
+  Null Null Do6 Null Null
+  S'East' Null Do14 Do5 Do1
+  S'North' Do2 Null Do8 Null
+  S'South' Null Do12 Null Do9
+  S'West' Null Do7 Null Do3
+  rows 5
+-- count(*)
+  cols: Region/10 <>/4 Apple/4 Pear/4 plum/4
+  Null Null L1 Null Null
+  S'East' Null L2 L1 L1
+  S'North' L1 Null L1 Null
+  S'South' Null L1 Null L1
+  S'West' Null L1 L1 L1
+  rows 5
+-- count(qty)
+  cols: Product/10 <>/4 East/4 North/4 South/4 West/4
+  Null Null Null L1 Null Null
+  S'Apple' L1 L2 Null L1 L1
+  S'Pear' Null L1 L1 Null L0
+  S'plum' Null L1 Null L1 L1
+  rows 4
+-- avg price
+  cols: Product/10 <>/5 East/5 North/5 South/5 West/5
+  Null Null Null C1 Null Null
+  S'Apple' C1.5 C1.625 Null C1.25 C1.5
+  S'Pear' Null C2.25 C2 Null C2.5
+  S'plum' Null C3 Null C3.25 C3
+  rows 4
+-- first
+  cols: Region/10 <>/4 Apple/4 Pear/4 plum/4
+  Null Null L6 Null Null
+  S'East' Null L10 L5 L1
+  S'North' L2 Null L8 Null
+  S'South' Null L12 Null L9
+  S'West' Null L7 Null L3
+  rows 5
+-- last
+  cols: Region/10 <>/4 Apple/4 Pear/4 plum/4
+  Null Null L6 Null Null
+  S'East' Null L4 L5 L1
+  S'North' L2 Null L8 Null
+  S'South' Null L12 Null L9
+  S'West' Null L7 Null L3
+  rows 5
+-- min amount
+  cols: Region/10 -1/7 0/7
+  Null Null Do9
+  S'East' Do3 Do11.5
+  S'North' Do2 Do16
+  S'South' Null Do15
+  S'West' Do10.5 Do9
+  rows 5
+-- max date
+  cols: Product/10 <>/8 East/8 North/8 South/8 West/8
+  Null Null Null D2026-03-10 00:00:00 Null Null
+  S'Apple' D2026-01-28 00:00:00 D2026-03-01 00:00:00 Null D2026-03-30 00:00:00 D2026-02-03 00:00:00
+  S'Pear' Null D2026-01-20 00:00:00 D2026-03-09 00:00:00 Null D2026-02-20 00:00:00
+  S'plum' Null D2026-02-02 00:00:00 Null Null D2026-02-14 00:00:00
+  rows 4
+-- pivot number
+  cols: Region/10 <>/7 1/7 2/7 3/7 4/7 5/7 6/7 7/7 8/7 9/7 10/7 12/7
+  Null Null Null Null Null Null Null Do9 Null Null Null Null Null
+  S'East' Null Do3 Null Null Do7 Do11.5 Null Null Null Null Do15.25 Null
+  S'North' Null Null Do2 Null Null Null Null Null Do16 Null Null Null
+  S'South' Null Null Null Null Null Null Null Null Null Do29.25 Null Do15
+  S'West' Null Null Null Do9 Null Null Null Do10.5 Null Null Null Null
+  rows 5
+-- pivot month
+  cols: Product/10 <>/7 1/7 2/7 3/7
+  Null Null Null Null Do2
+  S'Apple' Null Do16 Do7 Do16
+  S'Pear' Null Do5 Null Do8
+  S'Plum' Do9 Null Do4 Null
+  rows 4
+-- pivot date
+  cols: Region/10 <>/7 15/1/2026/7 3/2/2026/7 9/3/2026/7 30/3/2026/7
+  S'East' Null Do10 Null Null Null
+  S'North' Null Null Null Do8 Null
+  S'South' Do9 Null Null Null Do12
+  S'West' Null Null Do7 Null Null
+  rows 4
+-- pivot format
+  cols: Region/10 <>/7 2026-01/7 2026-02/7 2026-03/7
+  Null Null Do6 Null Null
+  S'East' Null Do15 Do1 Do4
+  S'North' Null Null Null Do10
+  S'South' Do9 Null Null Do12
+  S'West' Null Null Do10 Null
+  rows 5
+-- pivot in
+  cols: Region/10 Plum/7 Apple/7 Kiwi/7
+  Null Null Do6 Null
+  S'East' Do1 Do14 Null
+  S'North' Null Null Null
+  S'South' Do9 Do12 Null
+  S'West' Do3 Do7 Null
+  rows 5
+-- pivot in numbers
+  cols: Region/10 3/4 1/4 12/4
+  Null Null L1 Null
+  S'East' L1 L2 Null
+  S'North' L2 Null Null
+  S'South' L1 Null Null
+  S'West' Null Null Null
+  rows 5
+-- where order by
+  cols: Region/10 <>/7 Apple/7 Pear/7 plum/7
+  S'West' Null Do7 Null Null
+  S'North' Do2 Null Null Null
+  S'East' Null Do14 Null Do1
+  rows 3
+-- having
+  ! open: 3143 Syntax error in TRANSFORM statement. [DAO.Database]
+-- two row headings
+  cols: Region/10 M/3 <>/7 Apple/7 Pear/7 plum/7
+  Null I1 Null Do6 Null Null
+  S'East' I1 Null Do10 Do5 Null
+  S'East' I2 Null Null Null Do1
+  S'East' I3 Null Do4 Null Null
+  S'North' I3 Do2 Null Do8 Null
+  S'South' Null Null Null Null Do9
+  S'South' I3 Null Do12 Null Null
+  S'West' I2 Null Do7 Null Do3
+  rows 8
+-- row total
+  cols: Region/10 Total/7 N/4 <>/7 Apple/7 Pear/7 plum/7
+  Null Do6 L1 Null Do6 Null Null
+  S'East' Do20 L4 Null Do14 Do5 Do1
+  S'North' Do10 L2 Do2 Null Do8 Null
+  S'South' Do21 L2 Null Do12 Null Do9
+  S'West' Do10 L3 Null Do7 Null Do3
+  rows 5
+-- expression
+  cols: Region/10 <>/5 Apple/5 Pear/5 plum/5
+  Null Null C9 Null Null
+  S'East' Null C22 C11.25 C3
+  S'North' C2 Null C16 Null
+  S'South' Null C15 Null C29.25
+  S'West' Null C10.5 Null C9
+  rows 5
+-- value as text
+  cols: Region/10 -1/10 0/10
+  Null Null S'Apple'
+  S'East' S'Apple' S'Pear'
+  S'North' Null S'Pear'
+  S'South' Null S'Plum'
+  S'West' S'Apple' S'Plum'
+  rows 5
+-- alias row heading
+  cols: R/10 <>/7 Apple/7 Pear/7 plum/7
+  Null Null Do6 Null Null
+  S'East' Null Do14 Do5 Do1
+  S'North' Do2 Null Do8 Null
+  S'South' Null Do12 Null Do9
+  S'West' Null Do7 Null Do3
+  rows 5
+-- pivot alias
+  ! open: 3075 Syntax error (missing operator) in query expression 'Product AS P'. [DAO.Database]
+-- semicolon
+  cols: Region/10 <>/7 Apple/7 Pear/7 plum/7
+  Null Null Do6 Null Null
+  S'East' Null Do14 Do5 Do1
+  S'North' Do2 Null Do8 Null
+  S'South' Null Do12 Null Do9
+  S'West' Null Do7 Null Do3
+  rows 5
+-- brackets
+  cols: Region/10 <>/7 Apple/7 Pear/7 plum/7
+  Null Null Do6 Null Null
+  S'East' Null Do14 Do5 Do1
+  S'North' Do2 Null Do8 Null
+  S'South' Null Do12 Null Do9
+  S'West' Null Do7 Null Do3
+  rows 5
+-- no pivot
+  ! open: 3143 Syntax error in TRANSFORM statement. [DAO.Database]
+-- no aggregate
+  ! open: 3122 You tried to execute a query that does not include the specified expression 'Qty' as part of an aggregate function. [DAO.Database]
+-- no group by
+  ! open: 3143 Syntax error in TRANSFORM statement. [DAO.Database]
+-- not grouped
+  cols: Region/10 Product/10 <>/7 Apple/7 Pear/7 plum/7
+  Null S'Apple' Null Do6 Null Null
+  S'East' S'Apple' Null Do14 Do5 Do1
+  S'North' Null Do2 Null Do8 Null
+  S'South' S'Apple' Null Do12 Null Do9
+  S'West' S'Apple' Null Do7 Null Do3
+  rows 5
+-- bad column
+  ! open: 3070 The Microsoft Jet database engine does not recognize 'Nope' as a valid field name or expression. [DAO.Database]
+-- in empty
+  ! open: 3143 Syntax error in TRANSFORM statement. [DAO.Database]
+-- recordset type=2 updatable=False
+  RecordCount 5
+  ! edit: 3027 Cannot update.  Database or object is read-only. [DAO.Recordset]
+  ! addnew: 3027 Cannot update.  Database or object is read-only. [DAO.Recordset]
+  dynaset type=2 updatable=False
+  snapshot type=4
+  forwardonly type=8
+-- querydef type=0 updatable=True
+  sql=TRANSFORM Sum(Qty)\r\nSELECT Region\r\nFROM Sales\r\nGROUP BY Region\r\nPIVOT Product;\r\n
+  fields 5
+-- stored by name
+  cols: Region/10 <>/7 Apple/7 Pear/7 plum/7
+  Null Null Do6 Null Null
+  S'East' Null Do14 Do5 Do1
+  S'North' Do2 Null Do8 Null
+  S'South' Null Do12 Null Do9
+  S'West' Null Do7 Null Do3
+  rows 5
+-- querydef.OpenRecordset
+  cols: Region/10 <>/7 Apple/7 Pear/7 plum/7
+  Null Null Do6 Null Null
+  S'East' Null Do14 Do5 Do1
+  S'North' Do2 Null Do8 Null
+  S'South' Null Do12 Null Do9
+  S'West' Null Do7 Null Do3
+  rows 5
+-- select from the crosstab
+  cols: Region/10 <>/7 Apple/7 Pear/7 plum/7
+  S'East' Null Do14 Do5 Do1
+  S'North' Do2 Null Do8 Null
+  S'South' Null Do12 Null Do9
+  rows 3
+-- parameters 1 pMin/4 qtype=0
+-- pMin = 6
+  cols: Region/10 Apple/7 Pear/7 Plum/7
+  Null Do6 Null Null
+  S'East' Do10 Null Null
+  S'North' Null Do8 Null
+  S'South' Do12 Null Do9
+  S'West' Do7 Null Null
+  rows 5
+-- pMin = 100
+  cols: Region/10
+  (empty)
+  ! temp open: 3070 The Microsoft Jet database engine does not recognize '[Which?]' as a valid field name or expression. [DAO.Database]
+  ! execute: 3065 Cannot execute a select query. [DAO.Database]
+  stored type again 0 0
+== jet 3 (dbVersion30)
+-- sum by region / product
+  cols: Region/10 <>/7 Apple/7 Pear/7 plum/7
+  Null Null Do6 Null Null
+  S'East' Null Do14 Do5 Do1
+  S'North' Do2 Null Do8 Null
+  S'South' Null Do12 Null Do9
+  S'West' Null Do7 Null Do3
+  rows 5
+-- count(*)
+  cols: Region/10 <>/4 Apple/4 Pear/4 plum/4
+  Null Null L1 Null Null
+  S'East' Null L2 L1 L1
+  S'North' L1 Null L1 Null
+  S'South' Null L1 Null L1
+  S'West' Null L1 L1 L1
+  rows 5
+-- count(qty)
+  cols: Product/10 <>/4 East/4 North/4 South/4 West/4
+  Null Null Null L1 Null Null
+  S'Apple' L1 L2 Null L1 L1
+  S'Pear' Null L1 L1 Null L0
+  S'plum' Null L1 Null L1 L1
+  rows 4
+-- avg price
+  cols: Product/10 <>/5 East/5 North/5 South/5 West/5
+  Null Null Null C1 Null Null
+  S'Apple' C1.5 C1.625 Null C1.25 C1.5
+  S'Pear' Null C2.25 C2 Null C2.5
+  S'plum' Null C3 Null C3.25 C3
+  rows 4
+-- first
+  cols: Region/10 <>/4 Apple/4 Pear/4 plum/4
+  Null Null L6 Null Null
+  S'East' Null L10 L5 L1
+  S'North' L2 Null L8 Null
+  S'South' Null L12 Null L9
+  S'West' Null L7 Null L3
+  rows 5
+-- last
+  cols: Region/10 <>/4 Apple/4 Pear/4 plum/4
+  Null Null L6 Null Null
+  S'East' Null L4 L5 L1
+  S'North' L2 Null L8 Null
+  S'South' Null L12 Null L9
+  S'West' Null L7 Null L3
+  rows 5
+-- min amount
+  cols: Region/10 -1/7 0/7
+  Null Null Do9
+  S'East' Do3 Do11.5
+  S'North' Do2 Do16
+  S'South' Null Do15
+  S'West' Do10.5 Do9
+  rows 5
+-- max date
+  cols: Product/10 <>/8 East/8 North/8 South/8 West/8
+  Null Null Null D2026-03-10 00:00:00 Null Null
+  S'Apple' D2026-01-28 00:00:00 D2026-03-01 00:00:00 Null D2026-03-30 00:00:00 D2026-02-03 00:00:00
+  S'Pear' Null D2026-01-20 00:00:00 D2026-03-09 00:00:00 Null D2026-02-20 00:00:00
+  S'plum' Null D2026-02-02 00:00:00 Null Null D2026-02-14 00:00:00
+  rows 4
+-- pivot number
+  cols: Region/10 <>/7 1/7 2/7 3/7 4/7 5/7 6/7 7/7 8/7 9/7 10/7 12/7
+  Null Null Null Null Null Null Null Do9 Null Null Null Null Null
+  S'East' Null Do3 Null Null Do7 Do11.5 Null Null Null Null Do15.25 Null
+  S'North' Null Null Do2 Null Null Null Null Null Do16 Null Null Null
+  S'South' Null Null Null Null Null Null Null Null Null Do29.25 Null Do15
+  S'West' Null Null Null Do9 Null Null Null Do10.5 Null Null Null Null
+  rows 5
+-- pivot month
+  cols: Product/10 <>/7 1/7 2/7 3/7
+  Null Null Null Null Do2
+  S'Apple' Null Do16 Do7 Do16
+  S'Pear' Null Do5 Null Do8
+  S'Plum' Do9 Null Do4 Null
+  rows 4
+-- pivot date
+  cols: Region/10 <>/7 15/1/2026/7 3/2/2026/7 9/3/2026/7 30/3/2026/7
+  S'East' Null Do10 Null Null Null
+  S'North' Null Null Null Do8 Null
+  S'South' Do9 Null Null Null Do12
+  S'West' Null Null Do7 Null Null
+  rows 4
+-- pivot format
+  cols: Region/10 <>/7 2026-01/7 2026-02/7 2026-03/7
+  Null Null Do6 Null Null
+  S'East' Null Do15 Do1 Do4
+  S'North' Null Null Null Do10
+  S'South' Do9 Null Null Do12
+  S'West' Null Null Do10 Null
+  rows 5
+-- pivot in
+  cols: Region/10 Plum/7 Apple/7 Kiwi/7
+  Null Null Do6 Null
+  S'East' Do1 Do14 Null
+  S'North' Null Null Null
+  S'South' Do9 Do12 Null
+  S'West' Do3 Do7 Null
+  rows 5
+-- pivot in numbers
+  cols: Region/10 3/4 1/4 12/4
+  Null Null L1 Null
+  S'East' L1 L2 Null
+  S'North' L2 Null Null
+  S'South' L1 Null Null
+  S'West' Null Null Null
+  rows 5
+-- where order by
+  cols: Region/10 <>/7 Apple/7 Pear/7 plum/7
+  S'West' Null Do7 Null Null
+  S'North' Do2 Null Null Null
+  S'East' Null Do14 Null Do1
+  rows 3
+-- having
+  ! open: 3143 Syntax error in TRANSFORM statement. [DAO.Database]
+-- two row headings
+  cols: Region/10 M/3 <>/7 Apple/7 Pear/7 plum/7
+  Null I1 Null Do6 Null Null
+  S'East' I1 Null Do10 Do5 Null
+  S'East' I2 Null Null Null Do1
+  S'East' I3 Null Do4 Null Null
+  S'North' I3 Do2 Null Do8 Null
+  S'South' Null Null Null Null Do9
+  S'South' I3 Null Do12 Null Null
+  S'West' I2 Null Do7 Null Do3
+  rows 8
+-- row total
+  cols: Region/10 Total/7 N/4 <>/7 Apple/7 Pear/7 plum/7
+  Null Do6 L1 Null Do6 Null Null
+  S'East' Do20 L4 Null Do14 Do5 Do1
+  S'North' Do10 L2 Do2 Null Do8 Null
+  S'South' Do21 L2 Null Do12 Null Do9
+  S'West' Do10 L3 Null Do7 Null Do3
+  rows 5
+-- expression
+  cols: Region/10 <>/5 Apple/5 Pear/5 plum/5
+  Null Null C9 Null Null
+  S'East' Null C22 C11.25 C3
+  S'North' C2 Null C16 Null
+  S'South' Null C15 Null C29.25
+  S'West' Null C10.5 Null C9
+  rows 5
+-- value as text
+  cols: Region/10 -1/10 0/10
+  Null Null S'Apple'
+  S'East' S'Apple' S'Pear'
+  S'North' Null S'Pear'
+  S'South' Null S'Plum'
+  S'West' S'Apple' S'Plum'
+  rows 5
+-- alias row heading
+  cols: R/10 <>/7 Apple/7 Pear/7 plum/7
+  Null Null Do6 Null Null
+  S'East' Null Do14 Do5 Do1
+  S'North' Do2 Null Do8 Null
+  S'South' Null Do12 Null Do9
+  S'West' Null Do7 Null Do3
+  rows 5
+-- pivot alias
+  ! open: 3075 Syntax error (missing operator) in query expression 'Product AS P'. [DAO.Database]
+-- semicolon
+  cols: Region/10 <>/7 Apple/7 Pear/7 plum/7
+  Null Null Do6 Null Null
+  S'East' Null Do14 Do5 Do1
+  S'North' Do2 Null Do8 Null
+  S'South' Null Do12 Null Do9
+  S'West' Null Do7 Null Do3
+  rows 5
+-- brackets
+  cols: Region/10 <>/7 Apple/7 Pear/7 plum/7
+  Null Null Do6 Null Null
+  S'East' Null Do14 Do5 Do1
+  S'North' Do2 Null Do8 Null
+  S'South' Null Do12 Null Do9
+  S'West' Null Do7 Null Do3
+  rows 5
+-- no pivot
+  ! open: 3143 Syntax error in TRANSFORM statement. [DAO.Database]
+-- no aggregate
+  ! open: 3122 You tried to execute a query that does not include the specified expression 'Qty' as part of an aggregate function. [DAO.Database]
+-- no group by
+  ! open: 3143 Syntax error in TRANSFORM statement. [DAO.Database]
+-- not grouped
+  cols: Region/10 Product/10 <>/7 Apple/7 Pear/7 plum/7
+  Null S'Apple' Null Do6 Null Null
+  S'East' S'Apple' Null Do14 Do5 Do1
+  S'North' Null Do2 Null Do8 Null
+  S'South' S'Apple' Null Do12 Null Do9
+  S'West' S'Apple' Null Do7 Null Do3
+  rows 5
+-- bad column
+  ! open: 3070 The Microsoft Jet database engine does not recognize 'Nope' as a valid field name or expression. [DAO.Database]
+-- in empty
+  ! open: 3143 Syntax error in TRANSFORM statement. [DAO.Database]
+-- recordset type=2 updatable=False
+  RecordCount 5
+  ! edit: 3027 Cannot update.  Database or object is read-only. [DAO.Recordset]
+  ! addnew: 3027 Cannot update.  Database or object is read-only. [DAO.Recordset]
+  dynaset type=2 updatable=False
+  snapshot type=4
+  forwardonly type=8
+-- querydef type=0 updatable=True
+  sql=TRANSFORM Sum(Qty)\r\nSELECT Region\r\nFROM Sales\r\nGROUP BY Region\r\nPIVOT Product;\r\n
+  fields 5
+-- stored by name
+  cols: Region/10 <>/7 Apple/7 Pear/7 plum/7
+  Null Null Do6 Null Null
+  S'East' Null Do14 Do5 Do1
+  S'North' Do2 Null Do8 Null
+  S'South' Null Do12 Null Do9
+  S'West' Null Do7 Null Do3
+  rows 5
+-- querydef.OpenRecordset
+  cols: Region/10 <>/7 Apple/7 Pear/7 plum/7
+  Null Null Do6 Null Null
+  S'East' Null Do14 Do5 Do1
+  S'North' Do2 Null Do8 Null
+  S'South' Null Do12 Null Do9
+  S'West' Null Do7 Null Do3
+  rows 5
+-- select from the crosstab
+  cols: Region/10 <>/7 Apple/7 Pear/7 plum/7
+  S'East' Null Do14 Do5 Do1
+  S'North' Do2 Null Do8 Null
+  S'South' Null Do12 Null Do9
+  rows 3
+-- parameters 1 pMin/4 qtype=0
+-- pMin = 6
+  cols: Region/10 Apple/7 Pear/7 Plum/7
+  Null Do6 Null Null
+  S'East' Do10 Null Null
+  S'North' Null Do8 Null
+  S'South' Do12 Null Do9
+  S'West' Do7 Null Null
+  rows 5
+-- pMin = 100
+  cols: Region/10
+  (empty)
+  ! temp open: 3070 The Microsoft Jet database engine does not recognize '[Which?]' as a valid field name or expression. [DAO.Database]
+  ! execute: 3065 Cannot execute a select query. [DAO.Database]
+  stored type again 0 0
+== reopened
+  qXtab type 16 sql=TRANSFORM Sum(Qty)\r\nSELECT Region\r\nFROM Sales\r\nGROUP BY Region\r\nPIVOT Product;\r\n
+-- reopened qXtab
+  cols: Region/10 <>/7 Apple/7 Pear/7 plum/7
+  Null Null Do6 Null Null
+  S'East' Null Do14 Do5 Do1
+  S'North' Do2 Null Do8 Null
+  S'South' Null Do12 Null Do9
+  S'West' Null Do7 Null Do3
+  rows 5
+== ado (Jet OLEDB 4.0)
+-- ado sum by region / product
+  cols: Region/202 <>/5 Apple/5 Pear/5 plum/5
+  Null Null Do6 Null Null
+  S'East' Null Do14 Do5 Do1
+  S'North' Do2 Null Do8 Null
+  S'South' Null Do12 Null Do9
+  S'West' Null Do7 Null Do3
+  rows 5
+  supports update True addnew True
+-- ado avg by month
+  cols: Product/202 <>/6 2026-01/6 2026-02/6 2026-03/6
+  Null Null Null Null C1
+  S'Apple' Null C1.5 C1.5 C1.5
+  S'Pear' Null C2.25 C2.5 C2
+  S'Plum' C3.25 Null C3 Null
+  rows 4
+  ! assign: -2147217911 Cannot update.  Database or object is read-only. [Microsoft JET Database Engine]
+-- ado stored qXtab
+  cols: Region/202 <>/5 Apple/5 Pear/5 plum/5
+  Null Null Do6 Null Null
+  S'East' Null Do14 Do5 Do1
+  S'North' Do2 Null Do8 Null
+  S'South' Null Do12 Null Do9
+  S'West' Null Do7 Null Do3
+  rows 5
+-- ado qParam 5
+  cols: Region/202 Apple/5 Pear/5 Plum/5
+  Null Do6 Null Null
+  S'East' Do10 Do5 Null
+  S'North' Null Do8 Null
+  S'South' Do12 Null Do9
+  S'West' Do7 Null Null
+  rows 5
+  client recordcount 5
+-- ado client cursor
+  cols: Region/202 Plum/3 Apple/3
+  Null Null L1
+  S'East' L1 L2
+  S'North' Null Null
+  S'South' L1 L1
+  S'West' L1 L1
+  rows 5
+  ! ado no pivot: -2147217900 Syntax error in TRANSFORM statement. [Microsoft JET Database Engine]
+done

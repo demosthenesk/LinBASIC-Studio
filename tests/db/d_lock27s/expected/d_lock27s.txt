@@ -1,0 +1,6 @@
+workers done: 4
+counter changes: 400 (of 400), given up: 0
+ldb after all: none
+rows 200, sum of balances 200000, counters 400
+compacted: rows 200, sum of balances 200000, counters 400
+done

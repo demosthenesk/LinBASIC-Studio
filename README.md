@@ -2,6 +2,10 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **1.5.2** runs user controls of VB6 `.ocx` files that ask their Extender for their size, such as Krool's
+> VBFlexGrid, also when `Controls.Add` makes them (they ended the program before). It also has **crosstab queries**
+> (`TRANSFORM … PIVOT`, see [Crosstab queries](#crosstab-queries)) and **one `.mdb` open in several programs at
+> once**, with Jet's `.ldb` file, locks and errors (see [One database, several programs](#one-database-several-programs)).
 > **1.5.1** keeps all the temporary files of the IDE and the compiler in one folder of their own:
 > `%TEMP%\LinBASIC Studio` on Windows, or another folder set in Tools → Options → Environment → Temporary folder.
 > An antivirus can then be told to leave that one folder alone (see [The IDE](#the-ide)). A `WithEvents x As
@@ -252,10 +256,10 @@ Each zip also has `README.md`, `LICENSE` and `licenses/`, the licenses of the th
 it carries. The AppImage runs on Ubuntu 24.04 and other current x86-64 Linux distributions:
 
 ```sh
-unzip LinBASIC-Studio-1.5.1-linux-x86_64.zip
-cd LinBASIC-Studio-1.5.1-linux-x86_64
-chmod +x LinBASIC-Studio-1.5.1-x86_64.AppImage
-./LinBASIC-Studio-1.5.1-x86_64.AppImage
+unzip LinBASIC-Studio-1.5.2-linux-x86_64.zip
+cd LinBASIC-Studio-1.5.2-linux-x86_64
+chmod +x LinBASIC-Studio-1.5.2-x86_64.AppImage
+./LinBASIC-Studio-1.5.2-x86_64.AppImage
 ```
 
 ## Quick start
@@ -272,9 +276,9 @@ chmod +x LinBASIC-Studio-1.5.1-x86_64.AppImage
 **On the command line**
 
 ```sh
-./LinBASIC-Studio-1.5.1-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
+./LinBASIC-Studio-1.5.2-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
 ./hello
-./LinBASIC-Studio-1.5.1-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
+./LinBASIC-Studio-1.5.2-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
 ```
 
 A program with forms gets `libvbforms.so` next to it and uses the Qt 6 of the computer when it runs on
@@ -287,7 +291,7 @@ Documents folder or a USB stick (not *Program Files*), and start `LinBASIC Studi
 installed, and the settings stay in the `settings` folder next to it.
 
 ```
-LinBASIC-Studio-1.5.1-win64\
+LinBASIC-Studio-1.5.2-win64\
   LinBASIC Studio.exe   the IDE
   lbvc.cmd              the compiler:  lbvc MyProject.vbp -o MyProject.exe
   python\               Python 3.8 with PyQt5 and QScintilla (the IDE)
@@ -824,11 +828,9 @@ or when you replaced it.
 * **If the `.mdb` cannot be written:** for example, when it is read-only or locked by another program.
   The changes are kept in the working copy, and the program prints a line on its error output:
   `LinBASIC: Data.mdb was not written: … (the changes are kept in Data.mdb.lbdb)`.
-* **One program at a time:**
-  * a `.mdb` file is not shared between programs that change it at the same time, as it is on a Jet
-    network share
-  * there is no record locking between programs, and no `.ldb` lock file is made
-  * several databases, and several `Database` objects of the same file in one program, work as in VB6
+* **Several programs:** a `.mdb` can be open in several programs at the same time, with Jet's `.ldb`
+  file, locks and errors (see [One database, several programs](#one-database-several-programs)).
+  Several databases, and several `Database` objects of the same file in one program, work as in VB6.
 * **Opened read-only:** `OpenDatabase(file, , True)` never writes the file.
 * **The `.lbdb` files:**
   * next to `Data.mdb.lbdb` there is also an empty `Data.mdb.lbdb-journal`, the journal of SQLite
@@ -891,7 +893,8 @@ or when you replaced it.
   collections, over ODBC, with the error numbers of RDO.
 * **Data binding:**
   * the Data control, the ADO Data Control, the RemoteData control, bound controls and the
-    BindingCollection
+    BindingCollection. The Data control uses DAO 3.51 in VB6, so its errors have the texts of DAO 3.51
+    ("Can't update." where DAO 3.6 says "Cannot update.")
   * DBGrid, DataGrid, DBList / DBCombo, DataList / DataCombo, MSHFlexGrid and DataRepeater
   * the DataFormat of the controls (StdDataFormat: number, currency, date, boolean, picture and custom
     formats, the Format / UnFormat events)
@@ -907,6 +910,70 @@ or when you replaced it.
 * **Other `.mdb` files in Jet SQL:** `SELECT … FROM [;database=other.mdb].T` and `IN 'other.mdb'`. A
   file changed this way is written back too.
 
+### Crosstab queries
+
+`TRANSFORM … SELECT … GROUP BY … PIVOT … [IN (…)]` runs as it does in Jet 3 and Jet 4:
+
+* **The columns:** the row headings of the `SELECT`, then one column for each value of the `PIVOT`
+  in sorted order (`<>` for Null, first). With `IN (…)` the columns are the listed values, in the
+  order of the list, also when no row has them.
+* **The rows and values:** one row for each group of the `GROUP BY` (or in the order of `ORDER BY`).
+  The value of each cell is the aggregate of the `TRANSFORM` (`Sum`, `Count`, `Avg`, `Min`, `Max`,
+  `First`, `Last` …) and has the type Jet gives it. `WHERE` and declared `PARAMETERS` work, also
+  when another query reads the crosstab (its parameters are then that query's too).
+* **Where they run:** `OpenRecordset` and `Execute` of DAO and ADO, saved queries (`CreateQueryDef`,
+  a query of a `.mdb`), a query that reads a saved crosstab (`SELECT * FROM qXtab`), the Data control
+  and the controls bound to it (MSFlexGrid, DBGrid), the ADO Data control with DataGrid, the commands
+  of a Data Environment, the Visual Data Manager and Run of the Query Designer.
+* **A saved crosstab** is a QueryDef of type 0 when it is made and `dbQCrosstab` (16) after
+  `QueryDefs.Refresh` or when the database is opened again, as in DAO.
+* **Read-only, as in Jet:** `Edit` and `AddNew` give error 3027, and `Requery` gives error 3251.
+* **A client-side ADO cursor** of a crosstab can be changed, as with the Cursor Engine of VB6: the
+  row headings that are columns of the one table of `FROM` are written to that table (`Update`,
+  `Delete`, `AddNew`, `UpdateBatch`), the other columns change only in the cursor, and `Resync`
+  gives an error because a crosstab has no key.
+
+### One database, several programs
+
+Several LinBASIC Studio programs can have the same `.mdb` open at the same time, on one computer or
+from several computers through a shared folder. They lock it as Jet does, with the same errors as
+VB6:
+
+* **Opening:** `OpenDatabase(f, True)` (exclusive) while another program has the file gives error
+  3356 ("…already opened exclusively by user 'admin' on machine '…'"), and a shared or read-only open
+  while another has it exclusively gives 3045 ("Could not use '…'; file already in use"). A second
+  `OpenDatabase` in the same program always opens. ADO's `adModeShareExclusive`, `adModeShareDenyWrite`
+  and `adModeRead` work the same way; DAO and ADO in one program count as two users, as in Jet.
+* **The `.ldb` file:** next to the `.mdb`, with one 64-byte record (computer name, user name) for
+  each program that has it open, as Jet writes it. It is deleted when the last program closes the file.
+* **Locks of pages:** a pessimistic `Edit` (`LockEdits = True`, the default) locks the page of the row
+  until `Update` or `CancelUpdate`. Another program that edits a row of that page gets error 3260
+  ("Could not update; currently locked by user 'admin' on machine '…'"), and another workspace of the
+  same program gets 3188. An optimistic `Update` gives error 3197 when another program changed the row
+  after the `Edit`. ADO's `adLockPessimistic` locks at the first change of a field, and
+  `adLockOptimistic` at `Update`. When ADO is the first to open a file, the locks are of rows.
+* **Transactions:** the rows a transaction changed stay locked until `CommitTrans` or `Rollback`, and
+  the other programs read them as they were before it. The other programs can still change the other
+  pages. If a program ends in the middle of a transaction, the next program to open the file rolls it
+  back.
+* **`Execute`** skips rows that another program has locked (`RecordsAffected` does not count them).
+  With `dbFailOnError` it gives error 3260 instead.
+* **Tables:** `dbDenyWrite` and `dbDenyRead` give error 3262 while another program has the table
+  open. While they are in force, the other programs get 3027 on `Edit`, 3262 on `Execute` and on a
+  table-type recordset, and 3261 for any recordset of a `dbDenyRead` table. `ALTER TABLE`,
+  `CREATE INDEX` and `DROP TABLE` on a table another program has open give error 3211.
+* **The other programs' changes:** a dynaset reads a row again after `DBEngine.Idle dbRefreshCache` or
+  after `PageTimeout` (5 seconds). A row that another program deleted gives error 3167 ("Record is
+  deleted") until `Requery`. `SetOption dbPageTimeout`, `dbLockRetry` and `dbLockDelay` and the
+  `Jet OLEDB:Page Timeout`, `Lock Retry` and `Lock Delay` properties of ADO set these times.
+
+How it works: the programs share the SQLite copy of the `.mdb` (`file.mdb.lbdb`), and the locks are
+byte-range locks of the file `file.mdb.lbdb-lock`. A shared folder must support byte-range locks, as
+SMB and NFS shares do; the shared folders of VirtualBox do not. While other programs have the file
+open, the `.mdb` is written when a program that changed it closes it; a program that is alone writes
+it at each `CommitTrans` too. This works between LinBASIC Studio programs only. A program of VB6 or
+Access cannot use the same file at the same time as LinBASIC programs.
+
 ### Databases in the IDE
 
 The database tools of the IDE work through the same runtime as the programs, so they read and write
@@ -917,8 +984,6 @@ that Access opens.
 
 ### Database limits
 
-* **Crosstab queries:**
-  * `TRANSFORM … PIVOT` is kept in the file, but running it gives error 3001
 * **Not supported:**
   * the workgroup security of Jet (`SYSTEM.MDW`, users, groups and permissions)
   * the ISAM formats of Jet (dBASE, FoxPro, Paradox, Excel, Text), which give error 3170 ("Couldn't
@@ -2029,6 +2094,9 @@ references. A checked control goes to the Toolbox, and it is drawn on the form l
 * **On Windows** the control itself runs inside the form (it is hosted by `AtlAxWin` of Windows). It
   keeps the properties saved in the `.frm` and `.frx`, fires its events, and has the Extender
   (`Left`, `Top`, `Visible`, `TabIndex`, `Tag` …), and it takes part in the focus and Tab order.
+  `UserControl.Extender` inside the control is the control on the form, as in VB6 (a user control of a VB6
+  `.ocx` that reads `Extender.Height` in its `Resize`, such as Krool's VBFlexGrid, works). A 32-bit `.ocx`
+  needs a 32-bit program (`win32`); the 64-bit one cannot load it and `Controls.Add` gives error 711.
 * **In the designer** the control draws itself. On Linux it is drawn through Wine, if Wine is
   installed; without Wine it is a box with its name. Its properties are shown in the Properties
   window, as the type library describes them, and they are saved as VB6 saves them.
@@ -3323,8 +3391,7 @@ network and no access to your desktop session or your screen.
   fonts of the computer (GDI's hinted widths differ by a pixel or two); `PrintForm` prints what the form
   shows (also the AutoRedraw drawing of a PictureBox, which VB6 leaves out) in the colours of the system's
   theme.
-* **Databases:** crosstab queries (`TRANSFORM … PIVOT`) do not run, and the ISAM formats of Jet and
-  its workgroup security (`SYSTEM.MDW`, Groups / Users) are not supported. A `.mdb` file is not shared
+* **Databases:** the ISAM formats of Jet and its workgroup security (`SYSTEM.MDW`, Groups / Users) are not supported. A `.mdb` file is not shared
   between programs that change it at the same time. See [Database limits](#database-limits).
 * **Microsoft Agent:** no characters are included (use your own `.acs` / `.acf` files). The timing of
   speech can differ from Agent's by a fraction of a second. On Linux voice input needs PocketSphinx, and the

@@ -1419,6 +1419,196 @@ bad:
     return -1;
 }
 
+/* ---------------------------------------------------------------- TRANSFORM (Phase 26)
+ * TRANSFORM <aggregate> [AS a] SELECT <row headings> FROM ... [WHERE ...] GROUP BY ... [ORDER BY ...]
+ * PIVOT <expr> [IN (v, ...)]: its parts in SQLite (jxtab); the caller groups and pivots them (daors.c xtab_run).
+ * Jet's errors (VB6 oracle DEV-26/x1): no GROUP BY / no PIVOT / HAVING / IN () -> 3143; a value without an aggregate
+ * -> 3122; PIVOT x AS y -> 3075. */
+static int has_agg(ps *p, int from, int to)
+{
+    for (int i = from; i < to && i + 1 < p->nt; i++)
+        if (p->t[i].k == T_ID && find_name(AGGS, p->t[i].s, p->t[i].n) >= 0 && p->t[i + 1].k == T_OP && p->t[i + 1].s[0] == '(')
+            return 1;
+    return 0;
+}
+static char *src_text(ps *p, int from, int to)       /* the text of tokens [from, to) as written */
+{
+    if (to <= from) return strdup("");
+    const char *b = p->t[from].s, *e;
+    tok *l = &p->t[to - 1];
+    e = l->s + l->n + (l->k == T_QID || l->k == T_DATE ? 1 : 0);
+    if (p->t[from].k == T_QID || p->t[from].k == T_DATE) b--;
+    return dupn(b, (int)(e - b));
+}
+static void xt_free(jxtab *x)
+{
+    if (!x) return;
+    free(x->from); free(x->val); free(x->pv); free(x->order);
+    for (int i = 0; i < x->ng; i++) { free(x->g[i].sql); free(x->g[i].name); }
+    for (int i = 0; i < x->nitems; i++) { free(x->items[i].sql); free(x->items[i].name); free(x->items[i].bcol); }
+    free(x->btable);
+    for (int i = 0; i < x->nin; i++) { free(x->in[i]); free(x->inname[i]); }
+    free(x->g); free(x->items); free(x->in); free(x->inname);
+    free(x);
+}
+static char *ex_take(ex *e) { jbuf b = { 0 }; ex_value(e, &b); ex_free(e); return jb_take(&b); }
+
+static int parse_transform(ps *p, jsql *q)
+{
+    static const char *const BAD = "Syntax error in TRANSFORM statement.";
+    jxtab *x = calloc(1, sizeof *x);
+    x->nin = -1;
+    q->xt = x;
+    q->kind = J_TRANSFORM;
+    q->returns = 1;
+    p->i++;                                     /* TRANSFORM */
+    int vfrom = p->i;
+    ex v; memset(&v, 0, sizeof v);
+    if (parse_expr(p, 0, &v) < 0) { ex_free(&v); if (!p->err) fail_expr(p, vfrom); return -1; }
+    int vto = p->i;
+    if (!has_agg(p, vfrom, vto)) {
+        char *t = src_text(p, vfrom, vto);
+        ex_free(&v);
+        fail(p, 3122, "You tried to execute a query that does not include the specified expression '%s' as part of an aggregate function.", t);
+        free(t);
+        return -1;
+    }
+    x->vtype = v.boolean ? dbInteger : v.type;
+    x->val = ex_take(&v);
+    if (accept(p, "as")) { char *a; if (parse_name(p, &a) < 0) { fail(p, 3143, "%s", BAD); return -1; } free(a); }
+    if (!accept(p, "select")) { fail(p, 3143, "%s", BAD); return -1; }
+    if (!accept(p, "distinct")) accept(p, "distinctrow");
+    for (int n = 0;; n++) {                     /* the row headings */
+        int from = p->i;
+        ex e; memset(&e, 0, sizeof e);
+        if (parse_expr(p, 0, &e) < 0) { ex_free(&e); if (!p->err) fail_expr(p, from); return -1; }
+        int to = p->i;
+        jxitem it; memset(&it, 0, sizeof it);
+        it.type = e.boolean ? dbInteger : e.type;
+        it.agg = has_agg(p, from, to);
+        int simple = e.simple_col;
+        it.sql = ex_take(&e);
+        if (simple && !it.agg) { tok *l = &p->t[to - 1]; it.bcol = dupn(l->s, l->n); }
+        if (accept(p, "as")) {
+            if (parse_name(p, &it.name) < 0) { free(it.sql); fail(p, 3143, "%s", BAD); return -1; }
+        } else if (simple) {
+            tok *l = &p->t[to - 1];
+            it.name = dupn(l->s, l->n);
+        } else {
+            char nm[32]; snprintf(nm, sizeof nm, "Expr%d", 1000 + n);
+            it.name = strdup(nm);
+        }
+        x->items = realloc(x->items, sizeof(jxitem) * (size_t)(x->nitems + 1));
+        x->items[x->nitems++] = it;
+        if (!acceptop(p, ",")) break;
+    }
+    if (!accept(p, "from")) { fail(p, 3143, "%s", BAD); return -1; }
+    jbuf b = { 0 };
+    {
+        char *table = 0, *alias = 0, *tsrc = 0;
+        int text = 0, simple = 1, saved = p->from_ext;
+        from_tables = 0;
+        p->from_ext = from_in_ahead(p);
+        if (p->from_ext < 0) { p->from_ext = saved; jb_free(&b); return -1; }
+        jb_s(&b, " FROM ");
+        int nt = 0;
+        for (int n = 0;; n++) {
+            if (n) jb_s(&b, ", ");
+            if (parse_from_item(p, &b, &simple, &table, &alias, &text, &tsrc) < 0) {
+                free(table); free(alias); free(tsrc); p->from_ext = saved; jb_free(&b); return -1;
+            }
+            nt++;
+            if (!acceptop(p, ",")) break;
+        }
+        if (nt == 1 && simple && table && !p->from_ext) x->btable = strdup(table);
+        free(table); free(alias); free(tsrc);
+        p->from_ext = saved;
+    }
+    if (accept(p, "where")) {
+        int from = p->i;
+        ex c; memset(&c, 0, sizeof c);
+        if (parse_expr(p, 0, &c) < 0) { ex_free(&c); jb_free(&b); if (!p->err) fail_expr(p, from); return -1; }
+        jb_s(&b, " WHERE "); ex_cond(&c, &b);
+        ex_free(&c);
+    }
+    x->from = jb_take(&b);
+    if (!(iskw(p, "group") && iskw2(p, "by"))) { fail(p, 3143, "%s", BAD); return -1; }
+    p->i += 2;
+    for (;;) {
+        int from = p->i;
+        ex c; memset(&c, 0, sizeof c);
+        if (parse_expr(p, 0, &c) < 0) { ex_free(&c); if (!p->err) fail_expr(p, from); return -1; }
+        jxitem g; memset(&g, 0, sizeof g);
+        g.type = c.boolean ? dbInteger : c.type;
+        g.sql = ex_take(&c);
+        x->g = realloc(x->g, sizeof(jxitem) * (size_t)(x->ng + 1));
+        x->g[x->ng++] = g;
+        if (!acceptop(p, ",")) break;
+    }
+    if (iskw(p, "having")) { fail(p, 3143, "%s", BAD); return -1; }
+    jbuf order = { 0 };
+    if (parse_order(p, &order) < 0) { jb_free(&order); return -1; }
+    x->order = order.n ? jb_take(&order) : 0;
+    jb_free(&order);
+    if (!accept(p, "pivot")) { fail(p, 3143, "%s", BAD); return -1; }
+    int pfrom = p->i;
+    ex pv; memset(&pv, 0, sizeof pv);
+    /* PIVOT x IN (...): the IN is the list of the columns, not the operator: the expression ends before it */
+    int inat = -1;
+    for (int i = pfrom, depth = 0; i < p->nt && p->t[i].k != T_END; i++) {
+        tok *k = &p->t[i];
+        if (k->k == T_OP && k->s[0] == '(') depth++;
+        else if (k->k == T_OP && k->s[0] == ')') depth--;
+        else if (!depth && k->k == T_ID && k->n == 2 && !strncasecmp(k->s, "in", 2) && i + 1 < p->nt &&
+                 p->t[i + 1].k == T_OP && p->t[i + 1].s[0] == '(') { inat = i; break; }
+    }
+    int inkind = inat >= 0 ? p->t[inat].k : 0;
+    if (inat >= 0) p->t[inat].k = T_END;
+    int pr = parse_expr(p, 0, &pv);
+    if (inat >= 0) p->t[inat].k = inkind;
+    if (pr < 0) { ex_free(&pv); if (!p->err) fail_expr(p, pfrom); return -1; }
+    x->ptype = pv.boolean ? dbInteger : pv.type;
+    x->pv = ex_take(&pv);
+    if (accept(p, "in")) {
+        if (!acceptop(p, "(") || isop(p, ")")) { fail(p, 3143, "%s", BAD); return -1; }
+        x->nin = 0;
+        for (;;) {
+            int from = p->i;
+            ex c; memset(&c, 0, sizeof c);
+            if (parse_expr(p, 0, &c) < 0) { ex_free(&c); if (!p->err) fail_expr(p, from); return -1; }
+            int to = p->i;
+            char *name;
+            if (to == from + 1 && p->t[from].k == T_STR) {      /* "Plum": Plum */
+                tok *k = &p->t[from];
+                jbuf nb = { 0 };
+                for (int i = 1; i < k->n - 1; i++) {
+                    if (k->s[i] == k->s[0] && k->s[i + 1] == k->s[0]) i++;
+                    jb_put(&nb, k->s + i, 1);
+                }
+                name = jb_take(&nb);
+            } else name = src_text(p, from, to);
+            x->in = realloc(x->in, sizeof(char *) * (size_t)(x->nin + 1));
+            x->inname = realloc(x->inname, sizeof(char *) * (size_t)(x->nin + 1));
+            x->in[x->nin] = ex_take(&c);
+            x->inname[x->nin++] = name;
+            if (acceptop(p, ",")) continue;
+            if (acceptop(p, ")")) break;
+            fail(p, 3143, "%s", BAD);
+            return -1;
+        }
+    }
+    acceptop(p, ";");
+    if (cur(p)->k != T_END) {                   /* PIVOT Product AS P: 3075 on the pivot's text */
+        int end = p->i;
+        while (end < p->nt && p->t[end].k != T_END && !(p->t[end].k == T_OP && p->t[end].s[0] == ';')) end++;
+        char *t = src_text(p, pfrom, end);
+        fail(p, 3075, "Syntax error (missing operator) in query expression '%s'.", t);
+        free(t);
+        return -1;
+    }
+    return 0;
+}
+
 static int parse_statement(ps *p, jsql *q)
 {
     jbuf b = { 0 };
@@ -1429,9 +1619,8 @@ static int parse_statement(ps *p, jsql *q)
         if (parse_select(p, &b, 1) < 0) { jb_free(&b); return -1; }
         if (q->into) q->returns = 0;
     } else if (iskw(p, "transform")) {
-        q->kind = J_TRANSFORM;
-        fail(p, 3001, "Crosstab queries (TRANSFORM ... PIVOT) are not supported by LinBASIC Studio.");
-        return -1;
+        jb_free(&b);
+        return parse_transform(p, q);
     } else if (accept(p, "insert")) {
         q->kind = J_INSERT;
         if (!accept(p, "into")) goto bad_insert;
@@ -1658,6 +1847,7 @@ void jsql_free(jsql *q)
     for (int i = 0; i < q->nparams; i++) free(q->params[i].name);
     free(q->params);
     free(q->ctypes);
+    xt_free(q->xt);
     for (int i = 0; i < q->nbinds; i++) free(q->binds[i]);
     free(q->binds);
     memset(q, 0, sizeof *q);

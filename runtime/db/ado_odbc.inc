@@ -713,6 +713,12 @@ static int cursor_write(void *ctx, drs *d, int op)
         n = lbo_rowcount(st);
         lbo_stmt_free(st);
     }
+    if (client && op != 1 && n > 1) {           /* done, for all of them (VB6 oracle d_xtab26b: a crosstab's Delete) */
+        remote_err = 1;
+        raise(-2147467259, "Microsoft Cursor Engine", "Key column information is insufficient or incorrect. Too many rows were affected by update.");
+        if (op == 3) r->pdel = 1;
+        return 2;
+    }
     if (op != 1 && n == 0) {
         remote_err = 1;
         if (client) raise(-2147217864, "Microsoft Cursor Engine", "Row cannot be located for updating. Some values may have been changed since it was last read.");

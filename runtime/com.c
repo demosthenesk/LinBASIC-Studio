@@ -2777,6 +2777,7 @@ typedef struct vb_axc {
     void (*fcb)(void *ctx, int what);           /* the focus: 1 it came into the control, 2 Tab, 3 Shift+Tab */
     void *fctx;
     int focused;
+    int xsite;                                  /* its window gives its Extender (ax_xsite) */
 } vb_axc;
 
 /* a licensed control: the key of this machine (the design licence), as VB6 asks for it when it makes the control */
@@ -2882,15 +2883,87 @@ static HRESULT STDMETHODCALLTYPE axs_invoke(IDispatch *This, DISPID id, REFIID r
 }
 static const IDispatchVtbl axs_amb_vtbl = { axs_amb_qi, axs_amb_ar, axs_amb_rl, axs_tic, axs_ti, axs_ids, axs_invoke };
 
+/* The Extender after the control is put in its window. Then its site is AtlAxWin's (a new one: AtlAxAttachControl
+   makes its own host), whose IOleControlSite::GetExtendedControl gives the control itself (ATL: m_spOleObject) or
+   nothing (Wine). A user control of VB6 that asks its Extender for its size in its Resize (Krool's VBFlexGrid 1.8:
+   With UserControl.Extender ... .Height) then calls its own Height, which is Extender.Height again, until the stack
+   is gone and the program ends without a message (MR, Discord 2026-12-09). GetExtendedControl of AtlAxWin's site
+   gives the control of the form instead, as VB6's container does: its entry of the vtable of atl.dll (one for all
+   its sites) is ours, and a site in the window of one of our controls (ax_xsite: IOleWindow::GetWindow) answers
+   with its control of the form, the others as ATL. */
+typedef HRESULT (STDMETHODCALLTYPE *ax_gec_fn)(IOleControlSite *, IDispatch **);
+static struct { void **vt; ax_gec_fn orig; } ax_gecs[4]; static int nax_gecs;
+static struct { HWND hw; vbobj ext; } *ax_xs; static int nax_xs, cap_ax_xs;
+static const GUID g_IID_IOleWindow = { 0x00000114, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
+static HRESULT STDMETHODCALLTYPE ax_gec_hook(IOleControlSite *This, IDispatch **d)
+{
+    HWND hw = 0;
+    IOleWindow *ow = 0;
+    if (nax_xs && SUCCEEDED(IOleControlSite_QueryInterface(This, &g_IID_IOleWindow, (void **)&ow)) && ow) {
+        if (FAILED(IOleWindow_GetWindow(ow, &hw))) hw = 0;
+        IOleWindow_Release(ow);
+    }
+    for (int i = 0; hw && i < nax_xs; i++)
+        if (ax_xs[i].hw == hw) {
+            if (!d) return E_POINTER;
+            *d = ccw_of(ax_xs[i].ext);
+            return *d ? S_OK : E_NOTIMPL;
+        }
+    void **vt = *(void ***)This;
+    for (int i = 0; i < nax_gecs; i++) if (ax_gecs[i].vt == vt) return ax_gecs[i].orig(This, d);
+    if (d) *d = 0;
+    return E_NOTIMPL;
+}
+/* (1: the window hw of a control gives ext as its Extender) */
+static int ax_xsite(HWND hw, vbobj ext)
+{
+    IUnknown *host = 0; IOleControlSite *s = 0;
+    if (!ext || FAILED(atl.AtlAxGetHost(hw, &host)) || !host) return 0;
+    if (FAILED(IUnknown_QueryInterface(host, &g_IID_IOleControlSite, (void **)&s))) s = 0;
+    IUnknown_Release(host);
+    if (!s) return 0;
+    void **vt = *(void ***)s;
+    IOleControlSite_Release(s);
+    ax_gec_fn hook = ax_gec_hook;
+    void *hp; memcpy(&hp, &hook, sizeof hp);
+    if (vt[5] != hp) {                          /* (QueryInterface, AddRef, Release, OnControlInfoChanged,
+                                                    LockInPlaceActive, GetExtendedControl) */
+        DWORD old;
+        if (nax_gecs >= 4 || !VirtualProtect(&vt[5], sizeof(void *), PAGE_EXECUTE_READWRITE, &old)) return 0;
+        ax_gecs[nax_gecs].vt = vt;
+        memcpy(&ax_gecs[nax_gecs].orig, &vt[5], sizeof(void *));
+        nax_gecs++;
+        vt[5] = hp;
+        VirtualProtect(&vt[5], sizeof(void *), old, &old);
+    }
+    if (nax_xs == cap_ax_xs) {
+        int nc = cap_ax_xs ? cap_ax_xs * 2 : 8;
+        void *p = realloc(ax_xs, (size_t)nc * sizeof *ax_xs);
+        if (!p) return 0;
+        ax_xs = p; cap_ax_xs = nc;
+    }
+    ax_xs[nax_xs].hw = hw; ax_xs[nax_xs].ext = ext; nax_xs++;
+    return 1;
+}
+static void ax_xsite_free(HWND hw)
+{
+    for (int i = 0; hw && i < nax_xs; i++) if (ax_xs[i].hw == hw) { ax_xs[i] = ax_xs[--nax_xs]; break; }
+}
+
 void *vb_ax_create(const char *clsid, const char *const *props, void *parent, int w, int h)
 {
     int trace = getenv("VBRT_TRACE") != 0;
+    vbobj axext = ax_ext_next;                  /* (taken first: it is for this control only, made or not) */
+    ax_ext_next = 0;
     if (!clsid || !*clsid || !parent || !ole_load() || !atl_load()) {
         if (trace) fprintf(stderr, "ax: %s: no COM or no atl.dll\n", clsid ? clsid : "?");
         return 0;
     }
     WCHAR wc[64]; CLSID cl;
-    if (MultiByteToWideChar(CP_UTF8, 0, clsid, -1, wc, 64) <= 0 || FAILED(ole.CLSIDFromString(wc, &cl))) return 0;
+    if (MultiByteToWideChar(CP_UTF8, 0, clsid, -1, wc, 64) <= 0 || FAILED(ole.CLSIDFromString(wc, &cl))) {
+        if (trace) fprintf(stderr, "ax: %s: not a CLSID\n", clsid);
+        return 0;
+    }
     IUnknown *u = 0;
     HRESULT hr = ax_new(&cl, &u);
     if (FAILED(hr) || !u) {
@@ -2899,14 +2972,12 @@ void *vb_ax_create(const char *clsid, const char *const *props, void *parent, in
     }
     HWND hw = CreateWindowExW(0, L"AtlAxWin", 0, WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 0, 0,
                               w > 0 ? w : 1, h > 0 ? h : 1, (HWND)parent, 0, GetModuleHandleW(0), 0);
-    if (!hw) { IUnknown_Release(u); return 0; }
+    if (!hw) { if (trace) fprintf(stderr, "ax: %s: no window (%lu)\n", clsid, (unsigned long)GetLastError()); IUnknown_Release(u); return 0; }
     /* OLEMISC_SETCLIENTSITEFIRST: the site of its container before it loads, as VB6 does (VB6 oracle f_ocxadd: a
        ScriptControl of Controls.Add has no Language yet) */
     SIZEL ext = { 0, 0 }; int has_ext = 0;
     IOleObject *oo = 0;
     DWORD misc = 0;
-    vbobj axext = ax_ext_next;
-    ax_ext_next = 0;
     if (SUCCEEDED(IUnknown_QueryInterface(u, &g_IID_IOleObject, (void **)&oo)) && oo) {
         IUnknown *host = 0; IOleClientSite *site = 0;
         if (FAILED(IOleObject_GetMiscStatus(oo, DVASPECT_CONTENT, &misc))) misc = 0;
@@ -2933,14 +3004,16 @@ void *vb_ax_create(const char *clsid, const char *const *props, void *parent, in
     IUnknown *cont = 0;
     /* one invisible at run time (ScriptControl, a timer) is not activated in a window, as VB6 (its site only): ATL's
        activation would change it (a new ScriptControl would get Language "VBScript"; VB6 oracle f_ocxadd: "") */
+    int xsite = !(misc & OLEMISC_INVISIBLEATRUNTIME) && ax_xsite(hw, axext);   /* (its Resize while it is put in
+                                                                                  its window asks for it) */
     hr = (misc & OLEMISC_INVISIBLEATRUNTIME) ? S_OK : atl.AtlAxAttachControl(u, hw, &cont);
     if (FAILED(hr)) {
         if (trace) fprintf(stderr, "ax: %s: AtlAxAttachControl %08lx\n", clsid, (unsigned long)hr);
-        DestroyWindow(hw); IUnknown_Release(u); return 0;
+        DestroyWindow(hw); if (xsite) ax_xsite_free(hw); IUnknown_Release(u); return 0;
     }
     vb_axc *a = (vb_axc *)calloc(1, sizeof *a);
-    if (!a) { DestroyWindow(hw); if (cont) IUnknown_Release(cont); IUnknown_Release(u); return 0; }
-    a->unk = u; a->cont = cont; a->hwnd = hw; a->ext = ext; a->has_ext = has_ext;
+    if (!a) { DestroyWindow(hw); if (xsite) ax_xsite_free(hw); if (cont) IUnknown_Release(cont); IUnknown_Release(u); return 0; }
+    a->unk = u; a->cont = cont; a->hwnd = hw; a->ext = ext; a->has_ext = has_ext; a->xsite = xsite;
     a->rcw = rcw_of(u);
     if (a->rcw) vb_oaddref(a->rcw);
     return a;
@@ -3204,6 +3277,7 @@ void vb_ax_destroy(void *ax)
     if (a->unk && SUCCEEDED(IUnknown_QueryInterface(a->unk, &g_IID_IOleObject, (void **)&oo)) && oo) {
         IOleObject_Close(oo, OLECLOSE_NOSAVE); IOleObject_Release(oo);
     }
+    if (a->xsite) ax_xsite_free(a->hwnd);
     if (a->hwnd && IsWindow(a->hwnd)) DestroyWindow(a->hwnd);
     if (a->cont) IUnknown_Release(a->cont);
     if (a->rcw) vb_orelease(a->rcw);

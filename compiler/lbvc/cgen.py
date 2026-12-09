@@ -6656,6 +6656,8 @@ class ProcGen:
                                         'args': self.order_args(st.args)})
         if tgt.kind == 'name':
             s = self.lookup(tgt.name, tgt)
+            if getattr(st, 'namestmt', False) and (s is None or s.kind != 'proc'):
+                s = None                            # the Name statement, with a variable called name (VB6: d_lock27)
             if s is not None and s.kind == 'proc':
                 r = self.call_proc(s, st.args, st, as_stmt=True)
                 if r.code is not None:               # (a Function returning an array: its call is done already)

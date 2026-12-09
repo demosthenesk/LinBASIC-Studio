@@ -1,0 +1,54 @@
+db made
+form load
+step 1
+data1 type=2 updatable=False text=[]
+  count 5 text=[West]
+  next text=[East] apple='14'
+  ! edit: 3027 Can't update.  Database or object is read-only.
+  changed True
+  after updaterecord text=[East] changed=False region='East'
+  moved text=[North] changed=False
+  back text=[East]
+flex 6x6 fixed 1/1:
+    [] [Region] [<>] [Apple] [Pear] [plum]
+    [] [] [] [6] [] []
+    [] [East] [] [14] [5] [1]
+    [] [North] [2] [] [8] []
+    [] [South] [] [] [] [9]
+    [] [West] [] [7] [] [3]
+step 2
+  data1 error 438 Object doesn't support this property or method
+data1 qXtab fields 6 text=[]
+flex 5x7 fixed 1/1:
+    [] [Product] [<>] [East] [North] [South] [West]
+    [] [] [] [] [2] [] []
+    [] [Apple] [6] [14] [] [] [7]
+    [] [Pear] [] [5] [8] [] []
+    [] [plum] [] [1] [] [9] [3]
+  ! refresh bad: 3070 The Microsoft Jet database engine does not recognize 'Nope' as a valid field name or expression.
+step 3
+adodc count=4
+datagrid cols=4 Product= N=1 West= East= row=0
+datagrid cols=4 Product=Apple N=4 West=7 East=7 row=1
+  value '1' editmode=1
+  after update '1' editmode=0
+  after cancel '1' editmode=0
+  moved back '1' editmode=0
+step 4
+de fields Region/202 Pear/3 Apple/3
+    Null Null '1'
+    'East' '1' '2'
+    'North' '1' Null
+    'South' Null Null
+    'West' Null '1'
+step 5
+  ! update null: 3314 The field 'Req.M' can't contain a Null value because the Required property for this field is set to True.  Enter a value in this field.
+  ! cancel: 3020 Update or CancelUpdate without AddNew or Edit.
+  ! cancel again: 3020 Update or CancelUpdate without AddNew or Edit.
+  data1 error 438 Object doesn't support this property or method
+  id '5' count 2
+  ! dao36 update null: 3314 The field 'Req.M' cannot contain a Null value because the Required property for this field is set to True.  Enter a value in this field.
+  ! dao36 cancel again: 3020 Update or CancelUpdate without AddNew or Edit.
+  dao36 id '7'
+step 6
+unload

@@ -637,7 +637,7 @@ class Parser:
                 self.expect_kw('AS')
                 b = self.expr()
                 self.end_stmt()
-                return N('call', line, target=N('name', line, name='Name', suffix=None), args=[a, b], paren=False)
+                return N('call', line, target=N('name', line, name='Name', suffix=None), args=[a, b], paren=False, namestmt=True)
             if up == 'RANDOMIZE' and not self.peek().is_op('='):
                 self.next()
                 e = None if self.at_end() else self.expr()
