@@ -1,0 +1,5 @@
+<?xml version="1.0"?>
+<staff xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <person id="p1"><name>Ann</name></person>
+  <person id="p1"><name>Bob</name></person>
+</staff>

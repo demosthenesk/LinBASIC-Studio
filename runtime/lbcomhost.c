@@ -878,11 +878,62 @@ static HRESULT call_member(proxy *p, const WCHAR *name, unsigned kind, const cha
     free(w.p);
     return hr;
 }
+/* For Each of COM over an object of the program (VBScript's For Each in msxsl:script, Phase 33): an IEnumVARIANT whose
+   items come from the program (its class's For Each: "__lbeach_count", "__lbeach_item" of serve() in comhost.c) */
+typedef struct { const IEnumVARIANTVtbl *vtbl; LONG refs; proxy *p; long at, n; } penum;
+static const IEnumVARIANTVtbl pe_vtbl;
+static IEnumVARIANT *penum_new(proxy *p, long at, long n)
+{
+    penum *e = (penum *)calloc(1, sizeof *e);
+    e->vtbl = &pe_vtbl; e->refs = 1; e->p = p; e->at = at; e->n = n;
+    IDispatch_AddRef((IDispatch *)p);
+    return (IEnumVARIANT *)e;
+}
+static HRESULT STDMETHODCALLTYPE pe_qi(IEnumVARIANT *This, REFIID riid, void **pv)
+{
+    if (IsEqualGUID(riid, &IID_IUnknown) || IsEqualGUID(riid, &IID_IEnumVARIANT)) { *pv = This; IEnumVARIANT_AddRef(This); return S_OK; }
+    *pv = 0; return E_NOINTERFACE;
+}
+static ULONG STDMETHODCALLTYPE pe_addref(IEnumVARIANT *This) { return (ULONG)InterlockedIncrement(&((penum *)This)->refs); }
+static ULONG STDMETHODCALLTYPE pe_release(IEnumVARIANT *This)
+{
+    penum *e = (penum *)This; LONG n = InterlockedDecrement(&e->refs);
+    if (!n) { IDispatch_Release((IDispatch *)e->p); free(e); }
+    return (ULONG)n;
+}
+static HRESULT call_member(proxy *p, const WCHAR *name, unsigned kind, const char *iid, VARIANT *args, unsigned argc,
+                           VARIANT *res, EXCEPINFO *ei);
+static HRESULT STDMETHODCALLTYPE pe_next(IEnumVARIANT *This, ULONG celt, VARIANT *rg, ULONG *fetched)
+{
+    penum *e = (penum *)This; ULONG k = 0;
+    for (; k < celt && e->at < e->n; k++, e->at++) {
+        VARIANT a; VariantInit(&a); V_VT(&a) = VT_I4; V_I4(&a) = e->at;
+        EXCEPINFO ei; memset(&ei, 0, sizeof ei);
+        VariantInit(&rg[k]);
+        if (FAILED(call_member(e->p, L"__lbeach_item", 2, "", &a, 1, &rg[k], &ei))) break;
+    }
+    if (fetched) *fetched = k;
+    return k == celt ? S_OK : S_FALSE;
+}
+static HRESULT STDMETHODCALLTYPE pe_skip(IEnumVARIANT *This, ULONG celt) { penum *e = (penum *)This; e->at += (long)celt; if (e->at > e->n) { e->at = e->n; return S_FALSE; } return S_OK; }
+static HRESULT STDMETHODCALLTYPE pe_reset(IEnumVARIANT *This) { ((penum *)This)->at = 0; return S_OK; }
+static HRESULT STDMETHODCALLTYPE pe_clone(IEnumVARIANT *This, IEnumVARIANT **out) { penum *e = (penum *)This; *out = penum_new(e->p, e->at, e->n); return S_OK; }
+static const IEnumVARIANTVtbl pe_vtbl = { pe_qi, pe_addref, pe_release, pe_next, pe_skip, pe_reset, pe_clone };
 static HRESULT STDMETHODCALLTYPE px_invoke(IDispatch *This, DISPID id, REFIID riid, LCID lcid, WORD flags,
                                            DISPPARAMS *dp, VARIANT *res, EXCEPINFO *ei, UINT *argerr)
 {
     (void)riid; (void)lcid; (void)argerr;
     proxy *p = (proxy *)This;
+    if (id == DISPID_NEWENUM) {
+        VARIANT c; VariantInit(&c);
+        HRESULT hr = call_member(p, L"__lbeach_count", 2, "", 0, 0, &c, ei);
+        if (FAILED(hr)) return hr;
+        long n = V_VT(&c) == VT_I4 ? V_I4(&c) : 0;
+        VariantClear(&c);
+        if (!res) return S_OK;
+        VariantInit(res); V_VT(res) = VT_UNKNOWN; V_UNKNOWN(res) = (IUnknown *)penum_new(p, 0, n);
+        return S_OK;
+    }
     const WCHAR *name = id == DISPID_VALUE ? L"" : id >= 1000 && (unsigned)(id - 1000) < npnames ? pnames[id - 1000] : 0;
     if (!name) return DISP_E_MEMBERNOTFOUND;
     unsigned kind = (flags & DISPATCH_PROPERTYPUTREF) ? 8 : (flags & DISPATCH_PROPERTYPUT) ? 4 : (flags & DISPATCH_PROPERTYGET) ? 2 : 1;

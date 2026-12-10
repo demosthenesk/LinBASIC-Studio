@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<order xmlns="urn:s1" version="v">
+  <id>x</id>
+  <name>Bob</name>
+  <price>-1</price>
+  <color>pink</color>
+  <code>ABC1</code>
+  <tags>a b c</tags>
+  <email>b@x</email>
+  <item>one</item>
+  <item>two</item>
+  <note>n</note>
+</order>

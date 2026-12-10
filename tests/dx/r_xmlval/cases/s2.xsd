@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:complexType name="Person"><xs:sequence><xs:element name="name" type="xs:string"/></xs:sequence><xs:attribute name="id" type="xs:ID"/></xs:complexType>
+  <xs:complexType name="Employee"><xs:complexContent><xs:extension base="Person"><xs:sequence><xs:element name="salary" type="xs:decimal"/></xs:sequence></xs:extension></xs:complexContent></xs:complexType>
+  <xs:element name="staff">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="person" type="Person" maxOccurs="unbounded"/>
+        <xs:element name="born" type="xs:date" minOccurs="0"/>
+        <xs:element name="at" type="xs:dateTime" minOccurs="0"/>
+        <xs:element name="opt" type="xs:string" nillable="true" minOccurs="0"/>
+        <xs:element name="req" type="xs:string" minOccurs="0"/>
+        <xs:element name="text" minOccurs="0"><xs:complexType mixed="true"><xs:sequence><xs:element name="b" type="xs:string" minOccurs="0" maxOccurs="unbounded"/></xs:sequence></xs:complexType></xs:element>
+        <xs:element name="any" minOccurs="0"><xs:complexType><xs:sequence><xs:any processContents="lax" minOccurs="0" maxOccurs="unbounded"/></xs:sequence></xs:complexType></xs:element>
+        <xs:element name="boss" minOccurs="0"><xs:complexType><xs:attribute name="ref" type="xs:string"/></xs:complexType></xs:element>
+      </xs:sequence>
+    </xs:complexType>
+    <xs:key name="pk"><xs:selector xpath="person"/><xs:field xpath="@id"/></xs:key>
+    <xs:keyref name="fk" refer="pk"><xs:selector xpath="boss"/><xs:field xpath="@ref"/></xs:keyref>
+    <xs:unique name="un"><xs:selector xpath="person"/><xs:field xpath="name"/></xs:unique>
+  </xs:element>
+</xs:schema>

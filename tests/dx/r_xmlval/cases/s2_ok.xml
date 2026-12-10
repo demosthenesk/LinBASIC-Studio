@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<staff xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <person id="p1"><name>Ann</name></person>
+  <person id="p2" xsi:type="Employee"><name>Bob</name><salary>100.5</salary></person>
+  <born>1970-01-31</born>
+  <at>2004-03-05T10:20:30Z</at>
+  <opt xsi:nil="true"/>
+  <text>Hi <b>x</b> there</text>
+  <any><whatever a="1"><deep/></whatever></any>
+  <boss ref="p1"/>
+</staff>

@@ -1,0 +1,710 @@
+== x01 3.0 load True 0 / True 0
+tn 0 len=452 [<?xml version="1.0" encoding="UTF-16"?><lib name="main"><book id="b1" lang="en" year="1999"><title>Alpha &amp; Omega</title><author>Smith</author><price>10.50</price></book><book id="b2" lang="el" year="2004"><title>\u0392\u03AE\u03C4\u03B1</title><author>Jones</author><price>7</price></book><book id="b3" lang="en-GB" year="1987"><title>Gamma</title><author>Smith</author><price>23.25</price></book><magazine id="m1"><title>Delta</title><price>3</price></magazine></lib>]
+tno 0 [<?xml version="1.0" encoding="UTF-16"?>\r\n<lib name="main"><book id="b1" lang="en" year="1999"><title>Alpha &amp; Omega</title><author>Smith</author><price>10.50</price></book><book id="b2" lang="el" year="2004"><title>\u0392\u03AE\u03C4\u03B1</title><author>Jones</author><price>7</price></book><book id="b3" lang="en-GB" year="1987"><title>Gamma</title><author>Smith</author><price>23.25</price></book><magazine id="m1"><title>Delta</title><price>3</price></magazine></lib>\r\n] IXMLDOMElement kids=2
+tn-de 0 len=452
+tn-notxsl 0 [<lib name="main">\r\n<book id="b1" lang="en" year="1999"><title>Alpha &amp; Omega</title><author>Smith</author><price>10.50</price></book>\r\n<book id="b2" lang="el" year="2004"><title>\u0392\u03AE\u03C4\u03B1</title><author>Jones</author><price>7</price></book>\r\n<book id="b3" lang="en-GB" year="1987"><title>Gamma</title><author>Smith</author><price>23.25</price></book>\r\n<magazine id="m1"><title>Delta</title><price>3</price></magazine>\r\n</lib>\r\n]
+== x02 3.0 load True 0 / True 0
+tn 0 len=305 [<html><head>\r\n<META http-equiv="Content-Type" content="text/html; charset=UTF-16">\r\n<title>Books</title></head><body>\r\n<table border="1">\r\n<tr><td>Gamma</td><td>23.25</td></tr>\r\n<tr><td>Alpha &amp; Omega</td><td>10.50</td></tr>\r\n<tr><td>\u0392\u03AE\u03C4\u03B1</td><td>7</td></tr>\r\n</table><br><hr><p>End</p></body></html>\r\n]
+tno -2147467259 80004005  [] Nothing kids=0
+== x03 3.0 load True 0 / True 0
+tn 0 len=478 [1/4 book b1 Alpha & Omega fn=10.50 len=13 tr=AlphA & OmEgA sb=Alpha|& Omega|lph r=11,10,11,7.875,2.5\r\n2/4 book b2 \u0392\u03AE\u03C4\u03B1 fn=7.00 len=4 tr=\u0392\u03AE\u03C4\u03B1 sb=||\u03AE\u03C4\u03B1 r=7,7,7,5.25,3\r\n3/4 book b3 Gamma fn=23.25 len=5 tr=GAmmA sb=||amm r=23,23,24,17.4375,3.25\r\n4/4 magazine m1 Delta fn=3.00 len=5 tr=DEltA sb=||elt r=3,3,3,2.25,3\r\nsum=43.75 count=3 avg=13.583333333333334\r\nInfinity -Infinity NaN NaN 1.5 0.30000000000000004 100000000000000000000 0.3333333333333333\r\na b|true|false|false|false|true]
+tno -2147467259 80004005 Whitespace is not allowed at this location.\r\n [] Nothing kids=0
+== x04 3.0 load True 0 / True 0
+tn 0 len=146 [<?xml version="1.0" encoding="UTF-16"?>\r\n<out><b n="b1"><t>Alpha &amp; Omega</t></b><b n="b2"><t>\u0392\u03AE\u03C4\u03B1</t></b><b n="b3"><t>Gamma</t></b><e /></out>]
+tno 0 [<?xml version="1.0"?>\r\n<out><b n="b1"><t>Alpha &amp; Omega</t></b><b n="b2"><t>\u0392\u03AE\u03C4\u03B1</t></b><b n="b3"><t>Gamma</t></b><e/></out>\r\n] IXMLDOMElement kids=2
+== x05 3.0 load True 0 / True 0
+tn 0 len=26 [Smith: b1,b3\r\nJones: b2\r\n0]
+tno 0 [] Nothing kids=0
+== x06 3.0 load True 0 / True 0
+tn 0 len=137 [1. a i I 001 Alpha & Omega\r\n2. b ii II 002 \u0392\u03AE\u03C4\u03B1\r\n3. c iii III 003 Gamma\r\n4. d iv IV 004 Delta\r\n1.(A) 2.(B) 3.(C) 1,234,567 0 4 ab mcmxcix]
+tno -2147467259 80004005 Whitespace is not allowed at this location.\r\n [] Nothing kids=0
+== x07 3.0 load True 0 / True 0
+tn 0 len=92 [Hello World3 fact=720 [m:b1] [m:b2] [m:b3] (bt:Alpha & Omega) (bt:\u0392\u03AE\u03C4\u03B1) (bt:Gamma) (t:Delta)]
+tno -2147467259 80004005 Whitespace is not allowed at this location.\r\n [] Nothing kids=0
+== x08 3.0 load True 0 / True 0
+tn 0 len=421 [<?xml version="1.0" encoding="UTF-16"?><root xmlns:p="urn:p" xmlns:r="urn:r"><item-b1 year="1999" p:lang="en">Alpha &amp; Omega</item-b1><item-b2 year="2004" p:lang="el">\u0392\u03AE\u03C4\u03B1</item-b2><item-b3 year="1987" p:lang="en-GB">Gamma</item-b3><!-- a comment --><?pi x="1"?><raw><b>bold</b> & &lt;esc&gt; &amp; "q" 'a'</raw><p:x q:y="1" a="main-{x}" xmlns:q="urn:q" /><p:made xmlns:p="urn:other" /><plain xmlns="urn:def" /></root>]
+tno -2147467259 80004005 Whitespace is not allowed at this location.\r\n [] Nothing kids=0
+== x09 3.0 load True 0 / True 0
+tn -2147467259 80004005 Reference to undeclared namespace prefix: 'msxsl'.\r\n\n-->system-property('msxsl:version')<-- len=0 []
+tno -2147467259 80004005 Reference to undeclared namespace prefix: 'msxsl'.\r\n\n-->system-property('msxsl:version')<-- [] Nothing kids=0
+== x10 3.0 load True 0 / True 0
+tn 0 len=54 [Alpha & OmegaSmith10.50\u0392\u03AE\u03C4\u03B1Jones7GammaSmith23.25Delta3]
+tno -2147467259 80004005 Whitespace is not allowed at this location.\r\n [] Nothing kids=0
+== x10b 3.0 load True 0 / True 0
+tn 0 len=87 [<?xml version="1.0" encoding="UTF-16"?><r><book><title>  sp  </title><x></x></book></r>]
+tno 0 [<?xml version="1.0" encoding="UTF-16"?>\r\n<r><book><title>  sp  </title><x></x></book></r>\r\n] IXMLDOMElement kids=2
+== x11 3.0 load True 0 / True 0
+tn 0 len=60 [[inc from-import][imp:Alpha & Omega][main-price [imp-price]]]
+tno -2147467259 80004005 Whitespace is not allowed at this location.\r\n [] Nothing kids=0
+== x12 3.0 load True 0 / True 0
+tn 0 len=16 [English;Greek;;3]
+tno 0 [] Nothing kids=0
+docfn 0
+== x12b 3.0 load True 0 / True 0
+tn 0 len=16 [English;Greek;;3]
+tno 0 [] Nothing kids=0
+== x13 3.0 load True 0 / True 0
+tn 0 len=44 [ALPHA & OMEGA!13;\u0392\u0389\u03A4\u0391!4;GAMMA!5;DELTA!5;3385]
+tno -2147467259 80004005 Whitespace is not allowed at this location.\r\n [] Nothing kids=0
+script 0
+== x13b 3.0 load True 0 / True 0
+tn 0 len=44 [ALPHA & OMEGA!13;\u0392\u0389\u03A4\u0391!4;GAMMA!5;DELTA!5;3385]
+tno -2147467259 80004005 Whitespace is not allowed at this location.\r\n [] Nothing kids=0
+== x14 3.0 load True 0 / True 0
+tn 0 len=41 [agemO & ahplA;\u03B1\u03C4\u03AE\u0392;ammaG;atleD;5;23;Smith]
+tno -2147467259 80004005 Whitespace is not allowed at this location.\r\n [] Nothing kids=0
+script 0
+== x14b 3.0 load True 0 / True 0
+tn 0 len=41 [agemO & ahplA;\u03B1\u03C4\u03AE\u0392;ammaG;atleD;5;23;Smith]
+tno -2147467259 80004005 Whitespace is not allowed at this location.\r\n [] Nothing kids=0
+== x15 3.0 load True 0 / True 0
+tn -2147467259 80004005 Namespace 'urn:schemas-microsoft-com:xslt' does not contain function 'format-date'.\r\n\n-->msxsl:format-date('2004-03-05','yyyy MMM dd')<-- len=0 []
+tno -2147467259 80004005 Namespace 'urn:schemas-microsoft-com:xslt' does not contain function 'format-date'.\r\n\n-->msxsl:format-date('2004-03-05','yyyy MMM dd')<-- [] Nothing kids=0
+== x16 3.0 load True 0 / True 0
+tn -2147467259 80004005 Keyword xsl:foo may not be used here.\r\n len=0 []
+tno -2147467259 80004005 Keyword xsl:foo may not be used here.\r\n [] Nothing kids=0
+== x17 3.0 load True 0 / True 0
+tn -2147467259 80004005 Expression expected.\r\n\nlib/book[<-- len=0 []
+tno -2147467259 80004005 Expression expected.\r\n\nlib/book[<-- [] Nothing kids=0
+== x18 3.0 load True 0 / True 0
+tn -2147467259 80004005 Stop main len=0 []
+tno -2147467259 80004005 Stop main [] Nothing kids=0
+== x19 3.0 load True 0 / True 0
+tn -2147467259 80004005 Named template 'nothere' does not exist in the stylesheet.\r\n len=0 []
+tno -2147467259 80004005 Named template 'nothere' does not exist in the stylesheet.\r\n [] Nothing kids=0
+== x20 3.0 load True 0 / True 0
+tn 0 len=60 [<list><i>Alpha &amp; Omega</i><i>Gamma</i><i>\u0392\u03AE\u03C4\u03B1</i></list>]
+tno 0 [<list><i>Alpha &amp; Omega</i><i>Gamma</i><i>\u0392\u03AE\u03C4\u03B1</i></list>\r\n] IXMLDOMElement kids=1
+== x21 3.0 load True 0 / True 0
+tn 0 len=128 [10,9,Alpha,alpha,beta,Zeta,zeta,\u03AC\u03BB\u03C6\u03B1,\u0392\u03AE\u03C4\u03B1,|\u0392\u03AE\u03C4\u03B1,\u03AC\u03BB\u03C6\u03B1,Zeta,zeta,beta,Alpha,alpha,9,10,|Zeta,Alpha,\u03AC\u03BB\u03C6\u03B1,alpha,beta,10,9,zeta,\u0392\u03AE\u03C4\u03B1,]
+tno 0 [] Nothing kids=0
+== x22 3.0 load True 0 / True 0
+tn 0 len=173 [<?xml version="1.0" encoding="UTF-16" standalone="yes"?><!DOCTYPE doc PUBLIC "-//X//DTD Doc//EN" "doc.dtd"><doc><code><![CDATA[a < b && c]]></code><t>plain</t><code /></doc>]
+tno -2147467259 80004005 Unspecified error\r\n [] Nothing kids=0
+== x23 3.0 load True 0 / True 0
+tn 0 len=312 [<html><body><a href="my page.htm?x=1&amp;y=%CE%A9">link</a><p>a\u00A0b &lt; &gt; &amp; "q" \u00E9</p><script>if (a < b && c) x = "</p>";</script><style>p > b {}</style><select><option selected value="1">One</option></select><input type="checkbox" checked disabled><img src="x.png"><p title="a<b&quot;c">t</p></body></html>]
+tno -2147467259 80004005 Whitespace is not allowed at this location.\r\n [] Nothing kids=0
+== x24 3.0 load True 0 / True 0
+tn 0 len=153 [<?xml version="1.0" encoding="UTF-16"?><r><title>\u0392\u03AE\u03C4\u03B1</title><c>book:2:2:3;book:2:2:2;book:2:2:1;magazine:2:1:0;</c><d>0|magazine||book</d><e>120</e></r>]
+tno 0 [<?xml version="1.0" encoding="UTF-16"?>\r\n<r><title>\u0392\u03AE\u03C4\u03B1</title><c>book:2:2:3;book:2:2:2;book:2:2:1;magazine:2:1:0;</c><d>0|magazine||book</d><e>120</e></r>\r\n] IXMLDOMElement kids=2
+== x26 3.0 load True 0 / True 0
+tn 0 len=80 [1.234.567,89|~0,5|nichts|unendlich|25.6%|0001234.500|(13)|1|2|3|12,345|05|0.0001]
+tno 0 [] Nothing kids=0
+== x27 3.0 load True 0 / True 0
+tn 0 len=214 [<?xml version="1.0" encoding="UTF-16"?><out xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><x class="b" n="0" /><y class="b" n="1" /><xsl:stylesheet version="1.0"><xsl:template match="/" /></xsl:stylesheet></out>]
+tno 0 [<?xml version="1.0" encoding="UTF-16"?>\r\n<out xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><x class="b" n="0"/><y class="b" n="1"/><xsl:stylesheet version="1.0"><xsl:template match="/"/></xsl:stylesheet></out>\r\n] IXMLDOMElement kids=2
+== x28 3.0 load True 0 / True 0
+tn 0 len=8 [\u0392\u03AE\u03C4\u03B1-\u00E9-\u20AC]
+tno -2147467259 80004005 Unable to save character to 'windows-1253' encoding.\r\n [] Nothing kids=0
+== x29 3.0 load True 0 / True 0
+tn 0 len=39 [<?xml version="1.0" encoding="UTF-16"?>]
+tno 0 [] Nothing kids=0
+== x30 3.0 load True 0 / True 0
+node IXMLDOMElement 0
+tn 0 len=54 [<?xml version="1.0" encoding="UTF-16"?><b>b2:1:lib</b>]
+tno 0 [<?xml version="1.0" encoding="UTF-16"?>\r\n<b>b2:1:lib</b>\r\n] IXMLDOMElement kids=2
+== x31 3.0 load True 0 / True 0
+tn 0 len=49 [<?xml version="1.0" encoding="UTF-16"?><a /><b />]
+tno -2147467259 80004005 Only one top level element is allowed in an XML document.\r\n [] Nothing kids=0
+== x32 3.0 load True 0 / True 0
+tn 0 len=63 [<?xml version="1.0" encoding="UTF-16"?>just text <b /> and more]
+tno -2147467259 80004005 Invalid at the top level of the document.\r\n [] Nothing kids=0
+== x33 3.0 load True 0 / True 0
+tn -2147467259 80004005 A reference to variable or parameter 'undefined' cannot be resolved.  The variable or parameter may not be defined, or it may not be in scope.\r\n len=0 []
+tno -2147467259 80004005 A reference to variable or parameter 'undefined' cannot be resolved.  The variable or parameter may not be defined, or it may not be in scope.\r\n [] Nothing kids=0
+== x34 3.0 load True 0 / True 0
+tn -2147467259 80004005 'nofunc' is not a valid XSLT or XPath function.\r\n\n-->nofunc(1)<-- len=0 []
+tno -2147467259 80004005 'nofunc' is not a valid XSLT or XPath function.\r\n\n-->nofunc(1)<-- [] Nothing kids=0
+== x35 3.0 load True 0 / True 0
+tn 0 len=60 [<?xml version="1.0" encoding="UTF-16"?><r late="x"><c /></r>]
+tno 0 [<?xml version="1.0" encoding="UTF-16"?>\r\n<r late="x"><c/></r>\r\n] IXMLDOMElement kids=2
+== x36 3.0 load True 0 / True 0
+tn 0 len=24 [<notxsl><a /></notxsl>\r\n]
+tno 0 [<notxsl><a/></notxsl>\r\n] IXMLDOMElement kids=1
+== x37 3.0 load True 0 / True 0
+tn 0 len=65 [<?xml version="1.0" encoding="UTF-16"?><r>first\u0392\u03AE\u03C4\u03B1Jones7last</r>]
+tno 0 [<?xml version="1.0" encoding="UTF-16"?>\r\n<r>first\u0392\u03AE\u03C4\u03B1Jones7last</r>\r\n] IXMLDOMElement kids=2
+== h01 3.0 load True 0 / True 0
+tn 0 len=58 [<html><body><p>a</p>\r\n<p>b</p>\r\n<div>c</div></body></html>]
+tno 0 [<html><body><p>a</p>\r\n\t\t<p>b</p>\r\n\t\t<div>c</div></body></html>\r\n] IXMLDOMElement kids=1
+== h02 3.0 load True 0 / True 0
+tn 0 len=80 [<html>\r\n<body>\r\n<p>a</p>\r\n<p>b <i>c</i></p>\r\n<div>main</div>\r\n</body>\r\n</html>\r\n]
+tno 0 [<html>\r\n\t<body>\r\n\t\t<p>a</p>\r\n\t\t<p>b <i>c</i></p>\r\n\t\t<div>main</div>\r\n\t</body>\r\n</html>\r\n] IXMLDOMElement kids=1
+== h03 3.0 load True 0 / True 0
+tn 0 len=293 [<html><head>\r\n<META http-equiv="Content-Type" content="text/html; charset=UTF-16">\r\n<title>A &amp; B</title></head><body>\r\n<table>\r\n<tr>\r\n<td>b1</td>\r\n<td>Alpha &amp; Omega</td>\r\n</tr>\r\n<tr>\r\n<td>b2</td>\r\n<td>\u0392\u03AE\u03C4\u03B1</td>\r\n</tr>\r\n<tr>\r\n<td>b3</td>\r\n<td>Gamma</td>\r\n</tr>\r\n</table>\r\n</body></html>]
+tno -2147467259 80004005  [] Nothing kids=0
+== h04 3.0 load True 0 / True 0
+tn 0 len=34 [<html><body><p>a</p></body></html>]
+tno 0 [<html><body><p>a</p></body></html>\r\n] IXMLDOMElement kids=1
+== h05 3.0 load True 0 / True 0
+tn 0 len=82 [<?xml version="1.0" encoding="UTF-16"?>\r\n<out>\r\n<a>1</a>\r\n<b><c />\r\n</b>\r\n</out>\r\n]
+tno 0 [<?xml version="1.0" encoding="UTF-16"?>\r\n<out>\r\n\t<a>1</a>\r\n\t<b><c/>\r\n\t</b>\r\n</out>\r\n] IXMLDOMElement kids=2
+== h06 3.0 load True 0 / True 0
+tn 0 len=58 [<?xml version="1.0" encoding="UTF-16"?><out><a>1</a></out>]
+tno 0 [<?xml version="1.0" encoding="UTF-16"?>\r\n<out><a>1</a></out>\r\n] IXMLDOMElement kids=2
+== h07 3.0 load True 0 / True 0
+tn 0 len=44 [<html>\r\n<body>\r\n<p>a</p>\r\n</body>\r\n</html>\r\n]
+tno 0 [<html>\r\n\t<body>\r\n\t\t<p>a</p>\r\n\t</body>\r\n</html>\r\n] IXMLDOMElement kids=1
+== h08 3.0 load True 0 / True 0
+tn 0 len=34 [<HTML><BODY><P>x</P></BODY></HTML>]
+tno 0 [<HTML><BODY><P>x</P></BODY></HTML>\r\n] IXMLDOMElement kids=1
+== h09 3.0 load True 0 / True 0
+tn 0 len=58 [<?xml version="1.0" encoding="UTF-16"?><div><p>x</p></div>]
+tno 0 [<?xml version="1.0" encoding="UTF-16"?>\r\n<div><p>x</p></div>\r\n] IXMLDOMElement kids=2
+== h10 3.0 load True 0 / True 0
+tn 0 len=127 [<html><head>\r\n<META http-equiv="Content-Type" content="text/html; charset=UTF-16">\r\n<title>t</title></head><body></body></html>]
+tno -2147467259 80004005  [] Nothing kids=0
+== h11 3.0 load True 0 / True 0
+tn 0 len=202 [<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd"><html><head>\r\n<META http-equiv="Content-Type" content="text/plain; charset=UTF-16">\r\n</head><body></body></html>]
+tno -2147467259 80004005 The character '>' was expected.\r\n [] Nothing kids=0
+== h12 3.0 load True 0 / True 0
+tn 0 len=169 [<html><body><br><hr><img><input><meta><link><area><base><col><param><frame><basefont><isindex><p></p><div></div><td></td><span></span><textarea></textarea></body></html>]
+tno -2147467259 80004005  [] Nothing kids=0
+== h13 3.0 load True 0 / True 0
+tn 0 len=194 [<html><body><a href="a b/%C3%A9?q=<x>&amp;r=&quot;" name="n&amp;m \u00E9" title="<>&{}"></a><img src="x y.png" alt="\u00E9&quot;"><form action="go to.asp"></form><p x="\r\n\tline">t \r\n \r\n u</p></body></html>]
+tno -2147467259 80004005 The character '<' cannot be used in an attribute value.\r\n [] Nothing kids=0
+== h14 3.0 load True 0 / True 0
+tn 0 len=129 [<html><body><?php echo 1><!-- c --><textarea>a &lt; b &amp; c</textarea><title>x &lt; y</title><xmp>&lt;b&gt;</xmp></body></html>]
+tno 0 [] Nothing kids=0
+== h15 3.0 load True 0 / True 0
+tn 0 len=440 [<html><body><x0 checked="checked"></x0><x1 compact="compact"></x1><x2 declare="declare"></x2><x3 defer="defer"></x3><x4 disabled="disabled"></x4><x5 ismap="ismap"></x5><x6 multiple="multiple"></x6><x7 nohref="nohref"></x7><x8 noresize="noresize"></x8><x9 noshade="noshade"></x9><x10 nowrap="nowrap"></x10><x11 readonly="readonly"></x11><x12 selected="selected"></x12><input checked="yes" DISABLED><option selected=""></option></body></html>]
+tno -2147467259 80004005 A name contained an invalid character.\r\n [] Nothing kids=0
+== h16 3.0 load True 0 / True 0
+tn 0 len=137 [<?xml version="1.0" encoding="UTF-16"?><r><a:root xmlns:a="urn:a" xmlns="urn:d"><item a:k="1"><sub xmlns="">x</sub></item></a:root>\r\n</r>]
+tno 0 [<?xml version="1.0" encoding="UTF-16"?>\r\n<r><a:root xmlns:a="urn:a" xmlns="urn:d"><item a:k="1"><sub xmlns="">x</sub></item></a:root>\r\n</r>\r\n] IXMLDOMElement kids=2
+== h17 3.0 load True 0 / True 0
+tn 0 len=12 [<out>x</out>]
+tno 0 [<out>x</out>\r\n] IXMLDOMElement kids=1
+== h18 3.0 load True 0 / True 0
+tn 0 len=106 [<html><body><table><tr><td>1</td></tr></table><ul><li>a</li></ul><h1>t</h1><pre>\r\n x\r\n</pre></body></html>]
+tno 0 [<html><body><table><tr><td>1</td></tr></table><ul><li>a</li></ul><h1>t</h1><pre>\r\n x\r\n</pre></body></html>\r\n] IXMLDOMElement kids=1
+== h19 3.0 load True 0 / True 0
+tn 0 len=29 [ <html> <body>x</body></html>]
+tno 0 [<html>\r\n\t<body>x</body></html>\r\n] IXMLDOMElement kids=1
+== h20 3.0 load True 0 / True 0
+tn 0 len=69 [<?xml version="1.0" encoding="UTF-16"?>\r\n<r>\r\n<a /> <b />v<c />\r\n</r>]
+tno 0 [<?xml version="1.0" encoding="UTF-16"?>\r\n<r>\r\n\t<a/>\r\n\t<b/>v<c/>\r\n</r>\r\n] IXMLDOMElement kids=2
+== x38 3.0 load True 0 / True 0
+tn 0 len=470 [<?xml version="1.0" encoding="UTF-16"?><lib name="main">\r\n  <book id="b1" lang="en" year="1999"><title>Alpha &amp; Omega</title><author>Smith</author><price>10.50</price></book>\r\n  <book id="b2" lang="el" year="2004"><title>\u0392\u03AE\u03C4\u03B1</title><author>Jones</author><price>7</price></book>\r\n  <book id="b3" lang="en-GB" year="1987"><title>Gamma</title><author>Smith</author><price>23.25</price></book>\r\n  <magazine id="m1"><title>Delta</title><price>3</price></magazine>\r\n</lib>]
+tno 0 [<?xml version="1.0" encoding="UTF-16"?>\r\n<lib name="main">\r\n\t<book id="b1" lang="en" year="1999"><title>Alpha &amp; Omega</title><author>Smith</author><price>10.50</price></book>\r\n\t<book id="b2" lang="el" year="2004"><title>\u0392\u03AE\u03C4\u03B1</title><author>Jones</author><price>7</price></book>\r\n\t<book id="b3" lang="en-GB" year="1987"><title>Gamma</title><author>Smith</author><price>23.25</price></book>\r\n\t<magazine id="m1"><title>Delta</title><price>3</price></magazine>\r\n</lib>\r\n] IXMLDOMElement kids=2
+== x39 3.0 load True 0 / True 0
+tn 0 len=76 [[\r\n  Alpha & OmegaSmith10.50\r\n  \u0392\u03AE\u03C4\u03B1Jones7\r\n  GammaSmith23.25\r\n  Delta3\r\n]16]
+tno -2147467259 80004005 Whitespace is not allowed at this location.\r\n [] Nothing kids=0
+== x39b 3.0 load True 0 / True 0
+tn 0 len=63 [[ Alpha & OmegaSmith10.50 \u0392\u03AE\u03C4\u03B1Jones7 GammaSmith23.25 Delta3 ]11]
+tno -2147467259 80004005 Whitespace is not allowed at this location.\r\n [] Nothing kids=0
+== z01 3.0 load True 0 / True 0
+tn 0 len=119 [[xsl:version=1][xsl:vendor=Microsoft][xsl:vendor-url=http://www.microsoft.com][msxsl:version=3][msxsl:nope=][xsl:nope=]]
+tno 0 [] Nothing kids=0
+== z02 3.0 load True 0 / True 0
+tn 0 len=456 [[xsl:apply-imports=true][xsl:apply-templates=true][xsl:attribute=true][xsl:call-template=true][xsl:choose=true][xsl:comment=true][xsl:copy=true][xsl:copy-of=true][xsl:element=true][xsl:fallback=true][xsl:for-each=true][xsl:if=true][xsl:message=true][xsl:number=true][xsl:processing-instruction=true][xsl:text=true][xsl:value-of=true][xsl:variable=true][xsl:template=true][xsl:sort=true][xsl:output=true][xsl:key=true][msxsl:script=true][xsl:document=false]]
+tno 0 [] Nothing kids=0
+== z03 3.0 load True 0 / True 0
+tn 0 len=807 [[boolean=true][ceiling=true][concat=true][contains=true][count=true][current=true][document=true][element-available=true][false=true][floor=true][format-number=true][function-available=true][generate-id=true][id=true][key=true][lang=true][last=true][local-name=true][name=true][namespace-uri=true][normalize-space=true][not=true][number=true][position=true][round=true][starts-with=true][string=true][string-length=true][substring=true][substring-after=true][substring-before=true][sum=true][system-property=true][translate=true][true=true][unparsed-entity-uri=true][msxsl:node-set=true][msxsl:format-date=false][msxsl:format-time=false][msxsl:local-name=false][msxsl:namespace-uri=false][msxsl:number=false][msxsl:string-compare=false][msxsl:utc=false][msxsl:nope=false][nope=false][text=false][node=false]]
+tno 0 [] Nothing kids=0
+== z04 3.0 load True 0 / True 0
+tn -2147467259 80004005 Namespace 'urn:schemas-microsoft-com:xslt' does not contain function 'string-compare'.\r\n\n-->msxsl:string-compare('a','B')<-- len=0 []
+tno -2147467259 80004005 Namespace 'urn:schemas-microsoft-com:xslt' does not contain function 'string-compare'.\r\n\n-->msxsl:string-compare('a','B')<-- [] Nothing kids=0
+== z05 3.0 load True 0 / True 0
+tn 0 len=188 [234|12||12345||BAr|AAA|-2|3|0|0|-Infinity|12|NaN|0.5|NaN|0.000001|0.0000001|123456789012345670000000000000|0.14285714285714285|2|-0.5|1|false|true|false|false|true|false|11|0|59||lib|false]
+tno 0 [] Nothing kids=0
+== z06 3.0 load True 0 / True 0
+tn 0 len=287 [,_x,1,a,A,\u00E1,\u00C1,a b,a_b,ab,a-b,aB,b,B,e,\u00E9,f,\u00DF,ss,u,\u00FC,z,Z,\u03B1,\u03AC,\u0386,\u03C3,\u03C2,\u03A3,\u03C9,\u03A9,|\u03A9,\u03C9,\u03A3,\u03C2,\u03C3,\u0386,\u03AC,\u03B1,Z,z,\u00FC,u,ss,\u00DF,f,\u00E9,e,B,b,aB,a-b,ab,a_b,a b,\u00C1,\u00E1,A,a,1,_x,,|,_x,1,a,A,\u00E1,\u00C1,a b,a_b,ab,a-b,aB,b,B,e,\u00E9,f,\u00DF,ss,u,\u00FC,z,Z,\u03B1,\u03AC,\u0386,\u03C3,\u03C2,\u03A3,\u03C9,\u03A9,|a b,a_b,a-b,_x,ab,aB,ss,1,a,A,\u00E1,\u00C1,b,B,e,\u00E9,f,\u00DF,u,\u00FC,z,Z,\u03B1,\u03AC,\u0386,\u03C3,\u03C2,\u03A3,\u03C9,\u03A9,,]
+tno 0 [] Nothing kids=0
+== e01 3.0 load True 0 / True 0
+tn -2147467259 80004005 Required attribute 'select' is missing.\r\n len=0 []
+tno -2147467259 80004005 Required attribute 'select' is missing.\r\n [] Nothing kids=0
+== e02 3.0 load True 0 / True 0
+tn -2147467259 80004005 Global variable or parameter 'v' cannot be defined more than once with the same import precedence.\r\n len=0 []
+tno -2147467259 80004005 Global variable or parameter 'v' cannot be defined more than once with the same import precedence.\r\n [] Nothing kids=0
+== e03 3.0 load True 0 / True 0
+tn -2147467259 80004005 Variable or parameter 'v' cannot be defined twice within the same template.\r\n len=0 []
+tno -2147467259 80004005 Variable or parameter 'v' cannot be defined twice within the same template.\r\n [] Nothing kids=0
+== e04 3.0 load True 0 / True 0
+tn -2147467259 80004005 Expression expected.\r\n\nbook[<-- len=0 []
+tno -2147467259 80004005 Expression expected.\r\n\nbook[<-- [] Nothing kids=0
+== e05 3.0 load True 0 / True 0
+tn -2147467259 80004005 A reference to key 'nokey' cannot be resolved.  An xsl:key instruction of this name must be declared at the top-level of the stylesheet.\r\n len=0 []
+tno -2147467259 80004005 A reference to key 'nokey' cannot be resolved.  An xsl:key instruction of this name must be declared at the top-level of the stylesheet.\r\n [] Nothing kids=0
+== e06 3.0 load True 0 / True 0
+tn -2147467259 80004005 Decimal format 'nofmt' does not exist in the stylesheet.\r\n len=0 []
+tno -2147467259 80004005 Decimal format 'nofmt' does not exist in the stylesheet.\r\n [] Nothing kids=0
+== e07 3.0 load True 0 / True 0
+tn -2147467259 80004005 Keyword xsl:sort may not be used here.\r\n len=0 []
+tno -2147467259 80004005 Keyword xsl:sort may not be used here.\r\n [] Nothing kids=0
+== e08 3.0 load True 0 / True 0
+tn -2147467259 80004005 Expression does not return a DOM node.\r\n\n-->1<-- len=0 []
+tno -2147467259 80004005 Expression does not return a DOM node.\r\n\n-->1<-- [] Nothing kids=0
+== e09 3.0 load True 0 / True 0
+tn -2147467259 80004005 Expression does not return a DOM node.\r\n\n-->'x'<-- len=0 []
+tno -2147467259 80004005 Expression does not return a DOM node.\r\n\n-->'x'<-- [] Nothing kids=0
+== e10 3.0 load True 0 / True 0
+tn -2147467259 80004005 This name may not begin with the '1' character:\r\n\r\n-->1<--bad\r\n len=0 []
+tno -2147467259 80004005 This name may not begin with the '1' character:\r\n\r\n-->1<--bad\r\n [] Nothing kids=0
+== e11 3.0 load True 0 / True 0
+tn 0 len=39 [<?xml version="1.0" encoding="UTF-16"?>]
+tno 0 [] Nothing kids=0
+== e12 3.0 load True 0 / True 0
+tn -2147467259 80004005 The value of the 'name' attribute may not be 'xmlns'.\r\n len=0 []
+tno -2147467259 80004005 The value of the 'name' attribute may not be 'xmlns'.\r\n [] Nothing kids=0
+== e13 3.0 load True 0 / True 0
+tn -2147467259 80004005 Number parameter expected.\r\n\n1 +<-- len=0 []
+tno -2147467259 80004005 Number parameter expected.\r\n\n1 +<-- [] Nothing kids=0
+== e14 3.0 load True 0 / True 0
+tn -2147467259 80004005 Expression does not return a DOM node.\r\n\n-->count(1)<-- len=0 []
+tno -2147467259 80004005 Expression does not return a DOM node.\r\n\n-->count(1)<-- [] Nothing kids=0
+== e15 3.0 load True 0 / True 0
+tn -2147467259 80004005 Invalid number of arguments.\r\n\nconcat(-->'a')<-- len=0 []
+tno -2147467259 80004005 Invalid number of arguments.\r\n\nconcat(-->'a')<-- [] Nothing kids=0
+== e16 3.0 load True 0 / True 0
+tn -2147467259 80004005 Expected token ',' found ')'.\r\n\nsubstring('a'-->)<-- len=0 []
+tno -2147467259 80004005 Expected token ',' found ')'.\r\n\nsubstring('a'-->)<-- [] Nothing kids=0
+== e17 3.0 load True 0 / True 0
+tn -2147467259 80004005 NodeTest expected here.\r\n\n//book/<-- len=0 []
+tno -2147467259 80004005 NodeTest expected here.\r\n\n//book/<-- [] Nothing kids=0
+== e18 3.0 load True 0 / True 0
+tn -2147467259 80004005 A string literal was not closed.\r\n\n-->'abc<-- len=0 []
+tno -2147467259 80004005 A string literal was not closed.\r\n\n-->'abc<-- [] Nothing kids=0
+== e19 3.0 load True 0 / True 0
+tn -2147467259 80004005 Reference to undeclared namespace prefix: 'foo'.\r\n len=0 []
+tno -2147467259 80004005 Reference to undeclared namespace prefix: 'foo'.\r\n [] Nothing kids=0
+== e20 3.0 load True 0 / True 0
+tn -2147467259 80004005 Invalid axes name.\r\n\nchild::-->nosuch<--::x len=0 []
+tno -2147467259 80004005 Invalid axes name.\r\n\nchild::-->nosuch<--::x [] Nothing kids=0
+== e21 3.0 load True 0 / True 0
+tn -2147467259 80004005 Expected token ']' found 'eof'.\r\n\n@*[1<-- len=0 []
+tno -2147467259 80004005 Expected token ']' found 'eof'.\r\n\n@*[1<-- [] Nothing kids=0
+== e22 3.0 load True 0 / True 0
+tn -2147467259 80004005 Number parameter expected.\r\n\n$x + <-- len=0 []
+tno -2147467259 80004005 Number parameter expected.\r\n\n$x + <-- [] Nothing kids=0
+== e23 3.0 load True 0 / True 0
+tn -2147467259 80004005 Named template 't' cannot be defined more than once with the same import precedence.\r\n len=0 []
+tno -2147467259 80004005 Named template 't' cannot be defined more than once with the same import precedence.\r\n [] Nothing kids=0
+== e24 3.0 load True 0 / True 0
+tn 0 len=1 [t]
+tno 0 [] Nothing kids=0
+== e25 3.0 load True 0 / True 0
+tn -2147467259 80004005 Number parameter expected.\r\n\n1 div<-- len=0 []
+tno -2147467259 80004005 Number parameter expected.\r\n\n1 div<-- [] Nothing kids=0
+== e26 3.0 load True 0 / True 0
+tn -2147467259 80004005 Keyword xsl:when may not be used here.\r\n len=0 []
+tno -2147467259 80004005 Keyword xsl:when may not be used here.\r\n [] Nothing kids=0
+== e27 3.0 load True 0 / True 0
+tn -2147467259 80004005 Required attribute 'match' is missing.\r\n len=0 []
+tno -2147467259 80004005 Required attribute 'match' is missing.\r\n [] Nothing kids=0
+== e28 3.0 load True 0 / True 0
+tn -2147467259 80004005 Number parameter expected.\r\n\n{1 +-->}<-- len=0 []
+tno -2147467259 80004005 Number parameter expected.\r\n\n{1 +-->}<-- [] Nothing kids=0
+== e29 3.0 load True 0 / True 0
+tn -2147467259 80004005 Unexpected token '}'.\r\n\n{{x-->}<-- len=0 []
+tno -2147467259 80004005 Unexpected token '}'.\r\n\n{{x-->}<-- [] Nothing kids=0
+== e30 3.0 load True 0 / True 0
+tn -2147467259 80004005 Keyword xsl:template may not contain xsl:foo.\r\n len=0 []
+tno -2147467259 80004005 Keyword xsl:template may not contain xsl:foo.\r\n [] Nothing kids=0
+== e31 3.0 load True 0 / True 0
+tn 0 len=29 [<html><body>3</body></html>\r\n]
+tno 0 [<html><body>3</body></html>\r\n] IXMLDOMElement kids=1
+== e32 3.0 load True 0 / True 0
+tn 0 len=9 [transform]
+tno 0 [] Nothing kids=0
+== w01 3.0 load True 0 / True 0
+tn 0 len=113 [<out><b id="x" n="b1">Alpha &amp; Omega</b><b id="x" n="b2">\u0392\u03AE\u03C4\u03B1</b><b id="x" n="b3">Gamma</b><m>Delta3</m></out>]
+tno 0 [<out><b id="x" n="b1">Alpha &amp; Omega</b><b id="x" n="b2">\u0392\u03AE\u03C4\u03B1</b><b id="x" n="b3">Gamma</b><m>Delta3</m></out>\r\n] IXMLDOMElement kids=1
+== w02 3.0 load True 0 / True 0
+tn 0 len=110 [<r><dear>23.25</dear><en /><dear>10.50</dear><cheap /><made><!--c--><?p d?></made><t>Alpha &amp; Omega</t></r>]
+tno 0 [<r><dear>23.25</dear><en/><dear>10.50</dear><cheap/><made><!--c--><?p d?></made><t>Alpha &amp; Omega</t></r>\r\n] IXMLDOMElement kids=1
+== w03 3.0 load True 0 / True 0
+tn 0 len=0 []
+tno 0 [] Nothing kids=0
+== w04 3.0 load True 0 / True 0
+tn 0 len=451 [<?xml version="1.0" encoding="UTF-8"?><lib name="main"><book id="b1" lang="en" year="1999"><title>Alpha &amp; Omega</title><author>Smith</author><price>10.50</price></book><book id="b2" lang="el" year="2004"><title>\u0392\u03AE\u03C4\u03B1</title><author>Jones</author><price>7</price></book><book id="b3" lang="en-GB" year="1987"><title>Gamma</title><author>Smith</author><price>23.25</price></book><magazine id="m1"><title>Delta</title><price>3</price></magazine></lib>]
+tno -2147467259 80004005 Switch from current encoding to specified encoding not supported.\r\n [] Nothing kids=0
+== w05 3.0 load True 0 / True 0
+tn 0 len=99 [<r><i>Jones:\u0392\u03AE\u03C4\u03B1</i><i>Smith:Gamma</i><i>Smith:Alpha &amp; Omega</i>b3b2<![CDATA[raw <]]>&nbsp;</r>]
+tno -2147467259 80004005  [] Nothing kids=0
+==== template 3.0
+new IXSLTemplate 0
+createProcessor without stylesheet Nothing -2147467259 80004005 Required property does not have a valid value.\r\n
+stylesheet = DOMDocument -2147467259 80004005 The XSL stylesheet document must be free threaded in order to be used with the XSLTemplate object.\r\n
+ft load True 0
+stylesheet = FT 0 get=DOMDocument
+processor IXSLProcessor 0 rs=0 owner=IXSLTemplate 0
+input -2147467259 80004005 Required property does not have a valid value.\r\n rs=2 in=DOMDocument
+transform True 0 rs=4 out=[p1=default n=2 ns=0, d= b= nsp=none root=lib] String
+addParameter 0
+addParameter ns 0
+transform2 True 0 out=[p1=hello n=10 ns=3,b2 d=2.5 b=true nsp=none root=lib]
+transform3 True 0 out=[p1=again n=10 ns=3,b2 d=2.5 b=true nsp=none root=lib]
+param empty True -2147352571 80020005 Type mismatch.\r\n out=[p1=again n=10 ns=3,b2 d=2.5 b=true nsp=none root=lib]
+addParameter ns uri 0
+addParameter object -2147024809 80070057 The parameter is incorrect.\r\n
+reset 0 rs=2
+transform after reset True 0 out=[p1=again n=10 ns=3,b2 d=2.5 b=true nsp=inns root=lib]
+to object True 0 [] out=DOMDocument
+output empty 0
+startMode 0 m uri=[]
+mode True 0 out=[mode m 3]
+node input True 0 out=[book b3 p1=again]
+string input True -2147024773 8007007B The filename, directory name, or volume label syntax is incorrect.\r\n out=[book b3 p1=again]
+addObject 0
+objects True 0 out=[42|21|Mr Smith|Mr |3|Double:5|String:8|Boolean:11|IXMLDOMNodeList:9] calls=4
+addObject Nothing 5 5 Invalid procedure call or argument
+objects removed True 0 out=[42|21|Mr Smith|Mr |3|Double:5|String:8|Boolean:11|IXMLDOMNodeList:9]
+terminate True -2147467259 80004005 Stop main out=[<?xml version="1.0" encoding="UTF-16"?>before]
+bad stylesheet -2147467259 80004005 Expression expected.\r\n\nlib/book[<--
+not xsl 0
+== x01 6.0 load True 0 / True 0
+tn 0 len=434 [<?xml version="1.0"?><lib name="main"><book id="b1" lang="en" year="1999"><title>Alpha &amp; Omega</title><author>Smith</author><price>10.50</price></book><book id="b2" lang="el" year="2004"><title>\u0392\u03AE\u03C4\u03B1</title><author>Jones</author><price>7</price></book><book id="b3" lang="en-GB" year="1987"><title>Gamma</title><author>Smith</author><price>23.25</price></book><magazine id="m1"><title>Delta</title><price>3</price></magazine></lib>]
+tno 0 [<?xml version="1.0" encoding="UTF-16"?>\r\n<lib name="main"><book id="b1" lang="en" year="1999"><title>Alpha &amp; Omega</title><author>Smith</author><price>10.50</price></book><book id="b2" lang="el" year="2004"><title>\u0392\u03AE\u03C4\u03B1</title><author>Jones</author><price>7</price></book><book id="b3" lang="en-GB" year="1987"><title>Gamma</title><author>Smith</author><price>23.25</price></book><magazine id="m1"><title>Delta</title><price>3</price></magazine></lib>\r\n] IXMLDOMElement kids=2
+tn-de 0 len=434
+tn-notxsl -2147467259 80004005 Required attribute '{http://www.w3.org/1999/XSL/Transform}version' is missing.\r\n [<?xml version="1.0"?><lib name="main"><book id="b1" lang="en" year="1999"><title>Alpha &amp; Omega</title><author>Smith</author><price>10.50</price></book><book id="b2" lang="el" year="2004"><title>\u0392\u03AE\u03C4\u03B1</title><author>Jones</author><price>7</price></book><book id="b3" lang="en-GB" year="1987"><title>Gamma</title><author>Smith</author><price>23.25</price></book><magazine id="m1"><title>Delta</title><price>3</price></magazine></lib>]
+== x02 6.0 load True 0 / True 0
+tn 0 len=289 [<html><head>\r\n<META http-equiv="Content-Type" content="text/html">\r\n<title>Books</title></head><body>\r\n<table border="1">\r\n<tr><td>Gamma</td><td>23.25</td></tr>\r\n<tr><td>Alpha &amp; Omega</td><td>10.50</td></tr>\r\n<tr><td>\u0392\u03AE\u03C4\u03B1</td><td>7</td></tr>\r\n</table><br><hr><p>End</p></body></html>\r\n]
+tno -2147467259 80004005  [] Nothing kids=0
+== x03 6.0 load True 0 / True 0
+tn -2147467259 80004005 Expected token ')' found 'NAME'.\r\n\nconcat(1 div 0,' ',-1 div 0,' ',0 div 0,' ',number('x'),' ',1.5-->e3<--,' ',0.1+0.2,' ',100000000000000000000,' ',1 div 3) len=0 []
+tno -2147467259 80004005 Expected token ')' found 'NAME'.\r\n\nconcat(1 div 0,' ',-1 div 0,' ',0 div 0,' ',number('x'),' ',1.5-->e3<--,' ',0.1+0.2,' ',100000000000000000000,' ',1 div 3) [] Nothing kids=0
+== x04 6.0 load True 0 / True 0
+tn 0 len=128 [<?xml version="1.0"?>\r\n<out><b n="b1"><t>Alpha &amp; Omega</t></b><b n="b2"><t>\u0392\u03AE\u03C4\u03B1</t></b><b n="b3"><t>Gamma</t></b><e /></out>]
+tno 0 [<?xml version="1.0"?>\r\n<out><b n="b1"><t>Alpha &amp; Omega</t></b><b n="b2"><t>\u0392\u03AE\u03C4\u03B1</t></b><b n="b3"><t>Gamma</t></b><e/></out>\r\n] IXMLDOMElement kids=2
+== x05 6.0 load True 0 / True 0
+tn 0 len=26 [Smith: b1,b3\r\nJones: b2\r\n0]
+tno 0 [] Nothing kids=0
+== x06 6.0 load True 0 / True 0
+tn 0 len=137 [1. a i I 001 Alpha & Omega\r\n2. b ii II 002 \u0392\u03AE\u03C4\u03B1\r\n3. c iii III 003 Gamma\r\n4. d iv IV 004 Delta\r\n1.(A) 2.(B) 3.(C) 1,234,567 0 4 ab mcmxcix]
+tno -2147467259 80004005 Whitespace is not allowed at this location.\r\n [] Nothing kids=0
+== x07 6.0 load True 0 / True 0
+tn 0 len=92 [Hello World3 fact=720 [m:b1] [m:b2] [m:b3] (bt:Alpha & Omega) (bt:\u0392\u03AE\u03C4\u03B1) (bt:Gamma) (t:Delta)]
+tno -2147467259 80004005 Whitespace is not allowed at this location.\r\n [] Nothing kids=0
+== x08 6.0 load True 0 / True 0
+tn 0 len=403 [<?xml version="1.0"?><root xmlns:p="urn:p" xmlns:r="urn:r"><item-b1 year="1999" p:lang="en">Alpha &amp; Omega</item-b1><item-b2 year="2004" p:lang="el">\u0392\u03AE\u03C4\u03B1</item-b2><item-b3 year="1987" p:lang="en-GB">Gamma</item-b3><!-- a comment --><?pi x="1"?><raw><b>bold</b> & &lt;esc&gt; &amp; "q" 'a'</raw><p:x q:y="1" a="main-{x}" xmlns:q="urn:q" /><p:made xmlns:p="urn:other" /><plain xmlns="urn:def" /></root>]
+tno -2147467259 80004005 Whitespace is not allowed at this location.\r\n [] Nothing kids=0
+== x09 6.0 load True 0 / True 0
+tn -2147467259 80004005 Reference to undeclared namespace prefix: 'msxsl'.\r\n\n-->system-property('msxsl:version')<-- len=0 []
+tno -2147467259 80004005 Reference to undeclared namespace prefix: 'msxsl'.\r\n\n-->system-property('msxsl:version')<-- [] Nothing kids=0
+== x10 6.0 load True 0 / True 0
+tn 0 len=54 [Alpha & OmegaSmith10.50\u0392\u03AE\u03C4\u03B1Jones7GammaSmith23.25Delta3]
+tno -2147467259 80004005 Whitespace is not allowed at this location.\r\n [] Nothing kids=0
+== x10b 6.0 load True 0 / True 0
+tn 0 len=69 [<?xml version="1.0"?><r><book><title>  sp  </title><x></x></book></r>]
+tno 0 [<?xml version="1.0" encoding="UTF-16"?>\r\n<r><book><title>  sp  </title><x></x></book></r>\r\n] IXMLDOMElement kids=2
+== x11 6.0 load True 0 / True 0
+tn -2147467259 80004005 Named template 'inc' does not exist in the stylesheet.\r\n len=0 []
+tno -2147467259 80004005 Named template 'inc' does not exist in the stylesheet.\r\n [] Nothing kids=0
+== x12 6.0 load True 0 / True 0
+tn -2147467259 80004005 Operation aborted: AllowDocumentFunction constraint violated.\r\n len=0 []
+tno -2147467259 80004005 Operation aborted: AllowDocumentFunction constraint violated.\r\n [] Nothing kids=0
+docfn 0
+== x12b 6.0 load True 0 / True 0
+tn 0 len=16 [English;Greek;;3]
+tno 0 [] Nothing kids=0
+== x13 6.0 load True 0 / True 0
+tn -2147467259 80004005 Security settings do not allow the execution of script code within this stylesheet.\r\n len=0 []
+tno -2147467259 80004005 Security settings do not allow the execution of script code within this stylesheet.\r\n [] Nothing kids=0
+script 0
+== x13b 6.0 load True 0 / True 0
+tn 0 len=44 [ALPHA & OMEGA!13;\u0392\u0389\u03A4\u0391!4;GAMMA!5;DELTA!5;3385]
+tno -2147467259 80004005 Whitespace is not allowed at this location.\r\n [] Nothing kids=0
+== x14 6.0 load True 0 / True 0
+tn -2147467259 80004005 Security settings do not allow the execution of script code within this stylesheet.\r\n len=0 []
+tno -2147467259 80004005 Security settings do not allow the execution of script code within this stylesheet.\r\n [] Nothing kids=0
+script 0
+== x14b 6.0 load True 0 / True 0
+tn 0 len=41 [agemO & ahplA;\u03B1\u03C4\u03AE\u0392;ammaG;atleD;5;23;Smith]
+tno -2147467259 80004005 Whitespace is not allowed at this location.\r\n [] Nothing kids=0
+== x15 6.0 load True 0 / True 0
+tn 0 len=22 [3|6|123|2004 \u039C\u03B1\u03C1 05|-1]
+tno 0 [] Nothing kids=0
+== x16 6.0 load True 0 / True 0
+tn -2147467259 80004005 Keyword xsl:foo may not be used here.\r\n len=0 []
+tno -2147467259 80004005 Keyword xsl:foo may not be used here.\r\n [] Nothing kids=0
+== x17 6.0 load True 0 / True 0
+tn -2147467259 80004005 Expression expected.\r\n\nlib/book[<-- len=0 []
+tno -2147467259 80004005 Expression expected.\r\n\nlib/book[<-- [] Nothing kids=0
+== x18 6.0 load True 0 / True 0
+tn -2147467259 80004005 Stop main len=0 []
+tno -2147467259 80004005 Stop main [] Nothing kids=0
+== x19 6.0 load True 0 / True 0
+tn -2147467259 80004005 Named template 'nothere' does not exist in the stylesheet.\r\n len=0 []
+tno -2147467259 80004005 Named template 'nothere' does not exist in the stylesheet.\r\n [] Nothing kids=0
+== x20 6.0 load True 0 / True 0
+tn -2147467259 80004005 The 'http://www.w3.org/TR/WD-xsl' namespace is no longer supported in this version of MSXML.\r\n len=0 []
+tno -2147467259 80004005 The 'http://www.w3.org/TR/WD-xsl' namespace is no longer supported in this version of MSXML.\r\n [] Nothing kids=0
+== x21 6.0 load True 0 / True 0
+tn 0 len=128 [10,9,Alpha,alpha,beta,Zeta,zeta,\u03AC\u03BB\u03C6\u03B1,\u0392\u03AE\u03C4\u03B1,|\u0392\u03AE\u03C4\u03B1,\u03AC\u03BB\u03C6\u03B1,Zeta,zeta,beta,Alpha,alpha,9,10,|Zeta,Alpha,\u03AC\u03BB\u03C6\u03B1,alpha,beta,10,9,zeta,\u0392\u03AE\u03C4\u03B1,]
+tno 0 [] Nothing kids=0
+== x22 6.0 load True 0 / True 0
+tn 0 len=155 [<?xml version="1.0" standalone="yes"?><!DOCTYPE doc PUBLIC "-//X//DTD Doc//EN" "doc.dtd"><doc><code><![CDATA[a < b && c]]></code><t>plain</t><code /></doc>]
+tno -2147467259 80004005 DTD is prohibited.\r\n [] Nothing kids=0
+== x23 6.0 load True 0 / True 0
+tn 0 len=312 [<html><body><a href="my page.htm?x=1&amp;y=%CE%A9">link</a><p>a\u00A0b &lt; &gt; &amp; "q" \u00E9</p><script>if (a < b && c) x = "</p>";</script><style>p > b {}</style><select><option selected value="1">One</option></select><input type="checkbox" checked disabled><img src="x.png"><p title="a<b&quot;c">t</p></body></html>]
+tno -2147467259 80004005 Whitespace is not allowed at this location.\r\n [] Nothing kids=0
+== x24 6.0 load True 0 / True 0
+tn 0 len=135 [<?xml version="1.0"?><r><title>\u0392\u03AE\u03C4\u03B1</title><c>book:2:2:3;book:2:2:2;book:2:2:1;magazine:2:1:0;</c><d>0|magazine||book</d><e>120</e></r>]
+tno 0 [<?xml version="1.0" encoding="UTF-16"?>\r\n<r><title>\u0392\u03AE\u03C4\u03B1</title><c>book:2:2:3;book:2:2:2;book:2:2:1;magazine:2:1:0;</c><d>0|magazine||book</d><e>120</e></r>\r\n] IXMLDOMElement kids=2
+== x26 6.0 load True 0 / True 0
+tn 0 len=80 [1.234.567,89|~0,5|nichts|unendlich|25.6%|0001234.500|(13)|1|2|3|12,345|05|0.0001]
+tno 0 [] Nothing kids=0
+== x27 6.0 load True 0 / True 0
+tn 0 len=196 [<?xml version="1.0"?><out xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><x class="b" n="0" /><y class="b" n="1" /><xsl:stylesheet version="1.0"><xsl:template match="/" /></xsl:stylesheet></out>]
+tno 0 [<?xml version="1.0" encoding="UTF-16"?>\r\n<out xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><x class="b" n="0"/><y class="b" n="1"/><xsl:stylesheet version="1.0"><xsl:template match="/"/></xsl:stylesheet></out>\r\n] IXMLDOMElement kids=2
+== x28 6.0 load True 0 / True 0
+tn 0 len=8 [\u0392\u03AE\u03C4\u03B1-\u00E9-\u20AC]
+tno -2147467259 80004005 Unable to save character to 'windows-1253' encoding.\r\n [] Nothing kids=0
+== x29 6.0 load True 0 / True 0
+tn 0 len=21 [<?xml version="1.0"?>]
+tno 0 [] Nothing kids=0
+== x30 6.0 load True 0 / True 0
+node IXMLDOMElement 0
+tn 0 len=36 [<?xml version="1.0"?><b>b2:1:lib</b>]
+tno 0 [<?xml version="1.0" encoding="UTF-16"?>\r\n<b>b2:1:lib</b>\r\n] IXMLDOMElement kids=2
+== x31 6.0 load True 0 / True 0
+tn 0 len=31 [<?xml version="1.0"?><a /><b />]
+tno -2147467259 80004005 Only one top level element is allowed in an XML document.\r\n [] Nothing kids=0
+== x32 6.0 load True 0 / True 0
+tn 0 len=45 [<?xml version="1.0"?>just text <b /> and more]
+tno -2147467259 80004005 Invalid at the top level of the document.\r\n [] Nothing kids=0
+== x33 6.0 load True 0 / True 0
+tn -2147467259 80004005 A reference to variable or parameter 'undefined' cannot be resolved.  The variable or parameter may not be defined, or it may not be in scope.\r\n len=0 []
+tno -2147467259 80004005 A reference to variable or parameter 'undefined' cannot be resolved.  The variable or parameter may not be defined, or it may not be in scope.\r\n [] Nothing kids=0
+== x34 6.0 load True 0 / True 0
+tn -2147467259 80004005 'nofunc' is not a valid XSLT or XPath function.\r\n\n-->nofunc(1)<-- len=0 []
+tno -2147467259 80004005 'nofunc' is not a valid XSLT or XPath function.\r\n\n-->nofunc(1)<-- [] Nothing kids=0
+== x35 6.0 load True 0 / True 0
+tn 0 len=42 [<?xml version="1.0"?><r late="x"><c /></r>]
+tno 0 [<?xml version="1.0" encoding="UTF-16"?>\r\n<r late="x"><c/></r>\r\n] IXMLDOMElement kids=2
+== x36 6.0 load True 0 / True 0
+tn -2147467259 80004005 Required attribute '{http://www.w3.org/1999/XSL/Transform}version' is missing.\r\n len=0 []
+tno -2147467259 80004005 Required attribute '{http://www.w3.org/1999/XSL/Transform}version' is missing.\r\n [] Nothing kids=0
+== x37 6.0 load True 0 / True 0
+tn 0 len=47 [<?xml version="1.0"?><r>first\u0392\u03AE\u03C4\u03B1Jones7last</r>]
+tno 0 [<?xml version="1.0" encoding="UTF-16"?>\r\n<r>first\u0392\u03AE\u03C4\u03B1Jones7last</r>\r\n] IXMLDOMElement kids=2
+== h01 6.0 load True 0 / True 0
+tn 0 len=58 [<html><body><p>a</p>\r\n<p>b</p>\r\n<div>c</div></body></html>]
+tno 0 [<html><body><p>a</p>\r\n\t\t<p>b</p>\r\n\t\t<div>c</div></body></html>\r\n] IXMLDOMElement kids=1
+== h02 6.0 load True 0 / True 0
+tn 0 len=80 [<html>\r\n<body>\r\n<p>a</p>\r\n<p>b <i>c</i></p>\r\n<div>main</div>\r\n</body>\r\n</html>\r\n]
+tno 0 [<html>\r\n\t<body>\r\n\t\t<p>a</p>\r\n\t\t<p>b <i>c</i></p>\r\n\t\t<div>main</div>\r\n\t</body>\r\n</html>\r\n] IXMLDOMElement kids=1
+== h03 6.0 load True 0 / True 0
+tn 0 len=277 [<html><head>\r\n<META http-equiv="Content-Type" content="text/html">\r\n<title>A &amp; B</title></head><body>\r\n<table>\r\n<tr>\r\n<td>b1</td>\r\n<td>Alpha &amp; Omega</td>\r\n</tr>\r\n<tr>\r\n<td>b2</td>\r\n<td>\u0392\u03AE\u03C4\u03B1</td>\r\n</tr>\r\n<tr>\r\n<td>b3</td>\r\n<td>Gamma</td>\r\n</tr>\r\n</table>\r\n</body></html>]
+tno -2147467259 80004005  [] Nothing kids=0
+== h04 6.0 load True 0 / True 0
+tn 0 len=34 [<html><body><p>a</p></body></html>]
+tno 0 [<html><body><p>a</p></body></html>\r\n] IXMLDOMElement kids=1
+== h05 6.0 load True 0 / True 0
+tn 0 len=64 [<?xml version="1.0"?>\r\n<out>\r\n<a>1</a>\r\n<b><c />\r\n</b>\r\n</out>\r\n]
+tno 0 [<?xml version="1.0" encoding="UTF-16"?>\r\n<out>\r\n\t<a>1</a>\r\n\t<b><c/>\r\n\t</b>\r\n</out>\r\n] IXMLDOMElement kids=2
+== h06 6.0 load True 0 / True 0
+tn 0 len=40 [<?xml version="1.0"?><out><a>1</a></out>]
+tno 0 [<?xml version="1.0" encoding="UTF-16"?>\r\n<out><a>1</a></out>\r\n] IXMLDOMElement kids=2
+== h07 6.0 load True 0 / True 0
+tn 0 len=44 [<html>\r\n<body>\r\n<p>a</p>\r\n</body>\r\n</html>\r\n]
+tno 0 [<html>\r\n\t<body>\r\n\t\t<p>a</p>\r\n\t</body>\r\n</html>\r\n] IXMLDOMElement kids=1
+== h08 6.0 load True 0 / True 0
+tn 0 len=34 [<HTML><BODY><P>x</P></BODY></HTML>]
+tno 0 [<HTML><BODY><P>x</P></BODY></HTML>\r\n] IXMLDOMElement kids=1
+== h09 6.0 load True 0 / True 0
+tn 0 len=40 [<?xml version="1.0"?><div><p>x</p></div>]
+tno 0 [<?xml version="1.0" encoding="UTF-16"?>\r\n<div><p>x</p></div>\r\n] IXMLDOMElement kids=2
+== h10 6.0 load True 0 / True 0
+tn 0 len=111 [<html><head>\r\n<META http-equiv="Content-Type" content="text/html">\r\n<title>t</title></head><body></body></html>]
+tno -2147467259 80004005  [] Nothing kids=0
+== h11 6.0 load True 0 / True 0
+tn 0 len=186 [<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd"><html><head>\r\n<META http-equiv="Content-Type" content="text/plain">\r\n</head><body></body></html>]
+tno -2147467259 80004005 DTD is prohibited.\r\n [] Nothing kids=0
+== h12 6.0 load True 0 / True 0
+tn 0 len=169 [<html><body><br><hr><img><input><meta><link><area><base><col><param><frame><basefont><isindex><p></p><div></div><td></td><span></span><textarea></textarea></body></html>]
+tno -2147467259 80004005  [] Nothing kids=0
+== h13 6.0 load True 0 / True 0
+tn 0 len=194 [<html><body><a href="a b/%C3%A9?q=<x>&amp;r=&quot;" name="n&amp;m \u00E9" title="<>&{}"></a><img src="x y.png" alt="\u00E9&quot;"><form action="go to.asp"></form><p x="\r\n\tline">t \r\n \r\n u</p></body></html>]
+tno -2147467259 80004005 The character '<' cannot be used in an attribute value.\r\n [] Nothing kids=0
+== h14 6.0 load True 0 / True 0
+tn 0 len=129 [<html><body><?php echo 1><!-- c --><textarea>a &lt; b &amp; c</textarea><title>x &lt; y</title><xmp>&lt;b&gt;</xmp></body></html>]
+tno 0 [] Nothing kids=0
+== h15 6.0 load True 0 / True 0
+tn 0 len=440 [<html><body><x0 checked="checked"></x0><x1 compact="compact"></x1><x2 declare="declare"></x2><x3 defer="defer"></x3><x4 disabled="disabled"></x4><x5 ismap="ismap"></x5><x6 multiple="multiple"></x6><x7 nohref="nohref"></x7><x8 noresize="noresize"></x8><x9 noshade="noshade"></x9><x10 nowrap="nowrap"></x10><x11 readonly="readonly"></x11><x12 selected="selected"></x12><input checked="yes" DISABLED><option selected=""></option></body></html>]
+tno -2147467259 80004005 A name contained an invalid character.\r\n [] Nothing kids=0
+== h16 6.0 load True 0 / True 0
+tn 0 len=119 [<?xml version="1.0"?><r><a:root xmlns:a="urn:a" xmlns="urn:d"><item a:k="1"><sub xmlns="">x</sub></item></a:root>\r\n</r>]
+tno 0 [<?xml version="1.0" encoding="UTF-16"?>\r\n<r><a:root xmlns:a="urn:a" xmlns="urn:d"><item a:k="1"><sub xmlns="">x</sub></item></a:root>\r\n</r>\r\n] IXMLDOMElement kids=2
+== h17 6.0 load True 0 / True 0
+tn 0 len=12 [<out>x</out>]
+tno 0 [<out>x</out>\r\n] IXMLDOMElement kids=1
+== h18 6.0 load True 0 / True 0
+tn 0 len=106 [<html><body><table><tr><td>1</td></tr></table><ul><li>a</li></ul><h1>t</h1><pre>\r\n x\r\n</pre></body></html>]
+tno 0 [<html><body><table><tr><td>1</td></tr></table><ul><li>a</li></ul><h1>t</h1><pre>\r\n x\r\n</pre></body></html>\r\n] IXMLDOMElement kids=1
+== h19 6.0 load True 0 / True 0
+tn 0 len=29 [ <html> <body>x</body></html>]
+tno 0 [<html>\r\n\t<body>x</body></html>\r\n] IXMLDOMElement kids=1
+== h20 6.0 load True 0 / True 0
+tn 0 len=51 [<?xml version="1.0"?>\r\n<r>\r\n<a /> <b />v<c />\r\n</r>]
+tno 0 [<?xml version="1.0" encoding="UTF-16"?>\r\n<r>\r\n\t<a/>\r\n\t<b/>v<c/>\r\n</r>\r\n] IXMLDOMElement kids=2
+== x38 6.0 load True 0 / True 0
+tn 0 len=452 [<?xml version="1.0"?><lib name="main">\r\n  <book id="b1" lang="en" year="1999"><title>Alpha &amp; Omega</title><author>Smith</author><price>10.50</price></book>\r\n  <book id="b2" lang="el" year="2004"><title>\u0392\u03AE\u03C4\u03B1</title><author>Jones</author><price>7</price></book>\r\n  <book id="b3" lang="en-GB" year="1987"><title>Gamma</title><author>Smith</author><price>23.25</price></book>\r\n  <magazine id="m1"><title>Delta</title><price>3</price></magazine>\r\n</lib>]
+tno 0 [<?xml version="1.0" encoding="UTF-16"?>\r\n<lib name="main">\r\n\t<book id="b1" lang="en" year="1999"><title>Alpha &amp; Omega</title><author>Smith</author><price>10.50</price></book>\r\n\t<book id="b2" lang="el" year="2004"><title>\u0392\u03AE\u03C4\u03B1</title><author>Jones</author><price>7</price></book>\r\n\t<book id="b3" lang="en-GB" year="1987"><title>Gamma</title><author>Smith</author><price>23.25</price></book>\r\n\t<magazine id="m1"><title>Delta</title><price>3</price></magazine>\r\n</lib>\r\n] IXMLDOMElement kids=2
+== x39 6.0 load True 0 / True 0
+tn 0 len=76 [[\r\n  Alpha & OmegaSmith10.50\r\n  \u0392\u03AE\u03C4\u03B1Jones7\r\n  GammaSmith23.25\r\n  Delta3\r\n]16]
+tno -2147467259 80004005 Whitespace is not allowed at this location.\r\n [] Nothing kids=0
+== x39b 6.0 load True 0 / True 0
+tn 0 len=63 [[ Alpha & OmegaSmith10.50 \u0392\u03AE\u03C4\u03B1Jones7 GammaSmith23.25 Delta3 ]11]
+tno -2147467259 80004005 Whitespace is not allowed at this location.\r\n [] Nothing kids=0
+== z01 6.0 load True 0 / True 0
+tn 0 len=119 [[xsl:version=1][xsl:vendor=Microsoft][xsl:vendor-url=http://www.microsoft.com][msxsl:version=6][msxsl:nope=][xsl:nope=]]
+tno 0 [] Nothing kids=0
+== z02 6.0 load True 0 / True 0
+tn 0 len=461 [[xsl:apply-imports=true][xsl:apply-templates=true][xsl:attribute=true][xsl:call-template=true][xsl:choose=true][xsl:comment=true][xsl:copy=true][xsl:copy-of=true][xsl:element=true][xsl:fallback=true][xsl:for-each=true][xsl:if=true][xsl:message=true][xsl:number=true][xsl:processing-instruction=true][xsl:text=true][xsl:value-of=true][xsl:variable=true][xsl:template=false][xsl:sort=false][xsl:output=false][xsl:key=false][msxsl:script=false][xsl:document=false]]
+tno 0 [] Nothing kids=0
+== z03 6.0 load True 0 / True 0
+tn 0 len=800 [[boolean=true][ceiling=true][concat=true][contains=true][count=true][current=true][document=true][element-available=true][false=true][floor=true][format-number=true][function-available=true][generate-id=true][id=true][key=true][lang=true][last=true][local-name=true][name=true][namespace-uri=true][normalize-space=true][not=true][number=true][position=true][round=true][starts-with=true][string=true][string-length=true][substring=true][substring-after=true][substring-before=true][sum=true][system-property=true][translate=true][true=true][unparsed-entity-uri=true][msxsl:node-set=true][msxsl:format-date=true][msxsl:format-time=true][msxsl:local-name=true][msxsl:namespace-uri=true][msxsl:number=true][msxsl:string-compare=true][msxsl:utc=true][msxsl:nope=false][nope=false][text=false][node=false]]
+tno 0 [] Nothing kids=0
+== z04 6.0 load True 0 / True 0
+tn 0 len=121 [abc|3|-1|1|-1|0|12.5|NaN|x||2004-03-05T08:20:30|2004-03-05|05/03/2004 \u03A0\u03B1\u03C1\u03B1\u03C3\u03BA\u03B5\u03C5\u03AE|3/5/2004|March 5, 2004|13:04:05 PM|1:4:5|]
+tno 0 [] Nothing kids=0
+== z05 6.0 load True 0 / True 0
+tn 0 len=188 [234|12||12345||BAr|AAA|-2|3|0|0|-Infinity|12|NaN|0.5|NaN|0.000001|0.0000001|123456789012345670000000000000|0.14285714285714285|2|-0.5|1|false|true|false|false|true|false|11|0|59||lib|false]
+tno 0 [] Nothing kids=0
+== z06 6.0 load True 0 / True 0
+tn 0 len=287 [,_x,1,a,A,\u00E1,\u00C1,a b,a_b,ab,a-b,aB,b,B,e,\u00E9,f,\u00DF,ss,u,\u00FC,z,Z,\u03B1,\u03AC,\u0386,\u03C3,\u03C2,\u03A3,\u03C9,\u03A9,|\u03A9,\u03C9,\u03A3,\u03C2,\u03C3,\u0386,\u03AC,\u03B1,Z,z,\u00FC,u,\u00DF,ss,f,\u00E9,e,B,b,aB,a-b,ab,a_b,a b,\u00C1,\u00E1,A,a,1,_x,,|,_x,1,a,A,\u00E1,\u00C1,a b,a_b,ab,a-b,aB,b,B,e,\u00E9,f,\u00DF,ss,u,\u00FC,z,Z,\u03B1,\u03AC,\u0386,\u03C3,\u03C2,\u03A3,\u03C9,\u03A9,|a b,a_b,a-b,_x,ab,aB,ss,1,a,A,\u00E1,\u00C1,b,B,e,\u00E9,f,\u00DF,u,\u00FC,z,Z,\u03B1,\u03AC,\u0386,\u03C3,\u03C2,\u03A3,\u03C9,\u03A9,,]
+tno 0 [] Nothing kids=0
+== e01 6.0 load True 0 / True 0
+tn -2147467259 80004005 Required attribute 'select' is missing.\r\n len=0 []
+tno -2147467259 80004005 Required attribute 'select' is missing.\r\n [] Nothing kids=0
+== e02 6.0 load True 0 / True 0
+tn -2147467259 80004005 Global variable or parameter 'v' cannot be defined more than once with the same import precedence.\r\n len=0 []
+tno -2147467259 80004005 Global variable or parameter 'v' cannot be defined more than once with the same import precedence.\r\n [] Nothing kids=0
+== e03 6.0 load True 0 / True 0
+tn -2147467259 80004005 Variable or parameter 'v' cannot be defined twice within the same template.\r\n len=0 []
+tno -2147467259 80004005 Variable or parameter 'v' cannot be defined twice within the same template.\r\n [] Nothing kids=0
+== e04 6.0 load True 0 / True 0
+tn -2147467259 80004005 Expression expected.\r\n\nbook[<-- len=0 []
+tno -2147467259 80004005 Expression expected.\r\n\nbook[<-- [] Nothing kids=0
+== e05 6.0 load True 0 / True 0
+tn -2147467259 80004005 A reference to key 'nokey' cannot be resolved.  An xsl:key instruction of this name must be declared at the top-level of the stylesheet.\r\n len=0 []
+tno -2147467259 80004005 A reference to key 'nokey' cannot be resolved.  An xsl:key instruction of this name must be declared at the top-level of the stylesheet.\r\n [] Nothing kids=0
+== e06 6.0 load True 0 / True 0
+tn -2147467259 80004005 Decimal format 'nofmt' does not exist in the stylesheet.\r\n len=0 []
+tno -2147467259 80004005 Decimal format 'nofmt' does not exist in the stylesheet.\r\n [] Nothing kids=0
+== e07 6.0 load True 0 / True 0
+tn -2147467259 80004005 Keyword xsl:sort may not be used here.\r\n len=0 []
+tno -2147467259 80004005 Keyword xsl:sort may not be used here.\r\n [] Nothing kids=0
+== e08 6.0 load True 0 / True 0
+tn -2147467259 80004005 Expression must evaluate to a node-set.\r\n\n-->1<-- len=0 []
+tno -2147467259 80004005 Expression must evaluate to a node-set.\r\n\n-->1<-- [] Nothing kids=0
+== e09 6.0 load True 0 / True 0
+tn -2147467259 80004005 Expression must evaluate to a node-set.\r\n\n-->'x'<-- len=0 []
+tno -2147467259 80004005 Expression must evaluate to a node-set.\r\n\n-->'x'<-- [] Nothing kids=0
+== e10 6.0 load True 0 / True 0
+tn -2147467259 80004005 This name may not begin with the '1' character:\r\n\r\n-->1<--bad\r\n len=0 []
+tno -2147467259 80004005 This name may not begin with the '1' character:\r\n\r\n-->1<--bad\r\n [] Nothing kids=0
+== e11 6.0 load True 0 / True 0
+tn 0 len=21 [<?xml version="1.0"?>]
+tno 0 [] Nothing kids=0
+== e12 6.0 load True 0 / True 0
+tn -2147467259 80004005 The value 'xmlns' is invalid for attribute 'name'.\r\n len=0 []
+tno -2147467259 80004005 The value 'xmlns' is invalid for attribute 'name'.\r\n [] Nothing kids=0
+== e13 6.0 load True 0 / True 0
+tn -2147467259 80004005 Number parameter expected.\r\n\n1 +<-- len=0 []
+tno -2147467259 80004005 Number parameter expected.\r\n\n1 +<-- [] Nothing kids=0
+== e14 6.0 load True 0 / True 0
+tn -2147467259 80004005 Argument 1 must return a node-set.\r\n\n-->count(1)<-- len=0 []
+tno -2147467259 80004005 Argument 1 must return a node-set.\r\n\n-->count(1)<-- [] Nothing kids=0
+== e15 6.0 load True 0 / True 0
+tn -2147467259 80004005 Invalid number of arguments.\r\n\n-->concat('a')<-- len=0 []
+tno -2147467259 80004005 Invalid number of arguments.\r\n\n-->concat('a')<-- [] Nothing kids=0
+== e16 6.0 load True 0 / True 0
+tn -2147467259 80004005 Invalid number of arguments.\r\n\n-->substring('a')<-- len=0 []
+tno -2147467259 80004005 Invalid number of arguments.\r\n\n-->substring('a')<-- [] Nothing kids=0
+== e17 6.0 load True 0 / True 0
+tn -2147467259 80004005 NodeTest expected here.\r\n\n//book/<-- len=0 []
+tno -2147467259 80004005 NodeTest expected here.\r\n\n//book/<-- [] Nothing kids=0
+== e18 6.0 load True 0 / True 0
+tn -2147467259 80004005 A string literal was not closed.\r\n\n-->'abc<-- len=0 []
+tno -2147467259 80004005 A string literal was not closed.\r\n\n-->'abc<-- [] Nothing kids=0
+== e19 6.0 load True 0 / True 0
+tn -2147467259 80004005 Reference to undeclared namespace prefix: 'foo'.\r\n len=0 []
+tno -2147467259 80004005 Reference to undeclared namespace prefix: 'foo'.\r\n [] Nothing kids=0
+== e20 6.0 load True 0 / True 0
+tn -2147467259 80004005 Invalid axes name.\r\n\nchild::-->nosuch<--::x len=0 []
+tno -2147467259 80004005 Invalid axes name.\r\n\nchild::-->nosuch<--::x [] Nothing kids=0
+== e21 6.0 load True 0 / True 0
+tn -2147467259 80004005 Expected token ']' found 'EOF'.\r\n\n@*[1<-- len=0 []
+tno -2147467259 80004005 Expected token ']' found 'EOF'.\r\n\n@*[1<-- [] Nothing kids=0
+== e22 6.0 load True 0 / True 0
+tn -2147467259 80004005 Number parameter expected.\r\n\n$x + <-- len=0 []
+tno -2147467259 80004005 Number parameter expected.\r\n\n$x + <-- [] Nothing kids=0
+== e23 6.0 load True 0 / True 0
+tn -2147467259 80004005 Named template 't' cannot be defined more than once with the same import precedence.\r\n len=0 []
+tno -2147467259 80004005 Named template 't' cannot be defined more than once with the same import precedence.\r\n [] Nothing kids=0
+== e24 6.0 load True 0 / True 0
+tn -2147467259 80004005 Parameter 'p' cannot be defined more than once within the same xsl:call-template or xsl:apply-templates instruction.\r\n len=0 []
+tno -2147467259 80004005 Parameter 'p' cannot be defined more than once within the same xsl:call-template or xsl:apply-templates instruction.\r\n [] Nothing kids=0
+== e25 6.0 load True 0 / True 0
+tn -2147467259 80004005 Number parameter expected.\r\n\n1 div<-- len=0 []
+tno -2147467259 80004005 Number parameter expected.\r\n\n1 div<-- [] Nothing kids=0
+== e26 6.0 load True 0 / True 0
+tn -2147467259 80004005 xsl:choose must have at least one xsl:when child.\r\n len=0 []
+tno -2147467259 80004005 xsl:choose must have at least one xsl:when child.\r\n [] Nothing kids=0
+== e27 6.0 load True 0 / True 0
+tn -2147467259 80004005 Required attribute 'match' is missing.\r\n len=0 []
+tno -2147467259 80004005 Required attribute 'match' is missing.\r\n [] Nothing kids=0
+== e28 6.0 load True 0 / True 0
+tn -2147467259 80004005 Number parameter expected.\r\n\n{1 +-->}<-- len=0 []
+tno -2147467259 80004005 Number parameter expected.\r\n\n{1 +-->}<-- [] Nothing kids=0
+== e29 6.0 load True 0 / True 0
+tn -2147467259 80004005 Unexpected token '}'.\r\n\n{{x-->}<-- len=0 []
+tno -2147467259 80004005 Unexpected token '}'.\r\n\n{{x-->}<-- [] Nothing kids=0
+== e30 6.0 load True 0 / True 0
+tn -2147467259 80004005 Keyword xsl:template may not contain xsl:foo.\r\n len=0 []
+tno -2147467259 80004005 Keyword xsl:template may not contain xsl:foo.\r\n [] Nothing kids=0
+== e31 6.0 load True 0 / True 0
+tn 0 len=29 [<html><body>3</body></html>\r\n]
+tno 0 [<html><body>3</body></html>\r\n] IXMLDOMElement kids=1
+== e32 6.0 load True 0 / True 0
+tn 0 len=9 [transform]
+tno 0 [] Nothing kids=0
+== w01 6.0 load True 0 / True 0
+tn -2147467259 80004005 The 'http://www.w3.org/TR/WD-xsl' namespace is no longer supported in this version of MSXML.\r\n len=0 []
+tno -2147467259 80004005 The 'http://www.w3.org/TR/WD-xsl' namespace is no longer supported in this version of MSXML.\r\n [] Nothing kids=0
+== w02 6.0 load True 0 / True 0
+tn -2147467259 80004005 The 'http://www.w3.org/TR/WD-xsl' namespace is no longer supported in this version of MSXML.\r\n len=0 []
+tno -2147467259 80004005 The 'http://www.w3.org/TR/WD-xsl' namespace is no longer supported in this version of MSXML.\r\n [] Nothing kids=0
+== w03 6.0 load True 0 / True 0
+tn -2147467259 80004005 The 'http://www.w3.org/TR/WD-xsl' namespace is no longer supported in this version of MSXML.\r\n len=0 []
+tno -2147467259 80004005 The 'http://www.w3.org/TR/WD-xsl' namespace is no longer supported in this version of MSXML.\r\n [] Nothing kids=0
+== w04 6.0 load True 0 / True 0
+tn -2147467259 80004005 The 'http://www.w3.org/TR/WD-xsl' namespace is no longer supported in this version of MSXML.\r\n len=0 []
+tno -2147467259 80004005 The 'http://www.w3.org/TR/WD-xsl' namespace is no longer supported in this version of MSXML.\r\n [] Nothing kids=0
+== w05 6.0 load True 0 / True 0
+tn -2147467259 80004005 The 'http://www.w3.org/TR/WD-xsl' namespace is no longer supported in this version of MSXML.\r\n len=0 []
+tno -2147467259 80004005 The 'http://www.w3.org/TR/WD-xsl' namespace is no longer supported in this version of MSXML.\r\n [] Nothing kids=0
+==== template 6.0
+new IXSLTemplate 0
+createProcessor without stylesheet Nothing -2147467259 80004005 Required property does not have a valid value.\r\n
+stylesheet = DOMDocument -2147467259 80004005 The XSL stylesheet document must be free threaded in order to be used with the XSLTemplate object.\r\n
+ft load True 0
+stylesheet = FT 0 get=DOMDocument60
+processor IXSLProcessor 0 rs=0 owner=IXSLTemplate 0
+input -2147467259 80004005 Required property does not have a valid value.\r\n rs=2 in=DOMDocument60
+transform True 0 rs=4 out=[p1=default n=2 ns=0, d= b= nsp=none root=lib] String
+addParameter 0
+addParameter ns 0
+transform2 True 0 out=[p1=hello n=10 ns=3,b2 d=2.5 b=true nsp=none root=lib]
+transform3 True 0 out=[p1=again n=10 ns=3,b2 d=2.5 b=true nsp=none root=lib]
+param empty True 0 out=[p1=default n=10 ns=3,b2 d=2.5 b=true nsp=none root=lib]
+addParameter ns uri 0
+addParameter object -2147352571 80020005 Type mismatch.\r\n
+reset 0 rs=2
+transform after reset True 0 out=[p1=default n=10 ns=3,b2 d=2.5 b=true nsp=inns root=lib]
+to object True 0 [] out=DOMDocument60
+output empty 0
+startMode 0 m uri=[]
+mode True 0 out=[mode m 3]
+node input True 0 out=[book b3 p1=default]
+string input True -2147024773 8007007B The filename, directory name, or volume label syntax is incorrect.\r\n out=[book b3 p1=default]
+addObject 0
+objects True 0 out=[42|21|Mr Smith|Mr |3|Double:5|String:8|Boolean:11|IXMLDOMNodeList:9] calls=4
+addObject Nothing 0
+objects removed True -2147467259 80004005 Namespace 'urn:obj' does not contain any functions.\r\n out=[]
+terminate True -2147467259 80004005 Stop main out=[<?xml version="1.0"?>before]
+bad stylesheet -2147467259 80004005 Expression expected.\r\n\nlib/book[<--
+not xsl -2147467259 80004005 Required attribute '{http://www.w3.org/1999/XSL/Transform}version' is missing.\r\n

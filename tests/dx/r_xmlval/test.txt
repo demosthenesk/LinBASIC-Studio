@@ -1,0 +1,1 @@
+# Phase 33: validation of MSXML 3.0 / 6.0 without COM (runtime/xmlval.inc): DTD, XSD + XMLSchemaCache, XDR, validate / validateNode, parseError with errorXPath / allErrors (VB-TESTS/DEV-33, VB6 with msxml3.dll / msxml6.dll in the Win7 VM)

@@ -1,0 +1,7 @@
+Type=Exe
+Reference=*\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\Windows\System32\stdole2.tlb#OLE Automation
+Module=M; M.bas
+Class=CObj; CObj.cls
+Startup="Sub Main"
+ExeName32="r_xslt.exe"
+Name="r_xslt"

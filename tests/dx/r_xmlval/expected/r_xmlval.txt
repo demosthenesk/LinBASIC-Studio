@@ -1,0 +1,619 @@
+==== 3.0
+defaults vop=True resolve=True 0
+schemas=Null -2147467259 80004005 Property name is invalid.\r\n
+== d01 3.0 load True 0
+   xml=[<?xml version="1.0"?>\r\n<!DOCTYPE lib [\r\n<!ELEMENT lib (book+)>\r\n<!ELEMENT book (title, price?)>\r\n<!ATTLIST book id ID #REQUIRED lang CDATA "en" kind (a|b) "a" ref IDREF #IMPLIED tok NMTOKEN #IMPLIED ver CDATA #FIXED "1">\r\n<!ELEMENT title (#PCDATA)>\r\n<!ELEMENT price (#PCDATA)>\r\n<!ENTITY co "Company &amp; Co">\r\n]>\r\n<lib>\r\n\t<book id="b1"><title>A &co;</title><price>1</price></book>\r\n\t<book id="b2" lang="el" kind="b" ref="b1"><title>B</title></book>\r\n</lib>\r\n]
+   novalidate True 0
+   validate 0 0
+   validateNode 438 1B6 Object doesn't support this property or method 0
+== d02 3.0 load False C00CE020 [Required attribute 'id' is missing.\r\n] 11:9 fp=330 src=[  <book><title>A</title></book>] url=d02.xml xp-err
+   novalidate True 0
+   validate 0 C00CE020 [Required attribute 'id' is missing.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode 438 1B6 Object doesn't support this property or method C00CE020 [Required attribute 'id' is missing.\r\n] 0:0 fp=0 src=[] url= xp-err
+== d03 3.0 load False C00CE014 [Element content is invalid according to the DTD/Schema.\r\nExpecting: price.\r\n] 11:41 fp=362 src=[  <book id="b1"><title>A</title><extra/></book>] url=d03.xml xp-err
+   novalidate True 0
+   validate 0 C00CE014 [Element content is invalid according to the DTD/Schema.\r\nExpecting: price.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode 438 1B6 Object doesn't support this property or method C00CE014 [Element content is invalid according to the DTD/Schema.\r\nExpecting: price.\r\n] 0:0 fp=0 src=[] url= xp-err
+== d04 3.0 load False C00CE014 [Element content is invalid according to the DTD/Schema.\r\nExpecting: title.\r\n] 11:24 fp=345 src=[  <book id="b1"><price>1</price><title>A</title></book>] url=d04.xml xp-err
+   novalidate True 0
+   validate 0 C00CE014 [Element content is invalid according to the DTD/Schema.\r\nExpecting: title.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode 438 1B6 Object doesn't support this property or method C00CE014 [Element content is invalid according to the DTD/Schema.\r\nExpecting: title.\r\n] 0:0 fp=0 src=[] url= xp-err
+== d05 3.0 load False C00CE200 [The ID 'b1' is duplicated.\r\n] 12:17 fp=379 src=[  <book id="b1"><title>B</title></book>] url=d05.xml xp-err
+   novalidate True 0
+   validate 0 C00CE200 [The ID 'b1' is duplicated.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode 438 1B6 Object doesn't support this property or method C00CE200 [The ID 'b1' is duplicated.\r\n] 0:0 fp=0 src=[] url= xp-err
+== d06 3.0 load False C00CE00E [The attribute 'ref' with namespace '' references the ID 'zz' which is not defined anywhere in the document.\r\n] 11:26 fp=0 src=[] url=d06.xml xp-err
+   novalidate True 0
+   validate 0 C00CE00E [The attribute 'ref' with namespace '' references the ID 'zz' which is not defined anywhere in the document.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode 438 1B6 Object doesn't support this property or method C00CE00E [The attribute 'ref' with namespace '' references the ID 'zz' which is not defined anywhere in the document.\r\n] 0:0 fp=0 src=[] url= xp-err
+== d07 3.0 load False C00CE017 [Attribute 'kind' has an invalid value according to the DTD/Schema.\r\n] 11:26 fp=347 src=[  <book id="b1" kind="c"><title>A</title></book>] url=d07.xml xp-err
+   novalidate True 0
+   validate 0 C00CE017 [Attribute 'kind' has an invalid value according to the DTD/Schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode 438 1B6 Object doesn't support this property or method C00CE017 [Attribute 'kind' has an invalid value according to the DTD/Schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== d08 3.0 load False C00CE014 [Element content is invalid according to the DTD/Schema.\r\nExpecting: #PCDATA.\r\n] 11:28 fp=349 src=[  <book id="b1"><title>A<b>x</b></title></book>] url=d08.xml xp-err
+   novalidate True 0
+   validate 0 C00CE014 [Element content is invalid according to the DTD/Schema.\r\nExpecting: #PCDATA.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode 438 1B6 Object doesn't support this property or method C00CE014 [Element content is invalid according to the DTD/Schema.\r\nExpecting: #PCDATA.\r\n] 0:0 fp=0 src=[] url= xp-err
+== d09 3.0 load False C00CE574 [Multiple names found in attribute value when only one was expected.\r\n] 11:27 fp=348 src=[  <book id="b1" tok="a b"><title>A</title></book>] url=d09.xml xp-err
+   novalidate True 0
+   validate 0 C00CE574 [Multiple names found in attribute value when only one was expected.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode 438 1B6 Object doesn't support this property or method C00CE574 [Multiple names found in attribute value when only one was expected.\r\n] 0:0 fp=0 src=[] url= xp-err
+== d10 3.0 load False C00CE016 [Attribute 'ver' has a value which does not match the fixed value defined in the DTD/Schema.\r\n] 11:25 fp=346 src=[  <book id="b1" ver="2"><title>A</title></book>] url=d10.xml xp-err
+   novalidate True 0
+   validate 0 C00CE016 [Attribute 'ver' has a value which does not match the fixed value defined in the DTD/Schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode 438 1B6 Object doesn't support this property or method C00CE016 [Attribute 'ver' has a value which does not match the fixed value defined in the DTD/Schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== d11 3.0 load False C00CE013 [The name of the top most element must match the name of the DOCTYPE declaration.\r\n] 10:10 fp=324 src=[<library>] url=d11.xml xp-err
+   novalidate True 0
+   validate 0 C00CE013 [The name of the top most element must match the name of the DOCTYPE declaration.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode 438 1B6 Object doesn't support this property or method C00CE013 [The name of the top most element must match the name of the DOCTYPE declaration.\r\n] 0:0 fp=0 src=[] url= xp-err
+== d12 3.0 load False C00CE002 [Reference to undefined entity 'nope'.\r\n] 11:27 fp=348 src=[  <book id="b1"><title>A &nope;</title></book>] url=d12.xml xp-err
+   novalidate False C00CE002 [Reference to undefined entity 'nope'.\r\n] 11:27 fp=348 src=[  <book id="b1"><title>A &nope;</title></book>] url=d12.xml xp-err
+== d13 3.0 load False C00CE011 [Element cannot be empty according to the DTD/Schema.\r\n] 10:7 fp=321 src=[<lib/>] url=d13.xml xp-err
+   novalidate True 0
+   validate 0 C00CE011 [Element cannot be empty according to the DTD/Schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode 438 1B6 Object doesn't support this property or method C00CE011 [Element cannot be empty according to the DTD/Schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== d14 3.0 load False C00CE504 [A name was started with an invalid character.\r\n] 11:17 fp=338 src=[  <book id="1x"><title>A</title></book>] url=d14.xml xp-err
+   novalidate True 0
+   validate 0 C00CE504 [A name was started with an invalid character.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode 438 1B6 Object doesn't support this property or method C00CE504 [A name was started with an invalid character.\r\n] 0:0 fp=0 src=[] url= xp-err
+== d15 3.0 load True 0
+   xml=[<?xml version="1.0"?>\r\n<!DOCTYPE note SYSTEM "ext.dtd">\r\n<note><to>Ann</to><body>Hi <b>there</b> and <i/> bye</body></note>\r\n]
+   novalidate True 0
+   validate 0 0
+   validateNode 438 1B6 Object doesn't support this property or method 0
+== d16 3.0 load False C00CE014 [Element content is invalid according to the DTD/Schema.\r\nExpecting: to.\r\n] 3:13 fp=69 src=[<note><body>Hi</body><to>Ann</to></note>] url=d16.xml xp-err
+   novalidate True 0
+   validate 0 C00CE014 [Element content is invalid according to the DTD/Schema.\r\nExpecting: to.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode 438 1B6 Object doesn't support this property or method C00CE014 [Element content is invalid according to the DTD/Schema.\r\nExpecting: to.\r\n] 0:0 fp=0 src=[] url= xp-err
+== d17 3.0 load False 80004005 [Unspecified error\r\nError processing resource 'missing.dtd'.\r\n] 0:0 fp=0 src=[] url=d17.xml xp-err
+   novalidate False 80004005 [Unspecified error\r\nError processing resource 'missing.dtd'.\r\n] 0:0 fp=0 src=[] url=d17.xml xp-err
+== d18 3.0 load False C00CE018 [Text is not allowed in this context according to DTD/Schema.\r\n] 3:31 fp=87 src=[<note><to>Ann</to><body>Hi <i>no</i></body></note>] url=d18.xml xp-err
+   novalidate True 0
+   validate 0 C00CE018 [Text is not allowed in this context according to DTD/Schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode 438 1B6 Object doesn't support this property or method C00CE018 [Text is not allowed in this context according to DTD/Schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== d19 3.0 load True 0
+   xml=[<?xml version="1.0"?>\r\n<plain><a/></plain>\r\n]
+   novalidate True 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+cache IXMLDOMSchemaCollection 0 length=0 0
+add s1 -2147467259 80004005 Incorrect definition for the root element in schema.\r\n
+length=0 0
+get Nothing -2147467259 80004005 Index refers beyond end of list.\r\n
+get none Nothing 0
+== s1_ok 3.0 load True 0 0
+   xml=[<?xml version="1.0"?>\r\n<order xmlns="urn:s1" version="1">\r\n\t<id>7</id>\r\n\t<name>Bob</name>\r\n\t<price>12.50</price>\r\n\t<color>red</color>\r\n\t<code>ABC1</code>\r\n\t<tags>a b c</tags>\r\n\t<email>b@x</email>\r\n\t<item>one</item>\r\n\t<item>two</item>\r\n\t<note>n</note>\r\n</order>\r\n]
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode note 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== s1_e1 3.0 load True 0 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode note 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== s1_e2 3.0 load True 0 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode note 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== s1_e3 3.0 load True 0 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode note 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== s1_e4 3.0 load True 0 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode note 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== s1_e5 3.0 load True 0 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode note 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== s1_e6 3.0 load True 0 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode note 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== s1_e7 3.0 load True 0 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode note 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== s1_e8 3.0 load True 0 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode note 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== s1_e9 3.0 load True 0 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode note 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== s1_e10 3.0 load True 0 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode note 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== s1_e11 3.0 load True 0 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode note 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== s1_e12 3.0 load True 0 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode note 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== s1_e13 3.0 load True 0 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode note 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== s1_e14 3.0 load True 0 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode note 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== s1_e15 3.0 load True 0 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode note 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== s1_e16 3.0 load True 0 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode note 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== s1_e17 3.0 load True 0 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode note 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== s1_e18 3.0 load True 0 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode note 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+add s2 -2147467259 80004005 Incorrect definition for the root element in schema.\r\n
+== s2_ok 3.0 load True 0 0
+   xml=[<?xml version="1.0"?>\r\n<staff xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">\r\n\t<person id="p1"><name>Ann</name></person>\r\n\t<person id="p2" xsi:type="Employee"><name>Bob</name><salary>100.5</salary></person>\r\n\t<born>1970-01-31</born>\r\n\t<at>2004-03-05T10:20:30Z</at>\r\n\t<opt xsi:nil="true"/>\r\n\t<text>Hi <b>x</b> there</text>\r\n\t<any><whatever a="1"><deep/></whatever></any>\r\n\t<boss ref="p1"/>\r\n</staff>\r\n]
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode boss 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== s2_e1 3.0 load True 0 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode boss 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== s2_e2 3.0 load True 0 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode person 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== s2_e3 3.0 load True 0 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode born 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== s2_e4 3.0 load True 0 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode req 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== s2_e5 3.0 load True 0 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode person 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== s2_e6 3.0 load True 0 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode person 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== s2_e7 3.0 load True 0 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode person 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== s2_e8 3.0 load True 0 0
+   validate 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   multiple -2147467259 80004005 Property name is invalid.\r\n
+   validate-all 0 C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+   validateNode at 438 1B6 Object doesn't support this property or method C00CE224 [Validate failed because the root element had no associated DTD/schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+add doc -2147467259 80004005 Incorrect definition for the root element in schema.\r\n length=0
+add bad -2147467259 80004005 Incorrect definition for the root element in schema.\r\n length=0
+add notwf -1072896764 C00CE504 A name was started with an invalid character.\r\n length=0
+add missing -2146697210 800C0006 The system cannot locate the object specified.\r\n length=0
+add wrong ns -2147467259 80004005 Incorrect definition for the root element in schema.\r\n length=0
+addCollection 0 length=0
+remove 0 length=0
+remove none 0 length=0
+add Nothing -2147024809 80070057 The parameter is incorrect.\r\n length=0
+schemas = doc -2147467259 80004005 Only XMLSchemaCache schema collections can be used.\r\n
+schemas = Nothing 0
+s3 True 0
+inline -2147467259 80004005 Property name is invalid.\r\n
+s3 resolve True 0
+xdr_ok True 0
+xdr_e1 False C00CE201 [Error parsing 'one' as int datatype.\r\n] 2:38 fp=60 src=[<r xmlns="x-schema:xdr1.xml"><n>one</n></r>] url=xdr_e1.xml xp-err
+add xdr 0 length=1
+xdr ns0=[urn:xdr] 0
+xdr get IXMLDOMElement 0
+xdr remove 0 length=0
+== xdr_v1 3.0 load True 0
+   xml=[<?xml version="1.0"?>\r\n<rec xmlns="x-schema:xdr2.xml" code="A"><i>1</i><d>2004-03-05</d><b>1</b><f>1.5</f><s>a</s><s>b</s><e/><m>t<e/>u</m><ch><s>x</s></ch><mn><s>1</s><i>2</i><s>3</s></mn></rec>\r\n] n=5 tv=Long dt=int
+   validate 0 0
+== xdr_v2 3.0 load False C00CE201 [Error parsing 'x' as int datatype.\r\n] 2:47 fp=69 src=[<rec xmlns="x-schema:xdr2.xml" code="A"><i>x</i><s>a</s></rec>] url=xdr_v2.xml xp-err
+   validate 0 C00CE201 [Error parsing 'x' as int datatype.\r\n] 0:0 fp=0 src=[] url= xp-err
+== xdr_v3 3.0 load False C00CE020 [Required attribute 'code' is missing.\r\n] 2:33 fp=55 src=[<rec xmlns="x-schema:xdr2.xml" ><i>1</i><s>a</s></rec>] url=xdr_v3.xml xp-err
+   validate 0 C00CE020 [Required attribute 'code' is missing.\r\n] 0:0 fp=0 src=[] url= xp-err
+== xdr_v4 3.0 load False C00CE017 [Attribute 'code' has an invalid value according to the DTD/Schema.\r\n] 2:41 fp=63 src=[<rec xmlns="x-schema:xdr2.xml" code="Z"><i>1</i><s>a</s></rec>] url=xdr_v4.xml xp-err
+   validate 0 C00CE017 [Attribute 'code' has an invalid value according to the DTD/Schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== xdr_v5 3.0 load False C00CE014 [Element content is invalid according to the DTD/Schema.\r\nExpecting: {x-schema:xdr2.xml}i.\r\n] 2:44 fp=66 src=[<rec xmlns="x-schema:xdr2.xml" code="A"><s>a</s><i>1</i></rec>] url=xdr_v5.xml xp-err
+   validate 0 C00CE014 [Element content is invalid according to the DTD/Schema.\r\nExpecting: {x-schema:xdr2.xml}i.\r\n] 0:0 fp=0 src=[] url= xp-err
+== xdr_v6 3.0 load False C00CE012 [Element content is incomplete according to the DTD/Schema.\r\n] 2:51 fp=73 src=[<rec xmlns="x-schema:xdr2.xml" code="A"><i>1</i></rec>] url=xdr_v6.xml xp-err
+   validate 0 C00CE012 [Element content is incomplete according to the DTD/Schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== xdr_v7 3.0 load True 0
+   validate 0 0
+== xdr_v8 3.0 load False C00CE014 [Element content is invalid according to the DTD/Schema.\r\nExpecting: {x-schema:xdr2.xml}s, {x-schema:xdr2.xml}e, {x-schema:xdr2.xml}m, {x-schema:xdr2.xml}ch, {x-schema:xdr2.xml}mn.\r\n] 2:62 fp=84 src=[<rec xmlns="x-schema:xdr2.xml" code="A"><i>1</i><s>a</s><zz/></rec>] url=xdr_v8.xml xp-err
+   validate 0 C00CE014 [Element content is invalid according to the DTD/Schema.\r\nExpecting: {x-schema:xdr2.xml}s, {x-schema:xdr2.xml}e, {x-schema:xdr2.xml}m, {x-schema:xdr2.xml}ch, {x-schema:xdr2.xml}mn.\r\n] 0:0 fp=0 src=[] url= xp-err
+== xdr_v9 3.0 load True 0
+   validate 0 0
+== xdr_v10 3.0 load False C00CE018 [Text is not allowed in this context according to DTD/Schema.\r\nExpecting: {x-schema:xdr2.xml}d, {x-schema:xdr2.xml}b, {x-schema:xdr2.xml}f, {x-schema:xdr2.xml}s.\r\n] 2:49 fp=71 src=[<rec xmlns="x-schema:xdr2.xml" code="A"><i>1</i>text<s>a</s></rec>] url=xdr_v10.xml xp-err
+   validate 0 C00CE018 [Text is not allowed in this context according to DTD/Schema.\r\nExpecting: {x-schema:xdr2.xml}d, {x-schema:xdr2.xml}b, {x-schema:xdr2.xml}f, {x-schema:xdr2.xml}s.\r\n] 0:0 fp=0 src=[] url= xp-err
+== xdr_v11 3.0 load False C00CE201 [Error parsing '2004-13-05' as date datatype.\r\n] 2:64 fp=86 src=[<rec xmlns="x-schema:xdr2.xml" code="A"><i>1</i><d>2004-13-05</d><s>a</s></rec>] url=xdr_v11.xml xp-err
+   validate 0 C00CE201 [Error parsing '2004-13-05' as date datatype.\r\n] 0:0 fp=0 src=[] url= xp-err
+== xdr_v12 3.0 load False C00CE201 [Error parsing 'yes' as boolean datatype.\r\n] 2:57 fp=79 src=[<rec xmlns="x-schema:xdr2.xml" code="A"><i>1</i><b>yes</b><s>a</s></rec>] url=xdr_v12.xml xp-err
+   validate 0 C00CE201 [Error parsing 'yes' as boolean datatype.\r\n] 0:0 fp=0 src=[] url= xp-err
+== xdr_v13 3.0 load False C00CE201 [Error parsing 'q' as int datatype.\r\n] 2:47 fp=69 src=[<rec xmlns="x-schema:xdr2.xml" code="A" n="q"><i>1</i><s>a</s></rec>] url=xdr_v13.xml xp-err
+   validate 0 C00CE201 [Error parsing 'q' as int datatype.\r\n] 0:0 fp=0 src=[] url= xp-err
+== xdr_v14 3.0 load False C00CE00D [The element 'extra' is used but not declared in the DTD/Schema.\r\n] 2:50 fp=72 src=[<open xmlns="x-schema:xdr2.xml" ><i>1</i><extra/></open>] url=xdr_v14.xml xp-err
+   validate 0 C00CE00D [The element 'extra' is used but not declared in the DTD/Schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+== xdr_v15 3.0 load False C00CE015 [The attribute 'other' on this element is not defined in the DTD/Schema.\r\n] 2:51 fp=73 src=[<rec xmlns="x-schema:xdr2.xml" code="A" other="1"><i>1</i><s>a</s></rec>] url=xdr_v15.xml xp-err
+   validate 0 C00CE015 [The attribute 'other' on this element is not defined in the DTD/Schema.\r\n] 0:0 fp=0 src=[] url= xp-err
+add xdr2 0 length=1
+xdr cache load False C00CE201 [Error parsing 'x' as int datatype.\r\n] 2:47 fp=69 src=[<rec xmlns="x-schema:xdr2.xml" code="A"><i>x</i><s>a</s></rec>] url=xdr_v2.xml xp-err
+loadXML dtd False C00CE014 [Element content is invalid according to the DTD/Schema.\r\nExpecting: a.\r\n] 2:8 fp=79 src=[<r><b/></r>] url= xp-err
+==== 6.0
+defaults vop=True resolve=False 0
+ProhibitDTD=True 0 MultipleErrorMessages=False 0 UseInlineSchema=False 0
+schemas=Null 0
+== d01 6.0 load False C00CE584 [DTD is prohibited.\r\n] 2:11 fp=33 src=[<!DOCTYPE lib [] url=d01.xml xp=[]
+   dtd-allowed True 0
+   xml=[<?xml version="1.0"?>\r\n<!DOCTYPE lib [\r\n<!ELEMENT lib (book+)>\r\n<!ELEMENT book (title, price?)>\r\n<!ATTLIST book id ID #REQUIRED lang CDATA "en" kind (a|b) "a" ref IDREF #IMPLIED tok NMTOKEN #IMPLIED ver CDATA #FIXED "1">\r\n<!ELEMENT title (#PCDATA)>\r\n<!ELEMENT price (#PCDATA)>\r\n<!ENTITY co "Company &amp; Co">\r\n]>\r\n<lib>\r\n\t<book id="b1"><title>A &co;</title><price>1</price></book>\r\n\t<book id="b2" lang="el" kind="b" ref="b1"><title>B</title></book>\r\n</lib>\r\n]
+   novalidate True 0
+   validate 0 0
+   validateNode 0 0
+== d02 6.0 load False C00CE584 [DTD is prohibited.\r\n] 2:11 fp=33 src=[<!DOCTYPE lib [] url=d02.xml xp=[]
+   dtd-allowed False C00CE020 [Required attribute 'id' is missing.\r\n] 11:9 fp=330 src=[  <book><title>A</title></book>] url=d02.xml xp=[/lib/book[1]]
+   novalidate True 0
+   validate 0 C00CE020 [Required attribute 'id' is missing.\r\n] 0:0 fp=0 src=[] url= xp=[/lib/book[1]]
+   validateNode 0 C00CE020 [Required attribute 'id' is missing.\r\n] 0:0 fp=0 src=[] url= xp=[/lib/book[1]]
+== d03 6.0 load False C00CE584 [DTD is prohibited.\r\n] 2:11 fp=33 src=[<!DOCTYPE lib [] url=d03.xml xp=[]
+   dtd-allowed False C00CE014 [Element 'extra' is unexpected according to content model of parent element 'book'.\r\nExpecting: price.\r\n] 11:41 fp=362 src=[  <book id="b1"><title>A</title><extra/></book>] url=d03.xml xp=[/lib/book[1]/extra[1]]
+   novalidate True 0
+   validate 0 C00CE014 [Element 'extra' is unexpected according to content model of parent element 'book'.\r\nExpecting: price.\r\n] 0:0 fp=0 src=[] url= xp=[/lib/book[1]/extra[1]]
+   validateNode 0 C00CE014 [Element 'extra' is unexpected according to content model of parent element 'book'.\r\nExpecting: price.\r\n] 0:0 fp=0 src=[] url= xp=[/lib/book[1]/extra[1]]
+== d04 6.0 load False C00CE584 [DTD is prohibited.\r\n] 2:11 fp=33 src=[<!DOCTYPE lib [] url=d04.xml xp=[]
+   dtd-allowed False C00CE014 [Element 'price' is unexpected according to content model of parent element 'book'.\r\nExpecting: title.\r\n] 11:24 fp=345 src=[  <book id="b1"><price>1</price><title>A</title></book>] url=d04.xml xp=[/lib/book[1]/price[1]]
+   novalidate True 0
+   validate 0 C00CE014 [Element 'price' is unexpected according to content model of parent element 'book'.\r\nExpecting: title.\r\n] 0:0 fp=0 src=[] url= xp=[/lib/book[1]/price[1]]
+   validateNode 0 C00CE014 [Element 'price' is unexpected according to content model of parent element 'book'.\r\nExpecting: title.\r\n] 0:0 fp=0 src=[] url= xp=[/lib/book[1]/price[1]]
+== d05 6.0 load False C00CE584 [DTD is prohibited.\r\n] 2:11 fp=33 src=[<!DOCTYPE lib [] url=d05.xml xp=[]
+   dtd-allowed False C00CE200 [The ID 'b1' is duplicated.\r\n] 12:17 fp=379 src=[  <book id="b1"><title>B</title></book>] url=d05.xml xp=[/lib/book[2]/@id]
+   novalidate True 0
+   validate 0 C00CE200 [The ID 'b1' is duplicated.\r\n] 0:0 fp=0 src=[] url= xp=[/lib/book[2]/@id]
+   validateNode 0 C00CE200 [The ID 'b1' is duplicated.\r\n] 0:0 fp=0 src=[] url= xp=[/lib/book[2]/@id]
+== d06 6.0 load False C00CE584 [DTD is prohibited.\r\n] 2:11 fp=33 src=[<!DOCTYPE lib [] url=d06.xml xp=[]
+   dtd-allowed False C00CE00E [The attribute 'ref' with namespace '' references the ID 'zz' which is not defined anywhere in the document.\r\n] 11:26 fp=0 src=[] url=d06.xml xp=[]
+   novalidate True 0
+   validate 0 C00CE00E [The attribute 'ref' with namespace '' references the ID 'zz' which is not defined anywhere in the document.\r\n] 0:0 fp=0 src=[] url= xp=[/lib]
+   validateNode 0 C00CE00E [The attribute 'ref' with namespace '' references the ID 'zz' which is not defined anywhere in the document.\r\n] 0:0 fp=0 src=[] url= xp=[/lib]
+== d07 6.0 load False C00CE584 [DTD is prohibited.\r\n] 2:11 fp=33 src=[<!DOCTYPE lib [] url=d07.xml xp=[]
+   dtd-allowed False C00CE017 [Attribute 'kind' has an invalid value according to the DTD/Schema.\r\n] 11:26 fp=347 src=[  <book id="b1" kind="c"><title>A</title></book>] url=d07.xml xp=[/lib/book[1]/@kind]
+   novalidate True 0
+   validate 0 C00CE017 [Attribute 'kind' has an invalid value according to the DTD/Schema.\r\n] 0:0 fp=0 src=[] url= xp=[/lib/book[1]/@kind]
+   validateNode 0 C00CE017 [Attribute 'kind' has an invalid value according to the DTD/Schema.\r\n] 0:0 fp=0 src=[] url= xp=[/lib/book[1]/@kind]
+== d08 6.0 load False C00CE584 [DTD is prohibited.\r\n] 2:11 fp=33 src=[<!DOCTYPE lib [] url=d08.xml xp=[]
+   dtd-allowed False C00CE014 [Element 'b' is unexpected according to content model of parent element 'title'.\r\nExpecting: #PCDATA.\r\n] 11:28 fp=349 src=[  <book id="b1"><title>A<b>x</b></title></book>] url=d08.xml xp=[/lib/book[1]/title[1]/b[1]]
+   novalidate True 0
+   validate 0 C00CE014 [Element 'b' is unexpected according to content model of parent element 'title'.\r\nExpecting: #PCDATA.\r\n] 0:0 fp=0 src=[] url= xp=[/lib/book[1]/title[1]/b[1]]
+   validateNode 0 C00CE014 [Element 'b' is unexpected according to content model of parent element 'title'.\r\nExpecting: #PCDATA.\r\n] 0:0 fp=0 src=[] url= xp=[/lib/book[1]/title[1]/b[1]]
+== d09 6.0 load False C00CE584 [DTD is prohibited.\r\n] 2:11 fp=33 src=[<!DOCTYPE lib [] url=d09.xml xp=[]
+   dtd-allowed False C00CE574 [Multiple names found in attribute value when only one was expected.\r\n] 11:27 fp=348 src=[  <book id="b1" tok="a b"><title>A</title></book>] url=d09.xml xp=[/lib/book[1]/@tok]
+   novalidate True 0
+   validate 0 C00CE574 [Multiple names found in attribute value when only one was expected.\r\n] 0:0 fp=0 src=[] url= xp=[/lib/book[1]/@tok]
+   validateNode 0 C00CE574 [Multiple names found in attribute value when only one was expected.\r\n] 0:0 fp=0 src=[] url= xp=[/lib/book[1]/@tok]
+== d10 6.0 load False C00CE584 [DTD is prohibited.\r\n] 2:11 fp=33 src=[<!DOCTYPE lib [] url=d10.xml xp=[]
+   dtd-allowed False C00CE016 [Attribute 'ver' has a value '2' which does not match the fixed value '1' in the DTD/Schema.\r\n] 11:25 fp=346 src=[  <book id="b1" ver="2"><title>A</title></book>] url=d10.xml xp=[/lib/book[1]/@ver]
+   novalidate True 0
+   validate 0 C00CE016 [Attribute 'ver' has a value '2' which does not match the fixed value '1' in the DTD/Schema.\r\n] 0:0 fp=0 src=[] url= xp=[/lib/book[1]/@ver]
+   validateNode 0 C00CE016 [Attribute 'ver' has a value '2' which does not match the fixed value '1' in the DTD/Schema.\r\n] 0:0 fp=0 src=[] url= xp=[/lib/book[1]/@ver]
+== d11 6.0 load False C00CE584 [DTD is prohibited.\r\n] 2:11 fp=33 src=[<!DOCTYPE lib [] url=d11.xml xp=[]
+   dtd-allowed False C00CE013 [The name of the top most element 'library' must match the name of the DOCTYPE declaration 'lib'.\r\n] 10:10 fp=324 src=[<library>] url=d11.xml xp=[/library]
+   novalidate True 0
+   validate 0 C00CE013 [] 0:0 fp=0 src=[] url= xp=[]
+   validateNode 0 C00CE00D [The element 'library' is used but not declared in the DTD/Schema.\r\n] 0:0 fp=0 src=[] url= xp=[/library]
+== d12 6.0 load False C00CE584 [DTD is prohibited.\r\n] 2:11 fp=33 src=[<!DOCTYPE lib [] url=d12.xml xp=[]
+   dtd-allowed False C00CE002 [Reference to undefined entity 'nope'.\r\n] 11:27 fp=348 src=[  <book id="b1"><title>A &nope;</title></book>] url=d12.xml xp=[/lib/book[1]/title[1][1]]
+   novalidate False C00CE002 [Reference to undefined entity 'nope'.\r\n] 11:27 fp=348 src=[  <book id="b1"><title>A &nope;</title></book>] url=d12.xml xp=[/lib/book[1]/title[1][1]]
+== d13 6.0 load False C00CE584 [DTD is prohibited.\r\n] 2:11 fp=33 src=[<!DOCTYPE lib [] url=d13.xml xp=[]
+   dtd-allowed False C00CE011 [Element 'lib' cannot be empty according to the DTD/Schema.\r\n] 10:7 fp=321 src=[<lib/>] url=d13.xml xp=[/lib]
+   novalidate True 0
+   validate 0 C00CE011 [Element 'lib' cannot be empty according to the DTD/Schema.\r\n] 0:0 fp=0 src=[] url= xp=[/lib]
+   validateNode 0 C00CE011 [Element 'lib' cannot be empty according to the DTD/Schema.\r\n] 0:0 fp=0 src=[] url= xp=[/lib]
+== d14 6.0 load False C00CE584 [DTD is prohibited.\r\n] 2:11 fp=33 src=[<!DOCTYPE lib [] url=d14.xml xp=[]
+   dtd-allowed False C00CE504 [A name was started with an invalid character.\r\n] 11:17 fp=338 src=[  <book id="1x"><title>A</title></book>] url=d14.xml xp=[/lib/book[1]/@id]
+   novalidate True 0
+   validate 0 C00CE504 [A name was started with an invalid character.\r\n] 0:0 fp=0 src=[] url= xp=[/lib/book[1]/@id]
+   validateNode 0 C00CE504 [A name was started with an invalid character.\r\n] 0:0 fp=0 src=[] url= xp=[/lib/book[1]/@id]
+== d15 6.0 load False C00CE584 [DTD is prohibited.\r\n] 2:11 fp=33 src=[<!DOCTYPE note SYSTEM "ext.dtd">] url=d15.xml xp=[]
+   dtd-allowed True 0
+   xml=[<?xml version="1.0"?>\r\n<!DOCTYPE note SYSTEM "ext.dtd">\r\n<note><to>Ann</to><body>Hi <b>there</b> and <i/> bye</body></note>\r\n]
+   novalidate True 0
+   validate 0 0
+   validateNode 0 0
+== d16 6.0 load False C00CE584 [DTD is prohibited.\r\n] 2:11 fp=33 src=[<!DOCTYPE note SYSTEM "ext.dtd">] url=d16.xml xp=[]
+   dtd-allowed False C00CE014 [Element 'body' is unexpected according to content model of parent element 'note'.\r\nExpecting: to.\r\n] 3:13 fp=69 src=[<note><body>Hi</body><to>Ann</to></note>] url=d16.xml xp=[/note/body[1]]
+   novalidate True 0
+   validate 0 C00CE014 [Element 'body' is unexpected according to content model of parent element 'note'.\r\nExpecting: to.\r\n] 0:0 fp=0 src=[] url= xp=[/note/body[1]]
+   validateNode 0 C00CE014 [Element 'body' is unexpected according to content model of parent element 'note'.\r\nExpecting: to.\r\n] 0:0 fp=0 src=[] url= xp=[/note/body[1]]
+== d17 6.0 load False C00CE584 [DTD is prohibited.\r\n] 2:11 fp=33 src=[<!DOCTYPE note SYSTEM "missing.dtd">] url=d17.xml xp=[]
+   dtd-allowed False 800C0006 [The system cannot locate the object specified.\r\nError processing resource 'missing.dtd'.\r\n] 2:37 fp=59 src=[<!DOCTYPE note SYSTEM "missing.dtd">] url=d17.xml xp=[]
+   novalidate False 800C0006 [The system cannot locate the object specified.\r\nError processing resource 'missing.dtd'.\r\n] 2:37 fp=59 src=[<!DOCTYPE note SYSTEM "missing.dtd">] url=d17.xml xp=[]
+== d18 6.0 load False C00CE584 [DTD is prohibited.\r\n] 2:11 fp=33 src=[<!DOCTYPE note SYSTEM "ext.dtd">] url=d18.xml xp=[]
+   dtd-allowed False C00CE018 [Text is not allowed in the context of element 'i' according to DTD/Schema.\r\n] 3:31 fp=87 src=[<note><to>Ann</to><body>Hi <i>no</i></body></note>] url=d18.xml xp=[/note/body[1]/i[1]]
+   novalidate True 0
+   validate 0 C00CE018 [Text is not allowed in the context of element 'i' according to DTD/Schema.\r\n] 0:0 fp=0 src=[] url= xp=[/note/body[1]/i[1]]
+   validateNode 0 C00CE018 [Text is not allowed in the context of element 'i' according to DTD/Schema.\r\n] 0:0 fp=0 src=[] url= xp=[/note/body[1]/i[1]]
+== d19 6.0 load True 0
+   xml=[<?xml version="1.0"?>\r\n<plain><a/></plain>\r\n]
+   dtd-allowed True 0
+   xml=[<?xml version="1.0"?>\r\n<plain><a/></plain>\r\n]
+   novalidate True 0
+   validate 0 C00CE224 [The node is neither valid nor invalid because no DTD/Schema declaration was found.\r\n] 0:0 fp=0 src=[] url= xp=[/plain]
+   validateNode 0 C00CE00D [The element 'plain' is used but not declared in the DTD/Schema.\r\n] 0:0 fp=0 src=[] url= xp=[/plain]
+cache IXMLDOMSchemaCollection2 0 length=0 0
+add s1 0
+length=1 0
+ns0=[urn:s1] 0
+get Nothing -2147467263 80004001 Not implemented\r\n
+get none Nothing -2147467263 80004001 Not implemented\r\n
+== s1_ok 6.0 load True 0 0
+   xml=[<?xml version="1.0"?>\r\n<order xmlns="urn:s1" version="1">\r\n\t<id>7</id>\r\n\t<name>Bob</name>\r\n\t<price>12.50</price>\r\n\t<color>red</color>\r\n\t<code>ABC1</code>\r\n\t<tags>a b c</tags>\r\n\t<email>b@x</email>\r\n\t<item>one</item>\r\n\t<item>two</item>\r\n\t<note>n</note>\r\n</order>\r\n]
+   validate 0 0
+   multiple 0
+   validate-all 0 0
+   validateNode note 0 0
+== s1_e1 6.0 load False 0 C00CE201 [Error parsing 'seven' as int datatype.\r\nThe element '{urn:s1}id' with value 'seven' failed to parse.\r\n] 3:14 fp=72 src=[  <id>seven</id>] url=s1_e1.xml xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="id" and namespace-uri()="urn:s1"][1]]
+   validate 0 C00CE201 [Error parsing 'seven' as int datatype.\r\nThe element '{urn:s1}id' with value 'seven' failed to parse.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="id" and namespace-uri()="urn:s1"][1]]
+   multiple 0
+   validate-all 0 C00CE201 [Error parsing 'seven' as int datatype.\r\nThe element '{urn:s1}id' with value 'seven' failed to parse.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="id" and namespace-uri()="urn:s1"][1]] all=1
+    #0 C00CE201 [Error parsing 'seven' as int datatype.\r\nThe element '{urn:s1}id' with value 'seven' failed to parse.\r\n] 0:0 xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="id" and namespace-uri()="urn:s1"][1]]
+   validateNode note 0 0
+== s1_e2 6.0 load False 0 C00CE169 ['Robert' violates maxLength constraint of '5'.\r\nThe element '{urn:s1}name' with value 'Robert' failed to parse.\r\n] 4:17 fp=89 src=[  <name>Robert</name>] url=s1_e2.xml xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="name" and namespace-uri()="urn:s1"][1]]
+   validate 0 C00CE169 ['Robert' violates maxLength constraint of '5'.\r\nThe element '{urn:s1}name' with value 'Robert' failed to parse.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="name" and namespace-uri()="urn:s1"][1]]
+   multiple 0
+   validate-all 0 C00CE169 ['Robert' violates maxLength constraint of '5'.\r\nThe element '{urn:s1}name' with value 'Robert' failed to parse.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="name" and namespace-uri()="urn:s1"][1]] all=1
+    #0 C00CE169 ['Robert' violates maxLength constraint of '5'.\r\nThe element '{urn:s1}name' with value 'Robert' failed to parse.\r\n] 0:0 xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="name" and namespace-uri()="urn:s1"][1]]
+   validateNode note 0 0
+== s1_e3 6.0 load False 0 C00CE020 [Required attribute 'version' is missing.\r\n] 2:35 fp=57 src=[<order xmlns="urn:s1" flag="true">] url=s1_e3.xml xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]]
+   validate 0 C00CE020 [Required attribute 'version' is missing.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]]
+   multiple 0
+   validate-all 0 C00CE020 [Required attribute 'version' is missing.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]] all=1
+    #0 C00CE020 [Required attribute 'version' is missing.\r\n] 0:0 xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]]
+   validateNode note 0 0
+== s1_e4 6.0 load False 0 C00CE014 [Element '{urn:s1}bogus' is unexpected according to content model of parent element '{urn:s1}order'.\r\nExpecting: {urn:s1}tags, {urn:s1}email, {urn:s1}phone.\r\n] 8:11 fp=170 src=[  <bogus/>] url=s1_e4.xml xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="bogus" and namespace-uri()="urn:s1"][1]]
+   validate 0 C00CE014 [Element '{urn:s1}bogus' is unexpected according to content model of parent element '{urn:s1}order'.\r\nExpecting: {urn:s1}tags, {urn:s1}email, {urn:s1}phone.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="bogus" and namespace-uri()="urn:s1"][1]]
+   multiple 0
+   validate-all 0 C00CE014 [Element '{urn:s1}bogus' is unexpected according to content model of parent element '{urn:s1}order'.\r\nExpecting: {urn:s1}tags, {urn:s1}email, {urn:s1}phone.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="bogus" and namespace-uri()="urn:s1"][1]] all=1
+    #0 C00CE014 [Element '{urn:s1}bogus' is unexpected according to content model of parent element '{urn:s1}order'.\r\nExpecting: {urn:s1}tags, {urn:s1}email, {urn:s1}phone.\r\n] 0:0 xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="bogus" and namespace-uri()="urn:s1"][1]]
+   validateNode note 0 0
+== s1_e5 6.0 load False 0 C00CE014 [Element '{urn:s1}price' is unexpected according to content model of parent element '{urn:s1}order'.\r\nExpecting: {urn:s1}name.\r\n] 4:10 fp=82 src=[  <price>12.50</price>] url=s1_e5.xml xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="price" and namespace-uri()="urn:s1"][1]]
+   validate 0 C00CE014 [Element '{urn:s1}price' is unexpected according to content model of parent element '{urn:s1}order'.\r\nExpecting: {urn:s1}name.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="price" and namespace-uri()="urn:s1"][1]]
+   multiple 0
+   validate-all 0 C00CE014 [Element '{urn:s1}price' is unexpected according to content model of parent element '{urn:s1}order'.\r\nExpecting: {urn:s1}name.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="price" and namespace-uri()="urn:s1"][1]] all=1
+    #0 C00CE014 [Element '{urn:s1}price' is unexpected according to content model of parent element '{urn:s1}order'.\r\nExpecting: {urn:s1}name.\r\n] 0:0 xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="price" and namespace-uri()="urn:s1"][1]]
+   validateNode note 0 0
+== s1_e6 6.0 load False 0 C00CE169 ['blue' violates enumeration constraint of 'red green'.\r\nThe element '{urn:s1}color' with value 'blue' failed to parse.\r\n] 6:16 fp=132 src=[  <color>blue</color>] url=s1_e6.xml xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="color" and namespace-uri()="urn:s1"][1]]
+   validate 0 C00CE169 ['blue' violates enumeration constraint of 'red green'.\r\nThe element '{urn:s1}color' with value 'blue' failed to parse.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="color" and namespace-uri()="urn:s1"][1]]
+   multiple 0
+   validate-all 0 C00CE169 ['blue' violates enumeration constraint of 'red green'.\r\nThe element '{urn:s1}color' with value 'blue' failed to parse.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="color" and namespace-uri()="urn:s1"][1]] all=1
+    #0 C00CE169 ['blue' violates enumeration constraint of 'red green'.\r\nThe element '{urn:s1}color' with value 'blue' failed to parse.\r\n] 0:0 xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="color" and namespace-uri()="urn:s1"][1]]
+   validateNode note 0 0
+== s1_e7 6.0 load False 0 C00CE169 ['abc1' violates pattern constraint of '[A-Z]{3}\\d'.\r\nThe element '{urn:s1}code' with value 'abc1' failed to parse.\r\n] 7:15 fp=153 src=[  <code>abc1</code>] url=s1_e7.xml xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="code" and namespace-uri()="urn:s1"][1]]
+   validate 0 C00CE169 ['abc1' violates pattern constraint of '[A-Z]{3}\\d'.\r\nThe element '{urn:s1}code' with value 'abc1' failed to parse.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="code" and namespace-uri()="urn:s1"][1]]
+   multiple 0
+   validate-all 0 C00CE169 ['abc1' violates pattern constraint of '[A-Z]{3}\\d'.\r\nThe element '{urn:s1}code' with value 'abc1' failed to parse.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="code" and namespace-uri()="urn:s1"][1]] all=1
+    #0 C00CE169 ['abc1' violates pattern constraint of '[A-Z]{3}\\d'.\r\nThe element '{urn:s1}code' with value 'abc1' failed to parse.\r\n] 0:0 xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="code" and namespace-uri()="urn:s1"][1]]
+   validateNode note 0 0
+== s1_e8 6.0 load False 0 C00CE014 [Element '{urn:s1}item' is unexpected according to content model of parent element '{urn:s1}order'.\r\nExpecting: {urn:s1}note.\r\n] 13:9 fp=266 src=[  <item>4</item>] url=s1_e8.xml xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="item" and namespace-uri()="urn:s1"][4]]
+   validate 0 C00CE014 [Element '{urn:s1}item' is unexpected according to content model of parent element '{urn:s1}order'.\r\nExpecting: {urn:s1}note.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="item" and namespace-uri()="urn:s1"][4]]
+   multiple 0
+   validate-all 0 C00CE014 [Element '{urn:s1}item' is unexpected according to content model of parent element '{urn:s1}order'.\r\nExpecting: {urn:s1}note.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="item" and namespace-uri()="urn:s1"][4]] all=1
+    #0 C00CE014 [Element '{urn:s1}item' is unexpected according to content model of parent element '{urn:s1}order'.\r\nExpecting: {urn:s1}note.\r\n] 0:0 xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="item" and namespace-uri()="urn:s1"][4]]
+   validateNode note 0 0
+== s1_e9 6.0 load True 0 0
+   validate 0 C00CE224 [The node is neither valid nor invalid because no DTD/Schema declaration was found.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:other"]]
+   multiple 0
+   validate-all 0 C00CE224 [The node is neither valid nor invalid because no DTD/Schema declaration was found.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:other"]] all=1
+    #0 C00CE224 [The node is neither valid nor invalid because no DTD/Schema declaration was found.\r\n] 0:0 xp=[/*[local-name()="order" and namespace-uri()="urn:other"]]
+   validateNode note 0 C00CE00D [The element '{urn:other}note' is used but not declared in the DTD/Schema.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:other"]/*[local-name()="note" and namespace-uri()="urn:other"][1]] all=1
+    #0 C00CE00D [The element '{urn:other}note' is used but not declared in the DTD/Schema.\r\n] 0:0 xp=[/*[local-name()="order" and namespace-uri()="urn:other"]/*[local-name()="note" and namespace-uri()="urn:other"][1]]
+== s1_e10 6.0 load False 0 C00CE169 ['1.234' violates fractionDigits constraint of '2'.\r\nThe element '{urn:s1}price' with value '1.234' failed to parse.\r\n] 5:17 fp=109 src=[  <price>1.234</price>] url=s1_e10.xml xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="price" and namespace-uri()="urn:s1"][1]]
+   validate 0 C00CE169 ['1.234' violates fractionDigits constraint of '2'.\r\nThe element '{urn:s1}price' with value '1.234' failed to parse.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="price" and namespace-uri()="urn:s1"][1]]
+   multiple 0
+   validate-all 0 C00CE169 ['1.234' violates fractionDigits constraint of '2'.\r\nThe element '{urn:s1}price' with value '1.234' failed to parse.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="price" and namespace-uri()="urn:s1"][1]] all=1
+    #0 C00CE169 ['1.234' violates fractionDigits constraint of '2'.\r\nThe element '{urn:s1}price' with value '1.234' failed to parse.\r\n] 0:0 xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="price" and namespace-uri()="urn:s1"][1]]
+   validateNode note 0 0
+== s1_e11 6.0 load False 0 C00CE201 [Error parsing 'v' as int datatype.\r\nThe attribute 'version' with value 'v' failed to parse.\r\n] 2:35 fp=57 src=[<order xmlns="urn:s1" version="v">] url=s1_e11.xml xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/@version]
+   validate 0 C00CE201 [Error parsing 'v' as int datatype.\r\nThe attribute 'version' with value 'v' failed to parse.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/@version]
+   multiple 0
+   validate-all 0 C00CE201 [Error parsing 'v' as int datatype.\r\nThe attribute 'version' with value 'v' failed to parse.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/@version] all=4
+    #0 C00CE201 [Error parsing 'v' as int datatype.\r\nThe attribute 'version' with value 'v' failed to parse.\r\n] 0:0 xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/@version]
+    #1 C00CE201 [Error parsing 'x' as int datatype.\r\nThe element '{urn:s1}id' with value 'x' failed to parse.\r\n] 0:0 xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="id" and namespace-uri()="urn:s1"][1]]
+    #2 C00CE169 ['-1' violates minInclusive constraint of '0'.\r\nThe element '{urn:s1}price' with value '-1' failed to parse.\r\n] 0:0 xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="price" and namespace-uri()="urn:s1"][1]]
+    #3 C00CE169 ['pink' violates enumeration constraint of 'red green'.\r\nThe element '{urn:s1}color' with value 'pink' failed to parse.\r\n] 0:0 xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="color" and namespace-uri()="urn:s1"][1]]
+   validateNode note 0 0
+== s1_e12 6.0 load False 0 C00CE169 ['2147483648' violates maxInclusive constraint of '2147483647'.\r\nThe element '{urn:s1}id' with value ' 2147483648 ' failed to parse.\r\n] 3:21 fp=79 src=[  <id> 2147483648 </id>] url=s1_e12.xml xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="id" and namespace-uri()="urn:s1"][1]]
+   validate 0 C00CE169 ['2147483648' violates maxInclusive constraint of '2147483647'.\r\nThe element '{urn:s1}id' with value ' 2147483648 ' failed to parse.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="id" and namespace-uri()="urn:s1"][1]]
+   multiple 0
+   validate-all 0 C00CE169 ['2147483648' violates maxInclusive constraint of '2147483647'.\r\nThe element '{urn:s1}id' with value ' 2147483648 ' failed to parse.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="id" and namespace-uri()="urn:s1"][1]] all=1
+    #0 C00CE169 ['2147483648' violates maxInclusive constraint of '2147483647'.\r\nThe element '{urn:s1}id' with value ' 2147483648 ' failed to parse.\r\n] 0:0 xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="id" and namespace-uri()="urn:s1"][1]]
+   validateNode note 0 0
+== s1_e13 6.0 load False 0 C00CE169 ['123456' violates totalDigits constraint of '5'.\r\nThe element '{urn:s1}price' with value '123456' failed to parse.\r\n] 5:18 fp=110 src=[  <price>123456</price>] url=s1_e13.xml xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="price" and namespace-uri()="urn:s1"][1]]
+   validate 0 C00CE169 ['123456' violates totalDigits constraint of '5'.\r\nThe element '{urn:s1}price' with value '123456' failed to parse.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="price" and namespace-uri()="urn:s1"][1]]
+   multiple 0
+   validate-all 0 C00CE169 ['123456' violates totalDigits constraint of '5'.\r\nThe element '{urn:s1}price' with value '123456' failed to parse.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="price" and namespace-uri()="urn:s1"][1]] all=1
+    #0 C00CE169 ['123456' violates totalDigits constraint of '5'.\r\nThe element '{urn:s1}price' with value '123456' failed to parse.\r\n] 0:0 xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="price" and namespace-uri()="urn:s1"][1]]
+   validateNode note 0 0
+== s1_e14 6.0 load False 0 C00CE014 [Element '{urn:s1}item' is unexpected according to content model of parent element '{urn:s1}order'.\r\nExpecting: {urn:s1}email, {urn:s1}phone.\r\n] 9:9 fp=190 src=[  <item>one</item>] url=s1_e14.xml xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="item" and namespace-uri()="urn:s1"][1]]
+   validate 0 C00CE014 [Element '{urn:s1}item' is unexpected according to content model of parent element '{urn:s1}order'.\r\nExpecting: {urn:s1}email, {urn:s1}phone.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="item" and namespace-uri()="urn:s1"][1]]
+   multiple 0
+   validate-all 0 C00CE014 [Element '{urn:s1}item' is unexpected according to content model of parent element '{urn:s1}order'.\r\nExpecting: {urn:s1}email, {urn:s1}phone.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="item" and namespace-uri()="urn:s1"][1]] all=1
+    #0 C00CE014 [Element '{urn:s1}item' is unexpected according to content model of parent element '{urn:s1}order'.\r\nExpecting: {urn:s1}email, {urn:s1}phone.\r\n] 0:0 xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="item" and namespace-uri()="urn:s1"][1]]
+   validateNode note 0 0
+== s1_e15 6.0 load False 0 C00CE169 ['B' violates minLength constraint of '2'.\r\nThe element '{urn:s1}name' with value 'B' failed to parse.\r\n] 4:12 fp=84 src=[  <name>B</name>] url=s1_e15.xml xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="name" and namespace-uri()="urn:s1"][1]]
+   validate 0 C00CE169 ['B' violates minLength constraint of '2'.\r\nThe element '{urn:s1}name' with value 'B' failed to parse.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="name" and namespace-uri()="urn:s1"][1]]
+   multiple 0
+   validate-all 0 C00CE169 ['B' violates minLength constraint of '2'.\r\nThe element '{urn:s1}name' with value 'B' failed to parse.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="name" and namespace-uri()="urn:s1"][1]] all=1
+    #0 C00CE169 ['B' violates minLength constraint of '2'.\r\nThe element '{urn:s1}name' with value 'B' failed to parse.\r\n] 0:0 xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="name" and namespace-uri()="urn:s1"][1]]
+   validateNode note 0 0
+== s1_e16 6.0 load False 0 C00CE505 [A name contained an invalid character.\r\nError parsing 'b,c' as NMTOKEN datatype.\r\nThe element '{urn:s1}tags' with value 'a b,c' failed to parse.\r\n] 8:16 fp=175 src=[  <tags>a b,c</tags>] url=s1_e16.xml xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="tags" and namespace-uri()="urn:s1"][1]]
+   validate 0 C00CE505 [A name contained an invalid character.\r\nError parsing 'b,c' as NMTOKEN datatype.\r\nThe element '{urn:s1}tags' with value 'a b,c' failed to parse.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="tags" and namespace-uri()="urn:s1"][1]]
+   multiple 0
+   validate-all 0 C00CE505 [A name contained an invalid character.\r\nError parsing 'b,c' as NMTOKEN datatype.\r\nThe element '{urn:s1}tags' with value 'a b,c' failed to parse.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="tags" and namespace-uri()="urn:s1"][1]] all=1
+    #0 C00CE505 [A name contained an invalid character.\r\nError parsing 'b,c' as NMTOKEN datatype.\r\nThe element '{urn:s1}tags' with value 'a b,c' failed to parse.\r\n] 0:0 xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="tags" and namespace-uri()="urn:s1"][1]]
+   validateNode note 0 0
+== s1_e17 6.0 load False 0 C00CE015 [The attribute 'other' on the element '{urn:s1}order' is not defined in the DTD/Schema.\r\n] 2:45 fp=67 src=[<order xmlns="urn:s1" version="1" other="x">] url=s1_e17.xml xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/@other]
+   validate 0 C00CE015 [The attribute 'other' on the element '{urn:s1}order' is not defined in the DTD/Schema.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/@other]
+   multiple 0
+   validate-all 0 C00CE015 [The attribute 'other' on the element '{urn:s1}order' is not defined in the DTD/Schema.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/@other] all=1
+    #0 C00CE015 [The attribute 'other' on the element '{urn:s1}order' is not defined in the DTD/Schema.\r\n] 0:0 xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/@other]
+   validateNode note 0 0
+== s1_e18 6.0 load False 0 C00CE014 [Element '{urn:s1}note' is unexpected according to content model of parent element '{urn:s1}order'.\r\nExpecting: {urn:s1}item.\r\n] 10:9 fp=212 src=[  <note>n</note>] url=s1_e18.xml xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="note" and namespace-uri()="urn:s1"][1]]
+   validate 0 C00CE014 [Element '{urn:s1}note' is unexpected according to content model of parent element '{urn:s1}order'.\r\nExpecting: {urn:s1}item.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="note" and namespace-uri()="urn:s1"][1]]
+   multiple 0
+   validate-all 0 C00CE014 [Element '{urn:s1}note' is unexpected according to content model of parent element '{urn:s1}order'.\r\nExpecting: {urn:s1}item.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="note" and namespace-uri()="urn:s1"][1]] all=1
+    #0 C00CE014 [Element '{urn:s1}note' is unexpected according to content model of parent element '{urn:s1}order'.\r\nExpecting: {urn:s1}item.\r\n] 0:0 xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="note" and namespace-uri()="urn:s1"][1]]
+   validateNode note 0 C00CE014 [Element '{urn:s1}note' is unexpected according to content model of parent element '{urn:s1}order'.\r\nExpecting: {urn:s1}item.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="note" and namespace-uri()="urn:s1"][1]] all=1
+    #0 C00CE014 [Element '{urn:s1}note' is unexpected according to content model of parent element '{urn:s1}order'.\r\nExpecting: {urn:s1}item.\r\n] 0:0 xp=[/*[local-name()="order" and namespace-uri()="urn:s1"]/*[local-name()="note" and namespace-uri()="urn:s1"][1]]
+add s2 0
+length=1 ns0=[] 0
+== s2_ok 6.0 load True 0 0
+   xml=[<?xml version="1.0"?>\r\n<staff xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">\r\n\t<person id="p1"><name>Ann</name></person>\r\n\t<person id="p2" xsi:type="Employee"><name>Bob</name><salary>100.5</salary></person>\r\n\t<born>1970-01-31</born>\r\n\t<at>2004-03-05T10:20:30Z</at>\r\n\t<opt xsi:nil="true"/>\r\n\t<text>Hi <b>x</b> there</text>\r\n\t<any><whatever a="1"><deep/></whatever></any>\r\n\t<boss ref="p1"/>\r\n</staff>\r\n]
+   validate 0 0
+   multiple 0
+   validate-all 0 0
+   validateNode boss 0 0
+== s2_e1 6.0 load False 0 C00CE1A2 [The keyref 'p9' does not resolve to a key for the Identity Constraint 'pk'.\r\n] 6:3 fp=240 src=[</staff>] url=s2_e1.xml xp=[/staff]
+   validate 0 C00CE1A2 [The keyref 'p9' does not resolve to a key for the Identity Constraint 'pk'.\r\n] 0:0 fp=0 src=[] url= xp=[/staff]
+   multiple 0
+   validate-all 0 C00CE1A2 [The keyref 'p9' does not resolve to a key for the Identity Constraint 'pk'.\r\n] 0:0 fp=0 src=[] url= xp=[/staff] all=1
+    #0 C00CE1A2 [The keyref 'p9' does not resolve to a key for the Identity Constraint 'pk'.\r\n] 0:0 xp=[/staff]
+   validateNode boss 0 0
+== s2_e2 6.0 load False 0 C00CE1A1 ['Ann' is a duplicate key for the unique Identity Constraint 'un'.\r\n] 4:37 fp=167 src=[  <person id="p2"><name>Ann</name></person>] url=s2_e2.xml xp=[/staff/person[2]]
+   validate 0 C00CE1A1 ['Ann' is a duplicate key for the unique Identity Constraint 'un'.\r\n] 0:0 fp=0 src=[] url= xp=[/staff/person[2]]
+   multiple 0
+   validate-all 0 C00CE1A1 ['Ann' is a duplicate key for the unique Identity Constraint 'un'.\r\n] 0:0 fp=0 src=[] url= xp=[/staff/person[2]] all=1
+    #0 C00CE1A1 ['Ann' is a duplicate key for the unique Identity Constraint 'un'.\r\n] 0:0 xp=[/staff/person[2]]
+   validateNode person 0 0
+== s2_e3 6.0 load False 0 C00CE201 [Error parsing '1970-02-30' as date datatype.\r\nThe element 'born' with value '1970-02-30' failed to parse.\r\n] 5:21 fp=238 src=[  <born>1970-02-30</born>] url=s2_e3.xml xp=[/staff/born[1]]
+   validate 0 C00CE201 [Error parsing '1970-02-30' as date datatype.\r\nThe element 'born' with value '1970-02-30' failed to parse.\r\n] 0:0 fp=0 src=[] url= xp=[/staff/born[1]]
+   multiple 0
+   validate-all 0 C00CE201 [Error parsing '1970-02-30' as date datatype.\r\nThe element 'born' with value '1970-02-30' failed to parse.\r\n] 0:0 fp=0 src=[] url= xp=[/staff/born[1]] all=1
+    #0 C00CE201 [Error parsing '1970-02-30' as date datatype.\r\nThe element 'born' with value '1970-02-30' failed to parse.\r\n] 0:0 xp=[/staff/born[1]]
+   validateNode born 0 C00CE201 [Error parsing '1970-02-30' as date datatype.\r\nThe element 'born' with value '1970-02-30' failed to parse.\r\n] 0:0 fp=0 src=[] url= xp=[/staff/born[1]] all=1
+    #0 C00CE201 [Error parsing '1970-02-30' as date datatype.\r\nThe element 'born' with value '1970-02-30' failed to parse.\r\n] 0:0 xp=[/staff/born[1]]
+== s2_e4 6.0 load False 0 C00CE035 [xsi:nil attribute on element 'req' is invalid.\r\n] 5:24 fp=241 src=[  <req xsi:nil="true"/>] url=s2_e4.xml xp=[/staff/req[1]]
+   validate 0 C00CE035 [xsi:nil attribute on element 'req' is invalid.\r\n] 0:0 fp=0 src=[] url= xp=[/staff/req[1]]
+   multiple 0
+   validate-all 0 C00CE035 [xsi:nil attribute on element 'req' is invalid.\r\n] 0:0 fp=0 src=[] url= xp=[/staff/req[1]] all=1
+    #0 C00CE035 [xsi:nil attribute on element 'req' is invalid.\r\n] 0:0 xp=[/staff/req[1]]
+   validateNode req 0 C00CE035 [xsi:nil attribute on element 'req' is invalid.\r\n] 0:0 fp=0 src=[] url= xp=[/staff/req[1]] all=1
+    #0 C00CE035 [xsi:nil attribute on element 'req' is invalid.\r\n] 0:0 xp=[/staff/req[1]]
+== s2_e5 6.0 load False 0 C00CE014 [Element 'salary' is unexpected according to content model of parent element 'person'.\r\n] 3:43 fp=128 src=[  <person id="p1"><name>Ann</name><salary>1</salary></person>] url=s2_e5.xml xp=[/staff/person[1]/salary[1]]
+   validate 0 C00CE014 [Element 'salary' is unexpected according to content model of parent element 'person'.\r\n] 0:0 fp=0 src=[] url= xp=[/staff/person[1]/salary[1]]
+   multiple 0
+   validate-all 0 C00CE014 [Element 'salary' is unexpected according to content model of parent element 'person'.\r\n] 0:0 fp=0 src=[] url= xp=[/staff/person[1]/salary[1]] all=1
+    #0 C00CE014 [Element 'salary' is unexpected according to content model of parent element 'person'.\r\n] 0:0 xp=[/staff/person[1]/salary[1]]
+   validateNode person 0 C00CE014 [Element 'salary' is unexpected according to content model of parent element 'person'.\r\n] 0:0 fp=0 src=[] url= xp=[/staff/person[1]/salary[1]] all=1
+    #0 C00CE014 [Element 'salary' is unexpected according to content model of parent element 'person'.\r\n] 0:0 xp=[/staff/person[1]/salary[1]]
+== s2_e6 6.0 load True 0 0
+   validate 0 0
+   multiple 0
+   validate-all 0 0
+   validateNode person 0 C00CE037 [Use of type 'Nope' is not allowed on element '(null)'.\r\n] 0:0 fp=0 src=[] url= xp=[/staff/person[1]] all=1
+    #0 C00CE037 [Use of type 'Nope' is not allowed on element '(null)'.\r\n] 0:0 xp=[/staff/person[1]]
+== s2_e7 6.0 load False 0 C00CE200 [The ID 'p1' is duplicated.\r\n] 4:19 fp=149 src=[  <person id="p1"><name>Bob</name></person>] url=s2_e7.xml xp=[/staff/person[2]/@id]
+   validate 0 C00CE200 [The ID 'p1' is duplicated.\r\n] 0:0 fp=0 src=[] url= xp=[/staff/person[2]/@id]
+   multiple 0
+   validate-all 0 C00CE200 [The ID 'p1' is duplicated.\r\n] 0:0 fp=0 src=[] url= xp=[/staff/person[2]/@id] all=2
+    #0 C00CE200 [The ID 'p1' is duplicated.\r\n] 0:0 xp=[/staff/person[2]/@id]
+    #1 C00CE1A0 [The key '' is missing or incomplete for the Identity Constraint 'pk'.\r\n] 0:0 xp=[/staff/person[2]]
+   validateNode person 0 C00CE200 [The ID 'p1' is duplicated.\r\n] 0:0 fp=0 src=[] url= xp=[/staff/person[2]/@id] all=1
+    #0 C00CE200 [The ID 'p1' is duplicated.\r\n] 0:0 xp=[/staff/person[2]/@id]
+== s2_e8 6.0 load False 0 C00CE201 [Error parsing '2004-03-05 10:20' as dateTime datatype.\r\nThe element 'at' with value '2004-03-05 10:20' failed to parse.\r\n] 5:25 fp=242 src=[  <at>2004-03-05 10:20</at>] url=s2_e8.xml xp=[/staff/at[1]]
+   validate 0 C00CE201 [Error parsing '2004-03-05 10:20' as dateTime datatype.\r\nThe element 'at' with value '2004-03-05 10:20' failed to parse.\r\n] 0:0 fp=0 src=[] url= xp=[/staff/at[1]]
+   multiple 0
+   validate-all 0 C00CE201 [Error parsing '2004-03-05 10:20' as dateTime datatype.\r\nThe element 'at' with value '2004-03-05 10:20' failed to parse.\r\n] 0:0 fp=0 src=[] url= xp=[/staff/at[1]] all=1
+    #0 C00CE201 [Error parsing '2004-03-05 10:20' as dateTime datatype.\r\nThe element 'at' with value '2004-03-05 10:20' failed to parse.\r\n] 0:0 xp=[/staff/at[1]]
+   validateNode at 0 C00CE201 [Error parsing '2004-03-05 10:20' as dateTime datatype.\r\nThe element 'at' with value '2004-03-05 10:20' failed to parse.\r\n] 0:0 fp=0 src=[] url= xp=[/staff/at[1]] all=1
+    #0 C00CE201 [Error parsing '2004-03-05 10:20' as dateTime datatype.\r\nThe element 'at' with value '2004-03-05 10:20' failed to parse.\r\n] 0:0 xp=[/staff/at[1]]
+add doc 0 length=2
+add bad -2147467259 80004005 sbad.xsd#/schema/element[1][@name = 'x']\r\nUndeclared XSD type : '{http://www.w3.org/2001/XMLSchema}nosuchtype'.\r\n length=2
+add notwf -1072896764 C00CE504 While loading schema 'Z:\\VB-TESTS\\DEV-33\\r_xmlval\\cases\\snotwf.xsd' following error has occured:\r\nA name was started with an invalid character.\r\n length=2
+add missing -2146697210 800C0006 The system cannot locate the object specified.\r\n length=2
+add wrong ns -2147467259 80004005 s1.xsd#/schema/targetNamespace[1]\r\nThe namespace 'urn:wrongns' provided differs from the schema's targetNamespace 'urn:s1' .\r\n length=2
+addCollection 0 length=3
+remove -2147467263 80004001 Not implemented\r\n length=3
+remove none -2147467263 80004001 Not implemented\r\n length=3
+add Nothing -2147024809 80070057 The parameter is incorrect.\r\n length=3
+schemas = doc -2147467259 80004005 Only XMLSchemaCache schema collections can be used.\r\n
+schemas = Nothing 0
+s3 True 0
+inline 0
+s3 resolve False C00CE014 [Element 'bad' is unexpected according to content model of parent element 'staff'.\r\nExpecting: person, born, at, opt, req, text, any, boss.\r\n] 4:9 fp=178 src=[  <bad/>] url=s3.xml xp=[/staff/bad[1]]
+xdr_ok True 0
+xdr_e1 True 0
+add xdr -2147467259 80004005 xdr1.xml#/Schema\r\nIncorrect definition for the root element in schema.\r\n length=0
+xdr get Nothing -2147467263 80004001 Not implemented\r\n
+xdr remove -2147467263 80004001 Not implemented\r\n length=0
+== xdr_v1 6.0 load True 0
+   xml=[<?xml version="1.0"?>\r\n<rec xmlns="x-schema:xdr2.xml" code="A"><i>1</i><d>2004-03-05</d><b>1</b><f>1.5</f><s>a</s><s>b</s><e/><m>t<e/>u</m><ch><s>x</s></ch><mn><s>1</s><i>2</i><s>3</s></mn></rec>\r\n] n= tv=String dt=
+   validate 0 C00CE224 [The node is neither valid nor invalid because no DTD/Schema declaration was found.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="rec" and namespace-uri()="x-schema:xdr2.xml"]]
+== xdr_v2 6.0 load True 0
+   validate 0 C00CE224 [The node is neither valid nor invalid because no DTD/Schema declaration was found.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="rec" and namespace-uri()="x-schema:xdr2.xml"]]
+== xdr_v3 6.0 load True 0
+   validate 0 C00CE224 [The node is neither valid nor invalid because no DTD/Schema declaration was found.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="rec" and namespace-uri()="x-schema:xdr2.xml"]]
+== xdr_v4 6.0 load True 0
+   validate 0 C00CE224 [The node is neither valid nor invalid because no DTD/Schema declaration was found.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="rec" and namespace-uri()="x-schema:xdr2.xml"]]
+== xdr_v5 6.0 load True 0
+   validate 0 C00CE224 [The node is neither valid nor invalid because no DTD/Schema declaration was found.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="rec" and namespace-uri()="x-schema:xdr2.xml"]]
+== xdr_v6 6.0 load True 0
+   validate 0 C00CE224 [The node is neither valid nor invalid because no DTD/Schema declaration was found.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="rec" and namespace-uri()="x-schema:xdr2.xml"]]
+== xdr_v7 6.0 load True 0
+   validate 0 C00CE224 [The node is neither valid nor invalid because no DTD/Schema declaration was found.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="rec" and namespace-uri()="x-schema:xdr2.xml"]]
+== xdr_v8 6.0 load True 0
+   validate 0 C00CE224 [The node is neither valid nor invalid because no DTD/Schema declaration was found.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="rec" and namespace-uri()="x-schema:xdr2.xml"]]
+== xdr_v9 6.0 load True 0
+   validate 0 C00CE224 [The node is neither valid nor invalid because no DTD/Schema declaration was found.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="rec" and namespace-uri()="x-schema:xdr2.xml"]]
+== xdr_v10 6.0 load True 0
+   validate 0 C00CE224 [The node is neither valid nor invalid because no DTD/Schema declaration was found.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="rec" and namespace-uri()="x-schema:xdr2.xml"]]
+== xdr_v11 6.0 load True 0
+   validate 0 C00CE224 [The node is neither valid nor invalid because no DTD/Schema declaration was found.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="rec" and namespace-uri()="x-schema:xdr2.xml"]]
+== xdr_v12 6.0 load True 0
+   validate 0 C00CE224 [The node is neither valid nor invalid because no DTD/Schema declaration was found.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="rec" and namespace-uri()="x-schema:xdr2.xml"]]
+== xdr_v13 6.0 load True 0
+   validate 0 C00CE224 [The node is neither valid nor invalid because no DTD/Schema declaration was found.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="rec" and namespace-uri()="x-schema:xdr2.xml"]]
+== xdr_v14 6.0 load True 0
+   validate 0 C00CE224 [The node is neither valid nor invalid because no DTD/Schema declaration was found.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="open" and namespace-uri()="x-schema:xdr2.xml"]]
+== xdr_v15 6.0 load True 0
+   validate 0 C00CE224 [The node is neither valid nor invalid because no DTD/Schema declaration was found.\r\n] 0:0 fp=0 src=[] url= xp=[/*[local-name()="rec" and namespace-uri()="x-schema:xdr2.xml"]]
+add xdr2 -2147467259 80004005 xdr2.xml#/Schema[@name = 's']\r\nIncorrect definition for the root element in schema.\r\n length=0
+xdr cache load True 0
+loadXML dtd False C00CE584 [DTD is prohibited.\r\n] 1:32 fp=31 src=[<?xml version="1.0"?><!DOCTYPE r [<!ELEMENT r (a)><!ELEMENT a EMPTY>]>] url= xp=[]

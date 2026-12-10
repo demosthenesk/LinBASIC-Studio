@@ -1,0 +1,5 @@
+<?xml version="1.0"?>
+<Schema xmlns="urn:schemas-microsoft-com:xml-data" xmlns:dt="urn:schemas-microsoft-com:datatypes">
+  <ElementType name="n" dt:type="int"/>
+  <ElementType name="r" content="eltOnly"><element type="n" maxOccurs="*"/></ElementType>
+</Schema>

@@ -1338,7 +1338,8 @@ def _runtime_progid(c, progid):
         p = head
     if p in ('scripting.filesystemobject', 'scripting.dictionary'):
         return True
-    if os.environ.get('LBVC_MSXML') != 'com' and (p.startswith(('msxml2.domdocument', 'msxml2.freethreadeddomdocument')) or             p in ('msxml.domdocument', 'microsoft.xmldom', 'msxml.freethreadeddomdocument', 'microsoft.freethreadedxmldom')):
+    if os.environ.get('LBVC_MSXML') != 'com' and (p.startswith(('msxml2.domdocument', 'msxml2.freethreadeddomdocument', 'msxml2.xsltemplate',
+                                                                 'msxml2.xmlschemacache')) or             p in ('msxml.domdocument', 'microsoft.xmldom', 'msxml.freethreadeddomdocument', 'microsoft.freethreadedxmldom')):
         return True                             # (runtime/xml.c on Linux; the system's MSXML by COM on Windows)
     if os.environ.get('LBVC_MSXML') != 'com' and (p.startswith(('msxml2.xmlhttp', 'msxml2.serverxmlhttp')) or
                                                   p in ('microsoft.xmlhttp', 'msxml.xmlhttprequest')) or \

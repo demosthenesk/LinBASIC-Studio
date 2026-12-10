@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<staff xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <person id="p1"><name>Ann</name></person>
+  <person id="p2" xsi:type="Employee"><name>Bob</name><salary>100.5</salary></person>
+  <boss ref="p9"/>
+</staff>

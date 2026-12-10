@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:s1" xmlns="urn:s1" elementFormDefault="qualified">
+  <xs:simpleType name="Code"><xs:restriction base="xs:string"><xs:pattern value="[A-Z]{3}\d"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="Color"><xs:restriction base="xs:string"><xs:enumeration value="red"/><xs:enumeration value="green"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="Short"><xs:restriction base="xs:string"><xs:maxLength value="5"/><xs:minLength value="2"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="Money"><xs:restriction base="xs:decimal"><xs:totalDigits value="5"/><xs:fractionDigits value="2"/><xs:minInclusive value="0"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="Tags"><xs:list itemType="xs:NMTOKEN"/></xs:simpleType>
+  <xs:element name="order">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="id" type="xs:int"/>
+        <xs:element name="name" type="Short"/>
+        <xs:element name="price" type="Money"/>
+        <xs:element name="color" type="Color"/>
+        <xs:element name="code" type="Code"/>
+        <xs:element name="tags" type="Tags" minOccurs="0"/>
+        <xs:choice><xs:element name="email" type="xs:string"/><xs:element name="phone" type="xs:string"/></xs:choice>
+        <xs:element name="item" type="xs:string" maxOccurs="3"/>
+        <xs:element name="note" type="xs:string" minOccurs="0"/>
+      </xs:sequence>
+      <xs:attribute name="version" type="xs:int" use="required"/>
+      <xs:attribute name="flag" type="xs:boolean" default="false"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

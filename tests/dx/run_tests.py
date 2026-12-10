@@ -37,6 +37,14 @@ KNOWN = {
     'r_tex': [(r'^(grad amb=1\.00 c=)\S+', r'\1<the texel at the edge>')],
     # (Format in the VM's Greek locale: a decimal comma)
     'r_im3': [(r'(\d),(\d{4})', r'\1.\2')],
+    # (msxsl:format-date without a locale: the names of the user's locale, Greek in the VM)
+    # (the path of the program in the text of msxml6.dll: VB-TESTS in the VM)
+    'r_xmlval': [(r"While loading schema '[^']*' following", r"While loading schema '<the path>' following")],
+    'r_xslt': [(r'len=\d+ \[3\|6\|123\|2004 \S+ 05\|-1\]', 'len=<n> [3|6|123|2004 <MMM of the locale> 05|-1]'),
+               (r'len=\d+ (\[abc\|.*\|05/03/2004 )[^|]+(\|3/5/2004)', r'len=<n> \1<dddd of the locale>\2'),
+               # (msxsl:script in VBScript: the VBScript of Wine on Linux - UCase of Greek - and CDbl("10.50") of the
+               # VM's Greek locale)
+               (r'len=\d+ \[(ALPHA & OMEGA!13;)\\u0392\S*?!4(;GAMMA!5;DELTA!5;)[0-9.]+\]', r'len=<n> [\1<B upper case>!4\2<CDbl of the locale>]')],
     # (the caps of the VM's card with 3D acceleration, VBoxSVGA: textures of 16384, point sizes in the FVF, vs.3.0;
     # ours: the software device, vs.1.1; and the tan of D3DX8, a last digit)
     'r_d8obj': [(r'^(caps hal 0 type=1) maxtex=\d+ (lights=8) fvf=\w+ vs=\w+$', r'\1 maxtex=<the card> \2 fvf=<the card> vs=<the card>'),
@@ -172,6 +180,8 @@ def run(n):
         fp = os.path.join(src, f)
         if os.path.isfile(fp) and os.path.splitext(f)[1].lower() not in ('.frm', '.frx', '.bas', '.cls', '.vbp', '.txt'):
             shutil.copy(fp, work)
+        elif os.path.isdir(fp) and f != 'expected':  # (the data of a test: cases/ of r_xslt, r_xmlval)
+            shutil.copytree(fp, os.path.join(work, f))
     sp = spec(src)
     csrc, _ = compile_project([vbp])
     target = os.environ.get('LBVC_TARGET', 'linux')

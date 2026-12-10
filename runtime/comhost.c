@@ -663,6 +663,13 @@ static void serve(unsigned type, rbuf *r)
             TRACE("call %s.%s: %s\n", iid, name, sl ? "its procedure" : "late");
         }
         if (!o) vb_raise(91);
+        else if (!r->bad && !strcmp(name, "__lbeach_count")) {   /* (For Each of COM: lbcomhost.c penum) */
+            vbobj io = vb_oid(o);
+            res = vb_v_l(io && io->cls->each_count ? io->cls->each_count(io) : 0);
+        } else if (!r->bad && !strcmp(name, "__lbeach_item") && argc == 1) {
+            vbobj io = vb_oid(o);
+            res = io && io->cls->each_item ? io->cls->each_item(io, vb_v2l(argv[0])) : vb_v_empty();
+        }
         else if (!r->bad && sl) { vb_oaddref(o); res = sl->fn(o, argc, argv); vb_orelease(o); }
         else if (!r->bad) res = vb_late_o(o, name, kind, argc, argv);
         if (!vb_errpend) {

@@ -322,6 +322,8 @@ extern VB_IMPORT const vb_class vb_cls_fso, vb_cls_drive, vb_cls_drives, vb_cls_
 /* MSXML (xml.c): DOMDocument and its nodes */
 extern VB_IMPORT const vb_class vb_cls_xml_document, vb_cls_xml_document26, vb_cls_xml_document30, vb_cls_xml_document40,
     vb_cls_xml_document60, vb_cls_xml_ftdocument, vb_cls_xml_xmlhttp, vb_cls_xml_serverxmlhttp,   /* (xml.c, xmlhttp.c) */
+    vb_cls_xml_ftdocument60, vb_cls_xml_template, vb_cls_xml_template60, vb_cls_xml_schemacache,
+    vb_cls_xml_schemacache60,                                                       /* (xmlxslt.inc, xmlval.inc) */
     vb_cls_xml_saxreader, vb_cls_xml_mxwriter, vb_cls_xml_saxattributes;             /* (xmlsax.c) */
 vb_bool vb_xml_typeof(vbobj o, const char *iface);   /* TypeOf o Is IXMLDOMElement ... (lower case) */
 /* DAO (runtime/db, libvbdb.a: linked when the project references DAO) */

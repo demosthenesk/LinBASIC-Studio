@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<Schema name="s" xmlns="urn:schemas-microsoft-com:xml-data" xmlns:dt="urn:schemas-microsoft-com:datatypes">
+  <AttributeType name="code" dt:type="enumeration" dt:values="A B C" required="yes"/>
+  <AttributeType name="n" dt:type="int" default="5"/>
+  <ElementType name="i" dt:type="int"/>
+  <ElementType name="d" dt:type="date"/>
+  <ElementType name="b" dt:type="boolean"/>
+  <ElementType name="f" dt:type="float"/>
+  <ElementType name="s" content="textOnly"/>
+  <ElementType name="e" content="empty"/>
+  <ElementType name="m" content="mixed"><element type="e"/></ElementType>
+  <ElementType name="ch" content="eltOnly" order="one"><element type="i"/><element type="s"/></ElementType>
+  <ElementType name="mn" content="eltOnly" order="many"><element type="i"/><element type="s"/></ElementType>
+  <ElementType name="rec" content="eltOnly" order="seq" model="closed">
+    <attribute type="code"/><attribute type="n"/>
+    <element type="i"/><element type="d" minOccurs="0"/><element type="b" minOccurs="0"/><element type="f" minOccurs="0"/>
+    <element type="s" maxOccurs="*"/><element type="e" minOccurs="0"/><element type="m" minOccurs="0"/>
+    <element type="ch" minOccurs="0"/><element type="mn" minOccurs="0"/>
+  </ElementType>
+  <ElementType name="open" content="eltOnly" model="open"><element type="i"/></ElementType>
+</Schema>

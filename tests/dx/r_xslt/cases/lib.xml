@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lib name="main">
+  <book id="b1" lang="en" year="1999"><title>Alpha &amp; Omega</title><author>Smith</author><price>10.50</price></book>
+  <book id="b2" lang="el" year="2004"><title>Βήτα</title><author>Jones</author><price>7</price></book>
+  <book id="b3" lang="en-GB" year="1987"><title>Gamma</title><author>Smith</author><price>23.25</price></book>
+  <magazine id="m1"><title>Delta</title><price>3</price></magazine>
+</lib>

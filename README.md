@@ -7,7 +7,10 @@
 > [Forms and controls](#forms-and-controls)), the **UserConnection designer** of RDO (see [The IDE](#the-ide)), and
 > the **Visual Database Tools** of VB6 Enterprise in the Data View: Database Diagrams, the Table Designer, stored
 > procedures and triggers, and Save Change Script, for SQL Server, Jet, SQLite, MySQL / MariaDB and PostgreSQL (see
-> [The Visual Database Tools](#the-visual-database-tools)).
+> [The Visual Database Tools](#the-visual-database-tools)), and MSXML's **XSLT and validation** on Linux without
+> Wine: `transformNode`, `transformNodeToObject`, `XSLTemplate`, `msxsl:script`, and DTD, XSD (`XMLSchemaCache`)
+> and XDR validation with `validate`, `validateNode`, `errorXPath` and `allErrors` (see
+> [XML: MSXML's DOM](#xml-msxmls-dom)).
 > **1.6.0** opens the files of Jet's **installable ISAMs**: text files, dBASE and FoxPro tables, Excel workbooks
 > and Paradox tables are read and written as Jet does it, through DAO, ADO, linked tables and Jet SQL, and in the
 > Visual Data Manager (see [Text, dBASE, FoxPro, Excel and Paradox files](#text-dbase-foxpro-excel-and-paradox-files)).
@@ -2646,7 +2649,8 @@ Studio's version and not COM:
 * the binding and formatting libraries: `BindingCollection`, `StdDataFormat`
 * on Linux, MSXML (the libraries `MSXML2` and `MSXML`): `DOMDocument` (also `DOMDocument26`, `30`, `40`,
   `60`, `FreeThreadedDOMDocument`, `Microsoft.XMLDOM`) and its nodes, node lists, attribute maps and
-  `parseError`, `XMLHTTP`, `ServerXMLHTTP`, `SAXXMLReader`, `MXXMLWriter`, `SAXAttributes`, with no Wine (see
+  `parseError`, `XSLTemplate`, `XMLSchemaCache`, `XMLHTTP`, `ServerXMLHTTP`, `SAXXMLReader`, `MXXMLWriter`,
+  `SAXAttributes`, with no Wine (see
   [XML: MSXML's DOM](#xml-msxmls-dom))
 * the classes of the program and of its ActiveX DLL and EXE projects (see [The language](#the-language))
 
@@ -2659,8 +2663,9 @@ cat.Create "Provider=Microsoft.Jet.OLEDB.4.0;Data Source=" & App.Path & "\new.md
 ### XML: MSXML's DOM
 
 On Linux a program has MSXML's DOM of its own, written again for LinBASIC Studio, so it needs no Wine. A
-reference to *Microsoft XML, v3.0* (or v2.0), `New MSXML2.DOMDocument` and `CreateObject("MSXML2.DOMDocument")`
-use it. On Windows the program uses the MSXML of Windows, through COM.
+reference to *Microsoft XML, v3.0* (or v2.0, v4.0, v6.0), `New MSXML2.DOMDocument` and
+`CreateObject("MSXML2.DOMDocument")` (`.3.0`, `.6.0` …) use it; a `.6.0` object behaves as msxml6 does (its
+defaults, texts and errors), the others as msxml3. On Windows the program uses the MSXML of Windows, through COM.
 
 ```vb
 Dim d As New MSXML2.DOMDocument, n As MSXML2.IXMLDOMNode
@@ -2716,9 +2721,44 @@ d.save App.Path & "\books.xml"
       Debug.Print books.Count & " books"
   End Sub
   ```
-* **Not in it:** DTD and schema validation and XSLT (`transformNode`) of a DOMDocument. Other classes of the
-  library (`XSLTemplate`, `MXHTMLWriter`, `MXNamespaceManager` …) are made through COM (Wine), as other
-  libraries. A program that needs the MSXML of Wine instead is compiled with `LBVC_MSXML=com` and run with
+* **XSLT:** `transformNode` and `transformNodeToObject` (into a DOMDocument or a Stream-like object),
+  `XSLTemplate` / `IXSLProcessor` (`input`, `output`, `addParameter`, `addObject`, `transform`), XSLT 1.0 with
+  `xsl:output` as msxml writes it (xml, html, text; its line breaks, indenting and META), `xsl:sort` with msxml's
+  collation, `xsl:number`, `format-number`, `key`, `document` (`AllowDocumentFunction`), the `msxsl:` functions of
+  6.0, `msxsl:script` in VBScript and JScript (`AllowXsltScript`, through the Script Control) and the WD-xsl of
+  3.0 (`http://www.w3.org/TR/WD-xsl`). The engine is LinBASIC Studio's own (no libxslt), so numbers, sorting and
+  the texts of the errors are msxml's.
+
+  ```vb
+  Dim x As New MSXML2.DOMDocument60, s As New MSXML2.DOMDocument60
+  x.async = False: s.async = False
+  x.loadXML "<books><book>VB6</book><book>Linux</book></books>"
+  s.loadXML "<xsl:stylesheet version='1.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform'>" & _
+            "<xsl:output method='text'/><xsl:template match='/'>" & _
+            "<xsl:for-each select='//book'><xsl:sort/><xsl:value-of select='.'/>;</xsl:for-each>" & _
+            "</xsl:template></xsl:stylesheet>"
+  Debug.Print x.transformNode(s)              ' Linux;VB6;
+  ```
+* **Validation:** the DTD (the internal and the external subset; `ELEMENT`, `ATTLIST` with ID / IDREF /
+  NMTOKEN / enumerations / defaults / `#FIXED`, `ENTITY`: entity reference nodes and default attributes in the
+  DOM, `nodeFromID`), XSD with 4.0 / 6.0 (`XMLSchemaCache`: `add`, `get`, `remove`, `namespaceURI`, `length`,
+  `addCollection`; the `schemas` property, `xsi:schemaLocation` with `resolveExternals`; simple types with their
+  facets, lists and unions, complex types, extension, `xsi:type`, `xsi:nil`, `any`, `key` / `keyref` / `unique`)
+  and XDR with 3.0 (`x-schema:` and the cache; the `dt:type` of an element becomes its `dataType`).
+  `validateOnParse`, `resolveExternals`, `ProhibitDTD`, `validate`, `validateNode`, `MultipleErrorMessages`, and
+  `parseError` with the line, position, `srcText`, `errorXPath` and `allErrors` of msxml3 and msxml6:
+
+  ```vb
+  Dim c As New MSXML2.XMLSchemaCache60, d As New MSXML2.DOMDocument60
+  c.Add "urn:books", App.Path & "\books.xsd"
+  Set d.schemas = c
+  d.async = False
+  If Not d.Load(App.Path & "\books.xml") Then
+      Debug.Print d.parseError.reason, d.parseError.Line, d.parseError.errorXPath
+  End If
+  ```
+* **Not in it:** other classes of the library (`MXHTMLWriter`, `MXNamespaceManager` …) are made through COM
+  (Wine), as other libraries. A program that needs the MSXML of Wine instead is compiled with `LBVC_MSXML=com` and run with
   `LINBASIC_MSXML=com`.
 * As in VB6, MSXML's objects take no named arguments: `d.createNode(Type:=1, ...)` is error 448.
 

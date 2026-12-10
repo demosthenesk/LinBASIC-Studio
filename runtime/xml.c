@@ -20,9 +20,9 @@
 #endif
 
 extern const vb_class vb_cls_xml_document, vb_cls_xml_document26, vb_cls_xml_document30, vb_cls_xml_document40,
-    vb_cls_xml_document60, vb_cls_xml_ftdocument, vb_cls_xml_element, vb_cls_xml_attribute, vb_cls_xml_text,
+    vb_cls_xml_document60, vb_cls_xml_ftdocument, vb_cls_xml_ftdocument60, vb_cls_xml_element, vb_cls_xml_attribute, vb_cls_xml_text,
     vb_cls_xml_cdata, vb_cls_xml_comment, vb_cls_xml_pi, vb_cls_xml_fragment, vb_cls_xml_entityref,
-    vb_cls_xml_nodelist, vb_cls_xml_selection, vb_cls_xml_nodemap, vb_cls_xml_parseerror;
+    vb_cls_xml_nodelist, vb_cls_xml_selection, vb_cls_xml_nodemap, vb_cls_xml_parseerror, vb_cls_xml_doctype;
 
 enum { XN_ELEMENT = 1, XN_ATTRIBUTE, XN_TEXT, XN_CDATA, XN_ENTITYREF, XN_ENTITY, XN_PI, XN_COMMENT, XN_DOCUMENT,
        XN_DOCTYPE, XN_FRAGMENT, XN_NOTATION };
@@ -72,8 +72,12 @@ static int name_char(unsigned c) { return name_start(c) || (c >= '0' && c <= '9'
 typedef struct xn xn;
 typedef struct xdoc {
     int async, vop, pws, resolve, xpath, ver;    /* ver: 20 26 30 40 60 */
+    int ft, allowdoc, allowscript, prohibitdtd, multerr, inlineschema;   /* free threaded; the properties of 4.0 / 6.0 */
     char *selns, *url;
     vb_i32 ecode, eline, epos, efpos; char *ereason, *esrc, *eurl;
+    char *dtraw, *expath;                        /* the DOCTYPE as written; errorXPath of the parse error (4.0 / 6.0) */
+    struct gram *dtd;                            /* the DTD (xmlval.inc) */
+    vbobj schemas, eall;                         /* the XMLSchemaCache of schemas; allErrors of the parse error */
 } xdoc;
 struct xn {
     vbobjh h;
@@ -84,8 +88,16 @@ struct xn {
     xn **attrs; int na, ca;
     xn *doc;                                     /* the owner document (weak; 0 when it is gone) */
     unsigned wsbefore : 1, wsend : 1;            /* white space was dropped before it / before the end tag */
+    unsigned noesc : 1, isid : 1, dflt : 1;      /* text without escaping (XSLT); an attribute of type ID; a default of a DTD */
+    unsigned full : 1;                           /* an element written <x></x>: so written again */
+    unsigned vbad : 1;                           /* (validation: it failed) */
+    int p0, p1;                                  /* (the parse: the end of its start tag / the name of its end tag, a text's start) */
+    char *sdt;                                   /* the datatype a schema (XDR) gives it */
+    xn *owner;                                   /* an attribute: its element (weak) */
     xdoc *d;                                     /* a document: its settings */
 };
+typedef struct gram gram;
+static void gram_release(gram *g);                /* (xmlval.inc) */
 static const vb_class *xn_class(int type)
 {
     switch (type) {
@@ -97,6 +109,7 @@ static const vb_class *xn_class(int type)
     case XN_PI: return &vb_cls_xml_pi;
     case XN_FRAGMENT: return &vb_cls_xml_fragment;
     case XN_ENTITYREF: return &vb_cls_xml_entityref;
+    case XN_DOCTYPE: return &vb_cls_xml_doctype;
     default: return &vb_cls_xml_document;
     }
 }
@@ -113,7 +126,8 @@ static int is_node_class(const vb_class *c)
     return c == &vb_cls_xml_element || c == &vb_cls_xml_attribute || c == &vb_cls_xml_text || c == &vb_cls_xml_cdata ||
            c == &vb_cls_xml_comment || c == &vb_cls_xml_pi || c == &vb_cls_xml_fragment || c == &vb_cls_xml_entityref ||
            c == &vb_cls_xml_document || c == &vb_cls_xml_document26 || c == &vb_cls_xml_document30 ||
-           c == &vb_cls_xml_document40 || c == &vb_cls_xml_document60 || c == &vb_cls_xml_ftdocument;
+           c == &vb_cls_xml_document40 || c == &vb_cls_xml_document60 || c == &vb_cls_xml_ftdocument || c == &vb_cls_xml_ftdocument60 ||
+           c == &vb_cls_xml_doctype;
 }
 static xn *vnode(vbvar v)                       /* a node in a Variant, or 0 */
 {
@@ -145,12 +159,14 @@ static void attr_add(xn *e, xn *a)
     e->attrs[e->na++] = a;
     vb_oaddref((vbobj)a);
     a->parent = 0;                               /* (an attribute has no parentNode) */
+    a->owner = e;
 }
 static void attr_remove(xn *e, int i)
 {
     xn *a = e->attrs[i];
     memmove(e->attrs + i, e->attrs + i + 1, sizeof(xn *) * (size_t)(e->na - i - 1));
     e->na--;
+    a->owner = 0;
     vb_orelease((vbobj)a);
 }
 static int attr_find(xn *e, const char *name) { for (int i = 0; i < e->na; i++) if (!strcmp(e->attrs[i]->name, name)) return i; return -1; }
@@ -165,11 +181,14 @@ static void xn_clear(vbobj o)
     xn *n = (xn *)o;
     if (n->type == XN_DOCUMENT) for (int i = 0; i < n->nk; i++) xn_detach_tree(n->kids[i]);
     for (int i = 0; i < n->nk; i++) { n->kids[i]->parent = 0; vb_orelease((vbobj)n->kids[i]); }
-    for (int i = 0; i < n->na; i++) vb_orelease((vbobj)n->attrs[i]);
+    for (int i = 0; i < n->na; i++) { n->attrs[i]->owner = 0; vb_orelease((vbobj)n->attrs[i]); }
     free(n->kids); free(n->attrs); n->kids = 0; n->attrs = 0; n->nk = n->na = 0;
-    free(n->name); free(n->uri); free(n->value); n->name = n->uri = n->value = 0;
+    free(n->name); free(n->uri); free(n->value); free(n->sdt); n->name = n->uri = n->value = n->sdt = 0;
     if (n->d) {
         free(n->d->selns); free(n->d->url); free(n->d->ereason); free(n->d->esrc); free(n->d->eurl);
+        free(n->d->dtraw); free(n->d->expath); gram_release(n->d->dtd);
+        if (n->d->schemas) vb_orelease(n->d->schemas);
+        if (n->d->eall) vb_orelease(n->d->eall);
         free(n->d); n->d = 0;
     }
 }
@@ -218,7 +237,14 @@ typedef struct {
     xn *doc; int pws;
     vb_i32 code; char *reason; int eline, epos, efpos; char *esrc;
     char **nsp; char **nsu; int nns, cns;        /* the namespaces in scope: prefix, URI */
+    char *expath; int xschema, tstart, edepth;   /* errorXPath of its error; an x-schema: namespace; a text's start; entities in entities */
 } xparse;
+static int parse_doctype(xparse *P);              /* (xmlval.inc) */
+static int content_entity(xparse *P, xn *parent, sb *t, int *pws);
+static int attr_entity(xparse *P, const char *nm, sb *b);
+static char *ent_xpath(xn *parent);
+static void dtd_defaults(xn *d);
+static int val_load(xn *d, xparse *P);
 static int cpos(xparse *P, int byte)            /* the column (1 ...) of a byte of the line, in characters */
 {
     int k = 0;
@@ -287,10 +313,12 @@ static int read_ref(xparse *P, sb *b)
     const char *t = !strcmp(nm, "lt") ? "<" : !strcmp(nm, "gt") ? ">" : !strcmp(nm, "amp") ? "&" : !strcmp(nm, "quot") ? "\"" :
                     !strcmp(nm, "apos") ? "'" : 0;
     if (!t) {
+        int r = attr_entity(P, nm, b);
+        if (r >= 0) { free(nm); return r; }
         char m[300];
         snprintf(m, sizeof m, "Reference to undefined entity '%s'.", nm);
         free(nm);
-        return perr(P, (vb_i32)0xC00CE002u, m, P->i - 1);
+        return perr(P, (vb_i32)0xC00CE002u, m, b0 + 1);
     }
     free(nm);
     sb_add(b, t);
@@ -321,8 +349,10 @@ static int parse_attrs(xparse *P, xn *e, int *empty)
         if (P->i == had && e->na) return perr(P, (vb_i32)0xC00CE513u, "Missing whitespace.", P->i);
         int ab = P->i;
         char *nm = read_name(P);
-        if (!nm) return perr(P, (vb_i32)0xC00CE504u, "A name contained an invalid character.", P->i);
+        if (!nm) return perr(P, (vb_i32)0xC00CE504u, "A name was started with an invalid character.", P->i);
+        int afterws = P->i;
         skip_ws(P);
+        if (peek(P) != '=' && P->i == afterws && (peek(P) == '>' || peek(P) == '/')) { free(nm); return perr(P, (vb_i32)0xC00CE505u, "A name contained an invalid character.", P->i); }
         if (peek(P) != '=') { free(nm); return perr(P, (vb_i32)0xC00CE513u, "Missing equals sign between attribute and attribute value.", P->i); }
         P->i++;
         skip_ws(P);
@@ -332,7 +362,7 @@ static int parse_attrs(xparse *P, xn *e, int *empty)
         sb v = { 0 };
         while (!at_eof(P) && peek(P) != q) {
             int c = peek(P);
-            if (c == '<') { free(nm); sb_free(&v); return perr(P, (vb_i32)0xC00CE504u, "A name contained an invalid character.", P->i); }
+            if (c == '<') { free(nm); sb_free(&v); return perr(P, (vb_i32)0xC00CE512u, "The character '<' cannot be used in an attribute value.", P->i); }
             if (c == '&') { P->i++; if (!read_ref(P, &v)) { free(nm); sb_free(&v); return 0; } continue; }
             if (c == '\r') { sb_addc(&v, ' '); P->i++; if (peek(P) == '\n') P->i++; continue; }
             if (c == '\n' || c == '\t') { sb_addc(&v, ' '); P->i++; continue; }
@@ -351,9 +381,11 @@ static int parse_content(xparse *P, xn *parent, int depth);
 static int text_node(xparse *P, xn *parent, sb *t, int *pending_ws)
 {
     if (!t->n) return 1;
-    if (!P->pws && all_ws(t->p)) { *pending_ws = 1; t->n = 0; t->p[0] = 0; return 1; }
+    int xsltext = parent->type == XN_ELEMENT && parent->uri && !strcmp(parent->uri, "http://www.w3.org/1999/XSL/Transform") &&
+                  !strcmp(local_of(parent->name), "text");   /* (xsl:text keeps its white space) */
+    if (!P->pws && !xsltext && all_ws(t->p)) { *pending_ws = 1; t->n = 0; t->p[0] = 0; return 1; }
     xn *x = xn_new(P->doc, XN_TEXT, 0, t->p);
-    x->wsbefore = 0;
+    x->wsbefore = 0; x->p0 = P->tstart;
     kid_insert(parent, x, -1);
     vb_orelease((vbobj)x);
     t->n = 0; t->p[0] = 0;
@@ -371,7 +403,7 @@ static int parse_pi(xparse *P, xn *parent, int *pending_ws, int top)
     int b0 = P->i;
     P->i += 2;
     char *nm = read_name(P);
-    if (!nm) return perr(P, (vb_i32)0xC00CE504u, "A name contained an invalid character.", P->i);
+    if (!nm) return perr(P, (vb_i32)0xC00CE504u, "A name was started with an invalid character.", P->i);
     if (!strcasecmp(nm, "xml")) {
         if (!top || b0 != 0 || parent->nk) { free(nm); return perr(P, (vb_i32)0xC00CE509u, "Invalid xml declaration.", P->i); }
         xn *pi = xn_new(P->doc, XN_PI, "xml", 0);
@@ -412,11 +444,13 @@ static int parse_comment(xparse *P, xn *parent, int *pending_ws)
 static int parse_element(xparse *P, xn *parent, int depth, int *pending_ws)
 {
     P->i++;
+    if (P->i < P->n && is_ws((unsigned char)P->s[P->i])) return perr(P, (vb_i32)0xC00CE50Bu, "Whitespace is not allowed at this location.", P->i);
     char *nm = read_name(P);
-    if (!nm) return perr(P, (vb_i32)0xC00CE504u, "A name contained an invalid character.", P->i);
+    if (!nm) return perr(P, (vb_i32)0xC00CE504u, "A name was started with an invalid character.", P->i);
     xn *e = xn_new(P->doc, XN_ELEMENT, nm, 0);
     int empty = 0, nsmark = P->nns;
     if (!parse_attrs(P, e, &empty)) { vb_orelease((vbobj)e); free(nm); return 0; }
+    e->p0 = e->p1 = P->i;
     for (int k = 0; k < e->na; k++) {           /* its namespace declarations */
         xn *a = e->attrs[k];
         if (!strcmp(a->name, "xmlns")) ns_push(P, "", a->value);
@@ -430,6 +464,7 @@ static int parse_element(xparse *P, xn *parent, int depth, int *pending_ws)
         return perr(P, (vb_i32)0xC00CE01Du, m, P->i);
     }
     if (u && *u) e->uri = sdup(u);
+    if (u && !strncmp(u, "x-schema:", 9)) P->xschema = 1;
     free(pf);
     for (int k = 0; k < e->na; k++) {
         xn *a = e->attrs[k];
@@ -448,6 +483,7 @@ static int parse_element(xparse *P, xn *parent, int depth, int *pending_ws)
     }
     add_kid(P, parent, e, pending_ws);
     if (!empty) {
+        e->full = 1;
         int savepws = P->pws;
         int k = attr_find(e, "xml:space");
         if (k >= 0) P->pws = !strcmp(e->attrs[k]->value, "preserve") ? 1 : !strcmp(e->attrs[k]->value, "default") ? P->pws : P->pws;
@@ -455,6 +491,7 @@ static int parse_element(xparse *P, xn *parent, int depth, int *pending_ws)
         P->pws = savepws;
         /* </name> */
         P->i += 2;
+        e->p1 = P->i;
         int nb = P->i;
         char *en = read_name(P);
         if (!en || strcmp(en, nm)) {
@@ -498,13 +535,15 @@ static int parse_content(xparse *P, xn *parent, int depth)
             if (starts(P, "</")) { parent->wsend = (unsigned)pws; sb_free(&t); return 1; }
             else if (starts(P, "<!--")) ok = parse_comment(P, parent, &pws);
             else if (starts(P, "<![CDATA[")) {
+                int cb = P->i;
                 P->i += 9;
                 int db = P->i;
                 while (!at_eof(P) && !starts(P, "]]>")) P->i++;
                 if (at_eof(P)) { sb_free(&t); return perr(P, (vb_i32)0xC00CE55Fu, "Unexpected end of input.", P->i); }
                 char *v = sdupn(P->s + db, P->i - db);
                 P->i += 3;
-                add_kid(P, parent, xn_new(P->doc, XN_CDATA, 0, v), &pws);
+                xn *cd = xn_new(P->doc, XN_CDATA, 0, v); cd->p0 = cb;
+                add_kid(P, parent, cd, &pws);
                 free(v);
                 ok = 1;
             } else if (starts(P, "<?")) ok = parse_pi(P, parent, &pws, 0);
@@ -512,7 +551,18 @@ static int parse_content(xparse *P, xn *parent, int depth)
             if (!ok) { sb_free(&t); return 0; }
             continue;
         }
-        if (c == '&') { P->i++; if (!read_ref(P, &t)) { sb_free(&t); return 0; } continue; }
+        if (!t.n) P->tstart = P->i;
+        if (c == '&') {
+            int r = content_entity(P, parent, &t, &pws);   /* (an entity of the DTD: an entity reference node) */
+            if (!r) { sb_free(&t); return 0; }
+            if (r == 1) continue;
+            P->i++;
+            if (!read_ref(P, &t)) {
+                if (P->code == (vb_i32)0xC00CE002u && !P->expath) P->expath = ent_xpath(parent);
+                sb_free(&t); return 0;
+            }
+            continue;
+        }
         if (c == '\r') { sb_addc(&t, '\n'); P->i++; if (peek(P) == '\n') P->i++; continue; }
         if (c == '\n') P->line++;
         sb_addc(&t, (char)c); P->i++;
@@ -529,15 +579,9 @@ static int parse_doc(xparse *P)
         int ok;
         if (starts(P, "<?")) ok = parse_pi(P, d, &pws, 1);
         else if (starts(P, "<!--")) ok = parse_comment(P, d, &pws);
-        else if (starts(P, "<!DOCTYPE")) {        /* (left out: no DTD here) */
-            int lvl = 0;
-            while (!at_eof(P)) {
-                int c = peek(P); P->i++;
-                if (c == '[') lvl++;
-                else if (c == ']') lvl--;
-                else if (c == '>' && lvl <= 0) break;
-            }
-            ok = 1;
+        else if (starts(P, "<!DOCTYPE")) {
+            if (root) return perr(P, (vb_i32)0xC00CE556u, "Invalid at the top level of the document.", P->i);
+            ok = parse_doctype(P);
         } else if (peek(P) == '<' && !starts(P, "</")) {
             if (root) return perr(P, (vb_i32)0xC00CE555u, "Only one top level element is allowed in an XML document.", P->i);
             ok = parse_element(P, d, 0, &pws);
@@ -558,19 +602,28 @@ static void doc_seterr(xn *d, vb_i32 code, const char *reason, int line, int pos
     if (reason) { sb b = { 0 }; sb_add(&b, reason); sb_add(&b, "\r\n"); x->ereason = sdup(sb_str(&b)); sb_free(&b); }
     x->esrc = sdup(src);
     x->eurl = sdup(x->url);
+    free(x->expath); x->expath = 0;
+    if (x->eall) { vb_orelease(x->eall); x->eall = 0; }
 }
+static void doc_nodtd(xn *d) { free(d->d->dtraw); d->d->dtraw = 0; gram_release(d->d->dtd); d->d->dtd = 0; }
 static int doc_parse(xn *d, const char *s, int n)
 {
     doc_empty(d);
+    doc_nodtd(d);
     xparse P; memset(&P, 0, sizeof P);
     P.s = s; P.n = n; P.line = 1; P.doc = d; P.pws = d->d->pws;
     int ok = parse_doc(&P);
     ns_pop(&P, 0); free(P.nsp); free(P.nsu);
     if (!ok) {
-        doc_empty(d);
+        doc_empty(d); doc_nodtd(d);
         doc_seterr(d, P.code, P.reason, P.eline, P.epos, P.efpos, P.esrc);
-    } else doc_seterr(d, 0, 0, 0, 0, 0, 0);
-    free(P.reason); free(P.esrc);
+        if (d->d->ver >= 40) { d->d->expath = P.expath; P.expath = 0; }
+    } else {
+        doc_seterr(d, 0, 0, 0, 0, 0, 0);
+        dtd_defaults(d);
+        if (d->d->vop && !val_load(d, &P)) { doc_empty(d); doc_nodtd(d); ok = 0; }   /* (val_load: the error) */
+    }
+    free(P.reason); free(P.esrc); free(P.expath);
     return ok;
 }
 
@@ -614,12 +667,18 @@ static void ser(xn *n, sb *b, nsctx *c, int forsave)
     case XN_CDATA: sb_add(b, "<![CDATA["); sb_add(b, n->value); sb_add(b, "]]>"); return;
     case XN_COMMENT: sb_add(b, "<!--"); sb_add(b, n->value); sb_add(b, "-->"); return;
     case XN_ENTITYREF: sb_addc(b, '&'); sb_add(b, n->name); sb_addc(b, ';'); return;
+    case XN_DOCTYPE: {                           /* (as it was written) */
+        const char *r = n->doc && n->doc->d && n->doc->d->dtraw ? n->doc->d->dtraw : 0;
+        if (!r) { sb_add(b, "<!DOCTYPE "); sb_add(b, n->name); sb_addc(b, '>'); return; }
+        for (; *r; r++) { if (*r == '\n') sb_add(b, "\r\n"); else sb_addc(b, *r); }
+        return;
+    }
     case XN_ATTRIBUTE: sb_add(b, n->name); sb_add(b, "=\""); esc_text(b, n->value ? n->value : "", 1); sb_addc(b, '"'); return;
     case XN_PI:
         sb_add(b, "<?"); sb_add(b, n->name);
         if (!strcmp(n->name, "xml") && n->na) {   /* (the declaration: its encoding only in a file) */
             for (int k = 0; k < n->na; k++) {
-                if (!forsave && !strcmp(n->attrs[k]->name, "encoding")) continue;
+                if (!forsave && !strcmp(n->attrs[k]->name, "encoding") && strcasecmp(n->attrs[k]->value, "UTF-16")) continue;
                 sb_addc(b, ' '); ser(n->attrs[k], b, c, forsave);
             }
         } else if (n->value && *n->value) { sb_addc(b, ' '); sb_add(b, n->value); }
@@ -645,6 +704,7 @@ static void ser(xn *n, sb *b, nsctx *c, int forsave)
     free(pf);
     for (int k = 0; k < n->na; k++) {
         xn *a = n->attrs[k];
+        if (a->dflt) continue;                   /* (a default of the DTD / schema is not written) */
         if (strcmp(a->name, "xmlns") && strncmp(a->name, "xmlns:", 6)) {
             char *ap = prefix_of(a->name);
             if (*ap) ser_decl(b, c, ap, a->uri);
@@ -652,7 +712,8 @@ static void ser(xn *n, sb *b, nsctx *c, int forsave)
         }
         sb_addc(b, ' '); ser(a, b, c, forsave);
     }
-    if (!n->nk) sb_add(b, "/>");
+    if (!n->nk && !n->full) sb_add(b, "/>");
+    else if (!n->nk) { sb_add(b, "></"); sb_add(b, n->name); sb_addc(b, '>'); }
     else {
         sb_addc(b, '>');
         int d = depth_of(n);
@@ -1087,7 +1148,7 @@ static int xv_bool(xval *v)
 static int test_ok(xq *Q, xexpr *s, xn *n, int axis)
 {
     switch (s->test) {
-    case T_NODE: return 1;
+    case T_NODE: return n->type != XN_DOCTYPE;
     case T_TEXT: return n->type == XN_TEXT || n->type == XN_CDATA;
     case T_COMMENT: return n->type == XN_COMMENT;
     case T_PI: return n->type == XN_PI;
@@ -1346,7 +1407,7 @@ static nset *select_nodes(xn *n, const char *query)
 /* ---------------------------------------------------------------- lists, maps, the parse error */
 typedef struct { vbobjh h; xn *owner; nset s; int live, at; } xlist;   /* live: the children of owner */
 typedef struct { vbobjh h; xn *el; int at; } xmap;
-typedef struct { vbobjh h; vb_i32 code, line, pos, fpos; char *reason, *src, *url; } xperr;
+typedef struct { vbobjh h; vb_i32 code, line, pos, fpos; char *reason, *src, *url, *xp; int ver; vbobj all; } xperr;
 static vbvar retobj(vbobj o) { return o ? vb_vtmp(vb_v_obj(o)) : vb_v_obj(0); }
 static vbvar retnode(xn *n) { return retobj((vbobj)n); }
 static vbvar vstr(const char *s) { return vb_v_s(vb_sfromutf8(s ? s : "")); }
@@ -1449,7 +1510,13 @@ static vbvar xmap_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
     *found = 0;
     return vb_v_empty();
 }
-static void xperr_clear(vbobj o) { xperr *p = (xperr *)o; free(p->reason); free(p->src); free(p->url); p->reason = p->src = p->url = 0; }
+static void xperr_clear(vbobj o)
+{
+    xperr *p = (xperr *)o;
+    free(p->reason); free(p->src); free(p->url); free(p->xp); p->reason = p->src = p->url = p->xp = 0;
+    if (p->all) vb_orelease(p->all);
+    p->all = 0;
+}
 static vbvar xperr_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
 {
     xperr *p = (xperr *)vb_oid(o);
@@ -1462,6 +1529,8 @@ static vbvar xperr_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, v
     if (!strcmp(name, "line")) return vb_v_l(p->line);
     if (!strcmp(name, "linepos")) return vb_v_l(p->pos);
     if (!strcmp(name, "filepos")) return vb_v_l(p->fpos);
+    if (p->ver >= 40 && !strcmp(name, "errorxpath")) return vstr(p->xp);
+    if (p->ver >= 60 && !strcmp(name, "allerrors")) return retobj(p->all);
     *found = 0;
     return vb_v_empty();
 }
@@ -1469,6 +1538,7 @@ static vbvar xperr_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, v
 /* ---------------------------------------------------------------- typed values (urn:schemas-microsoft-com:datatypes) */
 static const char *dtype_of(xn *n)
 {
+    if (n->sdt) return n->sdt;
     if (n->type != XN_ELEMENT) return 0;
     for (int k = 0; k < n->na; k++)
         if (n->attrs[k]->uri && !strcmp(n->attrs[k]->uri, DT_NS) && !strcmp(local_of(n->attrs[k]->name), "dt")) return n->attrs[k]->value;
@@ -1809,7 +1879,11 @@ static vbvar node_member0(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, v
         free(s->v); free(s);
         return r;
     }
-    if (!strcmp(name, "transformnode") || !strcmp(name, "transformnodetoobject")) { xerr((vb_i32)0x80004001u, "Not implemented"); return vb_v_empty(); }
+    if (!strcmp(name, "transformnode") || !strcmp(name, "transformnodetoobject")) {   /* (xmlxslt.inc) */
+        extern vbvar vb_xml_transform(xn *n, vbvar sheet, int toobj, vbvar target);
+        if (argc < (name[13] ? 2 : 1)) { vb_raise(450); return vb_v_empty(); }
+        return vb_xml_transform(n, argv[0], name[13] != 0, name[13] ? argv[1] : vb_v_empty());
+    }
     /* IXMLDOMElement */
     if (n->type == XN_ELEMENT) {
         if (!strcmp(name, "tagname")) return vstr(n->name);
@@ -2012,12 +2086,15 @@ static void doc_init_ver(vbobj o, int ver)
     xn *d = (xn *)o;
     d->type = XN_DOCUMENT;
     d->d = calloc(1, sizeof(xdoc));
-    d->d->async = 1; d->d->vop = 1; d->d->resolve = 1; d->d->ver = ver; d->d->xpath = ver >= 40;
+    d->d->async = 1; d->d->vop = 1; d->d->resolve = ver < 60; d->d->ver = ver; d->d->xpath = ver >= 40;
+    d->d->allowdoc = ver < 60; d->d->allowscript = ver < 60; d->d->prohibitdtd = ver >= 60;
 }
 static void doc_init(vbobj o) { doc_init_ver(o, 30); }
 static void doc_init26(vbobj o) { doc_init_ver(o, 26); }
 static void doc_init40(vbobj o) { doc_init_ver(o, 40); }
 static void doc_init60(vbobj o) { doc_init_ver(o, 60); }
+static void doc_initft(vbobj o) { doc_init_ver(o, 30); ((xn *)o)->d->ft = 1; }
+static void doc_initft60(vbobj o) { doc_init_ver(o, 60); ((xn *)o)->d->ft = 1; }
 /* WithEvents of a DOMDocument: onreadystatechange for the readyState 1, 2, 3, 4 of a load (VB6 + msxml3.dll: four,
    tests/com c_com1 "events") */
 static void doc_states(xn *d)
@@ -2028,6 +2105,9 @@ static void doc_states(xn *d)
     for (int k = 0; k < 4 && !vb_errpend; k++) vb_fire_named(o, "onreadystatechange", 0, 0);
     vb_orelease(o);
 }
+static vbvar doc_validate(xn *d, xn *focus);       /* (xmlval.inc) */
+static vbvar doc_schemas(xn *d, int set, vbvar v);
+static xn *doc_nodefromid(xn *d, const char *id);
 static vbvar doc_member(xn *d, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
 {
     xdoc *x = d->d;
@@ -2123,12 +2203,20 @@ static vbvar doc_member(xn *d, const char *name, vb_i32 kind, vb_i32 argc, vbvar
         xperr *p = (xperr *)vb_onew(&vb_cls_xml_parseerror);
         p->code = x->ecode; p->line = x->eline; p->pos = x->epos; p->fpos = x->efpos;
         p->reason = sdup(x->ereason ? x->ereason : ""); p->src = sdup(x->esrc ? x->esrc : ""); p->url = sdup(x->eurl ? x->eurl : "");
+        p->xp = sdup(x->expath ? x->expath : ""); p->ver = x->ver;
+        if (x->eall) { p->all = x->eall; vb_oaddref(p->all); }
         return retobj((vbobj)p);
     }
     if (!strcmp(name, "readystate")) return vb_v_l(4);
     if (!strcmp(name, "url")) return x->url ? vstr(x->url) : vb_v_null();
-    if (!strcmp(name, "doctype") || !strcmp(name, "implementation") || !strcmp(name, "nodefromid") || !strcmp(name, "namespaces") || !strcmp(name, "schemas"))
-        return retnode(0);
+    if (!strcmp(name, "doctype")) { for (int k = 0; k < d->nk; k++) if (d->kids[k]->type == XN_DOCTYPE) return retnode(d->kids[k]); return retnode(0); }
+    if (!strcmp(name, "nodefromid")) {
+        if (argc < 1) { vb_raise(450); return vb_v_empty(); }
+        char *id = argstr(argv[0]); xn *r = doc_nodefromid(d, id); free(id);
+        return retnode(r);
+    }
+    if (!strcmp(name, "schemas")) return doc_schemas(d, set, set ? argv[argc - 1] : vb_v_empty());
+    if (!strcmp(name, "implementation") || !strcmp(name, "namespaces")) return retnode(0);
     if (!strcmp(name, "abort")) return vb_v_empty();
     int *flag = !strcmp(name, "async") ? &x->async : !strcmp(name, "validateonparse") ? &x->vop :
                 !strcmp(name, "resolveexternals") ? &x->resolve : !strcmp(name, "preservewhitespace") ? &x->pws : 0;
@@ -2153,15 +2241,28 @@ static vbvar doc_member(xn *d, const char *name, vb_i32 kind, vb_i32 argc, vbvar
         } else if (!strcmp(p, "SelectionNamespaces")) {
             if (name[0] == 'g') r = vstr(x->selns ? x->selns : "");
             else { char *v = argstr(argv[1]); sset(&x->selns, v); free(v); }
-        } else if (!strcmp(p, "ServerHTTPRequest") || !strcmp(p, "NewParser") || !strcmp(p, "ProhibitDTD") || !strcmp(p, "AllowDocumentFunction") ||
-                   !strcmp(p, "AllowXsltScript") || !strcmp(p, "ForcedResync") || !strcmp(p, "MaxXMLSize") || !strcmp(p, "ResolveExternals") ||
-                   !strcmp(p, "UseInlineSchema") || !strcmp(p, "ValidateOnParse") || !strcmp(p, "MaxElementDepth") || !strcmp(p, "MultipleErrorMessages")) {
+        } else if (!strcmp(p, "AllowDocumentFunction") || !strcmp(p, "AllowXsltScript") ||
+                   (x->ver >= 40 && (!strcmp(p, "ProhibitDTD") || !strcmp(p, "MultipleErrorMessages") || !strcmp(p, "UseInlineSchema") ||
+                                     !strcmp(p, "ResolveExternals") || !strcmp(p, "ValidateOnParse")))) {
+            int *f = !strcmp(p, "AllowDocumentFunction") ? &x->allowdoc : !strcmp(p, "AllowXsltScript") ? &x->allowscript :
+                     !strcmp(p, "ProhibitDTD") ? &x->prohibitdtd : !strcmp(p, "MultipleErrorMessages") ? &x->multerr :
+                     !strcmp(p, "UseInlineSchema") ? &x->inlineschema : !strcmp(p, "ResolveExternals") ? &x->resolve : &x->vop;
+            if (name[0] == 'g') r = vb_v_bool(*f ? -1 : 0);
+            else { *f = vb_v2bool(argv[1]) != 0; }
+        } else if (!strcmp(p, "ServerHTTPRequest") || !strcmp(p, "NewParser") || !strcmp(p, "ForcedResync") || !strcmp(p, "MaxXMLSize") ||
+                   !strcmp(p, "MaxElementDepth")) {
             if (name[0] == 'g') r = vb_v_bool(0);
         } else xerr(E_FAIL_, "Property name is invalid.");
         free(p);
         return r;
     }
-    if (!strcmp(name, "validate")) return vb_v_empty();
+    if (!strcmp(name, "validate")) return doc_validate(d, 0);
+    if (x->ver >= 40 && !strcmp(name, "validatenode")) {
+        if (argc < 1) { vb_raise(450); return vb_v_empty(); }
+        xn *n = vnode(argv[0]);
+        if (!n || (n->type != XN_ELEMENT && n->type != XN_DOCUMENT) || (n != d && n->doc != d)) { xerr(E_INVALIDARG_, "The parameter is incorrect."); return vb_v_empty(); }
+        return doc_validate(d, n->type == XN_DOCUMENT ? 0 : n);
+    }
     *found = 0;
     return vb_v_empty();
 }
@@ -2170,10 +2271,11 @@ static vbvar doc_member(xn *d, const char *name, vb_i32 kind, vb_i32 argc, vbvar
 #define XNODE(var, tn, init) const vb_class var = { tn, sizeof(xn), init, 0, xn_clear, 0, 0, 0, 0, 0, 0, xn_member }
 XNODE(vb_cls_xml_document, "DOMDocument", doc_init);
 XNODE(vb_cls_xml_document26, "DOMDocument26", doc_init26);
-XNODE(vb_cls_xml_document30, "DOMDocument30", doc_init);
+XNODE(vb_cls_xml_document30, "DOMDocument", doc_init);   /* (TypeName: "DOMDocument", as msxml3.dll gives it) */
 XNODE(vb_cls_xml_document40, "DOMDocument40", doc_init40);
 XNODE(vb_cls_xml_document60, "DOMDocument60", doc_init60);
-XNODE(vb_cls_xml_ftdocument, "FreeThreadedDOMDocument", doc_init);
+XNODE(vb_cls_xml_ftdocument, "DOMDocument", doc_initft);
+XNODE(vb_cls_xml_ftdocument60, "DOMDocument60", doc_initft60);
 XNODE(vb_cls_xml_element, "IXMLDOMElement", 0);
 XNODE(vb_cls_xml_attribute, "IXMLDOMAttribute", 0);
 XNODE(vb_cls_xml_text, "IXMLDOMText", 0);
@@ -2182,6 +2284,7 @@ XNODE(vb_cls_xml_comment, "IXMLDOMComment", 0);
 XNODE(vb_cls_xml_pi, "IXMLDOMProcessingInstruction", 0);
 XNODE(vb_cls_xml_fragment, "IXMLDOMDocumentFragment", 0);
 XNODE(vb_cls_xml_entityref, "IXMLDOMEntityReference", 0);
+XNODE(vb_cls_xml_doctype, "IXMLDOMDocumentType", 0);
 const vb_class vb_cls_xml_nodelist = { "IXMLDOMNodeList", sizeof(xlist), 0, 0, xlist_clear, 0, 0, "item", xlist_each_count, xlist_each_item, 0, xlist_member };
 const vb_class vb_cls_xml_selection = { "IXMLDOMSelection", sizeof(xlist), 0, 0, xlist_clear, 0, 0, "item", xlist_each_count, xlist_each_item, 0, xlist_member };
 const vb_class vb_cls_xml_nodemap = { "IXMLDOMNamedNodeMap", sizeof(xmap), 0, 0, xmap_clear, 0, 0, "item", xmap_each_count, xmap_each_item, 0, xmap_member };
@@ -2192,18 +2295,29 @@ const vb_class vb_cls_xml_parseerror = { "IXMLDOMParseError", sizeof(xperr), 0, 
 const vb_class *vb_xml_progid(const char *low)
 {
     char p[128]; snprintf(p, sizeof p, "%s", low);
-    size_t n = strlen(p);
-    if (n > 2 && p[n - 2] == '.' && isdigit((unsigned char)p[n - 1])) { p[n - 2] = 0; n -= 2; }   /* ".3.0": ".3" left */
-    if (n > 2 && p[n - 2] == '.' && isdigit((unsigned char)p[n - 1])) {
-        char v = p[n - 1]; p[n - 2] = 0;
-        if (!strcmp(p, "msxml2.domdocument") || !strcmp(p, "msxml2.freethreadeddomdocument"))
-            return v == '6' ? &vb_cls_xml_document60 : v == '4' ? &vb_cls_xml_document40 : v == '3' ? &vb_cls_xml_document30 : &vb_cls_xml_document26;
-        return 0;
+    /* the version at its end: ".6.0", ".6", ".3.0", ".2.6" (the first number decides) */
+    char v = 0;
+    for (;;) {
+        size_t n = strlen(p);
+        char *dot = strrchr(p, '.');
+        if (!dot || !dot[1]) break;
+        int digits = 1;
+        for (char *q = dot + 1; *q; q++) if (!isdigit((unsigned char)*q)) digits = 0;
+        if (!digits || dot == p) break;
+        v = dot[1];
+        *dot = 0;
+        (void)n;
     }
-    if (!strcmp(p, "msxml2.domdocument") || !strcmp(p, "msxml.domdocument") || !strcmp(p, "microsoft.xmldom"))
-        return &vb_cls_xml_document;
-    if (!strcmp(p, "msxml2.freethreadeddomdocument") || !strcmp(p, "msxml.freethreadeddomdocument") ||
-        !strcmp(p, "microsoft.freethreadedxmldom") || !strcmp(p, "msxml.domfreethreadeddocument"))
+    extern const vb_class vb_cls_xml_template, vb_cls_xml_template60, vb_cls_xml_schemacache, vb_cls_xml_schemacache60;
+    int hi = v == '6' || v == '4' || v == '5';
+    if (!strcmp(p, "msxml2.domdocument"))
+        return !v ? &vb_cls_xml_document : v == '6' ? &vb_cls_xml_document60 : v == '4' ? &vb_cls_xml_document40 : v == '3' ? &vb_cls_xml_document30 : &vb_cls_xml_document26;
+    if (!strcmp(p, "msxml2.freethreadeddomdocument")) return hi ? &vb_cls_xml_ftdocument60 : &vb_cls_xml_ftdocument;
+    if (!strcmp(p, "msxml2.xsltemplate")) return hi ? &vb_cls_xml_template60 : &vb_cls_xml_template;
+    if (!strcmp(p, "msxml2.xmlschemacache")) return hi ? &vb_cls_xml_schemacache60 : &vb_cls_xml_schemacache;
+    if (v) return 0;
+    if (!strcmp(p, "msxml.domdocument") || !strcmp(p, "microsoft.xmldom")) return &vb_cls_xml_document;
+    if (!strcmp(p, "msxml.freethreadeddomdocument") || !strcmp(p, "microsoft.freethreadedxmldom") || !strcmp(p, "msxml.domfreethreadeddocument"))
         return &vb_cls_xml_ftdocument;
     return 0;
 }
@@ -2213,8 +2327,10 @@ int vb_xml_obj(vbobj o)                        /* an object of MSXML of ours (vb
 {
     extern int vb_xmlhttp_obj(vbobj o), vb_xmlsax_obj(vbobj o);
     const vb_class *c = o ? o->cls : 0;
+    extern const vb_class vb_cls_xml_template, vb_cls_xml_template60, vb_cls_xml_processor, vb_cls_xml_schemacache, vb_cls_xml_schemacache60;
     return c && (vb_xmlhttp_obj(o) || vb_xmlsax_obj(o) || is_node_class(c) || c == &vb_cls_xml_nodelist || c == &vb_cls_xml_selection ||
-                 c == &vb_cls_xml_nodemap || c == &vb_cls_xml_parseerror);
+                 c == &vb_cls_xml_nodemap || c == &vb_cls_xml_parseerror || c == &vb_cls_xml_template || c == &vb_cls_xml_template60 ||
+                 c == &vb_cls_xml_processor || c == &vb_cls_xml_schemacache || c == &vb_cls_xml_schemacache60);
 }
 
 vb_bool vb_xml_typeof(vbobj o, const char *iface)
@@ -2241,15 +2357,23 @@ vb_bool vb_xml_typeof(vbobj o, const char *iface)
     if (c == &vb_cls_xml_nodelist || c == &vb_cls_xml_selection)
         return !strcmp(iface, "ixmldomnodelist") || (c == &vb_cls_xml_selection && !strcmp(iface, "ixmldomselection")) ? -1 : 0;
     if (c == &vb_cls_xml_nodemap) return !strcmp(iface, "ixmldomnamednodemap") ? -1 : 0;
-    if (c == &vb_cls_xml_parseerror) return !strcmp(iface, "ixmldomparseerror") ? -1 : 0;
+    if (c == &vb_cls_xml_parseerror) return !strcmp(iface, "ixmldomparseerror") || !strcmp(iface, "ixmldomparseerror2") ? -1 : 0;
+    {
+        extern const vb_class vb_cls_xml_template, vb_cls_xml_template60, vb_cls_xml_processor, vb_cls_xml_schemacache, vb_cls_xml_schemacache60;
+        if (c == &vb_cls_xml_template || c == &vb_cls_xml_template60) return !strcmp(iface, "ixsltemplate") || !strncmp(iface, "xsltemplate", 11) ? -1 : 0;
+        if (c == &vb_cls_xml_processor) return !strcmp(iface, "ixslprocessor") ? -1 : 0;
+        if (c == &vb_cls_xml_schemacache || c == &vb_cls_xml_schemacache60)
+            return !strcmp(iface, "ixmldomschemacollection") || (c == &vb_cls_xml_schemacache60 && !strcmp(iface, "ixmldomschemacollection2")) || !strncmp(iface, "xmlschemacache", 14) ? -1 : 0;
+    }
     if (!is_node_class(c)) return 0;
     int t = ((xn *)o)->type;
     if (!strcmp(iface, "ixmldomnode")) return -1;
+    if (!strcmp(iface, "ixmldomdocumenttype")) return t == XN_DOCTYPE ? -1 : 0;
     if (!strncmp(iface, "ixmldomdocument", 15) && strcmp(iface, "ixmldomdocumentfragment")) return t == XN_DOCUMENT ? -1 : 0;
     if (strstr(iface, "domdocument")) {         /* a coclass: DOMDocument, DOMDocument30, FreeThreaded ... */
         if (t != XN_DOCUMENT) return 0;
-        return strstr(iface, "40") ? (c == &vb_cls_xml_document40 ? -1 : 0) : strstr(iface, "60") ? (c == &vb_cls_xml_document60 ? -1 : 0) :
-               strstr(iface, "freethreaded") ? (c == &vb_cls_xml_ftdocument ? -1 : 0) : -1;
+        return strstr(iface, "40") ? (c == &vb_cls_xml_document40 ? -1 : 0) : strstr(iface, "60") ? (c == &vb_cls_xml_document60 || c == &vb_cls_xml_ftdocument60 ? -1 : 0) :
+               strstr(iface, "freethreaded") ? (c == &vb_cls_xml_ftdocument || c == &vb_cls_xml_ftdocument60 ? -1 : 0) : -1;
     }
     static const struct { const char *n; int t1, t2, t3; } m[] = {
         { "ixmldomelement", XN_ELEMENT, 0, 0 }, { "ixmldomattribute", XN_ATTRIBUTE, 0, 0 }, { "ixmldomtext", XN_TEXT, XN_CDATA, 0 },
@@ -2260,3 +2384,6 @@ vb_bool vb_xml_typeof(vbobj o, const char *iface)
         if (!strcmp(iface, m[k].n)) return t == m[k].t1 || (m[k].t2 && t == m[k].t2) || (m[k].t3 && t == m[k].t3) ? -1 : 0;
     return 0;
 }
+
+#include "xmlxslt.inc"
+#include "xmlval.inc"

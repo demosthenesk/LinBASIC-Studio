@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<!DOCTYPE lib [
+<!ELEMENT lib (book+)>
+<!ELEMENT book (title, price?)>
+<!ATTLIST book id ID #REQUIRED lang CDATA "en" kind (a|b) "a" ref IDREF #IMPLIED tok NMTOKEN #IMPLIED ver CDATA #FIXED "1">
+<!ELEMENT title (#PCDATA)>
+<!ELEMENT price (#PCDATA)>
+<!ENTITY co "Company &amp; Co">
+]>
+<lib>
+  <book id="b1"><title>A</title></book>
+  <book id="b1"><title>B</title></book>
+</lib>

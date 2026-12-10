@@ -1,0 +1,1 @@
+# Phase 33: XSLT of MSXML 3.0 / 6.0 without COM (runtime/xmlxslt.inc): transformNode, transformNodeToObject, XSLTemplate / IXSLProcessor, msxsl:script, WD-xsl (VB-TESTS/DEV-33, VB6 with msxml3.dll / msxml6.dll in the Win7 VM)

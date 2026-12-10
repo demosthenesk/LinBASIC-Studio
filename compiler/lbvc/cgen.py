@@ -164,7 +164,11 @@ SCRIPTING_TYPES = {'filesystemobject': 'fso', 'dictionary': 'dictionary', 'texts
 MSXML_DOCS = {'domdocument': 'document', 'domdocument26': 'document26', 'domdocument30': 'document30',
               'domdocument40': 'document40', 'domdocument60': 'document60', 'freethreadeddomdocument': 'ftdocument',
               'freethreadeddomdocument26': 'ftdocument', 'freethreadeddomdocument30': 'ftdocument',
-              'freethreadeddomdocument40': 'document40', 'freethreadeddomdocument60': 'document60',
+              'freethreadeddomdocument40': 'ftdocument60', 'freethreadeddomdocument60': 'ftdocument60',
+              # XSLT and the schema cache (Phase 33: runtime/xmlxslt.inc, xmlval.inc)
+              'xsltemplate': 'template', 'xsltemplate26': 'template', 'xsltemplate30': 'template', 'xsltemplate40': 'template60',
+              'xsltemplate60': 'template60', 'xmlschemacache': 'schemacache', 'xmlschemacache26': 'schemacache',
+              'xmlschemacache30': 'schemacache', 'xmlschemacache40': 'schemacache60', 'xmlschemacache60': 'schemacache60',
               'domfreethreadeddocument': 'ftdocument',
               # XMLHTTP and ServerXMLHTTP (runtime/xmlhttp.c; on Windows the library's, through the same class)
               'xmlhttp': 'xmlhttp', 'xmlhttp26': 'xmlhttp', 'xmlhttp30': 'xmlhttp', 'xmlhttp40': 'xmlhttp',
