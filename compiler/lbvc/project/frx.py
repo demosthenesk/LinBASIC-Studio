@@ -31,6 +31,10 @@ VB6 itself saved, a test form saved in the VB6 IDE):
 """
 import struct
 
+# the List of a WLList / WLCombo (MSWLESS.OCX, VB6 oracle DEV-29 w0b): [u32 N][this GUID][u32 N - 20]
+# [i32 0, or -(count + 1)] then for each item [u32 bytes][UTF-16][i32 ItemData]; N + 4 bytes in all
+WL_LIST_GUID = bytes.fromhex("4075f0f6ec42ce11813500aa004bb851")     # {F6F07540-42EC-11CE-8135-00AA004BB851}
+
 PIC_MAGIC = b"lt\x00\x00"
 CLSID_STDPICTURE = bytes.fromhex("0452e30b918fce119de300aa004bb851")   # {0BE35204-8F91-11CE-9DE3-00AA004BB851}
 
@@ -72,6 +76,11 @@ class FrxData:
 
     def __repr__(self):
         return f"FrxData({self.kind}, {len(self.data) if self.data is not None else 0})"
+
+
+# the pictures of the old controls of MFC (phase 30: SSRibbon, Outline)
+OLD_PICS = ("pictureup", "picturedn", "picturedisabled", "pictureplus", "pictureminus", "pictureleaf", "pictureopen",
+            "pictureclosed")
 
 
 def needs_frx(s):
@@ -138,8 +147,25 @@ class FrxStore:
                 return d[off + hdr:off + hdr + n].decode(self.encoding, errors="replace")
         return d[off:lim].decode(self.encoding, errors="replace")
 
+    def is_wl_list(self, off):
+        return self.data[off + 4:off + 20] == WL_LIST_GUID
+
+    def wl_list(self, off):
+        """the List of a WLList / WLCombo -> [(item, ItemData)]"""
+        d = self.data
+        n = struct.unpack_from("<i", d, off + 24)[0]
+        p, out = off + 28, []
+        for _ in range(-n - 1 if n < 0 else 0):
+            ln = struct.unpack_from("<I", d, p)[0]
+            s = d[p + 4:p + 4 + ln].decode("utf-16-le", errors="replace")
+            out.append((s, struct.unpack_from("<i", d, p + 4 + ln)[0]))
+            p += 8 + ln
+        return out
+
     def list(self, off):
         d = self.data
+        if self.is_wl_list(off):
+            return [s for s, _ in self.wl_list(off)]
         count = struct.unpack_from("<H", d, off)[0]
         if count == 0:
             return []
@@ -167,15 +193,22 @@ class FrxStore:
             return FrxData("text", self.string(ref.offset))
         if ref.is_string or n in ("caption", "tag", "tooltiptext"):
             return FrxData("string", self.string(ref.offset))
+        if n == "list" and self.is_wl_list(ref.offset):
+            return FrxData("wllist", self.wl_list(ref.offset))
         if n == "list":
             return FrxData("list", self.list(ref.offset), self.list_width(ref.offset))
         if n == "itemdata":
             return FrxData("itemdata", self.itemdata(ref.offset), self.list_width(ref.offset))
         if n in ("picture", "icon", "mouseicon", "dragicon", "image", "downpicture",
-                 "disabledpicture", "maskpicture", "palette"):
+                 "disabledpicture", "maskpicture", "palette") + OLD_PICS and self.is_picture(ref.offset):
             fmt, img = self.picture(ref.offset)
             return FrxData("picture", img)
         return FrxData("raw", self.raw(ref.offset))
+
+    def is_picture(self, off):
+        """a picture record (not the frames of an AniPushButton, a stream of its own: phase 30)"""
+        d = self.data
+        return d[off + 4:off + 20] == CLSID_STDPICTURE or d[off + 4:off + 8] == PIC_MAGIC or d[off:off + 4] == PIC_MAGIC
 
     def decode(self, prop_name, ref):
         """Decode by property name; unknown kinds come back as raw bytes."""
@@ -183,7 +216,7 @@ class FrxStore:
         if ref.is_string:
             return self.string(ref.offset)
         if n in ("picture", "icon", "mouseicon", "dragicon", "image", "downpicture",
-                 "disabledpicture", "maskpicture", "palette") or \
+                 "disabledpicture", "maskpicture", "palette") + OLD_PICS or \
                 (n.startswith("bandpicture") and n[11:].isdigit()):     # the Picture of a band of a CoolBar
             return self.picture(ref.offset)
         if n == "list":
@@ -212,7 +245,7 @@ class FrxWriter:
         its intrinsic controls; ole: the picture of an ActiveX control (an ImageList's ListImage, a band of a
         CoolBar ...) - a persisted StdPicture, its CLSID first (VB6: DEV-8 f_cool6 Form1.frx)"""
         off = self._start()
-        if ole and img:
+        if ole:                                 # (an empty one too: the MouseIcon of a MhState, DEV-30 d0)
             self.buf += struct.pack("<I", len(img) + 24) + CLSID_STDPICTURE + PIC_MAGIC + struct.pack("<I", len(img)) + img
         else:
             self.buf += struct.pack("<I", len(img) + 8) + PIC_MAGIC + struct.pack("<I", len(img)) + img
@@ -251,6 +284,16 @@ class FrxWriter:
     def itemdata(self, values, width=None):
         return self.list([str(int(v)) for v in values], width)
 
+    def wl_list(self, items):
+        """the List of a WLList / WLCombo: [(item, ItemData)]"""
+        off = self._start()
+        body = b"".join(struct.pack("<I", len(b)) + b + struct.pack("<i", int(v))
+                        for b, v in ((str(s).encode("utf-16-le"), v) for s, v in items))
+        n = 24 + len(body)
+        self.buf += struct.pack("<I", n) + WL_LIST_GUID + struct.pack("<Ii", n - 20, -(len(items) + 1) if items else 0)
+        self.buf += body
+        return off
+
     def raw(self, data):
         off = self._start()
         if bytes(data[:4]) == b'LB\r\0':          # the OleObjectBlob of a DBGrid: its offsets count from the
@@ -272,6 +315,8 @@ class FrxWriter:
             return self.list(d.data, d.width), False
         if d.kind == "itemdata":
             return self.itemdata(d.data, d.width), False
+        if d.kind == "wllist":
+            return self.wl_list(d.data), False
         return self.raw(d.data), False
 
     def bytes(self):

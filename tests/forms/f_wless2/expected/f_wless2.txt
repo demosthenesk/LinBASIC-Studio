@@ -1,0 +1,30 @@
+  ev Change [hello world]
+A ok [hello world]
+B ok [hello world]
+  ev Change [abcd]
+C ok [abcd]
+D ok [abcd]
+E ok [abcd]
+F ok [abcd]
+G ok [abcd]
+H ok [abcd]
+I ok [abcd]
+J ok [abcd]
+K ok [abcd]
+L ok [xyz]
+M ok []
+N ok [p
+q] 0
+  ev Change [p
+q]
+O ok [p
+q]
+  ev Change [r]
+P ok [r]
+Q TopIndex 0 Height 645
+R ok TopIndex 0
+S ok TopIndex 0
+  ev List Scroll
+T ok TopIndex 3
+  ev List Scroll
+U ok TopIndex 5 5

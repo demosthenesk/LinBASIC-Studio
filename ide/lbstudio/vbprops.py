@@ -657,6 +657,231 @@ CLASSES["MSHFlexGrid"] = CLASSES["MSFlexGrid"] + [   # the hierarchical flex gri
     _e("GridLinesUnpopulated", "flexgridunpop", 0)]
 ENUMS["cc3orient"] = [(0, "cc3OrientationHorizontal"), (1, "cc3OrientationVertical")]
 
+# phase 29: the Windowless Controls (MSWLESS.OCX); the rows of VB6's Properties window and the defaults of the .ocx
+# (VB6 oracle DEV-29 w0, w0b: Appearance, the colours of WLText / WLCombo / WLList and IntegralHeight of WLList are
+# always written; BorderStyle 0 of WLText / WLFrame is not); the colours are written as numbers
+ENUMS.update({
+    "wlappearance": [(0, "wlFlat"), (1, "wl3D")],
+    "wltextalign": [(0, "wlLeftJustify"), (1, "wlRightJustify"), (2, "wlCenter")],
+    "wlalign": [(0, "wlLeft"), (1, "wlRight")],
+    "wlborder": [(0, "wlNone"), (1, "wlFixedSingle")],
+    "wlbtnstyle": [(0, "wlStandard"), (1, "wlGraphical")],
+    "wlliststyle": [(0, "wllStandard"), (1, "wllCheckbox")],
+    "wlcombostyle": [(0, "wlDropdownCombo"), (1, "wlSimpleCombo"), (2, "wlDropdownList")],
+    "wlcheckvalue": [(0, "wlUnchecked"), (1, "wlChecked"), (2, "wlGrayed")],
+    "wlscrollbars": [(0, "wlNoScrollBars"), (1, "wlHorizontal"), (2, "wlVertical"), (3, "wlBoth")],
+    "wlmultiselect": [(0, "wlNoMultiSelect"), (1, "wlSimple"), (2, "wlExtended")],
+    "wlmousepointer": [(0, "wlDefault"), (1, "wlArrow"), (2, "wlCross"), (3, "wlIBeam"), (4, "wlIcon"), (5, "wlSize"),
+                       (6, "wlSizeNESW"), (7, "wlSizeNS"), (8, "wlSizeNWSE"), (9, "wlSizeEW"), (10, "wlUpArrow"),
+                       (11, "wlHourglass"), (12, "wlNoDrop"), (13, "wlArrowHourglass"), (14, "wlArrowQuestion"),
+                       (15, "wlSizeAll"), (99, "wlCustom")],
+    "wloledrag": [(0, "wlOLEDragManual"), (1, "wlOLEDragAutomatic")],
+    "wloledrop": [(0, "wlOLEDropNone"), (1, "wlOLEDropManual"), (2, "wlOLEDropAutomatic")],
+})
+_WL_APP = P("Appearance", "enum", 1, "wlappearance", "Appearance", always=True)
+_WL_MP = _e("MousePointer", "wlmousepointer", 0, "Misc")
+_WL_DRAG, _WL_DROP = _e("OLEDragMode", "wloledrag", 0, "Behavior"), _e("OLEDropMode", "wloledrop", 0, "Behavior")
+_WL_BASE = [ENABLED, FONT, MOUSEICON, _WL_MP, _WL_APP]
+_WL_FORE = P("ForeColor", "color", WINDOWTEXT, category="Appearance", always=True)
+_WL_BACK = P("BackColor", "color", WINDOW, category="Appearance", always=True)
+_WL_BUTTON = [_c("BackColor", BTNFACE), CAPTION, _pic("DisabledPicture", "Appearance"), _pic("DownPicture", "Appearance"),
+              _c("MaskColor", 0x00C0C0C0), _WL_DROP, _pic("Picture", "Appearance"), _e("Style", "wlbtnstyle", 0),
+              _b("UseMaskColor", False)]
+_WL_SCROLL = _OCX_EXT + [ENABLED, MOUSEICON, _WL_MP, P("LargeChange", "int", 1, category="Behavior"),
+                         P("Max", "int", 32767, category="Behavior"), P("Min", "int", 0, category="Behavior"),
+                         P("SmallChange", "int", 1, category="Behavior"), P("Value", "int", 0, category="Misc")]
+CLASSES.update({
+    "WLText": _OCX_EXT + _WL_BASE + DATA + [_e("Alignment", "wltextalign", 0), _WL_BACK, _e("BorderStyle", "wlborder", 0),
+                                            _WL_FORE, _b("HideSelection", True, "Misc"), _b("Locked", False, "Misc"),
+                                            P("MaxLength", "int", 0, category="Behavior"),
+                                            _b("MultiLine", False, "Behavior"), _WL_DRAG, _WL_DROP,
+                                            _s("PasswordChar", "", "Misc"),
+                                            _e("ScrollBars", "wlscrollbars", 0, "Behavior"),
+                                            P("Text", "text", "", category="Text")],
+    "WLFrame": [NAME, INDEX, DRAGICON, DRAGMODE, HELPID, WHATSID, TAG, TOOLTIP, VISIBLE, TABINDEX] + POSSIZE +
+               _WL_BASE + [_c("BackColor", BTNFACE), _e("BorderStyle", "wlborder", 0), CAPTION,
+                           _c("ForeColor", BTNTEXT), _WL_DROP],
+    "WLCommand": _OCX_EXT + _WL_BASE + _WL_BUTTON + [_b("Cancel", False, "Misc"), _b("Default", False, "Misc")],
+    "WLCheck": _OCX_EXT + _WL_BASE + _WL_BUTTON + DATA + [_e("Alignment", "wlalign", 0), _c("ForeColor", BTNTEXT),
+                                                           _e("Value", "wlcheckvalue", 0, "Misc")],
+    "WLOption": _OCX_EXT + _WL_BASE + _WL_BUTTON + [_e("Alignment", "wlalign", 0), _c("ForeColor", BTNTEXT),
+                                                     _s("Group", "", "Misc"), _b("Value", False, "Misc")],
+    "WLList": _OCX_EXT + _WL_BASE + DATA + [_WL_BACK, P("Columns", "int", 0, category="List"), _WL_FORE,
+                                            P("IntegralHeight", "bool", True, category="List", always=True),
+                                            _e("MultiSelect", "wlmultiselect", 0, "Behavior"), _WL_DRAG, _WL_DROP,
+                                            _b("Sorted", False, "List"), _e("Style", "wlliststyle", 0)],
+    "WLCombo": _OCX_EXT + _WL_BASE + DATA + [_WL_BACK, _WL_FORE, _b("IntegralHeight", True, "List"),
+                                             _b("Locked", False, "Misc"), _WL_DRAG, _WL_DROP, _b("Sorted", False, "List"),
+                                             _e("Style", "wlcombostyle", 0), P("Text", "text", "", category="Text")],
+    "WLHScroll": _WL_SCROLL, "WLVScroll": _WL_SCROLL,
+})
+WL_TYPES = {"WLText", "WLFrame", "WLCommand", "WLCheck", "WLOption", "WLList", "WLCombo", "WLHScroll", "WLVScroll"}
+
+# phase 30: the old controls of the VB6 CD (MFC: THREED32, GAUGE32, SPIN32, KEYSTA32, ANIBTN32, GRID32, MSOUTL32,
+# GRAPH32); their enums by the names of their type libraries and the defaults of the .ocx (VB6 oracles DEV-30 d1 / d2,
+# r1 .. r4); the colours are written as numbers, a Boolean True always
+def _mp(prefix):
+    return [(v, prefix + n) for v, n in ((0, "Default"), (1, "Arrow"), (2, "Cross"), (3, "IBeam"), (4, "Icon"),
+                                          (5, "Size"), (6, "SizeNESW"), (7, "SizeNS"), (8, "SizeNWSE"), (9, "SizeEW"),
+                                          (10, "UpArrow"), (11, "Hourglass"), (12, "NoDrop"), (13, "ArrowHourglass"),
+                                          (14, "ArrowQuestion"), (15, "SizeAll"), (99, "Custom"))]
+
+
+ENUMS.update({
+    "ssmp": _mp("ss"), "gaump": _mp("gau"), "spnmp": _mp("spn"), "keymp": _mp("key"), "animp": _mp("ani"),
+    "grdmp": _mp("grd"), "outmp": _mp("out"),
+    "ssfont3d": [(0, "ssNone"), (1, "ssRaisedLight"), (2, "ssRaisedHeavy"), (3, "ssInsetLight"), (4, "ssInsetHeavy")],
+    "ssalignto": [(0, "ssTextRight"), (1, "ssTextLeft")],
+    "ssalignframe": [(0, "ssLeftJustify"), (1, "ssRightJustify"), (2, "ssCenter")],
+    "ssshadowcolor": [(0, "ssDarkGrey"), (1, "ssBlack")],
+    "ssshadowstyle": [(0, "ssInset"), (1, "ssRaised")],
+    "ssautosizebtn": [(0, "ssNone"), (1, "ssPictureToButton"), (2, "ssButtonToPicture")],
+    "ssbevel": [(0, "ssNone"), (1, "ssInset"), (2, "ssRaised")],
+    "ssflood": [(0, "ssNone"), (1, "ssLeftToRight"), (2, "ssRightToLeft"), (3, "ssTopToBottom"), (4, "ssBottomToTop"),
+                (5, "ssWideningCircle")],
+    "ssalignpanel": [(0, "ssLeftTop"), (1, "ssLeftMiddle"), (2, "ssLeftBottom"), (3, "ssRightTop"),
+                     (4, "ssRightMiddle"), (5, "ssRightBottom"), (6, "ssCenterTop"), (7, "ssCenterMiddle"),
+                     (8, "ssCenterBottom")],
+    "ssautosizepanel": [(0, "ssNone"), (1, "ssWidthToCaption"), (2, "ssHeightToCaption"), (3, "ssChildToPanel")],
+    "sspicdn": [(0, "ssNoChange"), (1, "ssDither"), (2, "ssInvert")],
+    "gaustyle": [(0, "gauHoriz"), (1, "gauVert"), (2, "gauSemi"), (3, "gauFull")],
+    "spnorient": [(0, "spnVertical"), (1, "spnHorizontal")],
+    "keystyle": [(0, "keyCapsLock"), (1, "keyNumLock"), (2, "keyInsert"), (3, "keyScrollLock")],
+    "anicycle": [(0, "aniHalfHalf"), (1, "aniByFrame"), (2, "aniTwoStateHalfHalf")],
+    "anitextpos": [(0, "aniTextOnPicture"), (1, "aniTextRight"), (2, "aniTextLeft"), (3, "aniTextAbove"),
+                   (4, "aniTextBelow")],
+    "anidraw": [(0, "aniAsDefined"), (1, "aniAutoSize"), (2, "aniStretch")],
+    "aniclick": [(0, "aniAnywhere"), (1, "aniTextOrPicture"), (2, "aniPictureOnly"), (3, "aniTextOnly")],
+    "aniborder": [(0, "aniNone"), (1, "aniFixedSingle")],
+    "grdborder": [(0, "grdNone"), (1, "grdFixedSingle")],
+    "grdscroll": [(0, "grdNone"), (1, "grdHorizontal"), (2, "grdVertical"), (3, "grdBoth")],
+    "grdfill": [(0, "grdSingle"), (1, "grdRepeat")],
+    "outborder": [(0, "outNone"), (1, "outFixedSingle")],
+    "outstyle": [(0, "outTextOnly"), (1, "outPictureText"), (2, "outPlusMinusText"), (3, "outPlusPictureText"),
+                 (4, "outTreelinesText"), (5, "outTreelinesPictureText")],
+})
+_NOFOCUS_EXT = [NAME, INDEX, DRAGICON, DRAGMODE, HELPID, WHATSID, TAG, TOOLTIP, VISIBLE, TABINDEX] + POSSIZE
+
+
+def _i30(name, d, cat="Misc"):
+    return P(name, "int", d, category=cat)
+
+
+_SS_BASE = [ENABLED, FONT, MOUSEICON, _e("Font3D", "ssfont3d", 0), _c("ForeColor", BTNTEXT)]
+CLASSES.update({
+    "SSCheck": _OCX_EXT + _SS_BASE + [_e("MousePointer", "ssmp", 0, "Misc"), CAPTION,
+                                      _e("Alignment", "ssalignto", 0), _b("Value", False, "Misc")],
+    "SSOption": _OCX_EXT + _SS_BASE + [_e("MousePointer", "ssmp", 0, "Misc"), CAPTION,
+                                       _e("Alignment", "ssalignto", 0), _b("Value", False, "Misc")],
+    "SSFrame": _NOFOCUS_EXT + _SS_BASE + [_e("MousePointer", "ssmp", 0, "Misc"), CAPTION,
+                                          _e("Alignment", "ssalignframe", 0), _e("ShadowColor", "ssshadowcolor", 0),
+                                          _e("ShadowStyle", "ssshadowstyle", 0)],
+    "SSCommand": _OCX_EXT + _SS_BASE + [_e("MousePointer", "ssmp", 0, "Misc"), CAPTION,
+                                        _e("AutoSize", "ssautosizebtn", 0), _i30("BevelWidth", 2, "Appearance"),
+                                        _b("Outline", True, "Appearance"), _pic("Picture", "Appearance"),
+                                        _b("RoundedCorners", True, "Appearance"), _b("Value", False, "Misc")],
+    "SSPanel": _NOFOCUS_EXT + _SS_BASE + [_e("MousePointer", "ssmp", 0, "Misc"), CAPTION, _c("BackColor", BTNFACE),
+                                          _e("Alignment", "ssalignpanel", 7), _e("Autosize", "ssautosizepanel", 0),
+                                          _e("BevelInner", "ssbevel", 0), _e("BevelOuter", "ssbevel", 2),
+                                          _i30("BevelWidth", 1, "Appearance"), _i30("BorderWidth", 3, "Appearance"),
+                                          _c("FloodColor", 0xFF0000), _i30("FloodPercent", 0),
+                                          _b("FloodShowPct", True, "Misc"), _e("FloodType", "ssflood", 0),
+                                          _b("Outline", False, "Appearance"), _b("RoundedCorners", True, "Appearance"),
+                                          _e("ShadowColor", "ssshadowcolor", 0)],
+    "SSRibbon": _NOFOCUS_EXT + [ENABLED, MOUSEICON, _e("MousePointer", "ssmp", 0, "Misc"), _c("BackColor", BTNFACE),
+                            _e("Autosize", "ssautosizebtn", 0), _i30("BevelWidth", 2, "Appearance"),
+                            _b("GroupAllowAllUp", True, "Misc"), _i30("GroupNumber", 1),
+                            _b("Outline", True, "Appearance"), _pic("PictureDisabled", "Appearance"),
+                            _pic("PictureDn", "Appearance"), _e("PictureDnChange", "sspicdn", 1),
+                            _pic("PictureUp", "Appearance"), _b("RoundedCorners", True, "Appearance"),
+                            _b("Value", False, "Misc")],
+    "Gauge": _OCX_EXT + [ENABLED, MOUSEICON, _e("MousePointer", "gaump", 0, "Misc"), _c("BackColor", BTNFACE),
+                         _c("ForeColor", BTNTEXT), _b("Autosize", False, "Misc"), _i30("InnerBottom", 5),
+                         _i30("InnerLeft", 5), _i30("InnerRight", 5), _i30("InnerTop", 5), _i30("Max", 100),
+                         _i30("Min", 0), _i30("NeedleWidth", 1), _pic("Picture", "Appearance"),
+                         _e("Style", "gaustyle", 0), _i30("Value", 0)],
+    "SpinButton": _NOFOCUS_EXT + [ENABLED, MOUSEICON, _e("MousePointer", "spnmp", 0, "Misc"), _c("BackColor", BTNFACE),
+                                  _c("BorderColor", 0x80000006), _i30("BorderThickness", 1), _i30("Delay", 250),
+                                  _c("ForeColor", BTNTEXT), _c("LightColor", 0x80000014), _c("ShadeColor", 0x80000010),
+                                  _c("ShadowBackColor", 0x80000005), _c("ShadowForeColor", BTNTEXT),
+                                  _i30("ShadowThickness", 0), _e("SpinOrientation", "spnorient", 0),
+                                  _i30("TdThickness", 0)],
+    "MhState": _OCX_EXT + [ENABLED, MOUSEICON, _e("MousePointer", "keymp", 0, "Misc"), _c("BackColor", BTNFACE),
+                           _b("Autosize", False, "Misc"), _e("Style", "keystyle", 0), _i30("TimerInterval", 1000),
+                           _b("Value", False, "Misc")],
+    "AniPushButton": _OCX_EXT + [ENABLED, FONT, MOUSEICON, _e("MousePointer", "animp", 0, "Misc"), CAPTION,
+                                 _c("BackColor", BTNFACE), _c("ForeColor", BTNTEXT),
+                                 _e("BorderStyle", "aniborder", 0), _b("ClearFirst", False, "Misc"),
+                                 _e("ClickFilter", "aniclick", 0, "Misc"), _e("Cycle", "anicycle", 0, "Misc"),
+                                 _b("HideFocusBox", False, "Misc"), _e("PictDrawMode", "anidraw", 0),
+                                 P("Picture", "readonly", None, category="Appearance"), _i30("PictureXpos", 50),
+                                 _i30("PictureYpos", 50), _i30("Speed", 0), _e("TextPosition", "anitextpos", 0),
+                                 _i30("TextXpos", 50), _i30("TextYpos", 50), _i30("Value", 1)],
+    "Grid": _OCX_EXT + [ENABLED, FONT, MOUSEICON, _e("MousePointer", "grdmp", 0, "Misc"), _c("BackColor", WINDOW),
+                        _e("BorderStyle", "grdborder", 1), _i30("Cols", 2), _e("FillStyle", "grdfill", 0),
+                        _i30("FixedCols", 1), _i30("FixedRows", 1), _c("ForeColor", BTNTEXT),
+                        _b("GridLines", True, "Appearance"), _i30("GridLineWidth", 1, "Appearance"),
+                        _b("HighLight", True, "Appearance"), _i30("Rows", 2), _e("ScrollBars", "grdscroll", 3)],
+    "Outline": _OCX_EXT + [ENABLED, FONT, MOUSEICON, _e("MousePointer", "outmp", 0, "Misc"), _c("BackColor", BTNFACE),
+                           _e("BorderStyle", "outborder", 1), _c("ForeColor", BTNTEXT),
+                           _s("PathSeparator", "\\"),
+                           _pic("PictureClosed", "Appearance"), _pic("PictureLeaf", "Appearance"),
+                           _pic("PictureMinus", "Appearance"), _pic("PictureOpen", "Appearance"),
+                           _pic("PicturePlus", "Appearance"), _e("Style", "outstyle", 3)],
+})
+_GPH_COLORS = [(0, "gphBlack"), (1, "gphBlue"), (2, "gphGreen"), (3, "gphCyan"), (4, "gphRed"), (5, "gphMagenta"),
+               (6, "gphBrown"), (7, "gphLightGray"), (8, "gphDarkGray"), (9, "gphLightBlue"), (10, "gphLightGreen"),
+               (11, "gphLightCyan"), (12, "gphLightRed"), (13, "gphLightMagenta"), (14, "gphYellow"), (15, "gphWhite")]
+ENUMS.update({
+    "gphcolor": _GPH_COLORS, "gphfore": _GPH_COLORS + [(16, "gphAutoBlackWhite")],
+    "gphautoinc": [(0, "gphOff"), (1, "gphOn")], "gphrandom": [(0, "gphOff"), (1, "gphOn")],
+    "gphdatareset": [(0, "gphNone"), (1, "gphGraphData"), (2, "gphColorData"), (3, "gphExtraData"), (4, "gphLabelText"),
+                     (5, "gphLegendText"), (6, "gphPatternData"), (7, "gphSymbolData"), (8, "gphXPosData"),
+                     (9, "gphAllData"), (10, "gphFontInfo")],
+    "gphdrawmode": [(0, "gphNoAction"), (1, "gphClear"), (2, "gphDraw"), (3, "gphBlit"), (4, "gphCopy"), (5, "gphPrint"),
+                    (6, "gphWrite")],
+    "gphdrawstyle": [(0, "gphMonochrome"), (1, "gphColor")],
+    "gphfontfamily": [(0, "gphRoman"), (1, "gphSwiss"), (2, "gphModern")],
+    "gphfontstyle": [(0, "gphDefault"), (1, "gphItalic"), (2, "gphBold"), (3, "gphBoldItalic"), (4, "gphUnderlined"),
+                     (5, "gphUnderlinedItalic"), (6, "gphUnderlinedBold"), (7, "gphUnderlinedBoldItalic")],
+    "gphfontuse": [(0, "gphGraphTitle"), (1, "gphOtherTitles"), (2, "gphLabels"), (3, "gphLegend"), (4, "gphAllText")],
+    "gphtype": [(0, "gphNone"), (1, "gphPie2D"), (2, "gphPie3D"), (3, "gphBar2D"), (4, "gphBar3D"), (5, "gphGantt"),
+                (6, "gphLine"), (7, "gphLogLin"), (8, "gphArea"), (9, "gphScatter"), (10, "gphPolar"), (11, "gphHLC")],
+    "gphgrid": [(0, "gphNone"), (1, "gphHorizontal"), (2, "gphVertical"), (3, "gphBoth")],
+    "gphindex": [(0, "gphStandard"), (1, "gphEnhanced")],
+    "gphlabels": [(0, "gphOff"), (1, "gphOn"), (2, "gphXAxisLabelsOnly"), (3, "gphYAxisLabelsOnly")],
+    "gphlegendstyle": [(0, "gphMonochrome"), (1, "gphColor")],
+    "gphlinestats": [(i, n) for i, n in enumerate(("gphNone", "gphMean", "gphMinmax", "gphMeanMinmax", "gphStddev",
+                                                    "gphStddevMean", "gphStddevMinmax", "gphStddevMinmaxMean",
+                                                    "gphBestfit", "gphBestfitMean", "gphBestfitMinmax",
+                                                    "gphBestfitMinmaxMean", "gphBestfitStddev", "gphBestfitStddevMean",
+                                                    "gphBestfitStddevMinmax", "gphAll"))],
+    "gphpalette": [(0, "gphDefault"), (1, "gphPastel"), (2, "gphGrayscale")],
+    "gphpatlines": [(0, "gphPatternOff"), (1, "gphPatternOn")],
+    "gphprintstyle": [(0, "gphMonochrome"), (1, "gphColor"), (2, "gphMonochromeWithBorder"), (3, "gphColorWithBorder")],
+    "gphthick": [(0, "gphLinesOff"), (1, "gphLinesOn")],
+    "gphticks": [(0, "gphTicksOff"), (1, "gphTicksOn"), (2, "gphXAxisTicksOnly"), (3, "gphYAxisTicksOnly")],
+    "gphyaxispos": [(0, "gphDefault"), (1, "gphAlignLeft"), (2, "gphAlignRight")],
+    "gphyaxisstyle": [(0, "gphDefault"), (1, "gphVariableOrigin"), (2, "gphUserDefined")],
+    "gphborder": [(0, "gphNone"), (1, "gphFixedSingle")],
+})
+# the Graph (phase 30e): its scalar properties; its arrays (GraphData ...) stay in the .frm as VB6 wrote them (d4)
+CLASSES["Graph"] = _NOFOCUS_EXT + [
+    ENABLED, _e("AutoInc", "gphautoinc", 1, "Misc"), _e("Background", "gphcolor", 15),
+    P("BorderStyle", "enum", 1, "gphborder", "Appearance", always=True),
+    _s("BottomTitle", "", "Misc"), _e("DataReset", "gphdatareset", 0, "Misc"), _e("DrawMode", "gphdrawmode", 2, "Misc"),
+    _e("DrawStyle", "gphdrawstyle", 1), _e("FontUse", "gphfontuse", 0, "Misc"), _e("Foreground", "gphfore", 16),
+    _s("GraphCaption", "", "Misc"), _i30("GraphStyle", 0), _s("GraphTitle", "", "Misc"), _e("GraphType", "gphtype", 3, "Misc"),
+    _e("GridStyle", "gphgrid", 0), _e("IndexStyle", "gphindex", 0, "Misc"), _i30("LabelEvery", 1),
+    _e("Labels", "gphlabels", 1, "Misc"), _s("LeftTitle", "", "Misc"), _e("LegendStyle", "gphlegendstyle", 0),
+    _e("LineStats", "gphlinestats", 0, "Misc"), _i30("NumPoints", 5), _i30("NumSets", 1), _e("Palette", "gphpalette", 0),
+    _e("PatternedLines", "gphpatlines", 0), _e("PrintStyle", "gphprintstyle", 0, "Misc"),
+    P("RandomData", "enum", 1, "gphrandom", "Misc", always=True), _e("ThickLines", "gphthick", 1), _i30("TickEvery", 1),
+    _e("Ticks", "gphticks", 1, "Misc"), P("YAxisMax", "num", 0, category="Misc"), P("YAxisMin", "num", 0, category="Misc"),
+    _e("YAxisPos", "gphyaxispos", 0, "Misc"), _e("YAxisStyle", "gphyaxisstyle", 0, "Misc"), _i30("YAxisTicks", 1)]
+OLD_TYPES = {"SSCheck", "SSOption", "SSFrame", "SSCommand", "SSPanel", "SSRibbon", "Gauge", "SpinButton", "MhState",
+             "AniPushButton", "Grid", "Outline", "Graph"}
+
 # the frame of a form window at design time in pixels (left, top, right, bottom), as Windows 7
 # draws it (VB6 oracle d_props: a Fixed Dialog with a menu, Width 6000 -> ClientWidth 5910);
 # a menu bar adds 20 pixels at the top
@@ -1710,7 +1935,7 @@ def _insert_item(ctl, item, name):
                 pos = i if pos is None else pos
                 break
             n = getattr(it, "name", "")
-            if n == "_Version" or (n in bag and bag.index(n) < rank):
+            if n in ("_Version", "_StockProps") or (n in bag and bag.index(n) < rank):
                 pos = i + 1
         ctl.order.insert(len(ctl.order) if pos is None else pos, ("p", item))
         return
@@ -1805,7 +2030,10 @@ def apply(ctl, p, value):
     if p.kind in ("string", "text") and needs_frx(value):
         put(ctl, p.name, FrxData("text" if p.name == "Text" else "string", value))
         return
-    if not p.always and p.default is not None and _same(p, value, p.default):
+    from .ocxlib import is_mfc
+    mfc = is_mfc(getattr(ctl, "cls", ""))
+    if not p.always and p.default is not None and _same(p, value, p.default) and \
+            not (mfc and p.kind == "bool" and value):   # MFC writes a True always (DEV-30 d1)
         remove(ctl, p.name)
         return
     if p.kind == "bool":
@@ -1813,7 +2041,7 @@ def apply(ctl, p, value):
     elif p.kind == "enum":
         bag = _bag_of(ctl)
         put(ctl, p.name, int(value), None if bag and p.name in bag else frm_comment(p, int(value)))
-    elif p.kind == "color" and getattr(ctl, "type_name", "") == "DataRepeater":
+    elif p.kind == "color" and (getattr(ctl, "type_name", "") in WL_TYPES | {"DataRepeater"} or mfc):
         v = int(value) & 0xFFFFFFFF                 # a number, as the DataRepeater writes it (VB6 oracle f_drep3)
         put(ctl, p.name, v - 0x100000000 if v >= 0x80000000 else v)
     elif p.kind == "color":
@@ -1846,9 +2074,12 @@ def set_font(ctl, f, default_font):
         return
     remove(ctl, "Font", block=True)
     keys = ("Name", "Size", "Weight", "Underline", "Italic", "Strikethrough")
-    if all(_fcmp(f[k], default_font[k]) for k in keys):
-        return
-    blk = PropertyBlock("Font")
+    from .ocxlib import control_of
+    lc = control_of(getattr(ctl, "cls", ""))
+    if all(_fcmp(f[k], default_font[k]) for k in keys) and not (lc and lc[1].font_always):
+        return                                  # (an old control of MFC writes its Font always: DEV-30 d0)
+    # (the Font of an ActiveX control: a StdFont, its CLSID after the name - DEV-30 d0)
+    blk = PropertyBlock("Font", "{0BE35203-8F91-11CE-9DE3-00AA004BB851}" if lc else None)
     blk.items = [Property("Name", str(f["Name"])), Property("Size", font_size(f["Size"])),
                  Property("Charset", int(f["Charset"] or 0)), Property("Weight", int(f["Weight"])),
                  Property("Underline", bool(f["Underline"])), Property("Italic", bool(f["Italic"])),

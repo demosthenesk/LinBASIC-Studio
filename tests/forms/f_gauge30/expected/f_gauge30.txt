@@ -1,0 +1,67 @@
+Gauge1 Gauge hWnd True TabIndex 0
+Gauge2 Gauge hWnd True TabIndex 1
+SpinButton1 SpinButton hWnd True TabIndex 2
+MhState1 MhState hWnd True TabIndex 3
+AniPushButton1 AniPushButton hWnd True TabIndex 4
+AniPushButton2 AniPushButton hWnd True TabIndex 5
+== Gauge
+min 0 max 100 value 0 style 0 needle 1 inner 5555
+Gauge2 2 30
+  ev Gauge1_Change 50
+value 50 ok min 0 max 100 value 50
+value 50 again ok min 0 max 100 value 50
+  ev Gauge1_Change 40
+max 40 ok min 0 max 40 value 40
+min 45 err 380 Invalid Property Value min 0 max 40 value 40
+min 39 ok min 39 max 40 value 40
+min 40 err 380 Invalid Property Value min 39 max 40 value 40
+max 39 err 380 Invalid Property Value min 39 max 40 value 40
+reset ok min 0 max 100 value 40
+value 101 err 380 Invalid Property Value min 0 max 100 value 100
+value -1 err 380 Invalid Property Value min 0 max 100 value 0
+value 0 ok min 0 max 100 value 0
+max 32767 ok min 0 max 32767 value 0
+innertop 0 ok 0
+needle 0 err 380 Invalid Property Value 1
+== SpinButton
+orient 0 delay 250 td 0 border 1 shadow 0
+orient 1 ok 1
+delay 0 ok 0
+delay -1 err 30000 Negative value invalid for this property 0
+lightcolor -1 ok -1
+shadecolor bad ok -2147483495
+== MhState
+style 0 interval 1000 autosize False
+style 4 err 380 Invalid property value 0
+interval 0 ok 0
+interval 100000 ok 100000
+== AniPushButton
+value 1 frame 1 cycle 0 caption AniPushButton1 textpos 0 speed 0 version 1024
+value 1 ok 1
+value 2 err 380 Invalid property value 1
+caption ok Ani &one
+frame 1 ok
+specialop 1 ok
+picture Picture ok
+  ev Gauge1_GotFocus
+  ev AniPushButton1_Click 1
+  ev AniPushButton1_GotFocus
+== keyboard
+active AniPushButton1
+gauge SetFocus ok Gauge1
+  ev Gauge1_GotFocus
+right -> min 0 max 32767 value 0 active Gauge2
+  ev MhState1_GotFocus
+tab -> MhState1
+ani SetFocus ok AniPushButton1
+  ev AniPushButton1_GotFocus
+  ev AniPushButton1_KeyDown 32
+  ev AniPushButton1_KeyUp 32
+  ev AniPushButton1_Click 1
+space -> 1
+  ev AniPushButton1_KeyDown 13
+  ev AniPushButton1_KeyUp 13
+enter -> 1 active AniPushButton1
+  ev AniPushButton2_GotFocus
+tab -> AniPushButton2
+== end

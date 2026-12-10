@@ -1,0 +1,563 @@
+{
+ "library": "KeyStatLib",
+ "short": "KeyStatLib",
+ "guid": "{B9D22273-0C24-101B-AEBD-04021C009402}",
+ "version": "1.0",
+ "lcid": 1033,
+ "helpfile": "CTRLREF.HLP",
+ "file": "KEYSTA32.OCX",
+ "types": [
+  {
+   "name": "MousePointerConstants",
+   "kind": "enum",
+   "guid": "{00000000-0000-0000-0000-000000000000}",
+   "flags": [],
+   "helpcontext": 2014503,
+   "members": [
+    {
+     "name": "keyDefault",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "keyArrow",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "keyCross",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "keyIBeam",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    },
+    {
+     "name": "keyIcon",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 4
+    },
+    {
+     "name": "keySize",
+     "memid": 1073741829,
+     "kind": "const",
+     "type": "Long",
+     "value": 5
+    },
+    {
+     "name": "keySizeNESW",
+     "memid": 1073741830,
+     "kind": "const",
+     "type": "Long",
+     "value": 6
+    },
+    {
+     "name": "keySizeNS",
+     "memid": 1073741831,
+     "kind": "const",
+     "type": "Long",
+     "value": 7
+    },
+    {
+     "name": "keySizeNWSE",
+     "memid": 1073741832,
+     "kind": "const",
+     "type": "Long",
+     "value": 8
+    },
+    {
+     "name": "keySizeEW",
+     "memid": 1073741833,
+     "kind": "const",
+     "type": "Long",
+     "value": 9
+    },
+    {
+     "name": "keyUpArrow",
+     "memid": 1073741834,
+     "kind": "const",
+     "type": "Long",
+     "value": 10
+    },
+    {
+     "name": "keyHourglass",
+     "memid": 1073741835,
+     "kind": "const",
+     "type": "Long",
+     "value": 11
+    },
+    {
+     "name": "keyNoDrop",
+     "memid": 1073741836,
+     "kind": "const",
+     "type": "Long",
+     "value": 12
+    },
+    {
+     "name": "keyArrowHourglass",
+     "memid": 1073741837,
+     "kind": "const",
+     "type": "Long",
+     "value": 13
+    },
+    {
+     "name": "keyArrowQuestion",
+     "memid": 1073741838,
+     "kind": "const",
+     "type": "Long",
+     "value": 14
+    },
+    {
+     "name": "keySizeAll",
+     "memid": 1073741839,
+     "kind": "const",
+     "type": "Long",
+     "value": 15
+    },
+    {
+     "name": "keyCustom",
+     "memid": 1073741840,
+     "kind": "const",
+     "type": "Long",
+     "value": 99
+    }
+   ]
+  },
+  {
+   "name": "enumMousePointerConstants",
+   "kind": "enum",
+   "guid": "{00000000-0000-0000-0000-000000000000}",
+   "flags": [
+    "hidden"
+   ],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "_Default",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "_Arrow",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "_Cross",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "_IBeam",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    },
+    {
+     "name": "_Icon",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 4
+    },
+    {
+     "name": "_Size",
+     "memid": 1073741829,
+     "kind": "const",
+     "type": "Long",
+     "value": 5
+    },
+    {
+     "name": "_SizeNESW",
+     "memid": 1073741830,
+     "kind": "const",
+     "type": "Long",
+     "value": 6
+    },
+    {
+     "name": "_SizeNS",
+     "memid": 1073741831,
+     "kind": "const",
+     "type": "Long",
+     "value": 7
+    },
+    {
+     "name": "_SizeNWSE",
+     "memid": 1073741832,
+     "kind": "const",
+     "type": "Long",
+     "value": 8
+    },
+    {
+     "name": "_SizeEW",
+     "memid": 1073741833,
+     "kind": "const",
+     "type": "Long",
+     "value": 9
+    },
+    {
+     "name": "_UpArrow",
+     "memid": 1073741834,
+     "kind": "const",
+     "type": "Long",
+     "value": 10
+    },
+    {
+     "name": "_Hourglass",
+     "memid": 1073741835,
+     "kind": "const",
+     "type": "Long",
+     "value": 11
+    },
+    {
+     "name": "_NoDrop",
+     "memid": 1073741836,
+     "kind": "const",
+     "type": "Long",
+     "value": 12
+    },
+    {
+     "name": "_ArrowHourglass",
+     "memid": 1073741837,
+     "kind": "const",
+     "type": "Long",
+     "value": 13
+    },
+    {
+     "name": "_ArrowQuestion",
+     "memid": 1073741838,
+     "kind": "const",
+     "type": "Long",
+     "value": 14
+    },
+    {
+     "name": "_SizeAll",
+     "memid": 1073741839,
+     "kind": "const",
+     "type": "Long",
+     "value": 15
+    },
+    {
+     "name": "_Custom",
+     "memid": 1073741840,
+     "kind": "const",
+     "type": "Long",
+     "value": 99
+    }
+   ]
+  },
+  {
+   "name": "EnumStyleConstants",
+   "kind": "enum",
+   "guid": "{00000000-0000-0000-0000-000000000000}",
+   "flags": [
+    "hidden"
+   ],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "_CapsLock",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "_NumLock",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "_Insert",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "_ScrollLock",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "name": "StyleConstants",
+   "kind": "enum",
+   "guid": "{00000000-0000-0000-0000-000000000000}",
+   "flags": [],
+   "helpcontext": 2014476,
+   "members": [
+    {
+     "name": "keyCapsLock",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "keyNumLock",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "keyInsert",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "keyScrollLock",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "name": "_DKeystat",
+   "kind": "dispatch",
+   "guid": "{B9D22271-0C24-101B-AEBD-04021C009402}",
+   "flags": [
+    "hidden",
+    "nonextensible"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "#10",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Style",
+     "memid": 2,
+     "kind": "var",
+     "type": "EnumStyleConstants"
+    },
+    {
+     "name": "Autosize",
+     "memid": 3,
+     "kind": "var",
+     "type": "Boolean"
+    },
+    {
+     "name": "TimerInterval",
+     "memid": 4,
+     "kind": "var",
+     "type": "Long"
+    },
+    {
+     "name": "Enabled",
+     "memid": -514,
+     "kind": "var",
+     "type": "Boolean",
+     "flags": [
+      "bindable",
+      "requestedit"
+     ]
+    },
+    {
+     "name": "BackColor",
+     "memid": -501,
+     "kind": "var",
+     "type": "olepro32.dll:#0",
+     "flags": [
+      "bindable",
+      "requestedit"
+     ]
+    },
+    {
+     "name": "MousePointer",
+     "memid": 1,
+     "kind": "var",
+     "type": "enumMousePointerConstants"
+    },
+    {
+     "name": "MouseIcon",
+     "memid": 5,
+     "kind": "var",
+     "type": "olepro32.dll:#30"
+    },
+    {
+     "name": "Value",
+     "memid": 6,
+     "kind": "var",
+     "type": "Boolean"
+    },
+    {
+     "name": "_Value",
+     "memid": 0,
+     "kind": "var",
+     "type": "Boolean"
+    },
+    {
+     "name": "hWnd",
+     "memid": -515,
+     "kind": "var",
+     "type": "olepro32.dll:#13"
+    },
+    {
+     "name": "Refresh",
+     "memid": -550,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    },
+    {
+     "name": "AboutBox",
+     "memid": -552,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [],
+     "flags": [
+      "hidden"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "_DKeystatEvents",
+   "kind": "dispatch",
+   "guid": "{B9D22272-0C24-101B-AEBD-04021C009402}",
+   "flags": [],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole32.tlb:#4",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Change",
+     "memid": 1,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    },
+    {
+     "name": "Click",
+     "memid": -600,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    },
+    {
+     "name": "KeyDown",
+     "memid": -602,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "KeyCode",
+       "type": "Integer",
+       "byref": true,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "KeyPress",
+     "memid": -603,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "KeyAscii",
+       "type": "Integer",
+       "byref": true,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "KeyUp",
+     "memid": -604,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "KeyCode",
+       "type": "Integer",
+       "byref": true,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "MhState",
+   "kind": "coclass",
+   "guid": "{B9D22270-0C24-101B-AEBD-04021C009402}",
+   "flags": [
+    "cancreate",
+    "licensed",
+    "control"
+   ],
+   "helpcontext": 2012196,
+   "implements": [
+    {
+     "name": "_DKeystat",
+     "default": true,
+     "source": false
+    },
+    {
+     "name": "_DKeystatEvents",
+     "default": true,
+     "source": true
+    }
+   ]
+  }
+ ]
+}

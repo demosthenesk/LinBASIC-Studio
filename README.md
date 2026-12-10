@@ -730,6 +730,11 @@ The whole VB6 language is compiled:
 | MSWINSCK.OCX | Winsock (TCP and UDP) |
 | MSINET.OCX | Internet Transfer control (Inet: HTTP, HTTPS, FTP) |
 | MSMAPI32.OCX | MAPISession, MAPIMessages (Linux: sends through SMTP / sendmail or the mail program, reads a local Maildir; Windows: the system's Simple MAPI) |
+| MSWLESS.OCX | Windowless Controls: WLText, WLFrame, WLCommand, WLCheck, WLOption, WLCombo, WLList, WLHScroll, WLVScroll (no hWnd; WLOption grouped by its Group property; the WLFrame is not a container) |
+| THREED32.OCX | Sheridan 3D Controls (VB6 CD, Common\Tools\VB\Controls): SSCheck, SSOption, SSCommand, SSRibbon, SSFrame, SSPanel (bevels, Font3D, the flood of SSPanel; SSFrame and SSPanel are containers; SSRibbon groups by GroupNumber) |
+| GAUGE32.OCX, SPIN32.OCX, KEYSTA32.OCX, ANIBTN32.OCX | Gauge (bars and needles), SpinButton (SpinUp / SpinDown while held), MhState (the lock keys), AniPushButton |
+| GRID32.OCX, MSOUTL32.OCX | Grid (cells, Clip, AddItem / RemoveItem, the selection and its events), Outline (levels, Expand / Collapse, FullPath) |
+| GRAPH32.OCX | Graph: the data by ThisSet / ThisPoint / AutoInc, QuickData and the Ascii* strings, labels, legends, colours; Pie 2D / 3D, Bar 2D / 3D, Gantt, Line, Log/Lin, Area, Scatter, Polar, High-Low-Close |
 
 * **Multimedia:** `mciSendString` and the MCI devices waveaudio, sequencer (MIDI), avivideo,
   mpegvideo and cdaudio. On Linux they play through GStreamer. The mixer API of winmm (`mixerOpen`,
@@ -3469,6 +3474,15 @@ network and no access to your desktop session or your screen.
   Shift+F1 and WhatsThisMode do the same.
 * **Reports** follow the fonts of the computer, so an exported report has the text of VB6's but
   not always its page breaks.
+* **Windowless Controls (MSWLESS.OCX):** a new WLCombo is written with `ListCount = 0` (VB6 writes a random
+  number there). The controls are drawn as the intrinsic ones of the computer; a WLList moved with the keyboard
+  scrolls without a Scroll event.
+* **The old controls of the VB6 CD (THREED32, GAUGE32, SPIN32, KEYSTA32, ANIBTN32, GRID32, MSOUTL32, GRAPH32):** they
+  are drawn by LinBASIC (close to the .ocx, not pixel for pixel; the Graph in a serif font of the computer). MhState shows
+  and keeps its Value but does not switch the Caps / Num / Scroll Lock of the system. The frames of an AniPushButton
+  (its Picture) are kept in the .frm but not drawn: the caption is. The Graph's data arrays (GraphData, LabelText …) are kept
+  in the .frm as VB6 wrote them; the designer does not edit them (the program can). Grid.ColIsVisible measures a column against the
+  height of the grid, as GRID32.OCX does.
 * **Printing:** the page is drawn at the printer's resolution up to 600 dpi; `TextWidth` follows the
   fonts of the computer (GDI's hinted widths differ by a pixel or two); `PrintForm` prints what the form
   shows (also the AutoRedraw drawing of a PictureBox, which VB6 leaves out) in the colours of the system's

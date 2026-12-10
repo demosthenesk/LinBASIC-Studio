@@ -165,8 +165,9 @@ class OcxPagesDialog(PagesFrame):
         self.tabs.setGeometry(6, 7, pw + 8, ph + 26)
         self.tabs.setUsesScrollButtons(False)
         self.tabs.tabBar().setStyleSheet("QTabBar::tab { padding: 2px 5px; min-width: 0px; }")   # VB6: one row
+        titles = info.get("titles") or {}       # olepro32's stock pages of the VB4 / VB5 controls: Fonts, Colors ...
         for key in self.page_keys:
-            self.tabs.addTab(self._page(key, pages[key], (pw, ph)), pages[key]["title"])
+            self.tabs.addTab(self._page(key, pages[key], (pw, ph)), titles.get(key, pages[key]["title"]))
         fr = info.get("frame") or [0, 0]
         extra = fr[1] - 29 - (ph + 68)          # VB6: its tabs in two rows (MSChart)
         if extra > 10:
@@ -936,7 +937,49 @@ def _richtext_general(dlg, key, w, made):
     by_id(made, 2105).clicked.connect(browse)
 
 
-BY_TITLE = {("ImageList", "General"): _imagelist_general, ("SSTab", "General"): _sstab_general,
+def _wl_list(dlg, key, w, made):
+    """the List page of a WLList / WLCombo (MSWLESS.OCX, phase 29): a line for each item, its ItemData beside it;
+    the .frx keeps them in one record (frx.py WL_LIST_GUID), a WLList writes ListCount when it has items (DEV-29 w0b)"""
+    from lbvc.project.frx import FrxData
+    lst, dat = by_id(made, 202), by_id(made, 203)
+    v = dlg.pending.get("List")
+    if v is None and dlg.designer is not None:  # the record of the .frx (a form loaded) or of the designer
+        v = dlg.designer.module.frx_value(dlg.ctl, "List")
+    items = list(v.data if isinstance(v, FrxData) else v or [])
+    items = [x if isinstance(x, tuple) else (str(x), 0) for x in items]
+    lst.setPlainText("\n".join(s for s, _ in items))
+    dat.setPlainText("\n".join(str(d) for _, d in items))
+
+    def update():
+        names = lst.toPlainText().split("\n")
+        while names and not names[-1]:
+            names.pop()
+        nums = dat.toPlainText().split("\n")
+        pairs = []
+        for i, s in enumerate(names):
+            t = nums[i].strip() if i < len(nums) else ""
+            pairs.append((s, int(t) if t.lstrip("-").isdigit() else 0))
+        sorted_ = raw_value(dlg, "Sorted", False)
+        if sorted_ and str(sorted_).lower() not in ("0", "false"):
+            pairs.sort(key=lambda p: p[0].lower())
+
+        def put(_v, pairs=pairs):
+            V.put(dlg.ctl, "List", FrxData("wllist", pairs))
+            if dlg.ctl.type_name == "WLList":
+                if pairs:
+                    V.put(dlg.ctl, "ListCount", len(pairs))
+                else:
+                    V.remove(dlg.ctl, "ListCount")
+        dlg.raw_apply["List"] = put
+        dlg.changed("List", FrxData("wllist", pairs))
+    lst.textChanged.connect(update)
+    dat.textChanged.connect(update)
+    dlg.bound[key] = {}
+    dlg.unbound[key] = []
+
+
+BY_TITLE = {("WLList", "List"): _wl_list, ("WLCombo", "List"): _wl_list,
+            ("ImageList", "General"): _imagelist_general, ("SSTab", "General"): _sstab_general,
             ("MonthView", "General"): _dates, ("DTPicker", "General"): _dates,
             ("Adodc", "General"): _adodc_general, ("Adodc", "RecordSource"): _adodc_recordsource,
             ("MSRDC", "General"): _msrdc_general, ("CoolBar", "General"): _coolbar_general,

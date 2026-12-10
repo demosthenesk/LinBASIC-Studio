@@ -12,8 +12,12 @@ class OcxControl:
     _Version VB6 writes, and the properties a new one gets"""
 
     def __init__(self, cls, base, w, h, version=393216, invisible=False, container=False, extra=None, bag=None,
-                 streamid=None, extent="_"):
+                 streamid=None, extent="_", stock=None, font_always=False):
         self.cls, self.base, self.w, self.h = cls, base, w, h
+        # the old controls of MFC (phase 30): _Version before _ExtentX / _ExtentY, then _StockProps (the mask of
+        # the stock properties); a Boolean True is always written; the colours are numbers; font_always: the Font
+        # is written even when it is the default one
+        self.stock, self.font_always = stock, font_always
         self.extent = extent                     # "_ExtentX" ...; the WebBrowser writes "ExtentX" (no _Version)
         self.streamid = streamid                 # _StreamID before _Version (the DataRepeater)
         self.version, self.invisible, self.container = version, invisible, container
@@ -203,7 +207,147 @@ LIBS = [
     OcxLib("PicClip", "{27395F88-0C0C-101B-A3C9-08002B2F49FB}", "1.1", "PICCLP32.OCX",
            "Microsoft PictureClip Control 6.0 (SP6)",
            [OcxControl("PictureClip", "PictureClip", 1215, 1215, extra=[("_StockProps", 0)])]),
+    # phase 29: the Windowless Controls (runtime/forms/wless.inc: the intrinsic controls); as the VB6 IDE writes them
+    # (VB6 oracle DEV-29 w0: the defaults of a double click in the Toolbox; w0b: the order of each control's own
+    # properties); the WLCombo writes a ListCount VB6 does not set (a random number): a new one here writes 0
+    OcxLib("MSWLess", "{CFC13920-9EF4-11D0-B72F-0000C04D4C0A}", "6.0", "MSWLESS.OCX",
+           "Microsoft Windowless Controls 6.0",
+           [OcxControl("WLText", "WLText", 1575, 735,
+                       extra=[("Text", "$NAME"), ("ForeColor", -2147483640), ("BackColor", -2147483643),
+                              ("BorderStyle", 1), ("Appearance", 1)],
+                       bag=["MaxLength", "Alignment", "ScrollBars", "HideSelection", "Locked", "MultiLine",
+                            "RightToLeft", "PasswordChar", "Text", "ForeColor", "BackColor", "BorderStyle",
+                            "Appearance", "MousePointer", "Enabled", "Font", "MouseIcon", "OLEDragMode",
+                            "OLEDropMode"]),
+            OcxControl("WLFrame", "WLFrame", 1575, 735,
+                       extra=[("Caption", "$NAME"), ("BorderStyle", 1), ("Appearance", 1)],
+                       bag=["Caption", "ForeColor", "BackColor", "BorderStyle", "Appearance", "MousePointer",
+                            "Enabled", "Font", "MouseIcon", "OLEDropMode"]),
+            OcxControl("WLCommand", "WLCommand", 1575, 735,
+                       extra=[("Caption", "$NAME"), ("Appearance", 1)],
+                       bag=["Caption", "BackColor", "Appearance", "MousePointer", "Enabled", "Font", "MouseIcon",
+                            "OLEDropMode", "Style", "Picture", "DownPicture", "DisabledPicture", "MaskColor",
+                            "UseMaskColor"]),
+            OcxControl("WLCheck", "WLCheck", 1575, 735,
+                       extra=[("Caption", "$NAME"), ("Appearance", 1)],
+                       bag=["Caption", "ForeColor", "BackColor", "Appearance", "MousePointer", "Enabled", "Font",
+                            "MouseIcon", "OLEDropMode", "Alignment", "Value", "Style", "Picture", "DownPicture",
+                            "DisabledPicture", "MaskColor", "UseMaskColor"]),
+            OcxControl("WLOption", "WLOption", 1575, 735,
+                       extra=[("Caption", "$NAME"), ("Appearance", 1)],
+                       bag=["Style", "Alignment", "Picture", "DownPicture", "DisabledPicture", "MaskColor", "Value",
+                            "UseMaskColor", "Group", "Caption", "ForeColor", "BackColor", "Appearance",
+                            "MousePointer", "Enabled", "Font", "MouseIcon", "OLEDropMode"]),
+            OcxControl("WLCombo", "WLCombo", 1575, 315,
+                       extra=[("ListCount", 0), ("Text", "$NAME"), ("ForeColor", -2147483640),
+                              ("BackColor", -2147483643), ("Appearance", 1), ("List", "$WLLIST")],
+                       bag=["Style", "ListCount", "IntegralHeight", "Locked", "Sorted", "Text", "ForeColor",
+                            "BackColor", "Appearance", "MousePointer", "Enabled", "Font", "MouseIcon",
+                            "OLEDragMode", "OLEDropMode", "List"]),
+            OcxControl("WLList", "WLList", 1575, 645,
+                       extra=[("IntegralHeight", True), ("ForeColor", -2147483640), ("BackColor", -2147483643),
+                              ("Appearance", 1), ("List", "$WLLIST")],
+                       bag=["Sorted", "ListCount", "IntegralHeight", "MultiSelect", "Style", "Columns", "ForeColor",
+                            "BackColor", "Appearance", "MousePointer", "Enabled", "Font", "MouseIcon",
+                            "OLEDragMode", "OLEDropMode", "List"]),
+            OcxControl("WLHScroll", "WLHScroll", 1575, 735,
+                       bag=["LargeChange", "SmallChange", "Min", "Max", "Value", "RightToLeft", "MousePointer",
+                            "MouseIcon", "Enabled"]),
+            OcxControl("WLVScroll", "WLVScroll", 1575, 735,
+                       bag=["LargeChange", "SmallChange", "Min", "Max", "Value", "RightToLeft", "MousePointer",
+                            "MouseIcon", "Enabled"])]),
+] + [
+    # phase 30: the old controls of the VB6 CD (Common\Tools\VB\Controls: MFC controls of VB4 / VB5); as the VB6 IDE
+    # writes them (VB6 oracles DEV-30 d0: a double click in the Toolbox; d1 / d2 / d3: the order of each control's
+    # properties, their defaults, pictures and fonts)
+    OcxLib(key, guid, "1.0", file, title, ctls) for key, guid, file, title, ctls in (
+        ("Threed", "{0BA686C6-F7D3-101A-993E-0000C0EF6F5E}", "THREED32.OCX", "Sheridan 3D Controls", [
+            OcxControl("SSCheck", "SSCheck", 1575, 735, version=65536, stock=78, font_always=True,
+                       extra=[("Caption", "$NAME"), ("Font", "$FONT")],
+                       bag=["Caption", "ForeColor", "Font", "Enabled", "Alignment", "Value", "Font3D", "MousePointer",
+                            "MouseIcon"]),
+            OcxControl("SSFrame", "SSFrame", 1575, 735, version=65536, stock=14, font_always=True, container=True,
+                       extra=[("Caption", "$NAME"), ("Font", "$FONT")],
+                       bag=["Caption", "ForeColor", "Font", "Alignment", "ShadowColor", "Font3D", "ShadowStyle",
+                            "MousePointer", "MouseIcon", "Enabled"]),
+            OcxControl("SSCommand", "SSCommand", 1575, 735, version=65536, stock=78, extra=[("Caption", "$NAME")],
+                       bag=["Caption", "ForeColor", "Font", "Enabled", "BevelWidth", "Value", "Font3D", "RoundedCorners",
+                            "Outline", "AutoSize", "Picture", "MousePointer", "MouseIcon"]),
+            OcxControl("SSPanel", "SSPanel", 1575, 735, version=65536, stock=15, font_always=True, container=True,
+                       extra=[("Caption", "$NAME"), ("BackColor", 15790320), ("Font", "$FONT")],
+                       bag=["Caption", "ForeColor", "BackColor", "Font", "BevelWidth", "BorderWidth", "BevelOuter",
+                            "BevelInner", "RoundedCorners", "Outline", "FloodType", "FloodColor", "FloodPercent",
+                            "FloodShowPct", "ShadowColor", "Font3D", "Alignment", "Autosize", "MousePointer",
+                            "MouseIcon", "Enabled"]),
+            OcxControl("SSOption", "SSOption", 1575, 735, version=65536, stock=78, font_always=True,
+                       extra=[("Caption", "$NAME"), ("Font", "$FONT")],
+                       bag=["Caption", "ForeColor", "Font", "Enabled", "Alignment", "Value", "Font3D", "MousePointer",
+                            "MouseIcon"]),
+            OcxControl("SSRibbon", "SSRibbon", 1575, 735, version=65536, stock=65, extra=[("BackColor", 15790320)],
+                       bag=["BackColor", "Enabled", "Value", "GroupNumber", "GroupAllowAllUp", "PictureDnChange",
+                            "Autosize", "RoundedCorners", "BevelWidth", "Outline", "PictureUp", "PictureDn",
+                            "PictureDisabled", "MousePointer", "MouseIcon"])]),
+        ("GaugeLib", "{7A080CC8-26E2-101B-AEBD-04021C009402}", "GAUGE32.OCX", "MicroHelp Gauge Control", [
+            OcxControl("Gauge", "Gauge", 1575, 735, version=65536, stock=73, extra=[("NeedleWidth", 1)],
+                       bag=["ForeColor", "BackColor", "Enabled", "InnerTop", "InnerLeft", "InnerRight", "InnerBottom",
+                            "Max", "Min", "Value", "Style", "Autosize", "Picture", "NeedleWidth", "MousePointer",
+                            "MouseIcon"])]),
+        ("GraphLib", "{0842D103-1E19-101B-9AAF-1A1626551E7C}", "GRAPH32.OCX", "Pinnacle-BPS Graph Control", [
+            OcxControl("Graph", "Graph", 1575, 1575, version=65536, stock=96,
+                       extra=[("BorderStyle", 1), ("RandomData", 1), ("ColorData", 0), ("ExtraData", 0),
+                              ("ExtraData[]", 0), ("FontFamily", 4), ("FontSize", 4), ("FontSize[0]", 200),
+                              ("FontSize[1]", 150), ("FontSize[2]", 100), ("FontSize[3]", 100), ("FontStyle", 4),
+                              ("GraphData", 0), ("GraphData[]", 0), ("LabelText", 0), ("LegendText", 0),
+                              ("PatternData", 0), ("SymbolData", 0), ("XPosData", 0), ("XPosData[]", 0)],
+                       bag=["BorderStyle", "Enabled", "Background", "BottomTitle", "Foreground", "GraphCaption",
+                            "GraphStyle", "GraphTitle", "GraphType", "GridStyle", "IndexStyle", "LabelEvery", "Labels",
+                            "LeftTitle", "LegendStyle", "LineStats", "NumPoints", "NumSets", "Palette",
+                            "PatternedLines", "PrintStyle", "RandomData", "TickEvery", "Ticks", "YAxisMax", "YAxisMin",
+                            "YAxisPos", "YAxisStyle", "YAxisTicks", "ColorData", "ExtraData", "ExtraData[]",
+                            "FontFamily", "FontSize", "FontSize[0]", "FontSize[1]", "FontSize[2]", "FontSize[3]",
+                            "FontStyle", "GraphData", "GraphData[]", "LabelText", "LegendText", "PatternData",
+                            "SymbolData", "XPosData", "XPosData[]"])]),
+        ("MSGrid", "{A8B3B723-0B5A-101B-B22E-00AA0037B2FC}", "GRID32.OCX", "Microsoft Grid Control", [
+            OcxControl("Grid", "Grid", 1575, 735, version=65536, stock=77, font_always=True,
+                       extra=[("BackColor", 16777215), ("Font", "$FONT")],
+                       bag=["ForeColor", "BackColor", "Font", "BorderStyle", "Enabled", "Rows", "Cols", "FixedRows",
+                            "FixedCols", "ScrollBars", "GridLines", "GridLineWidth", "FillStyle", "HighLight",
+                            "MousePointer", "MouseIcon"])]),
+        ("MSOutl", "{BE4F3AC8-AEC9-101A-947B-00DD010F7B46}", "MSOUTL32.OCX", "Microsoft Outline Control", [
+            OcxControl("Outline", "Outline", 1575, 735, version=65536, stock=77, font_always=True,
+                       extra=[("Font", "$FONT")],
+                       bag=["ForeColor", "BackColor", "Font", "BorderStyle", "Enabled", "MousePointer", "MouseIcon",
+                            "PathSeparator", "Style", "PicturePlus", "PictureMinus", "PictureLeaf", "PictureOpen",
+                            "PictureClosed"])]),
+        ("Spin", "{B16553C3-06DB-101B-85B2-0000C009BE81}", "SPIN32.OCX", "Outrider SpinButton Control", [
+            OcxControl("SpinButton", "SpinButton", 1575, 735, version=65536, stock=73,
+                       bag=["ForeColor", "BackColor", "Enabled", "BorderColor", "BorderThickness", "Delay",
+                            "LightColor", "MouseIcon", "MousePointer", "ShadeColor", "ShadowBackColor",
+                            "ShadowForeColor", "ShadowThickness", "SpinOrientation", "TdThickness"])]),
+        ("AniBtn", "{F72CC888-5ADC-101B-A56C-00AA003668DC}", "ANIBTN32.OCX", "Desaware Animated Button Control", [
+            OcxControl("AniPushButton", "AniPushButton", 1575, 735, version=65536, stock=111,
+                       extra=[("Caption", "$NAME"), ("Picture", "$ANIFRAMES"), ("ButtonVersion", 1024)],
+                       bag=["Caption", "ForeColor", "BackColor", "Font", "BorderStyle", "Enabled", "Picture", "Cycle",
+                            "Value", "TextXpos", "TextYpos", "TextPosition", "PictureXpos", "PictureYpos",
+                            "PictDrawMode", "Speed", "ClickFilter", "ClearFirst", "HideFocusBox", "ButtonVersion",
+                            "MousePointer", "MouseIcon"])]),
+        ("KeyStatLib", "{B9D22273-0C24-101B-AEBD-04021C009402}", "KEYSTA32.OCX", "MicroHelp Key State Control", [
+            OcxControl("MhState", "MhState", 1575, 735, version=65536, stock=65, extra=[("MouseIcon", "$NOICON")],
+                       bag=["BackColor", "Enabled", "Style", "Autosize", "TimerInterval", "MousePointer",
+                            "MouseIcon"])]))
 ]
+# the frames of a new AniPushButton (none) and the empty MouseIcon of a new MhState, as VB6 writes them (DEV-30 d0)
+# (the records of the .frx, their length first)
+ANI_NOFRAMES = bytes.fromhex("16000000808c2eb55c611b10a56c00aa003668dcffffe14f0010")
+NO_ICON = bytes.fromhex("180000000452e30b918fce119de300aa004bb851") + b"lt\0\0" + b"\0\0\0\0"
+
+
+def is_mfc(cls):
+    """an old control of MFC (phase 30): its .frm layout"""
+    lc = control_of(cls)
+    return bool(lc and lc[1].stock is not None)
+
+
 LIB_BY_KEY = {l.key.lower(): l for l in LIBS}
 LIB_BY_GUID = {l.guid.upper(): l for l in LIBS}
 # the class of a control (Lib.Cls) -> (library, control)

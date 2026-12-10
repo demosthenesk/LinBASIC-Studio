@@ -1,0 +1,716 @@
+{
+ "library": "GaugeLib",
+ "short": "GaugeLib",
+ "guid": "{7A080CC8-26E2-101B-AEBD-04021C009402}",
+ "version": "1.0",
+ "lcid": 1033,
+ "helpfile": "CTRLREF.HLP",
+ "file": "GAUGE32.OCX",
+ "types": [
+  {
+   "name": "MousePointerConstants",
+   "kind": "enum",
+   "guid": "{00000000-0000-0000-0000-000000000000}",
+   "flags": [],
+   "helpcontext": 2014503,
+   "members": [
+    {
+     "name": "gauDefault",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gauArrow",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "gauCross",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "gauIBeam",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    },
+    {
+     "name": "gauIcon",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 4
+    },
+    {
+     "name": "gauSize",
+     "memid": 1073741829,
+     "kind": "const",
+     "type": "Long",
+     "value": 5
+    },
+    {
+     "name": "gauSizeNESW",
+     "memid": 1073741830,
+     "kind": "const",
+     "type": "Long",
+     "value": 6
+    },
+    {
+     "name": "gauSizeNS",
+     "memid": 1073741831,
+     "kind": "const",
+     "type": "Long",
+     "value": 7
+    },
+    {
+     "name": "gauSizeNWSE",
+     "memid": 1073741832,
+     "kind": "const",
+     "type": "Long",
+     "value": 8
+    },
+    {
+     "name": "gauSizeEW",
+     "memid": 1073741833,
+     "kind": "const",
+     "type": "Long",
+     "value": 9
+    },
+    {
+     "name": "gauUpArrow",
+     "memid": 1073741834,
+     "kind": "const",
+     "type": "Long",
+     "value": 10
+    },
+    {
+     "name": "gauHourglass",
+     "memid": 1073741835,
+     "kind": "const",
+     "type": "Long",
+     "value": 11
+    },
+    {
+     "name": "gauNoDrop",
+     "memid": 1073741836,
+     "kind": "const",
+     "type": "Long",
+     "value": 12
+    },
+    {
+     "name": "gauArrowHourglass",
+     "memid": 1073741837,
+     "kind": "const",
+     "type": "Long",
+     "value": 13
+    },
+    {
+     "name": "gauArrowQuestion",
+     "memid": 1073741838,
+     "kind": "const",
+     "type": "Long",
+     "value": 14
+    },
+    {
+     "name": "gauSizeAll",
+     "memid": 1073741839,
+     "kind": "const",
+     "type": "Long",
+     "value": 15
+    },
+    {
+     "name": "gauCustom",
+     "memid": 1073741840,
+     "kind": "const",
+     "type": "Long",
+     "value": 99
+    }
+   ]
+  },
+  {
+   "name": "enumMousePointerConstants",
+   "kind": "enum",
+   "guid": "{00000000-0000-0000-0000-000000000000}",
+   "flags": [
+    "hidden"
+   ],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "_Default",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "_Arrow",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "_Cross",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "_IBeam",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    },
+    {
+     "name": "_Icon",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 4
+    },
+    {
+     "name": "_Size",
+     "memid": 1073741829,
+     "kind": "const",
+     "type": "Long",
+     "value": 5
+    },
+    {
+     "name": "_SizeNESW",
+     "memid": 1073741830,
+     "kind": "const",
+     "type": "Long",
+     "value": 6
+    },
+    {
+     "name": "_SizeNS",
+     "memid": 1073741831,
+     "kind": "const",
+     "type": "Long",
+     "value": 7
+    },
+    {
+     "name": "_SizeNWSE",
+     "memid": 1073741832,
+     "kind": "const",
+     "type": "Long",
+     "value": 8
+    },
+    {
+     "name": "_SizeEW",
+     "memid": 1073741833,
+     "kind": "const",
+     "type": "Long",
+     "value": 9
+    },
+    {
+     "name": "_UpArrow",
+     "memid": 1073741834,
+     "kind": "const",
+     "type": "Long",
+     "value": 10
+    },
+    {
+     "name": "_Hourglass",
+     "memid": 1073741835,
+     "kind": "const",
+     "type": "Long",
+     "value": 11
+    },
+    {
+     "name": "_NoDrop",
+     "memid": 1073741836,
+     "kind": "const",
+     "type": "Long",
+     "value": 12
+    },
+    {
+     "name": "_ArrowHourglass",
+     "memid": 1073741837,
+     "kind": "const",
+     "type": "Long",
+     "value": 13
+    },
+    {
+     "name": "_ArrowQuestion",
+     "memid": 1073741838,
+     "kind": "const",
+     "type": "Long",
+     "value": 14
+    },
+    {
+     "name": "_SizeAll",
+     "memid": 1073741839,
+     "kind": "const",
+     "type": "Long",
+     "value": 15
+    },
+    {
+     "name": "_Custom",
+     "memid": 1073741840,
+     "kind": "const",
+     "type": "Long",
+     "value": 99
+    }
+   ]
+  },
+  {
+   "name": "EnumStyleConstants",
+   "kind": "enum",
+   "guid": "{00000000-0000-0000-0000-000000000000}",
+   "flags": [
+    "hidden"
+   ],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "_Horiz",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "_Vert",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "_Semi",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "_Full",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "name": "StyleConstants",
+   "kind": "enum",
+   "guid": "{00000000-0000-0000-0000-000000000000}",
+   "flags": [],
+   "helpcontext": 2014473,
+   "members": [
+    {
+     "name": "gauHoriz",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gauVert",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "gauSemi",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "gauFull",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "name": "_DGauge",
+   "kind": "dispatch",
+   "guid": "{7A080CC6-26E2-101B-AEBD-04021C009402}",
+   "flags": [
+    "hidden",
+    "nonextensible"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "#17",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "InnerTop",
+     "memid": 2,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "InnerLeft",
+     "memid": 3,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "InnerRight",
+     "memid": 4,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "InnerBottom",
+     "memid": 5,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "Min",
+     "memid": 6,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "Max",
+     "memid": 7,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "Value",
+     "memid": 8,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "Style",
+     "memid": 9,
+     "kind": "var",
+     "type": "EnumStyleConstants"
+    },
+    {
+     "name": "Autosize",
+     "memid": 10,
+     "kind": "var",
+     "type": "Boolean"
+    },
+    {
+     "name": "Picture",
+     "memid": 11,
+     "kind": "var",
+     "type": "olepro32.dll:#30"
+    },
+    {
+     "name": "NeedleWidth",
+     "memid": 12,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "Enabled",
+     "memid": -514,
+     "kind": "var",
+     "type": "Boolean",
+     "flags": [
+      "bindable",
+      "requestedit"
+     ]
+    },
+    {
+     "name": "BackColor",
+     "memid": -501,
+     "kind": "var",
+     "type": "olepro32.dll:#0",
+     "flags": [
+      "bindable",
+      "requestedit"
+     ]
+    },
+    {
+     "name": "ForeColor",
+     "memid": -513,
+     "kind": "var",
+     "type": "olepro32.dll:#0",
+     "flags": [
+      "bindable",
+      "requestedit"
+     ]
+    },
+    {
+     "name": "MousePointer",
+     "memid": 1,
+     "kind": "var",
+     "type": "enumMousePointerConstants"
+    },
+    {
+     "name": "MouseIcon",
+     "memid": 13,
+     "kind": "var",
+     "type": "olepro32.dll:#30"
+    },
+    {
+     "name": "hWnd",
+     "memid": -515,
+     "kind": "var",
+     "type": "olepro32.dll:#13"
+    },
+    {
+     "name": "Refresh",
+     "memid": -550,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    },
+    {
+     "name": "AboutBox",
+     "memid": -552,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [],
+     "flags": [
+      "hidden"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "_DGaugeEvents",
+   "kind": "dispatch",
+   "guid": "{7A080CC7-26E2-101B-AEBD-04021C009402}",
+   "flags": [],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole32.tlb:#4",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Change",
+     "memid": 1,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    },
+    {
+     "name": "Click",
+     "memid": -600,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    },
+    {
+     "name": "DblClick",
+     "memid": -601,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    },
+    {
+     "name": "KeyDown",
+     "memid": -602,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "KeyCode",
+       "type": "Integer",
+       "byref": true,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "KeyPress",
+     "memid": -603,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "KeyAscii",
+       "type": "Integer",
+       "byref": true,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "KeyUp",
+     "memid": -604,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "KeyCode",
+       "type": "Integer",
+       "byref": true,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "MouseDown",
+     "memid": -605,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Button",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "X",
+       "type": "olepro32.dll:#1",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Y",
+       "type": "olepro32.dll:#2",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "MouseMove",
+     "memid": -606,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Button",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "X",
+       "type": "olepro32.dll:#1",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Y",
+       "type": "olepro32.dll:#2",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "MouseUp",
+     "memid": -607,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Button",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "X",
+       "type": "olepro32.dll:#1",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Y",
+       "type": "olepro32.dll:#2",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Gauge",
+   "kind": "coclass",
+   "guid": "{7A080CC5-26E2-101B-AEBD-04021C009402}",
+   "flags": [
+    "cancreate",
+    "licensed",
+    "control"
+   ],
+   "helpcontext": 2012105,
+   "implements": [
+    {
+     "name": "_DGauge",
+     "default": true,
+     "source": false
+    },
+    {
+     "name": "_DGaugeEvents",
+     "default": true,
+     "source": true
+    }
+   ]
+  }
+ ]
+}

@@ -418,5 +418,95 @@
   "helpfile": "directx.chm",
   "types": 405,
   "members": 4366
+ },
+ {
+  "short": "MSWLess",
+  "library": "MSWLess",
+  "guid": "{CFC13920-9EF4-11D0-B72F-0000C04D4C0A}",
+  "version": "6.0",
+  "file": "MSWLESS.OCX",
+  "helpfile": "LTWTCT98.chm",
+  "types": 53,
+  "members": 369
+ },
+ {
+  "short": "Threed",
+  "library": "Threed",
+  "guid": "{0BA686C6-F7D3-101A-993E-0000C0EF6F5E}",
+  "version": "1.0",
+  "file": "THREED32.OCX",
+  "helpfile": "CTRLREF.HLP",
+  "types": 42,
+  "members": 286
+ },
+ {
+  "short": "GaugeLib",
+  "library": "GaugeLib",
+  "guid": "{7A080CC8-26E2-101B-AEBD-04021C009402}",
+  "version": "1.0",
+  "file": "GAUGE32.OCX",
+  "helpfile": "CTRLREF.HLP",
+  "types": 7,
+  "members": 70
+ },
+ {
+  "short": "GraphLib",
+  "library": "GraphLib",
+  "guid": "{0842D103-1E19-101B-9AAF-1A1626551E7C}",
+  "version": "1.0",
+  "file": "GRAPH32.OCX",
+  "helpfile": "CTRLREF.HLP",
+  "types": 29,
+  "members": 261
+ },
+ {
+  "short": "MSGrid",
+  "library": "MSGrid",
+  "guid": "{A8B3B723-0B5A-101B-B22E-00AA0037B2FC}",
+  "version": "1.0",
+  "file": "GRID32.OCX",
+  "helpfile": "vb.hlp",
+  "types": 9,
+  "members": 97
+ },
+ {
+  "short": "MSOutl",
+  "library": "MSOutl",
+  "guid": "{BE4F3AC8-AEC9-101A-947B-00DD010F7B46}",
+  "version": "1.0",
+  "file": "MSOUTL32.OCX",
+  "helpfile": "ctrlref.hlp",
+  "types": 8,
+  "members": 91
+ },
+ {
+  "short": "Spin",
+  "library": "Spin",
+  "guid": "{B16553C3-06DB-101B-85B2-0000C009BE81}",
+  "version": "1.0",
+  "file": "SPIN32.OCX",
+  "helpfile": "CTRLREF.HLP",
+  "types": 7,
+  "members": 58
+ },
+ {
+  "short": "AniBtn",
+  "library": "AniBtn",
+  "guid": "{F72CC888-5ADC-101B-A56C-00AA003668DC}",
+  "version": "1.0",
+  "file": "ANIBTN32.OCX",
+  "helpfile": "CTRLREF.HLP",
+  "types": 14,
+  "members": 109
+ },
+ {
+  "short": "KeyStatLib",
+  "library": "KeyStatLib",
+  "guid": "{B9D22273-0C24-101B-AEBD-04021C009402}",
+  "version": "1.0",
+  "file": "KEYSTA32.OCX",
+  "helpfile": "CTRLREF.HLP",
+  "types": 7,
+  "members": 59
  }
 ]

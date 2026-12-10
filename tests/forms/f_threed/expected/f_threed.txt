@@ -1,0 +1,112 @@
+SSFrame1 SSFrame in Form1 hWnd True TabIndex 0
+SSOption1 SSOption in SSFrame1 hWnd True TabIndex 1
+SSOption2 SSOption in SSFrame1 hWnd True TabIndex 2
+SSOption3 SSOption in Form1 hWnd True TabIndex 3
+SSCheck1 SSCheck in Form1 hWnd True TabIndex 4
+SSCommand1 SSCommand in Form1 hWnd True TabIndex 5
+SSPanel1 SSPanel in Form1 hWnd True TabIndex 6
+SSCheck2 SSCheck in SSPanel1 hWnd True TabIndex 7
+SSRibbon1 SSRibbon in Form1 hWnd True TabIndex 8
+SSRibbon2 SSRibbon in Form1 hWnd True TabIndex 9
+SSRibbon3 SSRibbon in Form1 hWnd True TabIndex 10
+== SSCheck
+Value False Caption SSCheck1 Alignment 0 Font3D 0
+  ev SSCheck1_Click -1
+set True ok -> True
+set True again ok -> True
+  ev SSCheck1_Click 0
+set False ok -> False
+  ev SSCheck1_Click -1
+set 5 ok -> True
+  ev SSCheck1_Click 0
+set 0 ok -> False
+Caption ok Check &one
+== SSOption
+opt False False False
+  ev SSOption1_Click -1
+1 True ok opt True False False
+  ev SSOption2_Click -1
+2 True ok opt False True False
+  ev SSOption3_Click -1
+3 True ok opt False True True
+2 True again ok opt False True True
+2 False ok opt False False True
+  ev SSOption1_Click -1
+1 True ok opt True False True
+== SSCommand
+Value False BevelWidth 2 AutoSize 0
+  ev SSCommand1_Click
+Value True ok -> False
+  ev SSCommand1_Click
+DoClick ok
+BevelWidth 10 ok -> 10
+BevelWidth 11 err 30004 Bevel width must be from 0 to 10 -> 10
+== SSPanel
+BevelWidth 1 BorderWidth 3 Outer 2 Inner 0 Align 7
+BevelWidth 30 ok -> 30
+BevelWidth 31 err 30002 Bevel width must be from 0 to 30 -> 30
+BorderWidth 30 ok -> 30
+BorderWidth 31 err 30003 Border width must be from 0 to 30 -> 30
+FloodType 1 ok Caption SSPanel1
+FloodPercent 50 ok -> 50 Caption SSPanel1
+FloodPercent 100 ok -> 100
+FloodPercent 101 err 30006 Flood percent must be from 0 to 100 -> 100
+FloodType 0 ok Percent 100
+== SSRibbon
+rib False False False groups 1 1 2
+  ev SSRibbon1_Click -1
+1 True ok rib True False False
+  ev SSRibbon1_Click 0
+  ev SSRibbon2_Click -1
+2 True ok rib False True False
+  ev SSRibbon2_Click 0
+2 False ok rib False False False
+  ev SSRibbon3_Click -1
+3 True ok rib False False True
+3 False ok rib False False True
+2 group 2 ok rib False False True
+  ev SSRibbon3_Click 0
+  ev SSRibbon2_Click -1
+2 True ok rib False True False
+2 group 0 ok rib False True False
+  ev SSRibbon1_Click -1
+1 True ok rib True True False
+2 True ok rib True True False
+group 99 ok
+group 100 err 30005 Group number must be from 0 to 99 -> 99
+bevel 2 ok
+bevel 3 err 30007 Bevel width must be from 0 to 2 -> 2
+== SSFrame
+Caption SSFrame1 Align 0 ShadowStyle 0
+frame disabled ok opt1 enabled False
+set container ok SSFrame1
+  ev SSOption1_GotFocus
+== keyboard
+SetFocus ok SSCheck1
+  ev SSCheck1_GotFocus
+  ev SSCheck1_KeyDown 32
+  ev SSCheck1_KeyPress 32
+  ev SSCheck1_Click -1
+  ev SSCheck1_KeyUp 32
+space -> True active SSCheck1
+  ev SSCheck1_LostFocus
+  ev SSCommand1_GotFocus
+tab -> SSCommand1
+  ev SSCommand1_KeyDown 32
+  ev SSCommand1_KeyUp 32
+  ev SSCommand1_Click
+space on SSCommand1
+option SetFocus ok SSOption3 opt True False False
+  ev SSOption3_Click -1
+space -> opt True False True
+option1 SetFocus ok SSOption1 opt True False True
+  ev SSOption1_GotFocus
+  ev SSOption2_GotFocus
+  ev SSOption2_Click -1
+down -> SSOption2 opt False True True
+cmd SetFocus ok SSCommand1
+  ev SSCommand1_GotFocus
+  ev SSCommand1_Click
+enter on SSCommand1
+tab -> SSCheck2
+== end

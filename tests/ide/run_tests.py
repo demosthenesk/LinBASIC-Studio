@@ -60,6 +60,9 @@ checked in the files the IDE writes and in the program it runs.
     t_ppages11 the property pages of the ActiveX controls (phase 11): (Custom), Shift+F4, the tabs and the layout of VB6
                (VB6 oracle DEV-11/ppcap), General / Color / Font set on Apply, the .frm
 
+    t_wless29  the Windowless Controls (MSWLESS.OCX, phase 29): forms VB6 wrote opened and written again byte for byte
+               (VB6 oracles DEV-29 w0 ... w0d), the Toolbox defaults, the Properties window, the List page
+
     t_ucdesign21  the user controls of the project drawn by their own code in the form designer (issue #5): the events
                and Ambient.UserMode False as VB6's designer runs them (VB6 oracle DEV-21/ucdes), the picture its Paint
                draws, a property changed in the Properties window drawn again without compiling the project again
@@ -8318,7 +8321,198 @@ def t_xtab26(d):
     f.close_form()
 
 
-TESTS = {"t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
+def t_wless29(d):
+    """the Windowless Controls (MSWLESS.OCX, phase 29): forms the VB6 IDE wrote (VB6 oracles DEV-29 w0 the Toolbox
+    defaults, w0b / w0c / w0d other values, lists, fonts, pictures) open in the designer and are written again byte
+    for byte (the .frm, and the .frx written anew); the nine controls of a double click in the Toolbox as VB6 writes
+    them; the Properties window of VB6; the List page of a WLList writes its items, their ItemData and ListCount"""
+    from lbstudio.ocxpages import OcxPagesDialog, pages_of
+    src = os.path.join(HERE, "wl29")
+    vbp = 'Type=Exe\r\nObject={CFC13920-9EF4-11D0-B72F-0000C04D4C0A}#6.0#0; MSWLESS.OCX\r\nForm=%s\r\nStartup="Form1"\r\n' \
+          'Name="WL"\r\n'
+    for sub, frm in (("w0", "Form1"), ("w0b", "Form1b"), ("w0b", "Form1c"), ("w0c", "Form1c"), ("w0d", "Form1d")):
+        pd = os.path.join(d, sub + frm)
+        os.makedirs(pd)
+        for ext in (".frm", ".frx"):
+            shutil.copy(os.path.join(src, sub, frm + ext), pd)
+        with open(os.path.join(pd, "WL.vbp"), "w", newline="") as fh:
+            fh.write(vbp % (frm + ".frm"))
+        w = MainWindow()
+        w.show()
+        w.open_project(os.path.join(pd, "WL.vbp"))
+        m = next(x for x in w.project.modules if x.is_form)
+        w.open_designer(m)
+        app.processEvents()
+        m.save(os.path.join(pd, "out", "X.frm"))        # another name: the .frx is written anew
+        frm_b = open(os.path.join(pd, "out", "X.frm"), "rb").read().replace(b'"X.frx"', f'"{frm}.frx"'.encode())
+        assert frm_b == open(os.path.join(pd, frm + ".frm"), "rb").read(), (sub, frm)
+        assert open(os.path.join(pd, "out", "X.frx"), "rb").read() == open(os.path.join(pd, frm + ".frx"), "rb").read(), \
+            (sub, frm)
+        for x in w.project.modules:
+            x.dirty = False
+        done(w)
+    # ---- a double click on each button of the Toolbox (VB6 oracle w0; the WLCombo's ListCount: 0, VB6's is random)
+    w = MainWindow()
+    w.show()
+    p = w.project
+    f = w.current_designer()
+    p.set_components(["MSWLess"])
+    from lbstudio.designer import set_prop
+    set_prop(f.root, "ClientWidth", 7995)
+    set_prop(f.root, "ClientHeight", 6000)
+    for t in ("WLText", "WLFrame", "WLCommand", "WLCheck", "WLOption", "WLCombo", "WLList", "WLHScroll", "WLVScroll"):
+        f.add_default("MSWLess." + t)
+    nd = os.path.join(d, "new")
+    f.module.save(os.path.join(nd, "Form1.frm"))
+    got = open(os.path.join(nd, "Form1.frm"), "rb").read().decode("cp1252")
+    exp = open(os.path.join(src, "w0", "Form1.frm"), "rb").read().decode("cp1252").replace("-19492", "0")
+    gb, eb = (s[s.index("   Begin MSWLess"):s.rindex("   End") + 6] for s in (got, exp))
+    assert gb == eb, "\n".join(a + " | " + b for a, b in zip(eb.splitlines(), gb.splitlines()) if a != b)
+    assert 'Object = "{CFC13920-9EF4-11D0-B72F-0000C04D4C0A}#6.0#0"; "MSWLESS.OCX"' in got
+    assert open(os.path.join(nd, "Form1.frx"), "rb").read() == open(os.path.join(src, "w0", "Form1.frx"), "rb").read()
+    # ---- the Properties window of VB6 (DEV-29 props)
+    assert [q.name for q in V.props_of("WLFrame")] == [
+        "(Name)", "Appearance", "BackColor", "BorderStyle", "Caption", "DragIcon", "DragMode", "Enabled", "Font",
+        "ForeColor", "Height", "HelpContextID", "Index", "Left", "MouseIcon", "MousePointer", "OLEDropMode", "TabIndex",
+        "Tag", "ToolTipText", "Top", "Visible", "WhatsThisHelpID", "Width"]
+    assert [q.name for q in V.props_of("WLHScroll")] == [
+        "(Name)", "CausesValidation", "DragIcon", "DragMode", "Enabled", "Height", "HelpContextID", "Index",
+        "LargeChange", "Left", "Max", "Min", "MouseIcon", "MousePointer", "SmallChange", "TabIndex", "TabStop", "Tag",
+        "ToolTipText", "Top", "Value", "Visible", "WhatsThisHelpID", "Width"]
+    assert "Group" in [q.name for q in V.props_of("WLOption")] and V.enum_items(V.prop_def("WLList", "Style")) == \
+        [(0, "wllStandard"), (1, "wllCheckbox")]
+    # ---- the pages: General / List / Color / Font of a WLList (VB6 oracle DEV-29 ppcap); the List page
+    assert [x for x in pages_of("WLList")["pages"]][2:] == ["StdColor", "StdFont"]
+    lst = next(c for c in f.root.walk() if c.name == "WLList1")
+    w.props.show_object(f.module, f, lst)
+    w.props.commit(V.prop_def("WLList", "Sorted"), True)
+    dlg = OcxPagesDialog(w, f, lst)
+    assert [dlg.tabs.tabText(i) for i in range(dlg.tabs.count())] == ["General", "List", "Color", "Font"]
+    from PyQt6.QtWidgets import QPlainTextEdit
+    boxes = dlg.tabs.widget(1).findChildren(QPlainTextEdit)
+    assert len(boxes) == 2, boxes
+    boxes[0].setPlainText("gamma\nalpha\nbeta")
+    boxes[1].setPlainText("9\n7\n5")
+    dlg.ok()
+    f.module.save(os.path.join(nd, "L.frm"))
+    frm2 = open(os.path.join(nd, "L.frm"), "rb").read().decode("cp1252")
+    blk = frm2[frm2.index("   Begin MSWLess.WLList WLList1"):]
+    blk = blk[:blk.index("\n   End")]
+    assert "      Sorted          =   -1  'True\r\n      ListCount       =   3\r\n      IntegralHeight  =   -1  'True" in blk, blk
+    frx = open(os.path.join(nd, "L.frx"), "rb").read()
+    want = open(os.path.join(src, "w0b", "Form1c.frx"), "rb").read()[:0x50]    # alpha 7, beta 5, gamma 9 (VB6)
+    assert want in frx, frx
+    for x in p.modules:
+        x.dirty = False
+    done(w)
+
+
+OLD30_OBJ = [("{0BA686C6-F7D3-101A-993E-0000C0EF6F5E}", "THREED32.OCX"), ("{7A080CC8-26E2-101B-AEBD-04021C009402}", "GAUGE32.OCX"),
+             ("{0842D103-1E19-101B-9AAF-1A1626551E7C}", "GRAPH32.OCX"), ("{A8B3B723-0B5A-101B-B22E-00AA0037B2FC}", "GRID32.OCX"),
+             ("{BE4F3AC8-AEC9-101A-947B-00DD010F7B46}", "MSOUTL32.OCX"), ("{B16553C3-06DB-101B-85B2-0000C009BE81}", "SPIN32.OCX"),
+             ("{F72CC888-5ADC-101B-A56C-00AA003668DC}", "ANIBTN32.OCX"), ("{B9D22273-0C24-101B-AEBD-04021C009402}", "KEYSTA32.OCX")]
+
+
+def t_old30(d):
+    """the old controls of the VB6 CD (phase 30: THREED32, GAUGE32, GRAPH32, GRID32, MSOUTL32, SPIN32, ANIBTN32,
+    KEYSTA32): forms the VB6 IDE wrote (VB6 oracles DEV-30 d0 the Toolbox defaults, d1 / d2 other values, d3 pictures
+    and fonts) open in the designer and are written again byte for byte (the .frm, and the .frx written anew); the
+    thirteen controls of a double click in the Toolbox as VB6 writes them; the Properties window writes as VB6"""
+    src = os.path.join(HERE, "td30")
+    vbp = "Type=Exe\r\n" + "".join("Object=%s#1.0#0; %s\r\n" % o for o in OLD30_OBJ) + \
+        'Form=%s\r\nStartup="Form1"\r\nName="OLD"\r\n'
+    for sub, frm in (("d0", "Form1"), ("d1", "Form1b"), ("d2", "Form1b"), ("d3", "Form1b"), ("d4", "Form1b")):
+        pd = os.path.join(d, sub)
+        os.makedirs(pd)
+        for ext in (".frm", ".frx"):
+            if os.path.exists(os.path.join(src, sub, frm + ext)):     # (d4: the data of the Graph, no .frx)
+                shutil.copy(os.path.join(src, sub, frm + ext), pd)
+        with open(os.path.join(pd, "OLD.vbp"), "w", newline="") as fh:
+            fh.write(vbp % (frm + ".frm"))
+        w = MainWindow()
+        w.show()
+        w.open_project(os.path.join(pd, "OLD.vbp"))
+        m = next(x for x in w.project.modules if x.is_form)
+        w.open_designer(m)
+        app.processEvents()
+        m.save(os.path.join(pd, "out", "X.frm"))        # another name: the .frx is written anew
+        frm_b = open(os.path.join(pd, "out", "X.frm"), "rb").read().replace(b'"X.frx"', f'"{frm}.frx"'.encode())
+        exp = open(os.path.join(pd, frm + ".frm"), "rb").read()
+        assert frm_b == exp, (sub, "\n".join(a + " | " + b for a, b in zip(exp.decode("cp1253").splitlines(),
+                                                                       frm_b.decode("cp1253").splitlines()) if a != b))
+        assert not os.path.exists(os.path.join(pd, frm + ".frx")) or \
+            open(os.path.join(pd, "out", "X.frx"), "rb").read() == open(os.path.join(pd, frm + ".frx"), "rb").read(), sub
+        for x in w.project.modules:
+            x.dirty = False
+        done(w)
+    # ---- a double click on each button of the Toolbox (VB6 oracle d0, a Greek Windows: Charset 161)
+    w = MainWindow()
+    w.show()
+    p = w.project
+    p.encoding = "cp1253"
+    f = w.current_designer()
+    p.set_components(["Threed", "GaugeLib", "GraphLib", "MSGrid", "MSOutl", "Spin", "AniBtn", "KeyStatLib"])
+    from lbstudio.designer import set_prop
+    set_prop(f.root, "ClientWidth", 9990)
+    set_prop(f.root, "ClientHeight", 7500)
+    order = ["Threed.SSCheck", "Threed.SSFrame", "Threed.SSCommand", "Threed.SSPanel", "Threed.SSOption",
+             "Threed.SSRibbon", "GaugeLib.Gauge", "GraphLib.Graph", "MSGrid.Grid", "MSOutl.Outline", "Spin.SpinButton",
+             "AniBtn.AniPushButton", "KeyStatLib.MhState"]
+    for t in order:
+        f.add_default(t)
+    nd = os.path.join(d, "new")
+    f.module.save(os.path.join(nd, "Form1.frm"))
+    got = open(os.path.join(nd, "Form1.frm"), "rb").read().decode("cp1253")
+    exp = open(os.path.join(src, "d0", "Form1.frm"), "rb").read().decode("cp1253")
+
+    def blocks(s):
+        out = {}
+        for b in s.split("\r\n   Begin ")[1:]:
+            b = b[:b.index("\r\n   End")]
+            out[b.split()[1]] = b
+        return out
+    gb, eb = blocks(got), blocks(exp)
+    assert sorted(gb) == sorted(eb), (sorted(gb), sorted(eb))
+    for k in eb:
+        assert gb[k] == eb[k], (k, "\n".join(a + " | " + b for a, b in zip(eb[k].splitlines(), gb[k].splitlines())
+                                             if a != b))
+    for o in OLD30_OBJ:
+        assert 'Object = "%s#1.0#0"; "%s"' % o in got, o
+    frx = open(os.path.join(nd, "Form1.frx"), "rb").read()
+    want = open(os.path.join(src, "d0", "Form1.frx"), "rb").read()
+    assert sorted([frx[:0x1C], frx[0x1C:]]) == sorted([want[:0x1C], want[0x1C:]]) or frx == want, frx
+    # ---- the Properties window writes as the .ocx (VB6 oracles d1 / d2): the order of the control, a True always,
+    # the colours as numbers, the enums without their names
+    pnl = next(c for c in f.root.walk() if c.name == "SSPanel1")
+    w.props.show_object(f.module, f, pnl)
+    w.props.commit(V.prop_def("SSPanel", "FloodType"), 1)
+    w.props.commit(V.prop_def("SSPanel", "RoundedCorners"), True)
+    w.props.commit(V.prop_def("SSPanel", "ForeColor"), 255)
+    w.props.commit(V.prop_def("SSPanel", "BevelWidth"), 3)
+    f.module.save(os.path.join(nd, "P.frm"))
+    s = open(os.path.join(nd, "P.frm"), "rb").read().decode("cp1253")
+    blk = blocks(s)["SSPanel1"]
+    assert '      Caption         =   "SSPanel1"\r\n      ForeColor       =   255\r\n      BackColor       =   15790320\r\n' \
+           '      BeginProperty Font' in blk, blk
+    assert "      EndProperty\r\n      BevelWidth      =   3\r\n      RoundedCorners  =   -1  'True\r\n" \
+           "      FloodType       =   1" in blk, blk
+    assert [q.name for q in V.props_of("SSRibbon")][:6] == ["(Name)", "Autosize", "BackColor", "BevelWidth",
+                                                            "DragIcon", "DragMode"]
+    # ---- the property pages of the .ocx (VB6 oracle DEV-30 ppcap): the old stock pages are Fonts / Colors / Pictures
+    from lbstudio.ocxpages import OcxPagesDialog
+    dlg = OcxPagesDialog(w, f, pnl)
+    assert [dlg.tabs.tabText(i) for i in range(dlg.tabs.count())] == ["General", "3D Effects", "Fonts", "Colors",
+                                                                      "Pictures"]
+    dlg.reject()
+    # ---- the designer draws them (old30look): no box with the name of the class
+    from lbstudio import old30look
+    assert {"SSPanel", "Gauge", "Graph", "Grid", "Outline"} <= old30look.TYPES
+    for x in p.modules:
+        x.dirty = False
+    done(w)
+
+
+TESTS = {"t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir}

@@ -1,0 +1,224 @@
+== controls (15)
+Timer1 Timer hWnd err 438 Object doesn't support this property or method
+WLList2 WLList hWnd err 438 Object doesn't support this property or method TabIndex 13 Container Form1
+WLCombo2 WLCombo hWnd err 438 Object doesn't support this property or method TabIndex 12 Container Form1
+WLOption4 WLOption hWnd err 438 Object doesn't support this property or method TabIndex 11 Container Form1
+WLOption3 WLOption hWnd err 438 Object doesn't support this property or method TabIndex 10 Container Form1
+WLOption2 WLOption hWnd err 438 Object doesn't support this property or method TabIndex 9 Container Form1
+WLVScroll1 WLVScroll hWnd err 438 Object doesn't support this property or method TabIndex 8 Container Form1
+WLHScroll1 WLHScroll hWnd err 438 Object doesn't support this property or method TabIndex 7 Container Form1
+WLList1 WLList hWnd err 438 Object doesn't support this property or method TabIndex 6 Container Form1
+WLCombo1 WLCombo hWnd err 438 Object doesn't support this property or method TabIndex 5 Container Form1
+WLOption1 WLOption hWnd err 438 Object doesn't support this property or method TabIndex 4 Container Form1
+WLCheck1 WLCheck hWnd err 438 Object doesn't support this property or method TabIndex 3 Container Form1
+WLCommand1 WLCommand hWnd err 438 Object doesn't support this property or method TabIndex 2 Container Form1
+WLFrame1 WLFrame hWnd err 438 Object doesn't support this property or method TabIndex 1 Container Form1
+WLText1 WLText hWnd err 438 Object doesn't support this property or method TabIndex 0 Container Form1
+== WLText1
+Text WLText1|WLText1| Alignment 0 BorderStyle 1
+ForeColor -2147483640 BackColor -2147483643 Appearance 1
+HideSelection True Locked False MaxLength 0 MultiLine False
+PasswordChar [] ScrollBars 0 SelStart 0 SelLength 0
+OLEDragMode 0 OLEDropMode 0 Enabled True Visible True TabStop True
+  ev WLText1_Change
+Text= err 394 Property is write-only hello world
+Sel ok [ell] 1 3
+  ev WLText1_Change
+SelText= ok hXYo world 3 0
+SelStart=100 ok 10
+SelStart=-1 err 380 Invalid property value 10
+SelLength=-1 err 380 Invalid property value
+MaxLength=4 ok
+  ev WLText1_Change
+Text=7 ok abcd
+MaxLength=-1 err 380 Invalid property value 4
+PasswordChar=ab err 380 Invalid property value []
+PasswordChar=* ok [*]
+Alignment=5 err 380 Invalid property value 0
+Alignment=2 ok 2
+MultiLine= ok True
+ScrollBars= ok 2
+BorderStyle=0 ok 0
+Appearance=0 ok 0
+Locked= ok True
+Font= ok Arial 12 True
+MousePointer=99 ok 99
+MousePointer=3 ok 3
+Text=empty ok
+== WLCommand1
+Caption Cmd &1 Value False Style 0 Appearance 1
+BackColor -2147483633 MaskColor 12632256 UseMaskColor False Picture Picture False
+Default False Cancel False Enabled True
+default ok False
+  ev WLCommand1_Click
+Value=True ok False
+Value=False ok False
+  ev WLCommand1_Click
+DoClick ok
+Style=1 ok 1
+Caption= ok Go
+  ev WLCommand1_Click
+Value=True disabled ok False
+== WLCheck1
+Caption Check 1 Value 0 Alignment 0 Style 0 ForeColor -2147483630 BackColor -2147483633
+default ok 0
+  ev WLCheck1_Click 1
+Value=1 ok 1
+Value=1 again ok 1
+Value=3 err 380 Invalid property value 1
+  ev WLCheck1_Click 2
+Value=2 ok 2
+  ev WLCheck1_Click 0
+Value=0 ok 0
+Alignment=3 err 380 Invalid property value 0
+Style=1 ok 1
+== WLOption
+Opt1 False [] Opt2 False [] Opt3 True [G2] Opt4 False [G2]
+Alignment 0 Style 0 ForeColor -2147483630
+default ok False
+  ev WLOption1_Click
+Opt1=True ok TrueFalseTrueFalse
+  ev WLOption2_Click
+Opt2=True ok FalseTrueTrueFalse
+  ev WLOption4_Click
+Opt4=True ok FalseTrueFalseTrue
+Opt2=True again ok FalseTrueFalseTrue
+Opt2=False ok FalseFalseFalseTrue
+Opt1.Group=G2 ok FalseFalseFalseTrue
+  ev WLOption1_Click
+Opt1=True ok TrueFalseFalseFalse
+Container=WLFrame1 err 425 Invalid object use Form1
+== WLFrame1
+Caption Frame 1 BorderStyle 1 ClipControls False ForeColor -2147483630 BackColor -2147483633
+default ok Frame 1
+BorderStyle=2 err 380 Invalid property value 1
+BorderStyle=0 ok 0
+ClipControls= ok False
+Caption= ok F
+== WLCombo1
+Text WLCombo1 Style 0 ListCount 0 ListIndex -1 Sorted False IntegralHeight True Locked False
+NewIndex 0 TopIndex 0 SelStart 0 SelLength 0
+default ok WLCombo1
+AddItem ok 3 NewIndex 0
+List WLText1 WLText hWnd err 438 Object doesn't support this property or method TabIndex 0 Container Form1c,b,a,
+List(9) [] ok List(-1) [] ok
+AddItem ,9 err 5 Invalid procedure call
+  ev WLCombo1_Click 1
+ListIndex=1 ok 1 b
+ListIndex=5 err 380 Invalid property value 1
+  ev WLCombo1_Click -1
+ListIndex=-1 ok -1 []
+  ev WLCombo1_Change
+Text=zz ok zz -1
+  ev WLCombo1_Change
+Text=a ok a -1
+ItemData ok 42 0
+List(1)= ok B2
+RemoveItem 0 ok 2 B2
+RemoveItem 9 err 5 Invalid procedure call
+Sorted= ok True
+Style= ok 1
+Clear ok 0 -1 []
+== WLCombo2
+Text [] ListCount 0 ListIndex -1 Style 2
+  ev WLCombo2_Click 1
+Text=two ok 1 two
+Text=nope err 383 Property is read-only 1 two
+SelText err 380 Invalid property value
+== WLList1
+ListCount 3 alpha=7,beta=5,gamma=9, ListIndex -1 Sorted True Columns 0 MultiSelect 0 Style 0
+SelCount 0 TopIndex 0 IntegralHeight False Text []
+default ok []
+AddItem delta ok NewIndex 2
+AddItem aa ok NewIndex 0
+  ev WLList1_Click 2
+ListIndex=2 ok 2 beta Selected(2) True SelCount 1
+  ev WLList1_Scroll
+  ev WLList1_Click 3
+Selected(3)= ok 3 False
+  ev WLList1_Click -1
+Selected(3)=False ok -1
+Selected(9) err 381 Invalid property array index
+ListIndex=7 err 380 Invalid property value
+  ev WLList1_Scroll
+  ev WLList1_Click 2
+Text=beta ok 2
+TopIndex=2 ok 2
+MultiSelect= ok 1
+Columns= err 380 Invalid property value 0
+Sorted= ok
+RemoveItem 0 ok 4 alpha 1
+== WLList2
+ListCount 0 Style 1 MultiSelect 0
+Selected(1)= ok 0 -1
+Selected(2)= ok 0 -1 True
+  ev WLList2_Click 0
+ListIndex=0 ok 1 False
+== scroll
+H -10 100 20 3 30 V 5 50 10 2 5
+default ok 20
+  ev WLHScroll1_Change 50
+Value=50 ok 50
+Value=50 again ok
+Value=200 err 380 Invalid property value 50
+Value=-20 err 380 Invalid property value 50
+  ev WLHScroll1_Change 60
+Min=60 ok 60
+Max=0 ok 60 60 0
+  ev WLHScroll1_Change 30
+Value=30 ok 30
+LargeChange=0 err 380 Invalid property value 30
+SmallChange=-1 err 380 Invalid property value 3
+Max=40000 err 6 Overflow
+  ev WLVScroll1_Change 45
+V Value=45 ok 45
+V Enabled= ok False
+== visible
+Visible=False ok False
+Move ok 200 300 2500 400
+ZOrder ok
+Refresh ok
+Object ok WLText
+  ev WLText1_GotFocus
+  ev WLText1_LostFocus
+  ev WLCommand1_GotFocus
+== keyboard
+SetFocus ok WLText1
+  ev WLCommand1_LostFocus
+  ev WLText1_GotFocus
+  ev WLText1_KeyDown 65 0
+  ev WLText1_KeyPress 97
+  ev WLText1_Change
+  ev WLText1_KeyUp 65 0
+  ev WLText1_KeyDown 66 0
+  ev WLText1_KeyPress 98
+  ev WLText1_Change
+  ev WLText1_KeyUp 66 0
+typed [ab] 2 active WLText1
+  ev WLText1_Validate
+  ev WLText1_LostFocus
+  ev WLCommand1_GotFocus
+tab -> WLCommand1
+  ev WLCommand1_LostFocus
+  ev WLCheck1_GotFocus
+tab -> WLCheck1
+check SetFocus ok WLCheck1
+  ev WLCheck1_KeyPress 32
+  ev WLCheck1_Click 1
+space -> Value 1
+combo SetFocus ok WLCombo1
+  ev WLCheck1_LostFocus
+  ev WLCombo1_GotFocus
+  ev WLCombo1_KeyDown 40
+  ev WLCombo1_Click 0
+down -> 0 [k1]
+hscroll SetFocus ok WLHScroll1
+  ev WLCombo1_LostFocus
+  ev WLHScroll1_GotFocus
+  ev WLHScroll1_Change 27
+right -> 27
+cmd SetFocus ok WLCommand1
+  ev WLCommand1_GotFocus
+  ev WLCommand1_KeyPress 32
+  ev WLCommand1_Click
+== end

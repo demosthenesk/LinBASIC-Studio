@@ -759,6 +759,548 @@
     282
    ],
    "props": {}
+  },
+  "WLText": {
+   "pages": [
+    "{F6538AC6-BB0F-11D0-B1D3-0000C08C00C4}",
+    "{FE1D8C34-BBF9-11D0-B1D4-0000C08C00C4}",
+    "StdColor",
+    "StdFont"
+   ],
+   "frame": [
+    419,
+    318
+   ],
+   "props": {
+    "StdColor": [
+     "BackColor",
+     "ForeColor"
+    ],
+    "StdFont": [
+     "Font"
+    ]
+   }
+  },
+  "WLFrame": {
+   "pages": [
+    "{F6538AC1-BB0F-11D0-B1D3-0000C08C00C4}",
+    "StdColor",
+    "StdFont"
+   ],
+   "frame": [
+    419,
+    318
+   ],
+   "props": {
+    "StdColor": [
+     "BackColor",
+     "ForeColor"
+    ],
+    "StdFont": [
+     "Font"
+    ]
+   }
+  },
+  "WLCommand": {
+   "pages": [
+    "{F6538AC2-BB0F-11D0-B1D3-0000C08C00C4}",
+    "StdColor",
+    "StdFont",
+    "StdPicture"
+   ],
+   "frame": [
+    419,
+    318
+   ],
+   "props": {
+    "StdColor": [
+     "BackColor",
+     "MaskColor"
+    ],
+    "StdFont": [
+     "Font"
+    ],
+    "StdPicture": [
+     "DisabledPicture",
+     "DownPicture",
+     "MouseIcon",
+     "Picture"
+    ]
+   }
+  },
+  "WLCheck": {
+   "pages": [
+    "{F6538AC3-BB0F-11D0-B1D3-0000C08C00C4}",
+    "StdColor",
+    "StdFont",
+    "StdPicture"
+   ],
+   "frame": [
+    419,
+    318
+   ],
+   "props": {
+    "StdColor": [
+     "BackColor",
+     "ForeColor",
+     "MaskColor"
+    ],
+    "StdFont": [
+     "Font"
+    ],
+    "StdPicture": [
+     "DisabledPicture",
+     "DownPicture",
+     "MouseIcon",
+     "Picture"
+    ]
+   }
+  },
+  "WLOption": {
+   "pages": [
+    "{F6538AC4-BB0F-11D0-B1D3-0000C08C00C4}",
+    "StdColor",
+    "StdFont",
+    "StdPicture"
+   ],
+   "frame": [
+    419,
+    318
+   ],
+   "props": {
+    "StdColor": [
+     "BackColor",
+     "ForeColor",
+     "MaskColor"
+    ],
+    "StdFont": [
+     "Font"
+    ],
+    "StdPicture": [
+     "DisabledPicture",
+     "DownPicture",
+     "MouseIcon",
+     "Picture"
+    ]
+   }
+  },
+  "WLCombo": {
+   "pages": [
+    "{55D7EE01-C57B-11D0-B1DF-0000C08C00C4}",
+    "{2F84B630-C622-11D0-B1E0-0000C08C00C4}",
+    "StdColor",
+    "StdFont"
+   ],
+   "frame": [
+    419,
+    318
+   ],
+   "props": {
+    "StdColor": [
+     "BackColor",
+     "ForeColor"
+    ],
+    "StdFont": [
+     "Font"
+    ]
+   }
+  },
+  "WLList": {
+   "pages": [
+    "{AF12C470-C176-11D0-B66E-0000C027C6DB}",
+    "{2F84B630-C622-11D0-B1E0-0000C08C00C4}",
+    "StdColor",
+    "StdFont"
+   ],
+   "frame": [
+    419,
+    318
+   ],
+   "props": {
+    "StdColor": [
+     "BackColor",
+     "ForeColor"
+    ],
+    "StdFont": [
+     "Font"
+    ]
+   }
+  },
+  "WLHScroll": {
+   "pages": [
+    "{F6538AC0-BB0F-11D0-B1D3-0000C08C00C4}"
+   ],
+   "frame": [
+    401,
+    282
+   ],
+   "props": {}
+  },
+  "WLVScroll": {
+   "pages": [
+    "{F6538AC0-BB0F-11D0-B1D3-0000C08C00C4}"
+   ],
+   "frame": [
+    401,
+    282
+   ],
+   "props": {}
+  },
+  "MhState": {
+   "pages": [
+    "{8C36D23E-7FEC-101B-AFF8-00AA003E1700}",
+    "StdPicture"
+   ],
+   "frame": [
+    401,
+    282
+   ],
+   "props": {
+    "StdPicture": [
+     "MouseIcon"
+    ]
+   },
+   "titles": {
+    "StdPicture": "Pictures"
+   }
+  },
+  "AniPushButton": {
+   "pages": [
+    "{F72CC889-5ADC-101B-A56C-00AA003668DC}",
+    "{EB4D8190-B318-101B-A56C-00AA003668DC}",
+    "{B671B540-6EBC-101B-A56C-00AA003668DC}",
+    "StdFont",
+    "StdColor",
+    "StdPicture"
+   ],
+   "frame": [
+    401,
+    282
+   ],
+   "props": {
+    "StdFont": [
+     "Font"
+    ],
+    "StdColor": [
+     "BackColor",
+     "ForeColor"
+    ],
+    "StdPicture": [
+     "MouseIcon",
+     "Picture"
+    ]
+   },
+   "titles": {
+    "StdFont": "Fonts",
+    "StdColor": "Colors",
+    "StdPicture": "Pictures"
+   }
+  },
+  "SpinButton": {
+   "pages": [
+    "{B16553C4-06DB-101B-85B2-0000C009BE81}",
+    "StdColor",
+    "StdPicture"
+   ],
+   "frame": [
+    401,
+    282
+   ],
+   "props": {
+    "StdColor": [
+     "BackColor",
+     "BorderColor",
+     "ForeColor",
+     "LightColor",
+     "ShadeColor",
+     "ShadowBackColor",
+     "ShadowForeColor"
+    ],
+    "StdPicture": [
+     "MouseIcon"
+    ]
+   },
+   "titles": {
+    "StdColor": "Colors",
+    "StdPicture": "Pictures"
+   }
+  },
+  "Outline": {
+   "pages": [
+    "{5FEC78AE-BE49-101A-947B-00DD010F7B46}",
+    "StdPicture",
+    "StdFont",
+    "StdColor"
+   ],
+   "frame": [
+    401,
+    282
+   ],
+   "props": {
+    "StdPicture": [
+     "MouseIcon",
+     "PictureClosed",
+     "PictureLeaf",
+     "PictureMinus",
+     "PictureOpen",
+     "PicturePlus"
+    ],
+    "StdFont": [
+     "Font"
+    ],
+    "StdColor": [
+     "BackColor",
+     "ForeColor"
+    ]
+   },
+   "titles": {
+    "StdPicture": "Pictures",
+    "StdFont": "Fonts",
+    "StdColor": "Colors"
+   }
+  },
+  "Grid": {
+   "pages": [
+    "{F4392542-0CFE-101B-B22E-00AA0037B2FC}",
+    "StdPicture",
+    "StdFont",
+    "StdColor"
+   ],
+   "frame": [
+    401,
+    282
+   ],
+   "props": {
+    "StdPicture": [
+     "MouseIcon",
+     "Picture"
+    ],
+    "StdFont": [
+     "Font"
+    ],
+    "StdColor": [
+     "BackColor",
+     "ForeColor"
+    ]
+   },
+   "titles": {
+    "StdPicture": "Pictures",
+    "StdFont": "Fonts",
+    "StdColor": "Colors"
+   }
+  },
+  "Graph": {
+   "pages": [
+    "{C662A3E8-29F4-101B-9AAF-0080C822035A}",
+    "{C662A3E0-29F4-101B-9AAF-0080C822035A}",
+    "{C662A3E2-29F4-101B-9AAF-0080C822035A}",
+    "{C662A3E6-29F4-101B-9AAF-0080C822035A}",
+    "{0842D104-1E19-101B-9AAF-1A1626551E7C}",
+    "{C662A3EA-29F4-101B-9AAF-0080C822035A}",
+    "{6AF28F60-2C43-101B-9AAF-1A1626551E7C}",
+    "{C662A3EC-29F4-101B-9AAF-0080C822035A}",
+    "{C662A3EE-29F4-101B-9AAF-0080C822035A}"
+   ],
+   "frame": [
+    382,
+    377
+   ],
+   "props": {}
+  },
+  "Gauge": {
+   "pages": [
+    "{C7D6D444-7FDE-101B-AFF8-00AA003E1700}",
+    "StdPicture",
+    "StdColor"
+   ],
+   "frame": [
+    401,
+    282
+   ],
+   "props": {
+    "StdPicture": [
+     "MouseIcon",
+     "Picture"
+    ],
+    "StdColor": [
+     "BackColor",
+     "ForeColor"
+    ]
+   },
+   "titles": {
+    "StdPicture": "Pictures",
+    "StdColor": "Colors"
+   }
+  },
+  "SSRibbon": {
+   "pages": [
+    "{0BA686C7-F7D3-101A-993E-0000C0EF6F5E}",
+    "StdPicture",
+    "StdColor"
+   ],
+   "frame": [
+    401,
+    282
+   ],
+   "props": {
+    "StdPicture": [
+     "MouseIcon",
+     "PictureDisabled",
+     "PictureDn",
+     "PictureUp"
+    ],
+    "StdColor": [
+     "BackColor"
+    ]
+   },
+   "titles": {
+    "StdPicture": "Pictures",
+    "StdColor": "Colors"
+   }
+  },
+  "SSOption": {
+   "pages": [
+    "{0BA686C2-F7D3-101A-993E-0000C0EF6F5E}",
+    "StdFont",
+    "StdColor",
+    "StdPicture"
+   ],
+   "frame": [
+    401,
+    282
+   ],
+   "props": {
+    "StdFont": [
+     "Font"
+    ],
+    "StdColor": [
+     "ForeColor"
+    ],
+    "StdPicture": [
+     "MouseIcon"
+    ]
+   },
+   "titles": {
+    "StdFont": "Fonts",
+    "StdColor": "Colors",
+    "StdPicture": "Pictures"
+   }
+  },
+  "SSPanel": {
+   "pages": [
+    "{0BA686BD-F7D3-101A-993E-0000C0EF6F5E}",
+    "{2F155EE4-C332-11CD-B23C-0000C0058192}",
+    "StdFont",
+    "StdColor",
+    "StdPicture"
+   ],
+   "frame": [
+    401,
+    282
+   ],
+   "props": {
+    "StdFont": [
+     "Font"
+    ],
+    "StdColor": [
+     "BackColor",
+     "FloodColor",
+     "ForeColor"
+    ],
+    "StdPicture": [
+     "MouseIcon"
+    ]
+   },
+   "titles": {
+    "StdFont": "Fonts",
+    "StdColor": "Colors",
+    "StdPicture": "Pictures"
+   }
+  },
+  "SSCommand": {
+   "pages": [
+    "{0BA686B8-F7D3-101A-993E-0000C0EF6F5E}",
+    "StdFont",
+    "StdColor",
+    "StdPicture"
+   ],
+   "frame": [
+    401,
+    282
+   ],
+   "props": {
+    "StdFont": [
+     "Font"
+    ],
+    "StdColor": [
+     "ForeColor"
+    ],
+    "StdPicture": [
+     "MouseIcon",
+     "Picture"
+    ]
+   },
+   "titles": {
+    "StdFont": "Fonts",
+    "StdColor": "Colors",
+    "StdPicture": "Pictures"
+   }
+  },
+  "SSFrame": {
+   "pages": [
+    "{0BA686B3-F7D3-101A-993E-0000C0EF6F5E}",
+    "StdFont",
+    "StdColor",
+    "StdPicture"
+   ],
+   "frame": [
+    401,
+    282
+   ],
+   "props": {
+    "StdFont": [
+     "Font"
+    ],
+    "StdColor": [
+     "ForeColor"
+    ],
+    "StdPicture": [
+     "MouseIcon"
+    ]
+   },
+   "titles": {
+    "StdFont": "Fonts",
+    "StdColor": "Colors",
+    "StdPicture": "Pictures"
+   }
+  },
+  "SSCheck": {
+   "pages": [
+    "{0BA686AE-F7D3-101A-993E-0000C0EF6F5E}",
+    "StdFont",
+    "StdColor",
+    "StdPicture"
+   ],
+   "frame": [
+    401,
+    282
+   ],
+   "props": {
+    "StdFont": [
+     "Font"
+    ],
+    "StdColor": [
+     "ForeColor"
+    ],
+    "StdPicture": [
+     "MouseIcon"
+    ]
+   },
+   "titles": {
+    "StdFont": "Fonts",
+    "StdColor": "Colors",
+    "StdPicture": "Pictures"
+   }
   }
  },
  "pages": {
@@ -16077,6 +16619,6038 @@
      "style": 1342242819,
      "text": "Fetch&UnreadOnly",
      "check": 0
+    }
+   ]
+  },
+  "{F6538AC6-BB0F-11D0-B1D3-0000C08C00C4}": {
+   "title": "General",
+   "size": [
+    393,
+    221
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 8,
+     "y": 20,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&MousePointer:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 152,
+     "x": 90,
+     "y": 20,
+     "w": 278,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlDefault",
+     "sel": 0,
+     "items": [
+      "0 - wlDefault",
+      "1 - wlArrow",
+      "2 - wlCross",
+      "3 - wlIBeam",
+      "4 - wlIcon",
+      "5 - wlSize",
+      "6 - wlSizeNESW",
+      "7 - wlSizeNS",
+      "8 - wlSizeNWSE",
+      "9 - wlSizeEW",
+      "10 - wlUpArrow",
+      "11 - wlHourglass",
+      "12 - wlNoDrop",
+      "13 - wlArrowHourglass",
+      "14 - wlArrowQuestion",
+      "15 - wlSizeAll",
+      "99 - wlCustom"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 8,
+     "y": 44,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "A&ppearance:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 150,
+     "x": 90,
+     "y": 44,
+     "w": 132,
+     "h": 21,
+     "style": 1342243331,
+     "text": "1 - wl3D",
+     "sel": 1,
+     "items": [
+      "0 - wlFlat",
+      "1 - wl3D"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 8,
+     "y": 68,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "Alig&nment:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 154,
+     "x": 90,
+     "y": 68,
+     "w": 132,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlLeftJustify",
+     "sel": 0,
+     "items": [
+      "0 - wlLeftJustify",
+      "1 - wlRightJustify",
+      "2 - wlCenter"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 8,
+     "y": 93,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&BorderStyle:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 151,
+     "x": 90,
+     "y": 93,
+     "w": 132,
+     "h": 21,
+     "style": 1342243331,
+     "text": "1 - wlFixedSingle",
+     "sel": 1,
+     "items": [
+      "0 - wlNone",
+      "1 - wlFixedSingle"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 8,
+     "y": 117,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "OLE&DragMode:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 157,
+     "x": 90,
+     "y": 117,
+     "w": 132,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlOLEDragManual",
+     "sel": 0,
+     "items": [
+      "0 - wlOLEDragManual",
+      "1 - wlOLEDragAutomatic"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 8,
+     "y": 141,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&OLEDropMode:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 153,
+     "x": 90,
+     "y": 141,
+     "w": 132,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlOLEDropNone",
+     "sel": 0,
+     "items": [
+      "0 - wlOLEDropNone",
+      "1 - wlOLEDropManual",
+      "2 - wlOLEDropAutomatic"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 8,
+     "y": 166,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&ScrollBars:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 158,
+     "x": 90,
+     "y": 166,
+     "w": 132,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlNoScrollBars",
+     "sel": 0,
+     "items": [
+      "0 - wlNoScrollBars",
+      "1 - wlHorizontal",
+      "2 - wlVertical",
+      "3 - wlBoth"
+     ]
+    },
+    {
+     "cls": "Button",
+     "id": 106,
+     "x": 233,
+     "y": 46,
+     "w": 111,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Enabled",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 109,
+     "x": 233,
+     "y": 70,
+     "w": 111,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&HideSelection",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 110,
+     "x": 233,
+     "y": 94,
+     "w": 111,
+     "h": 16,
+     "style": 1342242819,
+     "text": "Loc&ked",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 111,
+     "x": 233,
+     "y": 119,
+     "w": 111,
+     "h": 16,
+     "style": 1342242819,
+     "text": "M&ultiLine",
+     "check": 0
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 233,
+     "y": 143,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "Password&Char:"
+    },
+    {
+     "cls": "Edit",
+     "id": 201,
+     "x": 311,
+     "y": 143,
+     "w": 65,
+     "h": 20,
+     "style": 1342242944,
+     "text": ""
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 233,
+     "y": 167,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "Max&Length:"
+    },
+    {
+     "cls": "Edit",
+     "id": 112,
+     "x": 311,
+     "y": 167,
+     "w": 65,
+     "h": 20,
+     "style": 1342242944,
+     "text": "0"
+    }
+   ]
+  },
+  "{FE1D8C34-BBF9-11D0-B1D4-0000C08C00C4}": {
+   "title": "Text",
+   "size": [
+    393,
+    221
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 20,
+     "w": 38,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Text:"
+    },
+    {
+     "cls": "Edit",
+     "id": 113,
+     "x": 60,
+     "y": 20,
+     "w": 300,
+     "h": 163,
+     "style": 1345392708,
+     "text": "WLText1"
+    }
+   ]
+  },
+  "{F6538AC1-BB0F-11D0-B1D3-0000C08C00C4}": {
+   "title": "General",
+   "size": [
+    393,
+    221
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 20,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Caption:"
+    },
+    {
+     "cls": "Edit",
+     "id": 200,
+     "x": 98,
+     "y": 20,
+     "w": 263,
+     "h": 20,
+     "style": 1342242944,
+     "text": "WLFrame1"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 44,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&MousePointer:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 152,
+     "x": 98,
+     "y": 44,
+     "w": 263,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlDefault",
+     "sel": 0,
+     "items": [
+      "0 - wlDefault",
+      "1 - wlArrow",
+      "2 - wlCross",
+      "3 - wlIBeam",
+      "4 - wlIcon",
+      "5 - wlSize",
+      "6 - wlSizeNESW",
+      "7 - wlSizeNS",
+      "8 - wlSizeNWSE",
+      "9 - wlSizeEW",
+      "10 - wlUpArrow",
+      "11 - wlHourglass",
+      "12 - wlNoDrop",
+      "13 - wlArrowHourglass",
+      "14 - wlArrowQuestion",
+      "15 - wlSizeAll",
+      "99 - wlCustom"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 68,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "A&ppearance:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 150,
+     "x": 98,
+     "y": 68,
+     "w": 135,
+     "h": 21,
+     "style": 1342243331,
+     "text": "1 - wl3D",
+     "sel": 1,
+     "items": [
+      "0 - wlFlat",
+      "1 - wl3D"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 93,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&BorderStyle:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 151,
+     "x": 98,
+     "y": 93,
+     "w": 135,
+     "h": 21,
+     "style": 1342243331,
+     "text": "1 - wlFixedSingle",
+     "sel": 1,
+     "items": [
+      "0 - wlNone",
+      "1 - wlFixedSingle"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 117,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&OLEDropMode:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 153,
+     "x": 98,
+     "y": 117,
+     "w": 135,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlOLEDropNone",
+     "sel": 0,
+     "items": [
+      "0 - wlOLEDropNone",
+      "1 - wlOLEDropManual"
+     ]
+    },
+    {
+     "cls": "Button",
+     "id": 106,
+     "x": 255,
+     "y": 70,
+     "w": 111,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Enabled",
+     "check": 1
+    }
+   ]
+  },
+  "{F6538AC2-BB0F-11D0-B1D3-0000C08C00C4}": {
+   "title": "General",
+   "size": [
+    393,
+    221
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 20,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Caption:"
+    },
+    {
+     "cls": "Edit",
+     "id": 200,
+     "x": 98,
+     "y": 20,
+     "w": 263,
+     "h": 20,
+     "style": 1342242944,
+     "text": "WLCommand1"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 44,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&MousePointer:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 152,
+     "x": 98,
+     "y": 44,
+     "w": 263,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlDefault",
+     "sel": 0,
+     "items": [
+      "0 - wlDefault",
+      "1 - wlArrow",
+      "2 - wlCross",
+      "3 - wlIBeam",
+      "4 - wlIcon",
+      "5 - wlSize",
+      "6 - wlSizeNESW",
+      "7 - wlSizeNS",
+      "8 - wlSizeNWSE",
+      "9 - wlSizeEW",
+      "10 - wlUpArrow",
+      "11 - wlHourglass",
+      "12 - wlNoDrop",
+      "13 - wlArrowHourglass",
+      "14 - wlArrowQuestion",
+      "15 - wlSizeAll",
+      "99 - wlCustom"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 68,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "A&ppearance:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 150,
+     "x": 98,
+     "y": 68,
+     "w": 135,
+     "h": 21,
+     "style": 1342243331,
+     "text": "1 - wl3D",
+     "sel": 1,
+     "items": [
+      "0 - wlFlat",
+      "1 - wl3D"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 93,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&OLEDropMode:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 153,
+     "x": 98,
+     "y": 93,
+     "w": 135,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlOLEDropNone",
+     "sel": 0,
+     "items": [
+      "0 - wlOLEDropNone",
+      "1 - wlOLEDropManual"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 117,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Style:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 155,
+     "x": 98,
+     "y": 117,
+     "w": 135,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlStandard",
+     "sel": 0,
+     "items": [
+      "0 - wlStandard",
+      "1 - wlGraphical"
+     ]
+    },
+    {
+     "cls": "Button",
+     "id": 106,
+     "x": 255,
+     "y": 70,
+     "w": 111,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Enabled",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 108,
+     "x": 255,
+     "y": 94,
+     "w": 111,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&UseMaskColor",
+     "check": 0
+    }
+   ]
+  },
+  "{F6538AC3-BB0F-11D0-B1D3-0000C08C00C4}": {
+   "title": "General",
+   "size": [
+    393,
+    221
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 20,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Caption:"
+    },
+    {
+     "cls": "Edit",
+     "id": 200,
+     "x": 98,
+     "y": 20,
+     "w": 263,
+     "h": 20,
+     "style": 1342242944,
+     "text": "WLCheck1"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 44,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&MousePointer:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 152,
+     "x": 98,
+     "y": 44,
+     "w": 263,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlDefault",
+     "sel": 0,
+     "items": [
+      "0 - wlDefault",
+      "1 - wlArrow",
+      "2 - wlCross",
+      "3 - wlIBeam",
+      "4 - wlIcon",
+      "5 - wlSize",
+      "6 - wlSizeNESW",
+      "7 - wlSizeNS",
+      "8 - wlSizeNWSE",
+      "9 - wlSizeEW",
+      "10 - wlUpArrow",
+      "11 - wlHourglass",
+      "12 - wlNoDrop",
+      "13 - wlArrowHourglass",
+      "14 - wlArrowQuestion",
+      "15 - wlSizeAll",
+      "99 - wlCustom"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 68,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "A&ppearance:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 150,
+     "x": 98,
+     "y": 68,
+     "w": 135,
+     "h": 21,
+     "style": 1342243331,
+     "text": "1 - wl3D",
+     "sel": 1,
+     "items": [
+      "0 - wlFlat",
+      "1 - wl3D"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 93,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "Alig&nment:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 154,
+     "x": 98,
+     "y": 93,
+     "w": 135,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlLeft",
+     "sel": 0,
+     "items": [
+      "0 - wlLeft",
+      "1 - wlRight"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 117,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&OLEDropMode:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 153,
+     "x": 98,
+     "y": 117,
+     "w": 135,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlOLEDropNone",
+     "sel": 0,
+     "items": [
+      "0 - wlOLEDropNone",
+      "1 - wlOLEDropManual"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 141,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Style:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 155,
+     "x": 98,
+     "y": 141,
+     "w": 135,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlStandard",
+     "sel": 0,
+     "items": [
+      "0 - wlStandard",
+      "1 - wlGraphical"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 166,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Value:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 156,
+     "x": 98,
+     "y": 166,
+     "w": 135,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlUnchecked",
+     "sel": 0,
+     "items": [
+      "0 - wlUnchecked",
+      "1 - wlChecked",
+      "2 - wlGrayed"
+     ]
+    },
+    {
+     "cls": "Button",
+     "id": 106,
+     "x": 255,
+     "y": 70,
+     "w": 111,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Enabled",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 108,
+     "x": 255,
+     "y": 94,
+     "w": 111,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&UseMaskColor",
+     "check": 0
+    }
+   ]
+  },
+  "{F6538AC4-BB0F-11D0-B1D3-0000C08C00C4}": {
+   "title": "General",
+   "size": [
+    393,
+    221
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 20,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Caption:"
+    },
+    {
+     "cls": "Edit",
+     "id": 200,
+     "x": 98,
+     "y": 20,
+     "w": 263,
+     "h": 20,
+     "style": 1342242944,
+     "text": "WLOption1"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 44,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Group:"
+    },
+    {
+     "cls": "Edit",
+     "id": 204,
+     "x": 98,
+     "y": 44,
+     "w": 263,
+     "h": 20,
+     "style": 1342242944,
+     "text": ""
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 68,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&MousePointer:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 152,
+     "x": 98,
+     "y": 68,
+     "w": 263,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlDefault",
+     "sel": 0,
+     "items": [
+      "0 - wlDefault",
+      "1 - wlArrow",
+      "2 - wlCross",
+      "3 - wlIBeam",
+      "4 - wlIcon",
+      "5 - wlSize",
+      "6 - wlSizeNESW",
+      "7 - wlSizeNS",
+      "8 - wlSizeNWSE",
+      "9 - wlSizeEW",
+      "10 - wlUpArrow",
+      "11 - wlHourglass",
+      "12 - wlNoDrop",
+      "13 - wlArrowHourglass",
+      "14 - wlArrowQuestion",
+      "15 - wlSizeAll",
+      "99 - wlCustom"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 93,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "A&ppearance:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 150,
+     "x": 98,
+     "y": 93,
+     "w": 135,
+     "h": 21,
+     "style": 1342243331,
+     "text": "1 - wl3D",
+     "sel": 1,
+     "items": [
+      "0 - wlFlat",
+      "1 - wl3D"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 117,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "Alig&nment:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 154,
+     "x": 98,
+     "y": 117,
+     "w": 135,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlLeft",
+     "sel": 0,
+     "items": [
+      "0 - wlLeft",
+      "1 - wlRight"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 141,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&OLEDropMode:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 153,
+     "x": 98,
+     "y": 141,
+     "w": 135,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlOLEDropNone",
+     "sel": 0,
+     "items": [
+      "0 - wlOLEDropNone",
+      "1 - wlOLEDropManual"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 166,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Style:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 155,
+     "x": 98,
+     "y": 166,
+     "w": 135,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlStandard",
+     "sel": 0,
+     "items": [
+      "0 - wlStandard",
+      "1 - wlGraphical"
+     ]
+    },
+    {
+     "cls": "Button",
+     "id": 106,
+     "x": 255,
+     "y": 94,
+     "w": 111,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Enabled",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 108,
+     "x": 255,
+     "y": 119,
+     "w": 111,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&UseMaskColor",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 107,
+     "x": 255,
+     "y": 143,
+     "w": 111,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Value",
+     "check": 0
+    }
+   ]
+  },
+  "{55D7EE01-C57B-11D0-B1DF-0000C08C00C4}": {
+   "title": "General",
+   "size": [
+    393,
+    221
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 20,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Text:"
+    },
+    {
+     "cls": "Edit",
+     "id": 113,
+     "x": 98,
+     "y": 20,
+     "w": 263,
+     "h": 20,
+     "style": 1342242944,
+     "text": "WLCombo1"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 44,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&MousePointer:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 152,
+     "x": 98,
+     "y": 44,
+     "w": 263,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlDefault",
+     "sel": 0,
+     "items": [
+      "0 - wlDefault",
+      "1 - wlArrow",
+      "2 - wlCross",
+      "3 - wlIBeam",
+      "4 - wlIcon",
+      "5 - wlSize",
+      "6 - wlSizeNESW",
+      "7 - wlSizeNS",
+      "8 - wlSizeNWSE",
+      "9 - wlSizeEW",
+      "10 - wlUpArrow",
+      "11 - wlHourglass",
+      "12 - wlNoDrop",
+      "13 - wlArrowHourglass",
+      "14 - wlArrowQuestion",
+      "15 - wlSizeAll",
+      "99 - wlCustom"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 68,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "A&ppearance:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 150,
+     "x": 98,
+     "y": 68,
+     "w": 135,
+     "h": 21,
+     "style": 1342243331,
+     "text": "1 - wl3D",
+     "sel": 1,
+     "items": [
+      "0 - wlFlat",
+      "1 - wl3D"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 93,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "OLE&DragMode:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 157,
+     "x": 98,
+     "y": 93,
+     "w": 135,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlOLEDragManual",
+     "sel": 0,
+     "items": [
+      "0 - wlOLEDragManual",
+      "1 - wlOLEDragAutomatic"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 117,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&OLEDropMode:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 153,
+     "x": 98,
+     "y": 117,
+     "w": 135,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlOLEDropNone",
+     "sel": 0,
+     "items": [
+      "0 - wlOLEDropNone",
+      "1 - wlOLEDropManual"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 141,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Style:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 155,
+     "x": 98,
+     "y": 141,
+     "w": 135,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlDropdownCombo",
+     "sel": 0,
+     "items": [
+      "0 - wlDropdownCombo",
+      "1 - wlSimpleCombo",
+      "2 - wlDropdownList"
+     ]
+    },
+    {
+     "cls": "Button",
+     "id": 106,
+     "x": 252,
+     "y": 70,
+     "w": 111,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Enabled",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 115,
+     "x": 252,
+     "y": 94,
+     "w": 111,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&IntegralHeight",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 110,
+     "x": 252,
+     "y": 119,
+     "w": 111,
+     "h": 16,
+     "style": 1342242819,
+     "text": "Loc&ked",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 116,
+     "x": 252,
+     "y": 143,
+     "w": 111,
+     "h": 16,
+     "style": 1342242819,
+     "text": "So&rted",
+     "check": 0
+    }
+   ]
+  },
+  "{2F84B630-C622-11D0-B1E0-0000C08C00C4}": {
+   "title": "List",
+   "size": [
+    393,
+    221
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 18,
+     "y": 20,
+     "w": 248,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&List:"
+    },
+    {
+     "cls": "Edit",
+     "id": 202,
+     "x": 15,
+     "y": 36,
+     "w": 248,
+     "h": 163,
+     "style": 1345392708,
+     "text": ""
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 273,
+     "y": 20,
+     "w": 102,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&ItemData:"
+    },
+    {
+     "cls": "Edit",
+     "id": 203,
+     "x": 270,
+     "y": 36,
+     "w": 102,
+     "h": 163,
+     "style": 1345392708,
+     "text": ""
+    }
+   ]
+  },
+  "{AF12C470-C176-11D0-B66E-0000C027C6DB}": {
+   "title": "General",
+   "size": [
+    393,
+    221
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 20,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&MousePointer:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 152,
+     "x": 98,
+     "y": 20,
+     "w": 263,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlDefault",
+     "sel": 0,
+     "items": [
+      "0 - wlDefault",
+      "1 - wlArrow",
+      "2 - wlCross",
+      "3 - wlIBeam",
+      "4 - wlIcon",
+      "5 - wlSize",
+      "6 - wlSizeNESW",
+      "7 - wlSizeNS",
+      "8 - wlSizeNWSE",
+      "9 - wlSizeEW",
+      "10 - wlUpArrow",
+      "11 - wlHourglass",
+      "12 - wlNoDrop",
+      "13 - wlArrowHourglass",
+      "14 - wlArrowQuestion",
+      "15 - wlSizeAll",
+      "99 - wlCustom"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 44,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "A&ppearance:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 150,
+     "x": 98,
+     "y": 44,
+     "w": 135,
+     "h": 21,
+     "style": 1342243331,
+     "text": "1 - wl3D",
+     "sel": 1,
+     "items": [
+      "0 - wlFlat",
+      "1 - wl3D"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 68,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "M&ultiSelect:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 159,
+     "x": 98,
+     "y": 68,
+     "w": 135,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlNoMultiSelect",
+     "sel": 0,
+     "items": [
+      "0 - wlNoMultiSelect",
+      "1 - wlSimple",
+      "2 - wlExtended"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 93,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "OLE&DragMode:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 157,
+     "x": 98,
+     "y": 93,
+     "w": 135,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlOLEDragManual",
+     "sel": 0,
+     "items": [
+      "0 - wlOLEDragManual",
+      "1 - wlOLEDragAutomatic"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 117,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&OLEDropMode:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 153,
+     "x": 98,
+     "y": 117,
+     "w": 135,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlOLEDropNone",
+     "sel": 0,
+     "items": [
+      "0 - wlOLEDropNone",
+      "1 - wlOLEDropManual"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 141,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Style:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 155,
+     "x": 98,
+     "y": 141,
+     "w": 135,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wllStandard",
+     "sel": 0,
+     "items": [
+      "0 - wllStandard",
+      "1 - wllCheckbox"
+     ]
+    },
+    {
+     "cls": "Button",
+     "id": 106,
+     "x": 252,
+     "y": 46,
+     "w": 111,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Enabled",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 115,
+     "x": 252,
+     "y": 70,
+     "w": 111,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&IntegralHeight",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 116,
+     "x": 252,
+     "y": 94,
+     "w": 111,
+     "h": 16,
+     "style": 1342242819,
+     "text": "So&rted",
+     "check": 0
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 252,
+     "y": 119,
+     "w": 56,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Columns:"
+    },
+    {
+     "cls": "Edit",
+     "id": 114,
+     "x": 309,
+     "y": 117,
+     "w": 50,
+     "h": 20,
+     "style": 1342242944,
+     "text": "0"
+    }
+   ]
+  },
+  "{F6538AC0-BB0F-11D0-B1D3-0000C08C00C4}": {
+   "title": "General",
+   "size": [
+    375,
+    185
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 20,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&MousePointer:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 152,
+     "x": 98,
+     "y": 20,
+     "w": 263,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - wlDefault",
+     "sel": 0,
+     "items": [
+      "0 - wlDefault",
+      "1 - wlArrow",
+      "2 - wlCross",
+      "3 - wlIBeam",
+      "4 - wlIcon",
+      "5 - wlSize",
+      "6 - wlSizeNESW",
+      "7 - wlSizeNS",
+      "8 - wlSizeNWSE",
+      "9 - wlSizeEW",
+      "10 - wlUpArrow",
+      "11 - wlHourglass",
+      "12 - wlNoDrop",
+      "13 - wlArrowHourglass",
+      "14 - wlArrowQuestion",
+      "15 - wlSizeAll",
+      "99 - wlCustom"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 44,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "M&in:"
+    },
+    {
+     "cls": "Edit",
+     "id": 101,
+     "x": 98,
+     "y": 44,
+     "w": 135,
+     "h": 20,
+     "style": 1342242944,
+     "text": "0"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 68,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "Ma&x:"
+    },
+    {
+     "cls": "Edit",
+     "id": 102,
+     "x": 98,
+     "y": 68,
+     "w": 135,
+     "h": 20,
+     "style": 1342242944,
+     "text": "32767"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 93,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&SmallChange:"
+    },
+    {
+     "cls": "Edit",
+     "id": 103,
+     "x": 98,
+     "y": 93,
+     "w": 135,
+     "h": 20,
+     "style": 1342242944,
+     "text": "1"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 117,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&LargeChange:"
+    },
+    {
+     "cls": "Edit",
+     "id": 104,
+     "x": 98,
+     "y": 117,
+     "w": 135,
+     "h": 20,
+     "style": 1342242944,
+     "text": "1"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 15,
+     "y": 141,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Value:"
+    },
+    {
+     "cls": "Edit",
+     "id": 107,
+     "x": 98,
+     "y": 141,
+     "w": 135,
+     "h": 20,
+     "style": 1342242944,
+     "text": "0"
+    },
+    {
+     "cls": "Button",
+     "id": 106,
+     "x": 255,
+     "y": 46,
+     "w": 111,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Enabled",
+     "check": 1
+    }
+   ]
+  },
+  "{8C36D23E-7FEC-101B-AFF8-00AA003E1700}": {
+   "title": "General",
+   "size": [
+    375,
+    185
+   ],
+   "items": [
+    {
+     "cls": "Button",
+     "id": 104,
+     "x": 5,
+     "y": 8,
+     "w": 57,
+     "h": 16,
+     "style": 1342373891,
+     "text": "&Enabled",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 101,
+     "x": 5,
+     "y": 37,
+     "w": 59,
+     "h": 16,
+     "style": 1342373891,
+     "text": "A&utosize",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 103,
+     "x": 5,
+     "y": 67,
+     "w": 45,
+     "h": 16,
+     "style": 1342373891,
+     "text": "&Value",
+     "check": 0
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 92,
+     "y": 8,
+     "w": 30,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Style:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 102,
+     "x": 168,
+     "y": 5,
+     "w": 122,
+     "h": 21,
+     "style": 1342374659,
+     "text": "0 - Caps Lock",
+     "sel": 0,
+     "items": [
+      "0 - Caps Lock",
+      "1 - Num Lock",
+      "2 - Insert State",
+      "3 - Scroll Lock"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 92,
+     "y": 37,
+     "w": 69,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&TimerInterval:"
+    },
+    {
+     "cls": "Edit",
+     "id": 105,
+     "x": 168,
+     "y": 34,
+     "w": 122,
+     "h": 21,
+     "style": 1342374016,
+     "text": "1000"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 92,
+     "y": 67,
+     "w": 72,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&MousePointer:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 221,
+     "x": 168,
+     "y": 63,
+     "w": 123,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0   = Default",
+     "sel": 0,
+     "items": [
+      "0   = Default",
+      "1   = Arrow",
+      "2   = Cross",
+      "3   = IBeam",
+      "4   = Icon",
+      "5   = Size",
+      "6   = Size NESW",
+      "7   = Size NS",
+      "8   = Size NWSE",
+      "9   = Size EW",
+      "10 = Up Arrow",
+      "11 = Hourglass",
+      "12 = Nodrop",
+      "13 = Arrow and Hourglass",
+      "14 = Arrow and Question",
+      "15 = Size All",
+      "99 = Custom"
+     ]
+    }
+   ]
+  },
+  "{F72CC889-5ADC-101B-A56C-00AA003668DC}": {
+   "title": "General",
+   "size": [
+    375,
+    185
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 6,
+     "y": 8,
+     "w": 33,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Cycle:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 209,
+     "x": 89,
+     "y": 5,
+     "w": 150,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - 1/2 & 1/2",
+     "sel": 0,
+     "items": [
+      "0 - 1/2 & 1/2",
+      "1 - By frame",
+      "2 - 2-state 1/2 & 1/2"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 6,
+     "y": 34,
+     "w": 62,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&BorderStyle:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 210,
+     "x": 89,
+     "y": 31,
+     "w": 150,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - None",
+     "sel": 0,
+     "items": [
+      "0 - None",
+      "1 - Fixed single"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 6,
+     "y": 60,
+     "w": 66,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&TextPosition:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 211,
+     "x": 89,
+     "y": 57,
+     "w": 150,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - On picture",
+     "sel": 0,
+     "items": [
+      "0 - On picture",
+      "1 - Right",
+      "2 - Left",
+      "3 - Above",
+      "4 - Below"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 6,
+     "y": 86,
+     "w": 77,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&PictDrawMode:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 212,
+     "x": 89,
+     "y": 83,
+     "w": 150,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - As defined",
+     "sel": 0,
+     "items": [
+      "0 - As defined",
+      "1 - Autosize",
+      "2 - Stretch to fit"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 6,
+     "y": 114,
+     "w": 54,
+     "h": 13,
+     "style": 1342308352,
+     "text": "Click&Filter:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 213,
+     "x": 89,
+     "y": 111,
+     "w": 150,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - Anywhere",
+     "sel": 0,
+     "items": [
+      "0 - Anywhere",
+      "1 - Text or Picture",
+      "2 - Picture only",
+      "3 - Text only"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 6,
+     "y": 140,
+     "w": 72,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&MousePointer:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 214,
+     "x": 89,
+     "y": 137,
+     "w": 150,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - Default mouse pointer",
+     "sel": 0,
+     "items": [
+      "0 - Default mouse pointer",
+      "1 - Arrow mouse pointer",
+      "2 - Cross (FillStyle)",
+      "3 - I Beam mouse pointer",
+      "4 - Icon mouse pointer",
+      "5 - Size mouse pointer",
+      "6 - Size NE SW mouse pointer",
+      "7 - Size N S mouse pointer",
+      "8 - Size NW SE mouse pointer",
+      "9 - Size W E mouse pointer",
+      "10 - Up arrow mouse pointer",
+      "11 - Hourglass mouse pointer",
+      "12 - No drop mouse pointer",
+      "13 - Arrow and Hourglass mouse pointer",
+      "14 - Arrow and Question mark mouse pointer",
+      "15 - Size all mouse pointer",
+      "99 - Custom mouse pointer icon specified by the MouseIcon property"
+     ]
+    },
+    {
+     "cls": "Button",
+     "id": 203,
+     "x": 258,
+     "y": 5,
+     "w": 68,
+     "h": 23,
+     "style": 1342242816,
+     "text": "&Load CCB"
+    },
+    {
+     "cls": "Button",
+     "id": 204,
+     "x": 258,
+     "y": 33,
+     "w": 68,
+     "h": 23,
+     "style": 1342242816,
+     "text": "&Save CCB"
+    }
+   ]
+  },
+  "{EB4D8190-B318-101B-A56C-00AA003668DC}": {
+   "title": "General 2",
+   "size": [
+    375,
+    185
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 5,
+     "y": 8,
+     "w": 42,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Caption:"
+    },
+    {
+     "cls": "Edit",
+     "id": 215,
+     "x": 72,
+     "y": 5,
+     "w": 225,
+     "h": 21,
+     "style": 1342242944,
+     "text": "AniPushButton1"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 5,
+     "y": 36,
+     "w": 65,
+     "h": 13,
+     "style": 1342308352,
+     "text": "Picture&XPos:"
+    },
+    {
+     "cls": "Edit",
+     "id": 216,
+     "x": 72,
+     "y": 33,
+     "w": 54,
+     "h": 21,
+     "style": 1342242944,
+     "text": "50"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 170,
+     "y": 36,
+     "w": 65,
+     "h": 13,
+     "style": 1342308352,
+     "text": "Picture&YPos:"
+    },
+    {
+     "cls": "Edit",
+     "id": 217,
+     "x": 237,
+     "y": 33,
+     "w": 60,
+     "h": 21,
+     "style": 1342242944,
+     "text": "50"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 5,
+     "y": 67,
+     "w": 53,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&TextXPos:"
+    },
+    {
+     "cls": "Edit",
+     "id": 218,
+     "x": 72,
+     "y": 63,
+     "w": 54,
+     "h": 21,
+     "style": 1342242944,
+     "text": "50"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 170,
+     "y": 67,
+     "w": 53,
+     "h": 13,
+     "style": 1342308352,
+     "text": "TextY&Pos:"
+    },
+    {
+     "cls": "Edit",
+     "id": 219,
+     "x": 237,
+     "y": 63,
+     "w": 60,
+     "h": 21,
+     "style": 1342242944,
+     "text": "50"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 5,
+     "y": 98,
+     "w": 36,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Speed:"
+    },
+    {
+     "cls": "Edit",
+     "id": 222,
+     "x": 72,
+     "y": 94,
+     "w": 54,
+     "h": 21,
+     "style": 1342242944,
+     "text": "0"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 170,
+     "y": 98,
+     "w": 33,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Value:"
+    },
+    {
+     "cls": "Edit",
+     "id": 223,
+     "x": 237,
+     "y": 94,
+     "w": 60,
+     "h": 21,
+     "style": 1342242944,
+     "text": "1"
+    },
+    {
+     "cls": "Button",
+     "id": 220,
+     "x": 5,
+     "y": 127,
+     "w": 63,
+     "h": 16,
+     "style": 1342242819,
+     "text": "C&learFirst",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 221,
+     "x": 122,
+     "y": 127,
+     "w": 57,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Enabled",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 224,
+     "x": 233,
+     "y": 127,
+     "w": 87,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&HideFocusBox",
+     "check": 0
+    }
+   ]
+  },
+  "{B671B540-6EBC-101B-A56C-00AA003668DC}": {
+   "title": "Frame Settings",
+   "size": [
+    375,
+    185
+   ],
+   "items": [
+    {
+     "cls": "Button",
+     "id": 411,
+     "x": 198,
+     "y": 5,
+     "w": 68,
+     "h": 23,
+     "style": 1342242816,
+     "text": "&Load..."
+    },
+    {
+     "cls": "Button",
+     "id": 408,
+     "x": 275,
+     "y": 5,
+     "w": 68,
+     "h": 23,
+     "style": 1342242816,
+     "text": "&Delete"
+    },
+    {
+     "cls": "Button",
+     "id": 414,
+     "x": 198,
+     "y": 33,
+     "w": 68,
+     "h": 23,
+     "style": 1342242816,
+     "text": "&Paste"
+    },
+    {
+     "cls": "Button",
+     "id": 413,
+     "x": 275,
+     "y": 33,
+     "w": 68,
+     "h": 23,
+     "style": 1342242816,
+     "text": "&Copy"
+    },
+    {
+     "cls": "Button",
+     "id": 415,
+     "x": 198,
+     "y": 60,
+     "w": 68,
+     "h": 23,
+     "style": 1342242816,
+     "text": "&Ins Paste"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 5,
+     "y": 5,
+     "w": 35,
+     "h": 13,
+     "style": 1342177280,
+     "text": "&Frame:"
+    },
+    {
+     "cls": "Edit",
+     "id": 401,
+     "x": 5,
+     "y": 21,
+     "w": 33,
+     "h": 20,
+     "style": 1342242816,
+     "text": "1"
+    },
+    {
+     "cls": "ScrollBar",
+     "id": 410,
+     "x": 53,
+     "y": 5,
+     "w": 128,
+     "h": 20,
+     "style": 1342308352,
+     "text": ""
+    },
+    {
+     "cls": "Button",
+     "id": 409,
+     "x": 53,
+     "y": 31,
+     "w": 128,
+     "h": 138,
+     "style": 1342177291,
+     "text": "Text"
+    }
+   ]
+  },
+  "{B16553C4-06DB-101B-85B2-0000C009BE81}": {
+   "title": "General",
+   "size": [
+    375,
+    185
+   ],
+   "items": [
+    {
+     "cls": "Button",
+     "id": 65535,
+     "x": 5,
+     "y": 0,
+     "w": 204,
+     "h": 104,
+     "style": 1342177287,
+     "text": "Thickness"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 23,
+     "y": 24,
+     "w": 87,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&BorderThickness:"
+    },
+    {
+     "cls": "Edit",
+     "id": 101,
+     "x": 147,
+     "y": 20,
+     "w": 42,
+     "h": 21,
+     "style": 1342242944,
+     "text": "1"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 23,
+     "y": 50,
+     "w": 95,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&ShadowThickness:"
+    },
+    {
+     "cls": "Edit",
+     "id": 102,
+     "x": 147,
+     "y": 46,
+     "w": 42,
+     "h": 21,
+     "style": 1342242944,
+     "text": "0"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 23,
+     "y": 78,
+     "w": 69,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&TdThickness:"
+    },
+    {
+     "cls": "Edit",
+     "id": 103,
+     "x": 147,
+     "y": 72,
+     "w": 42,
+     "h": 21,
+     "style": 1342242944,
+     "text": "0"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 5,
+     "y": 119,
+     "w": 33,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Delay:"
+    },
+    {
+     "cls": "Edit",
+     "id": 104,
+     "x": 5,
+     "y": 140,
+     "w": 42,
+     "h": 21,
+     "style": 1342242944,
+     "text": "250"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 65,
+     "y": 119,
+     "w": 81,
+     "h": 13,
+     "style": 1342308352,
+     "text": "Spin&Orientation:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 105,
+     "x": 65,
+     "y": 140,
+     "w": 144,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - Up and down spin arrows.",
+     "sel": 0,
+     "items": [
+      "0 - Up and down spin arrows.",
+      "1 - Left and right spin arrows."
+     ]
+    },
+    {
+     "cls": "Button",
+     "id": 201,
+     "x": 225,
+     "y": 23,
+     "w": 57,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Enabled",
+     "check": 1
+    },
+    {
+     "cls": "Static",
+     "id": 203,
+     "x": 225,
+     "y": 49,
+     "w": 72,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&MousePointer:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 106,
+     "x": 225,
+     "y": 70,
+     "w": 138,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - Default",
+     "sel": 0,
+     "items": [
+      "0 - Default",
+      "1 - Arrow mouse pointer.",
+      "2 - Cross mouse pointer.",
+      "3 - I-Beam mouse pointer.",
+      "4 - Icon mouse pointer.",
+      "5 - Size mouse pointer.",
+      "6 - Size NE SW mouse pointer.",
+      "7 - Size N S mouse pointer.",
+      "8 - Size NW SE mouse pointer.",
+      "9 - Size W E mouse pointer.",
+      "10 - Up arrow mouse pointer.",
+      "11 - Hourglass mouse pointer.",
+      "12 - No drop mouse pointer.",
+      "13 - Arrow and Hourglass mouse pointer",
+      "14 - Arrow and Question mark mouse pointer",
+      "15 - Size all mouse pointer",
+      "99 - Custom mouse pointer icon specified by the MouseIcon property"
+     ]
+    }
+   ]
+  },
+  "{5FEC78AE-BE49-101A-947B-00DD010F7B46}": {
+   "title": "General",
+   "size": [
+    375,
+    185
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 6,
+     "y": 8,
+     "w": 65,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&BorderStyle:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 107,
+     "x": 80,
+     "y": 5,
+     "w": 195,
+     "h": 21,
+     "style": 1342243331,
+     "text": "1 - Fixed Single",
+     "sel": 1,
+     "items": [
+      "0 - None",
+      "1 - Fixed Single"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 5,
+     "y": 37,
+     "w": 30,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Style:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 103,
+     "x": 80,
+     "y": 34,
+     "w": 195,
+     "h": 21,
+     "style": 1342243331,
+     "text": "3 - Plus/Minus, Picture and Text",
+     "sel": 3,
+     "items": [
+      "0 - Text Only",
+      "1 - Picture and Text",
+      "2 - Plus/Minus and Text",
+      "3 - Plus/Minus, Picture and Text",
+      "4 - Treelines and Text",
+      "5 - Treelines, Picture and Text"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 5,
+     "y": 65,
+     "w": 75,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&MousePointer:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 104,
+     "x": 80,
+     "y": 62,
+     "w": 195,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - Default",
+     "sel": 0,
+     "items": [
+      "0 - Default",
+      "1 - Arrow",
+      "2 - Cross",
+      "3 - I-Beam",
+      "4 - Icon",
+      "5 - Size",
+      "6 - Size NE SW",
+      "7 - Size N S",
+      "8 - Size NW SE",
+      "9 - Size W E",
+      "10 - Up Arrow",
+      "11 - Hourglass",
+      "12 - No Drop",
+      "13 - Arrow and Hourglass",
+      "14 - Arrow and Question",
+      "15 - Size All",
+      "99 - Custom"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 291,
+     "y": 5,
+     "w": 78,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&PathSeparator:"
+    },
+    {
+     "cls": "Edit",
+     "id": 106,
+     "x": 291,
+     "y": 24,
+     "w": 80,
+     "h": 21,
+     "style": 1342242944,
+     "text": "\\"
+    },
+    {
+     "cls": "Button",
+     "id": 105,
+     "x": 291,
+     "y": 65,
+     "w": 57,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Enabled",
+     "check": 1
+    }
+   ]
+  },
+  "{F4392542-0CFE-101B-B22E-00AA0037B2FC}": {
+   "title": "General",
+   "size": [
+    375,
+    185
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 5,
+     "y": 3,
+     "w": 33,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Rows:"
+    },
+    {
+     "cls": "Edit",
+     "id": 205,
+     "x": 69,
+     "y": 0,
+     "w": 44,
+     "h": 21,
+     "style": 1342242944,
+     "text": "2"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 125,
+     "y": 3,
+     "w": 27,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Cols:"
+    },
+    {
+     "cls": "Edit",
+     "id": 201,
+     "x": 182,
+     "y": 0,
+     "w": 44,
+     "h": 21,
+     "style": 1342242944,
+     "text": "2"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 5,
+     "y": 33,
+     "w": 62,
+     "h": 13,
+     "style": 1342308352,
+     "text": "FixedRo&ws:"
+    },
+    {
+     "cls": "Edit",
+     "id": 207,
+     "x": 69,
+     "y": 29,
+     "w": 44,
+     "h": 21,
+     "style": 1342242944,
+     "text": "1"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 125,
+     "y": 33,
+     "w": 56,
+     "h": 13,
+     "style": 1342308352,
+     "text": "FixedCo&ls:"
+    },
+    {
+     "cls": "Edit",
+     "id": 206,
+     "x": 182,
+     "y": 29,
+     "w": 44,
+     "h": 21,
+     "style": 1342242944,
+     "text": "1"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 236,
+     "y": 34,
+     "w": 81,
+     "h": 13,
+     "style": 1342308352,
+     "text": "GridLineWi&dth:"
+    },
+    {
+     "cls": "Edit",
+     "id": 209,
+     "x": 320,
+     "y": 33,
+     "w": 44,
+     "h": 21,
+     "style": 1342242944,
+     "text": "1"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 5,
+     "y": 62,
+     "w": 47,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&FillStyle:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 210,
+     "x": 69,
+     "y": 59,
+     "w": 156,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - Single",
+     "sel": 0,
+     "items": [
+      "0 - Single",
+      "1 - Repeat"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 5,
+     "y": 91,
+     "w": 65,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&BorderStyle:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 107,
+     "x": 69,
+     "y": 88,
+     "w": 156,
+     "h": 21,
+     "style": 1342243331,
+     "text": "1 - Fixed Single",
+     "sel": 1,
+     "items": [
+      "0 - None",
+      "1 - Fixed Single"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 5,
+     "y": 120,
+     "w": 59,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&ScrollBars:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 211,
+     "x": 71,
+     "y": 117,
+     "w": 156,
+     "h": 21,
+     "style": 1342243331,
+     "text": "3 - Both",
+     "sel": 3,
+     "items": [
+      "0 - None",
+      "1 - Horizontal",
+      "2 - Vertical",
+      "3 - Both"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 5,
+     "y": 148,
+     "w": 77,
+     "h": 13,
+     "style": 1342308352,
+     "text": "Mouse&Pointer:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 212,
+     "x": 81,
+     "y": 145,
+     "w": 146,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - Default",
+     "sel": 0,
+     "items": [
+      "0 - Default",
+      "1 - Arrow",
+      "2 - Cross",
+      "3 - I-Beam",
+      "4 - Icon",
+      "5 - Size",
+      "6 - Size NE SW",
+      "7 - Size N S",
+      "8 - Size NW SE",
+      "9 - Size W E",
+      "10 - Up Arrow",
+      "11 - Hourglass",
+      "12 - No Drop",
+      "13 - Arrow and Hourglass",
+      "14 - Arrow and Question",
+      "15 - Size All",
+      "99 - Custom"
+     ]
+    },
+    {
+     "cls": "Button",
+     "id": 105,
+     "x": 257,
+     "y": 62,
+     "w": 57,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Enabled",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 202,
+     "x": 257,
+     "y": 91,
+     "w": 66,
+     "h": 16,
+     "style": 1342242819,
+     "text": "GridLi&nes",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 203,
+     "x": 257,
+     "y": 120,
+     "w": 63,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&HighLight",
+     "check": 1
+    }
+   ]
+  },
+  "{C662A3E8-29F4-101B-9AAF-0080C822035A}": {
+   "title": "General",
+   "size": [
+    356,
+    262
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 8,
+     "y": 8,
+     "w": 68,
+     "h": 16,
+     "style": 1342308364,
+     "text": "Border&Style:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 102,
+     "x": 8,
+     "y": 26,
+     "w": 159,
+     "h": 21,
+     "style": 1342243331,
+     "text": "1 - Fixed Single",
+     "sel": 1,
+     "items": [
+      "0 - None",
+      "1 - Fixed Single"
+     ]
+    },
+    {
+     "cls": "Button",
+     "id": 104,
+     "x": 188,
+     "y": 28,
+     "w": 68,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Enabled",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 65535,
+     "x": 8,
+     "y": 57,
+     "w": 98,
+     "h": 203,
+     "style": 1342177287,
+     "text": "DrawMode"
+    },
+    {
+     "cls": "Button",
+     "id": 309,
+     "x": 15,
+     "y": 78,
+     "w": 83,
+     "h": 16,
+     "style": 1342308361,
+     "text": "&No Action",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 310,
+     "x": 15,
+     "y": 99,
+     "w": 83,
+     "h": 16,
+     "style": 1342177289,
+     "text": "&Clear",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 311,
+     "x": 15,
+     "y": 120,
+     "w": 83,
+     "h": 16,
+     "style": 1342242825,
+     "text": "&Draw",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 312,
+     "x": 15,
+     "y": 141,
+     "w": 83,
+     "h": 16,
+     "style": 1342177289,
+     "text": "B&lit",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 322,
+     "x": 15,
+     "y": 169,
+     "w": 75,
+     "h": 23,
+     "style": 1342373888,
+     "text": "Cop&y"
+    },
+    {
+     "cls": "Button",
+     "id": 323,
+     "x": 15,
+     "y": 198,
+     "w": 75,
+     "h": 23,
+     "style": 1342242816,
+     "text": "&Print"
+    },
+    {
+     "cls": "Button",
+     "id": 324,
+     "x": 15,
+     "y": 228,
+     "w": 75,
+     "h": 23,
+     "style": 1342242816,
+     "text": "&Write"
+    },
+    {
+     "cls": "Button",
+     "id": 65535,
+     "x": 120,
+     "y": 57,
+     "w": 105,
+     "h": 65,
+     "style": 1342177287,
+     "text": "DrawStyle"
+    },
+    {
+     "cls": "Button",
+     "id": 313,
+     "x": 128,
+     "y": 78,
+     "w": 90,
+     "h": 16,
+     "style": 1342308361,
+     "text": "&Monochrome",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 314,
+     "x": 128,
+     "y": 99,
+     "w": 90,
+     "h": 16,
+     "style": 1342242825,
+     "text": "C&olor",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 65535,
+     "x": 120,
+     "y": 130,
+     "w": 105,
+     "h": 89,
+     "style": 1342177287,
+     "text": "PrintStyle"
+    },
+    {
+     "cls": "Button",
+     "id": 316,
+     "x": 128,
+     "y": 151,
+     "w": 90,
+     "h": 16,
+     "style": 1342373897,
+     "text": "&Monochrome",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 317,
+     "x": 128,
+     "y": 172,
+     "w": 90,
+     "h": 16,
+     "style": 1342177289,
+     "text": "C&olor",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 349,
+     "x": 128,
+     "y": 193,
+     "w": 90,
+     "h": 16,
+     "style": 1342373891,
+     "text": "Add &Border",
+     "check": 0
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 120,
+     "y": 231,
+     "w": 60,
+     "h": 16,
+     "style": 1342308352,
+     "text": "&ImageFile:"
+    },
+    {
+     "cls": "Edit",
+     "id": 315,
+     "x": 188,
+     "y": 228,
+     "w": 150,
+     "h": 23,
+     "style": 1342242944,
+     "text": ""
+    }
+   ]
+  },
+  "{C662A3E0-29F4-101B-9AAF-0080C822035A}": {
+   "title": "Axis",
+   "size": [
+    356,
+    262
+   ],
+   "items": [
+    {
+     "cls": "Button",
+     "id": 65535,
+     "x": 8,
+     "y": 8,
+     "w": 98,
+     "h": 73,
+     "style": 1342177287,
+     "text": "GridStyle"
+    },
+    {
+     "cls": "Button",
+     "id": 248,
+     "x": 15,
+     "y": 33,
+     "w": 83,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Horizontal",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 249,
+     "x": 15,
+     "y": 57,
+     "w": 83,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Vertical",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 250,
+     "x": 15,
+     "y": 98,
+     "w": 53,
+     "h": 16,
+     "style": 1342373897,
+     "text": "&Labels",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 251,
+     "x": 83,
+     "y": 98,
+     "w": 53,
+     "h": 16,
+     "style": 1342177289,
+     "text": "&Ticks",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 65535,
+     "x": 8,
+     "y": 114,
+     "w": 300,
+     "h": 65,
+     "style": 1342177287,
+     "text": ""
+    },
+    {
+     "cls": "Button",
+     "id": 252,
+     "x": 15,
+     "y": 130,
+     "w": 60,
+     "h": 16,
+     "style": 1342373891,
+     "text": "&X Axis",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 253,
+     "x": 15,
+     "y": 154,
+     "w": 60,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Y Axis",
+     "check": 1
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 143,
+     "y": 133,
+     "w": 45,
+     "h": 16,
+     "style": 1342308354,
+     "text": "&Every"
+    },
+    {
+     "cls": "Edit",
+     "id": 254,
+     "x": 195,
+     "y": 130,
+     "w": 53,
+     "h": 23,
+     "style": 1342242944,
+     "text": "1"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 255,
+     "y": 133,
+     "w": 39,
+     "h": 16,
+     "style": 1342308352,
+     "text": "points"
+    }
+   ]
+  },
+  "{C662A3E2-29F4-101B-9AAF-0080C822035A}": {
+   "title": "Data",
+   "size": [
+    356,
+    262
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 8,
+     "y": 8,
+     "w": 68,
+     "h": 16,
+     "style": 1342308352,
+     "text": "&GraphData:"
+    },
+    {
+     "cls": "Edit",
+     "id": 255,
+     "x": 83,
+     "y": 3,
+     "w": 38,
+     "h": 26,
+     "style": 1342242822,
+     "text": "0"
+    },
+    {
+     "cls": "ScrollBar",
+     "id": 359,
+     "x": 122,
+     "y": 3,
+     "w": 15,
+     "h": 26,
+     "style": 1342177281,
+     "text": ""
+    },
+    {
+     "cls": "Static",
+     "id": 338,
+     "x": 143,
+     "y": 8,
+     "w": 143,
+     "h": 16,
+     "style": 1342308352,
+     "text": ""
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 8,
+     "y": 41,
+     "w": 68,
+     "h": 16,
+     "style": 1342308352,
+     "text": "&XPosData:"
+    },
+    {
+     "cls": "Edit",
+     "id": 256,
+     "x": 83,
+     "y": 36,
+     "w": 38,
+     "h": 26,
+     "style": 1342242822,
+     "text": "0"
+    },
+    {
+     "cls": "ScrollBar",
+     "id": 360,
+     "x": 122,
+     "y": 36,
+     "w": 15,
+     "h": 26,
+     "style": 1342177281,
+     "text": ""
+    },
+    {
+     "cls": "Static",
+     "id": 339,
+     "x": 143,
+     "y": 41,
+     "w": 143,
+     "h": 16,
+     "style": 1342308352,
+     "text": ""
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 8,
+     "y": 73,
+     "w": 68,
+     "h": 16,
+     "style": 1342308352,
+     "text": "&ExtraData:"
+    },
+    {
+     "cls": "Edit",
+     "id": 257,
+     "x": 83,
+     "y": 68,
+     "w": 38,
+     "h": 26,
+     "style": 1342242822,
+     "text": "0"
+    },
+    {
+     "cls": "ScrollBar",
+     "id": 361,
+     "x": 122,
+     "y": 68,
+     "w": 15,
+     "h": 26,
+     "style": 1342177281,
+     "text": ""
+    },
+    {
+     "cls": "Static",
+     "id": 340,
+     "x": 143,
+     "y": 73,
+     "w": 143,
+     "h": 16,
+     "style": 1342308352,
+     "text": ""
+    },
+    {
+     "cls": "Static",
+     "id": 346,
+     "x": 8,
+     "y": 106,
+     "w": 68,
+     "h": 16,
+     "style": 1342308352,
+     "text": "&ColorData:"
+    },
+    {
+     "cls": "Edit",
+     "id": 258,
+     "x": 83,
+     "y": 101,
+     "w": 38,
+     "h": 26,
+     "style": 1342244870,
+     "text": "0"
+    },
+    {
+     "cls": "ScrollBar",
+     "id": 362,
+     "x": 122,
+     "y": 101,
+     "w": 15,
+     "h": 26,
+     "style": 1342177281,
+     "text": ""
+    },
+    {
+     "cls": "ComboBox",
+     "id": 259,
+     "x": 143,
+     "y": 104,
+     "w": 128,
+     "h": 21,
+     "style": 1342243331,
+     "text": "",
+     "sel": -1,
+     "items": [
+      "0 - Black",
+      "1 - Blue",
+      "2 - Green",
+      "3 - Cyan",
+      "4 - Red",
+      "5 - Magenta",
+      "6 - Brown",
+      "7 - Light gray",
+      "8 - Dark gray",
+      "9 - Light blue",
+      "10 - Light green",
+      "11 - Light cyan",
+      "12 - Light red",
+      "13 - Light magenta",
+      "14 - Yellow",
+      "15 - White"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 341,
+     "x": 278,
+     "y": 106,
+     "w": 75,
+     "h": 16,
+     "style": 1342308352,
+     "text": ""
+    },
+    {
+     "cls": "Static",
+     "id": 347,
+     "x": 8,
+     "y": 138,
+     "w": 68,
+     "h": 16,
+     "style": 1342308352,
+     "text": "&PatternData:"
+    },
+    {
+     "cls": "Edit",
+     "id": 260,
+     "x": 83,
+     "y": 133,
+     "w": 38,
+     "h": 26,
+     "style": 1342242822,
+     "text": "0"
+    },
+    {
+     "cls": "ScrollBar",
+     "id": 363,
+     "x": 122,
+     "y": 133,
+     "w": 15,
+     "h": 26,
+     "style": 1342177281,
+     "text": ""
+    },
+    {
+     "cls": "Static",
+     "id": 342,
+     "x": 143,
+     "y": 138,
+     "w": 75,
+     "h": 16,
+     "style": 1342308352,
+     "text": ""
+    },
+    {
+     "cls": "Static",
+     "id": 348,
+     "x": 8,
+     "y": 171,
+     "w": 68,
+     "h": 16,
+     "style": 1476526080,
+     "text": "&SymbolData:",
+     "disabled": true
+    },
+    {
+     "cls": "Edit",
+     "id": 261,
+     "x": 83,
+     "y": 166,
+     "w": 38,
+     "h": 26,
+     "style": 1476462598,
+     "text": "0",
+     "disabled": true
+    },
+    {
+     "cls": "ScrollBar",
+     "id": 364,
+     "x": 122,
+     "y": 166,
+     "w": 15,
+     "h": 26,
+     "style": 1342177281,
+     "text": ""
+    },
+    {
+     "cls": "ComboBox",
+     "id": 262,
+     "x": 143,
+     "y": 169,
+     "w": 128,
+     "h": 21,
+     "style": 1476461059,
+     "text": "",
+     "disabled": true,
+     "sel": -1,
+     "items": []
+    },
+    {
+     "cls": "Static",
+     "id": 343,
+     "x": 278,
+     "y": 171,
+     "w": 75,
+     "h": 16,
+     "style": 1342308352,
+     "text": ""
+    },
+    {
+     "cls": "Button",
+     "id": 65535,
+     "x": 8,
+     "y": 203,
+     "w": 120,
+     "h": 57,
+     "style": 1342177287,
+     "text": ""
+    },
+    {
+     "cls": "Button",
+     "id": 287,
+     "x": 15,
+     "y": 216,
+     "w": 98,
+     "h": 16,
+     "style": 1476591625,
+     "text": "T&hickLines",
+     "disabled": true,
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 288,
+     "x": 15,
+     "y": 237,
+     "w": 98,
+     "h": 16,
+     "style": 1476395017,
+     "text": "Pa&tternedLines",
+     "disabled": true,
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 65535,
+     "x": 143,
+     "y": 203,
+     "w": 188,
+     "h": 57,
+     "style": 1342308359,
+     "text": "DataReset"
+    },
+    {
+     "cls": "Button",
+     "id": 263,
+     "x": 158,
+     "y": 224,
+     "w": 75,
+     "h": 23,
+     "style": 1342242816,
+     "text": ""
+    },
+    {
+     "cls": "Button",
+     "id": 323,
+     "x": 240,
+     "y": 224,
+     "w": 75,
+     "h": 23,
+     "style": 1342242816,
+     "text": "A&ll data"
+    }
+   ]
+  },
+  "{C662A3E6-29F4-101B-9AAF-0080C822035A}": {
+   "title": "Fonts",
+   "size": [
+    356,
+    262
+   ],
+   "items": [
+    {
+     "cls": "Button",
+     "id": 65535,
+     "x": 8,
+     "y": 8,
+     "w": 98,
+     "h": 122,
+     "style": 1342177287,
+     "text": "FontUse"
+    },
+    {
+     "cls": "Button",
+     "id": 278,
+     "x": 15,
+     "y": 33,
+     "w": 83,
+     "h": 16,
+     "style": 1342373897,
+     "text": "&Graph Title",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 279,
+     "x": 15,
+     "y": 57,
+     "w": 83,
+     "h": 16,
+     "style": 1342177289,
+     "text": "&Other Titles",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 280,
+     "x": 15,
+     "y": 81,
+     "w": 83,
+     "h": 16,
+     "style": 1342177289,
+     "text": "&Labels",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 281,
+     "x": 15,
+     "y": 106,
+     "w": 83,
+     "h": 16,
+     "style": 1342177289,
+     "text": "L&egend",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 65535,
+     "x": 120,
+     "y": 8,
+     "w": 83,
+     "h": 98,
+     "style": 1342177287,
+     "text": "FontFamily"
+    },
+    {
+     "cls": "Button",
+     "id": 271,
+     "x": 128,
+     "y": 33,
+     "w": 68,
+     "h": 16,
+     "style": 1342373897,
+     "text": "&Roman",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 272,
+     "x": 128,
+     "y": 57,
+     "w": 68,
+     "h": 16,
+     "style": 1342177289,
+     "text": "&Swiss",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 273,
+     "x": 128,
+     "y": 81,
+     "w": 68,
+     "h": 16,
+     "style": 1342177289,
+     "text": "&Modern",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 65535,
+     "x": 218,
+     "y": 8,
+     "w": 98,
+     "h": 98,
+     "style": 1342308359,
+     "text": "FontStyle"
+    },
+    {
+     "cls": "Button",
+     "id": 274,
+     "x": 225,
+     "y": 33,
+     "w": 83,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Italic",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 275,
+     "x": 225,
+     "y": 57,
+     "w": 83,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Bold",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 276,
+     "x": 225,
+     "y": 81,
+     "w": 83,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Underlined",
+     "check": 0
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 120,
+     "y": 125,
+     "w": 45,
+     "h": 16,
+     "style": 1342308352,
+     "text": "FontSi&ze:"
+    },
+    {
+     "cls": "Edit",
+     "id": 277,
+     "x": 180,
+     "y": 122,
+     "w": 45,
+     "h": 23,
+     "style": 1342242816,
+     "text": "200"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 233,
+     "y": 125,
+     "w": 15,
+     "h": 16,
+     "style": 1342308352,
+     "text": "%"
+    },
+    {
+     "cls": "Button",
+     "id": 65535,
+     "x": 225,
+     "y": 203,
+     "w": 105,
+     "h": 57,
+     "style": 1342177287,
+     "text": "DataReset"
+    },
+    {
+     "cls": "Button",
+     "id": 263,
+     "x": 240,
+     "y": 224,
+     "w": 75,
+     "h": 23,
+     "style": 1342242816,
+     "text": "&FontInfo"
+    }
+   ]
+  },
+  "{0842D104-1E19-101B-9AAF-1A1626551E7C}": {
+   "title": "Graph",
+   "size": [
+    356,
+    262
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 8,
+     "y": 8,
+     "w": 68,
+     "h": 16,
+     "style": 1342308352,
+     "text": "Graph&Type:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 285,
+     "x": 8,
+     "y": 26,
+     "w": 90,
+     "h": 21,
+     "style": 1342243331,
+     "text": "3 - 2D Bar",
+     "sel": 3,
+     "items": [
+      "0 - None",
+      "1 - 2D Pie",
+      "2 - 3D Pie",
+      "3 - 2D Bar",
+      "4 - 3D Bar",
+      "5 - Gantt",
+      "6 - Line",
+      "7 - Log/Lin",
+      "8 - Area",
+      "9 - Scatter",
+      "10 - Polar",
+      "11 - HLC"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 326,
+     "x": 113,
+     "y": 8,
+     "w": 68,
+     "h": 16,
+     "style": 1342308352,
+     "text": "GraphSt&yle:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 286,
+     "x": 113,
+     "y": 26,
+     "w": 173,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - Default",
+     "sel": 0,
+     "items": [
+      "0 - Default",
+      "1 - Horizontal",
+      "2 - Stacked",
+      "3 - Horizontal stacked",
+      "4 - Stacked %",
+      "5 - Horizontal stacked %"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 8,
+     "y": 68,
+     "w": 60,
+     "h": 16,
+     "style": 1342308352,
+     "text": "Num&Sets:"
+    },
+    {
+     "cls": "Edit",
+     "id": 283,
+     "x": 75,
+     "y": 65,
+     "w": 45,
+     "h": 23,
+     "style": 1342242944,
+     "text": "1"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 150,
+     "y": 68,
+     "w": 60,
+     "h": 16,
+     "style": 1342308352,
+     "text": "Num&Points:"
+    },
+    {
+     "cls": "Edit",
+     "id": 284,
+     "x": 218,
+     "y": 65,
+     "w": 45,
+     "h": 23,
+     "style": 1342242944,
+     "text": "5"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 8,
+     "y": 106,
+     "w": 68,
+     "h": 16,
+     "style": 1342308364,
+     "text": "&IndexStyle:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 350,
+     "x": 8,
+     "y": 124,
+     "w": 159,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - Standard",
+     "sel": 0,
+     "items": [
+      "0 - Standard",
+      "1 - Enhanced"
+     ]
+    },
+    {
+     "cls": "Button",
+     "id": 351,
+     "x": 188,
+     "y": 125,
+     "w": 90,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&RandomData",
+     "check": 1
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 8,
+     "y": 163,
+     "w": 75,
+     "h": 16,
+     "style": 1342308352,
+     "text": "&Background:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 317,
+     "x": 8,
+     "y": 180,
+     "w": 135,
+     "h": 21,
+     "style": 1342243331,
+     "text": "15 - White",
+     "sel": 15,
+     "items": [
+      "0 - Black",
+      "1 - Blue",
+      "2 - Green",
+      "3 - Cyan",
+      "4 - Red",
+      "5 - Magenta",
+      "6 - Brown",
+      "7 - Light gray",
+      "8 - Dark gray",
+      "9 - Light blue",
+      "10 - Light green",
+      "11 - Light cyan",
+      "12 - Light red",
+      "13 - Light magenta",
+      "14 - Yellow",
+      "15 - White"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 8,
+     "y": 211,
+     "w": 75,
+     "h": 16,
+     "style": 1342308352,
+     "text": "&Foreground:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 316,
+     "x": 8,
+     "y": 229,
+     "w": 135,
+     "h": 21,
+     "style": 1342243331,
+     "text": "16 - Auto black/white",
+     "sel": 16,
+     "items": [
+      "0 - Black",
+      "1 - Blue",
+      "2 - Green",
+      "3 - Cyan",
+      "4 - Red",
+      "5 - Magenta",
+      "6 - Brown",
+      "7 - Light gray",
+      "8 - Dark gray",
+      "9 - Light blue",
+      "10 - Light green",
+      "11 - Light cyan",
+      "12 - Light red",
+      "13 - Light magenta",
+      "14 - Yellow",
+      "15 - White",
+      "16 - Auto black/white"
+     ]
+    },
+    {
+     "cls": "Button",
+     "id": 65535,
+     "x": 173,
+     "y": 163,
+     "w": 90,
+     "h": 89,
+     "style": 1342177287,
+     "text": "Palette"
+    },
+    {
+     "cls": "Button",
+     "id": 333,
+     "x": 180,
+     "y": 184,
+     "w": 75,
+     "h": 16,
+     "style": 1342373897,
+     "text": "&Default",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 334,
+     "x": 180,
+     "y": 205,
+     "w": 75,
+     "h": 16,
+     "style": 1342177289,
+     "text": "Paste&l",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 335,
+     "x": 180,
+     "y": 226,
+     "w": 75,
+     "h": 16,
+     "style": 1342177289,
+     "text": "&Grayscale",
+     "check": 0
+    }
+   ]
+  },
+  "{C662A3EA-29F4-101B-9AAF-0080C822035A}": {
+   "title": "Labels",
+   "size": [
+    356,
+    262
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 8,
+     "y": 16,
+     "w": 68,
+     "h": 16,
+     "style": 1342308352,
+     "text": "La&belText:"
+    },
+    {
+     "cls": "Edit",
+     "id": 289,
+     "x": 83,
+     "y": 11,
+     "w": 90,
+     "h": 26,
+     "style": 1342242820,
+     "text": ""
+    },
+    {
+     "cls": "ScrollBar",
+     "id": 356,
+     "x": 174,
+     "y": 11,
+     "w": 15,
+     "h": 26,
+     "style": 1342177281,
+     "text": ""
+    },
+    {
+     "cls": "Static",
+     "id": 344,
+     "x": 195,
+     "y": 16,
+     "w": 75,
+     "h": 16,
+     "style": 1342308352,
+     "text": ""
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 8,
+     "y": 50,
+     "w": 68,
+     "h": 16,
+     "style": 1342308352,
+     "text": "Le&gendText:"
+    },
+    {
+     "cls": "Edit",
+     "id": 290,
+     "x": 83,
+     "y": 46,
+     "w": 90,
+     "h": 26,
+     "style": 1342242820,
+     "text": ""
+    },
+    {
+     "cls": "ScrollBar",
+     "id": 358,
+     "x": 174,
+     "y": 46,
+     "w": 15,
+     "h": 26,
+     "style": 1342177281,
+     "text": ""
+    },
+    {
+     "cls": "Static",
+     "id": 345,
+     "x": 195,
+     "y": 50,
+     "w": 75,
+     "h": 16,
+     "style": 1342308352,
+     "text": ""
+    },
+    {
+     "cls": "Button",
+     "id": 65535,
+     "x": 8,
+     "y": 89,
+     "w": 105,
+     "h": 73,
+     "style": 1342177287,
+     "text": "LegendStyle"
+    },
+    {
+     "cls": "Button",
+     "id": 336,
+     "x": 15,
+     "y": 114,
+     "w": 90,
+     "h": 16,
+     "style": 1342373897,
+     "text": "&Monochrome",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 337,
+     "x": 15,
+     "y": 138,
+     "w": 90,
+     "h": 16,
+     "style": 1342177289,
+     "text": "&Color",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 65535,
+     "x": 143,
+     "y": 203,
+     "w": 188,
+     "h": 57,
+     "style": 1342308359,
+     "text": "DataReset"
+    },
+    {
+     "cls": "Button",
+     "id": 263,
+     "x": 158,
+     "y": 226,
+     "w": 75,
+     "h": 23,
+     "style": 1342242816,
+     "text": ""
+    },
+    {
+     "cls": "Button",
+     "id": 323,
+     "x": 240,
+     "y": 226,
+     "w": 75,
+     "h": 23,
+     "style": 1342242816,
+     "text": "A&ll data"
+    }
+   ]
+  },
+  "{6AF28F60-2C43-101B-9AAF-1A1626551E7C}": {
+   "title": "Scales",
+   "size": [
+    356,
+    262
+   ],
+   "items": [
+    {
+     "cls": "Button",
+     "id": 65535,
+     "x": 8,
+     "y": 8,
+     "w": 83,
+     "h": 98,
+     "style": 1342177287,
+     "text": "YAxisPos"
+    },
+    {
+     "cls": "Button",
+     "id": 297,
+     "x": 15,
+     "y": 33,
+     "w": 68,
+     "h": 16,
+     "style": 1342373897,
+     "text": "&Default",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 298,
+     "x": 15,
+     "y": 57,
+     "w": 68,
+     "h": 16,
+     "style": 1342177289,
+     "text": "&Left",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 299,
+     "x": 15,
+     "y": 81,
+     "w": 68,
+     "h": 16,
+     "style": 1342177289,
+     "text": "&Right",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 65535,
+     "x": 105,
+     "y": 8,
+     "w": 120,
+     "h": 98,
+     "style": 1342177287,
+     "text": "YAxisStyle"
+    },
+    {
+     "cls": "Button",
+     "id": 300,
+     "x": 113,
+     "y": 33,
+     "w": 105,
+     "h": 16,
+     "style": 1342373897,
+     "text": "D&efault",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 301,
+     "x": 113,
+     "y": 57,
+     "w": 105,
+     "h": 16,
+     "style": 1342177289,
+     "text": "&Variable Origin",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 302,
+     "x": 113,
+     "y": 81,
+     "w": 105,
+     "h": 16,
+     "style": 1342177289,
+     "text": "&User-defined",
+     "check": 0
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 8,
+     "y": 122,
+     "w": 60,
+     "h": 16,
+     "style": 1342308352,
+     "text": "YAxisMi&n:"
+    },
+    {
+     "cls": "Edit",
+     "id": 303,
+     "x": 8,
+     "y": 140,
+     "w": 60,
+     "h": 23,
+     "style": 1342242944,
+     "text": "0"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 83,
+     "y": 122,
+     "w": 60,
+     "h": 16,
+     "style": 1342308352,
+     "text": "YAxisMa&x:"
+    },
+    {
+     "cls": "Edit",
+     "id": 304,
+     "x": 83,
+     "y": 140,
+     "w": 60,
+     "h": 23,
+     "style": 1342242944,
+     "text": "0"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 158,
+     "y": 122,
+     "w": 68,
+     "h": 16,
+     "style": 1342308352,
+     "text": "YAxis&Ticks:"
+    },
+    {
+     "cls": "Edit",
+     "id": 305,
+     "x": 158,
+     "y": 140,
+     "w": 60,
+     "h": 23,
+     "style": 1342242944,
+     "text": "1"
+    }
+   ]
+  },
+  "{C662A3EC-29F4-101B-9AAF-0080C822035A}": {
+   "title": "Statistics",
+   "size": [
+    356,
+    262
+   ],
+   "items": [
+    {
+     "cls": "Button",
+     "id": 65535,
+     "x": 8,
+     "y": 8,
+     "w": 158,
+     "h": 122,
+     "style": 1342177287,
+     "text": "LineStats"
+    },
+    {
+     "cls": "Button",
+     "id": 317,
+     "x": 15,
+     "y": 33,
+     "w": 135,
+     "h": 16,
+     "style": 1342373891,
+     "text": "&Mean",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 318,
+     "x": 15,
+     "y": 57,
+     "w": 135,
+     "h": 16,
+     "style": 1342242819,
+     "text": "M&inimum and Maximum",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 319,
+     "x": 15,
+     "y": 81,
+     "w": 135,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Standard Deviation",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 320,
+     "x": 15,
+     "y": 106,
+     "w": 135,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Best Fit Line",
+     "check": 0
+    }
+   ]
+  },
+  "{C662A3EE-29F4-101B-9AAF-0080C822035A}": {
+   "title": "Titles",
+   "size": [
+    356,
+    262
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 8,
+     "y": 11,
+     "w": 68,
+     "h": 16,
+     "style": 1342308352,
+     "text": "&GraphTitle:"
+    },
+    {
+     "cls": "Edit",
+     "id": 306,
+     "x": 90,
+     "y": 8,
+     "w": 150,
+     "h": 23,
+     "style": 1342242944,
+     "text": ""
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 8,
+     "y": 52,
+     "w": 68,
+     "h": 16,
+     "style": 1342308352,
+     "text": "&BottomTitle:"
+    },
+    {
+     "cls": "Edit",
+     "id": 307,
+     "x": 90,
+     "y": 49,
+     "w": 150,
+     "h": 23,
+     "style": 1342242944,
+     "text": ""
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 8,
+     "y": 93,
+     "w": 68,
+     "h": 16,
+     "style": 1342308352,
+     "text": "&LeftTitle:"
+    },
+    {
+     "cls": "Edit",
+     "id": 308,
+     "x": 90,
+     "y": 89,
+     "w": 150,
+     "h": 23,
+     "style": 1342242944,
+     "text": ""
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 8,
+     "y": 141,
+     "w": 75,
+     "h": 16,
+     "style": 1342308352,
+     "text": "Graph&Caption:"
+    },
+    {
+     "cls": "Edit",
+     "id": 318,
+     "x": 90,
+     "y": 138,
+     "w": 150,
+     "h": 23,
+     "style": 1342242944,
+     "text": ""
+    }
+   ]
+  },
+  "{C7D6D444-7FDE-101B-AFF8-00AA003E1700}": {
+   "title": "General",
+   "size": [
+    375,
+    185
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 205,
+     "x": 5,
+     "y": 8,
+     "w": 50,
+     "h": 13,
+     "style": 1342308352,
+     "text": "Inner&Top:"
+    },
+    {
+     "cls": "Edit",
+     "id": 201,
+     "x": 57,
+     "y": 5,
+     "w": 44,
+     "h": 21,
+     "style": 1342242944,
+     "text": "5"
+    },
+    {
+     "cls": "Static",
+     "id": 207,
+     "x": 153,
+     "y": 11,
+     "w": 65,
+     "h": 13,
+     "style": 1342308352,
+     "text": "Inner&Bottom:"
+    },
+    {
+     "cls": "Edit",
+     "id": 203,
+     "x": 227,
+     "y": 5,
+     "w": 44,
+     "h": 21,
+     "style": 1342242944,
+     "text": "5"
+    },
+    {
+     "cls": "Static",
+     "id": 206,
+     "x": 5,
+     "y": 37,
+     "w": 50,
+     "h": 13,
+     "style": 1342308352,
+     "text": "Inner&Left:"
+    },
+    {
+     "cls": "Edit",
+     "id": 202,
+     "x": 57,
+     "y": 34,
+     "w": 44,
+     "h": 21,
+     "style": 1342242944,
+     "text": "5"
+    },
+    {
+     "cls": "Static",
+     "id": 208,
+     "x": 153,
+     "y": 37,
+     "w": 57,
+     "h": 13,
+     "style": 1342308352,
+     "text": "Inner&Right:"
+    },
+    {
+     "cls": "Edit",
+     "id": 204,
+     "x": 227,
+     "y": 34,
+     "w": 44,
+     "h": 21,
+     "style": 1342242944,
+     "text": "5"
+    },
+    {
+     "cls": "Static",
+     "id": 210,
+     "x": 5,
+     "y": 67,
+     "w": 26,
+     "h": 13,
+     "style": 1342308352,
+     "text": "Ma&x:"
+    },
+    {
+     "cls": "Edit",
+     "id": 215,
+     "x": 57,
+     "y": 63,
+     "w": 44,
+     "h": 21,
+     "style": 1342242944,
+     "text": "100"
+    },
+    {
+     "cls": "Static",
+     "id": 209,
+     "x": 153,
+     "y": 67,
+     "w": 23,
+     "h": 13,
+     "style": 1342308352,
+     "text": "M&in:"
+    },
+    {
+     "cls": "Edit",
+     "id": 214,
+     "x": 227,
+     "y": 63,
+     "w": 44,
+     "h": 21,
+     "style": 1342242944,
+     "text": "0"
+    },
+    {
+     "cls": "Static",
+     "id": 211,
+     "x": 5,
+     "y": 96,
+     "w": 33,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Value:"
+    },
+    {
+     "cls": "Edit",
+     "id": 216,
+     "x": 57,
+     "y": 93,
+     "w": 44,
+     "h": 21,
+     "style": 1342242944,
+     "text": "0"
+    },
+    {
+     "cls": "Static",
+     "id": 219,
+     "x": 153,
+     "y": 96,
+     "w": 69,
+     "h": 13,
+     "style": 1342308352,
+     "text": "Needle&Width:"
+    },
+    {
+     "cls": "Edit",
+     "id": 220,
+     "x": 227,
+     "y": 93,
+     "w": 44,
+     "h": 21,
+     "style": 1342242944,
+     "text": "1"
+    },
+    {
+     "cls": "Static",
+     "id": 212,
+     "x": 5,
+     "y": 125,
+     "w": 30,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Style:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 217,
+     "x": 5,
+     "y": 141,
+     "w": 129,
+     "h": 21,
+     "style": 1342243587,
+     "text": "0   = Horizontal Fill",
+     "sel": 0,
+     "items": [
+      "0   = Horizontal Fill",
+      "1   = Vertical Fill",
+      "2   = Semi Needle",
+      "3   = Full Needle"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 222,
+     "x": 155,
+     "y": 125,
+     "w": 72,
+     "h": 13,
+     "style": 1342308352,
+     "text": "Mouse&Pointer:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 221,
+     "x": 155,
+     "y": 141,
+     "w": 129,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0   = Default",
+     "sel": 0,
+     "items": [
+      "0   = Default",
+      "1   = Arrow",
+      "2   = Cross",
+      "3   = IBeam",
+      "4   = Icon",
+      "5   = Size",
+      "6   = Size NESW",
+      "7   = Size NS",
+      "8   = Size NWSE",
+      "9   = Size EW",
+      "10 = Up Arrow",
+      "11 = Hourglass",
+      "12 = Nodrop",
+      "13 = Arrow and Hourglass ",
+      "14 = Arrow and Question",
+      "15 = Size All",
+      "99 = Custom"
+     ]
+    },
+    {
+     "cls": "Button",
+     "id": 213,
+     "x": 300,
+     "y": 8,
+     "w": 57,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Enabled",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 218,
+     "x": 300,
+     "y": 37,
+     "w": 59,
+     "h": 16,
+     "style": 1342242819,
+     "text": "A&utosize",
+     "check": 0
+    }
+   ]
+  },
+  "{0BA686C7-F7D3-101A-993E-0000C0EF6F5E}": {
+   "title": "General",
+   "size": [
+    375,
+    185
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 41,
+     "y": 5,
+     "w": 60,
+     "h": 13,
+     "style": 1342308352,
+     "text": "AutoSi&ze:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 150,
+     "x": 41,
+     "y": 21,
+     "w": 155,
+     "h": 21,
+     "style": 1342243587,
+     "text": "0 - None",
+     "sel": 0,
+     "items": [
+      "0 - None",
+      "1 - Adjust Picture Size To Button",
+      "2 - Adjust Button Size To Picture"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 41,
+     "y": 50,
+     "w": 89,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&MousePointer:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 149,
+     "x": 41,
+     "y": 67,
+     "w": 155,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - Default",
+     "sel": 0,
+     "items": [
+      "0 - Default",
+      "1 - Arrow",
+      "2 - Cross",
+      "3 - I-Beam",
+      "4 - Icon",
+      "5 - Size",
+      "6 - Size NE SW",
+      "7 - Size N S",
+      "8 - Size NW SE",
+      "9 - Size W E",
+      "10 - Up Arrow",
+      "11 - Hourglass",
+      "12 - No Drop",
+      "13 - Arrow and Hourglass",
+      "14 - Arrow and Question",
+      "15 - Size All",
+      "99 - Custom",
+      ""
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 41,
+     "y": 96,
+     "w": 108,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&PictureDnChange:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 127,
+     "x": 41,
+     "y": 112,
+     "w": 155,
+     "h": 21,
+     "style": 1342243331,
+     "text": "1 - Dither 'PictureUp' Bitmap",
+     "sel": 1,
+     "items": [
+      "0 - Use 'PictureUp' Bitmap Unchanged",
+      "1 - Dither 'PictureUp' Bitmap",
+      "2 - Invert 'PictureUp' Bitmap"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 206,
+     "y": 5,
+     "w": 62,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&BevelWidth:"
+    },
+    {
+     "cls": "Edit",
+     "id": 153,
+     "x": 206,
+     "y": 21,
+     "w": 59,
+     "h": 21,
+     "style": 1342242944,
+     "text": "2"
+    },
+    {
+     "cls": "Button",
+     "id": 65535,
+     "x": 206,
+     "y": 46,
+     "w": 119,
+     "h": 85,
+     "style": 1342177287,
+     "text": ""
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 213,
+     "y": 57,
+     "w": 72,
+     "h": 13,
+     "style": 1342308352,
+     "text": "Group&Number:"
+    },
+    {
+     "cls": "Edit",
+     "id": 157,
+     "x": 213,
+     "y": 73,
+     "w": 59,
+     "h": 21,
+     "style": 1342242944,
+     "text": "1"
+    },
+    {
+     "cls": "Button",
+     "id": 159,
+     "x": 213,
+     "y": 107,
+     "w": 102,
+     "h": 16,
+     "style": 1342242819,
+     "text": "GroupAllo&wAllUp",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 156,
+     "x": 41,
+     "y": 141,
+     "w": 57,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Enabled",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 154,
+     "x": 41,
+     "y": 159,
+     "w": 51,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Outline",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 155,
+     "x": 206,
+     "y": 141,
+     "w": 113,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&RoundedCorners",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 160,
+     "x": 206,
+     "y": 159,
+     "w": 45,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Value",
+     "check": 0
+    },
+    {
+     "cls": "Static",
+     "id": 164,
+     "x": 5,
+     "y": 5,
+     "w": 32,
+     "h": 32,
+     "style": 1342177283,
+     "text": ""
+    }
+   ]
+  },
+  "{0BA686C2-F7D3-101A-993E-0000C0EF6F5E}": {
+   "title": "General",
+   "size": [
+    375,
+    185
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 41,
+     "y": 5,
+     "w": 42,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Caption:"
+    },
+    {
+     "cls": "Edit",
+     "id": 143,
+     "x": 41,
+     "y": 21,
+     "w": 155,
+     "h": 21,
+     "style": 1342242944,
+     "text": "SSOption1"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 206,
+     "y": 5,
+     "w": 41,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Font3D:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 144,
+     "x": 206,
+     "y": 21,
+     "w": 155,
+     "h": 21,
+     "style": 1342243587,
+     "text": "0 - None",
+     "sel": 0,
+     "items": [
+      "0 - None",
+      "1 - Raised w/light shading",
+      "2 - Raised w/heavy shading",
+      "3 - Inset w/light shading",
+      "4 - Inset w/heavy shading"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 41,
+     "y": 50,
+     "w": 53,
+     "h": 13,
+     "style": 1342308352,
+     "text": "A&lignment:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 145,
+     "x": 41,
+     "y": 67,
+     "w": 155,
+     "h": 21,
+     "style": 1342243587,
+     "text": "0 - Left Justify",
+     "sel": 0,
+     "items": [
+      "0 - Left Justify",
+      "1 - Right Justify"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 206,
+     "y": 50,
+     "w": 72,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&MousePointer:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 146,
+     "x": 206,
+     "y": 67,
+     "w": 155,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - Default",
+     "sel": 0,
+     "items": [
+      "0 - Default",
+      "1 - Arrow",
+      "2 - Cross",
+      "3 - I-Beam",
+      "4 - Icon",
+      "5 - Size",
+      "6 - Size NE SW",
+      "7 - Size N S",
+      "8 - Size NW SE",
+      "9 - Size W E",
+      "10 - Up Arrow",
+      "11 - Hourglass",
+      "12 - No Drop",
+      "13 - Arrow and Hourglass",
+      "14 - Arrow and Question",
+      "15 - Size All",
+      "99 - Custom",
+      ""
+     ]
+    },
+    {
+     "cls": "Button",
+     "id": 147,
+     "x": 41,
+     "y": 96,
+     "w": 57,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Enabled",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 148,
+     "x": 206,
+     "y": 96,
+     "w": 45,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Value",
+     "check": 0
+    },
+    {
+     "cls": "Static",
+     "id": 163,
+     "x": 5,
+     "y": 5,
+     "w": 32,
+     "h": 32,
+     "style": 1342177283,
+     "text": ""
+    }
+   ]
+  },
+  "{0BA686BD-F7D3-101A-993E-0000C0EF6F5E}": {
+   "title": "General",
+   "size": [
+    375,
+    185
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 41,
+     "y": 5,
+     "w": 42,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Caption:"
+    },
+    {
+     "cls": "Edit",
+     "id": 129,
+     "x": 41,
+     "y": 21,
+     "w": 155,
+     "h": 21,
+     "style": 1342242944,
+     "text": "SSPanel1"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 206,
+     "y": 5,
+     "w": 41,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Font3D:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 130,
+     "x": 206,
+     "y": 21,
+     "w": 155,
+     "h": 21,
+     "style": 1342243587,
+     "text": "0 - None",
+     "sel": 0,
+     "items": [
+      "0 - None",
+      "1 - Raised w/light shading",
+      "2 - Raised w/heavy shading",
+      "3 - Inset w/light shading",
+      "4 - Inset w/heavy shading"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 41,
+     "y": 50,
+     "w": 66,
+     "h": 13,
+     "style": 1342308352,
+     "text": "AutoSi&ze:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 131,
+     "x": 41,
+     "y": 67,
+     "w": 155,
+     "h": 21,
+     "style": 1342243587,
+     "text": "0 - None",
+     "sel": 0,
+     "items": [
+      "0 - None",
+      "1 - Autosize Panel Width To Caption",
+      "2 - Autosize Panel Height To Caption",
+      "3 - Autosize Child To Panel"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 206,
+     "y": 50,
+     "w": 92,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&MousePointer:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 132,
+     "x": 206,
+     "y": 67,
+     "w": 155,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - Default",
+     "sel": 0,
+     "items": [
+      "0 - Default",
+      "1 - Arrow",
+      "2 - Cross",
+      "3 - I-Beam",
+      "4 - Icon",
+      "5 - Size",
+      "6 - Size NE SW",
+      "7 - Size N S",
+      "8 - Size NW SE",
+      "9 - Size W E",
+      "10 - Up Arrow",
+      "11 - Hourglass",
+      "12 - No Drop",
+      "13 - Arrow and Hourglass",
+      "14 - Arrow and Question",
+      "15 - Size All",
+      "99 - Custom",
+      ""
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 41,
+     "y": 96,
+     "w": 53,
+     "h": 13,
+     "style": 1342308352,
+     "text": "A&lignment:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 136,
+     "x": 41,
+     "y": 112,
+     "w": 155,
+     "h": 21,
+     "style": 1342243587,
+     "text": "7 - Center - MIDDLE",
+     "sel": 7,
+     "items": [
+      "0 - Left Justify - TOP",
+      "1 - Left Justify - MIDDLE",
+      "2 - Left Justify - BOTTOM",
+      "3 - Right Justify - TOP",
+      "4 - Right Justify - MIDDLE",
+      "5 - Right Justify - BOTTOM",
+      "6 - Center - TOP",
+      "7 - Center - MIDDLE",
+      "8 - Center - BOTTOM"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 206,
+     "y": 96,
+     "w": 57,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&FloodType:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 133,
+     "x": 206,
+     "y": 112,
+     "w": 155,
+     "h": 21,
+     "style": 1342243587,
+     "text": "0 - None",
+     "sel": 0,
+     "items": [
+      "0 - None",
+      "1 - Left To Right",
+      "2 - Right To Left",
+      "3 - Top To Bottom",
+      "4 - Bottom To Top",
+      "5 - Widening Circle"
+     ]
+    },
+    {
+     "cls": "Button",
+     "id": 138,
+     "x": 41,
+     "y": 141,
+     "w": 57,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Enabled",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 137,
+     "x": 41,
+     "y": 159,
+     "w": 51,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Outline",
+     "check": 0
+    },
+    {
+     "cls": "Button",
+     "id": 135,
+     "x": 108,
+     "y": 140,
+     "w": 99,
+     "h": 16,
+     "style": 1342242819,
+     "text": "FloodShow&Pct",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 139,
+     "x": 108,
+     "y": 159,
+     "w": 111,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&RoundedCorners",
+     "check": 1
+    },
+    {
+     "cls": "Static",
+     "id": 162,
+     "x": 5,
+     "y": 5,
+     "w": 32,
+     "h": 32,
+     "style": 1342177283,
+     "text": ""
+    }
+   ]
+  },
+  "{2F155EE4-C332-11CD-B23C-0000C0058192}": {
+   "title": "3D Effects",
+   "size": [
+    375,
+    185
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 41,
+     "y": 5,
+     "w": 59,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&BevelInner:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 140,
+     "x": 41,
+     "y": 21,
+     "w": 170,
+     "h": 21,
+     "style": 1342243587,
+     "text": "0 - None",
+     "sel": 0,
+     "items": [
+      "0 - None",
+      "1 - Inset",
+      "2 - Raised"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 41,
+     "y": 50,
+     "w": 60,
+     "h": 13,
+     "style": 1342308352,
+     "text": "Bevel&Outer:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 141,
+     "x": 41,
+     "y": 67,
+     "w": 170,
+     "h": 21,
+     "style": 1342243331,
+     "text": "2 - Raised",
+     "sel": 2,
+     "items": [
+      "0 - None",
+      "1 - Inset",
+      "2 - Raised"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 236,
+     "y": 5,
+     "w": 62,
+     "h": 13,
+     "style": 1342308352,
+     "text": "Bevel&Width:"
+    },
+    {
+     "cls": "Edit",
+     "id": 142,
+     "x": 236,
+     "y": 21,
+     "w": 59,
+     "h": 21,
+     "style": 1342242944,
+     "text": "1"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 236,
+     "y": 50,
+     "w": 66,
+     "h": 13,
+     "style": 1342308352,
+     "text": "B&orderWidth:"
+    },
+    {
+     "cls": "Edit",
+     "id": 124,
+     "x": 236,
+     "y": 67,
+     "w": 59,
+     "h": 21,
+     "style": 1342242944,
+     "text": "3"
+    },
+    {
+     "cls": "Static",
+     "id": 161,
+     "x": 5,
+     "y": 5,
+     "w": 32,
+     "h": 32,
+     "style": 1342177283,
+     "text": ""
+    }
+   ]
+  },
+  "{0BA686B8-F7D3-101A-993E-0000C0EF6F5E}": {
+   "title": "General",
+   "size": [
+    375,
+    185
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 41,
+     "y": 5,
+     "w": 42,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Caption:"
+    },
+    {
+     "cls": "Edit",
+     "id": 119,
+     "x": 41,
+     "y": 21,
+     "w": 155,
+     "h": 21,
+     "style": 1342242944,
+     "text": "SSCommand1"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 206,
+     "y": 5,
+     "w": 41,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Font3D:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 120,
+     "x": 206,
+     "y": 21,
+     "w": 155,
+     "h": 21,
+     "style": 1342243587,
+     "text": "0 - None",
+     "sel": 0,
+     "items": [
+      "0 - None",
+      "1 - Raised w/light shading",
+      "2 - Raised w/heavy shading",
+      "3 - Inset w/light shading",
+      "4 - Inset w/heavy shading"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 41,
+     "y": 50,
+     "w": 65,
+     "h": 13,
+     "style": 1342308352,
+     "text": "AutoSi&ze:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 118,
+     "x": 41,
+     "y": 67,
+     "w": 155,
+     "h": 21,
+     "style": 1342243587,
+     "text": "0 - None",
+     "sel": 0,
+     "items": [
+      "0 - None",
+      "1 - Adjust Picture Size To Button",
+      "2 - Adjust Button Size To Picture"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 206,
+     "y": 54,
+     "w": 95,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&MousePointer:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 121,
+     "x": 206,
+     "y": 68,
+     "w": 155,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - Default",
+     "sel": 0,
+     "items": [
+      "0 - Default",
+      "1 - Arrow",
+      "2 - Cross",
+      "3 - I-Beam",
+      "4 - Icon",
+      "5 - Size",
+      "6 - Size NE SW",
+      "7 - Size N S",
+      "8 - Size NW SE",
+      "9 - Size W E",
+      "10 - Up Arrow",
+      "11 - Hourglass",
+      "12 - No Drop",
+      "13 - Arrow and Hourglass",
+      "14 - Arrow and Question",
+      "15 - Size All",
+      "99 - Custom",
+      ""
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 41,
+     "y": 96,
+     "w": 62,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&BevelWidth:"
+    },
+    {
+     "cls": "Edit",
+     "id": 123,
+     "x": 39,
+     "y": 112,
+     "w": 59,
+     "h": 20,
+     "style": 1342242944,
+     "text": "2"
+    },
+    {
+     "cls": "Button",
+     "id": 122,
+     "x": 206,
+     "y": 96,
+     "w": 57,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Enabled",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 124,
+     "x": 206,
+     "y": 114,
+     "w": 51,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Outline",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 125,
+     "x": 206,
+     "y": 133,
+     "w": 113,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&RoundedCorners",
+     "check": 1
+    },
+    {
+     "cls": "Static",
+     "id": 126,
+     "x": 5,
+     "y": 5,
+     "w": 32,
+     "h": 32,
+     "style": 1342177283,
+     "text": ""
+    }
+   ]
+  },
+  "{0BA686B3-F7D3-101A-993E-0000C0EF6F5E}": {
+   "title": "General",
+   "size": [
+    375,
+    185
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 41,
+     "y": 5,
+     "w": 42,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Caption:"
+    },
+    {
+     "cls": "Edit",
+     "id": 105,
+     "x": 41,
+     "y": 21,
+     "w": 155,
+     "h": 21,
+     "style": 1342242944,
+     "text": "SSFrame1"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 206,
+     "y": 5,
+     "w": 41,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Font3D:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 110,
+     "x": 206,
+     "y": 21,
+     "w": 155,
+     "h": 21,
+     "style": 1342243587,
+     "text": "0 - None",
+     "sel": 0,
+     "items": [
+      "0 - None",
+      "1 - Raised w/light shading",
+      "2 - Raised w/heavy shading",
+      "3 - Inset w/light shading",
+      "4 - Inset w/heavy shading"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 41,
+     "y": 50,
+     "w": 53,
+     "h": 13,
+     "style": 1342308352,
+     "text": "A&lignment:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 106,
+     "x": 41,
+     "y": 67,
+     "w": 155,
+     "h": 21,
+     "style": 1342243587,
+     "text": "0 - Left Justify",
+     "sel": 0,
+     "items": [
+      "0 - Left Justify",
+      "1 - Right Justify",
+      "2 - Center"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 206,
+     "y": 50,
+     "w": 72,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&MousePointer:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 104,
+     "x": 206,
+     "y": 67,
+     "w": 155,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - Default",
+     "sel": 0,
+     "items": [
+      "0 - Default",
+      "1 - Arrow",
+      "2 - Cross",
+      "3 - I-Beam",
+      "4 - Icon",
+      "5 - Size",
+      "6 - Size NE SW",
+      "7 - Size N S",
+      "8 - Size NW SE",
+      "9 - Size W E",
+      "10 - Up Arrow",
+      "11 - Hourglass",
+      "12 - No Drop",
+      "13 - Arrow and Hourglass",
+      "14 - Arrow and Question",
+      "15 - Size All",
+      "99 - Custom"
+     ]
+    },
+    {
+     "cls": "Button",
+     "id": 108,
+     "x": 41,
+     "y": 96,
+     "w": 57,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Enabled",
+     "check": 1
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 206,
+     "y": 96,
+     "w": 69,
+     "h": 13,
+     "style": 1342308352,
+     "text": "Sha&dowStyle:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 117,
+     "x": 206,
+     "y": 112,
+     "w": 155,
+     "h": 21,
+     "style": 1342243587,
+     "text": "0 - Inset",
+     "sel": 0,
+     "items": [
+      "0 - Inset",
+      "1 - Raised"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 127,
+     "x": 5,
+     "y": 5,
+     "w": 32,
+     "h": 32,
+     "style": 1342177283,
+     "text": ""
+    }
+   ]
+  },
+  "{0BA686AE-F7D3-101A-993E-0000C0EF6F5E}": {
+   "title": "General",
+   "size": [
+    375,
+    185
+   ],
+   "items": [
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 41,
+     "y": 5,
+     "w": 42,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Caption:"
+    },
+    {
+     "cls": "Edit",
+     "id": 111,
+     "x": 41,
+     "y": 21,
+     "w": 155,
+     "h": 21,
+     "style": 1342242944,
+     "text": "SSCheck1"
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 206,
+     "y": 5,
+     "w": 41,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&Font3D:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 103,
+     "x": 206,
+     "y": 21,
+     "w": 155,
+     "h": 21,
+     "style": 1342243587,
+     "text": "0 - None",
+     "sel": 0,
+     "items": [
+      "0 - None",
+      "1 - Raised w/light shading",
+      "2 - Raised w/heavy shading",
+      "3 - Inset w/light shading",
+      "4 - Inset w/heavy shading"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 41,
+     "y": 50,
+     "w": 53,
+     "h": 13,
+     "style": 1342308352,
+     "text": "A&lignment:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 112,
+     "x": 41,
+     "y": 67,
+     "w": 155,
+     "h": 21,
+     "style": 1342243587,
+     "text": "0 - Left Justify",
+     "sel": 0,
+     "items": [
+      "0 - Left Justify",
+      "1 - Right Justify"
+     ]
+    },
+    {
+     "cls": "Static",
+     "id": 65535,
+     "x": 206,
+     "y": 50,
+     "w": 72,
+     "h": 13,
+     "style": 1342308352,
+     "text": "&MousePointer:"
+    },
+    {
+     "cls": "ComboBox",
+     "id": 113,
+     "x": 206,
+     "y": 67,
+     "w": 155,
+     "h": 21,
+     "style": 1342243331,
+     "text": "0 - Default",
+     "sel": 0,
+     "items": [
+      "0 - Default",
+      "1 - Arrow",
+      "2 - Cross",
+      "3 - I-Beam",
+      "4 - Icon",
+      "5 - Size",
+      "6 - Size NE SW",
+      "7 - Size N S",
+      "8 - Size NW SE",
+      "9 - Size W E",
+      "10 - Up Arrow",
+      "11 - Hourglass",
+      "12 - No Drop",
+      "13 - Arrow and Hourglass",
+      "14 - Arrow and Question",
+      "15 - Size All",
+      "99 - Custom",
+      ""
+     ]
+    },
+    {
+     "cls": "Button",
+     "id": 114,
+     "x": 41,
+     "y": 96,
+     "w": 57,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Enabled",
+     "check": 1
+    },
+    {
+     "cls": "Button",
+     "id": 115,
+     "x": 206,
+     "y": 96,
+     "w": 45,
+     "h": 16,
+     "style": 1342242819,
+     "text": "&Value",
+     "check": 0
+    },
+    {
+     "cls": "Static",
+     "id": 128,
+     "x": 5,
+     "y": 5,
+     "w": 32,
+     "h": 32,
+     "style": 1342177283,
+     "text": ""
     }
    ]
   }

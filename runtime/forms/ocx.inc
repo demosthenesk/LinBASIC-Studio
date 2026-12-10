@@ -273,6 +273,8 @@ struct Ocx {
     virtual bool clicks() { return false; }     /* Click comes from the mouse events of the forms runtime */
     virtual bool inside(QWidget *w, QPoint lp) { return w->rect().contains(lp); }   /* where a release clicks */
     virtual bool eat_mouse(QMouseEvent *me) { (void)me; return false; }   /* its own (a double click on a gripper) */
+    virtual bool is_container() { return false; }   /* Set .Container = it */
+    virtual bool own_key(int code) { (void)code; return false; }   /* no KeyDown / KeyUp of this key */
     virtual vbvar member(const std::string &n, vb_i32 kind, bool set, vbvar val, vb_i32 argc, vbvar *argv, int *found)
     {
         (void)n; (void)kind; (void)set; (void)val; (void)argc; (void)argv;
@@ -1303,6 +1305,10 @@ static OcxItem *tab_add(OcxTabStrip *ts, vb_i32 argc, vbvar *argv)
 #include "ocx_mask.inc"
 #include "ocx_cool.inc"
 #include "ocx_agent.inc"
+#include "ocx_threed.inc"                     /* phase 30: the old controls of the VB6 CD */
+#include "ocx_old30.inc"
+#include "ocx_grid30.inc"
+#include "ocx_graph30.inc"
 
 /* ---------------------------------------------------------------- PictureClip */
 struct OcxPictureClip : Ocx {
@@ -1420,6 +1426,11 @@ static const OcxType *ocx_type(const std::string &t)
         { "MSRDC", nullptr, new_rdc },
         { "DataRepeater", nullptr, new_drep },
         { "Agent", nullptr, new_agent },
+        { "SSCheck", "value", new_sscheck }, { "SSOption", "value", new_ssoption }, { "SSCommand", "value", new_sscommand },
+        { "SSRibbon", "value", new_ssribbon }, { "SSFrame", "caption", new_ssframe }, { "SSPanel", "caption", new_sspanel },
+        { "Gauge", "value", new_gauge }, { "SpinButton", nullptr, new_spinbutton }, { "MhState", "value", new_mhstate },
+        { "AniPushButton", "value", new_anibutton }, { "Grid", "text", new_grid30 }, { "Outline", "text", new_outline30 },
+        { "Graph", nullptr, new_graph30 },
     };
     for (auto &e : types) if (t == e.name) return &e;
     return nullptr;
@@ -1511,6 +1522,8 @@ static bool ocx_focusable(Ocx *x) { return x && x->focusable(); }
 static bool ocx_clicks(Ocx *x) { return x && x->clicks(); }
 static bool ocx_inside(Ocx *x, QWidget *w, QPoint lp) { return x ? x->inside(w, lp) : w->rect().contains(lp); }
 static bool ocx_eat_mouse(Ocx *x, QMouseEvent *me) { return x && x->eat_mouse(me); }
+static bool ocx_is_container(Ocx *x) { return x && x->is_container(); }
+static bool ocx_own_key(Ocx *x, int code) { return x && x->own_key(code); }
 static void ocx_resized(Ctl *c) { if (c && c->ocx) c->ocx->resized(); }
 static void ocx_loaded(FormState *st)
 {

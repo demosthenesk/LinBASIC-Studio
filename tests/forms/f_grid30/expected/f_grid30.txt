@@ -1,0 +1,164 @@
+== Grid
+rows 6 cols 4 fixed 1,1 r1c1 sel 1,1-1,1 top 1 left 1
+colwidth 555 555 rowheight 225 225 ok
+colpos 0 570 1140 rowpos 0 240 ok
+align 0 fixedalign 0 ok
+visible True True False ok
+  ev Grid1_RowColChange 0,1
+  ev Grid1_RowColChange 0,0
+  ev Grid1_RowColChange 0,1
+  ev Grid1_RowColChange 0,2
+  ev Grid1_RowColChange 0,3
+  ev Grid1_RowColChange 1,3
+  ev Grid1_RowColChange 1,0
+  ev Grid1_RowColChange 1,1
+  ev Grid1_RowColChange 1,2
+  ev Grid1_RowColChange 1,3
+  ev Grid1_RowColChange 2,3
+  ev Grid1_RowColChange 2,0
+  ev Grid1_RowColChange 2,1
+  ev Grid1_RowColChange 2,2
+  ev Grid1_RowColChange 2,3
+  ev Grid1_RowColChange 3,3
+  ev Grid1_RowColChange 3,0
+  ev Grid1_RowColChange 3,1
+  ev Grid1_RowColChange 3,2
+  ev Grid1_RowColChange 3,3
+  ev Grid1_RowColChange 4,3
+  ev Grid1_RowColChange 4,0
+  ev Grid1_RowColChange 4,1
+  ev Grid1_RowColChange 4,2
+  ev Grid1_RowColChange 4,3
+  ev Grid1_RowColChange 5,3
+  ev Grid1_RowColChange 5,0
+  ev Grid1_RowColChange 5,1
+  ev Grid1_RowColChange 5,2
+  ev Grid1_RowColChange 5,3
+filled ok r5c3 sel 1,1-1,1 top 1 left 1
+  ev Grid1_RowColChange 2,3
+  ev Grid1_RowColChange 2,1
+text R2C1 r2c1 sel 1,1-1,1 top 1 left 1
+  ev Grid1_SelChange 1,1-3,1
+  ev Grid1_SelChange 1,1-3,2
+sel ok r2c1 sel 1,1-3,2 top 1 left 1
+clip [R1C1|R1C2/R2C1|R2C2/R3C1|R3C2]
+set clip ok
+  ev Grid1_RowColChange 1,1
+  ev Grid1_RowColChange 2,1
+  ev Grid1_RowColChange 1,1
+  ev Grid1_RowColChange 1,2
+  ev Grid1_RowColChange 2,2
+  ev Grid1_RowColChange 2,1
+  ev Grid1_RowColChange 2,2
+  ev Grid1_RowColChange 2,1
+  ev Grid1_RowColChange 3,1
+  ev Grid1_RowColChange 2,1
+after clip a b c  
+cellselected True
+  ev Grid1_RowColChange 1,1
+  ev Grid1_RowColChange 2,1
+  ev Grid1_RowColChange 2,2
+  ev Grid1_RowColChange 2,1
+  ev Grid1_RowColChange 3,1
+  ev Grid1_RowColChange 3,2
+  ev Grid1_RowColChange 2,2
+  ev Grid1_RowColChange 2,1
+  ev Grid1_RowColChange 4,1
+  ev Grid1_RowColChange 4,2
+  ev Grid1_RowColChange 2,2
+  ev Grid1_RowColChange 2,1
+fill F F F R4C2
+  ev Grid1_RowColChange 6,1
+  ev Grid1_RowColChange 6,0
+  ev Grid1_RowColChange 2,0
+  ev Grid1_RowColChange 2,1
+  ev Grid1_RowColChange 6,1
+  ev Grid1_RowColChange 2,1
+  ev Grid1_RowColChange 6,1
+  ev Grid1_RowColChange 6,2
+  ev Grid1_RowColChange 2,2
+  ev Grid1_RowColChange 2,1
+  ev Grid1_RowColChange 6,1
+  ev Grid1_RowColChange 6,3
+  ev Grid1_RowColChange 2,3
+  ev Grid1_RowColChange 2,1
+additem ok rows 7 xyz
+  ev Grid1_RowColChange 2,0
+  ev Grid1_RowColChange 2,1
+  ev Grid1_RowColChange 3,1
+  ev Grid1_RowColChange 3,0
+  ev Grid1_RowColChange 2,0
+  ev Grid1_RowColChange 2,1
+additem 2 ok rows 8 ins R2C0
+  ev Grid1_SelChange 1,1-2,2
+  ev Grid1_RowColChange 2,0
+  ev Grid1_RowColChange 2,1
+removeitem ok rows 7 R2C0
+removeitem 0 err 30000 Can not do a RemoveItem on a fixed row rows 7
+additem 20 err 30002 Grid does not contain that row
+colwidth ok 1500 colpos2 2085
+rowheight ok 600 rowpos2 855
+colalign ok 2
+colalign 3 err 30005 Invalid Alignment value 2
+colalign col 9 err 30004 Invalid Column number for alignment
+toprow err 30009 Invalid Row Value r2c1 sel 1,1-2,2 top 1 left 1
+  ev Grid1_SelChange 1,1-2,2
+rows 3 ok r2c1 sel 1,1-2,2 top 1 left 1
+  ev Grid1_SelChange 1,1-2,1
+cols 2 ok r2c1 sel 1,1-2,1 top 1 left 1
+  ev Grid1_SelChange 1,1-2,1
+  ev Grid1_RowColChange 3,1
+  ev Grid1_RowColChange 2,1
+rows 4 ok [keep] []
+picture Picture ok
+== Outline
+0  idx -1
+added ok 5 [Root 1-v][A 1-sv][A1 2-][B 1-v][Root2 1-v] idx -1
+  ev Outline1_Expand 0
+expand 0 ok 5 [Root 1-v][A 1-sv][A1 2-][B 1-v][Root2 1-v] idx -1
+  ev Outline1_Expand 1
+expand 1 ok 5 [Root 1-v][A 1+sv][A1 2-v][B 1-v][Root2 1-v] idx -1
+fullpath A\A1 sep \
+fullpath / A/A1
+indent 3 err 32001 Bad Outline Indentation. 1
+indent 0 ok 0
+listindex 2 ok text A1 5 [Root 0+sv][A 1+sv][A1 2-v][B 1-v][Root2 1-v] idx 2
+itemdata 77
+picturetype 0000
+  ev Outline1_Collapse 0
+collapse 0 ok 5 [Root 0+sv][A 1-sv][A1 2-][B 1-v][Root2 1-v] idx 0
+listindex 3 hidden ok 5 [Root 0+sv][A 1-sv][A1 2-][B 1-v][Root2 1-v] idx 3
+  ev Outline1_Expand 0
+additem at 2 ok 6 [Root 0+sv][A 1-sv][C 2-][A1 2-][B 1-v][Root2 1-v] idx 4
+removeitem 1 ok 3 [Root 0+sv][B 1-v][Root2 1-v] idx 1
+list 0 ok Top
+additem 99 ok
+  ev Grid1_GotFocus
+== keyboard
+  ev Grid1_RowColChange 1,1
+grid SetFocus ok Grid1 r1c1 sel 1,1-2,1 top 1 left 1
+  ev Grid1_KeyDown 39 0
+  ev Grid1_SelChange 1,1-1,1
+right -> r1c1 sel 1,1-1,1 top 1 left 1
+  ev Grid1_KeyDown 40 0
+  ev Grid1_RowColChange 2,1
+  ev Grid1_SelChange 2,1-2,1
+down -> r2c1 sel 2,1-2,1 top 1 left 1
+  ev Grid1_KeyDown 16 1
+  ev Grid1_KeyDown 39 1
+shift right -> r2c1 sel 2,1-2,1 top 1 left 1
+  ev Outline1_GotFocus
+tab -> Outline1 100 [Top 0+sv][B 1-v][Root2 1-v][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][z 0-] idx 1
+  ev Outline1_KeyDown 40
+  ev Outline1_Click 2
+down -> 100 [Top 0+sv][B 1-v][Root2 1-v][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][z 0-] idx 2
+  ev Outline1_KeyDown 13
+enter -> 100 [Top 0+sv][B 1-v][Root2 1-v][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][z 0-] idx 2
+  ev Outline1_KeyDown 13
+enter -> 100 [Top 0+sv][B 1-v][Root2 1-v][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][z 0-] idx 2
+  ev Outline1_KeyDown 39
+right -> 100 [Top 0+sv][B 1-v][Root2 1-v][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][z 0-] idx 2
+  ev Outline1_KeyDown 35
+  ev Outline1_Click 2
+end -> 100 [Top 0+sv][B 1-v][Root2 1-v][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][ 0-][z 0-] idx 2
+== end

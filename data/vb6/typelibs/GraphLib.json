@@ -1,0 +1,2557 @@
+{
+ "library": "GraphLib",
+ "short": "GraphLib",
+ "guid": "{0842D103-1E19-101B-9AAF-1A1626551E7C}",
+ "version": "1.0",
+ "lcid": 1033,
+ "helpfile": "CTRLREF.HLP",
+ "file": "GRAPH32.OCX",
+ "types": [
+  {
+   "name": "AutoIncConstants",
+   "kind": "enum",
+   "guid": "{B6654360-85CC-101B-8C88-0080C822035A}",
+   "flags": [],
+   "helpcontext": 2014474,
+   "members": [
+    {
+     "name": "gphOff",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gphOn",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "BackgroundConstants",
+   "kind": "enum",
+   "guid": "{B6654361-85CC-101B-8C88-0080C822035A}",
+   "flags": [],
+   "helpcontext": 2014474,
+   "members": [
+    {
+     "name": "gphBlack",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gphBlue",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "gphGreen",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "gphCyan",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    },
+    {
+     "name": "gphRed",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 4
+    },
+    {
+     "name": "gphMagenta",
+     "memid": 1073741829,
+     "kind": "const",
+     "type": "Long",
+     "value": 5
+    },
+    {
+     "name": "gphBrown",
+     "memid": 1073741830,
+     "kind": "const",
+     "type": "Long",
+     "value": 6
+    },
+    {
+     "name": "gphLightGray",
+     "memid": 1073741831,
+     "kind": "const",
+     "type": "Long",
+     "value": 7
+    },
+    {
+     "name": "gphDarkGray",
+     "memid": 1073741832,
+     "kind": "const",
+     "type": "Long",
+     "value": 8
+    },
+    {
+     "name": "gphLightBlue",
+     "memid": 1073741833,
+     "kind": "const",
+     "type": "Long",
+     "value": 9
+    },
+    {
+     "name": "gphLightGreen",
+     "memid": 1073741834,
+     "kind": "const",
+     "type": "Long",
+     "value": 10
+    },
+    {
+     "name": "gphLightCyan",
+     "memid": 1073741835,
+     "kind": "const",
+     "type": "Long",
+     "value": 11
+    },
+    {
+     "name": "gphLightRed",
+     "memid": 1073741836,
+     "kind": "const",
+     "type": "Long",
+     "value": 12
+    },
+    {
+     "name": "gphLightMagenta",
+     "memid": 1073741837,
+     "kind": "const",
+     "type": "Long",
+     "value": 13
+    },
+    {
+     "name": "gphYellow",
+     "memid": 1073741838,
+     "kind": "const",
+     "type": "Long",
+     "value": 14
+    },
+    {
+     "name": "gphWhite",
+     "memid": 1073741839,
+     "kind": "const",
+     "type": "Long",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "name": "ColorDataConstants",
+   "kind": "enum",
+   "guid": "{B6654362-85CC-101B-8C88-0080C822035A}",
+   "flags": [],
+   "helpcontext": 2014474,
+   "members": [
+    {
+     "name": "gphBlack",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gphBlue",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "gphGreen",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "gphCyan",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    },
+    {
+     "name": "gphRed",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 4
+    },
+    {
+     "name": "gphMagenta",
+     "memid": 1073741829,
+     "kind": "const",
+     "type": "Long",
+     "value": 5
+    },
+    {
+     "name": "gphBrown",
+     "memid": 1073741830,
+     "kind": "const",
+     "type": "Long",
+     "value": 6
+    },
+    {
+     "name": "gphLightGray",
+     "memid": 1073741831,
+     "kind": "const",
+     "type": "Long",
+     "value": 7
+    },
+    {
+     "name": "gphDarkGray",
+     "memid": 1073741832,
+     "kind": "const",
+     "type": "Long",
+     "value": 8
+    },
+    {
+     "name": "gphLightBlue",
+     "memid": 1073741833,
+     "kind": "const",
+     "type": "Long",
+     "value": 9
+    },
+    {
+     "name": "gphLightGreen",
+     "memid": 1073741834,
+     "kind": "const",
+     "type": "Long",
+     "value": 10
+    },
+    {
+     "name": "gphLightCyan",
+     "memid": 1073741835,
+     "kind": "const",
+     "type": "Long",
+     "value": 11
+    },
+    {
+     "name": "gphLightRed",
+     "memid": 1073741836,
+     "kind": "const",
+     "type": "Long",
+     "value": 12
+    },
+    {
+     "name": "gphLightMagenta",
+     "memid": 1073741837,
+     "kind": "const",
+     "type": "Long",
+     "value": 13
+    },
+    {
+     "name": "gphYellow",
+     "memid": 1073741838,
+     "kind": "const",
+     "type": "Long",
+     "value": 14
+    },
+    {
+     "name": "gphWhite",
+     "memid": 1073741839,
+     "kind": "const",
+     "type": "Long",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "name": "DataResetConstants",
+   "kind": "enum",
+   "guid": "{B6654363-85CC-101B-8C88-0080C822035A}",
+   "flags": [],
+   "helpcontext": 2014474,
+   "members": [
+    {
+     "name": "gphNone",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gphGraphData",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "gphColorData",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "gphExtraData",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    },
+    {
+     "name": "gphLabelText",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 4
+    },
+    {
+     "name": "gphLegendText",
+     "memid": 1073741829,
+     "kind": "const",
+     "type": "Long",
+     "value": 5
+    },
+    {
+     "name": "gphPatternData",
+     "memid": 1073741830,
+     "kind": "const",
+     "type": "Long",
+     "value": 6
+    },
+    {
+     "name": "gphSymbolData",
+     "memid": 1073741831,
+     "kind": "const",
+     "type": "Long",
+     "value": 7
+    },
+    {
+     "name": "gphXPosData",
+     "memid": 1073741832,
+     "kind": "const",
+     "type": "Long",
+     "value": 8
+    },
+    {
+     "name": "gphAllData",
+     "memid": 1073741833,
+     "kind": "const",
+     "type": "Long",
+     "value": 9
+    },
+    {
+     "name": "gphFontInfo",
+     "memid": 1073741834,
+     "kind": "const",
+     "type": "Long",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "name": "DrawModeConstants",
+   "kind": "enum",
+   "guid": "{B6654364-85CC-101B-8C88-0080C822035A}",
+   "flags": [],
+   "helpcontext": 2014474,
+   "members": [
+    {
+     "name": "gphNoAction",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gphClear",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "gphDraw",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "gphBlit",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    },
+    {
+     "name": "gphCopy",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 4
+    },
+    {
+     "name": "gphPrint",
+     "memid": 1073741829,
+     "kind": "const",
+     "type": "Long",
+     "value": 5
+    },
+    {
+     "name": "gphWrite",
+     "memid": 1073741830,
+     "kind": "const",
+     "type": "Long",
+     "value": 6
+    }
+   ]
+  },
+  {
+   "name": "DrawStyleConstants",
+   "kind": "enum",
+   "guid": "{B6654365-85CC-101B-8C88-0080C822035A}",
+   "flags": [],
+   "helpcontext": 2014474,
+   "members": [
+    {
+     "name": "gphMonochrome",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gphColor",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "FontFamilyConstants",
+   "kind": "enum",
+   "guid": "{B6654366-85CC-101B-8C88-0080C822035A}",
+   "flags": [],
+   "helpcontext": 2014474,
+   "members": [
+    {
+     "name": "gphRoman",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gphSwiss",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "gphModern",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "name": "FontStyleConstants",
+   "kind": "enum",
+   "guid": "{B6654367-85CC-101B-8C88-0080C822035A}",
+   "flags": [],
+   "helpcontext": 2014474,
+   "members": [
+    {
+     "name": "gphDefault",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gphItalic",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "gphBold",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "gphBoldItalic",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    },
+    {
+     "name": "gphUnderlined",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 4
+    },
+    {
+     "name": "gphUnderlinedItalic",
+     "memid": 1073741829,
+     "kind": "const",
+     "type": "Long",
+     "value": 5
+    },
+    {
+     "name": "gphUnderlinedBold",
+     "memid": 1073741830,
+     "kind": "const",
+     "type": "Long",
+     "value": 6
+    },
+    {
+     "name": "gphUnderlinedBoldItalic",
+     "memid": 1073741831,
+     "kind": "const",
+     "type": "Long",
+     "value": 7
+    }
+   ]
+  },
+  {
+   "name": "FontUseConstants",
+   "kind": "enum",
+   "guid": "{B6654368-85CC-101B-8C88-0080C822035A}",
+   "flags": [],
+   "helpcontext": 2014474,
+   "members": [
+    {
+     "name": "gphGraphTitle",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gphOtherTitles",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "gphLabels",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "gphLegend",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    },
+    {
+     "name": "gphAllText",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "name": "ForegroundConstants",
+   "kind": "enum",
+   "guid": "{B6654369-85CC-101B-8C88-0080C822035A}",
+   "flags": [],
+   "helpcontext": 2014474,
+   "members": [
+    {
+     "name": "gphBlack",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gphBlue",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "gphGreen",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "gphCyan",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    },
+    {
+     "name": "gphRed",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 4
+    },
+    {
+     "name": "gphMagenta",
+     "memid": 1073741829,
+     "kind": "const",
+     "type": "Long",
+     "value": 5
+    },
+    {
+     "name": "gphBrown",
+     "memid": 1073741830,
+     "kind": "const",
+     "type": "Long",
+     "value": 6
+    },
+    {
+     "name": "gphLightGray",
+     "memid": 1073741831,
+     "kind": "const",
+     "type": "Long",
+     "value": 7
+    },
+    {
+     "name": "gphDarkGray",
+     "memid": 1073741832,
+     "kind": "const",
+     "type": "Long",
+     "value": 8
+    },
+    {
+     "name": "gphLightBlue",
+     "memid": 1073741833,
+     "kind": "const",
+     "type": "Long",
+     "value": 9
+    },
+    {
+     "name": "gphLightGreen",
+     "memid": 1073741834,
+     "kind": "const",
+     "type": "Long",
+     "value": 10
+    },
+    {
+     "name": "gphLightCyan",
+     "memid": 1073741835,
+     "kind": "const",
+     "type": "Long",
+     "value": 11
+    },
+    {
+     "name": "gphLightRed",
+     "memid": 1073741836,
+     "kind": "const",
+     "type": "Long",
+     "value": 12
+    },
+    {
+     "name": "gphLightMagenta",
+     "memid": 1073741837,
+     "kind": "const",
+     "type": "Long",
+     "value": 13
+    },
+    {
+     "name": "gphYellow",
+     "memid": 1073741838,
+     "kind": "const",
+     "type": "Long",
+     "value": 14
+    },
+    {
+     "name": "gphWhite",
+     "memid": 1073741839,
+     "kind": "const",
+     "type": "Long",
+     "value": 15
+    },
+    {
+     "name": "gphAutoBlackWhite",
+     "memid": 1073741840,
+     "kind": "const",
+     "type": "Long",
+     "value": 16
+    }
+   ]
+  },
+  {
+   "name": "GraphTypeConstants",
+   "kind": "enum",
+   "guid": "{B665436A-85CC-101B-8C88-0080C822035A}",
+   "flags": [],
+   "helpcontext": 2014474,
+   "members": [
+    {
+     "name": "gphNone",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gphPie2D",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "gphPie3D",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "gphBar2D",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    },
+    {
+     "name": "gphBar3D",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 4
+    },
+    {
+     "name": "gphGantt",
+     "memid": 1073741829,
+     "kind": "const",
+     "type": "Long",
+     "value": 5
+    },
+    {
+     "name": "gphLine",
+     "memid": 1073741830,
+     "kind": "const",
+     "type": "Long",
+     "value": 6
+    },
+    {
+     "name": "gphLogLin",
+     "memid": 1073741831,
+     "kind": "const",
+     "type": "Long",
+     "value": 7
+    },
+    {
+     "name": "gphArea",
+     "memid": 1073741832,
+     "kind": "const",
+     "type": "Long",
+     "value": 8
+    },
+    {
+     "name": "gphScatter",
+     "memid": 1073741833,
+     "kind": "const",
+     "type": "Long",
+     "value": 9
+    },
+    {
+     "name": "gphPolar",
+     "memid": 1073741834,
+     "kind": "const",
+     "type": "Long",
+     "value": 10
+    },
+    {
+     "name": "gphHLC",
+     "memid": 1073741835,
+     "kind": "const",
+     "type": "Long",
+     "value": 11
+    }
+   ]
+  },
+  {
+   "name": "GridStyleConstants",
+   "kind": "enum",
+   "guid": "{B665436B-85CC-101B-8C88-0080C822035A}",
+   "flags": [],
+   "helpcontext": 2014474,
+   "members": [
+    {
+     "name": "gphNone",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gphHorizontal",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "gphVertical",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "gphBoth",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "name": "IndexStyleConstants",
+   "kind": "enum",
+   "guid": "{B665436C-85CC-101B-8C88-0080C822035A}",
+   "flags": [],
+   "helpcontext": 2014474,
+   "members": [
+    {
+     "name": "gphStandard",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gphEnhanced",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "LabelsConstants",
+   "kind": "enum",
+   "guid": "{B665436D-85CC-101B-8C88-0080C822035A}",
+   "flags": [],
+   "helpcontext": 2014474,
+   "members": [
+    {
+     "name": "gphOff",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gphOn",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "gphXAxisLabelsOnly",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "gphYAxisLabelsOnly",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "name": "LegendStyleConstants",
+   "kind": "enum",
+   "guid": "{B665436E-85CC-101B-8C88-0080C822035A}",
+   "flags": [],
+   "helpcontext": 2014474,
+   "members": [
+    {
+     "name": "gphMonochrome",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gphColor",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "LineStatsConstants",
+   "kind": "enum",
+   "guid": "{B665436F-85CC-101B-8C88-0080C822035A}",
+   "flags": [],
+   "helpcontext": 2014474,
+   "members": [
+    {
+     "name": "gphNone",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gphMean",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "gphMinmax",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "gphMeanMinmax",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    },
+    {
+     "name": "gphStddev",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 4
+    },
+    {
+     "name": "gphStddevMean",
+     "memid": 1073741829,
+     "kind": "const",
+     "type": "Long",
+     "value": 5
+    },
+    {
+     "name": "gphStddevMinmax",
+     "memid": 1073741830,
+     "kind": "const",
+     "type": "Long",
+     "value": 6
+    },
+    {
+     "name": "gphStddevMinmaxMean",
+     "memid": 1073741831,
+     "kind": "const",
+     "type": "Long",
+     "value": 7
+    },
+    {
+     "name": "gphBestfit",
+     "memid": 1073741832,
+     "kind": "const",
+     "type": "Long",
+     "value": 8
+    },
+    {
+     "name": "gphBestfitMean",
+     "memid": 1073741833,
+     "kind": "const",
+     "type": "Long",
+     "value": 9
+    },
+    {
+     "name": "gphBestfitMinmax",
+     "memid": 1073741834,
+     "kind": "const",
+     "type": "Long",
+     "value": 10
+    },
+    {
+     "name": "gphBestfitMinmaxMean",
+     "memid": 1073741835,
+     "kind": "const",
+     "type": "Long",
+     "value": 11
+    },
+    {
+     "name": "gphBestfitStddev",
+     "memid": 1073741836,
+     "kind": "const",
+     "type": "Long",
+     "value": 12
+    },
+    {
+     "name": "gphBestfitStddevMean",
+     "memid": 1073741837,
+     "kind": "const",
+     "type": "Long",
+     "value": 13
+    },
+    {
+     "name": "gphBestfitStddevMinmax",
+     "memid": 1073741838,
+     "kind": "const",
+     "type": "Long",
+     "value": 14
+    },
+    {
+     "name": "gphAll",
+     "memid": 1073741839,
+     "kind": "const",
+     "type": "Long",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "name": "PaletteConstants",
+   "kind": "enum",
+   "guid": "{B6654371-85CC-101B-8C88-0080C822035A}",
+   "flags": [],
+   "helpcontext": 2014474,
+   "members": [
+    {
+     "name": "gphDefault",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gphPastel",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "gphGrayscale",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "name": "PatternedLinesConstants",
+   "kind": "enum",
+   "guid": "{B6654372-85CC-101B-8C88-0080C822035A}",
+   "flags": [],
+   "helpcontext": 2014474,
+   "members": [
+    {
+     "name": "gphPatternOff",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gphPatternOn",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "PrintStyleConstants",
+   "kind": "enum",
+   "guid": "{B6654373-85CC-101B-8C88-0080C822035A}",
+   "flags": [],
+   "helpcontext": 2014474,
+   "members": [
+    {
+     "name": "gphMonochrome",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gphColor",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "gphMonochromeWithBorder",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "gphColorWithBorder",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "name": "RandomDataConstants",
+   "kind": "enum",
+   "guid": "{B6654374-85CC-101B-8C88-0080C822035A}",
+   "flags": [],
+   "helpcontext": 2014474,
+   "members": [
+    {
+     "name": "gphOff",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gphOn",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "SymbolDataConstants",
+   "kind": "enum",
+   "guid": "{B6654375-85CC-101B-8C88-0080C822035A}",
+   "flags": [],
+   "helpcontext": 2014474,
+   "members": [
+    {
+     "name": "gphCrossPlus",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gphCrossTimes",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "gphTriangleUp",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "gphSolidTriangleUp",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    },
+    {
+     "name": "gphTriangleDown",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 4
+    },
+    {
+     "name": "gphSolidTriangleDown",
+     "memid": 1073741829,
+     "kind": "const",
+     "type": "Long",
+     "value": 5
+    },
+    {
+     "name": "gphSquare",
+     "memid": 1073741830,
+     "kind": "const",
+     "type": "Long",
+     "value": 6
+    },
+    {
+     "name": "gphSolidSquare",
+     "memid": 1073741831,
+     "kind": "const",
+     "type": "Long",
+     "value": 7
+    },
+    {
+     "name": "gphDiamond",
+     "memid": 1073741832,
+     "kind": "const",
+     "type": "Long",
+     "value": 8
+    },
+    {
+     "name": "gphSolidDiamond",
+     "memid": 1073741833,
+     "kind": "const",
+     "type": "Long",
+     "value": 9
+    }
+   ]
+  },
+  {
+   "name": "ThickLinesConstants",
+   "kind": "enum",
+   "guid": "{B6654376-85CC-101B-8C88-0080C822035A}",
+   "flags": [],
+   "helpcontext": 2014474,
+   "members": [
+    {
+     "name": "gphLinesOff",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gphLinesOn",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "TicksConstants",
+   "kind": "enum",
+   "guid": "{B6654377-85CC-101B-8C88-0080C822035A}",
+   "flags": [],
+   "helpcontext": 2014474,
+   "members": [
+    {
+     "name": "gphTicksOff",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gphTicksOn",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "gphXAxisTicksOnly",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "gphYAxisTicksOnly",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "name": "YAxisPosConstants",
+   "kind": "enum",
+   "guid": "{B6654378-85CC-101B-8C88-0080C822035A}",
+   "flags": [],
+   "helpcontext": 2014474,
+   "members": [
+    {
+     "name": "gphDefault",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gphAlignLeft",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "gphAlignRight",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "name": "YAxisStyleConstants",
+   "kind": "enum",
+   "guid": "{B6654379-85CC-101B-8C88-0080C822035A}",
+   "flags": [],
+   "helpcontext": 2014474,
+   "members": [
+    {
+     "name": "gphDefault",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gphVariableOrigin",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "gphUserDefined",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "name": "BorderStyleConstants",
+   "kind": "enum",
+   "guid": "{9013EF20-9267-101B-8C88-0080C822035A}",
+   "flags": [],
+   "helpcontext": 2014474,
+   "members": [
+    {
+     "name": "gphNone",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "gphFixedSingle",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "_DGraph",
+   "kind": "dispatch",
+   "guid": "{0842D101-1E19-101B-9AAF-1A1626551E7C}",
+   "flags": [
+    "hidden",
+    "nonextensible"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "#66",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "AutoInc",
+     "memid": 1,
+     "kind": "var",
+     "type": "AutoIncConstants"
+    },
+    {
+     "name": "Background",
+     "memid": 2,
+     "kind": "var",
+     "type": "BackgroundConstants"
+    },
+    {
+     "name": "BottomTitle",
+     "memid": 3,
+     "kind": "var",
+     "type": "String"
+    },
+    {
+     "name": "ColorData",
+     "memid": 4,
+     "kind": "var",
+     "type": "ColorDataConstants"
+    },
+    {
+     "name": "CtlVersion",
+     "memid": 5,
+     "kind": "var",
+     "type": "String"
+    },
+    {
+     "name": "DataReset",
+     "memid": 6,
+     "kind": "var",
+     "type": "DataResetConstants"
+    },
+    {
+     "name": "DrawMode",
+     "memid": 7,
+     "kind": "var",
+     "type": "DrawModeConstants"
+    },
+    {
+     "name": "DrawStyle",
+     "memid": 8,
+     "kind": "var",
+     "type": "DrawStyleConstants"
+    },
+    {
+     "name": "ExtraData",
+     "memid": 9,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "FontFamily",
+     "memid": 10,
+     "kind": "var",
+     "type": "FontFamilyConstants"
+    },
+    {
+     "name": "FontSize",
+     "memid": 11,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "FontStyle",
+     "memid": 12,
+     "kind": "var",
+     "type": "FontStyleConstants"
+    },
+    {
+     "name": "FontUse",
+     "memid": 13,
+     "kind": "var",
+     "type": "FontUseConstants"
+    },
+    {
+     "name": "Foreground",
+     "memid": 14,
+     "kind": "var",
+     "type": "ForegroundConstants"
+    },
+    {
+     "name": "GraphCaption",
+     "memid": 15,
+     "kind": "var",
+     "type": "String"
+    },
+    {
+     "name": "GraphData",
+     "memid": 16,
+     "kind": "var",
+     "type": "Single"
+    },
+    {
+     "name": "GraphStyle",
+     "memid": 17,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "GraphTitle",
+     "memid": 18,
+     "kind": "var",
+     "type": "String"
+    },
+    {
+     "name": "GraphType",
+     "memid": 19,
+     "kind": "var",
+     "type": "GraphTypeConstants"
+    },
+    {
+     "name": "GridStyle",
+     "memid": 20,
+     "kind": "var",
+     "type": "GridStyleConstants"
+    },
+    {
+     "name": "ImageFile",
+     "memid": 21,
+     "kind": "var",
+     "type": "String"
+    },
+    {
+     "name": "IndexStyle",
+     "memid": 22,
+     "kind": "var",
+     "type": "IndexStyleConstants"
+    },
+    {
+     "name": "LabelEvery",
+     "memid": 23,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "Labels",
+     "memid": 24,
+     "kind": "var",
+     "type": "LabelsConstants"
+    },
+    {
+     "name": "LabelText",
+     "memid": 25,
+     "kind": "var",
+     "type": "String"
+    },
+    {
+     "name": "LeftTitle",
+     "memid": 26,
+     "kind": "var",
+     "type": "String"
+    },
+    {
+     "name": "LegendStyle",
+     "memid": 27,
+     "kind": "var",
+     "type": "LegendStyleConstants"
+    },
+    {
+     "name": "LegendText",
+     "memid": 28,
+     "kind": "var",
+     "type": "String"
+    },
+    {
+     "name": "LineStats",
+     "memid": 29,
+     "kind": "var",
+     "type": "LineStatsConstants"
+    },
+    {
+     "name": "NumPoints",
+     "memid": 30,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "NumSets",
+     "memid": 31,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "Palette",
+     "memid": 32,
+     "kind": "var",
+     "type": "PaletteConstants"
+    },
+    {
+     "name": "PatternData",
+     "memid": 33,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "PatternedLines",
+     "memid": 34,
+     "kind": "var",
+     "type": "PatternedLinesConstants"
+    },
+    {
+     "name": "Picture",
+     "memid": 35,
+     "kind": "var",
+     "type": "olepro32.dll:#30",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "PrintStyle",
+     "memid": 36,
+     "kind": "var",
+     "type": "PrintStyleConstants"
+    },
+    {
+     "name": "QuickData",
+     "memid": 37,
+     "kind": "var",
+     "type": "String",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "RandomData",
+     "memid": 38,
+     "kind": "var",
+     "type": "RandomDataConstants"
+    },
+    {
+     "name": "SeeThru",
+     "memid": 39,
+     "kind": "var",
+     "type": "Integer",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "SymbolData",
+     "memid": 40,
+     "kind": "var",
+     "type": "SymbolDataConstants"
+    },
+    {
+     "name": "ThickLines",
+     "memid": 41,
+     "kind": "var",
+     "type": "ThickLinesConstants"
+    },
+    {
+     "name": "ThisPoint",
+     "memid": 42,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "ThisSet",
+     "memid": 43,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "TickEvery",
+     "memid": 44,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "Ticks",
+     "memid": 45,
+     "kind": "var",
+     "type": "TicksConstants"
+    },
+    {
+     "name": "XPosData",
+     "memid": 46,
+     "kind": "var",
+     "type": "Single"
+    },
+    {
+     "name": "YAxisMax",
+     "memid": 47,
+     "kind": "var",
+     "type": "Single"
+    },
+    {
+     "name": "YAxisMin",
+     "memid": 48,
+     "kind": "var",
+     "type": "Single"
+    },
+    {
+     "name": "YAxisPos",
+     "memid": 49,
+     "kind": "var",
+     "type": "YAxisPosConstants"
+    },
+    {
+     "name": "YAxisStyle",
+     "memid": 50,
+     "kind": "var",
+     "type": "YAxisStyleConstants"
+    },
+    {
+     "name": "YAxisTicks",
+     "memid": 51,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "Enabled",
+     "memid": -514,
+     "kind": "var",
+     "type": "Boolean",
+     "flags": [
+      "bindable",
+      "requestedit"
+     ]
+    },
+    {
+     "name": "BorderStyle",
+     "memid": -504,
+     "kind": "var",
+     "type": "BorderStyleConstants",
+     "flags": [
+      "bindable",
+      "requestedit"
+     ]
+    },
+    {
+     "name": "hWnd",
+     "memid": -515,
+     "kind": "var",
+     "type": "olepro32.dll:#13"
+    },
+    {
+     "name": "_QuickData",
+     "memid": 0,
+     "kind": "var",
+     "type": "String",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "AsciiColor",
+     "memid": 52,
+     "kind": "var",
+     "type": "String",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "AsciiData",
+     "memid": 53,
+     "kind": "var",
+     "type": "String",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "AsciiExtra",
+     "memid": 54,
+     "kind": "var",
+     "type": "String",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "AsciiFFamily",
+     "memid": 55,
+     "kind": "var",
+     "type": "String",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "AsciiFSize",
+     "memid": 56,
+     "kind": "var",
+     "type": "String",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "AsciiFStyle",
+     "memid": 57,
+     "kind": "var",
+     "type": "String",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "AsciiLabel",
+     "memid": 58,
+     "kind": "var",
+     "type": "String",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "AsciiLegend",
+     "memid": 59,
+     "kind": "var",
+     "type": "String",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "AsciiPattern",
+     "memid": 60,
+     "kind": "var",
+     "type": "String",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "AsciiSymbol",
+     "memid": 61,
+     "kind": "var",
+     "type": "String",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "AsciiXPos",
+     "memid": 62,
+     "kind": "var",
+     "type": "String",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "Color",
+     "memid": 64,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Integer",
+     "params": [
+      {
+       "name": "index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ],
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "Color",
+     "memid": 64,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ],
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "Data",
+     "memid": 65,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Single",
+     "params": [
+      {
+       "name": "index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ],
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "Data",
+     "memid": 65,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "Single",
+       "byref": false,
+       "flags": []
+      }
+     ],
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "Extra",
+     "memid": 66,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Integer",
+     "params": [
+      {
+       "name": "index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ],
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "Extra",
+     "memid": 66,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ],
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "FFamily",
+     "memid": 67,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Integer",
+     "params": [
+      {
+       "name": "index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ],
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "FFamily",
+     "memid": 67,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ],
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "FSize",
+     "memid": 68,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Integer",
+     "params": [
+      {
+       "name": "index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ],
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "FSize",
+     "memid": 68,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ],
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "FStyle",
+     "memid": 69,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Integer",
+     "params": [
+      {
+       "name": "index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ],
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "FStyle",
+     "memid": 69,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ],
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "Label",
+     "memid": 70,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ],
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "Label",
+     "memid": 70,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "String",
+       "byref": false,
+       "flags": []
+      }
+     ],
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "Legend",
+     "memid": 71,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ],
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "Legend",
+     "memid": 71,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "String",
+       "byref": false,
+       "flags": []
+      }
+     ],
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "Pattern",
+     "memid": 72,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Integer",
+     "params": [
+      {
+       "name": "index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ],
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "Pattern",
+     "memid": 72,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ],
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "Symbol",
+     "memid": 73,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Integer",
+     "params": [
+      {
+       "name": "index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ],
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "Symbol",
+     "memid": 73,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ],
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "XPos",
+     "memid": 74,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Single",
+     "params": [
+      {
+       "name": "index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ],
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "XPos",
+     "memid": 74,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "Single",
+       "byref": false,
+       "flags": []
+      }
+     ],
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "Refresh",
+     "memid": -550,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    },
+    {
+     "name": "LockControl",
+     "memid": 63,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Lock",
+       "type": "Boolean",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Redraw",
+       "type": "Boolean",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "AboutBox",
+     "memid": -552,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    }
+   ]
+  },
+  {
+   "name": "_DGraphEvents",
+   "kind": "dispatch",
+   "guid": "{0842D102-1E19-101B-9AAF-1A1626551E7C}",
+   "flags": [],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole32.tlb:#4",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Click",
+     "memid": -600,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    },
+    {
+     "name": "DblClick",
+     "memid": -601,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    },
+    {
+     "name": "KeyDown",
+     "memid": -602,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "KeyCode",
+       "type": "Integer",
+       "byref": true,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "KeyPress",
+     "memid": -603,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "KeyAscii",
+       "type": "Integer",
+       "byref": true,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "KeyUp",
+     "memid": -604,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "KeyCode",
+       "type": "Integer",
+       "byref": true,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "MouseDown",
+     "memid": -605,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Button",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "X",
+       "type": "olepro32.dll:#1",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Y",
+       "type": "olepro32.dll:#2",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "MouseMove",
+     "memid": -606,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Button",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "X",
+       "type": "olepro32.dll:#1",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Y",
+       "type": "olepro32.dll:#2",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "MouseUp",
+     "memid": -607,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Button",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "X",
+       "type": "olepro32.dll:#1",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Y",
+       "type": "olepro32.dll:#2",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Graph",
+   "kind": "coclass",
+   "guid": "{0842D100-1E19-101B-9AAF-1A1626551E7C}",
+   "flags": [
+    "cancreate",
+    "licensed",
+    "control"
+   ],
+   "helpcontext": 2012123,
+   "implements": [
+    {
+     "name": "_DGraph",
+     "default": true,
+     "source": false
+    },
+    {
+     "name": "_DGraphEvents",
+     "default": true,
+     "source": true
+    }
+   ]
+  }
+ ]
+}

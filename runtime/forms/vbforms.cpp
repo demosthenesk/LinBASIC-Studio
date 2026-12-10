@@ -781,6 +781,8 @@ static vbvar ocx_member(Ctl *c, const std::string &n, vb_i32 kind, bool set, vbv
 static bool ocx_clicks(Ocx *x);
 static bool ocx_inside(Ocx *x, QWidget *w, QPoint lp);
 static bool ocx_eat_mouse(Ocx *x, QMouseEvent *me);
+static bool ocx_is_container(Ocx *x);           /* Set .Container = it (SSFrame, SSPanel) */
+static bool ocx_own_key(Ocx *x, int code);      /* a key the control keeps: no KeyDown / KeyUp (SSOption arrows) */
 static void ocx_resized(Ctl *c);
 static void ocx_shown(FormState *st);
 static void ocx_loaded(FormState *st);
@@ -806,6 +808,7 @@ struct CDlg {
 };
 struct Ctl {
     Kind kind;
+    bool wl = false;                            /* a Windowless Control (MSWLess.WLText ...: wless.inc) */
     std::string type;                           /* CommandButton ... */
     QString name;
     int index = -1;                             /* in a control array */
@@ -859,6 +862,7 @@ struct Ctl {
     bool uc_loading = false, uc_ready = false;  /* in its ReadProperties / InitProperties; after them */
     DataCtl *data = nullptr;                    /* a Data control */
     QString datafield, datasource;              /* a bound control: DataField, DataSource (a Data control's name) */
+    QString wlgroup;                            /* the Group of a WLOption */
     QString datamember;                         /* DataMember: of a data source class (Set DataSource = obj) */
     bool datachanged = false;
     vbobj dsobj = nullptr;                      /* Set DataSource = an object (a Recordset, a class): counted */
@@ -1347,6 +1351,20 @@ static Kind kind_of(const std::string &cls, std::string *type)
         { "Image", K_IMAGE }, { "Shape", K_SHAPE }, { "Line", K_LINE }, { "HScrollBar", K_HSCROLL }, { "VScrollBar", K_VSCROLL },
         { "DriveListBox", K_DRIVE }, { "DirListBox", K_DIR }, { "FileListBox", K_FILE },
         { "CommonDialog", K_DIALOG }, { "Data", K_DATA }, { "OLE", K_OLE } };
+    /* the Windowless Controls (MSWLESS.OCX, Phase 29): the intrinsic controls with the members of the .ocx (wless.inc) */
+    if (cls.size() > 8 && lower(cls.substr(0, 8).c_str()) == "mswless.") {
+        static const std::map<std::string, Kind> wl = {
+            { "wltext", K_TEXT }, { "wlframe", K_FRAME }, { "wlcommand", K_COMMAND }, { "wlcheck", K_CHECK },
+            { "wloption", K_OPTION }, { "wlcombo", K_COMBO }, { "wllist", K_LIST }, { "wlhscroll", K_HSCROLL },
+            { "wlvscroll", K_VSCROLL } };
+        auto w = wl.find(lower(t.c_str()));
+        if (w != wl.end()) {
+            static const char *const names[] = { "WLText", "WLFrame", "WLCommand", "WLCheck", "WLOption", "WLCombo",
+                                                 "WLList", "WLHScroll", "WLVScroll" };
+            for (const char *nm : names) if (lower(nm) == w->first) *type = nm;
+            return w->second;
+        }
+    }
     auto it = m.find(t);
     if (it == m.end()) return uctl_class(cls.c_str()) ? K_USER : ocx_type(t) ? K_OCX : K_OTHER;
     return it->second;
@@ -1949,6 +1967,10 @@ static bool ax_extender(const std::string &n)   /* what the Extender of VB6 answ
     return ext.count(n) != 0;
 }
 
+static double wl_num(Ctl *c, const char *name, double dflt);      /* wless.inc */
+static void wl_option_clicked(Ctl *c);
+static void wl_after(Ctl *c);
+static vbvar wl_member(Ctl *c, const std::string &n, vb_i32 kind, bool set, vbvar val, vb_i32 argc, vbvar *argv, int *found);
 static void make_widget(Ctl *c, QWidget *parent)
 {
     QWidget *w = nullptr;
@@ -1968,9 +1990,9 @@ static void make_widget(Ctl *c, QWidget *parent)
         break;
     }
     case K_TEXT: {
-        if (propn(c->def->props, "MultiLine", 0) != 0) {    /* MultiLine: lines, CR LF between them */
+        if ((c->wl ? wl_num(c, "MultiLine", 0) : propn(c->def->props, "MultiLine", 0)) != 0) {    /* MultiLine: lines, CR LF between them */
             auto *pe = new QPlainTextEdit(parent);
-            int sb = (int)propn(c->def->props, "ScrollBars", 0);
+            int sb = (int)(c->wl ? wl_num(c, "ScrollBars", 0) : propn(c->def->props, "ScrollBars", 0));
             pe->setHorizontalScrollBarPolicy(sb == 1 || sb == 3 ? Qt::ScrollBarAlwaysOn : Qt::ScrollBarAlwaysOff);
             pe->setVerticalScrollBarPolicy(sb == 2 || sb == 3 ? Qt::ScrollBarAlwaysOn : Qt::ScrollBarAlwaysOff);
             pe->setLineWrapMode(sb == 1 || sb == 3 ? QPlainTextEdit::NoWrap : QPlainTextEdit::WidgetWidth);
@@ -1994,6 +2016,11 @@ static void make_widget(Ctl *c, QWidget *parent)
     }
     case K_OPTION: {
         auto *rb = new QRadioButton(c->caption, parent);
+        if (c->wl) {                            /* a WLOption: grouped by its Group (wless.inc) */
+            rb->setAutoExclusive(false);
+            QObject::connect(rb, &QRadioButton::clicked, [self](bool) { wl_option_clicked(C(self)); });
+            w = rb; break;
+        }
         QObject::connect(rb, &QRadioButton::clicked, [self](bool) { fire_ctl(C(self), "click"); });
         w = rb; break;
     }
@@ -2015,12 +2042,14 @@ static void make_widget(Ctl *c, QWidget *parent)
         cb->setEditable(!list_only);
         cb->setInsertPolicy(QComboBox::NoInsert);
         QObject::connect(cb, QOverload<int>::of(&QComboBox::activated), [self](int) { fire_ctl(C(self), "click"); });
-        if (cb->lineEdit())
+        if (cb->lineEdit() && c->wl)            /* a WLCombo: Change from the user's typing (a chosen item: Click only, w1) */
+            QObject::connect(cb->lineEdit(), &QLineEdit::textEdited, [self](const QString &) { fire_ctl(C(self), "change"); });
+        else if (cb->lineEdit())
             QObject::connect(cb->lineEdit(), &QLineEdit::textChanged, [self](const QString &) { fire_ctl(C(self), "change"); });
         w = cb; break;
     }
     case K_FRAME:                               /* BorderStyle 0: no border, no caption (the panes of a wizard) */
-        if (c->def && propn(c->def->props, "BorderStyle", 1) == 0) { auto *f = new QFrame(parent); f->setFrameShape(QFrame::NoFrame); w = f; }
+        if (c->def && propn(c->def->props, "BorderStyle", c->wl ? 0 : 1) == 0) { auto *f = new QFrame(parent); f->setFrameShape(QFrame::NoFrame); w = f; }
         else w = new QGroupBox(c->caption, parent);
         break;
     case K_PICTURE: {
@@ -2464,7 +2493,10 @@ static int key_events(FormState *st, Ctl *c, const char *ev, int code, int shift
         fire_form(st->form, ev, 2, a);
         code = vb_v2i(a[0]);
     }
-    if (c && code && c->form) {
+    /* the scroll bars of MSWLESS.OCX keep their keys (VB6 oracle DEV-29 w1: no KeyDown of Right) */
+    bool wl_keys = c && c->wl && (c->kind == K_HSCROLL || c->kind == K_VSCROLL) && code >= 33 && code <= 40;
+    if (c && c->kind == K_OCX && ocx_own_key(c->ocx, code)) wl_keys = true;    /* (DEV-30 f_threed) */
+    if (c && code && c->form && !wl_keys) {
         vbvar a[2] = { vb_v_i((vb_i16)code), vb_v_i((vb_i16)shift) };
         fire_ctl(c, ev, 2, a);
         code = vb_v2i(a[0]);
@@ -3428,6 +3460,16 @@ CTL_CLASS(CLS_FILE, "FileListBox", "filename");
 
 static const vb_class *ctl_class(Kind k, const std::string &type)
 {
+    if (type.size() > 2 && type.compare(0, 2, "WL") == 0 && k != K_OCX && k != K_USER && k != K_OTHER) {
+        /* a Windowless Control: the class of its intrinsic control under its own name (TypeName WLText) */
+        static std::map<std::string, vb_class *> wlc;
+        auto it = wlc.find(type);
+        if (it != wlc.end()) return it->second;
+        vb_class *c = new vb_class(*ctl_class(k, std::string()));
+        c->name = strdup(type.c_str());
+        wlc[type] = c;
+        return c;
+    }
     switch (k) {
     case K_COMMAND: return &CLS_COMMAND; case K_LABEL: return &CLS_LABEL; case K_TEXT: return &CLS_TEXT;
     case K_CHECK: return &CLS_CHECK; case K_OPTION: return &CLS_OPTION; case K_LIST: return &CLS_LIST;
@@ -3769,6 +3811,11 @@ static vbvar ctl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
         if (*found || vb_errpend) return r;
         *found = 1;
     }
+    if (c->wl) {                                /* a Windowless Control: what the .ocx does otherwise (wless.inc) */
+        vbvar r = wl_member(c, n, kind, set, val, argc, argv, found);
+        if (*found || vb_errpend) return r;
+        *found = 1;
+    }
     if (c->kind == K_MENU) {
         vbvar r = menu_member(c, n, set, val, found);
         return r;
@@ -3784,6 +3831,10 @@ static vbvar ctl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     }
     /* the scroll bars have no colours and no font (VB6: 438) */
     if ((c->kind == K_HSCROLL || c->kind == K_VSCROLL) && (n == "backcolor" || n == "forecolor" || n.compare(0, 4, "font") == 0)) {
+        *found = 0; return vb_v_empty();
+    }
+    /* a Timer has no window, no place in the tab order, no container (VB6 oracle DEV-29 w1: 438) */
+    if (c->kind == K_TIMER && (n == "hwnd" || n == "hdc" || n == "tabindex" || n == "container" || n == "tabstop")) {
         *found = 0; return vb_v_empty();
     }
     if (n == "tooltiptext") {
@@ -3832,7 +3883,31 @@ static vbvar ctl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
         return vb_v_f((float)from_twips(c, *p, vert, pos));
     }
     if (n == "visible") {
-        if (set) { c->visible = vb_v2bool(val) != 0; if (c->w) c->w->setVisible(c->visible); if (c->align && c->form) align_layout(c->form); if (c->kind == K_USER) uctl_visible(c); return vb_v_empty(); }
+        if (set) {
+            /* the control that has the focus hidden: the focus goes to the next one of the tab order (VB6 oracle
+               DEV-29 w1: LostFocus, GotFocus; no Validate). Show in Form_Load gave the first control the focus at
+               once in VB6 (its GotFocus later); here the activation is still to come */
+            Ctl *had = !c->form ? nullptr : c->form->focus ? C(c->form->focus) :
+                       c->form->activate_pending && c->form->visible ? first_focusable(c->form) : nullptr;
+            c->visible = vb_v2bool(val) != 0;
+            if (!c->visible && had == c && c->form->visible) {
+                if (!c->form->focus) {
+                    focus_to(c->form, c, false);
+                    vbobj me = c->self;
+                    vb_oaddref(me);
+                    post([me]() { Ctl *x = C(me); if (x && x->form) fire_ctl(x, "gotfocus"); vb_orelease(me); });
+                }
+                Ctl *next = nullptr, *first = nullptr;
+                for (vbobj h : c->form->ctls) {
+                    Ctl *d = C(h);
+                    if (d == c || !can_focus(d) || propn(d->def->props, "TabStop", -1) == 0) continue;
+                    if (!first || d->tabindex < first->tabindex) first = d;
+                    if (d->tabindex > c->tabindex && (!next || d->tabindex < next->tabindex)) next = d;
+                }
+                if (!next) next = first;
+                if (next) { focus_to(c->form, next, true, false); if (QWidget *fw = focus_widget(next)) fw->setFocus(Qt::OtherFocusReason); }
+            }
+            if (c->w) c->w->setVisible(c->visible); if (c->align && c->form) align_layout(c->form); if (c->kind == K_USER) uctl_visible(c); return vb_v_empty(); }
         /* VB6 answers whether the control is on the screen: False in Form_Load (t: f_basic) */
         if (c->kind == K_IMAGE || c->kind == K_SHAPE || c->kind == K_LINE) return vb_v_bool(c->visible ? -1 : 0);
         bool on = c->visible && c->form->visible;
@@ -3871,6 +3946,28 @@ static vbvar ctl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
         return vb_v_empty();
     }
     if (n == "mouseicon") return mouseicon_member(&c->mouseicon, c->w, c->mousepointer, set, val);
+    if (n == "container" && set && val.vt == VT_DISPATCH && val.u.o && c->w) {
+        /* Set .Container = a Frame, a PictureBox, a container of an .ocx (SSFrame, SSPanel: DEV-30 f_threed) or the
+           form; Left and Top stay as they are, in the new container */
+        vbobj po = vb_oid(val.u.o);
+        QWidget *par = nullptr;
+        if (po == vb_oid(c->form->form)) par = c->form->canvas;
+        else if (std::find(c->form->ctls.begin(), c->form->ctls.end(), po) != c->form->ctls.end() && po != c->self) {
+            Ctl *pc = C(po);
+            bool ok = pc->kind == K_FRAME || pc->kind == K_PICTURE || (pc->kind == K_OCX && ocx_is_container(pc->ocx));
+            if (!ok && pc->kind == K_OCX) return vb_v_empty();      /* (another .ocx: as before) */
+            if (!ok) { vb_raise(425); return vb_v_empty(); }
+            for (vbobj p = po; p; p = C(p)->container) if (p == c->self) { vb_raise(5); return vb_v_empty(); }
+            par = pc->w;
+        }
+        if (!par) return vb_v_empty();
+        c->container = par == c->form->canvas ? nullptr : po;
+        c->w->setParent(par);
+        ctl_geometry(c);
+        c->w->setVisible(c->visible);
+        c->w->raise();
+        return vb_v_empty();
+    }
     if (n == "container") return vb_vtmp(vb_v_obj(c->container ? c->container : c->form->form));
 #ifdef _WIN32
     if (n == "hdc" && c->g) { vb_i32 d = rdc_hdc(c->g); if (d) return vb_v_l(d); }   /* a real DC (realdc.inc) */
@@ -4328,6 +4425,7 @@ static vbobj new_ctl_object(FormState *st, const vbf_ctldef *d, Kind k, const st
     vb_oaddref(o);                              /* the form keeps it */
     Ctl *c = new Ctl;
     c->kind = k; c->type = type; c->form = st; c->self = o; c->def = d;
+    c->wl = type.size() > 2 && type.compare(0, 2, "WL") == 0 && k != K_OCX && k != K_USER && k != K_OTHER;
     c->name = QString::fromUtf8(d->name);
     c->index = d->index;
     const char *const *p = d->props;
@@ -4361,7 +4459,7 @@ static vbobj new_ctl_object(FormState *st, const vbf_ctldef *d, Kind k, const st
     c->wordwrap = propn(p, "WordWrap", 0) != 0;
     c->alignment = (int)propn(p, "Alignment", 0);
     if (c->def->parent < 0) c->align = (int)propn(p, "Align", 0);    /* on the form itself */
-    c->borderstyle = (int)propn(p, "BorderStyle", 1);
+    c->borderstyle = (int)propn(p, "BorderStyle", c->wl ? 0 : 1);   /* (the .ocx does not write its BorderStyle 0) */
     c->borderwidth = (int)propn(p, "BorderWidth", 1);
     c->bordercolor = propc(p, "BorderColor", 0x80000008L);
     c->fillcolor = propc(p, "FillColor", 0);
@@ -4497,6 +4595,7 @@ static void apply_after_widget(Ctl *c)
         if (auto *b = qobject_cast<QRadioButton *>(c->w.data())) { QSignalBlocker bl(b); b->setChecked(propn(p, "Value", 0) != 0); }
     }
     if (c->ocx) ocx_load(c, p);                 /* the .ocx control reads its part of the .frm */
+    if (c->wl) wl_after(c);
     if (c->kind == K_USER) uctl_after(c);       /* Resize, ReadProperties */
 }
 
@@ -6732,6 +6831,7 @@ extern "C" void vbf_run(void)
 }
 
 #include "ocx.inc"
+#include "wless.inc"
 #include "uctl.inc"
 #include "propstream.inc"
 #include "uctl_async.inc"

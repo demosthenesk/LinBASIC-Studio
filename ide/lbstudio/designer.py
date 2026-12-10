@@ -18,6 +18,7 @@ from PyQt6.QtWidgets import (QWidget, QScrollArea, QPushButton, QLabel, QLineEdi
 from lbvc.project.source import Control, Property, PropertyBlock, parse_source
 from . import vbprops as V
 from . import ocxlib
+from . import old30look
 from . import formops as F
 
 TPP = 15                    # twips per pixel
@@ -101,6 +102,10 @@ def tool_spec(cls):
         return (lc[1].cls, lc[1].base, lc[1].w, lc[1].h)
     return (cls, cls, 1215, 495)
 NO_TABINDEX = ("Timer", "Shape", "Line", "Image", "Menu", "Data")
+# the Windowless Controls (MSWLESS.OCX, phase 29) look like the intrinsic controls in the designer
+WL_LOOK = {"WLText": "TextBox", "WLFrame": "Frame", "WLCommand": "CommandButton", "WLCheck": "CheckBox",
+           "WLOption": "OptionButton", "WLCombo": "ComboBox", "WLList": "ListBox", "WLHScroll": "HScrollBar",
+           "WLVScroll": "VScrollBar"}
 CAPTIONED = ("Label", "Frame", "CommandButton", "CheckBox", "OptionButton", "Data")
 TEXTED = ("TextBox", "ComboBox")
 # the windowless controls: VB6 keeps them under the windowed ones and writes them after them
@@ -636,6 +641,8 @@ class OcxLook(QWidget):
                 p.setPen(QColor("#000000")); p.drawText(r.adjusted(4, 0, -18, 0), Qt.AlignmentFlag.AlignVCenter, str(c.get("Text", c.name)))
             else:
                 p.setPen(QColor("#000000")); p.drawText(r.adjusted(4, 2, 0, 0), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop, c.name)
+        elif k in old30look.TYPES:              # the old controls of the VB6 CD (phase 30)
+            old30look.paint(p, k, c, self.rect(), vb_color, fm)
         else:
             p.fillRect(r, face)
             p.setPen(dark); p.drawRect(r)
@@ -825,7 +832,8 @@ class DesignItem(QWidget):
             self.visual.deleteLater()
             self.visual = None
         c, t = self.ctl, self.type
-        val = self.val
+        t = WL_LOOK.get(t, t) if c.cls.lower().startswith("mswless.") else t   # the Windowless Controls: as the
+        val = self.val                                                          # intrinsic ones (phase 29)
         cap = str(val("Caption", ""))           # no Caption in the .frm: none (VB6 DEV-13/btn1; a new control gets its name)
         w = None
         if t == "CommandButton":
@@ -848,7 +856,7 @@ class DesignItem(QWidget):
                 if c.get("PasswordChar"):
                     w.setEchoMode(QLineEdit.EchoMode.Password)
         elif t == "Frame":
-            if geti(c, "BorderStyle", 1):
+            if geti(c, "BorderStyle", 0 if t != self.type else 1):    # (a WLFrame: 0 when the .frm has none)
                 w = QGroupBox(strip_amp(cap))
             else:                               # BorderStyle 0 - None: no border, no caption (VB6; the steps of a
                 w = QGroupBox("")               # wizard, phase 22.3)
@@ -866,7 +874,8 @@ class DesignItem(QWidget):
             w.setEditText(str(val("Text", c.name)) if geti(c, "Style") != 2 else "")
         elif t == "ListBox":
             w = QListWidget()
-            w.addItems(val("List", None) or [c.name])     # VB6 shows the items, or the name
+            w.addItems([x[0] if isinstance(x, tuple) else str(x) for x in (val("List", None) or [])] or [c.name])
+            # (VB6 shows the items, or the name; a WLList's items are (item, ItemData))
         elif t == "PictureBox":
             w = QLabel()
             w.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
@@ -2139,6 +2148,12 @@ class FormDesigner(QScrollArea):
         elif getattr(oc, "extent", "_") != "_":   # the WebBrowser: ExtentX / ExtentY after Width, no _Version
             append_prop(c, oc.extent + "ExtentX", ocxlib.extent(w))
             append_prop(c, oc.extent + "ExtentY", ocxlib.extent(h))
+        elif oc.stock is not None:              # an old control of MFC: _Version first, then _StockProps (DEV-30 d0)
+            for k, v in (("_Version", oc.version), ("_ExtentX", ocxlib.extent(w)), ("_ExtentY", ocxlib.extent(h)),
+                         ("_StockProps", oc.stock)):
+                p = Property(k, v)
+                c.items.append(p)
+                c.order.append(("p", p))
         else:
             set_prop(c, "_ExtentX", ocxlib.extent(w))
             set_prop(c, "_ExtentY", ocxlib.extent(h))
@@ -2147,6 +2162,18 @@ class FormDesigner(QScrollArea):
             set_prop(c, "_Version", oc.version)
         for k, v in oc.extra:
             v = {"$NAME": name, "$W": w, "$H": h}.get(v, v) if isinstance(v, str) else v
+            if v == "$WLLIST":                  # the empty List of a WLList / WLCombo in the .frx (frx.py)
+                from lbvc.project.frx import FrxData
+                v = FrxData("wllist", [])
+            if v in ("$ANIFRAMES", "$NOICON"):  # the records VB6 writes for a new AniPushButton / MhState (DEV-30)
+                from lbvc.project.frx import FrxData
+                v = FrxData("raw", ocxlib.ANI_NOFRAMES if v == "$ANIFRAMES" else ocxlib.NO_ICON)
+            if v == "$FONT":                    # the Font of an old control: always written (DEV-30 d0)
+                f = dict(V.font_of(self.root))
+                f["Charset"] = V.CHARSET_OF_CODEPAGE.get(self.module.project.encoding, 0) \
+                    if f.get("Charset") is None else f["Charset"]
+                V.set_font(c, f, f)
+                continue
             if k == "Align":                    # an extender property: first, as VB6 writes it (Align = 2 'Align Bottom)
                 V.put(c, k, v, comment=dict(V.ENUMS["align"]).get(v))
                 continue
@@ -2162,7 +2189,10 @@ class FormDesigner(QScrollArea):
         """double click on a Toolbox button: a control of the default size in the middle"""
         w, h = tool_spec(cls)[2], tool_spec(cls)[3]
         cw, ch = geti(self.root, "ClientWidth", 4800), geti(self.root, "ClientHeight", 3600)
-        x, y = self.surface.snap((cw - w) // 2), self.surface.snap((ch - h) // 2, True)
+        # (a WLCombo / WLList of MSWLESS.OCX: VB6 places the box of 1575 x 735 first, then the control takes its own
+        # height: DEV-29 w0)
+        hc = 735 if (cls or "").lower().startswith("mswless.") else h
+        x, y = self.surface.snap((cw - w) // 2), self.surface.snap((ch - hc) // 2, True)
         self.checkpoint()
         c = self.make_control(cls, self.new_name(tool_spec(cls)[1]), x, y, w, h)
         self._insert(self.root, c)
@@ -2596,7 +2626,11 @@ def tool_icon(cls, size=24):
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     p.setPen(QPen(QColor("#303030"), 1))
     r = QRect(3, 5, size - 6, size - 10)
-    if cls is None:                            # the pointer
+    if cls in WL_LOOK:                         # a Windowless Control: its intrinsic control with a dotted corner
+        p.drawPixmap(0, 0, tool_icon(WL_LOOK[cls], size).pixmap(size, size))
+        p.setPen(QPen(QColor("#2060C0"), 1, Qt.PenStyle.DotLine)); p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRect(QRect(size - 9, size - 9, 7, 7))
+    elif cls is None:                          # the pointer
         poly = QPolygon([QPoint(8, 4), QPoint(8, 19), QPoint(12, 15), QPoint(15, 21), QPoint(17, 20), QPoint(14, 14), QPoint(19, 14)])
         p.setBrush(QColor("#FFFFFF"))
         p.drawPolygon(poly)

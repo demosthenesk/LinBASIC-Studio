@@ -1,0 +1,1123 @@
+{
+ "library": "MSGrid",
+ "short": "MSGrid",
+ "guid": "{A8B3B723-0B5A-101B-B22E-00AA0037B2FC}",
+ "version": "1.0",
+ "lcid": 1033,
+ "helpfile": "vb.hlp",
+ "file": "GRID32.OCX",
+ "types": [
+  {
+   "name": "MousePointerConstants",
+   "kind": "enum",
+   "guid": "{00000000-0000-0000-0000-000000000000}",
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "grdDefault",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "grdArrow",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "grdCross",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "grdIBeam",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    },
+    {
+     "name": "grdIcon",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 4
+    },
+    {
+     "name": "grdSize",
+     "memid": 1073741829,
+     "kind": "const",
+     "type": "Long",
+     "value": 5
+    },
+    {
+     "name": "grdSizeNESW",
+     "memid": 1073741830,
+     "kind": "const",
+     "type": "Long",
+     "value": 6
+    },
+    {
+     "name": "grdSizeNS",
+     "memid": 1073741831,
+     "kind": "const",
+     "type": "Long",
+     "value": 7
+    },
+    {
+     "name": "grdSizeNWSE",
+     "memid": 1073741832,
+     "kind": "const",
+     "type": "Long",
+     "value": 8
+    },
+    {
+     "name": "grdSizeEW",
+     "memid": 1073741833,
+     "kind": "const",
+     "type": "Long",
+     "value": 9
+    },
+    {
+     "name": "grdUpArrow",
+     "memid": 1073741834,
+     "kind": "const",
+     "type": "Long",
+     "value": 10
+    },
+    {
+     "name": "grdHourglass",
+     "memid": 1073741835,
+     "kind": "const",
+     "type": "Long",
+     "value": 11
+    },
+    {
+     "name": "grdNoDrop",
+     "memid": 1073741836,
+     "kind": "const",
+     "type": "Long",
+     "value": 12
+    },
+    {
+     "name": "grdArrowHourglass",
+     "memid": 1073741837,
+     "kind": "const",
+     "type": "Long",
+     "value": 13
+    },
+    {
+     "name": "grdArrowQuestion",
+     "memid": 1073741838,
+     "kind": "const",
+     "type": "Long",
+     "value": 14
+    },
+    {
+     "name": "grdSizeAll",
+     "memid": 1073741839,
+     "kind": "const",
+     "type": "Long",
+     "value": 15
+    },
+    {
+     "name": "grdCustom",
+     "memid": 1073741840,
+     "kind": "const",
+     "type": "Long",
+     "value": 99
+    }
+   ]
+  },
+  {
+   "name": "BorderStyleConstants",
+   "kind": "enum",
+   "guid": "{ED77EA7B-7A32-101B-B22E-00AA0037B2FC}",
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "grdNone",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "grdFixedSingle",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "ScrollbarsConstants",
+   "kind": "enum",
+   "guid": "{27A57E80-771A-101B-B22E-00AA0037B2FC}",
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "grdNone",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "grdHorizontal",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "grdVertical",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "grdBoth",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "name": "FillStyleConstants",
+   "kind": "enum",
+   "guid": "{9FB744E0-771E-101B-B22E-00AA0037B2FC}",
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "grdSingle",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "grdRepeat",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "ColAlignmentConstants",
+   "kind": "enum",
+   "guid": "{8B722070-E607-11CD-A2D5-08002B336F60}",
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "grdAlignCenter",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "grdAlignLeft",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "grdAlignRight",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "FixedAlignmentConstants",
+   "kind": "enum",
+   "guid": "{AC8C46B0-E612-11CD-A2D5-08002B336F60}",
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "grdAlignCenter",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "grdAlignLeft",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "grdAlignRight",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "IGridCtrl",
+   "kind": "dispatch",
+   "guid": "{F4392540-0CFE-101B-B22E-00AA0037B2FC}",
+   "flags": [
+    "hidden"
+   ],
+   "helpcontext": 2008424,
+   "implements": [
+    {
+     "name": "#36",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "_Text",
+     "memid": 0,
+     "kind": "var",
+     "type": "String",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "Text",
+     "memid": 1,
+     "kind": "var",
+     "type": "String"
+    },
+    {
+     "name": "FontName",
+     "memid": 2,
+     "kind": "var",
+     "type": "String",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "FontSize",
+     "memid": 3,
+     "kind": "var",
+     "type": "Single",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "FontBold",
+     "memid": 4,
+     "kind": "var",
+     "type": "Boolean",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "FontItalic",
+     "memid": 5,
+     "kind": "var",
+     "type": "Boolean",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "FontStrikethru",
+     "memid": 6,
+     "kind": "var",
+     "type": "Boolean",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "FontUnderline",
+     "memid": 7,
+     "kind": "var",
+     "type": "Boolean",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "Rows",
+     "memid": 8,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "Cols",
+     "memid": 9,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "FixedRows",
+     "memid": 10,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "FixedCols",
+     "memid": 11,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "Row",
+     "memid": 12,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "Col",
+     "memid": 13,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "ScrollBars",
+     "memid": 14,
+     "kind": "var",
+     "type": "ScrollbarsConstants"
+    },
+    {
+     "name": "CellSelected",
+     "memid": 15,
+     "kind": "var",
+     "type": "Boolean"
+    },
+    {
+     "name": "Clip",
+     "memid": 16,
+     "kind": "var",
+     "type": "String"
+    },
+    {
+     "name": "SelStartRow",
+     "memid": 17,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "SelEndRow",
+     "memid": 18,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "SelStartCol",
+     "memid": 19,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "SelEndCol",
+     "memid": 20,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "Picture",
+     "memid": 21,
+     "kind": "var",
+     "type": "olepro32.dll:#30"
+    },
+    {
+     "name": "GridLines",
+     "memid": 22,
+     "kind": "var",
+     "type": "Boolean"
+    },
+    {
+     "name": "TopRow",
+     "memid": 23,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "LeftCol",
+     "memid": 24,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "HighLight",
+     "memid": 25,
+     "kind": "var",
+     "type": "Boolean"
+    },
+    {
+     "name": "GridLineWidth",
+     "memid": 26,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "BackColor",
+     "memid": -501,
+     "kind": "var",
+     "type": "olepro32.dll:#0",
+     "flags": [
+      "bindable",
+      "requestedit"
+     ]
+    },
+    {
+     "name": "ForeColor",
+     "memid": -513,
+     "kind": "var",
+     "type": "olepro32.dll:#0",
+     "flags": [
+      "bindable",
+      "requestedit"
+     ]
+    },
+    {
+     "name": "Enabled",
+     "memid": -514,
+     "kind": "var",
+     "type": "Boolean",
+     "flags": [
+      "bindable",
+      "requestedit"
+     ]
+    },
+    {
+     "name": "hWnd",
+     "memid": -515,
+     "kind": "var",
+     "type": "olepro32.dll:#13"
+    },
+    {
+     "name": "Font",
+     "memid": -512,
+     "kind": "var",
+     "type": "olepro32.dll:#26",
+     "flags": [
+      "bindable",
+      "requestedit"
+     ]
+    },
+    {
+     "name": "FillStyle",
+     "memid": 27,
+     "kind": "var",
+     "type": "FillStyleConstants"
+    },
+    {
+     "name": "BorderStyle",
+     "memid": 28,
+     "kind": "var",
+     "type": "BorderStyleConstants"
+    },
+    {
+     "name": "MousePointer",
+     "memid": 39,
+     "kind": "var",
+     "type": "MousePointerConstants"
+    },
+    {
+     "name": "MouseIcon",
+     "memid": 40,
+     "kind": "var",
+     "type": "olepro32.dll:#30"
+    },
+    {
+     "name": "AboutBox",
+     "memid": -552,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    },
+    {
+     "name": "RowHeight",
+     "memid": 31,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "RowHeight",
+     "memid": 31,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "Long",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "ColWidth",
+     "memid": 32,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "ColWidth",
+     "memid": 32,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "Long",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "ColAlignment",
+     "memid": 33,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Integer",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "ColAlignment",
+     "memid": 33,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "FixedAlignment",
+     "memid": 34,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Integer",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "FixedAlignment",
+     "memid": 34,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "RowPos",
+     "memid": 35,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "RowPos",
+     "memid": 35,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "Long",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "ColPos",
+     "memid": 36,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "ColPos",
+     "memid": 36,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "Long",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "RowIsVisible",
+     "memid": 37,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Boolean",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "RowIsVisible",
+     "memid": 37,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "Boolean",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "ColIsVisible",
+     "memid": 38,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Boolean",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "ColIsVisible",
+     "memid": 38,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "Boolean",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "AddItem",
+     "memid": 29,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Integer",
+     "params": [
+      {
+       "name": "Item",
+       "type": "String",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Index",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "optional"
+       ]
+      }
+     ],
+     "optcount": 1
+    },
+    {
+     "name": "RemoveItem",
+     "memid": 30,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Integer",
+     "params": [
+      {
+       "name": "RemRow",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "Refresh",
+     "memid": -550,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    }
+   ]
+  },
+  {
+   "name": "GridEvents",
+   "kind": "dispatch",
+   "guid": "{F4392541-0CFE-101B-B22E-00AA0037B2FC}",
+   "flags": [],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole32.tlb:#4",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "RowColChange",
+     "memid": 1,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    },
+    {
+     "name": "SelChange",
+     "memid": 2,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    },
+    {
+     "name": "Click",
+     "memid": -600,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    },
+    {
+     "name": "DblClick",
+     "memid": -601,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    },
+    {
+     "name": "KeyDown",
+     "memid": -602,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "KeyCode",
+       "type": "Integer",
+       "byref": true,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": true,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "KeyPress",
+     "memid": -603,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "KeyAscii",
+       "type": "Integer",
+       "byref": true,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "KeyUp",
+     "memid": -604,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "KeyCode",
+       "type": "Integer",
+       "byref": true,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": true,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "MouseDown",
+     "memid": -605,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Button",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "X",
+       "type": "olepro32.dll:#1",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Y",
+       "type": "olepro32.dll:#2",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "MouseMove",
+     "memid": -606,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Button",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "X",
+       "type": "olepro32.dll:#1",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Y",
+       "type": "olepro32.dll:#2",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "MouseUp",
+     "memid": -607,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Button",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "X",
+       "type": "olepro32.dll:#1",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Y",
+       "type": "olepro32.dll:#2",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Grid",
+   "kind": "coclass",
+   "guid": "{A8C3B720-0B5A-101B-B22E-00AA0037B2FC}",
+   "flags": [
+    "cancreate",
+    "licensed",
+    "control"
+   ],
+   "helpcontext": 2008424,
+   "implements": [
+    {
+     "name": "IGridCtrl",
+     "default": true,
+     "source": false
+    },
+    {
+     "name": "GridEvents",
+     "default": true,
+     "source": true
+    }
+   ]
+  }
+ ]
+}

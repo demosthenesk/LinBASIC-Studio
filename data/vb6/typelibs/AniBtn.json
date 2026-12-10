@@ -1,0 +1,1071 @@
+{
+ "library": "AniBtn",
+ "short": "AniBtn",
+ "guid": "{F72CC888-5ADC-101B-A56C-00AA003668DC}",
+ "version": "1.0",
+ "lcid": 1033,
+ "helpfile": "CTRLREF.HLP",
+ "file": "ANIBTN32.OCX",
+ "types": [
+  {
+   "name": "enumCycle",
+   "kind": "enum",
+   "guid": "{00000000-0000-0000-0000-000000000000}",
+   "flags": [
+    "hidden"
+   ],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "_half_half",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "_By_Frame",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "_two_state_half_half",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "name": "CycleConstants",
+   "kind": "enum",
+   "guid": "{00000000-0000-0000-0000-000000000000}",
+   "flags": [],
+   "helpcontext": 2014468,
+   "members": [
+    {
+     "name": "aniHalfHalf",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "aniByFrame",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "aniTwoStateHalfHalf",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "name": "enumTextPos",
+   "kind": "enum",
+   "guid": "{00000000-0000-0000-0000-000000000000}",
+   "flags": [
+    "hidden"
+   ],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "_on_picture",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "_right",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "_left",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "_above",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    },
+    {
+     "name": "_below",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "name": "TextPosConstants",
+   "kind": "enum",
+   "guid": "{00000000-0000-0000-0000-000000000000}",
+   "flags": [],
+   "helpcontext": 2014468,
+   "members": [
+    {
+     "name": "aniTextOnPicture",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "aniTextRight",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "aniTextLeft",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "aniTextAbove",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    },
+    {
+     "name": "aniTextBelow",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "name": "enumPictDrawMode",
+   "kind": "enum",
+   "guid": "{00000000-0000-0000-0000-000000000000}",
+   "flags": [
+    "hidden"
+   ],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "_as_defined",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "_autosize",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "_stretch",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "name": "PictDrawModeConstants",
+   "kind": "enum",
+   "guid": "{00000000-0000-0000-0000-000000000000}",
+   "flags": [],
+   "helpcontext": 2014468,
+   "members": [
+    {
+     "name": "aniAsDefined",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "aniAutoSize",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "aniStretch",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "name": "enumClickFilter",
+   "kind": "enum",
+   "guid": "{00000000-0000-0000-0000-000000000000}",
+   "flags": [
+    "hidden"
+   ],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "_clk_anywhere",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "_clk_text_or_picture",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "_clk_picture",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "_clk_text",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "name": "ClickFilterConstants",
+   "kind": "enum",
+   "guid": "{00000000-0000-0000-0000-000000000000}",
+   "flags": [],
+   "helpcontext": 2014468,
+   "members": [
+    {
+     "name": "aniAnywhere",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "aniTextOrPicture",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "aniPictureOnly",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "aniTextOnly",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "name": "MousePointerConstants",
+   "kind": "enum",
+   "guid": "{00000000-0000-0000-0000-000000000000}",
+   "flags": [],
+   "helpcontext": 2014503,
+   "members": [
+    {
+     "name": "aniDefault",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "aniArrow",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "aniCross",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "aniIBeam",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    },
+    {
+     "name": "aniIcon",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 4
+    },
+    {
+     "name": "aniSize",
+     "memid": 1073741829,
+     "kind": "const",
+     "type": "Long",
+     "value": 5
+    },
+    {
+     "name": "aniSizeNESW",
+     "memid": 1073741830,
+     "kind": "const",
+     "type": "Long",
+     "value": 6
+    },
+    {
+     "name": "aniSizeNS",
+     "memid": 1073741831,
+     "kind": "const",
+     "type": "Long",
+     "value": 7
+    },
+    {
+     "name": "aniSizeNWSE",
+     "memid": 1073741832,
+     "kind": "const",
+     "type": "Long",
+     "value": 8
+    },
+    {
+     "name": "aniSizeEW",
+     "memid": 1073741833,
+     "kind": "const",
+     "type": "Long",
+     "value": 9
+    },
+    {
+     "name": "aniUpArrow",
+     "memid": 1073741834,
+     "kind": "const",
+     "type": "Long",
+     "value": 10
+    },
+    {
+     "name": "aniHourglass",
+     "memid": 1073741835,
+     "kind": "const",
+     "type": "Long",
+     "value": 11
+    },
+    {
+     "name": "aniNoDrop",
+     "memid": 1073741836,
+     "kind": "const",
+     "type": "Long",
+     "value": 12
+    },
+    {
+     "name": "aniArrowHourglass",
+     "memid": 1073741837,
+     "kind": "const",
+     "type": "Long",
+     "value": 13
+    },
+    {
+     "name": "aniArrowQuestion",
+     "memid": 1073741838,
+     "kind": "const",
+     "type": "Long",
+     "value": 14
+    },
+    {
+     "name": "aniSizeAll",
+     "memid": 1073741839,
+     "kind": "const",
+     "type": "Long",
+     "value": 15
+    },
+    {
+     "name": "aniCustom",
+     "memid": 1073741840,
+     "kind": "const",
+     "type": "Long",
+     "value": 99
+    }
+   ]
+  },
+  {
+   "name": "enumMousePointerConstants",
+   "kind": "enum",
+   "guid": "{00000000-0000-0000-0000-000000000000}",
+   "flags": [
+    "hidden"
+   ],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "_Default",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "_Arrow",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "_Cross",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "_IBeam",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    },
+    {
+     "name": "_Icon",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 4
+    },
+    {
+     "name": "_Size",
+     "memid": 1073741829,
+     "kind": "const",
+     "type": "Long",
+     "value": 5
+    },
+    {
+     "name": "_SizeNESW",
+     "memid": 1073741830,
+     "kind": "const",
+     "type": "Long",
+     "value": 6
+    },
+    {
+     "name": "_SizeNS",
+     "memid": 1073741831,
+     "kind": "const",
+     "type": "Long",
+     "value": 7
+    },
+    {
+     "name": "_SizeNWSE",
+     "memid": 1073741832,
+     "kind": "const",
+     "type": "Long",
+     "value": 8
+    },
+    {
+     "name": "_SizeEW",
+     "memid": 1073741833,
+     "kind": "const",
+     "type": "Long",
+     "value": 9
+    },
+    {
+     "name": "_UpArrow",
+     "memid": 1073741834,
+     "kind": "const",
+     "type": "Long",
+     "value": 10
+    },
+    {
+     "name": "_Hourglass",
+     "memid": 1073741835,
+     "kind": "const",
+     "type": "Long",
+     "value": 11
+    },
+    {
+     "name": "_NoDrop",
+     "memid": 1073741836,
+     "kind": "const",
+     "type": "Long",
+     "value": 12
+    },
+    {
+     "name": "_ArrowHourglass",
+     "memid": 1073741837,
+     "kind": "const",
+     "type": "Long",
+     "value": 13
+    },
+    {
+     "name": "_ArrowQuestion",
+     "memid": 1073741838,
+     "kind": "const",
+     "type": "Long",
+     "value": 14
+    },
+    {
+     "name": "_SizeAll",
+     "memid": 1073741839,
+     "kind": "const",
+     "type": "Long",
+     "value": 15
+    },
+    {
+     "name": "_Custom",
+     "memid": 1073741840,
+     "kind": "const",
+     "type": "Long",
+     "value": 99
+    }
+   ]
+  },
+  {
+   "name": "BorderStyleConstants",
+   "kind": "enum",
+   "guid": "{00000000-0000-0000-0000-000000000000}",
+   "flags": [],
+   "helpcontext": 2014502,
+   "members": [
+    {
+     "name": "aniNone",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "aniFixedSingle",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "_DCanibuton",
+   "kind": "dispatch",
+   "guid": "{F72CC886-5ADC-101B-A56C-00AA003668DC}",
+   "flags": [
+    "hidden",
+    "nonextensible"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "#34",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Value",
+     "memid": 1,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "_Value",
+     "memid": 0,
+     "kind": "var",
+     "type": "Integer",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "CCBfileSave",
+     "memid": 2,
+     "kind": "var",
+     "type": "String"
+    },
+    {
+     "name": "HideFocusBox",
+     "memid": 3,
+     "kind": "var",
+     "type": "Boolean"
+    },
+    {
+     "name": "ButtonVersion",
+     "memid": 4,
+     "kind": "var",
+     "type": "Integer",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "SpecialOp",
+     "memid": 5,
+     "kind": "var",
+     "type": "Long"
+    },
+    {
+     "name": "FontName",
+     "memid": 6,
+     "kind": "var",
+     "type": "String",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "FontBold",
+     "memid": 7,
+     "kind": "var",
+     "type": "Boolean",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "FontItalic",
+     "memid": 8,
+     "kind": "var",
+     "type": "Boolean",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "FontStrikethru",
+     "memid": 9,
+     "kind": "var",
+     "type": "Boolean",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "FontUnderline",
+     "memid": 10,
+     "kind": "var",
+     "type": "Boolean",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "FontSize",
+     "memid": 11,
+     "kind": "var",
+     "type": "Single",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "Frame",
+     "memid": 12,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "Picture",
+     "memid": 13,
+     "kind": "var",
+     "type": "olepro32.dll:#30"
+    },
+    {
+     "name": "Cycle",
+     "memid": 14,
+     "kind": "var",
+     "type": "enumCycle"
+    },
+    {
+     "name": "MouseIcon",
+     "memid": 15,
+     "kind": "var",
+     "type": "olepro32.dll:#30"
+    },
+    {
+     "name": "TextXpos",
+     "memid": 16,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "TextYpos",
+     "memid": 17,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "TextPosition",
+     "memid": 18,
+     "kind": "var",
+     "type": "enumTextPos"
+    },
+    {
+     "name": "PictureXpos",
+     "memid": 19,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "PictureYpos",
+     "memid": 20,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "PictDrawMode",
+     "memid": 21,
+     "kind": "var",
+     "type": "enumPictDrawMode"
+    },
+    {
+     "name": "Speed",
+     "memid": 22,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "CCBfileLoad",
+     "memid": 23,
+     "kind": "var",
+     "type": "String"
+    },
+    {
+     "name": "ClearFirst",
+     "memid": 24,
+     "kind": "var",
+     "type": "Boolean"
+    },
+    {
+     "name": "MousePointer",
+     "memid": 25,
+     "kind": "var",
+     "type": "enumMousePointerConstants"
+    },
+    {
+     "name": "ClickFilter",
+     "memid": 26,
+     "kind": "var",
+     "type": "enumClickFilter"
+    },
+    {
+     "name": "BackColor",
+     "memid": -501,
+     "kind": "var",
+     "type": "olepro32.dll:#0",
+     "flags": [
+      "bindable",
+      "requestedit"
+     ]
+    },
+    {
+     "name": "ForeColor",
+     "memid": -513,
+     "kind": "var",
+     "type": "olepro32.dll:#0",
+     "flags": [
+      "bindable",
+      "requestedit"
+     ]
+    },
+    {
+     "name": "Enabled",
+     "memid": -514,
+     "kind": "var",
+     "type": "Boolean",
+     "flags": [
+      "bindable",
+      "requestedit"
+     ]
+    },
+    {
+     "name": "Caption",
+     "memid": -518,
+     "kind": "var",
+     "type": "String",
+     "flags": [
+      "bindable",
+      "requestedit"
+     ]
+    },
+    {
+     "name": "Font",
+     "memid": -512,
+     "kind": "var",
+     "type": "olepro32.dll:#26",
+     "flags": [
+      "bindable"
+     ]
+    },
+    {
+     "name": "hWnd",
+     "memid": -515,
+     "kind": "var",
+     "type": "olepro32.dll:#13"
+    },
+    {
+     "name": "BorderStyle",
+     "memid": -504,
+     "kind": "var",
+     "type": "BorderStyleConstants",
+     "flags": [
+      "bindable",
+      "requestedit"
+     ]
+    },
+    {
+     "name": "AboutBox",
+     "memid": -552,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    },
+    {
+     "name": "Refresh",
+     "memid": -550,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    }
+   ]
+  },
+  {
+   "name": "_DCanibutonEvents",
+   "kind": "dispatch",
+   "guid": "{F72CC887-5ADC-101B-A56C-00AA003668DC}",
+   "flags": [],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole32.tlb:#4",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Click",
+     "memid": 1,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    },
+    {
+     "name": "KeyDown",
+     "memid": -602,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "KeyCode",
+       "type": "Integer",
+       "byref": true,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "KeyPress",
+     "memid": -603,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "KeyAscii",
+       "type": "Integer",
+       "byref": true,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "KeyUp",
+     "memid": -604,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "KeyCode",
+       "type": "Integer",
+       "byref": true,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "MouseDown",
+     "memid": -605,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Button",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "X",
+       "type": "olepro32.dll:#1",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Y",
+       "type": "olepro32.dll:#2",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "MouseMove",
+     "memid": -606,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Button",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "X",
+       "type": "olepro32.dll:#1",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Y",
+       "type": "olepro32.dll:#2",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "MouseUp",
+     "memid": -607,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Button",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "X",
+       "type": "olepro32.dll:#1",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Y",
+       "type": "olepro32.dll:#2",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "AniPushButton",
+   "kind": "coclass",
+   "guid": "{F72CC885-5ADC-101B-A56C-00AA003668DC}",
+   "flags": [
+    "cancreate",
+    "licensed",
+    "control"
+   ],
+   "helpcontext": 2012039,
+   "implements": [
+    {
+     "name": "_DCanibuton",
+     "default": true,
+     "source": false
+    },
+    {
+     "name": "_DCanibutonEvents",
+     "default": true,
+     "source": true
+    }
+   ]
+  }
+ ]
+}

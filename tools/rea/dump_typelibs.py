@@ -66,6 +66,18 @@ LIBS = [  # (file in VB6-REA, TYPELIB resource index, output name)
     ("msagent/AgentCtl.dll", 1, "AgentObjects"),
     # Phase 18: DirectX 7 for Visual Basic (the DirectX 7.0 runtime dx70eng.exe, dx7vb.dll), written again in runtime/forms/dx*.inc
     ("dx7/dx7vb.dll", 1, "DxVBLib"),
+    # Phase 29: Microsoft Windowless Controls 6.0 (the VB6 Enterprise CD, Common\Tools\VB\Winless), written again in
+    # runtime/forms/wless.inc
+    ("System32/MSWLESS.OCX", 1, "MSWLess"),
+    # Phase 30: the controls of VB4 / VB5 on the VB6 CD (Common\Tools\VB\Controls), written again in runtime/forms
+    ("System32/THREED32.OCX", 1, "Threed"),
+    ("System32/GAUGE32.OCX", 1, "GaugeLib"),
+    ("System32/GRAPH32.OCX", 1, "GraphLib"),
+    ("System32/GRID32.OCX", 1, "MSGrid"),
+    ("System32/MSOUTL32.OCX", 1, "MSOutl"),
+    ("System32/SPIN32.OCX", 1, "Spin"),
+    ("System32/ANIBTN32.OCX", 1, "AniBtn"),
+    ("System32/KEYSTA32.OCX", 1, "KeyStatLib"),
 ]
 
 

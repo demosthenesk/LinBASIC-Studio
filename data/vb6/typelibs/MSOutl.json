@@ -1,0 +1,1105 @@
+{
+ "library": "MSOutl",
+ "short": "MSOutl",
+ "guid": "{BE4F3AC8-AEC9-101A-947B-00DD010F7B46}",
+ "version": "1.0",
+ "lcid": 1033,
+ "helpfile": "ctrlref.hlp",
+ "file": "MSOUTL32.OCX",
+ "types": [
+  {
+   "name": "MousePointerConstants",
+   "kind": "enum",
+   "guid": "{00000000-0000-0000-0000-000000000000}",
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "outDefault",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "outArrow",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "outCross",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "outIBeam",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    },
+    {
+     "name": "outIcon",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 4
+    },
+    {
+     "name": "outSize",
+     "memid": 1073741829,
+     "kind": "const",
+     "type": "Long",
+     "value": 5
+    },
+    {
+     "name": "outSizeNESW",
+     "memid": 1073741830,
+     "kind": "const",
+     "type": "Long",
+     "value": 6
+    },
+    {
+     "name": "outSizeNS",
+     "memid": 1073741831,
+     "kind": "const",
+     "type": "Long",
+     "value": 7
+    },
+    {
+     "name": "outSizeNWSE",
+     "memid": 1073741832,
+     "kind": "const",
+     "type": "Long",
+     "value": 8
+    },
+    {
+     "name": "outSizeEW",
+     "memid": 1073741833,
+     "kind": "const",
+     "type": "Long",
+     "value": 9
+    },
+    {
+     "name": "outUpArrow",
+     "memid": 1073741834,
+     "kind": "const",
+     "type": "Long",
+     "value": 10
+    },
+    {
+     "name": "outHourglass",
+     "memid": 1073741835,
+     "kind": "const",
+     "type": "Long",
+     "value": 11
+    },
+    {
+     "name": "outNoDrop",
+     "memid": 1073741836,
+     "kind": "const",
+     "type": "Long",
+     "value": 12
+    },
+    {
+     "name": "outArrowHourglass",
+     "memid": 1073741837,
+     "kind": "const",
+     "type": "Long",
+     "value": 13
+    },
+    {
+     "name": "outArrowQuestion",
+     "memid": 1073741838,
+     "kind": "const",
+     "type": "Long",
+     "value": 14
+    },
+    {
+     "name": "outSizeAll",
+     "memid": 1073741839,
+     "kind": "const",
+     "type": "Long",
+     "value": 15
+    },
+    {
+     "name": "outCustom",
+     "memid": 1073741840,
+     "kind": "const",
+     "type": "Long",
+     "value": 99
+    }
+   ]
+  },
+  {
+   "name": "StyleConstants",
+   "kind": "enum",
+   "guid": "{00000000-0000-0000-0000-000000000000}",
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "outTextOnly",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "outPictureText",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "outPlusMinusText",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "outPlusPictureText",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    },
+    {
+     "name": "outTreelinesText",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 4
+    },
+    {
+     "name": "outTreelinesPictureText",
+     "memid": 1073741829,
+     "kind": "const",
+     "type": "Long",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "name": "BorderStyleConstants",
+   "kind": "enum",
+   "guid": "{00000000-0000-0000-0000-000000000000}",
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "outNone",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "outFixedSingle",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "ErrorConstants",
+   "kind": "enum",
+   "guid": "{00000000-0000-0000-0000-000000000000}",
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "outBadPicFormat",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 32000
+    },
+    {
+     "name": "outBadIndentation",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 32001
+    },
+    {
+     "name": "outOutOfMemory",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 32002
+    },
+    {
+     "name": "outParentNotExpanded",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 32003
+    }
+   ]
+  },
+  {
+   "name": "PictureTypeConstants",
+   "kind": "enum",
+   "guid": "{00000000-0000-0000-0000-000000000000}",
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "outClosed",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "outOpen",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "outLeaf",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "name": "IOutlineCtrl",
+   "kind": "dispatch",
+   "guid": "{BE4F3AC6-AEC9-101A-947B-00DD010F7B46}",
+   "flags": [
+    "hidden"
+   ],
+   "helpcontext": 2012332,
+   "implements": [
+    {
+     "name": "#26",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "_Text",
+     "memid": 0,
+     "kind": "var",
+     "type": "String",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "PathSeparator",
+     "memid": 1,
+     "kind": "var",
+     "type": "String"
+    },
+    {
+     "name": "Style",
+     "memid": 2,
+     "kind": "var",
+     "type": "StyleConstants"
+    },
+    {
+     "name": "MousePointer",
+     "memid": 3,
+     "kind": "var",
+     "type": "MousePointerConstants"
+    },
+    {
+     "name": "PicturePlus",
+     "memid": 4,
+     "kind": "var",
+     "type": "olepro32.dll:#30"
+    },
+    {
+     "name": "PictureMinus",
+     "memid": 5,
+     "kind": "var",
+     "type": "olepro32.dll:#30"
+    },
+    {
+     "name": "PictureLeaf",
+     "memid": 6,
+     "kind": "var",
+     "type": "olepro32.dll:#30"
+    },
+    {
+     "name": "PictureOpen",
+     "memid": 7,
+     "kind": "var",
+     "type": "olepro32.dll:#30"
+    },
+    {
+     "name": "PictureClosed",
+     "memid": 8,
+     "kind": "var",
+     "type": "olepro32.dll:#30"
+    },
+    {
+     "name": "ListIndex",
+     "memid": 9,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "TopIndex",
+     "memid": 10,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "FontName",
+     "memid": 11,
+     "kind": "var",
+     "type": "String",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "FontSize",
+     "memid": 12,
+     "kind": "var",
+     "type": "Single",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "FontBold",
+     "memid": 13,
+     "kind": "var",
+     "type": "Boolean",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "FontItalic",
+     "memid": 14,
+     "kind": "var",
+     "type": "Boolean",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "FontStrikethru",
+     "memid": 15,
+     "kind": "var",
+     "type": "Boolean",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "FontUnderline",
+     "memid": 16,
+     "kind": "var",
+     "type": "Boolean",
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "Text",
+     "memid": 17,
+     "kind": "var",
+     "type": "String"
+    },
+    {
+     "name": "ListCount",
+     "memid": 18,
+     "kind": "var",
+     "type": "Integer"
+    },
+    {
+     "name": "MouseIcon",
+     "memid": 19,
+     "kind": "var",
+     "type": "olepro32.dll:#30"
+    },
+    {
+     "name": "BorderStyle",
+     "memid": 20,
+     "kind": "var",
+     "type": "BorderStyleConstants",
+     "flags": [
+      "bindable",
+      "requestedit"
+     ]
+    },
+    {
+     "name": "BackColor",
+     "memid": -501,
+     "kind": "var",
+     "type": "olepro32.dll:#0"
+    },
+    {
+     "name": "Font",
+     "memid": -512,
+     "kind": "var",
+     "type": "olepro32.dll:#26"
+    },
+    {
+     "name": "ForeColor",
+     "memid": -513,
+     "kind": "var",
+     "type": "olepro32.dll:#0"
+    },
+    {
+     "name": "hWnd",
+     "memid": -515,
+     "kind": "var",
+     "type": "olepro32.dll:#13"
+    },
+    {
+     "name": "Enabled",
+     "memid": -514,
+     "kind": "var",
+     "type": "Boolean",
+     "flags": [
+      "bindable",
+      "requestedit"
+     ]
+    },
+    {
+     "name": "Clear",
+     "memid": 21,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    },
+    {
+     "name": "RemoveItem",
+     "memid": 22,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "AddItem",
+     "memid": 23,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Item",
+       "type": "String",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Index",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "optional"
+       ]
+      }
+     ],
+     "optcount": 1
+    },
+    {
+     "name": "List",
+     "memid": 24,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "List",
+     "memid": 24,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "String",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "Indent",
+     "memid": 25,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Integer",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "Indent",
+     "memid": 25,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "FullPath",
+     "memid": 26,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "FullPath",
+     "memid": 26,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "String",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "Expand",
+     "memid": 27,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Boolean",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "Expand",
+     "memid": 27,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "Boolean",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "ItemData",
+     "memid": 28,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "ItemData",
+     "memid": 28,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "Long",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "PictureType",
+     "memid": 29,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Integer",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "PictureType",
+     "memid": 29,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "HasSubItems",
+     "memid": 30,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Boolean",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "HasSubItems",
+     "memid": 30,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "Boolean",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "IsItemVisible",
+     "memid": 31,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Boolean",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "IsItemVisible",
+     "memid": 31,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "arg2",
+       "type": "Boolean",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "Refresh",
+     "memid": -550,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    },
+    {
+     "name": "AboutBox",
+     "memid": -552,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    }
+   ]
+  },
+  {
+   "name": "OutlineEvents",
+   "kind": "dispatch",
+   "guid": "{5FEC78AD-BE49-101A-947B-00DD010F7B46}",
+   "flags": [],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole32.tlb:#4",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Click",
+     "memid": 1,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    },
+    {
+     "name": "Collapse",
+     "memid": 2,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "ListIndex",
+       "type": "Integer",
+       "byref": true,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "DblClick",
+     "memid": 3,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    },
+    {
+     "name": "PictureClick",
+     "memid": 4,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "ListIndex",
+       "type": "Integer",
+       "byref": true,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "PictureDblClick",
+     "memid": 5,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "ListIndex",
+       "type": "Integer",
+       "byref": true,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "Expand",
+     "memid": 6,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "ListIndex",
+       "type": "Integer",
+       "byref": true,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "KeyDown",
+     "memid": -602,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "KeyCode",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "KeyPress",
+     "memid": -603,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "KeyAscii",
+       "type": "Integer",
+       "byref": true,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "KeyUp",
+     "memid": -604,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "KeyCode",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "MouseDown",
+     "memid": -605,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Button",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "X",
+       "type": "olepro32.dll:#1",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Y",
+       "type": "olepro32.dll:#2",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "MouseMove",
+     "memid": -606,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Button",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "X",
+       "type": "olepro32.dll:#1",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Y",
+       "type": "olepro32.dll:#2",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "MouseUp",
+     "memid": -607,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Button",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Shift",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "X",
+       "type": "olepro32.dll:#1",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Y",
+       "type": "olepro32.dll:#2",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Outline",
+   "kind": "coclass",
+   "guid": "{BE4F3AC5-AEC9-101A-947B-00DD010F7B46}",
+   "flags": [
+    "cancreate",
+    "licensed",
+    "control"
+   ],
+   "helpcontext": 2012332,
+   "implements": [
+    {
+     "name": "IOutlineCtrl",
+     "default": true,
+     "source": false
+    },
+    {
+     "name": "OutlineEvents",
+     "default": true,
+     "source": true
+    }
+   ]
+  }
+ ]
+}

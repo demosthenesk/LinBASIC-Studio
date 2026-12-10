@@ -104,7 +104,8 @@ OCX_LIBS = {'mscomctllib', 'comctllib', 'mscomctl2', 'comct2lib', 'msflexgridlib
             'msdatalistlib', 'msdatareportlib', 'stdformat', 'sysinfolib', 'mswinsocklib', 'inetctlsobjects',
             'msmask', 'msdbgrid', 'msdbctls', 'comctl3', 'msrdc', 'msdatarepeaterlib', 'msmapi',
             'mshierarchicalflexgridlib', 'shdocvw', 'shdocvwctl', 'agentobjects', 'agentobjectsctl',
-            'inkedlib', 'inkedlibctl'}   # (InkEdit of Tablet PC: the RichTextBox of the forms runtime)
+            'inkedlib', 'inkedlibctl', 'mswless', 'threed', 'gaugelib', 'graphlib', 'msgrid', 'msoutl', 'spin',
+            'anibtn', 'keystatlib'}   # (InkEdit of Tablet PC: the RichTextBox of the forms runtime)
 OCX_TYPES = {'node', 'nodes', 'listitem', 'listitems', 'listsubitem', 'listsubitems', 'columnheader',
              'columnheaders', 'panel', 'panels', 'button', 'buttons', 'buttonmenu', 'buttonmenus', 'tab', 'tabs',
              'listimage', 'listimages', 'comboitem', 'comboitems', 'imagelist', 'treeview', 'listview', 'toolbar',
@@ -114,12 +115,17 @@ OCX_TYPES = {'node', 'nodes', 'listitem', 'listitems', 'listsubitem', 'listsubit
              'selbookmarks', 'mmcontrol', 'mscomm', 'sysinfo', 'winsock', 'inet', 'maskedbox', 'dbgrid', 'dblist',
              'dbcombo', 'coolbar', 'band', 'bands', 'msrdc', 'datarepeater', 'repeaterbindings', 'repeaterbinding',
              'mapisession', 'mapimessages', 'mshflexgrid', 'webbrowser', 'inkedit',
+             # the old controls of the VB6 CD (phase 30; Grid, Outline, Graph only with their library)
+             'sscheck', 'ssoption', 'ssframe', 'sscommand', 'sspanel', 'ssribbon', 'gauge', 'spinbutton',
+             'anipushbutton', 'mhstate',
              # Microsoft Agent (runtime/forms/ocx_agent.inc, Phase 17)
              'iagentctl', 'iagentctlex', 'iagentctlcharacters', 'iagentctlcharacter', 'iagentctlcharacterex',
              'iagentctlballoon', 'iagentctlballoonex', 'iagentctlcommands', 'iagentctlcommandsex', 'iagentctlcommand',
              'iagentctlcommandex', 'iagentctlrequest', 'iagentctlanimationnames', 'iagentctlaudioobject',
              'iagentctlaudioobjectex', 'iagentctlspeechinput', 'iagentctlpropertysheet', 'iagentctluserinput',
-             'iagentctlcommandswindow'}
+             'iagentctlcommandswindow',
+             # the Windowless Controls (MSWLESS.OCX, Phase 29): the intrinsic controls of the forms runtime
+             'wltext', 'wlframe', 'wlcommand', 'wlcheck', 'wloption', 'wlcombo', 'wllist', 'wlhscroll', 'wlvscroll'}
 
 # the objects of the IDE an add-in uses (phase 12.5): VBIDE, Office (the command bars), AddInDesignerObjects; late
 # bound, their events by name (runtime/addin.c)
@@ -1300,7 +1306,12 @@ class Compiler:
         'mci.mmcontrol', 'mscommlib.mscomm', 'sysinfolib.sysinfo', 'mswinsocklib.winsock', 'inetctlsobjects.inet',
         'msmask.maskedbox', 'msdbgrid.dbgrid', 'msdbctls.dblist', 'msdbctls.dbcombo', 'comctl3.coolbar',
         'msrdc.msrdc', 'msdatarepeaterlib.datarepeater', 'msmapi.mapisession', 'msmapi.mapimessages',
-        'shdocvwctl.webbrowser', 'shdocvw.webbrowser', 'agentobjectsctl.agent', 'agentobjects.agent'}
+        'shdocvwctl.webbrowser', 'shdocvw.webbrowser', 'agentobjectsctl.agent', 'agentobjects.agent'} | {
+        f'mswless.{t}' for t in ('wltext', 'wlframe', 'wlcommand', 'wlcheck', 'wloption', 'wlcombo', 'wllist',
+                                 'wlhscroll', 'wlvscroll')} | {     # phase 30: the old controls of the VB6 CD
+        'threed.sscheck', 'threed.ssoption', 'threed.ssframe', 'threed.sscommand', 'threed.sspanel', 'threed.ssribbon',
+        'gaugelib.gauge', 'graphlib.graph', 'msgrid.grid', 'msoutl.outline', 'spin.spinbutton', 'anibtn.anipushbutton',
+        'keystatlib.mhstate'}
     DB_OCX = {'msadodclib.adodc', 'msdatagridlib.datagrid', 'msdatalistlib.datalist', 'msdatalistlib.datacombo',
               'msdbgrid.dbgrid', 'msdbctls.dblist', 'msdbctls.dbcombo', 'msrdc.msrdc', 'msdatarepeaterlib.datarepeater'}
 
@@ -2676,6 +2687,8 @@ class Compiler:
         out = []
         ax = self.ax_clsid(ctl) if ctl is not ci.form_root and self.is_ax(ctl) else None
         ole = ctl is not ci.form_root and ctl.cls.lower() == 'vb.ole'   # its object: the bytes of the .frx
+        wl = ctl is not ci.form_root and ctl.cls.lower().startswith('mswless.')   # Phase 29: MSWLESS.OCX
+        from .project.fsutil import ci_path
         if ax:
             out.extend(['"_LbClsid"', f'"s{ax}"'])
 
@@ -2805,6 +2818,12 @@ class Compiler:
                         val = value(it)
                     if val is not None:
                         out.extend([f'"{c_utf8(prefix + it.name)}"', f'"{c_utf8(val)}"'])
+                    if val is not None and wl and it.name.lower() == 'list' and isinstance(it.value, FrxRef):
+                        # the List of a WLList / WLCombo keeps the ItemData of its items (frx.py WL_LIST_GUID)
+                        st = self.frx_cache.get((ci_path(os.path.join(ci.form_dir or '.', it.value.file)), ci.form_enc))
+                        if st is not None and st.is_wl_list(it.value.offset):
+                            items = st.wl_list(it.value.offset)
+                            out.extend(['"ItemData"', f'"{c_utf8("l" + chr(31).join(str(v) for _, v in items))}"'])
 
         def buddy_property(it):
             """BuddyProperty of an UpDown: the DISPID VB6 writes -> the name of the property of the buddy ("" the
@@ -3844,7 +3863,8 @@ class ProcGen:
                  'msdatalistlib', 'msdatareportlib', 'mscomdlg', 'scripting', 'mscomctllib', 'mscomctl2',
                  'msflexgridlib', 'mshierarchicalflexgridlib', 'tabdlg', 'richtextlib', 'mschart20lib', 'mci',
                  'mscommlib', 'picclip', 'comctl3', 'sysinfolib', 'msdbctls', 'msdbgrid', 'stdformat', 'mswinsocklib', 'inetctlsobjects',
-                 'msmask', 'msdatarepeaterlib', 'msmapi', 'msxml', 'msxml2'}
+                 'msmask', 'msdatarepeaterlib', 'msmapi', 'msxml', 'msxml2', 'mswless', 'threed', 'gaugelib', 'graphlib',
+                 'msgrid', 'msoutl', 'spin', 'anibtn', 'keystatlib'}
 
     def unqual(self, e):
         """VBA.Mid$(...), VB.Screen, DateTime.Now, VBA.FileSystem.Kill ...: the library and module names

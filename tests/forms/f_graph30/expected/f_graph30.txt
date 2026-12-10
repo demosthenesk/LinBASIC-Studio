@@ -1,0 +1,42 @@
+sets 1 points 5 set 1 point 1 autoinc 1 type 3 random 1
+data 0 0 0 0 0 |  quick [0|0|0|0|0/\]
+2 x 3 ok set 1 point 1 data 0 0 0 | 0 0 0 | 
+graphdata 10 ok -> set 1 point 2
+graphdata 20 ok -> set 1 point 3
+graphdata 30 ok -> set 2 point 1
+graphdata 40 ok -> set 2 point 2
+graphdata 50 ok -> set 2 point 3
+graphdata 60 ok -> set 1 point 1
+graphdata 70 ok -> set 1 point 2
+data 70 20 30 | 40 50 60 | 
+quick [70|20|30/\40|50|60/\]
+Data(0) 0 Data(4) 0 ok
+Data(1)=55 ok 55 20 30 | 40 50 60 |  set 1 point 2
+ascii [55~20~30^40~50~60]
+asciidata set ok 1 2 3 | 0 0 0 |  set 1 point 2
+autoinc 0 set 1 point 2 1 99 3 | 0 0 0 | 
+labeltext ok set 1 point 2
+labeltext x3 set 1 point 1 label(1) a ascii [a~b~c]
+legendtext ok set 1 point 2
+legendtext 2 set 1 point 3 [L1~L2]
+colordata ok set 1 point 1 color(0) 0 [0~0~12]
+quick set ok sets 2 points 3 1 99 3 | 0 0 0 | 
+points 2 ok 1 99 | 0 0 | 
+points 4 ok 1 99 3 0 | 0 0 0 0 | 
+sets 1 ok 1 99 3 0 |  set 1 point 1
+reset data ok 0 0 0 0 |  reset reads 0 labels [a~b~c]
+reset labels ok []
+reset all ok [] []
+thispoint 5 err 380 Invalid property value set 1 point 1
+thisset 2 err 380 Invalid property value set 1 point 1
+axis ok 50 -10
+min above max ok 60
+style 5 on line ok 5
+pie ok style 0
+pie style 7 ok 7
+drawmode 2 ok 2
+drawmode 1 ok 1
+titles TBL
+fontsize(0) 200 [200~150~100~100] fontuse 0
+fontsize ok 150 150
+picture Picture ok
