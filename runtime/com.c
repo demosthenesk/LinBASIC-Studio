@@ -501,7 +501,9 @@ static void raise_com(HRESULT hr, EXCEPINFO *ei)
         if (n) { d.p[16] = '\n'; memcpy(d.p + 17, buf, 2 * n); }
         desc = d; has = 1;
     }
-    if (has) vb_raise_full(num, src, desc);
+    /* an error info of the server without a text: Err.Description stays empty, as in VB6 (oracle DEV-33 r_xslt:
+       transformNodeToObject of msxml3 into a DOMDocument, E_FAIL with "") */
+    if (has) vb_raise_full_keep(num, src, desc);
     else vb_raise(num);
     vb_release(m);
 }
