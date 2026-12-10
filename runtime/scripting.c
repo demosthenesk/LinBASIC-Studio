@@ -973,6 +973,7 @@ static const struct { const char *progid; const vb_class *cls; } progids[] = {
     { "scripting.filesystemobject", &vb_cls_fso },
     { "scripting.dictionary", &vb_cls_dictionary },
 };
+vbobj (*vb_createobject_hook)(const char *low);
 vbobj vb_createobject(vbs progid, vbvar server)
 {
     char *p = vb_stoutf8(progid);
@@ -1004,6 +1005,12 @@ vbobj vb_createobject(vbs progid, vbvar server)
         vbobj d = vb_dbhooks.createobject(low);
         if (d || vb_errpend) return d;
     }
+#ifndef _WIN32
+    if (vb_createobject_hook) {                 /* InternetExplorer.Application: the forms runtime's (Phase 34) */
+        vbobj d = vb_createobject_hook(low);
+        if (d || vb_errpend) return d;
+    }
+#endif
     int found;
     vbobj o = vb_component_create(low, &found);  /* a component compiled into the program */
     if (found || vb_errpend) return o;

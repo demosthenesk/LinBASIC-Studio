@@ -347,6 +347,7 @@ class Compiler:
         self.modid = {m.lower(): i for i, (m, _) in enumerate(modules)}
         self.app = app or {}             # App.Title, App.Major ... from the .vbp
         self.uses_forms = False          # Screen, Clipboard, LoadPicture: the forms runtime
+        self.uses_web = False            # the WebBrowser: libvbweb.so next to the program (Linux, Phase 34)
         self.ptype = 'exe'               # the type of the project (exe, oleexe, oledll, control)
         self.typelibs = set()            # the type libraries it references: 'dao', 'adodb'
         self.uses_db = False             # a Data control, CreateObject("DAO.DBEngine..."): libvbdb
@@ -1260,6 +1261,8 @@ class Compiler:
         return 'vb_app_obj()'
 
     def strlit(self, s):
+        if 'shell.explorer' in s.lower() or 'internetexplorer.application' in s.lower():
+            self.uses_web = True                 # Controls.Add("Shell.Explorer.2"), CreateObject: the WebBrowser (Phase 34)
         if s not in self.strings:
             self.strings[s] = f"S{len(self.strings)}"
         name = self.strings[s]
@@ -2446,6 +2449,9 @@ class Compiler:
         dx8_link = 'dxvbliba' in self.typelibs   # DirectX 8 for VB: its procedures (D3DXMatrix...) are the forms runtime's
         if dx8_link:
             self.uses_forms = True
+        if self.uses_web:
+            self.uses_forms = True
+            head.insert(1, '/* lbvc:web */')
         if self.uses_forms or any(ci.is_form for ci in self.classes.values()):
             head.insert(1, '/* lbvc:forms */')
         elif self.wingui:                       # the forms runtime on Linux alone (driver.uses_forms)
@@ -2695,6 +2701,9 @@ class Compiler:
         from .project.frx import FrxStore
         out = []
         ax = self.ax_clsid(ctl) if ctl is not ci.form_root and self.is_ax(ctl) else None
+        if ctl is not ci.form_root and ctl.cls.lower() == 'shdocvwctl.webbrowser':
+            ax = '{8856F961-340A-11D0-A96B-00C04FD705A2}'   # Windows: Internet Explorer's own (Linux: ours, libvbweb.so)
+            self.uses_web = True
         ole = ctl is not ci.form_root and ctl.cls.lower() == 'vb.ole'   # its object: the bytes of the .frx
         wl = ctl is not ci.form_root and ctl.cls.lower().startswith('mswless.')   # Phase 29: MSWLESS.OCX
         from .project.fsutil import ci_path
@@ -5591,7 +5600,7 @@ class ProcGen:
             for x in (a, b):
                 if not (is_obj(x.t) or x.t == 'Variant'):
                     self.err("type mismatch: Is compares objects", e)
-            return E(f"((vb_bool)-(vb_oid({self.conv(a, 'Object', e)}) == vb_oid({self.conv(b, 'Object', e)})))", 'Boolean')
+            return E(f"vb_ois({self.conv(a, 'Object', e)}, {self.conv(b, 'Object', e)})", 'Boolean')
         if is_udt(a.t) or is_udt(b.t):
             self.err("type mismatch: a Type cannot be used in an expression", e)
         if is_obj(a.t):

@@ -5,7 +5,7 @@
 # (VBRT_MCI_SINK); the serial ports COM1 and COM2 are a pair of pseudo terminals made by socat; the Inet
 # tests (f_inet*) talk to inet_server.py (HTTP 47120, FTP 47121) on this computer; the MAPI tests (f_mapi*) have
 # LinBASIC's provider of Simple MAPI with a store of their own (work/.mapi/<name>: LBMAPI_DIR), f_mapi1 none at all
-# (LBMAPI_NONE: VB6 without a mail program). w_* tests (a program's own window classes): Linux (winapi_wnd.inc), win32, win64 (winui.c).
+# (LBMAPI_NONE: VB6 without a mail program); f_web34, f_web34b (the WebBrowser, Phase 34) talk to web34_server.py (HTTP 47130). w_* tests (a program's own window classes): Linux (winapi_wnd.inc), win32, win64 (winui.c).
 # Copyright (C) 2026 Demosthenes Koptsis. GPL-3.0-or-later.
 #   python3 tests/dev/run_tests.py [names...]
 import glob, os, shutil, subprocess, sys, time
@@ -49,6 +49,13 @@ WINE_KNOWN = {
     'w_ssc': "Wine's IsBadCodePtr returns with flags the thunk of Paul Caton / LaVolpe does not expect (it tests ZF after "
              "the call, as Windows' leaves it): the thunk takes the callback for a bad one and passes every message on "
              "(the same exe on Windows 7: as VB6, DEV-20/w_ssc_lb)",
+    'f_web': "the WebBrowser of a Windows program is Internet Explorer's control (Phase 34): in Wine Wine's mshtml "
+             "(Gecko), which is not IE (on Windows: tools/vmtest.sh win32 dev/f_web)",
+    'f_objev': "Controls.Add(\"Shell.Explorer.2\") of a Windows program is Internet Explorer's control: in Wine Wine's "
+               "mshtml (Gecko), which is not IE (on Windows: tools/vmtest.sh win32 dev/f_objev)",
+    'f_web34b': "Wine's WebBrowser is Wine's mshtml (Gecko), not Internet Explorer (see f_web34)",
+    'f_web34': "Wine's WebBrowser is Wine's mshtml (Gecko), not Internet Explorer: its events, DOM and error pages "
+               "differ (on Windows the program has IE's own control, the VM: VB-TESTS/DEV-34)",
     'w_winmsg': "Wine's user32: CreateWindowEx of an unknown class sets 1411 (Windows 1407), a window whose WM_CREATE "
                 "gives -1 gets no WM_DESTROY (only WM_NCDESTROY)",
 }
@@ -153,6 +160,22 @@ def inet_server(work):
     return p
 
 
+def web_server(work):
+    """the HTTP server of the WebBrowser test (f_web34, f_web34b: /echo, /form, 404) on 127.0.0.1:47130; server.txt as inet_server"""
+    with open(os.path.join(work, 'server.txt'), 'w') as f:
+        f.write('127.0.0.1\n')
+    p = subprocess.Popen([sys.executable, os.path.join(HERE, 'web34_server.py'), '--bind', '127.0.0.1', '--port', '47130'],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    import socket
+    for _ in range(100):
+        try:
+            socket.create_connection(('127.0.0.1', 47130), timeout=0.2).close()
+            break
+        except OSError:
+            time.sleep(0.05)
+    return p
+
+
 def main():
     names = sys.argv[1:] or sorted(os.path.basename(d) for d in glob.glob(os.path.join(HERE, '*')) if os.path.isdir(d)
                                    and glob.glob(os.path.join(d, '*.vbp'))
@@ -237,6 +260,8 @@ def run_all(names, rt, target):
         env.update(ports)
         if n.startswith('f_mapi'):
             env.update(mapi_store(n, target))
+        if n.startswith('f_web34'):
+            sp = web_server(work)
         if n.startswith(('f_inet', 'f_xmlhttp')):
             sp = inet_server(work)
             ca = os.path.join(HERE, 'work', '.tls', 'ca.pem')    # HTTPS: the certificates the tests trust
@@ -249,6 +274,11 @@ def run_all(names, rt, target):
             # Wine's own Direct3D for Qt's windows (tests/progrun.py WINE_D3D: the "*" form, which undoes the
             # "*d3d9" = native of a DXVK in the prefix - the old 'd3d11,dxgi=b' did not, and DXVK went on running)
             env.setdefault('WINEDLLOVERRIDES', WINE_D3D)
+        lim = None
+        if n.startswith('f_web34'):             # Chromium (Qt WebEngine) reserves more address space than the
+            import resource                     # ulimit -v of the suites (allsuites: a soft limit): not for this one
+            lim = resource.getrlimit(resource.RLIMIT_AS)
+            resource.setrlimit(resource.RLIMIT_AS, (lim[1], lim[1]))
         try:
             r = run_prog(cmd, 180, cwd=work, capture_output=True, text=True, env=env)
             if r.timed_out:                            # a program that does not end: a failure, the others go on
@@ -258,6 +288,8 @@ def run_all(names, rt, target):
         finally:
             if sp:
                 sp.kill()
+            if lim:
+                resource.setrlimit(resource.RLIMIT_AS, lim)
         out = os.path.join(work, 'expected', n + '.txt')
         got = open(out, 'rb').read() if os.path.exists(out) else b''
         if r.returncode != 0:

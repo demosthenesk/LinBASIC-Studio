@@ -34,6 +34,8 @@ the registry of Windows or of Wine, `atl.dll`, `ole32.dll`, `oleaut32.dll` of th
 | Qt 5.15 LTS (qtbase) for Windows, built with mingw-w64 (the forms of the Windows programs) | `usr/share/linbasic-studio/runtime/<target>/qt` | LGPL-3.0 | `LGPL-3.0.txt` |
 | libstdc++, libgcc, winpthreads of mingw-w64 (the DLLs Qt for Windows needs) | `usr/share/linbasic-studio/runtime/<target>/qt/bin` | GPL-3.0 with the GCC Runtime Library Exception 3.1; MIT | `LICENSE`, `GCC-Runtime-Library-Exception-3.1.txt`, `winpthreads-MIT.txt` |
 | appimagetool and the type2 runtime of the AppImage project (the AppImages of your programs) | `usr/share/linbasic-studio/runtime/appimage` | MIT (the runtime contains libfuse, LGPL-2.1, squashfuse, BSD-2-Clause, and zstd, BSD) | `runtime/appimage/*.LICENSE`, `LGPL-2.1.txt` |
+| Qt WebEngine (The Qt Company), from the PyQt6-WebEngine-Qt6 wheel: the WebBrowser of the programs run from the IDE | `.../PyQt6/Qt6/lib/libQt6WebEngine*`, `libexec`, `resources`, `translations/qtwebengine_locales` | LGPL-3.0 | `LGPL-3.0.txt`, `QtWebEngine-of-PyQt6-LICENSE.txt` |
+| Chromium, inside Qt WebEngine | same | BSD-3-Clause, with the licenses of its parts | `Chromium-BSD-3-Clause.txt` |
 | System libraries of Ubuntu 24.04 that Python and Qt need | `usr/lib` | the licenses of their Ubuntu packages, listed in `usr/lib/LIBRARIES.txt` | — |
 
 ## Windows packages (win32, win64)
@@ -75,7 +77,11 @@ terms of your choice, open or closed source; only a changed runtime must be give
   libraries it needs in `lib/` and `plugins/` (Qt LGPL-3.0, ICU Unicode license, the xcb / xkbcommon
   libraries MIT/X11, double-conversion and pcre2 BSD, md4c MIT, libb2 CC0); an AppImage also the
   runtime of the AppImage project (MIT, with libfuse LGPL-2.1). `lbvc --package` puts the licenses into
-  the package (`licenses/`, `licenses/LICENSES.txt`).
+  the package (`licenses/`, `licenses/LICENSES.txt`);
+* the WebBrowser on Linux (`libvbweb.so`, LinBASIC Studio's own, runtime): Qt WebEngine (LGPL-3.0), which is
+  Chromium (BSD-3-Clause and the licenses of its parts, `Chromium-BSD-3-Clause.txt`), and in a package the
+  libraries of Chromium a Linux may not have: NSS and NSPR (MPL-2.0, source https://hg.mozilla.org/projects/nss),
+  libvpx, libwebp, snappy, re2, minizip, opus, lcms2, libxslt (BSD / MIT / zlib licenses).
 
 The source of the LGPL libraries: Qt https://download.qt.io/archive/qt/ (5.15 for Windows,
 `packaging/build-qt-windows.sh` builds it), Tiny C Compiler https://github.com/TinyCC/tinycc

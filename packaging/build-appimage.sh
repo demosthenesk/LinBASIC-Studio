@@ -53,7 +53,8 @@ cp -a /usr/lib/python3.12 "$APPDIR/usr/lib/"
 # ---------------------------------------------------------- PyQt6 + QScintilla + pefile
 VENV="$BUILD/venv"
 [ -x "$VENV/bin/pip" ] || $PY -m venv "$VENV"
-"$VENV/bin/pip" install -q --upgrade "PyQt6==6.12.*" "PyQt6-Qt6==6.12.*" "PyQt6-QScintilla==2.14.*" pefile
+"$VENV/bin/pip" install -q --upgrade "PyQt6==6.12.*" "PyQt6-Qt6==6.12.*" "PyQt6-QScintilla==2.14.*" pefile \
+    "PyQt6-WebEngine-Qt6==6.12.*"          # (Qt WebEngine for the WebBrowser of the programs: libvbweb.so, Phase 34)
 SP="$("$VENV/bin/python" -c 'import site;print(site.getsitepackages()[0])')"
 cp -a "$SP/pefile.py" "$SP/ordlookup" "$LIBDIR/"
 mkdir -p "$LIBDIR/PyQt6"
@@ -80,6 +81,30 @@ rm -f "$LIBDIR"/PyQt6/Qt6/plugins/platforms/libqeglfs.so "$LIBDIR"/PyQt6/Qt6/plu
       "$LIBDIR"/PyQt6/Qt6/plugins/imageformats/libqpdf.so 2>/dev/null || true
 [ -d "$QT/translations" ] && { mkdir -p "$LIBDIR/PyQt6/Qt6/translations"
   cp -a "$QT"/translations/qtbase_el.qm "$QT"/translations/qtbase_en.qm "$LIBDIR/PyQt6/Qt6/translations/" 2>/dev/null || true; }
+# Qt WebEngine (Chromium) for the WebBrowser of programs run from the IDE (runtime/forms/libvbweb.so): its
+# libraries with the Qt ones they need (Quick, Qml, Positioning, WebChannel ...), its process, data and locales,
+# in the layout of the Qt prefix that libvbweb.so (vbweb.cpp web_env) looks for
+if [ -e "$QT/lib/libQt6WebEngineCore.so.6" ] && [ -e "$SRC/runtime/forms/libvbweb.so" ]; then
+  todo="libQt6WebEngineWidgets.so.6"
+  while [ -n "$todo" ]; do
+    next=""
+    for l in $todo; do
+      [ -e "$LIBDIR/PyQt6/Qt6/lib/$l" ] && continue
+      cp -a "$QT"/lib/"${l%%.so*}".so* "$LIBDIR/PyQt6/Qt6/lib/"
+      next="$next $(LD_LIBRARY_PATH="$QT/lib" ldd "$QT/lib/$l" | awk '$1 ~ /^libQt6/ {print $1}')"
+    done
+    todo="$(echo $next | tr ' ' '\n' | sort -u | tr '\n' ' ')"
+    for l in $todo; do [ -e "$LIBDIR/PyQt6/Qt6/lib/$l" ] && todo="${todo/$l/}"; done
+    todo="$(echo $todo)"
+  done
+  mkdir -p "$LIBDIR/PyQt6/Qt6/libexec" "$LIBDIR/PyQt6/Qt6/translations"
+  cp -a "$QT/libexec/QtWebEngineProcess" "$LIBDIR/PyQt6/Qt6/libexec/"
+  cp -a "$QT/resources" "$LIBDIR/PyQt6/Qt6/"
+  cp -a "$QT/translations/qtwebengine_locales" "$LIBDIR/PyQt6/Qt6/translations/"
+  echo "   + Qt WebEngine"
+else
+  echo "   (no Qt WebEngine: the WebBrowser of programs run from the IDE is the simple one)"
+fi
 check_qt_deps() {
   local f="$1"
   for need in $(ldd "$f" 2>/dev/null | awk '/libQt6/ {print $1}'); do
@@ -99,6 +124,7 @@ cp -a "$SRC/data/vb6" "$SHARE/data/"
 cp -a "$SRC/runtime/vbrt.h" "$SRC/runtime/libvbrt.a" "$SRC/runtime/libvbdb.a" "$SHARE/runtime/"
 cp -a "$SRC/runtime/db/lbdbinfo" "$SHARE/runtime/db/"
 cp -a "$SRC/runtime/forms/libvbforms.so" "$SHARE/runtime/forms/"
+[ -e "$SRC/runtime/forms/libvbweb.so" ] && [ -d "$LIBDIR/PyQt6/Qt6/libexec" ] && cp -a "$SRC/runtime/forms/libvbweb.so" "$SHARE/runtime/forms/"
 cp -a "$SRC/runtime/tcc-linux" "$SHARE/runtime/"
 # the programs for Windows (Make, the Package and Deployment Wizard): the cross Tiny C Compiler, the runtime DLLs
 # and Qt 5 for Windows of runtime/win32, runtime/win64 (lbvc with LBVC_WIN_CC=tcc, set by AppRun; no mingw-w64)
@@ -139,6 +165,7 @@ find "$SHARE" -name '__pycache__' -prune -exec rm -rf {} +
 cp "$SRC/LICENSE" "$SRC/RUNTIME-EXCEPTION" "$SRC/README.md" "$SHARE/"
 cp -a "$SRC/licenses" "$SHARE/"
 cp "$SP"/pyqt6_qt6-*.dist-info/LICENSE "$SHARE/licenses/Qt6-of-PyQt6-LICENSE.txt" 2>/dev/null || true
+cp "$SP"/pyqt6_webengine_qt6-*.dist-info/LICENSE "$SHARE/licenses/QtWebEngine-of-PyQt6-LICENSE.txt" 2>/dev/null || true
 
 # --------------------------------------------- host libraries not on the excludelist
 EXCL="$(grep -v '^\s*#' "$EXCLUDELIST" | awk '{print $1}' | grep -v '^$' | sed 's/\.so.*//' | sort -u)"
@@ -167,6 +194,7 @@ export LD_LIBRARY_PATH="$LIBDIR/PyQt6/Qt6/lib:$APPDIR/usr/lib"
 while IFS= read -r -d '' f; do
   collect "$f" || true                  # (ldd of a file that is not a dynamic object fails: nothing to collect)
 done < <(printf '%s\0' "$APPDIR/usr/bin/python3.12"
+         [ -e "$LIBDIR/PyQt6/Qt6/libexec/QtWebEngineProcess" ] && printf '%s\0' "$LIBDIR/PyQt6/Qt6/libexec/QtWebEngineProcess"
          find "$APPDIR/usr/lib/python3.12/lib-dynload" "$LIBDIR" -name '*.so*' -type f -not -path '*/platformthemes/*' -print0)
 unset LD_LIBRARY_PATH
 # which Ubuntu package (and so which license) each of them comes from

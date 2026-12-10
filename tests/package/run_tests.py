@@ -360,10 +360,39 @@ def t_win32_after_win64(log):
             os.environ['LBVC_WIN_CC'] = old
 
 
+def t_web(log):
+    """a program with a WebBrowser (Phase 34): Qt WebEngine in the package (libexec/QtWebEngineProcess, resources/,
+    translations/qtwebengine_locales/, its libraries in lib/, Chromium's license); the page runs its JavaScript
+    there, with the package's engine"""
+    from lbvc.driver import find_runtime, web_so
+    if not web_so(find_runtime()):
+        return 'no runtime/forms/libvbweb.so (Qt WebEngine 6: sudo apt install qt6-webengine-dev)'
+    vbp = fresh('p_web')
+    pdir = os.path.dirname(vbp)
+    P.run(vbp, 'linux', fmt='folder', add=[os.path.join(pdir, 'page.html')], log=log)
+    app = os.path.join(pdir, 'Package', 'p_web-linux')
+    got = names_in(app)
+    assert {'p_web', 'page.html', 'qt.conf', 'lib/libvbweb.so', 'lib/libQt6WebEngineCore.so.6',
+            'lib/libQt6WebEngineWidgets.so.6', 'libexec/QtWebEngineProcess', 'resources/qtwebengine_resources.pak',
+            'translations/qtwebengine_locales/en-US.pak', 'licenses/Chromium-BSD-3-Clause.txt',
+            'licenses/LGPL-3.0.txt'} <= got, sorted(got)
+    assert os.access(os.path.join(app, 'libexec', 'QtWebEngineProcess'), os.X_OK)
+    note = open(os.path.join(app, 'licenses', 'LICENSES.txt')).read()
+    assert 'Qt WebEngine' in note and 'Chromium' in note, note
+    import resource                             # Chromium reserves more address space than the soft ulimit -v of
+    lim = resource.getrlimit(resource.RLIMIT_AS)  # the suites (tools/allsuites: tests/dev f_web34 does the same)
+    resource.setrlimit(resource.RLIMIT_AS, (lim[1], lim[1]))
+    try:
+        r, out = run_moved(app, 'p_web', 'web')
+    finally:
+        resource.setrlimit(resource.RLIMIT_AS, lim)
+    assert out == 'web ok js 3', (r.returncode, r.stderr[-3000:], out)
+
+
 TESTS = {'t_console': t_console, 't_recompile': t_recompile, 't_forms': t_forms, 't_old_exe': t_old_exe,
          't_icon': t_icon, 't_appimage': t_appimage, 't_folder_zip': t_folder_zip,
          't_cli': t_cli, 't_windows': t_windows, 't_windows_tcc': t_windows_tcc,
-         't_win32_after_win64': t_win32_after_win64}
+         't_win32_after_win64': t_win32_after_win64, 't_web': t_web}
 
 
 def main():

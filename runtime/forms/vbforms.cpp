@@ -224,9 +224,13 @@ static void comhost_watch(int fd)
     QObject::connect(n, &QSocketNotifier::activated, [] { vb_comhost_poll(); });
 }
 #endif
+static int vbweb_waiting = 0;                   /* (ocx_web.inc: a synchronous call of a page: no Timer event meanwhile) */
 static void ensure_app()
 {
     if (app) return;
+#ifndef _WIN32
+    QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);   /* (Qt WebEngine: libvbweb.so, Phase 34) */
+#endif
     static int argc = 1;
     static char name[] = "vbapp";
     static char *argv[] = { name, nullptr };
@@ -855,6 +859,9 @@ struct Ctl {
     OleState *ole_st = nullptr;                 /* the OLE container control (ole.inc, 15.5) */
     bool axunseen = false;                      /* invisible at run time: no Left Top Visible ... (VB6: 438) */
     bool axhidden = false;                      /* Controls.Add of one without class information: only .Object */
+    bool iefresh = false;                       /* Internet Explorer's WebBrowser of a form before it navigates (Windows) */
+    bool isie = false;                          /* Internet Explorer's WebBrowser: VB6 never gives it GotFocus or
+                                                   ActiveControl (VB6 oracle DEV-26X/focus, f_objev) */
     vbobj uc = nullptr;                         /* a user control (.ctl): its object */
     vbobj bag = nullptr;                        /* Load of an element: the PropertyBag of its ReadProperties */
     bool uc_shown = false;                      /* its Show came (Hide when it goes) */
@@ -1939,7 +1946,7 @@ static void ax_focus_event(void *ctx, int what)
     post([self, what]() {
         Ctl *c = C(self);
         if (c && c->form && c->form->loaded) {
-            if (what == 1) { if (c->form->focus != self) focus_to(c->form, c, true, true); }
+            if (what == 1) { if (c->form->focus != self && !c->isie) focus_to(c->form, c, true, true); }
             else if (c->form->focus == self) tab_move(c->form, what == 3);
         }
         vb_orelease(self);
@@ -1955,6 +1962,8 @@ static void ax_attach(Ctl *c)
     c->ax = vb_ax_create(clsid.toUtf8().constData(), c->def->props, (void *)w->winId(),
                          (int)std::lround(w->width() * r), (int)std::lround(w->height() * r));
     if (!c->ax) return;
+    c->isie = clsid.contains("8856F961-340A-11D0-A96B-00C04FD705A2", Qt::CaseInsensitive)
+              || clsid.contains("EAB22AC3-30C1-11CF-A7EB-0000C05BAE0B", Qt::CaseInsensitive);
     vb_ax_events(c->ax, ax_event, c);
     vb_ax_focus_events(c->ax, ax_focus_event, c);
     if (vb_ax_invisible(c->ax)) { w->unseen = c->axunseen = true; w->hide(); }
@@ -2067,7 +2076,7 @@ static void make_widget(Ctl *c, QWidget *parent)
     }
     case K_TIMER: {
         c->timer = new QTimer();
-        QObject::connect(c->timer, &QTimer::timeout, [self]() { Ctl *x = C(self); if (x->form && x->enabled) fire_ctl(x, "timer"); });
+        QObject::connect(c->timer, &QTimer::timeout, [self]() { Ctl *x = C(self); if (x->form && x->enabled && !vbweb_waiting) fire_ctl(x, "timer"); });
         return;
     }
     case K_MENU: return;                       /* made by build_menus */
@@ -2343,7 +2352,7 @@ static bool can_focus(Ctl *c)
     case K_COMMAND: case K_TEXT: case K_CHECK: case K_OPTION: case K_LIST: case K_COMBO: case K_PICTURE:
     case K_HSCROLL: case K_VSCROLL: case K_DRIVE: case K_DIR: case K_FILE: break;
     case K_OCX: if (!ocx_focusable(c->ocx)) return false; break;
-    case K_OTHER: if (!c->ax || c->axunseen || !vb_ax_focusable(c->ax)) return false; break;   /* an ActiveX control */
+    case K_OTHER: if (!c->ax || c->axunseen || c->isie || !vb_ax_focusable(c->ax)) return false; break;   /* an ActiveX control */
     default: return false;
     }
     if (propn(c->def->props, "TabStop", -1) == 0 && c->kind != K_PICTURE) return true;
@@ -3779,7 +3788,19 @@ static vbvar ctl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
         /* invisible at run time: Left / Top only at design time (VB6 oracle f_ocxscript), the rest the control's */
         if (c->axunseen && (n == "left" || n == "top")) { vb_raise(set ? 382 : 393); return vb_v_empty(); }
         if (c->axhidden && !ax_extender(n)) { vb_raise(438); return vb_v_empty(); }
-        if (c->axunseen || !ax_extender(n)) return vb_late_o(vb_ax_object(c->ax), n.c_str(), kind, argc, argv);
+        /* VB6's form: its WebBrowser tells ReadyState 1 until it navigates, or until Silent / Offline (VB6 oracles
+           f_web: 1 at Form_Load; DEV-34 w34: 4 after Silent and Offline); IE in our window says 4 at once */
+        if (c->iefresh) {
+            if (n == "readystate" && !set) return vb_v_l(1);
+            if (n == "silent" || n == "offline" || n.compare(0, 2, "go") == 0 || n == "navigate" || n == "navigate2"
+                || n == "refresh" || n == "refresh2" || n == "stop" || n == "document") c->iefresh = false;
+        }
+        if (c->axunseen || !ax_extender(n)) {   /* early bound in VB6: the names in the text of an error (com.c) */
+            vb_com_set_early(1);
+            vbvar r = vb_late_o(vb_ax_object(c->ax), n.c_str(), kind, argc, argv);
+            vb_com_set_early(0);
+            return r;
+        }
     }
     if (c->kind == K_OCX && n == "object") {   /* a control of an .ocx: x.Object is the control itself (MR's
                                                    mBrowser.Object.Navigate, Discord 2026-12-08) */
@@ -4828,8 +4849,12 @@ static void build_ctls(FormState *st)
         const vbf_ctldef *cd = &d->ctls[i];
         std::string type; Kind k = kind_of(cd->cls, &type);
         if (k == K_OCX && prop(cd->props, "_LbClsid", nullptr)) k = K_OTHER;   /* not ours: the control of COM */
+#ifndef _WIN32
+        if (k == K_OTHER && !strcasecmp(cd->cls, "SHDocVwCtl.WebBrowser")) k = K_OCX;   /* (Linux: ours; Windows: IE's, Phase 34) */
+#endif
         vbobj co = new_ctl_object(st, cd, k, type);
         Ctl *c = C(co);
+        c->iefresh = k == K_OTHER && !strcasecmp(cd->cls, "SHDocVwCtl.WebBrowser");
         std::string key = lower(cd->name);
         if (cd->index >= 0) {
             auto it = st->byname.find(key);
@@ -6858,6 +6883,9 @@ static struct Init {
     Init()
     {
         vb_doevents_hook = doevents_hook; vb_sendkeys_hook = sendkeys_hook; vb_appactivate_hook = appactivate_hook;
+#ifndef _WIN32
+        vb_createobject_hook = ieapp_create;     /* InternetExplorer.Application (ocx_web.inc, Phase 34) */
+#endif
         vb_loadpicture_hook = loadpicture_hook; vb_savepicture_hook = savepicture_hook; vb_picture_data_hook = picture_data_hook;
         vb_msgbox_hook = msgbox_hook; vb_inputbox_hook = inputbox_hook;
         vb_api_hook = api_hook;

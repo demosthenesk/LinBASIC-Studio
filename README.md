@@ -10,7 +10,11 @@
 > [The Visual Database Tools](#the-visual-database-tools)), and MSXML's **XSLT and validation** on Linux without
 > Wine: `transformNode`, `transformNodeToObject`, `XSLTemplate`, `msxsl:script`, and DTD, XSD (`XMLSchemaCache`)
 > and XDR validation with `validate`, `validateNode`, `errorXPath` and `allErrors` (see
-> [XML: MSXML's DOM](#xml-msxmls-dom)).
+> [XML: MSXML's DOM](#xml-msxmls-dom)), and the **full WebBrowser** on Linux: pages with JavaScript on Qt
+> WebEngine, `Navigate2` with `PostData` and `Headers`, `ExecWB` (print, Save As, zoom), all the events of IE
+> (`NavigateError`, `NewWindow2` …), the DOM of MSHTML through `Document` (`getElementById`, `forms`,
+> `innerHTML`, `click`, `parentWindow.execScript` …) and `CreateObject("InternetExplorer.Application")`; on
+> Windows a program has Internet Explorer's own control (see [The WebBrowser control](#the-webbrowser-control)).
 > **1.6.0** opens the files of Jet's **installable ISAMs**: text files, dBASE and FoxPro tables, Excel workbooks
 > and Paradox tables are read and written as Jet does it, through DAO, ADO, linked tables and Jet SQL, and in the
 > Visual Data Manager (see [Text, dBASE, FoxPro, Excel and Paradox files](#text-dbase-foxpro-excel-and-paradox-files)).
@@ -2285,8 +2289,8 @@ DragDrop, DragOver) come to their own procedures.
   for example `Cancel` of `BeforeNavigate2`.
 
 `Controls.Add("Shell.Explorer.2", …)` makes Internet Explorer's WebBrowser control on Windows. On Linux, where
-it does not exist, it makes the WebBrowser control of LinBASIC Studio, which raises the same events. That control
-is a simple browser: it shows HTML and CSS but runs no JavaScript.
+it does not exist, it makes the WebBrowser control of LinBASIC Studio, which raises the same events (see
+[The WebBrowser control](#the-webbrowser-control)).
 
 ```vb
 Private WithEvents mBrowser As VBControlExtender
@@ -2307,6 +2311,56 @@ Private Sub mBrowser_ObjectEvent(Info As EventInfo)
     End Select
 End Sub
 ```
+
+### The WebBrowser control
+
+The WebBrowser of VB6 (*Microsoft Internet Controls*, `SHDocVwCtl.WebBrowser`, `Shell.Explorer.2`) and
+`CreateObject("InternetExplorer.Application")`:
+
+* **On Windows** a program made with LinBASIC Studio has Internet Explorer's own control (`ieframe.dll`), as a
+  program of VB6, with everything it does: `pDisp Is WebBrowser1.Object` in its events, `PostData`, `ExecWB`'s
+  `pvaOut`, VB6's errors ("Method 'GoForward' of object 'IWebBrowser2' failed") and focus, the same as in VB6.
+* **On Linux** it has LinBASIC Studio's WebBrowser on **Qt WebEngine** (Chromium): pages run their JavaScript and
+  look as in a browser of today. The control itself does what IE does, in IE's order, so the program sees what
+  it saw in VB6:
+  * `Navigate`, `Navigate2` (with `PostData` and `Headers`: a POST of a form, headers of your own), `GoBack`,
+    `GoForward`, `GoHome`, `GoSearch`, `Refresh`, `Refresh2`, `Stop`, `Busy`, `LocationURL`, `LocationName`,
+    `ReadyState`, `Silent`, `Offline`, `Document`, `Type`;
+  * `ExecWB` and `QueryStatusWB`: print (with or without the dialog), Save As, zoom, select all, copy, refresh,
+    stop;
+  * the events: `BeforeNavigate2` (with `Cancel`; a link the user clicks has `Flags` 64, as IE), `NavigateComplete2`,
+    `DocumentComplete`, `NewWindow2` (with `Cancel` and `ppDisp`: a link with `target="_blank"` or `window.open`
+    can go to another WebBrowser of the form), `TitleChange`, `StatusTextChange`, `ProgressChange`,
+    `CommandStateChange`, `DownloadBegin`, `DownloadComplete` and `NavigateError` (the HTTP status, 404 …,
+    with IE's page "HTTP 404 Not Found");
+  * `Document` is MSHTML's DOM, late bound: `body`, `all`, `getElementById`, `getElementsByTagName`, `forms`
+    (`Forms("f1")`, `Forms(0).t1.Value`), `links`, `createElement`, `appendChild`, `innerHTML` / `innerText` /
+    `outerHTML` written as IE writes them (`<P id=p1 class=c1>`), `value`, `checked`, `selectedIndex`, `style`,
+    `click`, `getAttribute`, `title`, `parentWindow.execScript` (JScript), and whatever else the elements of
+    the page have, by the names of the DOM;
+  * `InternetExplorer.Application` opens a window of its own with the same control: `Visible`, `Navigate`,
+    `Document`, `Quit` …
+
+```vb
+Private Sub Form_Load()
+    WebBrowser1.Navigate App.Path & "orm.html"
+End Sub
+
+Private Sub WebBrowser1_DocumentComplete(ByVal pDisp As Object, URL As Variant)
+    Dim d As Object
+    Set d = WebBrowser1.Document
+    d.getElementById("name").Value = "Demosthenes"
+    d.Forms(0).submit                    ' a POST: BeforeNavigate2 gets its PostData
+End Sub
+```
+
+Qt WebEngine is in the AppImage of LinBASIC Studio, so programs run from the IDE have it. On a Linux built from the
+source it needs `qt6-webengine-dev` (`sudo apt install qt6-webengine-dev`); `runtime/forms/build.sh` then builds
+`libvbweb.so`, which goes next to a program that has a WebBrowser. The package of such a program (`lbvc --package`,
+the Package and Deployment Wizard) carries Qt WebEngine: `lib/libQt6WebEngine*`, `libexec/QtWebEngineProcess`,
+`resources/`, `translations/qtwebengine_locales/` (about 210 MB more). Without Qt WebEngine (or with
+`LINBASIC_WEB=simple`) the control is the simple browser of 1.5: it shows HTML and CSS, without JavaScript and
+without the DOM.
 
 The common controls of VB6 (MSCOMCTL, COMDLG32, the grids, MSChart, Winsock …) are not taken from
 COM: LinBASIC Studio has its own (see [Forms and controls](#forms-and-controls)). They work on Linux

@@ -1,0 +1,12 @@
+<html><head><title>Page A</title>
+<script type="text/javascript">
+var count = 0;
+function bump() { count++; document.getElementById('out').innerHTML = 'clicked ' + count; return count; }
+function add(a, b) { return a + b; }
+</script></head>
+<body id="bd"><h1 id="h">Hello <b>World</b></h1>
+<p class="c1" id="p1" title="tip">First para</p><p id="p2">Second</p>
+<div id="out">none</div>
+<a id="lnk" href="p34b.html">to B</a> <a id="pop" href="p34b.html" target="_blank">popup</a>
+<form id="f1" name="f1" action="p34b.html" method="get"><input type="text" name="t1" id="t1" value="abc"><input type="checkbox" name="c1" id="c1" checked><select name="s1" id="s1"><option value="x">X</option><option value="y" selected>Y</option></select><input type="button" id="btn" value="Go" onclick="bump()"></form>
+</body></html>

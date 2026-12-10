@@ -210,6 +210,9 @@ def license_files(csrc, target, icu=False, appimage=False):
             out.append((rtf + '.LICENSE', 'AppImage-runtime-LICENSE.txt'))
     if uses_db(csrc):
         out += [(os.path.join(lic, 'SQLite-public-domain.txt'), 'SQLite-public-domain.txt')]
+    from .driver import uses_web
+    if target == 'linux' and uses_web(csrc) and uses_forms(csrc, target):    # Qt WebEngine: Chromium (Phase 34)
+        out += [(os.path.join(lic, 'Chromium-BSD-3-Clause.txt'), 'Chromium-BSD-3-Clause.txt')]
     for s, _ in out:
         if not os.path.exists(s):
             raise SystemExit(f"lbvc: {s} not found (the licenses that go with a program: LinBASIC Studio is "
@@ -234,6 +237,14 @@ def license_note(csrc, target, title, qt_libs=(), appimage=False):
                       'each under its own license: Qt LGPL-3.0, ICU the Unicode license (licenses/ICU-Unicode.txt), the',
                       'xcb / xkbcommon libraries MIT/X11, double-conversion and pcre2 BSD, md4c MIT, libb2 CC0:']
             lines += ['  ' + n for n in qt_libs]
+    from .driver import uses_web
+    if target == 'linux' and uses_web(csrc) and uses_forms(csrc, target):
+        lines += ['', 'The WebBrowser: Qt WebEngine (LGPL-3.0, lib/libQt6WebEngine*, libexec/QtWebEngineProcess,',
+                  'resources/, translations/qtwebengine_locales/), which is Chromium: BSD-3-Clause',
+                  '(licenses/Chromium-BSD-3-Clause.txt) and the licenses of its parts',
+                  '(https://chromium.googlesource.com/chromium/src/+/main/LICENSE, the credits: about:credits of Chromium);',
+                  'NSS and NSPR (lib/libnss3, libnspr4 ...) MPL-2.0, source https://hg.mozilla.org/projects/nss;',
+                  'libvpx, libwebp, snappy, re2, minizip, opus, lcms2, libxslt: BSD / MIT / zlib licenses.']
     if uses_db(csrc):
         lines += ['', 'DAO / ADO: SQLite (public domain), linked in.']
     if appimage:
@@ -245,15 +256,19 @@ def license_note(csrc, target, title, qt_libs=(), appimage=False):
 def package_files(vbp, target, csrc, exe, added=(), removed=(), fmt=None):
     """VB6 "Included Files" (pd1-10, 11): the program, the files of its runtime (Linux: Qt too), the licenses,
     the files the user added; the ones the user unchecked (removed: their names) stay in the list, unchecked"""
-    from .driver import find_runtime, runtime_files, uses_forms
+    from .driver import find_runtime, runtime_files, uses_forms, uses_web
     files = [PackageFile(exe, os.path.basename(exe), 'program')]
     rt_files = runtime_files(csrc, find_runtime(), target, exe)
     for src, rel in rt_files:
         files.append(PackageFile(src, rel.replace(os.sep, '/'), 'runtime'))
     if target == 'linux' and uses_forms(csrc):
-        for src, rel in linux_qt_files([exe] + [s for s, _ in rt_files]):
+        qt = linux_qt_files([exe] + [s for s, _ in rt_files])
+        for src, rel in qt:
             files.append(PackageFile(src, rel, 'qt'))
         files.append(PackageFile(None, 'qt.conf', 'qt', data=QT_CONF))
+        if uses_web(csrc) and any(rel == 'lib/libvbweb.so' for _, rel in rt_files):
+            for src, rel in linux_web_files(dict((os.path.basename(r), s) for s, r in qt)):
+                files.append(PackageFile(src, rel, 'qt'))
     icu = any(f.kind == 'qt' and f.name.startswith('lib/libicu') for f in files)
     for src, rel in license_files(csrc, target, icu, fmt == 'appimage'):
         files.append(PackageFile(src, rel, 'license'))
@@ -349,6 +364,70 @@ def linux_qt_files(objs):
             raise SystemExit(f"lbvc: {p}: {', '.join(missing)} not found (the X11 plugin of Qt 6)")
     out = [(p, 'lib/' + n) for n, p in sorted(libs.items()) if n.startswith(QT_DEPS)]
     return out + plugins
+
+
+# the WebBrowser (Phase 34, runtime/forms/libvbweb.so): Qt WebEngine is Chromium - its process, its data, its
+# locales, in the layout of a Qt prefix (vbweb.cpp web_env finds them next to the program), and the libraries of
+# Chromium a Linux without it may not have (NSS, libvpx, libwebp, ...)
+WEB_DEPS = ('libnss3', 'libnssutil3', 'libsmime3', 'libnspr4', 'libplc4', 'libplds4', 'libxkbfile', 'libevent-2',
+            'libminizip', 'libopus', 'libvpx', 'libwebp', 'libwebpdemux', 'libwebpmux', 'libsharpyuv', 'libsnappy',
+            'liblcms2', 'libxslt', 'libharfbuzz-subset', 'libduktape', 'libre2', 'libjsoncpp', 'libopenjp2',
+            'libxshmfence', 'libXcomposite', 'libXdamage', 'libXtst', 'libXrandr')
+NSS_MODULES = ('libsoftokn3.so', 'libfreebl3.so', 'libfreeblpriv3.so')   # NSS opens them from its own folder
+
+
+def qt_query(name):
+    import subprocess
+    for cmd in (['qtpaths6', '--query', name], ['qmake6', '-query', name]):
+        try:
+            p = subprocess.run(cmd, capture_output=True, text=True).stdout.strip()
+        except OSError:
+            continue
+        if p:
+            return p
+    return None
+
+
+def linux_web_files(qt):
+    """[(file, name in the package)]: Qt WebEngine for the WebBrowser of a program; qt: {library: file} of the
+    Qt files of the package (libQt6WebEngineCore.so.6 among them)"""
+    core = qt.get('libQt6WebEngineCore.so.6')
+    if not core:
+        raise SystemExit("lbvc: libvbweb.so does not use Qt WebEngine (libQt6WebEngineCore.so.6)")
+    prefix = os.path.normpath(os.path.join(os.path.dirname(os.path.realpath(core)), '..'))
+    if os.path.exists(os.path.join(prefix, 'libexec', 'QtWebEngineProcess')):      # a Qt of its own (the AppImage's)
+        libexec, data, trans = os.path.join(prefix, 'libexec'), prefix, os.path.join(prefix, 'translations')
+    else:                                                                            # the system's (qt6-webengine)
+        libexec = qt_query('QT_INSTALL_LIBEXECS') or '/usr/lib/qt6/libexec'
+        data = qt_query('QT_INSTALL_DATA') or '/usr/share/qt6'
+        trans = qt_query('QT_INSTALL_TRANSLATIONS') or os.path.join(data, 'translations')
+    proc = os.path.join(libexec, 'QtWebEngineProcess')
+    if not os.path.exists(proc):
+        raise SystemExit(f"lbvc: {proc} not found (the process of Qt WebEngine: sudo apt install qt6-webengine-dev)")
+    out = [(proc, 'libexec/QtWebEngineProcess')]
+    for sub, dest in ((os.path.join(data, 'resources'), 'resources'),
+                      (os.path.join(trans, 'qtwebengine_locales'), 'translations/qtwebengine_locales')):
+        if not os.path.isdir(sub):
+            raise SystemExit(f"lbvc: {sub} not found (the data of Qt WebEngine)")
+        for n in sorted(os.listdir(sub)):
+            if os.path.isfile(os.path.join(sub, n)):
+                out.append((os.path.join(sub, n), dest + '/' + n))
+    found, missing = ldd(core)
+    if missing:
+        raise SystemExit(f"lbvc: {os.path.basename(core)} needs {', '.join(missing)}, not found on this computer")
+    have = {os.path.basename(r) for r in qt}
+    for n, p in sorted(found.items()):
+        if n.startswith(WEB_DEPS) and n not in have:
+            out.append((p, 'lib/' + n))
+    nss = found.get('libnss3.so')
+    if nss:
+        d = os.path.dirname(os.path.realpath(nss))
+        for m in NSS_MODULES:
+            for c in (os.path.join(d, m), os.path.join(d, 'nss', m)):
+                if os.path.exists(c):
+                    out.append((c, 'lib/' + m))
+                    break
+    return out
 
 
 # ---------------------------------------------------------------- AppImage (Linux)

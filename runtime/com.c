@@ -235,6 +235,8 @@ void vb_ax_focus(void *ax) { (void)ax; }
 int vb_ax_release_focus(void *top) { (void)top; return 0; }
 int vb_ax_has_focus(void *ax) { (void)ax; return 0; }
 void vb_ax_sendkey(int vk, int ch, int mods) { (void)vk; (void)ch; (void)mods; }
+int vb_com_same(vbobj a, vbobj b) { (void)a; (void)b; return 0; }
+void vb_com_set_early(int on) { (void)on; }
 
 #else
 
@@ -325,12 +327,16 @@ typedef struct comobj {
     struct { char *name; DISPID id; } *ids; int nids;
     ITypeInfo *ti; int ti_tried;                /* its type information: which parameters are ByRef */
     struct { const char *iid; IUnknown *p; } *ifs; int nifs;   /* early binding: its interfaces (QueryInterface) */
-    struct { DISPID id; WORD flags; int argc; unsigned mask; } *refs; int nrefs;
+    struct { DISPID id; WORD flags; int argc; unsigned mask, vmask; } *refs; int nrefs;
     VARIANT *each; ULONG neach;                 /* For Each: what _NewEnum gave */
     struct evsink *sink;                        /* WithEvents: the sink connected to its events */
     IUnknown *given;                            /* the pointer it was made from, when not its IUnknown (a reference) */
 } comobj;
 static void ev_disconnect(comobj *c);
+
+/* Is of two references of COM: the same object when their IUnknown is the same (VB6: pDisp of an event of the
+   WebBrowser Is WebBrowser1.Object, oracle DEV-34 w34) */
+int vb_com_same(vbobj a, vbobj b);
 
 static vbvar com_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found);
 static vb_i32 com_each_count(vbobj o);
@@ -341,6 +347,13 @@ static const vb_class com_class0 = { "Object", sizeof(comobj), 0, 0, com_clear, 
                                       com_each_item, 0, com_member };
 
 vb_bool vb_is_com(vbobj o) { o = vb_oid(o); return o && o->cls->fallback == com_member ? -1 : 0; }
+int vb_com_same(vbobj a, vbobj b)
+{
+    a = vb_oid(a); b = vb_oid(b);
+    if (!a || !b || a->cls->fallback != com_member || b->cls->fallback != com_member) return 0;
+    IUnknown *x = ((comobj *)a)->unk, *y = ((comobj *)b)->unk;   /* (its IUnknown: QueryInterface when it was made) */
+    return x && x == y;
+}
 
 /* one class for each TypeName (the name of the class is what TypeName shows) */
 static const vb_class *com_class_named(const char *name)
@@ -458,6 +471,13 @@ static void com_clear(vbobj o)
 /* ---------------------------------------------------------------- errors */
 static vb_i32 vb_number_of_hr(HRESULT hr) { return vb_com_err_of_hr((vb_i32)hr); }
 
+/* "Method 'GoForward' of object 'IWebBrowser2' failed": VB6's text of an Invoke that failed without an error of the
+   server, with the names of the type information for an early-bound call (a control of a form), '~' for late
+   binding (oracle DEV-34 w34: InternetExplorer.Application As Object; f_web: WebBrowser1.GoForward; DEV-12 evlog) */
+static const WCHAR *method_txt;
+static int com_early;                           /* the next call is of an ActiveX control of a form (vbforms) */
+void vb_com_set_early(int on) { com_early = on; }
+
 static void raise_com(HRESULT hr, EXCEPINFO *ei)
 {
     if (getenv("VBRT_TRACE")) fprintf(stderr, "com: error %08lx%s\n", (unsigned long)hr, ei ? " (EXCEPINFO)" : "");
@@ -489,6 +509,12 @@ static void raise_com(HRESULT hr, EXCEPINFO *ei)
             if (SUCCEEDED(IErrorInfo_GetSource(e, &b)) && b) { src = vbs_of(b); ole.SysFreeString(b); has = 1; }
             IErrorInfo_Release(e);
         }
+    }
+    if (!has && num == (vb_i32)eff && method_txt) {   /* an Invoke: "Method '..' of object '..' failed" */
+        size_t n = wcslen(method_txt);
+        vbs d = vb_stmp((vb_i32)n);
+        memcpy(d.p, method_txt, 2 * n);
+        desc = d; has = 1;
     }
     if (!has && num == (vb_i32)eff) {            /* an HRESULT VB has no number for: "Automation error" + the system's */
         /* VB6 (oracle DEV-15/c_errtxt): "Automation error", a line feed alone, then the system's text in the language
@@ -658,6 +684,8 @@ static int to_variant(vbvar v, VARIANT *out)
 /* a VARIANT as a value of the program (a temporary); VT_BYREF followed */
 static vbvar from_variant(VARIANT *in)
 {
+    if (in->vt == (VT_BYREF | VT_VARIANT))      /* (IE: PostData of BeforeNavigate2 is a Variant of a Variant: */
+        return in->pvarVal ? from_variant(in->pvarVal) : vb_v_empty();   /* VariantCopyInd refuses it) */
     VARIANT tmp; ole.VariantInit(&tmp);
     if (in->vt & VT_BYREF) {
         if (FAILED(ole.VariantCopyInd(&tmp, in))) { vb_raise(458); return vb_v_empty(); }
@@ -729,10 +757,11 @@ static DISPID com_dispid(comobj *c, const char *name, HRESULT *hr)
 
 /* the parameters of a member that are ByRef (bit i: the i-th argument), from the type information of the object;
    (unsigned)-1: not known (no type information, or not that member) */
-static unsigned byref_mask(comobj *c, DISPID id, WORD flags, vb_i32 argc)
+static unsigned byref_mask(comobj *c, DISPID id, WORD flags, vb_i32 argc, unsigned *vmask)
 {
+    *vmask = 0;
     for (int i = 0; i < c->nrefs; i++)
-        if (c->refs[i].id == id && c->refs[i].flags == flags && c->refs[i].argc == argc) return c->refs[i].mask;
+        if (c->refs[i].id == id && c->refs[i].flags == flags && c->refs[i].argc == argc) { *vmask = c->refs[i].vmask; return c->refs[i].mask; }
     if (!c->ti_tried) {
         c->ti_tried = 1;
         if (FAILED(IDispatch_GetTypeInfo(c->disp, 0, LOCALE_USER_DEFAULT, &c->ti))) c->ti = 0;
@@ -757,6 +786,7 @@ static unsigned byref_mask(comobj *c, DISPID id, WORD flags, vb_i32 argc)
                               e->tdesc.lptdesc->vt != VT_USERDEFINED) || (vt == VT_PTR && e->tdesc.lptdesc &&
                               e->tdesc.lptdesc->vt == VT_PTR);
                     if (ref) mask |= 1u << n;
+                    if (vt == VT_PTR && e->tdesc.lptdesc && e->tdesc.lptdesc->vt == VT_VARIANT) *vmask |= 1u << n;
                     n++;
                 }
             }
@@ -766,16 +796,37 @@ static unsigned byref_mask(comobj *c, DISPID id, WORD flags, vb_i32 argc)
     }
     void *nt = realloc(c->refs, sizeof *c->refs * (size_t)(c->nrefs + 1));
     if (nt) { c->refs = nt; c->refs[c->nrefs].id = id; c->refs[c->nrefs].flags = flags; c->refs[c->nrefs].argc = argc;
-              c->refs[c->nrefs].mask = mask; c->nrefs++; }
+              c->refs[c->nrefs].mask = mask; c->refs[c->nrefs].vmask = *vmask; c->nrefs++; }
     return mask;
 }
 
 /* the variables the arguments came from get what the server wrote in them (ByRef). An argument goes ByRef as VB6
    passes it: the type information says which parameters are ByRef; without it, every value goes by reference with
    its own type (VT_BYREF | VT_BSTR ...), as VB6 passes a variable */
+/* the names of a member and of its interface from the type information (for the text of an error) */
+static void com_names(comobj *c, DISPID id, WCHAR *m, WCHAR *o, int cap)
+{
+    if (!c->ti_tried) {
+        c->ti_tried = 1;
+        if (FAILED(IDispatch_GetTypeInfo(c->disp, 0, LOCALE_USER_DEFAULT, &c->ti))) c->ti = 0;
+    }
+    if (!c->ti) return;
+    BSTR b = 0;
+    if (SUCCEEDED(ITypeInfo_GetDocumentation(c->ti, id, &b, 0, 0, 0)) && b) {
+        wcsncpy(m, b, (size_t)cap - 1); m[cap - 1] = 0; ole.SysFreeString(b);
+    }
+    b = 0;
+    if (SUCCEEDED(ITypeInfo_GetDocumentation(c->ti, MEMBERID_NIL, &b, 0, 0, 0)) && b) {
+        wcsncpy(o, b, (size_t)cap - 1); o[cap - 1] = 0; ole.SysFreeString(b);
+    }
+}
+
 static vbvar com_invoke(comobj *c, DISPID id, WORD flags, vb_i32 argc, vbvar *argv, int byref)
 {
-    unsigned mask = byref ? byref_mask(c, id, flags, argc) : 0;
+    int early = com_early;                      /* (a call made by an event inside this one is not) */
+    com_early = 0;
+    unsigned vmask = 0;
+    unsigned mask = byref ? byref_mask(c, id, flags, argc, &vmask) : 0;
     VARIANT *vals = (VARIANT *)calloc((size_t)(argc ? argc : 1), sizeof(VARIANT));
     VARIANT *args = (VARIANT *)calloc((size_t)(argc ? argc : 1), sizeof(VARIANT));
     VARIANT *before = (VARIANT *)calloc((size_t)(argc ? argc : 1), sizeof(VARIANT));
@@ -789,7 +840,15 @@ static vbvar com_invoke(comobj *c, DISPID id, WORD flags, vb_i32 argc, vbvar *ar
                        v->vt != VT_EMPTY && v->vt != VT_NULL && v->vt != VT_ERROR &&
                        (mask == (unsigned)-1 || (i < 32 && (mask >> i) & 1));
         before[i] = *v;                         /* (its bits: what the server changes is copied back) */
-        if (pass_ref) {
+        int var_ref = byref && i < 32 && ((vmask >> i) & 1) && v->vt != VT_ERROR &&
+                      !(flags & (DISPATCH_PROPERTYPUT | DISPATCH_PROPERTYPUTREF) && i == argc - 1);
+        if (var_ref) {                          /* a VARIANT* parameter: the Variant itself, an Empty one too (VB6:
+                                                   ExecWB's pvaOut, oracle DEV-34 w34) */
+            ole.VariantInit(a);
+            a->vt = VT_BYREF | VT_VARIANT;
+            a->pvarVal = v;
+        }
+        else if (pass_ref) {
             ole.VariantInit(a);
             a->vt = (VARTYPE)(VT_BYREF | v->vt);
             if (v->vt == VT_DECIMAL) a->pdecVal = &v->decVal;
@@ -823,7 +882,16 @@ static vbvar com_invoke(comobj *c, DISPID id, WORD flags, vb_i32 argc, vbvar *ar
         fprintf(stderr, "] -> %08lx res %x\n", (unsigned long)hr, (unsigned)res.vt);
     }
     vbvar r = vb_v_empty();
-    if (FAILED(hr)) raise_com(hr, hr == DISP_E_EXCEPTION ? &ei : 0);
+    if (FAILED(hr)) {                           /* (without a text of the server: "Method '..' of object '..' failed",
+                                                   also from DISP_E_EXCEPTION with an empty EXCEPINFO, IE's E_FAIL) */
+        WCHAR m[96] = L"~", o[96] = L"~", t[256];
+        if (early) com_names(c, id, m, o, 96);
+        _snwprintf(t, 256, L"Method '%ls' of object '%ls' failed", m, o);
+        t[255] = 0;
+        method_txt = t;
+        raise_com(hr, hr == DISP_E_EXCEPTION ? &ei : 0);
+        method_txt = 0;
+    }
     else {
         r = from_variant(&res);
         /* ByRef: a value the server changed goes back into the argument (the caller copies it into the variable

@@ -53,6 +53,12 @@ const vb_class *vb_persist_find(const unsigned char *clsid)
 }
 
 vbobj vb_oid(vbobj o) { return o && o->main ? o->main : o; }
+vb_bool vb_ois(vbobj a, vbobj b)
+{
+    a = vb_oid(a); b = vb_oid(b);
+    if (a == b) return -1;
+    return a && b && vb_com_same(a, b) ? -1 : 0;
+}
 
 /* the default instance of a class with VB_PredeclaredId (a DataEnvironment): made when first used */
 vbobj vb_odefault(vbobj *slot, const vb_class *cls)

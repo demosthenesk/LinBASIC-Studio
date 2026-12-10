@@ -1,0 +1,75 @@
+Load silent=False offline=False rs=4
+BeforeNavigate2 <app>/p34a.html flags=256 target=[] post=[] headers=[] top=True
+TitleChange p34a.html
+NavigateComplete2 <app>/p34a.html loc=p34a.html
+TitleChange Page A
+DocumentComplete <app>/p34a.html loc=p34a.html name=p34a.html rs=4 busy=False top=True
+doc HTMLDocument title=Page A url=file://<app>/p34a.html rs=complete
+body BODY id=bd all=19
+h tag=H1 innerText=[Hello World] innerHTML=[Hello <B>World</B>]
+p1 outerHTML=[\n<P id=p1 title=tip class=c1>First para</P>] class=c1 title=tip
+p1 getAttribute(title)=tip
+P count=2 p count=2 first=p1 item(1)=p2
+nope is Nothing=True
+forms=1 f1 name=f1 elements=4 by name=f1
+t1 value=abc type=text
+t1 value now=xyz form field=xyz
+c1 checked=True s1 value=y selectedIndex=1
+s1 value now=x
+after click out=[clicked 1]
+after execScript out=[clicked 3]
+p2 innerText=[new text] outerHTML=[\n<P id=p2><I>new</I> text</P>]
+p2 innerHTML=[plain &lt;b&gt;]
+made=made here parent=BODY all=20
+p1 style.color=red
+links=2 href=file://<app>/p34b.html text=to B
+h children=1 b=World
+title now=Changed LocationName=p34a.html
+QueryStatusWB print=3 saveas=3 zoom=0 stop=3 refresh=3
+zoom get=2
+zoom set 4 -> 2
+silent=True offline=True
+step 1 done busy=False rs=4
+BeforeNavigate2 <app>/p34b.html flags=64 target=[] post=[] headers=[] top=True
+NavigateComplete2 <app>/p34b.html loc=p34b.html
+TitleChange Page B
+DocumentComplete <app>/p34b.html loc=p34b.html name=p34b.html rs=4 busy=False top=True
+B: This is B loc=p34b.html
+BeforeNavigate2 <app>/p34a.html flags=256 target=[] post=[] headers=[] top=True
+TitleChange p34a.html
+NavigateComplete2 <app>/p34a.html loc=p34a.html
+TitleChange Page A
+DocumentComplete <app>/p34a.html loc=p34a.html name=p34a.html rs=4 busy=False top=True
+NewWindow2 ppDisp is Nothing=True loc=p34a.html
+after popup loc=p34a.html
+BeforeNavigate2 <srv>/echo?q=5 flags=256 target=[] post=[a=1&b=two] headers=[Content-Type: application/x-www-form-urlencoded\nX-Test: 34\n] top=True
+TitleChange Echo
+NavigateComplete2 <srv>/echo?q=5 loc=echo?q=5
+TitleChange Echo
+DocumentComplete <srv>/echo?q=5 loc=echo?q=5 name=Echo rs=4 busy=False top=True
+echo m=POST b=a=1&b=two x=34 ct=application/x-www-form-urlencoded q=q=5
+BeforeNavigate2 <srv>/echo flags=256 target=[] post=[] headers=[X-Test: get\n] top=True
+TitleChange Echo
+NavigateComplete2 <srv>/echo loc=echo
+TitleChange Echo
+DocumentComplete <srv>/echo loc=echo name=Echo rs=4 busy=False top=True
+echo m=GET b=[] x=get
+BeforeNavigate2 <srv>/missing flags=256 target=[] post=[] headers=[] top=True
+NavigateError <srv>/missing frame=[] status=404
+NavigateComplete2 <srv>/missing loc=missing
+TitleChange HTTP 404 Not Found
+DocumentComplete <srv>/missing loc=missing name=<srv>/missing rs=4 busy=False top=True
+after missing loc=<srv>/missing
+BeforeNavigate2 <app>/p34b.html flags=256 target=[] post=[] headers=[] top=True
+TitleChange p34b.html
+NavigateComplete2 <app>/p34b.html loc=p34b.html
+TitleChange Page B
+DocumentComplete <app>/p34b.html loc=p34b.html name=p34b.html rs=4 busy=False top=True
+after Refresh2 busy=False
+TitleChange Page B
+after Stop busy=False rs=4
+ie IWebBrowser2 visible=False busy=False rs=0 loc=[]
+error step 9: -2147467259 Method '~' of object '~' failed
+ie rs=4 busy=False name=p34b.html loc=file://<app>/p34b.html title=Page B q=This is B
+ie silent=False toolbar=1 statusbar=False
+end

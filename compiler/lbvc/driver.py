@@ -807,6 +807,9 @@ def runtime_files(csrc, rt, target, exe=None):
         with open(exe, 'rb') as f:
             if b'libvbforms.so' in f.read():
                 files.append((os.path.join(rt, 'forms', 'libvbforms.so'), 'libvbforms.so'))
+    web = web_so(rt) if uses_web(csrc) else None   # the WebBrowser on Qt WebEngine (Phase 34): lib/, with Qt
+    if web:
+        files.append((web, 'lib/libvbweb.so'))
     if uses_com(csrc) and comhost_exe(rt):      # COM: the host in Wine (15.6)
         files.append((comhost_exe(rt), 'lbcomhost.exe'))
     return files
@@ -824,6 +827,18 @@ def write_units(csrc, td):
             f.write(src)
         files.append(p)
     return files
+
+
+def uses_web(csrc):
+    """the program has a WebBrowser (a control, Controls.Add("Shell.Explorer..."), InternetExplorer.Application)"""
+    texts = [csrc] + [u for _, u in getattr(csrc, 'units', ())]
+    return any('/* lbvc:web */' in t for t in texts)
+
+
+def web_so(rt):
+    """runtime/forms/libvbweb.so (built when the computer has Qt WebEngine 6), or None"""
+    p = os.path.join(rt, 'forms', 'libvbweb.so')
+    return p if os.path.exists(p) else None
 
 
 def uses_forms(csrc, target='linux'):
@@ -1411,6 +1426,10 @@ def build_exe(csrc, out, rt, cc=None, optimize=True, debug_build=False, target='
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode != 0:
             link_failed(r, csrc)
+    if uses_web(csrc) and web_so(rt):           # the WebBrowser: libvbweb.so next to the program (Phase 34)
+        dest = os.path.dirname(os.path.abspath(out))
+        if os.path.abspath(web_so(rt)) != os.path.join(dest, 'libvbweb.so'):
+            shutil.copyfile(web_so(rt), os.path.join(dest, 'libvbweb.so'))
     if uses_com(csrc):                          # COM: the host in Wine goes next to the program (15.6)
         host = comhost_exe(rt)
         if host:

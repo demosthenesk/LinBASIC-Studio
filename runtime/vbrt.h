@@ -602,6 +602,9 @@ extern VB_IMPORT void (*vb_ds_changed_hook)(vbobj source, const char *member);
 extern VB_IMPORT void (*vb_ds_changed_ctls_hook)(vbobj source, const char *member);   /* the forms runtime */
 vb_bool vb_implements(const vb_class *cls, const vb_class *iface);
 vbobj vb_oid(vbobj o);                         /* the object behind a reference (Is, method calls) */
+vb_bool vb_ois(vbobj a, vbobj b);              /* a Is b: the same object (two references of COM: the same IUnknown) */
+int vb_com_same(vbobj a, vbobj b);             /* (com.c: Windows) */
+void vb_com_set_early(int on);                 /* the next COM call is of an ActiveX control of a form (its error text) */
 vbobj vb_oview(vbobj o, const vb_class *iface); /* the reference for an implemented interface */
 
 /* events: a WithEvents variable connects its object (the source) to the object that holds
@@ -1119,6 +1122,8 @@ const vb_class *vbf_cls_stdfont(void);                   /* New StdFont */
 const vb_class *vbf_cls_stdpicture(void);                /* New StdPicture */
 const vb_class *vbf_cls_propertybag(void);               /* New PropertyBag */
 extern VB_IMPORT void (*vb_doevents_hook)(void);
+extern VB_IMPORT vbobj (*vb_createobject_hook)(const char *low);   /* CreateObject of a class of the forms runtime
+                                                                     (Linux: InternetExplorer.Application) */
 extern VB_IMPORT void (*vb_sendkeys_hook)(vbs keys, vb_i32 wait);
 void vb_sendkeys(vbs keys, vb_bool wait);
 extern VB_IMPORT vbobj (*vb_loadpicture_hook)(vbs path, vb_i32 has_path);
