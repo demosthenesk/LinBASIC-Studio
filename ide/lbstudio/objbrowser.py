@@ -285,6 +285,18 @@ def project_entries(analysis, proj_name, vb_tl):
             t = getattr(ctl, "type_name", None) or "Control"
             mem.append(Entry(proj_name, mi.name, cs.name, "prop", sig=f"{cs.name} As {t}", returns=t,
                              lib_kind="project", module=m, ctl=ctl, sym=cs))
+        if kind == "Designer" and getattr(m, "designer_kind", None) == "UserConnection":
+            from .intellisense import uc_members  # its queries and the members of the connection (phase 31)
+            own = {x.name.lower() for x in mem}
+            for x in uc_members(m):
+                if x.name.lower() in own:
+                    continue
+                ps = ", ".join(IS.p_text(p) for p in x.params)
+                sig = (f"Sub {x.name}({ps})" if x.kind == "method" and not x.returns else
+                       f"Function {x.name}({ps}) As {IS.short(x.returns)}" if x.kind == "method" else
+                       f"Property {x.name} As {IS.short(x.returns)}")
+                mem.append(Entry(proj_name, mi.name, x.name, x.kind, sig=sig, returns=x.returns, lib_kind="project",
+                                 module=m))
         base = BASE_OF_KIND.get(getattr(m, "display_kind", None) or kind) or BASE_OF_KIND.get(kind)
         if base and vb_tl is not None:                 # a form: the members of VB.Form too
             hit = vb_tl.find(base)

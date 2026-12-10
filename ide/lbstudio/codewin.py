@@ -273,6 +273,8 @@ class CodeWindow(QWidget):
                     self.obj_box.addItem("rs" + c.member, ("ADODB.RecordsetEvents", False))
             elif k == "DataReport":
                 self.obj_box.addItem("DataReport", ("DataReport", False))
+            elif k == "UserConnection":
+                self.obj_box.addItem("UserConnection", ("UserConnection", False))
         self._filling = False
         self._fill_procs(GENERAL)
         self._follow_caret()
@@ -326,7 +328,8 @@ class CodeWindow(QWidget):
         tname, _ = self._object_type(obj)
         default = {"Form": "Load", "MDIForm": "Load", "Class": "Initialize", "UserControl": "Initialize", "PropertyPage": "SelectionChanged", "Timer": "Timer",
                    "TextBox": "Change", "HScrollBar": "Change", "VScrollBar": "Change",
-                   "DirListBox": "Change", "DriveListBox": "Change", "Image": "Click"}.get(tname, "Click")
+                   "DirListBox": "Change", "DriveListBox": "Change", "Image": "Click",
+                   "UserConnection": "Connect"}.get(tname, "Click")
         j = self.proc_box.findText(default)
         if j >= 0:
             self.proc_box.setCurrentIndex(j)

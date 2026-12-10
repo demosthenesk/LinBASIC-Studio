@@ -118,6 +118,13 @@ typedef struct reng {
     char *user, *pwd;
 } reng;
 typedef struct renv { vbobjh h; char *name, *user, *pwd; int cursor, login, closed; rlist *cns; } renv;
+/* a query of a UserConnection designer (Phase 31): it becomes an rdoQuery of the connection when it connects */
+typedef struct ucpar { char *name; int dir, type; } ucpar;
+typedef struct ucqry {
+    char *name, *sql;
+    int maxrows, rowset, keyset, bindthr, timeout, isproc, np;
+    ucpar *p;
+} ucqry;
 typedef struct rcn {
     vbobjh h;
     renv *env;                          /* not counted (the engine keeps it) */
@@ -127,6 +134,9 @@ typedef struct rcn {
     long affected;
     rlist *qrys, *rss, *tabs;
     int tabs_loaded;
+    vbobj lqr;                          /* LastQueryResults (counted) or 0 */
+    int uc, ucused, nucq, ucprompt;     /* the connection of a UserConnection designer; ucused: it connected once */
+    ucqry *ucq;
 } rcn;
 typedef struct rqry {
     vbobjh h;
@@ -387,6 +397,7 @@ static int cn_connect(rcn *k, const char *dsn, int ro)
     k->a = a;
     k->connected = 1;
     k->ro = ro;
+    if (k->uc) return 0;                        /* a UserConnection keeps the name of its designer */
     free(k->name);
     if (dsn && *dsn) k->name = strdup(dsn);
     else {
@@ -545,6 +556,7 @@ static void cn_disconnect(rcn *k)
     for (int i = 0; i < k->qrys->n; i++) ((rqry *)vb_oid(k->qrys->items[i]))->closed = 1;
     rlist_clear(k->qrys);
     rlist_clear(k->tabs); k->tabs_loaded = 0;
+    if (k->lqr) { vbobj r = k->lqr; k->lqr = 0; vb_orelease(r); }
     if (k->a) { cn_close(k->a); vb_orelease((vbobj)k->a); k->a = 0; }
     k->connected = 0;
 }
@@ -553,8 +565,42 @@ static void rcn_clear(vbobj o)
     rcn *k = (rcn *)o;
     cn_disconnect(k);
     free(k->name); free(k->connect); free(k->logmsg);
+    for (int i = 0; i < k->nucq; i++) {
+        ucqry *u = &k->ucq[i];
+        for (int j = 0; j < u->np; j++) free(u->p[j].name);
+        free(u->p); free(u->name); free(u->sql);
+    }
+    free(k->ucq);
     vb_orelease((vbobj)k->qrys); vb_orelease((vbobj)k->rss); vb_orelease((vbobj)k->tabs);
 }
+
+/* ---------------------------------------------------------------- the events of an rdoConnection (WithEvents;
+ * the UserConnection designer of Phase 31 forwards them to its UserConnection_X; VB6 oracle DEV-31 f_uc31) */
+static void rcn_fire(rcn *k, const char *ev, int argc, vbvar *argv)
+{
+    if (!k->h.sinks) return;
+    void *e = vb_err_stash();                   /* an error of the operation waits until they ran */
+    vb_oaddref((vbobj)k);
+    fire((vbobj)k, ev, argc, argv);
+    vb_orelease((vbobj)k);
+    if (e) { if (vb_errpend) vb_err_clear_pending(); vb_err_unstash(e); }
+}
+/* WillExecute (Query, Cancel): 1 when the program canceled */
+static int rcn_willexecute(rcn *k, vbobj q)
+{
+    if (!k->h.sinks) return 0;
+    vbvar a[2] = { vb_v_obj(q), vb_v_bool(0) };
+    rcn_fire(k, "willexecute", 2, a);
+    return vb_v2bool(a[1]) != 0;
+}
+static void rcn_querycomplete(rcn *k, vbobj q, int err)
+{
+    if (!k->h.sinks) return;
+    vbvar a[2] = { vb_v_obj(q), vb_v_bool(err ? -1 : 0) };
+    rcn_fire(k, "querycomplete", 2, a);
+}
+/* the query of Execute / OpenResultset of the connection itself, for its events: "*Anonymous*" / the SQL */
+static rqry *rqry_temp(const char *name, const char *sql);
 
 static vbvar rs_open_sql(rcn *k, const char *sql, vbvar *vals, int nv, int type, int lock, int maxrows, int drv);
 
@@ -571,12 +617,18 @@ static long rdo_execute(rcn *k, const char *sql, vbvar *vals, int nv)
 
 static void tabs_load(rcn *k);
 static vbvar qry_new_on(rcn *k, const char *name, const char *sql);
+static int uc_member(rcn *k, const char *name, vb_i32 argc, vbvar *argv, vbvar *ret);
+static void uc_queries(rcn *k);
 
 static vbvar rcn_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
 {
     rcn *k = (rcn *)vb_oid(o);
     int set = is_set(kind);
     *found = 1;
+    if (!strncmp(name, "lb_uc", 5)) {          /* the class of a UserConnection designer (compiler/lbvc/designers.py) */
+        vbvar r = vb_v_empty();
+        if (uc_member(k, name, argc, argv, &r)) return r;
+    }
     if (k->closed) { rdo_invalid(RDO_SCN); return vb_v_empty(); }
     if (!strcmp(name, "name")) return vstr(k->name);
     if (!strcmp(name, "connect")) {
@@ -601,17 +653,37 @@ static vbvar rcn_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     if (!strcmp(name, "asynccheckinterval")) return vb_v_l(1000);
     if (!strcmp(name, "establishconnection")) {
         if (k->connected) { rdo_fail(40072, "MSRDO.rdoConnection", RDO_SCN); return vb_v_empty(); }
-        int prompt = along(argc, argv, 0, 0);
+        int prompt = along(argc, argv, 0, k->uc ? k->ucprompt : 0);
         if (prompt < 0 || prompt > 3) { rdo_fail(40033, "MSRDO.rdoConnection", RDO_SCN); return vb_v_empty(); }
         int ro = missing(argc, argv, 1) ? 0 : vb_v2bool(argv[1]) != 0;
-        cn_connect(k, "", ro);
+        if (k->h.sinks) {                       /* BeforeConnect (ConnectString, Prompt): both can be changed */
+            vbvar a[2] = { vstr(k->connect), vb_v_i((vb_i16)prompt) };
+            rcn_fire(k, "beforeconnect", 2, a);
+            if (vb_errpend) return vb_v_empty();
+            char *cs = rdo_sdup(a[0]);
+            free(k->connect); k->connect = cs;
+        }
+        int r = cn_connect(k, "", ro);
+        if (k->h.sinks) { vbvar a[1] = { vb_v_bool(r ? -1 : 0) }; rcn_fire(k, "connect", 1, a); }
+        if (k->uc) {
+            if (!r) { k->ucused = 1; uc_queries(k); }
+            else if (vb_errpend) {              /* through the designer: 40002 of the program (VB6 oracle f_uc31) */
+                vb_err_clear_pending();
+                vb_raise(40002);
+            }
+        }
         return vb_v_empty();
     }
-    if (!strcmp(name, "rdoqueries") || !strcmp(name, "rdopreparedstatements")) return rlist_ret(k->qrys, kind, argc, argv);
+    if (!strcmp(name, "rdoqueries") || !strcmp(name, "rdopreparedstatements")) {
+        if (k->uc && !k->connected && !k->ucused) { rdo_fail(40071, "MSRDO.rdoQuery", RDO_SQRY); return vb_v_empty(); }
+        return rlist_ret(k->qrys, kind, argc, argv);
+    }
     if (!strcmp(name, "rdoresultsets")) return rlist_ret(k->rss, kind, argc, argv);
     if (!strcmp(name, "close")) {
+        int was = k->connected;
         cn_disconnect(k);
         if (k->inenv) { k->closed = 1; k->inenv = 0; rlist_remove(k->env->cns, vb_oid(o)); }
+        if (was) rcn_fire(k, "disconnect", 0, 0);
         return vb_v_empty();
     }
     if (!strcmp(name, "cancel")) return vb_v_empty();
@@ -622,17 +694,28 @@ static vbvar rcn_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     if (!strcmp(name, "version")) { char b[256]; return vstr(lbo_info(k->a->odbc, LBI_DRIVER_VER, b, sizeof b) ? "" : b); }
     if (!strcmp(name, "rowsaffected")) return vb_v_l((vb_i32)k->affected);
     if (!strcmp(name, "hdbc")) return vb_v_l(0);
-    if (!strcmp(name, "lastqueryresults")) return retobj(0);
+    if (!strcmp(name, "lastqueryresults")) return retobj(k->lqr);
     if (!strcmp(name, "execute")) {
         if (missing(argc, argv, 0)) { vb_raise(450); return vb_v_empty(); }
         char *sql = rdo_sdup(argv[0]);
-        long n = rdo_execute(k, sql, 0, 0);
+        rqry *tq = k->h.sinks ? rqry_temp("*Anonymous*", sql) : 0;     /* (VB6 oracle f_uc31) */
+        if (tq && rcn_willexecute(k, (vbobj)tq)) { vb_orelease((vbobj)tq); free(sql); return vb_v_empty(); }
+        long n = vb_errpend ? -1 : rdo_execute(k, sql, 0, 0);
         free(sql);
         if (n >= 0) k->affected = n;
+        if (tq) { rcn_querycomplete(k, (vbobj)tq, n < 0); vb_orelease((vbobj)tq); }
         return vb_v_empty();
     }
     if (!strcmp(name, "openresultset")) {
         if (missing(argc, argv, 0)) { vb_raise(450); return vb_v_empty(); }
+        if (k->h.sinks) {                       /* WillExecute: a query named by the SQL (VB6 oracle f_uc31) */
+            char *s0 = rdo_sdup(argv[0]);
+            rqry *tq = rqry_temp(s0, s0);
+            free(s0);
+            int cancel = rcn_willexecute(k, (vbobj)tq);
+            vb_orelease((vbobj)tq);
+            if (cancel || vb_errpend) return retobj(0);
+        }
         char *sql = rdo_sdup(argv[0]);
         /* a name of a table or of a query of the connection */
         const char *p = sql; while (isspace((unsigned char)*p)) p++;
@@ -1222,6 +1305,9 @@ static vbvar rpar_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
     *found = 1;
     if (!strcmp(name, "value") || !strcmp(name, "")) {
         if (set) { vb_vset(&p->value, vb_v_letval(argv[argc - 1])); return vb_v_empty(); }
+        /* a long type (SQL_LONGVARCHAR, SQL_LONGVARBINARY, SQL_WLONGVARCHAR: the SQLite driver's text) goes to the
+         * driver at execution: RDO cannot read it back (VB6 oracle DEV-31 f_uc31) */
+        if (p->type == -1 || p->type == -4 || p->type == -10) { rdo_fail(40042, "MSRDO.rdoParameter", 0); return vb_v_empty(); }
         return vb_vtmp(p->value);
     }
     if (!strcmp(name, "name")) return vstr(p->name);
@@ -1366,18 +1452,131 @@ static vbvar rqry_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
     rcn *k = q->cn ? RCN(q->cn) : 0;
     if (!strcmp(name, "execute") || !strcmp(name, "openresultset")) {
         if (!k || !k->connected) { rdo_fail(40074, "MSRDO.rdoQuery", name[0] == 'e' ? RDO_SQRY : 0); return vb_v_empty(); }
+        if (rcn_willexecute(k, o)) return name[0] == 'e' ? vb_v_empty() : retobj(0);
+        if (vb_errpend) return vb_v_empty();
         int nv;
         vbvar *vals = qry_vals(q, &nv);
         vbvar r = vb_v_empty();
         if (name[0] == 'e') {
             long n = rdo_execute(k, q->sql, vals, nv);
             if (n >= 0) q->affected = k->affected = n;
+            rcn_querycomplete(k, o, n < 0);
         } else r = rs_open_sql(k, q->sql, vals, nv, along(argc, argv, 0, q->cursor), along(argc, argv, 1, q->lock), q->maxrows, k->cursor);
         free_vals(vals, nv);
         return r;
     }
     *found = 0;
     return vb_v_empty();
+}
+
+static rqry *rqry_temp(const char *name, const char *sql)
+{
+    rqry *q = (rqry *)vb_onew(&vb_cls_rdo_query);
+    vb_oaddref((vbobj)q);
+    free(q->name); q->name = strdup(name ? name : "");
+    free(q->sql); q->sql = strdup(sql ? sql : "");
+    return q;
+}
+
+/* ---------------------------------------------------------------- the UserConnection designer (Phase 31)
+ * The class the compiler makes of a UserConnection .dsr keeps an rdoConnection (lb_uc) and tells it the designer:
+ * lb_ucdef (name, connect, cursor, login, query timeout, prompt), lb_ucquery (name, SQL, procedure, MaxRows,
+ * RowsetSize, KeysetSize, BindThreshold, QueryTimeout), lb_ucparam (name, direction, ODBC type) for the last
+ * query; lb_ucrun (query, arguments...) runs a query of the designer as its method does: its parameters, WillExecute,
+ * then the rows in LastQueryResults, or the rows affected and QueryComplete for an action (VB6 oracle DEV-31 f_uc31) */
+static int uc_qtype(const char *sql)
+{
+    while (*sql && (isspace((unsigned char)*sql) || *sql == '(')) sql++;
+    return strncasecmp(sql, "select", 6) ? 1 : 0;
+}
+static void uc_queries(rcn *k)
+{
+    for (int i = 0; i < k->nucq; i++) {
+        ucqry *u = &k->ucq[i];
+        rqry *q = rqry_temp(u->name, u->sql);
+        q->maxrows = u->maxrows; q->rowset = u->rowset; q->keyset = u->keyset; q->bindthr = u->bindthr;
+        q->timeout = u->timeout; q->prepared = 1; q->cursor = 0;
+        q->type = u->isproc ? 0 : uc_qtype(u->sql);
+        for (int j = 0; j < u->np; j++) {
+            rpar *p = (rpar *)vb_onew(&vb_cls_rdo_parameter);
+            free(p->name); p->name = strdup(u->p[j].name);
+            p->dir = u->p[j].dir; p->type = u->p[j].type;
+            rlist_add(q->pars, (vbobj)p, 0);
+        }
+        qry_set_cn(q, k);
+        vb_orelease((vbobj)q);
+    }
+}
+static vbvar uc_run(rcn *k, vb_i32 argc, vbvar *argv)
+{
+    if (!k->connected) {
+        if (k->ucused) rdo_invalid(RDO_SCN);    /* closed: the object of the connection is gone */
+        else rdo_fail(40071, "MSRDO.rdoQuery", RDO_SQRY);
+        return vb_v_empty();
+    }
+    char *nm = argc ? rdo_sdup(argv[0]) : strdup("");
+    rqry *q = 0;
+    for (int i = 0; i < k->qrys->n && !q; i++)
+        if (!strcasecmp(((rqry *)vb_oid(k->qrys->items[i]))->name, nm)) q = (rqry *)vb_oid(k->qrys->items[i]);
+    free(nm);
+    if (!q) { rdo_fail(40041, rl_src[RL_QRYS], 0); return vb_v_empty(); }
+    vb_oaddref((vbobj)q);
+    for (vb_i32 i = 1; i < argc && i - 1 < q->pars->n; i++)
+        vb_vset(&((rpar *)vb_oid(q->pars->items[i - 1]))->value, vb_v_letval(argv[i]));
+    if (rcn_willexecute(k, (vbobj)q) || vb_errpend) { vb_orelease((vbobj)q); return vb_v_empty(); }
+    if (k->lqr) { vbobj r = k->lqr; k->lqr = 0; vb_orelease(r); }
+    int nv;
+    vbvar *vals = qry_vals(q, &nv);
+    if (q->type == 1) {
+        long n = rdo_execute(k, q->sql, vals, nv);
+        if (n >= 0) q->affected = k->affected = n;
+        rcn_querycomplete(k, (vbobj)q, n < 0);
+    } else {
+        vbvar r = rs_open_sql(k, q->sql, vals, nv, q->cursor, q->lock, q->maxrows, k->cursor);
+        if (r.vt == VT_DISPATCH && r.u.o) { k->lqr = r.u.o; vb_oaddref(k->lqr); }
+    }
+    free_vals(vals, nv);
+    vb_orelease((vbobj)q);
+    return vb_v_empty();
+}
+static int uc_member(rcn *k, const char *name, vb_i32 argc, vbvar *argv, vbvar *ret)
+{
+    if (!strcmp(name, "lb_ucdef")) {
+        k->uc = 1;
+        free(k->name); k->name = argc > 0 ? rdo_sdup(argv[0]) : strdup("");
+        free(k->connect); k->connect = argc > 1 ? rdo_sdup(argv[1]) : strdup("");
+        k->cursor = along(argc, argv, 2, 0);
+        k->login = along(argc, argv, 3, 15);
+        k->qtimeout = along(argc, argv, 4, 30);
+        k->ucprompt = along(argc, argv, 5, 2);
+        return 1;
+    }
+    if (!strcmp(name, "lb_ucquery")) {
+        k->ucq = realloc(k->ucq, sizeof(ucqry) * (size_t)(k->nucq + 1));
+        ucqry *u = &k->ucq[k->nucq++];
+        memset(u, 0, sizeof *u);
+        u->name = argc > 0 ? rdo_sdup(argv[0]) : strdup("");
+        u->sql = argc > 1 ? rdo_sdup(argv[1]) : strdup("");
+        u->isproc = along(argc, argv, 2, 0) != 0;
+        u->maxrows = along(argc, argv, 3, 0);
+        u->rowset = along(argc, argv, 4, 100);
+        u->keyset = along(argc, argv, 5, 0);
+        u->bindthr = along(argc, argv, 6, 1024);
+        u->timeout = along(argc, argv, 7, 30);
+        return 1;
+    }
+    if (!strcmp(name, "lb_ucparam")) {
+        if (!k->nucq) return 1;
+        ucqry *u = &k->ucq[k->nucq - 1];
+        u->p = realloc(u->p, sizeof(ucpar) * (size_t)(u->np + 1));
+        ucpar *p = &u->p[u->np++];
+        p->name = argc > 0 ? rdo_sdup(argv[0]) : strdup("");
+        p->dir = along(argc, argv, 1, 0);
+        p->type = along(argc, argv, 2, 12);
+        return 1;
+    }
+    if (!strcmp(name, "lb_ucrun")) { *ret = uc_run(k, argc, argv); return 1; }
+    return 0;
 }
 
 /* ---------------------------------------------------------------- rdoTable */

@@ -677,9 +677,32 @@ class VBProject:
             entries.insert(last + 1, ["Reference", line])
             self.dirty = True
 
+    def add_userconnection(self, name=None):
+        """Project > More ActiveX Designers > Microsoft UserConnection: a .dsr as VB6 makes it, the run mode of the
+        designer referenced before it and RDO 2.0 after it (VB6 oracle DEV-31 d1/UC1.vbp)"""
+        from . import connmodel
+        name = name or self.unique_name("UserConnection")
+        text = connmodel.new_uc_text(name)
+        sf = parse_source(text.replace("\n", "\r\n"), None, "Designer", True, self.encoding)
+        m = Module(self, "Designer", name, name + ".Dsr", sf)
+        m.dirty = True
+        self.modules.append(m)
+        self.add_references([connmodel.REF_RUNMODE])
+        self._vbp_add(m)
+        entries = self.vbp.entries
+        have = {(v or "").split("#")[0].strip().lower() for k, v in entries if v is not None and k.strip() == "Reference"}
+        if connmodel.REF_RDO.split("#")[0].lower() not in have:
+            at = next((i for i, (k, v) in enumerate(entries) if v is not None and k.strip() == "Designer"
+                       and v.strip().lower() == m.rel.lower()), len(entries) - 1)
+            entries.insert(at + 1, ["Reference", connmodel.REF_RDO])
+        self.dirty = True
+        return m
+
     def add_module(self, kind, name=None, add_to_vbp=True):
         if kind in ("DataEnvironment", "DataReport"):
             return self.add_designer(kind, name)
+        if kind == "UserConnection":
+            return self.add_userconnection(name)
         template = kind
         if kind == "MDIForm":                   # an MDI form is a form (Form= in the .vbp, .frm)
             kind = "Form"

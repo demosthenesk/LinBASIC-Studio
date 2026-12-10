@@ -1405,6 +1405,7 @@ class Compiler:
                             ci.persistable = True
                 if not getattr(ast, 'is_form', False) and va.get('vb_predeclaredid') == 'true':
                     ci.predeclared = True
+                ci.no_events = bool(getattr(ast, 'uc_designer', False))   # a UserConnection: no WithEvents (Phase 31)
                 if getattr(ast, 'is_form', False):
                     ci.is_form = True
                     ci.is_mdi = ast.form_root.type_name == 'MDIForm'
@@ -1957,8 +1958,9 @@ class Compiler:
                                                          # a control or a form, by name (StdFont: none come)
                             elif t.startswith('O:') and t[2:] in self.classes and self.classes[t[2:]].is_form:
                                 sym.wev_ctl = True       # WithEvents f As Form1: the events of the form
-                            elif t in ('O:adodb.recordset', 'O:adodb.connection', 'O:stdformat.stddataformat') or t.startswith('O:msxml.'):
-                                sym.wev_ctl = True       # the events of ADO: by name, as a control's
+                            elif t in ('O:adodb.recordset', 'O:adodb.connection', 'O:stdformat.stddataformat',
+                                       'O:rdo.connection') or t.startswith('O:msxml.'):
+                                sym.wev_ctl = True       # the events of ADO (and of RDO's rdoConnection, Phase 31): by name, as a control's
                                 sym.wev_rt = True
                             elif t == 'Object' and self.ext_class(tn):
                                 sym.wev_ext = self.ext_class(tn)[1]   # a class of a component: its events
@@ -1967,6 +1969,9 @@ class Compiler:
                                 sym.wev_com = self.com_events(tn, v)
                             elif not (t.startswith('O:') and t[2:] in self.classes):
                                 self.err("WithEvents needs a class of this project", v)
+                            elif getattr(self.classes[t[2:]], 'no_events', False):
+                                # WithEvents x As UserConnection1 (VB6 oracle DEV-31: the build stops there)
+                                self.err("Object does not source automation events", v)
                         if cls:
                             self.declare(mk, 'private', sym, v)
                             cls.fields.append(sym)

@@ -1,0 +1,10 @@
+Type=Exe
+Reference=*\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\Windows\system32\stdole2.tlb#OLE Automation
+Reference=*\G{8C344710-5FEC-11CF-A0BF-00AA0062BE57}#1.0#0#C:\Program Files\Common Files\DESIGNER\mscdrun.dll#Microsoft Connection Designer Instance 1.0
+Designer=UserConnection1.Dsr
+Reference=*\G{EE008642-64A8-11CE-920F-08002B369A33}#2.0#0#C:\Windows\system32\msrdo20.dll#Microsoft Remote Data Object 2.0
+Module=Mod1; c69_uc_withevents.bas
+Class=CEv; CEv.cls
+Startup="Sub Main"
+Name="c69_uc_withevents"
+ExeName32="c69_uc_withevents.exe"

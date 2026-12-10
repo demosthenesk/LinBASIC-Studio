@@ -217,7 +217,7 @@ def run_all(names, rt, target):
             fp = os.path.join(src, f)
             if os.path.isfile(fp) and os.path.splitext(f)[1].lower() not in ('.frm', '.frx', '.bas', '.cls', '.vbp', '.txt'):
                 shutil.copy(fp, work)
-        if (n.startswith('f_rdo') or n.startswith('f_drep')) and not sqlite_odbc(target):
+        if n.startswith(('f_rdo', 'f_drep', 'f_uc')) and not sqlite_odbc(target):
             print(f"---- {n}: needs unixODBC and the SQLite ODBC driver (sudo apt install unixodbc libsqliteodbc)"
                   + ("; in Wine registered as [SQLite3 ODBC Driver] too" if target != 'linux' else "")
                   + (" -- 32-bit Wine needs a 32-bit driver, which Ubuntu 24 does not have (a limit of the test"

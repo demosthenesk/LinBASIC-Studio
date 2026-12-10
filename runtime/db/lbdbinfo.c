@@ -11,6 +11,7 @@
  * Copyright (C) 2026 Demosthenes Koptsis.
  * GPL-3.0-or-later WITH the LinBASIC Studio Runtime Library Exception (RUNTIME-EXCEPTION). */
 #include "vbdb.h"
+#include "odbc.h"
 #include <stdio.h>
 #include <ctype.h>
 #include <math.h>
@@ -404,8 +405,70 @@ static int server(void)
     return 0;
 }
 
+/* the UserConnection designer of the IDE (Phase 31): ODBC itself (the connect string of the designer)
+ *   lbdbinfo -odbc-procs CONNECT          P<tab>name                          the stored procedures (SQLProcedures)
+ *   lbdbinfo -odbc-proccols CONNECT PROC  C<tab>name<tab>column type<tab>type  of one (SQLProcedureColumns)
+ *   lbdbinfo -odbc-params CONNECT SQL     P<tab>type                          the ? of a statement (SQLDescribeParam)
+ * an error: E<tab>state<tab>text */
+static int odbc_fail(void)
+{
+    const lbo_err *e = lbo_errs();
+    if (lbo_nerr() > 0) printf("E\t%s\t%s\n", e[0].state, e[0].msg);
+    else printf("E\tS1000\tThe driver gave no list\n");
+    return 1;
+}
+static int odbc_designer(int argc, char **argv)
+{
+    char *cs = lb_odbc_cs(argv[2]);
+    lbo_conn *c = lbo_connect(cs ? cs : argv[2], 0, 0);
+    free(cs);
+    if (!c) return odbc_fail();
+    lbo_stmt *st = lbo_stmt_new(c);
+    int r = 0;
+    if (!st) r = odbc_fail();
+    else if (!strcmp(argv[1], "-odbc-procs")) {
+        if (lbo_procedures(st, 0)) r = odbc_fail();
+        else while (lbo_fetch(st) == 1) {
+            lbo_val v;
+            if (!lbo_get(st, 3, LBS_VARCHAR, &v) && v.kind != LBO_NULL && v.s) {
+                char *semi = strchr(v.s, ';');           /* (SQL Server: name;1) */
+                if (semi) *semi = 0;
+                printf("P\t%s\n", v.s);
+            }
+            lbo_val_free(&v);
+        }
+    } else if (!strcmp(argv[1], "-odbc-proccols")) {
+        if (argc < 4 || lbo_procedure_columns(st, argv[3])) r = odbc_fail();
+        else while (lbo_fetch(st) == 1) {
+            lbo_val n, k, t;
+            if (lbo_get(st, 4, LBS_VARCHAR, &n)) n.kind = LBO_NULL, n.s = 0;
+            if (lbo_get(st, 5, LBS_INTEGER, &k)) k.kind = LBO_NULL;
+            if (lbo_get(st, 6, LBS_INTEGER, &t)) t.kind = LBO_NULL;
+            printf("C\t%s\t%d\t%d\n", n.kind != LBO_NULL && n.s ? n.s : "", k.kind != LBO_NULL ? (int)k.iv : 1,
+                   t.kind != LBO_NULL ? (int)t.iv : 4);
+            lbo_val_free(&n);
+        }
+    } else {
+        if (argc < 4 || lbo_prepare(st, argv[3])) r = odbc_fail();
+        else {
+            int n = lbo_nparams(st);
+            for (int i = 1; i <= n; i++) {
+                int ty = 0, dec = 0, nl = 0; unsigned long sz = 0;
+                printf("P\t%d\n", lbo_describe_param(st, i, &ty, &sz, &dec, &nl) ? 4 : ty);   /* (VB6: SQL_INTEGER) */
+            }
+        }
+    }
+    if (st) lbo_stmt_free(st);
+    lbo_disconnect(c);
+    return r;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc >= 3 && !strncmp(argv[1], "-odbc-", 6)) {
+        vb_init(1, argv);
+        return odbc_designer(argc, argv);
+    }
     if (argc >= 2 && !strcmp(argv[1], "-server")) {
         vb_init(1, argv);
         return server();

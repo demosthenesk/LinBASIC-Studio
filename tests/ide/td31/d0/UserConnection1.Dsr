@@ -1,0 +1,29 @@
+VERSION 5.00
+Begin {FB079AE3-551B-11CF-A0BE-00AA0062BE57} UserConnection1 
+   ClientHeight    =   5640
+   ClientLeft      =   0
+   ClientTop       =   0
+   ClientWidth     =   19095
+   _ExtentX        =   33681
+   _ExtentY        =   9948
+   _Version        =   393216
+   UserName        =   "tester"
+   Attributes      =   "Database=Z:\VB-TESTS\DEV-31\uc.db"
+   DriverName      =   "SQLite3 ODBC Driver"
+   PromptBehaviour =   1
+   QueryTimeout    =   40
+   LoginTimeout    =   20
+   CursorDriver    =   3
+   UseCustom       =   -1  'True
+   DesignPersist   =   -1  'True
+   RunModePersist  =   -1  'True
+   TypeLibGuid     =   "{58345BEF-3F78-4175-860C-E5A6C182CF47}"
+   TypeInfoGuid    =   "{76F421D0-D974-49D6-B867-DAFE2E574AC7}"
+   TypeInfoCookie  =   0
+   QueryCount      =   0
+End
+Attribute VB_Name = "UserConnection1"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False

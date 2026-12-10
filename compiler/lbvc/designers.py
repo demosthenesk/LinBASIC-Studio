@@ -10,6 +10,7 @@
 DE_GUID = '{C0E45035-5775-11D0-B388-00A0C9055D8E}'
 REPORT_GUID = '{78E93846-85FD-11D0-8487-00A0C90DC8A9}'
 ADDIN_GUID = '{AC0714F6-3D04-11D1-AE7D-00A0C90F26F4}'     # the Add-In designer (Connect of an add-in project)
+UC_GUID = '{FB079AE3-551B-11CF-A0BE-00AA0062BE57}'        # the UserConnection designer of RDO (Phase 31)
 
 # AggFunction of the .dsr (3 COUNT: the VB98 sample DataRept)
 AGG_FUNCS = {0: '', 1: 'ANY', 2: 'AVG', 3: 'COUNT', 4: 'MAX', 5: 'MIN', 6: 'STDEV', 7: 'SUM'}
@@ -23,6 +24,8 @@ def designer_kind(sf):
         return 'DataReport'
     if g == ADDIN_GUID:
         return 'AddIn'
+    if g == UC_GUID:
+        return 'UserConnection'
     return None
 
 
@@ -548,3 +551,113 @@ def addin_host_source(connect):
     return ['Attribute VB_Name = "LbAddInHost"', 'Option Explicit', 'Sub Main()',
             f'    Dim lb_connect As {connect}', f'    Set lb_connect = New {connect}',
             '    LbAddIn_HostRun lb_connect', 'End Sub']
+
+
+# ---------------------------------------------------------------- UserConnection (Phase 31)
+# OLEDataType of a parameter (a VARTYPE) -> the type of the argument of its method (VB6 oracle DEV-31: the type library
+# VB6 makes of the designer, UserConnection1.DCA)
+UC_VBTYPES = {2: 'Integer', 3: 'Long', 4: 'Single', 5: 'Double', 6: 'Currency', 7: 'Date', 8: 'String', 11: 'Boolean',
+              12: 'Variant', 17: 'Byte'}
+UC_EVENTS = [   # the events of the designer: the rdoConnection's, forwarded to UserConnection_<event>
+    ('BeforeConnect', 'ConnectString As String, Prompt As Variant', 'ConnectString, Prompt'),
+    ('Connect', 'ByVal ErrorOccurred As Boolean', 'ErrorOccurred'),
+    ('Disconnect', '', ''),
+    ('QueryComplete', 'Query As RDO.rdoQuery, ByVal ErrorOccurred As Boolean', 'Query, ErrorOccurred'),
+    ('QueryTimeout', 'Query As RDO.rdoQuery, Cancel As Boolean', 'Query, Cancel'),
+    ('WillExecute', 'Query As RDO.rdoQuery, Cancel As Boolean', 'Query, Cancel'),
+]
+
+
+def _num(v, default=0):
+    try:
+        return int(str(v).split("'")[0].strip())
+    except (TypeError, ValueError):
+        return default
+
+
+def uc_connect(p):
+    """the Connect of a UserConnection as VB6 makes it of the designer (VB6 oracle DEV-31 d1, d2, d3):
+    DRIVER={..};SERVER=..; or DSN=..; then UID / PWD when a user is given, then the other attributes"""
+    if _num(p.get('usecustom')):
+        parts = ['DRIVER={%s}' % (p.get('drivername') or '')]
+        if p.get('servername'):
+            parts.append('SERVER=' + str(p.get('servername')))
+    else:
+        parts = ['DSN=' + str(p.get('datasourcename') or '')]
+    if p.get('username') or p.get('password'):
+        parts += ['UID=' + str(p.get('username') or ''), 'PWD=' + str(p.get('password') or '')]
+    if p.get('attributes'):
+        parts.append(str(p.get('attributes')))
+    return ';'.join(parts)
+
+
+def uc_queries(root):
+    """the queries of a UserConnection .dsr: [(name, sql, is a procedure, props, [(name, method name, direction,
+    ODBC type, OLE type)])]"""
+    import re
+    out = []
+    for b in sorted(_blocks(root, 'Query'), key=lambda b: int(b.name[5:])):
+        q = _props(b)
+        pars = []
+        for i, pb in enumerate(sorted(_blocks(b, 'Parameter'), key=lambda x: int(x.name[9:]))):
+            pp = _props(pb)
+            nm = str(pp.get('username') or pp.get('realname') or f'Param{i + 1}')
+            arg = nm if re.fullmatch(r'[A-Za-z]\w{0,39}', nm) else f'lb_p{i}'
+            pars.append((nm, arg, _num(pp.get('direction')), _num(pp.get('odbcdatatype'), 12), _num(pp.get('oledatatype'), 12)))
+        isproc = bool(q.get('storedprocname')) or (q.get('storedprocedure') is not None and _num(q.get('storedprocedure')))
+        sql = str(q.get('callsyntax') or '') if q.get('callsyntax') else str(q.get('statement') or '')
+        out.append((str(q.get('name') or b.name), sql, isproc, q, pars))
+    return out
+
+
+def userconn_source(sf):
+    """the VB code of the class of a UserConnection .dsr (RDO): an rdoConnection inside (lb_uc) told the designer,
+    one method for each query, the members of the connection reached through it (lb_inner), its events sent to the
+    UserConnection_ procedures of the code (VB6 oracle DEV-31 f_uc31)"""
+    import re
+    name = sf.name
+    root = sf.root
+    p = _props(root)
+    user = list(sf.code)
+    opts = []
+    for i, ln in enumerate(user):
+        if ln.strip().lower().startswith('option '):
+            opts.append(ln)
+            user[i] = ''
+    low = '\n'.join(user).lower()
+
+    def has(ev):
+        return re.search(r'(?m)^\s*(?:private\s+|public\s+|friend\s+)?sub\s+userconnection_' + ev.lower() + r'\s*\(',
+                         low) is not None
+
+    queries = uc_queries(root)
+    decls = list(opts) + ["' ---- made by LinBASIC Studio from the UserConnection designer",
+                          'Private WithEvents lb_uc As RDO.rdoConnection', '']
+    L = ['Private Sub Class_Initialize()', '    Set lb_uc = New RDO.rdoConnection',
+         f'    lb_uc.lb_ucdef {_s(name)}, {_s(uc_connect(p))}, {_num(p.get("cursordriver"))}, '
+         f'{_num(p.get("logintimeout"), 15)}, {_num(p.get("querytimeout"), 30)}, {_num(p.get("promptbehaviour"), 2)}']
+    for qn, sql, isproc, q, pars in queries:
+        L.append(f'    lb_uc.lb_ucquery {_s(qn)}, {_s(sql)}, {int(bool(isproc))}, {_num(q.get("maxrows"))}, '
+                 f'{_num(q.get("rowsetsize"), 100)}, {_num(q.get("keysetsize"))}, {_num(q.get("bindthreshold"), 1024)}, '
+                 f'{_num(q.get("querytimeout"), 30)}')
+        for nm, _arg, d, odbc, _ole in pars:
+            L.append(f'    lb_uc.lb_ucparam {_s(nm)}, {d}, {odbc}')
+    if has('Initialize'):
+        L.append('    UserConnection_Initialize')
+    L += ['End Sub', '', 'Private Sub Class_Terminate()']
+    if has('Terminate'):
+        L.append('    UserConnection_Terminate')
+    L += ['End Sub', '',
+          'Public Property Get lb_inner() As Object', '    Set lb_inner = lb_uc', 'End Property', '']
+    for ev, params, args in UC_EVENTS:
+        if has(ev):
+            L += [f'Private Sub lb_uc_{ev}({params})', f'    UserConnection_{ev} {args}'.rstrip(), 'End Sub', '']
+    for qn, sql, isproc, q, pars in queries:   # a query is a method: its parameters are its arguments
+        if not re.fullmatch(r'[A-Za-z]\w{0,39}', qn):
+            continue
+        sig = ', '.join(f'{"ByVal " if d == 0 else ""}{arg} As {UC_VBTYPES.get(ole, "Variant")}'
+                        for _nm, arg, d, _odbc, ole in pars)
+        call = ', '.join([_s(qn)] + [arg for _nm, arg, _d, _o, _ole in pars])
+        L += [f'Public Sub {qn}({sig})', f'    lb_uc.lb_ucrun {call}', 'End Sub', '']
+    attrs = [(n, v) for n, v, _ in sf.attributes]
+    return [(name, (decls, user, L), attrs)]

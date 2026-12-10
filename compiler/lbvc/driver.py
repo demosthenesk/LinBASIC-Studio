@@ -72,15 +72,15 @@ def load_module(path, encoding, consts=None):
 
 def load_designer(path, encoding, consts=None):
     """the modules of a designer (.dsr): a DataEnvironment becomes a class with a default instance"""
-    from .designers import designer_kind, dataenv_source, datareport_source, addin_source
+    from .designers import designer_kind, dataenv_source, datareport_source, addin_source, userconn_source
     sf = load_source(path, encoding=encoding)
     kind = designer_kind(sf)
-    if kind not in ('DataEnvironment', 'DataReport', 'AddIn'):
+    if kind not in ('DataEnvironment', 'DataReport', 'AddIn', 'UserConnection'):
         raise VBError(f"the designer {sf.root.type_name if sf.root else ''} ({kind or 'unknown'}) is not supported yet", 1, 1, path)
     hl = header_lines(path, encoding)
     out = []
     mods = dataenv_source(sf) if kind == 'DataEnvironment' else addin_source(sf) if kind == 'AddIn' else \
-        datareport_source(sf, path)
+        userconn_source(sf) if kind == 'UserConnection' else datareport_source(sf, path)
     for name, (decls, user, procs), attrs in mods:
         if user:                                # the code of the .dsr keeps its line numbers
             if len(decls) > hl:
@@ -104,6 +104,7 @@ def load_designer(path, encoding, consts=None):
         ast.form_dir = os.path.dirname(os.path.abspath(path))
         ast.form_enc = encoding
         ast.addin = kind == 'AddIn'             # the Connect of an add-in (phase 12.5)
+        ast.uc_designer = kind == 'UserConnection'
         out.append((name, ast))
     return out
 

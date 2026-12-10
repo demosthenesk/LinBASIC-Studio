@@ -481,6 +481,43 @@ def local_vars(text, line):
 
 
 # ---------------------------------------------------------------- the engine
+# the members of a UserConnection designer (Phase 31): its queries, then those of DConnectionDesigner of
+# ConnectionDesignerRunMode (MSCDRUN.DLL) that are not hidden
+UC_MEMBERS = [
+    ("AsyncCheckInterval", "prop", [], "Long"), ("BeginTrans", "method", [], None), ("Cancel", "method", [], None),
+    ("Close", "method", [], None), ("CommitTrans", "method", [], None), ("Connect", "prop", [], "String"),
+    ("CreateQuery", "method", [{"name": "Name", "type": "String"}, {"name": "SqlString", "type": "Variant"}],
+     "RDO.rdoQuery"),
+    ("CursorDriver", "prop", [], "RDO.CursorDriverConstants"),
+    ("EstablishConnection", "method", [{"name": "Prompt", "optional": True}, {"name": "ReadOnly", "optional": True},
+                                       {"name": "Options", "optional": True}], None),
+    ("Execute", "method", [{"name": "Source", "type": "String"}, {"name": "Options", "optional": True}], None),
+    ("hDbc", "prop", [], "Long"), ("LastQueryResults", "prop", [], "RDO.rdoResultset"),
+    ("LoginTimeout", "prop", [], "Long"), ("Name", "prop", [], "String"),
+    ("OpenResultset", "method", [{"name": "Name", "type": "String"}, {"name": "Type", "optional": True},
+                                 {"name": "LockType", "optional": True}, {"name": "Option", "optional": True}],
+     "RDO.rdoResultset"),
+    ("QueryTimeout", "prop", [], "Long"), ("rdoQueries", "prop", [], "RDO.rdoQueries"),
+    ("rdoResultsets", "prop", [], "RDO.rdoResultsets"), ("rdoTables", "prop", [], "RDO.rdoTables"),
+    ("RollbackTrans", "method", [], None), ("RowsAffected", "prop", [], "Long"),
+    ("StillExecuting", "prop", [], "Boolean"), ("Transactions", "prop", [], "Boolean"),
+    ("Updatable", "prop", [], "Boolean"), ("Version", "prop", [], "String")]
+
+
+def uc_members(mod):
+    from .connmodel import UcModel, VB_TYPES
+    vb = {v: t.split(" ")[0].replace("Float", "Single") for t, v in VB_TYPES}
+    out = []
+    try:
+        queries = UcModel(mod.sf).queries
+    except Exception:                           # noqa: BLE001 - a .dsr that does not read: its members only
+        queries = []
+    for q in queries:
+        out.append(Member(q.name, "method", [{"name": p.name, "type": vb.get(p.ole, "Variant")} for p in q.params]))
+    out += [Member(n, k, ps, r, lib="ConnectionDesignerRunMode") for n, k, ps, r in UC_MEMBERS]
+    return out
+
+
 class IntelliSense:
     def __init__(self, project):
         self.project = project
@@ -633,6 +670,8 @@ class IntelliSense:
                 out += self.tl.members(base)
                 for n, t, arr in mod.controls():
                     out.append(Member(n, "control", returns=t))
+            if mod.kind == "Designer" and mod.designer_kind == "UserConnection":
+                out += uc_members(mod)
             for low, mem in ci.procs.items():
                 if mem.kind == "event":
                     continue

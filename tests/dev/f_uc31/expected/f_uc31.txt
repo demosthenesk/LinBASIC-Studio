@@ -1,0 +1,82 @@
+== new
+ev Initialize name=[UserConnection1]
+typename=UserConnection1 name=[UserConnection1] cursor=3 login=20 qtime=40 async=1000
+connect=[DRIVER={SQLite3 ODBC Driver};UID=tester;PWD=;Database=Z:\VB-TESTS\DEV-31\uc.db]
+hello=hello you from UserConnection1
+  queries count ! 40071 [MicrosoftRDO.RdoQuery] The rdoConnection object is not connected to a data source.
+    rdoError 40071 state= [MSRDO.rdoQuery] The rdoConnection object is not connected to a data source.
+  query before the connection ! 40071 [MicrosoftRDO.RdoQuery] The rdoConnection object is not connected to a data source.
+    rdoError 40071 state= [MSRDO.rdoQuery] The rdoConnection object is not connected to a data source.
+  lqr ! 40071 [MicrosoftRDO.RdoConnection] The rdoConnection object is not connected to a data source.
+    rdoError 40071 state= [MSRDO.rdoConnection] The rdoConnection object is not connected to a data source.
+== establish
+connect=[Driver={SQLite3 ODBC Driver};Database=<app>\uc31.dbWRONG]
+ev BeforeConnect cs=[Driver={SQLite3 ODBC Driver};Database=<app>\uc31.db] prompt=1 type=Integer
+ev Connect error=False cs=[Driver={SQLite3 ODBC Driver};Database=<app>\uc31.db]
+after: name=[UserConnection1] connect=[Driver={SQLite3 ODBC Driver};Database=<app>\uc31.db] updatable=True executing=False trans=True
+queries=4
+ q qByYear sql=[SELECT Au_ID, YearBorn FROM Authors WHERE YearBorn > ? ORDER BY Au_ID] type=0 maxrows=3 rowset=50 timeout=40 prepared=True bind=1024 keyset=0 cursor=0 lock=1 params=1
+   p pYear dir=0 type=4 value=[]
+ q qTitles sql=[SELECT Yr, Au_ID FROM Titles WHERE Au_ID = ? AND Yr >= ? ORDER BY Yr] type=0 maxrows=0 rowset=100 timeout=40 prepared=True bind=1024 keyset=0 cursor=0 lock=1 params=2
+  param ! 40042 [MSRDO20.DLL] Can't assign or read value to or from unbound parameter.
+    rdoError 40042 state= [MSRDO.rdoParameter] Can't assign or read value to or from unbound parameter.
+  param ! 40042 [MSRDO20.DLL] Can't assign or read value to or from unbound parameter.
+    rdoError 40042 state= [MSRDO.rdoParameter] Can't assign or read value to or from unbound parameter.
+ q qCount sql=[SELECT COUNT(*) AS N FROM Authors] type=0 maxrows=0 rowset=100 timeout=40 prepared=True bind=2048 keyset=5 cursor=0 lock=1 params=0
+ q qAdd sql=[INSERT INTO Titles (Title, Au_ID, Yr) VALUES (?, ?, ?)] type=1 maxrows=0 rowset=100 timeout=40 prepared=True bind=1024 keyset=0 cursor=0 lock=1 params=3
+   p sTitle dir=0 type=12 value=[]
+   p nAu dir=0 type=4 value=[]
+   p nYr dir=0 type=4 value=[]
+== queries
+ev WillExecute qByYear cancel=False sql=[SELECT Au_ID, YearBorn FROM Authors WHERE YearBorn > ? ORDER BY Au_ID] params: 1949
+qByYear: (1|1950) (2|1962) (3|1971) type=0
+param after=1949
+ev WillExecute qTitles cancel=False sql=[SELECT Yr, Au_ID FROM Titles WHERE Au_ID = ? AND Yr >= ? ORDER BY Yr] params:!40042!40042
+qTitles: (1990|1) (1995|1)
+ev WillExecute qCount cancel=False sql=[SELECT COUNT(*) AS N FROM Authors] params:
+qCount: (5)
+ev WillExecute qAdd cancel=False sql=[INSERT INTO Titles (Title, Au_ID, Yr) VALUES (?, ?, ?)] params: New Book 3 2005
+ev QueryComplete qAdd error=False
+qAdd rows=1 lqr nothing=True
+  qByYear x ! 13 [f_uc31] Type mismatch
+== cancel
+ev WillExecute qCount cancel=False sql=[SELECT COUNT(*) AS N FROM Authors] params:
+== connection methods
+ev WillExecute *Anonymous* cancel=False sql=[UPDATE Authors SET YearBorn = YearBorn + 1 WHERE Au_ID < 3] params:
+ev QueryComplete *Anonymous* error=False
+execute rows=2
+ev WillExecute SELECT Au_ID, YearBorn FROM Authors WHERE Au_ID < 3 ORDER BY Au_ID cancel=False sql=[SELECT Au_ID, YearBorn FROM Authors WHERE Au_ID < 3 ORDER BY Au_ID] params:
+open: (1|1951) (2|1963)
+ev WillExecute *Anonymous* cancel=False sql=[DELETE FROM Titles] params:
+ev QueryComplete *Anonymous* error=False
+ev WillExecute qCount cancel=False sql=[SELECT COUNT(*) AS N FROM Authors] params:
+after rollback: (5)
+ev WillExecute SELECT COUNT(*) FROM Titles cancel=False sql=[SELECT COUNT(*) FROM Titles] params:
+titles: (5)
+resultsets=4
+ev WillExecute qTmp cancel=False sql=[SELECT YearBorn FROM Authors WHERE Au_ID = ?] params:!40042
+qTmp: (1963) queries=5
+queries after close=4
+== close
+ev Disconnect
+  qCount after close ! 40011 [MicrosoftRDO.RdoConnection] Object is invalid or not set.
+connect after close=[Driver={SQLite3 ODBC Driver};Database=<app>\uc31.db]
+ev BeforeConnect cs=[Driver={SQLite3 ODBC Driver};Database=<app>\uc31.db] prompt=1 type=Integer
+ev Connect error=False cs=[Driver={SQLite3 ODBC Driver};Database=<app>\uc31.db]
+ev WillExecute qCount cancel=False sql=[SELECT COUNT(*) AS N FROM Authors] params:
+again: (5)
+ev Disconnect
+ev Terminate
+set nothing done
+== second designer
+uc2 name=[UserConnection2] connect=[DSN=MS Access Database;DBQ=Z:\VB-TESTS\DEV-31\uc.mdb] cursor=0 login=15 qtime=30
+== bad
+ev Initialize name=[UserConnection1]
+ev BeforeConnect cs=[Driver={No Such Driver};Database=x] prompt=1 type=Integer
+ev Connect error=True cs=[Driver={No Such Driver};Database=x]
+  bad establish ! 40002 [f_uc31] Application-defined or object-defined error
+    rdoError 0 state=IM002 [ODBC] IM002: [Microsoft][ODBC Driver Manager] Data source name not found and no default driver specified
+  bad query ! 40071 [MicrosoftRDO.RdoQuery] The rdoConnection object is not connected to a data source.
+    rdoError 40071 state= [MSRDO.rdoQuery] The rdoConnection object is not connected to a data source.
+ev Terminate
+end

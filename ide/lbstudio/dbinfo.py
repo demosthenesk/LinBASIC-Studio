@@ -196,3 +196,36 @@ def ado_columns(connect, table):
         return [f[0] for f in ado_fields(connect, 2, table)]
     except AdoError:
         return []
+
+
+# ---------------------------------------------------------------- ODBC (the UserConnection designer, phase 31)
+def _odbc(cmd, connect, *args):
+    """lbdbinfo -odbc-procs / -odbc-proccols / -odbc-params: [fields] of its lines, AdoError with the ODBC error"""
+    t = tool()
+    if t is None:
+        raise AdoError("lbdbinfo is not built (runtime/db/build.sh)")
+    try:
+        r = subprocess.run([t, "-odbc-" + cmd, connect, *args], capture_output=True, text=True, timeout=60,
+                           **paths.NO_WINDOW)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise AdoError(str(e))
+    rows = [line.split("\t") for line in r.stdout.splitlines() if "\t" in line]
+    err = next((x for x in rows if x[0] == "E"), None)
+    if err is not None or r.returncode != 0:
+        raise AdoError(f"[{err[1]}] {err[2]}" if err and len(err) > 2 else (r.stderr.strip() or "the connection failed"))
+    return rows
+
+
+def odbc_procedures(connect):
+    """the stored procedures of an ODBC connection (Insert Stored Procedures)"""
+    return [x[1] for x in _odbc("procs", connect) if x[0] == "P" and len(x) > 1]
+
+
+def odbc_procedure_columns(connect, proc):
+    """[(name, column type of SQLProcedureColumns, ODBC type)] of a stored procedure"""
+    return [(x[1], int(x[2]), int(x[3])) for x in _odbc("proccols", connect, proc) if x[0] == "C" and len(x) > 3]
+
+
+def odbc_params(connect, sql):
+    """the ODBC types of the ? of a statement, as the driver describes them"""
+    return [int(x[1]) for x in _odbc("params", connect, sql) if x[0] == "P" and len(x) > 1]

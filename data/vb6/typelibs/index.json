@@ -508,5 +508,15 @@
   "helpfile": "CTRLREF.HLP",
   "types": 7,
   "members": 59
+ },
+ {
+  "short": "ConnectionDesignerRunMode",
+  "library": "ConnectionDesignerRunMode",
+  "guid": "{8C344710-5FEC-11CF-A0BF-00AA0062BE57}",
+  "version": "1.0",
+  "file": "MSCDRUN.DLL",
+  "helpfile": "",
+  "types": 2,
+  "members": 35
  }
 ]

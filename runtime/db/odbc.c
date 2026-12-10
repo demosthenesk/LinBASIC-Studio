@@ -55,6 +55,9 @@ static struct {
     SQLRETURN (SQL_API *PrimaryKeysW)(SQLHSTMT, SQLWCHAR *, SQLSMALLINT, SQLWCHAR *, SQLSMALLINT, SQLWCHAR *, SQLSMALLINT);
     SQLRETURN (SQL_API *StatisticsW)(SQLHSTMT, SQLWCHAR *, SQLSMALLINT, SQLWCHAR *, SQLSMALLINT, SQLWCHAR *, SQLSMALLINT, SQLUSMALLINT, SQLUSMALLINT);
     SQLRETURN (SQL_API *DriversW)(SQLHENV, SQLUSMALLINT, SQLWCHAR *, SQLSMALLINT, SQLSMALLINT *, SQLWCHAR *, SQLSMALLINT, SQLSMALLINT *);
+    /* the stored procedures (the UserConnection designer, Phase 31): a driver manager may not have them */
+    SQLRETURN (SQL_API *ProceduresW)(SQLHSTMT, SQLWCHAR *, SQLSMALLINT, SQLWCHAR *, SQLSMALLINT, SQLWCHAR *, SQLSMALLINT);
+    SQLRETURN (SQL_API *ProcedureColumnsW)(SQLHSTMT, SQLWCHAR *, SQLSMALLINT, SQLWCHAR *, SQLSMALLINT, SQLWCHAR *, SQLSMALLINT, SQLWCHAR *, SQLSMALLINT);
     SQLHENV env;
 } O;
 
@@ -93,6 +96,8 @@ int lbo_available(void)
     S(GetDiagRecW, "SQLGetDiagRecW") S(TablesW, "SQLTablesW") S(ColumnsW, "SQLColumnsW")
     S(PrimaryKeysW, "SQLPrimaryKeysW") S(DriversW, "SQLDriversW") S(StatisticsW, "SQLStatisticsW")
 #undef S
+    *(void **)&O.ProceduresW = sym(h, "SQLProceduresW");
+    *(void **)&O.ProcedureColumnsW = sym(h, "SQLProcedureColumnsW");
     if (!SQL_SUCCEEDED(O.AllocHandle(SQL_HANDLE_ENV, SQL_NULL_HANDLE, &O.env))) return 0;
     /* ODBC 2, as MSDASQL (VB6 oracle d_odbc1: the states are S1000 ...) */
     O.SetEnvAttr(O.env, SQL_ATTR_ODBC_VERSION, (SQLPOINTER)(intptr_t)2, 0);
@@ -596,6 +601,24 @@ int lbo_primary_keys(lbo_stmt *s, const char *cat, const char *sch, const char *
     SQLWCHAR *a = wn(cat), *b = wn(sch), *c = wn(tab);
     SQLRETURN r = O.PrimaryKeysW(s->st, a, a ? SQL_NTS : 0, b, b ? SQL_NTS : 0, c, c ? SQL_NTS : 0);
     free(a); free(b); free(c);
+    return check(s, r);
+}
+/* the stored procedures of the database (SQLProcedures: 3 PROCEDURE_NAME), the parameters and columns of one
+ * (SQLProcedureColumns: 4 COLUMN_NAME, 5 COLUMN_TYPE, 6 DATA_TYPE); -1 when the driver manager has none */
+int lbo_procedures(lbo_stmt *s, const char *proc)
+{
+    if (!O.ProceduresW) return -1;
+    SQLWCHAR *c = wn(proc);
+    SQLRETURN r = O.ProceduresW(s->st, 0, 0, 0, 0, c, c ? SQL_NTS : 0);
+    free(c);
+    return check(s, r);
+}
+int lbo_procedure_columns(lbo_stmt *s, const char *proc)
+{
+    if (!O.ProcedureColumnsW) return -1;
+    SQLWCHAR *c = wn(proc);
+    SQLRETURN r = O.ProcedureColumnsW(s->st, 0, 0, 0, 0, c, c ? SQL_NTS : 0, 0, 0);
+    free(c);
     return check(s, r);
 }
 /* the indexes of a table (SQLStatistics; unique_only: SQL_INDEX_UNIQUE) */

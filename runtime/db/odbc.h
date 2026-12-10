@@ -49,6 +49,8 @@ int lbo_tables(lbo_stmt *s, const char *cat, const char *sch, const char *tab, c
 int lbo_columns(lbo_stmt *s, const char *cat, const char *sch, const char *tab, const char *col);
 int lbo_primary_keys(lbo_stmt *s, const char *cat, const char *sch, const char *tab);
 int lbo_statistics(lbo_stmt *s, const char *cat, const char *sch, const char *tab, int unique_only);
+int lbo_procedures(lbo_stmt *s, const char *proc);
+int lbo_procedure_columns(lbo_stmt *s, const char *proc);
 /* shared with DAO (ado_odbc.inc): the ODBC connection string of a connect string ("DSN=...;Database=..."), the text
  * of a diagnostic as Windows gives it, a value of ODBC as a Variant */
 char *lb_odbc_cs(const char *cs);

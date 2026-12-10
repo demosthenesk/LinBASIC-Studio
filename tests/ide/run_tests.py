@@ -4393,8 +4393,9 @@ def t_menus87(d):
     assert not edit["Can't Undo"].isEnabled() and not edit["Paste Lin&k"].isEnabled()
     assert not edit["Insert Fi&le..."].isEnabled() and not edit["&Find..."].isEnabled()
     proj = {t: a for t, _, a in _menu_items(next(a.menu() for a in mb.actions() if a.text() == "&Project"))}
-    for t in ("Add User &Document", "Add WebClass", "Add DHTML Page", "More ActiveX Desi&gners..."):
+    for t in ("Add User &Document", "Add WebClass", "Add DHTML Page"):
         assert not proj[t].isEnabled(), t
+    assert proj["More ActiveX Desi&gners..."].isEnabled()     # (phase 31: Microsoft UserConnection)
     assert proj["Add &Form"].isEnabled() and proj["&Remove Form1"].isEnabled()
     w._update_file_actions()                    # one project, no group: Make Project Group... grey (me2-23)
     assert not w.a_make_group.isEnabled()
@@ -4762,8 +4763,7 @@ def t_resedit86(d):
         assert [t for t, _ in sub] == ["Form", "MDI Form", "Module", "Class Module", "User Control", "Property Page",
                                        "User Document", "WebClass", "Data Report", "DHTML Page", "Data Environment",
                                        "More ActiveX Designers...", "Add File...", "Resource File"], sub
-        assert [t for t, on in sub if not on] == ["User Document", "WebClass", "DHTML Page",
-                                                   "More ActiveX Designers..."], sub     # (MDI Form: 8.7A)
+        assert [t for t, on in sub if not on] == ["User Document", "WebClass", "DHTML Page"], sub   # (MDI Form: 8.7A)
         # Delete and one Undo; Duplicate: the largest id + 1
         item = next(it for it in ed.res.items if it.kind == "bitmap")
         ed.select(item)
@@ -5178,7 +5178,7 @@ def t_pe87(d):
     assert [t for t, _ in sub] == ["Form", "MDI Form", "Module", "Class Module", "User Control", "Property Page",
                                    "User Document", "WebClass", "Data Report", "DHTML Page", "Data Environment",
                                    "More ActiveX Designers...", "Add File..."], sub          # (me5-10)
-    assert [t for t, on in sub if not on] == ["User Document", "WebClass", "DHTML Page", "More ActiveX Designers..."]
+    assert [t for t, on in sub if not on] == ["User Document", "WebClass", "DHTML Page"]   # (31: UserConnection)
     assert all(not a.icon().isNull() for a in add.actions()[:7])
     # Properties of the project: "Project1 Project", (Name) only; a new name goes to the .vbp (me5-11)
     w.tree.setCurrentItem(item("Project1 (Project1)"))
@@ -8512,7 +8512,187 @@ def t_old30(d):
     done(w)
 
 
-TESTS = {"t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
+def t_uc31(d):
+    """the UserConnection designer of RDO (phase 31): the .dsr VB6 wrote (VB6 oracles DEV-31 d0 the connection,
+    d1 two queries of SQL, d2 a DSN and a stored procedure, d3 directions, KeysetSize, BindThreshold, no Prepare,
+    ServerName, Always, Use None) open in the designer and are written again byte for byte; a new one made as in
+    VB6 (More ActiveX Designers, its property dialogs) is the d1 of VB6; its references, events, members, menus"""
+    from lbstudio import conndesign as CD, connmodel as CM, intellisense as IS, vbtypes
+    src = os.path.join(HERE, "td31")
+    refs = "Reference=" + CM.REF_RUNMODE + "\r\nDesigner=%s\r\nReference=" + CM.REF_RDO + "\r\n"
+    for sub, dsr in (("d0", "UserConnection1"), ("d1", "UserConnection1"), ("d2", "UserConnection2"),
+                     ("d3", "UserConnection1")):
+        pd = os.path.join(d, sub)
+        os.makedirs(pd)
+        shutil.copy(os.path.join(src, sub, dsr + ".Dsr"), pd)
+        open(os.path.join(pd, dsr + ".DCA"), "wb").write(b"cache")
+        with open(os.path.join(pd, "UC.vbp"), "w", newline="") as fh:
+            fh.write("Type=Exe\r\n" + refs % (dsr + ".Dsr") + 'Startup="Sub Main"\r\nName="UC"\r\n')
+        w = MainWindow()
+        w.show()
+        w.open_project(os.path.join(pd, "UC.vbp"))
+        m = w.project.module(dsr)
+        assert m.kind == "Designer" and m.designer_kind == "UserConnection", (sub, m.kind, m.designer_kind)
+        dz = w.open_designer(m)
+        app.processEvents()
+        assert type(dz).__name__ == "ConnDesigner", type(dz)
+        assert dz.tree.topLevelItem(0).text(0) == dsr
+        assert [dz.tree.topLevelItem(0).child(i).text(0) for i in range(dz.tree.topLevelItem(0).childCount())] == \
+            [q.name for q in dz.model.queries]
+        n = len(dz.model.queries)
+        assert dz.status.text() == ("1 Query" if n == 1 else f"{n} Queries"), dz.status.text()
+        assert os.path.exists(os.path.join(pd, dsr + ".DCA"))
+        dz.changed()                            # written again by the designer: its .DCA goes (VB6 makes it again)
+        assert not os.path.exists(os.path.join(pd, dsr + ".DCA"))
+        m.save(os.path.join(pd, "out", dsr + ".Dsr"))
+        got = open(os.path.join(pd, "out", dsr + ".Dsr"), "rb").read()
+        exp = open(os.path.join(src, sub, dsr + ".Dsr"), "rb").read()
+        assert got == exp, (sub, "\n".join(a + " | " + b for a, b in zip(exp.decode("cp1252").splitlines(),
+                                                                         got.decode("cp1252").splitlines()) if a != b))
+        m.dirty = False
+        done(w)
+    # ---- a new one, as VB6 made d1 (DEV-31): More ActiveX Designers > Microsoft UserConnection, its properties
+    answers = []
+    CD.ask = lambda parent, text: (answers.append(text), True)[1]
+    CD.tell = lambda parent, text: answers.append(text)
+    from lbstudio import settings
+    settings.S["uc_show_props"] = True
+    settings.S["uc_prompt_delete"] = True
+    w = MainWindow()
+    w.show()
+    p = w.project
+    assert w.a_add_userconn.text() == "Microsoft UserConnection" and w.a_add_userconn.isEnabled()
+    assert w.m_more_designers.menuAction().isEnabled()
+    w.a_add_userconn.trigger()
+    app.processEvents()
+    m = p.module("UserConnection1")
+    assert m is not None and m.designer_kind == "UserConnection"
+    keys = [(k.strip(), (v or "").split("#")[0]) for k, v in p.vbp.entries if v is not None and k.strip() in ("Reference", "Designer")]
+    assert keys[-3:] == [("Reference", CM.REF_RUNMODE.split("#")[0]), ("Designer", "UserConnection1.Dsr"),
+                         ("Reference", CM.REF_RDO.split("#")[0])], keys
+    dz = w.design_windows[m].widget()
+    dlg = dz.dialog                             # the properties of the connection at once (VB6)
+    assert type(dlg).__name__ == "ConnDialog" and dlg.windowTitle() == "UserConnection1 Properties"
+    assert [dlg.tabs.tabText(i) for i in range(3)] == ["Connection", "Authentication", "Miscellaneous"]
+    assert [dlg.prompt.itemText(i) for i in range(3)] == ["Always", "Never", "Only when needed"]
+    assert dlg.prompt.currentText() == "Only when needed" and dlg.login.text() == "15" and dlg.qtimeout.text() == "30"
+    assert [dlg.cursor.itemText(i) for i in range(5)] == CM.CURSORS and dlg.cursor.currentIndex() == 0
+    dlg.use_custom.setChecked(True)
+    dlg.driver.setEditText("SQLite3 ODBC Driver")
+    dlg.attrs.setText("Database=Z:\\VB-TESTS\\DEV-31\\uc.db")
+    dlg.user.setText("tester")
+    dlg.prompt.setCurrentIndex(1)
+    dlg.run_persist.setChecked(True)
+    dlg.design_persist.setChecked(True)
+    dlg.login.setText("20")
+    dlg.qtimeout.setText("40")
+    dlg.cursor.setCurrentIndex(3)
+    dlg.ok()
+    assert answers == [] and not dlg.isVisible()          # (no queries yet: nothing asked)
+    q = dz.insert_query()
+    assert q.name == "Query1" and q.timeout == 40 and dz.status.text() == "1 Query"
+    dlg = dz.dialog
+    assert type(dlg).__name__ == "QueryDialog" and dlg.windowTitle() == "Query1 Properties"
+    assert [dlg.tabs.tabText(i) for i in range(3)] == ["General", "Parameters", "Advanced"]
+    dlg.name.setText("qByYear")
+    dlg.by_sql.setChecked(True)
+    dlg.sql.setPlainText("SELECT Au_ID, Author, YearBorn FROM Authors WHERE YearBorn > ? ORDER BY Au_ID")
+    dlg.tabs.setCurrentIndex(1)
+    assert [dlg.plist.item(i).text() for i in range(dlg.plist.count())] == ["Param1"]
+    assert dlg.podbc.currentData() == 4 and dlg.pvb.currentData() == 3   # (no driver here: SQL_INTEGER, as VB6)
+    assert [dlg.pdir.itemText(i) for i in range(4)] == CM.DIRECTIONS
+    assert dlg.podbc.count() == 23 and dlg.pvb.count() == 10
+    dlg.pname.setText("pYear")
+    dlg.tabs.setCurrentIndex(2)
+    assert dlg.bind.text() == "1024" and dlg.rowset.text() == "100" and dlg.prepare.isChecked()
+    dlg.maxrows.setText("10")
+    dlg.rowset.setText("50")
+    dlg.ok()
+    assert dz.model.queries[0].name == "qByYear" and dz.tree.topLevelItem(0).child(0).text(0) == "qByYear"
+    q = dz.insert_query()
+    dlg = dz.dialog
+    dlg.name.setText("qTitles")
+    dlg.sql.setPlainText("SELECT Title, Yr FROM Titles WHERE Au_ID = ? AND Yr >= ? ORDER BY Yr")
+    dlg.tabs.setCurrentIndex(1)
+    for row, vbt in ((0, 8), (1, 3)):          # (the SQLite driver of VB6 gave SQL_WLONGVARCHAR)
+        dlg.plist.setCurrentRow(row)
+        dlg.podbc.setCurrentIndex(dlg.podbc.findData(-10))
+        dlg.pvb.setCurrentIndex(dlg.pvb.findData(vbt))
+    dlg.ok()
+    assert dz.status.text() == "2 Queries"
+    d1 = os.path.join(d, "new")
+    m.save(os.path.join(d1, "UserConnection1.Dsr"))
+    got = open(os.path.join(d1, "UserConnection1.Dsr"), "rb").read().decode("cp1252")
+    exp = open(os.path.join(src, "d1", "UserConnection1.Dsr"), "rb").read().decode("cp1252")
+    cut = lambda s: [x for x in s.split("\r\n") if "TypeLibGuid" not in x and "TypeInfoGuid" not in x]
+    exp_head = cut(exp[:exp.index("Attribute VB_Exposed = False") + 28])
+    got_head = cut(got[:got.index("Attribute VB_Exposed = False") + 28])
+    assert got_head == exp_head, "\n".join(a + " | " + b for a, b in zip(exp_head, got_head) if a != b)
+    # ---- changing the connection with queries: VB6 asks
+    dz.select("")
+    dlg = dz.properties()
+    dlg.server.setText("srv1")
+    dlg.ok()
+    assert answers == [CD.MSG_CHANGE] and dz.model.server == "srv1"
+    # ---- a name that is not one, two queries of a name; delete asks
+    dz.select("qTitles")
+    dlg = dz.properties()
+    dlg.name.setText("2bad")
+    assert dlg.apply() is False and answers[-1] == CD.MSG_BADNAME
+    dlg.name.setText("QBYYEAR")
+    assert dlg.apply() is False and answers[-1] == CD.MSG_SAMENAME
+    dlg.reject()
+    CD.ask = lambda parent, text: (answers.append(text), False)[1]
+    assert dz.delete() is False and len(dz.model.queries) == 2 and answers[-1] == CD.MSG_DELETE
+    CD.ask = lambda parent, text: (answers.append(text), True)[1]
+    assert dz.delete() is True and [q.name for q in dz.model.queries] == ["qByYear"]
+    menu = dz._menu(dz.tree.rect().center())
+    assert [a.text() for a in menu.actions() if not a.isSeparator()] == \
+        ["&Rename Query", "&Delete", "&View Code", "&Debug Stored Procedure", "Insert &Query",
+         "&Insert Multiple Queries", "&Properties"], [a.text() for a in menu.actions()]
+    menu.close()
+    tips = [a.toolTip() for a in dz.actions_]
+    assert tips == ["Insert Query", "Insert Multiple Queries", "View Code", "Delete Query", "Properties", "Preferences"], tips
+    # ---- stored procedures (Insert Multiple Queries) with the driver's answer given here
+    dz.proc_params = lambda proc: [CM.UcParam("pYear", None, 0, 4, 3), CM.UcParam("Author", None, 0, 12, 8)]
+    made = dz.insert_procs(["qByYear", "spOne"])
+    assert [q.name for q in made] == ["qByYear1", "spOne"], [q.name for q in made]
+    assert made[1].sql == "{ CALL spOne(?, ?) }" and made[1].proc == "spOne"
+    assert CD.call_syntax("p", [CM.UcParam("r", None, 3), CM.UcParam("a")]) == "{ ? = CALL p(?) }"
+    dz.dialog.reject()
+    # ---- the driver at design time: the database next to the project (a Windows path), the types of the ?
+    import sqlite3
+    import subprocess
+    db = sqlite3.connect(os.path.join(d, "uc.db"))
+    db.execute("CREATE TABLE Authors (Au_ID INTEGER, Author VARCHAR(50), YearBorn INTEGER)")
+    db.commit()
+    db.close()
+    dz.project_dir = lambda: d
+    assert CD.design_cs(dz.model.connect(), d) == \
+        "DRIVER={SQLite3 ODBC Driver};SERVER=srv1;UID=tester;PWD=;Database=" + os.path.join(d, "uc.db")
+    assert CD.design_cs("DSN=x;DBQ=Z:\\no\\such.mdb", d) is None      # (no empty database made by the driver)
+    r = subprocess.run(["odbcinst", "-q", "-d"], capture_output=True, text=True)
+    if "SQLite3 ODBC Driver" in r.stdout:
+        assert dz.param_types("SELECT * FROM Authors WHERE Au_ID = ? AND Author = ?") == [-10, -10]
+    # ---- the code window: the object UserConnection and its events (VB6's procedures)
+    cw = w.open_code(m)
+    objs = [cw.obj_box.itemText(i) for i in range(cw.obj_box.count())]
+    assert "UserConnection" in objs, objs
+    evs = [e for e, _ in vbtypes.events("UserConnection")]
+    assert evs == ["BeforeConnect", "Connect", "Disconnect", "Initialize", "QueryComplete", "QueryTimeout",
+                   "Terminate", "WillExecute"], evs
+    # ---- IntelliSense: the queries are methods, the members of the connection
+    names = {x.name for x in IS.IntelliSense(p).members_of(("module", m), None)}
+    assert {"qByYear", "spOne", "EstablishConnection", "LastQueryResults", "rdoQueries", "Connect"} <= names, names
+    w.add_module("Module")
+    code(w, p.module("Module1"), "Sub Main()\n    Dim u As New UserConnection1\n    u.qByYear 1960\nEnd Sub\n")
+    for x in p.modules:
+        x.dirty = False
+    p.dirty = False
+    done(w)
+
+
+TESTS = {"t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir}

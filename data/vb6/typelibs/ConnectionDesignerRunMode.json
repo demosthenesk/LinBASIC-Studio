@@ -1,0 +1,545 @@
+{
+ "library": "ConnectionDesignerRunMode",
+ "short": "ConnectionDesignerRunMode",
+ "guid": "{8C344710-5FEC-11CF-A0BF-00AA0062BE57}",
+ "version": "1.0",
+ "lcid": 1033,
+ "helpfile": "",
+ "file": "MSCDRUN.DLL",
+ "types": [
+  {
+   "name": "DConnectionDesigner",
+   "kind": "dispatch",
+   "guid": "{FB079AE2-551B-11CF-A0BE-00AA0062BE57}",
+   "flags": [
+    "hidden",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "Close",
+     "memid": 11,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    },
+    {
+     "name": "Execute",
+     "memid": 12,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Source",
+       "type": "String",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Options",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "optional"
+       ]
+      }
+     ],
+     "optcount": 1
+    },
+    {
+     "name": "OpenResultSet",
+     "memid": 13,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "RDO.rdoResultset",
+     "params": [
+      {
+       "name": "Name",
+       "type": "String",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Type",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "optional"
+       ]
+      },
+      {
+       "name": "LockType",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "optional"
+       ]
+      },
+      {
+       "name": "Option",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "optional"
+       ]
+      }
+     ],
+     "optcount": 3
+    },
+    {
+     "name": "CreatePreparedStatement",
+     "memid": 14,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "RDO.rdoPreparedStatement",
+     "params": [
+      {
+       "name": "Name",
+       "type": "String",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "SqlString",
+       "type": "Variant",
+       "byref": false,
+       "flags": []
+      }
+     ],
+     "flags": [
+      "hidden"
+     ]
+    },
+    {
+     "name": "BeginTrans",
+     "memid": 15,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    },
+    {
+     "name": "CommitTrans",
+     "memid": 16,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    },
+    {
+     "name": "RollbackTrans",
+     "memid": 17,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    },
+    {
+     "name": "Cancel",
+     "memid": 21,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": []
+    },
+    {
+     "name": "EstablishConnection",
+     "memid": 25,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Prompt",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "optional"
+       ]
+      },
+      {
+       "name": "ReadOnly",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "optional"
+       ]
+      },
+      {
+       "name": "Options",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "optional"
+       ]
+      }
+     ],
+     "optcount": 3
+    },
+    {
+     "name": "CreateQuery",
+     "memid": 30,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "RDO.rdoQuery",
+     "params": [
+      {
+       "name": "Name",
+       "type": "String",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "SqlString",
+       "type": "Variant",
+       "byref": false,
+       "flags": []
+      }
+     ]
+    },
+    {
+     "name": "ExecuteA",
+     "memid": 52,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "Source",
+       "type": "String",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Options",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "optional"
+       ]
+      }
+     ],
+     "optcount": 1,
+     "flags": [
+      "restricted",
+      "hidden"
+     ]
+    },
+    {
+     "name": "OpenResultsetA",
+     "memid": 53,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "RDO.rdoResultset",
+     "params": [
+      {
+       "name": "Name",
+       "type": "String",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Type",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "optional"
+       ]
+      },
+      {
+       "name": "LockType",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "optional"
+       ]
+      },
+      {
+       "name": "Options",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "optional"
+       ]
+      }
+     ],
+     "optcount": 3,
+     "flags": [
+      "restricted",
+      "hidden"
+     ]
+    },
+    {
+     "name": "CreateQueryA",
+     "memid": 54,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "RDO.rdoQuery",
+     "params": [
+      {
+       "name": "Name",
+       "type": "String",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "SqlString",
+       "type": "Variant",
+       "byref": false,
+       "flags": []
+      }
+     ],
+     "flags": [
+      "restricted",
+      "hidden"
+     ]
+    },
+    {
+     "name": "DaoOpenResultsetA",
+     "memid": 55,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "RDO.rdoResultset",
+     "params": [
+      {
+       "name": "Name",
+       "type": "String",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Type",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "optional"
+       ]
+      },
+      {
+       "name": "LockType",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "optional"
+       ]
+      },
+      {
+       "name": "Options",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "optional"
+       ]
+      }
+     ],
+     "optcount": 3,
+     "flags": [
+      "restricted",
+      "hidden"
+     ]
+    },
+    {
+     "name": "rdoResultsets",
+     "memid": 0,
+     "kind": "var",
+     "type": "RDO.rdoResultsets",
+     "flags": [
+      "restricted"
+     ]
+    },
+    {
+     "name": "QueryTimeout",
+     "memid": 1,
+     "kind": "var",
+     "type": "Long"
+    },
+    {
+     "name": "rdoTables",
+     "memid": 2,
+     "kind": "var",
+     "type": "RDO.rdoTables",
+     "flags": [
+      "restricted"
+     ]
+    },
+    {
+     "name": "rdoPreparedStatements",
+     "memid": 3,
+     "kind": "var",
+     "type": "RDO.rdoPreparedStatements",
+     "flags": [
+      "restricted",
+      "hidden"
+     ]
+    },
+    {
+     "name": "Connect",
+     "memid": 5,
+     "kind": "var",
+     "type": "String"
+    },
+    {
+     "name": "Name",
+     "memid": 6,
+     "kind": "var",
+     "type": "String"
+    },
+    {
+     "name": "RowsAffected",
+     "memid": 7,
+     "kind": "var",
+     "type": "Long",
+     "flags": [
+      "restricted"
+     ]
+    },
+    {
+     "name": "Transactions",
+     "memid": 8,
+     "kind": "var",
+     "type": "Boolean",
+     "flags": [
+      "restricted"
+     ]
+    },
+    {
+     "name": "Updatable",
+     "memid": 9,
+     "kind": "var",
+     "type": "Boolean"
+    },
+    {
+     "name": "Version",
+     "memid": 10,
+     "kind": "var",
+     "type": "String",
+     "flags": [
+      "restricted"
+     ]
+    },
+    {
+     "name": "hDbc",
+     "memid": 18,
+     "kind": "var",
+     "type": "Long",
+     "flags": [
+      "restricted"
+     ]
+    },
+    {
+     "name": "StillExecuting",
+     "memid": 19,
+     "kind": "var",
+     "type": "Boolean",
+     "flags": [
+      "restricted"
+     ]
+    },
+    {
+     "name": "AsyncCheckInterval",
+     "memid": 20,
+     "kind": "var",
+     "type": "Long"
+    },
+    {
+     "name": "LastQueryResults",
+     "memid": 22,
+     "kind": "var",
+     "type": "RDO.rdoResultset",
+     "flags": [
+      "restricted"
+     ]
+    },
+    {
+     "name": "CursorDriver",
+     "memid": 23,
+     "kind": "var",
+     "type": "RDO.CursorDriverConstants"
+    },
+    {
+     "name": "LoginTimeout",
+     "memid": 24,
+     "kind": "var",
+     "type": "Long"
+    },
+    {
+     "name": "rdoQueries",
+     "memid": 31,
+     "kind": "var",
+     "type": "RDO.rdoQueries",
+     "flags": [
+      "restricted"
+     ]
+    },
+    {
+     "name": "Owner",
+     "memid": 100,
+     "kind": "var",
+     "type": "RDO._rdoEnvironment",
+     "flags": [
+      "restricted",
+      "hidden",
+      "usesgetlasterror"
+     ]
+    },
+    {
+     "name": "ConnectA",
+     "memid": 45,
+     "kind": "var",
+     "type": "String",
+     "flags": [
+      "restricted",
+      "hidden",
+      "usesgetlasterror"
+     ]
+    },
+    {
+     "name": "NameA",
+     "memid": 46,
+     "kind": "var",
+     "type": "String",
+     "flags": [
+      "restricted",
+      "hidden",
+      "usesgetlasterror"
+     ]
+    },
+    {
+     "name": "VersionA",
+     "memid": 50,
+     "kind": "var",
+     "type": "String",
+     "flags": [
+      "restricted",
+      "hidden",
+      "usesgetlasterror"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "ConnectionDesignerRunMode",
+   "kind": "coclass",
+   "guid": "{8C344712-5FEC-11CF-A0BF-00AA0062BE57}",
+   "flags": [
+    "cancreate"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "DConnectionDesigner",
+     "default": true,
+     "source": false
+    },
+    {
+     "name": "RDO.rdoConnectionEvents",
+     "default": true,
+     "source": true
+    }
+   ]
+  }
+ ]
+}

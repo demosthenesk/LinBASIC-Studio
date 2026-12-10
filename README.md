@@ -494,6 +494,12 @@ VB6 writes, so the projects go on working in VB6.
     their event procedures, forms, classes and modules
   * Extract Procedure (Ctrl+Shift+M)
 * **The designers of the Data Environment and the Data Report.**
+* **The UserConnection designer of RDO:** Project → More ActiveX Designers → Microsoft UserConnection.
+  The connection is a DSN or a DSN-less connect string, with its user, prompt, timeouts and cursor library.
+  Its queries are SQL with parameters or stored procedures (Insert Query, Insert Multiple Queries).
+  The `.dsr` is written as VB6 writes it. VB6 rebuilds the `.DCA` cache next to it, so LinBASIC Studio
+  removes the cache of a designer it changes.
+  Debug Stored Procedure (the T-SQL Debugger of SQL Server) is in the menu but not enabled.
 * **Output:** compile errors and run-time errors go to the Output tab at the bottom (with
   Immediate, Locals, Watches and References), and a double click opens the code at the line.
 * **Temporary files:** everything the IDE writes for a while goes into one folder of its own: the program
@@ -907,7 +913,10 @@ or when you replaced it.
   * Users and Groups need Jet's workgroup security (`system.mdw`), which LinBASIC Studio has not: they
     give Jet's errors for a database without one
 * **RDO 2.0:** rdoEngine, rdoEnvironment, rdoConnection, rdoQuery, rdoResultset and their
-  collections, over ODBC, with the error numbers of RDO.
+  collections, over ODBC, with the error numbers of RDO. The events of an rdoConnection
+  (`WithEvents`: BeforeConnect, Connect, Disconnect, WillExecute, QueryComplete) are raised.
+* **UserConnection:** each query of the designer is a method of it (`MyConn.qByYear 1960`). The rows
+  go to `LastQueryResults`, and the events go to its `UserConnection_` procedures, as in VB6.
 * **Data binding:**
   * the Data control, the ADO Data Control, the RemoteData control, bound controls and the
     BindingCollection. The Data control uses DAO 3.51 in VB6, so its errors have the texts of DAO 3.51

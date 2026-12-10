@@ -500,6 +500,9 @@ class MainWindow(QMainWindow):
         self.a_add_dhtml = self._act(m, "Add DHTML Page", lambda: None)
         self._act(m, "Add Data Environment", lambda: self.add_module("DataEnvironment"))
         self.m_more_designers = m.addMenu("More ActiveX Desi&gners...")
+        # the designers of VB6 that have no Add item of their own (VB6 oracle DEV-31: Microsoft UserConnection)
+        self.a_add_userconn = self._act(self.m_more_designers, "Microsoft UserConnection",
+                                        lambda: self.add_module("UserConnection"))
         self._act(m, "&Add File...", self.add_file, "Ctrl+D")
         m.addSeparator()
         self.a_remove = self._act(m, "&Remove <File>", self.remove_module)
@@ -697,8 +700,7 @@ class MainWindow(QMainWindow):
                 self.a_view_props, self.a_view_toolbox, self.a_objbrowser, self.a_options}
         self.project_actions = [a for a in self.project_actions if a not in keep]
         # always grey: not made by LinBASIC Studio yet, or not on these systems
-        self.never_actions = [self.a_add_udoc, self.a_add_webclass, self.a_add_dhtml,
-                              self.m_more_designers.menuAction()]
+        self.never_actions = [self.a_add_udoc, self.a_add_webclass, self.a_add_dhtml]
         self.project_actions = [a for a in self.project_actions if a not in self.never_actions]
         for a in self.never_actions:
             a.setEnabled(False)
@@ -2150,7 +2152,8 @@ class MainWindow(QMainWindow):
                 a.setIcon(edicons.icon(icon))
             a.setEnabled(kind is not None and q is not None and not (kind == "MDIForm" and mdi))
         more = add.addMenu("More ActiveX Desi&gners...")
-        more.setEnabled(False)
+        more.addAction("Microsoft UserConnection", lambda: self.add_module("UserConnection"))
+        more.setEnabled(q is not None)
         add.addAction("&Add File...", self.add_file)
         if self.res_loaded:
             add.addAction("Resource File", self.add_new_resource_file)
@@ -2765,7 +2768,11 @@ class MainWindow(QMainWindow):
             m = self.project.add_module(kind)
             self.fill_tree()
             if m.has_designer:                  # VB6: a new form or user control opens in its designer
-                self.open_designer(m)
+                d = self.open_designer(m)
+                if kind == "UserConnection" and d is not None:
+                    from .conndesign import pref
+                    if pref("uc_show_props"):   # (VB6: the properties of the connection at once, DEV-31)
+                        d.properties()
             else:
                 self.open_code(m)
             self.select_in_tree(m)

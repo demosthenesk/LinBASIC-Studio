@@ -648,3 +648,11 @@ func var 438 err 438  vt 0
 coll item 438 err 438  vt 0  
 coll item2 438 err 438  vt 0  
 elem 438 err 438  vt 2  
+==== c69_uc_withevents 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\DEV-31\comp\c69_uc_withevents\CEv.cls', Line 1 : Object does not source automation events
+Build of 'c69_uc_withevents.exe' failed.
+==== c70_uc_argument 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\DEV-31\comp\c70_uc_argument\c70_uc_argument.bas', Line 3 : Argument not optional
+Build of 'c70_uc_argument.exe' failed.

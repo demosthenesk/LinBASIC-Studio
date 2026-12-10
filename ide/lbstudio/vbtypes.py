@@ -76,6 +76,12 @@ DESIGNER_EVENTS = {
     "dataenvironment": [("Initialize", ""), ("Terminate", "")],
     "datareport": [("Activate", ""), ("Deactivate", ""), ("Initialize", ""), ("Terminate", ""), ("Resize", ""),
                    ("QueryClose", "Cancel As Integer, CloseMode As Integer")],
+    # the UserConnection of RDO: the procedures VB6 makes (VB6 oracle DEV-31 d1)
+    "userconnection": [("BeforeConnect", "ConnectString As String, Prompt As Variant"),
+                       ("Connect", "ByVal ErrorOccurred As Boolean"), ("Disconnect", ""), ("Initialize", ""),
+                       ("QueryComplete", "ByVal Query As RDO.rdoQuery, ByVal ErrorOccurred As Boolean"),
+                       ("QueryTimeout", "ByVal Query As RDO.rdoQuery, Cancel As Boolean"), ("Terminate", ""),
+                       ("WillExecute", "ByVal Query As RDO.rdoQuery, Cancel As Boolean")],
 }
 
 

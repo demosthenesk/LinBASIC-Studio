@@ -78,6 +78,9 @@ LIBS = [  # (file in VB6-REA, TYPELIB resource index, output name)
     ("System32/SPIN32.OCX", 1, "Spin"),
     ("System32/ANIBTN32.OCX", 1, "AniBtn"),
     ("System32/KEYSTA32.OCX", 1, "KeyStatLib"),
+    # Phase 31: the run mode of the UserConnection designer of VB6 Enterprise (MSCDRUN.DLL, CD 1 OS\SYSTEM: the
+    # "Microsoft Connection Designer Instance 1.0" a project references), written again over RDO
+    ("System32/MSCDRUN.DLL", 1, "ConnectionDesignerRunMode"),
 ]
 
 
