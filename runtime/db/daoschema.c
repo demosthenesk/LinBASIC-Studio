@@ -1404,6 +1404,7 @@ static int schema_ddl2(ddb *d, jsql *q)
             f->attrs |= c->attrs;
             f->required = c->notnull;
             f->allowzero = 2;               /* SQL DDL: AllowZeroLength reads False, "" is allowed (no property) */
+            if (c->defval) { free(f->defval); f->defval = strdup(c->defval); }     /* DEFAULT (phase 32) */
             coll_add(t->fields, (vbobj)f);
             vb_orelease((vbobj)f);
             if (c->pk || c->unique) {
@@ -1496,7 +1497,7 @@ static int schema_ddl2(ddb *d, jsql *q)
         return schema_drop_index(d, real, q->index);
     case J_ALTER_ADD: {
         if (dao_isam_db(d)) {
-            if (q->unique == -1) { dao_raise(3251, "DAO.Database", "Operation is not supported for this type of object."); return 3251; }
+            if (q->unique < 0) { dao_raise(3251, "DAO.Database", "Operation is not supported for this type of object."); return 3251; }
             jcol *c = &q->cols[0];
             dfld *f = field_new(FK_TABLE, 0, c->name, c->type, c->size);
             int r = dao_odbc_add_field(d, q->table, f) ? vb_err_number_pending() : 0;
@@ -1505,13 +1506,30 @@ static int schema_ddl2(ddb *d, jsql *q)
         }
         if (schema_has_table(d, q->table, real, sizeof real) != 1) { dao_raise(3371, "DAO.Database", "Cannot find table or constraint."); return 3371; }
         jcol *c = &q->cols[0];
+        if (q->unique == -2) {                  /* ALTER COLUMN c SET DEFAULT v / DROP DEFAULT (phase 32) */
+            jbuf s = { 0 };
+            jb_s(&s, "UPDATE MSysLB_Fields SET defval = ");
+            if (c->defval) jb_qstr(&s, c->defval, -1); else jb_s(&s, "''");
+            jb_s(&s, " WHERE tbl = "); jb_qstr(&s, real, -1); jb_s(&s, " AND name = "); jb_qstr(&s, c->name, -1);
+            int r = begin(d);
+            if (!r) r = dao_exec(d, s.p);
+            if (!r && !sqlite3_changes(d->db)) { dao_raise(3265, "DAO.Fields", "Item not found in this collection."); r = 3265; }
+            if (!r) r = build_table(d, real, 1);
+            r = end(d, r);
+            jb_free(&s);
+            return r;
+        }
         dfld *f = field_new(FK_TABLE, 0, c->name, c->type, c->size);
         f->numps = c->numps;
         f->attrs |= c->attrs; f->required = c->notnull; f->allowzero = 2;
+        if (c->defval) { free(f->defval); f->defval = strdup(c->defval); }     /* DEFAULT (phase 32) */
         int r;
         if (q->unique == -1) {                  /* ALTER COLUMN */
             jbuf s = { 0 };
-            jb_s(&s, "UPDATE MSysLB_Fields SET type = "); jb_f(&s, "%d, size = %d, required = %d, misc = %d WHERE tbl = ", c->type, f->size, c->notnull, f->numps);
+            jb_s(&s, "UPDATE MSysLB_Fields SET type = "); jb_f(&s, "%d, size = %d, misc = %d", c->type, f->size, f->numps);
+            if (c->nullspec) jb_f(&s, ", required = %d", c->notnull);     /* (no NULL / NOT NULL: Required as it was, Jet 4) */
+            if (c->defval) { jb_s(&s, ", defval = "); jb_qstr(&s, c->defval, -1); }
+            jb_s(&s, " WHERE tbl = ");
             jb_qstr(&s, real, -1); jb_s(&s, " AND name = "); jb_qstr(&s, c->name, -1);
             r = begin(d);
             if (!r) r = dao_exec(d, s.p);

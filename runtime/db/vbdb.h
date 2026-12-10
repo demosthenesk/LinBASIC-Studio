@@ -42,6 +42,8 @@ typedef struct jcol {                   /* a column of CREATE TABLE / ALTER TABL
     int pk, unique;                     /* a column constraint */
     char *cname;                        /* its name */
     char *ref_table, *ref_col;          /* REFERENCES */
+    char *defval;                       /* DEFAULT (Jet 4, ADO): its text; ALTER COLUMN .. SET / DROP DEFAULT */
+    int nullspec;                       /* NOT NULL 1, NULL 2, neither 0 (ALTER COLUMN keeps Required: d_jetdef32) */
 } jcol;
 typedef struct jcons {                  /* CONSTRAINT name PRIMARY KEY / UNIQUE / FOREIGN KEY (cols) */
     char *name; int kind;               /* 1 primary, 2 unique, 3 foreign */

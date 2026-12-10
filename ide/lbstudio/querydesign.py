@@ -1484,8 +1484,36 @@ class IdeMenus:
         vmenu.aboutToShow.connect(self.update)
         self.update()
 
+    def _update_dbdiagram(self, d):
+        """a Database Diagram in front (phase 32): its Diagram menu, View > Table and Zoom; no Query, no panes"""
+        for a in self.q.values():
+            a.setEnabled(False)
+            if a.isCheckable():
+                a.setChecked(False)
+        for a in self.d.values():
+            a.setEnabled(True)
+        self.v["table"].setVisible(True)
+        self.v["zoom"].setVisible(True)
+        self.v["panes"].setVisible(False)
+        self.v_sep.setVisible(True)
+        g = self.d
+        g["font"].setEnabled(bool(d.notes))
+        g["related"].setEnabled(bool(d.boxes))
+        g["labels"].setChecked(d.show_labels)
+        g["pages"].setChecked(d.diagram.page_breaks)
+        g["recalc"].setEnabled(d.diagram.page_breaks)
+        g["arrsel"].setEnabled(bool(d.selected_boxes()))
+        g["arr"].setEnabled(bool(d.boxes))
+        g["autosize"].setEnabled(bool(d.selected_boxes()))
+        for v in TABLE_VIEWS:
+            self.v["table:" + v].setChecked(d.table_view == v)
+        for n in ZOOMS:
+            self.v[f"zoom:{n}"].setChecked(d.zoom == n)
+
     def _do(self, fn):
         d = self.mw.current_query()
+        if d is None:                           # (a Database Diagram: the Diagram menu and View > Table / Zoom)
+            d = getattr(self.mw, "current_dbdiagram", lambda: None)()
         if d is not None:
             fn(d)
 
@@ -1498,6 +1526,10 @@ class IdeMenus:
 
     def update(self):
         d = self.mw.current_query()
+        dd = getattr(self.mw, "current_dbdiagram", lambda: None)() if d is None else None
+        if dd is not None:
+            self._update_dbdiagram(dd)
+            return
         on = d is not None
         for a in list(self.q.values()) + list(self.d.values()):
             a.setEnabled(on)

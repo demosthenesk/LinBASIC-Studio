@@ -131,6 +131,8 @@ they did on Windows: the same events in the same order, the same numbers and dat
     portable packages (an AppImage, a folder or an archive)
   * View → Toolbars → Customize: toolbars, menus and shortcut menus of your own, as in VB6
   * the Data View and the Query Designer (SQL Builder), and the Visual Data Manager
+  * the Visual Database Tools of VB6 Enterprise: Database Diagrams, the Table Designer, stored procedures
+    and triggers, Save Change Script - for SQL Server, Jet, SQLite, MySQL / MariaDB and PostgreSQL
   * add-ins written in BASIC, as in VB6: the Addin project, its Connect designer and the VBIDE objects
     (without COM: the add-in is a program of its own that talks to the IDE)
   * F1 help from your own MSDN Library (see [Help](#help): how to copy its files and connect them)
@@ -206,6 +208,22 @@ a Data Environment command) has the four panes of VB6: tables and their joins, t
 criteria, the SQL as VB6 writes it for Jet, and the results.
 
 ![The Query Designer with two tables, a join, criteria and the SQL](docs/screenshots/ide-querydesigner.png)
+
+### The Visual Database Tools
+
+The tools of VB6 Enterprise work inside the Data View, for SQL Server and also for Jet, SQLite, MySQL /
+MariaDB and PostgreSQL:
+
+* **Table Designer:** New Table and Design of a table. One row per column: Column Name, Datatype,
+  Length, Precision, Scale, Allow Nulls, Default Value, Identity (seed and increment) and Is RowGuid.
+  Set Primary Key, Insert Column and Delete Column, and the Tables, Relationships and Indexes/Keys tabs.
+* **Database Diagrams:** drag tables from the Data View. To make a relationship, drag a column onto a
+  column of another table. Tables can be shown as Column Names, Keys, Name Only, Column Properties or
+  Custom.
+* **Stored procedures and triggers:** an editor with colours, for New Stored Procedure, New Trigger and
+  Design. Run runs a procedure with its parameters.
+* **Saving:** Save runs the DDL of the database. File → Save Change Script writes it to a `.sql` file
+  first, as VB6 does.
 
 ### The Visual Data Manager
 
@@ -524,6 +542,42 @@ VB6 writes, so the projects go on working in VB6.
   SQL and Results panes, joins from the relations, Sort, Group By, the Select, Insert, Insert Values,
   Update, Delete and Make Table queries, Verify SQL Syntax and Run, with the Query, Diagram and View menus
   of VB6. The SQL goes back to the command.
+* **The Visual Database Tools (VB6 Enterprise):** the Data View of a connection to SQL Server, Jet,
+  SQLite, MySQL / MariaDB or PostgreSQL shows Database Diagrams, Tables (their columns and triggers),
+  Views and Stored Procedures. The commands of VB6 are on their menus: New Table, Design, New Trigger,
+  New Diagram, Open, New View, New Stored Procedure, Delete ("Delete 'Pubs'?"), Rename, Save As Text and
+  Filter by Owner.
+  * **Table Designer** ("Design Table:Books", "New Table:" after Choose Name):
+    * the grid of the columns, with the key of the primary key on its row
+    * the row menu: Set Primary Key, Insert Column, Delete Column, Properties
+    * the messages of VB6, such as "The setting for Length must be from 1 to 4000."
+    * File → Save Books runs the DDL of the database
+    * File → Save Change Script asks as VB6 does, then saves the script as `DbDgmN.sql`
+  * **The change scripts:**
+    * SQL Server's scripts are the same as VB6's, byte for byte after the header: in-place `ALTER TABLE`
+      changes, or the table made again through `Tmp_<table>` (`IDENTITY_INSERT`, `CONVERT` and
+      `sp_rename`, with its key, indexes, checks, relationships and triggers made again)
+    * the other databases get the same changes in their own SQL
+    * checked on SQL Server 7.0 (the scripts were run there) and on MySQL 8
+  * **Database Diagrams:**
+    * tables dragged from the Data View; their columns shown as Column Names, Keys, Name Only, Column
+      Properties or Custom
+    * a relationship made by dragging a column onto another table (Create Relationship)
+    * the menus of a table, a relationship and the diagram as VB6 has them, with the Diagram menu and
+      View → Table / Zoom
+    * Properties: the Tables (CHECK constraints), Relationships and Indexes/Keys tabs
+    * Save: the tables it changed, then the diagram
+    * a diagram is kept in the database, in a table `lb_diagrams`. In SQL Server, the diagrams that VB6
+      saved (`dtproperties`) are read too: their tables, and where they are on the page
+  * **Stored procedures and triggers:**
+    * New Stored Procedure and New Trigger start from VB6's templates (for SQL Server)
+    * Design shows the text, with `CREATE` turned into `Alter` for SQL Server
+    * the toolbar has New, Open Text File, Save To Database, Save As Text, Print, Find, Cut, Copy and Paste
+    * Run runs a procedure with its parameters. VB6 has Debug in that place: the T-SQL Debugger of SQL
+      Server, which LinBASIC Studio does not have
+    * Line and Column in the status bar
+  * **Jet:** no CHECK constraints, triggers or Filter by Owner. Its stored procedures and views are its
+    queries
 
 ## Add-Ins and wizards
 
@@ -815,6 +869,8 @@ Everything in the file is read, and what the program changes is written back the
     parameters
   * `CREATE TABLE`, `ALTER TABLE`, `CREATE INDEX`, `DROP` and `SELECT … INTO` through
     `Database.Execute`
+  * `DEFAULT` in `CREATE TABLE` and `ALTER TABLE … ADD`, and `ALTER COLUMN … SET DEFAULT` / `DROP
+    DEFAULT`, as Jet 4 has them. `ALTER COLUMN` without `NULL` or `NOT NULL` keeps Required
   * the errors are the error numbers and messages of Jet
 
 These were checked against VB6 with DAO 3.6. 72 real databases from Planet Source Code were opened,

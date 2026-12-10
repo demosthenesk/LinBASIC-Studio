@@ -1,0 +1,4 @@
+Create Procedure TitlesFrom @yr smallint = 1990, @n int OUTPUT
+As SELECT Title FROM Books WHERE Yr >= @yr
+SET @n = @@ROWCOUNT
+

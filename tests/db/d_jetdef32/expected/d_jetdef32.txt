@@ -1,0 +1,21 @@
+create
+  ok CREATE TABLE T1 (ID COUNTER CONSTRAINT PK_T1 PRIMARY KEY, Nm TEXT(20) NOT NULL DEFAULT 'abc', N INTEGER DEFAULT 5)
+  ok ALTER TABLE T1 ADD COLUMN Q SMALLINT DEFAULT 7
+  ok INSERT INTO T1 (N) VALUES (1)
+  ID type 4 size 4 required False default []
+  Nm type 10 size 20 required True default ['abc']
+  N type 4 size 4 required False default [5]
+  Q type 3 size 2 required False default [7]
+alter
+  ok ALTER TABLE T1 ALTER COLUMN N SET DEFAULT 9
+  ok ALTER TABLE T1 ALTER COLUMN Q DROP DEFAULT
+  ok ALTER TABLE T1 ALTER COLUMN Nm TEXT(30) DEFAULT 'zz'
+  ok INSERT INTO T1 (Q) VALUES (2)
+  ok INSERT INTO T1 (Nm, N) VALUES ('x', 3)
+  row 1 abc 1 7
+  row 2 zz 9 2
+  row 3 x 3 <null>
+  ID type 4 size 4 required False default []
+  Nm type 10 size 30 required True default ['zz']
+  N type 4 size 4 required False default [9]
+  Q type 3 size 2 required False default []

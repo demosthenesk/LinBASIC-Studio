@@ -1,0 +1,28 @@
+/*
+   Πέμπτη, 10 Δεκεμβρίου 2026 2:21:42 μμ
+   User: 
+   Server: (local)
+   Database: LBVDT
+   Application: 
+*/
+
+BEGIN TRANSACTION
+SET QUOTED_IDENTIFIER ON
+GO
+SET TRANSACTION ISOLATION LEVEL SERIALIZABLE
+GO
+COMMIT
+BEGIN TRANSACTION
+CREATE TABLE dbo.Pubs
+	(
+ 	PubID int NOT NULL IDENTITY (1, 1),
+	PubName nvarchar(40) NOT NULL
+	) ON [PRIMARY]
+GO
+ALTER TABLE dbo.Pubs ADD CONSTRAINT
+	PK_Pubs PRIMARY KEY NONCLUSTERED 
+	(
+	PubID
+	) ON [PRIMARY]
+GO
+COMMIT

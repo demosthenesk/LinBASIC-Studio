@@ -378,6 +378,9 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         self.a_save_file = self._act(m, "&Save <File>", self.save_file, "Ctrl+S")
         self.a_save_file_as = self._act(m, "Save <File> &As...", self.save_file_as)
+        # the Visual Database Tools in front (phase 32, VB6 DEV-32): Save Selection, Save Change Script
+        self.a_save_selection = self._act(m, "Save Se&lection", lambda: self._vdt_do("save_selection"))
+        self.a_change_script = self._act(m, "Save C&hange Script", lambda: self._vdt_do("save_change_script"))
         self.a_save_group = self._act(m, "Save Project Gro&up", self.save_group)
         self.a_save_group_as = self._act(m, "Save Project Group As...", lambda: self.save_group(ask=True))
         m.addSeparator()
@@ -1670,6 +1673,34 @@ class MainWindow(QMainWindow):
             self.open_designer(m)
 
     # ================================================================ form designers
+    def vdt_windows(self):
+        """the windows of the Visual Database Tools (phase 32): Table Designers, Database Diagrams, SQL editors"""
+        from .tabledesign import TableDesigner
+        from .dbdiagram import DbDiagram
+        from .sqleditor import SqlEditor
+        return [sw.widget() for sw in self.mdi.subWindowList()
+                if isinstance(sw.widget(), (TableDesigner, DbDiagram, SqlEditor))]
+
+    def current_vdt(self):
+        from .tabledesign import TableDesigner
+        from .dbdiagram import DbDiagram
+        from .sqleditor import SqlEditor
+        sw = self.current_sub()
+        w = sw.widget() if sw is not None else None
+        return w if isinstance(w, (TableDesigner, DbDiagram, SqlEditor)) else None
+
+    def current_dbdiagram(self):
+        """the Database Diagram in front (the Diagram menu and View > Table / Zoom act on it)"""
+        from .dbdiagram import DbDiagram
+        w = self.current_vdt()
+        return w if isinstance(w, DbDiagram) else None
+
+    def _vdt_do(self, name):
+        w = self.current_vdt()
+        if w is not None and hasattr(w, name):
+            return getattr(w, name)()
+        return None
+
     def current_query(self):
         """the Query Designer in front (the Query and Diagram menus act on it)"""
         sw = self.current_sub()
@@ -2715,6 +2746,8 @@ class MainWindow(QMainWindow):
         return True
 
     def save_file(self):
+        if self.current_vdt() is not None:      # (File > Save Books / Save Diagram: the designer in front, phase 32)
+            return self.current_vdt().save()
         m = self.selected_module()
         if m is None or self.project is None:
             return
@@ -2740,6 +2773,8 @@ class MainWindow(QMainWindow):
         self.update_tree_marks()
 
     def save_file_as(self):
+        if self.current_vdt() is not None and hasattr(self.current_vdt(), "save_as"):
+            return self.current_vdt().save_as()
         m = self.selected_module()
         if m is None or self.project is None or self.project.untitled:
             self.save_project_as()
@@ -5023,8 +5058,20 @@ class MainWindow(QMainWindow):
             self.a_make_group.setEnabled(design and grp and len(self.group.projects) > 1)
         m = self.selected_module()
         fname = m.name if m else "<File>"       # VB6: "Save Form1", "Remove Form1" (DEV-8/me1)
+        vdt = self.current_vdt() if hasattr(self, "mdi") else None
+        if vdt is not None:                     # (VB6 DEV-32: Save Books, Save Diagram)
+            fname = vdt.vdt_name
         self.a_save_file.setText(f"&Save {fname}")
         self.a_save_file_as.setText(f"Save {fname} &As...")
+        from .sqleditor import SqlEditor
+        tools = vdt is not None and not isinstance(vdt, SqlEditor)
+        self.a_save_selection.setVisible(tools)
+        self.a_change_script.setVisible(tools)
+        self.a_save_selection.setEnabled(tools and hasattr(vdt, "save_selection") and bool(vdt.selected_boxes()))
+        self.a_change_script.setEnabled(tools and not vdt.change().empty() if tools else False)
+        if vdt is not None:
+            self.a_save_file.setEnabled(True)
+            self.a_save_file_as.setEnabled(not isinstance(vdt, SqlEditor))
         self.a_remove.setText(f"&Remove {fname}")
         if self.project:
             ext = {"OleDll": ".dll", "Control": ".ocx"}.get(self.project.ptype, ".exe")

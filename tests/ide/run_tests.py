@@ -6573,8 +6573,10 @@ def t_dataview12(d):
     assert dv.add_link(answer=cs) == "DataLink1" and settings.S["data_links"] == [{"name": "DataLink1", "connect": cs}]
     link = dv.find(DV.KIND_LINK, "DataLink1")
     link.setExpanded(True)
-    assert [link.child(i).text(0) for i in range(link.childCount())] == ["Tables", "Views", "Stored Procedures"]
-    tables, views, procs = (link.child(i) for i in range(3))
+    # (Database Diagrams: the Visual Database Tools of phase 32 for Jet too)
+    assert [link.child(i).text(0) for i in range(link.childCount())] == ["Database Diagrams", "Tables", "Views",
+                                                                        "Stored Procedures"]
+    tables, views, procs = (link.child(i) for i in range(1, 4))
     for f in (tables, views, procs):
         f.setExpanded(True)
     kids = lambda it: [it.child(i).text(0) for i in range(it.childCount())]
@@ -6589,8 +6591,9 @@ def t_dataview12(d):
         return [a.text().replace("&", "") for a in m.actions() if not a.isSeparator()]
     assert texts(link) == ["Rename", "Remove", "Modify...", "Refresh", "Dockable", "Hide", "Add a Data Link...",
                            "Show System Objects", "Properties..."], texts(link)
-    assert texts(tables) == ["Refresh", "Dockable", "Hide", "Show System Objects"]
-    assert texts(cust) == ["Open", "Refresh", "Dockable", "Hide", "Properties..."]
+    assert texts(tables) == ["New Table...", "Refresh", "Dockable", "Hide", "Show System Objects"], texts(tables)
+    assert texts(cust) == ["New Table...", "Open", "Design", "Delete", "Refresh", "Dockable", "Hide",
+                           "Properties..."], texts(cust)
     assert texts(t.topLevelItem(0)) == ["Refresh", "Dockable", "Hide", "Add a Data Link..."]
     dv.toggle_system(tables)
     assert "MSysObjects" in kids(tables) and "Customers" in kids(tables), kids(tables)
@@ -6640,7 +6643,7 @@ def t_dataview12(d):
     des = t.topLevelItem(1)
     assert kids(des) == ["Connection1"], kids(des)
     des.child(0).setExpanded(True)
-    assert kids(des.child(0)) == ["Tables", "Views", "Stored Procedures"]
+    assert kids(des.child(0)) == ["Database Diagrams", "Tables", "Views", "Stored Procedures"]
     dv.remove(dv.find(DV.KIND_LINK, "Northwind"))
     assert settings.S["data_links"] == [] and kids(t.topLevelItem(0)) == []
 
@@ -8692,7 +8695,547 @@ def t_uc31(d):
     done(w)
 
 
-TESTS = {"t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
+
+def _vdt_quiet(V, told, answers=None):
+    """the questions of the Visual Database Tools answered (phase 32)"""
+    answers = answers or {}
+    V.tell = lambda p, t, title="Visual Basic": told.append(t)
+    V.ask = lambda p, t, title="", buttons=("Yes", "No", "Cancel"): answers.get("ask", "Yes")
+    V.ask_save_tables = lambda p, tables, script: told.append(("save", list(tables))) or answers.get("tables", "Yes")
+    V.ask_relationship = lambda p, fk, t, c: fk
+    V.ask_name = lambda p, title, label, text: answers.get("name", text)
+    V.ask_script = lambda p, script: (told.append(("script", script)) or ("Yes", False))
+
+
+def _fx_run(fx):
+    """the catalog of SQL Server 7 as the XP VM gave it (VB-TESTS/DEV-32 catalog.vbs: td32/fx, fx2)"""
+    from lbstudio import dbschema as S
+
+    def run(sql):
+        if "@@VERSION" in sql:
+            return [["Microsoft SQL Server  7.00 - 7.00.1063 (Intel X86)"]]
+        for t in ("Authors", "Books", "Pubs", "Publishers", "Series"):
+            for k, v in S.mssql_queries(t, 7).items():
+                if v == sql:
+                    p = os.path.join(fx, f"{t}_{k}.tsv")
+                    rows = []
+                    for line in open(p, encoding="utf-16").read().splitlines() if os.path.exists(p) else []:
+                        if line:
+                            rows.append([None if x == "\\N" else x.replace("\\r", "\r").replace("\\n", "\n")
+                                         .replace("\\t", "\t") for x in line.split("\t")])
+                    return rows
+        raise KeyError(sql[:60])
+    return run
+
+
+def _same_tables(S, e, g):
+    """the differences of two tables (columns, keys and indexes, relationships, checks, triggers)"""
+    out = []
+    for what, a, b in (("columns", [(c.name, c.key(), c.default) for c in e.columns],
+                        [(c.name, c.key(), c.default) for c in g.columns]),
+                       ("indexes", sorted(i.key()[1:4] for i in e.indexes), sorted(i.key()[1:4] for i in g.indexes)),
+                       ("fkeys", sorted(f.key()[1:4] for f in e.fkeys), sorted(f.key()[1:4] for f in g.fkeys)),
+                       ("checks", sorted(c.name for c in e.checks), sorted(c.name for c in g.checks)),
+                       ("triggers", sorted(n for n, _t in e.triggers), sorted(n for n, _t in g.triggers))):
+        if a != b:
+            out.append((e.name, what, a, b))
+    return out
+
+
+def t_vdt32(d):
+    """the Visual Database Tools (phase 32, VB6 oracle VB-TESTS/DEV-32): the change scripts of SQL Server the same as
+    VB6's (DbDgm1..4), the catalog of SQL Server 7 read (td32/fx) and the catalog after our scripts ran there (fx2) the
+    same as the models, a diagram of VB6 (dtproperties) read; SQLite and Jet changed for real (the Table Designer, the
+    rebuild of a table, a relationship of a diagram, a trigger, DEFAULT of Jet); the DDL of PostgreSQL"""
+    from lbstudio import dbschema as S, vdtdialogs as V, rtobj
+    from lbstudio.vdtconn import Connection
+    from lbstudio.tabledesign import TableDesigner
+    from lbstudio.dbdiagram import DbDiagram, list_diagrams, load_diagram, vb6_diagram
+    from lbstudio.sqleditor import SqlEditor
+    import sqlite3
+    td = os.path.join(HERE, "td32")
+    told = []
+    _vdt_quiet(V, told)
+    # ---- the scripts of VB6 (DEV-32 scripts): our text the same, byte for byte after the header
+    vb6 = lambda f: open(os.path.join(td, "scripts", f), "rb").read().decode("cp1252")
+    body = lambda t: t[t.index("BEGIN TRANSACTION"):]
+
+    def books0():
+        t = S.Table("Books", "dbo")
+        t.columns = [S.Column("BookID", "int", 4, 10, 0, False, orig="BookID"),
+                     S.Column("Title", "nvarchar", 80, 0, 0, True, orig="Title"),
+                     S.Column("AuID", "int", 4, 10, 0, True, orig="AuID"),
+                     S.Column("Price", "money", 8, 19, 4, True, orig="Price"),
+                     S.Column("Pages", "int", 4, 10, 0, True, orig="Pages")]
+        t.indexes = [S.Index("PK__Books__0EA330E9", [("BookID", False)], primary=True, clustered=True),
+                     S.Index("IX_Books_Title", [("Title", False)])]
+        t.checks = [S.Check("CK_Books_Price", "([Price] >= 0)")]
+        t.triggers = [("trBooksIns", "CREATE TRIGGER trBooksIns ON Books FOR INSERT AS UPDATE Books SET Pages = 0 "
+                                     "WHERE Pages IS NULL")]
+        return t
+    o = books0()
+    n = o.copy()
+    n.columns.append(S.Column("Isbn", "varchar", 13, 0, 0, True))
+    n.column("Pages").default = "(0)"
+    assert S.script_text(S.table_change("mssql", o, n)) == body(vb6("DbDgm1.sql")), S.script_text(S.table_change("mssql", o, n))
+    o2 = n.copy()
+    for c in o2.columns:
+        c.orig = c.name
+    n2 = o2.copy()
+    n2.column("Title").length = 100
+    n2.column("AuID").nullable = False
+    n2.columns.insert(3, S.Column("Yr", "smallint", 2, 5, 0, True))
+    assert S.script_text(S.table_change("mssql", o2, n2)) == body(vb6("DbDgm2.sql"))
+    for c in n2.columns:
+        c.orig = c.name
+    n3 = n2.copy()
+    n3.fkeys.append(S.ForeignKey("FK_Books_Authors", ["AuID"], "Authors", ["AuID"]))
+    assert S.script_text(S.table_change("mssql", n2, n3)) == body(vb6("DbDgm3.sql"))
+    p = S.Table("Pubs", "dbo", new=True)
+    p.columns = [S.Column("PubID", "int", 4, 10, 0, False, identity=True), S.Column("PubName", "nvarchar", 40, 0, 0, False)]
+    p.indexes = [S.Index("PK_Pubs", [("PubID", False)], primary=True)]
+    assert S.script_text(S.table_change("mssql", None, p)) == body(vb6("DbDgm4_newtable.sql"))
+    hdr = S.script_header("(local)", "LBVDT", when=__import__("datetime").datetime(2026, 12, 10, 14, 8, 31))
+    assert hdr == ("/*\r\r\n   Thursday, December 10, 2026 2:08:31 PM\r\r\n   User: \r\r\n   Server: (local)\r\r\n"
+                   "   Database: LBVDT\r\r\n   Application: \r\r\n*/\r\r\n\r\r\n"), repr(hdr)
+    assert vb6("DbDgm1.sql").startswith("/*\r\r\n   ") and "\r\r\n   Server: (local)\r\r\n   Database: LBVDT" in vb6("DbDgm1.sql")
+    # the messages, the types, the names (VB6 DEV-32)
+    c = S.Column("Title", "nvarchar", 5000)
+    assert S.length_error("mssql", c) == "The setting for Length must be from 1 to 4000."
+    c = S.Column("x", "char", 10)
+    S.set_type(c, "mssql", "varchar")
+    assert (c.type, c.length) == ("varchar", 10)
+    S.set_type(c, "mssql", "money")
+    assert (c.length, c.precision, c.scale) == (8, 19, 4)
+    assert S.q("mssql", "Name") == "Name" and S.q("mssql", "Key") == "[Key]" and S.q("mssql", "Title") == "Title" and S.q("pg", "Books") == '"Books"'
+    assert S.as_alter("CREATE PROCEDURE BooksOf @au int AS SELECT 1") == "Alter PROCEDURE BooksOf @au int AS SELECT 1"
+    assert S.sp_template("mssql", "StoredProcedure1") == ("Create Procedure StoredProcedure1\n/*\n\t(\n\t\t@parameter1 "
+                                                          "datatype = default value,\n\t\t@parameter2 datatype OUTPUT\n"
+                                                          "\t)\n*/\nAs\n\t/* set nocount on */\n\treturn")
+    tr = open(os.path.join(td, "tr1.txt"), "rb").read().decode("cp1252").replace("\r\n", "\n").rstrip("\n")
+    assert S.trigger_template("mssql", "Books_Trigger1", "Books") == tr, repr(S.trigger_template("mssql", "Books_Trigger1", "Books"))
+    assert S.procedure_params("mssql", open(os.path.join(td, "sp1.txt")).read()) == [("@yr", "smallint", False),
+                                                                                    ("@n", "int", True)]
+    # ---- SQL Server 7: its catalog (fx) read, our scripts run there (VB-TESTS/DEV-32 scen.bat), its catalog after
+    run = _fx_run(os.path.join(td, "fx"))
+    books, authors, pubs = (S.read_table(run, "mssql", t) for t in ("Books", "Authors", "Pubs"))
+    assert [(c.name, c.type, c.length, c.nullable, c.default) for c in books.columns] == [
+        ("BookID", "int", 4, False, ""), ("Title", "nvarchar", 100, True, ""), ("AuID", "int", 4, False, ""),
+        ("Yr", "smallint", 2, True, ""), ("Price", "money", 8, True, ""), ("Pages", "int", 4, True, "(0)"),
+        ("Isbn", "varchar", 13, True, "")], books.columns
+    pk = books.primary()
+    assert pk.name == "PK__Books__0EA330E9" and pk.clustered and [(i.name, i.constraint) for i in books.indexes] == [
+        ("IX_Books_Title", False), ("PK__Books__0EA330E9", True)]
+    assert [(f.name, f.ref_table, f.columns) for f in books.fkeys] == [("FK_Books_Authors", "Authors", ["AuID"])]
+    assert [(k.name, k.expr) for k in books.checks] == [("CK_Books_Price", "([Price] >= 0)")]
+    assert books.triggers[0][0] == "trBooksIns" and books.owner == "dbo"
+    assert authors.column("AuID").identity and pubs.column("PubID").identity and not pubs.primary().clustered
+    # the scenarios of mkscen.py (scen_A..D ran on SQL Server 7 without an error)
+    a = books.copy()
+    a.column("Price").type, a.column("Price").precision, a.column("Price").scale = "decimal", 10, 2
+    a.column("Price").length = 9
+    a.columns = [c for c in a.columns if c.name != "Isbn"]
+    a.indexes.append(S.Index("UQ_Books_Title", [("Title", False)], unique=True, constraint=True))
+    a.checks.append(S.Check("CK_Books_Pages", "Pages >= 0"))
+    a.column("Pages").default = "(1)"
+    sa = S.script_text(S.table_change("mssql", books, a))
+    assert "CONVERT(decimal(10, 2), Price)" in sa and "UQ_Books_Title UNIQUE NONCLUSTERED" in sa
+    b = authors.copy()
+    b.columns.insert(2, S.Column("Country", "varchar", 30, 0, 0, True))
+    sb = S.script_text(S.table_change("mssql", authors, b, inbound=[(a, a.fkeys[0])]))
+    assert "SET IDENTITY_INSERT dbo.Tmp_Authors ON" in sb and sb.index("DROP CONSTRAINT FK_Books_Authors") < \
+        sb.index("CREATE TABLE dbo.Tmp_Authors") < sb.rindex("FK_Books_Authors FOREIGN KEY")
+    c = pubs.copy()
+    c.name = "Publishers"
+    c.indexes[0].name = "PK_Publishers"
+    c.column("PubName").default = "('none')"
+    assert "EXECUTE sp_rename 'dbo.Tmp_Publishers', 'Publishers'" in S.script_text(S.table_change("mssql", pubs, c))
+    s_ = S.Table("Series", "dbo", new=True)
+    s_.columns = [S.Column("SerID", "int", 4, 10, 0, False, identity=True, seed=100, incr=10),
+                  S.Column("PubID", "int", 4, 10, 0, False), S.Column("Title", "nvarchar", 60, 0, 0, True, "(N'x')")]
+    s_.indexes = [S.Index("PK_Series", [("SerID", False)], primary=True, clustered=True),
+                  S.Index("IX_Series_Title", [("Title", False)])]
+    s_.fkeys = [S.ForeignKey("FK_Series_Publishers", ["PubID"], "Publishers", ["PubID"], enforce=False)]
+    assert "NOCHECK CONSTRAINT FK_Series_Publishers" in S.script_text(S.table_change("mssql", None, s_))
+    run2 = _fx_run(os.path.join(td, "fx2"))
+    diffs = []
+    for e in (a, b, c, s_):
+        diffs += _same_tables(S, e, S.read_table(run2, "mssql", e.name))
+    assert not diffs, diffs
+    assert not S.read_table(run2, "mssql", "Series").fkeys[0].enforce
+    # ---- a diagram of VB6 (DtgSchemaDATA of dtproperties)
+    vd = vb6_diagram(open(os.path.join(td, "diagram1.dtg"), "rb").read())
+    assert [(t["name"], t["owner"], t["x"], t["y"]) for t in vd["tables"]] == [("Authors", "dbo", 232, 113),
+                                                                              ("Books", "dbo", 731, 113)], vd
+    # ---- SQLite (the SQLite3 ODBC driver through LinBASIC Studio's ADO): designed for real
+    db = os.path.join(d, "vdt.db")
+    con = sqlite3.connect(db)
+    con.executescript("""CREATE TABLE Authors (AuID INTEGER PRIMARY KEY AUTOINCREMENT, Name VARCHAR(50) NOT NULL,
+        Born SMALLINT DEFAULT 1950);
+        CREATE TABLE Books (BookID INTEGER NOT NULL, Title VARCHAR(80), AuID INTEGER, Price DECIMAL(10, 2),
+        CONSTRAINT PK_Books PRIMARY KEY (BookID), CONSTRAINT CK_Books_Price CHECK (Price >= 0));
+        CREATE INDEX IX_Books_Title ON Books (Title);
+        CREATE TRIGGER trBooks AFTER INSERT ON Books BEGIN UPDATE Books SET Price = 0 WHERE Price IS NULL; END;
+        INSERT INTO Authors (Name, Born) VALUES ('Adams', 1950); INSERT INTO Books VALUES (1, 'Basic One', 1, 10);""")
+    con.commit()
+    con.close()
+    cs = "Driver={SQLite3 ODBC Driver};Database=" + db
+    cn = Connection(cs)
+    assert cn.dialect == "sqlite"
+    t = cn.table("Books")
+    assert [(x.name, x.type, x.length, x.precision, x.scale, x.nullable) for x in t.columns] == [
+        ("BookID", "INTEGER", 8, 19, 0, False), ("Title", "VARCHAR", 80, 0, 0, True), ("AuID", "INTEGER", 8, 19, 0, True),
+        ("Price", "DECIMAL", 9, 10, 2, True)]
+    assert [(k.name, k.expr) for k in t.checks] == [("CK_Books_Price", "Price >= 0")] and t.triggers[0][0] == "trBooks"
+    assert cn.table("Authors").column("AuID").identity and cn.table("Authors").column("Born").default == "1950"
+    cn.close()
+    w = TableDesigner(None, Connection(cs), "Books", folder=d)
+    w.quiet = True
+    assert w.title == "Design Table:Books" and w.vdt_name == "Books"
+    w.table.columns.insert(2, S.Column("Yr", "INTEGER", 8, 19, 0, True))
+    w.table.column("Title").length = 100
+    assert "CREATE TABLE Tmp_Books" in w.script() and "ALTER TABLE Tmp_Books RENAME TO Books" in w.script()
+    path = w.save_change_script()
+    assert path == os.path.join(d, "DbDgm1.sql") and told[-1] == f"Contents of display saved to file: {path}"
+    assert open(path, "rb").read().startswith(b"/*\r\r\n")
+    assert w.save(), told
+    con = sqlite3.connect(db)
+    assert con.execute("SELECT * FROM Books").fetchall() == [(1, "Basic One", None, 1, 10)]
+    assert sorted(r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type IN ('index', 'trigger')")) == [
+        "IX_Books_Title", "trBooks"]
+    con.close()
+    assert w.change().empty() and not w.dirty
+    w.conn.close()
+    n = TableDesigner(None, Connection(cs), None, folder=d)
+    n.quiet = True
+    n.set_new_name("Pubs")
+    assert n.title == "New Table:"
+    n.table.columns = [S.Column("PubID", "INTEGER", 8, 19, 0, False, identity=True),
+                       S.Column("PubName", "VARCHAR", 40, 0, 0, False, "'x'")]
+    n.table.indexes = [S.Index("PK_Pubs", [("PubID", False)], primary=True)]
+    assert n.save() and n.old is not None and n.title == "Design Table:Pubs"
+    n.conn.close()
+    dg = DbDiagram(None, Connection(cs), None, folder=d)
+    dg.quiet = True
+    assert dg.title == "New Database Diagram:"
+    dg.add_table("Authors", 10, 10)
+    dg.add_table("Books", 300, 10)
+    fk = dg.relate("Books", "AuID", "Authors", "AuID")        # (the key is Authors': it is the primary key table)
+    assert (fk.name, fk.ref_table, fk.columns) == ("FK_Books_Authors", "Authors", ["AuID"]) and len(dg.lines) == 1
+    assert dg.boxes[1].title() == "Books *"
+    assert dg.save("Diagram1") and told[-1] == ("save", ["Books"]) and list_diagrams(Connection(cs)) == ["Diagram1"]
+    assert load_diagram(Connection(cs), "Diagram1")["tables"][1] == {"name": "Books", "owner": "", "x": 300, "y": 10,
+                                                                     "w": 150, "view": "Column Names"}
+    con = sqlite3.connect(db)
+    assert con.execute("PRAGMA foreign_key_list(Books)").fetchall()[0][2:5] == ("Authors", "AuID", "AuID")
+    con.close()
+    dg.conn.close()
+    dg2 = DbDiagram(None, Connection(cs), "Diagram1", folder=d)
+    assert [b.table.name for b in dg2.boxes] == ["Authors", "Books"] and len(dg2.lines) == 1
+    assert dg2.title == "Database Diagram:Diagram1" and dg2.boxes[1].title() == "Books"
+    dg2.conn.close()
+    e = SqlEditor(None, Connection(cs), "trigger", table="Authors", folder=d)
+    e.quiet = True
+    assert e.title == "New Trigger:" and e.edit.toPlainText().startswith("CREATE TRIGGER Authors_Trigger1\n")
+    e.edit.setPlainText("CREATE TRIGGER trA AFTER INSERT ON Authors BEGIN UPDATE Authors SET Born = 1 WHERE Born IS "
+                        "NULL; END")
+    assert e.save() and e.title == "Design: trA"
+    e2 = SqlEditor(None, Connection(cs), "trigger", "trA", "Authors")
+    assert e2.edit.toPlainText().startswith("CREATE TRIGGER trA AFTER INSERT ON Authors")
+    for x in (e, e2):
+        x.conn.close()
+    # ---- Jet (a .mdb of LinBASIC Studio): DEFAULT of its SQL, a column added, the table made again, a relationship
+    mdb = os.path.join(d, "vdt.mdb")
+    srv = rtobj.Server()
+    jdb = srv.create("DAO.DBEngine.36").call("CreateDatabase", mdb, ";LANGID=0x0409;CP=1252;COUNTRY=0")
+    for sql in ("CREATE TABLE Authors (AuID COUNTER CONSTRAINT PK_Authors PRIMARY KEY, Name TEXT(50) NOT NULL)",
+                "CREATE TABLE Books (BookID INTEGER NOT NULL CONSTRAINT PK_Books PRIMARY KEY, Title TEXT(80), "
+                "AuID INTEGER, Price CURRENCY)", "CREATE INDEX IX_Books_Title ON Books (Title)",
+                "INSERT INTO Authors (Name) VALUES ('Adams')", "INSERT INTO Books VALUES (1, 'Basic One', 1, 10)",
+                "CREATE TABLE T1 (N INTEGER DEFAULT 5, Q SMALLINT)", "ALTER TABLE T1 ALTER COLUMN Q SET DEFAULT 7",
+                "ALTER TABLE T1 ALTER COLUMN N DROP DEFAULT", "INSERT INTO T1 (N) VALUES (1)"):
+        jdb.call("Execute", sql)
+    rs = jdb.call("OpenRecordset", "SELECT N, Q FROM T1")
+    assert [rs.get("Fields").call("Item", i).get("Value") for i in range(2)] == [1, 7]
+    assert jdb.get("TableDefs").call("Item", "T1").get("Fields").call("Item", "N").get("DefaultValue") == ""
+    rs.call("Close")
+    jdb.call("Close")
+    srv.close()
+    jcs = f"Provider=Microsoft.Jet.OLEDB.4.0;Data Source={mdb}"
+    w = TableDesigner(None, Connection(jcs), "Books", folder=d)
+    w.quiet = True
+    assert [(x.name, x.type, x.length) for x in w.table.columns] == [("BookID", "INTEGER", 4), ("Title", "TEXT", 80),
+                                                                    ("AuID", "INTEGER", 4), ("Price", "CURRENCY", 8)]
+    w.table.columns.append(S.Column("Pages", "INTEGER", 4, 10, 0, True, "0"))
+    assert w.script().endswith("ALTER TABLE Books ADD Pages INTEGER DEFAULT 0;\r\n") and w.save()
+    w.table.column("Title").length = 100
+    w.table.columns.insert(2, S.Column("Yr", "SMALLINT", 2, 5, 0, True))
+    assert w.save(), told
+    assert [(x.name, x.length, x.default) for x in w.table.columns] == [
+        ("BookID", 4, ""), ("Title", 100, ""), ("Yr", 2, ""), ("AuID", 4, ""), ("Price", 8, ""), ("Pages", 4, "0")]
+    assert [(i.name, i.primary) for i in w.table.indexes] == [("PK_Books", True), ("IX_Books_Title", False)]
+    w.conn.close()
+    dg = DbDiagram(None, Connection(jcs), None, folder=d)
+    dg.quiet = True
+    dg.add_table("Authors")
+    dg.add_table("Books")
+    dg.relate("Authors", "AuID", "Books", "AuID")
+    assert dg.save("Diagram1") and list_diagrams(Connection(jcs)) == ["Diagram1"]
+    assert [(f.name, f.ref_table) for f in Connection(jcs).table("Books").fkeys] == [("FK_Books_Authors", "Authors")]
+    assert Connection(jcs).run("SELECT * FROM Books") == [[1, "Basic One", None, 1, __import__("decimal").Decimal(10), 0]]
+    dg.conn.close()
+    # ---- PostgreSQL: its DDL (no server here)
+    pt = S.Table("Books", new=True)
+    pt.columns = [S.Column("BookID", "integer", 4, 10, 0, False, identity=True), S.Column("Title", "varchar", 80, 0, 0, True)]
+    pt.indexes = [S.Index("PK_Books", [("BookID", False)], primary=True)]
+    assert S.table_change("pg", None, pt).statements() == [
+        'CREATE TABLE "Books" (\n\t"BookID" integer GENERATED BY DEFAULT AS IDENTITY (START WITH 1 INCREMENT BY 1) '
+        'NOT NULL,\n\t"Title" varchar(80) NULL,\n\tCONSTRAINT "PK_Books" PRIMARY KEY ("BookID")\n)']
+    for c in pt.columns:
+        c.orig = c.name
+    p2 = pt.copy()
+    p2.columns.insert(1, S.Column("yr", "smallint", 2, 5, 0, True))
+    st = S.table_change("pg", pt, p2).statements()
+    assert st[0].startswith('CREATE TABLE "Tmp_Books"') and st[1] == ('INSERT INTO "Tmp_Books" ("BookID", "Title") '
+                                                                      'SELECT "BookID", "Title" FROM "Books"')
+    assert st[3] == 'ALTER TABLE "Tmp_Books" RENAME TO "Books"' and st[4].startswith("SELECT setval(pg_get_serial_sequence")
+    assert st[5] == 'ALTER TABLE "Books" ADD CONSTRAINT "PK_Books" PRIMARY KEY ("BookID")', st
+
+
+def t_vdt32ui(d):
+    """the Visual Database Tools in the IDE (phase 32, VB6 DEV-32 cm32 / dt32 / dm32 / o2): the Data View of a SQLite
+    connection (its folders, the menus of each item), New Table (Choose Name, the grid, Set Primary Key and its message,
+    the Length message), the File menu (Save Pubs, Save Change Script), a diagram (the Diagram menu, View > Table and
+    Zoom, Properties: Tables / Relationships / Indexes/Keys), New Trigger, Delete"""
+    from PyQt6.QtCore import Qt
+    from lbstudio import dbschema as S, vdtdialogs as V, dataview as DV
+    from lbstudio.tabledesign import TableDesigner, HEADERS
+    from lbstudio.dbdiagram import DbDiagram
+    from lbstudio.sqleditor import SqlEditor
+    import sqlite3
+    told = []
+    _vdt_quiet(V, told, {"name": "Pubs"})
+    db = os.path.join(d, "ui.db")
+    con = sqlite3.connect(db)
+    con.executescript("CREATE TABLE Authors (AuID INTEGER PRIMARY KEY AUTOINCREMENT, Name VARCHAR(50) NOT NULL);"
+                      "CREATE TABLE Books (BookID INTEGER PRIMARY KEY, AuID INTEGER, Title VARCHAR(80));"
+                      "CREATE TRIGGER trB AFTER INSERT ON Books BEGIN SELECT 1; END;")
+    con.close()
+    cs = "Driver={SQLite3 ODBC Driver};Database=" + db
+    settings.S["data_links"] = []
+    w = MainWindow()
+    w.show()
+    dv = w.show_data_view()
+    dv.quiet = True
+    dv.add_link(answer=cs)
+    link = dv.find(DV.KIND_LINK, "DataLink1")
+    link.setExpanded(True)
+    kids = lambda it: [it.child(i).text(0) for i in range(it.childCount())]
+    assert kids(link) == ["Database Diagrams", "Tables", "Views", "Stored Procedures"]
+    diags, tables, views, procs = (link.child(i) for i in range(4))
+    for f in (diags, tables, views, procs):
+        f.setExpanded(True)
+    assert kids(tables) == ["Authors", "Books"] and kids(diags) == [] and kids(procs) == []
+    books = tables.child(1)
+    books.setExpanded(True)
+    assert kids(books) == ["BookID", "AuID", "Title", "trB"]
+    trig = books.child(3)
+
+    def texts(it):
+        m = dv.context_menu(dv.tree.visualItemRect(it).center())
+        return [a.text().replace("&", "") for a in m.actions() if not a.isSeparator()]
+    assert texts(diags) == ["New Diagram...", "Refresh", "Dockable", "Hide", "Show System Objects"]
+    assert texts(tables) == ["New Table...", "Refresh", "Dockable", "Hide", "Show System Objects"]
+    assert texts(views) == ["New View...", "Refresh", "Dockable", "Hide", "Show System Objects"]
+    assert texts(books) == ["New Table...", "Open", "Design", "New Trigger...", "Delete", "Refresh", "Dockable", "Hide",
+                            "Properties..."], texts(books)
+    assert texts(trig) == ["New Trigger...", "Design", "Save As Text...", "Delete", "Rename", "Refresh", "Dockable",
+                           "Hide", "Properties..."], texts(trig)
+    assert texts(books.child(0)) == ["Dockable", "Hide", "Properties..."], texts(books.child(0))
+    assert texts(link) == ["Rename", "Remove", "Modify...", "Refresh", "Dockable", "Hide", "Add a Data Link...",
+                           "Show System Objects", "Properties..."], texts(link)
+    # ---- New Table: Choose Name (TABLE1), the Table Designer
+    nt = dv.new_table(tables)
+    assert isinstance(nt, TableDesigner) and nt.table.name == "Pubs" and w.current_vdt() is nt
+    assert w.mdi.activeSubWindow().windowTitle() == "New Table:"
+    nt.quiet = True
+    g = nt.grid
+    assert [g.horizontalHeaderItem(c).text() for c in range(g.columnCount())] == HEADERS and g.rowCount() == 1
+    g.item(0, 0).setText("PubID")                # a name in the empty row: a new column
+    assert [(c.name, c.type) for c in nt.table.columns] == [("PubID", "TEXT")] and g.rowCount() == 2
+    g.item(0, 1).setText("INTEGER")
+    g.item(1, 0).setText("PubName")
+    g.item(1, 1).setText("VARCHAR")
+    g.item(1, 2).setText("5000000000")          # (out of its range: the message, the length kept)
+    assert told[-1] == "The setting for Length must be from 1 to 1000000000." and nt.table.column("PubName").length == 50
+    g.selectRow(0)
+    assert not g.set_primary_key() and told[-1].startswith("A primary key can't be created on column 'PubID' because it "
+                                                          "allows null values.")
+    g.item(0, 5).setCheckState(Qt.CheckState.Unchecked)
+    assert not nt.table.column("PubID").nullable
+    g.selectRow(0)
+    assert g.set_primary_key() and nt.table.key_columns() == ["PubID"]
+    assert not g.verticalHeaderItem(0).icon().isNull() and g.verticalHeaderItem(1).icon().isNull()
+    m = g.row_menu(0, g.mapToGlobal(g.rect().center()))
+    assert [a.text().replace("&", "") for a in m.actions() if not a.isSeparator()] == ["Set Primary Key", "Insert Column",
+                                                                                      "Delete Column", "Properties"]
+    w._update_file_actions()
+    assert w.a_save_file.text() == "&Save Pubs" and w.a_change_script.isVisible() and w.a_change_script.isEnabled()
+    p = nt.properties()
+    assert [p.tabs.tabText(i) for i in range(3)] == ["Tables", "Relationships", "Indexes/Keys"]
+    assert [p.isel.itemText(i) for i in range(p.isel.count())] == ["PK_Pubs"] and p.itype.text() == "Primary key"
+    p.close()
+    assert w.save_file() and nt.title == "Design Table:Pubs" and w.mdi.activeSubWindow().windowTitle() == "Design Table:Pubs"
+    con = sqlite3.connect(db)
+    assert con.execute("SELECT sql FROM sqlite_master WHERE name = 'Pubs'").fetchone()[0].startswith("CREATE TABLE Pubs")
+    con.close()
+    w.mdi.activeSubWindow().close()
+    # ---- a diagram: the Diagram menu and View > Table / Zoom act on it (the Data View was filled again by the Save)
+    link = dv.find(DV.KIND_LINK, "DataLink1")
+    link.setExpanded(True)
+    diags = link.child(0)
+    dg = dv.new_diagram(diags)
+    dg.quiet = True
+    assert isinstance(dg, DbDiagram) and w.current_dbdiagram() is dg
+    w.query_menus.update()
+    assert w.query_menus.d["arr"].isEnabled() is False and not w.query_menus.q["run"].isEnabled()
+    assert w.query_menus.v["table"].isVisible() and not w.query_menus.v["panes"].isVisible()
+    dg.add_table("Authors", 10, 10)
+    dg.add_table("Books", 300, 10)
+    w.query_menus.update()
+    assert w.query_menus.d["arr"].isEnabled()
+    w.query_menus.v["table:Column Properties"].trigger()
+    assert [b.view for b in dg.boxes] == ["Column Properties"] * 2 and dg.boxes[0].grid.columnCount() == 11
+    w.query_menus.v["zoom:50"].trigger()
+    assert dg.zoom == 50
+    m = dg.table_menu(dg.boxes[1], dg.mapToGlobal(dg.rect().center()))
+    assert [a.text().replace("&", "") for a in m.actions() if not a.isSeparator()] == [
+        "Column Properties", "Column Names", "Keys", "Name Only", "Custom", "Modify Custom View...", "Set Primary Key",
+        "Insert Column", "Delete Column", "Delete Table from Database", "Remove Table from Diagram",
+        "Add Related Tables", "Autosize", "Arrange Selection", "Zoom to Selection", "Properties"]
+    dg.relate("Authors", "AuID", "Books", "AuID")
+    m = dg.rel_menu(dg.lines[0], dg.mapToGlobal(dg.rect().center()))
+    assert [a.text().replace("&", "") for a in m.actions() if not a.isSeparator()] == [
+        "Delete Relationship from Database", "Properties"]
+    assert dg.lines[0].toolTip() == "Relationship 'FK_Books_Authors' between 'Authors' and 'Books'"
+    p = dg.properties("Books", 1)
+    assert [p.rsel.itemText(i) for i in range(p.rsel.count())] == ["FK_Books_Authors"]
+    p.close()
+    w._update_file_actions()
+    assert w.a_save_file.text() == "&Save Diagram" and w.a_change_script.isEnabled()
+    assert dg.save("Diagram1") and told[-1] == ("save", ["Books"])
+    dv.refresh()
+    link = dv.find(DV.KIND_LINK, "DataLink1")
+    link.setExpanded(True)
+    link.child(0).setExpanded(True)
+    assert kids(link.child(0)) == ["Diagram1"]
+    assert texts(link.child(0).child(0)) == ["New Diagram...", "Open", "Delete", "Rename", "Refresh", "Dockable", "Hide",
+                                             "Properties..."]
+    # ---- New Trigger, Delete
+    link.child(1).setExpanded(True)
+    bk = link.child(1).child(1)
+    ed = dv.new_trigger(bk)
+    assert isinstance(ed, SqlEditor) and ed.title == "New Trigger:" and w.current_vdt() is ed
+    assert [a.text() for a in ed.toolbar.actions() if not a.isSeparator()] == [
+        "New Trigger", "Open Text File", "Save To Database", "Save As Text", "Print", "Find", "Cut", "Copy", "Paste"]
+    assert ed.edit.toPlainText().startswith("CREATE TRIGGER Books_Trigger1\nAFTER INSERT ON Books")
+    ed.quiet = True
+    w.mdi.activeSubWindow().close()
+    bk.setExpanded(True)
+    assert dv.delete_object(bk.child(bk.childCount() - 1), answer="Yes")    # (the trigger trB)
+    con = sqlite3.connect(db)
+    assert con.execute("SELECT count(*) FROM sqlite_master WHERE type = 'trigger'").fetchone()[0] == 0
+    con.close()
+    for sw in w.mdi.subWindowList():
+        if hasattr(sw.widget(), "quiet"):
+            sw.widget().quiet = True
+    w.close()
+
+
+def t_vdt32my(d):
+    """the Visual Database Tools on a real MySQL (phase 32): a mysqld of its own in the test's folder (skipped without
+    mysqld); the catalog read, a column added in place, Books and Authors made again (AUTO_INCREMENT, the
+    relationship from Books dropped and made again), a new table - the catalog after them the same as the models"""
+    import shutil
+    import subprocess
+    from lbstudio import dbschema as S
+    if not shutil.which("mysqld") or not shutil.which("mysql"):
+        print("  (no mysqld: skipped)")
+        return
+    tmp = tempfile.mkdtemp(prefix="lbvdt32-")   # (AppArmor lets mysqld write in /tmp only)
+    data, sock = os.path.join(tmp, "data"), os.path.join(tmp, "sock")
+    subprocess.run(["mysqld", "--no-defaults", "--initialize-insecure", f"--datadir={data}",
+                    f"--log-error={tmp}/init.err"], check=True, timeout=120)
+    proc = subprocess.Popen(["mysqld", "--no-defaults", f"--datadir={data}", f"--socket={sock}", "--skip-networking",
+                             "--mysqlx=OFF", f"--pid-file={tmp}/pid", f"--log-error={tmp}/run.err"])
+    my = ["mysql", "--no-defaults", "-S", sock, "-u", "root"]
+    try:
+        for _i in range(60):
+            if subprocess.run(my + ["-e", "SELECT 1"], capture_output=True).returncode == 0:
+                break
+            time.sleep(0.5)
+        subprocess.run(my + ["-e", "CREATE DATABASE lbvdt"], check=True)
+
+        def run(sql):
+            r = subprocess.run(my + ["lbvdt", "-B", "-N", "-e", sql], capture_output=True, text=True)
+            if r.returncode:
+                raise RuntimeError(r.stderr.strip())
+            return [[None if x == "NULL" else x.replace("\\t", "\t").replace("\\n", "\n").replace("\\\\", "\\")
+                     for x in line.split("\t")] for line in r.stdout.splitlines()]
+        for s in ("CREATE TABLE Authors (AuID int NOT NULL AUTO_INCREMENT, Name varchar(50) NOT NULL, Born smallint "
+                  "DEFAULT 1950, PRIMARY KEY (AuID))",
+                  "CREATE TABLE Books (BookID int NOT NULL, Title varchar(80), AuID int, Price decimal(10,2), PRIMARY KEY "
+                  "(BookID), CONSTRAINT CK_Books_Price CHECK (Price >= 0), KEY IX_Books_Title (Title))",
+                  "CREATE TRIGGER trBooks BEFORE INSERT ON Books FOR EACH ROW SET NEW.Price = IFNULL(NEW.Price, 0)",
+                  "INSERT INTO Authors (Name) VALUES ('Adams'), ('Brown')",
+                  "INSERT INTO Books VALUES (1, 'Basic One', 1, 10), (2, 'Data Ways', 2, NULL)"):
+            run(s)
+        books, authors = S.read_table(run, "mysql", "Books"), S.read_table(run, "mysql", "Authors")
+        assert [(c.name, c.type, c.length, c.precision, c.scale) for c in books.columns] == [
+            ("BookID", "int", 4, 10, 0), ("Title", "varchar", 80, 0, 0), ("AuID", "int", 4, 10, 0),
+            ("Price", "decimal", 9, 10, 2)] and authors.column("AuID").identity
+        diffs = []
+
+        def apply(ch, e):
+            for _n, b in ch.blocks:
+                for s in b:
+                    run(s)
+            g = S.read_table(run, "mysql", e.name)
+            diffs.extend(_same_tables(S, e, g))
+            return g
+        a = books.copy()
+        a.columns.append(S.Column("Pages", "int", 4, 10, 0, True, "0"))
+        ch = S.table_change("mysql", books, a)
+        assert ch.statements() == ["ALTER TABLE Books ADD COLUMN Pages int NULL DEFAULT 0 AFTER Price"]
+        a = apply(ch, a)
+        b = a.copy()
+        b.columns.insert(2, S.Column("Yr", "smallint", 2, 5, 0, True))
+        b.column("Title").length = 100
+        b.fkeys.append(S.ForeignKey("FK_Books_Authors", ["AuID"], "Authors", ["AuID"]))
+        b = apply(S.table_change("mysql", a, b), b)
+        c = authors.copy()
+        c.columns.insert(2, S.Column("Country", "varchar", 30, 0, 0, True))
+        apply(S.table_change("mysql", authors, c, inbound=[(b, b.fkeys[0])]), c)
+        diffs.extend(_same_tables(S, b, S.read_table(run, "mysql", "Books")))
+        s_ = S.Table("Series", new=True)
+        s_.columns = [S.Column("SerID", "int", 4, 10, 0, False, identity=True),
+                      S.Column("Title", "varchar", 60, 0, 0, True, "'x'")]
+        s_.indexes = [S.Index("PK_Series", [("SerID", False)], primary=True)]
+        apply(S.table_change("mysql", None, s_), s_)
+        assert not diffs, diffs
+        assert run("SELECT BookID, Title, Yr, AuID, Price, Pages FROM Books ORDER BY BookID") == [
+            ["1", "Basic One", None, "1", "10.00", "0"], ["2", "Data Ways", None, "2", "0.00", "0"]]
+        assert run("SELECT AuID, Name, Country FROM Authors ORDER BY AuID") == [["1", "Adams", None], ["2", "Brown", None]]
+    finally:
+        subprocess.run(["mysqladmin", "--no-defaults", "-S", sock, "-u", "root", "shutdown"], capture_output=True)
+        try:
+            proc.wait(30)
+        except subprocess.TimeoutExpired:
+            pass
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+TESTS = {"t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir}

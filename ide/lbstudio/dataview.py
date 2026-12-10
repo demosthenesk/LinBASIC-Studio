@@ -2,18 +2,26 @@
 toolbar (Refresh | Add a Data Link | Add a Data Environment), the Data Links of the user and the connections of the
 DataEnvironments of the project; a connection -> Tables, Views, Stored Procedures -> the columns. Open (a double click)
 shows the rows of a table ("Run Table: <name>"); Design opens a view in the Query Designer; a table is dragged on its
-Diagram pane. The Data Links are kept in the settings of the IDE (VB6: in the registry of the user)."""
+Diagram pane. The Data Links are kept in the settings of the IDE (VB6: in the registry of the user).
+Phase 32 (the Visual Database Tools, VB6 oracle VB-TESTS/DEV-32): a connection to SQL Server, Jet, SQLite, MySQL or
+PostgreSQL has Database Diagrams too; a table its triggers after its columns; New Table / Design (the Table Designer),
+New Diagram / Open (the Database Diagram), New Stored Procedure / New Trigger / Design (the SQL editor), Delete, Rename,
+Save As Text, Filter by Owner."""
 from PyQt6.QtCore import Qt, QMimeData, QSize
 from PyQt6.QtGui import QIcon, QPixmap, QPainter, QColor, QPen, QDrag
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QToolBar, QTreeWidget, QTreeWidgetItem, QMenu, QMessageBox,
                              QDialog, QFormLayout, QLabel, QDialogButtonBox, QAbstractItemView)
 
 from . import dbinfo
+from . import dbschema as S
 from .querydesign import TABLE_MIME
 
 ROLE = Qt.ItemDataRole.UserRole                 # (kind, data)
 KIND_LINKS, KIND_DES, KIND_LINK, KIND_DECONN, KIND_FOLDER, KIND_TABLE, KIND_VIEW, KIND_PROC, KIND_FIELD = range(9)
+KIND_DIAGRAM, KIND_TRIGGER = 9, 10
 FOLDERS = ["Tables", "Views", "Stored Procedures"]
+VDT_FOLDERS = ["Database Diagrams", "Tables", "Views", "Stored Procedures"]
+HIDDEN_TABLES = {"lb_diagrams", "dtproperties"}             # (the diagrams: system objects of the Data View)
 
 
 def _icon(kind):
@@ -34,6 +42,12 @@ def _icon(kind):
         for y in (8, 11):
             p.drawLine(2, y, 13, y)
         p.drawLine(6, 6, 6, 12)
+    elif kind == "diagram":
+        p.setBrush(QColor("#ffffff"))
+        p.drawRect(1, 2, 5, 4)
+        p.drawRect(9, 9, 5, 4)
+        p.drawLine(6, 4, 11, 4)
+        p.drawLine(11, 4, 11, 9)
     elif kind == "proc":
         p.setBrush(QColor("#ffffff"))
         p.drawRect(2, 1, 11, 13)
@@ -103,6 +117,7 @@ class DataView(QWidget):
         super().__init__()
         self.main = main
         self.show_system = {}                   # the connections with Show System Objects: {key: True}
+        self.owner_filter = {}                  # Filter by Owner: {key: owner}
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
@@ -235,7 +250,7 @@ class DataView(QWidget):
         self.tree.blockSignals(True)
         try:
             if kind in (KIND_LINK, KIND_DECONN):
-                for f in FOLDERS:
+                for f in (VDT_FOLDERS if self.dialect_of(it) else FOLDERS):
                     x = QTreeWidgetItem([f])
                     x.setIcon(0, _icon("folder"))
                     x.setData(0, ROLE, (KIND_FOLDER, f))
@@ -255,6 +270,12 @@ class DataView(QWidget):
                     x.setIcon(0, _icon("field"))
                     x.setData(0, ROLE, (KIND_FIELD, f))
                     it.addChild(x)
+                if kind == KIND_TABLE and S.TRIGGERS.get(self.dialect_of(it) or "", False):
+                    for n in self.triggers(it):
+                        x = QTreeWidgetItem([n])
+                        x.setIcon(0, _icon("proc"))
+                        x.setData(0, ROLE, (KIND_TRIGGER, n))
+                        it.addChild(x)
         finally:
             self.tree.blockSignals(False)
         if not it.childCount():
@@ -270,20 +291,31 @@ class DataView(QWidget):
         except dbinfo.AdoError as e:
             self.main.statusBar().showMessage(str(e), 5000)
             return
-        if folder == "Tables":
-            names = sorted([n for k, n in objs if k in ("T", "S")], key=str.lower)
+        dialect = self.dialect_of(it)
+        if folder == "Database Diagrams":
+            from .dbdiagram import list_diagrams
+            names = list_diagrams(self.conn(it)) if dialect else []
+            kind, icon = KIND_DIAGRAM, "diagram"
+        elif folder == "Tables":
+            names = sorted([n for k, n in objs if k in ("T", "S") and (sysobj or (n.lower() not in HIDDEN_TABLES and
+                                                                       not n.lower().startswith("sqlite_")))],
+                           key=str.lower)
+            owner = self.owner_filter.get(self._key(conn))
+            if owner and dialect in ("mssql", "pg"):
+                keep = {x.lower() for x in self.owned_tables(it, owner)}
+                names = [n for n in names if n.lower() in keep]
             kind, icon = KIND_TABLE, "table"
         elif folder == "Views":
             names = sorted([n for k, n in objs if k == "Q"], key=str.lower)
             kind, icon = KIND_VIEW, "view"
         else:
-            names = self.procedures(cs)
+            names = self.procedures(cs) if dialect in (None, "jet") else self.db_procedures(it)
             kind, icon = KIND_PROC, "proc"
         for n in names:
             x = QTreeWidgetItem([n])
             x.setIcon(0, _icon(icon))
             x.setData(0, ROLE, (kind, n))
-            if kind != KIND_PROC:
+            if kind not in (KIND_PROC, KIND_DIAGRAM):
                 x.setChildIndicatorPolicy(QTreeWidgetItem.ChildIndicatorPolicy.ShowIndicator)
             it.addChild(x)
 
@@ -300,6 +332,268 @@ class DataView(QWidget):
             if str(typ) != "0" or s.startswith("PARAMETERS"):
                 out.append(name)
         return sorted(out, key=str.lower)
+
+    # ---------------------------------------------------------------- the Visual Database Tools (phase 32)
+    def dialect_of(self, it):
+        return S.dialect_of(self.connect_of(it)) if self.conn_of(it) is not None else None
+
+    def conn(self, it):
+        """a connection of the runtime for the designers (one each)"""
+        from .vdtconn import Connection
+        return Connection(self.connect_of(it))
+
+    def _run(self, it, sql):
+        try:
+            _c, rows, _m = dbinfo.ado_query(self.connect_of(it), sql, 0)
+            return rows
+        except dbinfo.AdoError:
+            return []
+
+    def triggers(self, table_item):
+        d, t = self.dialect_of(table_item), table_item.text(0)
+        sql = {"mssql": f"SELECT name FROM sysobjects WHERE xtype = 'TR' AND parent_obj = OBJECT_ID({S.sql_str(t)}) "
+                        "ORDER BY name",
+               "sqlite": f"SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = {S.sql_str(t)} "
+                         "ORDER BY name",
+               "mysql": "SELECT TRIGGER_NAME FROM INFORMATION_SCHEMA.TRIGGERS WHERE EVENT_OBJECT_SCHEMA = DATABASE() "
+                        f"AND EVENT_OBJECT_TABLE = {S.sql_str(t)} ORDER BY TRIGGER_NAME",
+               "pg": f"SELECT tgname FROM pg_trigger WHERE tgrelid = {S.sql_str(t)}::regclass AND NOT tgisinternal "
+                     "ORDER BY tgname"}.get(d)
+        return [S._v(r[0]) for r in self._run(table_item, sql)] if sql else []
+
+    def db_procedures(self, it):
+        d = self.dialect_of(it)
+        sys = self.show_system.get(self._key(self.conn_of(it)), False)
+        sql = {"mssql": "SELECT name FROM sysobjects WHERE xtype = 'P'" + ("" if sys else " AND name NOT LIKE 'dt[_]%' "
+                        "AND OBJECTPROPERTY(id, 'IsMSShipped') = 0") + " ORDER BY name",
+               "mysql": "SELECT ROUTINE_NAME FROM INFORMATION_SCHEMA.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() "
+                        "ORDER BY ROUTINE_NAME",
+               "pg": "SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE "
+                     "n.nspname = current_schema() ORDER BY p.proname"}.get(d)
+        return [S._v(r[0]) for r in self._run(it, sql)] if sql else []
+
+    def owned_tables(self, it, owner):
+        d = self.dialect_of(it)
+        sql = {"mssql": "SELECT o.name FROM sysobjects o JOIN sysusers u ON u.uid = o.uid WHERE o.xtype IN ('U', 'S') "
+                        f"AND u.name = {S.sql_str(owner)}",
+               "pg": f"SELECT table_name FROM information_schema.tables WHERE table_schema = {S.sql_str(owner)}"}.get(d)
+        return [S._v(r[0]) for r in self._run(it, sql)] if sql else []
+
+    def filter_owner(self, it, owner=None):
+        """Filter by Owner: "Enter Owner to Filter" (dbo); an empty one shows them all"""
+        from . import vdtdialogs as V
+        conn = self.conn_of(it)
+        k = self._key(conn)
+        if owner is None:
+            owner = V.ask_name(self, "Data View", "Enter Owner to Filter", self.owner_filter.get(k) or "dbo")
+            if owner is None:
+                return
+        self.owner_filter[k] = owner
+        self._reload(conn)
+
+    def _reload(self, conn):
+        for i in range(conn.childCount()):
+            f = conn.child(i)
+            f.takeChildren()
+            if f.isExpanded():
+                self._expand(f)
+
+    def _folder(self):
+        import os
+        return self.project_dir() if getattr(getattr(self.main, "project", None), "path", None) else os.getcwd()
+
+    def _open(self, w):
+        if hasattr(self.main, "add_query_window"):
+            return self.main.add_query_window(w)
+        return w
+
+    def new_table(self, it, name=None):
+        """New Table...: Choose Name ("Enter a name for the table:" TABLE1), the Table Designer ("New Table:")"""
+        from . import vdtdialogs as V
+        from .tabledesign import TableDesigner
+        if name is None:
+            names = {n.lower() for _k, n in dbinfo.ado_objects(self.connect_of(it), True)} if self.connect_of(it) else set()
+            n = 1
+            while f"table{n}" in names:
+                n += 1
+            name = V.ask_name(self, "Choose Name", "Enter a name for the table:", f"TABLE{n}")
+            if not name:
+                return None
+        w = TableDesigner(self.main, self.conn(it), None, self.conn_of(it).text(0), self._folder())
+        w.set_new_name(name)
+        return self._open(w)
+
+    def design_table(self, it):
+        from . import vdtdialogs as V
+        from .tabledesign import TableDesigner
+        try:
+            w = TableDesigner(self.main, self.conn(it), it.text(0), self.conn_of(it).text(0), self._folder())
+        except Exception as e:                  # noqa: BLE001
+            V.tell(self, str(e), "Data View")
+            return None
+        return self._open(w)
+
+    def new_diagram(self, it):
+        from .dbdiagram import DbDiagram
+        return self._open(DbDiagram(self.main, self.conn(it), None, self.conn_of(it).text(0), self._folder()))
+
+    def open_diagram(self, it):
+        from .dbdiagram import DbDiagram
+        return self._open(DbDiagram(self.main, self.conn(it), it.text(0), self.conn_of(it).text(0), self._folder()))
+
+    def new_procedure(self, it):
+        from .sqleditor import SqlEditor
+        return self._open(SqlEditor(self.main, self.conn(it), "procedure", folder=self._folder()))
+
+    def new_trigger(self, it):
+        from .sqleditor import SqlEditor
+        t = it if it.data(0, ROLE)[0] == KIND_TABLE else it.parent()
+        return self._open(SqlEditor(self.main, self.conn(it), "trigger", table=t.text(0), folder=self._folder()))
+
+    def design_object(self, it):
+        """Design of a procedure or a trigger: its text in the SQL editor ("Design: BooksOf")"""
+        from .sqleditor import SqlEditor
+        k = it.data(0, ROLE)[0]
+        kind = "procedure" if k == KIND_PROC else "trigger"
+        table = it.parent().text(0) if k == KIND_TRIGGER else None
+        return self._open(SqlEditor(self.main, self.conn(it), kind, it.text(0), table, folder=self._folder()))
+
+    def save_object_text(self, it, path=None):
+        """Save As Text... of a procedure or a trigger"""
+        from .sqleditor import SqlEditor
+        k = it.data(0, ROLE)[0]
+        if self.dialect_of(it) in (None, "jet") and k == KIND_PROC:
+            return None
+        w = SqlEditor(self.main, self.conn(it), "procedure" if k == KIND_PROC else "trigger", it.text(0),
+                      it.parent().text(0) if k == KIND_TRIGGER else None, folder=self._folder())
+        return w.save_text(path)
+
+    def run_procedure(self, it, values=None):
+        from .sqleditor import SqlEditor
+        w = SqlEditor(self.main, self.conn(it), "procedure", it.text(0), folder=self._folder())
+        w.quiet = getattr(self, "quiet", False)
+        r = w.run(values)
+        if r is not None and not w.quiet:
+            pass
+        return r
+
+    def delete_object(self, it, answer=None):
+        """Delete: "Delete 'Pubs'?" (Data View, Yes / No); the object dropped"""
+        from . import vdtdialogs as V
+        k, name = it.data(0, ROLE)[0], it.text(0)
+        if answer is None:
+            answer = V.ask(self, f"Delete '{name}'?", "Data View", ("Yes", "No"))
+        if answer != "Yes":
+            return False
+        d = self.dialect_of(it)
+        c = self.conn(it)
+        try:
+            if k == KIND_DIAGRAM:
+                from .dbdiagram import delete_diagram
+                delete_diagram(c, name)
+            elif k == KIND_TABLE:
+                t = c.table(name)
+                ch = S.drop_table_change(d, t, S.inbound_keys(c.run, d, name, c.table_names()))
+                c.run_change(ch)
+            elif k == KIND_PROC:
+                if d == "jet":
+                    c.execute(f"DROP PROCEDURE {S.q(d, name)}")
+                else:
+                    word = "FUNCTION" if d == "pg" else "PROCEDURE"
+                    c.execute(f"DROP {word} {S.tq_name(d, name) if d == 'mssql' else S.q(d, name)}")
+            elif k == KIND_TRIGGER:
+                c.execute(S.trigger_drop_sql(d, S.Table(it.parent().text(0), "dbo"), name))
+        except Exception as e:                  # noqa: BLE001
+            V.tell(self, str(e), "Data View")
+            return False
+        finally:
+            c.close()
+        dbinfo.forget()
+        p = it.parent()
+        if p is not None:
+            p.takeChildren()
+            self._expand(p)
+        return True
+
+    def rename_object(self, it, new=None):
+        """Rename of a diagram, a procedure or a trigger"""
+        from . import vdtdialogs as V
+        k, old = it.data(0, ROLE)[0], it.text(0)
+        if new is None:
+            new = V.ask_name(self, "Rename", "New name:", old)
+        if not new or new == old:
+            return False
+        d = self.dialect_of(it)
+        c = self.conn(it)
+        try:
+            if k == KIND_DIAGRAM:
+                from .dbdiagram import load_diagram, save_diagram, delete_diagram
+                data = load_diagram(c, old)
+                if data is not None:
+                    save_diagram(c, new, data)
+                    delete_diagram(c, old)
+            elif d == "mssql":
+                c.execute(f"EXECUTE sp_rename {S.sql_str(old)}, {S.sql_str(new)}")
+            elif d == "pg":
+                if k == KIND_PROC:
+                    c.execute(f"ALTER FUNCTION {S.q(d, old)} RENAME TO {S.q(d, new)}")
+                else:
+                    c.execute(f"ALTER TRIGGER {S.q(d, old)} ON {S.q(d, it.parent().text(0))} RENAME TO {S.q(d, new)}")
+            else:                               # (made again with the new name)
+                from .sqleditor import SqlEditor
+                w = SqlEditor(self.main, c, "procedure" if k == KIND_PROC else "trigger", old,
+                              it.parent().text(0) if k == KIND_TRIGGER else None)
+                import re as _re
+                text = _re.sub(r"(?is)(\b(?:procedure|trigger)\s+)(\S+)", lambda m: m.group(1) + S.q(d, new),
+                               w.edit.toPlainText(), count=1)
+                w.edit.setPlainText(text)
+                if not w.save():
+                    return False
+                c.execute((f"DROP PROCEDURE {S.q(d, old)}" if k == KIND_PROC and d != "sqlite" else
+                           S.trigger_drop_sql(d, S.Table(it.parent().text(0)), old)))
+        except Exception as e:                  # noqa: BLE001
+            V.tell(self, str(e), "Data View")
+            return False
+        finally:
+            c.close()
+        dbinfo.forget()
+        p = it.parent()
+        if p is not None:
+            p.takeChildren()
+            self._expand(p)
+        return True
+
+    def new_view(self, it):
+        """New View...: the Query Designer ("New View:"); its Save asks the name and makes the view"""
+        from . import vdtdialogs as V
+        from .querydesign import QueryDesigner
+        cs = self.connect_of(it)
+        d = self.dialect_of(it)
+
+        def made(sql, w=None):
+            name = V.ask_name(self, "Save As", "Name of the view:", "View1")
+            if not name:
+                return
+            try:
+                if d == "jet":
+                    from . import rtobj
+                    import re as _re
+                    srv = rtobj.Server()
+                    e = srv.create("DAO.DBEngine.36")
+                    m = _re.search(r"(?i)data source\s*=\s*([^;]+)", cs)
+                    db = e.call("OpenDatabase", m.group(1).strip() if m else "")
+                    db.call("CreateQueryDef", name, sql)
+                    db.call("Close")
+                    srv.close()
+                else:
+                    dbinfo.ado_exec(cs, f"CREATE VIEW {S.q(d, name)} AS {sql}")
+            except Exception as e:              # noqa: BLE001
+                V.tell(self, str(e), "Data View")
+                return
+            dbinfo.forget()
+            self.fill()
+        w = QueryDesigner(self.main, cs, "SELECT\nFROM", title="New View:", on_save=made)
+        return self._open(w)
 
     # ---------------------------------------------------------------- the commands
     def refresh(self):
@@ -457,6 +751,13 @@ class DataView(QWidget):
             f.addRow("Data Type:", QLabel(ADO_TYPE_NAMES.get(fl[1], str(fl[1]))))
             f.addRow("Length:", QLabel(str(fl[2])))
             f.addRow("Precision:", QLabel(str(fl[3])))
+        elif d[0] in (KIND_DIAGRAM, KIND_PROC, KIND_TRIGGER):
+            dlg.setWindowTitle(f"Properties: {it.text(0)}")
+            f.addRow("Name:", QLabel(it.text(0)))
+            f.addRow("Type:", QLabel({KIND_DIAGRAM: "Database Diagram", KIND_PROC: "Stored Procedure",
+                                      KIND_TRIGGER: "Trigger"}[d[0]]))
+            if d[0] == KIND_TRIGGER:
+                f.addRow("Table:", QLabel(it.parent().text(0)))
         bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         bb.rejected.connect(dlg.reject)
         f.addRow(bb)
@@ -493,12 +794,22 @@ class DataView(QWidget):
         d = it.data(0, ROLE)
         if d and d[0] in (KIND_TABLE, KIND_VIEW):
             self.open_item(it)
+        elif d and d[0] == KIND_DIAGRAM:
+            self.open_diagram(it)
+        elif d and d[0] in (KIND_PROC, KIND_TRIGGER) and self.dialect_of(it) not in (None, "jet"):
+            self.design_object(it)
 
     def menu_items(self, it):
-        """the context menu of an item (VB6 dv*): [(text, slot, enabled[, icon[, checked]]) or None]"""
+        """the context menu of an item (VB6 dv*; with the Visual Database Tools DEV-32 cm32 / o2):
+        [(text, slot, enabled[, icon[, checked]]) or None]"""
         d = it.data(0, ROLE) if it is not None else None
         kind = d[0] if d else KIND_LINKS
         R = (lambda: self.refresh())
+        dialect = self.dialect_of(it) if it is not None and kind not in (KIND_LINKS, KIND_DES) else None
+        if dialect:
+            v = self._vdt_menu(it, kind, dialect, R)
+            if v is not None:
+                return v
         if kind in (KIND_LINKS, KIND_DES):
             return [("&Refresh", R, True)], [("Add a Data &Link...", lambda: self.add_link(), True)]
         if kind in (KIND_LINK, KIND_DECONN):
@@ -520,6 +831,67 @@ class DataView(QWidget):
         if kind == KIND_FIELD:
             return [("&Refresh", R, True)], [("P&roperties...", lambda: self.properties(it), True)]
         return [("&Refresh", R, True)], []
+
+    def _vdt_menu(self, it, kind, dialect, R):
+        conn = self.conn_of(it)
+        sysobj = self.show_system.get(self._key(conn), False)
+        sys_items = [("Show S&ystem Objects", lambda: self.toggle_system(it), True, None, sysobj)]
+        if dialect in ("mssql", "pg"):          # (the databases with owners; VB6's Jet has no Filter by Owner)
+            sys_items.append(("&Filter by Owner", lambda: self.filter_owner(it), True))
+        procs, trig = S.PROCEDURES.get(dialect, False), S.TRIGGERS.get(dialect, False)
+        if kind in (KIND_LINK, KIND_DECONN):
+            return ([("Re&name", lambda: self.rename(it), kind == KIND_LINK), ("Re&move", lambda: self.remove(it), True),
+                     ("&Modify...", lambda: self.modify(it), True), None, ("&Refresh", R, True)],
+                    [("Add a Data &Link...", lambda: self.add_link(), True), None] + sys_items +
+                    [None, ("P&roperties...", lambda: self.properties(it), True)])
+        if kind == KIND_FOLDER:
+            f = it.data(0, ROLE)[1]
+            first = {"Database Diagrams": ("&New Diagram...", lambda: self.new_diagram(it), True),
+                     "Tables": ("&New Table...", lambda: self.new_table(it), True),
+                     "Views": ("&New View...", lambda: self.new_view(it), True),
+                     "Stored Procedures": ("&New Stored Procedure...", lambda: self.new_procedure(it),
+                                           procs and dialect != "jet")}[f]
+            return [first, None, ("&Refresh", R, True)], sys_items
+        if kind == KIND_DIAGRAM:
+            return ([("&New Diagram...", lambda: self.new_diagram(it), True), ("&Open", lambda: self.open_diagram(it), True),
+                     None, ("&Delete", lambda: self.delete_object(it), True),
+                     ("Re&name", lambda: self.rename_object(it), True), None, ("&Refresh", R, True)],
+                    [("P&roperties...", lambda: self.properties(it), True)])
+        if kind == KIND_TABLE:
+            open_design = self._design_open(it)
+            first = [("&New Table...", lambda: self.new_table(it), True), ("&Open", lambda: self.open_item(it), True),
+                     ("&Design", lambda: self.design_table(it), True)]
+            if not open_design:                 # (VB6: no New Trigger, no Delete while its Design is open)
+                if trig:
+                    first.append(("New T&rigger...", lambda: self.new_trigger(it), True))
+                first += [None, ("&Delete", lambda: self.delete_object(it), True)]
+            return first + [None, ("&Refresh", R, True)], [("P&roperties...", lambda: self.properties(it), True)]
+        if kind == KIND_PROC and dialect != "jet":
+            return ([("&New Stored Procedure...", lambda: self.new_procedure(it), True),
+                     ("&Design...", lambda: self.design_object(it), True),
+                     ("Save &As Text...", lambda: self.save_object_text(it), True),
+                     ("R&un...", lambda: self.run_procedure(it), True), None,
+                     ("&Delete", lambda: self.delete_object(it), True),
+                     ("Re&name", lambda: self.rename_object(it), True), None, ("&Refresh", R, True)],
+                    [("P&roperties...", lambda: self.properties(it), True)])
+        if kind == KIND_TRIGGER:
+            return ([("New T&rigger...", lambda: self.new_trigger(it), True),
+                     ("&Design", lambda: self.design_object(it), True),
+                     ("Save &As Text...", lambda: self.save_object_text(it), True), None,
+                     ("&Delete", lambda: self.delete_object(it), True),
+                     ("Re&name", lambda: self.rename_object(it), True), None, ("&Refresh", R, True)],
+                    [("P&roperties...", lambda: self.properties(it), True)])
+        if kind == KIND_FIELD:
+            return [], [("P&roperties...", lambda: self.properties(it), True)]
+        return None
+
+    def _design_open(self, it):
+        from .tabledesign import TableDesigner
+        for w in getattr(self.main, "vdt_windows", lambda: [])():
+            if isinstance(w, TableDesigner) and w.old is not None and w.table.name.lower() == it.text(0).lower() \
+                    and w.conn.connect == self.connect_of(it):
+                return True
+        return False
 
     def context_menu(self, pos):
         """the right button: the item's own commands, Dockable and Hide (as the other tool windows), then the rest"""

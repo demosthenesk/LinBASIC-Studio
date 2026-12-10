@@ -1251,6 +1251,25 @@ bad:
     return -1;
 }
 
+/* the text of a DEFAULT: its tokens up to a ',' or a ')' outside brackets, NOT NULL or a constraint */
+static int parse_default(ps *p, char **out)
+{
+    int depth = 0, from = p->i;
+    while (cur(p)->k != T_END) {
+        tok *k = cur(p);
+        if (k->k == T_OP && k->n == 1 && k->s[0] == '(') depth++;
+        else if (k->k == T_OP && k->n == 1 && k->s[0] == ')') { if (!depth) break; depth--; }
+        else if (!depth && k->k == T_OP && k->n == 1 && k->s[0] == ',') break;
+        else if (!depth && (iskw(p, "not") || iskw(p, "null") || iskw(p, "constraint") || iskw(p, "primary") ||
+                            iskw(p, "unique") || iskw(p, "references"))) break;
+        p->i++;
+    }
+    if (p->i == from) return -1;
+    tok *a = &p->t[from], *b = &p->t[p->i - 1];
+    *out = dupn(a->s, (int)(b->s + b->n - a->s));
+    return 0;
+}
+
 static int parse_column_def(ps *p, jsql *q)
 {
     jcol c; memset(&c, 0, sizeof c);
@@ -1289,8 +1308,13 @@ static int parse_column_def(ps *p, jsql *q)
         if (ai) {}                              /* COUNTER(seed, step): ignored */
     }
     for (;;) {
-        if (accept(p, "not")) { if (!accept(p, "null")) { free(c.name); return -1; } c.notnull = 1; continue; }
-        if (accept(p, "null")) continue;
+        if (accept(p, "not")) { if (!accept(p, "null")) { free(c.name); return -1; } c.notnull = 1; c.nullspec = 1; continue; }
+        if (accept(p, "null")) { c.nullspec = 2; continue; }
+        if (iskw(p, "default")) {               /* DEFAULT value (Jet 4: ADO's SQL; the Table Designer, phase 32) */
+            p->i++;
+            if (parse_default(p, &c.defval) < 0) { free(c.name); return -1; }
+            continue;
+        }
         if (iskw(p, "constraint") || iskw(p, "primary") || iskw(p, "unique") || iskw(p, "references")) {
             char *cn = 0;
             if (jet_sql_jet35 && !iskw(p, "constraint")) { free(c.name); return -1; }   /* (Jet 3.5: CONSTRAINT and a name, VB6 oracle DEV-28 i8) */
@@ -1410,6 +1434,21 @@ static int parse_ddl(ps *p, jsql *q)
         if (accept(p, "alter")) {
             accept(p, "column");
             q->kind = J_ALTER_ADD;
+            int at = p->i;
+            char *cn = 0;
+            if (parse_name(p, &cn) == 0 && (iskw(p, "set") || iskw(p, "drop")) && iskw2(p, "default")) {
+                int set = accept(p, "set");     /* ALTER COLUMN c SET DEFAULT v / DROP DEFAULT (phase 32) */
+                if (!set) accept(p, "drop");
+                accept(p, "default");
+                q->unique = -2;
+                q->cols = calloc(1, sizeof(jcol));
+                q->ncols = 1;
+                q->cols[0].name = cn;
+                if (set && parse_default(p, &q->cols[0].defval) < 0) goto bad_alter;
+                return 0;
+            }
+            free(cn);
+            p->i = at;
             q->unique = -1;                     /* ALTER COLUMN: a new definition of the column */
             if (parse_column_def(p, q) < 0) goto bad_alter;
             return 0;
@@ -1877,7 +1916,7 @@ void jsql_free(jsql *q)
     free(q->sql); free(q->into); free(q->table); free(q->index); free(q->base); free(q->base_alias); free(q->base_src); free(q->table_src);
     for (int i = 0; i < q->ntabs; i++) free(q->tabs[i]);
     free(q->tabs); free(q->tabext); q->tabs = 0; q->tabext = 0; q->ntabs = 0;
-    for (int i = 0; i < q->ncols; i++) { free(q->cols[i].name); free(q->cols[i].cname); free(q->cols[i].ref_table); free(q->cols[i].ref_col); }
+    for (int i = 0; i < q->ncols; i++) { free(q->cols[i].name); free(q->cols[i].cname); free(q->cols[i].ref_table); free(q->cols[i].ref_col); free(q->cols[i].defval); }
     free(q->cols);
     for (int i = 0; i < q->ncons; i++) {
         jcons *c = &q->cons[i];
