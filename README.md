@@ -2,6 +2,12 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **After 1.6.0** (in the source on GitHub, in the next release): the **Windowless Controls** of MSWLESS.OCX and
+> the old controls of the VB6 CD (Threed, Gauge, Graph, Grid, Outline, Spin, AniButton, KeyState; see
+> [Forms and controls](#forms-and-controls)), the **UserConnection designer** of RDO (see [The IDE](#the-ide)), and
+> the **Visual Database Tools** of VB6 Enterprise in the Data View: Database Diagrams, the Table Designer, stored
+> procedures and triggers, and Save Change Script, for SQL Server, Jet, SQLite, MySQL / MariaDB and PostgreSQL (see
+> [The Visual Database Tools](#the-visual-database-tools)).
 > **1.6.0** opens the files of Jet's **installable ISAMs**: text files, dBASE and FoxPro tables, Excel workbooks
 > and Paradox tables are read and written as Jet does it, through DAO, ADO, linked tables and Jet SQL, and in the
 > Visual Data Manager (see [Text, dBASE, FoxPro, Excel and Paradox files](#text-dbase-foxpro-excel-and-paradox-files)).
