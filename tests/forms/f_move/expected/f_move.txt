@@ -1,0 +1,15 @@
+twips 15
+Form1 loaded: Left 1080 Top 1050
+Form1 shown (manual): Left 1080 Top 1050 Width 3735 Height 2070 ScaleWidth 3495 | rect 72,70,321,208 client 80,100 233x100
+Form1 Move 0, 0: Left 0 Top 0 Width 3735 Height 2070 ScaleWidth 3495 | rect 0,0,249,138 client 8,30 233x100
+Form1 Left 300 Top 450: Left 300 Top 450 Width 3735 Height 2070 ScaleWidth 3495 | rect 20,30,269,168 client 28,60 233x100
+Form1 Move 600, 750, 5000, 3000: Left 600 Top 750 Width 5000 Height 3000 ScaleWidth 4755 | rect 40,50,373,250 client 48,80 317x162
+Form1 MoveWindow 100, 50: Left 1500 Top 750 Width 5000 Height 3000 ScaleWidth 4755 | rect 100,50,433,250 client 108,80 317x162
+Form1 Hide, Show: Left 1500 Top 750 Width 5000 Height 3000 ScaleWidth 4755 | rect 100,50,433,250 client 108,80 317x162
+Form2 Move 0, 0 in Load: Left 0 Top 0 Width 3495 Height 1500 ScaleWidth 3495 | rect 0,0,233,100 client 0,0 233x100
+Form3 Move 0, 0 in Load: Left 0 Top 0 Width 3585 Height 1920 ScaleWidth 3495 | rect 0,0,239,128 client 3,25 233x100
+Form4 Move 0, 0 in Load: Left 0 Top 0 Width 3735 Height 2070 ScaleWidth 3495 | rect 0,0,249,138 client 8,30 233x100
+Form5 Move 0, 0 in Load: Left 0 Top 0 Width 3585 Height 1920 ScaleWidth 3495 | rect 0,0,239,128 client 3,25 233x100
+Form6 Move 0, 0 in Load: Left 0 Top 0 Width 3585 Height 1860 ScaleWidth 3495 | rect 0,0,239,124 client 3,21 233x100
+Form7 Move 0, 0 in Load: Left 0 Top 0 Width 3735 Height 2010 ScaleWidth 3495 | rect 0,0,249,134 client 8,26 233x100
+Form8 shown (manual): Left 1155 Top 1185 Width 3585 Height 1860 ScaleWidth 3495 | rect 77,79,316,203 client 80,100 233x100

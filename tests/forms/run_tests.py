@@ -32,6 +32,10 @@ def main():
     passed = failed = pending = 0
     for n in names:
         src = os.path.join(HERE, n)
+        nowine = os.path.join(src, 'NO-WINE')   # a test of the real frames of Windows 7: Wine draws its own (f_move)
+        if os.environ.get('LBVC_TARGET', 'linux') != 'linux' and os.path.exists(nowine):
+            print(f"skip {n} (Wine: {open(nowine).read().strip()})")
+            continue
         vbp = glob.glob(os.path.join(src, '*.vbp'))[0]
         work = os.path.join(HERE, 'work', n)
         shutil.rmtree(work, ignore_errors=True)

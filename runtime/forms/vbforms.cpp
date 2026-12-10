@@ -20,6 +20,7 @@ extern "C" {
 #include <QApplication>
 #include <QSocketNotifier>
 #include <QWidget>
+#include <QWindow>
 #include <QFrame>
 #include <QPushButton>
 #include <QLabel>
@@ -895,6 +896,8 @@ struct FormState {
     QString caption, tag;
     double left = 0, top = 0, clientw = 4800, clienth = 3600;
     bool enabled = true, keypreview = false;
+    int blocked = 0;                            /* disabled by a modal form shown over it (Show vbModal): Enabled False */
+    QPointer<QWidget> ownerw;                   /* its owner (Show vbModal / Show 0, owner): GetWindow GW_OWNER */
     bool whatsthis = false, whatsthisbtn = false;   /* WhatsThisHelp, WhatsThisButton (help.inc) */
     vb_i32 helpctx = 0;                         /* HelpContextID: F1 (help.inc) */
     vbobj focus = nullptr;                      /* ActiveControl (weak: one of ctls) */
@@ -936,7 +939,11 @@ static vbobj active_form;
 static bool running;
 
 static void unload_form(vbobj o, int mode);
-static void form_show(vbobj o, int modal);
+static void form_show(vbobj o, int modal, vbobj owner = nullptr);
+static void modal_native_enable(QWidget *w, bool on);   /* (end of the file: EnableWindow of Windows) */
+static void native_frame_move(QWidget *w, int x, int y);   /* (end of the file: SetWindowPos of Windows) */
+static bool native_frame_pos(QWidget *w, int *x, int *y);   /* (GetWindowRect of a window that is neither minimized
+                                                               nor maximized) */
 static void activate_now(vbobj o);
 static void monkey_start();
 /* user controls (uctl.inc) */
@@ -4677,7 +4684,15 @@ static void set_client(vbobj o, double cw, double ch, bool event)
         QSignalBlocker b(st->w);
         bool was = st->sizing;
         st->sizing = true;                      /* Windows resizes the canvas at once: no Resize of its own */
+#ifdef _WIN32
+        /* (Windows: the frame stays where it is - Qt would move it by the frame it guesses, 5 px for a fixed one) */
+        int fx = 0, fy = 0;
+        bool keep = !st->mdichild && st->w->isWindow() && native_frame_pos(st->w, &fx, &fy);
+#endif
         st->w->resize((int)(cw / TPP), (int)(ch / TPP) + mbh);
+#ifdef _WIN32
+        if (keep) native_frame_move(st->w, fx, fy);
+#endif
         st->sizing = was;
         if (st->sub) {                          /* the frame of the subwindow around the client area */
             QStyle *sy = st->sub->style();
@@ -4708,6 +4723,43 @@ static void set_window(vbobj o, double w, double h, bool event)
     st->norm_cw = st->clientw; st->norm_ch = st->clienth;
 }
 
+/* the window where Left / Top say. Windows: Left / Top are the place of the window's frame, as VB6's, and the frame is
+   Windows' own: the window itself is put there (SetWindowPos). Qt's move() places the frame by the frame it knows,
+   which is a sizable one's before the window is shown and for the fixed BorderStyles: Me.Move 0, 0 in Form_Load put
+   the window 8 px right and 30 px lower than VB6's, a fixed one 5 px. Linux: the client area at Left / Top plus the
+   frame of Windows 7 the runtime keeps (frame_of), whatever the window manager draws (f_win) */
+static void move_window(FormState *st)
+{
+    if (!st->w || st->mdichild) return;
+#ifdef _WIN32
+    native_frame_move(st->w, (int)(st->left / TPP), (int)(st->top / TPP));
+#else
+    Frame f = frame_of(st);
+    st->w->setGeometry(QRect(QPoint((int)(st->left / TPP) + f.l, (int)(st->top / TPP) + f.t), st->w->size()));
+#endif
+}
+
+/* Left / Top of a form that is shown are where its window is (moved by the user or by MoveWindow, as VB6). Linux: its
+   client area less the frame of Windows 7 (move_window) */
+static void read_place(FormState *st)
+{
+#ifdef _WIN32
+    int x, y;
+    if (st->w && !st->mdichild && st->visible && st->wstate == 0 && native_frame_pos(st->w, &x, &y)) {
+        st->left = x * TPP;
+        st->top = y * TPP;
+    }
+#else
+    if (st->w && !st->mdichild && st->visible && st->wstate == 0 && st->w->isWindow() && !st->w->isMinimized()
+        && !st->w->isMaximized()) {
+        Frame f = frame_of(st);
+        QRect g = st->w->geometry();
+        st->left = (g.x() - f.l) * TPP;
+        st->top = (g.y() - f.t) * TPP;
+    }
+#endif
+}
+
 static void place_window(FormState *st)
 {
     if (!st->w || st->mdichild) return;
@@ -4730,7 +4782,7 @@ static void place_window(FormState *st)
         break;
     }
     }
-    st->w->move((int)(st->left / TPP) + f.l, (int)(st->top / TPP) + f.t);
+    move_window(st);
 }
 
 /* ---------------------------------------------------------------- MDI */
@@ -4932,6 +4984,12 @@ static void load_form(vbobj o)
         if (st->whatsthis && st->whatsthisbtn && st->controlbox &&
             (st->bstyle == 3 || ((st->bstyle == 1 || st->bstyle == 2) && !st->minbtn && !st->maxbtn)))
             fl |= Qt::WindowContextHelpButtonHint;
+#ifdef _WIN32
+        /* Fixed Single, Fixed Dialog, Fixed ToolWindow: the thin frame of Windows without WS_THICKFRAME, as VB6's (3 px
+           on Windows 7; with the sizable frame of 8 px the client area was 5 px off Left / Top, and the user could
+           resize it) */
+        if (st->bstyle == 1 || st->bstyle == 3 || st->bstyle == 4) fl |= Qt::MSWindowsFixedSizeDialogHint;
+#endif
         fw->setWindowFlags(fl);
     }
     if (!prop(d->props, "Caption", &st->caption)) st->caption = QString::fromUtf8(d->name);
@@ -5099,12 +5157,52 @@ static bool load_checked(vbobj o)
     return true;
 }
 
-static void form_show(vbobj o, int modal)
+/* the owner of a form that is shown (VB6: Show vbModal, owner / Show 0, owner; a modal form without one is owned by
+   the active form): its window, or null */
+static QWidget *form_owner_widget(vbobj o, int modal, vbobj owner)
+{
+    vbobj f = owner ? vb_oid(owner) : (modal ? active_form : nullptr);
+    if (modal && !owner && (!f || f == o)) {   /* no active form yet (Wine without a window manager): the last one shown */
+        for (auto it = loaded_forms.rbegin(); it != loaded_forms.rend(); ++it) {
+            FormState *gs = fstate(*it);
+            if (*it != o && gs->visible && !gs->mdichild && gs->w && !(gs->def && gs->def->mdi >= 2)) { f = *it; break; }
+        }
+    }
+    if (!f || f == o || std::find(loaded_forms.begin(), loaded_forms.end(), f) == loaded_forms.end()) return nullptr;
+    FormState *fs = fstate(f);
+    if (fs->sub) return fs->sub->window();      /* an MDI child: the MDI form's window */
+    return fs->w ? fs->w->window() : nullptr;
+}
+
+static void form_show(vbobj o, int modal, vbobj owner)
 {
     o = vb_oid(o);
     FormState *st = fstate(o);
     load_form(o);
     if (vb_errpend || !st->loaded) return;
+    if (!st->visible && !st->mdichild && st->w) {
+        /* the owner: the window stays over it (Qt: its transient parent; Windows: the owner window, GW_OWNER); a modal
+           form blocks the input of the other windows of the program (Qt::ApplicationModal), as VB6 */
+        QWidget *ow = form_owner_widget(o, modal, owner);
+        st->ownerw = ow;
+        if (ow) {
+            st->w->winId();
+            ow->winId();
+        }
+        if (QWindow *wh = st->w->windowHandle()) wh->setTransientParent(ow ? ow->windowHandle() : nullptr);
+        st->w->setWindowModality(modal ? Qt::ApplicationModal : Qt::NonModal);
+    }
+    std::vector<vbobj> blocked;                 /* the forms this modal form disables (VB6: EnableWindow FALSE) */
+    if (modal) {
+        for (vbobj f : loaded_forms) {
+            if (f == o) continue;
+            FormState *fs = fstate(f);
+            if (fs->mdichild || (fs->def && fs->def->mdi >= 2)) continue;
+            vb_oaddref(f);
+            blocked.push_back(f);
+            if (++fs->blocked == 1 && fs->w) modal_native_enable(fs->w, false);
+        }
+    }
     if (!st->visible) {
         st->visible = true;
         if (st->mdichild) {
@@ -5124,7 +5222,14 @@ static void form_show(vbobj o, int modal)
                 QSignalBlocker blk(st->area.data());   /* an MDIForm: its children activate the VB6 way */
                 if (st->wstate == 2) st->w->showMaximized();
                 else if (st->wstate == 1) st->w->showMinimized();
-                else st->w->show();
+                else {
+                    st->w->show();
+#ifdef _WIN32
+                    /* once shown, the frame is the one of its BorderStyle (a fixed one is thinner than the frame Qt
+                       guessed before): the window again where Left / Top say, as VB6 */
+                    move_window(st);
+#endif
+                }
             }
             if (!st->shown_once) { st->shown_once = true; snap_client(o); fire_form(o, "resize"); }
             uctl_shown(st);                     /* the Show of its user controls: before Activate */
@@ -5136,14 +5241,51 @@ static void form_show(vbobj o, int modal)
     if (modal) {
         extern std::vector<vbobj> modal_stack;
         modal_stack.push_back(o);
-        struct Pop { ~Pop() { if (!modal_stack.empty()) modal_stack.pop_back(); } } pop;
+        vb_oaddref(o);
+        /* the end of the modal form (unloaded, hidden, or an error): the forms it disabled are enabled again */
+        struct Pop {
+            vbobj o; std::vector<vbobj> &blocked;
+            ~Pop() {
+                if (!modal_stack.empty()) modal_stack.pop_back();
+                for (vbobj f : blocked) {
+                    FormState *fs = fstate(f);
+                    if (fs->blocked > 0 && --fs->blocked == 0 && fs->w && fs->loaded) modal_native_enable(fs->w, true);
+                    vb_orelease(f);
+                }
+                FormState *s = fstate(o);
+                if (s->w && !s->visible) s->w->setWindowModality(Qt::NonModal);
+                vb_orelease(o);
+            }
+        } pop{o, blocked};
         QEventLoop loop;
         QTimer poll;
         QObject::connect(&poll, &QTimer::timeout, [&]() { FormState *s = fstate(o); if (!s->loaded || !s->visible) loop.quit(); });
         poll.start(20);
         if (monkey_on) monkey_start();          /* the robot: frmX.Show vbModal in Sub Main never reaches vbf_run */
-        loop.exec();
+        if (st->loaded && st->visible) loop.exec();
     }
+}
+
+/* a window of a form that a modal form disables (IsWindowEnabled of the API on Linux) */
+static bool form_widget_blocked(QWidget *w)
+{
+    if (!w) return false;
+    QWidget *top = w->window();
+    for (vbobj f : loaded_forms) {
+        FormState *fs = fstate(f);
+        if (fs->blocked && fs->w && (fs->w == top || fs->w == w)) return true;
+    }
+    return false;
+}
+
+/* the owner of a form's window (GetWindow GW_OWNER of the API on Linux), or null */
+static QWidget *form_widget_owner(QWidget *w)
+{
+    for (vbobj f : loaded_forms) {
+        FormState *fs = fstate(f);
+        if (fs->w && fs->w == w) return fs->ownerw.data();
+    }
+    return nullptr;
 }
 
 static void form_hide(vbobj o)
@@ -5152,6 +5294,7 @@ static void form_hide(vbobj o)
     FormState *st = fstate(o);
     load_form(o);
     if (!st->loaded) return;
+    read_place(st);                             /* (Windows: where the user left it, for the next Show) */
     st->visible = false;
     if (st->sub) { st->sub->hide(); child_gone(o); return; }
     if (st->w) st->w->hide();
@@ -5488,10 +5631,16 @@ extern "C" vbvar vbf_form_member(vbobj o, const char *name, vb_i32 kind, vb_i32 
     }
     if (n == "show") {
         int modal = (int)arg_l(argc, argv, 0, 0);
+        vbobj owner = given(argc, argv, 1) && argv[1].vt == VT_DISPATCH ? argv[1].u.o : nullptr;
         if (load_checked(o)) {
             /* a DLL's form in a host without VB's runtime (cscript ...): only modal (VB6: 406, App.NonModalAllowed) */
             if (!modal && !vb_nonmodal_allowed && !fstate(o)->visible) { vb_raise(406); return vb_v_empty(); }
-            form_show(o, modal);
+            extern std::vector<vbobj> modal_stack;
+            /* VB6: "Form already displayed; can't show modally" (400); "Can't show non-modal form when modal form is
+               displayed" (401: the form is loaded, not shown) */
+            if (modal && fstate(o)->visible) { vb_raise(400); return vb_v_empty(); }
+            if (!modal && !fstate(o)->visible && !modal_stack.empty() && !fstate(o)->mdichild) { vb_raise(401); return vb_v_empty(); }
+            form_show(o, modal, owner);
         }
         return vb_v_empty();
     }
@@ -5518,18 +5667,20 @@ extern "C" vbvar vbf_form_member(vbobj o, const char *name, vb_i32 kind, vb_i32 
     }
     if (n == "left" || n == "top") {
         double *p = n == "left" ? &st->left : &st->top;
+        read_place(st);
         if (!set) return vb_v_f((float)*p);
         if (st->wstate != 0 && st->visible) { vb_raise(384); return vb_v_empty(); }
         *p = vb_v2d(val);
-        if (st->w && !st->mdichild) { Frame f = frame_of(st); st->w->move((int)(st->left / TPP) + f.l, (int)(st->top / TPP) + f.t); }
+        if (st->w && !st->mdichild) move_window(st);
         else if (st->sub) st->sub->move((int)(st->left / TPP), (int)(st->top / TPP));
         return vb_v_empty();
     }
     if (n == "move") {
         if (st->wstate != 0 && st->visible) { vb_raise(384); return vb_v_empty(); }
+        read_place(st);
         if (given(argc, argv, 0)) st->left = vb_v2d(argv[0]);
         if (given(argc, argv, 1)) st->top = vb_v2d(argv[1]);
-        if (st->w && !st->mdichild) { Frame f = frame_of(st); st->w->move((int)(st->left / TPP) + f.l, (int)(st->top / TPP) + f.t); }
+        if (st->w && !st->mdichild) move_window(st);
         else if (st->sub) st->sub->move((int)(st->left / TPP), (int)(st->top / TPP));
         set_window(o, given(argc, argv, 2) ? vb_v2d(argv[2]) : st->winw, given(argc, argv, 3) ? vb_v2d(argv[3]) : st->winh, true);
         return vb_v_empty();
@@ -5588,7 +5739,8 @@ extern "C" vbvar vbf_form_member(vbobj o, const char *name, vb_i32 kind, vb_i32 
         }
         return vb_v_bool(st->visible ? -1 : 0);
     }
-    if (n == "enabled") { if (set) { st->enabled = vb_v2bool(val) != 0; if (st->w) st->w->setEnabled(st->enabled); return vb_v_empty(); } return vb_v_bool(st->enabled ? -1 : 0); }
+    if (n == "enabled") { if (set) { st->enabled = vb_v2bool(val) != 0; if (st->w) st->w->setEnabled(st->enabled); return vb_v_empty(); }
+                          return vb_v_bool(st->enabled && !st->blocked ? -1 : 0); }   /* (False under a modal form, as VB6) */
     if (n == "tag") { if (set) { st->tag = qs(vb_v2s(val)); return vb_v_empty(); } return vstr(st->tag); }
     if (n == "printform") { prn_printform(st); return vb_v_empty(); }   /* the picture of the form on the printer */
     { vbvar dr; if (dde_member(nullptr, st, n, set, argc, argv, &dr)) return dr; }
@@ -6360,6 +6512,24 @@ static vb_i64 u_SetWindowPos(vb_i32 argc, vb_dllarg *a)
             if (vis) pw->show();
         });
     }
+#ifndef _WIN32
+    if (auto *fw = dynamic_cast<FormWidget *>(w)) {             /* a form: the place and size of the window of Windows */
+        FormState *st = fstate(fw->form);
+        if (!st->mdichild && st->wstate == 0) {
+            if (!(flags & 1)) {
+                QSize mx = max_window();
+                int cx = std::min((int)A(&a[4]), mx.width()), cy = std::min((int)A(&a[5]), mx.height());
+                if (cx != (int)(st->winw / TPP) || cy != (int)(st->winh / TPP))   /* (the same pixels: Width / Height stay) */
+                    set_window(fw->form, cx * TPP, cy * TPP, true);
+            }
+            if (!(flags & 2)) { st->left = (int)A(&a[2]) * TPP; st->top = (int)A(&a[3]) * TPP; }
+            move_window(st);
+            if (flags & 0x80) w->hide();
+            if (flags & 0x40) w->show();
+            return 1;
+        }
+    }
+#endif
     if (!(flags & 2)) w->move((int)A(&a[2]), (int)A(&a[3]));    /* SWP_NOMOVE */
     if (!(flags & 1)) {                                         /* SWP_NOSIZE: the outer size */
         QRect fg = w->frameGeometry(), g = w->geometry();
@@ -6878,6 +7048,42 @@ extern "C" void vbf_run(void)
 #include "ppghost.inc"
 #include "ucdesign.inc"
 #include "printer.inc"
+
+/* a form under a modal one: its window disabled as VB6 does it (EnableWindow), for the Declares of user32 on
+   Windows (IsWindowEnabled); the input is blocked by the modality of Qt on every system */
+static bool native_frame_pos(QWidget *w, int *x, int *y)
+{
+#ifdef _WIN32
+    if (!w || !w->isWindow() || !w->testAttribute(Qt::WA_WState_Created)) return false;
+    HWND h = (HWND)w->winId();
+    RECT r;
+    if (::IsIconic(h) || ::IsZoomed(h) || !::GetWindowRect(h, &r)) return false;
+    *x = r.left; *y = r.top;
+    return true;
+#else
+    (void)w; (void)x; (void)y;
+    return false;
+#endif
+}
+
+static void native_frame_move(QWidget *w, int x, int y)
+{
+#ifdef _WIN32
+    w->winId();
+    ::SetWindowPos((HWND)w->winId(), nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+#else
+    w->move(x, y);
+#endif
+}
+
+static void modal_native_enable(QWidget *w, bool on)
+{
+#ifdef _WIN32
+    if (w && w->isWindow() && w->testAttribute(Qt::WA_WState_Created)) ::EnableWindow((HWND)w->winId(), on ? TRUE : FALSE);
+#else
+    (void)w; (void)on;
+#endif
+}
 
 static struct Init {
     Init()

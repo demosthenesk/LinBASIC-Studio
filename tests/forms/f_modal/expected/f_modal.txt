@@ -1,0 +1,14 @@
+1 Form1 shown
+2 Show vbModal of a visible form: 400 Form already displayed; can't show modally
+3 in modal Form2: Form1.Enabled False, Form1 enabled False, Form2 enabled True
+4 owner is Form1 True
+5 Form3.Show while modal: 401 Can't show non-modal form when modal form is displayed, Form3 loaded True
+6 in modal Form4: Form2 enabled False, Form1 enabled False, owner is Form2 True
+7 after Form4: Form2 enabled True, Form1 enabled False
+8 after Form2: loaded False, Form1 enabled True, forms 1
+9 Form2 without owner: owner is Form1 True, Form1 enabled False, Form2 enabled True
+10 after Form2 without owner: Form1 enabled True
+11 Form5 hides itself
+12 after Form5.Hide: loaded True, visible False, Form1 enabled True
+13 Show 0, Form1 goes on: owner is Form1 True, Form1 enabled True, Form3 enabled True
+14 forms 1

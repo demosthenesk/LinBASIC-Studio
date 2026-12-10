@@ -1,0 +1,13 @@
+Type=Exe
+Module=ModMain; ModMain.bas
+Form=Form1.frm
+Form=Form2.frm
+Form=Form3.frm
+Form=Form4.frm
+Form=Form5.frm
+Form=Form6.frm
+Form=Form7.frm
+Form=Form8.frm
+Startup="Sub Main"
+Name="MoveTests"
+

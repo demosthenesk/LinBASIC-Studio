@@ -307,7 +307,8 @@ static vb_i64 u_ShowWindow(vb_i32 argc, vb_dllarg *a)
 }
 static vb_i64 u_IsWindow(vb_i32 argc, vb_dllarg *a) { return argc && widget_of_hwnd((vb_i32)A(&a[0])) ? 1 : 0; }
 static vb_i64 u_IsWindowVisible(vb_i32 argc, vb_dllarg *a) { QWidget *w = argc ? widget_of_hwnd((vb_i32)A(&a[0])) : nullptr; return w && w->isVisible(); }
-static vb_i64 u_IsWindowEnabled(vb_i32 argc, vb_dllarg *a) { QWidget *w = argc ? widget_of_hwnd((vb_i32)A(&a[0])) : nullptr; return w && w->isEnabled(); }
+static vb_i64 u_IsWindowEnabled(vb_i32 argc, vb_dllarg *a)   /* (a form under a modal form: disabled, as VB6) */
+{ QWidget *w = argc ? widget_of_hwnd((vb_i32)A(&a[0])) : nullptr; return w && w->isEnabled() && !form_widget_blocked(w); }
 static vb_i64 u_IsIconic(vb_i32 argc, vb_dllarg *a) { QWidget *w = argc ? top_of_hwnd((vb_i32)A(&a[0])) : nullptr; return w && w->isMinimized(); }
 static vb_i64 u_IsZoomed(vb_i32 argc, vb_dllarg *a) { QWidget *w = argc ? top_of_hwnd((vb_i32)A(&a[0])) : nullptr; return w && w->isMaximized(); }
 static vb_i64 u_EnableWindow(vb_i32 argc, vb_dllarg *a)
@@ -323,6 +324,20 @@ static vb_i64 u_MoveWindow(vb_i32 argc, vb_dllarg *a)
     QWidget *w = argc >= 5 ? widget_of_hwnd((vb_i32)A(&a[0])) : nullptr;
     if (!w) return 0;
     int x = (int)A(&a[1]), y = (int)A(&a[2]), cx = (int)A(&a[3]), cy = (int)A(&a[4]);
+#ifndef _WIN32
+    if (auto *fw = dynamic_cast<FormWidget *>(w)) {     /* a form: Left / Top / Width / Height as VB6 reads them after it */
+        FormState *st = fstate(fw->form);
+        if (w->isWindow() && !st->mdichild && st->wstate == 0) {
+            QSize mx = max_window();
+            cx = std::min(cx, mx.width()); cy = std::min(cy, mx.height());
+            if (cx != (int)(st->winw / TPP) || cy != (int)(st->winh / TPP))   /* (the same pixels: Width / Height stay) */
+                set_window(fw->form, cx * TPP, cy * TPP, true);
+            st->left = x * TPP; st->top = y * TPP;
+            move_window(st);
+            return 1;
+        }
+    }
+#endif
     if (w->isWindow()) {
         QRect fg = w->frameGeometry(), g = w->geometry();
         QSize mx = max_window();
@@ -410,7 +425,10 @@ static vb_i64 u_GetWindow(vb_i32 argc, vb_dllarg *a)
         }
         return 0;
     }
-    if (cmd == 4) return u_GetParent(1, a);     /* GW_OWNER */
+    if (cmd == 4) {                             /* GW_OWNER: a form's owner (Show vbModal, owner / Show 0, owner) */
+        if (w->isWindow()) { QWidget *ow = form_widget_owner(w); return ow ? hwnd_of(ow) : 0; }
+        return u_GetParent(1, a);
+    }
     return 0;
 }
 static vb_i64 u_GetClassNameA(vb_i32 argc, vb_dllarg *a)

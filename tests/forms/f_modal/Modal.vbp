@@ -1,0 +1,10 @@
+Type=Exe
+Module=ModMain; ModMain.bas
+Form=Form1.frm
+Form=Form2.frm
+Form=Form3.frm
+Form=Form4.frm
+Form=Form5.frm
+Startup="Sub Main"
+Name="ModalTests"
+ExeName32="prog.exe"

@@ -15,6 +15,12 @@
 > (`NavigateError`, `NewWindow2` …), the DOM of MSHTML through `Document` (`getElementById`, `forms`,
 > `innerHTML`, `click`, `parentWindow.execScript` …) and `CreateObject("InternetExplorer.Application")`; on
 > Windows a program has Internet Explorer's own control (see [The WebBrowser control](#the-webbrowser-control)).
+> `Form.Show vbModal` disables the other forms of the program while the modal form is open, as VB6 does (they
+> could still be clicked before); the form stays over its owner (`Show vbModal, Me`, `Show 0, Me`), and showing a
+> visible form modally or another form modelessly gives VB6's errors 400 and 401. A form's window is where
+> `Left`, `Top` and `Move` put it, as in VB6 (on Windows it was 8 px right and 30 px lower), the fixed BorderStyles
+> have the thin frame of Windows and cannot be resized, and `Left` / `Top` follow a window moved by the user or by
+> `MoveWindow`.
 > **1.6.0** opens the files of Jet's **installable ISAMs**: text files, dBASE and FoxPro tables, Excel workbooks
 > and Paradox tables are read and written as Jet does it, through DAO, ADO, linked tables and Jet SQL, and in the
 > Visual Data Manager (see [Text, dBASE, FoxPro, Excel and Paradox files](#text-dbase-foxpro-excel-and-paradox-files)).
