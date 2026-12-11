@@ -1,0 +1,1 @@
+# Phase 35: DirectPlay 4 of DirectX 7 - the objects without a session, the errors before InitializeConnection, a host and a client of TCP/IP in one program (VB6 oracle VB-TESTS/DEV-35 d1, Windows XP)

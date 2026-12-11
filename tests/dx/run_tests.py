@@ -72,7 +72,36 @@ KNOWN = {
     # MSXML (rd65): the decimal comma of the VM
     'r_msxml': [(r'(\d),(\d)', r'\1.\2')],
     'r_dvoice': [(r'^(ct 0 0 \{0{8}-0{4}-0{4}-0{4}-0{12}\} \[\] \[\]) -?\d+ -?\d+$', r'\1 <the stack of dpvoice>')],
+    # DirectPlay 4 (VB6 oracle DEV-35 d1, Windows XP): the names of the connections in the language of Windows (Greek);
+    # the modems of the computer; an Ω in the ANSI of the Greek VM; the decimal comma; what dx7vb's memory held in
+    # the room WriteString leaves, past the end of a message, after the length of an empty String; the pointers of
+    # the system messages (addresses of dx7vb, offsets in the message ours) and what dplayx makes up (the instance's
+    # GUID, Reserved1); GetDPEnumConnections with DPCONNECTION_DIRECTPLAYLOBBY: error 5 and, in dx7vb, an empty
+    # enumeration in the variable all the same
+    'r_dp4a': [(r'^(conn \d \[)[^\]]*(\])', r'\1<the name in the language of Windows>\2'),
+               (r'^modems \d+', r'modems <of the computer>'),
+               (r'(LB35 |Hi|chat )[\xd9O?]', r'\1<Omega>'),
+               (r'^(r[fd] -?\d+),(\d+)', r'\1.\2'),
+               (r'(0600000048006900A9030000)\w{8}', r'\1<the room of WriteString>'),
+               (r'^rstr0 \[.*\] \d+ 0$', r'rstr0 <what follows the length of an empty String, up to a 0>'),
+               (r'^rl past -?\d+', r'rl past <past the end>'),
+               (r'^lobby connections 5 5 \d+', r'lobby connections 5 5 <an empty enumeration in dx7vb>'),
+               (r'^((?:H|C) msg from=\S+ to=\S+ size \d+ \d+ w) .*?( read=)', r'\1 <the room of WriteString>\2'),
+               (r'^(peek 0 size \d+ \d+ w) .*$', r'\1 <the room of WriteString>'),
+               (r'^(\S+ sys )(\d+)( to=\S+ size \d+ \d+ w)(.*)$', lambda m: dp4_sysmask(m))],
 }
+
+
+def dp4_sysmask(m):
+    """(r_dp4a: the pointers of a DirectPlay 4 system message, the GUID of the instance and Reserved1)"""
+    w = m.group(4).split(' ')
+    pos = {'3': (4, 8, 9), '5': (3, 5, 9, 10), '258': (3,), '259': (4, 5, 6), '260': (3, 4, 5, 6, 13, 14, 15),
+           '265': (5, 8)}.get(m.group(2), ())
+    w = [t for t in w if t != ''] if m.group(4).startswith(' ') else w
+    for i in pos:
+        if i < len(w):
+            w[i] = '<p>'
+    return m.group(1) + m.group(2) + m.group(3) + ' ' + ' '.join(w) + (' ' if m.group(4).endswith(' ') else '')
 
 
 # in Wine (LBVC_TARGET win64/win32), because of Wine, not of LinBASIC: the texts of the system for the HRESULTs

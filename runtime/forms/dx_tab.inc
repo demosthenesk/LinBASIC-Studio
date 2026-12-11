@@ -1,109 +1,9 @@
 /* dx_tab.inc - made by dxgen.py from data/vb6/typelibs/own/DxVBLib.json: do not edit */
 
-static DXHR VB_STDCALL dxm_DirectPlayAddress_SetAddress(dxif *self, vb_i32 pAddress, vb_i32 length)
-{ (void)self; (void)pAddress; (void)length; return dx_notimpl("DirectPlayAddress.SetAddress"); }
-static DXHR VB_STDCALL dxm_DirectPlayAddress_GetAddress(dxif *self, vb_i32 *pAddress, vb_i32 *length)
-{ (void)self; (void)pAddress; (void)length; return dx_notimpl("DirectPlayAddress.GetAddress"); }
 static DXHR VB_STDCALL dxm_DirectPlayLobbyConnection_GetConnectionStruct(dxif *self, vb_i32 *connect)
 { (void)self; (void)connect; return dx_notimpl("DirectPlayLobbyConnection.GetConnectionStruct"); }
 static DXHR VB_STDCALL dxm_DirectPlayLobbyConnection_SetConnectionStruct(dxif *self, vb_i32 connect)
 { (void)self; (void)connect; return dx_notimpl("DirectPlayLobbyConnection.SetConnectionStruct"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobbyConnection_SetFlags(dxif *self, vb_i32 flags)
-{ (void)self; (void)flags; return dx_notimpl("DirectPlayLobbyConnection.SetFlags"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobbyConnection_GetFlags(dxif *self, vb_i32 *ret)
-{ (void)self; (void)ret; return dx_notimpl("DirectPlayLobbyConnection.GetFlags"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobbyConnection_SetSessionDesc(dxif *self, dxif *sessionDesc)
-{ (void)self; (void)sessionDesc; return dx_notimpl("DirectPlayLobbyConnection.SetSessionDesc"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobbyConnection_GetSessionDesc(dxif *self, dxif **sessionDesc)
-{ (void)self; (void)sessionDesc; return dx_notimpl("DirectPlayLobbyConnection.GetSessionDesc"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobbyConnection_SetGuidSP(dxif *self, vb_wchar *guid)
-{ (void)self; (void)guid; return dx_notimpl("DirectPlayLobbyConnection.SetGuidSP"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobbyConnection_GetGuidSP(dxif *self, vb_wchar **guid)
-{ (void)self; (void)guid; return dx_notimpl("DirectPlayLobbyConnection.GetGuidSP"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobbyConnection_SetAddress(dxif *self, dxif *address)
-{ (void)self; (void)address; return dx_notimpl("DirectPlayLobbyConnection.SetAddress"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobbyConnection_GetAddress(dxif *self, dxif **address)
-{ (void)self; (void)address; return dx_notimpl("DirectPlayLobbyConnection.GetAddress"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobbyConnection_SetPlayerShortName(dxif *self, vb_wchar *name)
-{ (void)self; (void)name; return dx_notimpl("DirectPlayLobbyConnection.SetPlayerShortName"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobbyConnection_GetPlayerShortName(dxif *self, vb_wchar **name)
-{ (void)self; (void)name; return dx_notimpl("DirectPlayLobbyConnection.GetPlayerShortName"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobbyConnection_SetPlayerLongName(dxif *self, vb_wchar *name)
-{ (void)self; (void)name; return dx_notimpl("DirectPlayLobbyConnection.SetPlayerLongName"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobbyConnection_GetPlayerLongName(dxif *self, vb_wchar **name)
-{ (void)self; (void)name; return dx_notimpl("DirectPlayLobbyConnection.GetPlayerLongName"); }
-static DXHR VB_STDCALL dxm_DirectPlaySessionData_SetGuidInstance(dxif *self, vb_wchar *guid)
-{ (void)self; (void)guid; return dx_notimpl("DirectPlaySessionData.SetGuidInstance"); }
-static DXHR VB_STDCALL dxm_DirectPlaySessionData_GetGuidInstance(dxif *self, vb_wchar **guid)
-{ (void)self; (void)guid; return dx_notimpl("DirectPlaySessionData.GetGuidInstance"); }
-static DXHR VB_STDCALL dxm_DirectPlaySessionData_SetGuidApplication(dxif *self, vb_wchar *guid)
-{ (void)self; (void)guid; return dx_notimpl("DirectPlaySessionData.SetGuidApplication"); }
-static DXHR VB_STDCALL dxm_DirectPlaySessionData_GetGuidApplication(dxif *self, vb_wchar **guid)
-{ (void)self; (void)guid; return dx_notimpl("DirectPlaySessionData.GetGuidApplication"); }
-static DXHR VB_STDCALL dxm_DirectPlaySessionData_SetMaxPlayers(dxif *self, vb_i32 val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlaySessionData.SetMaxPlayers"); }
-static DXHR VB_STDCALL dxm_DirectPlaySessionData_GetMaxPlayers(dxif *self, vb_i32 *val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlaySessionData.GetMaxPlayers"); }
-static DXHR VB_STDCALL dxm_DirectPlaySessionData_SetCurrentPlayers(dxif *self, vb_i32 val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlaySessionData.SetCurrentPlayers"); }
-static DXHR VB_STDCALL dxm_DirectPlaySessionData_GetCurrentPlayers(dxif *self, vb_i32 *val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlaySessionData.GetCurrentPlayers"); }
-static DXHR VB_STDCALL dxm_DirectPlaySessionData_SetSessionName(dxif *self, vb_wchar *val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlaySessionData.SetSessionName"); }
-static DXHR VB_STDCALL dxm_DirectPlaySessionData_GetSessionName(dxif *self, vb_wchar **val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlaySessionData.GetSessionName"); }
-static DXHR VB_STDCALL dxm_DirectPlaySessionData_SetSessionPassword(dxif *self, vb_wchar *val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlaySessionData.SetSessionPassword"); }
-static DXHR VB_STDCALL dxm_DirectPlaySessionData_GetSessionPassword(dxif *self, vb_wchar **val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlaySessionData.GetSessionPassword"); }
-static DXHR VB_STDCALL dxm_DirectPlaySessionData_SetUser1(dxif *self, vb_i32 val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlaySessionData.SetUser1"); }
-static DXHR VB_STDCALL dxm_DirectPlaySessionData_GetUser1(dxif *self, vb_i32 *val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlaySessionData.GetUser1"); }
-static DXHR VB_STDCALL dxm_DirectPlaySessionData_SetUser2(dxif *self, vb_i32 val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlaySessionData.SetUser2"); }
-static DXHR VB_STDCALL dxm_DirectPlaySessionData_GetUser2(dxif *self, vb_i32 *val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlaySessionData.GetUser2"); }
-static DXHR VB_STDCALL dxm_DirectPlaySessionData_SetUser3(dxif *self, vb_i32 val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlaySessionData.SetUser3"); }
-static DXHR VB_STDCALL dxm_DirectPlaySessionData_GetUser3(dxif *self, vb_i32 *val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlaySessionData.GetUser3"); }
-static DXHR VB_STDCALL dxm_DirectPlaySessionData_SetUser4(dxif *self, vb_i32 val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlaySessionData.SetUser4"); }
-static DXHR VB_STDCALL dxm_DirectPlaySessionData_GetUser4(dxif *self, vb_i32 *val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlaySessionData.GetUser4"); }
-static DXHR VB_STDCALL dxm_DirectPlaySessionData_SetFlags(dxif *self, vb_i32 val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlaySessionData.SetFlags"); }
-static DXHR VB_STDCALL dxm_DirectPlaySessionData_GetFlags(dxif *self, vb_i32 *val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlaySessionData.GetFlags"); }
-static DXHR VB_STDCALL dxm_DirectPlaySessionData_GetData(dxif *self, void *val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlaySessionData.GetData"); }
-static DXHR VB_STDCALL dxm_DirectPlayEnumConnections_GetAddress(dxif *self, vb_i32 index, dxif **retV)
-{ (void)self; (void)index; (void)retV; return dx_notimpl("DirectPlayEnumConnections.GetAddress"); }
-static DXHR VB_STDCALL dxm_DirectPlayEnumConnections_GetFlags(dxif *self, vb_i32 index, vb_i32 *retV)
-{ (void)self; (void)index; (void)retV; return dx_notimpl("DirectPlayEnumConnections.GetFlags"); }
-static DXHR VB_STDCALL dxm_DirectPlayEnumConnections_GetGuid(dxif *self, vb_i32 index, vb_wchar **retV)
-{ (void)self; (void)index; (void)retV; return dx_notimpl("DirectPlayEnumConnections.GetGuid"); }
-static DXHR VB_STDCALL dxm_DirectPlayEnumConnections_GetName(dxif *self, vb_i32 index, vb_wchar **retV)
-{ (void)self; (void)index; (void)retV; return dx_notimpl("DirectPlayEnumConnections.GetName"); }
-static DXHR VB_STDCALL dxm_DirectPlayEnumConnections_GetCount(dxif *self, vb_i32 *count)
-{ (void)self; (void)count; return dx_notimpl("DirectPlayEnumConnections.GetCount"); }
-static DXHR VB_STDCALL dxm_DirectPlayEnumPlayers_GetCount(dxif *self, vb_i32 *count)
-{ (void)self; (void)count; return dx_notimpl("DirectPlayEnumPlayers.GetCount"); }
-static DXHR VB_STDCALL dxm_DirectPlayEnumPlayers_GetFlags(dxif *self, vb_i32 index, vb_i32 *count)
-{ (void)self; (void)index; (void)count; return dx_notimpl("DirectPlayEnumPlayers.GetFlags"); }
-static DXHR VB_STDCALL dxm_DirectPlayEnumPlayers_GetType(dxif *self, vb_i32 index, vb_i32 *count)
-{ (void)self; (void)index; (void)count; return dx_notimpl("DirectPlayEnumPlayers.GetType"); }
-static DXHR VB_STDCALL dxm_DirectPlayEnumPlayers_GetDPID(dxif *self, vb_i32 index, vb_i32 *count)
-{ (void)self; (void)index; (void)count; return dx_notimpl("DirectPlayEnumPlayers.GetDPID"); }
-static DXHR VB_STDCALL dxm_DirectPlayEnumPlayers_GetShortName(dxif *self, vb_i32 index, vb_wchar **retV)
-{ (void)self; (void)index; (void)retV; return dx_notimpl("DirectPlayEnumPlayers.GetShortName"); }
-static DXHR VB_STDCALL dxm_DirectPlayEnumPlayers_GetLongName(dxif *self, vb_i32 index, vb_wchar **retV)
-{ (void)self; (void)index; (void)retV; return dx_notimpl("DirectPlayEnumPlayers.GetLongName"); }
-static DXHR VB_STDCALL dxm_DirectPlayEnumSessions_GetItem(dxif *self, vb_i32 index, dxif **retval)
-{ (void)self; (void)index; (void)retval; return dx_notimpl("DirectPlayEnumSessions.GetItem"); }
-static DXHR VB_STDCALL dxm_DirectPlayEnumSessions_GetCount(dxif *self, vb_i32 *count)
-{ (void)self; (void)count; return dx_notimpl("DirectPlayEnumSessions.GetCount"); }
 static DXHR VB_STDCALL dxm_DirectPlayEnumServiceProviders_GetCount(dxif *self, vb_i32 *count)
 { (void)self; (void)count; return dx_notimpl("DirectPlayEnumServiceProviders.GetCount"); }
 static DXHR VB_STDCALL dxm_DirectPlayEnumServiceProviders_GetName(dxif *self, vb_i32 index, vb_wchar **ret)
@@ -112,222 +12,22 @@ static DXHR VB_STDCALL dxm_DirectPlayEnumServiceProviders_GetGuid(dxif *self, vb
 { (void)self; (void)index; (void)ret; return dx_notimpl("DirectPlayEnumServiceProviders.GetGuid"); }
 static DXHR VB_STDCALL dxm_DirectPlayEnumServiceProviders_GetVersion(dxif *self, vb_i32 index, vb_i32 *majorVersion, vb_i32 *minorVersion)
 { (void)self; (void)index; (void)majorVersion; (void)minorVersion; return dx_notimpl("DirectPlayEnumServiceProviders.GetVersion"); }
-static DXHR VB_STDCALL dxm_DirectPlayEnumLocalApplications_GetCount(dxif *self, vb_i32 *count)
-{ (void)self; (void)count; return dx_notimpl("DirectPlayEnumLocalApplications.GetCount"); }
-static DXHR VB_STDCALL dxm_DirectPlayEnumLocalApplications_GetName(dxif *self, vb_i32 index, vb_wchar **ret)
-{ (void)self; (void)index; (void)ret; return dx_notimpl("DirectPlayEnumLocalApplications.GetName"); }
-static DXHR VB_STDCALL dxm_DirectPlayEnumLocalApplications_GetGuid(dxif *self, vb_i32 index, vb_wchar **ret)
-{ (void)self; (void)index; (void)ret; return dx_notimpl("DirectPlayEnumLocalApplications.GetGuid"); }
-static DXHR VB_STDCALL dxm_DirectPlayMessage_WriteGuid(dxif *self, vb_wchar *val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlayMessage.WriteGuid"); }
-static DXHR VB_STDCALL dxm_DirectPlayMessage_ReadGuid(dxif *self, vb_wchar **val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlayMessage.ReadGuid"); }
-static DXHR VB_STDCALL dxm_DirectPlayMessage_WriteString(dxif *self, vb_wchar *val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlayMessage.WriteString"); }
-static DXHR VB_STDCALL dxm_DirectPlayMessage_ReadString(dxif *self, vb_wchar **val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlayMessage.ReadString"); }
-static DXHR VB_STDCALL dxm_DirectPlayMessage_WriteLong(dxif *self, vb_i32 val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlayMessage.WriteLong"); }
-static DXHR VB_STDCALL dxm_DirectPlayMessage_ReadLong(dxif *self, vb_i32 *val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlayMessage.ReadLong"); }
-static DXHR VB_STDCALL dxm_DirectPlayMessage_WriteShort(dxif *self, vb_i16 val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlayMessage.WriteShort"); }
-static DXHR VB_STDCALL dxm_DirectPlayMessage_ReadShort(dxif *self, vb_i16 *val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlayMessage.ReadShort"); }
-static DXHR VB_STDCALL dxm_DirectPlayMessage_WriteSingle(dxif *self, float val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlayMessage.WriteSingle"); }
-static DXHR VB_STDCALL dxm_DirectPlayMessage_ReadSingle(dxif *self, float *val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlayMessage.ReadSingle"); }
-static DXHR VB_STDCALL dxm_DirectPlayMessage_WriteDouble(dxif *self, double val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlayMessage.WriteDouble"); }
-static DXHR VB_STDCALL dxm_DirectPlayMessage_ReadDouble(dxif *self, double *val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlayMessage.ReadDouble"); }
-static DXHR VB_STDCALL dxm_DirectPlayMessage_WriteByte(dxif *self, vb_u8 val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlayMessage.WriteByte"); }
-static DXHR VB_STDCALL dxm_DirectPlayMessage_ReadByte(dxif *self, vb_u8 *val)
-{ (void)self; (void)val; return dx_notimpl("DirectPlayMessage.ReadByte"); }
-static DXHR VB_STDCALL dxm_DirectPlayMessage_MoveToTop(dxif *self)
-{ (void)self; return dx_notimpl("DirectPlayMessage.MoveToTop"); }
-static DXHR VB_STDCALL dxm_DirectPlayMessage_Clear(dxif *self)
-{ (void)self; return dx_notimpl("DirectPlayMessage.Clear"); }
-static DXHR VB_STDCALL dxm_DirectPlayMessage_GetMessageSize(dxif *self, vb_i32 *ret)
-{ (void)self; (void)ret; return dx_notimpl("DirectPlayMessage.GetMessageSize"); }
-static DXHR VB_STDCALL dxm_DirectPlayMessage_GetMessageData(dxif *self, void *userDefinedType)
-{ (void)self; (void)userDefinedType; return dx_notimpl("DirectPlayMessage.GetMessageData"); }
-static DXHR VB_STDCALL dxm_DirectPlayMessage_SetMessageData(dxif *self, void *userDefinedType, vb_i32 size)
-{ (void)self; (void)userDefinedType; (void)size; return dx_notimpl("DirectPlayMessage.SetMessageData"); }
-static DXHR VB_STDCALL dxm_DirectPlayMessage_GetPointer(dxif *self, vb_i32 *ret)
-{ (void)self; (void)ret; return dx_notimpl("DirectPlayMessage.GetPointer"); }
 static DXHR VB_STDCALL dxm_DirectPlayMessage_ReadSysMsgConnection(dxif *self, dxif **ret)
 { (void)self; (void)ret; return dx_notimpl("DirectPlayMessage.ReadSysMsgConnection"); }
-static DXHR VB_STDCALL dxm_DirectPlayMessage_ReadSysMsgSessionDesc(dxif *self, dxif **ret)
-{ (void)self; (void)ret; return dx_notimpl("DirectPlayMessage.ReadSysMsgSessionDesc"); }
-static DXHR VB_STDCALL dxm_DirectPlayMessage_ReadSysMsgData(dxif *self, vb_wchar **ret)
-{ (void)self; (void)ret; return dx_notimpl("DirectPlayMessage.ReadSysMsgData"); }
-static DXHR VB_STDCALL dxm_DirectPlayMessage_ReadSysChatString(dxif *self, vb_wchar **ret)
-{ (void)self; (void)ret; return dx_notimpl("DirectPlayMessage.ReadSysChatString"); }
-static DXHR VB_STDCALL dxm_DirectPlayMessage_MoveToSecureMessage(dxif *self)
-{ (void)self; return dx_notimpl("DirectPlayMessage.MoveToSecureMessage"); }
 static DXHR VB_STDCALL dxm_DirectPlay4_InternalSetObject(dxif *self, dxif *lpdd)
 { (void)self; (void)lpdd; return dx_notimpl("DirectPlay4.InternalSetObject"); }
 static DXHR VB_STDCALL dxm_DirectPlay4_InternalGetObject(dxif *self, dxif **lpdd)
 { (void)self; (void)lpdd; return dx_notimpl("DirectPlay4.InternalGetObject"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_AddGroupToGroup(dxif *self, vb_i32 ParentGroupId, vb_i32 GroupId)
-{ (void)self; (void)ParentGroupId; (void)GroupId; return dx_notimpl("DirectPlay4.AddGroupToGroup"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_AddPlayerToGroup(dxif *self, vb_i32 GroupId, vb_i32 playerId)
-{ (void)self; (void)GroupId; (void)playerId; return dx_notimpl("DirectPlay4.AddPlayerToGroup"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_CancelMessage(dxif *self, vb_i32 msgid)
-{ (void)self; (void)msgid; return dx_notimpl("DirectPlay4.CancelMessage"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_CancelPriority(dxif *self, vb_i32 minPrority, vb_i32 maxPriority)
-{ (void)self; (void)minPrority; (void)maxPriority; return dx_notimpl("DirectPlay4.CancelPriority"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_Close(dxif *self)
-{ (void)self; return dx_notimpl("DirectPlay4.Close"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_CreateGroup(dxif *self, vb_wchar *friendlyName, vb_wchar *formalName, vb_i32 flags, vb_i32 *v1)
-{ (void)self; (void)friendlyName; (void)formalName; (void)flags; (void)v1; return dx_notimpl("DirectPlay4.CreateGroup"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_CreateGroupInGroup(dxif *self, vb_i32 parentid, vb_wchar *friendlyName, vb_wchar *formalName, vb_i32 flags, vb_i32 *v1)
-{ (void)self; (void)parentid; (void)friendlyName; (void)formalName; (void)flags; (void)v1; return dx_notimpl("DirectPlay4.CreateGroupInGroup"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_CreatePlayer(dxif *self, vb_wchar *friendlyName, vb_wchar *formalName, vb_i32 receiveEvent, vb_i32 flags, vb_i32 *v1)
-{ (void)self; (void)friendlyName; (void)formalName; (void)receiveEvent; (void)flags; (void)v1; return dx_notimpl("DirectPlay4.CreatePlayer"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_DeleteGroupFromGroup(dxif *self, vb_i32 groupParentId, vb_i32 GroupId)
-{ (void)self; (void)groupParentId; (void)GroupId; return dx_notimpl("DirectPlay4.DeleteGroupFromGroup"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_DeletePlayerFromGroup(dxif *self, vb_i32 GroupId, vb_i32 playerId)
-{ (void)self; (void)GroupId; (void)playerId; return dx_notimpl("DirectPlay4.DeletePlayerFromGroup"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_DestroyGroup(dxif *self, vb_i32 GroupId)
-{ (void)self; (void)GroupId; return dx_notimpl("DirectPlay4.DestroyGroup"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_DestroyPlayer(dxif *self, vb_i32 playerId)
-{ (void)self; (void)playerId; return dx_notimpl("DirectPlay4.DestroyPlayer"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_GetDPEnumConnections(dxif *self, vb_wchar *guid, vb_i32 flags, dxif **retval)
-{ (void)self; (void)guid; (void)flags; (void)retval; return dx_notimpl("DirectPlay4.GetDPEnumConnections"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_GetDPEnumGroupPlayers(dxif *self, vb_i32 GroupId, vb_wchar *sessionGuid, vb_i32 flags, dxif **retval)
-{ (void)self; (void)GroupId; (void)sessionGuid; (void)flags; (void)retval; return dx_notimpl("DirectPlay4.GetDPEnumGroupPlayers"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_GetDPEnumGroups(dxif *self, vb_wchar *sessionGuid, vb_i32 flags, dxif **retval)
-{ (void)self; (void)sessionGuid; (void)flags; (void)retval; return dx_notimpl("DirectPlay4.GetDPEnumGroups"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_GetDPEnumGroupsInGroup(dxif *self, vb_i32 GroupId, vb_wchar *sessionGuid, vb_i32 flags, dxif **retval)
-{ (void)self; (void)GroupId; (void)sessionGuid; (void)flags; (void)retval; return dx_notimpl("DirectPlay4.GetDPEnumGroupsInGroup"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_GetDPEnumPlayers(dxif *self, vb_wchar *sessionGuid, vb_i32 flags, dxif **retval)
-{ (void)self; (void)sessionGuid; (void)flags; (void)retval; return dx_notimpl("DirectPlay4.GetDPEnumPlayers"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_GetDPEnumSessions(dxif *self, dxif *sessionDesc, vb_i32 timeOut, vb_i32 flags, dxif **retval)
-{ (void)self; (void)sessionDesc; (void)timeOut; (void)flags; (void)retval; return dx_notimpl("DirectPlay4.GetDPEnumSessions"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_GetCaps(dxif *self, DX_DPCAPS *caps, vb_i32 flags)
-{ (void)self; (void)caps; (void)flags; return dx_notimpl("DirectPlay4.GetCaps"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_GetGroupData(dxif *self, vb_i32 GroupId, vb_i32 flags, vb_wchar **ret)
-{ (void)self; (void)GroupId; (void)flags; (void)ret; return dx_notimpl("DirectPlay4.GetGroupData"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_GetGroupFlags(dxif *self, vb_i32 GroupId, vb_i32 *flags)
-{ (void)self; (void)GroupId; (void)flags; return dx_notimpl("DirectPlay4.GetGroupFlags"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_GetGroupLongName(dxif *self, vb_i32 GroupId, vb_wchar **name)
-{ (void)self; (void)GroupId; (void)name; return dx_notimpl("DirectPlay4.GetGroupLongName"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_GetGroupShortName(dxif *self, vb_i32 GroupId, vb_wchar **name)
-{ (void)self; (void)GroupId; (void)name; return dx_notimpl("DirectPlay4.GetGroupShortName"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_GetGroupParent(dxif *self, vb_i32 GroupId, vb_i32 *ret)
-{ (void)self; (void)GroupId; (void)ret; return dx_notimpl("DirectPlay4.GetGroupParent"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_GetGroupOwner(dxif *self, vb_i32 GroupId, vb_i32 *ret)
-{ (void)self; (void)GroupId; (void)ret; return dx_notimpl("DirectPlay4.GetGroupOwner"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_GetMessageCount(dxif *self, vb_i32 playerId, vb_i32 *count)
-{ (void)self; (void)playerId; (void)count; return dx_notimpl("DirectPlay4.GetMessageCount"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_GetMessageQueue(dxif *self, vb_i32 from, vb_i32 to, vb_i32 flags, vb_i32 *nMessage, vb_i32 *nBytes)
-{ (void)self; (void)from; (void)to; (void)flags; (void)nMessage; (void)nBytes; return dx_notimpl("DirectPlay4.GetMessageQueue"); }
 static DXHR VB_STDCALL dxm_DirectPlay4_GetPlayerAccountId(dxif *self, vb_i32 playerId, vb_wchar **acctid)
 { (void)self; (void)playerId; (void)acctid; return dx_notimpl("DirectPlay4.GetPlayerAccountId"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_GetPlayerAddress(dxif *self, vb_i32 playerId, dxif **ret)
-{ (void)self; (void)playerId; (void)ret; return dx_notimpl("DirectPlay4.GetPlayerAddress"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_GetPlayerCaps(dxif *self, vb_i32 playerId, DX_DPCAPS *caps, vb_i32 flags)
-{ (void)self; (void)playerId; (void)caps; (void)flags; return dx_notimpl("DirectPlay4.GetPlayerCaps"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_GetPlayerData(dxif *self, vb_i32 playerId, vb_i32 flags, vb_wchar **ret)
-{ (void)self; (void)playerId; (void)flags; (void)ret; return dx_notimpl("DirectPlay4.GetPlayerData"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_GetPlayerFlags(dxif *self, vb_i32 playerId, vb_i32 *retflags)
-{ (void)self; (void)playerId; (void)retflags; return dx_notimpl("DirectPlay4.GetPlayerFlags"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_GetPlayerFormalName(dxif *self, vb_i32 playerId, vb_wchar **name)
-{ (void)self; (void)playerId; (void)name; return dx_notimpl("DirectPlay4.GetPlayerFormalName"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_GetPlayerFriendlyName(dxif *self, vb_i32 playerId, vb_wchar **name)
-{ (void)self; (void)playerId; (void)name; return dx_notimpl("DirectPlay4.GetPlayerFriendlyName"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_GetSessionDesc(dxif *self, dxif **sessionDesc)
-{ (void)self; (void)sessionDesc; return dx_notimpl("DirectPlay4.GetSessionDesc"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_InitializeConnection(dxif *self, dxif *address)
-{ (void)self; (void)address; return dx_notimpl("DirectPlay4.InitializeConnection"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_Open(dxif *self, dxif *sessionDesc, vb_i32 flags)
-{ (void)self; (void)sessionDesc; (void)flags; return dx_notimpl("DirectPlay4.Open"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_Receive(dxif *self, vb_i32 *fromPlayerId, vb_i32 *toPlayerId, vb_i32 flags, dxif **ret)
-{ (void)self; (void)fromPlayerId; (void)toPlayerId; (void)flags; (void)ret; return dx_notimpl("DirectPlay4.Receive"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_ReceiveSize(dxif *self, vb_i32 *fromPlayerId, vb_i32 *toPlayerId, vb_i32 flags, vb_i32 *dataSize)
-{ (void)self; (void)fromPlayerId; (void)toPlayerId; (void)flags; (void)dataSize; return dx_notimpl("DirectPlay4.ReceiveSize"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_SecureOpen(dxif *self, dxif *sessionDesc, vb_i32 flags, DX_DPSECURITYDESC *security, DX_DPCREDENTIALS *credentials)
-{ (void)self; (void)sessionDesc; (void)flags; (void)security; (void)credentials; return dx_notimpl("DirectPlay4.SecureOpen"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_Send(dxif *self, vb_i32 fromPlayerId, vb_i32 toPlayerId, vb_i32 flags, dxif *msg)
-{ (void)self; (void)fromPlayerId; (void)toPlayerId; (void)flags; (void)msg; return dx_notimpl("DirectPlay4.Send"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_SendChatMessage(dxif *self, vb_i32 fromPlayerId, vb_i32 toPlayerId, vb_i32 flags, vb_wchar *message)
-{ (void)self; (void)fromPlayerId; (void)toPlayerId; (void)flags; (void)message; return dx_notimpl("DirectPlay4.SendChatMessage"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_SendEx(dxif *self, vb_i32 fromPlayerId, vb_i32 toPlayerId, vb_i32 flags, dxif *msg, vb_i32 priority, vb_i32 timeOut, vb_i32 context, vb_i32 *messageid)
-{ (void)self; (void)fromPlayerId; (void)toPlayerId; (void)flags; (void)msg; (void)priority; (void)timeOut; (void)context; (void)messageid; return dx_notimpl("DirectPlay4.SendEx"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_CreateMessage(dxif *self, dxif **msg)
-{ (void)self; (void)msg; return dx_notimpl("DirectPlay4.CreateMessage"); }
 static DXHR VB_STDCALL dxm_DirectPlay4_SetGroupConnectionSettings(dxif *self, vb_i32 id, dxif *connection)
 { (void)self; (void)id; (void)connection; return dx_notimpl("DirectPlay4.SetGroupConnectionSettings"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_SetGroupData(dxif *self, vb_i32 GroupId, vb_wchar *data, vb_i32 flags)
-{ (void)self; (void)GroupId; (void)data; (void)flags; return dx_notimpl("DirectPlay4.SetGroupData"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_SetGroupName(dxif *self, vb_i32 GroupId, vb_wchar *friendlyName, vb_wchar *formalName, vb_i32 flags)
-{ (void)self; (void)GroupId; (void)friendlyName; (void)formalName; (void)flags; return dx_notimpl("DirectPlay4.SetGroupName"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_SetGroupOwner(dxif *self, vb_i32 GroupId, vb_i32 ownerId)
-{ (void)self; (void)GroupId; (void)ownerId; return dx_notimpl("DirectPlay4.SetGroupOwner"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_SetPlayerData(dxif *self, vb_i32 playerId, vb_wchar *data, vb_i32 flags)
-{ (void)self; (void)playerId; (void)data; (void)flags; return dx_notimpl("DirectPlay4.SetPlayerData"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_SetPlayerName(dxif *self, vb_i32 playerId, vb_wchar *friendlyName, vb_wchar *formalName, vb_i32 flags)
-{ (void)self; (void)playerId; (void)friendlyName; (void)formalName; (void)flags; return dx_notimpl("DirectPlay4.SetPlayerName"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_SetSessionDesc(dxif *self, dxif *sessionDesc)
-{ (void)self; (void)sessionDesc; return dx_notimpl("DirectPlay4.SetSessionDesc"); }
 static DXHR VB_STDCALL dxm_DirectPlay4_StartSession(dxif *self, vb_i32 id)
 { (void)self; (void)id; return dx_notimpl("DirectPlay4.StartSession"); }
-static DXHR VB_STDCALL dxm_DirectPlay4_CreateSessionData(dxif *self, dxif **sessionDesc)
-{ (void)self; (void)sessionDesc; return dx_notimpl("DirectPlay4.CreateSessionData"); }
 static DXHR VB_STDCALL dxm_DirectPlayLobby3_InternalSetObject(dxif *self, dxif *lpdd)
 { (void)self; (void)lpdd; return dx_notimpl("DirectPlayLobby3.InternalSetObject"); }
 static DXHR VB_STDCALL dxm_DirectPlayLobby3_InternalGetObject(dxif *self, dxif **lpdd)
 { (void)self; (void)lpdd; return dx_notimpl("DirectPlayLobby3.InternalGetObject"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobby3_connect(dxif *self, vb_i32 flags, dxif **directPlay)
-{ (void)self; (void)flags; (void)directPlay; return dx_notimpl("DirectPlayLobby3.connect"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobby3_GetDPEnumLocalApplications(dxif *self, dxif **retval)
-{ (void)self; (void)retval; return dx_notimpl("DirectPlayLobby3.GetDPEnumLocalApplications"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobby3_GetConnectionSettings(dxif *self, vb_i32 applicationId, dxif **connection)
-{ (void)self; (void)applicationId; (void)connection; return dx_notimpl("DirectPlayLobby3.GetConnectionSettings"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobby3_ReceiveLobbyMessage(dxif *self, vb_i32 applicationId, vb_i32 *messageFlags, dxif **data)
-{ (void)self; (void)applicationId; (void)messageFlags; (void)data; return dx_notimpl("DirectPlayLobby3.ReceiveLobbyMessage"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobby3_ReceiveLobbyMessageSize(dxif *self, vb_i32 applicationId, vb_i32 *messageFlags, vb_i32 *dataSize)
-{ (void)self; (void)applicationId; (void)messageFlags; (void)dataSize; return dx_notimpl("DirectPlayLobby3.ReceiveLobbyMessageSize"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobby3_RunApplication(dxif *self, dxif *connection, vb_i32 receiveEvent, vb_i32 *applicationId)
-{ (void)self; (void)connection; (void)receiveEvent; (void)applicationId; return dx_notimpl("DirectPlayLobby3.RunApplication"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobby3_SendLobbyMessage(dxif *self, vb_i32 flags, vb_i32 applicationId, dxif *msg)
-{ (void)self; (void)flags; (void)applicationId; (void)msg; return dx_notimpl("DirectPlayLobby3.SendLobbyMessage"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobby3_SetConnectionSettings(dxif *self, vb_i32 applicationId, dxif *connection)
-{ (void)self; (void)applicationId; (void)connection; return dx_notimpl("DirectPlayLobby3.SetConnectionSettings"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobby3_SetLobbyMessageEvent(dxif *self, vb_i32 applicationId, vb_i32 receiveEvent)
-{ (void)self; (void)applicationId; (void)receiveEvent; return dx_notimpl("DirectPlayLobby3.SetLobbyMessageEvent"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobby3_RegisterApplication(dxif *self, DX_DPAPPLICATIONDESC2 *ApplicationInfo)
-{ (void)self; (void)ApplicationInfo; return dx_notimpl("DirectPlayLobby3.RegisterApplication"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobby3_UnregisterApplication(dxif *self, vb_wchar *guidApplication)
-{ (void)self; (void)guidApplication; return dx_notimpl("DirectPlayLobby3.UnregisterApplication"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobby3_WaitForConnectionSettings(dxif *self, vb_i32 flags)
-{ (void)self; (void)flags; return dx_notimpl("DirectPlayLobby3.WaitForConnectionSettings"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobby3_CreateMessage(dxif *self, dxif **msg)
-{ (void)self; (void)msg; return dx_notimpl("DirectPlayLobby3.CreateMessage"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobby3_CreateConnectionData(dxif *self, dxif **connection)
-{ (void)self; (void)connection; return dx_notimpl("DirectPlayLobby3.CreateConnectionData"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobby3_CreateINetAddress(dxif *self, vb_wchar *addr, vb_i32 port, dxif **ret)
-{ (void)self; (void)addr; (void)port; (void)ret; return dx_notimpl("DirectPlayLobby3.CreateINetAddress"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobby3_CreateComPortAddress(dxif *self, vb_i32 port, vb_i32 baudRate, vb_i32 stopBits, vb_i32 parity, vb_i32 flowcontrol, dxif **ret)
-{ (void)self; (void)port; (void)baudRate; (void)stopBits; (void)parity; (void)flowcontrol; (void)ret; return dx_notimpl("DirectPlayLobby3.CreateComPortAddress"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobby3_CreateLobbyProviderAddress(dxif *self, vb_wchar *guid, dxif **ret)
-{ (void)self; (void)guid; (void)ret; return dx_notimpl("DirectPlayLobby3.CreateLobbyProviderAddress"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobby3_CreateServiceProviderAddress(dxif *self, vb_wchar *guid, dxif **ret)
-{ (void)self; (void)guid; (void)ret; return dx_notimpl("DirectPlayLobby3.CreateServiceProviderAddress"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobby3_CreateModemAddress(dxif *self, vb_wchar *modem, vb_wchar *phone, dxif **ret)
-{ (void)self; (void)modem; (void)phone; (void)ret; return dx_notimpl("DirectPlayLobby3.CreateModemAddress"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobby3_CreateIPXAddress(dxif *self, dxif **ret)
-{ (void)self; (void)ret; return dx_notimpl("DirectPlayLobby3.CreateIPXAddress"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobby3_CreateCustomAddress(dxif *self, vb_i32 size, void *data, dxif **ret)
-{ (void)self; (void)size; (void)data; (void)ret; return dx_notimpl("DirectPlayLobby3.CreateCustomAddress"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobby3_GetModemName(dxif *self, vb_i32 index, vb_wchar **name)
-{ (void)self; (void)index; (void)name; return dx_notimpl("DirectPlayLobby3.GetModemName"); }
-static DXHR VB_STDCALL dxm_DirectPlayLobby3_GetModemCount(dxif *self, vb_i32 *count)
-{ (void)self; (void)count; return dx_notimpl("DirectPlayLobby3.GetModemCount"); }
 static DXHR VB_STDCALL dxm_Direct3DRMEnumerateObjectsCallback_CallbackRMEnumerateObjects(dxif *self, dxif *object, dxif *userArgument)
 { (void)self; (void)object; (void)userArgument; return dx_notimpl("Direct3DRMEnumerateObjectsCallback.CallbackRMEnumerateObjects"); }
 static DXHR VB_STDCALL dxm_Direct3DRMObject_InternalSetObject(dxif *self, dxif *lpdd)
@@ -1258,10 +958,6 @@ static DXHR VB_STDCALL dxm_DirectMusicComposer_InternalGetObject(dxif *self, dxi
 { (void)self; (void)lpdd; return dx_notimpl("DirectMusicComposer.InternalGetObject"); }
 static DXHR VB_STDCALL dxm_DirectXEvent_DXCallback(dxif *self, vb_i32 eventid)
 { (void)self; (void)eventid; return dx_notimpl("DirectXEvent.DXCallback"); }
-static DXHR VB_STDCALL dxm_IDirectX7_DirectPlayCreate(dxif *self, vb_wchar *guid, dxif **ret)
-{ (void)self; (void)guid; (void)ret; return dx_notimpl("IDirectX7.DirectPlayCreate"); }
-static DXHR VB_STDCALL dxm_IDirectX7_DirectPlayLobbyCreate(dxif *self, dxif **ret)
-{ (void)self; (void)ret; return dx_notimpl("IDirectX7.DirectPlayLobbyCreate"); }
 static DXHR VB_STDCALL dxm_IDirectX7_GetDPEnum(dxif *self, dxif **retval)
 { (void)self; (void)retval; return dx_notimpl("IDirectX7.GetDPEnum"); }
 

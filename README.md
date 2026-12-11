@@ -2,6 +2,12 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **After 1.7.0** (in the source on GitHub, in the next release): **DirectPlay of DirectX 7** (`DirectPlay4`,
+> `DirectPlayLobby3`): sessions over TCP/IP with players, groups, messages, chat and the system messages, on one
+> computer or on a network, and with Windows programs that use `dx7vb.dll`: on the wire it is Microsoft's
+> DirectPlay 4 protocol, so a LinBASIC program joins a session of a VB6 program on Windows and the other way round
+> (see [DirectX 7](#directx-7)).
+>
 > **1.7.0** has the **Windowless Controls** of MSWLESS.OCX and
 > the old controls of the VB6 CD (Threed, Gauge, Graph, Grid, Outline, Spin, AniButton, KeyState; see
 > [Forms and controls](#forms-and-controls)), the **UserConnection designer** of RDO (see [The IDE](#the-ide)), and
@@ -3164,8 +3170,51 @@ the DirectX 7 SDK.
   Where the composer of Windows never returns (a path round a loop of the chord map's graph), LinBASIC
   Studio's goes on to another path.
 
-DirectPlay of DirectX 7 (`DirectPlay4`) is not there: no program of the corpus used it. DirectPlay 8 is, see
-[DirectX 8](#directx-8).
+**DirectPlay of DirectX 7** (`dx.DirectPlayCreate`, `dx.DirectPlayLobbyCreate`):
+
+* `DirectPlay4`: the connections (`GetDPEnumConnections`: TCP/IP, IPX, modem and serial; only TCP/IP can be
+  opened), `InitializeConnection` with an address (`DirectPlayLobby3.CreateINetAddress` and the other
+  `Create…Address`; `DirectPlayAddress.GetAddress` gives the bytes of Windows' DPADDRESS), `GetDPEnumSessions`
+  (by broadcast or to an address; `DPENUMSESSIONS_ASYNC` too), `Open` (create or join), `Close`, players and
+  groups (`CreatePlayer`, `CreateGroup`, `CreateGroupInGroup`, `AddPlayerToGroup`, `AddGroupToGroup`, their
+  names, data, flags, owners and enumerations, newest first as on Windows), `Send`, `SendEx`, `SendChatMessage`,
+  `Receive` (`DPRECEIVE_PEEK`, `…TOPLAYER`, `…FROMPLAYER`), `GetMessageCount`, `GetMessageQueue`, `GetCaps`,
+  `GetPlayerCaps`, `GetSessionDesc`, `SetSessionDesc`, and the receive event of `CreatePlayer` (an event of
+  `dx.CreateEvent`).
+* The system messages come as they come on Windows, to each local player: `DPSYS_CREATEPLAYERORGROUP`,
+  `DESTROYPLAYERORGROUP`, `ADDPLAYERTOGROUP`, `DELETEPLAYERFROMGROUP`, `SETPLAYERORGROUPDATA`, `…NAME`,
+  `SETSESSIONDESC`, `CHAT`, `ADDGROUPTOGROUP`, `HOST` (host migration with `DPSESSION_MIGRATEHOST`),
+  `SESSIONLOST`, `SENDCOMPLETE`, with the layouts of DirectPlay (read them with `ReadLong` …,
+  `ReadSysChatString`, `ReadSysMsgSessionDesc`); `ReadSysMsgData` answers as `dx7vb.dll` does (an empty String
+  for a group, E_FAIL for a player).
+* `DirectPlayMessage` writes and reads as `dx7vb.dll` (a String is its length in bytes, its characters and a 0).
+* The protocol on the network is Microsoft's DirectPlay 4 protocol ([MC-DPL4CS]): the enumerations on UDP 47624
+  (where DirectPlay Helper listens on Windows), the links of TCP and UDP on a port of 2300-2400, the name table
+  (`SUPERENUMPLAYERSREPLY`), the ids of the host. A LinBASIC program and a VB6 program on Windows XP joined each
+  other's sessions and exchanged messages, chat, data, names, groups and session descriptions both ways
+  (`tools/dp4interop.sh`). The Windows Firewall has to let DirectPlay Helper and the program be reached.
+* `DirectPlayLobby3`: `RegisterApplication` (kept in `~/.local/share/linbasic-studio/dplay4-applications.ini`, on
+  Windows in `%LOCALAPPDATA%\linbasic-studio`), `GetDPEnumLocalApplications`, `RunApplication`,
+  `GetConnectionSettings`, `SetConnectionSettings`, `SendLobbyMessage` / `ReceiveLobbyMessage` with the system
+  messages of the lobby, and `Connect` (the started program creates or joins the session of its settings), between
+  LinBASIC programs on one computer.
+
+```vb
+Dim dx As New DirectX7, dp As DirectPlay4, lob As DirectPlayLobby3, sd As DirectPlaySessionData
+Dim es As DirectPlayEnumSessions, me1 As Long, m As DirectPlayMessage, fr As Long, t As Long
+Set lob = dx.DirectPlayLobbyCreate
+Set dp = dx.DirectPlayCreate("")
+dp.InitializeConnection lob.CreateINetAddress("192.168.1.10", 0)    ' the host ("": broadcast)
+Set sd = dp.CreateSessionData
+sd.SetGuidApplication "{5A3C2B1D-7E6F-4A8B-9C0D-1E2F3A4B5C6D}"     ' the game's GUID
+Set es = dp.GetDPEnumSessions(sd, 3000, DPENUMSESSIONS_AVAILABLE)
+dp.Open es.GetItem(1), DPOPEN_JOIN
+me1 = dp.CreatePlayer("Me", "Player One", 0, 0)
+Set m = dp.CreateMessage
+m.WriteString "hello"
+dp.Send me1, DPID_ALLPLAYERS, DPSEND_GUARANTEED, m
+Set m = dp.Receive(fr, t, DPRECEIVE_ALL)            ' fr = 0: a system message (m.ReadLong: its DPSYS_ type)
+```
 
 ### Examples of DirectX 7
 
@@ -3634,8 +3683,10 @@ network and no access to your desktop session or your screen.
 * **Not available:**
   * on Linux, ActiveX controls of other `.ocx` files and the OLE container control (they need Windows; the
     COM objects without a window run in Wine, see [COM and OLE](#com-and-ole))
-  * DirectPlay of DirectX 7 (`DirectPlay4`); the Voxware and TrueSpeech codecs of DirectPlay Voice (see
-    [DirectX 8](#directx-8))
+  * the Voxware and TrueSpeech codecs of DirectPlay Voice (see [DirectX 8](#directx-8)); in DirectPlay of DirectX
+    7, the IPX, modem and serial connections, secure sessions (`SecureOpen` opens an ordinary one), the
+    DirectPlay 4 Reliable Protocol (`DPSESSION_DIRECTPLAYPROTOCOL`), and lobbies of other programs than LinBASIC
+    ones (see [DirectX 7](#directx-7))
   * on Linux, DDE with programs that are not of LinBASIC Studio (see [DDE](#dde))
   * setup programs: the Package and Deployment Wizard makes portable packages (an AppImage, a folder or
     an archive)
