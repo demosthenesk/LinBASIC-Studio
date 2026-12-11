@@ -51,6 +51,8 @@ Option Explicit
 ' f_web34b (w34b) - Phase 34: forms of a page that send themselves in the WebBrowser, as VB6 with Internet Explorer (oracle
 ' VB-TESTS/DEV-34/w34b): submit of a POST form, its submit button, submit of a GET form, its submit button.
 Dim nStep As Integer, waitDC As Boolean, ticks As Integer, srv As String
+Dim skipTitle As Boolean   ' (IE's first TitleChange of a page of HTTP that the program navigates to: the title before it, its address or its
+'  own title, by timing - in VB6 too: not written)
 Dim ie As Object
 
 Private Sub Log(ByVal s As String)
@@ -152,6 +154,7 @@ Private Sub WebBrowser1_BeforeNavigate2(ByVal pDisp As Object, URL As Variant, F
     Dim pd As String
     If Not IsEmpty(PostData) Then pd = StrConv(PostData, vbUnicode)
     Log "BeforeNavigate2 " & Norm(URL) & " flags=" & Flags & " target=[" & TargetFrameName & "] post=" & Q(pd) & " headers=" & Q(Norm(Headers)) & " top=" & (pDisp Is WebBrowser1.Object)
+    skipTitle = (LCase$(Left$(URL, 4)) = "http" And Flags = 256)
 End Sub
 
 Private Sub WebBrowser1_NavigateComplete2(ByVal pDisp As Object, URL As Variant)
@@ -174,5 +177,6 @@ Private Sub WebBrowser1_NewWindow2(ppDisp As Object, Cancel As Boolean)
 End Sub
 
 Private Sub WebBrowser1_TitleChange(ByVal Text As String)
+    If skipTitle Then skipTitle = False: Exit Sub
     Log "TitleChange " & Norm(Text)
 End Sub

@@ -2,7 +2,7 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
-> **After 1.6.0** (in the source on GitHub, in the next release): the **Windowless Controls** of MSWLESS.OCX and
+> **1.7.0** has the **Windowless Controls** of MSWLESS.OCX and
 > the old controls of the VB6 CD (Threed, Gauge, Graph, Grid, Outline, Spin, AniButton, KeyState; see
 > [Forms and controls](#forms-and-controls)), the **UserConnection designer** of RDO (see [The IDE](#the-ide)), and
 > the **Visual Database Tools** of VB6 Enterprise in the Data View: Database Diagrams, the Table Designer, stored
@@ -309,10 +309,10 @@ Each zip also has `README.md`, `LICENSE` and `licenses/`, the licenses of the th
 it carries. The AppImage runs on Ubuntu 24.04 and other current x86-64 Linux distributions:
 
 ```sh
-unzip LinBASIC-Studio-1.6.0-linux-x86_64.zip
-cd LinBASIC-Studio-1.6.0-linux-x86_64
-chmod +x LinBASIC-Studio-1.6.0-x86_64.AppImage
-./LinBASIC-Studio-1.6.0-x86_64.AppImage
+unzip LinBASIC-Studio-1.7.0-linux-x86_64.zip
+cd LinBASIC-Studio-1.7.0-linux-x86_64
+chmod +x LinBASIC-Studio-1.7.0-x86_64.AppImage
+./LinBASIC-Studio-1.7.0-x86_64.AppImage
 ```
 
 ## Quick start
@@ -329,9 +329,9 @@ chmod +x LinBASIC-Studio-1.6.0-x86_64.AppImage
 **On the command line**
 
 ```sh
-./LinBASIC-Studio-1.6.0-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
+./LinBASIC-Studio-1.7.0-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
 ./hello
-./LinBASIC-Studio-1.6.0-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
+./LinBASIC-Studio-1.7.0-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
 ```
 
 A program with forms gets `libvbforms.so` next to it and uses the Qt 6 of the computer when it runs on
@@ -344,7 +344,7 @@ Documents folder or a USB stick (not *Program Files*), and start `LinBASIC Studi
 installed, and the settings stay in the `settings` folder next to it.
 
 ```
-LinBASIC-Studio-1.6.0-win64\
+LinBASIC-Studio-1.7.0-win64\
   LinBASIC Studio.exe   the IDE
   lbvc.cmd              the compiler:  lbvc MyProject.vbp -o MyProject.exe
   python\               Python 3.8 with PyQt5 and QScintilla (the IDE)

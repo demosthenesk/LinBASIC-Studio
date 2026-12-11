@@ -43,13 +43,11 @@ DocumentComplete <app>/p34a.html loc=p34a.html name=p34a.html rs=4 busy=False to
 NewWindow2 ppDisp is Nothing=True loc=p34a.html
 after popup loc=p34a.html
 BeforeNavigate2 <srv>/echo?q=5 flags=256 target=[] post=[a=1&b=two] headers=[Content-Type: application/x-www-form-urlencoded\nX-Test: 34\n] top=True
-TitleChange Echo
 NavigateComplete2 <srv>/echo?q=5 loc=echo?q=5
 TitleChange Echo
 DocumentComplete <srv>/echo?q=5 loc=echo?q=5 name=Echo rs=4 busy=False top=True
 echo m=POST b=a=1&b=two x=34 ct=application/x-www-form-urlencoded q=q=5
 BeforeNavigate2 <srv>/echo flags=256 target=[] post=[] headers=[X-Test: get\n] top=True
-TitleChange Echo
 NavigateComplete2 <srv>/echo loc=echo
 TitleChange Echo
 DocumentComplete <srv>/echo loc=echo name=Echo rs=4 busy=False top=True

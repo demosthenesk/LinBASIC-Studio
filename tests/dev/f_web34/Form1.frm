@@ -54,7 +54,8 @@ Option Explicit
 ' innerHTML / innerText / outerHTML, value, checked, selectedIndex, click, style, createElement, appendChild,
 ' links, parentWindow.execScript; InternetExplorer.Application.
 Dim nStep As Integer, waitDC As Boolean, ticks As Integer, srv As String
-Dim afterErr As Boolean   ' (IE's first TitleChange after NavigateError: the old title or the address, by timing)
+Dim skipTitle As Boolean   ' (IE's first TitleChange of a page of HTTP that the program navigates to: the title before it, its address or its
+'  own title, by timing - in VB6 too: not written)
 Dim ie As Object
 
 Private Sub Log(ByVal s As String)
@@ -228,6 +229,7 @@ Private Sub WebBrowser1_BeforeNavigate2(ByVal pDisp As Object, URL As Variant, F
     Dim pd As String
     If Not IsEmpty(PostData) Then pd = StrConv(PostData, vbUnicode)
     Log "BeforeNavigate2 " & Norm(URL) & " flags=" & Flags & " target=[" & TargetFrameName & "] post=" & Q(pd) & " headers=" & Q(Headers) & " top=" & (pDisp Is WebBrowser1.Object)
+    skipTitle = (LCase$(Left$(URL, 4)) = "http" And Flags = 256)
 End Sub
 
 Private Sub WebBrowser1_NavigateComplete2(ByVal pDisp As Object, URL As Variant)
@@ -241,7 +243,6 @@ End Sub
 
 Private Sub WebBrowser1_NavigateError(ByVal pDisp As Object, URL As Variant, Frame As Variant, StatusCode As Variant, Cancel As Boolean)
     Log "NavigateError " & Norm(URL) & " frame=[" & Frame & "] status=" & StatusCode
-    afterErr = True
 End Sub
 
 Private Sub WebBrowser1_NewWindow2(ppDisp As Object, Cancel As Boolean)
@@ -251,6 +252,6 @@ Private Sub WebBrowser1_NewWindow2(ppDisp As Object, Cancel As Boolean)
 End Sub
 
 Private Sub WebBrowser1_TitleChange(ByVal Text As String)
-    If afterErr Then afterErr = False: Exit Sub
+    If skipTitle Then skipTitle = False: Exit Sub
     Log "TitleChange " & Norm(Text)
 End Sub

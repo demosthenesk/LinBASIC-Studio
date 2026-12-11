@@ -54,7 +54,8 @@ cp -a /usr/lib/python3.12 "$APPDIR/usr/lib/"
 VENV="$BUILD/venv"
 [ -x "$VENV/bin/pip" ] || $PY -m venv "$VENV"
 "$VENV/bin/pip" install -q --upgrade "PyQt6==6.12.*" "PyQt6-Qt6==6.12.*" "PyQt6-QScintilla==2.14.*" pefile \
-    "PyQt6-WebEngine-Qt6==6.12.*"          # (Qt WebEngine for the WebBrowser of the programs: libvbweb.so, Phase 34)
+    "PyQt6-WebEngine-Qt6==6.140.*"         # (Qt WebEngine for the WebBrowser of the programs: libvbweb.so, Phase 34;
+                                           #  from Qt 6.12 on it has the number of its Chromium: 6.140 is Qt 6.12's)
 SP="$("$VENV/bin/python" -c 'import site;print(site.getsitepackages()[0])')"
 cp -a "$SP/pefile.py" "$SP/ordlookup" "$LIBDIR/"
 mkdir -p "$LIBDIR/PyQt6"
@@ -84,7 +85,12 @@ rm -f "$LIBDIR"/PyQt6/Qt6/plugins/platforms/libqeglfs.so "$LIBDIR"/PyQt6/Qt6/plu
 # Qt WebEngine (Chromium) for the WebBrowser of programs run from the IDE (runtime/forms/libvbweb.so): its
 # libraries with the Qt ones they need (Quick, Qml, Positioning, WebChannel ...), its process, data and locales,
 # in the layout of the Qt prefix that libvbweb.so (vbweb.cpp web_env) looks for
-if [ -e "$QT/lib/libQt6WebEngineCore.so.6" ] && [ -e "$SRC/runtime/forms/libvbweb.so" ]; then
+# (only when its libraries find everything in this Qt: the same version of Qt, its private API included)
+web_ok() {
+  [ -e "$QT/lib/libQt6WebEngineCore.so.6" ] && [ -e "$SRC/runtime/forms/libvbweb.so" ] || return 1
+  ! LD_LIBRARY_PATH="$QT/lib" ldd -r "$QT/lib/libQt6WebEngineCore.so.6" 2>&1 | grep -qE "not found|undefined symbol"
+}
+if web_ok; then
   todo="libQt6WebEngineWidgets.so.6"
   while [ -n "$todo" ]; do
     next=""
