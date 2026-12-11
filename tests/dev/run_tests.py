@@ -25,6 +25,10 @@ WIN32_ONLY = {
 # the ones of user32's windows and messages, the winmm mixer, GetObject of gdi32, ICONINFO, GDI+'s ImageCodecInfo;
 # the windows of comctl32's classes are the runtime's on win64, winapi_ctl.inc: w_sysctl)
 WIN64_SKIP = {
+    'w_wsock1': "VB6's Types of 32-bit Winsock (FD_SET of 32-bit SOCKETs, WSADATA, HOSTENT, ADDRINFO with 4-byte "
+                "pointers) given to the 64-bit ws2_32 as they are: not converted (Phase 36: Winsock is a 32-bit API "
+                "for a VB6 program; on Linux the runtime's ws2_32 is the one of 32-bit Windows)",
+    'w_wsock2': "the Types of 32-bit Winsock to the 64-bit ws2_32 (see w_wsock1)",
 }
 WIN64_KNOWN = {
 }
@@ -56,6 +60,12 @@ WINE_KNOWN = {
     'f_web34b': "Wine's WebBrowser is Wine's mshtml (Gecko), not Internet Explorer (see f_web34)",
     'f_web34': "Wine's WebBrowser is Wine's mshtml (Gecko), not Internet Explorer: its events, DOM and error pages "
                "differ (on Windows the program has IE's own control, the VM: VB-TESTS/DEV-34)",
+    'w_wsock1': "Wine's ws2_32 (Phase 36; the same exe on Windows 7: as VB6, VB-TESTS/LBVM): gethostbyaddr with a "
+                "short length 10047, getaddrinfo of a bad name 11001 (Windows 11004), send unconnected 10054, "
+                "SO_BROADCAST on TCP accepted, recvfrom unbound 10060, WSACancelBlockingCall 0, WSARecvEx of a "
+                "short buffer -1 10040 (Windows the part and MSG_PARTIAL)",
+    'w_wsock2': "Wine's ws2_32 (Phase 36; the same exe on Windows 7: as VB6): FD_WRITE of an accepted socket before its "
+                "FD_READ, WSACancelAsyncRequest of a finished request 0 (Windows -1, 10022)",
     'w_winmsg': "Wine's user32: CreateWindowEx of an unknown class sets 1411 (Windows 1407), a window whose WM_CREATE "
                 "gives -1 gets no WM_DESTROY (only WM_NCDESTROY)",
 }

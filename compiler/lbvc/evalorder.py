@@ -18,6 +18,10 @@ code with every optimization setting) and predicts every case of those experimen
   their operands evaluated heavier first (ties: from the right); Currency follows the integer rule (only *
   swaps its operands in a procedure with On Error).
 
+* every mode: the calls of Declares (and the functions of a type library's modules) are made before the other
+  calls of the expression, after those of phase 1 (VB6 oracle VB-TESTS/DEV-36 s4: `S(1) & lstrlenW(StrPtr(g))`
+  reads g before S changes it; `PStr(inet_ntoa(a)) & PStr(inet_ntoa(b))` makes both inet_ntoa first).
+
 The tree is made of tuples:
     ('leaf', ev, node, method)            a call that is an event of its own (ev: its index)
     ('const', node) / ('var', node)       no event
@@ -37,10 +41,12 @@ WIDEN = {('Integer', 'Long'), ('Byte', 'Integer'), ('Byte', 'Long'), ('Boolean',
 
 
 class Model:
-    def __init__(self, mode, handler, tyof):
+    def __init__(self, mode, handler, tyof, dll=(), builtins=(), reads=()):
         """mode: 'pcode', 'noopt', 'fast' or 'adv' (Fast/Small with the overflow checks removed);
-        handler: the procedure has an On Error statement"""
+        handler: the procedure has an On Error statement; dll: the events that are calls of Declares; builtins: the
+        id() of the nodes of calls of VBA's functions; reads: the events that are reads of variables"""
         self.mode, self.handler, self.tyof = mode, handler, tyof
+        self.dll, self.builtins, self.reads = set(dll), set(builtins), set(reads)
         self.su = mode in ('fast', 'adv') and not handler
         self.cache = {}
 
@@ -183,36 +189,45 @@ class Model:
         return []
 
     def events(self, e):
-        p1, p2 = self.order(e)
-        return p1 + p2
+        p1, pd, p2 = self.order(e)
+        return p1 + pd + p2
 
     def order(self, e):
-        """(phase 1, phase 2): phase 1 is evaluated first (into temporaries), then phase 2"""
+        """(phase 1, Declares, phase 2): phase 1 is evaluated first (into temporaries), then the calls of Declares,
+        then phase 2"""
         k = e[0]
         if k == 'leaf':
-            return [], [e[1]]
+            return ([], [e[1]], []) if e[1] in self.dll else ([], [], [e[1]])
         if k in ('const', 'var'):
-            return [], []
+            return [], [], []
         if k in ('neg', 'not'):
             return self.order(e[1])
         if k == 'call':
             if e[1] in TRANSPARENT and len(e[2]) == 1 and e[4] is None:
                 return self.order(e[2][0])
-            p1, p2 = [], []
+            p1, pd, p2 = [], [], []
             for i, a in enumerate(e[2]):
                 if i < len(e[2]) - 1:
-                    p1 += self.leaves(a)
+                    lv = self.leaves(a)
+                    if id(e[3]) in self.builtins:   # a function of VBA reads a variable in its place (VB6 oracle
+                        p1 += [x for x in lv if x not in self.reads]   # DEV-36 vas: o.F(p) & IIf(p > 0, ...) - p after F)
+                        p2 += [x for x in lv if x in self.reads]
+                    else:
+                        p1 += lv
                 else:
-                    a1, a2 = self.order(a)
+                    a1, ad, a2 = self.order(a)
                     p1 += a1
+                    pd += ad
                     p2 += a2
+            if e[4] is not None and e[4] in self.dll:   # a Declare: with what its last argument calls
+                return p1, pd + p2 + [e[4]], []
             if e[4] is not None:
                 p2.append(e[4])
-            return p1, p2
+            return p1, pd, p2
         kd = self.kind(e)
         if kd == 'float':
-            l1, l2 = self.order(e[2])
-            return l1 + self.leaves(e[3]), l2
+            l1, ld, l2 = self.order(e[2])
+            return l1 + self.leaves(e[3]), ld, l2
         native = self.mode != 'pcode'
         L, R = e[2], e[3]
         if kd == 'cy' and native and not (self.mode == 'adv' and not self.handler):
@@ -230,17 +245,18 @@ class Model:
                 ops = self.flatten(e, e[1])
                 if len(ops) > 2:
                     idx = sorted(range(len(ops)), key=lambda i: (-self.weight(ops[i]), -i))
-                    p1, p2 = [], []
+                    p1, pd, p2 = [], [], []
                     for i in idx:
-                        a1, a2 = self.order(ops[i])
+                        a1, ad, a2 = self.order(ops[i])
                         p1 += a1
+                        pd += ad
                         p2 += a2
-                    return p1, p2
+                    return p1, pd, p2
             l, r = self.operand_weights(e)
             return self.pair(L, R) if l > r else self.pair(R, L)
         return self.pair(L, R)
 
     def pair(self, first, second):
-        a1, a2 = self.order(first)
-        b1, b2 = self.order(second)
-        return a1 + b1, a2 + b2
+        a1, ad, a2 = self.order(first)
+        b1, bd, b2 = self.order(second)
+        return a1 + b1, ad + bd, a2 + b2

@@ -36,6 +36,7 @@ static bool wnd_getlong(vb_i32 h, int idx, vb_i64 *r);
 static bool wnd_setlong(vb_i32 h, int idx, vb_i32 v, vb_i64 *r);
 static bool wnd_sendmsg(vb_i32 argc, vb_dllarg *a, vb_i64 *r);
 static bool wnd_postmsg(vb_i32 argc, vb_dllarg *a, vb_i64 *r);
+static void postq_push(vb_i32 h, vb_u32 msg, vb_i64 wp, vb_i64 lp);
 static void wnd_tops(std::vector<vb_i32> &hs);
 static vb_i32 wnd_parent(ApiWnd *w);
 /* the window classes of Windows and comctl32 (winapi_ctl.inc, Phase 20.17) */
@@ -983,11 +984,7 @@ static vb_i64 u_PostMessageA(vb_i32 argc, vb_dllarg *a)
     { vb_i64 r; if (wnd_postmsg(argc, a, &r)) return r; }
     vb_i32 h = (vb_i32)A(&a[0]); vb_u32 msg = (vb_u32)A(&a[1]);
     vb_i64 wp = argc > 2 ? A(&a[2]) : 0, lp = argc > 3 ? A(&a[3]) : 0;
-    QTimer::singleShot(0, [h, msg, wp, lp]() {
-        vb_dllarg l = { VBD_INT, lp, 0, 0, 0 };
-        vb_i64 r;
-        if (!sub_send(h, msg, wp, &l, &r)) send_message(h, msg, wp, &l);
-    });
+    postq_push(h, msg, wp, lp);                 /* (winapi_wnd.inc: GetMessage / PeekMessage see it) */
     return 1;
 }
 
@@ -2081,10 +2078,12 @@ static vb_i64 gui_ret0(vb_i32, vb_dllarg *) { return 0; }
 static vb_i64 gui_ret1(vb_i32, vb_dllarg *) { return 1; }
 static vb_i64 gui_handle(vb_i32, vb_dllarg *) { static vb_i32 next = 0x00B00010; next += 4; return next; }
 static vb_i64 u_RegisterWindowMessageA(vb_i32, vb_dllarg *) { static vb_i32 next = 0xC100; return next++; }
+/* the program's windows are its main thread's: App.ThreadID (wqweto's cAsyncSocket finds its helper window by it -
+   1 here made it create windows without end, Phase 36) */
 static vb_i64 u_GetWindowThreadProcessId(vb_i32 argc, vb_dllarg *a)
 {
     if (argc > 1) { vb_i32 *p = (vb_i32 *)vb_dllarg_ptr(&a[1], 4); if (p && a[1].kind == VBD_PTR) *p = (vb_i32)QCoreApplication::applicationPid(); }
-    return 1;
+    return vb_app_threadid();
 }
 static vb_i64 u_MapVirtualKeyA(vb_i32 argc, vb_dllarg *a) { return argc ? A(&a[0]) & 0xFF : 0; }
 static vb_i64 u_GetMonitorInfoA(vb_i32 argc, vb_dllarg *a)

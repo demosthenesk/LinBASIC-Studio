@@ -162,6 +162,7 @@ vbobj vb_ocast(vbobj o, const vb_class *c)
     if (!o || !c) return o;
     vbobj m = vb_oid(o);
     if (same_class(m->cls, c)) return m;
+    if (m->cls == &vb_cls_mstaddr) return m;   /* (InitAddressOfMethod's object: as the class of its object, Phase 36) */
     if (vb_implements(m->cls, c)) return vb_oview(m, c);
     if (vb_obj_inner) { vbobj in = vb_obj_inner(m); if (in && vb_implements(in->cls, c)) return vb_ocast(in, c); }
     vb_raise(13);

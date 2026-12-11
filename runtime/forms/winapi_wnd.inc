@@ -451,10 +451,32 @@ static void msg_out(vb_dllarg *a, const WinMsg &m)
     memcpy(d + 16, &m.time, 4); memcpy(d + 20, &m.x, 4); memcpy(d + 24, &m.y, 4);
 }
 /* the next message for (h, lo, hi): posted ones, then WM_QUIT, then WM_PAINT of a window that needs it */
+/* PostMessage to a window that is no window of a class of the program (a form, a control, a window of a class of
+   Windows): the event loop dispatches it, but not while the program is in GetMessage / PeekMessage - those find it
+   first (wqweto's cAsyncSocket: SyncWaitForEvent takes the messages of its socket with PeekMessage, Phase 36) */
+static std::deque<WinMsg> postq;
+static void postq_run()
+{
+    if (msgloop_depth > 0) { QTimer::singleShot(5, []() { postq_run(); }); return; }
+    if (postq.empty()) return;
+    WinMsg m = postq.front();
+    postq.pop_front();
+    vb_dllarg l = { VBD_INT, m.lp, 0, 0, 0 };
+    vb_i64 r;
+    if (!sub_send(m.hwnd, (vb_u32)m.msg, m.wp, &l, &r)) send_message(m.hwnd, (vb_u32)m.msg, m.wp, &l);
+}
+static void postq_push(vb_i32 h, vb_u32 msg, vb_i64 wp, vb_i64 lp)
+{
+    QPoint c = QCursor::pos();
+    postq.push_back({ h, (vb_i32)msg, (vb_i32)wp, (vb_i32)lp, tick_ms(), c.x(), c.y() });
+    QTimer::singleShot(0, []() { postq_run(); });
+}
 static bool msg_next(WinMsg *out, vb_i32 h, vb_i32 lo, vb_i32 hi, bool remove)
 {
     for (auto q = msgq.begin(); q != msgq.end(); ++q)
         if (msg_matches(*q, h, lo, hi)) { *out = *q; if (remove) msgq.erase(q); return true; }
+    for (auto q = postq.begin(); q != postq.end(); ++q)
+        if (msg_matches(*q, h, lo, hi)) { *out = *q; if (remove) postq.erase(q); return true; }
     if (quit_posted && (!lo && !hi)) {
         QPoint c = QCursor::pos();
         *out = { 0, WM_QUIT, quit_code, 0, tick_ms(), c.x(), c.y() };
@@ -526,7 +548,12 @@ static vb_i64 u_DispatchMessageA(vb_i32 argc, vb_dllarg *a)
         return vb_callback(lp, 4, args);
     }
     ApiWnd *w = apiwnd(h);
-    if (!w) return 0;
+    if (!w) {                                   /* (a message of postq: a form, a control, a window of Windows) */
+        vb_dllarg l = { VBD_INT, lp, 0, 0, 0 };
+        vb_i64 r;
+        if (h && sub_send(h, (vb_u32)msg, wp, &l, &r)) return r;
+        return h ? send_message(h, (vb_u32)msg, wp, &l) : 0;
+    }
     if (msg == WM_PAINT && !w->needpaint) return 0;
     return w->send(msg, wp, lp);
 }

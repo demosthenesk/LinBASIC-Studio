@@ -589,6 +589,12 @@ vb_i32 vb_addressof_nat(vb_cbfn f, vb_i32 nargs, void *native);   /* (Linux: and
 void *vb_callback_native(vb_i64 h);
 void vb_native_cb_error(void);                   /* (cgen NA_: an error of a callback - back to the Declare, dll.c) */
 vb_i32 vb_callback(vb_i64 h, vb_i32 argc, vb_i32 *argv);
+vb_i32 vb_addressof_method(vbobj o, vb_thunk fn); /* a number that calls the member fn of o (the MST below) */
+/* wqweto's Modern Subclassing Thunk (MST, Phase 36; dll.c on Linux): InitAddressOfMethod's object - a Public Function
+   of a class called on it gives the address of that member of the object behind it (cgen: the prologue of such a
+   Function, vb_ocast lets it through) */
+extern VB_IMPORT const vb_class vb_cls_mstaddr;
+vb_i32 vb_mst_member(vbobj o, const char *name);
 int vb_callback_ok(vb_i64 h);                     /* an AddressOf number, or (32-bit Windows) a procedure of machine code */
 void vb_each_begin(vbvar *v);                  /* For Each: an object with NewEnum gives its enumerator */
 vb_i32 vb_each_count(vbvar v);                 /* For Each over a Collection */
@@ -1080,6 +1086,12 @@ vb_i32 vb_mci_active(void);             /* devices playing or waiting to notify 
 vb_i32 vb_mci_next_video(vb_i32 after); /* devices with pictures: 0 starts, 0 ends */
 int vb_mci_frame(vb_i32 id, vb_mci_frameinfo *f);
 extern VB_IMPORT void (*vb_mci_post_hook)(vb_i64 hwnd, vb_i32 code, vb_i32 devid);   /* mciSendString notify to a window */
+#ifndef _WIN32
+/* Winsock by Declare (dll.c, wsock.inc, Phase 36): the forms runtime runs vb_ws_poll from a timer while
+   vb_ws_timer_hook(1) (sockets of WSAAsyncSelect), and stops it on vb_ws_timer_hook(0) */
+extern VB_IMPORT void (*vb_ws_timer_hook)(int on);
+void vb_ws_poll(void);
+#endif
 
 /* ---- forms (libvbforms, Qt6) -------------------------------------------
  * A form module is a class whose objects also have the built-in members of a form

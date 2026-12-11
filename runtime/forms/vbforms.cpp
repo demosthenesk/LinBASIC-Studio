@@ -7144,6 +7144,21 @@ static void modal_native_enable(QWidget *w, bool on)
 #endif
 }
 
+#ifndef _WIN32
+/* the timer of Winsock's WSAAsyncSelect (dll.c wsock.inc: the FD_* messages, Phase 36) */
+static void ws_timer_hook(int on)
+{
+    static QTimer *t;
+    if (!t) {
+        if (!on) return;
+        t = new QTimer();
+        QObject::connect(t, &QTimer::timeout, []() { vb_ws_poll(); });
+    }
+    if (on && !t->isActive()) t->start(10);
+    else if (!on) t->stop();
+}
+#endif
+
 static struct Init {
     Init()
     {
@@ -7156,6 +7171,7 @@ static struct Init {
         vb_api_hook = api_hook;
 #ifndef _WIN32
         vb_api_first = shellops_first;           /* (20.20: the shell's file operations, drag and drop, clipboard) */
+        vb_ws_timer_hook = ws_timer_hook;
         vb_ownif_nslots = shx_nslots;
 #endif
         vb_ds_changed_ctls_hook = ds_changed_ctls;

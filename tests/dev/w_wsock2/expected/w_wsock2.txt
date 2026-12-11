@@ -1,0 +1,20 @@
+startup 0
+async srv 0
+FIONBIO 0 while async -1 err 10022
+async cli 0
+connect -1 err 10035
+WSAAsyncGetHostByName handle
+WSAAsyncGetHostByName bad handle
+async bad 0
+connect bad -1 err 10035
+async udp 0
+srv: ACCEPT err 0; accept ok; 
+cli: CONNECT err 0; send 9; WRITE err 0; READ err 0; recv 6 [answer]; shutdown 0; CLOSE err 0; recv -1 err 10038; close 0; 
+acc: async 0; READ err 0; recv 4 [ping]; WRITE err 0; READ err 0; recv 4 [-pon]; READ err 0; recv 1 [g]; send 6; CLOSE err 0; recv -1 err 10038; close 0; 
+res: res1 handle same len set err 0 type 2 len 4 first 127.0.0.1 name in buffer yes; res2 handle same len 0 err 11001; 
+bad: CONNECT err 10061; 
+udp: WRITE err 0; READ err 0; recvfrom 1 A; READ err 0; recvfrom 2 B; READ err 0; recvfrom 3 C; 
+stage 3
+cancel done -1 err 10022
+cleanup 0
+end

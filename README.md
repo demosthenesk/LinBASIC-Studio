@@ -6,7 +6,10 @@
 > `DirectPlayLobby3`): sessions over TCP/IP with players, groups, messages, chat and the system messages, on one
 > computer or on a network, and with Windows programs that use `dx7vb.dll`: on the wire it is Microsoft's
 > DirectPlay 4 protocol, so a LinBASIC program joins a session of a VB6 program on Windows and the other way round
-> (see [DirectX 7](#directx-7)).
+> (see [DirectX 7](#directx-7)). **Winsock through `Declare` on Linux** (`ws2_32` / `wsock32`: sockets, `select`,
+> names and addresses, `WSAAsyncSelect` messages to a window, with the errors of Windows; see
+> [Winsock through Declare](#winsock-through-declare)), and wqweto's **Modern Subclassing Thunk**, so his
+> VbAsyncSocket (`cAsyncSocket`) runs on Linux (see [Machine code (thunks)](#machine-code-thunks)).
 >
 > **1.7.0** has the **Windowless Controls** of MSWLESS.OCX and
 > the old controls of the VB6 CD (Threed, Gauge, Graph, Grid, Outline, Spin, AniButton, KeyState; see
@@ -1192,6 +1195,7 @@ Source Code projects.
 * **comdlg32:** `GetOpenFileName`, `GetSaveFileName`, `ChooseColor`.
 * **oleaut32:** `SysAllocString`, `SysAllocStringLen`, `SysAllocStringByteLen`, `SysStringLen`,
   `SysStringByteLen`, `SysReAllocString`, `SysFreeString`.
+* **ws2_32 / wsock32:** Winsock, on Linux too: see [Winsock through Declare](#winsock-through-declare).
 * **wininet:** HTTP, HTTPS and FTP: `InternetOpen`, `InternetOpenUrl`, `InternetReadFile`, `InternetConnect`,
   `HttpOpenRequest`, `HttpAddRequestHeaders`, `HttpSendRequest`, `HttpQueryInfo`, `FtpGetFile`, `FtpPutFile`,
   the other `Ftp…` folder and file procedures, `InternetCloseHandle`, with WinINet's error codes
@@ -1218,6 +1222,58 @@ Strings, Variants and Types are passed as in VB6 (measured on VB6 SP6):
 
 Code of your own in C or assembler is called with `Declare` too, from a DLL or from an object file linked
 into the program: see [Your own C and assembler code](#your-own-c-and-assembler-code-object-files).
+
+VB6 makes the calls of `Declare` procedures in an expression before the other calls of it, and LinBASIC Studio
+does the same: in `S() & lstrlenW(StrPtr(g))`, `lstrlenW` reads `g` before `S` changes it.
+
+### Winsock through Declare
+
+Programs that use Winsock directly (`Declare ... Lib "ws2_32"` or `"wsock32"`) run on Linux as on Windows. The
+runtime gives them what Windows gives (measured with VB6 on Windows 7 and XP):
+
+* `WSAStartup` / `WSACleanup` (the `WSADATA` of Winsock 2.2 and 1.1), `socket`, `WSASocket`, `bind`, `listen`,
+  `accept`, `connect`, `send`, `recv`, `sendto`, `recvfrom`, `WSARecvEx`, `shutdown`, `closesocket`, `select`
+  (the `FD_SET` of Windows), `ioctlsocket` (`FIONBIO`, `FIONREAD`), `setsockopt` / `getsockopt`, `getsockname` /
+  `getpeername`.
+* Names and addresses: `gethostbyname`, `gethostbyaddr`, `gethostname`, `getservbyname` / `getservbyport`,
+  `getprotobyname` / `getprotobynumber`, `getaddrinfo` / `freeaddrinfo`, `inet_addr` (with the forms Windows
+  takes: `1.2.3`, `0x7f.1`, octal), `inet_ntoa`, `inet_pton` / `inet_ntop`, `WSAAddressToString`,
+  `WSAStringToAddress`, `htons` and the others. `HOSTENT`, `SERVENT`, `PROTOENT` and `ADDRINFO` are in the
+  32-bit layout of Windows, so `CopyMemory` reads them.
+* The errors of Windows in `Err.LastDllError` and `WSAGetLastError`: 10093 before `WSAStartup`, 10035 for a
+  non-blocking `connect`, 10061, 10048, 10057, 10040 for a datagram bigger than the buffer ... A socket is a
+  handle of Windows (0x100, 0x104 ...): a closed one gives 10038.
+* The constants of Windows: `SOL_SOCKET` (&HFFFF), `SO_RCVTIMEO` in milliseconds, `SO_LINGER`, `AF_INET6` (23),
+  and the different numbers of the IP options of `wsock32` (Winsock 1.1).
+* `WSAAsyncSelect`: `FD_READ`, `FD_WRITE`, `FD_ACCEPT`, `FD_CONNECT` and `FD_CLOSE` come as messages to the window,
+  each again only after the call that enables it (`recv` for `FD_READ`, `accept` for `FD_ACCEPT` ...), as on
+  Windows. `WSAAsyncGetHostByName` and the other `WSAAsyncGetXByY` put their answer in the program's buffer and
+  post the message.
+
+```vb
+Private Declare Function WSAStartup Lib "ws2_32" (ByVal wVersionRequired As Long, lpWSAData As Any) As Long
+Private Declare Function WSAAsyncSelect Lib "ws2_32" (ByVal s As Long, ByVal hWnd As Long, ByVal wMsg As Long, ByVal lEvent As Long) As Long
+Private Declare Function socket Lib "ws2_32" (ByVal af As Long, ByVal stype As Long, ByVal protocol As Long) As Long
+Private Declare Function connect Lib "ws2_32" (ByVal s As Long, name As SOCKADDR_IN, ByVal namelen As Long) As Long
+
+Private Sub Form_Load()
+    Dim wsa(0 To 99) As Long, sa As SOCKADDR_IN
+    WSAStartup &H202, wsa(0)
+    s = socket(2, 1, 0)                                         ' AF_INET, SOCK_STREAM
+    WSAAsyncSelect s, Me.hWnd, WM_SOCKET, FD_CONNECT Or FD_READ Or FD_CLOSE
+    sa.sin_family = 2: sa.sin_port = htons(80): sa.sin_addr = inet_addr("127.0.0.1")
+    If connect(s, sa, 16) = -1 Then Debug.Print Err.LastDllError   ' 10035: FD_CONNECT will tell
+End Sub
+' the window procedure (SetWindowLong GWL_WNDPROC): uMsg = WM_SOCKET, wParam = the socket,
+' lParam And &HFFFF& = the event, lParam \ &H10000 = its error
+```
+
+The `ICMP` (`IcmpSendEcho`) and IP Helper (`iphlpapi`) libraries are not Winsock: on Linux they are not there.
+
+On Windows the program calls Windows' own `ws2_32`. The messages of `WSAAsyncSelect` (and the other messages that
+Windows posts to a form or control whose window procedure the program set, from `WM_USER` up) reach that procedure,
+as in VB6. A 64-bit program gives the Types of VB6 (32-bit `FD_SET`, `WSADATA`, `HOSTENT` ...) to the 64-bit
+`ws2_32` as they are, so Winsock through `Declare` is for 32-bit Windows and Linux.
 
 ### The windows and the shell of Windows on Linux
 
@@ -1472,8 +1528,12 @@ the runtime reads the well-known thunks and does what they do:
 
 * Paul Caton's `cSuperClass` (2002): the window procedure filter with its `Before` / `After` messages;
 * Matthew Curland's `PushParamThunk` (`mdSubclass` and others), also through `CallWindowProc` and `SetTimer`;
-* the thunks that write a "lightweight object" into an object variable (wqweto's `InitAddressOfMethod`): the
-  variable stays `Nothing`, so the program takes its own fallback path instead of crashing.
+* wqweto's Modern Subclassing Thunk (MST): `InitAddressOfMethod` (the address of a method of an object,
+  which a Public Function of its class called on that object gives), `InitAsyncSelectNotifyThunk` (a subclass
+  that gives each message of the window to that method, in a table of 1024) and `InitCleanupThunk` (a window
+  destroyed when the object goes). With them and Winsock, VbAsyncSocket's `cAsyncSocket` works on Linux, its
+  events and its `Sync...` calls alike. On Windows a program of LinBASIC Studio is no VB6 executable, so these
+  thunks leave the variable `Nothing` there.
 
 `AddressOf` procedures work everywhere (window procedures, timers, enumerations, sort callbacks), and so do
 `VirtualProtect`, `VirtualAlloc`, `FlushInstructionCache`, `CopyMemory` / `RtlMoveMemory` and `PutMem4` on
@@ -1684,9 +1744,6 @@ for each system and put next to the program.
   (`SampleDesc.Count` above 1, which VBD3D11's tutorials 8 and 9 ask for) fail with `0x8876086A` because Wine
   does not support them (a C program fails the same way there); on Windows they run. DXGI Desktop Duplication
   (VbVncServer's screen capture) is not implemented by Wine either.
-* **Winsock on Linux:** `ws2_32` / `wsock32` (sockets through `Declare`: `WSAStartup`, `socket`,
-  `WSAAsyncSelect` ...) is not emulated on Linux (VbAsyncSocket, VbVncServer); the Winsock control is. On
-  Windows they work.
 * **Certificates:** `CertCreateSelfSignCertificate` and the private keys of `crypt32` / `advapi32`
   (`CryptGenKey`, `CryptExportKey`) are not emulated on Linux, so a TLS server of VbAsyncSocket has no
   certificate of its own there.
@@ -3694,9 +3751,11 @@ network and no access to your desktop session or your screen.
     Visual Component Manager and Visual Modeler, and add-ins compiled for VB6 (see
     [Add-Ins and wizards](#add-ins-and-wizards))
 * **Win32 API:** a window of another program cannot be found or changed on Linux. `FindWindow`
-  finds the program's own forms, and `FindWindowEx` also the windows it made with `CreateWindowEx`. Direct3D 11,
-  Winsock through `Declare` and the certificates of `crypt32` are not there on Linux (see
-  [What does not work](#what-does-not-work)).
+  finds the program's own forms, and `FindWindowEx` also the windows it made with `CreateWindowEx`. Direct3D 11
+  and the certificates of `crypt32` are not there on Linux (see [What does not work](#what-does-not-work)).
+  `GetLastError` and `WSAGetLastError` through a `Declare` give the error of the call before them; in a
+  program VB6 compiled they give 0, because VB6's runtime clears the error after each call (use
+  `Err.LastDllError`, which is the same in both).
 * **Help:** on Linux the `.hlp` files are shown by the reader of the runtime: the files of WinHelp 3.0
   (1990) are not read, annotations and the hotspots of `.shg` pictures are not supported, and the macros
   that the reader does not know are ignored. CommonDialog.ShowHelp opens a `.chm` file (VB6 calls WinHelp,

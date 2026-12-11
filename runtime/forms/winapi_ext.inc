@@ -1779,6 +1779,32 @@ public:
     }
 };
 static SubFilter *sub_filter_obj;
+#ifdef _WIN32
+/* (Phase 36) the messages that Windows' own DLLs post to the window of a form or a control whose procedure the program
+   set (WSAAsyncSelect of ws2_32, the callback message of an icon of the tray ...: WM_USER and above, not the registered
+   ones): Qt's window procedure would drop them; they go through the program's chain, as on Windows */
+#include <QAbstractNativeEventFilter>
+struct SubNativeFilter : QAbstractNativeEventFilter {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    bool nativeEventFilter(const QByteArray &type, void *message, qintptr *result) override
+#else
+    bool nativeEventFilter(const QByteArray &type, void *message, long *result) override
+#endif
+    {
+        (void)type;
+        struct Msg { void *hwnd; unsigned message; uintptr_t wParam; intptr_t lParam; };   /* (MSG of windows.h) */
+        const Msg *m = (const Msg *)message;
+        if (!m || m->message < 0x400 || m->message >= 0xC000 || !m->hwnd) return false;    /* WM_USER ... */
+        vb_i32 h = (vb_i32)(intptr_t)m->hwnd;
+        if (!sub_hooked(h) || !widget_of_hwnd(h)) return false;
+        vb_i64 r = sub_dispatch(h, m->message, (vb_i64)m->wParam, (vb_i64)m->lParam, 1, nullptr, nullptr);
+        if (vb_errpend) vb_unhandled();
+        if (result) *result = (decltype(+*result))r;
+        return true;
+    }
+};
+static SubNativeFilter *sub_native_obj;
+#endif
 static void sub_watch(vb_i32 h)
 {
     QWidget *w = widget_of_hwnd(h);
@@ -1786,6 +1812,9 @@ static void sub_watch(vb_i32 h)
     SubWin &s = subwins[h];
     if (s.filter) return;
     if (!sub_filter_obj) sub_filter_obj = new SubFilter(app);
+#ifdef _WIN32
+    if (!sub_native_obj) { sub_native_obj = new SubNativeFilter; app->installNativeEventFilter(sub_native_obj); }
+#endif
     w->installEventFilter(sub_filter_obj);
     w->setMouseTracking(true);
     /* (20.20) a window of CreateWindowEx (an Edit ...): its control of Qt gets the keys and the mouse - its messages

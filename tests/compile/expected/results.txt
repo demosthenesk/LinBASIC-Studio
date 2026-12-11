@@ -656,3 +656,30 @@ Build of 'c69_uc_withevents.exe' failed.
 
 Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\DEV-31\comp\c70_uc_argument\c70_uc_argument.bas', Line 3 : Argument not optional
 Build of 'c70_uc_argument.exe' failed.
+==== c71_declare_order 
+
+Build of 'c71_declare_order.exe' succeeded.
+S&N: S1 N2 
+N&S: N1 S2 
+S&N&S&N: S1 N2 S3 N4 
+x&S&y&N&z: S1 N2 
+S&I: S1 I2 
+S&D: S1 D2 
+S&B: S1 B2 
+S&V: S1 V2 
+S&V&N (Variant): S1 V2 N3 
+S&CStr(N): S1 N2 
+S&(N+N): S1 N3 N2 
+PS(N)&PS(N): N1 PS1 N2 PS2 
+S&PS(N): S1 N2 PS2 
+PS(N)&N: N1 PS1 N2 
+N&N: N1 N2 
+S&S&N: S1 S2 N3 
+S & Declare: s0
+S & S & Declare & S: ss0s
+Declare & S: 0s
+Len(S) + Declare:  1 
+S & Len(g): s1
+print: s 2 
+S1 N2 
+end

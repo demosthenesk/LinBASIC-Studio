@@ -1,0 +1,175 @@
+-- before WSAStartup
+socket INVALID err 10093
+gethostbyname null err 10093
+inet_addr works 4030201
+htons 3412
+WSACleanup -1 err 10093
+-- WSAStartup
+2.2: 0 ver 202 high 202 [WinSock 2.0] [Running] max 0 udp 0 vendor 0
+1.1: 0 ver 101 high 202 [WinSock 2.0] [Running] max 32767 udp -69
+3.3: 0 ver 202 high 202
+0.1: 0 ver 1 high 202
+cleanup 0
+cleanup 0
+cleanup 0
+cleanup 0
+cleanup -1 err 10093
+startup again 0
+-- addresses
+inet_addr [127.0.0.1] 100007F
+inet_addr [1.2.3] 3000201
+inet_addr [1.2] 2000001
+inet_addr [16909060] 4030201
+inet_addr [0x7f.1] 100007F
+inet_addr [010.0.0.1] 1000008
+inet_addr [255.255.255.255] FFFFFFFF
+inet_addr [] FFFFFFFF
+inet_addr [ 10.0.0.1] FFFFFFFF
+inet_addr [10.0.0.1 ] 100000A
+inet_addr [1.2.3.4.5] FFFFFFFF
+inet_addr [256.1.1.1] FFFFFFFF
+inet_addr [abc] FFFFFFFF
+inet_addr [10.0.0.1x] FFFFFFFF
+inet_ntoa 192.168.10.200
+inet_ntoa 0 0.0.0.0
+inet_ntoa -1 255.255.255.255
+inet_ntoa same buffer yes 2.2.2.2
+htons 3412 4523 ntohs FF htonl 78563412
+-- names
+gethostname 0 set
+gethostname small -1 err 10014
+byname localhost type 2 len 4 first 127.0.0.1 addrs some aliases 0 name set
+byname 127.0.0.1 type 2 len 4 first 127.0.0.1 addrs some aliases 0 name set
+byname ip name 127.0.0.1
+byname empty set
+byname bad null err 11001
+byaddr 127.0.0.1 type 2 len 4 first 127.0.0.1 addrs some aliases 0 name set
+byaddr bad len type 2 len 4 first 127.0.0.1 addrs some aliases 0 name set
+servbyname http http 80 tcp
+servbyname smtp smtp 25 tcp
+servbyname bad null 11004
+servbyport 21 ftp tcp
+protobyname udp udp 17
+protobynumber 6 tcp 6
+getaddrinfo 0
+  family 2 type 1 proto 0 len 16 addr 127.0.0.1:80 next 0 canon 0
+getaddrinfo bad 11004 11004
+getaddrinfo null node 127.0.0.1:80
+WSAAddressToString 0 14 [10.1.2.3:8080]
+WSAAddressToString small -1 err 10014 14
+WSAStringToAddress 0 16 2 192.168.1.2:99
+WSAStringToAddress bad -1 err 10022
+inet_pton 1 10.20.30.40 bad 0
+inet_ntop set [127.0.0.1]
+WSAStringToAddress v6 0 28 family 23 port 81 last 1
+-- TCP
+socket sock
+listen unbound -1 err 10022
+bind 0
+bind again -1 err 10022
+getsockname 0 len 16 127.0.0.1 port set
+getsockname small -1 err 10014 len 8
+accept not listening INVALID err 10022
+listen 0
+SO_ACCEPTCONN 0 1
+send unconnected -1 err 10057
+recv unconnected -1 err 10057
+getpeername unconnected -1 err 10057
+connect 0
+connect again -1 err 10056
+accept sock len 16 127.0.0.1 family 2
+getpeername 0 127.0.0.1
+send 12
+FIONREAD 0 12
+recv peek 5 [hello]
+recv 5 5 [hello]
+recv rest 7 [ server]
+send back 9
+recv client 9 [hi client]
+select read none 0 r0
+select write 1 w1 e0
+shutdown send 0
+send after shutdown -1 err 10058
+recv eof 0
+select read eof 1 r1
+closesocket 0 0
+closesocket again -1 err 10038
+send closed -1 err 10038
+bind in use -1 err 10048
+connect refused -1 err 10061
+-- non-blocking
+FIONBIO 0
+accept none INVALID err 10035
+connect -1 err 10035
+connect again -1 err 10056
+select write 1 w1 e0
+connect after -1 err 10056
+select listener 1 r1
+accept sock
+recv none -1 err 10035
+send 3
+select read 1 r1
+recv 3 [abc]
+select read closed 1 r1
+recv closed 0
+connect refused nb -1 err 10035
+select refused 1 w0 e1
+SO_ERROR 0 10061
+SO_ERROR again 0 10061
+select empty -1 err 10022
+select not a socket -1 err 10038
+-- options
+SO_TYPE 0 1 len 4
+SO_REUSEADDR 0 0
+set SO_REUSEADDR 0
+SO_REUSEADDR 0 1
+SO_KEEPALIVE 0 -256
+set TCP_NODELAY 0
+TCP_NODELAY 0 -255
+set SO_RCVBUF 0
+SO_RCVBUF 0 32768
+set SO_LINGER 0
+SO_LINGER 0 1 7 len 4
+SO_TYPE small -1 err 10014
+bad level -1 err 10022
+bad option -1 err 10042
+set SO_BROADCAST tcp -1 err 10042
+udp SO_TYPE 0 2
+udp IP_TTL 0 64
+udp IP_MULTICAST_TTL 0 1
+udp IP_MULTICAST_LOOP 0 1
+udp SO_RCVTIMEO 0
+udp SO_RCVTIMEO get 0 300
+-- UDP
+recvfrom unbound -1 err 10022
+bind 0
+recvfrom timeout -1 err 10060 waited
+sendto 5
+sendto small len -1 err 10014
+send unconnected udp -1 err 10057
+recvfrom 5 AE from 127.0.0.1 len 16 port set
+sendto again 5
+recvfrom small -1 err 10040 AC
+connect udp 0
+send udp 2
+recv udp 2
+sendto broadcast -1 err 10013
+-- other
+socket bad af INVALID err 10047
+socket bad type INVALID err 10044
+socket bad proto INVALID err 10043
+socket v6 sock
+WSASocket sock
+ioctlsocket not a socket -1 err 10038
+closesocket not a socket -1 err 10038
+WSASetLastError 4242
+WSAIsBlocking 0 WSACancelBlockingCall -1 err 10045
+-- wsock32
+v1 startup 0 ver 101 high 202 [WinSock 2.0]
+v1 IP_MULTICAST_TTL(3) 0 1
+v1 IP_TTL(4) 0 1
+WSARecvEx small 2 flags 32768 XY
+v1 cleanup 0
+cleanup 0
+after cleanup socket INVALID err 10093
+end

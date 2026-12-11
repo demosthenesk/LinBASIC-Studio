@@ -3521,6 +3521,11 @@ class ProcGen:
         if self.cls:
             prologue.append("if (!vb_self) { vb_raise(91); goto vb_exit; }")
         rt = s.rt
+        if self.cls and s.pkind == 'function' and getattr(s, 'public', False) and not getattr(s, 'friend', False) and \
+                rt in ('Long', 'Integer', 'Byte', 'Boolean') and not getattr(s, 'dll', False):
+            # called on the object of wqweto's InitAddressOfMethod (MST): the address of this member of its object
+            prologue.append(f'if (vb_self->cls == &vb_cls_mstaddr) {{ vb_ret = ({ctype(rt)})vb_mst_member(vb_self, '
+                            f'"{s.name.lower()}"); goto vb_exit; }}')
         if rt:
             self.decls.append(f"{ctype(rt)} vb_ret = {zero(rt)};")
             if is_udt(rt):
@@ -3996,9 +4001,27 @@ class ProcGen:
                  'AND': 'And', 'OR': 'Or', 'XOR': 'Xor', 'EQV': 'Xor', 'IMP': 'Xor', 'MOD': 'Mod'}
     CONST_KINDS = ('num', 'str', 'date', 'bool', 'empty', 'null', 'nothing', 'pre', 'addressof', 'filenum')
 
-    def order_model(self):
+    def order_model(self, evs=()):
         mode, noovf = self.c.order[0], self.c.order[1]
-        return OrderModel('adv' if mode == 'fast' and noovf else mode, self.handler, self.otype)
+        reads = []
+        for i, n in enumerate(evs):
+            if n.kind == 'name':
+                sy = self._lookup_quiet(n)
+                if sy is not None and sy.kind == 'var':
+                    reads.append(i)
+        return OrderModel('adv' if mode == 'fast' and noovf else mode, self.handler, self.otype,
+                          [i for i, n in enumerate(evs) if self.is_dll_call(n)], getattr(self, '_bcalls', ()), reads)
+
+    def is_dll_call(self, node):
+        """a call of a Declare (or of a type library's module): VB6 makes those first (evalorder.py)"""
+        u = self.unqual(node) if node.kind in ('member', 'apply') else node
+        nm = u.base if u.kind == 'apply' else u
+        if nm.kind == 'member':
+            nm = self.unqual(nm)
+        if nm.kind != 'name':
+            return False
+        sy = self._lookup_quiet(nm)
+        return sy is not None and sy.kind == 'proc' and bool(getattr(sy, 'dll', False))
 
     def otype(self, node):
         if node is None:                         # a missing argument
@@ -4170,6 +4193,7 @@ class ProcGen:
             if B.lookup(base.name, base.suffix) is not None:
                 if low in ('abs', 'cdbl', 'clng', 'cint', 'cdate', 'len') and len(args) == 1:
                     return call(low, False, False)
+                self.__dict__.setdefault('_bcalls', set()).add(id(e))   # (evalorder.py: a function of VBA)
                 return call(low, low in self.SIDE_FX or low + '$' in self.SIDE_FX, False)
             if self.form_builtin(base.name, base) or self.comp_global(base.name) is not None:
                 return call(low, True, True)
@@ -4219,6 +4243,7 @@ class ProcGen:
         order of VB6 (evalorder.py), then the expression with them; None: compile it as it is"""
         evs = []
         self._brv = self.byref_vars(e, set())
+        self._bcalls = set()
         try:
             tree = self.ev_tree(e, evs)
         finally:
@@ -4226,7 +4251,7 @@ class ProcGen:
         if len(evs) < 2:
             return None
         self._dtc = {}
-        m = self.order_model()
+        m = self.order_model(evs)
         order = m.leaves(tree) if ltr else m.events(tree)
         snap, keys = self.snapshot(), []
         try:
@@ -4252,12 +4277,13 @@ class ProcGen:
         """evaluate the calls of e (or of the arguments args, as those of a call) into temporaries now, for the
         rest of the statement"""
         evs = []
+        self._bcalls = set()
         tree = ('call', '()', [self.ev_tree(a, evs) for a in args], None, None, False) if args is not None \
             else self.ev_tree(e, evs)
         if not evs:
             return True
         self._dtc = {}
-        m = self.order_model()
+        m = self.order_model(evs)
         ok = self.hoist_events(evs, m.leaves(tree) if ltr else m.events(tree), keys)
         self._dtc = {}
         return ok

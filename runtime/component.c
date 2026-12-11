@@ -298,9 +298,37 @@ int lbw_native_proc(long long h);
 int vb_thunk_is(vb_i64 h);
 vb_i32 vb_thunk_call(vb_i64 h, vb_i32 argc, vb_i32 *argv);
 #endif
+/* the address of a member of an object (wqweto's InitAddressOfMethod, Phase 36): a number that calls that member of
+   that object with Long arguments - the object is not held (the MST's are not either) */
+#define MO_BASE 0x7D000000
+static struct { vbobj o; vb_thunk fn; } *mos;
+static int nmos;
+vb_i32 vb_addressof_method(vbobj o, vb_thunk fn)
+{
+    for (int i = 0; i < nmos; i++) if (mos[i].o == o && mos[i].fn == fn) return MO_BASE + i;
+    void *n = realloc(mos, (size_t)(nmos + 1) * sizeof *mos);
+    if (!n) return 0;
+    mos = n;
+    mos[nmos].o = o; mos[nmos].fn = fn;
+    return MO_BASE + nmos++;
+}
+static int mo_is(vb_i64 h) { return h >= MO_BASE && h < (vb_i64)MO_BASE + nmos && mos[h - MO_BASE].fn; }
+static vb_i32 mo_call(vb_i64 h, vb_i32 argc, vb_i32 *argv)
+{
+    vbvar a[16];
+    if (argc > 16) argc = 16;
+    for (int i = 0; i < argc; i++) a[i] = vb_v_l(argv[i]);
+    vb_i32 m = vb_mark();
+    vbvar r = mos[h - MO_BASE].fn(mos[h - MO_BASE].o, argc, a);
+    vb_i32 x = (r.vt == VT_I4 || r.vt == VT_I2 || r.vt == VT_BOOL || r.vt == VT_UI1) && !vb_errpend ? vb_v2l(r) : 0;
+    vb_vfree(&r);
+    vb_release(m);
+    return x;
+}
 int vb_callback_ok(vb_i64 h)
 {
     if (vb_callback_fn(h)) return 1;
+    if (mo_is(h)) return 1;
 #if defined(_WIN32) && defined(__i386__)
     return native_proc(h);
 #elif !defined(_WIN32)
@@ -313,6 +341,7 @@ vb_i32 vb_callback(vb_i64 h, vb_i32 argc, vb_i32 *argv)
 {
     vb_cbfn f = vb_callback_fn(h);
     if (f) return f(argc, argv);
+    if (mo_is(h)) return mo_call(h, argc, argv);
 #ifndef _WIN32
     if (vb_thunk_is(h)) return vb_thunk_call(h, argc, argv);
 #endif

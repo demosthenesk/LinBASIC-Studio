@@ -756,6 +756,156 @@ static vbobj lw_new(vb_i32 addr)
 }
 static vb_i32 lw_objptr(vbobj o) { return o && o->cls == &CLS_LWOBJ ? ((lwobj *)o)->addr : 0; }
 #endif
+/* ---------------------------------------------------------------- wqweto's Modern Subclassing Thunk (MST), Phase 36
+ * VbAsyncSocket's cAsyncSocket (and his other projects) make three thunks of x86 code with VirtualAlloc and run them
+ * with CallWindowProc. Linux runs none of it, so the runtime does what they do (CallWindowProcA: mst_call):
+ *  - InitAddressOfMethod(pObj, n): an object of vb_cls_mstaddr in the program's object variable; a Public Function of a
+ *    class called on it gives a number that calls that member of pObj (component.c vb_addressof_method);
+ *  - InitAsyncSelectNotifyThunk(hWnd, pObj, pfnCallback): the window subclassed (comctl32's SetWindowSubclass of the
+ *    forms runtime); each message goes on to DefSubclassProc, then into a table of 1024 (message, wParam, lParam) that
+ *    the callback gets as (lTablePtr, 1024, lStartIdx, lEndIdx), as the thunk's; while it runs, messages only queue;
+ *    the object it gives (IUnknown) takes the subclass out when it goes;
+ *  - InitCleanupThunk(hHandle, "user32", "DestroyWindow"): an object that destroys the window when it goes. */
+static void mstaddr_clear(vbobj o) { o->ext = 0; }
+const vb_class vb_cls_mstaddr = { "Object", (vb_i32)sizeof(vbobjh), 0, 0, mstaddr_clear, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+vb_i32 vb_mst_member(vbobj o, const char *name)
+{
+    vbobj t = o ? (vbobj)o->ext : 0;
+    if (!t || !t->cls || !t->cls->members) return 0;
+    for (vb_i32 i = 0; i < t->cls->nmembers; i++)
+        if ((t->cls->members[i].kind & (VBM_METHOD | VBM_GET)) && !strcmp(t->cls->members[i].name, name))
+            return vb_addressof_method(t, t->cls->members[i].fn);
+    return 0;
+}
+#ifndef _WIN32
+static vb_i64 mst_hook(const char *lib, const char *name, int n, const vb_i64 *v)
+{
+    vb_apiext f = vb_api_hook ? vb_api_hook(lib, name) : 0;
+    if (!f) return 0;
+    vb_dllarg a[8];
+    memset(a, 0, sizeof a);
+    for (int i = 0; i < n && i < 8; i++) { a[i].kind = VBD_INT; a[i].i = v[i]; }
+    return f(n, a);
+}
+typedef struct { vbobjh h; vb_i32 hwnd, cb, id, on, busy, start, end, tnum; unsigned char *table; } mstnote;
+static mstnote *mst_live[64];
+static vb_i32 mst_subnum;
+static void mstnote_off(mstnote *n)
+{
+    if (!n->on) return;
+    n->on = 0;
+    vb_i64 v[3] = { n->hwnd, mst_subnum, n->id };
+    mst_hook("comctl32", "RemoveWindowSubclass", 3, v);
+    if (n->id >= 1 && n->id <= 64 && mst_live[n->id - 1] == n) mst_live[n->id - 1] = 0;
+}
+static void mstnote_clear(vbobj o) { mstnote_off((mstnote *)o); }
+static const vb_class CLS_MSTNOTE = { "Unknown", (vb_i32)sizeof(mstnote), 0, 0, mstnote_clear, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+/* the subclass: (hWnd, uMsg, wParam, lParam, uIdSubclass, dwRefData) */
+static vb_i32 mst_subproc(vb_i32 argc, vb_i32 *a)
+{
+    if (argc < 6) return 0;
+    vb_i64 v[4] = { a[0], a[1], a[2], a[3] };
+    vb_i32 r = (vb_i32)mst_hook("comctl32", "DefSubclassProc", 4, v);
+    vb_i32 id = a[4];                           /* (uIdSubclass) */
+    mstnote *n = id >= 1 && id <= 64 ? mst_live[id - 1] : 0;
+    if (!n || !n->on) return r;
+    int next = (n->end + 1) & 1023;
+    if (next != n->start) {                     /* (the table is full: the message is lost, as the thunk's) */
+        vb_i32 e[3] = { a[1], a[2], a[3] };
+        memcpy(n->table + 12 * n->end, e, 12);
+        n->end = next;
+    }
+    if (n->busy) return r;
+    n->busy = 1;
+    while (n->start != n->end && mst_live[id - 1] == n && n->on) {
+        vb_i32 end = n->end, c[4] = { n->tnum, 1024, n->start, end };
+        vb_i32 e = vb_errpend;
+        vb_callback(n->cb, 4, c);
+        if (!e) vb_errpend = 0;
+        if (mst_live[id - 1] != n) return r;   /* (the object went while the callback ran) */
+        n->start = end;
+    }
+    n->busy = 0;
+    return r;
+}
+static vbobj *mst_slot(vb_i64 num)
+{
+    vb_dllarg d; memset(&d, 0, sizeof d); d.kind = VBD_INT; d.i = num;
+    args xa = { &d, 1, 0 };
+    return obj_slot(&xa, 0);
+}
+static vbobj mst_new(const vb_class *c)
+{
+    vbobj o = (vbobj)calloc(1, (size_t)c->size);
+    if (!o) return 0;
+    o->cls = c; o->refs = 1;
+    map_addr_k(o, c->size, 5);                  /* (ObjPtr: room for the thunk's own data the program reads, +8 ...) */
+    return o;
+}
+static void mst_put(vbobj *slot, vbobj o)
+{
+    vbobj old = *slot;
+    *slot = o;
+    if (old) vb_ofree(&old);
+}
+static const unsigned char mst_sig_aom[16] = { 0xE8,0,0,0,0, 0x5A, 0x83,0xEA,0x05, 0x57, 0x8B,0xFA, 0x81,0xEF,0x50,0x10 };
+static const unsigned char mst_sig_asn[16] = { 0xE8,0,0,0,0, 0x5A, 0x81,0xEA,0x65,0x10,0x44,0x00, 0x57,0x56,0x8B,0x74 };
+static const unsigned char mst_sig_cln[16] = { 0xE8,0,0,0,0, 0x5A, 0x83,0xEA,0x05, 0x81,0xEA,0x50,0x10,0x3C,0x01,0x57 };
+static void mstclean_clear(vbobj o)
+{
+    vb_i64 h = (vb_i64)(intptr_t)o->ext;
+    o->ext = 0;
+    if (h) mst_hook("user32", "DestroyWindow", 1, &h);
+}
+static const vb_class CLS_MSTCLEAN = { "Unknown", (vb_i32)sizeof(vbobjh), 0, 0, mstclean_clear, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static vb_cbfn mst_cbfn(void) { return mst_subproc; }
+static int mst_call(vb_i64 h, const vb_i32 *v, vb_i64 *ret)
+{
+    const unsigned char *p = h ? (const unsigned char *)vb_ptr_try(h, 16) : 0;
+    if (!p) return 0;
+    if (!memcmp(p, mst_sig_aom, 16)) {         /* InitAddressOfMethod(ObjPtr(pObj), MethodParamCount, pfnVirtualFree, VarPtr(ret)) */
+        amap *m = v[0] ? map_find(v[0], 1) : 0;
+        vbobj *slot = mst_slot(v[3]);
+        if (!slot) return 0;
+        vbobj o = m && m->kind == 5 && m->fake == v[0] ? mst_new(&vb_cls_mstaddr) : 0;
+        if (o) o->ext = m->real;
+        mst_put(slot, o);
+        *ret = 16728;
+        return 1;
+    }
+    if (!memcmp(p, mst_sig_asn, 16)) {         /* InitAsyncSelectNotifyThunk(hWnd, 0, VarPtr(aParams(0)), VarPtr(ret)) */
+        const vb_i32 *prm = (const vb_i32 *)vb_ptr_try(v[2], 8);
+        vbobj *slot = mst_slot(v[3]);
+        if (!prm || !slot) return 0;
+        int id = 0;
+        for (int i = 0; i < 64 && !id; i++) if (!mst_live[i]) id = i + 1;
+        mstnote *n = id ? (mstnote *)mst_new(&CLS_MSTNOTE) : 0;
+        if (n) n->table = (unsigned char *)calloc(1024, 12);
+        if (n && n->table) {
+            if (!mst_subnum) mst_subnum = vb_addressof(mst_cbfn());
+            n->hwnd = v[0]; n->cb = prm[1]; n->id = id;
+            n->tnum = vb_varptr(n->table, 1024 * 12);
+            mst_live[id - 1] = n;
+            vb_i64 sv[4] = { v[0], mst_subnum, id, id };
+            n->on = mst_hook("comctl32", "SetWindowSubclass", 4, sv) != 0;
+            if (!n->on) mst_live[id - 1] = 0;
+        }
+        mst_put(slot, (vbobj)n);
+        *ret = 13064;
+        return 1;
+    }
+    if (!memcmp(p, mst_sig_cln, 16)) {         /* InitCleanupThunk(hHandle, pfnCleanup, VarPtr(aParams(0)), VarPtr(ret)) */
+        vbobj *slot = mst_slot(v[3]);
+        if (!slot) return 0;
+        vbobj o = mst_new(&CLS_MSTCLEAN);
+        if (o) o->ext = (void *)(intptr_t)v[0];
+        mst_put(slot, o);
+        *ret = 256;
+        return 1;
+    }
+    return 0;
+}
+#endif
 static void obj_put_ptr(vbobj *d, vb_i32 v)
 {
     if (!v) { *d = 0; return; }
@@ -1780,6 +1930,7 @@ static vb_i64 w_htonl(args *x) { vb_u32 v = (vb_u32)a_int(x, 0); return (vb_i32)
 static vb_i64 o_SafeArrayGetDim(args *x) { const vb_u16 *p = (const vb_u16 *)vb_ptr_try(a_int(x, 0), 4); return p ? p[0] : 0; }
 static vb_i64 o_SafeArrayGetElemsize(args *x) { const unsigned char *p = (const unsigned char *)vb_ptr_try(a_int(x, 0), 8); vb_i32 e = 0; if (p) memcpy(&e, p + 4, 4); return e; }
 static vb_i64 w_htons(args *x) { vb_u16 v = (vb_u16)a_int(x, 0); return (vb_u16)((v >> 8) | (v << 8)); }
+#include "wsock.inc"                            /* (the rest of ws2_32 / wsock32: Phase 36) */
 static vb_i64 ps_PropVariantToVariant(args *x)
 {
     unsigned char *s = (unsigned char *)a_ptr(x, 0, 16), *d = (unsigned char *)a_ptr(x, 1, 16);
@@ -1851,6 +2002,7 @@ static const struct { const char *lib, *name; apifn fn; } apis[] __attribute__((
     { "oleaut32", "SafeArrayGetDim", o_SafeArrayGetDim }, { "oleaut32", "SafeArrayGetElemsize", o_SafeArrayGetElemsize },
     { "ws2_32", "htonl", w_htonl }, { "ws2_32", "ntohl", w_htonl }, { "ws2_32", "htons", w_htons }, { "ws2_32", "ntohs", w_htons },
     { "wsock32", "htonl", w_htonl }, { "wsock32", "ntohl", w_htonl }, { "wsock32", "htons", w_htons }, { "wsock32", "ntohs", w_htons },
+    WS_APIS
     { "winmm", "PlaySoundW", ps_ok },
     { "uxtheme", "GetThemeSysColor", t_ok }, { "uxtheme", "BufferedPaintInit", t_ok }, { "uxtheme", "BufferedPaintUnInit", t_ok },
     { "winmm", "sndPlaySoundA", w_sndPlaySoundA }, { "winmm", "sndPlaySound", w_sndPlaySoundA },
@@ -1968,6 +2120,7 @@ static vb_i64 u_CallWindowProc(vb_i32 argc, vb_dllarg *a, const char *real)
         }
     return r;
 #else
+    { vb_i64 r; if (mst_call(h, v, &r)) return r; }   /* (wqweto's MST: done here, Phase 36) */
     /* Linux: a window of a class of the program or a subclassed form / control (winapi_wnd.inc, winapi_ext.inc) */
     if (vb_api_hook) { vb_apiext f = vb_api_hook("user32", "CallWindowProcA"); if (f) return f(argc, a); }
     (void)real;
