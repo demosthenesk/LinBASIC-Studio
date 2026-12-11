@@ -7688,6 +7688,26 @@ def t_templates25(d):
     pd = TD.ProjectDialog(w, "New Project", start=True)
     assert [pd.tabs.tabText(i) for i in range(3)] == ["New", "Existing", "Recent"] and not pd.dont_show.isHidden()
     assert texts(pd.list) == texts(npd.list)
+    # Existing in another folder: the project files of the filter (axisdj's testButton, 2026-12-11: "*.vbp;*.mak;*.vbg"
+    # was one pattern of Qt - no file once the folder changed), in any case
+    import tempfile
+    from PyQt6.QtWidgets import QListView as _LV
+    from PyQt6.QtCore import QEventLoop as _EL
+    exd = tempfile.mkdtemp(prefix="lbex")
+    for fn in ("Project1.vbp", "Group1.VBG", "Old.mak", "notes.txt"):
+        open(os.path.join(exd, fn), "w").close()
+    pd.tabs.setCurrentIndex(1)
+    pd.show()
+    pd.files.setDirectory(exd)
+    for _ in range(40):
+        lp = _EL(); _QT.singleShot(50, lp.quit); lp.exec()
+        lv = pd.files.findChild(_LV, "listView")
+        root = lv.rootIndex()
+        shown = sorted(lv.model().index(r, 0, root).data() for r in range(lv.model().rowCount(root)))
+        if shown:
+            break
+    assert shown == ["Group1.VBG", "Old.mak", "Project1.vbp"], shown
+    pd.hide()
     ap = TD.ProjectDialog(w, "Add Project", start=False)
     assert ap.windowTitle() == "Add Project" and ap.dont_show.isHidden()
     want = {"Form": ("Add Form", ["Form", "VB Data Form Wizard", "About Dialog", "Dialog", "Log in Dialog",

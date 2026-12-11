@@ -1,0 +1,9 @@
+Type=Exe
+Form=Form1.frm
+Module=ModLog; ModLog.bas
+UserControl=Plain.ctl
+UserControl=Early.ctl
+UserControl=EarlyH.ctl
+UserControl=Amb.ctl
+Startup="Form1"
+Name="UCResize"

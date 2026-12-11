@@ -1,0 +1,11 @@
+Type=Exe
+Form=F0i.frm
+Form=F0v.frm
+Form=F1i.frm
+Form=F1v.frm
+Form=F2i.frm
+Form=F2v.frm
+Form=F4i.frm
+Module=ModMain; ModMain.bas
+Startup="Sub Main"
+Name="MenuTest"

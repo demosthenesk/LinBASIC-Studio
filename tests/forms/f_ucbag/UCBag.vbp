@@ -1,0 +1,6 @@
+Type=Exe
+Form=Form1.frm
+Module=ModLog; ModLog.bas
+UserControl=Bag.ctl
+Startup="Form1"
+Name="UCBag"

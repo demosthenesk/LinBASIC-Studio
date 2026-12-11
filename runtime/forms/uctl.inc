@@ -109,11 +109,21 @@ static void uctl_size(Ctl *c, bool event)
     if (event && changed) { c->uc_sized = true; fire_form(c->uc, "resize"); }
 }
 
+/* VB6 makes the window of a user control when its code first uses the UserControl (a property, a method, hWnd): in
+   UserControl_Initialize that brings its Resize before ReadProperties / InitProperties, as soon as it has its place;
+   otherwise the Resize comes after them (oracles VB-TESTS/AXIS-TB2 evA ... evF, f_uctl, f_uctl2). The Ambient in
+   ReadProperties brings no Resize (evD). */
 static QWidget *uctl_make(Ctl *c, QWidget *parent)
 {
     const vb_class *cls = uctl_class(c->def ? c->def->cls : c->type.c_str());
     if (!cls) return new QWidget(parent);
+    bool touched0 = uctl_init_touched;
+    uctl_init_touched = false;
+    uctl_init_depth++;
     vbobj uc = vb_onew(cls);                    /* UserControl_Initialize */
+    uctl_init_depth--;
+    c->uc_early = uctl_init_touched;
+    uctl_init_touched = touched0;
     if (!uc) return new QWidget(parent);
     vb_oaddref(uc);
     c->uc = uc;
@@ -422,7 +432,7 @@ static void uctl_after(Ctl *c)
 {
     if (!c->uc) return;
     if (uctl_invisible(c) && c->w) c->w->hide();
-    uctl_size(c, false);                        /* its size, without the event yet */
+    uctl_size(c, c->uc_early);                  /* its size; its Resize now when its Initialize made its window */
     c->uc_loading = true;
     if (c->bag || (c->def && c->def->props && !c->added)) {
         vbobj bag = c->bag;
@@ -443,8 +453,8 @@ static void uctl_after(Ctl *c)
     }
     c->uc_loading = false;
     c->uc_ready = true;
-    /* VB6 (oracles f_uctl, f_uctl2): Resize comes after ReadProperties / InitProperties, or in them
-     * when their code asks the Ambient (the control gets its place then) */
+    /* VB6 (oracles f_uctl2, AXIS-TB2 evA): Resize comes after ReadProperties / InitProperties (before them when its
+     * Initialize used the UserControl: uctl_make) */
     if (!vb_errpend) uctl_size(c, true);
 }
 
@@ -628,7 +638,6 @@ static vbvar uctl_self_member(vbobj o, const std::string &n, bool set, vbvar val
     }
     if (n == "ambient") {
         if (!c) { vb_raise(398); return vb_v_empty(); }
-        if (c->uc_loading && !c->uc_sized) uctl_size(c, true);   /* VB6: its Resize comes now */
         vbobj a = vb_onew(&CLS_AMBIENT);
         a->ext = o;                             /* weak: the user control outlives its Ambient object */
         return vb_vtmp(vb_v_obj(a));

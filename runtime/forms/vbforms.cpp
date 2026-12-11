@@ -867,6 +867,7 @@ struct Ctl {
     vbobj bag = nullptr;                        /* Load of an element: the PropertyBag of its ReadProperties */
     bool uc_shown = false;                      /* its Show came (Hide when it goes) */
     bool uc_sized = false;                      /* its first Resize came */
+    bool uc_early = false;                      /* its Initialize used the UserControl: Resize before ReadProperties */
     bool uc_loading = false, uc_ready = false;  /* in its ReadProperties / InitProperties; after them */
     DataCtl *data = nullptr;                    /* a Data control */
     QString datafield, datasource;              /* a bound control: DataField, DataSource (a Data control's name) */
@@ -881,6 +882,10 @@ struct Ctl {
 
 struct CtlArray { QString name; std::map<int, vbobj> elems; FormState *form = nullptr; };
 
+/* a user control's Initialize running (uctl_make), and whether its code used the UserControl (vbf_form_member): VB6
+   makes its window then, and its Resize comes before ReadProperties */
+static int uctl_init_depth = 0;
+static bool uctl_init_touched = false;
 struct FormState {
     vbobj form = nullptr;
     const vbf_formdef *def = nullptr;
@@ -1515,7 +1520,11 @@ static void apply_look(Ctl *c)
     QColor b = qcolor(c->back), f = fore_on(c->fore, c->back);
     switch (c->kind) {
     case K_TEXT: case K_LIST: case K_COMBO:
-        pal.setColor(QPalette::Base, b); pal.setColor(QPalette::Text, f); break;
+        pal.setColor(QPalette::Base, b); pal.setColor(QPalette::Text, f);
+        /* a ListBox with Enabled False: its items in the gray text of the system whatever ForeColor says, on its
+           BackColor (VB6 on Windows 7: axisdj's FixtureList, ForeColor &HC0C0C0 on &H404040) */
+        if (c->kind == K_LIST) pal.setColor(QPalette::Disabled, QPalette::Text, QApplication::palette().color(QPalette::Disabled, QPalette::Text));
+        break;
     case K_COMMAND:
         /* VB6 paints BackColor only on a graphical button (Style = 1); a standard one keeps the
          * button face of the system (Blanker: BackColor black on a black form) */
@@ -3147,6 +3156,8 @@ static QKeySequence shortcut_of(const QString &raw)
     return QKeySequence(out + key);
 }
 
+static bool menu_shown(FormState *st);
+static void set_client(vbobj o, double cw, double ch, bool event);
 static void menu_apply(Ctl *c)
 {
     QAction *a = c->act;
@@ -3596,7 +3607,27 @@ static vbvar menu_member(Ctl *c, const std::string &n, bool set, vbvar val, int 
     if (n == "caption") { if (!set) return vstr(c->caption); c->caption = qs(vb_v2s(val)); }
     else if (n == "checked") { if (!set) return vb_v_bool(c->checked ? -1 : 0); c->checked = vb_v2bool(val) != 0; if (c->act) c->act->setCheckable(true); }
     else if (n == "enabled") { if (!set) return vb_v_bool(c->enabled ? -1 : 0); c->enabled = vb_v2bool(val) != 0; }
-    else if (n == "visible") { if (!set) return vb_v_bool(c->visible ? -1 : 0); c->visible = vb_v2bool(val) != 0; }
+    else if (n == "visible") {
+        if (!set) return vb_v_bool(c->visible ? -1 : 0);
+        c->visible = vb_v2bool(val) != 0;
+        FormState *st = c->form;
+        if (st && c->def->parent < 0 && st->menubar && !st->mdi && !st->mdichild) {
+            /* a menu of the top: the menu bar comes or goes; the window keeps its size and the client area changes
+               (oracle AXIS-TB2/menu: Height the same, ScaleHeight 300 less / more, as Windows does it) */
+            bool was = menu_shown(st);
+            menu_apply(c);
+            bool now = menu_shown(st);
+            if (was != now) {
+                double cw0 = st->clientw, ch0 = st->clienth;
+                bool sz = st->sizing;
+                st->sizing = true;              /* (the bar shown takes its room from the canvas at once: not twice) */
+                st->menubar->setVisible(now);
+                st->sizing = sz;
+                if (st->w && st->form) set_client(st->form, cw0, ch0 + (now ? -MENU_PX : MENU_PX) * TPP, true);
+            }
+            return vb_v_empty();
+        }
+    }
     else if (n == "windowlist") { if (set) { vb_raise(382); return vb_v_empty(); } return vb_v_bool(propn(c->def->props, "WindowList", 0) ? -1 : 0); }
     else if (n == "negotiateposition") return vb_v_i((vb_i16)propn(c->def->props, "NegotiatePosition", 0));
     else if (n == "helpcontextid") { if (!set) return vb_v_l(ctl_helpid(c, "helpcontextid")); c->misc["helpcontextid"] = vb_v2l(val); return vb_v_empty(); }
@@ -4655,17 +4686,42 @@ static void set_tab_order(FormState *st)
  * Width - ScaleWidth, so the runtime keeps the sizes of Windows 7 for each BorderStyle,
  * whatever the window manager of Linux draws (f_win). */
 struct Frame { int l, t, r, b; };               /* pixels */
+/* a form with menus has a frame and a title bar even with BorderStyle 0 - None: Windows gives a menu bar only to a
+   window with a caption; VB6 makes it a Fixed Single one and BorderStyle still says 0 (oracle AXIS-TB2/menu: Width -
+   ScaleWidth 90, Height - ScaleHeight 420, as BorderStyle 1; axisdj's FixtureList.frm) */
+static bool def_menus(const vbf_formdef *d)
+{
+    for (int i = 0; d && i < d->nctls; i++) {
+        const char *c = d->ctls[i].cls ? d->ctls[i].cls : "";
+        const char *dot = strrchr(c, '.');
+        if (!strcasecmp(dot ? dot + 1 : c, "Menu")) return true;
+    }
+    return false;
+}
+static int eff_bstyle(FormState *st)
+{
+    return st->bstyle == 0 && !st->mdichild && def_menus(st->def) ? 1 : st->bstyle;
+}
+/* the menu bar takes room only while a menu of its top is visible (oracle AXIS-TB2/menu: all top menus Visible False -
+   no menu bar, Height - ScaleHeight 420 of a fixed form; a top menu made visible - Height stays and ScaleHeight is
+   300 less) */
+static bool menu_shown(FormState *st)
+{
+    if (!st->menubar) return false;
+    for (QAction *a : st->menubar->actions()) if (a->isVisible()) return true;
+    return false;
+}
 static Frame frame_of(FormState *st)
 {
     Frame f;
-    switch (st->bstyle) {
+    switch (eff_bstyle(st)) {
     case 0: f = { 0, 0, 0, 0 }; break;
     case 1: case 3: f = { 3, 25, 3, 3 }; break;     /* f_win: 90 / 420 twips, Left = ClientLeft - 45 */
     case 4: f = { 3, 21, 3, 3 }; break;             /* f_win: 90 / 360 */
     case 5: f = { 8, 26, 8, 8 }; break;
     default: f = { 8, 30, 8, 8 }; break;
     }
-    if (st->menubar && st->bstyle != 0 && !st->mdichild) f.t += 20;
+    if (menu_shown(st) && eff_bstyle(st) != 0 && !st->mdichild) f.t += 20;
     return f;
 }
 static double frame_w(FormState *st) { Frame f = frame_of(st); return (f.l + f.r) * TPP; }
@@ -4679,7 +4735,7 @@ static void set_client(vbobj o, double cw, double ch, bool event)
     if (ch < 0) ch = 0;
     bool changed = cw != st->clientw || ch != st->clienth;
     st->clientw = cw; st->clienth = ch;
-    int mbh = st->menubar && !st->mdichild ? MENU_PX : 0;
+    int mbh = menu_shown(st) && !st->mdichild ? MENU_PX : 0;
     if (st->w) {
         QSignalBlocker b(st->w);
         bool was = st->sizing;
@@ -4968,7 +5024,7 @@ static void load_form(vbobj o)
     st->active_child = nullptr;
     if (!st->mdichild) {
         Qt::WindowFlags fl = Qt::Window;
-        switch (st->bstyle) {
+        switch (eff_bstyle(st)) {
         case 0: fl |= Qt::FramelessWindowHint; break;
         case 3: fl = Qt::Dialog | Qt::WindowTitleHint | Qt::WindowCloseButtonHint; break;
         case 4: case 5: fl = Qt::Tool | Qt::WindowTitleHint | Qt::WindowCloseButtonHint; break;
@@ -4982,13 +5038,14 @@ static void load_form(vbobj o)
         /* the ? of the title bar: WhatsThisHelp and WhatsThisButton, a fixed dialog or a window without
          * Minimize and Maximize (VB6); where the window manager draws it */
         if (st->whatsthis && st->whatsthisbtn && st->controlbox &&
-            (st->bstyle == 3 || ((st->bstyle == 1 || st->bstyle == 2) && !st->minbtn && !st->maxbtn)))
+            (eff_bstyle(st) == 3 || ((eff_bstyle(st) == 1 || eff_bstyle(st) == 2) && !st->minbtn && !st->maxbtn)))
             fl |= Qt::WindowContextHelpButtonHint;
 #ifdef _WIN32
         /* Fixed Single, Fixed Dialog, Fixed ToolWindow: the thin frame of Windows without WS_THICKFRAME, as VB6's (3 px
            on Windows 7; with the sizable frame of 8 px the client area was 5 px off Left / Top, and the user could
            resize it) */
-        if (st->bstyle == 1 || st->bstyle == 3 || st->bstyle == 4) fl |= Qt::MSWindowsFixedSizeDialogHint;
+        int eb = eff_bstyle(st);
+        if (eb == 1 || eb == 3 || eb == 4) fl |= Qt::MSWindowsFixedSizeDialogHint;
 #endif
         fw->setWindowFlags(fl);
     }
@@ -5054,6 +5111,7 @@ static void load_form(vbobj o)
     };
     build_ctls(st);
     build_menus(st);
+    if (st->menubar && !st->mdi && !st->mdichild) st->menubar->setVisible(menu_shown(st));   /* no visible top menu: no bar */
     if (st->mdichild && st->menubar) {          /* shown in the MDIForm while the child is active */
         st->w->layout()->setMenuBar(nullptr);
         st->menubar->hide();
@@ -5619,6 +5677,7 @@ extern "C" vbvar vbf_form_member(vbobj o, const char *name, vb_i32 kind, vb_i32 
     vbvar val = set && argc ? argv[argc - 1] : vb_v_empty();
     *found = 1;
     FormState *st = fstate(o);
+    if (uctl_init_depth && st->def && st->def->mdi == 2) uctl_init_touched = true;   /* (uctl_make) */
     if (st->def && st->def->mdi == 2) {         /* UserControl.Extender, .Ambient ... */
         vbvar r = uctl_self_member(o, n, set, val, argc, argv, found);
         if (*found || vb_errpend) return r;
@@ -5656,7 +5715,7 @@ extern "C" vbvar vbf_form_member(vbobj o, const char *name, vb_i32 kind, vb_i32 
         if (!set) {                             /* before it is shown, Height has no menu bar yet (VB6: 2565, then
                                                  * 2865 at the Resize of Show, t21 geo in Windows 7) */
             double v = wd ? st->winw : st->winh;
-            if (!wd && !st->shown_once && st->menubar && !st->mdichild && st->bstyle != 0) v -= MENU_PX * TPP;
+            if (!wd && !st->shown_once && menu_shown(st) && !st->mdichild && eff_bstyle(st) != 0) v -= MENU_PX * TPP;
             return vb_v_f((float)v);
         }
         double v = vb_v2d(val);
@@ -6247,7 +6306,7 @@ static vb_i64 u_GetWindowRect(vb_i32 argc, vb_dllarg *a)
         FormState *st = fstate(fw->form);
         QPoint tl = client_of(w)->mapToGlobal(QPoint(0, 0));
         Frame f = frame_of(st);
-        int mb = st->menubar ? 20 : 0;
+        int mb = menu_shown(st) ? 20 : 0;
         r[0] = tl.x() - f.l; r[1] = tl.y() - (f.t - mb) - mb;
         r[2] = r[0] + (int)((st->clientw + frame_w(st)) / TPP); r[3] = r[1] + (int)((st->clienth + frame_h(st)) / TPP);
         return 1;

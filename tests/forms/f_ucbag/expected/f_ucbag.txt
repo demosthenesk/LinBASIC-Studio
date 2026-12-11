@@ -1,0 +1,5 @@
+Bag4 color=1000 text=x big=1,5
+Bag3 color=1000 text=r big=1,5
+Bag2 color=5 text=x big=4,5
+Bag1 color=1000 text=r big=1,5
+form load 1000 5 1000 1000

@@ -20,7 +20,16 @@
 > visible form modally or another form modelessly gives VB6's errors 400 and 401. A form's window is where
 > `Left`, `Top` and `Move` put it, as in VB6 (on Windows it was 8 px right and 30 px lower), the fixed BorderStyles
 > have the thin frame of Windows and cannot be resized, and `Left` / `Top` follow a window moved by the user or by
-> `MoveWindow`.
+> `MoveWindow`. A form with menus and `BorderStyle` 0 gets the frame and title bar of a Fixed Single one, as in VB6;
+> when no menu of its top is visible there is no menu bar, and a top menu shown or hidden keeps `Height` and changes
+> `ScaleHeight`. A disabled ListBox shows its items in gray. A .frm with an empty line after `VERSION 5.00` opens (it
+> was read as code), and the Existing tab of New Project shows the .vbp / .vbg / .mak files of any folder.
+> The user controls of a project get their properties as VB6's Make and Run give them: what the control's
+> `WriteProperties` writes, not the .frm as it is (a value equal to `WriteProperty`'s default is not written, and the
+> program's `ReadProperty` gives its own default); the compiler asks the project's program for them and keeps the
+> answers (`LBVC_MAKE_BAGS=0` leaves it out). A user control's first `Resize` comes after `ReadProperties`, or before
+> it when its `Initialize` used the UserControl, as in VB6. A program that uses only a global object of a type
+> library (RC6's `Cairo`) gets `lbcomhost.exe` next to it on Linux.
 > **1.6.0** opens the files of Jet's **installable ISAMs**: text files, dBASE and FoxPro tables, Excel workbooks
 > and Paradox tables are read and written as Jet does it, through DAO, ADO, linked tables and Jet SQL, and in the
 > Visual Data Manager (see [Text, dBASE, FoxPro, Excel and Paradox files](#text-dbase-foxpro-excel-and-paradox-files)).

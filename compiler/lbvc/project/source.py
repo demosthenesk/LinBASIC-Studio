@@ -327,6 +327,17 @@ def _parse_prop(line, lineno):
     return Property(key.strip(), parse_value(raw_value), raw_value, comment, raw=line)
 
 
+def _past_blank(lines, i, n, heads=("Begin", "Object", "Attribute ")):
+    """the index of the next line of the header past blank lines (VB6 reads a .frm with an empty line after
+    VERSION, as axisdj's FixtureList.frm has it); i itself when what follows the blanks is code"""
+    j = i
+    while j < n and not lines[j].strip():
+        j += 1
+    if j > i and j < n and (lines[j].lstrip().startswith(heads) or lines[j].strip().upper() == "BEGIN"):
+        return j
+    return i
+
+
 def parse_source(text, path=None, kind=None, crlf=True, encoding=DEFAULT_ENCODING):
     sf = SourceFile(path, kind)
     sf.crlf, sf.encoding = crlf, encoding
@@ -342,6 +353,7 @@ def parse_source(text, path=None, kind=None, crlf=True, encoding=DEFAULT_ENCODIN
         i += 1
         if "CLASS" in sf.version.upper():
             sf.kind = sf.kind or "Class"
+        i = _past_blank(lines, i, n)
 
     # .cls property block
     if i < n and lines[i].strip().upper() == "BEGIN":
@@ -355,10 +367,12 @@ def parse_source(text, path=None, kind=None, crlf=True, encoding=DEFAULT_ENCODIN
             raise VB6FormatError("BEGIN without END", i)
         sf.class_raw = (begin, lines[i])
         i += 1
+        i = _past_blank(lines, i, n)
 
     while i < n and lines[i].lstrip().startswith("Object"):
         sf.objects.append(lines[i])
         i += 1
+        i = _past_blank(lines, i, n)
 
     # designer tree
     if i < n and lines[i].lstrip().startswith("Begin "):
@@ -417,6 +431,7 @@ def parse_source(text, path=None, kind=None, crlf=True, encoding=DEFAULT_ENCODIN
                               "PropertyPage": "PropertyPage"}.get(sf.root.type_name, "Form")
 
     # header attributes
+    i = _past_blank(lines, i, n, ("Attribute ",))
     while i < n and lines[i].startswith("Attribute "):
         name, _, val = lines[i][10:].partition("=")
         sf.attributes.append((name.strip(), val.strip(), lines[i]))

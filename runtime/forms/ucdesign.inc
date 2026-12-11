@@ -91,9 +91,13 @@ static void ucd_saved(void *ctx, const char *name, vbvar v)
     (void)ctx;
     vb_i32 m = vb_mark();
     if (v.vt == VT_BSTR) {
-        QString s = qs(v.u.s).replace('\t', ' ').replace('\r', ' ').replace('\n', ' ');
-        printf("saved\t%s\ts%s\n", name, s.toUtf8().constData());
-    } else if (v.vt == VT_BOOL) printf("saved\t%s\tn%d\n", name, v.u.i ? -1 : 0);
+        QString s = qs(v.u.s);
+        if (s.contains('\t') || s.contains('\r') || s.contains('\n'))
+            printf("saved\t%s\to\n", name);    /* (lines of its own: the .frm keeps it, in its .frx) */
+        else printf("saved\t%s\ts%s\n", name, s.toUtf8().constData());
+    } else if (v.vt == VT_DISPATCH || (v.vt & VT_ARRAY))
+        printf("saved\t%s\to\n", name);        /* a Font, a Picture, bytes: written - as the .frm has it */
+    else if (v.vt == VT_BOOL) printf("saved\t%s\tn%d\n", name, v.u.i ? -1 : 0);
     else if (v.vt != VT_DISPATCH && v.vt != VT_EMPTY && v.vt != VT_NULL && !(v.vt & VT_ARRAY)) {
         double x = vb_v2d(v);
         if (x == (double)(long long)x) printf("saved\t%s\tn%lld\n", name, (long long)x);
@@ -123,8 +127,98 @@ static void ucd_blob(void *ctx, const char *name, const QByteArray &blob)
     }
 }
 
+/* LBVC_UC_MAKE=<request>: VB6's Make and Run keep the properties of each user control of the project on a form as
+ * the control's WriteProperties writes them, not as the .frm has them (oracle VB-TESTS/AXIS-TB2: axisdj's vbButton
+ * reads ThemeColor with the default 1000 and writes it with the default 4210752; its 4210752 of the .frm is not
+ * written, and VB6's program reads 1000). The compiler (makebags.py) asks the program for them: for each control of
+ * the request (blocks apart by a line "next"), Initialize, ReadProperties of the .frm's properties with
+ * Ambient.UserMode False, Resize, WriteProperties, Terminate - no window shown, no Paint.
+ * The answer: "begin <n>", "saved <name> <typed value>" ... ("o": written, an object or bytes: the .frm's stands),
+ * then "ok" or "error <number> <description>" for each block; the program ends. */
+struct UcMakeBlock {
+    std::string cls, name;
+    double x = 0, y = 0, w = 2400, h = 1200;
+    std::vector<std::string> kv;
+    std::vector<const char *> props;
+};
+static void ucd_make(const char *req)
+{
+    QFile f(QString::fromUtf8(req));
+    if (!f.open(QIODevice::ReadOnly)) { printf("error\t53\tFile not found\n"); fflush(stdout); std::_Exit(3); }
+    static std::vector<UcMakeBlock> blocks(1);
+    for (const QByteArray &raw : f.readAll().split('\n')) {
+        QList<QByteArray> p = raw.split('\t');
+        for (QByteArray &x : p) x = x.trimmed();
+        if (p.isEmpty()) continue;
+        const QByteArray &k = p[0];
+        if (k == "next") { blocks.emplace_back(); continue; }
+        if (p.size() < 2) continue;
+        UcMakeBlock &b = blocks.back();
+        if (k == "class") b.cls = p[1].toStdString();
+        else if (k == "name") b.name = p[1].toStdString();
+        else if (k == "size" && p.size() > 2) { b.w = p[1].toDouble(); b.h = p[2].toDouble(); }
+        else if (k == "pos" && p.size() > 2) { b.x = p[1].toDouble(); b.y = p[2].toDouble(); }
+        else if (k == "prop" && p.size() > 2) {
+            QByteArray v = raw.mid(raw.indexOf('\t', raw.indexOf('\t') + 1) + 1);   /* (its own spaces kept) */
+            while (v.endsWith('\r')) v.chop(1);
+            b.kv.push_back(p[1].toStdString());
+            b.kv.push_back(v.toStdString());
+        }
+    }
+    ensure_app();
+    for (size_t i = 0; i < blocks.size(); i++) {
+        UcMakeBlock &b = blocks[i];
+        if (b.cls.empty()) continue;
+        for (const std::string &s : b.kv) b.props.push_back(s.c_str());
+        b.props.push_back(nullptr);
+        printf("begin\t%d\n", (int)i);
+        fflush(stdout);
+        const vb_class *cls = uctl_class(b.cls.c_str());
+        if (!cls) { printf("error\t429\tno user control %s\n", b.cls.c_str()); fflush(stdout); continue; }
+        UcDesign *d = new UcDesign;             /* (its site: the control may keep its Extender) */
+        d->name = b.name; d->x = b.x; d->y = b.y; d->w = b.w; d->h = b.h;
+        vb_i32 m = vb_mark();
+        vbobj uc = vb_onew(cls);                /* UserControl_Initialize */
+        if (uc && !vb_errpend) {
+            vb_oaddref(uc);
+            d->uc = uc = vb_oid(uc);
+            vbf_ocx_attach(uc, d, &UCD_CB);
+            FormState *st = fstate(uc);
+            st->clientw = d->w; st->clienth = d->h;
+            st->ocx_sized = true;
+            PropBag *pb = new PropBag;
+            pb->props = b.props.data();
+            ocx_load(uc, pb, nullptr, nullptr); /* ReadProperties (Ambient.UserMode False) */
+            st->ocx_sized = false;
+            if (!vb_errpend) ocx_size_px(uc, (int)std::lround(st->clientw / TPP), (int)std::lround(st->clienth / TPP), true);
+            if (!vb_errpend) { ocx_blob_writer = ucd_blob; vbf_ocx_save(uc, ucd_saved, nullptr); }   /* WriteProperties */
+        } else uc = nullptr;
+        if (vb_errpend) {
+            vb_err_take(0);
+            vb_i32 m2 = vb_mark();
+            QString t = QString::fromUtf8(vb_stoutf8(vb_err_description())).replace('\t', ' ').replace('\n', ' ');
+            printf("error\t%d\t%s\n", (int)vb_err_number(), t.toUtf8().constData());
+            vb_release(m2);
+            vb_err_clear_pending();
+        } else printf("ok\n");
+        fflush(stdout);
+        if (uc) {                               /* the designer lets it go: Terminate */
+            vbf_ocx_detach(uc);
+            if (d->ext) { d->ext->ext = nullptr; vb_orelease(d->ext); d->ext = nullptr; }
+            d->uc = nullptr;
+            vb_orelease(uc);
+        }
+        vb_err_clear_pending();
+        vb_release(m);
+    }
+    fflush(stdout);
+    fflush(stderr);
+    vb_end();
+}
+
 extern "C" void vbf_uc_design(void)
 {
+    if (const char *mk = getenv("LBVC_UC_MAKE")) if (*mk) ucd_make(mk);
     const char *req = getenv("LBVC_UC_DESIGN");
     if (!req || !*req) return;
     QFile f(QString::fromUtf8(req));

@@ -1,0 +1,19 @@
+  Amb initialize
+  Amb readproperties begin
+  Amb ambient True
+  Amb readproperties end 4
+  Amb resize 100x40 v=4
+  EarlyH initialize
+  EarlyH resize 100x40 v=0
+  EarlyH readproperties begin
+  EarlyH readproperties end 3
+  Early initialize
+  Early resize 100x40 v=0
+  Early readproperties begin
+  Early readproperties end 2
+  Plain initialize
+  Plain readproperties begin
+  Plain readproperties end 5
+  Plain resize 100x40 v=5
+form load
+form activate

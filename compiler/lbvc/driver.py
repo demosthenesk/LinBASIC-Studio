@@ -113,9 +113,15 @@ def header_lines(path, encoding):
     """number of lines before the code: VERSION, BEGIN ... END block, Attribute lines"""
     with open(path, 'rb') as f:
         lines = f.read().decode(encoding, 'replace').splitlines()
-    n, depth = 0, 0
+    n, depth, blank = 0, 0, 0
     for ln in lines:
         u = ln.strip().upper()
+        if not u and not depth and n:           # an empty line inside the header (after VERSION ...): the header
+            blank += 1                          # goes on only if a header line follows
+            continue
+        if blank and not (u.startswith('BEGIN') or u.startswith('OBJECT') or u.startswith('ATTRIBUTE ')):
+            break
+        n, blank = n + blank, 0
         if depth or u.startswith('VERSION ') or u.startswith('BEGIN') or u.startswith('OBJECT ='):
             if u.startswith('BEGIN') or u.startswith('BEGINPROPERTY'):
                 depth += 1
@@ -651,6 +657,11 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
                         c.cls = f"{ci.name}.{u.name}"
                         break
     ptype_of = ptype if len(inputs) == 1 and inputs[0].lower().endswith('.vbp') else 'exe'
+    # the properties of the user controls on its forms as VB6's Make / Run gives them: what their WriteProperties
+    # writes (makebags.py, oracle VB-TESTS/AXIS-TB2)
+    if len(inputs) == 1 and inputs[0].lower().endswith('.vbp') and not component and not as_component:
+        from .makebags import make_bags
+        make_bags(inputs[0], modules, name, comps, encoding, missing.append)
     com_server = bool(com_syskind and component and not as_component and ptype_of in ('oledll', 'oleexe', 'control'))
     # the hooks of the debugger: a program, or a COM server of Windows made for a run of the IDE (F5 of an ActiveX
     # DLL / Control: its code breaks in the IDE while another program calls it; comserver.c finds the IDE by the

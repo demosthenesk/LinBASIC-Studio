@@ -4648,6 +4648,8 @@ class ProcGen:
         from .symbols import ext_appobject
         doc, co = ext_appobject(name, proj)          # TypeLibInfoFromFile of TLBINF32 (wqweto's UMMM, VbCodeLines)
         if doc is not None:
+            # an object of COM (RC6's Cairo, axisdj's testButton): on Linux lbcomhost.exe goes next to the program
+            self.c.uses_com = True
             return E(f'vb_appobject("{c_utf8(doc["library"] + "." + co["name"])}")', 'Object')
         return None
 

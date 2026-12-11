@@ -70,6 +70,7 @@ def _env():
     from PyQt6.QtCore import QProcessEnvironment
     env = QProcessEnvironment.systemEnvironment()
     env.insert("LBVC_RUNTIME", paths.RUNTIME)
+    env.insert("LBVC_MAKE_BAGS", "0")           # (the designer's program: the .frm's properties, it asks them itself)
     return paths.temp_env(env)                  # (the temporary folder of the IDE)
 
 

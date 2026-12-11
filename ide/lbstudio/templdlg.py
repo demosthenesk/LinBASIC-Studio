@@ -38,7 +38,7 @@ KINDS = {
 WIZARDS = {"appwizard6.wizard": "application_wizard", "wizman6.connect": "wizard_manager",
            "dataformwizard6.wizard": "data_form_wizard", "classbuilder6.wizard": "class_builder",
            "controlwiz6.wizard": "activex_wizard", "propertypagewizard6.wizard": "property_page_wizard"}
-PROJECT_FILTER = "Project Files (*.vbp;*.mak;*.vbg)"
+PROJECT_FILTER = "Project Files (*.vbp *.mak *.vbg)"     # (Qt: patterns apart by spaces; ";" made one pattern)
 
 
 def template_root(main):
@@ -182,8 +182,27 @@ class _NewList(QListWidget):
         return it.data(Qt.ItemDataRole.UserRole) if it is not None else None
 
 
+def _any_case(filt):
+    """"Project Files (*.vbp *.mak)" -> its patterns in the cases Windows names have (*.vbp *.VBP *.Vbp), as the
+    Open Project of the main window: Linux tells them apart"""
+    import re
+    m = re.match(r"^(.*?)\((.*)\)\s*$", filt)
+    if not m:
+        return filt
+    pats = []
+    for p in re.split(r"[\s;]+", m.group(2).strip()):
+        if not p:
+            continue
+        head, dot, ext = p.rpartition(".")
+        for v in ((p,) if not dot or "*" in ext or "?" in ext else
+                  (f"{head}.{ext.lower()}", f"{head}.{ext.upper()}", f"{head}.{ext[:1].upper()}{ext[1:].lower()}")):
+            if v not in pats:
+                pats.append(v)
+    return f"{m.group(1).rstrip()} ({' '.join(pats)})"
+
+
 def _files(parent, start_dir, filt):
-    files = QFileDialog(parent, "Existing", start_dir, filt + ";;All Files (*)")
+    files = QFileDialog(parent, "Existing", start_dir, _any_case(filt) + ";;All Files (*)")
     files.setOption(QFileDialog.Option.DontUseNativeDialog, True)
     files.setWindowFlags(Qt.WindowType.Widget)
     files.setFileMode(QFileDialog.FileMode.ExistingFile)
