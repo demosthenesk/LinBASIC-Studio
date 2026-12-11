@@ -3455,6 +3455,63 @@ class ProcGen:
     def err(self, msg, node=None):
         raise VBError(msg, getattr(node, 'line', 0) or self.node.line, 1, self.ast.file)
 
+    def tramp_prologue(self, prologue):
+        """an empty procedure of a module whose first parameter is ByVal Pfn As Long, which the program may patch at
+        its AddressOf into a trampoline that calls Pfn with the other arguments (wqweto's mdTlsThunks pvPatchTrampoline:
+        "pop eax; pop ecx; push eax; jmp ecx"): once patched, a call of it calls what Pfn stands for (runtime
+        vb_tramp_call: the thunk of mdTlsThunks, Phase 37)"""
+        s = self.sym
+        ps = s.params
+        if self.cls or getattr(s, 'dll', False) or self.node.body or not ps or len(ps) > 12:
+            return
+        if not (ps[0].byval and ps[0].t == 'Long' and not ps[0].array):
+            return
+        if s.rt not in (None, 'Long'):
+            return
+        vals, kinds = [], ''
+        for p in ps[1:]:
+            pc = 'a_' + cident(p.name)
+            if p.array or p.t not in ('Long', 'Integer', 'Byte'):
+                return
+            if p.byval:
+                vals.append(f"(vb_i64){pc}"); kinds += 'v'
+            else:
+                vals.append(f"(vb_i64)(__INTPTR_TYPE__){pc}"); kinds += 'p'
+        import types
+        self.x_addressof(types.SimpleNamespace(mod=None, name=s.name, line=self.node.line))
+        th = 'AO_' + s.cname
+        if th not in self.c.addressof:
+            return
+        arr = ', '.join(vals) if vals else '0'
+        ret = 'vb_ret = (vb_i32)' if s.rt == 'Long' else '(void)'
+        prologue.append(f"if (vb_ao_ntramp && vb_ao_tramped({th}) == 1) {{ vb_i64 vb_ta[] = {{ {arr} }}; "
+                        f"{ret}vb_tramp_call(a_{cident(ps[0].name)}, {len(vals)}, vb_ta, \"{kinds}\"); goto vb_exit; }}")
+
+    def method_tramp_prologue(self, prologue):
+        """a procedure of a module whose first parameter is ByVal an object and the others Variants, which the
+        program may patch at its AddressOf into a trampoline to a method of the object's vtable (wqweto's
+        pvPatchMethodTrampoline: pvCallCollectionItem / pvCallCollectionRemove of mdTlsThunks): once patched, a call
+        of it is that method, with its HRESULT (runtime vb_tramp_method, Phase 37)"""
+        s = self.sym
+        ps = s.params
+        if self.cls or getattr(s, 'dll', False) or not ps or len(ps) > 5 or s.rt != 'Long':
+            return
+        if not (ps[0].byval and not ps[0].array and is_obj(ps[0].t)):
+            return
+        if any(p.array or p.t != 'Variant' for p in ps[1:]):
+            return
+        if not any(st.kind != 'label' for st in self.node.body or []):
+            return
+        vals = [f"&a_{cident(p.name)}" if p.byval else f"a_{cident(p.name)}" for p in ps[1:]]
+        import types
+        self.x_addressof(types.SimpleNamespace(mod=None, name=s.name, line=self.node.line))
+        th = 'AO_' + s.cname
+        if th not in self.c.addressof:
+            return
+        arr = ', '.join(vals) if vals else '0'
+        prologue.append(f"if (vb_ao_ntramp && vb_ao_tramped({th}) == 2) {{ vbvar *vb_tv[] = {{ {arr} }}; "
+                        f"vb_ret = vb_tramp_method({th}, a_{cident(ps[0].name)}, {len(vals)}, vb_tv); goto vb_exit; }}")
+
     # the code VB6 makes (Compile tab): native code and its advanced optimizations (P-code has none)
     @property
     def native(self):
@@ -3491,8 +3548,25 @@ class ProcGen:
         s = self.sym
         cparams = ['vbobj vb_self'] if self.cls else []
         prologue = self.prologue
+        # ByVal Long parameters only: VB6 has them one after the other on the stack, and a program may copy them as one
+        # block from the first (wqweto's pvAppendBuffer: CopyMemory m_baBuffer(i), a01, 4 * 32 - the thunks of
+        # mdTlsThunks, Phase 37): here too, in an array the parameters are copied to at the start
+        stackimg = len(s.params) >= 2 and all(p.byval and not p.array and p.t == 'Long' for p in s.params)
+        if stackimg:
+            self.decls.append(f"vb_i32 vb_pa[{len(s.params)}];")
+            for i, p in enumerate(s.params):
+                prologue.append(f"vb_pa[{i}] = a_{cident(p.name)};")
         for p in s.params:
             pc = 'a_' + cident(p.name)
+            if stackimg:
+                cparams.append(f"vb_i32 {pc}")
+                self.locals[p.name.lower()] = Sym('var', p.name, t=p.t, cname=f"vb_pa[{s.params.index(p)}]",
+                                                  array=False, byref=False, storage='param')
+                self.locals[p.name.lower()].ismissing_ok = False
+                self.locals[p.name.lower()].ext = getattr(p, 'ext', None)
+                self.locals[p.name.lower()].com_t = getattr(p, 'com_t', None)
+                self.locals[p.name.lower()].std_t = getattr(p, 'std_t', None)
+                continue
             if p.array:
                 cparams.append(f"vbarr *{pc}")
                 self.locals[p.name.lower()] = Sym('var', p.name, t=p.t, cname=pc, array=True, ndims=None,
@@ -3520,6 +3594,8 @@ class ProcGen:
         prologue.append("{ char vb_sc; if ((char *)&vb_sc < vb_stack_lim) { vb_raise(28); goto vb_exit; } }")
         if self.cls:
             prologue.append("if (!vb_self) { vb_raise(91); goto vb_exit; }")
+        self.tramp_prologue(prologue)
+        self.method_tramp_prologue(prologue)
         rt = s.rt
         if self.cls and s.pkind == 'function' and getattr(s, 'public', False) and not getattr(s, 'friend', False) and \
                 rt in ('Long', 'Integer', 'Byte', 'Boolean') and not getattr(s, 'dll', False):
@@ -6239,6 +6315,17 @@ class ProcGen:
                 t = self.tmp('Variant')
                 self.pre.append(f"vb_vset(&{t}, {self.conv(x, 'Variant', a)});")
                 post.append(f"if (!vb_errpend) vb_v2arr({t}, {x.ptr}, {vt_of(x.t[2:])});")
+                self.free_after(t, 'Variant', post)
+                cargs.append(f"&{t}")
+                continue
+            if is_arr(x.t) and p.t == 'Variant' and x.arr and a.kind not in ('paren', 'pre'):
+                # an array variable to a ByRef Variant (VT_BYREF | VT_ARRAY in VB6): the array the procedure leaves in
+                # the Variant comes back into the variable (wqweto's SearchCollection(c, 1, RetVal:=baKey) - Phase 37)
+                vt = vt_of(x.t[2:])
+                t = self.tmp('Variant')
+                self.pre.append(f"vb_vset(&{t}, {self.conv(x, 'Variant', a)});")
+                post.append(f"if (!vb_errpend && ({t}.vt & VT_ARRAY) && ({t}.vt & 0xFFF) == {vt}) "
+                            f"vb_v2arr({t}, {x.arr}, {vt});")
                 self.free_after(t, 'Variant', post)
                 cargs.append(f"&{t}")
                 continue

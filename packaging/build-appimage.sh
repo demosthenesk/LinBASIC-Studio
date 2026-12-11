@@ -211,6 +211,18 @@ unset LD_LIBRARY_PATH
     echo "$f  ${pkg:-?}  (/usr/share/doc/${pkg:-?}/copyright)"
   done ) > "$APPDIR/usr/lib/LIBRARIES.txt"
 
+# OpenSSL 3 (Apache-2.0): the cryptography of Windows of the programs run from the IDE (CryptoAPI, crypt32, bcrypt,
+# ncrypt, SChannel - Phase 37), and of the packages of programs (lbvc --package takes it from here): libcrypto,
+# libssl and the legacy provider (MD4, RC2, RC4, DES of CryptoAPI); the runtime looks in $APPDIR/usr/lib first
+for d in /usr/lib/x86_64-linux-gnu /lib/x86_64-linux-gnu; do
+  if [ -e "$d/libcrypto.so.3" ]; then
+    cp -L "$d/libcrypto.so.3" "$d/libssl.so.3" "$APPDIR/usr/lib/"
+    if [ -e "$d/ossl-modules/legacy.so" ]; then mkdir -p "$APPDIR/usr/lib/ossl-modules" && cp -L "$d/ossl-modules/legacy.so" "$APPDIR/usr/lib/ossl-modules/"; fi
+    echo "   + OpenSSL 3 (libcrypto, libssl, ossl-modules/legacy.so)"
+    break
+  fi
+done
+
 # --------------------------------------------------------- pre-compile .pyc
 "$APPDIR/usr/bin/python3.12" -I -m compileall -q -j0 "$APPDIR/usr/lib/python3.12" "$SHARE/ide" "$SHARE/compiler" \
     "$LIBDIR/pefile.py" >/dev/null || true

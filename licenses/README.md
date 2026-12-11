@@ -36,6 +36,7 @@ the registry of Windows or of Wine, `atl.dll`, `ole32.dll`, `oleaut32.dll` of th
 | appimagetool and the type2 runtime of the AppImage project (the AppImages of your programs) | `usr/share/linbasic-studio/runtime/appimage` | MIT (the runtime contains libfuse, LGPL-2.1, squashfuse, BSD-2-Clause, and zstd, BSD) | `runtime/appimage/*.LICENSE`, `LGPL-2.1.txt` |
 | Qt WebEngine (The Qt Company), from the PyQt6-WebEngine-Qt6 wheel: the WebBrowser of the programs run from the IDE | `.../PyQt6/Qt6/lib/libQt6WebEngine*`, `libexec`, `resources`, `translations/qtwebengine_locales` | LGPL-3.0 | `LGPL-3.0.txt`, `QtWebEngine-of-PyQt6-LICENSE.txt` |
 | Chromium, inside Qt WebEngine | same | BSD-3-Clause, with the licenses of its parts | `Chromium-BSD-3-Clause.txt` |
+| OpenSSL 3 (The OpenSSL Project): the cryptography of Windows of the programs (CryptoAPI, crypt32, bcrypt, ncrypt, SChannel) | `usr/lib/libcrypto.so.3`, `libssl.so.3`, `ossl-modules/legacy.so` | Apache-2.0 | `OpenSSL-Apache-2.0.txt` |
 | System libraries of Ubuntu 24.04 that Python and Qt need | `usr/lib` | the licenses of their Ubuntu packages, listed in `usr/lib/LIBRARIES.txt` | — |
 
 ## Windows packages (win32, win64)
@@ -78,6 +79,9 @@ terms of your choice, open or closed source; only a changed runtime must be give
   libraries MIT/X11, double-conversion and pcre2 BSD, md4c MIT, libb2 CC0); an AppImage also the
   runtime of the AppImage project (MIT, with libfuse LGPL-2.1). `lbvc --package` puts the licenses into
   the package (`licenses/`, `licenses/LICENSES.txt`);
+* the cryptography of Windows on Linux (CryptoAPI of advapi32, crypt32, bcrypt, ncrypt, SChannel of secur32,
+  libsodium's functions): OpenSSL 3 (Apache-2.0, `OpenSSL-Apache-2.0.txt`), loaded as shared libraries; the
+  package for Linux carries `lib/libcrypto.so.3`, `lib/libssl.so.3`, `lib/ossl-modules/legacy.so`;
 * the WebBrowser on Linux (`libvbweb.so`, LinBASIC Studio's own, runtime): Qt WebEngine (LGPL-3.0), which is
   Chromium (BSD-3-Clause and the licenses of its parts, `Chromium-BSD-3-Clause.txt`), and in a package the
   libraries of Chromium a Linux may not have: NSS and NSPR (MPL-2.0, source https://hg.mozilla.org/projects/nss),

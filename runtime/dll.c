@@ -944,9 +944,82 @@ static int obj_copy(args *x, int di, int si)
     else { void *p = a_ptr(x, di, 4); if (p) memcpy(p, &v, 4); }
     return 1;
 }
+/* the SAFEARRAY pointer of an array variable, read and written with CopyMemory at its VarPtrArray / ArrPtr (wqweto's
+ * pvArraySwap: the arrays of two variables swapped by their pointers - mdTlsThunks, Phase 37). Reading gives a number
+ * that stands for the array as it is then (a copy of its descriptor, and a SAFEARRAY of VB6's layout at that number);
+ * writing such a number makes the variable that array; writing 0 makes it empty, without freeing its memory when
+ * another variable has that memory now (the last step of a swap with an empty array) */
+typedef struct { vbarr a; unsigned char *blk; vb_i32 num; } amove;
+static amove amv[64];
+static int ramv;
+static struct { char *data; const vbarr *owner; } amown[64];
+static int ramown;
+static amap *kind3_at(args *x, int i)
+{
+    if (i >= x->n || x->a[i].kind != VBD_INT || !x->a[i].i) return 0;
+    vb_i64 at = x->a[i].i;
+    if (sizeof(void *) == 4) { int j = map_hget((void *)(uintptr_t)at, 3); return j >= 0 ? &maps[j] : 0; }
+    amap *m = map_find(at, 4);
+    return m && m->kind == 3 && m->fake == at ? m : 0;
+}
+static vb_i32 amove_num(const vbarr *a)
+{
+    amove *e = &amv[ramv++ % 64];
+    if (!e->blk && !(e->blk = (unsigned char *)calloc(1, 16 + 8 * 8))) return 0;
+    e->a = *a;
+    unsigned char *b = e->blk;
+    memset(b, 0, 16 + 8 * 8);
+    vb_i16 nd = (vb_i16)(a->nd > 8 ? 8 : a->nd);
+    vb_i32 esz = a->esz, pv = a->data && a->n > 0 ? map_addr(a->data, a->n * a->esz) : 0;
+    memcpy(b, &nd, 2); memcpy(b + 4, &esz, 4); memcpy(b + 12, &pv, 4);
+    for (int i = 0; i < nd; i++) {
+        vb_i32 cnt = a->ub[i] - a->lb[i] + 1, lo = a->lb[i];
+        memcpy(b + 16 + 8 * (nd - 1 - i), &cnt, 4); memcpy(b + 20 + 8 * (nd - 1 - i), &lo, 4);
+    }
+    return e->num = map_addr(b, 16 + 8 * 8);
+}
+static amove *amove_find(vb_i32 v)
+{
+    if (!v) return 0;
+    for (int k = 0; k < 64; k++) if (amv[k].blk && amv[k].num == v) return &amv[k];
+    return 0;
+}
+static int arr_move(args *x, int di, int si, vb_i32 n)
+{
+    if (n != 4) return 0;
+    amap *sm = kind3_at(x, si), *dm = kind3_at(x, di);
+    if (!sm && !dm) return 0;
+    vb_i32 v = 0;
+    if (sm) { const vbarr *a = (const vbarr *)sm->real; if (a->nd > 0) v = amove_num(a); }
+    else { void *s = a_ptr(x, si, 4); if (s) memcpy(&v, s, 4); }
+    if (!dm) { void *d = a_ptr(x, di, 4); if (d) memcpy(d, &v, 4); return 1; }
+    vbarr *b = (vbarr *)dm->real;
+    amove *e = amove_find(v);
+    if (e) {
+        *b = e->a;
+        if (b->data) { amown[ramown % 64].data = b->data; amown[ramown % 64].owner = b; ramown++; }
+        return 1;
+    }
+    if (!v && b->data) {
+        /* another variable has its memory now, or a number read from this array stands for it (the first step of a
+           swap with an empty array: lTemp = its pointer, then the empty one's 0 written here) - not freed */
+        int keep = 0;
+        for (int k = 0; k < 64 && !keep; k++) if (amown[k].data == b->data && amown[k].owner != b) keep = 1;
+        for (int k = 0; k < 64 && !keep; k++) if (amv[k].blk && amv[k].a.data == b->data) keep = 1;
+        if (keep) {
+            vb_i32 kind = b->kind, esz = b->esz; const vb_udt *u = b->udt;
+            memset(b, 0, sizeof *b);
+            b->kind = kind; b->esz = esz; b->udt = u;
+            return 1;
+        }
+    }
+    if (sm) { arr_from_sa(b, v); return 1; }
+    return 0;                                   /* (arr_overlay) */
+}
 static int bstr_copy(args *x, int di, int si, vb_i32 n)   /* 1: done */
 {
     if (n != 4) return 0;
+    if (arr_move(x, di, si, n)) return 1;
     if (arr_overlay(x, di, si, n)) return 1;
     if (obj_copy(x, di, si)) return 1;
     vbs *ds = str_slot(x, di), *ss = str_slot(x, si);
@@ -1015,6 +1088,19 @@ static vb_i64 k_RtlMoveMemory(args *x)
 {
     vb_i32 n = (vb_i32)a_int(x, 2);
     if (n <= 0) return 0;
+    if (x->a[0].kind == VBD_INT && n == 8 && vb_ao_is_number(x->a[0].i)) {   /* a trampoline at an AddressOf (Phase 37) */
+        static const unsigned char tr[5] = { 0x58, 0x59, 0x50, 0xFF, 0xE1 };
+        const unsigned char *src = (const unsigned char *)a_ptr(x, 1, 8);
+        static const unsigned char mt[8] = { 0x8B, 0x44, 0x24, 0x04, 0x8B, 0x00, 0xFF, 0xA0 };
+        if (src && !memcmp(src, tr, 5)) vb_ao_tramp_set((vb_i32)x->a[0].i);
+        else if (src && !memcmp(src, mt, 8)) vb_ao_tramp_mode((vb_i32)x->a[0].i, 2, -1);
+        return 0;
+    }
+    if (x->a[0].kind == VBD_INT && n == 4 && vb_ao_is_number(x->a[0].i - 8)) {   /* ... the index of its method */
+        const vb_i32 *src = (const vb_i32 *)a_ptr(x, 1, 4);
+        if (src) vb_ao_tramp_mode((vb_i32)(x->a[0].i - 8), 0, *src / 4);
+        return 0;
+    }
     if (var_word(x, 0, 1, n)) return 0;
     if (bstr_copy(x, 0, 1, n)) return 0;
     void *d = a_ptr(x, 0, n), *s = a_ptr(x, 1, n);
@@ -1026,6 +1112,14 @@ static vb_i64 k_RtlZeroMemory(args *x)
     vb_i32 n = (vb_i32)a_int(x, 1);
     void *d = n > 0 ? a_ptr(x, 0, n) : 0;
     if (d) memset(d, 0, (size_t)n);
+    return 0;
+}
+/* RtlFillMemory(Destination, Length, Fill) (FillMemory of wqweto's mdTlsThunks) */
+static vb_i64 k_RtlFillMemory(args *x)
+{
+    vb_i32 n = (vb_i32)a_int(x, 1);
+    void *d = n > 0 ? a_ptr(x, 0, n) : 0;
+    if (d) memset(d, (int)(a_int(x, 2) & 0xFF), (size_t)n);
     return 0;
 }
 static vb_i64 k_GetCurrentProcessId(args *x) { (void)x; return (vb_i64)getpid(); }
@@ -2034,6 +2128,7 @@ static const struct { const char *lib, *name; apifn fn; } apis[] __attribute__((
     { "kernel32", "GetEnvironmentVariableA", k_GetEnvironmentVariableA },
     { "kernel32", "SetEnvironmentVariableA", k_SetEnvironmentVariableA },
     { "kernel32", "RtlMoveMemory", k_RtlMoveMemory }, { "kernel32", "RtlZeroMemory", k_RtlZeroMemory },
+    { "kernel32", "RtlFillMemory", k_RtlFillMemory }, { "ntdll", "RtlFillMemory", k_RtlFillMemory },
     { "ntdll", "RtlMoveMemory", k_RtlMoveMemory }, { "ntdll", "RtlZeroMemory", k_RtlZeroMemory }, { "ntdll", "RtlCopyMemory", k_RtlMoveMemory },
     { "kernel32", "GetCurrentProcessId", k_GetCurrentProcessId }, { "kernel32", "MulDiv", k_MulDiv },
     { "kernel32", "GetLastError", k_GetLastError }, { "kernel32", "SetLastError", k_SetLastError },
@@ -3625,6 +3720,12 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
     for (int k = 0; k < nv; k++) { cvl[k].buf = mv[k].buf; cvl[k].v = mv[k].v; }
     struct cvar *cv_was = cur_vars; int cn_was = cur_nvars;
     cur_vars = cvl; cur_nvars = nv;
+#ifdef _WIN32
+    /* VB6 clears the error after each Declare call: a procedure that sets no error leaves 0 (w_crypt1 on Windows 7:
+       CryptImportKey, CryptSetKeyParam, CryptVerifySignature after a failed call). GetLastError / WSAGetLastError
+       themselves still give the error of the call before them (README, Known differences) */
+    if (d->entry && strcmp(d->entry, "GetLastError") && strcmp(d->entry, "WSAGetLastError")) SetLastError(0);
+#endif
     for (int i = 0; i < argc; i++)            /* VB6: a call with a String argument (not vbNullString) starts from 0 */
         if (ansi[i] || (argv[i].kind == VBD_PTR && argv[i].p == &slot[i] && slot[i])) {   /* (not vbNullString) */
 #ifdef _WIN32

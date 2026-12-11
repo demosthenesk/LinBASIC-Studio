@@ -1023,25 +1023,7 @@ static vb_i64 u_CharToOemA(args *x)
     if (s && d && s != d) memmove(d, s, strlen(s) + 1);
     return 1;
 }
-/* advapi32 CryptAcquireContext / CryptGenRandom / CryptReleaseContext: random bytes of the system (VbAsyncSocket) */
-static vb_i64 a_CryptAcquireContext(args *x)
-{
-    vb_i32 *h = (vb_i32 *)a_ptr(x, 0, 4);
-    if (!h) return seterr(87, 0);
-    *h = 0x00700001;
-    return 1;
-}
-static vb_i64 a_CryptGenRandom(args *x)
-{
-    vb_i32 n = (vb_i32)a_int(x, 1);
-    unsigned char *b = n > 0 ? (unsigned char *)a_ptr(x, 2, n) : 0;
-    if (!b) return n == 0 ? 1 : seterr(87, 0);
-    FILE *f = fopen("/dev/urandom", "rb");
-    size_t k = f ? fread(b, 1, (size_t)n, f) : 0;
-    if (f) fclose(f);
-    for (; k < (size_t)n; k++) b[k] = (unsigned char)rand();
-    return 1;
-}
+/* (advapi32 CryptAcquireContext / CryptGenRandom ...: crypt.inc, Phase 37) */
 static vb_i64 k_CloseHandleProc(vb_i32 h);
 static vb_i64 k_CloseHandle(args *x)
 {
@@ -2477,6 +2459,12 @@ static vb_i64 u_wsprintfW(args *x)
 
 #include "wininet.inc"
 
+#include "crypt.inc"                            /* (advapi32 CryptoAPI, crypt32: Phase 37) */
+#include "cert.inc"
+#include "tlsthunk.inc"                         /* (wqweto's mdTlsThunks: Phase 37) */
+#include "cng.inc"                              /* (bcrypt, libsodium: Phase 37) */
+#include "sspi.inc"                             /* (ncrypt, SChannel: Phase 37) */
+
 static const struct { const char *lib, *name; apifn fn; } apis2[] = {
     { "user32", "SetRect", u_SetRect }, { "user32", "SetRectEmpty", u_SetRectEmpty }, { "user32", "CopyRect", u_CopyRect },
     { "user32", "InflateRect", u_InflateRect }, { "user32", "OffsetRect", u_OffsetRect },
@@ -2540,8 +2528,7 @@ static const struct { const char *lib, *name; apifn fn; } apis2[] = {
     { "kernel32", "WideCharToMultiByte", k_WideCharToMultiByte },
     { "user32", "CharToOemBuffA", u_CharToOemBuffA }, { "user32", "OemToCharBuffA", u_CharToOemBuffA },
     { "user32", "CharToOemA", u_CharToOemA }, { "user32", "OemToCharA", u_CharToOemA },
-    { "advapi32", "CryptAcquireContextA", a_CryptAcquireContext }, { "advapi32", "CryptAcquireContextW", a_CryptAcquireContext },
-    { "advapi32", "CryptGenRandom", a_CryptGenRandom }, { "advapi32", "CryptReleaseContext", t_one },
+    CRYPT_APIS CERT_APIS CNG_APIS SSPI_APIS
     { "kernel32", "FindFirstFileA", k_FindFirstFileA }, { "kernel32", "FindNextFileA", k_FindNextFileA },
     { "kernel32", "FindFirstFileW", k_FindFirstFileW }, { "kernel32", "FindNextFileW", k_FindNextFileW },
     { "kernel32", "FindFirstFile", k_FindFirstFileA }, { "kernel32", "FindNextFile", k_FindNextFileA },

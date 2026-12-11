@@ -29,10 +29,22 @@ WIN64_SKIP = {
                 "pointers) given to the 64-bit ws2_32 as they are: not converted (Phase 36: Winsock is a 32-bit API "
                 "for a VB6 program; on Linux the runtime's ws2_32 is the one of 32-bit Windows)",
     'w_wsock2': "the Types of 32-bit Winsock to the 64-bit ws2_32 (see w_wsock1)",
+    # (Phase 37) the cryptography of Windows: the pointers of VB6's Types (CRYPT_DATA_BLOB, CERT_CONTEXT, the padding
+    # and cipher-mode informations of bcrypt ...) are Longs, 8 bytes in 64-bit Windows (Win7-64: w_crypt2 = VB6,
+    # w_crypt1 / w_crypt3 / w_crypt4 not)
+    'w_crypt1': "the 32-bit Types and handles of CryptoAPI (HCRYPTPROV ... in VB6's Longs) to the 64-bit advapi32",
+    'w_crypt3': "the 32-bit Types of crypt32 (CERT_CONTEXT, CRYPT_DATA_BLOB with 4-byte pointers) to the 64-bit crypt32",
+    'w_crypt4': "the 64-bit handles of bcrypt and the 4-byte pointers of BCRYPT_AUTHENTICATED_CIPHER_MODE_INFO",
 }
 WIN64_KNOWN = {
 }
 WINE_KNOWN = {
+    # (Phase 37: a Windows program calls Windows' own cryptography; Wine's rsaenh / crypt32 / bcrypt are not it. On
+    # Linux the runtime's, = VB6; on Windows 7: tools/vmtest.sh win32 dev/w_crypt1 ... = VB6)
+    'w_crypt1': "Wine's rsaenh: the list of providers, the errors of CryptSetKeyParam / CryptImportKey and others",
+    'w_crypt2': "Wine's rsaenh: CryptDeriveKey without Microsoft's key derivation and salt of the Base provider",
+    'w_crypt3': "Wine's crypt32: the encoded structures, properties and chains are not Windows' own",
+    'w_crypt4': "Wine's bcrypt: error codes (STATUS_NOT_FOUND), the size of an ECDSA signature, the PSS padding",
     'd_mci': "Wine's MCI (winmm) is not the one of Windows: error numbers and texts, the sequencer, the AVI window",
     'd_mci2': "Wine's MCI (winmm): error texts and numbers, the notify codes",
     'f_mci': "Wine's MCI (winmm): error texts and numbers, the notify codes, the device of a sound file",

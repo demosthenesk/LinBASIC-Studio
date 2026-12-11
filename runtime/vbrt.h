@@ -578,6 +578,13 @@ const vb_class *vb_component_class(const char *progid);  /* Dim x As New Proj.Cl
 /* AddressOf: the number of a procedure; the callers of callbacks (SetTimer ...) call it through vb_callback */
 typedef vb_i32 (*vb_cbfn)(vb_i32 argc, vb_i32 *argv);
 vb_i32 vb_addressof(vb_cbfn f);
+extern VB_IMPORT int vb_ao_ntramp;                  /* (Phase 37) trampolines written at AddressOf numbers */
+int vb_ao_tramped(vb_cbfn f);
+void vb_ao_tramp_set(vb_i32 num);
+void vb_ao_tramp_mode(vb_i32 num, int mode, vb_i32 midx);   /* (2: a method trampoline, its vtable index) */
+vb_i32 vb_tramp_method(vb_cbfn f, vbobj o, vb_i32 argc, vbvar **argv);
+int vb_ao_is_number(vb_i64 v);
+vb_i64 vb_tramp_call(vb_i32 pfn, int n, const vb_i64 *a, const char *kinds);
 vb_i32 vb_addressof_n(vb_cbfn f, vb_i32 nargs);   /* (Windows: a real procedure of nargs Long arguments) */
 #ifdef _WIN32
 void vb_vt6_fill(void **vt, const vb_cbfn *fns, const unsigned char *na, int n);   /* the vtable of VB6 (win32) */

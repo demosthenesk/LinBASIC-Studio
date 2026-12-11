@@ -210,6 +210,9 @@ def license_files(csrc, target, icu=False, appimage=False):
             out.append((rtf + '.LICENSE', 'AppImage-runtime-LICENSE.txt'))
     if uses_db(csrc):
         out += [(os.path.join(lic, 'SQLite-public-domain.txt'), 'SQLite-public-domain.txt')]
+    from .driver import uses_openssl
+    if target == 'linux' and uses_openssl(csrc):  # the cryptography of Windows on OpenSSL 3 (Phase 37)
+        out += [(os.path.join(lic, 'OpenSSL-Apache-2.0.txt'), 'OpenSSL-Apache-2.0.txt')]
     from .driver import uses_web
     if target == 'linux' and uses_web(csrc) and uses_forms(csrc, target):    # Qt WebEngine: Chromium (Phase 34)
         out += [(os.path.join(lic, 'Chromium-BSD-3-Clause.txt'), 'Chromium-BSD-3-Clause.txt')]
@@ -247,6 +250,11 @@ def license_note(csrc, target, title, qt_libs=(), appimage=False):
                   'libvpx, libwebp, snappy, re2, minizip, opus, lcms2, libxslt: BSD / MIT / zlib licenses.']
     if uses_db(csrc):
         lines += ['', 'DAO / ADO: SQLite (public domain), linked in.']
+    from .driver import uses_openssl
+    if target == 'linux' and uses_openssl(csrc):
+        lines += ['', 'The cryptography of Windows (CryptoAPI, crypt32, bcrypt, ncrypt, SChannel): OpenSSL 3 (The OpenSSL',
+                  'Project), Apache-2.0 (licenses/OpenSSL-Apache-2.0.txt), lib/libcrypto.so.3, lib/libssl.so.3 and',
+                  'lib/ossl-modules/legacy.so, loaded as shared libraries. Source: https://github.com/openssl/openssl']
     if appimage:
         lines += ['', 'The AppImage: its runtime is of the AppImage project (https://github.com/AppImage/type2-runtime,',
                   'MIT; it contains libfuse, LGPL-2.1, licenses/LGPL-2.1.txt, squashfuse BSD-2-Clause and zstd BSD).']

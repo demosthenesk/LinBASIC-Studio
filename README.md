@@ -9,7 +9,12 @@
 > (see [DirectX 7](#directx-7)). **Winsock through `Declare` on Linux** (`ws2_32` / `wsock32`: sockets, `select`,
 > names and addresses, `WSAAsyncSelect` messages to a window, with the errors of Windows; see
 > [Winsock through Declare](#winsock-through-declare)), and wqweto's **Modern Subclassing Thunk**, so his
-> VbAsyncSocket (`cAsyncSocket`) runs on Linux (see [Machine code (thunks)](#machine-code-thunks)).
+> VbAsyncSocket (`cAsyncSocket`) runs on Linux (see [Machine code (thunks)](#machine-code-thunks)). **The
+> cryptography of Windows on Linux** with OpenSSL 3: CryptoAPI of `advapi32` (providers, keys, hashes, signatures,
+> encryption), the certificates of `crypt32` (stores, self-signed certificates, PFX files, chains), `bcrypt`,
+> `ncrypt` and SChannel of `secur32` (TLS 1.0 to 1.3 for clients and servers), so VbAsyncSocket's `cTlsSocket` runs
+> on Linux with each of its TLS modules, a TLS server with its own certificate too (see
+> [Cryptography](#cryptography)).
 >
 > **1.7.0** has the **Windowless Controls** of MSWLESS.OCX and
 > the old controls of the VB6 CD (Threed, Gauge, Graph, Grid, Outline, Spin, AniButton, KeyState; see
@@ -1196,6 +1201,8 @@ Source Code projects.
 * **oleaut32:** `SysAllocString`, `SysAllocStringLen`, `SysAllocStringByteLen`, `SysStringLen`,
   `SysStringByteLen`, `SysReAllocString`, `SysFreeString`.
 * **ws2_32 / wsock32:** Winsock, on Linux too: see [Winsock through Declare](#winsock-through-declare).
+* **advapi32 (CryptoAPI), crypt32, bcrypt, ncrypt, secur32 (SChannel):** on Linux with OpenSSL 3: see
+  [Cryptography](#cryptography).
 * **wininet:** HTTP, HTTPS and FTP: `InternetOpen`, `InternetOpenUrl`, `InternetReadFile`, `InternetConnect`,
   `HttpOpenRequest`, `HttpAddRequestHeaders`, `HttpSendRequest`, `HttpQueryInfo`, `FtpGetFile`, `FtpPutFile`,
   the other `Ftp…` folder and file procedures, `InternetCloseHandle`, with WinINet's error codes
@@ -1274,6 +1281,46 @@ On Windows the program calls Windows' own `ws2_32`. The messages of `WSAAsyncSel
 Windows posts to a form or control whose window procedure the program set, from `WM_USER` up) reach that procedure,
 as in VB6. A 64-bit program gives the Types of VB6 (32-bit `FD_SET`, `WSADATA`, `HOSTENT` ...) to the 64-bit
 `ws2_32` as they are, so Winsock through `Declare` is for 32-bit Windows and Linux.
+
+### Cryptography
+
+On Linux the runtime does the cryptography of Windows with OpenSSL 3 (`libcrypto.so.3`, `libssl.so.3`, loaded when
+a program first needs them: the AppImage of LinBASIC Studio and the packages of programs carry them, with the
+`legacy` provider of OpenSSL for MD4, RC2, RC4 and DES). The results are those of Windows 7: the same blobs,
+structures, byte orders and error codes (measured with VB6 there).
+
+* **CryptoAPI of advapi32:** `CryptAcquireContext` with the providers of Windows (Base, Strong, Enhanced, RSA and
+  AES, DSS / DH names) and key containers kept in `~/.local/share/linbasic-studio/crypto`, `CryptGenKey`,
+  `CryptDeriveKey` (Microsoft's key derivation, the 40-bit keys and salt of the Base provider),
+  `CryptImportKey` / `CryptExportKey` (`PLAINTEXTKEYBLOB`, `SIMPLEBLOB`, `PUBLICKEYBLOB`, `PRIVATEKEYBLOB`),
+  `CryptEncrypt` / `CryptDecrypt` (RC2, RC4, DES, 3DES, AES, RSA PKCS #1 and OAEP), `CryptCreateHash` /
+  `CryptHashData` / `CryptGetHashParam` (MD2, MD4, MD5, SHA-1, SHA-2, HMAC), `CryptSignHash` /
+  `CryptVerifySignature`, `CryptGenRandom` and the other procedures of the provider.
+* **crypt32:** `CertOpenStore` (memory, the system stores `MY`, `ROOT` (with the CAs of the system), `CA`, kept in
+  `~/.local/share/linbasic-studio/crypto/stores`), `CertAddEncodedCertificateToStore`,
+  `CertFindCertificateInStore`, `CertEnumCertificatesInStore`, the properties of a certificate (its private key
+  by `CERT_KEY_PROV_INFO`), `CertCreateSelfSignCertificate`, `PFXImportCertStore` / `PFXExportCertStoreEx`,
+  `CryptQueryObject`, `CertGetCertificateChain` / `CertVerifyCertificateChainPolicy`,
+  `CryptEncodeObjectEx` / `CryptDecodeObjectEx` of the usual structures, `CertStrToName` / `CertNameToStr`,
+  `CryptStringToBinary` / `CryptBinaryToString`.
+* **bcrypt (CNG):** hashes and HMAC, AES (CBC, ECB, CFB, GCM), DES, 3DES, RC4, `BCryptDeriveKeyPBKDF2`, RSA
+  (PKCS #1, PSS, OAEP), ECDSA and ECDH on P-256, P-384, P-521 and Curve25519, the key blobs of Windows
+  (`ECCPUBLICBLOB`, `RSAFULLPRIVATEBLOB`, `CAPIPRIVATEBLOB` ...); **ncrypt:** keys by name (the ECC keys that
+  VbAsyncSocket gives SChannel).
+* **SChannel of secur32:** `AcquireCredentialsHandle` (`SCHANNEL_CRED`, a certificate with its private key),
+  `InitializeSecurityContext` / `AcceptSecurityContext`, `EncryptMessage` / `DecryptMessage`,
+  `QueryContextAttributes`, `ApplyControlToken` (the close of a session): TLS 1.0 to 1.3 with OpenSSL's `libssl`,
+  ALPN, the certificate of the other side.
+* **libsodium:** the functions VbAsyncSocket's `mdTlsSodium` calls (X25519, ChaCha20-Poly1305, AES-GCM) are the
+  runtime's, so no `libsodium` is needed.
+
+wqweto's **VbAsyncSocket** `cTlsSocket` runs on Linux with each of its TLS modules: `mdTlsThunks` (its own TLS in an
+x86 thunk: the runtime does the thunk's functions), `mdTlsSodium` and `mdTlsNative` (SChannel), as a client and as a
+server, with a certificate of its own made by `CertCreateSelfSignCertificate`.
+
+On Windows the programs call Windows' own DLLs. A 64-bit program gives the Types of VB6 (32-bit pointers in
+`CRYPT_DATA_BLOB`, `CERT_CONTEXT` ...) to the 64-bit DLLs as they are, so the cryptography through `Declare` is for
+32-bit Windows and Linux; the x86 thunk of `mdTlsThunks` too runs in 32-bit programs only.
 
 ### The windows and the shell of Windows on Linux
 
@@ -1533,7 +1580,15 @@ the runtime reads the well-known thunks and does what they do:
   that gives each message of the window to that method, in a table of 1024) and `InitCleanupThunk` (a window
   destroyed when the object goes). With them and Winsock, VbAsyncSocket's `cAsyncSocket` works on Linux, its
   events and its `Sync...` calls alike. On Windows a program of LinBASIC Studio is no VB6 executable, so these
-  thunks leave the variable `Nothing` there.
+  thunks leave the variable `Nothing` there;
+* wqweto's trampolines (`pvPatchTrampoline`, `pvPatchMethodTrampoline`): an empty procedure whose `AddressOf`
+  the program overwrites with a jump calls the function it is given (the x86 thunk of VbAsyncSocket's
+  `mdTlsThunks`: X25519, P-256 / P-384, SHA-2, ChaCha20-Poly1305, AES-GCM / CBC, RSA, done by the runtime with
+  OpenSSL on Linux) or a method of `Collection` (`Item`, `Remove`).
+
+Code that relies on the stack of VB6 works too: the `ByVal Long` parameters of a procedure are one block in memory
+(`CopyMemory buf(i), a01, 4 * 32` copies all 32 of them), and the pointers of two arrays swapped through
+`ArrPtr` (`CopyMemory ByVal ArrPtr(a), ByVal ArrPtr(b), 4`) swap the arrays.
 
 `AddressOf` procedures work everywhere (window procedures, timers, enumerations, sort callbacks), and so do
 `VirtualProtect`, `VirtualAlloc`, `FlushInstructionCache`, `CopyMemory` / `RtlMoveMemory` and `PutMem4` on
@@ -1744,9 +1799,9 @@ for each system and put next to the program.
   (`SampleDesc.Count` above 1, which VBD3D11's tutorials 8 and 9 ask for) fail with `0x8876086A` because Wine
   does not support them (a C program fails the same way there); on Windows they run. DXGI Desktop Duplication
   (VbVncServer's screen capture) is not implemented by Wine either.
-* **Certificates:** `CertCreateSelfSignCertificate` and the private keys of `crypt32` / `advapi32`
-  (`CryptGenKey`, `CryptExportKey`) are not emulated on Linux, so a TLS server of VbAsyncSocket has no
-  certificate of its own there.
+* **Cryptography:** the hardware providers of Windows (smart cards), the certificate stores of the
+  registry of other programs and the user interface of `cryptui` are not there on Linux. `CertGetCertificateChain`
+  does not download missing certificates or revocation lists.
 * **Thunks** other than the ones listed above do nothing on Linux: a program that needs them for its work
   (not only for subclassing) runs on Windows.
 * Reading the internal tables of a VB6 executable (VbPeg's runner) or the VB6 IDE's `VBE` object (Xbrz's
@@ -3752,7 +3807,10 @@ network and no access to your desktop session or your screen.
     [Add-Ins and wizards](#add-ins-and-wizards))
 * **Win32 API:** a window of another program cannot be found or changed on Linux. `FindWindow`
   finds the program's own forms, and `FindWindowEx` also the windows it made with `CreateWindowEx`. Direct3D 11
-  and the certificates of `crypt32` are not there on Linux (see [What does not work](#what-does-not-work)).
+  is not there on Linux (see [What does not work](#what-does-not-work)). SChannel on Linux has TLS 1.1, 1.2 and 1.3
+  by default for clients too (Windows 7: TLS 1.0, unless the registry enables more), and its signatures are
+  OpenSSL's, so a TLS session of a program has other cipher suites than on Windows 7. `CryptDecodeObjectEx` of
+  `X509_ECC_PRIVATE_KEY`, which Windows 7 does not know (error 2), works on Linux.
   `GetLastError` and `WSAGetLastError` through a `Declare` give the error of the call before them; in a
   program VB6 compiled they give 0, because VB6's runtime clears the error after each call (use
   `Err.LastDllError`, which is the same in both).

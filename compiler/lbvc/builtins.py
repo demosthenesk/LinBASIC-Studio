@@ -962,14 +962,31 @@ def lookup_method(obj, name):
             if vals['number'] is None:
                 pg.err("argument not optional: Number", st)
             n = _x(pg, vals['number'], 'Long', st)
-            src = _x(pg, vals['source'], 'String', st) if vals['source'] is not None else 'vb_stmp(0)'
-            desc = _x(pg, vals['description'], 'String', st) if vals['description'] is not None else 'vb_stmp(0)'
+            # an Optional Variant parameter of the program given on (wqweto's ErrRaise Number, Source, Description):
+            # missing there, missing here, as in VB6 (its text would be a Type mismatch)
+            dyn = []
+
+            def opt_str(key, bit):
+                v = vals[key]
+                if v is None:
+                    return 'vb_stmp(0)'
+                e = pg.expr(v)
+                if e.t == 'Variant' and e.ptr is not None:
+                    dyn.append(f"(vb_ismissing(*{e.ptr}) ? 0 : {bit})")
+                    return f"(vb_ismissing(*{e.ptr}) ? vb_stmp(0) : vb_v2s(*{e.ptr}))"
+                return _x(pg, v, 'String', st)
+            src = opt_str('source', 1)
+            desc = opt_str('description', 2)
             ctx = _x(pg, vals['helpcontext'], 'Long', st) if vals['helpcontext'] is not None else '0'
             flags = (1 if vals['source'] is not None else 0) | (2 if vals['description'] is not None else 0) | \
                 (4 if vals['helpcontext'] is not None else 0)
+            if dyn:
+                fixed = flags & ~(1 if any('? 0 : 1)' in d for d in dyn) else 0) & ~(2 if any('? 0 : 2)' in d for d in dyn) else 0)
+                flags = f"({fixed} | {' | '.join(dyn)})"
             if vals['helpfile'] is not None:    # Err.HelpFile (the Help button of a MsgBox of the error)
                 hf = _x(pg, vals['helpfile'], 'String', st)
-                pg.emit(f"vb_err_raise_hf({n}, {src}, {desc}, {hf}, {ctx}, {flags | 8});")
+                pg.emit(f"vb_err_raise_hf({n}, {src}, {desc}, {hf}, {ctx}, "
+                        f"{flags + ' | 8' if isinstance(flags, str) else flags | 8});")
             else:
                 pg.emit(f"vb_err_raise({n}, {src}, {desc}, {ctx}, {flags});")
         return h

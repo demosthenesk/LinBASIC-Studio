@@ -823,7 +823,46 @@ def runtime_files(csrc, rt, target, exe=None):
         files.append((web, 'lib/libvbweb.so'))
     if uses_com(csrc) and comhost_exe(rt):      # COM: the host in Wine (15.6)
         files.append((comhost_exe(rt), 'lbcomhost.exe'))
+    files += openssl_files(csrc)
     return files
+
+
+OPENSSL_LIBS = re.compile(r'static vb_declare DD_\w+ = \{ "(?:(?:crypt32|bcrypt|ncrypt|secur32|libsodium)(?:\.dll)?"|'
+                          r'advapi32(?:\.dll)?", "Crypt)', re.I)
+
+
+def uses_openssl(csrc):
+    """the program declares the cryptography of Windows (crypt32, bcrypt, ncrypt, SChannel of secur32, advapi32's
+    CryptoAPI) or libsodium: on Linux the runtime does it with OpenSSL 3 (Phase 37), loaded when first needed"""
+    texts = [csrc] + [u for _, u in getattr(csrc, 'units', ())]
+    return any(OPENSSL_LIBS.search(t) for t in texts)
+
+
+def openssl_dir():
+    """the folder of libcrypto.so.3 (OpenSSL 3): the one of the AppImage of LinBASIC Studio, or the system's"""
+    dirs = [os.path.join(os.environ['APPDIR'], 'usr', 'lib')] if os.environ.get('APPDIR') else []
+    dirs += ['/usr/lib/x86_64-linux-gnu', '/lib/x86_64-linux-gnu', '/usr/lib64', '/usr/lib']
+    for d in dirs:
+        if os.path.exists(os.path.join(d, 'libcrypto.so.3')):
+            return d
+    return None
+
+
+def openssl_files(csrc):
+    """[(file, name)]: OpenSSL 3 for the portable package of a Linux program that uses the cryptography of Windows:
+    lib/libcrypto.so.3, lib/libssl.so.3 (SChannel) and lib/ossl-modules/legacy.so (MD4, RC2, RC4, DES of
+    CryptoAPI) - the runtime looks for them in the lib/ of the program first (Apache-2.0)"""
+    if not uses_openssl(csrc):
+        return []
+    d = openssl_dir()
+    if not d:
+        return []
+    out = [(os.path.join(d, 'libcrypto.so.3'), 'lib/libcrypto.so.3')]
+    if os.path.exists(os.path.join(d, 'libssl.so.3')):
+        out.append((os.path.join(d, 'libssl.so.3'), 'lib/libssl.so.3'))
+    if os.path.exists(os.path.join(d, 'ossl-modules', 'legacy.so')):
+        out.append((os.path.join(d, 'ossl-modules', 'legacy.so'), 'lib/ossl-modules/legacy.so'))
+    return out
 
 
 def write_units(csrc, td):

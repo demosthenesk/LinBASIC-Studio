@@ -220,13 +220,6 @@ void vb_ctx_end(vb_ctxdef *d, void *prev)
 #define AO_BASE 0x7E000000
 static vb_cbfn *aofns;
 static int naofns;
-vb_i32 vb_addressof(vb_cbfn f)
-{
-    for (int i = 0; i < naofns; i++) if (aofns[i] == f) return AO_BASE + i;
-    aofns = realloc(aofns, (size_t)(naofns + 1) * sizeof *aofns);
-    aofns[naofns] = f;
-    return AO_BASE + naofns++;
-}
 #ifdef _WIN32
 /* Windows: AddressOf gives a real procedure (__stdcall, nargs 32-bit arguments; winui.c makes its code, in the low
  * 2 GB on 64-bit Windows so that it fits in a Long), which RegisterClassEx, SetWindowLong, SetTimer, EnumWindows ...
@@ -235,6 +228,124 @@ void *vb_win_thunk(vb_cbfn f, int nargs);
 static struct { vb_cbfn f; vb_i32 addr; } *aoreal;
 static int naoreal;
 #endif
+vb_i32 vb_addressof(vb_cbfn f)
+{
+    for (int i = 0; i < naofns; i++) if (aofns[i] == f) return AO_BASE + i;
+    aofns = realloc(aofns, (size_t)(naofns + 1) * sizeof *aofns);
+    aofns[naofns] = f;
+    return AO_BASE + naofns++;
+}
+/* (Phase 37) a trampoline the program wrote at the number of AddressOf (wqweto's mdTlsThunks: "pop eax; pop ecx;
+   push eax; jmp ecx" - the procedure then calls its first argument): the compiled procedure looks here (cgen
+   tramp_prologue) and calls vb_tramp_call */
+/* (mode 2: "mov eax, [esp+4]; mov eax, [eax]; jmp [eax + idx*4]" of pvPatchMethodTrampoline - the procedure calls the
+   method idx of the vtable of its first argument, an object: vb_tramp_method) */
+static unsigned char *aotramp;
+static vb_i32 *aomidx;
+static int naotramp;
+#ifdef _WIN32
+int vb_ao_ntramp = 1;                           /* (Windows: the real thunk is patched by the program itself - vb_ao_tramped looks at its bytes) */
+#else
+int vb_ao_ntramp;
+#endif
+void vb_ao_tramp_mode(vb_i32 num, int mode, vb_i32 midx)
+{
+    int i = num - AO_BASE;
+    if (i < 0 || i >= naofns) return;
+    if (i >= naotramp) {
+        aotramp = realloc(aotramp, (size_t)naofns); memset(aotramp + naotramp, 0, (size_t)(naofns - naotramp));
+        aomidx = realloc(aomidx, (size_t)naofns * sizeof *aomidx);
+        memset(aomidx + naotramp, 0, (size_t)(naofns - naotramp) * sizeof *aomidx);
+        naotramp = naofns;
+    }
+    if (mode && !aotramp[i]) vb_ao_ntramp++;
+    if (mode) aotramp[i] = (unsigned char)mode;
+    if (midx >= 0) aomidx[i] = midx;
+}
+void vb_ao_tramp_set(vb_i32 num) { vb_ao_tramp_mode(num, 1, -1); }
+static vb_i32 ao_midx(vb_cbfn f)
+{
+    for (int i = 0; i < naotramp; i++) if (aofns[i] == f) return aomidx[i];
+    return 0;
+}
+/* the method of the vtable a method trampoline calls: Collection's (_Collection: Item 7, Add 8, Count 9, Remove 10,
+   _NewEnum 11, after IUnknown and IDispatch) - wqweto's pvCallCollectionItem / pvCallCollectionRemove; its HRESULT */
+vb_i32 vb_tramp_method(vb_cbfn f, vbobj o, vb_i32 argc, vbvar **argv)
+{
+    vb_i32 idx = ao_midx(f);
+    static const char *const coll[] = { "item", "add", "count", "remove", "_newenum" };
+    if (!o) return (vb_i32)0x80004003;           /* E_POINTER */
+    if (!vb_typeof(o, &vb_cls_collection) || idx < 7 || idx > 11) return (vb_i32)0x80004001;   /* E_NOTIMPL */
+    vbvar args[8];
+    int n = 0;
+    if (idx == 7 || idx == 10) { if (argc < 1 || !argv[0]) return (vb_i32)0x80070057; args[n++] = *argv[0]; }
+    else if (idx == 8) for (int k = 0; k < argc && k < 4; k++) { if (!argv[k]) break; args[n++] = *argv[k]; }
+    vbvar r = vb_late_o(o, coll[idx - 7], idx == 9 || idx == 11 ? VBM_GET : VBM_METHOD | VBM_GET, n, args);
+    if (vb_errpend) {
+        vb_i32 e = vb_err_number_pending();
+        vb_err_clear_pending();
+        return (vb_i32)(0x800A0000u | (vb_u32)(e & 0xFFFF));
+    }
+    vb_i32 out = idx == 7 ? 1 : idx == 9 || idx == 11 ? 0 : -1;    /* (the argument the value goes to) */
+    if (out >= 0 && out < argc && argv[out]) vb_vset(argv[out], r);
+    return 0;
+}
+#if defined(_WIN32)
+/* Windows: the procedure the trampoline calls is real code (32-bit: the thunk of the program, __stdcall) */
+vb_i64 vb_tramp_call(vb_i32 pfn, int n, const vb_i64 *a, const char *kinds)
+{
+    (void)kinds;
+#if defined(_WIN64)
+    (void)pfn; (void)n; (void)a;
+    return 0;
+#else
+    int v[12] = { 0 };
+    for (int i = 0; i < n && i < 12; i++) v[i] = (int)a[i];
+    typedef int (__stdcall *F)(int, int, int, int, int, int, int, int, int, int, int, int);
+    typedef int (__stdcall *F1)(int); typedef int (__stdcall *F2)(int, int); typedef int (__stdcall *F3)(int, int, int);
+    typedef int (__stdcall *F4)(int, int, int, int); typedef int (__stdcall *F5)(int, int, int, int, int);
+    typedef int (__stdcall *F6)(int, int, int, int, int, int); typedef int (__stdcall *F7)(int, int, int, int, int, int, int);
+    typedef int (__stdcall *F8)(int, int, int, int, int, int, int, int); typedef int (__stdcall *F9)(int, int, int, int, int, int, int, int, int);
+    void *f = (void *)(intptr_t)pfn;
+    switch (n) {
+    case 1: return ((F1)f)(v[0]);
+    case 2: return ((F2)f)(v[0], v[1]);
+    case 3: return ((F3)f)(v[0], v[1], v[2]);
+    case 4: return ((F4)f)(v[0], v[1], v[2], v[3]);
+    case 5: return ((F5)f)(v[0], v[1], v[2], v[3], v[4]);
+    case 6: return ((F6)f)(v[0], v[1], v[2], v[3], v[4], v[5]);
+    case 7: return ((F7)f)(v[0], v[1], v[2], v[3], v[4], v[5], v[6]);
+    case 8: return ((F8)f)(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
+    case 9: return ((F9)f)(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8]);
+    }
+    (void)(F)0;
+    return 0;
+#endif
+}
+#endif
+int vb_ao_is_number(vb_i64 v) { return v >= AO_BASE && v < AO_BASE + naofns; }
+int vb_ao_tramped(vb_cbfn f)
+{
+#ifdef _WIN32
+    for (int i = 0; i < naoreal; i++) if (aoreal[i].f == f) {     /* (the real thunk: its first bytes) */
+        static const unsigned char tr[5] = { 0x58, 0x59, 0x50, 0xFF, 0xE1 }, mt[8] = { 0x8B, 0x44, 0x24, 0x04, 0x8B, 0x00, 0xFF, 0xA0 };
+        const unsigned char *t = (const unsigned char *)(intptr_t)aoreal[i].addr;
+        if (!t) return 0;
+        if (!memcmp(t, tr, 5)) return 1;
+        if (!memcmp(t, mt, 8)) {
+            vb_i32 off; memcpy(&off, t + 8, 4);
+            vb_ao_tramp_mode(vb_addressof(f), 0, off / 4);
+            return 2;
+        }
+        return 0;
+    }
+    return 0;
+#else
+    for (int i = 0; i < naotramp; i++) if (aofns[i] == f) return aotramp[i];
+    return 0;
+#endif
+}
+
 vb_i32 vb_addressof_n(vb_cbfn f, vb_i32 nargs)
 {
 #ifdef _WIN32
