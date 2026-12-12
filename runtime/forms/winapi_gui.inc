@@ -4,8 +4,7 @@
  * with SetWindowRgn), gdi32 (pens, brushes, memory DCs and bitmaps, lines, shapes, text, regions),
  * shell32 (Shell_NotifyIcon in the tray, SHBrowseForFolder), comdlg32 (GetOpenFileName,
  * GetSaveFileName, ChooseColor), msimg32 (TransparentBlt, AlphaBlend), oleaut32 (OleTranslateColor).
- * On Linux a window outside the program cannot be found or changed: FindWindow finds the program's
- * own forms, the rest answers as Windows does when a window is not there.
+ * The windows of other programs: otherwnd.inc (X11 on Linux, user32 on Windows; Phase 38).
  * Copyright (C) 2026 Demosthenes Koptsis.
  * GPL-3.0-or-later WITH the LinBASIC Studio Runtime Library Exception (RUNTIME-EXCEPTION). */
 #include <QSystemTrayIcon>
@@ -2502,6 +2501,7 @@ static vb_i64 w_timeKillEvent(vb_i32 argc, vb_dllarg *a)
 #include "winapi_ext.inc"
 #include "winapi_ctl.inc"
 #include "apimenu.inc"
+#include "otherwnd.inc"
 
 static const ApiName gui_user32[] = {
     { "GetWindowPlacement", u_GetWindowPlacement }, { "SetWindowPlacement", u_SetWindowPlacement },
@@ -2822,6 +2822,9 @@ static vb_apiext gui_api(const char *lib, const char *name)
     for (int i = 0; wsame[i]; i++)
         if (!strcmp(wsame[i], name)) { snprintf(an, sizeof an, "%.*sA", (int)strlen(name) - 1, name); name = an; break; }
 #endif
+    /* the windows of other programs too (otherwnd.inc, Phase 38) */
+    if (!strcmp(lib, "user32"))
+        for (auto &e : gui_other_windows) if (!strcmp(e.n, name)) { ensure_app(); return e.f; }
 #ifndef _WIN32
     for (size_t i = 0; i < sizeof gui_ext / sizeof *gui_ext; i++)
         if (!strcmp(gui_ext[i].n, name)) { ensure_app(); return gui_ext[i].f; }

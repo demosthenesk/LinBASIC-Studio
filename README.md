@@ -2,6 +2,12 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **After 1.8.0** (in the source on GitHub, in the next release): **the windows of other programs** on Linux (X11):
+> `FindWindow`, `EnumWindows`, `GetWindow`, `GetForegroundWindow` and `AppActivate` (a title or `Shell`'s task ID)
+> find the top-level windows of other programs, and `GetWindowText`, `GetClassName`, `GetWindowRect`,
+> `GetWindowThreadProcessId`, `ShowWindow`, `MoveWindow`, `SetWindowPos`, `SetForegroundWindow` and `PostMessage`
+> `WM_CLOSE` read and change them, as on Windows (see [Windows of other programs](#windows-of-other-programs)).
+>
 > **1.8.0** has **DirectPlay of DirectX 7** (`DirectPlay4`,
 > `DirectPlayLobby3`): sessions over TCP/IP with players, groups, messages, chat and the system messages, on one
 > computer or on a network, and with Windows programs that use `dx7vb.dll`: on the wire it is Microsoft's
@@ -1198,6 +1204,7 @@ Source Code projects.
   * `SendMessage` to TextBoxes, ListBoxes, ComboBoxes and buttons
   * `FindWindow`, `Get/SetWindowLong`, `SetWindowPos`, `SetWindowRgn` (forms with a shape),
     `SetLayeredWindowAttributes`, `GetAsyncKeyState`, `GetCursorPos`, `SetTimer`, `CallWindowProc`
+  * the windows of other programs, on Linux too: see [Windows of other programs](#windows-of-other-programs)
 * **gdi32:** pens, brushes, fonts, memory DCs with `BitBlt` / `StretchBlt`, `GetDIBits` / `StretchDIBits`,
   regions, `TransparentBlt` and `AlphaBlend`.
 * **comdlg32:** `GetOpenFileName`, `GetSaveFileName`, `ChooseColor`.
@@ -1324,6 +1331,56 @@ server, with a certificate of its own made by `CertCreateSelfSignCertificate`.
 On Windows the programs call Windows' own DLLs. A 64-bit program gives the Types of VB6 (32-bit pointers in
 `CRYPT_DATA_BLOB`, `CERT_CONTEXT` ...) to the 64-bit DLLs as they are, so the cryptography through `Declare` is for
 32-bit Windows and Linux; the x86 thunk of `mdTlsThunks` too runs in 32-bit programs only.
+
+### Windows of other programs
+
+A program finds the top-level windows of other programs and reads and changes them with the procedures of
+`user32`, on Linux too. On Linux with X11 they are the windows of the window manager's list (EWMH: GNOME, KDE,
+Xfce, MATE and the other desktops of X11 have it), and the program changes them as a taskbar or a pager does:
+
+* **Finding them:** `FindWindow` (by title and / or class), `FindWindowEx` with the desktop as the parent,
+  `EnumWindows`, `GetWindow` (`GetWindow(GetDesktopWindow(), GW_CHILD)`, then `GW_HWNDNEXT` ...),
+  `GetForegroundWindow` and `WindowFromPoint`. The program's own windows come first, as before.
+* **Reading them:** `GetWindowText` / `GetWindowTextLength` (the title), `GetClassName` (the class of X11's
+  `WM_CLASS`, such as `XTerm` or `Gedit`; `FindWindow` takes its other name, `xterm`, too), `GetWindowRect` (with
+  the frame of the window manager, as Windows has it) and `GetClientRect`, `IsWindow`, `IsWindowVisible`,
+  `IsIconic`, `IsZoomed`, `GetWindowThreadProcessId` (its process), `GetWindowLong(GWL_STYLE)` (`WS_VISIBLE`,
+  `WS_MINIMIZE`, `WS_MAXIMIZE`), `GetParent` (0) and `GetWindow(GW_OWNER)`.
+* **Changing them:** `ShowWindow` (`SW_HIDE`, `SW_MINIMIZE`, `SW_MAXIMIZE`, `SW_RESTORE`, `SW_SHOW` ...),
+  `MoveWindow`, `SetWindowPos` (the place, the size, `HWND_TOPMOST` / `HWND_NOTOPMOST`, `HWND_TOP` / `HWND_BOTTOM`),
+  `SetForegroundWindow` / `BringWindowToTop`, `CloseWindow` (minimizes), `FlashWindow`, `SetWindowText`.
+* **Messages:** `PostMessage` / `SendMessage` with `WM_CLOSE` (the program is asked to close the window, as when
+  its close button is clicked) and `WM_SYSCOMMAND` (`SC_CLOSE`, `SC_MINIMIZE`, `SC_MAXIMIZE`, `SC_RESTORE`);
+  `SendMessage` with `WM_GETTEXT`, `WM_GETTEXTLENGTH` and `WM_SETTEXT`; `SendMessageTimeout` with `WM_NULL` (is it
+  alive?).
+* **AppActivate** with the title of a window of another program, or the beginning of its title, or the task ID
+  that `Shell` gave: `Shell` gives the process of the program it started, the one its windows belong to. A title of
+  no window gives error 5, as in VB6.
+
+```vb
+Private Declare Function FindWindow Lib "user32" Alias "FindWindowA" (ByVal lpClassName As String, _
+    ByVal lpWindowName As String) As Long
+Private Declare Function PostMessage Lib "user32" Alias "PostMessageA" (ByVal hwnd As Long, _
+    ByVal wMsg As Long, ByVal wParam As Long, ByVal lParam As Long) As Long
+
+Dim h As Long
+h = FindWindow(vbNullString, "Untitled - Notepad")    ' Linux: e.g. "Untitled Document 1 - gedit"
+If h <> 0 Then PostMessage h, &H10, 0, 0              ' WM_CLOSE
+```
+
+What a window of another program does not do on Linux, because X11 has no messages of Windows between
+programs, answers as Windows answers for a window that does not respond or refuses:
+
+* a message with other data (`SendMessage` of `LB_GETTEXT`, `EM_GETLINE` … to another program): `SendMessage`
+  gives 0, `SendMessageTimeout` gives 0 with `ERROR_TIMEOUT` (1460) in `Err.LastDllError`;
+* its child windows (the buttons, text boxes … of another program are drawn by it, not windows of X11):
+  `FindWindowEx` and `EnumChildWindows` of it find none;
+* `DestroyWindow`, `SetParent` and `SetWindowLong` of it fail with `ERROR_ACCESS_DENIED` (5), `EnableWindow` does
+  nothing.
+
+On Wayland, which lets no program see the windows of another, only the program's own windows are found, as
+before. A window of another program has a number of its own in the program (from `&H70000010`), the same for the
+same window while the program runs. On Windows these are the real windows of Windows.
 
 ### The windows and the shell of Windows on Linux
 
@@ -3841,8 +3898,8 @@ network and no access to your desktop session or your screen.
   * the add-ins DTC Framework Registrar, Source Code Control, ActiveX Doc Migration Wizard, T-SQL Debugger,
     Visual Component Manager and Visual Modeler, and add-ins compiled for VB6 (see
     [Add-Ins and wizards](#add-ins-and-wizards))
-* **Win32 API:** a window of another program cannot be found or changed on Linux. `FindWindow`
-  finds the program's own forms, and `FindWindowEx` also the windows it made with `CreateWindowEx`. Direct3D 11
+* **Win32 API:** on Linux the windows of other programs are found and changed on X11, not on Wayland, and messages
+  with data and their child windows are not there (see [Windows of other programs](#windows-of-other-programs)). Direct3D 11
   is not there on Linux (see [What does not work](#what-does-not-work)). SChannel on Linux has TLS 1.1, 1.2 and 1.3
   by default for clients too (Windows 7: TLS 1.0, unless the registry enables more), and its signatures are
   OpenSSL's, so a TLS session of a program has other cipher suites than on Windows 7. `CryptDecodeObjectEx` of

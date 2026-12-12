@@ -1,0 +1,29 @@
+none 0
+found True
+text [LB38 Target] 11
+class True
+iswindow True visible True iconic False
+process True thread True
+style visible True
+parent 0
+findex True
+enumwindows True True
+getwindow True
+wm_gettextlength 11
+wm_gettext 11 [LB38 Target]
+timeout wm_null True 0
+foreground True
+movewindow 100 120 320 240
+setwindowpos 150 160 320 240
+setwindowpos size 150 160 360 260
+minimize True visible True
+restore False
+maximize True
+restore False 150 160 360 260
+appactivate title err 0
+appactivate prefix err 0
+appactivate taskid err 0
+appactivate none err 5
+settext [LB38 Renamed] True
+postmessage 1
+closed True 0

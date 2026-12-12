@@ -6691,7 +6691,8 @@ static vb_i64 u_KillTimer(vb_i32 argc, vb_dllarg *a)
 
 #include "winapi_gui.inc"
 
-/* AppActivate title: a form of the program whose caption is the title (or starts with it) */
+/* AppActivate title: a form of the program whose caption is the title (or starts with it), then a window of another
+   program (otherwnd.inc, Phase 38: also by its task ID); none: error 5 */
 static void appactivate_hook(vbs title)
 {
     QString t = qs(title);
@@ -6702,6 +6703,7 @@ static void appactivate_hook(vbs title)
             return;
         }
     }
+    if (!appactivate_other(t)) vb_raise(5);
 }
 
 static vb_apiext dx8_api(const char *lib, const char *name);   /* dx8.inc: the procedures of dx8vb.dll (Phase 20) */

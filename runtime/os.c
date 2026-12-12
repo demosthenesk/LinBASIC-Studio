@@ -25,6 +25,7 @@
 #include <sys/statvfs.h>
 #include <limits.h>
 #include <strings.h>
+#include <fcntl.h>
 #endif
 
 #ifdef _WIN32
@@ -391,17 +392,46 @@ long vbos_shell(const char *cmd, int style)
         if (!alt) return -1;
         cmd = alt;
     }
+    /* the task ID is the program's own process (AppActivate id, GetWindowThreadProcessId of its window: Phase 38): a
+       simple command - one program and its arguments - is exec'd by the shell, and the grandchild tells its number */
+    char *ex = 0;
+    {
+        int simple = 1, sq = 0, dq = 0;
+        const char *c = cmd;
+        while (*c == ' ' || *c == '\t') c++;
+        for (const char *p = c; *p && simple; p++) {
+            if (sq) { if (*p == '\'') sq = 0; continue; }
+            if (*p == '\\' && p[1]) { p++; continue; }
+            if (dq) { if (*p == '"') dq = 0; else if (*p == '$' || *p == '`') simple = 0; continue; }
+            if (*p == '\'') sq = 1;
+            else if (*p == '"') dq = 1;
+            else if (strchr(";&|<>`$()\n", *p)) simple = 0;
+        }
+        const char *sp = strpbrk(c, " \t"), *eq = strchr(c, '=');
+        if (eq && (!sp || eq < sp)) simple = 0;            /* (VAR=value prog: not for exec) */
+        if (simple && *c) { ex = malloc(strlen(c) + 6); sprintf(ex, "exec %s", c); cmd = ex; }
+    }
+    int fd[2] = { -1, -1 };
+    if (pipe(fd) == 0) { fcntl(fd[0], F_SETFD, FD_CLOEXEC); fcntl(fd[1], F_SETFD, FD_CLOEXEC); }
     fflush(0);
     pid_t pid = fork();
-    if (pid < 0) return -1;
+    if (pid < 0) { if (fd[0] >= 0) { close(fd[0]); close(fd[1]); } free(alt); free(ex); return -1; }
     if (pid == 0) {
         setsid();
-        if (fork() == 0) { execl("/bin/sh", "sh", "-c", cmd, (char *)0); _exit(127); }
+        pid_t g = fork();
+        if (g == 0) { execl("/bin/sh", "sh", "-c", cmd, (char *)0); _exit(127); }
+        if (fd[1] >= 0 && g > 0) { ssize_t w = write(fd[1], &g, sizeof g); (void)w; }
         _exit(0);
     }
+    pid_t g = -1;
+    if (fd[1] >= 0) {
+        close(fd[1]);
+        if (read(fd[0], &g, sizeof g) != (ssize_t)sizeof g) g = -1;
+        close(fd[0]);
+    }
     int st; waitpid(pid, &st, 0);               /* the grandchild runs on its own: no zombie */
-    free(alt);
-    return (long)pid + 1;
+    free(alt); free(ex);
+    return g > 0 ? (long)g : (long)pid + 1;
 #endif
 }
 

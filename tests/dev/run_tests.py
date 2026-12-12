@@ -5,7 +5,7 @@
 # (VBRT_MCI_SINK); the serial ports COM1 and COM2 are a pair of pseudo terminals made by socat; the Inet
 # tests (f_inet*) talk to inet_server.py (HTTP 47120, FTP 47121) on this computer; the MAPI tests (f_mapi*) have
 # LinBASIC's provider of Simple MAPI with a store of their own (work/.mapi/<name>: LBMAPI_DIR), f_mapi1 none at all
-# (LBMAPI_NONE: VB6 without a mail program); f_web34, f_web34b (the WebBrowser, Phase 34) talk to web34_server.py (HTTP 47130). w_* tests (a program's own window classes): Linux (winapi_wnd.inc), win32, win64 (winui.c).
+# (LBMAPI_NONE: VB6 without a mail program); f_web34, f_web34b (the WebBrowser, Phase 34) talk to web34_server.py (HTTP 47130). w_* tests (a program's own window classes): Linux (winapi_wnd.inc), win32, win64 (winui.c). f_xwin (the windows of other programs, Phase 38) runs on an X screen of its own with a window manager (xwin_server).
 # Copyright (C) 2026 Demosthenes Koptsis. GPL-3.0-or-later.
 #   python3 tests/dev/run_tests.py [names...]
 import glob, os, shutil, subprocess, sys, time
@@ -198,6 +198,36 @@ def web_server(work):
     return p
 
 
+def xwin_server():
+    """f_xwin (Phase 38: the windows of other programs): an X screen of its own (Xvfb) with a window manager of EWMH
+    (xfwm4 or marco), on which the program and the second program it starts have their windows; None if there is
+    none of them. The processes and the DISPLAY"""
+    wm = shutil.which('xfwm4') or shutil.which('marco')
+    if not shutil.which('Xvfb') or not wm:
+        return None
+    r, w = os.pipe()
+    xv = subprocess.Popen(['Xvfb', '-displayfd', str(w), '-screen', '0', '1280x1024x24', '-nolisten', 'tcp'],
+                          pass_fds=(w,), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    os.close(w)
+    num = b''
+    while not num.endswith(b'\n'):
+        c = os.read(r, 1)
+        if not c:
+            break
+        num += c
+    os.close(r)
+    if not num.strip():
+        xv.kill()
+        return None
+    disp = ':' + num.decode().strip()
+    env = dict(os.environ, DISPLAY=disp)
+    env.pop('WAYLAND_DISPLAY', None)
+    args = [wm, '--compositor=off'] if wm.endswith('xfwm4') else [wm, '--replace']
+    wmp = subprocess.Popen(args, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(2)
+    return [xv, wmp], disp
+
+
 def main():
     names = sys.argv[1:] or sorted(os.path.basename(d) for d in glob.glob(os.path.join(HERE, '*')) if os.path.isdir(d)
                                    and glob.glob(os.path.join(d, '*.vbp'))
@@ -275,7 +305,7 @@ def run_all(names, rt, target):
             print(f"FAIL {n} (compile): {e}")
             failed += 1
             continue
-        exe = os.path.join(work, 'prog')
+        exe = os.path.join(work, 'XWin' if n == 'f_xwin' else 'prog')   # (f_xwin starts itself again: App.EXEName)
         exe = build_exe(csrc, exe, rt, target=target) or exe
         env = oracle_env()
         sp, ports = port_pair(work) if n.endswith('comm') else (None, {})
@@ -284,12 +314,28 @@ def run_all(names, rt, target):
             env.update(mapi_store(n, target))
         if n.startswith('f_web34'):
             sp = web_server(work)
+        xs = None
+        if n.startswith('f_xwin'):
+            xs = xwin_server()
+            if not xs:
+                print(f"---- {n}: needs Xvfb and a window manager of EWMH (xfwm4 or marco) for the windows of other programs")
+                pending += 1
+                continue
+            env['DISPLAY'] = xs[1]
+            env.pop('WAYLAND_DISPLAY', None)
+            if target == 'linux':
+                env['QT_QPA_PLATFORM'] = 'xcb'
         if n.startswith(('f_inet', 'f_xmlhttp')):
             sp = inet_server(work)
             ca = os.path.join(HERE, 'work', '.tls', 'ca.pem')    # HTTPS: the certificates the tests trust
             env['VBRT_CA_FILE'] = ca if target == 'linux' else 'Z:' + ca.replace('/', '\\')
         cmd = [exe]
-        if target != 'linux':                             # Wine on a virtual X screen (Xvfb)
+        if target != 'linux' and xs:                      # Wine on the X screen of the test (f_xwin)
+            cmd = ['wine', exe]
+            env.pop('QT_QPA_PLATFORM', None)
+            env.setdefault('WINEDEBUG', '-all')
+            env.setdefault('WINEDLLOVERRIDES', WINE_D3D)
+        elif target != 'linux':                           # Wine on a virtual X screen (Xvfb)
             cmd = ['xvfb-run', '-a', '-s', '-screen 0 1024x768x24', 'wine', exe]
             env.pop('QT_QPA_PLATFORM', None)
             env.setdefault('WINEDEBUG', '-all')
@@ -310,6 +356,9 @@ def run_all(names, rt, target):
         finally:
             if sp:
                 sp.kill()
+            for xp in (xs[0] if xs else [])[::-1]:      # (the window manager, then the X screen: by their pids)
+                xp.kill()
+                xp.wait()
             if lim:
                 resource.setrlimit(resource.RLIMIT_AS, lim)
         out = os.path.join(work, 'expected', n + '.txt')

@@ -22,6 +22,30 @@ static vb_i32 win_find_window(vb_i32 parent, vb_i32 after, const QString &cls, c
     if (!r) *err = (vb_i32)GetLastError();
     return (vb_i32)(intptr_t)r;
 }
+/* the windows of other programs (otherwnd.inc, Phase 38): user32's own */
+static vb_i32 win_find_top(const QString &cls, const QString &title)
+{
+    std::wstring wc = cls.toStdWString(), wt = title.toStdWString();
+    return (vb_i32)(intptr_t)FindWindowW(cls.isEmpty() ? nullptr : wc.c_str(), title.isEmpty() ? nullptr : wt.c_str());
+}
+static bool win_mine(HWND h) { DWORD p = 0; GetWindowThreadProcessId(h, &p); return p == GetCurrentProcessId(); }
+static BOOL CALLBACK win_tops_cb(HWND h, LPARAM lp)
+{
+    if (!win_mine(h)) ((std::vector<vb_i32> *)lp)->push_back((vb_i32)(intptr_t)h);   /* (the program's: its forms) */
+    return TRUE;
+}
+static void win_tops(std::vector<vb_i32> &hs) { EnumWindows(win_tops_cb, (LPARAM)&hs); }
+static vb_i32 win_foreground(void) { HWND h = GetForegroundWindow(); return h && !win_mine(h) ? (vb_i32)(intptr_t)h : 0; }
+static vb_i32 win_at(int x, int y) { POINT p = { x, y }; HWND h = WindowFromPoint(p); return h && !win_mine(h) ? (vb_i32)(intptr_t)h : 0; }
+static vb_i32 win_getwindow(vb_i32 h, int cmd) { return (vb_i32)(intptr_t)GetWindow(h ? (HWND)(intptr_t)h : GetDesktopWindow(), (UINT)cmd); }
+static QString win_title(vb_i32 h)
+{
+    wchar_t b[1024];
+    int n = GetWindowTextW((HWND)(intptr_t)h, b, 1024);
+    return QString::fromWCharArray(b, n > 0 ? n : 0);
+}
+static vb_i32 win_pid(vb_i32 h) { DWORD p = 0; GetWindowThreadProcessId((HWND)(intptr_t)h, &p); return (vb_i32)p; }
+static void win_activate(vb_i32 h) { SetForegroundWindow((HWND)(intptr_t)h); }
 /* CreateWindowEx of a message-only window on Windows: user32's own (winapi_wnd.inc) */
 static vb_i32 win_create_window(const QString &cls, vb_i32 atom, const QString &title, vb_i32 ex, vb_i32 style, int x, int y,
                                 int cx, int cy, vb_i32 parent, vb_i32 menu, vb_i32 inst, void *param, vb_i32 *err)
