@@ -1,0 +1,8 @@
+address True
+lstrcpyn [This is a test.]
+lstrlen 15
+size 16
+bytes 54 68 69 73 20 69 73 20 61 20 74 65 73 74 2E 0 
+offset 10 t
+same True
+strconv [This is a test.]

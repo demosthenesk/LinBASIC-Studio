@@ -2079,6 +2079,7 @@ class Compiler:
                             proc = 'LBX_SPROC' if label.startswith('LBX_STDCALL') else 'LBX_CPROC'
                             self.protos.append(f'{proc}(LBX_{sym.cname}) __asm__({label});')
                             fn, state = f'(void *)LBX_{sym.cname}', 2
+                            sym.static_obj = True       # (AddressOf of it: the address of its symbol, issue #13)
                             if it.lib not in self.static_libs:
                                 self.static_libs.append(it.lib)
                         self.protos.append(f'static vb_declare {sym.cname} = {{ "{c_utf8(it.lib)}", '
@@ -5436,7 +5437,14 @@ class ProcGen:
             s = self.lookup(e.name, e, create=False)
         if s is not None and s.kind == 'prop' and not getattr(s, 'cls', None):
             s = s.get or s.let or s.set          # a Property of a module: VB6 takes its address too (issue #2)
+        if s is not None and s.kind == 'proc' and getattr(s, 'static_obj', False):
+            # a Declare of an object file (Lib "x.obj" / "x.o"): the address of its symbol - a procedure or the data
+            # of a block (bin2coff, objcopy -I binary), as EXTERN of MASM / POASM gives it (issue #13, an extension of
+            # LinBASIC Studio); a number of 32 bits as VarPtr's, the runtime's map on 64-bit systems (dll.c)
+            return E(f'vb_extaddr((const void *)LBX_{s.cname})', 'Long')
         if s is None or s.kind != 'proc' or getattr(s, 'cls', None) or getattr(s, 'dll', False):
+            if s is not None and s.kind == 'proc' and getattr(s, 'dll', False):
+                self.err(f"AddressOf of a Declare needs an object file (Lib \"x.obj\" / \"x.o\"): {e.name}", e)
             self.err(f"AddressOf needs a Sub or Function of a standard module: {e.name}", e)
         th = 'AO_' + s.cname
         if th not in self.c.addressof:

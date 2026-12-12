@@ -913,7 +913,7 @@ def static_objects(csrc, target, td, tcc=False, tlib=None):
     when it is there (x.obj for Windows, x.o for Linux), so one project can carry both. A .lib may be (or hold) the
     import library of a DLL (issue #12): mingw-w64's ld reads it as it is; for tcc its procedures become .def files
     and, where tcc cannot match the names, an archive of stubs (coff.tcc_imports)."""
-    from .coff import coff_to_elf, read_lib, tcc_imports, is_coff, CoffError, I386, AMD64
+    from .coff import coff_to_elf, read_lib, tcc_imports, is_coff, CoffError, I386, AMD64, coff_data_only, coff_retarget
     paths = []
     imports = []
     for t in [csrc] + [u for _, u in getattr(csrc, 'units', ())]:
@@ -942,6 +942,18 @@ def static_objects(csrc, target, td, tcc=False, tlib=None):
                     raise SystemExit(f"lbvc: {f}: a 32-bit object; a Linux program of LinBASIC Studio is 64-bit")
                 (archives if data.startswith(b'!<arch>\n') else out).append(f)
                 continue
+            if is_coff(data) and coff_data_only(data):
+                # an object of data alone made for Windows (bin2coff, issue #13): the same bytes, an ELF object of
+                # x86-64 with the names of Linux (_pString -> pString)
+                try:
+                    elf = coff_to_elf(coff_retarget(data, AMD64), f, rename=False)
+                except CoffError as e:
+                    raise SystemExit(f"lbvc: {e}")
+                o = os.path.join(td, f"lbx{len(out)}_d.o")
+                with open(o, 'wb') as fh:
+                    fh.write(elf)
+                out.append(o)
+                continue
             raise SystemExit(f"lbvc: {f}: an object file of Windows; for a Linux program put an ELF object "
                              f"({os.path.splitext(name)[0]}.o or .a) next to it")
         machine = I386 if target == 'win32' else AMD64
@@ -958,14 +970,26 @@ def static_objects(csrc, target, td, tcc=False, tlib=None):
             continue
         else:
             raise SystemExit(f"lbvc: {f}: not an object file of Windows (COFF .obj or .lib)")
-        for mname, m in members:
+        retarget = False
+        for k, (mname, m) in enumerate(members):
             mm = int.from_bytes(m[:2], 'little')
             if mm != machine:
+                if coff_data_only(m):           # data alone (bin2coff, issue #13): the same for x86 and x64
+                    members[k] = (mname, coff_retarget(m, machine))
+                    retarget = True
+                    continue
                 raise SystemExit(f"lbvc: {f}: an object of {'x64' if mm == AMD64 else 'x86'}, the program is {target}")
         for i in imps:
             if i['machine'] != machine:
                 raise SystemExit(f"lbvc: {f}: an import library of {'x64' if i['machine'] == AMD64 else 'x86'}, "
                                  f"the program is {target}")
+        if not tcc and retarget:              # mingw-w64's ld: the objects made for its machine
+            for k, (mname, m) in enumerate(members):
+                o = os.path.join(td, f"lbx{len(out)}_{k}.obj")
+                with open(o, 'wb') as fh:
+                    fh.write(m)
+                out.append(o)
+            continue
         if not tcc:                           # mingw-w64's ld reads them as they are
             (archives if data.startswith(b'!<arch>\n') else out).append(f)
             continue

@@ -63,6 +63,65 @@ def tcc_name(name):
 STDCALL_NAME = re.compile(r'^_[^@]+@\d+$')        # _F@8: a __stdcall procedure of 32-bit Windows
 
 
+def coff_data_only(data):
+    """an object of data alone (bin2coff's, a block of bytes): no code and no relocation in what is kept, so it is
+    the same for x86, x64 and Linux - only the names differ (issue #13)"""
+    if not is_coff(data):
+        return False
+    machine, nsec, _, _, _, optsize, _ = struct.unpack_from('<HHIIIHH', data, 0)
+    kept = 0
+    for i in range(nsec):
+        o = 20 + optsize + i * 40
+        name = data[o:o + 8].rstrip(b'\0').decode('latin-1')
+        nrel = struct.unpack_from('<H', data, o + 32)[0]
+        flags = struct.unpack_from('<I', data, o + 36)[0]
+        out = _out_section(name if not name.startswith('/') else '.data', flags)
+        if out is None:
+            continue
+        if out == '.text' or nrel:
+            return False
+        kept += 1
+    return kept > 0
+
+
+def coff_retarget(data, machine):
+    """the COFF object of data alone made for the other machine: x86 names have an underscore before a C name
+    (_pString), x64 ones not (pString) - its external names change with it"""
+    m0, nsec, ts, symoff, nsym, optsize, ch = struct.unpack_from('<HHIIIHH', data, 0)
+    if m0 == machine:
+        return data
+    strtab_off = symoff + nsym * 18
+    old_tab = data[strtab_off + 4:strtab_off + struct.unpack_from('<I', data, strtab_off)[0]] \
+        if len(data) >= strtab_off + 4 else b''
+    new_tab = bytearray(old_tab)
+    syms = bytearray(data[symoff:strtab_off])
+    i = 0
+    while i < nsym:
+        o = i * 18
+        raw = bytes(syms[o:o + 8])
+        sclass, naux = syms[o + 16], syms[o + 17]
+        if sclass in (2, 105):                       # EXTERNAL, WEAK_EXTERNAL
+            if raw[:4] == b'\0\0\0\0':
+                so = struct.unpack_from('<I', raw, 4)[0] - 4
+                name = old_tab[so:old_tab.index(b'\0', so)].decode('latin-1')
+            else:
+                name = raw.rstrip(b'\0').decode('latin-1')
+            if machine == AMD64 and name.startswith('_') and not STDCALL_NAME.match(name):
+                name = name[1:]
+            elif machine == I386 and not name.startswith(('_', '@', '?')):
+                name = '_' + name
+            nb = name.encode('latin-1')
+            if len(nb) <= 8:
+                syms[o:o + 8] = nb.ljust(8, b'\0')
+            else:
+                syms[o:o + 8] = b'\0\0\0\0' + struct.pack('<I', len(new_tab) + 4)
+                new_tab += nb + b'\0'
+        i += 1 + naux
+    head = bytearray(data[:symoff])
+    struct.pack_into('<H', head, 0, machine)
+    return bytes(head) + bytes(syms) + struct.pack('<I', len(new_tab) + 4) + bytes(new_tab)
+
+
 def coff_to_elf(data, what='object', rename=True):
     if not is_coff(data):
         raise CoffError(f"{what}: not an object file of Windows (Microsoft COFF)")

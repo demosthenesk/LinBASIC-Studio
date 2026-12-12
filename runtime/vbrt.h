@@ -1072,6 +1072,7 @@ extern VB_IMPORT vb_i32 vb_lastdllerr;                     /* Err.LastDllError *
 void vb_setlasterr(vb_i32 e);                             /* the last error of a procedure of the runtime */
 vb_i32 vb_varptr_elem(const void *p, vb_i32 size, const vbarr *a);   /* VarPtr(a(0)): the rest too */
 vb_i32 vb_varptr(const void *p, vb_i32 size);
+vb_i32 vb_extaddr(const void *p);                  /* AddressOf a Declare of an object file (issue #13) */
 vb_i32 vb_varptr_udt(const void *p, vb_i32 size, const vb_udt *u);   /* VarPtr of a Type (its VB6 layout for a DLL) */
 vb_i32 vb_varptr_str(const vbs *p);           /* VarPtr of a String variable (its 4-byte BSTR pointer for CopyMemory) */
 vb_i32 vb_varptr_var(const vbvar *p);        /* VarPtr of a Variant variable (its bytes 8..11 as VB6's for CopyMemory) */

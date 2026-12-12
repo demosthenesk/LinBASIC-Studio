@@ -14,7 +14,10 @@
 > encryption), the certificates of `crypt32` (stores, self-signed certificates, PFX files, chains), `bcrypt`,
 > `ncrypt` and SChannel of `secur32` (TLS 1.0 to 1.3 for clients and servers), so VbAsyncSocket's `cTlsSocket` runs
 > on Linux with each of its TLS modules, a TLS server with its own certificate too (see
-> [Cryptography](#cryptography)).
+> [Cryptography](#cryptography)). **Data in object files** (issue #13): `AddressOf` of a `Declare` of an object file
+> gives the address of its symbol, a block of data too (bin2coff, `objcopy -I binary`), as `EXTERN` of MASM / POASM,
+> and an object of data alone made for one system links into the programs of the others (see
+> [Data in object files](#data-in-object-files)).
 >
 > **1.7.0** has the **Windowless Controls** of MSWLESS.OCX and
 > the old controls of the VB6 CD (Threed, Gauge, Graph, Grid, Outline, Spin, AniButton, KeyState; see
@@ -1956,6 +1959,39 @@ MyProject/
 
 This example is the test `tests/link/t_readme` of the source, and every combination is checked:
 Linux with gcc and TinyCC, and Windows 32-bit and 64-bit with mingw-w64 and TinyCC.
+
+### Data in object files
+
+`AddressOf` of a `Declare` of an object file gives the address of its symbol, as `EXTERN` of MASM and POASM
+does: a procedure, or a block of data (a file made into an object by bin2coff or `objcopy -I binary`). This is
+LinBASIC Studio's own; VB6 takes `AddressOf` only of a procedure of a standard module. Declare the symbol as a
+`CDecl` Sub without arguments (or give its name with `Alias`):
+
+```vb
+Private Declare Sub pString CDecl Lib "Text.obj" ()          ' bin2coff Text.txt Text.obj pString
+Private Declare Function lstrcpynA Lib "kernel32" (ByVal lpString1 As String, _
+    ByVal lpString2 As Long, ByVal iMaxLength As Long) As Long
+
+Dim p As Long, s As String
+p = AddressOf pString                                         ' the first byte of the data
+s = String$(1024, vbNullChar)
+lstrcpynA s, p, 1023                                          ' a C string into a String
+s = Left$(s, InStr(s, vbNullChar) - 1)                       ' "This is a test."
+```
+
+* The address is a number of 32 bits, as `VarPtr` gives (see [Windows API](#windows-api)): on 64-bit
+  Windows and on Linux the runtime turns it, and `p + n` inside the block, into the real address when a
+  `Declare` gets it (`CopyMemory`, `lstrcpynA` …).
+* An object file of data alone (no code, nothing to relocate) is the same on every system: an x86 one links
+  into Windows 64-bit and Linux programs too, and an x64 one into 32-bit ones; its names are made those of
+  the system (`_pString` of x86 is `pString` of x64 and Linux). An object with code needs the object of
+  its system (`win32\`, `win64\`, `linux/`), as above.
+* On Linux, `objcopy -I binary -O elf64-x86-64 --redefine-sym _binary_Text_txt_start=pString Text.txt Text.o`
+  makes the object of a file with the name the `Declare` above uses (`Lib "Text.obj"` finds `Text.o`).
+* The address is the program's own: on 64-bit systems it is a `Long` the runtime knows, not a real address in a
+  `LongLong` (a `Declare` that takes `ByVal ... As LongLong` gets the number as it is).
+
+This is the test `tests/link/t_extern` (Erol-2022's `Text.obj` of the issue).
 
 ### Assembler
 

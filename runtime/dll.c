@@ -130,6 +130,9 @@ static amap *map_find(vb_i64 addr, vb_i32 size)
 }
 
 vb_i32 vb_varptr(const void *p, vb_i32 size) { return map_addr(p, size); }
+/* AddressOf a Declare of an object file (issue #13): its symbol - the data of a block or a procedure, whose size the
+   program does not know (16 MB of it are in the map, for an address inside it) */
+vb_i32 vb_extaddr(const void *p) { return map_addr(p, 0x01000000); }
 /* VarPtr(a(0)): the element and those after it (GradientFill hDC, VarPtr(Vert(0)), 5, ...) */
 vb_i32 vb_varptr_elem(const void *p, vb_i32 size, const vbarr *a)
 {

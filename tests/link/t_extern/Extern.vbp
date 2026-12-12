@@ -1,0 +1,4 @@
+Type=Exe
+Module=ModExt; ModExt.bas
+Startup="Sub Main"
+Name="Extern"
