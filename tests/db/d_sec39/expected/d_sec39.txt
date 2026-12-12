@@ -1,0 +1,69 @@
+user admin
+users 6
+  user A groups Users
+  user admin groups Admins Users
+  user B groups Users
+  user Creator groups
+  user Engine groups
+  user C groups G1
+groups 3
+  group Admins users admin
+  group Users users A admin B
+  group G1 users C
+  err ws C wrong: 3029 Not a valid account name or password.
+  perm Tables/T1 A = 983294 all 983294 owner A
+  perm Tables/T1 B = 20 all 20 owner A
+  perm Tables/T1 Users = 0 all 0 owner A
+  perm Tables/T2 B = 0 all 0 owner A
+  perm Databases/MSysDb Users = 14 all 14 owner A
+  perm Tables/T2 B = 20 all 20 owner B
+  perm Tables/T1 C = 52 all 52 owner A
+child b user B
+  read T1: 1
+  read SELECT ID FROM T2: 2
+  err exec INSERT INTO T1 VALUES (5, 'five'): 3107 Record(s) cannot be added; no insert permission on 'T1'.
+  perm Tables/T2 B = 20 all 20 owner B
+  exec ok INSERT INTO T1 VALUES (6, 'six')
+  read SELECT COUNT(*) FROM T1: 2
+  err exec DELETE FROM T1: 3109 Record(s) cannot be deleted; no delete permission on 'T1'.
+child d user B
+  read T1: 1
+  err exec UPDATE T1 SET S = 'x': 3108 Record(s) cannot be edited; no update permission on 'T1'.
+  err ws0 C wrong: 3029 Not a valid account name or password.
+child p ws True
+child m user admin
+  err read T1: 3112 Record(s) cannot be read; no read permission on 'T1'.
+ado
+  err ado open B: -2147217843 Not a valid account name or password.
+  err ado open Nobody: -2147217843 Not a valid account name or password.
+  ado open admin ok
+  err ado read SELECT ID FROM T1: -2147217911 Record(s) cannot be read; no read permission on 'T1'.
+  ado open B ok
+  ado read T1: 1
+  ado read SELECT ID FROM T2: 2
+  err ado exec UPDATE T1 SET S = 'y': -2147217911 Record(s) cannot be edited; no update permission on 'T1'.
+  err ado exec INSERT INTO T1 VALUES (7, 'seven'): -2147217911 Record(s) cannot be added; no insert permission on 'T1'.
+  ado open admin ok
+adox users 6: A admin B C Creator Engine
+adox groups 3: Admins G1 Users
+adox B groups: Users
+adox Users users: admin A B
+  err append D again: -2147467259 Account name already exists.
+adox D groups: G2
+  getperm A T1 1 = -1072722688
+  getperm B T1 1 = -2147482624
+  getperm B T2 1 = -2147482624
+  getperm D T1 1 = 0
+  getperm Users T1 1 = 0
+  getperm Admins T1 1 = -1072706304
+  getperm Users  3 = -2147481088
+  getperm Users  1 = -1072706304
+  getperm D T1 1 = -2147482624
+  getperm D T1 1 = -2147449856
+  getperm D T1 1 = -2147482624
+  getperm D T1 1 = -1073740800
+  getperm G2 T2 1 = -2147482624
+  getperm D T1 1 = 0
+adox users 8: A admin B C Creator Engine D E2
+  err delete E2 again: 3265 Item cannot be found in the collection corresponding to the requested name or ordinal.
+adox users 7: A admin B C Creator Engine D

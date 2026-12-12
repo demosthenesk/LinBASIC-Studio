@@ -3,8 +3,8 @@
  * Properties of the Jet OLE DB provider, with the defaults, the orders and the errors of the original (VB6 oracle
  * tests/db/d_adox, decision 29/11/2026: ADOX of our own, so that it works with the ADO of LinBASIC Studio on every
  * system and needs neither MDAC nor Wine). Included by ado.c: a Catalog's connection is an ADODB.Connection of ado.c,
- * a View's or a Procedure's Command an ADODB.Command, the Properties those of ADO. Users and Groups need the system
- * database of Jet's workgroup security, which LinBASIC Studio has not: their errors are Jet's without one.
+ * a View's or a Procedure's Command an ADODB.Command, the Properties those of ADO. Users and Groups: the workgroup
+ * security of Jet (daosec.inc, phase 39), with a system database; without one their errors are Jet's.
  * Copyright (C) 2026 Demosthenes Koptsis.
  * GPL-3.0-or-later WITH the LinBASIC Studio Runtime Library Exception (RUNTIME-EXCEPTION). */
 
@@ -12,6 +12,8 @@ extern const vb_class vb_cls_adox_catalog, vb_cls_adox_table, vb_cls_adox_column
     vb_cls_adox_view, vb_cls_adox_procedure, vb_cls_adox_tables, vb_cls_adox_columns, vb_cls_adox_indexes,
     vb_cls_adox_keys, vb_cls_adox_views, vb_cls_adox_procedures, vb_cls_adox_group, vb_cls_adox_user;
 static const vb_class vb_cls_adox_ctx;
+static vbvar secl_new(int kind, vbobj cat, const char *owner, vb_i32 ikind, vb_i32 argc, vbvar *argv);   /* (phase 39) */
+int jet_strcasecmp8(const char *a, const char *b);   /* jetcp.c */
 vbvar vb_dao_engine_member(const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv);   /* dao.c */
 
 /* the ADO types ADOX adds (DataTypeEnum) */
@@ -60,7 +62,7 @@ static ddb *ctx_db(vbobj ctx) { return DB(ctx_cn(ctx)->db); }
 static vbobj ctx_dbo(vbobj ctx) { return ctx_cn(ctx)->db; }
 static const char *db_key(vbobj ctx) { ddb *d = ctx_db(ctx); return d->jetfile ? d->jetfile : d->file ? d->file : ""; }
 
-typedef struct xcat { vbobjh h; vbobj ctx; xlist tables, views, procs; int tl, vl, pl; } xcat;
+typedef struct xcat { vbobjh h; vbobj ctx; xlist tables, views, procs; int tl, vl, pl; int secmark; } xcat;   /* secmark: phase 39 */
 
 typedef struct xtab {
     vbobjh h;
@@ -1039,7 +1041,10 @@ static vbvar cat_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
         vbvar t = xcoll_new(k, o);
         return vb_late(t, "item", kind, argc, argv);
     }
-    if (!strcmp(name, "users") || !strcmp(name, "groups")) { raise(3251, "Provider", MSG_NOTCAPABLE); return vb_v_empty(); }
+    if (!strcmp(name, "users") || !strcmp(name, "groups")) {
+        if (!c->ctx || !ctx_open(c->ctx) || !secx_available()) { raise(3251, "Provider", MSG_NOTCAPABLE); return vb_v_empty(); }
+        return secl_new(name[0] == 'u' ? 1 : 2, o, 0, kind, argc, argv);
+    }
     if (!strcmp(name, "create")) {
         if (argc < 1) { vb_raise(450); return vb_v_empty(); }
         return cat_create(c, argv[0]);
@@ -1549,13 +1554,128 @@ static vbvar xc_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbva
     return vb_v_empty();
 }
 
-/* ---------------------------------------------------------------- Users, Groups (no system database) */
-typedef struct xsec { vbobjh h; char *name; } xsec;
+/* ---------------------------------------------------------------- Users, Groups (phase 39)
+ * With a workgroup file (Jet OLEDB:System database, DBEngine.SystemDB) the accounts of daosec.inc (dao.c): Users and
+ * Groups of the Catalog sorted by name, the users of a group in the order of the file, Append / Delete,
+ * ChangePassword, GetPermissions / SetPermissions with the rights of ADOX (VB6 oracle tests/db/d_sec39). Without one,
+ * the errors of Jet without a system database (d_adox). */
+typedef struct xsec { vbobjh h; char *name; vbobj cat; } xsec;     /* cat: the Catalog (counted), 0 a new one */
+typedef struct xsecl { vbobjh h; int kind; vbobj cat; char *owner; } xsecl;   /* 1 Users, 2 Groups, 3 a user's Groups, 4 a group's Users */
+extern const vb_class vb_cls_adox_users, vb_cls_adox_groups;
 static void sec_init(vbobj o) { ((xsec *)o)->name = strdup(""); }
-static void sec_clear(vbobj o) { free(((xsec *)o)->name); }
+static void sec_clear(vbobj o) { xsec *s = (xsec *)o; free(s->name); if (s->cat) vb_orelease(s->cat); }
+static void secl_clear(vbobj o) { xsecl *l = (xsecl *)o; free(l->owner); if (l->cat) vb_orelease(l->cat); }
+static int secl_group(xsecl *l) { return l->kind == 2 || l->kind == 3; }
+static const char *secl_src(xsecl *l) { return secl_group(l) ? "ADOX.Groups" : "ADOX.Users"; }
+static acn *sec_cn(vbobj cat) { xcat *c = cat ? (xcat *)vb_oid(cat) : 0; return c && c->ctx ? ctx_cn(c->ctx) : 0; }
+static ddb *sec_db(vbobj cat) { xcat *c = cat ? (xcat *)vb_oid(cat) : 0; return c && c->ctx && ctx_open(c->ctx) ? ctx_db(c->ctx) : 0; }
+static vbvar secl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found);
+/* a Users / Groups collection; with arguments its Item (called directly: the arguments stay the caller's, whose
+ * ByRef values the late call copies back) */
+static vbvar secl_new(int kind, vbobj cat, const char *owner, vb_i32 ikind, vb_i32 argc, vbvar *argv)
+{
+    xsecl *l = (xsecl *)vb_onew(kind == 2 || kind == 3 ? &vb_cls_adox_groups : &vb_cls_adox_users);
+    l->kind = kind; l->cat = cat; vb_oaddref(cat); l->owner = owner ? strdup(owner) : 0;
+    if (!argc) return retobj((vbobj)l);
+    vb_oaddref((vbobj)l);
+    int f;
+    vbvar r = secl_member((vbobj)l, "item", ikind, argc, argv, &f);
+    vb_orelease((vbobj)l);
+    return r;
+}
+static vbobj sec_obj(const char *name, int group, vbobj cat)
+{
+    xsec *s = (xsec *)vb_onew(group ? &vb_cls_adox_group : &vb_cls_adox_user);
+    setstr(&s->name, name);
+    if (cat) { s->cat = cat; vb_oaddref(cat); }
+    return (vbobj)s;
+}
+static int secl_names(xsecl *l, char ***v)
+{
+    if (l->kind <= 2) {
+        xcat *c = (xcat *)vb_oid(l->cat);
+        if (c->secmark < 0) c->secmark = secx_mark();
+        return secx_names(l->kind == 2, c->secmark, v);
+    }
+    return secx_members(l->owner, l->kind == 4, v);
+}
+static void names_free(char **v, int n) { for (int i = 0; i < n; i++) free(v[i]); free(v); }
+static vb_i32 secl_count(vbobj o) { char **v; int n = secl_names((xsecl *)vb_oid(o), &v); names_free(v, n); return n; }
+static vbvar secl_item_at(xsecl *l, int i)
+{
+    char **v; int n = secl_names(l, &v);
+    vbvar r = vb_v_empty();
+    if (i >= 0 && i < n) r = retobj(sec_obj(v[i], l->kind == 2 || l->kind == 3, l->cat));
+    names_free(v, n);
+    return r;
+}
+static vbvar secl_each(vbobj o, vb_i32 i) { return secl_item_at((xsecl *)vb_oid(o), i); }
+static int secl_find(xsecl *l, vbvar key)
+{
+    char **v; int n = secl_names(l, &v), k = -1;
+    vbvar kv = vb_v_letval(key);
+    if (kv.vt == VT_BSTR) { const char *nm = vb_stoutf8(vb_v2s(kv)); for (int i = 0; i < n && k < 0; i++) if (!jet_strcasecmp8(v[i], nm)) k = i; }
+    else { long i = vb_v2l(kv); if (i >= 0 && i < n) k = (int)i; }
+    names_free(v, n);
+    return k;
+}
+static const char *sec_arg_name(vbvar v, int *group_obj)
+{
+    v = vb_v_letval(v);
+    if (v.vt == VT_DISPATCH && v.u.o) {
+        vbobj o = vb_oid(v.u.o);
+        if (o->cls == &vb_cls_adox_user || o->cls == &vb_cls_adox_group) { if (group_obj) *group_obj = o->cls == &vb_cls_adox_group; return ((xsec *)o)->name; }
+    }
+    return vb_stoutf8(vb_v2s(v));
+}
+static vbvar secl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
+{
+    xsecl *l = (xsecl *)vb_oid(o);
+    *found = 1;
+    if (!strcmp(name, "count")) return vb_v_l(secl_count(o));
+    if (!strcmp(name, "item") || !strcmp(name, "")) {
+        if (argc < 1) { vb_raise(450); return vb_v_empty(); }
+        int i = secl_find(l, argv[0]);
+        if (i < 0) { raise(3265, secl_src(l), MSG_NOTFOUND); return vb_v_empty(); }
+        vbvar it = secl_item_at(l, i);
+        if (is_set(kind) || argc > 1) return vb_late(it, "", kind, argc - 1, argv + 1);
+        return it;
+    }
+    if (!strcmp(name, "refresh")) return vb_v_empty();
+    if (!strcmp(name, "append")) {
+        if (argc < 1) { vb_raise(450); return vb_v_empty(); }
+        char *nm = strdup(sec_arg_name(argv[0], 0));
+        int e = 0;
+        if (l->kind <= 2) {
+            char *pw = strdup(argc > 1 && !missing(argc, argv, 1) ? vb_stoutf8(vb_v2s(argv[1])) : "");
+            e = secx_exists(nm, -1) ? 3390 : secx_add(nm, pw, l->kind == 2);
+            free(pw);
+        } else e = l->kind == 3 ? secx_member(l->owner, nm) : secx_member(nm, l->owner);
+        if (e == 3390) provider_raise(sec_cn(l->cat), -2147467259, 3390, "Account name already exists.");
+        else if (e == 3030) provider_raise(sec_cn(l->cat), -2147467259, 3030, "Not a valid account name.");   /* (the name: Jet's 3030) */
+        else if (e) provider_raise(sec_cn(l->cat), -2147467259, e, "Cannot perform this operation.");
+        free(nm);
+        return vb_v_empty();
+    }
+    if (!strcmp(name, "delete")) {
+        if (argc < 1) { vb_raise(450); return vb_v_empty(); }
+        int i = secl_find(l, argv[0]);
+        if (i < 0) { raise(3265, secl_src(l), MSG_NOTFOUND); return vb_v_empty(); }
+        if (l->kind <= 2) {
+            char **v; int n = secl_names(l, &v);
+            int e = secx_delete(v[i], l->kind == 2);
+            names_free(v, n);
+            if (e) provider_raise(sec_cn(l->cat), -2147467259, e, "Cannot perform this operation.");
+        }
+        return vb_v_empty();
+    }
+    *found = 0;
+    return vb_v_empty();
+}
 static vbvar sec_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
 {
     xsec *s = (xsec *)vb_oid(o);
+    int grp = o->cls == &vb_cls_adox_group;
     *found = 1;
     if (!strcmp(name, "name") || !strcmp(name, "")) {
         if (is_set(kind)) { setstr(&s->name, vb_stoutf8(vb_v2s(argv[argc - 1]))); return vb_v_empty(); }
@@ -1564,14 +1684,45 @@ static vbvar sec_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     if (!strcmp(name, "properties")) return xprops(o, 0, 0, 0, 0, 0, kind, argc, argv);
     if (!strcmp(name, "parentcatalog")) {
         if (is_set(kind)) return vb_v_empty();
-        raise(3420, o->cls == &vb_cls_adox_user ? "ADOX.User" : "ADOX.Group", MSG_NOTVALID);
+        if (s->cat) return retobj(s->cat);
+        raise(3420, grp ? "ADOX.Group" : "ADOX.User", MSG_NOTVALID);
         return vb_v_empty();
     }
-    raise(3251, "Provider", MSG_NOTCAPABLE);    /* Groups, Users, GetPermissions, SetPermissions, ChangePassword */
+    if (!s->cat) { raise(3251, "Provider", MSG_NOTCAPABLE); return vb_v_empty(); }
+    if (!strcmp(name, "groups") && !grp) {
+        return secl_new(3, s->cat, s->name, kind, argc, argv);
+    }
+    if (!strcmp(name, "users") && grp) {
+        return secl_new(4, s->cat, s->name, kind, argc, argv);
+    }
+    if (!strcmp(name, "changepassword") && !grp) {
+        int e = secx_password(s->name, argc > 0 ? vb_stoutf8(vb_v2s(argv[0])) : "", argc > 1 ? vb_stoutf8(vb_v2s(argv[1])) : "");
+        if (e) provider_raise(sec_cn(s->cat), -2147217843, 3029, "Not a valid password.");
+        return vb_v_empty();
+    }
+    if (!strcmp(name, "getpermissions") || !strcmp(name, "setpermissions")) {
+        if (argc < (name[0] == 'g' ? 2 : 4)) { vb_raise(450); return vb_v_empty(); }
+        vbvar ov = vb_v_letval(argv[0]);
+        char *obj = ov.vt == VT_NULL || ov.vt == VT_EMPTY ? 0 : strdup(vb_stoutf8(vb_v2s(ov)));
+        int type = (int)vb_v2l(argv[1]);
+        ddb *d = sec_db(s->cat);
+        vbvar r = vb_v_empty();
+        if (name[0] == 'g') {
+            int e = 0; long p = secx_getperm(d, obj, type, s->name, &e);
+            if (e) provider_raise(sec_cn(s->cat), -2147217865, e, "The Microsoft Jet database engine cannot find the input table or query.");
+            else r = vb_v_l(p);
+        } else {
+            int e = secx_setperm(d, obj, type, s->name, (int)vb_v2l(argv[2]), (uint32_t)vb_v2l(argv[3]));
+            if (e) provider_raise(sec_cn(s->cat), -2147217865, e, "The Microsoft Jet database engine cannot find the input table or query.");
+        }
+        free(obj);
+        return r;
+    }
+    raise(3251, "Provider", MSG_NOTCAPABLE);
     return vb_v_empty();
 }
 
-static void cat_init(vbobj o) { (void)o; }
+static void cat_init(vbobj o) { ((xcat *)o)->secmark = -1; }
 #define XB(f) 0, 0, 0, f
 static const vb_class vb_cls_adox_ctx = { "Connection", sizeof(xctx), 0, 0, ctx_clear, 0, 0, 0, XB(0) };
 const vb_class vb_cls_adox_catalog = { "Catalog", sizeof(xcat), cat_init, 0, cat_clear, 0, 0, "tables", XB(cat_member) };
@@ -1589,6 +1740,8 @@ const vb_class vb_cls_adox_views = { "Views", sizeof(xcoll), 0, 0, coll_clear2, 
 const vb_class vb_cls_adox_procedures = { "Procedures", sizeof(xcoll), 0, 0, coll_clear2, 0, 0, "item", xc_each_count, xc_each_item, 0, xc_member };
 const vb_class vb_cls_adox_group = { "Group", sizeof(xsec), sec_init, 0, sec_clear, 0, 0, "name", XB(sec_member) };
 const vb_class vb_cls_adox_user = { "User", sizeof(xsec), sec_init, 0, sec_clear, 0, 0, "name", XB(sec_member) };
+const vb_class vb_cls_adox_users = { "Users", sizeof(xsecl), 0, 0, secl_clear, 0, 0, "item", secl_count, secl_each, 0, secl_member };
+const vb_class vb_cls_adox_groups = { "Groups", sizeof(xsecl), 0, 0, secl_clear, 0, 0, "item", secl_count, secl_each, 0, secl_member };
 
 /* CreateObject("ADOX.Catalog") ... */
 static vbobj adox_createobject(const char *progid)

@@ -60,11 +60,17 @@ class Session:
         self.readonly = False
         self.trans_pending = False
         self.changed = False
+        self.systemdb = ""                      # Utility > SYSTEM.MD?: the workgroup file (phase 39)
 
     def start(self):
         if self.srv is None:
             self.srv = Server()
             self.dbe = self.srv.create("DAO.DBEngine.36")
+            if self.systemdb:
+                try:
+                    self.dbe.let("SystemDB", self.systemdb)
+                except RtError:
+                    pass
             self.ws = self.dbe.get("Workspaces", 0)
         return self
 

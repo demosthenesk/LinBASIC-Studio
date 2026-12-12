@@ -235,7 +235,8 @@ int dao_check_db(ddb *d, const char *src)
 
 /* ---------------------------------------------------------------- collections */
 static const char *const COLL_NAMES[] = { "", "Workspaces", "Databases", "TableDefs", "QueryDefs", "Relations", "Recordsets",
-    "Fields", "Indexes", "Fields", "Fields", "Fields", "Parameters", "Errors", "Properties", "Containers" };
+    "Fields", "Indexes", "Fields", "Fields", "Fields", "Parameters", "Errors", "Properties", "Containers",
+    "Users", "Groups", "Groups", "Users", "Documents" };   /* phase 39: C_USERS..C_DOCUMENTS */
 
 dcoll *coll_new(int kind, vbobj owner)
 {
@@ -277,6 +278,10 @@ const char *obj_name(vbobj o)
     if (k == &vb_cls_dao_parameter) return ((dpar *)o)->name;
     if (k == &vb_cls_dao_recordset) return ((drs *)o)->source ? ((drs *)o)->source : "";
     if (k == &vb_cls_dao_property) return ((dprop *)o)->name;
+    if (k == &vb_cls_dao_user) return ((duser *)o)->name;        /* phase 39 */
+    if (k == &vb_cls_dao_group) return ((dgroup *)o)->name;
+    if (k == &vb_cls_dao_container) return ((dcont *)o)->name;
+    if (k == &vb_cls_dao_document) return ((ddoc *)o)->name;
     return "";
 }
 /* a parameter's name without its brackets: [Forms]![Dialog]![Date] -> Forms!Dialog!Date */
@@ -351,6 +356,7 @@ static ddb *coll_db(dcoll *c)
 /* a collection read from the database the first time it is used */
 static void coll_load(dcoll *c)
 {
+    if (c->kind >= C_USERS) { sec_coll_load(c); return; }   /* phase 39 (daosec.inc) */
     /* (TableDefs read when it was empty: read again - a table made since by SQL is in it; one made after it had
      * tables is not, until Refresh. VB6 oracle DEV-28 i15: a folder of an ISAM) */
     if (c->loaded && !(c->kind == C_TABLEDEFS && c->n == 0)) return;
@@ -437,6 +443,7 @@ static vbvar coll_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
         vbobj it = vb_v2obj(argv[0]);
         if (!it) return vb_v_empty();
         it = vb_oid(it);
+        if (c->kind >= C_USERS) { sec_coll_append(c, it); return vb_v_empty(); }   /* phase 39 */
         if (c->kind == C_PROPERTIES) {          /* (daoprops.inc) */
             if (!props_append(c, it)) coll_add(c, it);
             return vb_v_empty();
@@ -485,6 +492,7 @@ static vbvar coll_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
     if (!strcmp(name, "delete")) {
         if (argc != 1) { vb_raise(450); return vb_v_empty(); }
         char *nm = dao_str(argv[0]);
+        if (c->kind >= C_USERS) { sec_coll_delete(c, nm); return vb_v_empty(); }   /* phase 39 */
         int i = coll_find(c, nm);
         if (i < 0 && c->kind == C_PROPERTIES) { dao_raise(3270, coll_src(c), "Property not found."); return vb_v_empty(); }
         if (i < 0) { dao_raise(3265, coll_src(c), "Item not found in this collection."); return vb_v_empty(); }
@@ -514,7 +522,7 @@ static vbvar coll_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
 }
 
 /* ---------------------------------------------------------------- DBEngine */
-typedef struct deng { vbobjh h; dcoll *wss, *errs; char *inipath, *systemdb, *defuser, *defpwd; int logintimeout, deftype; } deng;
+typedef struct deng { vbobjh h; dcoll *wss, *errs; char *inipath, *systemdb, *defuser, *defpwd; int logintimeout, deftype, ws0init; } deng;
 static dws *ws_new(const char *name, const char *user);
 
 static dcoll *err_list(void) { return ((deng *)vb_oid(dao_engine()))->errs; }
@@ -548,6 +556,24 @@ vbobj vb_dao_dbengine(void) { return dao_engine(); }
 
 static vbvar ws_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found);
 
+/* phase 39: the default workspace logs in with DefaultUser / DefaultPassword in the workgroup of SystemDB when the
+ * program first uses it (3029 a wrong name or password, 3028 no workgroup file), as DAO does */
+static void sec_login_raise(int rc, const char *src)
+{
+    if (rc == 3028) dao_raise(3028, src, "Cannot start your application. The workgroup information file is missing or opened exclusively by another user.");
+    else dao_raise(rc, src, "Not a valid account name or password.");
+}
+static int ws0_ready(deng *e)
+{
+    if (e->ws0init) return 1;
+    int rc = sec_login(e->defuser, e->defpwd);
+    if (rc) { sec_login_raise(rc, "DAO.DBEngine"); return 0; }
+    e->ws0init = 1;
+    dws *w = (dws *)vb_oid(e->wss->items[0]);
+    free(w->user); w->user = strdup(e->defuser && *e->defuser ? e->defuser : "admin");
+    return 1;
+}
+
 static vbvar engine_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
 {
     deng *e = (deng *)vb_oid(o);
@@ -555,6 +581,7 @@ static vbvar engine_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, 
     *found = 1;
     dao_src = "DAO.DBEngine";
     if (!strcmp(name, "workspaces") || !strcmp(name, "")) {
+        if (!ws0_ready(e)) return vb_v_empty();
         if (argc == 0) return dao_retobj((vbobj)e->wss);
         int found2;
         return coll_member((vbobj)e->wss, "item", kind, argc, argv, &found2);
@@ -568,7 +595,7 @@ static vbvar engine_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, 
     if (!strcmp(name, "version")) return dao_vstr(dao_jet35 ? "3.51" : "3.6");
     if (!strcmp(name, "inipath") || !strcmp(name, "systemdb") || !strcmp(name, "defaultuser") || !strcmp(name, "defaultpassword")) {
         char **p = name[0] == 'i' ? &e->inipath : name[0] == 's' ? &e->systemdb : name[7] == 'u' ? &e->defuser : &e->defpwd;
-        if (set) { free(*p); *p = dao_strdup_v(argv[argc - 1]); return vb_v_empty(); }
+        if (set) { free(*p); *p = dao_strdup_v(argv[argc - 1]); if (p == &e->systemdb) sec_set_systemdb(e->systemdb); return vb_v_empty(); }
         if (p == &e->systemdb && (!*p || !**p)) return dao_vstr("system.mdb");   /* (Jet's, VB6 d_dao4) */
         return dao_vstr(*p);
     }
@@ -576,6 +603,8 @@ static vbvar engine_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, 
     if (!strcmp(name, "defaulttype")) { if (set) { e->deftype = vb_v2l(argv[argc - 1]); return vb_v_empty(); } return vb_v_l(e->deftype); }
     if (!strcmp(name, "createworkspace")) {
         char *n = argc > 0 ? dao_str(argv[0]) : "", *u = argc > 1 ? dao_str(argv[1]) : "admin";
+        char *pw = argc > 2 ? dao_str(argv[2]) : "";
+        { int rc = sec_login(u, pw); if (rc) { sec_login_raise(rc, "DAO.DBEngine"); return vb_v_empty(); } }
         dws *w = ws_new(n, u);
         return dao_retobj((vbobj)w);
     }
@@ -630,6 +659,7 @@ static vbvar engine_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, 
         return vb_v_empty();
     }
     /* the members of the default workspace */
+    if (!ws0_ready(e)) return vb_v_empty();
     return ws_member(dao_workspace0(), name, kind, argc, argv, found);
 }
 
@@ -734,11 +764,14 @@ static vbvar ws_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbva
         return vb_v_empty();
     }
     if (!strcmp(name, "properties")) return props_get(o, kind, argc, argv);
-    if (!strcmp(name, "users") || !strcmp(name, "groups") || !strcmp(name, "connections")) {
-        dcoll *c = coll_new(C_PROPERTIES, 0);
-        c->loaded = 1;
-        return dao_retobj((vbobj)c);
+    if (!strcmp(name, "users") || !strcmp(name, "groups")) {
+        dcoll *c = sec_coll(name[0] == 'u' ? C_USERS : C_GROUPS, o);
+        if (argc == 0) return dao_retobj((vbobj)c);
+        int f2; vbvar v = coll_member((vbobj)c, "item", kind, argc, argv, &f2); vb_orelease((vbobj)c); return v;
     }
+    if (!strcmp(name, "connections")) { dcoll *c = coll_new(C_PROPERTIES, 0); c->loaded = 1; return dao_retobj((vbobj)c); }
+    if (!strcmp(name, "createuser")) return dao_retobj(sec_user_new(argc>0?dao_str(argv[0]):"", argc>1?dao_str(argv[1]):"", argc>2?dao_str(argv[2]):"", 0));
+    if (!strcmp(name, "creategroup")) return dao_retobj(sec_group_new(argc>0?dao_str(argv[0]):"", argc>1?dao_str(argv[1]):"", 0));
     *found = 0;
     return vb_v_empty();
 }
@@ -1451,6 +1484,18 @@ static vbobj db_open(dws *w, const char *path, int exclusive, int ro, const char
         jet_track(d);
     }
     free(jetpw);
+    if (jet) {                                   /* phase 39: workgroup security of the .mdb */
+        char *mp = native_path(path);
+        if (sec_pending_user) { free(d->secuser); d->secuser = strdup(sec_pending_user); }
+        sec_db_note_mdb(d, mp);
+        free(mp);
+        if (sec_db_open_check(d, path)) {
+            sec_db_free(d);
+            d->closed = 1;
+            vb_orelease((vbobj)d);
+            return 0;
+        }
+    }
     coll_add(w->dbs, (vbobj)d);
     vb_orelease((vbobj)d);
     return (vbobj)d;
@@ -1494,7 +1539,7 @@ static void db_clear(vbobj o)
     jl_detach(d);
     jl_detach_ext(d);
     jet_untrack(d);
-    free(d->name); free(d->file); free(d->connect); free(d->jetfile); free(d->jetpw);
+    free(d->name); free(d->file); free(d->connect); free(d->jetfile); free(d->jetpw); free(d->secuser); sec_db_clear(d);
     for (int i = 0; i < d->next; i++) free(d->ext[i].file);
     d->next = 0;
     if (d->tds) vb_orelease((vbobj)d->tds);
@@ -1801,9 +1846,10 @@ static vbvar db_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbva
     if (!strcmp(name, "containers")) {
         dcoll *c = coll_new(C_CONTAINERS, 0);
         c->loaded = 1;
-        vbvar v = dao_retobj((vbobj)c);
-        vb_orelease((vbobj)c);
-        return v;
+        static const char *const CN[] = { "Databases", "Tables", "Relations", "Scripts", "SysRel", "Forms", "Modules", "Reports", 0 };
+        for (int i = 0; CN[i]; i++) { const char *cn = !strcmp(CN[i],"Tables")?"Tables":!strcmp(CN[i],"Relations")?"Relationships":CN[i]; vbobj co = sec_cont_new(o, cn); coll_add(c, co); vb_orelease(co); }
+        if (argc == 0) { vbvar v = dao_retobj((vbobj)c); vb_orelease((vbobj)c); return v; }
+        int f2; vbvar v = coll_member((vbobj)c, "item", kind, argc, argv, &f2); vb_orelease((vbobj)c); return v;
     }
     if (!strcmp(name, "name")) return dao_vstr(d->name);
     if (!strcmp(name, "connect")) { if (set) { free(d->connect); d->connect = dao_strdup_v(argv[argc - 1]); return vb_v_empty(); } return dao_vstr(d->connect); }
@@ -1817,6 +1863,7 @@ static vbvar db_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbva
     if (!strcmp(name, "close")) { db_close(d); return vb_v_empty(); }
     if (!strcmp(name, "execute")) {
         if (argc < 1) { vb_raise(450); return vb_v_empty(); }
+        if (sec_db_check_sql(d, dao_str(argv[0]), "DAO.Database")) return vb_v_empty();   /* phase 39 */
         long n;
         if (db_execute(d, dao_str(argv[0]), along(argc, argv, 1, 0), 0, &n) == 0) d->affected = n;
         else d->affected = 0;
@@ -1824,6 +1871,7 @@ static vbvar db_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbva
     }
     if (!strcmp(name, "openrecordset")) {
         if (argc < 1) { vb_raise(450); return vb_v_empty(); }
+        if (sec_db_check_sql(d, dao_str(argv[0]), "DAO.Database")) return vb_v_empty();   /* phase 39 */
         vbobj r = rs_open(d, dao_str(argv[0]), along(argc, argv, 1, 0), along(argc, argv, 2, 0), along(argc, argv, 3, 0), 0, 0, 0);
         return r ? dao_retobj(r) : vb_v_empty();
     }
@@ -2478,6 +2526,7 @@ static void engine_clear(vbobj o)
 static void rsclear(vbobj o) { rs_clear(o); }
 
 #include "daoprops.inc"
+#include "daosec.inc"
 
 /* ---------------------------------------------------------------- the classes */
 /* the objects of a Data control's database: the calls on them give DAO 3.51's texts */
@@ -2513,6 +2562,10 @@ const vb_class vb_cls_dao_recordset = { "Recordset", sizeof(drs), 0, 0, rsclear,
 const vb_class vb_cls_dao_error = { "Error", sizeof(derr), 0, 0, error_clear, 0, 0, "description", FB(error_member) };
 const vb_class vb_cls_dao_coll = { "Collection", sizeof(dcoll), 0, 0, coll_clear, 0, 0, "item", coll_each_count, coll_each_item, 0, coll_member };
 const vb_class vb_cls_dao_property = { "Property", sizeof(dprop), 0, 0, prop_clear, 0, 0, "value", FB(prop_member) };
+const vb_class vb_cls_dao_user = { "User", sizeof(duser), 0, 0, user_clear, 0, 0, "name", FB(user_member) };
+const vb_class vb_cls_dao_group = { "Group", sizeof(dgroup), 0, 0, group_clear, 0, 0, "name", FB(group_member) };
+const vb_class vb_cls_dao_container = { "Container", sizeof(dcont), 0, 0, cont_clear, 0, 0, "name", FB(container_member) };
+const vb_class vb_cls_dao_document = { "Document", sizeof(ddoc), 0, 0, doc_clear, 0, 0, "name", FB(document_member) };
 vbvar dao_props_of(vbobj owner) { return props_of(owner); }
 vbvar dao_props_get(vbobj owner, vb_i32 kind, vb_i32 argc, vbvar *argv) { return props_get(owner, kind, argc, argv); }
 

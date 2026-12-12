@@ -4,6 +4,7 @@
 #ifndef DAOINT_H
 #define DAOINT_H
 #include "vbdb.h"
+#include <stdint.h>
 #ifdef _WIN32
 #include <string.h>
 #include <ctype.h>
@@ -19,7 +20,8 @@ static inline char *lb_strcasestr(const char *h, const char *n)   /* mingw has n
 
 extern const vb_class vb_cls_dao_dbengine, vb_cls_dao_workspace, vb_cls_dao_database, vb_cls_dao_tabledef,
     vb_cls_dao_field, vb_cls_dao_index, vb_cls_dao_relation, vb_cls_dao_querydef, vb_cls_dao_parameter,
-    vb_cls_dao_recordset, vb_cls_dao_error, vb_cls_dao_coll, vb_cls_dao_property;
+    vb_cls_dao_recordset, vb_cls_dao_error, vb_cls_dao_coll, vb_cls_dao_property,
+    vb_cls_dao_user, vb_cls_dao_group, vb_cls_dao_container, vb_cls_dao_document;   /* phase 39 */
 
 /* RecordsetTypeEnum, options */
 enum { dbOpenTable = 1, dbOpenDynaset = 2, dbOpenSnapshot = 4, dbOpenForwardOnly = 8, dbOpenDynamic = 16 };
@@ -33,7 +35,10 @@ enum { dbRelationUnique = 1, dbRelationDontEnforce = 2, dbRelationInherited = 4,
 
 /* ---------------------------------------------------------------- collections */
 enum { C_WORKSPACES = 1, C_DATABASES, C_TABLEDEFS, C_QUERYDEFS, C_RELATIONS, C_RECORDSETS, C_FIELDS, C_INDEXES,
-       C_IXFIELDS, C_RELFIELDS, C_RSFIELDS, C_PARAMS, C_ERRORS, C_PROPERTIES, C_CONTAINERS };
+       C_IXFIELDS, C_RELFIELDS, C_RSFIELDS, C_PARAMS, C_ERRORS, C_PROPERTIES, C_CONTAINERS,
+       /* phase 39 (workgroup security, daosec.inc): the accounts of a Workspace, a User's groups, a Group's
+        * users, and the Documents of a Container */
+       C_USERS, C_GROUPS, C_UGROUPS, C_GUSERS, C_DOCUMENTS };
 typedef struct dcoll {
     vbobjh h;
     int kind;
@@ -123,6 +128,9 @@ typedef struct ddb {
     int jlfun;                          /* the functions of the triggers registered on the connection */
     int txundo;                         /* the transaction is kept in the undo logs (1) or in a SAVEPOINT (0) */
     char **iso; int niso;               /* the temp tables of the old rows of others' transactions (dao_iso_begin) */
+    void *sec;                          /* phase 39: its workgroup-security context (secdb*), or 0 */
+    char *secuser;                      /* phase 39: the user of an ADO connection (User ID), else the workspace's */
+    char **secdu; int nsecdu;           /* phase 39: the UserName of each Container / Document ("cont\tname", user) */
 } ddb;
 
 typedef struct dfld dfld;
@@ -374,4 +382,45 @@ int rs_field_let(drs *r, int col, vbvar v);
 void rs_close(drs *r);
 void rs_clear(vbobj o);
 int rs_fresh(drs *r, int i);             /* phase 27: a row the others may have changed read again; -1: 3167 */
+
+/* phase 39: workgroup security (daosec.inc) -- after ddb/dcoll are defined */
+/* phase 39: workgroup security (daosec.inc) */
+enum { dbSecCreate = 1, dbSecDeleteData = 0x80, dbSecReadDef = 4, dbSecWriteDef = 0xFF1C, dbSecRetrieveData = 0x14,
+       dbSecInsertData = 0x20, dbSecReplaceData = 0x40, dbSecReadSec = 0x20000, dbSecWriteSec = 0x40000,
+       dbSecWriteOwner = 0x80000, dbSecDBCreate = 1, dbSecDBOpen = 2, dbSecDBExclusive = 4, dbSecDBAdmin = 8, dbSecFullAccess = 0xFFFFF };
+typedef struct duser { vbobjh h; char *name, *pid, *pwd; int appended; } duser;
+typedef struct dgroup { vbobjh h; char *name, *pid; int appended; } dgroup;
+typedef struct dcont { vbobjh h; vbobj db; char *name; } dcont;      /* a Container of a Database */
+typedef struct ddoc { vbobjh h; vbobj db; char *cont, *name; char *username; } ddoc;   /* a Document, + its current UserName */
+const char *sec_curuser(ddb *d);            /* the user a database was opened as (the workspace's) */
+int sec_db_perm_check(ddb *d, const char *table, int need, const char *src);   /* 0, or the Jet error raised */
+int sec_db_secured(ddb *d);                 /* the .mdb has user-level security (an Admins ACE that is not the default) */
+void sec_db_note_mdb(ddb *d, const char *mdbpath);   /* remember the real .mdb path for its MSys* / owners */
+void sec_db_free(ddb *d);
+void sec_db_clear(ddb *d);                  /* its UserNames, when the database object goes */
+int sec_db_open_check(ddb *d, const char *path);      /* 0 ok, 3033 if the user may not open it */
+int sec_db_check_sql(ddb *d, const char *sql, const char *src);   /* 0 ok, or the Jet error raised */
+void sec_set_systemdb(const char *path);
+int sec_login(const char *user, const char *pwd);     /* 0 ok, 3029 (3028: no workgroup file) */
+extern char *sec_pending_user;              /* the user the next Jet database is opened as (ADO), or 0 */
+int sec_systemdb_is(const char *path);       /* 1 if that is the workgroup file in use */
+/* phase 39, ADOX's Users / Groups (daosec.inc) */
+int secx_available(void);
+int secx_mark(void);
+int secx_names(int group, int mark, char ***out);
+int secx_members(const char *name, int of_group, char ***out);
+int secx_exists(const char *name, int group);
+int secx_add(const char *name, const char *pwd, int group);
+int secx_delete(const char *name, int group);
+int secx_member(const char *user, const char *group);
+int secx_password(const char *user, const char *oldpw, const char *newpw);
+long secx_getperm(ddb *d, const char *obj, int type, const char *who, int *err);
+int secx_setperm(ddb *d, const char *obj, int type, const char *who, int action, uint32_t rights);
+dcoll *sec_coll(int kind, vbobj owner);
+vbobj sec_user_new(const char *name, const char *pid, const char *pwd, int appended);
+vbobj sec_group_new(const char *name, const char *pid, int appended);
+vbobj sec_cont_new(vbobj db, const char *name);
+void sec_coll_load(dcoll *c);
+int sec_coll_append(dcoll *c, vbobj item);
+int sec_coll_delete(dcoll *c, const char *name);
 #endif

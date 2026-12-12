@@ -93,6 +93,7 @@ typedef struct acn {
     vbobjh h;
     vbobj db;                           /* ddb (counted) while open */
     char *cs, *provider, *defdb;
+    char *user, *upwd;                  /* phase 39: Open's UserID, Password */
     int state, cursorloc, mode, timeout, cmdtimeout, isolation, attrs, trans;
     alist *errs;
     struct lbo_conn *odbc;              /* MSDASQL: the ODBC connection (db is then a database in memory) */
@@ -187,6 +188,9 @@ static vb_i32 hr_of(int jet, int ctx)
         return -2147217900;                                 /* DB_E_ERRORSINCOMMAND */
     case 3464: return -2147217913;                          /* DB_E_CANTCONVERTVALUE */
     case 3027: return -2147217911;                          /* DB_SEC_E_PERMISSIONDENIED (a crosstab's field, d_xtab26) */
+    case 3033: case 3107: case 3108: case 3109: case 3112:  /* (phase 39: no permission) */
+        return -2147217911;
+    case 3029: return -2147217843;                          /* DB_SEC_E_AUTH_FAILED */
     case 3163: case 3349: case 3421: return -2147217887;    /* DB_E_ERRORSOCCURRED */
     case 3197: return -2147217887;                          /* another changed the row since (VB6 oracle l1) */
     case 3260: case 3188: case 3045: case 3356: case 3261: case 3262: case 3211: return -2147467259;   /* the locks */
@@ -607,6 +611,7 @@ static int looks_sql(const char *s)
 static int run_sql(acn *cn, ddb *d, const char *sql, vbvar *vals, int nvals, int daotype, vbobj *out, long *affected)
 {
     *out = 0; if (affected) *affected = -1;
+    if (sec_db_check_sql(d, sql, "DAO.Database")) { dao_failed(cn, 0); return -1; }   /* phase 39: the user's permissions */
     jsql j;
     char **names; int nn;
     if (discover(cn, d, sql, &j, &names, &nn)) return -1;
@@ -849,7 +854,26 @@ static int cn_open(acn *c)
     char *pwd = cs_get(cs, "Jet OLEDB:Database Password");
     if (!pwd) pwd = cs_get(cs, "PWD");
     char *ext = cs_get(cs, "Extended Properties");
+    /* phase 39: the workgroup of Jet (Jet OLEDB:System database) and its user (User ID, Password) */
+    {
+        char *sysdb = cs_get(cs, "Jet OLEDB:System database");
+        char *uid = cs_get(cs, "User ID"); if (!uid) uid = cs_get(cs, "UID");
+        if (!uid && c->user && *c->user) uid = strdup(c->user);
+        char *upw = cs_get(cs, "Password"); if (!upw && c->upwd) upw = strdup(c->upwd);
+        if (sysdb && !sec_systemdb_is(sysdb)) sec_set_systemdb(sysdb);
+        int rc = (sysdb || uid) ? sec_login(uid && *uid ? uid : "admin", upw ? upw : "") : 0;
+        if (rc) {
+            provider_raise(c, rc == 3028 ? -2147467259 : -2147217843, rc, rc == 3028
+                ? "Cannot start your application. The workgroup information file is missing or opened exclusively by another user."
+                : "Not a valid account name or password.");
+            free(sysdb); free(uid); free(upw); free(pwd); free(ext); free(path); free(prov);
+            return -1;
+        }
+        free(sec_pending_user); sec_pending_user = uid && *uid ? strdup(uid) : 0;
+        free(sysdb); free(uid); free(upw);
+    }
     vbobj d = dao_open_path_ado(path, ro, pwd, excl, denyw, ext);
+    free(sec_pending_user); sec_pending_user = 0;
     free(pwd); free(ext);
     if (dao_failed(c, 0) || !d) { free(path); free(prov); return -1; }
     vb_oaddref(d);
@@ -891,7 +915,7 @@ static void cn_clear(vbobj o)
 {
     acn *c = (acn *)o;
     cn_close(c);
-    free(c->cs); free(c->provider); free(c->defdb); free(c->dbms);
+    free(c->cs); free(c->provider); free(c->defdb); free(c->dbms); free(c->user); free(c->upwd);
     if (c->errs) vb_orelease((vbobj)c->errs);
 }
 
@@ -1015,6 +1039,8 @@ static vbvar cn_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbva
         if (!missing(argc, argv, 0)) {
             free(c->cs); c->cs = strdup(vb_stoutf8(vb_v2s(argv[0])));
         }
+        free(c->user); c->user = !missing(argc, argv, 1) ? strdup(vb_stoutf8(vb_v2s(argv[1]))) : 0;
+        free(c->upwd); c->upwd = !missing(argc, argv, 2) ? strdup(vb_stoutf8(vb_v2s(argv[2]))) : 0;
         ev_willconnect(c);
         if (vb_errpend) return vb_v_empty();
         cn_open(c);

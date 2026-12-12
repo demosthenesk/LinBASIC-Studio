@@ -6656,7 +6656,7 @@ def t_visdata12(d):
     Statement window (an action query, a query that returns rows, Save), a record form (AddNew / Update / Find /
     Delete), the Query Builder (the SQL as VISDATA builds it, Save), Global Replace, Copy Structure, Import/Export
     (Access to Access with Jet SQL), Attachments (a linked table), Errors, transactions, the Data Form Designer (a
-    form of the project), the ISAMs (Jet's message), the security of Jet (a message)"""
+    form of the project), the ISAMs (Jet's message), Groups/Users and SYSTEM.MD? of a workgroup (phase 39)"""
     from lbstudio.visdata import core as C
     from lbstudio.visdata.tblstru import FieldSpec, IndexSpec
     from lbstudio.visdata import querybld as QB
@@ -6885,7 +6885,37 @@ def t_visdata12(d):
     assert not vd.open_local(C.BTRIEVE)
     assert any("3170" in m and "Couldn't find installable ISAM." in m for m in vd.messages[n:]), vd.messages[n:]
     vd.groups_users()
-    assert "not part of LinBASIC Studio" in vd.messages[-1]
+    assert "No Users found, try 'Utility/System MD?'!" in vd.messages[-1], vd.messages[-1:]
+    # ---- Groups/Users of a workgroup (phase 39): SYSTEM.MD? and a secured database of Jet (tests/db/d_sec39)
+    assert vd.close_db()
+    sd = os.path.join(ROOT, "tests", "db", "d_sec39")
+    wd = tempfile.mkdtemp(prefix="lbsec")
+    for f in ("fx.mdw", "fx.mdb"):
+        shutil.copy(os.path.join(sd, f), os.path.join(wd, f))
+        os.chmod(os.path.join(wd, f), 0o644)
+    vd.answers = [os.path.join(wd, "fx.mdw")]
+    assert vd.system_md() and vd.s.username() == "admin"
+    assert vd.open_db(os.path.join(wd, "fx.mdb")) is not False and vd.s.db is not None
+    g = vd.groups_users()
+    assert "A" in g.user_names() and "B" in g.user_names() and "Admins" in g.group_names(), g.user_names()
+    assert g.perms("T1", "B") == 20 and g.perms("T2", "B") == 0 and g.owner_of("T1") == "A"
+    g.new_user("Z9", "1234", "")
+    assert "Z9" in g.user_names() and g.groups_of("Z9") == ["Users"], g.groups_of("Z9")
+    g.new_group("GZ", "4321")
+    g.add_member("Z9", "GZ")
+    assert g.groups_of("Z9") == ["Users", "GZ"], g.groups_of("Z9")
+    g.remove_member("Z9", "GZ")
+    assert g.groups_of("Z9") == ["Users"]
+    g.set_perms("T2", "Z9", 20)
+    assert g.perms("T2", "Z9") == 20
+    g.set_owner("T2", "B")
+    assert g.owner_of("T2") == "B"
+    g.delete_user("Z9")
+    g.delete_group("GZ")
+    assert "Z9" not in g.user_names() and "GZ" not in g.group_names()
+    vd.prefs["systemdb"] = ""
+    vd.s.systemdb = ""
+    vd.save_prefs()
     # ---- Close
     assert vd.close_db() and vd.s.db is None and not vd.a_close.isEnabled()
     vd.close()

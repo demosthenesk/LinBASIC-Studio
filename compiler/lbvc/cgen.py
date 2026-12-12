@@ -218,7 +218,9 @@ MSXML_NAMES = _msxml_names()
 # the classes of DAO (runtime/db/dao.c), by their names in VB; the collections are one class
 DAO_TYPES = {'dbengine': 'dbengine', 'privdbengine': 'dbengine', 'workspace': 'workspace', 'database': 'database',
              'tabledef': 'tabledef', 'field': 'field', 'index': 'index', 'relation': 'relation', 'querydef': 'querydef',
-             'parameter': 'parameter', 'recordset': 'recordset', 'error': 'error', 'property': 'property'}
+             'parameter': 'parameter', 'recordset': 'recordset', 'error': 'error', 'property': 'property',
+             # the workgroup security of Jet (phase 39: runtime/db/daosec.inc)
+             'user': 'user', 'group': 'group', 'container': 'container', 'document': 'document'}
 DAO_COLLS = {'workspaces', 'databases', 'tabledefs', 'fields', 'indexes', 'relations', 'querydefs', 'parameters',
              'recordsets', 'errors', 'properties', 'containers', 'documents', 'users', 'groups', 'connections',
              'indexfields'}
@@ -4308,7 +4310,12 @@ class ProcGen:
             if not self.hoistable(x):
                 return False
             t = self.tmp(x.t)
-            self.pre.append(f"{t} = {x.code};")
+            code = x.code
+            if x.ptr is not None and x.t == 'String':      # a variable's value, before a call that may write it
+                code = f"vb_scopy({code})"                  # (ByRef, a late call's copy back): its own copy
+            elif x.ptr is not None and x.t == 'Variant':
+                code = f"vb_vtmp({code})"
+            self.pre.append(f"{t} = {code};")
             # an error in a call ends the statement: VB6 does not make the calls after it
             self.pre[p0:] = ["if (!vb_errpend) { " + " ".join(self.pre[p0:]) + " }"]
             self.sched[id(node)] = [node, E(t, x.t), 0]
@@ -6294,7 +6301,10 @@ class ProcGen:
                 if lk:                          # an element of a dynamic array: locked while the call runs
                     self.pre.append(f"vb_alock({lk});")
                     post.append(f"vb_aunlock({lk});")
-                cargs.append(x.ptr)
+                if x.code.startswith('vb_oauto('):   # a variable As New given to a procedure: made first, as VB6
+                    cargs.append(f"({x.code}, {x.ptr})")
+                else:
+                    cargs.append(x.ptr)
                 continue
             if is_udt(p.t) and x.t == 'Variant' and self.c.rec_ok(p.t):
                 # a Variant holding the Type (VT_RECORD) to a ByRef parameter of that Type: a copy, back after

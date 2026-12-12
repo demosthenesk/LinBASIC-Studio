@@ -87,6 +87,7 @@ class VisDataWindow(QMainWindow):
         prefs.update(main.S.get("visdata", {}) or {})
         self.prefs = prefs
         self.s = C.Session()
+        self.s.systemdb = prefs.get("systemdb", "") or ""
         self.quiet = False                      # (the tests: no message boxes)
         self.messages = []
         self.answers = []
@@ -800,12 +801,36 @@ class VisDataWindow(QMainWindow):
             self.show_error(e)
 
     def groups_users(self):
-        """the security of a Jet workgroup: not in the runtime (decision of 2026-11-27)"""
-        self.say("No Users found, try 'Utility/System MD?'!\n\nThe security of a Jet workgroup (users, groups, "
-                 "permissions, SYSTEM.MDW) is not part of LinBASIC Studio.", "warn")
+        """the users, groups and permissions of the workgroup of SYSTEM.MD? (phase 39, security.py)"""
+        from .security import GroupsUsersDialog
+        if not self.s.systemdb:
+            self.say("No Users found, try 'Utility/System MD?'!", "warn")
+            return None
+        d = GroupsUsersDialog(self)
+        if not self.quiet:
+            d.exec()
+        return d
 
     def system_md(self):
-        self.say("The security of a Jet workgroup (SYSTEM.MD?) is not part of LinBASIC Studio.", "warn")
+        """the workgroup file (SYSTEM.MDW) whose users the next logins are, kept in the preferences"""
+        if self.quiet:
+            path = self.answers.pop(0) if self.answers else ""
+        else:
+            path, _f = QFileDialog.getOpenFileName(self, "Select System.MD?", os.path.dirname(self.s.systemdb or ""),
+                                                   "System DBs (*.md?);;All Files (*.*)")
+        if not path:
+            return False
+        self.s.systemdb = path
+        self.prefs["systemdb"] = path
+        self.save_prefs()
+        try:
+            self.s.start()
+            self.s.dbe.let("SystemDB", path)
+            self.s.ws = self.s.dbe.call("CreateWorkspace", "", "admin", "")
+        except RtError:
+            self.workspace()                    # (admin has a password: log in)
+        self.user.setText(f" User: {self.s.username()} ")
+        return True
 
     def attachments(self):
         from .dialogs import AttachmentsWindow

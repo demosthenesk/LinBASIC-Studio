@@ -7,6 +7,12 @@
 > find the top-level windows of other programs, and `GetWindowText`, `GetClassName`, `GetWindowRect`,
 > `GetWindowThreadProcessId`, `ShowWindow`, `MoveWindow`, `SetWindowPos`, `SetForegroundWindow` and `PostMessage`
 > `WM_CLOSE` read and change them, as on Windows (see [Windows of other programs](#windows-of-other-programs)).
+> **The workgroup security of Jet**: `DBEngine.SystemDB` (a `SYSTEM.MDW`), `DefaultUser` / `DefaultPassword`,
+> `CreateWorkspace` with a user and a password, `Users` / `Groups` with their PIDs and passwords, the `Containers` and
+> `Documents` with `Permissions`, `AllPermissions` and `Owner`, the permissions checked when a database is opened and
+> read or changed (3112, 3107, 3108, 3109, 3033), ADO's `Jet OLEDB:System database` with a `User ID`, ADOX's
+> `Users` / `Groups` / `GetPermissions` / `SetPermissions`, and Groups/Users of the Visual Data Manager (see
+> [Workgroup security](#workgroup-security)).
 >
 > **1.8.0** has **DirectPlay of DirectX 7** (`DirectPlay4`,
 > `DirectPlayLobby3`): sessions over TCP/IP with players, groups, messages, chat and the system messages, on one
@@ -655,8 +661,8 @@ pictures are LinBASIC Studio's own.
   Structure, Query Builder, Data Form Designer (a form added to the project), Global Replace,
   Attachments, Import / Export, transactions, Compact and Repair. The ISAM formats (dBASE, FoxPro,
   Paradox, Excel, Text) open and are made from the menus, through Jet 3.5 as VB6's VisData opens them
-  (Btrieve gives Jet's message, as on a computer without it); workgroup security is in the menus and
-  gives the messages of Jet.
+  (Btrieve gives Jet's message, as on a computer without it); Utility > SYSTEM.MD? and Groups/Users: the users,
+  groups and permissions of a workgroup (see [Workgroup security](#workgroup-security)).
 * **Package and Deployment Wizard** (and `lbvc --package`): a portable package of the program with
   everything it needs: on Linux an AppImage, a folder or a `.tar.gz`; for Windows a folder or a `.zip`
   (no setup program).
@@ -1017,8 +1023,9 @@ or when you replaced it.
     Description, Allow Zero Length, validation rules, linked tables)
   * it is LinBASIC Studio's own, like ADO: it needs neither MDAC nor Wine, and an ADO Connection of the
     program can be given to it
-  * Users and Groups need Jet's workgroup security (`system.mdw`), which LinBASIC Studio has not: they
-    give Jet's errors for a database without one
+  * Users and Groups of the workgroup of a connection with `Jet OLEDB:System database`, `GetPermissions` /
+    `SetPermissions` with the rights of ADOX (see [Workgroup security](#workgroup-security)); without a
+    workgroup file they give Jet's errors
 * **RDO 2.0:** rdoEngine, rdoEnvironment, rdoConnection, rdoQuery, rdoResultset and their
   collections, over ODBC, with the error numbers of RDO. The events of an rdoConnection
   (`WithEvents`: BeforeConnect, Connect, Disconnect, WillExecute, QueryComplete) are raised.
@@ -1065,6 +1072,45 @@ or when you replaced it.
   row headings that are columns of the one table of `FROM` are written to that table (`Update`,
   `Delete`, `AddNew`, `UpdateBatch`), the other columns change only in the cursor, and `Resync`
   gives an error because a crosstab has no key.
+
+### Workgroup security
+
+The users, groups and permissions of Jet (user-level security, Jet 3 and Jet 4) work as in VB6, on Linux and Windows,
+from LinBASIC Studio's own code: the workgroup file (`SYSTEM.MDW`) and the secured `.mdb` are those that Access, VB6
+and Jet write and read.
+
+* **The workgroup:** `DBEngine.SystemDB`, `DefaultUser` / `DefaultPassword` (the user of `Workspaces(0)`),
+  `CreateWorkspace(name, user, password)`: a wrong user or password is error 3029. Without a workgroup file (or with
+  a name of none) the default workgroup is used: the user `admin` without a password.
+* **Accounts:** `Workspace.Users` and `Groups`, `CreateUser(name, PID, password)` and `CreateGroup(name, PID)` with
+  `Append` and `Delete`, `User.Groups` / `Group.Users` (who is in which group), `NewPassword`. The SIDs come from the
+  name and the PID and the passwords are encrypted as Jet does it, so an account made here is the same account in
+  Access. The errors are DAO's (3304 a PID of 4 to 20 characters, 3030 a bad name, 3390 a name already there).
+* **Permissions:** `Database.Containers` (Databases, Tables, Relationships) and their `Documents` with `UserName`,
+  `Permissions`, `AllPermissions` (with those of the user's groups) and `Owner`. A change is written into the `.mdb`,
+  where other programs see it.
+* **Checks:** opening a database needs the permission to open it (3033), and reading, adding, changing and deleting
+  rows the permissions of the table (3112, 3107, 3108, 3109); dropping or altering a table needs the permission to
+  change its design (3033). Every user has the permissions of the Users group.
+* **ADO and ADOX:** `Jet OLEDB:System database=...;User ID=...;Password=...` in the connection string (or the user
+  and password of `Connection.Open`), with ADO's errors (-2147217843 a wrong user or password, -2147217911 no
+  permission); ADOX's `Catalog.Users` and `Groups` (`Append` name and password: Jet makes the PID), `ChangePassword`,
+  `GetPermissions` / `SetPermissions` (adAccessGrant, Set, Deny, Revoke) with the rights of ADOX (`adRightRead`,
+  `adRightInsert` ...).
+* **The Visual Data Manager:** Utility > SYSTEM.MD? chooses the workgroup file, Utility > Groups/Users adds and deletes
+  users and groups, sets passwords and memberships, and the permissions and owners of the tables.
+
+```vb
+DBEngine.SystemDB = App.Path & "\secured.mdw"
+Dim ws As Workspace, db As Database
+Set ws = DBEngine.CreateWorkspace("", "Clerk", "secret")
+Set db = ws.OpenDatabase(App.Path & "\orders.mdb")      ' 3033 if Clerk may not open it
+db.Execute "DELETE FROM Orders"                           ' 3109 without the delete permission
+```
+
+A workgroup file is made by Access or by the Workgroup Administrator (`wrkgadm.exe`); ADOX's
+`Jet OLEDB:Create System Database` is not there. A database that the program makes with `CreateDatabase` is not
+secured by the workgroup: it is made as the default workgroup's `admin` makes it.
 
 ### One database, several programs
 
@@ -1174,7 +1220,7 @@ that Access opens.
 ### Database limits
 
 * **Not supported:**
-  * the workgroup security of Jet (`SYSTEM.MDW`, users, groups and permissions)
+  * a new workgroup file (`Jet OLEDB:Create System Database` of ADOX: Access's Workgroup Administrator makes one)
   * the ISAM formats Lotus 1-2-3, Btrieve, HTML, Exchange / Outlook and Paradox 7, which give error
     3170 ("Couldn't find installable ISAM"); see
     [Text, dBASE, FoxPro, Excel and Paradox files](#text-dbase-foxpro-excel-and-paradox-files)
@@ -3087,7 +3133,6 @@ stays a Linux program, so the examples above run on Linux unchanged.
   in Wine, another process, so such a call is error 430
 * in-place editing of OLE objects, and the menus of an OLE server inside the form
 * COM servers on Linux
-* Users and Groups of ADOX (they need the workgroup file of Jet, `system.mdw`)
 
 ## DDE
 
@@ -3928,8 +3973,8 @@ network and no access to your desktop session or your screen.
   fonts of the computer (GDI's hinted widths differ by a pixel or two); `PrintForm` prints what the form
   shows (also the AutoRedraw drawing of a PictureBox, which VB6 leaves out) in the colours of the system's
   theme.
-* **Databases:** Jet's workgroup security (`SYSTEM.MDW`, Groups / Users) and the ISAMs Lotus, Btrieve, HTML, Exchange and
-  Paradox 7 are not supported. Jet 4 cannot read the Paradox memos of three blocks or more that it writes itself (error
+* **Databases:** a new workgroup file (ADOX's `Create System Database`) and the ISAMs Lotus, Btrieve, HTML, Exchange
+  and Paradox 7 are not supported; a database made with `CreateDatabase` is not secured by the workgroup. Jet 4 cannot read the Paradox memos of three blocks or more that it writes itself (error
   -5016); LinBASIC reads them. A `.mdb` file is shared between LinBASIC programs, not with VB6 or Access
   programs at the same time. See [Database limits](#database-limits).
 * **Microsoft Agent:** no characters are included (use your own `.acs` / `.acf` files). The timing of

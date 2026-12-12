@@ -529,7 +529,9 @@ jdb *jet_read_opt(const char *path, int codepage, char *err, int cap, int opts)
     r.err = err; r.cap = cap; r.cp = codepage ? codepage : 1252;
     unsigned char head[4096];
     size_t hn = fread(head, 1, sizeof head, f);
-    if (r.size < 0x800 || hn < 0x800 || memcmp(head + 4, "Standard Jet DB", 15)) {
+    if (r.size < 0x800 || hn < 0x800 ||
+        (memcmp(head + 4, "Standard Jet DB", 15) && memcmp(head + 4, "Standard ACE DB", 15) &&
+         memcmp(head + 4, "Jet System DB", 13))) {       /* phase 39: a .mdw is "Jet System DB" */
         rd_close(&r); snprintf(err, (size_t)cap, "not a Jet database"); return 0;
     }
     r.jet4 = head[0x14] >= 1;

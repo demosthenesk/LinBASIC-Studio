@@ -329,7 +329,8 @@ vb_bool vb_xml_typeof(vbobj o, const char *iface);   /* TypeOf o Is IXMLDOMEleme
 /* DAO (runtime/db, libvbdb.a: linked when the project references DAO) */
 extern VB_IMPORT const vb_class vb_cls_dao_dbengine, vb_cls_dao_workspace, vb_cls_dao_database, vb_cls_dao_tabledef,
     vb_cls_dao_field, vb_cls_dao_index, vb_cls_dao_relation, vb_cls_dao_querydef, vb_cls_dao_parameter,
-    vb_cls_dao_recordset, vb_cls_dao_error, vb_cls_dao_coll, vb_cls_dao_property;
+    vb_cls_dao_recordset, vb_cls_dao_error, vb_cls_dao_coll, vb_cls_dao_property,
+    vb_cls_dao_user, vb_cls_dao_group, vb_cls_dao_container, vb_cls_dao_document;   /* (phase 39: daosec.inc) */
 extern VB_IMPORT const vb_class vb_cls_ado_connection, vb_cls_ado_recordset, vb_cls_ado_fields, vb_cls_ado_field,
     vb_cls_ado_command, vb_cls_ado_parameters, vb_cls_ado_parameter, vb_cls_ado_errors, vb_cls_ado_error,
     vb_cls_ado_properties, vb_cls_ado_property;
