@@ -233,15 +233,18 @@ static HRESULT STDMETHODCALLTYPE cf_create(IClassFactory *This, IUnknown *outer,
     snprintf(low, sizeof low, "%s.%s", vb_comsrv_def.name, f->cls->name);
     for (char *p = low; *p; p++) *p = (char)tolower((unsigned char)*p);
     int found = 0;
+    /* (the new object is a temporary of its own statement: given back here, not to the statement of whatever code
+       made it - COM+ makes an object from the server's own call, ObjectContext.CreateInstance, Phase 40) */
+    vb_i32 mk = vb_mark();
     vbobj o = vb_component_create(low, &found);
     if (vb_errpend) {                           /* Class_Initialize or Sub Main failed: the error is the client's */
         HRESULT hr = vb_com_error_out();
-        if (o) vb_orelease(o);
+        vb_release(mk);
         return FAILED(hr) ? hr : E_FAIL;
     }
-    if (!o) return found ? E_FAIL : CLASS_E_CLASSNOTAVAILABLE;
+    if (!o) { vb_release(mk); return found ? E_FAIL : CLASS_E_CLASSNOTAVAILABLE; }
     HRESULT hr = vb_com_server_qi(o, riid, pv);
-    vb_orelease(o);
+    vb_release(mk);
     return hr;
 }
 static HRESULT STDMETHODCALLTYPE cf_lock(IClassFactory *This, BOOL lock)

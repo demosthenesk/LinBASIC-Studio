@@ -13,6 +13,12 @@
 > read or changed (3112, 3107, 3108, 3109, 3033), ADO's `Jet OLEDB:System database` with a `User ID`, ADOX's
 > `Users` / `Groups` / `GetPermissions` / `SetPermissions`, and Groups/Users of the Visual Data Manager (see
 > [Workgroup security](#workgroup-security)).
+> **MTS / COM+**: the classes of an ActiveX DLL with `MTSTransactionMode` have the context of COM+ as a library
+> application gives it, on Linux and Windows: `GetObjectContext` (`SetComplete`, `SetAbort`, `EnableCommit`,
+> `DisableCommit`, `IsInTransaction`, `CreateInstance`, `ContextInfo`, `Security`), `Implements ObjectControl`,
+> Just-In-Time activation, the votes of the transactions (`mtsErrCtxAborted`), `SafeRef`, the Shared Property Manager
+> and `TransactionContext`; for Windows an ActiveX DLL carries its transactions for COM+ and `lbvc --complus` installs
+> it in a COM+ application (see [MTS and COM+](#mts-and-com)).
 >
 > **1.8.0** has **DirectPlay of DirectX 7** (`DirectPlay4`,
 > `DirectPlayLobby3`): sessions over TCP/IP with players, groups, messages, chat and the system messages, on one
@@ -2310,6 +2316,7 @@ LinBASIC Studio uses them on Windows directly, and on Linux through [Wine](https
 * [ActiveX controls of other .ocx files](#activex-controls-of-other-ocx-files)
 * [The OLE container control](#the-ole-container-control)
 * [COM servers: ActiveX DLL, EXE and OCX](#com-servers-activex-dll-exe-and-ocx)
+* [MTS and COM+](#mts-and-com)
 * [What LinBASIC Studio has itself](#what-linbasic-studio-has-itself)
 * [COM on Linux: Wine](#com-on-linux-wine)
 * [What is not supported](#what-is-not-supported)
@@ -2964,6 +2971,67 @@ Step by step, for the `MyLib` above and a program that uses it:
    Stack the procedure, the Immediate window answers `? m_Total`. F8 steps, F5 goes on.
 5. Run → End (or the end of the started program) ends the run and gives the registry back.
 
+### MTS and COM+
+
+The classes of an ActiveX DLL can be components of Microsoft Transaction Server and COM+, as in VB6: a class's
+`MTSTransactionMode` (0 NotAnMTSObject, 1 NoTransactions, 2 RequiresTransaction, 3 UsesTransaction, 4
+RequiresNewTransaction) and the *COM+ Services Type Library* (`comsvcs.dll`; the older *Microsoft Transaction Server
+Type Library* is the same library) - its objects are LinBASIC Studio's own, so a project references it on Linux too.
+
+**In a program of LinBASIC Studio** (Linux and Windows) the DLL is compiled into the program, and its classes behave
+as COM+ runs them when the DLL is installed in a library application (as VB6 shows it on Windows 7):
+
+* an object that the program makes (`CreateObject`, `New Lib.Class`, `ObjectContext.CreateInstance`) has a context
+  of its own: `GetObjectContext` gives its `ObjectContext` there - from `Class_Initialize` on - and `Nothing` outside
+  every context (a Standard EXE, a class with no context);
+* every class of the DLL is a component with Just-In-Time activation: `ObjectControl_Activate` runs before the first
+  call, and `SetComplete` / `SetAbort` deactivate the object when its call returns (`ObjectControl_Deactivate`,
+  `Class_Terminate`); the next call makes it again (`Class_Initialize`, `Activate`) behind the same variable, so its
+  module-level variables start again. `EnableCommit` / `DisableCommit` keep it;
+* an object made inside the DLL with `New` shares the context of the code that made it;
+* the transactions: `RequiresTransaction` takes the transaction of the object that makes it, or starts one (its
+  root); `UsesTransaction` takes it if there is one; `RequiresNewTransaction` always starts one; `NoTransactions` and
+  `NotAnMTSObject` none. The transaction ends with its root; a vote to abort (`SetAbort`, or `DisableCommit` when the
+  object goes) dooms it, and the root's `SetComplete` then gives the client `mtsErrCtxAborted` (-2147164158). There is
+  no real transaction: no database or other resource manager takes part (`ContextInfo.GetTransaction` is Nothing);
+* `ContextInfo` gives the IDs of the context, activity and transaction; `IsSecurityEnabled` is False and
+  `IsCallerInRole` True (a library application without access checks); `Security` gives `DOMAIN\user` (on Linux the
+  computer's name and the user); `SafeRef(Me)` is `Me`;
+* `SharedPropertyGroupManager` (the Shared Property Manager: groups and properties of the process) and
+  `TransactionContext` (`CreateInstance`, `Commit`, `Abort`), also by `CreateObject("MTxSpm.SharedPropertyGroupManager")`
+  and `CreateObject("TxCtx.TransactionContext")`.
+
+```vb
+' COrder.cls of Orders.vbp (ActiveX DLL), MTSTransactionMode = 2 'RequiresTransaction
+Implements ObjectControl
+
+Public Sub Place(ByVal Item As String, ByVal Qty As Long)
+    On Error GoTo bad
+    ' ... the work of the order
+    GetObjectContext.SetComplete            ' done: the object goes when the call returns
+    Exit Sub
+bad:
+    GetObjectContext.SetAbort               ' the transaction aborts
+    Err.Raise Err.Number, , Err.Description
+End Sub
+
+Private Sub ObjectControl_Activate(): End Sub
+Private Sub ObjectControl_Deactivate(): End Sub
+Private Function ObjectControl_CanBePooled() As Boolean: End Function
+```
+
+**On Windows, in COM+ itself:** an ActiveX DLL made for Windows writes the transaction of each class into its type
+library as VB6 does, so COM+ gives it to the component when the DLL is installed; inside a COM+ application
+`GetObjectContext` is the context of COM+ and the objects are COM+'s (VB6's programs, scripts and LinBASIC
+programs use them as VB6's). `lbvc --complus APP` installs the DLL it makes in the COM+ application APP (a library
+application; `--complus-server`: a server application) and writes `<dll>.complus.vbs`, the same script for another
+computer (`cscript Orders.complus.vbs`, as an administrator; `/remove` removes the application); Component Services
+(`dcomcnfg`) does it too:
+
+```sh
+lbvc --target win32 --complus Orders Orders.vbp     # Orders.dll and Orders.complus.vbs
+```
+
 ### What LinBASIC Studio has itself
 
 These libraries are LinBASIC Studio's own, so they work on Linux and on Windows without anything of
@@ -2973,6 +3041,8 @@ Studio's version and not COM:
 * DAO, ADO (also ADOR), ADOX and RDO (see [The object libraries](#the-object-libraries))
 * the Scripting Runtime: `FileSystemObject`, `Dictionary`, `TextStream`
 * the binding and formatting libraries: `BindingCollection`, `StdDataFormat`
+* the COM+ Services Type Library: `ObjectContext` (`GetObjectContext`), `SharedPropertyGroupManager`,
+  `TransactionContext` (see [MTS and COM+](#mts-and-com))
 * on Linux, MSXML (the libraries `MSXML2` and `MSXML`): `DOMDocument` (also `DOMDocument26`, `30`, `40`,
   `60`, `FreeThreadedDOMDocument`, `Microsoft.XMLDOM`) and its nodes, node lists, attribute maps and
   `parseError`, `XSLTemplate`, `XMLSchemaCache`, `XMLHTTP`, `ServerXMLHTTP`, `SAXXMLReader`, `MXXMLWriter`,
@@ -3938,6 +4008,9 @@ network and no access to your desktop session or your screen.
     DirectPlay 4 Reliable Protocol (`DPSESSION_DIRECTPLAYPROTOCOL`), and lobbies of other programs than LinBASIC
     ones (see [DirectX 7](#directx-7))
   * on Linux, DDE with programs that are not of LinBASIC Studio (see [DDE](#dde))
+  * the real transactions of MTS / COM+ in a program of LinBASIC Studio (no resource manager takes part: the votes
+    decide only what the objects see), the security of a COM+ application (roles) and object pooling - except in
+    COM+ itself on Windows (see [MTS and COM+](#mts-and-com))
   * setup programs: the Package and Deployment Wizard makes portable packages (an AppImage, a folder or
     an archive)
   * the add-ins DTC Framework Registrar, Source Code Control, ActiveX Doc Migration Wizard, T-SQL Debugger,

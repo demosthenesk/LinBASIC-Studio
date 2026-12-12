@@ -1,0 +1,312 @@
+== phase B
+client: ctx Nothing=True
+client: SetComplete err 91 Object variable or With block variable not set
+-- CPlain
+  CPlain#1 Initialize tx=False sec=False role=True/True count=0 item=err 5 ctx=G1 act=G2 txid=err -2147164121
+  created
+  Info tx=False sec=False role=True/True count=0 item=err 5 ctx=G1 act=G2 txid=err -2147164121
+  Inc 1
+  Inc 2
+  CPlain#1 Terminate tx=False sec=False role=True/True count=0 item=err 5 ctx=G1 act=G2 txid=err -2147164121
+  Done: ok
+  CPlain#2 Initialize tx=False sec=False role=True/True count=0 item=err 5 ctx=G1 act=G2 txid=err -2147164121
+  Inc 1
+  CPlain#2 Terminate tx=False sec=False role=True/True count=0 item=err 5 ctx=G1 act=G2 txid=err -2147164121
+  Abort: ok
+  CPlain#3 Initialize tx=False sec=False role=True/True count=0 item=err 5 ctx=G1 act=G2 txid=err -2147164121
+  Inc 1
+  DisableC: ok
+  Inc 2
+  EnableC: ok
+  Inc 3
+  Safe same=True type=CPlain
+  Sec names: the same DOMAIN\user
+  CPlain#3 Terminate tx=False sec=False role=True/True count=0 item=err 5 ctx=G1 act=G2 txid=err -2147164121
+  released
+-- CNoTx
+  CNoTx#4 Initialize tx=False sec=False role=True/True count=0 item=err 5 ctx=G3 act=G4 txid=err -2147164121
+  created
+  CNoTx#4 Activate tx=False sec=False role=True/True count=0 item=err 5 ctx=G3 act=G4 txid=err -2147164121
+  Info tx=False sec=False role=True/True count=0 item=err 5 ctx=G3 act=G4 txid=err -2147164121
+  Inc 1
+  Inc 2
+  CNoTx#4 Deactivate tx=False sec=False role=True/True count=0 item=err 5 ctx=G3 act=G4 txid=err -2147164121
+  CNoTx#4 Terminate tx=False sec=False role=True/True count=0 item=err 5 ctx=G3 act=G4 txid=err -2147164121
+  Done: ok
+  CNoTx#5 Initialize tx=False sec=False role=True/True count=0 item=err 5 ctx=G3 act=G4 txid=err -2147164121
+  CNoTx#5 Activate tx=False sec=False role=True/True count=0 item=err 5 ctx=G3 act=G4 txid=err -2147164121
+  Inc 1
+  CNoTx#5 Deactivate tx=False sec=False role=True/True count=0 item=err 5 ctx=G3 act=G4 txid=err -2147164121
+  CNoTx#5 Terminate tx=False sec=False role=True/True count=0 item=err 5 ctx=G3 act=G4 txid=err -2147164121
+  Abort: ok
+  CNoTx#6 Initialize tx=False sec=False role=True/True count=0 item=err 5 ctx=G3 act=G4 txid=err -2147164121
+  CNoTx#6 Activate tx=False sec=False role=True/True count=0 item=err 5 ctx=G3 act=G4 txid=err -2147164121
+  Inc 1
+  DisableC: ok
+  Inc 2
+  EnableC: ok
+  Inc 3
+  Safe same=True type=CNoTx
+  Sec names: the same DOMAIN\user
+  CNoTx#6 Deactivate tx=False sec=False role=True/True count=0 item=err 5 ctx=G3 act=G4 txid=err -2147164121
+  CNoTx#6 Terminate tx=False sec=False role=True/True count=0 item=err 5 ctx=G3 act=G4 txid=err -2147164121
+  released
+-- CReq
+  CReq#7 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G5 act=G6 txid=G7
+  created
+  CReq#7 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G5 act=G6 txid=G7
+  Info tx=True sec=False role=True/True count=0 item=err 5 ctx=G5 act=G6 txid=G7
+  Inc 1
+  Inc 2
+  CReq#7 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G5 act=G6 txid=G7
+  CReq#7 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G5 act=G6 txid=G7
+  Done: ok
+  CReq#8 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G5 act=G6 txid=G8
+  CReq#8 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G5 act=G6 txid=G8
+  Inc 1
+  CReq#8 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G5 act=G6 txid=G8
+  CReq#8 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G5 act=G6 txid=G8
+  Abort: ok
+  CReq#9 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G5 act=G6 txid=G9
+  CReq#9 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G5 act=G6 txid=G9
+  Inc 1
+  DisableC: ok
+  Inc 2
+  EnableC: ok
+  Inc 3
+  Safe same=True type=CReq
+  Sec names: the same DOMAIN\user
+  CReq#9 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G5 act=G6 txid=G9
+  CReq#9 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G5 act=G6 txid=G10
+  released
+-- CUses
+  CUses#10 Initialize tx=False sec=False role=True/True count=0 item=err 5 ctx=G11 act=G12 txid=err -2147164121
+  created
+  CUses#10 Activate tx=False sec=False role=True/True count=0 item=err 5 ctx=G11 act=G12 txid=err -2147164121
+  Info tx=False sec=False role=True/True count=0 item=err 5 ctx=G11 act=G12 txid=err -2147164121
+  Inc 1
+  Inc 2
+  CUses#10 Deactivate tx=False sec=False role=True/True count=0 item=err 5 ctx=G11 act=G12 txid=err -2147164121
+  CUses#10 Terminate tx=False sec=False role=True/True count=0 item=err 5 ctx=G11 act=G12 txid=err -2147164121
+  Done: ok
+  CUses#11 Initialize tx=False sec=False role=True/True count=0 item=err 5 ctx=G11 act=G12 txid=err -2147164121
+  CUses#11 Activate tx=False sec=False role=True/True count=0 item=err 5 ctx=G11 act=G12 txid=err -2147164121
+  Inc 1
+  CUses#11 Deactivate tx=False sec=False role=True/True count=0 item=err 5 ctx=G11 act=G12 txid=err -2147164121
+  CUses#11 Terminate tx=False sec=False role=True/True count=0 item=err 5 ctx=G11 act=G12 txid=err -2147164121
+  Abort: ok
+  CUses#12 Initialize tx=False sec=False role=True/True count=0 item=err 5 ctx=G11 act=G12 txid=err -2147164121
+  CUses#12 Activate tx=False sec=False role=True/True count=0 item=err 5 ctx=G11 act=G12 txid=err -2147164121
+  Inc 1
+  DisableC: ok
+  Inc 2
+  EnableC: ok
+  Inc 3
+  Safe same=True type=CUses
+  Sec names: the same DOMAIN\user
+  CUses#12 Deactivate tx=False sec=False role=True/True count=0 item=err 5 ctx=G11 act=G12 txid=err -2147164121
+  CUses#12 Terminate tx=False sec=False role=True/True count=0 item=err 5 ctx=G11 act=G12 txid=err -2147164121
+  released
+-- CNewTx
+  CNewTx#13 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G13 act=G14 txid=G15
+  created
+  CNewTx#13 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G13 act=G14 txid=G15
+  Info tx=True sec=False role=True/True count=0 item=err 5 ctx=G13 act=G14 txid=G15
+  Inc 1
+  Inc 2
+  CNewTx#13 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G13 act=G14 txid=G15
+  CNewTx#13 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G13 act=G14 txid=G15
+  Done: ok
+  CNewTx#14 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G13 act=G14 txid=G16
+  CNewTx#14 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G13 act=G14 txid=G16
+  Inc 1
+  CNewTx#14 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G13 act=G14 txid=G16
+  CNewTx#14 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G13 act=G14 txid=G16
+  Abort: ok
+  CNewTx#15 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G13 act=G14 txid=G17
+  CNewTx#15 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G13 act=G14 txid=G17
+  Inc 1
+  DisableC: ok
+  Inc 2
+  EnableC: ok
+  Inc 3
+  Safe same=True type=CNewTx
+  Sec names: the same DOMAIN\user
+  CNewTx#15 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G13 act=G14 txid=G17
+  CNewTx#15 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G13 act=G14 txid=G18
+  released
+-- children of CReq
+  CReq#16 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G19 act=G20 txid=G21
+  CReq#16 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G19 act=G20 txid=G21
+  root tx=True sec=False role=True/True count=0 item=err 5 ctx=G19 act=G20 txid=G21
+  CUses#17 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G22 act=G20 txid=G21
+  CUses#17 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G22 act=G20 txid=G21
+  CUses#17 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G22 act=G20 txid=G21
+  CUses#17 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G22 act=G20 txid=G21
+  CreateInstance CUses tx=True sec=False role=True/True count=0 item=err 5 ctx=G22 act=G20 txid=G21
+  CUses#18 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G23 act=G20 txid=G21
+  CUses#18 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G23 act=G20 txid=G21
+  CUses#18 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G23 act=G20 txid=G21
+  CUses#18 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G23 act=G20 txid=G21
+  CreateObject CUses tx=True sec=False role=True/True count=0 item=err 5 ctx=G23 act=G20 txid=G21
+  CHelper#19 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G19 act=G20 txid=G21
+  CHelper#19 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G19 act=G20 txid=G21
+  New CHelper tx=True sec=False role=True/True count=0 item=err 5 ctx=G19 act=G20 txid=G21
+  CNewTx#20 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G24 act=G20 txid=G25
+  CNewTx#20 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G24 act=G20 txid=G25
+  CNewTx#20 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G24 act=G20 txid=G25
+  CNewTx#20 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G24 act=G20 txid=G26
+  CreateInstance CNewTx tx=True sec=False role=True/True count=0 item=err 5 ctx=G24 act=G20 txid=G25
+  CNoTx#21 Initialize tx=False sec=False role=True/True count=0 item=err 5 ctx=G27 act=G20 txid=err -2147164121
+  CNoTx#21 Activate tx=False sec=False role=True/True count=0 item=err 5 ctx=G27 act=G20 txid=err -2147164121
+  CNoTx#21 Deactivate tx=False sec=False role=True/True count=0 item=err 5 ctx=G27 act=G20 txid=err -2147164121
+  CNoTx#21 Terminate tx=False sec=False role=True/True count=0 item=err 5 ctx=G27 act=G20 txid=err -2147164121
+  CreateInstance CNoTx tx=False sec=False role=True/True count=0 item=err 5 ctx=G27 act=G20 txid=err -2147164121
+  CPlain#22 Initialize tx=False sec=False role=True/True count=0 item=err 5 ctx=G28 act=G20 txid=err -2147164121
+  CPlain#22 Terminate tx=False sec=False role=True/True count=0 item=err 5 ctx=G28 act=G20 txid=err -2147164121
+  CreateInstance CPlain tx=False sec=False role=True/True count=0 item=err 5 ctx=G28 act=G20 txid=err -2147164121
+  root tx=True sec=False role=True/True count=0 item=err 5 ctx=G19 act=G20 txid=G21
+-- a child votes abort, the root completes
+  CUses#23 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G29 act=G20 txid=G21
+  CUses#23 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G29 act=G20 txid=G21
+  CUses#23 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G29 act=G20 txid=G21
+  CUses#23 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G29 act=G20 txid=G21
+  child tx=True sec=False role=True/True count=0 item=err 5 ctx=G29 act=G20 txid=G21
+  root tx=True sec=False role=True/True count=0 item=err 5 ctx=G19 act=G20 txid=G21
+  CReq#16 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G19 act=G20 txid=G21
+  CReq#16 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G19 act=G20 txid=G21
+  CReq#24 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G19 act=G20 txid=G30
+  Done: err -2147164158 Method '~' of object '~' failed (Cli40)
+  CReq#24 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G19 act=G20 txid=G30
+  root tx=True sec=False role=True/True count=0 item=err 5 ctx=G19 act=G20 txid=G30
+  CReq#24 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G19 act=G20 txid=G30
+  CReq#24 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G19 act=G20 txid=G31
+-- a child completes, the root completes
+  CReq#25 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G32 act=G33 txid=G34
+  CReq#25 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G32 act=G33 txid=G34
+  CUses#26 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G35 act=G33 txid=G34
+  CUses#26 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G35 act=G33 txid=G34
+  CUses#26 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G35 act=G33 txid=G34
+  CUses#26 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G35 act=G33 txid=G34
+  child tx=True sec=False role=True/True count=0 item=err 5 ctx=G35 act=G33 txid=G34
+  CReq#25 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G32 act=G33 txid=G34
+  CReq#25 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G32 act=G33 txid=G34
+  Done: ok
+-- a child disables commit, the root completes
+  CReq#27 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G36 act=G37 txid=G38
+  CReq#27 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G36 act=G37 txid=G38
+  CUses#28 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G39 act=G37 txid=G38
+  CUses#28 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G39 act=G37 txid=G38
+  CUses#28 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G39 act=G37 txid=G38
+  CUses#28 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G39 act=G37 txid=G38
+  child tx=True sec=False role=True/True count=0 item=err 5 ctx=G39 act=G37 txid=G38
+  CReq#27 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G36 act=G37 txid=G38
+  CReq#27 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G36 act=G37 txid=G38
+  CReq#29 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G36 act=G37 txid=G40
+  Done: err -2147164158 Method '~' of object '~' failed (Cli40)
+  CReq#29 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G36 act=G37 txid=G41
+-- the root aborts with an error
+  CReq#30 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G42 act=G43 txid=G44
+  CReq#30 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G42 act=G43 txid=G44
+  CReq#30 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G42 act=G43 txid=G44
+  CReq#30 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G42 act=G43 txid=G44
+  Fail err -2147221464 failed on purpose (CReq)
+  CReq#31 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G42 act=G43 txid=G45
+  CReq#31 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G42 act=G43 txid=G45
+  Inc 1
+  CReq#31 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G42 act=G43 txid=G45
+  CReq#31 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G42 act=G43 txid=G46
+-- shared properties
+  CNoTx#32 Initialize tx=False sec=False role=True/True count=0 item=err 5 ctx=G47 act=G48 txid=err -2147164121
+  CNoTx#32 Activate tx=False sec=False role=True/True count=0 item=err 5 ctx=G47 act=G48 txid=err -2147164121
+  Spm g=False p=False v=1 byname=1
+  Spm g=True p=True v=2 byname=2
+  CNoTx#32 Deactivate tx=False sec=False role=True/True count=0 item=err 5 ctx=G47 act=G48 txid=err -2147164121
+  CNoTx#32 Terminate tx=False sec=False role=True/True count=0 item=err 5 ctx=G47 act=G48 txid=err -2147164121
+  CReq#33 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G49 act=G50 txid=G51
+  CReq#33 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G49 act=G50 txid=G51
+  Spm g=True p=True v=3 byname=3
+  CReq#33 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G49 act=G50 txid=G51
+  CReq#33 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G49 act=G50 txid=G52
+  CPlain#34 Initialize tx=False sec=False role=True/True count=0 item=err 5 ctx=G53 act=G54 txid=err -2147164121
+  Spm g=True p=True v=4 byname=4
+  CPlain#34 Terminate tx=False sec=False role=True/True count=0 item=err 5 ctx=G53 act=G54 txid=err -2147164121
+-- direct calls
+  CNoTx#35 Initialize tx=False sec=False role=True/True count=0 item=err 5 ctx=G55 act=G56 txid=err -2147164121
+  CNoTx#35 Activate tx=False sec=False role=True/True count=0 item=err 5 ctx=G55 act=G56 txid=err -2147164121
+  CNoTx Left1(1) returned
+  CNoTx#35 Deactivate tx=False sec=False role=True/True count=0 item=err 5 ctx=G55 act=G56 txid=err -2147164121
+  CNoTx#35 Terminate tx=False sec=False role=True/True count=0 item=err 5 ctx=G55 act=G56 txid=err -2147164121
+  CNoTx#36 Initialize tx=False sec=False role=True/True count=0 item=err 5 ctx=G57 act=G58 txid=err -2147164121
+  CNoTx#36 Activate tx=False sec=False role=True/True count=0 item=err 5 ctx=G57 act=G58 txid=err -2147164121
+  CNoTx Left1(2) returned
+  CNoTx#36 Deactivate tx=False sec=False role=True/True count=0 item=err 5 ctx=G57 act=G58 txid=err -2147164121
+  CNoTx#36 Terminate tx=False sec=False role=True/True count=0 item=err 5 ctx=G57 act=G58 txid=err -2147164121
+  CNoTx#37 Initialize tx=False sec=False role=True/True count=0 item=err 5 ctx=G59 act=G60 txid=err -2147164121
+  CNoTx#37 Activate tx=False sec=False role=True/True count=0 item=err 5 ctx=G59 act=G60 txid=err -2147164121
+  CNoTx Left1(3) returned
+  CNoTx#37 Deactivate tx=False sec=False role=True/True count=0 item=err 5 ctx=G59 act=G60 txid=err -2147164121
+  CNoTx#37 Terminate tx=False sec=False role=True/True count=0 item=err 5 ctx=G59 act=G60 txid=err -2147164121
+  CReq#38 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G61 act=G62 txid=G63
+  CReq#38 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G61 act=G62 txid=G63
+  CReq Left1(1) returned
+  CReq#38 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G61 act=G62 txid=G63
+  CReq#38 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G61 act=G62 txid=G64
+  CReq#39 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G65 act=G66 txid=G67
+  CReq#39 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G65 act=G66 txid=G67
+  CReq Left1(2) returned
+  CReq#39 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G65 act=G66 txid=G67
+  CReq#39 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G65 act=G66 txid=G68
+  CReq#40 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G69 act=G70 txid=G71
+  CReq#40 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G69 act=G70 txid=G71
+  CReq Left1(3) returned
+  CReq#40 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G69 act=G70 txid=G71
+  CReq#40 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G69 act=G70 txid=G72
+  CReq#41 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G73 act=G74 txid=G75
+  made, released without a call
+  CReq#41 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G73 act=G74 txid=G76
+  CReq#42 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G77 act=G78 txid=G79
+  CReq#42 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G77 act=G78 txid=G79
+  CUses#43 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G80 act=G78 txid=G79
+  CUses#43 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G80 act=G78 txid=G79
+  CUses#43 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G80 act=G78 txid=G79
+  CUses#43 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G80 act=G78 txid=G79
+  child tx=True sec=False role=True/True count=0 item=err 5 ctx=G80 act=G78 txid=G79
+  CReq#42 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G77 act=G78 txid=G79
+  CReq#42 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G77 act=G78 txid=G79
+  CReq#44 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G77 act=G78 txid=G81
+  Done err -2147164158 Method '~' of object '~' failed (Cli40)
+  CReq#44 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G77 act=G78 txid=G81
+  CReq#44 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G77 act=G78 txid=G81
+  CReq#44 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G77 act=G78 txid=G81
+  Done again err 0  ()
+  CReq#45 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G82 act=G83 txid=G84
+  CReq#45 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G82 act=G83 txid=G84
+  CReq#45 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G82 act=G83 txid=G84
+  CReq#45 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G82 act=G83 txid=G84
+  Fail err -2147221464 failed on purpose (CReq)
+  CNoTx#46 Initialize tx=False sec=False role=True/True count=0 item=err 5 ctx=G85 act=G86 txid=err -2147164121
+  CNoTx#46 Activate tx=False sec=False role=True/True count=0 item=err 5 ctx=G85 act=G86 txid=err -2147164121
+  CNoTx#46 Deactivate tx=False sec=False role=True/True count=0 item=err 5 ctx=G85 act=G86 txid=err -2147164121
+  CNoTx#46 Terminate tx=False sec=False role=True/True count=0 item=err 5 ctx=G85 act=G86 txid=err -2147164121
+  Fail (no transaction) err -2147221464 failed on purpose (CNoTx)
+  CReq#47 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G87 act=G88 txid=G89
+  CReq#47 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G87 act=G88 txid=G89
+  CReq#47 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G87 act=G88 txid=G89
+  CReq#47 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G87 act=G88 txid=G89
+  Abort err 0
+-- TransactionContext
+  made ITransactionContext
+  CUses#48 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G90 act=G91 txid=G92
+  CUses#48 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G90 act=G91 txid=G92
+  CUses tx=True sec=False role=True/True count=0 item=err 5 ctx=G90 act=G91 txid=G92
+  CUses#48 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G90 act=G91 txid=G92
+  CUses#48 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G90 act=G91 txid=G92
+  Commit ok
+  CReq#49 Initialize tx=True sec=False role=True/True count=0 item=err 5 ctx=G93 act=G94 txid=G95
+  CReq#49 Activate tx=True sec=False role=True/True count=0 item=err 5 ctx=G93 act=G94 txid=G95
+  CReq tx=True sec=False role=True/True count=0 item=err 5 ctx=G93 act=G94 txid=G95
+  CReq#49 Deactivate tx=True sec=False role=True/True count=0 item=err 5 ctx=G93 act=G94 txid=G95
+  CReq#49 Terminate tx=True sec=False role=True/True count=0 item=err 5 ctx=G93 act=G94 txid=G95
+  Abort ok
+== end

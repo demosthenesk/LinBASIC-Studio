@@ -128,6 +128,7 @@ class Type:
         self.kind, self.name, self.guid, self.flags, self.helpstring, self.version = \
             kind, name, guid, flags, helpstring, version
         self.funcs, self.vars, self.impls = [], [], []
+        self.custdata = []               # [(GUID, small integer)]: the custom data of the type (MTSTransactionMode)
         self.dual = False
         self.size = 4
 
@@ -478,11 +479,18 @@ class _Writer:
                 for j, (iname, iflags) in enumerate(t.impls):
                     last = j == len(t.impls) - 1
                     self.seg[3] += _i32(self.href(iname), iflags, -1, -1 if last else len(self.seg[3]) + 16)
+            cdoff = -1                    # its custom data: entries of the CDGuids segment, the values inline (VB6)
+            for g, v in reversed(t.custdata):
+                go = self.guid(g, -1)
+                do = self.value(v, 'i4')
+                off = len(self.seg[12])
+                self.seg[12] += _i32(go, do, cdoff)
+                cdoff = off
             kind = t.kind | 0x2120 | (0x10 if t.kind == TKIND_DISPATCH and t.dual else 0) | (i << 16)
             if self.ptr == 8:
                 kind = (kind & ~0xF800) | (8 << 11)
             tinfos.append([kind, 0, 0, 0, 3, 0, len(t.funcs) | (len(t.vars) << 16), 0, 0, 0, 0, pg, t.flags,
-                           self.names[t.name.lower()], t.version[0] | (t.version[1] << 16), doc, 0, 0, -1,
+                           self.names[t.name.lower()], t.version[0] | (t.version[1] << 16), doc, 0, 0, cdoff,
                            cimpl | (vft << 16), t.size if t.kind == TKIND_RECORD else self.ptr, dt1, dt2, 0, -1])
         ntypes = len(lib.types)
         # the file: header, the offsets of the type infos, the segment directory, the segments, the member blocks

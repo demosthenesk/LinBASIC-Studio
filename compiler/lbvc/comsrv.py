@@ -443,7 +443,13 @@ def _make_lib(comp, m, types, asts, guid, version, desc, syskind):
             flags = tw.TYPEFLAG_FCANCREATE
         else:
             flags = 0
-        lib.coclass(ci.name, cm.clsid, impls, flags=flags, helpstring=cm.helpstring, version=ver)
+        co = lib.coclass(ci.name, cm.clsid, impls, flags=flags, helpstring=cm.helpstring, version=ver)
+        # MTSTransactionMode (Phase 40): the transaction COM+ gives the component when it is installed, as VB6 writes
+        # it - custom data of the coclass (mtxattr.h: TRANSACTION_REQUIRED CC5, _NOT_SUPPORTED CC6, _REQUIRES_NEW CC7,
+        # _SUPPORTED CC8; oracle VB-TESTS/DEV-40, Mts40.dll)
+        tx = {1: 'C6', 2: 'C5', 3: 'C8', 4: 'C7'}.get(getattr(ci, 'mts_mode', 0))
+        if tx and ci.creatable:
+            co.custdata.append((f'{{17093C{tx}-9BD2-11CF-AA4F-304BF89C0001}}', 0))
         for an, ag, of in getattr(m, 'aliases', []):
             if of.lower() == '_' + ci.name.lower():
                 lib.alias(an, ag, of)

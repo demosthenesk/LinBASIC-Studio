@@ -431,6 +431,7 @@ static vbobj rcw_of(IUnknown *u)
 {
     if (!u) return 0;
     vbobj mine = (vbobj)ccw_object(u);
+    { extern void vb_mts_trace(const char *fmt, ...); vb_mts_trace("rcw_of %p: %s", (void *)u, mine ? mine->cls->name : "COM"); }
     if (mine) return vb_otmp((vb_oaddref(mine), mine));
     IDispatch *d = 0;
     if (FAILED(IUnknown_QueryInterface(u, &g_IID_IDispatch, (void **)&d))) d = 0;
@@ -477,6 +478,18 @@ static vb_i32 vb_number_of_hr(HRESULT hr) { return vb_com_err_of_hr((vb_i32)hr);
 static const WCHAR *method_txt;
 static int com_early;                           /* the next call is of an ActiveX control of a form (vbforms) */
 void vb_com_set_early(int on) { com_early = on; }
+
+/* a call failed with an HRESULT alone: VB6 asks the object whether it gives error information (ISupportErrorInfo)
+   before it looks for some - a call COM+ answers by making a deactivated object of Just-In-Time activation again
+   (oracle VB-TESTS/DEV-40: its Class_Initialize before the client's error) */
+static void ask_errorinfo(IUnknown *u, const IID *iid)
+{
+    static const IID iid_sei = { 0xDF0B3D60, 0x548F, 0x101B, { 0x8E, 0x65, 0x08, 0x00, 0x2B, 0x2B, 0xD1, 0x19 } };
+    ISupportErrorInfo *sei = 0;
+    if (!u || FAILED(IUnknown_QueryInterface(u, &iid_sei, (void **)&sei)) || !sei) return;
+    ISupportErrorInfo_InterfaceSupportsErrorInfo(sei, iid);
+    ISupportErrorInfo_Release(sei);
+}
 
 static void raise_com(HRESULT hr, EXCEPINFO *ei)
 {
@@ -868,6 +881,8 @@ static vbvar com_invoke(comobj *c, DISPID id, WORD flags, vb_i32 argc, vbvar *ar
     EXCEPINFO ei; memset(&ei, 0, sizeof ei);
     UINT argerr = 0;
     IDispatch_AddRef(c->disp);
+    extern void vb_mts_trace(const char *fmt, ...);
+    vb_mts_trace("com_invoke %p id %ld flags %d argc %d", (void *)c->disp, (long)id, (int)flags, (int)argc);
     HRESULT hr = IDispatch_Invoke(c->disp, id, &g_IID_NULL, LOCALE_USER_DEFAULT, flags, &dp,
                                   (flags & (DISPATCH_PROPERTYPUT | DISPATCH_PROPERTYPUTREF)) ? 0 : &res, &ei, &argerr);
     if (hr == DISP_E_MEMBERNOTFOUND && (flags & DISPATCH_PROPERTYPUTREF)) {   /* Set of a property that has only Let */
@@ -875,6 +890,7 @@ static vbvar com_invoke(comobj *c, DISPID id, WORD flags, vb_i32 argc, vbvar *ar
         hr = IDispatch_Invoke(c->disp, id, &g_IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_PROPERTYPUT, &dp, 0, &ei, &argerr);
     }
     COM_FNCLEX();                               /* (as after DispCallFunc: vb_com_call) */
+    vb_mts_trace("com_invoke %p id %ld -> %08lx res %d", (void *)c->disp, (long)id, (unsigned long)hr, (int)res.vt);
     IDispatch_Release(c->disp);
     if (getenv("VBRT_TRACE")) {
         fprintf(stderr, "com: invoke id %ld flags %d argc %d [", (long)id, (int)flags, (int)argc);
@@ -884,6 +900,7 @@ static vbvar com_invoke(comobj *c, DISPID id, WORD flags, vb_i32 argc, vbvar *ar
     vbvar r = vb_v_empty();
     if (FAILED(hr)) {                           /* (without a text of the server: "Method '..' of object '..' failed",
                                                    also from DISP_E_EXCEPTION with an empty EXCEPINFO, IE's E_FAIL) */
+        if (hr != DISP_E_EXCEPTION) ask_errorinfo(c->unk, &g_IID_IDispatch);
         WCHAR m[96] = L"~", o[96] = L"~", t[256];
         if (early) com_names(c, id, m, o, 96);
         _snwprintf(t, 256, L"Method '%ls' of object '%ls' failed", m, o);
@@ -1074,11 +1091,13 @@ static HRESULT STDMETHODCALLTYPE ccw_qi(IDispatch *This, REFIID riid, void **pv)
                               (!strcmp(w->obj->cls->name, "Picture") && IsEqualGUID(riid, &iid_picdisp)))) {
         *pv = This; IDispatch_AddRef(This); return S_OK;
     }
-    if (getenv("VBRT_TRACE")) {
+    if (getenv("VBRT_TRACE") || getenv("LINBASIC_MTS_TRACE")) {
         WCHAR g[64]; char a[64];
         StringFromGUID2_lb(riid, g);
         WideCharToMultiByte(CP_UTF8, 0, g, -1, a, sizeof a, 0, 0);
-        fprintf(stderr, "com: QueryInterface %s of a %s\n", a, w->obj->cls->name);
+        if (getenv("VBRT_TRACE")) fprintf(stderr, "com: QueryInterface %s of a %s\n", a, w->obj->cls->name);
+        extern void vb_mts_trace(const char *fmt, ...);
+        vb_mts_trace("ccw_qi %s of a %s", a, w->obj->cls->name);
     }
     static const IID iid_sei = { 0xDF0B3D60, 0x548F, 0x101B, { 0x8E, 0x65, 0x08, 0x00, 0x2B, 0x2B, 0xD1, 0x19 } };
     const vb_comvt *found = 0;
@@ -1879,6 +1898,7 @@ vb_i32 vb_comvt_call(void *t, vb_i32 slot, void **args)
     const vb_comslot *sl = &to->cv->slots[slot];
     vbobj o = to->owner->obj;
     if (getenv("VBRT_TRACE")) fprintf(stderr, "com: %s.%s (vtable)\n", o->cls->name, sl->name);
+    { extern void vb_mts_trace(const char *fmt, ...); vb_mts_trace("vtable call %s.%s", o->cls->name, sl->name); }
     vb_i32 argc = (vb_i32)strlen(sl->kinds), nk = argc;
     /* a ParamArray (P, the last: a SAFEARRAY ** of Variants, COM server): its elements, the procedure's arguments */
     SAFEARRAY *pa = 0; LONG palb = 0, paub = -1; VARIANT *pav = 0;
@@ -1972,6 +1992,7 @@ vb_i32 VB_STDCALL vb_comvt_invoke(void *t, vb_i32 id, const void *riid, vb_u32 l
     DISPPARAMS *dp = (DISPPARAMS *)dpv;
     VARIANT *res = (VARIANT *)resv;
     EXCEPINFO *ei = (EXCEPINFO *)eiv;
+    { extern void vb_mts_trace(const char *fmt, ...); vb_mts_trace("invoke %s id %ld", to->owner->obj->cls->name, (long)id); }
     const vb_comslot *sl = 0;
     if (getenv("VBRT_TRACE")) fprintf(stderr, "com: Invoke %ld of %s\n", (long)id, to->owner->obj->cls->name);
     for (vb_i32 i = 0; i < to->cv->nslots; i++) {
@@ -2416,7 +2437,13 @@ vbvar vb_com_call(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 argc, vbvar 
         HRESULT hr = DispCallFunc_(pif, (ULONG_PTR)d->slot * sizeof(void *), CC_STDCALL, VT_I4, (UINT)total, vts, pp, &res);
         COM_FNCLEX();                           /* the FPU's exception flags the method left: cleared, as VB6 does */
         if (SUCCEEDED(hr)) hr = (HRESULT)res.lVal;
-        if (FAILED(hr)) raise_com(hr, 0);
+        if (FAILED(hr)) {
+            IID ii;                             /* (VB6: ISupportErrorInfo first, for the interface of the call) */
+            WCHAR iw[64];
+            if (MultiByteToWideChar(CP_UTF8, 0, d->iid, -1, iw, 64) > 0 && SUCCEEDED(ole.CLSIDFromString(iw, &ii)))
+                ask_errorinfo(c->unk, &ii);
+            raise_com(hr, 0);
+        }
         else {
             for (vb_i32 i = 0; i < n && !vb_errpend; i++)
                 if (d->kinds[i] >= 'A' && d->kinds[i] <= 'Z' && i < argc0) vb_vset(&argv0[i], from_variant(&store[i]));
@@ -2447,6 +2474,7 @@ vb_bool vb_typeof_iid(vbobj o, const char *iid)
     if (!o) { vb_raise(91); return 0; }         /* (VB6: TypeOf Nothing Is ... is error 91) */
     { extern int vb_xml_iid(vbobj o, const char *iid); if (vb_xml_iid(o, iid)) return -1; }   /* (xmlsax.c) */
     { extern int vb_tli_iid(vbobj o, const char *iid); if (vb_tli_iid(o, iid)) return -1; }   /* (tli.c) */
+    { extern int vb_mts_iid(vbobj o, const char *iid); if (vb_mts_iid(o, iid)) return -1; }   /* (mts.c) */
     if (!vb_is_com(o)) return comvts_have(o, iid) ? -1 : 0;
     if (!ole_load()) return 0;
     comobj *c = (comobj *)o;

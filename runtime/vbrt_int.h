@@ -54,4 +54,8 @@ void vb_files_flush(void);
 /* utf8: a standard stream or the terminal opened by name (/dev/stdout ... on Linux): its text is UTF-8 */
 typedef struct vbfile { FILE *f; int mode; int col; int reclen; int open; int eofflag; vb_i32 lastrec; int utf8; } vbfile;
 vbfile *vb_getfile(vb_i32 n, int need_mode);
+/* mts.c (Phase 40): objects with a context of COM+ - their calls (late binding) and their end go through it */
+extern int vb_mts_count;
+vbvar vb_mts_call(vbobj o, vb_thunk fn, vb_i32 argc, vbvar *argv);
+int vb_mts_release(vbobj o);
 #endif

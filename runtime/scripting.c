@@ -988,6 +988,9 @@ vbobj vb_createobject(vbs progid, vbvar server)
         extern const vb_class *vb_tli_progid(const char *low);
         const vb_class *tc = vb_tli_progid(low);
         if (tc) return vb_onew(tc);
+        extern const vb_class *vb_mts_progid(const char *low);   /* COM+: TxCtx, MTxSpm, MTxAS (mts.c) */
+        tc = vb_mts_progid(low);
+        if (tc) return vb_onew(tc);
     }
 #ifndef _WIN32
     {                                           /* MSXML: the runtime's own (xml.c); on Windows the system's, by COM */
@@ -1012,6 +1015,17 @@ vbobj vb_createobject(vbs progid, vbvar server)
     }
 #endif
     int found;
+#ifdef _WIN32
+    {                                           /* a COM server that COM+ runs: its classes from COM+ (mts.c) */
+        extern int vb_mts_real(void);
+        extern void vb_mts_trace(const char *fmt, ...);
+        vb_mts_trace("CreateObject %s", low);
+        if (vb_component_has(low) && vb_mts_real()) {
+            vbobj c = vb_com_create(p, server, &found);
+            if (found || vb_errpend) return c;
+        }
+    }
+#endif
     vbobj o = vb_component_create(low, &found);  /* a component compiled into the program */
     if (found || vb_errpend) return o;
     o = vb_com_create(p, server, &found);       /* a class of COM (com.c, Windows; Phase 15.2) */

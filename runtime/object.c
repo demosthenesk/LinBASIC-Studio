@@ -99,13 +99,18 @@ void vb_orelease(vbobj o)
      * Terminate runs (it may pass Me around); an error pending in the caller is put
      * aside so that Terminate runs normally, as in VB6. */
     o->refs = 1; o->state = 1;
+    int mts = vb_mts_count ? vb_mts_release(o) : 0;   /* an object with a context of COM+ (mts.c): its end there */
+    if (mts == 2) goto fields_gone;
+    if (mts == 1) goto terminated;
     if (o->cls->term) {
         vb_i32 save = vb_errpend;
         vb_errpend = 0;
         o->cls->term(o);
         vb_errpend = save;
     }
+terminated:
     if (o->cls->clear) o->cls->clear(o);
+fields_gone:
     dsm_forget(o);
     while (o->sinks) { vb_sink *k = o->sinks; o->sinks = k->next; free(k); }
     while (o->views) { vbobj v = o->views; o->views = v->views; free(v); }
@@ -404,6 +409,7 @@ vbvar vb_late_o(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv
         const vb_member *m = &c->members[i];
         if ((m->kind & want) && strcmp(m->name, name) == 0) {
             vb_oaddref(o); vb_otmp(o);          /* keep the object alive during the call */
+            if (vb_mts_count) return vb_mts_call(o, m->fn, argc, argv);   /* (a context of COM+: mts.c) */
             return m->fn(o, argc, argv);
         }
     }
@@ -469,7 +475,7 @@ vbvar vb_late_on(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *arg
                 if (at + 1 > top) top = at + 1;
             }
             vb_oaddref(o); vb_otmp(o);
-            vbvar r = m->fn(o, top, av);
+            vbvar r = vb_mts_count ? vb_mts_call(o, m->fn, top, av) : m->fn(o, top, av);
             for (vb_i32 k = 0; k < npos; k++) argv[k] = av[k];   /* (ByRef: what the member left there goes back) */
             for (vb_i32 j = 0; j < nnamed; j++) {
                 const char *p = m->pnames; vb_i32 k = 0;

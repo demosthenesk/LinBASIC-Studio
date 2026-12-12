@@ -59,6 +59,9 @@ def load_module(path, encoding, consts=None):
     ast.multiuse = not any(p.name.lower() == 'multiuse' and p.value in (0, '0') for p in (sf.class_props or []))
     # Persistable = 1 (Phase 24: the compiler decides where VB6 keeps it), DataBindingBehavior (PropertyChanged)
     ast.persistable = any(p.name.lower() == 'persistable' and str(p.value).strip() == '1' for p in (sf.class_props or []))
+    # MTSTransactionMode (Phase 40): 0 NotAnMTSObject ... 4 RequiresNewTransaction
+    ast.mts_mode = next((int(str(p.value).strip()) for p in (sf.class_props or [])
+                         if p.name.lower() == 'mtstransactionmode' and str(p.value).strip().isdigit()), 0)
     ast.databinding = any(p.name.lower() == 'databindingbehavior' and str(p.value).strip() not in ('0', '')
                           for p in (sf.class_props or []))
     ast.is_form = sf.kind in ('Form', 'UserControl', 'PropertyPage')   # a user control: a form inside another form
@@ -334,6 +337,12 @@ TYPELIB_GUIDS = {
 OWN_TYPELIBS = {
     '{e1211242-8e94-11d1-8808-00c04fc2c602}': ('dxvblib', 'DxVBLib'),   # DirectX 7 for Visual Basic (Phase 18)
     '{e1211242-8e94-11d1-8808-00c04fc2c603}': ('dxvbliba', 'DxVBLibA'), # DirectX 8 for Visual Basic (Phase 20)
+    # MTS / COM+ (Phase 40, runtime/mts.c): the COM+ Services Type Library (comsvcs.dll), and the libraries of MTS
+    # that Windows 2000 and later give from comsvcs.dll too (Microsoft Transaction Server Type Library, mtxas.dll;
+    # Transaction Context Type Library, txctx.dll)
+    '{2a005c00-a5de-11cf-9e66-00aa00a3f464}': ('comsvcslib', 'COMSVCSLib'),
+    '{74c08640-cedb-11cf-8b49-00aa00b8a790}': ('comsvcslib', 'COMSVCSLib'),
+    '{7999fc20-d3c6-11cf-acab-00a024a55aef}': ('comsvcslib', 'COMSVCSLib'),
 }
 _OWN_DOCS = {}
 
@@ -1515,6 +1524,59 @@ def build_exe(csrc, out, rt, cc=None, optimize=True, debug_build=False, target='
                              "of the program will not be created\n")
 
 
+COMPLUS_VBS = r"""' {name}.complus.vbs - LinBASIC Studio: {dll} in the COM+ application "{app}" ({kind} application),
+' as Component Services (dcomcnfg) installs it; "cscript {name}.complus.vbs /remove" removes the application.
+' It needs the rights of an administrator. The transactions of the classes come from their MTSTransactionMode.
+Option Explicit
+Dim cat, apps, app, i, fso, dll, remove
+Set fso = CreateObject("Scripting.FileSystemObject")
+dll = fso.BuildPath(fso.GetParentFolderName(WScript.ScriptFullName), "{dll}")
+remove = WScript.Arguments.Count > 0
+If remove Then remove = LCase(WScript.Arguments(0)) = "/remove"
+Set cat = CreateObject("COMAdmin.COMAdminCatalog")
+Set apps = cat.GetCollection("Applications")
+apps.Populate
+For i = apps.Count - 1 To 0 Step -1
+    If LCase(apps.Item(i).Name) = LCase("{app}") Then
+        On Error Resume Next
+        cat.ShutdownApplication apps.Item(i).Name
+        On Error GoTo 0
+        apps.Remove i
+    End If
+Next
+apps.SaveChanges
+If remove Then
+    WScript.Echo "COM+ application {app} removed"
+    WScript.Quit 0
+End If
+Set app = apps.Add
+app.Value("Name") = "{app}"
+app.Value("Activation") = {activation}
+apps.SaveChanges
+cat.InstallComponent app.Value("ID"), dll, "", ""
+WScript.Echo "{dll} installed in the COM+ application {app}"
+"""
+
+
+def complus_install(dll, app, server=False):
+    """--complus APP: the script that installs the COM server dll in a COM+ application (next to it), run here on
+    Windows (cscript; the rights of an administrator)"""
+    name = os.path.splitext(os.path.basename(dll))[0]
+    vbs = os.path.join(os.path.dirname(os.path.abspath(dll)), name + '.complus.vbs')
+    text = COMPLUS_VBS.format(name=name, dll=os.path.basename(dll), app=app.replace('"', ''),
+                              kind='a server' if server else 'a library', activation=1 if server else 0)
+    with open(vbs, 'w', encoding='cp1252', newline='\r\n') as f:
+        f.write(text)
+    if os.name == 'nt':
+        r = subprocess.run(['cscript', '//nologo', vbs], capture_output=True, text=True)
+        sys.stderr.write(r.stdout + r.stderr)
+        if r.returncode != 0:
+            raise SystemExit(f"lbvc: the COM+ application {app} was not made (the rights of an administrator?)")
+    else:
+        sys.stderr.write(f"lbvc: {vbs} written: run it on Windows (cscript, as an administrator) to install "
+                         f"{os.path.basename(dll)} in the COM+ application {app}\n")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog='lbvc', description='LinBASIC Studio VB6 compiler')
     ap.add_argument('inputs', nargs='+', help='a .vbp project, or .bas modules')
@@ -1525,6 +1587,11 @@ def main(argv=None):
     ap.add_argument('--console', action='store_true',
                     help='Windows: a console program (default: a GUI program, as VB6; the .vbp: [LinBASIC] Subsystem=Console)')
     ap.add_argument('--debug', action='store_true', help='with the hooks of the debugger of LinBASIC Studio')
+    ap.add_argument('--complus', metavar='APP', default=None,
+                    help='an ActiveX DLL for Windows: install it in the COM+ application APP (a library application; '
+                         'with --complus-server a server application), as Component Services does; the script '
+                         '<dll>.complus.vbs next to the DLL does it on Windows (run there by lbvc on Windows)')
+    ap.add_argument('--complus-server', action='store_true', help='with --complus: a server application (dllhost.exe)')
     ap.add_argument('--target', choices=['linux', 'win32', 'win64'], default=host_target(),
                     help='the system of the executable: linux, win32 or win64 (.exe; with mingw-w64 on Linux, '
                          'the bundled tcc on Windows); default: the system lbvc runs on')
@@ -1619,6 +1686,8 @@ def main(argv=None):
         nm = register_component(a.inputs[0], a.codepage)
         how = f"{os.path.basename(out)} /regserver" if ext == '.exe' else "regsvr32"
         sys.stderr.write(f"lbvc: COM server {out} made ({a.target}); register it with {how}\n")
+        if a.complus and ext == '.dll':
+            complus_install(out, a.complus, a.complus_server)
         return 0
     if csrc.component:                          # an ActiveX DLL: no program of its own; Make registers it
         with tempfile.TemporaryDirectory(prefix='lbvc-') as td:

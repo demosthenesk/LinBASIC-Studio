@@ -15,6 +15,16 @@ FIXED = [("Visual Basic For Applications", "VBA", "msvbvm60.dll"),
          ("Visual Basic objects and procedures", "VB", "VB6.OLB")]
 
 
+# the type libraries the runtime of LinBASIC Studio has itself (compiler/lbvc/driver.py OWN_TYPELIBS): listed in the
+# dialog on every system, though no file of theirs is on the computer
+OWN_LIBS = [("{2A005C00-A5DE-11CF-9E66-00AA00A3F464}", "1.0", "comsvcs.dll", "COM+ Services Type Library"),
+            ("{E1211242-8E94-11D1-8808-00C04FC2C602}", "1.0", "dx7vb.dll", "DirectX 7 for Visual Basic Type Library"),
+            ("{E1211242-8E94-11D1-8808-00C04FC2C603}", "1.0", "dx8vb.dll", "DirectX 8 for Visual Basic Type Library")]
+
+OWN_GUIDS = {g for g, _v, _f, _d in OWN_LIBS} | {"{74C08640-CEDB-11CF-8B49-00AA00B8A790}",
+                                                  "{7999FC20-D3C6-11CF-ACAB-00A024A55AEF}"}   # (MTS, TxCtx: comsvcs)
+
+
 def lbvc():
     if paths.COMPILER not in sys.path:
         sys.path.insert(0, paths.COMPILER)
@@ -57,7 +67,9 @@ def project_references(project):
             out.append((r, e["short"], None))
             continue
         try:
-            doc = reflibs.load_reference(r, pdir, vbp, ide_folders())
+            from lbvc.driver import OWN_TYPELIBS, own_typelib_doc
+            own = OWN_TYPELIBS.get(r.guid.lower())
+            doc = own_typelib_doc(own[1]) if own else reflibs.load_reference(r, pdir, vbp, ide_folders())
         except Exception:                       # noqa: BLE001 - a library that cannot be read: MISSING
             doc = None
         out.append((r, None, doc))
@@ -166,8 +178,8 @@ class ReferencesDialog(_dialog_base()):
             it = {"kind": "G", "raw": raw, "guid": r.guid.upper(), "version": r.version, "lcid": r.lcid,
                   "path": r.path, "desc": r.description or r.path, "checked": True}
             e = known.get(it["guid"])
-            if e is not None:
-                it["location"] = r.path or e.get("file", "")
+            if e is not None or it["guid"] in OWN_GUIDS:
+                it["location"] = r.path or (e or {}).get("file", "")
             else:
                 try:
                     hit = reflibs.find_typelib(r, pdir, vbp, ide_folders())
@@ -197,6 +209,10 @@ class ReferencesDialog(_dialog_base()):
                 avail[g] = {"kind": "G", "guid": g, "version": e.get("version", "1.0"), "lcid": "0",
                             "path": e.get("file", ""), "desc": f"{e['library']} ({e.get('file', '')})",
                             "checked": False, "location": e.get("file", "")}
+        for g, ver, f, desc in OWN_LIBS:        # the libraries the runtime has itself (lbvc's OWN_TYPELIBS)
+            if g not in have and g not in avail:
+                avail[g] = {"kind": "G", "guid": g, "version": ver, "lcid": "0", "path": f, "desc": desc,
+                            "checked": False, "location": f}
         rest = sorted(avail.values(), key=lambda x: x["desc"].lower())
         # the ActiveX projects of the group and those Make registered: Reference=*\A<the .vbp>
         cands = []

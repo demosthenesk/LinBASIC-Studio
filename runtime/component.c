@@ -63,7 +63,39 @@ vbobj vb_component_create(const char *low, int *found)
     if (!(c->classes[j].flags & VBC_CREATABLE)) { vb_raise(429); return 0; }
     if (!(c->classes[j].flags & VBC_SINGLE)) start(c);   /* SingleUse: a copy of the server of its own */
     if (vb_errpend) return 0;
+    int attr = (c->classes[j].flags >> VBC_MTSSHIFT) & 7;
+    if (attr) return vb_mts_new(c->classes[j].cls, attr);   /* a configured class of COM+ (mts.c, Phase 40) */
     return vb_onew(c->classes[j].cls);
+}
+int vb_component_has(const char *low) { comp *c; return find(low, &c) >= 0; }
+/* Dim x As New Proj.Class: made on first use (as vb_oauto), in a context of COM+ for a configured class */
+vbobj vb_oauto_comp(vbobj *v, const char *progid)
+{
+    if (*v) return *v;
+    char low[256]; int k = 0;
+    for (; progid[k] && k < 255; k++) low[k] = (char)tolower((unsigned char)progid[k]);
+    low[k] = 0;
+    comp *c; int j = find(low, &c);
+    if (j < 0) { vb_raise(429); return 0; }
+    if (!(c->classes[j].flags & VBC_SINGLE)) start(c);
+    if (vb_errpend) return 0;
+    int attr = (c->classes[j].flags >> VBC_MTSSHIFT) & 7;
+    if (!attr) return vb_oauto(v, c->classes[j].cls);
+    vbobj o = vb_mts_new(c->classes[j].cls, attr);
+    if (o) vb_oset(v, o);
+    return *v;
+}
+/* an appobject of a type library the runtime has itself (AppServer of COM+: GetObjectContext): one object */
+vbobj vb_own_appobject(const vb_class *cls)
+{
+    static struct { const vb_class *c; vbobj o; } t[8];
+    static int n;
+    for (int i = 0; i < n; i++) if (t[i].c == cls) return t[i].o;
+    vbobj o = vb_onew(cls);
+    if (!o || vb_errpend) return 0;
+    vb_oaddref(o);                              /* (its reference: it lives to the end) */
+    if (n < 8) { t[n].c = cls; t[n].o = o; n++; }
+    return o;
 }
 /* New Proj.Class in a program that uses the component */
 vbobj vb_component_new(const char *progid)

@@ -335,7 +335,18 @@ OWN_COCLASSES = {
     '{E1211353-8E94-11D1-8808-00C04FC2C602}': 'vb_dx_class',     # DxVBLib.DirectX7 (runtime/forms/dx.inc)
     '{E7FF1300-96A5-11D3-AC85-00C04FC2C602}': 'vb_dx8_class',    # DxVBLibA.DirectX8 (runtime/forms/dx8.inc, Phase 20)
     '{58356C5D-0BFD-48ED-93C5-F4520B6233DE}': 'vb_d3dx8_class',  # DxVBLibA.D3DX8
+    # the COM+ Services Type Library (runtime/mts.c, Phase 40)
+    '{71E38F91-7E88-11CF-9EDE-0080C78B7F89}': 'vb_mts_appserver_class',   # COMSVCSLib.AppServer: GetObjectContext
+    '{ECABB0A8-7F19-11D2-978E-0000F8757E2A}': 'vb_mts_secappobj_class',   # GetSecurityCallContextAppObject
+    '{7999FC25-D3C6-11CF-ACAB-00A024A55AEF}': 'vb_mts_txctx_class',       # TransactionContext
+    '{5CB66670-D3D4-11CF-ACAB-00A024A55AEF}': 'vb_mts_txctx_class',       # TransactionContextEx
+    '{2A005C11-A5DE-11CF-9E66-00AA00A3F464}': 'vb_mts_spm_class',         # SharedPropertyGroupManager
 }
+
+
+def own_uses_forms(fn):
+    """a class of OWN_COCLASSES the forms runtime has (DirectX); the others are libvbrt's"""
+    return not fn.startswith('vb_mts_')
 
 class Compiler:
     def __init__(self, modules, project_name='Project1', startup='Sub Main', app=None, debug=False,
@@ -1412,6 +1423,7 @@ class Compiler:
                                                   f"The Persistable property has been removed."))
                         elif va.get('vb_creatable') == 'true':
                             ci.persistable = True
+                ci.mts_mode = getattr(ast, 'mts_mode', 0) if ci.creatable else 0   # MTSTransactionMode (Phase 40)
                 if not getattr(ast, 'is_form', False) and va.get('vb_predeclaredid') == 'true':
                     ci.predeclared = True
                 ci.no_events = bool(getattr(ast, 'uc_designer', False))   # a UserConnection: no WithEvents (Phase 31)
@@ -2561,6 +2573,12 @@ class Compiler:
                 nb += 4
         return f'LBX_STDCALL("{name}", "{nb}")'
 
+    def oauto(self, ptr, t):
+        """Dim x As New: made on first use (a class of a component: vb_oauto_comp, its context of COM+, Phase 40)"""
+        if t.startswith('P:'):
+            return f'vb_oauto_comp({ptr}, "{c_utf8(t[2:])}")'
+        return f"vb_oauto({ptr}, {self.cls_ref(t)})"
+
     def cls_ref(self, t):
         """C pointer to the vb_class of an object type (0 for Object)"""
         if t == 'Object':
@@ -2591,7 +2609,7 @@ class Compiler:
             clsid, _, name = t[2:].partition('|')
             own = OWN_COCLASSES.get(clsid.upper())
             if own:                             # DirectX7 of DxVBLib: the runtime's own (forms runtime, Phase 18)
-                self.uses_forms = True
+                self.uses_forms = self.uses_forms or own_uses_forms(own)
                 return f'{own}()'
             self.uses_com = True
             return f'vb_com_class("{clsid}", "{c_utf8(name)}")'
@@ -3224,12 +3242,20 @@ class Compiler:
                 raise VBError("Sub Main is not defined", 0, 0, self.project_name)
         rows = []
         cmod = getattr(self, 'com_model', None)
+        # MTS / COM+ (Phase 40): an ActiveX DLL with MTSTransactionMode in a class is as COM+ has it once installed
+        # in a library application - every creatable class a configured component (runtime/mts.c); 0 and 1 give
+        # NotSupported, 2 Required, 3 Supported, 4 RequiresNew (oracle VB-TESTS/DEV-40, com_lib.txt)
+        mts = cmod is None and self.component and getattr(self, 'ptype', '') == 'oledll' and \
+            any(getattr(ci, 'mts_mode', 0) for ci in self.classes.values())
         for key, ci in self.classes.items():
             # (an .ocx made as a COM server: its user controls are made by its class factory too)
             if (ci.is_form and not ((ci.is_uctl or ci.is_ppg) and cmod is not None)) or not ci.exposed:
                 continue
             flags = ' | '.join(f for f, on in (('VBC_CREATABLE', ci.creatable), ('VBC_GLOBAL', ci.global_ns),
                                                ('VBC_SINGLE', self.ctx and ci.single_ast)) if on) or '0'
+            if mts and ci.creatable and not ci.global_ns:
+                attr = {0: 1, 1: 1, 2: 3, 3: 2, 4: 4}.get(getattr(ci, 'mts_mode', 0), 1)
+                flags += f' | ({attr} << VBC_MTSSHIFT)'
             rows.append(f'{{ "{c_utf8(key)}", &CLS_{cident(key)}, {flags} }}')
         out = []
         init = '0'
@@ -4439,7 +4465,7 @@ class ProcGen:
         else:
             code, ptr = s.cname, f"&{s.cname}"
         if getattr(s, "autonew", None) and not s.array:
-            return E(f"vb_oauto({ptr}, {self.c.cls_ref(s.autonew)})", s.t, ptr=ptr)
+            return E(self.c.oauto(ptr, s.autonew), s.t, ptr=ptr)
         return E(code, s.t, ptr=ptr, fix=getattr(s, 'fixlen', None))
 
     def arr_ref(self, s):
@@ -4757,6 +4783,9 @@ class ProcGen:
                     return E(f'vb_component_global("{c_utf8(comp.name.lower())}.{c_utf8(ci.name.lower())}")', 'Object')
         from .symbols import ext_appobject
         doc, co = ext_appobject(name, proj)          # TypeLibInfoFromFile of TLBINF32 (wqweto's UMMM, VbCodeLines)
+        own = OWN_COCLASSES.get((co or {}).get('guid', '').upper()) if doc is not None else None
+        if own:                                      # GetObjectContext: AppServer of COM+, the runtime's own (mts.c)
+            return E(f'vb_own_appobject({own}())', 'Object')
         if doc is not None:
             # an object of COM (RC6's Cairo, axisdj's testButton): on Linux lbcomhost.exe goes next to the program
             self.c.uses_com = True
@@ -5097,7 +5126,7 @@ class ProcGen:
             if args:
                 self.err(f"{name} is not an array", node)
             if getattr(f, 'autonew', None):        # c As New Collection in a Type: made when it is used
-                return E(f"vb_oauto(&{code}, {self.c.cls_ref(f.autonew)})", f.t, ptr=f"&{code}")
+                return E(self.c.oauto("&" + code, f.autonew), f.t, ptr=f"&{code}")
             x = E(code, f.t, ptr=f"&{code}", fix=f.fixlen)
             if getattr(b, 'aref', None) and all(ctype(g.t) in ('vb_i32', 'vb_i16', 'vb_u8', 'float') and g.dims is None
                                                  and not g.fixlen for g in it.fields):
@@ -5126,7 +5155,7 @@ class ProcGen:
                 if args:
                     return self.default_member(E(code, m.t), args, node, kind, value)
                 if getattr(m, 'autonew', None):
-                    return E(f"vb_oauto(&{code}, {self.c.cls_ref(m.autonew)})", m.t, ptr=f"&{code}", prop=True)
+                    return E(self.c.oauto("&" + code, m.autonew), m.t, ptr=f"&{code}", prop=True)
                 if getattr(m, 'withevents', False):
                     return E(code, m.t, ptr=f"&{code}", prop=True, wev=(m.htable, b.code))
                 return E(code, m.t, ptr=f"&{code}", prop=True, fix=getattr(m, 'fixlen', None))
@@ -5413,7 +5442,7 @@ class ProcGen:
     def array_elem(self, s, args, node):
         x = self.elem_ref(self.arr_ref(s), s.t, s.ndims, args, node)
         if getattr(s, 'autonew', None):
-            return E(f"vb_oauto({x.ptr}, {self.c.cls_ref(s.autonew)})", s.t, ptr=x.ptr)
+            return E(self.c.oauto(x.ptr, s.autonew), s.t, ptr=x.ptr)
         if getattr(s, 'fixlen', None):           # an element of an array of String * n
             x.fix = s.fixlen
         return x
@@ -5588,7 +5617,7 @@ class ProcGen:
             co = self.c.com_coclass(e.cls, e)
             own = OWN_COCLASSES.get(co[0].upper()) if co else None
             if own:                              # New DirectX7: the runtime's own (Phase 18)
-                self.c.uses_forms = True
+                self.c.uses_forms = self.c.uses_forms or own_uses_forms(own)
                 return E(f'vb_onew({own}())', 'Object')
             if co:                               # New Lib.Class of a type library: CoCreateInstance (com.c)
                 self.c.uses_com = True
@@ -6301,7 +6330,7 @@ class ProcGen:
                 if lk:                          # an element of a dynamic array: locked while the call runs
                     self.pre.append(f"vb_alock({lk});")
                     post.append(f"vb_aunlock({lk});")
-                if x.code.startswith('vb_oauto('):   # a variable As New given to a procedure: made first, as VB6
+                if x.code.startswith(('vb_oauto(', 'vb_oauto_comp(')):   # a variable As New given to a procedure: made first, as VB6
                     cargs.append(f"({x.code}, {x.ptr})")
                 else:
                     cargs.append(x.ptr)
@@ -7835,7 +7864,7 @@ class ThunkGen:
         fld = f"((C_{self.k} *)self)->{f.cname}"
         pg = self.pg
         if mode == 'get':
-            val = f"vb_oauto(&{fld}, {self.c.cls_ref(f.autonew)})" if getattr(f, 'autonew', None) else fld
+            val = self.c.oauto("&" + fld, f.autonew) if getattr(f, 'autonew', None) else fld
             body = [f"if (argc) {{ vb_raise(450); return vb_v_empty(); }}",
                     f"return vb_vtmp({pg.conv(E(val, f.t), 'Variant')});"]
         else:

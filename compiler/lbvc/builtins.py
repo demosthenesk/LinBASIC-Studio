@@ -1364,6 +1364,9 @@ def _runtime_progid(c, progid):
         return True                             # (runtime/xmlhttp.c on Linux; by COM on Windows)
     if p.startswith(('dao.dbengine', 'dao.privatedbengine', 'adodb.', 'ador.', 'adox.', 'rdo.', 'msrdo20.')):
         return True
+    if p in ('txctx.transactioncontext', 'txctx.transactioncontextex', 'mtxspm.sharedpropertygroupmanager',
+             'mtxas.appserver'):
+        return True                             # (COM+: runtime/mts.c, Phase 40)
     names = {(c.project_name or '').lower()} | {getattr(ci, 'name', '').lower() for ci in c.components}
     return p.partition('.')[0] in names - {''}
 

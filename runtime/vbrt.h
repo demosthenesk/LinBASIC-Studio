@@ -411,7 +411,9 @@ vbobj vb_createobject(vbs progid, vbvar server);
 /* components (ActiveX DLL / EXE projects compiled into the program, component.c) */
 typedef struct vb_progclass { const char *name; const vb_class *cls; vb_i32 flags; } vb_progclass;   /* name: lower case */
 enum { VBC_CREATABLE = 1, VBC_GLOBAL = 2, VBC_SINGLE = 4, VBC_CONTROL = 8,    /* VBC_CONTROL: a user control of an .ocx */
-       VBC_PAGE = 16, VBC_WINDOWLESS = 32 };    /* a property page of an .ocx; a user control with Windowless = True */
+       VBC_PAGE = 16, VBC_WINDOWLESS = 32,      /* a property page of an .ocx; a user control with Windowless = True */
+       VBC_MTSSHIFT = 8 };                      /* (Phase 40) bits 8-10: the transaction of a configured class of COM+
+                                                   (1 NotSupported, 2 Supported, 3 Required, 4 RequiresNew), 0: none */
 /* an ActiveX EXE with SingleUse classes: each of their objects has a copy of the server of its own (its
  * module variables, its Sub Main); the calls into an object run with the globals of its copy */
 typedef struct vb_ctxdef {
@@ -431,6 +433,17 @@ void vb_component_start(const char *proj);              /* its Sub Main now (onc
 int vb_comsrv_exe_main(int argc, char **argv, void (*standalone)(void));   /* comserver.c (Phase 21.6) */
 void vb_register_component(const char *proj, const vb_progclass *classes, vb_i32 n, void (*init)(void));
 vbobj vb_component_create(const char *lowprogid, int *found);
+vbobj vb_oauto_comp(vbobj *v, const char *progid);      /* Dim x As New Proj.Class of a component */
+int vb_component_has(const char *lowprogid);            /* a class of a component of the program */
+/* MTS / COM+ (mts.c, Phase 40): the context of COM+ for the configured classes of an ActiveX DLL compiled into the
+   program; the classes of the COM+ Services Type Library (cgen.OWN_COCLASSES) */
+vbobj vb_mts_new(const vb_class *cls, int attr);
+vbobj vb_mts_getobjectcontext(void);
+const vb_class *vb_mts_appserver_class(void);           /* AppServer: GetObjectContext, SafeRef (an appobject) */
+const vb_class *vb_mts_secappobj_class(void);           /* GetSecurityCallContextAppObject */
+const vb_class *vb_mts_txctx_class(void);               /* TransactionContext(Ex) */
+const vb_class *vb_mts_spm_class(void);                 /* SharedPropertyGroupManager */
+vbobj vb_own_appobject(const vb_class *cls);            /* the one object of an appobject of the runtime's own */
 /* the COM server of an ActiveX DLL (Phase 21, comserver.c, Windows): the public classes and the type library the
    compiler describes (vb_comsrv_def); DllGetClassObject, DllRegisterServer ... */
 typedef struct vb_comsrv_class {

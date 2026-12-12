@@ -1,0 +1,8 @@
+Test components VB6 (LinBASIC Studio, Φάση 40: MTS / COM+) — c_mts40
+
+Ένα ActiveX DLL με MTSTransactionMode (Lib\Mts40.vbp) και ο πελάτης του (Client\Cli40.vbp).
+Το expected\c_mts40.txt είναι η έξοδος της VB6 με το DLL σε library application του COM+ (φάση B):
+VMShared\VB-TESTS\DEV-40\run40.bat στο Win7-32bit-DEVEL (χωρίς UAC) φτιάχνει τα δύο έργα με τη VB6,
+τρέχει τον πελάτη χωρίς COM+ (A), με το DLL σε library application (B) και σε server application (C)
+(o1\com.vbs με το COMAdmin) και γράφει τα out_A/B/C.txt και το expected\c_mts40.txt.
+Τα GUID των contexts / activities / transactions γράφονται ως G1, G2 ... με τη σειρά που εμφανίζονται.
