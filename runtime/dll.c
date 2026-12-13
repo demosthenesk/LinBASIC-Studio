@@ -780,9 +780,45 @@ vb_i32 vb_mst_member(vbobj o, const char *name)
             return vb_addressof_method(t, t->cls->members[i].fn);
     return 0;
 }
-#ifndef _WIN32
+/* Windows too (wqweto 2026-12-13: test/Secure of VbAsyncSocket, error 91 in cAsyncSocket's Class_Initialize): the real
+   InitAddressOfMethod thunk built an object in VB6's layout, which an object variable of this runtime cannot hold */
+#ifdef _WIN32
+extern int (*vb_hwnd_foreign)(vb_i32 h);
+static intptr_t __stdcall mst_wsub(void *h, unsigned msg, uintptr_t wp, intptr_t lp, uintptr_t id, uintptr_t ref);
+static void *mst_proc(const char *dll, const char *name, const char *ord)
+{
+    void *m = vbos_dlopen(dll);
+    void *f = m ? vbos_dlsym(m, name) : 0;
+    return f || !ord || !m ? f : vbos_dlsym(m, ord);
+}
+#endif
 static vb_i64 mst_hook(const char *lib, const char *name, int n, const vb_i64 *v)
 {
+#ifdef _WIN32
+    /* a window of Windows (cAsyncSocket's helper window, HWND_MESSAGE, CreateWindowEx of user32 itself): comctl32's
+       subclass with the procedure here (mst_wsub), user32's DestroyWindow; a form or control of the program: the
+       forms runtime's, as on Linux */
+    int sub = !strcmp(lib, "comctl32");
+    if (!sub || (vb_hwnd_foreign && vb_hwnd_foreign((vb_i32)v[0]))) {
+        void *hw = (void *)(intptr_t)v[0];
+        if (!strcmp(name, "SetWindowSubclass")) {
+            void *f = mst_proc("comctl32.dll", name, "#410");
+            int r = f ? ((int (__stdcall *)(void *, void *, uintptr_t, uintptr_t))f)(hw, (void *)mst_wsub,
+                                                                                    (uintptr_t)v[2], (uintptr_t)v[3]) : 0;
+            if (getenv("VBRT_TRACE")) { fprintf(stderr, "mst: the subclass of %p (comctl32): %d\n", hw, r); fflush(stderr); }
+            return r;
+        }
+        if (!strcmp(name, "RemoveWindowSubclass")) {
+            void *f = mst_proc("comctl32.dll", name, "#412");
+            return f ? ((int (__stdcall *)(void *, void *, uintptr_t))f)(hw, (void *)mst_wsub, (uintptr_t)v[2]) : 0;
+        }
+        if (!strcmp(name, "DestroyWindow")) {
+            void *f = mst_proc("user32.dll", name, 0);
+            return f ? ((int (__stdcall *)(void *))f)(hw) : 0;
+        }
+        return 0;                               /* (DefSubclassProc of such a window: mst_wsub) */
+    }
+#endif
     vb_apiext f = vb_api_hook ? vb_api_hook(lib, name) : 0;
     if (!f) return 0;
     vb_dllarg a[8];
@@ -803,34 +839,77 @@ static void mstnote_off(mstnote *n)
 }
 static void mstnote_clear(vbobj o) { mstnote_off((mstnote *)o); }
 static const vb_class CLS_MSTNOTE = { "Unknown", (vb_i32)sizeof(mstnote), 0, 0, mstnote_clear, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-/* the subclass: (hWnd, uMsg, wParam, lParam, uIdSubclass, dwRefData) */
-static vb_i32 mst_subproc(vb_i32 argc, vb_i32 *a)
+/* a message the window got (after DefSubclassProc): into the table, and the callback for what is in it */
+static void mst_note(vb_i32 id, vb_i32 msg, vb_i32 wp, vb_i32 lp)
 {
-    if (argc < 6) return 0;
-    vb_i64 v[4] = { a[0], a[1], a[2], a[3] };
-    vb_i32 r = (vb_i32)mst_hook("comctl32", "DefSubclassProc", 4, v);
-    vb_i32 id = a[4];                           /* (uIdSubclass) */
     mstnote *n = id >= 1 && id <= 64 ? mst_live[id - 1] : 0;
-    if (!n || !n->on) return r;
+    if (!n || !n->on) return;
     int next = (n->end + 1) & 1023;
     if (next != n->start) {                     /* (the table is full: the message is lost, as the thunk's) */
-        vb_i32 e[3] = { a[1], a[2], a[3] };
+        vb_i32 e[3] = { msg, wp, lp };
         memcpy(n->table + 12 * n->end, e, 12);
         n->end = next;
     }
-    if (n->busy) return r;
+    if (n->busy) return;
     n->busy = 1;
     while (n->start != n->end && mst_live[id - 1] == n && n->on) {
         vb_i32 end = n->end, c[4] = { n->tnum, 1024, n->start, end };
         vb_i32 e = vb_errpend;
         vb_callback(n->cb, 4, c);
         if (!e) vb_errpend = 0;
-        if (mst_live[id - 1] != n) return r;   /* (the object went while the callback ran) */
+        if (mst_live[id - 1] != n) return;     /* (the object went while the callback ran) */
         n->start = end;
     }
     n->busy = 0;
+}
+/* the subclass of the forms runtime: (hWnd, uMsg, wParam, lParam, uIdSubclass, dwRefData) */
+static vb_i32 mst_subproc(vb_i32 argc, vb_i32 *a)
+{
+    if (argc < 6) return 0;
+    vb_i64 v[4] = { a[0], a[1], a[2], a[3] };
+    vb_i32 r = (vb_i32)mst_hook("comctl32", "DefSubclassProc", 4, v);
+    mst_note(a[4], a[1], a[2], a[3]);           /* (a[4]: uIdSubclass) */
     return r;
 }
+#ifdef _WIN32
+/* inside a PeekMessage(..., PM_NOREMOVE) of the program (the forms runtime's: Qt's processEvents dispatches what Windows
+   posted); Windows' own dispatches no posted message there. What the subclass gets then is kept, and posted to its
+   window again when that PeekMessage has returned (mst_peek_done): the program's own PeekMessage(hWnd, msg, msg,
+   PM_REMOVE) finds it, as with VB6 - cAsyncSocket's SyncWaitForEvent; its NotifyProc in the middle of SyncWaitForEvent
+   was a crash now and then on Windows 7. (Posted again at once, Qt's processEvents would take it again for ever.) */
+static int mst_peeking;
+static struct { void *h; unsigned msg; uintptr_t wp; intptr_t lp; } mst_kept[256];
+static int mst_nkept;
+static void mst_peek_done(void)
+{
+    static void *post;
+    if (!mst_nkept) return;
+    if (!post) post = mst_proc("user32.dll", "PostMessageA", 0);
+    int n = mst_nkept;
+    mst_nkept = 0;
+    for (int i = 0; i < n && post; i++)
+        ((int (__stdcall *)(void *, unsigned, uintptr_t, intptr_t))post)(mst_kept[i].h, mst_kept[i].msg, mst_kept[i].wp,
+                                                                          mst_kept[i].lp);
+}
+/* the subclass of comctl32 of a window of Windows: its DefSubclassProc with the message's full arguments, then the table */
+static intptr_t __stdcall mst_wsub(void *h, unsigned msg, uintptr_t wp, intptr_t lp, uintptr_t id, uintptr_t ref)
+{
+    static void *def, *insend;
+    if (mst_peeking > 0 && msg >= 0x400 && msg < 0xC000 && mst_nkept < 256) {   /* (a posted message: see mst_peeking) */
+        if (!insend) insend = mst_proc("user32.dll", "InSendMessage", 0);
+        if (insend && !((int (__stdcall *)(void))insend)()) {
+            mst_kept[mst_nkept].h = h; mst_kept[mst_nkept].msg = msg; mst_kept[mst_nkept].wp = wp; mst_kept[mst_nkept].lp = lp;
+            mst_nkept++;
+            return 0;
+        }
+    }
+    if (!def) def = mst_proc("comctl32.dll", "DefSubclassProc", "#413");
+    intptr_t r = def ? ((intptr_t (__stdcall *)(void *, unsigned, uintptr_t, intptr_t))def)(h, msg, wp, lp) : 0;
+    (void)ref;
+    mst_note((vb_i32)id, (vb_i32)msg, (vb_i32)wp, (vb_i32)lp);
+    return r;
+}
+#endif
 static vbobj *mst_slot(vb_i64 num)
 {
     vb_dllarg d; memset(&d, 0, sizeof d); d.kind = VBD_INT; d.i = num;
@@ -865,19 +944,32 @@ static vb_cbfn mst_cbfn(void) { return mst_subproc; }
 static int mst_call(vb_i64 h, const vb_i32 *v, vb_i64 *ret)
 {
     const unsigned char *p = h ? (const unsigned char *)vb_ptr_try(h, 16) : 0;
+#ifdef _WIN32
+    if (!p && real_mem(h, 16)) p = (const unsigned char *)(intptr_t)h;   /* (VirtualAlloc of Windows: its real memory) */
+#endif
     if (!p) return 0;
     if (!memcmp(p, mst_sig_aom, 16)) {         /* InitAddressOfMethod(ObjPtr(pObj), MethodParamCount, pfnVirtualFree, VarPtr(ret)) */
-        amap *m = v[0] ? map_find(v[0], 1) : 0;
+        void *target = 0;
+        if (sizeof(void *) == 4) {              /* (32-bit Windows: ObjPtr is the object's own address) */
+            int j = v[0] ? map_hget((void *)(uintptr_t)(vb_u32)v[0], 5) : -1;
+            if (j >= 0) target = maps[j].real;
+        } else {
+            amap *m = v[0] ? map_find(v[0], 1) : 0;
+            if (m && m->kind == 5 && m->fake == v[0]) target = m->real;
+        }
         vbobj *slot = mst_slot(v[3]);
         if (!slot) return 0;
-        vbobj o = m && m->kind == 5 && m->fake == v[0] ? mst_new(&vb_cls_mstaddr) : 0;
-        if (o) o->ext = m->real;
+        vbobj o = target ? mst_new(&vb_cls_mstaddr) : 0;
+        if (o) o->ext = target;
         mst_put(slot, o);
         *ret = 16728;
         return 1;
     }
     if (!memcmp(p, mst_sig_asn, 16)) {         /* InitAsyncSelectNotifyThunk(hWnd, 0, VarPtr(aParams(0)), VarPtr(ret)) */
         const vb_i32 *prm = (const vb_i32 *)vb_ptr_try(v[2], 8);
+#ifdef _WIN32
+        if (!prm && sizeof(void *) == 4 && real_mem(v[2], 8)) prm = (const vb_i32 *)(intptr_t)v[2];
+#endif
         vbobj *slot = mst_slot(v[3]);
         if (!prm || !slot) return 0;
         int id = 0;
@@ -908,7 +1000,6 @@ static int mst_call(vb_i64 h, const vb_i32 *v, vb_i64 *ret)
     }
     return 0;
 }
-#endif
 static void obj_put_ptr(vbobj *d, vb_i32 v)
 {
     if (!v) { *d = 0; return; }
@@ -2174,6 +2265,7 @@ static vb_i64 u_CallWindowProc(vb_i32 argc, vb_dllarg *a, const char *real)
     vb_i32 v[4] = { 0, 0, 0, 0 };
     for (int i = 0; i < 4 && i + 1 < argc; i++) v[i] = (vb_i32)(a[i + 1].kind == VBD_DBL ? (vb_i64)a[i + 1].d : a[i + 1].i);
     if (vb_callback_fn(h)) return vb_callback(h, 4, v);
+    { vb_i64 r; if (mst_call(h, v, &r)) return r; }   /* (wqweto's MST: done here, Phase 36; Windows too) */
 #if defined(_WIN32) && defined(_WIN64)
     {   /* 64-bit Windows: the full wParam / lParam of the message, a procedure above 4 GB by its number (winui.c) */
         extern long long lbw_callwndproc(int wide, long long proc, long long h, long long m, long long wp, long long lp);
@@ -2218,7 +2310,6 @@ static vb_i64 u_CallWindowProc(vb_i32 argc, vb_dllarg *a, const char *real)
         }
     return r;
 #else
-    { vb_i64 r; if (mst_call(h, v, &r)) return r; }   /* (wqweto's MST: done here, Phase 36) */
     /* Linux: a window of a class of the program or a subclassed form / control (winapi_wnd.inc, winapi_ext.inc) */
     if (vb_api_hook) { vb_apiext f = vb_api_hook("user32", "CallWindowProcA"); if (f) return f(argc, a); }
     (void)real;
@@ -3732,12 +3823,19 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
     for (int k = 0; k < nv; k++) { cvl[k].buf = mv[k].buf; cvl[k].v = mv[k].v; }
     struct cvar *cv_was = cur_vars; int cn_was = cur_nvars;
     cur_vars = cvl; cur_nvars = nv;
+    /* the native code of VB6 starts each Declare call from error 0: a procedure that sets no error leaves 0 (w_crypt1
+       on Windows 7: CryptImportKey, CryptSetKeyParam, CryptVerifySignature after a failed call); P-code (and the
+       IDE's runs) keeps what the call before left (t_declare2: GetTickCount, MulDiv, CopyMemory) - VB-TESTS/DEV-LDE,
+       the same calls made by VB6 both ways on Windows 7 (vb_lasterr_keep, from the .vbp's CompilationType).
+       GetLastError / WSAGetLastError themselves still give the error of the call before them (README, Known
+       differences) */
+    if (!vb_lasterr_keep && d->entry && strcmp(d->entry, "GetLastError") && strcmp(d->entry, "WSAGetLastError")) {
 #ifdef _WIN32
-    /* VB6 clears the error after each Declare call: a procedure that sets no error leaves 0 (w_crypt1 on Windows 7:
-       CryptImportKey, CryptSetKeyParam, CryptVerifySignature after a failed call). GetLastError / WSAGetLastError
-       themselves still give the error of the call before them (README, Known differences) */
-    if (d->entry && strcmp(d->entry, "GetLastError") && strcmp(d->entry, "WSAGetLastError")) SetLastError(0);
+        SetLastError(0);
+#else
+        emu_lasterr = 0;
 #endif
+    }
     for (int i = 0; i < argc; i++)            /* VB6: a call with a String argument (not vbNullString) starts from 0 */
         if (ansi[i] || (argv[i].kind == VBD_PTR && argv[i].p == &slot[i] && slot[i])) {   /* (not vbNullString) */
 #ifdef _WIN32
@@ -3760,6 +3858,15 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
        the real procedure of user32 for it, not the one of the forms runtime (which knows only the program's windows) */
     if (st == 3 && vb_hwnd_foreign && argc > 0 && argv[0].kind == VBD_INT && hwnd_first(d->entry) &&
         vb_hwnd_foreign((vb_i32)argv[0].i)) {
+        void *rf = real_proc(d);
+        if (rf) { fn = rf; st = 2; }
+    }
+    /* PeekMessage / GetMessage for a window of Windows (32-bit: the MSG of the program is Windows' own): the messages
+       Windows itself posted to it - ws2_32's WSAAsyncSelect to cAsyncSocket's helper window, which its SyncWaitForEvent
+       takes with PeekMessage(hWnd, msg, msg, PM_REMOVE) (wqweto 2026-12-13: test/Secure, "Timeout") */
+    if (st == 3 && sizeof(void *) == 4 && vb_hwnd_foreign && argc >= 4 && argv[1].kind == VBD_INT && argv[1].i &&
+        argv[1].i != -1 && d->entry && (name_is(d->entry, "PeekMessageA") || name_is(d->entry, "PeekMessageW") ||
+        name_is(d->entry, "GetMessageA") || name_is(d->entry, "GetMessageW")) && vb_hwnd_foreign((vb_i32)argv[1].i)) {
         void *rf = real_proc(d);
         if (rf) { fn = rf; st = 2; }
     }
@@ -3798,7 +3905,17 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
     else if (st == 3) {
         vb_dllarg *sa = cur_argv; char **sn = cur_ansi; int sc = cur_argc;
         cur_argv = argv; cur_ansi = ansi; cur_argc = argc;
+#ifdef _WIN32
+        /* PeekMessage(..., PM_NOREMOVE) of the forms runtime: the messages Windows posted to a subclass of wqweto's MST
+           wait for the program's own PeekMessage (mst_peeking) */
+        int peek = argc >= 5 && argv[4].kind == VBD_INT && !(argv[4].i & 1) && d->entry &&
+                   (name_is(d->entry, "PeekMessageA") || name_is(d->entry, "PeekMessageW") || name_is(d->entry, "PeekMessage"));
+        if (peek) mst_peeking++;
         r = ((vb_apiext)fn)(argc, argv);
+        if (peek && !--mst_peeking) mst_peek_done();
+#else
+        r = ((vb_apiext)fn)(argc, argv);
+#endif
         LASTERR();
         cur_argv = sa; cur_ansi = sn; cur_argc = sc;
     }

@@ -1,0 +1,28 @@
+tick 0
+muldiv 0
+lstrlen 0& 0
+lstrlen vbNullString 0
+lstrlen abc 0
+copy 0
+acquire 1 0
+random 1 0
+create hash 1 0
+hash data 1 0
+destroy hash 1 0
+import bad 0 87
+import 1 0
+set mode bad 0 -2146893819
+set mode 1 0
+set mode again 1 0
+w bad 0 err -2146893819
+w good 1 err 0
+w good direct 1 0
+w getkey 1 0
+w import 1 0
+string work then tick 0
+fromhex then tick 0
+print
+print then tick 0
+raise then tick 0
+destroy key 1 0
+release 1 0

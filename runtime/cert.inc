@@ -1706,13 +1706,19 @@ static int cert_signed_by(ccert *c, ccert *issuer)
     if (c->issuer.n != issuer->subject.n || memcmp(c->issuer.p, issuer->subject.p, (size_t)c->issuer.n)) return 0;
     return sig_verify(c->tbs, c->sigoid, der_content(c->sig), issuer->spki.p, issuer->spki.n);
 }
+/* the issuer: one of the trusted roots first, as the chain engine of Windows prefers - a server that sends its root
+   cross-signed by an older one (cert-test.sandbox.google.com: GTS Root R1 by GlobalSign Root CA, which Ubuntu no longer
+   has) ends at the root of the system, not "The certificate chain is not complete" (wqweto's test/Secure, 2026-12-13) */
 static ccert *find_issuer(ccert *c, cstore **st, int nst, int *trusted)
 {
-    for (int k = 0; k < nst; k++) {
-        cstore *s = st[k];
-        if (!s) continue;
-        for (int i = 0; i < s->n; i++) if (s->c[i] != c && cert_signed_by(c, s->c[i])) { if (trusted) *trusted = !strcasecmp(s->name, "ROOT"); return s->c[i]; }
-    }
+    for (int pass = 0; pass < 2; pass++)        /* (pass 0: ROOT; pass 1: the others) */
+        for (int k = 0; k < nst; k++) {
+            cstore *s = st[k];
+            int root = s && !strcasecmp(s->name, "ROOT");
+            if (!s || root == pass) continue;
+            for (int i = 0; i < s->n; i++)
+                if (s->c[i] != c && cert_signed_by(c, s->c[i])) { if (trusted) *trusted = root; return s->c[i]; }
+        }
     return 0;
 }
 static vb_i64 c_CertGetCertificateChain(args *x)
@@ -1726,8 +1732,10 @@ static vb_i64 c_CertGetCertificateChain(args *x)
     if (ci == 64) return CR_FAIL(8);
     cchain *ch = &cr_chains[ci];
     memset(ch, 0, sizeof *ch);
-    /* the stores to look in: the additional one, CA, ROOT */
-    cstore *st[4] = { store_of((vb_i32)a_int(x, 3)), 0, 0, 0 };
+    /* the stores to look in: the additional one, CA, ROOT, and the certificate's own (its hCertStore: Windows looks
+       there too - cTlsSocket puts the server's certificates in a memory store and passes no additional store) */
+    cstore *st[4] = { store_of((vb_i32)a_int(x, 3)), 0, 0, store_of(c->store) };
+    if (st[3] == st[0]) st[3] = 0;
     vb_i32 hca = 0, hroot = 0;
     { cstore *s; hca = store_new(2, &s); if (s) { snprintf(s->name, sizeof s->name, "CA"); store_load(s); st[1] = s; } }
     { cstore *s; hroot = store_new(2, &s); if (s) { snprintf(s->name, sizeof s->name, "ROOT"); store_load(s); st[2] = s; } }
@@ -1748,7 +1756,7 @@ static vb_i64 c_CertGetCertificateChain(args *x)
             break;
         }
         int tr = 0;
-        ccert *is = ch->n < 16 ? find_issuer(cur, st, 3, &tr) : 0;
+        ccert *is = ch->n < 16 ? find_issuer(cur, st, 4, &tr) : 0;
         if (!is) { eerr[ch->n - 1] |= 0x10000; err |= 0x10000; break; }
         einfo[ch->n - 1] |= 0x4 | 0x100;
         is->refs++; ch->els[ch->n++] = is; cur = is;

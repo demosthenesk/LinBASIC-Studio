@@ -35,6 +35,7 @@ WIN64_SKIP = {
     'w_crypt1': "the 32-bit Types and handles of CryptoAPI (HCRYPTPROV ... in VB6's Longs) to the 64-bit advapi32",
     'w_crypt3': "the 32-bit Types of crypt32 (CERT_CONTEXT, CRYPT_DATA_BLOB with 4-byte pointers) to the 64-bit crypt32",
     'w_crypt4': "the 64-bit handles of bcrypt and the 4-byte pointers of BCRYPT_AUTHENTICATED_CIPHER_MODE_INFO",
+    'w_lasterr': "the handles of CryptoAPI in VB6's Longs to the 64-bit advapi32 (see w_crypt1)",
 }
 WIN64_KNOWN = {
 }
@@ -45,6 +46,8 @@ WINE_KNOWN = {
     'w_crypt2': "Wine's rsaenh: CryptDeriveKey without Microsoft's key derivation and salt of the Base provider",
     'w_crypt3': "Wine's crypt32: the encoded structures, properties and chains are not Windows' own",
     'w_crypt4': "Wine's bcrypt: error codes (STATUS_NOT_FOUND), the size of an ECDSA signature, the PSS padding",
+    'w_lasterr': "Wine: lstrlenA(NULL) sets 87, and rsaenh's own errors of CryptImportKey / CryptSetKeyParam "
+                 "(Windows 7: tools/vmtest.sh win32 dev/w_lasterr = VB6, 2026-12-13)",
     'd_mci': "Wine's MCI (winmm) is not the one of Windows: error numbers and texts, the sequencer, the AVI window",
     'd_mci2': "Wine's MCI (winmm): error texts and numbers, the notify codes",
     'f_mci': "Wine's MCI (winmm): error texts and numbers, the notify codes, the device of a sound file",

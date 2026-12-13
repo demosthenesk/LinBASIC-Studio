@@ -57,6 +57,8 @@ char *vb_stoutf8(vbs s);                       /* temporary C string       */
 extern VB_IMPORT vb_i32 vb_errpend;                      /* error raised, not handled yet */
 extern VB_IMPORT char *vb_stack_lim;                   /* below it: Out of stack space (28) */
 extern VB_IMPORT vb_i32 vb_fpchecks;     /* 0: Remove Floating Point Error Checks (native code) */
+extern VB_IMPORT vb_i32 vb_lasterr_keep; /* 1: P-code - Err.LastDllError keeps the error a Declare leaves alone;
+                                            0: native code - each Declare call starts from 0 (VB-TESTS/DEV-LDE) */
 extern VB_IMPORT vb_i32 vb_dbg_server;         /* a COM server in a run of the IDE: its errors go to the program
                                                    that called it (Break on Unhandled Errors does not stop) */
 extern VB_IMPORT vb_i32 vb_nonmodal_allowed;   /* App.NonModalAllowed: 0 in a COM server whose host is no VB program */

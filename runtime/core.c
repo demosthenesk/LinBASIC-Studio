@@ -434,6 +434,7 @@ vbs vb_ucase(vbs s) { vbs r = vb_stmp(s.len); for (vb_i32 i = 0; i < s.len; i++)
 /* ---------------------------------------------------------------- errors */
 vb_i32 vb_errpend;
 vb_i32 vb_fpchecks = 1;       /* 0: Remove Floating Point Error Checks (native code of VB6) */
+vb_i32 vb_lasterr_keep;       /* 1: P-code (dll.c): a Declare call keeps the last error a procedure leaves unchanged */
 vb_i32 vb_nonmodal_allowed = 1;   /* (comserver.c: an ActiveX DLL / control in a host without VB's runtime: 0) */
 vb_i32 vb_fpstore;            /* the pending error comes from a floating-point operation: VB6 stores its result
                                  (Inf, NaN) and then raises the error */

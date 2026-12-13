@@ -3390,6 +3390,7 @@ class Compiler:
         project ([LinBASIC] CodePage of the .vbp): the ANSI code page of the program on Linux"""
         cp = getattr(self, 'project_cp', 0)
         return (['    vb_fpchecks = 0;'] if self.order[0] != 'pcode' and self.order[3] else []) + \
+               (['    vb_lasterr_keep = 1;'] if self.order[0] == 'pcode' else []) + \
                ([f'    vb_project_codepage({cp});'] if cp else [])
 
     def entry_point(self):

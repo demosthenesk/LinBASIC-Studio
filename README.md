@@ -41,6 +41,14 @@
 > writes them; `lbvc` compiles a `.MAK` too, and the **DAO 2.5/3.51 Compatibility Library** (`CreateDynaset`,
 > `CreateSnapshot`, `OpenTable`, `ListTables`, `ListFields`, `Dynaset`, `Snapshot`, `Table` ...) runs the code of
 > VB3 that uses them (see [Projects of VB3 and VB4](#projects-of-vb3-and-vb4)).
+> wqweto's **VbAsyncSocket on 32-bit Windows**: the runtime does what his Modern Subclassing Thunk does there too, as
+> on Linux (its `cAsyncSocket` stopped with error 91 in `Class_Initialize`), and `PeekMessage` of a window of Windows
+> gives what Windows posted to it; `test/Secure` downloads over TLS on Windows 7 as with VB6. On Linux
+> `CertGetCertificateChain` looks in the certificate's own store too and ends at a root of the system first (a server
+> that sends its root cross-signed by an older one: "The certificate chain is not complete" before; see
+> [Machine code (thunks)](#machine-code-thunks)). `Err.LastDllError` follows the Compile tab as VB6 does: native code
+> starts each `Declare` call from 0, P-code keeps what the call before left (on Windows every program cleared it
+> since 1.8.0, on Linux none; see [Windows API](#windows-api)).
 >
 > **1.8.0** has **DirectPlay of DirectX 7** (`DirectPlay4`,
 > `DirectPlayLobby3`): sessions over TCP/IP with players, groups, messages, chat and the system messages, on one
@@ -1433,8 +1441,11 @@ Strings, Variants and Types are passed as in VB6 (measured on VB6 SP6):
   convention), as in VB6.
 * A Type gets the layout of VB6: ANSI strings, and each field at a multiple of its size, up to 4.
   `LenB` of a Type is its size in memory, with Unicode fixed-length strings.
-* `Err.LastDllError` is `GetLastError` right after the call. A call with a String argument (not
-  `vbNullString`) or an `As String` result leaves 0 when the procedure does not set an error.
+* `Err.LastDllError` is `GetLastError` right after the call. As with VB6 it depends on the Compile tab
+  (`CompilationType` of the `.vbp`): in native code (the default) each `Declare` call starts from 0, so a
+  procedure that sets no error leaves 0; in P-code (and in a run of the IDE, and for `.bas` files given to
+  `lbvc`) a call keeps what the call before left (`SetLastError 64: n = GetTickCount` gives 64), except that a
+  call with a String argument (not `vbNullString`) or an `As String` result starts from 0.
   `Err.Clear` and a missing DLL also leave 0. On Linux, the procedures of the runtime give the Windows
   error codes (2, 3, 5, 80, 183, 203 ...).
 
@@ -1840,8 +1851,12 @@ the runtime reads the well-known thunks and does what they do:
   which a Public Function of its class called on that object gives), `InitAsyncSelectNotifyThunk` (a subclass
   that gives each message of the window to that method, in a table of 1024) and `InitCleanupThunk` (a window
   destroyed when the object goes). With them and Winsock, VbAsyncSocket's `cAsyncSocket` works on Linux, its
-  events and its `Sync...` calls alike. On Windows a program of LinBASIC Studio is no VB6 executable, so these
-  thunks leave the variable `Nothing` there;
+  events and its `Sync...` calls alike. On 32-bit Windows the runtime does the same (the real thunks would make
+  an object of VB6's layout, which no object variable of LinBASIC Studio can hold): the subclass is comctl32's on
+  the helper window that `cAsyncSocket` makes with `CreateWindowEx`, `PeekMessage` / `GetMessage` for a window of
+  Windows are user32's own (its `SyncWaitForEvent` takes what ws2_32's `WSAAsyncSelect` posted), and while the
+  program is in `PeekMessage(..., PM_NOREMOVE)` those messages wait in the window's queue, as with VB6. On 64-bit
+  Windows VbAsyncSocket is not supported (the 32-bit Types of Winsock, its `ObjPtr` in `GWL_USERDATA`);
 * wqweto's trampolines (`pvPatchTrampoline`, `pvPatchMethodTrampoline`): an empty procedure whose `AddressOf`
   the program overwrites with a jump calls the function it is given (the x86 thunk of VbAsyncSocket's
   `mdTlsThunks`: X25519, P-256 / P-384, SHA-2, ChaCha20-Poly1305, AES-GCM / CBC, RSA, done by the runtime with
@@ -2062,7 +2077,8 @@ for each system and put next to the program.
   (VbVncServer's screen capture) is not implemented by Wine either.
 * **Cryptography:** the hardware providers of Windows (smart cards), the certificate stores of the
   registry of other programs and the user interface of `cryptui` are not there on Linux. `CertGetCertificateChain`
-  does not download missing certificates or revocation lists.
+  does not download missing certificates or revocation lists; it looks for the issuers in the additional store, the
+  certificate's own store, CA and the roots of the system (`/etc/ssl/certs`), a trusted root first, as Windows does.
 * **Thunks** other than the ones listed above do nothing on Linux: a program that needs them for its work
   (not only for subclassing) runs on Windows.
 * Reading the internal tables of a VB6 executable (VbPeg's runner) or the VB6 IDE's `VBE` object (Xbrz's
@@ -4201,7 +4217,7 @@ network and no access to your desktop session or your screen.
   OpenSSL's, so a TLS session of a program has other cipher suites than on Windows 7. `CryptDecodeObjectEx` of
   `X509_ECC_PRIVATE_KEY`, which Windows 7 does not know (error 2), works on Linux.
   `GetLastError` and `WSAGetLastError` through a `Declare` give the error of the call before them; in a
-  program VB6 compiled they give 0, because VB6's runtime clears the error after each call (use
+  program VB6 compiled to native code they give 0, because VB6 clears the error before each call (use
   `Err.LastDllError`, which is the same in both).
 * **Help:** on Linux the `.hlp` files are shown by the reader of the runtime: the files of WinHelp 3.0
   (1990) are not read, annotations and the hotspots of `.shg` pictures are not supported, and the macros
