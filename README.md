@@ -2,6 +2,12 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **Since 1.9.1** (in the source, for the next release): **the help files of WinHelp 3.0** (1990) are read on Linux
+> too, and the help window has the **hotspots of the pictures** of SHED (`.shg`: jumps, pop-ups, macros, the frames
+> of the visible ones, the hand cursor, Ctrl+Tab and Tab as WinHelp shows them) and **annotations** (Edit →
+> Annotate…, the green paper clip, the `.ann` files written byte for byte as WinHelp writes them, so WinHelp reads
+> them and the other way round; see [Forms and controls](#forms-and-controls)).
+>
 > **1.9.0** has **the windows of other programs** on Linux (X11):
 > `FindWindow`, `EnumWindows`, `GetWindow`, `GetForegroundWindow` and `AppActivate` (a title or `Shell`'s task ID)
 > find the top-level windows of other programs, and `GetWindowText`, `GetClassName`, `GetWindowRect`,
@@ -896,10 +902,15 @@ The whole VB6 language is compiled:
   WhatsThisMode, ShowWhatsThis, WhatsThisHelpID, the text pop-ups of `cshelp.txt`), the Help button of
   MsgBox, Err.HelpFile, CommonDialog.ShowHelp. On Linux a help window of the runtime (Contents, Index, Back,
   Print as PDF); on Windows HTML Help. The `.chm` files that chmcmd of Free Pascal 3.2.2 makes are read too.
-  The `.hlp` files of WinHelp 3.1 and 4 (all their compressions) are shown on Linux by a reader of the
+  The `.hlp` files of WinHelp 3.0, 3.1 and 4 (all their compressions) are shown on Linux by a reader of the
   runtime, a window as WinHelp 4: Help Topics (Contents of the `.cnt` file, Index, Find), the
   non-scrolling region, jumps and pop-ups, bitmaps and metafiles, the common macros (JumpId, PopupId,
-  ExecFile, CreateButton, BrowseButtons …); on Windows by WinHelp, as VB6.
+  ExecFile, CreateButton, BrowseButtons, CopyDialog …); on Windows by WinHelp, as VB6. The pictures with
+  hotspots (`.shg` of SHED) work as in WinHelp: the hand over a hotspot, a jump, a pop-up under the hotspot or a
+  macro on a click, a frame around the visible hotspots (a line for a jump or a macro, dots for a pop-up),
+  Ctrl+Tab held shows every hotspot inverted, Tab moves through them. **Edit → Annotate…** keeps a note of a topic
+  (the green paper clip before the topic opens it again) in `<NAME>.ANN`, in WinHelp's own format and bytes
+  (`$XDG_DATA_HOME/linbasic-studio/Help`, where WinHelp has `%APPDATA%\Help`).
 * **Graphics:** `Print`, `Cls`, `PSet`, `Line`, `Circle`, `Point`, `PaintPicture`, Scale and ScaleMode,
   AutoRedraw, the Paint event, LoadPicture / SavePicture, the Screen, Clipboard and App objects.
   The Printer object prints on the printers of the computer (see [Printing](#printing)).
@@ -4219,9 +4230,9 @@ network and no access to your desktop session or your screen.
   `GetLastError` and `WSAGetLastError` through a `Declare` give the error of the call before them; in a
   program VB6 compiled to native code they give 0, because VB6 clears the error before each call (use
   `Err.LastDllError`, which is the same in both).
-* **Help:** on Linux the `.hlp` files are shown by the reader of the runtime: the files of WinHelp 3.0
-  (1990) are not read, annotations and the hotspots of `.shg` pictures are not supported, and the macros
-  that the reader does not know are ignored. CommonDialog.ShowHelp opens a `.chm` file (VB6 calls WinHelp,
+* **Help:** on Linux the `.hlp` files are shown by the reader of the runtime: the macros that the reader does
+  not know are ignored, and the annotations are in `$XDG_DATA_HOME/linbasic-studio/Help` (copy the `.ANN` files of
+  `%APPDATA%\Help` there to keep the notes of WinHelp). CommonDialog.ShowHelp opens a `.chm` file (VB6 calls WinHelp,
   which cannot).
   On Linux the **?** of the title bar (WhatsThisButton) is there only if the window manager draws it;
   Shift+F1 and WhatsThisMode do the same.

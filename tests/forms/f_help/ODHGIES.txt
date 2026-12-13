@@ -8,6 +8,10 @@ WhatsThisHelpID, Err.HelpFile / Err.HelpContext (Err.Raise, Err.Clear, ανάθ�
 γράφτηκε από όσα έδειξε το VB6 στο oracle h1 (DEV-10).
 Τα αρχεία .hlp (h1.hlp Zeck, h1p.hlp Phrase, h1u.hlp χωρίς συμπίεση, h1.cnt) τα έφτιαξε το HCW 4.03 στο
 DEV-10/h2 από το help\hlp (h1.rtf, h1*.hpj): τα δείχνει μόνο το LinBASIC στο Linux (RunHlp).
+Φάση 44: h30b.hlp / h30c.hlp (WinHelp 3.0, με και χωρίς phrases) τα γράφει το help\hlp\hlpwrite.py (δικό μας),
+το h44.hlp (εικόνα .shg με hotspots, του hlpwrite.py shg) το έφτιαξε το HCRTF 4.03 στο WinXP DEV από το help\hlp\h44.rtf.
+Τα σχόλια (annotations) του env.txt: το πρώτο H44.ANN και το H30B.ANN είναι byte προς byte αυτά που γράφει το WinHelp
+του XP (sha1 c188b4def798 και 369f20bf3952, VB-TESTS/DEV-44/ann1 και ann30).
 Κλείνει μόνο του σε λιγότερο από ένα δευτερόλεπτο.
 
 1. Άνοιξε το f_help\FHelp.vbp, File > Make FHelp.exe... OK, File > Exit (No).

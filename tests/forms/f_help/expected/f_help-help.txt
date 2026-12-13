@@ -23,6 +23,51 @@ contents h1.hlp Form1
 finder h1.hlp [Help Topics]
 popup 600 What's This: the text box (WhatsThisHelpID 600). Topic 600.
 popup 650 Δεν υπάρχει θέμα βοήθειας για αυτό το στοιχείο.
+context h30b.hlp Second topic
+  text: Second topic The help of the help file. Back to the contents. Courier text in the topic.
+  link contents: jump Contents
+  browse Contents | -
+annotate H30B.ANN 311 bytes 269 sha1 369f20bf3952: 311 Note of a 3.0 file
+contents h30b.hlp Contents
+  text: WinHelp 3.0 test file This help file was written by LinBASIC Studio in the format of HC30. See the second topic or a pop-up.
+  link second topic: jump Second topic
+  link pop-up: popup A pop-up
+  browse - | Second topic
+key h30b.hlp start [Topics Found 2]
+key h30b.hlp second Second topic
+  text: Second topic The help of the help file. Back to the contents. Courier text in the topic.
+  link contents: jump Contents
+  browse Contents | -
+context h30c.hlp Contents
+  text: WinHelp 3.0 test file This help file was written by LinBASIC Studio in the format of HC30. See the second topic or a pop-up.
+  link second topic: jump Second topic
+  link pop-up: popup A pop-up
+  browse - | Second topic
+context h44.hlp Third topic
+  text: Third topic The macro or the hidden hotspot came here.
+annotate H44.ANN 630 bytes 273 sha1 c188b4def798: 630 First note of LinBASIC
+context h44.hlp Hotspots
+  text: Hotspots in a picture Move the mouse over the picture: jump, pop-up, macro, and two hotspots without a frame. [picture] Text after the picture: second and pop-up.
+  hotspot bm0 8,8 70x40 visible jump1: jump Second topic
+  hotspot bm0 86,8 70x40 visible popup1: popup A pop-up
+  hotspot bm0 164,8 68x40 visible macro1: macro JI(`h44.hlp>main',`IDH_THIRD')
+  hotspot bm0 8,64 110x48 invisible hidden1: jump Third topic
+  hotspot bm0 126,64 106x48 invisible hidden2: popup A pop-up
+  link second: jump Second topic
+  link pop-up: popup A pop-up
+annotate H44.ANN 69 bytes 305 sha1 ef327233c77e: 69 Second note, 630 First note of LinBASIC
+context h44.hlp Hotspots
+  text: Hotspots in a picture Move the mouse over the picture: jump, pop-up, macro, and two hotspots without a frame. [picture] Text after the picture: second and pop-up.
+  hotspot bm0 8,8 70x40 visible jump1: jump Second topic
+  hotspot bm0 86,8 70x40 visible popup1: popup A pop-up
+  hotspot bm0 164,8 68x40 visible macro1: macro JI(`h44.hlp>main',`IDH_THIRD')
+  hotspot bm0 8,64 110x48 invisible hidden1: jump Third topic
+  hotspot bm0 126,64 106x48 invisible hidden2: popup A pop-up
+  link second: jump Second topic
+  link pop-up: popup A pop-up
+annotate H44.ANN 69 bytes 273 sha1 c188b4def798: 630 First note of LinBASIC
+context h44.hlp Second topic
+  text: Second topic The jump of the picture came here.
 quit
 popup 700 What's This: the WhatsThisMode button (WhatsThisHelpID 700). Topic 700.
 F1 nofile.hlp -

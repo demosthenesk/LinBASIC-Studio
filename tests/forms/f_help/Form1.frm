@@ -233,6 +233,31 @@ Private Sub RunHlp()
         .ShowHelp
         .HelpContext = 650
         .ShowHelp
+        ' Phase 44: WinHelp 3.0 (h30b.hlp with phrases, h30c.hlp without: our help\hlp\hlpwrite.py), hotspots and
+        ' annotations (h44.hlp: HCRTF of help\hlp\h44.rtf, h44.shg); the annotations of env.txt (VBRT_HLP_ANNOTATE)
+        .HelpFile = App.Path & "\h30b.hlp"
+        .HelpCommand = cdlHelpContext
+        .HelpContext = 200
+        .ShowHelp
+        .HelpCommand = cdlHelpContents
+        .ShowHelp
+        .HelpCommand = cdlHelpKey
+        .HelpKey = "start"
+        .ShowHelp
+        .HelpKey = "second"
+        .ShowHelp
+        .HelpFile = App.Path & "\h30c.hlp"
+        .HelpCommand = cdlHelpContext
+        .HelpContext = 100
+        .ShowHelp
+        .HelpFile = App.Path & "\h44.hlp"
+        .HelpContext = 400
+        .ShowHelp
+        .HelpContext = 100
+        .ShowHelp
+        .ShowHelp
+        .HelpContext = 200
+        .ShowHelp
         .HelpCommand = cdlHelpQuit
         .ShowHelp
     End With

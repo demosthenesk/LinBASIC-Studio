@@ -1,4 +1,4 @@
-/* hlp.inc - the Windows Help (.hlp, WinHelp 3.1/4) files on Linux (10.1; the user's decision 2026-11-26:
+/* hlp.inc - the Windows Help (.hlp, WinHelp 3.0/3.1/4) files on Linux (10.1; the user's decision 2026-11-26:
  * a reader of our own, as WinHelp is not on Linux). Windows keeps WinHelp itself, as VB6.
  *
  * Written from the public descriptions of the format (helpfile.txt of M. Winterhoff, helpdeco) and checked
@@ -12,10 +12,20 @@
  *  - the TOPICOFFSET of the contexts: (block << 15) + the characters before it in that block;
  *  - the window: as the main window of WinHelp 4 (the menus; Help Topics, Back, Options; the non-scrolling
  *    region of a topic), the Help Topics dialog (Contents of the .cnt file, Index of the K keywords, Find),
- *    pop-ups, jumps (green, underlined), pop-up links (green, dotted), the common macros. */
+ *    pop-ups, jumps (green, underlined), pop-up links (green, dotted), the common macros;
+ *  - Phase 44: the files of WinHelp 3.0 (HC30: blocks of 2 kB without compression, TOPICPOS for the offsets, the
+ *    topic numbers of |TOMAP, the titles of |TTLBTREE, the phrases of HC30), the hotspots of the pictures (.shg of
+ *    SHED: frames, Ctrl+Tab, Tab, the cursor), the annotations (Edit > Annotate..., the .ann files of WinHelp). */
 
 #include <QTextTable>
 #include <QTextFrame>
+#include <QTextObjectInterface>
+#include <QAbstractTextDocumentLayout>
+#include <QCryptographicHash>
+#include <QStandardPaths>
+#include <QSaveFile>
+#include <QPlainTextEdit>
+#include <numeric>
 #include <QTreeWidget>
 #include <QHeaderView>
 #include <QActionGroup>
@@ -101,6 +111,8 @@ struct HlpDoc {
     std::map<QString, QByteArray> F;            /* the internal files */
     int minor = 0, flags = 0, bsize = 4096;
     bool lz = false, hall = false, ok = false;
+    bool v30 = false;                           /* WinHelp 3.0 (HC30, minor 15): TOPICPOS everywhere, topic numbers (|TOMAP) */
+    std::vector<qint32> tomap;                  /* 3.0: a topic number -> its TOPICPOS ([0]: the Contents topic) */
     qint32 contents = -1;
     std::vector<QByteArray> phr;
     QByteArray buf;                             /* |TOPIC without its block headers, decompressed */
@@ -119,6 +131,8 @@ struct HlpDoc {
     bool kw_read = false, cnt_read = false, words_read = false;
     SmNode toc;
     std::map<int, QImage> pics;
+    struct Hot { int kind = 0; bool vis = true; QRect r; QString name, target; qint32 hash = 0; };   /* kind: 0 jump, 1 pop-up, 2 macro */
+    std::map<int, std::vector<Hot>> hots;       /* the hotspots of a picture (SHED: .shg; WinHelp 3.1 and 4) */
     std::map<QString, std::vector<int>> words;  /* Find: a word -> the topics */
     std::vector<std::pair<QString, int>> marks; /* Bookmark */
     int unknown = 0;                            /* (the check of VBRT_HLP_CHECK) */
@@ -197,6 +211,14 @@ static void hlp_phrases(HlpDoc *d)
         const QByteArray &P = it->second;
         int n = hlp_u16(P, 0);
         if (n <= 0) return;
+        if (d->v30) {                           /* HC30: NumPhrases, 0x0100, the offsets, the text (not compressed) */
+            int o0 = hlp_u16(P, 4);
+            for (int k = 0; k < n; k++) {
+                int a = hlp_u16(P, 4 + 2 * k) - o0, b = hlp_u16(P, 6 + 2 * k) - o0;
+                d->phr.push_back(a >= 0 && b >= a ? P.mid(4 + o0 + a, b - a) : QByteArray());
+            }
+            return;
+        }
         int dsize = hlp_i32(P, 4), base = 8 + 2 * (n + 1);
         if (base > P.size()) return;
         QByteArray text = hlp_lz77(P.mid(base), dsize);
@@ -246,12 +268,18 @@ static void hlp_topics(HlpDoc *d)
         d->buf += d->lz ? hlp_lz77(blk, 16384 - 12) : blk;
     }
     auto pos = [d](qint32 tp) -> int {
+        if (d->v30) {                           /* HC30: the position in |TOPIC (blocks of 2 kB, 12 bytes of header each) */
+            if (tp < 12) return -1;
+            int blk = (tp - 12) / 2048, off = (tp - 12) % 2048;
+            if (blk >= (int)d->bstart.size() || off >= 2048 - 12) return -1;
+            return d->bstart[blk] + off;
+        }
         int blk = (int)((quint32)tp >> 14), off = tp & 0x3FFF;
         if (tp < 0 || blk >= (int)d->bstart.size()) return -1;
         return d->bstart[blk] + off - 12;
     };
     auto block_of = [d](int p) { return (int)(std::upper_bound(d->bstart.begin(), d->bstart.end(), p) - d->bstart.begin()) - 1; };
-    int p = pos(hlp_i32(T, 4));
+    int p = pos(d->v30 ? 12 : hlp_i32(T, 4));
     std::set<int> seen;
     quint32 charoff = 0; int lastblk = -1;
     const QByteArray &B = d->buf;
@@ -261,11 +289,12 @@ static void hlp_topics(HlpDoc *d)
         int type = (uchar)B[p + 20];
         if (bsz < 21 || dl1 < 21 || dl1 > bsz || p + bsz > B.size()) break;
         int blk = block_of(p);
+        if (d->v30 && (qint64)(blk * 2048 + 12 + (p - d->bstart[blk])) + nxt >= T.size()) break;   /* (HC30: the last TOPICLINK is not used) */
         if (blk != lastblk) { charoff = (quint32)blk << 15; lastblk = blk; }
         HlpDoc::Rec r;
         r.type = type;
-        r.tpos = (blk << 14) + (p - d->bstart[blk] + 12);
-        r.off = charoff;
+        r.tpos = d->v30 ? blk * 2048 + 12 + (p - d->bstart[blk]) : (blk << 14) + (p - d->bstart[blk] + 12);
+        r.off = d->v30 ? (quint32)r.tpos : charoff;
         r.l1 = B.mid(p + 21, dl1 - 21);
         QByteArray l2 = B.mid(p + dl1, bsz - dl1);
         if (dl2 > l2.size() && dl2 < (1 << 24)) { QByteArray o; hlp_unphrase(d, l2, dl2, o); r.l2 = o; }
@@ -273,16 +302,22 @@ static void hlp_topics(HlpDoc *d)
         if (type == 0x02) {
             HlpDoc::Topic t;
             t.title = hlp_cstr(d, r.l2);
-            t.off = charoff;
+            t.off = r.off;
             t.r0 = (int)d->recs.size();
             t.r1 = t.r0 + 1;
-            t.bck = hlp_i32(r.l1, 4); t.fwd = hlp_i32(r.l1, 8);
-            t.nsr = hlp_i32(r.l1, 16); t.scroll = hlp_i32(r.l1, 20);
+            if (d->v30) {                       /* HC30: the topic numbers of the browse sequence; no regions */
+                auto num = [d](int n) -> qint32 { return n >= 0 && n < (int)d->tomap.size() ? d->tomap[n] : -1; };
+                t.bck = num((qint16)hlp_u16(r.l1, 4)); t.fwd = num((qint16)hlp_u16(r.l1, 8));
+                t.nsr = -1; t.scroll = -1;
+            } else {
+                t.bck = hlp_i32(r.l1, 4); t.fwd = hlp_i32(r.l1, 8);
+                t.nsr = hlp_i32(r.l1, 16); t.scroll = hlp_i32(r.l1, 20);
+            }
             d->tops.push_back(t);
         } else if (!d->tops.empty()) d->tops.back().r1 = (int)d->recs.size() + 1;
         if (type == 0x20 || type == 0x23) { HlpRd rd(r.l1); rd.slong(); charoff += (quint32)rd.uword(); }
         d->recs.push_back(r);
-        int np = pos(nxt);
+        int np = d->v30 ? pos(r.tpos + nxt) : pos(nxt);
         if (np <= p) break;
         p = np;
     }
@@ -311,12 +346,18 @@ static HlpDoc *hlp_doc(const QString &full)
     if (hlp_u16(S, 0) != 0x036C) return nullptr;
     d->minor = hlp_u16(S, 2);
     d->flags = hlp_u16(S, 10);
-    if (d->minor <= 16) return nullptr;         /* WinHelp 3.0 (1990): not read */
-    d->lz = (d->flags & 0x0C) != 0;
-    d->bsize = d->flags == 8 ? 2048 : 4096;
+    d->v30 = d->minor < 16;                     /* WinHelp 3.0 (HC30, 1990) */
+    d->lz = !d->v30 && (d->flags & 0x0C) != 0;
+    d->bsize = d->v30 || d->flags == 8 ? 2048 : 4096;
     QByteArray title, caption;
     int lcid = 0, charset = 0;
-    for (int p = 12; p + 4 <= S.size();) {     /* the records: type, size, data */
+    if (d->v30) {                               /* HC30: the title after the header; |TOMAP of the topic numbers */
+        title = S.mid(12, S.indexOf('\0', 12) < 0 ? -1 : S.indexOf('\0', 12) - 12);
+        const QByteArray &TM = d->F["|TOMAP"];
+        for (int i = 0; i + 4 <= TM.size(); i += 4) d->tomap.push_back(hlp_i32(TM, i));
+        if (!d->tomap.empty() && d->tomap[0] > 0) d->contents = d->tomap[0];
+    }
+    for (int p = 12; !d->v30 && p + 4 <= S.size();) {   /* the records: type, size, data */
         int t = hlp_u16(S, p), n = hlp_u16(S, p + 2);
         QByteArray data = S.mid(p + 4, n);
         p += 4 + n;
@@ -372,6 +413,13 @@ static HlpDoc *hlp_doc(const QString &full)
     }
     hlp_phrases(d);
     hlp_topics(d);
+    if (d->v30) hlp_btree(d->F["|TTLBTREE"], [d](const QByteArray &t, int q) {   /* HC30: the titles, by the TOPICPOS of the topic */
+        qint32 tp = hlp_i32(t, q);
+        int e = t.indexOf('\0', q + 4);
+        if (e < 0) return (int)t.size();
+        for (auto &tt : d->tops) if ((qint32)tt.off == tp) tt.title = hlp_text(d, t.mid(q + 4, e - q - 4));
+        return e + 1;
+    });
     hlp_btree(d->F["|CONTEXT"], [d](const QByteArray &t, int q) { d->ctx[hlp_i32(t, q)] = (quint32)hlp_i32(t, q + 4); return q + 8; });
     const QByteArray &OM = d->F["|CTXOMAP"];
     for (int i = 0, n = hlp_u16(OM, 0); i < n; i++) d->omap[(quint32)hlp_i32(OM, 2 + 8 * i)] = (quint32)hlp_i32(OM, 6 + 8 * i);
@@ -488,6 +536,53 @@ static QImage hlp_dib(const QByteArray &dib)    /* a packed DIB (BITMAPINFO + bi
     return im;
 }
 static QImage hlp_wmf(const QByteArray &w, int wpx, int hpx);
+/* the hotspots of a picture: Always1, the number, the size of the macros, then 15 bytes each (id0 id1 id2, x y w h,
+ * the hash of the context), the macros, then the name and the context (or the macro, or context>window@file) of each */
+static void hlp_hot_parse(HlpDoc *d, int num, const QByteArray &H)
+{
+    std::vector<HlpDoc::Hot> &v = d->hots[num];
+    v.clear();
+    if (H.size() < 7 || (uchar)H[0] != 1) return;
+    const uchar *u = (const uchar *)H.constData();
+    int n = u[1] | (u[2] << 8);
+    qint32 msize = (qint32)(u[3] | (u[4] << 8) | (u[5] << 16) | ((quint32)u[6] << 24));
+    int q = 7 + 15 * n + std::max(0, (int)msize);
+    if (n <= 0 || n > 4096 || q > H.size()) return;
+    for (int i = 0; i < n; i++) {
+        int a = 7 + 15 * i, id0 = (uchar)H[a], id1 = (uchar)H[a + 1];
+        HlpDoc::Hot h;
+        h.r = QRect(hlp_u16(H, a + 3), hlp_u16(H, a + 5), hlp_u16(H, a + 7), hlp_u16(H, a + 9));
+        h.hash = hlp_i32(H, a + 11);
+        h.vis = !(id1 & 0x04);
+        h.kind = id0 == 0xC8 || id0 == 0xCC ? 2 : id0 == 0xE2 || id0 == 0xE6 || id0 == 0xEA || id0 == 0xEE ? 1 : 0;
+        int e1 = H.indexOf('\0', q);
+        if (e1 < 0) break;
+        h.name = hlp_text(d, H.mid(q, e1 - q));
+        int e2 = H.indexOf('\0', e1 + 1);
+        if (e2 < 0) e2 = H.size();
+        h.target = hlp_text(d, H.mid(e1 + 1, e2 - e1 - 1));
+        q = e2 + 1;
+        if (id0 >= 0xEA) h.hash = 0;            /* (an external file or a window: the hash of the context of the string) */
+        else if (!(id0 >= 0xE2 && id0 <= 0xE7) && h.kind != 2) { d->unknown++; continue; }
+        v.push_back(h);
+    }
+}
+/* the link of a hotspot, as the links of the text ("hlp:jh<hash>[@file]", "hlp:m<n>" with macros) */
+static QString hlp_hot_href(const HlpDoc::Hot &h, QStringList *macros)
+{
+    if (h.kind == 2) {
+        if (!macros) return QString();
+        *macros << h.target;
+        return QString("hlp:m%1").arg(macros->size() - 1);
+    }
+    QString ctx = h.target, file;
+    if (!h.hash || ctx.contains('@') || ctx.contains('>')) {
+        file = ctx.section('@', 1);
+        ctx = ctx.section('@', 0, 0).section('>', 0, 0).trimmed();
+    }
+    qint32 hash = h.hash && file.isEmpty() ? h.hash : hlp_hash(ctx);
+    return QString("hlp:%1h%2").arg(h.kind == 1 ? 'p' : 'j').arg((quint32)hash) + (file.isEmpty() ? QString() : "@" + QString::fromLatin1(QUrl::toPercentEncoding(file.trimmed())));
+}
 static QImage hlp_picture(HlpDoc *d, int num)
 {
     auto it = d->pics.find(num);
@@ -514,8 +609,8 @@ static QImage hlp_picture(HlpDoc *d, int num)
                 quint32 wd = r.ulong(), ht = r.ulong(), used = r.ulong();
                 r.ulong();
                 quint32 csize = r.ulong();
-                r.ulong();
-                qint32 coff = r.i32(); r.i32();
+                quint32 hsize = r.ulong();
+                qint32 coff = r.i32(), hoff = r.i32();
                 (void)planes;
                 if (wd == 0 || ht == 0 || wd > 16384 || ht > 16384 || bits == 0 || bits > 32) continue;
                 int ncol = type == 6 ? (used ? (int)used : bits <= 8 ? 1 << bits : 0) : 0;
@@ -535,15 +630,17 @@ static QImage hlp_picture(HlpDoc *d, int num)
                 qToLittleEndian<quint16>(1, h + 12); qToLittleEndian<quint16>((quint16)bits, h + 14);
                 qToLittleEndian<quint32>((quint32)px.size(), h + 20); qToLittleEndian<quint32>((quint32)ncol, h + 32);
                 im = hlp_dib(dib + pal + px);
+                if (!im.isNull() && hsize && hoff > 0) hlp_hot_parse(d, num, B.mid(o + hoff, (int)hsize));
             } else if (type == 8) {
                 r.uword();
                 int wd = r.u16(), ht = r.u16();
                 r.ulong();
                 quint32 csize = r.ulong();
-                r.ulong();
-                qint32 coff = r.i32();
+                quint32 hsize = r.ulong();
+                qint32 coff = r.i32(), hoff = r.i32();
                 int wpx = (int)std::lround(wd * 96.0 / 2540), hpx = (int)std::lround(ht * 96.0 / 2540);   /* 0.01 mm */
                 im = hlp_wmf(unpack(B.mid(o + coff, (int)csize)), std::max(1, std::min(wpx, 4096)), std::max(1, std::min(hpx, 4096)));
+                if (!im.isNull() && hsize && hoff > 0) hlp_hot_parse(d, num, B.mid(o + hoff, (int)hsize));
             }
         }
     }
@@ -675,6 +772,79 @@ static QImage hlp_wmf(const QByteArray &w, int wpx, int hpx)
     return im;
 }
 
+/* ---------------------------------------------------------------- the pictures with hotspots */
+/* WinHelp: a visible hotspot has a frame of one pixel on its edge (a line: a jump or a macro; dots: a pop-up), an
+ * invisible one none; Ctrl+Tab held shows all the hotspots inverted (the frames stay), Tab moves the focus through
+ * them (the pictures first, then the links of the text) and shows the one with the focus inverted. The images of
+ * the topics are drawn by this handler, which keeps where each picture with hotspots was drawn. */
+enum { HLP_P_NUM = QTextFormat::UserProperty + 440, HLP_P_HREFS };
+class HlpPicHandler : public QObject, public QTextObjectInterface {
+public:
+    void *qt_metacast(const char *cn) override  /* (no moc in the runtime: the interface, by hand) */
+    {
+        if (cn && !strcmp(cn, qobject_interface_iid<QTextObjectInterface *>())) return static_cast<QTextObjectInterface *>(this);
+        return QObject::qt_metacast(cn);
+    }
+    QSizeF intrinsicSize(QTextDocument *doc, int, const QTextFormat &f) override
+    {
+        QTextImageFormat imf = f.toImageFormat();
+        if (imf.width() > 0 && imf.height() > 0) return QSizeF(imf.width(), imf.height());
+        QImage im = doc->resource(QTextDocument::ImageResource, QUrl(imf.name())).value<QImage>();
+        return im.size();
+    }
+    void drawObject(QPainter *g, const QRectF &rect, QTextDocument *doc, int pos, const QTextFormat &f) override
+    {
+        QTextImageFormat imf = f.toImageFormat();
+        QImage im = doc->resource(QTextDocument::ImageResource, QUrl(imf.name())).value<QImage>();
+        if (!im.isNull()) g->drawImage(rect, im);
+        if (!f.hasProperty(HLP_P_NUM) || im.isNull()) return;
+        QVariantMap at = doc->property("hlpHot").toMap();   /* where it was drawn (the hit tests of the window) */
+        at[QString::number(pos)] = rect;
+        doc->setProperty("hlpHot", at);
+        HlpDoc *hd = (HlpDoc *)doc->property("hlpDoc").value<void *>();
+        if (!hd) return;
+        const auto &hs = hd->hots[f.intProperty(HLP_P_NUM)];
+        bool all = doc->property("hlpAll").toBool();
+        QString focus = doc->property("hlpFocus").toString();
+        g->save();
+        g->setRenderHint(QPainter::Antialiasing, false);
+        double sx = rect.width() / im.width(), sy = rect.height() / im.height();
+        for (size_t i = 0; i < hs.size(); i++) {
+            QRect r(QPoint((int)std::floor(rect.left() + hs[i].r.left() * sx), (int)std::floor(rect.top() + hs[i].r.top() * sy)),
+                    QSize(std::max(1, (int)std::lround(hs[i].r.width() * sx)), std::max(1, (int)std::lround(hs[i].r.height() * sy))));
+            if ((all || focus == QString("%1:%2").arg(pos).arg(i)) && g->device() && g->device()->devType() != QInternal::Printer) {
+                g->setCompositionMode(QPainter::RasterOp_SourceXorDestination);
+                g->fillRect(r, Qt::white);
+                g->setCompositionMode(QPainter::CompositionMode_SourceOver);
+            }
+            if (hs[i].vis) {
+                QPen pen(Qt::black, 0, hs[i].kind == 1 ? Qt::DotLine : Qt::SolidLine);
+                pen.setCosmetic(true);
+                g->setPen(pen);
+                g->setBrush(Qt::NoBrush);
+                g->drawRect(r.adjusted(0, 0, -1, -1));
+            }
+        }
+        g->restore();
+    }
+};
+static HlpPicHandler *hlp_pic_handler()
+{
+    static HlpPicHandler *h = new HlpPicHandler;
+    return h;
+}
+/* the green paper clip of an annotation: the pixels of WinHelp's (11 x 12, RGB 0,128,0), with the space after it */
+static QImage hlp_clip_image()
+{
+    static const char *rows[] = { ".......###.", "......#...#", ".....#....#", "....#.#...#", "...#.#...#.", "..#.#...#..",
+                                  ".#.#...#.#.", "#..#..#.#..", "#...##.#...", "#.....#....", ".#...#.....", "..###......" };
+    QImage im(14, 13, QImage::Format_ARGB32);
+    im.fill(Qt::transparent);
+    for (int y = 0; y < 12; y++)
+        for (int x = 0; x < 11; x++) if (rows[y][x] == '#') im.setPixel(x + 1, y + 1, qRgb(0, 128, 0));
+    return im;
+}
+
 /* ---------------------------------------------------------------- a topic -> a QTextDocument */
 struct HlpLink { QString href; };
 struct HlpOut {                                 /* what the window needs after the rendering */
@@ -715,11 +885,19 @@ static void hlp_render(HlpDoc *d, int ti, QTextDocument *scroll, QTextDocument *
     QTextCharFormat base = hlp_font(d, 0);
     scroll->setDocumentMargin(8);
     if (nsr) nsr->setDocumentMargin(8);
+    for (QTextDocument *doc : { scroll, nsr }) {   /* the pictures: by our handler (the hotspots) */
+        if (!doc) continue;
+        doc->documentLayout()->registerHandler(QTextFormat::ImageObject, hlp_pic_handler());
+        doc->setProperty("hlpDoc", QVariant::fromValue((void *)d));
+        doc->setProperty("hlpHot", QVariant());
+        doc->setProperty("hlpFocus", QVariant());
+        doc->setProperty("hlpAll", QVariant());
+    }
     QTextCursor cs(scroll), cn(nsr ? nsr : scroll);
     bool fresh_s = true, fresh_n = true;
     for (int ri = t.r0 + 1; ri < t.r1 && ri < (int)d->recs.size(); ri++) {
         const HlpDoc::Rec &r = d->recs[ri];
-        if (r.type != 0x20 && r.type != 0x23) continue;
+        if (r.type != 0x20 && r.type != 0x23 && !(d->v30 && r.type == 0x01)) continue;
         bool in_nsr = nsr && t.nsr != -1 && r.tpos >= t.nsr && (t.scroll == -1 || r.tpos < t.scroll);
         QTextCursor &c = in_nsr ? cn : cs;
         bool &fresh = in_nsr ? fresh_n : fresh_s;
@@ -728,7 +906,8 @@ static void hlp_render(HlpDoc *d, int ti, QTextDocument *scroll, QTextDocument *
         QList<QByteArray> texts = r.l2.split('\0');
         int ti2 = 0;
         HlpRd rd(r.l1);
-        rd.slong(); rd.uword();
+        rd.slong();
+        if (r.type != 0x01) rd.uword();         /* (HC30: no TopicLength) */
         QTextTable *table = nullptr;
         std::vector<int> colw;
         if (r.type == 0x23) {                   /* a table: one row of this record */
@@ -841,6 +1020,13 @@ static void hlp_render(HlpDoc *d, int ti, QTextDocument *scroll, QTextDocument *
                     imf.merge(cf);
                     imf.setName(name);
                     imf.setWidth(im.width()); imf.setHeight(im.height());
+                    auto hi = d->hots.find(num);
+                    if (href.isEmpty() && hi != d->hots.end() && !hi->second.empty()) {   /* a picture with hotspots */
+                        QStringList hrefs;
+                        for (const auto &h : hi->second) hrefs << hlp_hot_href(h, out ? &out->macros : nullptr);
+                        imf.setProperty(HLP_P_NUM, num);
+                        imf.setProperty(HLP_P_HREFS, hrefs);
+                    }
                     if (cmd == 0x86) c.insertImage(imf);
                     else c.insertImage(imf, cmd == 0x87 ? QTextFrameFormat::FloatLeft : QTextFrameFormat::FloatRight);
                     break;
@@ -858,6 +1044,7 @@ static void hlp_render(HlpDoc *d, int ti, QTextDocument *scroll, QTextDocument *
                 }
                 case 0xE0: case 0xE1: case 0xE2: case 0xE3: case 0xE6: case 0xE7: {
                     qint32 v = rd.i32();
+                    if (d->v30 && cmd <= 0xE1) v = v >= 0 && v < (qint32)d->tomap.size() ? d->tomap[v] : -1;   /* HC30: a topic number */
                     popup = cmd == 0xE0 || cmd == 0xE2 || cmd == 0xE6;
                     styled = cmd < 0xE6;
                     href = QString("hlp:%1%2%3").arg(popup ? 'p' : 'j').arg(cmd <= 0xE1 ? 'o' : 'h').arg((quint32)v);
@@ -904,6 +1091,190 @@ static QString hlp_topic_name(HlpDoc *d, int ti)
     return s.isEmpty() ? QString("#%1").arg(d->tops[ti].off) : s;
 }
 
+/* ---------------------------------------------------------------- annotations (Edit > Annotate...) */
+/* WinHelp keeps them in %APPDATA%\Help\<NAME>.ANN, a file of the format of the help files (the user's decision,
+ * Phase 44: the same bytes as WinHelp XP writes): the directory (a B+ tree "z4" of pages of 128 bytes), @VERSION
+ * (08 'bmf' 01 00 00 00; 01 for the files of WinHelp 3.0), the text of each annotation in "<TOPICPOS>!0" and @LINK
+ * (the number, then the TOPICPOS and two zero longs of each). The TOPICPOS: of the first TOPICLINK after the topic
+ * header. Here: $XDG_DATA_HOME/linbasic-studio/Help (VBRT_HLP_ANNDIR: another folder, for the tests). */
+static QString hlp_ann_path(HlpDoc *d)
+{
+    const char *e = getenv("VBRT_HLP_ANNDIR");
+    QString dir = e && *e ? QString::fromLocal8Bit(e) : QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/linbasic-studio/Help";
+    return QDir(dir).absoluteFilePath(QFileInfo(d->file).completeBaseName().toUpper() + ".ANN");
+}
+static quint32 hlp_ann_key(HlpDoc *d, int ti)
+{
+    const HlpDoc::Topic &t = d->tops[ti];
+    int r = t.r0 + 1 < t.r1 ? t.r0 + 1 : t.r0;
+    return r < (int)d->recs.size() ? (quint32)d->recs[r].tpos : 0;
+}
+static QByteArray hlp_encode(HlpDoc *d, const QString &s)
+{
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    QStringEncoder enc(d->codec.toLatin1().constData());
+    if (enc.isValid()) return enc.encode(s);
+#else
+    if (QTextCodec *c = QTextCodec::codecForName(d->codec.toLatin1())) return c->fromUnicode(s);
+#endif
+    return s.toLatin1();
+}
+static std::map<quint32, QString> hlp_ann_read(HlpDoc *d)
+{
+    std::map<quint32, QString> out;
+    QFile f(hlp_ann_path(d));
+    if (!f.open(QIODevice::ReadOnly)) return out;
+    QByteArray R = f.readAll();
+    if (hlp_i32(R, 0) != 0x00035F3F) return out;
+    std::map<QString, QByteArray> F;
+    hlp_btree(hlp_internal(R, hlp_i32(R, 4)), [&](const QByteArray &t, int q) {
+        int e = t.indexOf('\0', q);
+        if (e < 0) return (int)t.size();
+        F[QString::fromLatin1(t.mid(q, e - q))] = hlp_internal(R, hlp_i32(t, e + 1));
+        return e + 5;
+    });
+    const QByteArray &L = F["@LINK"];
+    for (int i = 0, n = hlp_u16(L, 0); i < n && 2 + 12 * i + 4 <= L.size(); i++) {
+        quint32 k = (quint32)hlp_i32(L, 2 + 12 * i);
+        auto it = F.find(QString("%1!0").arg(k));
+        if (it != F.end()) out[k] = hlp_text(d, it->second);
+    }
+    return out;
+}
+/* the B+ tree of the directory: leaves (unused, number, previous, next) and index pages (unused, number, first page) */
+static QByteArray hlp_ann_dir(std::vector<std::pair<QByteArray, qint32>> ents)
+{
+    const int PS = 128;
+    std::sort(ents.begin(), ents.end());
+    std::vector<QByteArray> pages;
+    std::vector<std::pair<QByteArray, int>> level;   /* the first key of each page of a level */
+    std::vector<std::vector<QByteArray>> leaves(1);
+    int used = 0;
+    for (auto &e : ents) {
+        QByteArray b = e.first + QByteArray(1, '\0') + QByteArray(4, '\0');
+        qToLittleEndian<qint32>(e.second, (uchar *)b.data() + b.size() - 4);
+        if (used + b.size() > PS - 8 && !leaves.back().empty()) { leaves.emplace_back(); used = 0; }
+        leaves.back().push_back(b); used += b.size();
+    }
+    for (size_t i = 0; i < leaves.size(); i++) {
+        QByteArray body = leaves[i].empty() ? QByteArray() : std::accumulate(leaves[i].begin(), leaves[i].end(), QByteArray());
+        QByteArray pg(8, '\0');
+        qToLittleEndian<quint16>((quint16)(PS - 8 - body.size()), (uchar *)pg.data());
+        qToLittleEndian<quint16>((quint16)leaves[i].size(), (uchar *)pg.data() + 2);
+        qToLittleEndian<qint16>(i ? (qint16)(i - 1) : -1, (uchar *)pg.data() + 4);
+        qToLittleEndian<qint16>(i + 1 < leaves.size() ? (qint16)(i + 1) : -1, (uchar *)pg.data() + 6);
+        pg += body;
+        pages.push_back(pg.leftJustified(PS, '\0'));
+        level.emplace_back(leaves[i].empty() ? QByteArray() : leaves[i][0].left(leaves[i][0].indexOf('\0')), (int)i);
+    }
+    int levels = 1;
+    while (level.size() > 1) {                  /* the index pages, up to one root */
+        std::vector<std::pair<QByteArray, int>> up;
+        size_t k = 0;
+        while (k < level.size()) {
+            int first = level[k].second;
+            QByteArray up_key = level[k].first, body;
+            int n = 0;
+            k++;
+            while (k < level.size() && body.size() + level[k].first.size() + 3 <= PS - 6) {
+                QByteArray b = level[k].first + QByteArray(1, '\0') + QByteArray(2, '\0');
+                qToLittleEndian<quint16>((quint16)level[k].second, (uchar *)b.data() + b.size() - 2);
+                body += b; n++; k++;
+            }
+            QByteArray pg(6, '\0');
+            qToLittleEndian<quint16>((quint16)(PS - 6 - body.size()), (uchar *)pg.data());
+            qToLittleEndian<quint16>((quint16)n, (uchar *)pg.data() + 2);
+            qToLittleEndian<quint16>((quint16)first, (uchar *)pg.data() + 4);
+            pages.push_back((pg + body).leftJustified(PS, '\0'));
+            up.emplace_back(up_key, (int)pages.size() - 1);
+        }
+        level = up;
+        levels++;
+    }
+    QByteArray h(38, '\0');
+    uchar *p = (uchar *)h.data();
+    qToLittleEndian<quint16>(0x293B, p); qToLittleEndian<quint16>(0x0402, p + 2); qToLittleEndian<quint16>(PS, p + 4);
+    memcpy(p + 6, "z4", 2);
+    qToLittleEndian<quint16>((quint16)(leaves.size() - 1), p + 24);
+    qToLittleEndian<quint16>((quint16)level[0].second, p + 26);
+    qToLittleEndian<qint16>(-1, p + 28);
+    qToLittleEndian<quint16>((quint16)pages.size(), p + 30);
+    qToLittleEndian<quint16>((quint16)levels, p + 32);
+    qToLittleEndian<qint32>((qint32)ents.size(), p + 34);
+    for (auto &pg : pages) h += pg;
+    return h;
+}
+static QByteArray hlp_ann_file(const QByteArray &data, int flags = 0)   /* FILEHEADER: reserved, used, flags */
+{
+    QByteArray h(9, '\0');
+    qToLittleEndian<qint32>(data.size() + 9, (uchar *)h.data());
+    qToLittleEndian<qint32>(data.size(), (uchar *)h.data() + 4);
+    h[8] = (char)flags;
+    return h + data;
+}
+static bool hlp_ann_write(HlpDoc *d, const std::map<quint32, QString> &anns)
+{
+    QString path = hlp_ann_path(d);
+    if (anns.empty()) { QFile::remove(path); return true; }
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QByteArray ver("\x08" "bmf\x01\0\0\0", 8);
+    if (d->v30) ver[0] = 1;
+    std::vector<std::pair<QByteArray, qint32>> ents;
+    std::vector<QByteArray> texts;
+    for (auto &a : anns) { ents.emplace_back(QByteArray::number(a.first) + "!0", 0); texts.push_back(hlp_ann_file(hlp_encode(d, a.second))); }
+    ents.emplace_back("@LINK", 0);
+    ents.emplace_back("@VERSION", 0);
+    int dsize = hlp_ann_dir(ents).size() + 9;   /* (the size of the directory: of its names only) */
+    qint32 at = 27 + dsize;
+    std::map<QByteArray, qint32> off;
+    off["@VERSION"] = at; at += 17;
+    int i = 0;
+    for (auto &a : anns) { off[QByteArray::number(a.first) + "!0"] = at; at += texts[i++].size(); }
+    off["@LINK"] = at;
+    QByteArray link(2 + 12 * (int)anns.size(), '\0');
+    qToLittleEndian<quint16>((quint16)anns.size(), (uchar *)link.data());
+    i = 0;
+    for (auto &a : anns) qToLittleEndian<quint32>(a.first, (uchar *)link.data() + 2 + 12 * i++);
+    for (auto &e : ents) e.second = off[e.first];
+    QByteArray out(16, '\0');
+    qToLittleEndian<qint32>(0x00035F3F, (uchar *)out.data());
+    qToLittleEndian<qint32>(27, (uchar *)out.data() + 4);
+    qToLittleEndian<qint32>(16, (uchar *)out.data() + 8);
+    out += QByteArray("\x0b\0\0\0\xff\xff\xff\xff\0\0\0", 11);   /* the free block of WinHelp */
+    out += hlp_ann_file(hlp_ann_dir(ents), 4);
+    out += hlp_ann_file(ver);
+    for (auto &t : texts) out += t;
+    out += hlp_ann_file(link);
+    qToLittleEndian<qint32>(out.size(), (uchar *)out.data() + 12);
+    QSaveFile f(path);
+    if (!f.open(QIODevice::WriteOnly)) return false;
+    f.write(out);
+    return f.commit();
+}
+/* the test hook (VBRT_HELP_LOG): VBRT_HLP_ANNOTATE="file=text;file=-;..." annotates (or "-" deletes the annotation
+ * of) the topic that a call of the help shows in that file, one entry per call, and writes what the file holds */
+static void hlp_ann_test(HlpDoc *d, int ti)
+{
+    static QStringList todo;
+    static bool read = false;
+    if (!read) { read = true; const char *e = getenv("VBRT_HLP_ANNOTATE"); if (e) todo = QString::fromUtf8(e).split(';', Qt::SkipEmptyParts); }
+    int at = -1;
+    for (int i = 0; i < todo.size() && at < 0; i++) if (todo[i].section('=', 0, 0).compare(QFileInfo(d->file).fileName(), Qt::CaseInsensitive) == 0) at = i;
+    if (at < 0 || ti < 0) return;
+    QString op = todo[at].section('=', 1);
+    todo.removeAt(at);
+    auto anns = hlp_ann_read(d);
+    quint32 k = hlp_ann_key(d, ti);
+    if (op == "-") anns.erase(k); else anns[k] = op;
+    hlp_ann_write(d, anns);
+    QFile af(hlp_ann_path(d));
+    QByteArray b = af.open(QIODevice::ReadOnly) ? af.readAll() : QByteArray();
+    QStringList got;
+    for (auto &a : hlp_ann_read(d)) got << QString("%1 %2").arg(a.first).arg(a.second);
+    help_log(QString("annotate %1 %2 bytes %3 sha1 %4: %5").arg(QFileInfo(af.fileName()).fileName()).arg(k).arg(b.size())
+             .arg(QString::fromLatin1(QCryptographicHash::hash(b, QCryptographicHash::Sha1).toHex().left(12))).arg(got.join(", ")));
+}
+
 /* ---------------------------------------------------------------- the windows */
 static void hlp_go(HlpDoc *d, int ti, quint32 off);
 static void hlp_show_popup(HlpDoc *d, int ti, QPoint pt);
@@ -932,6 +1303,20 @@ static HlpDoc *hlp_other(HlpDoc *d, const QString &file)
     QString f = file.section('>', 0, 0).trimmed();
     return f.isEmpty() ? d : hlp_doc(hlp_resolve(d, f));
 }
+/* the topic of a link (without "hlp:"): "jh<hash>", "ph<hash>", "jo<offset>"; "...@<file>" */
+static int hlp_target(HlpDoc *d, const QString &s, HlpDoc **td, quint32 *off, bool *popup)
+{
+    *popup = s.startsWith('p');
+    bool byoff = s.mid(1, 1) == "o";
+    QString v = s.mid(2), file;
+    int a = v.indexOf('@');
+    if (a >= 0) { file = QUrl::fromPercentEncoding(v.mid(a + 1).toLatin1()); v = v.left(a); }
+    HlpDoc *t = file.isEmpty() ? d : hlp_other(d, file);
+    *td = t;
+    if (!t) return -1;
+    if (byoff) { *off = v.toUInt(); return *off == 0xFFFFFFFFu ? -1 : hlp_topic_at(t, *off); }
+    return hlp_topic_hash(t, (qint32)v.toUInt(), off);
+}
 /* a link of a topic: "hlp:jh<hash>", "hlp:ph<hash>", "hlp:jo<offset>", "hlp:m<n>"; "...@<file>" */
 static void hlp_follow(HlpDoc *d, const QString &href, const QStringList &macros, QWidget *from, QPoint at)
 {
@@ -942,16 +1327,11 @@ static void hlp_follow(HlpDoc *d, const QString &href, const QStringList &macros
         if (k >= 0 && k < macros.size()) hlp_run_macros(d, macros[k], from);
         return;
     }
-    bool popup = s.startsWith('p'), byoff = s.mid(1, 1) == "o";
-    QString v = s.mid(2), file;
-    int a = v.indexOf('@');
-    if (a >= 0) { file = QUrl::fromPercentEncoding(v.mid(a + 1).toLatin1()); v = v.left(a); }
-    HlpDoc *t = file.isEmpty() ? d : hlp_other(d, file);
-    if (!t) return;
+    bool popup;
     quint32 off = 0;
-    int ti;
-    if (byoff) { off = v.toUInt(); ti = hlp_topic_at(t, off); }
-    else ti = hlp_topic_hash(t, (qint32)v.toUInt(), &off);
+    HlpDoc *t = d;
+    int ti = hlp_target(d, s, &t, &off, &popup);
+    if (!t) return;
     if (ti < 0) { hlp_missing_topic(from); return; }
     if (popup) hlp_show_popup(t, ti, at);
     else hlp_go(t, ti, off);
@@ -965,10 +1345,159 @@ public:
         setOpenLinks(false);
         setOpenExternalLinks(false);
         setFrameShape(QFrame::NoFrame);
+        viewport()->setMouseTracking(true);
         QObject::connect(this, &QTextBrowser::anchorClicked, [this](const QUrl &u) { link(u.toString(QUrl::FullyEncoded)); });
     }
     std::function<void(const QString &)> link_fn;
-    void link(const QString &h) { if (link_fn) link_fn(h); else hlp_follow(d, h, out.macros, window(), QCursor::pos()); }
+    std::function<void()> ann_fn;               /* the paper clip of an annotation */
+    QPoint popup_at;                            /* a hotspot: its pop-up under it, at the x of the click */
+    void link(const QString &h)
+    {
+        if (h == "hlp:ann") { if (ann_fn) ann_fn(); return; }
+        QPoint at = popup_at.isNull() ? QCursor::pos() : popup_at;
+        popup_at = QPoint();
+        if (link_fn) link_fn(h); else hlp_follow(d, h, out.macros, window(), at);
+    }
+    /* the hotspots of the pictures, in the order of Tab: (the position of the picture, its hotspot) */
+    struct HotAt { int pos, idx; QRect r; QString href; };
+    std::vector<HotAt> hots()
+    {
+        std::vector<HotAt> v;
+        QVariantMap at = document()->property("hlpHot").toMap();
+        std::vector<std::pair<int, QRectF>> pics;
+        for (auto it = at.begin(); it != at.end(); ++it) pics.emplace_back(it.key().toInt(), it.value().toRectF());
+        std::sort(pics.begin(), pics.end(), [](const std::pair<int, QRectF> &a, const std::pair<int, QRectF> &b) { return a.first < b.first; });
+        for (auto &p : pics) {
+            QTextCursor c(document());
+            c.setPosition(std::min(p.first + 1, document()->characterCount() - 1));
+            QTextCharFormat f = c.charFormat();
+            if (!f.hasProperty(HLP_P_NUM)) continue;
+            const auto &hs = d->hots[f.intProperty(HLP_P_NUM)];
+            QStringList hrefs = f.property(HLP_P_HREFS).toStringList();
+            QImage im = document()->resource(QTextDocument::ImageResource, QUrl(f.toImageFormat().name())).value<QImage>();
+            if (im.isNull()) continue;
+            double sx = p.second.width() / im.width(), sy = p.second.height() / im.height();
+            for (size_t i = 0; i < hs.size(); i++) {
+                QRect r(QPoint((int)std::floor(p.second.left() + hs[i].r.left() * sx), (int)std::floor(p.second.top() + hs[i].r.top() * sy)),
+                        QSize(std::max(1, (int)std::lround(hs[i].r.width() * sx)), std::max(1, (int)std::lround(hs[i].r.height() * sy))));
+                v.push_back({ p.first, (int)i, r, i < (size_t)hrefs.size() ? hrefs[i] : QString() });
+            }
+        }
+        return v;
+    }
+    QPoint docpt(QPoint vp) const { return vp + QPoint(horizontalScrollBar()->value(), verticalScrollBar()->value()); }
+    int hot_at(QPoint vp, std::vector<HotAt> &v)
+    {
+        v = hots();
+        QPoint p = docpt(vp);
+        for (int i = (int)v.size() - 1; i >= 0; i--) if (v[i].r.contains(p) && !v[i].href.isEmpty()) return i;   /* (the last one on top) */
+        return -1;
+    }
+    void activate(const HotAt &h, int x)
+    {
+        popup_at = viewport()->mapToGlobal(QPoint(x, h.r.bottom() + 1) - QPoint(horizontalScrollBar()->value(), verticalScrollBar()->value()));
+        link(h.href);
+    }
+    int pressed = -1;
+    bool clip = false;                          /* the paper clip of an annotation: the first character */
+    bool on_clip(QPoint vp)
+    {
+        if (!clip) return false;
+        QTextCursor c(document());
+        c.setPosition(0);
+        QRect r = cursorRect(c);
+        return QRect(r.left(), r.bottom() - 14, 15, 16).contains(vp);
+    }
+    void set_focus(const QString &k) { document()->setProperty("hlpFocus", k); viewport()->update(); }
+    void show_all(bool on)                      /* Ctrl+Tab: every hotspot inverted, the links of the text too */
+    {
+        if (document()->property("hlpAll").toBool() == on) return;
+        document()->setProperty("hlpAll", on);
+        QList<QTextEdit::ExtraSelection> sel;
+        if (on) {
+            for (QTextBlock b = document()->begin(); b.isValid(); b = b.next())
+                for (auto it = b.begin(); !it.atEnd(); ++it) {
+                    QTextFragment fr = it.fragment();
+                    if (!fr.isValid() || !fr.charFormat().isAnchor() || fr.charFormat().hasProperty(HLP_P_NUM)) continue;
+                    QTextEdit::ExtraSelection es;
+                    es.cursor = QTextCursor(document());
+                    es.cursor.setPosition(fr.position());
+                    es.cursor.setPosition(fr.position() + fr.length(), QTextCursor::KeepAnchor);
+                    es.format.setBackground(Qt::black);
+                    es.format.setForeground(Qt::white);
+                    sel << es;
+                }
+        }
+        setExtraSelections(sel);
+        viewport()->update();
+    }
+protected:
+    void mouseMoveEvent(QMouseEvent *e) override
+    {
+        QTextBrowser::mouseMoveEvent(e);
+        std::vector<HotAt> v;
+        if (hot_at(e->pos(), v) >= 0 || on_clip(e->pos())) viewport()->setCursor(Qt::PointingHandCursor);
+        else if (anchorAt(e->pos()).isEmpty()) viewport()->setCursor(Qt::ArrowCursor);
+    }
+    void mousePressEvent(QMouseEvent *e) override
+    {
+        std::vector<HotAt> v;
+        pressed = e->button() == Qt::LeftButton ? hot_at(e->pos(), v) : -1;
+        if (pressed < 0 && e->button() == Qt::LeftButton && on_clip(e->pos())) pressed = -2;
+        if (pressed != -1) { set_focus(QString()); return; }
+        QTextBrowser::mousePressEvent(e);
+    }
+    void mouseReleaseEvent(QMouseEvent *e) override
+    {
+        std::vector<HotAt> v;
+        int k = e->button() == Qt::LeftButton ? hot_at(e->pos(), v) : -1;
+        if (pressed == -2) { pressed = -1; if (on_clip(e->pos()) && ann_fn) ann_fn(); return; }
+        if (pressed >= 0) {
+            bool same = k == pressed;
+            pressed = -1;
+            if (same) activate(v[k], e->pos().x());
+            return;
+        }
+        QTextBrowser::mouseReleaseEvent(e);
+    }
+    bool focusNextPrevChild(bool next) override
+    {
+        std::vector<HotAt> v = hots();
+        QString f = document()->property("hlpFocus").toString();
+        int k = -1;
+        for (int i = 0; i < (int)v.size(); i++) if (f == QString("%1:%2").arg(v[i].pos).arg(v[i].idx)) k = i;
+        auto put = [&](int i) {
+            QTextCursor c = textCursor(); c.clearSelection(); setTextCursor(c);
+            set_focus(QString("%1:%2").arg(v[i].pos).arg(v[i].idx));
+            return true;
+        };
+        if (next) {
+            if (k + 1 < (int)v.size()) return put(k + 1);
+            if (k >= 0) { set_focus(QString()); QTextCursor c(document()); setTextCursor(c); }
+            if (QTextBrowser::focusNextPrevChild(true)) return true;
+            return v.empty() ? false : put(0);
+        }
+        if (k > 0) return put(k - 1);
+        if (k == 0) { set_focus(QString()); return true; }
+        if (QTextBrowser::focusNextPrevChild(false)) return true;
+        return v.empty() ? false : put((int)v.size() - 1);
+    }
+    void keyPressEvent(QKeyEvent *e) override
+    {
+        if (e->key() == Qt::Key_Tab && (e->modifiers() & Qt::ControlModifier)) { show_all(true); return; }
+        if (e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter) {
+            QString f = document()->property("hlpFocus").toString();
+            for (auto &h : hots()) if (!f.isEmpty() && f == QString("%1:%2").arg(h.pos).arg(h.idx)) { activate(h, h.r.center().x()); return; }
+        }
+        QTextBrowser::keyPressEvent(e);
+    }
+    void keyReleaseEvent(QKeyEvent *e) override
+    {
+        if (e->key() == Qt::Key_Control || e->key() == Qt::Key_Tab) show_all(false);
+        QTextBrowser::keyReleaseEvent(e);
+    }
+    void focusOutEvent(QFocusEvent *e) override { show_all(false); QTextBrowser::focusOutEvent(e); }
+public:
     void colors(QColor bg)
     {
         QPalette pal = palette();
@@ -1354,6 +1883,65 @@ static void hlp_topics_dlg(HlpDoc *d, int tab, const QString &key)   /* tab: 0 C
     help_raise(w);
 }
 
+/* ---------------------------------------------------------------- Edit > Annotate... */
+/* as WinHelp's: "Current annotation:", the text, and Save (after a change), Cancel, Delete (with an annotation),
+ * Copy (with text), Paste (with text in the clipboard) */
+class HlpAnnDlg : public QDialog {
+public:
+    QPlainTextEdit *ed;
+    QPushButton *b_save, *b_del, *b_copy, *b_paste;
+    int result_kind = 0;                        /* 1 Save, 2 Delete */
+    HlpAnnDlg(QWidget *parent, const QString &text, bool exists) : QDialog(parent)
+    {
+        setWindowTitle(greek_or("Annotate", "Δημιουργία σχολίων"));
+        auto *h = new QHBoxLayout(this);
+        auto *v = new QVBoxLayout;
+        auto *lab = new QLabel(greek_or("&Current annotation:", "&Τρέχοντα σχόλια:"));
+        ed = new QPlainTextEdit;
+        ed->setPlainText(text);
+        ed->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
+        ed->setTabChangesFocus(true);
+        lab->setBuddy(ed);
+        v->addWidget(lab);
+        v->addWidget(ed, 1);
+        h->addLayout(v, 1);
+        auto *bv = new QVBoxLayout;
+        b_save = new QPushButton(greek_or("&Save", "&Αποθήκευση"));
+        auto *b_cancel = new QPushButton(greek_or("Cancel", "Άκυρο"));
+        b_del = new QPushButton(greek_or("&Delete", "&Διαγραφή"));
+        b_copy = new QPushButton(greek_or("C&opy", "Αντι&γραφή"));
+        b_paste = new QPushButton(greek_or("&Paste", "&Επικόλληση"));
+        for (auto *b : { b_save, b_cancel, b_del }) bv->addWidget(b);
+        bv->addSpacing(12);
+        bv->addWidget(b_copy);
+        bv->addWidget(b_paste);
+        bv->addStretch();
+        h->addLayout(bv);
+        b_save->setDefault(true);
+        b_save->setEnabled(false);
+        b_del->setEnabled(exists);
+        QObject::connect(ed, &QPlainTextEdit::textChanged, [this]() { b_save->setEnabled(!ed->toPlainText().isEmpty()); buttons(); });
+        QObject::connect(ed, &QPlainTextEdit::selectionChanged, [this]() { buttons(); });
+        QObject::connect(QApplication::clipboard(), &QClipboard::dataChanged, this, [this]() { buttons(); });
+        QObject::connect(b_save, &QPushButton::clicked, [this]() { result_kind = 1; accept(); });
+        QObject::connect(b_cancel, &QPushButton::clicked, this, &QDialog::reject);
+        QObject::connect(b_del, &QPushButton::clicked, [this]() { result_kind = 2; accept(); });
+        QObject::connect(b_copy, &QPushButton::clicked, [this]() {
+            QApplication::clipboard()->setText(ed->textCursor().hasSelection() ? ed->textCursor().selectedText().replace(QChar(0x2029), '\n') : ed->toPlainText());
+        });
+        QObject::connect(b_paste, &QPushButton::clicked, [this]() { ed->paste(); });
+        buttons();
+        resize(380, 200);
+        ed->setFocus();
+        ed->moveCursor(QTextCursor::End);
+    }
+    void buttons()
+    {
+        b_copy->setEnabled(!ed->toPlainText().isEmpty());
+        b_paste->setEnabled(!QApplication::clipboard()->text().isEmpty());
+    }
+};
+
 /* ---------------------------------------------------------------- the main window of a help file */
 class HlpWin : public QMainWindow {
 public:
@@ -1387,7 +1975,7 @@ public:
         auto *a_copy = me->addAction(greek_or("&Copy", "Αντι&γραφή"));
         a_copy->setShortcut(QKeySequence::Copy);
         QObject::connect(a_copy, &QAction::triggered, [this]() { copy(); });
-        me->addAction(greek_or("&Annotate...", "Σ&χολιασμός..."))->setEnabled(false);
+        QObject::connect(me->addAction(greek_or("&Annotate...", "&Δημιουργία σχολίων...")), &QAction::triggered, [this]() { annotate(); });
         m_book = menuBar()->addMenu(greek_or("&Bookmark", "&Σελιδοδείκτης"));
         books();
         m_opt = menuBar()->addMenu(greek_or("&Options", "Επι&λογές"));
@@ -1408,8 +1996,7 @@ public:
         QObject::connect(b_back, &QPushButton::clicked, [this]() { go_back(); });
         auto *b_opt = button(greek_or("&Options", "Επι&λογές"));
         auto *pm = new QMenu(this);
-        QObject::connect(pm->addAction(greek_or("&Annotate...", "Σ&χολιασμός...")), &QAction::triggered, []() {});
-        pm->actions().last()->setEnabled(false);
+        QObject::connect(pm->addAction(greek_or("&Annotate...", "&Δημιουργία σχολίων...")), &QAction::triggered, [this]() { annotate(); });
         QObject::connect(pm->addAction(greek_or("&Copy", "Αντι&γραφή")), &QAction::triggered, [this]() { copy(); });
         QObject::connect(pm->addAction(greek_or("&Print Topic...", "Ε&κτύπωση θέματος...")), &QAction::triggered, [this]() { print(); });
         pm->addSeparator();
@@ -1442,6 +2029,7 @@ public:
         line->setFrameShape(QFrame::HLine);
         line->setFrameShadow(QFrame::Plain);
         body = new HlpBrowser(d, cw);
+        body->ann_fn = [this]() { annotate(); };
         v->addWidget(nsr);
         v->addWidget(line);
         v->addWidget(body, 1);
@@ -1468,8 +2056,8 @@ public:
     }
     static void version(QWidget *p)
     {
-        QMessageBox::about(p, greek_or("Version", "Έκδοση"), greek_or("Windows Help for LinBASIC Studio\nA reader of the help files of WinHelp 3.1 and 4.",
-                                                                     "Windows Help για το LinBASIC Studio\nΑναγνώστης των αρχείων βοήθειας του WinHelp 3.1 και 4."));
+        QMessageBox::about(p, greek_or("Version", "Έκδοση"), greek_or("Windows Help for LinBASIC Studio\nA reader of the help files of WinHelp 3.0, 3.1 and 4.",
+                                                                     "Windows Help για το LinBASIC Studio\nΑναγνώστης των αρχείων βοήθειας του WinHelp 3.0, 3.1 και 4."));
     }
     void options(QMenu *m)
     {
@@ -1531,8 +2119,21 @@ public:
         body->document()->clear();
         nsr->document()->clear();
         body->out = HlpOut();
+        body->clip = false;
         hlp_render(d, cur, body->document(), nsr->document(), &body->out);
         nsr->out.macros = body->out.macros;
+        if (hlp_ann_read(d).count(hlp_ann_key(d, cur))) {   /* the paper clip of the annotation, before the text */
+            QTextDocument *doc = body->document();
+            doc->addResource(QTextDocument::ImageResource, QUrl("hlpclip:"), hlp_clip_image());
+            QTextCursor c(doc);
+            QTextImageFormat imf;
+            imf.setName("hlpclip:");
+            imf.setWidth(14); imf.setHeight(13);
+            imf.setToolTip(greek_or("Annotation", "Σχόλιο"));
+            c.insertImage(imf);                 /* (not a link: not in the order of Tab, as WinHelp's) */
+            body->clip = true;
+            for (auto &m : body->out.marks) if (m.second > 0) m.second += 1;
+        }
         const HlpDoc::Win *mw = main_win();
         QColor white = hlp_syscolors ? QApplication::palette().base().color() : QColor(Qt::white);
         body->colors(mw && (mw->flags & 0x100) && !hlp_syscolors ? mw->rgb : white);
@@ -1580,6 +2181,45 @@ public:
         if (o == -1) return;
         int ti = hlp_topic_at(d, (quint32)o);
         if (ti >= 0) go(ti, d->tops[ti].off, true);
+    }
+    void annotate()
+    {
+        if (cur < 0) return;
+        auto anns = hlp_ann_read(d);
+        quint32 k = hlp_ann_key(d, cur);
+        auto it = anns.find(k);
+        HlpAnnDlg dlg(this, it != anns.end() ? QString(it->second).replace("\r\n", "\n") : QString(), it != anns.end());
+        if (dlg.exec() != QDialog::Accepted) return;
+        if (dlg.result_kind == 1) anns[k] = dlg.ed->toPlainText().replace('\n', "\r\n");
+        else if (dlg.result_kind == 2) anns.erase(k);
+        if (!hlp_ann_write(d, anns))
+            QMessageBox::warning(this, "Windows Help", greek_or("Unable to save the annotation.", "Δεν είναι δυνατή η αποθήκευση του σχολίου."));
+        redraw();
+    }
+    void copy_dialog()                          /* WinHelp 3.1's Edit > Copy: the text of the topic, to select and copy */
+    {
+        if (cur < 0) return;
+        QDialog dlg(this);
+        dlg.setWindowTitle(greek_or("Copy", "Αντιγραφή"));
+        auto *h = new QHBoxLayout(&dlg);
+        auto *ed = new QPlainTextEdit(hlp_plain(d, cur));
+        ed->setReadOnly(true);
+        ed->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
+        h->addWidget(ed, 1);
+        auto *v = new QVBoxLayout;
+        auto *bc = new QPushButton(greek_or("&Copy", "Αντι&γραφή"));
+        auto *bx = new QPushButton(greek_or("Cancel", "Άκυρο"));
+        bc->setDefault(true);
+        v->addWidget(bc); v->addWidget(bx); v->addStretch();
+        h->addLayout(v);
+        QObject::connect(bc, &QPushButton::clicked, [&]() {
+            QApplication::clipboard()->setText(ed->textCursor().hasSelection() ? ed->textCursor().selectedText().replace(QChar(0x2029), '\n') : ed->toPlainText());
+            dlg.accept();
+        });
+        QObject::connect(bx, &QPushButton::clicked, &dlg, &QDialog::reject);
+        dlg.resize(460, 300);
+        ed->selectAll();
+        dlg.exec();
     }
     void copy()
     {
@@ -1650,6 +2290,17 @@ static QString hlp_unquote(QString a)
     if (a.size() >= 2 && ((a.startsWith('`') && a.endsWith('\'')) || (a.startsWith('"') && a.endsWith('"')))) a = a.mid(1, a.size() - 2);
     return a;
 }
+/* the macros that hlp_run_macros runs, and those of |SYSTEM that the window makes itself (CreateButton,
+ * BrowseButtons; RegisterRoutine: the routines of DLLs, not on Linux) */
+/* the macros that hlp_run_macros runs, and those of |SYSTEM that the window makes itself (CreateButton,
+ * BrowseButtons; RegisterRoutine: the routines of DLLs, not on Linux) */
+static bool hlp_macro_known(const QString &n)
+{
+    static const std::set<QString> k = { "jumpid", "ji", "popupid", "pi", "jumpcontext", "jc", "popupcontext", "pc", "jumpcontents",
+        "contents", "jumpkeyword", "jk", "execfile", "ef", "execprogram", "ep", "finder", "fd", "search", "back", "next", "prev",
+        "print", "copytopic", "ct", "copydialog", "annotate", "about", "exit", "closewindow", "cw", "createbutton", "cb", "browsebuttons", "registerroutine", "rr" };
+    return k.count(n) != 0;
+}
 static void hlp_run_macros(HlpDoc *d, const QString &macros, QWidget *from)
 {
     for (const QString &m : hlp_macro_split(macros, ';')) {
@@ -1699,6 +2350,8 @@ static void hlp_run_macros(HlpDoc *d, const QString &macros, QWidget *from)
         else if (name == "prev") { if (w) w->browse(-1); }
         else if (name == "print") { if (w) w->print(); }
         else if (name == "copytopic" || name == "ct") { if (w) w->copy(); }
+        else if (name == "copydialog") { if (w) w->copy_dialog(); }   /* (WinHelp 3.1: CTRLREF.HLP of VB4) */
+        else if (name == "annotate") { if (w) w->annotate(); }
         else if (name == "about") HlpWin::version(from);
         else if (name == "exit" || name == "closewindow" || name == "cw") { if (w) w->close(); }
     }
@@ -1721,9 +2374,63 @@ static void hlp_log_check(HlpDoc *d)            /* VBRT_HLP_CHECK: what the read
     }
     int ctxok = 0;
     for (const auto &c : d->ctx) if (hlp_topic_at(d, c.second) >= 0) ctxok++;
+    /* the macros of the file (|SYSTEM, the topics, the hotspots): the names that hlp_run_macros does not know */
+    QStringList all = hlp_macro_split(d->config, ';');
+    for (int i = 0; i < (int)d->tops.size(); i++) { QTextDocument doc; HlpOut out; hlp_render(d, i, &doc, nullptr, &out); for (const QString &m : out.macros) all << hlp_macro_split(m, ';'); }
+    for (const auto &h : d->hots) for (const auto &x : h.second) if (x.kind == 2) all << hlp_macro_split(x.target, ';');
+    std::map<QString, int> unk;
+    for (const QString &m : all) {
+        QString n = m.section('(', 0, 0).trimmed().toLower();
+        if (!n.isEmpty() && !hlp_macro_known(n)) unk[n]++;
+    }
+    QStringList ul;
+    for (auto &u : unk) ul << QString("%1 %2").arg(u.first).arg(u.second);
+    if (!ul.isEmpty()) help_log(QString("check %1 macros not known: %2").arg(QFileInfo(d->file).fileName(), ul.join(", ")));
+    int nhot = 0, nhp = 0;
+    for (const auto &h : d->hots) if (!h.second.empty()) { nhp++; nhot += (int)h.second.size(); }
+    if (nhot) help_log(QString("check %1 hotspots %2 in %3 pictures").arg(QFileInfo(d->file).fileName()).arg(nhot).arg(nhp));
     help_log(QString("check %1 minor %2 topics %3 contexts %4/%5 keywords %6 contents %7 pictures %8 bad %9 unknown %10 chars %11")
              .arg(QFileInfo(d->file).fileName()).arg(d->minor).arg(d->tops.size()).arg(ctxok).arg(d->ctx.size()).arg(d->kw.size())
              .arg(d->toc.kids.size()).arg(pics).arg(badpics).arg(d->unknown - unk0).arg(chars));
+}
+/* VBRT_HLP_DETAIL="a.hlp,b.hlp" (with VBRT_HELP_LOG): the text, the links and the hotspots of the topics that the
+ * calls of the help show in those files (the tests of Phase 44) */
+static void hlp_detail_log(HlpDoc *d, int ti)
+{
+    const char *e = getenv("VBRT_HLP_DETAIL");
+    if (!e || ti < 0) return;
+    bool on = false;
+    for (const QString &f : QString::fromUtf8(e).split(',', Qt::SkipEmptyParts)) if (f.trimmed().compare(QFileInfo(d->file).fileName(), Qt::CaseInsensitive) == 0) on = true;
+    if (!on) return;
+    QTextDocument doc;
+    HlpOut out;
+    hlp_render(d, ti, &doc, nullptr, &out);
+    help_log(QString("  text: %1").arg(doc.toPlainText().replace(QChar(0xFFFC), "[picture]").simplified()));
+    auto name = [&](const QString &href) -> QString {
+        if (href.startsWith("hlp:m")) { int k = href.mid(5).toInt(); return "macro " + (k >= 0 && k < out.macros.size() ? out.macros[k] : QString()); }
+        if (!href.startsWith("hlp:")) return href;
+        HlpDoc *t = d; quint32 off = 0; bool popup;
+        int x = hlp_target(d, href.mid(4), &t, &off, &popup);
+        return QString(popup ? "popup " : "jump ") + (t && x >= 0 ? hlp_topic_name(t, x) + (t != d ? " @" + QFileInfo(t->file).fileName() : QString()) : QString("(none)"));
+    };
+    for (QTextBlock b = doc.begin(); b.isValid(); b = b.next())
+        for (auto it = b.begin(); !it.atEnd(); ++it) {
+            QTextFragment fr = it.fragment();
+            if (!fr.isValid()) continue;
+            QTextCharFormat f = fr.charFormat();
+            if (f.hasProperty(HLP_P_NUM)) {
+                int num = f.intProperty(HLP_P_NUM);
+                QStringList hrefs = f.property(HLP_P_HREFS).toStringList();
+                const auto &hs = d->hots[num];
+                for (size_t i = 0; i < hs.size(); i++)
+                    help_log(QString("  hotspot bm%1 %2,%3 %4x%5 %6 %7: %8").arg(num).arg(hs[i].r.x()).arg(hs[i].r.y()).arg(hs[i].r.width()).arg(hs[i].r.height())
+                             .arg(hs[i].vis ? "visible" : "invisible").arg(hs[i].name).arg(name(i < (size_t)hrefs.size() ? hrefs[i] : QString())));
+            } else if (f.isAnchor()) help_log(QString("  link %1: %2").arg(fr.text().simplified()).arg(name(f.anchorHref())));
+        }
+    const HlpDoc::Topic &t = d->tops[ti];
+    if (t.bck != -1 || t.fwd != -1)
+        help_log(QString("  browse %1 | %2").arg(t.bck == -1 ? QString("-") : hlp_topic_name(d, hlp_topic_at(d, (quint32)t.bck)))
+                 .arg(t.fwd == -1 ? QString("-") : hlp_topic_name(d, hlp_topic_at(d, (quint32)t.fwd))));
 }
 /* cmd, as WinHelp: 1 HELP_CONTEXT (0: the Contents topic), 3 HELP_CONTENTS, 0x0B HELP_FINDER, 0x101 HELP_KEY,
  * 0x105 HELP_PARTIALKEY */
@@ -1752,6 +2459,7 @@ static void hlp_open(const QString &full, int cmd, quint32 id, const QString &ke
     QString shown = !d ? QString("-") : cmd == 0x0B ? QString("[Help Topics]") : cmd == 0x105 || (cmd == 0x101 && ts.empty()) ? QString("[Index]")
                   : cmd == 0x101 && ts.size() > 1 ? QString("[Topics Found %1]").arg(ts.size()) : hlp_topic_name(d, ti);
     help_log(QString("%1 %2 %3%4").arg(why, name, cmd == 0x101 || cmd == 0x105 ? key + " " : QString(), shown));
+    if (d && ti >= 0 && getenv("VBRT_HELP_LOG") && *getenv("VBRT_HELP_LOG")) { hlp_detail_log(d, ti); hlp_ann_test(d, ti); }
     if (help_quiet()) { if (monkey_on) monkey_log(QString("Help %1: %2 %3").arg(why, name, shown)); return; }
     if (!exists) {                              /* WinHelp: the file is not there */
         auto r = QMessageBox::question(dialog_parent(), "Windows Help",
