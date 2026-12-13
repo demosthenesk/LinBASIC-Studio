@@ -2,6 +2,7 @@
 # LinBASIC Studio AppImage entry point
 #   LinBASIC-Studio-<version>-x86_64.AppImage [project.vbp]     the IDE
 #   LinBASIC-Studio-<version>-x86_64.AppImage --lbvc <args>     the compiler (lbvc --help)
+#   LinBASIC-Studio-<version>-x86_64.AppImage --lbrdsd <args>   the server of RDS (lbrdsd -p PORT -m DIR=DIR)
 HERE="$(dirname "$(readlink -f "$0")")"
 SHARE="$HERE/usr/share/linbasic-studio"
 QTLIB="$SHARE/lib/PyQt6/Qt6/lib"
@@ -14,6 +15,10 @@ export LBVC_WIN_CC=tcc
 export LD_LIBRARY_PATH_ORIG="${LD_LIBRARY_PATH:-}"
 export LD_LIBRARY_PATH="$QTLIB:$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 unset QT_PLUGIN_PATH PYTHONHOME PYTHONPATH
+if [ "$1" = "--lbrdsd" ]; then
+    shift
+    exec "$SHARE/runtime/db/lbrdsd" "$@"
+fi
 if [ "$1" = "--lbvc" ]; then
     shift
     exec "$HERE/usr/bin/python3.12" "$SHARE/compiler/lbvc.py" "$@"

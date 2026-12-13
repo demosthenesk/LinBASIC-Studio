@@ -129,6 +129,7 @@ cp -a "$SRC/compiler/lbvc" "$SRC/compiler/lbvc.py" "$SHARE/compiler/"
 cp -a "$SRC/data/vb6" "$SHARE/data/"
 cp -a "$SRC/runtime/vbrt.h" "$SRC/runtime/libvbrt.a" "$SRC/runtime/libvbdb.a" "$SHARE/runtime/"
 cp -a "$SRC/runtime/db/lbdbinfo" "$SHARE/runtime/db/"
+cp -a "$SRC/runtime/db/lbrdsd" "$SHARE/runtime/db/"      # (the server of RDS: AppImage --lbrdsd, Phase 41)
 cp -a "$SRC/runtime/forms/libvbforms.so" "$SHARE/runtime/forms/"
 [ -e "$SRC/runtime/forms/libvbweb.so" ] && [ -d "$LIBDIR/PyQt6/Qt6/libexec" ] && cp -a "$SRC/runtime/forms/libvbweb.so" "$SHARE/runtime/forms/"
 cp -a "$SRC/runtime/tcc-linux" "$SHARE/runtime/"
