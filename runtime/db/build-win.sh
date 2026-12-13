@@ -19,7 +19,7 @@ if [ ! -f $OBJ/sqlite3.o ] || [ sqlite/sqlite3.c -nt $OBJ/sqlite3.o ] || [ "$(ca
     echo "$SQLITE_FLAGS" > $OBJ/sqlite3.flags
 fi
 rm -f $OBJ/mdb_*.o                              # (libmdb of mdbtools: no longer used)
-for f in jetread jetwrite jetsort jetprops jetquery jetnew jetcp jetlock isam isamtext isamdbf isamidx isamxls isampdx; do
+for f in jetread jetwrite jetsort jetprops jetquery jetnew jetcp jetlock isam isamtext isamdbf isamidx isamxls isampdx rdsnet; do
     $CC -O2 -g0 -w -I.. -c $f.c -o $OBJ/$f.o || exit 1
 done
 for f in jetsql dao daoschema daors mdbimport mdbexport ado bind odbc; do
@@ -29,6 +29,6 @@ rm -f $OUT && $T-ar rcs $OUT $OBJ/*.o
 echo "runtime/$1/libvbdb.a built"
 # the tool of the IDE of Windows (the tables and fields of a database at design time)
 if [ -f ../$1/libvbrt.a ]; then
-    $CC -O2 -w $SQLITE_FLAGS -I.. lbdbinfo.c $OUT ../$1/libvbrt.a -lwinmm -lodbc32 -lole32 -loleaut32 -lgdi32 -static -s -o ../$1/lbdbinfo.exe || exit 1
+    $CC -O2 -w $SQLITE_FLAGS -I.. lbdbinfo.c $OUT ../$1/libvbrt.a -lwinmm -lws2_32 -lodbc32 -lole32 -loleaut32 -lgdi32 -static -s -o ../$1/lbdbinfo.exe || exit 1
     echo "runtime/$1/lbdbinfo.exe built"
 fi

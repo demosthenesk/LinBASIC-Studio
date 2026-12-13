@@ -142,6 +142,11 @@ typedef struct ars {
     int nbat, batlast;                  /* ... the row its last Update kept (EditMode adEditInProgress there), -1 */
     int in_delete;                      /* the Update that follows a Delete of a client cursor: EditMode adEditDelete,
                                          * Status adRecDeleted in its WillChangeRecord (VB6 oracle do2) */
+    int rds;                            /* a recordset of RDS (rds.inc): a batch of changes kept for SubmitChanges in any
+                                         * cursor location (rds_hold) */
+    int changes_only;                   /* its TableGram: the changed rows only (DataControl.SubmitChanges) */
+    vbobj alias;                        /* another reference of that recordset (counted): DataControl.Recordset (VB6:
+                                         * a recordset object of its own over the same rows; Is gives False) */
 } ars;
 
 typedef struct aflds { vbobjh h; vbobj rs; } aflds;
@@ -149,7 +154,8 @@ typedef struct afld { vbobjh h; vbobj rs; int col; } afld;
 typedef struct acmd { vbobjh h; vbobj cn; char *text, *name; int type, timeout, prepared; alist *params; } acmd;
 typedef struct apar { vbobjh h; char *name; int type, dir, size, attrs, prec, scale; vbvar value; } apar;
 
-#define ARS(o) ((ars *)vb_oid(o))
+static inline ars *ars_res(vbobj o) { ars *r = (ars *)o; return r && r->alias ? (ars *)r->alias : r; }
+#define ARS(o) ars_res(vb_oid(o))
 #define ACN(o) ((acn *)vb_oid(o))
 
 /* the provider MSDASQL (ado_odbc.inc) */
@@ -1141,6 +1147,7 @@ static void rs_clear2(vbobj o)
     }
     free(r->kids);
     free(r->chcrit);
+    if (r->alias) vb_orelease(r->alias);
 }
 
 static vbobj rs_new_for(acn *c)
@@ -1188,7 +1195,7 @@ static int rs_from_drs(ars *r, vbobj o, int fwd)
 
 
 /* a pending change saved before the recordset moves; -1 if it failed */
-static int is_batch(ars *r) { return r->cursorloc == adUseClient && r->locktype == adLockBatchOptimistic; }
+static int is_batch(ars *r) { return (r->cursorloc == adUseClient || r->rds) && r->locktype == adLockBatchOptimistic; }
 static void batch_clear(ars *r)
 {
     for (int i = 0; i < r->nbat; i++) {
@@ -1650,6 +1657,8 @@ static int do_move(ars *r, int how, int n)
     if (how == 3 && is_eof(v) && !v->editmode) { raise(3021, SRC_RS, MSG_BOFEOF); return -1; }
     if (how == 2 && is_bof(v) && !v->editmode) { raise(3021, SRC_RS, MSG_BOFEOF); return -1; }
     if (how == 5 && n != 0 && (is_bof(v) || is_eof(v)) && !v->editmode) { raise(3021, SRC_RS, MSG_BOFEOF); return -1; }
+    if ((how == 1 || how == 4) && !nalive(v) && !v->editmode && r->rds && v->d->n) { v->cur = v->d->n; return 0; }   /* RDS:
+                                                                    * its rows all deleted (CancelUpdate: VB6 oracle d_rds41) */
     if ((how == 1 || how == 4) && !nalive(v) && !v->editmode) { raise(3021, SRC_RS, MSG_BOFEOF); return -1; }   /* empty
                                                                     * (an empty chapter, VB6 oracle f_dfw) */
     int reason = how == 1 ? adRsnMoveFirst : how == 2 ? adRsnMovePrevious : how == 3 ? adRsnMoveNext : how == 4 ? adRsnMoveLast : adRsnMove;
@@ -1959,6 +1968,7 @@ static vbvar field_obj(ars *r, int col)
 static vbvar rs_member2(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
 {
     ars *r = (ars *)vb_oid(o);
+    if (r->alias) return rs_member2(r->alias, name, kind, argc, argv, found);   /* (DataControl.Recordset: rds.inc) */
     if (r->chparent) chap_sync(r);
     if (r->pendmove && (!strcmp(name, "bof") || !strcmp(name, "eof") || !strncmp(name, "move", 4) || !strcmp(name, "collect") ||
                         !strcmp(name, "absoluteposition") ||
@@ -2052,6 +2062,7 @@ static vbvar rs_member2(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
         if (need_open(r, SRC_RS)) return vb_v_empty();
         if (is_batch(r) && !r->in_delete) {     /* a batch cursor: unmodified 8, its kept changes (VB6 oracle d_xtab26b) */
             drs *bv = VW(r);
+            if (r->rds && bv && (is_bof(bv) || is_eof(bv))) { raise(3021, SRC_RS, MSG_BOFEOF); return vb_v_empty(); }
             for (int i = 0; bv && i < r->nbat; i++)
                 if (r->bat[i].row == bv->cur) return vb_v_l(r->bat[i].op == 1 ? 1 : r->bat[i].op == 2 ? 2 : 4);
             return vb_v_l(8);
@@ -2799,10 +2810,13 @@ const vb_class vb_cls_ado_errors = { "Errors", sizeof(alist), 0, 0, alist_free, 
 const vb_class vb_cls_ado_error = { "Error", sizeof(aerr), 0, 0, err_clear, 0, 0, "description", FB(err_member) };
 const vb_class vb_cls_ado_properties = { "Properties", sizeof(alist), 0, 0, alist_free, 0, 0, "item", alist_each_count, alist_each_item, 0, alist_member };
 
+#include "rds.inc"                      /* RDS: DataControl, DataSpace, DataFactory, the RDS Transport Protocol (Phase 41) */
+
 /* CreateObject("ADODB.Connection") ... */
 vbobj ado_createobject(const char *progid)
 {
     if (!strncmp(progid, "adox.", 5)) return adox_createobject(progid);
+    if (!strncmp(progid, "rds.", 4) || !strncmp(progid, "rdsserver.", 10)) return rds_createobject(progid);
     if (!strcmp(progid, "ador.recordset")) return vb_onew(&vb_cls_ado_recordset);   /* (ADOR: msador15.dll) */
     if (strncmp(progid, "adodb.", 6)) return 0;
     const char *c = progid + 6;
@@ -2819,7 +2833,7 @@ void ado_listen(vbobj o, void (*fn)(void *, vbobj, const char *, int, vbvar *), 
 {
     o = o ? vb_oid(o) : 0;
     if (!o || o->cls != &vb_cls_ado_recordset) return;
-    ars *r = (ars *)o;
+    ars *r = ars_res(o);
     for (int i = 0; i < r->nhooks; i++)
         if (r->hooks[i].fn == fn && r->hooks[i].ctx == ctx) {
             if (!on) { memmove(&r->hooks[i], &r->hooks[i + 1], sizeof *r->hooks * (size_t)(r->nhooks - i - 1)); r->nhooks--; }

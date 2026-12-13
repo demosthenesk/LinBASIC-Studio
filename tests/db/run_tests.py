@@ -155,12 +155,32 @@ def main():
             env['ODBCINI'] = os.path.join(work, 'odbc.ini')
         if target == 'win32' and os.path.exists(os.path.join(ODBC32, 'odbcinst.ini')):
             env['ODBCSYSINI'] = ODBC32                     # 32-bit Wine: the 32-bit SQLite ODBC driver
+        rdsd = None
+        rdsf = os.path.join(src, 'rds.txt')     # a server of RDS for the test (Phase 41): lbrdsd on a free port of this
+        if os.path.exists(rdsf):                # computer, its URL in the variable rds.txt names
+            import socket
+            sk = socket.socket(); sk.bind(('127.0.0.1', 0)); port = sk.getsockname()[1]; sk.close()
+            tool = os.environ.get('LBRDSD') or os.path.join(rt, 'db', 'lbrdsd')   # (Wine: the native tool, LBRDSD)
+            if not os.path.exists(tool):
+                print(f"---- {n}: needs the server of RDS runtime/db/lbrdsd (sh runtime/db/build.sh; for Wine: LBRDSD=...)")
+                pending += 1
+                continue
+            rdsd = subprocess.Popen([tool, '-a', '127.0.0.1', '-p', str(port), '-q'], cwd=work, env=oracle_env())
+            import time
+            time.sleep(0.5)
+            env[open(rdsf).read().strip()] = f'http://127.0.0.1:{port}'
         cmd = [exe]
         if target != 'linux':                             # Wine on a virtual X screen (Xvfb)
             cmd = ['xvfb-run', '-a', '-s', '-screen 0 1024x768x24', 'wine', exe]
             env.pop('QT_QPA_PLATFORM', None)
             env.setdefault('WINEDEBUG', '-all')
         r = run_prog(cmd, 180, cwd=work, capture_output=True, text=True, env=env)
+        if rdsd:
+            rdsd.terminate()
+            try:
+                rdsd.wait(10)
+            except subprocess.TimeoutExpired:
+                rdsd.kill()
         out = os.path.join(work, 'expected', n + '.txt')
         got = open(out, 'rb').read() if os.path.exists(out) else b''
         if r.returncode != 0:

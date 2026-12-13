@@ -1,0 +1,963 @@
+{
+ "library": "RDSServer",
+ "short": "RDSServer",
+ "guid": "{9381D8F6-0288-11D0-9501-00AA00B911A5}",
+ "version": "1.5",
+ "lcid": 1033,
+ "helpfile": "ado210.chm",
+ "file": "msadcf.dll",
+ "types": [
+  {
+   "name": "IDataFactory",
+   "kind": "interface",
+   "guid": "{0EAC4842-8763-11CF-A743-00AA00A3F00D}",
+   "flags": [
+    "hidden",
+    "oleautomation"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole2.tlb:{00000000-0000-0000-C000-000000000046}",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Query",
+     "memid": 1,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Object",
+     "params": [
+      {
+       "name": "bstrConnection",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "bstrQuery",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "lMarshalOptions",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional",
+        "hasdefault"
+       ],
+       "default": 0
+      },
+      {
+       "name": "ppRecordset",
+       "type": "Object",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 12,
+     "sig": {
+      "slot": 3,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        49
+       ],
+       [
+        9,
+        1,
+        null,
+        10
+       ]
+      ]
+     },
+     "helpcontext": 1231065
+    },
+    {
+     "name": "SubmitChanges",
+     "memid": 2,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "bstrConnection",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "pRecordset",
+       "type": "Object",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 16,
+     "sig": {
+      "slot": 4,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        9,
+        0,
+        null,
+        1
+       ]
+      ]
+     },
+     "helpcontext": 1231072
+    },
+    {
+     "name": "ConvertToString",
+     "memid": 3,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "String",
+     "params": [
+      {
+       "name": "punkObject",
+       "type": "IUnknown",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "pbstrInline",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 20,
+     "sig": {
+      "slot": 5,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        13,
+        0,
+        null,
+        1
+       ],
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     },
+     "helpcontext": 1231040
+    },
+    {
+     "name": "CreateRecordSet",
+     "memid": 4,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Object",
+     "params": [
+      {
+       "name": "varColumnInfos",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "ppDispatch",
+       "type": "Object",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 24,
+     "sig": {
+      "slot": 6,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        12,
+        0,
+        null,
+        1
+       ],
+       [
+        9,
+        1,
+        null,
+        10
+       ]
+      ]
+     },
+     "helpcontext": 1231043
+    }
+   ]
+  },
+  {
+   "name": "DIDataFactory",
+   "kind": "dispatch",
+   "guid": "{0EAC4843-8763-11CF-A743-00AA00A3F00D}",
+   "flags": [
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IDataFactory",
+     "default": false,
+     "source": false
+    }
+   ]
+  },
+  {
+   "name": "IDataFactory2",
+   "kind": "interface",
+   "guid": "{070669EB-B52F-11D1-9270-00C04FBBBFB3}",
+   "flags": [
+    "hidden",
+    "oleautomation"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IDataFactory",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Execute21",
+     "memid": 5,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Object",
+     "params": [
+      {
+       "name": "ConnectionString",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "HandlerString",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "QueryString",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "lMarshalOptions",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "Properties",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "TableId",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "lExecuteOptions",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "pParameters",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "in",
+        "out"
+       ]
+      },
+      {
+       "name": "ppRecordset",
+       "type": "Object",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 28,
+     "sig": {
+      "slot": 7,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        12,
+        0,
+        null,
+        1
+       ],
+       [
+        12,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        12,
+        1,
+        null,
+        3
+       ],
+       [
+        9,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "Synchronize21",
+     "memid": 6,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "ConnectionString",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "HandlerString",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "lSynchronizeOptions",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "ppRecordset",
+       "type": "Object",
+       "byref": true,
+       "flags": [
+        "in",
+        "out"
+       ]
+      },
+      {
+       "name": "pStatusArray",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "in",
+        "out"
+       ]
+      },
+      {
+       "name": "pResult",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 32,
+     "sig": {
+      "slot": 8,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        9,
+        1,
+        null,
+        3
+       ],
+       [
+        12,
+        1,
+        null,
+        3
+       ],
+       [
+        12,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "DIDataFactory2",
+   "kind": "dispatch",
+   "guid": "{070669EC-B52F-11D1-9270-00C04FBBBFB3}",
+   "flags": [
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IDataFactory2",
+     "default": false,
+     "source": false
+    }
+   ]
+  },
+  {
+   "name": "IDataFactory3",
+   "kind": "interface",
+   "guid": "{4639DB2A-BFC5-11D2-9318-00C04FBBBFB3}",
+   "flags": [
+    "hidden",
+    "oleautomation"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IDataFactory2",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Execute",
+     "memid": 7,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Object",
+     "params": [
+      {
+       "name": "ConnectionString",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "HandlerString",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "QueryString",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "lMarshalOptions",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "Properties",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "TableId",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "lExecuteOptions",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "pParameters",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "in",
+        "out"
+       ]
+      },
+      {
+       "name": "lcid",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional"
+       ]
+      },
+      {
+       "name": "pInformation",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "in",
+        "out",
+        "optional"
+       ]
+      },
+      {
+       "name": "ppRecordset",
+       "type": "Object",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "optcount": 1,
+     "vtoffset": 36,
+     "sig": {
+      "slot": 9,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        12,
+        0,
+        null,
+        1
+       ],
+       [
+        12,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        12,
+        1,
+        null,
+        3
+       ],
+       [
+        3,
+        0,
+        null,
+        17
+       ],
+       [
+        12,
+        1,
+        null,
+        19
+       ],
+       [
+        9,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "Synchronize",
+     "memid": 8,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "ConnectionString",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "HandlerString",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "lSynchronizeOptions",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "ppRecordset",
+       "type": "Object",
+       "byref": true,
+       "flags": [
+        "in",
+        "out"
+       ]
+      },
+      {
+       "name": "pStatusArray",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "in",
+        "out"
+       ]
+      },
+      {
+       "name": "lcid",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional"
+       ]
+      },
+      {
+       "name": "pInformation",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "in",
+        "out",
+        "optional"
+       ]
+      },
+      {
+       "name": "pResult",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "optcount": 1,
+     "vtoffset": 40,
+     "sig": {
+      "slot": 10,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        9,
+        1,
+        null,
+        3
+       ],
+       [
+        12,
+        1,
+        null,
+        3
+       ],
+       [
+        3,
+        0,
+        null,
+        17
+       ],
+       [
+        12,
+        1,
+        null,
+        19
+       ],
+       [
+        12,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "DIDataFactory3",
+   "kind": "dispatch",
+   "guid": "{4639DB2B-BFC5-11D2-9318-00C04FBBBFB3}",
+   "flags": [
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IDataFactory3",
+     "default": false,
+     "source": false
+    }
+   ]
+  },
+  {
+   "name": "DataFactory",
+   "kind": "coclass",
+   "guid": "{9381D8F5-0288-11D0-9501-00AA00B911A5}",
+   "flags": [
+    "cancreate"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "DIDataFactory3",
+     "default": true,
+     "source": false
+    },
+    {
+     "name": "IDataFactory3",
+     "default": false,
+     "source": false
+    },
+    {
+     "name": "DIDataFactory2",
+     "default": false,
+     "source": false
+    },
+    {
+     "name": "IDataFactory2",
+     "default": false,
+     "source": false
+    },
+    {
+     "name": "DIDataFactory",
+     "default": false,
+     "source": false
+    },
+    {
+     "name": "IDataFactory",
+     "default": false,
+     "source": false
+    }
+   ]
+  }
+ ],
+ "lbdoc": 7,
+ "libflags": 0
+}

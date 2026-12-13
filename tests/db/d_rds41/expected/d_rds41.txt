@@ -1,0 +1,125 @@
+T1 defaults
+  type=DataControl sql='' server='' connect=''
+  exec=2 fetch=3 ready=4 timeout=300000
+  handler='' url='' sort=''/True
+  filter='' '' ''
+  recordset=Nothing
+  exec=2
+  fetch=3
+  timeout=5000
+  err refresh: 4116 [One or more arguments are invalid.]
+  err submit: 4115 [Recordset is not open.]
+  err cancel: 4115 [Recordset is not open.]
+  err criterion ~: 4116 [One or more arguments are invalid.]
+  criterion=''
+T2 CreateRecordSet
+  df: Recordset state=1 loc=2 cur=3 lock=4 fields=4
+    ID:3/4/14 Name:200/20/64 Price:6/8/74 D:133/6/74
+  df rows: count=4
+    Long 1 'pear' C7.5 2026-01-01
+    Long 2 'apple' C15 2026-01-02
+    Long 3 'fig' C22.5 2026-01-03
+    Long 4 'kiwi' C30 2026-01-04
+  dc: Recordset state=1 loc=2 cur=3 lock=4 fields=4
+    ID:3/4/14 Name:200/20/64 Price:6/8/74 D:133/6/74
+  df2: Recordset state=1 loc=2 cur=3 lock=4 fields=2
+    A:3/4/74 B:202/5/4
+  err bad1: 5 [Invalid procedure call or argument]
+  err bad2: 5 [Invalid procedure call or argument]
+  err bad3: 5 [Invalid procedure call or argument]
+  timeout=300000
+  local=Object
+  query: Recordset state=1 loc=3 cur=3 lock=4 fields=4
+    ID:3/4/7A Name:202/30/6A Price:6/8/7A D:7/8/7A
+  query rows: count=3
+    Long 1 'one' C1.5 2026-02-01
+    Long 2 'two' C2.5 2026-02-02
+    Long 3 'three' C3.5 2026-02-03
+  err query bad: -2147217900 [The SELECT statement includes a reserved word or an argument name that is misspelled or missing, or the punctuation is incorrect.]
+  err ds bad progid: 4100 [Method '~' of object '~' failed]
+  bad=OObject
+T3 SourceRecordset
+  ev readystate 2
+  ev readystate 4
+  ready=4
+  same=False count=4
+  sort Name: count=4
+    Long 2 'apple' C15 2026-01-02
+    Long 3 'fig' C22.5 2026-01-03
+    Long 4 'kiwi' C30 2026-01-04
+    Long 1 'pear' C7.5 2026-01-01
+  sort Name desc: count=4
+    Long 1 'pear' C7.5 2026-01-01
+    Long 4 'kiwi' C30 2026-01-04
+    Long 3 'fig' C22.5 2026-01-03
+    Long 2 'apple' C15 2026-01-02
+  filter Price>10: count=3
+    Long 4 'kiwi' C30 2026-01-04
+    Long 3 'fig' C22.5 2026-01-03
+    Long 2 'apple' C15 2026-01-02
+  filter Price=22.5 (Reset False): count=1
+    Long 3 'fig' C22.5 2026-01-03
+  no filter: count=1
+    Long 3 'fig' C22.5 2026-01-03
+  err after cancel: 3021 [Either BOF or EOF is True, or the current record has been deleted. Requested operation requires a current record.]
+  err status: 3021 [Either BOF or EOF is True, or the current record has been deleted. Requested operation requires a current record.]
+  ev readystate 2
+  ev readystate 4
+  ev onerror 4116 [One or more arguments are invalid.] [Microsoft ADO/RDS] cancel=True
+  err refresh: 4116 [One or more arguments are invalid.]
+  ev readystate 2
+  ev readystate 4
+  events state=6 err=1
+T4 server
+  proxy=Object
+  query: Recordset state=1 loc=3 cur=3 lock=4 fields=4
+    ID:3/4/7A Name:202/30/6A Price:6/8/7A D:7/8/7A
+  query rows: count=3
+    Long 1 'one' C1.5 2026-02-01
+    Long 2 'two' C2.5 2026-02-02
+    Long 3 'three' C3.5 2026-02-03
+  after submit: count=4
+    Long 1 'uno'
+    Long 2 'two'
+    Long 3 'three'
+    Long 4 'four'
+  err query bad: -2147217900 [The SELECT statement includes a reserved word or an argument name that is misspelled or missing, or the punctuation is incorrect.]
+  remote create: Recordset state=1 loc=3 cur=3 lock=4 fields=4
+    ID:3/4/14 Name:200/20/64 Price:6/8/74 D:133/6/74
+  err query port 1: -2147012867 [Internet Client Error: Cannot Connect to Server.]
+  ready before=4
+  ev readystate 2
+  ev readystate 4
+  ready=4
+  dc: Recordset state=1 loc=3 cur=3 lock=4 fields=3
+    ID:3/4/7A Name:202/30/6A Price:6/8/7A
+  dc rows: count=4
+    Long 1 'uno' C1.5
+    Long 2 'two' C2.5
+    Long 3 'three' C3.5
+    Long 4 'four' C4.5
+  after cancel: 'uno'
+  ev readystate 2
+  ev readystate 4
+  dc rows2: count=4
+    Long 1 'uno' C1.5
+    Long 2 'two' C2.5
+    Long 3 'three' C3.5
+    Long 4 'four' C44
+  ev readystate 2
+  ev readystate 4
+  ev onerror 3639 [The Microsoft Jet database engine cannot find the input table or query 'nowhere'.  Make sure it exists and that its name is spelled correctly.] [Microsoft JET Database Engine] cancel=True
+  err dc bad sql: -2147217865 [The Microsoft Jet database engine cannot find the input table or query 'nowhere'.  Make sure it exists and that its name is spelled correctly.]
+  ready bad=4
+  events state=6 err=1
+  async ready=4 events>0=True err=0
+  async rows: count=4
+    Long 1
+    Long 2
+    Long 3
+    Long 4
+  ev readystate 2
+  ev readystate 4
+  ev onerror 12029 [Internet Client Error: Cannot Connect to Server.] [Microsoft ADO/RDS] cancel=True
+  err dc port 1: -2147012867 [Internet Client Error: Cannot Connect to Server.]
+end

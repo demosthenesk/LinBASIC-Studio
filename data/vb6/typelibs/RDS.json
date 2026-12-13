@@ -1,0 +1,1639 @@
+{
+ "library": "RDS",
+ "short": "RDS",
+ "guid": "{BD96C556-65A3-11D0-983A-00C04FC29E30}",
+ "version": "1.5",
+ "lcid": 1033,
+ "helpfile": "ado210.chm",
+ "file": "msadco.dll",
+ "types": [
+  {
+   "name": "ADCExecuteOptionEnum",
+   "kind": "enum",
+   "guid": null,
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "adcExecSync",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "adcExecAsync",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "name": "ADCFetchOptionEnum",
+   "kind": "enum",
+   "guid": null,
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "adcFetchUpFront",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "adcFetchBackground",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "adcFetchAsync",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "name": "ADCReadyStateEnum",
+   "kind": "enum",
+   "guid": null,
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "adcReadyStateLoaded",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "adcReadyStateInteractive",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    },
+    {
+     "name": "adcReadyStateComplete",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "name": "IADCEvents",
+   "kind": "dispatch",
+   "guid": "{24785B20-135E-11D1-A2A7-00A0C9082766}",
+   "flags": [
+    "hidden",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "onreadystatechange",
+     "memid": -609,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [],
+     "helpcontext": 1235685
+    },
+    {
+     "name": "onerror",
+     "memid": -608,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Void",
+     "params": [
+      {
+       "name": "SCode",
+       "type": "Integer",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Description",
+       "type": "String",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "Source",
+       "type": "String",
+       "byref": false,
+       "flags": []
+      },
+      {
+       "name": "CancelDisplay",
+       "type": "Boolean",
+       "byref": true,
+       "flags": []
+      }
+     ],
+     "helpcontext": 1235686
+    }
+   ]
+  },
+  {
+   "name": "IBindMgr21",
+   "kind": "dispatch",
+   "guid": "{BD96C556-65A3-11D0-983A-00C04FC29E31}",
+   "flags": [
+    "hidden",
+    "dual",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole2.tlb:{00020400-0000-0000-C000-000000000046}",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "SQL",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pbstrQuery",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 7,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     },
+     "helpcontext": 1231174
+    },
+    {
+     "name": "SQL",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 8,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     },
+     "helpcontext": 1231174
+    },
+    {
+     "name": "Server",
+     "memid": 1,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pbstrServer",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 9,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     },
+     "helpcontext": 1231167
+    },
+    {
+     "name": "Server",
+     "memid": 1,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 10,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     },
+     "helpcontext": 1231167
+    },
+    {
+     "name": "DataSpace",
+     "memid": 144,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pbstrDs",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 11,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "DataSpace",
+     "memid": 144,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 12,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "SourceRecordset",
+     "memid": 146,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Object",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 13,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        9,
+        0,
+        null,
+        1
+       ]
+      ]
+     },
+     "helpcontext": 1000018
+    },
+    {
+     "name": "SourceRecordset",
+     "memid": 146,
+     "kind": "func",
+     "invoke": "set",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Object",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 14,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        9,
+        0,
+        null,
+        1
+       ]
+      ]
+     },
+     "helpcontext": 1000018
+    },
+    {
+     "name": "Recordset",
+     "memid": 149,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Object",
+     "params": [
+      {
+       "name": "pdispRecordset",
+       "type": "Object",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 15,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        9,
+        1,
+        null,
+        10
+       ]
+      ]
+     },
+     "helpcontext": 1231164
+    },
+    {
+     "name": "Connect",
+     "memid": 148,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pbstrConnect",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 16,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     },
+     "helpcontext": 1231127
+    },
+    {
+     "name": "Connect",
+     "memid": 148,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 17,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     },
+     "helpcontext": 1231127
+    },
+    {
+     "name": "ExecuteOptions",
+     "memid": 18,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Integer",
+     "params": [
+      {
+       "name": "pshExecuteOptions",
+       "type": "Integer",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 18,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        2,
+        1,
+        null,
+        10
+       ]
+      ]
+     },
+     "helpcontext": 1231138
+    },
+    {
+     "name": "ExecuteOptions",
+     "memid": 18,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Integer",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 19,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        2,
+        0,
+        null,
+        1
+       ]
+      ]
+     },
+     "helpcontext": 1231138
+    },
+    {
+     "name": "FetchOptions",
+     "memid": 20,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Integer",
+     "params": [
+      {
+       "name": "pshFetchOptions",
+       "type": "Integer",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 20,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        2,
+        1,
+        null,
+        10
+       ]
+      ]
+     },
+     "helpcontext": 1231139
+    },
+    {
+     "name": "FetchOptions",
+     "memid": 20,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Integer",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 21,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        2,
+        0,
+        null,
+        1
+       ]
+      ]
+     },
+     "helpcontext": 1231139
+    },
+    {
+     "name": "ReadyState",
+     "memid": -525,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "plState",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 22,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     },
+     "helpcontext": 1231165
+    },
+    {
+     "name": "SortColumn",
+     "memid": 11,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pbstrSortColumn",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 23,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     },
+     "helpcontext": 1231170
+    },
+    {
+     "name": "SortColumn",
+     "memid": 11,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 24,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     },
+     "helpcontext": 1231170
+    },
+    {
+     "name": "SortDirection",
+     "memid": 12,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Boolean",
+     "params": [
+      {
+       "name": "pfSortAscending",
+       "type": "Boolean",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 25,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        11,
+        1,
+        null,
+        10
+       ]
+      ]
+     },
+     "helpcontext": 1231171
+    },
+    {
+     "name": "SortDirection",
+     "memid": 12,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Boolean",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 26,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        11,
+        0,
+        null,
+        1
+       ]
+      ]
+     },
+     "helpcontext": 1231171
+    },
+    {
+     "name": "FilterValue",
+     "memid": 15,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pbstrFilterValue",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 27,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     },
+     "helpcontext": 1231143
+    },
+    {
+     "name": "FilterValue",
+     "memid": 15,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 28,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     },
+     "helpcontext": 1231143
+    },
+    {
+     "name": "FilterCriterion",
+     "memid": 14,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pbstrFilterCriterion",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 29,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     },
+     "helpcontext": 1231142
+    },
+    {
+     "name": "FilterCriterion",
+     "memid": 14,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 30,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     },
+     "helpcontext": 1231142
+    },
+    {
+     "name": "FilterColumn",
+     "memid": 13,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pbstrFilterColumn",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 31,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     },
+     "helpcontext": 1231141
+    },
+    {
+     "name": "FilterColumn",
+     "memid": 13,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 32,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     },
+     "helpcontext": 1231141
+    },
+    {
+     "name": "Refresh",
+     "memid": 6,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [],
+     "sig": {
+      "slot": 33,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": []
+     },
+     "helpcontext": 1231067
+    },
+    {
+     "name": "SubmitChanges",
+     "memid": 7,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [],
+     "sig": {
+      "slot": 34,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": []
+     },
+     "helpcontext": 1231072
+    },
+    {
+     "name": "CancelUpdate",
+     "memid": 8,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [],
+     "sig": {
+      "slot": 35,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": []
+     },
+     "helpcontext": 1231036
+    },
+    {
+     "name": "CreateRecordSet",
+     "memid": 10,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Object",
+     "params": [
+      {
+       "name": "varColumnInfos",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "ppRecordSet",
+       "type": "Object",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 36,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        12,
+        0,
+        null,
+        1
+       ],
+       [
+        9,
+        1,
+        null,
+        10
+       ]
+      ]
+     },
+     "helpcontext": 1231043
+    },
+    {
+     "name": "Reset",
+     "memid": 16,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "fRefilter",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "optional",
+        "hasdefault"
+       ],
+       "default": 1
+      }
+     ],
+     "sig": {
+      "slot": 37,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        0,
+        null,
+        48
+       ]
+      ]
+     },
+     "helpcontext": 1231069
+    },
+    {
+     "name": "Cancel",
+     "memid": 17,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [],
+     "sig": {
+      "slot": 38,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": []
+     },
+     "helpcontext": 1231033
+    },
+    {
+     "name": "Handler",
+     "memid": 21,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pbstrHandler",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 39,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     },
+     "helpcontext": 1231144
+    },
+    {
+     "name": "Handler",
+     "memid": 21,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 40,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "InternetTimeout",
+     "memid": 22,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "plInetTimeout",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 41,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     },
+     "helpcontext": 1235903
+    },
+    {
+     "name": "InternetTimeout",
+     "memid": 22,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 42,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        0,
+        null,
+        1
+       ]
+      ]
+     },
+     "helpcontext": 1235903
+    }
+   ]
+  },
+  {
+   "name": "IBindMgr",
+   "kind": "dispatch",
+   "guid": "{49278A16-7447-11D2-ACCB-0000F87A37D8}",
+   "flags": [
+    "hidden",
+    "dual",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IBindMgr21",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "URL",
+     "memid": 23,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pbstrURL",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 43,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "URL",
+     "memid": 23,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 44,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "DataControl",
+   "kind": "coclass",
+   "guid": "{BD96C556-65A3-11D0-983A-00C04FC29E33}",
+   "flags": [
+    "cancreate"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IBindMgr",
+     "default": true,
+     "source": false
+    },
+    {
+     "name": "IADCEvents",
+     "default": true,
+     "source": true
+    }
+   ]
+  },
+  {
+   "name": "IDataspace",
+   "kind": "dispatch",
+   "guid": "{BD96C556-65A3-11D0-983A-00C04FC29E34}",
+   "flags": [
+    "hidden",
+    "dual",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole2.tlb:{00020400-0000-0000-C000-000000000046}",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "CreateObject",
+     "memid": 1,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "bstrProgid",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "bstrConnection",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "pvarResult",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 7,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        8,
+        0,
+        null,
+        1
+       ],
+       [
+        12,
+        1,
+        null,
+        10
+       ]
+      ]
+     },
+     "helpcontext": 1231041
+    },
+    {
+     "name": "InternetTimeout",
+     "memid": 222,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "plInetTimeout",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 8,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     },
+     "helpcontext": 1235903
+    },
+    {
+     "name": "InternetTimeout",
+     "memid": 222,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "sig": {
+      "slot": 9,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        0,
+        null,
+        1
+       ]
+      ]
+     },
+     "helpcontext": 1235903
+    }
+   ]
+  },
+  {
+   "name": "DataSpace",
+   "kind": "coclass",
+   "guid": "{BD96C556-65A3-11D0-983A-00C04FC29E36}",
+   "flags": [
+    "cancreate"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IDataspace",
+     "default": true,
+     "source": false
+    }
+   ]
+  }
+ ],
+ "lbdoc": 7,
+ "libflags": 0
+}

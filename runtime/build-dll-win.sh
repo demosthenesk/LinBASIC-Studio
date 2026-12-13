@@ -29,7 +29,7 @@ $CC -shared -o "$D/vbrt.dll" -Wl,--whole-archive "$K/libvbrt.a" -Wl,--no-whole-a
 # (--add-stdcall-alias: vb_comvt_qi as well as vb_comvt_qi@12, the name tcc looks for - the vtables of a COM server)
 # vbdb.dll: SQLite, the .mdb import and DAO / ADO, on vbrt.dll
 $CC -shared -o "$D/vbdb.dll" -Wl,--whole-archive "$K/libvbdb.a" -Wl,--no-whole-archive \
-    "$D/vbrt.dll" -Wl,--export-all-symbols -static-libgcc -static -s || exit 1
+    "$D/vbrt.dll" -lws2_32 -Wl,--export-all-symbols -static-libgcc -static -s || exit 1   # (ws2_32: RDS, Phase 41)
 # vbforms.dll: the forms on Qt 5 (its DLLs go next to the program), on vbrt.dll
 Q=$K/qt/lib
 $CXX -shared -o "$D/vbforms.dll" -Wl,--whole-archive "$K/libvbforms.a" -Wl,--no-whole-archive \

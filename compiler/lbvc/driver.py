@@ -325,6 +325,8 @@ TYPELIB_GUIDS = {
     '{d63e0ce2-a0a2-11d0-9c02-00c04fc99c8e}': 'msxml',    # Microsoft XML, version 2.0 (msxml.dll): runtime/xml.c
     '{f5078f18-c551-11d3-89b9-0000f81fe221}': 'msxml',    # Microsoft XML, v2.6 / v3.0 / v4.0 / v6.0 (MSXML2)
     '{ee008642-64a8-11ce-920f-08002b369a33}': 'rdo',      # Microsoft Remote Data Object 2.0
+    '{bd96c556-65a3-11d0-983a-00c04fc29e30}': 'rds',      # Microsoft Remote Data Services (msadco.dll; Phase 41)
+    '{9381d8f6-0288-11d0-9501-00aa00b911a5}': 'rdsserver',   # Microsoft Remote Data Services Server (msadcf.dll)
     # an add-in (phase 12.5): the objects of the IDE through the host of the runtime (addin.c), late bound
     '{ef404e00-eda6-101a-8daf-00dd010f7ebb}': 'vbide',    # Microsoft Visual Basic 6.0 Extensibility (VB6EXT.OLB)
     '{2df8d04c-5bfa-101b-bde5-00aa0044de52}': 'office',   # Microsoft Office 8.0 Object Library (CommandBars)

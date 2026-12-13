@@ -19,6 +19,12 @@
 > Just-In-Time activation, the votes of the transactions (`mtsErrCtxAborted`), `SafeRef`, the Shared Property Manager
 > and `TransactionContext`; for Windows an ActiveX DLL carries its transactions for COM+ and `lbvc --complus` installs
 > it in a COM+ application (see [MTS and COM+](#mts-and-com)).
+> **Remote Data Services (RDS)**: `RDS.DataControl` (`Server`, `Connect`, `SQL`, `Refresh`, `SubmitChanges`,
+> `CancelUpdate`, `SourceRecordset`, `SortColumn` / `FilterColumn` with `Reset`, `ReadyState`, `onreadystatechange`,
+> `onerror`), `RDS.DataSpace` and `RDSServer.DataFactory` (`Query`, `SubmitChanges`, `CreateRecordSet`), in the
+> program or over HTTP with Microsoft's RDS Transport Protocol and Advanced Data TableGram: a program reaches the
+> `msadcs.dll` of an IIS, and the new server `lbrdsd` serves the RDS clients of LinBASIC and of VB6 (see
+> [Remote Data Services (RDS)](#remote-data-services-rds)).
 >
 > **1.8.0** has **DirectPlay of DirectX 7** (`DirectPlay4`,
 > `DirectPlayLobby3`): sessions over TCP/IP with players, groups, messages, chat and the system messages, on one
@@ -881,6 +887,7 @@ Access, VB6 and other programs can still open it.
 * [Other databases: ODBC and linked tables](#other-databases-odbc-and-linked-tables)
 * [Crosstab queries](#crosstab-queries)
 * [One database, several programs](#one-database-several-programs)
+* [Remote Data Services (RDS)](#remote-data-services-rds)
 * [Text, dBASE, FoxPro, Excel and Paradox files](#text-dbase-foxpro-excel-and-paradox-files)
 * [Databases in the IDE](#databases-in-the-ide)
 * [Database limits](#database-limits)
@@ -1032,6 +1039,8 @@ or when you replaced it.
   * Users and Groups of the workgroup of a connection with `Jet OLEDB:System database`, `GetPermissions` /
     `SetPermissions` with the rights of ADOX (see [Workgroup security](#workgroup-security)); without a
     workgroup file they give Jet's errors
+* **RDS (Remote Data Services of MDAC 2.x):** DataControl, DataSpace and DataFactory, in the program or over HTTP
+  (see [Remote Data Services (RDS)](#remote-data-services-rds))
 * **RDO 2.0:** rdoEngine, rdoEnvironment, rdoConnection, rdoQuery, rdoResultset and their
   collections, over ODBC, with the error numbers of RDO. The events of an rdoConnection
   (`WithEvents`: BeforeConnect, Connect, Disconnect, WillExecute, QueryComplete) are raised.
@@ -1158,6 +1167,45 @@ SMB and NFS shares do; the shared folders of VirtualBox do not. While other prog
 open, the `.mdb` is written when a program that changed it closes it; a program that is alone writes
 it at each `CommitTrans` too. This works between LinBASIC Studio programs only. A program of VB6 or
 Access cannot use the same file at the same time as LinBASIC programs.
+
+### Remote Data Services (RDS)
+
+RDS gives a program the rows of a database on another computer over HTTP, and sends its changes back. A project
+references *Microsoft Remote Data Services Library* (`msadco.dll`) and *Microsoft Remote Data Services Server
+Library* (`msadcf.dll`), or uses `CreateObject("RDS.DataControl")`, `"RDS.DataSpace"` and
+`"RDSServer.DataFactory"`; LinBASIC Studio has the objects itself, on Linux and Windows (no MDAC, no Wine):
+
+```vb
+Dim ds As New RDS.DataSpace, df As Object, rs As Object
+Set df = ds.CreateObject("RDSServer.DataFactory", "http://server")    ' "" : the data factory in the program
+Set rs = df.Query("Provider=Microsoft.Jet.OLEDB.4.0;Data Source=C:\data\shop.mdb", "SELECT * FROM Items")
+rs!Price = rs!Price * 1.1
+rs.Update
+df.SubmitChanges "Provider=Microsoft.Jet.OLEDB.4.0;Data Source=C:\data\shop.mdb", rs
+```
+
+* **RDS.DataControl:** `Server`, `Connect`, `SQL`, `ExecuteOptions`, `FetchOptions`, `InternetTimeout`, `Refresh`
+  (`AdvancedDataFactory.Execute` on the server, or the query in the program when `Server` is empty), `Recordset`,
+  `SourceRecordset`, `SubmitChanges` (`Synchronize`: the changed rows only), `CancelUpdate`, `SortColumn` /
+  `SortDirection` and `FilterColumn` / `FilterCriterion` / `FilterValue` with `Reset`, `CreateRecordSet`,
+  `ReadyState` and the events `onreadystatechange` and `onerror` (with `CancelDisplay`), with the errors of RDS
+  (4116 *One or more arguments are invalid.*, 4115 *Recordset is not open.*, the Jet errors of the server, 12029 /
+  -2147012867 *Internet Client Error: Cannot Connect to Server.*).
+* **RDS.DataSpace:** `CreateObject(ProgID, "")` gives a data factory in the program, `CreateObject(ProgID,
+  "http://server[:port]")` a proxy whose every method call goes to the server; `InternetTimeout`.
+* **RDSServer.DataFactory:** `Query`, `SubmitChanges`, `CreateRecordSet` (the columns as `Array(Name, Type, Size,
+  Nullable)`), `ConvertToString`. A recordset of RDS is a client cursor (static, batch optimistic) that keeps its
+  changes until `SubmitChanges`; the server writes them with the key and the changed columns (adCriteriaUpdCols).
+* **The wire:** the RDS Transport Protocol of Microsoft (`[MS-ADTG]`): `POST /msadc/msadcs.dll/ProgID.Method`
+  with the arguments as `application/x-varg` MIME parts, a recordset as an *Advanced Data TableGram*. A LinBASIC
+  program works with the `msadcs.dll` of an IIS on Windows, and VB6 programs work with LinBASIC's server.
+* **The server `lbrdsd`** (`runtime/db/lbrdsd`): `lbrdsd -p 8080 -m 'C:\data=/srv/data'` answers
+  `RDSServer.DataFactory` (`Query`, `SubmitChanges`, `CreateRecordSet`) and `AdvancedDataFactory` (`Execute`,
+  `Synchronize`) over the ADO of LinBASIC Studio, so it opens `.mdb` files and ODBC data sources; `-m` puts a folder
+  of the clients' connection strings (`Data Source=C:\data\shop.mdb`) on a folder of the server.
+* Business objects of your own on the server (`DataSpace.CreateObject("MyServer.Orders", "http://...")`): the client
+  calls their methods, but `lbrdsd` has only the two data factories; `https://` and the handler (`msdfmap.ini`) are
+  not there (see [Known differences](#known-differences)).
 
 ### Text, dBASE, FoxPro, Excel and Paradox files
 
@@ -4008,6 +4056,9 @@ network and no access to your desktop session or your screen.
     DirectPlay 4 Reliable Protocol (`DPSESSION_DIRECTPLAYPROTOCOL`), and lobbies of other programs than LinBASIC
     ones (see [DirectX 7](#directx-7))
   * on Linux, DDE with programs that are not of LinBASIC Studio (see [DDE](#dde))
+  * in RDS, `https://` servers, the handler of the server (`msdfmap.ini`, `Handler`), asynchronous `Refresh`
+    (`adcExecAsync` runs to its end before it returns) and business objects of your own in `lbrdsd` (see
+    [Remote Data Services (RDS)](#remote-data-services-rds))
   * the real transactions of MTS / COM+ in a program of LinBASIC Studio (no resource manager takes part: the votes
     decide only what the objects see), the security of a COM+ application (roles) and object pooling - except in
     COM+ itself on Windows (see [MTS and COM+](#mts-and-com))

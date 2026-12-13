@@ -1362,7 +1362,8 @@ def _runtime_progid(c, progid):
                                                   p in ('microsoft.xmlhttp', 'msxml.xmlhttprequest')) or \
             p.startswith(('msxml2.saxxmlreader', 'msxml2.mxxmlwriter', 'msxml2.saxattributes')):
         return True                             # (runtime/xmlhttp.c on Linux; by COM on Windows)
-    if p.startswith(('dao.dbengine', 'dao.privatedbengine', 'adodb.', 'ador.', 'adox.', 'rdo.', 'msrdo20.')):
+    if p.startswith(('dao.dbengine', 'dao.privatedbengine', 'adodb.', 'ador.', 'adox.', 'rdo.', 'msrdo20.', 'rds.datacontrol',
+                     'rds.dataspace', 'rdsserver.datafactory')):
         return True
     if p in ('txctx.transactioncontext', 'txctx.transactioncontextex', 'mtxspm.sharedpropertygroupmanager',
              'mtxas.appserver'):

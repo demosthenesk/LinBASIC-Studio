@@ -255,6 +255,8 @@ RDO_TYPES = {'rdoengine': 'engine', '_rdoengine': 'engine', 'rdoenvironment': 'e
              'rdoqueries': 'coll', 'rdopreparedstatements': 'coll', 'rdoresultsets': 'coll', 'rdocolumns': 'coll',
              'rdoparameters': 'coll', 'rdotables': 'coll', 'rdoerrors': 'coll'}
 RDO_NEW = {'connection', 'query'}
+# the classes of RDS (runtime/db/rds.inc, Phase 41)
+RDS_TYPES = {'datacontrol': 'datacontrol', 'dataspace': 'dataspace', 'datafactory': 'datafactory'}
 # the members of DBEngine a program uses without "DBEngine." (it is the application object of DAO)
 DAO_GLOBALS = {'opendatabase', 'createdatabase', 'workspaces', 'errors', 'begintrans', 'committrans', 'rollback',
                'compactdatabase', 'repairdatabase', 'createworkspace', 'idle', 'setoption', 'registerdatabase',
@@ -526,6 +528,9 @@ class Compiler:
             return 'O:adox.' + t
         if lib == 'adox' and short in ('properties', 'property') and 'adox' in self.typelibs:   # (ADO's, in ADOX)
             return 'O:adodb.' + ADO_TYPES[short]
+        if ({'rds', 'rdsserver'} & self.typelibs) and lib in ('', 'rds', 'rdsserver') and short in RDS_TYPES and \
+                (lib or not ('adodb' in self.typelibs and short in ADO_TYPES)):   # RDS (runtime/db/rds.inc)
+            return 'O:rds.' + RDS_TYPES[short]
         if 'rdo' in self.typelibs and (not lib or lib == 'rdo') and short in RDO_TYPES:   # RDO (runtime/db/rdo.inc)
             t = RDO_TYPES[short]
             if new and t not in RDO_NEW:
@@ -1980,7 +1985,7 @@ class Compiler:
                             elif t.startswith('O:') and t[2:] in self.classes and self.classes[t[2:]].is_form:
                                 sym.wev_ctl = True       # WithEvents f As Form1: the events of the form
                             elif t in ('O:adodb.recordset', 'O:adodb.connection', 'O:stdformat.stddataformat',
-                                       'O:rdo.connection') or t.startswith('O:msxml.'):
+                                       'O:rdo.connection', 'O:rds.datacontrol') or t.startswith('O:msxml.'):
                                 sym.wev_ctl = True       # the events of ADO (and of RDO's rdoConnection, Phase 31): by name, as a control's
                                 sym.wev_rt = True
                             elif t == 'Object' and self.ext_class(tn):
@@ -2599,6 +2604,8 @@ class Compiler:
             return f"&vb_cls_adox_{t[7:]}"
         if t.startswith('O:rdo.'):
             return f"&vb_cls_rdo_{t[6:]}"
+        if t.startswith('O:rds.'):
+            return f"&vb_cls_rds_{t[6:]}"
         if t.startswith('O:msbind.'):
             return f"&vb_cls_{t[9:]}"
         if t.startswith('O:stdformat.'):
@@ -3359,8 +3366,9 @@ class Compiler:
         return []
 
     def needs_db(self):
-        return bool({'dao', 'adodb', 'adox', 'msbind', 'rdo'} & self.typelibs) or self.uses_db or \
-            any(s.lower().startswith(('dao.dbengine', 'dao.privatedbengine', 'adodb.', 'ador.', 'adox.', 'rdo.', 'msrdo20.')) for s in self.strings)
+        return bool({'dao', 'adodb', 'adox', 'msbind', 'rdo', 'rds', 'rdsserver'} & self.typelibs) or self.uses_db or \
+            any(s.lower().startswith(('dao.dbengine', 'dao.privatedbengine', 'adodb.', 'ador.', 'adox.', 'rdo.', 'msrdo20.', 'rds.',
+                                      'rdsserver.')) for s in self.strings)
 
     def check_init(self):
         """the run-time switches of the code VB6 makes: Remove Floating Point Error Checks; the code page of the
@@ -3987,7 +3995,7 @@ class ProcGen:
     # ---------------------------------------------------------------- expressions
     VBA_QUALS = {'vba', 'vb', 'strings', 'datetime', 'math', 'interaction', 'filesystem', 'conversion', 'information',
                  'financial', 'vbrun'}
-    LIB_QUALS = {'vba', 'vb', 'vbrun', 'stdole', 'dao', 'adodb', 'adox', 'msbind', 'rdo', 'msrdc', 'msadodclib', 'msdatagridlib',
+    LIB_QUALS = {'vba', 'vb', 'vbrun', 'stdole', 'dao', 'adodb', 'adox', 'msbind', 'rdo', 'rds', 'rdsserver', 'msrdc', 'msadodclib', 'msdatagridlib',
                  'msdatalistlib', 'msdatareportlib', 'mscomdlg', 'scripting', 'mscomctllib', 'mscomctl2',
                  'msflexgridlib', 'mshierarchicalflexgridlib', 'tabdlg', 'richtextlib', 'mschart20lib', 'mci',
                  'mscommlib', 'picclip', 'comctl3', 'sysinfolib', 'msdbctls', 'msdbgrid', 'stdformat', 'mswinsocklib', 'inetctlsobjects',

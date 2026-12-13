@@ -343,6 +343,8 @@ extern VB_IMPORT const vb_class vb_cls_bindingcollection, vb_cls_binding;
 extern VB_IMPORT const vb_class vb_cls_rdo_engine, vb_cls_rdo_environment, vb_cls_rdo_connection, vb_cls_rdo_query,
     vb_cls_rdo_resultset, vb_cls_rdo_column, vb_cls_rdo_parameter, vb_cls_rdo_table, vb_cls_rdo_error, vb_cls_rdo_coll;
 vbobj vb_rdo_engine(void);
+/* RDS (runtime/db/rds.inc, Phase 41): RDS.DataControl, RDS.DataSpace, RDSServer.DataFactory */
+extern VB_IMPORT const vb_class vb_cls_rds_datacontrol, vb_cls_rds_dataspace, vb_cls_rds_datafactory;
 /* the Data Formatting Object Library (MSSTDFMT.DLL, stdfmt.c): StdDataFormat, StdDataValue, StdDataFormats, and
  * what a bound control does with its DataFormat: a value of the field into what it shows (the Format event) and
  * back (UnFormat: -1 when the text does not fit the format); vb_db_strto: a String into the type of an ADO

@@ -1018,6 +1018,11 @@ static int parse_select_core(ps *p, jbuf *b, int top, int *topn, int *pct, int *
     int nitems = 0;
     for (;;) {
         int from = p->i;
+        if (accept(p, "from")) {                /* SELECT FROM t: no select list (VB6 oracle d_rds41) */
+            p->i = from; jb_free(&list);
+            fail(p, 3141, "The SELECT statement includes a reserved word or an argument name that is misspelled or missing, or the punctuation is incorrect.");
+            return -1;
+        }
         ex e; memset(&e, 0, sizeof e);
         if (parse_expr(p, 0, &e) < 0) { ex_free(&e); jb_free(&list); if (!p->err) fail_expr(p, from); return -1; }
         if (nitems++) jb_s(&list, ", ");
