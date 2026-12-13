@@ -29,7 +29,7 @@
 > a pointer (`lpString2`, `pData`, `SrcPtr`) gets the real address of a `VarPtr`, `StrPtr` or `AddressOf` number, as
 > a `Long` does (see [Data in object files](#data-in-object-files)).
 >
-> **After 1.9.0** (in the source on GitHub, in the next release): **the replication of Jet** (DAO 3.6, Jet 4) on
+> **1.9.1** has **the replication of Jet** (DAO 3.6, Jet 4) on
 > Linux and Windows: `Replicable = "T"`, `MakeReplica` (full, partial, read-only), `ReplicaID` / `DesignMasterID`,
 > `Synchronize` (both ways, export, import), the version of each record and field as Jet tracks it, conflicts with
 > `<table>_Conflict`, `ConflictTable` and `MSysConflicts`, `ReplicaFilter` and `PopulatePartial`, in Jet's own
@@ -375,10 +375,10 @@ Each zip also has `README.md`, `LICENSE` and `licenses/`, the licenses of the th
 it carries. The AppImage runs on Ubuntu 24.04 and other current x86-64 Linux distributions:
 
 ```sh
-unzip LinBASIC-Studio-1.9.0-linux-x86_64.zip
-cd LinBASIC-Studio-1.9.0-linux-x86_64
-chmod +x LinBASIC-Studio-1.9.0-x86_64.AppImage
-./LinBASIC-Studio-1.9.0-x86_64.AppImage
+unzip LinBASIC-Studio-1.9.1-linux-x86_64.zip
+cd LinBASIC-Studio-1.9.1-linux-x86_64
+chmod +x LinBASIC-Studio-1.9.1-x86_64.AppImage
+./LinBASIC-Studio-1.9.1-x86_64.AppImage
 ```
 
 ## Quick start
@@ -395,9 +395,9 @@ chmod +x LinBASIC-Studio-1.9.0-x86_64.AppImage
 **On the command line**
 
 ```sh
-./LinBASIC-Studio-1.9.0-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
+./LinBASIC-Studio-1.9.1-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
 ./hello
-./LinBASIC-Studio-1.9.0-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
+./LinBASIC-Studio-1.9.1-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
 ```
 
 A program with forms gets `libvbforms.so` next to it and uses the Qt 6 of the computer when it runs on
@@ -410,7 +410,7 @@ Documents folder or a USB stick (not *Program Files*), and start `LinBASIC Studi
 installed, and the settings stay in the `settings` folder next to it.
 
 ```
-LinBASIC-Studio-1.9.0-win64\
+LinBASIC-Studio-1.9.1-win64\
   LinBASIC Studio.exe   the IDE
   lbvc.cmd              the compiler:  lbvc MyProject.vbp -o MyProject.exe
   python\               Python 3.8 with PyQt5 and QScintilla (the IDE)
@@ -1268,7 +1268,7 @@ df.SubmitChanges "Provider=Microsoft.Jet.OLEDB.4.0;Data Source=C:\data\shop.mdb"
 * **The wire:** the RDS Transport Protocol of Microsoft (`[MS-ADTG]`): `POST /msadc/msadcs.dll/ProgID.Method`
   with the arguments as `application/x-varg` MIME parts, a recordset as an *Advanced Data TableGram*. A LinBASIC
   program works with the `msadcs.dll` of an IIS on Windows, and VB6 programs work with LinBASIC's server.
-* **The server `lbrdsd`** (`runtime/db/lbrdsd`; on Linux the AppImage has it: `LinBASIC-Studio-1.9.0-x86_64.AppImage
+* **The server `lbrdsd`** (`runtime/db/lbrdsd`; on Linux the AppImage has it: `LinBASIC-Studio-1.9.1-x86_64.AppImage
   --lbrdsd`): `lbrdsd -p 8080 -m 'C:\data=/srv/data'` answers
   `RDSServer.DataFactory` (`Query`, `SubmitChanges`, `CreateRecordSet`) and `AdvancedDataFactory` (`Execute`,
   `Synchronize`) over the ADO of LinBASIC Studio, so it opens `.mdb` files and ODBC data sources; `-m` puts a folder
