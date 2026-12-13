@@ -243,6 +243,55 @@ static char *prop_str(jprops *ps, jpblock *b, const char *name)
     return p && (p->dtype == 10 || p->dtype == 12) ? jprops_text(ps, p) : strdup("");
 }
 
+/* ---------------------------------------------------------------- replication (Phase 42) */
+int mdb_rep_table(const char *n)
+{
+    static const char *const R[] = { "MSysReplicas", "MSysTableGuids", "MSysTombstone", "MSysGenHistory", "MSysOthersHistory",
+        "MSysExchangeLog", "MSysSideTables", "MSysTranspAddress", "MSysRepInfo", "MSysSchedule", "MSysSchChange",
+        "MSysConflicts", "MSysRepLock", "MSysContents", "MSysFilters", 0 };
+    for (int i = 0; n && R[i]; i++) if (!strcasecmp(R[i], n)) return 1;
+    return 0;
+}
+int mdb_rep_prop(const char *n)
+{
+    static const char *const P[] = { "ReplicaId", "DefaultPartner", "ReplicaPriority", "Replicable", "ReplicableBool",
+        "LastUpdater", "ColumnLevelTracking", "ReorderTables", "MostRecentSyncPartner", "PartialClean", "FiltersOutOfSync",
+        "ColIsGuid", "ColLinPositionsUsed", "CColumnsMissing", "ColLinPosition", "ColGeneration", "KeepLocal",
+        "ReplicableConflictTable", "FPartialTableUpdatable", 0 };
+    for (int i = 0; n && P[i]; i++) if (!strcasecmp(P[i], n)) return 1;
+    return 0;
+}
+/* the properties of replication of one object as the file has them (all of them: a system table of replication, and
+ * the binary ones of MSysDb); a DefaultValue Jet marks as its own (flag 0x80: GenGUID() of s_GUID) too */
+static void save_raw_props(sqlite3 *s, jprops *p, char kind, const char *obj, int all)
+{
+    sqlite3_exec(s, "CREATE TABLE IF NOT EXISTS MSysLB_RawProps (kind TEXT, obj TEXT COLLATE NOCASE, bkind INT, "
+                 "sub TEXT COLLATE NOCASE, name TEXT COLLATE NOCASE, type INT, flags INT, value BLOB)", 0, 0, 0);
+    sqlite3_stmt *st = 0;
+    sqlite3_prepare_v2(s, "INSERT INTO MSysLB_RawProps (kind, obj, bkind, sub, name, type, flags, value) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)", -1, &st, 0);
+    for (int b = 0; st && b < p->nblocks; b++) {
+        jpblock *bl = &p->blocks[b];
+        for (int i = 0; i < bl->nprops; i++) {
+            jprop *pr = &bl->props[i];
+            int take = all || mdb_rep_prop(pr->name) || (kind == 'D' && !mdb_prop_shown(pr->dtype))
+                || (!strcasecmp(pr->name, "DefaultValue") && (pr->flags & 0x80));
+            if (!take) continue;
+            char ks[2] = { kind, 0 };
+            sqlite3_bind_text(st, 1, ks, -1, SQLITE_TRANSIENT);
+            sqlite3_bind_text(st, 2, obj, -1, SQLITE_TRANSIENT);
+            sqlite3_bind_int(st, 3, bl->kind);
+            sqlite3_bind_text(st, 4, bl->kind ? bl->name : "", -1, SQLITE_TRANSIENT);
+            sqlite3_bind_text(st, 5, pr->name, -1, SQLITE_TRANSIENT);
+            sqlite3_bind_int(st, 6, pr->dtype);
+            sqlite3_bind_int(st, 7, pr->flags);
+            sqlite3_bind_blob(st, 8, pr->v ? (const void *)pr->v : "", pr->n, SQLITE_TRANSIENT);
+            sqlite3_step(st);
+            sqlite3_reset(st);
+        }
+    }
+    sqlite3_finalize(st);
+}
+
 /* ---------------------------------------------------------------- tables */
 static int is_system(cat *c, int r, jtable *t)
 {
@@ -261,7 +310,8 @@ static int import_schema(cat *c, jtable *t, jprops *props, sqlite3 *s, char *err
     sqlite3_stmt *st;
     jpblock *b0 = jprops_block(props, 0, "", 0);
     char *vr = prop_str(props, b0, "ValidationRule"), *vt = prop_str(props, b0, "ValidationText");
-    sqlite3_prepare_v2(s, "INSERT INTO MSysLB_Tables (name, attrs, seq, vrule, vtext) VALUES (?1, 0, 0, ?2, ?3)", -1, &st, 0);
+    sqlite3_prepare_v2(s, "INSERT INTO MSysLB_Tables (name, attrs, seq, vrule, vtext) VALUES (?1, ?4, 0, ?2, ?3)", -1, &st, 0);
+    sqlite3_bind_int(st, 4, mdb_rep_table(t->name) ? (int)0x80000000 : 0);   /* (a system table of replication) */
     sqlite3_bind_text(st, 1, t->name, -1, SQLITE_STATIC);
     sqlite3_bind_text(st, 2, vr, -1, SQLITE_STATIC);
     sqlite3_bind_text(st, 3, vt, -1, SQLITE_STATIC);
@@ -287,6 +337,8 @@ static int import_schema(cat *c, jtable *t, jprops *props, sqlite3 *s, char *err
             default: size = k->len; attrs = dbFixedField;
             }
             if (k->flags & 4) attrs |= dbAutoIncrField;
+            if (k->xflags & 2)                  /* a system field of replication: as Jet's flags say (s_Generation variable) */
+                attrs = dbSystemField | (k->flags & 1 ? dbFixedField : dbVariableField);
             if (type == dbMemo && (k->flags & 0x80)) attrs |= dbHyperlinkField;
             jpblock *fb = jprops_block(props, 1, k->name, 0);
             char *dv = prop_str(props, fb, "DefaultValue"), *fr = prop_str(props, fb, "ValidationRule"), *ft = prop_str(props, fb, "ValidationText");
@@ -305,6 +357,9 @@ static int import_schema(cat *c, jtable *t, jprops *props, sqlite3 *s, char *err
             sqlite3_bind_text(st, 11, ft, -1, free);
             if (k->type == JT_NUMERIC) sqlite3_bind_int(st, 12, k->misc & 0xFFFF);
             else if ((k->type == JT_TEXT || k->type == JT_MEMO) && (k->xflags & 1)) sqlite3_bind_int(st, 12, 0x10000);   /* compressed */
+            else if ((k->xflags & 2) || (k->flags & 0x40) || (!(k->flags & 1) && attrs & dbFixedField && mdb_rep_table(t->name)))
+                sqlite3_bind_int(st, 12, (k->xflags & 2 ? LB_FLD_JETSYS : 0) | (k->flags & 0x40 ? LB_FLD_GUIDGEN : 0) |
+                                 (!(k->flags & 1) && k->type != JT_BOOL && mdb_rep_table(t->name) ? LB_FLD_VARFIX : 0));
             else sqlite3_bind_null(st, 12);
             sqlite3_step(st);
             sqlite3_reset(st);
@@ -342,6 +397,7 @@ static int import_schema(cat *c, jtable *t, jprops *props, sqlite3 *s, char *err
     }
     sqlite3_finalize(st);
     save_props(s, props, 'T', t->name);
+    save_raw_props(s, props, 'T', t->name, mdb_rep_table(t->name));
     (void)err; (void)cap;
     return 0;
 }
@@ -580,7 +636,7 @@ int mdb_import(const char *path, const char *sqlite_path, char *err, int cap)
     for (int i = 4; i < db->nt; i++) {
         jtable *t = db->t[i];
         int row = cat_row(&c, t->name, 1);
-        if (row < 0 || is_system(&c, row, t)) continue;
+        if (row < 0 || (is_system(&c, row, t) && !mdb_rep_table(t->name))) continue;
         jv *lp = cv(&c, row, c.cprop);
         props[nt] = jprops_parse(lp->null ? 0 : lp->p, lp->n, db->jet4, db->codepage);
         tabs[nt++] = t;
@@ -602,6 +658,7 @@ int mdb_import(const char *path, const char *sqlite_path, char *err, int cap)
             jv *lp = cv(&c, row, c.cprop);
             jprops *p = jprops_parse(lp->p, lp->n, db->jet4, db->codepage);
             save_props(s, p, 'D', "");
+            save_raw_props(s, p, 'D', "", 0);
             jprops_free(p);
         }
         char sql[300];

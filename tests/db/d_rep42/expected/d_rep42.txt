@@ -1,0 +1,154 @@
+== 1 create
+  ReplicaID=[] DesignMasterID=[] Replicable=<err 3270>
+  T ConflictTable=[] ReplicaFilter=
+  err MakeReplica0: 3485 [The object cannot be replicated because the database is not replicated.]
+  err Synchronize0: 3024 [Could not find file '<path>x.mdb'.]
+== 2 Replicable
+ m.mdb: Replicable=T ReplicableBool=True ReplicaID=guid DesignMaster=self Updatable=True
+  T: 1/one/1 2/two/2 3/three/3
+  tables: L(0) MSysACEs(80000000) MSysConflicts(80000000) MSysExchangeLog(80000000) MSysGenHistory(80000000) MSysObjects(80000000) MSysOthersHistory(80000000) MSysQueries(80000000) MSysRelationships(80000000) MSysRepInfo(80000000) MSysReplicas(80000000) MSysRepLock(80000000) MSysSchChange(80000000) MSysSchedule(80000000) MSysSideTables(80000000) MSysTableGuids(80000000) MSysTombstone(80000000) MSysTranspAddress(80000000) T(0) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ReplicaFilter=<err 3478> ConflictTable=
+   fields ID(0,4,1) Name(1,10,2) N(2,4,1) s_ColLineage(255,11,2002) s_Generation(255,4,2002) s_GUID(255,15,2002,GenGUID()) s_Lineage(255,11,2002)
+   indexes PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  err rows T_Conflict: 3078 [The Microsoft Jet database engine cannot find the input table or query 'T_Conflict'.  Make sure it exists and that its name is spelled correctly.]
+  replicas: No description/90/F/4096
+  tombstones:
+  tableguids: MSysRepInfo/ MSysSchedule/ MSysTranspAddress/ T/
+  table L attr=0 Replicable=<err 3270> KeepLocal=T ReplicaFilter=<err 3478> ConflictTable=
+   fields K(0,10,2) Q(1,4,1)
+   indexes
+  err INSERT INTO T VALUES (9, 'nine', 9): 3346 [Number of query values and destination fields are not the same.]
+== 3 MakeReplica
+  err MakeReplica exists: 3204 [Database already exists.]
+ m.mdb: Replicable=T ReplicableBool=True ReplicaID=guid DesignMaster=self Updatable=True
+  T: 1/one/1 2/two/2 3/three/3
+  tables: L(0) MSysACEs(80000000) MSysConflicts(80000000) MSysExchangeLog(80000000) MSysGenHistory(80000000) MSysObjects(80000000) MSysOthersHistory(80000000) MSysQueries(80000000) MSysRelationships(80000000) MSysRepInfo(80000000) MSysReplicas(80000000) MSysRepLock(80000000) MSysSchChange(80000000) MSysSchedule(80000000) MSysSideTables(80000000) MSysTableGuids(80000000) MSysTombstone(80000000) MSysTranspAddress(80000000) T(0) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ReplicaFilter=<err 3478> ConflictTable=
+   fields ID(0,4,1) Name(1,10,2) N(2,4,1) s_ColLineage(255,11,2002) s_Generation(255,4,2002) s_GUID(255,15,2002,GenGUID()) s_Lineage(255,11,2002)
+   indexes PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  err rows T_Conflict: 3078 [The Microsoft Jet database engine cannot find the input table or query 'T_Conflict'.  Make sure it exists and that its name is spelled correctly.]
+  replicas: No description/90/F/4096 Partial/81/F/4097 ReadOnly/81/T/4098 Replica of m/81/F/4096
+  tombstones:
+  tableguids: MSysRepInfo/T MSysSchedule/T MSysTranspAddress/T T/T
+ r.mdb: Replicable=T ReplicableBool=True ReplicaID=guid DesignMaster=guid Updatable=True
+  T: 1/one/1 2/two/2 3/three/3
+  tables: MSysACEs(80000000) MSysConflicts(80000000) MSysExchangeLog(80000000) MSysGenHistory(80000000) MSysObjects(80000000) MSysOthersHistory(80000000) MSysQueries(80000000) MSysRelationships(80000000) MSysRepInfo(80000000) MSysReplicas(80000000) MSysRepLock(80000000) MSysSchChange(80000000) MSysSchedule(80000000) MSysSideTables(80000000) MSysTableGuids(80000000) MSysTombstone(80000000) MSysTranspAddress(80000000) T(0) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ReplicaFilter=<err 3478> ConflictTable=
+   fields ID(0,4,1) Name(1,10,2) N(2,4,1) s_ColLineage(255,11,2002) s_Generation(255,4,2002) s_GUID(255,15,2002,GenGUID()) s_Lineage(255,11,2002)
+   indexes PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  err rows T_Conflict: 3078 [The Microsoft Jet database engine cannot find the input table or query 'T_Conflict'.  Make sure it exists and that its name is spelled correctly.]
+  replicas: No description/90/F/4096 Replica of m/81/F/4096
+  tombstones:
+  tableguids: MSysRepInfo/T MSysSchedule/T MSysTranspAddress/T T/T
+ p.mdb: Replicable=T ReplicableBool=True ReplicaID=guid DesignMaster=guid Updatable=True
+  T:
+  tables: MSysACEs(80000000) MSysConflicts(80000000) MSysContents(80000000) MSysExchangeLog(80000000) MSysFilters(80000000) MSysGenHistory(80000000) MSysObjects(80000000) MSysOthersHistory(80000000) MSysQueries(80000000) MSysRelationships(80000000) MSysRepInfo(80000000) MSysReplicas(80000000) MSysRepLock(80000000) MSysSchChange(80000000) MSysSchedule(80000000) MSysSideTables(80000000) MSysTableGuids(80000000) MSysTombstone(80000000) MSysTranspAddress(80000000) T(0) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ReplicaFilter=False ConflictTable=
+   fields ID(0,4,1) Name(1,10,2) N(2,4,1) s_ColLineage(255,11,2002) s_Generation(255,4,2002) s_GUID(255,15,2002,GenGUID()) s_Lineage(255,11,2002)
+   indexes PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  err rows T_Conflict: 3078 [The Microsoft Jet database engine cannot find the input table or query 'T_Conflict'.  Make sure it exists and that its name is spelled correctly.]
+  replicas: No description/90/F/4096 Partial/81/F/4097 Replica of m/81/F/4096
+  tombstones:
+  tableguids: MSysRepInfo/T MSysSchedule/T MSysTranspAddress/T T/T
+ ro.mdb: Replicable=T ReplicableBool=True ReplicaID=guid DesignMaster=guid Updatable=True
+  T: 1/one/1 2/two/2 3/three/3
+== 4 changes
+  err ALTER TABLE T ADD COLUMN W LONG: 3452 [You cannot make changes to the design of the database at this replica.]
+  err UPDATE T SET N = 9 WHERE ID = 1: 3073 [Operation must use an updateable query.]
+ m.mdb: Replicable=T ReplicableBool=True ReplicaID=guid DesignMaster=self Updatable=True
+  T: 1/ONE/1 2/two/2 3/three/3 4/four/4
+ r.mdb: Replicable=T ReplicableBool=True ReplicaID=guid DesignMaster=guid Updatable=True
+  T: 1/one/1 2/two/22 5/five/5
+== 5 Synchronize both
+ m.mdb: Replicable=T ReplicableBool=True ReplicaID=guid DesignMaster=self Updatable=True
+  T: 1/ONE/1 2/two/22 4/four/4 5/five/5
+  tables: L(0) MSysACEs(80000000) MSysConflicts(80000000) MSysExchangeLog(80000000) MSysGenHistory(80000000) MSysObjects(80000000) MSysOthersHistory(80000000) MSysQueries(80000000) MSysRelationships(80000000) MSysRepInfo(80000000) MSysReplicas(80000000) MSysRepLock(80000000) MSysSchChange(80000000) MSysSchedule(80000000) MSysSideTables(80000000) MSysTableGuids(80000000) MSysTombstone(80000000) MSysTranspAddress(80000000) T(0) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ReplicaFilter=<err 3478> ConflictTable=
+   fields ID(0,4,1) Name(1,10,2) N(2,4,1) s_ColLineage(255,11,2002) s_Generation(255,4,2002) s_GUID(255,15,2002,GenGUID()) s_Lineage(255,11,2002)
+   indexes PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  err rows T_Conflict: 3078 [The Microsoft Jet database engine cannot find the input table or query 'T_Conflict'.  Make sure it exists and that its name is spelled correctly.]
+  replicas: No description/90/F/4096 Partial/81/F/4097 ReadOnly/81/T/4098 Replica of m/81/F/4096
+  tombstones: User command/0
+  tableguids: MSysRepInfo/T MSysSchedule/T MSysTranspAddress/T T/T
+ r.mdb: Replicable=T ReplicableBool=True ReplicaID=guid DesignMaster=guid Updatable=True
+  T: 1/ONE/1 2/two/22 4/four/4 5/five/5
+  tables: MSysACEs(80000000) MSysConflicts(80000000) MSysExchangeLog(80000000) MSysGenHistory(80000000) MSysObjects(80000000) MSysOthersHistory(80000000) MSysQueries(80000000) MSysRelationships(80000000) MSysRepInfo(80000000) MSysReplicas(80000000) MSysRepLock(80000000) MSysSchChange(80000000) MSysSchedule(80000000) MSysSideTables(80000000) MSysTableGuids(80000000) MSysTombstone(80000000) MSysTranspAddress(80000000) T(0) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ReplicaFilter=<err 3478> ConflictTable=
+   fields ID(0,4,1) Name(1,10,2) N(2,4,1) s_ColLineage(255,11,2002) s_Generation(255,4,2002) s_GUID(255,15,2002,GenGUID()) s_Lineage(255,11,2002)
+   indexes PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  err rows T_Conflict: 3078 [The Microsoft Jet database engine cannot find the input table or query 'T_Conflict'.  Make sure it exists and that its name is spelled correctly.]
+  replicas: No description/90/F/4096 Partial/81/F/4097 ReadOnly/81/T/4098 Replica of m/81/F/4096
+  tombstones: User command/0
+  tableguids: MSysRepInfo/T MSysSchedule/T MSysTranspAddress/T T/T
+== 6 export only / import only
+ m.mdb: Replicable=T ReplicableBool=True ReplicaID=guid DesignMaster=self Updatable=True
+  T: 1/ONE/1 2/two/22 4/four/100 5/five/5
+ r.mdb: Replicable=T ReplicableBool=True ReplicaID=guid DesignMaster=guid Updatable=True
+  T: 1/ONE/1 2/two/22 4/four/100 5/five/200
+ m.mdb: Replicable=T ReplicableBool=True ReplicaID=guid DesignMaster=self Updatable=True
+  T: 1/ONE/1 2/two/22 4/four/100 5/five/200
+ r.mdb: Replicable=T ReplicableBool=True ReplicaID=guid DesignMaster=guid Updatable=True
+  T: 1/ONE/1 2/two/22 4/four/100 5/five/200
+== 7 conflicts
+ m.mdb: Replicable=T ReplicableBool=True ReplicaID=guid DesignMaster=self Updatable=True
+  T: 1/M-one/1 2/two/22 4/R-four/444 5/five/200 6/six-m/6
+  tables: L(0) MSysACEs(80000000) MSysConflicts(80000000) MSysExchangeLog(80000000) MSysGenHistory(80000000) MSysObjects(80000000) MSysOthersHistory(80000000) MSysQueries(80000000) MSysRelationships(80000000) MSysRepInfo(80000000) MSysReplicas(80000000) MSysRepLock(80000000) MSysSchChange(80000000) MSysSchedule(80000000) MSysSideTables(80000000) MSysTableGuids(80000000) MSysTombstone(80000000) MSysTranspAddress(80000000) T(0) T_Conflict(0) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ReplicaFilter=<err 3478> ConflictTable=T_Conflict
+   fields ID(0,4,1) Name(1,10,2) N(2,4,1) s_ColLineage(255,11,2002) s_Generation(255,4,2002) s_GUID(255,15,2002,GenGUID()) s_Lineage(255,11,2002)
+   indexes PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T_Conflict: 1/R-one/1 6/six-r/6
+  replicas: No description/90/F/4096 Partial/81/F/4097 ReadOnly/81/T/4098 Replica of m/81/F/4096
+  conflict 3713 Update/update conflict. Another replica also updated this record.  This record lost the conflict.  Either resubmit your update or delete this conflict record.
+  conflict 3715 Unique key violation. This record has the same key value as another record, whereas only unique values are permitted.  Either change the key value in this conflict record or the winning record and then resubmit this record, or delete this conflict record.
+  tombstones: Error CleanUp/-20190 User command/0
+  tableguids: MSysRepInfo/T MSysSchedule/T MSysTranspAddress/T T/T
+ r.mdb: Replicable=T ReplicableBool=True ReplicaID=guid DesignMaster=guid Updatable=True
+  T: 1/M-one/1 2/two/22 4/R-four/444 5/five/200 6/six-m/6
+  tables: MSysACEs(80000000) MSysConflicts(80000000) MSysExchangeLog(80000000) MSysGenHistory(80000000) MSysObjects(80000000) MSysOthersHistory(80000000) MSysQueries(80000000) MSysRelationships(80000000) MSysRepInfo(80000000) MSysReplicas(80000000) MSysRepLock(80000000) MSysSchChange(80000000) MSysSchedule(80000000) MSysSideTables(80000000) MSysTableGuids(80000000) MSysTombstone(80000000) MSysTranspAddress(80000000) T(0) T_Conflict(0) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ReplicaFilter=<err 3478> ConflictTable=T_Conflict
+   fields ID(0,4,1) Name(1,10,2) N(2,4,1) s_ColLineage(255,11,2002) s_Generation(255,4,2002) s_GUID(255,15,2002,GenGUID()) s_Lineage(255,11,2002)
+   indexes PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T_Conflict: 1/R-one/1 6/six-r/6
+  replicas: No description/90/F/4096 Partial/81/F/4097 ReadOnly/81/T/4098 Replica of m/81/F/4096
+  conflict 3713 Update/update conflict. Another replica also updated this record.  This record lost the conflict.  Either resubmit your update or delete this conflict record.
+  conflict 3715 Unique key violation. This record has the same key value as another record, whereas only unique values are permitted.  Either change the key value in this conflict record or the winning record and then resubmit this record, or delete this conflict record.
+  tombstones: Error CleanUp/-20190 User command/0
+  tableguids: MSysRepInfo/T MSysSchedule/T MSysTranspAddress/T T/T
+== 8 partial
+  ReplicaFilter=N > 2
+ p.mdb: Replicable=T ReplicableBool=True ReplicaID=guid DesignMaster=guid Updatable=True
+  T: 2/two/22 4/R-four/444 5/five/200 6/six-m/6
+  tables: MSysACEs(80000000) MSysConflicts(80000000) MSysContents(80000000) MSysExchangeLog(80000000) MSysFilters(80000000) MSysGenHistory(80000000) MSysObjects(80000000) MSysOthersHistory(80000000) MSysQueries(80000000) MSysRelationships(80000000) MSysRepInfo(80000000) MSysReplicas(80000000) MSysRepLock(80000000) MSysSchChange(80000000) MSysSchedule(80000000) MSysSideTables(80000000) MSysTableGuids(80000000) MSysTombstone(80000000) MSysTranspAddress(80000000) T(0) T_Conflict(0) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ReplicaFilter=N > 2 ConflictTable=T_Conflict
+   fields ID(0,4,1) Name(1,10,2) N(2,4,1) s_ColLineage(255,11,2002) s_Generation(255,4,2002) s_GUID(255,15,2002,GenGUID()) s_Lineage(255,11,2002)
+   indexes PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T_Conflict: 1/R-one/1 6/six-r/6
+  replicas: No description/90/F/4096 Partial/81/F/4097 Replica of m/81/F/4096
+  conflict 3713 Update/update conflict. Another replica also updated this record.  This record lost the conflict.  Either resubmit your update or delete this conflict record.
+  conflict 3715 Unique key violation. This record has the same key value as another record, whereas only unique values are permitted.  Either change the key value in this conflict record or the winning record and then resubmit this record, or delete this conflict record.
+  tombstones: Error CleanUp/-20190 User command/0
+  tableguids: MSysRepInfo/T MSysSchedule/T MSysTranspAddress/T T/T
+ p.mdb: Replicable=T ReplicableBool=True ReplicaID=guid DesignMaster=guid Updatable=True
+  T: 2/two/22 4/four-p/444 5/five-m/200 6/six-m/6 7/seven/1
+ m.mdb: Replicable=T ReplicableBool=True ReplicaID=guid DesignMaster=self Updatable=True
+  T: 1/M-one/1 2/two/22 4/four-p/444 5/five-m/200 6/six-m/6 7/seven/1
+== 9 read-only replica
+ ro.mdb: Replicable=T ReplicableBool=True ReplicaID=guid DesignMaster=guid Updatable=True
+  T: 1/M-one/1 2/two/22 4/four-p/444 5/five-m/200 6/six-m/6 7/seven/1
+  tables: MSysACEs(80000000) MSysConflicts(80000000) MSysExchangeLog(80000000) MSysGenHistory(80000000) MSysObjects(80000000) MSysOthersHistory(80000000) MSysQueries(80000000) MSysRelationships(80000000) MSysRepInfo(80000000) MSysReplicas(80000000) MSysRepLock(80000000) MSysSchChange(80000000) MSysSchedule(80000000) MSysSideTables(80000000) MSysTableGuids(80000000) MSysTombstone(80000000) MSysTranspAddress(80000000) T(0) T_Conflict(0) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ReplicaFilter=<err 3478> ConflictTable=T_Conflict
+   fields ID(0,4,1) Name(1,10,2) N(2,4,1) s_ColLineage(255,11,2002) s_Generation(255,4,2002) s_GUID(255,15,2002,GenGUID()) s_Lineage(255,11,2002)
+   indexes PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T_Conflict: 1/R-one/1 6/six-r/6
+  replicas: No description/90/F/4096 Partial/81/F/4097 ReadOnly/81/T/4098 Replica of m/81/F/4096
+  conflict 3713 Update/update conflict. Another replica also updated this record.  This record lost the conflict.  Either resubmit your update or delete this conflict record.
+  conflict 3715 Unique key violation. This record has the same key value as another record, whereas only unique values are permitted.  Either change the key value in this conflict record or the winning record and then resubmit this record, or delete this conflict record.
+  tombstones: Error CleanUp/-20190 User command/0
+  tableguids: MSysRepInfo/T MSysSchedule/T MSysTranspAddress/T T/T
+== 10 design master
+ r.mdb: Replicable=T ReplicableBool=True ReplicaID=guid DesignMaster=self Updatable=True
+  T: 1/M-one/1 2/two/22 4/R-four/444 5/five/200 6/six-m/6
+  err Synchronize dm: 3561 [The two members of the replica set you are attempting to synchronize are both Design Masters.]
+  err Synchronize self: 3560 [The two members of the replica set you are attempting to synchronize have the same ReplicaID.]
+  err Synchronize missing: 3024 [Could not find file '<path>nothere.mdb'.]
+== end

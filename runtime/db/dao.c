@@ -23,6 +23,12 @@ static void jet_track(ddb *d);
 static void jet_compact(const char *a, const char *b, int compact, int opts, const char *locale);
 static char *jet_copy_path(const char *file);
 static int jet_pw_ok(const char *file, const char *connect, char **pw_out);
+/* Phase 42: replication (daorep.inc) */
+static void rep_attach(ddb *d);
+static int rep_ddl_check(ddb *d, const char *table, int create);
+static vbvar rep_db_member(ddb *d, const char *name, int set, vb_i32 argc, vbvar *argv, int *found);
+static vbvar rep_td_member(dtd *t, const char *name, int set, vb_i32 argc, vbvar *argv, int *found);
+static int rep_props_append(dprop *p, vbobj owner);
 
 const char *dao_src = "DAO.Database";
 
@@ -1482,6 +1488,7 @@ static vbobj db_open(dws *w, const char *path, int exclusive, int ro, const char
         d->jetpw = jetpw; jetpw = 0;
         d->exclusive = exclusive;
         jet_track(d);
+        rep_attach(d);                          /* (Phase 42: a replica's changes tracked) */
     }
     free(jetpw);
     if (jet) {                                   /* phase 39: workgroup security of the .mdb */
@@ -1631,6 +1638,7 @@ static int db_execute2(ddb *d, const char *sql, int options, vbobj qd, long *aff
     int r = 0;
     if (j.kind >= J_CREATE_TABLE && j.kind <= J_DROP_CONSTRAINT) {
         if (d->ro) { dao_raise(3027, "DAO.Database", "Cannot update.  Database or object is read-only."); jsql_free(&j); return -1; }
+        if (rep_ddl_check(d, j.table, j.kind == J_CREATE_TABLE)) { jsql_free(&j); return -1; }   /* (Phase 42) */
         r = schema_ddl(d, &j);
         jsql_free(&j);
         /* (DDL on an ISAM: RecordsAffected the engine's last, of any database (VB6 oracle DEV-28 i8: 150 after a SELECT
@@ -1859,7 +1867,11 @@ static vbvar db_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbva
     if (!strcmp(name, "transactions")) return vb_v_bool(-1);
     if (!strcmp(name, "collatingorder")) return vb_v_l(db_sort(d));
     if (!strcmp(name, "querytimeout")) return vb_v_i(60);
-    if (!strcmp(name, "replicaid") || !strcmp(name, "designmasterid")) return dao_vstr("");
+    if (!strcmp(name, "replicaid") || !strcmp(name, "designmasterid") || !strcmp(name, "makereplica") ||
+        !strcmp(name, "synchronize") || !strcmp(name, "populatepartial")) {       /* Phase 42 (daorep.inc) */
+        int f2;
+        return rep_db_member(d, name, set, argc, argv, &f2);
+    }
     if (!strcmp(name, "close")) { db_close(d); return vb_v_empty(); }
     if (!strcmp(name, "execute")) {
         if (argc < 1) { vb_raise(450); return vb_v_empty(); }
@@ -1957,7 +1969,6 @@ static vbvar db_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbva
         free(old); free(nw);
         return vb_v_empty();
     }
-    if (!strcmp(name, "makereplica") || !strcmp(name, "synchronize") || !strcmp(name, "populatepartial")) return vb_v_empty();
     *found = 0;
     return vb_v_empty();
 }
@@ -2084,7 +2095,10 @@ static vbvar tabledef_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc
     }
     if (!strcmp(name, "datecreated")) return vb_v_date(t->created);
     if (!strcmp(name, "lastupdated")) return vb_v_date(t->updated);
-    if (!strcmp(name, "conflicttable")) return dao_vstr("");
+    if (!strcmp(name, "conflicttable") || !strcmp(name, "replicafilter")) {    /* Phase 42 (daorep.inc) */
+        int f2;
+        return rep_td_member(t, name, set, argc, argv, &f2);
+    }
     if (!strcmp(name, "createfield")) {
         int type = along(argc, argv, 1, 0);
         if (type == dbDecimal) { dao_raise(3259, "DAO.Field", "Invalid field data type."); return vb_v_empty(); }   /* (DAO 3.6: d_jetdec) */
@@ -2527,6 +2541,7 @@ static void rsclear(vbobj o) { rs_clear(o); }
 
 #include "daoprops.inc"
 #include "daosec.inc"
+#include "daorep.inc"                         /* (Phase 42: replication) */
 
 /* ---------------------------------------------------------------- the classes */
 /* the objects of a Data control's database: the calls on them give DAO 3.51's texts */

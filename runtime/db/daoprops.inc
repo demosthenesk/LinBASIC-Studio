@@ -17,12 +17,12 @@ static const pspec PS_WS[] = { { "Name", 12, 0, 0 }, { "UserName", 12, 0, 0 }, {
     { "LoginTimeout", 4, 3251, 0 }, { "DefaultCursorDriver", 4, 3251, 0 }, { "Type", 4, 0, 0 }, { 0 } };
 static const pspec PS_DB[] = { { "Name", 12, 0, 0 }, { "Connect", 12, 0, 0 }, { "Transactions", 1, 0, 0 },
     { "Updatable", 1, 0, 0 }, { "CollatingOrder", 3, 0, PV_L1033 }, { "QueryTimeout", 3, 0, 0 }, { "Version", 12, 0, 0 },
-    { "RecordsAffected", 4, 0, 0 }, { "ReplicaID", 15, 0, PV_EMPTYSTR }, { "DesignMasterID", 15, 0, PV_EMPTYSTR },
+    { "RecordsAffected", 4, 0, 0 }, { "ReplicaID", 15, 0, 0 }, { "DesignMasterID", 15, 0, 0 },
     { "Connection", 0, 3251, 0 }, { 0 } };
 static const pspec PS_TD[] = { { "Name", 12, 0, 0 }, { "Updatable", 1, 0, 0 }, { "DateCreated", 8, 0, 0 },
     { "LastUpdated", 8, 0, 0 }, { "Connect", 12, 0, 0 }, { "Attributes", 4, 0, 0 }, { "SourceTableName", 12, 0, 0 },
     { "RecordCount", 4, 0, 0 }, { "ValidationRule", 12, 0, 0 }, { "ValidationText", 12, 0, 0 },
-    { "ConflictTable", 0, 0, PV_EMPTYSTR }, { "ReplicaFilter", 0, 0, PV_EMPTY }, { 0 } };
+    { "ConflictTable", 0, 0, 0 }, { "ReplicaFilter", 0, 0, 0 }, { 0 } };
 /* a field of a TableDef, an Index, a Relation or a QueryDef; a field of a Recordset differs in four (below) */
 static const pspec PS_FLD[] = { { "Value", -1, 3219, 0 }, { "Attributes", 4, 0, 0 }, { "CollatingOrder", 3, 0, PV_L1033 },
     { "Type", 3, 0, 0 }, { "Name", 12, 0, 0 }, { "OrdinalPosition", 3, 0, 0 }, { "Size", 4, 0, 0 },
@@ -334,7 +334,9 @@ static int props_append(dcoll *c, vbobj it)
         vb_oaddref(p->owner);
     }
     p->appended = 1;
-    prop_save(p, 1);
+    int rr = rep_props_append(p, c->owner);     /* (Phase 42: Replicable = "T" makes the database replicable) */
+    if (rr < 0) { p->appended = 0; return 1; }
+    if (rr == 0) prop_save(p, 1);
     return 0;
 }
 

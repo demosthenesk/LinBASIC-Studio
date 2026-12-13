@@ -29,4 +29,12 @@ void jet_password_get(const unsigned char *p0, int jet4, int codepage, char *out
 int jet_password_set(unsigned char *p0, int jet4, int codepage, const char *pw);   /* -1: more than 20 characters */
 int mdb_password(const char *path, char *out, int cap);
 void jet_rc4(uint32_t key, unsigned char *data, int n);
+/* Phase 42 (replication): the system tables of a replica the copy keeps as tables (MSysReplicas ...), the properties
+ * of replication kept in MSysLB_RawProps as the file has them (type, flags, bytes) */
+int mdb_rep_table(const char *name);
+int mdb_rep_prop(const char *name);
+#define LB_FLD_JETSYS 0x40000                   /* MSysLB_Fields.misc: a system field of replication (s_GUID ...) */
+#define LB_FLD_GUIDGEN 0x20000                  /* MSysLB_Fields.misc: a GUID column Jet fills (flag 0x40) */
+#define LB_FLD_VARFIX 0x80000                   /* MSysLB_Fields.misc: a fixed type kept in the variable part (Jet's system tables) */
+#define dbSystemField 0x2000
 #endif

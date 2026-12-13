@@ -24,7 +24,7 @@ static char *dupn(const unsigned char *s) { return strdup(s ? (const char *)s : 
 /* ---------------------------------------------------------------- the copy */
 typedef struct cfield { char *name; int ord, type, size, attrs, required, allowzero, numps; char *defval, *vrule, *vtext; } cfield;
 typedef struct cindex { char *name, *fields; int primary, unique, required, ignorenulls, foreign; } cindex;
-typedef struct ctable { char *name, *vrule, *vtext; cfield *f; int nf; cindex *x; int nx; int64_t seq; } ctable;
+typedef struct ctable { char *name, *vrule, *vtext; cfield *f; int nf; cindex *x; int nx; int64_t seq; int attrs; } ctable;
 typedef struct clink { char *name, *src, *connect; int attrs; } clink;
 typedef struct crel { char *name, *tbl, *ftbl, *fields; int attrs; } crel;
 typedef struct cquery { char *name, *sql, *imported; } cquery;
@@ -70,6 +70,7 @@ static void copy_read(copy *c, sqlite3 *s)
         ctable *t = &c->t[c->nt++];
         memset(t, 0, sizeof *t);
         t->name = dupn(sqlite3_column_text(st, 0)); t->vrule = dupn(sqlite3_column_text(st, 1)); t->vtext = dupn(sqlite3_column_text(st, 2));
+        t->attrs = sqlite3_column_int(st, 3);
     }
     sqlite3_finalize(st);
     int seq = has_table(s, "sqlite_sequence");
@@ -277,9 +278,11 @@ static uint32_t drop_object(ex *e, int r)
 
 static int is_user_table(ex *e, jtable *t)
 {
-    if (t->type == 0x53 || !strncasecmp(t->name, "MSys", 4)) return 0;
+    int rep = mdb_rep_table(t->name);           /* (Phase 42: a system table of replication: the copy has it) */
+    if (t->type == 0x53 || (!strncasecmp(t->name, "MSys", 4) && !rep)) return 0;
     int r = obj_row(e, t->name, 1, 1);
     if (r < 0) return 0;
+    if (rep) return 1;
     return !(get_u32(jet_val(e->cat, r, e->cFlags)) & 0x80000002u);
 }
 
@@ -319,6 +322,12 @@ static int same_columns(ex *e, jtable *t, ctable *ct)
     return 1;
 }
 
+static int col_idname_cmp(const void *a, const void *b)
+{
+    const jetcol *x = a, *y = b;
+    if (x->id != y->id) return x->id - y->id;
+    return jet_strcasecmp8(x->name, y->name);
+}
 /* new column descriptors; a column the original had (same name and type) keeps its own */
 static jtable *build_table(ex *e, ctable *ct, jtable *orig)
 {
@@ -331,23 +340,37 @@ static jtable *build_table(ex *e, ctable *ct, jtable *orig)
         jetcol *c = &t->cols[k], *old = 0;
         if (orig) for (int i = 0; i < orig->ncols; i++) if (!jet_strcasecmp8(orig->cols[i].name, f->name) && orig->cols[i].type == jt) { old = &orig->cols[i]; break; }
         int flags = (fixed ? 1 : 0) | 2 | (f->attrs & dbAutoIncrField ? 4 : 0) | (jt == JT_MEMO && (f->attrs & dbHyperlinkField) ? 0x80 : 0);
+        if (f->numps & LB_FLD_JETSYS) flags = (flags & ~1) | 0x10 | (f->attrs & dbFixedField ? 1 : 0);   /* (Phase 42) */
+        if (f->numps & LB_FLD_GUIDGEN) flags |= 0x40;
+        if (f->numps & LB_FLD_VARFIX) flags &= ~1;              /* (Jet's system tables of replication) */
         c->name = strdup(f->name);
         c->type = jt; c->num = k; c->id = f->ord; c->len = jet_len(e, jt, f->size); c->flags = flags;   /* id: OrdinalPosition */
         if (old) {
             memcpy(c->raw, old->raw, sizeof c->raw); c->rawlen = old->rawlen;
             c->misc = old->misc; c->misc2 = old->misc2; c->xflags = old->xflags; c->fileflag = old->fileflag;
             c->flags = (old->flags & ~0x87) | flags;
+            if (f->numps & LB_FLD_VARFIX) c->flags &= ~1;
         } else if (e->db->jet4) {
             int sort = e->db->page0[0x6E] | e->db->page0[0x6F] << 8;     /* a new text column: the database's order */
             c->misc = jt == JT_TEXT ? (sort ? sort : 0x409) : 0;
             if (jt == JT_NUMERIC) c->misc = f->numps ? f->numps : 18 | 0 << 8;   /* DECIMAL(p, s) of ADO; else 18, 0 */
             if ((jt == JT_TEXT || jt == JT_MEMO) && (f->numps & 0x10000)) c->xflags |= 1;   /* compressed (ADOX: adox.inc) */
+            if (f->numps & LB_FLD_JETSYS) c->xflags |= 2;
         } else {
             c->misc = 0x409; c->misc2 = 0x4E4; c->fileflag = 1;
         }
     }
     t->width = ct->nf ? ct->nf : 1;
     if (orig) t->page = orig->page;
+    /* Phase 42: a replicated table as Jet writes it: the columns in the TDEF in the order of their ids, the system
+     * fields of replication (id 255) by name, every column with the database's sort order */
+    int sys = 0;
+    for (int k = 0; k < ct->nf; k++) if (ct->f[k].numps & LB_FLD_JETSYS) sys = 1;
+    if (sys && e->db->jet4) {
+        int sort = e->db->page0[0x6E] | e->db->page0[0x6F] << 8;
+        for (int k = 0; k < t->ncols; k++) if (!t->cols[k].misc) t->cols[k].misc = sort ? sort : 0x409;
+        qsort(t->cols, (size_t)t->ncols, sizeof(jetcol), col_idname_cmp);
+    }
     return t;
 }
 
@@ -712,6 +735,40 @@ static jpblock *new_block(jprops *p, int kind, const char *name)
     return &p->blocks[last + 1];
 }
 
+/* Phase 42: the properties of replication as the copy keeps them (MSysLB_RawProps: type, flags, bytes) set in p */
+static void raw_props(ex *e, jprops *p, char kind, const char *obj)
+{
+    if (!has_table(e->cp->s, "MSysLB_RawProps")) return;
+    sqlite3_stmt *st = prep(e->cp->s, "SELECT bkind, sub, name, type, flags, value FROM main.MSysLB_RawProps WHERE kind = ?1 AND obj = ?2 ORDER BY rowid");
+    if (!st) return;
+    char ks[2] = { kind, 0 };
+    sqlite3_bind_text(st, 1, ks, -1, SQLITE_STATIC);
+    sqlite3_bind_text(st, 2, obj, -1, SQLITE_STATIC);
+    while (sqlite3_step(st) == SQLITE_ROW) {
+        int bk = sqlite3_column_int(st, 0);
+        const char *sub = (const char *)sqlite3_column_text(st, 1), *nm = (const char *)sqlite3_column_text(st, 2);
+        if (!nm) continue;
+        jpblock *b = jprops_block(p, bk, bk ? (sub ? sub : "") : "", 0);
+        if (!b) b = bk == 1 ? new_block(p, 1, sub ? sub : "") : jprops_block(p, bk, bk ? (sub ? sub : "") : "", 1);
+        jprops_set(p, b, nm, sqlite3_column_int(st, 3), sqlite3_column_blob(st, 5), sqlite3_column_bytes(st, 5), sqlite3_column_int(st, 4));
+        jprops_get(b, nm)->flags = sqlite3_column_int(st, 4);   /* (Jet's flags: 0x80 its own) */
+    }
+    sqlite3_finalize(st);
+}
+static int raw_has(ex *e, char kind, const char *obj, const char *name)
+{
+    if (!has_table(e->cp->s, "MSysLB_RawProps")) return 0;
+    sqlite3_stmt *st = prep(e->cp->s, "SELECT 1 FROM main.MSysLB_RawProps WHERE kind = ?1 AND obj = ?2 AND name = ?3");
+    if (!st) return 0;
+    char ks[2] = { kind, 0 };
+    sqlite3_bind_text(st, 1, ks, -1, SQLITE_STATIC);
+    sqlite3_bind_text(st, 2, obj, -1, SQLITE_STATIC);
+    sqlite3_bind_text(st, 3, name, -1, SQLITE_STATIC);
+    int r = sqlite3_step(st) == SQLITE_ROW;
+    sqlite3_finalize(st);
+    return r;
+}
+
 /* the LvProp of a table: the original blocks, with what the copy keeps set again */
 static unsigned char *table_props(ex *e, jtable *t, ctable *ct, jv *old, int *n)
 {
@@ -761,6 +818,12 @@ static unsigned char *table_props(ex *e, jtable *t, ctable *ct, jv *old, int *n)
     set_rule_prop(p, b0, "ValidationText", ct->vtext, 10);
     user_props(e, p, b0, 'T', t->name, "");
     if (!b0->nprops && !had0) block_drop(p, (int)(b0 - p->blocks));
+    raw_props(e, p, 'T', t->name);
+    if (!had0 && raw_has(e, 'T', t->name, "Replicable")) {   /* (a table made replicated here: the object's block first, as Jet) */
+        jpblock *o = jprops_block(p, 0, "", 0);
+        int at = o ? (int)(o - p->blocks) : -1;
+        if (at > 0) { jpblock x = p->blocks[at]; memmove(&p->blocks[1], &p->blocks[0], sizeof(jpblock) * (size_t)at); p->blocks[0] = x; }
+    }
     unsigned char *out = p->nblocks ? jprops_build(p, n) : 0;
     if (!p->nblocks) *n = 0;
     jprops_free(p);
@@ -1122,7 +1185,8 @@ int mdb_export(sqlite3 *s, const char *path, char *err, int cap)
         /* the TDEF page of a new table is known only when the file is laid out: a key the writer maps (the catalog
          * and the permissions) */
         if (!t->page) t->page = 0x7FFF0000u + (uint32_t)k;
-        if (r < 0) r = new_object(&e, ct->name, 1, ID_TABLES, t->page, 0);
+        if (r < 0) r = new_object(&e, ct->name, 1, ID_TABLES, t->page, ct->attrs & (int)0x80000000 ? (int)0x80000000
+                                  : raw_has(&e, 'T', ct->name, "ReplicableConflictTable") ? 8 : 0);   /* (Phase 42) */
         else {
             char *n = name_of(&e, r);
             if (strcmp(n, ct->name)) set_text(db, jet_val(e.cat, r, e.cName), ct->name);
@@ -1156,6 +1220,17 @@ int mdb_export(sqlite3 *s, const char *path, char *err, int cap)
             for (int i = 0; i < out[k]->nlidx; i++) if (out[k]->lidx[i].rel_to) out[k]->lidx[i].reltable = out[k]->lidx[i].rel_to->page;
         links(&e);
         queries(&e, err, cap);
+        int dbr = obj_row(&e, "MSysDb", 2, 2);   /* Phase 42: the properties of replication of the database */
+        if (dbr >= 0 && raw_has(&e, 'D', "", "ReplicaId")) {
+            jv *lp = jet_val(e.cat, dbr, e.cLvProp);
+            jprops *p = jprops_parse(lp->null ? 0 : lp->p, lp->null ? 0 : lp->n, db->jet4, db->codepage);
+            raw_props(&e, p, 'D', "");
+            int n = 0;
+            unsigned char *pb = jprops_build(p, &n);
+            if (pb && (lp->null || n != lp->n || memcmp(pb, lp->p, (size_t)n))) jet_val_set(lp, pb, n);
+            free(pb);
+            jprops_free(p);
+        }
     } else {
         for (int k = 0; k < cp.nt; k++) if (out[k]) jet_table_free(out[k]);
         db->nt = 4;                             /* (the others freed above) */

@@ -29,6 +29,13 @@
 > a pointer (`lpString2`, `pData`, `SrcPtr`) gets the real address of a `VarPtr`, `StrPtr` or `AddressOf` number, as
 > a `Long` does (see [Data in object files](#data-in-object-files)).
 >
+> **After 1.9.0** (in the source on GitHub, in the next release): **the replication of Jet** (DAO 3.6, Jet 4) on
+> Linux and Windows: `Replicable = "T"`, `MakeReplica` (full, partial, read-only), `ReplicaID` / `DesignMasterID`,
+> `Synchronize` (both ways, export, import), the version of each record and field as Jet tracks it, conflicts with
+> `<table>_Conflict`, `ConflictTable` and `MSysConflicts`, `ReplicaFilter` and `PopulatePartial`, in Jet's own
+> fields and system tables, so Jet and Access synchronize with the replicas of LinBASIC Studio and the other way
+> round (see [Replication](#replication)).
+>
 > **1.8.0** has **DirectPlay of DirectX 7** (`DirectPlay4`,
 > `DirectPlayLobby3`): sessions over TCP/IP with players, groups, messages, chat and the system messages, on one
 > computer or on a network, and with Windows programs that use `dx7vb.dll`: on the wire it is Microsoft's
@@ -1211,6 +1218,46 @@ df.SubmitChanges "Provider=Microsoft.Jet.OLEDB.4.0;Data Source=C:\data\shop.mdb"
   calls their methods, but `lbrdsd` has only the two data factories; `https://` and the handler (`msdfmap.ini`) are
   not there (see [Known differences](#known-differences)).
 
+### Replication
+
+Jet's replication works as in VB6 with DAO 3.6 (Jet 4), on Linux and Windows, from LinBASIC Studio's own code, in the
+fields and system tables Jet uses: Jet and Access open and synchronize the replicas LinBASIC Studio makes, and
+LinBASIC Studio synchronizes the replicas Jet made.
+
+* **A replica set:** the property `Replicable = "T"` makes a database the Design Master of a new replica set. Each
+  table gets the fields `s_GUID`, `s_Lineage`, `s_Generation` and `s_ColLineage` (system fields: `Attributes`
+  `dbSystemField`, `OrdinalPosition` 255) and the database gets Jet's system tables (`MSysReplicas`, `MSysGenHistory`,
+  `MSysOthersHistory`, `MSysTombstone`, `MSysConflicts`, `MSysExchangeLog`, `MSysTableGuids`, `MSysRepInfo` ...). A
+  table whose `KeepLocal` is `"T"` stays in that database alone. `ReplicaID` and `DesignMasterID` give the GUIDs of
+  the replica and of the Design Master (`{guid {...}}`); `TableDef.Replicable` is `"T"`.
+* **Replicas:** `MakeReplica path, description[, dbRepMakePartial | dbRepMakeReadOnly]` (error 3485 for a database
+  that is not replicated, 3204 for a file that exists). A read-only replica refuses changes of its replicated tables
+  (3073). A replica that is not the Design Master refuses changes of their design (3452) but takes new local tables.
+  `DesignMasterID = ReplicaID` makes a replica the Design Master; two Design Masters do not synchronize (3561).
+* **Changes:** each change of a replicated table is tracked as Jet tracks it, with a version of the record and of
+  each field (the lineages), and a deleted record leaves a tombstone.
+* **Synchronize** `path[, dbRepImpExpChanges | dbRepExportChanges | dbRepImportChanges]`: a direct exchange with
+  another replica of the set (3024, 3485, 3560, 3561). Changes of different fields of one record in two replicas are
+  merged. The same field changed in both, or the same key inserted in both, is a conflict: the version of the
+  replica of the higher priority wins (the Design Master's 90, a replica's 90 % of its maker's), and the other goes to
+  `<table>_Conflict` (`TableDef.ConflictTable`) and to `MSysConflicts` with Jet's reason (3713, 3715).
+* **Partial replicas:** `TableDef.ReplicaFilter` (`False` until set; error 3478 in a full replica) and
+  `PopulatePartial path` (from a full replica); then `Synchronize` exchanges the records of the filter.
+
+```vb
+Dim db As DAO.Database
+Set db = DBEngine.OpenDatabase(App.Path & "\shop.mdb", True)
+db.Properties.Append db.CreateProperty("Replicable", dbText, "T")   ' the Design Master
+db.Close
+Set db = DBEngine.OpenDatabase(App.Path & "\shop.mdb")
+db.MakeReplica App.Path & "\laptop.mdb", "Laptop"
+db.Execute "UPDATE Prices SET Price = 12 WHERE ID = 1"
+db.Synchronize App.Path & "\laptop.mdb", dbRepImpExpChanges    ' both ways
+Debug.Print db.TableDefs("Prices").ConflictTable                ' "Prices_Conflict" after a conflict
+```
+
+This is the test `tests/db/d_rep42`, whose expected output is VB6's.
+
 ### Text, dBASE, FoxPro, Excel and Paradox files
 
 Jet's installable ISAMs are built in. A program opens a folder of text, dBASE, FoxPro or Paradox
@@ -1282,7 +1329,6 @@ that Access opens.
   * the ISAM formats Lotus 1-2-3, Btrieve, HTML, Exchange / Outlook and Paradox 7, which give error
     3170 ("Couldn't find installable ISAM"); see
     [Text, dBASE, FoxPro, Excel and Paradox files](#text-dbase-foxpro-excel-and-paradox-files)
-  * replication: `MakeReplica` and `Synchronize` do nothing
 * **Access 2007 and later** `.accdb` files (the ACE engine) are not a format of VB6 and are not
   supported.
 * **ODBC linked tables:** the flags LinBASIC Studio writes for a new ODBC link (`Connect = "ODBC;…"`
@@ -4082,6 +4128,13 @@ network and no access to your desktop session or your screen.
   * in RDS, `https://` servers, the handler of the server (`msdfmap.ini`, `Handler`), asynchronous `Refresh`
     (`adcExecAsync` runs to its end before it returns) and business objects of your own in `lbrdsd` (see
     [Remote Data Services (RDS)](#remote-data-services-rds))
+  * in replication: indirect and Internet synchronization (the Synchronizer, `dbRepSyncInternet`), schedules,
+    changes of the design that a Design Master sends to its replicas (a table or field added there stays there),
+    `PartialReplica` of a relation, and the replication of Jet 3.5 (DAO 3.51). Jet itself (VB6, Access) merges by
+    fields the changes of two replicas only in a replica set it made replicable: in a set LinBASIC Studio made
+    replicable, Jet resolves them by record (the Design Master's version wins, the other goes to the conflict table),
+    and a change a LinBASIC program made in a replica before Jet first opened it can then be lost when another
+    replica changed another field of the same record (see [Replication](#replication))
   * the real transactions of MTS / COM+ in a program of LinBASIC Studio (no resource manager takes part: the votes
     decide only what the objects see), the security of a COM+ application (roles) and object pooling - except in
     COM+ itself on Windows (see [MTS and COM+](#mts-and-com))
