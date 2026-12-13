@@ -1,0 +1,6 @@
+Type=Exe
+Module=Main; Main.bas
+Startup="Sub Main"
+Title="FmtMsg"
+ExeName32="FmtMsg.exe"
+Name="FmtMsg"

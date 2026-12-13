@@ -76,6 +76,9 @@ checked in the files the IDE writes and in the program it runs.
     t_api94    the API Viewer (phase 9.4): Add-Ins > API Viewer, the lists, Add, Declare Scope, Line Item, Remove,
                Copy, Insert into a module, Convert Text to Database, Load Last File, F5 with the inserted code
 
+    t_spy45 / t_testcont45 / t_errlook45 / t_imgedit45  the tools of the Visual Studio 6 CD (phase 45): the Spy, the
+               ActiveX Control Test Container, Error Lookup, the Image Editor of the Resource Editor
+
     python3 tests/ide/run_tests.py [names...]
 """
 import faulthandler
@@ -9352,10 +9355,235 @@ def t_vb343(d):
     assert dao.dont.text() == "Don't display this dialog in the future." and "DAO 2.5 Object Library" in VD.DAO_TEXT
 
 
+def _spin(cond, ms=20000, link=None):
+    """the event loop until cond() (the programs of the tests of phase 45)"""
+    t0 = time.time()
+    while not cond() and time.time() - t0 < ms / 1000.0:
+        app.processEvents()
+        if link is not None and link.alive():
+            link.sock.waitForReadyRead(30)
+            link._read()
+        else:
+            time.sleep(0.02)
+    return cond()
+
+
+def t_spy45(d):
+    """Phase 45γ: the Spy - a program of LinBASIC Studio started with its server (VBRT_SPY): the tree of its windows
+    (forms, controls, a control in a Frame, the windowless Timer), the Properties of one, get / let / call of members,
+    the messages (WM_SIZE of a resize, WM_SHOWWINDOW) and the events it fires (Click, Change, Resize, Unload); the
+    Spy window on the same connection; Tools > Spy... of an IDE run (runner.spy)"""
+    import subprocess as _sp
+    from lbstudio import spy as SP
+    from lbstudio.runner import lbvc_command
+    src = os.path.join(HERE, "spy45")
+    for f in os.listdir(src):
+        shutil.copy(os.path.join(src, f), d)
+    exe = os.path.join(d, "spy45" + (".exe" if os.name == "nt" else ""))
+    r = _sp.run(lbvc_command() + [os.path.join(d, "Spy45.vbp"), "-o", exe], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    p, srv = SP.run_with_spy(exe, [])
+    link = srv.wait_link(30000)
+    assert link is not None
+    rows = link.call(["tree"])
+    names = {x[6]: x for x in rows}
+    assert {"Form1", "Command1", "Text1", "Frame1", "Check1", "Timer1"} <= set(names), names
+    assert names["Form1"][4] == "F" and names["Form1"][7] == "Spy test" and names["Check1"][2] == names["Frame1"][1]
+    assert names["Command1"][3] != "0" and names["Timer1"][3] == "0" and names["Command1"][5] == "CommandButton"
+    props = {x[1]: x[2] for x in link.call(["props", names["Command1"][1]])}
+    assert props["Caption"] == "Press" and props["Left"] == "240" and props["Container"] == "Form1" and \
+        props["Window Class"] == "QPushButton", props
+    assert link.call(["get", names["Text1"][1], "Text"], "one") == ["ok", "abc", "VT_BSTR"]
+    assert link.call(["let", names["Command1"][1], "Caption", "S:Go"], "one")[0] == "ok"
+    assert link.call(["get", names["Command1"][1], "Caption"], "one")[1] == "Go"
+    e = link.call(["call", names["Command1"][1], "NoSuch"], "one")
+    assert e[0] == "err" and e[1] == "438", e
+    win = SP.SpyWindow(link, exe)
+    assert _spin(lambda: win.tree.topLevelItemCount() == 1, link=link)
+    top = win.tree.topLevelItem(0)
+    assert top.text(0).endswith('"Spy test" Form Form1') and top.childCount() == 4, top.text(0)
+    win.a_all.setChecked(True)
+    win.a_log.setChecked(True)
+    win.toggle_log()
+    msgs, evs = [], []
+    link.message.connect(msgs.append)
+    link.event.connect(evs.append)
+    open(os.path.join(d, "go.txt"), "w").close()
+    from PyQt6.QtCore import QProcess
+    assert _spin(lambda: p.state() == QProcess.ProcessState.NotRunning, 30000, link=link)
+    got = [(x[3], SP.event_name(x[4])) for x in evs]
+    for want in (("Command1", "Click"), ("Text1", "Change"), ("Timer1", "Timer"), ("Form1", "Resize"), ("Form1", "Unload")):
+        assert want in got, (want, got)
+    kinds = {m[4] for m in msgs}
+    assert "WM_SIZE" in kinds and "WM_SHOWWINDOW" in kinds, kinds
+    lines = [win.log.item(i).text() for i in range(win.log.count())]
+    assert any(" E Command1.Click" in ln for ln in lines) and any(" S WM_SIZE fwSizeType:SIZE_RESTORED" in ln for ln in lines), lines[:20]
+    win.close()
+    srv.close()
+
+
+def t_testcont45(d):
+    """Phase 45α: the ActiveX Control Test Container - a user control of a project (tc45: Counter.ctl) in its program
+    of TcHost: the members in Invoke Methods ("Value (PropGet)" ...), PropPut / PropGet / a method / a Function and
+    their Return Value "9 (VT_I4)", an error (Exception Description and Source), the events in the log as TSTCON32
+    writes them ("Counter: Changed {NewValue=9}", "Counter: Property Change: Value"), Save to Property Bag (Property,
+    Value, Type), Save State / Load State (the control started again from its saved properties)"""
+    from lbstudio import testcont as T
+    src = os.path.join(HERE, "tc45")
+    for f in os.listdir(src):
+        shutil.copy(os.path.join(src, f), d)
+    info = T.parse_ctl(os.path.join(d, "Counter.ctl"))
+    assert info["name"] == "Counter" and info["size"] == [2400, 900] and \
+        info["events"]["changed"] == ("Changed", ["NewValue"]), info
+    assert [e[0] for e in T.method_entries(info["members"])] == ["Caption (PropGet)", "Caption (PropPut)", "Fail (Method)",
+                                                                "Increment (Method)", "Twice (Method)", "Value (PropGet)",
+                                                                "Value (PropPut)"]
+    tc = T.TestContainer()
+    tc.show()
+    assert tc.insert(os.path.join(d, "Counter.ctl"), os.path.join(d, "TcDemo.vbp"))
+    assert tc.wait_ready(60000), tc.note.text()
+    assert tc.windowTitle() == "ActiveX Control Test Container - Counter"
+    dlg = T.InvokeDialog(tc)
+    dlg.method.setCurrentText("Value (PropPut)")
+    assert dlg.params.rowCount() == 1 and dlg.params.item(0, 0).text() == "Value"
+    dlg.pvalue.setText("9")
+    dlg.ptype.setCurrentText("VT_I4")
+    dlg.set_value()
+    dlg.invoke()
+    assert dlg.exdesc.text() == "" and dlg.ret.text() == ""
+    dlg.method.setCurrentText("Value (PropGet)")
+    dlg.invoke()
+    assert dlg.ret.text() == "9 (VT_I4)", dlg.ret.text()
+    dlg.method.setCurrentText("Twice (Method)")
+    dlg.pvalue.setText("1.25")
+    dlg.ptype.setCurrentText("VT_R8")
+    dlg.set_value()
+    dlg.invoke()
+    assert dlg.ret.text() == "2.5 (VT_R8)", dlg.ret.text()
+    dlg.method.setCurrentText("Fail (Method)")
+    dlg.invoke()
+    assert dlg.exdesc.text() == "The counter failed" and dlg.exsrc.text() == "Counter", (dlg.exdesc.text(), dlg.exsrc.text())
+    assert tc.invoke("call", "Increment", ["L:2"])[0] == "ok"
+    assert tc.invoke("let", "Caption", ["S:Total="])[0] == "ok"
+    _spin(lambda: tc.log.count() >= 6, 5000, link=tc.link)
+    log = [tc.log.item(i).text() for i in range(tc.log.count())]
+    assert log == ["Counter: Property Change: Value", "Counter: Changed {NewValue=9}", "Counter: Property Change: Value",
+                   "Counter: Changed {NewValue=11}", "Counter: Property Change: Caption",
+                   "Counter: Named {Who=Total=, Cancel=False}"], log
+    assert [r[1:] for r in tc.bag()] == [["Value", "11", "VT_I4"], ["Caption", "Total=", "VT_BSTR"]]
+    st = os.path.join(d, "counter.tcs")
+    assert tc.save_state(st)
+    assert open(st, encoding="utf-8").read().splitlines()[1:] == ["Value = 11", 'Caption = "Total="']
+    assert tc.load_state(st) and tc.wait_ready(60000)
+    assert tc.invoke("get", "Value", []) == ["ok", "11", "VT_I4"] and tc.invoke("get", "Caption", [])[1] == "Total="
+    tc.close()
+
+
+def t_errlook45(d):
+    """Phase 45β: Error Lookup - the texts of a number in the tables of LinBASIC Studio (data/errlook.json): Visual
+    Basic, Jet (DAO), ADO, Windows, the HRESULTs; 0x, &H, the digits of an HRESULT, negative numbers; ERRLOOK's messages;
+    the window and the command line"""
+    from lbstudio import errlook as E
+    assert E.describe("9")[0] == "Visual Basic 9: Subscript out of range\nWindows 9: The storage control block address is invalid."
+    t = E.describe("3021")[0].splitlines()
+    assert t[0] == "Jet (DAO) 3021: No current record." and t[1].startswith("ADO 3021: Either BOF or EOF is True"), t
+    assert E.describe("0x80004005")[0] == "HRESULT 0x80004005: Unspecified error"
+    assert E.describe("-2147467259")[0] == "HRESULT 0x80004005: Unspecified error"
+    assert E.describe("&H800A0009&")[0] == "Visual Basic 9 (FACILITY_CONTROL): Subscript out of range"
+    assert E.describe("80070005")[0] == "Windows 5 (FACILITY_WIN32): Access is denied."
+    assert E.describe("xyz") == (None, E.INVALID) and E.describe("99999") == (None, E.NOT_FOUND)
+    dlg = E.make_dialog()
+    dlg.value.setText("53")
+    dlg.lookup()
+    assert dlg.text.toPlainText().splitlines()[0] == "Visual Basic 53: File not found", dlg.text.toPlainText()
+    import subprocess as _sp
+    r = _sp.run([sys.executable, "-m", "lbstudio.errlook", "11"], capture_output=True, text=True, cwd=os.path.join(ROOT, "ide"))
+    assert r.stdout.splitlines()[1] == "Visual Basic 11: Division by zero", r.stdout
+    w = MainWindow()
+    assert w.a_errlook.text() == "E&rror Lookup..." and w.a_spy.text() == "&Spy..." and \
+        w.a_testcont.text() == "Act&iveX Control Test Container..."
+    done(w)
+
+
+def t_imgedit45(d):
+    """Phase 45δ: the Image Editor of the Resource Editor - a new icon (two device images: 32x32 16 colours drawn with
+    Filled Rectangle and Line, 16x16 256 colours), a new cursor with its hot spot, a new bitmap (Fill); OK, the .res
+    written, read back: the pixels, the AND mask, the hot spot; Undo; the pictures of the tree"""
+    from PyQt6.QtGui import QColor
+    from lbstudio import imgedit as IE, resmodel as R, resedit as RE
+    w = MainWindow()
+    ed = w.resource_editor()
+    it = ed.new_image("icon", run=False)
+    dlg = ed.edit_image(it, run=False)
+    c = dlg.canvas
+    z = c.zoom
+    at = lambda x, y: QPoint(x * z + z // 2, y * z + z // 2)
+    dlg.set_color(False, QColor(255, 0, 0))
+    dlg.set_tool("frect")
+    QTest.mousePress(c, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at(2, 2))
+    QTest.mouseMove(c, at(9, 9))
+    QTest.mouseRelease(c, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at(9, 9))
+    dlg.set_color(False, QColor(0, 0, 255))
+    dlg.set_tool("line")
+    QTest.mousePress(c, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at(0, 31))
+    QTest.mouseRelease(c, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at(31, 31))
+    img = dlg.cur_img()
+    assert QColor.fromRgba(img.pixel(5, 5)).getRgb() == (255, 0, 0, 255) and img.pixel(0, 0) == IE.TRANSPARENT
+    assert QColor.fromRgba(img.pixel(20, 31)).getRgb() == (0, 0, 255, 255)
+    dlg.set_tool("pencil")
+    QTest.mousePress(c, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at(15, 15))
+    QTest.mouseRelease(c, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at(15, 15))
+    assert QColor.fromRgba(dlg.cur_img().pixel(15, 15)).getRgb() == (0, 0, 255, 255)
+    dlg.undo()
+    assert dlg.cur_img().pixel(15, 15) == IE.TRANSPARENT
+    dlg.doc.images.append([IE.Doc.blank(16, 16), 8, (0, 0)])
+    dlg.fill_formats()
+    assert [dlg.formats.item(i).text() for i in range(dlg.formats.count())] == ["32x32, 16 colors", "16x16, 256 colors"]
+    dlg.formats.setCurrentRow(1)
+    dlg.set_color(False, QColor(0, 128, 0))
+    dlg.set_tool("fill")
+    QTest.mousePress(dlg.canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                     QPoint(dlg.canvas.zoom // 2, dlg.canvas.zoom // 2))
+    dlg.ok()
+    cur = ed.new_image("cursor", run=False)
+    cd = ed.edit_image(cur, run=False)
+    assert "hotspot" in cd.tool_acts and "hotspot" not in dlg.tool_acts
+    cd.set_tool("hotspot")
+    QTest.mousePress(cd.canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                     QPoint(7 * cd.canvas.zoom + 1, 3 * cd.canvas.zoom + 1))
+    cd.set_tool("pencil")
+    QTest.mousePress(cd.canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(1, 1))
+    QTest.mouseRelease(cd.canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(1, 1))
+    cd.ok()
+    bm = ed.new_image("bitmap", run=False)
+    bd = ed.edit_image(bm, run=False)
+    bd.set_color(False, QColor(255, 255, 0))
+    bd.set_tool("fill")
+    QTest.mousePress(bd.canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(3, 3))
+    bd.ok()
+    path = os.path.join(d, "img45.res")
+    ed.res.save(path)
+    res = R.ResFile.load(path)
+    icon, curs, bmp = [x for x in res.items if x.kind == "icon"][0], [x for x in res.items if x.kind == "cursor"][0], \
+        [x for x in res.items if x.kind == "bitmap"][0]
+    assert [(e["w"], e["h"], e["bits"]) for e, _, _ in icon.images] == [(32, 64, 4), (16, 32, 8)]
+    i0, b0 = IE.decode_dib(icon.images[0][1], mask=True)
+    assert b0 == 4 and QColor.fromRgba(i0.pixel(5, 5)).getRgb() == (255, 0, 0, 255) and i0.pixel(0, 0) == IE.TRANSPARENT
+    i1, _ = IE.decode_dib(icon.images[1][1], mask=True)
+    assert QColor.fromRgba(i1.pixel(8, 8)).getRgb() == (0, 128, 0, 255)
+    assert curs.images[0][1][:4] == b"\x07\x00\x03\x00", curs.images[0][1][:4]
+    ib, bb = IE.decode_dib(bmp.data)
+    assert bb == 24 and QColor.fromRgba(ib.pixel(31, 31)).getRgb() == (255, 255, 0, 255)
+    for x in (icon, curs, bmp):
+        assert not RE.pixmap_of(x).isNull(), x.kind       # (Qt's own readers of .ico / .cur / .bmp read them)
+    done(w)
+
+
 TESTS = {"t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
-         "t_templates25": t_templates25, "t_tempdir": t_tempdir}
+         "t_templates25": t_templates25, "t_tempdir": t_tempdir,
+         "t_spy45": t_spy45, "t_testcont45": t_testcont45, "t_errlook45": t_errlook45, "t_imgedit45": t_imgedit45}
 
 
 def main():

@@ -659,7 +659,10 @@ static vbvar uctl_self_member(vbobj o, const std::string &n, bool set, vbvar val
         if (argc > 0) return ctl_list_item(c->form->ctls, argc, argv);
         return vb_vtmp(vb_v_obj(make_coll(c->form->ctls)));
     }
-    if (n == "propertychanged") { if (argc > 0) drep_prop_changed(o, argv[0]); return vb_v_empty(); }
+    if (n == "propertychanged") {
+        if (argc > 0) { drep_prop_changed(o, argv[0]); if (spy_events && c) spy_propchange(c, argv[0]); }   /* (spy.inc) */
+        return vb_v_empty();
+    }
     if (n == "containerhwnd") {                 /* the window of its container: the form, or the control it is in
                                                    (fafalone's ucShellTree: error 438 before) */
         if (set) { vb_raise(383); return vb_v_empty(); }

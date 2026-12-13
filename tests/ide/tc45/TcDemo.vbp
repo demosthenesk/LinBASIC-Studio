@@ -1,0 +1,5 @@
+Type=Control
+UserControl=Counter.ctl
+Startup="(None)"
+Title="TcDemo"
+Name="TcDemo"

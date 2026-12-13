@@ -945,12 +945,20 @@ class ResourceEditor(QWidget):
                 ("cursor", "Add Cursor", "cursor", lambda: self.add_file("cursor")),
                 ("icon", "Add Icon", "icon", lambda: self.add_file("icon")),
                 ("bitmap", "Add Bitmap", "bitmap", lambda: self.add_file("bitmap")),
-                ("custom", "Add Custom Resource", "custom", lambda: self.add_file("custom")), None,
+                ("custom", "Add Custom Resource", "custom", lambda: self.add_file("custom")),
+                ("image", "Edit Image (Image Editor)", "image", self.edit_image), None,
                 ("help", "Show Help", "help", lambda: None)):
             if spec is None:
                 self.tb.addSeparator()
                 continue
             key, text, icon, slot = spec
+            if icon == "image":                 # (phase 45: the Image Editor)
+                from .imgedit import tool_icon
+                a = self.tb.addAction(tool_icon("pencil"), "")
+                a.setToolTip(text)
+                a.triggered.connect(lambda checked=False, f=slot: f())
+                self.acts[key] = a
+                continue
             a = self.tb.addAction(_icon(icon), "")
             a.setToolTip(text)
             a.triggered.connect(lambda checked=False, f=slot: f())
@@ -1051,6 +1059,7 @@ class ResourceEditor(QWidget):
         self.acts["dup"].setEnabled(item is not None)
         self.acts["delete"].setEnabled(obj is not None)
         self.acts["undo"].setEnabled(self.undo_item is not None)
+        self.acts["image"].setEnabled(item is not None and item.kind in ("bitmap", "icon", "cursor"))
 
     # ---- the buttons
     def ask_save(self):
@@ -1245,6 +1254,39 @@ class ResourceEditor(QWidget):
         self.select(it)
         return it
 
+    # ---- the Image Editor (phase 45)
+    def edit_image(self, it=None, run=True):
+        """the Image Editor on a bitmap, an icon or a cursor; True when OK changed it (run False: the dialog, not
+        shown, for the tests)"""
+        it = it if isinstance(it, R.Item) else self.selected()
+        if not isinstance(it, R.Item) or it.kind not in ("bitmap", "icon", "cursor"):
+            return None
+        from .imgedit import ImageEditor
+        d = ImageEditor(self, it)
+        if not run:
+            return d
+        if d.exec() != QDialog.DialogCode.Accepted:
+            return False
+        self.set_modified()
+        self.refresh()
+        self.select(it)
+        return True
+
+    def new_image(self, kind, run=True):
+        """New Icon / New Cursor / New Bitmap: drawn in the Image Editor; Cancel leaves no resource"""
+        from .imgedit import Doc, encode_dib
+        it = R.Item(kind, self.res.next_id(kind), self.res.lang)
+        if kind == "bitmap":
+            it.data = encode_dib(Doc.blank(32, 32, clear=False), 24)
+        self.res.items.append(it)
+        if not run:
+            return it
+        if not self.edit_image(it):
+            self.res.items.remove(it)
+            self.refresh()
+            return None
+        return it
+
     def _open_item(self, it, col):
         obj = it.data(0, Qt.ItemDataRole.UserRole)
         if isinstance(obj, tuple):
@@ -1261,8 +1303,15 @@ class ResourceEditor(QWidget):
             m.addSeparator()
             m.addAction("Save", self.save)
             m.addAction("Save As...", self.save_as)
+            m.addSeparator()                    # (phase 45: the Image Editor)
+            m.addAction("New Icon", lambda: self.new_image("icon"))
+            m.addAction("New Cursor", lambda: self.new_image("cursor"))
+            m.addAction("New Bitmap", lambda: self.new_image("bitmap"))
         else:
             self.tree.setCurrentItem(it)
+            obj = it.data(0, Qt.ItemDataRole.UserRole)
+            if isinstance(obj, R.Item) and obj.kind in ("bitmap", "icon", "cursor"):
+                m.addAction("Edit Image...", self.edit_image)
             m.addAction("Edit Properties", self.edit_properties)
             m.addAction("Duplicate", self.duplicate)
             m.addAction("Delete", self.delete)

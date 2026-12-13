@@ -1,0 +1,6 @@
+Type=Exe
+Form=Form1.frm
+Startup="Form1"
+Title="Spy45"
+ExeName32="Spy45.exe"
+Name="Spy45"

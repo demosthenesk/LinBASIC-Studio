@@ -993,10 +993,15 @@ static FormState *fstate(vbobj o)
 }
 
 /* ---------------------------------------------------------------- events */
+static bool spy_watch = false, spy_events = false;   /* the Spy / Test Container of the IDE (spy.inc, Phase 45) */
+static void spy_event(vbobj form, const std::string &name, int argc, vbvar *argv);
+static void spy_propchange(Ctl *c, vbvar name);
+static void spy_start();
 static bool fire(vbobj form, const std::string &name, int argc, vbvar *argv)
 {
     const vbf_formdef *d = formdef(form);
     if (!d || vb_errpend) return false;
+    if (spy_events) spy_event(form, name, argc, argv);
     for (int i = 0; i < d->nevents; i++)
         if (name == d->events[i].name) {
             vb_oaddref(form);
@@ -5238,6 +5243,7 @@ static void form_show(vbobj o, int modal, vbobj owner)
     FormState *st = fstate(o);
     load_form(o);
     if (vb_errpend || !st->loaded) return;
+    if (modal) spy_start();                     /* (Sub Main: frmX.Show vbModal never reaches vbf_run) */
     if (!st->visible && !st->mdichild && st->w) {
         /* the owner: the window stays over it (Qt: its transient parent; Windows: the owner window, GW_OWNER); a modal
            form blocks the input of the other windows of the program (Qt::ApplicationModal), as VB6 */
@@ -7085,6 +7091,7 @@ extern "C" void vbf_run(void)
     if (loaded_forms.empty() || !app) return;
     if (getenv("VBRT_MONKEY")) monkey_start();
     else if (const char *shot = getenv("VBRT_SCREENSHOT")) screenshot_start(shot);
+    spy_start();
     running = true;
     app->exec();
     running = false;
@@ -7113,6 +7120,7 @@ extern "C" void vbf_run(void)
 #include "ppghost.inc"
 #include "ucdesign.inc"
 #include "printer.inc"
+#include "spy.inc"
 
 /* a form under a modal one: its window disabled as VB6 does it (EnableWindow), for the Declares of user32 on
    Windows (IsWindowEnabled); the input is blocked by the modality of Qt on every system */

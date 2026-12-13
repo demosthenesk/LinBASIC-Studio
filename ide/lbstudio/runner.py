@@ -172,6 +172,7 @@ class Runner(QObject):
         self.debug = False
         self.first = "go"
         self.server = None
+        self.spy = None                         # the Spy's server of a run (Tools > Spy..., phase 45)
         self.sock = None
         self.buf = b""
         self.pending = []                       # [(kind, callback, lines)] answers of the program, in order
@@ -328,6 +329,11 @@ class Runner(QObject):
             if self.server.listen(path):
                 self.server.newConnection.connect(self._connected)
                 env.insert("VBRT_DEBUG", path)
+        # the Spy of Tools: the program connects to it when its forms come (runtime/forms/spy.inc)
+        from .spy import SpyServer, spy_server_name
+        self.spy = SpyServer(spy_server_name(self.tmp), self)
+        if self.spy.ok:
+            env.insert("VBRT_SPY", self.spy.path())
         p.setProcessEnvironment(env)
         p.setWorkingDirectory(self.project_dir)
         p.readyReadStandardOutput.connect(lambda: self.output.emit(bytes(p.readAllStandardOutput()).decode("utf-8", "replace")))
@@ -497,6 +503,9 @@ class Runner(QObject):
         if self.server is not None:
             self.server.close()
             self.server = None
+        if self.spy is not None:
+            self.spy.close()
+            self.spy = None
         self.pending.clear()
         self.buf = b""
         self._set("design")

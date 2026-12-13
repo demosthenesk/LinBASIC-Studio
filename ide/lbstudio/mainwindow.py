@@ -623,6 +623,12 @@ class MainWindow(QMainWindow):
         self.a_options = self._act(m, "&Options...", self.options)
         self.sep_res = m.addSeparator()
         self.a_res_editor = self._act(m, "Resource Editor", self.show_res_editor, icon=res_icon("bitmap"))
+        # the tools of the Visual Studio 6 CD, our own (phase 45): ActiveX Control Test Container, Error Lookup, Spy
+        m.addSeparator()
+        from .spy import spy_icon
+        self.a_testcont = self._act(m, "Act&iveX Control Test Container...", self.test_container)
+        self.a_errlook = self._act(m, "E&rror Lookup...", self.error_lookup)
+        self.a_spy = self._act(m, "&Spy...", self.spy_window, icon=spy_icon(16))
 
         m = mb.addMenu("&Add-Ins")             # VB6 (DEV-8/me1, picture 23)
         self.m_addins = m                       # (the add-ins of the user add their commands to it, phase 12.5)
@@ -3132,6 +3138,44 @@ class MainWindow(QMainWindow):
             self.res_sub = self.add_res_window(ed, ed.title(), keep=True, size=(440, 340))
             ed.title_changed.connect(self.res_sub.setWindowTitle)
         return self.res_editor
+
+    # ------------------------------------------------------------ the tools of the CD (phase 45)
+    def test_container(self):
+        """Tools > ActiveX Control Test Container...: its Insert New Control lists the user controls of the project"""
+        from .testcont import TestContainer
+        w = TestContainer(self.project, getattr(self.project, "encoding", None) or settings.S["codepage"])
+        self._tool_windows = [x for x in getattr(self, "_tool_windows", []) if x.isVisible()] + [w]
+        w.show()
+        if w.project_controls():
+            w.insert_dialog()
+        return w
+
+    def error_lookup(self):
+        from .errlook import make_dialog
+        d = make_dialog(self)
+        d.show()
+        return d
+
+    def spy_window(self):
+        """Tools > Spy...: the program the IDE runs (its connection, runner.spy), else a program chosen and started"""
+        from .spy import SpyWindow, run_with_spy
+        sp = getattr(self.runner, "spy", None)
+        if sp is not None and sp.link is not None and sp.link.alive():
+            w = SpyWindow(sp.link, getattr(self.runner, "exe", ""))
+        else:
+            if self.runner.state != "design":
+                self.message("The program has no forms yet: the Spy sees it when its first form comes.", "info")
+            prog, _ = QFileDialog.getOpenFileName(self, "Spy - the program to run", os.path.dirname(self.project.path or "") or
+                                                  os.path.expanduser("~"))
+            if not prog:
+                return None
+            w = SpyWindow()
+            p, srv = run_with_spy(prog, [], w)
+            srv.connected.connect(lambda link: w.attach(link, prog))
+            w._proc = p
+        self._tool_windows = [x for x in getattr(self, "_tool_windows", []) if x.isVisible()] + [w]
+        w.show()
+        return w
 
     def show_res_editor(self):
         ed = self.resource_editor()

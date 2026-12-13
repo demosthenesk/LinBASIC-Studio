@@ -6,7 +6,12 @@
 > too, and the help window has the **hotspots of the pictures** of SHED (`.shg`: jumps, pop-ups, macros, the frames
 > of the visible ones, the hand cursor, Ctrl+Tab and Tab as WinHelp shows them) and **annotations** (Edit →
 > Annotate…, the green paper clip, the `.ann` files written byte for byte as WinHelp writes them, so WinHelp reads
-> them and the other way round; see [Forms and controls](#forms-and-controls)).
+> them and the other way round; see [Forms and controls](#forms-and-controls)). **The tools of the Visual Studio 6 CD**,
+> our own, in the Tools menu and on their own (`python3 -m lbstudio.<tool>`): the **ActiveX Control Test Container**
+> (a user control in a program of its own: Invoke Methods, the log of its events, its property bag, Save / Load
+> State), **Error Lookup** (the texts of a number as Visual Basic, Jet, ADO and Windows give them), the **Spy** (the
+> windows of a program that runs, their properties, their messages and events) and the **Image Editor** of the
+> Resource Editor (icons with their device images, cursors with their hot spot, bitmaps; see [The IDE](#the-ide)).
 >
 > **1.9.0** has **the windows of other programs** on Linux (X11):
 > `FindWindow`, `EnumWindows`, `GetWindow`, `GetForegroundWindow` and `AppActivate` (a title or `Shell`'s task ID)
@@ -568,7 +573,25 @@ VB6 writes, so the projects go on working in VB6.
   * Project → Properties with the General, Make, Compile, Component and Debugging tabs, written to
     the `.vbp` as VB6 writes them
   * the Resource Editor (Add-Ins → Add-In Manager → VB 6 Resource Editor): string tables, bitmaps,
-    icons, cursors and custom resources in a `.res` file, byte for byte as VB6 writes it
+    icons, cursors and custom resources in a `.res` file, byte for byte as VB6 writes it; its **Image
+    Editor** (Edit Image..., New Icon / New Cursor / New Bitmap) draws them pixel by pixel: the device
+    images of an icon (16x16 to 256x256; monochrome, 16, 256 colours, true colour, 32-bit with alpha), the
+    Screen colour (transparent), the hot spot of a cursor; Pencil, Line, Rectangle, Ellipse, Fill, Eraser,
+    Pick Color, Undo / Redo
+* **The tools of the Visual Studio 6 CD** (Tools menu; on their own with `python3 -m lbstudio.<tool>` from the
+  `ide` folder), our own:
+  * **ActiveX Control Test Container** (`testcont`, as TSTCON32): Edit → Insert New Control takes a user control of
+    the project (or a `.ctl` file) and runs it in a small program of its own, inside the window where X11 or
+    Windows allow it; Control → Invoke Methods ("Value (PropGet)", "Value (PropPut)", "Refresh (Method)", the
+    parameters and their types, the Return Value "5 (VT_I4)", the Exception Description and Source), the log of
+    its events ("Counter: Changed {NewValue=5}", "Counter: Property Change: Value"), Save to Property Bag (what
+    its WriteProperties writes), Save State / Load State
+  * **Error Lookup** (`errlook`, as ERRLOOK): a number (5, -2147467259, `0x80004005`, `&H800A0009&`) and every text it
+    has: an error of Visual Basic, of Jet / DAO, of ADO, of Windows, an HRESULT (FACILITY_WIN32 and
+    FACILITY_CONTROL taken apart); `python3 -m lbstudio.errlook 3021` prints them
+  * **Spy** (`spy`, as Spy++): the tree of the windows of the program the IDE runs (or of one it starts:
+    `python3 -m lbstudio.spy <program>`), the Properties of a window (General, and those of VB), the log of its
+    messages with the names of Windows (WM_LBUTTONDOWN, WM_SIZE ...) and of the events the program fires
   * the files are read and written in the layout of VB6: a file you did not change is saved byte
     for byte, in the code page of your system or the one set in Tools → Options
 * **The form designer:**
