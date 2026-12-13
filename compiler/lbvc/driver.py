@@ -525,9 +525,9 @@ def mak_input(path, encoding):
     from .project.vb3 import is_vb3_mak
     if not is_vb3_mak(path):
         return path
-    ide = os.path.join(SRC_ROOT, 'ide')
-    if ide not in sys.path:
-        sys.path.insert(0, ide)
+    for d in (os.path.join(SRC_ROOT, 'lib'), os.path.join(SRC_ROOT, 'ide')):   # (lib: the PyQt6 of the AppImage)
+        if os.path.isdir(d) and d not in sys.path:
+            sys.path.insert(0, d)
     from lbstudio import vbmodel
     from lbstudio.vb3conv import _ask_default
     old = vbmodel.LOAD_ASK                      # nobody to ask: VB6's answers, and Add to the DAO 2.5 question (the
