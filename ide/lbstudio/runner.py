@@ -316,6 +316,7 @@ class Runner(QObject):
         p = QProcess(self)
         env = QProcessEnvironment.systemEnvironment()
         env.insert("VBRT_APP_PATH", self.project_dir)    # App.Path: the project folder, as in the VB6 IDE
+        env.insert("VBRT_IDE_RUN", "1")                   # a run of the IDE (VB6: Height before Show, phase 43)
         env.insert("VBRT_NO_ERRBOX", "1")                 # run-time errors go to the Output tab
         if self.debug:
             if os.name == "nt":                         # a named pipe (QLocalServer on Windows)

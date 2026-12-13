@@ -270,7 +270,13 @@ void vb_fire_named(vbobj src, const char *event, vb_i32 argc, vbvar *argv)
     vb_sinks_end(ls, ts, n);
 }
 
-vbs vb_otypename(vbobj o) { o = vb_oid(o); return vb_sascii(o ? o->cls->name : "Nothing"); }
+const char *(*vb_otypename_hook)(vbobj o);   /* the name of an object whose class has several (DAO's collections) */
+vbs vb_otypename(vbobj o)
+{
+    o = vb_oid(o);
+    const char *n = o && vb_otypename_hook ? vb_otypename_hook(o) : 0;
+    return vb_sascii(n ? n : o ? o->cls->name : "Nothing");
+}
 
 /* ---------------------------------------------------------------- Variant */
 vbvar vb_v_obj(vbobj o) { vbvar v = vb_v_empty(); v.vt = VT_DISPATCH; v.u.o = o; return v; }

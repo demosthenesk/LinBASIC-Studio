@@ -395,6 +395,9 @@ def project_typelibs(pr):
         if lib == 'dao' and r.guid.lower() == '{00025e01-0000-0000-c000-000000000046}' and \
                 (r.version.split('.')[0] or '5').isdigit() and int(r.version.split('.')[0] or '5') < 5:
             out.add('dao35')                    # DAO 3.51 / 3.5 (4.0): Jet 3.5 (DBEngine.Version, FoxPro ...), phase 28
+        if lib == 'dao' and r.guid.lower() == '{00025e04-0000-0000-c000-000000000046}':
+            out.add('dao35')                    # the DAO 2.5/3.51 Compatibility Library of a VB3 project: DAO 3.51 and
+            out.add('dao25')                    # the members of DAO 2.x, Dynaset, Snapshot, Table (phase 43)
         if lib == 'msxml' and os.environ.get('LBVC_MSXML') == 'com':
             lib = None                          # (LBVC_MSXML=com: MSXML by COM, as before Phase 20.8: tests/com)
         if lib:
@@ -505,6 +508,41 @@ def tlb_modules(docs, modules, encoding, file):
     return out
 
 
+def _is_vbp(path):
+    """a project: a .vbp, or a .MAK VB6 saved (Key=Value lines; a .MAK of VB3 is converted first: mak_input)"""
+    p = path.lower()
+    if p.endswith('.vbp'):
+        return True
+    if p.endswith('.mak'):
+        from .project.vb3 import is_vb3_mak
+        return not is_vb3_mak(path)
+    return False
+
+
+def mak_input(path, encoding):
+    """a .MAK of VB3 (phase 43): the project VB6 makes of it (the IDE's conversion, lbstudio/vb3conv.py) in a
+    folder of its own, and its .vbp; any other input as it is"""
+    from .project.vb3 import is_vb3_mak
+    if not is_vb3_mak(path):
+        return path
+    ide = os.path.join(SRC_ROOT, 'ide')
+    if ide not in sys.path:
+        sys.path.insert(0, ide)
+    from lbstudio import vbmodel
+    from lbstudio.vb3conv import _ask_default
+    old = vbmodel.LOAD_ASK                      # nobody to ask: VB6's answers, and Add to the DAO 2.5 question (the
+    vbmodel.LOAD_ASK = lambda kind, **kw: ("add", False) if kind == "dao" else _ask_default(kind, **kw)  # code of VB3
+    try:                                        # that uses DAO 2.x compiles: the Compatibility Library)
+        p = vbmodel.VBProject.open(path, encoding)
+    finally:
+        vbmodel.LOAD_ASK = old
+    folder = tempfile.mkdtemp(prefix='lbvc-mak-')
+    vbp = p.write_copy(folder)
+    target = os.path.join(folder, os.path.splitext(os.path.basename(path))[0] + '.vbp')
+    os.replace(vbp, target)
+    return target
+
+
 def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, _done=None, order=None, ide=False,
                     com_syskind=0):
     """inputs: one .vbp, or .bas files -> CSource (the C of the program; .units: the C of the
@@ -527,7 +565,7 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
     addin = []
     console_prj = False
     project_cp = 0
-    if len(inputs) == 1 and inputs[0].lower().endswith('.vbp'):
+    if len(inputs) == 1 and _is_vbp(inputs[0]):
         pr = load_project(inputs[0], encoding)
         if pr.codepage and pr.codepage != encoding:   # the code page of its files ([LinBASIC] CodePage) decides
             encoding = pr.codepage
@@ -667,10 +705,10 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
                     if u is not None and getattr(u, 'is_uctl', False):
                         c.cls = f"{ci.name}.{u.name}"
                         break
-    ptype_of = ptype if len(inputs) == 1 and inputs[0].lower().endswith('.vbp') else 'exe'
+    ptype_of = ptype if len(inputs) == 1 and _is_vbp(inputs[0]) else 'exe'
     # the properties of the user controls on its forms as VB6's Make / Run gives them: what their WriteProperties
     # writes (makebags.py, oracle VB-TESTS/AXIS-TB2)
-    if len(inputs) == 1 and inputs[0].lower().endswith('.vbp') and not component and not as_component:
+    if len(inputs) == 1 and _is_vbp(inputs[0]) and not component and not as_component:
         from .makebags import make_bags
         make_bags(inputs[0], modules, name, comps, encoding, missing.append)
     com_server = bool(com_syskind and component and not as_component and ptype_of in ('oledll', 'oleexe', 'control'))
@@ -684,12 +722,12 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
                     component=component, components=comps)
     comp.comp_hooks = hooks
     comp.ptype = ptype_of
-    comp.vbp_project = pr if len(inputs) == 1 and inputs[0].lower().endswith('.vbp') else None
+    comp.vbp_project = pr if len(inputs) == 1 and _is_vbp(inputs[0]) else None
     if com_server:
         from . import comsrv                      # a COM server of Windows (Phase 21): its type library and vtables
         comp.com_server = lambda c: comsrv.build(c, pr, com_syskind)
     comp.typelibs = typelibs
-    comp.from_vbp = len(inputs) == 1 and inputs[0].lower().endswith('.vbp')
+    comp.from_vbp = len(inputs) == 1 and _is_vbp(inputs[0])
     comp.order = order or PCODE
     comp.keep_debug = bool(debug or ide)
     comp.on_demand = bool(debug or ide)          # Compile On Demand, as a run in the VB6 IDE
@@ -703,7 +741,7 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
     csrc.component = component
     csrc.addin = bool(addin) and not as_component
     csrc.comp = comp                              # (the COM server of an ActiveX project: comsrv.py)
-    csrc.project = pr if len(inputs) == 1 and inputs[0].lower().endswith('.vbp') else None
+    csrc.project = pr if len(inputs) == 1 and _is_vbp(inputs[0]) else None
     if component:
         files = {m.lower(): a.file for m, a in modules}
         exposed = {}
@@ -1581,7 +1619,7 @@ def complus_install(dll, app, server=False):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog='lbvc', description='LinBASIC Studio VB6 compiler')
-    ap.add_argument('inputs', nargs='+', help='a .vbp project, or .bas modules')
+    ap.add_argument('inputs', nargs='+', help='a .vbp project (or a .MAK of VB3), or .bas modules')
     ap.add_argument('-o', '--output', help='executable to write')
     ap.add_argument('-C', '--emit-c', action='store_true', help='write the generated C and stop')
     ap.add_argument('--codepage', default='cp1252', help='code page of the source files (default cp1252)')
@@ -1630,8 +1668,14 @@ def main(argv=None):
         tempfile.tempdir = t
         for n in ('TMPDIR', 'TEMP', 'TMP'):
             os.environ[n] = t
+    if len(a.inputs) == 1 and a.inputs[0].lower().endswith('.mak'):
+        try:
+            a.inputs[0] = mak_input(a.inputs[0], a.codepage)
+        except Exception as e:                  # noqa: BLE001 - a .MAK that cannot be read
+            sys.stderr.write(f'{a.inputs[0]}: {e}\n')
+            return 1
     if a.package is not None:
-        if len(a.inputs) != 1 or not a.inputs[0].lower().endswith('.vbp'):
+        if len(a.inputs) != 1 or not _is_vbp(a.inputs[0]):
             ap.error('--package: one .vbp')
         from .package import run as package
         try:
@@ -1648,7 +1692,7 @@ def main(argv=None):
     if os.environ.get('LBVC_DEBUG') == '1' and a.target == host_target():   # the tests: with the hooks of the debugger
         a.debug = True
     com_syskind = 0                             # an ActiveX DLL for Windows: a COM server (Phase 21)
-    if a.target in TARGETS and len(a.inputs) == 1 and a.inputs[0].lower().endswith('.vbp') and not a.check:
+    if a.target in TARGETS and len(a.inputs) == 1 and _is_vbp(a.inputs[0]) and not a.check:
         try:
             if load_project(a.inputs[0], a.codepage).type.lower() in ('oledll', 'oleexe', 'control'):
                 com_syskind = 3 if a.target == 'win64' else 1
@@ -1707,7 +1751,7 @@ def main(argv=None):
         sys.stderr.write(f"lbvc: component {nm} registered ({registry_path()}); the programs that use it "
                          f"compile it into themselves\n")
         return 0
-    if a.inputs[0].lower().endswith('.vbp') and not getattr(csrc, 'addin', False) and \
+    if _is_vbp(a.inputs[0]) and not getattr(csrc, 'addin', False) and \
             load_project(a.inputs[0], a.codepage).type.lower() in COMPONENT_TYPES:
         nm = register_component(a.inputs[0], a.codepage)    # an ActiveX EXE: a program, and a component
         sys.stderr.write(f"lbvc: component {nm} registered ({registry_path()})\n")

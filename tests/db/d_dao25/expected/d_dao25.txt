@@ -1,0 +1,382 @@
+t.Type: err 3251 Operation is not supported for this type of object.
+t.Updatable = True
+t.Bookmarkable = True
+t.LockEdits = True
+t.Filter: err 3251 Operation is not supported for this type of object.
+t.Sort: err 3251 Operation is not supported for this type of object.
+t.RecordCount = 3
+t.Name = T
+t.Index = 
+t.NoMatch = False
+t.EOF = False
+t.BOF = False
+t.Transactions = True
+t.DateCreated vartype = 7
+t.LastUpdated vartype = 7
+t.Fields.Count = 4
+t.AbsolutePosition: err 3251 Operation is not supported for this type of object.
+t.PercentPosition: err 3251 Operation is not supported for this type of object.
+t.Restartable: err 3251 Operation is not supported for this type of object.
+t.CacheSize: err 3251 Operation is not supported for this type of object.
+t.EditMode: err 3251 Operation is not supported for this type of object.
+t.ValidationRule: err 3251 Operation is not supported for this type of object.
+t.ValidationText: err 3251 Operation is not supported for this type of object.
+t.Properties.Count vartype = 2
+t.RecordStatus: err 3251 Operation is not supported for this type of object.
+t.BatchSize: err 3251 Operation is not supported for this type of object.
+t.StillExecuting: err 3251 Operation is not supported for this type of object.
+t.UpdateOptions: err 3251 Operation is not supported for this type of object.
+t.Fields(0).Name = ID
+t.Fields(0).Type = 4
+t.Fields(0).Attributes = 33
+t.Fields(0).SourceTable = T
+t.Fields(0).Size = 4
+t.Fields(1).Attributes = 34
+t.Fields(0).DataUpdatable = True
+d.Type: err 3251 Operation is not supported for this type of object.
+d.Updatable = True
+d.Bookmarkable = True
+d.LockEdits = True
+d.Filter = 
+d.Sort = 
+d.RecordCount = 1
+d.Name = SELECT * FROM T WHERE ID > 1
+d.Index: err 3251 Operation is not supported for this type of object.
+d.NoMatch = False
+d.EOF = False
+d.BOF = False
+d.Transactions = True
+d.DateCreated vartype: err 3251 Operation is not supported for this type of object.
+d.LastUpdated vartype: err 3251 Operation is not supported for this type of object.
+d.Fields.Count = 4
+d.AbsolutePosition: err 3251 Operation is not supported for this type of object.
+d.PercentPosition: err 3251 Operation is not supported for this type of object.
+d.Restartable: err 3251 Operation is not supported for this type of object.
+d.CacheSize: err 3251 Operation is not supported for this type of object.
+d.EditMode: err 3251 Operation is not supported for this type of object.
+d.ValidationRule: err 3251 Operation is not supported for this type of object.
+d.ValidationText: err 3251 Operation is not supported for this type of object.
+d.Properties.Count vartype = 2
+d.RecordStatus: err 3251 Operation is not supported for this type of object.
+d.BatchSize: err 3251 Operation is not supported for this type of object.
+d.StillExecuting: err 3251 Operation is not supported for this type of object.
+d.UpdateOptions: err 3251 Operation is not supported for this type of object.
+d.Fields(0).Name = ID
+d.Fields(0).Type = 4
+d.Fields(0).Attributes = 33
+d.Fields(0).SourceTable = T
+d.Fields(0).Size = 4
+d.Fields(1).Attributes = 34
+d.Fields(0).DataUpdatable = True
+n.Type: err 3251 Operation is not supported for this type of object.
+n.Updatable: err 3251 Operation is not supported for this type of object.
+n.Bookmarkable = True
+n.LockEdits: err 3251 Operation is not supported for this type of object.
+n.Filter = 
+n.Sort = 
+n.RecordCount = 1
+n.Name = T
+n.Index: err 3251 Operation is not supported for this type of object.
+n.NoMatch = False
+n.EOF = False
+n.BOF = False
+n.Transactions = False
+n.DateCreated vartype: err 3251 Operation is not supported for this type of object.
+n.LastUpdated vartype: err 3251 Operation is not supported for this type of object.
+n.Fields.Count = 4
+n.AbsolutePosition: err 3251 Operation is not supported for this type of object.
+n.PercentPosition: err 3251 Operation is not supported for this type of object.
+n.Restartable: err 3251 Operation is not supported for this type of object.
+n.CacheSize: err 3251 Operation is not supported for this type of object.
+n.EditMode: err 3251 Operation is not supported for this type of object.
+n.ValidationRule: err 3251 Operation is not supported for this type of object.
+n.ValidationText: err 3251 Operation is not supported for this type of object.
+n.Properties.Count vartype = 2
+n.RecordStatus: err 3251 Operation is not supported for this type of object.
+n.BatchSize: err 3251 Operation is not supported for this type of object.
+n.StillExecuting: err 3251 Operation is not supported for this type of object.
+n.UpdateOptions: err 3251 Operation is not supported for this type of object.
+n.Fields(0).Name = ID
+n.Fields(0).Type = 4
+n.Fields(0).Attributes = 1
+n.Fields(0).SourceTable = T
+n.Fields(0).Size = 4
+n.Fields(1).Attributes = 2
+n.Fields(0).DataUpdatable = False
+  f Indexname 10 0 0
+  f IndexAttributes 4 0 0
+  f FieldCount 4 0 0
+  f FieldOrder 4 0 0
+  f FieldType 4 0 0
+  f FieldCollatingOrder 3 0 0
+  f FieldAttributes 4 0 0
+  f FieldName 10 0 0
+  r NmAmt 0 2 0 10 256 1 Nm
+  r NmAmt 0 2 1 5 256 0 Amt
+  r PK 7 1 0 4 256 0 ID
+  err 3251 Operation is not supported for this type of object.
+  f Name 10 0 0
+  f Type 4 0 0
+  f Size 4 0 0
+  f CollatingOrder 3 0 0
+  f SourceTable 10 0 0
+  f SourceField 10 0 0
+  f Attributes 4 0 0
+  r ID 4 4 256 T ID 33
+  r Nm 10 20 256 T Nm 32
+  r Amt 5 8 256 T Amt 33
+  r Memo1 12 0 256 T Memo1 32
+  err 3251 Operation is not supported for this type of object.
+  f Name 10 0 0
+  f Type 4 0 0
+  f Size 4 0 0
+  f CollatingOrder 3 0 0
+  f SourceTable 10 0 0
+  f SourceField 10 0 0
+  f Attributes 4 0 0
+  r ID 4 4 256 T ID 1057
+  r Nm 10 20 256 T Nm 1056
+  r Amt 5 8 256 T Amt 1057
+  r Memo1 12 0 256 T Memo1 1056
+  err 3251 Operation is not supported for this type of object.
+  f Name 10 0 0
+  f Type 4 0 0
+  f Size 4 0 0
+  f CollatingOrder 3 0 0
+  f SourceTable 10 0 0
+  f SourceField 10 0 0
+  f Attributes 4 0 0
+  r ID 4 4 256 T ID 1
+  r Nm 10 20 256 T Nm 0
+  r Amt 5 8 256 T Amt 1
+  r Memo1 12 0 256 T Memo1 0
+  err 3251 Operation is not supported for this type of object.
+d.ListIndexes: err 3251 Operation is not supported for this type of object.
+t.CreateDynaset: Recordset
+ count = 1
+ name = T
+t.CreateSnapshot: Recordset
+ movelast: ok
+ count = 3
+d.CreateDynaset filter: Recordset
+ movelast: ok
+ count = 1
+ nm = three
+ name = SELECT * FROM T WHERE ID > 1
+d.CreateSnapshot sort: Recordset
+ nm = two
+ name = SELECT * FROM T WHERE ID > 1
+d.OpenRecordset: err 3251 Operation is not supported for this type of object.
+ type: err 91 Object variable or With block variable not set
+ nm: err 91 Object variable or With block variable not set
+d.Clone: Recordset
+ type: err 3251 Operation is not supported for this type of object.
+t.OpenRecordset: err 3251 Operation is not supported for this type of object.
+ type: err 91 Object variable or With block variable not set
+n.CreateDynaset: Recordset
+n.CreateSnapshot: Recordset
+ movelast: ok
+ count = 3
+--- ListTables all
+lt: Recordset
+  MSysACEs  -2147483648 1
+  MSysObjects  -2147483648 1
+  MSysQueries  -2147483648 1
+  MSysRelationships  -2147483648 1
+  Q0 0 0 5
+  T 3 0 1
+lt sorted?: Recordset
+ count = 6
+ movelast: ok
+ count2 = 6
+lt2: Recordset
+  AA 1
+  MSysACEs 1
+  MSysObjects 1
+  MSysQueries 1
+  MSysRelationships 1
+  Q0 5
+  T 1
+  Z 1
+ p: ok
+qd.CreateDynaset params: Recordset
+ nm = two
+qd.CreateSnapshot params: Recordset
+ nm = two
+db.CreateDynaset qa: err 3061 Too few parameters. Expected 1.
+db.OpenTable query: err 3219 Invalid operation.
+db.CreateSnapshot q0: Recordset
+ nx = onex
+q0 ListFields: Recordset
+  r ID 4 4 256 1057
+  r NX 10 0 256 0
+  r A2 5 8 256 0
+rs ro edit: Recordset
+ edit: err 3251 Operation is not supported for this type of object.
+ds ro edit: Recordset
+ edit: err 3027 Can't update.  Database or object is read-only.
+tb ro edit: Recordset
+ edit: err 3027 Can't update.  Database or object is read-only.
+sqlpass: err 3001 Invalid argument.
+engine 3.51
+CreateDynaset sql: Recordset
+ type: err 3251 Operation is not supported for this type of object.
+ count = 1
+ name = SELECT * FROM T ORDER BY ID
+ upd = True
+ nm = one
+CreateDynaset ro: Recordset
+ upd = False
+ type: err 3251 Operation is not supported for this type of object.
+CreateDynaset opt2: Recordset
+ type: err 3251 Operation is not supported for this type of object.
+CreateDynaset inc: Recordset
+ type: err 3251 Operation is not supported for this type of object.
+CreateDynaset appendonly: Recordset
+ count = 0
+CreateSnapshot: Recordset
+ type: err 3251 Operation is not supported for this type of object.
+ movelast: ok
+ count = 2
+ nm = three
+ upd: err 3251 Operation is not supported for this type of object.
+CreateSnapshot fwd: Recordset
+ type: err 3251 Operation is not supported for this type of object.
+OpenTable: Recordset
+ type: err 3251 Operation is not supported for this type of object.
+ count = 3
+ index: ok
+ seek: ok
+ nm = two
+ name = T
+OpenTable ro: Recordset
+ upd = False
+OpenTable sql: err 3011 The Microsoft Jet database engine could not find the object 'SELECT * FROM T'.  Make sure the object exists and that you spell its name and the path name correctly.
+OpenTable none: err 3011 The Microsoft Jet database engine could not find the object 'NoSuch'.  Make sure the object exists and that you spell its name and the path name correctly.
+CreateDynaset none: err 3078 The Microsoft Jet database engine cannot find the input table or query 'NoSuch'.  Make sure it exists and that its name is spelled correctly.
+CreateSnapshot bad opt: err 3001 Invalid argument.
+  f Name 10 0 0
+  f RecordCount 4 0 0
+  f DateCreated 8 0 0
+  f LastUpdated 8 0 0
+  f Attributes 4 0 0
+  f TableType 4 0 0
+  r AA 0 <date> <date> 0 1
+  r Q0 0 <date> <date> 0 5
+  r QA 0 <date> <date> 0 5
+  r T 3 <date> <date> 0 1
+  r Z 0 <date> <date> 0 1
+  err 3251 Operation is not supported for this type of object.
+  f Name 10 0 0
+  f Type 4 0 0
+  f Size 4 0 0
+  f CollatingOrder 3 0 0
+  f SourceTable 10 0 0
+  f SourceField 10 0 0
+  f Attributes 4 0 0
+  r ID 4 4 256 T ID 1
+  r Nm 10 20 256 T Nm 0
+  r Amt 5 8 256 T Amt 1
+  r Memo1 12 0 256 T Memo1 0
+  err 3251 Operation is not supported for this type of object.
+db.ListFields q: Recordset
+  r ID 4 4 256 1057
+  r NX 10 0 256 0
+  r A2 5 8 256 0
+db.ListFields none: err 3011 The Microsoft Jet database engine could not find the object 'NoSuch'.  Make sure the object exists and that you spell its name and the path name correctly.
+ExecuteSQL: err 3001 Invalid argument.
+ExecuteSQL select: err 3001 Invalid argument.
+ExecuteSQL ddl: err 3001 Invalid argument.
+rs.ListFields: err 3251 Operation is not supported for this type of object.
+rs.ListIndexes dyn: err 3251 Operation is not supported for this type of object.
+rs.CreateDynaset: err 3251 Operation is not supported for this type of object.
+ type: err 91 Object variable or With block variable not set
+ count: err 91 Object variable or With block variable not set
+rs.CreateSnapshot: err 3251 Operation is not supported for this type of object.
+ type: err 91 Object variable or With block variable not set
+ movelast: err 91 Object variable or With block variable not set
+ count: err 91 Object variable or With block variable not set
+rs.CreateDynaset filter: err 3251 Operation is not supported for this type of object.
+ movelast: err 91 Object variable or With block variable not set
+ count: err 91 Object variable or With block variable not set
+rs.CreateSnapshot sort: err 3251 Operation is not supported for this type of object.
+ nm: err 91 Object variable or With block variable not set
+rs.ListIndexes: err 3251 Operation is not supported for this type of object.
+rs.ListFields table: err 3251 Operation is not supported for this type of object.
+table.CreateDynaset: err 3251 Operation is not supported for this type of object.
+ type: err 91 Object variable or With block variable not set
+rs.Indexes: Indexes
+ count = 2
+ 0 = NmAmt
+qd.CreateDynaset: Recordset
+ type: err 3251 Operation is not supported for this type of object.
+ nm = three
+qd.CreateSnapshot: Recordset
+ type: err 3251 Operation is not supported for this type of object.
+ nm = three
+  f Name 10 0 0
+  f Type 4 0 0
+  err 3251 Operation is not supported for this type of object.
+OpenQueryDef: QueryDef
+ sql = SELECT *
+FROM T
+WHERE ID = 3;
+
+ name = Q1
+OpenQueryDef none: err 3011 The Microsoft Jet database engine could not find the object 'NoQ'.  Make sure the object exists and that you spell its name and the path name correctly.
+DeleteQueryDef: ok
+ qds = 2
+DeleteQueryDef none: err 3265 Item not found in this collection.
+  f Name 10 0 0
+  f Type 4 0 0
+  r [P1] 4
+  r [P2] 10
+  err 3251 Operation is not supported for this type of object.
+BeginTrans: ok
+ delete: ok
+ Rollback: ok
+ count = 3
+BeginTrans 2: ok
+ update: ok
+ CommitTrans: ok
+ nm = TWO
+Rollback none: err 3034 You tried to commit or roll back a transaction without first using BeginTrans.
+FreeLocks: ok
+SetDataAccessOption: ok
+SetDataAccessOption bad: ok
+SetDefaultWorkspace: ok
+ds TypeName = Recordset
+ type: err 3251 Operation is not supported for this type of object.
+ count = 1
+ nm = one
+ movelast: ok
+ count2 = 3
+ edit: ok
+ set: ok
+ update: ok
+sn TypeName = Recordset
+ type: err 3251 Operation is not supported for this type of object.
+ movelast: ok
+ count = 3
+tb TypeName = Recordset
+ type: err 3251 Operation is not supported for this type of object.
+ index: ok
+ seek: ok
+ nm = TWO
+sn2 err = 0
+ type: err 3251 Operation is not supported for this type of object.
+ds=OpenRecordset dyn err = 0
+ds=snapshot err = 0
+ type = 4
+ds=table err = 0
+tb=dynaset err = 0
+ type: err 3251 Operation is not supported for this type of object.
+ds=object err = 0
+ ob TypeName = Recordset
+rs=ds err = 0
+ TypeName = Recordset
+ds is rs = True
+ds.Close: ok
+nothing err = 0
+find =  2.5
+done

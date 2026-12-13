@@ -895,6 +895,14 @@ vbobj rs_open(ddb *d, const char *source, int type, int options, int lockedits, 
     pend_opts = options;
     vbobj o = rs_open2(d, source, type, options, lockedits, qd, pvals, npvals);
     pend_opts = keep;
+    if (o) {                                    /* phase 43 (VB6 oracle DEV-43 d5): dbReadOnly, dbAppendOnly */
+        drs *r = RS(o);
+        if ((options & dbReadOnly) && r->base) { free(r->base); r->base = 0; }   /* Edit: 3027, Updatable False */
+        if ((options & dbAppendOnly) && r->type == dbOpenDynaset) {             /* none of the records: new ones only */
+            for (int i = 0; i < r->d->n; i++) { for (int c = 0; c < r->ncols; c++) vb_vfree(&r->d->r[i].v[c]); free(r->d->r[i].v); }
+            r->d->n = 0; r->cur = -1; r->reached = 0;
+        }
+    }
     return o;
 }
 static vbobj rs_open2(ddb *d, const char *source, int type, int options, int lockedits, vbobj qd, vbvar *pvals, int npvals)
@@ -2027,6 +2035,7 @@ static void rows_changed(drs *r, int action)
 /* ---------------------------------------------------------------- members */
 static int name_is(const char *a, const char *b) { return !strcmp(a, b); }
 
+static int rs_compat_member(vbobj o, drs *r, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, vbvar *out);
 vbvar rs_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
 {
     drs *r = RS(o);
@@ -2056,6 +2065,7 @@ vbvar rs_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv
         return vb_v_empty();
     }
     if (r->closed && !name_is(name, "name")) { dao_raise(3420, SRC, "Object invalid or no longer set."); return vb_v_empty(); }
+    { vbvar cv; if (rs_compat_member(o, r, name, kind, argc, argv, &cv)) return cv; }   /* DAO 2.x (phase 43) */
     if (name_is(name, "bof")) return vb_v_bool(is_bof(r) ? -1 : 0);
     if (name_is(name, "eof")) return vb_v_bool(is_eof(r) ? -1 : 0);
     if (name_is(name, "recordcount")) return vb_v_l(count(r));
@@ -2281,3 +2291,5 @@ int dao_rs_bmrow(vbobj o, vbvar bm)
     for (int j = 0; j < i; j++) if (!r->d->r[j].del) k++;
     return k;
 }
+
+#include "daocompat_rs.inc"                  /* phase 43: the recordsets of DAO 2.x */

@@ -247,6 +247,7 @@ typedef struct drs {
     char **lt; int *ltx, nlt, ldeny;     /* (ltx: the database of each, 0 or the attached one) */
     long long lpage; int locked;
     vbvar *eorig;
+    int compat;                         /* phase 43: of DAO 2.x (CreateDynaset ...): 1 dynaset, 2 snapshot, 3 table */
 } drs;
 
 /* the saved crosstab queries a statement names: made into temp tables of their names (daors.c); 0 or -1 (raised) */
@@ -377,6 +378,10 @@ void dao_translate_hooks(ddb *d, int on);   /* other databases, linked tables (d
 vbobj rs_open(ddb *d, const char *source, int type, int options, int lockedits, vbobj qd, vbvar *pvals, int npvals);
 vbobj rs_open_sqlite(ddb *d, const char *sqlite_sql, const char *base, int type, const char *source, int nbinds, vbvar *binds);
 vbvar rs_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found);
+/* phase 43: the DAO 2.5/3.51 Compatibility Library (daocompat.inc, daocompat_rs.inc) */
+void dao_rs_compat(vbobj o, int kind);
+vbobj dao_compat_rows(ddb *d, const char *src, int ncol, const char *const *names, const int *types, int nrows, vbvar *vals);
+vbobj dao_compat_listfields(vbobj rs, int mode);
 vbvar rs_field_value(drs *r, int col, int *err);
 int rs_field_let(drs *r, int col, vbvar v);
 void rs_close(drs *r);

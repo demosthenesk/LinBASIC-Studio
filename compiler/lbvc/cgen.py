@@ -258,6 +258,7 @@ RDO_NEW = {'connection', 'query'}
 # the classes of RDS (runtime/db/rds.inc, Phase 41)
 RDS_TYPES = {'datacontrol': 'datacontrol', 'dataspace': 'dataspace', 'datafactory': 'datafactory'}
 # the members of DBEngine a program uses without "DBEngine." (it is the application object of DAO)
+DAO25_GLOBALS = {'freelocks', 'setdefaultworkspace', 'setdataaccessoption'}   # DBEngine's, of DAO 2.x (phase 43)
 DAO_GLOBALS = {'opendatabase', 'createdatabase', 'workspaces', 'errors', 'begintrans', 'committrans', 'rollback',
                'compactdatabase', 'repairdatabase', 'createworkspace', 'idle', 'setoption', 'registerdatabase',
                'version', 'inipath', 'systemdb', 'defaultuser', 'defaultpassword', 'logintimeout', 'defaulttype',
@@ -551,6 +552,10 @@ class Compiler:
                 self.err("invalid use of New keyword", node)
             return 'O:msbind.' + short
         if 'dao' in self.typelibs and (not lib or lib == 'dao'):   # DAO (runtime/db)
+            if 'dao25' in self.typelibs and short in ('dynaset', 'snapshot', 'table'):
+                if new:                          # (the DAO 2.5/3.51 Compatibility Library: a Recordset, phase 43)
+                    self.err("invalid use of New keyword", node)
+                return 'O:dao.recordset'
             if short in DAO_TYPES:
                 if new and short not in DAO_NEW:
                     self.err("invalid use of New keyword", node)
@@ -4791,7 +4796,8 @@ class ProcGen:
         """a member of a GlobalMultiUse class of a component, used without an object (Twice(2) or
         Lib.Twice(2)): the expression of that class's one object, or None"""
         low = name.lower()
-        if proj is None and 'dao' in self.c.typelibs and low in DAO_GLOBALS and not self.c.classes.get(low):
+        if proj is None and 'dao' in self.c.typelibs and (low in DAO_GLOBALS or (
+                'dao25' in self.c.typelibs and low in DAO25_GLOBALS)) and not self.c.classes.get(low):
             return E('vb_dao_dbengine()', 'O:dao.dbengine')
         for comp in self.c.components:
             if proj is not None and comp.name.lower() != proj.lower():
@@ -4973,7 +4979,23 @@ class ProcGen:
                         return self.member_of(b, m.name, args, node, kind, value)
                     fn = cc[0]
                 return self.late(b, m.name.lower(), args, node, kind, value, callfn=fn)
-        return self.member_of(self.member_base(m), m.name, args, node, kind, value)
+        b = self.member_base(m)
+        self.dao_restricted(b.t, m.name, node)
+        return self.member_of(b, m.name, args, node, kind, value)
+
+    # the members of DAO 2.x that DAO 3.51 and 3.6 have restricted: only the DAO 2.5/3.51 Compatibility Library of a
+    # VB3 project has them (VB6 oracle VB-TESTS/DEV-43 d1, d2: a compile error)
+    DAO_COMPAT = {'O:dao.database': {'createdynaset', 'createsnapshot', 'opentable', 'listtables', 'listfields',
+                                     'executesql', 'openquerydef', 'deletequerydef', 'begintrans', 'committrans',
+                                     'rollback'},
+                  'O:dao.recordset': {'createdynaset', 'createsnapshot', 'listfields', 'listindexes'},
+                  'O:dao.querydef': {'createdynaset', 'createsnapshot', 'listparameters'},
+                  'O:dao.dbengine': {'freelocks', 'setdefaultworkspace', 'setdataaccessoption'}}
+
+    def dao_restricted(self, t, name, node):
+        if t in self.DAO_COMPAT and name.lower() in self.DAO_COMPAT[t] and 'dao25' not in self.c.typelibs:
+            self.err("Function or interface marked as restricted, or the function uses an Automation type not "
+                     "supported in Visual Basic", node)
 
     def com_expr_iface(self, node, depth=0):
         """the interface of a type library an expression is statically of (x As Lib.IFace, x.Member that gives one),

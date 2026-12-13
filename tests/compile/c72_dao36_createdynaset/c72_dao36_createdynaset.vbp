@@ -1,0 +1,11 @@
+Type=Exe
+Reference=*\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\Windows\system32\stdole2.tlb#OLE Automation
+Reference=*\G{00025E01-0000-0000-C000-000000000046}#5.0#0#C:\Program Files\Common Files\Microsoft Shared\DAO\dao360.dll#Microsoft DAO 3.6 Object Library
+Module=ModMain; c72_dao36_createdynaset.bas
+Startup="Sub Main"
+ExeName32="c72_dao36_createdynaset.exe"
+Name="c72_dao36_createdynaset"
+CompilationType=-1
+MajorVer=1
+MinorVer=0
+RevisionVer=0

@@ -9285,7 +9285,74 @@ def t_vdt32my(d):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-TESTS = {"t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
+def t_vb343(d):
+    """Phase 43: the projects of VB3 (.MAK, forms of VB3 / VB2, the .VBX and the Custom Control Upgrade) and of
+    VB4-16 opened as VB6 opens them and saved: the files are the ones the VB6 IDE wrote (VB6 oracle DEV-43, ide/vb343:
+    t2 t3 t3b t3c t4 t5 pong); the questions in VB6's order; the dialogs; File > Open Project with a Cancel Load"""
+    import re as _re
+    import shutil as _sh
+    from lbstudio import vbmodel as VM
+    from lbstudio import vb3dialogs as VD
+    src = os.path.join(HERE, "vb343")
+    proj = {"t2": "T2.MAK", "t3": "T3.MAK", "t3b": "T3.MAK", "t3c": "T3.MAK", "t4": "T4.VBP", "t5": "T5.MAK",
+            "pong": "PongVB3.mak"}
+    want = {"t3c": ["upgrade", "oldform", "oldform", "dao", "loaderr"], "t2": ["oldform", "dao", "loaderr"],
+            "t4": ["invalidkey", "oldform", "loaderr"], "t5": ["upgrade", "oldform", "oldform", "oldform", "dao"],
+            "t3b": ["upgrade", "oldform", "oldform", "dao", "loaderr"], "t3": ["missing"] * 9 + ["oldform", "oldform",
+            "dao", "loaderr"], "pong": ["binary"] + ["missing"] * 13 + ["dao"]}
+    asked = []
+
+    def ask(kind, **kw):
+        asked.append((kind, kw))
+        return {"dao": ("dont", False), "oldform": "ok"}.get(kind, True)
+    norm = lambda b: _re.sub(rb"(?im)^(Object *= *.*)$", lambda m: m.group(1).lower(), b)
+    old = VM.LOAD_ASK
+    VM.LOAD_ASK = ask
+    try:
+        for name, pf in proj.items():
+            w = os.path.join(d, name)
+            _sh.copytree(os.path.join(src, name, "in"), w)
+            asked.clear()
+            p = VM.VBProject.open(os.path.join(w, pf), "cp1253")
+            assert [k for k, _ in asked] == want[name], (name, [k for k, _ in asked])
+            p.save()
+            for f in sorted(os.listdir(os.path.join(src, name, "expected"))):
+                exp = open(os.path.join(src, name, "expected", f), "rb").read()
+                got = open(os.path.join(w, f), "rb").read()
+                assert norm(got) == norm(exp), (name, f, got.decode("cp1253", "replace")[:3000])
+        msgs = [kw.get("message", "") for k, kw in asked]
+        assert msgs[0] == "'FRMVB3.FRM' is in binary format and cannot be loaded into VB6.--Continue Loading Project?"
+        assert all(_re.match(r"^(File|Path) not found: '.+\\.+\.VBX'--Continue Loading Project\?$", m) for m in msgs[1:14])
+        # No to a question: the project is not opened (VB6 closes it)
+        w = os.path.join(d, "t3c2")
+        _sh.copytree(os.path.join(src, "t3c", "in"), w)
+        VM.LOAD_ASK = lambda kind, **kw: kind != "upgrade"
+        try:
+            VM.VBProject.open(os.path.join(w, "T3.MAK"), "cp1253")
+            raise AssertionError("Cancel Load opened the project")
+        except VM.ProjectLoadCancelled:
+            pass
+        # the main window: File > Open Project of a .MAK (the questions answered), the project as VB6 shows it
+        VM.LOAD_ASK = ask
+        mw = MainWindow()
+        mw.confirm_discard = lambda *a, **k: True
+        assert mw.open_project(os.path.join(d, "t3c2", "T3.MAK"))
+        assert mw.project.name == "T3" and [m.name for m in mw.project.modules] == ["Form1", "Form2", "MODULE11"]
+        assert mw.project.any_dirty() and mw.project.modules[0].dirty and not mw.project.modules[2].dirty
+        VM.LOAD_ASK = lambda kind, **kw: False
+        n = mw.project
+        assert not mw.open_project(os.path.join(src, "t3", "in", "T3.MAK")) and mw.project is n
+        mw.close()
+    finally:
+        VM.LOAD_ASK = old
+    # the dialogs of VB6
+    up = VD.UpgradeDialog(None, ["CMDIALOG.VBX", "GRID.VBX"], ["FOOBAR.VBX"])
+    assert up.windowTitle() == "Custom Control Upgrade" and up.up.count() == 2 and up.nokey.item(0).text() == "FOOBAR.VBX"
+    dao = VD.DaoDialog(None)
+    assert dao.dont.text() == "Don't display this dialog in the future." and "DAO 2.5 Object Library" in VD.DAO_TEXT
+
+
+TESTS = {"t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir}

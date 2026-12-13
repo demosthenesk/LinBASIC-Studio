@@ -28,6 +28,10 @@ static void rep_attach(ddb *d);
 static int rep_ddl_check(ddb *d, const char *table, int create);
 static vbvar rep_db_member(ddb *d, const char *name, int set, vb_i32 argc, vbvar *argv, int *found);
 static vbvar rep_td_member(dtd *t, const char *name, int set, vb_i32 argc, vbvar *argv, int *found);
+struct deng; struct dqd;                         /* phase 43 (daocompat.inc) */
+static vbvar compat_member(vbobj o, ddb *d, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found);
+static vbvar compat_qd_member(vbobj o, struct dqd *q, const char *name, vb_i32 argc, vbvar *argv, int *found);
+static vbvar compat_engine_member(struct deng *e, const char *name, vb_i32 argc, vbvar *argv, int *found);
 static int rep_props_append(dprop *p, vbobj owner);
 
 const char *dao_src = "DAO.Database";
@@ -586,6 +590,7 @@ static vbvar engine_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, 
     int set = kind == VBM_LET || kind == VBM_SET;
     *found = 1;
     dao_src = "DAO.DBEngine";
+    { int f2; vbvar cv = compat_engine_member(e, name, argc, argv, &f2); if (f2) return cv; }   /* phase 43 */
     if (!strcmp(name, "workspaces") || !strcmp(name, "")) {
         if (!ws0_ready(e)) return vb_v_empty();
         if (argc == 0) return dao_retobj((vbobj)e->wss);
@@ -1969,6 +1974,10 @@ static vbvar db_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbva
         free(old); free(nw);
         return vb_v_empty();
     }
+    {                                           /* DAO 2.x: CreateDynaset ... (phase 43, daocompat.inc) */
+        int f2; vbvar cv = compat_member(o, d, name, kind, argc, argv, &f2);
+        if (f2) return cv;
+    }
     *found = 0;
     return vb_v_empty();
 }
@@ -2439,6 +2448,7 @@ static vbvar querydef_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc
     dao_src = "DAO.QueryDef";
     ddb *d = q->db ? DB(q->db) : 0;
     if (d && d->closed) { dao_raise(3420, "DAO.QueryDef", "Object invalid or no longer set."); return vb_v_empty(); }
+    { int f2; vbvar cv = compat_qd_member(o, q, name, argc, argv, &f2); if (f2) return cv; }   /* phase 43 */
     if (!strcmp(name, "parameters") || !strcmp(name, "")) {
         q->params->loaded = 1;
         if (argc == 0) return dao_retobj((vbobj)q->params);
@@ -2618,8 +2628,18 @@ extern int dao_rs_coltype(vbobj o, int col);
 extern vbvar dao_rs_bookmark(vbobj o, int row);
 extern int dao_rs_bmrow(vbobj o, vbvar bm);
 static int is_dao_rs(vbobj o) { o = o ? vb_oid(o) : 0; return o && o->cls == &vb_cls_dao_recordset; }
+/* TypeName of a collection of DAO: TableDefs, Fields, Indexes ... as VB6 gives it (VB6 oracle DEV-43 d5: rs.Indexes) */
+static const char *dao_typename(vbobj o)
+{
+    if (o->cls != &vb_cls_dao_coll) return 0;
+    dcoll *c = (dcoll *)o;
+    if (c->kind <= 0 || c->kind >= (int)(sizeof COLL_NAMES / sizeof COLL_NAMES[0]) || c->kind == C_IXFIELDS) return 0;
+    return *COLL_NAMES[c->kind] ? COLL_NAMES[c->kind] : 0;
+}
+
 void vb_db_init(void)
 {
+    vb_otypename_hook = dao_typename;
     vb_dbhooks.is_dao_rs = is_dao_rs;
     vb_dbhooks.dao_shape = dao_rs_shape;
     vb_dbhooks.dao_cell = dao_rs_cell;
@@ -2644,3 +2664,5 @@ void vb_db_init(void)
     extern vbobj rdo_rs_inner(vbobj o);
     vb_dbhooks.rdo_inner = rdo_rs_inner;
 }
+
+#include "daocompat.inc"                     /* phase 43: the DAO 2.5/3.51 Compatibility Library */

@@ -302,6 +302,7 @@ extern VB_IMPORT vbobj (*vb_obj_inner)(vbobj o);          /* the object behind a
 void *vb_ofields(vbobj o, void *dummy);        /* error 91 if Nothing (returns dummy then) */
 vb_bool vb_typeof(vbobj o, const vb_class *c); /* TypeOf o Is c (c = 0: Object) */
 vbs vb_otypename(vbobj o);
+extern VB_IMPORT const char *(*vb_otypename_hook)(vbobj o);   /* 0, or a name of the object's own */
 vbvar vb_late(vbvar target, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv);  /* name "" = default member */
 vbvar vb_late_o(vbobj target, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv);
 /* late binding with named arguments (x.PrintOut Copies:=2): the last nnamed of argv are named (names); an object of

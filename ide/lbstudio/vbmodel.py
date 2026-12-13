@@ -57,6 +57,15 @@ class CodePageError(OSError):
     """the project was not written: characters its code page has not (shown like other errors of a save)"""
 
 
+# the questions of opening a project of VB3 / VB4 (phase 43, vb3conv.py): (kind, **kw) -> the answer; None: the
+# answers of nobody (continue, OK, no DAO reference); the main window asks them with VB6's dialogs
+LOAD_ASK = None
+
+
+class ProjectLoadCancelled(Exception):
+    """the user answered No / Cancel Load to a question of the load (VB6 closes the project)"""
+
+
 def codepage_label(cp):
     return f"{cp} ({CODEPAGE_NAMES[cp]})" if cp in CODEPAGE_NAMES else cp
 
@@ -431,6 +440,11 @@ class VBProject:
     # ------------------------------------------------------------------ files
     @classmethod
     def open(cls, path, encoding=None):
+        from lbvc.project import vb3
+        if vb3.is_vb3_mak(path):                # a project of VB3 (phase 43)
+            return cls.open_mak(path, encoding)
+        from . import vb3conv
+        ask = LOAD_ASK or vb3conv._ask_default
         p = cls()
         p.encoding = encoding or p.encoding
         p.path = os.path.abspath(path)
@@ -438,12 +452,62 @@ class VBProject:
         if p.vbp.codepage and p.vbp.codepage != p.encoding:   # its own code page ([LinBASIC] CodePage)
             p.encoding = p.vbp.codepage
             p.vbp = load_project(p.path, p.encoding)
+        before = [list(e) for e in p.vbp.entries]
+        if not vb3conv.vb4_vbp(p.vbp, p.encoding, ask):   # a project of VB4: its keys as VB6 reads them
+            raise ProjectLoadCancelled()
+        p.dirty = p.vbp.entries != before
         p.load_ext_components()
+        all_ok, logs = False, []
         for kind, name, rel in p.vbp.members():
             full = p.vbp.resolve(rel)
             sf = load_source(full, encoding=p.encoding) if os.path.exists(full) else None
             m = Module(p, kind, sf.name if sf is not None and sf.name else name, rel, sf)
+            if sf is not None and kind == "Form" and vb3conv.is_old_form(sf):   # a form of VB4 (VERSION 4.00)
+                if not all_ok:
+                    all_ok = ask("oldform", path=full) == "all"
+                lines = vb3conv.upgrade_vb4_form(sf, p.encoding)
+                m.dirty = p.dirty = True
+                if lines:
+                    log = os.path.splitext(full)[0] + ".log"
+                    try:
+                        with open(log, "wb") as f:
+                            f.write(("\r\n".join(lines) + "\r\n").encode(p.encoding, errors="replace"))
+                        logs.append(log)
+                    except OSError:
+                        pass
             p.modules.append(m)
+        for log in logs:
+            ask("loaderr", path=log)
+        return p
+
+    @classmethod
+    def open_mak(cls, path, encoding=None):
+        """a .MAK of VB3: the questions of VB6, then a project of VB6 under the name of the .MAK (its forms
+        converted, not saved yet: Save writes them in the format of VB6, as VB6 does)"""
+        from . import vb3conv
+        ask = LOAD_ASK or vb3conv._ask_default
+        p = cls()
+        p.encoding = encoding or p.encoding
+        p.path = os.path.abspath(path)
+        res = vb3conv.convert_mak(p.path, p.encoding, ask)
+        if res is None:
+            raise ProjectLoadCancelled()
+        text = "\n".join(f"{k}={v}" for k, v in res.vbp_lines) + "\n"
+        p.vbp = Project.parse(text, p.path, True, p.encoding)
+        p.load_ext_components()
+        for kind, name, rel, sf, dirty in res.members:
+            if sf is None:
+                from lbvc.project.fsutil import ci_path
+                full = ci_path(p.vbp.resolve(rel))
+                sf = load_source(full, encoding=p.encoding) if os.path.isfile(full) else None
+            if sf is not None:
+                sf.encoding = p.encoding
+            m = Module(p, kind, name, rel, sf)
+            m.dirty = dirty
+            p.modules.append(m)
+        p.dirty = True
+        for log, _lines in res.logs:
+            ask("loaderr", path=log)
         return p
 
     @classmethod

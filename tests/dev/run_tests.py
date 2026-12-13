@@ -230,7 +230,7 @@ def xwin_server():
 
 def main():
     names = sys.argv[1:] or sorted(os.path.basename(d) for d in glob.glob(os.path.join(HERE, '*')) if os.path.isdir(d)
-                                   and glob.glob(os.path.join(d, '*.vbp'))
+                                   and (glob.glob(os.path.join(d, '*.vbp')) or glob.glob(os.path.join(d, '*.MAK')))
                                    and not os.path.exists(os.path.join(d, 'run_check.py')))
     names = [n for n in names if n != 'sysinfo']
     rt = find_runtime()
@@ -273,6 +273,8 @@ def exe_vbp(src):
     """the project of the test: the Standard EXE one when the folder also has the ActiveX control project its form
     uses (f_drep*: RepCtl.vbp next to DRepTest.vbp)"""
     vbps = sorted(glob.glob(os.path.join(src, '*.vbp')))
+    if not vbps:                                # a project of VB3 (f_vb343): its .MAK, converted by lbvc
+        return sorted(glob.glob(os.path.join(src, '*.MAK')))[0]
     for v in vbps:
         for line in open(v, encoding='cp1252', errors='replace'):
             if line.strip().lower().replace(' ', '') == 'type=exe':
@@ -300,6 +302,9 @@ def run_all(names, rt, target):
             pending += 1
             continue
         try:
+            if vbp.lower().endswith('.mak'):
+                from lbvc.driver import mak_input
+                vbp = mak_input(vbp, 'cp1252')
             csrc, _ = compile_project([vbp])
         except Exception as e:
             print(f"FAIL {n} (compile): {e}")

@@ -1,0 +1,31 @@
+Caption=VB3 Form One
+Form font=MS Sans Serif| 8,25 |True|False
+Label1=A label|Times New Roman| 12 |True|True|Times New Roman
+Text1=hello vb3|Courier New| 9,75 |False
+Check1= 1  Option1=True
+List1= 2  two
+Cmd=First|Second|True| 2 
+Counter= 2 
+Menu=&File|&Open...|E&xit
+Shape= 3  Line= 6360 
+Size= 6960  5295  6720  4425 
+Module=VB3! G= 1 
+Form2=VBX Form
+  SSPanel1 SSPanel
+  SSCheck1 SSCheck
+  SSCommand1 SSCommand
+  Grid1 Grid
+  Spin1 SpinButton
+  Gauge1 Gauge
+  MaskEdBox1 MaskEdBox
+  MSComm1 MSComm
+  CMDialog1 CommonDialog
+  Outline1 Outline
+  FooBox1 PictureBox
+  OLE1 OLE
+Panel=3D Panel Check3D=True
+Grid= 5  4 
+Gauge= 50  200 
+Mask=###-####
+Comm=2400,n,8,1
+Dlg=Pick one

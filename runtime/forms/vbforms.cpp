@@ -5712,10 +5712,14 @@ extern "C" vbvar vbf_form_member(vbobj o, const char *name, vb_i32 kind, vb_i32 
     }
     if (n == "width" || n == "height") {
         bool wd = n == "width";
-        if (!set) {                             /* before it is shown, Height has no menu bar yet (VB6: 2565, then
-                                                 * 2865 at the Resize of Show, t21 geo in Windows 7) */
+        if (!set) {                             /* a run of the IDE: before it is shown, Height has no menu bar yet
+                                                 * (VB6 IDE: 2565, then 2865 at the Resize of Show, t21 geo in Windows 7);
+                                                 * a made program has it from the Load (VB6 exe: 2865, DEV-43 geo / mh) */
             double v = wd ? st->winw : st->winh;
-            if (!wd && !st->shown_once && menu_shown(st) && !st->mdichild && eff_bstyle(st) != 0) v -= MENU_PX * TPP;
+            static int ide_run = -1;
+            if (ide_run < 0) { const char *e = getenv("VBRT_IDE_RUN"); ide_run = e && *e && strcmp(e, "0") != 0; }
+            if (!wd && ide_run && !st->shown_once && menu_shown(st) && !st->mdichild && eff_bstyle(st) != 0)
+                v -= MENU_PX * TPP;
             return vb_v_f((float)v);
         }
         double v = vb_v2d(val);

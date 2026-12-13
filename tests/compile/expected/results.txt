@@ -683,3 +683,18 @@ S & Len(g): s1
 print: s 2 
 S1 N2 
 end
+==== c72_dao36_createdynaset 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\DEV-43\comp\c72_dao36_createdynaset\c72_dao36_createdynaset.bas', Line 3 : Function or interface marked as restricted, or the function uses an Automation type not supported in Visual Basic
+Build of 'c72_dao36_createdynaset.exe' failed.
+==== c73_dao351_freelocks 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\DEV-43\comp\c73_dao351_freelocks\c73_dao351_freelocks.bas', Line 2 : Function or interface marked as restricted, or the function uses an Automation type not supported in Visual Basic
+Build of 'c73_dao351_freelocks.exe' failed.
+==== c74_dao25_dynaset 
+
+Build of 'c74_dao25_dynaset.exe' succeeded.
+Nothing Nothing Nothing
+freelocks 0
+createdynaset 91
+3.51

@@ -2629,8 +2629,16 @@ class MainWindow(QMainWindow):
                     raise ValueError("the group has no projects")
                 p = group.startup
             else:
-                p = VBProject.open(path, self.codepage())
+                from . import vbmodel as _vm
+                from .vb3dialogs import Asker
+                old_ask, _vm.LOAD_ASK = _vm.LOAD_ASK, (_vm.LOAD_ASK or Asker(self))   # VB3 / VB4 (phase 43)
+                try:
+                    p = VBProject.open(path, self.codepage())
+                finally:
+                    _vm.LOAD_ASK = old_ask
         except Exception as e:                  # noqa: BLE001 - shown to the user
+            if type(e).__name__ == "ProjectLoadCancelled":
+                return False                    # (No / Cancel Load: VB6 opens nothing)
             self.message(f"Can't open {path}: {e}", "error", show=True)
             return False
         if not self.res_confirm():

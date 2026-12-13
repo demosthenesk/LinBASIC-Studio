@@ -34,7 +34,13 @@
 > `Synchronize` (both ways, export, import), the version of each record and field as Jet tracks it, conflicts with
 > `<table>_Conflict`, `ConflictTable` and `MSysConflicts`, `ReplicaFilter` and `PopulatePartial`, in Jet's own
 > fields and system tables, so Jet and Access synchronize with the replicas of LinBASIC Studio and the other way
-> round (see [Replication](#replication)).
+> round (see [Replication](#replication)). **Projects of VB3 and VB4** (16-bit): File → Open Project opens a
+> `.MAK` of VB3 and a `.VBP` of VB4-16 as VB6 does: the same questions (binary forms, missing `.VBX` files, the Custom
+> Control Upgrade dialog, the DAO 2.5 library), the `.VBX` controls upgraded to their `.ocx` (the others to
+> PictureBoxes), the forms of VB2, VB3 and VB4 saved in VB6's format with their `.log` files, byte for byte as VB6
+> writes them; `lbvc` compiles a `.MAK` too, and the **DAO 2.5/3.51 Compatibility Library** (`CreateDynaset`,
+> `CreateSnapshot`, `OpenTable`, `ListTables`, `ListFields`, `Dynaset`, `Snapshot`, `Table` ...) runs the code of
+> VB3 that uses them (see [Projects of VB3 and VB4](#projects-of-vb3-and-vb4)).
 >
 > **1.8.0** has **DirectPlay of DirectX 7** (`DirectPlay4`,
 > `DirectPlayLobby3`): sessions over TCP/IP with players, groups, messages, chat and the system messages, on one
@@ -225,6 +231,7 @@ they did on Windows: the same events in the same order, the same numbers and dat
 * [Console programs](#console-programs)
 * [Examples](#examples)
 * [The IDE](#the-ide)
+* [Projects of VB3 and VB4](#projects-of-vb3-and-vb4)
 * [Add-Ins and wizards](#add-ins-and-wizards)
 * [The language](#the-language)
 * [Forms and controls](#forms-and-controls)
@@ -657,6 +664,50 @@ VB6 writes, so the projects go on working in VB6.
     * Line and Column in the status bar
   * **Jet:** no CHECK constraints, triggers or Filter by Owner. Its stored procedures and views are its
     queries
+
+## Projects of VB3 and VB4
+
+File → Open Project (and `lbvc`) opens a project of Visual Basic 3.0 (`.MAK`) or of Visual Basic 4.0 16-bit (`.VBP`)
+the way VB6 does, and asks what VB6 asks, in its order:
+
+* a form saved in the **binary format** of VB3 cannot be loaded ("... is in binary format and cannot be loaded into
+  VB6"): Yes leaves it out of the project. Save it as text in VB3 first (File → Save As, *Save as Text*)
+* a `.VBX` that is not there: "File not found" (or "Path not found"), Continue Loading Project? `MSOLE2.VBX` is left
+  out; a `.VBX` that is a text file becomes a module, as in VB6
+* the **Custom Control Upgrade** dialog, for the `.VBX` files that are there: the controls that are upgraded to their
+  32-bit `.ocx` (CMDIALOG, GRID, GAUGE, MSCOMM, MSMASKED, MSOUTLIN, SPIN, THREED, GRAPH, PICCLIP, MCI, MSMAPI, ANIBUTON,
+  KEYSTAT: the `[VBX Conversions32]` of VB6's `VB.INI`) and those that have no upgrade, which become **PictureBoxes**
+* "This file was saved in a previous version of Visual Basic", OK / OK For All, for each form
+* the **DAO 2.5** question (Add / Don't Add, *Don't display this dialog in the future*, which LinBASIC Studio remembers)
+* "Errors during load. Refer to '...log' for details"
+
+The project is then the one VB6 makes: the `.MAK` is saved as a `.vbp` under its own name, the forms (of VB2, VB3 and
+VB4) in VB6's format: `VERSION 5.00`, the `VB.` classes, `Appearance`, `BackColor`, `ForeColor`, the font of VB3
+(MS Sans Serif 8.25 bold), `ClientLeft` / `ClientTop` / `ClientWidth` / `ClientHeight` in whole pixels, `TabIndex`,
+the `Object =` lines of the `.ocx` files with the properties of each control as the `.ocx` writes them, `Private`
+event procedures; and a `.log` file for each form with the lines VB6 writes (a class that was not loaded, a property
+name that is invalid). A project of VB4-16 gets its 16-bit `.ocx` files as their 32-bit ones, and its references in
+VB6's order. All these files are byte for byte the ones VB6 writes (checked with VB6 on the forms, projects and
+controls of the tests).
+
+`lbvc` compiles a `.MAK` itself (it converts it first, in a temporary folder, as the IDE does, with VB6's answers
+to the questions and *Add* to the DAO 2.5 one).
+
+**The DAO 2.5/3.51 Compatibility Library.** The *Add* of the DAO question references it, as in VB6. It is DAO 3.51
+(Jet 3.5) with the members of DAO 2.x that DAO 3.x keeps hidden:
+
+* `Database.CreateDynaset`, `CreateSnapshot`, `OpenTable`, `ListTables`, `ListFields`, `ExecuteSQL` (ODBC
+  databases only: on Jet it is error 3001, as in DAO), `OpenQueryDef`, `DeleteQueryDef`, `BeginTrans`, `CommitTrans`,
+  `Rollback`
+* `QueryDef.CreateDynaset`, `CreateSnapshot`, `ListParameters`; `DBEngine.FreeLocks`, `SetDefaultWorkspace`,
+  `SetDataAccessOption` (also without `DBEngine.`)
+* `Recordset.CreateDynaset`, `CreateSnapshot` (with its `Filter` and `Sort`), `ListFields`, `ListIndexes`, `Indexes`
+* the types `Dynaset`, `Snapshot` and `Table` (a `Recordset`)
+
+The recordsets these members give are those of DAO 2.x, as in VB6: `Type`, `AbsolutePosition`, `EditMode` and the
+other properties DAO 2.x did not have are error 3251 on them, and `ListTables`, `ListFields`, `ListIndexes` and
+`ListParameters` give the snapshots of DAO 2.x with their fields. Without the library (a reference to DAO 3.51 or
+3.6) these members are a compile error ("Function or interface marked as restricted ..."), as in VB6.
 
 ## Add-Ins and wizards
 
@@ -4196,6 +4247,16 @@ network and no access to your desktop session or your screen.
   * the update callbacks of a device (`AddUpdateCallback`) are kept but not called;
   * compressed `.x` files (`tzip`, `bzip`) are not read;
   * hardware devices (`IID_IDirect3DHALDevice`) are made as the RGB device.
+* **Projects of VB3 and VB4:** forms in the binary format of VB3 are not loaded (VB6 does not load them either); a
+  `.VBX` control is upgraded only when its `.VBX` file is there (as in VB6). A missing folder of a `.VBX`, such as
+  `C:\WINDOWS\SYSTEM`, is looked for in the Wine prefix (`$WINEPREFIX`, or `~/.wine`), so the question can say
+  "Path not found" where Windows says "File not found". The `Object =` lines can differ from VB6's in the case of the
+  file name (VB6 itself writes `COMDLG32.OCX` or `comdlg32.ocx`), and the `.vbp` has no `VersionCompanyName` (VB6 takes
+  it from the registered organization of Windows). The `.FRX` files of VB3 (pictures, lists) are read as VB6 reads
+  them, but no project of VB3 with them was at hand to check. *Upgrade ActiveX Controls* of Project → Properties (VB6's
+  `NoControlUpgrade`) is not offered: a 16-bit `.ocx` of VB4 always becomes its 32-bit one, as with VB6's default.
+  In `ListTables` the `RecordCount` of the system tables (`MSys...`) is not Jet's; in `ListFields`, `SourceTable` and
+  `SourceField` of a field of an expression are empty (Jet names the first field the expression uses).
 * **The IDE is in English only.**
 
 ## Building from source
