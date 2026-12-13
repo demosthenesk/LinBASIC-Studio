@@ -25,6 +25,9 @@
 > program or over HTTP with Microsoft's RDS Transport Protocol and Advanced Data TableGram: a program reaches the
 > `msadcs.dll` of an IIS, and the new server `lbrdsd` serves the RDS clients of LinBASIC and of VB6 (see
 > [Remote Data Services (RDS)](#remote-data-services-rds)).
+> **Addresses in a `LongLong`** on 64-bit (issue #13): a `ByVal ... As LongLong` of a `Declare` whose name says it is
+> a pointer (`lpString2`, `pData`, `SrcPtr`) gets the real address of a `VarPtr`, `StrPtr` or `AddressOf` number, as
+> a `Long` does (see [Data in object files](#data-in-object-files)).
 >
 > **1.8.0** has **DirectPlay of DirectX 7** (`DirectPlay4`,
 > `DirectPlayLobby3`): sessions over TCP/IP with players, groups, messages, chat and the system messages, on one
@@ -2145,10 +2148,29 @@ s = Left$(s, InStr(s, vbNullChar) - 1)                       ' "This is a test."
   its system (`win32\`, `win64\`, `linux/`), as above.
 * On Linux, `objcopy -I binary -O elf64-x86-64 --redefine-sym _binary_Text_txt_start=pString Text.txt Text.o`
   makes the object of a file with the name the `Declare` above uses (`Lib "Text.obj"` finds `Text.o`).
-* The address is the program's own: on 64-bit systems it is a `Long` the runtime knows, not a real address in a
-  `LongLong` (a `Declare` that takes `ByVal ... As LongLong` gets the number as it is).
+* The address is the program's own: on 64-bit systems it is a number the runtime knows, which it turns into the
+  real address when it goes to a `Declare` as `ByVal ... As Long` (or `LongPtr`, a `Long` here), and as
+  `ByVal ... As LongLong` when the name of the parameter says it is a pointer, in the naming of the Windows API:
+  `lp…` (`lpString2`, `lpBuffer`), `p` and a capital (`pData`, `pvSrc`, `pszText`), or a name with `Ptr` or `Addr`
+  in it (`SrcPtr`, `lpAddress`). A `LongLong` of another name (`liDistanceToMove`, `qwSize`, `Offset`) is a
+  number and the procedure gets it as it is, so file offsets and sizes are never taken for addresses:
 
-This is the test `tests/link/t_extern` (Erol-2022's `Text.obj` of the issue).
+  ```vb
+  Private Declare PtrSafe Function lstrcpynA Lib "kernel32" (ByVal lpString1 As String, _
+      ByVal lpString2 As LongLong, ByVal iMaxLength As Long) As Long
+
+  Dim pStr As LongLong, s As String
+  pStr = AddressOf pString                                  ' the number of the runtime, in a LongLong
+  s = String$(1024, vbNullChar)
+  lstrcpynA s, pStr, 1023                                   ' "This is a test." on 64-bit Windows and Linux
+  lstrcpynA s, pStr + 5, 1023                               ' "is a test."
+  ```
+
+  On 32-bit Windows a pointer of the API is a `Long` (or `LongPtr`): a `LongLong` is 8 bytes on the stack, where
+  the procedure takes 4.
+
+This is the test `tests/link/t_extern` (Erol-2022's `Text.obj` of the issue), and `tests/link/t_llptr` for the
+addresses in a `LongLong`.
 
 ### Assembler
 

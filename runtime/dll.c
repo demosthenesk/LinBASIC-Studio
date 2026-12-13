@@ -2693,6 +2693,15 @@ static void *real_proc(vb_declare *d)
     return f;
 }
 #endif
+/* a ByVal LongLong of a Declare whose name says it is a pointer (lpString2, pData, lpBuf, SrcPtr ...: cgen marks it
+   d = 1) holding a number of the map (VarPtr, StrPtr, AddressOf of an object file ...): the real address for the
+   procedure, 64-bit (issue #13, Erol's ByVal lpString2 As LongLong) - a LongLong of another name stays a number */
+static vb_i64 ll_addr(vb_i64 v)
+{
+    if (sizeof(void *) == 4 || v < 0x00100000 || v > 0x7FF00000) return v;
+    amap *m = map_find(v, 1);
+    return m ? (vb_i64)(intptr_t)(m->real + (v - m->fake)) : v;
+}
 #ifdef _WIN32
 /* an argument that is a VarPtr/StrPtr number: the real address for the DLL (64-bit Windows) */
 static __attribute__((unused)) vb_i64 real_int(vb_i64 v)
@@ -3831,6 +3840,9 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
         for (int i = 0; i < argc; i++) if (argv[i].kind == VBD_INT) argv[i].i = real_int(argv[i].i);
 #endif
 #endif
+        if (sizeof(void *) == 8 && !(d->lib && d->lib[0] == '*'))   /* (not a method of a vtable) */
+            for (int i = 0; i < argc; i++)
+                if (argv[i].kind == VBD_CUR && argv[i].d != 0) argv[i].i = ll_addr(argv[i].i);
         vb_i64 q[16] = { 0 }; double dd[16] = { 0 }; int isd[16] = { 0 };
 #if defined(_WIN32) && defined(_WIN64)
         vb_i64 wide8[16];

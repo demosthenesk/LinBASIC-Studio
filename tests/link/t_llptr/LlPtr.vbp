@@ -1,0 +1,4 @@
+Type=Exe
+Module=ModLl; ModLl.bas
+Startup="Sub Main"
+Name="LlPtr"

@@ -346,6 +346,16 @@ OWN_COCLASSES = {
 }
 
 
+def ptr_param_name(name):
+    """a parameter name that says it is a pointer, in the naming of the Windows API: lp... (lpString2, lpBuffer),
+    p and a capital (pData, pvSrc, psz...), ...Ptr / ...Addr... (SrcPtr, lpAddress) - a ByVal LongLong of such a
+    name gets the real address of a VarPtr / StrPtr / AddressOf number on 64-bit (dll.c ll_addr); a LongLong of
+    another name (liDistanceToMove, qwSize, Offset) is a number - lParam too (MAKELPARAM, x + y * 65536)"""
+    return bool(re.match(r'lp[a-zA-Z0-9_]', name) or
+                re.match(r'(p|pv|psz|pb|pw|pch|ph|pp|ppv|pdw|pcb)([A-Z0-9_]|$)', name) or
+                re.search(r'ptr|addr', name, re.I))
+
+
 def own_uses_forms(fn):
     """a class of OWN_COCLASSES the forms runtime has (DirectX); the others are libvbrt's"""
     return not fn.startswith('vb_mts_')
@@ -6127,7 +6137,11 @@ class ProcGen:
                 elif t == 'Single':                  # 4 bytes on the stack of x86, a float in XMM on x86-64
                     out.append(f"{{ VBD_SNG, 0, (double)({self.conv(x, t, a)}), 0, 0 }}")
                 elif t in ('Currency', 'LongLong'):  # its 8 bytes
-                    out.append(f"{{ VBD_CUR, (vb_i64)({self.conv(x, t, a)}), 0, 0, 0 }}")
+                    # a ByVal LongLong parameter whose name says it is a pointer (lpString2, pData, SrcPtr): d = 1,
+                    # dll.c ll_addr gives the procedure the real address of a VarPtr / StrPtr / AddressOf number
+                    mark = 1 if (t == 'LongLong' and p.t == 'LongLong' and this is None and
+                                 ptr_param_name(getattr(p, 'name', '') or '')) else 0
+                    out.append(f"{{ VBD_CUR, (vb_i64)({self.conv(x, t, a)}), {mark}, 0, 0 }}")
                 elif is_obj(t) and this is not None:
                     # a method of a vtable (a type library): VB6 pushes the interface pointer the variable holds -
                     # that of its type (CreateBitmapFromWicBitmap(ByVal cConverter, ...) of The trick's Direct2D:

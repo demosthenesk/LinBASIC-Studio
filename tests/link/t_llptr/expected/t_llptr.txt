@@ -1,0 +1,7 @@
+number True
+number2 1048576
+copy 5 [Hello]
+extern [This is a test.]
+offset [is a test.]
+strptr 131
+varptr 10
