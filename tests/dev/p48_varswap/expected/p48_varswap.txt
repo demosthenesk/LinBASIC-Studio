@@ -1,6 +1,7 @@
 typed array via Variant: 30 20 10
 set via Variant: 99
 Variant array: 1 3 2
+recursive call to ByRef Variant: 3
 push: p 25 ubound 32 S(25) 25
 out of range err 9
 end

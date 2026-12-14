@@ -4684,7 +4684,8 @@ class ProcGen:
         if not all(g is not None and g.kind != 'named' and self.pure(g) for g in x.args):
             return False
         sy = self._lookup_quiet(x.base)
-        return sy is not None and sy.kind == 'var' and not sy.array and sy.t == 'Variant'
+        return sy is not None and sy.kind == 'var' and not sy.array and sy.t == 'Variant' \
+            and getattr(sy, 'storage', None) != 'ret'
 
     def order_args(self, args):
         """VB evaluates the arguments of a call from left to right, C in any order: with two or more
@@ -6398,7 +6399,8 @@ class ProcGen:
             if not p.byval and p.t == 'Variant' and a.kind == 'apply' and a.args and a.base.kind == 'name' \
                     and all(g is not None and g.kind != 'named' for g in a.args):
                 vsy = self._lookup_quiet(a.base)
-                if vsy is not None and vsy.kind == 'var' and not vsy.array and vsy.t == 'Variant':
+                if vsy is not None and vsy.kind == 'var' and not vsy.array and vsy.t == 'Variant' \
+                        and getattr(vsy, 'storage', None) != 'ret':   # (F(x) in Function F: a call, mdJson)
                     # v(i) of a Variant that holds an array, to a ByRef Variant: the element ByRef, as VB6 - what the
                     # procedure leaves comes back into it (VB6 oracle DEV-48/varswap: SWAP ArrayName(i), ArrayName(j))
                     vv = self.var_ref(vsy)

@@ -21,6 +21,15 @@ Private Sub Push(ByRef Stack As Variant, ByRef StackPointer As Single, ByVal Sta
     StackPointer = StackPointer + 1
     Stack(StackPointer) = StackItem
 End Sub
+Private Sub Keep(A As Variant, B As Variant)
+    A = B
+End Sub
+Private Function Depth(ByVal n As Integer) As Variant
+    Dim v As Variant
+    If n = 0 Then Depth = 0: Exit Function
+    Keep v, Depth(n - 1)
+    Depth = v + 1
+End Function
 Sub Main()
     Dim N() As Single, V As Variant, S() As Single, p As Single, k As Integer, n2 As Integer
     ReDim N(1 To 3)
@@ -36,6 +45,7 @@ Sub Main()
     For k = 1 To 25
         Push S(), p, k
     Next k
+    Lg "recursive call to ByRef Variant: " & Depth(3)
     Lg "push: p " & p & " ubound " & UBound(S) & " S(25) " & S(25)
     On Error Resume Next
     SwapIn N(), 3, 9
