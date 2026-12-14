@@ -12,6 +12,8 @@
 > paint, an owner form unloaded unloads the forms it owns (`QueryUnload` with `vbFormOwner`), `v(i)` of a `Variant`
 > holding an array passed `ByRef`, `ReDim Preserve` of such a `Variant`, `Property Get` ended by `End Sub`, ADO
 > `Open` with a bare `.mdb` path, `HtmlHelp` of `hhctrl.ocx`, `FindWindowEx` over the forms, and more.
+> **Bookmarks and breakpoints that stay:** the IDE keeps them in `<project>.lbw` next to the `.vbp`, and they come
+> back when the project opens again (see [The IDE](#the-ide)).
 
 > **1.10.0**: **the help files of WinHelp 3.0** (1990) are read on Linux
 > too, and the help window has the **hotspots of the pictures** of SHED (`.shg`: jumps, pop-ups, macros, the frames
@@ -643,6 +645,9 @@ VB6 writes, so the projects go on working in VB6.
     the shortcuts of VB6 (Ctrl+J, Ctrl+Shift+J, Ctrl+I, Ctrl+Shift+I, Ctrl+Space)
   * Comment / Uncomment Block, Bookmarks, Window → Split, Insert File, Add Procedure and
     Procedure Attributes
+  * the bookmarks and the breakpoints stay with the project: unlike VB6, they come back when the
+    project opens again, from `<project>.lbw` next to the `.vbp` (written when the project is saved or
+    closed; a mark finds its line by its text when the file changed outside the IDE)
   * File → Print with the options of VB6 (code, Form Image, Form As Text; Print to File as PDF)
 * **The Object Browser (F2):** the libraries, classes and members of VB / VBA / VBRUN, of the
   References and Components and of your own project, with Search and View Definition.

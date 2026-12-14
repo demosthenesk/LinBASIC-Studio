@@ -2449,6 +2449,7 @@ class MainWindow(QMainWindow):
             self.runner.stop()
         if ask and (not self.confirm_discard() or not self.res_confirm()):
             return
+        self.save_all_marks()                   # <project>.lbw, also when the code was not saved
         self.close_all_code()
         self.project = None
         self.group = None
@@ -2477,6 +2478,7 @@ class MainWindow(QMainWindow):
             return
         if not self.confirm_discard() or not self.res_confirm():
             return
+        self.save_all_marks()                   # (the project that was open: <project>.lbw)
         self.close_all_code()
         self.group = None
         if ptype == "Addin":                    # an add-in project (phase 12.5)
@@ -2524,6 +2526,7 @@ class MainWindow(QMainWindow):
             return self.add_project(project=q)
         if not self.confirm_discard() or not self.res_confirm():
             return None
+        self.save_all_marks()                   # (the project that was open: <project>.lbw)
         self.close_all_code()
         self.group = None
         self.project = q
@@ -2650,9 +2653,12 @@ class MainWindow(QMainWindow):
             return False
         if not self.res_confirm():
             return False
+        self.save_all_marks()                   # (the project that was open: its bookmarks and breakpoints kept)
         self.close_all_code()
         self.group = group
         self.project = p
+        for q in (group.projects if group is not None else [p]):
+            self.load_marks(q)                  # <project>.lbw
         self.res_rebind()
         self.S["last_dir"] = os.path.dirname(path)
         self.add_recent(path)
@@ -2690,6 +2696,7 @@ class MainWindow(QMainWindow):
         except OSError as e:
             self.message(f"Can't save the project: {e}", "error", show=True)
             return False
+        self.save_marks(p)                      # <project>.lbw: the bookmarks and the breakpoints
         for sw in self.code_windows.values():
             sw.widget().mark_saved()
         self.update_tree_marks()
@@ -3307,6 +3314,7 @@ class MainWindow(QMainWindow):
                     self.message(f"{path} is in the group already", "error", show=True)
                     return None
                 q = VBProject.open(path, self.codepage())
+                self.load_marks(q)              # <project>.lbw
             else:
                 names = {x.name.lower() for x in g.projects}
                 i = 1
@@ -3359,6 +3367,7 @@ class MainWindow(QMainWindow):
                 self.set_active(q)
                 if not self.save_project():
                     return
+        self.save_marks(q)                      # <project>.lbw
         for m in list(q.modules):
             for sw in (self.code_windows.get(m), self.design_windows.get(m)):
                 if sw:
@@ -3400,6 +3409,7 @@ class MainWindow(QMainWindow):
                 path += ".vbg"
             g.path = os.path.abspath(path)
         g.save()
+        self.save_all_marks()                   # (a project without changes is not saved: its .lbw all the same)
         self.add_recent(g.path)
         self.fill_tree()
         self.update_title()
@@ -3792,6 +3802,13 @@ class MainWindow(QMainWindow):
             m.breakpoints = lines
         return getattr(m, "breakpoints", set())
 
+    @staticmethod
+    def _bp_line_ok(text):
+        """a line that can have a breakpoint (VB6: "Can't set breakpoint on this line" for the others)"""
+        text = text.strip()
+        return not (not text or text.startswith("'") or text.lower().startswith(("dim ", "rem ")) or
+                    text.lower() in ("end sub", "end function", "end property"))
+
     def toggle_breakpoint(self):
         cw = self.current_cw()
         if cw is None:
@@ -3801,8 +3818,7 @@ class MainWindow(QMainWindow):
         text = ed.get_range(ed.line_start(line), ed.line_end(line)).strip()
         m = cw.module
         on = ed.SendScintilla(S.SCI_MARKERGET, line) & (1 << MARK_BP)
-        if not on and (not text or text.startswith("'") or text.lower().startswith(("dim ", "rem ")) or
-                       text.lower() in ("end sub", "end function", "end property")):
+        if not on and not self._bp_line_ok(text):
             self.message("Can't set breakpoint on this line", "error", show=True)   # VB6 says the same
             self.statusBar().showMessage("Can't set breakpoint on this line", 4000)
             return
@@ -3952,6 +3968,101 @@ class MainWindow(QMainWindow):
             if sw is not None and isinstance(sw.widget(), CodeWindow):
                 sw.widget().editor.SendScintilla(S.SCI_MARKERDELETEALL, stl.MARK_BOOKMARK)
             m.bookmarks = set()
+
+    # ---------------------------------------------------------------- <project>.lbw: the bookmarks and breakpoints kept
+    # VB6 forgets both when the project closes. LinBASIC Studio keeps them in its own file next to the .vbp (MR on
+    # Discord: a bookmark that does not vanish after closing the IDE), not in the .vbp or .vbw that VB6 rewrites:
+    #   {"version": 1, "modules": {"Module1.bas": {"bookmarks": [{"line": 3, "text": "..."}], "breakpoints": [...]}}}
+    # line counts from 1 in the code of the module (as the code window shows it); text is that line, so a mark finds
+    # its line again when the file changed outside the IDE or was not saved (the nearest line with the same text)
+    @staticmethod
+    def _lbw_path(p):
+        return os.path.splitext(p.path)[0] + ".lbw" if p is not None and p.path else None
+
+    def _code_lines(self, m):
+        sw = self.code_windows.get(m)
+        t = sw.widget().text() if sw is not None and isinstance(sw.widget(), CodeWindow) else m.code_text()
+        return t.replace("\r\n", "\n").split("\n")
+
+    def save_marks(self, p):
+        """the bookmarks and the breakpoints of a project into its .lbw (no marks: no file)"""
+        import json
+        path = self._lbw_path(p)
+        if path is None:
+            return
+        mods = {}
+        for m in p.modules:
+            lines, ent = self._code_lines(m), {}
+            for key, marks in (("bookmarks", self._bookmarks(m)), ("breakpoints", sorted(self._breakpoints(m)))):
+                if marks:
+                    ent[key] = [{"line": ln + 1, "text": lines[ln] if ln < len(lines) else ""} for ln in marks]
+            if ent:
+                mods[m.rel.replace("\\", "/")] = ent
+        try:
+            if not mods:
+                if os.path.exists(path):
+                    os.remove(path)
+                return
+            text = json.dumps({"version": 1, "modules": mods}, indent=1, ensure_ascii=False) + "\n"
+            try:
+                with open(path, encoding="utf-8") as f:
+                    if f.read() == text:
+                        return
+            except OSError:
+                pass
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+        except OSError as e:                    # (a folder the user cannot write to: the marks are not kept)
+            self.statusBar().showMessage(f"Can't save the bookmarks and breakpoints: {e}", 6000)
+
+    def save_all_marks(self):
+        for q in (self.group.projects if self.group is not None else [self.project] if self.project else []):
+            self.save_marks(q)
+
+    @staticmethod
+    def _mark_line(lines, ln, text):
+        """the line of a kept mark in the code of now: its own line if it has the same text, else the nearest one
+        that has it, else None"""
+        if text is None:
+            return ln if 0 <= ln < len(lines) else None
+        want = text.rstrip()
+        if 0 <= ln < len(lines) and lines[ln].rstrip() == want:
+            return ln
+        near = [i for i, s in enumerate(lines) if s.rstrip() == want]
+        return min(near, key=lambda i: (abs(i - ln), i)) if near else None
+
+    def load_marks(self, p):
+        """the bookmarks and the breakpoints of the project's .lbw into its modules (the code windows show them when
+        they open, F5 gets the breakpoints)"""
+        import json
+        path = self._lbw_path(p)
+        if path is None or not os.path.exists(path):
+            return
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+            mods = data.get("modules") or {}
+        except (OSError, ValueError, AttributeError):
+            return
+        byrel = {m.rel.replace("\\", "/").lower(): m for m in p.modules}
+        for rel, ent in mods.items():
+            m = byrel.get(str(rel).replace("\\", "/").lower())
+            if m is None or not isinstance(ent, dict):
+                continue
+            lines = self._code_lines(m)
+            for key in ("bookmarks", "breakpoints"):
+                got = set()
+                for e in ent.get(key) or []:
+                    try:
+                        ln = self._mark_line(lines, int(e.get("line", 0)) - 1, e.get("text"))
+                    except (TypeError, ValueError, AttributeError):
+                        continue
+                    if ln is not None and (key == "bookmarks" or self._bp_line_ok(lines[ln])):
+                        got.add(ln)
+                setattr(m, key, got)
+            sw = self.code_windows.get(m)
+            if sw is not None and isinstance(sw.widget(), CodeWindow):
+                self.restore_breakpoints(sw.widget())
 
     def add_procedure(self):
         """Tools > Add Procedure... (a code window must be the active window, as in VB6)"""
@@ -5307,6 +5418,7 @@ class MainWindow(QMainWindow):
         if not self.confirm_discard() or not self.res_confirm():
             e.ignore()
             return
+        self.save_all_marks()                   # <project>.lbw: the bookmarks and breakpoints for the next time
         self.S["geometry"] = bytes(self.saveGeometry().toHex()).decode()
         self.S["window_state"] = bytes(self.saveState().toHex()).decode()
         self.S.save()

@@ -30,6 +30,8 @@ checked in the files the IDE writes and in the program it runs.
                writes them (RecordsetType, RecordSource ...), F5 over the SQLite ODBC driver (when it is installed)
     t_objbrowser  the Object Browser (phase 8.1): libraries, classes, members, the details as VB6 shows them,
                Search, the project's members, View Definition, Definition on MsgBox, Go Back / Forward
+    t_marks_lbw  the bookmarks and the breakpoints kept in <project>.lbw (MR): save, open again, a file changed outside
+               the IDE, a project closed without saving its code, Clear All, a project group
     t_appicon47  the icon of LinBASIC Studio (phase 47): every size, transparent, the About box, the tools on their
                own, packaging/make-icons.py --check
     t_ec46     Edit and Continue (phase 46): a change in break mode goes on in the program (F5, Set Next
@@ -9681,6 +9683,112 @@ def t_appicon47(d):
     done(w)
 
 
+def t_marks_lbw(d):
+    """the bookmarks and the breakpoints kept in <project>.lbw (MR on Discord: a bookmark that does not vanish after
+    closing the IDE): Save Project writes it, Open Project reads it (the code windows and F5's breakpoints), a file
+    changed outside the IDE (the marks find their lines by their text, a changed line loses its mark), a project closed
+    without saving its code, Clear All: no file, a project group"""
+    import json
+    from lbstudio import styles as STL
+    from lbstudio.mainwindow import MARK_BP
+    w = MainWindow()
+    w.show()
+    p = w.project
+    w.add_module("Module")
+    m = p.module("Module1")
+    code(w, m, "Sub Main()\n    Dim x As Long\n    x = 1\n    x = x + 1\n    Debug.Print x\nEnd Sub\n")
+    f1 = p.module("Form1")
+    code(w, f1, "Private Sub Form_Load()\n    Me.Caption = \"a\"\nEnd Sub\n")
+
+    def mark(mod, line, bp=False):
+        cw = w.open_code(mod)
+        cw.editor.goto_line(line)
+        (w.toggle_breakpoint if bp else w.toggle_code_bookmark)()
+
+    mark(m, 3)
+    mark(m, 2, bp=True)
+    mark(f1, 1)
+    saves(os.path.join(d, "Form1.frm"), os.path.join(d, "Module1.bas"), os.path.join(d, "Marks.vbp"))
+    assert w.save_project()
+    lbw = os.path.join(d, "Marks.lbw")
+    data = json.load(open(lbw, encoding="utf-8"))
+    assert data == {"version": 1, "modules": {
+        "Form1.frm": {"bookmarks": [{"line": 2, "text": "    Me.Caption = \"a\""}]},
+        "Module1.bas": {"bookmarks": [{"line": 4, "text": "    x = x + 1"}],
+                        "breakpoints": [{"line": 3, "text": "    x = 1"}]}}}, data
+    assert not os.path.exists(os.path.join(d, "Marks.vbw"))     # (VB6's files are left alone)
+    vbp = os.path.join(d, "Marks.vbp")
+
+    def reopen():
+        w.close_group(ask=False)
+        assert w.project is None
+        assert w.open_project(vbp)
+        q = w.project
+        return q, q.module("Module1"), q.module("Form1")
+
+    # the project closed and opened again: the marks are back, in the code window and for F5
+    p, m, f1 = reopen()
+    assert w._bookmarks(m) == [3] and w._breakpoints(m) == {2} and w._bookmarks(f1) == [1]
+    cw = w.open_code(m)
+    assert cw.editor.SendScintilla(S.SCI_MARKERGET, 3) & (1 << STL.MARK_BOOKMARK)
+    assert cw.editor.SendScintilla(S.SCI_MARKERGET, 2) & (1 << MARK_BP)
+    assert w.breakpoint_list() == [("Module1", 2 + 1 + m.code_offset())], w.breakpoint_list()   # (F5 gets it)
+    # changed outside the IDE: two lines before them; the line of Form1's bookmark is not the same any more
+    w.close_group(ask=False)
+    bas = os.path.join(d, "Module1.bas")
+    t = open(bas, newline="").read()
+    first, rest = t.split("\r\n", 1)
+    open(bas, "w", newline="").write(first + "\r\n' one\r\n' two\r\n" + rest)
+    frm = os.path.join(d, "Form1.frm")
+    open(frm, "w", newline="").write(open(frm, newline="").read().replace('Me.Caption = "a"', 'Me.Caption = "b"'))
+    assert w.open_project(vbp)
+    p, m, f1 = w.project, w.project.module("Module1"), w.project.module("Form1")
+    assert w._bookmarks(m) == [5] and w._breakpoints(m) == {4} and w._bookmarks(f1) == [], \
+        (w._bookmarks(m), w._breakpoints(m), w._bookmarks(f1))
+    # a line typed and a bookmark on it, the project closed without saving (No): the file of the disk does not have
+    # that line, so its bookmark goes, and the others find their lines
+    cw = w.open_code(m)
+    cw.editor.insertAt("' three\n", 0, 0)
+    mark(m, 0)
+    assert w._bookmarks(m) == [0, 6] and w._breakpoints(m) == {5}
+    oq = QMessageBox.question
+    QMessageBox.question = lambda *a, **k: QMessageBox.StandardButton.No
+    try:
+        w.close_project()
+    finally:
+        QMessageBox.question = oq
+    assert w.project is None
+    data = json.load(open(lbw, encoding="utf-8"))
+    assert data["modules"]["Module1.bas"]["bookmarks"][0] == {"line": 1, "text": "' three"}, data
+    assert w.open_project(vbp)
+    p, m = w.project, w.project.module("Module1")
+    assert w._bookmarks(m) == [5] and w._breakpoints(m) == {4}, (w._bookmarks(m), w._breakpoints(m))
+    # Clear All Bookmarks and Clear All Breakpoints, saved: no .lbw
+    w.clear_bookmarks()
+    w.clear_breakpoints()
+    assert w.save_project()
+    assert not os.path.exists(lbw)
+    # a project group: the marks of each project in its own .lbw
+    mark(m, 5)
+    lib = w.add_project("OleDll")
+    cls = lib.module("Class1")
+    code(w, cls, "Public Function Hello() As String\n    Hello = \"hi\"\nEnd Function\n")
+    mark(cls, 1, bp=True)
+    os.makedirs(os.path.join(d, "Lib"))
+    saves(os.path.join(d, "Lib", "Class1.cls"), os.path.join(d, "Lib", "Lib.vbp"), os.path.join(d, "Both.vbg"))
+    assert w.save_group()
+    assert os.path.exists(lbw) and os.path.exists(os.path.join(d, "Lib", "Lib.lbw"))
+    w.close_group(ask=False)
+    assert w.open_project(os.path.join(d, "Both.vbg"))
+    g = w.group
+    app_p = next(q for q in g.projects if q.name == p.name)
+    lib = next(q for q in g.projects if q is not app_p)
+    assert w._bookmarks(app_p.module("Module1")) == [5]
+    assert w._breakpoints(lib.module("Class1")) == {1}
+    done(w)
+    assert os.path.exists(lbw)                  # (closing the IDE writes them too)
+
+
 def t_imgedit45(d):
     """Phase 45δ: the Image Editor of the Resource Editor - a new icon (two device images: 32x32 16 colours drawn with
     Filled Rectangle and Line, 16x16 256 colours), a new cursor with its hot spot, a new bitmap (Fill); OK, the .res
@@ -9755,7 +9863,7 @@ def t_imgedit45(d):
     done(w)
 
 
-TESTS = {"t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
+TESTS = {"t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir,
