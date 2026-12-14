@@ -141,6 +141,10 @@ def main():
         trim_qt(site)
         # the IDE, the compiler, the data of VB6
         copytree(os.path.join(SRC, "ide", "lbstudio"), os.path.join(dest, "ide", "lbstudio"))
+        for f in ("Icon.png", "logo.png"):                 # (the pictures of the icon / README: res/appicon)
+            p = os.path.join(dest, "ide", "lbstudio", "res", f)
+            if os.path.exists(p):
+                os.remove(p)
         copytree(os.path.join(SRC, "compiler", "lbvc"), os.path.join(dest, "compiler", "lbvc"))
         shutil.copy(os.path.join(SRC, "compiler", "lbvc.py"), os.path.join(dest, "compiler"))
         copytree(os.path.join(SRC, "data", "vb6"), os.path.join(dest, "data", "vb6"))

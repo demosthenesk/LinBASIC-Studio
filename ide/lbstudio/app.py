@@ -23,10 +23,7 @@ def main(argv=None):
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(VERSION)
     app.setDesktopFileName("linbasic-studio")
-    from PyQt6.QtGui import QIcon
-    icon = os.path.join(paths.RES_DIR, "linbasic-studio-256.png")   # no SVG plugin needed
-    if os.path.exists(icon):
-        app.setWindowIcon(QIcon(icon))
+    paths.set_app_icon(app)                     # (phase 47: res/appicon, every size; no SVG plugin needed)
     w = MainWindow()
     w.restore_layout()
     if paths.TEMP_ERROR:                        # the temporary folder of the Options could not be used

@@ -423,6 +423,8 @@ def run_with_spy(program, args, parent=None):
 def main_standalone(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     app = QApplication.instance() or QApplication(sys.argv[:1])
+    from . import paths
+    paths.set_app_icon(app)                     # (phase 47: the task bar; the window keeps the picture of Spy)
     prog = argv[0] if argv else QFileDialog.getOpenFileName(None, "Spy - the program to run", os.getcwd())[0]
     if not prog:
         return 0

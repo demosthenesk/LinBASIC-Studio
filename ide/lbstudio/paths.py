@@ -80,6 +80,36 @@ def icon(name):
     return os.path.join(ICON_DIR, name)
 
 
+# the icon of LinBASIC Studio (phase 47): res/appicon/linbasic-studio-<n>.png, made from res/Icon.png by
+# packaging/make-icons.py
+APPICON_DIR = os.path.join(RES_DIR, "appicon")
+APPICON_SIZES = (16, 24, 32, 48, 64, 128, 256, 512)
+
+
+def app_icon_file(n=256):
+    return os.path.join(APPICON_DIR, f"linbasic-studio-{n}.png")
+
+
+def app_icon():
+    """a QIcon with every size of the icon (each place takes the size it shows: the title bar 16, the task bar 32...)"""
+    from PyQt6.QtCore import QSize
+    from PyQt6.QtGui import QIcon
+    ic = QIcon()
+    for n in APPICON_SIZES:
+        f = app_icon_file(n)
+        if os.path.exists(f):
+            ic.addFile(f, QSize(n, n))
+    return ic
+
+
+def set_app_icon(app):
+    """the icon of the windows of a QApplication (the IDE, the tools that run on their own)"""
+    ic = app_icon()
+    if not ic.isNull():
+        app.setWindowIcon(ic)
+    return ic
+
+
 def ensure_user_files():
     d = config_dir()
     for src, dst in (("stylers.model.xml", "stylers.xml"), ("langs.model.xml", "langs.xml")):

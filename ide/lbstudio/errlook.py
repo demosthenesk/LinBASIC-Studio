@@ -142,6 +142,8 @@ def main(argv=None):
         return rc
     from PyQt6.QtWidgets import QApplication
     app = QApplication.instance() or QApplication(sys.argv[:1])
+    from . import paths
+    paths.set_app_icon(app)                     # (phase 47)
     d = make_dialog()
     d.show()
     return app.exec()

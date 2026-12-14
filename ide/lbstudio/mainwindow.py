@@ -5219,11 +5219,23 @@ class MainWindow(QMainWindow):
         hit = eng.tl.find(name if "." in name else "VB." + name) or eng.tl.find(name)
         return bool(hit and hit[1].get("helpcontext") and self.help_context_number(hit[1]["helpcontext"], hit[0]))
 
-    def about(self):
-        QMessageBox.about(self, "About " + APP_NAME,
-                          f"<b>{APP_NAME}</b> {VERSION}<br><br>A development environment for the VB6 dialect.<br>"
-                          "Compiler lbvc, runtime libvbrt, editor from Linpad++.<br><br>"
-                          "Copyright © 2026 Demosthenes Koptsis<br>GPL-3.0-or-later")
+    def about(self, show=True):
+        """Help > About: the icon of LinBASIC Studio (phase 47), the version, the copyright"""
+        mb = QMessageBox(self)
+        mb.setWindowTitle("About " + APP_NAME)
+        mb.setObjectName("aboutBox")
+        mb.setTextFormat(Qt.TextFormat.RichText)
+        mb.setText(f"<b>{APP_NAME}</b> {VERSION}<br><br>A development environment for the VB6 dialect.<br>"
+                   "Compiler lbvc, runtime libvbrt,<br>editor from Linpad++.<br><br>"
+                   "Copyright © 2026 Demosthenes Koptsis<br>GPL-3.0-or-later")
+        ic = paths.app_icon()
+        if not ic.isNull():
+            mb.setIconPixmap(ic.pixmap(64, 64))
+            mb.setWindowIcon(ic)
+        mb.setStandardButtons(QMessageBox.StandardButton.Ok)
+        if show:
+            mb.exec()
+        return mb
 
     # ================================================================ title, close
     def _update_file_actions(self):

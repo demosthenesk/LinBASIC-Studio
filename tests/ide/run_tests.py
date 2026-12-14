@@ -30,6 +30,8 @@ checked in the files the IDE writes and in the program it runs.
                writes them (RecordsetType, RecordSource ...), F5 over the SQLite ODBC driver (when it is installed)
     t_objbrowser  the Object Browser (phase 8.1): libraries, classes, members, the details as VB6 shows them,
                Search, the project's members, View Definition, Definition on MsgBox, Go Back / Forward
+    t_appicon47  the icon of LinBASIC Studio (phase 47): every size, transparent, the About box, the tools on their
+               own, packaging/make-icons.py --check
     t_ec46     Edit and Continue (phase 46): a change in break mode goes on in the program (F5, Set Next
                Statement in the changed procedure), a Public declaration asks to reset (Cancel: the code back)
     t_debug82  the debugger of phase 8.2: Set Next Statement (Ctrl+F9; a line of another procedure is refused),
@@ -9628,6 +9630,52 @@ def t_errlook45(d):
     done(w)
 
 
+def t_appicon47(d):
+    """Phase 47: the icon of LinBASIC Studio (res/Icon.png -> res/appicon, packaging/make-icons.py): every size in the
+    QIcon of the windows, transparent around the rounded square, the picture of the About box; the windows of the tools
+    that run on their own (Error Lookup, Test Container) have it; make-icons.py --check"""
+    from PyQt6.QtCore import QSize
+    from PyQt6.QtGui import QImage, QIcon
+    from lbstudio import paths as P
+    ic = P.set_app_icon(app)
+    sizes = sorted(s.width() for s in ic.availableSizes())
+    assert sizes == [16, 24, 32, 48, 64, 128, 256, 512], sizes
+    assert not app.windowIcon().isNull() and app.windowIcon().cacheKey() == ic.cacheKey()
+    im = QImage(P.app_icon_file(256))
+    assert im.size() == QSize(256, 256) and im.hasAlphaChannel()
+    assert im.pixelColor(0, 0).alpha() == 0 and im.pixelColor(128, 128).alpha() == 255      # (the black: transparent)
+    old = open(P.app_icon_file(256), "rb").read()
+    assert open(os.path.join(P.RES_DIR, "linbasic-studio-256.png"), "rb").read() == old     # (lbvc --package's icon)
+    w = MainWindow()
+    assert not w.windowIcon().isNull()
+    mb = w.about(show=False)
+    pm = mb.iconPixmap()
+    assert pm.width() == 64 and pm.height() == 64, (pm.width(), pm.height())
+    a = pm.toImage().convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)    # (a pixmap: premultiplied)
+    b = QImage(P.app_icon_file(64)).convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+    assert a == b                                # (the 64 picture itself, not a scaled one)
+    assert mb.windowTitle() == "About LinBASIC Studio" and "GPL-3.0-or-later" in mb.text()
+    mb.deleteLater()
+    from PyQt6.QtCore import QTimer
+    from lbstudio import errlook as E, testcont as TC
+    for main in (lambda: E.main([]), lambda: TC.main_standalone([])):
+        app.setWindowIcon(QIcon())              # the tool sets it again
+        QTimer.singleShot(0, lambda: [x.close() for x in app.topLevelWidgets() if x.isVisible() and x is not w]
+                          + [app.quit()])
+        main()
+        assert sorted(s.width() for s in app.windowIcon().availableSizes())[-1] == 512
+    P.set_app_icon(app)
+    try:
+        import PIL                              # noqa: F401 - (make-icons.py needs Pillow)
+        import subprocess as _sp
+        r = _sp.run([sys.executable, os.path.join(ROOT, "packaging", "make-icons.py"), "--check"],
+                    capture_output=True, text=True)
+        assert r.returncode == 0 and "icons: OK" in r.stdout, r.stdout + r.stderr
+    except ImportError:
+        print("     (no Pillow: make-icons.py --check not run)")
+    done(w)
+
+
 def t_imgedit45(d):
     """Phase 45δ: the Image Editor of the Resource Editor - a new icon (two device images: 32x32 16 colours drawn with
     Filled Rectangle and Line, 16x16 256 colours), a new cursor with its hot spot, a new bitmap (Fill); OK, the .res
@@ -9706,7 +9754,8 @@ TESTS = {"t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt3
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir,
-         "t_spy45": t_spy45, "t_testcont45": t_testcont45, "t_errlook45": t_errlook45, "t_imgedit45": t_imgedit45}
+         "t_spy45": t_spy45, "t_testcont45": t_testcont45, "t_errlook45": t_errlook45, "t_imgedit45": t_imgedit45,
+         "t_appicon47": t_appicon47}
 
 
 def main():

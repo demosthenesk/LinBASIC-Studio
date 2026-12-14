@@ -656,6 +656,8 @@ class TestContainer(QMainWindow):
 def main_standalone(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     app = QApplication.instance() or QApplication(sys.argv[:1])
+    from . import paths
+    paths.set_app_icon(app)                     # (phase 47)
     w = TestContainer()
     w.show()
     if argv:

@@ -4,6 +4,10 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **Coming in 2.0.0:** **the new icon** of LinBASIC Studio, everywhere: the windows of the IDE and its About box,
+> the tools that run on their own, the AppImage (in every size of the desktop's icon theme) and
+> `LinBASIC Studio.exe` of the Windows editions (16 to 256 pixels).
+
 > **1.10.0**: **the help files of WinHelp 3.0** (1990) are read on Linux
 > too, and the help window has the **hotspots of the pictures** of SHED (`.shg`: jumps, pop-ups, macros, the frames
 > of the visible ones, the hand cursor, Ctrl+Tab and Tab as WinHelp shows them) and **annotations** (Edit →
@@ -4358,6 +4362,10 @@ ide/run.sh examples/Hello/Hello.vbp            # the IDE from the source tree
   `packaging/make-win.py win64 python-3.8.10-embed-amd64.zip out/` (and the same for `win32`).
 * **A release:** `packaging/make-release.sh <version> <AppImage> <win32 folder> <win64 folder>`
   makes the release folder with one zip per system.
+* **The icon:** `python3 packaging/make-icons.py` (needs Pillow) makes the icons from `ide/lbstudio/res/Icon.png`:
+  `ide/lbstudio/res/appicon/` (16 to 512 pixels, for the IDE and the AppImage) and
+  `packaging/win/linbasic-studio.ico` (for `LinBASIC Studio.exe`). `make-icons.py --check` checks that they are
+  those of `Icon.png`, and with an AppDir or a Windows edition after it, that these have them.
 * **The pictures of this README:** `docs/screenshots/make_screenshots.py`.
 
 **Tests:** each folder of `tests/` has a `run_tests.py`.
@@ -4402,7 +4410,8 @@ runtime/           the runtime (C): libvbrt (language, VBA, files, Declare and t
                    controls, .ocx controls, user controls, Data Report, the GUI Windows API, the
                    help of the programs with CHMLib in forms/chm and the .hlp reader forms/hlp.inc),
                    db/ (libvbdb: DAO, ADO, ODBC, data binding, SQLite, Jet .mdb files)
-ide/lbstudio/      the IDE (Python, PyQt6 + QScintilla; the editor of Linpad++)
+ide/lbstudio/      the IDE (Python, PyQt6 + QScintilla; the editor of Linpad++); res/ has the icon
+                   (Icon.png, and appicon/ made from it) and the logo
 data/vb6/          the VB6 object model recovered by REA (type libraries, IDE menus, error messages)
 examples/          the example projects (see Examples above)
 tests/             the tests, compared with VB6

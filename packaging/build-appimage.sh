@@ -40,8 +40,7 @@ rm -rf "$APPDIR"
 SHARE="$APPDIR/usr/share/linbasic-studio"
 LIBDIR="$SHARE/lib"
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib" "$LIBDIR" \
-         "$APPDIR/usr/share/applications" "$APPDIR/usr/share/icons/hicolor/scalable/apps" \
-         "$APPDIR/usr/share/icons/hicolor/256x256/apps"
+         "$APPDIR/usr/share/applications"
 
 # ---------------------------------------------------------------- Python 3.12
 cp -L /usr/bin/python3.12 "$APPDIR/usr/bin/python3.12"
@@ -125,6 +124,7 @@ done
 # ------------------------------------------------------------------ LinBASIC Studio
 mkdir -p "$SHARE/ide" "$SHARE/compiler" "$SHARE/data" "$SHARE/runtime/db" "$SHARE/runtime/forms"
 cp -a "$SRC/ide/lbstudio" "$SHARE/ide/"
+rm -f "$SHARE/ide/lbstudio/res/Icon.png" "$SHARE/ide/lbstudio/res/logo.png"   # (the pictures of the icon / README: res/appicon)
 cp -a "$SRC/compiler/lbvc" "$SRC/compiler/lbvc.py" "$SHARE/compiler/"
 cp -a "$SRC/data/vb6" "$SHARE/data/"
 cp -a "$SRC/runtime/vbrt.h" "$SRC/runtime/libvbrt.a" "$SRC/runtime/libvbdb.a" "$SHARE/runtime/"
@@ -231,10 +231,15 @@ done
 # ------------------------------------------------- desktop integration + AppRun
 cp "$SRC/packaging/linux/linbasic-studio.desktop" "$APPDIR/linbasic-studio.desktop"
 cp "$SRC/packaging/linux/linbasic-studio.desktop" "$APPDIR/usr/share/applications/"
-cp "$SRC/ide/lbstudio/res/linbasic-studio.svg" "$APPDIR/linbasic-studio.svg"
-cp "$SRC/ide/lbstudio/res/linbasic-studio.svg" "$APPDIR/usr/share/icons/hicolor/scalable/apps/"
-cp "$SRC/ide/lbstudio/res/linbasic-studio-256.png" "$APPDIR/.DirIcon"
-cp "$SRC/ide/lbstudio/res/linbasic-studio-256.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/linbasic-studio.png"
+# the icon (phase 47): res/appicon, made from res/Icon.png by packaging/make-icons.py; every size in hicolor
+ICONS="$SRC/ide/lbstudio/res/appicon"
+cp "$ICONS/linbasic-studio-256.png" "$APPDIR/linbasic-studio.png"
+cp "$ICONS/linbasic-studio-256.png" "$APPDIR/.DirIcon"
+for n in 16 24 32 48 64 128 256 512; do
+  mkdir -p "$APPDIR/usr/share/icons/hicolor/${n}x${n}/apps"
+  cp "$ICONS/linbasic-studio-$n.png" "$APPDIR/usr/share/icons/hicolor/${n}x${n}/apps/linbasic-studio.png"
+done
+rm -f "$APPDIR/linbasic-studio.svg" "$APPDIR/usr/share/icons/hicolor/scalable/apps/linbasic-studio.svg"
 install -m 755 "$SRC/packaging/linux/AppRun" "$APPDIR/AppRun"
 
 # ------------------------------------------------------------------- squash
