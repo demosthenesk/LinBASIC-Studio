@@ -1380,13 +1380,14 @@ class MainWindow(QMainWindow):
         mask = snd(S.SCI_GETMARGINMASKN, 1)
         snd(S.SCI_SETMARGINMASKN, 1, mask | (1 << MARK_BP) | (1 << MARK_CUR))
         snd(S.SCI_SETMARGINWIDTHN, 1, max(16, snd(S.SCI_GETMARGINWIDTHN, 1)))
-        snd(S.SCI_SETREADONLY, self.runner.state in ("running", "break"))
+        snd(S.SCI_SETREADONLY, self._code_ro())
         z = self._code_zoom()
         if snd(S.SCI_GETZOOM) != z:             # the zoom of the last session (on_zoom keeps it)
             snd(S.SCI_SETZOOM, z)
         if not getattr(ed, "_dwell", False):
             ed._dwell = True
             ed.SCN_MODIFYATTEMPTRO.connect(lambda e=ed: self.edit_while_running(e))
+            ed.cursorPositionChanged.connect(lambda line, *_, e=ed: self.ec_caret(e, line))   # (Edit and Continue)
             ed.SCN_DWELLSTART.connect(lambda pos, x, y, e=ed: self.data_tip(e, pos))
             ed.SCN_DWELLEND.connect(lambda *a, e=ed: e.SendScintilla(S.SCI_CALLTIPCANCEL) if self.runner.state == "break" else None)
 
@@ -3483,7 +3484,7 @@ class MainWindow(QMainWindow):
         if self.project is None:
             return
         if self.runner.state == "break":
-            self.runner.resume("go")
+            self.ec_then(lambda: self.runner.resume("go"))
             return
         if self.runner.state != "design":
             return
@@ -3729,9 +3730,12 @@ class MainWindow(QMainWindow):
         if design:
             self.locals_win.clear()
             self.fill_watches_ooc()
-        for sw in self.code_windows.values():   # Edit and Continue: see edit_while_running
+        if design:
+            self.ec_accepted = None
+        for sw in self.code_windows.values():   # Edit and Continue: see edit_while_running, ec_caret
             if isinstance(sw.widget(), CodeWindow):
-                sw.widget().editor.SendScintilla(S.SCI_SETREADONLY, state in ("running", "break"))
+                for ed in sw.widget().panes():
+                    ed.SendScintilla(S.SCI_SETREADONLY, self._code_ro(state))
         mode = {"design": "design", "compiling": "compiling", "running": "run", "break": "break"}[state]
         self.update_title(mode)
 
@@ -4137,7 +4141,7 @@ class MainWindow(QMainWindow):
 
     def debug_step(self, how):
         if self.runner.state == "break":
-            self.runner.resume(how)
+            self.ec_then(lambda: self.runner.resume(how))
         elif self.runner.state == "design":
             self.run_start(first="step")             # F8 at design time: the first line
 
@@ -4149,7 +4153,7 @@ class MainWindow(QMainWindow):
         fl = ed.line_from_pos(ed.pos()) + 1 + cw.module.code_offset()
         cmd = f"runto {cw.module.name} {fl}"
         if self.runner.state == "break":
-            self.runner.resume(cmd)
+            self.ec_then(lambda: self.runner.resume(cmd))
         elif self.runner.state == "design":
             self.run_start(first=cmd)
 
@@ -4415,12 +4419,13 @@ class MainWindow(QMainWindow):
             if not ok:
                 self.message(text, "error", show=True)
                 self.statusBar().showMessage(text, 6000)
-        self.runner.request(f"next {cw.module.name} {fl}", done)
+        # (a procedure changed in break mode: its new version first, then the line of the code as it is now)
+        self.ec_then(lambda: self.runner.request(f"next {cw.module.name} {fl}", done))
 
     def error_resume(self, cmd):
         """Alt+F5 (errgo) / Alt+F8 (errstep): on with the error the program stopped at"""
         if self.runner.state == "break":
-            self.runner.resume(cmd)
+            self.ec_then(lambda: self.runner.resume(cmd))
 
     def trap_mode(self):
         """Error Trapping: 0 Break on All Errors, 1 Break in Class Module, 2 Break on Unhandled Errors"""
@@ -4438,6 +4443,137 @@ class MainWindow(QMainWindow):
         self.runner.send(f"trap {self.trap_mode()}")
         self.statusBar().showMessage(("Break on All Errors", "Break in Class Module",
                                       "Break on Unhandled Errors")[self.trap_mode()], 4000)
+
+    # ---------------------------------------------------------------- Phase 46: Edit and Continue
+    def _code_ro(self, state=None):
+        """the code windows are read-only while the program runs; in break mode they change (Edit and Continue),
+        unless the run can't (a group, a component, a program for another system: the reset question)"""
+        state = state or self.runner.state
+        return state == "running" or (state == "break" and not getattr(self.runner, "ec", False))
+
+    def _ec_stack(self, m):
+        """(procedure, line of the code (0-based), top) of the frames of the call stack in module m"""
+        out = []
+        for i, (mod, proc, fl) in enumerate(getattr(self, "stack", None) or []):
+            if mod.lower() == m.name.lower():
+                out.append((proc.lower(), fl - 1 - m.code_offset() if fl else None, i == 0))
+        return out
+
+    def _ec_ask(self, m, now, reason):
+        """VB6's question; OK ends the program (the change stays), Cancel puts the code back as it was"""
+        from . import ecrules
+        r = QMessageBox.question(self, APP_NAME, ecrules.RESET,
+                                 QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
+        if r == QMessageBox.StandardButton.Ok:
+            self.run_end()
+            return False
+        sw = self.code_windows.get(m)
+        old = self.ec_accepted.get(m.name, self.runner.ec_texts.get(m.name, now))
+        if sw is not None and isinstance(sw.widget(), CodeWindow):
+            self._set_code_text(sw.widget(), old)
+        return True
+
+    def _ec_check(self, m):
+        """the change of module m that is not checked yet, against VB6's rules: True if it goes on"""
+        from . import ecrules
+        if self.runner.state != "break" or not getattr(self.runner, "ec", False) or m.name not in self.runner.ec_texts:
+            return True
+        if getattr(self, "ec_accepted", None) is None:
+            self.ec_accepted = dict(self.runner.ec_texts)
+        self._sync_editors()                    # (the text of the code windows into the modules)
+        now = m.code_text().replace("\r\n", "\n")
+        if now == self.ec_accepted.get(m.name):
+            return True
+        reason = ecrules.check(self.runner.ec_texts[m.name], now, self._ec_stack(m))
+        if reason:
+            self._ec_ask(m, now, reason)
+            return False
+        self.ec_accepted[m.name] = now
+        return True
+
+    def ec_caret(self, ed, line=None):
+        """the caret left a line in break mode: VB6 checks the change then (and asks to reset if it has to)"""
+        if self.runner.state != "break" or not getattr(self.runner, "ec", False) or getattr(self, "_ec_busy", False):
+            return
+        if line is None:
+            line = ed.line_from_pos(ed.pos())
+        prev = getattr(ed, "_ec_line", None)
+        ed._ec_line = line
+        if prev is None or prev == line:
+            return
+        cw = self._cw_of(ed)
+        if cw is None:
+            return
+        self._ec_busy = True
+        try:
+            self._ec_check(cw.module)
+        finally:
+            self._ec_busy = False
+
+    def ec_then(self, then):
+        """before the program goes on (F5, F8, Run to Cursor, Set Next Statement ...): the changes made in break mode
+        into it - lbvc makes the library of the change, the program loads it (\"ec\"); then 'then'"""
+        from . import ecrules
+        r = self.runner
+        if not getattr(r, "ec", False) or r.state != "break" or self.project is None:
+            then()
+            return
+        changed = []
+        self._sync_editors()
+        for m in self.project.modules:
+            if m.name not in r.ec_texts:
+                continue
+            if not self._ec_check(m):
+                return                          # (OK ended the program; Cancel put the code back: on with it)
+            if m.code_text().replace("\r\n", "\n") != r.ec_texts[m.name]:
+                changed.append(m)
+        if self.runner.state != "break":
+            return
+        if not changed:
+            then()
+            return
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            res = r.ec_patch()
+        finally:
+            QApplication.restoreOverrideCursor()
+        if "error" in res:                      # VB6: the compile error, and the program stays in break mode
+            f, line, col, msg = res["error"]
+            self.on_compile_error(f, line, col, msg) if hasattr(self, "on_compile_error") else None
+            QMessageBox.warning(self, APP_NAME, f"Compile error:\n\n{msg}")
+            return
+        if res.get("reset"):                    # a change the running program can't take (lbvc): VB6's question
+            q = QMessageBox.question(self, APP_NAME, ecrules.RESET + f"\n\n({res['reset']})",
+                                     QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
+            if q == QMessageBox.StandardButton.Ok:
+                self.run_end()
+            return
+        texts = {m.name: m.code_text().replace("\r\n", "\n") for m in changed}
+
+        def done(ok=True, text=""):
+            if not ok:
+                self.message(text, "error", show=True)
+                q = QMessageBox.question(self, APP_NAME, ecrules.RESET + f"\n\n({text})",
+                                         QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
+                if q == QMessageBox.StandardButton.Ok:
+                    self.run_end()
+                return
+            r.ec_c = res.get("c") or r.ec_c
+            for m in changed:                   # the code of the program now
+                r.ec_texts[m.name] = texts[m.name]
+            self.ec_accepted = dict(r.ec_texts)
+            r.send("bpclear")                   # the breakpoints at the lines of now
+            for mod, ln in self.runner.bp_provider():
+                r.send(f"bp+ {mod} {ln}")
+            then()
+        if not res.get("funcs"):
+            done()
+            return
+        maps = ";".join(f"{m.name}:{ecrules.line_map(r.ec_texts[m.name], texts[m.name], 1 + m.code_offset())}"
+                        for m in changed)
+        funcs = ",".join(f"{a}={b}" for a, b in res["funcs"])
+        if not r.request(f"ec\t{res['lib']}\t{funcs}\t{maps}", done):
+            done(False, "the program is not in break mode")
 
     def edit_while_running(self, ed):
         """Edit and Continue: the program is compiled to native code, so a change to the code can't go into the

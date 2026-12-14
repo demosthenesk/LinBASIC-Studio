@@ -1,0 +1,200 @@
+{
+ "a01": {
+  "line": 21,
+  "text": "i = i + 10",
+  "expect": [
+   "work n=7 i=11 s=a st=0 ub=3",
+   "other n=5",
+   "end m=3 gA=0"
+  ]
+ },
+ "a02": {
+  "line": 22,
+  "text": "Out \"WORK n=\" & n & \" i=\" & i",
+  "expect": [
+   "WORK n=7 i=1",
+   "other n=5",
+   "end m=3 gA=0"
+  ]
+ },
+ "a03": {
+  "line": 20,
+  "text": "i = 100",
+  "expect": [
+   "work n=7 i=100 s=a st=0 ub=3",
+   "other n=5",
+   "end m=3 gA=0"
+  ]
+ },
+ "a04": {
+  "line": 21,
+  "text": "Dim z As Long",
+  "expect": [
+   "work n=7 i=1 s=a st=0 ub=3",
+   "other n=5",
+   "end m=3 gA=0"
+  ]
+ },
+ "a05": {
+  "line": 26,
+  "text": "Dim z As Long",
+  "expect": [
+   "work n=7 i=1 s=a st=0 ub=3",
+   "other n=5",
+   "end m=3 gA=0"
+  ]
+ },
+ "a06": {
+  "line": 9,
+  "text": "Dim z As Long",
+  "expect": [
+   "work n=7 i=1 s=a st=0 ub=3",
+   "other n=5",
+   "end m=3 gA=0"
+  ]
+ },
+ "a11": {
+  "line": 3,
+  "text": "Const C1 = 5",
+  "expect": [
+   "work n=7 i=1 s=a st=0 ub=3",
+   "other n=5",
+   "end m=3 gA=0"
+  ]
+ },
+ "a12": {
+  "line": 3,
+  "text": "Private Declare Function GetTickCount Lib \"kernel32\" () As Long",
+  "expect": [
+   "work n=7 i=1 s=a st=0 ub=3",
+   "other n=5",
+   "end m=3 gA=0"
+  ]
+ },
+ "a19": {
+  "line": 21,
+  "text": "Static st2 As Long",
+  "expect": [
+   "work n=7 i=1 s=a st=0 ub=3",
+   "other n=5",
+   "end m=3 gA=0"
+  ]
+ },
+ "a25": {
+  "line": 19,
+  "text": "",
+  "expect": [
+   "work n=7 i=1 s=a st=0 ub=3",
+   "other n=5",
+   "end m=3 gA=0"
+  ]
+ },
+ "a26": {
+  "line": 27,
+  "text": "Out \"OTHER n=\" & n",
+  "expect": [
+   "work n=7 i=1 s=a st=0 ub=3",
+   "OTHER n=5",
+   "end m=3 gA=0"
+  ]
+ },
+ "a27": {
+  "line": 10,
+  "text": "Other 6",
+  "expect": [
+   "work n=7 i=1 s=a st=0 ub=3",
+   "other n=6",
+   "end m=3 gA=0"
+  ]
+ },
+ "a30": {
+  "line": 21,
+  "text": "Const LC = 2",
+  "expect": [
+   "work n=7 i=1 s=a st=0 ub=3",
+   "other n=5",
+   "end m=3 gA=0"
+  ]
+ },
+ "a31": {
+  "line": 21,
+  "text": "gA = 9",
+  "expect": [
+   "work n=7 i=1 s=a st=0 ub=3",
+   "other n=5",
+   "end m=3 gA=9"
+  ]
+ },
+ "a33": {
+  "line": 21,
+  "text": "ReDim x(3) As Long",
+  "expect": [
+   "work n=7 i=1 s=a st=0 ub=3",
+   "other n=5",
+   "end m=3 gA=0"
+  ]
+ },
+ "a34": {
+  "line": 21,
+  "text": "Debug.Print i; s",
+  "expect": [
+   " 1 a",
+   "work n=7 i=1 s=a st=0 ub=3",
+   "other n=5",
+   "end m=3 gA=0"
+  ]
+ },
+ "a35": {
+  "line": 3,
+  "text": "Dim gC As Long",
+  "expect": [
+   "work n=7 i=1 s=a st=0 ub=3",
+   "other n=5",
+   "end m=3 gA=0"
+  ]
+ },
+ "b01": {
+  "line": 3,
+  "text": "Private gP As Long",
+  "expect": [
+   "work n=7 i=1 s=a st=0 ub=3",
+   "other n=5",
+   "end m=3 gA=0"
+  ]
+ },
+ "b04": {
+  "line": 22,
+  "text": "",
+  "expect": [
+   "other n=5",
+   "end m=3 gA=0"
+  ]
+ },
+ "b09": {
+  "line": 31,
+  "text": "Dim f As Long",
+  "expect": [
+   "work n=7 i=1 s=a st=0 ub=3",
+   "other n=5",
+   "end m=3 gA=0"
+  ]
+ },
+ "b11": {
+  "line": 3,
+  "text": "Dim gD As String",
+  "expect": [
+   "work n=7 i=1 s=a st=0 ub=3",
+   "other n=5",
+   "end m=3 gA=0"
+  ]
+ },
+ "b12": {
+  "line": 3,
+  "text": "Private Sub Helper()",
+  "expect": [
+   "work n=7 i=1 s=a st=0 ub=3",
+   "other n=5",
+   "end m=3 gA=0"
+  ]
+ }
+}

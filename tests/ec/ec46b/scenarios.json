@@ -1,0 +1,273 @@
+{
+ "for": {
+  "bps": [
+   [
+    "Module1",
+    13
+   ]
+  ],
+  "steps": [
+   {
+    "at": [
+     "Module1",
+     13,
+     2
+    ],
+    "edit": {
+     "Module1.bas": [
+      [
+       13,
+       "        Debug.Print r & \"!\""
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "v1",
+   "v2!",
+   "v3!",
+   "v4!",
+   " 5 x",
+   " 42",
+   "end 5"
+  ],
+  "vbp": "Ec46b.vbp"
+ },
+ "twice": {
+  "bps": [
+   [
+    "Module1",
+    13
+   ]
+  ],
+  "steps": [
+   {
+    "at": [
+     "Module1",
+     13,
+     2
+    ],
+    "edit": {
+     "Module1.bas": [
+      [
+       13,
+       "        Debug.Print r & \"!\""
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     "Module1",
+     13,
+     3
+    ],
+    "edit": {
+     "Module1.bas": [
+      [
+       13,
+       "        Debug.Print r & \"?\""
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "v1",
+   "v2!",
+   "v3?",
+   "v4?",
+   " 5 x",
+   " 42",
+   "end 5"
+  ],
+  "vbp": "Ec46b.vbp"
+ },
+ "func": {
+  "bps": [
+   [
+    "Module1",
+    27
+   ]
+  ],
+  "steps": [
+   {
+    "at": [
+     "Module1",
+     27,
+     2
+    ],
+    "edit": {
+     "Module1.bas": [
+      [
+       26,
+       "    s = \"w\" & v"
+      ],
+      [
+       27,
+       "    Fmt = s & \"?\""
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "v1",
+   "v2?",
+   "w3?",
+   "w4?",
+   " 5 x",
+   " 42",
+   "end 5"
+  ],
+  "vbp": "Ec46b.vbp"
+ },
+ "with": {
+  "bps": [
+   [
+    "Module1",
+    17
+   ]
+  ],
+  "steps": [
+   {
+    "at": [
+     "Module1",
+     17
+    ],
+    "edit": {
+     "Module1.bas": [
+      [
+       18,
+       "        Debug.Print .a; .b; \"w\""
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "v1",
+   "v2",
+   "v3",
+   "v4",
+   " 5 xw",
+   " 42",
+   "end 5"
+  ],
+  "vbp": "Ec46b.vbp"
+ },
+ "class": {
+  "bps": [
+   [
+    "Class1",
+    15
+   ]
+  ],
+  "steps": [
+   {
+    "at": [
+     "Class1",
+     15
+    ],
+    "edit": {
+     "Class1.cls": [
+      [
+       15,
+       "    Twice = y * 3"
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "v1",
+   "v2",
+   "v3",
+   "v4",
+   " 5 x",
+   " 63",
+   "end 5"
+  ],
+  "vbp": "Ec46b.vbp"
+ },
+ "insert": {
+  "bps": [
+   [
+    "Module1",
+    12
+   ]
+  ],
+  "steps": [
+   {
+    "at": [
+     "Module1",
+     12,
+     3
+    ],
+    "edit": {
+     "Module1.bas": [
+      [
+       11,
+       "    For k = 1 To 4\n        Debug.Print \"k\"; k"
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "v1",
+   "v2",
+   "v3",
+   "k 4",
+   "v4",
+   " 5 x",
+   " 42",
+   "end 5"
+  ],
+  "vbp": "Ec46b.vbp"
+ },
+ "step": {
+  "bps": [
+   [
+    "Module1",
+    12
+   ]
+  ],
+  "steps": [
+   {
+    "at": [
+     "Module1",
+     12,
+     2
+    ],
+    "edit": {
+     "Module1.bas": [
+      [
+       13,
+       "        Debug.Print r & \"#\""
+      ]
+     ]
+    },
+    "then": "step"
+   },
+   {
+    "at": [
+     "Module1",
+     25
+    ],
+    "then": "go"
+   }
+  ],
+  "expect": [
+   "v1",
+   "v2#",
+   "v3#",
+   "v4#",
+   " 5 x",
+   " 42",
+   "end 5"
+  ],
+  "vbp": "Ec46b.vbp"
+ }
+}

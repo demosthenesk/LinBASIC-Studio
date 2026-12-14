@@ -1,0 +1,98 @@
+{
+ "onerr": {
+  "bps": [
+   [
+    "Module1",
+    10
+   ]
+  ],
+  "steps": [
+   {
+    "at": [
+     "Module1",
+     10
+    ],
+    "edit": {
+     "Module1.bas": [
+      [
+       11,
+       "    x = 1 / 0"
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "e 11",
+   "after",
+   "e2 11",
+   "load",
+   "w 3  4 t"
+  ],
+  "vbp": "Ec46c.vbp"
+ },
+ "form": {
+  "bps": [
+   [
+    "Form1",
+    29
+   ]
+  ],
+  "steps": [
+   {
+    "at": [
+     "Form1",
+     29
+    ],
+    "edit": {
+     "Form1.frm": [
+      [
+       29,
+       "    Debug.Print \"W\"; n * 2; k; Me.Tag"
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "e 11",
+   "after",
+   "e2 0",
+   "load",
+   "W 6  4 t"
+  ],
+  "vbp": "Ec46c.vbp"
+ },
+ "load": {
+  "bps": [
+   [
+    "Form1",
+    20
+   ]
+  ],
+  "steps": [
+   {
+    "at": [
+     "Form1",
+     20
+    ],
+    "edit": {
+     "Form1.frm": [
+      [
+       21,
+       "    Me.Tag = \"T\""
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "e 11",
+   "after",
+   "e2 0",
+   "load",
+   "w 3  4 T"
+  ],
+  "vbp": "Ec46c.vbp"
+ }
+}

@@ -30,6 +30,8 @@ checked in the files the IDE writes and in the program it runs.
                writes them (RecordsetType, RecordSource ...), F5 over the SQLite ODBC driver (when it is installed)
     t_objbrowser  the Object Browser (phase 8.1): libraries, classes, members, the details as VB6 shows them,
                Search, the project's members, View Definition, Definition on MsgBox, Go Back / Forward
+    t_ec46     Edit and Continue (phase 46): a change in break mode goes on in the program (F5, Set Next
+               Statement in the changed procedure), a Public declaration asks to reset (Cancel: the code back)
     t_debug82  the debugger of phase 8.2: Set Next Statement (Ctrl+F9; a line of another procedure is refused),
                Add Watch with its Context and Watch Type (Break When Value Is True), a watch out of its context,
                Disable All Breakpoints, Error Trapping (Toggle > Break on All Errors), Alt+F5 at an error,
@@ -3278,6 +3280,14 @@ End Sub
 def t_debug82(d):
     """phase 8.2 (the lines below are the lines of the code window, from 0)"""
     from lbstudio import debugwin
+    os.environ["LBSTUDIO_NO_EC"] = "1"          # (the run without Edit and Continue: a group, a component ...)
+    try:
+        _debug82(d, debugwin)
+    finally:
+        os.environ.pop("LBSTUDIO_NO_EC", None)
+
+
+def _debug82(d, debugwin):
     w = MainWindow()
     w.show()
     p = w.project
@@ -3387,6 +3397,119 @@ def t_debug82(d):
     assert lines[17].rstrip("\r") == "' " + '    Log "after"', lines[17]
     out = open(os.path.join(d, "out.txt")).read().split()
     assert out == ["105", "handled"], out           # x = 1 and x = x + 10 did not run: 100 + 5
+    done(w)
+
+
+EC46 = """Sub Main()
+    Dim k As Long, r As String
+    For k = 1 To 3
+        r = "v" & k
+        Log r
+    Next
+    Log "end"
+End Sub
+
+Sub Log(s As String)
+    Dim f As Integer
+    f = FreeFile
+    Open App.Path & "/out.txt" For Append As #f
+    Print #f, s
+    Close #f
+End Sub
+"""
+
+
+def t_ec46(d):
+    """phase 46: Edit and Continue - a change in break mode goes into the running program (the lines below: the
+    lines of the code window, from 0)"""
+    w = MainWindow()
+    w.show()
+    p = w.project
+    w.add_module("Module")
+    m = p.module("Module1")
+    code(w, m, EC46)
+    p.vbp.set("Startup", "Sub Main", quote=True)
+    saves(os.path.join(d, "Form1.frm"), os.path.join(d, "Module1.bas"), os.path.join(d, "Ec46.vbp"))
+    assert w.save_project()
+    breaks = []
+    w.runner.broke.connect(lambda mod, ln, why, det: breaks.append((mod, ln - m.code_offset() - 1, why)))
+
+    def settle(seconds=30):
+        t0 = time.time()
+        while time.time() - t0 < seconds:
+            app.processEvents()
+            time.sleep(0.02)
+            if w.runner.state != "running" and not w.runner.pending and time.time() - t0 > 0.2:
+                return
+        raise AssertionError("no answer from the program")
+
+    def wait_break(n, seconds=60):
+        t0 = time.time()
+        while time.time() - t0 < seconds:
+            app.processEvents()
+            time.sleep(0.02)
+            if len(breaks) >= n and w.runner.state == "break":
+                settle()
+                return
+            if w.runner.state == "design" and time.time() - t0 > 0.5:
+                raise AssertionError(f"the program ended; breaks {breaks}; {w.output.toPlainText()}")
+        raise AssertionError(f"no break {n}: {breaks}")
+
+    def caret(line):
+        ed = w.open_code(m).editor
+        ed.goto_line(line)
+        return ed
+
+    def settle_ui():                            # (Scintilla tells of the caret from the event loop)
+        for _ in range(20):
+            app.processEvents()
+            time.sleep(0.01)
+
+    def set_line(line, text):
+        ed = w.open_code(m).editor
+        ed.set_sel(ed.line_start(line), ed.line_end(line))
+        ed.SendScintilla(S.SCI_REPLACESEL, 0, text.encode("utf-8"))
+
+    asked = []
+    oq = QMessageBox.question
+    QMessageBox.question = lambda *a, **k: (asked.append(a[2] if len(a) > 2 else ""), QMessageBox.StandardButton.Cancel)[1]
+    try:
+        caret(4)
+        w.toggle_breakpoint()                   # Log r
+        w.run_start()
+        wait_break(1)
+        assert breaks[0] == ("Module1", 4, "bp") and w.runner.ec, (breaks, w.runner.ec)
+        ed = w.open_code(m).editor
+        assert not ed.SendScintilla(S.SCI_GETREADONLY), "the code is read-only in break mode"
+        set_line(3, '        r = "w" & k')        # a statement: VB6 goes on with it
+        caret(6)                                # (the line left: VB6's check)
+        settle_ui()
+        assert not asked, asked
+        w.run_start()                           # F5: the change into the program, then on
+        wait_break(2)
+        assert breaks[1] == ("Module1", 4, "bp"), breaks
+        assert w.runner.ec_gen == 1, w.runner.ec_gen
+        set_line(4, '        Log r & "!"')        # the current line changes, then Set Next Statement to r = ...
+        caret(3)
+        w.set_next_statement()
+        wait_break(3)
+        assert breaks[2] == ("Module1", 3, "step"), breaks
+        before = w.open_code(m).text().replace("\r\n", "\n")
+        ed = caret(0)
+        ed.SendScintilla(S.SCI_INSERTTEXT, ed.line_start(0), b"Public gX As Long\n")
+        caret(5)                                # a Public variable: VB6 resets (Cancel: the code as it was)
+        settle_ui()
+        assert asked and "reset your project" in asked[0], asked
+        assert w.open_code(m).text().replace("\r\n", "\n") == before, w.open_code(m).text()
+        assert w.runner.state == "break"
+        w.disable_breakpoints(True)
+        w.run_start()
+        wait(w)
+    finally:
+        QMessageBox.question = oq
+    assert w.runner.state == "design", w.runner.state
+    out = open(os.path.join(d, "out.txt")).read().split()
+    assert out == ["v1", "w2!", "w3!", "end"], (out, w.output.toPlainText())
     done(w)
 
 
@@ -9579,7 +9702,7 @@ def t_imgedit45(d):
     done(w)
 
 
-TESTS = {"t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
+TESTS = {"t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir,

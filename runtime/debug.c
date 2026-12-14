@@ -1010,6 +1010,11 @@ static void do_stack(void)
 }
 
 /* the break mode: commands of the IDE until one of them goes on */
+static void ec_cmd(char *cmd);
+static int ec_stale(vb_dbgframe *f);
+static void ec_leave_old(vb_dbgframe *f, vb_i32 line, int skip);
+static vb_dbgframe *ec_next_f;
+static vb_i32 ec_next_line;
 static void break_loop(vb_dbgframe *f, const char *reason)
 {
     sendf("break\t%s\t%d\t%s", f->mod >= 0 && f->mod < nmods ? modnames[f->mod] : "?", f->line, reason);
@@ -1034,8 +1039,14 @@ static void break_loop(vb_dbgframe *f, const char *reason)
         }
         if (!strncmp(cmd, "next ", 5)) {        /* Set Next Statement: a line of the procedure that stopped */
             char mname[256]; int l, k, st = 0;
-            if (f == top && sscanf(cmd + 5, "%255s %d", mname, &l) == 2 && mod_index(mname) == f->mod)
+            if (f == top && sscanf(cmd + 5, "%255s %d", mname, &l) == 2 && mod_index(mname) == f->mod) {
+                if (ec_stale(f)) {              /* the procedure changed: a line of its new version (IDE's check) */
+                    ec_next_f = f; ec_next_line = l; f->jump = 1; brk_how = 1; mode = STEP_INTO;
+                    send_line("ok\t");
+                    return;
+                }
                 for (k = 0; k < f->nlines; k++) if (f->lines[2 * k] == l) { st = f->lines[2 * k + 1]; break; }
+            }
             if (!st) { send_line("err\tCan't set the next statement to this line: it must be a statement of the "
                                  "procedure that is running"); continue; }
             f->jump = st;
@@ -1045,6 +1056,7 @@ static void break_loop(vb_dbgframe *f, const char *reason)
             return;
         }
         if (common_cmd(cmd)) continue;
+        if (!strncmp(cmd, "ec\t", 3)) { ec_cmd(cmd + 3); continue; }
         if (!strncmp(cmd, "locals", 6)) { do_locals(atoi(cmd + 6)); continue; }
         if (!strcmp(cmd, "stack")) { do_stack(); continue; }
         if (!strncmp(cmd, "eval ", 5)) {
@@ -1088,6 +1100,226 @@ const char *vb_dbg_where(void)
     return buf;
 }
 
+/* ---------------------------------------------------------------- Edit and Continue (Phase 46)
+ * IDE -> program (break mode)  ec <lib> <old=new,...> <module:old-new,old-new;module:...>   (TABs)  -> ok | err
+ * <lib>: the library lbvc --ec-patch made of the change; old=new: a function of the program and its new version
+ * there; the maps: the lines of each changed module before and after the change (the lines of VB_DBG).
+ * The start of each old version gets a jump to the new one (the next calls); a frame of an old version goes on in
+ * the new one at its next line (vb_dbgframe.gen: the change its code is of): VB_DBG goes to vb_ec_swap, which calls
+ * the new version (vb_ec_handoff), and that one takes over the frame - its variables and temporaries (swapped, by
+ * name and type), On Error, the statement of the line. */
+typedef struct { char *name; vb_i32 gen; void **addr; int naddr; } ecfn_t;
+static ecfn_t *ecfns;
+static int necfns;
+static vb_i32 ec_gen;                           /* the number of the last change */
+typedef struct { vb_i32 gen, mod, n; vb_i32 *map; } ecmap_t;    /* (old, new) line pairs, by old */
+static ecmap_t *ecmaps;
+static int necmaps;
+static vb_dbgframe *ec_from;                    /* the old frame whose call goes on in the new version */
+static vb_i32 ec_line, ec_skip;                 /* its line there; 1: that line has stopped already */
+static vb_dbgframe *ec_pend, *ec_pend_old;      /* the new frame that takes it over at its first line */
+static vb_i32 ec_pend_line, ec_pend_skip;
+/* (ec_next_f, ec_next_line: Set Next Statement in a procedure that changed - a line of its new version) */
+
+static ecfn_t *ec_find(const char *name)
+{
+    for (int i = 0; i < necfns; i++) if (!strcmp(ecfns[i].name, name)) return &ecfns[i];
+    return 0;
+}
+
+/* a frame whose code is of before a change of its function */
+static int ec_stale(vb_dbgframe *f)
+{
+    if (f->gen >= ec_gen || !f->cfn) return 0;
+    ecfn_t *e = ec_find(f->cfn);
+    if (e && e->gen > f->gen) return 1;
+    f->gen = ec_gen;                            /* (not changed since: its lines are those of now) */
+    return 0;
+}
+
+/* a line of a frame of the change gen in the lines of now; *changed: its text changed */
+#define EC_CHANGED 0x40000000
+static vb_i32 ec_map_line2(int mod, vb_i32 gen, vb_i32 line, int *changed)
+{
+    if (changed) *changed = 0;
+    for (int i = 0; i < necmaps; i++) {
+        ecmap_t *m = &ecmaps[i];
+        if (m->mod != mod || m->gen <= gen) continue;
+        vb_i32 nl = -1;
+        for (int k = 0; k < m->n; k++)          /* the line, or the next one that is still there */
+            if (m->map[2 * k] >= line) {
+                nl = m->map[2 * k + 1];
+                if (changed && ((nl & EC_CHANGED) || m->map[2 * k] != line)) *changed = 1;
+                nl &= ~EC_CHANGED;
+                break;
+            }
+        if (nl >= 0) line = nl;
+    }
+    return line;
+}
+static vb_i32 ec_map_line(int mod, vb_i32 gen, vb_i32 line) { return ec_map_line2(mod, gen, line, 0); }
+
+static vb_i32 ec_stmt_of(vb_dbgframe *f, vb_i32 line)
+{
+    vb_i32 best = 0, bl = 0;
+    for (int k = 0; k < f->nlines; k++) {
+        vb_i32 l = f->lines[2 * k];
+        if (l >= line && (!best || l < bl)) { best = f->lines[2 * k + 1]; bl = l; }
+    }
+    if (!best && f->nlines) best = f->lines[2 * (f->nlines - 1) + 1];   /* (the rest deleted: its last statement) */
+    return best;
+}
+
+static void ec_swapmem(void *a, void *b, size_t n)
+{
+    unsigned char *x = a, *y = b, t;
+    if (a == b) return;
+    while (n--) { t = *x; *x++ = *y; *y++ = t; }
+}
+
+/* the new frame f takes over the old one: variables, temporaries, On Error; the statement of the line */
+static void ec_take(vb_dbgframe *f)
+{
+    vb_dbgframe *o = ec_pend_old;
+    for (int i = 0; i < f->nvars; i++) {
+        const vb_dbgvar *nv = &f->vars[i];
+        if (!nv->name || !nv->p || !f->vsz) continue;
+        for (int k = 0; k < o->nvars; k++) {
+            const vb_dbgvar *ov = &o->vars[k];
+            if (ov->name && ov->p && o->vsz && !strcasecmp(ov->name, nv->name) && ov->vt == nv->vt
+                && o->vsz[k] == f->vsz[i]) { ec_swapmem(nv->p, ov->p, (size_t)f->vsz[i]); break; }
+        }
+    }
+    for (int i = 0; i < f->ntmps; i++) {        /* "line.n:ctype": the line of the old one in the lines of now */
+        const char *nk = f->tmps[i].name;
+        for (int k = 0; k < o->ntmps; k++) {
+            const char *ok = o->tmps[k].name, *dot = strchr(ok, '.');
+            char key[300];
+            if (!dot) continue;
+            snprintf(key, sizeof key, "%d%s", (int)ec_map_line(o->mod, o->gen, atoi(ok)), dot);
+            if (strcmp(key, nk) || f->tsz[i] != o->tsz[k]) continue;
+            ec_swapmem(f->tmps[i].p, o->tmps[k].p, (size_t)f->tsz[i]);
+            size_t kl = strlen(nk);
+            if (kl && nk[kl - 1] == '*') {      /* a pointer (With of a Type): into a variable of the old frame */
+                char *pv = *(char **)f->tmps[i].p;
+                for (int v = 0; v < o->nvars && o->vsz; v++) {
+                    char *b = o->vars[v].p;
+                    if (!b || pv < b || pv >= b + o->vsz[v]) continue;
+                    for (int w = 0; w < f->nvars; w++)
+                        if (f->vars[w].p && !strcasecmp(f->vars[w].name, o->vars[v].name)) {
+                            *(char **)f->tmps[i].p = (char *)f->vars[w].p + (pv - b);
+                            break;
+                        }
+                    break;
+                }
+            }
+            break;
+        }
+    }
+    if (f->ehmode && o->ehmode) *f->ehmode = *o->ehmode;
+    if (f->inh && o->inh) *f->inh = *o->inh;
+    if (f->ehlabel && o->ehlabel) *f->ehlabel = *o->ehlabel;
+    f->jump = ec_stmt_of(f, ec_pend_line);
+    f->ec = ec_pend_skip;                       /* 1: its line stopped in the old version: not again */
+    ec_pend = ec_pend_old = 0;
+}
+
+void vb_ec_handoff(vb_dbgframe *f) { ec_from = f; }
+
+static void ec_leave_old(vb_dbgframe *f, vb_i32 line, int skip);
+/* after a break: the procedure changed in break mode - its line in the new version, which runs it without a break
+   (Set Next Statement there: the line it names, where it breaks) */
+static void ec_after_break(vb_dbgframe *f, vb_i32 line)
+{
+    if (!ec_gen) return;
+    if (f->jump > 0 && ec_next_f == f) { f->jump = 0; ec_leave_old(f, line, 0); }
+    else if (!f->jump && ec_stale(f)) ec_leave_old(f, line, 1);
+}
+
+/* the old version of a frame ends here: its call goes on in the new one (VB_DBG -> vb_ec_swap) */
+static void ec_leave_old(vb_dbgframe *f, vb_i32 line, int skip)
+{
+    if (ec_next_f == f) { line = ec_next_line; skip = 0; ec_next_f = 0; }
+    else line = ec_map_line(f->mod, f->gen, line);
+    ec_line = line;
+    ec_skip = skip;
+    f->jump = -1;
+}
+
+/* (ec_os.c: the system's part) */
+void *vb_ec_lib_open(const char *path, char *err, int cap);
+void *vb_ec_sym(void *lib, const char *name);
+int vb_ec_patch_entry(void *at, void *to);
+#define ec_lib_open vb_ec_lib_open
+#define ec_sym vb_ec_sym
+#define ec_patch_entry vb_ec_patch_entry
+
+static char *ec_tok(char **s, char sep)
+{
+    char *t = *s, *e;
+    if (!t || !*t) return 0;
+    e = strchr(t, sep);
+    if (e) { *e = 0; *s = e + 1; } else *s = t + strlen(t);
+    return t;
+}
+
+static void ec_cmd(char *cmd)
+{
+    char err[600] = "";
+    char *lib = cmd, *pairs = strchr(lib, '\t'), *maps = 0;
+    if (pairs) { *pairs++ = 0; maps = strchr(pairs, '\t'); if (maps) *maps++ = 0; }
+    if (!pairs) { send_line("err\tec: bad command"); return; }
+    void *h = ec_lib_open(lib, err, sizeof err);
+    if (!h) { sendf("err\tEdit and Continue: %s", err); return; }
+    vb_i32 g = ec_gen + 1;
+    /* the functions: all are found first, then patched */
+    int np = 0;
+    char *save = pairs;
+    for (char *p; (p = ec_tok(&save, ',')) != 0;) {
+        char *eq = strchr(p, '=');
+        if (!eq) continue;
+        *eq = 0;
+        ecfn_t *e = ec_find(p);
+        void *nw = ec_sym(h, eq + 1);
+        if (!nw) { sendf("err\tEdit and Continue: %s not in %s", eq + 1, lib); return; }
+        if (!e) {
+            void *old = ec_sym(0, p);
+            if (!old) { sendf("err\tEdit and Continue: %s not in the program", p); return; }
+            ecfns = realloc(ecfns, sizeof *ecfns * (size_t)(necfns + 1));
+            e = &ecfns[necfns++];
+            e->name = strdup(p); e->gen = 0; e->addr = malloc(sizeof(void *)); e->addr[0] = old; e->naddr = 1;
+        }
+        for (int k = 0; k < e->naddr; k++)      /* every older version jumps to the newest */
+            if (!ec_patch_entry(e->addr[k], nw)) { sendf("err\tEdit and Continue: the code of %s can't be changed", p); return; }
+        e->addr = realloc(e->addr, sizeof(void *) * (size_t)(e->naddr + 1));
+        e->addr[e->naddr++] = nw;
+        e->gen = g;
+        np++;
+    }
+    save = maps;
+    for (char *m; (m = ec_tok(&save, ';')) != 0;) {
+        char *colon = strchr(m, ':');
+        if (!colon) continue;
+        *colon = 0;
+        int mod = mod_index(m);
+        if (mod < 0) continue;
+        ecmaps = realloc(ecmaps, sizeof *ecmaps * (size_t)(necmaps + 1));
+        ecmap_t *em = &ecmaps[necmaps++];
+        em->gen = g; em->mod = mod; em->n = 0; em->map = 0;
+        for (char *q = colon + 1; *q;) {
+            int o, nl, used = 0;
+            if (sscanf(q, "%d-%d%n", &o, &nl, &used) != 2) break;
+            q += used;
+            if (*q == '*') { nl |= EC_CHANGED; q++; }   /* (a line whose text changed) */
+            em->map = realloc(em->map, sizeof(vb_i32) * (size_t)(2 * em->n + 2));
+            em->map[2 * em->n] = o; em->map[2 * em->n + 1] = nl; em->n++;
+            if (*q == ',') q++;
+        }
+    }
+    ec_gen = g;
+    sendf("ok\t%d", np);
+}
+
 /* ---------------------------------------------------------------- the hooks */
 void vb_dbg_enter(vb_dbgframe *f)
 {
@@ -1095,12 +1327,21 @@ void vb_dbg_enter(vb_dbgframe *f)
     f->parent = top;
     f->depth = top ? top->depth + 1 : 0;
     top = f;
+    f->gen = ec_gen;
+    if (ec_from) {                              /* the new version of a call that runs: it takes over at its first line */
+        if (f->cfn && ec_from->cfn && !strcmp(f->cfn, ec_from->cfn)) {
+            ec_pend = f; ec_pend_old = ec_from; ec_pend_line = ec_line; ec_pend_skip = ec_skip;
+            f->ec = 2;
+        }
+        ec_from = 0;
+    }
 }
 
 void vb_dbg_leave(vb_dbgframe *f)
 {
     if (hidden(f->mod)) return;
     if (top == f) top = f->parent;
+    if (ec_pend == f) ec_pend = ec_pend_old = 0;
     if (mode == STEP_OUT && f->depth <= step_depth) { mode = STEP_INTO; }
 }
 
@@ -1148,7 +1389,10 @@ void vb_dbg_line(vb_dbgframe *f, vb_i32 line)
 {
     if (hidden(f->mod)) return;
     top = f;                                   /* after an error the frames of the callee are gone */
+    if (f->ec == 2 && ec_pend == f) { ec_take(f); return; }   /* Edit and Continue: the new version takes over */
     if (f->jump) return;                       /* Set Next Statement: VB_DBG goes there first */
+    if (f->ec == 1) { f->ec = 0; f->line = line; return; }   /* (the line that stopped in the old version) */
+    if (ec_gen && ec_stale(f)) { ec_leave_old(f, line, 0); return; }   /* a caller of an old version: on in the new */
     f->line = line;
     if (!vb_errpend) err_where[0] = 0;
     if (vb_dbg_on == 2) return;
@@ -1161,13 +1405,26 @@ void vb_dbg_line(vb_dbgframe *f, vb_i32 line)
     else if (mode == RUN_TO && f->mod == runto_mod && line == runto_line) why = "step";
     if (!why && nbps && bp_find(f->mod, line) >= 0) why = "bp";
     if (!why && nwatches) why = check_watches(f);
-    if (why) break_loop(f, why);
+    if (why) {
+        break_loop(f, why);
+        ec_after_break(f, line);
+    }
 }
 
 void vb_dbg_stop(vb_dbgframe *f)
 {
     if (vb_dbg_on != 1 || hidden(f->mod)) { vb_stop(); return; }
     break_loop(f, "stop");
+    if (ec_gen && !f->jump && ec_stale(f)) {    /* VB6: a Stop changed in break mode runs what replaced it; */
+        int changed;                            /* else the call goes on after the Stop */
+        ec_map_line2(f->mod, f->gen, f->line, &changed);
+        if (changed) { ec_leave_old(f, f->line, 1); return; }
+        ec_next_f = f;                          /* the first statement of the new version after the Stop's line */
+        ec_next_line = ec_map_line(f->mod, f->gen, f->line) + 1;
+        ec_leave_old(f, 0, 0);
+        return;
+    }
+    ec_after_break(f, f->line);
 }
 
 /* an error that no procedure of the call stack will handle: break at its line, as VB6 does */
@@ -1182,7 +1439,11 @@ static void error_break(vb_dbgframe *f)
     vb_errpend = 0;                            /* Locals and Immediate work while the error waits */
     break_loop(f, reason);
     if (brk_how == 2 || sock < 0) { vb_errpend = save; return; }
-    if (brk_how == 0 && f->cur && *f->cur > 0) f->jump = *f->cur;   /* the statement again */
+    if (ec_gen && ec_stale(f)) {                /* changed in break mode: the line again in the new version */
+        if (brk_how == 1 && ec_next_f == f) { f->jump = 0; ec_leave_old(f, 0, 0); }
+        else ec_leave_old(f, f->line, 1);
+    }
+    else if (brk_how == 0 && f->cur && *f->cur > 0) f->jump = *f->cur;   /* the statement again */
     err_reported = 0;
 }
 

@@ -13,6 +13,7 @@ from PyQt6.QtNetwork import QLocalServer
 from . import paths
 
 ERROR_RE = re.compile(r"^(.*?):(\d+):(\d+): error: (.*)$")
+NO_WINDOW = {"creationflags": 0x08000000} if os.name == "nt" else {}   # (Windows: lbvc without a console window)
 WARNING_RE = re.compile(r"^(.*?):(\d+):(\d+): warning: (.*)$")
 RUNTIME_RE = re.compile(r"Run-time error '(\d+)':\s*\n\s*\n?(.*)", re.S)
 
@@ -180,6 +181,10 @@ class Runner(QObject):
         self.trap_provider = lambda: 1          # Error Trapping: 0 all errors, 1 in class module, 2 unhandled
         self.watch_provider = lambda: []        # the watch commands of the watches that break
         self.session = None                     # Run of an ActiveX DLL / Control: its components for other programs
+        self.ec = False                         # Edit and Continue (Phase 46): a run whose code can change in break mode
+        self.ec_c = None                        # the C of the program as it runs now (lbvc --ec / --ec-patch)
+        self.ec_texts = {}                      # the code of each module as the program has it (the editors' at Run)
+        self.ec_gen = 0
 
     def _set(self, st):
         self.state = st
@@ -216,6 +221,7 @@ class Runner(QObject):
         self.tmp = tempfile.mkdtemp(prefix="lbstudio-")
         self.copy_dir = os.path.join(self.tmp, "src")
         group = getattr(project, "group", None)
+        self.project = project
         try:
             vbp = group.write_copy(self.copy_dir, project) if group is not None else project.write_copy(self.copy_dir)
         except Exception as e:                  # noqa: BLE001 - a code page the code does not fit, a disk error ...
@@ -246,6 +252,12 @@ class Runner(QObject):
         self.no_exe = make_target is not None and getattr(project, "ptype", "Exe") in ("OleDll", "Control") and \
             not getattr(project, "is_addin", False) and not com_server   # (an add-in is made as a program, 12.5)
         self.stderr = ""
+        # Edit and Continue (Phase 46): F5 of a project of its own (not a group, not a component), a program of the
+        # system the IDE runs on (Linux; Windows, where tcc makes the programs)
+        self.ec = bool(self.debug and make_target is None and self.session is None and group is None and
+                       target == paths.host_target() and os.environ.get("LBSTUDIO_NO_EC") != "1")
+        self.ec_c, self.ec_gen = None, 0
+        self.ec_texts = {m.name: m.code_text().replace("\r\n", "\n") for m in project.modules} if self.ec else {}
         p = QProcess(self)
         p.setProcessEnvironment(self._env(codepage))
         p.setProcessChannelMode(QProcess.ProcessChannelMode.SeparateChannels)
@@ -254,7 +266,7 @@ class Runner(QObject):
         self.proc = p
         self._set("compiling")
         p.start(lbvc_command()[0], lbvc_command()[1:] + [vbp, "-o", self.exe, "--codepage", codepage] +
-                (["--debug"] if self.debug else []) +
+                (["--debug"] if self.debug else []) + (["--ec"] if self.ec else []) +
                 # Run (F5) is a run of the IDE: the order of P-code and Debug.Print; Make: the order the Compile
                 # settings of the project ask for, and no Debug.Print (as VB6)
                 (["--ide"] if make_target is None else []) +
@@ -262,6 +274,41 @@ class Runner(QObject):
                 # console window of the run), whatever Project Properties > Make says
                 (["--console"] if self.console_run and os.name == "nt" else []) +
                 (["--target", target] if target != paths.host_target() else []))
+
+    def ec_patch(self):
+        """Edit and Continue: the change of the code since the program was compiled (or last changed), as a library
+        for it (lbvc --ec-patch): {"funcs": [[old, new]...], "reset": why or None, "lib": ..., "c": ...}, or
+        {"error": (file, line, col, message)} for a compile error"""
+        import json
+        import subprocess
+        self.ec_gen += 1
+        d = os.path.join(self.tmp, f"ec{self.ec_gen}")
+        try:
+            vbp = self.project.write_copy(d)
+        except Exception as e:                  # noqa: BLE001
+            return {"error": ("", 0, 0, f"can't write the project for the compiler: {e}")}
+        env = {}
+        for kv in self._env(self.codepage).toStringList():
+            k, _, v = kv.partition("=")
+            env[k] = v
+        out = os.path.join(d, f"patch{self.ec_gen}" + (".dll" if os.name == "nt" else ".so"))
+        r = subprocess.run(lbvc_command() + [vbp, "--codepage", self.codepage, "--debug", "--ide", "--ec-patch",
+                                             self.ec_c, "--ec-gen", str(self.ec_gen), "-o", out],
+                           capture_output=True, text=True, env=env, **NO_WINDOW)
+        if r.returncode != 0:
+            msg = (r.stderr + r.stdout).strip()
+            for line in msg.splitlines():
+                m = ERROR_RE.match(line.strip())
+                if m:
+                    f = m.group(1)
+                    if f.startswith(d):
+                        f = f[len(d) + 1:]
+                    return {"error": (f, int(m.group(2)), int(m.group(3)), m.group(4))}
+            return {"error": ("", 0, 0, msg or "the compiler failed")}
+        try:
+            return json.loads(r.stdout.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            return {"error": ("", 0, 0, r.stdout + r.stderr)}
 
     def _collect_err(self, p):
         self.stderr += bytes(p.readAllStandardError()).decode("utf-8", "replace")
@@ -296,6 +343,9 @@ class Runner(QObject):
                 if self.copy_dir and f.startswith(self.copy_dir):
                     f = f[len(self.copy_dir) + 1:]
                 self.compile_warning.emit(f, int(m.group(2)), int(m.group(3)), m.group(4))
+        if self.ec:
+            self.ec_c = self.exe + ".ec.c" if os.path.exists(self.exe + ".ec.c") else None
+            self.ec = self.ec_c is not None
         if self.make_target and self.session is not None:
             self._session_begin()
             return

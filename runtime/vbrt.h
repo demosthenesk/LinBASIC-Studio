@@ -1187,6 +1187,10 @@ typedef struct vb_dbgframe {
     struct vb_dbgframe *parent; vb_i32 depth; vb_i32 *ehmode, *inh; vbobj self;
     const vb_i32 *lines; vb_i32 nlines;        /* (line, statement) pairs: Set Next Statement             */
     vb_i32 *cur; vb_i32 jump;                  /* the statement now; the one to go to (0: none)           */
+    /* Edit and Continue (Phase 46): the sizes of the variables, the temporaries of the block statements (For, With
+     * ...: "line.n:ctype"), the label of On Error, the C function; gen and ec are the runtime's */
+    const vb_i32 *vsz; vb_dbgvar *tmps; vb_i32 ntmps; const vb_i32 *tsz; vb_i32 *ehlabel; const char *cfn;
+    vb_i32 gen, ec;
 } vb_dbgframe;
 extern VB_IMPORT int vb_dbg_on;
 void vb_dbg_init(const char *const *mods, int nmods, const vb_dbgvar *globals, int nglobals);
@@ -1213,7 +1217,9 @@ extern VB_IMPORT const char *(*vb_where_hook)(void);
 const char *vb_where(void);                   /* Module.Procedure, line N (a --debug build), or "" */
 const char *vb_err_text_pending(void);
 #define VB_DBG(l) do { if (vb_dbg_on) { vb_dbg_line(&vb_dbgf, (l)); \
+    if (vb_dbgf.jump < 0) goto vb_ec_swap;     /* Edit and Continue: the rest of this call in the new version */ \
     if (vb_dbgf.jump) { vb_rs = vb_dbgf.jump; vb_dbgf.jump = 0; goto vb_resume_same; } } } while (0)   /* Set Next */
+void vb_ec_handoff(vb_dbgframe *f);            /* (the next vb_dbg_enter of the same procedure takes over f)   */
 void vb_end(void);                             /* End statement */
 /* End: what the runtime does before the program goes (the forms runtime: the controls of the ActiveX control
  * components it shows end, as their own code does in VB6 - the DataRepeater's repeated controls) */

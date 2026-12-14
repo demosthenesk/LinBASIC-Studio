@@ -730,7 +730,7 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
     comp.from_vbp = len(inputs) == 1 and _is_vbp(inputs[0])
     comp.order = order or PCODE
     comp.keep_debug = bool(debug or ide)
-    comp.on_demand = bool(debug or ide)          # Compile On Demand, as a run in the VB6 IDE
+    comp.on_demand = bool(debug or ide) and os.environ.get('LBVC_NO_ON_DEMAND') != '1'   # Compile On Demand, as a run in the VB6 IDE
     comp.on_demand_warn = not ide
     comp.project_cp = project_cp
     csrc = CSource(comp.compile())
@@ -1164,7 +1164,7 @@ def windows_tcc(rt, target):
     return exe, d
 
 
-def build_exe_windows_tcc(csrc, out, rt, target):
+def build_exe_windows_tcc(csrc, out, rt, target, ec=False):
     """a Windows .exe with tcc: the program alone, the runtime in DLLs next to it (vbrt.dll, vbdb.dll,
     vbforms.dll: runtime/<target>/dll, build-dll-win.sh), and the DLLs of Qt for a program with forms"""
     kit = os.path.join(rt, target)
@@ -1180,8 +1180,9 @@ def build_exe_windows_tcc(csrc, out, rt, target):
             raise SystemExit(f"lbvc: {os.path.join(dlld, n + '.dll')} not found (runtime/build-dll-win.sh {target})")
     with tempfile.TemporaryDirectory(prefix='lbvc-') as td:
         cfiles = write_units(csrc, td) + static_objects(csrc, target, td, tcc=True, tlib=os.path.join(tdir, 'lib'))
-        cmd = [tcc, '-B' + tdir, '-DVB_DLL_IMPORT', '-w', '-I', rt] + cfiles + ['-L', dlld] + \
-            [f'-l{n}' for n in libs] + ([] if getattr(csrc, 'console', False) else ['-Wl,-subsystem=gui']) + ['-o', out]
+        cmd = [tcc, '-B' + tdir, '-DVB_DLL_IMPORT', '-w', '-I', rt] + (['-rdynamic'] if ec else []) + cfiles + \
+            ['-L', dlld] + [f'-l{n}' for n in libs] + ([] if getattr(csrc, 'console', False) else ['-Wl,-subsystem=gui']) + \
+            ['-o', out]
         r = subprocess.run(cmd, capture_output=True, text=True, **NO_WINDOW)
         if r.returncode != 0:
             link_failed(r, csrc)
@@ -1190,6 +1191,9 @@ def build_exe_windows_tcc(csrc, out, rt, target):
         shutil.copyfile(os.path.join(dlld, n + '.dll'), os.path.join(dest, n + '.dll'))
     windows_dlls(kit, target, out, forms)
     pe_low_addresses(out, target)
+    if ec:                                      # Edit and Continue: the names of the program, for the library of a change
+        subprocess.run([tcc, '-B' + tdir, '-impdef', out, '-o', os.path.splitext(out)[0] + '.def'],
+                       capture_output=True, text=True, **NO_WINDOW)
     return out
 
 
@@ -1213,11 +1217,11 @@ def windows_res_object(csrc, target, td):
     return [obj]
 
 
-def build_exe_windows(csrc, out, rt, target):
+def build_exe_windows(csrc, out, rt, target, ec=False):
     """a Windows .exe with mingw-w64, with the DLLs of Qt when it has forms: a GUI program as VB6 makes them, or a
     console one when the project says so ([LinBASIC] Subsystem=Console of the .vbp, LBVC_CONSOLE=1, --console)"""
     if use_tcc(target):
-        return build_exe_windows_tcc(csrc, out, rt, target)
+        return build_exe_windows_tcc(csrc, out, rt, target, ec)
     kit = windows_kit(rt, target)
     forms = uses_forms(csrc, target)
     if not out.lower().endswith('.exe'):
@@ -1507,9 +1511,9 @@ def forms_so_for_tcc(rt, out):
     return [os.path.join(dest, 'libvbforms.so'), '-Wl,-rpath=' + rpath]
 
 
-def build_exe(csrc, out, rt, cc=None, optimize=True, debug_build=False, target='linux'):
+def build_exe(csrc, out, rt, cc=None, optimize=True, debug_build=False, target='linux', ec=False):
     if target in TARGETS:
-        return build_exe_windows(csrc, out, rt, target)
+        return build_exe_windows(csrc, out, rt, target, ec and use_tcc(target))
     tcc = None if (cc or os.environ.get('CC')) else linux_tcc()
     cc = cc or os.environ.get('CC') or shutil.which('gcc') or shutil.which('tcc') or 'cc'
     if not tcc and not shutil.which(cc) and not os.path.exists(cc):
@@ -1536,8 +1540,12 @@ def build_exe(csrc, out, rt, cc=None, optimize=True, debug_build=False, target='
             else:
                 libs = [fl] + libs + ['-Wl,--disable-new-dtags', '-Wl,-rpath,' + PACKAGE_LIBDIR] + qt_link_flags() + \
                     ['-lstdc++']
+        if ec:                                  # Edit and Continue: the library of a change uses the program's names
+            i = libs.index(os.path.join(rt, 'libvbrt.a'))   # and all of the runtime (what the new code calls)
+            libs[i:i + 1] = ['-Wl,--whole-archive', libs[i], '-Wl,--no-whole-archive']
+            libs.insert(0, '-rdynamic')
         if tcc:
-            if uses_forms(csrc):                    # libvbforms.so calls libvbrt: all of it, exported
+            if uses_forms(csrc) and not ec:         # libvbforms.so calls libvbrt: all of it, exported
                 i = libs.index(os.path.join(rt, 'libvbrt.a'))
                 libs[i:i + 1] = ['-Wl,--whole-archive', libs[i], '-Wl,--no-whole-archive']
                 libs.insert(0, '-rdynamic')
@@ -1643,6 +1651,13 @@ def main(argv=None):
     ap.add_argument('--ide', action='store_true',
                     help='a run of the IDE (as Run in VB6): the order of P-code, and Debug.Print (a made program has '
                          'no Debug.Print, as in VB6)')
+    ap.add_argument('--ec', action='store_true',
+                    help='with --debug: a run of the IDE that can change in break mode (Edit and Continue): its C kept '
+                         'as <program>.ec.c')
+    ap.add_argument('--ec-patch', default=None, metavar='OLD.ec.c',
+                    help='with --debug: the change of the project since OLD.ec.c as a library for the running program '
+                         '(-o: the .so / .dll); on stdout a line of JSON: the functions it replaces, or why it cannot')
+    ap.add_argument('--ec-gen', type=int, default=1, metavar='N', help='with --ec-patch: the number of the change')
     ap.add_argument('--temp', default=None, metavar='FOLDER',
                     help='the folder of the temporary files of lbvc and of the C compiler it runs (default: TMPDIR, '
                          'TEMP or TMP, else the folder of the system); one folder an antivirus can leave alone')
@@ -1700,6 +1715,8 @@ def main(argv=None):
             pass
     if a.target != host_target() and not (a.target in TARGETS and use_tcc(a.target)) and not com_syskind:
         a.debug = False                         # the debugger: a program that runs here (a COM server: <server>.dbg)
+    if a.ec_patch:                              # (a change in break mode: its compile errors now, as VB6 at F5)
+        os.environ['LBVC_NO_ON_DEMAND'] = '1'
     try:
         csrc, name = compile_project(a.inputs, a.codepage, a.debug, order=order, ide=a.ide, com_syskind=com_syskind)
         if a.console:
@@ -1716,6 +1733,13 @@ def main(argv=None):
         return 1
     if a.check:
         return 0
+    if (a.ec or a.ec_patch) and a.debug and not csrc.component:   # Edit and Continue (Phase 46)
+        from . import ecpatch
+        ext = type(csrc)(ecpatch.externalize(csrc))
+        ext.__dict__.update(csrc.__dict__)
+        csrc = ext
+        if a.ec_patch:
+            return ec_patch(csrc, a, ecpatch)
     if csrc.component and getattr(csrc.comp, 'com_model', None) is not None:
         # an ActiveX DLL for Windows: the COM server (Phase 21); registered for the programs of LinBASIC too, which
         # compile it into themselves
@@ -1763,5 +1787,64 @@ def main(argv=None):
             with open((out[:-2] if out.endswith('.c') else out) + f'-{cn}.c', 'w') as f:
                 f.write(u)
         return 0
-    build_exe(csrc, out, find_runtime(), debug_build=a.debug, target=a.target)
+    ec = a.ec and a.debug and (a.target == 'linux' or use_tcc(a.target))   # (Windows: the programs tcc makes)
+    build_exe(csrc, out, find_runtime(), debug_build=a.debug, target=a.target, ec=ec)
+    if ec:
+        exe = out if a.target == 'linux' or out.lower().endswith('.exe') else out + '.exe'
+        with open(out + '.ec.c', 'w') as f:
+            if a.target != 'linux':             # (the names the library of a change imports from the program)
+                f.write(f"/* lbvc:ec-def {os.path.splitext(exe)[0] + '.def'} */\n")
+            f.write(csrc)
     return 0
+
+
+def ec_patch(csrc, a, ecpatch):
+    """lbvc --debug --ec-patch OLD.ec.c -o PATCH: the library of a change made in break mode (Edit and Continue)"""
+    import json
+    try:
+        with open(a.ec_patch) as f:
+            old = f.read()
+    except OSError as e:
+        sys.stderr.write(f"lbvc: {a.ec_patch}: {e.strerror}\n")
+        return 1
+    m = re.search(r'/\* lbvc:ec-def (.*?) \*/', old)
+    win = a.target in TARGETS
+    text, pairs, reason = ecpatch.make_patch(old, csrc, a.ec_gen, windows=win)
+    res = {'funcs': pairs, 'reset': reason}
+    out = a.output or os.path.splitext(a.ec_patch)[0] + f'.ec{a.ec_gen}' + ('.dll' if a.target in TARGETS else '.so')
+    if reason is None and pairs:
+        with open(os.path.splitext(out)[0] + '.c', 'w') as f:
+            f.write(text)
+        rt = find_runtime()
+        if win:
+            r = build_ec_dll(os.path.splitext(out)[0] + '.c', out, rt, a.target, m.group(1) if m else None, csrc)
+        else:
+            tcc = linux_tcc()
+            cc = tcc if tcc else [os.environ.get('CC') or shutil.which('gcc') or 'cc', '-O0', '-fPIC']
+            r = subprocess.run(cc + ['-w', '-shared', '-I', rt, os.path.splitext(out)[0] + '.c', '-o', out],
+                               capture_output=True, text=True)
+        if r.returncode != 0:
+            res['reset'] = 'the C compiler failed: ' + (r.stderr.strip().splitlines() or ['?'])[-1]
+        else:
+            res['lib'] = os.path.abspath(out)
+    with open(os.path.splitext(out)[0] + '.new.ec.c', 'w') as f:   # the C of the program after the change
+        if m:
+            f.write(m.group(0) + '\n')
+        f.write(csrc)
+    res['c'] = os.path.abspath(os.path.splitext(out)[0] + '.new.ec.c')
+    sys.stdout.write(json.dumps(res) + '\n')
+    return 0
+
+
+def build_ec_dll(c, out, rt, target, deffile, csrc):
+    """the library of a change for a program of Windows (Phase 46γ): tcc, as the program; it imports the program's
+    names through the .def of the program (tcc -impdef: the program is linked with -rdynamic) and the runtime's DLLs"""
+    class R:
+        returncode, stderr = 1, 'lbvc: the names of the program (.def) are missing: make it with --ec'
+    if not deffile or not os.path.exists(deffile) or not use_tcc(target):
+        return R()
+    tcc, tdir = windows_tcc(rt, target)
+    dlld = os.path.join(rt, target, 'dll')
+    libs = ['vbrt'] + (['vbdb'] if uses_db(csrc) else []) + (['vbforms'] if uses_forms(csrc, target) else [])
+    return subprocess.run([tcc, '-B' + tdir, '-DVB_DLL_IMPORT', '-w', '-I', rt, '-shared', c, deffile, '-L', dlld] +
+                          [f'-l{n}' for n in libs] + ['-o', out], capture_output=True, text=True, **NO_WINDOW)

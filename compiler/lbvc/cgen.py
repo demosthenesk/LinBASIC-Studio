@@ -3488,6 +3488,8 @@ class ProcGen:
         self.ntmp = 0
         self.nstmt = 0
         self.dbg_lines = []                      # (line, statement) of --debug: Set Next Statement
+        self.dbg_tmps = []                       # (key, name) of the temporaries: Edit and Continue (Phase 46)
+        self.tk_line, self.tk_n = 0, 0           # (the statement whose temporaries tmp() makes: their keys)
         self.labels = {}              # VB label -> index
         self.goto_labels = set()
         self.loops = []               # stack of (kind, exit label)
@@ -3589,6 +3591,9 @@ class ProcGen:
     def tmp(self, t, init=True):
         self.ntmp += 1
         name = f"t{self.ntmp}"
+        if self.c.debug:                         # its key: the line of its statement, its order there, its C type
+            self.dbg_tmps.append((f"{self.tk_line}.{self.tk_n}:{ctype(t) if known_type(t) else t}", name))
+            self.tk_n += 1
         self.decls.append(f"{ctype(t) if known_type(t) else t} {name}" + (f" = {zero(t)};" if init and known_type(t)
                                                                       else " = 0;" if init and t == 'int' else ";"))
         return name
@@ -3600,6 +3605,7 @@ class ProcGen:
     def gen(self, stub=None):
         s = self.sym
         cparams = ['vbobj vb_self'] if self.cls else []
+        ecargs = ['vb_self'] if self.cls else []    # (Edit and Continue: the call of the new version)
         prologue = self.prologue
         # ByVal Long parameters only: VB6 has them one after the other on the stack, and a program may copy them as one
         # block from the first (wqweto's pvAppendBuffer: CopyMemory m_baBuffer(i), a01, 4 * 32 - the thunks of
@@ -3611,6 +3617,7 @@ class ProcGen:
                 prologue.append(f"vb_pa[{i}] = a_{cident(p.name)};")
         for p in s.params:
             pc = 'a_' + cident(p.name)
+            ecargs.append(f"vb_pa[{s.params.index(p)}]" if stackimg else pc)
             if stackimg:
                 cparams.append(f"vb_i32 {pc}")
                 self.locals[p.name.lower()] = Sym('var', p.name, t=p.t, cname=f"vb_pa[{s.params.index(p)}]",
@@ -3695,14 +3702,21 @@ class ProcGen:
             out.append('    return vb_ret;')
         else:
             out.append('    return;')
+        if self.c.debug:                         # Edit and Continue (Phase 46): the rest of the call in the new version
+            ret = f"{ctype(rt)} vb_ecr = " if rt else ''
+            out += ['vb_ec_swap:', '    if (vb_dbg_on) vb_dbg_leave(&vb_dbgf);', '    vb_release(vb_m0);',
+                    '    vb_ec_handoff(&vb_dbgf);',    # (released first: what the new version returns is a temporary)
+                    f"    {{ {ret}{s.cname}({', '.join(ecargs)});"]
+            out += ['    ' + c for c in self.cleanup]
+            out += ['    return vb_ecr; }' if rt else '    return; }']
         # error dispatch
         out += ['vb_eh:',
                 ('    if (vb_inh || vb_ehmode == 0) { if (vb_dbg_on) { vb_dbg_error(&vb_dbgf); if (vb_dbgf.jump) '
-                 '{ vb_rs = vb_dbgf.jump; vb_dbgf.jump = 0; goto vb_resume_same; } } goto vb_exit; }'
+                 '{ if (vb_dbgf.jump < 0) goto vb_ec_swap; vb_rs = vb_dbgf.jump; vb_dbgf.jump = 0; goto vb_resume_same; } } goto vb_exit; }'
                  if self.c.debug else '    if (vb_inh || vb_ehmode == 0) goto vb_exit;'),
                 # Break on All Errors: an error the procedure handles stops too (then F5 runs the statement again)
                 *(['    if (vb_dbg_on) { vb_dbg_trap(&vb_dbgf); if (vb_dbgf.jump) '
-                   '{ vb_rs = vb_dbgf.jump; vb_dbgf.jump = 0; goto vb_resume_same; } }'] if self.c.debug else []),
+                   '{ if (vb_dbgf.jump < 0) goto vb_ec_swap; vb_rs = vb_dbgf.jump; vb_dbgf.jump = 0; goto vb_resume_same; } }'] if self.c.debug else []),
                 '    vb_err_take(vb_line);',
                 '    vb_rs = vb_cur;',
                 '    if (vb_ehmode == 1) goto vb_resume_next;',
@@ -3735,7 +3749,7 @@ class ProcGen:
             else:
                 vt = vt_of(t)
             return f'{{"{c_utf8(name)}", {vt}, (void *)({ptr})}}'
-        rows = []
+        rows, sizes = [], []
         for key, s in self.locals.items():
             if s.kind != 'var' or s.t is None:
                 continue
@@ -3744,6 +3758,7 @@ class ProcGen:
             else:
                 ptr = s.cname if s.byref else f"&{s.cname}"
             rows.append(entry(s.name, s.t[2:] if s.array and is_arr(s.t) else s.t, ptr, s.array))
+            sizes.append(f"(vb_i32)sizeof({'*' if s.byref else ''}{s.cname})")
         mrows = []
         for key, s in self.c.mscopes.get(self.mk, {}).items():
             if s.kind != 'var' or s.t is None:
@@ -3763,13 +3778,19 @@ class ProcGen:
         for ln, n in self.dbg_lines:
             first.setdefault(ln, n)
         pairs = ", ".join(f"{ln}, {n}" for ln, n in sorted(first.items())) or "0, 0"
+        trows = [f'{{"{k}", 0, (void *)&{n}}}' for k, n in self.dbg_tmps]
+        tsz = [f"(vb_i32)sizeof({n})" for _, n in self.dbg_tmps]
         return [f"vb_dbgvar vb_dbgv[] = {{ {', '.join(rows) or '{0, 0, 0}'} }};",
                 f"vb_dbgvar vb_dbgm[] = {{ {', '.join(mrows) or '{0, 0, 0}'} }};",
                 f"static const vb_i32 vb_dbgl[] = {{ {pairs} }};",
+                f"const vb_i32 vb_dbgz[] = {{ {', '.join(sizes) or '0'} }};",
+                f"vb_dbgvar vb_dbgt[] = {{ {', '.join(trows) or '{0, 0, 0}'} }};",
+                f"const vb_i32 vb_dbgtz[] = {{ {', '.join(tsz) or '0'} }};",
                 f'vb_dbgframe vb_dbgf = {{ "{name}", {"vb_mbase + " if self.c.comp_hooks else ""}{mid}, 0, {len(rows)}, '
                 f'vb_dbgv, {len(mrows)}, vb_dbgm, 0, 0, '
-                f'&vb_ehmode, &vb_inh, {"vb_self" if self.cls else "0"}, vb_dbgl, {len(first)}, &vb_cur, 0 }};',
-                "(void)vb_dbgv; (void)vb_dbgm;"]
+                f'&vb_ehmode, &vb_inh, {"vb_self" if self.cls else "0"}, vb_dbgl, {len(first)}, &vb_cur, 0, '
+                f'vb_dbgz, vb_dbgt, {len(trows)}, vb_dbgtz, &vb_ehlabel, "{self.sym.cname}", 0, 0 }};',
+                "(void)vb_dbgv; (void)vb_dbgm; (void)vb_dbgz; (void)vb_dbgt; (void)vb_dbgtz;"]
 
     def collect_labels(self, stmts):
         for st in stmts:
@@ -4160,7 +4181,7 @@ class ProcGen:
 
     def snapshot(self):
         lists = [self.pre, self.post, self.lines, self.decls, self.cleanup, self.prologue, self.c.protos,
-                 self.c.class_support, self.c.static_cnames, self.c.global_cnames]
+                 self.c.class_support, self.c.static_cnames, self.c.global_cnames, self.dbg_tmps]
         # the AddressOf thunks too: one made while trying keeps its name in addressof but loses its prototype
         # (protos), and the real compile then finds it made and leaves the C without the prototype
         # the vtable calls as Declares (com_vt_decl) too: one made while trying keeps its DV_n but loses its prototype
@@ -6557,7 +6578,10 @@ class ProcGen:
         m = getattr(self, 's_' + k, None)
         if m is None:
             self.err(f"unsupported statement ({k})", st)
+        tk = (self.tk_line, self.tk_n)
+        self.tk_line, self.tk_n = getattr(st, 'line', 0) or tk[0], 0
         m(st)
+        self.tk_line, self.tk_n = tk
         body = self.lines
         self.lines = save
         # temporaries prepared for the calls of this statement come first
@@ -7626,7 +7650,7 @@ class ProcGen:
         self.emit("vb_end();")
 
     def s_stop(self, st):
-        self.emit("vb_dbg_stop(&vb_dbgf);" if self.c.debug else "vb_stop();")
+        self.emit("vb_dbg_stop(&vb_dbgf); if (vb_dbgf.jump < 0) goto vb_ec_swap;" if self.c.debug else "vb_stop();")
 
     def s_errorstmt(self, st):
         self.emit(f"vb_err_raise({self.conv(self.expr(st.number), 'Long', st)}, vb_stmp(0), vb_stmp(0), 0, 0);")

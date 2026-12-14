@@ -12,6 +12,9 @@
 > State), **Error Lookup** (the texts of a number as Visual Basic, Jet, ADO and Windows give them), the **Spy** (the
 > windows of a program that runs, their properties, their messages and events) and the **Image Editor** of the
 > Resource Editor (icons with their device images, cursors with their hot spot, bitmaps; see [The IDE](#the-ide)).
+> **Edit and Continue:** code changed in break mode goes into the program that runs, and it goes on
+> (F5, F8, Set Next Statement), as in VB6. The variables keep their values. Only the changes that VB6
+> itself does not take ask "This action will reset your project" (see [The IDE](#the-ide)).
 >
 > **1.9.0** has **the windows of other programs** on Linux (X11):
 > `FindWindow`, `EnumWindows`, `GetWindow`, `GetForegroundWindow` and `AppActivate` (a title or `Shell`'s task ID)
@@ -629,6 +632,15 @@ VB6 writes, so the projects go on working in VB6.
   (Ctrl+Shift+F8), Run To Cursor (Ctrl+F8), Set Next Statement (Ctrl+F9), Break (Ctrl+Break),
   Locals, Watches (also Break When Value Is True / Changes), Quick Watch (Shift+F9), Call Stack
   (Ctrl+L), Error Trapping, the values under the mouse and the Immediate window.
+* **Edit and Continue:** in break mode the code changes and the program goes on with it, as in VB6.
+  F5, F8 and Set Next Statement first compile the procedures that changed into a library the program
+  loads (a `.so` on Linux, a `.dll` on Windows). The call that runs continues in its new version, with
+  the values of its variables and its On Error, from the same line. The edited line of a run-time error
+  runs again. Changes that VB6 cannot continue with ask the same question VB6 asks, "This action will
+  reset your project, proceed anyway?", when the line is left: anything Public, a Type or an Enum, a
+  procedure's name or parameters, a changed declaration of a procedure on the call stack. Cancel puts
+  the code back (the rules come from the VB6 IDE itself; see the tests in `tests/ec`). A group of
+  projects and the run of a component still reset.
 * **Refactoring:**
   * Definition (Shift+F2), Last Position (Ctrl+Shift+F2) and Find References (Shift+F12)
   * Rename Symbol (Ctrl+Shift+R): variables, procedures, properties, Types, Enums, controls with
