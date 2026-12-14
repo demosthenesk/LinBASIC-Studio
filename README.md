@@ -1,5 +1,7 @@
 # LinBASIC Studio
 
+<p align="center"><img src="ide/lbstudio/res/logo.png" alt="LinBASIC Studio" width="720"></p>
+
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
 > **1.10.0**: **the help files of WinHelp 3.0** (1990) are read on Linux
