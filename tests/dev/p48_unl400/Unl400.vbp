@@ -1,0 +1,8 @@
+Type=Exe
+Form=FrmA.frm
+Form=FrmB.frm
+Module=ModU; ModU.bas
+Startup="FrmA"
+Name="Unl400"
+ExeName32="Unl400.exe"
+CompatibleMode="0"

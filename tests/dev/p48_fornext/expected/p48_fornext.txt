@@ -1,0 +1,7 @@
+t1 to-fails: n=6 a=0 err=9
+t2 nested: n=9 a=0 b=0 s=xxxxxxxxx|
+t3 from-fails: n=4 a=4
+t4 step-fails: n=6 a=0
+t5 long to-fails expr: n=6 a=0
+t6 variant to-fails: n=1 a=
+end

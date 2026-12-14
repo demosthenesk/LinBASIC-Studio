@@ -1,0 +1,6 @@
+Type=Exe
+Module=ModFor; Main.bas
+Startup="Sub Main"
+Name="ForNext"
+ExeName32="ForNext.exe"
+CompatibleMode="0"

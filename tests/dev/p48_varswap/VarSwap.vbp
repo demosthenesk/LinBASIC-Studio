@@ -1,0 +1,6 @@
+Type=Exe
+Module=ModV; ModV.bas
+Startup="Sub Main"
+Name="VarSwap"
+ExeName32="VarSwap.exe"
+CompatibleMode="0"

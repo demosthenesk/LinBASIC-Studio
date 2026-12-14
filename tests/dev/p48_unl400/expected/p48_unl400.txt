@@ -1,0 +1,9 @@
+A load 1
+A timer 1 visible True
+A unload 1
+B load
+B timer forms 2
+  form FrmA visible True
+  form FrmB visible True
+B after modal err 400 Form already displayed; can't show modally
+end

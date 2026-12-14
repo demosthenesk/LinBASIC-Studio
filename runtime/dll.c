@@ -210,6 +210,13 @@ void *vb_ptr_try(vb_i64 addr, vb_i32 size)   /* vb_ptr_resolve without the error
 #endif
     return m ? m->real + (addr - m->fake) : 0;
 }
+void *vb_ptr_try_data(vb_i64 addr, vb_i32 size)   /* vb_ptr_try for the memory of an array: not the descriptor slot
+                                                   of an array variable (kind 3) */
+{
+    amap *m = addr ? map_find(addr, size) : 0;
+    if (m && m->kind == 3) return 0;
+    return vb_ptr_try(addr, size);
+}
 void *vb_ptr_resolve(vb_i64 addr, vb_i32 size)
 {
     amap *m = map_find(addr, size);
@@ -628,7 +635,8 @@ static void arr_from_sa(vbarr *a, vb_i32 v)
     void *data = 0;
     if (pv && total > 0) {
         amap *dm = map_find(pv, total > 0x7FFFFFFF ? 0x7FFFFFFF : (vb_i32)total);
-        if (!dm && (dm = map_find(pv, 1)) && dm->kind != 6) dm = 0;   /* (VarPtr of an element of a Variant array,
+        if (!dm && (dm = map_find(pv, 1)) && dm->kind != 6) dm = 0;
+        if (dm && dm->kind == 3) { vb_raise(5); return; }   /* (the descriptor slot of an array variable: F19) */   /* (VarPtr of an element of a Variant array,
                                                        ByRef FirstArgument: the elements after it, as in VB6) */
         if (dm) data = dm->real + (pv - dm->fake);
 #ifdef _WIN32
@@ -675,6 +683,7 @@ static vb_i32 sa_of(const vbarr *a)
     }
     return map_addr(b, 16 + 8 * 8);
 }
+static int var_put_word(args *x, vb_i32 n);    /* CopyMemory ByVal VarPtr(v) [+ 8], ...: the type / SAFEARRAY of v */
 /* CopyMemory x, ByVal VarPtr(v) + 8, 4: 1 when done */
 static int var_word(args *x, int di, int si, vb_i32 n)
 {
@@ -1196,6 +1205,7 @@ static vb_i64 k_RtlMoveMemory(args *x)
         return 0;
     }
     if (var_word(x, 0, 1, n)) return 0;
+    if (var_put_word(x, n)) return 0;
     if (bstr_copy(x, 0, 1, n)) return 0;
     void *d = a_ptr(x, 0, n), *s = a_ptr(x, 1, n);
     if (d && s) memmove(d, s, (size_t)n);
@@ -2463,6 +2473,39 @@ static void var_set_sa(vbvar *v, vb_i32 p)
     a->esz = 0;
     v->u.a = a;
     arr_from_sa(a, p);
+}
+/* CopyMemory ByVal VarPtr(v) + 8, VarPtr(sa), 4 and CopyMemory ByVal VarPtr(v), vType, 2: the SAFEARRAY of the array
+   a Variant is and its type, as PutMem4 / PutMem2 do (LaVolpe's array serialization: the pointer first, while the
+   Variant is still Empty, then the type - robot p48, a crash in vb_acopy). A pointer of a Variant that is not an array
+   yet waits for its type; the other bytes of a Variant stay as they were written (a type that is not of an array) */
+static struct { vbvar *v; vb_i32 sa; } var_pend[16];
+static int var_put_word(args *x, vb_i32 n)
+{
+    if ((n != 2 && n != 4) || x->n < 2 || x->a[0].kind != VBD_INT) return 0;
+    vb_i32 off = -1;
+    vbvar *pv = var_target(x, 0, &off);
+    if (!pv) return 0;
+    const void *s = a_ptr(x, 1, n);
+    if (!s) return 0;
+    int k, slot = -1;
+    for (k = 0; k < 16; k++) if (var_pend[k].v == pv) slot = k;
+    if (off == 8 && n == 4) {
+        vb_i32 p; memcpy(&p, s, 4);
+        if (pv->vt & VT_ARRAY) { if (slot >= 0) var_pend[slot].v = 0; var_set_sa(pv, p); return 1; }
+        if (pv->vt != VT_EMPTY) return 0;
+        if (slot < 0) for (k = 0; k < 16 && slot < 0; k++) if (!var_pend[k].v) slot = k;
+        if (slot < 0) slot = 0;
+        var_pend[slot].v = p ? pv : 0; var_pend[slot].sa = p;
+        return 1;
+    }
+    if (off == 0 && n == 2) {
+        vb_u16 vt; memcpy(&vt, s, 2);
+        if (!(vt & VT_ARRAY) && !(pv->vt & VT_ARRAY) && slot < 0) return 0;
+        var_set_vt(pv, vt);
+        if (slot >= 0) { if (vt & VT_ARRAY) var_set_sa(pv, var_pend[slot].sa); var_pend[slot].v = 0; }
+        return 1;
+    }
+    return 0;
 }
 static vb_i64 v_PutMem2(args *x) {
     { vb_i32 off; vbvar *pv = var_target(x, 0, &off); if (pv && off == 0) { var_set_vt(pv, (vb_u16)a_int(x, 1)); return 0; } } vb_i16 *d = (vb_i16 *)a_ptr(x, 0, 2); if (d) *d = (vb_i16)a_int(x, 1); return 0; }

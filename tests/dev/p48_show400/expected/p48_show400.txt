@@ -1,0 +1,2 @@
+show modal of a visible form: 400 Form already displayed; can't show modally
+end

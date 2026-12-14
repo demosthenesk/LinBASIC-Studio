@@ -135,6 +135,15 @@ static void ucd_blob(void *ctx, const char *name, const QByteArray &blob)
  * Ambient.UserMode False, Resize, WriteProperties, Terminate - no window shown, no Paint.
  * The answer: "begin <n>", "saved <name> <typed value>" ... ("o": written, an object or bytes: the .frm's stands),
  * then "ok" or "error <number> <description>" for each block; the program ends. */
+/* a run-time error that the user control does not handle (in its Resize, a Property Let ...): the block's answer, then
+   on (VB6's Make says it and goes on; an error box here is offscreen and would wait for ever) */
+static int ucd_error(vb_i32 n, const char *d)
+{
+    QString t = QString::fromUtf8(d ? d : "").replace('\t', ' ').replace('\n', ' ');
+    printf("error\t%d\t%s\n", (int)n, t.toUtf8().constData());
+    fflush(stdout);
+    return 1;
+}
 struct UcMakeBlock {
     std::string cls, name;
     double x = 0, y = 0, w = 2400, h = 1200;
@@ -166,6 +175,7 @@ static void ucd_make(const char *req)
         }
     }
     ensure_app();
+    vb_unhandled_hook = ucd_error;
     for (size_t i = 0; i < blocks.size(); i++) {
         UcMakeBlock &b = blocks[i];
         if (b.cls.empty()) continue;

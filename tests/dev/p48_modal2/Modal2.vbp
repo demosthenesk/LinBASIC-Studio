@@ -1,0 +1,10 @@
+Type=Exe
+Form=FrmS.frm
+Form=FrmC.frm
+Form=FrmP.frm
+Form=FrmQ.frm
+Module=ModU; ModU.bas
+Startup="FrmS"
+Name="Modal2"
+ExeName32="Modal2.exe"
+CompatibleMode="0"

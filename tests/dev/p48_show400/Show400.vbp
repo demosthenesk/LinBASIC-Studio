@@ -1,0 +1,7 @@
+Type=Exe
+Form=FMain.frm
+Form=F2.frm
+Startup="FMain"
+Name="Show400"
+ExeName32="Show400.exe"
+CompatibleMode="0"

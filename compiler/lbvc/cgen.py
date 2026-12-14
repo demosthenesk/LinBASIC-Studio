@@ -4048,7 +4048,8 @@ class ProcGen:
             b = self.unqual(e.base)
             return e if b is e.base else N('apply', e.line, **{**{k: v for k, v in e.__dict__.items()
                                                                    if k not in ('kind', 'line')}, 'base': b})
-        base = self.unqual(e.base) if e.base.kind == 'member' else e.base
+        # (mPE.HeaderSections(i).Size: the module before an element of its array - robot p48, since 1.3.0)
+        base = self.unqual(e.base) if e.base.kind in ('member', 'apply') else e.base
         if base.kind == 'name' and getattr(base, 'suffix', None) is None:
             key = base.name.lower()                 # Module1.Proc: a name of a standard module
             if key in self.c.module_names and key not in self.c.classes and key not in self.locals \
@@ -4676,13 +4677,22 @@ class ProcGen:
         if e.suffix and SUFFIX_TYPE[e.suffix] != s.t:
             self.err(f"type-declaration character does not match declared data type: {e.name}{e.suffix}", e)
 
+    def variant_elem(self, x):
+        """v(i, ...) of a Variant variable (no array) with pure indexes: an element of the array it holds"""
+        if x.kind != 'apply' or not x.args or x.base.kind != 'name':
+            return False
+        if not all(g is not None and g.kind != 'named' and self.pure(g) for g in x.args):
+            return False
+        sy = self._lookup_quiet(x.base)
+        return sy is not None and sy.kind == 'var' and not sy.array and sy.t == 'Variant'
+
     def order_args(self, args):
         """VB evaluates the arguments of a call from left to right, C in any order: with two or more
         arguments that call something, all but the last of them are evaluated first, into temporaries"""
         if not args:
             return args
         exprs = [(a.e if a is not None and a.kind == 'named' else a) for a in args]
-        imp = [i for i, x in enumerate(exprs) if x is not None and not self.pure(x)]
+        imp = [i for i, x in enumerate(exprs) if x is not None and not self.pure(x) and not self.variant_elem(x)]
         if not imp or imp == [len(args) - 1]:
             return args
         out = list(args)
@@ -6385,6 +6395,26 @@ class ProcGen:
                     continue
                 cargs.append(self.array_temp(self.expr(a), p.t, a))   # Inv(Inv(m)), StrConv(s, vbFromUnicode)
                 continue
+            if not p.byval and p.t == 'Variant' and a.kind == 'apply' and a.args and a.base.kind == 'name' \
+                    and all(g is not None and g.kind != 'named' for g in a.args):
+                vsy = self._lookup_quiet(a.base)
+                if vsy is not None and vsy.kind == 'var' and not vsy.array and vsy.t == 'Variant':
+                    # v(i) of a Variant that holds an array, to a ByRef Variant: the element ByRef, as VB6 - what the
+                    # procedure leaves comes back into it (VB6 oracle DEV-48/varswap: SWAP ArrayName(i), ArrayName(j))
+                    vv = self.var_ref(vsy)
+                    ix = []
+                    for g in a.args:
+                        ixt = self.tmp('Variant')
+                        self.pre.append(f"vb_vset(&{ixt}, {self.conv(self.expr(g), 'Variant', g)});")
+                        ix.append(ixt)
+                    il = f"{len(ix)}, (vbvar[]){{ {', '.join(ix)} }}"
+                    t = self.tmp('Variant')
+                    self.pre.append(f"vb_vset(&{t}, vb_v_index({vv.code}, {il}));")
+                    post.append(f"if (!vb_errpend && vb_isarray({vv.code})) vb_v_setindex({vv.ptr}, {t}, {il}, 0);")
+                    for ixt in ix + [t]:
+                        self.free_after(ixt, 'Variant', post)
+                    cargs.append(f"&{t}")
+                    continue
             x = self.expr(a)
             if x.t == 'void':
                 self.err(f"expected function or variable: {self.describe(a)}", a)
@@ -7132,12 +7162,19 @@ class ProcGen:
         for lb, ub in it.dims:
             lo = self.conv(self.expr(lb), 'Long', lb) if lb is not None else str(base)
             bounds += [lo, self.conv(self.expr(ub), 'Long', ub)]
+        keep = preserve and it.type is None     # ReDim Preserve v(..) of a Variant that holds a Single(): a Single() still
+        if keep:                                # (VB6 oracle DEV-48/varswap: Push's ReDim Preserve Stack(1 To n))
+            self.emit(f"if (vb_isarray(*{v.ptr}) && ({v.ptr})->u.a && (({v.ptr})->vt & 0xFFF) != VT_VARIANT) "
+                      f"vb_aredim(({v.ptr})->u.a, ({v.ptr})->u.a->esz, ({v.ptr})->u.a->kind, 1, {len(it.dims)}, "
+                      f"{', '.join(bounds)}); else {{")
         if preserve:
             self.emit(f"if (vb_isarray(*{v.ptr})) vb_v2arr(*{v.ptr}, &{a}, {vt_of(et)});")
         self.emit(f"vb_aredim(&{a}, sizeof({ctype(et)}), {akind(et)}, {1 if preserve else 0}, "
                   f"{len(it.dims)}, {', '.join(bounds)});")
         self.emit(f"vb_vset({v.ptr}, vb_v_arr(&{a}, {vt_of(et)}));")
         self.emit(f"vb_afree(&{a});")
+        if keep:
+            self.emit("}")
 
     def s_erase(self, st):
         for nm in st.names:
@@ -7492,6 +7529,11 @@ class ProcGen:
         vs = self.tmp('Variant') if t == 'Variant' else None
         if vs:
             self.cleanup.append(f"vb_vfree(&{vs});")
+        # a Variant counter: when the header failed (Resume Next into the body) Next ends the loop, the variable as it
+        # was (VB6 oracle DEV-48/fornext t6: once, a Empty); the other types go on with the limit and step they have
+        fh = self.tmp('Long') if t == 'Variant' else None
+        if fh:
+            self.emit(f"{fh} = 0;")
         n = self.nstmt                          # the For statement (Next: Resume Next after the loop)
         m = self.cond_stmt()
         for part in (('start', 'end', 'step') if pcode else ('end', 'step', 'start')):
@@ -7518,6 +7560,8 @@ class ProcGen:
             self.emit(f"*{var.ptr} = {tv};")
         else:
             self.emit(f"vb_vset({var.ptr}, {vs}); vb_vfree(&{vs});")
+        if fh:
+            self.emit(f"{fh} = 1;")
         cur = f"vb_v2d(*{var.ptr})" if t == 'Variant' else f"(*{var.ptr})"
         lbl = f"F{n}"
         # a label inside: GoTo can come in without the For statement (VB6 P-code: Overflow at Next, 6)
@@ -7534,6 +7578,7 @@ class ProcGen:
             self.emit(f"if (!{fi}) {{ vb_raise(6); goto vb_eh; }}")
         if t == 'Variant':
             self.emit(f"vb_cur = {n};")   # (an error at Next: Resume Next goes on after the loop, the variable as it was)
+            self.emit(f"if (!{fh}) goto {lbl};")
             self.emit(f"{{ vbvar lb_nv = vb_v_add(*{var.ptr}, {self.conv(E(ts, lt), 'Variant')}); "
                       f"if (!vb_errpend) vb_vset({var.ptr}, lb_nv); }}")
         else:

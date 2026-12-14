@@ -1,0 +1,20 @@
+S timer
+C timer
+S queryunload 1
+C queryunload 5
+C unload
+S unload
+C after unload S, forms 0
+C after unload C, forms 0
+P load
+C show P err 0 
+C show P again err 0
+S after modal
+P timer forms 1 visible True
+Q shown, forms 2
+P queryunload 1
+Q queryunload 5
+Q unload
+P unload
+P unloaded, forms 0
+end

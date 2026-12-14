@@ -195,7 +195,7 @@ void vb_aextern_sync(vbarr *a)
         if (pv == live[i].pv && cnt == live[i].cnt) return;
         live[i].pv = pv; live[i].cnt = cnt;
         if (cnt < 0) cnt = 0;
-        void *d = pv && cnt ? vb_ptr_try(pv, cnt * (a->esz > 0 ? a->esz : 1)) : 0;
+        void *d = pv && cnt ? vb_ptr_try_data(pv, cnt * (a->esz > 0 ? a->esz : 1)) : 0;
         a->data = (char *)d;
         a->lb[0] = lo; a->ub[0] = lo + cnt - 1; a->n = d ? cnt : 0;
         if (!d) a->ub[0] = lo - 1;

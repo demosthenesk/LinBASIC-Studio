@@ -1105,6 +1105,7 @@ vb_i32 vb_varptr_obj(const vbobj *p);         /* VarPtr of an object variable (i
 vb_i32 vb_strptr(vbs s);
 void *vb_ptr_resolve(vb_i64 addr, vb_i32 size);  /* real address of a VarPtr/StrPtr value (0: error 5) */
 void *vb_ptr_try(vb_i64 addr, vb_i32 size);      /* the same, 0 (no error) for a number that is no address */
+void *vb_ptr_try_data(vb_i64 addr, vb_i32 size); /* the same for the memory of an array (no descriptor slot of one) */
 
 /* ---- MCI (mci.c): the multimedia commands of winmm; Linux has its own MCI, Windows the real one */
 typedef void (*vb_mci_notify)(void *ctx, vb_i32 devid, vb_i32 code);   /* MM_MCINOTIFY: 1 ok, 2 superseded, 4 aborted, 8 failure */

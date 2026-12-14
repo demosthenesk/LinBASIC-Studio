@@ -388,6 +388,8 @@ struct Gfx {
     bool autoredraw = false, fonttransparent = true, clipcontrols = true;
     VFont *font = nullptr;
     QImage pic;                                 /* the Picture: the background that Cls restores */
+    vb_i32 picdib = 0;                          /* the Picture is a bitmap of the program (OleCreatePictureIndirect of
+                                                   a DIB section): pic follows its bits at Cls, Refresh, a paint */
     double tpp = 15;                            /* twips per pixel of img (the Printer: 1440 / its dpi) */
     double tww = 0, twh = 0;                    /* the Printer: its page in whole twips (VB6 keeps it so: ScaleWidth
                                                    in pixels 11906 / 2.4 for an A4 at 600 dpi, printer.inc) */
@@ -436,6 +438,7 @@ static double un_h(Gfx *g, double px) { return g->ph ? px * g->sh / g->ph : 0; }
 static int ipx(double v) { return (int)std::floor(v + 0.5); }
 static bool painting;                            /* in a Paint event: drawing does not ask for another one */
 static void dib_out(Gfx *g);                    /* a DIB section: what was drawn into its bits (winapi_ext.inc) */
+static bool gfx_picsync(Gfx *g);                /* pic again from the bitmap it is (picdib): true when it changed */
 /* the real hDC of a picture on Windows (realdc.inc) */
 static void rdc_in(Gfx *g); static void rdc_out(Gfx *g); static vb_i32 rdc_hdc(Gfx *g); static Gfx *rdc_gfx(vb_i32 h);
 static void rdc_forget(Gfx *g);
@@ -445,6 +448,7 @@ static bool rdc_has(Gfx *g);
 static void gfx_update(Gfx *g) { dib_out(g); rdc_out(g); if (g->w && !painting) g->w->update(); }
 static void gfx_clear(Gfx *g)
 {
+    gfx_picsync(g);                             /* (Cls: a DIB section's bits as they are now - VB6 oracle DEV-48/dib1) */
     if (g->transparent) g->img.fill(Qt::transparent); else g->img.fill(qcolor(g->back));
     if (!g->pic.isNull()) { QPainter p(&g->img); p.drawImage(0, 0, g->pic); }
     gfx_update(g);
@@ -729,6 +733,9 @@ protected:
     {
         rdc_in(g);                              /* (what a DLL drew into its real hDC on Windows) */
         if (native_paint) return;               /* (the Paint event after Qt's WM_PAINT: rdc_wndproc) */
+        if (!g->autoredraw && gfx_picsync(g) && !g->pic.isNull() && !transparent) {
+            QPainter q(&g->img); q.drawImage(0, 0, g->pic);   /* (a DIB section the program wrote into: DEV-48/dib1) */
+        }
         if (on_paint && !g->autoredraw && !painting) {
             /* transparent: what the Paint event draws now is all there is (the container shows elsewhere) */
             auto reset = [this]() {
@@ -1560,6 +1567,8 @@ static Qt::CursorShape pointer_shape(int v)
 /* ---------------------------------------------------------------- Picture objects (LoadPicture, .Picture) */
 struct Pic {
     QImage img; int type = 0;                   /* type: 0 none, 1 bitmap, 3 icon, 4 enhanced metafile */
+    vb_i32 gdi = 0; bool own = false;           /* OleCreatePictureIndirect of a bitmap of the program: that bitmap
+                                                   (Handle, its bits: a DIB section), owned with fPictureOwnsHandle */
     std::shared_ptr<QPicture> vec;              /* an EMF of CloseEnhMetaFile: its drawing as vectors (img: at 96 dpi) */
     QPointF vorg;                               /* where img's top left corner is in vec */
 };
@@ -1584,16 +1593,22 @@ static Pic *pic_of_value(vbvar v)
     if (v.vt != VT_DISPATCH || !v.u.o) return nullptr;
     return pic_of(v.u.o);
 }
+static void pic_sync(Pic *p);                   /* (after winapi_gui.inc) */
 static const QImage *image_of_value(vbvar v)
 {
     if (v.vt != VT_DISPATCH || !v.u.o) return nullptr;
     Pic *p = pic_of(v.u.o);
+    if (p) pic_sync(p);                         /* (PaintPicture of a DIB section's picture: its bits now) */
     return p ? &p->img : nullptr;
 }
 static vbvar pic_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found);
+static void pic_gdi_drop(Pic *p);               /* (an owned bitmap goes with its picture: winapi_gui.inc) */
+static bool pic_gdi(Pic *p);                    /* the picture is still over its bitmap */
+static void pic_sync(Pic *p);                   /* img from the bitmap's bits */
 static void pic_clear(vbobj o)
 {
     Pic *p = (Pic *)o->ext;
+    pic_gdi_drop(p);
     for (auto it = pic_handles.begin(); it != pic_handles.end(); ) it = it->second == p ? pic_handles.erase(it) : std::next(it);
     delete p; o->ext = nullptr;
 }
@@ -1611,7 +1626,7 @@ static vbvar pic_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     if (n == "width") return vb_v_l((vb_i32)(p->type ? himetric(p->img.width()) : 0));
     if (n == "height") return vb_v_l((vb_i32)(p->type ? himetric(p->img.height()) : 0));
     if (n == "type") return vb_v_i((vb_i16)p->type);
-    if (n == "handle") return vb_v_l(p->type ? pic_handle(p) : 0);
+    if (n == "handle") return vb_v_l(!p->type ? 0 : pic_gdi(p) ? p->gdi : pic_handle(p));   /* (VB6: the hBmp) */
     if (n == "hpal") return vb_v_l(0);
     *found = 0;
     return vb_v_empty();
@@ -3247,6 +3262,7 @@ static void set_picture(Ctl *c, vbobj pic)
             ctl_geometry(c);
         }
         c->g->pic = p->img;
+        c->g->picdib = pic_gdi(p) ? p->gdi : 0;
         gfx_clear(c->g);
     }
 }
@@ -4018,7 +4034,9 @@ static vbvar ctl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
         if (po == vb_oid(c->form->form)) par = c->form->canvas;
         else if (std::find(c->form->ctls.begin(), c->form->ctls.end(), po) != c->form->ctls.end() && po != c->self) {
             Ctl *pc = C(po);
-            bool ok = pc->kind == K_FRAME || pc->kind == K_PICTURE || (pc->kind == K_OCX && ocx_is_container(pc->ocx));
+            bool ok = pc->kind == K_FRAME || pc->kind == K_PICTURE || (pc->kind == K_OCX && ocx_is_container(pc->ocx)) ||
+                      (pc->kind == K_USER && pc->uc && propn(fstate(pc->uc)->def->props, "ControlContainer", 0) != 0);
+            /* (a user control that is a container: jcFrames of PSC's juan-carlos demo - 425 before, robot p48) */
             if (!ok && pc->kind == K_OCX) return vb_v_empty();      /* (another .ocx: as before) */
             if (!ok) { vb_raise(425); return vb_v_empty(); }
             for (vbobj p = po; p; p = C(p)->container) if (p == c->self) { vb_raise(5); return vb_v_empty(); }
@@ -5420,7 +5438,17 @@ static void unload_form(vbobj o, int mode)
     if (!st->mdi) {
         vb_oaddref(o);                          /* the form lives on until its own Unload code is done */
         st->in_unload = true;
-        if (unload_query(o, mode)) unload_destroy(o);
+        bool ok = unload_query(o, mode);
+        if (ok && st->w) {                      /* the forms it owns go first: QueryUnload vbFormOwner, Unload (DEV-48/modal2) */
+            std::vector<vbobj> owned;
+            for (vbobj f : loaded_forms) {
+                FormState *fs = fstate(f);
+                if (f != o && fs->ownerw && fs->ownerw.data() == st->w.data()) { owned.push_back(f); vb_oaddref(f); }
+            }
+            for (vbobj k : owned) if (ok && fstate(k)->loaded) { unload_form(k, 5); if (fstate(k)->loaded) ok = false; }
+            for (vbobj k : owned) vb_orelease(k);
+        }
+        if (ok && fstate(o)->loaded) unload_destroy(o);
         fstate(o)->in_unload = false;
         vb_orelease(o);
         return;
@@ -5706,7 +5734,10 @@ extern "C" vbvar vbf_form_member(vbobj o, const char *name, vb_i32 kind, vb_i32 
             /* VB6: "Form already displayed; can't show modally" (400); "Can't show non-modal form when modal form is
                displayed" (401: the form is loaded, not shown) */
             if (modal && fstate(o)->visible) { vb_raise(400); return vb_v_empty(); }
-            if (!modal && !fstate(o)->visible && !modal_stack.empty() && !fstate(o)->mdichild) { vb_raise(401); return vb_v_empty(); }
+            bool modal_up = false;              /* a modal form that is still there (one unloaded in its own event is not:
+                                                   DEV-48/modal2) */
+            for (vbobj mf : modal_stack) { FormState *ms = fstate(mf); if (ms->loaded && ms->visible) { modal_up = true; break; } }
+            if (!modal && !fstate(o)->visible && modal_up && !fstate(o)->mdichild) { vb_raise(401); return vb_v_empty(); }
             form_show(o, modal, owner);
         }
         return vb_v_empty();
@@ -5841,6 +5872,7 @@ extern "C" vbvar vbf_form_member(vbobj o, const char *name, vb_i32 kind, vb_i32 
         if (st->picture) vb_orelease(st->picture);
         st->picture = np;
         st->g.pic = pic_of(np)->img;
+        st->g.picdib = pic_gdi(pic_of(np)) ? pic_of(np)->gdi : 0;
         gfx_clear(&st->g);
         return vb_v_empty();
     }
@@ -5895,6 +5927,11 @@ extern "C" vbvar vbf_form_member(vbobj o, const char *name, vb_i32 kind, vb_i32 
         return vb_v_empty();
     }
     if (n == "refresh") {                       /* AutoRedraw = False: the Paint event at once */
+        /* AutoRedraw = False: the Picture again, a DIB section with what the program wrote into it (AutoRedraw
+           True: not until Cls - VB6 oracle DEV-48/dib1) */
+        if (!st->g.autoredraw && gfx_picsync(&st->g) && !st->g.pic.isNull()) {
+            QPainter q(&st->g.img); q.drawImage(0, 0, st->g.pic);
+        }
         if (!st->g.autoredraw && st->canvas && !painting) { painting = true; fire_form(o, "paint"); painting = false; }
         if (st->canvas) st->canvas->update();
         return vb_v_empty();
@@ -6733,6 +6770,42 @@ static vb_i64 u_KillTimer(vb_i32 argc, vb_dllarg *a)
 
 #include "winapi_gui.inc"
 
+/* a Picture over a bitmap of the program (Phase 48: dafhi's programs - CreateDIBSection, OleCreatePictureIndirect,
+   Form.Picture = it, GetObject(Form.Picture) for bmBits, the bits written through a SAFEARRAY, Refresh / Cls) */
+static bool pic_gdi(Pic *p)
+{
+    if (!p || !p->gdi) return false;
+    GdiObj *o = gdi_of(p->gdi);
+    return o && o->type == 3 && o->bmp;
+}
+static void pic_sync(Pic *p)
+{
+    if (!pic_gdi(p)) return;
+    Gfx *b = gdi_of(p->gdi)->bmp;
+    dib_in(b);
+    if (b->img.cacheKey() != p->img.cacheKey()) p->img = b->img;
+}
+static void pic_gdi_drop(Pic *p)
+{
+    if (!p || !p->own || !pic_gdi(p)) return;
+    for (auto &d : dcs) if (d.second.bitmap == p->gdi) return;   /* (selected into a DC: Windows keeps it too) */
+    auto it = gdi.find(p->gdi);
+    if (it->second.bmp) dib_forget(it->second.bmp);
+    delete it->second.bmp;
+    gdi.erase(it);
+    p->gdi = 0;
+}
+static bool gfx_picsync(Gfx *g)
+{
+    if (!g->picdib) return false;
+    GdiObj *o = gdi_of(g->picdib);
+    if (!o || o->type != 3 || !o->bmp) { g->picdib = 0; return false; }
+    dib_in(o->bmp);
+    if (o->bmp->img.cacheKey() == g->pic.cacheKey()) return false;
+    g->pic = o->bmp->img;
+    return true;
+}
+
 /* AppActivate title: a form of the program whose caption is the title (or starts with it), then a window of another
    program (otherwnd.inc, Phase 38: also by its task ID); none: error 5 */
 static void appactivate_hook(vbs title)
@@ -7032,6 +7105,9 @@ static void monkey_step()
     for (vbobj f : forms) if (f != main_form && monkey_try(f, true, false)) { monkey_idle = 0; return; }
     if (!modal_stack.empty()) {                 /* a modal form with nothing more to do: close it */
         vbobj f = modal_stack.back();
+        /* a modal form that hid itself (Hide in its OK button: its loop ends after this event) is not closed - the
+           program goes on with it (robot p48: derio's Sudoku, FLoad) */
+        if (FormState *ms = fstate(f)) if (!ms->visible && ++monkey_idle < 8) return;
         /* a form that will not unload (Cancel in QueryUnload, or it loads itself again) kept the robot unloading
          * it until the 45 seconds were over (robot: super error handler, puzzle game): Hide it (that ends a modal
          * Show too), and at last the end of the run */
@@ -7046,11 +7122,15 @@ static void monkey_step()
         }
         if (tries > 3) {
             monkey_log("hide " + QString::fromUtf8(formdef(f)->name));
-            monkey_later([f] { form_hide(f); });
+            vb_oaddref(f);                      /* (the program may let it go before: robot p48, use after free) */
+            monkey_later([f] { if (std::find(loaded_forms.begin(), loaded_forms.end(), f) != loaded_forms.end()) form_hide(f);
+                               vb_orelease(f); });
             return;
         }
         monkey_log("unload " + QString::fromUtf8(formdef(f)->name));
-        monkey_later([f] { unload_form(f, 0); });
+        vb_oaddref(f);                          /* (Unload + Set Nothing of the program first: robot p48 PalMaker) */
+        monkey_later([f] { if (std::find(loaded_forms.begin(), loaded_forms.end(), f) != loaded_forms.end()) unload_form(f, 0);
+                           vb_orelease(f); });
         return;
     }
     if (++monkey_idle >= 8) {

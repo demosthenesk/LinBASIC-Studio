@@ -774,6 +774,44 @@ static void help_context(const QString &file, quint32 id, const char *why)
     help_open(file, 0, t, QString(), why, id);
 }
 
+#ifndef _WIN32
+/* HtmlHelp of hhctrl.ocx (a Declare of the program): our window, as for App.HelpFile - HH_DISPLAY_TOPIC (with
+   "file.chm::/topic.htm" too), HH_DISPLAY_TOC, HH_DISPLAY_INDEX, HH_HELP_CONTEXT, HH_CLOSE_ALL; a number for the window
+   that it returns (parmender-dahiya's address book: error 53 "File not found: hhctrl.ocx" before) */
+static vb_i64 html_help_api(vb_i32 argc, vb_dllarg *a, bool wide)
+{
+    if (argc < 3) return 0;
+    QString file = wide ? wstr_arg(&a[1]) : astr(&a[1]), topic;
+    vb_i32 cmd = (vb_i32)A(&a[2]);
+    int k = file.indexOf("::");
+    if (k >= 0) { topic = file.mid(k + 2); while (topic.startsWith('/')) topic.remove(0, 1); file = file.left(k); }
+    const vb_i64 win = 0x00EE0010;
+    switch (cmd) {
+    case 0x0000: case 0x0001:                   /* HH_DISPLAY_TOPIC, HH_DISPLAY_TOC */
+        if (file.trimmed().isEmpty()) return 0;
+        help_open(file, cmd, topic, QString(), "HtmlHelp", 0);
+        return win;
+    case 0x0002: {                              /* HH_DISPLAY_INDEX: the keyword */
+        if (file.trimmed().isEmpty()) return 0;
+        QString key = argc > 3 && a[3].kind != VBD_INT ? (wide ? wstr_arg(&a[3]) : astr(&a[3])) : QString();
+        help_open(file, 2, QString(), key, "HtmlHelp", 0);
+        return win;
+    }
+    case 0x000F:                                /* HH_HELP_CONTEXT */
+        if (file.trimmed().isEmpty()) return 0;
+        help_context(file, argc > 3 ? (quint32)A(&a[3]) : 0, "HtmlHelp");
+        return win;
+    case 0x0012:                                /* HH_CLOSE_ALL */
+        if (!help_quiet()) help_close_all();
+        help_log("quit");
+        return 0;
+    }
+    return 0;
+}
+static vb_i64 h_HtmlHelpA(vb_i32 argc, vb_dllarg *a) { return html_help_api(argc, a, false); }
+static vb_i64 h_HtmlHelpW(vb_i32 argc, vb_dllarg *a) { return html_help_api(argc, a, true); }
+#endif
+
 /* ---------------------------------------------------------------- F1, What's This */
 static vb_i32 ctl_helpid(Ctl *c, const char *name)
 {

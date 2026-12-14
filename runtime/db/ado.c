@@ -94,6 +94,7 @@ typedef struct acn {
     vbobj db;                           /* ddb (counted) while open */
     char *cs, *provider, *defdb;
     char *user, *upwd;                  /* phase 39: Open's UserID, Password */
+    char *dsrc;                         /* Jet: the Data Source it was opened with (Properties("Data Source")) */
     int state, cursorloc, mode, timeout, cmdtimeout, isolation, attrs, trans;
     alist *errs;
     struct lbo_conn *odbc;              /* MSDASQL: the ODBC connection (db is then a database in memory) */
@@ -834,6 +835,30 @@ static int cn_open(acn *c)
             return 0;
         }
     }
+    /* the Provider property (cn.Provider = "Microsoft.Jet.OLEDB.4.0": cn.Open App.Path & "\db.mdb", PSC): a string
+       without "=" is the Data Source of that provider, of MSDASQL (no provider) the DSN; a string without Provider
+       gets the property's (VB6 oracle DEV-48/adojet) */
+    if (c->cs && *c->cs) {
+        const char *pv = c->provider ? c->provider : "";
+        int odbc_prov = !*pv || !strncasecmp(pv, "MSDASQL", 7);
+        char *sp = cs_get(c->cs, "Provider");
+        if (!strchr(c->cs, '=')) {
+            if (!odbc_prov) {
+                jbuf n = { 0 };
+                jb_s(&n, "Provider="); jb_s(&n, pv); jb_s(&n, ";Data Source="); jb_s(&n, c->cs);
+                free(c->cs); c->cs = n.p;
+            } else if (strlen(c->cs) > 32) {
+                free(sp);
+                raise(-2147467259, "Microsoft OLE DB Provider for ODBC Drivers", "[Microsoft][ODBC Driver Manager] Data source name too long");
+                return -1;
+            }
+        } else if (!sp && !odbc_prov) {
+            jbuf n = { 0 };
+            jb_s(&n, "Provider="); jb_s(&n, pv); jb_s(&n, ";"); jb_s(&n, c->cs);
+            free(c->cs); c->cs = n.p;
+        }
+        free(sp);
+    }
     if (odbc_open(c)) return c->state ? 0 : -1;
     const char *cs = c->cs ? c->cs : "";
     char *prov = cs_get(cs, "Provider");
@@ -887,7 +912,7 @@ static int cn_open(acn *c)
     free(c->provider);
     c->provider = prov ? prov : strdup("MSDASQL.1");
     if (prov && !strncasecmp(prov, "Microsoft.Jet.OLEDB", 19) && !strchr(prov + 19, '.')) {}
-    free(path);
+    free(c->dsrc); c->dsrc = path;              /* (Properties("Data Source")) */
     c->state = 1;
     c->trans = 0;
     return 0;
@@ -921,7 +946,7 @@ static void cn_clear(vbobj o)
 {
     acn *c = (acn *)o;
     cn_close(c);
-    free(c->cs); free(c->provider); free(c->defdb); free(c->dbms); free(c->user); free(c->upwd);
+    free(c->cs); free(c->provider); free(c->defdb); free(c->dbms); free(c->user); free(c->upwd); free(c->dsrc);
     if (c->errs) vb_orelease((vbobj)c->errs);
 }
 
@@ -995,6 +1020,7 @@ static vbvar cn_execute(acn *c, vb_i32 argc, vbvar *argv)
     return v;
 }
 
+static void prop_add(alist *l, const char *name, vbvar v, int type);   /* (ado_odbc.inc) */
 static vbvar cn_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
 {
     acn *c = (acn *)vb_oid(o);
@@ -1034,6 +1060,7 @@ static vbvar cn_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbva
     if (!strcmp(name, "properties")) {
         alist *l = alist_new(L_PROPS);
         if (c->odbc && c->state) odbc_props(c, l);
+        else if (c->db && c->state) prop_add(l, "Data Source", vstr(c->dsrc ? c->dsrc : ""), adBSTR);   /* (Jet) */
         vbvar v;
         if (argc == 0) v = retobj((vbobj)l);
         else { int f2; v = alist_member((vbobj)l, "item", kind, argc, argv, &f2); }

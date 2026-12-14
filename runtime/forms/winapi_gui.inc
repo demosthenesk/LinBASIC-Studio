@@ -69,6 +69,10 @@ static bool sys_setlong(vb_i32 h, int idx, vb_i32 v, vb_i64 *r);
 static vb_i32 sys_dlgitem(vb_i32 parent, vb_i32 id);
 static QString wstr_arg(vb_dllarg *a);
 static void wstr_put(vb_wchar *w, int cap, const QString &s);
+#ifndef _WIN32
+static vb_i64 h_HtmlHelpA(vb_i32 argc, vb_dllarg *a);   /* (help.inc) */
+static vb_i64 h_HtmlHelpW(vb_i32 argc, vb_dllarg *a);
+#endif
 
 /* subclassing (winapi_ext.inc) */
 static bool sub_send(vb_i32 h, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa, vb_i64 *r);
@@ -187,6 +191,7 @@ static vb_i64 u_FindWindowA(vb_i32 argc, vb_dllarg *a)
     return 0;
 }
 static vb_i32 sys_find(vb_i32 after, const QString &cls, const QString &title);
+static bool sys_known(vb_i32 h);                /* a window of a class of the program (winapi_ctl.inc) */
 #ifdef _WIN32
 static vb_i32 win_find_window(vb_i32 parent, vb_i32 after, const QString &cls, const QString &title, vb_i32 *err);
 #endif
@@ -210,7 +215,20 @@ static vb_i64 u_FindWindowExA(vb_i32 argc, vb_dllarg *a)
         }
 #endif
         if (h || ph == -3) return h;
-        return argc > 3 ? u_FindWindowA(2, a + 2) : 0;
+        if (argc <= 3) return 0;
+        /* the forms: the one after hwndChildAfter when it is one of them (thinkbase's FindWindowEx(0, thehwnd, ...) loop:
+           the first form again for ever before) */
+        vb_i32 after = argc > 1 ? (vb_i32)A(&a[1]) : 0;
+        if (title.isEmpty() && !cls.isEmpty() && !cls.startsWith("Thunder", Qt::CaseInsensitive)) return 0;
+        bool go = after == 0 || sys_known(after);
+        for (vbobj f : loaded_forms) {
+            FormState *st = fstate(f);
+            if (!st->w) continue;
+            vb_i32 fh = (vb_i32)hwnd_of(st->w);
+            if (!go) { go = fh == after; continue; }
+            if (title.isEmpty() || st->w->windowTitle().compare(title, Qt::CaseInsensitive) == 0) return fh;
+        }
+        return 0;
     }
     QWidget *parent = widget_of_hwnd(ph);
     if (!parent) return 0;
@@ -1415,6 +1433,28 @@ static vb_i64 u_GetSysColorBrush(vb_i32 argc, vb_dllarg *a)
 }
 static vb_i32 stock_object(int i);
 static vb_i64 g_GetStockObject(vb_i32 argc, vb_dllarg *a) { return stock_object(argc ? (int)A(&a[0]) : 0); }
+/* palettes (CreateHalftonePalette, CreatePalette, SelectPalette, RealizePalette): a display of true colour, as
+   Windows 7's, maps no colours through them - a handle that DeleteObject takes, the DC's earlier one back, 0 mapped
+   (stephen-kent's GradientButton.ctl: 453 before) */
+static std::map<vb_i32, vb_i32> dc_palette;
+static vb_i32 default_palette()
+{
+    static vb_i32 h;
+    if (!h) { GdiObj o; o.type = 7; o.stock = true; h = gdi_new(o); }
+    return h;
+}
+static vb_i64 g_CreatePalette(vb_i32, vb_dllarg *) { GdiObj o; o.type = 7; return gdi_new(o); }
+static vb_i64 g_SelectPalette(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 2) return 0;
+    vb_i32 hdc = (vb_i32)A(&a[0]), hp = (vb_i32)A(&a[1]);
+    GdiObj *o = gdi_of(hp);
+    if (!o || o->type != 7) return 0;
+    auto it = dc_palette.find(hdc);
+    vb_i32 old = it == dc_palette.end() ? default_palette() : it->second;
+    dc_palette[hdc] = hp;
+    return old;
+}
 static vb_i32 stock_object(int i)
 {
     static vb_i32 stock[20];
@@ -1848,20 +1888,36 @@ static vb_i64 u_SetWindowRgn(vb_i32 argc, vb_dllarg *a)
     QWidget *w = argc >= 2 ? widget_of_hwnd((vb_i32)A(&a[0])) : nullptr;
     if (!w) return 0;
     GdiObj *r = gdi_of((vb_i32)A(&a[1]));
-    if (!r) { w->clearMask(); return 1; }
+    /* inside a paint (SetWindowRgn in Form_Paint: PSC's round edge form) Qt must not change the window or its mask
+       while it paints (a crash in QWidgetRepaintManager): after it, as Windows redraws after the WM_PAINT */
+    bool later = painting || w->paintingActive();
+    if (!r) {
+        if (later) QTimer::singleShot(0, w, [w]() { w->clearMask(); }); else w->clearMask();
+        return 1;
+    }
     QRegion rg = r->rgn;
-    if (w->isWindow() && !w->windowFlags().testFlag(Qt::FramelessWindowHint)) {
-        /* a region of the whole window (with its frame): here the client area is the window */
+    bool frameless = false;
+    if (w->isWindow()) {
         if (auto *fw = dynamic_cast<FormWidget *>(w)) {
-            Frame f = frame_of(fstate(fw->form));
-            rg.translate(-f.l, -(f.t));
-            bool vis = w->isVisible();
-            w->setWindowFlag(Qt::FramelessWindowHint, true);
-            if (vis) w->show();
+            /* a region of the whole window (with its frame): here the client area is the window, without its frame
+               from the first region on; every region is moved by the frame it had (the later ones were not: the
+               shape moved at the next Form_Paint) */
+            QVariant off = w->property("lbRgnOffset");
+            if (!off.isValid() && !w->windowFlags().testFlag(Qt::FramelessWindowHint)) {
+                Frame f = frame_of(fstate(fw->form));
+                off = QPoint(-f.l, -f.t);
+                w->setProperty("lbRgnOffset", off);
+                frameless = true;
+            }
+            if (off.isValid()) rg.translate(off.toPoint());
         }
     }
-    w->setMask(rg);
     gdi.erase((vb_i32)A(&a[1]));               /* the window owns the region now */
+    auto apply = [w, rg, frameless]() {
+        if (frameless) { bool vis = w->isVisible(); w->setWindowFlag(Qt::FramelessWindowHint, true); if (vis) w->show(); }
+        if (w->mask() != rg) w->setMask(rg);    /* (the same region again: no new paint, no new Form_Paint) */
+    };
+    if (later) QTimer::singleShot(0, w, apply); else apply();
     return 1;
 }
 static vb_i64 g_FillRgn(vb_i32 argc, vb_dllarg *a)
@@ -2484,6 +2540,8 @@ static vb_i64 g_GetColorAdjustment(vb_i32 argc, vb_dllarg *a)
 }
 static vb_i64 one_true(vb_i32, vb_dllarg *) { return 1; }
 static vb_i64 zero_false(vb_i32, vb_dllarg *) { return 0; }
+static vb_i64 mpr_no_network(vb_i32, vb_dllarg *) { return 1222; }   /* ERROR_NO_NETWORK */
+static vb_i64 mpr_no_more(vb_i32, vb_dllarg *) { return 259; }       /* ERROR_NO_MORE_ITEMS */
 /* winmm timeSetEvent / timeKillEvent: the callback (AddressOf) on the program's thread, by a QTimer */
 static std::map<vb_i32, QTimer *> mm_timers;
 static vb_i64 w_timeSetEvent(vb_i32 argc, vb_dllarg *a)
@@ -2598,6 +2656,8 @@ static const ApiName gui_gdi32[] = {
     { "ExtCreateRegion", g_ExtCreateRegion }, { "GetTextColor", g_GetTextColor }, { "GetBkColor", g_GetBkColor },
     { "GetColorAdjustment", g_GetColorAdjustment }, { "SetColorAdjustment", one_true }, { "SetTextJustification", one_true },
     { "CreateCompatibleDC", g_CreateCompatibleDC },
+    { "CreateHalftonePalette", g_CreatePalette }, { "CreatePalette", g_CreatePalette }, { "SelectPalette", g_SelectPalette },
+    { "RealizePalette", zero_false },
     { "CreateEnhMetaFileA", g_CreateEnhMetaFile }, { "CreateEnhMetaFileW", g_CreateEnhMetaFile },
     { "CreateEnhMetaFile", g_CreateEnhMetaFile }, { "CloseEnhMetaFile", g_CloseEnhMetaFile },
     { "DeleteEnhMetaFile", g_DeleteEnhMetaFile }, { "CreateDCA", g_CreateDCA }, { "DeleteDC", g_DeleteDC },
@@ -2645,6 +2705,10 @@ static vb_i64 o_OleCreatePictureIndirect(vb_i32 argc, vb_dllarg *a)
     if (g) img = g->img.copy();
     else { auto it = pic_handles.find(h); if (it != pic_handles.end() && it->second) img = it->second->img; }
     vbobj pic = new_pic(img, type == 3 ? 3 : type == 4 && emf_handles.count(h) ? 4 : 1);   /* (an EMF of CloseEnhMetaFile) */
+    if (type == 1 && g && gdi_of(h)) {          /* PICTYPE_BITMAP: the picture is that bitmap (Handle = h, its bits:
+                                                   VB6 oracle DEV-48/dib1), fPictureOwnsHandle: it goes with it */
+        Pic *pp = pic_of(pic); pp->gdi = h; pp->own = argc > 2 && A(&a[2]) != 0;
+    }
     if (type == 4 && emf_handles.count(h)) {
         GdiObj *eo = gdi_of(h);
         if (eo && eo->emf) { Pic *pp = pic_of(pic); pp->vec = eo->emf; pp->vorg = eo->emforg; }   /* (its vectors) */
@@ -2846,6 +2910,20 @@ static vb_apiext gui_api(const char *lib, const char *name)
 #ifndef _WIN32
     for (size_t i = 0; i < sizeof gui_ext / sizeof *gui_ext; i++)
         if (!strcmp(gui_ext[i].n, name)) { ensure_app(); return gui_ext[i].f; }
+    if (!strcmp(lib, "hhctrl.ocx") && (!strcmp(name, "HtmlHelpA") || !strcmp(name, "HtmlHelp") || !strcmp(name, "HtmlHelpW"))) {
+        ensure_app();
+        return name[8] == 'W' ? h_HtmlHelpW : h_HtmlHelpA;
+    }
+    if (!strcmp(lib, "mpr")) {                  /* the network of Windows: none (ERROR_NO_NETWORK, ERROR_NO_MORE_ITEMS) */
+        static const char *const nonet[] = { "WNetOpenEnumA", "WNetOpenEnumW", "WNetOpenEnum", "WNetGetConnectionA",
+            "WNetGetConnectionW", "WNetGetConnection", "WNetGetUniversalNameA", "WNetGetUniversalName",
+            "WNetAddConnection2A", "WNetAddConnection2", "WNetCancelConnection2A", "WNetCancelConnection2",
+            "WNetGetResourceInformationA", "WNetGetResourceParentA", 0 };
+        for (int i = 0; nonet[i]; i++) if (!strcmp(nonet[i], name)) return mpr_no_network;
+        if (!strcmp(name, "WNetEnumResourceA") || !strcmp(name, "WNetEnumResourceW") || !strcmp(name, "WNetEnumResource"))
+            return mpr_no_more;
+        if (!strcmp(name, "WNetCloseEnum")) return zero_false;
+    }
 #else
     /* SetWindowSubclass & co. of a form / control: the runtime's (the messages it makes of Qt's events, as GWL_WNDPROC);
        of a window of Windows itself dll.c calls comctl32's (vb_hwnd_foreign) */

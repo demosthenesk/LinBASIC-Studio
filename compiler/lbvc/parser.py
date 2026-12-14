@@ -459,17 +459,20 @@ class Parser:
         if kind in ('property let', 'property set') and not params:
             self.err(f"{kind.title()} needs a parameter for the value", t)
         end_word = 'SUB' if kind == 'sub' else 'FUNCTION' if kind == 'function' else 'PROPERTY'
+        # VB6 builds a Property Get that ends with End Sub or End Function (VB6 oracle DEV-48/pe2: e, i, k; PSC
+        # CoolPlayer's Misc_v1 clsMCI) - not a Sub, a Function, a Property Let (pe: f, h)
+        end_words = ('PROPERTY', 'SUB', 'FUNCTION') if kind == 'property get' else (end_word,)
         if self.recover:
             start = self.pos
             try:
-                body = self.block(lambda: self.t.is_kw('END') and self.peek().is_kw(end_word))
+                body = self.block(lambda: self.t.is_kw('END') and self.peek().is_kw(*end_words))
             except VBError as e:
                 self.pos = start
-                self.resync_proc(end_word)
+                self.resync_proc(end_words)
                 return N('proc', t.line, pkind=kind, name=name, suffix=suffix, scope=scope, static=static,
                          params=params, rtype=rtype, body=[], parse_error=e)
         else:
-            body = self.block(lambda: self.t.is_kw('END') and self.peek().is_kw(end_word))
+            body = self.block(lambda: self.t.is_kw('END') and self.peek().is_kw(*end_words))
         self.next()
         self.next()
         self.end_stmt()
@@ -481,9 +484,10 @@ class Parser:
         line (past it), or to the next procedure (the IDE starts one at each Sub / Function / Property line), or to
         the end of the file"""
         toks, i = self.toks, self.pos
+        end_words = end_word if isinstance(end_word, tuple) else (end_word,)
         while toks[i].kind != 'eof':
             if i == 0 or toks[i - 1].kind == 'nl':
-                if toks[i].is_kw('END') and toks[i + 1].is_kw(end_word):
+                if toks[i].is_kw('END') and toks[i + 1].is_kw(*end_words):
                     i += 2
                     while toks[i].kind not in ('nl', 'eof'):
                         i += 1

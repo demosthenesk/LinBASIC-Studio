@@ -2467,6 +2467,7 @@ static bool sys_classname(vb_i32 h, QString *out)
     for (int i = 0; names[i]; i++) if (s->cls == QString(names[i]).toLower()) *out = names[i];
     return true;
 }
+static bool sys_known(vb_i32 h) { return syswnds.count(h) != 0; }
 static vb_i32 sys_find(vb_i32 after, const QString &cls, const QString &title)   /* FindWindowEx(0 / HWND_MESSAGE) */
 {
     auto it = after ? syswnds.upper_bound(after) : syswnds.begin();

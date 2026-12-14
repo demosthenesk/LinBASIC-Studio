@@ -501,6 +501,7 @@ static vb_i64 u_GetMessageA(vb_i32 argc, vb_dllarg *a)
     vb_i32 h = (vb_i32)A(&a[1]), lo = (vb_i32)A(&a[2]), hi = (vb_i32)A(&a[3]);
     if (h && h != -1 && !widget_of_hwnd(h)) { vb_setlasterr(1400); return -1; }   /* ERROR_INVALID_WINDOW_HANDLE */
     ensure_app();
+    if (monkey_on) monkey_start();              /* the robot: a message loop of the program's own (Sub Main) */
     flush_pending();
     if (rawin_depth > 0) rawin_loops++;
     WinMsg m;

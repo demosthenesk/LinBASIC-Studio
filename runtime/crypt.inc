@@ -662,6 +662,8 @@ static vb_i64 cr_enum_providers(args *x, int wide)
 {
     vb_i32 i = (vb_i32)a_int(x, 0);
     vb_i32 *pt = a_long(x, 3), *pn = a_long(x, 5);
+    if (x->n > 1 && a_int(x, 1) != 0) return CR_FAIL(87);   /* pdwReserved: NULL (ERROR_INVALID_PARAMETER) */
+    if (x->n > 2 && a_int(x, 2) != 0) return CR_FAIL(NTE_BAD_FLAGS);
     int cnt = 0; while (cr_provlist[cnt].name) cnt++;
     if (i < 0 || i >= cnt) return CR_FAIL(259);   /* ERROR_NO_MORE_ITEMS */
     emu_lasterr = 0;

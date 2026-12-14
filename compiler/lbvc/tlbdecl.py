@@ -113,6 +113,9 @@ def _record(lb, t, taken):
         am = re.fullmatch(r'(.+?)\(((?:-?\d+ To -?\d+,?)+)\)', ty or '')
         if am:                                  # a C array: name(lo To hi) As T
             ty, dims = am.group(1), '(' + am.group(2) + ')'
+            if any(int(a) > int(b) for a, b in re.findall(r'(-?\d+) To (-?\d+)', am.group(2))):
+                return None                     # a C array of no elements (abData[] of MSHTML): no Type, as VB6 has
+                                                # nothing for it (robot p48: "range has no values")
         v = lb.vb(ty, field=True)
         if v is None and isinstance(ty, str) and lb.kind_of(ty) == 'union' and not dims:
             n = _rec_size(lb, ty)               # a union (PROPVARIANT of wicvb.tlb): its bytes, VB has no union

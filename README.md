@@ -6,7 +6,12 @@
 
 > **Coming in 2.0.0:** **the new icon** of LinBASIC Studio, everywhere: the windows of the IDE and its About box,
 > the tools that run on their own, the AppImage (in every size of the desktop's icon theme) and
-> `LinBASIC Studio.exe` of the Windows editions (16 to 256 pixels).
+> `LinBASIC Studio.exe` of the Windows editions (16 to 256 pixels). And the robot over the 7,156 projects of
+> Planet Source Code with 1.10.0, every difference checked against VB6: **5,061 run without an error** (4,887 before),
+> 59 fewer that do not compile; the fixes of all it found - a DIB section as a `Picture`, `SetWindowRgn` during a
+> paint, an owner form unloaded unloads the forms it owns (`QueryUnload` with `vbFormOwner`), `v(i)` of a `Variant`
+> holding an array passed `ByRef`, `ReDim Preserve` of such a `Variant`, `Property Get` ended by `End Sub`, ADO
+> `Open` with a bare `.mdb` path, `HtmlHelp` of `hhctrl.ocx`, `FindWindowEx` over the forms, and more.
 
 > **1.10.0**: **the help files of WinHelp 3.0** (1990) are read on Linux
 > too, and the help window has the **hotspots of the pictures** of SHED (`.shg`: jumps, pop-ups, macros, the frames

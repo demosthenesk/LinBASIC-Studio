@@ -9660,9 +9660,14 @@ def t_appicon47(d):
     from lbstudio import errlook as E, testcont as TC
     for main in (lambda: E.main([]), lambda: TC.main_standalone([])):
         app.setWindowIcon(QIcon())              # the tool sets it again
-        QTimer.singleShot(0, lambda: [x.close() for x in app.topLevelWidgets() if x.isVisible() and x is not w]
-                          + [app.quit()])
+        # (closed and quit again and again until main returns: once was not enough when the tool's loop started after
+        # it - the suite of Phase 48 waited for ever here)
+        tm = QTimer()
+        tm.timeout.connect(lambda: [x.close() for x in app.topLevelWidgets() if x.isVisible() and x is not w]
+                           + [app.quit()])
+        tm.start(50)
         main()
+        tm.stop()
         assert sorted(s.width() for s in app.windowIcon().availableSizes())[-1] == 512
     P.set_app_icon(app)
     try:
