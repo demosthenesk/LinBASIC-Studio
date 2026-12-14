@@ -77,5 +77,6 @@
  "t_safearr": "T_SafeArr",
  "t_arymove": "T_AryMove",
  "t_varptrudt": "T_VarPtrUdt",
- "t_vararg": "T_Vararg"
+ "t_vararg": "T_Vararg",
+ "t_fpexpr": "T_FpExpr"
 }

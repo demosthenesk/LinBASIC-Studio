@@ -6396,32 +6396,50 @@ static QImage desktop_image(int x, int y, int w, int h)
     if (img.isNull()) { img = QImage(w, h, QImage::Format_RGB32); img.fill(Qt::black); }
     return img;
 }
-static void rop_blt(Gfx *d, int x, int y, const QImage &src, int sx, int sy, int w, int h, vb_u32 rop)
+/* the raster operations of BitBlt / StretchBlt as GDI does them: only the ROP index, the byte 16-23 of dwRop, counts
+   (VB6's vbBlackness is 1, the DrawMode constant: index 0, BLACKNESS; EGL25 of MR cleared its back buffer so). The
+   index is the result of the operation for P = 0xF0, S = 0xCC, D = 0xAA, so all 256 of them: a bit of the result is
+   the bit (p << 2 | s << 1 | d) of the index. P: the brush selected into the destination DC (rop_brush). */
+static bool rop_uses_src(vb_u32 rop) { vb_u32 i = (rop >> 16) & 0xFF; return ((i >> 2) ^ i) & 0x33; }
+static bool rop_uses_pat(vb_u32 rop) { vb_u32 i = (rop >> 16) & 0xFF; return ((i >> 4) ^ i) & 0x0F; }
+static inline vb_u32 rop3(vb_u32 i, vb_u32 P, vb_u32 S, vb_u32 D)
+{
+    switch (i) {                                /* the usual ones at once */
+    case 0xCC: return S;                        /* SRCCOPY */
+    case 0x00: return 0;                        /* BLACKNESS */
+    case 0xFF: return 0xFFFFFF;                 /* WHITENESS */
+    case 0xEE: return S | D;                    /* SRCPAINT */
+    case 0x88: return S & D;                    /* SRCAND */
+    case 0x66: return S ^ D;                    /* SRCINVERT */
+    case 0x55: return ~D;                       /* DSTINVERT */
+    case 0xF0: return P;                        /* PATCOPY */
+    }
+    vb_u32 r = 0;
+    for (int k = 0; k < 8; k++)
+        if (i & (1u << k))
+            r |= (k & 4 ? P : ~P) & (k & 2 ? S : ~S) & (k & 1 ? D : ~D);
+    return r;
+}
+struct RopBrush { vb_u32 color = 0xFFFFFF; QImage pattern; };
+static RopBrush rop_brush(vb_i32 hdc);          /* the brush of a DC (winapi_gui.inc) */
+static void rop_blt(Gfx *d, int x, int y, const QImage &src, int sx, int sy, int w, int h, vb_u32 rop,
+                    const RopBrush &br = RopBrush())
 {
     QImage &di = d->img;
+    vb_u32 idx = (rop >> 16) & 0xFF;
+    bool pat = !br.pattern.isNull();
     for (int j = 0; j < h; j++) {
         int dy = y + j, syy = sy + j;
         if (dy < 0 || dy >= di.height()) continue;
         QRgb *dl = (QRgb *)di.scanLine(dy);
         const QRgb *sl = syy >= 0 && syy < src.height() ? (const QRgb *)src.constScanLine(syy) : nullptr;
+        const QRgb *pl = pat ? (const QRgb *)br.pattern.constScanLine(dy % br.pattern.height()) : nullptr;
         for (int i = 0; i < w; i++) {
             int dx = x + i, sxx = sx + i;
             if (dx < 0 || dx >= di.width()) continue;
-            vb_u32 D = dl[dx] & 0xFFFFFF, S = sl && sxx >= 0 && sxx < src.width() ? sl[sxx] & 0xFFFFFF : 0, r;
-            switch (rop) {
-            case 0x00EE0086: r = S | D; break;                  /* SRCPAINT */
-            case 0x008800C6: r = S & D; break;                  /* SRCAND */
-            case 0x00660046: r = S ^ D; break;                  /* SRCINVERT */
-            case 0x00440328: r = S & ~D; break;                 /* SRCERASE */
-            case 0x00330008: r = ~S; break;                     /* NOTSRCCOPY */
-            case 0x001100A6: r = ~(S | D); break;               /* NOTSRCERASE */
-            case 0x00BB0226: r = ~S | D; break;                 /* MERGEPAINT */
-            case 0x00550009: r = ~D; break;                     /* DSTINVERT */
-            case 0x00000042: r = 0; break;                      /* BLACKNESS */
-            case 0x00FF0062: r = 0xFFFFFF; break;               /* WHITENESS */
-            default: r = S;                                     /* SRCCOPY and the rest */
-            }
-            dl[dx] = 0xFF000000u | (r & 0xFFFFFF);
+            vb_u32 D = dl[dx] & 0xFFFFFF, S = sl && sxx >= 0 && sxx < src.width() ? sl[sxx] & 0xFFFFFF : 0;
+            vb_u32 P = pl ? pl[dx % br.pattern.width()] & 0xFFFFFF : br.color;
+            dl[dx] = 0xFF000000u | (rop3(idx, P, S, D) & 0xFFFFFF);
         }
     }
     gfx_update(d);
@@ -6438,10 +6456,15 @@ static vb_i64 g_BitBlt(vb_i32 argc, vb_dllarg *a)
     if (argc < 9) return 0;
     Gfx *d = gfx_of_dc((vb_i32)A(&a[0]));
     if (!d) return 1;                           /* the desktop, or a control without a picture */
-    int ox, oy, w = (int)A(&a[3]), h = (int)A(&a[4]);
-    QImage src = source_image((vb_i32)A(&a[5]), (int)A(&a[6]), (int)A(&a[7]), w, h, &ox, &oy);
-    if (src.isNull()) return 0;
-    rop_blt(d, (int)A(&a[1]), (int)A(&a[2]), src, ox, oy, w, h, (vb_u32)A(&a[8]));
+    int ox = 0, oy = 0, w = (int)A(&a[3]), h = (int)A(&a[4]);
+    vb_u32 rop = (vb_u32)A(&a[8]);
+    QImage src;                                 /* GDI leaves hSrcDC alone when the operation has no source */
+    if (rop_uses_src(rop)) {
+        src = source_image((vb_i32)A(&a[5]), (int)A(&a[6]), (int)A(&a[7]), w, h, &ox, &oy);
+        if (src.isNull()) return 0;
+    }
+    rop_blt(d, (int)A(&a[1]), (int)A(&a[2]), src, ox, oy, w, h, rop,
+            rop_uses_pat(rop) ? rop_brush((vb_i32)A(&a[0])) : RopBrush());
     return 1;
 }
 static vb_i64 g_StretchBlt(vb_i32 argc, vb_dllarg *a)
@@ -6450,13 +6473,20 @@ static vb_i64 g_StretchBlt(vb_i32 argc, vb_dllarg *a)
     Gfx *d = gfx_of_dc((vb_i32)A(&a[0]));
     if (!d) return 1;
     int w = (int)A(&a[3]), h = (int)A(&a[4]), sw = (int)A(&a[8]), sh = (int)A(&a[9]), ox, oy;
+    vb_u32 rop = (vb_u32)A(&a[10]);
+    if (!w || !h) return 0;
+    RopBrush br = rop_uses_pat(rop) ? rop_brush((vb_i32)A(&a[0])) : RopBrush();
+    int dx = (int)A(&a[1]) - (w < 0 ? std::abs(w) : 0), dy = (int)A(&a[2]) - (h < 0 ? std::abs(h) : 0);
+    if (!rop_uses_src(rop)) {                   /* no source: the destination rectangle only */
+        rop_blt(d, dx, dy, QImage(), 0, 0, std::abs(w), std::abs(h), rop, br);
+        return 1;
+    }
     QImage src = source_image((vb_i32)A(&a[5]), (int)A(&a[6]), (int)A(&a[7]), sw, sh, &ox, &oy);
-    if (src.isNull() || !sw || !sh || !w || !h) return 0;
+    if (src.isNull() || !sw || !sh) return 0;
     QImage part = src.copy(ox, oy, std::abs(sw), std::abs(sh))
                      .mirrored((sw < 0) != (w < 0), (sh < 0) != (h < 0))
                      .scaled(std::abs(w), std::abs(h), Qt::IgnoreAspectRatio, Qt::FastTransformation);
-    rop_blt(d, (int)A(&a[1]) - (w < 0 ? std::abs(w) : 0), (int)A(&a[2]) - (h < 0 ? std::abs(h) : 0),
-            part, 0, 0, part.width(), part.height(), (vb_u32)A(&a[10]));
+    rop_blt(d, dx, dy, part, 0, 0, part.width(), part.height(), rop, br);
     return 1;
 }
 static vb_i64 g_GetPixel(vb_i32 argc, vb_dllarg *a)

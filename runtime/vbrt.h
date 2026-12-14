@@ -106,10 +106,16 @@ double vb_pow(double a, double b);
 double vb_chkd(double v);                      /* overflow check of a Double result */
 /* Single and Double expressions: VB6 computes them on the x87 FPU in extended precision and rounds a value when
    it stores, passes or compares it (Allow Unrounded Floating Point Operations: not when it compares). vb_ld is
-   that precision: 80 bits with gcc and mingw, a double with tcc on Windows. These take ONE vb_ld argument:
-   the Tiny C Compiler passes more than one of them wrong. Errors: 6 for an invalid operation or an overflow,
-   11 for a division by zero; VB6 stores the result (Inf, NaN), then raises (vb_fpstore). */
+   that precision: 80 bits with gcc and mingw, a double with tcc (Windows and Linux). These take ONE vb_ld
+   argument: the Tiny C Compiler passes more than one of them wrong. Errors: 6 for an invalid operation or an
+   overflow, 11 for a division by zero; VB6 stores the result (Inf, NaN), then raises (vb_fpstore).
+   tcc of Linux (the AppImage) has an 80-bit long double, but loses one that is held on the x87 stack across a
+   call: (a * b) - (c * d) gave 0 (vb_fx(t - vb_fx(c * d))). So tcc gets a double everywhere. */
+#if defined(__TINYC__)
+typedef double vb_ld;
+#else
 typedef long double vb_ld;
+#endif
 static inline vb_ld vb_fx(vb_ld v) { if (v != v || (v - v) != (v - v)) vb_fpraise(6); return v; }
 static inline vb_ld vb_fxd(vb_ld v) { if (v != v) vb_fpraise(6); else if ((v - v) != (v - v)) vb_fpraise(11); return v; }
 static inline double vb_rd(vb_ld v) {

@@ -15,6 +15,12 @@
 > **Edit and Continue:** code changed in break mode goes into the program that runs, and it goes on
 > (F5, F8, Set Next Statement), as in VB6. The variables keep their values. Only the changes that VB6
 > itself does not take ask "This action will reset your project" (see [The IDE](#the-ide)).
+> **Fixes after 1.9.1:** a Linux program that the AppImage builds with its Tiny C Compiler computed a Single or
+> Double expression such as `(a * b) - (c * d)` as 0 (its 80-bit `long double` was lost across a call); such a
+> program now computes in a double, as a program of the Tiny C Compiler on Windows does. `BitBlt` and `StretchBlt`
+> read the raster operation as Windows does, by its index (bits 16 to 23): `vbBlackness` (1, a DrawMode constant)
+> clears as `BLACKNESS`, and the 256 operations with the brush of the DC (`vbPatCopy`, `vbPatInvert`, `vbMergeCopy`,
+> `vbPatPaint` ...) work (see [Windows API](#windows-api)).
 >
 > **1.9.0** has **the windows of other programs** on Linux (X11):
 > `FindWindow`, `EnumWindows`, `GetWindow`, `GetForegroundWindow` and `AppActivate` (a title or `Shell`'s task ID)
@@ -1461,7 +1467,9 @@ Source Code projects.
     `SetLayeredWindowAttributes`, `GetAsyncKeyState`, `GetCursorPos`, `SetTimer`, `CallWindowProc`
   * the windows of other programs, on Linux too: see [Windows of other programs](#windows-of-other-programs)
 * **gdi32:** pens, brushes, fonts, memory DCs with `BitBlt` / `StretchBlt`, `GetDIBits` / `StretchDIBits`,
-  regions, `TransparentBlt` and `AlphaBlend`.
+  regions, `TransparentBlt` and `AlphaBlend`. The raster operation of `BitBlt` / `StretchBlt` counts by its index
+  (bits 16 to 23), as in Windows, so all 256 of them work, the ones with the brush selected into the DC too, and
+  `vbBlackness` / `vbWhiteness` (1 and 16: DrawMode constants) clear to black as in VB6.
 * **comdlg32:** `GetOpenFileName`, `GetSaveFileName`, `ChooseColor`.
 * **oleaut32:** `SysAllocString`, `SysAllocStringLen`, `SysAllocStringByteLen`, `SysStringLen`,
   `SysStringByteLen`, `SysReAllocString`, `SysFreeString`.
@@ -4162,8 +4170,8 @@ lbvc [options] PROJECT.vbp | MODULE.bas ...
   result (Inf, NaN) before it is raised. The advanced options of the Compile settings work as in VB6:
   Remove Integer Overflow Checks (integers wrap around), Remove Array Bounds Checks, Remove Floating
   Point Error Checks (1.#INF, -1.#IND), Allow Unrounded Floating Point Operations (`tests/checks`).
-  A Windows program built by the Tiny C Compiler on Windows has no extended precision (its long
-  double is a double).
+  A program built by the Tiny C Compiler (a Windows program on Windows, and a Linux program of the
+  AppImage) has no extended precision: its expressions are computed in a double.
 
 **How a program is built:**
 

@@ -15,6 +15,9 @@ ALL = 'overflow,bounds,flpoint,unrounded'
 BUILDS = {'ChkPcodeAll': 'pcode', 'ChkFast': 'fast', 'ChkOverflow': 'fast,overflow', 'ChkBounds': 'fast,bounds',
           'ChkFlPoint': 'fast,flpoint', 'ChkUnrounded': 'fast,unrounded', 'ChkFastAll': 'fast,' + ALL,
           'ChkNoOptAll': 'noopt,' + ALL}
+# a program of the Tiny C Compiler (LBVC_LINUX_TCC: the AppImage) computes in a double, without the 80 bits of the
+# x87 (runtime/vbrt.h vb_ld): the lines that measure the extended precision are reported, not failures
+TCC_KNOWN = ('(1e16 + 1) - 1e16 = ', '(1e16 + 1) > 1e16 = ', 'double d = 1/3 then d = 1/3 = ')
 
 
 def lines(data):
@@ -51,6 +54,11 @@ def main():
             failed += 1
             continue
         bad = [(w, g) for w, g in zip(want, got) if w != g]
+        if os.environ.get('LBVC_LINUX_TCC') and not os.environ.get('CC'):
+            known = [(w, g) for w, g in bad if any(k in w for k in TCC_KNOWN)]
+            bad = [b for b in bad if b not in known]
+            if known:
+                print(f"known {n}: {len(known)} lines of the 80-bit precision (tcc computes in a double)")
         if len(got) != len(want):
             bad.append((f"{len(want)} lines", f"{len(got)} lines"))
         if bad:

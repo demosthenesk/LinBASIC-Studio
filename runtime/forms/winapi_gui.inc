@@ -1386,6 +1386,21 @@ static vb_i64 g_CreatePatternBrush(vb_i32 argc, vb_dllarg *a)   /* a brush that 
     GdiObj o; o.type = 2; o.style = 3; o.pattern = g->img.copy();
     return gdi_new(o);
 }
+/* P of a raster operation (rop_blt, vbforms.cpp): the brush selected into the DC; a pattern brush tiles its bitmap
+   from the DC's origin, a hatch brush counts as its colour. No brush of the program: the WHITE_BRUSH of Windows (as
+   dc_painter fills). A NULL_BRUSH: black */
+static RopBrush rop_brush(vb_i32 hdc)
+{
+    RopBrush r;
+    auto it = dcs.find(hdc);
+    GdiObj *o = it != dcs.end() ? gdi_of(it->second.brush) : nullptr;
+    if (o && o->type == 2) {
+        if (o->style == 1) r.color = 0;
+        else if (o->style == 3 && !o->pattern.isNull()) r.pattern = o->pattern.convertToFormat(QImage::Format_RGB32);
+        else r.color = o->color.rgb() & 0xFFFFFF;
+    }
+    return r;
+}
 /* GetSysColorBrush(COLOR_x): a brush of that system colour that belongs to the system (DeleteObject leaves it) -
    SimplyVBUnit's owner-drawn list fills its items with it */
 static vb_i64 u_GetSysColorBrush(vb_i32 argc, vb_dllarg *a)
@@ -1398,9 +1413,10 @@ static vb_i64 u_GetSysColorBrush(vb_i32 argc, vb_dllarg *a)
     GdiObj o; o.type = 2; o.color = qcolor(sys_color(i) & 0xFFFFFF); o.stock = true;
     return brushes[i] = gdi_new(o);
 }
-static vb_i64 g_GetStockObject(vb_i32 argc, vb_dllarg *a)
+static vb_i32 stock_object(int i);
+static vb_i64 g_GetStockObject(vb_i32 argc, vb_dllarg *a) { return stock_object(argc ? (int)A(&a[0]) : 0); }
+static vb_i32 stock_object(int i)
 {
-    int i = argc ? (int)A(&a[0]) : 0;
     static vb_i32 stock[20];
     if (i < 0 || i >= 20) return 0;
     if (!stock[i]) {
@@ -1432,8 +1448,10 @@ static vb_i64 g_SelectObject(vb_i32 argc, vb_dllarg *a)
     if (!o) return 0;
     vb_i32 old = 0;
     switch (o->type) {
-    case 1: old = s.pen; s.pen = h; break;
-    case 2: old = s.brush; s.brush = h; break;
+    /* a new DC has the BLACK_PEN and the WHITE_BRUSH of Windows: SelectObject gives them back, and a program that
+       selects them again draws with them (f_rop) */
+    case 1: old = s.pen ? s.pen : stock_object(7); s.pen = h; break;
+    case 2: old = s.brush ? s.brush : stock_object(0); s.brush = h; break;
     case 3: old = s.bitmap; s.bitmap = h; break;
     case 4: return 1;                           /* SIMPLEREGION */
     case 5: old = s.font; s.font = h; break;

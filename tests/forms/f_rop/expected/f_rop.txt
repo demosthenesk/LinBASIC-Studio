@@ -1,0 +1,26 @@
+vbBlackness 000000
+vbWhiteness 000000
+BLACKNESS 000000
+WHITENESS FFFFFF
+vbSrcCopy C30FA5
+index CC C30FA5
+vbSrcPaint D73FB7
+vbSrcAnd 420400
+vbSrcInvert 953BB7
+vbSrcErase 810BA5
+vbNotSrcCopy 3CF05A
+vbNotSrcErase 28C048
+vbMergePaint 7EF45A
+vbDstInvert A9CBED
+vbPatCopy 66993C
+vbPatInvert 30AD2E
+vbMergeCopy 420924
+vbPatPaint 7EFD7E
+PSDPxax 669418
+DSPDxax 563936
+stretch vbBlackness 000000
+stretch vbPatCopy 66993C
+no source PATINVERT 30AD2E
+default brush PATCOPY FFFFFF
+PictureBox vbBlackness 000000
+PictureBox vbDstInvert A9CBED
