@@ -1,0 +1,9 @@
+Me.Tag [1]
+Tag [1]
+iTag 2 
+Command1.Tag [btn]
+Form2.Tag [abc def]
+Form2.Tag set [changed]
+Form2.Tag again [abc def]
+Form3.Tag []
+Me.Tag set [me]

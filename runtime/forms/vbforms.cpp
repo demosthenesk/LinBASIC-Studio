@@ -5056,6 +5056,8 @@ static void load_form(vbobj o)
     }
     if (!prop(d->props, "Caption", &st->caption)) st->caption = QString::fromUtf8(d->name);
     fw->setWindowTitle(st->caption);
+    /* the Tag of the .frm (MR's TagTest: Me.Tag was empty); a form loaded again starts from it, as in VB6 */
+    if (!prop(d->props, "Tag", &st->tag)) st->tag.clear();
     {                                           /* Icon of the .frm */
         QImage ic = frx_image(d->props, "Icon");
         if (!ic.isNull()) {

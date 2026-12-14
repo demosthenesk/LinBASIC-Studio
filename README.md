@@ -20,7 +20,8 @@
 > program now computes in a double, as a program of the Tiny C Compiler on Windows does. `BitBlt` and `StretchBlt`
 > read the raster operation as Windows does, by its index (bits 16 to 23): `vbBlackness` (1, a DrawMode constant)
 > clears as `BLACKNESS`, and the 256 operations with the brush of the DC (`vbPatCopy`, `vbPatInvert`, `vbMergeCopy`,
-> `vbPatPaint` ...) work (see [Windows API](#windows-api)).
+> `vbPatPaint` ...) work (see [Windows API](#windows-api)). The `Tag` of a form in its .frm is read (`Me.Tag` was
+> empty), and a form loaded again starts from it, as in VB6.
 >
 > **1.9.0** has **the windows of other programs** on Linux (X11):
 > `FindWindow`, `EnumWindows`, `GetWindow`, `GetForegroundWindow` and `AppActivate` (a title or `Shell`'s task ID)
