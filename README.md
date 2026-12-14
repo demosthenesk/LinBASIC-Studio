@@ -2,7 +2,7 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
-> **Since 1.9.1** (in the source, for the next release): **the help files of WinHelp 3.0** (1990) are read on Linux
+> **1.10.0**: **the help files of WinHelp 3.0** (1990) are read on Linux
 > too, and the help window has the **hotspots of the pictures** of SHED (`.shg`: jumps, pop-ups, macros, the frames
 > of the visible ones, the hand cursor, Ctrl+Tab and Tab as WinHelp shows them) and **annotations** (Edit →
 > Annotate…, the green paper clip, the `.ann` files written byte for byte as WinHelp writes them, so WinHelp reads
@@ -15,7 +15,7 @@
 > **Edit and Continue:** code changed in break mode goes into the program that runs, and it goes on
 > (F5, F8, Set Next Statement), as in VB6. The variables keep their values. Only the changes that VB6
 > itself does not take ask "This action will reset your project" (see [The IDE](#the-ide)).
-> **Fixes after 1.9.1:** a Linux program that the AppImage builds with its Tiny C Compiler computed a Single or
+> **1.10.0 also fixes:** a Linux program that the AppImage builds with its Tiny C Compiler computed a Single or
 > Double expression such as `(a * b) - (c * d)` as 0 (its 80-bit `long double` was lost across a call); such a
 > program now computes in a double, as a program of the Tiny C Compiler on Windows does. `BitBlt` and `StretchBlt`
 > read the raster operation as Windows does, by its index (bits 16 to 23): `vbBlackness` (1, a DrawMode constant)
@@ -396,10 +396,10 @@ Each zip also has `README.md`, `LICENSE` and `licenses/`, the licenses of the th
 it carries. The AppImage runs on Ubuntu 24.04 and other current x86-64 Linux distributions:
 
 ```sh
-unzip LinBASIC-Studio-1.9.1-linux-x86_64.zip
-cd LinBASIC-Studio-1.9.1-linux-x86_64
-chmod +x LinBASIC-Studio-1.9.1-x86_64.AppImage
-./LinBASIC-Studio-1.9.1-x86_64.AppImage
+unzip LinBASIC-Studio-1.10.0-linux-x86_64.zip
+cd LinBASIC-Studio-1.10.0-linux-x86_64
+chmod +x LinBASIC-Studio-1.10.0-x86_64.AppImage
+./LinBASIC-Studio-1.10.0-x86_64.AppImage
 ```
 
 ## Quick start
@@ -416,9 +416,9 @@ chmod +x LinBASIC-Studio-1.9.1-x86_64.AppImage
 **On the command line**
 
 ```sh
-./LinBASIC-Studio-1.9.1-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
+./LinBASIC-Studio-1.10.0-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
 ./hello
-./LinBASIC-Studio-1.9.1-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
+./LinBASIC-Studio-1.10.0-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
 ```
 
 A program with forms gets `libvbforms.so` next to it and uses the Qt 6 of the computer when it runs on
@@ -431,7 +431,7 @@ Documents folder or a USB stick (not *Program Files*), and start `LinBASIC Studi
 installed, and the settings stay in the `settings` folder next to it.
 
 ```
-LinBASIC-Studio-1.9.1-win64\
+LinBASIC-Studio-1.10.0-win64\
   LinBASIC Studio.exe   the IDE
   lbvc.cmd              the compiler:  lbvc MyProject.vbp -o MyProject.exe
   python\               Python 3.8 with PyQt5 and QScintilla (the IDE)
@@ -1321,7 +1321,7 @@ df.SubmitChanges "Provider=Microsoft.Jet.OLEDB.4.0;Data Source=C:\data\shop.mdb"
 * **The wire:** the RDS Transport Protocol of Microsoft (`[MS-ADTG]`): `POST /msadc/msadcs.dll/ProgID.Method`
   with the arguments as `application/x-varg` MIME parts, a recordset as an *Advanced Data TableGram*. A LinBASIC
   program works with the `msadcs.dll` of an IIS on Windows, and VB6 programs work with LinBASIC's server.
-* **The server `lbrdsd`** (`runtime/db/lbrdsd`; on Linux the AppImage has it: `LinBASIC-Studio-1.9.1-x86_64.AppImage
+* **The server `lbrdsd`** (`runtime/db/lbrdsd`; on Linux the AppImage has it: `LinBASIC-Studio-1.10.0-x86_64.AppImage
   --lbrdsd`): `lbrdsd -p 8080 -m 'C:\data=/srv/data'` answers
   `RDSServer.DataFactory` (`Query`, `SubmitChanges`, `CreateRecordSet`) and `AdvancedDataFactory` (`Execute`,
   `Synchronize`) over the ADO of LinBASIC Studio, so it opens `.mdb` files and ODBC data sources; `-m` puts a folder
