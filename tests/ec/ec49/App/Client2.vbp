@@ -1,0 +1,5 @@
+Type=Exe
+Module=Main2; Main2.bas
+Startup="Sub Main"
+Name="Client2"
+ExeName32="Client2.exe"

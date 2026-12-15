@@ -3782,10 +3782,31 @@ class MainWindow(QMainWindow):
     def _editor_line(self, m, file_line):
         return file_line - 1 - m.code_offset()
 
+    def _run_projects(self):
+        """the projects whose code the program of a run has: the project and, in a group, the group's other projects
+        (compiled into it as components; their code is shown and changes in break mode, as in VB6 - Phase 49)"""
+        rp = getattr(self.runner, "project", None) if self.runner.state != "design" else None
+        rp = rp or self.project
+        if rp is None:
+            return []
+        g = getattr(rp, "group", None)
+        if g is None:
+            return [rp]
+        st = rp if self.runner.state != "design" else (g.startup or rp)
+        return [st] + [q for q in g.projects if q is not st]
+
+    def _dbg_module(self, name):
+        """the module of the program of the run that the debugger names (the startup project's first)"""
+        for p in self._run_projects():
+            m = p.module(name)
+            if m is not None:
+                return m
+        return None
+
     def breakpoint_list(self):
         """[(module, line of the file)] for the program"""
         out = []
-        for m in self.project.modules if self.project else []:
+        for m in [m for p in self._run_projects() for m in p.modules]:
             for ln in sorted(self._breakpoints(m)):
                 out.append((m.name, ln + 1 + m.code_offset()))
         return out
@@ -3860,7 +3881,7 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage("Breakpoints disabled" if self.bp_disabled else "Breakpoints enabled", 4000)
 
     def clear_breakpoints(self):
-        for m in self.project.modules if self.project else []:
+        for m in [m for p in self._run_projects() for m in p.modules]:
             sw = self.code_windows.get(m)
             if sw is not None:
                 ed = sw.widget().editor
@@ -4277,7 +4298,7 @@ class MainWindow(QMainWindow):
 
     def on_break(self, module, file_line, reason, detail):
         """the program stopped: the yellow line, Locals, Watches"""
-        m = self.project.module(module) if self.project else None
+        m = self._dbg_module(module)
         self.frame_depth = 0
         self.raise_()
         self.activateWindow()
@@ -4318,9 +4339,10 @@ class MainWindow(QMainWindow):
             self.stack = [(r[1], r[2], int(r[3]) if len(r) > 3 and r[3].isdigit() else 0) for r in rows if r[0] == "frame"]
             if d < len(self.stack):
                 mod, proc, ln = self.stack[d]
-                m = self.project.module(mod)
+                m = self._dbg_module(mod)
                 label = mod if m is None or m.kind == "Module" else "Me"
-                self.runner.request(f"locals {d}", lambda vrows: self.locals_win.fill(f"{self.project.name}.{mod}.{proc}",
+                pn = m.project.name if m is not None and getattr(m, "project", None) else self.project.name
+                self.runner.request(f"locals {d}", lambda vrows: self.locals_win.fill(f"{pn}.{mod}.{proc}",
                                                                                      vrows, label), multi=True)
             self.refresh_watches()              # the Context of the watches: the frame of the stack
         self.runner.request("stack", got_stack, multi=True)
@@ -4426,7 +4448,7 @@ class MainWindow(QMainWindow):
             d = dlg.chosen()
             self.frame_depth = max(0, d)
             mod, proc, ln = self.stack[self.frame_depth]
-            m = self.project.module(mod)
+            m = self._dbg_module(mod)
             if m is not None and self.frame_depth > 0:
                 cw = self.open_code(m)
                 line = self._editor_line(m, ln)
@@ -4438,9 +4460,10 @@ class MainWindow(QMainWindow):
     def refresh_debug_frame(self):
         d = self.frame_depth
         mod, proc, ln = self.stack[d]
-        m = self.project.module(mod)
+        m = self._dbg_module(mod)
         label = mod if m is None or m.kind == "Module" else "Me"
-        self.runner.request(f"locals {d}", lambda rows: self.locals_win.fill(f"{self.project.name}.{mod}.{proc}", rows, label),
+        pn = m.project.name if m is not None and getattr(m, "project", None) else self.project.name
+        self.runner.request(f"locals {d}", lambda rows: self.locals_win.fill(f"{pn}.{mod}.{proc}", rows, label),
                             multi=True)
         self.refresh_watches()
 
@@ -4631,7 +4654,7 @@ class MainWindow(QMainWindow):
             return
         changed = []
         self._sync_editors()
-        for m in self.project.modules:
+        for m in [m for p in self._run_projects() for m in p.modules]:   # (a group: every project's, Phase 49)
             if m.name not in r.ec_texts:
                 continue
             if not self._ec_check(m):

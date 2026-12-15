@@ -1,0 +1,6 @@
+Type=Exe
+Reference=*\A..\Lib\Lib.vbp
+Module=Main; Main.bas
+Startup="Sub Main"
+Name="App"
+ExeName32="App.exe"

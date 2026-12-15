@@ -31,6 +31,11 @@ void *vb_ec_lib_open(const char *path, char *err, int cap)
 void *vb_ec_sym(void *lib, const char *name)
 {
 #ifdef _WIN32
+    extern void *vb_ec_home;                    /* (a COM server in a run of the IDE: its own functions, Phase 49) */
+    if (!lib && vb_ec_home) {
+        void *p = (void *)GetProcAddress((HMODULE)vb_ec_home, name);
+        if (p) return p;
+    }
     return (void *)GetProcAddress(lib ? (HMODULE)lib : GetModuleHandleA(0), name);
 #else
     return dlsym(lib ? lib : RTLD_DEFAULT, name);

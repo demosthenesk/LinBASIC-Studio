@@ -114,6 +114,7 @@ fields_gone:
     dsm_forget(o);
     while (o->sinks) { vb_sink *k = o->sinks; o->sinks = k->next; free(k); }
     while (o->views) { vbobj v = o->views; o->views = v->views; free(v); }
+    if (vb_ec_nx) vb_ec_ext_drop(o);           /* (members a change added: Edit and Continue) */
     free(o);
 }
 

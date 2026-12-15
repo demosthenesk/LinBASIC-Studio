@@ -179,6 +179,8 @@ static void debugger(void)
             snprintf(env, sizeof env, "VBRT_DEBUG=%s", line);
             _putenv(env);
             vb_dbg_server = 1;
+            self_init();
+            vb_ec_home = (void *)self_module;    /* (Edit and Continue: the functions of a change are its own) */
         }
     }
     fclose(f);

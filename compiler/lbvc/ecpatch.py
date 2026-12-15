@@ -30,6 +30,47 @@ def externalize(text):
     return '\n'.join(out)
 
 
+UNIT = '/* lbvc:ec-unit '
+
+
+def unit_tag(cname):
+    """the suffix of the names of a component's unit (Phase 49)"""
+    return '__u_' + re.sub(r'\W', '_', cname.lower())
+
+
+def externalize_unit(text, cname):
+    """the C of a component compiled into the program (a unit: a project of the group, Phase 49) with external
+    linkage too: its names - static in a unit, and the program and the units have names in common (P_module1_main,
+    vb_mbase ...) - get the component's own suffix"""
+    names = set()
+    for k, nm, txt in items(text):
+        t = txt.lstrip()
+        if k in ('func', 'var', 'proto') and nm and t.startswith('static ') and not t.startswith('static const vb_wchar S'):
+            names.add(nm)
+            for m in re.finditer(r'(?:^|;)\s*static\s+[^;{=]*?\b([A-Za-z_]\w*)\s*\(', _uncomment(t)):
+                names.add(m.group(1))
+    text = externalize(text)
+    if names:
+        tag = unit_tag(cname)
+        rx = re.compile(r'\b(' + '|'.join(sorted(map(re.escape, names), key=len, reverse=True)) + r')\b')
+        text = rx.sub(lambda m: m.group(1) + tag, text)
+    return text
+
+
+def join_units(prog, units):
+    """the .ec.c of a program with the units of its components: the program's C, then each unit after its mark"""
+    return prog + ''.join(f'\n{UNIT}{cn} */\n{u}' for cn, u in units)
+
+
+def split_units(text):
+    """{'': the program's C, component: its unit's C} of an .ec.c"""
+    parts = re.split(r'\n/\* lbvc:ec-unit (.*?) \*/\n', text)
+    out = {'': parts[0]}
+    for i in range(1, len(parts) - 1, 2):
+        out[parts[i]] = parts[i + 1]
+    return out
+
+
 def _scan(s, depth, state):
     """the depth of braces after the text s (strings, characters and comments skipped); state: None, '/*' """
     i, n = 0, len(s)
@@ -177,6 +218,71 @@ def _header(txt):
     return re.sub(r'\s+', ' ', txt[:br]).strip()
 
 
+_CSTRUCT = re.compile(r'typedef struct (C_\w+) \{ vbobjh h;\n(.*?)\n\} \1;', re.S)
+
+
+def _fields(txt):
+    """the member variables of a class's struct: [(name, declaration)]"""
+    m = _CSTRUCT.match(_uncomment(txt).strip())
+    if not m:
+        return None
+    out = []
+    for d in m.group(2).split(';'):
+        d = ' '.join(d.split())
+        if d:
+            n = _IDENT.findall(re.sub(r'\[[^\]]*\]', '', d))
+            out.append((n[-1] if n else d, d))
+    return out
+
+
+def _ext_fields(otxt, ntxt):
+    """the new member variables of a class (VB6 takes a new Private one in break mode, oracle DEV-49 g03), when that
+    is all that changed in its struct: [(name, declaration)]; None: another change"""
+    of, nf = _fields(otxt), _fields(ntxt)
+    if of is None or nf is None:
+        return None
+    if [f for f in nf if f[0] in dict(of)] != of:
+        return None
+    return [f for f in nf if f[0] not in dict(of)]
+
+
+def keep_types(old_text, new_text):
+    """the C of the program after a change that added member variables to a class: its struct as the program has it
+    (the objects made before keep that size; the new members are beside them, vb_ec_ext), so that the next change
+    knows them as new too"""
+    ot = {nm: txt for k, nm, txt in items(old_text) if k == 'type' and nm and nm.startswith('C_')}
+    if not ot:
+        return new_text
+    for k, nm, txt in items(new_text):
+        if k == 'type' and nm in ot and ot[nm] != txt and _ext_fields(ot[nm], txt):
+            new_text = new_text.replace(txt, ot[nm], 1)
+    return new_text
+
+
+def _ext_access(text, ext):
+    """((C_x *)o)->f_new -> the member beside the object (vb_ec_ext)"""
+    for st, flds in ext.items():
+        for fn, _ in flds:
+            t = f'ECT_{st}__{fn}'
+            text = re.sub(r'\(\(' + st + r' \*\)\s*((?:[^()]|\([^()]*\))+?)\)->' + fn + r'\b',
+                          lambda m: f'(*({t} *)vb_ec_ext((void *)({m.group(1)}), "{st}.{fn}", (vb_i32)sizeof({t})))', text)
+    return text
+
+
+_GUID = re.compile(r'\{[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\}')
+
+
+def same_guids(old_text, new_text):
+    """the C of a COM server compiled again for a change (Run of an ActiveX DLL on Windows, Phase 49): its type
+    library has new GUIDs each time (no Binary Compatibility), the program keeps those it was made with - the same
+    ones, place by place (a change that adds or removes one is a Public one: a reset)"""
+    og, ng = _GUID.findall(old_text), _GUID.findall(new_text)
+    if len(og) != len(ng) or og == ng:
+        return new_text
+    it = iter(og)
+    return _GUID.sub(lambda m: next(it), new_text)
+
+
 def make_patch(old_text, new_text, gen, windows=False):
     """(patch C, [(function, new name)], reason it cannot be made or None)"""
     old, new = items(old_text), items(new_text)
@@ -187,13 +293,22 @@ def make_patch(old_text, new_text, gen, windows=False):
         if k == 'var':
             ovar.setdefault(nm, []).append(_norm(txt, os_))
     otype = {nm: _norm(txt, os_) for k, nm, txt in old if k == 'type' and nm}
-    out, pairs, reason = [], [], None
+    out, pairs, reason, ext = [], [], None, {}
     for k, nm, txt in new:
         if k in ('raw', 'slit', 'proto'):
             out.append(txt)
         elif k == 'type':
-            if nm in otype and otype[nm] != _norm(txt, ns) and not reason:
-                reason = f"the type {nm} changed"
+            if nm in otype and otype[nm] != _norm(txt, ns):
+                x = _ext_fields(otype[nm], _norm(txt, ns)) if nm.startswith('C_') else None
+                if x:                               # (new member variables of a class: beside its objects)
+                    ext[nm] = x
+                    o = next(t for kk, n2, t in old if kk == 'type' and n2 == nm)
+                    out.append(o)
+                    for f, d in x:
+                        out.append('typedef ' + re.sub(r'\b' + f + r'\b', 'ECT_' + nm + '__' + f, d) + ';')
+                    continue
+                if not reason:
+                    reason = f"the type {nm} changed"
             out.append(txt)
         elif k == 'func':
             if nm == 'main':
@@ -221,10 +336,14 @@ def make_patch(old_text, new_text, gen, windows=False):
             if nm not in ovar:
                 out.append(txt)                     # a new variable (a Private one of a module): the patch's
                 continue
-            if _norm(txt, ns) not in ovar[nm] and not reason:
+            # (the COM tables of a server - its slots, DISPIDs and vtables: a new Private procedure renumbers the
+            # DISPIDs, as VB6 does; the program goes on with its own, as the type library it registered; a Public change
+            # is a reset of the IDE's rules: ecrules)
+            if _norm(txt, ns) not in ovar[nm] and not reason and not re.match(r'(CS|CVT|CV)_', nm):
                 reason = f"{nm} changed"
             code = _uncomment(txt).rstrip()
             eq = _top_split(code, '=')
             decl = (code[:eq] if eq >= 0 else code.rstrip(';')).rstrip()
             out.append(f"extern {'__declspec(dllimport) ' if windows else ''}{decl};")   # (Windows: data of the program)
-    return '\n'.join(out) + '\n', pairs, reason
+    text = '\n'.join(out) + '\n'
+    return (_ext_access(text, ext) if ext else text), pairs, reason

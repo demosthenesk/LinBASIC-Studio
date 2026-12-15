@@ -6,7 +6,10 @@ code as the IDE does (the files of a copy of the project), makes the library of 
 ec46/: the changes the VB6 IDE took in break mode (its oracle: what each program wrote after F5, ec46/cases.json -
 the line of the code window and its new text; the program stops at the Stop of line 20). ec46b, ec46c, ec46d: a For
 and its temporaries, two changes one after the other, a Function's value, With of a Type, a class, a form (Me, an
-event procedure), On Error kept, the line of a run-time error fixed, F8 after a change (scenarios.json).
+event procedure), On Error kept, the line of a run-time error fixed, F8 after a change (scenarios.json). ec49
+(Phase 49): a change in the code of an ActiveX DLL, in a group (App + Lib) and in the Run of the DLL (a program
+compiled while it runs: the socket in linbasic-debug-lib, the C of the component in linbasic-debug-lib.ec.c) - the
+changes VB6 took there (VB-TESTS/DEV-49).
 
     python3 tests/ec/run_tests.py [name ...]
     python.exe tests\\ec\\run_tests.py         (Windows: a named pipe, as QLocalServer has there)
@@ -93,10 +96,10 @@ def scenario(name, pdir, sc, log):
     if os.name != "nt":
         env.setdefault("QT_QPA_PLATFORM", "offscreen")
         env.setdefault("XDG_RUNTIME_DIR", tempfile.mkdtemp(prefix="lbec-rt-"))
-    r = subprocess.run(LBVC + [vbp, "--debug", "--ide", "--ec", "-o", exe], capture_output=True, text=True, env=env)
-    if r.returncode:
-        log.append(f"compile: {r.stderr}")
-        return None
+    comp = sc.get("component")                  # (Phase 49: Run of an ActiveX DLL - a program that has it in itself)
+    cserver = sc.get("server")                  # (Phase 49, Windows: Run of an ActiveX DLL - its COM server)
+    if sc.get("group"):                         # (Phase 49: a group - the code of its DLL in the program, not hidden)
+        env["VBRT_DEBUG_GROUP"] = ",".join(sc["group"])
     if os.name == "nt":
         path, accept = pipe_server(os.path.basename(td))
     else:
@@ -105,8 +108,44 @@ def scenario(name, pdir, sc, log):
         srv.bind(path)
         srv.listen(1)
         srv.settimeout(30)
-    p = subprocess.Popen([exe], env=dict(env, VBRT_DEBUG=path), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                         text=True, cwd=src)
+    dbgfile, dll, reg = None, None, []
+    if cserver:                                 # (the server as the IDE makes it - with its C and .def -, <server>.dbg
+        dll = os.path.join(td, "srv", "Lib.dll")    # names the pipe, registered for the run; the program: COM)
+        r = subprocess.run(LBVC + [os.path.join(src, cserver), "--debug", "--ide", "--ec", "-o", dll], capture_output=True,
+                           text=True, env=env)
+        if r.returncode or not os.path.exists(dll + ".ec.c"):
+            log.append(f"the server: {r.stderr[-600:]}")
+            return None
+        with open(dll + ".dbg", "w", encoding="utf-8") as f:
+            f.write(path + "\n")
+        reg = ["regsvr32", "/s", dll]
+        subprocess.run(reg, capture_output=True, timeout=120)
+        env["LBVC_REGISTRY"] = os.path.join(td, "registry.json")    # (not the units of the component: CreateObject)
+        shutil.copy(dll + ".ec.c", os.path.join(td, "base.ec.c"))
+    if comp:                                    # (the IDE's socket: runner.component_debug_file, before the program
+        cname = next(ln.split("=", 1)[1].strip().strip('"') for ln in open(os.path.join(src, comp))
+                     if ln.startswith("Name="))
+        dbgfile = os.path.join(env.get("XDG_RUNTIME_DIR") or env.get("TEMP") or "/tmp", "linbasic-debug-" + cname.lower())
+        with open(dbgfile, "w", encoding="utf-8") as f:
+            f.write(path + "\n")
+        r = subprocess.run(LBVC + [vbp, "--ide", "-o", exe], capture_output=True, text=True, env=env)   # (--ide: its
+        # Debug.Print on the output, as the lines of the other scenarios)
+    elif cserver:
+        r = subprocess.run(LBVC + [vbp, "--ide", "-o", exe], capture_output=True, text=True, env=env)
+    else:
+        r = subprocess.run(LBVC + [vbp, "--debug", "--ide", "--ec", "-o", exe], capture_output=True, text=True, env=env)
+    if r.returncode:
+        log.append(f"compile: {r.stderr}")
+        if reg:
+            subprocess.run(reg[:2] + ["/u"] + reg[2:], capture_output=True, timeout=120)
+        return None
+    if comp:
+        if not os.path.exists(dbgfile + ".ec.c"):
+            log.append("no C of the component for Edit and Continue")
+            return None
+        shutil.copy(dbgfile + ".ec.c", os.path.join(td, "base.ec.c"))
+    p = subprocess.Popen([exe], env=env if comp or cserver else dict(env, VBRT_DEBUG=path), stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT, text=True, cwd=src)
     if os.name == "nt":                         # (a program that dies before it connects: no endless wait)
         import threading
         got = []
@@ -140,7 +179,7 @@ def scenario(name, pdir, sc, log):
     for m, l in sc.get("bps", []):
         send(f"bp+ {m} {l}")
     send("go")
-    cur_c, gen, hits = exe + ".ec.c", 0, {}
+    cur_c, gen, hits = os.path.join(td, "base.ec.c") if comp or cserver else exe + ".ec.c", 0, {}
     for st in sc["steps"] if ok else []:
         while True:
             b = recv()
@@ -170,10 +209,11 @@ def scenario(name, pdir, sc, log):
                 for ln, text in sorted(edits, key=lambda x: -x[0]):
                     new[ln - 1:ln] = [] if text is None else text.split("\n")
                 open(fp, "w", newline="").write(eol.join(new))
-                maps.append(f"{os.path.splitext(fn)[0]}:{line_map(old, new)}")
+                maps.append(f"{os.path.splitext(os.path.basename(fn))[0]}:{line_map(old, new)}")
             gen += 1
             t0 = time.time()
-            r = subprocess.run(LBVC + [vbp, "--debug", "--ide", "--ec-patch", cur_c, "--ec-gen", str(gen),
+            r = subprocess.run(LBVC + [os.path.join(src, comp or cserver) if comp or cserver else vbp, "--debug", "--ide",
+                                       "--ec-patch", cur_c, "--ec-gen", str(gen),
                                        "-o", os.path.join(td, f"p{gen}" + (".dll" if os.name == "nt" else ".so"))],
                                capture_output=True, text=True, env=env)
             log.append(f"patch {time.time() - t0:.2f} s {r.stdout.strip()} {r.stderr.strip()[-400:]}")
@@ -205,7 +245,12 @@ def scenario(name, pdir, sc, log):
     except subprocess.TimeoutExpired:
         p.kill()
         out = None
+    if reg:
+        subprocess.run(reg[:2] + ["/u"] + reg[2:], capture_output=True, timeout=120)
     shutil.rmtree(td, ignore_errors=True)
+    for f in (dbgfile, (dbgfile or "") + ".ec.c") if dbgfile else ():
+        if os.path.exists(f):
+            os.remove(f)
     if not ok or out is None:
         return None
     return [x.rstrip() for x in out.split("\n") if x.strip() and not x.startswith("QStandardPaths")]
@@ -222,7 +267,7 @@ def cases():
         lead = "" if line in (1, 2, 3, 5, 14, 25, 37) else "    "
         out.append((n, d, {"vbp": "Ec.vbp", "steps": [{"at": ["Module1", 21], "edit": {
             "Module1.bas": [[line + 1, (lead + text) if text else ""]]}}], "expect": c["expect"]}))
-    for sub in ("ec46b", "ec46c", "ec46d"):
+    for sub in ("ec46b", "ec46c", "ec46d", "ec49"):
         d = os.path.join(HERE, sub)
         for n, sc in json.load(open(os.path.join(d, "scenarios.json"))).items():
             out.append((f"{sub}.{n}", d, sc))
@@ -234,6 +279,8 @@ def main():
     total = failed = 0
     for n, d, sc in cases():
         if want and n not in want:
+            continue
+        if sc.get("os", os.name) != os.name:    # (ec49: the Run of a component - Linux: in the program; Windows: COM)
             continue
         total += 1
         log = []

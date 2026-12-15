@@ -67,6 +67,7 @@ static volatile int pause_req;
 static unsigned poll_count;
 static int err_reported;
 vb_i32 vb_dbg_server;                           /* (comserver.c: its code called by another program) */
+void *vb_ec_home;                               /* (comserver.c: the server's module - its functions, Edit and Continue) */
 static int trap_mode = 1;                       /* 0 Break on All Errors, 1 Break in Class Module, 2 Unhandled */
 static int brk_how;                             /* how break_loop ended: 0 go/step, 1 next, 2 errgo/errstep */
 
@@ -391,6 +392,22 @@ void vb_dbg_component(const char *name, const char *const *mods, int n, const ch
     cbases = realloc(cbases, (size_t)(ncbases + 1) * sizeof *cbases);
     cbases[ncbases++] = base;
     globals_add(0, globals, ng);
+    /* a project of the group that the IDE runs (VBRT_DEBUG_GROUP: the names of the group's other projects, Phase 49):
+       its code is the program's own - break points, Stop, Step Into, Edit and Continue - as in VB6's group */
+    const char *grp = getenv("VBRT_DEBUG_GROUP");
+    if (grp && *grp && name) {
+        size_t ln = strlen(name);
+        for (const char *g = grp; *g; ) {
+            const char *e = strchr(g, ',');
+            size_t k = e ? (size_t)(e - g) : strlen(g);
+            if (k == ln && strncasecmp(g, name, k) == 0) {
+                for (int i = 0; i < n; i++) modhidden[*base + i] = 0;
+                break;
+            }
+            if (!e) break;
+            g = e + 1;
+        }
+    }
     const char *own = getenv("VBRT_DEBUG");
     if (sock >= 0 || (own && *own) || !name) return;    /* (the program's own run: vb_dbg_init connects) */
     const char *dir = getenv("XDG_RUNTIME_DIR");
@@ -1225,6 +1242,35 @@ static void ec_take(vb_dbgframe *f)
 }
 
 void vb_ec_handoff(vb_dbgframe *f) { ec_from = f; }
+
+/* the member variables a change added to a class (VB6 takes a new Private one in break mode, oracle DEV-49 g03): the
+   objects made before the change keep their size, so the new members are beside them (ecpatch: the patch's
+   ((C_x *)o)->f_new is *vb_ec_ext(o, "C_x.f_new", size)); vb_orelease drops them with the object */
+typedef struct ecx { void *o; char *k; void *p; struct ecx *next; } ecx;
+static ecx *ecx_tab[256];
+int vb_ec_nx;
+
+void *vb_ec_ext(void *o, const char *k, vb_i32 n)
+{
+    unsigned h = (unsigned)(((size_t)o >> 4) & 255);
+    for (ecx *e = ecx_tab[h]; e; e = e->next)
+        if (e->o == o && !strcmp(e->k, k)) return e->p;
+    ecx *e = (ecx *)calloc(1, sizeof *e);
+    if (e) { e->p = calloc(1, n > 0 ? (size_t)n : 1); e->k = strdup(k); }
+    if (!e || !e->p || !e->k) { vb_raise(7); static double junk[16]; return junk; }
+    e->o = o; e->next = ecx_tab[h]; ecx_tab[h] = e; vb_ec_nx++;
+    return e->p;
+}
+
+void vb_ec_ext_drop(void *o)
+{
+    ecx **pp = &ecx_tab[((size_t)o >> 4) & 255];
+    while (*pp) {
+        ecx *e = *pp;
+        if (e->o == o) { *pp = e->next; free(e->p); free(e->k); free(e); vb_ec_nx--; }
+        else pp = &e->next;
+    }
+}
 
 static void ec_leave_old(vb_dbgframe *f, vb_i32 line, int skip);
 /* after a break: the procedure changed in break mode - its line in the new version, which runs it without a break

@@ -4,6 +4,15 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **Since 2.0.0** (the source on GitHub, in the next release): **Edit and Continue in a group of projects and in
+> the Run of an ActiveX DLL.** In a group (a Standard EXE with an ActiveX DLL), the code of the DLL stops at its
+> break points and changes in break mode, and the program goes on with the change. In the Run of an ActiveX DLL
+> ("Wait for components to be created", or "Start program"), the program that calls it stops in its code and takes
+> the change too: on Linux a LinBASIC program compiled while the DLL runs, on Windows any program of COM (the DLL is
+> made as a COM server, with the names a change imports). A new Private member variable of a class goes on as in
+> VB6; a Public member, a Friend procedure, an Event, Implements or new parameters ask to reset, as VB6 asks (see
+> [The IDE](#the-ide)).
+
 > **2.0.0**: **the new icon** of LinBASIC Studio, everywhere: the windows of the IDE and its About box,
 > the tools that run on their own, the AppImage (in every size of the desktop's icon theme) and
 > `LinBASIC Studio.exe` of the Windows editions (16 to 256 pixels). And the robot over the 7,156 projects of
@@ -662,8 +671,10 @@ VB6 writes, so the projects go on working in VB6.
   runs again. Changes that VB6 cannot continue with ask the same question VB6 asks, "This action will
   reset your project, proceed anyway?", when the line is left: anything Public, a Type or an Enum, a
   procedure's name or parameters, a changed declaration of a procedure on the call stack. Cancel puts
-  the code back (the rules come from the VB6 IDE itself; see the tests in `tests/ec`). A group of
-  projects and the run of a component still reset.
+  the code back (the rules come from the VB6 IDE itself; see the tests in `tests/ec`). In a group of
+  projects the code of its ActiveX DLLs changes too, and so does the code of an ActiveX DLL in its own Run, while a
+  program calls it (Linux: a program of LinBASIC compiled while the DLL runs; Windows: the DLL is a COM server, any
+  program can call it). A new Private member variable of a class is kept beside the objects made before the change.
 * **Refactoring:**
   * Definition (Shift+F2), Last Position (Ctrl+Shift+F2) and Find References (Shift+F12)
   * Rename Symbol (Ctrl+Shift+R): variables, procedures, properties, Types, Enums, controls with

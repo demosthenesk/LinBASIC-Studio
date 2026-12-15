@@ -185,6 +185,7 @@ class Runner(QObject):
         self.ec_c = None                        # the C of the program as it runs now (lbvc --ec / --ec-patch)
         self.ec_texts = {}                      # the code of each module as the program has it (the editors' at Run)
         self.ec_gen = 0
+        self.group_names = []                   # a group's other projects (Phase 49: their code is the program's)
 
     def _set(self, st):
         self.state = st
@@ -252,12 +253,18 @@ class Runner(QObject):
         self.no_exe = make_target is not None and getattr(project, "ptype", "Exe") in ("OleDll", "Control") and \
             not getattr(project, "is_addin", False) and not com_server   # (an add-in is made as a program, 12.5)
         self.stderr = ""
-        # Edit and Continue (Phase 46): F5 of a project of its own (not a group, not a component), a program of the
-        # system the IDE runs on (Linux; Windows, where tcc makes the programs)
-        self.ec = bool(self.debug and make_target is None and self.session is None and group is None and
+        # Edit and Continue (Phase 46): F5 of a project (in a group too: the other projects are compiled into the
+        # program and their code changes as well - Phase 49), not a component's Run here, a program of the system the
+        # IDE runs on (Linux; Windows, where tcc makes the programs)
+        run_projects = [project] + ([q for q in group.projects if q is not project] if group is not None else [])
+        self.group_names = [q.name for q in run_projects[1:]]    # (their code is shown: VBRT_DEBUG_GROUP)
+        mods = [m for q in run_projects for m in q.modules]
+        unique = len({m.name.lower() for m in mods}) == len(mods)  # (the debugger knows a module by its name)
+        native = self.session is not None and self.session.get("native")   # (the COM server of Windows, Phase 49)
+        self.ec = bool(self.debug and (make_target is None and self.session is None or native) and unique and
                        target == paths.host_target() and os.environ.get("LBSTUDIO_NO_EC") != "1")
         self.ec_c, self.ec_gen = None, 0
-        self.ec_texts = {m.name: m.code_text().replace("\r\n", "\n") for m in project.modules} if self.ec else {}
+        self.ec_texts = {m.name: m.code_text().replace("\r\n", "\n") for m in mods} if self.ec else {}
         p = QProcess(self)
         p.setProcessEnvironment(self._env(codepage))
         p.setProcessChannelMode(QProcess.ProcessChannelMode.SeparateChannels)
@@ -284,7 +291,8 @@ class Runner(QObject):
         self.ec_gen += 1
         d = os.path.join(self.tmp, f"ec{self.ec_gen}")
         try:
-            vbp = self.project.write_copy(d)
+            group = getattr(self.project, "group", None)
+            vbp = group.write_copy(d, self.project) if group is not None else self.project.write_copy(d)
         except Exception as e:                  # noqa: BLE001
             return {"error": ("", 0, 0, f"can't write the project for the compiler: {e}")}
         env = {}
@@ -292,7 +300,9 @@ class Runner(QObject):
             k, _, v = kv.partition("=")
             env[k] = v
         out = os.path.join(d, f"patch{self.ec_gen}" + (".dll" if os.name == "nt" else ".so"))
-        r = subprocess.run(lbvc_command() + [vbp, "--codepage", self.codepage, "--debug", "--ide", "--ec-patch",
+        native = bool(self.session and self.session.get("native"))   # (the COM server: made as Make, no --ide)
+        r = subprocess.run(lbvc_command() + [vbp, "--codepage", self.codepage, "--debug"] +
+                           ([] if native else ["--ide"]) + ["--ec-patch",
                                              self.ec_c, "--ec-gen", str(self.ec_gen), "-o", out],
                            capture_output=True, text=True, env=env, **NO_WINDOW)
         if r.returncode != 0:
@@ -379,6 +389,8 @@ class Runner(QObject):
             if self.server.listen(path):
                 self.server.newConnection.connect(self._connected)
                 env.insert("VBRT_DEBUG", path)
+            if getattr(self, "group_names", None):    # a group: the code of its other projects is the program's
+                env.insert("VBRT_DEBUG_GROUP", ",".join(self.group_names))
         # the Spy of Tools: the program connects to it when its forms come (runtime/forms/spy.inc)
         from .spy import SpyServer, spy_server_name
         self.spy = SpyServer(spy_server_name(self.tmp), self)
@@ -408,7 +420,7 @@ class Runner(QObject):
         import shlex
         t = self.tmp
         open(os.path.join(t, "debug.out"), "wb").close()
-        names = ["VBRT_APP_PATH", "VBRT_NO_ERRBOX", "VBRT_DEBUG", "LBVC_RUNTIME", "LD_LIBRARY_PATH",
+        names = ["VBRT_APP_PATH", "VBRT_NO_ERRBOX", "VBRT_DEBUG", "VBRT_DEBUG_GROUP", "LBVC_RUNTIME", "LD_LIBRARY_PATH",
                  "LINBASIC_AGENT_CHARS", "LBVC_TYPELIB_PATH"]
         lines = ["#!/bin/bash"] + [f"export {n}={shlex.quote(env.value(n))}" for n in names if env.contains(n)]
         lines += [f"export VBRT_DEBUG_OUT={shlex.quote(os.path.join(t, 'debug.out'))}",
@@ -467,8 +479,27 @@ class Runner(QObject):
             self.buf = b""
             self.pending.clear()
             sock.disconnected.connect(lambda s=sock: self._gone(s))
+            self._session_ec()
         self.sock = sock
         self.sock.readyRead.connect(self._read)
+
+    def _session_ec(self):
+        """a program that has the component connected: Edit and Continue with it when it was compiled while the
+        component runs (lbvc wrote <component file>.ec.c, Phase 49): its C is the base of the changes"""
+        ss = self.session or {}
+        # (Windows: the COM server made with --ec, its C next to it - each program loads it as it was made)
+        base = (ss.get("path") or "") + ".ec.c" if ss.get("native") else (ss.get("dbgfile") or "") + ".ec.c"
+        self.ec, self.ec_c, self.ec_texts = False, None, {}
+        if ss.get("ec_base") is None or not (ss.get("dbgfile") or ss.get("native")) or not os.path.exists(base) \
+                or not self.tmp:
+            return
+        ss["ec_n"] = ss.get("ec_n", 0) + 1
+        own = os.path.join(self.tmp, f"base{ss['ec_n']}.ec.c")
+        try:
+            shutil.copyfile(base, own)
+        except OSError:
+            return
+        self.ec, self.ec_c, self.ec_texts = True, own, dict(ss["ec_base"])
 
     def _gone(self, sock):
         """the program that called the component ended (or unloaded it): the run waits for the next one"""
@@ -586,6 +617,9 @@ class Runner(QObject):
     def start_component(self, project, codepage, option=0, program="", target=None, debug=True):
         if self.state != "design":
             return
+        self.group_names = []
+        self.project, self.codepage = project, codepage
+        self.ec, self.ec_c, self.ec_gen, self.ec_texts = False, None, 0, {}
         ext = {"OleDll": ".dll", "Control": ".ocx"}.get(getattr(project, "ptype", ""), ".dll")
         self.session = {"name": project.name, "program": program if option == 2 else "", "vbp": project.path,
                         "codepage": codepage, "path": None, "proc": None, "prev": None, "native": os.name == "nt"}
@@ -603,6 +637,7 @@ class Runner(QObject):
         if ss["native"]:
             ok, text = self._regsvr(ss["path"], False)
             self.info.emit(text, "ok" if ok else "error")
+            ss["ec_base"] = dict(self.ec_texts) if self.ec else None    # (Edit and Continue: the code it was made of)
             if not ok:
                 self._session_end()
                 return
@@ -643,6 +678,14 @@ class Runner(QObject):
                             f.write(path + "\n")
                     except OSError as e:
                         self.info.emit(f"no break points in the component: {e}", "error")
+                    # Edit and Continue (Phase 49): a program compiled while the component runs has its code in a
+                    # form a change can go into (lbvc writes <file>.ec.c); the code the IDE has now is that code
+                    try:
+                        os.remove(ss["dbgfile"] + ".ec.c")
+                    except OSError:
+                        pass
+                    ss["ec_base"] = {m.name: m.code_text().replace("\r\n", "\n") for m in self.project.modules} \
+                        if os.environ.get("LBSTUDIO_NO_EC") != "1" else None
                 else:
                     self.server = None
         self._set("running")
@@ -686,10 +729,12 @@ class Runner(QObject):
         self.buf = b""
         self.debug = False
         if ss.get("dbgfile"):
-            try:
-                os.remove(ss["dbgfile"])
-            except OSError:
-                pass
+            for f in (ss["dbgfile"], ss["dbgfile"] + ".ec.c"):
+                try:
+                    os.remove(f)
+                except OSError:
+                    pass
+        self.ec, self.ec_c, self.ec_texts = False, None, {}
         if ss["native"] and ss.get("path") and os.path.exists(ss["path"]):
             ok, text = self._regsvr(ss["path"], True)
             self.info.emit(text, "info" if ok else "error")

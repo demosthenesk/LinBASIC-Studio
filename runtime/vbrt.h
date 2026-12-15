@@ -59,6 +59,7 @@ extern VB_IMPORT char *vb_stack_lim;                   /* below it: Out of stack
 extern VB_IMPORT vb_i32 vb_fpchecks;     /* 0: Remove Floating Point Error Checks (native code) */
 extern VB_IMPORT vb_i32 vb_lasterr_keep; /* 1: P-code - Err.LastDllError keeps the error a Declare leaves alone;
                                             0: native code - each Declare call starts from 0 (VB-TESTS/DEV-LDE) */
+extern VB_IMPORT void *vb_ec_home;            /* a COM server in a run of the IDE: its module (Edit and Continue, Phase 49) */
 extern VB_IMPORT vb_i32 vb_dbg_server;         /* a COM server in a run of the IDE: its errors go to the program
                                                    that called it (Break on Unhandled Errors does not stop) */
 extern VB_IMPORT vb_i32 vb_nonmodal_allowed;   /* App.NonModalAllowed: 0 in a COM server whose host is no VB program */
@@ -1227,6 +1228,9 @@ const char *vb_err_text_pending(void);
     if (vb_dbgf.jump < 0) goto vb_ec_swap;     /* Edit and Continue: the rest of this call in the new version */ \
     if (vb_dbgf.jump) { vb_rs = vb_dbgf.jump; vb_dbgf.jump = 0; goto vb_resume_same; } } } while (0)   /* Set Next */
 void vb_ec_handoff(vb_dbgframe *f);            /* (the next vb_dbg_enter of the same procedure takes over f)   */
+void *vb_ec_ext(void *o, const char *k, vb_i32 n);   /* a member variable a change added to a class */
+void vb_ec_ext_drop(void *o);
+extern VB_IMPORT int vb_ec_nx;
 void vb_end(void);                             /* End statement */
 /* End: what the runtime does before the program goes (the forms runtime: the controls of the ActiveX control
  * components it shows end, as their own code does in VB6 - the DataRepeater's repeated controls) */

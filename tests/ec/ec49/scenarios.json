@@ -1,0 +1,506 @@
+{
+ "g01": {
+  "vbp": "App/App.vbp",
+  "steps": [
+   {
+    "at": [
+     "Class1",
+     18
+    ],
+    "edit": {
+     "Lib/Class1.cls": [
+      [
+       19,
+       "    i = i + 10"
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "work n=7 i=11 s=a p=0",
+   "other n=5",
+   "end"
+  ],
+  "group": [
+   "Lib"
+  ]
+ },
+ "g02": {
+  "vbp": "App/App.vbp",
+  "steps": [
+   {
+    "at": [
+     "Class1",
+     18
+    ],
+    "edit": {
+     "Lib/Class1.cls": [
+      [
+       19,
+       "    Dim z As Long"
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "work n=7 i=1 s=a p=0",
+   "other n=5",
+   "end"
+  ],
+  "group": [
+   "Lib"
+  ]
+ },
+ "g03": {
+  "vbp": "App/App.vbp",
+  "steps": [
+   {
+    "at": [
+     "Class1",
+     18
+    ],
+    "edit": {
+     "Lib/Class1.cls": [
+      [
+       12,
+       "Private pv As Long"
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "work n=7 i=1 s=a p=0",
+   "other n=5",
+   "end"
+  ],
+  "group": [
+   "Lib"
+  ]
+ },
+ "g05": {
+  "vbp": "App/App.vbp",
+  "steps": [
+   {
+    "at": [
+     "Class1",
+     18
+    ],
+    "edit": {
+     "Lib/Class1.cls": [
+      [
+       12,
+       "Private Sub Helper()\nEnd Sub"
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "work n=7 i=1 s=a p=0",
+   "other n=5",
+   "end"
+  ],
+  "group": [
+   "Lib"
+  ]
+ },
+ "g11": {
+  "vbp": "App/App.vbp",
+  "steps": [
+   {
+    "at": [
+     "Class1",
+     18
+    ],
+    "edit": {
+     "Lib/Class1.cls": [
+      [
+       24,
+       "    Debug.Print \"changed other\""
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "work n=7 i=1 s=a p=0",
+   "changed other",
+   "other n=5",
+   "end"
+  ],
+  "group": [
+   "Lib"
+  ]
+ },
+ "c01": {
+  "vbp": "App/Client.vbp",
+  "steps": [
+   {
+    "at": [
+     "Class1",
+     18
+    ],
+    "edit": {
+     "Lib/Class1.cls": [
+      [
+       19,
+       "    i = i + 10"
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "work n=7 i=11 s=a p=0",
+   "other n=5",
+   "end"
+  ],
+  "component": "Lib/Lib.vbp",
+  "os": "posix"
+ },
+ "c02": {
+  "vbp": "App/Client.vbp",
+  "steps": [
+   {
+    "at": [
+     "Class1",
+     18
+    ],
+    "edit": {
+     "Lib/Class1.cls": [
+      [
+       19,
+       "    Dim z As Long"
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "work n=7 i=1 s=a p=0",
+   "other n=5",
+   "end"
+  ],
+  "component": "Lib/Lib.vbp",
+  "os": "posix"
+ },
+ "c03": {
+  "vbp": "App/Client.vbp",
+  "steps": [
+   {
+    "at": [
+     "Class1",
+     18
+    ],
+    "edit": {
+     "Lib/Class1.cls": [
+      [
+       12,
+       "Private pv As Long"
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "work n=7 i=1 s=a p=0",
+   "other n=5",
+   "end"
+  ],
+  "component": "Lib/Lib.vbp",
+  "os": "posix"
+ },
+ "c05": {
+  "vbp": "App/Client.vbp",
+  "steps": [
+   {
+    "at": [
+     "Class1",
+     18
+    ],
+    "edit": {
+     "Lib/Class1.cls": [
+      [
+       12,
+       "Private Sub Helper()\nEnd Sub"
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "work n=7 i=1 s=a p=0",
+   "other n=5",
+   "end"
+  ],
+  "component": "Lib/Lib.vbp",
+  "os": "posix"
+ },
+ "c11": {
+  "vbp": "App/Client.vbp",
+  "steps": [
+   {
+    "at": [
+     "Class1",
+     18
+    ],
+    "edit": {
+     "Lib/Class1.cls": [
+      [
+       24,
+       "    Debug.Print \"changed other\""
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "work n=7 i=1 s=a p=0",
+   "changed other",
+   "other n=5",
+   "end"
+  ],
+  "component": "Lib/Lib.vbp",
+  "os": "posix"
+ },
+ "g03b": {
+  "vbp": "App/App.vbp",
+  "steps": [
+   {
+    "at": [
+     "Class1",
+     18
+    ],
+    "edit": {
+     "Lib/Class1.cls": [
+      [
+       12,
+       "Private pv As String"
+      ],
+      [
+       19,
+       "    pv = \"x\" & i"
+      ],
+      [
+       24,
+       "    Debug.Print \"pv=\" & pv"
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "work n=7 i=1 s=a p=0",
+   "pv=x1",
+   "other n=5",
+   "end"
+  ],
+  "group": [
+   "Lib"
+  ]
+ },
+ "c03b": {
+  "vbp": "App/Client.vbp",
+  "steps": [
+   {
+    "at": [
+     "Class1",
+     18
+    ],
+    "edit": {
+     "Lib/Class1.cls": [
+      [
+       12,
+       "Private pv As String"
+      ],
+      [
+       19,
+       "    pv = \"x\" & i"
+      ],
+      [
+       24,
+       "    Debug.Print \"pv=\" & pv"
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "work n=7 i=1 s=a p=0",
+   "pv=x1",
+   "other n=5",
+   "end"
+  ],
+  "component": "Lib/Lib.vbp",
+  "os": "posix"
+ },
+ "w01": {
+  "vbp": "App/Client2.vbp",
+  "steps": [
+   {
+    "at": [
+     "Class1",
+     18
+    ],
+    "edit": {
+     "Lib/Class1.cls": [
+      [
+       19,
+       "    i = i + 10"
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "work n=7 i=11 s=a p=0",
+   "other n=5",
+   "end"
+  ],
+  "os": "nt",
+  "server": "Lib/Lib.vbp"
+ },
+ "w02": {
+  "vbp": "App/Client2.vbp",
+  "steps": [
+   {
+    "at": [
+     "Class1",
+     18
+    ],
+    "edit": {
+     "Lib/Class1.cls": [
+      [
+       19,
+       "    Dim z As Long"
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "work n=7 i=1 s=a p=0",
+   "other n=5",
+   "end"
+  ],
+  "os": "nt",
+  "server": "Lib/Lib.vbp"
+ },
+ "w03": {
+  "vbp": "App/Client2.vbp",
+  "steps": [
+   {
+    "at": [
+     "Class1",
+     18
+    ],
+    "edit": {
+     "Lib/Class1.cls": [
+      [
+       12,
+       "Private pv As Long"
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "work n=7 i=1 s=a p=0",
+   "other n=5",
+   "end"
+  ],
+  "os": "nt",
+  "server": "Lib/Lib.vbp"
+ },
+ "w05": {
+  "vbp": "App/Client2.vbp",
+  "steps": [
+   {
+    "at": [
+     "Class1",
+     18
+    ],
+    "edit": {
+     "Lib/Class1.cls": [
+      [
+       12,
+       "Private Sub Helper()\nEnd Sub"
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "work n=7 i=1 s=a p=0",
+   "other n=5",
+   "end"
+  ],
+  "os": "nt",
+  "server": "Lib/Lib.vbp"
+ },
+ "w11": {
+  "vbp": "App/Client2.vbp",
+  "steps": [
+   {
+    "at": [
+     "Class1",
+     18
+    ],
+    "edit": {
+     "Lib/Class1.cls": [
+      [
+       24,
+       "    Debug.Print \"changed other\""
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "work n=7 i=1 s=a p=0",
+   "changed other",
+   "other n=5",
+   "end"
+  ],
+  "os": "nt",
+  "server": "Lib/Lib.vbp"
+ },
+ "w03b": {
+  "vbp": "App/Client2.vbp",
+  "steps": [
+   {
+    "at": [
+     "Class1",
+     18
+    ],
+    "edit": {
+     "Lib/Class1.cls": [
+      [
+       12,
+       "Private pv As String"
+      ],
+      [
+       19,
+       "    pv = \"x\" & i"
+      ],
+      [
+       24,
+       "    Debug.Print \"pv=\" & pv"
+      ]
+     ]
+    }
+   }
+  ],
+  "expect": [
+   "work n=7 i=1 s=a p=0",
+   "pv=x1",
+   "other n=5",
+   "end"
+  ],
+  "os": "nt",
+  "server": "Lib/Lib.vbp"
+ }
+}

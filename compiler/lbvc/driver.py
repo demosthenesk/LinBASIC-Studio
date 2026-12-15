@@ -1345,7 +1345,7 @@ LB_EXPORT DllInstall(int install, const unsigned short *cmd) { return lb_srv_ins
 """
 
 
-def build_server_windows_tcc(csrc, out, rt, target):
+def build_server_windows_tcc(csrc, out, rt, target, ec=False):
     """a COM server made by tcc (the IDE of Windows, LBVC_WIN_CC=tcc; Phase 21): the program's C by tcc, comserver.c
     (and ocxsrv.c) as runtime/<target>/dll/lbsrv*.o (build-dll-win.sh: made by mingw-w64, made ELF here as the objects
     of a Declare), the runtime in vbrt.dll / vbforms.dll next to it. tcc links no resources: the type library is the
@@ -1386,7 +1386,8 @@ def build_server_windows_tcc(csrc, out, rt, target):
         cfiles += static_objects(csrc, target, td, tcc=True, tlib=os.path.join(tdir, 'lib'))
         sys_libs = [f'-l{n}' for n in ('ole32', 'oleaut32', 'advapi32', 'user32', 'gdi32')
                     if os.path.exists(os.path.join(tdir, 'lib', n + '.def'))]
-        cmd = [tcc, '-B' + tdir, '-DVB_DLL_IMPORT', '-w', '-I', rt] + (['-shared'] if not exe else []) + cfiles + \
+        cmd = [tcc, '-B' + tdir, '-DVB_DLL_IMPORT', '-w', '-I', rt] + (['-shared'] if not exe else []) + \
+            (['-rdynamic'] if ec else []) + cfiles + \
             ['-L', dlld] + [f'-l{n}' for n in libs] + sys_libs + \
             (['-Wl,-subsystem=gui'] if exe and not getattr(csrc, 'console', False) else []) + ['-o', out]
         r = subprocess.run(cmd, capture_output=True, text=True, **NO_WINDOW)
@@ -1395,20 +1396,23 @@ def build_server_windows_tcc(csrc, out, rt, target):
     dest = os.path.dirname(os.path.abspath(out))
     for n in libs:
         shutil.copyfile(os.path.join(dlld, n + '.dll'), os.path.join(dest, n + '.dll'))
-    for junk in (os.path.splitext(out)[0] + '.def',):   # (tcc -shared writes the .def of what it exports)
-        if os.path.exists(junk):
-            os.remove(junk)
+    for junk in (os.path.splitext(out)[0] + '.def',):   # (tcc -shared writes the .def of what it exports; with
+        if os.path.exists(junk) and not ec:     # -rdynamic - Edit and Continue - all its names: the library of a
+            os.remove(junk)                     # change imports them)
+    if ec and exe:
+        subprocess.run([tcc, '-B' + tdir, '-impdef', out, '-o', os.path.splitext(out)[0] + '.def'],
+                       capture_output=True, text=True, **NO_WINDOW)
     windows_dlls(kit, target, out, forms)
     if exe:
         pe_low_addresses(out, target)
     return out
 
 
-def build_server_windows(csrc, out, rt, target):
+def build_server_windows(csrc, out, rt, target, ec=False):
     """an ActiveX DLL as a COM server of Windows (Phase 21): the program's C, runtime/comserver.c, the type library and
     the version as resources, the runtime linked in; the exports of a COM server (.def)"""
     if use_tcc(target):
-        return build_server_windows_tcc(csrc, out, rt, target)
+        return build_server_windows_tcc(csrc, out, rt, target, ec)
     from . import comsrv
     model = csrc.comp.com_model
     kit = windows_kit(rt, target)
@@ -1717,6 +1721,17 @@ def main(argv=None):
         a.debug = False                         # the debugger: a program that runs here (a COM server: <server>.dbg)
     if a.ec_patch:                              # (a change in break mode: its compile errors now, as VB6 at F5)
         os.environ['LBVC_NO_ON_DEMAND'] = '1'
+        try:
+            with open(a.ec_patch) as f:
+                flags = '/* lbvc:ec-flags ' in f.read(200)
+        except OSError:
+            flags = False
+        if flags and len(a.inputs) == 1 and _is_vbp(a.inputs[0]):
+            try:                                # a component the IDE runs (Phase 49): its unit, as the program has it
+                if load_project(a.inputs[0], a.codepage).type.lower() in ('oledll', 'control', 'oleexe'):
+                    return ec_component_patch(a)
+            except Exception:                   # noqa: BLE001 - compile_project reports what is wrong with it
+                pass
     try:
         csrc, name = compile_project(a.inputs, a.codepage, a.debug, order=order, ide=a.ide, com_syskind=com_syskind)
         if a.console:
@@ -1733,10 +1748,24 @@ def main(argv=None):
         return 1
     if a.check:
         return 0
-    if (a.ec or a.ec_patch) and a.debug and not csrc.component:   # Edit and Continue (Phase 46)
+    # the components the IDE runs now (Run of an ActiveX DLL, its file linbasic-debug-<name>): their units external,
+    # the program linked for a library of a change - Edit and Continue in the component (Phase 49, Linux)
+    live = [cn for cn, _ in getattr(csrc, 'units', ()) if os.path.exists(component_debug_path(cn))] \
+        if a.target == 'linux' and not a.ec_patch and not csrc.component else []
+    if live and not ((a.ec or a.ec_patch) and a.debug):
+        from . import ecpatch
+        ext = type(csrc)(csrc)
+        ext.__dict__.update(csrc.__dict__)
+        ext.units = tuple((cn, ecpatch.externalize_unit(u, cn) if cn in live else u) for cn, u in csrc.units)
+        csrc = ext
+    server = csrc.component and getattr(csrc.comp, 'com_model', None) is not None
+    if (a.ec or a.ec_patch) and a.debug and (not csrc.component or server and use_tcc(a.target)):
+        # Edit and Continue (Phase 46; the COM server of the Run of an ActiveX DLL on Windows: Phase 49)
         from . import ecpatch
         ext = type(csrc)(ecpatch.externalize(csrc))
         ext.__dict__.update(csrc.__dict__)
+        # the components compiled into it (a project group, Phase 49): their units external too, each with its names
+        ext.units = tuple((cn, ecpatch.externalize_unit(u, cn)) for cn, u in getattr(csrc, 'units', ()))
         csrc = ext
         if a.ec_patch:
             return ec_patch(csrc, a, ecpatch)
@@ -1752,7 +1781,13 @@ def main(argv=None):
             with open(os.path.splitext(dll)[0] + '.c', 'w') as f:
                 f.write(csrc)
             return 0
-        out = build_server_windows(csrc, dll, find_runtime(), a.target)
+        ec = a.ec and a.debug and use_tcc(a.target)
+        out = build_server_windows(csrc, dll, find_runtime(), a.target, ec=ec)
+        if ec:                                  # (Phase 49: the library of a change imports the server's names)
+            from . import ecpatch
+            with open(out + '.ec.c', 'w') as f:
+                f.write(f"/* lbvc:ec-def {os.path.splitext(out)[0] + '.def'} */\n")
+                f.write(ecpatch.join_units(csrc, csrc.units))
         nm = register_component(a.inputs[0], a.codepage)
         how = f"{os.path.basename(out)} /regserver" if ext == '.exe' else "regsvr32"
         sys.stderr.write(f"lbvc: COM server {out} made ({a.target}); register it with {how}\n")
@@ -1788,14 +1823,59 @@ def main(argv=None):
                 f.write(u)
         return 0
     ec = a.ec and a.debug and (a.target == 'linux' or use_tcc(a.target))   # (Windows: the programs tcc makes)
-    build_exe(csrc, out, find_runtime(), debug_build=a.debug, target=a.target, ec=ec)
+    build_exe(csrc, out, find_runtime(), debug_build=a.debug, target=a.target, ec=ec or bool(live))
+    if live:                                    # the C of each component the IDE runs, as this program has it
+        from . import ecpatch
+        units = dict(csrc.units)
+        for cn in live:
+            try:
+                with open(component_debug_path(cn) + '.ec.c', 'w') as f:
+                    f.write(f"/* lbvc:ec-flags debug={int(bool(a.debug))} ide={int(bool(a.ide))} "
+                            f"order={a.order or ''} */\n")
+                    f.write(ecpatch.join_units('', [(cn, units[cn])]))
+            except OSError as e:
+                sys.stderr.write(f"lbvc: {e}\n")
     if ec:
         exe = out if a.target == 'linux' or out.lower().endswith('.exe') else out + '.exe'
+        from . import ecpatch
         with open(out + '.ec.c', 'w') as f:
             if a.target != 'linux':             # (the names the library of a change imports from the program)
                 f.write(f"/* lbvc:ec-def {os.path.splitext(exe)[0] + '.def'} */\n")
-            f.write(csrc)
+            f.write(ecpatch.join_units(csrc, csrc.units))   # (the units of the components of a group: Phase 49)
     return 0
+
+
+def component_debug_path(name):
+    """the file of a component the IDE runs (Run of an ActiveX DLL / Control, runner.component_debug_file): the IDE's
+    socket; <it>.ec.c the C of the component as a program that has it was compiled (Edit and Continue, Phase 49)"""
+    d = os.environ.get('XDG_RUNTIME_DIR') or (os.environ.get('TEMP') if os.name == 'nt' else '') or '/tmp'
+    return os.path.join(d, 'linbasic-debug-' + name.lower())
+
+
+def ec_component_patch(a):
+    """lbvc --debug --ec-patch OLD COMPONENT.vbp: the change of a component that the IDE runs, for a program that has
+    it compiled into itself (OLD: <component file>.ec.c, written when that program was compiled; Phase 49)"""
+    from . import ecpatch
+    try:
+        with open(a.ec_patch) as f:
+            old = f.read()
+    except OSError as e:
+        sys.stderr.write(f"lbvc: {a.ec_patch}: {e.strerror}\n")
+        return 1
+    m = re.search(r'/\* lbvc:ec-flags debug=(\d) ide=(\d) order=(.*?) \*/', old)
+    debug = bool(m and m.group(1) == '1')
+    ide = bool(m and m.group(2) == '1')
+    order = parse_order(m.group(3)) if m and m.group(3) else None
+    os.environ['LBVC_NO_ON_DEMAND'] = '1'
+    try:
+        csrc, name = compile_project(a.inputs, a.codepage, debug, True, None, order, ide)
+    except VBError as e:
+        sys.stderr.write(str(e) + '\n')
+        return 1
+    pc = type(csrc)(ecpatch.split_units(old)[''])     # (the program's part: the flags, as in OLD)
+    pc.__dict__.update(csrc.__dict__)
+    pc.units = ((name, ecpatch.externalize_unit(csrc, name)),)
+    return ec_patch(pc, a, ecpatch)
 
 
 def ec_patch(csrc, a, ecpatch):
@@ -1809,19 +1889,42 @@ def ec_patch(csrc, a, ecpatch):
         return 1
     m = re.search(r'/\* lbvc:ec-def (.*?) \*/', old)
     win = a.target in TARGETS
-    text, pairs, reason = ecpatch.make_patch(old, csrc, a.ec_gen, windows=win)
-    res = {'funcs': pairs, 'reset': reason}
     out = a.output or os.path.splitext(a.ec_patch)[0] + f'.ec{a.ec_gen}' + ('.dll' if a.target in TARGETS else '.so')
+    # the program and the units of its components (a group, Phase 49): a patch of each that changed, one library
+    oparts = ecpatch.split_units(old)
+    nparts = {'': str(csrc)}
+    if csrc.component and getattr(csrc.comp, 'com_model', None) is not None and '' in oparts:
+        nparts[''] = ecpatch.same_guids(oparts[''], nparts[''])     # (a COM server: the GUIDs it was made with)
+    nparts.update(dict(getattr(csrc, 'units', ())))
+    pairs, reason, cfiles, keep = [], None, [], {}
+    for key, ntext in nparts.items():
+        otext = oparts.get(key)
+        if otext is None:
+            reason = reason or f"a new component ({key})"
+            continue
+        keep[key] = ecpatch.keep_types(otext, ntext)   # (the structs of the classes as the program has them)
+        if otext == ntext:
+            continue
+        text, kp, kr = ecpatch.make_patch(otext, ntext, a.ec_gen, windows=win)
+        reason = reason or kr
+        if kp:
+            cfile = os.path.splitext(out)[0] + ('' if not key else '-' + re.sub(r'\W', '_', key)) + '.c'
+            with open(cfile, 'w') as f:
+                f.write(text)
+            cfiles.append(cfile)
+            pairs += kp
+    for key in oparts:
+        if key not in nparts:
+            reason = reason or f"a component left the program ({key})"
+    res = {'funcs': pairs, 'reset': reason}
     if reason is None and pairs:
-        with open(os.path.splitext(out)[0] + '.c', 'w') as f:
-            f.write(text)
         rt = find_runtime()
         if win:
-            r = build_ec_dll(os.path.splitext(out)[0] + '.c', out, rt, a.target, m.group(1) if m else None, csrc)
+            r = build_ec_dll(cfiles, out, rt, a.target, m.group(1) if m else None, csrc)
         else:
             tcc = linux_tcc()
             cc = tcc if tcc else [os.environ.get('CC') or shutil.which('gcc') or 'cc', '-O0', '-fPIC']
-            r = subprocess.run(cc + ['-w', '-shared', '-I', rt, os.path.splitext(out)[0] + '.c', '-o', out],
+            r = subprocess.run(cc + ['-w', '-shared', '-I', rt] + cfiles + ['-o', out],
                                capture_output=True, text=True)
         if r.returncode != 0:
             res['reset'] = 'the C compiler failed: ' + (r.stderr.strip().splitlines() or ['?'])[-1]
@@ -1830,7 +1933,8 @@ def ec_patch(csrc, a, ecpatch):
     with open(os.path.splitext(out)[0] + '.new.ec.c', 'w') as f:   # the C of the program after the change
         if m:
             f.write(m.group(0) + '\n')
-        f.write(csrc)
+        f.write(ecpatch.join_units(keep.get('', str(csrc)), [(cn, keep.get(cn, u)) for cn, u in
+                                                              getattr(csrc, 'units', ())]))
     res['c'] = os.path.abspath(os.path.splitext(out)[0] + '.new.ec.c')
     sys.stdout.write(json.dumps(res) + '\n')
     return 0
@@ -1846,5 +1950,6 @@ def build_ec_dll(c, out, rt, target, deffile, csrc):
     tcc, tdir = windows_tcc(rt, target)
     dlld = os.path.join(rt, target, 'dll')
     libs = ['vbrt'] + (['vbdb'] if uses_db(csrc) else []) + (['vbforms'] if uses_forms(csrc, target) else [])
-    return subprocess.run([tcc, '-B' + tdir, '-DVB_DLL_IMPORT', '-w', '-I', rt, '-shared', c, deffile, '-L', dlld] +
+    return subprocess.run([tcc, '-B' + tdir, '-DVB_DLL_IMPORT', '-w', '-I', rt, '-shared'] +
+                          (list(c) if isinstance(c, (list, tuple)) else [c]) + [deffile, '-L', dlld] +
                           [f'-l{n}' for n in libs] + ['-o', out], capture_output=True, text=True, **NO_WINDOW)

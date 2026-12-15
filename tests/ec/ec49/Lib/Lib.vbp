@@ -1,0 +1,5 @@
+Type=OleDll
+Class=Class1; Class1.cls
+Startup="(None)"
+Name="Lib"
+ExeName32="Lib.dll"

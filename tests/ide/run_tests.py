@@ -34,6 +34,8 @@ checked in the files the IDE writes and in the program it runs.
                the IDE, a project closed without saving its code, Clear All, a project group
     t_appicon47  the icon of LinBASIC Studio (phase 47): every size, transparent, the About box, the tools on their
                own, packaging/make-icons.py --check
+    t_ec49     Edit and Continue in a project group (phase 49): the DLL's code in break mode
+    t_ec49c    Edit and Continue in the Run of an ActiveX DLL (phase 49): the program that calls it
     t_ec46     Edit and Continue (phase 46): a change in break mode goes on in the program (F5, Set Next
                Statement in the changed procedure), a Public declaration asks to reset (Cancel: the code back)
     t_debug82  the debugger of phase 8.2: Set Next Statement (Ctrl+F9; a line of another procedure is refused),
@@ -3514,6 +3516,247 @@ def t_ec46(d):
     assert w.runner.state == "design", w.runner.state
     out = open(os.path.join(d, "out.txt")).read().split()
     assert out == ["v1", "w2!", "w3!", "end"], (out, w.output.toPlainText())
+    done(w)
+
+
+EC49_APP = """Sub Main()
+    Dim c As New Project2.Class1
+    Dim k As Long
+    For k = 1 To 3
+        c.Work k
+    Next
+    c.Done
+End Sub
+"""
+EC49_LIB = """Public Sub Work(ByVal k As Long)
+    Dim r As String
+    r = "v" & k
+    Log r
+End Sub
+
+Public Sub Done()
+    Log "end"
+End Sub
+
+Private Sub Log(s As String)
+    Dim f As Integer
+    f = FreeFile
+    Open App.Path & "/out.txt" For Append As #f
+    Print #f, s
+    Close #f
+End Sub
+"""
+
+
+def t_ec49(d):
+    """phase 49: a project group - the code of its ActiveX DLL is the program's (a break point in it, the yellow line,
+    Edit and Continue there: a statement goes on, a new Public procedure of the class asks to reset - VB6 oracle
+    VB-TESTS/DEV-49, cases g01 and g06)"""
+    os.makedirs(os.path.join(d, "App"))
+    os.makedirs(os.path.join(d, "Lib"))
+    w = MainWindow()
+    w.show()
+    app_p = w.project
+    w.add_module("Module")
+    code(w, app_p.module("Module1"), EC49_APP)
+    app_p.vbp.set("Startup", "Sub Main", quote=True)
+    lib = w.add_project("OleDll")
+    cls = lib.module("Class1")
+    code(w, cls, EC49_LIB)
+    saves(*[os.path.join(d, x) for x in ("App/Form1.frm", "App/Module1.bas", "App/App.vbp", "Lib/Class1.cls",
+                                         "Lib/Lib.vbp", "Ec49.vbg")])
+    assert w.save_group()
+    w.group.set_reference(app_p, lib, True)
+    w.set_active(app_p)
+    assert w.save_project()
+    breaks = []
+    w.runner.broke.connect(lambda mod, ln, why, det: breaks.append((mod, ln - cls.code_offset() - 1, why)))
+
+    def settle(seconds=30):
+        t0 = time.time()
+        while time.time() - t0 < seconds:
+            app.processEvents()
+            time.sleep(0.02)
+            if w.runner.state != "running" and not w.runner.pending and time.time() - t0 > 0.2:
+                return
+        raise AssertionError("no answer from the program")
+
+    def wait_break(n, seconds=90):
+        t0 = time.time()
+        while time.time() - t0 < seconds:
+            app.processEvents()
+            time.sleep(0.02)
+            if len(breaks) >= n and w.runner.state == "break":
+                settle()
+                return
+            if w.runner.state == "design" and time.time() - t0 > 0.5:
+                raise AssertionError(f"the program ended; breaks {breaks}; {w.output.toPlainText()}")
+        raise AssertionError(f"no break {n}: {breaks}")
+
+    def caret(line):
+        ed = w.open_code(cls).editor
+        ed.goto_line(line)
+        return ed
+
+    def settle_ui():
+        for _ in range(20):
+            app.processEvents()
+            time.sleep(0.01)
+
+    def set_line(line, text):
+        ed = w.open_code(cls).editor
+        ed.set_sel(ed.line_start(line), ed.line_end(line))
+        ed.SendScintilla(S.SCI_REPLACESEL, 0, text.encode("utf-8"))
+
+    asked = []
+    oq = QMessageBox.question
+    QMessageBox.question = lambda *a, **k: (asked.append(a[2] if len(a) > 2 else ""), QMessageBox.StandardButton.Cancel)[1]
+    try:
+        caret(3)
+        w.toggle_breakpoint()                   # Log r, in the class of the ActiveX DLL
+        w.run_start()
+        wait_break(1)
+        assert breaks[0] == ("Class1", 3, "bp") and w.runner.ec, (breaks, w.runner.ec)
+        assert w.runner.group_names == ["Project2"], w.runner.group_names
+        ed = w.open_code(cls).editor
+        assert not ed.SendScintilla(S.SCI_GETREADONLY), "the DLL's code is read-only in break mode"
+        set_line(2, '    r = "w" & k')            # a statement: VB6 goes on with it (g01)
+        caret(5)
+        settle_ui()
+        assert not asked, asked
+        w.run_start()                           # F5: the change into the program (the DLL's unit), then on
+        wait_break(2)
+        assert breaks[1] == ("Class1", 3, "bp") and w.runner.ec_gen == 1, (breaks, w.runner.ec_gen)
+        before = w.open_code(cls).text().replace("\r\n", "\n")
+        ed = caret(5)
+        ed.SendScintilla(S.SCI_INSERTTEXT, ed.line_start(5), b"Public Sub NewPub()\nEnd Sub\n")
+        caret(0)                                # a new Public procedure of the class: VB6 resets (g06)
+        settle_ui()
+        assert asked and "reset your project" in asked[0], asked
+        assert w.open_code(cls).text().replace("\r\n", "\n") == before, w.open_code(cls).text()
+        assert w.runner.state == "break"
+        w.disable_breakpoints(True)
+        w.run_start()
+        wait(w)
+    finally:
+        QMessageBox.question = oq
+    assert w.runner.state == "design", w.runner.state
+    out = open(os.path.join(d, "App", "out.txt")).read().split()
+    assert out == ["v1", "w2", "w3", "end"], (out, w.output.toPlainText())
+    done(w)
+
+
+EC49C_LIB = """Public Sub Work(ByVal k As Long)
+    Dim r As String
+    r = "v" & k
+    Log r
+End Sub
+
+Private Sub Log(s As String)
+    Dim f As Integer
+    f = FreeFile
+    Open App.Path & "/out.txt" For Append As #f
+    Print #f, s
+    Close #f
+End Sub
+"""
+
+
+def t_ec49c(d):
+    """phase 49: Run of an ActiveX DLL (Wait for components to be created) - a program compiled while it runs calls
+    it and stops in it; a statement changed there goes into that program (its copy of the component: lbvc wrote
+    linbasic-debug-<component>.ec.c), a new Public procedure asks to reset (VB6 oracle VB-TESTS/DEV-49, c01, c06)"""
+    import json
+    import subprocess
+    if os.name == "nt":
+        return                                  # (Windows: the component is a COM server of its own - not here)
+    w = MainWindow()
+    w.show()
+    w.new_project("OleDll")
+    p = w.project
+    cls = p.modules[0]
+    code(w, cls, EC49C_LIB)
+    saves(os.path.join(d, "Class1.cls"), os.path.join(d, "Ec49c.vbp"))
+    assert w.save_project_as()
+    cdir = os.path.join(d, "cli")
+    os.makedirs(cdir)
+    with open(os.path.join(cdir, "Client.bas"), "w", encoding="cp1252") as f:
+        f.write('Attribute VB_Name = "Client"\nSub Main()\n    Dim o As Object, k As Long\n'
+                '    Set o = CreateObject("Project1.Class1")\n    For k = 1 To 3\n        o.Work k\n    Next\nEnd Sub\n')
+    with open(os.path.join(cdir, "Client.vbp"), "w", encoding="cp1252") as f:
+        f.write('Type=Exe\nModule=Client; Client.bas\nStartup="Sub Main"\nName="Client"\n')
+    dbgfile = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "linbasic-debug-project1")
+    breaks = []
+    w.runner.broke.connect(lambda mod, ln, why, det: breaks.append((mod, ln - cls.code_offset() - 1, why)))
+
+    def until(cond, seconds=90, what=""):
+        t0 = time.time()
+        while time.time() - t0 < seconds:
+            app.processEvents()
+            time.sleep(0.02)
+            if cond():
+                for _ in range(10):
+                    app.processEvents()
+                    time.sleep(0.02)
+                return
+        raise AssertionError(f"{what}: {breaks}; {w.output.toPlainText()}")
+
+    def caret(line):
+        ed = w.open_code(cls).editor
+        ed.goto_line(line)
+        return ed
+
+    def set_line(line, text):
+        ed = w.open_code(cls).editor
+        ed.set_sel(ed.line_start(line), ed.line_end(line))
+        ed.SendScintilla(S.SCI_REPLACESEL, 0, text.encode("utf-8"))
+
+    asked = []
+    oq = QMessageBox.question
+    QMessageBox.question = lambda *a, **k: (asked.append(a[2] if len(a) > 2 else ""), QMessageBox.StandardButton.Cancel)[1]
+    cli = None
+    try:
+        caret(3)
+        w.toggle_breakpoint()                   # Log r
+        w.run_start()                           # F5 of the DLL: Wait for components to be created
+        assert w.runner.state == "running" and os.path.exists(dbgfile), w.runner.state
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "compiler", "lbvc.py"), os.path.join(cdir, "Client.vbp"),
+                            "-o", os.path.join(cdir, "client")], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+        assert os.path.exists(dbgfile + ".ec.c"), "the client has not the component's C for Edit and Continue"
+        cli = subprocess.Popen([os.path.join(cdir, "client")], cwd=cdir)
+        until(lambda: len(breaks) >= 1 and w.runner.state == "break", what="no break")
+        assert breaks[0] == ("Class1", 3, "bp") and w.runner.ec, (breaks, w.runner.ec)
+        set_line(2, '    r = "w" & k')            # a statement (c01)
+        caret(5)
+        until(lambda: True)
+        assert not asked, asked
+        w.run_start()                           # F5: the change into the client, then on
+        until(lambda: len(breaks) >= 2 and w.runner.state == "break", what="no break 2")
+        assert breaks[1] == ("Class1", 3, "bp") and w.runner.ec_gen == 1, (breaks, w.runner.ec_gen)
+        before = w.open_code(cls).text().replace("\r\n", "\n")
+        ed = caret(5)
+        ed.SendScintilla(S.SCI_INSERTTEXT, ed.line_start(5), b"Public Sub NewPub()\nEnd Sub\n")
+        caret(0)                                # a new Public procedure: VB6 resets (c06)
+        until(lambda: True)
+        assert asked and "reset your project" in asked[0], asked
+        assert w.open_code(cls).text().replace("\r\n", "\n") == before
+        w.disable_breakpoints(True)
+        w.run_start()
+        t0 = time.time()
+        while cli.poll() is None and time.time() - t0 < 60:
+            app.processEvents()
+            time.sleep(0.02)
+        assert cli.poll() == 0, cli.poll()
+    finally:
+        QMessageBox.question = oq
+        if cli is not None and cli.poll() is None:
+            cli.kill()
+        w.run_end()
+    assert w.runner.state == "design"
+    assert not os.path.exists(dbgfile) and not os.path.exists(dbgfile + ".ec.c")
+    out = open(os.path.join(cdir, "out.txt")).read().split()
+    assert out == ["v1", "w2", "w3"], (out, w.output.toPlainText())
     done(w)
 
 
@@ -9664,8 +9907,11 @@ def t_appicon47(d):
         app.setWindowIcon(QIcon())              # the tool sets it again
         # (closed and quit again and again until main returns: once was not enough when the tool's loop started after
         # it - the suite of Phase 48 waited for ever here)
+        # (only the tool's own windows: a window an earlier test left, closed here, asked to save its project - a
+        # QMessageBox in the timer, then another in that one's loop, for ever: the suite of Phase 49 hung so)
+        before = set(app.topLevelWidgets())
         tm = QTimer()
-        tm.timeout.connect(lambda: [x.close() for x in app.topLevelWidgets() if x.isVisible() and x is not w]
+        tm.timeout.connect(lambda: [x.close() for x in app.topLevelWidgets() if x.isVisible() and x not in before]
                            + [app.quit()])
         tm.start(50)
         main()
@@ -9863,7 +10109,7 @@ def t_imgedit45(d):
     done(w)
 
 
-TESTS = {"t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
+TESTS = {"t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir,
