@@ -11,7 +11,12 @@
 > the change too: on Linux a LinBASIC program compiled while the DLL runs, on Windows any program of COM (the DLL is
 > made as a COM server, with the names a change imports). A new Private member variable of a class goes on as in
 > VB6; a Public member, a Friend procedure, an Event, Implements or new parameters ask to reset, as VB6 asks (see
-> [The IDE](#the-ide)).
+> [The IDE](#the-ide)). **On 32-bit Windows, the machine-code thunks of wqweto's controls** (InitSubclassingThunk,
+> InitHookingThunk, InitFireOnceTimerThunk of PrintersCombo) run: the address of a method they call is real code, the
+> object they make is an object of COM, and an interface pointer a DLL writes into an object variable through `VarPtr`
+> makes it that object, as in VB6. **A project of big user controls compiles in about a minute** the first time (the
+> program that asks the controls for their properties is built without optimization: fafalone's ucShellBrowse demos
+> took more than 40 minutes).
 
 > **2.0.0**: **the new icon** of LinBASIC Studio, everywhere: the windows of the IDE and its About box,
 > the tools that run on their own, the AppImage (in every size of the desktop's icon theme) and

@@ -174,7 +174,9 @@ def _ask(vbp, encoding, reqs, warn):
             csrc, _ = compile_project([vbp], encoding, ide=True)
             exe = os.path.join(tmp, 'makebags-host' + ('.exe' if os.name == 'nt' else ''))
             rt = find_runtime()
-            build_exe(csrc, exe, rt, target=_host_target())
+            # (not optimized: a program run once, for its answers - gcc -O1 of fafalone's ucShellBrowse demos, 100 MB
+            # of C, took more than 40 minutes; Phase 49)
+            build_exe(csrc, exe, rt, optimize=False, target=_host_target())
         except (VBError, SystemExit, OSError, subprocess.SubprocessError) as e:
             warn(f"{vbp}:0:0: warning: the properties of its user controls are the .frm's: the project could not be "
                  f"made to ask them ({str(e).strip() or type(e).__name__})")

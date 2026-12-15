@@ -444,20 +444,45 @@ vb_i32 vb_thunk_call(vb_i64 h, vb_i32 argc, vb_i32 *argv);
 /* the address of a member of an object (wqweto's InitAddressOfMethod, Phase 36): a number that calls that member of
    that object with Long arguments - the object is not held (the MST's are not either) */
 #define MO_BASE 0x7D000000
-static struct { vbobj o; vb_thunk fn; } *mos;
+static struct { vbobj o; vb_thunk fn; vb_i32 stub; } *mos;
 static int nmos;
-vb_i32 vb_addressof_method(vbobj o, vb_thunk fn)
+/* 32-bit Windows (Phase 49: wqweto's PrintersCombo on Win7 - its InitSubclassingThunk, InitHookingThunk and
+   InitFireOnceTimerThunk are the real x86 code, and they call that number: 0x7D000000, an access violation): the number
+   is the address of code that calls the member as VB6's vtable does - HRESULT __stdcall (this, the nparams arguments
+   [, the address of the Function's value]) - winui.c lbw_method_stub */
+#if defined(_WIN32) && defined(__i386__)
+void *lbw_method_stub(int slot, int code, int pop, void *fn);
+static int __cdecl mo_native(int slot, int code, int *argv);
+#endif
+vb_i32 vb_addressof_method_n(vbobj o, vb_thunk fn, vb_i32 nparams, vb_i32 isfunc)
 {
-    for (int i = 0; i < nmos; i++) if (mos[i].o == o && mos[i].fn == fn) return MO_BASE + i;
+    for (int i = 0; i < nmos; i++)
+        if (mos[i].o == o && mos[i].fn == fn) return mos[i].stub ? mos[i].stub : MO_BASE + i;
     void *n = realloc(mos, (size_t)(nmos + 1) * sizeof *mos);
     if (!n) return 0;
     mos = n;
-    mos[nmos].o = o; mos[nmos].fn = fn;
-    return MO_BASE + nmos++;
+    mos[nmos].o = o; mos[nmos].fn = fn; mos[nmos].stub = 0;
+#if defined(_WIN32) && defined(__i386__)
+    if (nparams >= 0 && nparams < 16)
+        mos[nmos].stub = (vb_i32)(intptr_t)lbw_method_stub(nmos, nparams | (isfunc ? 0x100 : 0),
+                                                           (1 + nparams + (isfunc ? 1 : 0)) * 4, (void *)mo_native);
+#else
+    (void)nparams; (void)isfunc;
+#endif
+    nmos++;
+    return mos[nmos - 1].stub ? mos[nmos - 1].stub : MO_BASE + nmos - 1;
 }
-static int mo_is(vb_i64 h) { return h >= MO_BASE && h < (vb_i64)MO_BASE + nmos && mos[h - MO_BASE].fn; }
+vb_i32 vb_addressof_method(vbobj o, vb_thunk fn) { return vb_addressof_method_n(o, fn, -1, 0); }
+static int mo_slot(vb_i64 h)
+{
+    if (h >= MO_BASE && h < (vb_i64)MO_BASE + nmos && mos[h - MO_BASE].fn) return (int)(h - MO_BASE);
+    for (int i = 0; i < nmos; i++) if (mos[i].stub && mos[i].stub == h) return i;
+    return -1;
+}
+static int mo_is(vb_i64 h) { return mo_slot(h) >= 0; }
 static vb_i32 mo_call(vb_i64 h, vb_i32 argc, vb_i32 *argv)
 {
+    h = MO_BASE + mo_slot(h);
     vbvar a[16];
     if (argc > 16) argc = 16;
     for (int i = 0; i < argc; i++) a[i] = vb_v_l(argv[i]);
@@ -468,6 +493,15 @@ static vb_i32 mo_call(vb_i64 h, vb_i32 argc, vb_i32 *argv)
     vb_release(m);
     return x;
 }
+#if defined(_WIN32) && defined(__i386__)
+static int __cdecl mo_native(int slot, int code, int *argv)
+{
+    int n = code & 0xFF;                        /* argv[0]: this (the object of the thunk's call) */
+    vb_i32 r = mo_call(MO_BASE + slot, n, argv + 1);
+    if ((code & 0x100) && argv[n + 1]) *(vb_i32 *)(intptr_t)argv[n + 1] = r;
+    return 0;                                   /* S_OK */
+}
+#endif
 int vb_callback_ok(vb_i64 h)
 {
     if (vb_callback_fn(h)) return 1;

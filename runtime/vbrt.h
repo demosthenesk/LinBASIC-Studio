@@ -623,6 +623,7 @@ void *vb_callback_native(vb_i64 h);
 void vb_native_cb_error(void);                   /* (cgen NA_: an error of a callback - back to the Declare, dll.c) */
 vb_i32 vb_callback(vb_i64 h, vb_i32 argc, vb_i32 *argv);
 vb_i32 vb_addressof_method(vbobj o, vb_thunk fn); /* a number that calls the member fn of o (the MST below) */
+vb_i32 vb_addressof_method_n(vbobj o, vb_thunk fn, vb_i32 nparams, vb_i32 isfunc);   /* (win32: VB6's vtable call) */
 /* wqweto's Modern Subclassing Thunk (MST, Phase 36; dll.c on Linux): InitAddressOfMethod's object - a Public Function
    of a class called on it gives the address of that member of the object behind it (cgen: the prologue of such a
    Function, vb_ocast lets it through) */

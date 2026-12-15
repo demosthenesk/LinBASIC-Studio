@@ -2275,7 +2275,9 @@ vb_i32 vb_objptr_com(vbobj o, const char *iid)
 {
     comobj *c = (comobj *)o;
     IUnknown *p = iid ? com_iface_of(c, iid) : 0;
-    if (!p) p = c->disp ? (IUnknown *)c->disp : c->unk;
+    /* (no IDispatch: the pointer a DLL gave, as VB6 keeps it in the variable - SHGetDesktopFolder's IShellFolder, whose
+       vtable wqweto's PrintersCombo calls with DispCallFunc(ObjPtr(...)); its IUnknown was another one: a crash) */
+    if (!p) p = c->disp ? (IUnknown *)c->disp : c->given ? c->given : c->unk;
     return p ? vb_varptr(p, (vb_i32)sizeof(void *)) : 0;
 }
 

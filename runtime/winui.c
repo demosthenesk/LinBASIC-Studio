@@ -663,6 +663,33 @@ long long lbw_readable(const void *p)
     return (long long)((const char *)mb.BaseAddress + mb.RegionSize - (const char *)p);
 }
 
+/* the address of a member of an object (wqweto's InitAddressOfMethod; component.c, Phase 49): __stdcall code that
+   the x86 thunks of a program can call, its arguments pop bytes - fn(slot, code, the arguments) (cdecl) */
+#if defined(__i386__)
+void *lbw_method_stub(int slot, int code, int pop, void *fn)
+{
+    static unsigned char *page; static int used;
+    if (!page || used + 32 > 4096) {
+        page = (unsigned char *)VirtualAlloc(NULL, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+        used = 0;
+        if (!page) return NULL;
+    }
+    unsigned char *p = page + used, *q = p;
+    unsigned short r = (unsigned short)pop;
+    used += 32;
+    *q++ = 0x8D; *q++ = 0x44; *q++ = 0x24; *q++ = 0x04;     /* lea eax, [esp+4]: the arguments */
+    *q++ = 0x50;                                            /* push eax */
+    *q++ = 0x68; memcpy(q, &code, 4); q += 4;               /* push code */
+    *q++ = 0x68; memcpy(q, &slot, 4); q += 4;               /* push slot */
+    *q++ = 0xB8; memcpy(q, &fn, 4); q += 4;                 /* mov eax, fn */
+    *q++ = 0xFF; *q++ = 0xD0;                               /* call eax */
+    *q++ = 0x83; *q++ = 0xC4; *q++ = 0x0C;                  /* add esp, 12 */
+    *q++ = 0xC2; memcpy(q, &r, 2); q += 2;                  /* ret pop */
+    FlushInstructionCache(GetCurrentProcess(), p, (SIZE_T)(q - p));
+    return p;
+}
+#endif
+
 /* a number that is the address of executable memory: a procedure of machine code the program made (component.c) */
 int lbw_native_proc(long long h)
 {

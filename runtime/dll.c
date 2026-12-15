@@ -322,6 +322,50 @@ static int real_mem(vb_i64 addr, vb_i32 size)
     if (m.state != 0x1000 || (m.prot & 0x101) || !m.prot) return 0;   /* MEM_COMMIT; not PAGE_NOACCESS / PAGE_GUARD */
     return (char *)(intptr_t)addr + (size > 0 ? size : 1) <= (char *)m.base + m.size;
 }
+/* an interface pointer of COM: memory whose first word is a vtable of three procedures of code (QueryInterface, AddRef,
+   Release) - not an object of this runtime, whose first word is its class (its name: data) */
+static int com_ptr_like(vb_i64 p)
+{
+    extern int lbw_native_proc(long long h);
+    if (!real_mem(p, (vb_i32)sizeof(void *))) return 0;
+    void **vt = *(void ***)(intptr_t)p;
+    if (!real_mem((vb_i64)(intptr_t)vt, 3 * (vb_i32)sizeof(void *))) return 0;
+    return lbw_native_proc((long long)(intptr_t)vt[0]) && lbw_native_proc((long long)(intptr_t)vt[1]) &&
+           lbw_native_proc((long long)(intptr_t)vt[2]);
+}
+/* 32-bit Windows: the object variables whose VarPtr the program took. A DLL of Windows that writes an interface pointer
+   there (an out parameter through VarPtr - DispCallFunc of IShellFolder::BindToObject(..., VarPtr(g_pPrintersFolder))
+   in wqweto's PrintersCombo) makes the variable that object of COM, as VB6, whose variable is that pointer (Phase 49) */
+static vbobj **oslots; static int noslots;
+#define OSLOTS_MAX 4096
+static void oslot_add(const vbobj *p)
+{
+    if (sizeof(void *) != 4 || !p) return;
+    for (int i = 0; i < noslots; i++) if (oslots[i] == p) return;
+    if (!oslots) { oslots = (vbobj **)calloc(OSLOTS_MAX, sizeof *oslots); if (!oslots) return; }
+    if (noslots == OSLOTS_MAX) { memmove(oslots, oslots + 1, sizeof *oslots * (OSLOTS_MAX - 1)); noslots--; }   /* (the oldest go) */
+    oslots[noslots++] = (vbobj *)p;
+}
+static vbobj *oslot_snap(void)                  /* what they hold before a call of a DLL */
+{
+    if (!noslots) return 0;
+    vbobj *v = (vbobj *)malloc(sizeof *v * (size_t)noslots);
+    if (!v) return 0;
+    for (int i = 0; i < noslots; i++) v[i] = real_mem((vb_i64)(intptr_t)oslots[i], 4) ? *oslots[i] : 0;
+    return v;
+}
+static void oslot_check(vbobj *v, int n)        /* after it: what the DLL wrote there */
+{
+    for (int i = 0; i < n && i < noslots; i++) {
+        if (!real_mem((vb_i64)(intptr_t)oslots[i], 4)) continue;
+        vbobj now = *oslots[i];
+        if (!now || now == v[i] || !com_ptr_like((vb_i64)(intptr_t)now)) continue;
+        vbobj w = vb_com_from_unk((void *)now);   /* (takes the reference the DLL gave; the old object stays, as VB6) */
+        if (getenv("VBRT_TRACE")) { fprintf(stderr, "dll: wrote %p into an object variable: an object of COM\n", (void *)now); fflush(stderr); }
+        *oslots[i] = w ? (vb_oaddref(w), w) : 0;
+    }
+    free(v);
+}
 #endif
 #ifndef _WIN32
 static void *vt6_cell(vb_i64 addr);              /* (the vtable of VB6 at ObjPtr, Linux: Phase 20.19.3) */
@@ -655,7 +699,13 @@ static void arr_from_sa(vbarr *a, vb_i32 v)
  * written there makes the variable that object without a reference of its own (CopyMemory oCallback, ObjPtr ..., 4
  * then CopyMemory oCallback, 0&, 4 of the thunks of Paul Caton / LaVolpe: zTerminateThunks of fafalone's
  * ucShellTree - the 4 bytes of the number in an 8-byte pointer were a crash) */
-vb_i32 vb_varptr_obj(const vbobj *p) { return map_addr_k(p, (vb_i32)sizeof(vbobj), 4); }
+vb_i32 vb_varptr_obj(const vbobj *p)
+{
+#ifdef _WIN32
+    oslot_add(p);                               /* (a DLL may write an interface pointer there) */
+#endif
+    return map_addr_k(p, (vb_i32)sizeof(vbobj), 4);
+}
 /* VarPtr of a Variant variable: an entry of kind 6, so that its bytes 8..11 read as VB6's (CopyMemory Ptr, ByVal
    VarPtr(v) + 8, 4 of Krool's ListView: the SAFEARRAY of the array it holds, a BSTR, an object's pointer) */
 vb_i32 vb_varptr_var(const vbvar *p) { return map_addr_k(p, (vb_i32)sizeof(vbvar), 6); }
@@ -786,7 +836,8 @@ vb_i32 vb_mst_member(vbobj o, const char *name)
     if (!t || !t->cls || !t->cls->members) return 0;
     for (vb_i32 i = 0; i < t->cls->nmembers; i++)
         if ((t->cls->members[i].kind & (VBM_METHOD | VBM_GET)) && !strcmp(t->cls->members[i].name, name))
-            return vb_addressof_method(t, t->cls->members[i].fn);
+            return vb_addressof_method_n(t, t->cls->members[i].fn, t->cls->members[i].nparams,
+                                         t->cls->members[i].rvt != 24);
     return 0;
 }
 /* Windows too (wqweto 2026-12-13: test/Secure of VbAsyncSocket, error 91 in cAsyncSocket's Class_Initialize): the real
@@ -2315,8 +2366,11 @@ static vb_i64 u_CallWindowProc(vb_i32 argc, vb_dllarg *a, const char *real)
     vb_i64 r = f((void *)(intptr_t)h, (void *)(intptr_t)v[0], (unsigned)v[1], (uintptr_t)(unsigned)v[2], (intptr_t)v[3]);
     for (int i = 0; i < 4; i++)
         if (os[i] && *os[i] != ov[i]) {
-            if (getenv("VBRT_TRACE")) { fprintf(stderr, "thunk: wrote %p into an object variable: Nothing\n", (void *)*os[i]); fflush(stderr); }
-            *os[i] = 0;
+            /* an object of COM (IUnknown: the subclass of wqweto's InitSubclassingThunk, whose Release takes it out): that
+               object, as VB6 (Phase 49); else Nothing */
+            vbobj w = com_ptr_like((vb_i64)(intptr_t)*os[i]) ? vb_com_from_unk((void *)*os[i]) : 0;
+            if (getenv("VBRT_TRACE")) { fprintf(stderr, "thunk: wrote %p into an object variable: %s\n", (void *)*os[i], w ? "an object of COM" : "Nothing"); fflush(stderr); }
+            *os[i] = w ? (vb_oaddref(w), w) : 0;
         }
     return r;
 #else
@@ -2735,6 +2789,14 @@ static int resolve(vb_declare *d)
     {                                           /* a W procedure through its A one (wcall) */
         wspec *ws = wspec_find(key, d->entry);
         if (ws) { d->fn = (void *)ws; return d->state = 5; }
+    }
+#endif
+#ifdef _WIN32
+    /* VB6 loads the DLL of a Declare at its first call, also when the runtime does that procedure itself: a program
+       that then asks GetModuleHandle for it finds it (wqweto's PrintersCombo: comctl32 after its DefSubclassProc #413,
+       then GetProcAddress of SetWindowSubclass for its thunk - 0 before, a crash; Phase 49) */
+    if (vb_api_hook && vb_api_hook(key, d->entry) && !vbos_dlopen(d->lib)) {
+        char k2[300]; snprintf(k2, sizeof k2, "%s.dll", key); vbos_dlopen(k2);
     }
 #endif
     if (vb_api_hook) { vb_apiext f = vb_api_hook(key, d->entry); if (f) { d->fn = (void *)f; return d->state = 3; } }
@@ -3944,6 +4006,10 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
             if (tc >= 2) { fprintf(stderr, "%s\n", b); fflush(stderr); }
         }
     }
+#ifdef _WIN32
+    int osn = st == 2 && d->entry && !name_is(d->entry, "RtlMoveMemory") ? noslots : 0;
+    vbobj *osv = osn ? oslot_snap() : 0;
+#endif
     if (st == 1) { r = ((apifn)fn)(&x); LASTERR(); }
     else if (st == 3) {
         vb_dllarg *sa = cur_argv; char **sn = cur_ansi; int sc = cur_argc;
@@ -4067,6 +4133,9 @@ bstr_done:
 #endif
 #if defined(_WIN32) && defined(__i386__)
 copied:
+#endif
+#ifdef _WIN32
+    if (osv) oslot_check(osv, osn);
 #endif
     for (int i = 0; i < argc; i++) {          /* the BSTRs and interfaces of a method of a vtable */
         if (post[i] == 1) vb_com_bstr_free((void *)(intptr_t)slot[i]);
