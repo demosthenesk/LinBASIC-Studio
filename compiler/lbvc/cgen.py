@@ -628,9 +628,10 @@ class Compiler:
         for it in reversed(chain):
             for m in it.get('members', []):
                 # (the members of IUnknown and IDispatch a type library lists again; not a member of the interface
-                # whose memid MIDL numbered from 0x60000000: DXCallback of DxVBLib.DirectXEvent)
+                # whose memid MIDL numbered from 0x60000000: DXCallback of DxVBLib.DirectXEvent. An interface on
+                # IUnknown keeps a method of its own named Invoke, memid 0x60010000: czWebview's handlers)
                 if m.get('kind') != 'func' or (0x60000000 <= (m.get('memid') or 0) < 0x60020000 and
-                                               m['name'].lower() in self.IUNK_IDISP):
+                                               m['name'].lower() in (self.IUNK_IDISP if dual else self.IUNK_ONLY)):
                     continue
                 if 'sig' not in m:
                     self.err(f"bad interface for Implements: {name} (no vtable in its type library)", node)
@@ -650,6 +651,7 @@ class Compiler:
         return tnode.name if self.com_static_iface(tnode.name) is not None else None
 
     IUNK_IDISP = {'queryinterface', 'addref', 'release', 'gettypeinfocount', 'gettypeinfo', 'getidsofnames', 'invoke'}
+    IUNK_ONLY = {'queryinterface', 'addref', 'release'}
 
     def com_static_iface(self, name, depth=0):
         """{'name', 'iid', 'lib', 'members'} of an interface (or dual interface; a coclass: its default interface) of a
@@ -672,18 +674,22 @@ class Compiler:
         elif t is not None and t.get('guid') and (t['kind'] == 'interface' or (
                 t['kind'] == 'dispatch' and 'dual' in t.get('flags', []))):
             members, chain, cur = [], [], t
+            on_disp = t['kind'] == 'dispatch'
             while cur is not None and len(chain) < 16:
                 chain.append(cur)
                 base = [i['name'] for i in cur.get('implements', [])]
                 if not base or base[0].split('.')[-1].lower() in ('idispatch', 'iunknown'):
+                    on_disp = on_disp or bool(base) and base[0].split('.')[-1].lower() == 'idispatch'
                     break
                 _, cur = ext_type(base[0] if '.' in base[0] else f"{doc['library']}.{base[0]}")
+            skip = self.IUNK_IDISP if on_disp else self.IUNK_ONLY
             for it in reversed(chain):
                 # (the members of IUnknown and IDispatch a dual interface lists; an interface derived from IUnknown
-                # numbers its own from 0x60010000 too: IClassFactory.CreateInstance, issue #2)
+                # numbers its own from 0x60010000 too: IClassFactory.CreateInstance, issue #2 - and keeps a method of
+                # its own named Invoke: czWebview's handlers)
                 members += [m for m in it.get('members', []) if m.get('kind') == 'func' and 'sig' in m
                             and not (0x60000000 <= (m.get('memid') or 0) < 0x60020000
-                                     and m['name'].lower() in self.IUNK_IDISP
+                                     and m['name'].lower() in skip
                                      and it['name'].lower() not in ('iunknown', 'idispatch'))]
             res = {'name': t['name'], 'iid': t['guid'], 'lib': doc['library'], 'members': members}
         cache[key] = res
@@ -3441,7 +3447,11 @@ class Compiler:
             start = [f'    {main.cname}();', '    if (vb_errpend) vb_unhandled();']
         else:
             k = cident(st.lower())
-            start = [f'    vbf_start(vbf_default(&G_FORM_{k}, &CLS_{k}));', '    if (vb_errpend) vb_unhandled();']
+            # (the temporary reference of the new default instance goes after the statement, as in Sub Main's
+            # Form1.Show: the form can go at the end, with Form_Terminate and the Terminate of its user controls -
+            # VB6 oracle VB-TESTS/DEV-FTA: Startup="Form1", Unload Me, then UserControl_Terminate)
+            start = [f'    {{ vb_i32 vb_m0 = vb_mark(); vbf_start(vbf_default(&G_FORM_{k}, &CLS_{k})); vb_release(vb_m0); }}',
+                     '    if (vb_errpend) vb_unhandled();']
         if forms:
             start.append('    vbf_run();')
             # the program ends: the default instances go, so Form_Terminate runs (f_basic)

@@ -304,6 +304,7 @@ void vb_oaddref(vbobj o);
 void vb_orelease(vbobj o);
 void vb_oset(vbobj *dst, vbobj src);           /* Set dst = src */
 void vb_ofree(vbobj *v);                       /* release an object variable */
+extern VB_IMPORT void (*vb_ogone_hook)(vbobj o);   /* an object's memory goes (com.c: its pinned CCW) */
 vbobj vb_otmp(vbobj o);                        /* an owned reference becomes a statement temporary */
 vbobj vb_oauto(vbobj *v, const vb_class *c);   /* Dim v As New c: create on first use */
 vbobj vb_ocast(vbobj o, const vb_class *c);

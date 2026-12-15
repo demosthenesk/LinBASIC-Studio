@@ -195,12 +195,14 @@ static void ucd_make(const char *req)
             vbf_ocx_attach(uc, d, &UCD_CB);
             FormState *st = fstate(uc);
             st->clientw = d->w; st->clienth = d->h;
+            /* VB6's Make: Initialize, Resize, ReadProperties, WriteProperties (VB6 oracle VB-TESTS/DEV-FTA: UCT.ctl
+               with VB6.EXE /make) */
+            ocx_size_px(uc, (int)std::lround(st->clientw / TPP), (int)std::lround(st->clienth / TPP), true);
             st->ocx_sized = true;
             PropBag *pb = new PropBag;
             pb->props = b.props.data();
-            ocx_load(uc, pb, nullptr, nullptr); /* ReadProperties (Ambient.UserMode False) */
+            if (!vb_errpend) ocx_load(uc, pb, nullptr, nullptr);   /* ReadProperties (Ambient.UserMode False) */
             st->ocx_sized = false;
-            if (!vb_errpend) ocx_size_px(uc, (int)std::lround(st->clientw / TPP), (int)std::lround(st->clienth / TPP), true);
             if (!vb_errpend) { ocx_blob_writer = ucd_blob; vbf_ocx_save(uc, ucd_saved, nullptr); }   /* WriteProperties */
         } else uc = nullptr;
         if (vb_errpend) {

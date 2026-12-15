@@ -1371,15 +1371,20 @@ LB_EXPORT DllCanUnloadNow(void) { return lb_srv_canunloadnow(); }
 LB_EXPORT DllRegisterServer(void) { return lb_srv_registerserver(); }
 LB_EXPORT DllUnregisterServer(void) { return lb_srv_unregisterserver(); }
 LB_EXPORT DllInstall(int install, const unsigned short *cmd) { return lb_srv_install(install, cmd); }
+/* the server stays loaded once loaded: its classes are in vbrt.dll, which a LinBASIC program that loads it shares;
+   FreeLibrary of the server would leave them there without their code (FtaGuy's LayeredImageSDK: a host of LinBASIC
+   that rejected a plugin of LinBASIC and freed it crashed later) */
+void lb_srv_pin(void);
+__attribute__((constructor)) static void lb_srv_pin_at_load(void) { lb_srv_pin(); }
 """
 
 
 def build_server_windows_tcc(csrc, out, rt, target, ec=False):
     """a COM server made by tcc (the IDE of Windows, LBVC_WIN_CC=tcc; Phase 21): the program's C by tcc, comserver.c
     (and ocxsrv.c) as runtime/<target>/dll/lbsrv*.o (build-dll-win.sh: made by mingw-w64, made ELF here as the objects
-    of a Declare), the runtime in vbrt.dll / vbforms.dll next to it. tcc links no resources: the type library is the
-    .tlb of the same name next to the server (comserver.c finds it there and registers it), and the toolbox has no
-    picture of its own"""
+    of a Declare), the runtime in vbrt.dll / vbforms.dll next to it. tcc links no resources: the type library is put
+    in afterwards (peres.py, TYPELIB 1) and is also the .tlb of the same name next to the server (comserver.c finds
+    it there and registers it); the toolbox has no picture of its own"""
     from . import comsrv
     from .coff import coff_to_elf, CoffError
     model = csrc.comp.com_model
@@ -1422,6 +1427,15 @@ def build_server_windows_tcc(csrc, out, rt, target, ec=False):
         r = subprocess.run(cmd, capture_output=True, text=True, **NO_WINDOW)
         if r.returncode != 0:
             link_failed(r, csrc)
+    # the type library inside the server too (TYPELIB 1), as VB6 links it: LoadTypeLibEx of the .dll itself (FtaGuy's
+    # LayeredImageSDK loads its plugins without registration). The .tlb next to it stays: comserver.c registers it
+    from . import peres
+    try:
+        with open(os.path.splitext(out)[0] + '.tlb', 'rb') as fh:
+            peres.add_resources(out, [('TYPELIB', 1, fh.read())])
+    except (OSError, peres.PeResError) as e:
+        sys.stderr.write(f"lbvc: warning: the type library is not inside {os.path.basename(out)} ({e}); "
+                         f"it is the .tlb next to it\n")
     dest = os.path.dirname(os.path.abspath(out))
     for n in libs:
         shutil.copyfile(os.path.join(dlld, n + '.dll'), os.path.join(dest, n + '.dll'))

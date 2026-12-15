@@ -1,0 +1,65 @@
+load
+uck enterfocus
+form uckey1 gotfocus
+uck gotfocus
+-- step 1
+form keydown 65 0
+uck keydown 65 0
+form keypress 97
+uck keypress 97
+form keyup 65 0
+uck keyup 65 0
+-- step 2
+uck keydown 39 0
+uck keyup 39 0
+-- step 3
+ucb enterfocus
+uck lostfocus
+uck exitfocus
+form uckey1 lostfocus
+form ucbox1 gotfocus
+ucb text1 gotfocus
+form keydown 66 0
+ucb text1 keydown 66
+form keypress 98
+ucb text1 keypress 98
+form keyup 66 0
+ucb text1 keyup 66
+text [b]
+-- step 4
+uck mousedown 1 0 300 225
+ucb exitfocus
+uck enterfocus
+form ucbox1 lostfocus
+form uckey1 gotfocus
+uck gotfocus
+uck mouseup 1 0 300 225
+uck click
+form uckey1 clicked
+-- step 5
+ucb mousedown 1 300 1200
+uck lostfocus
+uck exitfocus
+ucb enterfocus
+form uckey1 lostfocus
+form ucbox1 gotfocus
+ucb text1 gotfocus
+ucb mouseup 1 300 1200
+ucb click
+-- step 6
+ucb text1 mousedown 1
+ucb text1 click
+-- step 7
+form mousedown 1
+form click
+-- step 8
+form keydown 67 0
+ucb text1 keydown 67
+form keypress 99
+ucb text1 keypress 99
+form keyup 67 0
+ucb text1 keyup 67
+text [bc] UCBox1
+-- step 9
+end
+ucb exitfocus

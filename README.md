@@ -22,6 +22,18 @@
 > (`PSGetPropertyDescription(key, riid, ppd)`, `SHGetImageList(..., imlSys16)`) makes it that object of COM, as in
 > VB6: fafalone's ucPrinterComboEx and all eleven demos of his ShellControls (ucShellBrowse, ucShellTree) start on
 > 32-bit Windows 7 (some of their lists stay empty there yet).
+> **A user control gets its own mouse and keys**: `UserControl_MouseDown`, `MouseUp`, `Click`, `KeyDown`, `KeyPress`
+> and `KeyUp` (before, they went to the form as events of the Extender), a click gives it the focus, the controls
+> inside it get their keys, and the form's `KeyPreview`, `EnterFocus` / `ExitFocus` and a `TextBox`'s `Click` come
+> as in VB6. **`ObjPtr` of an object as an interface it `Implements`** (`ObjPtr(oHandler)` of
+> `x As Lib.IFace`) is that interface of COM on Windows, which a DLL can call, as in VB6 - czWebview's handlers
+> passed to WebView2 crashed - and a method of its own named `Invoke` of an interface on `IUnknown` is part of it.
+> **`CopyMemory` of an interface pointer into an object variable** makes it that object (`CreateInstance` of a class
+> factory). **An ActiveX DLL / OCX made on Windows (tcc) has its type library inside** (`TYPELIB 1`, as VB6's), so a
+> program can load it without registration (`LoadTypeLibEx`, `DllGetClassObject`), and it stays loaded once loaded
+> (its classes are in the runtime a LinBASIC program shares with it). **Make** asks a user control `Resize` before
+> `ReadProperties`, as VB6, and **a startup form** goes at the end, with its `Form_Terminate` and the `Terminate` of
+> its user controls.
 
 > **2.0.0**: **the new icon** of LinBASIC Studio, everywhere: the windows of the IDE and its About box,
 > the tools that run on their own, the AppImage (in every size of the desktop's icon theme) and

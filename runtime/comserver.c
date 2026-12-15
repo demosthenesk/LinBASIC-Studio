@@ -69,6 +69,16 @@ BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, LPVOID res)
     return TRUE;
 }
 
+#ifdef LB_SRV_STUB
+/* a server of tcc (its stub's constructor, lbvc SERVER_STUB): it stays loaded once loaded - its classes are in vbrt.dll,
+   which a LinBASIC program that loads it shares, and FreeLibrary would leave them there without their code (FtaGuy's
+   LayeredImageSDK: a host of LinBASIC that rejected a plugin of LinBASIC and freed it crashed later) */
+void lb_srv_pin(void)
+{
+    HMODULE h = 0;
+    GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, (LPCSTR)(void *)&lb_srv_pin, &h);
+}
+#endif
 /* the server's own file (DllMain may not have run: a server linked by tcc) */
 static void self_init(void)
 {

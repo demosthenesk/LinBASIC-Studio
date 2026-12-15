@@ -2446,13 +2446,17 @@ static bool focus_to(FormState *st, Ctl *c, bool events = true, bool user = fals
     ax_focus_qt(c);
     if (!events) return true;
     for (vbobj x : { old, now, old_uc, new_uc, old_in, new_in }) if (x) vb_oaddref(x);
-    post([old, now, old_uc, new_uc, old_in, new_in]() {
+    /* SetFocus to a user control: its EnterFocus before the old one's LostFocus / ExitFocus; the user's click or Tab:
+       after them (VB6 oracle tests/forms/f_ucevents, steps 3 and 5) */
+    bool enter_first = !user;
+    post([old, now, old_uc, new_uc, old_in, new_in, enter_first]() {
+        if (new_uc && enter_first) fire_form(new_uc, "enterfocus");
         if (old_uc) {
             if (old_in) { Ctl *i = C(old_in); if (i && i->form) fire_ctl(i, "lostfocus"); }
             else fire_form(old_uc, "lostfocus");
             fire_form(old_uc, "exitfocus");
         }
-        if (new_uc) fire_form(new_uc, "enterfocus");
+        if (new_uc && !enter_first) fire_form(new_uc, "enterfocus");
         if (old) { Ctl *o = C(old); if (o && o->form) fire_ctl(o, "lostfocus"); }
         if (now) { Ctl *n = C(now); if (n && n->form) fire_ctl(n, "gotfocus"); }
         if (new_uc) {
@@ -2462,6 +2466,21 @@ static bool focus_to(FormState *st, Ctl *c, bool events = true, bool user = fals
         for (vbobj x : { old, now, old_uc, new_uc, old_in, new_in }) if (x) vb_orelease(x);
     });
     return true;
+}
+/* the GotFocus of the first control when its form is activated; a user control: its EnterFocus, the form's GotFocus of
+   it, then its own GotFocus or that of the control in it (VB6 oracle tests/forms/f_ucevents) */
+static void first_gotfocus(FormState *s, Ctl *first)
+{
+    if (!first || !first->form || s->focus != first->self) return;
+    vbobj uc = first->kind == K_USER ? first->uc : nullptr;
+    if (!uc) { fire_ctl(first, "gotfocus"); return; }
+    vbobj self = first->self, in = fstate(uc)->focus;
+    for (vbobj x : { self, uc, in }) if (x) vb_oaddref(x);
+    fire_form(uc, "enterfocus");
+    if (Ctl *f = C(self)) if (f->form) fire_ctl(f, "gotfocus");
+    if (in) { Ctl *i = C(in); if (i && i->form) fire_ctl(i, "gotfocus"); }
+    else fire_form(uc, "gotfocus");
+    for (vbobj x : { self, uc, in }) if (x) vb_orelease(x);
 }
 /* Tab / Shift+Tab: the next control in the tab order (the keys themselves have no events) */
 static void tab_move(FormState *st, bool back)
@@ -2531,33 +2550,65 @@ static QString char_of(int ascii)
     return r;
 }
 /* KeyDown / KeyUp: the form first when KeyPreview is on; KeyCode = 0 stops it */
+/* the user control itself has the focus (none of its controls): its keys are the UserControl's own KeyDown / KeyPress
+   / KeyUp, not events of the Extender; the arrow keys stay the control's, without the form's KeyPreview (VB6 oracle
+   tests/forms/f_ucevents) */
+static Ctl *key_target(Ctl *c, vbobj *uc, vbobj *preview)
+{
+    *uc = *preview = nullptr;
+    while (c && c->kind == K_USER && c->uc && fstate(c->uc)) {
+        FormState *us = fstate(c->uc);
+        Ctl *in = us->focus ? C(us->focus) : nullptr;  /* one of its own controls has it: that control's events, */
+        QWidget *iw = in ? focus_widget(in) : nullptr;  /* after the user control's own with its KeyPreview */
+        if (in && in->form && iw && iw->hasFocus()) { if (us->keypreview) *preview = c->uc; c = in; continue; }
+        *uc = c->uc;
+        return c;
+    }
+    return c;
+}
 static int key_events(FormState *st, Ctl *c, const char *ev, int code, int shift)
 {
-    if (st->keypreview || !c) {
+    vbobj uc, pv;
+    Ctl *t = key_target(c, &uc, &pv);
+    if ((st->keypreview && !(uc && code >= 37 && code <= 40)) || !c) {
         vbvar a[2] = { vb_v_i((vb_i16)code), vb_v_i((vb_i16)shift) };
         fire_form(st->form, ev, 2, a);
         code = vb_v2i(a[0]);
     }
-    /* the scroll bars of MSWLESS.OCX keep their keys (VB6 oracle DEV-29 w1: no KeyDown of Right) */
-    bool wl_keys = c && c->wl && (c->kind == K_HSCROLL || c->kind == K_VSCROLL) && code >= 33 && code <= 40;
-    if (c && c->kind == K_OCX && ocx_own_key(c->ocx, code)) wl_keys = true;    /* (DEV-30 f_threed) */
-    if (c && code && c->form && !wl_keys) {
+    if (pv && code) {
         vbvar a[2] = { vb_v_i((vb_i16)code), vb_v_i((vb_i16)shift) };
-        fire_ctl(c, ev, 2, a);
+        fire_form(pv, ev, 2, a);
+        code = vb_v2i(a[0]);
+    }
+    /* the scroll bars of MSWLESS.OCX keep their keys (VB6 oracle DEV-29 w1: no KeyDown of Right) */
+    bool wl_keys = t && t->wl && (t->kind == K_HSCROLL || t->kind == K_VSCROLL) && code >= 33 && code <= 40;
+    if (t && t->kind == K_OCX && ocx_own_key(t->ocx, code)) wl_keys = true;    /* (DEV-30 f_threed) */
+    if (t && code && t->form && !wl_keys) {
+        vbvar a[2] = { vb_v_i((vb_i16)code), vb_v_i((vb_i16)shift) };
+        if (uc) fire_form(uc, ev, 2, a);
+        else fire_ctl(t, ev, 2, a);
         code = vb_v2i(a[0]);
     }
     return code;
 }
 static int keypress_events(FormState *st, Ctl *c, int ascii)
 {
+    vbobj uc, pv;
+    Ctl *t = key_target(c, &uc, &pv);
     if (st->keypreview || !c) {
         vbvar a[1] = { vb_v_i((vb_i16)ascii) };
         fire_form(st->form, "keypress", 1, a);
         ascii = vb_v2i(a[0]);
     }
-    if (c && ascii && c->form) {
+    if (pv && ascii) {
         vbvar a[1] = { vb_v_i((vb_i16)ascii) };
-        fire_ctl(c, "keypress", 1, a);
+        fire_form(pv, "keypress", 1, a);
+        ascii = vb_v2i(a[0]);
+    }
+    if (t && ascii && t->form) {
+        vbvar a[1] = { vb_v_i((vb_i16)ascii) };
+        if (uc) fire_form(uc, "keypress", 1, a);
+        else fire_ctl(t, "keypress", 1, a);
         ascii = vb_v2i(a[0]);
     }
     return ascii;
@@ -2774,6 +2825,12 @@ static bool mouse_event(QObject *obj, QMouseEvent *me)
         drag_begin(c);                          /* DragMode = vbAutomatic: no MouseDown */
         return true;
     }
+    /* the user control itself (its own surface, not one of its controls): its UserControl_MouseDown / MouseUp / Click
+       in its own ScaleMode, as VB6 - the Extender on the form has no mouse events (VB6 oracle tests/forms/f_ucevents;
+       Discord, FtaGuy: the clicks of his ModernButton never came) */
+    Ctl *ucx = nullptr;                         /* (its Extender: a press gives it the focus, after the MouseDown) */
+    FormState *ust = st;
+    if (c && c->kind == K_USER && c->uc && fstate(c->uc) && fstate(c->uc)->canvas) { ucx = c; st = fstate(c->uc); c = nullptr; }
     QWidget *cw = c ? c->w.data() : (QWidget *)st->canvas.data();
     if (!cw) return false;
     QPointF lp = map_from_global(cw, ev_gpos(me));
@@ -2782,11 +2839,22 @@ static bool mouse_event(QObject *obj, QMouseEvent *me)
     int button = me->type() == QEvent::MouseMove ? vb_button(me->buttons()) : vb_button(me->button());
     vbvar a[4] = { vb_v_i((vb_i16)button), vb_v_i((vb_i16)shift_of(me->modifiers())), vb_v_f((float)x), vb_v_f((float)y) };
     bool own_click = !c || c->kind == K_LABEL || c->kind == K_IMAGE || c->kind == K_PICTURE || c->kind == K_FRAME ||
-                     (c->kind == K_OCX && ocx_clicks(c->ocx));
+                     c->kind == K_TEXT || (c->kind == K_OCX && ocx_clicks(c->ocx));   /* (a TextBox: f_ucevents) */
     bool &dbl = c ? c->dbl : st->dbl;
     auto ev = [&](const char *name, int n) { if (c) fire_ctl(c, name, n, a); else fire_form(st->form, name, n, a); };
     switch (me->type()) {
-    case QEvent::MouseButtonPress: dbl = false; ev("mousedown", 4); break;
+    case QEvent::MouseButtonPress: {
+        dbl = false;
+        vbobj ux = ucx ? ucx->self : nullptr;
+        if (ux) vb_oaddref(ux);
+        ev("mousedown", 4);
+        /* the user control itself was pressed: the focus to it (or to the first of its controls), as VB6 - after its
+           MouseDown (f_ucevents: Qt gives no focus to its surface) */
+        Ctl *x = ux ? C(ux) : nullptr;
+        if (x && x->form == ust && ust->loaded && ust->focus != ux && can_focus(x)) focus_to(ust, x, true, true);
+        if (ux) vb_orelease(ux);
+        break;
+    }
     case QEvent::MouseMove: ev("mousemove", 4); break;
     case QEvent::MouseButtonDblClick: dbl = true; ev("dblclick", 0); if (c && c->kind == K_OLE) ole_dblclick(c); break;
     case QEvent::MouseButtonRelease: {
@@ -4949,7 +5017,7 @@ static void child_activate(vbobj parent, vbobj child)
                 Ctl *first = c->focus ? nullptr : first_focusable(c);
                 if (first) focus_to(c, first, false);
                 fire_form(child, "activate");
-                if (first && first->form && c->focus == first->self) fire_ctl(first, "gotfocus");
+                first_gotfocus(c, first);
             }
             vb_orelease(child);
         }
@@ -5189,7 +5257,7 @@ static void activate_now(vbobj o)
         if (first) focus_to(s, first, false);
         if (prev && fstate(prev)->loaded) fire_form(prev, "deactivate");
         fire_form(o, "activate");
-        if (first && first->form && s->focus == first->self) fire_ctl(first, "gotfocus");
+        first_gotfocus(s, first);
     }
 }
 static void schedule_activate(vbobj o)
@@ -5406,6 +5474,9 @@ static void unload_destroy(vbobj o)            /* the Unload event; then the for
     if (cancel || vb_errpend) return;
     st->unloading = true;
     if (st->mdichild) child_gone(o); else lost_active(o, !st->taskbar && active_form == o);
+    /* a user control has the focus with one of its controls: its ExitFocus (VB6 oracle tests/forms/f_ucevents) */
+    if (Ctl *fc = st->focus ? C(st->focus) : nullptr)
+        if (fc->kind == K_USER && fc->uc && fstate(fc->uc)->focus) { vb_i32 m2 = vb_mark(); fire_form(fc->uc, "exitfocus"); vb_release(m2); }
     st->focus = nullptr;
     for (vbobj co : st->ctls) { Ctl *c = C(co); if (c && c->kind == K_DATA) data_unload(c); }
     dde_form_unloading(st);                     /* its DDE conversations end (no LinkClose of its own) */

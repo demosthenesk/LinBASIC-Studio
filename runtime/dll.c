@@ -247,6 +247,12 @@ vb_i32 vb_objptr(vbobj o, const char *iid)
 #endif
 #ifdef _WIN32
     if (vb_is_com(o)) { extern vb_i32 vb_objptr_com(vbobj o, const char *iid); return vb_objptr_com(o, iid); }
+    /* ObjPtr(x), x As Lib.IFace that the class Implements: that interface for COM, as VB6 (com.c vb_objptr_own) */
+    if (iid && *iid && vb_comvt_find(o, iid)) {
+        extern vb_i32 vb_objptr_own(vbobj o, const char *iid);
+        vb_i32 r = vb_objptr_own(o, iid);
+        if (r) return r;
+    }
 #endif
     (void)iid;
     return map_addr_k(o, (vb_i32)sizeof(vbobjh), 5);
@@ -324,6 +330,13 @@ static int real_mem(vb_i64 addr, vb_i32 size)
 }
 /* an interface pointer of COM: memory whose first word is a vtable of three procedures of code (QueryInterface, AddRef,
    Release) - not an object of this runtime, whose first word is its class (its name: data) */
+/* an ObjPtr of ours (an interface of an object of the program) that no one holds, written into an object variable:
+   that object, without a reference, as VB6's variable is the pointer (com.c vb_com_ccw_dormant); 0 otherwise */
+static vbobj own_raw(vb_i64 p)
+{
+    extern void *vb_com_ccw_dormant(void *u);
+    return p ? (vbobj)vb_com_ccw_dormant((void *)(intptr_t)p) : 0;
+}
 static int com_ptr_like(vb_i64 p)
 {
     extern int lbw_native_proc(long long h);
@@ -360,6 +373,8 @@ static void oslot_check(vbobj *v, int n)        /* after it: what the DLL wrote 
         if (!real_mem((vb_i64)(intptr_t)oslots[i], 4)) continue;
         vbobj now = *oslots[i];
         if (!now || now == v[i] || !com_ptr_like((vb_i64)(intptr_t)now)) continue;
+        vbobj mine = own_raw((vb_i64)(intptr_t)now);
+        if (mine) { *oslots[i] = mine; continue; }
         vbobj w = vb_com_from_unk((void *)now);   /* (takes the reference the DLL gave; the old object stays, as VB6) */
         if (getenv("VBRT_TRACE")) { fprintf(stderr, "dll: wrote %p into an object variable: an object of COM\n", (void *)now); fflush(stderr); }
         *oslots[i] = w ? (vb_oaddref(w), w) : 0;
@@ -1075,7 +1090,23 @@ static void obj_put_ptr(vbobj *d, vb_i32 v)
         else vb_raise(5);
     }
 #else
-    else vb_raise(5);
+    else {
+        /* an interface pointer of COM copied into an object variable (CopyMemory VarPtr(obj), VarPtr(pDisp), 4 of
+           FtaGuy's LayeredImageSDK after IClassFactory::CreateInstance): the variable is that object of COM, with
+           the reference that was copied, as VB6 (error 5 before); one of our own interfaces: our object */
+        void *p = 0;
+        amap *mm = map_find(v, 1);
+        if (mm && mm->fake == v && mm->kind != 5) p = mm->real;
+        else if (sizeof(void *) == 4) p = (void *)(uintptr_t)(vb_u32)v;
+        if (!p || !com_ptr_like((vb_i64)(intptr_t)p)) { vb_raise(5); return; }
+        extern void *vb_com_ccw_object(void *u);
+        vbobj mine = (vbobj)vb_com_ccw_object(p);
+        if (mine) { *d = mine; return; }        /* (no reference taken: the copy of a pointer, as before) */
+        vbobj r = vb_com_from_unk(p);           /* (takes the copied reference; a statement temporary) */
+        if (!r) { vb_raise(5); return; }
+        vb_oaddref(r);
+        *d = r;
+    }
 #endif
 }
 static __attribute__((unused)) void num_put(vb_i32 addr, vb_i32 v)   /* a 4-byte out parameter: a Long, or an object variable (its ObjPtr) */
@@ -2368,6 +2399,8 @@ static vb_i64 u_CallWindowProc(vb_i32 argc, vb_dllarg *a, const char *real)
         if (os[i] && *os[i] != ov[i]) {
             /* an object of COM (IUnknown: the subclass of wqweto's InitSubclassingThunk, whose Release takes it out): that
                object, as VB6 (Phase 49); else Nothing */
+            vbobj mine = own_raw((vb_i64)(intptr_t)*os[i]);
+            if (mine) { *os[i] = mine; continue; }   /* (an ObjPtr of ours: our object, no reference - VB6) */
             vbobj w = com_ptr_like((vb_i64)(intptr_t)*os[i]) ? vb_com_from_unk((void *)*os[i]) : 0;
             if (getenv("VBRT_TRACE")) { fprintf(stderr, "thunk: wrote %p into an object variable: %s\n", (void *)*os[i], w ? "an object of COM" : "Nothing"); fflush(stderr); }
             *os[i] = w ? (vb_oaddref(w), w) : 0;
@@ -4155,6 +4188,13 @@ copied:
             vbobj *ov = (vbobj *)argv[i].s;     /* the object variable: what the procedure wrote, as VB6 (no AddRef) */
             vb_i32 nv = (vb_i32)slot[i];
 #ifdef _WIN32
+            vbobj mine = slot[i] != argv[i].i ? own_raw(slot[i]) : 0;
+            if (mine) {                         /* (an ObjPtr of ours copied there: our object, no reference - VB6) */
+                if (ounk[i]) { vb_com_unref(ounk[i]); ounk[i] = 0; }
+                *ov = mine;
+                argv[i].kind = VBD_OREF; argv[i].p = ov; argv[i].s = 0;
+                continue;
+            }
             if (ounk[i]) {                      /* (it gave the interface of an object of COM) */
                 void *was = ounk[i]; ounk[i] = 0;
                 if ((void *)(intptr_t)slot[i] != was)

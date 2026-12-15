@@ -1066,6 +1066,7 @@ typedef struct ccw {
     struct ccw *next;
     tearoff *tears;
     IDispatch **sinks; int nsinks;              /* a COM server's: the clients connected to its events (cookie i + 1) */
+    int pinned;                                 /* ObjPtr gave it out: it lives as long as the object (vb_objptr_own) */
 } ccw;
 static ccw *ccws;                               /* one wrapper for each object */
 
@@ -1140,12 +1141,30 @@ static HRESULT STDMETHODCALLTYPE ccw_qi(IDispatch *This, REFIID riid, void **pv)
     if (vb_com_qi_hook && vb_com_qi_hook(w->obj, This, riid, pv) == S_OK) return S_OK;   /* (an .ocx: ocxsrv.c) */
     *pv = 0; return E_NOINTERFACE;
 }
-static ULONG STDMETHODCALLTYPE ccw_addref(IDispatch *This) { return (ULONG)InterlockedIncrement(&((ccw *)This)->refs); }
+/* a CCW holds the object while COM holds the CCW (refs > 0). One that ObjPtr gave out (pinned) stays when its count
+   comes to 0 - the pointer a program keeps (a weak reference, a handler given to a DLL later) must stay valid as long
+   as the object - and takes the object again with its next AddRef; it goes with the object (ccw_obj_gone) */
+static ULONG STDMETHODCALLTYPE ccw_addref(IDispatch *This)
+{
+    ccw *w = (ccw *)This;
+    LONG n = InterlockedIncrement(&w->refs);
+    if (n == 1 && w->pinned) {
+        vb_oaddref(w->obj);
+        if (vb_com_ccw_count_hook) vb_com_ccw_count_hook(1);
+    }
+    return (ULONG)n;
+}
 static ULONG STDMETHODCALLTYPE ccw_release(IDispatch *This)
 {
     ccw *w = (ccw *)This;
     LONG n = InterlockedDecrement(&w->refs);
     if (n) return (ULONG)n;
+    if (w->pinned) {                            /* (ObjPtr's: kept; the object may go now, and the CCW with it) */
+        vbobj o = w->obj;
+        if (vb_com_ccw_count_hook) vb_com_ccw_count_hook(-1);
+        vb_orelease(o);
+        return 0;
+    }
     for (ccw **pp = &ccws; *pp; pp = &(*pp)->next) if (*pp == w) { *pp = w->next; break; }
     for (int i = 0; i < w->nnames; i++) free(w->names[i].name);
     free(w->names);
@@ -1343,7 +1362,7 @@ static const IDispatchVtbl ccw_vtbl = { ccw_qi, ccw_addref, ccw_release, ccw_tic
 
 static IDispatch *ccw_of(vbobj o)
 {
-    for (ccw *w = ccws; w; w = w->next) if (w->obj == o) { InterlockedIncrement(&w->refs); return (IDispatch *)w; }
+    for (ccw *w = ccws; w; w = w->next) if (w->obj == o) { ccw_addref((IDispatch *)w); return (IDispatch *)w; }
     ccw *w = (ccw *)calloc(1, sizeof *w);
     if (!w) { vb_raise(7); return 0; }
     w->vtbl = &ccw_vtbl; w->refs = 1; w->obj = o; vb_oaddref(o);
@@ -1359,6 +1378,57 @@ static void *ccw_object(IUnknown *u)
         for (tearoff *t = w->tears; t; t = t->next) if ((IUnknown *)t == u) return w->obj;
     }
     return 0;
+}
+void *vb_com_ccw_object(void *u) { return u ? ccw_object((IUnknown *)u) : 0; }   /* (dll.c: CopyMemory into an object) */
+/* our interface that no one holds (an ObjPtr's, pinned, count 0) copied into an object variable: no reference came
+   with it (CopyMemory o, lPtr, 4 - VB6's variable is then the pointer, without AddRef): its object, 0 otherwise */
+void *vb_com_ccw_dormant(void *u)
+{
+    if (!u) return 0;
+    for (ccw *w = ccws; w; w = w->next) {
+        int hit = (IUnknown *)w == (IUnknown *)u;
+        for (tearoff *t = w->tears; !hit && t; t = t->next) hit = (IUnknown *)t == (IUnknown *)u;
+        if (hit) return w->pinned && w->refs == 0 ? w->obj : 0;
+    }
+    return 0;
+}
+/* the object is gone (object.c): its pinned CCW, which no one holds now, goes with it */
+static void ccw_obj_gone(vbobj o)
+{
+    for (ccw **pp = &ccws; *pp; pp = &(*pp)->next) {
+        ccw *w = *pp;
+        if (w->obj != o || !w->pinned || w->refs) continue;
+        *pp = w->next;
+        for (int i = 0; i < w->nnames; i++) free(w->names[i].name);
+        free(w->names);
+        for (int i = 0; i < w->nsinks; i++) if (w->sinks[i]) IDispatch_Release(w->sinks[i]);
+        free(w->sinks);
+        while (w->tears) { tearoff *t = w->tears; w->tears = t->next; free(t); }
+        free(w);
+        return;
+    }
+}
+/* ObjPtr(x) of x As Lib.IFace that an object of the program Implements (Windows): that interface of the object, a
+   pointer a DLL can call, as VB6's ObjPtr is (czWebview, FtaGuy's WebView2Plus: ObjPtr(oOptions), ObjPtr(oHandler)
+   to CreateCoreWebView2EnvironmentWithOptions - the number of the runtime was a crash in WebView2Loader). No
+   reference is taken; the pointer stays valid as long as the object */
+vb_i32 vb_objptr_own(vbobj o, const char *iid)
+{
+    o = vb_oid(o);
+    if (!o || vb_is_com(o) || !ole_load()) return 0;
+    IDispatch *d = ccw_of(o);
+    if (!d) return 0;
+    ccw *w = (ccw *)d;
+    if (!w->pinned) { w->pinned = 1; vb_ogone_hook = ccw_obj_gone; }
+    void *p = d;
+    WCHAR iw[64]; IID g; void *q = 0;
+    if (iid && *iid && MultiByteToWideChar(CP_UTF8, 0, iid, -1, iw, 64) > 0 && SUCCEEDED(ole.CLSIDFromString(iw, &g)) &&
+        SUCCEEDED(ccw_qi(d, &g, &q)) && q) {
+        p = q;
+        ccw_release(d);                         /* (the reference of QueryInterface) */
+    }
+    ccw_release(d);                             /* (ccw_of's: the object keeps its own references) */
+    return vb_varptr(p, (vb_i32)sizeof(void *));
 }
 
 /* ---------------------------------------------------------------- the COM server (Phase 21, comserver.c)

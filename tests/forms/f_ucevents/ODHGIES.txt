@@ -1,0 +1,3 @@
+﻿Test φορμών: γεγονότα ποντικιού και πληκτρολογίου ενός UserControl (FtaGuy, Discord 15/12/2026)
+
+UserControl_MouseDown/Up/Click/KeyDown/KeyPress/KeyUp, KeyPreview της φόρμας, constituent TextBox.
