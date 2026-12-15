@@ -785,6 +785,34 @@ def ensure_runtime(rt):
 TARGETS = {'win64': 'x86_64-w64-mingw32', 'win32': 'i686-w64-mingw32'}
 
 
+# a C unit too big for the optimizer (the 107 MB unit of fafalone's ucShellBrowse, a registered user control: gcc -O1
+# took more than 20 minutes, mingw -O1 more than 40): compiled on its own with -O0, as VB6's own compile is seconds
+BIG_UNIT = int(os.environ.get('LBVC_BIG_UNIT', str(24 << 20)))
+
+
+def unit_opt(c):
+    try:
+        return '-O0' if os.path.getsize(c) > BIG_UNIT else '-O1'
+    except OSError:
+        return '-O1'
+
+
+def big_units_to_objects(cc, flags, cfiles):
+    """the big units of cfiles compiled to objects (-O0) with cc and flags; the list with those objects instead"""
+    out = []
+    for c in cfiles:
+        if c.endswith('.c') and unit_opt(c) == '-O0':
+            obj = c[:-2] + '.big.o'
+            r = subprocess.run([cc, '-O0'] + flags + ['-c', c, '-o', obj], capture_output=True, text=True)
+            if r.returncode != 0:
+                sys.stderr.write(r.stderr)
+                raise SystemExit("lbvc: C compiler failed (this is a bug in lbvc)")
+            out.append(obj)
+        else:
+            out.append(c)
+    return out
+
+
 def mingw_cc(target, cxx=False):
     """the mingw-w64 compiler of a Windows target (posix threads: what Qt for Windows needs)"""
     t = TARGETS[target]
@@ -1256,7 +1284,7 @@ def build_exe_windows(csrc, out, rt, target, ec=False):
             objs = []
             for c in cfiles:
                 obj = c[:-2] + '.o'
-                r = subprocess.run([mingw_cc(target), '-O1', '-w', '-I', rt, '-c', c, '-o', obj], capture_output=True, text=True)
+                r = subprocess.run([mingw_cc(target), unit_opt(c), '-w', '-I', rt, '-c', c, '-o', obj], capture_output=True, text=True)
                 if r.returncode != 0:
                     sys.stderr.write(r.stderr)
                     raise SystemExit("lbvc: C compiler failed (this is a bug in lbvc)")
@@ -1266,6 +1294,7 @@ def build_exe_windows(csrc, out, rt, target, ec=False):
                    '-mconsole' if getattr(csrc, 'console', False) else '-mwindows'] + \
                   ([] if os.environ.get('LBVC_NOSTRIP') else ['-s']) + ['-o', out]   # (LBVC_NOSTRIP=1: the symbols kept, for winedbg)
         else:
+            cfiles = big_units_to_objects(mingw_cc(target), ['-w', '-I', rt], cfiles)
             cmd = [mingw_cc(target), '-O1', '-w', '-I', rt] + cfiles + windows_res_object(csrc, target, td) + static_objects(csrc, target, td) + dblibs + [os.path.join(kit, 'libvbrt.a'), '-lwinmm', '-lws2_32', '-lwininet', '-lm',
                    '-static', '-s'] + ([] if getattr(csrc, 'console', False) else ['-mwindows']) + ['-o', out]
         r = subprocess.run(cmd, capture_output=True, text=True)
@@ -1457,7 +1486,7 @@ def build_server_windows(csrc, out, rt, target, ec=False):
             objs = []
             for c in cfiles:
                 obj = c[:-2] + '.o' if c.startswith(td) else os.path.join(td, 'rt_' + os.path.basename(c)[:-2] + '.o')
-                r = subprocess.run([mingw_cc(target), '-O1', '-w', '-I', rt] + defs + ['-c', c, '-o', obj], capture_output=True, text=True)
+                r = subprocess.run([mingw_cc(target), unit_opt(c), '-w', '-I', rt] + defs + ['-c', c, '-o', obj], capture_output=True, text=True)
                 if r.returncode != 0:
                     sys.stderr.write(r.stderr)
                     raise SystemExit("lbvc: C compiler failed (this is a bug in lbvc)")
@@ -1467,6 +1496,7 @@ def build_server_windows(csrc, out, rt, target, ec=False):
                 ['-L', qt, f'-lQt{qt_major(kit)}Widgets', f'-lQt{qt_major(kit)}Gui', f'-lQt{qt_major(kit)}Core'] + \
                 ([] if os.environ.get('LBVC_NOSTRIP') else ['-s']) + ['-o', out]
         else:
+            cfiles = big_units_to_objects(mingw_cc(target), ['-w', '-I', rt] + defs, cfiles)
             cmd = [mingw_cc(target)] + link + ['-O1', '-w', '-I', rt] + cfiles + [res] + ([] if exe else [df]) + \
                 static_objects(csrc, target, td) + dblibs + [os.path.join(kit, 'libvbrt.a')] + syslibs + \
                 ['-lm', '-static'] + ([] if os.environ.get('LBVC_NOSTRIP') else ['-s']) + ['-o', out]
@@ -1555,6 +1585,8 @@ def build_exe(csrc, out, rt, cc=None, optimize=True, debug_build=False, target='
                 libs.insert(0, '-rdynamic')
             cmd = tcc + ['-w', '-I', rt] + cfiles + libs + ['-o', out]
         else:
+            if optimize and not debug_build:
+                cfiles = big_units_to_objects(cc, ['-w', '-fPIC', '-I', rt], cfiles)
             cmd = [cc, '-O1' if optimize else '-O0', '-w', '-fPIC', '-I', rt] + cfiles + libs + ['-o', out]
             if debug_build:
                 cmd[1] = '-O0'                      # quick to compile; the program waits for the IDE anyway

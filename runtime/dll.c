@@ -4170,8 +4170,10 @@ copied:
 #ifdef _WIN32
             /* an interface pointer of COM a DLL of Windows gave (PSGetPropertyDescription(key, riid, ppd): propsys
                of fafalone's ucShellBrowse), not an ObjPtr of the program: the object of COM (no AddRef, VB6) */
-            else if (slot[i] != argv[i].i && slot[i] && !vb_ptr_try(nv, 1))
+            else if (slot[i] != argv[i].i && slot[i] && (!vb_ptr_try(nv, 1) || com_ptr_like(slot[i])))
                 vb_oset(ov, vb_com_from_unk((void *)(intptr_t)slot[i]));
+            /* (also when that pointer is memory of the runtime's map - the heap of propsys's IPropertyDescription in
+               fafalone's ucPrinterComboEx: the variable was the raw pointer, ObjPtr(ppd) a crash) */
 #endif
 #ifndef _WIN32
             /* an object's ObjPtr, or the block of a lightweight object the program made (ObjectPtr(CreateEnumerator)

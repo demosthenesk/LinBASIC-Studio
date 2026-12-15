@@ -16,7 +16,12 @@
 > object they make is an object of COM, and an interface pointer a DLL writes into an object variable through `VarPtr`
 > makes it that object, as in VB6. **A project of big user controls compiles in about a minute** the first time (the
 > program that asks the controls for their properties is built without optimization: fafalone's ucShellBrowse demos
-> took more than 40 minutes).
+> took more than 40 minutes). **Make compiles a unit of C of more than 24 MB without optimization** (the 107 MB of a
+> registered ucShellBrowse; Linux and mingw): about five minutes instead of twenty, or of more than forty with mingw.
+> **On Windows, an interface pointer a DLL writes into an object variable passed `As Any`**
+> (`PSGetPropertyDescription(key, riid, ppd)`, `SHGetImageList(..., imlSys16)`) makes it that object of COM, as in
+> VB6: fafalone's ucPrinterComboEx and all eleven demos of his ShellControls (ucShellBrowse, ucShellTree) start on
+> 32-bit Windows 7 (some of their lists stay empty there yet).
 
 > **2.0.0**: **the new icon** of LinBASIC Studio, everywhere: the windows of the IDE and its About box,
 > the tools that run on their own, the AppImage (in every size of the desktop's icon theme) and
