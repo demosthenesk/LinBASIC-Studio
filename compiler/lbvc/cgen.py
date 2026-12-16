@@ -775,7 +775,7 @@ class Compiler:
                 continue
             kinds += k
             iids.append(iid)
-        if mem.get('optcount') == -1:           # [vararg] (a ParamArray of VB6: MR's IReportDriver.PrintReport):
+        if mem.get('optcount') == -1:           # [vararg] (a ParamArray of VB6: IReportDriver.Render, c_impl):
             if not kinds or kinds[-1] != 'A':     # the arguments from the last one on, gathered by com.c
                 return None
             kinds = kinds[:-1] + 'P'
@@ -1001,7 +1001,7 @@ class Compiler:
                 depth += 1
             if t is None and not letter:
                 # a class of a library LinBASIC has itself (ADODB, ADOX, DAO, RDO ...: data/vb6/typelibs, no type
-                # library of the program): ADODB.Connection of MR's IReportDriver.Init - an object all the same
+                # library of the program): ADODB.Connection of IReportDriver.Init (c_impl) - an object all the same
                 from .reflibs import known_kind
                 if known_kind(ref if '.' in ref else f"{lib}.{ref}") in ('interface', 'dispatch', 'coclass'):
                     letter, pl = 'o', pl - 1
@@ -1111,7 +1111,7 @@ class Compiler:
                     if (kl.lower() == 'a' and not flags & 8 and p.params and getattr(p.params[-1], 'paramarray', False)
                             and all((r[3] if len(r) > 3 else 1) & 8 for r in sig['params'][i + 1:])):
                         kl = 'P'                  # [vararg] SAFEARRAY(VARIANT) * of the interface for a ParamArray
-                        #                           (MR's IReportDriver.PrintReport): its elements, the arguments
+                        #                           (IReportDriver.Render, c_impl): its elements, the arguments
                     ud = '0'
                     if kl.lower() == 'r':         # a record: its vb_udt (com.c vb_comvt_call converts it)
                         ref = str(raw[2] or '').split('.')[-1].lower()
@@ -2678,8 +2678,8 @@ class Compiler:
 
     def ocast(self, c, to):
         """the object c as the class to: a class of a library of the runtime (ADODB, DAO ...) also takes an object of
-        COM (vb_ocast_lib: MDAC's own Connection a VB6 host gives to Init(ByVal Connection As ADODB.Connection) of a
-        class that Implements MR's IReportDriver)"""
+        COM (vb_ocast_lib: MDAC's own Connection a VB6 host gives to Init(ByVal Conn As ADODB.Connection) of a
+        class that Implements an interface such as IReportDriver of c_impl)"""
         r = self.cls_ref(to)
         return f"vb_ocast_lib({c}, {r})" if r.startswith('&vb_cls_') else f"vb_ocast({c}, {r})"
 
@@ -3141,8 +3141,8 @@ class Compiler:
             if icm is not None:
                 own += self.own_vtable(icm, k, th, out, tag=f"impl_{cident(ik)}", impl=ci)
         if ci.com_impls or own:                  # Implements Lib.IFace: the vtables COM calls
-            # (its errors name the class's own file: the last module compiled was named before - MR's real project
-            # gave modFileUploadVB6.bas(15, 1) for an Implements of a class)
+            # (its errors name the class's own file: the last module compiled was named before - a real project
+            # gave a Public declaration of another module for an Implements of a class; c_implerr)
             saved_file = self.cur_mod_file
             self.cur_mod_file = dict((m.lower(), a.file) for m, a in self.modules).get(key, saved_file)
             try:

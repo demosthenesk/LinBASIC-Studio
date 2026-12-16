@@ -624,6 +624,7 @@ vbs vb_dir(vbs pattern, vb_i32 attr, vb_i32 has_pattern)
     return vb_stmp(0);
 }
 
+vb_i32 vb_app_in_dll;                     /* an ActiveX DLL (comserver.c): App.Path is the DLL's folder */
 vbs vb_app_path(void)
 {
     extern const char *vb_argv0(void);
@@ -638,7 +639,9 @@ vbs vb_app_path(void)
         while (n > 1 && (b[n - 1] == '/' || b[n - 1] == '\\') && !(n == 3 && b[1] == ':')) b[--n] = 0;
         return vb_sfromutf8(b);
     }
-    vbos_exe_path(b, sizeof b);
+    b[0] = 0;
+    if (vb_app_in_dll) snprintf(b, sizeof b, "%s", vb_argv0());   /* (VB6: the folder of the DLL, not of its client) */
+    else vbos_exe_path(b, sizeof b);
     n = (long)strlen(b);
     if (n <= 0) { snprintf(b, sizeof b, "%s", vb_argv0()); n = (long)strlen(b); }
     b[n] = 0;

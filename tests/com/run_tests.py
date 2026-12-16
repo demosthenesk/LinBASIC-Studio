@@ -18,8 +18,9 @@ sys.path.insert(0, os.path.join(HERE, '..', '..', 'compiler'))
 from lbvc.driver import compile_project, build_exe, find_runtime, comhost_exe   # noqa: E402
 
 TESTS = ['c_com1', 'c_com2', 'c_typeof', 'c_tlbapi', 'c_implnh', 'c_named', 'c_vtbl', 'c_vtblerr', 'c_privtype', 'c_tlblibq',
-         'c_vbs', 'c_ipd', 'c_ipderr']   # c_vbs: the ScriptControl of the runtime (vbscript.c, task #57): no Wine, VB6's output
-# exactly; c_ipd: Implements of MR's IReportDriver (an ADODB.Connection, a ParamArray; VB6 oracle VB-TESTS/DEV-IPD/c_ipd)
+         'c_vbs', 'c_impl', 'c_implerr']   # c_vbs: the ScriptControl of the runtime (vbscript.c, task #57): no Wine, VB6's
+# output exactly; c_impl: Implements of an interface of a type library (LbImplTest.dll, a VB6 ActiveX DLL) whose members
+# take an ADODB.Connection, a ParamArray, an object ByVal / ByRef, return an array (VB6 oracle VB-TESTS/DEV-IMPL/c_impl)
 # Windows programs (in Wine, which gives COM in the process): vtable calls reach the object itself (issue #2);
 # expected/out.txt is VB6's (VB-TESTS/DEV-15/c_vtbl, with the LbVt.tlb mktlb.exe /vtbl made there)
 WIN_TESTS = {'c_vtbl'}
@@ -54,11 +55,10 @@ COMPILE_ERRORS = {
 }
 
 
-# compile errors whose place is checked too: (project, file, line, part of the message). c_ipderr: an Implements error
-# of a class names the class's own file and its Implements line, not the module compiled last (MR's RptDrv.cls was
-# reported as modFileUploadVB6.bas(15, 1), task #60)
+# compile errors whose place is checked too: (project, file, line, part of the message). c_implerr: an Implements error
+# of a class names the class's own file and its Implements line, not the module compiled last (task #60)
 COMPILE_PLACES = {
-    'c_ipderr': [('IpdErr.vbp', 'RptDrv.cls', 16, "needs to implement 'Counter' for interface 'IReportDriver'")],
+    'c_implerr': [('ImplErr.vbp', 'RptDrv.cls', 16, "needs to implement 'Count' for interface 'IReportDriver'")],
 }
 
 

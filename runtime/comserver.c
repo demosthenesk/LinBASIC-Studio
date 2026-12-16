@@ -209,6 +209,7 @@ static void start(void)
         if (sl) { *sl = 0; _putenv(env); }
     }
     if (is_exe) vb_init(exe_argc, exe_argv); else vb_init(1, argv);
+    if (!is_exe) vb_app_in_dll = 1;   /* App.Path: the DLL's folder, as VB6 */
     /* App.NonModalAllowed: a DLL / .ocx shows a modeless form only in a host that has VB's runtime (VB6: error 406
        in cscript, oracle DEV-21/frmsrv) */
     if (!is_exe) vb_nonmodal_allowed = GetModuleHandleA("msvbvm60.dll") || GetModuleHandleA("msvbvm50.dll");

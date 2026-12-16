@@ -1,0 +1,10 @@
+Type=Exe
+Reference=*\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\Windows\system32\stdole2.tlb#OLE Automation
+Reference=*\G{EF53050B-882E-4776-B643-EDA472E8E3F2}#2.7#0#C:\Program Files\Common Files\System\ado\msado27.tlb#Microsoft ActiveX Data Objects 2.7 Library
+Reference=*\G{0D3DD775-84D9-43B3-99D4-003C73945CEC}#1.0#0#LbImplTest.dll#LbImplTest
+Class=RptDrv; RptDrv.cls
+Module=ModA; ModA.bas
+Module=ModB; ModB.bas
+Startup="Sub Main"
+ExeName32="ImplErr.exe"
+Name="ImplErr"

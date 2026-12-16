@@ -63,6 +63,7 @@ extern VB_IMPORT void *vb_ec_home;            /* a COM server in a run of the ID
 extern VB_IMPORT vb_i32 vb_dbg_server;         /* a COM server in a run of the IDE: its errors go to the program
                                                    that called it (Break on Unhandled Errors does not stop) */
 extern VB_IMPORT vb_i32 vb_nonmodal_allowed;   /* App.NonModalAllowed: 0 in a COM server whose host is no VB program */
+extern VB_IMPORT vb_i32 vb_app_in_dll;           /* App.Path of an ActiveX DLL: the folder of the DLL (comserver.c) */
 extern VB_IMPORT vb_i32 vb_fpstore;      /* the pending error is a floating-point one: the result is stored */
 void vb_fpraise(vb_i32 number);          /* error 6 / 11 of a floating-point operation (none without checks) */
 void vb_raise(vb_i32 number);                  /* run-time error with the standard text */

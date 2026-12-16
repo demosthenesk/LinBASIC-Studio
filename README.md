@@ -4,6 +4,15 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **Since 2.1.1**: **COM calls of a LinBASIC program**: `Set obj.Property = x` whose value parameter is an object
+> `ByRef` (an `[in, out]` `IDispatch **`) no longer gives the object back a second time (a VB6 object given this way
+> crashed the program when it was released later); a call that returns an array (`Property Get Items() As String()`)
+> gives the array (it was Empty). **`App.Path` in an ActiveX DLL** is the folder of the DLL, as VB6 (it was the folder
+> of its client). **Implements of every interface of a large type library of a real project** (dual interfaces with
+> enums of the library and of VBA, objects `ByVal` and `ByRef`, optional parameters with defaults, `ParamArray`, arrays,
+> ADO objects) checked against VB6 both ways: a VB6 program calling a LinBASIC DLL and a LinBASIC program calling a
+> VB6 DLL give the same results. The tests of Implements use a type library of their own (`LbImplTest`).
+
 > **2.1.1**: **Innovasys FramePlus** (`FraPlus1.ocx`, the frame of the Innovasys Freeware Component Suite) on
 > every target: its nine styles (default, header, themed header, tab, themed tab, the two gradients, inner wedge),
 > borders, background picture, the checkbox of the caption with `Check` / `AfterCheck` and `AutoChildManagement`
@@ -17,10 +26,10 @@
 > sizes itself (`AutoSize`, `UserControl.Height = …`) gets the size it asks for on a form whose `ScaleMode` is not
 > twips too, as under VB6 (the HTML label of the suite's demonstrations was 15 times too tall on a form in pixels
 > and covered the controls below it). **Implements of an interface of a type library whose members take objects of
-> ADO, DAO, RDO …** (`Init(ByVal Connection As ADODB.Connection, …)`): it compiles, and the class gets the
+> ADO, DAO, RDO …** (`Init(ByVal Conn As ADODB.Connection, …)`): it compiles, and the class gets the
 > `Connection` a VB6 program gives it (MDAC's own object, used as it is); an interface that is a class of an ActiveX
 > DLL of VB6 (`Implements LbImplTest.IReportDriver`) uses its default interface, as VB6; a `ParamArray` member
-> of such an interface (`PrintReport(ParamArray Params())`) works both ways; an error of an `Implements` names the
+> of such an interface (`Render(ParamArray Params())`) works both ways; an error of an `Implements` names the
 > class's own file. A LinBASIC program that gives its own ADO object to code of VB6 behind such an interface gets
 > error 13 (Type mismatch): MDAC's interfaces are not those of LinBASIC's ADO.
 

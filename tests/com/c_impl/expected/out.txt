@@ -1,0 +1,24 @@
+ADOX Create err 0
+cn.Open err 0 state 1
+Count=42 Code=7 Name=Report One Title=Sample Ltd err 0
+Init: conn Nothing=False target=Target1 header=Head footer=Foot preview=True caption=Cap ext=Integer:5
+Init: TypeName(conn)=Connection err 0
+Init: conn.State=1 err 0
+Init: Execute err 0 
+Init: rs(0)=2 err 0
+Init=True err 0
+Render: n=3 [1] [two] [True]
+Render=True err 0
+Render: n=0
+Render()=True err 0
+Save: Nothing=False
+Items: 0 To 2 a,b,c err 0
+Set Channel: Nothing=False
+Set Channel err 0 o=Collection 1
+Channel Is o: True err 0
+Channel after release: Collection 1 err 0
+Pages: 2 NO
+Pages: 5 NO
+Pages: 3 X
+Pages()=20 Pages(5)=50 Pages(3, "X")=30 err 0
+Term

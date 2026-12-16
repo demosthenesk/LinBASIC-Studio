@@ -2477,7 +2477,7 @@ vbvar vb_com_call(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 argc, vbvar 
        RC6's cCairoContext.Rectangle x, y, w, h - its DrawInsideBounds As Boolean): missing, below the type's zero */
     vbvar padv[16];
     vbvar *argv0 = argv; vb_i32 argc0 = argc;   /* (ByRef values go back into the caller's, not into the copies) */
-    /* [vararg] (P, the last: a ParamArray of VB6 - MR's IReportDriver.PrintReport): the arguments from there on go
+    /* [vararg] (P, the last: a ParamArray of VB6 - IReportDriver.Render of tests/com/c_impl): the arguments from there on go
        in a SAFEARRAY of Variants, by reference, as VB6 passes them */
     vbvar packed = vb_v_empty();
     if (n > 0 && d->kinds[n - 1] == 'P' && n <= 16) {
@@ -2545,6 +2545,10 @@ vbvar vb_com_call(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 argc, vbvar 
             store[n].vt = rv;
             ole.VariantInit(&pass[n]);
             if (rv == VT_VARIANT) { pass[n].vt = VT_BYREF | VT_VARIANT; pass[n].pvarVal = &store[n]; store[n].vt = VT_EMPTY; }
+            else if ((d->ret | 0x20) == 'a') {  /* an array (Property Get ... As String()): a SAFEARRAY ** - its type below */
+                store[n].vt = VT_EMPTY; store[n].parray = 0;
+                pass[n].vt = VT_BYREF | VT_ARRAY | VT_VARIANT; pass[n].pparray = &store[n].parray;
+            }
             else { pass[n].vt = (VARTYPE)(VT_BYREF | rv); pass[n].byref = &store[n].lVal; }
             vts[n] = pass[n].vt;
             pp[n] = &pass[n];
@@ -2562,8 +2566,16 @@ vbvar vb_com_call(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 argc, vbvar 
             RAISE_COM_AT(hr, 0);
         }
         else {
+            /* (the value of a Property Let / Set is an expression - the right side of the assignment, given without a
+               reference of its own: a [in, out] value parameter changes nothing of the caller's, as in VB6) */
+            vb_i32 back = (kind & (VBM_LET | VBM_SET)) && argc0 > 0 ? argc0 - 1 : argc0;
             for (vb_i32 i = 0; i < n && !vb_errpend; i++)
-                if (d->kinds[i] >= 'A' && d->kinds[i] <= 'Z' && i < argc0) vb_vset(&argv0[i], from_variant(&store[i]));
+                if (d->kinds[i] >= 'A' && d->kinds[i] <= 'Z' && i < back) vb_vset(&argv0[i], from_variant(&store[i]));
+            if (d->ret && !vb_errpend && (d->ret | 0x20) == 'a' && store[n].parray) {
+                VARTYPE et = VT_VARIANT;
+                ole.SafeArrayGetVartype(store[n].parray, &et);
+                store[n].vt = (VARTYPE)(VT_ARRAY | et);
+            }
             if (d->ret && !vb_errpend) {
                 if ((d->ret | 0x20) == 'o') {
                     IUnknown *u = store[n].punkVal;
