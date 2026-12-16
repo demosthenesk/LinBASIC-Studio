@@ -18,7 +18,8 @@ sys.path.insert(0, os.path.join(HERE, '..', '..', 'compiler'))
 from lbvc.driver import compile_project, build_exe, find_runtime, comhost_exe   # noqa: E402
 
 TESTS = ['c_com1', 'c_com2', 'c_typeof', 'c_tlbapi', 'c_implnh', 'c_named', 'c_vtbl', 'c_vtblerr', 'c_privtype', 'c_tlblibq',
-         'c_vbs']   # c_vbs: the ScriptControl of the runtime (vbscript.c, task #57): no Wine, VB6's output exactly
+         'c_vbs', 'c_ipd', 'c_ipderr']   # c_vbs: the ScriptControl of the runtime (vbscript.c, task #57): no Wine, VB6's output
+# exactly; c_ipd: Implements of MR's IReportDriver (an ADODB.Connection, a ParamArray; VB6 oracle VB-TESTS/DEV-IPD/c_ipd)
 # Windows programs (in Wine, which gives COM in the process): vtable calls reach the object itself (issue #2);
 # expected/out.txt is VB6's (VB-TESTS/DEV-15/c_vtbl, with the LbVt.tlb mktlb.exe /vtbl made there)
 WIN_TESTS = {'c_vtbl'}
@@ -51,6 +52,27 @@ COMPILE_ERRORS = {
     'c_vtblerr': [('VoidPp.vbp', 'Function or interface marked as restricted, or the function uses an Automation type '
                                  'not supported in Visual Basic')],
 }
+
+
+# compile errors whose place is checked too: (project, file, line, part of the message). c_ipderr: an Implements error
+# of a class names the class's own file and its Implements line, not the module compiled last (MR's RptDrv.cls was
+# reported as modFileUploadVB6.bas(15, 1), task #60)
+COMPILE_PLACES = {
+    'c_ipderr': [('IpdErr.vbp', 'RptDrv.cls', 16, "needs to implement 'Counter' for interface 'IReportDriver'")],
+}
+
+
+def compile_places(name):
+    from lbvc.lexer import VBError
+    bad = []
+    for vbp, fname, line, msg in COMPILE_PLACES[name]:
+        try:
+            compile_project([os.path.join(HERE, name, vbp)], 'cp1252')
+            bad.append(f'{vbp}: compiled (expected: {fname}({line}): {msg})')
+        except VBError as e:
+            if msg not in e.msg or os.path.basename(str(e.file or '')) != fname or e.line != line:
+                bad.append(f'{vbp}: {e} (expected: {fname}({line}): {msg})')
+    return bad
 
 
 def compile_errors(name):
@@ -116,6 +138,13 @@ def main():
         os.environ.setdefault('LBVC_TYPELIB_PATH', os.path.join(os.environ['VB6_REA'], 'System32'))
     fails = 0
     for n in names:
+        if n in COMPILE_PLACES:
+            bad = compile_places(n)
+            print(f'FAIL {n}' if bad else f'PASS {n} (the place of the compile error)')
+            for b in bad:
+                print('    ' + b)
+            fails += bool(bad)
+            continue
         if n in COMPILE_ERRORS:
             bad = compile_errors(n)
             print(f'FAIL {n}' if bad else f'PASS {n} (the compile errors of VB6)')

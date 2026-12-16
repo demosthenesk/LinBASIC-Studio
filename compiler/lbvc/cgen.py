@@ -99,7 +99,7 @@ class E:
 
 
 # the .ocx libraries whose controls the forms runtime has (ocx.inc); their objects are late bound
-OCX_LIBS = {'buttonplusctl', 'mscomctllib', 'comctllib', 'mscomctl2', 'comct2lib', 'msflexgridlib', 'tabdlg', 'richtextlib',
+OCX_LIBS = {'buttonplusctl', 'frameplusctl', 'scrollbarplusctl', 'mscomctllib', 'comctllib', 'mscomctl2', 'comct2lib', 'msflexgridlib', 'tabdlg', 'richtextlib',
             'picclip', 'mschart20lib', 'mscomdlg', 'mci', 'mscommlib', 'msadodclib', 'msdatagridlib',
             'msdatalistlib', 'msdatareportlib', 'stdformat', 'sysinfolib', 'mswinsocklib', 'inetctlsobjects',
             'msmask', 'msdbgrid', 'msdbctls', 'comctl3', 'msrdc', 'msdatarepeaterlib', 'msmapi',
@@ -120,6 +120,8 @@ OCX_TYPES = {'node', 'nodes', 'listitem', 'listitems', 'listsubitem', 'listsubit
              'anipushbutton', 'mhstate',
              # Innovasys ButtonPlus (runtime/forms/ocx_btnplus.inc, 16/12/2026)
              'buttonplus', 'dropdownitems', 'dropdownitem',
+             # Innovasys FramePlus, ScrollbarPlus (ocx_frameplus.inc, ocx_sbplus.inc, 16/12/2026)
+             'frameplus', 'scrollbarplus',
              # Microsoft Agent (runtime/forms/ocx_agent.inc, Phase 17)
              'iagentctl', 'iagentctlex', 'iagentctlcharacters', 'iagentctlcharacter', 'iagentctlcharacterex',
              'iagentctlballoon', 'iagentctlballoonex', 'iagentctlcommands', 'iagentctlcommandsex', 'iagentctlcommand',
@@ -620,6 +622,15 @@ class Compiler:
         interface and of those it derives from, but IUnknown's and IDispatch's), or None"""
         from .symbols import ext_type
         doc, t = ext_type(name)
+        shown = t['name'] if t is not None else None     # (the procedures are IReportDriver_Init ...)
+        if t is not None and t['kind'] == 'coclass':
+            # a class of an ActiveX DLL of VB6 (Implements LbImplTest.IReportDriver, a PublicNotCreatable
+            # class): its default interface (_IReportDriver), as VB6 does
+            imp = [i for i in t.get('implements', []) if not i.get('source')]
+            imp = [i for i in imp if i.get('default')] or imp
+            t = None
+            if imp:
+                doc, t = ext_type(f"{doc['library']}.{imp[0]['name'].split('.')[-1]}")
         if t is None or t['kind'] not in ('interface', 'dispatch') or not t.get('guid'):
             return None
         if t['kind'] == 'dispatch' and 'dual' not in t.get('flags', []):
@@ -656,7 +667,7 @@ class Compiler:
                 if key not in seen:
                     seen.add(key)
                     members.append(m)
-        return {'name': t['name'], 'iid': t['guid'], 'dual': dual, 'members': members, 'lib': doc['library']}
+        return {'name': shown or t['name'], 'iid': t['guid'], 'dual': dual, 'members': members, 'lib': doc['library']}
 
     def com_t_of(self, t, tnode):
         """x As Lib.IFace / Lib.Class of a type library: the name of the type, for early binding, or None"""
@@ -754,11 +765,20 @@ class Compiler:
                 _, rt = ext_type(raw[2] if '.' in raw[2] else f"{iface['lib']}.{raw[2]}")
                 if rt is not None and rt.get('guid') and rt['kind'] in ('interface', 'dispatch'):
                     iid = f'"{rt["guid"]}"'
+                elif rt is None:                  # ADODB.Connection (a library LinBASIC has itself): MDAC's
+                    from .reflibs import known_iid  # _Connection - our own object has it not: error 13, as VB6,
+                    g = known_iid(raw[2] if '.' in raw[2] else f"{iface['lib']}.{raw[2]}")   # not a crash
+                    if g:
+                        iid = f'"{g}"'
             if flags & 8:
                 ret, riid = f"'{k.lower()}'", iid
                 continue
             kinds += k
             iids.append(iid)
+        if mem.get('optcount') == -1:           # [vararg] (a ParamArray of VB6: MR's IReportDriver.PrintReport):
+            if not kinds or kinds[-1] != 'A':     # the arguments from the last one on, gathered by com.c
+                return None
+            kinds = kinds[:-1] + 'P'
         n = self.__dict__.setdefault('_ncc', [0])
         n[0] += 1
         i = n[0]
@@ -781,6 +801,10 @@ class Compiler:
                 defs.append(f"vb_v_l((vb_i32){d})")
             elif isinstance(d, float):
                 defs.append(f"vb_v_d({d!r})")
+            elif isinstance(d, str) and 'hasdefault' in fl:
+                # a String / Variant [defaultvalue] (Innovasys InnovaDemo1 MenuItems.Add Key = "", Before = "": VB6
+                # passes "", the .ocx raised error 5 for the missing ones - VB-TESTS/DEV-INNOVA, 16/12/2026)
+                defs.append(f"vb_v_s({self.strlit(d)})")
             elif 'optional' in fl or 'hasdefault' in fl:
                 defs.append('vb_v_missing()')
             else:
@@ -975,6 +999,12 @@ class Compiler:
                     break
                 _, t = ext_type(a if '.' in a else f"{lib}.{a}")
                 depth += 1
+            if t is None and not letter:
+                # a class of a library LinBASIC has itself (ADODB, ADOX, DAO, RDO ...: data/vb6/typelibs, no type
+                # library of the program): ADODB.Connection of MR's IReportDriver.Init - an object all the same
+                from .reflibs import known_kind
+                if known_kind(ref if '.' in ref else f"{lib}.{ref}") in ('interface', 'dispatch', 'coclass'):
+                    letter, pl = 'o', pl - 1
             if t is not None and t['kind'] in ('interface', 'dispatch', 'coclass'):
                 letter, pl = 'o', pl - 1          # IFoo *: an object passed by value
             elif t is not None and t['kind'] == 'enum':
@@ -1078,6 +1108,10 @@ class Compiler:
                 for i, raw in enumerate(sig['params']):
                     flags = raw[3] if len(raw) > 3 else 1
                     kl = self.com_kind(raw, iface['lib'], node)
+                    if (kl.lower() == 'a' and not flags & 8 and p.params and getattr(p.params[-1], 'paramarray', False)
+                            and all((r[3] if len(r) > 3 else 1) & 8 for r in sig['params'][i + 1:])):
+                        kl = 'P'                  # [vararg] SAFEARRAY(VARIANT) * of the interface for a ParamArray
+                        #                           (MR's IReportDriver.PrintReport): its elements, the arguments
                     ud = '0'
                     if kl.lower() == 'r':         # a record: its vb_udt (com.c vb_comvt_call converts it)
                         ref = str(raw[2] or '').split('.')[-1].lower()
@@ -1092,7 +1126,7 @@ class Compiler:
                         cdecl.append(f"{self.COM_CTYPE[kl.lower()]} *a{i}")
                         continue
                     kinds += kl
-                    ct = self.COM_CTYPE[kl.lower()]
+                    ct = self.COM_CTYPE['a' if kl.lower() == 'p' else kl.lower()]
                     cdecl.append(f"{ct} {'*' if kl.isupper() else ''}a{i}")
                 idx = len(slots)
                 fname = f"CVF_{k}_{j}_{idx}"
@@ -1376,10 +1410,14 @@ class Compiler:
         'keystatlib.mhstate'} | {
         'smdiinactivex.mdiactivex',   # 16/12/2026: Michael Wallner's MDIActiveX (MDI children from an ActiveX DLL)
         'buttonplusctl.buttonplus',   # 16/12/2026: Innovasys ButtonPlus (ocx_btnplus.inc)
+        'frameplusctl.frameplus',     # 16/12/2026: Innovasys FramePlus (ocx_frameplus.inc)
+        'scrollbarplusctl.scrollbarplus',   # 16/12/2026: Innovasys ScrollbarPlus (ocx_sbplus.inc)
         'msscriptcontrolctl.scriptcontrol'}   # the Script Control (ocx.inc OcxScript, runtime/vbscript.c)
     # controls of an .ocx the forms runtime has, whose .ocx a 32-bit program of Windows still uses, as VB6 (the
     # native one: Linux, Windows 64; LBVC_NATIVE_OCX=1: there too)
-    WIN32_REAL_OCX = {'buttonplusctl.buttonplus', 'msscriptcontrolctl.scriptcontrol'}
+    # (FramePlus is a container: the controls of the program cannot go inside the window of the .ocx, so the native
+    # one on Windows 32 too - VB-TESTS/DEV-INNOVA/lb32)
+    WIN32_REAL_OCX = {'buttonplusctl.buttonplus', 'scrollbarplusctl.scrollbarplus', 'msscriptcontrolctl.scriptcontrol'}
     DB_OCX = {'msadodclib.adodc', 'msdatagridlib.datagrid', 'msdatalistlib.datalist', 'msdatalistlib.datacombo',
               'msdbgrid.dbgrid', 'msdbctls.dblist', 'msdbctls.dbcombo', 'msrdc.msrdc', 'msdatarepeaterlib.datarepeater'}
 
@@ -2638,6 +2676,13 @@ class Compiler:
             return f'vb_oauto_comp({ptr}, "{c_utf8(t[2:])}")'
         return f"vb_oauto({ptr}, {self.cls_ref(t)})"
 
+    def ocast(self, c, to):
+        """the object c as the class to: a class of a library of the runtime (ADODB, DAO ...) also takes an object of
+        COM (vb_ocast_lib: MDAC's own Connection a VB6 host gives to Init(ByVal Connection As ADODB.Connection) of a
+        class that Implements MR's IReportDriver)"""
+        r = self.cls_ref(to)
+        return f"vb_ocast_lib({c}, {r})" if r.startswith('&vb_cls_') else f"vb_ocast({c}, {r})"
+
     def cls_ref(self, t):
         """C pointer to the vb_class of an object type (0 for Object)"""
         if t == 'Object':
@@ -3096,7 +3141,14 @@ class Compiler:
             if icm is not None:
                 own += self.own_vtable(icm, k, th, out, tag=f"impl_{cident(ik)}", impl=ci)
         if ci.com_impls or own:                  # Implements Lib.IFace: the vtables COM calls
-            form += f', {self.com_vtables(ci, k, th, out, own)}'
+            # (its errors name the class's own file: the last module compiled was named before - MR's real project
+            # gave modFileUploadVB6.bas(15, 1) for an Implements of a class)
+            saved_file = self.cur_mod_file
+            self.cur_mod_file = dict((m.lower(), a.file) for m, a in self.modules).get(key, saved_file)
+            try:
+                form += f', {self.com_vtables(ci, k, th, out, own)}'
+            finally:
+                self.cur_mod_file = saved_file
         if ci.persistable:                       # Phase 24: its CLSID and events for PropertyBag
             if not (ci.com_impls or own):
                 form += ', 0'
@@ -3989,17 +4041,17 @@ class ProcGen:
                 if to == 'Object':
                     return c
                 if f == 'Object':
-                    return f"vb_ocast({c}, {self.c.cls_ref(to)})"
+                    return self.c.ocast(c, to)
                 if self.c.implements(f[2:], to[2:]):            # class -> its interface: a view
                     return f"vb_oview({c}, {self.c.cls_ref(to)})"
                 if self.c.implements(to[2:], f[2:]):           # interface -> class: checked when it runs
-                    return f"vb_ocast({c}, {self.c.cls_ref(to)})"
+                    return self.c.ocast(c, to)
                 # unrelated classes: VB6 compiles it and asks the object when it runs (error 13 if it has no such
                 # interface; oracle DEV-22/setcls; SimplyVBUnit Set ITest = <TestFixture> that is a TestSuite)
-                return f"vb_ocast({c}, {self.c.cls_ref(to)})"
+                return self.c.ocast(c, to)
             if f == 'Variant':
                 oc = f"vb_v2obj({c})"
-                return oc if to == 'Object' else f"vb_ocast({oc}, {self.c.cls_ref(to)})"
+                return oc if to == 'Object' else self.c.ocast(oc, to)
             self.err("type mismatch (object required)", node)
         if is_obj(f):
             if to == 'Variant':

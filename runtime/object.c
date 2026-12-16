@@ -177,6 +177,14 @@ vbobj vb_ocast(vbobj o, const vb_class *c)
     return 0;
 }
 
+/* Set x = y with x As ADODB.Connection (a class of a library the runtime has itself): an object of COM of that library
+   (MDAC's Connection given by a VB6 program through an interface) is used as it is, late bound, as VB6 has it */
+vbobj vb_ocast_lib(vbobj o, const vb_class *c)
+{
+    if (o && vb_is_com(vb_oid(o))) return vb_oid(o);
+    return vb_ocast(o, c);
+}
+
 void *vb_ofields(vbobj o, void *dummy)
 {
     if (!o) { vb_raise(91); return dummy; }

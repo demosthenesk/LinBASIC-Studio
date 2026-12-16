@@ -249,6 +249,7 @@ int vb_ax_has_focus(void *ax) { (void)ax; return 0; }
 void vb_ax_sendkey(int vk, int ch, int mods) { (void)vk; (void)ch; (void)mods; }
 int vb_com_same(vbobj a, vbobj b) { (void)a; (void)b; return 0; }
 void vb_com_set_early(int on) { (void)on; }
+vbobj vb_com_ccw_self(void) { return 0; }
 
 #else
 
@@ -503,6 +504,8 @@ static void ask_errorinfo(IUnknown *u, const IID *iid)
     ISupportErrorInfo_Release(sei);
 }
 
+static void raise_com(HRESULT hr, EXCEPINFO *ei);
+#define RAISE_COM_AT(h, e) ((getenv("VBRT_TRACE") ? fprintf(stderr, "com: raise at com.c:%d\n", __LINE__) : 0), raise_com(h, e))
 static void raise_com(HRESULT hr, EXCEPINFO *ei)
 {
     if (getenv("VBRT_TRACE")) fprintf(stderr, "com: error %08lx%s\n", (unsigned long)hr, ei ? " (EXCEPINFO)" : "");
@@ -918,7 +921,7 @@ static vbvar com_invoke(comobj *c, DISPID id, WORD flags, vb_i32 argc, vbvar *ar
         _snwprintf(t, 256, L"Method '%ls' of object '%ls' failed", m, o);
         t[255] = 0;
         method_txt = t;
-        raise_com(hr, hr == DISP_E_EXCEPTION ? &ei : 0);
+        RAISE_COM_AT(hr, hr == DISP_E_EXCEPTION ? &ei : 0);
         method_txt = 0;
     }
     else {
@@ -943,7 +946,7 @@ static vbvar com_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     if (!c->disp) { vb_raise(438); return vb_v_empty(); }
     HRESULT hr;
     DISPID id = com_dispid(c, name, &hr);
-    if (FAILED(hr)) { raise_com(hr, 0); return vb_v_empty(); }
+    if (FAILED(hr)) { RAISE_COM_AT(hr, 0); return vb_v_empty(); }
     WORD flags = kind == VBM_LET ? DISPATCH_PROPERTYPUT : kind == VBM_SET ? DISPATCH_PROPERTYPUTREF
                : (WORD)(DISPATCH_METHOD | DISPATCH_PROPERTYGET);
     if (getenv("VBRT_TRACE")) fprintf(stderr, "com: member %s id %ld\n", name, (long)id);
@@ -978,7 +981,7 @@ vbvar vb_com_named(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *a
     }
     HRESULT hr = IDispatch_GetIDsOfNames(c->disp, &g_IID_NULL, w, (UINT)nn + 1, LOCALE_USER_DEFAULT, ids);
     if (FAILED(hr)) {
-        if (ids[0] == DISPID_UNKNOWN) raise_com(hr, 0);
+        if (ids[0] == DISPID_UNKNOWN) RAISE_COM_AT(hr, 0);
         else vb_raise(448);
         goto out;
     }
@@ -991,7 +994,7 @@ vbvar vb_com_named(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *a
     EXCEPINFO ei; memset(&ei, 0, sizeof ei);
     UINT argerr = 0;
     hr = IDispatch_Invoke(c->disp, ids[0], &g_IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_METHOD | DISPATCH_PROPERTYGET, &dp, &res, &ei, &argerr);
-    if (FAILED(hr)) raise_com(hr, hr == DISP_E_EXCEPTION ? &ei : 0);
+    if (FAILED(hr)) RAISE_COM_AT(hr, hr == DISP_E_EXCEPTION ? &ei : 0);
     else r = from_variant(&res);
     ole.VariantClear(&res);
 out:
@@ -1012,7 +1015,7 @@ static vb_i32 com_each_count(vbobj o)
     EXCEPINFO ei; memset(&ei, 0, sizeof ei);
     HRESULT hr = IDispatch_Invoke(c->disp, DISPID_NEWENUM, &g_IID_NULL, LOCALE_USER_DEFAULT,
                                   DISPATCH_METHOD | DISPATCH_PROPERTYGET, &dp, &res, &ei, 0);
-    if (FAILED(hr)) { raise_com(hr, hr == DISP_E_EXCEPTION ? &ei : 0); return 0; }
+    if (FAILED(hr)) { RAISE_COM_AT(hr, hr == DISP_E_EXCEPTION ? &ei : 0); return 0; }
     IUnknown *u = res.vt == VT_UNKNOWN || res.vt == VT_DISPATCH ? res.punkVal : 0;
     IEnumVARIANT *en = 0;
     if (!u || FAILED(IUnknown_QueryInterface(u, &g_IID_IEnumVARIANT, (void **)&en)) || !en) {
@@ -1321,6 +1324,10 @@ static void dispatch_byref_back(DISPPARAMS *dp, vb_i32 argc, vbvar *orig, vbvar 
         }
     }
 }
+/* the object a COM client is calling now (IDispatch::Invoke of its CCW): the forms runtime gives the Extender of an
+   ActiveX control its Left / Top / Width / Height in twips to the control itself (vb_com_ccw_self) */
+static vbobj ccw_self_now;
+vbobj vb_com_ccw_self(void) { return ccw_self_now; }
 static HRESULT STDMETHODCALLTYPE ccw_invoke(IDispatch *This, DISPID id, REFIID riid, LCID lcid, WORD flags,
                                             DISPPARAMS *dp, VARIANT *res, EXCEPINFO *ei, UINT *argerr)
 {
@@ -1346,7 +1353,10 @@ static HRESULT STDMETHODCALLTYPE ccw_invoke(IDispatch *This, DISPID id, REFIID r
         if (orig) vb_vset(&orig[i], argv[i]);
     }
     vbvar r = vb_v_empty();
+    vbobj was = ccw_self_now;
+    ccw_self_now = w->obj;
     if (!vb_errpend) r = vb_late_o(w->obj, name, kind, argc, argv);
+    ccw_self_now = was;
     HRESULT hr = S_OK;
     if (!vb_errpend) {
         dispatch_byref_back(dp, argc, orig, argv);
@@ -2421,7 +2431,7 @@ vbobj vb_com_from_unk(void *unk)            /* takes the reference of unk; a sta
     return r;
 }
 
-void vb_com_hrchk(vb_i32 hr) { if (hr < 0 && !vb_errpend) raise_com((HRESULT)hr, 0); }
+void vb_com_hrchk(vb_i32 hr) { if (hr < 0 && !vb_errpend) RAISE_COM_AT((HRESULT)hr, 0); }
 void *vb_com_bstr_make(const vbs *s) { return (ole_load() && s) ? (void *)bstr_of(*s) : 0; }
 vbs vb_com_bstr_take(void *b) { vbs r = vbs_of((BSTR)b); if (b) ole.SysFreeString((BSTR)b); return r; }
 void vb_com_bstr_free(void *b) { if (b) ole.SysFreeString((BSTR)b); }
@@ -2467,6 +2477,16 @@ vbvar vb_com_call(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 argc, vbvar 
        RC6's cCairoContext.Rectangle x, y, w, h - its DrawInsideBounds As Boolean): missing, below the type's zero */
     vbvar padv[16];
     vbvar *argv0 = argv; vb_i32 argc0 = argc;   /* (ByRef values go back into the caller's, not into the copies) */
+    /* [vararg] (P, the last: a ParamArray of VB6 - MR's IReportDriver.PrintReport): the arguments from there on go
+       in a SAFEARRAY of Variants, by reference, as VB6 passes them */
+    vbvar packed = vb_v_empty();
+    if (n > 0 && d->kinds[n - 1] == 'P' && n <= 16) {
+        vb_i32 fixed = n - 1, extra = argc > fixed ? argc - fixed : 0;
+        packed = vb_array(extra, argv + fixed);
+        for (vb_i32 i = 0; i < fixed; i++) padv[i] = i < argc ? argv[i] : vb_v_missing();
+        padv[fixed] = packed;
+        argv = padv; argc = n; argc0 = argc0 < fixed ? argc0 : fixed;
+    }
     if (argc < n && n <= 16) {
         for (vb_i32 i = 0; i < n; i++) padv[i] = i < argc ? argv[i] : vb_v_missing();
         argv = padv; argc = n;
@@ -2480,7 +2500,7 @@ vbvar vb_com_call(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 argc, vbvar 
     if (!store || !pass || !pp || !vts) { free(store); free(pass); free(pp); free(vts); vb_raise(7); return vb_v_empty(); }
     int ok = 1;
     for (vb_i32 i = 0; i < n && ok && !vb_errpend; i++) {
-        char k = d->kinds[i];
+        char k = d->kinds[i] == 'P' ? 'A' : d->kinds[i];
         VARTYPE vt = kind_vt(k);
         ole.VariantInit(&store[i]);
         if ((k | 0x20) == 'o') {
@@ -2538,7 +2558,8 @@ vbvar vb_com_call(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 argc, vbvar 
             WCHAR iw[64];
             if (MultiByteToWideChar(CP_UTF8, 0, d->iid, -1, iw, 64) > 0 && SUCCEEDED(ole.CLSIDFromString(iw, &ii)))
                 ask_errorinfo(c->unk, &ii);
-            raise_com(hr, 0);
+            if (getenv("VBRT_TRACE")) fprintf(stderr, "com: vtable %s slot %d argc %d failed\n", d->name, (int)d->slot, (int)argc);
+            RAISE_COM_AT(hr, 0);
         }
         else {
             for (vb_i32 i = 0; i < n && !vb_errpend; i++)
@@ -2594,7 +2615,7 @@ static void com_init_new(vbobj o)
     HRESULT hr = ole.CoCreateInstance(&clsid, 0, CLSCTX_INPROC_SERVER | CLSCTX_LOCAL_SERVER, &g_IID_IUnknown, (void **)&u);
     if (FAILED(hr) || !u) {
         if (hr == (HRESULT)0x80040154 || hr == (HRESULT)0x8007007E || hr == (HRESULT)0x80080005) vb_raise(429);
-        else raise_com(hr, 0);
+        else RAISE_COM_AT(hr, 0);
         return;
     }
     if (FAILED(IUnknown_QueryInterface(u, &g_IID_IDispatch, (void **)&c->disp))) c->disp = 0;
@@ -2700,7 +2721,7 @@ vbobj vb_com_create(const char *progid, vbvar server, int *found)
     if (FAILED(hr) || !u) {
         if (hr == (HRESULT)0x80040154 || hr == (HRESULT)0x800401F3 || hr == (HRESULT)0x80080005 || hr == (HRESULT)0x8007007E)
             vb_raise(429);                      /* class not registered, its DLL missing: ActiveX component can't create */
-        else raise_com(hr, 0);
+        else RAISE_COM_AT(hr, 0);
         return 0;
     }
     vbobj o = rcw_of(u);
@@ -3033,6 +3054,23 @@ int vb_ax_lickey(const char *clsid, char *out, int n)
    Name, Left, Top ...) and its ambient properties (UserMode, DisplayName), as a form of VB6 gives them to the control's
    ReadProperties / InitProperties (a user control of VB6 or of LinBASIC: PropBag.ReadProperty("Caption",
    Extender.Name)); AtlAxWin's own site has no Extender (and Wine's AtlAxWin has none before a control is in it) */
+/* IOleControlSite::TransformCoords: HIMETRIC <-> the units the Extender of a control takes from the control itself,
+   twips (vb_com_ccw_self: the forms runtime gives a COM client the Extender's Left / Top / Width / Height in twips).
+   msvbvm60 sets UserControl.Height of a control of VB6 as Extender.Height in twips when its container is not a VB6
+   form (VB6 oracle VB-TESTS/DEV-INNOVA/sz: InnovaDemo1's dmoHTMLLabel with AutoSize on a form in pixels is 77 pixels;
+   it was 1155). XFORMCOORDS_POSITION 1, SIZE 2, HIMETRICTOCONTAINER 4, CONTAINERTOHIMETRIC 8 */
+static HRESULT ax_xform(vbobj ext, POINTL *him, POINTF *cont, DWORD f)
+{
+    (void)ext;
+    if (!him || !cont) return E_POINTER;
+    const double s = 1440.0 / 2540.0;
+    if (f & 4) { cont->x = (float)(him->x * s); cont->y = (float)(him->y * s); }
+    else {
+        him->x = (LONG)(cont->x / s + (cont->x >= 0 ? 0.5 : -0.5));
+        him->y = (LONG)(cont->y / s + (cont->y >= 0 ? 0.5 : -0.5));
+    }
+    return S_OK;
+}
 static vbobj ax_ext_next;                       /* vb_ax_extender: the control of the form of the next vb_ax_create */
 void vb_ax_extender(vbobj ctl) { ax_ext_next = ctl; }
 static const GUID g_IID_IOleControlSite = { 0xB196B289, 0xBAB4, 0x101A, { 0xB6, 0x9C, 0x00, 0xAA, 0x00, 0x34, 0x1D, 0x07 } };
@@ -3083,7 +3121,7 @@ static HRESULT STDMETHODCALLTYPE axs_GetExtendedControl(IOleControlSite *This, I
     *d = s->ext ? ccw_of(s->ext) : 0;
     return *d ? S_OK : E_NOTIMPL;
 }
-static HRESULT STDMETHODCALLTYPE axs_TransformCoords(IOleControlSite *This, POINTL *a, POINTF *b, DWORD f) { (void)This; (void)a; (void)b; (void)f; return E_NOTIMPL; }
+static HRESULT STDMETHODCALLTYPE axs_TransformCoords(IOleControlSite *This, POINTL *a, POINTF *b, DWORD f) { return ax_xform(AXS(This, ocs)->ext, a, b, f); }
 static HRESULT STDMETHODCALLTYPE axs_TranslateAccelerator(IOleControlSite *This, MSG *m, DWORD k) { (void)This; (void)m; (void)k; return S_FALSE; }
 static HRESULT STDMETHODCALLTYPE axs_OnFocus(IOleControlSite *This, BOOL f) { (void)This; (void)f; return S_OK; }
 static HRESULT STDMETHODCALLTYPE axs_ShowPropertyFrame(IOleControlSite *This) { (void)This; return E_NOTIMPL; }
@@ -3125,7 +3163,8 @@ static const IDispatchVtbl axs_amb_vtbl = { axs_amb_qi, axs_amb_ar, axs_amb_rl, 
    its sites) is ours, and a site in the window of one of our controls (ax_xsite: IOleWindow::GetWindow) answers
    with its control of the form, the others as ATL. */
 typedef HRESULT (STDMETHODCALLTYPE *ax_gec_fn)(IOleControlSite *, IDispatch **);
-static struct { void **vt; ax_gec_fn orig; } ax_gecs[4]; static int nax_gecs;
+typedef HRESULT (STDMETHODCALLTYPE *ax_tc_fn)(IOleControlSite *, POINTL *, POINTF *, DWORD);
+static struct { void **vt; ax_gec_fn orig; ax_tc_fn tc; } ax_gecs[4]; static int nax_gecs;
 static struct { HWND hw; vbobj ext; } *ax_xs; static int nax_xs, cap_ax_xs;
 static const GUID g_IID_IOleWindow = { 0x00000114, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
 static HRESULT STDMETHODCALLTYPE ax_gec_hook(IOleControlSite *This, IDispatch **d)
@@ -3147,6 +3186,20 @@ static HRESULT STDMETHODCALLTYPE ax_gec_hook(IOleControlSite *This, IDispatch **
     if (d) *d = 0;
     return E_NOTIMPL;
 }
+/* TransformCoords of AtlAxWin's site: in the units of the container of the control of the form (ax_xform) */
+static HRESULT STDMETHODCALLTYPE ax_tc_hook(IOleControlSite *This, POINTL *a, POINTF *b, DWORD f)
+{
+    HWND hw = 0;
+    IOleWindow *ow = 0;
+    if (nax_xs && SUCCEEDED(IOleControlSite_QueryInterface(This, &g_IID_IOleWindow, (void **)&ow)) && ow) {
+        if (FAILED(IOleWindow_GetWindow(ow, &hw))) hw = 0;
+        IOleWindow_Release(ow);
+    }
+    for (int i = 0; hw && i < nax_xs; i++) if (ax_xs[i].hw == hw) return ax_xform(ax_xs[i].ext, a, b, f);
+    void **vt = *(void ***)This;
+    for (int i = 0; i < nax_gecs; i++) if (ax_gecs[i].vt == vt && ax_gecs[i].tc) return ax_gecs[i].tc(This, a, b, f);
+    return E_NOTIMPL;
+}
 /* (1: the window hw of a control gives ext as its Extender) */
 static int ax_xsite(HWND hw, vbobj ext)
 {
@@ -3165,9 +3218,16 @@ static int ax_xsite(HWND hw, vbobj ext)
         if (nax_gecs >= 4 || !VirtualProtect(&vt[5], sizeof(void *), PAGE_EXECUTE_READWRITE, &old)) return 0;
         ax_gecs[nax_gecs].vt = vt;
         memcpy(&ax_gecs[nax_gecs].orig, &vt[5], sizeof(void *));
-        nax_gecs++;
         vt[5] = hp;
         VirtualProtect(&vt[5], sizeof(void *), old, &old);
+        ax_tc_fn tch = ax_tc_hook;               /* (TransformCoords, the next entry) */
+        void *tp; memcpy(&tp, &tch, sizeof tp);
+        if (VirtualProtect(&vt[6], sizeof(void *), PAGE_EXECUTE_READWRITE, &old)) {
+            memcpy(&ax_gecs[nax_gecs].tc, &vt[6], sizeof(void *));
+            vt[6] = tp;
+            VirtualProtect(&vt[6], sizeof(void *), old, &old);
+        }
+        nax_gecs++;
     }
     if (nax_xs == cap_ax_xs) {
         int nc = cap_ax_xs ? cap_ax_xs * 2 : 8;

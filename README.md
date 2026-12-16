@@ -4,6 +4,26 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **Since 2.1.0**: **Innovasys FramePlus** (`FraPlus1.ocx`, the frame of the Innovasys Freeware Component Suite) on
+> every target: its nine styles (default, header, themed header, tab, themed tab, the two gradients, inner wedge),
+> borders, background picture, the checkbox of the caption with `Check` / `AfterCheck` and `AutoChildManagement`
+> (the controls in it are disabled while it is not checked), `InvokeEvent`, and the controls of the form inside it;
+> on 32-bit Windows too, since the controls of a program cannot go inside the window of the .ocx. **Innovasys
+> ScrollbarPlus** (`ScBrPls1.ocx`) on Linux and 64-bit Windows: `Min` / `Max` / `Value` / `SetValue` / `Increment`
+> / `SilentErrors` / `HitTest`, the flat and 3D track looks, `Change` and `Scroll`; a 32-bit program keeps the .ocx.
+> Defaults, errors and events as the .ocx under VB6. **An early-bound call of a COM object passes the String and
+> Variant [defaultvalue]s** of the optional parameters it leaves out, as VB6 (the demonstrations of the suite:
+> `MenuItems.Add` was error 5). **The size of an ActiveX control made with VB6** on 32-bit Windows: a control that
+> sizes itself (`AutoSize`, `UserControl.Height = …`) gets the size it asks for on a form whose `ScaleMode` is not
+> twips too, as under VB6 (the HTML label of the suite's demonstrations was 15 times too tall on a form in pixels
+> and covered the controls below it). **Implements of an interface of a type library whose members take objects of
+> ADO, DAO, RDO …** (`Init(ByVal Connection As ADODB.Connection, …)`): it compiles, and the class gets the
+> `Connection` a VB6 program gives it (MDAC's own object, used as it is); an interface that is a class of an ActiveX
+> DLL of VB6 (`Implements LbImplTest.IReportDriver`) uses its default interface, as VB6; a `ParamArray` member
+> of such an interface (`PrintReport(ParamArray Params())`) works both ways; an error of an `Implements` names the
+> class's own file. A LinBASIC program that gives its own ADO object to code of VB6 behind such an interface gets
+> error 13 (Type mismatch): MDAC's interfaces are not those of LinBASIC's ADO.
+
 > **2.1.0**: **Edit and Continue in a group of projects and in
 > the Run of an ActiveX DLL.** In a group (a Standard EXE with an ActiveX DLL), the code of the DLL stops at its
 > break points and changes in break mode, and the program goes on with the change. In the Run of an ActiveX DLL

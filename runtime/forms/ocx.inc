@@ -1315,6 +1315,8 @@ static OcxItem *tab_add(OcxTabStrip *ts, vb_i32 argc, vbvar *argv)
 #include "ocx_grid30.inc"
 #include "ocx_graph30.inc"
 #include "ocx_btnplus.inc"                    /* 16/12/2026: Innovasys ButtonPlus (MR on Discord) */
+#include "ocx_frameplus.inc"                  /* 16/12/2026: Innovasys FramePlus (MR on Discord) */
+#include "ocx_sbplus.inc"                     /* 16/12/2026: Innovasys ScrollbarPlus */
 
 /* ---------------------------------------------------------------- PictureClip */
 struct OcxPictureClip : Ocx {
@@ -1381,6 +1383,8 @@ static Ocx *new_mmcontrol();
 static Ocx *new_mscomm();
 static Ocx *new_sysinfo();
 static Ocx *new_mdiactivex();
+static Ocx *new_frameplus();
+static Ocx *new_scrollbarplus();
 static Ocx *new_scriptctl();                     /* the Script Control (runtime/vbscript.c) */
 static Ocx *new_dbgrid();                       /* ocx_dbgrid.inc */
 static Ocx *new_dblist();
@@ -1441,6 +1445,8 @@ static const OcxType *ocx_type(const std::string &t)
         { "Graph", nullptr, new_graph30 },
         { "MDIActiveX", nullptr, new_mdiactivex },
         { "ButtonPlus", nullptr, new_buttonplus },
+        { "FramePlus", "caption", new_frameplus },
+        { "ScrollbarPlus", "value", new_scrollbarplus },
         { "ScriptControl", nullptr, new_scriptctl },
     };
     for (auto &e : types) if (t == e.name) return &e;

@@ -308,6 +308,7 @@ extern VB_IMPORT void (*vb_ogone_hook)(vbobj o);   /* an object's memory goes (c
 vbobj vb_otmp(vbobj o);                        /* an owned reference becomes a statement temporary */
 vbobj vb_oauto(vbobj *v, const vb_class *c);   /* Dim v As New c: create on first use */
 vbobj vb_ocast(vbobj o, const vb_class *c);
+vbobj vb_ocast_lib(vbobj o, const vb_class *c);  /* ... a class of the runtime's libraries (ADODB ...): an object of COM too */
 extern VB_IMPORT vbobj (*vb_obj_inner)(vbobj o);          /* the object behind a control (a user control) */    /* error 13 unless Nothing or a c */
 void *vb_ofields(vbobj o, void *dummy);        /* error 91 if Nothing (returns dummy then) */
 vb_bool vb_typeof(vbobj o, const vb_class *c); /* TypeOf o Is c (c = 0: Object) */
@@ -588,6 +589,7 @@ long vb_file_rawio(vb_i32 fileno, int wr, void *p, long n);   /* bytes at the po
 int vb_ax_clsid_of(const char *progid, char *out, int n);   /* Controls.Add "Lib.Class": its CLSID */
 int vb_ax_lickey(const char *clsid, char *out, int n);  /* the runtime licence key of a licensed control (lbaxhost) */
 int vb_ax_extent(void *ax, double *w, double *h);           /* the size the control wants (twips) */
+vbobj vb_com_ccw_self(void);                             /* the object a COM client calls now (its IDispatch) */
 void vb_ax_move(void *ax, int w, int h);
 int vb_ax_events(void *ax, void (*fn)(void *ctx, const char *name, vb_i32 argc, vbvar *argv), void *ctx);
 int vb_ax_evnames(void *ax, const char *lname, char *out, int cap);   /* an event's name and parameters (ObjectEvent) */

@@ -1,0 +1,53 @@
+fra Style=1 Alignment=0 BorderStyle=0 Appearance=1 BackStyle=1
+fra BPA=4 Checked=False ShowCheckbox=True ACM=True UseMnemonic=True
+fra BackColor=8000000F Grad=FFFFFF Mask=FF00FF Theme=EA8847 Fore=80000012
+fra Hi=80000014 HiDk=80000016 Sh=80000010 ShDk=80000015 UVS=True RTL=False
+fra Caption=Frame &One Enabled=True
+fra2 Style=1 ShowCheckbox=False Checked=False
+Style=9 err 380 -> 1
+Alignment=3 err 380
+BorderStyle=12 err 380
+BPA=11 err 380
+Style=2 err 0 -> 2
+set Checked False
+after: Checked=False Command1.Enabled=False err 0
+fra1_AfterCheck True
+fra1_AfterCheck False
+ACM off: Command1.Enabled=True
+fra1_AfterCheck True
+fra1_Click
+InvokeEvent 0 err 0
+fra1_ContextClick
+InvokeEvent 1 err 0
+fra1_DblClick
+InvokeEvent 2 err 0
+fra1_Resize 2700 1500
+InvokeEvent 7 err 0
+InvokeEvent 3 err 0
+fra1_Resize 3000 1500
+Width set err 0
+sb Min=0 Max=100 Value=0 Small=1 Large=1 Orient=0 App=0
+sb UVS=True AutoSize=True Silent=False Redraw=True Enabled=True
+sb1_Change 50 50
+Value=50 err 0 -> 50
+Value=50 again err 0
+Value=500 err 380 -> 50
+Value=-1 err 380 -> 50
+sb1_Change 100 100
+Silent Value=500 err 0 -> 100
+Inc 0 err 380 -> 100
+Inc 1 err 380 -> 100
+sb1_Change 99 99
+Inc 2 err 0 -> 99
+sb1_Change 98 98
+Inc 3 err 0 -> 98
+Inc 4,7 err 380 -> 98
+Inc 4,1000 err 380 -> 98
+SetValue 20 err 0 -> 20
+Max=10 err 0 -> Value 20
+Min=30 err 0 -> Value 20 Min 10 Max 10
+Small=-1 err 380
+Orient=2 err 380
+App=3 err 380
+HitTest(10,10)=1 err 0
+HitTest(-5,-5)=0 err 0

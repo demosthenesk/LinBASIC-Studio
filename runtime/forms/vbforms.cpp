@@ -4151,8 +4151,11 @@ static vbvar ctl_member_raw(vbobj o, const char *name, vb_i32 kind, vb_i32 argc,
     if (n == "left" || n == "top" || n == "width" || n == "height") {
         double *p = n == "left" ? &c->left : n == "top" ? &c->top : n == "width" ? &c->width : &c->height;
         bool vert = n == "top" || n == "height", pos = n == "left" || n == "top";
-        if (set) { *p = whole_twips(to_twips(c, vb_v2d(val), vert, pos)); ctl_geometry(c); return vb_v_empty(); }
-        return vb_v_f((float)from_twips(c, *p, vert, pos));
+        /* the ActiveX control itself through its Extender (msvbvm60's UserControl.Height of a control of VB6): twips,
+           not the ScaleMode of the form (VB6 oracle VB-TESTS/DEV-INNOVA/sz, a form in pixels) */
+        bool tw = c->kind == K_OTHER && vb_com_ccw_self() == o;
+        if (set) { *p = whole_twips(tw ? vb_v2d(val) : to_twips(c, vb_v2d(val), vert, pos)); ctl_geometry(c); return vb_v_empty(); }
+        return vb_v_f((float)(tw ? *p : from_twips(c, *p, vert, pos)));
     }
     if (n == "visible") {
         if (set) {
@@ -4257,11 +4260,13 @@ static vbvar ctl_member_raw(vbobj o, const char *name, vb_i32 kind, vb_i32 argc,
         focus_to(c->form, c);
         return vb_v_empty();
     }
-    if (n == "move") {
-        if (argc > 0) c->left = whole_twips(to_twips(c, vb_v2d(argv[0]), false, true));
-        if (argc > 1 && !vb_ismissing(argv[1])) c->top = whole_twips(to_twips(c, vb_v2d(argv[1]), true, true));
-        if (argc > 2 && !vb_ismissing(argv[2])) c->width = whole_twips(to_twips(c, vb_v2d(argv[2]), false, false));
-        if (argc > 3 && !vb_ismissing(argv[3])) c->height = whole_twips(to_twips(c, vb_v2d(argv[3]), true, false));
+    if (n == "move") {                          /* (an ActiveX control itself through its Extender: twips, as above) */
+        bool tw = c->kind == K_OTHER && vb_com_ccw_self() == o;
+        auto tt = [&](double v, bool vert, bool pos) { return whole_twips(tw ? v : to_twips(c, v, vert, pos)); };
+        if (argc > 0) c->left = tt(vb_v2d(argv[0]), false, true);
+        if (argc > 1 && !vb_ismissing(argv[1])) c->top = tt(vb_v2d(argv[1]), true, true);
+        if (argc > 2 && !vb_ismissing(argv[2])) c->width = tt(vb_v2d(argv[2]), false, false);
+        if (argc > 3 && !vb_ismissing(argv[3])) c->height = tt(vb_v2d(argv[3]), true, false);
         ctl_geometry(c);
         return vb_v_empty();
     }

@@ -1,0 +1,8 @@
+Type=Exe
+Reference=*\G{00020430-0000-0000-C000-000000000046}#2.0#0#..\..\..\WINDOWS\system32\stdole2.tlb#OLE Automation
+Object={2BF72F7D-D367-4712-9146-5533EF3E691A}#1.2#0; FraPlus1.ocx
+Object={5E9F3226-46BC-451C-9F1D-37A983DB9A2E}#2.1#0; ScBrPls1.ocx
+Form=Form1.frm
+Startup="Form1"
+ExeName32="FramePlus.exe"
+Name="FramePlus"

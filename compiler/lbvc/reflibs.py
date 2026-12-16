@@ -168,6 +168,36 @@ def known_kind(guid):
     return _KINDS.get((guid or '').upper())
 
 
+_LIBIID = None
+
+
+def known_iid(name):
+    """the IID of a type 'Lib.Name' of data/vb6/typelibs (an interface, or the default interface of a coclass:
+    ADODB.Connection -> _Connection), or None"""
+    global _LIBIID
+    if _LIBIID is None:
+        _LIBIID = {}
+        for short in known_libs().values():
+            try:
+                doc = json.load(open(os.path.join(DATA, short + '.json'), encoding='utf-8'))
+            except (OSError, ValueError):
+                continue
+            lib = doc.get('library', short)
+            byname = {t.get('name', '').lower(): t for t in doc.get('types', [])}
+            for t in doc.get('types', []):
+                g = None
+                if t.get('kind') in ('interface', 'dispatch'):
+                    g = t.get('guid')
+                elif t.get('kind') == 'coclass':
+                    imp = [i for i in t.get('implements', []) if not i.get('source')]
+                    imp = [i for i in imp if i.get('default')] or imp
+                    d = byname.get(imp[0]['name'].split('.')[-1].lower()) if imp else None
+                    g = d.get('guid') if d else None
+                if g:
+                    _LIBIID[f"{lib}.{t.get('name')}".upper()] = g
+    return _LIBIID.get((name or '').upper())
+
+
 _IMPORTED = {}
 
 
