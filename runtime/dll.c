@@ -2338,6 +2338,7 @@ static const char *win_libs[] __attribute__((unused)) = { "kernel32", "user32", 
                                   "gdiplus", 0 };
 
 vb_apiext (*vb_api_hook)(const char *lib, const char *name);
+vb_i64 (*vb_realobj_hook)(vb_i32 h);              /* (Windows) a pen / brush / font of the runtime as Windows' own, or 0 */
 double vb_api_dres;
 int vb_api_dres_set;
 vbs vb_api_sres;
@@ -2792,6 +2793,20 @@ static vb_i64 wcall(wspec *ws, vb_i32 argc, vb_dllarg *argv, int *ok, int rk, do
 /* find the procedure once: state 1 = runtime procedure, 2 = shared object, -1 = error */
 vb_apiext (*vb_api_first)(const char *lib, const char *name);
 static vb_i64 api_missing(vb_i32 argc, vb_dllarg *argv) { (void)argc; (void)argv; return 0; }
+/* a procedure of a DLL of Windows the runtime does (GetProcAddress, winapi.inc) */
+static int api_known(const char *key, const char *name)
+{
+#ifndef _WIN32
+    if (vb_api_first && vb_api_first(key, name)) return 1;
+#endif
+    for (int i = 0; cb_apis[i].lib; i++) if (!strcmp(cb_apis[i].lib, key) && !strcmp(cb_apis[i].name, name)) return 1;
+#ifndef _WIN32
+    for (int i = 0; apis[i].lib; i++) if (!strcmp(apis[i].lib, key) && !strcmp(apis[i].name, name)) return 1;
+    for (int i = 0; apis2[i].lib; i++) if (!strcmp(apis2[i].lib, key) && !strcmp(apis2[i].name, name)) return 1;
+    if (wspec_find(key, name)) return 1;
+#endif
+    return vb_api_hook && vb_api_hook(key, name) ? 1 : 0;
+}
 static int resolve(vb_declare *d)
 {
     if (d->state) return d->state;
@@ -3998,6 +4013,14 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
         vb_hwnd_foreign((vb_i32)argv[0].i)) {
         void *rf = real_proc(d);
         if (rf) { fn = rf; st = 2; }
+        /* WM_SETFONT with a font of the runtime (UserControl.Font of vbAccelerator's ColumnTreeView): Windows' own
+           font of it (realdc.inc win_real_obj) */
+        if (rf && vb_realobj_hook && argc >= 3 && argv[1].kind == VBD_INT && argv[1].i == 0x30 && argv[2].kind == VBD_INT &&
+            d->entry && (name_is(d->entry, "SendMessageA") || name_is(d->entry, "SendMessageW") || name_is(d->entry, "SendMessage") ||
+                         name_is(d->entry, "PostMessageA") || name_is(d->entry, "PostMessageW"))) {
+            vb_i64 h = vb_realobj_hook((vb_i32)argv[2].i);
+            if (h) argv[2].i = h;
+        }
     }
     /* PeekMessage / GetMessage for a window of Windows (32-bit: the MSG of the program is Windows' own): the messages
        Windows itself posted to it - ws2_32's WSAAsyncSelect to cAsyncSocket's helper window, which its SyncWaitForEvent
@@ -4363,6 +4386,50 @@ double vb_dllcall_f(vb_declare *d, vb_i32 argc, vb_dllarg *argv) { return call_d
 /* Set x = o with x As Lib.IFace: VB6 asks the object for the interface, error 13 when it has not (VB6 oracle
    DEV-15/c_vtbl: a DOMDocument As ITypeInfo, a Collection As IPersistStream); the controls of the forms (their
    Extender) are left as they are */
+static int strcasecmp_iid(const char *a, const char *b)
+{
+    for (; *a && *b; a++, b++) if (toupper((unsigned char)*a) != toupper((unsigned char)*b)) return 1;
+    return *a != *b;
+}
+#ifdef _WIN32
+#define IUNK_CC __stdcall
+#else
+#define IUNK_CC
+#endif
+static vb_i32 IUNK_CC iunk_addref(intptr_t self) { vbobj o = (vbobj)self; vb_oaddref(o); return o->refs; }
+static vb_i32 IUNK_CC iunk_release(intptr_t self) { vbobj o = (vbobj)self; vb_i32 n = o->refs - 1; vb_orelease(o); return n < 0 ? 0 : n; }
+static vb_i32 IUNK_CC iunk_qi(intptr_t self, intptr_t riid, intptr_t ppv) { (void)self; (void)riid; (void)ppv; return (vb_i32)0x80004002; }
+/* a slot of IUnknown called through a type library's IUnknown (iUnk.AddRef with iUnk As IShellFolderEx_TLB.IUnknown,
+   a vtable call - vb_com_vtthis) on an object of the program: its own count; 0 for another interface or slot */
+int vb_ownobj(vbobj o) { return o && o->cls && !vb_is_com(o); }   /* (not an object of COM / Wine) */
+void *vb_iunk_slot(const char *iid, int slot)
+{
+    if (!iid || strcasecmp_iid(iid, "{00000000-0000-0000-C000-000000000046}")) return 0;
+    return slot == 0 ? (void *)iunk_qi : slot == 1 ? (void *)iunk_addref : slot == 2 ? (void *)iunk_release : 0;
+}
+/* IUnknown.AddRef / Release / QueryInterface of an object of the program through a type library's IUnknown (ISHF_Ex's
+   IShellFolderEx_TLB.IUnknown): its own count of references, as VB6's objects (*done 0: another call) */
+vbvar vb_iunk_call(vbobj o, const char *iid, const char *name, int *done)
+{
+    *done = 0;
+    if (!o || !iid || strcasecmp_iid(iid, "{00000000-0000-0000-C000-000000000046}")) return vb_v_empty();
+    if (!strcmp(name, "addref")) { *done = 1; vb_oaddref(o); return vb_v_l(o->refs); }
+    if (!strcmp(name, "release")) { *done = 1; vb_i32 n = o->refs - 1; vb_orelease(o); return vb_v_l(n < 0 ? 0 : n); }
+    return vb_v_empty();
+}
+/* an OLE interface that every UserControl (and form) of VB6 has, asked of an object of the forms runtime */
+int vb_ole_ctl_iid(vbobj p, const char *iid)
+{
+    static const char *const ole[] = { "00000117", "00000112", "00000113", "B196B288", "7FD52380", "0000010D",
+        "00000127", "B196B284", "B196B283", "37D84F60", "CF51ED10", "B196B28B", "0000010E", "0000010A", 0 };
+    if (!p || !p->cls || !p->cls->fallback || !iid || iid[0] != '{' || strlen(iid) < 9) return 0;
+    for (int k = 0; ole[k]; k++) {
+        int same = 1;
+        for (int j = 0; j < 8 && same; j++) same = toupper((unsigned char)iid[1 + j]) == ole[k][j];
+        if (same) return 1;
+    }
+    return 0;
+}
 vbobj vb_com_as(vbobj o, const char *iid)
 {
     vbobj p = vb_oid(o);
@@ -4371,7 +4438,20 @@ vbobj vb_com_as(vbobj o, const char *iid)
     if (p->cls == &CLS_LWOBJ) return o;         /* (an interface the program built itself - a vtable of AddressOf
                                                    procedures in memory: Krool's IRichEditOleCallback - is its own) */
 #endif
-    if (!vb_typeof_iid(p, iid)) { vb_raise(13); return 0; }
+    if (!vb_typeof_iid(p, iid)) {
+        /* the OLE interfaces of a UserControl (and a form) of VB6, which every ActiveX control has: Set IPAO = Me
+           of vbAccelerator's controls (the IOleInPlaceActiveObject hook of Mike Gainer / Matt Curland) - the object
+           is kept, its calls through the vtable are the program's own (dll.c ifcall_run: E_NOINTERFACE) */
+        if (vb_ole_ctl_iid(p, iid)) return o;
+#ifndef _WIN32
+        { extern void *vb_imalloc_slot(vbobj o, int slot); if (vb_imalloc_slot(p, 0)) return o; }   /* (SHGetMalloc's IMalloc) */
+#endif
+        { extern int vb_vbs_ours(vbobj o); if (vb_vbs_ours(p)) return o; }   /* the runtime's ScriptControl and its
+                                                   objects for x As MSScriptControl.ScriptControl (vbscript.c) */
+        if (iid && !strcasecmp_iid(iid, "{00000000-0000-0000-C000-000000000046}")) return o;   /* IUnknown: every object
+                                                   (Set iUnk = pc: iUnk.AddRef of vbAccelerator's ListView items) */
+        vb_raise(13); return 0;
+    }
     return o;
 }
 

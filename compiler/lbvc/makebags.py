@@ -33,10 +33,46 @@ KEEP = {'index', 'left', 'top', 'width', 'height', 'visible', 'enabled', 'tabind
         '_extenty', '_version'}
 
 
-def typed_items(ctl):
+def _frx_value(it, form_dir, enc, root):
+    """a property of a user control whose value is in the .frx: a Byte array VB6 wrote (its bytes: 'b' + hex), else
+    a String / a list / a picture, as cgen.frm_props gives them to the program (vbAccelerator's ImageList: Images =
+    "fTest.frx":014A - ReadProperty("Images") was Empty at Make, error 13)"""
+    from .project.source import Property, FrxRef
+    from .project.frx import FrxStore
+    from .project.fsutil import ci_path
+    v = it.value
+    path = ci_path(os.path.join(form_dir or '.', v.file))
+    if not os.path.exists(path):
+        return None
+    offs = [x.value.offset for c in (root.walk() if root is not None else ()) for x in c.items
+            if isinstance(x, Property) and isinstance(x.value, FrxRef) and x.value.file == v.file]
+    try:
+        st = FrxStore.load(path, offs or [v.offset], encoding=enc or 'cp1252')
+        d = bytes(st.raw(v.offset))
+    except Exception:                           # noqa: BLE001 - an .frx that cannot be read: the .frm's stands
+        return None
+    if len(d) >= 32 and d[4:20] == bytes.fromhex('0074e8b1f901d011b3de00a0c90f2731') and d[20:22] == b'\x11\x00' \
+            and d[22:24] == b'\x01\x00':
+        n = int.from_bytes(d[24:28], 'little')
+        if 32 + n <= len(d):
+            return 'b' + d[32:32 + n].hex()
+    try:
+        x = st.decode(it.name, v)
+    except Exception:                           # noqa: BLE001
+        return None
+    if isinstance(x, list):
+        return 'l' + '\037'.join(str(y) for y in x)
+    if isinstance(x, str):
+        return 's' + x.replace("\t", " ").replace("\r", " ").replace("\n", " ")
+    if isinstance(x, tuple) and len(x) == 2 and x[1]:
+        return 'x' + x[1].hex()
+    return None
+
+
+def typed_items(ctl, form_dir=None, enc=None, root=None):
     """the properties of a control as the runtime takes them ("name", "typed value"), as the IDE gives them to its
-    designer (axhost.typed_items)"""
-    from .project.source import Property, PropertyBlock
+    designer (axhost.typed_items); with form_dir, the ones of the .frx too"""
+    from .project.source import Property, PropertyBlock, FrxRef
     out = []
 
     def val(v):
@@ -59,6 +95,8 @@ def typed_items(ctl):
                 walk(it.items, prefix + it.name + ".")
             elif isinstance(it, Property):
                 t = val(it.value)
+                if t is None and form_dir is not None and not prefix and isinstance(it.value, FrxRef):
+                    t = _frx_value(it, form_dir, enc, root)
                 if t is not None:
                     out.append((prefix + it.name, t))
     walk(ctl.items, "")
@@ -128,6 +166,18 @@ def _code_hash(modules, comps):
             f = getattr(k, 'src_file', None)
             if f:
                 files.add(os.path.abspath(f))
+    # the runtime too: a control whose Make failed in one runtime may write its properties in a newer one
+    try:
+        from .driver import find_runtime
+        rt = find_runtime()
+        for f in ('libvbrt.a', os.path.join('forms', 'libvbforms.so'), os.path.join('forms', 'libvbforms.a'),
+                  os.path.join('win32', 'dll', 'vbrt.dll'), os.path.join('win32', 'dll', 'vbforms.dll'),
+                  os.path.join('win64', 'dll', 'vbrt.dll'), os.path.join('win64', 'dll', 'vbforms.dll')):
+            p = os.path.join(rt, f)
+            if os.path.exists(p):
+                h.update(f"{f}:{os.path.getmtime(p)}".encode())
+    except (SystemExit, OSError):
+        pass
     for f in sorted(files):
         h.update(f.encode('utf-8', 'surrogateescape'))
         try:
@@ -278,8 +328,11 @@ def make_bags(vbp, modules, pname, comps, encoding, warn):
     code = _code_hash(modules, comps)
     cache = _cache_dir()
     want, reqs, answers = [], [], {}
+    asts = {m: a for m, a in modules}
     for m, c, cls in found:
-        items = typed_items(c)
+        a = asts.get(m)
+        items = typed_items(c, getattr(a, 'form_dir', None) or (os.path.dirname(getattr(a, 'file', '') or '') or None),
+                            getattr(a, 'form_enc', None) or encoding, getattr(a, 'form_root', None))
         w, h = _twips(c.get('Width'), 2400.0), _twips(c.get('Height'), 1200.0)
         x, y = _twips(c.get('Left'), 0.0), _twips(c.get('Top'), 0.0)
         lines = [f"class\t{cls}", f"name\t{c.name}", f"size\t{w:g}\t{h:g}", f"pos\t{x:g}\t{y:g}"] + \

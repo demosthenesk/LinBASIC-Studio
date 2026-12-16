@@ -288,6 +288,282 @@ static void rdc_forget(Gfx *g)                  /* (a form / control that goes a
     DeleteDC(it->second.dc);
     realdcs.erase(it);
 }
+
+/* ---------------------------------------------------------------- the GDI of Windows and the runtime's together
+   (vbAccelerator's ImageList compiled from its source, MR on Discord 15/12/2026). On Windows the runtime draws with its
+   own GDI objects (winapi_gui.inc: CreateCompatibleBitmap, SetDIBits ...), while user32's icons and comctl32's image
+   lists are Windows' own: GetIconInfo gives bitmaps of Windows, CreateIconIndirect and ImageList_Add want them.
+   - a procedure of the runtime's gdi32 whose handles are all Windows' own (a bitmap of GetIconInfo, a DC of
+     CreateDC "DISPLAY" of Windows): Windows' own procedure (win_gdi_fwd);
+   - CreateIconIndirect, ImageList_Add, ImageList_AddMasked, ImageList_Replace with bitmaps of the runtime: a bitmap of
+     Windows made of each for the call (win_bmp_call). */
+static bool win_rt_handle(vb_i32 h)
+{
+    return h && (gdi.count(h) || dcs.count(h) || realdc_of.count(h) || h == DESKTOP || pic_handles.count(h));
+}
+static bool win_gdi_real(vb_i32 h)
+{
+    return h && !win_rt_handle(h) && GetObjectType((HGDIOBJ)(intptr_t)(vb_u32)h) != 0;
+}
+/* the arguments of a Declare as the values a procedure of Windows takes (0: one it cannot take) */
+static bool win_args(vb_i32 argc, vb_dllarg *a, intptr_t *v)
+{
+    static HDC screen;
+    for (int i = 0; i < argc && i < 16; i++) {
+        switch (a[i].kind) {
+        case VBD_INT: v[i] = (intptr_t)a[i].i;
+            if ((vb_i32)a[i].i == DESKTOP) { if (!screen) screen = GetDC(nullptr); v[i] = (intptr_t)screen; }
+            break;
+        case VBD_PTR: case VBD_UDT: v[i] = (intptr_t)a[i].p; break;
+        case VBD_STR: v[i] = (intptr_t)vb_dllarg_str(&a[i]); break;   /* ByVal String: its ANSI text (DrawTextA of the custom
+                                                                          draw of vbAccelerator's ColumnTreeView) */
+        default: return false;
+        }
+    }
+    return true;
+}
+static vb_i64 win_call(FARPROC f, vb_i32 argc, const intptr_t *v)
+{
+    typedef intptr_t I;
+    switch (argc) {
+    case 0: return (vb_i64)((I (WINAPI *)())f)();
+    case 1: return (vb_i64)((I (WINAPI *)(I))f)(v[0]);
+    case 2: return (vb_i64)((I (WINAPI *)(I, I))f)(v[0], v[1]);
+    case 3: return (vb_i64)((I (WINAPI *)(I, I, I))f)(v[0], v[1], v[2]);
+    case 4: return (vb_i64)((I (WINAPI *)(I, I, I, I))f)(v[0], v[1], v[2], v[3]);
+    case 5: return (vb_i64)((I (WINAPI *)(I, I, I, I, I))f)(v[0], v[1], v[2], v[3], v[4]);
+    case 6: return (vb_i64)((I (WINAPI *)(I, I, I, I, I, I))f)(v[0], v[1], v[2], v[3], v[4], v[5]);
+    case 7: return (vb_i64)((I (WINAPI *)(I, I, I, I, I, I, I))f)(v[0], v[1], v[2], v[3], v[4], v[5], v[6]);
+    case 8: return (vb_i64)((I (WINAPI *)(I, I, I, I, I, I, I, I))f)(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
+    case 9: return (vb_i64)((I (WINAPI *)(I, I, I, I, I, I, I, I, I))f)(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8]);
+    case 10: return (vb_i64)((I (WINAPI *)(I, I, I, I, I, I, I, I, I, I))f)(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9]);
+    case 11: return (vb_i64)((I (WINAPI *)(I, I, I, I, I, I, I, I, I, I, I))f)(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10]);
+    case 12: return (vb_i64)((I (WINAPI *)(I, I, I, I, I, I, I, I, I, I, I, I))f)(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11]);
+    case 13: return (vb_i64)((I (WINAPI *)(I, I, I, I, I, I, I, I, I, I, I, I, I))f)(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12]);
+    }
+    return 0;
+}
+static FARPROC win_proc(const char *lib, const char *name)
+{
+    HMODULE m = GetModuleHandleA(lib);
+    if (!m) m = LoadLibraryA(lib);
+    return m ? GetProcAddress(m, name) : nullptr;
+}
+/* a procedure of the runtime's gdi32 / user32 (winapi_gui.inc), or Windows' own when its handles are Windows' */
+struct WinFwd { const char *lib, *name; vb_apiext f; };
+static WinFwd win_fwd_tab[160];
+static int win_fwd_n;
+/* (16/12/2026) a pen, brush or font of the runtime used on a DC of Windows (the custom draw of a real tree view:
+   vbAccelerator's ColumnTreeView fills its rows with CreateSolidBrush, SGrid 2 draws with its fonts): the same object
+   of Windows, made once for those properties */
+static bool win_obj_bridgeable(vb_i32 h)
+{
+    if (!gdi.count(h) || dcs.count(h) || realdc_of.count(h)) return false;
+    GdiObj *o = gdi_of(h);
+    return o && (o->type == 1 || o->type == 5 || (o->type == 2 && o->style != 3));
+}
+static HGDIOBJ win_real_obj(vb_i32 h)
+{
+    static std::map<QString, HGDIOBJ> made;
+    GdiObj *o = gdi_of(h);
+    if (!o) return nullptr;
+    QRgb c = o->color.rgb();
+    COLORREF cr = RGB(qRed(c), qGreen(c), qBlue(c));
+    QString key = QString("%1/%2/%3/%4/%5").arg(o->type).arg(o->style).arg(o->width).arg((qulonglong)cr)
+                  .arg(o->type == 5 ? o->font.toString() : QString());
+    auto f = made.find(key);
+    if (f != made.end()) return f->second;
+    HGDIOBJ r = nullptr;
+    if (o->type == 2) {
+        if (o->style == 1) r = GetStockObject(NULL_BRUSH);
+        else if (o->style == 2) r = CreateHatchBrush(o->width, cr);
+        else r = CreateSolidBrush(cr);
+    } else if (o->type == 1) {
+        r = o->style == 5 ? GetStockObject(NULL_PEN) : CreatePen(o->style, o->width, cr);
+    } else if (o->type == 5) {
+        LOGFONTW lf; memset(&lf, 0, sizeof lf);
+        const QFont &q = o->font;
+        lf.lfHeight = q.pixelSize() > 0 ? -q.pixelSize() : -(LONG)std::lround(q.pointSizeF() * 96.0 / 72.0);
+        lf.lfWeight = q.weight() >= QFont::Bold ? FW_BOLD : q.weight() > QFont::Normal ? FW_SEMIBOLD : FW_NORMAL;
+        lf.lfItalic = q.italic(); lf.lfUnderline = q.underline(); lf.lfStrikeOut = q.strikeOut();
+        lf.lfCharSet = DEFAULT_CHARSET;
+        QString fam = q.family().left(31);
+        for (int i = 0; i < fam.size(); i++) lf.lfFaceName[i] = (WCHAR)fam[i].unicode();
+        r = CreateFontIndirectW(&lf);
+    }
+    if (r) made[key] = r;
+    return r;
+}
+static vb_i64 win_realobj(vb_i32 h) { return win_obj_bridgeable(h) ? (vb_i64)(intptr_t)win_real_obj(h) : 0; }
+static struct WinRealObjInit { WinRealObjInit() { vb_realobj_hook = win_realobj; } } win_realobj_init;
+template <int N> static vb_i64 win_fwd_slot(vb_i32 argc, vb_dllarg *a)
+{
+    const WinFwd &e = win_fwd_tab[N];
+    bool real = false, mixed = false;
+    for (int i = 0; i < argc; i++) {
+        if (a[i].kind != VBD_INT || !a[i].i) continue;
+        vb_i32 h = (vb_i32)a[i].i;
+        if (h != DESKTOP && win_rt_handle(h)) {
+            if (win_obj_bridgeable(h)) { mixed = true; continue; }   /* (a pen / brush / font: Windows' own of it) */
+            return e.f(argc, a);                /* (a handle of the runtime: its own) */
+        }
+        if (win_gdi_real(h)) real = true;
+    }
+    intptr_t v[16];
+    if (real && argc <= 13 && win_args(argc, a, v)) {
+        if (mixed)
+            for (int i = 0; i < argc; i++)
+                if (a[i].kind == VBD_INT && a[i].i && (vb_i32)a[i].i != DESKTOP && win_obj_bridgeable((vb_i32)a[i].i)) {
+                    HGDIOBJ r = win_real_obj((vb_i32)a[i].i);
+                    if (!r) return e.f(argc, a);
+                    v[i] = (intptr_t)r;
+                }
+        FARPROC f = win_proc(e.lib, e.name);
+        if (f) {
+            vb_i64 r = win_call(f, argc, v);
+            static int tr = -1;
+            if (tr < 0) { const char *t = getenv("VBRT_TRACE"); tr = t && atoi(t) >= 3; }
+            if (tr) { fprintf(stderr, "realgdi %s(%d) = %lld mixed %d err %lu a0 %x a1 %x a2 %x\n", e.name, (int)argc, (long long)r, (int)mixed,
+                              (unsigned long)GetLastError(), (unsigned)v[0], argc > 1 ? (unsigned)v[1] : 0, argc > 2 ? (unsigned)v[2] : 0); fflush(stderr); }
+            return r;
+        }
+    }
+    {
+        static int tr = -1;
+        if (tr < 0) { const char *t = getenv("VBRT_TRACE"); tr = t && atoi(t) >= 3; }
+        if (tr) { fprintf(stderr, "rtgdi %s(%d) real %d mixed %d a0 %x\n", e.name, (int)argc, (int)real, (int)mixed, argc ? (unsigned)a[0].i : 0); fflush(stderr); }
+    }
+    return e.f(argc, a);
+}
+template <int N> struct WinFwdSlots {
+    static void fill(vb_apiext *t) { t[N - 1] = win_fwd_slot<N - 1>; WinFwdSlots<N - 1>::fill(t); }
+};
+template <> struct WinFwdSlots<0> { static void fill(vb_apiext *) {} };
+static vb_apiext win_gdi_fwd(const char *lib, const char *name, vb_apiext f)
+{
+    static vb_apiext fwd_slots[160];
+    static bool made;
+    if (!made) { WinFwdSlots<160>::fill(fwd_slots); made = true; }
+    for (int i = 0; i < win_fwd_n; i++)
+        if (win_fwd_tab[i].f == f && !strcmp(win_fwd_tab[i].name, name)) return fwd_slots[i];
+    if (win_fwd_n >= 160) return f;
+    win_fwd_tab[win_fwd_n] = { lib, name, f };
+    return fwd_slots[win_fwd_n++];
+}
+/* a bitmap of Windows of a bitmap of the runtime (its picture; a mask: one bit a pixel) */
+static HBITMAP win_bitmap_of(vb_i32 h, bool mono)
+{
+    GdiObj *o = gdi_of(h);
+    if (!o || o->type != 3 || !o->bmp) return nullptr;
+    dib_in(o->bmp);
+    const QImage img = o->bmp->img.convertToFormat(QImage::Format_RGB32);
+    int w = img.width(), ht = img.height();
+    if (mono) {
+        int wb = ((w + 15) / 16) * 2;
+        std::vector<unsigned char> bits((size_t)wb * ht, 0);
+        for (int y = 0; y < ht; y++) {
+            const QRgb *l = (const QRgb *)img.constScanLine(y);
+            for (int x = 0; x < w; x++) if (qGray(l[x]) >= 128) bits[(size_t)y * wb + (x >> 3)] |= (unsigned char)(0x80 >> (x & 7));
+        }
+        return CreateBitmap(w, ht, 1, 1, bits.data());
+    }
+    BITMAPINFO bi; memset(&bi, 0, sizeof bi);
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = w; bi.bmiHeader.biHeight = -ht;
+    bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32; bi.bmiHeader.biCompression = BI_RGB;
+    void *p = nullptr;
+    HBITMAP b = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &p, nullptr, 0);
+    if (b && p) for (int y = 0; y < ht; y++) memcpy((char *)p + (size_t)y * w * 4, img.constScanLine(y), (size_t)w * 4);
+    return b;
+}
+/* CreateIconIndirect / ImageList_Add / _AddMasked / _Replace with bitmaps of the runtime: Windows' own with bitmaps of
+   Windows made of them for the call */
+static vb_i64 win_bmp_call(const char *lib, const char *name, vb_i32 argc, vb_dllarg *a, std::initializer_list<int> bmps,
+                           int monoarg)
+{
+    intptr_t v[16];
+    if (argc > 13 || !win_args(argc, a, v)) return 0;
+    std::vector<HBITMAP> made;
+    for (int i : bmps)
+        if (i < argc && a[i].kind == VBD_INT && gdi_of((vb_i32)a[i].i)) {
+            HBITMAP b = win_bitmap_of((vb_i32)a[i].i, i == monoarg);
+            if (b) { made.push_back(b); v[i] = (intptr_t)b; }
+        }
+    FARPROC f = win_proc(lib, name);
+    vb_i64 r = f ? win_call(f, argc, v) : 0;
+    for (HBITMAP b : made) DeleteObject(b);
+    return r;
+}
+static vb_i64 w_ImageList_Add(vb_i32 argc, vb_dllarg *a) { return win_bmp_call("comctl32", "ImageList_Add", argc, a, { 1, 2 }, 2); }
+static vb_i64 w_ImageList_AddMasked(vb_i32 argc, vb_dllarg *a) { return win_bmp_call("comctl32", "ImageList_AddMasked", argc, a, { 1 }, -1); }
+static vb_i64 w_ImageList_Replace(vb_i32 argc, vb_dllarg *a) { return win_bmp_call("comctl32", "ImageList_Replace", argc, a, { 2, 3 }, 3); }
+static vb_i64 w_CreateIconIndirect(vb_i32 argc, vb_dllarg *a)
+{
+    unsigned char *ii = argc ? (unsigned char *)vb_dllarg_ptr(&a[0], 20) : nullptr;
+    if (!ii) return 0;
+    ICONINFO x; vb_i32 ic, hx, hy, hm, hc;
+    memcpy(&ic, ii, 4); memcpy(&hx, ii + 4, 4); memcpy(&hy, ii + 8, 4); memcpy(&hm, ii + 12, 4); memcpy(&hc, ii + 16, 4);
+    x.fIcon = ic; x.xHotspot = (DWORD)hx; x.yHotspot = (DWORD)hy;
+    HBITMAP tm = gdi_of(hm) ? win_bitmap_of(hm, true) : nullptr, tc = gdi_of(hc) ? win_bitmap_of(hc, false) : nullptr;
+    x.hbmMask = tm ? tm : (HBITMAP)(intptr_t)(vb_u32)hm;
+    x.hbmColor = tc ? tc : (HBITMAP)(intptr_t)(vb_u32)hc;
+    HICON r = CreateIconIndirect(&x);
+    if (tm) DeleteObject(tm);
+    if (tc) DeleteObject(tc);
+    return (vb_i64)(vb_i32)(intptr_t)r;
+}
+/* the picture of an icon of Windows (ImageList_GetIcon of comctl32: OleCreatePictureIndirect of an icon) */
+static QImage win_icon_image(vb_i32 h)
+{
+    HICON hi = (HICON)(intptr_t)(vb_u32)h;
+    ICONINFO ii;
+    if (!h || !GetIconInfo(hi, &ii)) return QImage();
+    BITMAP bm; memset(&bm, 0, sizeof bm);
+    GetObject(ii.hbmColor ? ii.hbmColor : ii.hbmMask, sizeof bm, &bm);
+    int w = bm.bmWidth, ht = ii.hbmColor ? bm.bmHeight : bm.bmHeight / 2;
+    if (ii.hbmColor) DeleteObject(ii.hbmColor);
+    if (ii.hbmMask) DeleteObject(ii.hbmMask);
+    if (w <= 0 || ht <= 0) return QImage();
+    auto draw = [&](COLORREF bg) {
+        BITMAPINFO bi; memset(&bi, 0, sizeof bi);
+        bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = w; bi.bmiHeader.biHeight = -ht;
+        bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32; bi.bmiHeader.biCompression = BI_RGB;
+        void *p = nullptr;
+        HDC dc = CreateCompatibleDC(nullptr);
+        HBITMAP b = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &p, nullptr, 0);
+        HGDIOBJ old = SelectObject(dc, b);
+        RECT r = { 0, 0, w, ht };
+        HBRUSH br = CreateSolidBrush(bg); FillRect(dc, &r, br); DeleteObject(br);
+        DrawIconEx(dc, 0, 0, hi, w, ht, 0, nullptr, DI_NORMAL);
+        GdiFlush();
+        QImage img(w, ht, QImage::Format_RGB32);
+        for (int y = 0; y < ht; y++) memcpy(img.scanLine(y), (char *)p + (size_t)y * w * 4, (size_t)w * 4);
+        SelectObject(dc, old); DeleteObject(b); DeleteDC(dc);
+        return img;
+    };
+    /* on black and on white: what stays the same is the icon, what changes is transparent (alpha from the two) */
+    QImage k = draw(RGB(0, 0, 0)), wh = draw(RGB(255, 255, 255));
+    QImage out(w, ht, QImage::Format_ARGB32);
+    for (int y = 0; y < ht; y++) {
+        const QRgb *a = (const QRgb *)k.constScanLine(y), *b = (const QRgb *)wh.constScanLine(y);
+        QRgb *o = (QRgb *)out.scanLine(y);
+        for (int x = 0; x < w; x++) {
+            int al = 255 - std::min(255, std::max({ qRed(b[x]) - qRed(a[x]), qGreen(b[x]) - qGreen(a[x]), qBlue(b[x]) - qBlue(a[x]) }));
+            if (al <= 0) { o[x] = 0; continue; }
+            o[x] = qRgba(std::min(255, qRed(a[x]) * 255 / al), std::min(255, qGreen(a[x]) * 255 / al), std::min(255, qBlue(a[x]) * 255 / al), al);
+        }
+    }
+    return out;
+}
+static vb_apiext win_bridge(const char *lib, const char *name)
+{
+    if (!strcmp(lib, "user32") && !strcmp(name, "CreateIconIndirect")) return w_CreateIconIndirect;
+    if (!strcmp(lib, "comctl32")) {
+        if (!strcmp(name, "ImageList_Add")) return w_ImageList_Add;
+        if (!strcmp(name, "ImageList_AddMasked")) return w_ImageList_AddMasked;
+        if (!strcmp(name, "ImageList_Replace")) return w_ImageList_Replace;
+    }
+    return nullptr;
+}
 #else
 static void rdc_in(Gfx *) {}
 static void rdc_out(Gfx *) {}

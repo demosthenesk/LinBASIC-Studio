@@ -24,6 +24,18 @@ vbvar alist_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *a
 
 #define SRC_ODBC "Microsoft OLE DB Provider for ODBC Drivers"
 
+static ars **oservers; static int noservers, caposervers;   /* the recordsets of server cursors (Connection.Close closes them) */
+static void oserver_add(ars *r)
+{
+    for (int i = 0; i < noservers; i++) if (oservers[i] == r) return;
+    if (noservers == caposervers) { caposervers = caposervers ? caposervers * 2 : 8; oservers = realloc(oservers, sizeof *oservers * (size_t)caposervers); }
+    oservers[noservers++] = r;
+}
+static void oserver_drop(ars *r)
+{
+    for (int i = 0; i < noservers; i++) if (oservers[i] == r) { oservers[i] = oservers[--noservers]; return; }
+}
+
 typedef struct otarget {
     char *table;                        /* the base table on the server, or 0: not updatable */
     char **cols;                        /* the server column of each column of the recordset, or 0 */
@@ -317,6 +329,15 @@ static int odbc_open(acn *c)
 static void odbc_close(acn *c)
 {
     if (!c->odbc) return;
+    /* its server cursors close with it (VB6 oracle d_odbc3: State 0, Fields 3265, MoveNext 3704) */
+    for (int i = noservers - 1; i >= 0; i--) {
+        if (i >= noservers) continue;
+        ars *r = oservers[i];
+        if (r->cn != (vbobj)c || r->cursorloc == adUseClient || r->state != 1) continue;
+        rs_drop_rows(r);
+        r->state = 0;
+        note_fill(r);
+    }
     if (c->trans) { lbo_endtran(c->odbc, 0); lbo_autocommit(c->odbc, 1); }
     lbo_disconnect(c->odbc);
     c->odbc = 0;
@@ -517,7 +538,139 @@ static void target_of(ars *r, acn *c, const char *sql, lbo_colinfo *ci, int n)
 }
 
 /* the rows of a statement that returned them: into r, a recordset of its own in memory */
-static int odbc_fill(ars *r, acn *c, lbo_stmt *st, int nc, const char *sql)
+/* ---------------------------------------------------------------- the streaming cursor (task #56)
+ * A forward-only, read-only recordset of a server cursor (Recordset.Open adOpenForwardOnly adLockReadOnly, the
+ * default; Connection.Execute; Command.Execute) does not copy all of its rows at once: the first OSTREAM_ROWS go into
+ * the recordset in memory, the statement stays open, and MoveNext past them lets them go and fetches the next ones -
+ * as MSDASQL's forward-only cursor fetches from the driver. What the program sees is the same: EOF at the end of the
+ * statement, RecordCount -1, MovePrevious 3219, MoveFirst runs the statement again. What needs the rest of the rows
+ * (GetRows, GetString, Save, Find, Filter, Sort, Move n, MoveLast, Clone ...) takes them all first, as before; so
+ * does another statement on the same connection (a driver may allow one pending result set only). */
+static long ostream_rows(void)                 /* LB_ADO_STREAMROWS: another number (the tests: a few) */
+{
+    static long n;
+    if (!n) { const char *e = getenv("LB_ADO_STREAMROWS"); n = e && atol(e) > 0 ? atol(e) : 1000; }
+    return n;
+}
+#define OSTREAM_ROWS ostream_rows()
+typedef struct ostream {
+    lbo_stmt *st;
+    lbo_colinfo *ci;
+    int nc;
+    long got, max;                      /* rows fetched; MaxRecords (-1: all) */
+    acn *c;                             /* (not counted: the recordset holds the connection) */
+} ostream;
+static ars **ostreams; static int nostreams, capostreams;
+static int odbc_stream_member(const char *name)  /* the members that do not need the rows still to come */
+{
+    static const char *ok[] = { "eof", "bof", "movenext", "movefirst", "moveprevious", "fields", "", "collect", "state",
+        "cursortype", "locktype", "cursorlocation", "maxrecords", "cachesize", "pagesize", "source", "activeconnection",
+        "recordcount", "absoluteposition", "absolutepage", "editmode", "properties", "supports", "close", "status",
+        "datamember", "datasource", "bookmark", "marshaloptions", "stayinsync", "index", "requery", "movelast", 0 };
+    for (int i = 0; ok[i]; i++) if (!strcmp(name, ok[i])) return 1;
+    return 0;
+}
+static void odbc_stream_free(ars *r)
+{
+    ostream *s = r->ost;
+    if (!s) return;
+    r->ost = 0;
+    if (s->st) lbo_stmt_free(s->st);
+    free(s->ci); free(s);
+    for (int i = 0; i < nostreams; i++) if (ostreams[i] == r) { ostreams[i] = ostreams[--nostreams]; break; }
+}
+/* rows of the statement into lbrs: limit of them (-1 all); *end: the statement has no more */
+static int odbc_insert(ars *r, lbo_stmt *st, lbo_colinfo *ci, int nc, long limit, int *end)
+{
+    drs *m = (drs *)vb_oid(r->base);
+    ddb *d = DB(r->db);
+    jbuf s = { 0 };
+    jb_s(&s, "INSERT INTO lbrs VALUES (");
+    for (int k = 0; k < nc; k++) jb_f(&s, k ? ", ?%d" : "?%d", k + 1);
+    jb_s(&s, ")");
+    sqlite3_stmt *ins = 0;
+    sqlite3_prepare_v2(d->db, s.p, -1, &ins, 0);
+    jb_free(&s);
+    int f = 1, got = 0;
+    int tx = ins && sqlite3_exec(d->db, "BEGIN", 0, 0, 0) == SQLITE_OK;
+    while (ins && (limit < 0 || got < limit) && (f = lbo_fetch(st)) == 1) {
+        vb_i32 mk = vb_mark();
+        sqlite3_reset(ins);
+        for (int k = 0; k < nc; k++) {
+            lbo_val v;
+            if (lbo_get(st, k + 1, ci[k].sqltype, &v)) { v.kind = LBO_NULL; v.s = 0; }
+            vbvar x = val_of(&v);
+            jet_bind(ins, k + 1, x, m->cols[k].type);
+            lbo_val_free(&v);
+        }
+        sqlite3_step(ins);
+        vb_release(mk);
+        got++;
+    }
+    if (tx) sqlite3_exec(d->db, "COMMIT", 0, 0, 0);
+    if (ins) sqlite3_finalize(ins);
+    if (end) *end = f != 1 || !ins;
+    return got;
+}
+static void odbc_reload(ars *r)                 /* the recordset shows what lbrs has now */
+{
+    int f2;
+    rs_member(r->base, "requery", VBM_METHOD, 0, 0, &f2);
+    if (vb_errpend) vb_err_clear_pending();
+    rebuild_view(r);
+}
+/* MoveNext past the rows in memory: they go, the next ones come. The number of rows, 0 at the end */
+static int odbc_stream_more(ars *r)
+{
+    ostream *s = r->ost;
+    if (!s) return 0;
+    ddb *d = DB(r->db);
+    long lim = OSTREAM_ROWS;
+    if (s->max >= 0 && s->max - s->got < lim) lim = s->max - s->got;
+    int end = 1, got = 0;
+    if (lim > 0) {
+        sqlite3_exec(d->db, "DELETE FROM lbrs", 0, 0, 0);
+        got = odbc_insert(r, s->st, s->ci, s->nc, lim, &end);
+        r->ostpast = 1;
+    }
+    s->got += got;
+    if (end || (s->max >= 0 && s->got >= s->max)) odbc_stream_free(r);
+    if (got) odbc_reload(r);
+    return got;
+}
+/* all of the rows still to come, after those in memory; the current row stays */
+static void odbc_stream_finish(ars *r)
+{
+    ostream *s = r->ost;
+    if (!s) return;
+    drs *v = VW(r);
+    int cur = v ? v->cur : -1;
+    long lim = s->max >= 0 ? s->max - s->got : -1;
+    int end;
+    long got = lim != 0 ? odbc_insert(r, s->st, s->ci, s->nc, lim, &end) : 0;
+    s->got += got;
+    odbc_stream_free(r);
+    if (got) {
+        odbc_reload(r);
+        v = VW(r);
+        if (v) v->cur = cur;
+    }
+}
+/* MoveLast of a forward-only cursor: the rest of the rows are read and let go (MSDASQL then fails to fetch backward) */
+static void odbc_stream_drain(ars *r)
+{
+    ostream *s = r->ost;
+    if (!s) return;
+    while ((s->max < 0 || s->got < s->max) && lbo_fetch(s->st) == 1) s->got++;
+    odbc_stream_free(r);
+}
+/* another statement on the connection: the streaming cursors of it take their rows first */
+static void odbc_streams_finish(acn *c)
+{
+    for (int i = nostreams - 1; i >= 0; i--) if (i < nostreams && ostreams[i]->ost && ostreams[i]->ost->c == c) odbc_stream_finish(ostreams[i]);
+}
+
+static int odbc_fill(ars *r, acn *c, lbo_stmt *st, int nc, const char *sql, int *kept)
 {
     set_wide(c);
     lbo_colinfo *ci = calloc((size_t)nc, sizeof *ci);
@@ -534,36 +687,25 @@ static int odbc_fill(ars *r, acn *c, lbo_stmt *st, int nc, const char *sql)
     if (keepcn) vb_orelease(keepcn);
     if (!e) {
         for (int i = 0; i < nc; i++) { r->defs[i].prec = defs[i].prec; r->defs[i].scale = defs[i].scale; }
-        drs *m = (drs *)vb_oid(r->base);
         ddb *d = DB(r->db);
-        jbuf s = { 0 };
-        jb_s(&s, "INSERT INTO lbrs VALUES (");
-        for (int k = 0; k < nc; k++) jb_f(&s, k ? ", ?%d" : "?%d", k + 1);
-        jb_s(&s, ")");
-        sqlite3_stmt *ins = 0;
-        sqlite3_prepare_v2(d->db, s.p, -1, &ins, 0);
-        jb_free(&s);
-        int f, max = r->maxrecords > 0 ? r->maxrecords : -1, got = 0;
-        while (ins && (max < 0 || got < max) && (f = lbo_fetch(st)) == 1) {
-            vb_i32 mk = vb_mark();
-            sqlite3_reset(ins);
-            for (int k = 0; k < nc; k++) {
-                lbo_val v;
-                if (lbo_get(st, k + 1, ci[k].sqltype, &v)) { v.kind = LBO_NULL; v.s = 0; }
-                vbvar x = val_of(&v);
-                jet_bind(ins, k + 1, x, m->cols[k].type);
-                lbo_val_free(&v);
-            }
-            sqlite3_step(ins);
-            vb_release(mk);
-            got++;
+        long max = r->maxrecords > 0 ? r->maxrecords : -1;
+        int stream = odbc_stream_req && !getenv("LB_ADO_NOSTREAM") && (max < 0 || max > OSTREAM_ROWS);
+        int end = 1;
+        int got = odbc_insert(r, st, ci, nc, stream ? OSTREAM_ROWS : max, &end);
+        r->ostpast = 0;
+        if (stream && !end) {                   /* more to come: the statement stays with the recordset */
+            ostream *s = calloc(1, sizeof *s);
+            s->st = st; s->nc = nc; s->got = got; s->max = max; s->c = c;
+            s->ci = malloc(sizeof(lbo_colinfo) * (size_t)nc);
+            memcpy(s->ci, ci, sizeof(lbo_colinfo) * (size_t)nc);
+            r->ost = s;
+            if (nostreams == capostreams) { capostreams = capostreams ? capostreams * 2 : 8; ostreams = realloc(ostreams, sizeof *ostreams * (size_t)capostreams); }
+            ostreams[nostreams++] = r;
+            *kept = 1;
         }
-        if (ins) sqlite3_finalize(ins);
-        int f2;
-        rs_member(r->base, "requery", VBM_METHOD, 0, 0, &f2);
-        if (vb_errpend) vb_err_clear_pending();
-        rebuild_view(r);
+        odbc_reload(r);
         r->odbc = 1;
+        if (r->cursorloc != adUseClient) oserver_add(r);
         r->ocount = got;
         r->pdel = 0;
         target_of(r, c, sql, ci, nc);
@@ -582,6 +724,9 @@ static int odbc_run(acn *c, const char *sql, vbvar *vals, int nvals, ars *r, lon
     if (affected) *affected = -1;
     if (rows) *rows = 0;
     alist_clear(c->errs);
+    int stream = odbc_stream_req;
+    odbc_stream_req = 0;
+    odbc_streams_finish(c);
     lbo_stmt *st = lbo_stmt_new(c->odbc);
     if (!st) { odbc_raise(c); return -1; }
     int e;
@@ -598,8 +743,11 @@ static int odbc_run(acn *c, const char *sql, vbvar *vals, int nvals, ars *r, lon
         return 0;
     }
     if (rows) *rows = 1;
-    e = r ? odbc_fill(r, c, st, nc, sql) : 0;
-    lbo_stmt_free(st);
+    int kept = 0;
+    odbc_stream_req = stream;
+    e = r ? odbc_fill(r, c, st, nc, sql, &kept) : 0;
+    odbc_stream_req = 0;
+    if (!kept) lbo_stmt_free(st);
     return e;
 }
 
@@ -704,6 +852,7 @@ static int cursor_write(void *ctx, drs *d, int op)
         if (o) vb_orelease(o);
         if (e) { remote_err = 1; return -1; }
     } else {
+        odbc_streams_finish(c);
         lbo_stmt *st = lbo_stmt_new(c->odbc);
         int e = !st || lbo_prepare(st, s.p);
         for (int i = 0; !e && i < nv; i++) e = bind_val(st, i + 1, vals[i], vty[i]);
@@ -765,6 +914,7 @@ static int odbc_pending(ars *r)
 static vbvar odbc_trans(acn *c, int what)       /* 0 begin, 1 commit, 2 rollback */
 {
     alist_clear(c->errs);
+    odbc_streams_finish(c);
     if (what == 0) {
         if (c->trans) { raise(-2147168227, SRC_ODBC, "Only one transaction can be active on this session."); return vb_v_empty(); }
         if (lbo_autocommit(c->odbc, 0)) { odbc_raise(c); return vb_v_empty(); }
@@ -795,6 +945,7 @@ static vbvar odbc_openschema(acn *c, int what, const char *rtable)
     set_wide(c);
     ars *r = (ars *)rs_new_for(0);
     r->cursortype = adOpenStatic; r->locktype = adLockReadOnly; r->cursorloc = adUseClient;
+    odbc_streams_finish(c);
     lbo_stmt *st = lbo_stmt_new(c->odbc);
     int e = !st;
     if (what == 20) {
@@ -897,6 +1048,7 @@ static void odbc_refresh_params(acmd *cmd)
     set_wide(c);
     char *src = 0;
     char *sql = odbc_sql(cmd->text, cmd->type, 0, &src);
+    odbc_streams_finish(c);
     lbo_stmt *st = lbo_stmt_new(c->odbc);
     if (st && !lbo_prepare(st, sql)) {
         int n = lbo_nparams(st);
@@ -1012,6 +1164,7 @@ static vbvar odbc_rs_open(ars *r, acn *c, acmd *cmd, vbvar src, int opts, vb_i32
     for (int i = 0; i < nv; i++) vb_vset(&vals[i], ((apar *)vb_oid(cmd->params->items[i]))->value);
     int ct = r->cursortype, lt = r->locktype, cl = r->cursorloc;
     int rows = 0;
+    odbc_stream_req = cl != adUseClient && ct == adOpenForwardOnly && lt == adLockReadOnly;
     int e = odbc_run(c, sql, vals, nv, r, 0, &rows);
     if (e || !rows) {                           /* an error, or a statement without rows: closed */
         for (int i = 0; i < nv; i++) vb_vfree(&vals[i]);
@@ -1061,6 +1214,7 @@ static vbvar odbc_cmd_execute(acmd *c, acn *cn, vb_i32 argc, vbvar *argv)
     for (int i = 0; i < nv; i++) vb_vset(&vals[i], ((apar *)vb_oid(c->params->items[i]))->value);
     ars *r = (ars *)rs_new_for(cn);
     long n = 0; int rows = 0;
+    odbc_stream_req = cn->cursorloc != adUseClient;
     int e = odbc_run(cn, sql, vals, nv, r, &n, &rows);
     if (e) {
         for (int i = 0; i < nv; i++) vb_vfree(&vals[i]);

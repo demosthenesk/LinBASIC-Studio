@@ -1,0 +1,6 @@
+Type=Exe
+Form=Form1.frm
+Form=Form2.frm
+Startup="Form1"
+ExeName32="nocap.exe"
+Name="Project1"

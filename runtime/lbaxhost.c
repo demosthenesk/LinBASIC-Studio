@@ -4,6 +4,9 @@
  *                                                   "extent<TAB>width<TAB>height" (twips, the size it wants), then
  *                                                   "name<TAB>typed value" lines (cgen.frm_props: s n c b ...)
  *   lbaxhost draw <CLSID> <props> <w> <h> <out.bmp> its picture, w x h pixels (OleDraw)
+ *   lbaxhost lickey <CLSID>                         the runtime licence key of a licensed control, as VB6's Make asks
+ *                                                   for it (IClassFactory2::RequestLicKey; this machine needs the
+ *                                                   control's design licence): lbvc puts it into the program
  *
  * <props>: a file of "name<TAB>typed value" lines (UTF-8): the properties it has now ("-": a new control, InitNew).
  * The control is made by the runtime (com.c: vb_ax_create, the property bag, AtlAxWin) in a window nobody sees.
@@ -60,6 +63,14 @@ static int write_bmp(const char *path, const void *bits, int w, int h)
 
 int main(int argc, char **argv)
 {
+    if (argc == 3 && !strcmp(argv[1], "lickey")) {
+        static char key[8192];
+        vb_init(argc, argv);
+        if (!vb_ax_lickey(argv[2], key, (int)sizeof key)) return 1;
+        fwrite(key, 1, strlen(key), stdout);
+        fflush(stdout);
+        return 0;
+    }
     if (argc < 4 || (strcmp(argv[1], "save") && strcmp(argv[1], "draw")) || (!strcmp(argv[1], "draw") && argc < 7)) {
         fprintf(stderr, "usage: lbaxhost save <CLSID> <props> | draw <CLSID> <props> <w> <h> <out.bmp>\n");
         return 2;

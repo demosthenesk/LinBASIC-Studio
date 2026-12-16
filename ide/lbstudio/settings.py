@@ -67,6 +67,7 @@ DEFAULTS = {
     "add_ppage_nodialog": False,
     "startup_default_project": False,
     "run_save": 2,                              # Environment > When a program starts: 0 Save, 1 Prompt, 2 Don't Save
+    "watch_files": True,                        # Environment > Detect files changed outside LinBASIC Studio (MR)
     "dfwiz_no_created": False,  # Data Form Wizard: "Don't show this dialog in the future." (Data Form Created)
     # General / UI
     "localization": "english.xml",

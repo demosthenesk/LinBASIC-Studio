@@ -543,6 +543,102 @@ static vb_i64 u_DrawIconEx(vb_i32 argc, vb_dllarg *a)
     }
     return draw_on_dc((vb_i32)A(&a[0]), (int)A(&a[1]), (int)A(&a[2]), pic, cx, cy, (fl & 3) == 3 ? icon_xor((vb_i32)A(&a[3])) : nullptr) ? 1 : 0;
 }
+/* DrawStateA(hdc, hbr, lpOutputFunc, lData, wData, x, y, cx, cy, fuFlags): an icon (DST_ICON 3), a bitmap (DST_BITMAP 4)
+   or a text (DST_TEXT 1, DST_PREFIXTEXT 2) drawn as it is (DSS_NORMAL), dithered (DSS_UNION 0x10), embossed (DSS_DISABLED
+   0x20) or in the colour of hbr (DSS_MONO 0x80) - the disabled images of vbAccelerator's ImageList */
+#ifdef _WIN32
+static QImage win_icon_image(vb_i32 h);         /* (realdc.inc) */
+#endif
+static vb_i64 u_DrawStateA(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 10) return 0;
+    vb_i32 dc = (vb_i32)A(&a[0]), hbr = (vb_i32)A(&a[1]);
+    int x = (int)A(&a[5]), y = (int)A(&a[6]), cx = (int)A(&a[7]), cy = (int)A(&a[8]);
+    vb_u32 fl = (vb_u32)A(&a[9]);
+    int type = fl & 0xF;
+    QImage pic;
+    if (type == 3 || type == 4) {
+        vb_i32 h = (vb_i32)A(&a[3]);
+        if (const QImage *img = icon_image(h)) pic = img->convertToFormat(QImage::Format_ARGB32);
+#ifdef _WIN32
+        else pic = win_icon_image(h);
+#endif
+        if (type == 4 && !pic.isNull()) pic = pic.convertToFormat(QImage::Format_RGB32).convertToFormat(QImage::Format_ARGB32);
+    } else if (type == 1 || type == 2) {
+        QString t = a[3].kind == VBD_INT ? QString() : astr(&a[3]);
+        int n = (int)A(&a[4]);
+        if (n > 0) t = t.left(n);
+        int ul = -1;
+        if (type == 2) {                         /* "&x": x underlined, "&&": "&" */
+            QString o;
+            for (int i = 0; i < t.size(); i++) {
+                if (t[i] == '&' && i + 1 < t.size()) { i++; if (t[i] != '&' && ul < 0) ul = o.size(); }
+                o += t[i];
+            }
+            t = o;
+        }
+        QFont f = dc_font(dc);
+        QFontMetrics fm(f);
+        int w = std::max(1, fm.horizontalAdvance(t)), h = std::max(1, fm.height());
+        pic = QImage(w, h, QImage::Format_ARGB32);
+        pic.fill(Qt::transparent);
+        QPainter p(&pic);
+        p.setFont(f);
+        p.setPen(Qt::black);
+        p.drawText(0, fm.ascent(), t);
+        if (ul >= 0 && ul < t.size()) {
+            int ux = fm.horizontalAdvance(t.left(ul)), uw = fm.horizontalAdvance(t.mid(ul, 1));
+            p.drawLine(ux, fm.ascent() + fm.underlinePos(), ux + uw - 1, fm.ascent() + fm.underlinePos());
+        }
+        p.end();
+        if (fl & 0x30 || fl & 0x80) {} else {    /* a normal text: in the text colour of the DC */
+            QColor tc = dc_state(dc).text;
+            for (int j = 0; j < pic.height(); j++) {
+                QRgb *l = (QRgb *)pic.scanLine(j);
+                for (int i = 0; i < pic.width(); i++) if (qAlpha(l[i])) l[i] = qRgba(tc.red(), tc.green(), tc.blue(), qAlpha(l[i]));
+            }
+        }
+    } else return 0;                            /* (DST_COMPLEX: the callback of the program, not drawn) */
+    if (pic.isNull()) return 0;
+    if (cx <= 0) cx = pic.width();
+    if (cy <= 0) cy = pic.height();
+    if (pic.size() != QSize(cx, cy) && type != 1 && type != 2) pic = pic.scaled(cx, cy, Qt::IgnoreAspectRatio, Qt::FastTransformation);
+    int w = pic.width(), h = pic.height();
+    /* the shape: what is not transparent and (for DSS_DISABLED / DSS_MONO) not white, as Windows makes it monochrome */
+    auto shape = [&](QColor c, bool skip_white) {
+        QImage m(w, h, QImage::Format_ARGB32);
+        m.fill(Qt::transparent);
+        for (int j = 0; j < h; j++) {
+            const QRgb *l = (const QRgb *)pic.constScanLine(j);
+            QRgb *o = (QRgb *)m.scanLine(j);
+            for (int i = 0; i < w; i++) {
+                if (qAlpha(l[i]) < 128) continue;
+                if (skip_white && qGray(l[i]) >= 0xC0) continue;   /* (the light colours drop out, as Windows' DSS_DISABLED of an icon) */
+                o[i] = c.rgb();
+            }
+        }
+        return m;
+    };
+    QImage out;
+    if (fl & 0x20) {                            /* DSS_DISABLED: the highlight one pixel down-right, the shadow over it */
+        out = QImage(w + 1, h + 1, QImage::Format_ARGB32);
+        out.fill(Qt::transparent);
+        QPainter p(&out);
+        p.drawImage(1, 1, shape(qcolor(sys_color(20)), true));
+        p.drawImage(0, 0, shape(qcolor(sys_color(16)), true));
+        p.end();
+    } else if (fl & 0x80) {                     /* DSS_MONO: the shape in the brush's colour */
+        GdiObj *b = hbr ? gdi_of(hbr) : nullptr;
+        out = shape(b ? b->color : QColor(Qt::black), true);
+    } else out = pic;
+    if (fl & 0x10)                              /* DSS_UNION: every other pixel */
+        for (int j = 0; j < out.height(); j++) {
+            QRgb *l = (QRgb *)out.scanLine(j);
+            for (int i = 0; i < out.width(); i++) if ((i + j) & 1) l[i] = 0;
+        }
+    if (fl & 0x8000) x -= out.width();          /* DSS_RIGHT (a text right-aligned at x) */
+    return draw_on_dc(dc, x, y, out, 0, 0) ? 1 : 0;
+}
 static vb_i64 u_DrawIcon(vb_i32 argc, vb_dllarg *a)
 {
     if (argc < 4) return 0;
@@ -818,6 +914,162 @@ static vb_i64 c_ImageList_GetImageInfo(vb_i32 argc, vb_dllarg *a)
     memcpy(ii, v, 32);
     return 1;
 }
+#include <QStandardPaths>
+/* ImageList_GetImageRect(himl, i, lpRect): where image i is in the image list's bitmap (one row of images) */
+static vb_i64 c_ImageList_GetImageRect(vb_i32 argc, vb_dllarg *a)
+{
+    ImgList *l = argc > 2 ? iml_of((vb_i32)A(&a[0])) : nullptr;
+    int i = argc > 1 ? (int)A(&a[1]) : -1;
+    vb_i32 *r = argc > 2 ? (vb_i32 *)vb_dllarg_ptr(&a[2], 16) : nullptr;
+    if (!l || !r || i < 0 || i >= (int)l->imgs.size()) return 0;
+    r[0] = i * l->cx; r[1] = 0; r[2] = (i + 1) * l->cx; r[3] = l->cy;
+    return 1;
+}
+/* the bits of a bitmap of the program (CreateBitmap / CreateBitmapIndirect): 1 bit a pixel (white for 1: a mask),
+   24 or 32 (BGR); rows of widthbytes bytes, the top row first */
+static void bitmap_bits_in(Gfx *g, int bpp, int widthbytes, const unsigned char *bits)
+{
+    if (!g || !bits) return;
+    int w = g->img.width(), h = g->img.height();
+    if (widthbytes <= 0) widthbytes = bpp == 1 ? ((w + 15) / 16) * 2 : ((w * bpp / 8 + 1) / 2) * 2;
+    for (int y = 0; y < h; y++) {
+        const unsigned char *row = bits + (size_t)y * widthbytes;
+        QRgb *out = (QRgb *)g->img.scanLine(y);
+        for (int x = 0; x < w; x++) {
+            if (bpp == 1) out[x] = (row[x >> 3] & (0x80 >> (x & 7))) ? qRgb(255, 255, 255) : qRgb(0, 0, 0);
+            else if (bpp == 24) out[x] = qRgb(row[x * 3 + 2], row[x * 3 + 1], row[x * 3]);
+            else if (bpp == 32) out[x] = qRgb(row[x * 4 + 2], row[x * 4 + 1], row[x * 4]);
+        }
+    }
+}
+/* CreateBitmapIndirect(lpBITMAP): bmType, bmWidth, bmHeight, bmWidthBytes, bmPlanes, bmBitsPixel, bmBits (vbAccelerator's
+   ImageList: the masks of its icons) */
+static vb_i64 g_CreateBitmapIndirect(vb_i32 argc, vb_dllarg *a)
+{
+    const unsigned char *bm = argc ? (const unsigned char *)vb_dllarg_ptr(&a[0], 24) : nullptr;
+    if (!bm) return 0;
+    vb_i32 w, h, wb; vb_u16 bpp; vb_i32 bits;
+    memcpy(&w, bm + 4, 4); memcpy(&h, bm + 8, 4); memcpy(&wb, bm + 12, 4); memcpy(&bpp, bm + 18, 2); memcpy(&bits, bm + 20, 4);
+    if (w <= 0 || h <= 0) return 0;
+    GdiObj o; o.type = 3; o.bmp = new_bitmap(w, h);
+    if (bits) bitmap_bits_in(o.bmp, bpp, wb, (const unsigned char *)vb_ptr_try(bits, wb * h));
+    return gdi_new(o);
+}
+/* CreateBitmap(w, h, planes, bpp, lpBits): with its bits when given */
+static vb_i64 g_CreateBitmap2(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 2 || A(&a[0]) <= 0 || A(&a[1]) <= 0) return 0;
+    GdiObj o; o.type = 3; o.bmp = new_bitmap((int)A(&a[0]), (int)A(&a[1]));
+    int bpp = argc > 3 ? (int)A(&a[3]) : 1;
+    if (argc > 4 && (a[4].kind == VBD_PTR || A(&a[4]))) {
+        int w = (int)A(&a[0]);
+        int wb = bpp == 1 ? ((w + 15) / 16) * 2 : ((w * bpp / 8 + 1) / 2) * 2;
+        bitmap_bits_in(o.bmp, bpp, wb, (const unsigned char *)vb_dllarg_ptr(&a[4], wb * (int)A(&a[1])));
+    }
+    return gdi_new(o);
+}
+/* CreateRectRgnIndirect(lpRect) */
+static vb_i64 g_CreateRectRgnIndirect(vb_i32 argc, vb_dllarg *a)
+{
+    vb_i32 *r = argc ? (vb_i32 *)vb_dllarg_ptr(&a[0], 16) : nullptr;
+    if (!r) return 0;
+    return rgn_new(QRegion(QRect(QPoint(r[0], r[1]), QPoint(r[2] - 1, r[3] - 1))));
+}
+/* PatBlt(hdc, x, y, w, h, rop): the DC's brush (PATCOPY, PATINVERT), DSTINVERT, BLACKNESS, WHITENESS */
+static vb_i64 g_PatBlt(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 6) return 0;
+    vb_i32 dc = (vb_i32)A(&a[0]);
+    vb_u32 rop = (vb_u32)A(&a[5]);
+    QPainter p; Gfx *g;
+    if (!dc_painter(dc, p, &g)) return 0;
+    QRect r((int)A(&a[1]), (int)A(&a[2]), (int)A(&a[3]), (int)A(&a[4]));
+    r = r.normalized();
+    switch (rop) {
+    case 0x00000042: p.fillRect(r, Qt::black); break;                  /* BLACKNESS */
+    case 0x00FF0062: p.fillRect(r, Qt::white); break;                  /* WHITENESS */
+    case 0x00550009:                                                    /* DSTINVERT */
+        p.setCompositionMode(QPainter::RasterOp_SourceXorDestination); p.fillRect(r, Qt::white); break;
+    case 0x005A0049:                                                    /* PATINVERT */
+        p.setCompositionMode(QPainter::RasterOp_SourceXorDestination); p.fillRect(r, p.brush()); break;
+    case 0x00AA0029: break;                                             /* (the destination itself) */
+    default: p.fillRect(r, p.brush()); break;                           /* PATCOPY */
+    }
+    dc_done(p, g);
+    return 1;
+}
+/* SaveDC(hdc) / RestoreDC(hdc, n): the selected objects, colors, modes of a DC kept and given back (n: the number
+   SaveDC gave, or -1 the last) */
+static std::map<vb_i32, std::vector<DcState>> dc_saved;
+static vb_i64 g_SaveDC(vb_i32 argc, vb_dllarg *a)
+{
+    if (!argc) return 0;
+    vb_i32 dc = (vb_i32)A(&a[0]);
+    DcState s = dc_state(dc);
+    s.own = nullptr; s.recs.clear();            /* (the DC keeps those) */
+    dc_saved[dc].push_back(s);
+    return (vb_i64)dc_saved[dc].size();
+}
+static vb_i64 g_RestoreDC(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 2) return 0;
+    vb_i32 dc = (vb_i32)A(&a[0]);
+    int n = (int)A(&a[1]);
+    auto it = dc_saved.find(dc);
+    if (it == dc_saved.end() || it->second.empty()) return 0;
+    std::vector<DcState> &v = it->second;
+    int k = n < 0 ? (int)v.size() + n : n - 1;
+    if (k < 0 || k >= (int)v.size()) return 0;
+    DcState &cur = dc_state(dc);
+    DcState back = v[(size_t)k];
+    back.own = cur.own; back.recs = cur.recs; back.memory = cur.memory; back.emf = cur.emf;
+    cur = back;
+    v.resize((size_t)k);
+    return 1;
+}
+/* ScrollDC(hdc, dx, dy, lprcScroll, lprcClip, hrgnUpdate, lprcUpdate): the pixels moved, the uncovered part in
+   lprcUpdate */
+static vb_i64 u_ScrollDC(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 3) return 0;
+    vb_i32 dc = (vb_i32)A(&a[0]);
+    int dx = (int)A(&a[1]), dy = (int)A(&a[2]);
+    Gfx *g = gfx_of_dc(dc);
+    if (!g || g->img.isNull()) return 0;
+    vb_i32 *rs = argc > 3 && (a[3].kind == VBD_PTR || A(&a[3])) ? (vb_i32 *)vb_dllarg_ptr(&a[3], 16) : nullptr;
+    vb_i32 *rc = argc > 4 && (a[4].kind == VBD_PTR || A(&a[4])) ? (vb_i32 *)vb_dllarg_ptr(&a[4], 16) : nullptr;
+    QRect src = rs ? QRect(QPoint(rs[0], rs[1]), QPoint(rs[2] - 1, rs[3] - 1)) : g->img.rect();
+    QRect clip = rc ? QRect(QPoint(rc[0], rc[1]), QPoint(rc[2] - 1, rc[3] - 1)) : g->img.rect();
+    clip &= g->img.rect();
+    QImage part = g->img.copy(src);
+    QPainter p(&g->img);
+    p.setClipRect(clip);
+    p.drawImage(src.topLeft() + QPoint(dx, dy), part);
+    p.end();
+    QRegion upd = QRegion(src & clip).subtracted(QRegion(src.translated(dx, dy) & clip));
+    if (argc > 5 && A(&a[5])) { GdiObj *r = gdi_of((vb_i32)A(&a[5])); if (r && r->type == 4) r->rgn = upd; }
+    if (argc > 6 && (a[6].kind == VBD_PTR || A(&a[6]))) {
+        vb_i32 *ru = (vb_i32 *)vb_dllarg_ptr(&a[6], 16);
+        QRect b = upd.boundingRect();
+        if (ru) { ru[0] = b.left(); ru[1] = b.top(); ru[2] = b.isEmpty() ? b.left() : b.right() + 1; ru[3] = b.isEmpty() ? b.top() : b.bottom() + 1; }
+    }
+    gfx_update(g);
+    return 1;
+}
+/* FindExecutable(lpFile, lpDirectory, lpResult): the program that opens the file (Linux: xdg-open opens it with the
+   desktop's own); 2 when there is no such file */
+static vb_i64 s_FindExecutableA(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 3) return 2;
+    QString f = astr(&a[0]), d = argc > 1 ? astr(&a[1]) : QString();
+    QString full = QFileInfo(f).isAbsolute() || d.isEmpty() ? f : QDir(d).filePath(f);
+    if (!QFileInfo::exists(full)) return 2;     /* SE_ERR_FNF */
+    QString exe = QStandardPaths::findExecutable("xdg-open");
+    if (exe.isEmpty()) return 31;               /* SE_ERR_NOASSOC */
+    char *out = (char *)vb_dllarg_ptr(&a[2], 260);
+    if (out) { QByteArray b = exe.toLocal8Bit().left(259); memcpy(out, b.constData(), (size_t)b.size()); out[b.size()] = 0; }
+    return 42;
+}
 /* ImageList_LoadImage(hi, lpbmp, cx, cGrow, crMask, uType, uFlags): a bitmap file (LR_LOADFROMFILE) */
 static vb_i64 iml_loadimage(vb_i32 argc, vb_dllarg *a, bool wide);
 static vb_i64 c_ImageList_LoadImageA(vb_i32 argc, vb_dllarg *a) { return iml_loadimage(argc, a, false); }
@@ -1056,6 +1308,11 @@ static void shell_icon_theme(void)
 }
 /* the icon of a file / folder of the disk: its MIME type's icon of the theme (QFileIconProvider gives a file of any
    type the same icon without a desktop platform theme); the icon's name is its key in the system image lists */
+static bool shell_own_icon(const QString &path)
+{
+    QString x = QFileInfo(path).suffix().toLower();
+    return x == "ico" || x == "cur";
+}
 static QIcon shell_file_icon(const QString &path, bool dir, bool exists)
 {
     shell_icon_theme();
@@ -1070,6 +1327,12 @@ static QIcon shell_file_icon(const QString &path, bool dir, bool exists)
         for (auto &e : sp)
             if (path == h + "/" + e[0] && QIcon::hasThemeIcon(e[1])) return QIcon::fromTheme(e[1]);
         return QIcon::fromTheme("folder", prov->icon(QFileIconProvider::Folder));
+    }
+    if (shell_own_icon(path) && QFileInfo::exists(path)) {   /* an icon file: its own picture, as the shell of Windows
+                                                   shows it - with SHGFI_USEFILEATTRIBUTES too (vbAccelerator's
+                                                   ColumnTreeView: 247.ico ... of its folder, as on Windows 7) */
+        QIcon ic(path);
+        if (!ic.isNull() && !ic.availableSizes().isEmpty()) return ic;
     }
     QMimeDatabase db;
     QMimeType mt = db.mimeTypeForFile(path, exists ? QMimeDatabase::MatchDefault : QMimeDatabase::MatchExtension);
@@ -1209,6 +1472,7 @@ static vb_i64 shgetfileinfo(vb_i32 argc, vb_dllarg *a, bool wide)
     vb_i32 index = 0;
     if (fl & (0x4000 | 0x100)) {                /* SHGFI_SYSICONINDEX, SHGFI_ICON: its index in the system lists */
         QString key = icon.name().isEmpty() ? QString::number(icon.cacheKey()) : icon.name();
+        if (icon.name().isEmpty() && !dir && shell_own_icon(path)) key = "file:" + path;
         if (root) key = "drive";
         if (prn) key = "printer";
         if (virt) key = "virt:" + path;
@@ -2732,3 +2996,235 @@ static vb_i64 sa_SetupDiGetClassDevs(vb_i32, vb_dllarg *) { vb_setlasterr(13); r
 static vb_i64 sa_zero(vb_i32, vb_dllarg *) { vb_setlasterr(259); return 0; }                 /* ERROR_NO_MORE_ITEMS */
 static vb_i64 sa_one(vb_i32, vb_dllarg *) { return 1; }
 #endif
+
+/* ---------------------------------------------------------------- the scroll bars of a window
+ * (16/12/2026) SetScrollInfo, GetScrollInfo, Set/GetScrollPos, Set/GetScrollRange, ShowScrollBar, EnableScrollBar and
+ * comctl32's FlatSB_* on a window of the program - a UserControl (vbAccelerator's cScrollBars: SGrid 2, the
+ * ColumnTreeView) or a window of RegisterClass: a QScrollBar at the right (SB_VERT 1) / bottom (SB_HORZ 0) edge of
+ * the window; GetClientRect leaves them out. SCROLLINFO: cbSize, fMask (SIF_RANGE 1, PAGE 2, POS 4,
+ * DISABLENOSCROLL 8, TRACKPOS 0x10), nMin, nMax, nPage, nPos, nTrackPos. The user's moves are WM_HSCROLL 0x114 /
+ * WM_VSCROLL 0x115 to the window (SB_LINEUP 0, LINEDOWN 1, PAGEUP 2, PAGEDOWN 3, THUMBPOSITION 4, THUMBTRACK 5, TOP 6,
+ * BOTTOM 7, ENDSCROLL 8): the bar moves when the program sets its position, as Windows' */
+struct WScroll {
+    QPointer<QWidget> w;
+    QPointer<QScrollBar> sb[2];
+    int min[2] = { 0, 0 }, max[2] = { 100, 100 }, page[2] = { 0, 0 }, pos[2] = { 0, 0 }, track[2] = { 0, 0 };
+    bool shown[2] = { false, false }, enabled[2] = { true, true }, quiet = false;
+};
+static std::map<vb_i32, WScroll> wscrolls;
+static const int WS_SB = 17;                    /* SM_CXVSCROLL / SM_CYHSCROLL */
+static void ws_send(vb_i32 h, vb_u32 msg, vb_i64 wp)
+{
+    if (ApiWnd *w = apiwnd(h)) { w->send((vb_i32)msg, (vb_i32)wp, 0); return; }
+    if (sub_hooked(h)) sub_dispatch(h, msg, wp, 0, 1, nullptr, nullptr);
+}
+static void ws_layout(vb_i32 h)
+{
+    auto f = wscrolls.find(h);
+    if (f == wscrolls.end() || !f->second.w) return;
+    WScroll &s = f->second;
+    QWidget *w = s.w;
+    int W = w->width(), H = w->height();
+    bool v = s.shown[1] && s.sb[1], hz = s.shown[0] && s.sb[0];
+    if (s.sb[1]) { s.sb[1]->setVisible(v); if (v) { s.sb[1]->setGeometry(W - WS_SB, 0, WS_SB, H - (hz ? WS_SB : 0)); s.sb[1]->raise(); } }
+    if (s.sb[0]) { s.sb[0]->setVisible(hz); if (hz) { s.sb[0]->setGeometry(0, H - WS_SB, W - (v ? WS_SB : 0), WS_SB); s.sb[0]->raise(); } }
+}
+struct WsFilter : QObject {
+    vb_i32 h;
+    WsFilter(QObject *p, vb_i32 hw) : QObject(p), h(hw) {}
+    bool eventFilter(QObject *, QEvent *e) override
+    {
+        if (e->type() == QEvent::Resize || e->type() == QEvent::Show) ws_layout(h);
+        return false;
+    }
+};
+static void ws_apply(vb_i32 h, int bar)
+{
+    WScroll &s = wscrolls[h];
+    QScrollBar *b = s.sb[bar];
+    if (!b) return;
+    s.quiet = true;
+    int top = s.page[bar] > 0 ? s.max[bar] - s.page[bar] + 1 : s.max[bar];
+    b->setRange(s.min[bar], std::max(s.min[bar], top));
+    b->setPageStep(s.page[bar] > 0 ? s.page[bar] : 1);
+    b->setSingleStep(1);
+    b->setValue(s.pos[bar]);
+    b->setEnabled(s.enabled[bar]);
+    s.quiet = false;
+}
+static WScroll *ws_get(vb_i32 h, int bar, bool make)
+{
+    auto f = wscrolls.find(h);
+    if (f != wscrolls.end() && f->second.w) {
+        if (!make || f->second.sb[bar]) return &f->second;
+    } else if (!make) return nullptr;
+    QWidget *w = widget_of_hwnd(h);
+    if (!w || qobject_cast<QAbstractScrollArea *>(w)) return nullptr;   /* (a list, an edit: its own bars) */
+    WScroll &s = wscrolls[h];
+    if (!s.w) { s.w = w; w->installEventFilter(new WsFilter(w, h)); }
+    if (!s.sb[bar]) {
+        auto *b = new QScrollBar(bar ? Qt::Vertical : Qt::Horizontal, w);
+        b->hide();
+        b->setCursor(Qt::ArrowCursor);
+        s.sb[bar] = b;
+        vb_u32 msg = bar ? 0x115 : 0x114;
+        QObject::connect(b, &QAbstractSlider::actionTriggered, b, [h, bar, msg](int a) {
+            auto f2 = wscrolls.find(h);
+            if (f2 == wscrolls.end() || f2->second.quiet || !f2->second.sb[bar]) return;
+            QScrollBar *sb = f2->second.sb[bar];
+            int code = a == QAbstractSlider::SliderSingleStepAdd ? 1 : a == QAbstractSlider::SliderSingleStepSub ? 0 :
+                       a == QAbstractSlider::SliderPageStepAdd ? 3 : a == QAbstractSlider::SliderPageStepSub ? 2 :
+                       a == QAbstractSlider::SliderToMinimum ? 6 : a == QAbstractSlider::SliderToMaximum ? 7 : -1;
+            if (code < 0) return;               /* (SliderMove: sliderMoved) */
+            sb->setSliderPosition(f2->second.pos[bar]);   /* (it moves when the program sets it) */
+            ws_send(h, msg, code);
+            ws_send(h, msg, 8);                 /* SB_ENDSCROLL */
+        });
+        QObject::connect(b, &QAbstractSlider::sliderMoved, b, [h, bar, msg](int v) {
+            auto f2 = wscrolls.find(h);
+            if (f2 == wscrolls.end() || f2->second.quiet) return;
+            f2->second.track[bar] = v;
+            ws_send(h, msg, 5 | ((vb_i64)(v & 0xFFFF) << 16));   /* SB_THUMBTRACK */
+        });
+        QObject::connect(b, &QAbstractSlider::sliderReleased, b, [h, bar, msg]() {
+            auto f2 = wscrolls.find(h);
+            if (f2 == wscrolls.end() || f2->second.quiet || !f2->second.sb[bar]) return;
+            int v = f2->second.sb[bar]->sliderPosition();
+            f2->second.track[bar] = v;
+            ws_send(h, msg, 4 | ((vb_i64)(v & 0xFFFF) << 16));   /* SB_THUMBPOSITION */
+            ws_send(h, msg, 8);
+            auto f3 = wscrolls.find(h);
+            if (f3 != wscrolls.end()) ws_apply(h, bar);
+        });
+    }
+    ws_apply(h, bar);
+    return &s;
+}
+static bool ws_needed(const WScroll &s, int bar)
+{
+    return s.page[bar] > 0 ? s.max[bar] - s.min[bar] + 1 > s.page[bar] : s.max[bar] > s.min[bar];
+}
+static void ws_show(vb_i32 h, int bar, bool on)
+{
+    WScroll *s = ws_get(h, bar, on);
+    if (!s || s->shown[bar] == on) return;
+    s->shown[bar] = on;
+    ws_layout(h);
+}
+/* GetClientRect: the window less its scroll bars (vbforms.cpp) */
+static void ws_client_adjust(vb_i32 h, vb_i32 *r)
+{
+    auto f = wscrolls.find(h);
+    if (f == wscrolls.end() || !f->second.w) return;
+    if (f->second.shown[1]) r[2] = std::max(0, r[2] - WS_SB);
+    if (f->second.shown[0]) r[3] = std::max(0, r[3] - WS_SB);
+}
+static int ws_bar(vb_i64 v) { return v == 1 ? 1 : 0; }   /* SB_HORZ 0, SB_VERT 1 (SB_CTL 2: not here) */
+static vb_i64 u_SetScrollInfo(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 3 || A(&a[1]) > 1) return 0;
+    vb_i32 h = (vb_i32)A(&a[0]); int bar = ws_bar(A(&a[1]));
+    const vb_i32 *si = (const vb_i32 *)vb_dllarg_ptr(&a[2], 28);
+    if (!si) return 0;
+    WScroll *s = ws_get(h, bar, true);
+    if (!s) return 0;
+    vb_i32 m = si[1];
+    if (m & 1) { s->min[bar] = si[2]; s->max[bar] = si[3]; }
+    if (m & 2) s->page[bar] = std::max(0, si[4]);
+    if (m & 4) s->pos[bar] = si[5];
+    int top = s->page[bar] > 0 ? s->max[bar] - s->page[bar] + 1 : s->max[bar];
+    s->pos[bar] = std::max(s->min[bar], std::min(s->pos[bar], std::max(s->min[bar], top)));
+    if (m & 3) {                                /* the range: the bar shown when it is needed (DISABLENOSCROLL: kept, disabled) */
+        bool need = ws_needed(*s, bar);
+        s->enabled[bar] = need;
+        ws_show(h, bar, need || (m & 8));
+    }
+    ws_apply(h, bar);
+    bool redraw = argc < 4 || A(&a[3]);
+    if (redraw && s->sb[bar]) s->sb[bar]->update();
+    return s->pos[bar];
+}
+static vb_i64 u_GetScrollInfo(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 3 || A(&a[1]) > 1) return 0;
+    vb_i32 h = (vb_i32)A(&a[0]); int bar = ws_bar(A(&a[1]));
+    vb_i32 *si = (vb_i32 *)vb_dllarg_ptr(&a[2], 28);
+    WScroll *s = ws_get(h, bar, false);
+    if (!si || !s) return 0;
+    vb_i32 m = si[1];
+    if (m & 1) { si[2] = s->min[bar]; si[3] = s->max[bar]; }
+    if (m & 2) si[4] = s->page[bar];
+    if (m & 4) si[5] = s->pos[bar];
+    if (m & 0x10) si[6] = s->sb[bar] && s->sb[bar]->isSliderDown() ? s->sb[bar]->sliderPosition() : s->track[bar] ? s->track[bar] : s->pos[bar];
+    return 1;
+}
+static vb_i64 u_SetScrollPos(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 3 || A(&a[1]) > 1) return 0;
+    vb_i32 h = (vb_i32)A(&a[0]); int bar = ws_bar(A(&a[1]));
+    WScroll *s = ws_get(h, bar, true);
+    if (!s) return 0;
+    int old = s->pos[bar];
+    int top = s->page[bar] > 0 ? s->max[bar] - s->page[bar] + 1 : s->max[bar];
+    s->pos[bar] = std::max(s->min[bar], std::min((int)A(&a[2]), std::max(s->min[bar], top)));
+    ws_apply(h, bar);
+    return old;
+}
+static vb_i64 u_GetScrollPos(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 2) return 0;
+    WScroll *s = ws_get((vb_i32)A(&a[0]), ws_bar(A(&a[1])), false);
+    return s ? s->pos[ws_bar(A(&a[1]))] : 0;
+}
+static vb_i64 u_SetScrollRange(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 4 || A(&a[1]) > 1) return 0;
+    vb_i32 h = (vb_i32)A(&a[0]); int bar = ws_bar(A(&a[1]));
+    WScroll *s = ws_get(h, bar, true);
+    if (!s) return 0;
+    s->min[bar] = (int)A(&a[2]); s->max[bar] = (int)A(&a[3]);
+    s->pos[bar] = std::max(s->min[bar], std::min(s->pos[bar], s->max[bar]));
+    bool need = ws_needed(*s, bar);
+    s->enabled[bar] = need;
+    ws_show(h, bar, need);
+    ws_apply(h, bar);
+    return 1;
+}
+static vb_i64 u_GetScrollRange(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 4) return 0;
+    WScroll *s = ws_get((vb_i32)A(&a[0]), ws_bar(A(&a[1])), false);
+    vb_i32 *lo = (vb_i32 *)vb_dllarg_ptr(&a[2], 4), *hi = (vb_i32 *)vb_dllarg_ptr(&a[3], 4);
+    int bar = ws_bar(A(&a[1]));
+    if (lo) *lo = s ? s->min[bar] : 0;
+    if (hi) *hi = s ? s->max[bar] : 0;
+    return 1;
+}
+static vb_i64 u_ShowScrollBar(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 3) return 0;
+    vb_i32 h = (vb_i32)A(&a[0]), which = (vb_i32)A(&a[1]);
+    bool on = A(&a[2]) != 0;
+    if (which == 0 || which == 3) ws_show(h, 0, on);
+    if (which == 1 || which == 3) ws_show(h, 1, on);
+    return 1;
+}
+static vb_i64 u_EnableScrollBar(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 3) return 0;
+    vb_i32 h = (vb_i32)A(&a[0]), which = (vb_i32)A(&a[1]), arrows = (vb_i32)A(&a[2]);
+    for (int bar = 0; bar < 2; bar++) {
+        if (!(which == bar || which == 3)) continue;
+        WScroll *s = ws_get(h, bar, false);
+        if (!s) continue;
+        s->enabled[bar] = arrows != 3;          /* ESB_DISABLE_BOTH 3 */
+        ws_apply(h, bar);
+    }
+    return 1;
+}
+static vb_i64 c_InitializeFlatSB(vb_i32, vb_dllarg *) { return 1; }
+static vb_i64 c_FlatSB_GetScrollProp(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc >= 3) if (vb_i32 *p = (vb_i32 *)vb_dllarg_ptr(&a[2], 4)) *p = A(&a[1]) == 0x400 ? 2 : 0;   /* WSB_PROP_VSTYLE: FSB_REGULAR_MODE */
+    return 1;
+}

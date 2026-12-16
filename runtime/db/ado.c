@@ -148,6 +148,9 @@ typedef struct ars {
     int changes_only;                   /* its TableGram: the changed rows only (DataControl.SubmitChanges) */
     vbobj alias;                        /* another reference of that recordset (counted): DataControl.Recordset (VB6:
                                          * a recordset object of its own over the same rows; Is gives False) */
+    struct ostream *ost;                /* a forward-only read-only server cursor of ODBC: the statement whose rows are
+                                         * still to come (ado_odbc.inc, task #56) */
+    int ostpast;                        /* ... rows of it were let go (MoveFirst runs the statement again) */
 } ars;
 
 typedef struct aflds { vbobjh h; vbobj rs; } aflds;
@@ -166,6 +169,13 @@ static void odbc_close(acn *c);
 static void odbc_props(acn *c, alist *l);
 static vbvar odbc_trans(acn *c, int what);
 static int odbc_run(acn *c, const char *sql, vbvar *vals, int nvals, ars *r, long *affected, int *rows);
+static int odbc_stream_req;                     /* the next odbc_run may stream its rows (a forward-only read-only server cursor) */
+static void odbc_stream_free(ars *r);
+static int odbc_stream_more(ars *r);
+static void odbc_stream_finish(ars *r);
+static int odbc_stream_member(const char *name);
+static void oserver_drop(ars *r);
+static void odbc_stream_drain(ars *r);
 static char *odbc_sql(const char *text, int type, int nparams, char **src);
 static vbvar odbc_openschema(acn *c, int what, const char *rtable);
 static void odbc_refresh_params(acmd *cmd);
@@ -980,7 +990,9 @@ static vbvar cn_execute(acn *c, vb_i32 argc, vbvar *argv)
         free(text);
         ars *r = (ars *)rs_new_for(c);
         long n = 0; int rows = 0;
+        odbc_stream_req = c->cursorloc != adUseClient;
         int e = odbc_run(c, sql, 0, 0, r, &n, &rows);
+        odbc_stream_req = 0;
         if (e) { free(sql); free(src); vb_orelease((vbobj)r); return vb_v_empty(); }
         if (argc > 1 && !vb_ismissing(argv[1])) vb_vset(&argv[1], vb_v_l(rows ? -1 : (vb_i32)n));
         if (rows) {
@@ -1138,6 +1150,9 @@ static void rs_drop_rows(ars *r)
     r->exact = 0;
     r->odbc = 0; r->pdel = 0;
     batch_clear(r);
+    odbc_stream_free(r);
+    oserver_drop(r);
+    r->ostpast = 0;
 }
 
 static void rs_init(vbobj o)
@@ -1681,6 +1696,14 @@ static int do_move(ars *r, int how, int n)
     r->batlast = -1;
     if (how == 2 && r->cursortype == adOpenForwardOnly) { raise(3219, SRC_RS, MSG_CONTEXT); return -1; }
     if (how == 5 && n < 0 && r->cursortype == adOpenForwardOnly) { raise(3219, SRC_RS, MSG_CONTEXT); return -1; }
+    if (how == 4 && r->odbc && r->cursortype == adOpenForwardOnly && r->cursorloc != adUseClient && !is_eof(v)) {
+        /* MSDASQL reads to the end, then cannot fetch backward: the recordset is at EOF (VB6 oracle d_odbc3) */
+        odbc_stream_drain(r);
+        v = VW(r);
+        v->cur = v->d->n;
+        raise(-2147217884, "Microsoft OLE DB Provider for ODBC Drivers", "Rowset does not support fetching backward.");
+        return -1;
+    }
     if (how == 3 && is_eof(v) && !v->editmode) { raise(3021, SRC_RS, MSG_BOFEOF); return -1; }
     if (how == 2 && is_bof(v) && !v->editmode) { raise(3021, SRC_RS, MSG_BOFEOF); return -1; }
     if (how == 5 && n != 0 && (is_bof(v) || is_eof(v)) && !v->editmode) { raise(3021, SRC_RS, MSG_BOFEOF); return -1; }
@@ -1698,9 +1721,34 @@ static int do_move(ars *r, int how, int n)
     v = VW(r);
     int from_deleted = v->cur >= 0 && v->cur < v->d->n && v->d->r[v->cur].del;
     switch (how) {
-    case 1: go_first(v); break;
+    case 1:
+        if (r->ostpast) {                       /* a forward-only cursor that let rows go: the statement again (MSDASQL) */
+            acn *c = cn_of(r);
+            if (!c || !c->odbc || !r->osql) { raise(3709, SRC_RS, MSG_NOCONN); return -1; }
+            int ct = r->cursortype, lt = r->locktype, cl = r->cursorloc;
+            char *keep = strdup(r->osql);
+            int rows;
+            odbc_stream_free(r);
+            odbc_stream_req = 1;
+            int e = odbc_run(c, keep, r->ovals, r->novals, r, 0, &rows);
+            odbc_stream_req = 0;
+            free(keep);
+            r->cursortype = ct; r->locktype = lt; r->cursorloc = cl;
+            if (e) return -1;
+            rebuild_view(r);
+            v = VW(r);
+        }
+        go_first(v);
+        break;
     case 4: { int i = last_alive(v); v->cur = i >= 0 ? i : v->d->n; break; }
-    case 3: { int i = v->cur + 1; while (i < v->d->n && v->d->r[i].del) i++; v->cur = i; break; }
+    case 3: {
+        int i = v->cur + 1; while (i < v->d->n && v->d->r[i].del) i++;
+        if (i >= v->d->n && r->ost && odbc_stream_more(r) > 0) {     /* the next rows of a streaming cursor */
+            v = VW(r);
+            i = 0; while (i < v->d->n && v->d->r[i].del) i++;
+        }
+        v->cur = i;
+        break; }
     case 2: { int i = v->cur - 1; while (i >= 0 && v->d->r[i].del) i--; v->cur = i; break; }
     case 5: {
         int i = v->cur, k = n;
@@ -1997,6 +2045,7 @@ static vbvar rs_member2(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     ars *r = (ars *)vb_oid(o);
     if (r->alias) return rs_member2(r->alias, name, kind, argc, argv, found);   /* (DataControl.Recordset: rds.inc) */
     if (r->chparent) chap_sync(r);
+    if (r->ost && !odbc_stream_member(name)) odbc_stream_finish(r);   /* what needs the rest of the rows: all of them */
     if (r->pendmove && (!strcmp(name, "bof") || !strcmp(name, "eof") || !strncmp(name, "move", 4) || !strcmp(name, "collect") ||
                         !strcmp(name, "absoluteposition") ||
                         ((!strcmp(name, "fields") || !strcmp(name, "")) && argc > 0))) {
@@ -2252,7 +2301,10 @@ static vbvar rs_member2(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
             int ct = r->cursortype, lt = r->locktype, cl = r->cursorloc, oc = r->ocount;
             char *keep = strdup(r->osql);
             int rows;
+            odbc_stream_free(r);
+            odbc_stream_req = ct == adOpenForwardOnly && lt == adLockReadOnly && cl != adUseClient;
             int e = odbc_run(c, keep, r->ovals, r->novals, r, 0, &rows);
+            odbc_stream_req = 0;
             free(keep);
             r->cursortype = ct; r->locktype = lt; r->cursorloc = cl;
             if (oc < 0) r->ocount = -1;

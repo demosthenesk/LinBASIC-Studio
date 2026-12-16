@@ -1,0 +1,13 @@
+Test του ADO πάνω σε ODBC: forward-only / read-only recordsets (LinBASIC Studio, task #56 - streaming cursor)
+
+d_odbc3: Execute, Recordset.Open adOpenForwardOnly adLockReadOnly, Command.Execute με παράμετρο. Διάβασμα γραμμή
+         γραμμή ως το EOF, MoveFirst ξανά, MovePrevious (3219), Bookmark (3251), δεύτερη εντολή στη σύνδεση ενώ
+         διαβάζεται η πρώτη, GetRows / GetString του υπόλοιπου, Requery στη μέση, MaxRecords, Move / MoveLast
+         (-2147217884), ένα Field που κρατιέται ανάμεσα στις κινήσεις, Connection.Close ενώ διαβάζεται.
+
+Χρειάζεται τον οδηγό SQLite ODBC του Christian Werner (ίδιος με το d_odbc1).
+1. Άνοιξε το d_odbc3\OdbcTest3.vbp με το VB6 και πάτα F5 (ή Make + τρέξιμο του OdbcTest3.exe). Τελειώνει μόνο του.
+2. Το αποτέλεσμα γράφεται στο d_odbc3\expected\d_odbc3.txt.
+
+Στο LinBASIC: LB_ADO_STREAMROWS=2 κάνει το παράθυρο του streaming cursor δύο γραμμές, ώστε το test να
+περνά από όλες τις αλλαγές παραθύρου (το ίδιο αποτέλεσμα πρέπει να βγαίνει και με LB_ADO_NOSTREAM=1).

@@ -71,6 +71,7 @@ extern "C" {
 #include <QGuiApplication>
 #include <QMenuBar>
 #include <QMenu>
+#include <QShortcut>
 #include <QAction>
 #include <QVBoxLayout>
 #include <QTimer>
@@ -366,9 +367,36 @@ struct VFont {
 /* Windows makes fonts in whole pixels: 10 points -> 13 px -> 9.75 points */
 static double real_size(double pt) { double px = std::floor(pt * 4.0 / 3.0 + 0.5); if (px < 1) px = 1; return px * 0.75; }
 static vb_i32 font_handle(const VFont &f);   /* winapi_gui.inc */
+/* Marlett, the symbol font of Windows' own window parts, which VB6 programs use for the arrows of their buttons
+   (Caption "u" in Marlett: a drop-down arrow, vbAccelerator's DDFrm demo): its letters as the shapes of Unicode, in the
+   font of the application (Linux has no Marlett; Qt on Windows does not draw a letter of its symbol cmap) */
+static bool marlett(const VFont &f) { return f.name.compare("Marlett", Qt::CaseInsensitive) == 0; }
+static QString marlett_text(const QString &s)
+{
+    QString o;
+    for (QChar ch : s) {
+        switch (ch.unicode()) {
+        case '0': o += QChar(0x2581); break;    /* minimize */
+        case '1': o += QChar(0x25A1); break;    /* maximize */
+        case '2': o += QChar(0x2750); break;    /* restore */
+        case 'r': o += QChar(0x2715); break;    /* close */
+        case 's': o += QChar('?'); break;       /* help */
+        case '3': o += QChar(0x25C0); break;    /* the arrows of a scroll bar: left, right, up, down */
+        case '4': o += QChar(0x25B6); break;
+        case '5': o += QChar(0x25B2); break;
+        case '6': o += QChar(0x25BC); break;
+        case 't': o += QChar(0x25B4); break;    /* the small arrows: up, down (a drop-down) */
+        case 'u': o += QChar(0x25BE); break;
+        case 'a': o += QChar(0x2713); break;    /* the check of a menu */
+        case 'n': o += QChar(0x25CF); break;    /* the bullet of a menu */
+        default: o += ch;
+        }
+    }
+    return o;
+}
 static QFont qfont(const VFont &f, double scale = 1.0)
 {
-    QFont q(f.name);
+    QFont q(marlett(f) ? QApplication::font().family() : f.name);
     q.setPixelSize((int)std::lround(f.size * 4.0 / 3.0 * scale));
     q.setBold(f.bold); q.setItalic(f.italic); q.setUnderline(f.underline); q.setStrikeOut(f.strike);
     return q;
@@ -795,6 +823,9 @@ static bool ocx_inside(Ocx *x, QWidget *w, QPoint lp);
 static bool ocx_eat_mouse(Ocx *x, QMouseEvent *me);
 static bool ocx_is_container(Ocx *x);           /* Set .Container = it (SSFrame, SSPanel) */
 static bool ocx_own_key(Ocx *x, int code);      /* a key the control keeps: no KeyDown / KeyUp (SSOption arrows) */
+static bool ocx_defcancel(Ocx *x);              /* an .ocx button with Default / Cancel (ButtonPlus) */
+static bool ocx_unseen(Ocx *x);                 /* an .ocx control invisible at run time (ScriptControl) */
+static void ocx_press(Ocx *x);                  /* Enter / Esc clicks it */
 static void ocx_resized(Ctl *c);
 static void ocx_shown(FormState *st);
 static void ocx_loaded(FormState *st);
@@ -895,6 +926,11 @@ static int uctl_init_depth = 0;
 static bool uctl_init_touched = false;
 struct FormState {
     vbobj form = nullptr;
+    bool ctls_loading = false;
+    bool notitle = false;                       /* made with no caption, control box nor Min / Max: no title bar
+                                                   (Windows decides it when it makes the window: a caption given later
+                                                   adds none - DDFrm's SetWindowText) */                  /* its controls are being made (before Form_Load): the events their
+                                                   UserControls raise go nowhere, as VB6's (DEV-UCEVL) */
     const vbf_formdef *def = nullptr;
     QPointer<QWidget> w;
     QPointer<Canvas> canvas;
@@ -1213,6 +1249,7 @@ static void dde_changed(Ctl *c);
 static bool fire_ctl(Ctl *c, const char *event, int argc = 0, vbvar *argv = nullptr)
 {
     if (!c->form) return false;
+    if (c->kind == K_USER && c->form->ctls_loading) return false;   /* (a UserControl's RaiseEvent before Form_Load) */
     if (!strcmp(event, "change")) dde_changed(c);   /* an item of a DDE source: its Automatic links (dde.inc) */
     /* a bound control the program or the user changed (not the Data control filling it) */
     if (!data_filling && !c->datafield.isEmpty() && (!strcmp(event, "change") || (c->kind == K_CHECK && !strcmp(event, "click"))))
@@ -1477,17 +1514,35 @@ static QString get_text(Ctl *c)
 static void ctl_geometry(Ctl *c);
 /* a Label wraps its text at its width; AutoSize without WordWrap makes it one line, as wide as the text */
 /* the text a Label shows: with UseMnemonic (the default) & marks the access key, && is an & */
+/* a Label breaks its lines between words only, as VB6's (DrawText DT_WORDBREAK): Qt would break after "/", "-" ...
+   too ("http://vbaccelerator.com" of vbAccelerator's ImageList tester: VB6 clips the word, Qt showed "http://"), so a
+   WORD JOINER (U+2060, no width) follows such a letter that another letter follows */
+static const QChar WJ(0x2060);
+static QString no_inner_breaks(const QString &t)
+{
+    static const QString after = QStringLiteral("/-\\?!%}])>.,;:|+=");
+    QString o;
+    o.reserve(t.size() + 8);
+    for (int i = 0; i < t.size(); i++) {
+        o += t[i];
+        if (i + 1 < t.size() && after.contains(t[i]) && !t[i + 1].isSpace()) o += WJ;
+    }
+    return o;
+}
 static QString label_shown(Ctl *c)
 {
-    if (c->def && propn(c->def->props, "UseMnemonic", -1) == 0) return c->caption;
+    if (c->def && propn(c->def->props, "UseMnemonic", -1) == 0) return no_inner_breaks(c->caption);
     QString t;
     const QString &s = c->caption;
     for (int i = 0; i < s.size(); i++) {
         if (s[i] == '&') { if (i + 1 < s.size() && s[i + 1] == '&') { t += '&'; i++; } continue; }
         t += s[i];
     }
-    return t;
+    if (marlett(c->font)) return marlett_text(t);
+    return no_inner_breaks(t);
 }
+/* the caption a button shows (Marlett's letters as shapes) */
+static QString btn_text(Ctl *c) { return marlett(c->font) ? marlett_text(c->caption) : c->caption; }
 static void label_style(Ctl *c, QLabel *l)
 {
     if (!l) return;
@@ -1528,6 +1583,8 @@ static void apply_look(Ctl *c)
     QFont nf = qfont(c->font);
     bool newfont = !c->look_done || !(w->font() == nf) || w->font().pointSizeF() != nf.pointSizeF();
     if (newfont) w->setFont(nf);
+    if (newfont && (c->kind == K_COMMAND || c->kind == K_CHECK || c->kind == K_OPTION))
+        if (auto *ab = qobject_cast<QAbstractButton *>(w)) { QString t = btn_text(c); if (ab->text() != t) ab->setText(t); }
     QPalette pal = w->palette();
     QColor b = qcolor(c->back), f = fore_on(c->fore, c->back);
     switch (c->kind) {
@@ -1729,6 +1786,33 @@ static int frx_pictype(const char *const *props, const char *name)
 }
 
 /* ---------------------------------------------------------------- Shape, Line */
+/* a CheckBox or OptionButton with Style = 1 - Graphical: a button that stays down while it is on, its Picture and
+   Caption in it, as VB6 draws it (vbAccelerator's DDFrm demo: the drop-down arrow beside a TextBox); the whole of it
+   takes the click */
+template <class B> class VbGraphical : public B {
+public:
+    using B::B;
+    bool graphical = false;
+protected:
+    bool hitButton(const QPoint &pos) const override { return graphical ? this->rect().contains(pos) : B::hitButton(pos); }
+    void paintEvent(QPaintEvent *e) override
+    {
+        if (!graphical) { B::paintEvent(e); return; }
+        QStylePainter p(this);
+        QStyleOptionButton o;
+        o.initFrom(this);
+        o.rect = this->rect();
+        o.text = this->text();
+        o.icon = this->icon();
+        o.iconSize = this->iconSize();
+        o.features = QStyleOptionButton::None;
+        if (this->isDown() || this->isChecked()) o.state |= QStyle::State_Sunken | QStyle::State_On;
+        else o.state |= QStyle::State_Raised;
+        p.drawControl(QStyle::CE_PushButton, o);
+    }
+};
+typedef VbGraphical<QCheckBox> VbCheck;
+typedef VbGraphical<QRadioButton> VbOption;
 /* a graphical CommandButton (Style 1) as VB6 draws it: the picture centred, the caption under it, the two
  * together centred up and down, a half pixel downwards (VB6 oracle DEV-13/btn1, GitHub issue #3) */
 class VbButton : public QPushButton {
@@ -2055,12 +2139,14 @@ static void make_widget(Ctl *c, QWidget *parent)
         w = le; break;
     }
     case K_CHECK: {
-        auto *cb = new QCheckBox(c->caption, parent);
+        auto *cb = new VbCheck(c->caption, parent);
+        cb->graphical = c->def && propn(c->def->props, "Style", 0) == 1;
         QObject::connect(cb, &QCheckBox::clicked, [self](bool on) { Ctl *x = C(self); x->value = on ? 1 : 0; fire_ctl(x, "click"); });
         w = cb; break;
     }
     case K_OPTION: {
-        auto *rb = new QRadioButton(c->caption, parent);
+        auto *rb = new VbOption(c->caption, parent);
+        rb->graphical = c->def && propn(c->def->props, "Style", 0) == 1;
         if (c->wl) {                            /* a WLOption: grouped by its Group (wless.inc) */
             rb->setAutoExclusive(false);
             QObject::connect(rb, &QRadioButton::clicked, [self](bool) { wl_option_clicked(C(self)); });
@@ -2656,7 +2742,7 @@ static Ctl *form_button(FormState *st, const char *prop)
 {
     for (vbobj o : st->ctls) {
         Ctl *c = C(o);
-        if (!c || c->kind != K_COMMAND || c->form != st) continue;
+        if (!c || (c->kind != K_COMMAND && !(c->kind == K_OCX && ocx_defcancel(c->ocx))) || c->form != st) continue;
         auto it = c->misc.find(prop);
         vb_i32 on = it != c->misc.end() ? it->second : (c->def ? (vb_i32)propn(c->def->props, prop[0] == 'd' ? "Default" : "Cancel", 0) : 0);
         if (on && c->w && c->w->isEnabled() && c->w->isVisible()) return c;
@@ -2674,8 +2760,9 @@ static void key_down(FormState *st, int key, Qt::KeyboardModifiers m, const QStr
      * MudCalc, Enter on a focused button did nothing) */
     if ((vk == 13 || vk == 27) && !(m & (Qt::ControlModifier | Qt::AltModifier))) {
         Ctl *fc = st->focus ? C(st->focus) : nullptr;
-        Ctl *b = vk == 13 && fc && fc->kind == K_COMMAND && fc->w && fc->w->isEnabled() ? fc : form_button(st, vk == 13 ? "default" : "cancel");
-        if (b) { key_swallowed = vk; fire_ctl(b, "click"); return; }
+        Ctl *b = vk == 13 && fc && (fc->kind == K_COMMAND || (fc->kind == K_OCX && ocx_defcancel(fc->ocx))) && fc->w && fc->w->isEnabled()
+                 ? fc : form_button(st, vk == 13 ? "default" : "cancel");
+        if (b) { key_swallowed = vk; if (b->kind == K_OCX) ocx_press(b->ocx); else fire_ctl(b, "click"); return; }
     }
     if ((m & Qt::AltModifier) && !(m & Qt::ControlModifier) && text.size() == 1 && text[0].isLetterOrNumber()
         && uctl_access_key(st, text[0].toLower().unicode())) return;
@@ -3698,7 +3785,7 @@ static vbvar menu_member(Ctl *c, const std::string &n, bool set, vbvar val, int 
     else if (n == "enabled") { if (!set) return vb_v_bool(c->enabled ? -1 : 0); c->enabled = vb_v2bool(val) != 0; }
     else if (n == "visible") {
         if (!set) return vb_v_bool(c->visible ? -1 : 0);
-        c->visible = vb_v2bool(val) != 0;
+        { bool want = vb_v2bool(val) != 0; if (vb_errpend) return vb_v_empty(); c->visible = want; }
         FormState *st = c->form;
         if (st && c->def->parent < 0 && st->menubar && !st->mdi && !st->mdichild) {
             /* a menu of the top: the menu bar comes or goes; the window keeps its size and the client area changes
@@ -3895,7 +3982,36 @@ static void dde_changed(Ctl *c);
 static void dde_form_loaded(FormState *st);
 static void dde_form_unloading(FormState *st);
 static void dde_ctl_gone(Ctl *c);
+static vbvar ctl_member_raw(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found);
+/* a property of a control given a String (or Null) that it cannot take: error 13 (94) and the property as it was, as
+   VB6 (VB6 oracle DEV-SCH2: Height = "x", Enabled = "", BackColor = Null; Visible: in its own code - its value read
+   is the control's and its containers', not the one set) */
 static vbvar ctl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
+{
+    /* (the intrinsic controls only: a UserControl's Property Let is the program's code - VB6 does not call it at all,
+       f_uctl; an ActiveX control's own properties are its own) */
+    if (kind != VBM_LET || argc != 1 || !*name || vb_errpend || !strcasecmp(name, "visible") ||
+        (argv[0].vt != VT_BSTR && argv[0].vt != VT_NULL) || !o || !vb_oid(o)->ext || C(o)->kind >= K_OCX)
+        return ctl_member_raw(o, name, kind, argc, argv, found);
+    int f2 = 0;
+    vbvar old = ctl_member_raw(o, name, VBM_GET, 0, nullptr, &f2);
+    bool had = !vb_errpend && f2 && (old.vt == VT_BOOL || old.vt == VT_I2 || old.vt == VT_I4 || old.vt == VT_R4 ||
+                                     old.vt == VT_R8 || old.vt == VT_CY || old.vt == VT_DATE || old.vt == VT_UI1);
+    vb_errpend = 0;                             /* (a property that cannot be read) */
+    vbvar r = ctl_member_raw(o, name, kind, argc, argv, found);
+    vb_i32 en = vb_err_number_pending();
+    if (had && (en == 13 || en == 94)) {
+        void *e = vb_err_stash();
+        int f3 = 0;
+        vbvar rr = ctl_member_raw(o, name, VBM_LET, 1, &old, &f3);
+        vb_vfree(&rr);
+        vb_errpend = 0;
+        vb_err_unstash(e);
+    }
+    vb_vfree(&old);
+    return r;
+}
+static vbvar ctl_member_raw(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
 {
     Ctl *c = C(o);
     std::string n = lower(name);
@@ -3928,6 +4044,14 @@ static vbvar ctl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
             vb_com_set_early(0);
             return r;
         }
+    }
+    if (c->kind == K_OCX && ocx_unseen(c->ocx)) {   /* invisible at run time (the Script Control): as an ActiveX one */
+        if (n == "left" || n == "top") { vb_raise(set ? 382 : 393); return vb_v_empty(); }
+        int f2 = 0;
+        vbvar r = ocx_member(c, n, kind, set, val, argc, argv, &f2);
+        if (f2 || vb_errpend) return r;
+        vb_raise(438);
+        return vb_v_empty();
     }
     if (c->kind == K_OCX && n == "object") {   /* a control of an .ocx: x.Object is the control itself (MR's
                                                    mBrowser.Object.Navigate, Discord 2026-12-08) */
@@ -4035,9 +4159,11 @@ static vbvar ctl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
             /* the control that has the focus hidden: the focus goes to the next one of the tab order (VB6 oracle
                DEV-29 w1: LostFocus, GotFocus; no Validate). Show in Form_Load gave the first control the focus at
                once in VB6 (its GotFocus later); here the activation is still to come */
+            bool want = vb_v2bool(val) != 0;
+            if (vb_errpend) return vb_v_empty();    /* (Visible = "": error 13, the control as it was - VB6, MR's School) */
             Ctl *had = !c->form ? nullptr : c->form->focus ? C(c->form->focus) :
                        c->form->activate_pending && c->form->visible ? first_focusable(c->form) : nullptr;
-            c->visible = vb_v2bool(val) != 0;
+            c->visible = want;
             if (!c->visible && had == c && c->form->visible) {
                 if (!c->form->focus) {
                     focus_to(c->form, c, false);
@@ -4184,7 +4310,7 @@ static vbvar ctl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     }
     switch (c->kind) {
     case K_COMMAND:
-        if (n == "caption") { if (set) { c->caption = qs(vb_v2s(val)); if (auto *b = qobject_cast<QPushButton *>(c->w.data())) b->setText(c->caption); return vb_v_empty(); } return vstr(c->caption); }
+        if (n == "caption") { if (set) { c->caption = qs(vb_v2s(val)); if (auto *b = qobject_cast<QPushButton *>(c->w.data())) b->setText(btn_text(c)); return vb_v_empty(); } return vstr(c->caption); }
         if (n == "value") { if (set) { if (vb_v2bool(val)) fire_ctl(c, "click"); return vb_v_empty(); } return vb_v_bool(0); }
         break;
     case K_LABEL: case K_FRAME:
@@ -4270,7 +4396,7 @@ static vbvar ctl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
         if (n == "maxlength") { auto *le = qobject_cast<QLineEdit *>(c->w.data()); if (set) { if (le) le->setMaxLength(vb_v2l(val) ? vb_v2l(val) : 32767); return vb_v_empty(); } return vb_v_l(le && le->maxLength() != 32767 ? le->maxLength() : 0); }
         break;
     case K_CHECK:
-        if (n == "caption") { if (set) { c->caption = qs(vb_v2s(val)); if (auto *b = qobject_cast<QCheckBox *>(c->w.data())) b->setText(c->caption); return vb_v_empty(); } return vstr(c->caption); }
+        if (n == "caption") { if (set) { c->caption = qs(vb_v2s(val)); if (auto *b = qobject_cast<QCheckBox *>(c->w.data())) b->setText(btn_text(c)); return vb_v_empty(); } return vstr(c->caption); }
         if (n == "value") {
             if (!set) return vb_v_i((vb_i16)c->value);
             int v = vb_v2i(val);
@@ -4283,7 +4409,7 @@ static vbvar ctl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
         }
         break;
     case K_OPTION:
-        if (n == "caption") { if (set) { c->caption = qs(vb_v2s(val)); if (auto *b = qobject_cast<QRadioButton *>(c->w.data())) b->setText(c->caption); return vb_v_empty(); } return vstr(c->caption); }
+        if (n == "caption") { if (set) { c->caption = qs(vb_v2s(val)); if (auto *b = qobject_cast<QRadioButton *>(c->w.data())) b->setText(btn_text(c)); return vb_v_empty(); } return vstr(c->caption); }
         if (n == "value") {
             auto *rb = qobject_cast<QRadioButton *>(c->w.data());
             if (!set) return vb_v_bool(rb && rb->isChecked() ? -1 : 0);
@@ -4321,14 +4447,18 @@ static vbvar ctl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     }
     /* what is left of VB6's members: Default / Cancel of a button, the ComboBox's text box, design-time
      * properties read at run time (Appearance, BorderStyle of a Label), DragIcon */
-    if ((c->kind == K_COMMAND || (c->uc && propn(fstate(c->uc)->def->props, "DefaultCancel", 0) != 0))
+    if ((c->kind == K_COMMAND || (c->kind == K_OCX && ocx_defcancel(c->ocx)) || (c->uc && propn(fstate(c->uc)->def->props, "DefaultCancel", 0) != 0))
             && (n == "default" || n == "cancel")) {   /* a user control with DefaultCancel: its Extender has them */
         auto it = c->misc.find(n);
         vb_i32 cur = it != c->misc.end() ? it->second : (c->def ? (vb_i32)propn(c->def->props, n == "default" ? "Default" : "Cancel", 0) : 0);
         if (!set) return vb_v_bool(cur ? -1 : 0);
         c->misc[n] = vb_v2bool(val) ? -1 : 0;
-        if (vb_v2bool(val) && c->kind == K_COMMAND && c->form)    /* one Default / Cancel button on a form */
-            for (vbobj o : c->form->ctls) { Ctl *d = C(o); if (d && d != c && d->kind == K_COMMAND) d->misc[n] = 0; }
+        if (vb_v2bool(val) && (c->kind == K_COMMAND || c->kind == K_OCX) && c->form)    /* one Default / Cancel button on a form */
+            for (vbobj o : c->form->ctls) {
+                Ctl *d = C(o);
+                if (d && d != c && (d->kind == K_COMMAND || (d->kind == K_OCX && ocx_defcancel(d->ocx)))) { d->misc[n] = 0; if (d->kind == K_OCX && d->w) d->w->update(); }
+            }
+        if (c->kind == K_OCX && c->w) c->w->update();
         if (n == "default") if (auto *b = qobject_cast<QPushButton *>(c->w.data())) { b->setDefault(vb_v2bool(val) != 0); b->setAutoDefault(vb_v2bool(val) != 0); }
         return vb_v_empty();
     }
@@ -4425,7 +4555,10 @@ static vbvar ctl_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     if (n == "align" && c->def && c->def->parent < 0 && (c->kind == K_PICTURE || c->kind == K_DATA || c->kind == K_OCX || c->kind == K_USER)) {
         if (!set) return vb_v_i((vb_i16)c->align);
         int v = (int)vb_v2l(val);
+        if (vb_errpend) return vb_v_empty();
         if (v < 0 || v > 4) { vb_raise(380); return vb_v_empty(); }
+        if (v == 0 && c->form && c->form->mdi) return vb_v_empty();   /* (an MDIForm's controls are aligned: Align = 0
+                                                                          is not taken, no error - VB6, DEV-SCH) */
         c->align = v;
         if (c->form) align_layout(c->form);
         return vb_v_empty();
@@ -4812,6 +4945,9 @@ static Frame frame_of(FormState *st)
     case 5: f = { 8, 26, 8, 8 }; break;
     default: f = { 8, 30, 8, 8 }; break;
     }
+    /* no caption, no control box, no Min / Max buttons (and no menu): Windows gives it no title bar - its frame all
+       round (vbAccelerator's DDFrm: frmPalette, a Sizable ToolWindow, dropped under its button by Move) */
+    if (eff_bstyle(st) != 0 && st->notitle && !menu_shown(st)) f.t = f.b;
     if (menu_shown(st) && eff_bstyle(st) != 0 && !st->mdichild) f.t += 20;
     return f;
 }
@@ -5089,6 +5225,14 @@ static void load_form(vbobj o)
     st->mdi = d->mdi != 0;
     if (d->mdi == 1 && !mdi_live) mdi_live = o;            /* this instance is the MDIForm of the children */
     st->mdichild = !st->mdi && propn(d->props, "MDIChild", 0) != 0;
+    /* a form with an MDIActiveX control (ocx.inc): an MDI child of the MDIForm that is loaded - the forms of an ActiveX
+       DLL in the program's MDIForm, as the control of Michael Wallner makes them with the MDI of Windows */
+    if (!st->mdi && !st->mdichild && mdi_live && fstate(mdi_live)->loaded)
+        for (int i = 0; i < d->nctls; i++) {
+            const char *c = d->ctls[i].cls ? d->ctls[i].cls : "";
+            const char *dot = strrchr(c, '.');
+            if (!strcasecmp(dot ? dot + 1 : c, "MDIActiveX")) { st->mdichild = true; break; }
+        }
     if (st->mdichild) {                         /* an MDI child loads its MDIForm first */
         vbobj p = mdi_form();
         if (!p) { vb_raise(366); return; }      /* No MDI form available to load */
@@ -5140,7 +5284,9 @@ static void load_form(vbobj o)
 #endif
         fw->setWindowFlags(fl);
     }
-    if (!prop(d->props, "Caption", &st->caption)) st->caption = QString::fromUtf8(d->name);
+    /* (no Caption in the .frm: VB6 wrote none for an empty one - Caption "", oracle VB-TESTS/DEV-NOCAP) */
+    if (!prop(d->props, "Caption", &st->caption)) st->caption = QString();
+    st->notitle = !st->mdichild && !st->mdi && st->caption.isEmpty() && !st->controlbox && !st->minbtn && !st->maxbtn;
     fw->setWindowTitle(st->caption);
     /* the Tag of the .frm (MR's TagTest: Me.Tag was empty); a form loaded again starts from it, as in VB6 */
     if (!prop(d->props, "Tag", &st->tag)) st->tag.clear();
@@ -5202,6 +5348,7 @@ static void load_form(vbobj o)
         align_layout(s);
         if (changed && s->loaded && s->visible && s->shown_once) fire_form(o, "resize");
     };
+    st->ctls_loading = true;
     build_ctls(st);
     build_menus(st);
     if (st->menubar && !st->mdi && !st->mdichild) st->menubar->setVisible(menu_shown(st));   /* no visible top menu: no bar */
@@ -5230,6 +5377,7 @@ static void load_form(vbobj o)
     ocx_loaded(st);                             /* a Toolbar finds the ImageList written after it (aw24) */
     if (!vb_errpend) adodc_after_load(st);      /* an ADO Data control opens before Load (VB6 oracle f_dfmt3) */
     dde_form_loaded(st);                        /* a DDE source; the links of the .frm open before Load (DEV-16 dde2) */
+    st->ctls_loading = false;
     fire_form(o, "load");
     if (st->loaded && !vb_errpend) data_after_load(st);    /* the Data controls open their recordsets */
     if (st->mdichild && st->loaded && !vb_errpend && fstate(mdi_form())->autoshow) form_show(o, 0);
@@ -5573,6 +5721,7 @@ static vbobj controls_of(vbobj form)
     o->ext = form;
     return o;
 }
+static QString lic_key_of(const QString &progid);   /* Licenses (below) */
 static vbvar ctls_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
 {
     if (!strcmp(name, "_newenum")) {             /* For Each: the controls of now */
@@ -5612,8 +5761,10 @@ static vbvar ctls_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
             char clsid[64];
             if (vb_ax_clsid_of(progid.toUtf8().constData(), clsid + 1, (int)sizeof clsid - 1)) {
                 clsid[0] = 's';
-                const char **ap = new const char *[3];
+                QString lic = lic_key_of(progid);    /* a licensed control: the key of Licenses.Add (VB6) */
+                const char **ap = new const char *[5];
                 ap[0] = "_LbClsid"; ap[1] = strdup(clsid); ap[2] = nullptr;
+                if (!lic.isEmpty()) { ap[2] = "_LbLicKey"; ap[3] = strdup(("s" + lic).toUtf8().constData()); ap[4] = nullptr; }
                 props = ap;
             } else if (progid.startsWith("Shell.Explorer", Qt::CaseInsensitive)) {
                 k = K_OCX; type = "WebBrowser";   /* Internet Explorer's control where there is none (Linux): the
@@ -5667,11 +5818,12 @@ static vbvar ctls_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
             if (!po->cls->form && C(po) && C(po)->w) { c->container = po; parent = C(po)->w; }
         }
         make_widget(c, parent);
-        if (k == K_OTHER && !c->ax) {           /* it could not be made */
+        if (k == K_OTHER && !c->ax) {           /* it could not be made: ActiveX component can't create object
+                                                   (VB6 oracle DEV-LIC add: a licensed control without its key) */
             st->byname.erase(key);
             st->ctls.erase(std::remove(st->ctls.begin(), st->ctls.end(), co), st->ctls.end());
             vb_orelease(co);
-            vb_raise(711); return vb_v_empty();
+            vb_raise(429); return vb_v_empty();
         }
         double ew, eh;
         /* the VBControlExtender of one invisible at run time (or without class information) reaches its members
@@ -5899,12 +6051,31 @@ extern "C" vbvar vbf_form_member(vbobj o, const char *name, vb_i32 kind, vb_i32 
     if (n == "autoshowchildren" && st->mdi) { if (set) { st->autoshow = vb_v2bool(val) != 0; return vb_v_empty(); } return vb_v_bool(st->autoshow ? -1 : 0); }
     if (n == "activeform" && st->mdi) return vb_vtmp(vb_v_obj(st->active_child));
     if (n == "arrange" && st->mdi) {
-        if (st->area) { long how = arg_l(argc, argv, 0); if (how == 0) st->area->cascadeSubWindows(); else st->area->tileSubWindows(); }
+        if (st->area) {
+            long how = arg_l(argc, argv, 0);
+            if (how == 0) {                     /* vbCascade as Windows' MDICASCADE: each window 3/4 of the client area,
+                                                   one title bar down and right from the one before, the active one on
+                                                   top (Qt's cascade gave them their smallest size: MDIActiveX's demo) */
+                QList<QMdiSubWindow *> ws = st->area->subWindowList(QMdiArea::StackingOrder);
+                QSize cl = st->area->viewport()->size();
+                int w = std::max(100, cl.width() * 3 / 4), h = std::max(60, cl.height() * 3 / 4), step = 26, k = 0;
+                for (QMdiSubWindow *sw : ws) {
+                    if (!sw->isVisible() || sw->isMinimized()) continue;
+                    if (sw->isMaximized()) sw->showNormal();
+                    int x = (k * step) % std::max(step, cl.width() - w), y = (k * step) % std::max(step, cl.height() - h);
+                    sw->setGeometry(x, y, w, h);
+                    sw->raise();
+                    k++;
+                }
+            } else st->area->tileSubWindows();
+        }
         return vb_v_empty();
     }
     if (n == "visible") {
         if (set) {
-            if (vb_v2bool(val)) {
+            bool want = vb_v2bool(val) != 0;
+            if (vb_errpend) return vb_v_empty();    /* (Visible = "": error 13, the form as it was) */
+            if (want) {
                 if (!vb_nonmodal_allowed && !st->visible) { vb_raise(406); return vb_v_empty(); }   /* (as Show) */
                 form_show(o, 0);
             } else form_hide(o);
@@ -6302,6 +6473,11 @@ static vbvar lic_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     *found = 0;
     return vb_v_empty();
 }
+static QString lic_key_of(const QString &progid)
+{
+    for (auto &l : g_licenses) if (!progid.compare(l.first, Qt::CaseInsensitive)) return l.second;
+    return QString();
+}
 static const vb_class CLS_LICENSES = { "Licenses", (vb_i32)sizeof(vbobjh), nullptr, nullptr, nullptr, nullptr, 0, "item",
                                        nullptr, nullptr, nullptr, lic_member, nullptr };
 extern "C" vbobj vbf_licenses(void)
@@ -6435,6 +6611,7 @@ static vb_i64 u_GetWindowRect(vb_i32 argc, vb_dllarg *a)
     r[0] = tl.x(); r[1] = tl.y(); r[2] = tl.x() + w->width(); r[3] = tl.y() + w->height();
     return 1;
 }
+static void ws_client_adjust(vb_i32 h, vb_i32 *r);   /* (winapi_ext.inc: the scroll bars of a window) */
 static vb_i64 u_GetClientRect(vb_i32 argc, vb_dllarg *a)
 {
     QWidget *w = argc >= 2 ? widget_of_hwnd((vb_i32)A(&a[0])) : nullptr;
@@ -6450,6 +6627,7 @@ static vb_i64 u_GetClientRect(vb_i32 argc, vb_dllarg *a)
     }
     QWidget *c = client_of(w);
     r[2] = c->width(); r[3] = c->height();
+    ws_client_adjust((vb_i32)A(&a[0]), r);
     return 1;
 }
 static vb_i64 u_mouse_event(vb_i32 argc, vb_dllarg *a)

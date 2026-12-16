@@ -17,7 +17,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'compiler'))
 from lbvc.driver import compile_project, build_exe, find_runtime, comhost_exe   # noqa: E402
 
-TESTS = ['c_com1', 'c_com2', 'c_typeof', 'c_tlbapi', 'c_implnh', 'c_named', 'c_vtbl', 'c_vtblerr', 'c_privtype', 'c_tlblibq']
+TESTS = ['c_com1', 'c_com2', 'c_typeof', 'c_tlbapi', 'c_implnh', 'c_named', 'c_vtbl', 'c_vtblerr', 'c_privtype', 'c_tlblibq',
+         'c_vbs']   # c_vbs: the ScriptControl of the runtime (vbscript.c, task #57): no Wine, VB6's output exactly
 # Windows programs (in Wine, which gives COM in the process): vtable calls reach the object itself (issue #2);
 # expected/out.txt is VB6's (VB-TESTS/DEV-15/c_vtbl, with the LbVt.tlb mktlb.exe /vtbl made there)
 WIN_TESTS = {'c_vtbl'}
@@ -28,11 +29,8 @@ KNOWN = {
         'coclass': "the coclass is domDocument in the type library of Wine's msxml3, DOMDocument in Windows' one",
     },
     'c_com1': {
-        'err4': "Wine's msscript.ocx does not keep the description of an error of an object of the script (AddObject); "
-                "with the msscript.ocx of Windows in the prefix it is VB6's (\"failed 7\")",
-        'events': "Wine's vbscript gives E_FAIL for a syntax error (Windows: 1002), Wine's msscript.ocx has no events "
-                  "(Error) and Wine's msxml3 none of onreadystatechange; with the msscript.ocx of Windows the Error "
-                  "event comes (scerr:)",
+        'events': "Wine's msxml3 has no onreadystatechange events (VB6: rs;rs;rs;rs;); the ScriptControl is LinBASIC's "
+                  "own since task #57 (runtime/vbscript.c): its Error event and 1002 as VB6's",
     },
     'c_com2': {
         'new': "Wine's DOMDocument has no IProvideClassInfo: TypeName is its interface (as VB6 shows an object "

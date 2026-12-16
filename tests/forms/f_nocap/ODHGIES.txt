@@ -1,0 +1,1 @@
+﻿Test φορμών: φόρμα χωρίς Caption στο .frm (Caption κενό, όχι το όνομα) και Sizable ToolWindow χωρίς ControlBox/Min/Max: χωρίς γραμμή τίτλου, πλαίσιο 8 px γύρω (Height-ScaleHeight 240). VB6 oracle VB-TESTS/DEV-NOCAP (vbAccelerator DDFrm, 16/12/2026).

@@ -224,7 +224,21 @@ static vb_i64 k_LoadLibraryA(args *x)
     for (int i = 0; win_libs[i]; i++) if (!strcmp(win_libs[i], key)) return 0x10000000 + i * 0x10000;
     return 0;                                   /* another DLL: none on this computer */
 }
-static vb_i64 k_GetProcAddress(args *x) { (void)x; return 0; }
+/* GetProcAddress(hModule, name) of a DLL of Windows (LoadLibrary's numbers): a number not 0 for a procedure the
+   runtime does (vbAccelerator's ComCtlVersion: comctl32's DllGetVersion - 0, version 4, kept its controls from the
+   views of comctl32 6, the tiles), 0 else; the program calls it through its Declare, not this number */
+static int api_known(const char *key, const char *name);   /* (dll.c) */
+static vb_i64 k_GetProcAddress(args *x)
+{
+    vb_i64 h = a_int(x, 0);
+    char *n = a_str(x, 1);
+    if (!n || h < 0x10000000 || (h & 0xFFFF)) return 0;
+    int i = (int)((h - 0x10000000) / 0x10000);
+    for (int k = 0; k <= i; k++) if (!win_libs[k]) return 0;
+    if (!api_known(win_libs[i], n)) return 0;
+    unsigned u = 0; for (const char *c = n; *c; c++) u = u * 31 + (unsigned char)*c;
+    return h + 0x100 + (u & 0xFF00) / 0x100 * 0x10;
+}
 /* FindResource(W)(hModule, name, type), LoadResource, LockResource, SizeofResource, FreeResource: the version resource
    of a system DLL (RT_VERSION 16: fafalone's ucShellBrowse reads kernel32's to know the version of Windows) - 6.1.7601,
    as GetVersion; other resources of other modules: none (ERROR_RESOURCE_TYPE_NOT_FOUND) */
@@ -547,6 +561,72 @@ static vb_i64 sh_SHCreateMemStream(args *x)
     if (memstm_nmade < 16) memstm_made[memstm_nmade++] = s;
     return (vb_i64)(intptr_t)s;
 }
+/* (16/12/2026) SHGetMalloc(ppMalloc) / CoGetMalloc(1, ppMalloc): the shell's IMalloc - an object of the runtime whose
+   calls through a type library's IMalloc (com.c: vb_imalloc_slot) are QueryInterface, AddRef, Release, Alloc, Realloc,
+   Free, GetSize, DidAlloc, HeapMinimize on blocks of their own (vbAccelerator's ColumnTreeView keeps each node's data
+   in one: many of them, so not GlobalAlloc's 256) */
+struct imblk { vb_i32 h; char *p; vb_i32 n; int used; };
+static struct imblk *imb;
+static int imn, imcap;
+static const vb_class CLS_IMALLOC = { "IMalloc", (vb_i32)sizeof(vbobjh), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static vbobjh im_obj = { &CLS_IMALLOC, 0x3FFFFFFF, 0, 0, 0, 0, 0 };
+static struct imblk *im_find(vb_i64 h) { for (int i = 0; i < imn; i++) if (imb[i].used && imb[i].h == (vb_i32)h) return &imb[i]; return 0; }
+static vb_i64 im_alloc(intptr_t self, intptr_t cb)
+{
+    (void)self;
+    vb_i32 n = (vb_i32)cb;
+    if (n < 0) return 0;
+    for (int i = 0; i < imn; i++) if (!imb[i].used && imb[i].n == n) { memset(imb[i].p, 0, (size_t)n + 1); imb[i].used = 1; return imb[i].h; }
+    if (imn == imcap) {
+        int nc = imcap ? imcap * 2 : 256;
+        struct imblk *nb = (struct imblk *)realloc(imb, sizeof *nb * (size_t)nc);
+        if (!nb) return 0;
+        imb = nb; imcap = nc;
+    }
+    char *p = (char *)calloc(1, (size_t)n + 1);
+    if (!p) return 0;
+    imb[imn].h = map_addr(p, n + 1); imb[imn].p = p; imb[imn].n = n; imb[imn].used = 1;
+    return imb[imn++].h;
+}
+static vb_i64 im_free(intptr_t self, intptr_t pv) { (void)self; struct imblk *b = im_find(pv); if (b) b->used = 0; return 0; }
+static vb_i64 im_realloc(intptr_t self, intptr_t pv, intptr_t cb)
+{
+    if (!pv) return im_alloc(self, cb);
+    if ((vb_i32)cb <= 0) { im_free(self, pv); return 0; }
+    struct imblk *b = im_find(pv);
+    if (!b) return 0;
+    if ((vb_i32)cb <= b->n) return pv;
+    vb_i32 old = b->n;
+    char *op = b->p;
+    vb_i64 nh = im_alloc(self, cb);             /* (imb may move: found again) */
+    struct imblk *nb = im_find(nh);
+    if (!nb) return 0;
+    memcpy(nb->p, op, (size_t)old);
+    b = im_find(pv);
+    if (b) b->used = 0;
+    return nh;
+}
+static vb_i64 im_getsize(intptr_t self, intptr_t pv) { (void)self; struct imblk *b = im_find(pv); return b ? b->n : -1; }
+static vb_i64 im_didalloc(intptr_t self, intptr_t pv) { (void)self; return pv ? (im_find(pv) ? 1 : 0) : -1; }
+static vb_i64 im_qi(intptr_t self, intptr_t riid, intptr_t ppv) { (void)self; (void)riid; (void)ppv; return (vb_i32)0x80004002; }
+static vb_i64 im_one(intptr_t self) { (void)self; return 1; }
+static vb_i64 im_zero(intptr_t self) { (void)self; return 0; }
+void *vb_imalloc_slot(vbobj o, int slot)
+{
+    static void *const vt[] = { (void *)im_qi, (void *)im_one, (void *)im_one, (void *)im_alloc, (void *)im_realloc,
+                                (void *)im_free, (void *)im_getsize, (void *)im_didalloc, (void *)im_zero };
+    return o == &im_obj && slot >= 0 && slot < 9 ? vt[slot] : 0;
+}
+static vb_i64 sh_give_imalloc(vb_dllarg *a)
+{
+    unsigned char *pp = a ? (unsigned char *)vb_dllarg_ptr(a, 4) : 0;
+    if (!pp) return (vb_i32)0x80070057;         /* E_INVALIDARG */
+    vb_i32 n = vb_objptr(&im_obj, 0);
+    memcpy(pp, &n, 4);
+    return 0;
+}
+static vb_i64 sh_SHGetMalloc(args *x) { return x->n >= 1 ? sh_give_imalloc(&x->a[0]) : (vb_i32)0x80070057; }
+static vb_i64 o_CoGetMalloc(args *x) { return x->n >= 2 ? sh_give_imalloc(&x->a[1]) : (vb_i32)0x80070057; }
 static vb_i64 k_GetVersion(args *x) { (void)x; return 0x1DB10106; }   /* 6.1 build 7601 */
 static vb_i64 k_GetCommandLineA(args *x)
 {
@@ -1076,6 +1156,7 @@ static vb_i64 k_GlobalAlloc(args *x)
     return h;
 }
 static vb_i64 k_GlobalLock(args *x) { return a_int(x, 0); }
+static vb_i64 k_GlobalCompact(args *x) { (void)x; return 0x7FFFFFFF; }
 static vb_i64 k_GlobalSize(args *x)
 {
     vb_i32 h = (vb_i32)a_int(x, 0);
@@ -1095,6 +1176,27 @@ static vb_i64 k_GlobalFree(args *x)
     vb_i32 h = (vb_i32)a_int(x, 0);
     for (int i = 0; i < 256; i++) if (gm[i].p && gm[i].used && gm[i].h == h) { gm[i].used = 0; return 0; }
     return h;                                   /* (not a handle: Windows gives it back) */
+}
+/* GlobalReAlloc(h, n, flags): the block bigger or smaller, its bytes kept (a new handle when it moved, as GMEM_MOVEABLE
+   allows; vbAccelerator's cCommonDialog) */
+static vb_i64 k_GlobalReAlloc(args *x)
+{
+    vb_i32 h = (vb_i32)a_int(x, 0), n = (vb_i32)a_int(x, 1);
+    if (n < 0) return 0;
+    for (int i = 0; i < 256; i++)
+        if (gm[i].p && gm[i].used && gm[i].h == h) {
+            if (n <= gm[i].n) return h;
+            vb_dllarg d[2]; memset(d, 0, sizeof d);
+            d[0].kind = VBD_INT; d[0].i = 0x40; d[1].kind = VBD_INT; d[1].i = n;
+            args y = { d, 2, 0 };
+            vb_i32 nh = (vb_i32)k_GlobalAlloc(&y);
+            if (!nh) return 0;
+            for (int j = 0; j < 256; j++)
+                if (gm[j].p && gm[j].used && gm[j].h == nh) { memcpy(gm[j].p, gm[i].p, (size_t)gm[i].n); break; }
+            gm[i].used = 0;
+            return nh;
+        }
+    return 0;
 }
 /* CoTaskMemAlloc / CoTaskMemFree: blocks of the same pool (VBCCR: its lightweight objects of COM) */
 static vb_i64 o_CoTaskMemAlloc(args *x)
@@ -2497,6 +2599,7 @@ static const struct { const char *lib, *name; apifn fn; } apis2[] = {
     { "kernel32", "LockResource", k_LockResource }, { "kernel32", "SizeofResource", k_SizeofResource },
     { "kernel32", "FreeResource", ret0 },
     { "ole32", "CoCreateInstance", o_CoCreateInstance }, { "ole32", "CreateStreamOnHGlobal", o_CreateStreamOnHGlobal },
+    { "shell32", "SHGetMalloc", sh_SHGetMalloc }, { "ole32", "CoGetMalloc", o_CoGetMalloc },
     { "shlwapi", "#12", sh_SHCreateMemStream }, { "shlwapi", "SHCreateMemStream", sh_SHCreateMemStream },
     { "oleaut32", "RegisterActiveObject", o_RegisterActiveObject }, { "oleaut32", "RevokeActiveObject", o_RevokeActiveObject },
     { "oleaut32", "GetActiveObject", o_GetActiveObject },
@@ -2543,6 +2646,10 @@ static const struct { const char *lib, *name; apifn fn; } apis2[] = {
     { "kernel32", "GlobalAlloc", k_GlobalAlloc }, { "kernel32", "GlobalLock", k_GlobalLock },
     { "kernel32", "GlobalUnlock", ret1 }, { "kernel32", "GlobalFree", k_GlobalFree }, { "kernel32", "GlobalSize", k_GlobalSize },
     { "kernel32", "LocalAlloc", k_GlobalAlloc }, { "kernel32", "LocalFree", k_GlobalFree },
+    /* (vbAccelerator's controls, MR on Discord: the Local ones are the Global ones; GlobalCompact: the largest free) */
+    { "kernel32", "LocalLock", k_GlobalLock }, { "kernel32", "LocalUnlock", ret1 }, { "kernel32", "LocalSize", k_GlobalSize },
+    { "kernel32", "LocalReAlloc", k_GlobalReAlloc }, { "kernel32", "GlobalReAlloc", k_GlobalReAlloc },
+    { "kernel32", "GlobalCompact", k_GlobalCompact },
     { "kernel32", "WinExec", k_WinExec }, { "kernel32", "ExitProcess", k_ExitProcess },
     { "kernel32", "SetErrorMode", ret0 }, { "kernel32", "OutputDebugStringA", k_OutputDebugStringA },
     { "kernel32", "IsDebuggerPresent", ret0 }, { "kernel32", "FormatMessageA", ret0 },

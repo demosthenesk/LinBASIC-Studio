@@ -4,7 +4,7 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
-> **Since 2.0.0** (the source on GitHub, in the next release): **Edit and Continue in a group of projects and in
+> **2.1.0**: **Edit and Continue in a group of projects and in
 > the Run of an ActiveX DLL.** In a group (a Standard EXE with an ActiveX DLL), the code of the DLL stops at its
 > break points and changes in break mode, and the program goes on with the change. In the Run of an ActiveX DLL
 > ("Wait for components to be created", or "Start program"), the program that calls it stops in its code and takes
@@ -33,7 +33,37 @@
 > program can load it without registration (`LoadTypeLibEx`, `DllGetClassObject`), and it stays loaded once loaded
 > (its classes are in the runtime a LinBASIC program shares with it). **Make** asks a user control `Resize` before
 > `ReadProperties`, as VB6, and **a startup form** goes at the end, with its `Form_Terminate` and the `Terminate` of
-> its user controls.
+> its user controls. **The Script Control is LinBASIC's own** (`MSScriptControl.ScriptControl`, by
+> `CreateObject`, `New` or as a control on a form): its own VBScript engine in the runtime, with the object model of
+> msscript.ocx (`Language`, `AddObject` with `AddMembers`, `AddCode`, `Eval`, `Run`, `ExecuteStatement`, `Modules`,
+> `Procedures`, `CodeObject`, the `Error` object with `Line` and `Column`, the `Error` and `Timeout` events, `Reset`,
+> `Timeout`) and the objects of the program called by its late binding - no Wine on Linux, and on 64-bit Windows,
+> where Microsoft never made a 64-bit msscript.ocx; a 32-bit program of Windows keeps Microsoft's, as VB6.
+> **Innovasys ButtonPlus** (`BtnPlus1.ocx`) on Linux and 64-bit Windows: its styles, borders, drop down menus and
+> events, as its demo on Windows 7. **Michael Wallner's MDIActiveX**: a form of an ActiveX DLL opens as an MDI child
+> of the program's MDIForm, with its own menus, and `Arrange vbCascade` cascades as Windows. **vbAccelerator's
+> controls compiled from their source** - vbalListView, vbalColumnTreeView, vbalDDFrm, SGrid 2, vbalImageList - run
+> on Linux: the custom draw of list and tree views, a stand-alone `SysHeader32`, the scroll bars of a window
+> (`SetScrollInfo`, `FlatSB_*`), `DrawStateA`, `SHGetMalloc`, `Set F = x` on another function as VB6 (it calls it,
+> then 438), a form without a title bar when it has no caption or buttons. **ADO over ODBC reads a forward-only,
+> read-only recordset as it goes**: 1,000 rows at a time instead of all of them first (`Connection.Execute`, the
+> default `Recordset.Open`, `Command.Execute`) - a loop over 50,000 rows of SQLite in half a second instead of
+> twelve - and `MoveLast` of such a cursor and `Connection.Close` under an open server recordset as VB6. **The IDE
+> sees a file changed outside it**: a form, module, project or group changed by another editor or by version
+> control asks to be reloaded (Reload, Reload All, Ignore, Ignore All; Tools → Options → Environment turns it off),
+> and a file that is gone is marked changed. **Open Containing Folder** and **Copy Full Path** are in the menus of
+> the Project Explorer and of the code window, and References and Components show the full path of a library
+> with Copy and Open Folder buttons (for a library LinBASIC Studio carries itself, the runtime file that holds it);
+> Components has VB6's **Selected Items Only**. **A licensed ActiveX control** (`IClassFactory2`) gets its run-time
+> licence key in the program at Make on Windows, as VB6 embeds it, from the control on that computer or from a file
+> named by `LBVC_LICKEYS` (`{CLSID}<Tab>key` lines), and `Controls.Add` of such a control takes its key from the
+> `Licenses` collection; without a key it is error 429, as in VB6. **Jet reads `[Table.Field]`**, a table and a
+> field inside one pair of brackets, as Access writes them in saved queries (`[tblStudents.LastName] & ", " & ...`):
+> the column of that table, and as the name of a column of the result without `AS`, as Jet (before, every `SELECT`
+> of such a query gave "Cannot execute a select query"); the views of an older `.lbdb` are made again when it is
+> opened. **A property given a value it cannot take keeps its value**: `Toolbar1.Visible = ""` under
+> `On Error Resume Next` is error 13 and the toolbar stays visible, as in VB6 (it was hidden), and so for the other
+> properties of controls, forms and menus; `Align = 0` of a control on an MDIForm is ignored, as in VB6.
 
 > **2.0.0**: **the new icon** of LinBASIC Studio, everywhere: the windows of the IDE and its About box,
 > the tools that run on their own, the AppImage (in every size of the desktop's icon theme) and
@@ -440,10 +470,10 @@ Each zip also has `README.md`, `LICENSE` and `licenses/`, the licenses of the th
 it carries. The AppImage runs on Ubuntu 24.04 and other current x86-64 Linux distributions:
 
 ```sh
-unzip LinBASIC-Studio-2.0.0-linux-x86_64.zip
-cd LinBASIC-Studio-2.0.0-linux-x86_64
-chmod +x LinBASIC-Studio-2.0.0-x86_64.AppImage
-./LinBASIC-Studio-2.0.0-x86_64.AppImage
+unzip LinBASIC-Studio-2.1.0-linux-x86_64.zip
+cd LinBASIC-Studio-2.1.0-linux-x86_64
+chmod +x LinBASIC-Studio-2.1.0-x86_64.AppImage
+./LinBASIC-Studio-2.1.0-x86_64.AppImage
 ```
 
 ## Quick start
@@ -460,9 +490,9 @@ chmod +x LinBASIC-Studio-2.0.0-x86_64.AppImage
 **On the command line**
 
 ```sh
-./LinBASIC-Studio-2.0.0-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
+./LinBASIC-Studio-2.1.0-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
 ./hello
-./LinBASIC-Studio-2.0.0-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
+./LinBASIC-Studio-2.1.0-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
 ```
 
 A program with forms gets `libvbforms.so` next to it and uses the Qt 6 of the computer when it runs on
@@ -475,7 +505,7 @@ Documents folder or a USB stick (not *Program Files*), and start `LinBASIC Studi
 installed, and the settings stay in the `settings` folder next to it.
 
 ```
-LinBASIC-Studio-2.0.0-win64\
+LinBASIC-Studio-2.1.0-win64\
   LinBASIC Studio.exe   the IDE
   lbvc.cmd              the compiler:  lbvc MyProject.vbp -o MyProject.exe
   python\               Python 3.8 with PyQt5 and QScintilla (the IDE)
@@ -1370,7 +1400,7 @@ df.SubmitChanges "Provider=Microsoft.Jet.OLEDB.4.0;Data Source=C:\data\shop.mdb"
 * **The wire:** the RDS Transport Protocol of Microsoft (`[MS-ADTG]`): `POST /msadc/msadcs.dll/ProgID.Method`
   with the arguments as `application/x-varg` MIME parts, a recordset as an *Advanced Data TableGram*. A LinBASIC
   program works with the `msadcs.dll` of an IIS on Windows, and VB6 programs work with LinBASIC's server.
-* **The server `lbrdsd`** (`runtime/db/lbrdsd`; on Linux the AppImage has it: `LinBASIC-Studio-2.0.0-x86_64.AppImage
+* **The server `lbrdsd`** (`runtime/db/lbrdsd`; on Linux the AppImage has it: `LinBASIC-Studio-2.1.0-x86_64.AppImage
   --lbrdsd`): `lbrdsd -p 8080 -m 'C:\data=/srv/data'` answers
   `RDSServer.DataFactory` (`Query`, `SubmitChanges`, `CreateRecordSet`) and `AdvancedDataFactory` (`Execute`,
   `Synchronize`) over the ADO of LinBASIC Studio, so it opens `.mdb` files and ODBC data sources; `-m` puts a folder

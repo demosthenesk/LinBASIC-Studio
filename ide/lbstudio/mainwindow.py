@@ -175,6 +175,8 @@ class MainWindow(QMainWindow):
         self.project = None
         self.code_windows = {}                  # module -> QMdiSubWindow
         self.design_windows = {}                # form module -> QMdiSubWindow
+        from . import filewatch                 # the files of the projects changed outside the IDE (MR, 15/12/2026)
+        self.disk = filewatch.DiskWatcher(self)
         self.find_dlg = None
         self.res_loaded = bool(self.S["addin_reseditor_startup"])   # Add-Ins: the VB 6 Resource Editor
         self.pdw_loaded = bool(self.S["addin_pdw_startup"])         # and the Package and Deployment Wizard
@@ -1515,6 +1517,9 @@ class MainWindow(QMainWindow):
         menu.addAction("List Properties/&Methods\tCtrl+J", lambda: self._assist("list_members"))
         menu.addSeparator()
         menu.addMenu(self.toggle_menu(menu))
+        path = cw.module.path if cw.module.project.path else None
+        self._pe_file_items(menu, path)
+        self._last_code_menu = menu
         self.shortcut_menu("Code Window (Break)" if self.runner.state == "break" else "Code Window", menu)
         menu.exec(pos)
 
@@ -1890,6 +1895,8 @@ class MainWindow(QMainWindow):
         self.tree.clear()
         self.tree.blockSignals(False)
         p = self.project
+        if getattr(self, "disk", None) is not None:
+            self.disk.refresh()                 # (the files of the projects as they are now: watched)
         self.refresh_toolbox()
         if p is None:
             self.dock_project.setWindowTitle("Project Explorer")
@@ -2160,10 +2167,20 @@ class MainWindow(QMainWindow):
             self._pe_add_menu(menu)
             menu.addSeparator()
             menu.addAction(edicons.icon("print"), "&Print...", self.print_dialog)
+        if kind in ("module", "project"):       # (MR, 15/12/2026: as VS / Notepad++ / VS Code)
+            self._pe_file_items(menu, it.data(0, Qt.ItemDataRole.UserRole).path if kind == "module" else q.path)
         if not menu.isEmpty():
             menu.addSeparator()
         self._pe_dock_items(menu)
         return menu
+
+    def _pe_file_items(self, menu, path):
+        """Open Containing Folder and Copy Full Path of a file of the project (grey while it has no file)"""
+        from . import filewatch
+        menu.addSeparator()
+        there = bool(path) and os.path.exists(path)
+        menu.addAction("Open Containing Fo&lder", lambda: filewatch.reveal(path)).setEnabled(there)
+        menu.addAction("Copy Full Pat&h", lambda: filewatch.copy_text(os.path.abspath(path))).setEnabled(bool(path))
 
     def _pe_dock_items(self, menu):
         dockable = self.is_dockable("project")
@@ -2815,6 +2832,7 @@ class MainWindow(QMainWindow):
         try:
             m.save()
             p.vbp.save()
+            self.disk.note(p.path)
         except OSError as e:
             self.message(f"Can't save {m.name}: {e}", "error", show=True)
         self.fill_tree()

@@ -991,6 +991,9 @@ vbobj vb_createobject(vbs progid, vbvar server)
         extern const vb_class *vb_mts_progid(const char *low);   /* COM+: TxCtx, MTxSpm, MTxAS (mts.c) */
         tc = vb_mts_progid(low);
         if (tc) return vb_onew(tc);
+        extern const vb_class *vb_vbs_progid(const char *low);   /* MSScriptControl.ScriptControl (vbscript.c) */
+        tc = vb_vbs_progid(low);
+        if (tc) return vb_onew(tc);
     }
 #ifndef _WIN32
     {                                           /* MSXML: the runtime's own (xml.c); on Windows the system's, by COM */

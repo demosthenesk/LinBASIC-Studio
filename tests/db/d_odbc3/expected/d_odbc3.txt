@@ -1,0 +1,41 @@
+== Execute, all rows
+type=0 lock=1 loc=2 count=-1
+N1 N2 N3 N4 N5 N6 N7 N8 N9
+eof=True bof=False
+  ! movenext at eof: 3021 Either BOF or EOF is True, or the current record has been deleted. Requested operation requires a current record. [ADODB.Recordset]
+== MoveFirst again
+first=L1 eof=False
+N1 N2 N3
+  ! moveprevious: 3219 Operation is not allowed in this context. [ADODB.Recordset]
+at=L4
+== Open forward-only read-only
+type=0 lock=1 count=-1 pos=-1
+N1 N2
+field=S'N3'
+field after move=S'N4'
+  ! bookmark: 3251 Current Recordset does not support bookmarks. This may be a limitation of the provider or of the selected cursortype. [ADODB.Recordset]
+== another statement while it is read
+count=L9
+N4 N5 N6 N7 N8 N9
+eof=True
+== GetRows of the rest
+rows=7 first=L3 last=S'N9'
+eof=True
+getstring=N2;N3;N4; eof=False
+N5 N6 N7 N8 N9
+== Requery in the middle
+at=L4
+after requery=L1
+rows=9
+== MaxRecords
+N1 N2 N3 N4
+== Move and MoveLast
+at=L4
+  ! movelast: -2147217884 Rowset does not support fetching backward. [Microsoft OLE DB Provider for ODBC Drivers]
+== Command.Execute
+  ! cmd: 3021 Either BOF or EOF is True, or the current record has been deleted. Requested operation requires a current record. [ADODB.Field]
+5 6 7 8 9
+== the connection closed while it is read
+rs state=0
+  ! read after close: 3265 Item cannot be found in the collection corresponding to the requested name or ordinal. [ADODB.Fields]
+  ! move after close: 3704 Operation is not allowed when the object is closed. [ADODB.Recordset]

@@ -14,5 +14,5 @@ sc            vb+script     hello a2 vb+script           3
 byref         51
 run           hello t1 51|hello u1 51
 same          True
-err4           1007         Application-defined or object-defined error
-events        e-2147467259;end
+err4           1007         failed 7
+events        scerr:1002;e1002;end

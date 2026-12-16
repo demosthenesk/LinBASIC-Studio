@@ -76,6 +76,51 @@ def project_references(project):
     return out
 
 
+def _real_file(loc, pdir):
+    """the file a Location names when it is on this computer (absolute, or from the folder of the project; a path of
+    Windows on Linux: its letters' case as the disk has them), else None"""
+    if not loc:
+        return None
+    raw = loc.split("\\")[0] if loc.lower().endswith(("\\2", "\\3")) else loc   # (msvbvm60.dll\3: a resource)
+    cands = [raw]
+    if os.name != "nt":
+        cands.append(raw.replace("\\", "/"))
+    try:
+        from lbvc.project.fsutil import ci_path
+    except Exception:                           # noqa: BLE001
+        def ci_path(p):
+            return p
+    for c in cands:
+        for p in ([c] if os.path.isabs(c) else []) + ([os.path.join(pdir, c)] if pdir else []):
+            q = ci_path(p)
+            if os.path.isfile(q):
+                return os.path.abspath(q)
+    return None
+
+
+def location_of(x, pdir):
+    """(the text of Location, the full path Copy gives) of a row of the dialog (MR on Discord, 15/12/2026: the full
+    path, and copy it). A library the runtime has itself, or one whose description LinBASIC Studio carries, says so"""
+    loc = x.get("location", "") or ""
+    if x["kind"] == "fixed":
+        rt = paths.runtime_file("forms" if x.get("desc", "").startswith("Visual Basic objects") else "vbrt")
+        return f"{loc}  (in the runtime of LinBASIC Studio: {rt})", rt
+    real = _real_file(loc, pdir)
+    if real:
+        return real, real
+    g = x.get("guid")
+    if g in OWN_GUIDS:
+        rt = paths.runtime_file("vbrt")
+        return f"{loc}  (the runtime of LinBASIC Studio has it: {rt})", rt
+    e = known_index().get(g) if g else None
+    if e is not None:
+        doc = os.path.join(paths.VB6_DATA, "typelibs", e.get("short", "") + ".json")
+        note = f"its description is carried by LinBASIC Studio: {doc}" if os.path.isfile(doc) else \
+            "LinBASIC Studio carries its description"
+        return f"{loc or e.get('file', '')}  (not on this computer; {note})", loc or e.get("file", "")
+    return loc, loc
+
+
 # ---------------------------------------------------------------- the dialog
 def _dialog_base():
     from PyQt6.QtWidgets import QDialog
@@ -142,9 +187,8 @@ class ReferencesDialog(_dialog_base()):
         outer.addLayout(top)
         self.info = QGroupBox(" ")
         fl = QFormLayout(self.info)
-        self.loc, self.lang = QLabel(""), QLabel("")
-        self.loc.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.loc.setWordWrap(True)
+        from .filewatch import PathField
+        self.loc, self.lang = PathField(), QLabel("")
         fl.addRow("Location:", self.loc)
         fl.addRow("Language:", self.lang)
         outer.addWidget(self.info)
@@ -256,7 +300,7 @@ class ReferencesDialog(_dialog_base()):
             return
         x = self.items[row]
         self.info.setTitle(x["desc"])
-        self.loc.setText(x.get("location", ""))
+        self.loc.set(*location_of(x, os.path.dirname(self.p.path) if self.p.path else None))
         self.lang.setText("Standard")
         movable = x["checked"] and x["kind"] != "fixed"
         self.up.setEnabled(movable)

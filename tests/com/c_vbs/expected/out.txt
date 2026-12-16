@@ -1,0 +1,158 @@
+new lang []
+  ! state: -2147467259 The operation could not be completed because the script engine has not been initialized to a valid language. [ScriptControl]
+    sc.Error 0 [] [] line 0 col 0 text []
+new timeout 10000
+new ui True
+new safe False
+  ! modules: -2147467259 The operation could not be completed because the script engine has not been initialized to a valid language. [ScriptControl]
+    sc.Error 0 [] [] line 0 col 0 text []
+  ! procedures: -2147467259 The operation could not be completed because the script engine has not been initialized to a valid language. [ScriptControl]
+    sc.Error 0 [] [] line 0 col 0 text []
+new error 0
+  ! addcode: -2147467259 The operation could not be completed because the script engine has not been initialized to a valid language. [ScriptControl]
+    sc.Error 0 [] [] line 0 col 0 text []
+no language: -2147467259 The operation could not be completed because the script engine has not been initialized to a valid language.
+bad language: 380 A script engine for the specified language can not be created.
+lang vbscript state 0 modules 1 Global
+== expressions
+1 + 2 * 3 => I7
+2 ^ 10 => Do1024
+7 \ 2 => I3
+7 Mod 3 => I1
+10 / 4 => Do2.5
+"a" & 1 & Null => S'a1'
+1 + Empty => I1
+Null + 1 => Null
+TypeName(1) & TypeName(100000) & TypeName(1.5) & TypeName("s") & TypeName(Empty) & TypeName(Null) & TypeName(True) & TypeName(Nothing) => S'IntegerLongDoubleStringEmptyNullBooleanNothing'
+VarType(Array(1, 2)) => I8204
+Len("hello") & Left("hello", 2) & Mid("hello", 2, 3) & Right("hello", 1) & Mid("hello", 4) => S'5heellolo'
+InStr("hello", "l") & InStrRev("hello", "l") & InStr(2, "hello", "L", 1) => S'343'
+UCase("ab") & LCase("CD") & "[" & Trim("  x  ") & LTrim(" y") & RTrim("z ") & "]" => S'ABcd[xyz]'
+Replace("a-b-c", "-", "+") => S'a+b+c'
+Join(Split("a,b,c", ","), "/") => S'a/b/c'
+UBound(Split("a,b,c", ",")) => L2
+CInt(2.5) & CInt(3.5) & CLng("12") & CStr(True) => S'2412True'
+Round(2.567, 2) => Do2.57
+Hex(255) & Oct(8) & Chr(65) & Asc("B") & ChrW(66) & AscW("C") => S'FF10A66B67'
+IsNumeric("12") & IsNumeric("x") & IsEmpty(q) & IsNull(Null) & IsArray(Array()) & IsObject(Nothing) & IsDate("2020-01-02") => S'TrueFalseTrueTrueTrueTrueTrue'
+Year(DateSerial(2020, 2, 29)) & "-" & Month(DateSerial(2020, 2, 29) + 1) & "-" & Day(DateSerial(2020, 2, 29) + 1) => S'2020-3-1'
+Weekday(DateSerial(2024, 1, 1)) & Hour(TimeSerial(13, 5, 7)) & Minute(TimeSerial(13, 5, 7)) & Second(TimeSerial(13, 5, 7)) => S'21357'
+DateDiff("d", DateSerial(2020, 1, 1), DateSerial(2020, 3, 1)) & "|" & Month(DateAdd("m", 1, DateSerial(2020, 1, 31))) => S'60|2'
+StrComp("a", "B", 1) & StrComp("a", "B") & StrComp("b", "b") => S'-110'
+String(3, "z") & Space(2) & "|" & StrReverse("abc") => S'zzz  |cba'
+1 = 1 And 2 > 1 Or False => BT
+Not 0 => I-1
+5 Xor 3 => I6
+Abs(-3) & Sgn(-2) & Int(-1.5) & Fix(-1.5) & Sqr(16) => S'3-1-2-14'
+ScriptEngine => S'VBScript'
+LBound(Array(5, 6, 7)) & UBound(Array(5, 6, 7)) & Array(5, 6, 7)(1) => S'026'
+Filter(Array("ab", "cd", "abc"), "ab")(1) => S'abc'
+FormatNumber(1234.5, 2) = FormatNumber(1234.5, 2) => BT
+x = 5 => BF
+  ! 1 / 0: 11 Division by zero [Microsoft VBScript runtime error]
+    sc.Error 11 [Division by zero] [Microsoft VBScript runtime error] line 1 col 0 text []
+  ! Foo(1): 13 Type mismatch: 'Foo' [Microsoft VBScript runtime error]
+    sc.Error 13 [Type mismatch: 'Foo'] [Microsoft VBScript runtime error] line 1 col 0 text []
+  ! Mid("abc"): 450 Wrong number of arguments or invalid property assignment: 'Mid' [Microsoft VBScript runtime error]
+    sc.Error 450 [Wrong number of arguments or invalid property assignment: 'Mid'] [Microsoft VBScript runtime error] line 1 col 0 text []
+  ! 1 +: 1002 Syntax error [Microsoft VBScript compilation error]
+    sc.Error 1002 [Syntax error] [Microsoft VBScript compilation error] line 1 col 3 text [1 +]
+Nothing Is Nothing => BT
+"abc" < "abd" => BT
+&HFF + &O10 => I263
+#2020-03-04# + 1 = DateSerial(2020, 3, 5) => BT
+Eval("2 * 3") => I6
+== statements
+ok: y = 5
+y * 2 => I10
+ok: Dim a(3): a(1) = "one": z = a(1) & UBound(a)
+z => S'one3'
+ok: Set w = Nothing
+IsObject(w) => BT
+  ! Err.Raise 1234, "mysrc", "my error": 1234 my error [mysrc]
+    sc.Error 1234 [my error] [mysrc] line 1 col 0 text []
+ok: On Error Resume Next: Err.Raise 77: e2 = Err.Number
+e2 => L77
+  ! undefined_thing.Member = 1: 424 Object required: 'undefined_thing' [Microsoft VBScript runtime error]
+    sc.Error 424 [Object required: 'undefined_thing'] [Microsoft VBScript runtime error] line 1 col 0 text []
+ok: Option Explicit
+  ! If 1 Then: 1014 Expected 'End' [Microsoft VBScript compilation error]
+    sc.Error 1014 [Expected 'End'] [Microsoft VBScript compilation error] line 1 col 9 text [If 1 Then]
+== AddCode
+added 85
+Fact(10) => L3628800
+  ! AddCode: 1024 Expected statement [Microsoft VBScript compilation error]
+    sc.Error 1024 [Expected statement] [Microsoft VBScript compilation error] line 17 col 12 text [    Case 40 To 50: s = s & "mid"]
+  ! Loops(): 13 Type mismatch: 'Loops' [Microsoft VBScript runtime error]
+    sc.Error 13 [Type mismatch: 'Loops'] [Microsoft VBScript runtime error] line 1 col 0 text []
+added 564
+LoopsOk() => S'1,4,7,10,32xymid|43|6'
+added 214
+Arr() => S'1354m2'
+added 181
+ByRefs() => I3
+added 459
+UsePt() => S'Pt12ABC12'
+added 117
+WithIt() => I11
+added 67
+  ! Broken(): 11 Division by zero [Microsoft VBScript runtime error]
+    sc.Error 11 [Division by zero] [Microsoft VBScript runtime error] line 4 col 2 text []
+added 131
+Recover() => S'11Division by zero'
+  ! AddCode: 1010 Expected identifier [Microsoft VBScript compilation error]
+    sc.Error 1010 [Expected identifier] [Microsoft VBScript compilation error] line 1 col 13 text [Function Bad(]
+  ! AddCode: 1014 Expected 'End' [Microsoft VBScript compilation error]
+    sc.Error 1014 [Expected 'End'] [Microsoft VBScript compilation error] line 2 col 7 text [  x = 1]
+added 77
+run I9
+run sub Empty
+  ! run nope: 438 Object doesn't support this property or method [Vbs]
+    sc.Error 0 [] [] line 0 col 0 text []
+  ! run few args: 450 Wrong number of arguments or invalid property assignment [Vbs]
+    sc.Error 0 [] [] line 0 col 0 text []
+procedures 12
+  Fact 1 True
+  LoopsOk 0 True
+  Arr 0 True
+  Inc 1 False
+  IncV 1 False
+  ByRefs 0 True
+  UsePt 0 True
+  WithIt 0 True
+  Broken 0 True
+  Recover 0 True
+  Twice 2 True
+  NoRet 0 False
+proc by name 2 by index Fact
+== objects
+ok: host.Name = host.Name & "+s"
+host name vb+s
+host.Hello("a", 2) => S'hello a2 vb+s'
+TypeName(host) => S'Host'
+  ! host.Fail 3: 1003 failed 3 [Host]
+    sc.Error 1003 [failed 3] [Host] line 1 col 0 text []
+Hello("direct", 1) => S'hello direct1 vb+s'
+Name => S'vb+s'
+add again: -2147024809 An object with the given name has already been added.
+codeobject 120 VBScriptTypeInfo
+  ! Fact: 450 Wrong number of arguments or invalid property assignment: 'Fact' [Microsoft VBScript runtime error]
+    sc.Error 450 [Wrong number of arguments or invalid property assignment: 'Fact'] [Microsoft VBScript runtime error] line 1 col 0 text []
+== modules
+modules 2 Second 2
+m.run in second m.eval 7
+  ! Hidden(): 13 Type mismatch: 'Hidden' [Microsoft VBScript runtime error]
+    sc.Error 13 [Type mismatch: 'Hidden'] [Microsoft VBScript runtime error] line 1 col 0 text []
+add module again: -2147024809 An object with the given name has already been added.
+  err 9 Subscript out of range
+== reset
+after reset: state 0 procs 0 modules 1 lang vbscript
+y => Empty
+  ! Fact(3): 13 Type mismatch: 'Fact' [Microsoft VBScript runtime error]
+    sc.Error 13 [Type mismatch: 'Fact'] [Microsoft VBScript runtime error] line 1 col 0 text []
+  ! host.Name: 424 Object required: 'host' [Microsoft VBScript runtime error]
+    sc.Error 424 [Object required: 'host'] [Microsoft VBScript runtime error] line 1 col 0 text []
+== timeout
+  ! Do: Loop: -2147467259 The script was aborted because execution exceeded the specified timeout period. [ScriptControl]
+    sc.Error -2147467259 [The script was aborted because execution exceeded the specified timeout period.] [ScriptControl] line 1 col 4 text []
+timeout 300

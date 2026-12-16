@@ -261,6 +261,12 @@ class OptionsDialog(QDialog):
         tl.addWidget(ud)
         top.addWidget(tb)
         f.addRow(top)
+        # (MR on Discord, 15/12/2026: as Visual Studio, Notepad++, VS Code)
+        self.watch_files = QCheckBox("Detect &files changed outside LinBASIC Studio")
+        self.watch_files.setToolTip("A file of the open projects changed or deleted by another program: LinBASIC "
+                                    "Studio asks whether to reload it or keep its own text")
+        self.watch_files.setChecked(bool(S["watch_files"]))
+        f.addRow(self.watch_files)
         self.theme = QComboBox()
         self.theme.addItems(["system", "light", "dark"])     # system: as Ubuntu / Windows is
         self.theme.setCurrentText(S["dark_mode"] if S["dark_mode"] in ("system", "light", "dark") else "system")
@@ -404,6 +410,7 @@ class OptionsDialog(QDialog):
                 self.main.message(paths.TEMP_ERROR, "warning", show=True)
         S["startup_default_project"] = self.start_default.isChecked()
         S["run_save"] = next(n for n, rb in enumerate(self.run_save) if rb.isChecked())
+        S["watch_files"] = self.watch_files.isChecked()
         from .templdlg import KINDS
         for kind, cb in self.show_tpl.items():
             S[KINDS[kind][5]] = not cb.isChecked()
@@ -1115,10 +1122,17 @@ class ComponentsDialog(QDialog):
         except Exception:                       # noqa: BLE001 - no registry, no Wine: the libraries above only
             pass
         v.addWidget(self.list)
-        self.where = QLabel()
-        self.where.setWordWrap(True)
+        from PyQt6.QtWidgets import QCheckBox
+        from .filewatch import PathField
+        # VB6: Selected Items Only under the list (MR on Discord: with hundreds of components); the full path of
+        # the file with Copy and Open Containing Folder (MR, 15/12/2026)
+        self.selected_only = QCheckBox("&Selected Items Only")
+        self.selected_only.toggled.connect(self._filter)
+        v.addWidget(self.selected_only)
+        self.where = PathField()
         v.addWidget(self.where)
         self.list.currentItemChanged.connect(self._show)
+        self.list.itemChanged.connect(lambda _it: self._filter())
         row = QHBoxLayout()
         browse = QPushButton("Browse...")
         browse.clicked.connect(self._browse)
@@ -1158,17 +1172,41 @@ class ComponentsDialog(QDialog):
             out.append(e)
         return out
 
+    def _filter(self, *_a):
+        """Selected Items Only: the checked libraries alone"""
+        from PyQt6.QtCore import Qt
+        only = self.selected_only.isChecked()
+        for i in range(self.list.count()):
+            it = self.list.item(i)
+            it.setHidden(only and it.checkState() != Qt.CheckState.Checked)
+        cur = self.list.currentItem()
+        if cur is not None and cur.isHidden():
+            vis = next((self.list.item(i) for i in range(self.list.count()) if not self.list.item(i).isHidden()),
+                       None)
+            self.list.setCurrentItem(vis)
+
+    def location(self, key):
+        """(the text of Location, the full path Copy gives) of a row"""
+        from .ocxlib import LIB_BY_KEY, EXT_DOCS
+        lib = LIB_BY_KEY.get(key.lower())
+        if lib is not None and lib.key not in EXT_DOCS:   # a library the forms runtime has itself
+            rt = paths.runtime_file("forms")
+            return (f"Location: {lib.file}, in the forms runtime of LinBASIC Studio: {rt}  -  "
+                    f"{', '.join(c.cls for c in lib.controls)}", rt)
+        if lib is not None:                     # an .ocx of COM the project has: the file its type library came from
+            src = (EXT_DOCS.get(lib.key) or {}).get("source") or {}
+            path = src.get("path") or getattr(lib, "path", None) or self.paths.get(key) or lib.file
+            return f"Location: {path}  -  {', '.join(c.cls for c in lib.controls)}", path
+        path = self.paths.get(key, "")
+        return f"Location: {path}", path
+
     def _show(self, it, _prev=None):
         from PyQt6.QtCore import Qt
-        from .ocxlib import LIB_BY_KEY
         if it is None:
+            self.where.set("")
             return
-        key = it.data(Qt.ItemDataRole.UserRole)
-        lib = LIB_BY_KEY.get(key.lower())
-        if lib is not None:
-            self.where.setText(f"Location: {self.paths.get(key) or lib.file}  -  {', '.join(c.cls for c in lib.controls)}")
-        else:
-            self.where.setText(f"Location: {self.paths.get(key, '')}")
+        text, path = self.location(it.data(Qt.ItemDataRole.UserRole))
+        self.where.set(text, path)
 
     def _browse(self):
         """another .ocx: its type library (it need not be registered)"""

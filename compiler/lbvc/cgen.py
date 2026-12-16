@@ -99,7 +99,7 @@ class E:
 
 
 # the .ocx libraries whose controls the forms runtime has (ocx.inc); their objects are late bound
-OCX_LIBS = {'mscomctllib', 'comctllib', 'mscomctl2', 'comct2lib', 'msflexgridlib', 'tabdlg', 'richtextlib',
+OCX_LIBS = {'buttonplusctl', 'mscomctllib', 'comctllib', 'mscomctl2', 'comct2lib', 'msflexgridlib', 'tabdlg', 'richtextlib',
             'picclip', 'mschart20lib', 'mscomdlg', 'mci', 'mscommlib', 'msadodclib', 'msdatagridlib',
             'msdatalistlib', 'msdatareportlib', 'stdformat', 'sysinfolib', 'mswinsocklib', 'inetctlsobjects',
             'msmask', 'msdbgrid', 'msdbctls', 'comctl3', 'msrdc', 'msdatarepeaterlib', 'msmapi',
@@ -118,6 +118,8 @@ OCX_TYPES = {'node', 'nodes', 'listitem', 'listitems', 'listsubitem', 'listsubit
              # the old controls of the VB6 CD (phase 30; Grid, Outline, Graph only with their library)
              'sscheck', 'ssoption', 'ssframe', 'sscommand', 'sspanel', 'ssribbon', 'gauge', 'spinbutton',
              'anipushbutton', 'mhstate',
+             # Innovasys ButtonPlus (runtime/forms/ocx_btnplus.inc, 16/12/2026)
+             'buttonplus', 'dropdownitems', 'dropdownitem',
              # Microsoft Agent (runtime/forms/ocx_agent.inc, Phase 17)
              'iagentctl', 'iagentctlex', 'iagentctlcharacters', 'iagentctlcharacter', 'iagentctlcharacterex',
              'iagentctlballoon', 'iagentctlballoonex', 'iagentctlcommands', 'iagentctlcommandsex', 'iagentctlcommand',
@@ -344,7 +346,21 @@ OWN_COCLASSES = {
     '{7999FC25-D3C6-11CF-ACAB-00A024A55AEF}': 'vb_mts_txctx_class',       # TransactionContext
     '{5CB66670-D3D4-11CF-ACAB-00A024A55AEF}': 'vb_mts_txctx_class',       # TransactionContextEx
     '{2A005C11-A5DE-11CF-9E66-00AA00A3F464}': 'vb_mts_spm_class',         # SharedPropertyGroupManager
+    # MSScriptControl.ScriptControl: the runtime's own with its VBScript (runtime/vbscript.c, task #57); a 32-bit
+    # program of Windows keeps Microsoft's msscript.ocx, as VB6 (own_coclass)
+    '{0E59F1D5-1FBE-11D0-8FF2-00A0D10038BC}': 'vb_vbs_sc_class',
 }
+WIN32_COM_COCLASSES = {'{0E59F1D5-1FBE-11D0-8FF2-00A0D10038BC}'}
+
+
+def own_coclass(clsid):
+    """the runtime's own class of a coclass of a type library, or None"""
+    c = (clsid or '').upper()
+    if c in WIN32_COM_COCLASSES:
+        from . import ocxlic as _ocxlic
+        if _ocxlic.TARGET == 'win32' and os.environ.get('LINBASIC_SCRIPT') != 'native':
+            return None
+    return OWN_COCLASSES.get(c)
 
 
 def ptr_param_name(name):
@@ -359,7 +375,7 @@ def ptr_param_name(name):
 
 def own_uses_forms(fn):
     """a class of OWN_COCLASSES the forms runtime has (DirectX); the others are libvbrt's"""
-    return not fn.startswith('vb_mts_')
+    return not fn.startswith('vb_mts_') and not fn.startswith('vb_vbs_')
 
 class Compiler:
     def __init__(self, modules, project_name='Project1', startup='Sub Main', app=None, debug=False,
@@ -1357,7 +1373,13 @@ class Compiler:
                                  'wlhscroll', 'wlvscroll')} | {     # phase 30: the old controls of the VB6 CD
         'threed.sscheck', 'threed.ssoption', 'threed.ssframe', 'threed.sscommand', 'threed.sspanel', 'threed.ssribbon',
         'gaugelib.gauge', 'graphlib.graph', 'msgrid.grid', 'msoutl.outline', 'spin.spinbutton', 'anibtn.anipushbutton',
-        'keystatlib.mhstate'}
+        'keystatlib.mhstate'} | {
+        'smdiinactivex.mdiactivex',   # 16/12/2026: Michael Wallner's MDIActiveX (MDI children from an ActiveX DLL)
+        'buttonplusctl.buttonplus',   # 16/12/2026: Innovasys ButtonPlus (ocx_btnplus.inc)
+        'msscriptcontrolctl.scriptcontrol'}   # the Script Control (ocx.inc OcxScript, runtime/vbscript.c)
+    # controls of an .ocx the forms runtime has, whose .ocx a 32-bit program of Windows still uses, as VB6 (the
+    # native one: Linux, Windows 64; LBVC_NATIVE_OCX=1: there too)
+    WIN32_REAL_OCX = {'buttonplusctl.buttonplus', 'msscriptcontrolctl.scriptcontrol'}
     DB_OCX = {'msadodclib.adodc', 'msdatagridlib.datagrid', 'msdatalistlib.datalist', 'msdatalistlib.datacombo',
               'msdbgrid.dbgrid', 'msdbctls.dblist', 'msdbctls.dbcombo', 'msrdc.msrdc', 'msdatarepeaterlib.datarepeater'}
 
@@ -1365,9 +1387,20 @@ class Compiler:
         """a control of an .ocx the forms runtime does not have: the control of COM (Windows, 15.4)"""
         lib, _, cls = c.cls.rpartition('.')
         low = c.cls.lower()
+        if low in self.WIN32_REAL_OCX and self.real_ocx(low):
+            return True
         if not lib or lib.lower() == 'vb' or low in self.SUPPORTED_OCX or low in getattr(self, 'uctl_names', ()):
             return False
         return low not in self.DB_OCX
+
+    @staticmethod
+    def real_ocx(low=''):
+        """a 32-bit program of Windows: the controls of WIN32_REAL_OCX are their .ocx (LBVC_NATIVE_OCX=1: ours; the
+        Script Control: LINBASIC_SCRIPT=native)"""
+        from . import ocxlic as _ocxlic
+        if low == 'msscriptcontrolctl.scriptcontrol' and os.environ.get('LINBASIC_SCRIPT') == 'native':
+            return False
+        return _ocxlic.TARGET == 'win32' and not os.environ.get('LBVC_NATIVE_OCX')
 
     def ax_clsid(self, c):
         """the CLSID of the class of an ActiveX control, from the type library of its .ocx (Object= of the .vbp)"""
@@ -2635,7 +2668,7 @@ class Compiler:
             return f'vb_component_class("{c_utf8(t[2:])}")'
         if t.startswith('C:'):                  # a class of a type library (COM): made when first used
             clsid, _, name = t[2:].partition('|')
-            own = OWN_COCLASSES.get(clsid.upper())
+            own = own_coclass(clsid)
             if own:                             # DirectX7 of DxVBLib: the runtime's own (forms runtime, Phase 18)
                 self.uses_forms = self.uses_forms or own_uses_forms(own)
                 return f'{own}()'
@@ -2758,6 +2791,10 @@ class Compiler:
         from .project.fsutil import ci_path
         if ax:
             out.extend(['"_LbClsid"', f'"s{ax}"'])
+            from .ocxlic import runtime_key    # a licensed control: its runtime licence key, as VB6's Make keeps it
+            lic = runtime_key(ax)
+            if lic:
+                out.extend(['"_LbLicKey"', cstr_lit('s' + lic)])
 
         def frx_raw(it):
             """the bytes of a value of the .frx (an ActiveX control: IPersistPropertyBag / IPersistStreamInit)"""
@@ -4850,7 +4887,7 @@ class ProcGen:
                     return E(f'vb_component_global("{c_utf8(comp.name.lower())}.{c_utf8(ci.name.lower())}")', 'Object')
         from .symbols import ext_appobject
         doc, co = ext_appobject(name, proj)          # TypeLibInfoFromFile of TLBINF32 (wqweto's UMMM, VbCodeLines)
-        own = OWN_COCLASSES.get((co or {}).get('guid', '').upper()) if doc is not None else None
+        own = own_coclass((co or {}).get('guid', '')) if doc is not None else None
         if own:                                      # GetObjectContext: AppServer of COM+, the runtime's own (mts.c)
             return E(f'vb_own_appobject({own}())', 'Object')
         if doc is not None:
@@ -5698,7 +5735,7 @@ class ProcGen:
             return E(f'vb_component_new("{c_utf8(ext[0].name)}.{c_utf8(ext[1].name)}")', 'Object')
         if e.cls.lower() not in self.c.classes:
             co = self.c.com_coclass(e.cls, e)
-            own = OWN_COCLASSES.get(co[0].upper()) if co else None
+            own = own_coclass(co[0]) if co else None
             if own:                              # New DirectX7: the runtime's own (Phase 18)
                 self.c.uses_forms = self.c.uses_forms or own_uses_forms(own)
                 return E(f'vb_onew({own}())', 'Object')
@@ -6692,6 +6729,22 @@ class ProcGen:
                     r = self.late(got, '', [], st, 'VBM_LET', self.expr(st.value))
                     self.emit(f"(void)({r.code});")
                     return
+                if p is None and st.set and sy.get is not None and (
+                        is_obj(sy.get.rt or '') or sy.get.rt in ('Object', 'Variant')):
+                    # Set NextSibling = cNod in another Property Get (vbAccelerator's cCTreeViewNode.PreviousSibling):
+                    # VB6 calls the Get and sets the default member of what it gives - 438 without one (DEV-SETF)
+                    got = self.call_proc(sy.get, args, st)
+                    snap = self.snapshot()
+                    try:
+                        r = self.default_member(got, [], st, kind='VBM_SET', value=self.expr(st.value))
+                    except VBError:
+                        self.rollback(snap)
+                        r = None
+                    if r is None:
+                        self.emit(f"(void)({self.conv(got, 'Object', st)}); vb_raise(438);")
+                    else:
+                        self.emit(f"(void)({r.code});" if r.t != 'void' else r.code + ';')
+                    return
                 if p is None:
                     self.err(f"invalid use of property: {sy.name} has no Property {'Set' if st.set else 'Let'}", st)
                 r = self.call_proc(p, args + [_PropVal(self.expr(st.value))], st, as_stmt=True)
@@ -6801,6 +6854,25 @@ class ProcGen:
                 return
         if tg.kind == 'apply' and tg.base.kind == 'name' and tg.args and self.assign_elem(tg, st):
             return
+        if tg.kind == 'name':
+            sy = self._lookup_quiet(tg)
+            if sy is not None and sy.kind == 'proc' and not getattr(sy, 'dll', None) and \
+                    (is_obj(getattr(sy, 'rt', None) or '') or getattr(sy, 'rt', None) in ('Object', 'Variant')):
+                # Set AddChildNode = nodRet in another Function (vbAccelerator's cCTreeViewNode.InsertNodeBefore): VB6
+                # calls that Function (its Optional arguments as they default) and assigns to the default member of
+                # what it gives - error 438 for an object without one (VB6 oracle DEV-SETF)
+                got = self.call_proc(sy, [], st)
+                snap = self.snapshot()
+                try:
+                    r = self.default_member(got, [], st, kind=kind, value=self.expr(st.value))
+                except VBError:                 # (a class without a default member: 438 when it runs)
+                    self.rollback(snap)
+                    r = None
+                if r is None:
+                    self.emit(f"(void)({self.conv(got, 'Object', st)}); vb_raise(438);")
+                else:
+                    self.emit(f"(void)({r.code});" if r.t != 'void' else r.code + ';')
+                return
         target = self.lvalue(tg)
         if target is None:
             self.err(f"invalid assignment target ({self.describe(tg)})", st)

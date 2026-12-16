@@ -126,6 +126,17 @@ vb_i64 vb_com_vtthis(vbobj o, const char *iid, vb_declare *d)
     d->state = 0; d->fn = 0;
     o = vb_oid(o);
     if (!o) { vb_raise(91); return 0; }
+    {   /* IUnknown of a type library (ISHF_Ex): AddRef / Release of an object of the program, its own count */
+        extern void *vb_iunk_slot(const char *iid, int slot);
+        extern int vb_ownobj(vbobj o);
+        void *f = vb_ownobj(o) ? vb_iunk_slot(iid, atoi(d->entry)) : 0;
+        if (f) { d->fn = f; d->state = 2; return (vb_i64)(intptr_t)o; }
+    }
+    {   /* the IMalloc of SHGetMalloc (winapi.inc) */
+        extern void *vb_imalloc_slot(vbobj o, int slot);
+        void *f = vb_imalloc_slot(o, atoi(d->entry));
+        if (f) { d->fn = f; d->state = 2; return (vb_i64)(intptr_t)o; }
+    }
     if (vb_ownif && vb_ownif->ours && !vb_ownif->ours(o)) {   /* an object of the program that Implements it */
         const vb_comvt *cv = vb_comvt_find(o, iid);
         if (cv) { d->fn = (void *)cv; d->state = 4; return (vb_i64)(intptr_t)o; }
@@ -223,6 +234,7 @@ void vb_ole_raise(int err, vb_i32 hr)
     vb_release(m);
 }
 int vb_ax_clsid_of(const char *progid, char *out, int n) { (void)progid; (void)out; (void)n; return 0; }
+int vb_ax_lickey(const char *clsid, char *out, int n) { (void)clsid; if (out && n > 0) *out = 0; return 0; }
 int vb_ax_extent(void *ax, double *w, double *h) { (void)ax; (void)w; (void)h; return 0; }
 void vb_ax_move(void *ax, int w, int h) { (void)ax; (void)w; (void)h; }
 int vb_ax_events(void *ax, void (*fn)(void *ctx, const char *name, vb_i32 argc, vbvar *argv), void *ctx)
@@ -2378,6 +2390,12 @@ vb_i64 vb_com_vtthis(vbobj o, const char *iid, vb_declare *d)
     o = vb_oid(o);
     if (!o) { vb_raise(91); return 0; }
     if (!vb_is_com(o)) {
+        {   /* IUnknown of a type library (ISHF_Ex): AddRef / Release of an object of the program, its own count */
+            extern void *vb_iunk_slot(const char *iid, int slot);
+            extern int vb_ownobj(vbobj o);
+            void *f = vb_ownobj(o) ? vb_iunk_slot(iid, atoi(d->entry)) : 0;
+            if (f) { d->fn = f; d->state = 2; return (vb_i64)(intptr_t)o; }
+        }
         if (vb_ownif && vb_ownif->ours && !vb_ownif->ours(o)) {   /* an object of the program that Implements it */
             const vb_comvt *cv = vb_comvt_find(o, iid);
             if (cv) { d->fn = (void *)cv; d->state = 4; return (vb_i64)(intptr_t)o; }
@@ -2428,6 +2446,12 @@ vbvar vb_com_call(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 argc, vbvar 
                     if (!strcmp(cvs[i]->slots[k].name, d->name) &&
                         (cvs[i]->slots[k].kind & (kind == VBM_GET ? VBM_GET | VBM_METHOD : kind)))
                         return cvs[i]->slots[k].fn(o, argc, argv);
+        /* a UserControl / form through its OLE interfaces (IOleObject.GetClientSite of vbAccelerator's controls):
+           not given to an OLE container of Windows here - Nothing, 0 (dll.c vb_ole_ctl_iid) */
+        extern int vb_ole_ctl_iid(vbobj o, const char *iid);
+        extern vbvar vb_iunk_call(vbobj o, const char *iid, const char *name, int *done);
+        { int done; vbvar r = vb_iunk_call(o, d->iid, d->name, &done); if (done) return r; }
+        if (vb_ole_ctl_iid(o, d->iid)) return (d->ret | 0x20) == 'o' ? vb_v_obj(0) : vb_v_empty();
         return vb_late_o(o, d->name, kind, argc, argv);
     }
     static HRESULT (WINAPI *DispCallFunc_)(void *, ULONG_PTR, CALLCONV, VARTYPE, UINT, VARTYPE *, VARIANTARG **, VARIANT *);
@@ -2950,13 +2974,25 @@ typedef struct vb_axc {
     int xsite;                                  /* its window gives its Extender (ax_xsite) */
 } vb_axc;
 
-/* a licensed control: the key of this machine (the design licence), as VB6 asks for it when it makes the control */
-static HRESULT ax_new(const CLSID *cl, IUnknown **u)
+/* a licensed control (IClassFactory2): first the runtime licence key the program carries (VB6 puts it into the .exe at
+   Make; lbvc asks the control for it when Make runs on Windows with the control's design licence: _LbLicKey of the
+   properties; Controls.Add: Licenses.Add's key), then the key of this machine (its design licence), as VB6's IDE */
+static HRESULT ax_new(const CLSID *cl, IUnknown **u, const char *given)
 {
     HRESULT hr = ole.CoCreateInstance(cl, 0, CLSCTX_INPROC_SERVER | CLSCTX_LOCAL_SERVER, &g_IID_IUnknown, (void **)u);
     if (hr != CLASS_E_NOTLICENSED) return hr;
     IClassFactory2 *cf = 0;
     if (FAILED(ole.CoGetClassObject(cl, CLSCTX_INPROC_SERVER | CLSCTX_LOCAL_SERVER, 0, &g_IID_IClassFactory2, (void **)&cf)) || !cf) return hr;
+    if (given && *given) {
+        int n = MultiByteToWideChar(CP_UTF8, 0, given, -1, 0, 0);
+        BSTR k = n > 0 ? ole.SysAllocStringLen(0, (UINT)(n - 1)) : 0;
+        if (k) {
+            MultiByteToWideChar(CP_UTF8, 0, given, -1, k, n);
+            HRESULT h1 = IClassFactory2_CreateInstanceLic(cf, 0, 0, &g_IID_IUnknown, k, (void **)u);
+            ole.SysFreeString(k);
+            if (SUCCEEDED(h1) && *u) { IClassFactory2_Release(cf); return h1; }
+        }
+    }
     LICINFO li; li.cbLicInfo = sizeof li;
     BSTR key = 0;
     HRESULT h2 = IClassFactory2_GetLicInfo(cf, &li);
@@ -2964,6 +3000,33 @@ static HRESULT ax_new(const CLSID *cl, IUnknown **u)
     if (SUCCEEDED(h2) && key) { hr = IClassFactory2_CreateInstanceLic(cf, 0, 0, &g_IID_IUnknown, key, (void **)u); ole.SysFreeString(key); }
     IClassFactory2_Release(cf);
     return hr;
+}
+
+/* the runtime licence key of a licensed control, as VB6's Make asks for it (lbaxhost lickey: lbvc puts it into the
+   program): 1 and the key (UTF-8) in out; 0: not licensed, or no design licence on this machine */
+int vb_ax_lickey(const char *clsid, char *out, int n)
+{
+    if (!out || n < 1) return 0;
+    *out = 0;
+    WCHAR wc[64]; CLSID cl;
+    if (!clsid || !ole_load() || MultiByteToWideChar(CP_UTF8, 0, clsid, -1, wc, 64) <= 0 ||
+        FAILED(ole.CLSIDFromString(wc, &cl)))
+        return 0;
+    IClassFactory2 *cf = 0;
+    if (FAILED(ole.CoGetClassObject(&cl, CLSCTX_INPROC_SERVER | CLSCTX_LOCAL_SERVER, 0, &g_IID_IClassFactory2, (void **)&cf)) || !cf)
+        return 0;
+    LICINFO li; li.cbLicInfo = sizeof li;
+    BSTR key = 0;
+    int ok = 0;
+    if (SUCCEEDED(IClassFactory2_GetLicInfo(cf, &li)) && li.fRuntimeKeyAvail &&
+        SUCCEEDED(IClassFactory2_RequestLicKey(cf, 0, &key)) && key) {
+        int len = (int)ole.SysStringLen(key);
+        int m = len ? WideCharToMultiByte(CP_UTF8, 0, key, len, out, n - 1, 0, 0) : 0;
+        if (m > 0) { out[m] = 0; ok = 1; }
+        ole.SysFreeString(key);
+    }
+    IClassFactory2_Release(cf);
+    return ok;
 }
 
 /* the site of a control while it loads (OLEMISC_SETCLIENTSITEFIRST): the container's Extender (the control of the form:
@@ -3135,7 +3198,10 @@ void *vb_ax_create(const char *clsid, const char *const *props, void *parent, in
         return 0;
     }
     IUnknown *u = 0;
-    HRESULT hr = ax_new(&cl, &u);
+    const char *lic = 0;
+    for (const char *const *p = props; p && p[0] && p[1]; p += 2)
+        if (!_stricmp(p[0], "_LbLicKey")) { lic = p[1][0] ? p[1] + 1 : p[1]; break; }
+    HRESULT hr = ax_new(&cl, &u, lic);
     if (FAILED(hr) || !u) {
         if (trace) fprintf(stderr, "ax: %s: cannot make it (%08lx)\n", clsid, (unsigned long)hr);
         return 0;

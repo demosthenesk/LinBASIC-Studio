@@ -869,6 +869,7 @@ static int db_connect(ddb *d, const char *file, int ro, int create)
     if (!ro) sqlite3_exec(d->db, "PRAGMA synchronous = OFF; PRAGMA journal_mode = TRUNCATE", 0, 0, 0);
     d->file = strdup(file);
     d->ro = ro;
+    if (!ro && !create) { extern void schema_views_refresh(ddb *d); schema_views_refresh(d); }   /* (daoschema.c) */
     return SQLITE_OK;
 }
 

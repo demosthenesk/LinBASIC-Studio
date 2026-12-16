@@ -265,7 +265,7 @@ static QString window_text(QWidget *w)
     if (auto *e = qobject_cast<QPlainTextEdit *>(w)) return e->toPlainText();
     if (auto *e = qobject_cast<QTextEdit *>(w)) return e->toPlainText();
     if (auto *b = qobject_cast<QAbstractButton *>(w)) return b->text().remove('&');
-    if (auto *l = qobject_cast<QLabel *>(w)) return l->text();
+    if (auto *l = qobject_cast<QLabel *>(w)) return QString(l->text()).remove(QChar(0x2060));   /* (label_shown) */
     if (auto *g = qobject_cast<QGroupBox *>(w)) return g->title();
     Ctl *c = ctl_of_widget(w);
     return c ? c->caption : w->windowTitle();
@@ -496,10 +496,21 @@ static vb_i32 capture_hwnd;
 static vb_i64 u_SetCapture(vb_i32 argc, vb_dllarg *a) { vb_i32 old = capture_hwnd; capture_hwnd = argc ? (vb_i32)A(&a[0]) : 0; return old; }
 static vb_i64 u_GetCapture(vb_i32, vb_dllarg *) { return capture_hwnd; }
 static vb_i64 u_ReleaseCapture(vb_i32, vb_dllarg *) { capture_hwnd = 0; return 1; }
+/* a control of CreateWindowEx (a tree, a list): its rows drawn again too - InvalidateRect of the window of the control
+   reaches what the QTreeWidget inside shows (vbAccelerator's ColumnTreeView: its columns after the header changes) */
+static void api_inner_update(QWidget *w, bool now)
+{
+    if (!w->property("lbapiwnd").toBool()) return;
+    for (QAbstractScrollArea *sa : w->findChildren<QAbstractScrollArea *>(QString(), Qt::FindDirectChildrenOnly)) {
+        if (now) sa->viewport()->repaint(); else sa->viewport()->update();
+    }
+}
 static vb_i64 u_InvalidateRect(vb_i32 argc, vb_dllarg *a)
 {
     if (argc && wnd_invalidate((vb_i32)A(&a[0]), argc > 2 ? A(&a[2]) != 0 : true)) return 1;
-    QWidget *w = argc ? widget_of_hwnd((vb_i32)A(&a[0])) : nullptr; if (w) w->update(); return 1;
+    QWidget *w = argc ? widget_of_hwnd((vb_i32)A(&a[0])) : nullptr;
+    if (w) { w->update(); api_inner_update(w, false); }
+    return 1;
 }
 static vb_i64 u_RedrawWindow(vb_i32 argc, vb_dllarg *a)   /* (hWnd, lprcUpdate, hrgnUpdate, flags) */
 {
@@ -514,7 +525,9 @@ static vb_i64 u_RedrawWindow(vb_i32 argc, vb_dllarg *a)   /* (hWnd, lprcUpdate, 
 static vb_i64 u_UpdateWindow(vb_i32 argc, vb_dllarg *a)
 {
     if (argc && wnd_update((vb_i32)A(&a[0]))) return 1;
-    QWidget *w = argc ? widget_of_hwnd((vb_i32)A(&a[0])) : nullptr; if (w) w->repaint(); return 1;
+    QWidget *w = argc ? widget_of_hwnd((vb_i32)A(&a[0])) : nullptr;
+    if (w) { w->repaint(); api_inner_update(w, true); }
+    return 1;
 }
 static QPointer<QWidget> locked_window;
 static vb_i64 u_LockWindowUpdate(vb_i32 argc, vb_dllarg *a)
@@ -1372,12 +1385,6 @@ static vb_i64 g_CreateCompatibleBitmap(vb_i32 argc, vb_dllarg *a)
     GdiObj o; o.type = 3; o.bmp = new_bitmap((int)A(&a[1]), (int)A(&a[2]));
     return gdi_new(o);
 }
-static vb_i64 g_CreateBitmap(vb_i32 argc, vb_dllarg *a)
-{
-    if (argc < 2) return 0;
-    GdiObj o; o.type = 3; o.bmp = new_bitmap((int)A(&a[0]), (int)A(&a[1]));
-    return gdi_new(o);
-}
 static vb_i64 g_CreatePen(vb_i32 argc, vb_dllarg *a)
 {
     GdiObj o; o.type = 1;
@@ -1724,12 +1731,33 @@ static vb_i64 u_TabbedTextOutA(vb_i32 argc, vb_dllarg *a)
     gfx_update(g);
     return (vb_i64)(((vb_u32)fm.height() << 16) | (vb_u32)((x - x0) & 0xFFFF));
 }
+static vb_i64 dt_draw(vb_i32 argc, vb_dllarg *a, QString t);
 static vb_i64 u_DrawTextA(vb_i32 argc, vb_dllarg *a)
 {
     if (argc < 5) return 0;
-    vb_i32 dc = (vb_i32)A(&a[0]);
     QString t = astr(&a[1]);
     if (A(&a[2]) >= 0) t = t.left((int)A(&a[2]));
+    return dt_draw(argc, a, t);
+}
+/* DrawTextW: the text a pointer to UTF-16 (StrPtr), or a String (vbAccelerator's SGrid 2 on NT: DrawTextW hdc, lPtr ...) */
+static vb_i64 u_DrawTextW(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 5) return 0;
+    QString t;
+    int n = (int)A(&a[2]);
+    if ((a[1].kind == VBD_STR || a[1].kind == VBD_SREF) && a[1].s) t = QString::fromUtf16((const char16_t *)a[1].s->p, a[1].s->len);
+    else if (a[1].i) {
+        const vb_wchar *w = (const vb_wchar *)vb_ptr_try(a[1].i, n >= 0 ? n * 2 : 2);
+        if (w && n < 0) { n = 0; while (n < 65536 && w[n]) { if (!vb_ptr_try(a[1].i + 2 * (n + 1), 2)) break; n++; } }
+        if (w) t = QString::fromUtf16((const char16_t *)w, n);
+    }
+    if (n >= 0) t = t.left(n);
+    return dt_draw(argc, a, t);
+}
+static vb_i64 dt_draw(vb_i32 argc, vb_dllarg *a, QString t)
+{
+    (void)argc;
+    vb_i32 dc = (vb_i32)A(&a[0]);
     vb_i32 *r = (vb_i32 *)vb_dllarg_ptr(&a[3], 16);
     int fl = (int)A(&a[4]);
     if (!r) return 0;
@@ -1956,17 +1984,46 @@ static Gfx *bitmap_gfx(vb_i32 h)
     if (o && o->type == 3 && o->bmp) dib_in(o->bmp);
     return o && o->type == 3 ? o->bmp : nullptr;
 }
+/* the size of a BITMAPINFO with its color table (1, 4, 8 bits a pixel: biClrUsed colors, or all) */
+static int dib_info_size(const unsigned char *bi)
+{
+    vb_u16 bpp; vb_i32 used, hs;
+    memcpy(&hs, bi, 4); memcpy(&bpp, bi + 14, 2); memcpy(&used, bi + 32, 4);
+    if (hs < 40 || hs > 124) hs = 40;
+    return bpp <= 8 ? hs + 4 * (used > 0 && used <= (1 << bpp) ? used : (1 << bpp)) : hs;
+}
 static void dib_copy(QImage &img, unsigned char *bits, const unsigned char *bi, int start, int lines, bool to_bits)
 {
-    vb_i32 w, h; vb_u16 bpp;
-    memcpy(&w, bi + 4, 4); memcpy(&h, bi + 8, 4); memcpy(&bpp, bi + 14, 2);
+    vb_i32 w, h, hs; vb_u16 bpp;
+    memcpy(&w, bi + 4, 4); memcpy(&h, bi + 8, 4); memcpy(&bpp, bi + 14, 2); memcpy(&hs, bi, 4);
+    if (hs < 40 || hs > 124) hs = 40;
     bool bottomup = h > 0;
     int H = std::abs(h), stride = ((w * bpp + 31) / 32) * 4;
+    /* 1, 4, 8 bits: the colors of the color table (vbAccelerator's ImageList: the 1-bit masks of its icons) */
+    unsigned char *pal = bpp <= 8 ? (unsigned char *)bi + hs : nullptr;
+    int ncol = bpp <= 8 ? (dib_info_size(bi) - hs) / 4 : 0;
+    if (pal && to_bits && bpp == 1) {           /* GetDIBits to 1 bit: black and white */
+        const unsigned char bw[8] = { 0, 0, 0, 0, 255, 255, 255, 0 };
+        memcpy(pal, bw, 8);
+    }
     for (int r = start; r < start + lines && r < H; r++) {
         int y = bottomup ? H - 1 - r : r;
         if (y < 0 || y >= img.height()) continue;
         unsigned char *row = bits + (size_t)r * stride;
         QRgb *line = (QRgb *)img.scanLine(y);
+        if (pal) {
+            if (to_bits && bpp == 1) memset(row, 0, (size_t)stride);
+            for (int x = 0; x < w && x < img.width(); x++) {
+                if (to_bits) {
+                    if (bpp == 1 && qGray(line[x]) >= 128) row[x >> 3] |= (unsigned char)(0x80 >> (x & 7));
+                    continue;
+                }
+                int idx = bpp == 1 ? (row[x >> 3] >> (7 - (x & 7))) & 1 : bpp == 4 ? (row[x >> 1] >> ((x & 1) ? 0 : 4)) & 15 : row[x];
+                if (idx >= ncol) idx = 0;
+                line[x] = qRgb(pal[4 * idx + 2], pal[4 * idx + 1], pal[4 * idx]);
+            }
+            continue;
+        }
         for (int x = 0; x < w && x < img.width(); x++) {
             if (bpp == 32) {
                 if (to_bits) { QRgb c = line[x]; row[4 * x] = qBlue(c); row[4 * x + 1] = qGreen(c); row[4 * x + 2] = qRed(c); row[4 * x + 3] = 0; }
@@ -1995,7 +2052,9 @@ static vb_i64 g_GetDIBits(vb_i32 argc, vb_dllarg *a)
         memcpy(bi + 16, &zero, 4); memcpy(bi + 20, &size, 4);
         return img.height();
     }
-    if (bpp != 24 && bpp != 32) return 0;
+    if (bpp != 24 && bpp != 32 && bpp != 1) return 0;
+    if (bpp == 1) bi = (unsigned char *)vb_dllarg_ptr(&a[5], dib_info_size(bi));
+    if (!bi) return 0;
     int start = (int)A(&a[2]), lines = (int)A(&a[3]);
     dib_copy(img, bits, bi, start, lines, true);
     return lines;
@@ -2006,6 +2065,8 @@ static vb_i64 g_SetDIBits(vb_i32 argc, vb_dllarg *a)
     Gfx *g = bitmap_gfx((vb_i32)A(&a[1]));
     unsigned char *bi = (unsigned char *)vb_dllarg_ptr(&a[5], 40), *bits = (unsigned char *)vb_dllarg_ptr(&a[4], 1);
     if (!g || !bi || !bits) return 0;
+    bi = (unsigned char *)vb_dllarg_ptr(&a[5], dib_info_size(bi));   /* (with its color table) */
+    if (!bi) return 0;
     int lines = (int)A(&a[3]);
     dib_copy(g->img, bits, bi, (int)A(&a[2]), lines, false);
     gfx_update(g);
@@ -2026,6 +2087,8 @@ static vb_i64 g_StretchDIBits(vb_i32 argc, vb_dllarg *a)
     Gfx *d = gfx_of_dc((vb_i32)A(&a[0]));
     unsigned char *bits = (unsigned char *)vb_dllarg_ptr(&a[9], 1), *bi = (unsigned char *)vb_dllarg_ptr(&a[10], 40);
     if (!d || !bits || !bi) return 0;
+    bi = (unsigned char *)vb_dllarg_ptr(&a[10], dib_info_size(bi));   /* (with its color table) */
+    if (!bi) return 0;
     QImage src = dib_image(bits, bi);
     if (src.isNull()) return 0;
     int ws = (int)A(&a[7]), hs = (int)A(&a[8]), wd = (int)A(&a[3]), hd = (int)A(&a[4]);
@@ -2042,6 +2105,8 @@ static vb_i64 g_SetDIBitsToDevice(vb_i32 argc, vb_dllarg *a)
     Gfx *d = gfx_of_dc((vb_i32)A(&a[0]));
     unsigned char *bits = (unsigned char *)vb_dllarg_ptr(&a[9], 1), *bi = (unsigned char *)vb_dllarg_ptr(&a[10], 40);
     if (!d || !bits || !bi) return 0;
+    bi = (unsigned char *)vb_dllarg_ptr(&a[10], dib_info_size(bi));   /* (with its color table) */
+    if (!bi) return 0;
     QImage src = dib_image(bits, bi);
     if (src.isNull()) return 0;
     int w = (int)A(&a[3]), h = (int)A(&a[4]);
@@ -2580,6 +2645,10 @@ static vb_i64 w_timeKillEvent(vb_i32 argc, vb_dllarg *a)
 #include "otherwnd.inc"
 
 static const ApiName gui_user32[] = {
+    /* (16/12/2026: the scroll bars of a window - winapi_ext.inc) */
+    { "SetScrollInfo", u_SetScrollInfo }, { "GetScrollInfo", u_GetScrollInfo }, { "SetScrollPos", u_SetScrollPos },
+    { "GetScrollPos", u_GetScrollPos }, { "SetScrollRange", u_SetScrollRange }, { "GetScrollRange", u_GetScrollRange },
+    { "ShowScrollBar", u_ShowScrollBar }, { "EnableScrollBar", u_EnableScrollBar },
     { "GetWindowPlacement", u_GetWindowPlacement }, { "SetWindowPlacement", u_SetWindowPlacement },
     { "SetPropA", u_SetPropA }, { "GetPropA", u_GetPropA }, { "RemovePropA", u_RemovePropA },
     { "DrawFrameControl", u_DrawFrameControl }, { "DrawAnimatedRects", one_true }, { "GetInputState", zero_false },
@@ -2609,7 +2678,7 @@ static const ApiName gui_user32[] = {
     { "SendMessageA", u_SendMessageA }, { "SendMessageLongA", u_SendMessageA }, { "SendMessageStringA", u_SendMessageA },
     { "SendMessageLong", u_SendMessageA }, { "SendMessageString", u_SendMessageA },
     { "PostMessageA", u_PostMessageA }, { "SendMessageTimeoutA", u_SendMessageA },
-    { "FillRect", u_FillRect }, { "FrameRect", u_FrameRect }, { "DrawTextA", u_DrawTextA }, { "DrawTextExA", u_DrawTextA },
+    { "FillRect", u_FillRect }, { "FrameRect", u_FrameRect }, { "DrawTextA", u_DrawTextA }, { "DrawTextExA", u_DrawTextA }, { "DrawTextW", u_DrawTextW }, { "DrawTextExW", u_DrawTextW },
     { "TabbedTextOutA", u_TabbedTextOutA }, { "TabbedTextOut", u_TabbedTextOutA },
     { "SetWindowRgn", u_SetWindowRgn }, { "LoadImageA", u_LoadImageA }, { "LoadBitmapA", u_LoadImageA },
     { "DrawEdge", u_DrawEdge }, { "RegisterWindowMessageA", u_RegisterWindowMessageA },
@@ -2627,7 +2696,7 @@ static const ApiName gui_user32[] = {
     { "GetCursor", gui_handle }, { "SetCursor", gui_ret0 }, { "SetSystemCursor", gui_ret1 }, { "DestroyCursor", gui_ret1 },
     { "DestroyIcon", gui_ret1 }, { "DrawIconEx", gui_ret1 }, { "DrawIcon", gui_ret1 }, { "SetKeyboardState", gui_ret1 },
     { "GetQueueStatus", gui_ret0 }, { "PaintDesktop", gui_ret1 }, { "BlockInput", gui_ret1 }, { "SetDoubleClickTime", gui_ret1 },
-    { "GetClipCursor", gui_ret1 }, { "DrawFocusRect", gui_ret1 }, { "InvertRect", gui_ret1 }, { "DrawStateA", gui_ret1 },
+    { "GetClipCursor", gui_ret1 }, { "DrawFocusRect", gui_ret1 }, { "InvertRect", gui_ret1 }, { "DrawStateA", u_DrawStateA }, { "DrawState", u_DrawStateA },
     { "CreateWindowExA", u_CreateWindowExA }, { "CreateWindowEx", u_CreateWindowExA }, { "CreateWindowExW", u_CreateWindowExW },
     { "AnimateWindow", u_ShowWindow }, { "UpdateLayeredWindow", gui_ret1 },
     { "RegisterClassExA", u_RegisterClassExA }, { "RegisterClassA", u_RegisterClassA },
@@ -2661,7 +2730,10 @@ static const ApiName gui_gdi32[] = {
     { "CreateEnhMetaFileA", g_CreateEnhMetaFile }, { "CreateEnhMetaFileW", g_CreateEnhMetaFile },
     { "CreateEnhMetaFile", g_CreateEnhMetaFile }, { "CloseEnhMetaFile", g_CloseEnhMetaFile },
     { "DeleteEnhMetaFile", g_DeleteEnhMetaFile }, { "CreateDCA", g_CreateDCA }, { "DeleteDC", g_DeleteDC },
-    { "CreateCompatibleBitmap", g_CreateCompatibleBitmap }, { "CreateBitmap", g_CreateBitmap }, { "CreatePen", g_CreatePen },
+    { "CreateCompatibleBitmap", g_CreateCompatibleBitmap }, { "CreateBitmap", g_CreateBitmap2 }, { "CreatePen", g_CreatePen },
+    /* (vbAccelerator's controls, MR on Discord 15/12/2026) */
+    { "CreateBitmapIndirect", g_CreateBitmapIndirect }, { "CreateRectRgnIndirect", g_CreateRectRgnIndirect },
+    { "PatBlt", g_PatBlt }, { "SaveDC", g_SaveDC }, { "RestoreDC", g_RestoreDC },
     { "CreateSolidBrush", g_CreateSolidBrush }, { "CreateHatchBrush", g_CreateHatchBrush }, { "GetStockObject", g_GetStockObject },
     { "CreatePatternBrush", g_CreatePatternBrush }, { "Escape", zero_false },
     { "SelectObject", g_SelectObject }, { "DeleteObject", g_DeleteObject }, { "GetObjectA", g_GetObjectA },
@@ -2692,6 +2764,9 @@ static const ApiName gui_gdi32[] = {
     { "GetClipRgn", gui_ret0 }, { "GetLayout", gui_ret0 }, { "SetLayout", gui_ret0 }, { "GetTextAlign", gui_ret0 },
     { "SetTextAlign", gui_ret0 },
 };
+#ifdef _WIN32
+static QImage win_icon_image(vb_i32 h);         /* (realdc.inc) */
+#endif
 /* OleCreatePictureIndirect(PICTDESC, riid, fOwn, IPic): a StdPicture of a bitmap (or an icon) handle */
 static vb_i64 o_OleCreatePictureIndirect(vb_i32 argc, vb_dllarg *a)
 {
@@ -2703,6 +2778,11 @@ static vb_i64 o_OleCreatePictureIndirect(vb_i32 argc, vb_dllarg *a)
     QImage img;
     Gfx *g = bitmap_gfx(h);
     if (g) img = g->img.copy();
+    else if (GdiObj *io = gdi_of(h); io && io->type == 6) img = io->icon;   /* an icon of the runtime (ImageList_GetIcon:
+                                                                            vbAccelerator's ImageList ItemPicture) */
+#ifdef _WIN32
+    else if (type == 3 && !pic_handles.count(h)) img = win_icon_image(h);   /* an icon of Windows (realdc.inc) */
+#endif
     else { auto it = pic_handles.find(h); if (it != pic_handles.end() && it->second) img = it->second->img; }
     vbobj pic = new_pic(img, type == 3 ? 3 : type == 4 && emf_handles.count(h) ? 4 : 1);   /* (an EMF of CloseEnhMetaFile) */
     if (type == 1 && g && gdi_of(h)) {          /* PICTYPE_BITMAP: the picture is that bitmap (Handle = h, its bits:
@@ -2718,6 +2798,12 @@ static vb_i64 o_OleCreatePictureIndirect(vb_i32 argc, vb_dllarg *a)
     return 0;                                   /* S_OK */
 }
 static const ApiName gui_other[] = {
+    { "InitializeFlatSB", c_InitializeFlatSB }, { "UninitializeFlatSB", c_InitializeFlatSB },
+    { "FlatSB_SetScrollInfo", u_SetScrollInfo }, { "FlatSB_GetScrollInfo", u_GetScrollInfo },
+    { "FlatSB_SetScrollPos", u_SetScrollPos }, { "FlatSB_GetScrollPos", u_GetScrollPos },
+    { "FlatSB_SetScrollRange", u_SetScrollRange }, { "FlatSB_GetScrollRange", u_GetScrollRange },
+    { "FlatSB_ShowScrollBar", u_ShowScrollBar }, { "FlatSB_EnableScrollBar", u_EnableScrollBar },
+    { "FlatSB_SetScrollProp", c_InitializeFlatSB }, { "FlatSB_GetScrollProp", c_FlatSB_GetScrollProp },
     { "OleCreatePictureIndirect", o_OleCreatePictureIndirect },
     { "Shell_NotifyIconA", s_Shell_NotifyIconA }, { "Shell_NotifyIcon", s_Shell_NotifyIconA },
 #ifndef _WIN32
@@ -2765,6 +2851,9 @@ static const ApiName gui_ext[] = {          /* winapi_ext.inc (Phase 20.17): bef
     { "RegisterClassExW", u_RegisterClassExW }, { "RegisterClassW", u_RegisterClassW }, { "SendMessageW", u_SendMessageW },
     { "GetClassInfoExW", u_GetClassInfoExW }, { "UnregisterClassW", u_UnregisterClassW }, { "SetClassLongW", gui_ret0 }, { "SetClassLongPtrW", gui_ret0 },
     { "SendMessageTimeoutW", u_SendMessageW }, { "TrackMouseEvent", u_TrackMouseEvent }, { "_TrackMouseEvent", u_TrackMouseEvent },
+    /* (vbAccelerator's controls, MR on Discord 15/12/2026) */
+    { "ScrollDC", u_ScrollDC }, { "FindExecutableA", s_FindExecutableA },
+    { "FindExecutable", s_FindExecutableA }, { "ImageList_GetImageRect", c_ImageList_GetImageRect },
     { "ImageList_Create", c_ImageList_Create }, { "ImageList_Destroy", c_ImageList_Destroy },
     { "ImageList_Duplicate", c_ImageList_Duplicate }, { "ImageList_Add", c_ImageList_Add },
     { "ImageList_AddMasked", c_ImageList_AddMasked }, { "ImageList_Replace", c_ImageList_Replace },
@@ -2861,6 +2950,11 @@ static const ApiName gui_ext[] = {          /* winapi_ext.inc (Phase 20.17): bef
     { "GdipSaveImageToStream", gp_SaveImageToStream },
 };
 #endif
+#ifdef _WIN32
+static vb_apiext win_gdi_fwd(const char *lib, const char *name, vb_apiext f);   /* (realdc.inc) */
+static QImage win_icon_image(vb_i32 h);
+static vb_apiext win_bridge(const char *lib, const char *name);
+#endif
 static vb_apiext gui_api(const char *lib, const char *name)
 {
 #ifdef _WIN32
@@ -2887,6 +2981,7 @@ static vb_apiext gui_api(const char *lib, const char *name)
     char anw[64];
     for (int i = 0; wsame_w[i]; i++)
         if (!strcmp(wsame_w[i], name)) { snprintf(anw, sizeof anw, "%.*sA", (int)strlen(name) - 1, name); name = anw; break; }
+    if (vb_apiext f = win_bridge(lib, name)) { ensure_app(); return f; }   /* (bitmaps of the runtime to Windows') */
     if (!strcmp(lib, "user32") && !strcmp(name, "FindWindowExW")) { ensure_app(); return u_FindWindowExW; }
     if (!strcmp(lib, "user32") && !strcmp(name, "SendMessageW")) { ensure_app(); return u_SendMessageW; }
     if (!strcmp(lib, "user32") && !strcmp(name, "IsWindowUnicode")) { ensure_app(); return u_IsWindowUnicode; }
@@ -2939,6 +3034,17 @@ static vb_apiext gui_api(const char *lib, const char *name)
     else if (!strcmp(lib, "gdi32")) { t = gui_gdi32; n = sizeof gui_gdi32 / sizeof *gui_gdi32; }
     else { t = gui_other; n = sizeof gui_other / sizeof *gui_other; }
     for (size_t i = 0; i < n; i++)
-        if (!strcmp(t[i].n, name)) { ensure_app(); return t[i].f; }   /* (ShowCursor in Sub Main: Qt first) */
+        if (!strcmp(t[i].n, name)) {
+            ensure_app();                       /* (ShowCursor in Sub Main: Qt first) */
+#ifdef _WIN32
+            /* gdi32 and the drawing of user32: Windows' own for handles of Windows (a bitmap of GetIconInfo) */
+            static const char *const draw_u[] = { "FillRect", "FrameRect", "DrawTextA", "DrawTextExA", "DrawTextW", "DrawTextExW", "DrawEdge",
+                "DrawFrameControl", "InvertRect", "TabbedTextOutA", "DrawFocusRect", "DrawStateA", 0 };
+            bool fwd = !strcmp(lib, "gdi32");
+            for (int k = 0; !fwd && draw_u[k]; k++) fwd = !strcmp(draw_u[k], name);
+            if (fwd) return win_gdi_fwd(!strcmp(lib, "gdi32") ? "gdi32" : "user32", t[i].n, t[i].f);
+#endif
+            return t[i].f;
+        }
     return nullptr;
 }

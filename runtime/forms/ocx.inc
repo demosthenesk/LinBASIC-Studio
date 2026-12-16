@@ -65,6 +65,7 @@ struct OcxList {
     std::function<bool(OcxItem *)> remove_all_of;   /* Remove of a TreeView node: the node and its children */
     std::function<void()> on_clear;             /* Clear: the widget is emptied first */
     std::function<bool()> locked;               /* Remove/Clear refused (an ImageList in use: 35617) */
+    std::function<vbvar(const std::string &n, vb_i32 argc, vbvar *argv, int *found)> extra;   /* its other members (ButtonPlus DropDownItems: Exists, Move ...) */
     ~OcxList();
     int index_of(const OcxItem *it) const { for (size_t i = 0; i < items.size(); i++) if (items[i] == it) return (int)i; return -1; }
     int find_key(const QString &k) const { for (size_t i = 0; i < items.size(); i++) if (!items[i]->key.isEmpty() && !QString::compare(items[i]->key, k, Qt::CaseSensitive)) return (int)i; return -1; }
@@ -200,6 +201,7 @@ static vbvar list_fallback(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, 
     }
     if (n == "clear") { l->clear(); return vb_v_empty(); }
     if (n == "_newenum") return retobj(o);
+    if (l->extra) return l->extra(n, argc, argv, found);
     *found = 0;
     return vb_v_empty();
 }
@@ -275,6 +277,9 @@ struct Ocx {
     virtual bool eat_mouse(QMouseEvent *me) { (void)me; return false; }   /* its own (a double click on a gripper) */
     virtual bool is_container() { return false; }   /* Set .Container = it */
     virtual bool own_key(int code) { (void)code; return false; }   /* no KeyDown / KeyUp of this key */
+    virtual bool unseen() { return false; }    /* invisible at run time: no Left, Top, Visible ... (VB6: 393 / 382 / 438) */
+    virtual bool default_cancel() { return false; }   /* Default / Cancel of its Extender, Enter / Esc click it (ButtonPlus) */
+    virtual void press() {}                     /* Enter on it, or it is the Default / Cancel button */
     virtual vbvar member(const std::string &n, vb_i32 kind, bool set, vbvar val, vb_i32 argc, vbvar *argv, int *found)
     {
         (void)n; (void)kind; (void)set; (void)val; (void)argc; (void)argv;
@@ -1309,6 +1314,7 @@ static OcxItem *tab_add(OcxTabStrip *ts, vb_i32 argc, vbvar *argv)
 #include "ocx_old30.inc"
 #include "ocx_grid30.inc"
 #include "ocx_graph30.inc"
+#include "ocx_btnplus.inc"                    /* 16/12/2026: Innovasys ButtonPlus (MR on Discord) */
 
 /* ---------------------------------------------------------------- PictureClip */
 struct OcxPictureClip : Ocx {
@@ -1374,6 +1380,8 @@ static Ocx *new_datacombo();
 static Ocx *new_mmcontrol();
 static Ocx *new_mscomm();
 static Ocx *new_sysinfo();
+static Ocx *new_mdiactivex();
+static Ocx *new_scriptctl();                     /* the Script Control (runtime/vbscript.c) */
 static Ocx *new_dbgrid();                       /* ocx_dbgrid.inc */
 static Ocx *new_dblist();
 static Ocx *new_dbcombo();
@@ -1431,6 +1439,9 @@ static const OcxType *ocx_type(const std::string &t)
         { "Gauge", "value", new_gauge }, { "SpinButton", nullptr, new_spinbutton }, { "MhState", "value", new_mhstate },
         { "AniPushButton", "value", new_anibutton }, { "Grid", "text", new_grid30 }, { "Outline", "text", new_outline30 },
         { "Graph", nullptr, new_graph30 },
+        { "MDIActiveX", nullptr, new_mdiactivex },
+        { "ButtonPlus", nullptr, new_buttonplus },
+        { "ScriptControl", nullptr, new_scriptctl },
     };
     for (auto &e : types) if (t == e.name) return &e;
     return nullptr;
@@ -1524,6 +1535,9 @@ static bool ocx_inside(Ocx *x, QWidget *w, QPoint lp) { return x ? x->inside(w, 
 static bool ocx_eat_mouse(Ocx *x, QMouseEvent *me) { return x && x->eat_mouse(me); }
 static bool ocx_is_container(Ocx *x) { return x && x->is_container(); }
 static bool ocx_own_key(Ocx *x, int code) { return x && x->own_key(code); }
+static bool ocx_defcancel(Ocx *x) { return x && x->default_cancel(); }
+static bool ocx_unseen(Ocx *x) { return x && x->unseen(); }
+static void ocx_press(Ocx *x) { if (x) x->press(); }
 static void ocx_resized(Ctl *c) { if (c && c->ocx) c->ocx->resized(); }
 static void ocx_loaded(FormState *st)
 {
@@ -1535,3 +1549,105 @@ static void ocx_shown(FormState *st)
     std::vector<vbobj> v = st->ctls;
     for (vbobj o : v) { Ctl *c = C(o); if (c && c->ocx && c->form == st) c->ocx->shown(); }
 }
+
+/* ---------------------------------------------------------------- MDIActiveX (16/12/2026, MR on Discord)
+ * Michael Wallner's "MDIActiveX - MDIChild in ActiveX-DLL" (sMDIinActiveX.MDIActiveX, Planet Source Code 2000): on the
+ * MDIForm and on the forms of an ActiveX DLL, it makes such a form an MDI child of the MDIForm (its own menus too). The
+ * original does it with the MDI of Windows (CreateMDIWindow, SetParent, WM_MDI*); here the forms runtime does it itself:
+ * a form with this control loads as an MDI child of the MDIForm that is loaded (load_form: mdiax_child), and this
+ * control has the members of the original - hMenu, Version, Copyright, MDIForm, ActiveForm, WindowState, EvalKeyDown,
+ * Forms. Windows 32 and 64 and Linux alike, without the .ocx */
+struct OcxMDIActiveX : Ocx {
+    vbobj forms = nullptr;
+    ~OcxMDIActiveX() override { if (forms) vb_orelease(forms); }
+    QWidget *make(QWidget *) override { return nullptr; }
+    bool on_mdi() { return c && c->form && c->form->mdi; }
+    vbobj child_or_active()
+    {
+        if (!c || !c->form) return nullptr;
+        if (!on_mdi()) return c->form->form;
+        vbvar a = vb_late_o(c->form->form, "activeform", VBM_GET, 0, nullptr);
+        return vb_errpend ? nullptr : vb_v2obj(a);
+    }
+    vbvar member(const std::string &n, vb_i32 kind, bool set, vbvar val, vb_i32 argc, vbvar *argv, int *found) override
+    {
+        (void)kind; (void)argc; (void)argv;
+        *found = 1;
+        if (n == "hmenu") return vb_v_l(0);
+        if (n == "version") return vb_vtmp(vb_v_s(vb_sfromutf8("1.0.0")));
+        if (n == "copyright") return vb_vtmp(vb_v_s(vb_sfromutf8("Copyright (c)2000 by Michael Wallner http://wallner.homepage.com")));
+        if (n == "evalkeydown") return vb_v_empty();
+        if (n == "forms") {
+            if (!forms) forms = vb_onew(&vb_cls_collection), vb_oaddref(forms);
+            if (set) { vbobj o = vb_v2obj(val); if (o) vb_oaddref(o); if (forms) vb_orelease(forms); forms = o; return vb_v_empty(); }
+            return retobj(forms);
+        }
+        if (n == "mdiform") {
+            if (on_mdi()) { vb_raise_full(-2147221504 + 1050, vb_sfromutf8("MDIActiveX Extender Control"), vb_sfromutf8("Not in MDIChild!")); return vb_v_empty(); }
+            vbobj m = c && c->form && c->form->mdichild ? mdi_form() : nullptr;
+            return retobj(m);
+        }
+        if (n == "activeform") {
+            if (!on_mdi()) { vb_raise_full(-2147221504 + 1051, vb_sfromutf8("MDIActiveX Extender Control"), vb_sfromutf8("Not in MDIForm!")); return vb_v_empty(); }
+            return vb_late_o(c->form->form, "activeform", VBM_GET, 0, nullptr);
+        }
+        if (n == "windowstate") {
+            vbobj f = child_or_active();
+            if (!f) return set ? vb_v_empty() : vb_v_l(0);
+            if (set) { vbvar v = vb_v_i((vb_i16)vb_v2l(val)); vb_late_o(f, "windowstate", VBM_LET, 1, &v); return vb_v_empty(); }
+            vbvar w = vb_late_o(f, "windowstate", VBM_GET, 0, nullptr);
+            return vb_v_l(vb_v2l(w));
+        }
+        *found = 0;
+        return vb_v_empty();
+    }
+};
+static Ocx *new_mdiactivex() { return new OcxMDIActiveX; }
+
+/* ---------------------------------------------------------------- ScriptControl (task #57)
+ * The control of msscript.ocx on a form: the runtime's own ScriptControl (runtime/vbscript.c, LinBASIC's VBScript) -
+ * Linux and 64-bit Windows; a 32-bit program of Windows has Microsoft's msscript.ocx itself (cgen WIN32_REAL_OCX).
+ * Invisible at run time; its members are the ScriptControl's, its events (Error, Timeout) the control's. */
+extern "C" {
+vbobj vb_vbs_new_control(const char *language, vb_i32 allowui, vb_i32 timeout, vb_i32 safe);
+void vb_vbs_event_hook(void (*fn)(vbobj sc, const char *ev));
+}
+static std::map<vbobj, Ctl *> &script_ctls() { static std::map<vbobj, Ctl *> m; return m; }
+static void script_event(vbobj sc, const char *ev)
+{
+    auto it = script_ctls().find(sc);
+    if (it != script_ctls().end() && it->second && it->second->form) fire_ctl(it->second, ev);
+}
+struct OcxScript : Ocx {
+    vbobj sc = nullptr;
+    ~OcxScript() override { if (sc) { script_ctls().erase(sc); vb_orelease(sc); } }
+    QWidget *make(QWidget *) override { return nullptr; }
+    bool unseen() override { return true; }
+    void load(const char *const *p) override
+    {
+        QString lang;
+        if (!prop(p, "Language", &lang)) lang = "VBScript";
+        if (sc) { script_ctls().erase(sc); vb_orelease(sc); }
+        vb_i32 m = vb_mark();
+        sc = vb_vbs_new_control(lang.toUtf8().constData(), propn(p, "AllowUI", -1) != 0, (vb_i32)propn(p, "Timeout", 10000),
+                                propn(p, "UseSafeSubset", 0) != 0);
+        vb_release(m);
+        script_ctls()[sc] = c;
+        static bool hooked = false;
+        if (!hooked) { hooked = true; vb_vbs_event_hook(script_event); }
+    }
+    vbvar member(const std::string &n, vb_i32 kind, bool set, vbvar val, vb_i32 argc, vbvar *argv, int *found) override
+    {
+        (void)set; (void)val;
+        static const char *const own[] = { "language", "state", "sitehwnd", "timeout", "allowui", "usesafesubset", "modules",
+            "error", "codeobject", "procedures", "_aboutbox", "aboutbox", "addobject", "reset", "addcode", "eval",
+            "executestatement", "run", nullptr };
+        *found = 1;
+        if (!sc) { *found = 0; return vb_v_empty(); }
+        if (n == "object") return retobj(sc);
+        for (int i = 0; own[i]; i++) if (n == own[i]) return vb_late_o(sc, n.c_str(), kind, argc, argv);
+        *found = 0;
+        return vb_v_empty();
+    }
+};
+static Ocx *new_scriptctl() { return new OcxScript; }

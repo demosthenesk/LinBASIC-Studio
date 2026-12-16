@@ -34,6 +34,9 @@ checked in the files the IDE writes and in the program it runs.
                the IDE, a project closed without saving its code, Clear All, a project group
     t_appicon47  the icon of LinBASIC Studio (phase 47): every size, transparent, the About box, the tools on their
                own, packaging/make-icons.py --check
+    t_diskwatch  files changed outside the IDE (MR, Discord): Reload / Ignore, Reload All, deleted, the .vbp
+    t_paths_mr the full path of References / Components with Copy, Selected Items Only, Open Containing Folder
+    t_lickey   a licensed control: its runtime licence key in a program of Windows (MR, ButtonPlus)
     t_ec49     Edit and Continue in a project group (phase 49): the DLL's code in break mode
     t_ec49c    Edit and Continue in the Run of an ActiveX DLL (phase 49): the program that calls it
     t_ec46     Edit and Continue (phase 46): a change in break mode goes on in the program (F5, Set Next
@@ -125,6 +128,16 @@ QMessageBox.information = lambda *a, **k: None
 QMessageBox.warning = lambda *a, **k: None
 
 from lbstudio.mainwindow import MainWindow  # noqa: E402
+from lbstudio import filewatch as _FW  # noqa: E402
+
+
+def _unexpected_ask(kind, path, dirty, many):
+    """a file changed outside the IDE where a test did not mean it: said in the log, never a dialog (it would wait)"""
+    print(f"UNEXPECTED file question: {kind} {path} dirty={dirty}", flush=True)
+    return "no"
+
+
+_FW.ASK = _unexpected_ask
 from lbstudio import vbprops as V  # noqa: E402
 
 
@@ -5526,7 +5539,8 @@ def t_pe87(d):
     # the menus (me5-05..09)
     mn, got = menu(item("Form1 (Form1)"))
     assert got == ["View Object", "View Code", "|", "Properties", "|", "Add", "Save Form1", "Save Form1 As...",
-                   "Remove Form1", "|", "Print...", "|", "Dockable", "Hide"], got
+                   "Remove Form1", "|", "Print...", "|", "Open Containing Folder", "Copy Full Path", "|", "Dockable",
+                   "Hide"], got                 # (Open Containing Folder, Copy Full Path: LinBASIC Studio's, MR)
     raw = [a.text() for a in mn.actions()]
     assert raw[:4] == ["View O&bject", "View C&ode", "", "Prope&rties"] and raw[6:9] == \
         ["&Save Form1", "Save Form1 &As...", "&Remove Form1"], raw
@@ -5534,7 +5548,7 @@ def t_pe87(d):
                ("View Object", "View Code", "Properties", "Print..."))
     _, got = menu(item("Class1 (Class1)"))
     assert got == ["View Code", "|", "Properties", "|", "Add", "Save Class1", "Save Class1 As...", "Remove Class1",
-                   "|", "Print...", "|", "Dockable", "Hide"], got
+                   "|", "Print...", "|", "Open Containing Folder", "Copy Full Path", "|", "Dockable", "Hide"], got
     mn, got = menu(item("Forms"))
     assert got == ["View Code", "View Object", "|", "Project1 Properties...", "|", "Add", "Save", "Save As...",
                    "Print...", "|", "Dockable", "Hide"], got
@@ -5543,7 +5557,7 @@ def t_pe87(d):
     assert mn.actions()[3].text() == "Project1 Prop&erties..."
     mn, got = menu(item("Project1 (Project1)"))
     assert got == ["Set as Start Up", "Project1 Properties...", "|", "Save Project", "Remove Project", "|", "Add", "|",
-                   "Print...", "|", "Dockable", "Hide"], got
+                   "Print...", "|", "Open Containing Folder", "Copy Full Path", "|", "Dockable", "Hide"], got
     assert mn.actions()[0].isEnabled() and mn.actions()[0].text() == "Set as Start &Up"
     assert mn.actions()[3].text() == "Sa&ve Project" and mn.actions()[-2].isChecked()
     add = next(a for a in mn.actions() if a.text() == "&Add").menu()
@@ -5608,7 +5622,7 @@ def t_pe87(d):
     _, got1 = menu(item("MyProj (MyProj.vbp)"))
     _, got2 = menu(item("Project1 (Project1)"))
     want = ["Set as Start Up", "{} Properties...", "|", "Save Project", "Remove Project", "|", "Add", "|", "Print...",
-            "|", "Dockable", "Hide"]
+            "|", "Open Containing Folder", "Copy Full Path", "|", "Dockable", "Hide"]
     assert got1 == [x.format("MyProj") for x in want] and got2 == [x.format("Project1") for x in want], (got1, got2)
     assert w.dock_project.windowTitle().startswith("Project Group - ")
     done(w)
@@ -10035,6 +10049,255 @@ def t_marks_lbw(d):
     assert os.path.exists(lbw)                  # (closing the IDE writes them too)
 
 
+
+def _touch_write(path, text):
+    """a file written by another program: its time surely not the one the IDE knows"""
+    st = os.stat(path) if os.path.exists(path) else None
+    with open(path, "w", newline="") as f:
+        f.write(text)
+    if st is not None:
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 2_000_000_000))
+
+
+def t_diskwatch(d):
+    """the files of the project changed outside the IDE (MR on Discord, 15/12/2026, as VS / Notepad++ / VS Code): the
+    IDE's own saves ask nothing; a changed module: Reload (its code window and designer again, the caret line, the
+    bookmarks and breakpoints by their text) or Ignore (the module is changed, Save writes the IDE's text); a module
+    with changes not saved: the question says so; two files: Reload All; a deleted file; the .vbp changed: the
+    project again; QFileSystemWatcher's signal; Tools > Options: off"""
+    from lbstudio import filewatch as FW
+    asked, answers = [], []
+
+    def ask(kind, path, dirty, many):
+        asked.append((kind, os.path.basename(path), dirty, many))
+        return answers.pop(0) if answers else "no"
+
+    FW.ASK = ask
+    try:
+        w = MainWindow()
+        w.show()
+        p = w.project
+        w.add_module("Module")
+        m = p.module("Module1")
+        code(w, m, "Sub Main()\n    Dim x As Long\n    x = 1\n    x = x + 1\n    Debug.Print x\nEnd Sub\n")
+        f1 = p.module("Form1")
+        saves(os.path.join(d, "Form1.frm"), os.path.join(d, "Module1.bas"), os.path.join(d, "Disk.vbp"))
+        assert w.save_project()
+        w.disk.check()
+        assert asked == [], asked               # (the IDE's own save)
+        st = os.stat(os.path.join(d, "Module1.bas"))   # touched, the same bytes: nothing asked
+        os.utime(os.path.join(d, "Module1.bas"), ns=(st.st_atime_ns, st.st_mtime_ns + 3_000_000_000))
+        w.disk.check()
+        assert asked == [], asked
+        bas, frm, vbp = (os.path.join(d, n) for n in ("Module1.bas", "Form1.frm", "Disk.vbp"))
+        # changed outside: Reload; the bookmark and the breakpoint find their lines, the caret stays on its line
+        cw = w.open_code(m)
+        cw.editor.goto_line(3)
+        w.toggle_code_bookmark()
+        cw.editor.goto_line(2)
+        w.toggle_breakpoint()
+        cw.editor.goto_line(4)
+        t = open(bas, newline="").read()
+        first, rest = t.split("\r\n", 1)
+        _touch_write(bas, first + "\r\n' added outside\r\n" + rest)
+        answers[:] = ["yes"]
+        w.disk.check()
+        assert asked == [("module", "Module1.bas", False, False)], asked
+        assert "' added outside" in m.code_text() and not m.dirty
+        cw = w.code_windows[m].widget()
+        assert cw.text().startswith("' added outside\n") or "' added outside" in cw.text().split("\n")[0]
+        assert w._bookmarks(m) == [4] and w._breakpoints(m) == {3}, (w._bookmarks(m), w._breakpoints(m))
+        assert cw.editor.line_from_pos(cw.editor.pos()) == 4
+        # the IDE's text changed and the file changed outside: the question says so; Ignore keeps the IDE's text
+        asked.clear()
+        cw.editor.insertAt("' typed\n", 0, 0)
+        _touch_write(bas, open(bas, newline="").read() + "' two\r\n")
+        answers[:] = ["no"]
+        w.disk.check()
+        assert asked == [("module", "Module1.bas", True, False)], asked
+        assert "' typed" in cw.text() and "' two" not in cw.text() and m.dirty
+        w.disk.check()
+        assert len(asked) == 1                  # (asked once)
+        assert w.save_project()
+        assert "' typed" in open(bas, newline="").read()
+        w.disk.check()
+        assert len(asked) == 1
+        # the designer of a form: closed and opened again with the file's form
+        w.open_designer(f1)
+        _touch_write(frm, open(frm, newline="").read().replace('Caption         =   "Form1"',
+                                                                 'Caption         =   "Outside"'))
+        _touch_write(bas, open(bas, newline="").read() + "' three\r\n")
+        asked.clear()
+        answers[:] = ["yes_all"]
+        w.disk.check()
+        assert [a[0] for a in asked] == ["module"] and asked[0][3] is True, asked   # (Reload All: one question)
+        assert '"Outside"' in f1.sf.dumps() and "' three" in m.code_text()
+        assert f1 in w.design_windows and not f1.dirty and not m.dirty
+        # deleted: said, the IDE keeps the text, Save writes it again
+        asked.clear()
+        os.remove(bas)
+        w.disk.check()
+        assert asked == [("deleted", "Module1.bas", False, False)] and m.dirty, asked
+        assert w.save_project() and os.path.exists(bas)
+        w.disk.check()
+        assert len(asked) == 1
+        # the .vbp changed outside: the project again
+        asked.clear()
+        _touch_write(vbp, open(vbp, newline="").read().replace('Name="Project1"', 'Name="FromOutside"'))
+        answers[:] = ["yes"]
+        old = w.project
+        w.disk.check()
+        assert asked == [("project", "Disk.vbp", False, False)], asked
+        assert w.project is not old and w.project.name == "FromOutside", w.project.name
+        # QFileSystemWatcher: the change seen without asking for it
+        asked.clear()
+        m = w.project.module("Module1")
+        _touch_write(bas, open(bas, newline="").read() + "' four\r\n")
+        answers[:] = ["yes"]
+        t0 = time.time()
+        while not asked and time.time() - t0 < 5:
+            app.processEvents()
+            time.sleep(0.05)
+        assert asked == [("module", "Module1.bas", False, False)], asked
+        assert "' four" in m.code_text()
+        # Tools > Options > Environment: Detect files changed outside LinBASIC Studio off
+        asked.clear()
+        w.S["watch_files"] = False
+        _touch_write(bas, open(bas, newline="").read() + "' five\r\n")
+        w.disk.check()
+        assert asked == [] and "' five" not in m.code_text()
+        w.S["watch_files"] = True
+        from lbstudio.dialogs import OptionsDialog
+        dlg = OptionsDialog(w)
+        assert dlg.watch_files.isChecked()
+        dlg.watch_files.setChecked(False)
+        dlg._ok()
+        assert w.S["watch_files"] is False
+        w.S["watch_files"] = True
+        done(w)
+    finally:
+        FW.ASK = _unexpected_ask
+
+
+def t_paths_mr(d):
+    """the full path of a library with Copy and Open Containing Folder (MR on Discord, 15/12/2026): Project >
+    References (a fixed library: the runtime's file; a file on the computer; a library whose description LinBASIC
+    Studio carries), Project > Components (a library of the forms runtime: its file; Selected Items Only as VB6's);
+    Open Containing Folder and Copy Full Path in the Project Explorer and the code window"""
+    from lbstudio import filewatch as FW, references as R
+    from lbstudio.dialogs import ComponentsDialog
+    from lbstudio.references import ReferencesDialog
+    FW.REVEAL_LOG = log = []
+    try:
+        w = MainWindow()
+        w.show()
+        saves(os.path.join(d, "Form1.frm"), os.path.join(d, "Paths.vbp"))
+        assert w.save_project()
+        p = w.project
+        dlg = ReferencesDialog(w, p, w.group)
+        dlg.list.setCurrentRow(0)               # Visual Basic For Applications
+        assert dlg.loc.path == paths.runtime_file("vbrt") and "runtime of LinBASIC Studio" in dlg.loc.text()
+        dlg.loc.copy_path()
+        assert QApplication.clipboard().text() == paths.runtime_file("vbrt")
+        row = next(i for i, x in enumerate(dlg.items) if x["kind"] == "fixed" and x["desc"].startswith("Visual Basic objects"))
+        dlg.list.setCurrentRow(row)
+        assert dlg.loc.path == paths.runtime_file("forms")
+        # a file of Windows named by the .vbp, found on this computer from the folder of the project
+        os.makedirs(os.path.join(d, "Libs"))
+        open(os.path.join(d, "Libs", "My.tlb"), "wb").write(b"x")
+        assert R.location_of({"kind": "G", "location": "libs\\my.TLB", "guid": "{1}"}, d)[1] == \
+            os.path.join(d, "Libs", "My.tlb")
+        text, path = R.location_of({"kind": "G", "location": "C:\\Windows\\SysWOW64\\stdole2.tlb",
+                                    "guid": "{00020430-0000-0000-C000-000000000046}"}, d)
+        assert path == "C:\\Windows\\SysWOW64\\stdole2.tlb" and "not on this computer" in text, text
+        dlg.list.setCurrentRow(row)
+        dlg.loc.open_folder()                   # (REVEAL_LOG: nothing is opened in a test)
+        assert log == [paths.runtime_file("forms")], log
+        log.clear()
+        dlg.reject()
+        # Components: a library of the forms runtime, Selected Items Only
+        cd = ComponentsDialog(w, p)
+        from PyQt6.QtCore import Qt as _Qt
+        keys = [cd.list.item(i).data(_Qt.ItemDataRole.UserRole) for i in range(cd.list.count())]
+        text, path = cd.location("MSComctlLib")
+        assert path == paths.runtime_file("forms") and "MSCOMCTL.OCX" in text.upper() and "ListView" in text, text
+        cd.list.item(keys.index("MSComctlLib")).setCheckState(_Qt.CheckState.Checked)
+        cd.selected_only.setChecked(True)
+        shown = [cd.list.item(i).data(_Qt.ItemDataRole.UserRole) for i in range(cd.list.count())
+                 if not cd.list.item(i).isHidden()]
+        assert shown == [k for k in keys if k in cd.checked()] and "MSComctlLib" in shown, shown
+        assert not cd.list.currentItem().isHidden()
+        cd.list.item(keys.index("MSComctlLib")).setCheckState(_Qt.CheckState.Unchecked)   # (unchecked: hidden at once)
+        assert cd.list.item(keys.index("MSComctlLib")).isHidden()
+        cd.selected_only.setChecked(False)
+        assert all(not cd.list.item(i).isHidden() for i in range(cd.list.count()))
+        cd.reject()
+        # the Project Explorer: Open Containing Folder, Copy Full Path of a file and of the project
+        from PyQt6.QtWidgets import QMenu
+        f1 = p.module("Form1")
+        w.select_in_tree(f1)
+        menu = QMenu(w)
+        w.pe_menu(menu, w.tree.currentItem())
+        acts = {a.text().replace("&", ""): a for a in menu.actions()}
+        assert acts["Open Containing Folder"].isEnabled()
+        acts["Open Containing Folder"].trigger()
+        acts["Copy Full Path"].trigger()
+        assert log == [f1.path] and QApplication.clipboard().text() == os.path.abspath(f1.path), log
+        w.select_project_in_tree(p)
+        menu = QMenu(w)
+        w.pe_menu(menu, w.tree.currentItem())
+        acts = {a.text().replace("&", ""): a for a in menu.actions()}
+        acts["Copy Full Path"].trigger()
+        assert QApplication.clipboard().text() == p.path
+        # a module never saved: grey
+        w.add_module("Module")
+        m = p.module("Module1")
+        w.select_in_tree(m)
+        menu = QMenu(w)
+        w.pe_menu(menu, w.tree.currentItem())
+        acts = {a.text().replace("&", ""): a for a in menu.actions()}
+        assert not acts["Open Containing Folder"].isEnabled()
+        done(w)
+    finally:
+        FW.REVEAL_LOG = None
+
+
+def t_lickey(d):
+    """a licensed control (Innovasys ButtonPlus of MR on Discord, 15/12/2026; here tests/ide/lic: a control of VB6 made
+    with Require License Key): a program of Windows carries its runtime licence key as VB6's Make keeps it - the
+    properties of the control get _LbLicKey (ocxlic: lbaxhost.exe lickey on Windows; LBVC_LICKEYS on Linux), none
+    for Linux and none without a key (VB6 oracle VB-TESTS/DEV-LIC on the Win7 VMs: with the key the control is made
+    on a computer without the design licence, without it not)"""
+    from lbvc import ocxlic
+    from lbvc.driver import compile_project
+    src = os.path.join(HERE, "lic")
+    for f in ("LicHost.vbp", "Form1.frm", "LicCtl.ocx"):  # (not LicCtl.vbp: its source would be compiled in)
+        shutil.copy(os.path.join(src, f), d)
+    keys = os.path.join(d, "keys.txt")
+    open(keys, "w").write("{472aa82d-ea7d-42c5-afc3-7f0f90ca510f}\ticadhaackcoaah\n")
+    old = os.environ.get("LBVC_LICKEYS"), ocxlic.TARGET
+    try:
+        def c_of(target, env):
+            ocxlic.TARGET = target
+            ocxlic._CACHE.clear()
+            if env:
+                os.environ["LBVC_LICKEYS"] = keys
+            else:
+                os.environ.pop("LBVC_LICKEYS", None)
+            csrc, _ = compile_project([os.path.join(d, "LicHost.vbp")], "cp1252")
+            return str(csrc) + "".join(str(u) for u in getattr(csrc, "units", ()))
+        c = c_of("win32", True)
+        assert '"_LbClsid"' in c and '"_LbLicKey", "sicadhaackcoaah"' in c.replace('",\n', '", '), \
+            [l for l in c.splitlines() if "_Lb" in l][:4]
+        assert '"_LbLicKey"' not in c_of("win32", False)
+        assert '"_LbLicKey"' not in c_of("linux", True)
+    finally:
+        if old[0] is None:
+            os.environ.pop("LBVC_LICKEYS", None)
+        else:
+            os.environ["LBVC_LICKEYS"] = old[0]
+        ocxlic.TARGET = old[1]
+
 def t_imgedit45(d):
     """Phase 45δ: the Image Editor of the Resource Editor - a new icon (two device images: 32x32 16 colours drawn with
     Filled Rectangle and Line, 16x16 256 colours), a new cursor with its hot spot, a new bitmap (Fill); OK, the .res
@@ -10114,7 +10377,8 @@ TESTS = {"t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir,
          "t_spy45": t_spy45, "t_testcont45": t_testcont45, "t_errlook45": t_errlook45, "t_imgedit45": t_imgedit45,
-         "t_appicon47": t_appicon47}
+         "t_appicon47": t_appicon47, "t_diskwatch": t_diskwatch, "t_paths_mr": t_paths_mr,
+         "t_lickey": t_lickey}
 
 
 def main():

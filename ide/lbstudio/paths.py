@@ -27,6 +27,23 @@ def host_target():
     return "win64" if struct.calcsize("P") == 8 else "win32"
 
 
+def runtime_file(which="vbrt", target=None):
+    """the file of the runtime of LinBASIC Studio that has a library itself (Project > References, Components:
+    its Location): which "vbrt" (VBA, VBRUN, the libraries of the runtime) or "forms" (VB, the controls of the
+    .ocx the forms runtime has)"""
+    t = target or host_target()
+    if t == "linux":
+        names = ("libvbforms.so", "libvbforms.a") if which == "forms" else ("libvbrt.a",)
+        sub = os.path.join(RUNTIME, "forms") if which == "forms" else RUNTIME
+    else:
+        names = ("vbforms.dll",) if which == "forms" else ("vbrt.dll",)
+        sub = os.path.join(RUNTIME, t, "dll")
+    for n in names:
+        if os.path.exists(os.path.join(sub, n)):
+            return os.path.join(sub, n)
+    return os.path.join(sub, names[0])
+
+
 def set_config_dir(path):
     global _config_override
     _config_override = os.path.abspath(os.path.expanduser(path))

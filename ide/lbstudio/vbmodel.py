@@ -20,6 +20,16 @@ KIND_OF_EXT = {".frm": "Form", ".bas": "Module", ".cls": "Class", ".ctl": "UserC
 # the add-ins of the user (phase 12.5): FILE_HOOK("before" / "after", project, module or None, path) - their
 # FileControlEvents around the writing of a file (addinhost._file_hook)
 FILE_HOOK = None
+# the files the IDE itself wrote: WRITTEN callbacks get their path (filewatch.DiskWatcher: not a change from outside)
+WRITTEN = []
+
+
+def _written(path):
+    for f in list(WRITTEN):
+        try:
+            f(path)
+        except Exception:                       # noqa: BLE001 - a watcher's problem never stops a save
+            pass
 FOLDER_OF_KIND = {"Form": "Forms", "MDIForm": "Forms", "Module": "Modules", "Class": "Class Modules",
                   "UserControl": "User Controls", "PropertyPage": "Property Pages",
                   "UserDocument": "User Documents", "Designer": "Designers"}
@@ -257,8 +267,10 @@ class Module:
             return False                        # (an add-in cancelled it: RequestWriteFile)
         os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
         self.write_form(target, permanent=True)
+        _written(target)
         if self.project.encoding != old_cp and self.project.path and path is None:
             self.project.vbp.save(self.project.path)   # the .vbp says the new code page of the file at once
+            _written(self.project.path)
             for m in self.project.modules:      # and the other files with letters outside ASCII are written in it
                 if m is not self and m.dirty and m.sf is not None and os.path.exists(m.path):
                     m.save()
@@ -636,6 +648,7 @@ class VBProject:
         if FILE_HOOK is not None and not FILE_HOOK("before", self, None, self.path):
             return
         self.vbp.save(self.path)
+        _written(self.path)
         self.dirty = False
         if FILE_HOOK is not None:
             FILE_HOOK("after", self, None, self.path)
@@ -1397,6 +1410,7 @@ class VBGroup:
         enc = self.startup.encoding if self.startup is not None else default_codepage()
         with open(self.path, "wb") as f:
             f.write(("\r\n".join(lines) + "\r\n").encode(enc, errors="replace"))
+        _written(self.path)
         self.dirty = False
 
     def write_copy(self, folder, project):

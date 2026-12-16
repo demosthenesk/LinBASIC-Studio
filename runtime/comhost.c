@@ -889,6 +889,12 @@ vbvar vb_com_call(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 argc, vbvar 
                 for (vb_i32 k = 0; k < cvs[i]->nslots; k++)
                     if (!strcmp(cvs[i]->slots[k].name, d->name) && (cvs[i]->slots[k].kind & (kind == VBM_GET ? VBM_GET | VBM_METHOD : kind)))
                         return cvs[i]->slots[k].fn(o, argc, argv);
+        /* a UserControl / form through its OLE interfaces (IOleObject.GetClientSite of vbAccelerator's controls):
+           no OLE container here - Nothing, 0 (S_OK) */
+        extern int vb_ole_ctl_iid(vbobj o, const char *iid);
+        extern vbvar vb_iunk_call(vbobj o, const char *iid, const char *name, int *done);
+        { int done; vbvar r = vb_iunk_call(o, d->iid, d->name, &done); if (done) return r; }
+        if (vb_ole_ctl_iid(o, d->iid)) return (d->ret | 0x20) == 'o' ? vb_v_obj(0) : vb_v_empty();
     }
     return vb_late_o(o, d->name, kind, argc, argv);
 }

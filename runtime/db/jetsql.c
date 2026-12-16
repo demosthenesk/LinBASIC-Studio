@@ -102,7 +102,7 @@ static int is_idc(int c, int first)
 }
 static int tokenize(const char *s, tok **out, char *err, int cap)
 {
-    int n = 0, cap2 = 64;
+    int n = 0, cap2 = 64, qdots = 0;
     tok *t = malloc(sizeof(tok) * (size_t)cap2);
     const char *p = s;
     for (;;) {
@@ -132,6 +132,7 @@ static int tokenize(const char *s, tok **out, char *err, int cap)
             while (*p && *p != ']') p++;
             if (!*p) { snprintf(err, (size_t)cap, "["); free(t); return -1; }
             k->k = T_QID; k->s = b; k->n = (int)(p - b); p++;
+            for (const char *q = b; q < p - 1; q++) if (*q == '.') qdots++;   /* (room for split_qid) */
         } else if (c == '`') {
             const char *b = ++p;
             while (*p && *p != '`') p++;
@@ -168,11 +169,42 @@ static int tokenize(const char *s, tok **out, char *err, int cap)
         }
         n++;
     }
+    if (qdots && n + 1 + 2 * qdots > cap2) t = realloc(t, sizeof(tok) * (size_t)(n + 1 + 2 * qdots));   /* (split_qid: the
+                                                                          tokens do not move while they are parsed) */
     *out = t;
     return n;
 }
 
 static tok *cur(ps *p) { return &p->t[p->i]; }
+/* [Table.Field] in an expression: Access writes a column of a table that way (qryStudents of MR's School sample:
+   [tblStudents.LastName] & ", " & ...), and Jet takes it as Table.Field - a name of Jet has no "." in it. The token
+   becomes Table . Field here (a table name in FROM, [other.dat] of a text file, stays whole). */
+static int split_qid(ps *p)
+{
+    tok *k = cur(p);
+    if (k->k != T_QID || k->n < 3 || k->s[-1] != '[' || k->s[0] == '.' || k->s[k->n - 1] == '.') return 0;
+    int dots = 0;
+    for (int i = 0; i < k->n; i++) {
+        char c = k->s[i];
+        if (c == '.') dots++;
+        else if (c == ';' || c == '\\' || c == '/' || c == ':') return 0;
+    }
+    if (!dots) return 0;
+    tok *t = p->t;                          /* (tokenize left room for these) */
+    memmove(&t[p->i + 1 + 2 * dots], &t[p->i + 1], sizeof(tok) * (size_t)(p->nt - p->i));   /* (T_END too) */
+    const char *q = t[p->i].s, *e = q + t[p->i].n;
+    int at = p->i;
+    for (;;) {
+        const char *d = q;
+        while (d < e && *d != '.') d++;
+        t[at].k = T_QID; t[at].s = q; t[at].n = (int)(d - q); at++;
+        if (d >= e) break;
+        t[at].k = T_OP; t[at].s = d; t[at].n = 1; at++;
+        q = d + 1;
+    }
+    p->nt += 2 * dots;
+    return 1;
+}
 static int kw(tok *k, const char *w)
 {
     return k->k == T_ID && (int)strlen(w) == k->n && !strncasecmp(k->s, w, (size_t)k->n);
@@ -538,6 +570,7 @@ static int parse_primary(ps *p, ex *e)
             return 0;
         }
     }
+    if (k->k == T_QID && split_qid(p)) k = cur(p);
     if (k->k == T_ID || k->k == T_QID) {
         if (k->k == T_ID && reserved(k)) { fail(p, 3075, "reserved"); return -1; }
         /* a name, maybe qualified: a.b.c, a.*; Forms!Dialog!Date may be a parameter */
@@ -1038,8 +1071,17 @@ static int parse_select_core(ps *p, jbuf *b, int top, int *topn, int *pct, int *
             free(a);
             simple = simple && e.simple_col;
         } else if (e.simple_col && !star && e.cname[0]) {
-            /* a field without AS: its name as the statement writes it (VB6 oracle DEV-28 i5: SELECT id, NAME -> id, NAME) */
-            jb_s(&list, " AS "); jb_qid(&list, e.cname, -1);
+            /* a field without AS: its name as the statement writes it (VB6 oracle DEV-28 i5: SELECT id, NAME -> id, NAME);
+               [Table.Field] is named "Table.Field" (VB6 oracle DEV-SCH: SELECT [tblStudents.LastName] ...) */
+            tok *t0 = &p->t[from], *t1 = &p->t[p->i - 1];
+            const char *b0 = t0->s, *b1 = t1->s + t1->n;
+            if (p->i - from >= 3 && t0->k == T_QID && t1->k == T_QID && b0[-1] == '[' && *b1 == ']' &&
+                !memchr(b0, ']', (size_t)(b1 - b0)) && b1 - b0 < 120) {
+                char nm[128]; memcpy(nm, b0, (size_t)(b1 - b0)); nm[b1 - b0] = 0;
+                jb_s(&list, " AS "); jb_qid(&list, nm, -1);
+            } else {
+                jb_s(&list, " AS "); jb_qid(&list, e.cname, -1);
+            }
         } else if (!e.simple_col && !star) {
             snprintf(iname, sizeof iname, "Expr%d", 1000 + nitems - 1);   /* Jet: 1000 + the column's place (VB6 oracle d_ado1) */
             p->exprno++;

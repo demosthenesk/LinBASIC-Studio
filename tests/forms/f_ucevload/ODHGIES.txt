@@ -1,0 +1,1 @@
+﻿Test φορμών: γεγονότα UserControl πριν από το Form_Load (δεν φτάνουν, όπως στο VB6) και Set F = x / Set PropGet = x σε άλλη Function / Property Get (κλήση της και σφάλμα 438). VB6 oracle: VB-TESTS/DEV-UCEVL2 (16/12/2026, vbAccelerator DDFrm / ColumnTreeView).

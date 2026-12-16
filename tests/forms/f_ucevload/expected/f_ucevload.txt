@@ -1,0 +1,6 @@
+Form_Initialize
+Form_Load
+Pinged Resize text=T1 err=0
+after resize in Load
+SetF err=438 log=A()  rNothing=True
+SetP err=438 log=P  rNothing=True

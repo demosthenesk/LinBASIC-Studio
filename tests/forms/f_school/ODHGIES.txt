@@ -1,0 +1,1 @@
+﻿Test φορμών (MR, School sample, 16/12/2026): Visible = "" / Height = "x" / Enabled = "" / BackColor = Null αφήνουν την ιδιότητα όπως ήταν (σφάλμα 13 / 94), Align = 0 σε MDIForm δεν αλλάζει τίποτα, Visible ελέγχων πριν το Show = False· Jet SQL [Table.Field] σε αποθηκευμένο query και σε SQL του ADO (όνομα πεδίου "tS.LastName"). VB6 oracle VB-TESTS/DEV-SCH2.

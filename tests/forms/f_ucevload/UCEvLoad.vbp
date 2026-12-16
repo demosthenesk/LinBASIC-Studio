@@ -1,0 +1,7 @@
+Type=Exe
+Form=Form1.frm
+UserControl=Ping.ctl
+Class=C1; C1.cls
+Startup="Form1"
+ExeName32="ucevl.exe"
+Name="Project1"

@@ -586,6 +586,7 @@ int vb_ole_render(void *p, int icon, int w, int h, int x, int y, int cw, int ch,
 void vb_ole_raise(int err, vb_i32 hr);  /* 31004 31023 31032 with VB6's texts */
 long vb_file_rawio(vb_i32 fileno, int wr, void *p, long n);   /* bytes at the position of a Binary file (it stays) */
 int vb_ax_clsid_of(const char *progid, char *out, int n);   /* Controls.Add "Lib.Class": its CLSID */
+int vb_ax_lickey(const char *clsid, char *out, int n);  /* the runtime licence key of a licensed control (lbaxhost) */
 int vb_ax_extent(void *ax, double *w, double *h);           /* the size the control wants (twips) */
 void vb_ax_move(void *ax, int w, int h);
 int vb_ax_events(void *ax, void (*fn)(void *ctx, const char *name, vb_i32 argc, vbvar *argv), void *ctx);
@@ -1043,7 +1044,8 @@ typedef struct vb_declare { const char *lib, *entry; void *fn; vb_i32 state; vb_
 #  define LBX_SPROC(v) extern char v[]
 #endif
 typedef vb_i64 (*vb_apiext)(vb_i32 argc, vb_dllarg *argv);
-extern VB_IMPORT vb_apiext (*vb_api_hook)(const char *lib, const char *name);   /* more Windows procedures (user32 of the forms runtime) */
+extern VB_IMPORT vb_apiext (*vb_api_hook)(const char *lib, const char *name);
+extern VB_IMPORT vb_i64 (*vb_realobj_hook)(vb_i32 h);   /* (Windows, the forms runtime) a GDI object of the runtime as Windows' own */   /* more Windows procedures (user32 of the forms runtime) */
 extern VB_IMPORT vb_apiext (*vb_api_first)(const char *lib, const char *name);   /* (20.20, Linux) the forms runtime's, before the runtime's own */
 /* a procedure of vb_api_hook giving a Double / Single (the D3DX math of DirectX 8: D3DXVec3Length): its value here,
    vb_api_dres_set = 1 */
@@ -1094,6 +1096,7 @@ vb_i64 vb_comvt_dllcall(vbobj o, const vb_comvt *cv, vb_i32 vtidx, vb_i32 argc, 
 const vb_class *vb_dx_class(void);         /* DxVBLib.DirectX7 (forms runtime) */
 const vb_class *vb_dx8_class(void);        /* DxVBLibA.DirectX8 (forms runtime, Phase 20) */
 const vb_class *vb_d3dx8_class(void);      /* DxVBLibA.D3DX8 */
+const vb_class *vb_vbs_sc_class(void);     /* MSScriptControl.ScriptControl: the runtime's own (vbscript.c, task #57) */
 vb_i32 vb_com_err_of_hr(vb_i32 hr);        /* the number of Err for an HRESULT (E_INVALIDARG: 5 ...), as VB6 */
 void vb_com_raise_hr(vb_i32 hr);           /* the error of VB6 for a failed HRESULT, without IErrorInfo */
 extern VB_IMPORT vb_i32 vb_lastdllerr;                     /* Err.LastDllError */

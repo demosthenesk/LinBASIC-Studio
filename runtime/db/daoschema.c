@@ -2052,6 +2052,24 @@ int schema_drop_triggers(ddb *d)
     jb_free(&drop);
     return r;
 }
+/* The views of the queries follow the translation of Jet SQL of this runtime: a copy made by an older one (whose
+   views may be wrong - [Table.Field] before 16/12/2026, MR's School sample) gets them made again when it is opened.
+   Raise JET_SQL_VER when the translation of saved queries changes. */
+#define JET_SQL_VER "2"
+void schema_views_refresh(ddb *d)
+{
+    sqlite3_stmt *st = 0;
+    if (sqlite3_prepare_v2(d->db, "SELECT value FROM MSysLB_Props WHERE name = 'LbSqlVer'", -1, &st, 0) != SQLITE_OK) return;
+    int same = sqlite3_step(st) == SQLITE_ROW && sqlite3_column_text(st, 0) &&
+               !strcmp((const char *)sqlite3_column_text(st, 0), JET_SQL_VER);
+    sqlite3_finalize(st);
+    if (same) return;
+    st = 0;
+    if (sqlite3_prepare_v2(d->db, "SELECT name, sql FROM MSysLB_Queries", -1, &st, 0) != SQLITE_OK) return;
+    while (sqlite3_step(st) == SQLITE_ROW) query_view(d, col_text(st, 0), col_text(st, 1));
+    sqlite3_finalize(st);
+    sqlite3_exec(d->db, "INSERT OR REPLACE INTO MSysLB_Props VALUES ('LbSqlVer', '" JET_SQL_VER "')", 0, 0, 0);
+}
 int schema_after_import(ddb *d)
 {
     int r = regen_triggers(d);
@@ -2059,5 +2077,6 @@ int schema_after_import(ddb *d)
     if (!st) return r;
     while (sqlite3_step(st) == SQLITE_ROW) query_view(d, col_text(st, 0), col_text(st, 1));
     sqlite3_finalize(st);
+    sqlite3_exec(d->db, "INSERT OR REPLACE INTO MSysLB_Props VALUES ('LbSqlVer', '" JET_SQL_VER "')", 0, 0, 0);
     return r;
 }

@@ -1778,6 +1778,8 @@ def main(argv=None):
                     return ec_component_patch(a)
             except Exception:                   # noqa: BLE001 - compile_project reports what is wrong with it
                 pass
+    from . import ocxlic
+    ocxlic.TARGET = a.target                    # (the runtime licence keys of licensed controls: Make on Windows)
     try:
         csrc, name = compile_project(a.inputs, a.codepage, a.debug, order=order, ide=a.ide, com_syskind=com_syskind)
         if a.console:

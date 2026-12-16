@@ -1,0 +1,18 @@
+load vis False False
+tb vis="" err 13 False
+pic vis=abc err 13 False
+pic height=x err 13 300
+pic enabled="" err 13 True
+pic backcolor=null err 94 -2147483633
+tb align=0 err 0 1
+shown vis True True align 1
+qdef err 0 
+db made 0
+cn err 0
+rs err 0 
+rs count 2 fields 8
+ID|LastName|FirstName|MiddleName|SchoolYear|Sex|CompleteName|tY.Label|
+Brown, Tom C. / first
+Smith, Anna B. / first
+adhoc err 0 
+adhoc tS.LastName FirstName 2 Brown
