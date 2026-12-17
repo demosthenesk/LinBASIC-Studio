@@ -16,6 +16,23 @@
 > runtime called `DestroyWindow` with it).
 > Fixed: VbAsyncSocket on Linux stopped with error 5 in 2.1.3 (`GetProcAddress` by ordinal), and on 32-bit Windows
 > its TLS server test crashed when an object was given through `ObjPtr` (`__vbaObjSetAddref`).
+> **Remote Data Services: `https://`, the handler of the server, asynchronous `Refresh` and business objects**, with
+> the output of VB6 against IIS 7.5 and `msadcs.dll` (Windows 7): `RDS.DataSpace` and `RDS.DataControl` reach
+> `https://` servers (Linux: OpenSSL; Windows: WinINet, as MDAC), with MDAC's errors for a certificate the computer
+> does not trust (12045), one of another name (12038) and a server that is not there. `DataControl.Handler`
+> (`"MSDFMAP.Handler,rds.ini"`) goes to the server; `Connect` goes as MDAC sends it, and an `SQL` the server refuses as
+> a command is tried again as `{ call ... }` and `select * from ...` (a table or a saved query by its name).
+> `ExecuteOptions = adcExecAsync` (the default) makes `Refresh` return at once with `ReadyState` 2: the rows come with
+> `onreadystatechange` (4) when the program calls `DoEvents` or waits in its forms, a failure with `onerror`; while it
+> waits the other members give error 4113, and `Cancel` gives it up. `DataSpace.CreateObject` of a business object
+> calls its methods on the server, with `ByRef` arguments given back, recordsets both ways and the object's errors.
+> The server **`lbrdsd`** speaks https (`-s PORT -c cert.pem -k key.pem`), has MSDFMAP.Handler with its customization
+> files (`-i FOLDER`: `msdfmap.ini`, `[connect]`, `[sql]`, `[userlist]`, `[logs]`) and IIS's safe mode (`-S`), and
+> **`lbvc --rdsd MyObjects.vbp`** makes a server with the classes of an ActiveX DLL as its business objects. VB6
+> programs and LinBASIC programs work with it as with IIS. New tests `tests/db/d_rds51`, `d_rds51s` (VB6 oracle).
+> Fixed: a disconnected ADO recordset that gets its `ActiveConnection` again writes its changes with `UpdateBatch`
+> (they were lost); a connection string with no `Provider` is MSDASQL's, its `Data Source` the name of a DSN, as in VB6
+> (it opened a file); Jet's text for `WHERE ID =` with nothing after the `=`.
 
 > **2.1.3**: **ActiveX controls on Windows get the ambient properties of their form**, as VB6 gives them:
 > `Ambient.BackColor`, `ForeColor` and `Font` are the form's while the control reads its properties and after it is put
@@ -1327,8 +1344,8 @@ or when you replaced it.
   * Users and Groups of the workgroup of a connection with `Jet OLEDB:System database`, `GetPermissions` /
     `SetPermissions` with the rights of ADOX (see [Workgroup security](#workgroup-security)); without a
     workgroup file they give Jet's errors
-* **RDS (Remote Data Services of MDAC 2.x):** DataControl, DataSpace and DataFactory, in the program or over HTTP
-  (see [Remote Data Services (RDS)](#remote-data-services-rds))
+* **RDS (Remote Data Services of MDAC 2.x):** DataControl, DataSpace and DataFactory, in the program or over HTTP and
+  HTTPS, MSDFMAP.Handler, business objects, the server `lbrdsd` (see [Remote Data Services (RDS)](#remote-data-services-rds))
 * **RDO 2.0:** rdoEngine, rdoEnvironment, rdoConnection, rdoQuery, rdoResultset and their
   collections, over ODBC, with the error numbers of RDO. The events of an rdoConnection
   (`WithEvents`: BeforeConnect, Connect, Disconnect, WillExecute, QueryComplete) are raised.
@@ -1458,7 +1475,7 @@ Access cannot use the same file at the same time as LinBASIC programs.
 
 ### Remote Data Services (RDS)
 
-RDS gives a program the rows of a database on another computer over HTTP, and sends its changes back. A project
+RDS gives a program the rows of a database on another computer over HTTP or HTTPS, and sends its changes back. A project
 references *Microsoft Remote Data Services Library* (`msadco.dll`) and *Microsoft Remote Data Services Server
 Library* (`msadcf.dll`), or uses `CreateObject("RDS.DataControl")`, `"RDS.DataSpace"` and
 `"RDSServer.DataFactory"`; LinBASIC Studio has the objects itself, on Linux and Windows (no MDAC, no Wine):
@@ -1472,15 +1489,39 @@ rs.Update
 df.SubmitChanges "Provider=Microsoft.Jet.OLEDB.4.0;Data Source=C:\data\shop.mdb", rs
 ```
 
-* **RDS.DataControl:** `Server`, `Connect`, `SQL`, `ExecuteOptions`, `FetchOptions`, `InternetTimeout`, `Refresh`
-  (`AdvancedDataFactory.Execute` on the server, or the query in the program when `Server` is empty), `Recordset`,
+* **RDS.DataControl:** `Server`, `Connect`, `SQL`, `Handler`, `ExecuteOptions`, `FetchOptions`, `InternetTimeout`,
+  `Refresh` (`AdvancedDataFactory.Execute` on the server, or the query in the program when `Server` is empty), `Recordset`,
   `SourceRecordset`, `SubmitChanges` (`Synchronize`: the changed rows only), `CancelUpdate`, `SortColumn` /
   `SortDirection` and `FilterColumn` / `FilterCriterion` / `FilterValue` with `Reset`, `CreateRecordSet`,
   `ReadyState` and the events `onreadystatechange` and `onerror` (with `CancelDisplay`), with the errors of RDS
-  (4116 *One or more arguments are invalid.*, 4115 *Recordset is not open.*, the Jet errors of the server, 12029 /
+  (4116 *One or more arguments are invalid.*, 4115 *Recordset is not open.*, 4113 *Operation cannot be performed while
+  async operation is pending.*, the Jet errors of the server, 12029 /
   -2147012867 *Internet Client Error: Cannot Connect to Server.*).
-* **RDS.DataSpace:** `CreateObject(ProgID, "")` gives a data factory in the program, `CreateObject(ProgID,
-  "http://server[:port]")` a proxy whose every method call goes to the server; `InternetTimeout`.
+* **Asynchronous Refresh:** with `ExecuteOptions = adcExecAsync` (2, the default of a DataControl) `Refresh` returns at
+  once: `ReadyState` 2 (`adcReadyStateLoaded`, `onreadystatechange`), no `Recordset` yet; the answer is taken when the
+  program calls `DoEvents` or waits in the event loop of its forms: the recordset, `ReadyState` 4 and
+  `onreadystatechange`, or `onerror` for a failure. Until then `Refresh`, `SubmitChanges` and setting `Server`,
+  `Connect`, `SQL`, `Handler`, `ExecuteOptions` or `FetchOptions` give error 4113, and `Cancel` gives the request up
+  (`ReadyState` 4, no recordset). `SubmitChanges` waits for its answer, as in VB6. `adcExecSync` (1) waits for all.
+* **https:** `Server = "https://server"` (and `DataSpace.CreateObject(ProgID, "https://...")`) with TLS 1.0 to 1.3, so
+  the IIS of Windows 7 / 2008 R2 too; `http://server:443` is https, as WinINet takes it. The certificate must be one this
+  computer trusts (Windows: its certificate stores; Linux: the certificates of the system, or the file `SSL_CERT_FILE`
+  names), else error -2147012851 (12045); of the server's name, else -2147012858 (12038); a server that is not there
+  -2147012867 (12029), a name not known -2147012889 (12007), as MDAC gives them.
+* **The handler:** `Handler = "MSDFMAP.Handler,rds.ini"` goes to the server with each `Refresh` and `SubmitChanges`;
+  `Connect` goes as MDAC sends it (its keys trimmed, those of OLE DB after the others; a `Connect` without `=` is
+  refused at once with MSDASQL's error), and an `SQL` the server refuses as a command (0x80040E14) is tried again as
+  `{ call SQL }` and `select * from SQL`, so `SQL = "Customers"` gives the rows of a table or a saved query; when all
+  fail the first error is the one raised.
+* **RDS.DataSpace:** `CreateObject(ProgID, "")` gives a data factory in the program (or a business object of this
+  computer: an ActiveX DLL the program has), `CreateObject(ProgID, "http[s]://server[:port]")` a proxy whose every
+  method call goes to the server; `InternetTimeout`.
+* **Business objects:** `Set o = ds.CreateObject("Orders.Customers", "http://server")` - each method call of `o` makes
+  the object on the server and calls the method there (an object made for each call, as `msadcs.dll` does): its
+  arguments go (numbers, strings, dates, `Null`, arrays, recordsets), what a `ByRef` parameter was left with comes back
+  into the variable, the value comes back (a recordset as one of RDS); an error of the method is raised with its
+  number, `Source` and `Description`. A method or ProgID the server does not have gives `Empty`, a property error 450,
+  a `Decimal` argument -2147024846 and an object that is not a recordset -2147467262, as VB6's proxy.
 * **RDSServer.DataFactory:** `Query`, `SubmitChanges`, `CreateRecordSet` (the columns as `Array(Name, Type, Size,
   Nullable)`), `ConvertToString`. A recordset of RDS is a client cursor (static, batch optimistic) that keeps its
   changes until `SubmitChanges`; the server writes them with the key and the changed columns (adCriteriaUpdCols).
@@ -1491,10 +1532,25 @@ df.SubmitChanges "Provider=Microsoft.Jet.OLEDB.4.0;Data Source=C:\data\shop.mdb"
   --lbrdsd`): `lbrdsd -p 8080 -m 'C:\data=/srv/data'` answers
   `RDSServer.DataFactory` (`Query`, `SubmitChanges`, `CreateRecordSet`) and `AdvancedDataFactory` (`Execute`,
   `Synchronize`) over the ADO of LinBASIC Studio, so it opens `.mdb` files and ODBC data sources; `-m` puts a folder
-  of the clients' connection strings (`Data Source=C:\data\shop.mdb`) on a folder of the server.
-* Business objects of your own on the server (`DataSpace.CreateObject("MyServer.Orders", "http://...")`): the client
-  calls their methods, but `lbrdsd` has only the two data factories; `https://` and the handler (`msdfmap.ini`) are
-  not there (see [Known differences](#known-differences)).
+  of the clients' connection strings (`Data Source=C:\data\shop.mdb`) on a folder of the server, for every connection
+  the server opens. Its options:
+  * `-s PORT -c cert.pem -k key.pem`: https on that port too (OpenSSL; TLS 1.0 and later, so VB6 on Windows 7 reaches
+    it); `-p 0` without http;
+  * `-i FOLDER`: the folder of `msdfmap.ini` and the other customization files of **MSDFMAP.Handler** (`Handler =
+    "MSDFMAP.Handler,other.ini"`), read as IIS reads them: `[connect name]` (by the client's `Data Source`: `Access` -
+    `NoAccess`, `ReadOnly`, `ReadWrite` - and a `Connect` that replaces the client's), `[connect default]`,
+    `[sql name]` (`Name(arg, arg)` -> its `Sql`, each `?` an argument), `[sql default]`, `[userlist name]` (the user
+    of an anonymous request is `IUSR`, as IIS's) and `[logs]` (`err=FILE`: a line for each request it denies); a
+    denied request gets IIS's error (-2147024891, *RDS Server Error: The server has denied access to the RDS Handler*
+    ...), a handler that is not MSDFMAP.Handler *... is not recognized as a safe handler*;
+  * `-S`: the safe mode of IIS (`HandlerRequired`): a call without a handler goes through MSDFMAP.Handler and
+    `msdfmap.ini`, `RDSServer.DataFactory.Query` too;
+  * `-o ProgID`: a business object the server makes (IIS: the `ADCLaunch` key);
+  * `-q`: no log on stderr.
+* **A server of business objects:** `lbvc --rdsd Orders.vbp [More.vbp ...] [-o orders-rdsd]` (Linux) compiles the
+  ActiveX DLL projects into a server: `orders-rdsd -p 8080 -s 8443 -c cert.pem -k key.pem` is `lbrdsd` with the public
+  creatable classes of the DLLs as its business objects (on Windows, an ActiveX DLL made by LinBASIC Studio or VB6 is a
+  COM server that IIS launches: `regsvr32` and the `ADCLaunch` key).
 
 ### Replication
 
@@ -4421,9 +4477,6 @@ network and no access to your desktop session or your screen.
     DirectPlay 4 Reliable Protocol (`DPSESSION_DIRECTPLAYPROTOCOL`), and lobbies of other programs than LinBASIC
     ones (see [DirectX 7](#directx-7))
   * on Linux, DDE with programs that are not of LinBASIC Studio (see [DDE](#dde))
-  * in RDS, `https://` servers, the handler of the server (`msdfmap.ini`, `Handler`), asynchronous `Refresh`
-    (`adcExecAsync` runs to its end before it returns) and business objects of your own in `lbrdsd` (see
-    [Remote Data Services (RDS)](#remote-data-services-rds))
   * in replication: indirect and Internet synchronization (the Synchronizer, `dbRepSyncInternet`), schedules,
     changes of the design that a Design Master sends to its replicas (a table or field added there stays there),
     `PartialReplica` of a relation, and the replication of Jet 3.5 (DAO 3.51). Jet itself (VB6, Access) merges by

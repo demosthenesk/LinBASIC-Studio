@@ -1178,6 +1178,10 @@ const vb_class *vbf_cls_stdfont(void);                   /* New StdFont */
 const vb_class *vbf_cls_stdpicture(void);                /* New StdPicture */
 const vb_class *vbf_cls_propertybag(void);               /* New PropertyBag */
 extern VB_IMPORT void (*vb_doevents_hook)(void);
+extern VB_IMPORT void (*vb_idle_wake_hook)(void);           /* the forms: their timer of vb_idle_run (lib.c) */
+void vb_idle_add(int (*fn)(void));
+int vb_idle_run(void);
+int vb_main_args(char ***argv);                             /* main's argc / argv */
 extern VB_IMPORT vbobj (*vb_createobject_hook)(const char *low);   /* CreateObject of a class of the forms runtime
                                                                      (Linux: InternetExplorer.Application) */
 extern VB_IMPORT void (*vb_sendkeys_hook)(vbs keys, vb_i32 wait);

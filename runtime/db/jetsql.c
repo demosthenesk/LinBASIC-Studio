@@ -729,7 +729,13 @@ static int parse_expr(ps *p, int minbp, ex *out)
     } else {
         if (parse_primary(p, &l) < 0) {
             ex_free(&l);
-            if (p->err == 3075 && strlen(p->msg) < 12) { int miss = !strcmp(p->msg, ")"); p->err = 0; fail_expr_kind(p, from, miss); }
+            if (p->err == 3075 && strlen(p->msg) < 12) {
+                int miss = !strcmp(p->msg, ")"); p->err = 0;
+                /* nothing where the operand goes (WHERE ID = ): the expression it ends is the one Jet quotes ('ID =',
+                   VB6 oracle d_rds51), its caller's */
+                if (cur(p)->k == T_END && p->i == from) return -1;
+                fail_expr_kind(p, from, miss);
+            }
             return -1;
         }
     }

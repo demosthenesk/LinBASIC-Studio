@@ -1708,6 +1708,10 @@ def main(argv=None):
                     help='with --debug: the change of the project since OLD.ec.c as a library for the running program '
                          '(-o: the .so / .dll); on stdout a line of JSON: the functions it replaces, or why it cannot')
     ap.add_argument('--ec-gen', type=int, default=1, metavar='N', help='with --ec-patch: the number of the change')
+    ap.add_argument('--rdsd', action='store_true',
+                    help='Linux: a server of RDS (lbrdsd) with the classes of the ActiveX DLL projects given as its '
+                         'business objects (DataSpace.CreateObject of the clients); -o: the server (default: '
+                         '<first project>-rdsd); it takes the command line of lbrdsd')
     ap.add_argument('--temp', default=None, metavar='FOLDER',
                     help='the folder of the temporary files of lbvc and of the C compiler it runs (default: TMPDIR, '
                          'TEMP or TMP, else the folder of the system); one folder an antivirus can leave alone')
@@ -1739,6 +1743,8 @@ def main(argv=None):
         except Exception as e:                  # noqa: BLE001 - a .MAK that cannot be read
             sys.stderr.write(f'{a.inputs[0]}: {e}\n')
             return 1
+    if a.rdsd:
+        return build_rdsd(a, ap)
     if a.package is not None:
         if len(a.inputs) != 1 or not _is_vbp(a.inputs[0]):
             ap.error('--package: one .vbp')
@@ -1890,6 +1896,71 @@ def main(argv=None):
             if a.target != 'linux':             # (the names the library of a change imports from the program)
                 f.write(f"/* lbvc:ec-def {os.path.splitext(exe)[0] + '.def'} */\n")
             f.write(ecpatch.join_units(csrc, csrc.units))   # (the units of the components of a group: Phase 49)
+    return 0
+
+
+def rdsd_classes(pr):
+    """the creatable public classes of an ActiveX DLL project (VB_Exposed and VB_Creatable): its business objects"""
+    out = []
+    for kind, mname, rel in pr.members():
+        if kind != 'Class':
+            continue
+        try:
+            text = open(pr.resolve(rel), 'rb').read().decode('latin-1')
+        except OSError:
+            continue
+        exposed = re.search(r'(?im)^Attribute\s+VB_Exposed\s*=\s*True', text)
+        creatable = re.search(r'(?im)^Attribute\s+VB_Creatable\s*=\s*True', text)
+        if exposed and creatable:
+            out.append(mname)
+    return out
+
+
+def build_rdsd(a, ap):
+    """lbvc --rdsd DLL.vbp... [-o SERVER] (Phase 51): the server of RDS with the classes of these ActiveX DLL projects as
+    its business objects - a program (Standard EXE) whose Sub Main is lbrdsd, the DLLs compiled into it as every
+    program of LinBASIC Studio on Linux has its components; lbrdsd's command line, with -o for each class"""
+    if a.target != 'linux':
+        ap.error('--rdsd: a server for Linux (on Windows the business objects are COM servers under IIS: regsvr32 '
+                 'and the ADCLaunch key)')
+    refs, progids = [], []
+    for vbp in a.inputs:
+        if not _is_vbp(vbp):
+            ap.error(f'--rdsd: {vbp}: an ActiveX DLL project (.vbp)')
+        try:
+            pr = load_project(vbp, a.codepage)
+        except Exception as e:                  # noqa: BLE001 - a .vbp that cannot be read
+            sys.stderr.write(f'{vbp}: {e}\n')
+            return 1
+        if pr.type.lower() != 'oledll':
+            ap.error(f'--rdsd: {vbp}: not an ActiveX DLL project (Type=OleDll)')
+        refs.append(os.path.abspath(vbp))
+        progids += [f'{pr.name}.{c}' for c in rdsd_classes(pr)]
+    first = os.path.splitext(os.path.basename(a.inputs[0]))[0]
+    out = os.path.abspath(a.output or os.path.join(os.path.dirname(os.path.abspath(a.inputs[0])), first + '-rdsd'))
+    opts = ' '.join(f'-o {p}' for p in progids)
+    with tempfile.TemporaryDirectory(prefix='lbvc-rdsd-') as td:
+        with open(os.path.join(td, 'LbRdsd.bas'), 'w', newline='\r\n') as f:
+            f.write('Attribute VB_Name = "LbRdsd"\n'
+                    "' the server of RDS (lbvc --rdsd): lbrdsd with the business objects of the DLLs\n"
+                    'Sub Main()\n'
+                    '    Dim df As Object, e As Long\n'
+                    '    Set df = CreateObject("RDSServer.DataFactory")\n'
+                    f'    e = df.LbServe("{opts}")\n'
+                    'End Sub\n')
+        nm = re.sub(r'\W', '_', os.path.basename(out)) or 'rdsd'
+        with open(os.path.join(td, 'LbRdsd.vbp'), 'w', newline='\r\n') as f:
+            f.write('Type=Exe\n' + ''.join(f'Reference=*\\A{r}\n' for r in refs) +
+                    'Module=LbRdsd; LbRdsd.bas\nStartup="Sub Main"\n'
+                    f'Name="{nm}"\nExeName32="{nm}"\nCompatibleMode="0"\n')
+        try:
+            csrc, _ = compile_project([os.path.join(td, 'LbRdsd.vbp')], a.codepage)
+        except VBError as e:
+            sys.stderr.write(str(e) + '\n')
+            return 1
+        build_exe(csrc, out, find_runtime(), target='linux')
+    sys.stderr.write(f"lbvc: server of RDS {out} made; business objects: {', '.join(progids) or '(none)'}\n"
+                     f"      {os.path.basename(out)} -p 8080 [-s 8443 -c cert.pem -k key.pem] [-m 'C:\\data=/srv/data'] ...\n")
     return 0
 
 

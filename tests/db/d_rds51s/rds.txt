@@ -1,0 +1,7 @@
+RDS51_SERVER
+https=RDS51_HTTPS
+badname=RDS51_BADNAME
+ini=1
+map=C:\rds51
+biz=biz/LbRds51Biz.vbp
+args=-S

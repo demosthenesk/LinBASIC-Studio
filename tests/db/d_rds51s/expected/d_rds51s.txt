@@ -1,0 +1,21 @@
+T5 safe
+  err df query: -2147024891 [RDS Server Error: The server has denied access to the default RDS Handler used to access this page. See the Server Administrator for more information about server security settings.] [RDSServer.DataFactory]
+  df query: Nothing
+  df create: Recordset state=1 loc=3 cur=3 lock=4 fields=2
+    ID:3/4/14 Name:200/20/64
+  err s1 no handler: -2147024891 [RDS Server Error: The server has denied access to the default RDS Handler used to access this page. See the Server Administrator for more information about server security settings.] [RDSServer.DataFactory]
+   trace: rs2 rs4 err(5 [RDS Server Error: The server has denied access to the default RDS Handler used to access this page. See the Server Administrator for more information about server security settings.] [RDSServer.DataFactory] True)
+  err s2 no handler R51: -2147024891 [RDS Server Error: The server has denied access to the default RDS Handler used to access this page. See the Server Administrator for more information about server security settings.] [RDSServer.DataFactory]
+   trace: rs2 rs4 err(5 [RDS Server Error: The server has denied access to the default RDS Handler used to access this page. See the Server Administrator for more information about server security settings.] [RDSServer.DataFactory] True)
+  s3 rds51.ini: count=1
+    Long 3 'three' C3.5
+   trace: rs2 rs4
+  s4 rds51b.ini: count=1
+    Long 4
+   trace: rs2 rs4
+  err s5 Nope.Handler: -2147024891 [RDS Server Error: The RDS Handler used to access this page is not recognized as a safe handler by the server. See the Server Administrator for more information about server security settings.] [RDSServer.DataFactory]
+   trace: rs2 rs4 err(5 [RDS Server Error: The RDS Handler used to access this page is not recognized as a safe handler by the server. See the Server Administrator for more information about server security settings.] [RDSServer.DataFactory] True)
+  err s6 msdfmap.ini: -2147024891 [RDS Server Error: The server has denied access to the RDS Handler used to access this page. See the Server Administrator for more information about server security settings.] [RDSServer.DataFactory]
+   trace: rs2 rs4 err(5 [RDS Server Error: The server has denied access to the RDS Handler used to access this page. See the Server Administrator for more information about server security settings.] [RDSServer.DataFactory] True)
+  biz echo='echo:safe:1'
+end

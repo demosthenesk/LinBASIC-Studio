@@ -1112,6 +1112,7 @@ void vb_project_codepage(int cp)
 #endif
 }
 const char *vb_argv0(void) { return g_argc > 0 ? g_argv[0] : "program"; }
+int vb_main_args(char ***argv) { *argv = g_argv; return g_argc; }   /* (the command line as main got it: lbvc --rdsd) */
 vbs vb_command(void)
 {
     char buf[4096]; size_t k = 0; buf[0] = 0;

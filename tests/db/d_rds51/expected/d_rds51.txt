@@ -1,0 +1,269 @@
+T1 https
+  proxy=Object
+  query: Recordset state=1 loc=3 cur=3 lock=4 fields=3
+    ID:3/4/7A Name:202/30/6A Price:6/8/7A
+  query rows: count=4
+    Long 1 'one' C1.5
+    Long 2 'two' C2.5
+    Long 3 'three' C3.5
+    Long 4 'four' C4.5
+  after submit: count=1
+    Long 1 'uno'
+  err query bad: -2147217900 [The SELECT statement includes a reserved word or an argument name that is misspelled or missing, or the punctuation is incorrect.] [Microsoft JET Database Engine]
+  remote create: Recordset state=1 loc=3 cur=3 lock=4 fields=2
+    ID:3/4/14 Name:200/20/64
+  exec=2 fetch=3
+  trace: rs2 rs4
+  dc rows: count=4
+    Long 1 'uno'
+    Long 2 'two'
+    Long 3 'three'
+    Long 4 'four'
+  dc rows2: count=4
+    Long 1 'uno'
+    Long 2 'two'
+    Long 3 'three'
+    Long 4 'vier'
+  trace: rs2 rs4
+  err query https on http: -2147012867 [Internet Client Error: Cannot Connect to Server.] [Microsoft ADO/RDS]
+  err query https port 1: -2147012867 [Internet Client Error: Cannot Connect to Server.] [Microsoft ADO/RDS]
+  err query wrong name: -2147012858 [Internet Client Error. (0x80072f06)] [Microsoft ADO/RDS]
+  err dc wrong name: -2147012858 [Internet Client Error. (0x80072f06)] [Microsoft ADO/RDS]
+  trace: rs2 rs4 err(12038 [Internet Client Error. (0x80072f06)] [Microsoft ADO/RDS] True)
+  err dc https on http: -2147012867 [Internet Client Error: Cannot Connect to Server.] [Microsoft ADO/RDS]
+  trace: rs2 rs4 err(12029 [Internet Client Error: Cannot Connect to Server.] [Microsoft ADO/RDS] True)
+T2 handler
+  h1 ById(2): count=1
+    Long 2 'two' C2.5
+   trace: rs2 rs4
+  h2 Between(1,3): count=3
+    Long 1 'uno'
+    Long 2 'two'
+    Long 3 'three'
+   trace: rs2 rs4
+  h3 NameIs('two'): count=1
+    Long 2 'two'
+   trace: rs2 rs4
+  h4 All: count=4
+    Long 1 'uno' C1.5
+    Long 2 'two' C2.5
+    Long 3 'three' C3.5
+    Long 4 'vier' C4.5
+   trace: rs2 rs4
+  h5 byid(3): count=1
+    Long 3 'three' C3.5
+   trace: rs2 rs4
+  h6 ById( 2 ): count=1
+    Long 2 'two' C2.5
+   trace: rs2 rs4
+  h7 ById(2,3): count=1
+    Long 2 'two' C2.5
+   trace: rs2 rs4
+  err h8 ById(): -2147217900 [Syntax error (missing operator) in query expression 'ID ='.] [Microsoft JET Database Engine]
+   trace: rs2 rs4 err(3604 [Syntax error (missing operator) in query expression 'ID ='.] [Microsoft JET Database Engine] True)
+  err h9 Unknown(1): -2147217900 [Invalid SQL statement; expected 'DELETE', 'INSERT', 'PROCEDURE', 'SELECT', or 'UPDATE'.] [Microsoft JET Database Engine]
+   trace: rs2 rs4 err(3604 [Invalid SQL statement; expected 'DELETE', 'INSERT', 'PROCEDURE', 'SELECT', or 'UPDATE'.] [Microsoft JET Database Engine] True)
+  err h10 plain SQL: -2147217900 [Invalid SQL statement; expected 'DELETE', 'INSERT', 'PROCEDURE', 'SELECT', or 'UPDATE'.] [Microsoft JET Database Engine]
+   trace: rs2 rs4 err(3604 [Invalid SQL statement; expected 'DELETE', 'INSERT', 'PROCEDURE', 'SELECT', or 'UPDATE'.] [Microsoft JET Database Engine] True)
+  err h11 Blank(1): -2147217900 [Invalid SQL statement; expected 'DELETE', 'INSERT', 'PROCEDURE', 'SELECT', or 'UPDATE'.] [Microsoft JET Database Engine]
+   trace: rs2 rs4 err(3604 [Invalid SQL statement; expected 'DELETE', 'INSERT', 'PROCEDURE', 'SELECT', or 'UPDATE'.] [Microsoft JET Database Engine] True)
+  err h12 NoSql(1): -2147217900 [Invalid SQL statement; expected 'DELETE', 'INSERT', 'PROCEDURE', 'SELECT', or 'UPDATE'.] [Microsoft JET Database Engine]
+   trace: rs2 rs4 err(3604 [Invalid SQL statement; expected 'DELETE', 'INSERT', 'PROCEDURE', 'SELECT', or 'UPDATE'.] [Microsoft JET Database Engine] True)
+  h13 ById(2)+space: count=1
+    Long 2 'two' C2.5
+   trace: rs2 rs4
+  err h14 ById: -2147217900 [Syntax error (missing operator) in query expression 'ID ='.] [Microsoft JET Database Engine]
+   trace: rs2 rs4 err(3604 [Syntax error (missing operator) in query expression 'ID ='.] [Microsoft JET Database Engine] True)
+  h15 data source=r51: count=4
+    Long 1 'uno' C1.5
+    Long 2 'two' C2.5
+    Long 3 'three' C3.5
+    Long 4 'vier' C4.5
+   trace: rs2 rs4
+  h16 R51;Extra=1: count=4
+    Long 1 'uno' C1.5
+    Long 2 'two' C2.5
+    Long 3 'three' C3.5
+    Long 4 'vier' C4.5
+   trace: rs2 rs4
+  h17 Provider=Foo;R51: count=4
+    Long 1 'uno' C1.5
+    Long 2 'two' C2.5
+    Long 3 'three' C3.5
+    Long 4 'vier' C4.5
+   trace: rs2 rs4
+  h18 Data Source = R51: count=4
+    Long 1 'uno' C1.5
+    Long 2 'two' C2.5
+    Long 3 'three' C3.5
+    Long 4 'vier' C4.5
+   trace: rs2 rs4
+  err h19 R51: -2147467259 [[Microsoft][ODBC Driver Manager] Data source name not found and no default driver specified] [Microsoft OLE DB Provider for ODBC Drivers]
+   trace: rs2 rs4 err(16389 [[Microsoft][ODBC Driver Manager] Data source name not found and no default driver specified] [Microsoft OLE DB Provider for ODBC Drivers] True)
+  err h20 Nope: -2147024891 [RDS Server Error: The server has denied access to the RDS Handler used to access this page. See the Server Administrator for more information about server security settings.] [RDSServer.DataFactory]
+   trace: rs2 rs4 err(5 [RDS Server Error: The server has denied access to the RDS Handler used to access this page. See the Server Administrator for more information about server security settings.] [RDSServer.DataFactory] True)
+  err h21 R51NO: -2147024891 [RDS Server Error: The server has denied access to the RDS Handler used to access this page. See the Server Administrator for more information about server security settings.] [RDSServer.DataFactory]
+   trace: rs2 rs4 err(5 [RDS Server Error: The server has denied access to the RDS Handler used to access this page. See the Server Administrator for more information about server security settings.] [RDSServer.DataFactory] True)
+  err h22 R51NA: -2147024891 [RDS Server Error: The server has denied access to the RDS Handler used to access this page. See the Server Administrator for more information about server security settings.] [RDSServer.DataFactory]
+   trace: rs2 rs4 err(5 [RDS Server Error: The server has denied access to the RDS Handler used to access this page. See the Server Administrator for more information about server security settings.] [RDSServer.DataFactory] True)
+  err h23 R51EMPTY: -2147467259 [[Microsoft][ODBC Driver Manager] Data source name not found and no default driver specified] [Microsoft OLE DB Provider for ODBC Drivers]
+   trace: rs2 rs4 err(16389 [[Microsoft][ODBC Driver Manager] Data source name not found and no default driver specified] [Microsoft OLE DB Provider for ODBC Drivers] True)
+  h24 R51RO: count=4
+    Long 1 'uno' C1.5
+    Long 2 'two' C2.5
+    Long 3 'three' C3.5
+    Long 4 'vier' C4.5
+   trace: rs2 rs4
+  h25 R51U: count=4
+    Long 1 'uno' C1.5
+    Long 2 'two' C2.5
+    Long 3 'three' C3.5
+    Long 4 'vier' C4.5
+   trace: rs2 rs4
+  h26 R51V: count=4
+    Long 1 'uno' C1.5
+    Long 2 'two' C2.5
+    Long 3 'three' C3.5
+    Long 4 'vier' C4.5
+   trace: rs2 rs4
+  err h27 the client's own: -2147024891 [RDS Server Error: The server has denied access to the RDS Handler used to access this page. See the Server Administrator for more information about server security settings.] [RDSServer.DataFactory]
+   trace: rs2 rs4 err(5 [RDS Server Error: The server has denied access to the RDS Handler used to access this page. See the Server Administrator for more information about server security settings.] [RDSServer.DataFactory] True)
+  err h30 msdfmap.ini: -2147024891 [RDS Server Error: The server has denied access to the RDS Handler used to access this page. See the Server Administrator for more information about server security settings.] [RDSServer.DataFactory]
+   trace: rs2 rs4 err(5 [RDS Server Error: The server has denied access to the RDS Handler used to access this page. See the Server Administrator for more information about server security settings.] [RDSServer.DataFactory] True)
+  err h31 nope.ini: -2147024891 [RDS Server Error: The server has denied access to the RDS Handler used to access this page. See the Server Administrator for more information about server security settings.] [RDSServer.DataFactory]
+   trace: rs2 rs4 err(5 [RDS Server Error: The server has denied access to the RDS Handler used to access this page. See the Server Administrator for more information about server security settings.] [RDSServer.DataFactory] True)
+  err h32 Nope.Handler: -2147024891 [RDS Server Error: The RDS Handler used to access this page is not recognized as a safe handler by the server. See the Server Administrator for more information about server security settings.] [RDSServer.DataFactory]
+   trace: rs2 rs4 err(5 [RDS Server Error: The RDS Handler used to access this page is not recognized as a safe handler by the server. See the Server Administrator for more information about server security settings.] [RDSServer.DataFactory] True)
+  h33 lower case: count=1
+    Long 4 'vier' C4.5
+   trace: rs2 rs4
+  h34 rds51b own: count=2
+    Long 1 'uno'
+    Long 2 'two'
+   trace: rs2 rs4
+  h35 rds51b Two: count=1
+    Long 2 'two'
+   trace: rs2 rs4
+  h36 rds51b Two(): count=1
+    Long 2 'two'
+   trace: rs2 rs4
+  h37 rds51b Short own SQL: count=1
+    Long 3
+   trace: rs2 rs4
+  err h38 no handler: -2147467259 [[Microsoft][ODBC Driver Manager] Data source name not found and no default driver specified] [Microsoft OLE DB Provider for ODBC Drivers]
+   trace: rs2 rs4 err(16389 [[Microsoft][ODBC Driver Manager] Data source name not found and no default driver specified] [Microsoft OLE DB Provider for ODBC Drivers] True)
+  w1 R51: count=1
+    Long 1 'eins' C1.5
+   trace: rs2 rs4 rs2 rs4
+  err w2 R51RO submit: -2147024891 [RDS Server Error: The server has denied access to the RDS Handler used to access this page. See the Server Administrator for more information about server security settings.] [RDSServer.DataFactory]
+  w2 R51RO: count=1
+    Long 1 'eins' C1.5
+   trace: rs2 rs4 err(5 [RDS Server Error: The server has denied access to the RDS Handler used to access this page. See the Server Administrator for more information about server security settings.] [RDSServer.DataFactory] True) rs2 rs4
+  w3 R51U: count=1
+    Long 1 'drei' C1.5
+   trace: rs2 rs4 rs2 rs4
+  log: user=IUSR, hr=80070005, datetime=<time>
+  log: user=IUSR, hr=80070005, datetime=<time>
+  log: user=IUSR, hr=80070005, datetime=<time>
+  log: user=IUSR, hr=80070005, datetime=<time>
+  log: user=IUSR, hr=80070005, datetime=<time>
+T3 async
+  a1 upfront: before=4 trace:
+  a1 upfront: returned ready=2 trace: rs2-
+  a1 upfront: done ready=4 trace: rs4+1
+  a1 upfront rows: count=4
+    Long 1 'drei'
+    Long 2 'two'
+    Long 3 'three'
+    Long 4 'vier'
+  a2 background: before=4 trace:
+  a2 background: returned ready=2 trace: rs2-
+  a2 background: done ready=4 trace: rs4+1
+  a2 background rows: count=2
+    Long 3 'three'
+    Long 4 'vier'
+  a3 fetchasync: before=4 trace:
+  a3 fetchasync: returned ready=2 trace: rs2-
+  a3 fetchasync: done ready=4 trace: rs4+1
+  a3 fetchasync rows: count=2
+    Long 1 'drei'
+    Long 2 'two'
+  a4 https: before=4 trace:
+  a4 https: returned ready=2 trace: rs2-
+  a4 https: done ready=4 trace: rs4+1
+  a4 https rows: count=1
+    Long 4
+  a5 bad sql: before=4 trace:
+  a5 bad sql: returned ready=2 trace: rs2-
+  a5 bad sql: done ready=4 trace: rs4- err(3639 [The Microsoft Jet database engine cannot find the input table or query 'nowhere'.  Make sure it exists and that its name is spelled correctly.] [Microsoft JET Database Engine] True)
+  a5 bad sql rows: Nothing
+  a6 port 1: before=4 trace:
+  a6 port 1: returned ready=2 trace: rs2-
+  a6 port 1: done ready=4 trace: rs4- err(12029 [Internet Client Error: Cannot Connect to Server.] [Microsoft ADO/RDS] True)
+  a6 port 1 rows: Nothing
+  a7 no server: before=4 trace:
+  a7 no server: returned ready=2 trace: rs2-
+  a7 no server: done ready=4 trace: rs4+1
+  a7 no server rows: count=1
+    Long 2
+  c1: returned ready=2 trace: rs2-
+  c1: cancelled ready=4 trace: rs4-
+  c1: later ready=4 trace:
+  c1 rows: Nothing
+  c2: ready=4 trace:
+  err d1 refresh again: 4113 [Operation cannot be performed while async operation is pending.] [Microsoft ADO/RDS]
+  d1: returned ready=2 trace: rs2- err(4113 [Operation cannot be performed while async operation is pending.] [Microsoft ADO/RDS] True) err(4113 [Operation cannot be performed while async operation is pending.] [Microsoft ADO/RDS] True)
+  d1: done ready=4 trace: rs4+1
+  d1 rows: count=1
+    Long 1
+  err p1 connect: 4113 [Operation cannot be performed while async operation is pending.] [Microsoft ADO/RDS]
+  p1: sql=SELECT ID FROM T51 WHERE ID = 2 ready=2 trace: rs2- err(4113 [Operation cannot be performed while async operation is pending.] [Microsoft ADO/RDS] True)
+  p1: done ready=4 trace: rs4+1
+  e1: Nothing
+  err e1 count: 91 [Object variable or With block variable not set] [Rds51]
+  e1: done ready=4 trace: rs2- rs4+1
+  s1: returned ready=4 trace:
+  s1: done ready=4 trace:
+  s1 server: count=1
+    Long 1 'async'
+  err s2 submit: -2147217887 [The changes you requested to the table were not successful because they would create duplicate values in the index, primary key, or relationship.  Change the data in the field or fields that contain duplicate data, remove the index, or redefine the index to permit duplicate entries and try again.] [Microsoft JET Database Engine]
+  s2: returned ready=4 trace: err(3617 [The changes you requested to the table were not successful because they would create duplicate values in the index, primary key, or relationship.  Change the data in the field or fields that contain duplicate data, remove the index, or redefine the index to permit duplicate entries and try again.] [Microsoft JET Database Engine] True)
+  s2: done ready=4 trace:
+T4 business objects
+  proxy=Object
+  echo='echo:a:1' 'echo:b:1'
+  sum=Double 5.25
+  kinds=Integer/2 Long/3 String/8 Null/1 Currency/6 Date/7 Boolean/11 Double/5 Single/4 Byte/17
+  kinds array=Variant()/8204
+  kinds empty=Empty/0
+  err kinds decimal: -2147024846 [Unexpected error. (0x80070032)] [Microsoft ADO/RDS]
+  err kinds object: -2147467262 [No such interface is supported.] [Microsoft ADO/RDS]
+  getlist: Recordset state=1 loc=3 cur=3 lock=4 fields=3
+    ID:3/4/7A Name:202/30/6A Price:6/8/7A
+  getlist rows: count=4
+    Long 1 'async' C1.5
+    Long 2 'two' C2.5
+    Long 3 'three' C3.5
+    Long 4 'vier' C4.5
+  countrows=Long 4
+  saverows=Long 5
+  after saverows: count=5
+    Long 1 'biz'
+    Long 2 'two'
+    Long 3 'three'
+    Long 4 'vier'
+    Long 9 'nine'
+  twice=10
+  addto=Long 80 n=8
+  err fail: -2147221497 [failure 7] [LbRds51Biz.Orders]
+  arr=(Integer 1,'two',Double 3.5,Null)
+  nada=Empty
+  nextday=2026-02-04
+  nors=Nothing
+  err title: 450 [Wrong number of arguments or invalid property assignment] [Rds51]
+  nope=Empty
+  https echo='echo:s:1'
+  notthere=Empty
+  err fso: -2147024891 [Unexpected error. (0x80070005)] [Microsoft ADO/RDS]
+  local=Object 'echo:l:1' 'echo:m:2'
+end

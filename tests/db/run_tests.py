@@ -94,6 +94,59 @@ def sqlite_odbc():
     return any('sqlite3' in n for n in names)
 
 
+def free_port():
+    import socket
+    sk = socket.socket(); sk.bind(('127.0.0.1', 0)); port = sk.getsockname()[1]; sk.close()
+    return port
+
+
+def rds_server(n, rdsf, work, rt, env):
+    """the server of RDS of a test (rds.txt): its first line the variable of its http:// URL; then KEY=VALUE lines
+    (Phase 51) - https=VAR: https too (a certificate of 127.0.0.1 made by openssl), badname=VAR: https://localhost
+    (a name the certificate has not), ini=1: the customization files of the handler in the test's folder (-i),
+    map=C:\\FOLDER: that folder of the clients is the test's (-m), biz=PROJECT.vbp: the server with the business
+    objects of that ActiveX DLL (lbvc --rdsd), args=...: more of lbrdsd's options (-S). The process, or None"""
+    import time
+    lines = [ln.strip() for ln in open(rdsf).read().splitlines() if ln.strip()]
+    var, opts = lines[0], dict(ln.split('=', 1) for ln in lines[1:] if '=' in ln)
+    tool = os.environ.get('LBRDSD') or os.path.join(rt, 'db', 'lbrdsd')   # (Wine: the native tool, LBRDSD)
+    if not os.path.exists(tool):
+        print(f"---- {n}: needs the server of RDS runtime/db/lbrdsd (sh runtime/db/build.sh; for Wine: LBRDSD=...)")
+        return None
+    if 'biz' in opts:                           # lbvc --rdsd: a server of its own with the business objects
+        tool = os.path.join(work, 'rdsd')
+        r = subprocess.run([sys.executable, os.path.join(HERE, '..', '..', 'compiler', 'lbvc.py'), '--rdsd',
+                            os.path.join(work, opts['biz']), '-o', tool], capture_output=True, text=True, env=oracle_env())
+        if r.returncode or not os.path.exists(tool):
+            print(f"---- {n}: lbvc --rdsd failed: {r.stderr[-800:]}")
+            return None
+    port = free_port()
+    args = [tool, '-a', '127.0.0.1', '-p', str(port), '-q']
+    env[var] = f'http://127.0.0.1:{port}'
+    if 'https' in opts:
+        if not shutil.which('openssl'):
+            print(f"---- {n}: needs openssl (the certificate of the https server of the test)")
+            return None
+        cert, key = os.path.join(work, 'cert.pem'), os.path.join(work, 'key.pem')
+        subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=127.0.0.1',
+                        '-addext', 'subjectAltName=DNS:127.0.0.1,IP:127.0.0.1', '-keyout', key, '-out', cert],
+                       capture_output=True, check=True)
+        sport = free_port()
+        args += ['-s', str(sport), '-c', cert, '-k', key]
+        env[opts['https']] = f'https://127.0.0.1:{sport}'
+        env['SSL_CERT_FILE'] = cert             # (the program trusts it, as Windows trusts IIS's certificate)
+        if 'badname' in opts:
+            env[opts['badname']] = f'https://localhost:{sport}'
+    if opts.get('ini'):
+        args += ['-i', work]
+    if 'map' in opts:
+        args += ['-m', f"{opts['map']}={work}"]
+    args += opts.get('args', '').split()
+    p = subprocess.Popen(args, cwd=work, env=oracle_env())
+    time.sleep(0.5)
+    return p
+
+
 def main():
     names = sys.argv[1:] or sorted(os.path.basename(d) for d in glob.glob(os.path.join(HERE, '*')) if os.path.isdir(d)
                                    and glob.glob(os.path.join(d, '*.vbp')))
@@ -138,12 +191,26 @@ def main():
                 shutil.copy(fp, work)
             elif os.path.isdir(fp) and f != 'expected':     # (folders of data files: d_isamxlsrd)
                 shutil.copytree(fp, os.path.join(work, f))
+        keepreg = os.environ.get('LBVC_REGISTRY')
+        rdsf = os.path.join(src, 'rds.txt')
+        biz = [ln.split('=', 1)[1].strip() for ln in (open(rdsf).read().splitlines() if os.path.exists(rdsf) else [])
+               if ln.startswith('biz=')]
+        if biz:                                 # the business objects in the program too (DataSpace.CreateObject(.., ""):
+            from lbvc.driver import register_component      # an ActiveX DLL registered on the client, as on Windows)
+            os.environ['LBVC_REGISTRY'] = os.path.join(work, 'components.json')
+            register_component(os.path.join(work, biz[0]))
         try:
             csrc, _ = compile_project([vbp])
         except Exception as e:
             print(f"FAIL {n} (compile): {e}")
             failed += 1
             continue
+        finally:
+            if biz:
+                if keepreg is None:
+                    os.environ.pop('LBVC_REGISTRY', None)
+                else:
+                    os.environ['LBVC_REGISTRY'] = keepreg
         # the program has the name VB6 gives it (ExeName32): a test that starts itself (Shell App.EXEName: d_lock27)
         exen = 'prog'
         for ln in open(vbp, encoding='latin-1').read().splitlines():
@@ -166,17 +233,11 @@ def main():
         rdsd = None
         rdsf = os.path.join(src, 'rds.txt')     # a server of RDS for the test (Phase 41): lbrdsd on a free port of this
         if os.path.exists(rdsf):                # computer, its URL in the variable rds.txt names
-            import socket
-            sk = socket.socket(); sk.bind(('127.0.0.1', 0)); port = sk.getsockname()[1]; sk.close()
-            tool = os.environ.get('LBRDSD') or os.path.join(rt, 'db', 'lbrdsd')   # (Wine: the native tool, LBRDSD)
-            if not os.path.exists(tool):
-                print(f"---- {n}: needs the server of RDS runtime/db/lbrdsd (sh runtime/db/build.sh; for Wine: LBRDSD=...)")
+            rds = rds_server(n, rdsf, work, rt, env)
+            if rds is None:
                 pending += 1
                 continue
-            rdsd = subprocess.Popen([tool, '-a', '127.0.0.1', '-p', str(port), '-q'], cwd=work, env=oracle_env())
-            import time
-            time.sleep(0.5)
-            env[open(rdsf).read().strip()] = f'http://127.0.0.1:{port}'
+            rdsd = rds
         cmd = [exe]
         if target != 'linux':                             # Wine on a virtual X screen (Xvfb)
             cmd = ['xvfb-run', '-a', '-s', '-screen 0 1024x768x24', 'wine', exe]

@@ -7161,6 +7161,19 @@ static void install_filters()
     QObject::connect(app, &QApplication::focusChanged, on_focus_changed);
 }
 
+/* the background work of the runtime's libraries (lib.c vb_idle_run: RDS's asynchronous Refresh): a timer of the
+ * event loop asks it while something waits */
+static QTimer *idle_timer;
+static void idle_wake(void)
+{
+    if (!app) return;
+    if (!idle_timer) {
+        idle_timer = new QTimer();
+        idle_timer->setInterval(20);
+        QObject::connect(idle_timer, &QTimer::timeout, []() { if (!vb_idle_run()) idle_timer->stop(); });
+    }
+    if (!idle_timer->isActive()) idle_timer->start();
+}
 static void monkey_start();
 static void doevents_hook(void)
 {
@@ -7555,6 +7568,7 @@ static struct Init {
     Init()
     {
         vb_doevents_hook = doevents_hook; vb_sendkeys_hook = sendkeys_hook; vb_appactivate_hook = appactivate_hook;
+        vb_idle_wake_hook = idle_wake;
 #ifndef _WIN32
         vb_createobject_hook = ieapp_create;     /* InternetExplorer.Application (ocx_web.inc, Phase 34) */
 #endif

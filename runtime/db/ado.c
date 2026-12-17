@@ -183,6 +183,7 @@ static vbvar odbc_openschema(acn *c, int what, const char *rtable);
 static void odbc_refresh_params(acmd *cmd);
 static int odbc_pending(ars *r);
 static int cursor_write(void *ctx, struct drs *d, int op);
+static int rds_update_batch(ars *r);           /* (rds.inc) */
 static int shape_open(ars *r, acn *c, const char *text, int locktype);
 static vbvar chap_value(ars *p, int col);
 static void chap_sync(ars *ch);
@@ -915,10 +916,16 @@ static int udl_expand(acn *c)
     return 0;
 }
 
+static char *rds_cs_mapped(const char *cs);     /* (rds.inc: the server's -m; 0 outside the server) */
 static int cn_open(acn *c)
 {
     if (c->state) { raise(3705, SRC_CN, MSG_OPEN); return -1; }
     if (udl_expand(c)) return -1;
+    if (c->cs) {                                /* the server of RDS (lbrdsd -m): the folders of its clients are its own,
+                                                   for its business objects' connections too */
+        char *m = rds_cs_mapped(c->cs);
+        if (m) { free(c->cs); c->cs = m; }
+    }
     {   /* MSDataShape: the provider under it opens the data, the shape commands are ours */
         char *pv = cs_get(c->cs ? c->cs : "", "Provider");
         int shape = pv && !strncasecmp(pv, "MSDataShape", 11);
@@ -977,6 +984,18 @@ static int cn_open(acn *c)
             jbuf n = { 0 };
             jb_s(&n, "Provider="); jb_s(&n, pv); jb_s(&n, ";"); jb_s(&n, c->cs);
             free(c->cs); c->cs = n.p;
+        } else if (!sp) {                       /* no provider: MSDASQL, its Data Source the name of a DSN (VB6 oracle
+                                                   d_rds51: "Data Source=R51" -> IM002 of the driver manager) */
+            static const char *const K[] = { "DSN", "Driver", "DBQ", "FILEDSN", "Extended Properties", 0 };
+            char *ds = cs_get(c->cs, "Data Source");
+            int other = 0;
+            for (int k = 0; K[k] && ds; k++) { char *v = cs_get(c->cs, K[k]); if (v) { other = 1; free(v); } }
+            if (ds && *ds && !other) {
+                jbuf n = { 0 };
+                jb_s(&n, "DSN="); jb_s(&n, ds); jb_s(&n, ";"); jb_s(&n, c->cs);
+                free(c->cs); c->cs = n.p;
+            }
+            free(ds);
         }
         free(sp);
     }
@@ -1622,7 +1641,13 @@ static int to_memory(ars *r, int keepcn)
         k++;
     }
     vbobj keepbase = r->base; vb_oaddref(keepbase);
+    /* the base table and its key stay with the rows (a disconnected recordset that gets its ActiveConnection again
+       writes them with UpdateBatch: a business object of RDS, VB6 oracle d_rds51) */
+    struct otarget *keep_t = r->ot;
+    r->ot = 0;
+    if (!keep_t && !r->memdb && b->base && r->db) { ars tmp; memset(&tmp, 0, sizeof tmp); jet_target(&tmp, DB(b->db), b); keep_t = tmp.ot; }
     int e = make_memory(r, defs, n);
+    if (!r->ot) r->ot = keep_t; else ot_free(keep_t);
     vb_orelease(keepbase);
     if (!e) {
         drs *m = (drs *)vb_oid(r->base);
@@ -2375,7 +2400,7 @@ static vbvar rs_member2(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     }
     if (!strcmp(name, "addnew")) { if (!odbc_pending(r)) addnew_m(r, argc, argv); return vb_v_empty(); }
     if (!strcmp(name, "update")) { if (!odbc_pending(r)) update_m(r, argc, argv); return vb_v_empty(); }
-    if (!strcmp(name, "updatebatch")) { update_batch(r); return vb_v_empty(); }
+    if (!strcmp(name, "updatebatch")) { if (r->rds) rds_update_batch(r); else update_batch(r); return vb_v_empty(); }
     if (!strcmp(name, "cancelupdate") || !strcmp(name, "cancelbatch")) {
         if (v->editmode) { int f; rs_member(r->view, "cancelupdate", VBM_METHOD, 0, 0, &f); if (vb_errpend) vb_err_clear_pending(); }
         if (name[6] == 'b') cancel_batch(r);

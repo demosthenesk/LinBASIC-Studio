@@ -828,7 +828,26 @@ vb_i32 vb_qbcolor(vb_i32 c)
     return t[c];
 }
 void (*vb_doevents_hook)(void);
-void vb_doevents(void) { fflush(stdout); if (vb_doevents_hook) vb_doevents_hook(); vb_comhost_poll(); }
+/* the work of the runtime's libraries that goes on in the background (RDS: an asynchronous Refresh, Phase 51): each
+ * function takes what has ended and gives how much is still waiting; DoEvents and the event loop of the forms (its
+ * timer, started by vb_idle_wake_hook) call them */
+static int (*idle_fns[8])(void);
+static int idle_n;
+void (*vb_idle_wake_hook)(void);
+void vb_idle_add(int (*fn)(void))
+{
+    int known = 0;
+    for (int i = 0; i < idle_n; i++) if (idle_fns[i] == fn) known = 1;
+    if (!known && idle_n < 8) idle_fns[idle_n++] = fn;
+    if (vb_idle_wake_hook) vb_idle_wake_hook();
+}
+int vb_idle_run(void)
+{
+    int k = 0;
+    for (int i = 0; i < idle_n; i++) k += idle_fns[i]();
+    return k;
+}
+void vb_doevents(void) { fflush(stdout); if (vb_doevents_hook) vb_doevents_hook(); vb_comhost_poll(); if (idle_n) vb_idle_run(); }
 
 /* ---------------------------------------------------------------- Like
  * ? one character, * any characters, # a digit, [list] [!list] with ranges a-z;
