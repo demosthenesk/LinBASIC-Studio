@@ -1,4 +1,5 @@
-"""Utility > Groups/Users... and Utility > SYSTEM.MD?... of the Visual Data Manager (phase 39): the users, groups and
+"""Utility > Groups/Users..., Utility > SYSTEM.MD?... (phase 39) and Utility > Workgroup Administrator... (phase 52) of
+the Visual Data Manager: the users, groups and
 permissions of the Jet workgroup that the runtime's DAO keeps (runtime/db/daosec.inc), as VisData of VB6 shows them:
 the groups and users with their PIDs and passwords, which groups a user is in, and the permissions and owners of the
 tables and queries of the open database."""
@@ -339,3 +340,69 @@ class GroupsUsersDialog(QDialog):
             self.set_owner(obj, who)
         except RtError as e:
             self.vd.show_error(e)
+
+
+class WorkgroupAdminDialog(QDialog):
+    """Utility > Workgroup Administrator (phase 52): the workgroup file of the next logins; Create... makes a new one as
+    Jet 4 makes it through ADOX (Catalog.Create with "Jet OLEDB:Create System Database=True": the accounts admin,
+    Creator and Engine, the groups Admins and Users, admin with no password), Join... uses one that is there"""
+
+    def __init__(self, vd):
+        super().__init__(vd)
+        self.vd = vd
+        self.setWindowTitle("Workgroup Administrator")
+        lay = QVBoxLayout(self)
+        lay.addWidget(QLabel("The workgroup information file the next logins use:"))
+        self.current = QLabel()
+        lay.addWidget(self.current)
+        row = QHBoxLayout()
+        for text, fn in (("&Create...", self.ui_create), ("&Join...", self.ui_join), ("E&xit", self.accept)):
+            b = QPushButton(text)
+            b.clicked.connect(lambda _c=False, f=fn: f())
+            row.addWidget(b)
+        lay.addLayout(row)
+        self.refresh()
+
+    def refresh(self):
+        self.current.setText(f"Workgroup: {self.vd.s.systemdb or '(none)'}")
+
+    def create(self, path):
+        """a new workgroup file at path (Jet: 3204 when it is there), then joined"""
+        self.vd.s.start()
+        cat = self.vd.s.srv.create("ADOX.Catalog")
+        cat.call("Create", f"Provider=Microsoft.Jet.OLEDB.4.0;Data Source={path};Jet OLEDB:Create System Database=True")
+        try:
+            cat.get("ActiveConnection").call("Close")
+        except (RtError, AttributeError):
+            pass
+        return self.join(path)
+
+    def join(self, path):
+        ok = self.vd.join_workgroup(path)
+        self.refresh()
+        return ok
+
+    def _path(self, save):
+        from PyQt6.QtWidgets import QFileDialog
+        if self.vd.quiet:
+            return self.vd.answers.pop(0) if self.vd.answers else ""
+        f = "Workgroup Files (*.mdw);;All Files (*.*)"
+        if save:
+            return QFileDialog.getSaveFileName(self, "New Workgroup Information File", "System.mdw", f)[0]
+        return QFileDialog.getOpenFileName(self, "Select Workgroup Information File", self.vd.s.systemdb or "", f)[0]
+
+    def ui_create(self):
+        path = self._path(True)
+        if not path:
+            return False
+        try:
+            return self.create(path)
+        except RtError as e:
+            self.vd.show_error(e)
+            return False
+
+    def ui_join(self):
+        path = self._path(False)
+        if not path:
+            return False
+        return self.join(path)

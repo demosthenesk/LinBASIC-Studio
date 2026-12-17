@@ -1,0 +1,67 @@
+DAO 3.6
+== Paradox 7.x
+  ! OpenDatabase '<dir>\i52\p7' Paradox 7.x;: 3219 Invalid operation.
+  ! OpenDatabase '<dir>\i52\p7\x.db' Paradox 7.x;: 3044 '<dir>\i52\p7\x.db' is not a valid path.  Make sure that the path name is spelled correctly and that you are connected to the server on which the file resides.
+  ! OpenDatabase '<dir>\i52\nofolder' Paradox 7.x;: 3044 '<dir>\i52\nofolder' is not a valid path.  Make sure that the path name is spelled correctly and that you are connected to the server on which the file resides.
+  ! SELECT * INTO [Paradox 7.x;DATABASE=<dir>\i52\p7].P FROM T: 3219 Invalid operation.
+  ! INSERT INTO [Paradox 7.x;DATABASE=<dir>\i52\p7].P SELECT * FROM T: 3219 Invalid operation.
+  ! SELECT * INTO P IN '' [Paradox 7.x;DATABASE=<dir>\i52\p7] FROM T: 3219 Invalid operation.
+  ! Append link LP7: 3219 Invalid operation.
+== the formats Jet does not have
+  ! OpenDatabase '<dir>\i52' Paradox 8.x;: 3170 Could not find installable ISAM.
+  ! OpenDatabase '<dir>\i52' Lotus WKS;: 3170 Could not find installable ISAM.
+  ! OpenDatabase '<dir>\i52' HTML;: 3170 Could not find installable ISAM.
+  ! OpenDatabase '<dir>\i52' Lotus WK5;: 3170 Could not find installable ISAM.
+  ! OpenDatabase '<dir>\i52' Excel 2000;: 3170 Could not find installable ISAM.
+  ! SELECT * INTO [HTML;DATABASE=<dir>\i52].[X.htm] FROM T: 3170 Could not find installable ISAM.
+== ADO
+  ok SELECT * INTO [HTML Export;DATABASE=<dir>\i52].[A.htm] FROM T (2)
+  ok SELECT * INTO [Lotus WK1;DATABASE=<dir>\i52\a.wk1].A FROM T (2)
+  ok SELECT * INTO [Lotus WK3;DATABASE=<dir>\i52\a.wk3].A FROM T (2)
+-- ADO HTML Import; <dir>\i52\A.htm: SELECT * FROM [A]
+   fields ID:3 Name:202 Amount:6 Born:7
+    1|'one'|1.5|#2020-01-02 00:00:00#
+    2|'two'|-2|#2021-03-04 05:06:07#
+  ok read
+-- ADO HTML Import;HDR=No; <dir>\i52\A.htm: SELECT * FROM [A]
+   fields F1:202 F2:202 F3:202 F4:202
+    'ID'|'Name'|'Amount'|'Born'
+    '1'|'one'|'1,50 €'|'2/1/2020'
+    '2'|'two'|'-2,00 €'|'4/3/2021 5:06:07'
+  ok read
+-- ADO Lotus WK1; <dir>\i52\a.wk1: SELECT * FROM A
+   fields ID:5 Name:202 Amount:6 Born:7
+    1|'one'|1.5|#2020-01-02 00:00:00#
+    2|'two'|-2|#2021-03-04 05:06:07#
+  ok read
+-- ADO Lotus WK3; <dir>\i52\a.wk3: SELECT * FROM A
+   fields ID:5 Name:202 Amount:6 Born:7
+    1|'one'|1.5|#2020-01-02 00:00:00#
+    2|'two'|-2|#2021-03-04 05:06:07#
+  ok read
+-- ADO Lotus WK1; <dir>\i52\a.wk1: INSERT INTO A (ID, Name) VALUES (3, 'three')
+  ok (1)
+-- ADO Lotus WK1; <dir>\i52\a.wk1: UPDATE A SET Name = 'x'
+  ! -2147217887 Field cannot be updated.
+-- ADO Lotus WK1; <dir>\i52\a.wk1: DELETE FROM A
+  ! -2147467259 Deleting data in a linked table is not supported by this ISAM.
+-- ADO Lotus WK1; <dir>\i52\a.wk1: SELECT ID, Name FROM A
+   fields ID:5 Name:202
+    1|'one'
+    2|'two'
+    3|'three'
+  ok read
+-- ADO HTML Import; <dir>\i52\A.htm: INSERT INTO A (ID) VALUES (3)
+  ! -2147467259 Operation must use an updateable query.
+-- ADO HTML Export; <dir>\i52: SELECT * INTO [B.htm] FROM [MS Access;DATABASE=<dir>\src52.mdb].T
+  ok (2)
+-- ADO HTML Import; <dir>\i52\B.htm: SELECT * FROM [B]
+   fields ID:3 Name:202 Amount:6 Born:7
+    1|'one'|1.5|#2020-01-02 00:00:00#
+    2|'two'|-2|#2021-03-04 05:06:07#
+  ok read
+-- ADO Paradox 7.x; <dir>\i52\p7: SELECT * FROM P
+  ! Open Paradox 7.x;: -2147467259 Invalid operation.
+-- ADO Lotus WK4; <dir>\i52\a.wk4: SELECT * FROM A
+  ! Open Lotus WK4;: -2147467259 Operation is not supported for this type of object.
+== end

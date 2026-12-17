@@ -4,6 +4,26 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **Since 2.1.4**: **New workgroup files, and Jet's HTML and Lotus 1-2-3 ISAMs.** ADOX's `Catalog.Create` with
+> `Jet OLEDB:Create System Database=True` makes a workgroup file (`.mdw`) as Jet 4 makes it: the accounts `admin`,
+> `Creator` and `Engine`, the groups `Admins` and `Users`, the queries `MSysUserList`, `MSysGroupList` ..., with Jet's
+> errors (-2147217897 when the file is there, a folder that is not there, an `Engine Type` of Jet 3); VB6 (DAO 3.6)
+> logs in to it and sees its accounts, and DAO (`SystemDB`, `CreateWorkspace`, `Users`, `Groups`) uses it. The Visual
+> Data Manager has **Utility > Workgroup Administrator** (Create..., Join...). DAO's `Users`, `Groups`, `User.Groups`
+> and `Group.Users` are read once per workspace and in the order Jet gives them (by name; an `Append` at the end), and
+> deleting the built-in `admin` is error 3032, as in VB6. **`HTML Import;` and `HTML Export;`**: the tables of an
+> HTML file are read as Jet reads them (by `<CAPTION>` / `<TITLE>`, header rows, `colspan` / `rowspan`, Jet's guess
+> of the types over 25 rows, read-only: 3073 / 3086 / 3370), and `SELECT INTO` / `CREATE TABLE` write HTML files and
+> `schema.ini` byte for byte as Jet writes them (the numbers, currency and dates of the regional settings, write-once
+> tables, 3251 / 3027 / 3370 as Jet). **`Lotus WK1;`, `Lotus WK3;`, `Lotus WK4;`**: worksheets and named ranges are
+> tables; WK1 and WK3 files are read and written (new tables, `INSERT`, `DROP TABLE`, the `.INI` of the types Jet
+> keeps beside them) as Jet writes them, `UPDATE` / `Edit` give 3164, `DELETE` 3617, a named range with cells below
+> it 3434, and WK4 is read-only (3251), as in Jet 4. **Paradox 7.x** gives Jet 4's errors without the Borland Database
+> Engine (3044 for a folder that is not there, then 3219). All of it through DAO (`OpenDatabase`, linked tables,
+> `[Lotus WK1;DATABASE=...]` in SQL) and ADO (`Extended Properties`). VB6/Jet opens the files LinBASIC writes and
+> LinBASIC reads Jet's with the same results. New tests `tests/db/d_mdw52`, `d_html52`, `d_lotus52`, `d_isam52`,
+> `d_rev52` (VB6 oracles; the same output from win32 and win64 builds on Windows 7 and win32 on Windows XP).
+
 > **2.1.4**: wqweto's **VbAsyncSocket on 64-bit Windows**, as on 32-bit Windows and Linux: `cAsyncSocket`
 > (its Modern Subclassing Thunk, its `ObjPtr` in `GWL_USERDATA`, its events and `Sync...` calls) and `cTlsSocket`
 > with each of its TLS modules, as a client and as a server. A 64-bit program gives the 64-bit `ws2_32` and `crypt32`
@@ -1430,8 +1450,13 @@ and Jet write and read.
   permission); ADOX's `Catalog.Users` and `Groups` (`Append` name and password: Jet makes the PID), `ChangePassword`,
   `GetPermissions` / `SetPermissions` (adAccessGrant, Set, Deny, Revoke) with the rights of ADOX (`adRightRead`,
   `adRightInsert` ...).
+* **A new workgroup file:** ADOX's `Catalog.Create` with `Jet OLEDB:Create System Database=True` makes it as Jet 4
+  makes it (the accounts `admin` without a password, `Creator` and `Engine`, the groups `Admins` and `Users`, Jet's
+  system tables and queries), so VB6 and Jet use it as one of theirs; error -2147217897 when the file is there,
+  -2147467259 when its folder is not, and with `Jet OLEDB:Engine Type` 1 to 3.
 * **The Visual Data Manager:** Utility > SYSTEM.MD? chooses the workgroup file, Utility > Groups/Users adds and deletes
-  users and groups, sets passwords and memberships, and the permissions and owners of the tables.
+  users and groups, sets passwords and memberships, and the permissions and owners of the tables; Utility > Workgroup
+  Administrator makes a new workgroup file (Create...) or joins one (Join...).
 
 ```vb
 DBEngine.SystemDB = App.Path & "\secured.mdw"
@@ -1441,9 +1466,17 @@ Set db = ws.OpenDatabase(App.Path & "\orders.mdb")      ' 3033 if Clerk may not 
 db.Execute "DELETE FROM Orders"                           ' 3109 without the delete permission
 ```
 
-A workgroup file is made by Access or by the Workgroup Administrator (`wrkgadm.exe`); ADOX's
-`Jet OLEDB:Create System Database` is not there. A database that the program makes with `CreateDatabase` is not
-secured by the workgroup: it is made as the default workgroup's `admin` makes it.
+```vb
+Dim cat As New ADOX.Catalog                              ' a new workgroup file, as Jet 4 makes it
+cat.Create "Provider=Microsoft.Jet.OLEDB.4.0;Data Source=" & App.Path & "
+ew.mdw;" & _
+           "Jet OLEDB:Create System Database=True"
+```
+
+DAO reads `Workspace.Users` and `Groups` (and a user's `Groups`, a group's `Users`) once, as DAO does: an account
+another workspace adds is seen by a new workspace, and an `Append` goes at the end of the collection. A database that
+the program makes with `CreateDatabase` is not secured by the workgroup: it is made as the default workgroup's
+`admin` makes it.
 
 ### One database, several programs
 
@@ -1620,6 +1653,9 @@ of these formats can open what LinBASIC writes.
 | `FoxPro 2.0;`, `2.5;`, `2.6;`, `3.0;` (DAO 3.51) | a folder | a `.dbf` file, with its `.fpt` memo file and its `.cdx` index |
 | `Excel 3.0;`, `4.0;`, `5.0;`, `8.0;` | a `.xls` workbook | a worksheet (`Sheet1$`), a named range, or a range by address (`Sheet1$A1:C9`) |
 | `Paradox 3.x;`, `4.x;`, `5.x;` | a folder | a `.DB` file, with its `.MB` memos and its `.PX` / `.Xnn` / `.Ynn` indexes |
+| `HTML Import;` | an `.htm` / `.html` file | a `<TABLE>`, named by its `<CAPTION>` (or the page's `<TITLE>`, or `Table`) |
+| `HTML Export;` | a folder | an `.htm` / `.html` file (`[Orders.htm]`), described in `schema.ini` |
+| `Lotus WK1;`, `WK3;`, `WK4;` | a `.wk1` / `.wk3` / `.wk4` file (WK1: or a folder) | a worksheet (`t:`, `A:`), or a named range |
 
 ```vb
 Dim db As DAO.Database, rs As DAO.Recordset
@@ -1654,12 +1690,22 @@ What each format allows is what Jet allows, with Jet's errors:
 * **Paradox:** a table without a primary key that has records is read-only (error 3073 and its
   relatives). Under Jet 4 (DAO 3.6) a new table has no key; under Jet 3.5 (DAO 3.51) a table has
   a key when its constraint is named `PrimaryKey`, and then it can have other indexes.
+* **HTML:** an HTML file is read only (errors 3073, 3086, 3370). Its tables are read as Jet reads them: the header
+  row gives the names of the fields (`HDR=No`: F1, F2 ...), `colspan` / `rowspan` repeat a cell, `<BR>` is a line
+  break, and the types are guessed from the first 25 rows (Text, Long, Double, Currency, Date) as Jet guesses them.
+  `HTML Export;` writes a new file with `SELECT ... INTO [Orders.htm]` or `CREATE TABLE` (then `INSERT` while the
+  database is open): the same bytes and `schema.ini` as Jet, with the numbers, currency and dates of the regional
+  settings. A file Jet has written cannot be written again (error 3251), as in Jet.
+* **Lotus 1-2-3:** a WK1 or WK3 file is read and written (`CREATE TABLE`, `SELECT INTO`, `INSERT`, `DROP TABLE`),
+  with the `.INI` file in which Jet keeps the types of the tables it made; other files have their types guessed from
+  the first eight rows and the cells' formats. A row cannot be changed (3164) or deleted (3617), and WK4 files are
+  read only (3251), as in Jet 4. Jet writes the file when the database is closed, and so does LinBASIC.
 * **DAO 3.51:** a program whose project references DAO 3.51 gets the ISAMs of Jet 3.5, as in VB6:
   FoxPro (Jet 4 has none: error 3170), and the ways in which Jet 3.5 differs from Jet 4 (its
   messages, the names of tables, keyed Paradox tables).
 
-Not included: Lotus 1-2-3, Btrieve, HTML, Exchange / Outlook and Paradox 7. They give the errors Jet
-gives when the ISAM is not installed (3170, and 3219 for Paradox 7.x under Jet 4).
+Not included: Btrieve, Exchange / Outlook, Lotus WKS and Paradox 7. They give the errors Jet gives when the ISAM is
+not installed (3170; Paradox 7.x under Jet 4 needs the Borland Database Engine: error 3219, as Jet without it).
 
 ### Databases in the IDE
 
@@ -4580,8 +4626,12 @@ network and no access to your desktop session or your screen.
   fonts of the computer (GDI's hinted widths differ by a pixel or two); `PrintForm` prints what the form
   shows (also the AutoRedraw drawing of a PictureBox, which VB6 leaves out) in the colours of the system's
   theme.
-* **Databases:** a new workgroup file (ADOX's `Create System Database`) and the ISAMs Lotus, Btrieve, HTML, Exchange
-  and Paradox 7 are not supported; a database made with `CreateDatabase` is not secured by the workgroup. Jet 4 cannot read the Paradox memos of three blocks or more that it writes itself (error
+* **Databases:** the ISAMs Btrieve, Exchange, Lotus WKS and Paradox 7 are not supported; a database made with
+  `CreateDatabase` is not secured by the workgroup, and the system tables of a workgroup file are listed but cannot be
+  read with `SELECT`. HTML: a field whose name is in the header twice is not named `Table.Field` as Jet names it in a
+  recordset, and a column of dates in several formats may get another type than Jet gives it. Lotus: the cell
+  format records of a WK3 file are not always Jet's bytes (the values are), and the characters beyond ASCII were
+  measured with the Greek code page (1253) only. Jet 4 cannot read the Paradox memos of three blocks or more that it writes itself (error
   -5016); LinBASIC reads them. A `.mdb` file is shared between LinBASIC programs, not with VB6 or Access
   programs at the same time. See [Database limits](#database-limits).
 * **Microsoft Agent:** no characters are included (use your own `.acs` / `.acf` files). The timing of

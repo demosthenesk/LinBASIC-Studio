@@ -1,0 +1,25 @@
+<html><head><title>Fixture A</title></head><body>
+<table border=1>
+<caption>People</caption>
+<tr><th>ID</th><th>Name</th><th>Amount</th><th>When</th><th>Mixed</th><th></th><th>Other</th></tr>
+<tr><td>1</td><td>Alpha &amp; Omega</td><td>12,5</td><td>15/1/2024</td><td>x</td><td>a</td><td>dup</td></tr>
+<tr><td>2</td><td><b>Bold</b> text</td><td>1.234,75</td><td>31/12/1999 10:30</td><td>5</td><td></td><td></td></tr>
+<tr><td>3</td><td>  spaced
+   out  </td><td>-3</td><td></td><td>6</td><td>b</td><td>c</td></tr>
+<tr><td>4</td><td>line<br>break</td><td>7 €</td><td>bad</td><td>7</td></tr>
+<tr><td>5</td><td>&lt;tag&gt; &quot;q&quot; &#65;&#x42; &nbsp;nb&nbsp;</td><td>(8)</td><td>1/2/2003</td><td>8</td><td>d</td><td>e</td><td>extra</td></tr>
+</table>
+<table>
+<tr><td>no</td><td>caption</td></tr>
+<tr><td>1</td><td>2</td></tr>
+</table>
+<p>text between</p>
+<TABLE><CAPTION>People</CAPTION><TR><TD>dup caption</TD></TR><TR><TD>x</TD></TR></TABLE>
+<table><caption>Spans</caption><tr><th>A</th><th>B</th><th>C</th></tr><tr><td>1</td><td>2</td><td>3</td></tr><tr><td colspan=3>wide</td></tr><tr><td rowspan=2>r</td><td>s</td><td>t</td></tr><tr><td>u</td><td>v</td></tr></table>
+<table><caption>Nested</caption><tr><td>outer</td><td><table><tr><td>inner</td></tr></table></td></tr><tr><td>o2</td><td>i2</td></tr></table>
+<table><caption>Empty</caption></table>
+<table><caption>Bools</caption><tr><th>B</th><th>Y</th><th>D</th><th>P</th><th>C</th></tr><tr><td>True</td><td>Yes</td><td>1/2/2003</td><td>10%</td><td>1,5 €</td></tr><tr><td>False</td><td>No</td><td>15/3/2004</td><td>20%</td><td>2,25 €</td></tr><tr><td>True</td><td>Yes</td><td>14:30</td><td>5</td><td>3 €</td></tr></table>
+<table><caption>Head Only</caption><tr><th>A</th><th>B</th></tr></table>
+<table><caption>  Spaced  Caption  </caption><thead><tr><td>H1</td><td>H2</td></tr></thead><tbody><tr><td>1</td><td>x</td></tr></tbody><tfoot><tr><td>9</td><td>f</td></tr></tfoot></table>
+<table><caption>Numbers</caption><tr><th>I</th><th>D</th><th>E</th><th>Big</th><th>Neg</th></tr><tr><td>1</td><td>1,5</td><td>1E+3</td><td>3000000000</td><td>-5</td></tr><tr><td>2</td><td>2</td><td>2,5E-2</td><td>4</td><td>5-</td></tr></table>
+</body></html>

@@ -138,6 +138,7 @@ static void isam_triggers(ddb *mx, otab *t)
     if (it && (it->ro || it->noupd)) {
         snprintf(tn, sizeof tn, "lbi_ru_%s", t->name);
         TRIG(tn, "BEFORE UPDATE", it->ro ? "SELECT RAISE(ABORT, 'LBJ3027 Cannot update.  Database or object is read-only.');"
+                                         : it->noupd == 3164 ? "SELECT RAISE(ABORT, 'LBJ3164 Field cannot be updated.');"
                                          : "SELECT RAISE(ABORT, 'LBJ3616 Updating data in a linked table is not supported by this ISAM.');");
     }
     if (it && it->rodata) {                     /* (Jet 3.5, Visual FoxPro: a table with records) */
@@ -221,7 +222,7 @@ static otab *isam_table(osrc *o, const char *name)
             f->required = 0;
             f->allowzero = 1;
             /* (Jet 3.5, FoxPro: a Yes/No not given stays Null) */
-            if (c->type == dbBoolean && (o->is->kind == IK_EXCEL || (o->is->kind == IK_XBASE && (o->is->jet35 || o->is->ver >= 20)))) { free(f->defval); f->defval = strdup("Null"); }
+            if (c->type == dbBoolean && (o->is->kind == IK_EXCEL || o->is->kind == IK_LOTUS || (o->is->kind == IK_XBASE && (o->is->jet35 || o->is->ver >= 20)))) { free(f->defval); f->defval = strdup("Null"); }
             if (c->attrs) f->attrs = c->attrs;
             coll_add(t->fields, (vbobj)f);
             vb_orelease((vbobj)f);
@@ -511,6 +512,8 @@ void dao_isam_closed(ddb *d)
 {
     if (!dao_isam_db(d)) return;
     isrc *s = ((osrc *)d->odbc)->is;
+    isam_html_closed(s);                        /* (phase 52: the tables HTML Export made are written, closed) */
+    isam_wk_session(s);
     for (int i = 0; i < s->nbad; i++) free(s->bad[i]);
     free(s->bad); s->bad = 0; s->nbad = 0;
 }
@@ -547,6 +550,29 @@ int dao_isam_alias(ddb *d, const char *name, char *real, int cap)
 void dao_isam_order(ddb *d, dcoll *c)
 {
     osrc *o = d && d->odbc ? d->odbc : 0;
+    if (o && o->is && (o->is->kind == IK_HTML || o->is->kind == IK_LOTUS)) {
+        /* (phase 52: the order of the ISAM, nothing else; HTML Export lists an .html file twice, as Jet) */
+        char **names = 0;
+        int n = isam_tables(o->is, &names);
+        vbobj *out = calloc((size_t)(n + 1), sizeof(vbobj));
+        int k = 0;
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < c->n; j++) if (!strcasecmp(obj_name(c->items[j]), names[i])) { out[k++] = c->items[j]; vb_oaddref(c->items[j]); break; }
+            free(names[i]);
+        }
+        free(names);
+        for (int j = 0; j < c->n; j++) {
+            /* (the system tables first, as the collection had them) */
+            const char *nm = obj_name(c->items[j]);
+            if (!strncasecmp(nm, "MSys", 4)) { vb_oaddref(c->items[j]); memmove(out + 1, out, sizeof(vbobj) * (size_t)k); out[0] = c->items[j]; k++; }
+        }
+        for (int j = 0; j < c->n; j++) vb_orelease(c->items[j]);
+        if (k > c->cap) { c->cap = k; c->items = realloc(c->items, sizeof(vbobj) * (size_t)k); }
+        memcpy(c->items, out, sizeof(vbobj) * (size_t)k);
+        c->n = k;
+        free(out);
+        return;
+    }
     if (!o || !o->is || !((o->is->jet35 && o->is->kind == IK_XBASE) || o->is->kind == IK_EXCEL)) return;
     char **names = 0;
     int n = isam_tables(o->is, &names);
@@ -564,6 +590,23 @@ void dao_isam_order(ddb *d, dcoll *c)
     if (o->is->kind == IK_EXCEL)                /* (a range by its address is not a table Jet lists) */
         while (c->n > listed) { vb_orelease(c->items[c->n - 1]); c->n--; }
     free(out); free(used);
+}
+/* phase 52: a database of an ISAM that is not updatable (HTML Import, Lotus WK4) */
+int dao_isam_rodb(ddb *d) { return dao_isam_db(d) && ((osrc *)d->odbc)->is->rodb; }
+/* phase 52: Edit of a row the ISAM does not change (Lotus: 3164) - 0, or the error raised */
+int dao_isam_noedit(ddb *d, const char *table)
+{
+    if (!d || !table) return 0;
+    char src[300];
+    if (schema_link(d, table, 0, 0, src, sizeof src, 0, 0) && *src) table = src;
+    for (int k = -1; k < d->next; k++) {
+        osrc *o = k < 0 ? (osrc *)d->odbc : (osrc *)d->ext[k].odbc;
+        if (!o || !o->is) continue;
+        for (int i = 0; i < o->ntabs; i++)
+            if (!strcasecmp(o->tabs[i].name, table) || (o->tabs[i].alias && !strcasecmp(o->tabs[i].alias, table)))
+                if (o->tabs[i].it && o->tabs[i].it->noupd == 3164) { coll_clear_items(err_list()); dao_raise(3164, "DAO.Recordset", "Field cannot be updated."); return 3164; }
+    }
+    return 0;
 }
 int dao_isam_rodata(ddb *d, const char *table)
 {
@@ -607,7 +650,7 @@ int dao_isam_nullbool(ddb *d)
     if (!d) return 0;
     for (int i = -1; i < d->next; i++) {       /* (the database itself, or one it links to / reads with IN) */
         osrc *o = i < 0 ? (osrc *)d->odbc : (osrc *)d->ext[i].odbc;
-        if (o && o->is && ((o->is->kind == IK_XBASE && (o->is->jet35 || o->is->ver >= 20)) || o->is->kind == IK_EXCEL)) return 1;
+        if (o && o->is && ((o->is->kind == IK_XBASE && (o->is->jet35 || o->is->ver >= 20)) || o->is->kind == IK_EXCEL || o->is->kind == IK_LOTUS)) return 1;
     }
     return 0;
 }
@@ -630,6 +673,7 @@ int dao_isam_flush(ddb *d)
         if (!o || !o->is) continue;
         char sch[32]; schema_name(i < 0 ? 0 : i + 1, sch);
         r = isam_flush_src(d, sch, o, "DAO.Database");
+        if (i >= 0) isam_wk_session(o->is);     /* (a statement through another database: a session of its own) */
     }
     return r;
 }
@@ -792,6 +836,8 @@ static long isam_select_into(ddb *d, osrc *o, jsql *j, vbvar *vals)
         if (tn && on && schema_field_info(d, tn, on, &c)) { type = c.type; size = c.size; }
         schema_qualify(0);
         free(c.defval);
+        if (!type) for (int k = 0; k < j->nctypes; k++)     /* (a computed column: its type, phase 52) */
+            if (!strcasecmp(j->ctypes[k].name, sqlite3_column_name(st, i))) { type = j->ctypes[k].type; size = type == dbText ? 255 : 0; break; }
         if (!type) type = dbText, size = 255;
         snprintf(cols[i].name, sizeof cols[i].name, "%s", sqlite3_column_name(st, i));
         cols[i].type = type; cols[i].size = size;
@@ -815,6 +861,8 @@ static long isam_select_into(ddb *d, osrc *o, jsql *j, vbvar *vals)
         if (tn && on && schema_field_info(d, tn, on, &c)) { type = c.type; size = c.size; }
         schema_qualify(0);
         free(c.defval);
+        if (!type) for (int k = 0; k < j->nctypes; k++)
+            if (!strcasecmp(j->ctypes[k].name, sqlite3_column_name(st, i))) { type = j->ctypes[k].type; break; }
         if (type) { t->it->cols[i].type = type; t->types[i] = type; }
     }
     if (!t || !t->it) { sqlite3_finalize(st); dao_raise(3011, "DAO.Database", "The Microsoft Jet database engine could not find the object '%s'.  Make sure the object exists and that you spell its name and the path name correctly.", j->into); return -1; }
@@ -838,6 +886,7 @@ static long isam_select_into(ddb *d, osrc *o, jsql *j, vbvar *vals)
     /* the copy again from the file */
     char nm[1024]; snprintf(nm, sizeof nm, "%s", t->name);
     isam_forget(o, nm);
+    if (o != d->odbc) isam_wk_session(o->is);  /* (phase 52: a statement through another database) */
     return n;
 }
 /* the tables of the source (TableDefs) */
@@ -859,7 +908,8 @@ static vbobj isam_db_open(dws *w, const char *path, const char *connect, int ro)
     free(d->connect);
     d->connect = malloc(strlen(connect) + 2);
     strcpy(d->connect, connect);
-    if (!strchr(connect, ';')) strcat(d->connect, ";");
+    if (!strchr(connect, ';') || ((o->is->kind == IK_HTML || o->is->kind == IK_LOTUS) && *connect && connect[strlen(connect) - 1] != ';'))
+        strcat(d->connect, ";");                /* (HTML, Lotus: Jet ends it with ";" - phase 52) */
     if (db_connect(d, o->file, 0, 0) != SQLITE_OK) {
         vb_orelease((vbobj)d);
         dao_raise(3051, "DAO.Workspace", "The Microsoft Jet database engine cannot open the file '%s'.  It is already opened exclusively by another user, or you need permission to view its data.", o->file);

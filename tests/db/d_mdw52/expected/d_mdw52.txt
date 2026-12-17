@@ -1,0 +1,66 @@
+== ADOX Create System Database
+  ok create w.mdw (True)
+  ! create w.mdw: -2147217897 Database already exists. [Microsoft JET Database Engine]
+  ok create w4.mdw;Jet OLEDB:Engine Type=4 (True)
+  ! create w3.mdw;Jet OLEDB:Engine Type=3: -2147467259 Cannot open a database created with a previous version of your application. [Microsoft JET Database Engine]
+  ok create w5.mdw;Jet OLEDB:Engine Type=5 (True)
+  ! create nofolder\w.mdw: -2147467259 '' is not a valid path.  Make sure that the path name is spelled correctly and that you are connected to the server on which the file resides. [Microsoft JET Database Engine]
+  files: w True, w4 True, w3 False, w5 True
+DAO 3.6
+== the file as a database
+  ok open w.mdw
+  version 4.0
+  tables: MSysAccounts MSysACEs MSysGroups MSysObjects MSysQueries MSysRelationships
+  queries: MSysGroupList MSysGroupMembers MSysUserList MSysUserMemberships
+  ok tables
+== DAO with the new workgroup
+  SystemDB <dir>\m52\w.mdw
+  ok login Admin -> Admin
+  ! login admin/x: 3029 Not a valid account name or password.
+  ! login Nobody/: 3029 Not a valid account name or password.
+  users 3: admin(Admins,Users,) Creator() Engine()
+  groups 2: Admins(admin,) Users(admin,)
+  ok list
+  ok append Ann
+  ok append Sales
+  ok Ann in Sales
+  ok Ann in Users
+  ! Ann again: 3390 Account name already exists.
+  ! Users again: 3304 You must enter a personal identifier (PID) consisting of at least 4 and no more than 20 characters and digits.
+  ok admin out of Users
+  ok admin in Users
+  ! delete Admins: 3032 Cannot perform this operation.
+  ! delete admin: 3032 Cannot perform this operation.
+  users 4: admin(Admins,Users,) Creator() Engine() Ann(Sales,Users,)
+  groups 3: Admins(admin,) Users(admin,) Sales(Ann,)
+  ok list
+  ok login Ann -> Ann
+  users 4: admin(Admins,Users,) Ann(Sales,Users,) Creator() Engine()
+  groups 3: Admins(admin,) Sales(Ann,) Users(admin,Ann,)
+  ok list
+  ! login Ann/: 3029 Not a valid account name or password.
+== a database of the workgroup
+  ok CreateDatabase
+  ok table T
+  ok login Ann -> Ann
+  ok Ann opens s.mdb
+  ok Ann reads T
+  T: 1 one
+  ok Ann inserts
+  ok Ann creates U
+== ADO and ADOX
+  ok ADO as Ann
+  ADO bad password: -2147217843 Not a valid account name or password.
+  ok ADO as Admin
+  ADOX users: admin Ann Creator Engine
+  ADOX groups: Admins Sales Users
+  ok ADOX append Bob
+  ok ADOX append Team
+  ok Bob in Team
+  Bob's groups: Team
+== the other files
+  ok ADO as Admin of w4.mdw
+  users of w4.mdw: 3, groups 2
+  ok ADO as Admin of w5.mdw
+  users of w5.mdw: 3, groups 2
+== end

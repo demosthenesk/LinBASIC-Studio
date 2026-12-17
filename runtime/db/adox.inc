@@ -984,6 +984,30 @@ static vbvar cat_create(xcat *c, vbvar csv)
     if (!path) { free(cs); raise(3001, "ADOX.Catalog", MSG_ARGS); return vb_v_empty(); }
     char *eng = cs_get(cs, "Jet OLEDB:Engine Type"), *pw = cs_get(cs, "Jet OLEDB:Database Password"), *lc = cs_get(cs, "Locale Identifier");
     int jet3 = eng && atoi(eng) > 0 && atoi(eng) < 5;
+    char *sys = cs_get(cs, "Jet OLEDB:Create System Database");
+    if (sys && (!strcasecmp(sys, "True") || !strcmp(sys, "-1") || !strcmp(sys, "1") || !strcasecmp(sys, "Yes"))) {
+        /* Phase 52: a new workgroup information file - always of Jet 4 (Engine Type 4 too); Jet 2.x and older refused
+         * (VB6 oracle DEV-52 mdw) */
+        free(sys);
+        int et = eng ? atoi(eng) : 0;
+        char msg[400];
+        int e = 0;
+        if (et >= 1 && et <= 3) { e = 3219; snprintf(msg, sizeof msg, "Cannot open a database created with a previous version of your application."); }
+        else e = sec_mdw_create(path, pw && *pw ? pw : 0, msg, sizeof msg);
+        free(eng); free(pw); free(lc); free(path);
+        if (e) {
+            provider_raise(0, e == 3204 ? -2147217897 : -2147467259, e, msg);
+            free(cs);
+            return vb_v_empty();
+        }
+        vbobj cn = open_conn(cs);
+        free(cs);
+        if (!cn) return vb_v_empty();
+        cat_set_conn(c, cn);
+        vb_orelease(cn);
+        return retobj(c->ctx ? ((xctx *)c->ctx)->cn : 0);
+    }
+    free(sys);
     char locale[160];
     int lcid = lc ? atoi(lc) : 0x409;
     snprintf(locale, sizeof locale, ";LANGID=0x%04X;CP=1252;COUNTRY=0%s%s", lcid ? lcid : 0x409, pw && *pw ? ";pwd=" : "", pw && *pw ? pw : "");

@@ -61,6 +61,7 @@ typedef struct dws {
     char *name, *user;
     dcoll *dbs;
     int trans;                          /* BeginTrans depth */
+    dcoll *secu, *secg;                 /* phase 52: its Users / Groups, read once (as DAO keeps them) */
 } dws;
 
 struct drs;
@@ -316,6 +317,8 @@ int dao_ext_isam(ddb *d, int n);                        /* an installable ISAM (
 int dao_isam_nfile(ddb *d, const char *table);
 int dao_isam_alias(ddb *d, const char *name, char *real, int cap);          /* the records of an ISAM table's file (deleted too), or 0 */
 int dao_isam_rodata(ddb *d, const char *table);
+int dao_isam_rodb(ddb *d);                               /* phase 52: HTML Import, WK4: Updatable False */
+int dao_isam_noedit(ddb *d, const char *table);         /* phase 52: Lotus Edit 3164 (raised) */
 int dao_isam_roerr(ddb *d, const char *table, int kind, char *msg, int cap);   /* its error: 3073, 3086, 3207 */
 int dao_isam_xbase(ddb *d);
 int dao_isam_missing(ddb *d, const char *name, char *msg, int cap);
@@ -393,8 +396,8 @@ int rs_fresh(drs *r, int i);             /* phase 27: a row the others may have 
 enum { dbSecCreate = 1, dbSecDeleteData = 0x80, dbSecReadDef = 4, dbSecWriteDef = 0xFF1C, dbSecRetrieveData = 0x14,
        dbSecInsertData = 0x20, dbSecReplaceData = 0x40, dbSecReadSec = 0x20000, dbSecWriteSec = 0x40000,
        dbSecWriteOwner = 0x80000, dbSecDBCreate = 1, dbSecDBOpen = 2, dbSecDBExclusive = 4, dbSecDBAdmin = 8, dbSecFullAccess = 0xFFFFF };
-typedef struct duser { vbobjh h; char *name, *pid, *pwd; int appended; } duser;
-typedef struct dgroup { vbobjh h; char *name, *pid; int appended; } dgroup;
+typedef struct duser { vbobjh h; char *name, *pid, *pwd; int appended; dcoll *ugroups; } duser;   /* (ugroups: its Groups, read once) */
+typedef struct dgroup { vbobjh h; char *name, *pid; int appended; dcoll *gusers; } dgroup;   /* (gusers: its Users, read once) */
 typedef struct dcont { vbobjh h; vbobj db; char *name; } dcont;      /* a Container of a Database */
 typedef struct ddoc { vbobjh h; vbobj db; char *cont, *name; char *username; } ddoc;   /* a Document, + its current UserName */
 const char *sec_curuser(ddb *d);            /* the user a database was opened as (the workspace's) */
@@ -406,6 +409,7 @@ void sec_db_clear(ddb *d);                  /* its UserNames, when the database 
 int sec_db_open_check(ddb *d, const char *path);      /* 0 ok, 3033 if the user may not open it */
 int sec_db_check_sql(ddb *d, const char *sql, const char *src);   /* 0 ok, or the Jet error raised */
 void sec_set_systemdb(const char *path);
+int sec_mdw_create(const char *path, const char *pwd, char *msg, int cap);   /* phase 52: a new workgroup file (ADOX) */
 int sec_login(const char *user, const char *pwd);     /* 0 ok, 3029 (3028: no workgroup file) */
 extern char *sec_pending_user;              /* the user the next Jet database is opened as (ADO), or 0 */
 int sec_systemdb_is(const char *path);       /* 1 if that is the workgroup file in use */

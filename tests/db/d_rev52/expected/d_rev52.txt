@@ -1,0 +1,642 @@
+######## jet
+== A.htm HTML Import;
+ table [A]
+  fields ID:4/4 Name:10/255 Amount:5/8 Born:8/8
+  |1|'one'|1.5|#2020-01-02 00:00:00#
+  |2|'two'|-2|#2021-03-04 05:06:07#
+== B.htm HTML Import;
+ table [B]
+  fields ID:4/4 Name:10/255 Amount:5/8 Born:8/8
+  |1|'one'|1.5|#2020-01-02 00:00:00#
+  |2|'two'|-2|#2021-03-04 05:06:07#
+== Many.html HTML Import;
+ table [Many]
+  fields ID:4/4 Name:10/255 V:7/8
+  |30|'row 30'|45
+  |29|'row 29'|43.5
+  |28|'row 28'|42
+  |27|'row 27'|40.5
+  |26|'row 26'|39
+  |25|'row 25'|37.5
+  |24|'row 24'|36
+  |23|'row 23'|34.5
+  |22|'row 22'|33
+  |21|'row 21'|31.5
+  |20|'row 20'|30
+  |19|'row 19'|28.5
+  |18|'row 18'|27
+  |17|'row 17'|25.5
+  |16|'row 16'|24
+  |15|'row 15'|22.5
+  |14|'row 14'|21
+  |13|'row 13'|19.5
+  |12|'row 12'|18
+  |11|'row 11'|16.5
+  |10|'row 10'|15
+  |9|'row 9'|13.5
+  |8|'row 8'|12
+  |7|'row 7'|10.5
+  |6|'row 6'|9
+  |5|'row 5'|7.5
+  |4|'row 4'|6
+  |3|'row 3'|4.5
+  |2|'row 2'|3
+  |1|'row 1'|1.5
+== My Table.htm HTML Import;
+ table [My Table]
+  fields First Name:10/255 Order:4/4
+  |'x'|1
+== Q.htm HTML Import;
+ table [Q]
+  fields Expr1000:4/4 Bang:10/255 Expr1002:5/8
+  |2|'Alpha <b>&amp;</b>!'|13.5
+  |4|'Beta, "quoted"!'|-2
+== T.htm HTML Import;
+ table [T]
+  fields ID:4/4 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:4/4 Notes:10/255 Small:4/4 B:4/4 Sg:7/8
+  |1|'Alpha <b>&amp;</b>'|12.5|.25|#2024-01-15 10:30:00#|1|'memo one'|7|200|1.5
+  |2|'Beta, "quoted"'|-3|1000000.12|#1999-12-31 00:00:00#|0|<null>|-2|0|-.5
+  |3|<null>|<null>|<null>|<null>|0|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  |4|'lead and trail'|1234567.89|1E+20|#1899-12-30 14:15:16#|1|'two
+
+lines'|32767|255|.0000325
+  |5|<null>|0|-.000012345|#2001-02-03 00:00:00#|1|<null>|-32768|1|123456.7
+  |6|'Ελληνικά  tab'|-.5|2.5|#1899-12-30 12:00:00#|0|'a'b'|0|0|0
+! open <dir>\jet\h52\T3.html: 3274 External table is not in the expected format.
+== X.htm HTML Import;
+ table [X]
+  fields A:10/255 B:4/4
+  |'a'|1
+== a.wk1 Lotus WK1;
+ table [a:]
+  fields ID:7/8 Name:10/240 Amount:5/8 Born:8/8
+  |1|'one'|1.5|#2020-01-02 00:00:00#
+  |2|'two'|-2|#2021-03-04 05:06:07#
+  |3|'three'|<null>|<null>
+ table [A]
+  fields ID:7/8 Name:10/240 Amount:5/8 Born:8/8
+  |1|'one'|1.5|#2020-01-02 00:00:00#
+  |2|'two'|-2|#2021-03-04 05:06:07#
+  |3|'three'|<null>|<null>
+== m.wk1 Lotus WK1;
+ table [m:]
+  fields ID:7/8 Name:10/240 V:7/8
+  |1|'row 1'|1.5
+  |2|'row 2'|3
+  |3|'row 3'|4.5
+  |4|'row 4'|6
+  |5|'row 5'|7.5
+  |6|'row 6'|9
+  |7|'row 7'|10.5
+  |8|'row 8'|12
+  |9|'row 9'|13.5
+  |10|'row 10'|15
+  |11|'row 11'|16.5
+  |12|'row 12'|18
+  |13|'row 13'|19.5
+  |14|'row 14'|21
+  |15|'row 15'|22.5
+  |16|'row 16'|24
+  |17|'row 17'|25.5
+  |18|'row 18'|27
+  |19|'row 19'|28.5
+  |20|'row 20'|30
+  |21|'row 21'|31.5
+  |22|'row 22'|33
+  |23|'row 23'|34.5
+  |24|'row 24'|36
+  |25|'row 25'|37.5
+  |26|'row 26'|39
+  |27|'row 27'|40.5
+  |28|'row 28'|42
+  |29|'row 29'|43.5
+  |30|'row 30'|45
+  |<null>|<null>|<null>
+  |<null>|'Name'|<null>
+  |1|'Alpha <b>&amp;</b>'|<null>
+  |2|'Beta, "quoted"'|<null>
+  |4|'  lead and trail'|<null>
+ table [Many]
+  fields ID:7/8 Name:10/240 V:7/8
+  |1|'row 1'|1.5
+  |2|'row 2'|3
+  |3|'row 3'|4.5
+  |4|'row 4'|6
+  |5|'row 5'|7.5
+  |6|'row 6'|9
+  |7|'row 7'|10.5
+  |8|'row 8'|12
+  |9|'row 9'|13.5
+  |10|'row 10'|15
+  |11|'row 11'|16.5
+  |12|'row 12'|18
+  |13|'row 13'|19.5
+  |14|'row 14'|21
+  |15|'row 15'|22.5
+  |16|'row 16'|24
+  |17|'row 17'|25.5
+  |18|'row 18'|27
+  |19|'row 19'|28.5
+  |20|'row 20'|30
+  |21|'row 21'|31.5
+  |22|'row 22'|33
+  |23|'row 23'|34.5
+  |24|'row 24'|36
+  |25|'row 25'|37.5
+  |26|'row 26'|39
+  |27|'row 27'|40.5
+  |28|'row 28'|42
+  |29|'row 29'|43.5
+  |30|'row 30'|45
+ table [Two]
+  fields ID:7/8 Name:10/240
+  |1|'Alpha <b>&amp;</b>'
+  |2|'Beta, "quoted"'
+  |4|'  lead and trail'
+== n.wk1 Lotus WK1;
+ table [n:]
+  fields A:10/240 B:7/8
+  |'v'|2
+ table [V]
+  fields A:10/240 B:7/8
+  |'v'|2
+== t.wk1 Lotus WK1;
+ table [t:]
+  fields ID:7/8 Name:10/240 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/480 Small:7/8 B:7/8 Sg:7/8
+  |1|'Alpha <b>&amp;</b>'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+  |2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+  |3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  |4|'  lead and trail'|1234567.891|1E+20|#1899-12-30 14:15:16#|True|'two
+lines'|32767|255|3.25000000884756E-05
+  |5|<null>|0|-.000012345|#2001-02-03 00:00:00#|True|<null>|-32768|1|123456.703125
+  |6|'Ελληνικά 	tab'|-.5|2.5|#1899-12-30 12:00:00#|False|'a'b'|0|0|0
+  |7|'seven'|7.5|<null>|<null>|False|<null>|<null>|<null>|<null>
+  |77|'Added'|<null>|<null>|<null>|False|<null>|<null>|<null>|<null>
+  |8|'linked'|<null>|<null>|<null>|False|<null>|<null>|<null>|<null>
+ table [T]
+  fields ID:7/8 Name:10/240 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/480 Small:7/8 B:7/8 Sg:7/8
+  |1|'Alpha <b>&amp;</b>'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+  |2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+  |3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  |4|'  lead and trail'|1234567.891|1E+20|#1899-12-30 14:15:16#|True|'two
+lines'|32767|255|3.25000000884756E-05
+  |5|<null>|0|-.000012345|#2001-02-03 00:00:00#|True|<null>|-32768|1|123456.703125
+  |6|'Ελληνικά 	tab'|-.5|2.5|#1899-12-30 12:00:00#|False|'a'b'|0|0|0
+  |7|'seven'|7.5|<null>|<null>|False|<null>|<null>|<null>|<null>
+  |77|'Added'|<null>|<null>|<null>|False|<null>|<null>|<null>|<null>
+  |8|'linked'|<null>|<null>|<null>|False|<null>|<null>|<null>|<null>
+ table [U]
+  fields F1:7/8 linked:7/8 F3:8/8 F4:5/8 F5:7/8 F6:7/8 F7:7/8
+  |<null>|<null>|<null>|<null>|<null>|<null>|<null>
+  |<null>|<null>|<null>|<null>|<null>|<null>|<null>
+== X.WK1 Lotus WK1;
+ table [X:]
+  fields ID:7/8 Name:10/240 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/480 Small:7/8 B:7/8 Sg:7/8
+  |1|'Alpha <b>&amp;</b>'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+  |2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+  |3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  |4|'  lead and trail'|1234567.891|1E+20|#1899-12-30 14:15:16#|True|'two
+lines'|32767|255|3.25000000884756E-05
+  |5|<null>|0|-.000012345|#2001-02-03 00:00:00#|True|<null>|-32768|1|123456.703125
+  |6|'Ελληνικά 	tab'|-.5|2.5|#1899-12-30 12:00:00#|False|'a'b'|0|0|0
+== a.wk3 Lotus WK3;
+ table [A:]
+  fields ID:7/8 Name:10/255 Amount:5/8 Born:8/8
+  |1|'one'|1.5|#2020-01-02 00:00:00#
+  |2|'two'|-2|#2021-03-04 05:06:07#
+ table [A]
+  fields ID:7/8 Name:10/255 Amount:5/8 Born:8/8
+  |1|'one'|1.5|#2020-01-02 00:00:00#
+  |2|'two'|-2|#2021-03-04 05:06:07#
+== m.wk3 Lotus WK3;
+ table [A:]
+  fields ID:7/8 Name:10/255 V:7/8
+  |1|'row 1'|1.5
+  |2|'row 2'|3
+  |3|'row 3'|4.5
+  |4|'row 4'|6
+  |5|'row 5'|7.5
+  |6|'row 6'|9
+  |7|'row 7'|10.5
+  |8|'row 8'|12
+  |9|'row 9'|13.5
+  |10|'row 10'|15
+  |11|'row 11'|16.5
+  |12|'row 12'|18
+  |13|'row 13'|19.5
+  |14|'row 14'|21
+  |15|'row 15'|22.5
+  |16|'row 16'|24
+  |17|'row 17'|25.5
+  |18|'row 18'|27
+  |19|'row 19'|28.5
+  |20|'row 20'|30
+  |21|'row 21'|31.5
+  |22|'row 22'|33
+  |23|'row 23'|34.5
+  |24|'row 24'|36
+  |25|'row 25'|37.5
+  |26|'row 26'|39
+  |27|'row 27'|40.5
+  |28|'row 28'|42
+  |29|'row 29'|43.5
+  |30|'row 30'|45
+ table [B:]
+  fields ID:7/8 Name:10/255
+  |1|'Alpha <b>&amp;</b>'
+  |2|'Beta, "quoted"'
+  |4|'  lead and trail'
+ table [Many]
+  fields ID:7/8 Name:10/255 V:7/8
+  |1|'row 1'|1.5
+  |2|'row 2'|3
+  |3|'row 3'|4.5
+  |4|'row 4'|6
+  |5|'row 5'|7.5
+  |6|'row 6'|9
+  |7|'row 7'|10.5
+  |8|'row 8'|12
+  |9|'row 9'|13.5
+  |10|'row 10'|15
+  |11|'row 11'|16.5
+  |12|'row 12'|18
+  |13|'row 13'|19.5
+  |14|'row 14'|21
+  |15|'row 15'|22.5
+  |16|'row 16'|24
+  |17|'row 17'|25.5
+  |18|'row 18'|27
+  |19|'row 19'|28.5
+  |20|'row 20'|30
+  |21|'row 21'|31.5
+  |22|'row 22'|33
+  |23|'row 23'|34.5
+  |24|'row 24'|36
+  |25|'row 25'|37.5
+  |26|'row 26'|39
+  |27|'row 27'|40.5
+  |28|'row 28'|42
+  |29|'row 29'|43.5
+  |30|'row 30'|45
+ table [Two]
+  fields ID:7/8 Name:10/255
+  |1|'Alpha <b>&amp;</b>'
+  |2|'Beta, "quoted"'
+  |4|'  lead and trail'
+== n.wk3 Lotus WK3;
+ table [A:]
+  fields A:10/255 B:7/8
+  |'v'|2
+ table [V]
+  fields A:10/255 B:7/8
+  |'v'|2
+== t.wk3 Lotus WK3;
+ table [A:]
+  fields ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/1022 Small:7/8 B:7/8 Sg:7/8
+  |1|'Alpha <b>&amp;</b>'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+  |2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+  |3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  |4|'  lead and trail'|1234567.891|1E+20|#1899-12-30 14:15:16#|True|'two
+lines'|32767|255|3.25000000884756E-05
+  |5|<null>|0|-.000012345|#2001-02-03 00:00:00#|True|<null>|-32768|1|123456.703125
+  |6|'Ελληνικά 	tab'|-.5|2.5|#1899-12-30 12:00:00#|False|'a'b'|0|0|0
+  |7|'seven'|7.5|<null>|<null>|False|<null>|<null>|<null>|<null>
+  |77|'Added'|<null>|<null>|<null>|False|<null>|<null>|<null>|<null>
+  |8|'linked'|<null>|<null>|<null>|False|<null>|<null>|<null>|<null>
+ table [B:]
+  fields A:10/255 B:7/8 C:8/8 D:5/8 E:7/8 F:7/8 G:10/255
+  |'u1'|1|#2020-02-03 04:05:06#|1.25|1|.5|'m'
+  |'u2'|<null>|<null>|<null>|<null>|<null>|<null>
+ table [T]
+  fields ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/1022 Small:7/8 B:7/8 Sg:7/8
+  |1|'Alpha <b>&amp;</b>'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+  |2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+  |3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  |4|'  lead and trail'|1234567.891|1E+20|#1899-12-30 14:15:16#|True|'two
+lines'|32767|255|3.25000000884756E-05
+  |5|<null>|0|-.000012345|#2001-02-03 00:00:00#|True|<null>|-32768|1|123456.703125
+  |6|'Ελληνικά 	tab'|-.5|2.5|#1899-12-30 12:00:00#|False|'a'b'|0|0|0
+  |7|'seven'|7.5|<null>|<null>|False|<null>|<null>|<null>|<null>
+  |77|'Added'|<null>|<null>|<null>|False|<null>|<null>|<null>|<null>
+  |8|'linked'|<null>|<null>|<null>|False|<null>|<null>|<null>|<null>
+######## ours
+== A.htm HTML Import;
+ table [A]
+  fields ID:4/4 Name:10/255 Amount:5/8 Born:8/8
+  |1|'one'|1.5|#2020-01-02 00:00:00#
+  |2|'two'|-2|#2021-03-04 05:06:07#
+== B.htm HTML Import;
+ table [B]
+  fields ID:4/4 Name:10/255 Amount:5/8 Born:8/8
+  |1|'one'|1.5|#2020-01-02 00:00:00#
+  |2|'two'|-2|#2021-03-04 05:06:07#
+== Many.html HTML Import;
+ table [Many]
+  fields ID:4/4 Name:10/255 V:7/8
+  |30|'row 30'|45
+  |29|'row 29'|43.5
+  |28|'row 28'|42
+  |27|'row 27'|40.5
+  |26|'row 26'|39
+  |25|'row 25'|37.5
+  |24|'row 24'|36
+  |23|'row 23'|34.5
+  |22|'row 22'|33
+  |21|'row 21'|31.5
+  |20|'row 20'|30
+  |19|'row 19'|28.5
+  |18|'row 18'|27
+  |17|'row 17'|25.5
+  |16|'row 16'|24
+  |15|'row 15'|22.5
+  |14|'row 14'|21
+  |13|'row 13'|19.5
+  |12|'row 12'|18
+  |11|'row 11'|16.5
+  |10|'row 10'|15
+  |9|'row 9'|13.5
+  |8|'row 8'|12
+  |7|'row 7'|10.5
+  |6|'row 6'|9
+  |5|'row 5'|7.5
+  |4|'row 4'|6
+  |3|'row 3'|4.5
+  |2|'row 2'|3
+  |1|'row 1'|1.5
+== My Table.htm HTML Import;
+ table [My Table]
+  fields First Name:10/255 Order:4/4
+  |'x'|1
+== Q.htm HTML Import;
+ table [Q]
+  fields Expr1000:4/4 Bang:10/255 Expr1002:5/8
+  |2|'Alpha <b>&amp;</b>!'|13.5
+  |4|'Beta, "quoted"!'|-2
+== T.htm HTML Import;
+ table [T]
+  fields ID:4/4 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:4/4 Notes:10/255 Small:4/4 B:4/4 Sg:7/8
+  |1|'Alpha <b>&amp;</b>'|12.5|.25|#2024-01-15 10:30:00#|1|'memo one'|7|200|1.5
+  |2|'Beta, "quoted"'|-3|1000000.12|#1999-12-31 00:00:00#|0|<null>|-2|0|-.5
+  |3|<null>|<null>|<null>|<null>|0|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  |4|'lead and trail'|1234567.89|1E+20|#1899-12-30 14:15:16#|1|'two
+
+lines'|32767|255|.0000325
+  |5|<null>|0|-.000012345|#2001-02-03 00:00:00#|1|<null>|-32768|1|123456.7
+  |6|'Ελληνικά  tab'|-.5|2.5|#1899-12-30 12:00:00#|0|'a'b'|0|0|0
+! open <dir>\ours\h52\T3.html: 3274 External table is not in the expected format.
+== X.htm HTML Import;
+ table [X]
+  fields A:10/255 B:4/4
+  |'a'|1
+== a.wk1 Lotus WK1;
+ table [a:]
+  fields ID:7/8 Name:10/240 Amount:5/8 Born:8/8
+  |1|'one'|1.5|#2020-01-02 00:00:00#
+  |2|'two'|-2|#2021-03-04 05:06:07#
+  |3|'three'|<null>|<null>
+ table [A]
+  fields ID:7/8 Name:10/240 Amount:5/8 Born:8/8
+  |1|'one'|1.5|#2020-01-02 00:00:00#
+  |2|'two'|-2|#2021-03-04 05:06:07#
+  |3|'three'|<null>|<null>
+== m.wk1 Lotus WK1;
+ table [m:]
+  fields ID:7/8 Name:10/240 V:7/8
+  |1|'row 1'|1.5
+  |2|'row 2'|3
+  |3|'row 3'|4.5
+  |4|'row 4'|6
+  |5|'row 5'|7.5
+  |6|'row 6'|9
+  |7|'row 7'|10.5
+  |8|'row 8'|12
+  |9|'row 9'|13.5
+  |10|'row 10'|15
+  |11|'row 11'|16.5
+  |12|'row 12'|18
+  |13|'row 13'|19.5
+  |14|'row 14'|21
+  |15|'row 15'|22.5
+  |16|'row 16'|24
+  |17|'row 17'|25.5
+  |18|'row 18'|27
+  |19|'row 19'|28.5
+  |20|'row 20'|30
+  |21|'row 21'|31.5
+  |22|'row 22'|33
+  |23|'row 23'|34.5
+  |24|'row 24'|36
+  |25|'row 25'|37.5
+  |26|'row 26'|39
+  |27|'row 27'|40.5
+  |28|'row 28'|42
+  |29|'row 29'|43.5
+  |30|'row 30'|45
+  |<null>|<null>|<null>
+  |<null>|'Name'|<null>
+  |1|'Alpha <b>&amp;</b>'|<null>
+  |2|'Beta, "quoted"'|<null>
+  |4|'  lead and trail'|<null>
+ table [Many]
+  fields ID:7/8 Name:10/240 V:7/8
+  |1|'row 1'|1.5
+  |2|'row 2'|3
+  |3|'row 3'|4.5
+  |4|'row 4'|6
+  |5|'row 5'|7.5
+  |6|'row 6'|9
+  |7|'row 7'|10.5
+  |8|'row 8'|12
+  |9|'row 9'|13.5
+  |10|'row 10'|15
+  |11|'row 11'|16.5
+  |12|'row 12'|18
+  |13|'row 13'|19.5
+  |14|'row 14'|21
+  |15|'row 15'|22.5
+  |16|'row 16'|24
+  |17|'row 17'|25.5
+  |18|'row 18'|27
+  |19|'row 19'|28.5
+  |20|'row 20'|30
+  |21|'row 21'|31.5
+  |22|'row 22'|33
+  |23|'row 23'|34.5
+  |24|'row 24'|36
+  |25|'row 25'|37.5
+  |26|'row 26'|39
+  |27|'row 27'|40.5
+  |28|'row 28'|42
+  |29|'row 29'|43.5
+  |30|'row 30'|45
+ table [Two]
+  fields ID:7/8 Name:10/240
+  |1|'Alpha <b>&amp;</b>'
+  |2|'Beta, "quoted"'
+  |4|'  lead and trail'
+== n.wk1 Lotus WK1;
+ table [n:]
+  fields A:10/240 B:7/8
+  |'v'|2
+ table [V]
+  fields A:10/240 B:7/8
+  |'v'|2
+== t.wk1 Lotus WK1;
+ table [t:]
+  fields ID:7/8 Name:10/240 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/480 Small:7/8 B:7/8 Sg:7/8
+  |1|'Alpha <b>&amp;</b>'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+  |2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+  |3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  |4|'  lead and trail'|1234567.891|1E+20|#1899-12-30 14:15:16#|True|'two
+lines'|32767|255|3.25000000884756E-05
+  |5|<null>|0|-.000012345|#2001-02-03 00:00:00#|True|<null>|-32768|1|123456.703125
+  |6|'Ελληνικά 	tab'|-.5|2.5|#1899-12-30 12:00:00#|False|'a'b'|0|0|0
+  |7|'seven'|7.5|<null>|<null>|False|<null>|<null>|<null>|<null>
+  |77|'Added'|<null>|<null>|<null>|False|<null>|<null>|<null>|<null>
+  |8|'linked'|<null>|<null>|<null>|False|<null>|<null>|<null>|<null>
+ table [T]
+  fields ID:7/8 Name:10/240 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/480 Small:7/8 B:7/8 Sg:7/8
+  |1|'Alpha <b>&amp;</b>'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+  |2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+  |3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  |4|'  lead and trail'|1234567.891|1E+20|#1899-12-30 14:15:16#|True|'two
+lines'|32767|255|3.25000000884756E-05
+  |5|<null>|0|-.000012345|#2001-02-03 00:00:00#|True|<null>|-32768|1|123456.703125
+  |6|'Ελληνικά 	tab'|-.5|2.5|#1899-12-30 12:00:00#|False|'a'b'|0|0|0
+  |7|'seven'|7.5|<null>|<null>|False|<null>|<null>|<null>|<null>
+  |77|'Added'|<null>|<null>|<null>|False|<null>|<null>|<null>|<null>
+  |8|'linked'|<null>|<null>|<null>|False|<null>|<null>|<null>|<null>
+ table [U]
+  fields F1:7/8 linked:7/8 F3:8/8 F4:5/8 F5:7/8 F6:7/8 F7:7/8
+  |<null>|<null>|<null>|<null>|<null>|<null>|<null>
+  |<null>|<null>|<null>|<null>|<null>|<null>|<null>
+== X.WK1 Lotus WK1;
+ table [X:]
+  fields ID:7/8 Name:10/240 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/480 Small:7/8 B:7/8 Sg:7/8
+  |1|'Alpha <b>&amp;</b>'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+  |2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+  |3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  |4|'  lead and trail'|1234567.891|1E+20|#1899-12-30 14:15:16#|True|'two
+lines'|32767|255|3.25000000884756E-05
+  |5|<null>|0|-.000012345|#2001-02-03 00:00:00#|True|<null>|-32768|1|123456.703125
+  |6|'Ελληνικά 	tab'|-.5|2.5|#1899-12-30 12:00:00#|False|'a'b'|0|0|0
+== a.wk3 Lotus WK3;
+ table [A:]
+  fields ID:7/8 Name:10/255 Amount:5/8 Born:8/8
+  |1|'one'|1.5|#2020-01-02 00:00:00#
+  |2|'two'|-2|#2021-03-04 05:06:07#
+ table [A]
+  fields ID:7/8 Name:10/255 Amount:5/8 Born:8/8
+  |1|'one'|1.5|#2020-01-02 00:00:00#
+  |2|'two'|-2|#2021-03-04 05:06:07#
+== m.wk3 Lotus WK3;
+ table [A:]
+  fields ID:7/8 Name:10/255 V:7/8
+  |1|'row 1'|1.5
+  |2|'row 2'|3
+  |3|'row 3'|4.5
+  |4|'row 4'|6
+  |5|'row 5'|7.5
+  |6|'row 6'|9
+  |7|'row 7'|10.5
+  |8|'row 8'|12
+  |9|'row 9'|13.5
+  |10|'row 10'|15
+  |11|'row 11'|16.5
+  |12|'row 12'|18
+  |13|'row 13'|19.5
+  |14|'row 14'|21
+  |15|'row 15'|22.5
+  |16|'row 16'|24
+  |17|'row 17'|25.5
+  |18|'row 18'|27
+  |19|'row 19'|28.5
+  |20|'row 20'|30
+  |21|'row 21'|31.5
+  |22|'row 22'|33
+  |23|'row 23'|34.5
+  |24|'row 24'|36
+  |25|'row 25'|37.5
+  |26|'row 26'|39
+  |27|'row 27'|40.5
+  |28|'row 28'|42
+  |29|'row 29'|43.5
+  |30|'row 30'|45
+ table [B:]
+  fields ID:7/8 Name:10/255
+  |1|'Alpha <b>&amp;</b>'
+  |2|'Beta, "quoted"'
+  |4|'  lead and trail'
+ table [Many]
+  fields ID:7/8 Name:10/255 V:7/8
+  |1|'row 1'|1.5
+  |2|'row 2'|3
+  |3|'row 3'|4.5
+  |4|'row 4'|6
+  |5|'row 5'|7.5
+  |6|'row 6'|9
+  |7|'row 7'|10.5
+  |8|'row 8'|12
+  |9|'row 9'|13.5
+  |10|'row 10'|15
+  |11|'row 11'|16.5
+  |12|'row 12'|18
+  |13|'row 13'|19.5
+  |14|'row 14'|21
+  |15|'row 15'|22.5
+  |16|'row 16'|24
+  |17|'row 17'|25.5
+  |18|'row 18'|27
+  |19|'row 19'|28.5
+  |20|'row 20'|30
+  |21|'row 21'|31.5
+  |22|'row 22'|33
+  |23|'row 23'|34.5
+  |24|'row 24'|36
+  |25|'row 25'|37.5
+  |26|'row 26'|39
+  |27|'row 27'|40.5
+  |28|'row 28'|42
+  |29|'row 29'|43.5
+  |30|'row 30'|45
+ table [Two]
+  fields ID:7/8 Name:10/255
+  |1|'Alpha <b>&amp;</b>'
+  |2|'Beta, "quoted"'
+  |4|'  lead and trail'
+== n.wk3 Lotus WK3;
+ table [A:]
+  fields A:10/255 B:7/8
+  |'v'|2
+ table [V]
+  fields A:10/255 B:7/8
+  |'v'|2
+== t.wk3 Lotus WK3;
+ table [A:]
+  fields ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/1022 Small:7/8 B:7/8 Sg:7/8
+  |1|'Alpha <b>&amp;</b>'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+  |2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+  |3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  |4|'  lead and trail'|1234567.891|1E+20|#1899-12-30 14:15:16#|True|'two
+lines'|32767|255|3.25000000884756E-05
+  |5|<null>|0|-.000012345|#2001-02-03 00:00:00#|True|<null>|-32768|1|123456.703125
+  |6|'Ελληνικά 	tab'|-.5|2.5|#1899-12-30 12:00:00#|False|'a'b'|0|0|0
+  |7|'seven'|7.5|<null>|<null>|False|<null>|<null>|<null>|<null>
+  |77|'Added'|<null>|<null>|<null>|False|<null>|<null>|<null>|<null>
+  |8|'linked'|<null>|<null>|<null>|False|<null>|<null>|<null>|<null>
+ table [B:]
+  fields A:10/255 B:7/8 C:8/8 D:5/8 E:7/8 F:7/8 G:10/255
+  |'u1'|1|#2020-02-03 04:05:06#|1.25|1|.5|'m'
+  |'u2'|<null>|<null>|<null>|<null>|<null>|<null>
+ table [T]
+  fields ID:7/8 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:1/1 Notes:12/1022 Small:7/8 B:7/8 Sg:7/8
+  |1|'Alpha <b>&amp;</b>'|12.5|.25|#2024-01-15 10:30:00#|True|'memo one'|7|200|1.5
+  |2|'Beta, "quoted"'|-3|1000000.125|#1999-12-31 00:00:00#|False|<null>|-2|0|-.5
+  |3|<null>|<null>|<null>|<null>|False|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+  |4|'  lead and trail'|1234567.891|1E+20|#1899-12-30 14:15:16#|True|'two
+lines'|32767|255|3.25000000884756E-05
+  |5|<null>|0|-.000012345|#2001-02-03 00:00:00#|True|<null>|-32768|1|123456.703125
+  |6|'Ελληνικά 	tab'|-.5|2.5|#1899-12-30 12:00:00#|False|'a'b'|0|0|0
+  |7|'seven'|7.5|<null>|<null>|False|<null>|<null>|<null>|<null>
+  |77|'Added'|<null>|<null>|<null>|False|<null>|<null>|<null>|<null>
+  |8|'linked'|<null>|<null>|<null>|False|<null>|<null>|<null>|<null>

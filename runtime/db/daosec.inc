@@ -402,7 +402,7 @@ static int sec_acct_delete(const char *name, int group){
     secwg *w = sec_wg();
     secacct *a = sec_by_name(w, name, group);
     if (!a) return 3265;
-    if (a->builtin) return 3033;
+    if (a->builtin) return 3032;
     /* drop memberships that name its SID */
     for (int i = w->nm - 1; i >= 0; i--)
         if ((w->m[i].ul == a->sidlen && !memcmp(w->m[i].u, a->sid, (size_t)a->sidlen)) ||
@@ -433,8 +433,8 @@ vbobj sec_user_new(const char *name, const char *pid, const char *pwd, int appen
 vbobj sec_group_new(const char *name, const char *pid, int appended);
 
 /* ================================================================ the DAO objects */
-static void user_clear(vbobj o){ duser *u=(duser*)o; free(u->name); free(u->pid); free(u->pwd); }
-static void group_clear(vbobj o){ dgroup *g=(dgroup*)o; free(g->name); free(g->pid); }
+static void user_clear(vbobj o){ duser *u=(duser*)o; free(u->name); free(u->pid); free(u->pwd); if (u->ugroups) vb_orelease((vbobj)u->ugroups); }
+static void group_clear(vbobj o){ dgroup *g=(dgroup*)o; free(g->name); free(g->pid); if (g->gusers) vb_orelease((vbobj)g->gusers); }
 static void cont_clear(vbobj o){ dcont *c=(dcont*)o; free(c->name); }
 static void doc_clear(vbobj o){ ddoc *d=(ddoc*)o; free(d->cont); free(d->name); free(d->username); }
 
@@ -474,11 +474,28 @@ static vbobj sec_doc_new(vbobj db, const char *cont, const char *name){
 }
 
 dcoll *sec_coll(int kind, vbobj owner){ dcoll *c = coll_new(kind, owner); return c; }
+static void sec_coll_load0(dcoll *c);
 
 /* build the items of a Users/Groups/Groups-of-user/Users-of-group collection */
+static int sec_item_cmp(const void *a, const void *b){
+    vbobj x = vb_oid(*(vbobj const *)a), y = vb_oid(*(vbobj const *)b);
+    const char *n1 = x->cls == &vb_cls_dao_user ? ((duser*)x)->name : ((dgroup*)x)->name;
+    const char *n2 = y->cls == &vb_cls_dao_user ? ((duser*)y)->name : ((dgroup*)y)->name;
+    return jet_strcasecmp8(n1, n2);
+}
+/* the items of a Users / Groups collection read now: by name, as DAO reads them from the workgroup file (a collection
+ * read before keeps its order: the ones appended since at the end - phase 52, VB6 oracle DEV-52 mdw) */
+static void sec_coll_sort(dcoll *c){
+    if (c->n > 1 && (c->kind == C_USERS || c->kind == C_GROUPS || c->kind == C_UGROUPS || c->kind == C_GUSERS))
+        qsort(c->items, (size_t)c->n, sizeof(vbobj), sec_item_cmp);
+}
 void sec_coll_load(dcoll *c){
     if (c->loaded && c->n) return;
     coll_clear_items(c); c->loaded = 1;
+    sec_coll_load0(c);
+    sec_coll_sort(c);
+}
+static void sec_coll_load0(dcoll *c){
     secwg *w = sec_wg();
     if (c->kind == C_USERS) {
         for (int i = 0; i < w->na; i++) if (!w->a[i].group) { vbobj u = sec_user_new(w->a[i].name, "", "", 1); coll_add(c, u); vb_orelease(u); }
@@ -512,6 +529,7 @@ int sec_coll_append(dcoll *c, vbobj item){
         err==3304?"You must enter a personal identifier (PID) consisting of at least 4 and no more than 20 characters and digits."
         :err==3030?"'%s' is not a valid account name.":err==3390?"Account name already exists.":"Cannot perform this operation.",
         item->cls==&vb_cls_dao_user?((duser*)item)->name:((dgroup*)item)->name);
+    else if (c->loaded && c->n) coll_add(c, item);   /* (at the end, as DAO appends) */
     else { c->loaded = 0; coll_load(c); }
     return 1;
 }
@@ -547,7 +565,7 @@ static vbvar user_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
     if (!strcmp(name,"name")||!strcmp(name,"")) { if (set) { free(u->name); u->name = dao_strdup_v(argv[argc-1]); return vb_v_empty(); } return dao_vstr(u->name); }
     if (!strcmp(name,"pid")) { if (set) { free(u->pid); u->pid = dao_strdup_v(argv[argc-1]); return vb_v_empty(); } return dao_vstr(""); }
     if (!strcmp(name,"password")) { if (set) { free(u->pwd); u->pwd = dao_strdup_v(argv[argc-1]); return vb_v_empty(); } return dao_vstr(""); }
-    if (!strcmp(name,"groups")) { dcoll *c = sec_coll(C_UGROUPS, o); if (argc==0) return dao_retobj((vbobj)c); int f2; vbvar v = coll_member((vbobj)c,"item",kind,argc,argv,&f2); vb_orelease((vbobj)c); return v; }
+    if (!strcmp(name,"groups")) { if (!u->ugroups) u->ugroups = sec_coll(C_UGROUPS, o); dcoll *c = u->ugroups; vb_oaddref((vbobj)c); if (argc==0) return dao_retobj((vbobj)c); int f2; vbvar v = coll_member((vbobj)c,"item",kind,argc,argv,&f2); vb_orelease((vbobj)c); return v; }
     if (!strcmp(name,"creategroup")) { return dao_retobj(sec_group_new(argc>0?dao_str(argv[0]):"", "", 0)); }
     if (!strcmp(name,"newpassword")) { int e = sec_newpassword(u->name, argc>0?dao_str(argv[0]):"", argc>1?dao_str(argv[1]):""); if (e) dao_raise(e,"DAO.User","Cannot perform this operation."); return vb_v_empty(); }
     if (!strcmp(name,"properties")) return props_get(o, kind, argc, argv);
@@ -558,7 +576,7 @@ static vbvar group_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, v
     int set = kind == VBM_LET || kind == VBM_SET;
     if (!strcmp(name,"name")||!strcmp(name,"")) { if (set) { free(g->name); g->name = dao_strdup_v(argv[argc-1]); return vb_v_empty(); } return dao_vstr(g->name); }
     if (!strcmp(name,"pid")) { if (set) { free(g->pid); g->pid = dao_strdup_v(argv[argc-1]); return vb_v_empty(); } return dao_vstr(""); }
-    if (!strcmp(name,"users")) { dcoll *c = sec_coll(C_GUSERS, o); if (argc==0) return dao_retobj((vbobj)c); int f2; vbvar v = coll_member((vbobj)c,"item",kind,argc,argv,&f2); vb_orelease((vbobj)c); return v; }
+    if (!strcmp(name,"users")) { if (!g->gusers) g->gusers = sec_coll(C_GUSERS, o); dcoll *c = g->gusers; vb_oaddref((vbobj)c); if (argc==0) return dao_retobj((vbobj)c); int f2; vbvar v = coll_member((vbobj)c,"item",kind,argc,argv,&f2); vb_orelease((vbobj)c); return v; }
     if (!strcmp(name,"createuser")) { return dao_retobj(sec_user_new(argc>0?dao_str(argv[0]):"", argc>1?dao_str(argv[1]):"", argc>2?dao_str(argv[2]):"", 0)); }
     if (!strcmp(name,"properties")) return props_get(o, kind, argc, argv);
     *found = 0; return vb_v_empty();
@@ -908,5 +926,42 @@ int secx_setperm(ddb *d, const char *obj, int type, const char *who, int action,
     default: r = 0; break;
     }
     secdb_set_perm(s, oid, who, secx_to_jet(r, db));
+    return 0;
+}
+
+/* ================================================================ a new workgroup file (Phase 52) */
+/* ADOX "Jet OLEDB:Create System Database": the file as Jet 4.0 makes it (jetnew.c jet_new_mdw: the accounts admin,
+ * Admins, Users, Engine, Creator; admin in Admins and Users; the four queries; encrypted with a key of its own as
+ * every workgroup file Jet makes). 0, or a Jet error: 3204 the file is there, 3044 no such folder (msg) */
+extern jdb *jet_new_mdw(const unsigned char admin_pw[40]);
+int sec_mdw_create(const char *path, const char *pwd, char *msg, int cap){
+    char *np = native_path(path);
+    struct stat st;
+    if (!stat(np, &st)) { free(np); snprintf(msg, (size_t)cap, "Database already exists."); return 3204; }
+    char *dir = strdup(np), *sl = strrchr(dir, '/');
+#ifdef _WIN32
+    char *bs = strrchr(dir, '\\'); if (!sl || (bs && bs > sl)) sl = bs;
+#endif
+    int ok = 1;
+    if (sl && sl != dir) { *sl = 0; ok = !stat(dir, &st) && S_ISDIR(st.st_mode); }
+    free(dir);
+    if (!ok) {
+        free(np);
+        snprintf(msg, (size_t)cap, "'' is not a valid path.  Make sure that the path name is spelled correctly and that you are connected to the server on which the file resides.");
+        return 3044;
+    }
+    unsigned char pw[40];
+    sec_password("", 1, pw);
+    jdb *db = jet_new_mdw(pw);
+    /* Jet encrypts a workgroup file (page 0, 0x3E: the key of the pages; a new one for each file) */
+    uint32_t key = (uint32_t)time(0) * 2654435761u ^ (uint32_t)(uintptr_t)db ^ (uint32_t)clock();
+    if (!key) key = 0x6B39DAC7u;
+    for (int i = 0; i < 4; i++) db->page0[0x3E + i] = (unsigned char)(key >> (8 * i));
+    if (pwd && *pwd) jet_password_set(db->page0, 1, 1252, pwd);
+    char err[256];
+    int rc = jet_write(db, np, err, sizeof err);
+    jet_free(db);
+    free(np);
+    if (rc) { snprintf(msg, (size_t)cap, "Could not create the file."); return 3051; }
     return 0;
 }

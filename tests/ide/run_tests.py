@@ -7319,6 +7319,30 @@ def t_visdata12(d):
     g.delete_user("Z9")
     g.delete_group("GZ")
     assert "Z9" not in g.user_names() and "GZ" not in g.group_names()
+    # ---- Utility > Workgroup Administrator (phase 52): a new workgroup file as Jet 4 makes it (ADOX), joined
+    nw = os.path.join(wd, "new52.mdw")
+    vd.answers = [nw]
+    wa = vd.workgroup_admin()
+    assert wa.ui_create() and os.path.exists(nw) and vd.s.systemdb == nw and vd.s.username() == "admin"
+    assert wa.current.text() == "Workgroup: " + nw and vd.prefs["systemdb"] == nw
+    assert vd.close_db()
+    g = vd.groups_users()
+    assert g.group_names() == ["Admins", "Users"] and g.user_names() == ["admin", "Creator", "Engine"], \
+        (g.group_names(), g.user_names())
+    assert g.groups_of("admin") == ["Admins", "Users"], g.groups_of("admin")
+    g.new_user("W52", "5252", "")
+    assert "W52" in g.user_names() and g.groups_of("W52") == ["Users"]
+    n = len(vd.messages)
+    vd.answers = [nw]
+    assert not wa.ui_create() and any("Database already exists." in m and "-2147217897" in m for m in vd.messages[n:]), \
+        vd.messages[n:]
+    vd.answers = [os.path.join(wd, "nofolder", "x.mdw")]
+    assert not wa.ui_create() and "is not a valid path" in vd.messages[-1], vd.messages[-1:]
+    vd.answers = [os.path.join(wd, "fx.mdw")]
+    assert wa.ui_join() and vd.s.systemdb.endswith("fx.mdw") and wa.current.text().endswith("fx.mdw")
+    vd.answers = [nw]
+    assert wa.ui_join()
+    assert "W52" in vd.groups_users().user_names()
     vd.prefs["systemdb"] = ""
     vd.s.systemdb = ""
     vd.save_prefs()

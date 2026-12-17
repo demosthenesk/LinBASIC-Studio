@@ -1608,7 +1608,19 @@ void schema_list_tables(ddb *d, dcoll *c)
         coll_add(c, (vbobj)t);
         vb_orelease((vbobj)t);
     }
-    sqlite3_stmt *st = prep(d, "SELECT name FROM sqlite_master WHERE type = 'table'");
+    sqlite3_stmt *st = 0;
+    if (!d->odbc && sqlite3_prepare_v2(d->db, "SELECT name FROM MSysLB_SysTables", -1, &st, 0) == SQLITE_OK) {
+        while (sqlite3_step(st) == SQLITE_ROW) {   /* (phase 52: the other system tables of the file - MSysAccounts ...) */
+            dtd *t = tabledef_new(col_text(st, 0));
+            t->db = (vbobj)d; vb_oaddref((vbobj)d);
+            t->attrs = (int)0x80000002;
+            t->appended = 1;
+            coll_add(c, (vbobj)t);
+            vb_orelease((vbobj)t);
+        }
+        sqlite3_finalize(st);
+    }
+    st = prep(d, "SELECT name FROM sqlite_master WHERE type = 'table'");
     if (st) {
         while (sqlite3_step(st) == SQLITE_ROW) {
             const char *n = col_text(st, 0);

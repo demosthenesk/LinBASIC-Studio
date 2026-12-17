@@ -7,7 +7,7 @@
 #define ISAM_H
 
 /* the kinds (the first word of a Connect) */
-enum { IK_NONE = 0, IK_TEXT, IK_XBASE, IK_EXCEL, IK_PARADOX, IK_OTHER };
+enum { IK_NONE = 0, IK_TEXT, IK_XBASE, IK_EXCEL, IK_PARADOX, IK_HTML, IK_LOTUS, IK_OTHER };   /* (HTML: ver 0 Import, 1 Export; Lotus: ver 1 WK1, 3 WK3, 4 WK4 - phase 52) */
 
 /* a value: k 0 Null, 1 integer (i), 2 double (d), 3 currency (i: 1/10000), 4 date (d: the days of VB), 5 boolean (i),
  * 6 text (s: UTF-8, n bytes), 7 binary (s, n) */
@@ -42,6 +42,7 @@ struct isrc {
     char *connect;                      /* the Connect as Jet shows it */
     int hdr, imex;                      /* Excel: HDR=Yes/No, IMEX=1 */
     int ro;                             /* opened read-only */
+    int rodb;                           /* the database is not updatable (HTML Import, WK4: phase 52) */
     int jet35;                          /* the ISAM of Jet 3.5 (DAO 3.51): FoxPro, the ways of Jet 3.5 */
     void *fmt;                          /* the format's own (Excel: the workbook) */
     char **bad; int nbad;               /* Text: the files a CREATE TABLE failed to make (3441): "Could not find
@@ -71,6 +72,7 @@ struct itab {
                                          * the order of its key) */
     int rodel, rolink;                  /* rodata: the error of a DELETE (0: 3086), of an INSERT through a link (0: 3073) */
     int rsro;                           /* a Recordset does not change it (a Paradox table without a key, empty too) */
+    int wo;                             /* phase 52: rows may only be added (a table HTML Export makes): 3251 else */
 };
 
 /* the kind and version of a Connect ("Text;", "dBASE IV;HDR=..."): IK_NONE for none (Jet), IK_OTHER for one that
@@ -130,7 +132,12 @@ typedef struct isam_ops {
     void (*src_free)(isrc *s);
     int (*drop_field)(itab *t, const char *name, char *msg, int cap);     /* (0: 3251) */
 } isam_ops;
-extern const isam_ops isam_text_ops, isam_dbf_ops, isam_xls_ops, isam_pdx_ops;
+extern const isam_ops isam_text_ops, isam_dbf_ops, isam_xls_ops, isam_pdx_ops, isam_html_ops, isam_wk_ops;
+/* phase 52: HTML Import's check of its file, the end of a database of HTML Export (its tables written), Lotus */
+int isam_html_check(isrc *s, char *msg, int cap);
+void isam_html_closed(isrc *s);
+int isam_wk_open(isrc *s, char *msg, int cap);
+void isam_wk_session(isrc *s);
 
 /* helpers for the formats */
 itab *isam_tab_new(isrc *s, const char *name, const char *file);

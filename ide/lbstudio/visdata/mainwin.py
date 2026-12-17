@@ -180,6 +180,7 @@ class VisDataWindow(QMainWindow):
         self.a_attach = self._act(u, "&Attachments..", self.attachments)
         self.a_groups = self._act(u, "&Groups/Users...", self.groups_users)
         self.a_sysdb = self._act(u, "&SYSTEM.MD?...", self.system_md)
+        self.a_wrkgadm = self._act(u, "&Workgroup Administrator...", self.workgroup_admin)
         u.addSeparator()
         p = u.addMenu("&Preferences")
         self.a_openlast = self._act(p, "&Open Last DataBase on Startup", self.toggle_open_last,
@@ -820,6 +821,10 @@ class VisDataWindow(QMainWindow):
                                                    "System DBs (*.md?);;All Files (*.*)")
         if not path:
             return False
+        return self.join_workgroup(path)
+
+    def join_workgroup(self, path):
+        """the workgroup file of the next logins (kept in the preferences), and admin logged in to it"""
         self.s.systemdb = path
         self.prefs["systemdb"] = path
         self.save_prefs()
@@ -831,6 +836,15 @@ class VisDataWindow(QMainWindow):
             self.workspace()                    # (admin has a password: log in)
         self.user.setText(f" User: {self.s.username()} ")
         return True
+
+    def workgroup_admin(self):
+        """Utility > Workgroup Administrator (phase 52): a new workgroup file made as Jet 4 makes one (ADOX's
+        "Jet OLEDB:Create System Database"), or one there joined (security.py)"""
+        from .security import WorkgroupAdminDialog
+        d = WorkgroupAdminDialog(self)
+        if not self.quiet:
+            d.exec()
+        return d
 
     def attachments(self):
         from .dialogs import AttachmentsWindow

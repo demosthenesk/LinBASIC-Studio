@@ -49,12 +49,14 @@ static int g_stamp;                     /* a statement */
 static int g_ptno;                      /* temp.lbpt<n>: the rows of a pass-through query */
 static struct otab *isam_table(osrc *o, const char *name);
 static int isam_reload(ddb *d, const char *schema, osrc *o, struct otab *t, const char *src);
+void isam_wk_session(struct isrc *s);   /* (isam.h, included below) */
 
 static void os_cleanup(void)
 {
     for (int i = 0; i < g_nos; i++) {
         osrc *o = g_os[i];
         if (o->k) lbo_disconnect(o->k);
+        if (o->is) isam_wk_session(o->is);      /* (phase 52: a Lotus worksheet's changes written) */
         if (o->mx && o->mx->db) { sqlite3_close_v2(o->mx->db); o->mx->db = 0; }
         if (o->file) vbos_remove(o->file);
     }
@@ -494,6 +496,11 @@ static int odbc_before(ddb *d, jsql *j)
             coll_clear_items(err_list()); dao_raise(o->ierr, "DAO.Database", "%s", o->imsg); return -1;
         }
         if (!t) continue;
+        if (o->is && j->into && !strcasecmp(j->into, j->tabs[i])) continue;   /* (SELECT ... INTO it: 3010 there) */
+        if (o->is && t->it && t->it->wo && !(j->kind == J_INSERT && j->table && osrc_table(o, j->table) == t)) {
+            /* (phase 52: a table HTML Export makes takes rows, nothing else) */
+            coll_clear_items(err_list()); dao_raise(3251, "DAO.Database", "Operation is not supported for this type of object."); return -1;
+        }
         char sch[32]; schema_name(j->tabext[i], sch);
         if (osrc_reload(d, sch, o, t, "DAO.Database")) return -1;
     }

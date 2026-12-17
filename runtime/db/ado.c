@@ -212,6 +212,7 @@ static vb_i32 hr_of(int jet, int ctx)
         return -2147217911;
     case 3029: return -2147217843;                          /* DB_SEC_E_AUTH_FAILED */
     case 3163: case 3349: case 3421: return -2147217887;    /* DB_E_ERRORSOCCURRED */
+    case 3164: return -2147217887;                          /* a Lotus UPDATE (VB6 oracle DEV-52 isam) */
     case 3197: return -2147217887;                          /* another changed the row since (VB6 oracle l1) */
     case 3260: case 3188: case 3045: case 3356: case 3261: case 3262: case 3211: return -2147467259;   /* the locks */
     }

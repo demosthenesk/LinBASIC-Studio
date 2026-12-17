@@ -1,0 +1,605 @@
+DAO 3.6
+== HTML Export by SELECT INTO
+  ok SELECT * INTO [HTML Export;DATABASE=<dir>\h52].[T.htm] FROM T (6)
+  file T.htm 2714 bytes
+  |<HTML DIR=LTR>
+  |<HEAD>
+  |<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=windows-1253">
+  |<TITLE>T</TITLE>
+  |</HEAD>
+  |<BODY>
+  |<TABLE DIR=LTR BORDER>
+  |<CAPTION>T</CAPTION>
+  |<TR>
+  |<TH>ID</TH>
+  |<TH>Name</TH>
+  |<TH>Amount</TH>
+  |<TH>Rate</TH>
+  |<TH>Born</TH>
+  |<TH>Ok</TH>
+  |<TH>Notes</TH>
+  |<TH>Small</TH>
+  |<TH>B</TH>
+  |<TH>Sg</TH>
+  |</TR>
+  |<TD DIR=LTR ALIGN=RIGHT>1</TD>
+  |<TD DIR=LTR ALIGN=LEFT>Alpha &lt;b&gt;&amp;amp;&lt;/b&gt;</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>12,50 €</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>0,25</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>15/1/2024 10:30:00</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>1</TD>
+  |<TD DIR=LTR ALIGN=LEFT>memo one</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>7</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>200</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>1,50</TD>
+  |</TR>
+  |<TR>
+  |<TD DIR=LTR ALIGN=RIGHT>2</TD>
+  |<TD DIR=LTR ALIGN=LEFT>Beta, &quot;quoted&quot;</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>-3,00 €</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>1000000,12</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>31/12/1999</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>0</TD>
+  |<TD></TD>
+  |<TD DIR=LTR ALIGN=RIGHT>-2</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>0</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>-0,50</TD>
+  |</TR>
+  |<TR>
+  |<TD DIR=LTR ALIGN=RIGHT>3</TD>
+  |<TD></TD>
+  |<TD></TD>
+  |<TD></TD>
+  |<TD></TD>
+  |<TD DIR=LTR ALIGN=RIGHT>0</TD>
+  |<TD DIR=LTR ALIGN=LEFT>long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</TD>
+  |<TD></TD>
+  |<TD></TD>
+  |<TD></TD>
+  |</TR>
+  |<TR>
+  |<TD DIR=LTR ALIGN=RIGHT>4</TD>
+  |<TD DIR=LTR ALIGN=LEFT>  lead and trail  </TD>
+  |<TD DIR=LTR ALIGN=RIGHT>1234567,89 €</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>1,0e+20</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>14:15:16</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>1</TD>
+  |<TD DIR=LTR ALIGN=LEFT>two&#13;&#10;<BR>lines</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>32767</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>255</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>3,25e-05</TD>
+  |</TR>
+  |<TR>
+  |<TD DIR=LTR ALIGN=RIGHT>5</TD>
+  |<TD></TD>
+  |<TD DIR=LTR ALIGN=RIGHT>0,00 €</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>-1,2345e-05</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>3/2/2001</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>1</TD>
+  |<TD></TD>
+  |<TD DIR=LTR ALIGN=RIGHT>-32768</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>1</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>123456,7</TD>
+  |</TR>
+  |<TR>
+  |<TD DIR=LTR ALIGN=RIGHT>6</TD>
+  |<TD DIR=LTR ALIGN=LEFT>Ελληνικά &#09;tab</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>-0,50 €</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>2,50</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>12:00:00</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>0</TD>
+  |<TD DIR=LTR ALIGN=LEFT>a'b</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>0</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>0</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>0,00</TD>
+  |</TR>
+  |</TABLE>
+  |</BODY>
+  |</HTML>
+  file schema.ini 253 bytes
+  |[T.htm]
+  |ColNameHeader=True
+  |CharacterSet=1253
+  |Format=HTML
+  |Col1=ID Integer
+  |Col2=Name Char Width 30
+  |Col3=Amount Currency
+  |Col4=Rate Float
+  |Col5=Born Date
+  |Col6=Ok Bit
+  |Col7=Notes LongChar Attribute 32
+  |Col8=Small Short
+  |Col9=B Byte
+  |Col10=Sg Single
+  ! SELECT * INTO [HTML Export;DATABASE=<dir>\h52].[T2] FROM T: 3027 Cannot update.  Database or object is read-only.
+  ok SELECT ID, Name INTO [HTML Export;DATABASE=<dir>\h52].[T3.html] FROM T WHERE ID > 50 (0)
+  ! SELECT * INTO [HTML Export;DATABASE=<dir>\h52].[T.htm] FROM T: 3010 Table 'T.htm' already exists.
+  ! INSERT INTO [HTML Export;DATABASE=<dir>\h52].[T.htm] SELECT * FROM T: 3251 Operation is not supported for this type of object.
+  ok SELECT * INTO [HTML Export;DATABASE=<dir>\h52].[Many.html] FROM Many ORDER BY ID DESC (30)
+  ok SELECT * INTO [HTML Export;DATABASE=<dir>\h52].[My Table.htm] FROM [My Table] (1)
+  file My Table.htm 343 bytes
+  |<HTML DIR=LTR>
+  |<HEAD>
+  |<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=windows-1253">
+  |<TITLE>My Table</TITLE>
+  |</HEAD>
+  |<BODY>
+  |<TABLE DIR=LTR BORDER>
+  |<CAPTION>My Table</CAPTION>
+  |<TR>
+  |<TH>First Name</TH>
+  |<TH>Order</TH>
+  |</TR>
+  |<TD DIR=LTR ALIGN=LEFT>x</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>1</TD>
+  |</TR>
+  |</TABLE>
+  |</BODY>
+  |</HTML>
+  ok SELECT ID * 2, Name & '!' AS Bang, Amount + 1 INTO [HTML Export;DATABASE=<dir>\h52].[Q.htm] FROM T WHERE ID < 3 (2)
+  file Q.htm 555 bytes
+  |<HTML DIR=LTR>
+  |<HEAD>
+  |<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=windows-1253">
+  |<TITLE>Q</TITLE>
+  |</HEAD>
+  |<BODY>
+  |<TABLE DIR=LTR BORDER>
+  |<CAPTION>Q</CAPTION>
+  |<TR>
+  |<TH>Expr1000</TH>
+  |<TH>Bang</TH>
+  |<TH>Expr1002</TH>
+  |</TR>
+  |<TD DIR=LTR ALIGN=RIGHT>2</TD>
+  |<TD DIR=LTR ALIGN=LEFT>Alpha &lt;b&gt;&amp;amp;&lt;/b&gt;!</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>13,50 €</TD>
+  |</TR>
+  |<TR>
+  |<TD DIR=LTR ALIGN=RIGHT>4</TD>
+  |<TD DIR=LTR ALIGN=LEFT>Beta, &quot;quoted&quot;!</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>-2,00 €</TD>
+  |</TR>
+  |</TABLE>
+  |</BODY>
+  |</HTML>
+  ok SELECT * INTO [HTML Export;DATABASE=<dir>\h52].[T.txt] FROM T (6)
+  ! SELECT * INTO [HTML Export;DATABASE=<dir>\h52\nofolder].[T.htm] FROM T: 3044 '<dir>\h52\nofolder' is not a valid path.  Make sure that the path name is spelled correctly and that you are connected to the server on which the file resides.
+  ok SELECT * INTO [HTML Export;DATABASE=<dir>\h52].[One.htm] FROM T WHERE ID = 1 (1)
+  files: Many.html=3778 My Table.htm=343 One.htm=767 Q.htm=555 schema.ini=1242 T.htm=2714 T.txt=2714 T3.html=0
+  file schema.ini 1242 bytes
+  |[T.htm]
+  |ColNameHeader=True
+  |CharacterSet=1253
+  |Format=HTML
+  |Col1=ID Integer
+  |Col2=Name Char Width 30
+  |Col3=Amount Currency
+  |Col4=Rate Float
+  |Col5=Born Date
+  |Col6=Ok Bit
+  |Col7=Notes LongChar Attribute 32
+  |Col8=Small Short
+  |Col9=B Byte
+  |Col10=Sg Single
+  |[T3.html]
+  |ColNameHeader=True
+  |CharacterSet=1253
+  |Format=HTML
+  |Col1=ID Integer
+  |Col2=Name Char Width 30
+  |[Many.html]
+  |ColNameHeader=True
+  |CharacterSet=1253
+  |Format=HTML
+  |Col1=ID Integer
+  |Col2=Name Char Width 40
+  |Col3=V Float
+  |[My Table.htm]
+  |ColNameHeader=True
+  |CharacterSet=1253
+  |Format=HTML
+  |Col1="First Name" Char Width 10
+  |Col2=Order Integer
+  |[Q.htm]
+  |ColNameHeader=True
+  |CharacterSet=1253
+  |Format=HTML
+  |Col1=Expr1000 Integer
+  |Col2=Bang Char Width 255
+  |Col3=Expr1002 Currency
+  |[T.txt]
+  |ColNameHeader=True
+  |CharacterSet=1253
+  |Format=HTML
+  |Col1=ID Integer
+  |Col2=Name Char Width 30
+  |Col3=Amount Currency
+  |Col4=Rate Float
+  |Col5=Born Date
+  |Col6=Ok Bit
+  |Col7=Notes LongChar Attribute 32
+  |Col8=Small Short
+  |Col9=B Byte
+  |Col10=Sg Single
+  |[One.htm]
+  |ColNameHeader=True
+  |CharacterSet=1253
+  |Format=HTML
+  |Col1=ID Integer
+  |Col2=Name Char Width 30
+  |Col3=Amount Currency
+  |Col4=Rate Float
+  |Col5=Born Date
+  |Col6=Ok Bit
+  |Col7=Notes LongChar Attribute 32
+  |Col8=Small Short
+  |Col9=B Byte
+  |Col10=Sg Single
+== HTML Export database
+  ok OpenDatabase '<dir>\h52' HTML Export; name '<dir>\h52' connect 'HTML Export;' updatable True
+  tables: [Many#html] [Many#html] [My Table#htm] [One#htm] [Q#htm] [T#htm] [T3#html] [T3#html]
+  ! CREATE TABLE X (A TEXT(10), B LONG): 3370 Cannot modify the design of table 'X'.  It is in a read-only database.
+  ok CREATE TABLE [X.htm] (A TEXT(10), B LONG) (1)
+  ok INSERT INTO [X.htm] VALUES ('a', 1) (1)
+  ! INSERT INTO X VALUES ('a', 1): 3251 Operation is not supported for this type of object.
+  tables: [Many#html] [Many#html] [My Table#htm] [One#htm] [Q#htm] [T#htm] [T3#html] [T3#html] [X#htm]
+  files: Many.html=3778 My Table.htm=343 One.htm=767 Q.htm=555 schema.ini=1341 T.htm=2714 T.txt=2714 T3.html=0 X.htm=316
+  dump SELECT * FROM [X.htm]: 3251 Operation is not supported for this type of object.
+  ! snapshot SELECT * FROM [X.htm]: 3251 Operation is not supported for this type of object.
+  dump SELECT * FROM [T.htm]: 3251 Operation is not supported for this type of object.
+  ! snapshot SELECT * FROM [T.htm]: 3251 Operation is not supported for this type of object.
+  dump SELECT * FROM [T#htm]: 3251 Operation is not supported for this type of object.
+  ! snapshot SELECT * FROM [T#htm]: 3251 Operation is not supported for this type of object.
+  ok DROP TABLE [One.htm] (1)
+  ! DELETE FROM [T.htm]: 3251 Operation is not supported for this type of object.
+  files: Many.html=3778 My Table.htm=343 Q.htm=555 schema.ini=1086 T.htm=2714 T.txt=2714 T3.html=0 X.htm=316
+  file X.htm 316 bytes
+  |<HTML DIR=LTR>
+  |<HEAD>
+  |<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=windows-1253">
+  |<TITLE>X</TITLE>
+  |</HEAD>
+  |<BODY>
+  |<TABLE DIR=LTR BORDER>
+  |<CAPTION>X</CAPTION>
+  |<TR>
+  |<TH>A</TH>
+  |<TH>B</TH>
+  |</TR>
+  |<TD DIR=LTR ALIGN=LEFT>a</TD>
+  |<TD DIR=LTR ALIGN=RIGHT>1</TD>
+  |</TR>
+  |</TABLE>
+  |</BODY>
+  |</HTML>
+== HTML Import of the exports
+-- import T.htm
+  ok OpenDatabase '<dir>\h52\T.htm' HTML Import; name '<dir>\h52\T.htm' connect 'HTML Import;' updatable False
+  tables: [T]
+  fields of T: ID:4/4 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:4/4 Notes:10/255 Small:4/4 B:4/4 Sg:7/8
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [T] -> ID:4/4 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:4/4 Notes:10/255 Small:4/4 B:4/4 Sg:7/8 updatable False
+    1|'Alpha <b>&amp;</b>'|12.5|.25|#2024-01-15 10:30:00#|1|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.12|#1999-12-31 00:00:00#|0|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|0|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+    4|'lead and trail'|1234567.89|1E+20|#1899-12-30 14:15:16#|1|'two<cr><lf><cr><lf>lines'|32767|255|.0000325
+    5|<null>|0|-.000012345|#2001-02-03 00:00:00#|1|<null>|-32768|1|123456.7
+    6|'Ελληνικά  tab'|-.5|2.5|#1899-12-30 12:00:00#|0|'a'b'|0|0|0
+-- import Many.html
+  ok OpenDatabase '<dir>\h52\Many.html' HTML Import; name '<dir>\h52\Many.html' connect 'HTML Import;' updatable False
+  tables: [Many]
+  fields of Many: ID:4/4 Name:10/255 V:7/8
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [Many] -> ID:4/4 Name:10/255 V:7/8 updatable False
+    30|'row 30'|45
+    29|'row 29'|43.5
+    28|'row 28'|42
+    27|'row 27'|40.5
+    26|'row 26'|39
+    25|'row 25'|37.5
+    24|'row 24'|36
+    23|'row 23'|34.5
+    22|'row 22'|33
+    21|'row 21'|31.5
+    20|'row 20'|30
+    19|'row 19'|28.5
+    18|'row 18'|27
+    17|'row 17'|25.5
+    16|'row 16'|24
+    15|'row 15'|22.5
+    14|'row 14'|21
+    13|'row 13'|19.5
+    12|'row 12'|18
+    11|'row 11'|16.5
+    10|'row 10'|15
+    9|'row 9'|13.5
+    8|'row 8'|12
+    7|'row 7'|10.5
+    6|'row 6'|9
+    5|'row 5'|7.5
+    4|'row 4'|6
+    3|'row 3'|4.5
+    2|'row 2'|3
+    1|'row 1'|1.5
+-- import My Table.htm
+  ok OpenDatabase '<dir>\h52\My Table.htm' HTML Import; name '<dir>\h52\My Table.htm' connect 'HTML Import;' updatable False
+  tables: [My Table]
+  fields of My Table: First Name:10/255 Order:4/4
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [My Table] -> First Name:10/255 Order:4/4 updatable False
+    'x'|1
+-- import Q.htm
+  ok OpenDatabase '<dir>\h52\Q.htm' HTML Import; name '<dir>\h52\Q.htm' connect 'HTML Import;' updatable False
+  tables: [Q]
+  fields of Q: Expr1000:4/4 Bang:10/255 Expr1002:5/8
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [Q] -> Expr1000:4/4 Bang:10/255 Expr1002:5/8 updatable False
+    2|'Alpha <b>&amp;</b>!'|13.5
+    4|'Beta, "quoted"!'|-2
+-- import T3.html
+  ! OpenDatabase '<dir>\h52\T3.html' HTML Import;: 3274 External table is not in the expected format.
+-- import X.htm
+  ok OpenDatabase '<dir>\h52\X.htm' HTML Import; name '<dir>\h52\X.htm' connect 'HTML Import;' updatable False
+  tables: [X]
+  fields of X: A:10/255 B:4/4
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [X] -> A:10/255 B:4/4 updatable False
+    'a'|1
+  ok OpenDatabase '<dir>\h52\T.htm' HTML Import; name '<dir>\h52\T.htm' connect 'HTML Import;' updatable False
+  ! INSERT INTO T (ID) VALUES (9): 3073 Operation must use an updateable query.
+  ! UPDATE T SET Name = 'x': 3073 Operation must use an updateable query.
+  ! DELETE FROM T: 3086 Could not delete from specified tables.
+  ! CREATE TABLE Y (A TEXT(10)): 3370 Cannot modify the design of table 'Y'.  It is in a read-only database.
+  ! DROP TABLE T: 3370 Cannot modify the design of table 'T'.  It is in a read-only database.
+  SELECT ID, Name FROM T WHERE ID > 2 ORDER BY ID DESC -> ID:4/4 Name:10/255 updatable False
+    6|'Ελληνικά  tab'
+    5|<null>
+    4|'lead and trail'
+    3|<null>
+  SELECT COUNT(*) AS N, SUM(Amount) AS S FROM T -> N:4/4 S:5/8 updatable False
+    6|1234576.89
+  ! OpenDatabase '<dir>\h52\T2' HTML Import;: 3011 The Microsoft Jet database engine could not find the object '<dir>\h52\T2'.  Make sure the object exists and that you spell its name and the path name correctly.
+  ! OpenDatabase '<dir>\h52\nothere.htm' HTML Import;: 3011 The Microsoft Jet database engine could not find the object '<dir>\h52\nothere.htm'.  Make sure the object exists and that you spell its name and the path name correctly.
+  ! OpenDatabase '<dir>\h52' HTML Import;: 3051 The Microsoft Jet database engine cannot open the file '<dir>\h52'.  It is already opened exclusively by another user, or you need permission to view its data.
+  ! OpenDatabase '<dir>\src52.mdb' HTML Import;: 3051 The Microsoft Jet database engine cannot open the file '<dir>\src52.mdb'.  It is already opened exclusively by another user, or you need permission to view its data.
+  SELECT * FROM [HTML Import;DATABASE=<dir>\h52\T.htm].[T] WHERE ID = 2 -> ID:4/4 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:4/4 Notes:10/255 Small:4/4 B:4/4 Sg:7/8 updatable False
+    2|'Beta, "quoted"'|-3|1000000.12|#1999-12-31 00:00:00#|0|<null>|-2|0|-.5
+  dump SELECT * FROM [HTML Import;DATABASE=<dir>\h52\T.htm].[Nope]: 3011 The Microsoft Jet database engine could not find the object 'Nope'.  Make sure the object exists and that you spell its name and the path name correctly.
+  ! snapshot SELECT * FROM [HTML Import;DATABASE=<dir>\h52\T.htm].[Nope]: 3011 The Microsoft Jet database engine could not find the object 'Nope'.  Make sure the object exists and that you spell its name and the path name correctly.
+  ! INSERT INTO T SELECT * FROM [HTML Import;DATABASE=<dir>\h52\One.htm].[One]: 3011 The Microsoft Jet database engine could not find the object '<dir>\h52\One.htm'.  Make sure the object exists and that you spell its name and the path name correctly.
+  SELECT COUNT(*) AS N FROM T -> N:4/4 updatable False
+    6
+== HTML Import of the fixtures
+-- import a.htm
+  ok OpenDatabase '<dir>\fx\a.htm' HTML Import; name '<dir>\fx\a.htm' connect 'HTML Import;' updatable False
+  tables: [People] [Fixture A] [People1] [Spans] [Fixture A1] [Nested] [Bools] [Head Only] [Spaced Caption] [Numbers]
+  fields of People: ID:4/4 Name:10/255 Amount:5/8 When:10/255 Mixed:10/255 NoName:10/255 Other:10/255 F8:10/255
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [People] -> ID:4/4 Name:10/255 Amount:5/8 When:10/255 Mixed:10/255 NoName:10/255 Other:10/255 F8:10/255 updatable False
+    1|'Alpha & Omega'|12.5|'15/1/2024'|'x'|'a'|'dup'|<null>
+    2|'Bold text'|1234.75|'31/12/1999 10:30'|'5'|<null>|<null>|<null>
+    3|'spaced out'|-3|<null>|'6'|'b'|'c'|<null>
+    4|'line<cr><lf>break'|7|'bad'|'7'|<null>|<null>|<null>
+    5|'<tag> "q" A   nb'|-8|'1/2/2003'|'8'|'d'|'e'|'extra'
+  fields of Fixture A: no:4/4 caption:4/4
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [Fixture A] -> no:4/4 caption:4/4 updatable False
+    1|2
+  fields of People1: dup caption:10/255
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [People1] -> dup caption:10/255 updatable False
+    'x'
+  fields of Spans: A:10/255 B:10/255 C:10/255
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [Spans] -> A:10/255 B:10/255 C:10/255 updatable False
+    '1'|'2'|'3'
+    'wide'|'wide'|'wide'
+    'r'|'s'|'t'
+    'r'|'u'|'v'
+  fields of Fixture A1: inner:10/255
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [Fixture A1] -> inner:10/255 updatable False
+  fields of Nested: outer:10/255 NoName:10/255
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [Nested] -> outer:10/255 NoName:10/255 updatable False
+    'o2'|'i2'
+  fields of Bools: B:10/255 Y:10/255 D:8/8 P:10/255 C:5/8
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [Bools] -> B:10/255 Y:10/255 D:8/8 P:10/255 C:5/8 updatable False
+    'True'|'Yes'|#2003-02-01 00:00:00#|'10%'|1.5
+    'False'|'No'|#2004-03-15 00:00:00#|'20%'|2.25
+    'True'|'Yes'|#1899-12-30 14:30:00#|'5'|3
+  fields of Head Only: A:10/255 B:10/255
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [Head Only] -> A:10/255 B:10/255 updatable False
+  fields of Spaced Caption: H1:4/4 H2:10/255
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [Spaced Caption] -> H1:4/4 H2:10/255 updatable False
+    1|'x'
+    9|'f'
+  fields of Numbers: I:4/4 D:4/4 E:7/8 Big:7/8 Neg:4/4
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [Numbers] -> I:4/4 D:4/4 E:7/8 Big:7/8 Neg:4/4 updatable False
+    1|1|1000|3000000000|-5
+    2|2|.025|4
+  ! read: 3349 Numeric field overflow.
+-- import b.html
+  ok OpenDatabase '<dir>\fx\b.html' HTML Import; name '<dir>\fx\b.html' connect 'HTML Import;' updatable False
+  tables: [Scan] [Greek]
+  fields of Scan: N:4/4 V:4/4 D:8/8
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [Scan] -> N:4/4 V:4/4 D:8/8 updatable False
+    1|10|#2020-01-02 00:00:00#
+    2|20|#2020-01-03 00:00:00#
+    3|30|#2020-01-04 00:00:00#
+    4|40|#2020-01-05 00:00:00#
+    5|50|#2020-01-06 00:00:00#
+    6|60|#2020-01-07 00:00:00#
+    7|70|#2020-01-08 00:00:00#
+    8|80|#2020-01-09 00:00:00#
+    9|90|#2020-01-10 00:00:00#
+    10|100|#2020-01-11 00:00:00#
+    11|110|#2020-01-12 00:00:00#
+    12|120|#2020-01-13 00:00:00#
+    13|130|#2020-01-14 00:00:00#
+    14|140|#2020-01-15 00:00:00#
+    15|150|#2020-01-16 00:00:00#
+    16|160|#2020-01-17 00:00:00#
+    17|170|#2020-01-18 00:00:00#
+    18|180|#2020-01-19 00:00:00#
+    19|190|#2020-01-20 00:00:00#
+    20|200|#2020-01-21 00:00:00#
+    21|210|#2020-01-22 00:00:00#
+    22|220|#2020-01-23 00:00:00#
+    23|230|#2020-01-24 00:00:00#
+    24|240|#2020-01-25 00:00:00#
+    25|250|#2020-01-26 00:00:00#
+    26|260|#2020-01-27 00:00:00#
+    27|#2020-01-28 00:00:00#
+    28|#2020-01-01 00:00:00#
+    29|#2020-01-02 00:00:00#
+    30|#2020-01-03 00:00:00#
+  ! read: 3349 Numeric field overflow.
+  fields of Greek: Ονομα:10/255 E:10/255
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [Greek] -> Ονομα:10/255 E:10/255 updatable False
+    'Αλφα'|'αβ α'
+-- import c.htm
+  ok OpenDatabase '<dir>\fx\c.htm' HTML Import; name '<dir>\fx\c.htm' connect 'HTML Import;' updatable False
+  tables: [U]
+  fields of U: W:10/255
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [U] -> W:10/255 updatable False
+    'Ξ±Ξ²Ξ³ β‚¬'
+    'plain'
+-- import d.htm
+  ok OpenDatabase '<dir>\fx\d.htm' HTML Import; name '<dir>\fx\d.htm' connect 'HTML Import;' updatable False
+  tables:
+-- import e.htm
+  ok OpenDatabase '<dir>\fx\e.htm' HTML Import; name '<dir>\fx\e.htm' connect 'HTML Import;' updatable False
+  tables: [Table]
+  fields of Table: 1:4/4 one:10/255
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [Table] -> 1:4/4 one:10/255 updatable False
+    2|'two'
+-- import a.htm
+  ok OpenDatabase '<dir>\fx\a.htm' HTML Import;HDR=No name '<dir>\fx\a.htm' connect 'HTML Import;HDR=No;' updatable False
+  tables: [People] [Fixture A] [People1] [Spans] [Fixture A1] [Nested] [Bools] [Head Only] [Spaced Caption] [Numbers]
+  fields of People: F1:10/255 F2:10/255 F3:10/255 F4:10/255 F5:10/255 F6:10/255 F7:10/255 F8:10/255
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [People] -> F1:10/255 F2:10/255 F3:10/255 F4:10/255 F5:10/255 F6:10/255 F7:10/255 F8:10/255 updatable False
+    'ID'|'Name'|'Amount'|'When'|'Mixed'|<null>|'Other'|<null>
+    '1'|'Alpha & Omega'|'12,5'|'15/1/2024'|'x'|'a'|'dup'|<null>
+    '2'|'Bold text'|'1.234,75'|'31/12/1999 10:30'|'5'|<null>|<null>|<null>
+    '3'|'spaced out'|'-3'|<null>|'6'|'b'|'c'|<null>
+    '4'|'line<cr><lf>break'|'7 €'|'bad'|'7'|<null>|<null>|<null>
+    '5'|'<tag> "q" A   nb'|'(8)'|'1/2/2003'|'8'|'d'|'e'|'extra'
+  fields of Fixture A: F1:10/255 F2:10/255
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [Fixture A] -> F1:10/255 F2:10/255 updatable False
+    'no'|'caption'
+    '1'|'2'
+  fields of People1: F1:10/255
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [People1] -> F1:10/255 updatable False
+    'dup caption'
+    'x'
+  fields of Spans: F1:10/255 F2:10/255 F3:10/255
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [Spans] -> F1:10/255 F2:10/255 F3:10/255 updatable False
+    'A'|'B'|'C'
+    '1'|'2'|'3'
+    'wide'|'wide'|'wide'
+    'r'|'s'|'t'
+    'r'|'u'|'v'
+  fields of Fixture A1: F1:10/255
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [Fixture A1] -> F1:10/255 updatable False
+    'inner'
+  fields of Nested: F1:10/255 F2:10/255
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [Nested] -> F1:10/255 F2:10/255 updatable False
+    'outer'|<null>
+    'o2'|'i2'
+  fields of Bools: F1:10/255 F2:10/255 F3:10/255 F4:10/255 F5:10/255
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [Bools] -> F1:10/255 F2:10/255 F3:10/255 F4:10/255 F5:10/255 updatable False
+    'B'|'Y'|'D'|'P'|'C'
+    'True'|'Yes'|'1/2/2003'|'10%'|'1,5 €'
+    'False'|'No'|'15/3/2004'|'20%'|'2,25 €'
+    'True'|'Yes'|'14:30'|'5'|'3 €'
+  fields of Head Only: F1:10/255 F2:10/255
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [Head Only] -> F1:10/255 F2:10/255 updatable False
+    'A'|'B'
+  fields of Spaced Caption: F1:10/255 F2:10/255
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [Spaced Caption] -> F1:10/255 F2:10/255 updatable False
+    'H1'|'H2'
+    '1'|'x'
+    '9'|'f'
+  fields of Numbers: F1:10/255 F2:10/255 F3:10/255 F4:10/255 F5:10/255
+  indexes:
+  updatable False, connect '', source '', attr 0, count 0
+  SELECT * FROM [Numbers] -> F1:10/255 F2:10/255 F3:10/255 F4:10/255 F5:10/255 updatable False
+    'I'|'D'|'E'|'Big'|'Neg'
+    '1'|'1,5'|'1E+3'|'3000000000'|'-5'
+    '2'|'2'|'2,5E-2'|'4'|'5-'
+== linked
+  -- link LH -> HTML Import;DATABASE=<dir>\fx\a.htm People
+  ok Append link LH
+  fields of LH: ID:4/4 Name:10/255 Amount:5/8 When:10/255 Mixed:10/255 NoName:10/255 Other:10/255 F8:10/255
+  indexes:
+  updatable False, connect 'HTML Import;DATABASE=<dir>\fx\a.htm', source 'People', attr 1073741824, count 0
+  SELECT * FROM [LH] -> ID:4/4 Name:10/255 Amount:5/8 When:10/255 Mixed:10/255 NoName:10/255 Other:10/255 F8:10/255 updatable False
+    1|'Alpha & Omega'|12.5|'15/1/2024'|'x'|'a'|'dup'|<null>
+    2|'Bold text'|1234.75|'31/12/1999 10:30'|'5'|<null>|<null>|<null>
+    3|'spaced out'|-3|<null>|'6'|'b'|'c'|<null>
+    4|'line<cr><lf>break'|7|'bad'|'7'|<null>|<null>|<null>
+    5|'<tag> "q" A   nb'|-8|'1/2/2003'|'8'|'d'|'e'|'extra'
+  ! INSERT INTO [LH] SELECT TOP 1 * FROM [LH]: 3073 Operation must use an updateable query.
+  ok RefreshLink
+  -- link LH2 -> HTML Import;DATABASE=<dir>\h52\T.htm T
+  ok Append link LH2
+  fields of LH2: ID:4/4 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:4/4 Notes:10/255 Small:4/4 B:4/4 Sg:7/8
+  indexes:
+  updatable False, connect 'HTML Import;DATABASE=<dir>\h52\T.htm', source 'T', attr 1073741824, count 0
+  SELECT * FROM [LH2] -> ID:4/4 Name:10/255 Amount:5/8 Rate:7/8 Born:8/8 Ok:4/4 Notes:10/255 Small:4/4 B:4/4 Sg:7/8 updatable False
+    1|'Alpha <b>&amp;</b>'|12.5|.25|#2024-01-15 10:30:00#|1|'memo one'|7|200|1.5
+    2|'Beta, "quoted"'|-3|1000000.12|#1999-12-31 00:00:00#|0|<null>|-2|0|-.5
+    3|<null>|<null>|<null>|<null>|0|'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'|<null>|<null>|<null>
+    4|'lead and trail'|1234567.89|1E+20|#1899-12-30 14:15:16#|1|'two<cr><lf><cr><lf>lines'|32767|255|.0000325
+    5|<null>|0|-.000012345|#2001-02-03 00:00:00#|1|<null>|-32768|1|123456.7
+    6|'Ελληνικά  tab'|-.5|2.5|#1899-12-30 12:00:00#|0|'a'b'|0|0|0
+  ! INSERT INTO [LH2] SELECT TOP 1 * FROM [LH2]: 3073 Operation must use an updateable query.
+  ok RefreshLink
+== end

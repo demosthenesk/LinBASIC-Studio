@@ -636,6 +636,18 @@ int mdb_import(const char *path, const char *sqlite_path, char *err, int cap)
     for (int i = 4; i < db->nt; i++) {
         jtable *t = db->t[i];
         int row = cat_row(&c, t->name, 1);
+        if (row >= 0 && t->type == 0x53 && !mdb_rep_table(t->name)) {
+            /* another system table of the file (a workgroup file's MSysAccounts, MSysGroups): a TableDef of its own,
+             * its rows not in the copy (phase 52) */
+            sqlite3_stmt *st = 0;
+            sqlite3_exec(s, "CREATE TABLE IF NOT EXISTS MSysLB_SysTables (name TEXT PRIMARY KEY COLLATE NOCASE)", 0, 0, 0);
+            if (sqlite3_prepare_v2(s, "INSERT OR IGNORE INTO MSysLB_SysTables (name) VALUES (?1)", -1, &st, 0) == SQLITE_OK) {
+                sqlite3_bind_text(st, 1, t->name, -1, SQLITE_TRANSIENT);
+                sqlite3_step(st);
+                sqlite3_finalize(st);
+            }
+            continue;
+        }
         if (row < 0 || (is_system(&c, row, t) && !mdb_rep_table(t->name))) continue;
         jv *lp = cv(&c, row, c.cprop);
         props[nt] = jprops_parse(lp->null ? 0 : lp->p, lp->n, db->jet4, db->codepage);

@@ -21,6 +21,9 @@ static const struct { const char *name; int kind, ver; } kinds[] = {
     { "Excel 7.0", IK_EXCEL, 5 }, { "Excel 97", IK_EXCEL, 8 },
     { "Paradox 3.x", IK_PARADOX, 3 }, { "Paradox 4.x", IK_PARADOX, 4 }, { "Paradox 5.x", IK_PARADOX, 5 },
     { "Paradox 7.x", IK_PARADOX, 7 },
+    { "HTML Import", IK_HTML, 0 }, { "HTML Export", IK_HTML, 1 },
+    { "Lotus WK1", IK_LOTUS, 1 }, { "Lotus WK3", IK_LOTUS, 3 }, { "Lotus WK4", IK_LOTUS, 4 },
+    { "Lotus WJ2", IK_LOTUS, 1 }, { "Lotus WJ3", IK_LOTUS, 3 },
     { 0, 0, 0 }
 };
 
@@ -50,6 +53,8 @@ static const isam_ops *ops_of(int kind)
     case IK_XBASE: return &isam_dbf_ops;
     case IK_EXCEL: return &isam_xls_ops;
     case IK_PARADOX: return &isam_pdx_ops;
+    case IK_HTML: return &isam_html_ops;
+    case IK_LOTUS: return &isam_wk_ops;
     }
     return 0;
 }
@@ -107,8 +112,8 @@ int isam_open(const char *connect, const char *path, isrc **out, char *msg, int 
     if (kind == IK_NONE || kind == IK_OTHER || !ops_of(kind) || !ops_of(kind)->read ||
         (kind == IK_XBASE && ver >= 20 && !isam_jet35))         /* (FoxPro: Jet 3.5 only, VB6 oracle DEV-28 i1) */
         return isam_err(msg, cap, 3170, "Could not find installable ISAM.");
-    if (kind == IK_PARADOX && ver >= 7)         /* (Paradox 7.x: Jet 4 3219, Jet 3.5 3170, VB6 oracle DEV-28 i1, i8) */
-        return isam_jet35 ? isam_err(msg, cap, 3170, "Could not find installable ISAM.") : isam_err(msg, cap, 3219, "Invalid operation.");
+    if (kind == IK_PARADOX && ver >= 7 && isam_jet35)   /* (Paradox 7.x: Jet 3.5 3170, VB6 oracle DEV-28 i8) */
+        return isam_err(msg, cap, 3170, "Could not find installable ISAM.");
     char *db = con_value(connect, "DATABASE");
     const char *given = db && *db ? db : path ? path : "";
     isrc *s = calloc(1, sizeof *s);
@@ -126,12 +131,17 @@ int isam_open(const char *connect, const char *path, isrc **out, char *msg, int 
     const char *sc = strchr(connect, ';');
     char *c = malloc(strlen(connect) + 2);
     strcpy(c, connect);
-    if (!sc) strcat(c, ";");
+    if (!sc || ((kind == IK_HTML || kind == IK_LOTUS) && *connect && connect[strlen(connect) - 1] != ';')) strcat(c, ";");
     s->connect = c;
     free(db);
     long long sz, mt;
     int exists = isam_stat(s->path, &sz, &mt) == 0;
-    if (kind == IK_EXCEL) {
+    if (kind == IK_HTML && ver == 0) {
+        /* (phase 52: a file of HTML, read only) */
+        s->rodb = 1;
+        int e = isam_html_check(s, msg, cap);
+        if (e) { isam_free(s); return e; }
+    } else if (kind == IK_EXCEL || kind == IK_LOTUS) {
         /* a workbook that is not there: made by the first CREATE TABLE / SELECT INTO */
         if (!exists) {
             char *dir = strdup(s->path), *sl = strrchr(dir, '/');
@@ -143,12 +153,22 @@ int isam_open(const char *connect, const char *path, isrc **out, char *msg, int 
             free(dir);
             if (!ok) { int e = isam_err(msg, cap, 3044, "'%s' is not a valid path.  Make sure that the path name is spelled correctly and that you are connected to the server on which the file resides.", s->shown); isam_free(s); return e; }
         }
+        if (kind == IK_LOTUS) {
+            int e = isam_wk_open(s, msg, cap);
+            if (e) { isam_free(s); return e; }
+            if (ver == 1 && vbos_realdir(s->path)) {     /* (a folder: Jet names it with a \ at the end) */
+                size_t L = strlen(s->shown);
+                if (L && s->shown[L - 1] != '\\' && s->shown[L - 1] != '/') { char *t = malloc(L + 2); memcpy(t, s->shown, L); t[L] = '\\'; t[L + 1] = 0; free(s->shown); s->shown = t; }
+            }
+        }
     } else {
         if (!exists || !vbos_realdir(s->path)) {
             int e = isam_err(msg, cap, 3044, "'%s' is not a valid path.  Make sure that the path name is spelled correctly and that you are connected to the server on which the file resides.", s->shown);
             isam_free(s);
             return e;
         }
+        /* (Paradox 7.x without the Borland Database Engine: Jet 4 3219 once the folder is there, VB6 oracle DEV-28 i1, DEV-52 isam) */
+        if (kind == IK_PARADOX && ver >= 7) { isam_free(s); return isam_err(msg, cap, 3219, "Invalid operation."); }
     }
     *out = s;
     return 0;
@@ -171,7 +191,8 @@ int isam_tables(isrc *s, char ***names)
     *names = 0;
     const isam_ops *o = ops_of(s->kind);
     int n = o && o->tables ? o->tables(s, names) : 0;
-    if (n > 1 && s->kind != IK_EXCEL && !((s->kind == IK_XBASE || s->kind == IK_PARADOX) && s->jet35)) qsort(*names, (size_t)n, sizeof(char *), cmp_names);
+    if (n > 1 && s->kind != IK_EXCEL && s->kind != IK_LOTUS && !(s->kind == IK_HTML && s->ver == 0) &&
+        !((s->kind == IK_XBASE || s->kind == IK_PARADOX) && s->jet35)) qsort(*names, (size_t)n, sizeof(char *), cmp_names);
     return n;
 }
 int isam_read(isrc *s, const char *name, itab **out, char *msg, int cap)

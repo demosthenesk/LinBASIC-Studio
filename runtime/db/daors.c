@@ -2185,6 +2185,7 @@ vbvar rs_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv
     }
     if (name_is(name, "edit")) {
         if (check_updatable(r) || need_current(r, SRC)) return vb_v_empty();
+        if (dao_isam_noedit(DB(r->db), r->base ? r->base : r->source)) return vb_v_empty();   /* (Lotus: 3164) */
         if (r->editmode) edit_clear(r);
         if (edit_lock(r)) return vb_v_empty();  /* (phase 27: the page locked, the row as it is now) */
         int lk = r->locked; long long pg = r->lpage;

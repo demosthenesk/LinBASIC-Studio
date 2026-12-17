@@ -287,3 +287,81 @@ jdb *jet_new(int jet4, int codepage)
     }
     return db;
 }
+
+/* ---------------------------------------------------------------- a new workgroup information file (Phase 52) */
+#include "jetmdw.inc"
+static const ccol C_ACC[] = { { "Name", JT_TEXT, 0, 255, 0 }, { "SID", JT_BINARY, 1, 255, 0 }, { "Password", JT_BINARY, 2, 255, 0 },
+    { "FGroup", JT_BOOL, 3, 1, 1 }, { "OLDSID", JT_BINARY, 4, 255, 0 }, { 0, 0, 0, 0, 0 } };
+static const cidx X_ACC[] = { { "Name", { "Name", 0, 0 }, 0x81, 0x01, 0 }, { "SID", { "SID", 0, 0 }, 0x81, 0x01, 0 }, { 0, { 0 }, 0, 0, 0 } };
+static const ccol C_GRP[] = { { "GroupSID", JT_BINARY, 0, 255, 0 }, { "UserSID", JT_BINARY, 1, 255, 0 }, { 0, 0, 0, 0, 0 } };
+static const cidx X_GRP[] = { { "GroupSID", { "GroupSID", 0, 0 }, 0x82, 0x02, 0 }, { "UserSID", { "UserSID", 0, 0 }, 0x82, 0x02, 0 }, { 0, { 0 }, 0, 0, 0 } };
+
+/* the workgroup file of ADOX's "Jet OLEDB:Create System Database" (DEV-52 mdw): the catalog of jet_new with the rows
+ * of a workgroup (jetmdw.inc: its objects, ACEs, the four queries of MSysQueries), MSysAccounts (Admins, Users, Engine,
+ * Creator, admin with the password admin_pw: 40 bytes) and MSysGroups (admin in Admins and Users). Jet 4 always. */
+jdb *jet_new_mdw(const unsigned char admin_pw[40]);
+jdb *jet_new_mdw(const unsigned char admin_pw[40])
+{
+    cur_date = MDW_DATE;                        /* (page 0: the date the rows' SIDs were xored for) */
+    jdb *db = jet_new(1, 1252);
+    cur_date = JET4_DATE;
+    double now = vb_now_date();
+    unsigned char b[8];
+    jtable *o = db->t[0], *a = db->t[1], *q = db->t[2];
+    for (int i = 0; i < o->nrows * o->width; i++) free(o->vals[i].p);
+    for (int i = 0; i < a->nrows * a->width; i++) free(a->vals[i].p);
+    o->nrows = a->nrows = 0;
+    for (unsigned i = 0; i < sizeof MDW_OBJ / sizeof MDW_OBJ[0]; i++) {
+        int r = jet_row_add(o);
+        set_u32(jet_val(o, r, jet_col(o, "Id")->num), MDW_OBJ[i].id);
+        set_u32(jet_val(o, r, jet_col(o, "ParentId")->num), MDW_OBJ[i].parent);
+        set_text(db, jet_val(o, r, jet_col(o, "Name")->num), MDW_OBJ[i].name);
+        P16(b, (unsigned)MDW_OBJ[i].type); jet_val_set(jet_val(o, r, jet_col(o, "Type")->num), b, 2);
+        memcpy(b, &now, 8);
+        jet_val_set(jet_val(o, r, jet_col(o, "DateCreate")->num), b, 8);
+        jet_val_set(jet_val(o, r, jet_col(o, "DateUpdate")->num), b, 8);
+        jet_val_set(jet_val(o, r, jet_col(o, "Owner")->num), MDW_OBJ[i].owner, MDW_OBJ[i].ownl);
+        set_u32(jet_val(o, r, jet_col(o, "Flags")->num), MDW_OBJ[i].flags);
+    }
+    for (unsigned i = 0; i < sizeof MDW_ACE / sizeof MDW_ACE[0]; i++) {
+        int r = jet_row_add(a);
+        set_u32(jet_val(a, r, jet_col(a, "ObjectId")->num), MDW_ACE[i].oid);
+        jet_val_set(jet_val(a, r, jet_col(a, "SID")->num), MDW_ACE[i].sid, MDW_ACE[i].sidl);
+        set_u32(jet_val(a, r, jet_col(a, "ACM")->num), MDW_ACE[i].acm);
+        jet_val(a, r, jet_col(a, "FInheritable")->num)->n = MDW_ACE[i].inh;
+    }
+    for (unsigned i = 0; i < sizeof MDW_QRY / sizeof MDW_QRY[0]; i++) {
+        int r = jet_row_add(q);
+        set_u32(jet_val(q, r, jet_col(q, "ObjectId")->num), MDW_QRY[i].oid);
+        b[0] = (unsigned char)MDW_QRY[i].attr; jet_val_set(jet_val(q, r, jet_col(q, "Attribute")->num), b, 1);
+        set_u32(jet_val(q, r, jet_col(q, "Order")->num), MDW_QRY[i].order);
+        if (MDW_QRY[i].n1) set_text(db, jet_val(q, r, jet_col(q, "Name1")->num), MDW_QRY[i].n1);
+        if (MDW_QRY[i].n2) set_text(db, jet_val(q, r, jet_col(q, "Name2")->num), MDW_QRY[i].n2);
+        if (MDW_QRY[i].expr) set_text(db, jet_val(q, r, jet_col(q, "Expression")->num), MDW_QRY[i].expr);
+        if (MDW_QRY[i].hasflag) { P16(b, (unsigned)MDW_QRY[i].flag); jet_val_set(jet_val(q, r, jet_col(q, "Flag")->num), b, 2); }
+        if (MDW_QRY[i].haslvx) set_u32(jet_val(q, r, jet_col(q, "LvExtra")->num), MDW_QRY[i].lvx);
+    }
+    jtable *acc = catalog_table(1, "MSysAccounts", 6, C_ACC, X_ACC, 0);
+    jtable *grp = catalog_table(1, "MSysGroups", 7, C_GRP, X_GRP, 0);
+    for (int i = 0; i < acc->ncols; i++) acc->cols[i].flags &= ~0x20;     /* (not as the SIDs of the catalog: 0x12) */
+    for (int i = 0; i < grp->ncols; i++) grp->cols[i].flags &= ~0x20;
+    static const unsigned char USERS[2] = { 0x02, 0x01 }, ENGINE[2] = { 0x02, 0x03 }, CREATOR[2] = { 0x02, 0x04 }, ADMIN[2] = { 0x03, 0x01 };
+    static const struct { const char *name; int group; const unsigned char *sid; int sl; } ACC[] = {
+        { "Admins", 1, MDW_ADMINS, (int)sizeof MDW_ADMINS }, { "Users", 1, USERS, 2 }, { "Engine", 0, ENGINE, 2 },
+        { "Creator", 0, CREATOR, 2 }, { "admin", 0, ADMIN, 2 } };
+    for (unsigned i = 0; i < 5; i++) {
+        int r = jet_row_add(acc);
+        set_text(db, jet_val(acc, r, jet_col(acc, "Name")->num), ACC[i].name);
+        jet_val_set(jet_val(acc, r, jet_col(acc, "SID")->num), ACC[i].sid, ACC[i].sl);
+        jv *fg = jet_val(acc, r, jet_col(acc, "FGroup")->num); fg->null = 0; fg->n = ACC[i].group;
+        if (i == 4) jet_val_set(jet_val(acc, r, jet_col(acc, "Password")->num), admin_pw, 40);
+    }
+    for (int i = 0; i < 2; i++) {
+        int r = jet_row_add(grp);
+        jet_val_set(jet_val(grp, r, jet_col(grp, "GroupSID")->num), i ? USERS : MDW_ADMINS, i ? 2 : (int)sizeof MDW_ADMINS);
+        jet_val_set(jet_val(grp, r, jet_col(grp, "UserSID")->num), ADMIN, 2);
+    }
+    db->t[db->nt++] = acc;
+    db->t[db->nt++] = grp;
+    return db;
+}

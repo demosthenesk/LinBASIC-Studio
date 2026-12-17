@@ -691,6 +691,8 @@ static void ws_clear(vbobj o)
     dws *w = (dws *)o;
     free(w->name); free(w->user);
     if (w->dbs) vb_orelease((vbobj)w->dbs);
+    if (w->secu) vb_orelease((vbobj)w->secu);
+    if (w->secg) vb_orelease((vbobj)w->secg);
 }
 
 static void db_close(ddb *d);
@@ -776,7 +778,11 @@ static vbvar ws_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbva
     }
     if (!strcmp(name, "properties")) return props_get(o, kind, argc, argv);
     if (!strcmp(name, "users") || !strcmp(name, "groups")) {
-        dcoll *c = sec_coll(name[0] == 'u' ? C_USERS : C_GROUPS, o);
+        /* (phase 52: the workspace keeps them - read once, appended ones at the end, as DAO: VB6 oracle DEV-52 mdw) */
+        dcoll **pc = name[0] == 'u' ? &w->secu : &w->secg;
+        if (!*pc) *pc = sec_coll(name[0] == 'u' ? C_USERS : C_GROUPS, o);
+        dcoll *c = *pc;
+        vb_oaddref((vbobj)c);
         if (argc == 0) return dao_retobj((vbobj)c);
         int f2; vbvar v = coll_member((vbobj)c, "item", kind, argc, argv, &f2); vb_orelease((vbobj)c); return v;
     }
@@ -1261,7 +1267,7 @@ int dao_ext_schema(ddb *d, const char *path, const char *connect, int *err, char
         osrc *o = strcasecmp(kind, "ODBC") ? isam_src_open(connect, path, "DAO.Database") : osrc_open(connect, "DAO.Database");
         if (!o) {
             *err = vb_err_number_pending();
-            snprintf(msg, (size_t)cap, "%s", vb_stoutf8(vb_err_description()));
+            { const char *pt = vb_err_text_pending(); snprintf(msg, (size_t)cap, "%s", pt && *pt ? pt : vb_stoutf8(vb_err_description())); }
             vb_err_clear_pending();
             if (!*err) *err = 3146;
             return -1;
@@ -1867,7 +1873,7 @@ static vbvar db_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbva
     }
     if (!strcmp(name, "name")) return dao_vstr(d->name);
     if (!strcmp(name, "connect")) { if (set) { free(d->connect); d->connect = dao_strdup_v(argv[argc - 1]); return vb_v_empty(); } return dao_vstr(d->connect); }
-    if (!strcmp(name, "updatable")) return vb_v_bool(d->ro ? 0 : -1);
+    if (!strcmp(name, "updatable")) return vb_v_bool(d->ro || dao_isam_rodb(d) ? 0 : -1);
     if (!strcmp(name, "version")) { char v[8]; snprintf(v, sizeof v, "%d.0", d->version / 10); return dao_vstr(v); }
     if (!strcmp(name, "recordsaffected")) return vb_v_l((vb_i32)d->affected);
     if (!strcmp(name, "transactions")) return vb_v_bool(-1);
@@ -2080,7 +2086,7 @@ static vbvar tabledef_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc
         return dao_vstr(t->name);
     }
     if (!strcmp(name, "attributes")) { if (set) { t->attrs = vb_v2l(argv[argc - 1]); return vb_v_empty(); } return vb_v_l(t->attrs); }
-    if (!strcmp(name, "updatable")) return vb_v_bool(t->attrs & (dbSystemObject | dbAttachedTable | dbAttachedODBC) ? 0 : -1);
+    if (!strcmp(name, "updatable")) return vb_v_bool(t->attrs & (dbSystemObject | dbAttachedTable | dbAttachedODBC) || (t->db && dao_isam_rodb(DB(t->db))) ? 0 : -1);
     if (!strcmp(name, "recordcount")) {
         if (!t->appended || (t->attrs & (dbSystemObject | dbAttachedTable | dbAttachedODBC))) return vb_v_l(t->appended ? 0 : -1);
         ddb *d = DB(t->db);
