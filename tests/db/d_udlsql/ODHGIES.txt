@@ -1,0 +1,21 @@
+Test του ADO με αρχεία Data Link (.udl) του SQL Server (Provider=SQLOLEDB) σε πραγματικό SQL Server (LinBASIC Studio, task #62)
+
+d_udlsql: Connection.Open και Recordset.Open με "File Name=x.udl" (Unicode με BOM), SQL login (και Windows login,
+          όταν το server.txt έχει 4η γραμμή "sspi"), ConnectionString μετά το Open, DELETE / INSERT, σφάλματα εντολών
+          (διπλό κλειδί, πίνακας που λείπει, λάθος σύνταξη) με Number / NativeError / SQLState / Source, SELECT,
+          ενημέρωση με client cursor και με server (keyset) cursor, Execute UPDATE, λάθος catalog και λάθος κωδικός.
+          Ό,τι εξαρτάται από τον server και το μηχάνημα γράφεται ως <P>, <DS>, <U>, <WS>, <PK>.
+
+Χρειάζεται SQL Server με τη βάση LbUdlTest και τον πίνακα T: osql -E -i mkdb.sql (ή με SQL login).
+Χωρίς server.txt γράφει μόνο "SKIP no server.txt".
+
+1. Δίπλα στο UdlSql.exe ένα server.txt: 1η γραμμή Data Source, 2η SQL user, 3η κωδικός (κενή γραμμή αν δεν έχει).
+2. Άνοιξε το d_udlsql\UdlSql.vbp με το VB6, Make και τρέξιμο του UdlSql.exe. Τελειώνει μόνο του.
+3. Το αποτέλεσμα γράφεται στο d_udlsql\expected\d_udlsql.txt.
+
+Στο run_tests.py: LBVC_SQLSERVER="<Data Source>;<user>;<κωδικός>" γράφει το server.txt· χωρίς αυτό το test
+μετράει στα "without VB6 output" (δεν αποτυγχάνει). Στο Linux χρειάζεται οδηγός ODBC για τον SQL Server: για SQL
+Server 7 / 2000 ο FreeTDS (sudo apt install tdsodbc), που βρίσκεται μόνος του. Δοκιμασμένο από Linux προς SQL Server
+7.0 σε Windows XP με SQL login: ίδια έξοδος με το VB6. Το Windows login (4η γραμμή "sspi") από Linux θέλει Kerberos.
+
+Το expected βγήκε από VB6 (MDAC 2.81) σε Windows XP με SQL Server 7.0 SP4, SQL login, Data Source ".".

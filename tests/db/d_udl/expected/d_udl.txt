@@ -1,0 +1,124 @@
+-- unicode
+  state=1
+  provider=Microsoft.Jet.OLEDB.4.0
+  rows=3
+  has File Name=False
+-- ansi
+  ! open: -2147286789 The file is not a valid compound file. [Microsoft OLE DB Service Components]
+  state=0
+-- lower case key
+  state=1
+  provider=Microsoft.Jet.OLEDB.4.0
+  rows=3
+  has File Name=False
+-- space before =
+  ! open: -2147467259 [Microsoft][ODBC Driver Manager] Data source name not found and no default driver specified [Microsoft OLE DB Provider for ODBC Drivers]
+  state=0
+-- space after =
+  ! open: 53 File not found [UdlTest]
+  state=0
+-- leading space
+  ! open: -2147467259 [Microsoft][ODBC Driver Manager] Data source name not found and no default driver specified [Microsoft OLE DB Provider for ODBC Drivers]
+  state=0
+-- trailing ;
+  state=1
+  provider=Microsoft.Jet.OLEDB.4.0
+  rows=3
+  has File Name=False
+-- quoted
+  ! open: 53 File not found [UdlTest]
+  state=0
+-- key after another
+  state=1
+  provider=Microsoft.Jet.OLEDB.4.0
+  rows=3
+  has File Name=False
+-- unicode, no [oledb] line
+  ! open: -2147286789 The file is not a valid compound file. [Microsoft OLE DB Service Components]
+  state=0
+-- unicode junk
+  ! open: -2147286789 The file is not a valid compound file. [Microsoft OLE DB Service Components]
+  state=0
+-- only a BOM
+  ! open: -2147286789 The file is not a valid compound file. [Microsoft OLE DB Service Components]
+  state=0
+-- two init lines
+  state=1
+  provider=Microsoft.Jet.OLEDB.4.0
+  rows=3
+  has File Name=False
+-- [OLEDB] in capitals, no comment
+  ! open: -2147286789 The file is not a valid compound file. [Microsoft OLE DB Service Components]
+  state=0
+-- [OLEDB] in capitals with a comment
+  ! open: -2147286789 The file is not a valid compound file. [Microsoft OLE DB Service Components]
+  state=0
+-- [oledb] without a comment
+  ! open: -2147286789 The file is not a valid compound file. [Microsoft OLE DB Service Components]
+  state=0
+-- a blank line
+  ! open: -2147286789 The file is not a valid compound file. [Microsoft OLE DB Service Components]
+  state=0
+-- no CRLF at the end
+  ! open: -2147286789 The file is not a valid compound file. [Microsoft OLE DB Service Components]
+  state=0
+-- split over two lines
+  ! open: -2147221164 Class not registered [Microsoft OLE DB Service Components]
+  state=0
+-- LF lines
+  ! open: -2147286789 The file is not a valid compound file. [Microsoft OLE DB Service Components]
+  state=0
+-- relative
+  state=1
+  provider=Microsoft.Jet.OLEDB.4.0
+  rows=3
+  has File Name=False
+-- Data Source beside File Name
+  state=1
+  provider=Microsoft.Jet.OLEDB.4.0
+  rows=1
+  has File Name=False
+-- Data Source before File Name
+  state=1
+  provider=Microsoft.Jet.OLEDB.4.0
+  rows=1
+  has File Name=False
+-- Provider beside File Name
+  ! open: 3748 Connection was denied. New connection you requested has different characteristics than the one already in use. [ADODB.Connection]
+  state=0
+-- the same Provider beside File Name
+  ! open: 3748 Connection was denied. New connection you requested has different characteristics than the one already in use. [ADODB.Connection]
+  state=0
+-- no [oledb] line
+  ! open: -2147286789 The file is not a valid compound file. [Microsoft OLE DB Service Components]
+  state=0
+-- only the header
+  ! open: -2147286789 The file is not a valid compound file. [Microsoft OLE DB Service Components]
+  state=0
+-- not a data link file
+  ! open: -2147286789 The file is not a valid compound file. [Microsoft OLE DB Service Components]
+  state=0
+-- missing file
+  ! open: 432 File name or class name not found during Automation operation [UdlTest]
+  state=0
+-- odbc
+  state=1
+  provider=MSDASQL.1
+  rows=3
+  has File Name=False
+-- ConnectionString property
+  before=File Name=<P>\u16.udl
+  state=1 rows=3
+  has File Name after=False
+  has Data Source after=True
+  provider after=Microsoft.Jet.OLEDB.4.0
+-- Open with arguments
+  state=1
+-- Recordset.Open with a connection string
+  first=S'n1'
+  connection provider=Microsoft.Jet.OLEDB.4.0
+-- Command.ActiveConnection as a string
+  count=L3
+-- Recordset.Open with a missing file
+  ! rs.Open: 432 File name or class name not found during Automation operation [UdlTest]
+end

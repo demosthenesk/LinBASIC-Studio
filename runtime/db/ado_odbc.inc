@@ -76,9 +76,76 @@ static vb_i32 odbc_hr(const char *state)
     if (!strncmp(state, "22", 2)) return -2147217913;                                 /* DB_E_CANTCONVERTVALUE */
     return -2147467259;                                                               /* E_FAIL */
 }
+/* SQL Server's OLE DB providers given in the connection string (they go through the ODBC driver of SQL Server): the
+   Source of their errors, as MDAC names them (VB6 oracle VB-TESTS/DEV-UDLXP, SQL Server 7 + SQLOLEDB) */
+static const char *sql_prov_src(const char *prov)
+{
+    if (!prov) return 0;
+    if (!strncasecmp(prov, "SQLOLEDB", 8)) return "Microsoft OLE DB Provider for SQL Server";
+    if (!strncasecmp(prov, "SQLNCLI11", 9)) return "Microsoft SQL Server Native Client 11.0";
+    if (!strncasecmp(prov, "SQLNCLI10", 9)) return "Microsoft SQL Server Native Client 10.0";
+    if (!strncasecmp(prov, "SQLNCLI", 7)) return "Microsoft SQL Native Client";
+    if (!strncasecmp(prov, "MSOLEDBSQL", 10)) return "Microsoft OLE DB Driver for SQL Server";
+    return 0;
+}
+/* the SQLSTATE of an ODBC 2 driver (the "SQL Server" driver of Windows) as SQLOLEDB gives it */
+static const char *sql_prov_state(const char *st)
+{
+    static char b[8];
+    if (!strcmp(st, "37000") || !strcmp(st, "28000")) return "42000";
+    if (st[0] == 'S' && st[1] == '0' && strlen(st) == 5) { snprintf(b, sizeof b, "42S%s", st + 3); return b; }
+    return st;
+}
+/* the text of a server message without the prefixes of the ODBC driver ([Microsoft][ODBC SQL Server Driver][SQL Server],
+   [FreeTDS][SQL Server] ...) */
+static const char *sql_prov_text(const char *m)
+{
+    while (*m == '[') { const char *e = strchr(m, ']'); if (!e) break; m = e + 1; }
+    while (*m == ' ') m++;
+    return m;
+}
+
 /* the diagnostics of ODBC into Errors, the first one raised */
 static void odbc_raise(acn *c)
 {
+    if (c && c->sqlsrc) {                       /* SQLOLEDB: its texts, SQLSTATEs and Source; every error has the
+                                                   HRESULT of the first; at Open a failed login is DB_SEC_E_AUTH_FAILED,
+                                                   any other error E_FAIL */
+        int n = lbo_nerr();
+        const lbo_err *e = lbo_errs();
+        alist_clear(c->errs);
+        char first[1100] = "Unspecified error";
+        vb_i32 hr = -2147467259;
+        /* at Open FreeTDS puts its own "Unable to connect to data source" before the server's messages, and the
+           "Login failed" SQL Server sends after "Cannot open database" (4060): SQLOLEDB gives only the server's
+           messages, without that login one (VB6 oracle VB-TESTS/DEV-UDLXP, tests/db/d_udlsql) */
+        int srvmsg = 0, nocat = 0;
+        if (!c->odbc)
+            for (int i = 0; i < n; i++) { if (e[i].native) srvmsg = 1; if (e[i].native == 4060) nocat = 1; }
+        int first_i = -1;
+        for (int i = 0; i < n; i++) {
+            if (!c->odbc && srvmsg && !e[i].native && strstr(e[i].msg, "Unable to connect to data source")) continue;
+            if (!c->odbc && nocat && e[i].native == 18456) continue;
+            if (first_i < 0) first_i = i;
+            char msg[1100];
+            dm_text(e[i].msg, msg, sizeof msg);
+            const char *t = e[i].native ? sql_prov_text(msg) : msg;
+            const char *state = sql_prov_state(e[i].state);
+            if (i == first_i) {
+                snprintf(first, sizeof first, "%s", t);
+                if (!c->odbc) {
+                    long nv = e[i].native;
+                    hr = (nv == 18456 || nv == 18452 || (nv >= 18486 && nv <= 18488)) ? -2147217843 : -2147467259;
+                } else hr = !strcmp(state, "42S02") ? -2147217865 : odbc_hr(state);   /* (DB_E_NOTABLE before the 42 of the rest) */
+            }
+            aerr *x = (aerr *)vb_onew(&vb_cls_ado_error);
+            x->number = hr; x->native = e[i].native;
+            x->desc = strdup(t); x->src = strdup(c->sqlsrc); x->state = strdup(state);
+            alist_add(c->errs, (vbobj)x);
+        }
+        raise(hr, c->sqlsrc, first);
+        return;
+    }
     int n = lbo_nerr();
     const lbo_err *e = lbo_errs();
     if (c) alist_clear(c->errs);
@@ -242,6 +309,15 @@ static char *odbc_cs(const char *cs)
         if (!uid) uid = cs_get(cs, "UID");
         if (!pwd) pwd = cs_get(cs, "PWD");
         jb_s(&o, "Driver={SQL Server}");
+#ifndef _WIN32
+        /* the server of this computer: "." and "(local)" are names of Windows' SQL Server client only; the ODBC
+           driver of Linux wants a host name (Data Source=. of a Data Link file, VB-TESTS/DEV-UDL) */
+        if (srv && (!strcmp(srv, ".") || !strncmp(srv, ".\\", 2) || !strncasecmp(srv, "(local)", 7))) {
+            const char *inst = srv[0] == '.' ? srv + 1 : srv + 7;
+            jbuf h = { 0 }; jb_s(&h, "localhost"); jb_s(&h, inst);
+            free(srv); srv = h.p;
+        }
+#endif
         if (srv) { jb_s(&o, ";Server="); jb_s(&o, srv); }
         if (db) { jb_s(&o, ";Database="); jb_s(&o, db); }
         if (uid) { jb_s(&o, ";UID="); jb_s(&o, uid); }
@@ -298,20 +374,162 @@ char *lb_odbc_cs(const char *cs) { return odbc_cs(cs); }
 void lb_odbc_msg(const char *in, char *out, int n) { dm_text(in, out, (size_t)n); }
 
 /* ---------------------------------------------------------------- Open, Close */
+/* ConnectionString after Open of SQL Server's OLE DB providers, as MDAC gives it: the keys given, in their order, the
+   Password only with Persist Security Info=True, then the provider's defaults (VB6 oracle VB-TESTS/DEV-UDLXP) */
+static char *sql_prov_cs(const char *cs)
+{
+    jbuf o = { 0 };
+    char *persist = cs_get(cs, "Persist Security Info");
+    int keep_pw = persist && !strcasecmp(persist, "True");
+    free(persist);
+    const char *p = cs;
+    while (p && *p) {
+        const char *e = strchr(p, ';');
+        size_t len = e ? (size_t)(e - p) : strlen(p);
+        const char *eq = memchr(p, '=', len);
+        if (eq) {
+            const char *k = p; while (k < eq && *k == ' ') k++;
+            size_t kl = (size_t)(eq - k); while (kl && k[kl - 1] == ' ') kl--;
+            int pw = (kl == 8 && !strncasecmp(k, "Password", 8)) || (kl == 3 && !strncasecmp(k, "PWD", 3));
+            int empty = (size_t)(eq + 1 - p) >= len;
+            if (!(pw && (!keep_pw || empty))) {
+                if (o.n) jb_s(&o, ";");
+                jb_put(&o, p, (int)len);
+            }
+        }
+        p = e ? e + 1 : 0;
+    }
+    char host[256] = "";
+#ifdef _WIN32
+    {   const char *cn = getenv("COMPUTERNAME");  /* (= GetComputerName: the NetBIOS name, upper case) */
+        if (cn) { strncpy(host, cn, sizeof host - 1); host[sizeof host - 1] = 0; } }
+#else
+    if (gethostname(host, sizeof host)) host[0] = 0;
+    host[sizeof host - 1] = 0;
+    for (char *h = host; *h; h++) if (*h == '.') { *h = 0; break; }
+    for (char *h = host; *h; h++) *h = (char)toupper((unsigned char)*h);
+#endif
+    static const char *const defs[][2] = { { "Use Procedure for Prepare", "1" }, { "Auto Translate", "True" },
+        { "Packet Size", "4096" }, { "Workstation ID", 0 }, { "Use Encryption for Data", "False" },
+        { "Tag with column collation when possible", "False" } };
+    for (size_t i = 0; i < sizeof defs / sizeof *defs; i++) {
+        if (has_key(cs, defs[i][0])) continue;
+        jb_s(&o, ";"); jb_s(&o, defs[i][0]); jb_s(&o, "="); jb_s(&o, defs[i][1] ? defs[i][1] : host);
+    }
+    return o.p ? o.p : strdup("");
+}
+
+/* Linux, SQL Server's providers through FreeTDS (the SQL Server driver there, tdsodbc): FreeTDS takes the port apart
+   from the host and does not find the one of SQL Server by itself ("host,port" -> Port=, else Port=1433, unless the
+   name is a server of freetds.conf or "host\INSTANCE", which FreeTDS finds through the SQL Browser); its "auto" TDS
+   version does not reach SQL Server 7.0, so tds_open tries 7.0 after it (TDS_Version given or TDSVER: as they are) */
+static int is_freetds(const char *ocs)
+{
+#ifdef _WIN32
+    (void)ocs; return 0;
+#else
+    char *d = cs_get(ocs, "Driver");
+    int r = d && strcasestr(d, "freetds");
+    free(d);
+    return r;
+#endif
+}
+static char *tds_cs(const char *ocs)
+{
+    jbuf o = { 0 };
+    char *srv = cs_get(ocs, "Server");
+    const char *p = ocs;
+    while (*p) {                                /* the keys as they are, Server without its port */
+        while (*p == ';') p++;
+        if (!*p) break;
+        const char *eq = strchr(p, '=');
+        const char *v = eq ? eq + 1 : p + strlen(p);
+        const char *end;
+        if (*v == '{') { end = strchr(v, '}'); end = end ? end + 1 : v + strlen(v); end += strcspn(end, ";"); }
+        else end = p + strcspn(p, ";");
+        if (o.n) jb_s(&o, ";");
+        if (srv && eq && (size_t)(eq - p) == 6 && !strncasecmp(p, "Server", 6) && strchr(srv, ',')) {
+            jb_s(&o, "Server="); jb_put(&o, srv, (int)(strchr(srv, ',') - srv));
+        } else jb_put(&o, p, (int)(end - p));
+        p = end;
+    }
+    if (srv && !has_key(ocs, "Port")) {
+        char *c = strchr(srv, ',');
+        if (c) { jb_s(&o, ";Port="); jb_s(&o, c + 1); }
+        else if (!strchr(srv, '\\')) {
+            /* a name of freetds.conf ([name]) keeps the port written there */
+            int conf = 0;
+            const char *fs[] = { getenv("FREETDSCONF"), "/etc/freetds/freetds.conf", "/etc/freetds.conf", "/usr/local/etc/freetds.conf" };
+            char home[4096]; snprintf(home, sizeof home, "%s/.freetds.conf", getenv("HOME") ? getenv("HOME") : "");
+            for (int i = -1; i < 4 && !conf; i++) {
+                const char *fn = i < 0 ? home : fs[i];
+                FILE *f = fn ? fopen(fn, "r") : 0;
+                if (!f) continue;
+                char ln[512];
+                while (!conf && fgets(ln, sizeof ln, f)) {
+                    char *q = ln; while (*q == ' ' || *q == '\t') q++;
+                    if (*q != '[') continue;
+                    char *e = strchr(q, ']'); if (!e) continue;
+                    if ((size_t)(e - q - 1) == strlen(srv) && !strncasecmp(q + 1, srv, (size_t)(e - q - 1))) conf = 1;
+                }
+                fclose(f);
+            }
+            if (!conf) jb_s(&o, ";Port=1433");
+        }
+    }
+    free(srv);
+    return o.p ? o.p : strdup("");
+}
+static lbo_conn *tds_open(const char *ocs, char *out, int n)
+{
+    char *t = tds_cs(ocs);
+    lbo_conn *k = lbo_connect(t, out, n);
+    const char *env = getenv("TDSVER");
+    if (!k && !has_key(t, "TDS_Version") && !(env && *env)) {
+        int down = 0;                           /* not reached, or it answered (login, catalog): no second try */
+        for (int i = 0; i < lbo_nerr(); i++) { int nv = lbo_errs()[i].native; if (nv == 20009 || nv == 18456 || nv == 18452 || nv == 4060) down = 1; }
+        if (!down) {
+            jbuf o = { 0 }; jb_s(&o, t); jb_s(&o, ";TDS_Version=7.0");
+            k = lbo_connect(o.p, out, n);
+            jb_free(&o);
+        }
+    }
+    if (!k) {                                   /* Windows authentication (SSPI): FreeTDS needs Kerberos for it, and
+                                                   without a ticket it says only "connection failed"; SQLOLEDB on a
+                                                   computer the server does not trust gives SQL Server's 18452 */
+        char *tc = cs_get(t, "Trusted_Connection");
+        int srv = 0;
+        for (int i = 0; i < lbo_nerr(); i++) if (lbo_errs()[i].native > 0 && lbo_errs()[i].native < 20000) srv = 1;   /* (20000 and up: FreeTDS's own) */
+        if (tc && !strcasecmp(tc, "Yes") && !srv)
+            lbo_seterr("28000", 18452, "[FreeTDS][SQL Server]Login failed for user '(null)'. Reason: Not associated with a trusted SQL Server connection.");
+        free(tc);
+    }
+    free(t);
+    return k;
+}
+
 static int odbc_open(acn *c)
 {
     char *ocs = odbc_cs(c->cs ? c->cs : "");
     if (!ocs) return 0;
     alist_clear(c->errs);
+    char *gprov = cs_get(c->cs ? c->cs : "", "Provider");
+    free(c->sqlsrc);
+    c->sqlsrc = sql_prov_src(gprov) ? strdup(sql_prov_src(gprov)) : 0;
     char out[2048] = "";
-    lbo_conn *k = lbo_connect(ocs, out, sizeof out);
+    lbo_conn *k = c->sqlsrc && is_freetds(ocs) ? tds_open(ocs, out, sizeof out) : lbo_connect(ocs, out, sizeof out);
     free(ocs);
-    if (!k) { odbc_raise(c); return 1; }
+    if (!k) { free(gprov); odbc_raise(c); return 1; }
     vbobj mdb = dao_memory_db();
-    if (!mdb) { lbo_disconnect(k); raise(-2147467259, SRC_ODBC, "Unspecified error"); return 1; }
+    if (!mdb) { free(gprov); lbo_disconnect(k); raise(-2147467259, SRC_ODBC, "Unspecified error"); return 1; }
     c->db = mdb;
     c->odbc = k;
-    free(c->provider); c->provider = strdup("MSDASQL.1");
+    free(c->provider);
+    if (c->sqlsrc) {                            /* SQLOLEDB.1 (MDAC names the version 1 when none is given) */
+        jbuf pv = { 0 }; jb_s(&pv, gprov);
+        if (!strchr(gprov, '.')) jb_s(&pv, ".1");
+        c->provider = pv.p;
+    } else c->provider = strdup("MSDASQL.1");
     char b[512];
     free(c->dbms); c->dbms = strdup(lbo_info(k, LBI_DBMS_NAME, b, sizeof b) ? "" : b);
     c->odbc_ro = !lbo_info(k, LBI_DATA_SOURCE_READ_ONLY, b, sizeof b) && !strcasecmp(b, "Y");
@@ -319,9 +537,15 @@ static int odbc_open(acn *c)
     lbo_info_int(k, LBI_ODBC_SQL_CONFORMANCE, &conf);
     c->odbc_sql = (conf >= 2 ? 7 : conf == 1 ? 3 : 1) | 0x100;   /* DBPROPVAL_SQL_ODBC_* | ESCAPECLAUSES */
     if (!lbo_info(k, LBI_DATABASE_NAME, b, sizeof b)) { free(c->defdb); c->defdb = strdup(b); }
-    jbuf ncs = { 0 };
-    jb_s(&ncs, "Provider=MSDASQL.1;Extended Properties=\""); jb_s(&ncs, out); jb_s(&ncs, "\"");
-    free(c->cs); c->cs = ncs.p;
+    if (c->sqlsrc) {
+        char *ncs = sql_prov_cs(c->cs ? c->cs : "");
+        free(c->cs); c->cs = ncs;
+    } else {
+        jbuf ncs = { 0 };
+        jb_s(&ncs, "Provider=MSDASQL.1;Extended Properties=\""); jb_s(&ncs, out); jb_s(&ncs, "\"");
+        free(c->cs); c->cs = ncs.p;
+    }
+    free(gprov);
     c->state = 1;
     c->trans = 0;
     return 1;

@@ -165,6 +165,14 @@ static void diag(SQLSMALLINT type, SQLHANDLE h)
         free(s); free(m);
     }
 }
+/* one error in place of those of the driver (ado_odbc.inc: SSPI through FreeTDS) */
+void lbo_seterr(const char *state, int native, const char *msg)
+{
+    nerrs = 1;
+    snprintf(errs[0].state, sizeof errs[0].state, "%s", state);
+    snprintf(errs[0].msg, sizeof errs[0].msg, "%s", msg);
+    errs[0].native = native;
+}
 static void fail(const char *state, const char *msg)
 {
     nerrs = 1;

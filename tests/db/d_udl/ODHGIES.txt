@@ -1,0 +1,9 @@
+Test του ADO με αρχεία Data Link (.udl): "File Name=x.udl" (LinBASIC Studio, task #62)
+
+d_udl: Connection.Open, ConnectionString, Recordset.Open και Command.ActiveConnection με "File Name=". Αρχείο
+       Unicode (με BOM) και ANSI, σχετικό όνομα, κλειδιά δίπλα στο File Name (Data Source, Provider, Mode), κενά και
+       εισαγωγικά, αρχείο που λείπει, αρχείο που δεν είναι Data Link, χωρίς init string, δύο γραμμές, .udl του
+       MSDASQL με τον οδηγό της Access. Το πρόγραμμα φτιάχνει μόνο του τα .mdb (ADOX) και τα .udl.
+
+1. Άνοιξε το d_udl\UdlTest.vbp με το VB6 και πάτα F5 (ή Make + τρέξιμο του UdlTest.exe). Τελειώνει μόνο του.
+2. Το αποτέλεσμα γράφεται στο d_udl\expected\d_udl.txt.

@@ -1021,9 +1021,12 @@ static int ftp_data_open(lbinet *r, lbftp *f, sock_t *ls, sock_t *ds)
     struct sockaddr_storage peer; socklen_t pl = sizeof peer;
     if (getpeername(f->c.s, (struct sockaddr *)&peer, &pl) == 0 && peer.ss_family == AF_INET && !is_private(&peer)) {
         struct sockaddr_in pa; memset(&pa, 0, sizeof pa); pa.sin_family = AF_INET;
-        inet_pton(AF_INET, ip, &pa.sin_addr);
+        pa.sin_addr.s_addr = htonl((h1 & 255) << 24 | (h2 & 255) << 16 | (h3 & 255) << 8 | (h4 & 255));   /* (no inet_pton / inet_ntop: Vista+ on Windows) */
         struct sockaddr_storage ps; memcpy(&ps, &pa, sizeof pa);
-        if (is_private(&ps)) inet_ntop(AF_INET, &((struct sockaddr_in *)&peer)->sin_addr, ip, sizeof ip);
+        if (is_private(&ps)) {
+            const unsigned char *b = (const unsigned char *)&((struct sockaddr_in *)&peer)->sin_addr;
+            snprintf(ip, sizeof ip, "%u.%u.%u.%u", b[0], b[1], b[2], b[3]);
+        }
     }
     return tcp_connect(r, ip, (int)(p1 * 256 + p2), r->timeout, ds, 0);
 }

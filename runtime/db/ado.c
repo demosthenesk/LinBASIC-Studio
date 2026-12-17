@@ -13,6 +13,7 @@
 #include <ctype.h>
 #include <math.h>
 #include <unistd.h>
+#include "../vbos.h"
 
 extern const vb_class vb_cls_ado_connection, vb_cls_ado_recordset, vb_cls_ado_fields, vb_cls_ado_field,
     vb_cls_ado_command, vb_cls_ado_parameters, vb_cls_ado_parameter, vb_cls_ado_errors, vb_cls_ado_error,
@@ -101,6 +102,7 @@ typedef struct acn {
     char *dbms;
     int odbc_ro, odbc_sql;
     int shape;                          /* MSDataShape over the provider (ado_shape.inc) */
+    char *sqlsrc;                       /* SQLOLEDB / SQLNCLI / MSOLEDBSQL through ODBC: the Source of its errors */
 } acn;
 
 typedef struct adef { char *name; int type, size, attrs, prec, scale; } adef;
@@ -805,9 +807,118 @@ static char *cs_get(const char *cs, const char *key)
     return 0;
 }
 
+/* ---------------------------------------------------------------- Data Link files: "File Name=x.udl"
+ * As MDAC's OLE DB Service Components read them (VB6 oracle tests/db/d_udl, VB-TESTS/DEV-UDL): the key is "File Name"
+ * in any case, at the start of the string or right after a ";", with no space around it before the "="; its value
+ * is everything up to the next ";" (a space or a quote at its start: error 53; a file that is not there: 432). The
+ * file is Unicode (UTF-16 with its BOM) and is "[oledb]" CR LF, a comment line (";...") CR LF, then lines that end
+ * in CR LF, the last of which is the init string; anything else is "not a valid compound file". An init string
+ * without a Provider: "Class not registered". The other keys of the connection string are kept and win over the
+ * file's (Data Source=), but a Provider beside File Name is error 3748. After the expansion the connection string
+ * is the init string with those keys: ConnectionString no longer names the file. */
+#define SRC_OLEDBSC "Microsoft OLE DB Service Components"
+static char *udl_read(const char *name, int *err)
+{
+    char *path = strdup(name);
+#ifndef _WIN32
+    for (char *q = path; *q; q++) if (*q == '\\') *q = '/';
+    vbos_ci_path(path);
+#endif
+    FILE *f = vbos_fopen(path, "rb");
+    free(path);
+    if (!f) { *err = 432; return 0; }
+    jbuf b = { 0 };
+    char buf[4096]; size_t n;
+    while ((n = fread(buf, 1, sizeof buf, f)) > 0) jb_put(&b, buf, (int)n);
+    fclose(f);
+    *err = 1;                                   /* (not a Data Link file) */
+    const unsigned char *u = (const unsigned char *)b.p;
+    if (b.n < 2 || u[0] != 0xFF || u[1] != 0xFE) { jb_free(&b); return 0; }
+    jbuf t = { 0 };                             /* UTF-16LE -> UTF-8 */
+    for (int i = 2; i + 1 < b.n; i += 2) {
+        unsigned c = u[i] | (u[i + 1] << 8);
+        if (c >= 0xD800 && c < 0xDC00 && i + 3 < b.n) {
+            unsigned c2 = u[i + 2] | (u[i + 3] << 8);
+            if (c2 >= 0xDC00 && c2 < 0xE000) { c = 0x10000 + ((c - 0xD800) << 10) + (c2 - 0xDC00); i += 2; }
+        }
+        char o[4]; int k = 0;
+        if (c < 0x80) o[k++] = (char)c;
+        else if (c < 0x800) { o[k++] = (char)(0xC0 | (c >> 6)); o[k++] = (char)(0x80 | (c & 0x3F)); }
+        else if (c < 0x10000) { o[k++] = (char)(0xE0 | (c >> 12)); o[k++] = (char)(0x80 | ((c >> 6) & 0x3F)); o[k++] = (char)(0x80 | (c & 0x3F)); }
+        else { o[k++] = (char)(0xF0 | (c >> 18)); o[k++] = (char)(0x80 | ((c >> 12) & 0x3F)); o[k++] = (char)(0x80 | ((c >> 6) & 0x3F)); o[k++] = (char)(0x80 | (c & 0x3F)); }
+        jb_put(&t, o, k);
+    }
+    jb_free(&b);
+    const char *s = t.p ? t.p : "";
+    if (strncmp(s, "[oledb]\r\n", 9) || s[9] != ';') { jb_free(&t); return 0; }
+    const char *rest = strstr(s + 9, "\r\n");
+    if (!rest) { jb_free(&t); return 0; }
+    rest += 2;
+    size_t rl = strlen(rest);
+    if (rl < 3 || strcmp(rest + rl - 2, "\r\n")) { jb_free(&t); return 0; }
+    const char *last = rest, *e = rest + rl - 2;
+    for (const char *q = rest; q < e; q++) if (q[0] == '\r' && q[1] == '\n') last = q + 2;
+    if (last >= e) { jb_free(&t); return 0; }
+    char *init = malloc((size_t)(e - last) + 1);
+    memcpy(init, last, (size_t)(e - last)); init[e - last] = 0;
+    jb_free(&t);
+    *err = 0;
+    return init;
+}
+static int udl_expand(acn *c)
+{
+    const char *cs = c->cs ? c->cs : "";
+    const char *ks = 0, *vs = 0, *ve = 0;
+    for (const char *p = cs; p && *p; ) {
+        const char *eq = strchr(p, '=');
+        if (!eq) break;
+        const char *semi = strchr(p, ';');
+        if (semi && semi < eq) { p = semi + 1; continue; }
+        if (eq - p == 9 && !strncasecmp(p, "File Name", 9)) { ks = p; vs = eq + 1; ve = strchr(vs, ';'); if (!ve) ve = vs + strlen(vs); break; }
+        const char *v = eq + 1;
+        while (isspace((unsigned char)*v)) v++;
+        const char *ve2;
+        if (*v == '"' || *v == '\'') { char q = *v; ve2 = strchr(v + 1, q); ve2 = ve2 ? strchr(ve2, ';') : 0; }
+        else ve2 = strchr(v, ';');
+        p = ve2 ? ve2 + 1 : 0;
+    }
+    if (!ks) return 0;
+    jbuf o = { 0 };                             /* the other keys */
+    if (ks > cs) { int n = (int)(ks - cs); while (n > 0 && (cs[n - 1] == ';' || isspace((unsigned char)cs[n - 1]))) n--; if (n > 0) jb_put(&o, cs, n); }
+    if (*ve == ';') { const char *r = ve + 1; while (*r == ';') r++; if (*r) { if (o.n) jb_s(&o, ";"); jb_s(&o, r); } }
+    char *pv = o.p ? cs_get(o.p, "Provider") : 0;
+    if (pv) {
+        free(pv); jb_free(&o);
+        raise(3748, SRC_CN, "Connection was denied. New connection you requested has different characteristics than the one already in use.");
+        return -1;
+    }
+    if (vs < ve && (*vs == ' ' || *vs == '"' || *vs == '\'')) { jb_free(&o); vb_raise(53); return -1; }
+    char *name = malloc((size_t)(ve - vs) + 1);
+    memcpy(name, vs, (size_t)(ve - vs)); name[ve - vs] = 0;
+    int err = 0;
+    char *init = *name ? udl_read(name, &err) : (err = 432, (char *)0);
+    free(name);
+    if (!init) {
+        jb_free(&o);
+        if (err == 432) vb_raise(432);
+        else raise(-2147286789, SRC_OLEDBSC, "The file is not a valid compound file.");
+        return -1;
+    }
+    char *ip = cs_get(init, "Provider");
+    if (!ip) { free(init); jb_free(&o); raise(-2147221164, SRC_OLEDBSC, "Class not registered"); return -1; }
+    jbuf n = { 0 };                             /* the given keys first: cs_get takes the first one */
+    if (o.n) { jb_s(&n, o.p); jb_s(&n, ";"); }
+    jb_s(&n, init);
+    free(init); jb_free(&o);
+    free(c->cs); c->cs = n.p ? n.p : strdup("");
+    free(c->provider); c->provider = ip;
+    return 0;
+}
+
 static int cn_open(acn *c)
 {
     if (c->state) { raise(3705, SRC_CN, MSG_OPEN); return -1; }
+    if (udl_expand(c)) return -1;
     {   /* MSDataShape: the provider under it opens the data, the shape commands are ours */
         char *pv = cs_get(c->cs ? c->cs : "", "Provider");
         int shape = pv && !strncasecmp(pv, "MSDataShape", 11);
@@ -874,6 +985,12 @@ static int cn_open(acn *c)
     char *prov = cs_get(cs, "Provider");
     char *path = cs_get(cs, "Data Source");
     if (!path) path = cs_get(cs, "DBQ");
+    int odbc_ext = 0;                           /* MSDASQL with the Access driver in Extended Properties (a .udl of the
+                                                   ODBC provider): the file is the DBQ there (VB6 oracle d_udl) */
+    if (!path) {
+        char *ep = cs_get(cs, "Extended Properties");
+        if (ep) { path = cs_get(ep, "DBQ"); odbc_ext = path != 0; free(ep); }
+    }
     if (!path) {
         char *dsn = cs_get(cs, "DSN");
         free(prov);
@@ -894,7 +1011,7 @@ static int cn_open(acn *c)
     /* the password of a Jet file: Jet OLEDB:Database Password (the ODBC driver of Access: PWD) */
     char *pwd = cs_get(cs, "Jet OLEDB:Database Password");
     if (!pwd) pwd = cs_get(cs, "PWD");
-    char *ext = cs_get(cs, "Extended Properties");
+    char *ext = odbc_ext ? 0 : cs_get(cs, "Extended Properties");
     /* phase 39: the workgroup of Jet (Jet OLEDB:System database) and its user (User ID, Password) */
     {
         char *sysdb = cs_get(cs, "Jet OLEDB:System database");
@@ -956,7 +1073,7 @@ static void cn_clear(vbobj o)
 {
     acn *c = (acn *)o;
     cn_close(c);
-    free(c->cs); free(c->provider); free(c->defdb); free(c->dbms); free(c->user); free(c->upwd); free(c->dsrc);
+    free(c->cs); free(c->provider); free(c->defdb); free(c->dbms); free(c->user); free(c->upwd); free(c->dsrc); free(c->sqlsrc); c->sqlsrc = 0;
     if (c->errs) vb_orelease((vbobj)c->errs);
 }
 

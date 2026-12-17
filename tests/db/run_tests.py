@@ -120,6 +120,14 @@ def main():
                   + ("; for win32 the 32-bit driver: sh tests/db/sqliteodbc/build32.sh" if os.environ.get('LBVC_TARGET') == 'win32' else ""))
             pending += 1
             continue
+        if 'server.txt' in text.lower():          # a test against a real SQL Server (d_udlsql): its Data Source, user, password
+            sv = os.environ.get('LBVC_SQLSERVER', '')
+            if not sv:
+                print(f"---- {n}: needs a SQL Server (LBVC_SQLSERVER=\"<Data Source>;<user>;<password>\", see {n}/ODHGIES.txt)")
+                pending += 1
+                continue
+            with open(os.path.join(work, 'server.txt'), 'w', newline='') as f:
+                f.write(''.join(x + '\r\n' for x in (sv.split(';') + ['', ''])[:3]))
         if missing:
             print(f"---- {n}: needs BIBLIO.MDB / NWIND.MDB of VB6 (set VB98_DIR)")
             pending += 1

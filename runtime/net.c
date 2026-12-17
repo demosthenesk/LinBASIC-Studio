@@ -38,6 +38,31 @@ static void init(void)
     if (!ready) { WSADATA w; WSAStartup(MAKEWORD(2, 2), &w); ready = 1; }
 }
 static int lasterr(void) { return WSAGetLastError(); }
+/* inet_pton / inet_ntop are Vista+ in WS2_32: for IPv4 (all this file uses) our own, so the runtime loads on Windows XP */
+static int xp_pton4(int af, const char *s, void *dst)
+{
+    unsigned char b[4];
+    if (af != AF_INET || !s) return 0;
+    for (int i = 0; i < 4; i++) {
+        unsigned v = 0; int n = 0;
+        while (*s >= '0' && *s <= '9' && n < 4) { v = v * 10 + (unsigned)(*s++ - '0'); n++; }
+        if (!n || n > 3 || v > 255) return 0;
+        b[i] = (unsigned char)v;
+        if (i < 3) { if (*s != '.') return 0; s++; }
+    }
+    if (*s) return 0;
+    memcpy(dst, b, 4);
+    return 1;
+}
+static const char *xp_ntop4(int af, const void *src, char *dst, int n)
+{
+    const unsigned char *b = (const unsigned char *)src;
+    if (af != AF_INET || n < 16) return 0;
+    snprintf(dst, (size_t)n, "%u.%u.%u.%u", b[0], b[1], b[2], b[3]);
+    return dst;
+}
+#define inet_pton xp_pton4
+#define inet_ntop(af, src, dst, n) xp_ntop4(af, src, dst, (int)(n))
 #else
 typedef int sock_t;
 #define BAD_SOCK (-1)

@@ -19,6 +19,7 @@ typedef struct { int kind; long long iv; double dv; char *s; int len; } lbo_val;
 int lbo_available(void);                        /* the driver manager is there */
 int lbo_nerr(void);                             /* the diagnostics of the last call that failed */
 const lbo_err *lbo_errs(void);
+void lbo_seterr(const char *state, int native, const char *msg);
 
 lbo_conn *lbo_connect(const char *cs, char *outcs, int outlen);
 void lbo_disconnect(lbo_conn *c);

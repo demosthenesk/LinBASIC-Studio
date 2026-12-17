@@ -147,7 +147,14 @@ void jl_sleep(long ms) { ms_sleep(ms); }
 long long jl_now_ms(void)
 {
 #ifdef _WIN32
-    return (long long)GetTickCount64();
+    /* GetTickCount64 is Vista+: looked up, so vbdb.dll loads on Windows XP (there: GetTickCount, its wraps counted) */
+    static ULONGLONG (WINAPI *gtc64)(void); static int looked; static DWORD last; static long long hi;
+    if (!looked) { gtc64 = (ULONGLONG (WINAPI *)(void))(void *)GetProcAddress(GetModuleHandleA("kernel32.dll"), "GetTickCount64"); looked = 1; }
+    if (gtc64) return (long long)gtc64();
+    DWORD t = GetTickCount();
+    if (t < last) hi += 0x100000000LL;
+    last = t;
+    return hi + t;
 #else
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);

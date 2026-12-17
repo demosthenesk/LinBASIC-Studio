@@ -18,6 +18,36 @@
 > earlier than VB6); the program still sees the name it gave (`Font.Name`, `SelFontName`, the font table of
 > `TextRTF`). `GetLineFromChar` of a RichTextBox in `Form_Load` counts the lines as the text will wrap, as VB6. New
 > test `tests/forms/f_rtffont` (VB6 oracle).
+> **Data Link files (.udl) in ADO**: a connection string `File Name=C:\config\db.udl` (in `Connection.Open`,
+> `ConnectionString`, `Recordset.Open`, `Command.ActiveConnection`, the ADO Data Control, the Data Environment and RDS)
+> reads the file as MDAC does: a Unicode file of `[oledb]`, a comment line and the init string, whose keys are used
+> with the other keys of the string (`Data Source=` given beside `File Name` wins; a `Provider` beside it is error
+> 3748); a missing file is error 432, a file that is not a Data Link file "The file is not a valid compound file."
+> (-2147286789), as VB6. After `Open`, `ConnectionString` is the connection's own string, without `File Name`. The
+> ODBC provider with the Access driver in `Extended Properties` (`DRIVER={Microsoft Access Driver (*.mdb)};DBQ=…`)
+> opens the file of `DBQ`. SQL Server: `Data Source=.` or `(local)` is the server of this computer (on Linux
+> `localhost`); `Integrated Security=SSPI` is a trusted connection, which on Linux needs Kerberos set up for the SQL
+> Server ODBC driver (a SQL Server login works as usual). New test `tests/db/d_udl` (VB6 oracle).
+> **The SQL Server providers through ODBC** (`Provider=SQLOLEDB`, `SQLNCLI`, `MSOLEDBSQL`, in a .udl or in the string):
+> the connection keeps the provider's name (`Provider` is `SQLOLEDB.1`), `ConnectionString` after `Open` is the one
+> MDAC gives (the given keys in their order, the password left out unless `Persist Security Info=True`, then `Use
+> Procedure for Prepare`, `Auto Translate`, `Packet Size`, `Workstation ID` …), and the errors are the provider's: its
+> texts without the `[Microsoft][ODBC SQL Server Driver]` prefixes, its `Source`, the SQLSTATEs of OLE DB (`42000`,
+> `42S02`), every item of `Errors` with the number of the first, a failed login at `Open` -2147217843 and any other
+> error at `Open` -2147467259, a missing table -2147217865. Tested against SQL Server 7.0 on Windows XP (Windows and SQL
+> login): the same output as VB6. **A program without forms built for win32 runs on Windows XP** (the runtime
+> no longer imports `inet_pton`, `inet_ntop` and `GetTickCount64`, which XP lacks). New test `tests/db/d_udlsql`
+> (VB6 oracle; it needs a SQL Server, `LBVC_SQLSERVER="<Data Source>;<user>;<password>"`, else it is skipped).
+> **On Linux the SQL Server providers also work through FreeTDS** (`sudo apt install tdsodbc`), used when no Microsoft
+> ODBC driver for SQL Server is installed: the port is given apart from the host (`Data Source=host,port`, else 1433;
+> a server named in `freetds.conf` or `host\INSTANCE` as FreeTDS finds it), and when FreeTDS's automatic TDS version
+> does not reach the server (SQL Server 7.0) the connection is tried again with TDS 7.0 (`TDSVER` or a `TDS_Version`
+> key are kept as they are). Its errors at `Open` are those of SQLOLEDB (FreeTDS's own "Unable to connect to data
+> source" is left out). `Integrated Security=SSPI` through FreeTDS needs a Kerberos ticket (`kinit`) and a server in
+> the domain; without one `Open` gives SQL Server's 18452 "Not associated with a trusted SQL Server connection", as
+> on a Windows computer the server does not trust (use a SQL Server login, or FreeTDS's NTLM with
+> `User ID=DOMAIN\user` and its password, without `Integrated Security`). `tests/db/d_udl` and `tests/db/d_udlsql`
+> give VB6's output on Linux against SQL Server 7.0 on Windows XP.
 
 > **2.1.2**: **COM calls of a LinBASIC program**: `Set obj.Property = x` whose value parameter is an object
 > `ByRef` (an `[in, out]` `IDispatch **`) no longer gives the object back a second time (a VB6 object given this way

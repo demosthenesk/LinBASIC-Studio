@@ -1,0 +1,32 @@
+-- SQL login (sql.udl)
+  sql: State 1 DefaultDatabase LbUdlTest Provider SQLOLEDB
+  cs Provider=SQLOLEDB.1 Initial Catalog=LbUdlTest User ID=<U> File Name=<none> Integrated Security=<none>
+  info cs: Provider=SQLOLEDB.1;Persist Security Info=True;User ID=<U>;Initial Catalog=LbUdlTest;Data Source=<DS>;Use Procedure for Prepare=1;Auto Translate=True;Packet Size=4096;Workstation ID=<WS>;Use Encryption for Data=False;Tag with column collation when possible=False
+  delete 3
+  insert 1
+  ! duplicate key: -2147217873 Violation of PRIMARY KEY constraint '<PK>'. Cannot insert duplicate key in object 'T'. [Microsoft OLE DB Provider for SQL Server]
+    e -2147217873 native 2627 state 23000 [Microsoft OLE DB Provider for SQL Server]
+    e -2147217873 native 3621 state 01000 [Microsoft OLE DB Provider for SQL Server]
+  ! no table: -2147217865 Invalid object name 'NoSuchTableHere'. [Microsoft OLE DB Provider for SQL Server]
+    e -2147217865 native 208 state 42S02 [Microsoft OLE DB Provider for SQL Server]
+  ! syntax: -2147217900 Could not find stored procedure 'SELEC'. [Microsoft OLE DB Provider for SQL Server]
+    e -2147217900 native 2812 state 42000 [Microsoft OLE DB Provider for SQL Server]
+-- select
+  L1 S'one'
+  L2 S'two'
+  L3 S'three'
+  rows 3
+  client RecordCount 3
+  update 2
+-- after updates
+  L1 S'one!'
+  L2 S'two-c!'
+  L3 S'three-s'
+  rows 3
+  count via Recordset.Open L3
+-- wrong catalog (badcat.udl)
+  ! open badcat: -2147467259 Cannot open database requested in login 'NoSuchDbHere'. Login fails. [Microsoft OLE DB Provider for SQL Server]
+    e -2147467259 native 4060 state 42000 [Microsoft OLE DB Provider for SQL Server]
+-- wrong password (badpw.udl)
+  ! open badpw: -2147217843 Login failed for user '<U>'. [Microsoft OLE DB Provider for SQL Server]
+    e -2147217843 native 18456 state 42000 [Microsoft OLE DB Provider for SQL Server]
