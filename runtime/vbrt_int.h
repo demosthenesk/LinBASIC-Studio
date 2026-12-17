@@ -58,4 +58,12 @@ vbfile *vb_getfile(vb_i32 n, int need_mode);
 extern int vb_mts_count;
 vbvar vb_mts_call(vbobj o, vb_thunk fn, vb_i32 argc, vbvar *argv);
 int vb_mts_release(vbobj o);
+/* probe.c: the folders where a program finds its components (DLL / OCX, plug-ins) */
+int vb_probe_count(void);
+const char *vb_probe_folder(int i);
+int vb_probe_files_first(void);
+unsigned vb_probe_gen(void);
+void vb_probe_trace(const char *fmt, ...);
+extern const char *(*vb_probe_find_hook_win)(const char *progid);
+const vb_class *vb_probe_progid(const char *low);
 #endif

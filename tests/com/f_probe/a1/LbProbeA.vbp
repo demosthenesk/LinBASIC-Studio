@@ -1,0 +1,8 @@
+Type=OleDll
+Reference=*\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\Windows\system32\stdole2.tlb#OLE Automation
+Reference=*\G{CC74534F-1233-4046-98B7-B41FCFBCCDA9}#1.0#0#..\if\LbProbeIf.dll#LbProbeIf
+Class=CThing; CThing.cls
+Startup="(None)"
+ExeName32="LbProbeA.dll"
+Name="LbProbeA"
+CompatibleMode="0"

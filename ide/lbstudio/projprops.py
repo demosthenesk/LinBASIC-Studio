@@ -140,6 +140,8 @@ def read(vbp, modules=(), path=None):
         "use_existing": not has(vbp, "UseExistingBrowser") or _on(vbp, "UseExistingBrowser"),
         "forms": forms, "components": ucs,
         "console": (_section(vbp, "LinBASIC", "Subsystem") or "").strip().lower() == "console",
+        "plugin": (_section(vbp, "LinBASIC", "Plugin") or "").strip().lower() in ("1", "true", "yes"),
+        "plugin_host": (_section(vbp, "LinBASIC", "PluginHost") or "").strip().lower() in ("1", "true", "yes"),
         "ui": any(k in UI_KINDS for k, _ in modules),
     }
     opt = g("DebugStartupOption")
@@ -245,6 +247,10 @@ def write(vbp, old, s, visited):
             put(vbp, "RemoveUnusedControlInfo", "0")
         if hasattr(vbp, "section_set"):        # (LinBASIC Studio's own, in a section VB6 leaves alone; GUI: none)
             vbp.section_set("LinBASIC", "Subsystem", "Console" if s.get("console") else None)
+            # plug-ins of Linux (lbvc --plugin, probe.c): Make of a component also builds <Project>.so; a program
+            # exports its runtime to the plug-ins it loads
+            vbp.section_set("LinBASIC", "Plugin", "1" if s.get("plugin") else None)
+            vbp.section_set("LinBASIC", "PluginHost", "1" if s.get("plugin_host") else None)
     else:
         put(vbp, "Command32", s["command"], quote=True)
     put(vbp, "CompatibleMode", str(s["compat"]), quote=True)

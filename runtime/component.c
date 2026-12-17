@@ -31,7 +31,7 @@ void vb_register_component(const char *proj, const vb_progclass *classes, vb_i32
 }
 
 /* "proj.class" (lower case) -> the component and the index of the class; a bare "class" too */
-static int find(const char *low, comp **out)
+static int find0(const char *low, comp **out)
 {
     const char *dot = strchr(low, '.');
     for (int i = 0; i < ncomps; i++) {
@@ -46,6 +46,97 @@ static int find(const char *low, comp **out)
             if (!strcmp(c->classes[j].name, cls)) { *out = c; return j; }
     }
     return -1;
+}
+
+/* ---------------------------------------------------------------- plug-ins (Linux; probe.c)
+ * An ActiveX DLL / control project built with lbvc --plugin: <Project>.so in a folder of components. A class
+ * "proj.class" that no component of the program has: the first <proj>.so of the folders is loaded (once) and its
+ * lb_plugin_register registers its components as the program registers its own; then the class is looked for
+ * again. The program is built for plug-ins (lbvc --plugin-host, [LinBASIC] PluginHost=1): its runtime exported. */
+#ifndef _WIN32
+#include <dlfcn.h>
+#include <unistd.h>
+#include "vbos.h"
+static struct { char *proj; char *path; } *plugs;  /* the projects asked for: path 0 when none was found */
+static int nplugs;
+static const char *plugin_path(const char *proj, int load)
+{
+    for (int i = 0; i < nplugs; i++) if (!strcmp(plugs[i].proj, proj)) return plugs[i].path;
+    char *found = 0;
+    int nf = vb_probe_count();
+    for (int i = 0; i < nf && !found; i++) {
+        char p[8192];
+        snprintf(p, sizeof p, "%s/%s.so", vb_probe_folder(i), proj);
+        vbos_ci_path(p);
+        if (access(p, R_OK) == 0) found = strdup(p);
+    }
+    if (!load) return found;                    /* (Find: not remembered, not loaded) */
+    void *np = realloc(plugs, sizeof *plugs * (size_t)(nplugs + 1));
+    if (!np) { free(found); return 0; }
+    plugs = np;
+    plugs[nplugs].proj = strdup(proj); plugs[nplugs].path = found; nplugs++;
+    if (!found) { vb_probe_trace("no plug-in %s.so in the folders", proj); return 0; }
+    void *h = dlopen(found, RTLD_NOW | RTLD_LOCAL);
+    if (!h) { vb_probe_trace("cannot load %s: %s", found, dlerror()); return 0; }
+    void (*reg)(void) = 0;
+    void *f = dlsym(h, "lb_plugin_register");
+    memcpy(&reg, &f, sizeof f);
+    if (!reg) { vb_probe_trace("%s: not a plug-in of LinBASIC Studio (no lb_plugin_register)", found); return 0; }
+    vb_probe_trace("loaded plug-in %s", found);
+    reg();
+    return found;
+}
+#endif
+const char *vb_probe_plugin_find(const char *progid)
+{
+#ifndef _WIN32
+    char all[256], low[256]; int k = 0;
+    for (; progid[k] && k < 255; k++) all[k] = (char)tolower((unsigned char)progid[k]);
+    all[k] = 0;
+    char *dot = strchr(all, '.');
+    if (!dot) return 0;
+    memcpy(low, all, (size_t)(dot - all)); low[dot - all] = 0;
+    comp *c;
+    for (int i = 0; i < nplugs; i++) if (!strcmp(plugs[i].proj, low) && plugs[i].path) return plugs[i].path;
+    if (find0(all, &c) >= 0) return 0;         /* compiled into the program */
+    static char *last;
+    free(last); last = (char *)plugin_path(low, 0);
+    return last;
+#else
+    (void)progid;
+    return 0;
+#endif
+}
+/* a plug-in of the project of "proj.class" not loaded yet: load it (the user controls of the forms runtime, uctl.inc);
+   1 if one was loaded now */
+int vb_probe_plugin_load(const char *progid)
+{
+#ifndef _WIN32
+    char proj[256]; int k = 0;
+    for (; progid && progid[k] && progid[k] != '.' && k < 255; k++) proj[k] = (char)tolower((unsigned char)progid[k]);
+    proj[k] = 0;
+    if (!progid || progid[k] != '.') return 0;
+    for (int i = 0; i < nplugs; i++) if (!strcmp(plugs[i].proj, proj)) return 0;
+    return plugin_path(proj, 1) != 0;
+#else
+    (void)progid;
+    return 0;
+#endif
+}
+static int find(const char *low, comp **out)
+{
+    int j = find0(low, out);
+#ifndef _WIN32
+    const char *dot = strchr(low, '.');
+    if (j < 0 && dot && dot - low < 250) {
+        char proj[256];
+        memcpy(proj, low, (size_t)(dot - low)); proj[dot - low] = 0;
+        int had = 0;
+        for (int i = 0; i < nplugs; i++) if (!strcmp(plugs[i].proj, proj)) had = 1;
+        if (!had && plugin_path(proj, 1)) j = find0(low, out);
+    }
+#endif
+    return j;
 }
 static void start(comp *c)
 {

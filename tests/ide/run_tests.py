@@ -4237,6 +4237,25 @@ def t_projprops85(d):
         dlg.gui.setChecked(True)
         dlg._ok()
         assert pc.vbp.dumps().replace("\r\n", "\n") == PP1["make"] and not pc.vbp.console
+        # (LinBASIC Studio's own, task #63: Make > Linux Plug-ins - a program that loads plug-ins as [LinBASIC]
+        # PluginHost=1; a component that Make also builds as a plug-in as [LinBASIC] Plugin=1, only for an ActiveX
+        # DLL / Control; unchecked, no line)
+        dlg = _pp1_dialog(w, pc, "make")
+        assert not dlg.plugin.isEnabled() and not dlg.plugin_host.isChecked()
+        dlg.plugin_host.setChecked(True)
+        dlg._ok()
+        assert pc.vbp.dumps().replace("\r\n", "\n").endswith("[LinBASIC]\nPluginHost=1\n")
+        dlg = _pp1_dialog(w, pc, "make")
+        assert dlg.plugin_host.isChecked()
+        dlg.plugin_host.setChecked(False)
+        dlg._ok()
+        assert pc.vbp.dumps().replace("\r\n", "\n") == PP1["make"]
+        pd = _pp1_project(d + "-plugin", "ex3")
+        dlg = _pp1_dialog(w, pd, "make")
+        assert dlg.plugin.isEnabled() and not dlg.plugin.isChecked()
+        dlg.plugin.setChecked(True)
+        dlg._ok()
+        assert pd.vbp.dumps().replace("\r\n", "\n").endswith("[LinBASIC]\nPlugin=1\n")
         # Compile: Small Code, Pentium Pro, Symbolic Debug Info, the six Advanced Optimizations; then P-Code
         p = _pp1_project(d, "make")
         dlg = _pp1_dialog(w, p, "compile")

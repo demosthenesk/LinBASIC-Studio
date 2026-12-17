@@ -83,6 +83,17 @@ def std_t_of(t, tnode):
     return STD_KIND.get(short) if lib in ('', 'stdole', 'vb') else None
 
 
+class ExtObj(str):
+    """the type 'Object' of a variable As Comp.Class, a class of a component the program uses (late bound), with the
+    class: a call through the variable goes to the members of an object of that class, or - an object of another class
+    that implements it - to its implementation of the interface (vb_late_as: "iface.member"), as VB6 calls through
+    an interface; also between a program and a plug-in (lbvc --plugin), which each have a copy of the interface"""
+    def __new__(cls, progid):
+        s = super().__new__(cls, 'Object')
+        s.ext_progid = progid
+        return s
+
+
 class E:
     """a compiled expression: C code, VB type, and (for variables) the C pointer to it.
     arr: for an array inside a Type used without an index, the C pointer to its vbarr.
@@ -517,8 +528,9 @@ class Compiler:
             if new:                              # the objects of the .ocx controls: late bound
                 self.err("invalid use of New keyword", node)
             return 'Object'
-        if self.ext_class(low):                  # a class of a component the program uses: late bound
-            return 'Object'
+        ec = self.ext_class(low)
+        if ec:                                   # a class of a component the program uses: late bound (through it as
+            return ExtObj(f"{ec[0].name.lower()}.{low.rpartition('.')[2]}")   # through an interface: ExtObj)
         if lib in ADDIN_LIBS or (not lib and short in ADDIN_TYPES and ADDIN_LIBS & set(self.typelibs)):
             if new:                              # the objects of the IDE (an add-in): late bound
                 self.err("invalid use of New keyword", node)
@@ -5496,6 +5508,8 @@ class ProcGen:
             call = f"{fn}({b.code}, \"{lname}\", {kind}, {argv}, {len(names)}, (const char *const[]){{ {nl} }})"
         elif callfn:                             # (UserControl.TextHeight: the built-in member, not the class's own)
             call = f"{callfn}({b.code}, \"{lname}\", {kind}, {argv})"
+        elif is_obj(b.t) and getattr(b.t, 'ext_progid', None):   # As Comp.Class: perhaps an interface (vb_late_as)
+            call = f"vb_late_as({b.code}, \"{c_utf8(b.t.ext_progid)}\", \"{lname}\", {kind}, {argv})"
         elif is_obj(b.t):
             call = f"vb_late_o({b.code}, \"{lname}\", {kind}, {argv})"
         else:

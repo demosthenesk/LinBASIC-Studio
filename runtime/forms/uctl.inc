@@ -39,6 +39,8 @@ static const vb_class *uctl_class(const char *cls)
     if (!cls) return nullptr;
     auto &m = uctl_registry();
     auto it = m.find(lower(cls));
+    if (it == m.end() && strchr(cls, '.') && vb_probe_plugin_load(cls))   /* a plug-in of its project (component.c) */
+        it = m.find(lower(cls));
     return it == m.end() ? nullptr : it->second;
 }
 

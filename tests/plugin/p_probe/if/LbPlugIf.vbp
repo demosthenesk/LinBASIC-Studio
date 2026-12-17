@@ -1,0 +1,8 @@
+Type=OleDll
+Reference=*\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\Windows\system32\stdole2.tlb#OLE Automation
+Class=IGreeter; IGreeter.cls
+Class=CInfo; CInfo.cls
+Startup="(None)"
+ExeName32="LbPlugIf.dll"
+Name="LbPlugIf"
+CompatibleMode="0"

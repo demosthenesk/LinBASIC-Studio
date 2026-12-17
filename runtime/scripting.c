@@ -994,6 +994,8 @@ vbobj vb_createobject(vbs progid, vbvar server)
         extern const vb_class *vb_vbs_progid(const char *low);   /* MSScriptControl.ScriptControl (vbscript.c) */
         tc = vb_vbs_progid(low);
         if (tc) return vb_onew(tc);
+        tc = vb_probe_progid(low);              /* LinBASIC.Components: the folders of components (probe.c) */
+        if (tc) return vb_onew(tc);
     }
 #ifndef _WIN32
     {                                           /* MSXML: the runtime's own (xml.c); on Windows the system's, by COM */

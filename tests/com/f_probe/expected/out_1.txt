@@ -1,0 +1,5 @@
+late: CThing A1 | hello x from A1 | a1
+iface: greet y (A1)
+new: A1 True greet z (A1)
+missing: err 429
+ctl: CLabel C1 C1

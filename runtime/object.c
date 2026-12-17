@@ -449,6 +449,23 @@ vbvar vb_late_o(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv
     return vb_v_empty();
 }
 
+vbvar vb_late_as(vbobj o, const char *progid, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv)
+{
+    vbobj m = o ? vb_oid(o) : 0;
+    if (m && !vb_errpend && m->cls && m->cls->ifaces && *name && !vb_is_com(m) &&
+        !(m->cls->progid && !strcmp(m->cls->progid, progid)))
+        for (const vb_class *const *p = m->cls->ifaces; *p; p++)
+            if ((*p)->progid && !strcmp((*p)->progid, progid)) {
+                const char *dot = strrchr(progid, '.');
+                char b[512];
+                snprintf(b, sizeof b, "%s.%s", dot ? dot + 1 : progid, name);
+                for (vb_i32 i = 0; i < m->cls->nmembers; i++)
+                    if (!strcmp(m->cls->members[i].name, b)) return vb_late_o(m, b, kind, argc, argv);
+                break;
+            }
+    return vb_late_o(o, name, kind, argc, argv);
+}
+
 vbvar vb_late(vbvar target, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv)
 {
     if (vb_errpend) return vb_v_empty();

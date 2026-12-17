@@ -1,0 +1,7 @@
+Type=OleDll
+Reference=*\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\Windows\system32\stdole2.tlb#OLE Automation
+Reference=*\A..\if\LbPlugIf.vbp
+Class=CThing; CThing.cls
+Startup="(None)"
+ExeName32="LbPlugA.dll"
+Name="LbPlugA"

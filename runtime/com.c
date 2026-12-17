@@ -287,6 +287,8 @@ static struct {
     HRESULT (WINAPI *OleDraw)(LPUNKNOWN, DWORD, HDC, LPCRECT);
 } ole;
 
+#include "probe_win.inc"                        /* the classes of the folders of components (probe.c) */
+
 static int ole_load(void)
 {
     if (ole.state) return ole.state > 0;
@@ -303,6 +305,7 @@ static int ole_load(void)
     GETP(oa, SafeArrayAccessData); GETP(oa, SafeArrayUnaccessData); GETP(oa, GetErrorInfo); GETP(oa, SetErrorInfo);
     GETP(oa, OleLoadPicture);
 #undef GETP
+    pr_hook();                                  /* CLSIDFromProgID, CoCreateInstance ...: the folders too */
     ole.CoInitializeEx(0, COINIT_APARTMENTTHREADED);   /* the thread of the program is an STA (VB6) */
     ole.state = 1;
     return 1;

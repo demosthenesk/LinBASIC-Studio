@@ -735,6 +735,9 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
     comp.project_cp = project_cp
     csrc = CSource(comp.compile())
     csrc.console = bool(console_prj) or os.environ.get('LBVC_CONSOLE', '') not in ('', '0')
+    csrc.plugin_host = os.environ.get('LBVC_PLUGIN_HOST', '') not in ('', '0') or bool(
+        len(inputs) == 1 and _is_vbp(inputs[0]) and
+        (pr.section_get('LinBASIC', 'PluginHost') or '').strip().lower() in ('1', 'true', 'yes'))
     csrc.resfile = app.get('res_path') if isinstance(app, dict) else None
     csrc.units = tuple(units)
     csrc.infos = tuple(comps)
@@ -1588,7 +1591,17 @@ def build_exe(csrc, out, rt, cc=None, optimize=True, debug_build=False, target='
             else:
                 libs = [fl] + libs + ['-Wl,--disable-new-dtags', '-Wl,-rpath,' + PACKAGE_LIBDIR] + qt_link_flags() + \
                     ['-lstdc++']
-        if ec:                                  # Edit and Continue: the library of a change uses the program's names
+        plugin_host = getattr(csrc, 'plugin_host', False) and not tcc
+        if plugin_host:                         # a program that loads plug-ins (probe.c, component.c): all of the
+            dl = os.path.join(rt, 'libvbdb.a')  # runtime exported to them - the language, the data, the forms it has
+            if os.path.join(rt, 'libvbdb.a') not in libs and os.path.exists(dl):
+                libs = [dl] + libs
+            for lib in (os.path.join(rt, 'libvbrt.a'), dl, os.path.join(rt, 'forms', 'libvbforms.a')):
+                if lib in libs:
+                    i = libs.index(lib)
+                    libs[i:i + 1] = ['-Wl,--whole-archive', lib, '-Wl,--no-whole-archive']
+            libs.insert(0, '-rdynamic')
+        if ec and not plugin_host:              # Edit and Continue: the library of a change uses the program's names
             i = libs.index(os.path.join(rt, 'libvbrt.a'))   # and all of the runtime (what the new code calls)
             libs[i:i + 1] = ['-Wl,--whole-archive', libs[i], '-Wl,--no-whole-archive']
             libs.insert(0, '-rdynamic')
@@ -1712,6 +1725,13 @@ def main(argv=None):
                     help='Linux: a server of RDS (lbrdsd) with the classes of the ActiveX DLL projects given as its '
                          'business objects (DataSpace.CreateObject of the clients); -o: the server (default: '
                          '<first project>-rdsd); it takes the command line of lbrdsd')
+    ap.add_argument('--plugin', action='store_true',
+                    help='Linux: the ActiveX DLL / control project as a plug-in, a shared library <Project>.so that a '
+                         'program built with --plugin-host loads from its folders of components at run time (-o: the '
+                         '.so; default <Project>.so next to the .vbp)')
+    ap.add_argument('--plugin-host', action='store_true',
+                    help='Linux: a program that loads plug-ins (lbvc --plugin) from its folders of components: its '
+                         'runtime is exported to them (the .vbp: [LinBASIC] PluginHost=1)')
     ap.add_argument('--temp', default=None, metavar='FOLDER',
                     help='the folder of the temporary files of lbvc and of the C compiler it runs (default: TMPDIR, '
                          'TEMP or TMP, else the folder of the system); one folder an antivirus can leave alone')
@@ -1745,6 +1765,10 @@ def main(argv=None):
             return 1
     if a.rdsd:
         return build_rdsd(a, ap)
+    if a.plugin:
+        return build_plugin(a, ap)
+    if a.plugin_host:
+        os.environ['LBVC_PLUGIN_HOST'] = '1'
     if a.package is not None:
         if len(a.inputs) != 1 or not _is_vbp(a.inputs[0]):
             ap.error('--package: one .vbp')
@@ -1961,6 +1985,105 @@ def build_rdsd(a, ap):
         build_exe(csrc, out, find_runtime(), target='linux')
     sys.stderr.write(f"lbvc: server of RDS {out} made; business objects: {', '.join(progids) or '(none)'}\n"
                      f"      {os.path.basename(out)} -p 8080 [-s 8443 -c cert.pem -k key.pem] [-m 'C:\\data=/srv/data'] ...\n")
+    return 0
+
+
+PLUGIN_REG = """/* lbvc --plugin: the registration of the components of the plug-in (component.c loads it) */
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <string.h>
+#include "vbrt.h"
+%(decls)s
+/* App.Path / App.EXEName in the plug-in: its own folder and name, as VB6 gives them in a DLL (the units are compiled
+   with -Dvb_app_path=lb_plugin_app_path ...) */
+#undef vb_app_path
+#undef vb_app_exename
+vbs vb_app_path(void);
+vbs vb_app_exename(void);
+vbs lb_plugin_app_path(void);
+vbs lb_plugin_app_path(void)
+{
+    Dl_info di;
+    if (!dladdr((void *)lb_plugin_app_path, &di) || !di.dli_fname) return vb_app_path();
+    char b[4096];
+    strncpy(b, di.dli_fname, sizeof b - 1); b[sizeof b - 1] = 0;
+    char *s = strrchr(b, '/');
+    if (s && s != b) *s = 0; else if (s) s[1] = 0; else strcpy(b, ".");
+    return vb_sfromutf8(b);
+}
+vbs lb_plugin_app_exename(void) { return vb_sfromutf8("%(name)s"); }
+__attribute__((visibility("default"))) const char lb_plugin_name[] = "%(name)s";
+__attribute__((visibility("default"))) void lb_plugin_register(void)
+{
+%(calls)s}
+"""
+
+
+def build_plugin(a, ap):
+    """lbvc --plugin PROJECT.vbp [-o FILE.so] (Linux): an ActiveX DLL / control project as a plug-in - its C (and that
+    of the components it uses) as a program of LinBASIC Studio has it compiled into itself, in a shared library whose
+    names stay inside it (but lb_plugin_register, which registers the components); the runtime is the program's
+    (lbvc --plugin-host). component.c loads <Project>.so from the folders of components (probe.c) when a class
+    "Project.Class" is asked for that the program does not have"""
+    if a.target != 'linux':
+        ap.error('--plugin: Linux (on Windows an ActiveX DLL / OCX made by lbvc is found in the folders of components '
+                 'as it is, without registration)')
+    if len(a.inputs) != 1 or not _is_vbp(a.inputs[0]):
+        ap.error('--plugin: one ActiveX DLL or ActiveX control project (.vbp)')
+    vbp = a.inputs[0]
+    try:
+        pr = load_project(vbp, a.codepage)
+    except Exception as e:                      # noqa: BLE001 - a .vbp that cannot be read
+        sys.stderr.write(f'{vbp}: {e}\n')
+        return 1
+    if pr.type.lower() not in ('oledll', 'control', 'oleexe'):
+        ap.error(f'--plugin: {vbp}: not an ActiveX DLL / EXE / control project')
+    out = os.path.abspath(a.output or os.path.join(os.path.dirname(os.path.abspath(vbp)), pr.name + '.so'))
+    os.environ['LBVC_COMPONENT_HOOKS'] = '0'    # (no debugger in a plug-in)
+    with tempfile.TemporaryDirectory(prefix='lbvc-plugin-') as td:
+        with open(os.path.join(td, 'LbPlug.bas'), 'w', newline='\r\n') as f:
+            f.write('Attribute VB_Name = "LbPlug"\nSub Main()\nEnd Sub\n')
+        with open(os.path.join(td, 'LbPlug.vbp'), 'w', newline='\r\n') as f:
+            f.write('Type=Exe\n' f'Reference=*\\A{os.path.abspath(vbp)}\n'
+                    'Module=LbPlug; LbPlug.bas\nStartup="Sub Main"\nName="LbPlugHost"\nCompatibleMode="0"\n')
+        try:
+            csrc, _ = compile_project([os.path.join(td, 'LbPlug.vbp')], a.codepage)
+        except VBError as e:
+            sys.stderr.write(str(e) + '\n')
+            return 1
+        for w in WARNINGS:
+            if 'objects of COM' not in w:
+                sys.stderr.write(w + '\n')
+        units = list(getattr(csrc, 'units', ()))
+        if not units:
+            sys.stderr.write(f'{vbp}: nothing to put in the plug-in\n')
+            return 1
+        regs = re.findall(r'\b(lbvc_comp_\w+)\(\);', csrc)   # (in the order the program calls them)
+        regs = list(dict.fromkeys(regs))
+        db = any('/* lbvc:db */' in u for _, u in units)
+        decls = ''.join(f'void {r}(void);\n' for r in regs) + ('void vb_db_init(void);\n' if db else '')
+        calls = ('    vb_db_init();\n' if db else '') + ''.join(f'    {r}();\n' for r in regs)
+        cfiles = []
+        for i, (_, u) in enumerate(units):
+            p = os.path.join(td, f'comp{i}.c')
+            with open(p, 'w') as f:
+                f.write(u)
+            cfiles.append(p)
+        reg = os.path.join(td, 'lbplugin.c')
+        with open(reg, 'w') as f:
+            f.write(PLUGIN_REG % {'decls': decls, 'calls': calls, 'name': pr.name})
+        cfiles.append(reg)
+        rt = find_runtime()
+        cc = os.environ.get('CC') or shutil.which('gcc') or 'cc'
+        cmd = [cc, '-O1', '-w', '-fPIC', '-fvisibility=hidden', '-shared', '-Wl,-Bsymbolic', '-I', rt,
+               '-Dvb_app_path=lb_plugin_app_path', '-Dvb_app_exename=lb_plugin_app_exename'] + cfiles[:-1] + \
+            [cfiles[-1], '-ldl', '-o', out]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode != 0:
+            link_failed(r, csrc)
+    names = ', '.join(cn for cn, _ in units)
+    sys.stderr.write(f"lbvc: plug-in {out} made ({names}); a program built with --plugin-host loads it from its "
+                     f"folders of components\n")
     return 0
 
 

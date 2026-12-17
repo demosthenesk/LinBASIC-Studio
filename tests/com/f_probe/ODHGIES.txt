@@ -1,0 +1,14 @@
+f_probe: components found in folders without registration (LinBASIC Studio, Windows)
+
+The VB6 projects: if\LbProbeIf (the interface IGreeter), a1\ and a2\ LbProbeA (CThing, Implements IGreeter; A1 and
+A2, binary compatible), c1\ and c2\ LbProbeC (the user control CLabel; C1 and C2). host\Host.vbp: CreateObject (late
+binding and through IGreeter), New LbProbeA.CThing, a class that is not there, Controls.Add("LbProbeC.CLabel").
+The DLL / OCX here are the VB6-made ones (VB-TESTS/DEV-PROBE).
+
+VB6 (the oracle, expected\): the DLL / OCX registered - out_1.txt with a1 and c1, out_2.txt with a2 and c2,
+out_none.txt with nothing registered (429, Controls.Add 711).
+
+LinBASIC Studio: lbvc host\Host.vbp --target win32 -o <folder>\Host.exe; in <folder> the folders a1 (a1\LbProbeA.dll
+and c1\LbProbeC.ocx) and a2 (a2\LbProbeA.dll and c2\LbProbeC.ocx) and run.bat; nothing registered. run.bat writes
+Host.components (path=a1 / path=a2 + path=a1 / no file) and out_1.txt, out_2.txt, out_none.txt: the same as
+expected\ (checked 17/12/2026 on Win7-32bit-DEVEL).

@@ -252,6 +252,14 @@ class Runner(QObject):
         self.register = project.path if make_target and getattr(project, "is_component", False) else None
         self.no_exe = make_target is not None and getattr(project, "ptype", "Exe") in ("OleDll", "Control") and \
             not getattr(project, "is_addin", False) and not com_server   # (an add-in is made as a program, 12.5)
+        # Make of a component that is also a plug-in ([LinBASIC] Plugin=1, Project Properties > Make; Linux): lbvc
+        # --plugin builds <Project>.so next to the file Make names, and the component is registered as always
+        vbpo = getattr(project, "vbp", None)
+        self.plugin = bool(self.no_exe and target == "linux" and vbpo is not None and hasattr(vbpo, "section_get") and
+                           (vbpo.section_get("LinBASIC", "Plugin") or "").strip().lower() in ("1", "true", "yes"))
+        if self.plugin:
+            self.exe = self.make_target = os.path.splitext(make_target)[0] + ".so"
+            self.no_exe = False
         self.stderr = ""
         # Edit and Continue (Phase 46): F5 of a project (in a group too: the other projects are compiled into the
         # program and their code changes as well - Phase 49), not a component's Run here, a program of the system the
@@ -272,7 +280,8 @@ class Runner(QObject):
         p.finished.connect(self._compiled)
         self.proc = p
         self._set("compiling")
-        p.start(lbvc_command()[0], lbvc_command()[1:] + [vbp, "-o", self.exe, "--codepage", codepage] +
+        p.start(lbvc_command()[0], lbvc_command()[1:] + (["--plugin"] if self.plugin else []) +
+                [vbp, "-o", self.exe, "--codepage", codepage] +
                 (["--debug"] if self.debug else []) + (["--ec"] if self.ec else []) +
                 # Run (F5) is a run of the IDE: the order of P-code and Debug.Print; Make: the order the Compile
                 # settings of the project ask for, and no Debug.Print (as VB6)

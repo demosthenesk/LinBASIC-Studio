@@ -33,6 +33,19 @@
 > Fixed: a disconnected ADO recordset that gets its `ActiveConnection` again writes its changes with `UpdateBatch`
 > (they were lost); a connection string with no `Provider` is MSDASQL's, its `Data Source` the name of a DSN, as in VB6
 > (it opened a file); Jet's text for `WHERE ID =` with nothing after the `=`.
+> **Components from folders, without registration**: `CreateObject`, `New Lib.Class` and `Controls.Add` also find a
+> class in the components of the program's folders - its own folder, `bin` and `plugins` in it, or the folders a file
+> `<program>.components` next to it lists - so libraries can be shipped and updated without registering them or
+> making the program again, and a folder per version chooses the version. On Windows (32 and 64 bits) these are the
+> DLL / OCX files themselves, VB6's or LinBASIC's: the type library inside each names its classes, made through
+> `DllGetClassObject` - late bound, through an interface they implement, with `New` and as controls of
+> `Controls.Add`. On Linux they are **plug-ins**: an ActiveX DLL or control project built with `lbvc --plugin`
+> (`<Project>.so`), which a program built with `lbvc --plugin-host` (`[LinBASIC] PluginHost=1`; Project Properties >
+> Make > Linux Plug-ins) loads the first time one of its classes is asked for. `CreateObject("LinBASIC.Components")`
+> sets the folders from the program; `LBVC_PROBE_TRACE=1` shows where each class comes from (see
+> [Components from folders, and plug-ins](#components-from-folders-and-plug-ins)). **A call through a variable
+> `As Comp.Class` of a component** to an object of another class that implements it reaches its implementation, as
+> in VB6 (it was error 438). New tests `tests/com/f_probe` (VB6 oracle, Windows) and `tests/plugin` (Linux).
 
 > **2.1.3**: **ActiveX controls on Windows get the ambient properties of their form**, as VB6 gives them:
 > `Ambient.BackColor`, `ForeColor` and `Font` are the form's while the control reads its properties and after it is put
@@ -2779,6 +2792,7 @@ LinBASIC Studio uses them on Windows directly, and on Linux through [Wine](https
 * [Late binding: CreateObject](#late-binding-createobject)
 * [Early binding: New and typed variables](#early-binding-new-and-typed-variables)
 * [GetObject, and objects on another computer](#getobject-and-objects-on-another-computer)
+* [Components from folders, and plug-ins](#components-from-folders-and-plug-ins)
 * [Events of COM objects](#events-of-com-objects)
 * [Implements: objects of the program called by COM](#implements-objects-of-the-program-called-by-com)
 * [Errors](#errors)
@@ -2895,6 +2909,50 @@ Set xl = GetObject("", "Excel.Application")      ' a new one, as CreateObject
 
 Set xl = CreateObject("Excel.Application", "SERVER1")   ' Excel on the computer SERVER1, through DCOM (Windows)
 ```
+
+### Components from folders, and plug-ins
+
+`CreateObject`, `New Lib.Class` and `Controls.Add` look for a class in this order: the runtime's own classes, the
+components compiled into the program, the components in the program's **folders of components**, then the registry
+(Windows). The folders are the program's own folder, then `bin` and `plugins` in it; a file `<program>.components`
+next to the program (`MyApp.components` for `MyApp.exe` or `MyApp`) lists them instead, in order:
+
+```ini
+; the folders of components of MyApp: relative to the program's folder, or absolute
+path=libs\v2.1
+path=libs\v2.0
+order=files          ; files (the default when this file is there): the folders before the registry; registry: after it
+trace=probe.log      ; which file each class comes from (1: on the standard error)
+```
+
+Without the file the registry comes first, as in VB6, and the folders are asked only for a class it does not have (or
+whose file is missing). The program can set them too - LinBASIC Studio's own object, so code that runs in VB6 as well
+should leave it out there:
+
+```vb
+Dim lc As Object
+Set lc = CreateObject("LinBASIC.Components")
+lc.Path = "libs\v2.1;libs\v2.0"         ' the folders, in order ("" none)
+lc.AddPath "C:\Shared\Components", True  ' one more, first (True) or last
+lc.RegistryFirst = False                  ' the folders before the registry
+Debug.Print lc.Find("Billing.Invoice")    ' the file the class comes from, "" if none
+```
+
+* **Windows** (32 and 64 bits): the components are DLL / OCX files - made by VB6 or by LinBASIC Studio - with their
+  type library inside (as VB6 makes them). Its creatable classes and controls are `Library.Class`; the file is loaded
+  when one of them is first made and `DllGetClassObject` makes it, with no registration. A class works late bound,
+  through an interface it implements (a type library the program references), with `New Lib.Class` (by its CLSID:
+  binary compatible versions keep it) and in `Controls.Add`. A 32-bit program loads 32-bit files, a 64-bit one 64-bit
+  files.
+* **Linux**: the components are plug-ins of LinBASIC Studio. `lbvc --plugin MyLib.vbp` makes `MyLib.so` of an ActiveX
+  DLL or control project (and of the components it uses); a program made with `lbvc --plugin-host` - or with
+  `[LinBASIC] PluginHost=1` in its .vbp, Project Properties > Make > *Loads plug-ins* - loads `MyLib.so` from its
+  folders the first time a class `MyLib.Class` (or a user control `MyLib.Ctl` of `Controls.Add`) is asked for. The
+  program's runtime (its forms and data too) serves the plug-in, so a program that loads plug-ins with forms or user
+  controls has forms itself. Interfaces work across them: the program and the plug-in each have the interface
+  project (a component they reference), and a call through `As IfaceLib.IFace` reaches the plug-in's implementation.
+  In a plug-in `App.Path` is its own folder and `App.EXEName` its name, as in a VB6 DLL. Project Properties > Make >
+  *Make also builds a plug-in* makes `<Project>.so` at every Make of the component.
 
 ### Events of COM objects
 

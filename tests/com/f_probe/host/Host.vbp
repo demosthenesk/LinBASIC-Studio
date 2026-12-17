@@ -1,0 +1,10 @@
+Type=Exe
+Reference=*\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\Windows\system32\stdole2.tlb#OLE Automation
+Reference=*\G{CC74534F-1233-4046-98B7-B41FCFBCCDA9}#1.0#0#..\if\LbProbeIf.dll#LbProbeIf
+Reference=*\G{7E45C642-8836-4B3F-A0EC-04090C13625C}#1.0#0#..\a1\LbProbeA.dll#LbProbeA
+Module=MHost; MHost.bas
+Form=FHost.frm
+Startup="Sub Main"
+ExeName32="Host.exe"
+Name="ProbeHost"
+RemoveUnusedControlInfo=0
