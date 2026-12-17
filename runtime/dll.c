@@ -38,7 +38,9 @@
 typedef struct { char *real; vb_i32 size; vb_i32 kind; vb_i64 fake; const vb_udt *u; } amap;
 static amap *maps; static int nmaps, capmaps;
 static int *mhash; static int hcap;             /* index + 1 of the newest entry of an address, 0 = empty */
-static vb_i64 next_fake = 0x00100000;
+#define FAKE_BASE 0x00100000
+#define FAKE_TOP 0x7FF00000
+static vb_i64 next_fake = FAKE_BASE;
 
 static unsigned map_hkey(const void *p, int kind)
 {
@@ -81,8 +83,8 @@ static vb_i32 map_addr_k(const void *p, vb_i32 size, int kind)
     int j = map_hget(p, kind);
     if (j >= 0 && maps[j].size >= size) return (vb_i32)maps[j].fake;
     int grow = j;                               /* mapped before, smaller: a new entry takes its place */
-    if (sizeof(void *) != 4 && next_fake + size + 32 > 0x7FF00000) {   /* wrap (very long programs): a new map */
-        nmaps = 0; next_fake = 0x00100000; grow = -1;
+    if (sizeof(void *) != 4 && next_fake + size + 32 > FAKE_TOP) {   /* wrap (very long programs): a new map */
+        nmaps = 0; next_fake = FAKE_BASE; grow = -1;
         if (hcap) memset(mhash, 0, sizeof(int) * (size_t)hcap);
     }
     if (nmaps == capmaps) {
@@ -889,6 +891,7 @@ static vb_i64 mst_hook(const char *lib, const char *name, int n, const vb_i64 *v
         }
         if (!strcmp(name, "DestroyWindow")) {
             void *f = mst_proc("user32.dll", name, 0);
+            if (getenv("VBRT_TRACE")) { fprintf(stderr, "mst: DestroyWindow %p\n", hw); fflush(stderr); }
             return f ? ((int (__stdcall *)(void *))f)(hw) : 0;
         }
         return 0;                               /* (DefSubclassProc of such a window: mst_wsub) */
@@ -966,6 +969,27 @@ static void mst_peek_done(void)
         ((int (__stdcall *)(void *, unsigned, uintptr_t, intptr_t))post)(mst_kept[i].h, mst_kept[i].msg, mst_kept[i].wp,
                                                                           mst_kept[i].lp);
 }
+#if defined(_WIN64)
+/* a message of ws64.c (WSAAsyncGetHostByName ... on 64-bit Windows): PostMessage of user32 to a window of Windows
+   (cAsyncSocket's helper window), the forms runtime's to a form or control of the program */
+void vb_ws64_post(vb_i32 hwnd, vb_i32 msg, vb_i64 wp, vb_i64 lp)
+{
+    if (vb_hwnd_foreign && vb_hwnd_foreign(hwnd)) {
+        static void *post;
+        if (!post) post = mst_proc("user32.dll", "PostMessageA", 0);
+        if (post) ((int (__stdcall *)(void *, unsigned, uintptr_t, intptr_t))post)((void *)(intptr_t)hwnd, (unsigned)msg,
+                                                                                (uintptr_t)wp, (intptr_t)lp);
+        return;
+    }
+    vb_apiext f = vb_api_hook ? vb_api_hook("user32", "PostMessageA") : 0;
+    if (!f) return;
+    vb_dllarg a[4];
+    memset(a, 0, sizeof a);
+    for (int i = 0; i < 4; i++) a[i].kind = VBD_INT;
+    a[0].i = hwnd; a[1].i = msg; a[2].i = wp; a[3].i = lp;
+    f(4, a);
+}
+#endif
 /* the subclass of comctl32 of a window of Windows: its DefSubclassProc with the message's full arguments, then the table */
 static intptr_t __stdcall mst_wsub(void *h, unsigned msg, uintptr_t wp, intptr_t lp, uintptr_t id, uintptr_t ref)
 {
@@ -1008,13 +1032,28 @@ static void mst_put(vbobj *slot, vbobj o)
 static const unsigned char mst_sig_aom[16] = { 0xE8,0,0,0,0, 0x5A, 0x83,0xEA,0x05, 0x57, 0x8B,0xFA, 0x81,0xEF,0x50,0x10 };
 static const unsigned char mst_sig_asn[16] = { 0xE8,0,0,0,0, 0x5A, 0x81,0xEA,0x65,0x10,0x44,0x00, 0x57,0x56,0x8B,0x74 };
 static const unsigned char mst_sig_cln[16] = { 0xE8,0,0,0,0, 0x5A, 0x83,0xEA,0x05, 0x81,0xEA,0x50,0x10,0x3C,0x01,0x57 };
+/* the object of InitCleanupThunk: its procedure (pfnCleanup, by the number GetProcAddress gave the program) called
+   with the handle when it goes - user32's DestroyWindow (cAsyncSocket's helper window), ws2_32's closesocket (its
+   socket: pvClose closes it only so, Phase 50 - the sockets stayed open before) */
+typedef struct { vbobjh h; vb_i32 pfn; } mstclean;
 static void mstclean_clear(vbobj o)
 {
     vb_i64 h = (vb_i64)(intptr_t)o->ext;
     o->ext = 0;
-    if (h) mst_hook("user32", "DestroyWindow", 1, &h);
+    if (!h) return;
+#ifdef _WIN32
+    static vb_i32 pclose;
+    if (!pclose) { void *f = mst_proc("ws2_32.dll", "closesocket", 0); pclose = f ? (vb_i32)(intptr_t)f : -1; }
+    if (((mstclean *)o)->pfn && ((mstclean *)o)->pfn == pclose) {
+        void *f = mst_proc("ws2_32.dll", "closesocket", 0);
+        if (getenv("VBRT_TRACE")) { fprintf(stderr, "mst: closesocket %lld (%p)\n", (long long)h, (void *)o); fflush(stderr); }
+        if (f) ((int (__stdcall *)(uintptr_t))f)((uintptr_t)(vb_u32)h);
+        return;
+    }
+#endif
+    mst_hook("user32", "DestroyWindow", 1, &h);
 }
-static const vb_class CLS_MSTCLEAN = { "Unknown", (vb_i32)sizeof(vbobjh), 0, 0, mstclean_clear, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const vb_class CLS_MSTCLEAN = { "Unknown", (vb_i32)sizeof(mstclean), 0, 0, mstclean_clear, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 static vb_cbfn mst_cbfn(void) { return mst_subproc; }
 static int mst_call(vb_i64 h, const vb_i32 *v, vb_i64 *ret)
 {
@@ -1068,18 +1107,33 @@ static int mst_call(vb_i64 h, const vb_i32 *v, vb_i64 *ret)
         vbobj *slot = mst_slot(v[3]);
         if (!slot) return 0;
         vbobj o = mst_new(&CLS_MSTCLEAN);
-        if (o) o->ext = (void *)(intptr_t)v[0];
+        if (o) { o->ext = (void *)(intptr_t)v[0]; ((mstclean *)o)->pfn = v[1]; }
+        if (getenv("VBRT_TRACE")) { fprintf(stderr, "mst: cleanup of %d (%p)\n", v[0], (void *)o); fflush(stderr); }
         mst_put(slot, o);
         *ret = 256;
         return 1;
     }
     return 0;
 }
+/* the object of the program whose ObjPtr is v (the map's kind 5), or 0. 32-bit: the ObjPtr is the object's address,
+   which an older entry of another kind (a variable that was there) may hold too - map_find found that one and took the
+   object for an interface of COM (__vbaObjSetAddref of cAsyncSocket's pvToSocket in tls37t on Windows 7: a crash at
+   0x138, Phase 50); the entry of kind 5 of that address first */
+static vbobj objptr_obj(vb_i64 v)
+{
+    if (!v) return 0;
+    if (sizeof(void *) == 4) {
+        int j = map_hget((void *)(uintptr_t)(vb_u32)v, 5);
+        if (j >= 0) return (vbobj)maps[j].real;
+    }
+    amap *m = map_find(v, 1);
+    return m && m->kind == 5 && m->fake == v ? (vbobj)m->real : 0;
+}
 static void obj_put_ptr(vbobj *d, vb_i32 v)
 {
     if (!v) { *d = 0; return; }
-    amap *m = map_find(v, 1);
-    if (m && m->kind == 5 && m->fake == v) *d = (vbobj)m->real;
+    vbobj po = objptr_obj(v);
+    if (po) *d = po;
 #ifndef _WIN32
     else {
         vbobj w = lw_new(v);
@@ -2503,9 +2557,8 @@ static vb_i64 v_ObjSetAddref(args *x)
     }
     vbobj o = 0;
     if (src) {
-        amap *mp = map_find(src, 1);
-        if (mp && mp->kind == 5 && src == mp->fake)
-            o = (vbobj)mp->real;                /* the ObjPtr of an object of the program */
+        vbobj po = objptr_obj(src);
+        if (po) o = po;                         /* the ObjPtr of an object of the program */
 #ifdef _WIN32
         else if (real_mem(src, 4)) {            /* an interface of COM (an object of ours through COM: that object) */
             void *p = (void *)(intptr_t)src;
@@ -2942,7 +2995,7 @@ static void *real_proc(vb_declare *d)
    procedure, 64-bit (issue #13, Erol's ByVal lpString2 As LongLong) - a LongLong of another name stays a number */
 static vb_i64 ll_addr(vb_i64 v)
 {
-    if (sizeof(void *) == 4 || v < 0x00100000 || v > 0x7FF00000) return v;
+    if (sizeof(void *) == 4 || v < FAKE_BASE || v > FAKE_TOP) return v;
     amap *m = map_find(v, 1);
     return m ? (vb_i64)(intptr_t)(m->real + (v - m->fake)) : v;
 }
@@ -2950,10 +3003,33 @@ static vb_i64 ll_addr(vb_i64 v)
 /* an argument that is a VarPtr/StrPtr number: the real address for the DLL (64-bit Windows) */
 static __attribute__((unused)) vb_i64 real_int(vb_i64 v)
 {
-    if (sizeof(void *) == 4 || v < 0x00100000 || v > 0x7FF00000) return v;
+    if (sizeof(void *) == 4 || v < FAKE_BASE || v > FAKE_TOP) return v;
     amap *m = map_find(v, 1);
     if (m) return (vb_i64)(intptr_t)(m->real + (v - m->fake));
     return v;
+}
+/* (64-bit Windows, Phase 50) an argument of a Declare that is a number of the map and also a real window or GDI object
+   of Windows: the handle - the fake numbers grow from 1 MB over the handles of windows (an HWND of 0x1C022A: cAsyncSocket's
+   helper window in GetWindowThreadProcessId / WSAAsyncSelect became an address, error 1400; GDI objects for the GDI
+   libraries), a pointer of the program is not one */
+static __attribute__((unused)) vb_i64 real_int_arg(const vb_declare *d, vb_i64 v)
+{
+    if (sizeof(void *) == 4 || v < FAKE_BASE || v > FAKE_TOP || !map_find(v, 1)) return v;
+    static int (__stdcall *iswin)(void *); static unsigned (__stdcall *objtype)(void *);
+    static int done;
+    if (!done) {
+        done = 1;
+        void *u = vbos_dlopen("user32.dll"), *g = vbos_dlopen("gdi32.dll");
+        iswin = u ? (int (__stdcall *)(void *))vbos_dlsym(u, "IsWindow") : 0;
+        objtype = g ? (unsigned (__stdcall *)(void *))vbos_dlsym(g, "GetObjectType") : 0;
+    }
+    if (iswin && iswin((void *)(intptr_t)v)) return v;
+    if (objtype && d && d->lib) {
+        char k[32]; lib_key(d->lib, k, sizeof k);
+        if ((!strcmp(k, "gdi32") || !strcmp(k, "user32") || !strcmp(k, "msimg32") || !strcmp(k, "comctl32") ||
+             !strcmp(k, "uxtheme")) && objtype((void *)(intptr_t)v)) return v;
+    }
+    return real_int(v);
 }
 #if defined(__i386__)
 typedef unsigned W;
@@ -3446,9 +3522,8 @@ static void get_value(vb_i32 kind, vb_i32 fixlen, const vb_udt *u, char *dstv, c
         if (n == cur) break;
         vbobj t = 0;
         if (n) {
-            amap *m = map_find(n, 1);
-            if (m && m->kind == 5 && m->fake == n) t = (vbobj)m->real;
-            else break;                         /* (not an object of the program: left as it was) */
+            t = objptr_obj(n);
+            if (!t) break;                      /* (not an object of the program: left as it was) */
         }
         if (udt_cb_in) vb_oset(o, t); else *o = t;
         break;
@@ -4022,10 +4097,11 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
             if (h) argv[2].i = h;
         }
     }
-    /* PeekMessage / GetMessage for a window of Windows (32-bit: the MSG of the program is Windows' own): the messages
-       Windows itself posted to it - ws2_32's WSAAsyncSelect to cAsyncSocket's helper window, which its SyncWaitForEvent
-       takes with PeekMessage(hWnd, msg, msg, PM_REMOVE) (wqweto 2026-12-13: test/Secure, "Timeout") */
-    if (st == 3 && sizeof(void *) == 4 && vb_hwnd_foreign && argc >= 4 && argv[1].kind == VBD_INT && argv[1].i &&
+    /* PeekMessage / GetMessage for a window of Windows (32-bit: the MSG of the program is Windows' own; 64-bit: its
+       32-bit MSG through winui.c lbw_x64, Phase 50): the messages Windows itself posted to it - ws2_32's WSAAsyncSelect
+       to cAsyncSocket's helper window, which its SyncWaitForEvent takes with PeekMessage(hWnd, msg, msg, PM_REMOVE)
+       (wqweto 2026-12-13: test/Secure, "Timeout") */
+    if (st == 3 && vb_hwnd_foreign && argc >= 4 && argv[1].kind == VBD_INT && argv[1].i &&
         argv[1].i != -1 && d->entry && (name_is(d->entry, "PeekMessageA") || name_is(d->entry, "PeekMessageW") ||
         name_is(d->entry, "GetMessageA") || name_is(d->entry, "GetMessageW")) && vb_hwnd_foreign((vb_i32)argv[1].i)) {
         void *rf = real_proc(d);
@@ -4051,6 +4127,7 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
 #endif
 #endif
     dll_cur = 0;                                /* (its arguments are made) */
+    int tprint = 0;                             /* (VBRT_TRACE_ONLY: the result printed too) */
     {   /* VBRT_TRACE: the last calls of Declares in a ring (printed by a crash, winui.c); VBRT_TRACE=2 each call too,
            with its arguments (kind:value); st: 1 / 3 the runtime's, 2 the DLL's */
         static int tc = -1;
@@ -4059,7 +4136,14 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
             char *b = dll_ring[dll_ringn++ & 63]; int k;
             k = snprintf(b, 256, "dll%d: %s!%s", st, d->lib ? d->lib : "?", d->entry ? d->entry : "?");
             for (int i = 0; i < argc && k < 240; i++) k += snprintf(b + k, (size_t)(256 - k), " %d:%lld", argv[i].kind, (long long)argv[i].i);
-            if (tc >= 2) { fprintf(stderr, "%s\n", b); fflush(stderr); }
+            /* (VBRT_TRACE_ONLY="ws2_32 user32": only the calls of those libraries / names - a trace that keeps the
+               timing of a program, Phase 50) */
+            static const char *only = (const char *)-1;
+            if (only == (const char *)-1) only = getenv("VBRT_TRACE_ONLY");
+            if (tc >= 2 && (!only || (d->lib && strstr(only, d->lib)) || (d->entry && strstr(only, d->entry)))) {
+                fprintf(stderr, "%s\n", b); fflush(stderr);
+                tprint = only != 0;
+            }
         }
     }
 #ifdef _WIN32
@@ -4119,7 +4203,20 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
         LASTERR();
         goto copied;
 #else
-        for (int i = 0; i < argc; i++) if (argv[i].kind == VBD_INT) argv[i].i = real_int(argv[i].i);
+        {   /* a Long the program keeps at a window (SetWindowLong's GWL_USERDATA and extra bytes, SetClassLong's extra
+               bytes, SetProp's data: cAsyncSocket's ObjPtr(Me) at its helper window, read back with GetWindowLong and
+               __vbaObjSetAddref): Windows never takes it for an address - the number as the program gave it (Phase 50;
+               the real address it stood for came back cut to 32 bits before) */
+            int keep = -1;
+            const char *en = d->entry ? d->entry : "";
+            if (argc == 3 && argv[1].kind == VBD_INT &&
+                (((name_is(en, "SetWindowLongA") || name_is(en, "SetWindowLongW") || name_is(en, "SetWindowLong")) &&
+                  (argv[1].i == -21 || argv[1].i >= 0)) ||
+                 ((name_is(en, "SetClassLongA") || name_is(en, "SetClassLongW") || name_is(en, "SetClassLong")) && argv[1].i >= 0)))
+                keep = 2;
+            if (argc == 3 && (name_is(en, "SetPropA") || name_is(en, "SetPropW") || name_is(en, "SetProp"))) keep = 2;
+            for (int i = 0; i < argc; i++) if (argv[i].kind == VBD_INT && i != keep) argv[i].i = real_int_arg(d, argv[i].i);
+        }
 #endif
 #endif
         if (sizeof(void *) == 8 && !(d->lib && d->lib[0] == '*'))   /* (not a method of a vtable) */
@@ -4187,6 +4284,7 @@ x64_done:;
 #ifdef _WIN32
 bstr_done:
 #endif
+    if (tprint) { fprintf(stderr, "  = %lld (error %d)\n", (long long)r, (int)vb_lastdllerr); fflush(stderr); }
 #if defined(_WIN32) && defined(__i386__)
 copied:
 #endif
@@ -4481,3 +4579,34 @@ vbs vb_dllcall_s(vb_declare *d, vb_i32 argc, vb_dllarg *argv)
     if (bstr_ours(p)) { vbs s = bstr_str(p, bstr_len(p)); bstr_free(p); return s; }
     return bstr_str(p, (vb_i32)strlen(p));
 }
+
+#if defined(_WIN32) && defined(_WIN64)
+/* ---------------------------------------------------------------- wqweto's mdTlsThunks on 64-bit Windows (Phase 50)
+ * Its x86 thunk cannot run in a 64-bit process: the procedures the program calls through its trampolines (cgen
+ * tramp_prologue, component.c vb_tramp_call) are done by tlsthunk.inc with tlsown.inc (no OpenSSL on Windows). The
+ * thunk is in memory of Windows' own VirtualAlloc (a real address below 2 GB, as the program's Long holds it); the
+ * numbers the program passes are VarPtr numbers of the map, or real addresses of such memory. */
+static void *tls_ptr64(vb_i64 v, vb_i32 sz)
+{
+    void *p = vb_ptr_try(v, sz);
+    if (!p && real_mem((vb_i64)(vb_u32)v, sz)) p = (void *)(uintptr_t)(vb_u32)v;
+    return p;
+}
+#define TLS_OWN_ONLY 1
+#define TLS_PTR(v, sz) tls_ptr64((v), (sz))
+#include "tlsthunk.inc"
+vb_i64 vb_tramp_win64(vb_i32 pfn, int n, const vb_i64 *a, const char *kinds)
+{
+    lb_mbi m;
+    const char *p = (const char *)(uintptr_t)(vb_u32)pfn;
+    if (!VirtualQuery(p, &m, sizeof m) || m.state != 0x1000 || !m.abase || (uintptr_t)m.abase > 0x7FFFFFFFu) return 0;
+    const char *base = (const char *)m.abase, *q = base;
+    size_t size = 0;                            /* (the committed regions of that allocation) */
+    while (size < (1u << 26) && VirtualQuery(q, &m, sizeof m) && m.abase == (void *)base && m.state == 0x1000) {
+        size += m.size; q += m.size;
+    }
+    if (size < 8) return 0;
+    if (getenv("VBRT_TRACE")) { static int once; if (!once++) { fprintf(stderr, "tls: the thunk at %p (%lu bytes): tlsown.inc\n", (void *)base, (unsigned long)size); fflush(stderr); } }
+    return tls_dispatch((const unsigned char *)base, (vb_i32)(uintptr_t)base, (vb_i32)size, pfn, n, a, kinds);
+}
+#endif

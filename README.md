@@ -4,6 +4,19 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **Since 2.1.3**: wqweto's **VbAsyncSocket on 64-bit Windows**, as on 32-bit Windows and Linux: `cAsyncSocket`
+> (its Modern Subclassing Thunk, its `ObjPtr` in `GWL_USERDATA`, its events and `Sync...` calls) and `cTlsSocket`
+> with each of its TLS modules, as a client and as a server. A 64-bit program gives the 64-bit `ws2_32` and `crypt32`
+> the layouts they need from the Types of VB6 (32-bit `WSADATA`, `HOSTENT`, `FD_SET`, `ADDRINFO`, `CERT_CONTEXT`,
+> `CERT_CHAIN_CONTEXT`, `CRYPT_DATA_BLOB` ... and back), and the x86 thunk of `mdTlsThunks` (X25519, P-256 / P-384,
+> ChaCha20-Poly1305, AES-GCM / CBC, RSA) is done by the runtime itself. `test/Secure` downloads over TLS on 64-bit
+> Windows 7 and the `Winsock-simple` server and client talk over http and https, with the output of VB6. Window,
+> GDI and other handles in the `Long` arguments of a `Declare` of a 64-bit program stay the handles they are. On
+> Windows the cleanup thunk of a `cAsyncSocket` closes its socket when the object goes, as wqweto's thunk does (the
+> runtime called `DestroyWindow` with it).
+> Fixed: VbAsyncSocket on Linux stopped with error 5 in 2.1.3 (`GetProcAddress` by ordinal), and on 32-bit Windows
+> its TLS server test crashed when an object was given through `ObjPtr` (`__vbaObjSetAddref`).
+
 > **2.1.3**: **ActiveX controls on Windows get the ambient properties of their form**, as VB6 gives them:
 > `Ambient.BackColor`, `ForeColor` and `Font` are the form's while the control reads its properties and after it is put
 > in its window (they were 0 and the font of the dialogs), with no `AmbientChanged` at load. Around a VB6 user control
@@ -1709,8 +1722,10 @@ The `ICMP` (`IcmpSendEcho`) and IP Helper (`iphlpapi`) libraries are not Winsock
 
 On Windows the program calls Windows' own `ws2_32`. The messages of `WSAAsyncSelect` (and the other messages that
 Windows posts to a form or control whose window procedure the program set, from `WM_USER` up) reach that procedure,
-as in VB6. A 64-bit program gives the Types of VB6 (32-bit `FD_SET`, `WSADATA`, `HOSTENT` ...) to the 64-bit
-`ws2_32` as they are, so Winsock through `Declare` is for 32-bit Windows and Linux.
+as in VB6. A 64-bit program keeps the Types of VB6: the runtime gives the 64-bit `ws2_32` its own layouts of
+`WSADATA`, `FD_SET` (`select`), `HOSTENT` (`gethostbyname`, `gethostbyaddr`), `SERVENT`, `PROTOENT`, `ADDRINFO`
+(`getaddrinfo` / `freeaddrinfo`), the replies of `WSAAsyncGetHostByName` and the others, and `IP_ADAPTER_INFO` of
+`iphlpapi`, and gives the program back the 32-bit ones, so the same code runs on 32-bit and 64-bit Windows and Linux.
 
 ### Cryptography
 
@@ -1748,9 +1763,14 @@ wqweto's **VbAsyncSocket** `cTlsSocket` runs on Linux with each of its TLS modul
 x86 thunk: the runtime does the thunk's functions), `mdTlsSodium` and `mdTlsNative` (SChannel), as a client and as a
 server, with a certificate of its own made by `CertCreateSelfSignCertificate`.
 
-On Windows the programs call Windows' own DLLs. A 64-bit program gives the Types of VB6 (32-bit pointers in
-`CRYPT_DATA_BLOB`, `CERT_CONTEXT` ...) to the 64-bit DLLs as they are, so the cryptography through `Declare` is for
-32-bit Windows and Linux; the x86 thunk of `mdTlsThunks` too runs in 32-bit programs only.
+On Windows the programs call Windows' own DLLs. A 64-bit program keeps the Types of VB6 (32-bit pointers in
+`CRYPT_DATA_BLOB`, `CERT_CONTEXT`, `CERT_CHAIN_CONTEXT` ...): for the certificates of `crypt32` (contexts, stores,
+PFX files, chains and their policies, `CryptDecodeObjectEx` / `CryptEncodeObjectEx` of the usual structures,
+`CertGetCertificateContextProperty` ...) and `NCryptSignHash` the runtime gives the 64-bit DLLs their own layouts
+and the program 32-bit copies of what they give back (freed with them: `CertFreeCertificateContext`, `LocalFree`
+...). The x86 thunk of `mdTlsThunks` cannot run in a 64-bit program, so there the runtime does its functions with
+its own code (no OpenSSL on Windows), as it does with OpenSSL on Linux. VbAsyncSocket's `cTlsSocket` runs on 32-bit
+and 64-bit Windows with each of its TLS modules.
 
 ### Windows of other programs
 
@@ -2064,11 +2084,12 @@ the runtime reads the well-known thunks and does what they do:
   the helper window that `cAsyncSocket` makes with `CreateWindowEx`, `PeekMessage` / `GetMessage` for a window of
   Windows are user32's own (its `SyncWaitForEvent` takes what ws2_32's `WSAAsyncSelect` posted), and while the
   program is in `PeekMessage(..., PM_NOREMOVE)` those messages wait in the window's queue, as with VB6. On 64-bit
-  Windows VbAsyncSocket is not supported (the 32-bit Types of Winsock, its `ObjPtr` in `GWL_USERDATA`);
+  Windows the runtime does the same: the `ObjPtr` that `cAsyncSocket` keeps in `GWL_USERDATA` stays its own
+  number, and the cleanup thunk closes the object's socket with `closesocket` when the object goes;
 * wqweto's trampolines (`pvPatchTrampoline`, `pvPatchMethodTrampoline`): an empty procedure whose `AddressOf`
   the program overwrites with a jump calls the function it is given (the x86 thunk of VbAsyncSocket's
   `mdTlsThunks`: X25519, P-256 / P-384, SHA-2, ChaCha20-Poly1305, AES-GCM / CBC, RSA, done by the runtime with
-  OpenSSL on Linux) or a method of `Collection` (`Item`, `Remove`).
+  OpenSSL on Linux and with its own code in 64-bit programs of Windows) or a method of `Collection` (`Item`, `Remove`).
 
 Code that relies on the stack of VB6 works too: the `ByVal Long` parameters of a procedure are one block in memory
 (`CopyMemory buf(i), a01, 4 * 32` copies all 32 of them), and the pointers of two arrays swapped through

@@ -3,8 +3,21 @@
  * offsets of its procedures (UcsThunkPfnIndexEnum: X25519, secp256r1 / secp384r1, SHA-2, ChaCha20-Poly1305, AES-GCM,
  * AES-CBC, RSA), and it calls them through procedures patched into trampolines (cgen tramp_prologue). Here each
  * procedure is done with OpenSSL, with the arguments the thunk's C code takes (the comments of mdTlsThunks).
+ * Phase 50: 64-bit Windows too (dll.c includes it with TLS_OWN_ONLY: no OpenSSL there), with the procedures of
+ * tlsown.inc; on Linux VBRT_TLS_OWN=1 takes those instead of OpenSSL (to test them: tools/vbtls37.sh).
  * Copyright (C) 2026 Demosthenes Koptsis.
  * GPL-3.0-or-later WITH the LinBASIC Studio Runtime Library Exception (RUNTIME-EXCEPTION). */
+#include "tlsown.inc"
+#ifdef TLS_OWN_ONLY
+#define tls_own() 1
+#else
+static int tls_own(void)
+{
+    static int v = -1;
+    if (v < 0) { const char *e = getenv("VBRT_TLS_OWN"); v = e && *e && *e != '0'; }
+    return v;
+}
+#endif
 
 /* ---------------------------------------------------------------- SHA-2 with its state in the program's context
    (the context may be copied by the program: all of it is in its 200 bytes - h, the count, the block) */
@@ -109,6 +122,7 @@ static void sha2_final(unsigned char *ctx, int bits, unsigned char *out)
     else { vb_u64 h[8]; memcpy(h, ctx, 64); for (int i = 0; i < bits / 64; i++) for (int j = 0; j < 8; j++) out[i * 8 + j] = (unsigned char)(h[i] >> (56 - j * 8)); }
 }
 
+#ifndef TLS_OWN_ONLY
 /* ---------------------------------------------------------------- the curves */
 static int ec_key_of(int nid, const unsigned char *priv, int n, void **key)
 {
@@ -132,7 +146,7 @@ static void *ec_point_of(const void *g, const unsigned char *pub, int n)
     return pt;
 }
 static int ec_pub_len(const unsigned char *pub, int ks) { return pub[0] == 4 ? 2 * ks + 1 : ks + 1; }
-static int ec_make_key(int nid, int ks, unsigned char *pub, const unsigned char *priv)
+static int ossl_ec_make_key(int nid, int ks, unsigned char *pub, const unsigned char *priv)
 {
     void *k;
     if (!ec_key_of(nid, priv, ks, &k)) return 0;
@@ -143,7 +157,7 @@ static int ec_make_key(int nid, int ks, unsigned char *pub, const unsigned char 
     cr_EC_POINT_free(pt); cr_BN_free(bn); cr_BN_CTX_free(ctx); cr_EC_KEY_free(k);
     return n == (size_t)(2 * ks + 1);
 }
-static int ec_shared(int nid, int ks, const unsigned char *pub, const unsigned char *priv, unsigned char *out)
+static int ossl_ec_shared(int nid, int ks, const unsigned char *pub, const unsigned char *priv, unsigned char *out)
 {
     void *k;
     if (!ec_key_of(nid, priv, ks, &k)) return 0;
@@ -153,7 +167,7 @@ static int ec_shared(int nid, int ks, const unsigned char *pub, const unsigned c
     cr_EC_KEY_free(k);
     return r == ks;
 }
-static int ec_uncompress(int nid, int ks, const unsigned char *pub, unsigned char *out)
+static int ossl_ec_uncompress(int nid, int ks, const unsigned char *pub, unsigned char *out)
 {
     void *k = cr_EC_KEY_new_by_curve_name(nid);
     if (!k) return 0;
@@ -164,7 +178,7 @@ static int ec_uncompress(int nid, int ks, const unsigned char *pub, unsigned cha
     cr_BN_CTX_free(ctx); cr_EC_KEY_free(k);
     return n == (size_t)(2 * ks + 1);
 }
-static int ec_sign(int nid, int ks, const unsigned char *priv, const unsigned char *hash, unsigned char *sig)
+static int ossl_ec_sign(int nid, int ks, const unsigned char *priv, const unsigned char *hash, unsigned char *sig)
 {
     void *k;
     if (!ec_key_of(nid, priv, ks, &k)) return 0;
@@ -179,7 +193,7 @@ static int ec_sign(int nid, int ks, const unsigned char *priv, const unsigned ch
     cr_EC_KEY_free(k);
     return ok;
 }
-static int ec_verify(int nid, int ks, const unsigned char *pub, const unsigned char *hash, const unsigned char *sig)
+static int ossl_ec_verify(int nid, int ks, const unsigned char *pub, const unsigned char *hash, const unsigned char *sig)
 {
     void *k = cr_EC_KEY_new_by_curve_name(nid);
     if (!k) return 0;
@@ -195,7 +209,7 @@ static int ec_verify(int nid, int ks, const unsigned char *pub, const unsigned c
     cr_EC_KEY_free(k);
     return ok;
 }
-static int x25519(unsigned char *out, const unsigned char *scalar, const unsigned char *point)
+static int ossl_x25519(unsigned char *out, const unsigned char *scalar, const unsigned char *point)
 {
     void *pk = cr_EVP_PKEY_new_raw_private_key(1034, 0, scalar, 32);
     if (!pk) return 0;
@@ -213,7 +227,7 @@ static int x25519(unsigned char *out, const unsigned char *scalar, const unsigne
 }
 
 /* ---------------------------------------------------------------- AEAD and AES-CBC */
-static int aead(const char *name, int enc, const unsigned char *key, const unsigned char *iv, const unsigned char *ad, int nad,
+static int ossl_aead(const char *name, int enc, const unsigned char *key, const unsigned char *iv, const unsigned char *ad, int nad,
                 const unsigned char *in, int n, unsigned char *out, unsigned char *tag)
 {
     void *c = cr_EVP_CIPHER_fetch(0, name, 0);
@@ -235,7 +249,7 @@ static int aead(const char *name, int enc, const unsigned char *key, const unsig
     cr_EVP_CIPHER_CTX_free(ctx);
     return ok;
 }
-static void aes_cbc(int enc, unsigned char *out, const unsigned char *in, int n, const unsigned char *iv, const unsigned char *key, int kl)
+static void ossl_aes_cbc(int enc, unsigned char *out, const unsigned char *in, int n, const unsigned char *iv, const unsigned char *key, int kl)
 {
     void *c = cr_EVP_CIPHER_fetch(0, kl == 16 ? "AES-128-CBC" : kl == 24 ? "AES-192-CBC" : "AES-256-CBC", 0);
     if (!c || n <= 0) return;
@@ -250,19 +264,68 @@ static void aes_cbc(int enc, unsigned char *out, const unsigned char *in, int n,
     cr_EVP_CIPHER_CTX_free(ctx);
 }
 
-/* ---------------------------------------------------------------- the dispatch */
-static vb_i64 tramp_linux(vb_i32 pfn, int n, const vb_i64 *a, const char *k)
+#endif
+/* ---------------------------------------------------------------- OpenSSL, or tlsown.inc (64-bit Windows, VBRT_TLS_OWN) */
+#ifdef TLS_OWN_ONLY
+#define TLS_OSSL(call) (void)0
+#else
+#define TLS_OSSL(call) if (!tls_own()) return call
+#endif
+static int ec_make_key(int nid, int ks, unsigned char *pub, const unsigned char *priv)
+{ TLS_OSSL(ossl_ec_make_key(nid, ks, pub, priv)); (void)nid; return own_ec_make_key(ks, pub, priv); }
+static int ec_shared(int nid, int ks, const unsigned char *pub, const unsigned char *priv, unsigned char *out)
+{ TLS_OSSL(ossl_ec_shared(nid, ks, pub, priv, out)); (void)nid; return own_ec_shared(ks, pub, priv, out); }
+static int ec_uncompress(int nid, int ks, const unsigned char *pub, unsigned char *out)
+{ TLS_OSSL(ossl_ec_uncompress(nid, ks, pub, out)); (void)nid; return own_ec_uncompress(ks, pub, out); }
+/* (OpenSSL: its own random number; tlsown.inc: the program's, as the thunk) */
+static int ec_sign(int nid, int ks, const unsigned char *priv, const unsigned char *hash, const unsigned char *rnd, unsigned char *sig)
+{ TLS_OSSL(ossl_ec_sign(nid, ks, priv, hash, sig)); (void)nid; return rnd ? own_ec_sign(ks, priv, hash, rnd, sig) : 0; }
+static int ec_verify(int nid, int ks, const unsigned char *pub, const unsigned char *hash, const unsigned char *sig)
+{ TLS_OSSL(ossl_ec_verify(nid, ks, pub, hash, sig)); (void)nid; return own_ec_verify(ks, pub, hash, sig); }
+static int x25519(unsigned char *out, const unsigned char *scalar, const unsigned char *point)
 {
-    int b = -1;
-    for (int i = 0; i < nthmem; i++) if (pfn >= thmem[i].num && pfn < thmem[i].num + thmem[i].size) b = i;
-    if (b < 0 || !cr_load()) return 0;
-    const unsigned char *t = (const unsigned char *)thmem[b].real;
+    TLS_OSSL(ossl_x25519(out, scalar, point));
+    int ok = own_x25519(out, scalar, point);
+    if (!ok && point) memset(out, 0, 32);
+    return ok;
+}
+static int aead(const char *name, int enc, const unsigned char *key, const unsigned char *iv, const unsigned char *ad, int nad,
+                const unsigned char *in, int n, unsigned char *out, unsigned char *tag)
+{
+    TLS_OSSL(ossl_aead(name, enc, key, iv, ad, nad, in, n, out, tag));
+    if (!strncmp(name, "ChaCha", 6)) return own_chacha_aead(enc, key, iv, ad, nad, in, n, out, tag);
+    int kl = !strncmp(name, "AES-128", 7) ? 16 : !strncmp(name, "AES-192", 7) ? 24 : 32;
+    return own_aes_gcm(enc, key, kl, iv, ad, nad, in, n, out, tag);
+}
+static void aes_cbc(int enc, unsigned char *out, const unsigned char *in, int n, const unsigned char *iv, const unsigned char *key, int kl)
+{
+#ifndef TLS_OWN_ONLY
+    if (!tls_own()) { ossl_aes_cbc(enc, out, in, n, iv, key, kl); return; }
+#endif
+    own_aes_cbc(enc, out, in, n, iv, key, kl);
+}
+/* ---------------------------------------------------------------- the dispatch */
+/* t: the thunk's memory, tnum its number for the program, tsize its size (its first Longs: the offsets of its
+   procedures); pfn: the number the program calls. TLS_PTR(v, sz): the memory of a number the program passes */
+#ifndef TLS_PTR
+#define TLS_PTR(v, sz) vb_ptr_try((v), (sz))
+#endif
+/* the memory of argument i (sz bytes): VBRT_TRACE prints a number that is no memory of the program */
+static unsigned char *tls_arg(int idx, int i, const vb_i64 *a, const char *k, int sz)
+{
+    if (k[i] == 'p') return (unsigned char *)(intptr_t)a[i];
+    unsigned char *p = (unsigned char *)TLS_PTR(a[i], sz > 0 ? sz : 1);
+    if (!p && a[i] && getenv("VBRT_TRACE")) { fprintf(stderr, "tls: procedure %d, argument %d: %lld (%d bytes) is no memory\n", idx, i, (long long)a[i], sz); fflush(stderr); }
+    return p;
+}
+static vb_i64 tls_dispatch(const unsigned char *t, vb_i32 tnum, vb_i32 tsize, vb_i32 pfn, int n, const vb_i64 *a, const char *k)
+{
     int idx = 0;
-    for (int i = 1; i < 32 && (i + 1) * 4 <= thmem[b].size; i++) {
+    for (int i = 1; i < 32 && (i + 1) * 4 <= tsize; i++) {
         vb_i32 off; memcpy(&off, t + i * 4, 4);
-        if (off > 0 && thmem[b].num + off == pfn) { idx = i; break; }
+        if (off > 0 && (vb_i32)((vb_u32)tnum + (vb_u32)off) == pfn) { idx = i; break; }
     }
-    #define P(i, sz) (k[i] == 'p' ? (unsigned char *)(intptr_t)a[i] : (unsigned char *)vb_ptr_try(a[i], (sz) > 0 ? (sz) : 1))
+    #define P(i, sz) tls_arg(idx, (i), a, k, (sz))
     #define V(i) ((vb_i32)a[i])
     switch (idx) {
     case 1: x25519(P(0, 32), P(1, 32), P(2, 32)); return 0;                                   /* Curve25519ScalarMultiply */
@@ -274,7 +337,7 @@ static vb_i64 tramp_linux(vb_i32 pfn, int n, const vb_i64 *a, const char *k)
     case 5: case 10: { int ks = idx == 5 ? 32 : 48, nid = idx == 5 ? 415 : 715;             /* UncompressKey(pub, out) */
         return ec_uncompress(nid, ks, P(0, ks + 1), P(1, 2 * ks + 1)) ? 1 : 0; }
     case 6: case 11: { int ks = idx == 6 ? 32 : 48, nid = idx == 6 ? 415 : 715;             /* Sign(priv, hash, random, sig) */
-        return ec_sign(nid, ks, P(0, ks), P(1, ks), P(3, 2 * ks)) ? 1 : 0; }
+        return ec_sign(nid, ks, P(0, ks), P(1, ks), P(2, ks), P(3, 2 * ks)) ? 1 : 0; }
     case 7: case 12: { int ks = idx == 7 ? 32 : 48, nid = idx == 7 ? 415 : 715;             /* Verify(pub, hash, sig) */
         return ec_verify(nid, ks, P(0, ks + 1), P(1, ks), P(2, 2 * ks)) ? 1 : 0; }
     case 13: case 16: case 19: { int bits = idx == 13 ? 256 : idx == 16 ? 384 : 512;        /* Sha2Init(ctx) */
@@ -307,13 +370,17 @@ static vb_i64 tramp_linux(vb_i32 pfn, int n, const vb_i64 *a, const char *k)
         return 0; }
     case 28: case 29: {                                                                       /* RsaModExp / RsaCrtModExp: big-endian */
         int nb = V(0);
-        rsakey r; memset(&r, 0, sizeof r);
-        r.bytes = nb; r.n = P(3, nb); r.d = P(2, nb);
-        unsigned char *out = P(idx == 28 ? 4 : 7, nb), *in = P(1, nb);
-        if (!r.n || !r.d || !out || !in) return 0;
-        void *ctx = cr_BN_CTX_new(), *m = cr_BN_bin2bn(in, nb, 0), *nn = cr_BN_bin2bn(r.n, nb, 0), *x = cr_BN_bin2bn(r.d, nb, 0), *res = cr_BN_new();
-        if (cr_BN_mod_exp(res, m, x, nn, ctx) == 1) cr_BN_bn2binpad(res, out, nb);
-        cr_BN_free(m); cr_BN_free(nn); cr_BN_free(x); cr_BN_free(res); cr_BN_CTX_free(ctx);
+        unsigned char *mod = P(3, nb), *ex = P(2, nb), *out = P(idx == 28 ? 4 : 7, nb), *in = P(1, nb);
+        if (nb <= 0 || !mod || !ex || !out || !in) return 0;
+#ifndef TLS_OWN_ONLY
+        if (!tls_own()) {
+            void *ctx = cr_BN_CTX_new(), *m = cr_BN_bin2bn(in, nb, 0), *nn = cr_BN_bin2bn(mod, nb, 0), *x = cr_BN_bin2bn(ex, nb, 0), *res = cr_BN_new();
+            if (cr_BN_mod_exp(res, m, x, nn, ctx) == 1) cr_BN_bn2binpad(res, out, nb);
+            cr_BN_free(m); cr_BN_free(nn); cr_BN_free(x); cr_BN_free(res); cr_BN_CTX_free(ctx);
+            return 0;
+        }
+#endif
+        own_modexp(out, in, ex, mod, nb);
         return 0; }
     }
     #undef P
@@ -321,4 +388,13 @@ static vb_i64 tramp_linux(vb_i32 pfn, int n, const vb_i64 *a, const char *k)
     (void)n;
     return 0;
 }
+#ifndef TLS_OWN_ONLY
+static vb_i64 tramp_linux(vb_i32 pfn, int n, const vb_i64 *a, const char *k)
+{
+    int b = -1;
+    for (int i = 0; i < nthmem; i++) if (pfn >= thmem[i].num && pfn < thmem[i].num + thmem[i].size) b = i;
+    if (b < 0 || (!tls_own() && !cr_load())) return 0;
+    return tls_dispatch((const unsigned char *)thmem[b].real, thmem[b].num, thmem[b].size, pfn, n, a, k);
+}
 vb_i64 vb_tramp_call(vb_i32 pfn, int n, const vb_i64 *a, const char *kinds) { return tramp_linux(pfn, n, a, kinds); }
+#endif

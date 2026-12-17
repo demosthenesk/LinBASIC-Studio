@@ -231,7 +231,13 @@ static int api_known(const char *key, const char *name);   /* (dll.c) */
 static vb_i64 k_GetProcAddress(args *x)
 {
     vb_i64 h = a_int(x, 0);
-    char *n = a_str(x, 1);
+    /* a procedure by its ordinal (lpProcName below 64K: wqweto's GetProcByOrdinal(GetModuleHandle("comctl32"), 410)
+       of the MST, VbAsyncSocket): "#410", no string to read there (error 5 before, Phase 50) */
+    char ord[16], *n;
+    if (x->n > 1 && x->a[1].kind == VBD_INT && x->a[1].i >= 0 && x->a[1].i < 0x10000) {
+        if (!x->a[1].i) return 0;
+        snprintf(ord, sizeof ord, "#%d", (int)x->a[1].i); n = ord;
+    } else n = a_str(x, 1);
     if (!n || h < 0x10000000 || (h & 0xFFFF)) return 0;
     int i = (int)((h - 0x10000000) / 0x10000);
     for (int k = 0; k <= i; k++) if (!win_libs[k]) return 0;

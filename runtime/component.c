@@ -328,8 +328,9 @@ vb_i64 vb_tramp_call(vb_i32 pfn, int n, const vb_i64 *a, const char *kinds)
 {
     (void)kinds;
 #if defined(_WIN64)
-    (void)pfn; (void)n; (void)a;
-    return 0;
+    /* (64-bit: no x86 code runs - wqweto's mdTlsThunks done by dll.c with tlsown.inc, Phase 50) */
+    extern vb_i64 vb_tramp_win64(vb_i32 pfn, int n, const vb_i64 *a, const char *kinds);
+    return vb_tramp_win64(pfn, n, a, kinds);
 #else
     int v[12] = { 0 };
     for (int i = 0; i < n && i < 12; i++) v[i] = (int)a[i];

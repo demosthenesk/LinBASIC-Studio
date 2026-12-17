@@ -382,6 +382,16 @@ static int x64_gdiplus(const char *e, int argc, long long *q, long long *ret)
 int lbw_x64(const char *lib, const char *e, int argc, long long *q, const int *sz, lbw_res res, long long *ret)
 {
     if (!strcmp(lib, "winmm")) return x64_winmm(e, argc, q, sz, res, ret);
+    if (!strcmp(lib, "ws2_32") || !strcmp(lib, "wsock32") || !strcmp(lib, "iphlpapi")) {   /* (ws64.c, Phase 50) */
+        extern int lbw_ws64(const char *lib, const char *e, int argc, long long *q, const int *sz, long long *ret);
+        return lbw_ws64(lib, e, argc, q, sz, ret);
+    }
+    if (!strcmp(lib, "crypt32") || !strcmp(lib, "ncrypt") || (!strcmp(lib, "kernel32") && !strcmp(e, "LocalFree"))) {
+        /* (crypt64.c, Phase 50: the structures of crypt32 in the 32-bit layout) */
+        extern int lbw_crypt64(const char *lib, const char *e, int argc, long long *q, const int *sz, lbw_res res, long long *ret);
+        if (lbw_crypt64(lib, e, argc, q, sz, res, ret)) return 1;
+        if (strcmp(lib, "kernel32")) return 0;
+    }
     if (!strcmp(lib, "kernel32")) {
         /* IsWow64Process of the program itself: TRUE - a VB6 program is a 32-bit one on 64-bit Windows, and its
            Types and Longs are (fafalone's EventTrace: "This program is only compatible with 64 bit Windows.") */
