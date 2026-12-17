@@ -99,14 +99,26 @@ def _props_file(items):
     return path
 
 
-def save(clsid, w_px, h_px, items=()):
+def ambient(name="", back=0x8000000F, fore=0x80000012):
+    """the ambient properties VB6's designer gives a control (lbaxhost: LBAX_AMBIENT): its name (DisplayName: what
+    ButtonPlus shows as its caption) and the BackColor / ForeColor of its form (UserMode is False there)"""
+    def sgn(v):
+        v = int(v) & 0xFFFFFFFF
+        return v - 0x100000000 if v & 0x80000000 else v
+    return f"{name}\t{sgn(back)}\t{sgn(fore)}"
+
+
+def save(clsid, w_px, h_px, items=(), amb=None):
     """(extent (w, h) twips or None, invisible, [(name, typed value)]) of a new control, or None"""
     if not available() or clsid in _FAILED:
         return None
     pf = _props_file(items)
+    env = _env()
+    if amb:
+        env["LBAX_AMBIENT"] = amb
     try:
         r = subprocess.run(_cmd(["save", clsid, _winpath(pf), str(max(1, w_px)), str(max(1, h_px))]), capture_output=True,
-                           text=True, timeout=90, env=_env(),
+                           text=True, timeout=90, env=env,
                            **({"creationflags": 0x08000000} if os.name == "nt" else {}))
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -170,7 +182,7 @@ def apply_saved(ctl, saved, kinds):
             ctl.order[:] = [(k, it) for k, it in ctl.order if it is not blk]
 
 
-def draw(clsid, items, w_px, h_px, done):
+def draw(clsid, items, w_px, h_px, done, amb=None):
     """its picture (QImage) to done(image), now from what was made before, or when its helper has finished;
     done(None) when it cannot be drawn"""
     from PyQt6.QtCore import QProcess
@@ -178,7 +190,7 @@ def draw(clsid, items, w_px, h_px, done):
     if not available() or clsid in _FAILED or w_px < 2 or h_px < 2:
         done(None)
         return
-    key = hashlib.sha1(repr((clsid, list(items), w_px, h_px)).encode("utf-8")).hexdigest()
+    key = hashlib.sha1(repr((clsid, list(items), w_px, h_px, amb)).encode("utf-8")).hexdigest()
     if key in _CACHE:
         done(_CACHE[key])
         return
@@ -194,6 +206,8 @@ def draw(clsid, items, w_px, h_px, done):
     for k, v in _env().items():
         if k in ("WINEDEBUG", "WINEPREFIX"):
             env.insert(k, v)
+    if amb:
+        env.insert("LBAX_AMBIENT", amb)
     proc.setProcessEnvironment(env)
     cmd = _cmd(["draw", clsid, _winpath(pf), str(w_px), str(h_px), _winpath(out)])
 

@@ -561,6 +561,7 @@ extern VB_IMPORT int (*vb_ownif_nslots)(void *iface);   /* (Linux) the slots of 
    cannot be made (always on Linux) */
 void *vb_ax_create(const char *clsid, const char *const *props, void *parent, int w, int h);
 void vb_ax_extender(vbobj ctl);                 /* the control of the form (its Extender) for the next vb_ax_create */
+void vb_ax_design_ambient(const char *spec);    /* the designer's ambient properties (lbaxhost): "name\tback\tfore" */
 vbobj vb_ax_object(void *ax);           /* its RCW (no new reference) */
 int vb_ax_invisible(void *ax);          /* OLEMISC_INVISIBLEATRUNTIME: no window while the program runs */
 int vb_ax_classinfo(void *ax);          /* it has IProvideClassInfo */

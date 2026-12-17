@@ -10,12 +10,16 @@ int vb_w2ansi(vb_wchar w);
 }
 
 /* the font name of a format: Qt 5 builds font() from FontFamily, Qt 6 from FontFamilies */
+/* the name of the font as the program gave it (SelFontName, the \\fonttbl of TextRTF); Qt draws win_face of it */
+static const int RT_FACE_PROP = QTextFormat::UserProperty + 5;
 static void rt_family(QTextCharFormat &f, const QString &name)
 {
+    QString face = win_face(name);
 #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-    f.setFontFamily(name);
+    f.setFontFamily(face);
 #endif
-    f.setFontFamilies(QStringList{name});
+    f.setFontFamilies(QStringList{face});
+    f.setProperty(RT_FACE_PROP, name);
 }
 
 /* properties of the text that Qt does not have: kept as user properties of the formats (twips) */
@@ -291,10 +295,13 @@ static bool rtf_read(QTextDocument *doc, const QByteArray &data, QTextCursor at)
 
 /* ---------------------------------------------------------------- QTextDocument -> RTF */
 /* the font of a run; a size in pixels (the fonts of the forms) becomes points, 96 dpi */
-static QFont rt_font(const QTextCharFormat &f, const QFont &base)
+static QFont rt_font(const QTextCharFormat &f, const QFont &base, const QString &deflt = QString())
 {
     QFont q = f.font().resolve(base);
     if (q.pointSizeF() <= 0 && q.pixelSize() > 0) q.setPointSizeF(q.pixelSize() * 0.75);
+    /* the name the program gave: of the run, else the control's font (Qt has the face it draws with) */
+    if (f.hasProperty(RT_FACE_PROP)) q.setFamily(f.stringProperty(RT_FACE_PROP));
+    else if (!deflt.isEmpty() && q.family() == base.family()) q.setFamily(deflt);
     return q;
 }
 static void rtf_text(QByteArray &o, const QString &t)
@@ -314,7 +321,7 @@ static void rtf_text(QByteArray &o, const QString &t)
     }
 }
 /* RTF of the characters [a, b) of the document, as RichEdit writes it */
-static QByteArray rtf_write(QTextDocument *doc, int a, int b, bool whole)
+static QByteArray rtf_write(QTextDocument *doc, int a, int b, bool whole, const QString &deflt)
 {
     /* as RichEdit 1.0 (the RichTextBox of VB6) writes it:
      *   {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset161 MS Sans Serif;}}CRLF
@@ -344,7 +351,7 @@ static QByteArray rtf_write(QTextDocument *doc, int a, int b, bool whole)
     }
     if (pars.isEmpty()) pars.append({QTextBlockFormat(), false, {{QString(), QTextCharFormat()}}, false, QTextCharFormat()});
     auto font_ix = [&](const QTextCharFormat &f) {
-        QString n = rt_font(f, base).family();
+        QString n = rt_font(f, base, deflt).family();
         for (int k = 0; k < fonts.size(); k++) if (fonts[k].name == n) return k;
         /* the control's own font has the charset of the system; a font of an RTF its own, or none */
         int cs = f.hasProperty(RT_CHARSET) ? f.intProperty(RT_CHARSET) : rtf_charset(vb_codepage);
@@ -402,7 +409,7 @@ static QByteArray rtf_write(QTextDocument *doc, int a, int b, bool whole)
         if (pi == 0 || pw != lastpar) { o += pw; lastpar = pw; }
         if (!lang) { o += "\\lang" + QByteArray::number(vb_lcid); lang = true; }
         auto fmt = [&](const QTextCharFormat &rf) {
-            QFont q = rt_font(rf, base);
+            QFont q = rt_font(rf, base, deflt);
             QByteArray w;
             int nf = font_ix(rf);
             int nfs = (int)std::lround(q.pointSizeF() * 2);
@@ -648,7 +655,7 @@ struct OcxRichText : Ocx {
         loading = false;
         changed();
     }
-    QFont fnt(const QTextCharFormat &f) { return rt_font(f, doc()->defaultFont()); }
+    QFont fnt(const QTextCharFormat &f) { return rt_font(f, doc()->defaultFont(), c ? c->font.name : QString()); }
     /* the control gives the sizes of paragraphs in HIMETRIC (0.01 mm): 300 twips come back as 299.9055 */
     double tw(double px)
     {
@@ -668,13 +675,13 @@ struct OcxRichText : Ocx {
         QTextCursor tc = te->textCursor();
         if (n == "text") { if (!set) return vstr(vbtext(te->toPlainText())); set_text(qs(vb_v2s(val))); return vb_v_empty(); }
         if (n == "textrtf") {
-            if (!set) { QByteArray d = rtf_write(doc(), 0, doc()->characterCount() - 1, true); QString s; for (char ch : d) s += rtf_byte((unsigned char)ch, vb_codepage); return vstr(s); }
+            if (!set) { QByteArray d = rtf_write(doc(), 0, doc()->characterCount() - 1, true, c ? c->font.name : QString()); QString s; for (char ch : d) s += rtf_byte((unsigned char)ch, vb_codepage); return vstr(s); }
             set_rtf(ansi(qs(vb_v2s(val))), true);
             return vb_v_empty();
         }
         if (n == "selrtf") {
             int a, b; sel(&a, &b);
-            if (!set) { QByteArray d = rtf_write(doc(), a, b, false); QString s; for (char ch : d) s += rtf_byte((unsigned char)ch, vb_codepage); return vstr(s); }
+            if (!set) { QByteArray d = rtf_write(doc(), a, b, false, c ? c->font.name : QString()); QString s; for (char ch : d) s += rtf_byte((unsigned char)ch, vb_codepage); return vstr(s); }
             QString v = qs(vb_v2s(val));
             if (v.isEmpty() && !te->textCursor().hasSelection()) return vb_v_empty();
             set_rtf(ansi(v), false);
@@ -817,6 +824,13 @@ struct OcxRichText : Ocx {
         if (n == "getlinefromchar") {
             int p = qpos(vb_v2l(argc ? argv[0] : vb_v_l(0)));
             int line = 0;
+            /* a control not shown yet (Form_Load) has not had its resize: its text is not wrapped to its width
+               (VB6 wraps at once: GetLineFromChar in Form_Load, VB6 oracle VB-TESTS/DEV-RTF) */
+            if (!te->isVisible() && te->lineWrapMode() == QTextEdit::WidgetWidth) {
+                int vw = te->contentsRect().width();
+                if (te->verticalScrollBarPolicy() == Qt::ScrollBarAlwaysOn) vw -= te->style()->pixelMetric(QStyle::PM_ScrollBarExtent);
+                if (vw > 0 && doc()->textWidth() != vw) doc()->setTextWidth(vw);
+            }
             doc()->documentLayout();
             for (QTextBlock bl = doc()->begin(); bl.isValid(); bl = bl.next()) {
                 QTextLayout *ly = bl.layout();
@@ -860,7 +874,7 @@ struct OcxRichText : Ocx {
             int type = given(argc, argv, 1) ? vb_v2l(argv[1]) : 0;
             QFile f(native(arg_s(argc, argv, 0)));
             if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) { vb_raise(75); return vb_v_empty(); }
-            if (type == 0) f.write(rtf_write(doc(), 0, doc()->characterCount() - 1, true));
+            if (type == 0) f.write(rtf_write(doc(), 0, doc()->characterCount() - 1, true, c ? c->font.name : QString()));
             else f.write(ansi(vbtext(te->toPlainText())));
             return vb_v_empty();
         }

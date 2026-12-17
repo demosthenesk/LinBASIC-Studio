@@ -11,7 +11,7 @@
 #include <QScrollBar>
 #include <QTextFrame>
 static bool rtf_read(QTextDocument *doc, const QByteArray &data, QTextCursor at);   /* (ocx_rich.inc) */
-static QByteArray rtf_write(QTextDocument *doc, int a, int b, bool whole);
+static QByteArray rtf_write(QTextDocument *doc, int a, int b, bool whole, const QString &deflt = QString());
 
 class RichEditCtl : public CcBase {
 public:

@@ -88,6 +88,9 @@ struct OcxButtonPlus : Ocx {
         shadow = propc(p, "ShadowColor", shadow); shadowdk = propc(p, "ShadowDkColor", shadowdk);
         themecolor = propc(p, "ThemeColor", themecolor); maskcolor = propc(p, "MaskColor", maskcolor);
         pic = frx_image(p, "Picture");
+        QString cap;                            /* no Caption in the .frm: its name, as the control gives itself
+                                                   (VB6 oracle: a ButtonPlus of MR, Discord 2026-12-17) */
+        if (!prop(p, "Caption", &cap) && c->caption.isEmpty()) c->caption = c->name;
         mnemonic();
         if (w) { w->setAttribute(Qt::WA_OpaquePaintEvent, backstyle == 1 && border != 5); w->update(); }
     }

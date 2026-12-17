@@ -80,6 +80,7 @@ int main(int argc, char **argv)
     int w = draw || argc > 5 ? atoi(argv[4]) : 200, h = draw || argc > 5 ? atoi(argv[5]) : 150;
     if (w < 1) w = 1;
     if (h < 1) h = 1;
+    vb_ax_design_ambient(getenv("LBAX_AMBIENT"));  /* (VB6's designer: UserMode False, the control's name ...) */
     const char **props = read_props(argv[3]);
     HWND top = CreateWindowExW(WS_EX_TOOLWINDOW, L"STATIC", L"lbaxhost", WS_POPUP, -32000, -32000, w, h, 0, 0,
                                GetModuleHandleW(0), 0);

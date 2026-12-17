@@ -576,7 +576,9 @@ struct OcxFlexGrid : Ocx {
        band 0 of the Bands page (_Band(0).GridLinesBand ...): what the IDE writes, kept and given back */
     int banddisplay = 0, rowsizing = 0, gridunpop = 0, b_grid = 1, b_text = 0, b_head = 0, b_indent = 0, b_colhead = 0;
     long back = 0x80000005L, fore = 0x80000008L, backfixed = 0x8000000FL, forefixed = 0x80000012L;
-    long backsel = 0x8000000DL, foresel = 0x8000000EL, backbkg = 0x8000000CL, gridcolor = 0xC0C0C0;
+    long backsel = 0x8000000DL, foresel = 0x8000000EL, backbkg = 0x8000000CL, gridcolor = 0xC0C0C0, gridfixed = 0;
+    /* (BorderStyle, FocusRect, GridLinesFixed: kept and given back; VB6's defaults 1, 1, 2) */
+    int borderstyle = 1, focusrect = 1, gridlinesfixed = 2;
     bool redraw = true, wordwrap = false, inside = false;
     std::vector<int> colalign;                  /* -1: general */
     std::vector<int> fixedalign;
@@ -691,6 +693,9 @@ struct OcxFlexGrid : Ocx {
         backfixed = propc(p, "BackColorFixed", backfixed); forefixed = propc(p, "ForeColorFixed", forefixed);
         backsel = propc(p, "BackColorSel", backsel); foresel = propc(p, "ForeColorSel", foresel);
         backbkg = propc(p, "BackColorBkg", backbkg); gridcolor = propc(p, "GridColor", gridcolor);
+        gridfixed = propc(p, "GridColorFixed", gridfixed);
+        borderstyle = (int)propn(p, "BorderStyle", borderstyle); focusrect = (int)propn(p, "FocusRect", focusrect);
+        gridlinesfixed = (int)propn(p, "GridLinesFixed", gridlinesfixed);
         highlight = (int)propn(p, "HighLight", 1); selmode = (int)propn(p, "SelectionMode", 0);
         fillstyle = (int)propn(p, "FillStyle", 0); mergecells = (int)propn(p, "MergeCells", 0);
         wordwrap = propn(p, "WordWrap", 0) != 0;
@@ -1040,14 +1045,16 @@ vbvar OcxFlexGrid::member(const std::string &n, vb_i32 kind, bool set, vbvar val
         return vb_v_empty();
     }
     struct { const char *nm; long *p; } colors[] = { { "backcolor", &back }, { "forecolor", &fore }, { "backcolorfixed", &backfixed },
-        { "forecolorfixed", &forefixed }, { "backcolorsel", &backsel }, { "forecolorsel", &foresel }, { "backcolorbkg", &backbkg }, { "gridcolor", &gridcolor } };
+        { "forecolorfixed", &forefixed }, { "backcolorsel", &backsel }, { "forecolorsel", &foresel }, { "backcolorbkg", &backbkg }, { "gridcolor", &gridcolor },
+        { "gridcolorfixed", &gridfixed } };
     for (auto &e : colors) if (n == e.nm) { if (!set) return vb_v_l((vb_i32)*e.p); *e.p = ival(); shape(); return vb_v_empty(); }
     struct { const char *nm; int *p; } ints[] = { { "selectionmode", &selmode }, { "highlight", &highlight }, { "fillstyle", &fillstyle }, { "mergecells", &mergecells }, { "gridlinewidth", &gridlinewidth } };
     for (auto &e : ints) if (n == e.nm) { if (!set) return vb_v_l(*e.p); *e.p = ival(); paint_sel(); return vb_v_empty(); }
     if (n == "redraw") { if (!set) return vbool(redraw); redraw = vb_v2bool(val) != 0; if (redraw) paint_sel(); tw->setUpdatesEnabled(redraw); return vb_v_empty(); }
     if (n == "gridlines") { if (!set) return vb_v_l(tw->showGrid() ? 1 : 0); tw->setShowGrid(ival() != 0); return vb_v_empty(); }
     struct { const char *nm; int *p; } hints[] = { { "banddisplay", &banddisplay }, { "rowsizingmode", &rowsizing },
-        { "gridlinesunpopulated", &gridunpop } };
+        { "gridlinesunpopulated", &gridunpop }, { "borderstyle", &borderstyle }, { "focusrect", &focusrect },
+        { "gridlinesfixed", &gridlinesfixed } };
     for (auto &e : hints) if (n == e.nm) { if (!set) return vb_v_l(*e.p); *e.p = ival(); return vb_v_empty(); }
     struct { const char *nm; int *p; } bands[] = { { "gridlinesband", &b_grid }, { "textstyleband", &b_text },
         { "textstyleheader", &b_head }, { "bandindent", &b_indent }, { "colheader", &b_colhead } };

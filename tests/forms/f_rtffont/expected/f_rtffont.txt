@@ -1,0 +1,10 @@
+R1 Font=MS Sans Serif 8,25 SelFontName=MS Sans Serif SelFontSize=8,5
+R1 fonttbl has MS Sans Serif: True
+R1 fonttbl has Microsoft Sans Serif: False
+R2 SelFontName=MS Shell Dlg
+R2 default SelFontName=MS Sans Serif Font=MS Sans Serif
+R2 fonttbl has MS Shell Dlg: True
+R3 wraps in Form_Load: True
+R3 first char line: 0
+Form Font=MS Sans Serif 8,25
+Form Font=MS Shell Dlg 8,25

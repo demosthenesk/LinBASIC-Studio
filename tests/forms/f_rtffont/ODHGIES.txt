@@ -1,0 +1,3 @@
+f_rtffont - RichTextBox font names as given (MS Sans Serif / MS Shell Dlg are drawn with Microsoft Sans Serif on
+Windows, as Windows 7 gives them to VB6) and GetLineFromChar of a wrapped text in Form_Load.
+VB6 oracle: VB-TESTS/DEV-RTF/t (VB6 build of this project on Win7-32). The sizes on Windows: DEV-RTF/fw and DEV-RTF/vb.

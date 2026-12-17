@@ -394,9 +394,21 @@ static QString marlett_text(const QString &s)
     }
     return o;
 }
+/* the face Qt draws a font of the program with. Windows: MS Sans Serif (a bitmap font) and MS Shell Dlg are drawn with
+   Microsoft Sans Serif, as the GDI of Windows 7 gives them to VB6 (the same widths and heights in every size: VB6 oracle
+   VB-TESTS/DEV-RTF/fw); Qt took MS Sans Serif 8.25 one size too big (its 10-point face: "RichTextBox1" 1245 twips
+   instead of 1005, so a RichTextBox wrapped its text earlier than VB6's). The program still sees the name it gave. */
+static QString win_face(const QString &n)
+{
+#ifdef _WIN32
+    if (!n.compare("MS Sans Serif", Qt::CaseInsensitive) || !n.compare("MS Shell Dlg", Qt::CaseInsensitive))
+        return QStringLiteral("Microsoft Sans Serif");
+#endif
+    return n;
+}
 static QFont qfont(const VFont &f, double scale = 1.0)
 {
-    QFont q(marlett(f) ? QApplication::font().family() : f.name);
+    QFont q(marlett(f) ? QApplication::font().family() : win_face(f.name));
     q.setPixelSize((int)std::lround(f.size * 4.0 / 3.0 * scale));
     q.setBold(f.bold); q.setItalic(f.italic); q.setUnderline(f.underline); q.setStrikeOut(f.strike);
     return q;

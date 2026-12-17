@@ -204,6 +204,7 @@ int vb_ax_classinfo(void *ax) { (void)ax; return 0; }
 int vb_ax_save(void *ax, void (*fn)(void *ctx, const char *name, const char *value), void *ctx)
 { (void)ax; (void)fn; (void)ctx; return -1; }
 int vb_ax_draw(void *ax, void *hdc, int w, int h) { (void)ax; (void)hdc; (void)w; (void)h; return 0; }
+void vb_ax_design_ambient(const char *spec) { (void)spec; }
 /* the OLE container control: no OLE here (the box of the forms runtime) */
 void *vb_ole_new(void *hwnd, void (*cb)(void *ctx, int what, int code), void *ctx) { (void)hwnd; (void)cb; (void)ctx; return 0; }
 void vb_ole_free(void *p) { (void)p; }
@@ -3084,6 +3085,23 @@ static HRESULT ax_xform(vbobj ext, POINTL *him, POINTF *cont, DWORD f)
     return S_OK;
 }
 static vbobj ax_ext_next;                       /* vb_ax_extender: the control of the form of the next vb_ax_create */
+/* the designer (lbaxhost, LBAX_AMBIENT "name<TAB>BackColor<TAB>ForeColor" of the form): the ambient properties of
+   VB6's designer - UserMode False, DisplayName the control's name (ButtonPlus shows it as its caption), the form's
+   colours (MR's keyboards: their keys were drawn on white, Discord 2026-12-17) */
+static int ax_design;
+static char ax_dname[256];
+static long ax_dback = (long)0x8000000F, ax_dfore = (long)0x80000012;
+void vb_ax_design_ambient(const char *spec)
+{
+    ax_design = 1;
+    ax_dname[0] = 0;
+    if (!spec) return;
+    const char *t = strchr(spec, '\t');
+    size_t n = t ? (size_t)(t - spec) : strlen(spec);
+    if (n >= sizeof ax_dname) n = sizeof ax_dname - 1;
+    memcpy(ax_dname, spec, n); ax_dname[n] = 0;
+    if (t) { ax_dback = strtol(t + 1, 0, 10); t = strchr(t + 1, '\t'); if (t) ax_dfore = strtol(t + 1, 0, 10); }
+}
 void vb_ax_extender(vbobj ctl) { ax_ext_next = ctl; }
 static const GUID g_IID_IOleControlSite = { 0xB196B289, 0xBAB4, 0x101A, { 0xB6, 0x9C, 0x00, 0xAA, 0x00, 0x34, 0x1D, 0x07 } };
 typedef struct axsite {
@@ -3144,6 +3162,181 @@ static HRESULT STDMETHODCALLTYPE axs_tic(IDispatch *This, UINT *n) { (void)This;
 static HRESULT STDMETHODCALLTYPE axs_ti(IDispatch *This, UINT i, LCID l, ITypeInfo **t) { (void)This; (void)i; (void)l; if (t) *t = 0; return E_NOTIMPL; }
 static HRESULT STDMETHODCALLTYPE axs_ids(IDispatch *This, REFIID r, LPOLESTR *n, UINT c, LCID l, DISPID *id)
 { (void)This; (void)r; (void)n; (void)l; for (UINT i = 0; i < c; i++) id[i] = DISPID_UNKNOWN; return DISP_E_UNKNOWNNAME; }
+/* an ambient property of a control: the property of its form (Extender.Parent) - BackColor, ForeColor (a Long, OLE_COLOR)
+   or Font (stdole's IFontDisp) - not of the PictureBox or Frame it is in, as VB6's container gives them (VB6 oracle
+   VB-TESTS/DEV-AMB: a user control of VB6 in a PictureBox gets the form's &H8000000F; without them msvbvm60 takes
+   &H80000005 and a control that takes Ambient.BackColor is white - MR's keyboards, Discord 2026-12-17) */
+/* one property of a Font of the program as a VARIANT of the given type */
+static int ax_fprop(vbobj fo, const char *n, VARTYPE t, VARIANT *out)
+{
+    VARIANT v; ole.VariantInit(&v); ole.VariantInit(out);
+    vbvar x = vb_late_o(fo, n, VBM_GET, 0, 0);
+    if (vb_errpend || !to_variant(x, &v)) return 0;
+    int ok = SUCCEEDED(ole.VariantChangeType(out, &v, 0, t));
+    ole.VariantClear(&v);
+    return ok;
+}
+static int ax_ole_font(vbobj fo, VARIANT *res)
+{
+    typedef struct { UINT cb; LPOLESTR name; CY size; SHORT weight; SHORT charset; BOOL italic, underline, strike; } fdesc;
+    typedef HRESULT (WINAPI *ocfi_fn)(fdesc *, REFIID, void **);
+    static ocfi_fn ocfi;
+    static const IID iid_fontdisp = { 0xBEF6E003, 0xA874, 0x101A, { 0x8B, 0xBA, 0x00, 0xAA, 0x00, 0x30, 0x0C, 0xAB } };
+    if (!ocfi) { HMODULE m = LoadLibraryA("oleaut32.dll"); FARPROC fp = m ? GetProcAddress(m, "OleCreateFontIndirect") : 0;
+                 memcpy(&ocfi, &fp, sizeof fp); }
+    if (!ocfi) return 0;
+    VARIANT nm, sz, wt, cs, it, ul, st;
+    if (!ax_fprop(fo, "Name", VT_BSTR, &nm)) return 0;
+    fdesc d; memset(&d, 0, sizeof d);
+    d.cb = sizeof d; d.name = nm.bstrVal;
+    d.size.int64 = ax_fprop(fo, "Size", VT_CY, &sz) ? sz.cyVal.int64 : 82500;
+    d.weight = ax_fprop(fo, "Weight", VT_I2, &wt) ? wt.iVal : 400;
+    d.charset = ax_fprop(fo, "Charset", VT_I2, &cs) ? cs.iVal : 0;
+    d.italic = ax_fprop(fo, "Italic", VT_BOOL, &it) && it.boolVal;
+    d.underline = ax_fprop(fo, "Underline", VT_BOOL, &ul) && ul.boolVal;
+    d.strike = ax_fprop(fo, "Strikethrough", VT_BOOL, &st) && st.boolVal;
+    IDispatch *fd = 0;
+    HRESULT hr = ocfi(&d, &iid_fontdisp, (void **)&fd);
+    ole.VariantClear(&nm);
+    if (FAILED(hr) || !fd) return 0;
+    res->vt = VT_DISPATCH; res->pdispVal = fd;
+    return 1;
+}
+/* the designer's (lbaxhost): VB6's default font of a form, MS Sans Serif 8.25 */
+static int ax_default_font(VARIANT *res)
+{
+    typedef struct { UINT cb; LPOLESTR name; CY size; SHORT weight; SHORT charset; BOOL italic, underline, strike; } fdesc;
+    typedef HRESULT (WINAPI *ocfi_fn)(fdesc *, REFIID, void **);
+    static const IID iid_fontdisp = { 0xBEF6E003, 0xA874, 0x101A, { 0x8B, 0xBA, 0x00, 0xAA, 0x00, 0x30, 0x0C, 0xAB } };
+    HMODULE m = LoadLibraryA("oleaut32.dll");
+    FARPROC fp = m ? GetProcAddress(m, "OleCreateFontIndirect") : 0;
+    ocfi_fn ocfi; memcpy(&ocfi, &fp, sizeof fp);
+    if (!ocfi) return 0;
+    fdesc d; memset(&d, 0, sizeof d);
+    d.cb = sizeof d; d.name = (LPOLESTR)L"MS Sans Serif"; d.size.int64 = 82500; d.weight = 400;
+    IDispatch *fd = 0;
+    if (FAILED(ocfi(&d, &iid_fontdisp, (void **)&fd)) || !fd) return 0;
+    res->vt = VT_DISPATCH; res->pdispVal = fd;
+    return 1;
+}
+static int ax_via_prop(vbobj ext, const char *via, const char *pn, VARIANT *res)
+{
+    vb_i32 m = vb_mark();
+    void *stash = vb_err_stash();
+    int ok = 0;
+    ole.VariantInit(res);
+    vbvar f = vb_late_o(ext, via, VBM_GET, 0, 0);
+    if (!vb_errpend && f.vt == VT_DISPATCH && f.u.o) {
+        vbvar v = vb_late_o(f.u.o, pn, VBM_GET, 0, 0);
+        ok = !vb_errpend && to_variant(v, res);
+        if (ok && strcmp(pn, "Font") && res->vt != VT_I4) {
+            VARIANT t; ole.VariantInit(&t);
+            ok = SUCCEEDED(ole.VariantChangeType(&t, res, 0, VT_I4));
+            ole.VariantClear(res);
+            if (ok) *res = t;
+        }
+        if (ok && !strcmp(pn, "Font")) {          /* a font of OLE (OleCreateFontIndirect) like the form's: a control
+                                                     copies it (UserControl.Font = Ambient.Font: IFont::Clone) */
+            ole.VariantClear(res); ok = 0;
+            if (v.vt == VT_DISPATCH && v.u.o) ok = ax_ole_font(v.u.o, res);
+        }
+    }
+    vb_err_clear_pending();
+    vb_err_unstash(stash);
+    vb_release(m);
+    return ok;
+}
+static int ax_form_prop(vbobj ext, const char *pn, VARIANT *res) { return ax_via_prop(ext, "Parent", pn, res); }
+
+/* The background of the window of AtlAxWin a control is in: the BackColor of its container (Extender.Container, else
+   the form), as VB6 shows it around a user control of BackStyle 0 (transparent: its window has a region), where ATL
+   paints nothing (the screen behind the program: a project of MR, Discord 2026-12-17; DEV-AMB CtlTr) */
+static const WCHAR ax_wp_prop[] = L"LbAxWp", ax_ext_prop[] = L"LbAxExt";
+static LRESULT CALLBACK ax_win_proc(HWND hw, UINT msg, WPARAM wp, LPARAM lp)
+{
+    WNDPROC old = (WNDPROC)GetPropW(hw, ax_wp_prop);
+    if (!old) return DefWindowProcW(hw, msg, wp, lp);
+    if (msg == WM_ERASEBKGND && wp) {
+        vbobj ext = (vbobj)GetPropW(hw, ax_ext_prop);
+        VARIANT v;
+        unsigned long c = 0x8000000FUL;
+        if (ext && (ax_via_prop(ext, "Container", "BackColor", &v) || ax_form_prop(ext, "BackColor", &v))) c = (unsigned long)v.lVal;
+        COLORREF rgb = (c & 0x80000000UL) ? GetSysColor((int)(c & 0xFF)) : (COLORREF)(c & 0xFFFFFF);
+        RECT r;
+        GetClientRect(hw, &r);
+        HBRUSH b = CreateSolidBrush(rgb);
+        FillRect((HDC)wp, &r, b);
+        DeleteObject(b);
+        return 1;
+    }
+    if (msg == WM_NCDESTROY) {
+        SetWindowLongPtrW(hw, GWLP_WNDPROC, (LONG_PTR)old);
+        RemovePropW(hw, ax_wp_prop); RemovePropW(hw, ax_ext_prop);
+    }
+    return CallWindowProcW(old, hw, msg, wp, lp);
+}
+static void ax_win_back(HWND hw, vbobj ext)
+{
+    if (!ext || GetPropW(hw, ax_wp_prop)) return;
+    SetPropW(hw, ax_ext_prop, (HANDLE)ext);
+    LONG_PTR old = SetWindowLongPtrW(hw, GWLP_WNDPROC, (LONG_PTR)ax_win_proc);
+    if (old) SetPropW(hw, ax_wp_prop, (HANDLE)old); else RemovePropW(hw, ax_ext_prop);
+}
+/* the same ambient properties for AtlAxWin's site, which the control has once it is put in its window (ATL's own:
+   BackColor 0, the system's font - Ambient.BackColor of VB6's oracle DEV-AMB is still the form's): put through the
+   IDispatch of its host (IAxWinAmbientDispatch, DISPIDs -701/-704/-703/-709) before the control is put in it
+   (IAxWinHostWindow and IAxWinAmbientDispatch of atl.dll: {B6EA2050/2051-048A-11D1-82B9-00C04FB9942E}) */
+static void ax_amb_put(IDispatch *d, DISPID id, VARIANT *v)
+{
+    DISPID pn = DISPID_PROPERTYPUT;
+    DISPPARAMS dp = { v, &pn, 1, 1 };
+    HRESULT h = IDispatch_Invoke(d, id, &g_IID_NULL, LOCALE_USER_DEFAULT,
+                                 v->vt == VT_DISPATCH ? DISPATCH_PROPERTYPUTREF : DISPATCH_PROPERTYPUT, &dp, 0, 0, 0);
+    if (FAILED(h) && v->vt == VT_DISPATCH)
+        h = IDispatch_Invoke(d, id, &g_IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_PROPERTYPUT, &dp, 0, 0, 0);
+    if (getenv("VBRT_TRACE")) fprintf(stderr, "ax: ambient %ld put: %08lx\n", (long)id, (unsigned long)h);
+}
+/* The control is put in its window by the host AtlAxWin made for it (IAxWinHostWindow::AttachControl), whose ambient
+   properties ax_host_ambient has set: AtlAxAttachControl would make a new host, ambient BackColor 0 and the font of the
+   dialogs, and setting them then gives the control AmbientChanged events VB6 does not give */
+static HRESULT ax_attach(IUnknown *u, HWND hw, IUnknown **cont)
+{
+    static const GUID iid_awhw = { 0xB6EA2050, 0x048A, 0x11D1, { 0x82, 0xB9, 0x00, 0xC0, 0x4F, 0xB9, 0x94, 0x2E } };
+    IUnknown *host = 0; IUnknown *hwh = 0;
+    *cont = 0;
+    if (SUCCEEDED(atl.AtlAxGetHost(hw, &host)) && host) {
+        if (SUCCEEDED(IUnknown_QueryInterface(host, &iid_awhw, (void **)&hwh)) && hwh) {
+            typedef HRESULT (STDMETHODCALLTYPE *attach_fn)(IUnknown *, IUnknown *, HWND);
+            HRESULT h = ((attach_fn)(*(void ***)hwh)[5])(hwh, u, hw);         /* (QueryInterface, AddRef, Release,
+                                                                                    CreateControl, CreateControlEx) */
+            IUnknown_Release(hwh);
+            if (getenv("VBRT_TRACE")) fprintf(stderr, "ax: put in its window by AtlAxWin's host (%08lx)\n", (unsigned long)h);
+            if (SUCCEEDED(h)) { *cont = host; return h; }
+        }
+        IUnknown_Release(host);
+    }
+    return atl.AtlAxAttachControl(u, hw, cont);
+}
+static void ax_host_ambient(HWND hw, vbobj ext)
+{
+    IUnknown *host = 0; IDispatch *ad = 0;
+    if ((!ext && !ax_design) || FAILED(atl.AtlAxGetHost(hw, &host)) || !host) return;
+    if (SUCCEEDED(IUnknown_QueryInterface(host, &g_IID_IDispatch, (void **)&ad)) && ad) {
+        VARIANT v;
+        if (!ext) {                             /* the designer's */
+            v.vt = VT_I4; v.lVal = ax_dback; ax_amb_put(ad, -701, &v);
+            v.vt = VT_I4; v.lVal = ax_dfore; ax_amb_put(ad, -704, &v);
+            v.vt = VT_BOOL; v.boolVal = VARIANT_FALSE; ax_amb_put(ad, -709, &v);
+            if (ax_default_font(&v)) { ax_amb_put(ad, -703, &v); ole.VariantClear(&v); }
+        } else {
+            if (ax_form_prop(ext, "BackColor", &v)) ax_amb_put(ad, -701, &v);
+            if (ax_form_prop(ext, "ForeColor", &v)) ax_amb_put(ad, -704, &v);
+            if (ax_form_prop(ext, "Font", &v)) { ax_amb_put(ad, -703, &v); ole.VariantClear(&v); }
+        }
+        IDispatch_Release(ad);
+    }
+    IUnknown_Release(host);
+}
 static HRESULT STDMETHODCALLTYPE axs_invoke(IDispatch *This, DISPID id, REFIID r, LCID l, WORD f, DISPPARAMS *dp,
                                             VARIANT *res, EXCEPINFO *ei, UINT *ae)
 {
@@ -3151,7 +3344,24 @@ static HRESULT STDMETHODCALLTYPE axs_invoke(IDispatch *This, DISPID id, REFIID r
     axsite *s = AXS(This, amb);
     if (!res) return DISP_E_MEMBERNOTFOUND;
     ole.VariantInit(res);
-    if (id == -709) { res->vt = VT_BOOL; res->boolVal = VARIANT_TRUE; return S_OK; }      /* UserMode */
+    if (id == -709) { res->vt = VT_BOOL; res->boolVal = ax_design ? VARIANT_FALSE : VARIANT_TRUE; return S_OK; }   /* UserMode */
+    if (!s->ext && ax_design) {                 /* (the designer's: no control of a form) */
+        if (id == -701 || id == -704) { res->vt = VT_I4; res->lVal = id == -701 ? ax_dback : ax_dfore; return S_OK; }
+        if (id == -703) return ax_default_font(res) ? S_OK : DISP_E_MEMBERNOTFOUND;
+        if (id == -702) {
+            WCHAR w[256];
+            if (!ax_dname[0] || MultiByteToWideChar(CP_UTF8, 0, ax_dname, -1, w, 256) <= 0) return DISP_E_MEMBERNOTFOUND;
+            res->vt = VT_BSTR; res->bstrVal = ole.SysAllocStringLen(w, (UINT)wcslen(w));
+            return S_OK;
+        }
+    }
+    /* BackColor, ForeColor and Font of the form (not of the PictureBox or Frame the control is in), as VB6's container
+       gives them (VB6 oracle VB-TESTS/DEV-AMB: a user control of VB6 in a PictureBox gets the form's &H8000000F;
+       without them msvbvm60 takes &H80000005 - its keys drawn on white, MR's keyboards, Discord 2026-12-17) */
+    if ((id == -701 || id == -704 || id == -703) && s->ext)
+        return ax_form_prop(s->ext, id == -701 ? "BackColor" : id == -704 ? "ForeColor" : "Font", res) ? S_OK : DISP_E_MEMBERNOTFOUND;
+    if (id == -711 || id == -712 || id == -713) { res->vt = VT_BOOL; res->boolVal = VARIANT_FALSE; return S_OK; }
+                                                /* ShowGrabHandles, ShowHatching, DisplayAsDefault: not at run time */
     if (id == -702 && s->ext) {                                                         /* DisplayName: its Name */
         vb_i32 m = vb_mark();
         void *stash = vb_err_stash();
@@ -3289,7 +3499,7 @@ void *vb_ax_create(const char *clsid, const char *const *props, void *parent, in
     if (SUCCEEDED(IUnknown_QueryInterface(u, &g_IID_IOleObject, (void **)&oo)) && oo) {
         IUnknown *host = 0; IOleClientSite *site = 0;
         if (FAILED(IOleObject_GetMiscStatus(oo, DVASPECT_CONTENT, &misc))) misc = 0;
-        if ((misc & OLEMISC_SETCLIENTSITEFIRST) && !(misc & OLEMISC_INVISIBLEATRUNTIME) && axext) {
+        if ((misc & OLEMISC_SETCLIENTSITEFIRST) && !(misc & OLEMISC_INVISIBLEATRUNTIME) && (axext || ax_design)) {
             /* (the Extender for its ReadProperties: our site while it loads; AtlAxWin's when it is put in its window) */
             axsite *as = (axsite *)calloc(1, sizeof *as);
             if (as) {
@@ -3312,9 +3522,10 @@ void *vb_ax_create(const char *clsid, const char *const *props, void *parent, in
     IUnknown *cont = 0;
     /* one invisible at run time (ScriptControl, a timer) is not activated in a window, as VB6 (its site only): ATL's
        activation would change it (a new ScriptControl would get Language "VBScript"; VB6 oracle f_ocxadd: "") */
+    if (!(misc & OLEMISC_INVISIBLEATRUNTIME)) ax_host_ambient(hw, axext);
     int xsite = !(misc & OLEMISC_INVISIBLEATRUNTIME) && ax_xsite(hw, axext);   /* (its Resize while it is put in
                                                                                   its window asks for it) */
-    hr = (misc & OLEMISC_INVISIBLEATRUNTIME) ? S_OK : atl.AtlAxAttachControl(u, hw, &cont);
+    hr = (misc & OLEMISC_INVISIBLEATRUNTIME) ? S_OK : ax_attach(u, hw, &cont);
     if (FAILED(hr)) {
         if (trace) fprintf(stderr, "ax: %s: AtlAxAttachControl %08lx\n", clsid, (unsigned long)hr);
         DestroyWindow(hw); if (xsite) ax_xsite_free(hw); IUnknown_Release(u); return 0;
@@ -3322,6 +3533,7 @@ void *vb_ax_create(const char *clsid, const char *const *props, void *parent, in
     vb_axc *a = (vb_axc *)calloc(1, sizeof *a);
     if (!a) { DestroyWindow(hw); if (xsite) ax_xsite_free(hw); if (cont) IUnknown_Release(cont); IUnknown_Release(u); return 0; }
     a->unk = u; a->cont = cont; a->hwnd = hw; a->ext = ext; a->has_ext = has_ext; a->xsite = xsite;
+    if (!(misc & OLEMISC_INVISIBLEATRUNTIME)) ax_win_back(hw, axext);
     a->rcw = rcw_of(u);
     if (a->rcw) vb_oaddref(a->rcw);
     return a;
@@ -3711,14 +3923,28 @@ int vb_ax_save(void *ax, void (*fn)(void *ctx, const char *name, const char *val
     return SUCCEEDED(ax_save_into(a->unk, fn, ctx, "")) ? 0 : -1;
 }
 
-/* its picture into a device context (OleDraw), w x h pixels */
+/* its picture into a device context (OleDraw), w x h pixels. A user control of VB6 draws the windows of its
+   constituent controls (its CommandButtons) as black boxes there; they draw themselves (WM_PRINT) over them, the
+   lowest first, as the designer of VB6 shows them (MR's keyboards, Discord 2026-12-17; VB6 oracle VB-TESTS/DEV-KBD) */
 int vb_ax_draw(void *ax, void *hdc, int w, int h)
 {
     vb_axc *a = (vb_axc *)ax;
     RECT r = { 0, 0, w, h };
     if (!a || !a->unk) return 0;
     if (!ole.OleDraw) return 0;
-    return SUCCEEDED(ole.OleDraw(a->unk, DVASPECT_CONTENT, (HDC)hdc, &r));
+    if (FAILED(ole.OleDraw(a->unk, DVASPECT_CONTENT, (HDC)hdc, &r))) return 0;
+    HWND ctl = a->hwnd ? GetWindow(a->hwnd, GW_CHILD) : 0;         /* (the control's own window, in AtlAxWin's) */
+    for (HWND c = ctl ? GetWindow(GetWindow(ctl, GW_CHILD), GW_HWNDLAST) : 0; c; c = GetWindow(c, GW_HWNDPREV)) {
+        if (!(GetWindowLongW(c, GWL_STYLE) & WS_VISIBLE)) continue;
+        RECT rc;
+        GetWindowRect(c, &rc);
+        MapWindowPoints(HWND_DESKTOP, ctl, (POINT *)&rc, 2);
+        POINT old;
+        OffsetViewportOrgEx((HDC)hdc, rc.left, rc.top, &old);
+        SendMessageW(c, WM_PRINT, (WPARAM)hdc, PRF_CLIENT | PRF_NONCLIENT | PRF_ERASEBKGND | PRF_CHILDREN);
+        SetViewportOrgEx((HDC)hdc, old.x, old.y, 0);
+    }
+    return 1;
 }
 /* ---------------------------------------------------------------- the OLE container control (VB.OLE, 15.5)
  * Decision 28/11/2026: the basic scope. An object embedded or linked (OleCreateFromFile / OleCreate by its class /

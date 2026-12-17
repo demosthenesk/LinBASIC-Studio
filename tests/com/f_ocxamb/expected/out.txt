@@ -1,0 +1,8 @@
+form back=8000000F pic back=C0FFC0
+amb1 init=0 read=8000000F now=8000000F fore=80000012 back=8000000F user=True font=MS Sans Serif changed=
+amb2 init=0 read=8000000F now=8000000F fore=80000012 back=8000000F user=True font=MS Sans Serif changed=
+tr1 backstyle=0 back=8000000F
+hflex bkg=8000000F back=80000005 grid=80000012
+flex bkg=808080 back=80000005 grid=C0C0C0
+MSHFlexGrid1 fixedb=8000000F fixedf=80000012 selb=8000000D self=8000000E fore=80000008 gridfixed=C0C0C0 lines=1 linesfixed=2 lw=1 rows=2 cols=2 fr=1 fc=1 app=1 bs=1 focus=1 hl=1 sb=3 ts=0 tsf=0 wrap=False
+MSFlexGrid1 fixedb=8000000F fixedf=80000012 selb=8000000D self=8000000E fore=80000008 gridfixed=0 lines=1 linesfixed=2 lw=1 rows=2 cols=2 fr=1 fc=1 app=1 bs=1 focus=1 hl=1 sb=3 ts=0 tsf=0 wrap=False

@@ -4,6 +4,21 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **Since 2.1.2**: **ActiveX controls on Windows get the ambient properties of their form**, as VB6 gives them:
+> `Ambient.BackColor`, `ForeColor` and `Font` are the form's while the control reads its properties and after it is put
+> in its window (they were 0 and the font of the dialogs), with no `AmbientChanged` at load. Around a VB6 user control
+> whose `BackStyle` is 0 (transparent) the control's container is seen, not whatever was behind the window. The IDE
+> designer draws the buttons inside VB6 user controls (they were black boxes) and gives them `Ambient.UserMode = False`
+> and the control's name. **MSHFlexGrid / MSFlexGrid** have VB6's own defaults (`BackColorBkg`, `GridColor`,
+> `GridColorFixed`, `BorderStyle`, `FocusRect`, `GridLinesFixed`), and the grid properties that were missing. A
+> ButtonPlus without a `Caption` in the .frm shows its name, as the control does. New test `tests/com/f_ocxamb`
+> (VB6 oracle, a VB6-made OCX of its own, `LbAmbTest`). **The fonts "MS Sans Serif" and "MS Shell Dlg" on Windows**
+> are drawn with Microsoft Sans Serif, as Windows 7 gives them to VB6 (`TextWidth` and `TextHeight` now equal VB6's
+> in every size; "MS Sans Serif" 8.25 was drawn one size too big, so a **RichTextBox** wrapped its text a word
+> earlier than VB6); the program still sees the name it gave (`Font.Name`, `SelFontName`, the font table of
+> `TextRTF`). `GetLineFromChar` of a RichTextBox in `Form_Load` counts the lines as the text will wrap, as VB6. New
+> test `tests/forms/f_rtffont` (VB6 oracle).
+
 > **2.1.2**: **COM calls of a LinBASIC program**: `Set obj.Property = x` whose value parameter is an object
 > `ByRef` (an `[in, out]` `IDispatch **`) no longer gives the object back a second time (a VB6 object given this way
 > crashed the program when it was released later); a call that returns an array (`Property Get Items() As String()`)

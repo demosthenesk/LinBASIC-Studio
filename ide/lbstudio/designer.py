@@ -993,7 +993,9 @@ class DesignItem(QWidget):
             label.setFrameStyle(QFrame.Shape.NoFrame)
             label.setText("")
             label.setPixmap(QPixmap.fromImage(img))
-        axhost.draw(clsid, axhost.typed_items(self.ctl), w, h, done)
+        root = self.designer.root
+        amb = axhost.ambient(self.ctl.name, geti(root, "BackColor", 0x8000000F), geti(root, "ForeColor", 0x80000012))
+        axhost.draw(clsid, axhost.typed_items(self.ctl), w, h, done, amb)
 
     def val(self, name, default=None):
         """a property, with the data of the .frx (List, multi-line Text, pictures)"""
@@ -2124,7 +2126,9 @@ class FormDesigner(QScrollArea):
                 set_prop(c, k, v)
         if ocxlib.is_ext(lib):                  # a control of COM: what it saves itself (axhost), as VB6 writes it
             from . import axhost
-            saved = axhost.save(getattr(oc, "clsid", ""), w // TPP, h // TPP)
+            saved = axhost.save(getattr(oc, "clsid", ""), w // TPP, h // TPP,
+                                amb=axhost.ambient(c.name, geti(self.root, "BackColor", 0x8000000F),
+                                                   geti(self.root, "ForeColor", 0x80000012)))
             if saved is not None:
                 kinds = {p.name.lower(): p.kind for p in V.props_of(oc.cls)}
                 axhost.apply_saved(c, saved[2], kinds)

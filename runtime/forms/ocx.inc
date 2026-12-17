@@ -1413,8 +1413,10 @@ static const OcxType *ocx_type(const std::string &t)
         { "MonthView", "value", []() -> Ocx * { return new OcxMonthView; } },
         { "FlatScrollBar", "value", []() -> Ocx * { return new OcxFlatScroll; } },
         { "SSTab", "tab", []() -> Ocx * { return new OcxSSTab; } },
-        { "MSFlexGrid", "text", []() -> Ocx * { return new OcxFlexGrid; } },
-        { "MSHFlexGrid", "text", []() -> Ocx * { return new OcxFlexGrid; } },
+        /* the defaults of their colours differ (VB6 oracle VB-TESTS/DEV-AMB): BackColorBkg &H808080 / &H8000000F,
+           GridColor &HC0C0C0 / &H80000012 */
+        { "MSFlexGrid", "text", []() -> Ocx * { auto *g = new OcxFlexGrid; g->backbkg = 0x808080L; return g; } },
+        { "MSHFlexGrid", "text", []() -> Ocx * { auto *g = new OcxFlexGrid; g->backbkg = 0x8000000FL; g->gridcolor = 0x80000012L; g->gridfixed = 0xC0C0C0L; return g; } },
         { "RichTextBox", "text", []() -> Ocx * { return new OcxRichText; } },
         { "MSChart", nullptr, []() -> Ocx * { return new OcxChart; } },
         { "Animation", nullptr, []() -> Ocx * { return new OcxAnimation; } },

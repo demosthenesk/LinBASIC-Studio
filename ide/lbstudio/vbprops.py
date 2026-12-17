@@ -489,7 +489,7 @@ CLASSES.update({
                          P("Tabs", "int", 3), P("TabsPerRow", "int", 3), _b("WordWrap", True, "Appearance")],
     "MSFlexGrid": _OCX_EXT + [ENABLED, FONT, MOUSEPOINTER, OLEDROP, _b("AllowBigSelection", True, "Behavior"),
                               _e("AllowUserResizing", "flexresize", 0, "Behavior"), _c("BackColor", WINDOW),
-                              _c("BackColorBkg", APPWORKSPACE), _c("BackColorFixed", BTNFACE),
+                              _c("BackColorBkg", 0x808080), _c("BackColorFixed", BTNFACE),
                               _c("BackColorSel", 0x8000000D), P("Cols", "int", 2, category="Misc"),
                               _e("FillStyle", "flexfill", 0), P("FixedCols", "int", 1, category="Misc"),
                               P("FixedRows", "int", 1, category="Misc"), _e("FocusRect", "flexfocus", 1),
@@ -652,7 +652,11 @@ CLASSES.update({
                            _pic("Picture", "Appearance"), _b("VariantHeight", True, "Appearance"),
                            P("(Bands)", "cbbands", None, category="Misc")],
 })
-CLASSES["MSHFlexGrid"] = CLASSES["MSFlexGrid"] + [   # the hierarchical flex grid (Data Form Wizard, 9.2b)
+# (the defaults of the colours of the two grids differ - VB6 oracle VB-TESTS/DEV-AMB: MSFlexGrid BackColorBkg &H808080,
+# GridColor &HC0C0C0, GridColorFixed 0; MSHFlexGrid &H8000000F, &H80000012, &HC0C0C0)
+_HFLEX_DEF = {"BackColorBkg": BTNFACE, "GridColor": BTNTEXT, "GridColorFixed": 0x00C0C0C0}
+CLASSES["MSHFlexGrid"] = [_c(p.name, _HFLEX_DEF[p.name], p.category) if getattr(p, "name", None) in _HFLEX_DEF else p
+                          for p in CLASSES["MSFlexGrid"]] + [   # the hierarchical flex grid (Data Form Wizard, 9.2b)
     _e("BandDisplay", "flexbanddisplay", 0), _e("RowSizingMode", "flexrowsizing", 0, "Behavior"),
     _e("GridLinesUnpopulated", "flexgridunpop", 0)]
 ENUMS["cc3orient"] = [(0, "cc3OrientationHorizontal"), (1, "cc3OrientationVertical")]
