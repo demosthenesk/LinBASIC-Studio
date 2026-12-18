@@ -518,5 +518,15 @@
   "helpfile": "",
   "types": 2,
   "members": 35
+ },
+ {
+  "short": "JRO",
+  "library": "JRO",
+  "guid": "{AC3B8B4C-B6CA-11D1-9F31-00C04FC29D52}",
+  "version": "2.6",
+  "file": "msjro.dll",
+  "helpfile": "msjro.chm",
+  "types": 12,
+  "members": 49
  }
 ]

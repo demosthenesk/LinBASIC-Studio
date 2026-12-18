@@ -1,0 +1,119 @@
+== 1 a Replica before and after ActiveConnection
+  TypeName=IReplica
+  no connection:<err 3709><err 3709><err 3709><err 3709><err 3709><err 3709><err 3709><err 3709>
+  ActiveConnection Is Nothing=True
+  err GetObjectReplicability without a connection: 3709 [The connection cannot be used to perform this operation. It is either closed or invalid in this context.] Provider
+  ActiveConnection: Connection State=1 Provider=Microsoft.Jet.OLEDB.4.0
+  not replicable: ReplicaType=0<err 3219><err 3219><err 3219><err 3219><err 3219><err 3219><err 3219>
+<err 3219 [Operation is not allowed in this context.] Provider>
+  err GetObjectReplicability: -2147217860 [The Microsoft Jet database engine could not find the object 'Queries'.  Make sure the object exists and that you spell its name and the path name correctly.] Microsoft JET Database Engine
+  after Set: L=False
+  err GetObjectReplicability Nope: -2147217860 [The Microsoft Jet database engine could not find the object 'Nope'.  Make sure the object exists and that you spell its name and the path name correctly.] Microsoft JET Database Engine
+  err GetObjectReplicability T Bogus: -2147217860 [The Microsoft Jet database engine could not find the object 'Bogus'.  Make sure the object exists and that you spell its name and the path name correctly.] Microsoft JET Database Engine
+  err CreateReplica before MakeReplicable: 3219 [Operation is not allowed in this context.] Provider
+  err Synchronize before MakeReplicable: 3219 [Operation is not allowed in this context.] Provider
+== 2 MakeReplicable
+  err MakeReplicable with an open connection: -2147467259 [The database must be opened in exclusive mode before it can be replicated.] Microsoft JET Database Engine
+  after MakeReplicable: ReplicaType=1 ReplicaId=guid(String) DesignMasterId=guid(String) DM=self Priority=90 Retention=60 Visibility=1<err -2147467259>
+  ActiveConnection after: Connection
+  err GetObjectReplicability 2: -2147217860 [The Microsoft Jet database engine could not find the object 'Queries'.  Make sure the object exists and that you spell its name and the path name correctly.] Microsoft JET Database Engine
+  err MakeReplicable again: -2147467259 [Could not use ''; file already in use.] Microsoft JET Database Engine
+  m.mdb T fields: ID Name N s_ColLineage s_Generation s_GUID s_Lineage Replicable=T<err 3270>
+  m.mdb L fields: K S<err 3270> KeepLocal=T
+  err RetentionPeriod = 2: -2147024809 [The parameter is incorrect.] Provider
+  retention: ReplicaType=1 ReplicaId=guid(String) DesignMasterId=guid(String) DM=self Priority=90 Retention=60 Visibility=1<err -2147467259>
+  err ConflictFunction get: -2147467259 [The Microsoft Jet database engine could not find the object 'UserDefined'.  Make sure the object exists and that you spell its name and the path name correctly.] Microsoft JET Database Engine
+  err ConflictFunction: -2147467259 [The Microsoft Jet database engine could not find the object 'UserDefined'.  Make sure the object exists and that you spell its name and the path name correctly.] Microsoft JET Database Engine
+  conflict function: ReplicaType=1 ReplicaId=guid(String) DesignMasterId=guid(String) DM=self Priority=90 Retention=60 Visibility=1<err -2147467259>
+  err ConflictFunction empty: -2147467259 [The Microsoft Jet database engine could not find the object 'UserDefined'.  Make sure the object exists and that you spell its name and the path name correctly.] Microsoft JET Database Engine
+  L=True
+  N1=False
+  m.mdb L fields: K S s_ColLineage s_Generation s_GUID s_Lineage Replicable=T KeepLocal=F
+  m.mdb N1 fields: K<err 3270><err 3270>
+  m2: ReplicaType=1 ReplicaId=guid(String) DesignMasterId=guid(String) DM=self Priority=90 Retention=60 Visibility=1<err -2147467259>
+  m2.mdb T fields: ID Name N s_Generation s_GUID s_Lineage Replicable=T<err 3270>
+== 3 CreateReplica
+  err CreateReplica existing: -2147217897 [Database already exists.] Microsoft JET Database Engine
+  err CreateReplica design master: -2147024809 [The parameter is incorrect.] Provider
+  err CreateReplica not replicable: -2147024809 [The parameter is incorrect.] Provider
+  err CreateReplica priority 200: -2147467259 [Invalid argument.] Microsoft JET Database Engine
+  err CreateReplica visibility 3: -2147024809 [The parameter is incorrect.] Provider
+  r: ReplicaType=2 ReplicaId=guid(String) DesignMasterId=guid(String) DM=other Priority=81 Retention=60 Visibility=1<err -2147467259>
+  pr: ReplicaType=3 ReplicaId=guid(String) DesignMasterId=guid(String) DM=other Priority=81 Retention=60 Visibility=1<err -2147467259>
+  lr: ReplicaType=2 ReplicaId=guid(String) DesignMasterId=guid(String) DM=other Priority=0 Retention=60 Visibility=2<err -2147467259>
+  ar: ReplicaType=2 ReplicaId=guid(String) DesignMasterId=guid(String) DM=other Priority=0 Retention=60 Visibility=4<err -2147467259>
+  ro: ReplicaType=2 ReplicaId=guid(String) DesignMasterId=guid(String) DM=other Priority=70 Retention=60 Visibility=1<err -2147467259>
+  ro.mdb T fields: ID Name N s_ColLineage s_Generation s_GUID s_Lineage Replicable=T<err 3270>
+  err ro.mdb: UPDATE T SET N = 9 WHERE ID = 1: 3073 [Operation must use an updateable query.] DAO.Database
+  ar T=True
+  err SetObjectReplicability at a replica: -2147467259 [You cannot make changes to the design of the database at this replica.] Microsoft JET Database Engine
+  err RetentionPeriod at a replica: -2147467259 [You cannot make changes to the design of the database at this replica.] Microsoft JET Database Engine
+  err CreateReplica of a local replica: -2147467259 [Cannot create this type of replica from the given source replica.] Microsoft JET Database Engine
+  err CreateReplica of an anonymous replica: -2147467259 [Cannot create this type of replica from the given source replica.] Microsoft JET Database Engine
+== 4 Filters, PopulatePartial
+  filters partial new: Count=0
+  err Append T exclusive: -2147024809 [The parameter is incorrect.] Provider
+  err Append T twice: -2147024809 [The parameter is incorrect.] Provider
+  err Append Nope: -2147467259 [The Microsoft Jet database engine could not find the object 'Nope'.  Make sure the object exists and that you spell its name and the path name correctly.] Microsoft JET Database Engine
+  err Append C NoRel: -2147467259 [The relationship 'NoRel' in the partial filter expression is invalid.] Microsoft JET Database Engine
+  err Append type 5: -2147024809 [The parameter is incorrect.] Provider
+  filters appended: Count=4 (T,1,[ID > 1]) (P,1,[Region = 'N']) (C,2,[PC]) (L,1,[True])
+  Filters("T").FilterCriteria=ID > 1
+  err Filters(9): 3265 [Item cannot be found in the collection corresponding to the requested name or ordinal.] Provider
+  filters refreshed: Count=4 (T,1,[ID > 1]) (P,1,[Region = 'N']) (L,1,[True]) (C,2,[PC])
+  pr.mdb T: 2/two/2 3/three/3
+  pr.mdb P: 1/N
+  pr.mdb C: 10/1/c1
+  err Delete Nope: 3265 [Item cannot be found in the collection corresponding to the requested name or ordinal.] Provider
+  filters deleted: Count=2 (L,1,[True]) (C,2,[PC])
+  pr.mdb T:
+  pr.mdb P:
+  pr.mdb C:
+<err -2147024809 [The replica is not a partial replica.] Microsoft JET Database Engine>
+  err Append in a full replica: -2147024809 [The replica is not a partial replica.] Microsoft JET Database Engine
+  err PopulatePartial of a full replica: -2147467259 [The replica is not a partial replica.] Microsoft JET Database Engine
+== 5 Synchronize direct, conflicts
+  m.mdb T: 1/ONE/1 2/two/22 3/three/3 4/four/4
+  r.mdb T: 1/ONE/1 2/two/22 3/three/3 4/four/4
+  m.mdb T: 1/ONE/1 2/two/22 3/M3/3 4/four/4
+  r.mdb T: 1/ONE/1 2/two/22 3/R3/3 4/four/4
+  m.mdb T: 1/ONE/1 2/two/22 3/M3/3 4/four/4
+  r.mdb T: 1/ONE/1 2/two/22 3/M3/3 4/four/4
+  ConflictTables: Recordset fields=2 TABLE_NAME,CONFLICT_TABLE_NAME
+  rows: T->T_Conflict
+  m ConflictTables rows: T->T_Conflict
+  m.mdb T_Conflict: 3/R3/3
+  err Synchronize default mode: -2147024809 [Could not find Synchronizer in the MSysTranspAddress table.] Microsoft JET Database Engine
+  err Synchronize with itself: -2147467259 [The two members of the replica set you are attempting to synchronize have the same ReplicaID.] Microsoft JET Database Engine
+  err Synchronize another set: -2147467259 [The two replicas you are attempting to synchronize are from different replica sets.] Microsoft JET Database Engine
+  err Synchronize missing: -2147467259 [Could not find file '<path>nofile.mdb'.] Microsoft JET Database Engine
+  err Synchronize not replicable: -2147467259 [Synchronizing with a non-replicated database is not allowed. The '<path>pl0.mdb' database is not a Design Master or replica.] Microsoft JET Database Engine
+  err Synchronize type 0: -2147024809 [The parameter is incorrect.] Provider
+  err Synchronize mode 0: -2147024809 [The parameter is incorrect.] Provider
+  err Synchronize mode 4: -2147024809 [The parameter is incorrect.] Provider
+  err Synchronize indirect: -2147024809 [Could not find Synchronizer in the MSysTranspAddress table.] Microsoft JET Database Engine
+  err Synchronize internet: -2147467259 [Invalid HTTP address.] Microsoft JET Database Engine
+  err Synchronize internet path: -2147467259 [Invalid HTTP address.] Microsoft JET Database Engine
+  err Synchronize direct http: -2147467259 ['http://localhost/m.mdb' is not a valid name.  Make sure that it does not include invalid characters or punctuation and that it is not too long.] Microsoft JET Database Engine
+== 6 DesignMasterId
+  r4 before: ReplicaType=2 ReplicaId=guid(String) DesignMasterId=guid(String) DM=other Priority=81 Retention=60 Visibility=1<err -2147467259>
+  err DesignMasterId shared: -2147467259 [The database must be opened in exclusive mode before it can be replicated.] Microsoft JET Database Engine
+  err DesignMasterId bogus: -2147217887 [Multiple-step OLE DB operation generated errors. Check each OLE DB status value, if available. No work was done.] Microsoft JET Database Engine
+  m4 after: ReplicaType=2 ReplicaId=guid(String) DesignMasterId=guid(String) DM=other Priority=90 Retention=60 Visibility=1<err -2147467259>
+  r4 DAO: DM=self
+  m4 DAO: DM=other
+== 7 CreateObject and late binding
+  TypeName=IReplica
+  err late: -2147024809 [The replica is not a partial replica.] Microsoft JET Database Engine
+  same connection=True ReplicaType=1
+  TypeName=IJetEngine
+  err RefreshCache closed: 3709 [The connection cannot be used to perform this operation. It is either closed or invalid in this context.] Provider
+== 8 JetEngine.CompactDatabase
+  mc: ReplicaType=2 ReplicaId=guid(String) DesignMasterId=guid(String) DM=self Priority=90 Retention=60 Visibility=1<err -2147467259>
+  mc.mdb T: 1/one
+  err CompactDatabase existing: -2147217897 [Database already exists.] Microsoft JET Database Engine
+  err CompactDatabase missing: -2147467259 [Could not find file '<path>nofile.mdb'.] Microsoft JET Database Engine
+  err CompactDatabase to Jet 3: -2147467259 [Cannot perform this operation; features in this version are not available in databases with older formats.] Microsoft JET Database Engine
+  err open plc.mdb: 3024 [Could not find file '<path>plc.mdb'.] DAO.Workspace
+  err CompactDatabase replica to Jet 3: -2147467259 [Cannot perform this operation; features in this version are not available in databases with older formats.] Microsoft JET Database Engine
+== end

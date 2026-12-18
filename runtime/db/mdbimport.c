@@ -248,7 +248,7 @@ int mdb_rep_table(const char *n)
 {
     static const char *const R[] = { "MSysReplicas", "MSysTableGuids", "MSysTombstone", "MSysGenHistory", "MSysOthersHistory",
         "MSysExchangeLog", "MSysSideTables", "MSysTranspAddress", "MSysRepInfo", "MSysSchedule", "MSysSchChange",
-        "MSysConflicts", "MSysRepLock", "MSysContents", "MSysFilters", 0 };
+        "MSysConflicts", "MSysRepLock", "MSysContents", "MSysFilters", "MSysErrors", 0 };   /* (MSysErrors: Jet 3.5) */
     for (int i = 0; n && R[i]; i++) if (!strcasecmp(R[i], n)) return 1;
     return 0;
 }
@@ -337,7 +337,7 @@ static int import_schema(cat *c, jtable *t, jprops *props, sqlite3 *s, char *err
             default: size = k->len; attrs = dbFixedField;
             }
             if (k->flags & 4) attrs |= dbAutoIncrField;
-            if (k->xflags & 2)                  /* a system field of replication: as Jet's flags say (s_Generation variable) */
+            if ((k->xflags & 2) || (!c->db->jet4 && (k->flags & 0x10) && t->type != 0x53))   /* (Jet 3: the flag 0x10, Phase 53 part 2) */
                 attrs = dbSystemField | (k->flags & 1 ? dbFixedField : dbVariableField);
             if (type == dbMemo && (k->flags & 0x80)) attrs |= dbHyperlinkField;
             jpblock *fb = jprops_block(props, 1, k->name, 0);
@@ -357,8 +357,8 @@ static int import_schema(cat *c, jtable *t, jprops *props, sqlite3 *s, char *err
             sqlite3_bind_text(st, 11, ft, -1, free);
             if (k->type == JT_NUMERIC) sqlite3_bind_int(st, 12, k->misc & 0xFFFF);
             else if ((k->type == JT_TEXT || k->type == JT_MEMO) && (k->xflags & 1)) sqlite3_bind_int(st, 12, 0x10000);   /* compressed */
-            else if ((k->xflags & 2) || (k->flags & 0x40) || (!(k->flags & 1) && attrs & dbFixedField && mdb_rep_table(t->name)))
-                sqlite3_bind_int(st, 12, (k->xflags & 2 ? LB_FLD_JETSYS : 0) | (k->flags & 0x40 ? LB_FLD_GUIDGEN : 0) |
+            else if ((k->xflags & 2) || (!c->db->jet4 && (k->flags & 0x10)) || (k->flags & 0x40) || (!(k->flags & 1) && attrs & dbFixedField && mdb_rep_table(t->name)))
+                sqlite3_bind_int(st, 12, ((k->xflags & 2) || (!c->db->jet4 && (k->flags & 0x10)) ? LB_FLD_JETSYS : 0) | (k->flags & 0x40 ? LB_FLD_GUIDGEN : 0) |
                                  (!(k->flags & 1) && k->type != JT_BOOL && mdb_rep_table(t->name) ? LB_FLD_VARFIX : 0));
             else sqlite3_bind_null(st, 12);
             sqlite3_step(st);
@@ -422,8 +422,15 @@ static int import_rows(cat *c, jtable *t, jprops *props, sqlite3 *s, char *err, 
     int *req = calloc((size_t)(k + 1), sizeof(int));
     for (int i = 0; i < k; i++) req[i] = prop_bool(jprops_block(props, 1, cols[i]->name, 0), "Required");
     int r = 0, lost = 0;
+    /* (Phase 53 part 2: Jet 3.5's log of the design changes keeps bytes in its texts and memos: kept as they are) */
+    int raw = !c->db->jet4 && !strcasecmp(t->name, "MSysSchChange");
     for (int row = 0; row < t->nrows && !r; row++) {
-        for (int i = 0; i < k; i++) bind_value(st, i + 1, c->db, cols[i], jet_val(t, row, cols[i]->num), req[i]);
+        for (int i = 0; i < k; i++) {
+            jv *v = jet_val(t, row, cols[i]->num);
+            if (raw && (cols[i]->type == JT_TEXT || cols[i]->type == JT_MEMO)) {
+                if (v->null) sqlite3_bind_null(st, i + 1); else sqlite3_bind_blob(st, i + 1, v->p ? (const void *)v->p : "", v->n, SQLITE_TRANSIENT);
+            } else bind_value(st, i + 1, c->db, cols[i], v, req[i]);
+        }
         rc = sqlite3_step(st);
         sqlite3_reset(st);
         if (rc != SQLITE_DONE && (rc & 0xff) != SQLITE_CONSTRAINT) { snprintf(err, (size_t)cap, "%s: %s", t->name, sqlite3_errmsg(s)); r = -1; }

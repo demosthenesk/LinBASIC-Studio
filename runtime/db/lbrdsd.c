@@ -12,8 +12,27 @@
 #include "vbdb.h"
 
 int rds_main(int argc, char **argv);
+int dao_rep_serve(const char **paths, int n);
+void jl_sleep(long ms);
+
+/* lbrdsd -Y [-1] REPLICA.mdb...: LinBASIC's Synchronizer (Phase 53 part 2) - the indirect exchanges the Synchronizers of
+ * others begin with the replicas it manages, through its dropbox (LINBASIC_SYNCHRONIZER, LINBASIC_DROPBOX,
+ * LINBASIC_UNCMAP: runtime/db/daorepmsg.inc); -1: one pass */
+static int sync_main(int argc, char **argv)
+{
+    int once = 0, k = 2;
+    if (k < argc && !strcmp(argv[k], "-1")) { once = 1; k++; }
+    if (k >= argc) { fputs("lbrdsd -Y [-1] REPLICA.mdb...\n", stderr); return 2; }
+    for (;;) {
+        int n = dao_rep_serve((const char **)(argv + k), argc - k);
+        if (n < 0) { fputs("lbrdsd: LINBASIC_SYNCHRONIZER and LINBASIC_DROPBOX are not set\n", stderr); return 1; }
+        if (once) return 0;
+        jl_sleep(1000);
+    }
+}
 
 int main(int argc, char **argv)
 {
+    if (argc > 1 && !strcmp(argv[1], "-Y")) return sync_main(argc, argv);
     return rds_main(argc, argv);
 }

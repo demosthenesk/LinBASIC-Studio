@@ -17,7 +17,18 @@
 > `PopulatePartial` and `Synchronize` follow it; a full replica gives 3478. `dbRepSyncInternet` without an Internet
 > Synchronizer gives Jet's 3685 ("Invalid HTTP address."), and an `http://` address without it 3125. New tests
 > `tests/db/d_rep53`, `d_rep53b` (VB6 oracles; the same output from win32 and win64 builds on Windows 7 and win32 on
-> Windows XP).
+> Windows XP). **JRO** (Microsoft Jet and Replication Objects 2.6): `JRO.Replica` (`CreateReplica`, `MakeReplicable`,
+> `Synchronize` direct and indirect, `PopulatePartial`, `Filters`, `GetObjectReplicability` /
+> `SetObjectReplicability`, `ConflictTables`, `ReplicaType`, `Visibility`, `Priority`, `RetentionPeriod`,
+> `DesignMasterId`) and `JRO.JetEngine` (`CompactDatabase`, `RefreshCache`), with the provider's errors VB6 gets.
+> **Indirect synchronization**: `Synchronize "<Synchronizer>", , jrSyncModeIndirect` exchanges the changes with a
+> replica managed by Microsoft's Synchronizer (Replication Manager 4.0) through the dropboxes, in the messages that
+> Synchronizer writes and reads (`repXXXX.msg` + `repXXXX.mdb`), and `lbrdsd -Y replica.mdb` is LinBASIC's
+> Synchronizer for the exchanges the Synchronizers of others begin. **The replication of Jet 3.5** (DAO 3.51,
+> `dbVersion30`): `Replicable` on a Jet 3 database, `MakeReplica`, `Synchronize` with Jet 3.5's system tables,
+> fields, lineages, record-level conflicts and design changes; VB6 and LinBASIC Studio synchronize each other's Jet 3
+> replicas. Setting `Attributes` of a field already in an index's `Fields` gives 3219, as in VB6. New tests
+> `tests/db/d_rep53j`, `d_rep53e` (VB6 oracles; the same output on Windows 7 win32 and win64 and Windows XP win32).
 
 > **2.1.5**: **New workgroup files, and Jet's HTML and Lotus 1-2-3 ISAMs.** ADOX's `Catalog.Create` with
 > `Jet OLEDB:Create System Database=True` makes a workgroup file (`.mdw`) as Jet 4 makes it: the accounts `admin`,
@@ -1652,9 +1663,34 @@ LinBASIC Studio synchronizes the replicas Jet made.
   the properties of fields and tables are recorded in `MSysSchChange` as Jet records them, and `Synchronize` applies
   them to the replicas (both ways, and on to the replicas of a replica) before it exchanges the records. A replica
   refuses changes of the design of its replicated tables (3452). Jet and LinBASIC Studio read each other's changes.
-* **Internet and indirect synchronization:** `dbRepSyncInternet` gives Jet's errors of a computer without an Internet
-  Synchronizer (3685; an `http://` address without the flag: 3125). The Synchronizer of Replication Manager
-  (indirect exchanges through dropbox folders, schedules) is not part of LinBASIC Studio.
+* **JRO:** a project that references Microsoft Jet and Replication Objects 2.6 (or `CreateObject("JRO.Replica")`,
+  `"JRO.JetEngine"`) gets `Replica` - `ActiveConnection`, `CreateReplica`, `MakeReplicable`, `Synchronize target,
+  jrSyncTypeImpExp | jrSyncTypeExport | jrSyncTypeImport, jrSyncModeDirect | jrSyncModeIndirect`, `PopulatePartial`,
+  `Filters` (`Append`, `Delete`, `Item`, `Count`), `GetObjectReplicability`, `SetObjectReplicability`,
+  `ConflictTables` (a Recordset of `TABLE_NAME`, `CONFLICT_TABLE_NAME`), `ReplicaId`, `ReplicaType`, `Visibility`
+  (global, local, anonymous), `Priority`, `RetentionPeriod`, `DesignMasterId`, `ConflictFunction` - and `JetEngine`
+  (`CompactDatabase`, `RefreshCache`), with the errors of the Jet OLE DB provider (`-2147467259`, `-2147024809`
+  ...) as VB6 shows them. A replica made with `jrRepVisibilityLocal` or `jrRepVisibilityAnon` has priority 0 and
+  synchronizes with its parent only.
+* **Indirect synchronization:** `Replica.Synchronize "<Synchronizer>", jrSyncTypeImpExp, jrSyncModeIndirect` names
+  the Synchronizer that manages the partner (its `TransporterDescription` in `MSysTranspAddress`; 3687 when it is
+  not there). LinBASIC Studio is the Synchronizer of its own replica: it writes the messages of Microsoft's
+  Synchronizer (Replication Manager 4.0) - `repXXXX.msg` and the database of the changes `repXXXX.mdb` - into the
+  partner's dropbox and waits in its own for the answers (`LINBASIC_SYNC_TIMEOUT` seconds, 120 by default), so a
+  replica on Linux exchanges its changes with a replica that Microsoft's Synchronizer manages on Windows, and the
+  other way round. Its name and dropbox: the environment variables `LINBASIC_SYNCHRONIZER` and `LINBASIC_DROPBOX`
+  (the dropbox as the other computers reach it, `\\server\share\folder`; `LINBASIC_UNCMAP='\\server\share=/folder'`
+  is the folder of such a name on Linux); its address goes to the other replicas in `MSysTranspAddress`.
+  `lbrdsd -Y replica.mdb...` keeps the dropbox and answers the exchanges that other Synchronizers begin (`-1`: one
+  pass). The Nicknames of the replicas are each Synchronizer's own: those of a message become the receiver's.
+* **Internet synchronization:** `dbRepSyncInternet` / `jrSyncModeInternet` give Jet's errors of a computer without
+  an Internet Synchronizer (3685; an `http://` address without the flag: 3125).
+* **Jet 3.5:** under DAO 3.51 a Jet 3 database (`dbVersion30`) is made replicable, replicated and synchronized as
+  Jet 3.5 does it: its system tables (`MSysErrors`, `MSysReplicas` without priorities, Nicknames of 2 bytes), the
+  fields `s_GUID`, `s_Lineage`, `s_Generation` and `Gen_<Memo>` first in the table (`OrdinalPosition` 0), conflicts
+  by record (the record of the higher version wins, the other goes to the receiver's `<table>_Conflict`), the design
+  changes in `MSysSchChange` as Jet 3.5 writes them, and the system tables of replication not readable by a
+  program (3112). VB6 (DAO 3.51) and LinBASIC Studio synchronize each other's Jet 3 replicas.
 
 ```vb
 Dim db As DAO.Database
@@ -4613,12 +4649,15 @@ network and no access to your desktop session or your screen.
     DirectPlay 4 Reliable Protocol (`DPSESSION_DIRECTPLAYPROTOCOL`), and lobbies of other programs than LinBASIC
     ones (see [DirectX 7](#directx-7))
   * on Linux, DDE with programs that are not of LinBASIC Studio (see [DDE](#dde))
-  * in replication: indirect and Internet synchronization (the Synchronizer of Replication Manager and its dropbox
-    folders, the Internet Synchronizer of IIS; `dbRepSyncInternet` gives the errors of Jet without them), schedules,
-    JRO (`JRO.Replica`, `JRO.JetEngine`), and the replication of Jet 3.5 (DAO 3.51: `Replicable` on a Jet 3
-    database gives 3251). A replica set made replicable on Linux gets new ReplicaIDs when Jet on Windows synchronizes
-    it (Jet keeps a replica's identity only on the computer and path it was made for), so its Design Master is then
-    a replica for Jet; a set made on Windows, by Jet or by LinBASIC Studio, keeps them. Jet itself (VB6, Access) merges by
+  * in replication: Internet synchronization (the Internet Synchronizer of IIS: `dbRepSyncInternet` and
+    `jrSyncModeInternet` give the errors of Jet without it), the schedules of Replication Manager's Synchronizer
+    (`lbrdsd -Y` answers exchanges, it begins none on a schedule), indirect exchanges of Jet 3.5 replicas, and in
+    an indirect exchange the generations and `MSysExchangeLog` rows are LinBASIC's (one generation for what an
+    exchange brings, where Microsoft's Synchronizer makes one for each generation it brings). After
+    `PopulatePartial`, `MSysOthersHistory` can have fewer rows than Jet's. A replica set made replicable on Linux
+    gets new ReplicaIDs when Jet on Windows synchronizes it (Jet keeps a replica's identity only on the computer and
+    path it was made for; the same for Jet 3.5), so its Design Master is then a replica for Jet; a set made on
+    Windows, by Jet or by LinBASIC Studio, keeps them. Jet itself (VB6, Access) merges by
     fields the changes of two replicas only in a replica set it made replicable: in a set LinBASIC Studio made
     replicable, Jet resolves them by record (the Design Master's version wins, the other goes to the conflict table),
     and a change a LinBASIC program made in a replica before Jet first opened it can then be lost when another

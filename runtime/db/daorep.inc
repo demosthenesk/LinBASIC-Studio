@@ -22,6 +22,11 @@
 
 /* ---------------------------------------------------------------- basics */
 static int rep_quiet;                           /* the changes of an exchange: not tracked (the triggers check it) */
+/* (Phase 53 part 2: JRO, daorepjro.inc) */
+static int rep_coltrack = 1;                    /* MakeReplicable: column-level tracking (s_ColLineage) or by row */
+static int rep_opt_vis = 1;                     /* CreateReplica: the visibility of the new replica (1, 2, 4) */
+static double rep_opt_prio = -1;                /* ... its priority (-1: 90% of the source's) */
+static int rep_jro;                             /* the texts of JRO's errors (Synchronize, PopulatePartial) */
 static int rep_debug = -1;
 
 static void rep_log(const char *fmt, ...)
@@ -91,22 +96,35 @@ static int rep_guid_norm(const char *s, char out[40])   /* any form -> {XXXXXXXX
 /* ---------------------------------------------------------------- lineages */
 #define REP_MAXLIN 64
 typedef struct rlin { int n; int32_t nick[REP_MAXLIN]; uint32_t ver[REP_MAXLIN]; } rlin;
+/* (Phase 53 part 2) Jet 3.5: an entry of a lineage is (u16 nickname, u16 version), the end 4 zero bytes, a nickname of
+ * MSysReplicas a SHORT (VB6 oracle DEV-53 p5); rep_register sets these for the database it is given */
+static int rep_linw = 8, rep_nickw = 4, rep_v3 = 0;
 static void lin_parse(const unsigned char *b, int n, rlin *l)
 {
     l->n = 0;
-    for (int o = 0; b && o + 8 <= n && l->n < REP_MAXLIN; o += 8) {
-        int32_t k = (int32_t)((uint32_t)b[o] | (uint32_t)b[o + 1] << 8 | (uint32_t)b[o + 2] << 16 | (uint32_t)b[o + 3] << 24);
-        uint32_t v = (uint32_t)b[o + 4] | (uint32_t)b[o + 5] << 8 | (uint32_t)b[o + 6] << 16 | (uint32_t)b[o + 7] << 24;
+    int w = rep_linw;
+    for (int o = 0; b && o + w <= n && l->n < REP_MAXLIN; o += w) {
+        int32_t k; uint32_t v;
+        if (w == 4) { k = (int16_t)(b[o] | b[o + 1] << 8); v = (uint32_t)(b[o + 2] | b[o + 3] << 8); }
+        else {
+            k = (int32_t)((uint32_t)b[o] | (uint32_t)b[o + 1] << 8 | (uint32_t)b[o + 2] << 16 | (uint32_t)b[o + 3] << 24);
+            v = (uint32_t)b[o + 4] | (uint32_t)b[o + 5] << 8 | (uint32_t)b[o + 6] << 16 | (uint32_t)b[o + 7] << 24;
+        }
         if (!k && !v) break;
         l->nick[l->n] = k; l->ver[l->n] = v; l->n++;
     }
 }
 static void put32(unsigned char *b, uint32_t v) { b[0] = (unsigned char)v; b[1] = (unsigned char)(v >> 8); b[2] = (unsigned char)(v >> 16); b[3] = (unsigned char)(v >> 24); }
-static unsigned char *lin_build(const rlin *l, int *n)       /* the entries, then 8 zero bytes */
+static unsigned char *lin_build(const rlin *l, int *n)       /* the entries, then a zero entry */
 {
-    *n = (l->n + 1) * 8;
+    int w = rep_linw;
+    *n = (l->n + 1) * w;
     unsigned char *b = calloc((size_t)*n, 1);
-    for (int i = 0; i < l->n; i++) { put32(b + i * 8, (uint32_t)l->nick[i]); put32(b + i * 8 + 4, l->ver[i]); }
+    for (int i = 0; i < l->n; i++) {
+        if (w == 4) { b[i * 4] = (unsigned char)l->nick[i]; b[i * 4 + 1] = (unsigned char)(l->nick[i] >> 8);
+                      b[i * 4 + 2] = (unsigned char)l->ver[i]; b[i * 4 + 3] = (unsigned char)(l->ver[i] >> 8); }
+        else { put32(b + i * 8, (uint32_t)l->nick[i]); put32(b + i * 8 + 4, l->ver[i]); }
+    }
     return b;
 }
 static uint32_t lin_of(const rlin *l, int32_t nick) { for (int i = 0; i < l->n; i++) if (l->nick[i] == nick) return l->ver[i]; return 0; }
@@ -144,12 +162,16 @@ static void f_guid(sqlite3_context *c, int n, sqlite3_value **v)
     rep_guid_new(g);
     sqlite3_result_text(c, g, -1, SQLITE_TRANSIENT);
 }
+#define REP_W(c) int sw_ = rep_linw; rep_linw = (int)(intptr_t)sqlite3_user_data(c); if (!rep_linw) rep_linw = 8
+#define REP_W_END rep_linw = sw_
 static void f_lin(sqlite3_context *c, int n, sqlite3_value **v)          /* lb_rep_lin(nick, ver) */
 {
     (void)n;
+    REP_W(c);
     rlin l = { 1, { (int32_t)sqlite3_value_int64(v[0]) }, { (uint32_t)sqlite3_value_int64(v[1]) } };
     int k;
     unsigned char *b = lin_build(&l, &k);
+    REP_W_END;
     sqlite3_result_blob(c, b, k, free);
 }
 static void f_collin(sqlite3_context *c, int n, sqlite3_value **v)       /* lb_rep_collin(nick, ver, columns) */
@@ -164,11 +186,13 @@ static void f_collin(sqlite3_context *c, int n, sqlite3_value **v)       /* lb_r
 static void f_bump(sqlite3_context *c, int n, sqlite3_value **v)         /* lb_rep_bump(lineage, nick) */
 {
     (void)n;
+    REP_W(c);
     rlin a, r;
     lin_parse(sqlite3_value_blob(v[0]), sqlite3_value_bytes(v[0]), &a);
     lin_bump(&a, (int32_t)sqlite3_value_int64(v[1]), &r);
     int k;
     unsigned char *b = lin_build(&r, &k);
+    REP_W_END;
     sqlite3_result_blob(c, b, k, free);
 }
 /* lb_rep_colset(collineage, lineage, mask, columns): the columns of the mask get the first entry of the lineage */
@@ -200,12 +224,18 @@ static void f_tomb(sqlite3_context *c, int n, sqlite3_value **v)         /* lb_r
     sqlite3_result_blob(c, b, 8 + a + k, free);
 }
 static void f_quiet(sqlite3_context *c, int n, sqlite3_value **v) { (void)n; (void)v; sqlite3_result_int(c, rep_quiet); }
+static int rep_is_v3(sqlite3 *s);
 static void rep_register(sqlite3 *s)
 {
+    /* (the database's kind: Jet 3.5's lineages and nicknames, Phase 53 part 2) */
+    rep_v3 = rep_is_v3(s);
+    rep_linw = rep_v3 ? 4 : 8;
+    rep_nickw = rep_v3 ? 2 : 4;
+    void *w = (void *)(intptr_t)rep_linw;
     sqlite3_create_function(s, "lb_rep_guid", 0, SQLITE_UTF8, 0, f_guid, 0, 0);
-    sqlite3_create_function(s, "lb_rep_lin", 2, SQLITE_UTF8, 0, f_lin, 0, 0);
+    sqlite3_create_function(s, "lb_rep_lin", 2, SQLITE_UTF8, w, f_lin, 0, 0);
     sqlite3_create_function(s, "lb_rep_collin", 3, SQLITE_UTF8, 0, f_collin, 0, 0);
-    sqlite3_create_function(s, "lb_rep_bump", 2, SQLITE_UTF8, 0, f_bump, 0, 0);
+    sqlite3_create_function(s, "lb_rep_bump", 2, SQLITE_UTF8, w, f_bump, 0, 0);
     sqlite3_create_function(s, "lb_rep_colset", 4, SQLITE_UTF8, 0, f_colset, 0, 0);
     sqlite3_create_function(s, "lb_rep_tomb", 2, SQLITE_UTF8, 0, f_tomb, 0, 0);
     sqlite3_create_function(s, "lb_rep_quiet", 0, SQLITE_UTF8, 0, f_quiet, 0, 0);
@@ -302,8 +332,14 @@ static void rep_prop(sqlite3 *s, char kind, const char *obj, int bkind, const ch
                           ks, obj, bkind, sub ? sub : "", name, type, flags);
     if (st) { sqlite3_bind_blob(st, 1, v ? v : "", n, SQLITE_TRANSIENT); sqlite3_step(st); sqlite3_finalize(st); }
 }
+static int rep_is_v3(sqlite3 *s);
 static void rep_prop_text(sqlite3 *s, char kind, const char *obj, int bkind, const char *sub, const char *name, int flags, const char *t)
 {
+    if (rep_is_v3(s)) {                         /* (Jet 3.5: a text property in the code page of the file) */
+        rep_prop(s, kind, obj, bkind, sub, name, 10, flags, t ? t : "", t ? (int)strlen(t) : 0);
+        if (strcasecmp(name, "DefaultValue")) rep_mirror(s, bkind == 1 ? 'F' : kind, obj, bkind == 1 ? sub : "", name, 10, t);
+        return;
+    }
     uint16_t *w = 0;
     int n = jet_utf8_to_utf16(t, &w);
     rep_prop(s, kind, obj, bkind, sub, name, 10, flags, w, n * 2);
@@ -371,12 +407,15 @@ typedef struct repinfo {
     int isdm, ro, partial;
     double prio;
 } repinfo;
+static int rep_is_v3(sqlite3 *s);
 static void rep_info(sqlite3 *s, repinfo *ri)
 {
     memset(ri, 0, sizeof *ri);
     if (rep_prop_guidtext(s, 'D', "", "ReplicaId", ri->id) || !rhas_table(s, "MSysReplicas")) return;
     ri->on = 1;
-    sqlite3_stmt *st = rep_q(s, "SELECT Nickname, ReadOnly, Attributes, Priority FROM main.MSysReplicas WHERE ReplicaId = %Q", ri->id);
+    sqlite3_stmt *st = rep_is_v3(s)              /* (Jet 3.5: no Attributes, Priority; a partial replica's ReplicaType 11) */
+        ? rep_q(s, "SELECT Nickname, ReadOnly, CASE WHEN ReplicaType = 11 THEN 1 ELSE 0 END, 0 FROM main.MSysReplicas WHERE ReplicaId = %Q", ri->id)
+        : rep_q(s, "SELECT Nickname, ReadOnly, Attributes, Priority FROM main.MSysReplicas WHERE ReplicaId = %Q", ri->id);
     if (st && sqlite3_step(st) == SQLITE_ROW) {
         ri->nick = (int32_t)sqlite3_column_int64(st, 0);
         const char *r = (const char *)sqlite3_column_text(st, 1);
@@ -479,10 +518,13 @@ static void rep_triggers(ddb *d)
             jb_s(&gu, q);
             sqlite3_free(q);
         }
+        int hcl = rep_has_field(s, t[i].name, "s_ColLineage");   /* (none: tracked by row, JRO's MakeReplicable False / Jet 3.5) */
+        char clins[96] = "", clupd[160] = "";
+        if (hcl) snprintf(clins, sizeof clins, ", s_ColLineage = lb_rep_collin(%d, 2, %d)", ri.nick, nc);
         rep_x(s, "CREATE TEMP TRIGGER lbrep_i%s AFTER INSERT ON main.\"%w\" WHEN NOT lb_rep_quiet() BEGIN "
               "UPDATE main.\"%w\" SET s_GUID = CASE WHEN NEW.s_GUID LIKE '{%%}' THEN NEW.s_GUID ELSE lb_rep_guid() END, s_Generation = 0, "
-              "s_Lineage = lb_rep_lin(%d, 2), s_ColLineage = lb_rep_collin(%d, 2, %d)%s WHERE rowid = NEW.rowid; END",
-           tn, t[i].name, t[i].name, ri.nick, ri.nick, nc, gi.p ? gi.p : "");
+              "s_Lineage = lb_rep_lin(%d, %d)%s%s WHERE rowid = NEW.rowid; END",
+           tn, t[i].name, t[i].name, ri.nick, rep_v3 ? 1 : 2, clins, gi.p ? gi.p : "");
         if (c.n) {
             jbuf of = { 0 }, ch = { 0 }, mk = { 0 };
             for (int k = 0; k < c.n; k++) {
@@ -493,17 +535,27 @@ static void rep_triggers(ddb *d)
                 if (c.pos[k] < 62) jb_f(&mk, "%s(OLD.%s IS NOT NEW.%s COLLATE BINARY) * %lld", k ? " + " : "", q, q, 1LL << c.pos[k]);
                 sqlite3_free(q);
             }
+            char cltail[24] = "";
+            if (hcl) {
+                snprintf(clupd, sizeof clupd, ", s_ColLineage = lb_rep_colset(OLD.s_ColLineage, lb_rep_bump(OLD.s_Lineage, %d), ", ri.nick);
+                snprintf(cltail, sizeof cltail, ", %d)", nc);
+            }
             rep_x(s, "CREATE TEMP TRIGGER lbrep_u%s AFTER UPDATE OF %s ON main.\"%w\" WHEN NOT lb_rep_quiet() AND (%s) BEGIN "
-                  "UPDATE main.\"%w\" SET s_Generation = 0, s_Lineage = lb_rep_bump(OLD.s_Lineage, %d), "
-                  "s_ColLineage = lb_rep_colset(OLD.s_ColLineage, lb_rep_bump(OLD.s_Lineage, %d), %s, %d)%s WHERE rowid = NEW.rowid; END",
-               tn, of.p, t[i].name, ch.p, t[i].name, ri.nick, ri.nick, mk.n ? mk.p : "-1", nc, gu.p ? gu.p : "");
+                  "UPDATE main.\"%w\" SET s_Generation = 0, s_Lineage = lb_rep_bump(OLD.s_Lineage, %d)"
+                  "%s%s%s%s WHERE rowid = NEW.rowid; END",
+               tn, of.p, t[i].name, ch.p, t[i].name, ri.nick, clupd, hcl ? (mk.n ? mk.p : "-1") : "", cltail, gu.p ? gu.p : "");
             jb_free(&of); jb_free(&ch); jb_free(&mk);
         }
         jb_free(&gi); jb_free(&gu);
+        if (rep_v3)                             /* (Jet 3.5: a tombstone without its lineage) */
+            rep_x(s, "CREATE TEMP TRIGGER lbrep_d%s AFTER DELETE ON main.\"%w\" WHEN NOT lb_rep_quiet() BEGIN "
+                  "INSERT INTO main.MSysTombstone (TableGuid, s_GUID, s_Generation, Version, Reason) "
+                  "VALUES (%Q, OLD.s_GUID, 0, 1, 'User command'); END", tn, t[i].name, t[i].guid);
+        else
         rep_x(s, "CREATE TEMP TRIGGER lbrep_d%s AFTER DELETE ON main.\"%w\" WHEN NOT lb_rep_quiet() BEGIN "
               "INSERT INTO main.MSysTombstone (TableGuid, s_GUID, s_Generation, Version, Reason, BaseRowLineage, ConflictDescCode) "
-              "VALUES (%Q, OLD.s_GUID, 0, 1, 'User command', lb_rep_tomb(OLD.s_Lineage, OLD.s_ColLineage), 0); END",
-           tn, t[i].name, t[i].guid);
+              "VALUES (%Q, OLD.s_GUID, 0, 1, 'User command', %s, 0); END",
+           tn, t[i].name, t[i].guid, hcl ? "lb_rep_tomb(OLD.s_Lineage, OLD.s_ColLineage)" : "lb_rep_tomb(OLD.s_Lineage, NULL)");
         rep_cols_free(&c);
     }
     rep_tables_free(t, n);
@@ -594,9 +646,11 @@ static void rep_guidgen(sqlite3 *s, const char *t, const char *f)
     rep_x(s, "UPDATE main.MSysLB_Fields SET misc = IFNULL(misc, 0) | %d, defval = 'GenGUID()' WHERE tbl = %Q AND name = %Q", LB_FLD_GUIDGEN, t, f);
 }
 
+static int rep_make_systables3(ddb *d, int partial);
 static int rep_make_systables(ddb *d, int partial)
 {
     sqlite3 *s = d->db;
+    if (rep_is_v3(s)) return rep_make_systables3(d, partial);   /* (Jet 3.5: daorep3.inc) */
     char made[32][32]; int nm = 0;
     for (int i = 0; REP_DDL[i]; i += 2) {
         if (rhas_table(s, REP_DDL[i])) continue;
@@ -666,16 +720,27 @@ static int rep_has_field(sqlite3 *s, const char *t, const char *f)
 /* a table of the user made a replicated one: the four fields, their indexes, the rows' first lineages; a Memo / OLE
  * Object field its generation field Gen_<field> (Phase 53, VB6 oracle DEV-53 p2). gen: the rows' generation (1 when
  * the database is made replicable, 0 for a table made replicable later in the Design Master) */
+static int rep_make_table3(ddb *d, const char *t, int32_t nick, int gen);
 static int rep_make_table(ddb *d, const char *t, int32_t nick, int gen)
 {
     sqlite3 *s = d->db;
+    if (rep_is_v3(s)) return rep_make_table3(d, t, nick, gen);   /* (Jet 3.5: daorep3.inc) */
     repcols c;
     rep_cols(s, t, &c);
     char sql[600];
     dao_rep_internal++;
     /* (in Jet's order in the file: s_Lineage, s_ColLineage, s_GUID, s_Generation) */
     static const char *const F[] = { "s_Lineage", "LONGBINARY", "s_ColLineage", "LONGBINARY", "s_GUID", "GUID", "s_Generation", "LONG", 0 };
+    int coltrack = rep_coltrack && d->version != 30;
+    {   /* (a table made replicable later: as the set, by its ColumnLevelTracking) */
+        repinfo r0;
+        rep_info(s, &r0);
+        char *ct = r0.on ? rep_user_prop(s, 'D', "", "", "ColumnLevelTracking") : 0;
+        if (ct) coltrack = d->version != 30 && strcmp(ct, "0") && strcasecmp(ct, "False");
+        free(ct);
+    }
     for (int i = 0; F[i]; i += 2) {
+        if (!coltrack && !strcmp(F[i], "s_ColLineage")) continue;
         if (rep_has_field(s, t, F[i])) continue;
         char *q = sqlite3_mprintf("ALTER TABLE [%s] ADD COLUMN %s %s", t, F[i], F[i + 1]);
         int r = rep_ddl(d, q);
@@ -699,7 +764,7 @@ static int rep_make_table(ddb *d, const char *t, int32_t nick, int gen)
         jb_s(&gens, q);
         sqlite3_free(q);
     }
-    for (int i = 0; F[i]; i += 2) rep_sysfield(s, t, F[i], !strcmp(F[i], "s_GUID"), 1);
+    for (int i = 0; F[i]; i += 2) if (coltrack || strcmp(F[i], "s_ColLineage")) rep_sysfield(s, t, F[i], !strcmp(F[i], "s_GUID"), 1);
     rep_x(s, "UPDATE main.MSysLB_Fields SET defval = 'GenGUID()' WHERE tbl = %Q AND name = 's_GUID'", t);
     snprintf(sql, sizeof sql, "CREATE INDEX s_Generation ON [%s] (s_Generation)", t);
     rep_ddl(d, sql);
@@ -707,8 +772,11 @@ static int rep_make_table(ddb *d, const char *t, int32_t nick, int gen)
     rep_ddl(d, sql);
     dao_rep_internal--;
     rep_quiet++;
-    rep_x(s, "UPDATE main.\"%w\" SET s_GUID = lb_rep_guid(), s_Generation = %d, s_Lineage = lb_rep_lin(%d, 1), s_ColLineage = lb_rep_collin(%d, 1, %d)%s",
-       t, gen, nick, nick, c.n, gens.p ? gens.p : "");
+    if (coltrack)
+        rep_x(s, "UPDATE main.\"%w\" SET s_GUID = lb_rep_guid(), s_Generation = %d, s_Lineage = lb_rep_lin(%d, 1), s_ColLineage = lb_rep_collin(%d, 1, %d)%s",
+           t, gen, nick, nick, c.n, gens.p ? gens.p : "");
+    else
+        rep_x(s, "UPDATE main.\"%w\" SET s_GUID = lb_rep_guid(), s_Generation = %d, s_Lineage = lb_rep_lin(%d, 1)%s", t, gen, nick, gens.p ? gens.p : "");
     jb_free(&gens);
     rep_quiet--;
     rep_prop_text(s, 'T', t, 0, "", "ColIsGuid", 0x81, "s_GUID");
@@ -716,9 +784,9 @@ static int rep_make_table(ddb *d, const char *t, int32_t nick, int gen)
     rep_prop_long(s, 'T', t, 0, "", "CColumnsMissing", 0x80, 0);
     rep_prop_text(s, 'T', t, 0, "", "Replicable", 0x80, "T");
     rep_prop_bool(s, 'T', t, 0, "", "ReplicableBool", 0x80, 1);
-    rep_prop_bool(s, 'T', t, 0, "", "ColumnLevelTracking", 0x80, 1);
+    rep_prop_bool(s, 'T', t, 0, "", "ColumnLevelTracking", 0x80, coltrack);
     rep_prop_text(s, 'T', t, 1, "s_GUID", "DefaultValue", 0x81, "GenGUID()");
-    for (int i = 0; i < c.n; i++) rep_prop_long(s, 'T', t, 1, c.name[i], "ColLinPosition", 0x80, i);
+    if (coltrack) for (int i = 0; i < c.n; i++) rep_prop_long(s, 'T', t, 1, c.name[i], "ColLinPosition", 0x80, i);
     rep_cols_free(&c);
     return 0;
 }
@@ -727,19 +795,60 @@ static void rep_nick_bytes(int32_t nick, unsigned char b[4]) { put32(b, (uint32_
 static int32_t rep_new_nick(void)
 {
     int32_t n = 0;
+    if (rep_v3) { int16_t h = 0; while (!h) rep_rand((unsigned char *)&h, 2); return h; }   /* (Jet 3.5: a SHORT) */
     while (!n) rep_rand((unsigned char *)&n, 4);
     return n;
 }
 
+/* the Nicknames of a generation (MSysGenHistory): the replicas that have it, a set sorted as signed numbers (Jet 4: 4 bytes
+ * each, Jet 3.5: 2) - VB6 oracle DEV-53 p9 (Phase 53 part 2); add: one more (0: none); out holds n + 1 entries */
+static int rep_nickset2(const unsigned char *in, int n, int win, int32_t add, int w, unsigned char *out)
+{
+    int32_t v[260]; int k = 0;
+    for (int i = 0; i + win <= n && k < 256; i += win) {
+        int32_t x = win == 2 ? (int16_t)(in[i] | in[i + 1] << 8) : (int32_t)((uint32_t)in[i] | (uint32_t)in[i + 1] << 8 | (uint32_t)in[i + 2] << 16 | (uint32_t)in[i + 3] << 24);
+        v[k++] = x;
+    }
+    if (add) v[k++] = add;
+    for (int i = 1; i < k; i++) { int32_t x = v[i]; int j = i - 1; while (j >= 0 && v[j] > x) { v[j + 1] = v[j]; j--; } v[j + 1] = x; }
+    int m = 0;
+    for (int i = 0; i < k; i++) {
+        if (i && v[i] == v[i - 1]) continue;
+        if (w == 2) { out[m] = (unsigned char)v[i]; out[m + 1] = (unsigned char)(v[i] >> 8); }
+        else put32(out + m, (uint32_t)v[i]);
+        m += w;
+    }
+    return m;
+}
+static int rep_nickset(const unsigned char *in, int n, int32_t add, int w, unsigned char *out) { return rep_nickset2(in, n, w, add, w, out); }
 static void rep_gen_rows(sqlite3 *s, int gen, const char *gl, const char *gs, const unsigned char *nicks, int nn, int32_t onick)
 {
     char now[24];
     rep_now(now);
+    unsigned char nb[1100];
+    int m = rep_nickset2(nicks, nn > 1024 ? 1024 : nn, 4, 0, rep_nickw, nb);   /* (the callers' entries: 4 bytes) */
     sqlite3_stmt *st = rep_q(s, "INSERT INTO main.MSysGenHistory (GuidSrc, GuidLocal, s_Generation, Nicknames, [Date]) VALUES (%Q, %Q, %d, ?1, %Q)", gs, gl, gen, now);
-    if (st) { sqlite3_bind_blob(st, 1, nicks, nn, SQLITE_TRANSIENT); sqlite3_step(st); sqlite3_finalize(st); }
+    if (st) { sqlite3_bind_blob(st, 1, nb, m, SQLITE_TRANSIENT); sqlite3_step(st); sqlite3_finalize(st); }
     (void)onick;
 }
+/* a replica that has the generations after g0 up to g1 now (-1: all): its nickname in their Nicknames */
+static void rep_gen_addnick(sqlite3 *s, int g0, int g1, int32_t nick)
+{
+    sqlite3_stmt *st = rep_q(s, "SELECT rowid, Nicknames FROM main.MSysGenHistory WHERE s_Generation > %d AND (%d < 0 OR s_Generation <= %d)", g0, g1, g1);
+    sqlite3_stmt *up = rep_q(s, "UPDATE main.MSysGenHistory SET Nicknames = ?1 WHERE rowid = ?2");
+    while (st && up && sqlite3_step(st) == SQLITE_ROW) {
+        unsigned char nb[1100];
+        int n = sqlite3_column_bytes(st, 1);
+        int m = rep_nickset((const unsigned char *)sqlite3_column_blob(st, 1), n > 1024 ? 1024 : n, nick, rep_nickw, nb);
+        sqlite3_bind_blob(up, 1, nb, m, SQLITE_TRANSIENT);
+        sqlite3_bind_int64(up, 2, sqlite3_column_int64(st, 0));
+        sqlite3_step(up);
+        sqlite3_reset(up);
+    }
+    sqlite3_finalize(st); sqlite3_finalize(up);
+}
 
+static int rep_make_replicable3(ddb *d);
 /* Replicable = "T": the database made the Design Master of a new replica set */
 static int rep_make_replicable(ddb *d)
 {
@@ -747,6 +856,7 @@ static int rep_make_replicable(ddb *d)
     repinfo ri;
     rep_info(s, &ri);
     if (ri.on) return 0;
+    if (d->version == 30) return rep_make_replicable3(d);   /* (Jet 3.5: daorep3.inc, Phase 53 part 2) */
     if (d->version != 40) {
         dao_raise(3251, "DAO.Properties", "Operation is not supported for this type of object.");
         return -1;
@@ -815,7 +925,7 @@ static int rep_make_replicable(ddb *d)
     rep_prop_text(s, 'D', "", 0, "", "Replicable", 0x80, "T");
     rep_prop_bool(s, 'D', "", 0, "", "ReplicableBool", 0x80, 1);
     rep_prop_guid(s, 'D', "", "LastUpdater", 0x81, id);
-    rep_prop_bool(s, 'D', "", 0, "", "ColumnLevelTracking", 0x81, 1);
+    rep_prop_bool(s, 'D', "", 0, "", "ColumnLevelTracking", 0x81, rep_coltrack);
     if (d->tds) d->tds->loaded = 0;
     d->jetbase = -1;
     rep_triggers(d);
@@ -945,20 +1055,19 @@ static int rep_make_replica(ddb *d, const char *path, const char *desc, int opts
     rep_now(now);
     rep_host(host, sizeof host);
     int32_t nick2 = rep_new_nick();
-    float prio2 = (float)(ri.prio * 0.9);
+    float prio2 = rep_opt_vis != 1 ? 0.0f : rep_opt_prio >= 0 ? (float)rep_opt_prio : (float)(ri.prio * 0.9);   /* (JRO: local, anonymous 0) */
     rep_register(s);
     /* the source: a new generation for the new replica, the replica in its list */
     /* (Jet: the changes not yet in a generation and the new replica in one generation, VB6 oracle DEV-53 p2) */
     int g0 = (int)rep_int(s, 0, "SELECT MAX(s_Generation) FROM main.MSysGenHistory");
     int g = rep_close_gen(s, &ri);
+    rep_gen_addnick(s, -1, -1, nick2);          /* (the new replica has all the generations: its nickname in each) */
     unsigned char nb[8];
     rep_nick_bytes(nick2, nb); rep_nick_bytes(ri.nick, nb + 4);
     if (g > g0) {
         char *gl = rep_gen_guid(s, g);
         rep_guid_norm(gl, gg);
         free(gl);
-        sqlite3_stmt *un = rep_q(s, "UPDATE main.MSysGenHistory SET Nicknames = ?1 WHERE s_Generation = %d", g);
-        if (un) { sqlite3_bind_blob(un, 1, nb, 8, SQLITE_TRANSIENT); sqlite3_step(un); sqlite3_finalize(un); }
     } else {
         g = g0 + 1;
         rep_gen_rows(s, g, gg, gg, nb, 8, ri.nick);
@@ -970,22 +1079,35 @@ static int rep_make_replica(ddb *d, const char *path, const char *desc, int opts
     char sgn[40];
     if (rep_guid_norm(sg, sgn)) snprintf(sgn, sizeof sgn, "{00000000-0000-0000-0000-000000000000}");
     free(sg);
+    if (rep_v3)                                 /* (Jet 3.5: no Priority, Attributes; a partial replica's type 11) */
+        rep_x(s, "INSERT INTO main.MSysReplicas (ReplicaId, TransporterId, Description, Machinename, UNCPathname, SchemaVersion, SchemaGuid, "
+              "ReplicaType, ReadOnly, Nickname, ISentGen, ISentGuid, IRecGen, IRecGuid, LastExchange, Removed) VALUES "
+              "(%Q, %Q, %Q, %Q, %Q, %d, %Q, %d, %Q, %d, %d, %Q, %d, %Q, %Q, 0)",
+           id2, ta2, desc && *desc ? desc : "No description", host, np, sv, sgn, partial ? 11 : 0, ro ? "T" : "F", nick2, g, gg, g, gg, now);
+    else
     rep_x(s, "INSERT INTO main.MSysReplicas (ReplicaId, TransporterId, Description, Machinename, UNCPathname, SchemaVersion, SchemaGuid, "
           "ReplicaType, ReadOnly, Nickname, ISentGen, ISentGuid, IRecGen, IRecGuid, LastExchange, Priority, Removed, Attributes) VALUES "
-          "(%Q, %Q, %Q, %Q, %Q, %d, %Q, 0, %Q, %d, %d, %Q, %d, %Q, %Q, %.9g, 0, %d)",
-       id2, ta2, desc && *desc ? desc : "No description", host, np, sv, sgn, ro ? "T" : "F", nick2, g, gg, g, gg, now, (double)prio2,
-       4096 | (partial ? 1 : 0) | (ro ? 2 : 0));
+          "(%Q, %Q, %Q, %Q, %Q, %d, %Q, %d, %Q, %d, %d, %Q, %d, %Q, %Q, %.9g, 0, %d)",
+       id2, ta2, desc && *desc ? desc : "No description", host, np, sv, sgn, partial ? 11 : 0, ro ? "T" : "F", nick2, g, gg, g, gg, now, (double)prio2,
+       (rep_opt_vis << 12) | (partial ? 1 : 0) | (ro ? 2 : 0));
+    if (rep_opt_vis != 1) rep_x(s, "UPDATE main.MSysReplicas SET ProxyReplica = %Q WHERE ReplicaId = %Q", ri.id, id2);   /* (its parent) */
     rep_loc_set(s, id2, np);
     rep_x(s, "UPDATE main.MSysReplicas SET ISentGen = %d, ISentGuid = %Q, IRecGen = %d, IRecGuid = %Q, LastExchange = %Q WHERE ReplicaId = %Q",
        g, gg, g, gg, now, ri.id);
     rep_transp_desc(np, td, sizeof td);
     rep_quiet++;
+    if (rep_v3)
+        rep_x(s, "INSERT INTO main.MSysTranspAddress (TransporterId, TransporterDescription, Defunct, PublicFlag, CMCEnable, FSEnable, "
+              "s_Generation, s_Lineage) VALUES (%Q, %Q, 256, -1, 0, 0, 0, lb_rep_lin(%d, 1))", ta2, td, ri.nick);
+    else
     rep_x(s, "INSERT INTO main.MSysTranspAddress (TransporterId, TransporterDescription, Defunct, PublicFlag, CMCEnable, FSEnable, HTTPEnable, "
           "s_Generation, s_Lineage) VALUES (%Q, %Q, 256, -1, 0, 0, 0, 0, lb_rep_lin(%d, 2))", ta2, td, ri.nick);   /* (a change: 0) */
     rep_levels(s);
     rep_quiet--;
-    rep_prop_text(s, 'D', "", 0, "", "ReorderTables", 0x80, "F");
-    rep_prop_guid(s, 'D', "", "MostRecentSyncPartner", 0, id2);
+    if (!rep_v3) {
+        rep_prop_text(s, 'D', "", 0, "", "ReorderTables", 0x80, "F");
+        rep_prop_guid(s, 'D', "", "MostRecentSyncPartner", 0, id2);
+    }
     d->jetbase = -1;
     if (db_export(d) || rep_copy_file(d->jetfile, np)) {
         free(np);
@@ -1001,11 +1123,13 @@ static int rep_make_replica(ddb *d, const char *path, const char *desc, int opts
     rep_register(t);
     rep_quiet++;
     rep_prop_guid(t, 'D', "", "ReplicaId", 0x80, id2);
-    rep_prop_single(t, 'D', "", "ReplicaPriority", 0x80, prio2);
-    rep_prop_guid(t, 'D', "", "MostRecentSyncPartner", 0, ri.id);
+    if (!rep_v3) {
+        rep_prop_single(t, 'D', "", "ReplicaPriority", 0x80, prio2);
+        rep_prop_guid(t, 'D', "", "MostRecentSyncPartner", 0, ri.id);
+    }
     if (partial) rep_prop_text(t, 'D', "", 0, "", "PartialClean", 0x80, "T");
     /* (the new replica's own address: its change there, as Jet) */
-    rep_x(t, "UPDATE main.MSysTranspAddress SET s_Generation = 0, s_Lineage = lb_rep_lin(%d, 2) WHERE TransporterId = %Q", nick2, ta2);
+    rep_x(t, "UPDATE main.MSysTranspAddress SET s_Generation = 0, s_Lineage = lb_rep_lin(%d, %d) WHERE TransporterId = %Q", nick2, rep_v3 ? 1 : 2, ta2);
     rep_x(t, "UPDATE main.MSysReplicas SET ISentGen = %d, ISentGuid = %Q, IRecGen = %d, IRecGuid = %Q WHERE ReplicaId = %Q", g, gg, g, gg, ri.id);
     rep_x(t, "DELETE FROM main.MSysExchangeLog");
     {   /* the tables of this database alone (KeepLocal) are not in the replica */
@@ -1092,6 +1216,7 @@ typedef struct repex {                         /* one direction of an exchange *
     int skipa;                                  /* a's generation that came from b in this exchange: not sent back */
     int ins, upd, del, sent, tomb, side, errs;
     int nmerge; char (*merge)[2][300];          /* the rows both changed (merged): table, s_GUID (Phase 53) */
+    int oneway;                                 /* an export or an import only: a's rows stay as they are (VB6 p8) */
 } repex;
 
 static int rep_gen_b(repex *x)                  /* b's generation for what it receives (made the first time) */
@@ -1505,7 +1630,7 @@ static void rep_send_table(repex *x, const reptab *tt, const char *filter)
         }
         jb_f(&ua, " WHERE rowid = ?%d", nc + 1);
         sqlite3_stmt *wa = 0;
-        if (sqlite3_prepare_v2(A, ua.p, -1, &wa, 0) == SQLITE_OK) {
+        if (!x->oneway && sqlite3_prepare_v2(A, ua.p, -1, &wa, 0) == SQLITE_OK) {
             for (int i = 0; i < nc; i++) {
                 if (i == igen || isgen[i]) continue;
                 int uk = -1;
@@ -1658,38 +1783,58 @@ static void rep_copy_conflicts(sqlite3 *A, sqlite3 *B)
 /* the replicas a knows that b does not: in b's list */
 static void rep_merge_replicas(sqlite3 *A, sqlite3 *B)
 {
+    /* (the columns both have: Jet 3.5's MSysReplicas has fewer) */
+    jbuf cl = { 0 };
+    int n = 0;
+    sqlite3_stmt *pi = rep_q(A, "PRAGMA main.table_info(MSysReplicas)");
+    while (pi && sqlite3_step(pi) == SQLITE_ROW) {
+        const char *c = (const char *)sqlite3_column_text(pi, 1);
+        if (!c || !strcasecmp(c, "ISentGen") || !strcasecmp(c, "ISentGuid") || !strcasecmp(c, "IRecGen") || !strcasecmp(c, "IRecGuid") ||
+            !strcasecmp(c, "HostInfo") || !strcasecmp(c, "SynchHooks") || !strcasecmp(c, "LastScheduledExchange") || !rep_has_field(B, "MSysReplicas", c)) continue;
+        char *q = sqlite3_mprintf("\"%w\"", c);
+        jb_f(&cl, "%s%s", n++ ? ", " : "", q);
+        sqlite3_free(q);
+    }
+    sqlite3_finalize(pi);
+    if (!n) return;
     sqlite3_stmt *st = rep_q(A, "SELECT rowid, ReplicaId FROM main.MSysReplicas");
     while (st && sqlite3_step(st) == SQLITE_ROW) {
         const char *id = (const char *)sqlite3_column_text(st, 1);
         if (!id || rep_int(B, 0, "SELECT 1 FROM main.MSysReplicas WHERE ReplicaId = %Q", id) == 1) continue;
-        sqlite3_stmt *rd = rep_q(A, "SELECT ReplicaId, TransporterId, Description, Machinename, Pathname, UNCPathname, SchemaVersion, SchemaGuid, "
-                                 "ProxyReplica, ReplicaType, ReadOnly, Nickname, LastExchange, Priority, Removed, Attributes FROM main.MSysReplicas WHERE rowid = %lld",
-                              sqlite3_column_int64(st, 0));
+        sqlite3_stmt *rd = rep_q(A, "SELECT %s FROM main.MSysReplicas WHERE rowid = %lld", cl.p, sqlite3_column_int64(st, 0));
         if (rd && sqlite3_step(rd) == SQLITE_ROW) {
-            sqlite3_stmt *w = rep_q(B, "INSERT INTO main.MSysReplicas (ReplicaId, TransporterId, Description, Machinename, Pathname, UNCPathname, "
-                                    "SchemaVersion, SchemaGuid, ProxyReplica, ReplicaType, ReadOnly, Nickname, LastExchange, Priority, Removed, Attributes, "
-                                    "ISentGen, ISentGuid, IRecGen, IRecGuid) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, "
-                                    "0, '{00000000-0000-0000-0000-000000000000}', 0, '{00000000-0000-0000-0000-000000000000}')");
-            for (int i = 0; w && i < 16; i++) sqlite3_bind_value(w, i + 1, sqlite3_column_value(rd, i));
-            if (w) sqlite3_step(w);
+            jbuf ins = { 0 };
+            jb_f(&ins, "INSERT INTO main.MSysReplicas (%s, ISentGen, ISentGuid, IRecGen, IRecGuid) VALUES (", cl.p);
+            for (int i = 0; i < n; i++) jb_f(&ins, "?%d, ", i + 1);
+            jb_s(&ins, "0, '{00000000-0000-0000-0000-000000000000}', 0, '{00000000-0000-0000-0000-000000000000}')");
+            sqlite3_stmt *w = 0;
+            if (sqlite3_prepare_v2(B, ins.p, -1, &w, 0) == SQLITE_OK) {
+                for (int i = 0; i < n; i++) sqlite3_bind_value(w, i + 1, sqlite3_column_value(rd, i));
+                sqlite3_step(w);
+            }
             sqlite3_finalize(w);
+            jb_free(&ins);
         }
         sqlite3_finalize(rd);
     }
     sqlite3_finalize(st);
+    jb_free(&cl);
 }
 
+/* one replica's row of an exchange: x what it received (the rows inserted, updated, deleted there), y what it sent (Jet's
+ * RowsSent, TombstonesSent: VB6 oracle DEV-53 p9) */
 static void rep_log_exchange(ddb *d, const char *xid, int32_t rnick, const char *rta, int here, int type, const char *start, repex *x, int sendgen,
-                             int schsent, int schrecv)
+                             int schsent, int schrecv, const char *transp, repex *y)
 {
+    if (!transp) transp = "DIRECT";
     char now[24];
     rep_now(now);
     rep_x(d->db, "INSERT INTO main.MSysExchangeLog (ExchangeID, RemoteNickname, TransporterId, InitiatedHere, Scheduled, ExchangeType, Status, "
               "TransportType, ActualTransportType, StartTime, LastCommunication, SendGen, SchemaVersion, TableCount, RowsInserted, RowsDeleted, "
               "RowsUpdated, RowsSent, TombstonesSent, ErrorsGenerated, SideTableRows, SchemaChangesSent, SchemaChangesReceived) VALUES "
-              "(%Q, %d, %Q, %d, 0, %d, 2, 'DIRECT', 'DIRECT', %Q, %Q, %d, %d, 0, %d, %d, %d, %d, %d, %d, %d, %d, %d)",
-       xid, rnick, rta ? rta : "{00000000-0000-0000-0000-000000000000}", here ? -1 : 0, type, start, now, sendgen, rep_sch_max(d->db),
-       x ? x->ins : 0, x ? x->del : 0, x ? x->upd : 0, x ? x->sent : 0, x ? x->tomb : 0, x ? x->errs : 0, x ? x->side : 0, schsent, schrecv);
+              "(%Q, %d, %Q, %d, 0, %d, 2, %Q, %Q, %Q, %Q, %d, %d, 0, %d, %d, %d, %d, %d, %d, %d, %d, %d)",
+       xid, rnick, rta ? rta : "{00000000-0000-0000-0000-000000000000}", here ? -1 : 0, type, transp, transp, start, now, sendgen, rep_sch_max(d->db),
+       x ? x->ins : 0, x ? x->del : 0, x ? x->upd : 0, y ? y->sent : 0, y ? y->tomb : 0, x ? x->errs : 0, x ? x->side : 0, schsent, schrecv);
 }
 
 /* the filter of a partial replica for a table (SQLite text, malloc), 0: no row: its ReplicaFilter, or the records of a
@@ -1836,7 +1981,9 @@ static int rep_direction(repex *x)
     for (int i = 0; i < n; i++) {
         char *flt = x->bi->partial ? rep_filter_sql(B, tt[i].guid) : 0;
         if (x->bi->partial && !tt[i].sys && !flt) { continue; }   /* a partial replica: only the tables of its filters */
+        int c0[4] = { x->ins, x->upd, x->del, x->sent };
         rep_send_table(x, &tt[i], flt);
+        if (tt[i].sys) { x->ins = c0[0]; x->upd = c0[1]; x->del = c0[2]; x->sent = c0[3]; }   /* (Jet counts the user's rows only: p9) */
         if (x->bi->partial && !x->ai->partial && !tt[i].sys) rep_partial_fill(x, &tt[i], flt, 0);
         free(flt);
     }
@@ -1852,12 +1999,24 @@ static int rep_direction(repex *x)
     rep_copy_conflicts(A, B);
     char now[24];
     rep_now(now);
+    if (x->ga > x->hw) rep_gen_addnick(A, x->hw, x->ga, x->bi->nick);   /* (b has a's generations now: Jet's Nicknames) */
     rep_x(A, "UPDATE main.MSysReplicas SET ISentGen = %d, ISentGuid = %Q, LastExchange = %Q WHERE ReplicaId = %Q", x->ga, x->gaguid ? x->gaguid : "", now, x->bi->id);
     rep_x(B, "UPDATE main.MSysReplicas SET IRecGen = %d, IRecGuid = %Q, LastExchange = %Q WHERE ReplicaId = %Q", x->ga, x->gaguid ? x->gaguid : "", now, x->ai->id);
     return 0;
 }
 
+#include "daorep3.inc"                         /* (Phase 53 part 2: the replication of Jet 3.5) */
+/* what each of two replicas has received of the other's generations (its IRecGen): the other's Nicknames of them (Jet marks
+ * them at the next exchange, VB6 oracle DEV-53 p9) */
+static void rep_gen_known(sqlite3 *D, const repinfo *di, sqlite3 *P, const repinfo *pi)
+{
+    int dr = (int)rep_int(D, 0, "SELECT IRecGen FROM main.MSysReplicas WHERE ReplicaId = %Q", pi->id);
+    int pr = (int)rep_int(P, 0, "SELECT IRecGen FROM main.MSysReplicas WHERE ReplicaId = %Q", di->id);
+    if (dr > 0) rep_gen_addnick(P, -1, dr, di->nick);
+    if (pr > 0) rep_gen_addnick(D, -1, pr, pi->nick);
+}
 static int rep_sync_internet(ddb *d, const char *addr, int type);    /* (daorepnet.inc) */
+static void rep_exchange(ddb *d, repinfo *rip, ddb *p, repinfo *pip, int type, const char *transp);
 static void rep_merge_gen(ddb *d, repinfo *di, ddb *p, repinfo *pi, repex *e1, repex *e2)
 {
     sqlite3 *D = d->db, *P = p->db;
@@ -1872,7 +2031,9 @@ static void rep_merge_gen(ddb *d, repinfo *di, ddb *p, repinfo *pi, repex *e1, r
     unsigned char nb[8];
     rep_nick_bytes(pi->nick, nb); rep_nick_bytes(di->nick, nb + 4);
     sqlite3 *both[2] = { D, P };
+    repex *one = e1->a && e1->oneway ? e1 : e2->a && e2->oneway ? e2 : 0;   /* (an export or import: the receiver only) */
     for (int k = 0; k < 2; k++) {
+        if (one && both[k] != one->b->db) continue;
         rep_gen_rows(both[k], g, gl, gl, nb, 8, who);
         rep_x(both[k], "INSERT INTO main.MSysOthersHistory (s_Generation, GuidLocal, Nickname, [Date]) VALUES (%d, %Q, %d, %Q)", g, gl, who, now);
     }
@@ -1910,6 +2071,7 @@ static void rep_merge_gen(ddb *d, repinfo *di, ddb *p, repinfo *pi, repex *e1, r
                 sqlite3_bind_text(rd, 1, gu, -1, SQLITE_TRANSIENT);
                 if (sqlite3_step(rd) == SQLITE_ROW) {
                     for (int k = 0; k < 2; k++) {
+                        if (x->oneway && both[k] != x->b->db) continue;   /* (one way: the sender's row stays, p8) */
                         if (sqlite3_prepare_v2(both[k], upd.p, -1, &wr, 0) != SQLITE_OK) continue;
                         for (int c = 0; c < nc; c++) sqlite3_bind_value(wr, c + 1, sqlite3_column_value(rd, c));
                         sqlite3_bind_text(wr, nc + 1, gu, -1, SQLITE_TRANSIENT);
@@ -1925,6 +2087,7 @@ static void rep_merge_gen(ddb *d, repinfo *di, ddb *p, repinfo *pi, repex *e1, r
         }
     }
     rep_quiet--;
+    if (one) return;
     rep_x(D, "UPDATE main.MSysReplicas SET ISentGen = %d, ISentGuid = %Q, IRecGen = %d, IRecGuid = %Q WHERE ReplicaId = %Q", g, gl, g, gl, pi->id);
     rep_x(P, "UPDATE main.MSysReplicas SET ISentGen = %d, ISentGuid = %Q, IRecGen = %d, IRecGuid = %Q WHERE ReplicaId = %Q", g, gl, g, gl, di->id);
 }
@@ -1958,7 +2121,13 @@ static int rep_synchronize(ddb *d, const char *path, int type)
     repinfo pi;
     rep_info(p->db, &pi);
     int r = 0;
-    if (!pi.on || strcasecmp(pi.set, ri.set)) {
+    if (rep_jro && !pi.on) {
+        dao_raise(3486, "DAO.Database", "Synchronizing with a non-replicated database is not allowed. The '%s' database is not a Design Master or replica.", path);
+        r = -1;
+    } else if (rep_jro && strcasecmp(pi.set, ri.set)) {
+        dao_raise(3486, "DAO.Database", "The two replicas you are attempting to synchronize are from different replica sets.");
+        r = -1;
+    } else if (!pi.on || strcasecmp(pi.set, ri.set)) {
         dao_raise(3486, "DAO.Database", "You cannot synchronize replicas that belong to different replica sets.");
         r = -1;
     } else if (!strcasecmp(pi.id, ri.id)) {
@@ -1968,7 +2137,21 @@ static int rep_synchronize(ddb *d, const char *path, int type)
         dao_raise(3561, "DAO.Database", "The two members of the replica set you are attempting to synchronize are both Design Masters.");
         r = -1;
     }
-    if (!r) {
+    if (!r) rep_exchange(d, &ri, p, &pi, type, "DIRECT");
+    p->jetbase = -1;
+    db_close(p);
+    vb_orelease(o);
+    if (!r) { d->jetbase = -1; db_export(d); }
+    return r;
+}
+
+/* an exchange of two replicas of a set (both open): the design, the rows both ways or one, the logs (Phase 53 part 2: of
+ * Synchronize, the indirect and Internet exchanges, PopulatePartial) */
+static void rep_exchange(ddb *d, repinfo *rip, ddb *p, repinfo *pip, int type, const char *transp)
+{
+    if (rep_is_v3(d->db)) { rep_exchange3(d, rip, p, pip, type, transp); return; }   /* (Jet 3.5: daorep3.inc) */
+    repinfo ri = *rip, pi = *pip;
+    {
         rep_register(d->db); rep_register(p->db);
         char xid[40], start[24];
         rep_guid_new(xid);
@@ -1981,8 +2164,10 @@ static int rep_synchronize(ddb *d, const char *path, int type)
         int ga = rep_close_gen(d->db, &ri), gp = rep_close_gen(p->db, &pi);
         rep_merge_replicas(d->db, p->db);
         rep_merge_replicas(p->db, d->db);
+        rep_gen_known(d->db, &ri, p->db, &pi);
         repex e1 = { 0 }, e2 = { 0 };
         int got = 0;                            /* d's generation of what came from p (not sent back) */
+        e1.oneway = e2.oneway = type != 4;
         if (type == 2 || type == 4) {
             e2.a = p; e2.b = d; e2.ai = &pi; e2.bi = &ri;
             e2.ga = gp; e2.gaguid = rep_gen_guid(p->db, gp);
@@ -2002,20 +2187,17 @@ static int rep_synchronize(ddb *d, const char *path, int type)
         free(e1.merge); free(e2.merge);
         char *rta = rep_text(p->db, "SELECT TransporterId FROM main.MSysReplicas WHERE ReplicaId = %Q", pi.id);
         char *lta = rep_text(d->db, "SELECT TransporterId FROM main.MSysReplicas WHERE ReplicaId = %Q", ri.id);
-        int sendgen = type == 2 ? ga : e1.ga;
-        rep_log_exchange(d, xid, pi.nick, rta, 1, type, start, type == 2 ? &e2 : &e1, sendgen, sch_p, sch_d);
-        rep_log_exchange(p, xid, ri.nick, lta, 0, type, start, type == 2 ? &e2 : &e1, sendgen, sch_d, sch_p);
+        /* (SendGen: the initiator's own last generation, the partner's last one: VB6 oracle DEV-53 p9) */
+        int sendgen = ga, psendgen = (int)rep_int(p->db, 0, "SELECT MAX(s_Generation) FROM main.MSysGenHistory");
+        rep_log_exchange(d, xid, pi.nick, rta, 1, type, start, &e2, sendgen, sch_p, sch_d, transp, &e1);
+        rep_log_exchange(p, xid, ri.nick, lta, 0, type, start, &e1, psendgen, sch_d, sch_p, transp, &e2);
         free(rta); free(lta);
         free(e1.gaguid); free(e2.gaguid);
         rep_prop_guid(d->db, 'D', "", "MostRecentSyncPartner", 0, pi.id);
         rep_prop_guid(p->db, 'D', "", "MostRecentSyncPartner", 0, ri.id);
         if (d->tds) d->tds->loaded = 0;
+        if (p->tds) p->tds->loaded = 0;
     }
-    p->jetbase = -1;
-    db_close(p);
-    vb_orelease(o);
-    if (!r) { d->jetbase = -1; db_export(d); }
-    return r;
 }
 
 /* PopulatePartial path: the rows of the filters from a full replica, the others out */
@@ -2023,7 +2205,11 @@ static int rep_populate(ddb *d, const char *path)
 {
     repinfo ri;
     rep_info(d->db, &ri);
-    if (!ri.on || !ri.partial) { dao_raise(3593, "DAO.Database", "You cannot populate a replica that is not a partial replica."); return -1; }
+    if (!ri.on || !ri.partial) {
+        if (rep_jro) dao_raise(3478, "DAO.Database", "The replica is not a partial replica.");
+        else dao_raise(3593, "DAO.Database", "You cannot populate a replica that is not a partial replica.");
+        return -1;
+    }
     char *np = native_path(path);
     if (!rep_file_exists(np)) { dao_raise(3024, "DAO.Database", "Could not find file '%s'.", path); free(np); return -1; }
     vbobj o = db_open((dws *)vb_oid(dao_workspace0()), np, 0, 0, "");
@@ -2038,17 +2224,66 @@ static int rep_populate(ddb *d, const char *path)
         dao_raise(3486, "DAO.Database", "You cannot synchronize replicas that belong to different replica sets.");
         r = -1;
     } else {
-        rep_register(d->db);
+        rep_register(d->db); rep_register(p->db);
+        rep_levels(d->db); rep_levels(p->db);
+        /* (the design of the full replica first: Jet 3.5's partial replica gets its new tables and fields, VB6 oracle p5) */
+        rep_sch_exchange(p, d, &pi, &ri);
         rep_levels(d->db);
+        /* first the partial replica's own changes go to the full replica: an exchange (type 1, export) that both log, the
+         * partial replica's generation (made even when it has no change), the full one's of what it got, as Jet (VB6
+         * oracle DEV-53 p9, Phase 53 part 2) */
+        {
+            char xid[40], start[24];
+            rep_guid_new(xid); rep_now(start);
+            int ga = rep_close_gen(d->db, &ri);
+            if (ga <= (int)rep_int(d->db, 0, "SELECT ISentGen FROM main.MSysReplicas WHERE ReplicaId = %Q", pi.id)) {
+                char gl[40], now[24];
+                unsigned char nb[4];
+                ga = (int)rep_int(d->db, 0, "SELECT MAX(s_Generation) FROM main.MSysGenHistory") + 1;
+                rep_guid_new(gl); rep_now(now);
+                rep_nick_bytes(ri.nick, nb);
+                rep_gen_rows(d->db, ga, gl, gl, nb, 4, ri.nick);
+                rep_x(d->db, "INSERT INTO main.MSysOthersHistory (s_Generation, GuidLocal, Nickname, [Date]) VALUES (%d, %Q, %d, %Q)", ga, gl, ri.nick, now);
+            }
+            rep_close_gen(p->db, &pi);
+            rep_gen_known(d->db, &ri, p->db, &pi);      /* (the lists of replicas are not merged: d_rep42) */
+            repex e1 = { 0 };
+            e1.a = d; e1.b = p; e1.ai = &ri; e1.bi = &pi;
+            e1.ga = ga; e1.gaguid = rep_gen_guid(d->db, ga);
+            if (rep_v3) {                       /* (Jet 3.5: its exchange, daorep3.inc) */
+                repex3 e3;
+                memset(&e3, 0, sizeof e3);
+                e3.x = e1; e3.init = d;
+                rep_direction3(&e3);
+                free(e3.map);
+                e1 = e3.x;
+            } else {
+                rep_direction(&e1);
+                if (e1.ga > e1.hw && !e1.gb) rep_gen_b(&e1);
+            }
+            int psend = (int)rep_int(p->db, 0, "SELECT ISentGen FROM main.MSysReplicas WHERE ReplicaId = %Q", ri.id);
+            char *rta = rep_text(p->db, "SELECT TransporterId FROM main.MSysReplicas WHERE ReplicaId = %Q", pi.id);
+            char *lta = rep_text(d->db, "SELECT TransporterId FROM main.MSysReplicas WHERE ReplicaId = %Q", ri.id);
+            rep_log_exchange(d, xid, pi.nick, rta, 1, 1, start, 0, ga, 0, 0, "DIRECT", &e1);
+            rep_log_exchange(p, xid, ri.nick, lta, 0, 1, start, &e1, psend, 0, 0, "DIRECT", 0);
+            free(rta); free(lta); free(e1.gaguid); free(e1.merge);
+            if (e1.gb) {                       /* (both know the generation the full replica made of it) */
+                rep_x(d->db, "UPDATE main.MSysReplicas SET ISentGen = %d, ISentGuid = %Q, IRecGen = %d, IRecGuid = %Q WHERE ReplicaId = %Q",
+                      e1.gb, e1.gbguid, e1.gb, e1.gbguid, pi.id);
+                rep_x(d->db, "UPDATE main.MSysReplicas SET ISentGen = %d, ISentGuid = %Q WHERE ReplicaId = %Q", e1.gb, e1.gbguid, ri.id);
+            }
+            rep_prop_guid(d->db, 'D', "", "MostRecentSyncPartner", 0, pi.id);
+            p->jetbase = -1;
+        }
         reptab *tt;
         int n = rep_tables(d->db, &tt, 0);
         rep_quiet++;
         rep_x(d->db, "DELETE FROM main.MSysContents");
         for (int i = n - 1; i >= 0; i--) rep_x(d->db, "DELETE FROM main.\"%w\"", tt[i].name);   /* (the foreign tables first) */
         for (int i = 0; i < n; i++) {
-            char ct[300];                       /* (the full replica's conflict tables) */
+            char ct[300];                       /* (the full replica's conflict tables; Jet 3.5: the initiator's only) */
             snprintf(ct, sizeof ct, "%s_Conflict", tt[i].name);
-            if (rhas_table(p->db, ct) && !rhas_table(d->db, ct)) rep_conflict_table(d, tt[i].name, tt[i].guid);
+            if (!rep_v3 && rhas_table(p->db, ct) && !rhas_table(d->db, ct)) rep_conflict_table(d, tt[i].name, tt[i].guid);
             char *flt = rep_filter_sql(d->db, tt[i].guid);
             if (flt) {
                 /* the full replica's rows of the filter */
@@ -2066,7 +2301,7 @@ static int rep_populate(ddb *d, const char *path)
                 jb_f(&ins, "INSERT INTO main.\"%s\" (%s) VALUES (", tt[i].name, cl.p);
                 for (int k = 0; k < nc; k++) jb_f(&ins, "%s?%d", k ? ", " : "", k + 1);
                 jb_s(&ins, ")");
-                sqlite3_stmt *rd = rep_q(p->db, "SELECT %s FROM main.\"%w\" WHERE (%s)", cl.p, tt[i].name, flt);
+                sqlite3_stmt *rd = rep_q(p->db, "SELECT %s FROM main.\"%w\" WHERE (%s) ORDER BY rowid", cl.p, tt[i].name, flt);
                 sqlite3_stmt *wr = 0;
                 sqlite3_prepare_v2(d->db, ins.p, -1, &wr, 0);
                 while (rd && wr && sqlite3_step(rd) == SQLITE_ROW) {
@@ -2084,12 +2319,33 @@ static int rep_populate(ddb *d, const char *path)
         }
         rep_quiet--;
         rep_tables_free(tt, n);
-        rep_copy_conflicts(p->db, d->db);
+        if (!rep_v3) rep_copy_conflicts(p->db, d->db);
         rep_copy_missing(p->db, d->db, "MSysTombstone", "s_GUID");
+        /* the partial replica's rows are the full one's now: so are its generations (Jet copies MSysGenHistory and
+         * MSysOthersHistory, VB6 oracle DEV-53 p9) */
+        rep_x(d->db, "DELETE FROM main.MSysGenHistory");
+        rep_x(d->db, "DELETE FROM main.MSysOthersHistory");
+        rep_copy_missing(p->db, d->db, "MSysGenHistory", "GuidLocal");
+        {
+            sqlite3_stmt *oh = rep_q(p->db, "SELECT s_Generation, GuidLocal, Nickname, [Date] FROM main.MSysOthersHistory ORDER BY rowid");
+            sqlite3_stmt *ow = rep_q(d->db, "INSERT INTO main.MSysOthersHistory (s_Generation, GuidLocal, Nickname, [Date]) VALUES (?1, ?2, ?3, ?4)");
+            while (oh && ow && sqlite3_step(oh) == SQLITE_ROW) {
+                for (int k = 0; k < 4; k++) sqlite3_bind_value(ow, k + 1, sqlite3_column_value(oh, k));
+                sqlite3_step(ow);
+                sqlite3_reset(ow);
+            }
+            sqlite3_finalize(oh); sqlite3_finalize(ow);
+        }
+        {   /* (its own address: a change of its own after the fill, as Jet: its next exchange makes a generation, p9) */
+            char *ta = rep_text(d->db, "SELECT TransporterId FROM main.MSysReplicas WHERE ReplicaId = %Q", ri.id);
+            if (ta) rep_x(d->db, "UPDATE main.MSysTranspAddress SET s_Generation = 0, s_Lineage = lb_rep_bump(s_Lineage, %d) WHERE TransporterId = %Q", ri.nick, ta);
+            free(ta);
+        }
         rep_prop_text(d->db, 'D', "", 0, "", "PartialClean", 0x80, "F");
         rep_prop_text(d->db, 'D', "", 0, "", "FiltersOutOfSync", 0x80, "F");
         d->jetbase = -1;
     }
+    if (!r) p->jetbase = -1;
     db_close(p);
     vb_orelease(o);
     if (!r) db_export(d);
@@ -2212,3 +2468,5 @@ static int rep_props_append(dprop *p, vbobj owner)
 }
 
 #include "daorepnet.inc"                       /* (Phase 53: indirect and Internet exchanges) */
+#include "daorepmsg.inc"                       /* (Phase 53 part 2: the messages of the Synchronizers) */
+#include "daorepjro.inc"                       /* (Phase 53 part 2: JRO) */

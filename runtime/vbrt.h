@@ -355,6 +355,7 @@ extern VB_IMPORT const vb_class vb_cls_adox_catalog, vb_cls_adox_table, vb_cls_a
     vb_cls_adox_key, vb_cls_adox_view, vb_cls_adox_procedure, vb_cls_adox_tables, vb_cls_adox_columns,
     vb_cls_adox_indexes, vb_cls_adox_keys, vb_cls_adox_views, vb_cls_adox_procedures, vb_cls_adox_group,
     vb_cls_adox_user;
+extern VB_IMPORT const vb_class vb_cls_jro_replica, vb_cls_jro_jetengine, vb_cls_jro_filters, vb_cls_jro_filter;   /* JRO (Phase 53 part 2) */
 extern VB_IMPORT const vb_class vb_cls_bindingcollection, vb_cls_binding;
 /* RDO 2.0 (runtime/db/rdo.inc): the objects of MSRDO20.DLL; rdoEngine, the one engine of the program */
 extern VB_IMPORT const vb_class vb_cls_rdo_engine, vb_cls_rdo_environment, vb_cls_rdo_connection, vb_cls_rdo_query,

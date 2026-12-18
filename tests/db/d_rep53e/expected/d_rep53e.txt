@@ -1,0 +1,108 @@
+== 1 set (DBEngine 3.51)
+  all tables m.mdb: MSysACEs(80000000) MSysErrors(80000000) MSysExchangeLog(80000000) MSysGenHistory(80000000) MSysObjects(80000000) MSysOthersHistory(80000000) MSysQueries(80000000) MSysRelationships(80000000) MSysRepInfo(80000000) MSysReplicas(80000000) MSysRepLock(80000000) MSysSchChange(80000000) MSysSchedule(80000000) MSysTableGuids(80000000) MSysTombstone(80000000) MSysTranspAddress(80000000) T(0) 
+  db props: Replicable=T ReplicableBool=True ReplicaID=guid Version=3.0
+ m.mdb: DesignMaster=self
+  tables: T(0,T) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields Gen_M(0,4,4,2002) s_Generation(0,4,4,2002) s_GUID(0,15,16,2002,GenGUID()) s_Lineage(0,11,0,2002) ID(1,4,4,1) Name(2,10,30,2) N(3,4,4,1) M(4,12,0,2)
+   indexes PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T: 1/1/one/1/m1 1/2/two/2/m2 1/3/three/3/m3
+  relations:
+  sys: MSysSchChange=<err 3112> MSysSchemaProb=<err 3078> MSysTableGuids=<err 3112> MSysTombstone=<err 3112> MSysConflicts=<err 3078> MSysGenHistory=<err 3112> MSysExchangeLog=<err 3112>
+  all tables r.mdb: MSysACEs(80000000) MSysErrors(80000000) MSysExchangeLog(80000000) MSysGenHistory(80000000) MSysObjects(80000000) MSysOthersHistory(80000000) MSysQueries(80000000) MSysRelationships(80000000) MSysRepInfo(80000000) MSysReplicas(80000000) MSysRepLock(80000000) MSysSchChange(80000000) MSysSchedule(80000000) MSysTableGuids(80000000) MSysTombstone(80000000) MSysTranspAddress(80000000) T(0) 
+  db props: Replicable=T ReplicableBool=True ReplicaID=guid Version=3.0
+ r.mdb: DesignMaster=other
+  tables: T(0,T) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields Gen_M(0,4,4,2002) s_Generation(0,4,4,2002) s_GUID(0,15,16,2002,GenGUID()) s_Lineage(0,11,0,2002) ID(1,4,4,1) Name(2,10,30,2) N(3,4,4,1) M(4,12,0,2)
+   indexes PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T: 1/1/one/1/m1 1/2/two/2/m2 1/3/three/3/m3
+  relations:
+  sys: MSysSchChange=<err 3112> MSysSchemaProb=<err 3078> MSysTableGuids=<err 3112> MSysTombstone=<err 3112> MSysConflicts=<err 3078> MSysGenHistory=<err 3112> MSysExchangeLog=<err 3112>
+== 2 changes, Synchronize
+  err UPDATE T SET N = 9 WHERE ID = 1: 3073 [Operation must use an updatable query.]
+ m.mdb: DesignMaster=self
+  tables: T(0,T) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields Gen_M(0,4,4,2002) s_Generation(0,4,4,2002) s_GUID(0,15,16,2002,GenGUID()) s_Lineage(0,11,0,2002) ID(1,4,4,1) Name(2,10,30,2) N(3,4,4,1) M(4,12,0,2)
+   indexes PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T: 1/1/ONE/1/m1 1/2/two/22/m2 6/4/four/4/m4
+  relations:
+  sys: MSysSchChange=<err 3112> MSysSchemaProb=<err 3078> MSysTableGuids=<err 3112> MSysTombstone=<err 3112> MSysConflicts=<err 3078> MSysGenHistory=<err 3112> MSysExchangeLog=<err 3112>
+ r.mdb: DesignMaster=other
+  tables: T(0,T) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields Gen_M(0,4,4,2002) s_Generation(0,4,4,2002) s_GUID(0,15,16,2002,GenGUID()) s_Lineage(0,11,0,2002) ID(1,4,4,1) Name(2,10,30,2) N(3,4,4,1) M(4,12,0,2)
+   indexes PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T: 1/1/ONE/1/m1 1/2/two/22/m2 6/4/four/4/m4
+  relations:
+  sys: MSysSchChange=<err 3112> MSysSchemaProb=<err 3078> MSysTableGuids=<err 3112> MSysTombstone=<err 3112> MSysConflicts=<err 3078> MSysGenHistory=<err 3112> MSysExchangeLog=<err 3112>
+== 3 the same record, other fields (a conflict in Jet 3.5: the version of more changes wins)
+ m.mdb: DesignMaster=self
+  tables: T(0,T) T_Conflict(0,<err 3270>) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=T_Conflict
+   fields Gen_M(0,4,4,2002) s_Generation(0,4,4,2002) s_GUID(0,15,16,2002,GenGUID()) s_Lineage(0,11,0,2002) ID(1,4,4,1) Name(2,10,30,2) N(3,4,4,1) M(4,12,0,2)
+   indexes PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T: 8/1/ONE-R/1/m1-r 8/2/two/222/m2 6/4/FOUR-M/44/m4
+  table T_Conflict attr=0 Replicable=<err 3270> KeepLocal=T ConflictTable=
+   fields Gen_M(0,4,4,2002) s_Generation(0,4,4,2002) s_GUID(0,15,16,2002) s_Lineage(0,11,0,2002) ID(1,4,4,1) Name(2,10,30,2) N(3,4,4,1) M(4,12,0,2)
+   indexes s_GUID(s_GUID)
+  T_Conflict: 7/1/ONE/1/m1-m 1/2/M-two/22/m2
+  relations:
+  sys: MSysSchChange=<err 3112> MSysSchemaProb=<err 3078> MSysTableGuids=<err 3112> MSysTombstone=<err 3112> MSysConflicts=<err 3078> MSysGenHistory=<err 3112> MSysExchangeLog=<err 3112>
+ r.mdb: DesignMaster=other
+  tables: T(0,T) T_Conflict(0,<err 3270>) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=T_Conflict
+   fields Gen_M(0,4,4,2002) s_Generation(0,4,4,2002) s_GUID(0,15,16,2002,GenGUID()) s_Lineage(0,11,0,2002) ID(1,4,4,1) Name(2,10,30,2) N(3,4,4,1) M(4,12,0,2)
+   indexes PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T: 8/1/ONE-R/1/m1-r 1/2/two/222/m2 7/4/FOUR-M/44/m4
+  table T_Conflict attr=0 Replicable=<err 3270> KeepLocal=T ConflictTable=
+   fields Gen_M(0,4,4,2002) s_Generation(0,4,4,2002) s_GUID(0,15,16,2002) s_Lineage(0,11,0,2002) ID(1,4,4,1) Name(2,10,30,2) N(3,4,4,1) M(4,12,0,2)
+   indexes s_GUID(s_GUID)
+  T_Conflict: 0/4/four/4/m4-r
+  relations:
+  sys: MSysSchChange=<err 3112> MSysSchemaProb=<err 3078> MSysTableGuids=<err 3112> MSysTombstone=<err 3112> MSysConflicts=<err 3078> MSysGenHistory=<err 3112> MSysExchangeLog=<err 3112>
+== 4 design changes
+ m.mdb: DesignMaster=self
+  tables: T(0,T) T_Conflict(0,<err 3270>) T2(0,T) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=T_Conflict
+   fields Gen_M(0,4,4,2002) s_Generation(0,4,4,2002) s_GUID(0,15,16,2002,GenGUID()) s_Lineage(0,11,0,2002) ID(1,4,4,1) Name(2,10,30,2) N(3,4,4,1) M(4,12,0,2) X(9,10,10,2)
+   indexes ixN(N) PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T: 8/1/ONE-R/1/m1-r/x1 8/2/two/222/m2/x2 6/4/FOUR-M/44/m4/x4
+  table T2 attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields Gen_Z(0,4,4,2002) s_Generation(0,4,4,2002) s_GUID(0,15,16,2002,GenGUID()) s_Lineage(0,11,0,2002) K(1,4,4,1) S(2,10,20,2) Z(3,12,0,2)
+   indexes PK2(K,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T2: 0/1/s1/z1
+  relations:
+  sys: MSysSchChange=<err 3112> MSysSchemaProb=<err 3078> MSysTableGuids=<err 3112> MSysTombstone=<err 3112> MSysConflicts=<err 3078> MSysGenHistory=<err 3112> MSysExchangeLog=<err 3112>
+ r.mdb: DesignMaster=other
+  tables: T(0,T) T_Conflict(0,<err 3270>) T2(0,T) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=T_Conflict
+   fields Gen_M(0,4,4,2002) s_Generation(0,4,4,2002) s_GUID(0,15,16,2002,GenGUID()) s_Lineage(0,11,0,2002) ID(1,4,4,1) Name(2,10,30,2) N(3,4,4,1) M(4,12,0,2) X(9,10,10,2)
+   indexes ixN(N) PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T: 9/1/ONE-R/1/m1-r/x1 9/2/two/222/m2/x2 7/4/FOUR-M/44/m4/x4
+  table T2 attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields Gen_Z(0,4,4,2002) s_Generation(0,4,4,2002) s_GUID(0,15,16,2002,GenGUID()) s_Lineage(0,11,0,2002) K(1,4,4,1) S(2,10,20,2) Z(3,12,0,2)
+   indexes PK2(K,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T2: 9/1/s1/z1
+  relations:
+  sys: MSysSchChange=<err 3112> MSysSchemaProb=<err 3078> MSysTableGuids=<err 3112> MSysTombstone=<err 3112> MSysConflicts=<err 3078> MSysGenHistory=<err 3112> MSysExchangeLog=<err 3112>
+== 5 partial, read-only, Internet
+ pr.mdb: DesignMaster=other
+  tables: T(0,T) T2(0,T) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields Gen_M(0,4,4,2002) s_Generation(0,4,4,2002) s_GUID(0,15,16,2002,GenGUID()) s_Lineage(0,11,0,2002) ID(1,4,4,1) Name(2,10,30,2) N(3,4,4,1) M(4,12,0,2) X(9,10,10,2)
+   indexes ixN(N) PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T: 8/2/two/222/m2/x2 6/4/FOUR-M/44/m4/x4
+  relations:
+  sys: MSysSchChange=<err 3112> MSysSchemaProb=<err 3078> MSysTableGuids=<err 3112> MSysTombstone=<err 3112> MSysConflicts=<err 3078> MSysGenHistory=<err 3112> MSysExchangeLog=<err 3112>
+ ro.mdb: DesignMaster=other
+  tables: T(0,T) T2(0,T) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields Gen_M(0,4,4,2002) s_Generation(0,4,4,2002) s_GUID(0,15,16,2002,GenGUID()) s_Lineage(0,11,0,2002) ID(1,4,4,1) Name(2,10,30,2) N(3,4,4,1) M(4,12,0,2) X(9,10,10,2)
+   indexes ixN(N) PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T: 9/1/ONE-R/1/m1-r/x1 9/2/two/222/m2/x2 9/4/FOUR-M/44/m4/x4
+  relations:
+  sys: MSysSchChange=<err 3112> MSysSchemaProb=<err 3078> MSysTableGuids=<err 3112> MSysTombstone=<err 3112> MSysConflicts=<err 3078> MSysGenHistory=<err 3112> MSysExchangeLog=<err 3112>
+  err Internet: 3685 [Invalid HTTP address.]
+== end

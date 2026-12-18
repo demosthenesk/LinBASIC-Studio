@@ -468,7 +468,9 @@ typedef struct mindex { char *name; char *fields; int primary, unique, required,
 static int load_meta(ddb *d, const char *table, mfield **fs, int *nf, mindex **is, int *ni)
 {
     *fs = 0; *nf = 0; *is = 0; *ni = 0;
-    sqlite3_stmt *st = prep(d, "SELECT name, type, size, attrs, required, allowzero, defval, vrule, vtext FROM MSysLB_Fields WHERE tbl = ?1 ORDER BY ord");
+    /* (Phase 53 part 2: the system fields of a replicated table of Jet 3.5 have the position 0: by name, before the others) */
+    sqlite3_stmt *st = prep(d, "SELECT name, type, size, attrs, required, allowzero, defval, vrule, vtext FROM MSysLB_Fields WHERE tbl = ?1 "
+                               "ORDER BY ord, CASE WHEN ord = 0 AND (IFNULL(misc, 0) & 262144) <> 0 THEN name END COLLATE NOCASE");
     if (!st) return -1;
     sqlite3_bind_text(st, 1, table, -1, SQLITE_STATIC);
     while (sqlite3_step(st) == SQLITE_ROW) {
@@ -1142,7 +1144,14 @@ int schema_add_field(ddb *d, const char *table, dfld *f)
     if (dup) { dao_raise(3191, "DAO.Fields", "Cannot define field more than once."); return 3191; }
     int r = begin(d);
     if (r) return r;
-    if (sql && n) {                             /* (the positions by their order: 0, 1, 2 ...) */
+    /* (Phase 53 part 2: a replicated table of Jet 3.5: the number of its fields + 1, nothing renumbered - VB6 oracle DEV-53
+     * p5) */
+    int rep3 = 0;
+    if (d->version == 30 && n) {
+        st = prep(d, "SELECT 1 FROM MSysLB_Fields WHERE tbl = ?1 AND name = 's_Lineage'");
+        if (st) { sqlite3_bind_text(st, 1, table, -1, SQLITE_STATIC); rep3 = sqlite3_step(st) == SQLITE_ROW; sqlite3_finalize(st); }
+    }
+    if (sql && n && !rep3) {                    /* (the positions by their order: 0, 1, 2 ...) */
         st = prep(d, "SELECT rowid, ord FROM MSysLB_Fields WHERE tbl = ?1 ORDER BY ord");
         jbuf s = { 0 };
         if (st) {
@@ -1159,7 +1168,8 @@ int schema_add_field(ddb *d, const char *table, dfld *f)
         jb_free(&s);
     }
     int ord = n;
-    if (!r && n) {
+    if (rep3) ord = n + 1;
+    else if (!r && n) {
         st = prep(d, "SELECT max(ord) FROM MSysLB_Fields WHERE tbl = ?1");
         if (st) { sqlite3_bind_text(st, 1, table, -1, SQLITE_STATIC); if (sqlite3_step(st) == SQLITE_ROW) ord = sqlite3_column_int(st, 0) + 1; sqlite3_finalize(st); }
     }
@@ -1649,10 +1659,23 @@ static int schema_ddl2(ddb *d, jsql *q)
 }
 
 /* ---------------------------------------------------------------- the lists */
+/* the order of Jet's names (its General sort: the punctuation before the digits, the digits before the letters; VB6
+ * oracle DEV-53 p5: T, T_Conflict, T2) */
+static int name_rank(unsigned char c)
+{
+    if (c >= 'a' && c <= 'z') c = (unsigned char)(c - 32);
+    if (c >= 'A' && c <= 'Z') return 0x300 + c;
+    if (c >= '0' && c <= '9') return 0x200 + c;
+    if (c < 0x80) return 0x100 + c;
+    return 0x400 + c;
+}
 static int cmp_name(const void *a, const void *b)
 {
-    return strcasecmp(obj_name(*(vbobj const *)a), obj_name(*(vbobj const *)b));
+    const unsigned char *x = (const unsigned char *)obj_name(*(vbobj const *)a), *y = (const unsigned char *)obj_name(*(vbobj const *)b);
+    for (; *x && *y; x++, y++) { int d = name_rank(*x) - name_rank(*y); if (d) return d; }
+    return (*x != 0) - (*y != 0);
 }
+int schema_rebuild_table(ddb *d, const char *table) { return build_table(d, table, 1); }
 void schema_list_tables(ddb *d, dcoll *c)
 {
     dao_odbc_sync(d);                           /* a database of ODBC: a copy of each table of the data source */

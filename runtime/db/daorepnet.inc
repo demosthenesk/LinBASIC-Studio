@@ -14,3 +14,5 @@ static int rep_sync_internet(ddb *d, const char *addr, int type)
     dao_raise(3685, "DAO.Database", "Invalid HTTP address.");
     return -1;
 }
+
+/* (Synchronize with jrSyncModeIndirect: daorepmsg.inc) */

@@ -493,6 +493,7 @@ static vbvar coll_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
             if (it->cls != &vb_cls_dao_field) { vb_raise(13); return vb_v_empty(); }
             int appended = c->owner->cls == &vb_cls_dao_index ? ((dix *)c->owner)->appended : ((drel *)c->owner)->appended;
             if (appended) { dao_raise(3219, coll_src(c), "Invalid operation."); return vb_v_empty(); }
+            if (c->kind == C_IXFIELDS && ((dfld *)it)->fk == FK_INDEX) ((dfld *)it)->appended = 1;  /* (its Attributes: 3219 from now on, VB6 oracle DEV-53 p9b) */
             break; }
         default:
             dao_raise(3219, coll_src(c), "Invalid operation.");
@@ -651,6 +652,11 @@ static vbvar engine_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, 
         for (char *p = a; *p; p++) if (*p == '\\') *p = '/';
         for (char *p = b; *p; p++) if (*p == '\\') *p = '/';
 #endif
+        {   /* (no such file: Jet's 3024, VB6 oracle DEV-53 p8) */
+            FILE *tf = fopen(a, "rb");
+            if (!tf) { dao_raise(3024, "DAO.DbEngine", "Could not find file '%s'.", src); return vb_v_empty(); }
+            fclose(tf);
+        }
         if (mdb_is_jet(a)) {
             int opts = name[0] == 'c' && argc > 3 && !dao_missing(argc, argv, 3) ? (int)vb_v2l(argv[3]) : 0;
             char *pwc = strdup(name[0] == 'c' && argc > 4 && !dao_missing(argc, argv, 4) ? dao_str(argv[4]) : "");
@@ -993,6 +999,10 @@ static char *jet_sqlite_copy(const char *file, int may)
     char *copy = jet_copy_path(file);
     struct stat a, b;
     int fresh = stat(copy, &b) == 0 && stat(file, &a) == 0 && b.st_mtime >= a.st_mtime;
+#ifndef _WIN32
+    /* (the same second: by the nanoseconds - a file made again at once after a copy of an older one, Phase 53 part 2) */
+    if (fresh && b.st_mtime == a.st_mtime && b.st_mtim.tv_nsec < a.st_mtim.tv_nsec) fresh = 0;
+#endif
     if (!may && stat(copy, &b) == 0) fresh = 1;   /* (another program has it open: the copy is the file now) */
     if (!fresh) {
         char err[512];
@@ -2236,7 +2246,11 @@ static vbvar field_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, v
         return vb_v_l(f->fk == FK_TABLE || f->fk == FK_QD ? f->size : 0);
     }
     if (!strcmp(name, "attributes")) {
-        if (set) { f->attrs = vb_v2l(argv[argc - 1]); return vb_v_empty(); }
+        if (set) {
+            /* a field in the Fields of an Index: Invalid operation (dbDescending is set before ix.Fields.Append) */
+            if (f->fk == FK_INDEX && f->appended) { dao_raise(3219, "DAO.Field", "Invalid operation."); return vb_v_empty(); }
+            f->attrs = vb_v2l(argv[argc - 1]); return vb_v_empty();
+        }
         return vb_v_l(f->attrs);
     }
     dtd *ft = appended && f->owner ? (dtd *)f->owner : 0;     /* an appended field's table: a change kept in the database */

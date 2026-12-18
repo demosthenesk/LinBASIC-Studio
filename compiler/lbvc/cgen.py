@@ -261,6 +261,10 @@ ADOX_TYPES = {'catalog': 'catalog', '_catalog': 'catalog', 'table': 'table', '_t
               'procedure': 'procedure', 'procedures': 'procedures', 'group': 'group', '_group': 'group',
               '_group25': 'group', 'user': 'user', '_user': 'user', '_user25': 'user'}
 ADOX_NEW = {'catalog', 'table', 'column', 'index', 'key', 'group', 'user'}
+# the classes of JRO, Jet and Replication Objects (runtime/db/jro.inc, Phase 53 part 2)
+JRO_TYPES = {'replica': 'replica', 'ireplica': 'replica', 'jetengine': 'jetengine', 'ijetengine': 'jetengine',
+             'filters': 'filters', 'filter': 'filter'}
+JRO_NEW = {'replica', 'jetengine'}
 # the classes of RDO 2.0 (runtime/db/rdo.inc); the collections are one class
 RDO_TYPES = {'rdoengine': 'engine', '_rdoengine': 'engine', 'rdoenvironment': 'environment',
              '_rdoenvironment': 'environment', 'rdoconnection': 'connection', '_rdoconnection': 'connection',
@@ -567,6 +571,12 @@ class Compiler:
             if new and t not in ADOX_NEW:
                 self.err("invalid use of New keyword", node)
             return 'O:adox.' + t
+        if 'jro' in self.typelibs and (lib == 'jro' or (not lib and short in ('replica', 'jetengine', 'ireplica',
+                                                                             'ijetengine', 'filters', 'filter'))) and short in JRO_TYPES:
+            t = JRO_TYPES[short]               # JRO (runtime/db/jro.inc)
+            if new and t not in JRO_NEW:
+                self.err("invalid use of New keyword", node)
+            return 'O:jro.' + t
         if lib == 'adox' and short in ('properties', 'property') and 'adox' in self.typelibs:   # (ADO's, in ADOX)
             return 'O:adodb.' + ADO_TYPES[short]
         if ({'rds', 'rdsserver'} & self.typelibs) and lib in ('', 'rds', 'rdsserver') and short in RDS_TYPES and \
@@ -2717,6 +2727,8 @@ class Compiler:
             return f"&vb_cls_ado_{t[8:]}"
         if t.startswith('O:adox.'):
             return f"&vb_cls_adox_{t[7:]}"
+        if t.startswith('O:jro.'):
+            return f"&vb_cls_jro_{t[6:]}"
         if t.startswith('O:rdo.'):
             return f"&vb_cls_rdo_{t[6:]}"
         if t.startswith('O:rds.'):
@@ -3492,8 +3504,8 @@ class Compiler:
         return []
 
     def needs_db(self):
-        return bool({'dao', 'adodb', 'adox', 'msbind', 'rdo', 'rds', 'rdsserver'} & self.typelibs) or self.uses_db or \
-            any(s.lower().startswith(('dao.dbengine', 'dao.privatedbengine', 'adodb.', 'ador.', 'adox.', 'rdo.', 'msrdo20.', 'rds.',
+        return bool({'dao', 'adodb', 'adox', 'jro', 'msbind', 'rdo', 'rds', 'rdsserver'} & self.typelibs) or self.uses_db or \
+            any(s.lower().startswith(('dao.dbengine', 'dao.privatedbengine', 'adodb.', 'ador.', 'adox.', 'jro.', 'rdo.', 'msrdo20.', 'rds.',
                                       'rdsserver.')) for s in self.strings)
 
     def check_init(self):
@@ -4147,7 +4159,7 @@ class ProcGen:
     # ---------------------------------------------------------------- expressions
     VBA_QUALS = {'vba', 'vb', 'strings', 'datetime', 'math', 'interaction', 'filesystem', 'conversion', 'information',
                  'financial', 'vbrun'}
-    LIB_QUALS = {'vba', 'vb', 'vbrun', 'stdole', 'dao', 'adodb', 'adox', 'msbind', 'rdo', 'rds', 'rdsserver', 'msrdc', 'msadodclib', 'msdatagridlib',
+    LIB_QUALS = {'vba', 'vb', 'vbrun', 'stdole', 'dao', 'adodb', 'adox', 'jro', 'msbind', 'rdo', 'rds', 'rdsserver', 'msrdc', 'msadodclib', 'msdatagridlib',
                  'msdatalistlib', 'msdatareportlib', 'mscomdlg', 'scripting', 'mscomctllib', 'mscomctl2',
                  'msflexgridlib', 'mshierarchicalflexgridlib', 'tabdlg', 'richtextlib', 'mschart20lib', 'mci',
                  'mscommlib', 'picclip', 'comctl3', 'sysinfolib', 'msdbctls', 'msdbgrid', 'stdformat', 'mswinsocklib', 'inetctlsobjects',
@@ -5542,6 +5554,8 @@ class ProcGen:
                    'O:adox.index': '_index', 'O:adox.key': '_key', 'O:adox.tables': 'tables', 'O:adox.columns': 'columns',
                    'O:adox.indexes': 'indexes', 'O:adox.keys': 'keys', 'O:adox.views': 'views',
                    'O:adox.procedures': 'procedures',
+                   'O:jro.replica': 'ireplica', 'O:jro.jetengine': 'ijetengine', 'O:jro.filters': 'filters',
+                   'O:jro.filter': 'filter',
                    'O:rdo.engine': '_rdoengine', 'O:rdo.environment': '_rdoenvironment',
                    'O:rdo.connection': '_rdoconnection', 'O:rdo.query': 'rdopreparedstatement',
                    'O:rdo.resultset': '_rdoresultset', 'O:rdo.column': '_rdocolumn', 'O:rdo.table': 'rdotable',

@@ -717,7 +717,34 @@ static void sec_tok(const char **p, char *out, int cap){
 }
 static int sec_kw(const char *a, const char *b){ return !jet_strcasecmp8(a,b); }
 /* check a Jet SQL statement (or a bare table name) against the user's permissions; raise + return the error, or 0 */
+/* Phase 53 part 2: Jet 3.5 denies reading the system tables of replication (MSysACEs of the replica): 3112 (VB6 oracle
+ * DEV-53 p5) */
+static int sec_rep3_noread(ddb *d, const char *sql, const char *src){
+    if (!d || d->version != 30 || !d->db || !sql) return 0;
+    const char *p = sql; char verb[32], tab[160] = ""; sec_tok(&p, verb, sizeof verb);
+    if (sec_kw(verb,"SELECT")) {               /* (the word FROM, wherever it is: SELECT COUNT(*) AS C FROM [X]) */
+        for (const char *f = p; *f; f++) {
+            if (strncasecmp(f, "FROM", 4) || (f > sql && (isalnum((unsigned char)f[-1]) || f[-1] == '_')) || isalnum((unsigned char)f[4]) || f[4] == '_') continue;
+            const char *q = f + 4; sec_tok(&q, tab, sizeof tab); break;
+        }
+    } else snprintf(tab, sizeof tab, "%s", verb);
+    static const char *const R[] = { "MSysRepInfo", "MSysReplicas", "MSysGenHistory", "MSysOthersHistory", "MSysExchangeLog",
+        "MSysSchChange", "MSysSchedule", "MSysTableGuids", "MSysTombstone", "MSysTranspAddress", "MSysErrors", "MSysRepLock",
+        "MSysSideTables", 0 };
+    int k = -1;
+    for (int i = 0; R[i] && k < 0; i++) if (!jet_strcasecmp8(tab, R[i])) k = i;
+    if (k < 0) return 0;
+    sqlite3_stmt *st = 0;
+    int on = 0;
+    if (sqlite3_prepare_v2(d->db, "SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = 'MSysReplicas'", -1, &st, 0) == SQLITE_OK)
+        on = sqlite3_step(st) == SQLITE_ROW;
+    sqlite3_finalize(st);
+    if (!on) return 0;
+    dao_raise(3112, src, "Record(s) cannot be read; no read permission on '%s'.", R[k]);
+    return 3112;
+}
 int sec_db_check_sql(ddb *d, const char *sql, const char *src){
+    if (sec_rep3_noread(d, sql, src)) return 3112;
     secdb *s = d->sec; if (!s) return 0; secdb_load(s); if (!s->secured) return 0;
     if (!sql) return 0;
     const char *p = sql; char verb[32]; sec_tok(&p, verb, sizeof verb);

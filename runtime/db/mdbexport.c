@@ -463,6 +463,12 @@ static void put_value(ex *e, jetcol *c, jv *v, sqlite3_stmt *st, int i)
         jet_val_set(v, b, 17);
         return; }
     default: {                                          /* text, memo */
+        if (ty == SQLITE_BLOB && !e->db->jet4) {         /* (bytes: Jet 3.5's MSysSchChange, Phase 53 part 2) */
+            int n = sqlite3_column_bytes(st, i);
+            if (c->type == JT_TEXT && c->len > 0 && n > c->len) n = c->len;
+            jet_val_set(v, n ? sqlite3_column_blob(st, i) : "", n);
+            return;
+        }
         int n;
         unsigned char *t = enc_text(e->db, (const char *)sqlite3_column_text(st, i), c->type == JT_TEXT ? (e->db->jet4 ? c->len / 2 : c->len) : 0, &n);
         jet_val_set(v, t, n);

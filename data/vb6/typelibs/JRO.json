@@ -1,0 +1,1037 @@
+{
+ "library": "JRO",
+ "short": "JRO",
+ "guid": "{AC3B8B4C-B6CA-11D1-9F31-00C04FC29D52}",
+ "version": "2.6",
+ "lcid": 1033,
+ "helpfile": "msjro.chm",
+ "file": "msjro.dll",
+ "types": [
+  {
+   "name": "ReplicaTypeEnum",
+   "kind": "enum",
+   "guid": "{D2D139DF-B6CA-11D1-9F31-00C04FC29D52}",
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "jrRepTypeNotReplicable",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "jrRepTypeDesignMaster",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "jrRepTypeFull",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "jrRepTypePartial",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "name": "VisibilityEnum",
+   "kind": "enum",
+   "guid": "{6877D21A-B6CE-11D1-9F31-00C04FC29D52}",
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "jrRepVisibilityGlobal",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "jrRepVisibilityLocal",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "jrRepVisibilityAnon",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "name": "UpdatabilityEnum",
+   "kind": "enum",
+   "guid": "{B42FBFF6-B6CF-11D1-9F31-00C04FC29D52}",
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "jrRepUpdFull",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "jrRepUpdReadOnly",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "name": "SyncTypeEnum",
+   "kind": "enum",
+   "guid": "{60C05416-B6D0-11D1-9F31-00C04FC29D52}",
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "jrSyncTypeExport",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "jrSyncTypeImport",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "jrSyncTypeImpExp",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "name": "SyncModeEnum",
+   "kind": "enum",
+   "guid": "{5EBA3970-061E-11D2-BB77-00C04FAE22DA}",
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "jrSyncModeIndirect",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "jrSyncModeDirect",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "jrSyncModeInternet",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "name": "FilterTypeEnum",
+   "kind": "enum",
+   "guid": "{72769F94-BF78-11D1-AC4D-00C04FC29F8F}",
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "jrFilterTypeTable",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "jrFilterTypeRelationship",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "name": "IReplica",
+   "kind": "dispatch",
+   "guid": "{D2D139E0-B6CA-11D1-9F31-00C04FC29D52}",
+   "flags": [
+    "dual",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "ActiveConnection",
+     "memid": 1610743808,
+     "kind": "func",
+     "invoke": "set",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Object",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 4261558
+    },
+    {
+     "name": "ActiveConnection",
+     "memid": 1610743808,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 4261558
+    },
+    {
+     "name": "ActiveConnection",
+     "memid": 1610743808,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Object",
+     "params": [
+      {
+       "name": "ppconn",
+       "type": "Object",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 4261558
+    },
+    {
+     "name": "ConflictFunction",
+     "memid": 1610743811,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pbstr",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 4261559
+    },
+    {
+     "name": "ConflictFunction",
+     "memid": 1610743811,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 4261559
+    },
+    {
+     "name": "ConflictTables",
+     "memid": 1610743813,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "ADODB._Recordset",
+     "params": [
+      {
+       "name": "pprset",
+       "type": "ADODB._Recordset",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ],
+       "byref2": true
+      }
+     ],
+     "helpcontext": 4261560
+    },
+    {
+     "name": "DesignMasterId",
+     "memid": 1610743814,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "pvar",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 4261562
+    },
+    {
+     "name": "DesignMasterId",
+     "memid": 1610743814,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 4261562
+    },
+    {
+     "name": "Priority",
+     "memid": 1610743816,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "pl",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 4261565
+    },
+    {
+     "name": "ReplicaId",
+     "memid": 1610743817,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "pvar",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 4261566
+    },
+    {
+     "name": "ReplicaType",
+     "memid": 1610743818,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "ReplicaTypeEnum",
+     "params": [
+      {
+       "name": "pl",
+       "type": "ReplicaTypeEnum",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 4261567
+    },
+    {
+     "name": "RetentionPeriod",
+     "memid": 1610743819,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "pl",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 4261568
+    },
+    {
+     "name": "RetentionPeriod",
+     "memid": 1610743819,
+     "kind": "func",
+     "invoke": "let",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "arg1",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 4261568
+    },
+    {
+     "name": "Visibility",
+     "memid": 1610743821,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "VisibilityEnum",
+     "params": [
+      {
+       "name": "pl",
+       "type": "VisibilityEnum",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 4261570
+    },
+    {
+     "name": "CreateReplica",
+     "memid": 1610743822,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "replicaName",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "description",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "ReplicaType",
+       "type": "ReplicaTypeEnum",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional",
+        "hasdefault"
+       ],
+       "default": 2
+      },
+      {
+       "name": "Visibility",
+       "type": "VisibilityEnum",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional",
+        "hasdefault"
+       ],
+       "default": 1
+      },
+      {
+       "name": "Priority",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional",
+        "hasdefault"
+       ],
+       "default": -1
+      },
+      {
+       "name": "updatability",
+       "type": "UpdatabilityEnum",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional",
+        "hasdefault"
+       ],
+       "default": 0
+      }
+     ],
+     "helpcontext": 4261576
+    },
+    {
+     "name": "GetObjectReplicability",
+     "memid": 1610743823,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Boolean",
+     "params": [
+      {
+       "name": "objectName",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "objectType",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "replicability",
+       "type": "Boolean",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 4261578
+    },
+    {
+     "name": "SetObjectReplicability",
+     "memid": 1610743824,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "objectName",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "objectType",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "replicability",
+       "type": "Boolean",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 4261585
+    },
+    {
+     "name": "MakeReplicable",
+     "memid": 1610743825,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "connectionString",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional",
+        "hasdefault"
+       ],
+       "default": ""
+      },
+      {
+       "name": "columnTracking",
+       "type": "Boolean",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional",
+        "hasdefault"
+       ],
+       "default": true
+      }
+     ],
+     "helpcontext": 4261580
+    },
+    {
+     "name": "PopulatePartial",
+     "memid": 1610743826,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "FullReplica",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 4261582
+    },
+    {
+     "name": "Synchronize",
+     "memid": 1610743827,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "target",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "syncType",
+       "type": "SyncTypeEnum",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional",
+        "hasdefault"
+       ],
+       "default": 3
+      },
+      {
+       "name": "syncMode",
+       "type": "SyncModeEnum",
+       "byref": false,
+       "flags": [
+        "in",
+        "optional",
+        "hasdefault"
+       ],
+       "default": 1
+      }
+     ],
+     "helpcontext": 4261586
+    },
+    {
+     "name": "Filters",
+     "memid": 1610743828,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Filters",
+     "params": [
+      {
+       "name": "ppFilters",
+       "type": "Filters",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ],
+       "byref2": true
+      }
+     ],
+     "helpcontext": 4261588
+    }
+   ]
+  },
+  {
+   "name": "Filters",
+   "kind": "dispatch",
+   "guid": "{D2D139E2-B6CA-11D1-9F31-00C04FC29D52}",
+   "flags": [
+    "dual",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "Refresh",
+     "memid": 1610743808,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [],
+     "helpcontext": 4261583
+    },
+    {
+     "name": "_NewEnum",
+     "memid": -4,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "IUnknown",
+     "params": [
+      {
+       "name": "ppvObject",
+       "type": "IUnknown",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "flags": [
+      "restricted"
+     ]
+    },
+    {
+     "name": "Count",
+     "memid": 1610743810,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "c",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 4261561
+    },
+    {
+     "name": "Item",
+     "memid": 0,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "Filter",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "ppvObject",
+       "type": "Filter",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ],
+       "byref2": true
+      }
+     ],
+     "helpcontext": 4261579
+    },
+    {
+     "name": "Append",
+     "memid": 1610743812,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "TableName",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "FilterType",
+       "type": "FilterTypeEnum",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "FilterCriteria",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 4261574
+    },
+    {
+     "name": "Delete",
+     "memid": 1610743813,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "Index",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 4261577
+    }
+   ]
+  },
+  {
+   "name": "Filter",
+   "kind": "dispatch",
+   "guid": "{D2D139E1-B6CA-11D1-9F31-00C04FC29D52}",
+   "flags": [
+    "dual",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "TableName",
+     "memid": 1610743808,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pbstr",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 4261569
+    },
+    {
+     "name": "FilterType",
+     "memid": 1610743809,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "FilterTypeEnum",
+     "params": [
+      {
+       "name": "ptype",
+       "type": "FilterTypeEnum",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 4261564
+    },
+    {
+     "name": "FilterCriteria",
+     "memid": 1610743810,
+     "kind": "func",
+     "invoke": "get",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pbstr",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "helpcontext": 4261563
+    }
+   ]
+  },
+  {
+   "name": "IJetEngine",
+   "kind": "dispatch",
+   "guid": "{9F63D980-FF25-11D1-BB6F-00C04FAE22DA}",
+   "flags": [
+    "dual",
+    "oleautomation",
+    "dispatchable"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "stdole.IDispatch",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "CompactDatabase",
+     "memid": 1610743808,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "SourceConnection",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "Destconnection",
+       "type": "String",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 4261575
+    },
+    {
+     "name": "RefreshCache",
+     "memid": 1610743809,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "Connection",
+       "type": "ADODB._Connection",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "helpcontext": 4261584
+    }
+   ]
+  },
+  {
+   "name": "Replica",
+   "kind": "coclass",
+   "guid": "{D2D139E3-B6CA-11D1-9F31-00C04FC29D52}",
+   "flags": [
+    "cancreate"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IReplica",
+     "default": true,
+     "source": false
+    }
+   ]
+  },
+  {
+   "name": "JetEngine",
+   "kind": "coclass",
+   "guid": "{DE88C160-FF2C-11D1-BB6F-00C04FAE22DA}",
+   "flags": [
+    "cancreate"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "IJetEngine",
+     "default": true,
+     "source": false
+    }
+   ]
+  }
+ ]
+}

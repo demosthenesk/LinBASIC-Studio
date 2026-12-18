@@ -27,21 +27,31 @@ static void sb_put(sbuf *b, const void *v, int n)
 static void sb_u8(sbuf *b, unsigned v) { unsigned char c = (unsigned char)v; sb_put(b, &c, 1); }
 static void sb_u16(sbuf *b, unsigned v) { unsigned char c[2] = { (unsigned char)v, (unsigned char)(v >> 8) }; sb_put(b, c, 2); }
 static void sb_u32(sbuf *b, uint32_t v) { unsigned char c[4]; put32(c, v); sb_put(b, c, 4); }
-static void sb_w(sbuf *b, const char *s)        /* UTF-16LE, no end */
+static void sb_w(sbuf *b, const char *s)        /* UTF-16LE, no end (Jet 3.5: the bytes of the text) */
 {
+    if (rep_v3) { sb_put(b, s ? s : "", s ? (int)strlen(s) : 0); return; }
     uint16_t *w = 0;
     int n = jet_utf8_to_utf16(s ? s : "", &w);
     for (int i = 0; i < n; i++) sb_u16(b, w[i]);
     free(w);
     if (!b->p) sb_put(b, "", 0);
 }
-static void sb_wz(sbuf *b, const char *s) { sb_w(b, s); sb_u16(b, 0); }
+static void sb_z(sbuf *b) { if (rep_v3) sb_u8(b, 0); else sb_u16(b, 0); }   /* the end of a text */
+static void sb_wz(sbuf *b, const char *s) { sb_w(b, s); sb_z(b); }
 static void sb_free(sbuf *b) { free(b->p); b->p = 0; b->n = 0; }
 static sbuf sbw(const char *s) { sbuf b = { 0, 0 }; sb_w(&b, s); return b; }
 static sbuf sb32(uint32_t v) { sbuf b = { 0, 0 }; sb_u32(&b, v); return b; }
 
 static char *rep_w2u(const unsigned char *p, int n)    /* UTF-16LE (to its first 0) -> UTF-8, malloc */
 {
+    if (rep_v3) {                               /* (Jet 3.5: the bytes, to the first 0) */
+        int k = 0;
+        while (k < n && p[k]) k++;
+        char *r = malloc((size_t)k + 1);
+        memcpy(r, p, (size_t)k);
+        r[k] = 0;
+        return r;
+    }
     int k = n / 2, m = 0;
     uint16_t *w = malloc((size_t)(k + 1) * 2);
     for (int i = 0; i < k; i++) {
@@ -63,6 +73,15 @@ static uint32_t rep_le(const unsigned char *p, int n)  /* a number of up to 4 by
 static int rep_wlist(const unsigned char *p, int n, char **out, int cap)
 {
     int k = 0, i = 0;
+    if (rep_v3) {                               /* (Jet 3.5: "+a\0-b\0\0" in bytes) */
+        while (i < n && k < cap && p[i]) {
+            int j = i;
+            while (j < n && p[j]) j++;
+            out[k++] = rep_w2u(p + i, j - i);
+            i = j + 1;
+        }
+        return k;
+    }
     while (i + 1 < n && k < cap) {
         int j = i;
         while (j + 1 < n && (p[j] | p[j + 1])) j += 2;
@@ -116,16 +135,26 @@ static int rep_jet_cb(int type, int size)       /* the bytes of a column of the 
     case dbCurrency: case dbDouble: case dbDate: return 8;
     case dbGUID: return 16;
     case dbDecimal: return 17;
-    case dbText: return (size ? size : 255) * 2;
+    case dbText: return (size ? size : 255) * (rep_v3 ? 1 : 2);
     case dbBinary: return size ? size : 255;
     default: return 0;
     }
 }
 /* JET_COLUMNDEF: cbStruct 24, columnid (its number, the type in the high byte), coltyp, the LCID, cbMax, grbit (1 fixed,
  * 0x2000 a system field, 0x200000 of replication, 0x800 a GUID Jet fills, 0x80000 a field of ALTER TABLE) */
+static int rep_v3_collate;                      /* Jet 3.5: wCollate of the columns of a table's script (0x100) */
 static void rep_coldef(sbuf *b, int colid, int type, int size, int fixed, uint32_t grx, int lcid, int cb)
 {
     int jt = type == dbDecimal ? 16 : type;
+    if (rep_v3) {                               /* (Jet 3.5: a JET_COLUMNDEF of 28 bytes, VB6 oracle DEV-53 p5) */
+        sb_u32(b, 28);
+        sb_u16(b, (unsigned)colid); sb_u8(b, 0); sb_u8(b, (unsigned)jt);
+        sb_u32(b, (uint32_t)jt);
+        sb_u16(b, 0); sb_u16(b, 0x409); sb_u16(b, 1252); sb_u16(b, (unsigned)rep_v3_collate);
+        sb_u32(b, (uint32_t)(cb >= 0 ? cb : rep_jet_cb(type, size)));
+        sb_u32(b, (fixed ? 1u : 0u) | (grx & ~0x280000u));
+        return;
+    }
     sb_u32(b, 24);
     sb_u16(b, (unsigned)colid); sb_u8(b, 0); sb_u8(b, (unsigned)jt);
     sb_u32(b, (uint32_t)jt);
@@ -155,7 +184,7 @@ static void rep_ixlist(sbuf *b, const char *fields)
         snprintf(one, sizeof one, "%s%s", (*p == '+' || *p == '-') ? "" : "+", p);
         sb_wz(b, one);
     }
-    sb_u16(b, 0);
+    sb_z(b);
     free(cp);
 }
 
@@ -193,7 +222,7 @@ static void rep_gen_field(ddb *d, const repinfo *ri, const char *t, const char *
     rep_prop_text(s, 'T', t, 1, c, "ColGeneration", 0x81, gn);
     if (logit) {
         sbuf t1 = sbw(t), t2 = sbw(gn), b1 = { 0, 0 };
-        rep_coldef(&b1, 0, dbLong, 4, 0, 0x202000, 0x409, 0);
+        rep_coldef(&b1, 0, dbLong, 4, 0, 0x202000, 0x409, rep_v3 ? 4 : 0);
         rep_sch_row(d, ri, 4, &t1, &t2, 0, 0, 0, &b1, 0, 0);
         rep_sch_colprop(d, ri, t, gn, 255);
         rep_sch_setprop(d, ri, t, c, "ColGeneration", sbw(gn), 10, 0x81);
@@ -217,9 +246,13 @@ static void rep_sch_script(ddb *d, const repinfo *ri, const char *t, const char 
     /* the columns: the user's by OrdinalPosition, then the system fields by name; their numbers in the file: the user's,
      * s_Lineage, s_ColLineage, s_GUID, s_Generation, the Gen_ fields */
     int nuser = (int)rep_int(s, 0, "SELECT count(*) FROM main.MSysLB_Fields WHERE tbl = %Q AND (IFNULL(misc, 0) & %d) = 0", t, LB_FLD_JETSYS);
-    sqlite3_stmt *st = rep_q(s, "SELECT name, type, size, attrs, ord, IFNULL(misc, 0) & %d FROM main.MSysLB_Fields WHERE tbl = %Q "
+    sqlite3_stmt *st = rep_v3                   /* (Jet 3.5: by OrdinalPosition, the system fields 0, by name) */
+        ? rep_q(s, "SELECT name, type, size, attrs, ord, IFNULL(misc, 0) & %d FROM main.MSysLB_Fields WHERE tbl = %Q ORDER BY ord, name COLLATE NOCASE",
+                LB_FLD_JETSYS, t)
+        : rep_q(s, "SELECT name, type, size, attrs, ord, IFNULL(misc, 0) & %d FROM main.MSysLB_Fields WHERE tbl = %Q "
                              "ORDER BY (IFNULL(misc, 0) & %d) <> 0, CASE WHEN (IFNULL(misc, 0) & %d) = 0 THEN ord END, name COLLATE NOCASE",
                           LB_FLD_JETSYS, t, LB_FLD_JETSYS, LB_FLD_JETSYS);
+    rep_v3_collate = rep_v3 ? 0x100 : 0;
     int k = 0, ngen = 0;
     char **lv = 0; int nlv = 0;
     while (st && sqlite3_step(st) == SQLITE_ROW) {
@@ -230,9 +263,9 @@ static void rep_sch_script(ddb *d, const repinfo *ri, const char *t, const char 
         if (!sys) colid = k++;
         else if (!strcasecmp(nm, "s_Lineage")) colid = nuser;
         else if (!strcasecmp(nm, "s_ColLineage")) colid = nuser + 1;
-        else if (!strcasecmp(nm, "s_GUID")) colid = nuser + 2;
-        else if (!strcasecmp(nm, "s_Generation")) colid = nuser + 3;
-        else colid = nuser + 4 + ngen++;
+        else if (!strcasecmp(nm, "s_GUID")) colid = nuser + (rep_v3 ? 1 : 2);
+        else if (!strcasecmp(nm, "s_Generation")) colid = nuser + (rep_v3 ? 2 : 3);
+        else colid = nuser + (rep_v3 ? 3 : 4) + ngen++;
         sbuf t1 = sbw(t), t2 = sbw(nm), b1 = { 0, 0 }, b2 = { 0, 0 }, b3 = sb32(1);
         sb_u8(&b2, 0);
         rep_coldef(&b1, colid, ty, sz, (at & dbFixedField) != 0 && ty != dbText && ty != dbMemo && ty != dbBinary && ty != dbLongBinary,
@@ -242,6 +275,20 @@ static void rep_sch_script(ddb *d, const repinfo *ri, const char *t, const char 
         if (!sys && (ty == dbMemo || ty == dbLongBinary)) { lv = realloc(lv, sizeof(char *) * (size_t)(nlv + 1)); lv[nlv++] = strdup(nm); }
     }
     sqlite3_finalize(st);
+    rep_v3_collate = 0;
+    if (rep_v3) {                               /* (Jet 3.5: ColIsGuid, the default of s_GUID, the generation fields) */
+        rep_sch_setprop(d, ri, t, 0, "ColIsGuid", sbw("s_GUID"), 10, 0x81);
+        rep_sch_setprop(d, ri, t, "s_GUID", "DefaultValue", sbw("GenGUID()"), 10, 0x81);
+        for (int i = 0; i < nlv; i++) {
+            char gn[300];
+            snprintf(gn, sizeof gn, "Gen_%s", lv[i]);
+            rep_sch_setprop(d, ri, t, lv[i], "ColGeneration", sbw(gn), 10, 0x81);
+            free(lv[i]);
+        }
+        free(lv);
+        lv = 0; nlv = 0;
+        goto indexes;
+    }
     int used = rep_colpos_next(s, t);
     rep_sch_setprop(d, ri, t, 0, "ColIsGuid", sbw("s_GUID"), 10, 0x81);
     rep_sch_setprop(d, ri, t, 0, "ColLinPositionsUsed", sb32((uint32_t)used), 4, 0);
@@ -268,6 +315,7 @@ static void rep_sch_script(ddb *d, const repinfo *ri, const char *t, const char 
     sqlite3_finalize(st);
     for (int i = 0; i < nlv; i++) free(lv[i]);
     free(lv);
+indexes:
     /* the indexes, by name */
     int rows = (int)rep_int(s, 0, "SELECT count(*) FROM main.\"%w\"", t);
     st = rep_q(s, "SELECT name, fields, isprimary, isunique, required, ignorenulls FROM main.MSysLB_Indexes WHERE tbl = %Q "
@@ -292,7 +340,7 @@ static void rep_sch_script(ddb *d, const repinfo *ri, const char *t, const char 
         rep_sch_row(d, ri, 18, &t1, &t2, &t3, 0, 0, 0, 0, &b3);
     }
     for (int i = 0; i < 2; i++) {
-        sbuf t1 = sbw("Tables"), t2 = sbw(t), t3 = { 0, 0 }, b1 = sb32(i ? 0x000FFEFFu : 0x000F00FEu), b2 = { 0, 0 }, b3 = sb32(2);
+        sbuf t1 = sbw("Tables"), t2 = sbw(t), t3 = { 0, 0 }, b1 = sb32(i ? (rep_v3 ? 0x000FFFFFu : 0x000FFEFFu) : 0x000F00FEu), b2 = { 0, 0 }, b3 = sb32(2);
         sb_put(&t3, i ? REP_SID_USERS : REP_SID_ADMIN, 8);
         sb_u8(&b2, 0);
         rep_sch_row(d, ri, 19, &t1, &t2, &t3, 0, 0, &b1, &b2, &b3);
@@ -402,6 +450,7 @@ void dao_rep_schema(ddb *d, int ev, const char *table, const char *a, const char
             rep_coldef(&b1, 0, f.type, f.size, (f.attrs & dbFixedField) != 0 && f.type != dbText && f.type != dbBinary,
                        sql ? 0x80000u : 0, lcid, f.type == dbMemo && sql ? 4 : -1);
             rep_sch_row(d, &ri, 4, &t1, &t2, 0, 0, 0, &b1, 0, 0);
+            if (sql && rep_v3) rep_sch_colprop(d, &ri, table, a, f.ord);   /* (Jet 3.5 writes its position after SQL too) */
             if (!sql) {
                 rep_sch_colprop(d, &ri, table, a, f.ord);
                 int req = (int)rep_int(s, 0, "SELECT required FROM main.MSysLB_Fields WHERE tbl = %Q AND name = %Q", table, a);
@@ -460,7 +509,7 @@ void dao_rep_schema(ddb *d, int ev, const char *table, const char *a, const char
                          : rep_text(s, "SELECT \"%w\" FROM main.MSysLB_Tables WHERE name = %Q", b, table);
             if (tx) { size_t l = strlen(tx); if (l >= 2 && !memcmp(tx + l - 2, JET_NUL, 2)) tx[l - 2] = 0; }
             sb_w(&v, tx ? tx : "");
-            if (strcmp(b, "defval")) sb_u16(&v, 0);     /* (ValidationRule / Text with their 0, DefaultValue without) */
+            if (strcmp(b, "defval")) sb_z(&v);          /* (ValidationRule / Text with their 0, DefaultValue without) */
             free(tx);
         }
         rep_sch_setprop(d, &ri, table, a, pn, v, type, 1);
@@ -478,7 +527,7 @@ void dao_rep_schema(ddb *d, int ev, const char *table, const char *a, const char
             sb_wz(&m1, eq);
             sb_wz(&m2, p);
         }
-        sb_u16(&m1, 0); sb_u16(&m2, 0);
+        sb_z(&m1); sb_z(&m2);
         free(cp); free(fl);
         rep_sch_row(d, &ri, 20, &t1, &t2, &t3, &m1, &m2, &b1, 0, 0);
         {   /* its owner and permissions (admin, Users), as Jet writes them */
@@ -600,10 +649,11 @@ static void rep_sch_apply(ddb *d, const schrow *r, reppend *pd)
     case 4: {                                   /* AddColumn */
         if (!t1 || !t2 || r->n[5] < 24) break;
         const unsigned char *c = r->x[5];
-        int jt = (int)rep_le(c + 8, 4), cb = (int)rep_le(c + 16, 4);
-        uint32_t grbit = rep_le(c + 20, 4);
+        int c28 = rep_le(c, 4) == 28 && r->n[5] >= 28;   /* (Jet 3.5's definition of 28 bytes) */
+        int jt = (int)rep_le(c + 8, 4), cb = (int)rep_le(c + (c28 ? 20 : 16), 4);
+        uint32_t grbit = rep_le(c + (c28 ? 24 : 20), 4);
         int type = jt == 16 ? dbDecimal : jt;
-        int size = type == dbText ? cb / 2 : type == dbBinary ? cb : 0;
+        int size = type == dbText ? (c28 ? cb : cb / 2) : type == dbBinary ? cb : 0;
         int sys = (grbit & 0x2000) != 0, gg = type == dbGUID && (grbit & 0x800) && sys;
         if (pending) {
             dfld *f = field_new(FK_TABLE, (vbobj)pd->td, t2, type, size);
@@ -620,7 +670,7 @@ static void rep_sch_apply(ddb *d, const schrow *r, reppend *pd)
         dao_schema_sql = (grbit & 0x80000) && !sys;
         schema_add_field(d, t1, f);
         dao_schema_sql = ssql;
-        if (sys) { dao_rep_internal--; rep_sysfield(s, t1, t2, gg, 1); }
+        if (sys) { dao_rep_internal--; rep_sysfield(s, t1, t2, gg, !rep_v3); }
         vb_orelease((vbobj)f);
         break;
     }
@@ -671,7 +721,7 @@ static void rep_sch_apply(ddb *d, const schrow *r, reppend *pd)
                 if (type == 1) schema_set_meta(d, t2, t3, col, 0, vn && v[0] ? 1 : 0, 0);
                 else {
                     char *tx = vn ? rep_w2u(v, vn) : strdup("");
-                    if (vn >= 2 && !v[vn - 1] && !v[vn - 2] && strcmp(col, "defval")) {   /* (kept with its NUL, as Jet) */
+                    if ((rep_v3 ? vn >= 1 && !v[vn - 1] : vn >= 2 && !v[vn - 1] && !v[vn - 2]) && strcmp(col, "defval")) {   /* (kept with its NUL, as Jet) */
                         size_t l = strlen(tx);
                         tx = realloc(tx, l + sizeof JET_NUL);
                         memcpy(tx + l, JET_NUL, sizeof JET_NUL);

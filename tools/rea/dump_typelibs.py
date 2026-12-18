@@ -81,6 +81,8 @@ LIBS = [  # (file in VB6-REA, TYPELIB resource index, output name)
     # Phase 31: the run mode of the UserConnection designer of VB6 Enterprise (MSCDRUN.DLL, CD 1 OS\SYSTEM: the
     # "Microsoft Connection Designer Instance 1.0" a project references), written again over RDO
     ("System32/MSCDRUN.DLL", 1, "ConnectionDesignerRunMode"),
+    # Phase 53 part 2: Microsoft Jet and Replication Objects 2.6 (msjro.dll), written again in runtime/db/jro.inc
+    ("CommonFiles/ado/msjro.dll", 1, "JRO"),
 ]
 
 

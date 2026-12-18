@@ -319,6 +319,7 @@ TYPELIB_GUIDS = {
     '{b691e011-1797-432e-907a-4d8c69339129}': 'adodb',    # ADO 6.0
     '{00000300-0000-0010-8000-00aa006d2ea4}': 'adodb',    # ADOR: the Recordset library of ADO (msador15.dll)
     '{00000600-0000-0010-8000-00aa006d2ea4}': 'adox',     # ADOX 2.x / 6.0: Microsoft ADO Ext. for DDL and Security
+    '{ac3b8b4c-b6ca-11d1-9f31-00c04fc29d52}': 'jro',      # Microsoft Jet and Replication Objects 2.x (Phase 53 part 2)
     '{56bf9020-7a2f-11d0-9482-00a0c91110ed}': 'msbind',   # Microsoft Data Binding Collection
     '{6b263850-900b-11d0-9484-00a0c91110ed}': 'stdformat',   # Microsoft Data Formatting Object Library
     '{420b2830-e718-11cf-893d-00a0c9054228}': 'scripting',   # Microsoft Scripting Runtime (its constants)

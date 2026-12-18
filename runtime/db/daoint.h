@@ -299,11 +299,29 @@ int schema_drop_triggers(ddb *d);
 int schema_set_meta(ddb *d, const char *table, const char *field, const char *col, const char *text, int ival, int rebuild);
 int schema_create_relation(ddb *d, drel *r);
 int schema_rename_table(ddb *d, const char *old, const char *nw);   /* TableDef.Name of an appended table (Phase 53) */
+int schema_rebuild_table(ddb *d, const char *table);                /* its SQLite table made again (the order of its fields) */
 int schema_ddl(ddb *d, jsql *q);              /* CREATE TABLE ... from SQL */
 /* Phase 53: the design changes of a replicated database (daorepsch.inc): an event after each change of the schema */
 enum { REPS_ADDCOL = 1, REPS_DROPCOL, REPS_ADDIDX, REPS_DROPIDX, REPS_DROPTAB, REPS_RENCOL, REPS_RENTAB, REPS_SETMETA,
        REPS_ADDREL, REPS_ALTERCOL };
 void dao_rep_schema(ddb *d, int ev, const char *table, const char *a, const char *b);
+/* Phase 53 part 2: JRO (jro.inc in ado.c) - the replication of a connection's database (daorepjro.inc); -1: raised */
+typedef struct dao_repstate { int on, type, vis, retention, isdm, partial; double prio; char id[40], dm[40]; } dao_repstate;
+int dao_jro_state(ddb *d, dao_repstate *st);
+int dao_jro_makereplicable(ddb *d, int coltrack);
+int dao_jro_createreplica(ddb *d, const char *path, const char *desc, int partial, int vis, int prio, int ro);
+int dao_jro_setdm(ddb *d, const char *guid);
+int dao_jro_retention(ddb *d, int days);
+int dao_jro_getrep(ddb *d, const char *obj, const char *type);
+int dao_jro_setrep(ddb *d, const char *obj, const char *type, int on);
+int dao_jro_filters(ddb *d, char ***tab, int **type, char ***crit);
+int dao_jro_filter_add(ddb *d, const char *t, int type, const char *crit);   /* -2: one of the table and type already */
+int dao_jro_filter_del(ddb *d, const char *t, int type, const char *crit);
+int dao_jro_conflicts(ddb *d, char ***tabs);
+int dao_jro_sync(ddb *d, const char *target, int type, int mode);          /* type 1, 2, 3; mode 1 indirect, 2 direct, 3 Internet */
+int dao_rep_serve(const char **paths, int n);                            /* lbrdsd -Y: a pass of LinBASIC's Synchronizer (daorepmsg.inc) */
+int dao_jro_populate(ddb *d, const char *full);
+char *dao_native_path(const char *p);                                     /* a file named as Windows names it, here (malloc) */
 extern int dao_schema_sql;                    /* the change comes from SQL (ALTER TABLE ...: Jet's OrdinalPosition rule) */
 extern int dao_rep_internal;                  /* a change replication makes itself (its system fields): no SQL rule */
 void schema_list_tables(ddb *d, dcoll *c);

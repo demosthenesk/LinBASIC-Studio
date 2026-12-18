@@ -3021,6 +3021,7 @@ static vbvar cn_openschema(acn *c, vb_i32 argc, vbvar *argv)
 /* ---------------------------------------------------------------- the classes */
 #define FB(f) 0, 0, 0, f
 #include "adox.inc"                     /* ADOX: Catalog, Tables ... (decision 29/11/2026) */
+#include "jro.inc"                      /* JRO: Replica, Filters, JetEngine (Phase 53 part 2) */
 const vb_class vb_cls_ado_connection = { "Connection", sizeof(acn), cn_init, 0, cn_clear, 0, 0, "connectionstring", FB(cn_member) };
 const vb_class vb_cls_ado_recordset = { "Recordset", sizeof(ars), rs_init, 0, rs_clear2, 0, 0, "fields", FB(rs_member2) };
 const vb_class vb_cls_ado_fields = { "Fields", sizeof(aflds), 0, 0, flds_clear, 0, 0, "item", flds_each_count, flds_each_item, 0, flds_member };
@@ -3038,6 +3039,7 @@ const vb_class vb_cls_ado_properties = { "Properties", sizeof(alist), 0, 0, alis
 vbobj ado_createobject(const char *progid)
 {
     if (!strncmp(progid, "adox.", 5)) return adox_createobject(progid);
+    if (!strncmp(progid, "jro.", 4)) return jro_createobject(progid);
     if (!strncmp(progid, "rds.", 4) || !strncmp(progid, "rdsserver.", 10)) return rds_createobject(progid);
     if (!strcmp(progid, "ador.recordset")) return vb_onew(&vb_cls_ado_recordset);   /* (ADOR: msador15.dll) */
     if (strncmp(progid, "adodb.", 6)) return 0;
