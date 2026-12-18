@@ -1,0 +1,6 @@
+Type=Exe
+Module=M; M.bas
+Startup="Sub Main"
+ExeName32="c79_enum_local_shadow.exe"
+Name="c79_enum_local_shadow"
+CompatibleMode="0"

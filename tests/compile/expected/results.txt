@@ -698,3 +698,65 @@ Nothing Nothing Nothing
 freelocks 0
 createdynaset 91
 3.51
+
+==== c75_enum_var_qualified 
+
+Build of 'c75_enum_var_qualified.exe' succeeded.
+3 ma
+5 >4
+6 >4
+7 >4
+8 mb
+9 mc
+z 9 Long 11
+
+==== c76_enum_var_form 
+
+Build of 'c76_enum_var_form.exe' succeeded.
+3 ma
+5 >4
+6 >4
+7 >4
+8 mb
+9 mc
+z 9 Long 11
+
+==== c77_enum_var_assign 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\AXIS-TB3\en1\M.bas', Line 7 : Expected variable or procedure, not enum type
+Build of 'c77_enum_var_assign.exe' failed.
+
+==== c78_enum_var_public 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\AXIS-TB3\en3\M.bas', Line 7 : Expected variable or procedure, not enum type
+Build of 'c78_enum_var_public.exe' failed.
+
+==== c79_enum_local_shadow 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\AXIS-TB3\en5\M.bas', Line 6 : Invalid qualifier
+Build of 'c79_enum_local_shadow.exe' failed.
+
+==== c80_enum_var_before 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\AXIS-TB3\en6\M.bas', Line 7 : Expected variable or procedure, not enum type
+Build of 'c80_enum_var_before.exe' failed.
+
+==== c81_enum_global_var 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\AXIS-TB3\en8\F.frm', Line 6 : Expected variable or procedure, not enum type
+Build of 'c81_enum_global_var.exe' failed.
+
+==== c82_enum_var_value 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\AXIS-TB3\en11\M.bas', Line 7 : Type mismatch
+Build of 'c82_enum_var_value.exe' failed.
+
+==== c83_enum_formvar_shadow 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\AXIS-TB3\en4\F.frm', Line 2 : Invalid qualifier
+Build of 'c83_enum_formvar_shadow.exe' failed.
+
+==== c84_undefined_no_explicit 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\AXIS-TB3\en12\M.bas', Line 2 : Sub or Function not defined
+Build of 'c84_undefined_no_explicit.exe' failed.

@@ -1,0 +1,7 @@
+Type=Exe
+Form=F.frm
+Module=O; O.bas
+Startup="F"
+ExeName32="c81_enum_global_var.exe"
+Name="c81_enum_global_var"
+CompatibleMode="0"

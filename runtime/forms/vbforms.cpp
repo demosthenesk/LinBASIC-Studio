@@ -2184,7 +2184,11 @@ static void make_widget(Ctl *c, QWidget *parent)
         bool list_only = c->def && propn(c->def->props, "Style", 0) == 2;   /* 2 - Dropdown List: no text box */
         cb->setEditable(!list_only);
         cb->setInsertPolicy(QComboBox::NoInsert);
-        QObject::connect(cb, QOverload<int>::of(&QComboBox::activated), [self](int) { fire_ctl(C(self), "click"); });
+        QObject::connect(cb, QOverload<int>::of(&QComboBox::activated), [self](int) {
+            Ctl *x = C(self); auto *b = x ? CB(x) : nullptr;
+            if (b && b->lineEdit()) b->lineEdit()->selectAll();   /* Windows: the text of a chosen item is selected (axisdj) */
+            fire_ctl(C(self), "click");
+        });
         if (cb->lineEdit() && c->wl)            /* a WLCombo: Change from the user's typing (a chosen item: Click only, w1) */
             QObject::connect(cb->lineEdit(), &QLineEdit::textEdited, [self](const QString &) { fire_ctl(C(self), "change"); });
         else if (cb->lineEdit())
@@ -2993,6 +2997,17 @@ protected:
         if (et == QEvent::WhatsThis || et == QEvent::QueryWhatsThis) return help_whatsthis_event(obj, e);
         if (et == QEvent::ApplicationDeactivate) held_synth = Qt::NoModifier;   /* (a key released elsewhere) */
         if (bypass || (et != QEvent::KeyPress && et != QEvent::KeyRelease)) return false;
+        if (et == QEvent::KeyPress) {           /* Enter in the text box of a ComboBox keeps its selection, as on Windows
+                                                   (Qt's combo deselects it: the chosen item's text, axisdj) */
+            int k = static_cast<QKeyEvent *>(e)->key();
+            auto *cbx = (k == Qt::Key_Return || k == Qt::Key_Enter) ? qobject_cast<QComboBox *>(obj) : nullptr;
+            QLineEdit *le = cbx ? cbx->lineEdit() : nullptr;   /* (the combo is the focus proxy of its text box) */
+            if (le && le->hasSelectedText()) {
+                int s0 = le->selectionStart(), n = le->selectedText().size();
+                QPointer<QLineEdit> lp(le);
+                QTimer::singleShot(0, le, [lp, s0, n] { if (lp) lp->setSelection(s0, n); });
+            }
+        }
         if (!static_cast<QKeyEvent *>(e)->isAutoRepeat()) key_track(static_cast<QKeyEvent *>(e), et == QEvent::KeyPress);
         {                                       /* the Shift / Ctrl / Alt held: SendKeys goes with them (send_one) */
             int k = static_cast<QKeyEvent *>(e)->key();

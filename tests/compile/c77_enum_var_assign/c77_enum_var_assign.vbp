@@ -1,0 +1,6 @@
+Type=Exe
+Module=M; M.bas
+Startup="Sub Main"
+ExeName32="c77_enum_var_assign.exe"
+Name="c77_enum_var_assign"
+CompatibleMode="0"

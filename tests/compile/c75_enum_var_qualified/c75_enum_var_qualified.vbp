@@ -1,0 +1,6 @@
+Type=Exe
+Module=M; M.bas
+Startup="Sub Main"
+ExeName32="c75_enum_var_qualified.exe"
+Name="c75_enum_var_qualified"
+CompatibleMode="0"

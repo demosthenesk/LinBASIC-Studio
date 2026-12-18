@@ -2297,6 +2297,10 @@ class Compiler:
         """the first of two declarations with the same name that VB6 lets stand side by side: an Enum and a
         member (Property Get Align() As Align), the members of two Enums (None = 0), the same API Declared
         in two modules; None when the names clash"""
+        if old.kind == 'enum' and new.kind == 'var':
+            return old                  # an Enum and a variable of one module: the Enum (VB6: myMode.x works,
+        if new.kind == 'enum' and old.kind == 'var':     # myMode = 1 is "not enum type"; axisdj, item 23)
+            return new
         if old.kind == 'enum' and new.kind != 'enum':
             return new
         if new.kind == 'enum':
@@ -4739,6 +4743,8 @@ class ProcGen:
             if s.storage == 'ret' and is_arr(s.t):   # a = F in Function F() As Long(): its result so far
                 return E(None, s.t, arr=f"&{s.cname}")
             return self.var_ref(s)
+        if s.kind == 'enum':
+            self.err(f"type mismatch: {s.name} is an Enum", e)    # (VB6: "x" & EnumName)
         self.err(f"invalid use of {s.name}", e)
 
     FORM_BUILTINS = {'caption', 'show', 'hide', 'visible', 'enabled', 'left', 'top', 'width', 'height', 'scalewidth',
@@ -4867,7 +4873,7 @@ class ProcGen:
                 if g is not None:
                     return self.late(g, base.name.lower(), e.args, e, 'VBM_GET')
                 if not self.explicit and base.name.lower() not in B.KNOWN_VBA:
-                    self.err(f"Sub, Function or array not defined: {base.name}", e)
+                    self.err(f"Sub or Function not defined: {base.name}", e)   # (VB6 too, without Option Explicit)
                 self.err(f"{base.name} is not supported yet" if base.name.lower() in B.KNOWN_VBA
                          else f"Sub or Function not defined: {base.name}", e)
             self.err(f"expected array or function: {base.name}", e)
@@ -6678,6 +6684,8 @@ class ProcGen:
                 self.err(f"assignment to constant not permitted: {e.name}", e)
             if s.kind == 'proc':
                 self.err(f"function call on left-hand side of assignment: {e.name}", e)
+            if s.kind == 'enum':
+                self.err(f"expected variable or procedure, not enum type: {e.name}", e)
             if s.kind != 'var':
                 self.err(f"invalid assignment target: {e.name}", e)
             if s.array:

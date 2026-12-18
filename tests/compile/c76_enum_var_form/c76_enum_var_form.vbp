@@ -1,0 +1,7 @@
+Type=Exe
+Form=F.frm
+Module=O; O.bas
+Startup="F"
+ExeName32="c76_enum_var_form.exe"
+Name="c76_enum_var_form"
+CompatibleMode="0"

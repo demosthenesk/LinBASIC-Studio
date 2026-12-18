@@ -1,0 +1,7 @@
+Type=Exe
+Form=F.frm
+Module=O; O.bas
+Startup="F"
+ExeName32="c83_enum_formvar_shadow.exe"
+Name="c83_enum_formvar_shadow"
+CompatibleMode="0"

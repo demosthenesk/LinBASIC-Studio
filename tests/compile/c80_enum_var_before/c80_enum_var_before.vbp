@@ -1,0 +1,6 @@
+Type=Exe
+Module=M; M.bas
+Startup="Sub Main"
+ExeName32="c80_enum_var_before.exe"
+Name="c80_enum_var_before"
+CompatibleMode="0"

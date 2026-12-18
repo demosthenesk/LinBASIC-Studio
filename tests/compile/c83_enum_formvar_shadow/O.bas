@@ -1,0 +1,11 @@
+Attribute VB_Name = "O"
+Public Enum myMode
+    ma = 3
+    mb = 8
+End Enum
+Public Sub W(ByVal s As String)
+    Dim f As Integer: f = FreeFile
+    Open App.Path & "\out.txt" For Append As f
+    Print #f, s
+    Close f
+End Sub

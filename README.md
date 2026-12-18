@@ -23,6 +23,13 @@
 > `[Lotus WK1;DATABASE=...]` in SQL) and ADO (`Extended Properties`). VB6/Jet opens the files LinBASIC writes and
 > LinBASIC reads Jet's with the same results. New tests `tests/db/d_mdw52`, `d_html52`, `d_lotus52`, `d_isam52`,
 > `d_rev52` (VB6 oracles; the same output from win32 and win64 builds on Windows 7 and win32 on Windows XP).
+> **An Enum and a variable of the same name in one module** (`Private Enum Mode` beside `Private Mode As Long`)
+> compile as in VB6: the name is the Enum, so `Mode.First` is its member (in `Select Case` too); `Mode = 1` is
+> "Expected variable or procedure, not enum type" and `"x" & Mode` a type mismatch, as VB6's Make gives them. An Enum
+> of the module wins over a Public variable of another module; a local or form-level variable hides an Enum of a wider
+> scope (`Invalid qualifier`). A procedure that is not defined is "Sub or Function not defined" also without
+> `Option Explicit`, as VB6 says. **Choosing an item of a ComboBox** with a text box (Style 0) selects its text, as
+> Windows does. New tests `tests/compile/c75`–`c84` (VB6 oracle).
 
 > **2.1.4**: wqweto's **VbAsyncSocket on 64-bit Windows**, as on 32-bit Windows and Linux: `cAsyncSocket`
 > (its Modern Subclassing Thunk, its `ObjPtr` in `GWL_USERDATA`, its events and `Sync...` calls) and `cTlsSocket`
