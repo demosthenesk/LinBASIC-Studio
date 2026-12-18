@@ -33,6 +33,8 @@ static vbvar compat_member(vbobj o, ddb *d, const char *name, vb_i32 kind, vb_i3
 static vbvar compat_qd_member(vbobj o, struct dqd *q, const char *name, vb_i32 argc, vbvar *argv, int *found);
 static vbvar compat_engine_member(struct deng *e, const char *name, vb_i32 argc, vbvar *argv, int *found);
 static int rep_props_append(dprop *p, vbobj owner);
+static int rep_props_set(dprop *p);                 /* (Phase 53: TableDef Replicable) */
+static vbvar rep_rel_partial(drel *r, int set, vb_i32 argc, vbvar *argv);
 
 const char *dao_src = "DAO.Database";
 
@@ -2069,16 +2071,8 @@ static vbvar tabledef_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc
             char *nn = dao_str(argv[argc - 1]);
             if (t->appended) {
                 ddb *d = DB(t->db);
-                jbuf s = { 0 };
-                jb_s(&s, "ALTER TABLE "); jb_qid(&s, t->name, -1); jb_s(&s, " RENAME TO "); jb_qid(&s, nn, -1); jb_s(&s, ";");
-                jb_s(&s, "UPDATE MSysLB_Tables SET name = "); jb_qstr(&s, nn, -1); jb_s(&s, " WHERE name = "); jb_qstr(&s, t->name, -1); jb_s(&s, ";");
-                jb_s(&s, "UPDATE MSysLB_Fields SET tbl = "); jb_qstr(&s, nn, -1); jb_s(&s, " WHERE tbl = "); jb_qstr(&s, t->name, -1); jb_s(&s, ";");
-                jb_s(&s, "UPDATE MSysLB_Indexes SET tbl = "); jb_qstr(&s, nn, -1); jb_s(&s, " WHERE tbl = "); jb_qstr(&s, t->name, -1); jb_s(&s, ";");
-                jb_s(&s, "UPDATE MSysLB_Relations SET tbl = "); jb_qstr(&s, nn, -1); jb_s(&s, " WHERE tbl = "); jb_qstr(&s, t->name, -1); jb_s(&s, ";");
-                jb_s(&s, "UPDATE MSysLB_Relations SET ftbl = "); jb_qstr(&s, nn, -1); jb_s(&s, " WHERE ftbl = "); jb_qstr(&s, t->name, -1); jb_s(&s, ";");
-                int r = dao_exec(d, s.p);
-                jb_free(&s);
-                if (r) return vb_v_empty();
+                if (rep_ddl_check(d, t->name, 0)) return vb_v_empty();     /* (a replica that is not the Design Master: 3452) */
+                if (schema_rename_table(d, t->name, nn)) return vb_v_empty();
             }
             free(t->name); t->name = strdup(nn);
             return vb_v_empty();
@@ -2245,9 +2239,16 @@ static vbvar field_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, v
         if (set) { f->attrs = vb_v2l(argv[argc - 1]); return vb_v_empty(); }
         return vb_v_l(f->attrs);
     }
-    if (!strcmp(name, "required")) { if (set) { f->required = vb_v2bool(argv[argc - 1]) != 0; return vb_v_empty(); } return vb_v_bool(f->required ? -1 : 0); }
     dtd *ft = appended && f->owner ? (dtd *)f->owner : 0;     /* an appended field's table: a change kept in the database */
     int keep = ft && ft->appended && ft->db && !DB(ft->db)->closed && !DB(ft->db)->odbc && !(ft->attrs & (dbAttachedTable | dbAttachedODBC));
+    if (!strcmp(name, "required")) {
+        if (set) {
+            f->required = vb_v2bool(argv[argc - 1]) != 0;
+            if (keep) schema_set_meta(DB(ft->db), ft->name, f->name, "required", 0, f->required, 0);     /* (Phase 53: kept, as Jet) */
+            return vb_v_empty();
+        }
+        return vb_v_bool(f->required ? -1 : 0);
+    }
     if (!strcmp(name, "allowzerolength")) {
         if (set) {
             f->allowzero = vb_v2bool(argv[argc - 1]) != 0;
@@ -2402,7 +2403,7 @@ static vbvar relation_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc
         return dao_vstr(*p);
     }
     if (!strcmp(name, "attributes")) { if (set) { r->attrs = vb_v2l(argv[argc - 1]); return vb_v_empty(); } return vb_v_l(r->attrs); }
-    if (!strcmp(name, "partialreplica")) return vb_v_bool(0);
+    if (!strcmp(name, "partialreplica")) return rep_rel_partial(r, set, argc, argv);     /* (Phase 53, daorepsch.inc) */
     if (!strcmp(name, "createfield")) {
         dfld *f = field_new(FK_REL, 0, dao_missing(argc, argv, 0) ? "" : dao_str(argv[0]), 0, 0);
         vbvar v = dao_retobj((vbobj)f);

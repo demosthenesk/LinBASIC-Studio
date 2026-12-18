@@ -1,0 +1,208 @@
+== 1 set
+ r.mdb: DesignMaster=other
+  tables: D(0,T) T(0,T) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields ID(0,4,4,1) Name(1,10,30,2) N(2,4,4,1) Old(3,10,10,2) s_ColLineage(255,11,0,2002) s_Generation(255,4,4,2002) s_GUID(255,15,16,2002,GenGUID()) s_Lineage(255,11,0,2002)
+   indexes PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T: 1/one/1/o1 2/two/2/o2
+  relations:
+  sys: MSysSchChange=1 MSysSchemaProb=<err 3078> MSysTableGuids=5 MSysTombstone=0 MSysConflicts=0
+== 2 design changes in the Design Master
+ m.mdb: DesignMaster=self
+  tables: T(0,T) T2(0,<err 3270>) T3(0,T) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields ID(0,4,4,1) Name(1,10,30,2) N(2,4,4,1) s_ColLineage(4,11,0,2002) s_Generation(4,4,4,2002) s_GUID(4,15,16,2002,GenGUID()) s_Lineage(4,11,0,2002) X(5,10,10,2)
+   indexes ixN(N) ixNameN(Name+N,u) PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T: 1/one/1/x1 2/two/2/x2
+  table T2 attr=0 Replicable=<err 3270> KeepLocal=<err 3270> ConflictTable=
+   fields K(0,4,4,1) S(1,10,20,2)
+   indexes PK2(K,pk,u)
+  T2: 1/local
+  table T3 attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields K(0,4,4,1) S(1,10,20,2) M(2,12,0,2) Gen_M(255,4,4,2002) s_ColLineage(255,11,0,2002) s_Generation(255,4,4,2002) s_GUID(255,15,16,2002,GenGUID()) s_Lineage(255,11,0,2002)
+   indexes PK3(K,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T3: 1/three/memo/0
+  relations:
+  sys: MSysSchChange=41 MSysSchemaProb=<err 3078> MSysTableGuids=5 MSysTombstone=0 MSysConflicts=0
+ r.mdb: DesignMaster=other
+  tables: D(0,T) T(0,T) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields ID(0,4,4,1) Name(1,10,30,2) N(2,4,4,1) Old(3,10,10,2) s_ColLineage(255,11,0,2002) s_Generation(255,4,4,2002) s_GUID(255,15,16,2002,GenGUID()) s_Lineage(255,11,0,2002)
+   indexes PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T: 1/one/1/o1 2/two/2/o2
+  relations:
+  sys: MSysSchChange=1 MSysSchemaProb=<err 3078> MSysTableGuids=5 MSysTombstone=0 MSysConflicts=0
+== 3 Synchronize m <-> r
+ m.mdb: DesignMaster=self
+  tables: T(0,T) T2(0,<err 3270>) T3(0,T) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields ID(0,4,4,1) Name(1,10,30,2) N(2,4,4,1) s_ColLineage(4,11,0,2002) s_Generation(4,4,4,2002) s_GUID(4,15,16,2002,GenGUID()) s_Lineage(4,11,0,2002) X(5,10,10,2)
+   indexes ixN(N) ixNameN(Name+N,u) PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T: 1/one/1/x1 2/two/2/x2
+  table T3 attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields K(0,4,4,1) S(1,10,20,2) M(2,12,0,2) Gen_M(255,4,4,2002) s_ColLineage(255,11,0,2002) s_Generation(255,4,4,2002) s_GUID(255,15,16,2002,GenGUID()) s_Lineage(255,11,0,2002)
+   indexes PK3(K,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T3: 1/three/memo/3
+  relations:
+  sys: MSysSchChange=41 MSysSchemaProb=<err 3078> MSysTableGuids=5 MSysTombstone=0 MSysConflicts=0
+ r.mdb: DesignMaster=other
+  tables: T(0,T) T3(0,T) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields ID(0,4,4,1) Name(1,10,30,2) N(2,4,4,1) s_ColLineage(4,11,0,2002) s_Generation(4,4,4,2002) s_GUID(4,15,16,2002,GenGUID()) s_Lineage(4,11,0,2002) X(5,10,10,2)
+   indexes ixN(N) ixNameN(Name+N,u) PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T: 1/one/1/x1 2/two/2/x2
+  err td T2: 3265 [Item not found in this collection.]
+  err rows T2: 3078 [The Microsoft Jet database engine cannot find the input table or query 'T2'.  Make sure it exists and that its name is spelled correctly.]
+  table T3 attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields K(0,4,4,1) S(1,10,20,2) M(2,12,0,2) Gen_M(255,4,4,2002) s_ColLineage(255,11,0,2002) s_Generation(255,4,4,2002) s_GUID(255,15,16,2002,GenGUID()) s_Lineage(255,11,0,2002)
+   indexes PK3(K,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T3: 1/three/memo/4
+  err td D: 3265 [Item not found in this collection.]
+  err rows D: 3078 [The Microsoft Jet database engine cannot find the input table or query 'D'.  Make sure it exists and that its name is spelled correctly.]
+  relations:
+  sys: MSysSchChange=41 MSysSchemaProb=<err 3078> MSysTableGuids=5 MSysTombstone=0 MSysConflicts=0
+== 4 more: from the replica's side (import), a field changed, an index dropped, a table made replicable later
+  err ALTER TABLE T ADD COLUMN W LONG: 3452 [You cannot make changes to the design of the database at this replica.]
+ r.mdb: DesignMaster=other
+  tables: T(0,T) T2(0,T) T3(0,T) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields ID(0,4,4,1) Name(1,10,30,2) N(2,4,4,1) s_ColLineage(4,11,0,2002) s_Generation(4,4,4,2002) s_GUID(4,15,16,2002,GenGUID()) s_Lineage(4,11,0,2002) X(5,10,40,2)
+   indexes ixNameN(Name+N,u) PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T: 1/ONE/1/x1 2/two/2/x2 3/three/3/x3
+  table T2 attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields K(0,4,4,1) S(1,10,20,2) s_ColLineage(255,11,0,2002) s_Generation(255,4,4,2002) s_GUID(255,15,16,2002,GenGUID()) s_Lineage(255,11,0,2002)
+   indexes PK2(K,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T2: 1/local
+  table T3 attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields K(0,4,4,1) S(1,10,20,2) M(2,12,0,2) Gen_M(3,4,4,2002) s_ColLineage(3,11,0,2002) s_Generation(3,4,4,2002) s_GUID(3,15,16,2002,GenGUID()) s_Lineage(3,11,0,2002) Q(4,4,4,1)
+   indexes PK3(K,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T3: 1/three/memo/4/7
+  relations:
+  sys: MSysSchChange=76 MSysSchemaProb=<err 3078> MSysTableGuids=6 MSysTombstone=0 MSysConflicts=0
+ m.mdb: DesignMaster=self
+  tables: T(0,T) T2(0,T) T3(0,T) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields ID(0,4,4,1) Name(1,10,30,2) N(2,4,4,1) s_ColLineage(4,11,0,2002) s_Generation(4,4,4,2002) s_GUID(4,15,16,2002,GenGUID()) s_Lineage(4,11,0,2002) X(5,10,40,2)
+   indexes ixNameN(Name+N,u) PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T: 1/ONE/1/x1 2/two/2/x2 3/three/3/x3
+  relations:
+  sys: MSysSchChange=76 MSysSchemaProb=<err 3078> MSysTableGuids=6 MSysTombstone=0 MSysConflicts=0
+== 5 a replica of a replica, then a change reaches it through r
+ r2.mdb: DesignMaster=other
+  tables: T(0,T) T2(0,T) T3(0,T) T4(0,T) 
+  table T attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields ID(0,4,4,1) Name(1,10,30,2) N(2,4,4,1) s_ColLineage(4,11,0,2002) s_Generation(4,4,4,2002) s_GUID(4,15,16,2002,GenGUID()) s_Lineage(4,11,0,2002) X(5,10,40,2)
+   indexes ixNameN(Name+N,u) PK(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T: 1/ONE/1/x1 2/two/2/x2 3/three/3/x3
+  table T4 attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields K(0,4,4,1) s_ColLineage(255,11,0,2002) s_Generation(255,4,4,2002) s_GUID(255,15,16,2002,GenGUID()) s_Lineage(255,11,0,2002)
+   indexes PK4(K,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T4: 44
+  relations:
+  sys: MSysSchChange=102 MSysSchemaProb=<err 3078> MSysTableGuids=7 MSysTombstone=0 MSysConflicts=0
+== 6 Replicable = F of a table in the Design Master; export only
+ m.mdb: DesignMaster=self
+  tables: T(0,T) T2(0,T) T3(0,T) T4(0,F) 
+  table T4 attr=0 Replicable=F KeepLocal=<err 3270> ConflictTable=
+   fields K(0,4,4,1) s_GUID(255,15,16,2002,GenGUID())
+   indexes PK4(K,pk,u) s_GUID(s_GUID,u)
+  T4: 44
+  relations:
+  sys: MSysSchChange=104 MSysSchemaProb=<err 3078> MSysTableGuids=6 MSysTombstone=0 MSysConflicts=0
+ r.mdb: DesignMaster=other
+  tables: T(0,T) T2(0,T) T3(0,T) 
+  table T3 attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields K(0,4,4,1) S(1,10,20,2) M(2,12,0,2) Gen_M(3,4,4,2002) s_ColLineage(3,11,0,2002) s_Generation(3,4,4,2002) s_GUID(3,15,16,2002,GenGUID()) s_Lineage(3,11,0,2002)
+   indexes PK3(K,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  T3: 1/three/memo/4
+  err td T4: 3265 [Item not found in this collection.]
+  err rows T4: 3078 [The Microsoft Jet database engine cannot find the input table or query 'T4'.  Make sure it exists and that its name is spelled correctly.]
+  relations:
+  sys: MSysSchChange=104 MSysSchemaProb=<err 3078> MSysTableGuids=6 MSysTombstone=0 MSysConflicts=0
+== 7 PartialReplica of a relation
+  relations: CG(C->G,0,PartialReplica=<err 3478>) PC(P->C,0,PartialReplica=<err 3478>)
+  full PartialReplica=<err 3478>
+  err PartialReplica in a full replica: 3478 [The replica is not a partial replica.]
+ pr.mdb: DesignMaster=other
+  tables: C(0,T) G(0,T) P(0,T) 
+  table P attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields ID(0,4,4,1) Region(1,10,5,2) s_ColLineage(255,11,0,2002) s_Generation(255,4,4,2002) s_GUID(255,15,16,2002,GenGUID()) s_Lineage(255,11,0,2002)
+   indexes PKP(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  P:
+  table C attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields ID(0,4,4,1) PID(1,4,4,1) V(2,10,10,2) s_ColLineage(255,11,0,2002) s_Generation(255,4,4,2002) s_GUID(255,15,16,2002,GenGUID()) s_Lineage(255,11,0,2002)
+   indexes PC(PID,fk) PKC(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  C:
+  table G attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields ID(0,4,4,1) CID(1,4,4,1) s_ColLineage(255,11,0,2002) s_Generation(255,4,4,2002) s_GUID(255,15,16,2002,GenGUID()) s_Lineage(255,11,0,2002)
+   indexes CG(CID,fk) PKG(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  G:
+  relations: CG(C->G,0,PartialReplica=False) PC(P->C,0,PartialReplica=False)
+  sys: MSysSchChange=1 MSysSchemaProb=<err 3078> MSysTableGuids=6 MSysTombstone=0 MSysConflicts=0
+  partial PartialReplica PC=False
+  PartialReplica PC=True CG=True
+ pr.mdb: DesignMaster=other
+  tables: C(0,T) G(0,T) P(0,T) 
+  table P attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields ID(0,4,4,1) Region(1,10,5,2) s_ColLineage(255,11,0,2002) s_Generation(255,4,4,2002) s_GUID(255,15,16,2002,GenGUID()) s_Lineage(255,11,0,2002)
+   indexes PKP(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  P: 1/N 3/N
+  table C attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields ID(0,4,4,1) PID(1,4,4,1) V(2,10,10,2) s_ColLineage(255,11,0,2002) s_Generation(255,4,4,2002) s_GUID(255,15,16,2002,GenGUID()) s_Lineage(255,11,0,2002)
+   indexes PC(PID,fk) PKC(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  C: 10/1/c1n 30/3/c3n 31/3/c3n2
+  table G attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields ID(0,4,4,1) CID(1,4,4,1) s_ColLineage(255,11,0,2002) s_Generation(255,4,4,2002) s_GUID(255,15,16,2002,GenGUID()) s_Lineage(255,11,0,2002)
+   indexes CG(CID,fk) PKG(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  G: 100/10
+  relations: CG(C->G,0,PartialReplica=True) PC(P->C,0,PartialReplica=True)
+  sys: MSysSchChange=1 MSysSchemaProb=<err 3078> MSysTableGuids=6 MSysTombstone=0 MSysConflicts=0
+  err INSERT INTO C (ID, PID, V) VALUES (22, 2, 'c2-pr'): 3201 [You cannot add or change a record because a related record is required in table 'P'.]
+ pr.mdb: DesignMaster=other
+  tables: C(0,T) G(0,T) P(0,T) 
+  table P attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields ID(0,4,4,1) Region(1,10,5,2) s_ColLineage(255,11,0,2002) s_Generation(255,4,4,2002) s_GUID(255,15,16,2002,GenGUID()) s_Lineage(255,11,0,2002)
+   indexes PKP(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  P: 1/N 3/N 2/N
+  table C attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields ID(0,4,4,1) PID(1,4,4,1) V(2,10,10,2) s_ColLineage(255,11,0,2002) s_Generation(255,4,4,2002) s_GUID(255,15,16,2002,GenGUID()) s_Lineage(255,11,0,2002)
+   indexes PC(PID,fk) PKC(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  C: 10/1/c1n 30/3/c3n 31/3/c3n2 12/1/c1n-pr 11/1/c1n-b 21/2/c2s-b 20/2/c2s
+  table G attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields ID(0,4,4,1) CID(1,4,4,1) s_ColLineage(255,11,0,2002) s_Generation(255,4,4,2002) s_GUID(255,15,16,2002,GenGUID()) s_Lineage(255,11,0,2002)
+   indexes CG(CID,fk) PKG(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  G: 100/10 101/11 200/20
+  relations: CG(C->G,0,PartialReplica=True) PC(P->C,0,PartialReplica=True)
+  sys: MSysSchChange=1 MSysSchemaProb=<err 3078> MSysTableGuids=6 MSysTombstone=0 MSysConflicts=0
+ m2.mdb: DesignMaster=self
+  tables: C(0,T) G(0,T) P(0,T) 
+  table C attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields ID(0,4,4,1) PID(1,4,4,1) V(2,10,10,2) s_ColLineage(255,11,0,2002) s_Generation(255,4,4,2002) s_GUID(255,15,16,2002,GenGUID()) s_Lineage(255,11,0,2002)
+   indexes PC(PID,fk) PKC(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  C: 10/1/c1n 20/2/c2s 30/3/c3n 31/3/c3n2 11/1/c1n-b 21/2/c2s-b 12/1/c1n-pr
+  relations: CG(C->G,0,PartialReplica=<err 3478>) PC(P->C,0,PartialReplica=<err 3478>)
+  sys: MSysSchChange=1 MSysSchemaProb=<err 3078> MSysTableGuids=6 MSysTombstone=0 MSysConflicts=0
+ pr.mdb: DesignMaster=other
+  tables: C(0,T) G(0,T) P(0,T) 
+  table P attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields ID(0,4,4,1) Region(1,10,5,2) s_ColLineage(255,11,0,2002) s_Generation(255,4,4,2002) s_GUID(255,15,16,2002,GenGUID()) s_Lineage(255,11,0,2002)
+   indexes PKP(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  P: 1/N 2/N 3/N
+  table C attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields ID(0,4,4,1) PID(1,4,4,1) V(2,10,10,2) s_ColLineage(255,11,0,2002) s_Generation(255,4,4,2002) s_GUID(255,15,16,2002,GenGUID()) s_Lineage(255,11,0,2002)
+   indexes PC(PID,fk) PKC(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  C: 10/1/c1n 11/1/c1n-b 12/1/c1n-pr
+  table G attr=0 Replicable=T KeepLocal=<err 3270> ConflictTable=
+   fields ID(0,4,4,1) CID(1,4,4,1) s_ColLineage(255,11,0,2002) s_Generation(255,4,4,2002) s_GUID(255,15,16,2002,GenGUID()) s_Lineage(255,11,0,2002)
+   indexes CG(CID,fk) PKG(ID,pk,u) s_Generation(s_Generation) s_GUID(s_GUID,u)
+  G: 100/10 101/11
+  relations: CG(C->G,0,PartialReplica=True) PC(P->C,0,PartialReplica=False)
+  sys: MSysSchChange=1 MSysSchemaProb=<err 3078> MSysTableGuids=6 MSysTombstone=0 MSysConflicts=0
+== 8 dbRepSyncInternet without a Synchronizer
+  err Internet path: 3685 [Invalid HTTP address.]
+  err Internet http: 3685 [Invalid HTTP address.]
+  err http direct: 3125 ['http://localhost/m.mdb' is not a valid name.  Make sure that it does not include invalid characters or punctuation and that it is not too long.]
+  err Internet ftp: 3685 [Invalid HTTP address.]
+  err Internet import: 3685 [Invalid HTTP address.]
+  err Internet only: 3685 [Invalid HTTP address.]
+== end

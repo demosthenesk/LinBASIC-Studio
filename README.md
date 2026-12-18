@@ -4,6 +4,21 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **Since 2.1.5**: **Replication: the changes of the design reach the replicas.** A Design Master records each change
+> of its design in `MSysSchChange` as Jet 4 records it - a new table, a table made replicable or local later
+> (`Replicable = "T"` / `"F"` on a TableDef), a field added (`ALTER TABLE ... ADD`, `Fields.Append`), dropped or
+> changed (`ALTER COLUMN`), a field or table renamed, an index created or dropped, a relationship, the properties
+> `DefaultValue`, `Required`, `ValidationRule`, `Description` - and `Synchronize` carries them to the replicas in both
+> directions (and from a replica to a replica of it), as VB6 does: Jet opens the replicas LinBASIC changed and its
+> design changes reach LinBASIC's replicas. A new field gets Jet's `OrdinalPosition` (the next after the fields there,
+> also after a dropped one), a Memo or OLE Object field its generation field `Gen_<field>`, and a replica refuses
+> design changes with 3452. **`PartialReplica` of a relation**: in a partial replica, `Relation.PartialReplica = True`
+> brings the records of the related table that belong to the records of the filter (through several relations too);
+> `PopulatePartial` and `Synchronize` follow it; a full replica gives 3478. `dbRepSyncInternet` without an Internet
+> Synchronizer gives Jet's 3685 ("Invalid HTTP address."), and an `http://` address without it 3125. New tests
+> `tests/db/d_rep53`, `d_rep53b` (VB6 oracles; the same output from win32 and win64 builds on Windows 7 and win32 on
+> Windows XP).
+
 > **2.1.5**: **New workgroup files, and Jet's HTML and Lotus 1-2-3 ISAMs.** ADOX's `Catalog.Create` with
 > `Jet OLEDB:Create System Database=True` makes a workgroup file (`.mdw`) as Jet 4 makes it: the accounts `admin`,
 > `Creator` and `Engine`, the groups `Admins` and `Users`, the queries `MSysUserList`, `MSysGroupList` ..., with Jet's
@@ -1630,6 +1645,16 @@ LinBASIC Studio synchronizes the replicas Jet made.
   `<table>_Conflict` (`TableDef.ConflictTable`) and to `MSysConflicts` with Jet's reason (3713, 3715).
 * **Partial replicas:** `TableDef.ReplicaFilter` (`False` until set; error 3478 in a full replica) and
   `PopulatePartial path` (from a full replica); then `Synchronize` exchanges the records of the filter.
+  `Relation.PartialReplica = True` (in a partial replica; 3478 in a full one) adds the records of the related table
+  that belong to the records of the filter, through a chain of relations too.
+* **Changes of the design:** in the Design Master a new table (made replicable with `TableDef.Replicable = "T"`, or
+  local again with `"F"`), a field added, dropped, changed or renamed, a table renamed, an index, a relationship and
+  the properties of fields and tables are recorded in `MSysSchChange` as Jet records them, and `Synchronize` applies
+  them to the replicas (both ways, and on to the replicas of a replica) before it exchanges the records. A replica
+  refuses changes of the design of its replicated tables (3452). Jet and LinBASIC Studio read each other's changes.
+* **Internet and indirect synchronization:** `dbRepSyncInternet` gives Jet's errors of a computer without an Internet
+  Synchronizer (3685; an `http://` address without the flag: 3125). The Synchronizer of Replication Manager
+  (indirect exchanges through dropbox folders, schedules) is not part of LinBASIC Studio.
 
 ```vb
 Dim db As DAO.Database
@@ -4588,9 +4613,12 @@ network and no access to your desktop session or your screen.
     DirectPlay 4 Reliable Protocol (`DPSESSION_DIRECTPLAYPROTOCOL`), and lobbies of other programs than LinBASIC
     ones (see [DirectX 7](#directx-7))
   * on Linux, DDE with programs that are not of LinBASIC Studio (see [DDE](#dde))
-  * in replication: indirect and Internet synchronization (the Synchronizer, `dbRepSyncInternet`), schedules,
-    changes of the design that a Design Master sends to its replicas (a table or field added there stays there),
-    `PartialReplica` of a relation, and the replication of Jet 3.5 (DAO 3.51). Jet itself (VB6, Access) merges by
+  * in replication: indirect and Internet synchronization (the Synchronizer of Replication Manager and its dropbox
+    folders, the Internet Synchronizer of IIS; `dbRepSyncInternet` gives the errors of Jet without them), schedules,
+    JRO (`JRO.Replica`, `JRO.JetEngine`), and the replication of Jet 3.5 (DAO 3.51: `Replicable` on a Jet 3
+    database gives 3251). A replica set made replicable on Linux gets new ReplicaIDs when Jet on Windows synchronizes
+    it (Jet keeps a replica's identity only on the computer and path it was made for), so its Design Master is then
+    a replica for Jet; a set made on Windows, by Jet or by LinBASIC Studio, keeps them. Jet itself (VB6, Access) merges by
     fields the changes of two replicas only in a replica set it made replicable: in a set LinBASIC Studio made
     replicable, Jet resolves them by record (the Design Master's version wins, the other goes to the conflict table),
     and a change a LinBASIC program made in a replica before Jet first opened it can then be lost when another

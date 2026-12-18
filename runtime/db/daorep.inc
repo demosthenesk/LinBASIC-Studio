@@ -264,6 +264,8 @@ static char *rep_text(sqlite3 *s, const char *fmt, ...)    /* malloc, 0 if none 
     sqlite3_free(q);
     return r;
 }
+static int rep_has_field(sqlite3 *s, const char *t, const char *f);
+static void rep_loc_set(sqlite3 *s, const char *id, const char *file);
 static int rhas_table(sqlite3 *s, const char *t)
 {
     return rep_int(s, 0, "SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = %Q COLLATE NOCASE", t) == 1;
@@ -397,7 +399,7 @@ static int rep_tables(sqlite3 *s, reptab **out, int sys)
 {
     *out = 0;
     int n = 0;
-    sqlite3_stmt *st = rep_q(s, "SELECT TableName, s_GUID FROM main.MSysTableGuids ORDER BY rowid");
+    sqlite3_stmt *st = rep_q(s, "SELECT TableName, s_GUID FROM main.MSysTableGuids ORDER BY IFNULL(s_level, 0), rowid");
     while (st && sqlite3_step(st) == SQLITE_ROW) {
         const char *nm = (const char *)sqlite3_column_text(st, 0);
         if (!nm) continue;
@@ -463,10 +465,24 @@ static void rep_triggers(ddb *d)
                 rep_x(s, "CREATE TEMP TRIGGER lbrep_r%c%s BEFORE %s ON main.\"%w\" WHEN NOT lb_rep_quiet() BEGIN "
                       "SELECT RAISE(ABORT, 'LBJ3073 Operation must use an updateable query.'); END", "iud"[k], tn, W[k], t[i].name);
         }
+        /* (the generation field of a Memo / OLE Object field: 0 when the field changes, Null for a new row without it;
+         * Phase 53, VB6 oracle DEV-53 p2) */
+        jbuf gi = { 0 }, gu = { 0 };
+        for (int k = 0; k < c.n; k++) {
+            char gn[300];
+            snprintf(gn, sizeof gn, "Gen_%s", c.name[k]);
+            if (!rep_has_field(s, t[i].name, gn)) continue;
+            char *q = sqlite3_mprintf(", \"%w\" = CASE WHEN NEW.\"%w\" IS NULL THEN NULL ELSE 0 END", gn, c.name[k]);
+            jb_s(&gi, q);
+            sqlite3_free(q);
+            q = sqlite3_mprintf(", \"%w\" = CASE WHEN OLD.\"%w\" IS NOT NEW.\"%w\" COLLATE BINARY THEN 0 ELSE \"%w\" END", gn, c.name[k], c.name[k], gn);
+            jb_s(&gu, q);
+            sqlite3_free(q);
+        }
         rep_x(s, "CREATE TEMP TRIGGER lbrep_i%s AFTER INSERT ON main.\"%w\" WHEN NOT lb_rep_quiet() BEGIN "
               "UPDATE main.\"%w\" SET s_GUID = CASE WHEN NEW.s_GUID LIKE '{%%}' THEN NEW.s_GUID ELSE lb_rep_guid() END, s_Generation = 0, "
-              "s_Lineage = lb_rep_lin(%d, 2), s_ColLineage = lb_rep_collin(%d, 2, %d) WHERE rowid = NEW.rowid; END",
-           tn, t[i].name, t[i].name, ri.nick, ri.nick, nc);
+              "s_Lineage = lb_rep_lin(%d, 2), s_ColLineage = lb_rep_collin(%d, 2, %d)%s WHERE rowid = NEW.rowid; END",
+           tn, t[i].name, t[i].name, ri.nick, ri.nick, nc, gi.p ? gi.p : "");
         if (c.n) {
             jbuf of = { 0 }, ch = { 0 }, mk = { 0 };
             for (int k = 0; k < c.n; k++) {
@@ -479,10 +495,11 @@ static void rep_triggers(ddb *d)
             }
             rep_x(s, "CREATE TEMP TRIGGER lbrep_u%s AFTER UPDATE OF %s ON main.\"%w\" WHEN NOT lb_rep_quiet() AND (%s) BEGIN "
                   "UPDATE main.\"%w\" SET s_Generation = 0, s_Lineage = lb_rep_bump(OLD.s_Lineage, %d), "
-                  "s_ColLineage = lb_rep_colset(OLD.s_ColLineage, lb_rep_bump(OLD.s_Lineage, %d), %s, %d) WHERE rowid = NEW.rowid; END",
-               tn, of.p, t[i].name, ch.p, t[i].name, ri.nick, ri.nick, mk.n ? mk.p : "-1", nc);
+                  "s_ColLineage = lb_rep_colset(OLD.s_ColLineage, lb_rep_bump(OLD.s_Lineage, %d), %s, %d)%s WHERE rowid = NEW.rowid; END",
+               tn, of.p, t[i].name, ch.p, t[i].name, ri.nick, ri.nick, mk.n ? mk.p : "-1", nc, gu.p ? gu.p : "");
             jb_free(&of); jb_free(&ch); jb_free(&mk);
         }
+        jb_free(&gi); jb_free(&gu);
         rep_x(s, "CREATE TEMP TRIGGER lbrep_d%s AFTER DELETE ON main.\"%w\" WHEN NOT lb_rep_quiet() BEGIN "
               "INSERT INTO main.MSysTombstone (TableGuid, s_GUID, s_Generation, Version, Reason, BaseRowLineage, ConflictDescCode) "
               "VALUES (%Q, OLD.s_GUID, 0, 1, 'User command', lb_rep_tomb(OLD.s_Lineage, OLD.s_ColLineage), 0); END",
@@ -646,13 +663,16 @@ static int rep_has_field(sqlite3 *s, const char *t, const char *f)
 {
     return rep_int(s, 0, "SELECT 1 FROM main.MSysLB_Fields WHERE tbl = %Q AND name = %Q", t, f) == 1;
 }
-/* a table of the user made a replicated one: the four fields, their indexes, the rows' first lineages */
-static int rep_make_table(ddb *d, const char *t, int32_t nick)
+/* a table of the user made a replicated one: the four fields, their indexes, the rows' first lineages; a Memo / OLE
+ * Object field its generation field Gen_<field> (Phase 53, VB6 oracle DEV-53 p2). gen: the rows' generation (1 when
+ * the database is made replicable, 0 for a table made replicable later in the Design Master) */
+static int rep_make_table(ddb *d, const char *t, int32_t nick, int gen)
 {
     sqlite3 *s = d->db;
     repcols c;
     rep_cols(s, t, &c);
     char sql[600];
+    dao_rep_internal++;
     /* (in Jet's order in the file: s_Lineage, s_ColLineage, s_GUID, s_Generation) */
     static const char *const F[] = { "s_Lineage", "LONGBINARY", "s_ColLineage", "LONGBINARY", "s_GUID", "GUID", "s_Generation", "LONG", 0 };
     for (int i = 0; F[i]; i += 2) {
@@ -660,7 +680,24 @@ static int rep_make_table(ddb *d, const char *t, int32_t nick)
         char *q = sqlite3_mprintf("ALTER TABLE [%s] ADD COLUMN %s %s", t, F[i], F[i + 1]);
         int r = rep_ddl(d, q);
         sqlite3_free(q);
-        if (r) { rep_cols_free(&c); return -1; }
+        if (r) { rep_cols_free(&c); dao_rep_internal--; return -1; }
+    }
+    jbuf gens = { 0 };
+    for (int i = 0; i < c.n; i++) {
+        int ty = (int)rep_int(s, 0, "SELECT type FROM main.MSysLB_Fields WHERE tbl = %Q AND name = %Q", t, c.name[i]);
+        if (ty != dbMemo && ty != dbLongBinary) continue;
+        char gn[300];
+        snprintf(gn, sizeof gn, "Gen_%s", c.name[i]);
+        if (!rep_has_field(s, t, gn)) {
+            char *q = sqlite3_mprintf("ALTER TABLE [%s] ADD COLUMN [%s] LONG", t, gn);
+            rep_ddl(d, q);
+            sqlite3_free(q);
+        }
+        rep_sysfield(s, t, gn, 0, 1);
+        rep_prop_text(s, 'T', t, 1, c.name[i], "ColGeneration", 0x81, gn);
+        char *q = sqlite3_mprintf(", \"%w\" = %d", gn, gen);
+        jb_s(&gens, q);
+        sqlite3_free(q);
     }
     for (int i = 0; F[i]; i += 2) rep_sysfield(s, t, F[i], !strcmp(F[i], "s_GUID"), 1);
     rep_x(s, "UPDATE main.MSysLB_Fields SET defval = 'GenGUID()' WHERE tbl = %Q AND name = 's_GUID'", t);
@@ -668,9 +705,11 @@ static int rep_make_table(ddb *d, const char *t, int32_t nick)
     rep_ddl(d, sql);
     snprintf(sql, sizeof sql, "CREATE UNIQUE INDEX s_GUID ON [%s] (s_GUID)", t);
     rep_ddl(d, sql);
+    dao_rep_internal--;
     rep_quiet++;
-    rep_x(s, "UPDATE main.\"%w\" SET s_GUID = lb_rep_guid(), s_Generation = 1, s_Lineage = lb_rep_lin(%d, 1), s_ColLineage = lb_rep_collin(%d, 1, %d)",
-       t, nick, nick, c.n);
+    rep_x(s, "UPDATE main.\"%w\" SET s_GUID = lb_rep_guid(), s_Generation = %d, s_Lineage = lb_rep_lin(%d, 1), s_ColLineage = lb_rep_collin(%d, 1, %d)%s",
+       t, gen, nick, nick, c.n, gens.p ? gens.p : "");
+    jb_free(&gens);
     rep_quiet--;
     rep_prop_text(s, 'T', t, 0, "", "ColIsGuid", 0x81, "s_GUID");
     rep_prop_long(s, 'T', t, 0, "", "ColLinPositionsUsed", 0, c.n);
@@ -734,7 +773,7 @@ static int rep_make_replicable(ddb *d)
     }
     sqlite3_finalize(st);
     int r = 0;
-    for (int i = 0; i < nt && !r; i++) r = rep_make_table(d, tabs[i], nick);
+    for (int i = 0; i < nt && !r; i++) r = rep_make_table(d, tabs[i], nick, 1);
     if (r) { for (int i = 0; i < nt; i++) free(tabs[i]); free(tabs); return -1; }
     /* the rows of the system tables */
     char g[40];
@@ -750,6 +789,7 @@ static int rep_make_replicable(ddb *d)
           "ReplicaType, ReadOnly, Nickname, ISentGen, ISentGuid, IRecGen, IRecGuid, LastExchange, Priority, Attributes) VALUES "
           "(%Q, %Q, 'No description', %Q, %Q, 0, '{00000000-0000-0000-0000-000000000000}', 0, 'F', %d, 1, %Q, 1, %Q, %Q, 90, 4096)",
        id, ta, host, d->jetfile, nick, gen, gen, now);
+    rep_loc_set(s, id, d->jetfile);
     unsigned char nb[4];
     rep_nick_bytes(nick, nb);
     rep_gen_rows(s, 1, gen, gen, nb, 4, nick);
@@ -782,7 +822,20 @@ static int rep_make_replicable(ddb *d)
     return 0;
 }
 
+#include "daorepsch.inc"                       /* (Phase 53: the design changes, PartialReplica of a relation) */
+
 /* ---------------------------------------------------------------- generations */
+/* the generation fields of a table (Gen_<field>) changed since the last generation (0): the new one */
+static void rep_gen_close(sqlite3 *s, const char *t, int g)
+{
+    sqlite3_stmt *st = rep_q(s, "SELECT name FROM main.MSysLB_Fields WHERE tbl = %Q AND name LIKE 'Gen\\_%%' ESCAPE '\\' AND (IFNULL(misc, 0) & %d) <> 0",
+                          t, LB_FLD_JETSYS);
+    char **gn = 0; int n = 0;
+    while (st && sqlite3_step(st) == SQLITE_ROW) { gn = realloc(gn, sizeof(char *) * (size_t)(n + 1)); gn[n++] = strdup((const char *)sqlite3_column_text(st, 0)); }
+    sqlite3_finalize(st);
+    for (int i = 0; i < n; i++) { rep_x(s, "UPDATE main.\"%w\" SET \"%w\" = %d WHERE \"%w\" = 0", t, gn[i], g, gn[i]); free(gn[i]); }
+    free(gn);
+}
 /* the changes not yet in a generation (s_Generation 0) put in a new one; the replica's last generation */
 static int rep_close_gen(sqlite3 *s, const repinfo *ri)
 {
@@ -794,7 +847,10 @@ static int rep_close_gen(sqlite3 *s, const repinfo *ri)
     if (pending) {
         int g = gmax + 1;
         rep_quiet++;
-        for (int i = 0; i < n; i++) rep_x(s, "UPDATE main.\"%w\" SET s_Generation = %d WHERE s_Generation = 0", t[i].name, g);
+        for (int i = 0; i < n; i++) {
+            rep_x(s, "UPDATE main.\"%w\" SET s_Generation = %d WHERE s_Generation = 0", t[i].name, g);
+            rep_gen_close(s, t[i].name, g);
+        }
         rep_x(s, "UPDATE main.MSysTombstone SET s_Generation = %d WHERE s_Generation = 0", g);
         rep_quiet--;
         char gl[40], now[24];
@@ -834,6 +890,32 @@ static const char *rep_base(const char *p)
     if (!a || (b && b > a)) a = b;
     return a ? a + 1 : p;
 }
+/* where a replica is, as Jet keeps it in MSysReplicas: a file of this computer its name (Machinename) and the full path
+ * (Pathname), one of a share (\\server\share\...) the server and the path (UNCPathname) - VB6 oracle DEV-53 p1, p3. (Jet
+ * gives a replica whose place differs, a file moved or copied, a new ReplicaID at its next exchange, and a Design Master
+ * so moved is no longer one.) */
+static void rep_loc_set(sqlite3 *s, const char *id, const char *file)
+{
+    char host[256], full[4096];
+    rep_host(host, sizeof host);
+#ifdef _WIN32
+    if (!_fullpath(full, file, sizeof full)) snprintf(full, sizeof full, "%s", file);
+#else
+    if (file[0] == '/') snprintf(full, sizeof full, "%s", file);
+    else {
+        char cwd[2048];
+        if (getcwd(cwd, sizeof cwd)) snprintf(full, sizeof full, "%s/%s", cwd, file); else snprintf(full, sizeof full, "%s", file);
+    }
+#endif
+    if ((full[0] == '\\' && full[1] == '\\') || (full[0] == '/' && full[1] == '/')) {
+        char srv[256];
+        int i = 0;
+        const char *p = full + 2;
+        while (*p && *p != '\\' && *p != '/' && i < 255) srv[i++] = *p++;
+        srv[i] = 0;
+        rep_x(s, "UPDATE main.MSysReplicas SET Machinename = %Q, UNCPathname = %Q, Pathname = NULL WHERE ReplicaId = %Q", srv, full, id);
+    } else rep_x(s, "UPDATE main.MSysReplicas SET Machinename = %Q, Pathname = %Q, UNCPathname = NULL WHERE ReplicaId = %Q", host, full, id);
+}
 static void rep_transp_desc(const char *file, char *out, int cap)
 {
     char host[256], bn[256];
@@ -866,23 +948,41 @@ static int rep_make_replica(ddb *d, const char *path, const char *desc, int opts
     float prio2 = (float)(ri.prio * 0.9);
     rep_register(s);
     /* the source: a new generation for the new replica, the replica in its list */
-    int g = rep_close_gen(s, &ri) + 1;
+    /* (Jet: the changes not yet in a generation and the new replica in one generation, VB6 oracle DEV-53 p2) */
+    int g0 = (int)rep_int(s, 0, "SELECT MAX(s_Generation) FROM main.MSysGenHistory");
+    int g = rep_close_gen(s, &ri);
     unsigned char nb[8];
     rep_nick_bytes(nick2, nb); rep_nick_bytes(ri.nick, nb + 4);
-    rep_gen_rows(s, g, gg, gg, nb, 8, ri.nick);
-    rep_x(s, "INSERT INTO main.MSysOthersHistory (s_Generation, GuidLocal, Nickname, [Date]) VALUES (%d, %Q, %d, %Q)", g, gg, ri.nick, now);
+    if (g > g0) {
+        char *gl = rep_gen_guid(s, g);
+        rep_guid_norm(gl, gg);
+        free(gl);
+        sqlite3_stmt *un = rep_q(s, "UPDATE main.MSysGenHistory SET Nicknames = ?1 WHERE s_Generation = %d", g);
+        if (un) { sqlite3_bind_blob(un, 1, nb, 8, SQLITE_TRANSIENT); sqlite3_step(un); sqlite3_finalize(un); }
+    } else {
+        g = g0 + 1;
+        rep_gen_rows(s, g, gg, gg, nb, 8, ri.nick);
+        rep_x(s, "INSERT INTO main.MSysOthersHistory (s_Generation, GuidLocal, Nickname, [Date]) VALUES (%d, %Q, %d, %Q)", g, gg, ri.nick, now);
+    }
+    /* (the design the new replica has: the Design Master's last change, Phase 53) */
+    int sv = rep_sch_max(s);
+    char *sg = sv ? rep_text(s, "SELECT SchemaGuid FROM main.MSysSchChange WHERE SchemaVersion = %d", sv) : 0;
+    char sgn[40];
+    if (rep_guid_norm(sg, sgn)) snprintf(sgn, sizeof sgn, "{00000000-0000-0000-0000-000000000000}");
+    free(sg);
     rep_x(s, "INSERT INTO main.MSysReplicas (ReplicaId, TransporterId, Description, Machinename, UNCPathname, SchemaVersion, SchemaGuid, "
           "ReplicaType, ReadOnly, Nickname, ISentGen, ISentGuid, IRecGen, IRecGuid, LastExchange, Priority, Removed, Attributes) VALUES "
-          "(%Q, %Q, %Q, %Q, %Q, 0, '{00000000-0000-0000-0000-000000000000}', 0, %Q, %d, %d, %Q, %d, %Q, %Q, %.9g, 0, %d)",
-       id2, ta2, desc && *desc ? desc : "No description", host, np, ro ? "T" : "F", nick2, g, gg, g, gg, now, (double)prio2,
+          "(%Q, %Q, %Q, %Q, %Q, %d, %Q, 0, %Q, %d, %d, %Q, %d, %Q, %Q, %.9g, 0, %d)",
+       id2, ta2, desc && *desc ? desc : "No description", host, np, sv, sgn, ro ? "T" : "F", nick2, g, gg, g, gg, now, (double)prio2,
        4096 | (partial ? 1 : 0) | (ro ? 2 : 0));
+    rep_loc_set(s, id2, np);
     rep_x(s, "UPDATE main.MSysReplicas SET ISentGen = %d, ISentGuid = %Q, IRecGen = %d, IRecGuid = %Q, LastExchange = %Q WHERE ReplicaId = %Q",
        g, gg, g, gg, now, ri.id);
     rep_transp_desc(np, td, sizeof td);
     rep_quiet++;
     rep_x(s, "INSERT INTO main.MSysTranspAddress (TransporterId, TransporterDescription, Defunct, PublicFlag, CMCEnable, FSEnable, HTTPEnable, "
-          "s_Generation, s_Lineage) VALUES (%Q, %Q, 256, -1, 0, 0, 0, %d, lb_rep_lin(%d, 2))", ta2, td, g, ri.nick);
-    rep_x(s, "UPDATE main.MSysTableGuids SET Leaf = 'T', s_level = 0 WHERE Leaf IS NULL");
+          "s_Generation, s_Lineage) VALUES (%Q, %Q, 256, -1, 0, 0, 0, 0, lb_rep_lin(%d, 2))", ta2, td, ri.nick);   /* (a change: 0) */
+    rep_levels(s);
     rep_quiet--;
     rep_prop_text(s, 'D', "", 0, "", "ReorderTables", 0x80, "F");
     rep_prop_guid(s, 'D', "", "MostRecentSyncPartner", 0, id2);
@@ -904,6 +1004,8 @@ static int rep_make_replica(ddb *d, const char *path, const char *desc, int opts
     rep_prop_single(t, 'D', "", "ReplicaPriority", 0x80, prio2);
     rep_prop_guid(t, 'D', "", "MostRecentSyncPartner", 0, ri.id);
     if (partial) rep_prop_text(t, 'D', "", 0, "", "PartialClean", 0x80, "T");
+    /* (the new replica's own address: its change there, as Jet) */
+    rep_x(t, "UPDATE main.MSysTranspAddress SET s_Generation = 0, s_Lineage = lb_rep_lin(%d, 2) WHERE TransporterId = %Q", nick2, ta2);
     rep_x(t, "UPDATE main.MSysReplicas SET ISentGen = %d, ISentGuid = %Q, IRecGen = %d, IRecGuid = %Q WHERE ReplicaId = %Q", g, gg, g, gg, ri.id);
     rep_x(t, "DELETE FROM main.MSysExchangeLog");
     {   /* the tables of this database alone (KeepLocal) are not in the replica */
@@ -928,7 +1030,7 @@ static int rep_make_replica(ddb *d, const char *path, const char *desc, int opts
     if (partial) {
         reptab *rt;
         int nn = rep_tables(t, &rt, 0);
-        for (int i = 0; i < nn; i++) rep_x(t, "DELETE FROM main.\"%w\"", rt[i].name);
+        for (int i = nn - 1; i >= 0; i--) rep_x(t, "DELETE FROM main.\"%w\"", rt[i].name);   /* (the foreign tables first) */
         rep_tables_free(rt, nn);
         rep_make_systables(n, 1);
     }
@@ -989,6 +1091,7 @@ typedef struct repex {                         /* one direction of an exchange *
     int gb; char gbguid[40];                    /* the generation of b the rows go in (0: not yet made) */
     int skipa;                                  /* a's generation that came from b in this exchange: not sent back */
     int ins, upd, del, sent, tomb, side, errs;
+    int nmerge; char (*merge)[2][300];          /* the rows both changed (merged): table, s_GUID (Phase 53) */
 } repex;
 
 static int rep_gen_b(repex *x)                  /* b's generation for what it receives (made the first time) */
@@ -1117,10 +1220,19 @@ static int blob_eq(sqlite3_value *a, sqlite3_value *b)
 }
 
 /* one table of one direction */
+/* the GUID that names a row of a replicated table (ColIsGuid): s_GUID, TransporterId of MSysTranspAddress */
+static void rep_keycol(sqlite3 *s, const char *t, char out[64])
+{
+    char *k = rep_user_prop(s, 'T', t, "", "ColIsGuid");
+    snprintf(out, 64, "%s", k && *k && rep_has_field(s, t, k) ? k : !strcasecmp(t, "MSysTranspAddress") ? "TransporterId" : "s_GUID");
+    free(k);
+}
 static void rep_send_table(repex *x, const reptab *tt, const char *filter)
 {
     sqlite3 *A = x->a->db, *B = x->b->db;
     const char *t = tt->name;
+    char key[64];
+    rep_keycol(A, t, key);
     if (!rhas_table(B, t)) return;
     /* the columns both have */
     char **cn = 0; int nc = 0;
@@ -1133,12 +1245,15 @@ static void rep_send_table(repex *x, const reptab *tt, const char *filter)
     }
     sqlite3_finalize(pi);
     int ig = -1, il = -1, icl = -1, igen = -1;
+    int *isgen = calloc((size_t)(nc + 1), sizeof(int));     /* the generation fields of Memo / OLE fields (Phase 53) */
+    for (int i = 0; i < nc; i++) isgen[i] = !strncasecmp(cn[i], "Gen_", 4) && rep_int(A, 0, "SELECT IFNULL(misc, 0) & %d FROM main.MSysLB_Fields "
+                                                         "WHERE tbl = %Q AND name = %Q", LB_FLD_JETSYS, t, cn[i]) != 0;
     jbuf cl = { 0 };
     for (int i = 0; i < nc; i++) {
         char *q = sqlite3_mprintf("\"%w\"", cn[i]);
         jb_f(&cl, "%s%s", i ? ", " : "", q);
         sqlite3_free(q);
-        if (!strcasecmp(cn[i], "s_GUID")) ig = i;
+        if (!strcasecmp(cn[i], key)) ig = i;
         else if (!strcasecmp(cn[i], "s_Lineage")) il = i;
         else if (!strcasecmp(cn[i], "s_ColLineage")) icl = i;
         else if (!strcasecmp(cn[i], "s_Generation")) igen = i;
@@ -1175,7 +1290,7 @@ static void rep_send_table(repex *x, const reptab *tt, const char *filter)
         lin_parse(sqlite3_column_blob(rs, il + 1), sqlite3_column_bytes(rs, il + 1), &la);
         /* b's version */
         jbuf fq = { 0 };
-        jb_f(&fq, "SELECT rowid, %s FROM main.\"%s\" WHERE s_GUID = ?1", cl.p, t);
+        jb_f(&fq, "SELECT rowid, %s FROM main.\"%s\" WHERE \"%s\" = ?1", cl.p, t, key);
         sqlite3_stmt *fb = 0;
         sqlite3_prepare_v2(B, fq.p, -1, &fb, 0);
         jb_free(&fq);
@@ -1201,7 +1316,7 @@ static void rep_send_table(repex *x, const reptab *tt, const char *filter)
             sqlite3_stmt *wi = 0;
             sqlite3_prepare_v2(B, ins.p, -1, &wi, 0);
             for (int i = 0; wi && i < nc; i++) {
-                if (i == igen) sqlite3_bind_int(wi, i + 1, gb);
+                if (i == igen || isgen[i]) sqlite3_bind_int(wi, i + 1, gb);
                 else sqlite3_bind_value(wi, i + 1, sqlite3_column_value(rs, i + 1));
             }
             rep_quiet++;
@@ -1262,7 +1377,7 @@ static void rep_send_table(repex *x, const reptab *tt, const char *filter)
                 rep_cleanup_row(x->b, t, tt->guid, brow, gb);
                 sqlite3_prepare_v2(B, ins.p, -1, &wi, 0);
                 for (int i = 0; wi && i < nc; i++) {
-                    if (i == igen) sqlite3_bind_int(wi, i + 1, gb);
+                    if (i == igen || isgen[i]) sqlite3_bind_int(wi, i + 1, gb);
                     else sqlite3_bind_value(wi, i + 1, sqlite3_column_value(rs, i + 1));
                 }
                 rep_quiet++;
@@ -1290,6 +1405,10 @@ static void rep_send_table(repex *x, const reptab *tt, const char *filter)
             sqlite3_prepare_v2(B, upd.p, -1, &wu, 0);
             for (int i = 0; wu && i < nc; i++) {
                 if (i == igen) sqlite3_bind_int(wu, i + 1, gb);
+                else if (isgen[i]) {            /* (the field came: this generation; else as it was) */
+                    if (sqlite3_column_int(rs, i + 1) > x->hw) sqlite3_bind_int(wu, i + 1, gb);
+                    else sqlite3_bind_value(wu, i + 1, sqlite3_column_value(fb, i + 1));
+                }
                 else sqlite3_bind_value(wu, i + 1, sqlite3_column_value(rs, i + 1));
             }
             if (wu) sqlite3_bind_int64(wu, nc + 1, brow);
@@ -1305,18 +1424,26 @@ static void rep_send_table(repex *x, const reptab *tt, const char *filter)
         lin_merge(&la, &lb, &lm);
         int k8 = icl >= 0 ? sqlite3_column_bytes(rs, icl + 1) : 0, b8 = icl >= 0 ? sqlite3_column_bytes(fb, icl + 1) : 0;
         const unsigned char *ca = icl >= 0 ? sqlite3_column_blob(rs, icl + 1) : 0, *cb = icl >= 0 ? sqlite3_column_blob(fb, icl + 1) : 0;
-        int clash = icl < 0;
-        int na = uc.n;
+        int clash = icl < 0 && !tt->sys;        /* (a system table's row: the newest, no conflict) */
+        int na = icl < 0 ? 0 : uc.n;
+        x->merge = realloc(x->merge, sizeof *x->merge * (size_t)(x->nmerge + 1));
+        snprintf(x->merge[x->nmerge][0], 300, "%s", t);
+        snprintf(x->merge[x->nmerge][1], 300, "%s", guid);
+        x->nmerge++;
         int *takea = calloc((size_t)(na + 1), sizeof(int));
+        static const unsigned char Z8[8];
         for (int k = 0; k < na && !clash; k++) {
             int p = uc.pos[k];
-            if (!ca || !cb || k8 < (p + 1) * 8 || b8 < (p + 1) * 8) { clash = 1; break; }
-            if (!memcmp(ca + p * 8, cb + p * 8, 8)) continue;
+            if (!ca || !cb) { clash = 1; break; }
+            /* (an entry one side has not yet: a field added since, never changed there, Phase 53) */
+            const unsigned char *pa = k8 >= (p + 1) * 8 ? ca + p * 8 : Z8, *pb = b8 >= (p + 1) * 8 ? cb + p * 8 : Z8;
+            if (!memcmp(pa, pb, 8)) continue;
             rlin ea, eb;
-            lin_parse(ca + p * 8, 8, &ea); lin_parse(cb + p * 8, 8, &eb);
+            lin_parse(pa, 8, &ea); lin_parse(pb, 8, &eb);
             int aseen = ea.n && lin_of(&lb, ea.nick[0]) >= ea.ver[0];      /* b has seen a's change of it */
             int bseen = eb.n && lin_of(&la, eb.nick[0]) >= eb.ver[0];
-            if (!aseen && !bseen) {
+            if (!eb.n || !ea.n) takea[k] = !eb.n;      /* (one side never had the field changed: the other's) */
+            else if (!aseen && !bseen) {
                 /* the same value both: no conflict */
                 if (ucol[k] >= 0 && blob_eq(sqlite3_column_value(rs, ucol[k] + 1), sqlite3_column_value(fb, ucol[k] + 1))) takea[k] = 0;
                 else clash = 1;
@@ -1324,7 +1451,7 @@ static void rep_send_table(repex *x, const reptab *tt, const char *filter)
         }
         char wid[40], lid[40];
         int aw = 1;
-        if (clash) aw = rep_wins(x, &la, &lb, wid, lid);
+        if (clash || icl < 0) aw = rep_wins(x, &la, &lb, wid, lid);
         /* the row of both: the winner's values (or the merge), the merged lineage */
         unsigned char *cm = 0;
         int cmn = 0;
@@ -1334,7 +1461,9 @@ static void rep_send_table(repex *x, const reptab *tt, const char *filter)
             memcpy(cm, aw ? ca : cb, (size_t)(aw ? k8 : b8));
             if (!clash) for (int k = 0; k < na; k++) {
                 int p = uc.pos[k];
-                memcpy(cm + p * 8, takea[k] ? ca + p * 8 : cb + p * 8, 8);
+                if ((p + 1) * 8 > cmn) continue;
+                const unsigned char *pa = k8 >= (p + 1) * 8 ? ca + p * 8 : Z8, *pb = b8 >= (p + 1) * 8 ? cb + p * 8 : Z8;
+                memcpy(cm + p * 8, takea[k] ? pa : pb, 8);
             }
         }
         int ln;
@@ -1350,6 +1479,10 @@ static void rep_send_table(repex *x, const reptab *tt, const char *filter)
             int uk = -1;
             for (int k = 0; k < na; k++) if (ucol[k] == i) uk = k;
             if (i == igen) sqlite3_bind_int(wu, i + 1, gb);
+            else if (isgen[i]) {
+                if (sqlite3_column_int(rs, i + 1) > x->hw) sqlite3_bind_int(wu, i + 1, gb);
+                else sqlite3_bind_value(wu, i + 1, sqlite3_column_value(fb, i + 1));
+            }
             else if (i == il) sqlite3_bind_blob(wu, i + 1, lbuf, ln, SQLITE_TRANSIENT);
             else if (i == icl && cm) sqlite3_bind_blob(wu, i + 1, cm, cmn, SQLITE_TRANSIENT);
             else if (uk >= 0 && !clash) sqlite3_bind_value(wu, i + 1, takea[uk] ? sqlite3_column_value(rs, i + 1) : sqlite3_column_value(fb, i + 1));
@@ -1364,7 +1497,7 @@ static void rep_send_table(repex *x, const reptab *tt, const char *filter)
         jb_f(&ua, "UPDATE main.\"%s\" SET ", t);
         int first = 1;
         for (int i = 0; i < nc; i++) {
-            if (i == igen) continue;
+            if (i == igen || isgen[i]) continue;
             char *q = sqlite3_mprintf("\"%w\"", cn[i]);
             jb_f(&ua, "%s%s = ?%d", first ? "" : ", ", q, i + 1);
             sqlite3_free(q);
@@ -1374,7 +1507,7 @@ static void rep_send_table(repex *x, const reptab *tt, const char *filter)
         sqlite3_stmt *wa = 0;
         if (sqlite3_prepare_v2(A, ua.p, -1, &wa, 0) == SQLITE_OK) {
             for (int i = 0; i < nc; i++) {
-                if (i == igen) continue;
+                if (i == igen || isgen[i]) continue;
                 int uk = -1;
                 for (int k = 0; k < na; k++) if (ucol[k] == i) uk = k;
                 if (i == il) sqlite3_bind_blob(wa, i + 1, lbuf, ln, SQLITE_TRANSIENT);
@@ -1399,6 +1532,7 @@ done:
     jb_free(&cl);
     for (int i = 0; i < nc; i++) free(cn[i]);
     free(cn);
+    free(isgen);
 }
 
 /* the tombstones of one direction */
@@ -1545,31 +1679,147 @@ static void rep_merge_replicas(sqlite3 *A, sqlite3 *B)
     sqlite3_finalize(st);
 }
 
-static void rep_log_exchange(ddb *d, const char *xid, int32_t rnick, const char *rta, int here, int type, const char *start, repex *x, int sendgen)
+static void rep_log_exchange(ddb *d, const char *xid, int32_t rnick, const char *rta, int here, int type, const char *start, repex *x, int sendgen,
+                             int schsent, int schrecv)
 {
     char now[24];
     rep_now(now);
     rep_x(d->db, "INSERT INTO main.MSysExchangeLog (ExchangeID, RemoteNickname, TransporterId, InitiatedHere, Scheduled, ExchangeType, Status, "
               "TransportType, ActualTransportType, StartTime, LastCommunication, SendGen, SchemaVersion, TableCount, RowsInserted, RowsDeleted, "
               "RowsUpdated, RowsSent, TombstonesSent, ErrorsGenerated, SideTableRows, SchemaChangesSent, SchemaChangesReceived) VALUES "
-              "(%Q, %d, %Q, %d, 0, %d, 2, 'DIRECT', 'DIRECT', %Q, %Q, %d, 0, 0, %d, %d, %d, %d, %d, %d, %d, 0, 0)",
-       xid, rnick, rta ? rta : "{00000000-0000-0000-0000-000000000000}", here ? -1 : 0, type, start, now, sendgen,
-       x ? x->ins : 0, x ? x->del : 0, x ? x->upd : 0, x ? x->sent : 0, x ? x->tomb : 0, x ? x->errs : 0, x ? x->side : 0);
+              "(%Q, %d, %Q, %d, 0, %d, 2, 'DIRECT', 'DIRECT', %Q, %Q, %d, %d, 0, %d, %d, %d, %d, %d, %d, %d, %d, %d)",
+       xid, rnick, rta ? rta : "{00000000-0000-0000-0000-000000000000}", here ? -1 : 0, type, start, now, sendgen, rep_sch_max(d->db),
+       x ? x->ins : 0, x ? x->del : 0, x ? x->upd : 0, x ? x->sent : 0, x ? x->tomb : 0, x ? x->errs : 0, x ? x->side : 0, schsent, schrecv);
 }
 
-/* the filter of a partial replica for a table (SQLite text, malloc), 0: the whole table */
-static char *rep_filter_sql(sqlite3 *s, const char *tguid)
+/* the filter of a partial replica for a table (SQLite text, malloc), 0: no row: its ReplicaFilter, or the records of a
+ * relationship whose PartialReplica is True (MSysFilters FilterType 2: those whose record of the referenced table is in
+ * the replica, Phase 53) */
+static char *rep_filter_sql2(sqlite3 *s, const char *tguid, int depth, const char *self)
 {
-    if (!rhas_table(s, "MSysFilters")) return 0;
+    if (!rhas_table(s, "MSysFilters") || depth > 8) return 0;
+    jbuf all = { 0 };
     char *f = rep_text(s, "SELECT Filter FROM main.MSysFilters WHERE TableGuid = %Q AND FilterType = 1", tguid);
-    if (!f) return 0;
-    jbuf out = { 0 };
-    char em[256];
-    char *r = 0;
-    if (jet_expr(f, &out, 1, em, sizeof em) == 0 && out.p) r = strdup(out.p);
-    jb_free(&out);
-    free(f);
+    if (f) {
+        jbuf out = { 0 };
+        char em[256];
+        if (jet_expr(f, &out, 1, em, sizeof em) == 0 && out.p) jb_f(&all, "(%s)", out.p);
+        jb_free(&out);
+        free(f);
+    }
+    char *tn = rep_text(s, "SELECT TableName FROM main.MSysTableGuids WHERE s_GUID = %Q COLLATE NOCASE", tguid);
+    sqlite3_stmt *st = tn && rhas_table(s, "MSysLB_Relations") ?
+        rep_q(s, "SELECT r.tbl, r.fields, g.s_GUID FROM main.MSysFilters f JOIN main.MSysLB_Relations r ON r.name = f.Filter COLLATE NOCASE "
+                 "JOIN main.MSysTableGuids g ON g.TableName = r.tbl COLLATE NOCASE WHERE f.TableGuid = %Q AND f.FilterType = 2 "
+                 "AND r.ftbl = %Q COLLATE NOCASE", tguid, tn) : 0;
+    while (st && sqlite3_step(st) == SQLITE_ROW) {
+        const char *pt = (const char *)sqlite3_column_text(st, 0), *fl = (const char *)sqlite3_column_text(st, 1);
+        char pg[40];
+        rep_guid_norm((const char *)sqlite3_column_text(st, 2), pg);
+        char alias[16];
+        snprintf(alias, sizeof alias, "lbp%d", depth);
+        char *pf = rep_filter_sql2(s, pg, depth + 1, alias);
+        if (!pf || !pt || !fl) { free(pf); continue; }
+        char *q = sqlite3_mprintf("EXISTS (SELECT 1 FROM main.\"%w\" lbp%d WHERE 1", pt, depth);
+        jbuf c = { 0 };
+        jb_s(&c, q);
+        sqlite3_free(q);
+        char *cp = strdup(fl), *save = 0;
+        for (char *p = strtok_r(cp, ";", &save); p; p = strtok_r(0, ";", &save)) {
+            char *eq = strchr(p, '=');
+            if (eq) *eq++ = 0; else eq = p;
+            q = self ? sqlite3_mprintf(" AND lbp%d.\"%w\" = %s.\"%w\"", depth, p, self, eq)
+                     : sqlite3_mprintf(" AND lbp%d.\"%w\" = main.\"%w\".\"%w\"", depth, p, tn, eq);
+            jb_s(&c, q);
+            sqlite3_free(q);
+        }
+        free(cp);
+        jb_f(&c, " AND (%s))", pf);
+        jb_f(&all, "%s%s", all.n ? " OR " : "", c.p);
+        jb_free(&c);
+        free(pf);
+    }
+    sqlite3_finalize(st);
+    free(tn);
+    char *r = all.p ? strdup(all.p) : 0;
+    jb_free(&all);
     return r;
+}
+static char *rep_filter_sql(sqlite3 *s, const char *tguid) { return rep_filter_sql2(s, tguid, 0, 0); }
+
+/* a partial replica: the rows of the filter it has not (a record that came into the filter, the records of the
+ * relations of it), and out the ones that are no longer in it (VB6 oracle DEV-53 p1). out: the second pass */
+static void rep_partial_fill(repex *x, const reptab *tt, const char *flt, int out)
+{
+    sqlite3 *A = x->a->db, *B = x->b->db;
+    const char *t = tt->name;
+    if (!rhas_table(B, t) || !rhas_table(A, t)) return;
+    if (out) {
+        sqlite3_stmt *rb = rep_q(B, "SELECT rowid, s_GUID FROM main.\"%w\"", t);
+        sqlite3_int64 *gone = 0; int ng = 0;
+        while (rb && sqlite3_step(rb) == SQLITE_ROW) {
+            const char *g = (const char *)sqlite3_column_text(rb, 1);
+            if (!g) continue;
+            if (rep_int(A, 0, "SELECT 1 FROM main.\"%w\" WHERE s_GUID = %Q", t, g) != 1) continue;
+            if (flt && rep_int(A, 0, "SELECT 1 FROM main.\"%w\" WHERE s_GUID = %Q AND (%s)", t, g, flt) == 1) continue;
+            gone = realloc(gone, sizeof(sqlite3_int64) * (size_t)(ng + 1));
+            gone[ng++] = sqlite3_column_int64(rb, 0);
+        }
+        sqlite3_finalize(rb);
+        rep_quiet++;
+        for (int i = 0; i < ng; i++) rep_x(B, "DELETE FROM main.\"%w\" WHERE rowid = %lld", t, (long long)gone[i]);
+        rep_quiet--;
+        free(gone);
+        return;
+    }
+    if (!flt) return;
+    char **cn = 0; int nc = 0;
+    sqlite3_stmt *pq = rep_q(B, "PRAGMA main.table_info(\"%w\")", t);
+    while (pq && sqlite3_step(pq) == SQLITE_ROW) {
+        const char *c = (const char *)sqlite3_column_text(pq, 1);
+        if (!c || !rep_has_field(A, t, c)) continue;
+        cn = realloc(cn, sizeof(char *) * (size_t)(nc + 1));
+        cn[nc++] = strdup(c);
+    }
+    sqlite3_finalize(pq);
+    jbuf cl = { 0 }, ins = { 0 };
+    int ig = -1, igen = -1;
+    for (int k = 0; k < nc; k++) {
+        char *q = sqlite3_mprintf("\"%w\"", cn[k]);
+        jb_f(&cl, "%s%s", k ? ", " : "", q);
+        sqlite3_free(q);
+        if (!strcasecmp(cn[k], "s_GUID")) ig = k;
+        if (!strcasecmp(cn[k], "s_Generation") || !strncasecmp(cn[k], "Gen_", 4)) igen = k;
+    }
+    if (ig >= 0) {
+        jb_f(&ins, "INSERT INTO main.\"%s\" (%s) VALUES (", t, cl.p);
+        for (int k = 0; k < nc; k++) jb_f(&ins, "%s?%d", k ? ", " : "", k + 1);
+        jb_s(&ins, ")");
+        sqlite3_stmt *rd = rep_q(A, "SELECT %s FROM main.\"%w\" WHERE (%s)", cl.p, t, flt);
+        sqlite3_stmt *wr = 0;
+        sqlite3_prepare_v2(B, ins.p, -1, &wr, 0);
+        while (rd && wr && sqlite3_step(rd) == SQLITE_ROW) {
+            const char *g = (const char *)sqlite3_column_text(rd, ig);
+            if (!g || rep_int(B, 0, "SELECT 1 FROM main.\"%w\" WHERE s_GUID = %Q", t, g) == 1) continue;
+            if (rep_int(B, 0, "SELECT 1 FROM main.MSysTombstone WHERE s_GUID = %Q", g) == 1) continue;
+            int gb = rep_gen_b(x);
+            for (int k = 0; k < nc; k++) {
+                if (!strcasecmp(cn[k], "s_Generation") || (!strncasecmp(cn[k], "Gen_", 4) && sqlite3_column_type(rd, k) != SQLITE_NULL))
+                    sqlite3_bind_int(wr, k + 1, gb);
+                else sqlite3_bind_value(wr, k + 1, sqlite3_column_value(rd, k));
+            }
+            rep_quiet++;
+            if (sqlite3_step(wr) == SQLITE_DONE) x->ins++;
+            rep_quiet--;
+            sqlite3_reset(wr);
+            if (vb_errpend) vb_err_clear_pending();
+        }
+        sqlite3_finalize(rd); sqlite3_finalize(wr);
+    }
+    (void)igen;
+    jb_free(&cl); jb_free(&ins);
+    for (int k = 0; k < nc; k++) free(cn[k]);
+    free(cn);
 }
 
 static int rep_direction(repex *x)
@@ -1587,8 +1837,16 @@ static int rep_direction(repex *x)
         char *flt = x->bi->partial ? rep_filter_sql(B, tt[i].guid) : 0;
         if (x->bi->partial && !tt[i].sys && !flt) { continue; }   /* a partial replica: only the tables of its filters */
         rep_send_table(x, &tt[i], flt);
+        if (x->bi->partial && !x->ai->partial && !tt[i].sys) rep_partial_fill(x, &tt[i], flt, 0);
         free(flt);
     }
+    if (x->bi->partial && !x->ai->partial)      /* (the records out of the filter: the foreign tables first) */
+        for (int i = n - 1; i >= 0; i--) {
+            if (tt[i].sys) continue;
+            char *flt = rep_filter_sql(B, tt[i].guid);
+            rep_partial_fill(x, &tt[i], flt, 1);
+            free(flt);
+        }
     rep_tables_free(tt, n);
     rep_send_tombstones(x);
     rep_copy_conflicts(A, B);
@@ -1599,11 +1857,89 @@ static int rep_direction(repex *x)
     return 0;
 }
 
+static int rep_sync_internet(ddb *d, const char *addr, int type);    /* (daorepnet.inc) */
+static void rep_merge_gen(ddb *d, repinfo *di, ddb *p, repinfo *pi, repex *e1, repex *e2)
+{
+    sqlite3 *D = d->db, *P = p->db;
+    int g = (int)rep_int(D, 0, "SELECT MAX(s_Generation) FROM main.MSysGenHistory"), g2 = (int)rep_int(P, 0, "SELECT MAX(s_Generation) FROM main.MSysGenHistory");
+    if (g2 > g) g = g2;
+    g++;
+    char gl[40], now[24];
+    rep_guid_new(gl);
+    rep_now(now);
+    repex *ex[2] = { e2, e1 };
+    int32_t who = e2->nmerge ? pi->nick : di->nick;     /* (the replica whose change met the other's) */
+    unsigned char nb[8];
+    rep_nick_bytes(pi->nick, nb); rep_nick_bytes(di->nick, nb + 4);
+    sqlite3 *both[2] = { D, P };
+    for (int k = 0; k < 2; k++) {
+        rep_gen_rows(both[k], g, gl, gl, nb, 8, who);
+        rep_x(both[k], "INSERT INTO main.MSysOthersHistory (s_Generation, GuidLocal, Nickname, [Date]) VALUES (%d, %Q, %d, %Q)", g, gl, who, now);
+    }
+    rep_quiet++;
+    for (int e = 0; e < 2; e++) {
+        repex *x = ex[e];
+        if (!x->a) continue;
+        for (int i = 0; i < x->nmerge; i++) {
+            const char *t = x->merge[i][0], *gu = x->merge[i][1];
+            /* the merged row: the same in both (b has it), this generation */
+            char **cn = 0; int nc = 0;
+            sqlite3_stmt *pq = rep_q(x->a->db, "PRAGMA main.table_info(\"%w\")", t);
+            while (pq && sqlite3_step(pq) == SQLITE_ROW) {
+                const char *c = (const char *)sqlite3_column_text(pq, 1);
+                if (!c || !rep_has_field(x->b->db, t, c) || !strcasecmp(c, "s_Generation")) continue;
+                cn = realloc(cn, sizeof(char *) * (size_t)(nc + 1));
+                cn[nc++] = strdup(c);
+            }
+            sqlite3_finalize(pq);
+            jbuf sel = { 0 }, upd = { 0 };
+            jb_s(&sel, "SELECT ");
+            jb_f(&upd, "UPDATE main.\"%s\" SET s_Generation = %d", t, g);
+            for (int c = 0; c < nc; c++) {
+                char *q = sqlite3_mprintf("\"%w\"", cn[c]);
+                jb_f(&sel, "%s%s", c ? ", " : "", q);
+                jb_f(&upd, ", %s = ?%d", q, c + 1);
+                sqlite3_free(q);
+            }
+            char key[64];
+            rep_keycol(x->b->db, t, key);
+            jb_f(&sel, " FROM main.\"%s\" WHERE \"%s\" = ?1", t, key);
+            jb_f(&upd, " WHERE \"%s\" = ?%d", key, nc + 1);
+            sqlite3_stmt *rd = 0, *wr = 0;
+            if (nc && sqlite3_prepare_v2(x->b->db, sel.p, -1, &rd, 0) == SQLITE_OK) {
+                sqlite3_bind_text(rd, 1, gu, -1, SQLITE_TRANSIENT);
+                if (sqlite3_step(rd) == SQLITE_ROW) {
+                    for (int k = 0; k < 2; k++) {
+                        if (sqlite3_prepare_v2(both[k], upd.p, -1, &wr, 0) != SQLITE_OK) continue;
+                        for (int c = 0; c < nc; c++) sqlite3_bind_value(wr, c + 1, sqlite3_column_value(rd, c));
+                        sqlite3_bind_text(wr, nc + 1, gu, -1, SQLITE_TRANSIENT);
+                        sqlite3_step(wr);
+                        sqlite3_finalize(wr);
+                    }
+                }
+            }
+            sqlite3_finalize(rd);
+            jb_free(&sel); jb_free(&upd);
+            for (int c = 0; c < nc; c++) free(cn[c]);
+            free(cn);
+        }
+    }
+    rep_quiet--;
+    rep_x(D, "UPDATE main.MSysReplicas SET ISentGen = %d, ISentGuid = %Q, IRecGen = %d, IRecGuid = %Q WHERE ReplicaId = %Q", g, gl, g, gl, pi->id);
+    rep_x(P, "UPDATE main.MSysReplicas SET ISentGen = %d, ISentGuid = %Q, IRecGen = %d, IRecGuid = %Q WHERE ReplicaId = %Q", g, gl, g, gl, di->id);
+}
 /* Synchronize path, exchange (dbRepExportChanges 1, dbRepImportChanges 2, dbRepImpExpChanges 4) */
 static int rep_synchronize(ddb *d, const char *path, int type)
 {
     repinfo ri;
     rep_info(d->db, &ri);
+    /* (Phase 53: an exchange over the Internet, dbRepSyncInternet 16; an address of the Internet without it is not a
+     * name of a file: VB6 oracle DEV-53 p1) */
+    if (type & 16) return rep_sync_internet(d, path, type & ~16);
+    if (strstr(path, "://")) {
+        dao_raise(3125, "DAO.Database", "'%s' is not a valid name.  Make sure that it does not include invalid characters or punctuation and that it is not too long.", path);
+        return -1;
+    }
     char *np = native_path(path);
     if (!rep_file_exists(np)) {
         dao_raise(3024, "DAO.Database", "Could not find file '%s'.", path);
@@ -1637,6 +1973,11 @@ static int rep_synchronize(ddb *d, const char *path, int type)
         char xid[40], start[24];
         rep_guid_new(xid);
         rep_now(start);
+        /* the design changes first (Phase 53): the one whose design is newer sends its steps */
+        int sch_p = 0, sch_d = 0;
+        if (type == 1 || type == 4) sch_p = rep_sch_exchange(d, p, &ri, &pi);
+        if (type == 2 || type == 4) sch_d = rep_sch_exchange(p, d, &pi, &ri);
+        rep_levels(d->db); rep_levels(p->db);
         int ga = rep_close_gen(d->db, &ri), gp = rep_close_gen(p->db, &pi);
         rep_merge_replicas(d->db, p->db);
         rep_merge_replicas(p->db, d->db);
@@ -1656,11 +1997,14 @@ static int rep_synchronize(ddb *d, const char *path, int type)
                 rep_direction(&e1);
             }
         }
+        /* the rows both had changed (merged): a generation of their own in both, as Jet makes it (VB6 oracle DEV-53 p2) */
+        if (e1.nmerge || e2.nmerge) rep_merge_gen(d, &ri, p, &pi, &e1, &e2);
+        free(e1.merge); free(e2.merge);
         char *rta = rep_text(p->db, "SELECT TransporterId FROM main.MSysReplicas WHERE ReplicaId = %Q", pi.id);
         char *lta = rep_text(d->db, "SELECT TransporterId FROM main.MSysReplicas WHERE ReplicaId = %Q", ri.id);
         int sendgen = type == 2 ? ga : e1.ga;
-        rep_log_exchange(d, xid, pi.nick, rta, 1, type, start, type == 2 ? &e2 : &e1, sendgen);
-        rep_log_exchange(p, xid, ri.nick, lta, 0, type, start, type == 2 ? &e2 : &e1, sendgen);
+        rep_log_exchange(d, xid, pi.nick, rta, 1, type, start, type == 2 ? &e2 : &e1, sendgen, sch_p, sch_d);
+        rep_log_exchange(p, xid, ri.nick, lta, 0, type, start, type == 2 ? &e2 : &e1, sendgen, sch_d, sch_p);
         free(rta); free(lta);
         free(e1.gaguid); free(e2.gaguid);
         rep_prop_guid(d->db, 'D', "", "MostRecentSyncPartner", 0, pi.id);
@@ -1695,16 +2039,17 @@ static int rep_populate(ddb *d, const char *path)
         r = -1;
     } else {
         rep_register(d->db);
+        rep_levels(d->db);
         reptab *tt;
         int n = rep_tables(d->db, &tt, 0);
         rep_quiet++;
         rep_x(d->db, "DELETE FROM main.MSysContents");
+        for (int i = n - 1; i >= 0; i--) rep_x(d->db, "DELETE FROM main.\"%w\"", tt[i].name);   /* (the foreign tables first) */
         for (int i = 0; i < n; i++) {
             char ct[300];                       /* (the full replica's conflict tables) */
             snprintf(ct, sizeof ct, "%s_Conflict", tt[i].name);
             if (rhas_table(p->db, ct) && !rhas_table(d->db, ct)) rep_conflict_table(d, tt[i].name, tt[i].guid);
             char *flt = rep_filter_sql(d->db, tt[i].guid);
-            rep_x(d->db, "DELETE FROM main.\"%w\"", tt[i].name);
             if (flt) {
                 /* the full replica's rows of the filter */
                 char **cn = 0; int nc = 0;
@@ -1758,7 +2103,7 @@ static int rep_ddl_check(ddb *d, const char *table, int create)
     if (!d || !d->db || !rhas_table(d->db, "MSysReplicas")) return 0;
     repinfo ri;
     rep_info(d->db, &ri);
-    if (!ri.on || ri.isdm || create || !table) return 0;
+    if (!ri.on || ri.isdm || create || !table || dao_rep_replaying) return 0;
     if (rep_int(d->db, 0, "SELECT 1 FROM main.MSysTableGuids WHERE TableName = %Q", table) != 1) return 0;
     dao_raise(3452, "DAO.Database", "You cannot make changes to the design of the database at this replica.");
     return 3452;
@@ -1854,6 +2199,7 @@ static vbvar rep_td_member(dtd *t, const char *name, int set, vb_i32 argc, vbvar
 static int rep_props_append(dprop *p, vbobj owner)
 {
     owner = vb_oid(owner);
+    if (owner && owner->cls == &vb_cls_dao_tabledef) return rep_props_set(p);     /* (Phase 53) */
     if (!owner || owner->cls != &vb_cls_dao_database || !p->name) return 0;
     if (strcasecmp(p->name, "Replicable") && strcasecmp(p->name, "ReplicableBool")) return 0;
     const char *v = vb_stoutf8(vb_v2s(p->value));
@@ -1864,3 +2210,5 @@ static int rep_props_append(dprop *p, vbobj owner)
     if (!d->jetfile || d->closed) return 0;
     return rep_make_replicable(d) ? -1 : 1;     /* 1: done (the property is the database's now) */
 }
+
+#include "daorepnet.inc"                       /* (Phase 53: indirect and Internet exchanges) */

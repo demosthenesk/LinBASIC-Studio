@@ -46,7 +46,7 @@ static const pspec PS_QD[] = { { "Name", 12, 0, 0 }, { "DateCreated", 8, 0, 0 },
     { "ReturnsRecords", 1, 0, 0 }, { "ODBCTimeout", 3, 0, 0 }, { "RecordsAffected", 4, 0, 0 }, { "MaxRecords", 4, 0, 0 },
     { "StillExecuting", 1, 3251, 0 }, { "CacheSize", 4, 3251, 0 }, { "Prepare", 1, 3251, 0 }, { 0 } };
 static const pspec PS_REL[] = { { "Name", 12, 0, 0 }, { "Table", 12, 0, 0 }, { "ForeignTable", 12, 0, 0 },
-    { "Attributes", 4, 0, 0 }, { "PartialReplica", 0, 0, PV_FALSE }, { 0 } };
+    { "Attributes", 4, 0, 0 }, { "PartialReplica", 0, 0, PV_GET }, { 0 } };
 static const pspec PS_RS[] = { { "Name", 12, 0, 0 }, { "BOF", 1, 0, 0 }, { "BookMark", 12, 0, 0 },
     { "Bookmarkable", 1, 0, 0 }, { "DateCreated", 8, 3251, 0 }, { "EOF", 1, 0, 0 }, { "Filter", 12, 0, 0 },
     { "Index", 12, 3251, 0 }, { "LastUpdated", 8, 3251, 0 }, { "LockEdits", 1, 0, 0 }, { "NoMatch", 1, 0, 0 },
@@ -284,7 +284,7 @@ static vbvar prop_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
         if (p->user) {
             if (set) {
                 vb_vset(&p->value, argv[argc - 1]);
-                if (p->appended) prop_save(p, 0);
+                if (p->appended && rep_props_set(p) == 0) prop_save(p, 0);    /* (Phase 53: Replicable of a TableDef) */
                 return vb_v_empty();
             }
             vbvar r = p->value;                 /* (a temporary copy: the property keeps its own) */

@@ -298,7 +298,14 @@ void dao_db_order(ddb *d, int *lcid, int *jet4);     /* its sort order: LCID, Je
 int schema_drop_triggers(ddb *d);
 int schema_set_meta(ddb *d, const char *table, const char *field, const char *col, const char *text, int ival, int rebuild);
 int schema_create_relation(ddb *d, drel *r);
+int schema_rename_table(ddb *d, const char *old, const char *nw);   /* TableDef.Name of an appended table (Phase 53) */
 int schema_ddl(ddb *d, jsql *q);              /* CREATE TABLE ... from SQL */
+/* Phase 53: the design changes of a replicated database (daorepsch.inc): an event after each change of the schema */
+enum { REPS_ADDCOL = 1, REPS_DROPCOL, REPS_ADDIDX, REPS_DROPIDX, REPS_DROPTAB, REPS_RENCOL, REPS_RENTAB, REPS_SETMETA,
+       REPS_ADDREL, REPS_ALTERCOL };
+void dao_rep_schema(ddb *d, int ev, const char *table, const char *a, const char *b);
+extern int dao_schema_sql;                    /* the change comes from SQL (ALTER TABLE ...: Jet's OrdinalPosition rule) */
+extern int dao_rep_internal;                  /* a change replication makes itself (its system fields): no SQL rule */
 void schema_list_tables(ddb *d, dcoll *c);
 void schema_list_queries(ddb *d, dcoll *c);
 void schema_list_relations(ddb *d, dcoll *c);

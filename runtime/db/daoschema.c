@@ -1030,7 +1030,9 @@ int schema_drop_table(ddb *d, const char *name)
     r = dao_exec(d, s.p);
     jb_free(&s);
     if (!r) r = regen_triggers(d);
-    return end(d, r);
+    r = end(d, r);
+    if (!r) dao_rep_schema(d, REPS_DROPTAB, real, 0, 0);
+    return r;
 }
 
 /* the name of a field of a table changed (Field.Name of DAO, Column.Name of ADOX): its column, its meta data, the
@@ -1115,12 +1117,20 @@ int schema_rename_field(ddb *d, const char *table, const char *old, const char *
         }
     }
     if (!r) r = regen_triggers(d);
-    return end(d, r);
+    r = end(d, r);
+    if (!r) dao_rep_schema(d, REPS_RENCOL, real, old, nw);
+    return r;
 }
 
+/* Phase 53: the OrdinalPosition of a new field as Jet gives it (VB6 oracle DEV-53 p2): ALTER TABLE ... ADD COLUMN
+ * numbers the positions the table has again 0, 1, 2 ... (the same position stays the same, 255 too) and the new field
+ * goes after the highest; Fields.Append of DAO puts it after the highest (the system fields of replication: 255, so 256) */
+int dao_schema_sql;
+int dao_rep_internal;
 int schema_add_field(ddb *d, const char *table, dfld *f)
 {
     if (dao_ddl_check(d, table)) return 3211;
+    int sql = dao_schema_sql && !dao_rep_internal;
     sqlite3_stmt *st = prep(d, "SELECT count(*), (SELECT count(*) FROM MSysLB_Fields WHERE tbl = ?1 AND name = ?2) FROM MSysLB_Fields WHERE tbl = ?1");
     int n = 0, dup = 0;
     if (st) {
@@ -1132,10 +1142,31 @@ int schema_add_field(ddb *d, const char *table, dfld *f)
     if (dup) { dao_raise(3191, "DAO.Fields", "Cannot define field more than once."); return 3191; }
     int r = begin(d);
     if (r) return r;
-    r = meta_insert_field(d, table, f, n);
+    if (sql && n) {                             /* (the positions by their order: 0, 1, 2 ...) */
+        st = prep(d, "SELECT rowid, ord FROM MSysLB_Fields WHERE tbl = ?1 ORDER BY ord");
+        jbuf s = { 0 };
+        if (st) {
+            sqlite3_bind_text(st, 1, table, -1, SQLITE_STATIC);
+            int rank = -1, last = -1, first = 1;
+            while (sqlite3_step(st) == SQLITE_ROW) {
+                int o = sqlite3_column_int(st, 1);
+                if (first || o != last) { rank++; last = o; first = 0; }
+                if (o != rank) jb_f(&s, "UPDATE MSysLB_Fields SET ord = %d WHERE rowid = %lld;", rank, (long long)sqlite3_column_int64(st, 0));
+            }
+            sqlite3_finalize(st);
+        }
+        if (s.n) r = dao_exec(d, s.p);
+        jb_free(&s);
+    }
+    int ord = n;
+    if (!r && n) {
+        st = prep(d, "SELECT max(ord) FROM MSysLB_Fields WHERE tbl = ?1");
+        if (st) { sqlite3_bind_text(st, 1, table, -1, SQLITE_STATIC); if (sqlite3_step(st) == SQLITE_ROW) ord = sqlite3_column_int(st, 0) + 1; sqlite3_finalize(st); }
+    }
+    if (!r) r = meta_insert_field(d, table, f, ord);
     if (!r) r = build_table(d, table, 1);
     r = end(d, r);
-    if (!r) { f->appended = 1; f->ord = n; }
+    if (!r) { f->appended = 1; f->ord = ord; dao_rep_schema(d, REPS_ADDCOL, table, f->name, sql ? "sql" : 0); }
     return r;
 }
 
@@ -1160,24 +1191,12 @@ int schema_drop_field(ddb *d, const char *table, const char *field)
     jb_s(&s, ";");
     r = dao_exec(d, s.p);
     jb_free(&s);
-    /* the order again 0 .. n-1 */
-    if (!r) {
-        st = prep(d, "SELECT name FROM MSysLB_Fields WHERE tbl = ?1 ORDER BY ord");
-        if (st) {
-            sqlite3_bind_text(st, 1, table, -1, SQLITE_STATIC);
-            int k = 0;
-            jbuf u = { 0 };
-            while (sqlite3_step(st) == SQLITE_ROW) {
-                jb_f(&u, "UPDATE MSysLB_Fields SET ord = %d WHERE tbl = ", k++); jb_qstr(&u, table, -1);
-                jb_s(&u, " AND name = "); jb_qstr(&u, col_text(st, 0), -1); jb_s(&u, ";");
-            }
-            sqlite3_finalize(st);
-            if (u.n) r = dao_exec(d, u.p);
-            jb_free(&u);
-        }
-    }
+    /* (the others keep their OrdinalPosition, as Jet: VB6 oracle DEV-53 p2; the next ALTER TABLE ... ADD numbers them
+     * again) */
     if (!r) r = build_table(d, table, 1);
-    return end(d, r);
+    r = end(d, r);
+    if (!r) dao_rep_schema(d, REPS_DROPCOL, table, field, 0);
+    return r;
 }
 
 int schema_create_index(ddb *d, const char *table, dix *ix)
@@ -1211,7 +1230,7 @@ int schema_create_index(ddb *d, const char *table, dix *ix)
         }
     }
     r = end(d, r);
-    if (!r) ix->appended = 1;
+    if (!r) { ix->appended = 1; dao_rep_schema(d, REPS_ADDIDX, table, ix->name, dao_schema_sql ? "sql" : 0); }
     return r;
 }
 
@@ -1234,7 +1253,9 @@ int schema_drop_index(ddb *d, const char *table, const char *index)
     r = dao_exec(d, s.p);
     jb_free(&s);
     if (!r) r = build_table(d, table, 1);
-    return end(d, r);
+    r = end(d, r);
+    if (!r) dao_rep_schema(d, REPS_DROPIDX, table, index, 0);
+    return r;
 }
 
 /* a property of an appended field (field set) or table (field 0) changed: kept in the schema, the table's triggers
@@ -1257,7 +1278,9 @@ int schema_set_meta(ddb *d, const char *table, const char *field, const char *co
     sqlite3_finalize(st);
     if (rc != SQLITE_DONE) r = dao_raise_sqlite(d, rc, "DAO.Field");
     if (!r) r = rebuild ? build_table(d, table, 1) : regen_triggers(d);
-    return end(d, r);
+    r = end(d, r);
+    if (!r) dao_rep_schema(d, REPS_SETMETA, table, field, col);
+    return r;
 }
 
 /* Relations.Delete: the relation, the index Jet made on its foreign fields, its triggers */
@@ -1353,8 +1376,38 @@ int schema_create_relation(ddb *d, drel *rl)
     if (!r) r = regen_triggers(d);
     jb_free(&fl);
     r = end(d, r);
-    if (!r) rl->appended = 1;
+    if (!r) { rl->appended = 1; dao_rep_schema(d, REPS_ADDREL, ct, rl->name, pt); }
     return r;
+}
+
+/* TableDef.Name of an appended table: the table, its schema, its relationships and properties (Phase 53: and the design
+ * change of a replicated table) */
+int schema_rename_table(ddb *d, const char *old, const char *nw)
+{
+    jbuf s = { 0 };
+    jb_s(&s, "ALTER TABLE "); jb_qid(&s, old, -1); jb_s(&s, " RENAME TO "); jb_qid(&s, nw, -1); jb_s(&s, ";");
+    jb_s(&s, "UPDATE MSysLB_Tables SET name = "); jb_qstr(&s, nw, -1); jb_s(&s, " WHERE name = "); jb_qstr(&s, old, -1); jb_s(&s, ";");
+    jb_s(&s, "UPDATE MSysLB_Fields SET tbl = "); jb_qstr(&s, nw, -1); jb_s(&s, " WHERE tbl = "); jb_qstr(&s, old, -1); jb_s(&s, ";");
+    jb_s(&s, "UPDATE MSysLB_Indexes SET tbl = "); jb_qstr(&s, nw, -1); jb_s(&s, " WHERE tbl = "); jb_qstr(&s, old, -1); jb_s(&s, ";");
+    jb_s(&s, "UPDATE MSysLB_Relations SET tbl = "); jb_qstr(&s, nw, -1); jb_s(&s, " WHERE tbl = "); jb_qstr(&s, old, -1); jb_s(&s, ";");
+    jb_s(&s, "UPDATE MSysLB_Relations SET ftbl = "); jb_qstr(&s, nw, -1); jb_s(&s, " WHERE ftbl = "); jb_qstr(&s, old, -1); jb_s(&s, ";");
+    int r = dao_exec(d, s.p);
+    jb_free(&s);
+    if (r) return r;
+    static const char *const PT[] = { "MSysLB_Properties", "MSysLB_RawProps", 0 };
+    for (int i = 0; PT[i]; i++) {
+        sqlite3_stmt *pt = prep(d, "SELECT 1 FROM sqlite_master WHERE name = ?1");
+        int has = 0;
+        if (pt) { sqlite3_bind_text(pt, 1, PT[i], -1, SQLITE_STATIC); has = sqlite3_step(pt) == SQLITE_ROW; sqlite3_finalize(pt); }
+        if (!has) continue;
+        jbuf p = { 0 };
+        jb_f(&p, "UPDATE %s SET obj = ", PT[i]); jb_qstr(&p, nw, -1); jb_s(&p, " WHERE kind IN ('T', 'F', 'I') AND obj = "); jb_qstr(&p, old, -1);
+        dao_exec(d, p.p);
+        jb_free(&p);
+    }
+    regen_triggers(d);
+    dao_rep_schema(d, REPS_RENTAB, nw, old, 0);
+    return 0;
 }
 
 /* CREATE TABLE / INDEX, DROP, ALTER from SQL */
@@ -1363,7 +1416,10 @@ static int schema_ddl2(ddb *d, jsql *q);
  * (VB6 oracle DEV-28 i4: TableDefs("People").Indexes after CREATE INDEX shows it) */
 int schema_ddl(ddb *d, jsql *q)
 {
+    int save = dao_schema_sql;
+    dao_schema_sql = 1;
     int r = schema_ddl2(d, q);
+    dao_schema_sql = save;
     if (!r && q->table && d->tds && d->tds->loaded && q->kind != J_CREATE_TABLE && q->kind != J_DROP_TABLE &&
         q->kind >= J_CREATE_INDEX && q->kind <= J_DROP_CONSTRAINT) {
         int i = coll_find(d->tds, q->table);
@@ -1536,6 +1592,7 @@ static int schema_ddl2(ddb *d, jsql *q)
             if (!r) r = build_table(d, real, 1);
             r = end(d, r);
             jb_free(&s);
+            if (!r) dao_rep_schema(d, REPS_ALTERCOL, real, c->name, 0);     /* (Phase 53) */
         } else r = schema_add_field(d, real, f);
         vb_orelease((vbobj)f);
         return r;
