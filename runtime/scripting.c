@@ -980,6 +980,7 @@ vbobj vb_createobject(vbs progid, vbvar server)
     char low[256]; int k = 0;
     for (; p[k] && k < 255; k++) low[k] = (char)tolower((unsigned char)p[k]);
     low[k] = 0;
+    int dao35 = !strcmp(low, "dao.dbengine.35");   /* (except DAO 3.51's engine in a program of DAO 3.6: Phase 53) */
     char *ver = strrchr(low, '.');              /* "Scripting.Dictionary.1": the version does not matter */
     if (ver && ver != strchr(low, '.') && isdigit((unsigned char)ver[1])) *ver = 0;
     for (size_t i = 0; i < sizeof progids / sizeof *progids; i++)
@@ -1010,7 +1011,7 @@ vbobj vb_createobject(vbs progid, vbvar server)
     }
 #endif
     if (vb_dbhooks.createobject) {              /* DAO.DBEngine.36 ... (libvbdb) */
-        vbobj d = vb_dbhooks.createobject(low);
+        vbobj d = vb_dbhooks.createobject(dao35 ? "dao.dbengine.35" : low);
         if (d || vb_errpend) return d;
     }
 #ifndef _WIN32

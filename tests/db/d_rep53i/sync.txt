@@ -1,0 +1,10 @@
+# the Synchronizers of the test (run_tests.py sync_servers): the program is W7SYNC (m.mdb), lbrdsd -Y is XPSYNC (r.mdb),
+# as the Synchronizers of Replication Manager 4.0 on Windows 7 and XP that VB6 used (VB-TESTS/DEV-53/i2)
+copy=m0.mdb>srv1/m.mdb
+copy=r0.mdb>srv2/r.mdb
+file=ind.txt|{work}/srv1|{work}/srv2|XPSYNC|60
+uncmap=\\VBoxSvr\VMShared\VB-TESTS\DEV-53\drop1=drop1;\\VBoxSvr\VMShared\VB-TESTS\DEV-53\drop3=drop3
+server=XPSYNC|{5A5A0002-53C2-4D0E-8E53-00000000D3D3}|\\VBoxSvr\VMShared\VB-TESTS\DEV-53\drop3|srv2/r.mdb
+env=LINBASIC_SYNCHRONIZER=W7SYNC
+env=LINBASIC_SYNCHRONIZER_ID={F979DEB0-EE8A-48B6-B941-83A4432EE20E}
+env=LINBASIC_DROPBOX=\\VBoxSvr\VMShared\VB-TESTS\DEV-53\drop1

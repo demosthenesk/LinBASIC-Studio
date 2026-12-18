@@ -1,0 +1,20 @@
+== 1 the exchange the schedule begins
+  done: True
+== 2 the replica its Synchronizer manages (m) and the other one (r)
+  m xlog: type=4 here=True scheduled=False status=2 transport=DIRECT/DIRECT ins=1 upd=0 del=1 sent=1 tombstones=1
+  m xlog: type=131076 here=True scheduled=True status=2 transport=FS/FS ins=0 upd=0 del=0 sent=1 tombstones=0
+  m replica No description (): LastScheduledExchange Null
+  m replica No description (W7SYNC): LastScheduledExchange Null
+  m replica partner (): LastScheduledExchange Null
+  m replica partner (XPSYNC): LastScheduledExchange the StartTime of the scheduled exchange
+  m schedule: W7SYNC -> XPSYNC disabled=0 bytes=84 transport=FS
+  m schedules=1 generations=5
+  r xlog: type=4 here=False scheduled=False status=2 transport=DIRECT/DIRECT ins=1 upd=0 del=1 sent=1 tombstones=1
+  r xlog: type=131076 here=False scheduled=True status=2 transport=FS/FS ins=1 upd=0 del=0 sent=0 tombstones=0
+  r replica No description (): LastScheduledExchange Null
+  r replica No description (W7SYNC): LastScheduledExchange Null
+  r replica partner (): LastScheduledExchange Null
+  r replica partner (XPSYNC): LastScheduledExchange Null
+  r schedule: W7SYNC -> XPSYNC disabled=0 bytes=84 transport=FS
+  r schedules=1 generations=5
+== end

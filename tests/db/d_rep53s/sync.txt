@@ -1,0 +1,9 @@
+# the Synchronizers of the test (run_tests.py sync_servers): lbrdsd -Y as W7SYNC (m.mdb, whose MSysSchedule makes it begin
+# an exchange with XPSYNC every quarter of an hour) and as XPSYNC (r.mdb), as Replication Manager 4.0's Synchronizers on
+# Windows 7 and XP that VB6 used (VB-TESTS/DEV-53/d_rep53s)
+copy=m1.mdb>srv1/m.mdb
+copy=r0.mdb>srv2/r.mdb
+file=ind.txt|{work}/srv1|{work}/srv2|150
+uncmap=\\VBoxSvr\VMShared\VB-TESTS\DEV-53\drop1=drop1;\\VBoxSvr\VMShared\VB-TESTS\DEV-53\drop3=drop3
+server=W7SYNC|{F979DEB0-EE8A-48B6-B941-83A4432EE20E}|\\VBoxSvr\VMShared\VB-TESTS\DEV-53\drop1|srv1/m.mdb
+server=XPSYNC|{5A5A0002-53C2-4D0E-8E53-00000000D3D3}|\\VBoxSvr\VMShared\VB-TESTS\DEV-53\drop3|srv2/r.mdb

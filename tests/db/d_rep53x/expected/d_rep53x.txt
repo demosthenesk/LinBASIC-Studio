@@ -1,0 +1,34 @@
+== close twice
+  ok close 1
+  err close 2: 3420 [Object invalid or no longer set.] DAO.Database
+  err close 3: 3420 [Object invalid or no longer set.] DAO.Database
+  err name after close: 3420 [Object invalid or no longer set.] DAO.Database
+  ok close db with rs open
+  err rs.Close after db.Close: 3420 [Object invalid or no longer set.] DAO.Recordset
+  ok rs close 1
+  err rs close 2: 3420 [Object invalid or no longer set.] DAO.Recordset
+  ok ws.Close
+  err db.Close after ws.Close: 3420 [Object invalid or no longer set.] DAO.Database
+  err ws.Close twice: 3420 [Object invalid or no longer set.] DAO.Workspace
+  err close through a second variable: 3420 [Object invalid or no longer set.] DAO.Database
+  ok qd close 1
+  ok qd close 2
+  ok Workspaces(0).Close
+  err db.Close after Workspaces(0).Close: 3420 [Object invalid or no longer set.] DAO.Database
+== Jet 3.5 replicas: indirect, Internet
+  ok jro connect m3
+  ReplicaType 2
+  ok jro ReplicaType
+  err jro indirect: -2147024809 [Could not find Synchronizer in the MSysTranspAddress table.] Microsoft JET Database Engine
+  err jro internet: -2147467259 [Operation not supported on replicable databases that have not been converted to the current version.] Microsoft JET Database Engine
+  err jro direct m3 r3: -2147467259 [Operation not supported on replicable databases that have not been converted to the current version.] Microsoft JET Database Engine
+  ok dao36 open m3
+  err dao36 internet: 3703 [Operation not supported on replicable databases that have not been converted to the current version.] DAO.Database
+  err dao36 direct: 3703 [Operation not supported on replicable databases that have not been converted to the current version.] DAO.Database
+  ok DBEngine.35
+  ok dao351 open m3
+  err dao351 internet: 3685 [Invalid HTTP address.] DAO.Database
+  err dao351 internet other server: 3685 [Invalid HTTP address.] DAO.Database
+  err dao351 a name: 3024 [Couldn't find file 'WIN7-32B-DEVEL.mdb'.] DAO.Database
+  err dao351 close twice: 3420 [Object invalid or no longer set.] DAO.Database
+== end

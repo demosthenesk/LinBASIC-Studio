@@ -962,6 +962,17 @@ static int rep_close_gen(sqlite3 *s, const repinfo *ri)
             rep_gen_close(s, t[i].name, g);
         }
         rep_x(s, "UPDATE main.MSysTombstone SET s_Generation = %d WHERE s_Generation = 0", g);
+        /* the conflicts an exchange by messages recorded (MSysConflicts, the conflict tables) */
+        if (rhas_table(s, "MSysConflicts")) rep_x(s, "UPDATE main.MSysConflicts SET s_Generation = %d WHERE s_Generation = 0", g);
+        if (rhas_table(s, "MSysSideTables")) {
+            sqlite3_stmt *st = rep_q(s, "SELECT DISTINCT SideTable FROM main.MSysSideTables");
+            while (st && sqlite3_step(st) == SQLITE_ROW) {
+                const char *ct = (const char *)sqlite3_column_text(st, 0);
+                if (ct && rhas_table(s, ct) && rep_has_field(s, ct, "s_Generation"))
+                    rep_x(s, "UPDATE main.\"%w\" SET s_Generation = %d WHERE s_Generation = 0", ct, g);
+            }
+            sqlite3_finalize(st);
+        }
         rep_quiet--;
         char gl[40], now[24];
         rep_guid_new(gl);
@@ -1064,15 +1075,11 @@ static int rep_make_replica(ddb *d, const char *path, const char *desc, int opts
     rep_gen_addnick(s, -1, -1, nick2);          /* (the new replica has all the generations: its nickname in each) */
     unsigned char nb[8];
     rep_nick_bytes(nick2, nb); rep_nick_bytes(ri.nick, nb + 4);
-    if (g > g0) {
-        char *gl = rep_gen_guid(s, g);
-        rep_guid_norm(gl, gg);
-        free(gl);
-    } else {
-        g = g0 + 1;
-        rep_gen_rows(s, g, gg, gg, nb, 8, ri.nick);
-        rep_x(s, "INSERT INTO main.MSysOthersHistory (s_Generation, GuidLocal, Nickname, [Date]) VALUES (%d, %Q, %d, %Q)", g, gg, ri.nick, now);
-    }
+    /* (no change waiting: no new generation, the new replica's row waits for the next one - VB6 oracle DEV-53 n2) */
+    char *gl = rep_gen_guid(s, g);
+    rep_guid_norm(gl, gg);
+    free(gl);
+    (void)g0;
     /* (the design the new replica has: the Design Master's last change, Phase 53) */
     int sv = rep_sch_max(s);
     char *sg = sv ? rep_text(s, "SELECT SchemaGuid FROM main.MSysSchChange WHERE SchemaVersion = %d", sv) : 0;
@@ -1136,9 +1143,12 @@ static int rep_make_replica(ddb *d, const char *path, const char *desc, int opts
         char **loc = 0; int nl = 0;
         sqlite3_stmt *lq = rep_q(t, "SELECT name FROM main.MSysLB_Tables WHERE IFNULL(connect, '') = '' AND (attrs & %d) = 0 AND name NOT IN "
                                     "(SELECT TableName FROM main.MSysTableGuids) ORDER BY rowid", (int)0x80000000);
+        int hside = rhas_table(t, "MSysSideTables");
         while (lq && sqlite3_step(lq) == SQLITE_ROW) {
             const char *nm = (const char *)sqlite3_column_text(lq, 0);
             if (!nm || !strncasecmp(nm, "MSys", 4)) continue;
+            /* (the conflict tables go to the new replica - VB6 oracle DEV-53 n2) */
+            if (hside && rep_int(t, 0, "SELECT 1 FROM main.MSysSideTables WHERE SideTable = %Q LIMIT 1", nm) == 1) continue;
             loc = realloc(loc, sizeof(char *) * (size_t)(nl + 1));
             loc[nl++] = strdup(nm);
         }
@@ -1217,6 +1227,10 @@ typedef struct repex {                         /* one direction of an exchange *
     int ins, upd, del, sent, tomb, side, errs;
     int nmerge; char (*merge)[2][300];          /* the rows both changed (merged): table, s_GUID (Phase 53) */
     int oneway;                                 /* an export or an import only: a's rows stay as they are (VB6 p8) */
+    int hi;                                     /* (a message, Phase 53 part 3: a's generations up to this one only) */
+    int msg;                                    /* a is a message of a Synchronizer: a's side is not written; a row of b's
+                                                 * that loses is recorded in b only, its winner pending in b (restamp) */
+    int restamp;                                /* the conflicts b recorded (its generation of them is due) */
 } repex;
 
 static int rep_gen_b(repex *x)                  /* b's generation for what it receives (made the first time) */
@@ -1274,6 +1288,7 @@ static void rep_record_conflict(repex *x, const char *t, const char *tguid, ddb 
     ddb *both[2] = { x->a, x->b };
     for (int k = 0; k < 2; k++) {
         ddb *d = both[k];
+        if (x->msg && d != x->b) continue;      /* (a message: the replica whose row lost records it) */
         sqlite3 *s = d->db;
         if (rep_conflict_table(d, t, tguid)) continue;
         char ct[300];
@@ -1302,6 +1317,9 @@ static void rep_record_conflict(repex *x, const char *t, const char *tguid, ddb 
                 for (int i = 0; i < nc; i++) sqlite3_bind_value(wr, i + 2, sqlite3_column_value(rd, i));
                 rep_quiet++;
                 if (sqlite3_step(wr) != SQLITE_DONE) rep_log("conflict row: %s", sqlite3_errmsg(s));
+                /* (a message: the conflict goes in the replica's next generation with the winner - VB6 oracle n2) */
+                if (x->msg && rep_has_field(s, ct, "s_Generation"))
+                    rep_x(s, "UPDATE main.\"%w\" SET s_Generation = 0 WHERE ConflictRowGuid = %Q", ct, cid);
                 rep_quiet--;
             }
             sqlite3_finalize(wr);
@@ -1310,7 +1328,7 @@ static void rep_record_conflict(repex *x, const char *t, const char *tguid, ddb 
         sqlite3_finalize(rd);
         jb_free(&cols);
         repinfo *ri = d == x->a ? x->ai : x->bi;
-        int gen = d == x->b ? rep_gen_b(x) : x->ga;
+        int gen = x->msg ? 0 : d == x->b ? rep_gen_b(x) : x->ga;
         rep_quiet++;
         rep_x(s, "INSERT INTO main.MSysConflicts (s_Lineage, s_GUID, s_Generation, ConflictIdGuid, BaseTableGuid, BaseRowGuid, BaseGuidSrc, "
               "ConflictDescCode, Reason, LosingReplicaId, WinningReplicaId, WinningRowGuid, WinningGuidSrc) VALUES "
@@ -1390,6 +1408,7 @@ static void rep_send_table(repex *x, const reptab *tt, const char *filter)
     for (int k = 0; k < uc.n; k++) { ucol[k] = -1; for (int i = 0; i < nc; i++) if (!strcasecmp(cn[i], uc.name[k])) ucol[k] = i; }
     jbuf sel = { 0 };
     jb_f(&sel, "SELECT rowid, %s FROM main.\"%s\" WHERE s_Generation > %d", cl.p, t, x->hw);
+    if (x->hi) jb_f(&sel, " AND s_Generation <= %d", x->hi);
     if (x->skipa) jb_f(&sel, " AND s_Generation <> %d", x->skipa);
     if (filter && *filter) jb_f(&sel, " AND (%s)", filter);
     sqlite3_stmt *rs = 0;
@@ -1497,8 +1516,11 @@ static void rep_send_table(repex *x, const reptab *tt, const char *filter)
             } else lb.n = 0;
             sqlite3_finalize(bl);
             char wid[40], lid[40];
-            if (rep_wins(x, &la, &lb, wid, lid)) {
+            int awin = rep_wins(x, &la, &lb, wid, lid);
+            if (x->msg && !awin) { sqlite3_finalize(fb); continue; }   /* (a message's row lost: the sender records it) */
+            if (awin) {
                 rep_record_conflict(x, t, tt->guid, x->b, brow, bguid, guid, 3715, wid, lid);
+                if (x->msg) x->restamp++;
                 rep_cleanup_row(x->b, t, tt->guid, brow, gb);
                 sqlite3_prepare_v2(B, ins.p, -1, &wi, 0);
                 for (int i = 0; wi && i < nc; i++) {
@@ -1525,6 +1547,21 @@ static void rep_send_table(repex *x, const reptab *tt, const char *filter)
         rlin lb;
         lin_parse(sqlite3_column_blob(fb, il + 1), sqlite3_column_bytes(fb, il + 1), &lb);
         if (lin_dom(&lb, &la)) { sqlite3_finalize(fb); continue; }     /* b has it already */
+        if (lin_dom(&la, &lb) && x->msg && icl >= 0) {
+            /* (a message: a row whose fields b has all seen - the winner of a conflict sent back with the loser's lineage
+             * - changes nothing there: VB6 oracle DEV-53 i2, n2) */
+            static const unsigned char Z8b[8];
+            const unsigned char *ca = sqlite3_column_blob(rs, icl + 1), *cb = sqlite3_column_blob(fb, icl + 1);
+            int ka = sqlite3_column_bytes(rs, icl + 1), kb = sqlite3_column_bytes(fb, icl + 1), newer = 0;
+            for (int p = 0; ca && p + 8 <= ka && !newer; p += 8) {
+                const unsigned char *pb = cb && kb >= p + 8 ? cb + p : Z8b;
+                if (!memcmp(ca + p, pb, 8)) continue;
+                rlin ea;
+                lin_parse(ca + p, 8, &ea);
+                if (ea.n && lin_of(&lb, ea.nick[0]) < ea.ver[0]) newer = 1;
+            }
+            if (!newer) { sqlite3_finalize(fb); continue; }
+        }
         if (lin_dom(&la, &lb)) {                                       /* newer: b's row replaced */
             sqlite3_stmt *wu = 0;
             sqlite3_prepare_v2(B, upd.p, -1, &wu, 0);
@@ -1577,6 +1614,13 @@ static void rep_send_table(repex *x, const reptab *tt, const char *filter)
         char wid[40], lid[40];
         int aw = 1;
         if (clash || icl < 0) aw = rep_wins(x, &la, &lb, wid, lid);
+        if (x->msg && !aw) {                    /* (a message whose row lost: b keeps its own, the sender records it) */
+            x->nmerge--;
+            free(takea);
+            sqlite3_finalize(fb);
+            continue;
+        }
+        if (x->msg) lin_merge(&lb, &la, &lm);   /* (b's own entries first: VB6 oracle DEV-53 i2) */
         /* the row of both: the winner's values (or the merge), the merged lineage */
         unsigned char *cm = 0;
         int cmn = 0;
@@ -1596,6 +1640,7 @@ static void rep_send_table(repex *x, const reptab *tt, const char *filter)
         if (clash) {
             if (aw) rep_record_conflict(x, t, tt->guid, x->b, brow, guid, guid, 3713, wid, lid);
             else rep_record_conflict(x, t, tt->guid, x->a, arow, guid, guid, 3713, wid, lid);
+            if (x->msg) x->restamp++;
         }
         /* b: */
         sqlite3_stmt *wu = 0;
@@ -1603,9 +1648,10 @@ static void rep_send_table(repex *x, const reptab *tt, const char *filter)
         for (int i = 0; wu && i < nc; i++) {
             int uk = -1;
             for (int k = 0; k < na; k++) if (ucol[k] == i) uk = k;
-            if (i == igen) sqlite3_bind_int(wu, i + 1, gb);
+            if (i == igen) sqlite3_bind_int(wu, i + 1, x->msg ? 0 : gb);     /* (a message: pending, b sends it) */
             else if (isgen[i]) {
-                if (sqlite3_column_int(rs, i + 1) > x->hw) sqlite3_bind_int(wu, i + 1, gb);
+                if (x->msg) sqlite3_bind_int(wu, i + 1, 0);
+                else if (sqlite3_column_int(rs, i + 1) > x->hw) sqlite3_bind_int(wu, i + 1, gb);
                 else sqlite3_bind_value(wu, i + 1, sqlite3_column_value(fb, i + 1));
             }
             else if (i == il) sqlite3_bind_blob(wu, i + 1, lbuf, ln, SQLITE_TRANSIENT);
@@ -1630,7 +1676,7 @@ static void rep_send_table(repex *x, const reptab *tt, const char *filter)
         }
         jb_f(&ua, " WHERE rowid = ?%d", nc + 1);
         sqlite3_stmt *wa = 0;
-        if (!x->oneway && sqlite3_prepare_v2(A, ua.p, -1, &wa, 0) == SQLITE_OK) {
+        if (!x->oneway && !x->msg && sqlite3_prepare_v2(A, ua.p, -1, &wa, 0) == SQLITE_OK) {
             for (int i = 0; i < nc; i++) {
                 if (i == igen || isgen[i]) continue;
                 int uk = -1;
@@ -1668,8 +1714,10 @@ static void rep_send_tombstones(repex *x)
     int nbt = rep_tables(B, &bt, 1);
     char skip[48] = "";
     if (x->skipa) snprintf(skip, sizeof skip, " AND s_Generation <> %d", x->skipa);
+    char hi[48] = "";
+    if (x->hi) snprintf(hi, sizeof hi, " AND s_Generation <= %d", x->hi);
     sqlite3_stmt *ts = rep_q(A, "SELECT TableGuid, s_GUID, Version, Reason, BaseRowLineage, ConflictDescCode FROM main.MSysTombstone "
-                             "WHERE s_Generation > %d%s", x->hw, skip);
+                             "WHERE s_Generation > %d%s%s", x->hw, skip, hi);
     while (ts && sqlite3_step(ts) == SQLITE_ROW) {
         x->tomb++;
         char tg[40];
@@ -2103,9 +2151,19 @@ static int rep_synchronize(ddb *d, const char *path, int type)
         dao_raise(3125, "DAO.Database", "'%s' is not a valid name.  Make sure that it does not include invalid characters or punctuation and that it is not too long.", path);
         return -1;
     }
+    /* (a replica of Jet 3.5 through Jet 4 - DAO 3.6, JRO: not exchanged; VB6 oracle DEV-53 p13) */
+    if (ri.on && rep_is_v3(d->db) && !dao_is_jet35(d)) {
+        dao_raise(3703, "DAO.Database", "Operation not supported on replicable databases that have not been converted to the current version.");
+        return -1;
+    }
     char *np = native_path(path);
     if (!rep_file_exists(np)) {
-        dao_raise(3024, "DAO.Database", "Could not find file '%s'.", path);
+        /* (DAO 3.51: a name without an extension is of a .mdb file - "Couldn't find file 'NAME.mdb'.", p13) */
+        const char *b = strrchr(path, '\\'), *b2 = strrchr(path, '/');
+        if (b2 > b) b = b2;
+        b = b ? b + 1 : path;
+        if (dao_is_jet35(d) && !strchr(b, '.')) dao_raise(3024, "DAO.Database", "Could not find file '%s.mdb'.", path);
+        else dao_raise(3024, "DAO.Database", "Could not find file '%s'.", path);
         free(np);
         return -1;
     }
@@ -2467,6 +2525,7 @@ static int rep_props_append(dprop *p, vbobj owner)
     return rep_make_replicable(d) ? -1 : 1;     /* 1: done (the property is the database's now) */
 }
 
-#include "daorepnet.inc"                       /* (Phase 53: indirect and Internet exchanges) */
-#include "daorepmsg.inc"                       /* (Phase 53 part 2: the messages of the Synchronizers) */
+#include "daorepmsg.inc"                       /* (Phase 53 part 2, 3: the messages of the Synchronizers) */
+#include "daorepnet.inc"                       /* (Phase 53 part 3: Internet exchanges) */
+#include "daorepsched.inc"                     /* (Phase 53 part 3: the schedules of LinBASIC's Synchronizer) */
 #include "daorepjro.inc"                       /* (Phase 53 part 2: JRO) */

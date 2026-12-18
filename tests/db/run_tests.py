@@ -147,6 +147,66 @@ def rds_server(n, rdsf, work, rt, env):
     return p
 
 
+def sync_servers(n, syncf, work, rt, env):
+    """the Synchronizers of a test of indirect / Internet exchanges (sync.txt, Phase 53 part 3): lbrdsd -Y for each
+    server=NAME|GUID|DROPBOX|REPLICA[|inet] line (inet: also the Internet Synchronizer, -w on a free port of this
+    computer); copy=SRC>DST copies a file of the test (a replica the Synchronizer manages), file=NAME|LINE|LINE...
+    writes a file the program reads (CRLF lines), uncmap=\\\\SERVER\\SHARE=FOLDER;... the dropboxes (folders of the
+    test), env=KEY=VALUE the program's environment. In the lines {work} is the test's folder, {port} the port of the
+    Internet Synchronizer. The processes, or None"""
+    import time
+    tool = os.environ.get('LBRDSD') or os.path.join(rt, 'db', 'lbrdsd')
+    if not os.path.exists(tool):
+        print(f"---- {n}: needs the Synchronizer runtime/db/lbrdsd (sh runtime/db/build.sh; for Wine: LBRDSD=...)")
+        return None
+    port = free_port()
+    lines = [ln.rstrip('\r\n') for ln in open(syncf, encoding='latin-1') if ln.strip() and not ln.startswith('#')]
+    sub = lambda s: s.replace('{work}', work).replace('{port}', str(port))
+    umap, servers = [], []
+    for ln in lines:
+        k, v = ln.split('=', 1)
+        if k == 'copy':
+            a, b = v.split('>')
+            os.makedirs(os.path.dirname(os.path.join(work, b)) or work, exist_ok=True)
+            shutil.copy(os.path.join(work, a), os.path.join(work, b))
+        elif k == 'file':
+            parts = sub(v).split('|')
+            with open(os.path.join(work, parts[0]), 'w', newline='', encoding='latin-1') as f:
+                f.write(''.join(x + '\r\n' for x in parts[1:]))
+        elif k == 'uncmap':
+            for m in v.split(';'):
+                unc, d = m.split('=', 1)
+                os.makedirs(os.path.join(work, d), exist_ok=True)
+                umap.append(f"{unc}={os.path.join(work, d)}")
+        elif k == 'env':
+            a, b = v.split('=', 1)
+            env[a] = sub(b)
+        elif k == 'server':
+            servers.append(v.split('|'))
+    env['LINBASIC_UNCMAP'] = ';'.join(umap)
+    env.setdefault('LINBASIC_SYNC_TIMEOUT', '30')
+    procs = []
+    for s in servers:
+        senv = dict(oracle_env(), LINBASIC_SYNCHRONIZER=s[0], LINBASIC_SYNCHRONIZER_ID=s[1], LINBASIC_DROPBOX=s[2],
+                    LINBASIC_UNCMAP=env['LINBASIC_UNCMAP'], LINBASIC_SYNC_TIMEOUT=env['LINBASIC_SYNC_TIMEOUT'])
+        args = [tool, '-Y']
+        if len(s) > 4 and s[4] == 'inet':
+            senv['LINBASIC_INET_ADDRESS'] = f'127.0.0.1:{port}'
+            args += ['-w', str(port), '-a', '127.0.0.1']
+        args.append(os.path.join(work, s[3]))
+        procs.append(subprocess.Popen(args, cwd=work, env=senv, stderr=subprocess.DEVNULL))
+        if '-w' in args:
+            import socket
+            for _ in range(50):
+                try:
+                    socket.create_connection(('127.0.0.1', port), 0.2).close()
+                    break
+                except OSError:
+                    time.sleep(0.2)
+    time.sleep(0.5)
+    return procs
+
+
 def main():
     names = sys.argv[1:] or sorted(os.path.basename(d) for d in glob.glob(os.path.join(HERE, '*')) if os.path.isdir(d)
                                    and glob.glob(os.path.join(d, '*.vbp')))
@@ -238,18 +298,25 @@ def main():
                 pending += 1
                 continue
             rdsd = rds
+        syncs = []
+        syncf = os.path.join(src, 'sync.txt')   # the Synchronizers of the test (Phase 53 part 3): lbrdsd -Y
+        if os.path.exists(syncf):
+            syncs = sync_servers(n, syncf, work, rt, env)
+            if syncs is None:
+                pending += 1
+                continue
         cmd = [exe]
         if target != 'linux':                             # Wine on a virtual X screen (Xvfb)
             cmd = ['xvfb-run', '-a', '-s', '-screen 0 1024x768x24', 'wine', exe]
             env.pop('QT_QPA_PLATFORM', None)
             env.setdefault('WINEDEBUG', '-all')
         r = run_prog(cmd, 180, cwd=work, capture_output=True, text=True, env=env)
-        if rdsd:
-            rdsd.terminate()
+        for p in ([rdsd] if rdsd else []) + syncs:
+            p.terminate()
             try:
-                rdsd.wait(10)
+                p.wait(10)
             except subprocess.TimeoutExpired:
-                rdsd.kill()
+                p.kill()
         out = os.path.join(work, 'expected', n + '.txt')
         got = open(out, 'rb').read() if os.path.exists(out) else b''
         if r.returncode != 0:

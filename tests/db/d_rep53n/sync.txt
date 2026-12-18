@@ -1,0 +1,6 @@
+# the Internet Synchronizer of the test (run_tests.py sync_servers): lbrdsd -Y -w as W7INET, the Synchronizer of
+# Replication Manager 4.0 on IIS that VB6 synchronized with (VB-TESTS/DEV-53/n2); s0.mdb its replica (made by "Rep53n mkfix")
+copy=s0.mdb>srv/s.mdb
+file=inet.txt|{work}/srv|127.0.0.1:{port}|{F979DEB0-EE8A-48B6-B941-83A4432EE20E}|W7INET|repdrop|msrepl|\\WIN7-32B-DEVEL\repdrop53
+uncmap=\\WIN7-32B-DEVEL\repdrop53=drop
+server=W7INET|{F979DEB0-EE8A-48B6-B941-83A4432EE20E}|\\WIN7-32B-DEVEL\repdrop53|srv/s.mdb|inet

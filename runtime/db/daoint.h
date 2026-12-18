@@ -62,6 +62,7 @@ typedef struct dws {
     dcoll *dbs;
     int trans;                          /* BeginTrans depth */
     dcoll *secu, *secg;                 /* phase 52: its Users / Groups, read once (as DAO keeps them) */
+    int closed;                         /* Phase 53: Close of a workspace that is not the default one (3420 after) */
 } dws;
 
 struct drs;

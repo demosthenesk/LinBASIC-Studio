@@ -535,7 +535,7 @@ static vbvar coll_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
 }
 
 /* ---------------------------------------------------------------- DBEngine */
-typedef struct deng { vbobjh h; dcoll *wss, *errs; char *inipath, *systemdb, *defuser, *defpwd; int logintimeout, deftype, ws0init; } deng;
+typedef struct deng { vbobjh h; dcoll *wss, *errs; char *inipath, *systemdb, *defuser, *defpwd; int logintimeout, deftype, ws0init, v35; } deng;
 static dws *ws_new(const char *name, const char *user);
 
 static dcoll *err_list(void) { return ((deng *)vb_oid(dao_engine()))->errs; }
@@ -559,6 +559,27 @@ vbobj dao_engine(void)
     return engine;
 }
 vbobj dao_workspace0(void) { return ((deng *)vb_oid(dao_engine()))->wss->items[0]; }
+/* CreateObject("DAO.DBEngine.35") in a program of DAO 3.6: an engine of its own whose databases are DAO 3.51's (Jet 3.5's
+ * texts and rules: VB6 oracle DEV-53 p13) */
+static vbobj engine35;
+static vbobj dao_engine35(void)
+{
+    if (!engine35) {
+        deng *e = (deng *)vb_onew(&vb_cls_dao_dbengine);
+        vb_oaddref((vbobj)e);
+        e->wss = coll_new(C_WORKSPACES, (vbobj)e);
+        e->wss->loaded = 1;
+        e->errs = ((deng *)vb_oid(dao_engine()))->errs;
+        vb_oaddref((vbobj)e->errs);
+        e->inipath = strdup(""); e->systemdb = strdup(""); e->defuser = strdup("admin"); e->defpwd = strdup("");
+        e->logintimeout = 20; e->deftype = 2; e->v35 = 1;
+        engine35 = (vbobj)e;
+        dws *w = ws_new("#Default Workspace#", "admin");
+        coll_add(e->wss, (vbobj)w);
+        vb_orelease((vbobj)w);
+    }
+    return engine35;
+}
 
 /* the members of the DBEngine a program uses without DBEngine. (OpenDatabase, BeginTrans ...) */
 vbvar vb_dao_engine_member(const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv)
@@ -590,6 +611,14 @@ static int ws0_ready(deng *e)
 static vbvar engine_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
 {
     deng *e = (deng *)vb_oid(o);
+    if (e->v35 && !dao_v35_force) {             /* (DAO.DBEngine.35: its databases are DAO 3.51's) */
+        dao_v35_force = 1;
+        vbvar v = engine_member(o, name, kind, argc, argv, found);
+        dao_v35_force = 0;
+        vbobj dbo = vb_errpend || v.vt != VT_DISPATCH ? 0 : vb_v2obj(v);
+        if (dbo && vb_oid(dbo) && vb_oid(dbo)->cls == &vb_cls_dao_database) ((ddb *)vb_oid(dbo))->dao35 = 1;
+        return v;
+    }
     int set = kind == VBM_LET || kind == VBM_SET;
     *found = 1;
     dao_src = "DAO.DBEngine";
@@ -606,7 +635,7 @@ static vbvar engine_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, 
         int found2;
         return coll_member((vbobj)e->errs, "item", kind, argc, argv, &found2);
     }
-    if (!strcmp(name, "version")) return dao_vstr(dao_jet35 ? "3.51" : "3.6");
+    if (!strcmp(name, "version")) return dao_vstr(dao_jet35 || e->v35 ? "3.51" : "3.6");
     if (!strcmp(name, "inipath") || !strcmp(name, "systemdb") || !strcmp(name, "defaultuser") || !strcmp(name, "defaultpassword")) {
         char **p = name[0] == 'i' ? &e->inipath : name[0] == 's' ? &e->systemdb : name[7] == 'u' ? &e->defuser : &e->defpwd;
         if (set) { free(*p); *p = dao_strdup_v(argv[argc - 1]); if (p == &e->systemdb) sec_set_systemdb(e->systemdb); return vb_v_empty(); }
@@ -751,6 +780,7 @@ static vbvar ws_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbva
     dws *w = (dws *)vb_oid(o);
     *found = 1;
     dao_src = "DAO.Workspace";
+    if (w->closed) { dao_raise(3420, "DAO.Workspace", "Object invalid or no longer set."); return vb_v_empty(); }   /* (VB6 oracle DEV-53 p13) */
     if (!strcmp(name, "databases") || !strcmp(name, "")) {
         if (argc == 0) return dao_retobj((vbobj)w->dbs);
         int f2;
@@ -782,6 +812,7 @@ static vbvar ws_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbva
     if (!strcmp(name, "rollback")) { ws_trans(w, 2); return vb_v_empty(); }
     if (!strcmp(name, "close")) {
         while (w->dbs->n) db_close((ddb *)vb_oid(w->dbs->items[0]));
+        if (o != dao_workspace0()) w->closed = 1;
         return vb_v_empty();
     }
     if (!strcmp(name, "properties")) return props_get(o, kind, argc, argv);
@@ -1856,7 +1887,8 @@ static vbvar db_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbva
     *found = 1;
     (void)0;
     dao_src = "DAO.Database";
-    if (d->closed && strcmp(name, "close")) { dao_raise(3420, "DAO.Database", "Object invalid or no longer set."); return vb_v_empty(); }
+    /* (Close of a closed database too: 3420, VB6 oracle DEV-53 p13) */
+    if (d->closed) { dao_raise(3420, "DAO.Database", "Object invalid or no longer set."); return vb_v_empty(); }
     if (!strcmp(name, "tabledefs") || !strcmp(name, "")) {
         if (argc == 0) return dao_retobj((vbobj)d->tds);
         int f2;
@@ -2627,6 +2659,7 @@ static void rs_watch(vbobj o, void (*cb)(void *, int, int, int *), void *ctx)
 static vbobj createobject(const char *progid)
 {
     if (!strcmp(progid, "dao.dbengine") || !strcmp(progid, "dao.privatedbengine")) return dao_engine();
+    if (!strcmp(progid, "dao.dbengine.35")) return dao_engine35();
     extern vbobj ado_createobject(const char *progid), bind_createobject(const char *progid), rdo_createobject(const char *progid);
     vbobj o = ado_createobject(progid);
     if (!o) o = rdo_createobject(progid);

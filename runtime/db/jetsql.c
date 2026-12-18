@@ -2052,7 +2052,16 @@ static vbvar text_value(const unsigned char *t, int n)
     if (jet_text_date((const char *)t, n, &d)) return vb_v_date(d);
     char *tmp = malloc((size_t)n + 1);
     memcpy(tmp, t, (size_t)n); tmp[n] = 0;
-    vbvar v = vb_v_s(vb_sfromutf8(tmp));
+    vbs s = vb_sfromutf8(tmp);
+    /* (a text with NULs in it: each part, Chr(0) between - Jet's "YOUPICK" & Chr(0) of MSysExchangeLog, Phase 53) */
+    for (size_t k = strlen(tmp); k < (size_t)n; ) {
+        static const vb_wchar z0[1] = { 0 };
+        s = vb_scat(s, vb_slit(z0, 1));
+        k++;
+        s = vb_scat(s, vb_sfromutf8(tmp + k));
+        k += strlen(tmp + k);
+    }
+    vbvar v = vb_v_s(s);
     free(tmp);
     return v;
 }
