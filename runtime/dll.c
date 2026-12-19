@@ -3012,9 +3012,40 @@ static __attribute__((unused)) vb_i64 real_int(vb_i64 v)
    of Windows: the handle - the fake numbers grow from 1 MB over the handles of windows (an HWND of 0x1C022A: cAsyncSocket's
    helper window in GetWindowThreadProcessId / WSAAsyncSelect became an address, error 1400; GDI objects for the GDI
    libraries), a pointer of the program is not one */
+#if defined(_WIN64)
+/* (64-bit Windows, item 24) a handle that crypt32 / ncrypt / advapi32 / bcrypt gave the program (a return value, a
+   ByRef Long it wrote) is that handle when the program gives it back, also when the number is one of the map too: an
+   HCERTSTORE of the heap in the range of the fake numbers became another address (CertCloseStore crashed in crypt32;
+   how often depended on where the heap put the store) */
+static vb_i64 hreal[256]; static int nhreal;
+static int hreal_lib(const vb_declare *d)
+{
+    char k[32];
+    if (!d || !d->lib || d->lib[0] == '*') return 0;
+    lib_key(d->lib, k, sizeof k);
+    return !strcmp(k, "crypt32") || !strcmp(k, "ncrypt") || !strcmp(k, "advapi32") || !strcmp(k, "bcrypt");
+}
+static int hreal_has(vb_i64 v)
+{
+    int n = nhreal < 256 ? nhreal : 256;
+    for (int i = 0; i < n; i++) if (hreal[i] == v) return 1;
+    return 0;
+}
+static void hreal_add(vb_i64 v, vb_i64 fake_from)
+{
+    if (v < FAKE_BASE || v > FAKE_TOP || (v >= fake_from && v < next_fake) || hreal_has(v)) return;   /* (not a shadow just made) */
+    amap *m = map_find(v, 1);
+    if (m) { extern int lbw_crypt64_shadow(const void *p); if (lbw_crypt64_shadow(m->real + (v - m->fake))) return; }   /* (nor one of crypt64.c) */
+    hreal[nhreal++ % 256] = v;
+    if (nhreal >= 512) nhreal -= 256;
+}
+#endif
 static __attribute__((unused)) vb_i64 real_int_arg(const vb_declare *d, vb_i64 v)
 {
     if (sizeof(void *) == 4 || v < FAKE_BASE || v > FAKE_TOP || !map_find(v, 1)) return v;
+#if defined(_WIN64)
+    if (hreal_lib(d) && hreal_has(v)) return v;
+#endif
     static int (__stdcall *iswin)(void *); static unsigned (__stdcall *objtype)(void *);
     static int done;
     if (!done) {
@@ -4224,7 +4255,7 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
                 if (argv[i].kind == VBD_CUR && argv[i].d != 0) argv[i].i = ll_addr(argv[i].i);
         vb_i64 q[16] = { 0 }; double dd[16] = { 0 }; int isd[16] = { 0 };
 #if defined(_WIN32) && defined(_WIN64)
-        vb_i64 wide8[16];
+        vb_i64 wide8[16], fake_from = next_fake;    /* (the shadows a call makes have numbers from here: item 24) */
         for (int i = 0; i < argc; i++)
             if (lref[i] && argv[i].kind == VBD_PTR && argv[i].p == lref[i]) { wide8[i] = *lref[i]; argv[i].p = &wide8[i]; }
 #endif
@@ -4276,6 +4307,10 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
         LASTERR();
 #if defined(_WIN32) && defined(_WIN64)
 x64_done:;
+        if (hreal_lib(d)) {                     /* (the handles of crypt32 & co: real_int_arg, item 24) */
+            hreal_add(r, fake_from);
+            for (int i = 0; i < argc; i++) if (lref[i] && argv[i].p == &wide8[i]) hreal_add(wide8[i], fake_from);
+        }
         for (int i = 0; i < argc; i++)
             if (lref[i] && argv[i].p == &wide8[i]) { *lref[i] = (vb_i32)wide8[i]; argv[i].p = lref[i]; }
 #endif

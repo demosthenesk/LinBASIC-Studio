@@ -43,6 +43,15 @@
 > (`sync.txt`). New tests `tests/db/d_rep53n` (Internet), `d_rep53i` (indirect), `d_rep53s` (schedule), `d_rep53x`
 > (closed objects, Jet 3.5) - VB6 oracles with Replication Manager 4.0's Synchronizers on Windows 7 (IIS 7.5) and
 > XP; the same output from lbrdsd on Linux and from win32 and win64 builds on Windows 7 and win32 on Windows XP.
+> **VbAsyncSocket's TLS on 64-bit Windows is about as fast as on 32-bit Windows.** The runtime's own cryptography,
+> which answers the x86 thunk of `mdTlsThunks` there (and on Linux with `VBRT_TLS_OWN=1`), now works in 64-bit words,
+> with windows of 4 bits for its exponents and scalars, tables of the generator's multiples for P-256 / P-384, the
+> CRT for RSA's private key (`RsaCrtModExp`), X25519 in radix 2^51, AES with T-tables and GHASH with 4-bit tables, and
+> gives the same bytes as before (checked against the old code and OpenSSL). On 64-bit Windows 7 in-memory handshakes
+> went from 25 to 260 a second with RSA-2048 and from 186 to 427 with P-256, and the data of a connection from 6 to
+> 38 MB/s. Fixed: a 64-bit program could crash in `CertCloseStore` now and then (test/Secure): a certificate store
+> whose address fell in the range of the runtime's numbers for `VarPtr` was taken for one of them; the handles that
+> crypt32, ncrypt, advapi32 and bcrypt give a program now stay handles.
 
 > **2.1.5**: **New workgroup files, and Jet's HTML and Lotus 1-2-3 ISAMs.** ADOX's `Catalog.Create` with
 > `Jet OLEDB:Create System Database=True` makes a workgroup file (`.mdw`) as Jet 4 makes it: the accounts `admin`,

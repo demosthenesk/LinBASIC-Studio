@@ -1,112 +1,146 @@
 /* tlsown.inc - the primitives of wqweto's mdTlsThunks (VbAsyncSocket's TLS of its own) without OpenSSL (Phase 50):
  * 64-bit Windows runs no x86 thunk and has no libcrypto, and its CNG (Windows 7) has neither X25519 nor
- * ChaCha20-Poly1305. Here: big numbers in Montgomery form (RSA's modular exponentiation), the curves secp256r1 /
- * secp384r1 (keys, ECDH, ECDSA, point decompression), X25519 (RFC 7748), ChaCha20-Poly1305 (RFC 8439), AES with GCM
- * and CBC. Plain C with no state between calls; the same arguments and results as the thunk's procedures (the
+ * ChaCha20-Poly1305. Here: big numbers in Montgomery form (RSA's modular exponentiation, with the CRT when the
+ * program gives the primes), the curves secp256r1 / secp384r1 (keys, ECDH, ECDSA, point decompression), X25519
+ * (RFC 7748), ChaCha20-Poly1305 (RFC 8439), AES with GCM and CBC. Plain C with no state between calls (but tables
+ * made once: AES, the multiples of the generators); the same arguments and results as the thunk's procedures (the
  * comments of mdTlsThunks). Included by tlsthunk.inc (Linux: with VBRT_TLS_OWN=1 instead of OpenSSL, to test it)
- * and by dll.c on 64-bit Windows. Not hardened against timing attacks beyond the ladder of X25519.
+ * and by dll.c on 64-bit Windows.
+ * Item 24 (speed): words of 64 bits where the compiler has a 128-bit product (gcc, mingw), fixed windows of 4 bits
+ * for the exponents and the scalars (the entry taken by scanning the whole table), the generators' multiples
+ * precomputed, X25519 in radix 2^51, AES with T-tables, GHASH with 4-bit tables. Not hardened against timing attacks
+ * beyond that (the table lookups of AES and the early exits of the point addition remain).
  * Copyright (C) 2026 Demosthenes Koptsis.
  * GPL-3.0-or-later WITH the LinBASIC Studio Runtime Library Exception (RUNTIME-EXCEPTION). */
 #include <stdint.h>
 
-/* ---------------------------------------------------------------- big numbers: little-endian words of 32 bits */
-#define TO_MAXW 136                             /* (4096-bit RSA: 128 words) */
-typedef struct { int n; uint32_t minv; uint32_t m[TO_MAXW], r2[TO_MAXW], one[TO_MAXW]; } to_mont;
-static void to_from_be(uint32_t *w, int n, const unsigned char *b, int nb)
+/* ---------------------------------------------------------------- big numbers: little-endian words */
+#if defined(__SIZEOF_INT128__) && !defined(TO_LIMB32)
+typedef uint64_t to_w; typedef unsigned __int128 to_dw;
+#define TO_WB 64
+#else
+typedef uint32_t to_w; typedef uint64_t to_dw;
+#define TO_WB 32
+#endif
+#define TO_WBY (TO_WB / 8)
+#define TO_MAXW (4352 / TO_WB)                  /* (4096-bit RSA and a little more: 136 words of 32 bits) */
+#define TO_EW (384 / TO_WB)                     /* a coordinate of secp384r1 */
+typedef struct { int n; to_w minv; to_w m[TO_MAXW], r2[TO_MAXW], one[TO_MAXW]; } to_mont;
+static void to_from_be(to_w *w, int n, const unsigned char *b, int nb)
 {
-    memset(w, 0, 4 * (size_t)n);
-    for (int i = 0; i < nb; i++) { int bit = (nb - 1 - i) * 8; if (bit / 32 < n) w[bit / 32] |= (uint32_t)b[i] << (bit % 32); }
+    memset(w, 0, sizeof(to_w) * (size_t)n);
+    for (int i = 0; i < nb; i++) { int bit = (nb - 1 - i) * 8; if (bit / TO_WB < n) w[bit / TO_WB] |= (to_w)b[i] << (bit % TO_WB); }
 }
-static void to_to_be(unsigned char *b, int nb, const uint32_t *w, int n)
+static void to_to_be(unsigned char *b, int nb, const to_w *w, int n)
 {
-    for (int i = 0; i < nb; i++) { int bit = (nb - 1 - i) * 8; b[i] = bit / 32 < n ? (unsigned char)(w[bit / 32] >> (bit % 32)) : 0; }
+    for (int i = 0; i < nb; i++) { int bit = (nb - 1 - i) * 8; b[i] = bit / TO_WB < n ? (unsigned char)(w[bit / TO_WB] >> (bit % TO_WB)) : 0; }
 }
-static int to_cmp(const uint32_t *a, const uint32_t *b, int n)
+static int to_cmp(const to_w *a, const to_w *b, int n)
 {
     for (int i = n - 1; i >= 0; i--) if (a[i] != b[i]) return a[i] < b[i] ? -1 : 1;
     return 0;
 }
-static int to_iszero(const uint32_t *a, int n) { uint32_t o = 0; for (int i = 0; i < n; i++) o |= a[i]; return o == 0; }
-static uint32_t to_add(uint32_t *r, const uint32_t *a, const uint32_t *b, int n)
+static int to_iszero(const to_w *a, int n) { to_w o = 0; for (int i = 0; i < n; i++) o |= a[i]; return o == 0; }
+static to_w to_add(to_w *r, const to_w *a, const to_w *b, int n)
 {
-    uint64_t c = 0;
-    for (int i = 0; i < n; i++) { c += (uint64_t)a[i] + b[i]; r[i] = (uint32_t)c; c >>= 32; }
-    return (uint32_t)c;
+    to_w c = 0;
+    for (int i = 0; i < n; i++) { to_w x = a[i], s = x + b[i], c1 = s < x, s2 = s + c; r[i] = s2; c = c1 | (s2 < s); }
+    return c;
 }
-static uint32_t to_sub(uint32_t *r, const uint32_t *a, const uint32_t *b, int n)
+static to_w to_sub(to_w *r, const to_w *a, const to_w *b, int n)
 {
-    uint64_t br = 0;
-    for (int i = 0; i < n; i++) { uint64_t t = (uint64_t)a[i] - b[i] - br; r[i] = (uint32_t)t; br = (t >> 63) & 1; }
-    return (uint32_t)br;
+    to_w br = 0;
+    for (int i = 0; i < n; i++) { to_w x = a[i], y = b[i], d = x - y, b1 = x < y, d2 = d - br; r[i] = d2; br = b1 | (d < br); }
+    return br;
 }
 /* r = a * b / R mod m (CIOS; a < R, b < m) */
-static void to_mul(const to_mont *c, uint32_t *r, const uint32_t *a, const uint32_t *b)
+static void to_mul(const to_mont *c, to_w *r, const to_w *a, const to_w *b)
 {
     int n = c->n;
-    uint32_t t[TO_MAXW + 2];
-    memset(t, 0, 4 * (size_t)(n + 2));
+    to_w t[TO_MAXW + 2];
+    memset(t, 0, sizeof(to_w) * (size_t)(n + 2));
     for (int i = 0; i < n; i++) {
-        uint64_t C = 0;
-        for (int j = 0; j < n; j++) { C += (uint64_t)t[j] + (uint64_t)a[j] * b[i]; t[j] = (uint32_t)C; C >>= 32; }
-        C += t[n]; t[n] = (uint32_t)C; t[n + 1] = (uint32_t)(C >> 32);
-        uint32_t m = t[0] * c->minv;
-        C = (uint64_t)t[0] + (uint64_t)m * c->m[0]; C >>= 32;
-        for (int j = 1; j < n; j++) { C += (uint64_t)t[j] + (uint64_t)m * c->m[j]; t[j - 1] = (uint32_t)C; C >>= 32; }
-        C += t[n]; t[n - 1] = (uint32_t)C; C >>= 32;
-        t[n] = t[n + 1] + (uint32_t)C;
+        to_dw C = 0; to_w bi = b[i];
+        for (int j = 0; j < n; j++) { C += (to_dw)t[j] + (to_dw)a[j] * bi; t[j] = (to_w)C; C >>= TO_WB; }
+        C += t[n]; t[n] = (to_w)C; t[n + 1] = (to_w)(C >> TO_WB);
+        to_w m = t[0] * c->minv;
+        C = (to_dw)t[0] + (to_dw)m * c->m[0]; C >>= TO_WB;
+        for (int j = 1; j < n; j++) { C += (to_dw)t[j] + (to_dw)m * c->m[j]; t[j - 1] = (to_w)C; C >>= TO_WB; }
+        C += t[n]; t[n - 1] = (to_w)C; C >>= TO_WB;
+        t[n] = t[n + 1] + (to_w)C;
     }
     if (t[n] || to_cmp(t, c->m, n) >= 0) to_sub(t, t, c->m, n);
-    memcpy(r, t, 4 * (size_t)n);
+    memcpy(r, t, sizeof(to_w) * (size_t)n);
 }
-static void to_init(to_mont *c, const uint32_t *m, int n)     /* (m odd) */
+static void to_init(to_mont *c, const to_w *m, int n)     /* (m odd) */
 {
-    c->n = n; memcpy(c->m, m, 4 * (size_t)n);
-    uint32_t inv = 1;
-    for (int i = 0; i < 5; i++) inv *= 2 - m[0] * inv;
-    c->minv = 0u - inv;
-    uint32_t r[TO_MAXW];
+    c->n = n; memcpy(c->m, m, sizeof(to_w) * (size_t)n);
+    to_w inv = 1;
+    for (int i = 0; i < 6; i++) inv *= 2 - m[0] * inv;
+    c->minv = (to_w)0 - inv;
+    to_w r[TO_MAXW];
     memset(r, 0, sizeof r); r[0] = 1;
-    for (int i = 0; i < 64 * n; i++) {          /* 2^(32n) mod m, then 2^(64n) mod m */
-        uint32_t top = r[n - 1] >> 31;
-        for (int j = n - 1; j > 0; j--) r[j] = (r[j] << 1) | (r[j - 1] >> 31);
+    for (int i = 0; i < 2 * TO_WB * n; i++) {   /* 2^(wn) mod m, then 2^(2wn) mod m */
+        to_w top = r[n - 1] >> (TO_WB - 1);
+        for (int j = n - 1; j > 0; j--) r[j] = (r[j] << 1) | (r[j - 1] >> (TO_WB - 1));
         r[0] <<= 1;
         if (top || to_cmp(r, m, n) >= 0) to_sub(r, r, m, n);
-        if (i == 32 * n - 1) memcpy(c->one, r, 4 * (size_t)n);
+        if (i == TO_WB * n - 1) memcpy(c->one, r, sizeof(to_w) * (size_t)n);
     }
-    memcpy(c->r2, r, 4 * (size_t)n);
+    memcpy(c->r2, r, sizeof(to_w) * (size_t)n);
 }
-static void to_in(const to_mont *c, uint32_t *r, const uint32_t *a) { to_mul(c, r, a, c->r2); }
-static void to_out(const to_mont *c, uint32_t *r, const uint32_t *a)
+static void to_in(const to_mont *c, to_w *r, const to_w *a) { to_mul(c, r, a, c->r2); }
+static void to_out(const to_mont *c, to_w *r, const to_w *a)
 {
-    uint32_t one[TO_MAXW]; memset(one, 0, 4 * (size_t)c->n); one[0] = 1;
+    to_w one[TO_MAXW]; memset(one, 0, sizeof(to_w) * (size_t)c->n); one[0] = 1;
     to_mul(c, r, a, one);
 }
-/* r = a^e (Montgomery form in and out; e: words, the bits from the top) */
-static void to_pow(const to_mont *c, uint32_t *r, const uint32_t *a, const uint32_t *e, int ne)
+/* r = tab[idx] (cnt entries of n words), reading every entry */
+static void to_sel(to_w *r, const to_w *tab, int cnt, int n, unsigned idx)
 {
-    uint32_t x[TO_MAXW], b[TO_MAXW];
-    memcpy(b, a, 4 * (size_t)c->n); memcpy(x, c->one, 4 * (size_t)c->n);
-    for (int i = ne * 32 - 1; i >= 0; i--) {
-        to_mul(c, x, x, x);
-        if ((e[i / 32] >> (i % 32)) & 1) to_mul(c, x, x, b);
+    memset(r, 0, sizeof(to_w) * (size_t)n);
+    for (int k = 0; k < cnt; k++) {
+        to_w mask = (to_w)0 - (to_w)((unsigned)k == idx);
+        for (int j = 0; j < n; j++) r[j] |= tab[(size_t)k * (size_t)n + (size_t)j] & mask;
     }
-    memcpy(r, x, 4 * (size_t)c->n);
 }
-static void to_madd(const to_mont *c, uint32_t *r, const uint32_t *a, const uint32_t *b)
+/* the 4 bits of e at bit 4 i (4 divides the size of a word) */
+#define TO_NIB(e, i) ((unsigned)((e)[((i) * 4) / TO_WB] >> (((i) * 4) % TO_WB)) & 15u)
+/* r = a^e (Montgomery form in and out; e: words), fixed windows of 4 bits from the top set bit */
+static void to_pow(const to_mont *c, to_w *r, const to_w *a, const to_w *e, int ne)
+{
+    int n = c->n;
+    to_w tab[16 * TO_MAXW], x[TO_MAXW], t[TO_MAXW];
+    memcpy(tab, c->one, sizeof(to_w) * (size_t)n);
+    memcpy(tab + n, a, sizeof(to_w) * (size_t)n);
+    for (int k = 2; k < 16; k++) to_mul(c, tab + (size_t)k * n, tab + (size_t)(k - 1) * n, a);
+    int top = ne * TO_WB - 1;
+    while (top >= 0 && !((e[top / TO_WB] >> (top % TO_WB)) & 1)) top--;
+    if (top < 0) { memcpy(r, c->one, sizeof(to_w) * (size_t)n); return; }
+    int nw = top / 4 + 1;
+    to_sel(x, tab, 16, n, TO_NIB(e, nw - 1));
+    for (int w = nw - 2; w >= 0; w--) {
+        to_mul(c, x, x, x); to_mul(c, x, x, x); to_mul(c, x, x, x); to_mul(c, x, x, x);
+        to_sel(t, tab, 16, n, TO_NIB(e, w));
+        to_mul(c, x, x, t);
+    }
+    memcpy(r, x, sizeof(to_w) * (size_t)n);
+}
+static void to_madd(const to_mont *c, to_w *r, const to_w *a, const to_w *b)
 {
     if (to_add(r, a, b, c->n) || to_cmp(r, c->m, c->n) >= 0) to_sub(r, r, c->m, c->n);
 }
-static void to_msub(const to_mont *c, uint32_t *r, const uint32_t *a, const uint32_t *b)
+static void to_msub(const to_mont *c, to_w *r, const to_w *a, const to_w *b)
 {
     if (to_sub(r, a, b, c->n)) to_add(r, r, c->m, c->n);
 }
 /* RsaModExp: out = base ^ exp mod modulus, all nb bytes big-endian */
 static int own_modexp(unsigned char *out, const unsigned char *base, const unsigned char *exp, const unsigned char *mod, int nb)
 {
-    int n = (nb + 3) / 4;
-    if (n < 1 || n > TO_MAXW - 2) return 0;
+    int n32 = (nb + 3) / 4, n = (nb + TO_WBY - 1) / TO_WBY;
+    if (n32 < 1 || n32 > 134) return 0;
     to_mont *c = (to_mont *)calloc(1, sizeof *c);
-    uint32_t m[TO_MAXW], b[TO_MAXW], e[TO_MAXW], x[TO_MAXW];
+    to_w m[TO_MAXW], b[TO_MAXW], e[TO_MAXW], x[TO_MAXW];
     if (!c) return 0;
     to_from_be(m, n, mod, nb);
     if (!(m[0] & 1) || to_iszero(m, n)) { free(c); return 0; }
@@ -119,11 +153,74 @@ static int own_modexp(unsigned char *out, const unsigned char *base, const unsig
     free(c);
     return 1;
 }
+/* r = a mod m (a: na words, m: nm words, not 0), shift and subtract without branches on the values */
+static void to_rem(to_w *r, const to_w *a, int na, const to_w *m, int nm)
+{
+    to_w x[TO_MAXW + 1], me[TO_MAXW + 1], d[TO_MAXW + 1];
+    memset(x, 0, sizeof x); memcpy(me, m, sizeof(to_w) * (size_t)nm); me[nm] = 0;
+    for (int i = na * TO_WB - 1; i >= 0; i--) {
+        for (int j = nm; j > 0; j--) x[j] = (x[j] << 1) | (x[j - 1] >> (TO_WB - 1));
+        x[0] = (x[0] << 1) | ((a[i / TO_WB] >> (i % TO_WB)) & 1);
+        to_w br = to_sub(d, x, me, nm + 1), keep = (to_w)0 - br;   /* (x < 2m: one subtraction) */
+        for (int j = 0; j <= nm; j++) x[j] = (x[j] & keep) | (d[j] & ~keep);
+    }
+    memcpy(r, x, sizeof(to_w) * (size_t)nm);
+}
+/* r = a b (n words each; r: 2n words) */
+static void to_mulfull(to_w *r, const to_w *a, const to_w *b, int n)
+{
+    memset(r, 0, sizeof(to_w) * (size_t)(2 * n));
+    for (int i = 0; i < n; i++) {
+        to_dw C = 0;
+        for (int j = 0; j < n; j++) { C += (to_dw)r[i + j] + (to_dw)a[j] * b[i]; r[i + j] = (to_w)C; C >>= TO_WB; }
+        r[i + n] = (to_w)C;
+    }
+}
+/* RsaCrtModExp: the same result through the primes (p q = modulus, coefficient = q^-1 mod p), each half its own
+   exponent d mod (p - 1); anything that does not fit (sizes, p q, the coefficient) goes to own_modexp */
+static int own_modexp_crt(unsigned char *out, const unsigned char *base, const unsigned char *exp, const unsigned char *mod,
+                          const unsigned char *p1, const unsigned char *p2, const unsigned char *coef, int nb)
+{
+    int h = nb / 2, n = (nb + TO_WBY - 1) / TO_WBY, nh = (h + TO_WBY - 1) / TO_WBY;
+    if (nb < 16 || (nb & 1) || !p1 || !p2 || !coef || (nb + 3) / 4 > 134) return own_modexp(out, base, exp, mod, nb);
+    to_mont *cp = (to_mont *)calloc(2, sizeof *cp), *cq = cp + 1;
+    if (!cp) return own_modexp(out, base, exp, mod, nb);
+    to_w N[TO_MAXW], d[TO_MAXW], c[TO_MAXW], P[TO_MAXW], Q[TO_MAXW], qi[TO_MAXW], pq[TO_MAXW + 2], t[TO_MAXW + 2];
+    to_w dp[TO_MAXW], dq[TO_MAXW], m1[TO_MAXW], m2[TO_MAXW], u[TO_MAXW], one[TO_MAXW];
+    int ok = 0;
+    to_from_be(N, n, mod, nb); to_from_be(d, n, exp, nb); to_from_be(c, n, base, nb);
+    to_from_be(P, nh, p1, h); to_from_be(Q, nh, p2, h); to_from_be(qi, nh, coef, h);
+    do {
+        if (!(P[0] & 1) || !(Q[0] & 1) || !(N[0] & 1) || to_iszero(N, n)) break;
+        memset(one, 0, sizeof one); one[0] = 1;
+        if (to_cmp(P, one, nh) <= 0 || to_cmp(Q, one, nh) <= 0 || to_cmp(qi, P, nh) >= 0) break;
+        to_mulfull(pq, P, Q, nh);               /* p q = N */
+        memset(t, 0, sizeof(to_w) * (size_t)(2 * nh)); memcpy(t, N, sizeof(to_w) * (size_t)n);
+        if (2 * nh < n || to_cmp(pq, t, 2 * nh)) break;
+        to_init(cp, P, nh); to_init(cq, Q, nh);
+        to_rem(u, Q, nh, P, nh); to_in(cp, u, u); to_in(cp, m1, qi); to_mul(cp, u, u, m1); to_out(cp, u, u);
+        if (to_cmp(u, one, nh)) break;          /* q (q^-1) = 1 mod p */
+        memcpy(t, P, sizeof(to_w) * (size_t)nh); t[0] -= 1; to_rem(dp, d, n, t, nh);
+        memcpy(t, Q, sizeof(to_w) * (size_t)nh); t[0] -= 1; to_rem(dq, d, n, t, nh);
+        if (to_iszero(dp, nh) || to_iszero(dq, nh)) break;
+        to_rem(m1, c, n, P, nh); to_in(cp, m1, m1); to_pow(cp, m1, m1, dp, nh); to_out(cp, m1, m1);   /* c^dp mod p */
+        to_rem(m2, c, n, Q, nh); to_in(cq, m2, m2); to_pow(cq, m2, m2, dq, nh); to_out(cq, m2, m2);   /* c^dq mod q */
+        to_rem(u, m2, nh, P, nh); to_msub(cp, u, m1, u);                    /* m1 - m2 mod p */
+        to_in(cp, t, qi); to_mul(cp, u, t, u);                              /* h = q^-1 (m1 - m2) mod p */
+        to_mulfull(pq, u, Q, nh);                                           /* m2 + h q */
+        memset(t, 0, sizeof(to_w) * (size_t)(2 * nh)); memcpy(t, m2, sizeof(to_w) * (size_t)nh);
+        to_add(pq, pq, t, 2 * nh);
+        to_to_be(out, nb, pq, 2 * nh);
+        ok = 1;
+    } while (0);
+    free(cp);
+    return ok ? 1 : own_modexp(out, base, exp, mod, nb);
+}
 
 /* ---------------------------------------------------------------- secp256r1 / secp384r1 (a = -3), Jacobian points */
-typedef struct { int ks, n; to_mont p, q; uint32_t b[12], gx[12], gy[12]; } to_curve;   /* (p: the field, q: the order) */
-typedef struct { uint32_t x[12], y[12], z[12]; } to_pt;  /* (Montgomery form; z = 0: infinity) */
-static void to_hex(uint32_t *w, int n, const char *h)
+typedef struct { int ks, n; to_mont p, q; to_w b[TO_EW], gx[TO_EW], gy[TO_EW]; } to_curve;   /* (p: the field, q: the order) */
+typedef struct { to_w x[TO_EW], y[TO_EW], z[TO_EW]; } to_pt;  /* (Montgomery form; z = 0: infinity) */
+static void to_hex(to_w *w, int n, const char *h)
 {
     unsigned char b[48]; int nb = (int)strlen(h) / 2;
     for (int i = 0; i < nb; i++) { unsigned v; sscanf(h + 2 * i, "%2x", &v); b[i] = (unsigned char)v; }
@@ -135,7 +232,7 @@ static const to_curve *to_curve_of(int ks)
     to_curve *c = ks == 32 ? &c256 : &c384;
     int *done = ks == 32 ? &done256 : &done384;
     if (*done) return c;
-    int n = ks / 4; uint32_t t[12];
+    int n = ks / TO_WBY; to_w t[TO_EW];
     c->ks = ks; c->n = n;
     if (ks == 32) {
         to_hex(t, n, "FFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFF"); to_init(&c->p, t, n);
@@ -158,7 +255,7 @@ static void to_dbl(const to_curve *c, to_pt *r, const to_pt *a)
 {
     const to_mont *p = &c->p; int n = c->n;
     if (to_iszero(a->z, n)) { *r = *a; return; }
-    uint32_t d[12], g[12], be[12], al[12], t1[12], t2[12], x3[12], y3[12], z3[12];
+    to_w d[TO_EW], g[TO_EW], be[TO_EW], al[TO_EW], t1[TO_EW], t2[TO_EW], x3[TO_EW], y3[TO_EW], z3[TO_EW];
     to_mul(p, d, a->z, a->z);                   /* delta = Z^2 */
     to_mul(p, g, a->y, a->y);                   /* gamma = Y^2 */
     to_mul(p, be, a->x, g);                     /* beta = X * gamma */
@@ -178,7 +275,7 @@ static void to_padd(const to_curve *c, to_pt *r, const to_pt *a, const to_pt *b)
     const to_mont *p = &c->p; int n = c->n;
     if (to_iszero(a->z, n)) { *r = *b; return; }
     if (to_iszero(b->z, n)) { *r = *a; return; }
-    uint32_t z1z1[12], z2z2[12], u1[12], u2[12], s1[12], s2[12], h[12], i[12], j[12], rr[12], v[12], t[12];
+    to_w z1z1[TO_EW], z2z2[TO_EW], u1[TO_EW], u2[TO_EW], s1[TO_EW], s2[TO_EW], h[TO_EW], i[TO_EW], j[TO_EW], rr[TO_EW], v[TO_EW], t[TO_EW];
     to_mul(p, z1z1, a->z, a->z); to_mul(p, z2z2, b->z, b->z);
     to_mul(p, u1, a->x, z2z2); to_mul(p, u2, b->x, z1z1);
     to_mul(p, s1, a->y, b->z); to_mul(p, s1, s1, z2z2);
@@ -198,14 +295,23 @@ static void to_padd(const to_curve *c, to_pt *r, const to_pt *a, const to_pt *b)
     to_madd(p, t, a->z, b->z); to_mul(p, t, t, t); to_msub(p, t, t, z1z1); to_msub(p, t, t, z2z2); to_mul(p, o.z, t, h);
     *r = o;
 }
-/* r = k P (k: words, below the order) */
-static void to_smul(const to_curve *c, to_pt *r, const uint32_t *k, const to_pt *a)
+/* r = tab[idx] of 16 points, reading all of them */
+static void to_selpt(to_pt *r, const to_pt *tab, unsigned idx)
 {
-    to_pt acc, t; memset(&acc, 0, sizeof acc);
-    for (int i = c->n * 32 - 1; i >= 0; i--) {
-        to_dbl(c, &acc, &acc);
-        to_padd(c, &t, &acc, a);
-        if ((k[i / 32] >> (i % 32)) & 1) acc = t;
+    to_sel((to_w *)r, (const to_w *)tab, 16, (int)(sizeof(to_pt) / sizeof(to_w)), idx);
+}
+/* r = k P (k: words, below the order): fixed windows of 4 bits */
+static void to_smul(const to_curve *c, to_pt *r, const to_w *k, const to_pt *a)
+{
+    to_pt tab[16], acc, t;
+    memset(&tab[0], 0, sizeof tab[0]); tab[1] = *a;
+    for (int i = 2; i < 16; i++) { if (i & 1) to_padd(c, &tab[i], &tab[i - 1], a); else to_dbl(c, &tab[i], &tab[i / 2]); }
+    int nw = c->n * TO_WB / 4;
+    to_selpt(&acc, tab, TO_NIB(k, nw - 1));
+    for (int w = nw - 2; w >= 0; w--) {
+        to_dbl(c, &acc, &acc); to_dbl(c, &acc, &acc); to_dbl(c, &acc, &acc); to_dbl(c, &acc, &acc);
+        to_selpt(&t, tab, TO_NIB(k, w));
+        to_padd(c, &acc, &acc, &t);
     }
     *r = acc;
 }
@@ -213,12 +319,42 @@ static void to_gen(const to_curve *c, to_pt *g)
 {
     memcpy(g->x, c->gx, sizeof g->x); memcpy(g->y, c->gy, sizeof g->y); memcpy(g->z, c->p.one, sizeof g->z);
 }
+/* the generator's multiples d 16^j G (d 0..15) of each window j, made once */
+static const to_pt *to_gtab(const to_curve *c)
+{
+    static to_pt *t256, *t384;
+    to_pt **pp = c->ks == 32 ? &t256 : &t384;
+    if (*pp) return *pp;
+    int nw = c->n * TO_WB / 4;
+    to_pt *t = (to_pt *)calloc((size_t)nw * 16, sizeof *t), base;
+    if (!t) return 0;
+    to_gen(c, &base);
+    for (int j = 0; j < nw; j++) {
+        to_pt *row = t + 16 * j;
+        row[1] = base;
+        for (int i = 2; i < 16; i++) to_padd(c, &row[i], &row[i - 1], &base);
+        to_dbl(c, &base, &row[8]);              /* 16 times this window's base */
+    }
+    *pp = t;
+    return t;
+}
+/* r = k G */
+static void to_gsmul(const to_curve *c, to_pt *r, const to_w *k)
+{
+    const to_pt *tab = to_gtab(c);
+    if (!tab) { to_pt g; to_gen(c, &g); to_smul(c, r, k, &g); return; }
+    int nw = c->n * TO_WB / 4;
+    to_pt acc, t;
+    to_selpt(&acc, tab, TO_NIB(k, 0));
+    for (int j = 1; j < nw; j++) { to_selpt(&t, tab + 16 * j, TO_NIB(k, j)); to_padd(c, &acc, &acc, &t); }
+    *r = acc;
+}
 /* the affine x and y (normal form); 0 at infinity */
-static int to_affine(const to_curve *c, const to_pt *a, uint32_t *x, uint32_t *y)
+static int to_affine(const to_curve *c, const to_pt *a, to_w *x, to_w *y)
 {
     const to_mont *p = &c->p; int n = c->n;
     if (to_iszero(a->z, n)) return 0;
-    uint32_t e[12], zi[12], z2[12], two[12] = { 2 };
+    to_w e[TO_EW], zi[TO_EW], z2[TO_EW], two[TO_EW] = { 2 };
     to_sub(e, p->m, two, n);
     to_pow(p, zi, a->z, e, n);
     to_mul(p, z2, zi, zi);
@@ -227,10 +363,10 @@ static int to_affine(const to_curve *c, const to_pt *a, uint32_t *x, uint32_t *y
     return 1;
 }
 /* y^2 = x^3 - 3x + b (Montgomery form) */
-static void to_rhs(const to_curve *c, uint32_t *r, const uint32_t *x)
+static void to_rhs(const to_curve *c, to_w *r, const to_w *x)
 {
     const to_mont *p = &c->p;
-    uint32_t t[12];
+    to_w t[TO_EW];
     to_mul(p, t, x, x); to_mul(p, t, t, x);
     to_msub(p, t, t, x); to_msub(p, t, t, x); to_msub(p, t, t, x);
     to_madd(p, r, t, c->b);
@@ -239,7 +375,7 @@ static void to_rhs(const to_curve *c, uint32_t *r, const uint32_t *x)
 static int to_pub(const to_curve *c, const unsigned char *pub, to_pt *a)
 {
     const to_mont *p = &c->p; int n = c->n, ks = c->ks;
-    uint32_t x[12], y[12], r[12], y2[12];
+    to_w x[TO_EW], y[TO_EW], r[TO_EW], y2[TO_EW];
     if (pub[0] != 4 && pub[0] != 2 && pub[0] != 3) return 0;
     to_from_be(x, n, pub + 1, ks);
     if (to_cmp(x, p->m, n) >= 0) return 0;
@@ -250,12 +386,12 @@ static int to_pub(const to_curve *c, const unsigned char *pub, to_pt *a)
         if (to_cmp(y, p->m, n) >= 0) return 0;
         to_in(p, y, y);
     } else {                                    /* y = r^((p+1)/4) (p = 3 mod 4), its parity as asked */
-        uint32_t e[12], one[12] = { 1 };
+        to_w e[TO_EW], one[TO_EW] = { 1 };
         to_add(e, p->m, one, n);
-        for (int i = 0; i < n; i++) e[i] = (e[i] >> 2) | (i + 1 < n ? e[i + 1] << 30 : 0);
+        for (int i = 0; i < n; i++) e[i] = (e[i] >> 2) | (i + 1 < n ? e[i + 1] << (TO_WB - 2) : 0);
         to_pow(p, y, r, e, n);
-        uint32_t yn[12]; to_out(p, yn, y);
-        if ((yn[0] & 1) != (uint32_t)(pub[0] & 1)) { uint32_t z[12] = { 0 }; to_msub(p, y, z, y); }
+        to_w yn[TO_EW]; to_out(p, yn, y);
+        if ((yn[0] & 1) != (to_w)(pub[0] & 1)) { to_w z[TO_EW] = { 0 }; to_msub(p, y, z, y); }
     }
     to_mul(p, y2, y, y);
     if (to_cmp(y2, r, n)) return 0;
@@ -263,21 +399,21 @@ static int to_pub(const to_curve *c, const unsigned char *pub, to_pt *a)
     return 1;
 }
 /* a scalar of ks bytes as words, 1 when it is in [1, order) */
-static int to_scalar(const to_curve *c, uint32_t *k, const unsigned char *b)
+static int to_scalar(const to_curve *c, to_w *k, const unsigned char *b)
 {
     to_from_be(k, c->n, b, c->ks);
     return !to_iszero(k, c->n) && to_cmp(k, c->q.m, c->n) < 0;
 }
-static void to_put_pt(const to_curve *c, unsigned char *out, const uint32_t *x, const uint32_t *y)
+static void to_put_pt(const to_curve *c, unsigned char *out, const to_w *x, const to_w *y)
 {
     out[0] = 4; to_to_be(out + 1, c->ks, x, c->n); to_to_be(out + 1 + c->ks, c->ks, y, c->n);
 }
 static int own_ec_make_key(int ks, unsigned char *pub, const unsigned char *priv)
 {
     const to_curve *c = to_curve_of(ks);
-    uint32_t k[12], x[12], y[12]; to_pt g, r;
+    to_w k[TO_EW], x[TO_EW], y[TO_EW]; to_pt r;
     if (!to_scalar(c, k, priv)) return 0;
-    to_gen(c, &g); to_smul(c, &r, k, &g);
+    to_gsmul(c, &r, k);
     if (!to_affine(c, &r, x, y)) return 0;
     to_put_pt(c, pub, x, y);
     return 1;
@@ -285,7 +421,7 @@ static int own_ec_make_key(int ks, unsigned char *pub, const unsigned char *priv
 static int own_ec_shared(int ks, const unsigned char *pub, const unsigned char *priv, unsigned char *out)
 {
     const to_curve *c = to_curve_of(ks);
-    uint32_t k[12], x[12]; to_pt q, r;
+    to_w k[TO_EW], x[TO_EW]; to_pt q, r;
     if (!to_scalar(c, k, priv) || !to_pub(c, pub, &q)) return 0;
     to_smul(c, &r, k, &q);
     if (!to_affine(c, &r, x, 0)) return 0;
@@ -295,17 +431,17 @@ static int own_ec_shared(int ks, const unsigned char *pub, const unsigned char *
 static int own_ec_uncompress(int ks, const unsigned char *pub, unsigned char *out)
 {
     const to_curve *c = to_curve_of(ks);
-    to_pt q; uint32_t x[12], y[12];
+    to_pt q; to_w x[TO_EW], y[TO_EW];
     if (!to_pub(c, pub, &q)) return 0;
     to_out(&c->p, x, q.x); to_out(&c->p, y, q.y);
     to_put_pt(c, out, x, y);
     return 1;
 }
 /* x mod the order (x < p < 2 order) */
-static void to_modq(const to_curve *c, uint32_t *x) { if (to_cmp(x, c->q.m, c->n) >= 0) to_sub(x, x, c->q.m, c->n); }
-static void to_qinv(const to_curve *c, uint32_t *r, const uint32_t *a)   /* (Montgomery form mod the order) */
+static void to_modq(const to_curve *c, to_w *x) { if (to_cmp(x, c->q.m, c->n) >= 0) to_sub(x, x, c->q.m, c->n); }
+static void to_qinv(const to_curve *c, to_w *r, const to_w *a)   /* (Montgomery form mod the order) */
 {
-    uint32_t e[12], two[12] = { 2 };
+    to_w e[TO_EW], two[TO_EW] = { 2 };
     to_sub(e, c->q.m, two, c->n);
     to_pow(&c->q, r, a, e, c->n);
 }
@@ -313,11 +449,11 @@ static void to_qinv(const to_curve *c, uint32_t *r, const uint32_t *a)   /* (Mon
 static int own_ec_sign(int ks, const unsigned char *priv, const unsigned char *hash, const unsigned char *rnd, unsigned char *sig)
 {
     const to_curve *c = to_curve_of(ks); const to_mont *q = &c->q; int n = c->n;
-    uint32_t d[12], k[12], e[12], rx[12], s[12], t[12]; to_pt g, R;
+    to_w d[TO_EW], k[TO_EW], e[TO_EW], rx[TO_EW], s[TO_EW], t[TO_EW]; to_pt R;
     if (!to_scalar(c, d, priv)) return 0;
     to_from_be(k, n, rnd, ks); to_modq(c, k);
     if (to_iszero(k, n)) return 0;
-    to_gen(c, &g); to_smul(c, &R, k, &g);
+    to_gsmul(c, &R, k);
     if (!to_affine(c, &R, rx, 0)) return 0;
     to_modq(c, rx);
     if (to_iszero(rx, n)) return 0;
@@ -332,25 +468,136 @@ static int own_ec_sign(int ks, const unsigned char *priv, const unsigned char *h
 static int own_ec_verify(int ks, const unsigned char *pub, const unsigned char *hash, const unsigned char *sig)
 {
     const to_curve *c = to_curve_of(ks); const to_mont *q = &c->q; int n = c->n;
-    uint32_t r[12], s[12], e[12], w[12], u1[12], u2[12], x[12]; to_pt Q, g, a, b;
+    to_w r[TO_EW], s[TO_EW], e[TO_EW], w[TO_EW], u1[TO_EW], u2[TO_EW], x[TO_EW]; to_pt Q, a, b;
     if (!to_pub(c, pub, &Q) || !to_scalar(c, r, sig) || !to_scalar(c, s, sig + ks)) return 0;
     to_from_be(e, n, hash, ks); to_modq(c, e);
     to_in(q, s, s); to_qinv(c, w, s);
     to_in(q, u1, e); to_mul(q, u1, u1, w); to_out(q, u1, u1);
     to_in(q, u2, r); to_mul(q, u2, u2, w); to_out(q, u2, u2);
-    to_gen(c, &g); to_smul(c, &a, u1, &g); to_smul(c, &b, u2, &Q); to_padd(c, &a, &a, &b);
+    to_gsmul(c, &a, u1); to_smul(c, &b, u2, &Q); to_padd(c, &a, &a, &b);
     if (!to_affine(c, &a, x, 0)) return 0;
     to_modq(c, x);
     return !to_cmp(x, r, n);
 }
 
 /* ---------------------------------------------------------------- X25519 (RFC 7748) */
+#if TO_WB == 64
+/* the field 2^255 - 19 in five words of 51 bits (curve25519-donna-c64's arithmetic) */
+typedef uint64_t to_fe[5];
+#define TO_M51 0x7ffffffffffffULL
+static uint64_t to_le64(const unsigned char *p) { uint64_t v = 0; for (int i = 7; i >= 0; i--) v = v << 8 | p[i]; return v; }
+static void to_fe_load(to_fe h, const unsigned char *s)       /* (bit 255 already 0) */
+{
+    uint64_t a0 = to_le64(s), a1 = to_le64(s + 8), a2 = to_le64(s + 16), a3 = to_le64(s + 24);
+    h[0] = a0 & TO_M51; h[1] = (a0 >> 51 | a1 << 13) & TO_M51; h[2] = (a1 >> 38 | a2 << 26) & TO_M51;
+    h[3] = (a2 >> 25 | a3 << 39) & TO_M51; h[4] = (a3 >> 12) & TO_M51;
+}
+static void to_fe_mul(to_fe o, const to_fe a, const to_fe b)
+{
+    uint64_t r0 = b[0], r1 = b[1], r2 = b[2], r3 = b[3], r4 = b[4], s0 = a[0], s1 = a[1], s2 = a[2], s3 = a[3], s4 = a[4], c;
+    to_dw t0, t1, t2, t3, t4;
+    t0 = (to_dw)r0 * s0;
+    t1 = (to_dw)r0 * s1 + (to_dw)r1 * s0;
+    t2 = (to_dw)r0 * s2 + (to_dw)r2 * s0 + (to_dw)r1 * s1;
+    t3 = (to_dw)r0 * s3 + (to_dw)r3 * s0 + (to_dw)r1 * s2 + (to_dw)r2 * s1;
+    t4 = (to_dw)r0 * s4 + (to_dw)r4 * s0 + (to_dw)r3 * s1 + (to_dw)r1 * s3 + (to_dw)r2 * s2;
+    r4 *= 19; r1 *= 19; r2 *= 19; r3 *= 19;
+    t0 += (to_dw)r4 * s1 + (to_dw)r1 * s4 + (to_dw)r2 * s3 + (to_dw)r3 * s2;
+    t1 += (to_dw)r4 * s2 + (to_dw)r2 * s4 + (to_dw)r3 * s3;
+    t2 += (to_dw)r4 * s3 + (to_dw)r3 * s4;
+    t3 += (to_dw)r4 * s4;
+    r0 = (uint64_t)t0 & TO_M51; c = (uint64_t)(t0 >> 51);
+    t1 += c; r1 = (uint64_t)t1 & TO_M51; c = (uint64_t)(t1 >> 51);
+    t2 += c; r2 = (uint64_t)t2 & TO_M51; c = (uint64_t)(t2 >> 51);
+    t3 += c; r3 = (uint64_t)t3 & TO_M51; c = (uint64_t)(t3 >> 51);
+    t4 += c; r4 = (uint64_t)t4 & TO_M51; c = (uint64_t)(t4 >> 51);
+    r0 += c * 19; c = r0 >> 51; r0 &= TO_M51; r1 += c;
+    o[0] = r0; o[1] = r1; o[2] = r2; o[3] = r3; o[4] = r4;
+}
+static void to_fe_add(to_fe o, const to_fe a, const to_fe b) { for (int i = 0; i < 5; i++) o[i] = a[i] + b[i]; }
+static void to_fe_sub(to_fe o, const to_fe a, const to_fe b)  /* (+ 2p) */
+{
+    o[0] = a[0] + 0xfffffffffffdaULL - b[0];
+    for (int i = 1; i < 5; i++) o[i] = a[i] + 0xffffffffffffeULL - b[i];
+}
+static void to_fe_sqn(to_fe o, const to_fe a, int k) { to_fe_mul(o, a, a); while (--k > 0) to_fe_mul(o, o, o); }
+static void to_fe_inv(to_fe o, const to_fe z)               /* z^(p - 2) */
+{
+    to_fe z2, z9, z11, a, b, c, t;
+    to_fe_mul(z2, z, z); to_fe_sqn(t, z2, 2); to_fe_mul(z9, t, z); to_fe_mul(z11, z9, z2);
+    to_fe_mul(t, z11, z11); to_fe_mul(a, t, z9);                    /* 2^5 - 1 */
+    to_fe_sqn(t, a, 5); to_fe_mul(b, t, a);                         /* 2^10 - 1 */
+    to_fe_sqn(t, b, 10); to_fe_mul(c, t, b);                        /* 2^20 - 1 */
+    to_fe_sqn(t, c, 20); to_fe_mul(t, t, c);                        /* 2^40 - 1 */
+    to_fe_sqn(t, t, 10); to_fe_mul(a, t, b);                        /* 2^50 - 1 */
+    to_fe_sqn(t, a, 50); to_fe_mul(b, t, a);                        /* 2^100 - 1 */
+    to_fe_sqn(t, b, 100); to_fe_mul(t, t, b);                       /* 2^200 - 1 */
+    to_fe_sqn(t, t, 50); to_fe_mul(t, t, a);                        /* 2^250 - 1 */
+    to_fe_sqn(t, t, 5); to_fe_mul(o, t, z11);                       /* 2^255 - 21 */
+}
+static void to_fe_store(unsigned char *s, const to_fe in)     /* the canonical value */
+{
+    uint64_t t[5]; memcpy(t, in, sizeof t);
+#define TO_FC() t[1] += t[0] >> 51; t[0] &= TO_M51; t[2] += t[1] >> 51; t[1] &= TO_M51; t[3] += t[2] >> 51; t[2] &= TO_M51; t[4] += t[3] >> 51; t[3] &= TO_M51
+#define TO_FCF() TO_FC(); t[0] += 19 * (t[4] >> 51); t[4] &= TO_M51
+    TO_FCF(); TO_FCF();
+    t[0] += 19; TO_FCF();
+    t[0] += 0x8000000000000ULL - 19;
+    for (int i = 1; i < 5; i++) t[i] += 0x8000000000000ULL - 1;
+    TO_FC(); t[4] &= TO_M51;
+#undef TO_FC
+#undef TO_FCF
+    uint64_t w[4] = { t[0] | t[1] << 51, t[1] >> 13 | t[2] << 38, t[2] >> 26 | t[3] << 25, t[3] >> 39 | t[4] << 12 };
+    for (int i = 0; i < 32; i++) s[i] = (unsigned char)(w[i / 8] >> (8 * (i % 8)));
+}
 static int own_x25519(unsigned char *out, const unsigned char *scalar, const unsigned char *point)
 {
-    static to_mont p; static int done; static uint32_t a24[8];
+    unsigned char k[32], u[32];
+    memcpy(k, scalar, 32); k[0] &= 248; k[31] &= 127; k[31] |= 64;
+    if (point) memcpy(u, point, 32); else { memset(u, 0, 32); u[0] = 9; }
+    u[31] &= 127;
+    to_fe x1, x2 = { 1 }, z2 = { 0 }, x3, z3 = { 1 }, A, AA, B, BB, E, C, D, DA, CB, t, a24 = { 121665 };
+    to_fe_load(x1, u); memcpy(x3, x1, sizeof x3);
+    uint64_t swap = 0;
+    for (int i = 254; i >= 0; i--) {
+        uint64_t bit = (k[i / 8] >> (i % 8)) & 1, mask;
+        swap ^= bit; mask = 0 - swap;
+        for (int j = 0; j < 5; j++) {
+            uint64_t v = mask & (x2[j] ^ x3[j]); x2[j] ^= v; x3[j] ^= v;
+            v = mask & (z2[j] ^ z3[j]); z2[j] ^= v; z3[j] ^= v;
+        }
+        swap = bit;
+        to_fe_add(A, x2, z2); to_fe_mul(AA, A, A);
+        to_fe_sub(B, x2, z2); to_fe_mul(BB, B, B);
+        to_fe_sub(E, AA, BB);
+        to_fe_add(C, x3, z3); to_fe_sub(D, x3, z3);
+        to_fe_mul(DA, D, A); to_fe_mul(CB, C, B);
+        to_fe_add(t, DA, CB); to_fe_mul(x3, t, t);
+        to_fe_sub(t, DA, CB); to_fe_mul(t, t, t); to_fe_mul(z3, x1, t);
+        to_fe_mul(x2, AA, BB);
+        to_fe_mul(t, a24, E); to_fe_add(t, t, AA); to_fe_mul(z2, E, t);
+    }
+    {
+        uint64_t mask = 0 - swap;
+        for (int j = 0; j < 5; j++) {
+            uint64_t v = mask & (x2[j] ^ x3[j]); x2[j] ^= v; x3[j] ^= v;
+            v = mask & (z2[j] ^ z3[j]); z2[j] ^= v; z3[j] ^= v;
+        }
+    }
+    to_fe_inv(t, z2); to_fe_mul(x2, x2, t);
+    to_fe_store(out, x2);
+    unsigned any = 0;
+    for (int i = 0; i < 32; i++) any |= out[i];
+    return any != 0;                            /* (an all-zero secret: a point of small order, refused as OpenSSL) */
+}
+#else
+static int own_x25519(unsigned char *out, const unsigned char *scalar, const unsigned char *point)
+{
+    static to_mont p; static int done; static to_w a24[8];
+    int n = 256 / TO_WB;
     if (!done) {
-        uint32_t m[8]; memset(m, 0xFF, sizeof m); m[0] = 0xFFFFFFED; m[7] = 0x7FFFFFFF;
-        to_init(&p, m, 8);
+        to_w m[8]; memset(m, 0xFF, sizeof m); m[0] = (to_w)0xFFFFFFED; m[n - 1] = (to_w)0x7FFFFFFF;
+        to_init(&p, m, n);
         memset(a24, 0, sizeof a24); a24[0] = 121665; to_in(&p, a24, a24);
         done = 1;
     }
@@ -358,17 +605,17 @@ static int own_x25519(unsigned char *out, const unsigned char *scalar, const uns
     memcpy(k, scalar, 32); k[0] &= 248; k[31] &= 127; k[31] |= 64;
     if (point) memcpy(u, point, 32); else { memset(u, 0, 32); u[0] = 9; }
     u[31] &= 127;
-    uint32_t x1[8], x2[8], z2[8], x3[8], z3[8], A[8], AA[8], B[8], BB[8], E[8], C[8], D[8], DA[8], CB[8], t[8];
-    for (int i = 0; i < 8; i++) x1[i] = (uint32_t)u[4 * i] | (uint32_t)u[4 * i + 1] << 8 | (uint32_t)u[4 * i + 2] << 16 | (uint32_t)u[4 * i + 3] << 24;
+    to_w x1[8], x2[8], z2[8], x3[8], z3[8], A[8], AA[8], B[8], BB[8], E[8], C[8], D[8], DA[8], CB[8], t[8];
+    for (int i = 0; i < 8; i++) x1[i] = (to_w)u[4 * i] | (to_w)u[4 * i + 1] << 8 | (to_w)u[4 * i + 2] << 16 | (to_w)u[4 * i + 3] << 24;
     if (to_cmp(x1, p.m, 8) >= 0) to_sub(x1, x1, p.m, 8);
     to_in(&p, x1, x1);
-    memcpy(x2, p.one, 32); memset(z2, 0, 32); memcpy(x3, x1, 32); memcpy(z3, p.one, 32);
-    uint32_t swap = 0;
+    memcpy(x2, p.one, sizeof x2); memset(z2, 0, sizeof z2); memcpy(x3, x1, sizeof x3); memcpy(z3, p.one, sizeof z3);
+    to_w swap = 0;
     for (int i = 254; i >= 0; i--) {
-        uint32_t bit = (k[i / 8] >> (i % 8)) & 1, mask;
-        swap ^= bit; mask = 0u - swap;
+        to_w bit = (k[i / 8] >> (i % 8)) & 1, mask;
+        swap ^= bit; mask = (to_w)0 - swap;
         for (int j = 0; j < 8; j++) {
-            uint32_t v = mask & (x2[j] ^ x3[j]); x2[j] ^= v; x3[j] ^= v;
+            to_w v = mask & (x2[j] ^ x3[j]); x2[j] ^= v; x3[j] ^= v;
             v = mask & (z2[j] ^ z3[j]); z2[j] ^= v; z3[j] ^= v;
         }
         swap = bit;
@@ -383,19 +630,20 @@ static int own_x25519(unsigned char *out, const unsigned char *scalar, const uns
         to_mul(&p, t, a24, E); to_madd(&p, t, t, AA); to_mul(&p, z2, E, t);
     }
     {
-        uint32_t mask = 0u - swap;
+        to_w mask = (to_w)0 - swap;
         for (int j = 0; j < 8; j++) {
-            uint32_t v = mask & (x2[j] ^ x3[j]); x2[j] ^= v; x3[j] ^= v;
+            to_w v = mask & (x2[j] ^ x3[j]); x2[j] ^= v; x3[j] ^= v;
             v = mask & (z2[j] ^ z3[j]); z2[j] ^= v; z3[j] ^= v;
         }
     }
-    uint32_t e[8], two[8] = { 2 };
+    to_w e[8], two[8] = { 2 };
     to_sub(e, p.m, two, 8);
     to_pow(&p, t, z2, e, 8); to_mul(&p, x2, x2, t); to_out(&p, x2, x2);
     uint32_t any = 0;
     for (int i = 0; i < 32; i++) { out[i] = (unsigned char)(x2[i / 4] >> (8 * (i % 4))); any |= out[i]; }
     return any != 0;                            /* (an all-zero secret: a point of small order, refused as OpenSSL) */
 }
+#endif
 
 /* ---------------------------------------------------------------- ChaCha20-Poly1305 (RFC 8439) */
 static uint32_t to_le32(const unsigned char *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
@@ -511,11 +759,20 @@ static int own_chacha_aead(int enc, const unsigned char *key, const unsigned cha
     return 1;
 }
 
-/* ---------------------------------------------------------------- AES (FIPS-197), GCM, CBC */
+/* ---------------------------------------------------------------- AES (FIPS-197) with T-tables, GCM, CBC */
 static unsigned char to_sbox[256], to_isbox[256];
+static uint32_t to_te[4][256], to_td[4][256];
+static unsigned char to_xt(unsigned char a) { return (unsigned char)((a << 1) ^ (a & 0x80 ? 0x1B : 0)); }
+static unsigned char to_gm(unsigned char a, unsigned char b)
+{
+    unsigned char r = 0;
+    while (b) { if (b & 1) r ^= a; a = to_xt(a); b >>= 1; }
+    return r;
+}
+#define TO_ROR32(v, n) (((v) >> (n)) | ((v) << (32 - (n))))
 static void to_aes_tables(void)
 {
-    static int done;
+    static volatile int done;
     if (done) return;
     unsigned char p = 1, q = 1;                 /* p over the generator 3, q its inverse */
     do {
@@ -527,97 +784,126 @@ static void to_aes_tables(void)
     } while (p != 1);
     to_sbox[0] = 0x63;
     for (int i = 0; i < 256; i++) to_isbox[to_sbox[i]] = (unsigned char)i;
+    for (int i = 0; i < 256; i++) {
+        unsigned char s = to_sbox[i], v = to_isbox[i];
+        uint32_t e = (uint32_t)to_gm(s, 2) << 24 | (uint32_t)s << 16 | (uint32_t)s << 8 | to_gm(s, 3);
+        uint32_t d = (uint32_t)to_gm(v, 14) << 24 | (uint32_t)to_gm(v, 9) << 16 | (uint32_t)to_gm(v, 13) << 8 | to_gm(v, 11);
+        to_te[0][i] = e; to_te[1][i] = TO_ROR32(e, 8); to_te[2][i] = TO_ROR32(e, 16); to_te[3][i] = TO_ROR32(e, 24);
+        to_td[0][i] = d; to_td[1][i] = TO_ROR32(d, 8); to_td[2][i] = TO_ROR32(d, 16); to_td[3][i] = TO_ROR32(d, 24);
+    }
     done = 1;
 }
-static unsigned char to_xt(unsigned char a) { return (unsigned char)((a << 1) ^ (a & 0x80 ? 0x1B : 0)); }
-static unsigned char to_gm(unsigned char a, unsigned char b)
-{
-    unsigned char r = 0;
-    while (b) { if (b & 1) r ^= a; a = to_xt(a); b >>= 1; }
-    return r;
-}
-typedef struct { int nr; unsigned char rk[240]; } to_aes;
-static void to_aes_key(to_aes *a, const unsigned char *key, int kl)
+typedef struct { int nr; uint32_t ek[60], dk[60]; } to_aes;
+static uint32_t to_be32(const unsigned char *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
+static void to_stbe32(unsigned char *p, uint32_t v) { p[0] = (unsigned char)(v >> 24); p[1] = (unsigned char)(v >> 16); p[2] = (unsigned char)(v >> 8); p[3] = (unsigned char)v; }
+static void to_aes_key(to_aes *a, const unsigned char *key, int kl, int dec)
 {
     to_aes_tables();
     int nk = kl / 4; a->nr = nk + 6;
     int words = 4 * (a->nr + 1);
     unsigned char rc = 1;
-    memcpy(a->rk, key, (size_t)kl);
+    for (int i = 0; i < nk; i++) a->ek[i] = to_be32(key + 4 * i);
     for (int i = nk; i < words; i++) {
-        unsigned char t[4]; memcpy(t, a->rk + 4 * (i - 1), 4);
+        uint32_t t = a->ek[i - 1];
         if (i % nk == 0) {
-            unsigned char u = t[0]; t[0] = to_sbox[t[1]]; t[1] = to_sbox[t[2]]; t[2] = to_sbox[t[3]]; t[3] = to_sbox[u];
-            t[0] ^= rc; rc = to_xt(rc);
-        } else if (nk > 6 && i % nk == 4) for (int j = 0; j < 4; j++) t[j] = to_sbox[t[j]];
-        for (int j = 0; j < 4; j++) a->rk[4 * i + j] = (unsigned char)(a->rk[4 * (i - nk) + j] ^ t[j]);
+            t = (uint32_t)to_sbox[(t >> 16) & 255] << 24 | (uint32_t)to_sbox[(t >> 8) & 255] << 16 | (uint32_t)to_sbox[t & 255] << 8 | to_sbox[t >> 24];
+            t ^= (uint32_t)rc << 24; rc = to_xt(rc);
+        } else if (nk > 6 && i % nk == 4)
+            t = (uint32_t)to_sbox[t >> 24] << 24 | (uint32_t)to_sbox[(t >> 16) & 255] << 16 | (uint32_t)to_sbox[(t >> 8) & 255] << 8 | to_sbox[t & 255];
+        a->ek[i] = a->ek[i - nk] ^ t;
     }
+    if (!dec) return;
+    for (int r = 0; r <= a->nr; r++)            /* the equivalent inverse cipher's keys */
+        for (int j = 0; j < 4; j++) {
+            uint32_t w = a->ek[4 * (a->nr - r) + j];
+            if (r > 0 && r < a->nr)
+                w = to_td[0][to_sbox[w >> 24]] ^ to_td[1][to_sbox[(w >> 16) & 255]] ^ to_td[2][to_sbox[(w >> 8) & 255]] ^ to_td[3][to_sbox[w & 255]];
+            a->dk[4 * r + j] = w;
+        }
 }
 static void to_aes_enc(const to_aes *a, unsigned char *out, const unsigned char *in)
 {
-    unsigned char s[16], t[16];
-    for (int i = 0; i < 16; i++) s[i] = (unsigned char)(in[i] ^ a->rk[i]);
-    for (int r = 1; r <= a->nr; r++) {
-        for (int c = 0; c < 4; c++) for (int k = 0; k < 4; k++) t[4 * c + k] = to_sbox[s[4 * ((c + k) & 3) + k]];   /* SubBytes, ShiftRows */
-        if (r < a->nr)
-            for (int c = 0; c < 4; c++) {
-                unsigned char *w = t + 4 * c, a0 = w[0], a1 = w[1], a2 = w[2], a3 = w[3];
-                w[0] = (unsigned char)(to_xt(a0) ^ to_xt(a1) ^ a1 ^ a2 ^ a3);
-                w[1] = (unsigned char)(a0 ^ to_xt(a1) ^ to_xt(a2) ^ a2 ^ a3);
-                w[2] = (unsigned char)(a0 ^ a1 ^ to_xt(a2) ^ to_xt(a3) ^ a3);
-                w[3] = (unsigned char)(to_xt(a0) ^ a0 ^ a1 ^ a2 ^ to_xt(a3));
-            }
-        for (int i = 0; i < 16; i++) s[i] = (unsigned char)(t[i] ^ a->rk[16 * r + i]);
+    const uint32_t *rk = a->ek;
+    uint32_t s0 = to_be32(in) ^ rk[0], s1 = to_be32(in + 4) ^ rk[1], s2 = to_be32(in + 8) ^ rk[2], s3 = to_be32(in + 12) ^ rk[3], t0, t1, t2, t3;
+    for (int r = 1; r < a->nr; r++) {
+        rk += 4;
+        t0 = to_te[0][s0 >> 24] ^ to_te[1][(s1 >> 16) & 255] ^ to_te[2][(s2 >> 8) & 255] ^ to_te[3][s3 & 255] ^ rk[0];
+        t1 = to_te[0][s1 >> 24] ^ to_te[1][(s2 >> 16) & 255] ^ to_te[2][(s3 >> 8) & 255] ^ to_te[3][s0 & 255] ^ rk[1];
+        t2 = to_te[0][s2 >> 24] ^ to_te[1][(s3 >> 16) & 255] ^ to_te[2][(s0 >> 8) & 255] ^ to_te[3][s1 & 255] ^ rk[2];
+        t3 = to_te[0][s3 >> 24] ^ to_te[1][(s0 >> 16) & 255] ^ to_te[2][(s1 >> 8) & 255] ^ to_te[3][s2 & 255] ^ rk[3];
+        s0 = t0; s1 = t1; s2 = t2; s3 = t3;
     }
-    memcpy(out, s, 16);
+    rk += 4;
+#define TO_SB(a, b, c, d) ((uint32_t)to_sbox[(a) >> 24] << 24 | (uint32_t)to_sbox[((b) >> 16) & 255] << 16 | (uint32_t)to_sbox[((c) >> 8) & 255] << 8 | to_sbox[(d) & 255])
+    to_stbe32(out, TO_SB(s0, s1, s2, s3) ^ rk[0]); to_stbe32(out + 4, TO_SB(s1, s2, s3, s0) ^ rk[1]);
+    to_stbe32(out + 8, TO_SB(s2, s3, s0, s1) ^ rk[2]); to_stbe32(out + 12, TO_SB(s3, s0, s1, s2) ^ rk[3]);
+#undef TO_SB
 }
 static void to_aes_dec(const to_aes *a, unsigned char *out, const unsigned char *in)
 {
-    unsigned char s[16], t[16];
-    for (int i = 0; i < 16; i++) s[i] = (unsigned char)(in[i] ^ a->rk[16 * a->nr + i]);
-    for (int r = a->nr - 1; r >= 0; r--) {
-        for (int c = 0; c < 4; c++) for (int k = 0; k < 4; k++) t[4 * ((c + k) & 3) + k] = to_isbox[s[4 * c + k]];   /* InvShiftRows, InvSubBytes */
-        for (int i = 0; i < 16; i++) t[i] ^= a->rk[16 * r + i];
-        if (r > 0)
-            for (int c = 0; c < 4; c++) {
-                unsigned char *w = t + 4 * c, a0 = w[0], a1 = w[1], a2 = w[2], a3 = w[3];
-                w[0] = (unsigned char)(to_gm(a0, 14) ^ to_gm(a1, 11) ^ to_gm(a2, 13) ^ to_gm(a3, 9));
-                w[1] = (unsigned char)(to_gm(a0, 9) ^ to_gm(a1, 14) ^ to_gm(a2, 11) ^ to_gm(a3, 13));
-                w[2] = (unsigned char)(to_gm(a0, 13) ^ to_gm(a1, 9) ^ to_gm(a2, 14) ^ to_gm(a3, 11));
-                w[3] = (unsigned char)(to_gm(a0, 11) ^ to_gm(a1, 13) ^ to_gm(a2, 9) ^ to_gm(a3, 14));
-            }
-        memcpy(s, t, 16);
+    const uint32_t *rk = a->dk;
+    uint32_t s0 = to_be32(in) ^ rk[0], s1 = to_be32(in + 4) ^ rk[1], s2 = to_be32(in + 8) ^ rk[2], s3 = to_be32(in + 12) ^ rk[3], t0, t1, t2, t3;
+    for (int r = 1; r < a->nr; r++) {
+        rk += 4;
+        t0 = to_td[0][s0 >> 24] ^ to_td[1][(s3 >> 16) & 255] ^ to_td[2][(s2 >> 8) & 255] ^ to_td[3][s1 & 255] ^ rk[0];
+        t1 = to_td[0][s1 >> 24] ^ to_td[1][(s0 >> 16) & 255] ^ to_td[2][(s3 >> 8) & 255] ^ to_td[3][s2 & 255] ^ rk[1];
+        t2 = to_td[0][s2 >> 24] ^ to_td[1][(s1 >> 16) & 255] ^ to_td[2][(s0 >> 8) & 255] ^ to_td[3][s3 & 255] ^ rk[2];
+        t3 = to_td[0][s3 >> 24] ^ to_td[1][(s2 >> 16) & 255] ^ to_td[2][(s1 >> 8) & 255] ^ to_td[3][s0 & 255] ^ rk[3];
+        s0 = t0; s1 = t1; s2 = t2; s3 = t3;
     }
-    memcpy(out, s, 16);
+    rk += 4;
+#define TO_ISB(a, b, c, d) ((uint32_t)to_isbox[(a) >> 24] << 24 | (uint32_t)to_isbox[((b) >> 16) & 255] << 16 | (uint32_t)to_isbox[((c) >> 8) & 255] << 8 | to_isbox[(d) & 255])
+    to_stbe32(out, TO_ISB(s0, s3, s2, s1) ^ rk[0]); to_stbe32(out + 4, TO_ISB(s1, s0, s3, s2) ^ rk[1]);
+    to_stbe32(out + 8, TO_ISB(s2, s1, s0, s3) ^ rk[2]); to_stbe32(out + 12, TO_ISB(s3, s2, s1, s0) ^ rk[3]);
+#undef TO_ISB
 }
-/* GHASH: x = (x ^ block) * H in GF(2^128) */
-static void to_gmul(unsigned char x[16], const unsigned char h[16])
+/* GHASH with the 4-bit tables of H (Shoup): x = (x ^ block) * H in GF(2^128) */
+typedef struct { uint64_t hh[16], hl[16]; } to_ghk;
+static void to_ghash_key(to_ghk *g, const unsigned char h[16])
 {
-    uint64_t zh = 0, zl = 0, vh = 0, vl = 0;
+    uint64_t vh = 0, vl = 0;
     for (int i = 0; i < 8; i++) { vh = vh << 8 | h[i]; vl = vl << 8 | h[8 + i]; }
-    for (int i = 0; i < 128; i++) {
-        if ((x[i / 8] >> (7 - i % 8)) & 1) { zh ^= vh; zl ^= vl; }
-        int lsb = (int)(vl & 1);
-        vl = vl >> 1 | vh << 63; vh >>= 1;
-        if (lsb) vh ^= 0xE100000000000000ULL;
+    g->hh[0] = g->hl[0] = 0; g->hh[8] = vh; g->hl[8] = vl;
+    for (int i = 4; i > 0; i >>= 1) {
+        uint64_t t = (vl & 1) * 0xe1000000ULL;
+        vl = (vh << 63) | (vl >> 1); vh = (vh >> 1) ^ (t << 32);
+        g->hh[i] = vh; g->hl[i] = vl;
+    }
+    for (int i = 2; i <= 8; i *= 2)
+        for (int j = 1; j < i; j++) { g->hh[i + j] = g->hh[i] ^ g->hh[j]; g->hl[i + j] = g->hl[i] ^ g->hl[j]; }
+}
+static void to_gmul4(const to_ghk *g, unsigned char x[16])
+{
+    static const uint64_t last4[16] = { 0x0000, 0x1c20, 0x3840, 0x2460, 0x7080, 0x6ca0, 0x48c0, 0x54e0,
+                                        0xe100, 0xfd20, 0xd940, 0xc560, 0x9180, 0x8da0, 0xa9c0, 0xb5e0 };
+    unsigned lo = x[15] & 15, hi, rem;
+    uint64_t zh = g->hh[lo], zl = g->hl[lo];
+    for (int i = 15; i >= 0; i--) {
+        lo = x[i] & 15; hi = (x[i] >> 4) & 15;
+        if (i != 15) {
+            rem = (unsigned)(zl & 15); zl = (zh << 60) | (zl >> 4); zh >>= 4; zh ^= last4[rem] << 48;
+            zh ^= g->hh[lo]; zl ^= g->hl[lo];
+        }
+        rem = (unsigned)(zl & 15); zl = (zh << 60) | (zl >> 4); zh >>= 4; zh ^= last4[rem] << 48;
+        zh ^= g->hh[hi]; zl ^= g->hl[hi];
     }
     for (int i = 0; i < 8; i++) { x[i] = (unsigned char)(zh >> (56 - 8 * i)); x[8 + i] = (unsigned char)(zl >> (56 - 8 * i)); }
 }
-static void to_ghash(unsigned char x[16], const unsigned char h[16], const unsigned char *d, int n)
+static void to_ghash(unsigned char x[16], const to_ghk *g, const unsigned char *d, int n)
 {
     for (int off = 0; off < n; off += 16) {
         int k = n - off < 16 ? n - off : 16;
         for (int i = 0; i < k; i++) x[i] ^= d[off + i];
-        to_gmul(x, h);
+        to_gmul4(g, x);
     }
 }
 static void to_gcm_ctr(const to_aes *a, const unsigned char j0[16], const unsigned char *in, int n, unsigned char *out)
 {
     unsigned char cb[16], ks[16];
     memcpy(cb, j0, 16);
+    uint32_t c = to_be32(cb + 12);
     for (int off = 0; off < n; off += 16) {
-        uint32_t c = (uint32_t)cb[12] << 24 | (uint32_t)cb[13] << 16 | (uint32_t)cb[14] << 8 | cb[15];
-        c++; cb[12] = (unsigned char)(c >> 24); cb[13] = (unsigned char)(c >> 16); cb[14] = (unsigned char)(c >> 8); cb[15] = (unsigned char)c;
+        c++; to_stbe32(cb + 12, c);
         to_aes_enc(a, ks, cb);
         int k = n - off < 16 ? n - off : 16;
         for (int i = 0; i < k; i++) out[off + i] = (unsigned char)(in[off + i] ^ ks[i]);
@@ -626,12 +912,14 @@ static void to_gcm_ctr(const to_aes *a, const unsigned char j0[16], const unsign
 static void to_gcm_tag(const to_aes *a, const unsigned char j0[16], const unsigned char *ad, int nad, const unsigned char *ct, int n, unsigned char tag[16])
 {
     unsigned char h[16] = { 0 }, x[16] = { 0 }, len[16] = { 0 }, ek[16];
+    to_ghk g;
     to_aes_enc(a, h, h);
-    if (nad > 0) to_ghash(x, h, ad, nad);
-    if (n > 0) to_ghash(x, h, ct, n);
+    to_ghash_key(&g, h);
+    if (nad > 0) to_ghash(x, &g, ad, nad);
+    if (n > 0) to_ghash(x, &g, ct, n);
     uint64_t la = (uint64_t)(nad > 0 ? nad : 0) * 8, lc = (uint64_t)(n > 0 ? n : 0) * 8;
     for (int i = 0; i < 8; i++) { len[i] = (unsigned char)(la >> (56 - 8 * i)); len[8 + i] = (unsigned char)(lc >> (56 - 8 * i)); }
-    to_ghash(x, h, len, 16);
+    to_ghash(x, &g, len, 16);
     to_aes_enc(a, ek, j0);
     for (int i = 0; i < 16; i++) tag[i] = (unsigned char)(x[i] ^ ek[i]);
 }
@@ -639,7 +927,7 @@ static int own_aes_gcm(int enc, const unsigned char *key, int kl, const unsigned
                        const unsigned char *in, int n, unsigned char *out, unsigned char *tag)
 {
     if (kl != 16 && kl != 24 && kl != 32) return 0;
-    to_aes a; to_aes_key(&a, key, kl);
+    to_aes a; to_aes_key(&a, key, kl, 0);
     unsigned char j0[16];
     memcpy(j0, iv, 12); j0[12] = j0[13] = j0[14] = 0; j0[15] = 1;
     if (enc) {
@@ -657,7 +945,7 @@ static int own_aes_gcm(int enc, const unsigned char *key, int kl, const unsigned
 static void own_aes_cbc(int enc, unsigned char *out, const unsigned char *in, int n, const unsigned char *iv, const unsigned char *key, int kl)
 {
     if ((kl != 16 && kl != 24 && kl != 32) || n <= 0) return;
-    to_aes a; to_aes_key(&a, key, kl);
+    to_aes a; to_aes_key(&a, key, kl, !enc);
     unsigned char prev[16], cur[16];
     memcpy(prev, iv, 16);
     for (int off = 0; off + 16 <= n; off += 16) {

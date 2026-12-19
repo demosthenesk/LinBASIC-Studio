@@ -587,6 +587,9 @@ static long long c_findext(long long *q, lbw_res res)
     return ret;
 }
 
+/* 1 when p is in a shadow of this file (dll.c hreal_add: such a number is not a handle of crypt32's own; item 24) */
+int lbw_crypt64_shadow(const void *p) { return p && sh_at(p) != NULL; }
+
 /* lib: the library in lower case without .dll; q: the 64-bit arguments (real addresses); 1 with *ret: done here */
 int lbw_crypt64(const char *lib, const char *e, int argc, long long *q, const int *sz, lbw_res res, long long *ret)
 {

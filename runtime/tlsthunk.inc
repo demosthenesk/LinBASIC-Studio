@@ -380,7 +380,8 @@ static vb_i64 tls_dispatch(const unsigned char *t, vb_i32 tnum, vb_i32 tsize, vb
             return 0;
         }
 #endif
-        own_modexp(out, in, ex, mod, nb);
+        if (idx == 29 && !(nb & 1)) own_modexp_crt(out, in, ex, mod, P(4, nb / 2), P(5, nb / 2), P(6, nb / 2), nb);   /* (item 24) */
+        else own_modexp(out, in, ex, mod, nb);
         return 0; }
     }
     #undef P
