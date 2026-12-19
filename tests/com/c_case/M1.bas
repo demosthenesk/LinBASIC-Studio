@@ -1,7 +1,7 @@
 Attribute VB_Name = "M1"
 Option Explicit
 ' c_case: the names a late-bound call gives to IDispatch::GetIDsOfNames, as VB6 gives them (Win7-32,
-' VB-TESTS/DEV-COM438/c_case): VB6 keeps one spelling of a name for the whole project. The object is
+' VB-TESTS/DEV-COM438/c_case, DEV-COM438b/c_case): VB6 keeps one spelling of a name for the whole project. The object is
 ' LbDispErr.Probe (..\c_hrerr\probe): each member returns the name it was called by.
 Public f As Integer
 Public o As Object
@@ -14,6 +14,7 @@ Public Sub Out(ByVal s As String)
 End Sub
 
 Sub Main()
+    ' (the log at the end: every name GetIDsOfNames got, in the order they came - VB6 asks at every call)
     Dim c As New C1, x As Variant
     Dim rhoOne As Long
     ' ChiComment
@@ -78,18 +79,6 @@ Sub Main()
     o.upsilonLet = 1
     Out "let ok"
     Out "a14 m1 last " & o.XIFOURTEEN
-    Out "log " & Distinct(o.NameLog)
+    Out "log " & o.NameLog
     Close #f
 End Sub
-
-' the names of the log once each, in the order they came (VB6 asks GetIDsOfNames at each call, LinBASIC once for
-' each name of an object: it keeps the DISPID)
-Private Function Distinct(ByVal s As String) As String
-    Dim parts() As String, k As Long, r As String
-    parts = Split(s, ",")
-    r = ","
-    For k = 0 To UBound(parts)
-        If InStr(r, "," & parts(k) & ",") = 0 Then r = r & parts(k) & ","
-    Next
-    Distinct = r
-End Function

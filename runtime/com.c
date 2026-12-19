@@ -3,7 +3,7 @@
  * VARIANT / BSTR / SAFEARRAY and back.
  *
  *   - an object of COM inside the program is a vbobj of the class "com" (an RCW): its IDispatch, the class fallback
- *     does GetIDsOfNames / Invoke (DISPIDs cached), the default member (DISPID_VALUE), For Each through _NewEnum,
+ *     does GetIDsOfNames (at every call, as VB6) / Invoke, the default member (DISPID_VALUE), For Each through _NewEnum,
  *     TypeName from its type information;
  *   - an object of the program given to COM (an argument, a sink of events) is wrapped in an IDispatch (a CCW) whose
  *     GetIDsOfNames / Invoke go to the members of its class (late binding of the runtime); the same object gives the
@@ -344,7 +344,6 @@ typedef struct comobj {
     vbobjh h;
     IDispatch *disp;                            /* 0: an IUnknown only (no late binding) */
     IUnknown *unk;
-    struct { char *name; DISPID id; } *ids; int nids;
     ITypeInfo *ti; int ti_tried;                /* its type information: which parameters are ByRef */
     struct { const char *iid; IUnknown *p; } *ifs; int nifs;   /* early binding: its interfaces (QueryInterface) */
     struct { DISPID id; WORD flags; int argc; unsigned mask, vmask; } *refs; int nrefs;
@@ -478,8 +477,6 @@ static void com_clear(vbobj o)
     comobj *c = (comobj *)o;
     ev_disconnect(c);
     each_free(c);
-    for (int i = 0; i < c->nids; i++) free(c->ids[i].name);
-    free(c->ids); c->ids = 0; c->nids = 0;
     free(c->refs); c->refs = 0; c->nrefs = 0;
     for (int i = 0; i < c->nifs; i++) if (c->ifs[i].p) IUnknown_Release(c->ifs[i].p);
     free(c->ifs); c->ifs = 0; c->nifs = 0;
@@ -801,11 +798,13 @@ vbvar vb_com_from_variant(void *var) { ole_load(); return from_variant((VARIANT 
 int vb_com_to_variant(vbvar v, void *var) { ole_load(); return to_variant(v, (VARIANT *)var); }
 
 /* ---------------------------------------------------------------- late binding through IDispatch */
+/* the DISPID of a name: IDispatch::GetIDsOfNames at every call, as VB6 does (no cache: an object may answer a name
+   otherwise from one call to the next - IDispatchEx / expando objects of JScript and of the DOM of Internet Explorer -
+   and it sees every name; oracle DEV-COM438b c_case) */
 static DISPID com_dispid(comobj *c, const char *name, HRESULT *hr)
 {
     *hr = S_OK;
     if (!*name) return DISPID_VALUE;
-    for (int i = 0; i < c->nids; i++) if (!strcmp(c->ids[i].name, name)) return c->ids[i].id;
     WCHAR w[256];
     int n = MultiByteToWideChar(CP_UTF8, 0, name, -1, w, 256);
     if (n <= 0) { *hr = DISP_E_UNKNOWNNAME; return DISPID_UNKNOWN; }
@@ -813,8 +812,6 @@ static DISPID com_dispid(comobj *c, const char *name, HRESULT *hr)
     DISPID id = DISPID_UNKNOWN;
     *hr = IDispatch_GetIDsOfNames(c->disp, &g_IID_NULL, names, 1, LOCALE_USER_DEFAULT, &id);
     if (FAILED(*hr)) return DISPID_UNKNOWN;
-    void *nt = realloc(c->ids, sizeof *c->ids * (size_t)(c->nids + 1));
-    if (nt) { c->ids = nt; c->ids[c->nids].name = strdup(name); c->ids[c->nids].id = id; c->nids++; }
     return id;
 }
 
@@ -1268,19 +1265,28 @@ static ITypeInfo *stdole_ti(vbobj o)
     if (ti[k]) ITypeInfo_AddRef(ti[k]);
     return ti[k];
 }
+#define LB_CTI_ALLOC(p, n) ole.SysAllocStringLen(p, n)
+#include "ccwti.inc"
+/* the type information: a COM server's class its _Class, a Font / Picture stdole's; any other object of the program
+   one that gives its class's name (ccwti.inc: as VB6's objects - TypeName of VBScript, oracle DEV-COM438b insp) */
 static HRESULT STDMETHODCALLTYPE ccw_tic(IDispatch *This, UINT *n)
 {
-    vbobj o = ((ccw *)This)->obj;
-    *n = ccw_own_iid(o) || (o->cls && o->cls->name && (!strcmp(o->cls->name, "Font") || !strcmp(o->cls->name, "Picture"))) ? 1 : 0;
+    (void)This;
+    *n = 1;
     return S_OK;
 }
 static HRESULT STDMETHODCALLTYPE ccw_ti(IDispatch *This, UINT i, LCID l, ITypeInfo **t)
 {
     (void)l;
-    if (i == 0 && (*t = stdole_ti(((ccw *)This)->obj)) != 0) return S_OK;
+    *t = 0;
+    if (i != 0) return DISP_E_BADINDEX;
+    if ((*t = stdole_ti(((ccw *)This)->obj)) != 0) return S_OK;
     const char *iid = ccw_own_iid(((ccw *)This)->obj);
-    *t = iid && i == 0 ? (ITypeInfo *)vb_com_typeinfo_hook(iid) : 0;
-    return *t ? S_OK : iid ? DISP_E_BADINDEX : E_NOTIMPL;
+    if (iid) { *t = (ITypeInfo *)vb_com_typeinfo_hook(iid); return *t ? S_OK : DISP_E_BADINDEX; }
+    vbobj o = ((ccw *)This)->obj;
+    if (o->main) o = o->main;
+    *t = lb_cti_new(o->cls && o->cls->name ? o->cls->name : "Object", This);
+    return *t ? S_OK : E_OUTOFMEMORY;
 }
 /* the DISPIDs of stdole's Font and Picture: a Font / Picture of the program given to COM is called with them (a form of
    VB6: UCPage1.Font.Charset, early bound, without GetIDsOfNames; oracle DEV-21/axocx2 OcxCli3) */

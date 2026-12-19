@@ -56,7 +56,7 @@ static void xerr(vb_i32 hr, const char *text)
     sb b = { 0 };
     sb_add(&b, text);
     if (*text) sb_add(&b, "\r\n");
-    vb_raise_full(hr, vb_sfromutf8("msxml3.dll"), vb_sfromutf8(sb_str(&b)));
+    vb_raise_srv(hr, vb_sfromutf8("msxml3.dll"), vb_sfromutf8(sb_str(&b)), 0);
     sb_free(&b);
 }
 static void herr(vb_i32 hr)
@@ -940,7 +940,7 @@ static void run(xreader *R, const char *s, int n)
             call(&P, R->error, IID_ERROR, "fatalError", VBM_METHOD, 3, a);
             P.herrnum = 0;
         }
-        vb_raise_full(num, vb_sfromutf8("msxml3.dll"), vb_sfromutf8(m));
+        vb_raise_srv(num, vb_sfromutf8("msxml3.dll"), vb_sfromutf8(m), 0);
     } else if (P.code) {
         char *m = malloc(strlen(P.msg) + 3); strcpy(m, P.msg); strcat(m, "\r\n");
         if (R->error) {
@@ -951,7 +951,7 @@ static void run(xreader *R, const char *s, int n)
             P.code = code; P.herrnum = 0;
         }
         /* (msxml3.dll leaves the description out when the error is inside an element) */
-        vb_raise_full_keep(P.code, vb_sfromutf8("msxml3.dll"), vb_sfromutf8(P.edepth > 0 ? "" : m));
+        vb_raise_srv(P.code, vb_sfromutf8("msxml3.dll"), vb_sfromutf8(P.edepth > 0 ? "" : m), 1);
         free(m);
     }
     for (int k = 0; k < P.ns; k++) free(P.stack[k]);
@@ -1117,5 +1117,6 @@ int vb_xml_iid(vbobj o, const char *iid)
     o = vb_oid(o);
     if (!o || !iid) return 0;
     for (size_t i = 0; i < sizeof t / sizeof *t; i++) if (o->cls == t[i].c && !strcasecmp(t[i].iid, iid)) return 1;
-    return 0;
+    extern int vb_xml_iid_more(vbobj o, const char *iid);   /* (xml.c: XSLTemplate, IXSLProcessor ...) */
+    return vb_xml_iid_more(o, iid);
 }

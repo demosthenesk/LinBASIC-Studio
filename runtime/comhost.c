@@ -410,9 +410,14 @@ static int put_var(wbuf *w, vbvar v)            /* 0: a type COM cannot have (er
         put_u8(w, 1); put_u32(w, pobj_send(o));
         const vb_comvt *const *cvs = o->cls->comvts;   /* the interfaces of type libraries it Implements */
         int n = 0;
-        while (cvs && cvs[n] && n < 255) n++;
-        put_u8(w, (unsigned)n);
+        while (cvs && cvs[n] && n < 254) n++;
+        put_u8(w, (unsigned)n + 1);
         for (int i = 0; i < n; i++) put_str(w, cvs[i]->iid);
+        {   /* then "#" and its class (the name its type information gives a COM client: lbcomhost.c, ccwti.inc) */
+            vbobj m = o->main ? o->main : o;
+            char cn[260]; snprintf(cn, sizeof cn, "#%s", m->cls && m->cls->name ? m->cls->name : "Object");
+            put_str(w, cn);
+        }
         return 1;
     }
     }

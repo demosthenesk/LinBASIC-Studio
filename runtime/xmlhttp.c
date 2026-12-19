@@ -175,7 +175,7 @@ static void herr(vb_i32 hr)
     const char *s = htext(hr);
     if (s) snprintf(t, sizeof t, "%s\r\n", s);
     else snprintf(t, sizeof t, "System error: %d.\r\n", (int)hr);
-    vb_raise_full(hr, vb_sfromutf8("msxml3.dll"), vb_sfromutf8(t));
+    vb_raise_srv(hr, vb_sfromutf8("msxml3.dll"), vb_sfromutf8(t), 0);
 }
 
 /* ---------------------------------------------------------------- a request */

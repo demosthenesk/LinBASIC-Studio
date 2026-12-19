@@ -20,7 +20,7 @@ static void xs_raise(const char *text, int crlf)
     sb b = { 0 };
     sb_add(&b, text);
     if (crlf) sb_add(&b, "\r\n");
-    vb_raise_full_keep(E_FAIL_, vb_sfromutf8(xs_ver >= 60 ? "msxml6.dll" : "msxml3.dll"), vb_sfromutf8(sb_str(&b)));
+    vb_raise_srv(E_FAIL_, vb_sfromutf8(xs_ver >= 60 ? "msxml6.dll" : "msxml3.dll"), vb_sfromutf8(sb_str(&b)), 1);
     sb_free(&b);
 }
 
@@ -3800,7 +3800,7 @@ static int xs_into_doc(xsheet *S, xn *res, xn *target)
         const char *reason = code == (vb_i32)0xC00CE56Du || code == (vb_i32)0xC00CE002u ? "" : target->d->ereason ? target->d->ereason : "";
         char *r = sdup(reason);
         doc_empty(target);
-        vb_raise_full_keep(E_FAIL_, vb_sfromutf8(xs_ver >= 60 ? "msxml6.dll" : "msxml3.dll"), vb_sfromutf8(r));
+        vb_raise_srv(E_FAIL_, vb_sfromutf8(xs_ver >= 60 ? "msxml6.dll" : "msxml3.dll"), vb_sfromutf8(r), 1);
         free(r); free(t);
         return 0;
     }
@@ -3811,6 +3811,8 @@ static int xs_into_doc(xsheet *S, xn *res, xn *target)
 static vbvar xs_transform_node(xn *n, vbvar sheetv, int toobj, vbvar target)
 {
     xn *sn = vnode(sheetv);
+    if (!sn && (sheetv.vt & 0xFFF) == VT_DISPATCH && !sheetv.u.o) { vb_raise(5); return vb_v_empty(); }   /* (Nothing: E_INVALIDARG
+                                                   without a text, VB6's 5 - DEV-COM438b xmlerr) */
     if (!sn) { xerr(E_INVALIDARG_, "The parameter is incorrect."); return vb_v_empty(); }
     xn *sheet = sn->type == XN_DOCUMENT ? sn : sn->doc ? sn->doc : root_of(sn);
     int ver = sheet_ver(sheet);
@@ -3862,7 +3864,7 @@ static void xproc_clear(vbobj o)
 static void xs_err_ver(int ver, vb_i32 hr, const char *text)
 {
     sb b = { 0 }; sb_add(&b, text); sb_add(&b, "\r\n");
-    vb_raise_full(hr, vb_sfromutf8(ver >= 60 ? "msxml6.dll" : "msxml3.dll"), vb_sfromutf8(b.p));
+    vb_raise_srv(hr, vb_sfromutf8(ver >= 60 ? "msxml6.dll" : "msxml3.dll"), vb_sfromutf8(b.p), 0);
     sb_free(&b);
 }
 static vbvar xtemplate_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)

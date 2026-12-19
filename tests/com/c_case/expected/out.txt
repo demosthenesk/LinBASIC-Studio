@@ -82,4 +82,4 @@ bang value:sigmaBang
 cbn tauCbn
 let ok
 a14 m1 last XIFOURTEEN
-log ,alphaone,BETATWO,delta4,Epsilon5,ZetaSix,THETA8,IotaNine,Kappa10,Lambda11,mu12,XIFOURTEEN,left,LEN,text,CAPTION,name,ITEM,count,VALUE,hwnd,TAG,fullname,length,PATH,visible,SHOW,RHOONE,Number,Description,PsiForm,Label1,clientheight,chicomment,phistring,OmegaParam,ZLabel,Ping,Arg9,TRec,EKappa,M2,CaseNames,Form1,wWith,print,CLOSE,open,TYPE,input,line,get,error,date,STRING,End,seek,LOCK,me,new,sigmaarr,TAUSTAT,UPS1,Ups2,mId,gammaThree,EtaSeven,nu13,OMICRONFIFTEEN,trim,tauCbn,upsilonLet,NameLog,
+log alphaone,BETATWO,delta4,delta4,Epsilon5,ZetaSix,THETA8,IotaNine,Kappa10,Lambda11,mu12,XIFOURTEEN,left,LEN,text,CAPTION,name,ITEM,count,VALUE,hwnd,TAG,fullname,length,PATH,visible,SHOW,RHOONE,Number,Description,PsiForm,Label1,clientheight,chicomment,phistring,OmegaParam,ZLabel,Ping,Arg9,TRec,EKappa,M2,CaseNames,Form1,wWith,print,CLOSE,open,TYPE,input,line,get,error,date,STRING,End,seek,LOCK,me,new,sigmaarr,TAUSTAT,UPS1,Ups2,mId,alphaone,BETATWO,gammaThree,EtaSeven,delta4,nu13,OMICRONFIFTEEN,RHOONE,mId,trim,alphaone,nu13,ZetaSix,mu12,OMICRONFIFTEEN,tauCbn,upsilonLet,XIFOURTEEN,NameLog

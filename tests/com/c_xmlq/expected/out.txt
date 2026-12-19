@@ -1,0 +1,705 @@
+3s [a[]: -2147467259 [Expected token ']' found 'eof'.<CR><LF><LF>a[<--] msxml3.dll 1000440
+3s [a[1]: -2147467259 [Expected token ']' found 'eof'.<CR><LF><LF>a[1<--] msxml3.dll 1000440
+3s [a[@]: -2147467259 [Expected token 'NAME' found 'eof'.<CR><LF><LF>a[@<--] msxml3.dll 1000440
+3s [a]]: -2147467259 [Expected token 'eof' found ']'.<CR><LF><LF>a-->]<--] msxml3.dll 1000440
+3s [//]: n=6
+3s [/]: n=1
+3s [@@]: -2147467259 [Expected token 'NAME' found '@'.<CR><LF><LF>@-->@<--] msxml3.dll 1000440
+3s []: -2147467259 [Expression does not return a DOM node.<CR><LF><LF><--] msxml3.dll 1000440
+3s [foo(]: -2147467259 [Unknown method.<CR><LF><LF>-->foo(<--] msxml3.dll 1000440
+3s [nope()]: -2147467259 [Unknown method.<CR><LF><LF>-->nope()<--] msxml3.dll 1000440
+3s [a[b]: -2147467259 [Expected token ']' found 'eof'.<CR><LF><LF>a[b<--] msxml3.dll 1000440
+3s [a/]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>a/<--] msxml3.dll 1000440
+3s [a//]: n=0
+3s [a|]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>a-->|<--] msxml3.dll 1000440
+3s [a|b|]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>a|b-->|<--] msxml3.dll 1000440
+3s [a=]: -2147467259 [Expected token 'eof' found '='.<CR><LF><LF>a-->=<--] msxml3.dll 1000440
+3s [1+]: -2147467259 [Expected token 'eof' found '+'.<CR><LF><LF>1-->+<--] msxml3.dll 1000440
+3s [(]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>-->(<--] msxml3.dll 1000440
+3s [(a]: -2147467259 [Expected token ')' found 'eof'.<CR><LF><LF>(a<--] msxml3.dll 1000440
+3s [)]: -2147467259 [Unexpected token ')'.<CR><LF><LF>-->)<--] msxml3.dll 1000440
+3s [a)]: -2147467259 [Expected token 'eof' found ')'.<CR><LF><LF>a-->)<--] msxml3.dll 1000440
+3s ['abc]: -2147467259 [A string literal was not closed.<CR><LF><LF>-->'abc<--] msxml3.dll 1000440
+3s ["x]: -2147467259 [A string literal was not closed.<CR><LF><LF>-->"x<--] msxml3.dll 1000440
+3s [a b]: -2147467259 [Expected token 'eof' found 'NAME'.<CR><LF><LF>a -->b<--] msxml3.dll 1000440
+3s [a::b]: -2147467259 [Expected token 'eof' found ':'.<CR><LF><LF>a-->:<--:b] msxml3.dll 1000440
+3s [child::]: -2147467259 [Expected token 'eof' found ':'.<CR><LF><LF>child-->:<--:] msxml3.dll 1000440
+3s [@]: -2147467259 [Expected token 'NAME' found 'eof'.<CR><LF><LF>@<--] msxml3.dll 1000440
+3s [a[]]: -2147467259 [Unexpected token ']'.<CR><LF><LF>a[-->]<--] msxml3.dll 1000440
+3s [a[1]]]: -2147467259 [Expected token 'eof' found ']'.<CR><LF><LF>a[1]-->]<--] msxml3.dll 1000440
+3s [count(]: -2147467259 [Unknown method.<CR><LF><LF>-->count(<--] msxml3.dll 1000440
+3s [count(a]: -2147467259 [Unknown method.<CR><LF><LF>-->count(a<--] msxml3.dll 1000440
+3s [count(a,]: -2147467259 [Unknown method.<CR><LF><LF>-->count(a<--,] msxml3.dll 1000440
+3s [x:a]: n=0
+3s [a[x:b]]: n=0
+3s [last()]: -2147467259 [Unknown method.<CR><LF><LF>-->last()<--] msxml3.dll 1000440
+3s [a!]: -2147467259 [Expected token 'NAME' found 'eof'.<CR><LF><LF>a!<--] msxml3.dll 1000440
+3s [$x]: -2147467259 [Expected token '$' found 'eof'.<CR><LF><LF>-->$x<--] msxml3.dll 1000440
+3s [a[.=']: -2147467259 [A string literal was not closed.<CR><LF><LF>a[.=-->'<--] msxml3.dll 1000440
+3s [*[]: -2147467259 [Expected token ']' found 'eof'.<CR><LF><LF>*[<--] msxml3.dll 1000440
+3s [..[]: -2147467259 [Expected token ']' found 'eof'.<CR><LF><LF>..[<--] msxml3.dll 1000440
+3s [text(]: -2147467259 [Expected token ')' found 'eof'.<CR><LF><LF>text(<--] msxml3.dll 1000440
+3s [node(]: -2147467259 [Expected token ')' found 'eof'.<CR><LF><LF>node(<--] msxml3.dll 1000440
+3s [position()]: -2147467259 [Unknown method.<CR><LF><LF>-->position()<--] msxml3.dll 1000440
+3s [a and]: -2147467259 [Expected token 'eof' found 'NAME'.<CR><LF><LF>a -->and<--] msxml3.dll 1000440
+3s [a or]: -2147467259 [Expected token 'eof' found 'NAME'.<CR><LF><LF>a -->or<--] msxml3.dll 1000440
+3s [a=1 and]: -2147467259 [Expected token 'eof' found '='.<CR><LF><LF>a-->=<--1 and] msxml3.dll 1000440
+3s [a[1][]: -2147467259 [Expected token ']' found 'eof'.<CR><LF><LF>a[1][<--] msxml3.dll 1000440
+3s [-]: -2147467259 [Unexpected token '-'.<CR><LF><LF>-->-<--] msxml3.dll 1000440
+3s [a-]: n=0
+3s [!]: -2147467259 [Unexpected token '!'.<CR><LF><LF>-->!<--] msxml3.dll 1000440
+3s [a,b]: -2147467259 [Expected token 'eof' found ','.<CR><LF><LF>a-->,<--b] msxml3.dll 1000440
+3s [1]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>-->1<--] msxml3.dll 1000440
+3s ['s']: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>-->'s'<--] msxml3.dll 1000440
+3s [true()]: -2147467259 [Unknown method.<CR><LF><LF>-->true()<--] msxml3.dll 1000440
+3s [a[not(]: -2147467259 [Expected token ')' found 'eof'.<CR><LF><LF>a[not(<--] msxml3.dll 1000440
+3s [a[@x=]: -2147467259 [Expected token ']' found 'eof'.<CR><LF><LF>a[@x=<--] msxml3.dll 1000440
+3s [///]: -2147467259 [Unexpected token '/'.<CR><LF><LF>//-->/<--] msxml3.dll 1000440
+3s [a///b]: -2147467259 [Unexpected token '/'.<CR><LF><LF>a//-->/<--b] msxml3.dll 1000440
+3s [a/@]: -2147467259 [Expected token 'NAME' found 'eof'.<CR><LF><LF>a/@<--] msxml3.dll 1000440
+3s [a/.]: n=0
+3s [a/..]: -2147467259 [.. may not appear to the right of / or // or be used with |.<CR><LF><LF>a/-->..<--] msxml3.dll 1000440
+3s [.x]: -2147467259 [Expected token 'eof' found 'NAME'.<CR><LF><LF>.-->x<--] msxml3.dll 1000440
+3s [a[1 2]]: -2147467259 [Expected token ']' found 'NUMBER'.<CR><LF><LF>a[1 -->2<--]] msxml3.dll 1000440
+3s [1 2]: -2147467259 [Expected token 'eof' found 'NUMBER'.<CR><LF><LF>1 -->2<--] msxml3.dll 1000440
+3s [a[end()]]: n=0
+3s [a[index()]]: n=0
+3s [a[$eq$]: -2147467259 [Unexpected token '$eq$'.<CR><LF><LF>a[-->$eq$<--] msxml3.dll 1000440
+3s [a[@x $eq$ 1]]: n=0
+3s [a[text()='t']]: n=0
+3s [ancestor::*]: -2147467259 [Expected token 'eof' found ':'.<CR><LF><LF>ancestor-->:<--:*] msxml3.dll 1000440
+3s [descendant::b]: -2147467259 [Expected token 'eof' found ':'.<CR><LF><LF>descendant-->:<--:b] msxml3.dll 1000440
+3s [a/b[1]/@x]: n=0
+3s [a[b and c]]: n=0
+3s [a[position()=1]]: -2147467259 [Unknown method.<CR><LF><LF>a[-->position()<--=1]] msxml3.dll 1000440
+3s [string(a)]: n=0
+3s [a/text()]: n=0
+3s [a[0]]: n=0
+3s [*/@*]: n=1
+3s [b|c]: n=2
+3s [c[.='t']]: n=1
+3s [id('x')]: n=0
+3s [a[nodeName()='b']]: n=0
+3s [a/comment()]: n=0
+3s [a/pi()]: n=0
+3s [a/processing-instruction()]: -2147467259 [Unknown method.<CR><LF><LF>a/-->processing-instruction()<--] msxml3.dll 1000440
+3s [a[1]/b]: n=0
+3s [a[.//b]]: n=0
+3s [a[@x]]: n=0
+3s [a/b/@x]: n=0
+3s [@x]: n=1
+3s [b/@x]: n=1
+3s [a[ ]]: -2147467259 [Unexpected token ']'.<CR><LF><LF>a[ -->]<--] msxml3.dll 1000440
+3s [a [1]]: n=0
+3s [a/ b]: n=0
+3s [a :b]: -2147467259 [Expected token 'eof' found ':'.<CR><LF><LF>a -->:<--b] msxml3.dll 1000440
+3s [x:*]: n=0
+3s [*:a]: -2147467259 [Expected token 'eof' found ':'.<CR><LF><LF>*-->:<--a] msxml3.dll 1000440
+3s [a[@*]]: n=0
+3s [1[]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>-->1[<--] msxml3.dll 1000440
+3s [a#]: -2147467259 [Expected token 'eof' found 'unknown'.<CR><LF><LF>a-->#<--] msxml3.dll 1000440
+3s [a%]: -2147467259 [Unexpected character in query string.<CR><LF><LF>a-->%<--] msxml3.dll 1000440
+3s [a^]: -2147467259 [Unexpected character in query string.<CR><LF><LF>a-->^<--] msxml3.dll 1000440
+3s [a&b]: -2147467259 [Expected token '&&' found 'NAME'.<CR><LF><LF>a-->&<--b] msxml3.dll 1000440
+3s [a[1)]: -2147467259 [Expected token ']' found ')'.<CR><LF><LF>a[1-->)<--] msxml3.dll 1000440
+3s [a(]: -2147467259 [Unknown method.<CR><LF><LF>-->a(<--] msxml3.dll 1000440
+3s [b(1)]: -2147467259 [Unknown method.<CR><LF><LF>-->b(1<--)] msxml3.dll 1000440
+3s [a[last()-1]]: -2147467259 [Unknown method.<CR><LF><LF>a[-->last()<---1]] msxml3.dll 1000440
+3s [a[-1]]: n=0
+3s [b[@x='2']]: n=1
+3s [b[@x=2]]: n=1
+3s [*[1]]: n=1
+3s [c/text()]: n=1
+3s [c[text()]]: n=1
+3s [b | c]: n=2
+3s [(b|c)[1]]: n=1
+3s [../a]: n=1
+3s [./b]: n=1
+3s [.//b]: n=1
+3s [//b/..]: -2147467259 [.. may not appear to the right of / or // or be used with |.<CR><LF><LF>//b/-->..<--] msxml3.dll 1000440
+3s [//@x]: n=2
+3s [b/@*]: n=1
+3s [@*]: n=1
+3s [a/b/c]: n=0
+3s [b[1][@x]]: n=0
+3s [b[@x][1]]: n=0
+3s [c[.='t' or .='u']]: n=1
+3s [c[. = 't' and 1]]: n=0
+3s [b[not(@y)]]: n=1
+3s [b[@x!='3']]: n=1
+3s [b[@x>1]]: n=1
+3s [b[@x<=2]]: n=1
+3s [b[@x >= 2]]: n=1
+3s [count(b)]: -2147467259 [Unknown method.<CR><LF><LF>-->count(b<--)] msxml3.dll 1000440
+3s [sum(b/@x)]: -2147467259 [Unknown method.<CR><LF><LF>-->sum(b<--/@x)] msxml3.dll 1000440
+3s [b[last()]]: -2147467259 [Unknown method.<CR><LF><LF>b[-->last()<--]] msxml3.dll 1000440
+3s [b[position()<2]]: -2147467259 [Unknown method.<CR><LF><LF>b[-->position()<--<2]] msxml3.dll 1000440
+3s [comment()]: n=1
+3s [processing-instruction('p')]: -2147467259 [Unknown method.<CR><LF><LF>-->processing-instruction('p'<--)] msxml3.dll 1000440
+3s [pi('p')]: n=1
+3s [node()]: n=4
+3s [text()]: n=0
+3s [*[name()='b']]: -2147467259 [Unknown method.<CR><LF><LF>*[-->name()<--='b']] msxml3.dll 1000440
+3s [*[local-name()='c']]: -2147467259 [Unknown method.<CR><LF><LF>*[-->local-name()<--='c']] msxml3.dll 1000440
+3s [b[starts-with(@x,'2')]]: -2147467259 [Unknown method.<CR><LF><LF>b[-->starts-with(@<--x,'2')]] msxml3.dll 1000440
+3s [b[contains(@x,'2')]]: -2147467259 [Unknown method.<CR><LF><LF>b[-->contains(@<--x,'2')]] msxml3.dll 1000440
+3s [c[string-length(.)=1]]: -2147467259 [Unknown method.<CR><LF><LF>c[-->string-length(.<--)=1]] msxml3.dll 1000440
+3s [c[normalize-space(.)='t']]: -2147467259 [Unknown method.<CR><LF><LF>c[-->normalize-space(.<--)='t']] msxml3.dll 1000440
+3s [b[@x=1+1]]: -2147467259 [Expected token ']' found '+'.<CR><LF><LF>b[@x=1-->+<--1]] msxml3.dll 1000440
+3s [b[@x=4 div 2]]: -2147467259 [Expected token ']' found 'NAME'.<CR><LF><LF>b[@x=4 -->div<-- 2]] msxml3.dll 1000440
+3s [b[@x=5 mod 3]]: -2147467259 [Expected token ']' found 'NAME'.<CR><LF><LF>b[@x=5 -->mod<-- 3]] msxml3.dll 1000440
+3s [b[@x=-(-2)]]: -2147467259 [Expected token 'NUMBER' found '('.<CR><LF><LF>b[@x=--->(<---2)]] msxml3.dll 1000440
+3s [b[ @x = '2' ]]: n=1
+3s [b[@x$eq$'2']]: n=1
+3s [b[@x $ne$ '3']]: n=1
+3s [c[. $ieq$ 'T']]: n=1
+3s [b[$not$ @y]]: n=1
+3s [b[@x && 1]]: n=0
+3s [b[@x || @y]]: n=1
+3s [b[ancestor::a]]: -2147467259 [Expected token ']' found ':'.<CR><LF><LF>b[ancestor-->:<--:a]] msxml3.dll 1000440
+3s [b[../c]]: n=1
+3s [following-sibling::c]: -2147467259 [Expected token 'eof' found ':'.<CR><LF><LF>following-sibling-->:<--:c] msxml3.dll 1000440
+3s [c/preceding-sibling::b]: -2147467259 [Expected token 'eof' found ':'.<CR><LF><LF>c/preceding-sibling-->:<--:b] msxml3.dll 1000440
+3s [self::node()]: -2147467259 [Expected token 'eof' found ':'.<CR><LF><LF>self-->:<--:node()] msxml3.dll 1000440
+3s [child::*]: -2147467259 [Expected token 'eof' found ':'.<CR><LF><LF>child-->:<--:*] msxml3.dll 1000440
+3s [attribute::x]: -2147467259 [Expected token 'eof' found ':'.<CR><LF><LF>attribute-->:<--:x] msxml3.dll 1000440
+3s [descendant-or-self::b]: -2147467259 [Expected token 'eof' found ':'.<CR><LF><LF>descendant-or-self-->:<--:b] msxml3.dll 1000440
+3s [b[]: -2147467259 [Expected token ']' found 'eof'.<CR><LF><LF>b[<--] msxml3.dll 1000440
+3s [b]]: -2147467259 [Expected token 'eof' found ']'.<CR><LF><LF>b-->]<--] msxml3.dll 1000440
+3s [b[@]: -2147467259 [Expected token 'NAME' found 'eof'.<CR><LF><LF>b[@<--] msxml3.dll 1000440
+3s [b[@x=]: -2147467259 [Expected token ']' found 'eof'.<CR><LF><LF>b[@x=<--] msxml3.dll 1000440
+3s [b[@x=']: -2147467259 [A string literal was not closed.<CR><LF><LF>b[@x=-->'<--] msxml3.dll 1000440
+3s [c[text(]]: -2147467259 [Expected token ')' found ']'.<CR><LF><LF>c[text(-->]<--] msxml3.dll 1000440
+3s [b/..[1]]: -2147467259 [.. may not appear to the right of / or // or be used with |.<CR><LF><LF>b/-->..<--[1]] msxml3.dll 1000440
+3s [*/]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>*/<--] msxml3.dll 1000440
+3s [@x/]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>@x/<--] msxml3.dll 1000440
+3s [b|]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>b-->|<--] msxml3.dll 1000440
+3s [|b]: -2147467259 [Unexpected token '|'.<CR><LF><LF>-->|<--b] msxml3.dll 1000440
+3s [b||c]: -2147467259 [Expected token 'eof' found '||'.<CR><LF><LF>b-->||<--c] msxml3.dll 1000440
+3s [b[1]: -2147467259 [Expected token ']' found 'eof'.<CR><LF><LF>b[1<--] msxml3.dll 1000440
+3s [b[(1]]: -2147467259 [Expected token ')' found ']'.<CR><LF><LF>b[(1-->]<--] msxml3.dll 1000440
+3s [b[1)]]: -2147467259 [Expected token ']' found ')'.<CR><LF><LF>b[1-->)<--]] msxml3.dll 1000440
+3s [b[@x='2']]]: -2147467259 [Expected token 'eof' found ']'.<CR><LF><LF>b[@x='2']-->]<--] msxml3.dll 1000440
+3s [b/[1]]: -2147467259 [Unexpected token '['.<CR><LF><LF>b/-->[<--1]] msxml3.dll 1000440
+3s [b/@]: -2147467259 [Expected token 'NAME' found 'eof'.<CR><LF><LF>b/@<--] msxml3.dll 1000440
+3s [b/@[1]]: -2147467259 [Expected token 'NAME' found '['.<CR><LF><LF>b/@-->[<--1]] msxml3.dll 1000440
+3s [b::c]: -2147467259 [Expected token 'eof' found ':'.<CR><LF><LF>b-->:<--:c] msxml3.dll 1000440
+3s [foo::b]: -2147467259 [Expected token 'eof' found ':'.<CR><LF><LF>foo-->:<--:b] msxml3.dll 1000440
+3s [b:]: -2147467259 [Expected token 'eof' found ':'.<CR><LF><LF>b-->:<--] msxml3.dll 1000440
+3s [:b]: -2147467259 [Unexpected token ':'.<CR><LF><LF>-->:<--b] msxml3.dll 1000440
+3s [b:c:d]: -2147467259 [Expected token 'eof' found ':'.<CR><LF><LF>b:c-->:<--d] msxml3.dll 1000440
+3s [a$b]: -2147467259 [Expected token '$' found 'NAME'.<CR><LF><LF>a-->$b<--] msxml3.dll 1000440
+3s [b[@x $foo$ 1]]: -2147467259 [Expected token ']' found 'NAME'.<CR><LF><LF>b[@x -->$foo$<-- 1]] msxml3.dll 1000440
+3s [b[@x $eq]]: -2147467259 [Expected token '$' found 'NAME'.<CR><LF><LF>b[@x -->$eq<--]] msxml3.dll 1000440
+3s [&]: -2147467259 [Expected token '&&' found 'eof'.<CR><LF><LF>-->&<--] msxml3.dll 1000440
+3s [b[@x & 1]]: -2147467259 [Expected token '&&' found 'NAME'.<CR><LF><LF>b[@x -->&<-- 1]] msxml3.dll 1000440
+3s [1 | b]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>-->1 |<-- b] msxml3.dll 1000440
+3s [b | 1]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>b -->| 1<--] msxml3.dll 1000440
+3s ['a' | b]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>-->'a' |<-- b] msxml3.dll 1000440
+3s [b[1.5]]: n=0
+3s [b[.5]]: -2147467259 [Expected token ']' found 'NUMBER'.<CR><LF><LF>b[.-->5<--]] msxml3.dll 1000440
+3s [b[1.]]: n=0
+3s [b[1e3]]: n=0
+3s [b[0x1]]: -2147467259 [Expected token ']' found 'NAME'.<CR><LF><LF>b[0-->x1<--]] msxml3.dll 1000440
+3s [b[@x="2"]]: n=1
+3s [id(b)]: n=0
+3s [b/text()[1]]: n=0
+3s [b[text]]: n=0
+3s [string()]: -2147467259 [Unexpected token ')'.<CR><LF><LF>string(-->)<--] msxml3.dll 1000440
+3s [number(1)]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>-->number(1)<--] msxml3.dll 1000440
+3s [boolean(1)]: -2147467259 [Unknown method.<CR><LF><LF>-->boolean(1<--)] msxml3.dll 1000440
+3s [concat('a','b')]: -2147467259 [Unknown method.<CR><LF><LF>-->concat('a'<--,'b')] msxml3.dll 1000440
+3s [b[concat('a')]]: -2147467259 [Unknown method.<CR><LF><LF>b[-->concat('a'<--)]] msxml3.dll 1000440
+3s [b[substring('abc',1,2)='ab']]: -2147467259 [Unknown method.<CR><LF><LF>b[-->substring('abc'<--,1,2)='ab']] msxml3.dll 1000440
+3s [b[translate('a','a','b')='b']]: -2147467259 [Unknown method.<CR><LF><LF>b[-->translate('a'<--,'a','b')='b']] msxml3.dll 1000440
+3s [b[round(1.5)=2]]: -2147467259 [Unknown method.<CR><LF><LF>b[-->round(1.5<--)=2]] msxml3.dll 1000440
+3s [b[floor(1)]]: -2147467259 [Unknown method.<CR><LF><LF>b[-->floor(1<--)]] msxml3.dll 1000440
+3s [b[ceiling(1)]]: -2147467259 [Unknown method.<CR><LF><LF>b[-->ceiling(1<--)]] msxml3.dll 1000440
+3s [b[true()]]: -2147467259 [Unknown method.<CR><LF><LF>b[-->true()<--]] msxml3.dll 1000440
+3s [b[false()]]: -2147467259 [Unknown method.<CR><LF><LF>b[-->false()<--]] msxml3.dll 1000440
+3s [b[lang('en')]]: -2147467259 [Unknown method.<CR><LF><LF>b[-->lang('en'<--)]] msxml3.dll 1000440
+3s [b[nope(1,2)]]: -2147467259 [Unknown method.<CR><LF><LF>b[-->nope(1<--,2)]] msxml3.dll 1000440
+3s [ms:string-compare('a','b')]: -2147467259 [Unknown method.<CR><LF><LF>-->ms:string-compare('a'<--,'b')] msxml3.dll 1000440
+3sdoc [//]: n=6
+3sdoc [a//]: n=5
+3sdoc [/]: n=1
+3x [a[]: -2147467259 [Expression expected.<CR><LF><LF>a[<--] msxml3.dll 1000440
+3x [a[1]: -2147467259 [Expected token ']' found 'eof'.<CR><LF><LF>a[1<--] msxml3.dll 1000440
+3x [a[@]: -2147467259 [NodeTest expected here.<CR><LF><LF>a[@<--] msxml3.dll 1000440
+3x [a]]: -2147467259 [Expected token 'eof' found ']'.<CR><LF><LF>a-->]<--] msxml3.dll 1000440
+3x [//]: -2147467259 [NodeTest expected here.<CR><LF><LF>//<--] msxml3.dll 1000440
+3x [/]: n=1
+3x [@@]: -2147467259 [NodeTest expected here.<CR><LF><LF>@-->@<--] msxml3.dll 1000440
+3x []: -2147467259 [Expression does not return a DOM node.<CR><LF><LF><--] msxml3.dll 1000440
+3x [foo(]: -2147467259 [Expression expected.<CR><LF><LF>foo(<--] msxml3.dll 1000440
+3x [nope()]: -2147467259 [Unknown method.<CR><LF><LF>-->nope()<--] msxml3.dll 1000440
+3x [a[b]: -2147467259 [Expected token ']' found 'eof'.<CR><LF><LF>a[b<--] msxml3.dll 1000440
+3x [a/]: -2147467259 [NodeTest expected here.<CR><LF><LF>a/<--] msxml3.dll 1000440
+3x [a//]: -2147467259 [NodeTest expected here.<CR><LF><LF>a//<--] msxml3.dll 1000440
+3x [a|]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>a|<--] msxml3.dll 1000440
+3x [a|b|]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>a|b|<--] msxml3.dll 1000440
+3x [a=]: -2147467259 [Expected token 'eof' found '='.<CR><LF><LF>a-->=<--] msxml3.dll 1000440
+3x [1+]: -2147467259 [Expected token 'eof' found '+'.<CR><LF><LF>1-->+<--] msxml3.dll 1000440
+3x [(]: -2147467259 [Expression expected.<CR><LF><LF>(<--] msxml3.dll 1000440
+3x [(a]: -2147467259 [Expected token ')' found 'eof'.<CR><LF><LF>(a<--] msxml3.dll 1000440
+3x [)]: -2147467259 [Expected token 'eof' found ')'.<CR><LF><LF>-->)<--] msxml3.dll 1000440
+3x [a)]: -2147467259 [Expected token 'eof' found ')'.<CR><LF><LF>a-->)<--] msxml3.dll 1000440
+3x ['abc]: -2147467259 [A string literal was not closed.<CR><LF><LF>-->'abc<--] msxml3.dll 1000440
+3x ["x]: -2147467259 [A string literal was not closed.<CR><LF><LF>-->"x<--] msxml3.dll 1000440
+3x [a b]: -2147467259 [Expected token 'eof' found 'NAME'.<CR><LF><LF>a -->b<--] msxml3.dll 1000440
+3x [a::b]: -2147467259 [Invalid axes name.<CR><LF><LF>-->a<--::b] msxml3.dll 1000440
+3x [child::]: -2147467259 [NodeTest expected here.<CR><LF><LF>child::<--] msxml3.dll 1000440
+3x [@]: -2147467259 [NodeTest expected here.<CR><LF><LF>@<--] msxml3.dll 1000440
+3x [a[]]: -2147467259 [Expression expected.<CR><LF><LF>a[-->]<--] msxml3.dll 1000440
+3x [a[1]]]: -2147467259 [Expected token 'eof' found ']'.<CR><LF><LF>a[1]-->]<--] msxml3.dll 1000440
+3x [count(]: -2147467259 [Expression expected.<CR><LF><LF>count(<--] msxml3.dll 1000440
+3x [count(a]: -2147467259 [Expected token ')' found 'eof'.<CR><LF><LF>count(a<--] msxml3.dll 1000440
+3x [count(a,]: -2147467259 [Expected token ')' found ','.<CR><LF><LF>count(a-->,<--] msxml3.dll 1000440
+3x [x:a]: -2147467259 [Reference to undeclared namespace prefix: 'x'.<CR><LF>] msxml3.dll 1000440
+3x [a[x:b]]: -2147467259 [Reference to undeclared namespace prefix: 'x'.<CR><LF>] msxml3.dll 1000440
+3x [last()]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>-->last()<--] msxml3.dll 1000440
+3x [a!]: -2147467259 [Expected token 'eof' found '!'.<CR><LF><LF>a-->!<--] msxml3.dll 1000440
+3x [$x]: -2147467259 [Error trying to resolve the variable.<CR><LF><LF>-->$x<--] msxml3.dll 1000440
+3x [a[.=']: -2147467259 [A string literal was not closed.<CR><LF><LF>a[.=-->'<--] msxml3.dll 1000440
+3x [*[]: -2147467259 [Expression expected.<CR><LF><LF>*[<--] msxml3.dll 1000440
+3x [..[]: -2147467259 [Expected token 'eof' found '['.<CR><LF><LF>..-->[<--] msxml3.dll 1000440
+3x [text(]: -2147467259 [Expected token ')' found 'eof'.<CR><LF><LF>text(<--] msxml3.dll 1000440
+3x [node(]: -2147467259 [Expected token ')' found 'eof'.<CR><LF><LF>node(<--] msxml3.dll 1000440
+3x [position()]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>-->position()<--] msxml3.dll 1000440
+3x [a and]: -2147467259 [Expected token 'eof' found 'NAME'.<CR><LF><LF>a -->and<--] msxml3.dll 1000440
+3x [a or]: -2147467259 [Expected token 'eof' found 'NAME'.<CR><LF><LF>a -->or<--] msxml3.dll 1000440
+3x [a=1 and]: -2147467259 [Expected token 'eof' found '='.<CR><LF><LF>a-->=<--1 and] msxml3.dll 1000440
+3x [a[1][]: -2147467259 [Expression expected.<CR><LF><LF>a[1][<--] msxml3.dll 1000440
+3x [-]: -2147467259 [Expected token 'eof' found '-'.<CR><LF><LF>-->-<--] msxml3.dll 1000440
+3x [a-]: n=0
+3x [!]: -2147467259 [Expected token 'eof' found '!'.<CR><LF><LF>-->!<--] msxml3.dll 1000440
+3x [a,b]: -2147467259 [Expected token 'eof' found ','.<CR><LF><LF>a-->,<--b] msxml3.dll 1000440
+3x [1]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>-->1<--] msxml3.dll 1000440
+3x ['s']: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>-->'s'<--] msxml3.dll 1000440
+3x [true()]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>-->true()<--] msxml3.dll 1000440
+3x [a[not(]: -2147467259 [Expression expected.<CR><LF><LF>a[not(<--] msxml3.dll 1000440
+3x [a[@x=]: -2147467259 [Expression expected.<CR><LF><LF>a[@x=<--] msxml3.dll 1000440
+3x [///]: -2147467259 [NodeTest expected here.<CR><LF><LF>//-->/<--] msxml3.dll 1000440
+3x [a///b]: -2147467259 [NodeTest expected here.<CR><LF><LF>a//-->/<--b] msxml3.dll 1000440
+3x [a/@]: -2147467259 [NodeTest expected here.<CR><LF><LF>a/@<--] msxml3.dll 1000440
+3x [a/.]: n=0
+3x [a/..]: n=0
+3x [.x]: -2147467259 [Expected token 'eof' found 'NAME'.<CR><LF><LF>.-->x<--] msxml3.dll 1000440
+3x [a[1 2]]: -2147467259 [Expected token ']' found 'NUMBER'.<CR><LF><LF>a[1 -->2<--]] msxml3.dll 1000440
+3x [1 2]: -2147467259 [Expected token 'eof' found 'NUMBER'.<CR><LF><LF>1 -->2<--] msxml3.dll 1000440
+3x [a[end()]]: -2147467259 [Unknown method.<CR><LF><LF>a[-->end()<--]] msxml3.dll 1000440
+3x [a[index()]]: -2147467259 [Unknown method.<CR><LF><LF>a[-->index()<--]] msxml3.dll 1000440
+3x [a[$eq$]: -2147467259 [Error trying to resolve the variable.<CR><LF><LF>a[-->$eq<--$] msxml3.dll 1000440
+3x [a[@x $eq$ 1]]: -2147467259 [Expected token ']' found '$'.<CR><LF><LF>a[@x -->$<--eq$ 1]] msxml3.dll 1000440
+3x [a[text()='t']]: n=0
+3x [ancestor::*]: n=0
+3x [descendant::b]: n=1
+3x [a/b[1]/@x]: n=0
+3x [a[b and c]]: n=0
+3x [a[position()=1]]: n=0
+3x [string(a)]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>-->string(a)<--] msxml3.dll 1000440
+3x [a/text()]: n=0
+3x [a[0]]: n=0
+3x [*/@*]: n=1
+3x [b|c]: n=2
+3x [c[.='t']]: n=1
+3x [id('x')]: n=0
+3x [a[nodeName()='b']]: -2147467259 [Unknown method.<CR><LF><LF>a[-->nodeName()<--='b']] msxml3.dll 1000440
+3x [a/comment()]: n=0
+3x [a/pi()]: -2147467259 [NodeTest expected here.<CR><LF><LF>a/-->pi<--()] msxml3.dll 1000440
+3x [a/processing-instruction()]: n=0
+3x [a[1]/b]: n=0
+3x [a[.//b]]: n=0
+3x [a[@x]]: n=0
+3x [a/b/@x]: n=0
+3x [@x]: n=1
+3x [b/@x]: n=1
+3x [a[ ]]: -2147467259 [Expression expected.<CR><LF><LF>a[ -->]<--] msxml3.dll 1000440
+3x [a [1]]: n=0
+3x [a/ b]: n=0
+3x [a :b]: -2147467259 [Expected token 'eof' found ':'.<CR><LF><LF>a -->:<--b] msxml3.dll 1000440
+3x [x:*]: -2147467259 [Reference to undeclared namespace prefix: 'x'.<CR><LF>] msxml3.dll 1000440
+3x [*:a]: -2147467259 [Expected token 'eof' found ':'.<CR><LF><LF>*-->:<--a] msxml3.dll 1000440
+3x [a[@*]]: n=0
+3x [1[]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>1-->[<--] msxml3.dll 1000440
+3x [a#]: -2147467259 [Expected token 'eof' found 'unknown'.<CR><LF><LF>a-->#<--] msxml3.dll 1000440
+3x [a%]: -2147467259 [Unexpected character in query string.<CR><LF><LF>a-->%<--] msxml3.dll 1000440
+3x [a^]: -2147467259 [Unexpected character in query string.<CR><LF><LF>a-->^<--] msxml3.dll 1000440
+3x [a&b]: -2147467259 [Unexpected character in query string.<CR><LF><LF>a-->&<--b] msxml3.dll 1000440
+3x [a[1)]: -2147467259 [Expected token ']' found ')'.<CR><LF><LF>a[1-->)<--] msxml3.dll 1000440
+3x [a(]: -2147467259 [Expression expected.<CR><LF><LF>a(<--] msxml3.dll 1000440
+3x [b(1)]: -2147467259 [Unknown method.<CR><LF><LF>-->b(1)<--] msxml3.dll 1000440
+3x [a[last()-1]]: n=0
+3x [a[-1]]: n=0
+3x [b[@x='2']]: n=1
+3x [b[@x=2]]: n=1
+3x [*[1]]: n=1
+3x [c/text()]: n=1
+3x [c[text()]]: n=1
+3x [b | c]: n=2
+3x [(b|c)[1]]: n=1
+3x [../a]: n=1
+3x [./b]: n=1
+3x [.//b]: n=1
+3x [//b/..]: n=1
+3x [//@x]: n=2
+3x [b/@*]: n=1
+3x [@*]: n=1
+3x [a/b/c]: n=0
+3x [b[1][@x]]: n=1
+3x [b[@x][1]]: n=1
+3x [c[.='t' or .='u']]: n=1
+3x [c[. = 't' and 1]]: n=1
+3x [b[not(@y)]]: n=1
+3x [b[@x!='3']]: n=1
+3x [b[@x>1]]: n=1
+3x [b[@x<=2]]: n=1
+3x [b[@x >= 2]]: n=1
+3x [count(b)]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>-->count(b)<--] msxml3.dll 1000440
+3x [sum(b/@x)]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>-->sum(b/@x)<--] msxml3.dll 1000440
+3x [b[last()]]: n=1
+3x [b[position()<2]]: n=1
+3x [comment()]: n=1
+3x [processing-instruction('p')]: n=1
+3x [pi('p')]: -2147467259 [Unknown method.<CR><LF><LF>-->pi('p')<--] msxml3.dll 1000440
+3x [node()]: n=4
+3x [text()]: n=0
+3x [*[name()='b']]: n=1
+3x [*[local-name()='c']]: n=1
+3x [b[starts-with(@x,'2')]]: n=1
+3x [b[contains(@x,'2')]]: n=1
+3x [c[string-length(.)=1]]: n=1
+3x [c[normalize-space(.)='t']]: n=1
+3x [b[@x=1+1]]: n=1
+3x [b[@x=4 div 2]]: n=1
+3x [b[@x=5 mod 3]]: n=1
+3x [b[@x=-(-2)]]: n=1
+3x [b[ @x = '2' ]]: n=1
+3x [b[@x$eq$'2']]: -2147467259 [Expected token ']' found '$'.<CR><LF><LF>b[@x-->$<--eq$'2']] msxml3.dll 1000440
+3x [b[@x $ne$ '3']]: -2147467259 [Expected token ']' found '$'.<CR><LF><LF>b[@x -->$<--ne$ '3']] msxml3.dll 1000440
+3x [c[. $ieq$ 'T']]: -2147467259 [Expected token ']' found '$'.<CR><LF><LF>c[. -->$<--ieq$ 'T']] msxml3.dll 1000440
+3x [b[$not$ @y]]: -2147467259 [Error trying to resolve the variable.<CR><LF><LF>b[-->$not<--$ @y]] msxml3.dll 1000440
+3x [b[@x && 1]]: -2147467259 [Unexpected character in query string.<CR><LF><LF>b[@x -->&<--& 1]] msxml3.dll 1000440
+3x [b[@x || @y]]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>b[@x |-->|<-- @y]] msxml3.dll 1000440
+3x [b[ancestor::a]]: n=1
+3x [b[../c]]: n=1
+3x [following-sibling::c]: n=0
+3x [c/preceding-sibling::b]: n=1
+3x [self::node()]: n=1
+3x [child::*]: n=2
+3x [attribute::x]: n=1
+3x [descendant-or-self::b]: n=1
+3x [b[]: -2147467259 [Expression expected.<CR><LF><LF>b[<--] msxml3.dll 1000440
+3x [b]]: -2147467259 [Expected token 'eof' found ']'.<CR><LF><LF>b-->]<--] msxml3.dll 1000440
+3x [b[@]: -2147467259 [NodeTest expected here.<CR><LF><LF>b[@<--] msxml3.dll 1000440
+3x [b[@x=]: -2147467259 [Expression expected.<CR><LF><LF>b[@x=<--] msxml3.dll 1000440
+3x [b[@x=']: -2147467259 [A string literal was not closed.<CR><LF><LF>b[@x=-->'<--] msxml3.dll 1000440
+3x [c[text(]]: -2147467259 [Expected token ')' found ']'.<CR><LF><LF>c[text(-->]<--] msxml3.dll 1000440
+3x [b/..[1]]: -2147467259 [Expected token 'eof' found '['.<CR><LF><LF>b/..-->[<--1]] msxml3.dll 1000440
+3x [*/]: -2147467259 [NodeTest expected here.<CR><LF><LF>*/<--] msxml3.dll 1000440
+3x [@x/]: -2147467259 [NodeTest expected here.<CR><LF><LF>@x/<--] msxml3.dll 1000440
+3x [b|]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>b|<--] msxml3.dll 1000440
+3x [|b]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>-->|<--b] msxml3.dll 1000440
+3x [b||c]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>b|-->|<--c] msxml3.dll 1000440
+3x [b[1]: -2147467259 [Expected token ']' found 'eof'.<CR><LF><LF>b[1<--] msxml3.dll 1000440
+3x [b[(1]]: -2147467259 [Expected token ')' found ']'.<CR><LF><LF>b[(1-->]<--] msxml3.dll 1000440
+3x [b[1)]]: -2147467259 [Expected token ']' found ')'.<CR><LF><LF>b[1-->)<--]] msxml3.dll 1000440
+3x [b[@x='2']]]: -2147467259 [Expected token 'eof' found ']'.<CR><LF><LF>b[@x='2']-->]<--] msxml3.dll 1000440
+3x [b/[1]]: -2147467259 [NodeTest expected here.<CR><LF><LF>b/-->[<--1]] msxml3.dll 1000440
+3x [b/@]: -2147467259 [NodeTest expected here.<CR><LF><LF>b/@<--] msxml3.dll 1000440
+3x [b/@[1]]: -2147467259 [NodeTest expected here.<CR><LF><LF>b/@-->[<--1]] msxml3.dll 1000440
+3x [b::c]: -2147467259 [Invalid axes name.<CR><LF><LF>-->b<--::c] msxml3.dll 1000440
+3x [foo::b]: -2147467259 [Invalid axes name.<CR><LF><LF>-->foo<--::b] msxml3.dll 1000440
+3x [b:]: -2147467259 [Expected token 'eof' found ':'.<CR><LF><LF>b-->:<--] msxml3.dll 1000440
+3x [:b]: -2147467259 [Expected token 'eof' found ':'.<CR><LF><LF>-->:<--b] msxml3.dll 1000440
+3x [b:c:d]: -2147467259 [Reference to undeclared namespace prefix: 'b'.<CR><LF>] msxml3.dll 1000440
+3x [a$b]: -2147467259 [Expected token 'eof' found '$'.<CR><LF><LF>a-->$<--b] msxml3.dll 1000440
+3x [b[@x $foo$ 1]]: -2147467259 [Expected token ']' found '$'.<CR><LF><LF>b[@x -->$<--foo$ 1]] msxml3.dll 1000440
+3x [b[@x $eq]]: -2147467259 [Expected token ']' found '$'.<CR><LF><LF>b[@x -->$<--eq]] msxml3.dll 1000440
+3x [&]: -2147467259 [Unexpected character in query string.<CR><LF><LF>-->&<--] msxml3.dll 1000440
+3x [b[@x & 1]]: -2147467259 [Unexpected character in query string.<CR><LF><LF>b[@x -->&<-- 1]] msxml3.dll 1000440
+3x [1 | b]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>-->1 |<-- b] msxml3.dll 1000440
+3x [b | 1]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>b | -->1<--] msxml3.dll 1000440
+3x ['a' | b]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>-->'a' |<-- b] msxml3.dll 1000440
+3x [b[1.5]]: n=0
+3x [b[.5]]: n=0
+3x [b[1.]]: n=1
+3x [b[1e3]]: -2147467259 [Expected token ']' found 'NAME'.<CR><LF><LF>b[1-->e3<--]] msxml3.dll 1000440
+3x [b[0x1]]: -2147467259 [Expected token ']' found 'NAME'.<CR><LF><LF>b[0-->x1<--]] msxml3.dll 1000440
+3x [b[@x="2"]]: n=1
+3x [id(b)]: n=0
+3x [b/text()[1]]: n=0
+3x [b[text]]: n=0
+3x [string()]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>-->string()<--] msxml3.dll 1000440
+3x [number(1)]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>-->number(1)<--] msxml3.dll 1000440
+3x [boolean(1)]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>-->boolean(1)<--] msxml3.dll 1000440
+3x [concat('a','b')]: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>-->concat('a','b')<--] msxml3.dll 1000440
+3x [b[concat('a')]]: -2147467259 [Invalid number of arguments.<CR><LF><LF>b[concat(-->'a')<--]] msxml3.dll 1000440
+3x [b[substring('abc',1,2)='ab']]: n=1
+3x [b[translate('a','a','b')='b']]: n=1
+3x [b[round(1.5)=2]]: n=1
+3x [b[floor(1)]]: n=1
+3x [b[ceiling(1)]]: n=1
+3x [b[true()]]: n=1
+3x [b[false()]]: n=0
+3x [b[lang('en')]]: n=0
+3x [b[nope(1,2)]]: -2147467259 [Unknown method.<CR><LF><LF>b[-->nope(1,2)<--]] msxml3.dll 1000440
+3x [ms:string-compare('a','b')]: -2147467259 [Reference to undeclared namespace prefix: 'ms'.<CR><LF>] msxml3.dll 1000440
+3xdoc [//]: -2147467259 [NodeTest expected here.<CR><LF><LF>//<--] msxml3.dll 1000440
+3xdoc [a//]: -2147467259 [NodeTest expected here.<CR><LF><LF>a//<--] msxml3.dll 1000440
+3xdoc [/]: n=1
+6x [a[]: -2147467259 [Expression expected.<CR><LF><LF>a[<--] msxml6.dll 1000440
+6x [a[1]: -2147467259 [Expected token ']' found 'EOF'.<CR><LF><LF>a[1<--] msxml6.dll 1000440
+6x [a[@]: -2147467259 [NodeTest expected here.<CR><LF><LF>a[@<--] msxml6.dll 1000440
+6x [a]]: -2147467259 [Expected token 'EOF' found ']'.<CR><LF><LF>a-->]<--] msxml6.dll 1000440
+6x [//]: -2147467259 [NodeTest expected here.<CR><LF><LF>//<--] msxml6.dll 1000440
+6x [/]: n=1
+6x [@@]: -2147467259 [NodeTest expected here.<CR><LF><LF>@-->@<--] msxml6.dll 1000440
+6x []: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF><--] msxml6.dll 1000440
+6x [foo(]: -2147467259 [Expression expected.<CR><LF><LF>foo(<--] msxml6.dll 1000440
+6x [nope()]: -2147467259 [Unknown method.<CR><LF><LF>-->nope()<--] msxml6.dll 1000440
+6x [a[b]: -2147467259 [Expected token ']' found 'EOF'.<CR><LF><LF>a[b<--] msxml6.dll 1000440
+6x [a/]: -2147467259 [NodeTest expected here.<CR><LF><LF>a/<--] msxml6.dll 1000440
+6x [a//]: -2147467259 [NodeTest expected here.<CR><LF><LF>a//<--] msxml6.dll 1000440
+6x [a|]: -2147467259 [Unexpected token 'EOF'.<CR><LF><LF>a|<--] msxml6.dll 1000440
+6x [a|b|]: -2147467259 [Unexpected token 'EOF'.<CR><LF><LF>a|b|<--] msxml6.dll 1000440
+6x [a=]: -2147467259 [Expected token 'EOF' found '='.<CR><LF><LF>a-->=<--] msxml6.dll 1000440
+6x [1+]: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF>-->1<--+] msxml6.dll 1000440
+6x [(]: -2147467259 [Expression expected.<CR><LF><LF>(<--] msxml6.dll 1000440
+6x [(a]: -2147467259 [Expected token ')' found 'EOF'.<CR><LF><LF>(a<--] msxml6.dll 1000440
+6x [)]: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF>-->)<--] msxml6.dll 1000440
+6x [a)]: -2147467259 [Expected token 'EOF' found ')'.<CR><LF><LF>a-->)<--] msxml6.dll 1000440
+6x ['abc]: -2147467259 [A string literal was not closed.<CR><LF><LF>-->'abc<--] msxml6.dll 1000440
+6x ["x]: -2147467259 [A string literal was not closed.<CR><LF><LF>-->"x<--] msxml6.dll 1000440
+6x [a b]: -2147467259 [Expected token 'EOF' found 'NAME'.<CR><LF><LF>a -->b<--] msxml6.dll 1000440
+6x [a::b]: -2147467259 [Invalid axes name.<CR><LF><LF>-->a<--::b] msxml6.dll 1000440
+6x [child::]: -2147467259 [NodeTest expected here.<CR><LF><LF>child::<--] msxml6.dll 1000440
+6x [@]: -2147467259 [NodeTest expected here.<CR><LF><LF>@<--] msxml6.dll 1000440
+6x [a[]]: -2147467259 [Expression expected.<CR><LF><LF>a[-->]<--] msxml6.dll 1000440
+6x [a[1]]]: -2147467259 [Expected token 'EOF' found ']'.<CR><LF><LF>a[1]-->]<--] msxml6.dll 1000440
+6x [count(]: -2147467259 [Expression expected.<CR><LF><LF>count(<--] msxml6.dll 1000440
+6x [count(a]: -2147467259 [Expected token ')' found 'EOF'.<CR><LF><LF>count(a<--] msxml6.dll 1000440
+6x [count(a,]: -2147467259 [Expression expected.<CR><LF><LF>count(a,<--] msxml6.dll 1000440
+6x [x:a]: -2147467259 [Reference to undeclared namespace prefix: 'x'.<CR><LF>] msxml6.dll 1000440
+6x [a[x:b]]: -2147467259 [Reference to undeclared namespace prefix: 'x'.<CR><LF>] msxml6.dll 1000440
+6x [last()]: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF>-->last()<--] msxml6.dll 1000440
+6x [a!]: -2147467259 [Expected token 'EOF' found '!'.<CR><LF><LF>a-->!<--] msxml6.dll 1000440
+6x [$x]: -2147467259 [Variables may not be used within this expression.<CR><LF><LF>-->$x<--] msxml6.dll 1000440
+6x [a[.=']: -2147467259 [A string literal was not closed.<CR><LF><LF>a[.=-->'<--] msxml6.dll 1000440
+6x [*[]: -2147467259 [Expression expected.<CR><LF><LF>*[<--] msxml6.dll 1000440
+6x [..[]: -2147467259 [Expected token 'EOF' found '['.<CR><LF><LF>..-->[<--] msxml6.dll 1000440
+6x [text(]: -2147467259 [Expected token ')' found 'EOF'.<CR><LF><LF>text(<--] msxml6.dll 1000440
+6x [node(]: -2147467259 [Expected token ')' found 'EOF'.<CR><LF><LF>node(<--] msxml6.dll 1000440
+6x [position()]: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF>-->position()<--] msxml6.dll 1000440
+6x [a and]: -2147467259 [Expected token 'EOF' found 'NAME'.<CR><LF><LF>a -->and<--] msxml6.dll 1000440
+6x [a or]: -2147467259 [Expected token 'EOF' found 'NAME'.<CR><LF><LF>a -->or<--] msxml6.dll 1000440
+6x [a=1 and]: -2147467259 [Expected token 'EOF' found '='.<CR><LF><LF>a-->=<--1 and] msxml6.dll 1000440
+6x [a[1][]: -2147467259 [Expression expected.<CR><LF><LF>a[1][<--] msxml6.dll 1000440
+6x [-]: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF>-->-<--] msxml6.dll 1000440
+6x [a-]: n=0
+6x [!]: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF>-->!<--] msxml6.dll 1000440
+6x [a,b]: -2147467259 [Expected token 'EOF' found ','.<CR><LF><LF>a-->,<--b] msxml6.dll 1000440
+6x [1]: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF>-->1<--] msxml6.dll 1000440
+6x ['s']: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF>-->'s'<--] msxml6.dll 1000440
+6x [true()]: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF>-->true()<--] msxml6.dll 1000440
+6x [a[not(]: -2147467259 [Expression expected.<CR><LF><LF>a[not(<--] msxml6.dll 1000440
+6x [a[@x=]: -2147467259 [Expression expected.<CR><LF><LF>a[@x=<--] msxml6.dll 1000440
+6x [///]: -2147467259 [NodeTest expected here.<CR><LF><LF>//-->/<--] msxml6.dll 1000440
+6x [a///b]: -2147467259 [NodeTest expected here.<CR><LF><LF>a//-->/<--b] msxml6.dll 1000440
+6x [a/@]: -2147467259 [NodeTest expected here.<CR><LF><LF>a/@<--] msxml6.dll 1000440
+6x [a/.]: n=0
+6x [a/..]: n=0
+6x [.x]: -2147467259 [Expected token 'EOF' found 'NAME'.<CR><LF><LF>.-->x<--] msxml6.dll 1000440
+6x [a[1 2]]: -2147467259 [Expected token ']' found 'NUMBER'.<CR><LF><LF>a[1 -->2<--]] msxml6.dll 1000440
+6x [1 2]: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF>-->1 <--2] msxml6.dll 1000440
+6x [a[end()]]: -2147467259 [Unknown method.<CR><LF><LF>a[-->end()<--]] msxml6.dll 1000440
+6x [a[index()]]: -2147467259 [Unknown method.<CR><LF><LF>a[-->index()<--]] msxml6.dll 1000440
+6x [a[$eq$]: -2147467259 [Variables may not be used within this expression.<CR><LF><LF>a[-->$eq<--$] msxml6.dll 1000440
+6x [a[@x $eq$ 1]]: -2147467259 [Expected token ']' found '$'.<CR><LF><LF>a[@x -->$<--eq$ 1]] msxml6.dll 1000440
+6x [a[text()='t']]: n=0
+6x [ancestor::*]: n=0
+6x [descendant::b]: n=1
+6x [a/b[1]/@x]: n=0
+6x [a[b and c]]: n=0
+6x [a[position()=1]]: n=0
+6x [string(a)]: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF>-->string(a)<--] msxml6.dll 1000440
+6x [a/text()]: n=0
+6x [a[0]]: n=0
+6x [*/@*]: n=1
+6x [b|c]: n=2
+6x [c[.='t']]: n=1
+6x [id('x')]: n=0
+6x [a[nodeName()='b']]: -2147467259 [Unknown method.<CR><LF><LF>a[-->nodeName()<--='b']] msxml6.dll 1000440
+6x [a/comment()]: n=0
+6x [a/pi()]: -2147467259 [NodeTest expected here.<CR><LF><LF>a/-->pi<--()] msxml6.dll 1000440
+6x [a/processing-instruction()]: n=0
+6x [a[1]/b]: n=0
+6x [a[.//b]]: n=0
+6x [a[@x]]: n=0
+6x [a/b/@x]: n=0
+6x [@x]: n=1
+6x [b/@x]: n=1
+6x [a[ ]]: -2147467259 [Expression expected.<CR><LF><LF>a[ -->]<--] msxml6.dll 1000440
+6x [a [1]]: n=0
+6x [a/ b]: n=0
+6x [a :b]: -2147467259 [Expected token 'EOF' found ':'.<CR><LF><LF>a -->:<--b] msxml6.dll 1000440
+6x [x:*]: -2147467259 [Reference to undeclared namespace prefix: 'x'.<CR><LF>] msxml6.dll 1000440
+6x [*:a]: -2147467259 [Expected token 'EOF' found ':'.<CR><LF><LF>*-->:<--a] msxml6.dll 1000440
+6x [a[@*]]: n=0
+6x [1[]: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF>-->1<--[] msxml6.dll 1000440
+6x [a#]: -2147467259 [Unexpected character in query string.<CR><LF><LF>a-->#<--] msxml6.dll 1000440
+6x [a%]: -2147467259 [Unexpected character in query string.<CR><LF><LF>a-->%<--] msxml6.dll 1000440
+6x [a^]: -2147467259 [Unexpected character in query string.<CR><LF><LF>a-->^<--] msxml6.dll 1000440
+6x [a&b]: -2147467259 [Unexpected character in query string.<CR><LF><LF>a-->&<--b] msxml6.dll 1000440
+6x [a[1)]: -2147467259 [Expected token ']' found ')'.<CR><LF><LF>a[1-->)<--] msxml6.dll 1000440
+6x [a(]: -2147467259 [Expression expected.<CR><LF><LF>a(<--] msxml6.dll 1000440
+6x [b(1)]: -2147467259 [Unknown method.<CR><LF><LF>-->b(1)<--] msxml6.dll 1000440
+6x [a[last()-1]]: n=0
+6x [a[-1]]: n=0
+6x [b[@x='2']]: n=1
+6x [b[@x=2]]: n=1
+6x [*[1]]: n=1
+6x [c/text()]: n=1
+6x [c[text()]]: n=1
+6x [b | c]: n=2
+6x [(b|c)[1]]: n=1
+6x [../a]: n=1
+6x [./b]: n=1
+6x [.//b]: n=1
+6x [//b/..]: n=1
+6x [//@x]: n=2
+6x [b/@*]: n=1
+6x [@*]: n=1
+6x [a/b/c]: n=0
+6x [b[1][@x]]: n=1
+6x [b[@x][1]]: n=1
+6x [c[.='t' or .='u']]: n=1
+6x [c[. = 't' and 1]]: n=1
+6x [b[not(@y)]]: n=1
+6x [b[@x!='3']]: n=1
+6x [b[@x>1]]: n=1
+6x [b[@x<=2]]: n=1
+6x [b[@x >= 2]]: n=1
+6x [count(b)]: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF>-->count(b)<--] msxml6.dll 1000440
+6x [sum(b/@x)]: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF>-->sum(b/@x)<--] msxml6.dll 1000440
+6x [b[last()]]: n=1
+6x [b[position()<2]]: n=1
+6x [comment()]: n=1
+6x [processing-instruction('p')]: n=1
+6x [pi('p')]: -2147467259 [Unknown method.<CR><LF><LF>-->pi('p')<--] msxml6.dll 1000440
+6x [node()]: n=4
+6x [text()]: n=0
+6x [*[name()='b']]: n=1
+6x [*[local-name()='c']]: n=1
+6x [b[starts-with(@x,'2')]]: n=1
+6x [b[contains(@x,'2')]]: n=1
+6x [c[string-length(.)=1]]: n=1
+6x [c[normalize-space(.)='t']]: n=1
+6x [b[@x=1+1]]: n=1
+6x [b[@x=4 div 2]]: n=1
+6x [b[@x=5 mod 3]]: n=1
+6x [b[@x=-(-2)]]: n=1
+6x [b[ @x = '2' ]]: n=1
+6x [b[@x$eq$'2']]: -2147467259 [Expected token ']' found '$'.<CR><LF><LF>b[@x-->$<--eq$'2']] msxml6.dll 1000440
+6x [b[@x $ne$ '3']]: -2147467259 [Expected token ']' found '$'.<CR><LF><LF>b[@x -->$<--ne$ '3']] msxml6.dll 1000440
+6x [c[. $ieq$ 'T']]: -2147467259 [Expected token ']' found '$'.<CR><LF><LF>c[. -->$<--ieq$ 'T']] msxml6.dll 1000440
+6x [b[$not$ @y]]: -2147467259 [Variables may not be used within this expression.<CR><LF><LF>b[-->$not<--$ @y]] msxml6.dll 1000440
+6x [b[@x && 1]]: -2147467259 [Unexpected character in query string.<CR><LF><LF>b[@x -->&<--& 1]] msxml6.dll 1000440
+6x [b[@x || @y]]: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF>b[@x |-->|<-- @y]] msxml6.dll 1000440
+6x [b[ancestor::a]]: n=1
+6x [b[../c]]: n=1
+6x [following-sibling::c]: n=0
+6x [c/preceding-sibling::b]: n=1
+6x [self::node()]: n=1
+6x [child::*]: n=2
+6x [attribute::x]: n=1
+6x [descendant-or-self::b]: n=1
+6x [b[]: -2147467259 [Expression expected.<CR><LF><LF>b[<--] msxml6.dll 1000440
+6x [b]]: -2147467259 [Expected token 'EOF' found ']'.<CR><LF><LF>b-->]<--] msxml6.dll 1000440
+6x [b[@]: -2147467259 [NodeTest expected here.<CR><LF><LF>b[@<--] msxml6.dll 1000440
+6x [b[@x=]: -2147467259 [Expression expected.<CR><LF><LF>b[@x=<--] msxml6.dll 1000440
+6x [b[@x=']: -2147467259 [A string literal was not closed.<CR><LF><LF>b[@x=-->'<--] msxml6.dll 1000440
+6x [c[text(]]: -2147467259 [Expected token ')' found ']'.<CR><LF><LF>c[text(-->]<--] msxml6.dll 1000440
+6x [b/..[1]]: -2147467259 [Expected token 'EOF' found '['.<CR><LF><LF>b/..-->[<--1]] msxml6.dll 1000440
+6x [*/]: -2147467259 [NodeTest expected here.<CR><LF><LF>*/<--] msxml6.dll 1000440
+6x [@x/]: -2147467259 [NodeTest expected here.<CR><LF><LF>@x/<--] msxml6.dll 1000440
+6x [b|]: -2147467259 [Unexpected token 'EOF'.<CR><LF><LF>b|<--] msxml6.dll 1000440
+6x [|b]: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF>-->|<--b] msxml6.dll 1000440
+6x [b||c]: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF>b|-->|<--c] msxml6.dll 1000440
+6x [b[1]: -2147467259 [Expected token ']' found 'EOF'.<CR><LF><LF>b[1<--] msxml6.dll 1000440
+6x [b[(1]]: -2147467259 [Expected token ')' found ']'.<CR><LF><LF>b[(1-->]<--] msxml6.dll 1000440
+6x [b[1)]]: -2147467259 [Expected token ']' found ')'.<CR><LF><LF>b[1-->)<--]] msxml6.dll 1000440
+6x [b[@x='2']]]: -2147467259 [Expected token 'EOF' found ']'.<CR><LF><LF>b[@x='2']-->]<--] msxml6.dll 1000440
+6x [b/[1]]: -2147467259 [NodeTest expected here.<CR><LF><LF>b/-->[<--1]] msxml6.dll 1000440
+6x [b/@]: -2147467259 [NodeTest expected here.<CR><LF><LF>b/@<--] msxml6.dll 1000440
+6x [b/@[1]]: -2147467259 [NodeTest expected here.<CR><LF><LF>b/@-->[<--1]] msxml6.dll 1000440
+6x [b::c]: -2147467259 [Invalid axes name.<CR><LF><LF>-->b<--::c] msxml6.dll 1000440
+6x [foo::b]: -2147467259 [Invalid axes name.<CR><LF><LF>-->foo<--::b] msxml6.dll 1000440
+6x [b:]: -2147467259 [Expected token 'EOF' found ':'.<CR><LF><LF>b-->:<--] msxml6.dll 1000440
+6x [:b]: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF>-->:<--b] msxml6.dll 1000440
+6x [b:c:d]: -2147467259 [Reference to undeclared namespace prefix: 'b'.<CR><LF>] msxml6.dll 1000440
+6x [a$b]: -2147467259 [Expected token 'EOF' found '$'.<CR><LF><LF>a-->$<--b] msxml6.dll 1000440
+6x [b[@x $foo$ 1]]: -2147467259 [Expected token ']' found '$'.<CR><LF><LF>b[@x -->$<--foo$ 1]] msxml6.dll 1000440
+6x [b[@x $eq]]: -2147467259 [Expected token ']' found '$'.<CR><LF><LF>b[@x -->$<--eq]] msxml6.dll 1000440
+6x [&]: -2147467259 [Unexpected character in query string.<CR><LF><LF>-->&<--] msxml6.dll 1000440
+6x [b[@x & 1]]: -2147467259 [Unexpected character in query string.<CR><LF><LF>b[@x -->&<-- 1]] msxml6.dll 1000440
+6x [1 | b]: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF>-->1 <--| b] msxml6.dll 1000440
+6x [b | 1]: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF>b | -->1<--] msxml6.dll 1000440
+6x ['a' | b]: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF>-->'a' <--| b] msxml6.dll 1000440
+6x [b[1.5]]: n=0
+6x [b[.5]]: n=0
+6x [b[1.]]: n=1
+6x [b[1e3]]: -2147467259 [Expected token ']' found 'NAME'.<CR><LF><LF>b[1-->e3<--]] msxml6.dll 1000440
+6x [b[0x1]]: -2147467259 [Expected token ']' found 'NAME'.<CR><LF><LF>b[0-->x1<--]] msxml6.dll 1000440
+6x [b[@x="2"]]: n=1
+6x [id(b)]: n=0
+6x [b/text()[1]]: n=0
+6x [b[text]]: n=0
+6x [string()]: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF>-->string()<--] msxml6.dll 1000440
+6x [number(1)]: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF>-->number(1)<--] msxml6.dll 1000440
+6x [boolean(1)]: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF>-->boolean(1)<--] msxml6.dll 1000440
+6x [concat('a','b')]: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF>-->concat('a','b')<--] msxml6.dll 1000440
+6x [b[concat('a')]]: -2147467259 [Invalid number of arguments.<CR><LF><LF>b[-->concat('a')<--]] msxml6.dll 1000440
+6x [b[substring('abc',1,2)='ab']]: n=1
+6x [b[translate('a','a','b')='b']]: n=1
+6x [b[round(1.5)=2]]: n=1
+6x [b[floor(1)]]: n=1
+6x [b[ceiling(1)]]: n=1
+6x [b[true()]]: n=1
+6x [b[false()]]: n=0
+6x [b[lang('en')]]: n=0
+6x [b[nope(1,2)]]: -2147467259 [Unknown method.<CR><LF><LF>b[-->nope(1,2)<--]] msxml6.dll 1000440
+6x [ms:string-compare('a','b')]: -2147467259 [Reference to undeclared namespace prefix: 'ms'.<CR><LF><LF>-->ms:string-compare('a','b')<--] msxml6.dll 1000440
+6xdoc [//]: -2147467259 [NodeTest expected here.<CR><LF><LF>//<--] msxml6.dll 1000440
+6xdoc [a//]: -2147467259 [NodeTest expected here.<CR><LF><LF>a//<--] msxml6.dll 1000440
+6xdoc [/]: n=1
+3 parse [<a>] False -1072896685 C00CE553 [The following tags were not closed: a.<CR><LF>] line 0 pos 0 fpos 0 src []
+6 parse [<a>] False -1072896685 C00CE553 [The following tags were not closed: a.<CR><LF>] line 0 pos 0 fpos 0 src []
+3 parse [<a><b>] False -1072896685 C00CE553 [The following tags were not closed: a, b.<CR><LF>] line 0 pos 0 fpos 0 src []
+6 parse [<a><b>] False -1072896685 C00CE553 [The following tags were not closed: a, b.<CR><LF>] line 0 pos 0 fpos 0 src []
+3 parse [<a><b></b>] False -1072896685 C00CE553 [The following tags were not closed: a.<CR><LF>] line 0 pos 0 fpos 0 src []
+6 parse [<a><b></b>] False -1072896685 C00CE553 [The following tags were not closed: a.<CR><LF>] line 0 pos 0 fpos 0 src []
+3 parse [<a>text] False -1072896685 C00CE553 [The following tags were not closed: a.<CR><LF>] line 0 pos 0 fpos 0 src []
+6 parse [<a>text] False -1072896685 C00CE553 [The following tags were not closed: a.<CR><LF>] line 0 pos 0 fpos 0 src []
+3 parse [<a></b>] False -1072896659 C00CE56D [End tag 'b' does not match the start tag 'a'.<CR><LF>] line 1 pos 6 fpos 5 src [<a></b>]
+6 parse [<a></b>] False -1072896659 C00CE56D [End tag 'b' does not match the start tag 'a'.<CR><LF>] line 1 pos 6 fpos 5 src [<a></b>]
+3 parse [] False -1072896680 C00CE558 [XML document must have a top level element.<CR><LF>] line 0 pos 0 fpos 0 src []
+6 parse [] False -1072896680 C00CE558 [XML document must have a top level element.<CR><LF>] line 0 pos 0 fpos 0 src []
+3 parse [<a/><b/>] False -1072896683 C00CE555 [Only one top level element is allowed in an XML document.<CR><LF>] line 1 pos 6 fpos 5 src [<a/><b/>]
+6 parse [<a/><b/>] False -1072896683 C00CE555 [Only one top level element is allowed in an XML document.<CR><LF>] line 1 pos 6 fpos 5 src [<a/><b/>]
+3 parse [<a x='1' x='2'/>] False -1072896684 C00CE554 [Duplicate attribute.<CR><LF>] line 1 pos 17 fpos 16 src [<a x='1' x='2'/>]
+6 parse [<a x='1' x='2'/>] False -1072896684 C00CE554 [Duplicate attribute.<CR><LF>] line 1 pos 17 fpos 16 src [<a x='1' x='2'/>]
+3 parse [<a>&nope;</a>] False -1072898046 C00CE002 [Reference to undefined entity 'nope'.<CR><LF>] line 1 pos 5 fpos 4 src [<a>&nope;</a>]
+6 parse [<a>&nope;</a>] False -1072898046 C00CE002 [Reference to undefined entity 'nope'.<CR><LF>] line 1 pos 5 fpos 4 src [<a>&nope;</a>]
+3 parse [<1a/>] False -1072896764 C00CE504 [A name was started with an invalid character.<CR><LF>] line 1 pos 2 fpos 1 src [<1a/>]
+6 parse [<1a/>] False -1072896764 C00CE504 [A name was started with an invalid character.<CR><LF>] line 1 pos 2 fpos 1 src [<1a/>]
+3 parse [<a] False -1072896674 C00CE55E [Element was not closed.<CR><LF>] line 1 pos 2 fpos 1 src [<a]
+6 parse [<a] False -1072896674 C00CE55E [Element was not closed.<CR><LF>] line 1 pos 2 fpos 1 src [<a]
+3 parse [<a x=1/>] False -1072896766 C00CE502 [A string literal was expected, but no opening quote character was found.<CR><LF>] line 1 pos 6 fpos 5 src [<a x=1/>]
+6 parse [<a x=1/>] False -1072896766 C00CE502 [A string literal was expected, but no opening quote character was found.<CR><LF>] line 1 pos 6 fpos 5 src [<a x=1/>]
+3 parse [text] False -1072896682 C00CE556 [Invalid at the top level of the document.<CR><LF>] line 1 pos 1 fpos 0 src [text]
+6 parse [text] False -1072896682 C00CE556 [Invalid at the top level of the document.<CR><LF>] line 1 pos 1 fpos 0 src [text]
+3 parse [<a><!-- x</a>] False -1072896671 C00CE561 [A comment was not closed.<CR><LF>] line 1 pos 8 fpos 7 src [<a><!-- x</a>]
+6 parse [<a><!-- x</a>] False -1072896671 C00CE561 [A comment was not closed.<CR><LF>] line 1 pos 8 fpos 7 src [<a><!-- x</a>]
+3 parse [<?xml version='1.0'?>] False -1072896680 C00CE558 [XML document must have a top level element.<CR><LF>] line 0 pos 0 fpos 0 src []
+6 parse [<?xml version='1.0'?>] False -1072896680 C00CE558 [XML document must have a top level element.<CR><LF>] line 0 pos 0 fpos 0 src []

@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(HERE, '..', '..', 'compiler'))
 from lbvc.driver import compile_project, build_exe, find_runtime, comhost_exe   # noqa: E402
 
 TESTS = ['c_com1', 'c_com2', 'c_typeof', 'c_tlbapi', 'c_implnh', 'c_named', 'c_vtbl', 'c_vtblerr', 'c_privtype', 'c_tlblibq',
-         'c_vbs', 'c_js', 'c_impl', 'c_implerr']   # c_vbs: the ScriptControl of the runtime (vbscript.c, task #57): no Wine, VB6's
+         'c_vbs', 'c_js', 'c_impl', 'c_implerr', 'c_typeof3', 'c_typeof6', 'c_xmlerr', 'c_xmlq']   # c_vbs: the ScriptControl of the runtime (vbscript.c, task #57): no Wine, VB6's
 # output exactly; c_js: the same with Language = "JScript" (jscript.inc; VB6 + msscript.ocx / jscript.dll on Win7-32,
 # VB-TESTS/DEV-XSLT/c_js), with the runtime's own MSXML (OWN_MSXML: no Wine at all); c_impl: Implements of an interface of a type library (LbImplTest.dll, a VB6 ActiveX DLL) whose members
 # take an ADODB.Connection, a ParamArray, an object ByVal / ByRef, return an array (VB6 oracle VB-TESTS/DEV-IMPL/c_impl)
@@ -31,7 +31,11 @@ WIN_TESTS = {'c_vtbl'}
 # Both use LbDispErr.Probe, a COM object of their own (c_hrerr/probe: lbdisperr.c, build.sh for mingw-w64, reg.bat /
 # unreg.bat for the user); built for win32 and win64, out.txt = expected/out.txt (VB6 on Win7-32, VB-TESTS/DEV-COM438)
 VM_TESTS = ['c_hrerr', 'c_case']
-OWN_MSXML = {'c_js'}                             # (the MSXML of the runtime, not Wine's: LBVC_MSXML / LINBASIC_MSXML unset)
+OWN_MSXML = {'c_js', 'c_typeof3', 'c_typeof6', 'c_xmlerr', 'c_xmlq'}   # (the MSXML of the runtime, not Wine's: LBVC_MSXML /
+# LINBASIC_MSXML unset). c_typeof3 / c_typeof6: TypeOf x Is MSXML2.<name> of each object of MSXML (VB6: QueryInterface,
+# a coclass by its default interface); c_xmlerr: the errors of MSXML (texts, HelpContext 1000440 ...); c_xmlq: selectNodes
+# of good and bad queries in the three query languages and the parse errors of loadXML - expected = VB6 + Microsoft's
+# MSXML on Win7-32 (VB-TESTS/DEV-COM438b); on Windows they run against Microsoft's MSXML (the VM checks)
 # what Wine's own objects do otherwise than Windows' (not LinBASIC): the lines of the output, and why
 KNOWN = {
     'c_vtbl': {

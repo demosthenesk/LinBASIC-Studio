@@ -881,8 +881,21 @@ static ULONG STDMETHODCALLTYPE px_release(IDispatch *This)
     free(p);
     return 0;
 }
-static HRESULT STDMETHODCALLTYPE px_tic(IDispatch *This, UINT *n) { (void)This; *n = 0; return S_OK; }
-static HRESULT STDMETHODCALLTYPE px_ti(IDispatch *This, UINT i, LCID l, ITypeInfo **t) { (void)This; (void)i; (void)l; *t = 0; return E_NOTIMPL; }
+#include "ccwti.inc"
+/* the type information of an object of the program: one that gives its class's name ("#Class" after its IIDs:
+   comhost.c), as VB6's objects (ccwti.inc) */
+static const char *px_class(proxy *p) { for (int i = 0; i < p->niids; i++) if (p->iids[i][0] == '#') return p->iids[i] + 1; return 0; }
+static HRESULT STDMETHODCALLTYPE px_tic(IDispatch *This, UINT *n) { *n = px_class((proxy *)This) ? 1 : 0; return S_OK; }
+static HRESULT STDMETHODCALLTYPE px_ti(IDispatch *This, UINT i, LCID l, ITypeInfo **t)
+{
+    (void)l;
+    *t = 0;
+    const char *cn = px_class((proxy *)This);
+    if (!cn) return E_NOTIMPL;
+    if (i != 0) return DISP_E_BADINDEX;
+    *t = lb_cti_new(cn, This);
+    return *t ? S_OK : E_OUTOFMEMORY;
+}
 static HRESULT STDMETHODCALLTYPE px_ids(IDispatch *This, REFIID r, LPOLESTR *n, UINT c, LCID l, DISPID *ids)
 {
     (void)This; (void)r; (void)l;

@@ -55,6 +55,19 @@
 > above it, 1000440 for an HRESULT); `CallByName` gives 440 for an HRESULT VB6 has no number for. Checked against
 > VB6 with a COM object that fails in each of these ways, the Script Control and MSXML (Windows 7, 32 and 64 bits;
 > see [Errors](#errors)).
+>
+> **`TypeOf`, `TypeName` and MSXML's errors, as VB6's**: `TypeOf x Is MSXML2.Name` asks a COM object for the interface
+> (`QueryInterface`), for a coclass its default interface, as VB6 does (`TypeOf doc Is DOMDocument` of Windows' MSXML
+> is True now; `TypeOf doc Is FreeThreadedDOMDocument` too, as in VB6). An object of the program given to COM gives a
+> COM client type information with its class's name, as VB6's objects do, so `TypeName(host)` in Microsoft's VBScript
+> of the Script Control is "Host". A late-bound call asks `GetIDsOfNames` at every call, as VB6 does (an object whose
+> names change - expando objects of JScript and of Internet Explorer's DOM - is called correctly; the cost is not
+> measurable). The runtime's own MSXML (Linux) gives MSXML's errors as VB6 gets them: `HelpContext` 1000440, the
+> texts and the marked part of a bad query of `selectNodes` as msxml3.dll's XSL patterns, msxml3.dll's XPath and
+> msxml6.dll's XPath each give them (`Expected token ']' found 'eof'.`, `NodeTest expected here.`, `Invalid number of
+> arguments.` ...), `msxml6.dll`'s own texts and source for a document of version 6.0, `transformNode(Nothing)` error
+> 5, the parse errors of an unfinished document (`The following tags were not closed: a, b.`) - checked against VB6
+> with Microsoft's MSXML on Windows 7 (some 1500 lines of tests).
 
 > **2.1.6**: **Replication: the changes of the design reach the replicas.** A Design Master records each change
 > of its design in `MSysSchChange` as Jet 4 records it - a new table, a table made replicable or local later
@@ -3306,7 +3319,15 @@ Debug.Print Err.Number, Err.Description  ' 438  Object doesn't support this prop
   * `CallByName` keeps only VB6's errors for the codes it knows; any other failure is 440 "Automation error".
   * The member name goes to `GetIDsOfNames` as VB6 spells it in the whole project (its last declaration, else its
     last occurrence): a server that tells names apart by their case (JScript) finds it. LinBASIC asks for the DISPID
-    of a name once for each object (VB6 at each call).
+    at each call, as VB6 does: an object may answer a name otherwise from one call to the next (`IDispatchEx`,
+    expando objects of JScript and of the DOM of Internet Explorer).
+* `TypeOf x Is Lib.IFace` asks a COM object for the interface (`QueryInterface` of its IID); `TypeOf x Is Lib.Class`
+  for the default interface of the coclass - as VB6 does, so a `DOMDocument` of MSXML 6.0 is also `TypeOf ... Is
+  DOMDocument` of MSXML 3.0's type library (both answer `IXMLDOMDocument2`). The runtime's own MSXML answers as
+  Microsoft's objects do.
+* An object of the program given to a COM client has type information, as VB6's objects: its name is the class
+  (`Host`, `Form1`, `TextBox`), and it knows the DISPIDs of the object (`GetIDsOfNames`); nothing else (its
+  `GetTypeAttr` is `E_NOTIMPL`, as VB6's). So `TypeName(x)` of VBScript gives the class's name.
 
 ### ActiveX controls of other .ocx files
 
@@ -5021,6 +5042,13 @@ network and no access to your desktop session or your screen.
   the script; `Date`'s `toLocaleString`, `toLocaleDateString` and `toLocaleTimeString` write English (United
   States) dates (JScript: those of Windows' regional settings); conditional compilation
   (`@cc_on`) is not there (its comments stay comments).
+* **MSXML of the runtime** (Linux): a node keeps its own settings only while its document is alive - after
+  `Set root = doc.documentElement: Set doc = Nothing` the queries of `root` are XSL patterns of version 3.0 and `//`
+  starts at `root` (MSXML keeps the document as long as one of its nodes); `TypeName` of the `parseError` of a
+  document of version 6.0 is "IXMLDOMParseError" (msxml6.dll: "IXMLDOMParseError2") and of an `XMLHTTP` /
+  `ServerXMLHTTP` of version 6.0 "IXMLHTTPRequest" / "IServerXMLHTTPRequest" (msxml6.dll: "IServerXMLHTTPRequest2"
+  for both). The errors of a query follow the rules measured on some 220 queries (tests/com/c_xmlq); one far from
+  those may be worded otherwise than MSXML words it.
 * **DirectPlay over a serial line or a modem** (see [serial and modem](#directplay-over-a-serial-cable-or-a-modem)):
   the modems are the ones named in `LINBASIC_DPLAY_MODEMS` or `dplay-modems.ini`, driven with Hayes commands
   (Windows' TAPI and its modem drivers and dialing locations are not used). Windows hangs a modem up some seconds

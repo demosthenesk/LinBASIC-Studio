@@ -1,0 +1,151 @@
+3 create: 0 [] src [] help [] 0
+3 load True: 0 [] src [] help [] 0
+3 xslpattern a[: -2147467259 [Expected token ']' found 'eof'.<CR><LF><LF>a[<--] src [msxml3.dll] help [] 1000440
+3 xslpattern //: 0 [] src [] help [] 0
+3 xslpattern a]: -2147467259 [Expected token 'eof' found ']'.<CR><LF><LF>a-->]<--] src [msxml3.dll] help [] 1000440
+3 xslpattern @@: -2147467259 [Expected token 'NAME' found '@'.<CR><LF><LF>@-->@<--] src [msxml3.dll] help [] 1000440
+3 xslpattern empty: -2147467259 [Expression does not return a DOM node.<CR><LF><LF><--] src [msxml3.dll] help [] 1000440
+3 setProperty xpath: 0 [] src [] help [] 0
+3 xpath a[: -2147467259 [Expression expected.<CR><LF><LF>a[<--] src [msxml3.dll] help [] 1000440
+3 xpath //: -2147467259 [NodeTest expected here.<CR><LF><LF>//<--] src [msxml3.dll] help [] 1000440
+3 xpath a]: -2147467259 [Expected token 'eof' found ']'.<CR><LF><LF>a-->]<--] src [msxml3.dll] help [] 1000440
+3 xpath foo(: -2147467259 [Expression expected.<CR><LF><LF>foo(<--] src [msxml3.dll] help [] 1000440
+3 xpath nope(): -2147467259 [Unknown method.<CR><LF><LF>-->nope()<--] src [msxml3.dll] help [] 1000440
+3 xpath a[@: -2147467259 [NodeTest expected here.<CR><LF><LF>a[@<--] src [msxml3.dll] help [] 1000440
+3 xpath empty: -2147467259 [Expression does not return a DOM node.<CR><LF><LF><--] src [msxml3.dll] help [] 1000440
+3 xpath x:a: -2147467259 [Reference to undeclared namespace prefix: 'x'.<CR><LF>] src [msxml3.dll] help [] 1000440
+3 setProperty SelectionLanguage Nope: -2147467259 [Property value is invalid.<CR><LF>] src [msxml3.dll] help [] 1000440
+3 setProperty NopeProp: -2147467259 [Property name is invalid.<CR><LF>] src [msxml3.dll] help [] 1000440
+3 getProperty NopeProp: -2147467259 [Property name is invalid.<CR><LF>] src [msxml3.dll] help [] 1000440
+3 createElement 1bad: -2147467259 [This name may not begin with the '1' character:<CR><LF><CR><LF>-->1<--bad<CR><LF>] src [msxml3.dll] help [] 1000440
+3 createElement empty: -2147467259 [To create nodes of type 'ELEMENT', a valid name must be specified.<CR><LF>] src [msxml3.dll] help [] 1000440
+3 createAttribute a b: -2147467259 [This name may not contain the ' ' character:<CR><LF><CR><LF>a--> <--b<CR><LF>] src [msxml3.dll] help [] 1000440
+3 createNode 99: 5 [Invalid procedure call or argument] src [XmlErr] help [] 1000005
+3 createPI xml: 0 [] src [] help [] 0
+3 nope: 438 [Object doesn't support this property or method] src [XmlErr] help [] 1000438
+3 getAttribute : 0 [] src [] help [] 0
+3 getAttribute missing True: 0 [] src [] help [] 0
+3 removeChild doc: -2147024809 [The parameter Node is not a child of this Node.<CR><LF>] src [msxml3.dll] help [] 1000440
+3 removeChild self: -2147024809 [The parameter Node is not a child of this Node.<CR><LF>] src [msxml3.dll] help [] 1000440
+3 removeChild Nothing: 5 [Invalid procedure call or argument] src [XmlErr] help [] 1000005
+3 transformNode Nothing: 5 [Invalid procedure call or argument] src [XmlErr] help [] 1000005
+3 transformNode not xsl: 0 [] src [] help [] 0
+3 appendChild doc: -2147467259 [Inserting a Node or its ancestor under itself is not allowed.<CR><LF>] src [msxml3.dll] help [] 1000440
+3 appendChild self: -2147467259 [Inserting a Node or its ancestor under itself is not allowed.<CR><LF>] src [msxml3.dll] help [] 1000440
+3 appendChild ancestor: -2147467259 [Inserting a Node or its ancestor under itself is not allowed.<CR><LF>] src [msxml3.dll] help [] 1000440
+3 appendChild Nothing: 5 [Invalid procedure call or argument] src [XmlErr] help [] 1000005
+3 appendChild to text: -2147467259 [This operation can not be performed with a Node of type ELEMENT.<CR><LF>] src [msxml3.dll] help [] 1000440
+3 appendChild second root: -2147467259 [Only one top level element is allowed in an XML document.<CR><LF>] src [msxml3.dll] help [] 1000440
+3 appendChild text to doc: -2147467259 [This operation can not be performed with a Node of type PCDATA.<CR><LF>] src [msxml3.dll] help [] 1000440
+3 insertBefore ref doc: -2147024809 [Insert position Node must be a Child of the Node to insert under.<CR><LF>] src [msxml3.dll] help [] 1000440
+3 replaceChild not child: -2147024809 [Insert position Node must be a Child of the Node to insert under.<CR><LF>] src [msxml3.dll] help [] 1000440
+3 item 5 True: 0 [] src [] help [] 0
+3 item x: 13 [Type mismatch] src [XmlErr] help [] 1000013
+3 item -1 True: 0 [] src [] help [] 0
+3 elem nodeValue: -2147467259 [This operation can not be performed with a Node of type ELEMENT.<CR><LF>] src [msxml3.dll] help [] 1000440
+3 doc nodeValue: -2147467259 [This operation can not be performed with a Node of type DOCUMENT.<CR><LF>] src [msxml3.dll] help [] 1000440
+3 text Nothing: 13 [Type mismatch] src [XmlErr] help [] 1000013
+3 dataType nope: -2147467259 [Datatype 'nope' is not supported.<CR><LF>] src [msxml3.dll] help [] 1000440
+3 dataType int: -2147467259 [Element "b" is not allowed in this context.<CR><LF>] src [msxml3.dll] help [] 1000440
+3 nodeTypedValue abc: 0 [] src [] help [] 0
+3 removeNamedItem nope True: 0 [] src [] help [] 0
+3 setAttribute 1x: -2147467259 [This name may not begin with the '1' character:<CR><LF><CR><LF>-->1<--x<CR><LF>] src [msxml3.dll] help [] 1000440
+3 setAttribute empty: -2147467259 [An empty string '' is not a valid name.<CR><LF>] src [msxml3.dll] help [] 1000440
+3 doc setAttribute: 438 [Object doesn't support this property or method] src [XmlErr] help [] 1000438
+3 load missing False -2147024893: 0 [] src [] help [] 0
+3 loadXML bad False -1072896685: 0 [] src [] help [] 0
+3 save bad path: -2147024893 [The system cannot find the path specified.<CR><LF>] src [msxml3.dll] help [] 1000440
+3 validate: 0 [] src [] help [] 0
+3 documentElement text: 13 [Type mismatch] src [XmlErr] help [] 1000013
+3 documentElement Nothing: 5 [Invalid procedure call or argument] src [XmlErr] help [] 1000005
+3 stylesheet not free-threaded: -2147467259 [The XSL stylesheet document must be free threaded in order to be used with the XSLTemplate object.<CR><LF>] src [msxml3.dll] help [] 1000440
+3 stylesheet not xsl: 0 [] src [] help [] 0
+3 clone ok: 0 [] src [] help [] 0
+3 async x: 13 [Type mismatch] src [XmlErr] help [] 1000013
+3 parseError nope: 438 [Object doesn't support this property or method] src [XmlErr] help [] 1000438
+3 node nope: 91 [Object variable or With block variable not set] src [XmlErr] help [] 1000091
+3 attr nope: 91 [Object variable or With block variable not set] src [XmlErr] help [] 1000091
+3 selectNodes 12: -2147467259 [Expression does not return a DOM node.<CR><LF><LF>-->12<--] src [msxml3.dll] help [] 1000440
+3 createElement no arg: 450 [Wrong number of arguments or invalid property assignment] src [XmlErr] help [] 1000450
+3 createElement 2 args: 450 [Wrong number of arguments or invalid property assignment] src [XmlErr] help [] 1000450
+6 create: 0 [] src [] help [] 0
+6 load True: 0 [] src [] help [] 0
+6 xslpattern a[: -2147467259 [Expression expected.<CR><LF><LF>a[<--] src [msxml6.dll] help [] 1000440
+6 xslpattern //: -2147467259 [NodeTest expected here.<CR><LF><LF>//<--] src [msxml6.dll] help [] 1000440
+6 xslpattern a]: -2147467259 [Expected token 'EOF' found ']'.<CR><LF><LF>a-->]<--] src [msxml6.dll] help [] 1000440
+6 xslpattern @@: -2147467259 [NodeTest expected here.<CR><LF><LF>@-->@<--] src [msxml6.dll] help [] 1000440
+6 xslpattern empty: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF><--] src [msxml6.dll] help [] 1000440
+6 setProperty xpath: 0 [] src [] help [] 0
+6 xpath a[: -2147467259 [Expression expected.<CR><LF><LF>a[<--] src [msxml6.dll] help [] 1000440
+6 xpath //: -2147467259 [NodeTest expected here.<CR><LF><LF>//<--] src [msxml6.dll] help [] 1000440
+6 xpath a]: -2147467259 [Expected token 'EOF' found ']'.<CR><LF><LF>a-->]<--] src [msxml6.dll] help [] 1000440
+6 xpath foo(: -2147467259 [Expression expected.<CR><LF><LF>foo(<--] src [msxml6.dll] help [] 1000440
+6 xpath nope(): -2147467259 [Unknown method.<CR><LF><LF>-->nope()<--] src [msxml6.dll] help [] 1000440
+6 xpath a[@: -2147467259 [NodeTest expected here.<CR><LF><LF>a[@<--] src [msxml6.dll] help [] 1000440
+6 xpath empty: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF><--] src [msxml6.dll] help [] 1000440
+6 xpath x:a: -2147467259 [Reference to undeclared namespace prefix: 'x'.<CR><LF>] src [msxml6.dll] help [] 1000440
+6 setProperty SelectionLanguage Nope: -2147467259 [Property value is invalid.<CR><LF>] src [msxml6.dll] help [] 1000440
+6 setProperty NopeProp: -2147467259 [Property name is invalid.<CR><LF>] src [msxml6.dll] help [] 1000440
+6 getProperty NopeProp: -2147467259 [Property name is invalid.<CR><LF>] src [msxml6.dll] help [] 1000440
+6 createElement 1bad: -2147467259 [This name may not begin with the '1' character:<CR><LF><CR><LF>-->1<--bad<CR><LF>] src [msxml6.dll] help [] 1000440
+6 createElement empty: -2147467259 [To create nodes of type 'ELEMENT', a valid name must be specified.<CR><LF>] src [msxml6.dll] help [] 1000440
+6 createAttribute a b: -2147467259 [This name may not contain the ' ' character:<CR><LF><CR><LF>a--> <--b<CR><LF>] src [msxml6.dll] help [] 1000440
+6 createNode 99: 5 [Invalid procedure call or argument] src [XmlErr] help [] 1000005
+6 createPI xml: 0 [] src [] help [] 0
+6 nope: 438 [Object doesn't support this property or method] src [XmlErr] help [] 1000438
+6 getAttribute : 0 [] src [] help [] 0
+6 getAttribute missing True: 0 [] src [] help [] 0
+6 removeChild doc: -2147024809 [The parameter node is not a child of this node.<CR><LF>] src [msxml6.dll] help [] 1000440
+6 removeChild self: -2147024809 [The parameter node is not a child of this node.<CR><LF>] src [msxml6.dll] help [] 1000440
+6 removeChild Nothing: 5 [Invalid procedure call or argument] src [XmlErr] help [] 1000005
+6 transformNode Nothing: 5 [Invalid procedure call or argument] src [XmlErr] help [] 1000005
+6 transformNode not xsl: -2147467259 [Required attribute '{http://www.w3.org/1999/XSL/Transform}version' is missing.<CR><LF>] src [msxml6.dll] help [] 1000440
+6 appendChild doc: -2147467259 [Inserting a node or its ancestor under itself is not allowed.<CR><LF>] src [msxml6.dll] help [] 1000440
+6 appendChild self: -2147467259 [Inserting a node or its ancestor under itself is not allowed.<CR><LF>] src [msxml6.dll] help [] 1000440
+6 appendChild ancestor: -2147467259 [Inserting a node or its ancestor under itself is not allowed.<CR><LF>] src [msxml6.dll] help [] 1000440
+6 appendChild Nothing: 5 [Invalid procedure call or argument] src [XmlErr] help [] 1000005
+6 appendChild to text: -2147024809 [This operation can not be performed with a node of type ELEMENT.<CR><LF>] src [msxml6.dll] help [] 1000440
+6 appendChild second root: -2147467259 [Only one top level element is allowed in an XML document.<CR><LF>] src [msxml6.dll] help [] 1000440
+6 appendChild text to doc: -2147024809 [This operation can not be performed with a node of type PCDATA.<CR><LF>] src [msxml6.dll] help [] 1000440
+6 insertBefore ref doc: -2147024809 [Insert position node must be a Child of the node to insert under.<CR><LF>] src [msxml6.dll] help [] 1000440
+6 replaceChild not child: -2147024809 [Insert position node must be a Child of the node to insert under.<CR><LF>] src [msxml6.dll] help [] 1000440
+6 item 5 True: 0 [] src [] help [] 0
+6 item x: 13 [Type mismatch] src [XmlErr] help [] 1000013
+6 item -1 True: 0 [] src [] help [] 0
+6 elem nodeValue: -2147024809 [This operation can not be performed with a node of type ELEMENT.<CR><LF>] src [msxml6.dll] help [] 1000440
+6 doc nodeValue: -2147024809 [This operation can not be performed with a node of type DOCUMENT.<CR><LF>] src [msxml6.dll] help [] 1000440
+6 text Nothing: 13 [Type mismatch] src [XmlErr] help [] 1000013
+6 dataType nope: 0 [] src [] help [] 0
+6 dataType int: 0 [] src [] help [] 0
+6 nodeTypedValue abc: -2147467259 [Error parsing 'abc' as int datatype.<CR><LF>] src [msxml6.dll] help [] 1000440
+6 removeNamedItem nope True: 0 [] src [] help [] 0
+6 setAttribute 1x: -2147467259 [This name may not begin with the '1' character:<CR><LF><CR><LF>-->1<--x<CR><LF>] src [msxml6.dll] help [] 1000440
+6 setAttribute empty: -2147467259 [An empty string '' is not a valid name.<CR><LF>] src [msxml6.dll] help [] 1000440
+6 doc setAttribute: 438 [Object doesn't support this property or method] src [XmlErr] help [] 1000438
+6 load missing False -2147024893: 0 [] src [] help [] 0
+6 loadXML bad False -1072896685: 0 [] src [] help [] 0
+6 save bad path: -2147024893 [The system cannot find the path specified.<CR><LF>] src [msxml6.dll] help [] 1000440
+6 validate: 0 [] src [] help [] 0
+6 documentElement text: 13 [Type mismatch] src [XmlErr] help [] 1000013
+6 documentElement Nothing: 5 [Invalid procedure call or argument] src [XmlErr] help [] 1000005
+6 stylesheet not free-threaded: -2147467259 [The XSL stylesheet document must be free threaded in order to be used with the XSLTemplate object.<CR><LF>] src [msxml6.dll] help [] 1000440
+6 stylesheet not xsl: -2147467259 [Required attribute '{http://www.w3.org/1999/XSL/Transform}version' is missing.<CR><LF>] src [msxml6.dll] help [] 1000440
+6 clone ok: 0 [] src [] help [] 0
+6 async x: 13 [Type mismatch] src [XmlErr] help [] 1000013
+6 parseError nope: 438 [Object doesn't support this property or method] src [XmlErr] help [] 1000438
+6 node nope: 438 [Object doesn't support this property or method] src [XmlErr] help [] 1000438
+6 attr nope: 91 [Object variable or With block variable not set] src [XmlErr] help [] 1000091
+6 selectNodes 12: -2147467259 [Expression must evaluate to a node-set.<CR><LF><LF>-->12<--] src [msxml6.dll] help [] 1000440
+6 createElement no arg: 450 [Wrong number of arguments or invalid property assignment] src [XmlErr] help [] 1000450
+6 createElement 2 args: 450 [Wrong number of arguments or invalid property assignment] src [XmlErr] help [] 1000450
+early xslpattern a[: -2147467259 [Expected token ']' found 'eof'.<CR><LF><LF>a[<--] src [msxml3.dll] help [] 1000440
+early setProperty NopeProp: -2147467259 [Property name is invalid.<CR><LF>] src [msxml3.dll] help [] 1000440
+early createElement 1bad: -2147467259 [This name may not begin with the '1' character:<CR><LF><CR><LF>-->1<--bad<CR><LF>] src [msxml3.dll] help [] 1000440
+early removeChild doc: -2147024809 [The parameter Node is not a child of this Node.<CR><LF>] src [msxml3.dll] help [] 1000440
+early transformNode Nothing: 5 [Invalid procedure call or argument] src [XmlErr] help [] 1000005
+early appendChild doc: -2147467259 [Inserting a Node or its ancestor under itself is not allowed.<CR><LF>] src [msxml3.dll] help [] 1000440
+early appendChild self: -2147467259 [Inserting a Node or its ancestor under itself is not allowed.<CR><LF>] src [msxml3.dll] help [] 1000440
+early elem nodeValue: -2147467259 [This operation can not be performed with a Node of type ELEMENT.<CR><LF>] src [msxml3.dll] help [] 1000440
+early dataType nope: -2147467259 [Datatype 'nope' is not supported.<CR><LF>] src [msxml3.dll] help [] 1000440
+early save bad path: -2147024893 [The system cannot find the path specified.<CR><LF>] src [msxml3.dll] help [] 1000440
+early item x: 13 [Type mismatch] src [XmlErr] help [] 1000013

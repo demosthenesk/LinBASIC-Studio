@@ -230,6 +230,36 @@ def _msxml_names():
 MSXML_NAMES = _msxml_names()
 
 
+def _msxml_iids():
+    """{'MSXML2' / 'MSXML': {name in lower case: (interface in lower case, its IID)}}: TypeOf x Is Lib.Name asks the
+    object for the interface (QueryInterface), a coclass for its default interface (VB6: oracle VB-TESTS/DEV-COM438b
+    typeof3 / typeof6 - the QueryInterface VB6 makes for each name of MSXML)"""
+    import json as _j
+    out = {}
+    base = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data', 'vb6', 'typelibs')
+    for lib in ('MSXML2', 'MSXML'):
+        m = out.setdefault(lib, {})
+        try:
+            types = _j.load(open(os.path.join(base, lib + '.json'), encoding='utf-8'))['types']
+        except (OSError, ValueError):
+            continue
+        ifs = {t['name'].lower(): t.get('guid') for t in types if t['kind'] in ('interface', 'dispatch') and t.get('guid')}
+        for n, g in ifs.items():
+            m[n] = (n, g)
+        for t in types:
+            if t['kind'] != 'coclass':
+                continue
+            imp = [i for i in t.get('implements', []) if i.get('default') and not i.get('source')] or \
+                  [i for i in t.get('implements', []) if not i.get('source')]
+            if imp and imp[0]['name'].lower() in ifs:
+                d = imp[0]['name'].lower()
+                m[t['name'].lower()] = (d, ifs[d])
+    return out
+
+
+MSXML_IIDS = _msxml_iids()
+
+
 # the classes of DAO (runtime/db/dao.c), by their names in VB; the collections are one class
 DAO_TYPES = {'dbengine': 'dbengine', 'privdbengine': 'dbengine', 'workspace': 'workspace', 'database': 'database',
              'tabledef': 'tabledef', 'field': 'field', 'index': 'index', 'relation': 'relation', 'querydef': 'querydef',
@@ -5850,6 +5880,13 @@ class ProcGen:
             self.err(f"expected: class name ({e.cls})", e)
         short = low.rpartition('.')[2]
         if 'msxml' in self.c.typelibs and (t.startswith('O:msxml.') or (t == 'Object' and short in MSXML_NAMES)):
+            # (runtime/xml.c: an object of COM - Windows' MSXML - is asked for the IID of the interface, a coclass its
+            # default interface, as VB6 does; one of the runtime's own answers by the interface's name)
+            v2 = low.startswith('msxml.') or not any(str(d.get('guid', '')).upper() == '{F5078F18-C551-11D3-89B9-0000F81FE221}'
+                                                     for d in getattr(self.c.typelibs, 'ext', ()))
+            hit = MSXML_IIDS['MSXML' if v2 and short in MSXML_IIDS['MSXML'] else 'MSXML2'].get(short)
+            if hit:
+                return E(f'vb_xml_typeof_iid({self.conv(x, "Object", e)}, "{hit[0]}", "{hit[1]}")', 'Boolean')
             return E(f'vb_xml_typeof({self.conv(x, "Object", e)}, "{short}")', 'Boolean')   # (runtime/xml.c)
         if t == 'Object' and e.cls.lower() != 'object':
             st = self.c.com_static_iface(e.cls)  # Lib.IFace / Lib.Class of a type library: QueryInterface (com.c)

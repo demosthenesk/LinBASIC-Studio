@@ -525,6 +525,20 @@ void vb_raise_full_keep(vb_i32 number, vbs source, vbs description)
     pend_has_desc = 2;
 }
 
+/* an error a COM server of the runtime raises with its own text (MSXML of xml.c ...): as VB6 makes the error of a COM
+   server that gave a description, by late binding or early: the HRESULT as it is, the server's text and source, and
+   VB6's HelpContext for it, 1000440 (an HRESULT; FACILITY_CONTROL: 1000000 + its low word); keep: an empty text
+   stays empty (oracles VB-TESTS/DEV-COM438 diag, DEV-COM438b xmlerr) */
+void vb_raise_srv(vb_i32 number, vbs source, vbs description, int keep)
+{
+    if (vb_errpend) return;
+    if (keep) vb_raise_full_keep(number, source, description); else vb_raise_full(number, source, description);
+    if (!vb_errpend) return;
+    vb_u32 h = (vb_u32)number;
+    pend_ctx = (h & 0xFFFF0000u) == 0x800A0000u ? 1000000 + (vb_i32)(h & 0xFFFF) : 1000440;
+    pend_has_ctx = 1; pend_has_hfile = 0;
+}
+
 void vb_err_pending_help(vbs helpfile, vb_i32 has_helpfile, vb_i32 ctx)
 {
     if (!vb_errpend) return;

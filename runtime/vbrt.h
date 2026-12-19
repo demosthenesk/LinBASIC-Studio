@@ -70,6 +70,7 @@ void vb_raise(vb_i32 number);                  /* run-time error with the standa
 void vb_raise_arg(vb_i32 number, const char *arg);   /* ... whose |1 is arg */
 void vb_raise_full(vb_i32 number, vbs source, vbs description);
 void vb_raise_full_keep(vb_i32 number, vbs source, vbs description);   /* (an empty Description stays empty) */
+void vb_raise_srv(vb_i32 number, vbs source, vbs description, int keep);   /* a COM server of the runtime (MSXML): HelpContext 1000440 */
 /* the HelpFile / HelpContext of the pending error (COM: those of the EXCEPINFO, or VB6's defaults) */
 void vb_err_pending_help(vbs helpfile, vb_i32 has_helpfile, vb_i32 ctx);
 vb_i32 vb_err_help_default(vb_i32 n);           /* Err.HelpContext VB6 gives error n: 1000000 + n up to 746, else 1000095 */
@@ -355,6 +356,7 @@ extern VB_IMPORT const vb_class vb_cls_xml_document, vb_cls_xml_document26, vb_c
     vb_cls_xml_schemacache60,                                                       /* (xmlxslt.inc, xmlval.inc) */
     vb_cls_xml_saxreader, vb_cls_xml_mxwriter, vb_cls_xml_saxattributes;             /* (xmlsax.c) */
 vb_bool vb_xml_typeof(vbobj o, const char *iface);   /* TypeOf o Is IXMLDOMElement ... (lower case) */
+vb_bool vb_xml_typeof_iid(vbobj o, const char *iface, const char *iid);   /* the same with the IID (COM: QueryInterface) */
 /* DAO (runtime/db, libvbdb.a: linked when the project references DAO) */
 extern VB_IMPORT const vb_class vb_cls_dao_dbengine, vb_cls_dao_workspace, vb_cls_dao_database, vb_cls_dao_tabledef,
     vb_cls_dao_field, vb_cls_dao_index, vb_cls_dao_relation, vb_cls_dao_querydef, vb_cls_dao_parameter,
