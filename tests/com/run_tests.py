@@ -18,12 +18,14 @@ sys.path.insert(0, os.path.join(HERE, '..', '..', 'compiler'))
 from lbvc.driver import compile_project, build_exe, find_runtime, comhost_exe   # noqa: E402
 
 TESTS = ['c_com1', 'c_com2', 'c_typeof', 'c_tlbapi', 'c_implnh', 'c_named', 'c_vtbl', 'c_vtblerr', 'c_privtype', 'c_tlblibq',
-         'c_vbs', 'c_impl', 'c_implerr']   # c_vbs: the ScriptControl of the runtime (vbscript.c, task #57): no Wine, VB6's
-# output exactly; c_impl: Implements of an interface of a type library (LbImplTest.dll, a VB6 ActiveX DLL) whose members
+         'c_vbs', 'c_js', 'c_impl', 'c_implerr']   # c_vbs: the ScriptControl of the runtime (vbscript.c, task #57): no Wine, VB6's
+# output exactly; c_js: the same with Language = "JScript" (jscript.inc; VB6 + msscript.ocx / jscript.dll on Win7-32,
+# VB-TESTS/DEV-XSLT/c_js), with the runtime's own MSXML (OWN_MSXML: no Wine at all); c_impl: Implements of an interface of a type library (LbImplTest.dll, a VB6 ActiveX DLL) whose members
 # take an ADODB.Connection, a ParamArray, an object ByVal / ByRef, return an array (VB6 oracle VB-TESTS/DEV-IMPL/c_impl)
 # Windows programs (in Wine, which gives COM in the process): vtable calls reach the object itself (issue #2);
 # expected/out.txt is VB6's (VB-TESTS/DEV-15/c_vtbl, with the LbVt.tlb mktlb.exe /vtbl made there)
 WIN_TESTS = {'c_vtbl'}
+OWN_MSXML = {'c_js'}                             # (the MSXML of the runtime, not Wine's: LBVC_MSXML / LINBASIC_MSXML unset)
 # what Wine's own objects do otherwise than Windows' (not LinBASIC): the lines of the output, and why
 KNOWN = {
     'c_vtbl': {
@@ -100,6 +102,16 @@ def wine_prefix():
 
 
 def run(name, prefix):
+    if name in OWN_MSXML:
+        saved = {k: os.environ.pop(k, None) for k in ('LBVC_MSXML', 'LINBASIC_MSXML')}
+        try:
+            return run1(name, prefix)
+        finally:
+            os.environ.update({k: v for k, v in saved.items() if v is not None})
+    return run1(name, prefix)
+
+
+def run1(name, prefix):
     src = os.path.join(HERE, name)
     work = os.path.join(HERE, 'work', name)
     shutil.rmtree(work, ignore_errors=True)

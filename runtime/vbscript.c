@@ -16,6 +16,8 @@
  * Set, Randomize, Execute / ExecuteGlobal, Eval, the functions of VBScript (those of the runtime) and its constants.
  * The errors, their numbers, texts, Source, Line and Column as vbscript.dll gives them (VB6 oracle tests/com/c_vbs,
  * VB-TESTS/DEV-VBS on Win7-32; f_ocxscript, c_com1).
+ * Language = "JScript" (also "JavaScript", "ECMAScript"): the JScript engine of jscript.inc (ECMAScript 3 as JScript 5.x),
+ * also no jscript.dll and no Wine; MSXML's msxsl:script blocks in JScript run through it.
  * Copyright (C) 2026 Demosthenes Koptsis.
  * GPL-3.0-or-later WITH the LinBASIC Studio Runtime Library Exception (RUNTIME-EXCEPTION). */
 #include "vbrt.h"
@@ -1270,6 +1272,7 @@ struct seng {
     int curline, curcol; int poskept;   /* where the statement that failed is */
     int inhost;                         /* in a call of an object of the program (its error keeps its Source) */
     vb_i32 hnum; char *hsrc, *hdesc;    /* the program's Err while the script runs */
+    int isjs; void *js;                 /* Language = JScript: its engine (jscript.inc) */
 };
 
 /* a frame of a call */
@@ -2659,9 +2662,12 @@ static void finish(seng *e)
     e->poskept = 0;
 }
 
+#include "jscript.inc"
+
 /* AddCode / ExecuteStatement: the code joins the module, its statements run */
 static void add_code(seng *e, smod *m, const char *code)
 {
+    if (e->isjs) { js_add_code(e, code); return; }
     if (!begin(e)) return;
     arena *ar = 0;
     unit u; memset(&u, 0, sizeof u);
@@ -2684,6 +2690,7 @@ static void add_code(seng *e, smod *m, const char *code)
 }
 static vbvar eval_code(seng *e, smod *m, const char *code)
 {
+    if (e->isjs) return js_evaluate(e, code);
     if (!begin(e)) return vb_v_empty();
     arena *ar = 0;
     node *ex = 0;
@@ -2701,6 +2708,7 @@ static vbvar eval_code(seng *e, smod *m, const char *code)
 }
 static vbvar run_named(seng *e, smod *m, vb_i32 argc, vbvar *argv)
 {
+    if (e->isjs) return js_run(e, argc, argv);
     if (!begin(e)) return vb_v_empty();
     if (argc < 1) { vb_raise(450); return vb_v_empty(); }
     vb_i32 mk = vb_mark();
@@ -2840,7 +2848,7 @@ static const vb_class cls_err = { "Error", sizeof(sref2), 0, 0, 0, 0, 0, "number
 /* Procedures / Procedure */
 static vbvar proc_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found);
 static const vb_class cls_procobj = { "Procedure", sizeof(sref2), 0, 0, 0, 0, 0, "name", 0, 0, 0, proc_member };
-static vb_i32 procs_count(vbobj o) { sref2 *r = (sref2 *)vb_oid(o); return r->m ? r->m->nprocs : 0; }
+static vb_i32 procs_count(vbobj o) { sref2 *r = (sref2 *)vb_oid(o); if (r->e && r->e->isjs) return js_nprocs(r->e); return r->m ? r->m->nprocs : 0; }
 static vbvar procs_item(vbobj o, vb_i32 i)
 {
     sref2 *r = (sref2 *)vb_oid(o);
@@ -2854,12 +2862,20 @@ static vbvar procs_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, v
     (void)kind;
     *found = 1;
     if (!eng_alive(r)) return vb_v_empty();
-    if (!strcmp(name, "count")) return vb_v_l(r->m ? r->m->nprocs : 0);
+    int js = r->e->isjs, np = js ? js_nprocs(r->e) : r->m ? r->m->nprocs : 0;
+    if (!strcmp(name, "count")) return vb_v_l(np);
     if (!strcmp(name, "item") || !*name) {
         if (argc < 1) { vb_raise(450); return vb_v_empty(); }
         vbvar x = vb_v_letval(argv[0]);
         if (x.vt == VT_BSTR) {
             vb_i32 m = vb_mark();
+            if (js) {
+                int i = js_procfind(r->e, vb_stoutf8(x.u.s));
+                vb_release(m);
+                if (i >= 0) return procs_item(o, i);
+                sc_raise(E_INVARG_HR, "The procedure name is not valid.");
+                return vb_v_empty();
+            }
             const char *nm = iname(vb_stoutf8(x.u.s));
             vb_release(m);
             for (int i = 0; r->m && i < r->m->nprocs; i++) if (r->m->procs[i]->name == nm) return procs_item(o, i);
@@ -2868,7 +2884,7 @@ static vbvar procs_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, v
         }
         vb_i32 i = vb_v2l(x);
         if (vb_errpend) return vb_v_empty();
-        if (!r->m || i < 1 || i > r->m->nprocs) { vb_raise(9); return vb_v_empty(); }
+        if ((!js && !r->m) || i < 1 || i > np) { vb_raise(9); return vb_v_empty(); }
         return procs_item(o, i - 1);
     }
     if (!strcmp(name, "_newenum")) return robj(o);
@@ -2881,6 +2897,14 @@ static vbvar proc_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
     sref2 *r = (sref2 *)vb_oid(o);
     (void)kind; (void)argc; (void)argv;
     *found = 1;
+    if (eng_alive(r) && r->e->isjs) {
+        if (r->idx >= js_nprocs(r->e)) { vb_raise(91); return vb_v_empty(); }
+        if (!strcmp(name, "name") || !*name) { char *t = js_procname(r->e, r->idx); vbvar v = strv(t); free(t); return v; }
+        if (!strcmp(name, "numargs")) return vb_v_l(js_procargs(r->e, r->idx));
+        if (!strcmp(name, "hasreturnvalue")) return vb_v_bool(-1);
+        *found = 0;
+        return vb_v_empty();
+    }
     if (!eng_alive(r) || !r->m || r->idx >= r->m->nprocs) { vb_raise(91); return vb_v_empty(); }
     proc *p = r->m->procs[r->idx];
     if (!strcmp(name, "name") || !*name) return strv(p->text);
@@ -2897,6 +2921,7 @@ static vbvar code_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
     *found = 1;
     seng *e = eng_alive(r);
     if (!e || !r->m) return vb_v_empty();
+    if (e->isjs) { jctx *J = js_get(e); return js_objmember(J, J->global, name, kind, argc, argv); }
     const char *nm = iname(name);
     proc *p = mod_proc(r->m, nm);
     if (p) {
@@ -2944,7 +2969,10 @@ static vbvar mod_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     if (!e || !r->m) { if (e) vb_raise(91); return vb_v_empty(); }
     smod *m = r->m;
     if (!strcmp(name, "name") || !*name) return strv(m->text);
-    if (!strcmp(name, "codeobject")) return robj(mod_code(m));
+    if (!strcmp(name, "codeobject")) {
+        if (e->isjs) { jctx *J = js_get(e); return vb_v_obj(js_wrap(J, J->global)); }
+        return robj(mod_code(m));
+    }
     if (!strcmp(name, "procedures")) { if (argc) return vb_late_o(mod_procs(m), "item", VBM_GET, argc, argv); return robj(mod_procs(m)); }
     vb_i32 mk = vb_mark();
     if (!strcmp(name, "addcode")) { if (argc < 1) { vb_raise(450); return vb_v_empty(); } char *c = strdup(vb_stoutf8(vb_v2s(argv[0]))); vb_release(mk); add_code(e, m, c); free(c); return vb_v_empty(); }
@@ -3012,6 +3040,7 @@ static void eng_reset(seng *e)
     free(e->mods); e->mods = 0; e->nmods = 0;
     for (int i = 0; i < e->nobjs; i++) { if (e->objs[i].o) vb_orelease(e->objs[i].o); free(e->objs[i].text); }
     free(e->objs); e->objs = 0; e->nobjs = 0;
+    js_drop(e);
     mod_new(e, "Global");
     e->state = 0;
 }
@@ -3030,6 +3059,7 @@ static void sc_clear(vbobj o)
     smod *g = e->nmods ? e->mods[0] : 0;
     if (g) { if (g->obj) ((sref2 *)g->obj)->m = 0; mod_free(g); }
     free(e->mods); e->mods = 0; e->nmods = 0;
+    js_drop(e);
     if (e->errobj) { ((sref2 *)e->errobj)->e = 0; vb_orelease(e->errobj); }
     if (e->modsobj) { ((sref2 *)e->modsobj)->e = 0; vb_orelease(e->modsobj); }
     free(e->language); free(e->esrc); free(e->edesc); free(e->ehelp); free(e->etext);
@@ -3045,13 +3075,14 @@ static vbvar sc_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbva
         vb_i32 m = vb_mark();
         char *l = strdup(vb_stoutf8(vb_v2s(val)));
         vb_release(m);
-        if (strcasecmp(l, "vbscript") && strcasecmp(l, "vbs")) {
+        int js = js_lang(l);
+        if (strcasecmp(l, "vbscript") && strcasecmp(l, "vbs") && !js) {
             free(l);
             sc_raise(380, "A script engine for the specified language can not be created.");
             return vb_v_empty();
         }
         if (e->lang_ok) eng_reset(e);
-        free(e->language); e->language = l; e->lang_ok = 1;
+        free(e->language); e->language = l; e->lang_ok = 1; e->isjs = js;
         return vb_v_empty();
     }
     if (!strcmp(name, "allowui")) { if (set) { e->allowui = vb_v2bool(val) != 0; return vb_v_empty(); } return vb_v_bool(e->allowui ? -1 : 0); }
@@ -3080,7 +3111,10 @@ static vbvar sc_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbva
         if (argc && !set) return vb_late_o(mod_procs(global_mod(e)), "item", VBM_GET, argc, argv);
         return robj(mod_procs(global_mod(e)));
     }
-    if (!strcmp(name, "codeobject")) return robj(mod_code(global_mod(e)));
+    if (!strcmp(name, "codeobject")) {
+        if (e->isjs) { jctx *J = js_get(e); return vb_v_obj(js_wrap(J, J->global)); }   /* (JScriptTypeInfo) */
+        return robj(mod_code(global_mod(e)));
+    }
     vb_i32 mk = vb_mark();
     if (!strcmp(name, "addcode") || !strcmp(name, "executestatement")) {
         if (argc < 1) { vb_raise(450); return vb_v_empty(); }
@@ -3141,7 +3175,8 @@ vbobj vb_vbs_new_control(const char *language, vb_i32 allowui, vb_i32 timeout, v
     vb_oaddref(&e->h);
     free(e->language);
     e->language = dupz(language && *language ? language : "VBScript");
-    e->lang_ok = !strcasecmp(e->language, "vbscript");
+    e->isjs = js_lang(e->language);
+    e->lang_ok = !strcasecmp(e->language, "vbscript") || e->isjs;
     e->allowui = allowui; e->timeout = timeout; e->safe = safe;
     return &e->h;
 }

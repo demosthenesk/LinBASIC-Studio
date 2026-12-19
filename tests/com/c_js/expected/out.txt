@@ -1,0 +1,250 @@
+lang JScript state 0 modules 1 Global
+javascript: 0 [javascript]
+== numbers
+1 + 2 * 3 => L7
+7 / 2 => Do3.5
+7 % 3 => L1
+-7 % 3 => L-1
+2147483647 + 1 => Do2147483648
+-2147483648 => L-2147483648
+0.1 + 0.2 => Do.3
+1e21 + '' => S'1e+21'
+1 / 3 => Do.333333333333333
+1 / 0 => Do1.#INF
+0 / 0 => Do-1.#IND
+100 / 3 + '' => S'33.333333333333336'
+123456789012345680000 + '' => S'123456789012345680000'
+5e-7 + '|' + 0.000001 + '|' + 1e-7 => S'5e-7|0.000001|1e-7'
+'a' + 1 + 2 => S'a12'
+1 + 2 + 'a' => S'3a'
+'3' * '4' => L12
+true + 1 => L2
+null + 1 => L1
+undefined + 1 => Do-1.#IND
+5 & 3 | 8 ^ 1 => L9
+~5 => L-6
+-16 >> 2 => L-4
+-16 >>> 28 => L15
+1 << 31 => L-2147483648
+(255).toString(16) + ' ' + (255).toString(2) + ' ' + (-255).toString(36) => S'ff 11111111 -73'
+(3.14159).toFixed(2) + ' ' + (1234.5678).toFixed(1) + ' ' + (0).toFixed(3) => S'3.14 1234.6 0.000'
+(0.000123).toExponential(2) + ' ' + (123456).toExponential() => S'1.23e-4 1.23456e+5'
+(123.456).toPrecision(4) + ' ' + (0.00001).toPrecision(1) + ' ' + (123456).toPrecision(2) => S'123.5 0.00001 1.2e+5'
+parseInt('42px') + ' ' + parseInt('0x1F') + ' ' + parseInt('101', 2) + ' ' + parseInt('z', 36) + ' ' + parseInt('x') => S'42 31 5 35 NaN'
+parseFloat('3.5e2abc') + ' ' + parseFloat('.5') + ' ' + parseFloat('-Infinity') => S'350 0.5 -Infinity'
+isNaN('abc') + ',' + isFinite('12') + ',' + Number('') + ',' + Number(' 12 ') + ',' + Number('1e3') + ',' + Number('0x10') + ',' + Number('1,5') => S'true,true,0,12,1000,16,NaN'
+Number.MAX_VALUE + ' ' + Number.MIN_VALUE => S'1.7976931348623157e+308 5e-324'
+Math.max(1, 5, 3) + Math.min(4, 2) + Math.abs(-2) + Math.floor(-1.5) + Math.ceil(1.1) + Math.sqrt(16) + Math.pow(2, 10) => L1037
+Math.round(2.5) + ',' + Math.round(-2.5) + ',' + Math.round(-0.4) => S'3,-2,0'
+Math.PI + ' ' + Math.E => S'3.141592653589793 2.718281828459045'
+Math.random() < 1 && Math.random() >= 0 => BT
+Math.atan2(1, 1) * 4 => Do3.14159265358979
+== comparisons
+typeof 1 + typeof 'a' + typeof true + typeof undefined + typeof null + typeof {} + typeof [] + typeof function(){} + typeof nothing_here => S'numberstringbooleanundefinedobjectobjectobjectfunctionundefined'
+(1 == '1') + ' ' + (1 === '1') + ' ' + (null == undefined) + ' ' + (null === undefined) + ' ' + (NaN == NaN) => S'true false true false false'
+('abc' < 'abd') + ' ' + ('10' < '9') + ' ' + (10 < 9) + ' ' + ('10' < 9) + ' ' + (null >= 0) => S'true true false false true'
+(0 == '') + ' ' + (false == '0') + ' ' + (null == 0) + ' ' + ([1] == 1) + ' ' + ('1' == [1]) => S'true true false true true'
+== strings
+'hello'.charAt(1) + 'hello'.charCodeAt(1) + 'hello'.indexOf('l') + 'hello'.lastIndexOf('l') + 'hello'.indexOf('z') => S'e10123-1'
+'hello'.substring(3, 1) + '|' + 'hello'.substr(-3, 2) + '|' + 'hello'.slice(-3) + '|' + 'hello'.slice(1, -1) => S'el|he|llo|ell'
+'a,b,,c'.split(',').length + '|' + 'abc'.split('').join('.') + '|' + 'a1b2c3'.split(/\d/).join('_') + '|' + 'abc'.split().length => S'4|a.b.c|a_b_c|1'
+'a1b2c3'.split(/(\d)/).join('_') + '|' + 'a,b,c'.split(',', 2).join() => S'a_b_c|a,b'
+'Hello World'.toUpperCase() + 'ABC'.toLowerCase() => S'HELLO WORLDabc'
+'aaa'.replace('a', 'b') + ' ' + 'aaa'.replace(/a/g, 'b') + ' ' + 'John Smith'.replace(/(\w+)\s(\w+)/, '$2, $1') => S'baa bbb Smith, John'
+'abc'.replace(/b/, function (m, i) { return m.toUpperCase() + i; }) + ' ' + 'a-b'.replace('-', '$&$&') + ' ' + 'xyz'.replace(/y/, '[$`]') => S'aB1c a$&$&b x[x]z'
+'xyz'.replace(/y/, "[$'$$]") + 'a1b2'.replace(/(\d)/g, '<$1>') + 'ab'.replace(/(a)(b)?/, '$2$3$10') => S'x[z$]za<1>b<2>b$3a0'
+'x1y22z333'.match(/\d+/g).join() + '|' + 'abc'.match(/(b)(c)/).join() + '|' + 'abc'.match(/(b)(c)/).index + '|' + 'abc'.match(/z/) => S'1,22,333|bc,b,c|1|null'
+'abcabc'.search(/ca/) + ' ' + 'abc'.search('z') => S'2 -1'
+String.fromCharCode(72, 105) + 'abc'.length + ' x '.length + 'a'.concat('b', 1) => S'Hi33ab1'
+'b'.localeCompare('a') + ' ' + 'a'.localeCompare('b') + ' ' + 'a'.localeCompare('a') => S'1 -1 0'
+'abc'.bold() + 'x'.link('u') + 'y'.fontcolor('red') => S'<B>abc</B><A HREF="u">x</A><FONT COLOR="red">y</FONT>'
+escape('a b&+/@*') + ' ' + escape(String.fromCharCode(252, 8364)) + ' ' + unescape('%41%u20AC%zz') => S'a%20b%26+/@* %FC%u20AC A€%zz'
+encodeURIComponent('a b&/?' + String.fromCharCode(252)) + ' ' + encodeURI('http://x/a b?c=d#e') => S'a%20b%26%2F%3F%C3%BC http://x/a%20b?c=d#e'
+decodeURIComponent('%E2%82%AC%20x').charCodeAt(0) + ' ' + decodeURI('%3B%20') => S'8364 %3B '
+  ! decodeURIComponent('%E2%82'): 5025 The URI to be decoded is not a valid encoding [Microsoft JScript runtime error]
+    sc.Error 5025 [The URI to be decoded is not a valid encoding] [Microsoft JScript runtime error] line 1 text []
+"tab\there" + "\x41\u0042\103" + 'it\'s'.length => S'tab	hereABC4'
+'line1\nline2'.length => L11
+== regular expressions
+/^\s*(\d{2,3})-(\d+)$/.exec(' 123-45').join(';') => S' 123-45;123;45'
+/a.c/i.test('xAbC') + ' ' + /a.c/.test('xAbC') + ' ' + /^b/m.test('a\nb') + ' ' + /^b/.test('a\nb') => S'true false true false'
+/(a)|(b)/.exec('b').length + ':' + /(a)|(b)/.exec('b').join(',') => S'3:b,,b'
+/x*/.exec('yyy').index + ' ' + /(?:ab)+/.exec('ababab')[0] + ' ' + /a(?=b)/.exec('acab').index + ' ' + /a(?!b)/.exec('abac').index => S'0 ababab 2 2'
+/(\w)\1/.exec('abccd')[0] + ' ' + /[^a-c]+/.exec('abcdef')[0] + ' ' + /a{2}/.test('caab') + ' ' + /\bfoo\b/.test('a foo b') => S'cc def true true'
+/a+?/.exec('aaa')[0] + ' ' + /a{2,}/.exec('aaaa')[0] + ' ' + /[\d.]+/.exec('v1.25x')[0] + ' ' + /\W+/.exec('ab, cd')[0].length => S'a aaaa 1.25 2'
+(function () { /(\d+)-(\d+)/.test('tel 12-345'); return RegExp.$1 + '/' + RegExp.$2 + '/' + RegExp.lastMatch + '/' + RegExp.index; })() => S'12/345/12-345/4'
+(function () { var re = /o/g, n = 0, s = ''; while (re.exec('foo boo')) { n++; s += re.lastIndex + ','; } return n + ':' + s; })() => S'4:2,3,6,7,'
+/ab+c/gi + ' ' + new RegExp('a+', 'g').source + ' ' + new RegExp('a+', 'g').global + ' ' + RegExp('x', 'im').ignoreCase => S'/ab+c/ig a+ true true'
+  ! new RegExp('a('): 5020 Expected ')' in regular expression [Microsoft JScript runtime error]
+    sc.Error 5020 [Expected ')' in regular expression] [Microsoft JScript runtime error] line 1 text []
+  ! new RegExp('[b-a]'): 5021 Invalid range in character set [Microsoft JScript runtime error]
+    sc.Error 5021 [Invalid range in character set] [Microsoft JScript runtime error] line 1 text []
+== arrays
+[1, 2, 3].join('-') + ' ' + [1, [2, 3]].toString() + ' ' + [].length + ' ' + [, , ].length + ' ' + new Array(3).length + ' ' + new Array(3, 4).length => S'1-2-3 1,2,3 0 3 3 2'
+[3, 1, 10, 2].sort().join() + ' ' + [3, 1, 10, 2].sort(function (a, b) { return a - b; }).join() + ' ' + ['b', undefined, 'a'].sort().join() => S'1,10,2,3 1,2,3,10 a,b,'
+[1, 2, 3].reverse().join() + ' ' + [1, 2, 3, 4, 5].slice(1, -1).join() + ' ' + [1, 2].concat([3, 4], 5).join() => S'3,2,1 2,3,4 1,2,3,4,5'
+(function () { var a = [1, 2, 3, 4, 5]; var r = a.splice(1, 2, 'x', 'y', 'z'); return a.join() + '|' + r.join(); })() => S'1,x,y,z,4,5|2,3'
+(function () { var a = []; a.push(1, 2); a.unshift(0); var p = a.pop(); var s = a.shift(); return a.join() + '|' + p + '|' + s + '|' + a.length; })() => S'1|2|0|1'
+(function () { var a = [1, 2]; a[5] = 6; var n = 0; for (var k in a) n++; a.length = 1; return n + ' ' + a.length + ' ' + a[5] + ' ' + (1 in a) + ' ' + (0 in a); })() => S'3 1 undefined false true'
+[null, undefined, 1].join() + '|' + [1, 2, 3] + '|' + ({}) + '|' + (null + '') => S',,1|1,2,3|[object Object]|null'
+  ! new Array(-1): 5029 Array length must be a finite positive integer [Microsoft JScript runtime error]
+    sc.Error 5029 [Array length must be a finite positive integer] [Microsoft JScript runtime error] line 1 text []
+== objects and functions
+(function () { var o = { a: 1, 'b c': 2, 3: 'three' }; o.d = 4; delete o.a; var s = ''; for (var k in o) s += k + '=' + o[k] + ';'; return s; })() => S'b c=2;3=three;d=4;'
+({ x: 1 }).hasOwnProperty('x') + ',' + ({}).hasOwnProperty('toString') + ',' + ('x' in { x: 1 }) + ',' + ({ y: 2 }).propertyIsEnumerable('y') => S'true,false,true,true'
+Object.prototype.toString.call([]) + Object.prototype.toString.call(new Date(0)) + Object.prototype.toString.call(/a/) + ({}).toString() => S'[object Array][object Date][object RegExp][object Object]'
+(function () { function P(n) { this.n = n; } P.prototype.get = function () { return this.n * 2; }; var p = new P(21); return p.get() + ',' + (p instanceof P) + ',' + (p.constructor == P) + ',' + P.prototype.isPrototypeOf(p); })() => S'42,true,true,true'
+(function () { function mk() { var c = 0; return function () { return ++c; }; } var f = mk(); f(); f(); return f(); })() => L3
+(function () { return arguments.length + ':' + arguments[1] + ':' + typeof arguments; })(1, 'two', 3) => S'3:two:object'
+(function () { function f(a, b) { return this.v + a + b; } return f.call({ v: 1 }, 2, 3) + ',' + f.apply({ v: 10 }, [20, 30]) + ',' + f.length; })() => S'6,60,2'
+(function f(n) { return n <= 1 ? 1 : n * f(n - 1); })(5) => L120
+(function (a, b) { return a; }).toString() => S'(function (a, b) { return a; })'
+new Function('a', 'b', 'return a * b')(6, 7) => L42
+(new Function('a', 'b', 'return a * b')).toString() => S'function anonymous(a, b) {
+return a * b
+}'
+(function () { var x = 5; return eval('x * 2'); })() + eval('1 + 2') => L13
+(function () { eval('var q = 7'); return q; })() => L7
+(function () { var o = { a: 1, b: 2 }; with (o) { return a + b; } })() => L3
+[] instanceof Array => BT
+new Error() instanceof Error => BT
+new Error('x').toString() + ' ' + new Error(7, 'seven').number + ' ' + new Error('m').message + ' ' + new TypeError('t').name => S'[object Error] 7 m TypeError'
+(1, 2, 3) + ' ' + (void 0) + ' ' + (true ? 'y' : 'n') => S'3 undefined y'
+Math.max.length + ' ' + parseInt.length + ' ' + typeof Math.max => S'2 2 function'
+== statements
+(function () { var s = 0; for (var i = 0; i < 10; i++) { if (i == 3) continue; if (i == 7) break; s += i; } return s; })() => L18
+(function () { var r = ''; outer: for (var i = 0; i < 3; i++) { for (var j = 0; j < 3; j++) { if (j == 1) continue outer; if (i == 2) break outer; r += i + '' + j + ' '; } } return r; })() => S'00 10 '
+(function (x) { var r = ''; switch (x) { case 1: r += 'one'; case 'b': r += 'b'; case 'c': r += 'c'; break; default: r += 'other'; } return r; })('b') => S'bc'
+(function (x) { switch (x) { default: return 'd'; case 2: return 'two'; } })(5) => S'd'
+(function () { var i = 0; do { i += 2; } while (i < 5); var j = 10; while (j > 3) j -= 4; return i + ',' + j; })() => S'6,2'
+(function () { var r = ''; try { r += 'a'; throw new Error(5, 'boom'); } catch (e) { r += e.number + ':' + e.description + ':' + e.message + ':' + e.name; } finally { r += '|f'; } return r; })() => S'a5:boom:boom:Error|f'
+(function () { try { undefinedfn(); } catch (e) { return (e.number & 0xFFFF) + ' ' + e.description + ' ' + e.name + ' ' + (e instanceof TypeError); } })() => S'5007 Object expected TypeError true'
+(function () { try { var n = null; n.x = 1; } catch (e) { return (e.number & 0xFFFF) + ' ' + e.description; } })() => S'5007 'null' is null or not an object'
+(function () { try { var o = {}; o.f(); } catch (e) { return (e.number & 0xFFFF) + ' ' + e.description; } })() => S'438 Object doesn't support this property or method'
+(function () { try { var o = { f: 1 }; o.f(); } catch (e) { return (e.number & 0xFFFF) + ' ' + e.description; } })() => S'5002 Function expected'
+(function () { try { throw 'str'; } catch (e) { return typeof e + e; } })() => S'stringstr'
+(function () { function f() { try { return 1; } finally { gfin = 2; } } return f() + ',' + gfin; })() => S'1,2'
+(function () { try { try { throw 1; } finally { fin2 = 'f'; } } catch (e) { return e + fin2; } })() => S'1f'
+== dates (UTC)
+Date.UTC(2020, 1, 29) => Do1582934400000
+new Date(Date.UTC(2020, 1, 29, 13, 5, 7)).toUTCString() => S'Sat, 29 Feb 2020 13:05:07 UTC'
+new Date(Date.UTC(2020, 1, 29)).getUTCDay() + ' ' + new Date(Date.UTC(1969, 11, 31, 23, 59)).getUTCFullYear() => S'6 1969'
+(function () { var d = new Date(Date.UTC(2020, 0, 31)); d.setUTCMonth(1); return d.getUTCMonth() + '/' + d.getUTCDate(); })() => S'2/2'
+(function () { var d = new Date(0); d.setUTCFullYear(2001, 2, 4); d.setUTCHours(5, 6, 7, 8); return d.getTime(); })() => Do983682367008
+new Date(2020, 0, 1).getFullYear() + ' ' + new Date(2020, 0, 1, 10, 20).getHours() + ' ' + new Date(99, 0).getFullYear() + ' ' + new Date(2020, 13, 1).getMonth() => S'2020 10 1999 1'
+Date.parse('Sat, 29 Feb 2020 13:05:07 UTC') + ' ' + Date.parse('Sat Feb 29 13:05:07 UTC 2020') => S'1582981507000 1582981507000'
+isNaN(new Date('garbage')) + ' ' + new Date(NaN) => S'true NaN'
+typeof new Date() + ' ' + typeof Date() + ' ' + (new Date(5) - new Date(2)) => S'object string 3'
+== values to the program
+1 => L1
+1.5 => Do1.5
+2147483648 => Do2147483648
+-0 => Do0
+'s' => S's'
+true => BT
+null => Null
+undefined => Empty
+[1, 2] => S'1,2'
+({ a: 1 }) => S'[object Object]'
+  ! nothing_defined: 5009 'nothing_defined' is undefined [Microsoft JScript runtime error]
+    sc.Error 5009 ['nothing_defined' is undefined] [Microsoft JScript runtime error] line 1 text []
+x = 5 => L5
+  ! x.y.z: 5007 'x.y.z' is null or not an object [Microsoft JScript runtime error]
+    sc.Error 5007 ['x.y.z' is null or not an object] [Microsoft JScript runtime error] line 1 text []
+  ! (1)(): 5002 Function expected [Microsoft JScript runtime error]
+    sc.Error 5002 [Function expected] [Microsoft JScript runtime error] line 1 text []
+  ! new 5: 445 Object doesn't support this action [Microsoft JScript runtime error]
+    sc.Error 445 [Object doesn't support this action] [Microsoft JScript runtime error] line 1 text []
+  ! 1 +: 1002 Syntax error [Microsoft JScript compilation error]
+    sc.Error 1002 [Syntax error] [Microsoft JScript compilation error] line 1 text [1 +]
+  ! var: 1010 Expected identifier [Microsoft JScript compilation error]
+    sc.Error 1010 [Expected identifier] [Microsoft JScript compilation error] line 1 text [var]
+  ! 'unterminated: 1015 Unterminated string constant [Microsoft JScript compilation error]
+    sc.Error 1015 [Unterminated string constant] [Microsoft JScript compilation error] line 1 text ['unterminated]
+  ! a b: 1004 Expected ';' [Microsoft JScript compilation error]
+    sc.Error 1004 [Expected ';'] [Microsoft JScript compilation error] line 1 text [a b]
+  ! return 1: 1018 'return' statement outside of function [Microsoft JScript compilation error]
+    sc.Error 1018 ['return' statement outside of function] [Microsoft JScript compilation error] line 1 text [return 1]
+  ! break: 1019 Can't have 'break' outside of loop [Microsoft JScript compilation error]
+    sc.Error 1019 [Can't have 'break' outside of loop] [Microsoft JScript compilation error] line 1 text [break]
+  ! /* x: 1016 Unterminated comment [Microsoft JScript compilation error]
+    sc.Error 1016 [Unterminated comment] [Microsoft JScript compilation error] line 1 text [/* x]
+  ! throw new Error(42, 'custom'): -2147467259 custom [Js]
+    sc.Error -2147467259 [custom] [] line 1 text []
+  ! throw 'abc': 5022 Exception thrown and not caught [Microsoft JScript runtime error]
+    sc.Error 5022 [Exception thrown and not caught] [Microsoft JScript runtime error] line 1 text []
+  ! throw new Error('msg only'): 5022 msg only [Microsoft JScript runtime error]
+    sc.Error 5022 [msg only] [Microsoft JScript runtime error] line 1 text []
+ScriptEngine() + ' ' + ScriptEngineMajorVersion() + '.' + ScriptEngineMinorVersion() => S'JScript 5.8'
+== statements and AddCode
+ok: var gv = 10
+ok: gv++
+ok: gv += 5; gw = gv * 2
+gv + ' ' + gw => S'16 32'
+added 61
+Fact(10) => L3628800
+added 122
+  ! AddCode: 1010 Expected identifier [Microsoft JScript compilation error]
+    sc.Error 1010 [Expected identifier] [Microsoft JScript compilation error] line 1 text [function Bad( {]
+  ! AddCode: 1002 Syntax error [Microsoft JScript compilation error]
+    sc.Error 1002 [Syntax error] [Microsoft JScript compilation error] line 1 text [var x = ;]
+added 50
+run L9
+run sub Empty
+  ! run nope: 438 Object doesn't support this property or method [Js]
+    sc.Error 0 [] [] line 0 text []
+run few args Do-1.#IND
+run count L1L2
+  ! run thrower: 5007 'null' is null or not an object [Microsoft JScript runtime error]
+    sc.Error 5007 ['null' is null or not an object] [Microsoft JScript runtime error] line 3 text []
+procedures 6
+  f 1 True
+  Fact 1 True
+  Twice 2 True
+  NoRet 0 True
+  Count 0 True
+  Thrower 0 True
+proc by name 2
+== objects of the program
+ok: host.Name = host.Name + '+s'
+host name vb+s
+host.Hello('a', 2) => S'hello a2 vb+s'
+typeof host + ' ' + typeof host.Hello => S'object unknown'
+  ! host.Fail(3): 1003 failed 3 [Host]
+    sc.Error 1003 [failed 3] [Host] line 1 text []
+Hello('direct', 1) => S'hello direct1 vb+s'
+Name => S'vb+s'
+(function () { var e = new Enumerator(doc.documentElement.childNodes), s = ''; for (; !e.atEnd(); e.moveNext()) s += e.item().text + ','; return s + doc.documentElement.childNodes.length; })() => S'a,b,c,3'
+doc.selectSingleNode('//i[@n]').getAttribute('n') + ' ' + doc.documentElement.nodeName + ' ' + doc.selectNodes('//i').item(2).text => S'2 r c'
+added 160
+vbarray S'10+x+30=2,0,1,x'
+added 102
+date S'date 2020 0'
+vartype S'51'
+object JScriptTypeInfo 1 x 43 True
+object a 100 1 102
+array JScriptTypeInfo 3 
+function pop() {
+    [native code]
+}
+ 3
+(function (a, b) { return a + '/' + b; }) => Empty
+fx = function (a, b) { return a + '/' + b; } => S'function (a, b) { return a + '/' + b; }'
+function JScriptTypeInfo [function (a, b) { return a + '/' + b; }]
+codeobject 120 JScriptTypeInfo 16
+add again: -2147024809 An object with the given name has already been added.
+== modules
+modules 2 Second
+m.run in second 6
+m.eval in second 6!
+== reset
+after reset: state 0 procs 0 modules 1 lang JScript
+  ! gv: 5009 'gv' is undefined [Microsoft JScript runtime error]
+    sc.Error 5009 ['gv' is undefined] [Microsoft JScript runtime error] line 1 text []
+  ! Fact(3): 5007 Object expected [Microsoft JScript runtime error]
+    sc.Error 5007 [Object expected] [Microsoft JScript runtime error] line 1 text []
+typeof host => S'undefined'
+== timeout
+  ! while (true) { }: -2147467259 The script was aborted because execution exceeded the specified timeout period. [ScriptControl]
+    sc.Error -2147467259 [The script was aborted because execution exceeded the specified timeout period.] [ScriptControl] line 1 text []
+timeout 300

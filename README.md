@@ -29,6 +29,18 @@
 > were host and client of each other over a null-modem cable and over two modems, and the tests give the lines of VB6
 > (on Windows XP and 7) on Linux, 32-bit Windows 7 and 64-bit Windows 7 (see
 > [serial and modem](#directplay-over-a-serial-cable-or-a-modem)).
+>
+> **JScript in the Script Control**: `Language = "JScript"` (or `"JavaScript"`, `"ECMAScript"`) works again, now
+> with LinBASIC's own JScript engine - no jscript.dll, no Wine - on Linux and 64-bit Windows, as VBScript does since
+> 2.1.0 (2.1.0 to 2.1.6 gave error 380 there, and with it MSXML's `msxsl:script` blocks in JScript). The language of
+> JScript 5.8 (ECMAScript 3: closures, prototypes, `try` / `catch` / `finally`, labels, `with`, regular expressions,
+> `Date`, `Math`, `eval`, `new Function`, the global functions) and JScript's own `ActiveXObject`, `GetObject`,
+> `Enumerator` and `VBArray`; `AddObject` (with `AddMembers`), `AddCode`, `Eval`, `Run`, `ExecuteStatement`,
+> `Procedures`, `CodeObject`, the `Error` object, `Timeout` and `Reset` as msscript.ocx gives them; a JScript
+> object, array or function given to the program is a `JScriptTypeInfo` object whose members are its properties and
+> methods. Checked against VB6 with Microsoft's msscript.ocx and jscript.dll (Windows 7) line for line, JScript's
+> own ways included (its error numbers and texts, `[1,].length` = 2, `substr(-3)` from the start, `split` by a regular
+> expression without empty strings, a named function expression that also declares its name).
 
 > **2.1.6**: **Replication: the changes of the design reach the replicas.** A Design Master records each change
 > of its design in `MSysSchChange` as Jet 4 records it - a new table, a table made replicable or local later
@@ -258,6 +270,7 @@
 > `Procedures`, `CodeObject`, the `Error` object with `Line` and `Column`, the `Error` and `Timeout` events, `Reset`,
 > `Timeout`) and the objects of the program called by its late binding - no Wine on Linux, and on 64-bit Windows,
 > where Microsoft never made a 64-bit msscript.ocx; a 32-bit program of Windows keeps Microsoft's, as VB6.
+> (Since 2.1.6 also `Language = "JScript"`, with its own JScript engine.)
 > **Innovasys ButtonPlus** (`BtnPlus1.ocx`) on Linux and 64-bit Windows: its styles, borders, drop down menus and
 > events, as its demo on Windows 7. **Michael Wallner's MDIActiveX**: a form of an ActiveX DLL opens as an MDI child
 > of the program's MDIForm, with its own menus, and `Arrange vbCascade` cascades as Windows. **vbAccelerator's
@@ -3225,6 +3238,19 @@ Debug.Print h.Name                       ' from the script
 Debug.Print sc.Eval("host.Hello(""world"")")   ' hello world
 ```
 
+The same in JScript (on Linux and 64-bit Windows LinBASIC's own JScript engine runs it; JScript's names are
+case-sensitive, the members of the program's objects are not):
+
+```vb
+sc.Language = "JScript"
+sc.AddObject "host", h
+sc.AddCode "function greet(who) { return host.Hello(who.toUpperCase()) + ' (' + who.length + ')'; }"
+Debug.Print sc.Run("greet", "world")      ' hello WORLD (5)
+Dim o As Object
+Set o = sc.Eval("({ n: 2, twice: function (x) { return x * this.n; } })")
+Debug.Print TypeName(o), o.twice(21)      ' JScriptTypeInfo  42
+```
+
 An interface that VB6 refuses for `Implements` gives VB6's compile error (`Bad interface for
 Implements: method does not return HRESULT`, `… has out-only or LCID parameter`).
 
@@ -4955,6 +4981,16 @@ network and no access to your desktop session or your screen.
   * the update callbacks of a device (`AddUpdateCallback`) are kept but not called;
   * compressed `.x` files (`tzip`, `bzip`) are not read;
   * hardware devices (`IID_IDirect3DHALDevice`) are made as the RGB device.
+* **JScript in the Script Control** (Linux and 64-bit Windows): a program finds the properties and methods of a
+  JScript object without regard to case (the compiler gives the runtime the names in lower case), while VB6 needs
+  their exact case (JScript's `GetIDsOfNames` is case-sensitive, and the VB6 editor changes the case of a name to that
+  of another one of the project: `o.a` became `o.A` and gave error 438). In VB6 a `try` / `catch` of the script does
+  not catch an error that an object of the VB6 program itself raises (the error goes back to the program, the
+  `Error` object stays clear); LinBASIC's `catch` gets it, with the object's number and description. JScript's
+  `Enumerator` goes through a VB `Collection` (VB6: error 438). The modules of `Modules.Add` share the global scope of
+  the script; `Date`'s `toLocaleString`, `toLocaleDateString` and `toLocaleTimeString` write English (United
+  States) dates (JScript: those of Windows' regional settings); conditional compilation
+  (`@cc_on`) is not there (its comments stay comments).
 * **DirectPlay over a serial line or a modem** (see [serial and modem](#directplay-over-a-serial-cable-or-a-modem)):
   the modems are the ones named in `LINBASIC_DPLAY_MODEMS` or `dplay-modems.ini`, driven with Hayes commands
   (Windows' TAPI and its modem drivers and dialing locations are not used). Windows hangs a modem up some seconds
