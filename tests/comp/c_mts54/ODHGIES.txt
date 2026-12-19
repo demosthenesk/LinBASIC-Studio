@@ -1,0 +1,12 @@
+Test components VB6 (LinBASIC Studio, Φάση 54: MTS / COM+ - συναλλαγές, ρόλοι, object pooling) — c_mts54
+
+Ένα ActiveX DLL με MTSTransactionMode (Lib\Mts54.vbp) και ο πελάτης του (Client\Cli54.vbp).
+Το expected\c_mts54.txt είναι η έξοδος της VB6 με το DLL σε library application του COM+ (Mts54lib) στο
+WinXP DEV (COM+ 1.0) με δύο βάσεις του SQL Server 7 (LbTx54A, LbTx54B) σε κατανεμημένη συναλλαγή του MSDTC:
+VMShared\VB-TESTS\DEV-54\run54.bat sql (o1\com54.vbs με το COMAdmin: ρόλοι Managers = ο χρήστης, Readers = Everyone,
+Nobody χωρίς μέλη· access checks στις κλάσεις· pooling της CPool, που το COM+ αρνείται για κλάση της VB6: 0x8011043F).
+Η γραμμή του t19 έχει το αγγλικό κείμενο του SQLOLEDB ("Cannot start more transactions on this session.") αντί
+για το ελληνικό του WinXP DEV. Στο Win7-32 (COM+ 1.5) οι ρόλοι και το pooling δίνουν τις ίδιες γραμμές.
+Το LinBASIC τρέχει το ίδιο πρόγραμμα με δύο αρχεία .mdb (Client\conn.txt, A.mdb, B.mdb) και τον κατάλογο
+Client\Mts54.complus (η ίδια application): ο συντονιστής του (runtime/mts.c, runtime/db/dtx.inc) δίνει τις γραμμές
+της VB6 με τον SQL Server. Ο Jet της Microsoft δεν μπαίνει σε συναλλαγή του COM+ (Open: E_NOINTERFACE, run54.bat jet).

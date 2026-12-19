@@ -1,0 +1,48 @@
+; The COM+ catalog of the component Mts54 (LinBASIC Studio, Phase 54): the library application Mts54lib as
+; VB-TESTS\DEV-54\o1\com54.vbs makes it with COMAdmin for VB6's Mts54.dll. lbvc --complus-admin Mts54.complus shows it.
+[Application]
+Name = Mts54lib
+Activation = Library
+AccessChecks = 1
+AccessChecksLevel = 1
+
+[Role Managers]
+Users = %USERDOMAIN%\%USERNAME%
+
+[Role Readers]
+Users = Everyone
+
+[Role Nobody]
+
+[Component Mts54.CTx]
+AccessChecks = 1
+Roles = Readers
+
+[Component Mts54.CChild]
+AccessChecks = 1
+Roles = Readers
+
+[Component Mts54.CNewTx]
+AccessChecks = 1
+Roles = Readers
+
+[Component Mts54.CNoTx]
+AccessChecks = 1
+Roles = Readers
+
+[Component Mts54.CSec]
+AccessChecks = 1
+Roles = Readers, Managers
+
+[Component Mts54.CLocked]
+AccessChecks = 1
+Roles = Nobody
+
+; COM+ refuses pooling for an apartment-threaded class (a class of VB6, ThreadingModel Apartment): 0x8011043F
+[Component Mts54.CPool]
+AccessChecks = 1
+Roles = Readers
+ObjectPooling = 1
+MinPoolSize = 2
+MaxPoolSize = 3
+CreationTimeout = 1500

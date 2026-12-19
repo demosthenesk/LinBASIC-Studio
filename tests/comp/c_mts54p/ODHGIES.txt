@@ -1,0 +1,10 @@
+Test components VB6 (LinBASIC Studio, Φάση 54: object pooling του COM+) — c_mts54p
+
+Ένα ActiveX DLL (Lib\Mts54P.vbp: CPool με JIT, pool 2..3, 1500 ms· CPoolN χωρίς JIT, pool 0..2, 1000 ms) και ο
+πελάτης του (Client\Cli54p.vbp), με τον κατάλογο Client\Mts54P.complus (ThreadingModel Both).
+Το COM+ δεν κάνει pooling σε κλάση της VB6 (apartment threaded: 0x8011043F)· το oracle είναι ο πελάτης της VB6 με
+κλάσεις C# (VMShared\VB-TESTS\DEV-54\p1\Pool54.cs, ServicedComponent, .NET 2.0 του Win7-32) που γράφουν τις ίδιες
+γραμμές (run54p.bat). Το expected είναι οι γραμμές του Cli54p.exe J (CPool) και του Cli54p.exe N (CPoolN), σε δύο
+διεργασίες (στο ίδιο πρόγραμμα το COM+ φτιάχνει τα min pools στο ξεκίνημα της application σε άλλο νήμα: οι γραμμές
+μπλέκονται), με τους αριθμούς των αντικειμένων του CPoolN μετά τους #1..#3 της CPool. Τα αντικείμενα γυρίζουν στο
+pool μόνο με SetComplete (το .NET ελευθερώνει ένα αντικείμενο που άφησε ο πελάτης όταν μαζέψει τα σκουπίδια).

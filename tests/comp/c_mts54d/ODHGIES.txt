@@ -1,0 +1,10 @@
+Test components (LinBASIC Studio, Φάση 54: ο συντονιστής συναλλαγών του LinBASIC) — c_mts54d
+
+Μία συναλλαγή του COM+ (Lib\Dtc54.vbp, CW RequiresTransaction, CC UsesTransaction) πάνω σε αρχείο Jet (A.mdb),
+αρχείο SQLite (B.db), φάκελο dBASE (C\T.dbf) και πηγή ODBC (D.db με τον SQLite ODBC driver στο Linux· στα Windows
+το D.mdb με τον Access driver, που το LinBASIC ανοίγει με τον δικό του Jet: εκεί ο δρόμος του ODBC δεν ελέγχεται):
+two-phase commit, abort, βάση που δεν μπορεί να κάνει prepare, DAO,
+παιδί που γράφει στο ίδιο αρχείο, OLE DB Services=-4 (χωρίς στρατολόγηση).
+Χωρίς έξοδο της VB6: ο Jet της Microsoft αρνείται να ανοίξει μέσα σε συναλλαγή του COM+ (VMShared\VB-TESTS\DEV-54,
+run54.bat jet: E_NOINTERFACE) και το DAO δεν παίρνει μέρος. Το expected είναι η έξοδος του LinBASIC, ελεγμένη με
+το χέρι (οι γραμμές των βάσεων: 1 μετά από commit, 0 μετά από abort).

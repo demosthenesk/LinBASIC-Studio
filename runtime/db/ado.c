@@ -102,8 +102,11 @@ typedef struct acn {
     char *dbms;
     int odbc_ro, odbc_sql;
     int shape;                          /* MSDataShape over the provider (ado_shape.inc) */
+    struct odtxrm *odtx;                /* Phase 54: an ODBC connection enlisted in a transaction of COM+ */
     char *sqlsrc;                       /* SQLOLEDB / SQLNCLI / MSOLEDBSQL through ODBC: the Source of its errors */
 } acn;
+
+typedef struct odtxrm { acn *c; int closed; } odtxrm;   /* (ado_odbc.inc) */
 
 typedef struct adef { char *name; int type, size, attrs, prec, scale; } adef;
 
@@ -168,6 +171,7 @@ static inline ars *ars_res(vbobj o) { ars *r = (ars *)o; return r && r->alias ? 
 static int remote_err;                  /* the change on the server failed: its error is raised already */
 static int odbc_open(acn *c);
 static void odbc_close(acn *c);
+static void odtx_enlist(acn *c);                /* Phase 54 (ado_odbc.inc) */
 static void odbc_props(acn *c, alist *l);
 static vbvar odbc_trans(acn *c, int what);
 static int odbc_run(acn *c, const char *sql, vbvar *vals, int nvals, ars *r, long *affected, int *rows);
@@ -917,6 +921,16 @@ static int udl_expand(acn *c)
     return 0;
 }
 
+/* Phase 54: a connection opened in a transaction of COM+ is enlisted in it unless its "OLE DB Services" leave out
+   DBPROPVAL_OS_TXNENLISTMENT (2): -4, -6, 0 ... */
+static int cs_enlists(const char *cs)
+{
+    char *v = cs_get(cs ? cs : "", "OLE DB Services");
+    if (!v) return 1;
+    long n = strtol(v, 0, 10);
+    free(v);
+    return (n & 2) != 0;
+}
 static char *rds_cs_mapped(const char *cs);     /* (rds.inc: the server's -m; 0 outside the server) */
 static int cn_open(acn *c)
 {
@@ -1000,7 +1014,10 @@ static int cn_open(acn *c)
         }
         free(sp);
     }
-    if (odbc_open(c)) return c->state ? 0 : -1;
+    if (odbc_open(c)) {
+        if (c->state && cs_enlists(c->cs)) odtx_enlist(c);   /* (Phase 54: in the transaction of COM+, if any) */
+        return c->state ? 0 : -1;
+    }
     const char *cs = c->cs ? c->cs : "";
     char *prov = cs_get(cs, "Provider");
     char *path = cs_get(cs, "Data Source");
@@ -1050,12 +1067,19 @@ static int cn_open(acn *c)
         free(sec_pending_user); sec_pending_user = uid && *uid ? strdup(uid) : 0;
         free(sysdb); free(uid); free(upw);
     }
-    vbobj d = dao_open_path_ado(path, ro, pwd, excl, denyw, ext);
+    /* Phase 54: a connection of a transaction of COM+ to a file another connection of it has open: the same database
+       (the same transaction: SQL Server's sessions enlisted in one transaction do not lock out each other) */
+    int enl = cs_enlists(cs);
+    vbobj d = enl ? dao_dtx_shared(path, ext ? ext : "") : 0;
+    int shared = d != 0;
+    if (!d) d = dao_open_path_ado(path, ro, pwd, excl, denyw, ext);
     free(sec_pending_user); sec_pending_user = 0;
-    free(pwd); free(ext);
-    if (dao_failed(c, 0) || !d) { free(path); free(prov); return -1; }
+    free(pwd);
+    if (dao_failed(c, 0) || !d) { free(ext); free(path); free(prov); return -1; }
     vb_oaddref(d);
     c->db = d;
+    if (enl && !shared) dao_dtx_enlist(d, path, ext ? ext : "");   /* (in the transaction of COM+ of the code, if any) */
+    free(ext);
     free(c->provider);
     c->provider = prov ? prov : strdup("MSDASQL.1");
     if (prov && !strncasecmp(prov, "Microsoft.Jet.OLEDB", 19) && !strchr(prov + 19, '.')) {}
@@ -1067,6 +1091,11 @@ static int cn_open(acn *c)
 
 static void cn_close(acn *c)
 {
+    if (c->odtx && !c->odtx->closed) {          /* (Phase 54: in a transaction of COM+: closed at its end) */
+        c->odtx->closed = 1;
+        c->state = 0; c->shape = 0;
+        return;
+    }
     c->shape = 0;
     if (c->odbc) { odbc_close(c); c->trans = 0; }
     if (c->db) {
@@ -1237,6 +1266,10 @@ static vbvar cn_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbva
     if (!strcmp(name, "execute")) return cn_execute(c, argc, argv);
     if (!strcmp(name, "begintrans")) {
         if (!c->state) { raise(3704, SRC_CN, MSG_CLOSED); return vb_v_empty(); }
+        if ((c->db && dao_dtx_enlisted(c->db)) || c->odtx) {   /* (Phase 54: in a transaction of COM+, VB6 oracle DEV-54 t19) */
+            provider_raise(c, -2147168237, 0, "Cannot start more transactions on this session.");
+            return vb_v_empty();
+        }
         if (c->odbc) return odbc_trans(c, 0);
         char sp[40]; snprintf(sp, sizeof sp, "SAVEPOINT adotrans%d", c->trans + 1);
         if (!dao_undo_trans(DB(c->db), 0, c->trans + 1)) sqlite3_exec(DB(c->db)->db, sp, 0, 0, 0);

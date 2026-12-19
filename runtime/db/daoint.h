@@ -133,7 +133,12 @@ typedef struct ddb {
     void *sec;                          /* phase 39: its workgroup-security context (secdb*), or 0 */
     char *secuser;                      /* phase 39: the user of an ADO connection (User ID), else the workspace's */
     char **secdu; int nsecdu;           /* phase 39: the UserName of each Container / Document ("cont\tname", user) */
+    void *dtx;                          /* Phase 54: enlisted in a transaction of COM+ (dtx.inc), or 0 */
 } ddb;
+int dao_dtx_enlist(vbobj db, const char *path, const char *connect);   /* Phase 54 (dtx.inc): in the transaction of COM+
+                                                                          of the code that runs (1) */
+vbobj dao_dtx_shared(const char *path, const char *connect);   /* the database of that transaction for the file, or 0 */
+int dao_dtx_enlisted(vbobj db);
 
 typedef struct dfld dfld;
 typedef struct dtd {

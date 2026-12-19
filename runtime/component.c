@@ -155,10 +155,18 @@ vbobj vb_component_create(const char *low, int *found)
     if (!(c->classes[j].flags & VBC_SINGLE)) start(c);   /* SingleUse: a copy of the server of its own */
     if (vb_errpend) return 0;
     int attr = (c->classes[j].flags >> VBC_MTSSHIFT) & 7;
-    if (attr) return vb_mts_new(c->classes[j].cls, attr);   /* a configured class of COM+ (mts.c, Phase 40) */
+    if (attr) return vb_mts_new2(c->classes[j].cls, attr, low);   /* a configured class of COM+ (mts.c, Phase 40) */
     return vb_onew(c->classes[j].cls);
 }
 int vb_component_has(const char *low) { comp *c; return find(low, &c) >= 0; }
+/* Phase 54 (mts.c: the object pools of a COM+ application): the class of "proj.class", 0 if none */
+const vb_class *vb_component_cls(const char *low, int *attr)
+{
+    comp *c; int j = find(low, &c);
+    if (j < 0) return 0;
+    if (attr) *attr = (c->classes[j].flags >> VBC_MTSSHIFT) & 7;
+    return c->classes[j].cls;
+}
 /* Dim x As New Proj.Class: made on first use (as vb_oauto), in a context of COM+ for a configured class */
 vbobj vb_oauto_comp(vbobj *v, const char *progid)
 {
@@ -172,7 +180,7 @@ vbobj vb_oauto_comp(vbobj *v, const char *progid)
     if (vb_errpend) return 0;
     int attr = (c->classes[j].flags >> VBC_MTSSHIFT) & 7;
     if (!attr) return vb_oauto(v, c->classes[j].cls);
-    vbobj o = vb_mts_new(c->classes[j].cls, attr);
+    vbobj o = vb_mts_new2(c->classes[j].cls, attr, low);
     if (o) vb_oset(v, o);
     return *v;
 }

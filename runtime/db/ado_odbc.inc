@@ -1153,6 +1153,50 @@ static vbvar odbc_trans(acn *c, int what)       /* 0 begin, 1 commit, 2 rollback
     return vb_v_empty();
 }
 
+/* Phase 54: an ODBC connection opened in a transaction of COM+ (mts.c) - a transaction of its own (autocommit off)
+   that ends with the transaction: committed after the databases of the runtime prepared (it has no phase 1; one
+   such connection keeps the transaction atomic), or rolled back; Close keeps it open until then */
+static void odtx_done(odtxrm *r)
+{
+    acn *c = r->c;
+    c->odtx = 0;
+    c->trans = 0;
+    if (r->closed) { odbc_close(c); if (c->db) { vb_orelease(c->db); c->db = 0; } }
+    vb_orelease((vbobj)c);
+    free(r);
+}
+static int odtx_commit_now(void *p, char *err, int cap)
+{
+    odtxrm *r = p;
+    acn *c = r->c;
+    if (c->odbc) {
+        int e = lbo_endtran(c->odbc, 1);
+        lbo_autocommit(c->odbc, 1);
+        if (e) { snprintf(err, (size_t)cap, "the commit of an ODBC connection failed"); return -1; }
+    }
+    odtx_done(r);
+    return 0;
+}
+static void odtx_abort(void *p)
+{
+    odtxrm *r = p;
+    if (r->c->odbc) { lbo_endtran(r->c->odbc, 0); lbo_autocommit(r->c->odbc, 1); }
+    odtx_done(r);
+}
+static const vb_rm_ops odtx_ops = { odtx_commit_now, 0, odtx_abort, 0, 1 };
+static void odtx_enlist(acn *c)
+{
+    void *tx = vb_mts_tx_current();
+    if (!tx || !c->odbc || c->odtx) return;
+    if (lbo_autocommit(c->odbc, 0)) return;
+    odtxrm *r = calloc(1, sizeof *r);
+    r->c = c;
+    vb_oaddref((vbobj)c);
+    c->odtx = r;
+    c->trans = 1;
+    if (vb_mts_tx_enlist(tx, &odtx_ops, r)) { lbo_autocommit(c->odbc, 1); c->trans = 0; c->odtx = 0; vb_orelease((vbobj)c); free(r); }
+}
+
 /* ---------------------------------------------------------------- OpenSchema */
 static int schema_type(int sqltype)             /* DATA_TYPE of the schema rowsets: the OLE DB type */
 {

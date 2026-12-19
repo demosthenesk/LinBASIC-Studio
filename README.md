@@ -4,6 +4,22 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **Since 2.1.6**: **MTS / COM+: real transactions, roles and object pooling** in the programs of LinBASIC Studio
+> (Linux and Windows). The ADO connections and DAO databases that an object of a transaction opens - Jet files,
+> SQLite files, the installable ISAMs, ODBC data sources - are enlisted in it, as SQL Server's under MSDTC, and the
+> end of the transaction commits them all in two phases or rolls them all back: an aborted transaction leaves no
+> change in any of them (a coordinator's log and the prepared copy of each Jet file finish a commit a program left
+> between its phases). `BeginTrans` of an enlisted connection gives `XACT_E_XTIONEXISTS`, an object activated in a
+> doomed transaction `CONTEXT_E_ABORTING`, `ContextInfo.GetTransaction` an object. The applications of COM+ - roles
+> and their members, access checks, Just-In-Time activation, object pooling - are kept in `<Component>.complus` next
+> to the program, which `lbvc --complus-admin` edits as Component Services edits the catalog and `lbvc --complus`
+> turns into the same application in COM+ itself: `IsSecurityEnabled`, `IsCallerInRole` (and
+> `CONTEXT_E_ROLENOTFOUND`), `SecurityProperty`, the `SecurityCallContext` with its identities, error 70 for a caller
+> in no role of a component; `ObjectControl_CanBePooled`, `MinPoolSize` objects made when the application starts,
+> `MaxPoolSize` and `CreationTimeout` (`CO_E_ACTIVATIONFAILED_TIMEOUT`). Checked against VB6 under COM+ 1.0 (Windows
+> XP, with SQL Server 7 under MSDTC) and COM+ 1.5 (Windows 7), line for line, on Linux, 32-bit Windows 7 and XP and
+> 64-bit Windows 7 (see [MTS and COM+](#mts-and-com)).
+
 > **2.1.6**: **Replication: the changes of the design reach the replicas.** A Design Master records each change
 > of its design in `MSysSchChange` as Jet 4 records it - a new table, a table made replicable or local later
 > (`Replicable = "T"` / `"F"` on a TableDef), a field added (`ALTER TABLE ... ADD`, `Fields.Append`), dropped or
@@ -3685,11 +3701,14 @@ as COM+ runs them when the DLL is installed in a library application (as VB6 sho
 * the transactions: `RequiresTransaction` takes the transaction of the object that makes it, or starts one (its
   root); `UsesTransaction` takes it if there is one; `RequiresNewTransaction` always starts one; `NoTransactions` and
   `NotAnMTSObject` none. The transaction ends with its root; a vote to abort (`SetAbort`, or `DisableCommit` when the
-  object goes) dooms it, and the root's `SetComplete` then gives the client `mtsErrCtxAborted` (-2147164158). There is
-  no real transaction: no database or other resource manager takes part (`ContextInfo.GetTransaction` is Nothing);
-* `ContextInfo` gives the IDs of the context, activity and transaction; `IsSecurityEnabled` is False and
-  `IsCallerInRole` True (a library application without access checks); `Security` gives `DOMAIN\user` (on Linux the
-  computer's name and the user); `SafeRef(Me)` is `Me`;
+  object goes) dooms it, and the root's `SetComplete` then gives the client `mtsErrCtxAborted` (-2147164158). An
+  object first activated in a transaction that is already doomed gets `CONTEXT_E_ABORTING` (-2147164157) at that
+  call, and the `Commit` of a doomed `TransactionContext` fails at once, leaving its objects to their clients;
+* the transactions are real for the databases of the program (below); `ContextInfo.GetTransaction` is an object
+  (`TypeName` "Unknown", as COM+'s `ITransaction`);
+* `ContextInfo` gives the IDs of the context, activity and transaction; `Security` gives `DOMAIN\user` (on Linux the
+  computer's name and the user); `SafeRef(Me)` is `Me`; without a catalog (below) every class is in a library
+  application without access checks: `IsSecurityEnabled` is False and `IsCallerInRole` True;
 * `SharedPropertyGroupManager` (the Shared Property Manager: groups and properties of the process) and
   `TransactionContext` (`CreateInstance`, `Commit`, `Abort`), also by `CreateObject("MTxSpm.SharedPropertyGroupManager")`
   and `CreateObject("TxCtx.TransactionContext")`.
@@ -3713,13 +3732,104 @@ Private Sub ObjectControl_Deactivate(): End Sub
 Private Function ObjectControl_CanBePooled() As Boolean: End Function
 ```
 
+**The transactions of the databases.** An ADO `Connection` or a DAO `Database` that the code of a transaction opens
+(an object of a class with `RequiresTransaction`, `UsesTransaction` or `RequiresNewTransaction` in a transaction, an
+object a `TransactionContext` made) is enlisted in that transaction at once, as OLE DB's service components enlist a
+connection of SQL Server under MSDTC - a Jet file, a SQLite file, an installable ISAM (dBASE, Text, Excel ...), an
+ODBC data source:
+
+* its changes from then on belong to the transaction: they are kept apart until it ends (other connections see the
+  data as it was), `Close` keeps the database open for the transaction, and another connection of the same
+  transaction to the same file uses the same database (the root and its children do not lock out each other);
+  `BeginTrans` of an enlisted connection gives -2147168237 "Cannot start more transactions on this session."
+  (`XACT_E_XTIONEXISTS`, as SQL Server's provider);
+* when the root commits, the coordinator (`runtime/mts.c`) asks every database to prepare: a Jet file writes what it
+  will be into `<file>.lbtx`; an ODBC data source, which has no phase 1, commits after all the others prepared (one
+  ODBC data source in a transaction keeps it atomic); the coordinator's log then names the prepared files and every
+  database commits. A database that cannot prepare aborts them all, and the root's `SetComplete` gives
+  `mtsErrCtxAborted`. A vote to abort rolls them all back: **an aborted transaction leaves no change in any of the
+  databases**;
+* a program that ends between the two phases leaves `<file>.lbtx`: the next program that opens the Jet file puts it
+  in place when the coordinator's log committed it, and throws it away when not. The log is in `LINBASIC_DTC_LOG`,
+  else `~/.local/state/linbasic-studio/dtc` (Linux) or `%LOCALAPPDATA%\LinBASIC Studio\dtc` (Windows);
+* `"OLE DB Services=-4"` (or another value without `DBPROPVAL_OS_TXNENLISTMENT`, 2) in a connection string opens a
+  connection that is not enlisted.
+
+Microsoft's Jet provider takes no part in COM+ transactions: in VB6, `Open` of a Jet connection inside a transaction
+fails with -2147467262 (`E_NOINTERFACE`), and DAO is no part of them; VB6's programs under COM+ use SQL Server (or
+another provider of MSDTC) for that. The same program in LinBASIC Studio gives with `.mdb` files the lines VB6 gives
+with SQL Server (the test `tests/comp/c_mts54`).
+
+**The catalog: applications, roles, object pooling.** The settings that COM+ keeps in its catalog for a component are
+in `<Component>.complus` (an INI file) next to the program - every `*.complus` of its folder, or the files and
+folders of `LINBASIC_COMPLUS` - and `lbvc --complus-admin` edits it as Component Services edits COM+'s catalog:
+
+```ini
+; Orders.complus - the COM+ application of the component Orders
+[Application]
+Name = OrdersApp
+Activation = Library
+AccessChecks = 1                    ; role-based security
+AccessChecksLevel = 1               ; 0: of the process, 1: of the process and of the components
+
+[Role Managers]
+Users = %USERDOMAIN%\%USERNAME%, OFFICE\anna
+
+[Role Readers]
+Users = Everyone
+
+[Component Orders.COrder]
+AccessChecks = 1
+Roles = Managers, Readers
+JustInTimeActivation = 1
+Transaction = Required              ; NotSupported, Supported, Required, RequiresNew (else MTSTransactionMode)
+
+[Component Orders.CStock]
+ThreadingModel = Both               ; COM+ pools only classes without thread affinity
+ObjectPooling = 1
+MinPoolSize = 2
+MaxPoolSize = 10
+CreationTimeout = 5000
+```
+
+```sh
+lbvc --complus-admin Orders.complus new Orders.vbp          # the creatable classes, their transactions
+lbvc --complus-admin Orders.complus role add Managers
+lbvc --complus-admin Orders.complus member add Managers 'OFFICE\anna'
+lbvc --complus-admin Orders.complus component Orders.COrder AccessChecks=1 Roles=Managers
+lbvc --complus-admin Orders.complus                          # shows it, and what COM+ would refuse
+lbvc --complus-admin Orders.complus vbs Orders.dll           # the same application in COM+ itself (COMAdmin)
+```
+
+* **roles**: with the access checks of the application at the level of its components and those of a component,
+  `IsSecurityEnabled` is True, `IsCallerInRole` tells whether the caller (the user of the program, `DOMAIN\user`; on
+  Linux the computer's name and the user) is a member of a role - a user, `Everyone`, a group of Windows the user is
+  in, a group of the system on Linux; `%USERDOMAIN%`, `%USERNAME%` stand for the user - and a role the application
+  has not gives `CONTEXT_E_ROLENOTFOUND` (-2147164148). A call from outside the application into a class whose roles
+  have not the caller gives error 70 "Permission denied". `GetSecurityCallContext` gives the caller as COM+ does
+  (`Count` 5; `NumCallers` 1, `MinAuthenticationLevel` 6; `DirectCaller`, `OriginalCaller` and `Callers` with
+  `AccountName`, `AuthenticationService` 10, `ImpersonationLevel` 2, `AuthenticationLevel` 6; `IsUserInRole`);
+* **object pooling**: COM+ pools the objects of a class with `ObjectPooling = 1` and no thread affinity
+  (`ThreadingModel = Both`, `Free` or `Neutral`): when the application starts (its first object) it makes
+  `MinPoolSize` objects of each pooled class (their `Class_Initialize`); an object comes from the pool (the last one
+  put back first) or is made while the class has fewer than `MaxPoolSize` objects, else the request waits
+  `CreationTimeout` milliseconds and gives -2147164124 (`CO_E_ACTIVATIONFAILED_TIMEOUT`, "Automation error" and the
+  text of COM+); with Just-In-Time activation the object is taken when the client makes it and goes back at each
+  `SetComplete` / `SetAbort` - `ObjectControl_Deactivate`, then `ObjectControl_CanBePooled`: True puts it back as it
+  is (its fields, without `Class_Terminate`), False ends it (and the pool is made up to `MinPoolSize` again) - and
+  the next call takes one again (`Activate`); without it, the object is activated when it is made and goes back when
+  the client lets it go. COM+ refuses pooling for an apartment-threaded class, as VB6's classes are
+  (`ObjectPoolingEnabled`: 0x8011043F) - so does LinBASIC Studio without `ThreadingModel = Both`, and
+  `lbvc --complus-admin` says so.
+
 **On Windows, in COM+ itself:** an ActiveX DLL made for Windows writes the transaction of each class into its type
 library as VB6 does, so COM+ gives it to the component when the DLL is installed; inside a COM+ application
 `GetObjectContext` is the context of COM+ and the objects are COM+'s (VB6's programs, scripts and LinBASIC
 programs use them as VB6's). `lbvc --complus APP` installs the DLL it makes in the COM+ application APP (a library
 application; `--complus-server`: a server application) and writes `<dll>.complus.vbs`, the same script for another
 computer (`cscript Orders.complus.vbs`, as an administrator; `/remove` removes the application); Component Services
-(`dcomcnfg`) does it too:
+(`dcomcnfg`) does it too. With a catalog of the component (`Orders.complus` next to the project or the DLL) the
+script also makes its roles, their members and the settings of its classes:
 
 ```sh
 lbvc --target win32 --complus Orders Orders.vbp     # Orders.dll and Orders.complus.vbs
@@ -4713,9 +4823,6 @@ network and no access to your desktop session or your screen.
     replicable, Jet resolves them by record (the Design Master's version wins, the other goes to the conflict table),
     and a change a LinBASIC program made in a replica before Jet first opened it can then be lost when another
     replica changed another field of the same record (see [Replication](#replication))
-  * the real transactions of MTS / COM+ in a program of LinBASIC Studio (no resource manager takes part: the votes
-    decide only what the objects see), the security of a COM+ application (roles) and object pooling - except in
-    COM+ itself on Windows (see [MTS and COM+](#mts-and-com))
   * setup programs: the Package and Deployment Wizard makes portable packages (an AppImage, a folder or
     an archive)
   * the add-ins DTC Framework Registrar, Source Code Control, ActiveX Doc Migration Wizard, T-SQL Debugger,

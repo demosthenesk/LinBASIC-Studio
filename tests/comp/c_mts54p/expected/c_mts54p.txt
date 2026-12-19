@@ -1,0 +1,75 @@
+== Phase 54 pooling 
+-- CPool (Just-In-Time activation, pool 2 to 3, 1500 ms)
+    CPool#1 Initialize
+    CPool#2 Initialize
+  new 1: made
+    CPool#1 Activate
+  p1 Hit(False): #1 n=1
+  new 2: made
+    CPool#2 Activate
+  p2 Hit(False): #2 n=1
+    CPool#3 Initialize
+  new 3: made
+    CPool#3 Activate
+  p3 Hit(False): #3 n=1
+  new 4: err -2147164124 Automation error
+COM+ activation failed because the activation could not be completed in the specified amount of time.  (waited)
+    CPool#2 Deactivate
+    CPool#2 CanBePooled
+  p2 Hit(True): #2 n=2
+  new 4: made
+    CPool#2 Activate
+  p4 Hit(False): #2 n=3
+  p2 Hit(False): err -2147164124 Automation error
+COM+ activation failed because the activation could not be completed in the specified amount of time. 
+    CPool#1 Deactivate
+    CPool#1 CanBePooled
+  p1 Hit(True): #1 n=2
+    CPool#3 Deactivate
+    CPool#3 CanBePooled
+  p3 Hit(True): #3 n=2
+    CPool#2 Deactivate
+    CPool#2 CanBePooled
+  p4 Hit(True): #2 n=4
+    CPool#2 Activate
+  p2 Hit(False): #2 n=5
+    CPool#3 Activate
+  p1 Hit(False): #3 n=3
+    CPool#2 Deactivate
+    CPool#2 CanBePooled
+  p2 Hit(True): #2 n=6
+    CPool#3 Deactivate
+    CPool#3 CanBePooled
+  p1 Hit(True): #3 n=4
+  all released
+  new again: made
+    CPool#3 Activate
+    CPool#3 Deactivate
+    CPool#3 CanBePooled
+  Hit(True): #3 n=5
+  new again 2: made
+    CPool#3 Activate
+  Hit(False): #3 n=6
+    CPool#2 Activate
+  Hit(False): #2 n=7
+    CPool#2 Deactivate
+    CPool#2 CanBePooled
+  Hit(True): #2 n=8
+    CPool#3 Deactivate
+    CPool#3 CanBePooled
+  Hit(True): #3 n=7
+  released
+-- CPoolN (no Just-In-Time activation, pool 0 to 2, 1000 ms)
+    CPoolN#4 Initialize
+    CPoolN#4 Activate
+  new 1: made
+  p1 Hit(False): #4 n=1
+    CPoolN#5 Initialize
+    CPoolN#5 Activate
+  new 2: made
+  p2 Hit(False): #5 n=1
+  new 3: err -2147164124 Automation error
+COM+ activation failed because the activation could not be completed in the specified amount of time.  (waited)
+  p2 Hit(False): #5 n=2
+  p1 Hit(False): #4 n=2
+== end

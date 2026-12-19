@@ -1,0 +1,3 @@
+VBGROUP 5.0
+StartupProject=Client\Cli54.vbp
+Project=Lib\Mts54.vbp

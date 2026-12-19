@@ -458,7 +458,22 @@ int vb_component_has(const char *lowprogid);            /* a class of a componen
 /* MTS / COM+ (mts.c, Phase 40): the context of COM+ for the configured classes of an ActiveX DLL compiled into the
    program; the classes of the COM+ Services Type Library (cgen.OWN_COCLASSES) */
 vbobj vb_mts_new(const vb_class *cls, int attr);
+vbobj vb_mts_new2(const vb_class *cls, int attr, const char *lowprogid);   /* Phase 54: with its catalog entry */
 vbobj vb_mts_getobjectcontext(void);
+const vb_class *vb_component_cls(const char *lowprogid, int *attr);       /* a class of a component, or 0 */
+/* Phase 54: the transactions of COM+ for the databases of the runtime - the resource managers (ADO / DAO connections,
+   mts.c and runtime/db/dtx.inc) of the transaction of the code that runs, and its two-phase commit */
+typedef struct vb_rm_ops {
+    int (*prepare)(void *rm, char *err, int cap);  /* phase 1: 0 = ready to commit (its changes kept until the end) */
+    void (*commit)(void *rm);                       /* phase 2 */
+    void (*abort)(void *rm);
+    const char *(*stage)(void *rm);                 /* the file phase 1 wrote (the coordinator's log names it), or 0 */
+    int last;                                       /* 1: no phase 1 (an ODBC connection): committed before the others */
+} vb_rm_ops;
+void *vb_mts_tx_current(void);                          /* the transaction the code runs in (0: none) */
+int vb_mts_tx_enlist(void *tx, const vb_rm_ops *ops, void *rm);
+int vb_mts_tx_committed_stage(const char *stage);       /* recovery: the coordinator's log committed this file */
+void vb_mts_tx_stage_done(const char *stage);           /* its file is in place: the log forgets it */
 const vb_class *vb_mts_appserver_class(void);           /* AppServer: GetObjectContext, SafeRef (an appobject) */
 const vb_class *vb_mts_secappobj_class(void);           /* GetSecurityCallContextAppObject */
 const vb_class *vb_mts_txctx_class(void);               /* TransactionContext(Ex) */

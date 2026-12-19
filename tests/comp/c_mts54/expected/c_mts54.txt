@@ -1,0 +1,339 @@
+== Phase 54 
+== transactions
+-- t01: root complete
+  CTx#1 Initialize tx=True
+  CTx#1 Activate tx=True
+  CTx#1 Work complete tx=True
+  CTx#1 Deactivate
+  CTx#1 Terminate
+  call: ok
+  released
+  rows t01: A=1 B=1
+-- t02: root abort
+  CTx#2 Initialize tx=True
+  CTx#2 Activate tx=True
+  CTx#2 Work abort tx=True
+  CTx#2 Deactivate
+  CTx#2 Terminate
+  call: ok
+  released
+  rows t02: A=0 B=0
+-- t03: root raise
+  CTx#3 Initialize tx=True
+  CTx#3 Activate tx=True
+  CTx#3 Work raise tx=True
+  CTx#3 Deactivate
+  CTx#3 Terminate
+  call: err -2147221450 the work failed (Mts54.CTx)
+  released
+  rows t03: A=0 B=0
+-- t04: root raiseonly
+  CTx#4 Initialize tx=True
+  CTx#4 Activate tx=True
+  CTx#4 Work raiseonly tx=True
+  call: err -2147221449 an error without a vote (Mts54.CTx)
+  CTx#4 Deactivate
+  CTx#4 Terminate
+  released
+  rows t04: A=1 B=1
+-- t05: root none
+  CTx#5 Initialize tx=True
+  CTx#5 Activate tx=True
+  CTx#5 Work none tx=True
+  call: ok
+  CTx#5 Deactivate
+  CTx#5 Terminate
+  released
+  rows t05: A=1 B=1
+-- t06: root disable
+  CTx#6 Initialize tx=True
+  CTx#6 Activate tx=True
+  CTx#6 Work disable tx=True
+  call: ok
+  CTx#6 Deactivate
+  CTx#6 Terminate
+  released
+  rows t06: A=0 B=0
+-- t07: root complete, child Mts54.CChild complete
+  CTx#7 Initialize tx=True
+  CTx#7 Activate tx=True
+    CChild#1 Initialize tx=True
+    CChild#1 Activate tx=True
+    CChild#1 Store complete tx=True
+    CChild#1 Deactivate
+    CChild#1 Terminate
+  CTx#7 Nested child ok, complete
+  CTx#7 Deactivate
+  CTx#7 Terminate
+  call: ok
+  released
+  rows t07: A=1 B=1
+-- t08: root complete, child Mts54.CChild abort
+  CTx#8 Initialize tx=True
+  CTx#8 Activate tx=True
+    CChild#2 Initialize tx=True
+    CChild#2 Activate tx=True
+    CChild#2 Store abort tx=True
+    CChild#2 Deactivate
+    CChild#2 Terminate
+  CTx#8 Nested child ok, complete
+  CTx#8 Deactivate
+  CTx#8 Terminate
+  CTx#9 Initialize tx=True
+  call: err -2147164158 Method '~' of object '~' failed (Cli54)
+  CTx#9 Terminate
+  released
+  rows t08: A=0 B=0
+-- t09: root abort, child Mts54.CChild complete
+  CTx#10 Initialize tx=True
+  CTx#10 Activate tx=True
+    CChild#3 Initialize tx=True
+    CChild#3 Activate tx=True
+    CChild#3 Store complete tx=True
+    CChild#3 Deactivate
+    CChild#3 Terminate
+  CTx#10 Nested child ok, abort
+  CTx#10 Deactivate
+  CTx#10 Terminate
+  call: ok
+  released
+  rows t09: A=0 B=0
+-- t10: root complete, child Mts54.CChild disable
+  CTx#11 Initialize tx=True
+  CTx#11 Activate tx=True
+    CChild#4 Initialize tx=True
+    CChild#4 Activate tx=True
+    CChild#4 Store disable tx=True
+    CChild#4 Deactivate
+    CChild#4 Terminate
+  CTx#11 Nested child ok, complete
+  CTx#11 Deactivate
+  CTx#11 Terminate
+  CTx#12 Initialize tx=True
+  call: err -2147164158 Method '~' of object '~' failed (Cli54)
+  CTx#12 Terminate
+  released
+  rows t10: A=0 B=0
+-- t11: root abort, child Mts54.CNewTx complete
+  CTx#13 Initialize tx=True
+  CTx#13 Activate tx=True
+    CNewTx#1 Initialize tx=True
+    CNewTx#1 Activate tx=True
+    CNewTx#1 Store complete tx=True
+    CNewTx#1 Deactivate
+    CNewTx#1 Terminate
+  CTx#13 Nested child ok, abort
+  CTx#13 Deactivate
+  CTx#13 Terminate
+  call: ok
+  released
+  rows t11: A=0 B=1
+-- t12: root complete, child Mts54.CNewTx abort
+  CTx#14 Initialize tx=True
+  CTx#14 Activate tx=True
+    CNewTx#2 Initialize tx=True
+    CNewTx#2 Activate tx=True
+    CNewTx#2 Store abort tx=True
+    CNewTx#2 Deactivate
+    CNewTx#2 Terminate
+  CTx#14 Nested child ok, complete
+  CTx#14 Deactivate
+  CTx#14 Terminate
+  call: ok
+  released
+  rows t12: A=1 B=0
+-- t13: root abort, child Mts54.CNoTx none
+  CTx#15 Initialize tx=True
+  CTx#15 Activate tx=True
+    CNoTx#1 Initialize tx=False
+    CNoTx#1 Activate tx=False
+    CNoTx#1 Store none tx=False
+    CNoTx#1 Deactivate
+    CNoTx#1 Terminate
+  CTx#15 Nested child ok, abort
+  CTx#15 Deactivate
+  CTx#15 Terminate
+  call: ok
+  released
+  rows t13: A=0 B=1
+-- t14: root complete, child *Mts54.CChild complete
+  CTx#16 Initialize tx=True
+  CTx#16 Activate tx=True
+    CChild#5 Initialize tx=True
+    CChild#5 Activate tx=True
+    CChild#5 Store complete tx=True
+    CChild#5 Deactivate
+    CChild#5 Terminate
+  CTx#16 Nested child ok, complete
+  CTx#16 Deactivate
+  CTx#16 Terminate
+  call: ok
+  released
+  rows t14: A=1 B=1
+-- t15: root abort, child *Mts54.CChild complete
+  CTx#17 Initialize tx=True
+  CTx#17 Activate tx=True
+    CChild#6 Initialize tx=True
+    CChild#6 Activate tx=True
+    CChild#6 Store complete tx=True
+    CChild#6 Deactivate
+    CChild#6 Terminate
+  CTx#17 Nested child ok, abort
+  CTx#17 Deactivate
+  CTx#17 Terminate
+  call: ok
+  released
+  rows t15: A=0 B=0
+-- t16: root complete, child Mts54.CChild raise
+  CTx#18 Initialize tx=True
+  CTx#18 Activate tx=True
+    CChild#7 Initialize tx=True
+    CChild#7 Activate tx=True
+    CChild#7 Store raise tx=True
+    CChild#7 Deactivate
+    CChild#7 Terminate
+  CTx#18 Nested child err -2147221450 the work failed, complete
+  CTx#18 Deactivate
+  CTx#18 Terminate
+  CTx#19 Initialize tx=True
+  call: err -2147164158 Method '~' of object '~' failed (Cli54)
+  CTx#19 Terminate
+  released
+  rows t16: A=0 B=0
+-- t17: two calls, DisableCommit then EnableCommit + SetComplete
+  CTx#20 Initialize tx=True
+  CTx#20 Activate tx=True
+  CTx#20 Work disable tx=True
+  call: ok
+  call: tx=True info.tx=True transaction=Unknown deactivate=False vote=0
+  CTx#20 Deactivate
+  CTx#20 Terminate
+  call: tx=True info.tx=True transaction=Unknown deactivate=True vote=0
+  released
+  rows t17: A=1 B=1
+-- t18: the flags
+  CTx#21 Initialize tx=True
+  CTx#21 Activate tx=True
+  call: none: tx=True info.tx=True transaction=Unknown deactivate=False vote=0
+  call: disable: tx=True info.tx=True transaction=Unknown deactivate=False vote=1
+  call: enable: tx=True info.tx=True transaction=Unknown deactivate=False vote=0
+  call: State(False, 1): deactivate=False vote=1
+  call: State(False, 0): deactivate=False vote=0
+  CTx#21 Deactivate
+  CTx#21 Terminate
+  call: State(True, 0): deactivate=True vote=0
+  CTx#22 Initialize tx=True
+  CTx#22 Activate tx=True
+  CTx#22 Deactivate
+  CTx#22 Terminate
+  call: abort: tx=True info.tx=True transaction=Unknown deactivate=True vote=1
+  released
+-- t19: BeginTrans of a connection of the transaction, then SetAbort
+  CTx#23 Initialize tx=True
+  CTx#23 Activate tx=True
+  call: BeginTrans err -2147168237 Cannot start more transactions on this session., seen 1
+  CTx#23 Deactivate
+  CTx#23 Terminate
+  call: tx=True info.tx=True transaction=Unknown deactivate=True vote=1
+  rows t19: A=0 B=0
+-- t20: TransactionContext, Commit
+    CChild#8 Initialize tx=True
+    CChild#8 Activate tx=True
+    CChild#8 Store none tx=True
+  call: ok
+    CChild#9 Initialize tx=True
+    CChild#9 Activate tx=True
+    CChild#9 Store none tx=True
+  call: ok
+    CChild#8 Deactivate
+    CChild#8 Terminate
+    CChild#9 Deactivate
+    CChild#9 Terminate
+  Commit ok
+  rows t20: A=1 B=1
+-- t21: TransactionContext, Abort
+    CChild#10 Initialize tx=True
+    CChild#10 Activate tx=True
+    CChild#10 Store none tx=True
+  call: ok
+    CChild#11 Initialize tx=True
+    CChild#11 Activate tx=True
+    CChild#11 Store none tx=True
+  call: ok
+    CChild#10 Deactivate
+    CChild#10 Terminate
+    CChild#11 Deactivate
+    CChild#11 Terminate
+  Abort ok
+  rows t21: A=0 B=0
+-- t22: TransactionContext, Commit, a child votes abort
+    CChild#12 Initialize tx=True
+    CChild#12 Activate tx=True
+    CChild#12 Store abort tx=True
+    CChild#12 Deactivate
+    CChild#12 Terminate
+  call: ok
+    CChild#13 Initialize tx=True
+    CChild#13 Activate tx=True
+  call: err -2147164157 Method '~' of object '~' failed (Cli54)
+  Commit err -2147164158 Method '~' of object '~' failed (Cli54)
+    CChild#13 Deactivate
+    CChild#13 Terminate
+  rows t22: A=0 B=0
+-- t23: an object without a transaction
+    CNoTx#2 Initialize tx=False
+    CNoTx#2 Activate tx=False
+    CNoTx#2 Store abort tx=False
+    CNoTx#2 Deactivate
+    CNoTx#2 Terminate
+  call: ok
+  rows t23 (object kept): A=1 B=0
+  released
+== roles
+  Roles: sec=True Managers=True Readers=True Nobody=False Nope=err -2147164148
+  Names: the same DOMAIN\user
+  CallCtx: count=5 sec=True Managers=True Nobody=False NumCallers=1 MinAuthenticationLevel=6 AccountName=DOMAIN\user AuthenticationService=10 ImpersonationLevel=2 AuthenticationLevel=6 Callers=1 IsUserInRole=True
+  CLocked: made
+  CLocked.Hello err 70 Permission denied (Cli54)
+== pooling
+    CPool#1 Initialize
+    CPool#1 Activate
+  call: new 1: #1 n=1
+    CPool#2 Initialize
+    CPool#2 Activate
+  call: new 2: #2 n=1
+    CPool#3 Initialize
+    CPool#3 Activate
+  call: new 3: #3 n=1
+    CPool#4 Initialize
+    CPool#4 Activate
+  call: new 4: #4 n=1
+  p1 released
+    CPool#1 Deactivate
+    CPool#1 Terminate
+    CPool#5 Initialize
+    CPool#4 Deactivate
+    CPool#4 Terminate
+    CPool#5 Activate
+  call: new 4: #5 n=1
+    CPool#2 Deactivate
+    CPool#2 Terminate
+  call: p2 Hit(True): #2 n=2
+    CPool#6 Initialize
+    CPool#6 Activate
+  call: p2 Hit(False): #6 n=1
+    CPool#3 Deactivate
+    CPool#3 Terminate
+  call: p3 Hit(True): #3 n=2
+  call: p4 Hit(False): #5 n=2
+    CPool#6 Deactivate
+    CPool#6 Terminate
+    CPool#5 Deactivate
+    CPool#5 Terminate
+  all released
+    CPool#7 Initialize
+    CPool#7 Activate
+    CPool#7 Deactivate
+    CPool#7 Terminate
+  call: new again: #7 n=1
+== end

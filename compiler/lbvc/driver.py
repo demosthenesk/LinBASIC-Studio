@@ -1670,15 +1670,20 @@ WScript.Echo "{dll} installed in the COM+ application {app}"
 """
 
 
-def complus_install(dll, app, server=False):
+def complus_install(dll, app, server=False, catalog=None):
     """--complus APP: the script that installs the COM server dll in a COM+ application (next to it), run here on
-    Windows (cscript; the rights of an administrator)"""
+    Windows (cscript; the rights of an administrator). Phase 54: with the catalog of the component (<Project>.complus
+    next to the project or the DLL, lbvc --complus-admin) the script makes its roles and the settings of its classes too"""
     name = os.path.splitext(os.path.basename(dll))[0]
     vbs = os.path.join(os.path.dirname(os.path.abspath(dll)), name + '.complus.vbs')
-    text = COMPLUS_VBS.format(name=name, dll=os.path.basename(dll), app=app.replace('"', ''),
-                              kind='a server' if server else 'a library', activation=1 if server else 0)
-    with open(vbs, 'w', encoding='cp1252', newline='\r\n') as f:
-        f.write(text)
+    if catalog and os.path.exists(catalog):
+        from . import complus
+        complus.vbs(complus.Catalog(catalog), dll, vbs, app_name=app.replace('"', ''), server=server or None)
+    else:
+        text = COMPLUS_VBS.format(name=name, dll=os.path.basename(dll), app=app.replace('"', ''),
+                                  kind='a server' if server else 'a library', activation=1 if server else 0)
+        with open(vbs, 'w', encoding='cp1252', newline='\r\n') as f:
+            f.write(text)
     if os.name == 'nt':
         r = subprocess.run(['cscript', '//nologo', vbs], capture_output=True, text=True)
         sys.stderr.write(r.stdout + r.stderr)
@@ -1690,6 +1695,10 @@ def complus_install(dll, app, server=False):
 
 
 def main(argv=None):
+    args = sys.argv[1:] if argv is None else list(argv)
+    if args and args[0] == '--complus-admin':   # Phase 54: the COM+ catalog of a component (complus.py)
+        from . import complus
+        return complus.main(args[1:])
     ap = argparse.ArgumentParser(prog='lbvc', description='LinBASIC Studio VB6 compiler')
     ap.add_argument('inputs', nargs='+', help='a .vbp project (or a .MAK of VB3), or .bas modules')
     ap.add_argument('-o', '--output', help='executable to write')
@@ -1871,7 +1880,12 @@ def main(argv=None):
         how = f"{os.path.basename(out)} /regserver" if ext == '.exe' else "regsvr32"
         sys.stderr.write(f"lbvc: COM server {out} made ({a.target}); register it with {how}\n")
         if a.complus and ext == '.dll':
-            complus_install(out, a.complus, a.complus_server)
+            cat = None                          # (Phase 54: the catalog of the component, if it has one)
+            for d in (os.path.dirname(os.path.abspath(a.inputs[0])), os.path.dirname(os.path.abspath(out))):
+                for n in (getattr(csrc, 'project_name', '') or '', os.path.splitext(os.path.basename(out))[0]):
+                    if n and os.path.exists(os.path.join(d, n + '.complus')) and not cat:
+                        cat = os.path.join(d, n + '.complus')
+            complus_install(out, a.complus, a.complus_server, cat)
         return 0
     if csrc.component:                          # an ActiveX DLL: no program of its own; Make registers it
         with tempfile.TemporaryDirectory(prefix='lbvc-') as td:

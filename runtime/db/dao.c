@@ -19,6 +19,8 @@ static void odbc_forget_dsn(const char *dsn);   /* daoodbc.inc */
 #endif
 
 static int db_export(ddb *d);
+static int dtx_close_later(ddb *d);            /* Phase 54 (dtx.inc) */
+static void dtx_recover(const char *file);
 static void jet_track(ddb *d);
 static void jet_compact(const char *a, const char *b, int compact, int opts, const char *locale);
 static char *jet_copy_path(const char *file);
@@ -799,7 +801,11 @@ static vbvar ws_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbva
         if (!dao_missing(argc, argv, 1)) excl = vb_v2bool(argv[1]) != 0 && argv[1].vt != VT_I4 ? 1 : 0;
         if (!dao_missing(argc, argv, 2)) ro = vb_v2bool(argv[2]) != 0;
         char *cn = dao_missing(argc, argv, 3) ? "" : dao_str(argv[3]);
-        vbobj d = db_open(w, p, excl, ro, cn);
+        vbobj d = dao_dtx_shared(p, cn);        /* (Phase 54: the transaction of COM+ of the code has it open) */
+        if (!d) {
+            d = db_open(w, p, excl, ro, cn);
+            if (d) dao_dtx_enlist(d, p, cn);    /* (in the transaction of COM+ of the code, if any) */
+        }
         return d ? dao_retobj(d) : vb_v_empty();
     }
     if (!strcmp(name, "createdatabase")) {
@@ -1495,6 +1501,7 @@ static vbobj db_open(dws *w, const char *path, int exclusive, int ro, const char
     char *use = file;
     int jet = mdb_is_jet(file);
     char *jetpw = 0;
+    if (jet) dtx_recover(file);                 /* (Phase 54: a transaction that ended between its two phases) */
     if (jet && !jet_pw_ok(file, connect, &jetpw)) {
         free(file);
         vb_orelease((vbobj)d);
@@ -1566,6 +1573,7 @@ static vbobj db_open(dws *w, const char *path, int exclusive, int ro, const char
 static void db_close(ddb *d)
 {
     if (d->closed) return;
+    if (dtx_close_later(d)) return;             /* (enlisted in a transaction of COM+: closed at its end) */
     while (d->rss->n) rs_close((drs *)vb_oid(d->rss->items[0]));
     if (!d->trans && sqlite3_get_autocommit(d->db)) {
         /* (an error of the flush is not raised by Close; an error raised before stays) */
@@ -1838,6 +1846,8 @@ static int db_execute2(ddb *d, const char *sql, int options, vbobj qd, long *aff
     jsql_free(&j);
     return 0;
 }
+
+#include "dtx.inc"                             /* Phase 54: the transactions of COM+ */
 
 /* ---------------------------------------------------------------- for ADO (ado.c) */
 /* a database file opened as DAO opens it: the Database (borrowed: Workspaces(0).Databases keeps it) or 0 */

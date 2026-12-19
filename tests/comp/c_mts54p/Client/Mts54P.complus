@@ -1,0 +1,22 @@
+; The COM+ catalog of the component Mts54P (LinBASIC Studio, Phase 54): the library application Mts54pool of the
+; oracle (VB-TESTS\DEV-54\p1: Pool54.cs, a component without thread affinity). lbvc --complus-admin shows it.
+[Application]
+Name = Mts54pool
+Activation = Library
+AccessChecks = 0
+
+[Component Mts54P.CPool]
+ThreadingModel = Both
+JustInTimeActivation = 1
+ObjectPooling = 1
+MinPoolSize = 2
+MaxPoolSize = 3
+CreationTimeout = 1500
+
+[Component Mts54P.CPoolN]
+ThreadingModel = Both
+JustInTimeActivation = 0
+ObjectPooling = 1
+MinPoolSize = 0
+MaxPoolSize = 2
+CreationTimeout = 1000
