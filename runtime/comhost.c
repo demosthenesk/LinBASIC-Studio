@@ -542,29 +542,7 @@ static int val_changed(vbvar a, vbvar b)
 }
 
 /* ---------------------------------------------------------------- errors (as raise_com of com.c) */
-static vb_i32 number_of_hr(vb_u32 hr)
-{
-    switch (hr) {
-    case 0x80020003: case 0x80020006: return 438;
-    case 0x8002000E: return 450;
-    case 0x80020005: return 13;
-    case 0x8002000F: return 449;
-    case 0x8002000A: return 6;
-    case 0x80020008: return 458;
-    case 0x8002000B: return 9;
-    case 0x80020011: return 451;
-    case 0x80020012: return 11;
-    case 0x8002000D: return 10;
-    case 0x80020007: return 446;
-    case 0x8007000E: return 7;
-    case 0x80004002: return 430;
-    case 0x80070057: return 5;
-    case 0x80070005: return 70;
-    case 0x800706BA: return 462;
-    }
-    if ((hr & 0xFFFF0000u) == 0x800A0000u) return (vb_i32)(hr & 0xFFFF);
-    return (vb_i32)hr;
-}
+static vb_i32 number_of_hr(vb_u32 hr) { return vb_com_err_of_hr((vb_i32)hr); }   /* (VB6's table: comerr.inc) */
 static int not_there(vb_u32 hr)                 /* class not registered, its DLL missing: 429 */
 {
     return hr == 0x80040154u || hr == 0x800401F3u || hr == 0x80080005u || hr == 0x8007007Eu;
@@ -584,12 +562,26 @@ static void raise_parts(vb_u32 hr, vb_i32 vbnum, const char *src, const char *de
     vb_release(m);
 }
 static void raise_gone(void) { vb_raise(462); }   /* RPC_S_SERVER_UNAVAILABLE, as VB6 (oracle c_errtxt) */
-/* ERR of the host; create: CreateObject / New (429 for a class that is not there) */
+/* ERR of the host; create: CreateObject / New (429 for a class that is not there). The error of a late-bound call
+   comes with VB6's decision after the fields (lbcomhost.c send_disp; comerr.inc): u8 kind + 1, i32 number, u8 flags
+   (1 a source, 2 a description, 4 a help file), str help file, u32 help context */
 static void raise_err(rbuf *r, int create)
 {
     vb_u32 hr = get_u32(r); vb_i32 num = (vb_i32)get_u32(r);
     char *src = get_str(r), *desc = get_str(r), *sys = get_str(r);
-    if (create && (num == -1 || (!num && not_there(hr)))) vb_raise(429);
+    if (r->pos < r->n) {
+        int kind = (int)get_u8(r) - 1;
+        vb_i32 n = (vb_i32)get_u32(r);
+        unsigned fl = get_u8(r);
+        char *hf = get_str(r);
+        vb_i32 ctx = (vb_i32)get_u32(r);
+        vb_i32 m = vb_mark();
+        vb_com_raise_disp(kind, n, vb_sfromutf8((fl & 1) && src ? src : ""), vb_sfromutf8((fl & 2) && desc ? desc : ""),
+                          vb_sfromutf8(sys ? sys : ""), vb_sfromutf8((fl & 4) && hf ? hf : ""), (fl & 4) != 0, ctx);
+        vb_release(m);
+        free(hf);
+    }
+    else if (create && (num == -1 || (!num && not_there(hr)))) vb_raise(429);
     else raise_parts(hr, num < 0 ? 0 : num, src, desc, sys);
     free(src); free(desc); free(sys);
 }
@@ -790,13 +782,20 @@ void vb_comhost_poll(void)
 }
 
 /* ---------------------------------------------------------------- the members */
+static int ch_cbn;                             /* the next call is one of CallByName (core.c): kind | 0x80 */
+void vb_com_set_cbn(int on) { ch_cbn = on; }
+static int ch_early;                            /* ... an early-bound one (vb_com_call; its errors as a call through
+                                                   a vtable, IErrorInfo: lbcomhost.c send_hr): kind | 0x40 */
 static vbvar ch_invoke(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, vb_i32 nn,
                        const char *const *names)
 {
     chobj *c = (chobj *)o;
+    int cbn = ch_cbn, early = ch_early;
+    ch_cbn = ch_early = 0;
     if (!c->id || ch_state <= 0) { raise_gone(); return vb_v_empty(); }
     wbuf w = { 0 };
-    put_u32(&w, c->id); put_str(&w, name); put_u8(&w, (unsigned)kind); put_u32(&w, (vb_u32)argc);
+    put_u32(&w, c->id); put_str(&w, name); put_u8(&w, (unsigned)kind | (cbn ? 0x80u : 0) | (early ? 0x40u : 0));
+    put_u32(&w, (vb_u32)argc);
     for (vb_i32 i = 0; i < argc; i++) if (!put_var(&w, argv[i])) { free(w.p); return vb_v_empty(); }
     if (nn > 0) { put_u32(&w, (vb_u32)nn); for (vb_i32 i = 0; i < nn; i++) put_str(&w, names[i]); }   /* named: the last nn */
     unsigned char *p; size_t n;
@@ -896,7 +895,10 @@ vbvar vb_com_call(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 argc, vbvar 
         { int done; vbvar r = vb_iunk_call(o, d->iid, d->name, &done); if (done) return r; }
         if (vb_ole_ctl_iid(o, d->iid)) return (d->ret | 0x20) == 'o' ? vb_v_obj(0) : vb_v_empty();
     }
-    return vb_late_o(o, d->name, kind, argc, argv);
+    else ch_early = 1;
+    vbvar r = vb_late_o(o, d->name, kind, argc, argv);
+    ch_early = 0;
+    return r;
 }
 
 /* TypeOf x Is Lib.IFace: the host asks the object (QueryInterface), as VB6; an object of the program: the interfaces

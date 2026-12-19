@@ -413,10 +413,38 @@ int vb_obj_private(vbobj o)
     return 0;
 }
 
+/* the name of a late-bound call: the compiler gives the members of the program lower case, as it finds them; a name
+   VB6 spells otherwise (its spelling in the project: casing.py) comes as "\1Spelling\0spelling" - the spelling for
+   IDispatch (COM servers such as JScript tell names apart by their case: VB6 gives GetIDsOfNames the name so) and
+   the lower case for the members of the program and of the runtime. vb_late_name: the lower case; *orig: the
+   spelling */
+const char *vb_late_name(const char *name, const char **orig)
+{
+    if (name[0] != '\1') { if (orig) *orig = name; return name; }
+    if (orig) *orig = name + 1;
+    return name + 1 + strlen(name + 1) + 1;
+}
+/* the members of these objects get the name as the program spells it (besides COM objects, vb_is_com: the objects
+   of the runtime's JScript, jscript.inc, case-sensitive as Microsoft's) */
+static vbvar (*keepcase_fb[4])(vbobj, const char *, vb_i32, vb_i32, vbvar *, int *);
+static int nkeepcase;
+void vb_late_keepcase(vbvar (*fb)(vbobj, const char *, vb_i32, vb_i32, vbvar *, int *))
+{
+    for (int i = 0; i < nkeepcase; i++) if (keepcase_fb[i] == fb) return;
+    if (nkeepcase < 4) keepcase_fb[nkeepcase++] = fb;
+}
+static int keepcase(const vb_class *c)
+{
+    for (int i = 0; i < nkeepcase; i++) if (keepcase_fb[i] == c->fallback) return 1;
+    return 0;
+}
+
 vbvar vb_late_o(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv)
 {
     if (vb_errpend) return vb_v_empty();
     if (!o) { vb_raise(91); return vb_v_empty(); }
+    const char *orig;
+    name = vb_late_name(name, &orig);
     const vb_class *c = o->cls;
     if (!*name && c->defmember) name = c->defmember;
     else if (!*name && !c->fallback) { vb_raise(438); return vb_v_empty(); }
@@ -433,7 +461,7 @@ vbvar vb_late_o(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv
     if (c->fallback) {                          /* forms and controls: members of the runtime */
         int found = 0;
         vb_oaddref(o); vb_otmp(o);
-        vbvar r = c->fallback(o, name, kind, argc, argv, &found);
+        vbvar r = c->fallback(o, orig != name && (vb_is_com(o) || keepcase(c)) ? orig : name, kind, argc, argv, &found);
         if (found || vb_errpend) return r;
     }
     if (!vb_is_com(o)) {                        /* IDispatch of an object of the program (x As IDispatchUnrestricted) */
@@ -449,8 +477,9 @@ vbvar vb_late_o(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv
     return vb_v_empty();
 }
 
-vbvar vb_late_as(vbobj o, const char *progid, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv)
+vbvar vb_late_as(vbobj o, const char *progid, const char *name0, vb_i32 kind, vb_i32 argc, vbvar *argv)
 {
+    const char *name = vb_late_name(name0, 0);
     vbobj m = o ? vb_oid(o) : 0;
     if (m && !vb_errpend && m->cls && m->cls->ifaces && *name && !vb_is_com(m) &&
         !(m->cls->progid && !strcmp(m->cls->progid, progid)))
@@ -463,13 +492,13 @@ vbvar vb_late_as(vbobj o, const char *progid, const char *name, vb_i32 kind, vb_
                     if (!strcmp(m->cls->members[i].name, b)) return vb_late_o(m, b, kind, argc, argv);
                 break;
             }
-    return vb_late_o(o, name, kind, argc, argv);
+    return vb_late_o(o, name0, kind, argc, argv);
 }
 
 vbvar vb_late(vbvar target, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv)
 {
     if (vb_errpend) return vb_v_empty();
-    if (target.vt == VT_RECORD) return vb_rec_member(target, name, kind, argc, argv);   /* v.Qty: a Type */
+    if (target.vt == VT_RECORD) return vb_rec_member(target, vb_late_name(name, 0), kind, argc, argv);   /* v.Qty: a Type */
     if (target.vt != VT_DISPATCH) { vb_raise(424); return vb_v_empty(); }
     return vb_late_o(target.u.o, name, kind, argc, argv);
 }
@@ -479,7 +508,9 @@ vbvar vb_late_on(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *arg
     if (vb_errpend) return vb_v_empty();
     o = vb_oid(o);
     if (!o) { vb_raise(91); return vb_v_empty(); }
-    if (vb_is_com(o)) return vb_com_named(o, name, kind, argc, argv, nnamed, names);
+    const char *orig;
+    name = vb_late_name(name, &orig);
+    if (vb_is_com(o)) return vb_com_named(o, orig, kind, argc, argv, nnamed, names);
     /* a member of a class of the program: the named arguments go to the places of their parameters, those not given
        are missing (the Optional ones take their defaults) */
     if (nnamed > 0 && nnamed <= argc && kind != VBM_LET && kind != VBM_SET) {

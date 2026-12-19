@@ -566,6 +566,7 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
     addin = []
     console_prj = False
     project_cp = 0
+    case_files = []                               # (casing.py: the files in the order of the project)
     if len(inputs) == 1 and _is_vbp(inputs[0]):
         pr = load_project(inputs[0], encoding)
         if pr.codepage and pr.codepage != encoding:   # the code page of its files ([LinBASIC] CodePage) decides
@@ -617,6 +618,7 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
         consts = parse_condcomp(pr.get('CondComp', ''))
         for kind, mname, rel in pr.members():
             path = pr.resolve(rel)
+            case_files.append(path)
             if kind == 'PropertyPage' and not (com_syskind and ptype == 'control' and not as_component):
                 continue                        # design time only: the program does not need it (an .ocx: its pages)
             if kind == 'Designer':
@@ -684,6 +686,7 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
     else:
         for p in inputs:
             modules.append(load_module(p, encoding))
+        case_files = list(inputs)
         name = os.path.splitext(os.path.basename(inputs[0]))[0]
     from .symbols import set_ext_libs
     set_ext_libs(getattr(typelibs, 'ext', ()))    # the other type libraries it references (Phase 15.1)
@@ -722,6 +725,9 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
     comp = Compiler(modules, name, startup, app, debug=(debug and (not component or com_server)) or hooks,
                     component=component, components=comps)
     comp.comp_hooks = hooks
+    # the spelling VB6 gives each name (casing.py): the names of late-bound calls go to IDispatch so
+    from .casing import build as case_build
+    comp.case_table = case_build(case_files, name if len(inputs) == 1 and _is_vbp(inputs[0]) else None, encoding)
     comp.ptype = ptype_of
     comp.vbp_project = pr if len(inputs) == 1 and _is_vbp(inputs[0]) else None
     if com_server:

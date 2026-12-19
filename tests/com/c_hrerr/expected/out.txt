@@ -1,0 +1,870 @@
+create: 0 [] src [] help [] 0
+80020006 hr: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+80020006 exc: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+80020006 exc text: -2147352570 [Server text] src [Srv.Obj] help [] 1000440
+80020006 exc empty: -2147352570 [] src [HrErr] help [] 1000440
+80020006 exc src: 438 [Object doesn't support this property or method] src [Srv.Obj] help [] 1000438
+80020006 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80020006 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80020006 info: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+80020006 info empty: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+80020006 info none: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+80020003 hr: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+80020003 exc: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+80020003 exc text: -2147352573 [Server text] src [Srv.Obj] help [] 1000440
+80020003 exc empty: -2147352573 [] src [HrErr] help [] 1000440
+80020003 exc src: 438 [Object doesn't support this property or method] src [Srv.Obj] help [] 1000438
+80020003 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80020003 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80020003 info: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+80020003 info empty: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+80020003 info none: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+80020005 hr: 13 [Type mismatch] src [HrErr] help [] 1000013
+80020005 exc: 13 [Type mismatch] src [HrErr] help [] 1000013
+80020005 exc text: -2147352571 [Server text] src [Srv.Obj] help [] 1000440
+80020005 exc empty: -2147352571 [] src [HrErr] help [] 1000440
+80020005 exc src: 13 [Type mismatch] src [Srv.Obj] help [] 1000013
+80020005 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80020005 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80020005 info: 13 [Type mismatch] src [HrErr] help [] 1000013
+80020005 info empty: 13 [Type mismatch] src [HrErr] help [] 1000013
+80020005 info none: 13 [Type mismatch] src [HrErr] help [] 1000013
+8002000F hr: 449 [Argument not optional] src [HrErr] help [] 1000449
+8002000F exc: 449 [Argument not optional] src [HrErr] help [] 1000449
+8002000F exc text: -2147352561 [Server text] src [Srv.Obj] help [] 1000440
+8002000F exc empty: -2147352561 [] src [HrErr] help [] 1000440
+8002000F exc src: 449 [Argument not optional] src [Srv.Obj] help [] 1000449
+8002000F deferred: 440 [Automation error] src [HrErr] help [] 1000440
+8002000F deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+8002000F info: 449 [Argument not optional] src [HrErr] help [] 1000449
+8002000F info empty: 449 [Argument not optional] src [HrErr] help [] 1000449
+8002000F info none: 449 [Argument not optional] src [HrErr] help [] 1000449
+8002000E hr: 450 [Wrong number of arguments or invalid property assignment] src [HrErr] help [] 1000450
+8002000E exc: 450 [Wrong number of arguments or invalid property assignment] src [HrErr] help [] 1000450
+8002000E exc text: -2147352562 [Server text] src [Srv.Obj] help [] 1000440
+8002000E exc empty: -2147352562 [] src [HrErr] help [] 1000440
+8002000E exc src: 450 [Wrong number of arguments or invalid property assignment] src [Srv.Obj] help [] 1000450
+8002000E deferred: 440 [Automation error] src [HrErr] help [] 1000440
+8002000E deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+8002000E info: 450 [Wrong number of arguments or invalid property assignment] src [HrErr] help [] 1000450
+8002000E info empty: 450 [Wrong number of arguments or invalid property assignment] src [HrErr] help [] 1000450
+8002000E info none: 450 [Wrong number of arguments or invalid property assignment] src [HrErr] help [] 1000450
+8002000A hr: 6 [Overflow] src [HrErr] help [] 1000006
+8002000A exc: 6 [Overflow] src [HrErr] help [] 1000006
+8002000A exc text: -2147352566 [Server text] src [Srv.Obj] help [] 1000440
+8002000A exc empty: -2147352566 [] src [HrErr] help [] 1000440
+8002000A exc src: 6 [Overflow] src [Srv.Obj] help [] 1000006
+8002000A deferred: 440 [Automation error] src [HrErr] help [] 1000440
+8002000A deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+8002000A info: 6 [Overflow] src [HrErr] help [] 1000006
+8002000A info empty: 6 [Overflow] src [HrErr] help [] 1000006
+8002000A info none: 6 [Overflow] src [HrErr] help [] 1000006
+80020012 hr: 11 [Division by zero] src [HrErr] help [] 1000011
+80020012 exc: 11 [Division by zero] src [HrErr] help [] 1000011
+80020012 exc text: -2147352558 [Server text] src [Srv.Obj] help [] 1000440
+80020012 exc empty: -2147352558 [] src [HrErr] help [] 1000440
+80020012 exc src: 11 [Division by zero] src [Srv.Obj] help [] 1000011
+80020012 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80020012 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80020012 info: 11 [Division by zero] src [HrErr] help [] 1000011
+80020012 info empty: 11 [Division by zero] src [HrErr] help [] 1000011
+80020012 info none: 11 [Division by zero] src [HrErr] help [] 1000011
+8002000B hr: 9 [Subscript out of range] src [HrErr] help [] 1000009
+8002000B exc: 9 [Subscript out of range] src [HrErr] help [] 1000009
+8002000B exc text: -2147352565 [Server text] src [Srv.Obj] help [] 1000440
+8002000B exc empty: -2147352565 [] src [HrErr] help [] 1000440
+8002000B exc src: 9 [Subscript out of range] src [Srv.Obj] help [] 1000009
+8002000B deferred: 440 [Automation error] src [HrErr] help [] 1000440
+8002000B deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+8002000B info: 9 [Subscript out of range] src [HrErr] help [] 1000009
+8002000B info empty: 9 [Subscript out of range] src [HrErr] help [] 1000009
+8002000B info none: 9 [Subscript out of range] src [HrErr] help [] 1000009
+80020008 hr: 458 [Variable uses an Automation type not supported in Visual Basic] src [HrErr] help [] 1000458
+80020008 exc: 458 [Variable uses an Automation type not supported in Visual Basic] src [HrErr] help [] 1000458
+80020008 exc text: -2147352568 [Server text] src [Srv.Obj] help [] 1000440
+80020008 exc empty: -2147352568 [] src [HrErr] help [] 1000440
+80020008 exc src: 458 [Variable uses an Automation type not supported in Visual Basic] src [Srv.Obj] help [] 1000458
+80020008 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80020008 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80020008 info: 458 [Variable uses an Automation type not supported in Visual Basic] src [HrErr] help [] 1000458
+80020008 info empty: 458 [Variable uses an Automation type not supported in Visual Basic] src [HrErr] help [] 1000458
+80020008 info none: 458 [Variable uses an Automation type not supported in Visual Basic] src [HrErr] help [] 1000458
+80020011 hr: 451 [Property let procedure not defined and property get procedure did not return an object] src [HrErr] help [] 1000451
+80020011 exc: 451 [Property let procedure not defined and property get procedure did not return an object] src [HrErr] help [] 1000451
+80020011 exc text: -2147352559 [Server text] src [Srv.Obj] help [] 1000440
+80020011 exc empty: -2147352559 [] src [HrErr] help [] 1000440
+80020011 exc src: 451 [Property let procedure not defined and property get procedure did not return an object] src [Srv.Obj] help [] 1000451
+80020011 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80020011 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80020011 info: 451 [Property let procedure not defined and property get procedure did not return an object] src [HrErr] help [] 1000451
+80020011 info empty: 451 [Property let procedure not defined and property get procedure did not return an object] src [HrErr] help [] 1000451
+80020011 info none: 451 [Property let procedure not defined and property get procedure did not return an object] src [HrErr] help [] 1000451
+8002000D hr: 10 [This array is fixed or temporarily locked] src [HrErr] help [] 1000010
+8002000D exc: 10 [This array is fixed or temporarily locked] src [HrErr] help [] 1000010
+8002000D exc text: -2147352563 [Server text] src [Srv.Obj] help [] 1000440
+8002000D exc empty: -2147352563 [] src [HrErr] help [] 1000440
+8002000D exc src: 10 [This array is fixed or temporarily locked] src [Srv.Obj] help [] 1000010
+8002000D deferred: 440 [Automation error] src [HrErr] help [] 1000440
+8002000D deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+8002000D info: 10 [This array is fixed or temporarily locked] src [HrErr] help [] 1000010
+8002000D info empty: 10 [This array is fixed or temporarily locked] src [HrErr] help [] 1000010
+8002000D info none: 10 [This array is fixed or temporarily locked] src [HrErr] help [] 1000010
+80020007 hr: 446 [Object doesn't support named arguments] src [HrErr] help [] 1000446
+80020007 exc: 446 [Object doesn't support named arguments] src [HrErr] help [] 1000446
+80020007 exc text: -2147352569 [Server text] src [Srv.Obj] help [] 1000440
+80020007 exc empty: -2147352569 [] src [HrErr] help [] 1000440
+80020007 exc src: 446 [Object doesn't support named arguments] src [Srv.Obj] help [] 1000446
+80020007 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80020007 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80020007 info: 446 [Object doesn't support named arguments] src [HrErr] help [] 1000446
+80020007 info empty: 446 [Object doesn't support named arguments] src [HrErr] help [] 1000446
+80020007 info none: 446 [Object doesn't support named arguments] src [HrErr] help [] 1000446
+80020004 hr: 448 [Named argument not found] src [HrErr] help [] 1000448
+80020004 exc: 448 [Named argument not found] src [HrErr] help [] 1000448
+80020004 exc text: -2147352572 [Server text] src [Srv.Obj] help [] 1000440
+80020004 exc empty: -2147352572 [] src [HrErr] help [] 1000440
+80020004 exc src: 448 [Named argument not found] src [Srv.Obj] help [] 1000448
+80020004 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80020004 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80020004 info: 448 [Named argument not found] src [HrErr] help [] 1000448
+80020004 info empty: 448 [Named argument not found] src [HrErr] help [] 1000448
+80020004 info none: 448 [Named argument not found] src [HrErr] help [] 1000448
+80020009 hr: 440 [Automation error] src [HrErr] help [] 1000440
+80020009 exc: -2147352567 [Automation error<LF>Exception occurred. ] src [HrErr] help [] 1000440
+80020009 exc text: -2147352567 [Server text] src [Srv.Obj] help [] 1000440
+80020009 exc empty: -2147352567 [] src [HrErr] help [] 1000440
+80020009 exc src: -2147352567 [Automation error<LF>Exception occurred. ] src [Srv.Obj] help [] 1000440
+80020009 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80020009 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80020009 info: 440 [Automation error] src [HrErr] help [] 1000440
+80020009 info empty: 440 [Automation error] src [HrErr] help [] 1000440
+80020009 info none: 440 [Automation error] src [HrErr] help [] 1000440
+80020001 hr: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+80020001 exc: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+80020001 exc text: -2147352575 [Server text] src [Srv.Obj] help [] 1000440
+80020001 exc empty: -2147352575 [] src [HrErr] help [] 1000440
+80020001 exc src: 438 [Object doesn't support this property or method] src [Srv.Obj] help [] 1000438
+80020001 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80020001 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80020001 info: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+80020001 info empty: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+80020001 info none: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+8002000C hr: 447 [Object doesn't support current locale setting] src [HrErr] help [] 1000447
+8002000C exc: 447 [Object doesn't support current locale setting] src [HrErr] help [] 1000447
+8002000C exc text: -2147352564 [Server text] src [Srv.Obj] help [] 1000440
+8002000C exc empty: -2147352564 [] src [HrErr] help [] 1000440
+8002000C exc src: 447 [Object doesn't support current locale setting] src [Srv.Obj] help [] 1000447
+8002000C deferred: 440 [Automation error] src [HrErr] help [] 1000440
+8002000C deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+8002000C info: 447 [Object doesn't support current locale setting] src [HrErr] help [] 1000447
+8002000C info empty: 447 [Object doesn't support current locale setting] src [HrErr] help [] 1000447
+8002000C info none: 447 [Object doesn't support current locale setting] src [HrErr] help [] 1000447
+80020010 hr: -2147352560 [Automation error<LF>Invalid callee. ] src [HrErr] help [] 1000440
+80020010 exc: -2147352560 [Automation error<LF>Invalid callee. ] src [HrErr] help [] 1000440
+80020010 exc text: -2147352560 [Server text] src [Srv.Obj] help [] 1000440
+80020010 exc empty: -2147352560 [] src [HrErr] help [] 1000440
+80020010 exc src: -2147352560 [Automation error<LF>Invalid callee. ] src [Srv.Obj] help [] 1000440
+80020010 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80020010 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80020010 info: -2147352560 [Automation error<LF>Invalid callee. ] src [HrErr] help [] 1000440
+80020010 info empty: -2147352560 [Automation error<LF>Invalid callee. ] src [HrErr] help [] 1000440
+80020010 info none: -2147352560 [Automation error<LF>Invalid callee. ] src [HrErr] help [] 1000440
+80020013 hr: -2147352557 [Automation error<LF>Buffer too small ] src [HrErr] help [] 1000440
+80020013 exc: -2147352557 [Automation error<LF>Buffer too small ] src [HrErr] help [] 1000440
+80020013 exc text: -2147352557 [Server text] src [Srv.Obj] help [] 1000440
+80020013 exc empty: -2147352557 [] src [HrErr] help [] 1000440
+80020013 exc src: -2147352557 [Automation error<LF>Buffer too small ] src [Srv.Obj] help [] 1000440
+80020013 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80020013 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80020013 info: -2147352557 [Automation error<LF>Buffer too small ] src [HrErr] help [] 1000440
+80020013 info empty: -2147352557 [Automation error<LF>Buffer too small ] src [HrErr] help [] 1000440
+80020013 info none: -2147352557 [Automation error<LF>Buffer too small ] src [HrErr] help [] 1000440
+8007000E hr: 7 [Out of memory] src [HrErr] help [] 1000007
+8007000E exc: 7 [Out of memory] src [HrErr] help [] 1000007
+8007000E exc text: -2147024882 [Server text] src [Srv.Obj] help [] 1000440
+8007000E exc empty: -2147024882 [] src [HrErr] help [] 1000440
+8007000E exc src: 7 [Out of memory] src [Srv.Obj] help [] 1000007
+8007000E deferred: 440 [Automation error] src [HrErr] help [] 1000440
+8007000E deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+8007000E info: 7 [Out of memory] src [HrErr] help [] 1000007
+8007000E info empty: 7 [Out of memory] src [HrErr] help [] 1000007
+8007000E info none: 7 [Out of memory] src [HrErr] help [] 1000007
+80004001 hr: 445 [Object doesn't support this action] src [HrErr] help [] 1000445
+80004001 exc: 445 [Object doesn't support this action] src [HrErr] help [] 1000445
+80004001 exc text: -2147467263 [Server text] src [Srv.Obj] help [] 1000440
+80004001 exc empty: -2147467263 [] src [HrErr] help [] 1000440
+80004001 exc src: 445 [Object doesn't support this action] src [Srv.Obj] help [] 1000445
+80004001 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80004001 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80004001 info: 445 [Object doesn't support this action] src [HrErr] help [] 1000445
+80004001 info empty: 445 [Object doesn't support this action] src [HrErr] help [] 1000445
+80004001 info none: 445 [Object doesn't support this action] src [HrErr] help [] 1000445
+80004002 hr: 430 [Class does not support Automation or does not support expected interface] src [HrErr] help [] 1000430
+80004002 exc: 430 [Class does not support Automation or does not support expected interface] src [HrErr] help [] 1000430
+80004002 exc text: -2147467262 [Server text] src [Srv.Obj] help [] 1000440
+80004002 exc empty: -2147467262 [] src [HrErr] help [] 1000440
+80004002 exc src: 430 [Class does not support Automation or does not support expected interface] src [Srv.Obj] help [] 1000430
+80004002 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80004002 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80004002 info: 430 [Class does not support Automation or does not support expected interface] src [HrErr] help [] 1000430
+80004002 info empty: 430 [Class does not support Automation or does not support expected interface] src [HrErr] help [] 1000430
+80004002 info none: 430 [Class does not support Automation or does not support expected interface] src [HrErr] help [] 1000430
+80040154 hr: 429 [ActiveX component can't create object] src [HrErr] help [] 1000429
+80040154 exc: 429 [ActiveX component can't create object] src [HrErr] help [] 1000429
+80040154 exc text: -2147221164 [Server text] src [Srv.Obj] help [] 1000440
+80040154 exc empty: -2147221164 [] src [HrErr] help [] 1000440
+80040154 exc src: 429 [ActiveX component can't create object] src [Srv.Obj] help [] 1000429
+80040154 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80040154 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80040154 info: 429 [ActiveX component can't create object] src [HrErr] help [] 1000429
+80040154 info empty: 429 [ActiveX component can't create object] src [HrErr] help [] 1000429
+80040154 info none: 429 [ActiveX component can't create object] src [HrErr] help [] 1000429
+80070057 hr: 5 [Invalid procedure call or argument] src [HrErr] help [] 1000005
+80070057 exc: 5 [Invalid procedure call or argument] src [HrErr] help [] 1000005
+80070057 exc text: -2147024809 [Server text] src [Srv.Obj] help [] 1000440
+80070057 exc empty: -2147024809 [] src [HrErr] help [] 1000440
+80070057 exc src: 5 [Invalid procedure call or argument] src [Srv.Obj] help [] 1000005
+80070057 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80070057 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80070057 info: 5 [Invalid procedure call or argument] src [HrErr] help [] 1000005
+80070057 info empty: 5 [Invalid procedure call or argument] src [HrErr] help [] 1000005
+80070057 info none: 5 [Invalid procedure call or argument] src [HrErr] help [] 1000005
+80070005 hr: 70 [Permission denied] src [HrErr] help [] 1000070
+80070005 exc: 70 [Permission denied] src [HrErr] help [] 1000070
+80070005 exc text: -2147024891 [Server text] src [Srv.Obj] help [] 1000440
+80070005 exc empty: -2147024891 [] src [HrErr] help [] 1000440
+80070005 exc src: 70 [Permission denied] src [Srv.Obj] help [] 1000070
+80070005 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80070005 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80070005 info: 70 [Permission denied] src [HrErr] help [] 1000070
+80070005 info empty: 70 [Permission denied] src [HrErr] help [] 1000070
+80070005 info none: 70 [Permission denied] src [HrErr] help [] 1000070
+800706BA hr: 462 [The remote server machine does not exist or is unavailable] src [HrErr] help [] 1000462
+800706BA exc: 462 [The remote server machine does not exist or is unavailable] src [HrErr] help [] 1000462
+800706BA exc text: -2147023174 [Server text] src [Srv.Obj] help [] 1000440
+800706BA exc empty: -2147023174 [] src [HrErr] help [] 1000440
+800706BA exc src: 462 [The remote server machine does not exist or is unavailable] src [Srv.Obj] help [] 1000462
+800706BA deferred: 440 [Automation error] src [HrErr] help [] 1000440
+800706BA deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+800706BA info: 462 [The remote server machine does not exist or is unavailable] src [HrErr] help [] 1000462
+800706BA info empty: 462 [The remote server machine does not exist or is unavailable] src [HrErr] help [] 1000462
+800706BA info none: 462 [The remote server machine does not exist or is unavailable] src [HrErr] help [] 1000462
+80004005 hr: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+80004005 exc: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+80004005 exc text: -2147467259 [Server text] src [Srv.Obj] help [] 1000440
+80004005 exc empty: -2147467259 [] src [HrErr] help [] 1000440
+80004005 exc src: -2147467259 [Automation error<LF>Unspecified error ] src [Srv.Obj] help [] 1000440
+80004005 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80004005 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80004005 info: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+80004005 info empty: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+80004005 info none: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+80004004 hr: 287 [Application-defined or object-defined error] src [HrErr] help [] 1000287
+80004004 exc: 287 [Application-defined or object-defined error] src [HrErr] help [] 1000287
+80004004 exc text: -2147467260 [Server text] src [Srv.Obj] help [] 1000440
+80004004 exc empty: -2147467260 [] src [HrErr] help [] 1000440
+80004004 exc src: 287 [Application-defined or object-defined error] src [Srv.Obj] help [] 1000287
+80004004 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80004004 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80004004 info: 287 [Application-defined or object-defined error] src [HrErr] help [] 1000287
+80004004 info empty: 287 [Application-defined or object-defined error] src [HrErr] help [] 1000287
+80004004 info none: 287 [Application-defined or object-defined error] src [HrErr] help [] 1000287
+8000FFFF hr: -2147418113 [Automation error<LF>Catastrophic failure ] src [HrErr] help [] 1000440
+8000FFFF exc: -2147418113 [Automation error<LF>Catastrophic failure ] src [HrErr] help [] 1000440
+8000FFFF exc text: -2147418113 [Server text] src [Srv.Obj] help [] 1000440
+8000FFFF exc empty: -2147418113 [] src [HrErr] help [] 1000440
+8000FFFF exc src: -2147418113 [Automation error<LF>Catastrophic failure ] src [Srv.Obj] help [] 1000440
+8000FFFF deferred: 440 [Automation error] src [HrErr] help [] 1000440
+8000FFFF deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+8000FFFF info: -2147418113 [Automation error<LF>Catastrophic failure ] src [HrErr] help [] 1000440
+8000FFFF info empty: -2147418113 [Automation error<LF>Catastrophic failure ] src [HrErr] help [] 1000440
+8000FFFF info none: -2147418113 [Automation error<LF>Catastrophic failure ] src [HrErr] help [] 1000440
+80004003 hr: -2147467261 [Automation error<LF>Invalid pointer ] src [HrErr] help [] 1000440
+80004003 exc: -2147467261 [Automation error<LF>Invalid pointer ] src [HrErr] help [] 1000440
+80004003 exc text: -2147467261 [Server text] src [Srv.Obj] help [] 1000440
+80004003 exc empty: -2147467261 [] src [HrErr] help [] 1000440
+80004003 exc src: -2147467261 [Automation error<LF>Invalid pointer ] src [Srv.Obj] help [] 1000440
+80004003 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80004003 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80004003 info: -2147467261 [Automation error<LF>Invalid pointer ] src [HrErr] help [] 1000440
+80004003 info empty: -2147467261 [Automation error<LF>Invalid pointer ] src [HrErr] help [] 1000440
+80004003 info none: -2147467261 [Automation error<LF>Invalid pointer ] src [HrErr] help [] 1000440
+80070002 hr: -2147024894 [Automation error<LF>The system cannot find the file specified. ] src [HrErr] help [] 1000440
+80070002 exc: -2147024894 [Automation error<LF>The system cannot find the file specified. ] src [HrErr] help [] 1000440
+80070002 exc text: -2147024894 [Server text] src [Srv.Obj] help [] 1000440
+80070002 exc empty: -2147024894 [] src [HrErr] help [] 1000440
+80070002 exc src: -2147024894 [Automation error<LF>The system cannot find the file specified. ] src [Srv.Obj] help [] 1000440
+80070002 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80070002 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80070002 info: -2147024894 [Automation error<LF>The system cannot find the file specified. ] src [HrErr] help [] 1000440
+80070002 info empty: -2147024894 [Automation error<LF>The system cannot find the file specified. ] src [HrErr] help [] 1000440
+80070002 info none: -2147024894 [Automation error<LF>The system cannot find the file specified. ] src [HrErr] help [] 1000440
+8002801D hr: -2147319779 [Automation error<LF>Library not registered. ] src [HrErr] help [] 1000440
+8002801D exc: -2147319779 [Automation error<LF>Library not registered. ] src [HrErr] help [] 1000440
+8002801D exc text: -2147319779 [Server text] src [Srv.Obj] help [] 1000440
+8002801D exc empty: -2147319779 [] src [HrErr] help [] 1000440
+8002801D exc src: -2147319779 [Automation error<LF>Library not registered. ] src [Srv.Obj] help [] 1000440
+8002801D deferred: 440 [Automation error] src [HrErr] help [] 1000440
+8002801D deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+8002801D info: -2147319779 [Automation error<LF>Library not registered. ] src [HrErr] help [] 1000440
+8002801D info empty: -2147319779 [Automation error<LF>Library not registered. ] src [HrErr] help [] 1000440
+8002801D info none: -2147319779 [Automation error<LF>Library not registered. ] src [HrErr] help [] 1000440
+800401E4 hr: -2147221020 [Automation error<LF>Invalid syntax ] src [HrErr] help [] 1000440
+800401E4 exc: -2147221020 [Automation error<LF>Invalid syntax ] src [HrErr] help [] 1000440
+800401E4 exc text: -2147221020 [Server text] src [Srv.Obj] help [] 1000440
+800401E4 exc empty: -2147221020 [] src [HrErr] help [] 1000440
+800401E4 exc src: -2147221020 [Automation error<LF>Invalid syntax ] src [Srv.Obj] help [] 1000440
+800401E4 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+800401E4 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+800401E4 info: -2147221020 [Automation error<LF>Invalid syntax ] src [HrErr] help [] 1000440
+800401E4 info empty: -2147221020 [Automation error<LF>Invalid syntax ] src [HrErr] help [] 1000440
+800401E4 info none: -2147221020 [Automation error<LF>Invalid syntax ] src [HrErr] help [] 1000440
+80028CA0 hr: 13 [Type mismatch] src [HrErr] help [] 1000013
+80028CA0 exc: 13 [Type mismatch] src [HrErr] help [] 1000013
+80028CA0 exc text: -2147316576 [Server text] src [Srv.Obj] help [] 1000440
+80028CA0 exc empty: -2147316576 [] src [HrErr] help [] 1000440
+80028CA0 exc src: 13 [Type mismatch] src [Srv.Obj] help [] 1000013
+80028CA0 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80028CA0 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80028CA0 info: 13 [Type mismatch] src [HrErr] help [] 1000013
+80028CA0 info empty: 13 [Type mismatch] src [HrErr] help [] 1000013
+80028CA0 info none: 13 [Type mismatch] src [HrErr] help [] 1000013
+800A01B6 hr: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+800A01B6 exc: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+800A01B6 exc text: 438 [Server text] src [Srv.Obj] help [] 1000438
+800A01B6 exc empty: 438 [] src [HrErr] help [] 1000438
+800A01B6 exc src: 438 [Object doesn't support this property or method] src [Srv.Obj] help [] 1000438
+800A01B6 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+800A01B6 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+800A01B6 info: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+800A01B6 info empty: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+800A01B6 info none: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+800A0035 hr: 53 [File not found] src [HrErr] help [] 1000053
+800A0035 exc: 53 [File not found] src [HrErr] help [] 1000053
+800A0035 exc text: 53 [Server text] src [Srv.Obj] help [] 1000053
+800A0035 exc empty: 53 [] src [HrErr] help [] 1000053
+800A0035 exc src: 53 [File not found] src [Srv.Obj] help [] 1000053
+800A0035 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+800A0035 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+800A0035 info: 53 [File not found] src [HrErr] help [] 1000053
+800A0035 info empty: 53 [File not found] src [HrErr] help [] 1000053
+800A0035 info none: 53 [File not found] src [HrErr] help [] 1000053
+800A03EC hr: 1004 [Application-defined or object-defined error] src [HrErr] help [] 1000095
+800A03EC exc: 1004 [Application-defined or object-defined error] src [HrErr] help [] 1000095
+800A03EC exc text: 1004 [Server text] src [Srv.Obj] help [] 1001004
+800A03EC exc empty: 1004 [] src [HrErr] help [] 1001004
+800A03EC exc src: 1004 [Application-defined or object-defined error] src [Srv.Obj] help [] 1000095
+800A03EC deferred: 440 [Automation error] src [HrErr] help [] 1000440
+800A03EC deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+800A03EC info: 1004 [Application-defined or object-defined error] src [HrErr] help [] 1000095
+800A03EC info empty: 1004 [Application-defined or object-defined error] src [HrErr] help [] 1000095
+800A03EC info none: 1004 [Application-defined or object-defined error] src [HrErr] help [] 1000095
+800A0005 hr: 5 [Invalid procedure call or argument] src [HrErr] help [] 1000005
+800A0005 exc: 5 [Invalid procedure call or argument] src [HrErr] help [] 1000005
+800A0005 exc text: 5 [Server text] src [Srv.Obj] help [] 1000005
+800A0005 exc empty: 5 [] src [HrErr] help [] 1000005
+800A0005 exc src: 5 [Invalid procedure call or argument] src [Srv.Obj] help [] 1000005
+800A0005 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+800A0005 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+800A0005 info: 5 [Invalid procedure call or argument] src [HrErr] help [] 1000005
+800A0005 info empty: 5 [Invalid procedure call or argument] src [HrErr] help [] 1000005
+800A0005 info none: 5 [Invalid procedure call or argument] src [HrErr] help [] 1000005
+800A1391 hr: 5009 [Application-defined or object-defined error] src [HrErr] help [] 1000095
+800A1391 exc: 5009 [Application-defined or object-defined error] src [HrErr] help [] 1000095
+800A1391 exc text: 5009 [Server text] src [Srv.Obj] help [] 1005009
+800A1391 exc empty: 5009 [] src [HrErr] help [] 1005009
+800A1391 exc src: 5009 [Application-defined or object-defined error] src [Srv.Obj] help [] 1000095
+800A1391 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+800A1391 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+800A1391 info: 5009 [Application-defined or object-defined error] src [HrErr] help [] 1000095
+800A1391 info empty: 5009 [Application-defined or object-defined error] src [HrErr] help [] 1000095
+800A1391 info none: 5009 [Application-defined or object-defined error] src [HrErr] help [] 1000095
+800A0000 hr: 0 [] src [] help [] 0
+800A0000 exc: 440 [Automation error] src [HrErr] help [] 1000440
+800A0000 exc text: 0 [Server text] src [Srv.Obj] help [] 1000000
+800A0000 exc empty: 0 [] src [HrErr] help [] 1000000
+800A0000 exc src: 440 [Automation error] src [HrErr] help [] 1000440
+800A0000 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+800A0000 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+800A0000 info: 0 [] src [] help [] 0
+800A0000 info empty: 0 [] src [] help [] 0
+800A0000 info none: 0 [] src [] help [] 0
+800AFFFF hr: 65535 [Application-defined or object-defined error] src [HrErr] help [] 1000095
+800AFFFF exc: 65535 [Application-defined or object-defined error] src [HrErr] help [] 1000095
+800AFFFF exc text: 65535 [Server text] src [Srv.Obj] help [] 1065535
+800AFFFF exc empty: 65535 [] src [HrErr] help [] 1065535
+800AFFFF exc src: 65535 [Application-defined or object-defined error] src [Srv.Obj] help [] 1000095
+800AFFFF deferred: 440 [Automation error] src [HrErr] help [] 1000440
+800AFFFF deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+800AFFFF info: 65535 [Application-defined or object-defined error] src [HrErr] help [] 1000095
+800AFFFF info empty: 65535 [Application-defined or object-defined error] src [HrErr] help [] 1000095
+800AFFFF info none: 65535 [Application-defined or object-defined error] src [HrErr] help [] 1000095
+80040200 hr: -2147220992 [Automation error] src [HrErr] help [] 1000440
+80040200 exc: -2147220992 [Automation error] src [HrErr] help [] 1000440
+80040200 exc text: -2147220992 [Server text] src [Srv.Obj] help [] 1000440
+80040200 exc empty: -2147220992 [] src [HrErr] help [] 1000440
+80040200 exc src: -2147220992 [Automation error] src [Srv.Obj] help [] 1000440
+80040200 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80040200 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80040200 info: -2147220992 [Automation error] src [HrErr] help [] 1000440
+80040200 info empty: -2147220992 [Automation error] src [HrErr] help [] 1000440
+80040200 info none: -2147220992 [Automation error] src [HrErr] help [] 1000440
+80040201 hr: -2147220991 [Automation error<LF>An event was unable to invoke any of the subscribers ] src [HrErr] help [] 1000440
+80040201 exc: -2147220991 [Automation error<LF>An event was unable to invoke any of the subscribers ] src [HrErr] help [] 1000440
+80040201 exc text: -2147220991 [Server text] src [Srv.Obj] help [] 1000440
+80040201 exc empty: -2147220991 [] src [HrErr] help [] 1000440
+80040201 exc src: -2147220991 [Automation error<LF>An event was unable to invoke any of the subscribers ] src [Srv.Obj] help [] 1000440
+80040201 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80040201 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80040201 info: -2147220991 [Automation error<LF>An event was unable to invoke any of the subscribers ] src [HrErr] help [] 1000440
+80040201 info empty: -2147220991 [Automation error<LF>An event was unable to invoke any of the subscribers ] src [HrErr] help [] 1000440
+80040201 info none: -2147220991 [Automation error<LF>An event was unable to invoke any of the subscribers ] src [HrErr] help [] 1000440
+80040001 hr: -2147221503 [Automation error<LF>Invalid advise flags ] src [HrErr] help [] 1000440
+80040001 exc: -2147221503 [Automation error<LF>Invalid advise flags ] src [HrErr] help [] 1000440
+80040001 exc text: -2147221503 [Server text] src [Srv.Obj] help [] 1000440
+80040001 exc empty: -2147221503 [] src [HrErr] help [] 1000440
+80040001 exc src: -2147221503 [Automation error<LF>Invalid advise flags ] src [Srv.Obj] help [] 1000440
+80040001 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80040001 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80040001 info: -2147221503 [Automation error<LF>Invalid advise flags ] src [HrErr] help [] 1000440
+80040001 info empty: -2147221503 [Automation error<LF>Invalid advise flags ] src [HrErr] help [] 1000440
+80040001 info none: -2147221503 [Automation error<LF>Invalid advise flags ] src [HrErr] help [] 1000440
+80030002 hr: 432 [File name or class name not found during Automation operation] src [HrErr] help [] 1000432
+80030002 exc: 432 [File name or class name not found during Automation operation] src [HrErr] help [] 1000432
+80030002 exc text: -2147287038 [Server text] src [Srv.Obj] help [] 1000440
+80030002 exc empty: -2147287038 [] src [HrErr] help [] 1000440
+80030002 exc src: 432 [File name or class name not found during Automation operation] src [Srv.Obj] help [] 1000432
+80030002 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80030002 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80030002 info: 432 [File name or class name not found during Automation operation] src [HrErr] help [] 1000432
+80030002 info empty: 432 [File name or class name not found during Automation operation] src [HrErr] help [] 1000432
+80030002 info none: 432 [File name or class name not found during Automation operation] src [HrErr] help [] 1000432
+800A01A8 hr: 424 [Object required] src [HrErr] help [] 1000424
+800A01A8 exc: 424 [Object required] src [HrErr] help [] 1000424
+800A01A8 exc text: 424 [Server text] src [Srv.Obj] help [] 1000424
+800A01A8 exc empty: 424 [] src [HrErr] help [] 1000424
+800A01A8 exc src: 424 [Object required] src [Srv.Obj] help [] 1000424
+800A01A8 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+800A01A8 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+800A01A8 info: 424 [Object required] src [HrErr] help [] 1000424
+800A01A8 info empty: 424 [Object required] src [HrErr] help [] 1000424
+800A01A8 info none: 424 [Object required] src [HrErr] help [] 1000424
+800A0009 hr: 9 [Subscript out of range] src [HrErr] help [] 1000009
+800A0009 exc: 9 [Subscript out of range] src [HrErr] help [] 1000009
+800A0009 exc text: 9 [Server text] src [Srv.Obj] help [] 1000009
+800A0009 exc empty: 9 [] src [HrErr] help [] 1000009
+800A0009 exc src: 9 [Subscript out of range] src [Srv.Obj] help [] 1000009
+800A0009 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+800A0009 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+800A0009 info: 9 [Subscript out of range] src [HrErr] help [] 1000009
+800A0009 info empty: 9 [Subscript out of range] src [HrErr] help [] 1000009
+800A0009 info none: 9 [Subscript out of range] src [HrErr] help [] 1000009
+800A000B hr: 11 [Division by zero] src [HrErr] help [] 1000011
+800A000B exc: 11 [Division by zero] src [HrErr] help [] 1000011
+800A000B exc text: 11 [Server text] src [Srv.Obj] help [] 1000011
+800A000B exc empty: 11 [] src [HrErr] help [] 1000011
+800A000B exc src: 11 [Division by zero] src [Srv.Obj] help [] 1000011
+800A000B deferred: 440 [Automation error] src [HrErr] help [] 1000440
+800A000B deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+800A000B info: 11 [Division by zero] src [HrErr] help [] 1000011
+800A000B info empty: 11 [Division by zero] src [HrErr] help [] 1000011
+800A000B info none: 11 [Division by zero] src [HrErr] help [] 1000011
+8007000D hr: -2147024883 [Automation error<LF>The data is invalid. ] src [HrErr] help [] 1000440
+8007000D exc: -2147024883 [Automation error<LF>The data is invalid. ] src [HrErr] help [] 1000440
+8007000D exc text: -2147024883 [Server text] src [Srv.Obj] help [] 1000440
+8007000D exc empty: -2147024883 [] src [HrErr] help [] 1000440
+8007000D exc src: -2147024883 [Automation error<LF>The data is invalid. ] src [Srv.Obj] help [] 1000440
+8007000D deferred: 440 [Automation error] src [HrErr] help [] 1000440
+8007000D deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+8007000D info: -2147024883 [Automation error<LF>The data is invalid. ] src [HrErr] help [] 1000440
+8007000D info empty: -2147024883 [Automation error<LF>The data is invalid. ] src [HrErr] help [] 1000440
+8007000D info none: -2147024883 [Automation error<LF>The data is invalid. ] src [HrErr] help [] 1000440
+8007006E hr: -2147024786 [Automation error<LF>The system cannot open the device or file specified. ] src [HrErr] help [] 1000440
+8007006E exc: -2147024786 [Automation error<LF>The system cannot open the device or file specified. ] src [HrErr] help [] 1000440
+8007006E exc text: -2147024786 [Server text] src [Srv.Obj] help [] 1000440
+8007006E exc empty: -2147024786 [] src [HrErr] help [] 1000440
+8007006E exc src: -2147024786 [Automation error<LF>The system cannot open the device or file specified. ] src [Srv.Obj] help [] 1000440
+8007006E deferred: 440 [Automation error] src [HrErr] help [] 1000440
+8007006E deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+8007006E info: -2147024786 [Automation error<LF>The system cannot open the device or file specified. ] src [HrErr] help [] 1000440
+8007006E info empty: -2147024786 [Automation error<LF>The system cannot open the device or file specified. ] src [HrErr] help [] 1000440
+8007006E info none: -2147024786 [Automation error<LF>The system cannot open the device or file specified. ] src [HrErr] help [] 1000440
+80010105 hr: -2147417851 [Automation error<LF>The server threw an exception. ] src [HrErr] help [] 1000440
+80010105 exc: -2147417851 [Automation error<LF>The server threw an exception. ] src [HrErr] help [] 1000440
+80010105 exc text: -2147417851 [Server text] src [Srv.Obj] help [] 1000440
+80010105 exc empty: -2147417851 [] src [HrErr] help [] 1000440
+80010105 exc src: -2147417851 [Automation error<LF>The server threw an exception. ] src [Srv.Obj] help [] 1000440
+80010105 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80010105 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80010105 info: -2147417851 [Automation error<LF>The server threw an exception. ] src [HrErr] help [] 1000440
+80010105 info empty: -2147417851 [Automation error<LF>The server threw an exception. ] src [HrErr] help [] 1000440
+80010105 info none: -2147417851 [Automation error<LF>The server threw an exception. ] src [HrErr] help [] 1000440
+800401F3 hr: 429 [ActiveX component can't create object] src [HrErr] help [] 1000429
+800401F3 exc: 429 [ActiveX component can't create object] src [HrErr] help [] 1000429
+800401F3 exc text: -2147221005 [Server text] src [Srv.Obj] help [] 1000440
+800401F3 exc empty: -2147221005 [] src [HrErr] help [] 1000440
+800401F3 exc src: 429 [ActiveX component can't create object] src [Srv.Obj] help [] 1000429
+800401F3 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+800401F3 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+800401F3 info: 429 [ActiveX component can't create object] src [HrErr] help [] 1000429
+800401F3 info empty: 429 [ActiveX component can't create object] src [HrErr] help [] 1000429
+800401F3 info none: 429 [ActiveX component can't create object] src [HrErr] help [] 1000429
+80020101 hr: -2147352319 [Automation error] src [HrErr] help [] 1000440
+80020101 exc: -2147352319 [Automation error] src [HrErr] help [] 1000440
+80020101 exc text: -2147352319 [Server text] src [Srv.Obj] help [] 1000440
+80020101 exc empty: -2147352319 [] src [HrErr] help [] 1000440
+80020101 exc src: -2147352319 [Automation error] src [Srv.Obj] help [] 1000440
+80020101 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+80020101 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+80020101 info: -2147352319 [Automation error] src [HrErr] help [] 1000440
+80020101 info empty: -2147352319 [Automation error] src [HrErr] help [] 1000440
+80020101 info none: -2147352319 [Automation error] src [HrErr] help [] 1000440
+0 hr: 0 [] src [] help [] 0
+0 exc: 440 [Automation error] src [HrErr] help [] 1000440
+0 exc text: 440 [Automation error] src [HrErr] help [] 1000440
+0 exc empty: 440 [Automation error] src [HrErr] help [] 1000440
+0 exc src: 440 [Automation error] src [HrErr] help [] 1000440
+0 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+0 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+0 info: 0 [] src [] help [] 0
+0 info empty: 0 [] src [] help [] 0
+0 info none: 0 [] src [] help [] 0
+1 hr: 0 [] src [] help [] 0
+1 exc: 440 [Automation error] src [HrErr] help [] 1000440
+1 exc text: 440 [Automation error] src [HrErr] help [] 1000440
+1 exc empty: 440 [Automation error] src [HrErr] help [] 1000440
+1 exc src: 440 [Automation error] src [HrErr] help [] 1000440
+1 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+1 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+1 info: 0 [] src [] help [] 0
+1 info empty: 0 [] src [] help [] 0
+1 info none: 0 [] src [] help [] 0
+5 hr: 0 [] src [] help [] 0
+5 exc: 440 [Automation error] src [HrErr] help [] 1000440
+5 exc text: 440 [Automation error] src [HrErr] help [] 1000440
+5 exc empty: 440 [Automation error] src [HrErr] help [] 1000440
+5 exc src: 440 [Automation error] src [HrErr] help [] 1000440
+5 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+5 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+5 info: 0 [] src [] help [] 0
+5 info empty: 0 [] src [] help [] 0
+5 info none: 0 [] src [] help [] 0
+1B6 hr: 0 [] src [] help [] 0
+1B6 exc: 440 [Automation error] src [HrErr] help [] 1000440
+1B6 exc text: 440 [Automation error] src [HrErr] help [] 1000440
+1B6 exc empty: 440 [Automation error] src [HrErr] help [] 1000440
+1B6 exc src: 440 [Automation error] src [HrErr] help [] 1000440
+1B6 deferred: 440 [Automation error] src [HrErr] help [] 1000440
+1B6 deferred text: 440 [Automation error] src [HrErr] help [] 1000440
+1B6 info: 0 [] src [] help [] 0
+1B6 info empty: 0 [] src [] help [] 0
+1B6 info none: 0 [] src [] help [] 0
+w0 wcode: 440 [Automation error] src [HrErr] help [] 1000440
+w0 wcode text: 440 [Automation error] src [HrErr] help [] 1000440
+w0 wcode empty: 440 [Automation error] src [HrErr] help [] 1000440
+w5 wcode: 5 [Invalid procedure call or argument] src [HrErr] help [] 1000005
+w5 wcode text: 5 [Server text] src [Srv.Obj] help [] 1000005
+w5 wcode empty: 5 [] src [Srv.Obj] help [] 1000005
+w6 wcode: 6 [Overflow] src [HrErr] help [] 1000006
+w6 wcode text: 6 [Server text] src [Srv.Obj] help [] 1000006
+w6 wcode empty: 6 [] src [Srv.Obj] help [] 1000006
+w9 wcode: 9 [Subscript out of range] src [HrErr] help [] 1000009
+w9 wcode text: 9 [Server text] src [Srv.Obj] help [] 1000009
+w9 wcode empty: 9 [] src [Srv.Obj] help [] 1000009
+w11 wcode: 11 [Division by zero] src [HrErr] help [] 1000011
+w11 wcode text: 11 [Server text] src [Srv.Obj] help [] 1000011
+w11 wcode empty: 11 [] src [Srv.Obj] help [] 1000011
+w13 wcode: 13 [Type mismatch] src [HrErr] help [] 1000013
+w13 wcode text: 13 [Server text] src [Srv.Obj] help [] 1000013
+w13 wcode empty: 13 [] src [Srv.Obj] help [] 1000013
+w53 wcode: 53 [File not found] src [HrErr] help [] 1000053
+w53 wcode text: 53 [Server text] src [Srv.Obj] help [] 1000053
+w53 wcode empty: 53 [] src [Srv.Obj] help [] 1000053
+w91 wcode: 91 [Object variable or With block variable not set] src [HrErr] help [] 1000091
+w91 wcode text: 91 [Server text] src [Srv.Obj] help [] 1000091
+w91 wcode empty: 91 [] src [Srv.Obj] help [] 1000091
+w424 wcode: 424 [Object required] src [HrErr] help [] 1000424
+w424 wcode text: 424 [Server text] src [Srv.Obj] help [] 1000424
+w424 wcode empty: 424 [] src [Srv.Obj] help [] 1000424
+w438 wcode: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+w438 wcode text: 438 [Server text] src [Srv.Obj] help [] 1000438
+w438 wcode empty: 438 [] src [Srv.Obj] help [] 1000438
+w449 wcode: 449 [Argument not optional] src [HrErr] help [] 1000449
+w449 wcode text: 449 [Server text] src [Srv.Obj] help [] 1000449
+w449 wcode empty: 449 [] src [Srv.Obj] help [] 1000449
+w450 wcode: 450 [Wrong number of arguments or invalid property assignment] src [HrErr] help [] 1000450
+w450 wcode text: 450 [Server text] src [Srv.Obj] help [] 1000450
+w450 wcode empty: 450 [] src [Srv.Obj] help [] 1000450
+w1004 wcode: 1004 [Application-defined or object-defined error] src [HrErr] help [] 1000095
+w1004 wcode text: 1004 [Server text] src [Srv.Obj] help [] 1001004
+w1004 wcode empty: 1004 [] src [Srv.Obj] help [] 1001004
+w30000 wcode: 30000 [Application-defined or object-defined error] src [HrErr] help [] 1000095
+w30000 wcode text: 30000 [Server text] src [Srv.Obj] help [] 1030000
+w30000 wcode empty: 30000 [] src [Srv.Obj] help [] 1030000
+w32767 wcode: 32767 [Application-defined or object-defined error] src [HrErr] help [] 1000095
+w32767 wcode text: 32767 [Server text] src [Srv.Obj] help [] 1032767
+w32767 wcode empty: 32767 [] src [Srv.Obj] help [] 1032767
+w40000 wcode: 40000 [Application-defined or object-defined error] src [HrErr] help [] 1000095
+w40000 wcode text: 40000 [Server text] src [Srv.Obj] help [] 1040000
+w40000 wcode empty: 40000 [] src [Srv.Obj] help [] 1040000
+w65535 wcode: 65535 [Application-defined or object-defined error] src [HrErr] help [] 1000095
+w65535 wcode text: 65535 [Server text] src [Srv.Obj] help [] 1065535
+w65535 wcode empty: 65535 [] src [Srv.Obj] help [] 1065535
+80004005 both: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+80004005 both text: -2147467259 [Server text] src [HrErr] help [] 1000440
+80004005 info nosei: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+80004005 exc+info: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+80004005 exc+info text: -2147467259 [Server text] src [HrErr] help [] 1000440
+80004005 hr+excinfo: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+80020006 both: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+80020006 both text: -2147352570 [Server text] src [HrErr] help [] 1000440
+80020006 info nosei: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+80020006 exc+info: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+80020006 exc+info text: -2147352570 [Server text] src [HrErr] help [] 1000440
+80020006 hr+excinfo: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+80070057 both: 5 [Invalid procedure call or argument] src [HrErr] help [] 1000005
+80070057 both text: -2147024809 [Server text] src [HrErr] help [] 1000440
+80070057 info nosei: 5 [Invalid procedure call or argument] src [HrErr] help [] 1000005
+80070057 exc+info: 5 [Invalid procedure call or argument] src [HrErr] help [] 1000005
+80070057 exc+info text: -2147024809 [Server text] src [HrErr] help [] 1000440
+80070057 hr+excinfo: 5 [Invalid procedure call or argument] src [HrErr] help [] 1000005
+800A01B6 both: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+800A01B6 both text: 438 [Server text] src [HrErr] help [] 1000438
+800A01B6 info nosei: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+800A01B6 exc+info: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+800A01B6 exc+info text: 438 [Server text] src [HrErr] help [] 1000438
+800A01B6 hr+excinfo: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+0 both: 1004 [Application-defined or object-defined error] src [HrErr] help [] 1000095
+0 both text: 1004 [Server text] src [HrErr] help [] 1001004
+0 info nosei: 0 [] src [] help [] 0
+0 exc+info: 440 [Automation error] src [HrErr] help [] 1000440
+0 exc+info text: 440 [Automation error] src [HrErr] help [] 1000440
+0 hr+excinfo: 0 [] src [] help [] 0
+help exc: -2147467259 [Server text] src [Srv.Obj] help [probe.hlp] 42
+help exc notext: 438 [Object doesn't support this property or method] src [HrErr] help [probe.hlp] 42
+help exc ctx only: -2147024809 [Server text] src [HrErr] help [] 7
+help wcode: 1004 [Server text] src [HrErr] help [probe.hlp] 43
+help info: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+help deferred: 440 [Automation error] src [HrErr] help [] 1000440
+gid nope get: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+gid nope call: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+gid nope let: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+gid E_FAIL: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+gid E_OUTOFMEMORY: 7 [Out of memory] src [HrErr] help [] 1000007
+gid MEMBERNOTFOUND: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+gid 800A01B6: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+gid E_INVALIDARG: 5 [Invalid procedure call or argument] src [HrErr] help [] 1000005
+gid TYPEMISMATCH: 13 [Type mismatch] src [HrErr] help [] 1000013
+gid UNKNOWNLCID: 447 [Object doesn't support current locale setting] src [HrErr] help [] 1000447
+get exc unknownname: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+get hr E_FAIL: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+let exc unknownname: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+let hr E_FAIL: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+set hr E_FAIL: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+callbyname exc unknownname: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+callbyname hr E_FAIL: 440 [Automation error] src [HrErr] help [] 1000440
+callbyname exc text: 440 [Automation error] src [HrErr] help [] 1000440
+callbyname nope: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+gid info E_FAIL: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+gid info UNKNOWNNAME: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+named hr E_FAIL: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+named exc unknownname: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+named exc text: -2147467259 [Server text] src [Srv.Obj] help [] 1000440
+named nosuch: 448 [Named argument not found] src [HrErr] help [] 1000448
+named nope: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+own 5: 5 [Invalid procedure call or argument] src [HrErr] help [] 1000005
+for each: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+80004005 cbn hr: 440 [Automation error] src [HrErr] help [] 1000440
+80004005 cbn exc: 440 [Automation error] src [HrErr] help [] 1000440
+80004005 cbn exc text: 440 [Automation error] src [HrErr] help [] 1000440
+80004005 cbn exc src: 440 [Automation error] src [HrErr] help [] 1000440
+80004005 cbn info: 440 [Automation error] src [HrErr] help [] 1000440
+80020006 cbn hr: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+80020006 cbn exc: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+80020006 cbn exc text: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+80020006 cbn exc src: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+80020006 cbn info: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+80070057 cbn hr: 5 [Invalid procedure call or argument] src [HrErr] help [] 1000005
+80070057 cbn exc: 5 [Invalid procedure call or argument] src [HrErr] help [] 1000005
+80070057 cbn exc text: 5 [Invalid procedure call or argument] src [HrErr] help [] 1000005
+80070057 cbn exc src: 5 [Invalid procedure call or argument] src [HrErr] help [] 1000005
+80070057 cbn info: 5 [Invalid procedure call or argument] src [HrErr] help [] 1000005
+800A01B6 cbn hr: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+800A01B6 cbn exc: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+800A01B6 cbn exc text: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+800A01B6 cbn exc src: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+800A01B6 cbn info: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+800A03EC cbn hr: 1004 [Application-defined or object-defined error] src [HrErr] help [] 1000095
+800A03EC cbn exc: 1004 [Application-defined or object-defined error] src [HrErr] help [] 1000095
+800A03EC cbn exc text: 1004 [Application-defined or object-defined error] src [HrErr] help [] 1000095
+800A03EC cbn exc src: 1004 [Application-defined or object-defined error] src [HrErr] help [] 1000095
+800A03EC cbn info: 1004 [Application-defined or object-defined error] src [HrErr] help [] 1000095
+80040200 cbn hr: 440 [Automation error] src [HrErr] help [] 1000440
+80040200 cbn exc: 440 [Automation error] src [HrErr] help [] 1000440
+80040200 cbn exc text: 440 [Automation error] src [HrErr] help [] 1000440
+80040200 cbn exc src: 440 [Automation error] src [HrErr] help [] 1000440
+80040200 cbn info: 440 [Automation error] src [HrErr] help [] 1000440
+w1004 cbn wcode text: 0 [Automation error<LF>The operation completed successfully. ] src [HrErr] help [] 1000440
+w438 cbn wcode: 0 [Automation error<LF>The operation completed successfully. ] src [HrErr] help [] 1000440
+0 cbn exc: 0 [Automation error<LF>The operation completed successfully. ] src [HrErr] help [] 1000440
+ti0 Fail hr: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+ti0 Fail2 hr: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+ti0 Fail exc: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+ti0 Fail2 exc src: -2147220992 [Automation error] src [Srv.Obj] help [] 1000440
+ti0 Fail2 exc text: -2147467259 [Server text] src [HrErr] help [] 1000440
+ti0 Fail2 unknownname: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+ti0 Fail2 hr DISP_E_EXCEPTION: 440 [Automation error] src [HrErr] help [] 1000440
+ti1 Fail hr: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+ti1 Fail2 hr: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+ti1 Fail exc: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+ti1 Fail2 exc src: -2147220992 [Automation error] src [Srv.Obj] help [] 1000440
+ti1 Fail2 exc text: -2147467259 [Server text] src [HrErr] help [] 1000440
+ti1 Fail2 unknownname: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+ti1 Fail2 hr DISP_E_EXCEPTION: 440 [Automation error] src [HrErr] help [] 1000440
+ti2 Fail hr: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+ti2 Fail2 hr: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+ti2 Fail exc: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+ti2 Fail2 exc src: -2147220992 [Automation error] src [Srv.Obj] help [] 1000440
+ti2 Fail2 exc text: -2147467259 [Server text] src [HrErr] help [] 1000440
+ti2 Fail2 unknownname: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+ti2 Fail2 hr DISP_E_EXCEPTION: 440 [Automation error] src [HrErr] help [] 1000440
+ti3 Fail hr: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+ti3 Fail2 hr: -2147467259 [Method '~' of object '~' failed] src [HrErr] help [] 1000440
+ti3 Fail exc: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+ti3 Fail2 exc src: -2147220992 [Method '~' of object '~' failed] src [Srv.Obj] help [] 1000440
+ti3 Fail2 exc text: -2147467259 [Server text] src [HrErr] help [] 1000440
+ti3 Fail2 unknownname: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+ti3 Fail2 hr DISP_E_EXCEPTION: 440 [Automation error] src [HrErr] help [] 1000440
+ti4 Fail hr: -2147467259 [Method '~' of object '~' failed] src [HrErr] help [] 1000440
+ti4 Fail2 hr: -2147467259 [Method '~' of object '~' failed] src [HrErr] help [] 1000440
+ti4 Fail exc: -2147467259 [Method '~' of object '~' failed] src [HrErr] help [] 1000440
+ti4 Fail2 exc src: -2147220992 [Method '~' of object '~' failed] src [Srv.Obj] help [] 1000440
+ti4 Fail2 exc text: -2147467259 [Server text] src [HrErr] help [] 1000440
+ti4 Fail2 unknownname: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+ti4 Fail2 hr DISP_E_EXCEPTION: 440 [Automation error] src [HrErr] help [] 1000440
+ti5 Fail hr: -2147467259 [Method '~' of object '~' failed] src [HrErr] help [] 1000440
+ti5 Fail2 hr: -2147467259 [Method '~' of object '~' failed] src [HrErr] help [] 1000440
+ti5 Fail exc: -2147467259 [Method '~' of object '~' failed] src [HrErr] help [] 1000440
+ti5 Fail2 exc src: -2147220992 [Method '~' of object '~' failed] src [Srv.Obj] help [] 1000440
+ti5 Fail2 exc text: -2147467259 [Server text] src [HrErr] help [] 1000440
+ti5 Fail2 unknownname: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+ti5 Fail2 hr DISP_E_EXCEPTION: 440 [Automation error] src [HrErr] help [] 1000440
+ti6 Fail hr: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+ti6 Fail2 hr: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+ti6 Fail exc: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+ti6 Fail2 exc src: -2147220992 [Automation error] src [Srv.Obj] help [] 1000440
+ti6 Fail2 exc text: -2147467259 [Server text] src [HrErr] help [] 1000440
+ti6 Fail2 unknownname: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+ti6 Fail2 hr DISP_E_EXCEPTION: 440 [Automation error] src [HrErr] help [] 1000440
+ti7 Fail hr: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+ti7 Fail2 hr: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+ti7 Fail exc: -2147467259 [Automation error<LF>Unspecified error ] src [HrErr] help [] 1000440
+ti7 Fail2 exc src: -2147220992 [Automation error] src [Srv.Obj] help [] 1000440
+ti7 Fail2 exc text: -2147467259 [Server text] src [HrErr] help [] 1000440
+ti7 Fail2 unknownname: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+ti7 Fail2 hr DISP_E_EXCEPTION: 440 [Automation error] src [HrErr] help [] 1000440
+ti8 Fail hr: -2147467259 [Method '~' of object '~' failed] src [HrErr] help [] 1000440
+ti8 Fail2 hr: -2147467259 [Method '~' of object '~' failed] src [HrErr] help [] 1000440
+ti8 Fail exc: -2147467259 [Method '~' of object '~' failed] src [HrErr] help [] 1000440
+ti8 Fail2 exc src: -2147220992 [Method '~' of object '~' failed] src [Srv.Obj] help [] 1000440
+ti8 Fail2 exc text: -2147467259 [Server text] src [HrErr] help [] 1000440
+ti8 Fail2 unknownname: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+ti8 Fail2 hr DISP_E_EXCEPTION: 440 [Automation error] src [HrErr] help [] 1000440
+ti4 cbn hr: 440 [Automation error] src [HrErr] help [] 1000440
+scan 80004001: 445 [Object doesn't support this action] 1000445
+scan 80004002: 430 [Class does not support Automation or does not support expected interface] 1000430
+scan 80004004: 287 [Application-defined or object-defined error] 1000287
+scan 80020001: 438 [Object doesn't support this property or method] 1000438
+scan 80020003: 438 [Object doesn't support this property or method] 1000438
+scan 80020004: 448 [Named argument not found] 1000448
+scan 80020005: 13 [Type mismatch] 1000013
+scan 80020006: 438 [Object doesn't support this property or method] 1000438
+scan 80020007: 446 [Object doesn't support named arguments] 1000446
+scan 80020008: 458 [Variable uses an Automation type not supported in Visual Basic] 1000458
+scan 80020009: 440 [Automation error] 1000440
+scan 8002000A: 6 [Overflow] 1000006
+scan 8002000B: 9 [Subscript out of range] 1000009
+scan 8002000C: 447 [Object doesn't support current locale setting] 1000447
+scan 8002000D: 10 [This array is fixed or temporarily locked] 1000010
+scan 8002000E: 450 [Wrong number of arguments or invalid property assignment] 1000450
+scan 8002000F: 449 [Argument not optional] 1000449
+scan 80020011: 451 [Property let procedure not defined and property get procedure did not return an object] 1000451
+scan 80020012: 11 [Division by zero] 1000011
+scan 80028017: 461 [Method or data member not found] 1000461
+scan 8002802F: 453 [Specified DLL function not found] 1000453
+scan 80028CA0: 13 [Type mismatch] 1000013
+scan 80028CA1: 9 [Subscript out of range] 1000009
+scan 80028CA2: 57 [Device I/O error] 1000057
+scan 80028CA3: 322 [Can't create necessary temporary file] 1000322
+scan 80029C4A: 48 [Error in loading DLL] 1000048
+scan 80030002: 432 [File name or class name not found during Automation operation] 1000432
+scan 80030003: 76 [Path not found] 1000076
+scan 80030004: 67 [Too many files] 1000067
+scan 80030005: 70 [Permission denied] 1000070
+scan 80030008: 7 [Out of memory] 1000007
+scan 80030012: 67 [Too many files] 1000067
+scan 80030013: 70 [Permission denied] 1000070
+scan 80030020: 75 [Path/File access error] 1000075
+scan 80030021: 70 [Permission denied] 1000070
+scan 80030050: 58 [File already exists] 1000058
+scan 80030070: 61 [Disk full] 1000061
+scan 800300FC: 53 [File not found] 1000053
+scan 80030100: 70 [Permission denied] 1000070
+scan 80030101: 70 [Permission denied] 1000070
+scan 80030103: 57 [Device I/O error] 1000057
+scan 80040112: 429 [ActiveX component can't create object] 1000429
+scan 80040154: 429 [ActiveX component can't create object] 1000429
+scan 800401E3: 429 [ActiveX component can't create object] 1000429
+scan 800401E6: 432 [File name or class name not found during Automation operation] 1000432
+scan 800401EA: 432 [File name or class name not found during Automation operation] 1000432
+scan 800401F3: 429 [ActiveX component can't create object] 1000429
+scan 800401F5: 429 [ActiveX component can't create object] 1000429
+scan 800401FE: 429 [ActiveX component can't create object] 1000429
+scan 80070005: 70 [Permission denied] 1000070
+scan 8007000E: 7 [Out of memory] 1000007
+scan 80070057: 5 [Invalid procedure call or argument] 1000005
+scan 800706BA: 462 [The remote server machine does not exist or is unavailable] 1000462
+scan 80080005: 429 [ActiveX component can't create object] 1000429
+scan 800A0000: 0 [] 0
+scan 800A0001: 1 [Application-defined or object-defined error] 1000001
+scan 800A0002: 2 [Application-defined or object-defined error] 1000002
+scan 800A0003: 3 [Return without GoSub] 1000003
+scan 800A0004: 4 [Application-defined or object-defined error] 1000004
+scan 800A0005: 5 [Invalid procedure call or argument] 1000005
+scan 800A0006: 6 [Overflow] 1000006
+scan 800A0007: 7 [Out of memory] 1000007
+scan 800A0008: 8 [Application-defined or object-defined error] 1000008
+scan 800A0009: 9 [Subscript out of range] 1000009
+scan 800A000A: 10 [This array is fixed or temporarily locked] 1000010
+scan 800A000B: 11 [Division by zero] 1000011
+scan 800A000C: 12 [Application-defined or object-defined error] 1000012
+scan 800A000D: 13 [Type mismatch] 1000013
+scan 800A000E: 14 [Out of string space] 1000014
+scan 800A000F: 15 [Application-defined or object-defined error] 1000015
+scan 800A0010: 16 [Expression too complex] 1000016
+xml create: 0 [] src [] help [] 0
+xml load True: 0 [] src [] help [] 0
+xml bad xpath: -2147467259 [Expected token ']' found 'eof'.<CR><LF><LF>a[<--] src [msxml3.dll] help [] 1000440
+xml setProperty: -2147467259 [Property name is invalid.<CR><LF>] src [msxml3.dll] help [] 1000440
+xml createElement: -2147467259 [This name may not begin with the '1' character:<CR><LF><CR><LF>-->1<--bad<CR><LF>] src [msxml3.dll] help [] 1000440
+xml nope: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+xml getAttribute : 0 [] src [] help [] 0
+xml removeChild: -2147024809 [The parameter Node is not a child of this Node.<CR><LF>] src [msxml3.dll] help [] 1000440
+xml transformNode: 5 [Invalid procedure call or argument] src [HrErr] help [] 1000005
+xml appendChild: -2147467259 [Inserting a Node or its ancestor under itself is not allowed.<CR><LF>] src [msxml3.dll] help [] 1000440
+xml item 5 True: 0 [] src [] help [] 0
+xml item x: 13 [Type mismatch] src [HrErr] help [] 1000013
+sc create: 0 [] src [] help [] 0
+sc language: 380 [A script engine for the specified language can not be created.] src [ScriptControl] help [MSSCRIPT.HLP] 1000380
+js run nope: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+js eval syntax: 1002 [Syntax error] src [Microsoft JScript compilation error] help [] 1001002
+js eval undefined: 5009 ['undefinedVar' is undefined] src [Microsoft JScript runtime error] help [] 1005009
+js throw: 5022 [Exception thrown and not caught] src [Microsoft JScript runtime error] help [] 1005022
+js codeobject 24: 0 [] src [] help [] 0
+js codeobject nope: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+js run 6: 0 [] src [] help [] 0
+vbs run nope: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438
+vbs eval 1/0: 11 [Division by zero] src [Microsoft VBScript runtime error] help [] 1000011
+vbs eval syntax: 1002 [Syntax error] src [Microsoft VBScript compilation error] help [] 1001002
+vbs codeobject 8: 0 [] src [] help [] 0
+vbs codeobject nope: 438 [Object doesn't support this property or method] src [HrErr] help [] 1000438

@@ -1,0 +1,85 @@
+a1 m1 alphaone
+a2 m1 BETATWO
+a4 m1 first delta4
+a4 m1 second delta4
+a5 m1 Epsilon5
+a6 m1 ZetaSix
+a8 m1 THETA8
+a9 m1 IotaNine
+a10 m1 Kappa10
+a11 m1 Lambda11
+a12 m1 mu12
+a14 m1 XIFOURTEEN
+b left left
+b LEN LEN
+b text text
+b CAPTION CAPTION
+b name name
+b ITEM ITEM
+b count count
+b VALUE VALUE
+b hwnd hwnd
+b TAG TAG
+b fullname fullname
+b length length
+b PATH PATH
+b visible visible
+b SHOW SHOW
+r rho m1 RHOONE
+r number Number
+r description Description
+r psiform PsiForm
+r label1 Label1
+r clientheight clientheight
+r chicomment chicomment
+r phistring phistring PhiString
+r omegaparam OmegaParam
+r zlabel ZLabel
+r ping Ping
+r arg9 Arg9
+r trec TRec
+r ekappa EKappa
+r m2 M2
+r casenames CaseNames
+r form1 Form1
+r with wWith
+k print print
+k close CLOSE
+k open open
+k type TYPE
+k input input
+k line line
+k get get
+k error error
+k date date
+k string STRING
+k end End
+k seek seek
+k lock LOCK
+k me me
+k new new
+d sigmaarr sigmaarr
+d taustat TAUSTAT
+d ups1 UPS1
+d ups2 Ups2
+r mid m2 mId
+a1 m2 alphaone
+a2 m2 BETATWO
+a3 m2 gammaThree
+a7 m2 EtaSeven
+a4 m2 delta4
+a13 m2 nu13
+a15 m2 OMICRONFIFTEEN
+r rho c1 RHOONE
+r mid c1 mId
+r trim c1 trim
+a1 c1 alphaone
+a13 c1 nu13
+a6 c1 ZetaSix
+a12 c1 mu12
+a15 c1 OMICRONFIFTEEN
+bang value:sigmaBang
+cbn tauCbn
+let ok
+a14 m1 last XIFOURTEEN
+log ,alphaone,BETATWO,delta4,Epsilon5,ZetaSix,THETA8,IotaNine,Kappa10,Lambda11,mu12,XIFOURTEEN,left,LEN,text,CAPTION,name,ITEM,count,VALUE,hwnd,TAG,fullname,length,PATH,visible,SHOW,RHOONE,Number,Description,PsiForm,Label1,clientheight,chicomment,phistring,OmegaParam,ZLabel,Ping,Arg9,TRec,EKappa,M2,CaseNames,Form1,wWith,print,CLOSE,open,TYPE,input,line,get,error,date,STRING,End,seek,LOCK,me,new,sigmaarr,TAUSTAT,UPS1,Ups2,mId,gammaThree,EtaSeven,nu13,OMICRONFIFTEEN,trim,tauCbn,upsilonLet,NameLog,

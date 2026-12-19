@@ -41,6 +41,20 @@
 > methods. Checked against VB6 with Microsoft's msscript.ocx and jscript.dll (Windows 7) line for line, JScript's
 > own ways included (its error numbers and texts, `[1,].length` = 2, `substr(-3)` from the start, `split` by a regular
 > expression without empty strings, a named function expression that also declares its name).
+>
+> **The names and the errors of late binding, as VB6's**: a late-bound call gives `IDispatch::GetIDsOfNames` the name
+> as VB6 spells it - VB6 keeps one spelling of each name for the whole project, that of its last declaration, else of
+> its last occurrence - so a server that tells names apart by their case finds it (`sc.CodeObject.Fact(5)` of
+> Microsoft's JScript on 32-bit Windows; LinBASIC's own JScript is case-sensitive now too: `sc.Run "fact"` and
+> `sc.CodeObject.fact` of a function `Fact` are error 438, as in VB6). The error of a late-bound call is VB6's in
+> every detail: only the `EXCEPINFO` of `DISP_E_EXCEPTION` counts (not `IErrorInfo`, not a deferred fill-in); its
+> `scode` (else `wCode`) without a description becomes VB6's error for it (`DISP_E_UNKNOWNNAME` 438, so `sc.Run
+> "Nope"` is 438 now), with a description it stays as it is; an HRESULT VB6 has no number for says "Method '~' of
+> object '~' failed" when the object's type information knows the member, else "Automation error" and Windows'
+> text; `HelpFile` / `HelpContext` come from the `EXCEPINFO`, else VB6's (1000000 + the number up to 746, 1000095
+> above it, 1000440 for an HRESULT); `CallByName` gives 440 for an HRESULT VB6 has no number for. Checked against
+> VB6 with a COM object that fails in each of these ways, the Script Control and MSXML (Windows 7, 32 and 64 bits;
+> see [Errors](#errors)).
 
 > **2.1.6**: **Replication: the changes of the design reach the replicas.** A Design Master records each change
 > of its design in `MSysSchChange` as Jet 4 records it - a new table, a table made replicable or local later
@@ -3257,7 +3271,8 @@ Implements: method does not return HRESULT`, `… has out-only or LCID parameter
 ### Errors
 
 The errors of COM objects arrive in `Err`, as in VB6: the object's own `Number`, `Source` and
-`Description` (through `IErrorInfo`), or VB6's error for the HRESULT.
+`Description` (through `IErrorInfo` of an early-bound call, the `EXCEPINFO` of a late-bound one), or VB6's error
+for the HRESULT.
 
 ```vb
 On Error Resume Next
@@ -3274,6 +3289,24 @@ Debug.Print Err.Number, Err.Description  ' 438  Object doesn't support this prop
 * An HRESULT that has no number of VB gives "Automation error" and the text of Windows for it.
 * A server that has gone (a closed Internet Explorer or Excel) gives error 462, "The remote server
   machine does not exist or is unavailable".
+* A late-bound call (an `Object` or `Variant`) follows VB6's rules exactly (measured with a COM object that fails in
+  every way a server can, on Windows 7):
+  * VB6 looks only at the `EXCEPINFO` of `DISP_E_EXCEPTION` - not at `IErrorInfo`, and it does not call a deferred
+    fill-in (`pfnDeferredFillIn`): such an error, or one with neither `scode` nor `wCode`, is 440 "Automation error".
+  * With a description (even an empty one) the number is the server's as it is (`&H800A…`: its low word) with its
+    description and source; without one the number is VB6's for the code (`DISP_E_UNKNOWNNAME` and
+    `DISP_E_MEMBERNOTFOUND` 438, `DISP_E_TYPEMISMATCH` 13, `DISP_E_PARAMNOTOPTIONAL` 449, `DISP_E_BADPARAMCOUNT` 450,
+    `DISP_E_OVERFLOW` 6, `DISP_E_DIVBYZERO` 11, `DISP_E_BADINDEX` 9, `E_OUTOFMEMORY` 7, `E_INVALIDARG` 5,
+    `E_ACCESSDENIED` 70, `E_NOTIMPL` 445, `E_ABORT` 287, `REGDB_E_CLASSNOTREG` 429, the `STG_E_*` file errors ...)
+    with VB's text, and the server's source if it gave one.
+  * An HRESULT VB6 has no number for: "Method '~' of object '~' failed" when the type information of the object
+    knows the member, else "Automation error", a line feed and the text of Windows.
+  * `HelpFile` and `HelpContext` come from the `EXCEPINFO`; VB6's own context is 1000000 + the number up to 746,
+    1000095 above it, 1000440 for an HRESULT.
+  * `CallByName` keeps only VB6's errors for the codes it knows; any other failure is 440 "Automation error".
+  * The member name goes to `GetIDsOfNames` as VB6 spells it in the whole project (its last declaration, else its
+    last occurrence): a server that tells names apart by their case (JScript) finds it. LinBASIC asks for the DISPID
+    of a name once for each object (VB6 at each call).
 
 ### ActiveX controls of other .ocx files
 
@@ -4981,10 +5014,7 @@ network and no access to your desktop session or your screen.
   * the update callbacks of a device (`AddUpdateCallback`) are kept but not called;
   * compressed `.x` files (`tzip`, `bzip`) are not read;
   * hardware devices (`IID_IDirect3DHALDevice`) are made as the RGB device.
-* **JScript in the Script Control** (Linux and 64-bit Windows): a program finds the properties and methods of a
-  JScript object without regard to case (the compiler gives the runtime the names in lower case), while VB6 needs
-  their exact case (JScript's `GetIDsOfNames` is case-sensitive, and the VB6 editor changes the case of a name to that
-  of another one of the project: `o.a` became `o.A` and gave error 438). In VB6 a `try` / `catch` of the script does
+* **JScript in the Script Control** (Linux and 64-bit Windows): in VB6 a `try` / `catch` of the script does
   not catch an error that an object of the VB6 program itself raises (the error goes back to the program, the
   `Error` object stays clear); LinBASIC's `catch` gets it, with the object's number and description. JScript's
   `Enumerator` goes through a VB `Collection` (VB6: error 438). The modules of `Modules.Add` share the global scope of

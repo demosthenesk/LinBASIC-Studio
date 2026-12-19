@@ -362,17 +362,6 @@ static jprop *js_own(jobj *o, jstr *k)
     for (int i = 0; i < o->np; i++) if (o->p[i].k && js_seq(o->p[i].k, k)) return &o->p[i];
     return 0;
 }
-static jprop *js_own_ci(jobj *o, const char *low)   /* a name of VB (lower case): the property without regard to case */
-{
-    for (int i = 0; i < o->np; i++) {
-        jstr *k = o->p[i].k;
-        if (!k) continue;
-        int j = 0;
-        for (; j < k->len && low[j]; j++) { unsigned c = k->s[j]; if (c < 128) c = (unsigned)tolower((int)c); if (c != (unsigned char)low[j]) break; }
-        if (j == k->len && !low[j]) return &o->p[i];
-    }
-    return 0;
-}
 static jprop *js_addprop(jctx *J, jobj *o, jstr *k, jv v, int fl)
 {
     if (o->np == o->cap) {
@@ -1338,9 +1327,11 @@ static void js_tick(jctx *J)                     /* the Timeout of the Script Co
 /* ---------------------------------------------------------------- the objects of the program */
 static void jsw_clear(vbobj ob);
 static vbvar jsw_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found);
-static const vb_class cls_jsw = { "JScriptTypeInfo", sizeof(jsw), 0, 0, jsw_clear, 0, 0, 0, 0, 0, 0, jsw_member };
+SC_HELPED(jsw_member)
+static const vb_class cls_jsw = { "JScriptTypeInfo", sizeof(jsw), 0, 0, jsw_clear, 0, 0, 0, 0, 0, 0, jsw_member_h };
 static vbobj js_wrap(jctx *J, jobj *o)
 {
+    vb_late_keepcase(jsw_member_h);            /* (the names as the program spells them: object.c) */
     jsw *w = (jsw *)vb_onew(&cls_jsw);
     w->J = J; w->o = o;
     js_pin(J, o);
@@ -4750,12 +4741,7 @@ static vbvar js_run(seng *e, vb_i32 argc, vbvar *argv)
     jctx *J = js_get(e);
     int outer = !J->base;
     if (outer) J->base = JS_FRAME();
-    jv f = js_getobj(J, J->global, js_sutf8(J, name));
-    if (!js_iscallable(f)) {
-        for (char *p = name; *p; p++) *p = (char)tolower((unsigned char)*p);
-        jprop *p = js_own_ci(J->global, name);
-        f = p ? p->v : jundef();
-    }
+    jv f = js_getobj(J, J->global, js_sutf8(J, name));   /* (the name as it is: Run "fact" of Fact is 438, VB6 c_js) */
     free(name);
     if (!js_iscallable(f)) { if (outer) J->base = 0; vb_raise(438); return vb_v_empty(); }
     e->depth++;
@@ -4776,7 +4762,9 @@ static vbvar js_run(seng *e, vb_i32 argc, vbvar *argv)
     return vb_errpend ? vb_v_empty() : res;
 }
 /* a member of a JScript object for the program (a JScriptTypeInfo object; the CodeObject): its properties, methods
-   (a call), without regard to case as IDispatch; the default member of a function calls it */
+   (a call), by the name as the program spells it (object.c vb_late_name: VB6's spelling in the project), case-sensitive
+   as the IDispatch of Microsoft's JScript - another case, or a name it does not have (a Let too), is 438 (VB6 c_js);
+   the default member of a function calls it */
 static vbvar js_objmember(jctx *J, jobj *o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv)
 {
     seng *e = J->e;
@@ -4797,9 +4785,12 @@ static vbvar js_objmember(jctx *J, jobj *o, const char *name, vb_i32 kind, vb_i3
         } else {
             jstr *key = 0;
             if ((o->cls == JC_ARRAY || o->cls == JC_ARGS) && (!strcmp(name, "length") || isdigit((unsigned char)name[0]))) key = js_sascii(J, name);
-            for (jobj *q = o; q && !key; q = q->proto) { jprop *p = js_own_ci(q, name); if (p) key = p->k; }
-            if (set) js_putobj(J, o, key ? key : js_sutf8(J, name), argc ? av[argc - 1] : jundef());
-            else if (!key) missing = 1;
+            if (!key) {
+                jstr *k = js_sutf8(J, name);
+                for (jobj *q = o; q && !key; q = q->proto) { jprop *p = js_own(q, k); if (p) key = p->k; }
+            }
+            if (!key) missing = 1;
+            else if (set) js_putobj(J, o, key, argc ? av[argc - 1] : jundef());
             else {
                 jv v = js_getobj(J, o, key);
                 int call = js_iscallable(v) && v.u.o->cls != JC_HOST && (argc || kind == VBM_METHOD);

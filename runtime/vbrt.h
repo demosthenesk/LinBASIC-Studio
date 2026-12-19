@@ -70,6 +70,10 @@ void vb_raise(vb_i32 number);                  /* run-time error with the standa
 void vb_raise_arg(vb_i32 number, const char *arg);   /* ... whose |1 is arg */
 void vb_raise_full(vb_i32 number, vbs source, vbs description);
 void vb_raise_full_keep(vb_i32 number, vbs source, vbs description);   /* (an empty Description stays empty) */
+/* the HelpFile / HelpContext of the pending error (COM: those of the EXCEPINFO, or VB6's defaults) */
+void vb_err_pending_help(vbs helpfile, vb_i32 has_helpfile, vb_i32 ctx);
+vb_i32 vb_err_help_default(vb_i32 n);           /* Err.HelpContext VB6 gives error n: 1000000 + n up to 746, else 1000095 */
+const char *vb_errtext_pub(int n);              /* the text VB6 gives error n raised by Err.Raise / a COM server */
 void vb_err_raise(vb_i32 number, vbs source, vbs description, vb_i32 ctx, vb_i32 flags);   /* Err.Raise, Error */
 void vb_err_raise_hf(vb_i32 number, vbs source, vbs description, vbs helpfile, vb_i32 ctx, vb_i32 flags);   /* with HelpFile (flag 8) */
 vb_i32 vb_err_helpcontext(void);
@@ -327,6 +331,14 @@ vbvar vb_late_on(vbobj target, const char *name, vb_i32 kind, vb_i32 argc, vbvar
 vbvar vb_late_n(vbvar target, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, vb_i32 nnamed, const char *const *names);
 vbvar vb_com_named(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, vb_i32 nnamed, const char *const *names);
 vbvar vb_callbyname(vbobj target, vbs name, vb_i32 calltype, vb_i32 argc, vbvar *argv);   /* CallByName */
+/* the name of a late-bound call as the compiler gives it: "name", or "\1Spelling\0name" when VB6 spells it otherwise
+   (its spelling in the project, for IDispatch); returns the lower case, *orig the spelling (object.c) */
+const char *vb_late_name(const char *name, const char **orig);
+/* the members of the objects of this class fallback get the name as the program spells it (case-sensitive) */
+void vb_late_keepcase(vbvar (*fb)(vbobj, const char *, vb_i32, vb_i32, vbvar *, int *));
+void vb_com_set_cbn(int on);                   /* the next call of a COM object is one of CallByName (its errors) */
+/* Err of a late-bound call as VB6 makes it (com.c; comerr.inc: kind VE_*) */
+void vb_com_raise_disp(int kind, vb_i32 num, vbs src, vbs desc, vbs sys, vbs hfile, int has_hfile, vb_i32 ctx);
 vbobj vb_v2obj(vbvar v);                       /* error 424 if v holds no object */
 vbvar vb_v_obj(vbobj o);
 vbvar vb_v_letval(vbvar v);                     /* v = w (Let): an object gives its default value */

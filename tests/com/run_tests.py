@@ -25,6 +25,12 @@ TESTS = ['c_com1', 'c_com2', 'c_typeof', 'c_tlbapi', 'c_implnh', 'c_named', 'c_v
 # Windows programs (in Wine, which gives COM in the process): vtable calls reach the object itself (issue #2);
 # expected/out.txt is VB6's (VB-TESTS/DEV-15/c_vtbl, with the LbVt.tlb mktlb.exe /vtbl made there)
 WIN_TESTS = {'c_vtbl'}
+# Windows only, in the VM (as the f_* tests): c_hrerr (what each way a COM server fails becomes in Err: an HRESULT,
+# DISP_E_EXCEPTION with its EXCEPINFO, IErrorInfo, GetIDsOfNames, CallByName, the type information; then MSXML and
+# the Script Control) and c_case (the names a late-bound call gives GetIDsOfNames: VB6's spelling in the project).
+# Both use LbDispErr.Probe, a COM object of their own (c_hrerr/probe: lbdisperr.c, build.sh for mingw-w64, reg.bat /
+# unreg.bat for the user); built for win32 and win64, out.txt = expected/out.txt (VB6 on Win7-32, VB-TESTS/DEV-COM438)
+VM_TESTS = ['c_hrerr', 'c_case']
 OWN_MSXML = {'c_js'}                             # (the MSXML of the runtime, not Wine's: LBVC_MSXML / LINBASIC_MSXML unset)
 # what Wine's own objects do otherwise than Windows' (not LinBASIC): the lines of the output, and why
 KNOWN = {

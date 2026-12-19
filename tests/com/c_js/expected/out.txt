@@ -232,6 +232,16 @@ function pop() {
 fx = function (a, b) { return a + '/' + b; } => S'function (a, b) { return a + '/' + b; }'
 function JScriptTypeInfo [function (a, b) { return a + '/' + b; }]
 codeobject 120 JScriptTypeInfo 16
+case run L6
+  ! case run lower: 438 Object doesn't support this property or method [Js]
+    sc.Error 0 [] [] line 0 text []
+  ! case codeobject: 438 Object doesn't support this property or method [Js]
+    sc.Error 0 [] [] line 0 text []
+  ! case codeobject set: 438 Object doesn't support this property or method [Js]
+    sc.Error 0 [] [] line 0 text []
+  ! case codeobject let: 438 Object doesn't support this property or method [Js]
+    sc.Error 0 [] [] line 0 text []
+case counter S'2/undefined'
 add again: -2147024809 An object with the given name has already been added.
 == modules
 modules 2 Second

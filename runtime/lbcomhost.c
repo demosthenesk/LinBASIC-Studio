@@ -438,6 +438,33 @@ static void send_hr(HRESULT hr, EXCEPINFO *ei)
     send_err(hr, 0, s, d);
     SysFreeString(s); SysFreeString(d);
 }
+/* the error of a late-bound call (GetIDsOfNames / Invoke) as VB6 makes it (comerr.inc; the program raises it:
+   comhost.c raise_err) - after the fields of ERR: u8 kind + 1, i32 number, u8 flags (1 a source, 2 a description,
+   4 a help file), str help file, u32 help context; the BSTRs of the EXCEPINFO freed */
+#define VB6_SYSFREE(b) SysFreeString(b)
+#include "comerr.inc"
+static void send_disp(HRESULT hr, EXCEPINFO *ei, IDispatch *d, DISPID id, int cbn)
+{
+    vb6err e;
+    vb6_disp_err(hr, hr == DISP_E_EXCEPTION ? ei : 0, d, id, cbn, &e);
+    wbuf w = { 0 };
+    WCHAR sys[512]; DWORD n = 0;
+    if (e.kind == VE_AUTO_SYS)
+        n = FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS | FORMAT_MESSAGE_MAX_WIDTH_MASK, 0,
+                           (DWORD)e.num, 0, sys, 511, 0);
+    sys[n] = 0;
+    put_u32(&w, (unsigned long)hr); put_u32(&w, 0); put_wstr(&w, e.src);
+    put_wstr(&w, e.kind == VE_SERVER ? e.desc : 0); put_wstr(&w, sys);
+    put_u8(&w, (unsigned)e.kind + 1); put_u32(&w, (unsigned long)e.num);
+    put_u8(&w, (e.src ? 1u : 0) | (e.kind == VE_SERVER ? 2u : 0) | (e.hfile ? 4u : 0));
+    put_wstr(&w, e.hfile); put_u32(&w, e.ctx);
+    send_msg(CH_ERR, &w); free(w.p);
+    TRACE("dispatch error %08lx -> %ld (%d)\n", (unsigned long)hr, e.num, e.kind);
+    if (hr == DISP_E_EXCEPTION && ei) {
+        SysFreeString(ei->bstrSource); SysFreeString(ei->bstrDescription); SysFreeString(ei->bstrHelpFile);
+        ei->bstrSource = ei->bstrDescription = ei->bstrHelpFile = 0;
+    }
+}
 static void send_empty(void)
 {
     wbuf w = { 0 }; put_u16(&w, VT_EMPTY); put_u32(&w, 0); send_msg(CH_RET, &w); free(w.p);
@@ -492,6 +519,9 @@ static void do_invoke(rbuf *r)
     unsigned long id = get_u32(r);
     char *name = get_str(r);
     unsigned kind = get_u8(r);
+    int cbn = (kind & 0x80) != 0;               /* (a call of CallByName: comhost.c ch_invoke) */
+    int early = (kind & 0x40) != 0;             /* (early bound: its errors as a call through a vtable, IErrorInfo) */
+    kind &= 0x3F;
     unsigned long argc = get_u32(r);
     VARIANT *vals = (VARIANT *)calloc(argc ? argc : 1, sizeof(VARIANT));
     for (unsigned long i = 0; i < argc; i++) get_var(r, &vals[i]);
@@ -508,7 +538,7 @@ static void do_invoke(rbuf *r)
         for (unsigned long i = 0; i < nn; i++) { char *s = get_str(r); w[i + 1] = wide(s); free(s); }
         HRESULT hr = IDispatch_GetIDsOfNames(d, &IID_NULL, w, (UINT)nn + 1, LOCALE_USER_DEFAULT, ids);
         if (FAILED(hr)) {
-            if (ids[0] == DISPID_UNKNOWN) send_hr(hr, 0); else send_err(hr, 448, 0, 0);   /* Named argument not found */
+            if (ids[0] == DISPID_UNKNOWN) send_disp(hr, 0, d, DISPID_UNKNOWN, 0); else send_err(hr, 448, 0, 0);   /* Named argument not found */
         } else {
             unsigned long npos = argc - nn;
             for (unsigned long k = 0; k < nn; k++) rg[k] = vals[npos + k];
@@ -518,7 +548,7 @@ static void do_invoke(rbuf *r)
             EXCEPINFO ei; memset(&ei, 0, sizeof ei);
             UINT argerr = 0;
             hr = IDispatch_Invoke(d, ids[0], &IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_METHOD | DISPATCH_PROPERTYGET, &dp, &res, &ei, &argerr);
-            if (FAILED(hr)) send_hr(hr, hr == DISP_E_EXCEPTION ? &ei : 0);
+            if (FAILED(hr)) send_disp(hr, &ei, d, ids[0], 0);
             else {
                 wbuf b = { 0 };
                 put_var(&b, &res); put_u32(&b, argc);
@@ -538,7 +568,7 @@ static void do_invoke(rbuf *r)
         WCHAR *wn = wide(name);
         hr = IDispatch_GetIDsOfNames(d, &IID_NULL, &wn, 1, LOCALE_USER_DEFAULT, &did);
         free(wn);
-        if (FAILED(hr)) { TRACE("no member %s of %lu\n", name, id); send_hr(hr, 0); IDispatch_Release(d); goto out; }
+        if (FAILED(hr)) { TRACE("no member %s of %lu\n", name, id); if (early) send_hr(hr, 0); else send_disp(hr, 0, d, DISPID_UNKNOWN, cbn); IDispatch_Release(d); goto out; }
     }
     WORD flags = kind == 4 ? DISPATCH_PROPERTYPUT : kind == 8 ? DISPATCH_PROPERTYPUTREF : (WORD)(DISPATCH_METHOD | DISPATCH_PROPERTYGET);
     int put_ = (flags & (DISPATCH_PROPERTYPUT | DISPATCH_PROPERTYPUTREF)) != 0;
@@ -572,7 +602,8 @@ static void do_invoke(rbuf *r)
     }
     __asm__ volatile("fnclex");                 /* the FPU's exception flags the method left: cleared, as VB6 does */
     free(rg);
-    if (FAILED(hr)) send_hr(hr, hr == DISP_E_EXCEPTION ? &ei : 0);
+    if (FAILED(hr) && early) send_hr(hr, hr == DISP_E_EXCEPTION ? &ei : 0);
+    else if (FAILED(hr)) send_disp(hr, &ei, d, did, cbn);
     else {
         wbuf w = { 0 };
         put_var(&w, &res);
@@ -690,7 +721,7 @@ static void do_enum(rbuf *r)
     VARIANT res; VariantInit(&res);
     EXCEPINFO ei; memset(&ei, 0, sizeof ei);
     HRESULT hr = IDispatch_Invoke(o->d, DISPID_NEWENUM, &IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_METHOD | DISPATCH_PROPERTYGET, &dp, &res, &ei, 0);
-    if (FAILED(hr)) { send_hr(hr, hr == DISP_E_EXCEPTION ? &ei : 0); return; }
+    if (FAILED(hr)) { send_disp(hr, &ei, o->d, DISPID_NEWENUM, 0); return; }
     IEnumVARIANT *ev = 0;
     if (!(res.vt == VT_UNKNOWN || res.vt == VT_DISPATCH) || !res.punkVal ||
         FAILED(IUnknown_QueryInterface(res.punkVal, &IID_IEnumVARIANT, (void **)&ev)) || !ev) {

@@ -5520,18 +5520,24 @@ class ProcGen:
                 backs.append(f"vb_vfree(&{arr}[{i}]);")
             argv = f"{len(vals)}, {arr}"
         lname = c_utf8(name)
+        # the name as VB6 gives it to IDispatch: its spelling in the project (casing.py; a server such as JScript
+        # tells names apart by their case): "\1Spelling\0spelling" when it is not the lower case the members of the
+        # program and of the runtime are found by (object.c vb_late_name)
+        ct = getattr(self.c, 'case_table', None)
+        sp = ct.get(name, name) if ct is not None and name else name
+        sname = lname if sp == name else '\\001' + c_utf8(sp) + '\\000' + lname
         if names:
-            nl = ', '.join(f'"{c_utf8(n)}"' for n in names)
+            nl = ', '.join(f'"{c_utf8(ct.get(n, n) if ct is not None else n)}"' for n in names)
             fn = 'vb_late_on' if is_obj(b.t) else 'vb_late_n'
-            call = f"{fn}({b.code}, \"{lname}\", {kind}, {argv}, {len(names)}, (const char *const[]){{ {nl} }})"
+            call = f"{fn}({b.code}, \"{sname}\", {kind}, {argv}, {len(names)}, (const char *const[]){{ {nl} }})"
         elif callfn:                             # (UserControl.TextHeight: the built-in member, not the class's own)
             call = f"{callfn}({b.code}, \"{lname}\", {kind}, {argv})"
         elif is_obj(b.t) and getattr(b.t, 'ext_progid', None):   # As Comp.Class: perhaps an interface (vb_late_as)
-            call = f"vb_late_as({b.code}, \"{c_utf8(b.t.ext_progid)}\", \"{lname}\", {kind}, {argv})"
+            call = f"vb_late_as({b.code}, \"{c_utf8(b.t.ext_progid)}\", \"{sname}\", {kind}, {argv})"
         elif is_obj(b.t):
-            call = f"vb_late_o({b.code}, \"{lname}\", {kind}, {argv})"
+            call = f"vb_late_o({b.code}, \"{sname}\", {kind}, {argv})"
         else:
-            call = f"vb_late({b.code}, \"{lname}\", {kind}, {argv})"
+            call = f"vb_late({b.code}, \"{sname}\", {kind}, {argv})"
         if backs:
             self.ntmp += 1
             r = f"t{self.ntmp}"

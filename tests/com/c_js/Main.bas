@@ -320,6 +320,20 @@ Sub Main()
     ShowErr "function"
     Out "codeobject " & sc.CodeObject.Fact(5) & " " & TypeName(sc.CodeObject) & " " & sc.CodeObject.gv
     ShowErr "codeobject"
+    ' the names go to JScript as they are written (VB6: one spelling of a name for the whole project); JScript tells
+    ' them apart by their case
+    Out "case run " & V(sc.Run("Fact", 3))
+    ShowErr "case run"
+    Out "case run lower " & V(sc.Run("fact", 3))
+    ShowErr "case run lower"
+    Out "case codeobject " & V(sc.CodeObject.twice(1, 2))
+    ShowErr "case codeobject"
+    Out "case codeobject set " & V(sc.CodeObject.counter)
+    ShowErr "case codeobject set"
+    sc.CodeObject.Counter = 7
+    ShowErr "case codeobject let"
+    Out "case counter " & V(sc.Eval("counter + '/' + typeof Counter"))
+    ShowErr "case counter"
     sc.AddObject "host", h
     Out "add again: " & Err.Number & " " & Err.Description
     Err.Clear

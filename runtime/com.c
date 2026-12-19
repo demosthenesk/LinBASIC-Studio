@@ -42,31 +42,34 @@ void *vb_err_stash(void);
 void vb_err_unstash(void *p);
 void vb_err_clear_pending(void);
 
-/* the number of Err for an HRESULT, as VB6 makes it */
-vb_i32 vb_com_err_of_hr(vb_i32 hr)
+#include "comerr.inc"                           /* VB6's errors of COM (vb6_hrnum; the rest for Windows below) */
+
+/* the number of Err for an HRESULT, as VB6 makes it (comerr.inc: msvbvm60's table, oracle DEV-COM438 c_hrerr) */
+vb_i32 vb_com_err_of_hr(vb_i32 hr) { return (vb_i32)vb6_hrnum((vb_u32)hr); }
+
+/* Err of a late-bound call as comerr.inc decided it (kind VE_*; Windows: com.c raise_disp, Linux: the host's ERR,
+   comhost.c): src / hfile empty when has_* is 0, desc the server's (VE_SERVER), sys the system's text (VE_AUTO_SYS);
+   ctx 0: VB6's default */
+void vb_com_raise_disp(int kind, vb_i32 num, vbs src, vbs desc, vbs sys, vbs hfile, int has_hfile, vb_i32 ctx)
 {
-    switch ((vb_u32)hr) {
-    case 0x80020003: case 0x80020006: return 438;   /* DISP_E_MEMBERNOTFOUND, DISP_E_UNKNOWNNAME */
-    case 0x8002000E: return 450;                     /* DISP_E_BADPARAMCOUNT: Wrong number of arguments */
-    case 0x80020005: return 13;                      /* DISP_E_TYPEMISMATCH */
-    case 0x8002000F: return 449;                     /* DISP_E_PARAMNOTOPTIONAL: Argument not optional */
-    case 0x8002000A: return 6;                       /* DISP_E_OVERFLOW */
-    case 0x80020008: return 458;                     /* DISP_E_BADVARTYPE */
-    case 0x8002000B: return 9;                       /* DISP_E_BADINDEX */
-    case 0x80020011: return 451;                     /* DISP_E_NOTACOLLECTION */
-    case 0x80020012: return 11;                      /* DISP_E_DIVBYZERO */
-    case 0x8002000D: return 10;                      /* DISP_E_ARRAYISLOCKED */
-    case 0x80020007: return 446;                     /* DISP_E_NONAMEDARGS: Object doesn't support named arguments */
-    case 0x8007000E: return 7;                       /* E_OUTOFMEMORY */
-    case 0x80004001: return 445;                     /* E_NOTIMPL: Object doesn't support this action (oracle DEV-18/dx2) */
-    case 0x80004002: return 430;                     /* E_NOINTERFACE: Class doesn't support Automation */
-    case 0x80040154: return 429;                     /* REGDB_E_CLASSNOTREG: ActiveX component can't create object (DEV-20 rd52) */
-    case 0x80070057: return 5;                       /* E_INVALIDARG */
-    case 0x80070005: return 70;                      /* E_ACCESSDENIED: Permission denied */
-    case 0x800706BA: return 462;                     /* RPC_S_SERVER_UNAVAILABLE: The remote server machine ... (oracle c_errtxt) */
+    if (kind == VE_NONE || vb_errpend) return;
+    vb_i32 m = vb_mark();
+    vbs d;
+    if (kind == VE_SERVER) d = desc;
+    else if (kind == VE_VBTEXT) d = vb_sfromutf8(vb_errtext_pub((int)num));
+    else if (kind == VE_METHOD) d = vb_sfromutf8("Method '~' of object '~' failed");
+    else {                                      /* "Automation error" (+ a line feed and the system's text) */
+        vb_i32 n = kind == VE_AUTO_SYS ? sys.len : 0;
+        d = vb_stmp(16 + (n ? 1 + n : 0));
+        static const char ae[] = "Automation error";
+        for (int i = 0; i < 16; i++) d.p[i] = (vb_wchar)ae[i];
+        if (n) { d.p[16] = '\n'; memcpy(d.p + 17, sys.p, 2 * (size_t)n); }
     }
-    if (((vb_u32)hr & 0xFFFF0000u) == 0x800A0000u) return (vb_i32)(hr & 0xFFFF);   /* FACILITY_CONTROL: VB's own */
-    return hr;
+    vb_raise_full_keep(num, src, d);
+    if (!ctx) ctx = kind == VE_SERVER ? (num < 0 ? 1000440 : 1000000 + num) : kind == VE_VBTEXT ? vb_err_help_default(num)
+                  : 1000440;
+    vb_err_pending_help(hfile, has_hfile, ctx);
+    vb_release(m);
 }
 
 /* the error of a failed HRESULT with no IErrorInfo (the objects of the runtime: DirectX 7 for VB): its number, and for
@@ -566,6 +569,34 @@ static void raise_com(HRESULT hr, EXCEPINFO *ei)
     vb_release(m);
 }
 
+/* the error of a late-bound call (IDispatch::GetIDsOfNames / Invoke) as VB6 makes it: comerr.inc (vb6_disp_err),
+   oracle VB-TESTS/DEV-COM438 c_hrerr; the BSTRs of the EXCEPINFO freed here */
+#define VB6_SYSFREE(b) ole.SysFreeString(b)
+#include "comerr.inc"
+static int com_cbn;                             /* the call is one of CallByName (core.c vb_callbyname) */
+void vb_com_set_cbn(int on) { com_cbn = on; }
+static void raise_disp(HRESULT hr, EXCEPINFO *ei, IDispatch *d, DISPID id, int cbn)
+{
+    if (getenv("VBRT_TRACE")) fprintf(stderr, "com: dispatch error %08lx%s\n", (unsigned long)hr, ei ? " (EXCEPINFO)" : "");
+    vb6err e;
+    vb6_disp_err(hr, hr == DISP_E_EXCEPTION ? ei : 0, d, id, cbn, &e);
+    vb_i32 m = vb_mark();
+    WCHAR buf[512]; DWORD n = e.kind == VE_AUTO_SYS ? FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM |
+        FORMAT_MESSAGE_IGNORE_INSERTS | FORMAT_MESSAGE_MAX_WIDTH_MASK, 0, (DWORD)e.num, 0, buf, 512, 0) : 0;
+    vbs sys = vb_stmp((vb_i32)n);
+    if (n) memcpy(sys.p, buf, 2 * n);
+    vb_com_raise_disp(e.kind, (vb_i32)e.num, e.src ? vbs_of(e.src) : vb_stmp(0),
+                      e.desc ? vbs_of(e.desc) : vb_stmp(0), sys, e.hfile ? vbs_of(e.hfile) : vb_stmp(0),
+                      e.hfile != 0, (vb_i32)e.ctx);
+    vb_release(m);
+    if (hr == DISP_E_EXCEPTION && ei) {
+        if (ei->bstrSource) ole.SysFreeString(ei->bstrSource);
+        if (ei->bstrDescription) ole.SysFreeString(ei->bstrDescription);
+        if (ei->bstrHelpFile) ole.SysFreeString(ei->bstrHelpFile);
+        ei->bstrSource = ei->bstrDescription = ei->bstrHelpFile = 0;
+    }
+}
+
 /* ---------------------------------------------------------------- vbvar <-> VARIANT */
 static int to_variant(vbvar v, VARIANT *out);
 static vbvar from_variant(VARIANT *in);
@@ -857,6 +888,8 @@ static vbvar com_invoke(comobj *c, DISPID id, WORD flags, vb_i32 argc, vbvar *ar
 {
     int early = com_early;                      /* (a call made by an event inside this one is not) */
     com_early = 0;
+    int cbn = com_cbn;                          /* (CallByName) */
+    com_cbn = 0;
     unsigned vmask = 0;
     unsigned mask = byref ? byref_mask(c, id, flags, argc, &vmask) : 0;
     VARIANT *vals = (VARIANT *)calloc((size_t)(argc ? argc : 1), sizeof(VARIANT));
@@ -917,8 +950,9 @@ static vbvar com_invoke(comobj *c, DISPID id, WORD flags, vb_i32 argc, vbvar *ar
         fprintf(stderr, "] -> %08lx res %x\n", (unsigned long)hr, (unsigned)res.vt);
     }
     vbvar r = vb_v_empty();
-    if (FAILED(hr)) {                           /* (without a text of the server: "Method '..' of object '..' failed",
-                                                   also from DISP_E_EXCEPTION with an empty EXCEPINFO, IE's E_FAIL) */
+    if (FAILED(hr) && !early) raise_disp(hr, &ei, c->disp, id, cbn);   /* late binding: as VB6 (comerr.inc) */
+    else if (FAILED(hr)) {                      /* an ActiveX control of a form, early bound in VB6: "Method 'GoForward'
+                                                   of object 'IWebBrowser2' failed" without a text of the server */
         if (hr != DISP_E_EXCEPTION) ask_errorinfo(c->unk, &g_IID_IDispatch);
         WCHAR m[96] = L"~", o[96] = L"~", t[256];
         if (early) com_names(c, id, m, o, 96);
@@ -950,7 +984,7 @@ static vbvar com_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     if (!c->disp) { vb_raise(438); return vb_v_empty(); }
     HRESULT hr;
     DISPID id = com_dispid(c, name, &hr);
-    if (FAILED(hr)) { RAISE_COM_AT(hr, 0); return vb_v_empty(); }
+    if (FAILED(hr)) { int cbn = com_cbn; com_cbn = 0; raise_disp(hr, 0, c->disp, DISPID_UNKNOWN, cbn); return vb_v_empty(); }
     WORD flags = kind == VBM_LET ? DISPATCH_PROPERTYPUT : kind == VBM_SET ? DISPATCH_PROPERTYPUTREF
                : (WORD)(DISPATCH_METHOD | DISPATCH_PROPERTYGET);
     if (getenv("VBRT_TRACE")) fprintf(stderr, "com: member %s id %ld\n", name, (long)id);
@@ -985,8 +1019,8 @@ vbvar vb_com_named(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *a
     }
     HRESULT hr = IDispatch_GetIDsOfNames(c->disp, &g_IID_NULL, w, (UINT)nn + 1, LOCALE_USER_DEFAULT, ids);
     if (FAILED(hr)) {
-        if (ids[0] == DISPID_UNKNOWN) RAISE_COM_AT(hr, 0);
-        else vb_raise(448);
+        if (ids[0] == DISPID_UNKNOWN) raise_disp(hr, 0, c->disp, DISPID_UNKNOWN, 0);
+        else vb_raise(448);                     /* Named argument not found */
         goto out;
     }
     for (vb_i32 i = 0; i < argc; i++) if (!to_variant(argv[i], &vals[i])) goto out;
@@ -998,7 +1032,7 @@ vbvar vb_com_named(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *a
     EXCEPINFO ei; memset(&ei, 0, sizeof ei);
     UINT argerr = 0;
     hr = IDispatch_Invoke(c->disp, ids[0], &g_IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_METHOD | DISPATCH_PROPERTYGET, &dp, &res, &ei, &argerr);
-    if (FAILED(hr)) RAISE_COM_AT(hr, hr == DISP_E_EXCEPTION ? &ei : 0);
+    if (FAILED(hr)) raise_disp(hr, &ei, c->disp, ids[0], 0);
     else r = from_variant(&res);
     ole.VariantClear(&res);
 out:
@@ -1019,7 +1053,7 @@ static vb_i32 com_each_count(vbobj o)
     EXCEPINFO ei; memset(&ei, 0, sizeof ei);
     HRESULT hr = IDispatch_Invoke(c->disp, DISPID_NEWENUM, &g_IID_NULL, LOCALE_USER_DEFAULT,
                                   DISPATCH_METHOD | DISPATCH_PROPERTYGET, &dp, &res, &ei, 0);
-    if (FAILED(hr)) { RAISE_COM_AT(hr, hr == DISP_E_EXCEPTION ? &ei : 0); return 0; }
+    if (FAILED(hr)) { raise_disp(hr, &ei, c->disp, DISPID_NEWENUM, 0); return 0; }
     IUnknown *u = res.vt == VT_UNKNOWN || res.vt == VT_DISPATCH ? res.punkVal : 0;
     IEnumVARIANT *en = 0;
     if (!u || FAILED(IUnknown_QueryInterface(u, &g_IID_IEnumVARIANT, (void **)&en)) || !en) {

@@ -1321,6 +1321,26 @@ static void sc_raise(vb_i32 n, const char *desc)
     vb_release(m);
 }
 
+/* an error the Script Control gives the program: the HelpFile / HelpContext VB6 has for it (msscript.ocx gives its
+   errors in an EXCEPINFO with a text: the context 1000000 + n, the help file MSSCRIPT.HLP for its own, none for those
+   of the scripts; oracle VB-TESTS/DEV-COM438 c_hrerr, comerr.inc); an error with VB's own text keeps VB's context */
+void vb_err_pending_parts(vb_i32 *num, vbs *src, vbs *desc);   /* core.c */
+static void sc_help(void)
+{
+    vb_i32 m = vb_mark(), n;
+    vbs src, desc;
+    vb_err_pending_parts(&n, &src, &desc);
+    const char *u = vb_stoutf8(src);
+    int own = !strcmp(u, SRC_SC);
+    if (own || !strcmp(u, SRC_RT) || !strcmp(u, SRC_CE) || !strcmp(u, "Microsoft JScript runtime error") ||
+        !strcmp(u, "Microsoft JScript compilation error"))
+        vb_err_pending_help(vb_sfromutf8(own ? "MSSCRIPT.HLP" : ""), own, n < 0 ? 1000440 : 1000000 + n);
+    vb_release(m);
+}
+/* the members of the objects of the Script Control, an error that leaves them with sc_help */
+#define SC_HELPED(fn) static vbvar fn##_h(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found) \
+    { int had = vb_errpend; vbvar r = fn(o, name, kind, argc, argv, found); if (!had && vb_errpend) sc_help(); return r; }
+
 /* ---- the program's objects the script sees: by AddObject */
 static sobjent *eng_obj(seng *e, const char *name)
 {
@@ -2787,7 +2807,8 @@ static vbvar ref_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     f.eng = r->e; f.mod = r->p->mod;
     return run_proc(&f, r->p, 0, argc, argv, 0, VBM_METHOD);
 }
-static const vb_class cls_ref = { "Object", sizeof(sref), 0, 0, 0, 0, 0, 0, 0, 0, 0, ref_member };
+SC_HELPED(ref_member)
+static const vb_class cls_ref = { "Object", sizeof(sref), 0, 0, 0, 0, 0, 0, 0, 0, 0, ref_member_h };
 static vbvar b_getref(frame *f, int argc, vbvar *argv)
 {
     (void)argc;
@@ -2843,11 +2864,13 @@ static vbvar err_member2(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
     *found = 0;
     return vb_v_empty();
 }
-static const vb_class cls_err = { "Error", sizeof(sref2), 0, 0, 0, 0, 0, "number", 0, 0, 0, err_member2 };
+SC_HELPED(err_member2)
+static const vb_class cls_err = { "Error", sizeof(sref2), 0, 0, 0, 0, 0, "number", 0, 0, 0, err_member2_h };
 
 /* Procedures / Procedure */
 static vbvar proc_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found);
-static const vb_class cls_procobj = { "Procedure", sizeof(sref2), 0, 0, 0, 0, 0, "name", 0, 0, 0, proc_member };
+SC_HELPED(proc_member)
+static const vb_class cls_procobj = { "Procedure", sizeof(sref2), 0, 0, 0, 0, 0, "name", 0, 0, 0, proc_member_h };
 static vb_i32 procs_count(vbobj o) { sref2 *r = (sref2 *)vb_oid(o); if (r->e && r->e->isjs) return js_nprocs(r->e); return r->m ? r->m->nprocs : 0; }
 static vbvar procs_item(vbobj o, vb_i32 i)
 {
@@ -2891,7 +2914,8 @@ static vbvar procs_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, v
     *found = 0;
     return vb_v_empty();
 }
-static const vb_class cls_procs = { "Procedures", sizeof(sref2), 0, 0, 0, 0, 0, "item", procs_count, procs_item, 0, procs_member };
+SC_HELPED(procs_member)
+static const vb_class cls_procs = { "Procedures", sizeof(sref2), 0, 0, 0, 0, 0, "item", procs_count, procs_item, 0, procs_member_h };
 static vbvar proc_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
 {
     sref2 *r = (sref2 *)vb_oid(o);
@@ -2940,11 +2964,13 @@ static vbvar code_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
     vb_raise(438);
     return vb_v_empty();
 }
-static const vb_class cls_code = { "VBScriptTypeInfo", sizeof(sref2), 0, 0, 0, 0, 0, 0, 0, 0, 0, code_member };
+SC_HELPED(code_member)
+static const vb_class cls_code = { "VBScriptTypeInfo", sizeof(sref2), 0, 0, 0, 0, 0, 0, 0, 0, 0, code_member_h };
 
 /* Module */
 static vbvar mod_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found);
-static const vb_class cls_mod = { "Module", sizeof(sref2), 0, 0, 0, 0, 0, "name", 0, 0, 0, mod_member };
+SC_HELPED(mod_member)
+static const vb_class cls_mod = { "Module", sizeof(sref2), 0, 0, 0, 0, 0, "name", 0, 0, 0, mod_member_h };
 static vbobj mod_object(smod *m)
 {
     if (!m->obj) { sref2 *r = (sref2 *)vb_onew(&cls_mod); r->e = m->eng; r->m = m; m->obj = (vbobj)r; vb_oaddref(m->obj); r->h.ext = m; }
@@ -3025,7 +3051,8 @@ static vbvar mods_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
     *found = 0;
     return vb_v_empty();
 }
-static const vb_class cls_mods = { "Modules", sizeof(sref2), 0, 0, 0, 0, 0, "item", mods_count, mods_item, 0, mods_member };
+SC_HELPED(mods_member)
+static const vb_class cls_mods = { "Modules", sizeof(sref2), 0, 0, 0, 0, 0, "item", mods_count, mods_item, 0, mods_member_h };
 
 /* ScriptControl */
 static void eng_reset(seng *e)
@@ -3153,7 +3180,8 @@ static vbvar sc_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbva
     *found = 0;
     return vb_v_empty();
 }
-static const vb_class cls_sc = { "ScriptControl", sizeof(seng), sc_init, 0, sc_clear, 0, 0, 0, 0, 0, 0, sc_member };
+SC_HELPED(sc_member)
+static const vb_class cls_sc = { "ScriptControl", sizeof(seng), sc_init, 0, sc_clear, 0, 0, 0, 0, 0, 0, sc_member_h };
 
 /* the class of New MSScriptControl.ScriptControl (cgen OWN_COCLASSES), CreateObject of its ProgID */
 const vb_class *vb_vbs_sc_class(void) { return &cls_sc; }

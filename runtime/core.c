@@ -461,13 +461,22 @@ static const char *errtext_pub(int n)
 {
     return errtab_pub(n) ? vb_errtext(n) : "Application-defined or object-defined error";
 }
-/* Err.HelpContext of an error: 1000000 + n in the help of VBA (1000095: "Application-defined ...") */
+/* Err.HelpContext of an error: 1000000 + n in the help of VBA, every n up to 746 (the last of VBA's: "Replacements
+   too long"), with a text or not; above it 1000095 ("Application-defined ...") unless the runtime has a text for it
+   (oracle VB-TESTS/DEV-COM438 diag: Err.Raise n and a COM server's wCode n, n = 1 .. 1100 and more) */
 static vb_i32 help_context(vb_i32 n)
 {
     if (n < 1 || n > 65535) return 0;
+    if (n <= 746) return 1000000 + n;
     for (int i = 0; vb_errtab[i].n; i++) if (vb_errtab[i].n == n) return 1000000 + n;
     return 1000095;
 }
+vb_i32 vb_err_help_default(vb_i32 n)
+{
+    if (n < 1 || n > 65535) return 0;
+    return n <= 746 || errtab_pub(n) ? 1000000 + n : 1000095;
+}
+const char *vb_errtext_pub(int n) { return errtext_pub(n); }
 
 extern const char *vb_project_title;
 static vbs persist(vbs *slot, vbs v) { vb_sset(slot, v); return *slot; }
@@ -514,6 +523,14 @@ void vb_raise_full_keep(vb_i32 number, vbs source, vbs description)
     if (vb_errpend) return;
     vb_raise_full(number, source, description);
     pend_has_desc = 2;
+}
+
+void vb_err_pending_help(vbs helpfile, vb_i32 has_helpfile, vb_i32 ctx)
+{
+    if (!vb_errpend) return;
+    pend_ctx = ctx; pend_has_ctx = 1;
+    vb_sset(&pend_hfile, has_helpfile ? helpfile : vb_stmp(0));
+    pend_has_hfile = has_helpfile != 0;
 }
 
 /* an HRESULT given to Err.Raise: the VB error it stands for (VB6 maps the common ones) */
@@ -593,7 +610,7 @@ void vb_err_raise_hf(vb_i32 number, vbs source, vbs description, vbs helpfile, v
     vb_sset(&pend_src, (flags & 1) ? source : vb_stmp(0));
     vb_sset(&pend_desc, (flags & 2) ? desc : vb_sascii(errtext_pub(number)));
     pend_has_desc = 1;
-    pend_ctx = (flags & 4) ? ctx : number < 0 ? 0 : errtab_pub(number) ? 1000000 + number : 1000095;
+    pend_ctx = (flags & 4) ? ctx : number < 0 ? 0 : vb_err_help_default(number);
     pend_has_ctx = 1;
     vb_sset(&pend_hfile, (flags & 8) ? helpfile : vb_stmp(0));
     pend_has_hfile = (flags & 8) != 0;
@@ -1354,7 +1371,19 @@ vbvar vb_callbyname(vbobj target, vbs name, vb_i32 calltype, vb_i32 argc, vbvar 
        Property Get of that name) */
     vb_i32 kind = (calltype & 1) ? VBM_METHOD : (calltype & 2) ? VBM_GET : (calltype & 4) ? VBM_LET : VBM_SET;
     if (calltype <= 0 || calltype > 15 || ((calltype & 3) && (calltype & 12))) { vb_raise(5); return vb_v_empty(); }
-    return vb_late_o(target, low, kind, argc, argv);
+    /* a COM object gets the name as the text has it (VB6: CallByName o, "tauCbn" - GetIDsOfNames "tauCbn"), and its
+       errors as VB6's CallByName makes them (com.c) */
+    char both[520];
+    const char *nm = low;
+    if (strcmp(n, low) && i < 255 && (size_t)i == strlen(n)) {
+        both[0] = '\1'; memcpy(both + 1, n, (size_t)i + 1); memcpy(both + 2 + i, low, (size_t)i + 1);
+        nm = both;
+    }
+    int com = vb_is_com(target) != 0;
+    if (com) vb_com_set_cbn(1);
+    vbvar r = vb_late_o(target, nm, kind, argc, argv);
+    if (com) vb_com_set_cbn(0);
+    return r;
 }
 
 void vb_prop_changed(vbobj o, vbs name)
