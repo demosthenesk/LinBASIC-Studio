@@ -468,6 +468,7 @@ static vb_i64 d8_math(int ord, vb_i32 argc, vb_dllarg *argv)
 #include "dx8_xfile.inc"
 #include "dx8_sound.inc"
 #include "dx8_music.inc"
+#include "dx_serial.inc"                         /* (the serial and modem service providers of DirectPlay, Phase 55) */
 #include "dx8_play.inc"
 #include "dx8_lobby.inc"
 #include "dx_play4.inc"                           /* (DirectPlay 4 of DirectX 7, Phase 35) */

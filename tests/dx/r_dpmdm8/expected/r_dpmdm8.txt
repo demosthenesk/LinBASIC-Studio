@@ -1,0 +1,76 @@
+nsp 3 0
+sp1 Υπηρεσία παροχής μόντεμ DirectPlay8 {6D4A3650-628D-11D2-AE0F-006097B01411} 0 0
+sp2 Υπηρεσία παροχής σειριακής DirectPlay8 {743B5D60-628D-11D2-AE0F-006097B01411} 0 0
+sp3 Υπηρεσία παροχής DirectPlay8 TCP/IP {EBFE7BA0-628D-11D2-AE0F-006097B01411} 0 0
+spcaps serial 0 36 32 4 5 1500 1500 983 1 0
+spcaps modem 0 36 32 4 5 1500 1500 983 1 0
+host 5 5
+A dev n=2 0 sp={6D4A3650-628D-11D2-AE0F-006097B01411} 0 dev={735D5A42-8249-4628-BE0C-F4DC6836ACDD} 0 baud=-1 -2146074240 80158180 baud$=- -2146074240 80158180 stop=- -2146074240 80158180 parity=- -2146074240 80158180 flow=- -2146074240 80158180 phone=- -2146074240 80158180 url=x-directplay:/provider=%7B6D4A3650-628D-11D2-AE0F-006097B01411%7D;device=%7B735D5A42-8249-4628-BE0C-F4DC6836ACDD%7D 0
+appdesc 0 Mdm55 1/4 0
+local host 0 n=1 0 sp={6D4A3650-628D-11D2-AE0F-006097B01411} 0 dev=- -2146074240 80158180 baud=-1 -2146074240 80158180 baud$=- -2146074240 80158180 stop=- -2146074240 80158180 parity=- -2146074240 80158180 flow=- -2146074240 80158180 phone=- -2146074240 80158180 url=x-directplay:/provider=%7B6D4A3650-628D-11D2-AE0F-006097B01411%7D 0
+A players 1 0: Alice/6 groups 0 0
+enum True 0
+found True
+ha n=2 0 sp={6D4A3650-628D-11D2-AE0F-006097B01411} 0 dev=- -2146074240 80158180 baud=-1 -2146074240 80158180 baud$=- -2146074240 80158180 stop=- -2146074240 80158180 parity=- -2146074240 80158180 flow=- -2146074240 80158180 phone=5551234 0 url=x-directplay:/provider=%7B6D4A3650-628D-11D2-AE0F-006097B01411%7D;phonenumber=5551234 0
+da n=2 0 sp={6D4A3650-628D-11D2-AE0F-006097B01411} 0 dev={735D5A41-8249-4628-BE0C-F4DC6836ACDD} 0 baud=-1 -2146074240 80158180 baud$=- -2146074240 80158180 stop=- -2146074240 80158180 parity=- -2146074240 80158180 flow=- -2146074240 80158180 phone=- -2146074240 80158180 url=x-directplay:/provider=%7B6D4A3650-628D-11D2-AE0F-006097B01411%7D;device=%7B735D5A41-8249-4628-BE0C-F4DC6836ACDD%7D 0
+connect 0
+A players 2 0: Alice/6 Bob/0 groups 0 0
+B players 2 0: Alice/4 Bob/2 groups 0 0
+appdescB 0 Mdm55 2/4
+ids True True
+A: address of Bob 0 n=1 0 sp={6D4A3650-628D-11D2-AE0F-006097B01411} 0 dev=- -2146074240 80158180 baud=-1 -2146074240 80158180 baud$=- -2146074240 80158180 stop=- -2146074240 80158180 parity=- -2146074240 80158180 flow=- -2146074240 80158180 phone=- -2146074240 80158180 url=x-directplay:/provider=%7B6D4A3650-628D-11D2-AE0F-006097B01411%7D 0
+B: address of Alice 0 n=2 0 sp={6D4A3650-628D-11D2-AE0F-006097B01411} 0 dev=- -2146074240 80158180 baud=-1 -2146074240 80158180 baud$=- -2146074240 80158180 stop=- -2146074240 80158180 parity=- -2146074240 80158180 flow=- -2146074240 80158180 phone=5551234 0 url=x-directplay:/provider=%7B6D4A3650-628D-11D2-AE0F-006097B01411%7D;phonenumber=5551234 0
+send1 True 0
+send2 True 0
+send3 True 0
+group True 0
+addp True 0
+send5 True 0
+destg 0
+rename 0
+renamed Bobby 0
+closeB 0
+A players 1 0: Alice/6 groups 0 0
+closeA 0
+-----
+A:CreatePlayer Alice 6 3 5
+A:EnumHostsQuery 0 0 err9  [x-directplay:/provider=%7B6D4A3650-628D-11D2-AE0F-006097B01411%7D] [x-directplay:/provider=%7B6D4A3650-628D-11D2-AE0F-006097B01411%7D;device=%7B735D5A42-8249-4628-BE0C-F4DC6836ACDD%7D]
+A:EnumHostsQuery 0 0 err9  [x-directplay:/provider=%7B6D4A3650-628D-11D2-AE0F-006097B01411%7D] [x-directplay:/provider=%7B6D4A3650-628D-11D2-AE0F-006097B01411%7D;device=%7B735D5A42-8249-4628-BE0C-F4DC6836ACDD%7D]
+A:IndicateConnect 0 err9 0  [x-directplay:/provider=%7B6D4A3650-628D-11D2-AE0F-006097B01411%7D] [x-directplay:/provider=%7B6D4A3650-628D-11D2-AE0F-006097B01411%7D;device=%7B735D5A42-8249-4628-BE0C-F4DC6836ACDD%7D]
+A:CreatePlayer Bob 0 3 0
+A:Receive 0 Bob 20 0..19 42 hi all 0
+A:SendComplete 0 True 0
+A:SendComplete 0 True 0
+A:CreateGroup Grp all 0
+A:AsyncOpComplete 0 True 0
+A:AddRemovePlayerGroup FFFF0001 Bob Grp
+A:AsyncOpComplete 0 True 0
+A:SendComplete 0 True 0
+A:AddRemovePlayerGroup FFFF0012 Bob Grp
+A:DestroyGroup Grp 1
+A:AsyncOpComplete 0 True 0
+A:InfoNotify FFFF0010 Bob
+A:DestroyPlayer Bob 1
+A:DestroyPlayer Alice 1
+-----
+B:EnumHostsResponse 0 Mdm55 1/4 0 {5E5D7B2C-1A2B-4C3D-9E8F-0123456789A5} True 72 [] True
+B:  sender x-directplay:/provider=%7B6D4A3650-628D-11D2-AE0F-006097B01411%7D;phonenumber=5551234
+B:  device x-directplay:/provider=%7B6D4A3650-628D-11D2-AE0F-006097B01411%7D;device=%7B735D5A41-8249-4628-BE0C-F4DC6836ACDD%7D
+B:CreatePlayer Bob 2 3 5
+B:CreatePlayer Alice 4 3 0
+B:ConnectComplete 0 True 0 err9
+B:AsyncOpComplete 0 True 80158150
+B:Receive 0 Bob 20 0..19 42 hi all 0
+B:SendComplete 0 True 0
+B:Receive 0 Alice 20 0..19 7 to bob 0
+B:Receive 0 Alice 608 0..607 8 zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz 0
+B:CreateGroup Grp all 0
+B:AddRemovePlayerGroup FFFF0001 Bob Grp
+B:Receive 0 Alice 20 0..19 10 to grp 0
+B:AddRemovePlayerGroup FFFF0012 Bob Grp
+B:DestroyGroup Grp 1
+B:InfoNotify FFFF0010 Bob
+B:AsyncOpComplete 0 True 0
+B:DestroyPlayer Alice 1
+B:DestroyPlayer Bob 1
+end

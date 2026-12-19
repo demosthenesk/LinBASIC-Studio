@@ -113,9 +113,172 @@ enum {                                           /* the flags of an entry of the
 #define DPNERR_INVALIDINSTANCE  DPNHR(0x380)
 #define DPNERR_INVALIDINTERFACE DPNHR(0x390)
 
+
+/* ---------------------------------------------------------------- the serial and modem providers (Phase 55)
+ * The device of a serial port or a modem: dpnmodem's GUID of the provider's devices with the number of the device in its
+ * first byte (COMn: n; VB-TESTS/DEV-55 r_dpser8). The frames of the session on the line (dx_serial.inc: 0x40), the
+ * enumerations as frames of their own (0x60 | n a query, 0x20 | n its answer: the bytes of MC-DPLHP after the first
+ * four); the addresses of the line: the provider alone for the players, the device with its settings for the device. */
+#define DP8_SERKEY "{66AFD073-206B-416C-A0B6-09B216FE007B}"
+#define DP8_MDMKEY "{735D5A43-8249-4628-BE0C-F4DC6836ACDD}"
+static bool d8_linesp(const QString &sp) { return sp == DP8_GUID_SERIAL || sp == DP8_GUID_MODEM; }
+static QString d8_devguid(bool modem, int id)
+{
+    QByteArray b = d8_guidbin(modem ? DP8_MDMKEY : DP8_SERKEY);
+    b[0] = (char)(b[0] ^ id);
+    return d8_guidtxt(b);
+}
+static int d8_devid(bool modem, const QString &g)
+{
+    QByteArray k = d8_guidbin(modem ? DP8_MDMKEY : DP8_SERKEY), b = d8_guidbin(g);
+    for (int i = 1; i < 16; i++) if (k[i] != b[i]) return -1;
+    return (uchar)(k[0] ^ b[0]);
+}
+static QString d8_spurl(const QString &sp) { return "x-directplay:/provider=%7B" + sp.mid(1, 36) + "%7D"; }
+static const char *const d8_parnames[] = { "NONE", "ODD", "EVEN", "MARK", "SPACE" };
+static const char *const d8_flownames[] = { "NONE", "XONXOFF", "RTS", "DTR", "RTSDTR" };
+static QString d8_linedev(D8Play *P)             /* the URL of the line's device */
+{
+    D8Addr a;
+    bool modem = P->linesp == DP8_GUID_MODEM;
+    a.set("provider", false, P->linesp, 0);
+    a.set("device", false, d8_devguid(modem, P->linedev), 0);
+    if (!modem && P->line) {
+        const DpLineCfg &c = P->line->cfg;
+        a.set("baud", true, QString(), c.baud);
+        a.set("stopbits", false, c.stop == DPL_STOP2 ? "2" : c.stop == DPL_STOP15 ? "1.5" : "1", 0);
+        a.set("parity", false, d8_parnames[c.parity >= 0 && c.parity <= 4 ? c.parity : 0], 0);
+        a.set("flowcontrol", false, d8_flownames[c.flow >= 0 && c.flow <= 4 ? c.flow : 0], 0);
+    }
+    return d8_url(&a);
+}
+static int d8_word(const QString &v, const char *const *names, int n, int def)
+{
+    for (int i = 0; i < n; i++) if (!v.compare(QLatin1String(names[i]), Qt::CaseInsensitive)) return i;
+    return def;
+}
+/* the settings of the device of an address (false: no device of the provider there) */
+static bool d8_linecfg(D8Addr *A, bool modem, DpLineCfg *c, int *dev)
+{
+    D8Comp *d = A ? A->find("device") : nullptr;
+    if (!d) return false;
+    int id = d8_devid(modem, d->s);
+    if (id < 0) return false;
+    *dev = id;
+    if (modem) {
+        std::vector<DpModem> v = dpl_modems();
+        if (id < 1 || id > (int)v.size()) return false;
+        c->port = v[(size_t)id - 1].port; c->flow = DPL_RTSDTR;
+        return true;
+    }
+    c->port = id;
+    if (D8Comp *x = A->find("baud")) c->baud = x->isl ? x->l : x->s.toInt();
+    if (D8Comp *x = A->find("stopbits")) c->stop = x->s == "2" ? DPL_STOP2 : x->s == "1.5" ? DPL_STOP15 : DPL_STOP1;
+    if (D8Comp *x = A->find("parity")) c->parity = d8_word(x->s, d8_parnames, 5, DPL_NOPARITY);
+    if (D8Comp *x = A->find("flowcontrol")) c->flow = d8_word(x->s, d8_flownames, 5, DPL_NOFLOW);
+    return true;
+}
+static void d8_line_close(D8Play *P)
+{
+    if (!P->line) return;
+    dpl_close(P->line);
+    delete P->line;
+    P->line = nullptr;
+}
+static bool d8_dialog_modem8(D8Play *P, bool answer, DpLineCfg *c, int *dev, QString *phone);
+/* the line of the object: the device of the address, or the dialog of the provider (OKTOQUERYFORADDRESSING) */
+static DXHR d8_line_open(D8Play *P, D8Addr *dev, D8Addr *host, bool hosting, bool query)
+{
+    if (P->line && P->line->h != -1) return DX_OK;
+    QString sp = dev && d8_linesp(dev->sp()) ? dev->sp() : host ? host->sp() : QString();
+    bool modem = sp == DP8_GUID_MODEM;
+    DpLineCfg c; c.flow = DPL_NOFLOW;
+    int id = 0;
+    QString phone;
+    if (modem) { D8Comp *x = host ? host->find("phonenumber") : nullptr; if (x) phone = x->s; }
+    bool have = d8_linecfg(dev, modem, &c, &id) && (hosting || !modem || !phone.isEmpty());
+    if (!have) {
+        if (!query) return DPNHR(0x320);         /* DPNERR_INVALIDDEVICEADDRESS (r_dpser8: Host without a device) */
+        if (modem) { if (!d8_dialog_modem8(P, hosting, &c, &id, &phone)) return DPNERR_USERCANCEL; }
+        else { if (!dpl_dialog_serial8(&c)) return DPNERR_USERCANCEL; id = c.port; }
+    }
+    d8_line_close(P);
+    P->line = new DpLine;
+    P->line->modem = modem;
+    if (!dpl_open(P->line, c)) { d8_line_close(P); return DPNHR(0x320); }
+    P->linesp = sp; P->linedev = id;
+    if (modem) dpl_modem_start(P->line, hosting, phone);
+    return DX_OK;
+}
+/* the dialog of the modem provider (dpnmodem's): the number to call and the modem */
+static bool d8_dialog_modem8(D8Play *P, bool answer, DpLineCfg *c, int *dev, QString *phone)
+{
+    (void)P;
+    std::vector<DpModem> v = dpl_modems();
+    int a = dpl_dialog_auto();
+    int sel = 0;
+    if (a) {
+        if (a == 2 || v.empty() || (!answer && phone->isEmpty())) return false;
+    } else {
+        QDialog d;
+        d.setWindowTitle(answer ? "Answer" : "Modem Settings");
+        d.setFixedSize(332, answer ? 120 : 160);
+        QLabel *lm = new QLabel("Modem", &d); lm->setGeometry(16, 16, 100, 18);
+        QStringList names;
+        for (auto &m : v) names << m.name;
+        QComboBox *cm = dpl_combo(&d, names, 0, 16, 36, 200);
+        QLabel *lp = new QLabel("Phone Number", &d); lp->setGeometry(16, 68, 100, 18);
+        QLineEdit *ph = new QLineEdit(*phone, &d); ph->setGeometry(16, 88, 200, 22);
+        if (answer) { lp->hide(); ph->hide(); }
+        QPushButton *ok = new QPushButton("OK", &d), *cancel = new QPushButton("Cancel", &d);
+        ok->setGeometry(240, 16, 75, 23); cancel->setGeometry(240, 46, 75, 23);
+        if (!dpl_dialog_run(d, ok, cancel) || v.empty()) return false;
+        sel = cm->currentIndex();
+        *phone = ph->text().trimmed();
+        if (!answer && phone->isEmpty()) return false;
+    }
+    *c = DpLineCfg(); c->port = v[(size_t)sel].port; c->flow = DPL_RTSDTR;
+    *dev = sel + 1;
+    return true;
+}
+static void d8h_enumq(D8Play *P, const QString &ip, int port, const QByteArray &b, bool viasvr);
+static void d8e_response(D8Play *P, D8Enum &E, const QString &ip, int port, const QByteArray &b);
+static void d8k_rx(D8Play *P, const QString &ip, int port, const QByteArray &b);
+static void d8p_end_session(D8Play *P);
+static D8Link *d8k_connect(D8Play *P, const QString &ip, int port);
+static void d8_line_io(D8Play *P)
+{
+    DpLine *L = P->line;
+    if (!L || L->h == -1) return;
+    dpl_pump(L);
+    if (L->modem && P->state == 1 && !P->hl) {   /* (a modem: the session's link once the call is made) */
+        if (L->st == DPL_CONNECTED) P->hl = d8k_connect(P, P->connip, 0);
+        else if (L->st == DPL_FAILED) {
+            d8p_end_session(P);
+            D8Ev e; e.t = D8E_CONNECTED; e.a = P->connh; e.b = DPNERR_NORESPONSE;
+            d8p_ev(P, e);
+            return;
+        }
+    }
+    int kind, g = P->gen;
+    QByteArray b;
+    while (P->line == L && dpl_take(L->in, true, &kind, &b) && P->gen == g) {
+        int t = kind & 0xE0, key = kind & 0x1F;
+        QByteArray h(4, 0);
+        h[2] = (char)key;
+        if (t == 0x40 && b.size()) d8k_rx(P, "line:" + P->linesp, 0, b);
+        else if (t == 0x60) { h[1] = 2; d8h_enumq(P, "line:" + P->linesp, 0, h + b, false); }
+        else if (t == 0x20) {
+            h[1] = 3;
+            for (auto &E : P->enums) if (E.online) d8e_response(P, E, "line:" + P->linesp, 0, h + b);
+        }
+    }
+}
+
 /* ---------------------------------------------------------------- [MC-DPL8R]: the links */
 static void d8k_raw(D8Play *P, D8Link *L, const QByteArray &b)
 {
+    if (P->line) { dpl_write(P->line, dpl_frame(true, 0x40, b)); return; }   /* (the serial / modem provider) */
     if (P->us != -1) lbnet_sendto(P->us, L->ip.toLatin1().constData(), L->port, b.constData(), (int)b.size());
 }
 static QByteArray d8k_cframe(D8Link *L, int op, bool poll, int rsp)
@@ -180,12 +343,14 @@ static void d8k_send(D8Play *P, D8Link *L, const QByteArray &p, bool user1, bool
 {
     if (!L || L->st == D8K_DOWN || L->endsent) return;
     int n = (int)p.size(), at = 0;
+    const int mtu = P->line ? 1464 : D8K_MTU;   /* (dpnmodem: frames of 1468 bytes) */
     do {
-        int k = std::min(D8K_MTU, n - at);
+        int k = std::min(mtu, n - at);
         uchar cmd = (uchar)(0x01 | 0x02 | 0x04 | (user1 ? 0x40 : 0) | (user2 ? 0x80 : 0));
         if (at == 0) cmd |= 0x10;
         if (at + k >= n) cmd |= 0x20;
         L->q.push_back(D8Pend{ cmd, 0, p.mid(at, k) });
+        L->nqueued++;
         at += k;
     } while (at < n);
     d8k_pump(P, L);
@@ -263,6 +428,12 @@ static void d8k_indicate(D8Play *P, D8Link *L, const D8Pend &f)
         d8s_msg(P, L, whole, f.cmd & 0x40, f.cmd & 0x80);
     }
 }
+static void d8k_sentcheck(D8Play *P, D8Link *L)  /* (the SendComplete of guaranteed sends on a line, once acknowledged) */
+{
+    for (size_t i = 0; i < L->sentwait.size();)
+        if (L->nacked >= L->sentwait[i].second) { d8p_ev(P, D8E_SENT, L->sentwait[i].first, DX_OK, 0); L->sentwait.erase(L->sentwait.begin() + (long)i); }
+        else i++;
+}
 static void d8k_acked(D8Link *L, uchar nr, quint64 sack)
 {
     for (auto it = L->unacked.begin(); it != L->unacked.end();) {
@@ -272,6 +443,7 @@ static void d8k_acked(D8Link *L, uchar nr, quint64 sack)
         if (ok) {
             if (!it->second.tries) { qint64 r = d8_now() - it->second.sent; L->rtt = (L->rtt * 7 + std::max<qint64>(r, 1)) / 8; }
             it = L->unacked.erase(it);
+            L->nacked++;
         } else ++it;
     }
 }
@@ -304,17 +476,26 @@ static void d8k_dframe(D8Play *P, D8Link *L, const QByteArray &b)
         if (L->st != D8K_UP) return;
     }
     L->lastrx = d8_now();
-    if (L->st == D8K_UP) d8k_acked(L, nr, sack);
+    /* (the data first, then the SendComplete its acknowledgement brings: as dpnet over a line, where the answer
+       carries the acknowledgement of what it answers) */
+    bool acked = false;
+    if (L->st == D8K_UP) { d8k_acked(L, nr, sack); acked = true; }
     for (int i = 0; i < 64; i++)                 /* (frames before it that will not come: sent unreliably) */
         if ((smask >> i) & 1) { uchar s = (uchar)(seq - 1 - i); if (s == L->nrecv && !L->ooo.count(s)) L->nrecv++; }
     int d = (uchar)(seq - L->nrecv);
-    if (d >= 64) { L->ackdue = d8_now(); if (L->st == D8K_DOWN) d8k_sack(P, L); return; }   /* (a retry: again) */
+    if (d >= 64) { L->ackdue = d8_now(); if (L->st == D8K_DOWN) d8k_sack(P, L); if (acked) d8k_sentcheck(P, L); return; }   /* (a retry: again) */
     if (L->st == D8K_DOWN) { if (d == 0) L->nrecv++; d8k_sack(P, L); return; }   /* (acknowledged, nothing more) */
     L->ooo[seq] = D8Pend{ cmd, ctl, b.mid(o) };
     int g = P->gen;
     d8k_inorder(P, L);
-    if (P->gen != g || L->st != D8K_UP) return;
-    if ((cmd & 0x08) || d) L->ackdue = d8_now();
+    if (P->gen != g) return;
+    if (acked) d8k_sentcheck(P, L);
+    if (L->st != D8K_UP) return;
+    if (d) L->ackdue = d8_now();
+    else if (cmd & 0x08)                         /* (a poll: acknowledged at once; over modems the answer the program
+                                                    sends at once carries it, as dpnet's on Windows XP did, the
+                                                    acknowledgement alone after 50 ms) */
+        L->ackdue = P->line && P->linesp == DP8_GUID_MODEM ? d8_now() + 50 : d8_now();
     else if (L->ackdue < 0) L->ackdue = d8_now() + 100;
     d8k_pump(P, L);
 }
@@ -329,6 +510,7 @@ static void d8k_sackin(D8Play *P, D8Link *L, const QByteArray &b)
     if (fl & 0x10) { smask |= (quint64)d8_rd(b, o) << 32; o += 4; }
     L->lastrx = d8_now();
     d8k_acked(L, nr, m);
+    d8k_sentcheck(P, L);
     bool moved = false;
     for (int i = 63; i >= 0; i--)
         if ((smask >> i) & 1) { uchar s = (uchar)(nseq - 1 - i); if (s == L->nrecv && !L->ooo.count(s)) { L->nrecv++; moved = true; } }
@@ -417,10 +599,14 @@ static bool d8_inprocess(const QString &ip, int port)   /* (a link to an object 
 {
     return (ip.startsWith("127.") || ip == d8_localip()) && d8_ports().count(port);
 }
-static QString d8k_url(D8Link *L) { return L ? d8_hosturl(L->ip, L->port) : QString(); }
+static QString d8k_url(D8Link *L)
+{
+    if (L && L->ip.startsWith("line:")) return d8_spurl(L->ip.mid(5));   /* (a line: the provider alone) */
+    return L ? d8_hosturl(L->ip, L->port) : QString();
+}
 static bool d8s_accepting(D8Play *P)            /* new links: the host; a peer, from the other peers */
 {
-    if (P->us == -1) return false;
+    if (P->us == -1 && !P->line) return false;
     if (P->host) return P->state == 2;
     return P->kind == 0 && P->state >= 1;
 }
@@ -522,12 +708,23 @@ static void d8h_failed(D8Play *P, D8Link *L, DXHR hr)
     d8k_send(P, L, m.make(DN_CONNECT_FAILED), true);
     d8k_end(P, L);
 }
+/* a player that goes leaves its groups first, each told to the program (AddRemovePlayerGroup 0xFFFF0012: VB-TESTS/DEV-55
+   r_dpser8, ih8 / ic8) */
+static void d8p_leave_groups(D8Play *P, vb_i32 id, bool tell = true)
+{
+    for (auto &g : P->gr) {
+        auto it = std::find(g.mem.begin(), g.mem.end(), id);
+        if (it == g.mem.end()) continue;
+        g.mem.erase(it);
+        if (tell) d8p_ev(P, D8E_ADDREMOVE, (vb_i32)0xFFFF0012, id, g.id);
+    }
+}
 /* a player leaves (the host): the others are told, the host's program too */
 static void d8h_remove(D8Play *P, vb_i32 id, vb_i32 reason)
 {
     D8Player *x = d8p_player(P, id);
     if (!x) return;
-    for (auto &g : P->gr) g.mem.erase(std::remove(g.mem.begin(), g.mem.end(), id), g.mem.end());
+    d8p_leave_groups(P, id);
     P->pl.erase(P->pl.begin() + (x - P->pl.data()));
     d8p_desc_cur(P);
     if (!d8p_cs(P)) {
@@ -562,8 +759,9 @@ static void d8h_connect(D8Play *P, D8Link *L, const QByteArray &p)
     else if (pass != ((P->desc.flags & DPNSESSION_REQUIREPASSWORD) ? P->desc.password : QString()))
         hr = DPNERR_INVALIDPASSWORD;             /* (a password to a session without one too: dpnet, rd43) */
     else if (P->desc.maxp > 0 && (vb_i32)P->pl.size() >= P->desc.maxp) hr = DPNERR_SESSIONFULL;
-    else if (d8p_cs(P)) {                        /* the server's program may refuse it (IndicateConnect) */
-        D8Ev e; e.t = D8E_INDICATE; e.d = user; e.s1 = d8k_url(L); e.s2 = d8_devurl(P->port);
+    else if (d8p_cs(P) || P->line) {             /* the server's program may refuse it (IndicateConnect; a peer too on a
+                                                    line: r_dpser8) */
+        D8Ev e; e.t = D8E_INDICATE; e.d = user; e.s1 = d8k_url(L); e.s2 = P->line ? d8_linedev(P) : d8_devurl(P->port);
         d8p_flush(P);
         if (d8p_fire(P, e)) hr = DPNERR_HOSTREJECTEDCONNECTION;
         if (L->st != D8K_UP || P->state != 2) return;
@@ -701,10 +899,12 @@ static DXHR d8h_group(D8Play *P, int op, vb_i32 &gid, vb_i32 pid, const QString 
         break;
     }
     case 4: {
+        std::vector<vb_i32> mem = g->mem;       /* (its players leave it first: AddRemovePlayerGroup, r_dpser8) */
         P->gr.erase(P->gr.begin() + (g - P->gr.data()));
         D8Out m;
         m.u((vb_u32)gid).u(++P->ntver).u(0).u((vb_u32)rq).u(ctx);
         b = m.make(DN_DESTROY_GROUP);
+        for (vb_i32 x : mem) d8p_ev(P, D8E_ADDREMOVE, (vb_i32)0xFFFF0012, x, gid);
         d8p_ev(P, D8E_DESTROYGROUP, gid, 1);
         break;
     }
@@ -727,9 +927,9 @@ static void d8p_order_destroy(D8Play *P, vb_i32 reason_others, vb_i32 reason_me,
                               const QByteArray &tdata = QByteArray())
 {
     /* the players leave the program's view: the others in their order, then its own (rd42, rd43) */
-    for (auto &x : P->pl) if (x.id != P->me && !P->pendcp.count(x.id)) d8p_ev(P, D8E_DESTROYPLAYER, x.id, reason_others);
+    for (auto &x : P->pl) if (x.id != P->me && !P->pendcp.count(x.id)) { d8p_leave_groups(P, x.id); d8p_ev(P, D8E_DESTROYPLAYER, x.id, reason_others); }
     if (terminate) { D8Ev e; e.t = D8E_TERMINATE; e.a = hr; e.d = tdata; d8p_ev(P, e); }
-    if (P->me && d8p_player(P, P->me)) d8p_ev(P, D8E_DESTROYPLAYER, P->me, reason_me);
+    if (P->me && d8p_player(P, P->me)) { d8p_leave_groups(P, P->me); d8p_ev(P, D8E_DESTROYPLAYER, P->me, reason_me); }
     for (auto &g : P->gr) d8p_ev(P, D8E_DESTROYGROUP, g.id, 3);
 }
 static void d8p_end_session(D8Play *P)
@@ -921,7 +1121,8 @@ static void d8c_msg(D8Play *P, D8Link *L, vb_u32 t, const QByteArray &p)
         D8Player *x = d8p_player(P, id);
         if (r.bad || !x) return;
         if (x->lk && x->lk != P->hl) d8k_end(P, x->lk);
-        for (auto &g : P->gr) g.mem.erase(std::remove(g.mem.begin(), g.mem.end(), id), g.mem.end());
+        d8p_leave_groups(P, id, !P->pendcp.count(id));
+        x = d8p_player(P, id);
         P->pl.erase(P->pl.begin() + (x - P->pl.data()));
         if (P->kind == 0) d8p_desc_cur(P);
         if (!P->pendcp.erase(id)) d8p_ev(P, D8E_DESTROYPLAYER, id, reason);   /* (one never told of: nothing) */
@@ -958,7 +1159,9 @@ static void d8c_msg(D8Play *P, D8Link *L, vb_u32 t, const QByteArray &p)
             req = r.i(16); ctx = r.u(20);
             D8Group *g = d8p_group(P, gid);
             if (r.bad || !g) return;
+            std::vector<vb_i32> mem = g->mem;   /* (its players leave it first: AddRemovePlayerGroup, r_dpser8) */
             P->gr.erase(P->gr.begin() + (g - P->gr.data()));
+            for (vb_i32 x : mem) d8p_ev(P, D8E_ADDREMOVE, (vb_i32)0xFFFF0012, x, gid);
             d8p_ev(P, D8E_DESTROYGROUP, gid, 1);
         } else {
             vb_i32 gid = r.i(4), pid = r.i(8);
@@ -1128,10 +1331,12 @@ static void d8h_enumq(D8Play *P, const QString &ip, int port, const QByteArray &
     QString qk = QString("q%1:%2").arg(port).arg(pl);   /* (the same query by more ways: one answer) */
     if (P->queried.count(qk)) return;
     P->queried[qk] = now;
-    QString ek = QString("e%1").arg(port);      /* (one message for an enumeration, however many times it asks) */
-    if (!P->queried.count(ek)) {
+    QString ek = QString("e%1").arg(port);      /* (one message for an enumeration, however many times it asks; on a
+                                                    line one for each query: r_dpser8) */
+    if (!P->queried.count(ek) || P->line) {
         P->queried[ek] = now;
-        D8Ev e; e.t = D8E_ENUMQ; e.d = b.mid(o); e.s1 = d8_hosturl(ip, port); e.s2 = d8_devurl(P->port);
+        D8Ev e; e.t = D8E_ENUMQ; e.d = b.mid(o);
+        e.s1 = P->line ? d8_spurl(P->linesp) : d8_hosturl(ip, port); e.s2 = P->line ? d8_linedev(P) : d8_devurl(P->port);
         d8p_ev(P, e);
     } else P->queried[ek] = now;
     D8Out m;                                     /* EnumResponse (MC-DPLHP 2.2.2), from the session's port */
@@ -1142,6 +1347,7 @@ static void d8h_enumq(D8Play *P, const QString &ip, int port, const QByteArray &
     m.raw(d8_guidbin(d.inst)).raw(d8_guidbin(d.app));
     QByteArray r = m.make(0);
     r[0] = 0; r[1] = 3; r[2] = (char)(pl & 0xFF); r[3] = (char)(pl >> 8);
+    if (P->line) { dpl_write(P->line, dpl_frame(true, 0x20 | (pl & 0x1F), r.mid(4))); return; }
     lbnet_sendto(P->us, ip.toLatin1().constData(), port, r.constData(), (int)r.size());
     if (viasvr) {                                /* (the other sessions of this computer: as dpnsvr.exe) */
         QDir dir(d8s_svrdir());
@@ -1170,9 +1376,10 @@ static void d8e_response(D8Play *P, D8Enum &E, const QString &ip, int port, cons
     d.inst = d8_guidtxt(r.guid(60)); d.app = d8_guidtxt(r.guid(76));
     if (r.bad) return;
     char lip[16]; int lport = 0;
-    lbnet_name(E.s, 0, lip, &lport);
+    if (!E.online) lbnet_name(E.s, 0, lip, &lport);
     D8Ev e; e.t = D8E_ENUMR; e.desc = d; e.a = (vb_i32)std::max<qint64>(0, d8_now() - it->second);
-    e.s1 = d8_hosturl(ip, port); e.s2 = d8_devurl(lport); e.d = reply;
+    e.s1 = E.online ? d8_spurl(P->linesp) : d8_hosturl(ip, port); e.s2 = E.online ? d8_linedev(P) : d8_devurl(lport); e.d = reply;
+    if (E.online && P->line && P->line->modem) e.s1 += ";phonenumber=" + d8_esc(P->line->phone);   /* (r_dpmdm8) */
     d8p_ev(P, e);
 }
 static void d8e_tick(D8Play *P)
@@ -1180,13 +1387,19 @@ static void d8e_tick(D8Play *P)
     qint64 now = d8_now();
     for (size_t i = 0; i < P->enums.size();) {
         D8Enum &E = P->enums[i];
+        if (E.byconnect) {
+            if (P->state != 1) { d8p_ev(P, D8E_ASYNC, E.h, DPNHR(0x150)); P->enums.erase(P->enums.begin() + (long)i); continue; }
+            i++;
+            continue;
+        }
         char buf[65536], ip[16]; int port = 0;
-        for (;;) {                               /* the answers */
+        for (; !E.online;) {                     /* the answers */
             int n = lbnet_recvfrom(E.s, buf, sizeof buf, ip, &port);
             if (n == -10035) break;
             if (n <= 0) { if (n == 0 || n == -10054 || n == -10040) continue; break; }
             if (n >= 4 && buf[0] == 0) d8e_response(P, E, QString::fromLatin1(ip), port, QByteArray(buf, n));
         }
+        if (E.online && P->line && P->line->modem && P->line->st != DPL_CONNECTED) { E.next = now; i++; continue; }   /* (the call first) */
         if ((E.endless || E.left > 0) && now >= E.next) {   /* the queries */
             QByteArray q;
             E.payload++;
@@ -1195,12 +1408,19 @@ static void d8e_tick(D8Play *P)
             if (E.app.isEmpty() || d8_guidnull(g)) q += (char)2;
             else { q += (char)1; q += g; }
             q += E.user;
+            if (E.online) {                      /* (the line: the key of the query 1-31 in the kind of its frame) */
+                if (E.payload > 31) E.payload = 1;
+                q[2] = (char)E.payload; q[3] = 0;
+                if (P->line) dpl_write(P->line, dpl_frame(true, 0x60 | E.payload, q.mid(4)));
+            }
             E.sent[E.payload] = now;
             while (E.sent.size() > 64) E.sent.erase(E.sent.begin());
-            for (auto &t : E.to) lbnet_sendto(E.s, t.first.toLatin1().constData(), t.second, q.constData(), (int)q.size());
+            if (!E.online) for (auto &t : E.to) lbnet_sendto(E.s, t.first.toLatin1().constData(), t.second, q.constData(), (int)q.size());
             if (!E.endless) E.left--;
             E.next = now + E.retry;
-            if (!E.endless && E.left == 0) E.end = E.timeout < 0 ? -1 : now + E.timeout;
+            /* (on a line dpnet's enumeration does not end by its timeout - still going 40 s after its last query in
+               r_dpmdm8, 3.5 s in r_dpser8: the Connect that ends it, Cancel or Close) */
+            if (!E.endless && E.left == 0) E.end = E.timeout < 0 || E.online ? -1 : now + E.timeout;
         }
         if (!E.endless && E.left == 0 && E.end >= 0 && now >= E.end) {
             d8p_ev(P, D8E_ASYNC, E.h, DX_OK);
@@ -1240,9 +1460,11 @@ static void d8p_udp(D8Play *P, long long s, bool svr)
 static void d8p_io(D8Play *P)
 {
     P->gone.clear();
-    if (P->us == -1) return;
+    if (P->us == -1 && !P->line) return;
     int g = P->gen;
-    d8p_udp(P, P->us, false);
+    if (P->line) d8_line_io(P);
+    if (P->gen != g) return;
+    if (P->us != -1) d8p_udp(P, P->us, false);
     if (P->gen != g) return;
     if (P->ds != -1) d8p_udp(P, P->ds, true);
     if (P->gen != g) return;
@@ -1348,9 +1570,9 @@ static DXHR d8p_close(dxif *self, bool terminate = false, const QByteArray &tdat
         }
         if (P->kind != 1) {                      /* (the host's own player first, the others' last: rd42, rd43) */
             bool first = P->host;
-            if (first && P->me) d8p_ev(P, D8E_DESTROYPLAYER, P->me, 1);
-            for (auto &x : P->pl) if (x.id != P->me && !P->pendcp.count(x.id)) d8p_ev(P, D8E_DESTROYPLAYER, x.id, 1);
-            if (!first && P->me) d8p_ev(P, D8E_DESTROYPLAYER, P->me, 1);
+            if (first && P->me) { d8p_leave_groups(P, P->me); d8p_ev(P, D8E_DESTROYPLAYER, P->me, 1); }
+            for (auto &x : P->pl) if (x.id != P->me && !P->pendcp.count(x.id)) { d8p_leave_groups(P, x.id); d8p_ev(P, D8E_DESTROYPLAYER, x.id, 1); }
+            if (!first && P->me) { d8p_leave_groups(P, P->me); d8p_ev(P, D8E_DESTROYPLAYER, P->me, 1); }
             for (auto &g : P->gr) d8p_ev(P, D8E_DESTROYGROUP, g.id, 1);
         }
     }
@@ -1358,12 +1580,12 @@ static DXHR d8p_close(dxif *self, bool terminate = false, const QByteArray &tdat
     /* as dpnet's Close: until the others closed the links too (their END_STREAM acknowledged, so that their Close does
        not wait), at most 1 s; not for the objects of this program (their timers finish the links themselves) */
     P->closing = true;
-    for (qint64 end = d8_now() + 1000; d8_now() < end && P->us != -1;) {
+    for (qint64 end = d8_now() + 1000; d8_now() < end && (P->us != -1 || P->line);) {
         bool open = false;
         for (auto &l : P->lk) if (l->st == D8K_UP && !d8_inprocess(l->ip, l->port)) open = true;
         if (!open) break;
         int g = P->gen;
-        d8p_udp(P, P->us, false);
+        if (P->line) d8_line_io(P); else d8p_udp(P, P->us, false);
         if (P->gen != g) break;
         qint64 now = d8_now();
         for (size_t i = 0; i < P->lk.size() && P->gen == g; i++) d8k_tick(P, P->lk[i].get(), now);
@@ -1378,17 +1600,21 @@ static DXHR d8p_close(dxif *self, bool terminate = false, const QByteArray &tdat
     vb_orelease(o);
     return DX_OK;
 }
-/* the service providers of the computer of the oracle: Serial, TCP/IP (rd42) */
-static const char *const d8_sps[][2] = { { "DirectPlay8 Serial Service Provider", DP8_GUID_SERIAL },
+/* the service providers of the computer of the oracle: Serial, TCP/IP (rd42); the modem's first when the computer has
+   modems (as the keys of dpnet's registry: DPNSPModemModem, DPNSPModemSerial, DPNSPWinsockTCP) */
+static const char *const d8_sps[][2] = { { "DirectPlay8 Modem Service Provider", DP8_GUID_MODEM },
+                                         { "DirectPlay8 Serial Service Provider", DP8_GUID_SERIAL },
                                          { "DirectPlay8 TCP/IP Service Provider", DP8_GUID_TCPIP } };
-static DXHR d8p_spcount(dxif *self, vb_i32 *n) { DPINIT(self); *n = 2; return DX_OK; }
+static int d8_spfirst() { return dpl_modems().empty() ? 1 : 0; }
+static DXHR d8p_spcount(dxif *self, vb_i32 *n) { DPINIT(self); *n = 3 - d8_spfirst(); return DX_OK; }
 static DXHR d8p_sp(dxif *self, vb_i32 i, DX8_DPN_SERVICE_PROVIDER_INFO *r)
 {
     DPINIT(self);
-    if (i < 1 || i > 2) return DXE_INVALIDARG;
+    int f = d8_spfirst();
+    if (i < 1 || i > 3 - f) return DXE_INVALIDARG;
     r->lFlags = 0;
-    d8_ws(&r->name, d8_sps[i - 1][0]);
-    d8_ws(&r->guid, d8_sps[i - 1][1]);
+    d8_ws(&r->name, d8_sps[i - 1 + f][0]);
+    d8_ws(&r->guid, d8_sps[i - 1 + f][1]);
     return DX_OK;
 }
 static DXHR d8p_caps(dxif *self, DX8_DPN_CAPS *c)
@@ -1401,7 +1627,13 @@ static DXHR d8p_spcaps(dxif *self, vb_wchar *g, DX8_DPN_SP_CAPS *c)
 {
     DPINIT(self);
     QString sp = d8_guidstr(dx_str(g));
-    if (sp != DP8_GUID_TCPIP && sp != DP8_GUID_SERIAL) return DXE_INVALIDARG;
+    if (sp == DP8_GUID_MODEM && dpl_modems().empty()) return DXE_NOTIMPL;   /* (no modem: error 445, r_dpser8) */
+    if (sp == DP8_GUID_SERIAL || sp == DP8_GUID_MODEM) {   /* (dpnmodem: r_dpser8) */
+        c->lSize = 36; c->lFlags = 32; c->lNumThreads = 6; c->lDefaultEnumCount = 5; c->lDefaultEnumRetryInterval = 1500;
+        c->lDefaultEnumTimeout = 1500; c->lMaxEnumPayloadSize = 983; c->lBuffersPerThread = 1; c->lSystemBufferSize = 0;
+        return DX_OK;
+    }
+    if (sp != DP8_GUID_TCPIP) return DXE_INVALIDARG;
     c->lSize = 36; c->lFlags = 15; c->lNumThreads = 3; c->lDefaultEnumCount = 5; c->lDefaultEnumRetryInterval = 1500;
     c->lDefaultEnumTimeout = 1500; c->lMaxEnumPayloadSize = 983; c->lBuffersPerThread = 1; c->lSystemBufferSize = 8192;
     return DX_OK;
@@ -1420,7 +1652,7 @@ static bool d8p_bind(D8Play *P, int want)
     }
     return false;
 }
-static DXHR d8p_host(dxif *self, DX8_DPN_APPLICATION_DESC *ad, dxif *addr)
+static DXHR d8p_host(dxif *self, DX8_DPN_APPLICATION_DESC *ad, dxif *addr, vb_i32 flags = 0)
 {
     DPINIT(self);
     if (P->state == 2 && P->host) return DPNERR_HOSTING;
@@ -1428,9 +1660,15 @@ static DXHR d8p_host(dxif *self, DX8_DPN_APPLICATION_DESC *ad, dxif *addr)
     D8Addr *A = d8_addr(addr);
     if (!ad) return DXE_INVALIDARG;
     D8Desc d = d8_desc_in(ad);
-    if (A && !A->sp().isEmpty() && A->sp() != DP8_GUID_TCPIP) return DPNHR(0x320);   /* (DPNERR_INVALIDDEVICEADDRESS) */
-    if (!d8p_bind(P, A ? A->port() : 0)) return DPNHR(0x320);
-    d8s_bind_svr(P);
+    bool online = A && d8_linesp(A->sp());
+    if (online) {                                /* (the serial / modem provider: the line; the modem waits for a call) */
+        DXHR hr = d8_line_open(P, A, nullptr, true, (flags & 1) != 0);
+        if (hr) return hr;
+    } else {
+        if (A && !A->sp().isEmpty() && A->sp() != DP8_GUID_TCPIP) return DPNHR(0x320);   /* (DPNERR_INVALIDDEVICEADDRESS) */
+        if (!d8p_bind(P, A ? A->port() : 0)) return DPNHR(0x320);
+        d8s_bind_svr(P);
+    }
     if (d.inst.isEmpty() || d.inst == "{00000000-0000-0000-0000-000000000000}") d.inst = d8_newguid();
     if (!(d.flags & DPNSESSION_REQUIREPASSWORD)) d.password.clear();
     P->desc = d;
@@ -1438,37 +1676,52 @@ static DXHR d8p_host(dxif *self, DX8_DPN_APPLICATION_DESC *ad, dxif *addr)
     P->ntver = P->ntidx = 1;                     /* (1: the group of all the players, as dpnet's name table) */
     P->me = P->hostid = d8s_newid(P);
     D8Player me;
-    me.id = P->me; me.name = P->myname; me.data = P->mydata; me.url = d8_hosturl(d8_localip(), P->port);
+    me.id = P->me; me.name = P->myname; me.data = P->mydata;
+    me.url = online ? d8_spurl(P->linesp) : d8_hosturl(d8_localip(), P->port);
     me.ver = (vb_i32)P->ntver; me.flags = d8s_myflags(P, true);
     P->pl.push_back(me);
     d8p_desc_cur(P);
     d8p_ev(P, D8E_CREATEPLAYER, P->me);          /* (during Host: rd42) */
     d8p_flush(P);
-    return DX_OK;
+    /* (dx8vb's Host on the serial provider: error 5 for a session that is there - VB6 oracle r_dpser8, Windows 7) */
+    return online ? DXE_INVALIDARG : DX_OK;
 }
-static DXHR d8p_connect(dxif *self, DX8_DPN_APPLICATION_DESC *ad, dxif *haddr, vb_i32 flags, void *user, vb_i32 usize, vb_i32 *h)
+static DXHR d8p_connect(dxif *self, DX8_DPN_APPLICATION_DESC *ad, dxif *haddr, vb_i32 flags, void *user, vb_i32 usize, vb_i32 *h,
+                         dxif *devaddr = nullptr)
 {
     DPINIT(self);
     if (P->state != 0) return DPNERR_ALREADYCONNECTED;
-    D8Addr *A = d8_addr(haddr);
+    D8Addr *A = d8_addr(haddr), *Dv = d8_addr(devaddr);
+    bool online = (A && d8_linesp(A->sp())) || (Dv && d8_linesp(Dv->sp()));
     QString host = A ? A->host() : QString();
-    if (host.isEmpty()) return DPNERR_INVALIDHOSTADDRESS;
-    char ip[16];
-    if (lbnet_resolve(host.toLatin1().constData(), ip)) return DPNERR_INVALIDHOSTADDRESS;
-    int port = A->port() ? A->port() : DP8_DEFAULT_PORT;
-    if (!d8p_bind(P, 0)) return DPNERR_NORESPONSE;
-    for (auto &E : P->enums) { d8p_ev(P, D8E_ASYNC, E.h, DPNERR_USERCANCEL); lbnet_close(E.s); }   /* (dpnet: Connect ends the
-                                                    enumerations still going, VB6 oracle rd60) */
-    P->enums.clear();
+    char ip[16] = "";
+    int port = 0;
+    if (online) {                                /* (the serial / modem provider: the line of the device; the modem dials) */
+        DXHR hr = d8_line_open(P, Dv, A, false, (flags & 1) != 0);
+        if (hr) return hr;
+        snprintf(ip, sizeof ip, "line");
+    } else {
+        if (host.isEmpty()) return DPNERR_INVALIDHOSTADDRESS;
+        if (lbnet_resolve(host.toLatin1().constData(), ip)) return DPNERR_INVALIDHOSTADDRESS;
+        port = A->port() ? A->port() : DP8_DEFAULT_PORT;
+        if (!d8p_bind(P, 0)) return DPNERR_NORESPONSE;
+    }
+    for (auto &E : P->enums) {                   /* (dpnet: Connect ends the enumerations still going, VB6 oracle rd60; on a
+                                                    line with DPNERR_CONNECTING once the connection is done, r_dpser8) */
+        if (E.online) { E.byconnect = true; continue; }
+        d8p_ev(P, D8E_ASYNC, E.h, DPNERR_USERCANCEL);
+        lbnet_close(E.s);
+    }
+    P->enums.erase(std::remove_if(P->enums.begin(), P->enums.end(), [](const D8Enum &E) { return !E.online; }), P->enums.end());
     D8Desc d = d8_desc_in(ad);
     P->desc = d;
     P->connpass = d.password;
     P->connuser = user && usize > 0 ? QByteArray((const char *)user, usize) : QByteArray();
-    P->connip = ip; P->connport = port;
+    P->connip = online ? "line:" + P->linesp : QString::fromLatin1(ip); P->connport = port;
     P->state = 1; P->gotc2 = false; P->waitc4.clear();
     P->connh = d8p_handle(P);
-    P->conndue = d8_now() + 8000;
-    P->hl = d8k_connect(P, QString::fromLatin1(ip), port);
+    P->conndue = d8_now() + (online && P->line && P->line->modem ? 90000 : 8000);
+    P->hl = online && P->line && P->line->modem && P->line->st != DPL_CONNECTED ? nullptr : d8k_connect(P, P->connip, port);
     if (h) *h = P->connh;
     if (flags & DPN_SYNC) {                      /* the result as the value of Connect */
         DXHR hr = DPNERR_NORESPONSE;
@@ -1483,18 +1736,26 @@ static DXHR d8p_connect(dxif *self, DX8_DPN_APPLICATION_DESC *ad, dxif *haddr, v
     return DX_OK;
 }
 static DXHR d8p_enum(dxif *self, DX8_DPN_APPLICATION_DESC *ad, dxif *haddr, vb_i32 count, vb_i32 retry, vb_i32 timeout,
-                     vb_i32 flags, void *user, vb_i32 usize, vb_i32 *h)
+                     vb_i32 flags, void *user, vb_i32 usize, vb_i32 *h, dxif *devaddr = nullptr)
 {
     DPINIT(self);
     D8Enum E;
+    D8Addr *A = d8_addr(haddr), *Dv = d8_addr(devaddr);
+    QString host = A ? A->host() : QString();
+    int port = A ? A->port() : 0;
+    if ((A && d8_linesp(A->sp())) || (Dv && d8_linesp(Dv->sp()))) {   /* (the serial / modem provider: the line) */
+        DXHR hr = d8_line_open(P, Dv, A, false, (flags & 1) != 0);
+        if (hr) return hr;
+        E.online = true;
+        E.payload = 0;
+    } else {
     E.s = lbnet_open(1);
     if (E.s == -1) return DXE_FAIL;
     lbnet_udp_share(E.s);
     lbnet_bind(E.s, "", 0);
-    D8Addr *A = d8_addr(haddr);
-    QString host = A ? A->host() : QString();
-    int port = A ? A->port() : 0;
-    if (!host.isEmpty()) {
+    }
+    if (E.online) {
+    } else if (!host.isEmpty()) {
         char ip[16];
         if (lbnet_resolve(host.toLatin1().constData(), ip)) { lbnet_close(E.s); return DPNERR_INVALIDHOSTADDRESS; }
         E.to.push_back({ QString(ip), port ? port : DP8_DPNSVR_PORT });
@@ -1553,10 +1814,17 @@ static DXHR d8p_send(dxif *self, vb_i32 to, vbvar *buf, vb_i32 flags, vb_i32 *h)
     bool self_too = std::find(ts.begin(), ts.end(), P->me) != ts.end() && !(flags & DPNSEND_NOLOOPBACK);
     vb_i32 hh = (flags & DPN_SYNC) ? 0 : d8p_handle(P);
     if (h && (flags & DPN_SYNC)) *h = d8p_synch(P);   /* (dpnet's handle of the send, done when it returns: rd42 send3) */
+    D8Link *lastl = nullptr;
     for (vb_i32 t : ts)
-        if (t != P->me) if (D8Link *L = d8s_linkof(P, t)) d8k_send(P, L, data, false);
-    if (hh && !(flags & DPNSEND_NOCOMPLETE)) d8p_ev(P, D8E_SENT, hh, DX_OK, 0);
-    if (self_too) { D8Ev e; e.t = D8E_RECEIVE; e.a = P->kind == 1 ? 0 : P->me; e.d = data; d8p_ev(P, e); }
+        if (t != P->me) if (D8Link *L = d8s_linkof(P, t)) { d8k_send(P, L, data, false); lastl = L; }
+    /* (on a line the own copy first: SendComplete when the other has it, after - r_dpser8; a guaranteed one when its
+       frames are acknowledged - ih8 / ic8) */
+    if (self_too && P->line) { D8Ev e; e.t = D8E_RECEIVE; e.a = P->kind == 1 ? 0 : P->me; e.d = data; d8p_ev(P, e); }
+    if (hh && !(flags & DPNSEND_NOCOMPLETE)) {
+        if (P->line && lastl && (flags & 0x8) && lastl->nacked < lastl->nqueued) lastl->sentwait.push_back({ hh, lastl->nqueued });
+        else d8p_ev(P, D8E_SENT, hh, DX_OK, 0);
+    }
+    if (self_too && !P->line) { D8Ev e; e.t = D8E_RECEIVE; e.a = P->kind == 1 ? 0 : P->me; e.d = data; d8p_ev(P, e); }
     if (h && !(flags & DPN_SYNC)) *h = hh;
     if (flags & DPN_SYNC) d8p_flush(P);
     return DX_OK;
@@ -1669,7 +1937,7 @@ static DXHR d8p_groupop(dxif *self, int op, vb_i32 gid, vb_i32 pid, DX8_DPN_GROU
         DXHR hr = d8h_group(P, op, gid, pid, name, QByteArray(), gflags);
         if (hr < 0) { if (h) *h = 0; return hr; }
         if (hh) d8p_ev(P, D8E_ASYNC, hh, DX_OK);
-        if (!hh) d8p_flush(P);
+        d8p_flush(P);                            /* (their messages before the call returns: VB-TESTS/DEV-55 ih8) */
         return DX_OK;
     }
     if (P->kind == 1) return DPNERR_NOTHOST;
@@ -1738,6 +2006,14 @@ static DXHR d8p_addrof(dxif *self, vb_i32 id, dxif **r, bool local)
 {
     DPCONN(self);
     D8Addr a;
+    if (P->line || !P->linesp.isEmpty()) {       /* (the serial / modem provider: the provider alone, r_dpser8; the
+                                                    number called for the others on the modem that called, r_dpmdm8) */
+        if (!local && !d8p_player(P, id)) return DPNERR_INVALIDPLAYER;
+        a.set("provider", false, P->linesp, 0);
+        if (!local && id != P->me && P->line && P->line->modem && !P->line->answer) a.set("phonenumber", false, P->line->phone, 0);
+        *r = d8_newaddr(a);
+        return *r ? DX_OK : DXE_OUTOFMEMORY;
+    }
     a.set("provider", false, DP8_GUID_TCPIP, 0);
     QString ip; int port = 0;
     if (local) { ip = d8_localip(); port = P->port; }

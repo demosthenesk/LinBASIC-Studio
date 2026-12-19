@@ -1,0 +1,40 @@
+modems 0 two or more
+init 0
+caps init 0 40 fl=0 buf=65519 q=0 pl=65536 baud=0 lat=250 loc=65536 hdr=8 to=2500
+host open 0
+host desc 0 inst=<inst> app={5A3C2B1D-7E6F-4A8B-9C0D-1E2F3A4B5C6D} max=4 cur=0 name=[LB55 modem] pw=[] u=55,0,0,0 flags=0 0
+host caps 0 40 fl=2 buf=65519 q=0 pl=65536 baud=0 lat=250 loc=65536 hdr=8 to=2500
+host player 0 fl=8 0
+client init -2147467259 80004005
+client caps init 0 40 fl=0 buf=65519 q=0 pl=65536 baud=0 lat=250 loc=65536 hdr=8 to=2500
+enum sessions 0 n=1
+session 1 inst=<inst> app={5A3C2B1D-7E6F-4A8B-9C0D-1E2F3A4B5C6D} max=4 cur=1 name=[LB55 modem] pw=[] u=55,0,0,0 flags=0 0
+client open 0
+client desc inst=<inst> app={5A3C2B1D-7E6F-4A8B-9C0D-1E2F3A4B5C6D} max=4 cur=1 name=[LB55 modem] pw=[] u=55,0,0,0 flags=0 0
+client caps 0 40 fl=0 buf=65519 q=0 pl=65536 baud=576 lat=250 loc=65536 hdr=8 to=2500
+C0 (none)
+client player 0 fl=8 0
+H sys 3 to=H size 90 0 w 3 1 C 2 0 0 16 0 x16CCC0 x16CCCE 0 0 x6C0043 x650069 x74006E x430000 x69006C x6E0065 x200074 x6C0050 x790061 x720065 +2 
+host players 0 n=2 [C Client/Client Player t=1 f=0] [H Host/Host Player t=1 f=0] 0
+client players 0 n=2 [C Client/Client Player t=1 f=0] [H Host/Host Player t=1 f=0] 0
+host: caps of C 0 40 fl=2 buf=65519 q=0 pl=65536 baud=576 lat=250 loc=65536 hdr=8 to=2500
+client: address of H 124:60F518132C91D0119DAA00A0C90A43CB040000007C000000C016D907AFE0CF119C4E00A0C905425E1000000060A7EA4468CBCF119C4E00A0C905425EA089EC78AFE0CF119C4E00A0C905425E080000003535353132333400707A5ABABF9DD0119CC100A0C905425E1000000035003500350031003200330034000000 0
+send h>c 0
+C msg from=H to=C size 44 0 w 18 x6F0074 x630020 x69006C x6E0065 116 x6F5C6D64 x742E7475 x65007478 25976 1 read=to client,1 0
+send c>h g 0
+H msg from=C to=H size 44 0 w 18 x6F0074 x680020 x73006F x200074 103 x6F5C6D64 x742E7475 x65007478 25976 2 read=to host g,2 0
+chat c>h 0
+H sys 265 to=H size 50 0 w 265 0 C H 0 x16FD88 12 0 x16FD94 x680063 x740061 x3A90020 +2 chat=[chat Ù] 0
+c data 0
+H sys 258 to=H size 38 0 w 258 1 C x16CE9C 18 x610064 x610074 x6F0020 x200066 +2 
+destroy c 0
+H sys 5 to=H size 112 0 w 5 1 C 0 0 x16D5CC 18 16 0 x16D5DE x16D5EC 0 0 x610064 x610074 x6F0020 x200066 x430043 x69006C x6E0065 116 x6C0043 x650069 x74006E x500020 x61006C x650079 114 
+client close 0
+H (none)
+host players 0 n=1 [H Host/Host Player t=1 f=0] 0
+destroy h 0
+host close 0
+init no number 0
+enum no number -2005466856 88770118
+close no number -2005466916 887700DC
+end

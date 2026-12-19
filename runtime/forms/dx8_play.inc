@@ -226,8 +226,12 @@ static QString d8_unesc(const QString &v)
 }
 static QString d8_url(const D8Addr *a)
 {
-    QStringList l;
-    for (const auto &x : a->c) l << x.key + "=" + (x.isl ? QString::number(x.l) : d8_esc(x.s));
+    QStringList l;                               /* (the provider and the device first, as dpnet: r_dpser8 a2) */
+    for (int pass = 0; pass < 3; pass++)
+        for (const auto &x : a->c) {
+            int k = !x.key.compare("provider", Qt::CaseInsensitive) ? 0 : !x.key.compare("device", Qt::CaseInsensitive) ? 1 : 2;
+            if (k == pass) l << x.key + "=" + (x.isl ? QString::number(x.l) : d8_esc(x.s));
+        }
     QString u = "x-directplay:/" + l.join(';');
     if (!a->user.isEmpty()) u += "#" + d8_esc(QString::fromLatin1(a->user));
     return u;
@@ -473,6 +477,8 @@ struct D8Group { vb_i32 id; QString name; QByteArray data; vb_i32 flags = 0; std
 struct D8Conn { long long s = -1; QByteArray in, out; bool connecting = false; bool dead = false; vb_i32 player = 0; };   /* (TCP: the lobby) */
 struct D8Enum {
     vb_i32 h = 0; long long s = -1;
+    bool online = false;                         /* (the serial / modem provider: the queries on the line) */
+    bool byconnect = false;                      /* (a line's enumeration a Connect ended: told when it is done) */
     std::vector<std::pair<QString, int>> to;
     vb_i32 left = 0, retry = 1500, timeout = 1500; bool endless = false;
     qint64 next = 0, end = 0;
@@ -496,6 +502,9 @@ struct D8Link {
     qint64 ackdue = -1, lastrx = 0, lastka = 0, cnext = 0, downat = 0; int ctries = 0;
     qint64 rtt = 60;
     bool endsent = false;
+    quint64 nqueued = 0, nacked = 0;             /* (the frames queued, acknowledged; SendComplete of a guaranteed send on
+                                                    a line when the other has it: its handle, the count it waits for) */
+    std::vector<std::pair<vb_i32, quint64>> sentwait;
     int why = 0;                                 /* why it went down: 1 the other closed it, 2 lost, 3 hard */
     bool spent = false;                          /* (the session was told it went down) */
     vb_i32 player = 0;                           /* the player at the other end (0: not yet known) */
@@ -534,6 +543,8 @@ struct D8Play : DxImpl {
     vb_i32 nexth = 0x01000001;
     std::set<vb_i32> pendcp;                     /* (peers told of by ADD_PLAYER, not connected to yet: no CreatePlayer) */
     std::set<vb_i32> openh;                      /* (the handles of the operations not done yet) */
+    DpLine *line = nullptr;                      /* the serial / modem provider: the line of the object (Phase 55) */
+    QString linesp; int linedev = 0;
     std::map<vb_i32, vb_i32> greq;               /* the requests sent to the host (groups): their handles */
     vb_i32 greqn = 0;
     QTimer *tm = nullptr;
@@ -550,8 +561,10 @@ static void d8p_start(D8Play *P)
     P->tm->start();
 }
 static std::set<int> &d8_ports() { static std::set<int> s; return s; }   /* (the UDP ports of this program's objects) */
+static void d8_line_close(D8Play *P);
 static void d8p_sockets_close(D8Play *P)
 {
+    d8_line_close(P);                            /* (the serial / modem provider: its line) */
     if (P->us != -1) d8_ports().erase(P->port);
     for (auto &l : P->lk) P->gone.push_back(std::move(l));
     P->lk.clear();
@@ -573,6 +586,7 @@ static void d8p_reset(D8Play *P)
     P->pl.clear(); P->gr.clear(); P->desc = D8Desc(); P->queried.clear(); P->greq.clear();
     P->connh = 0; P->ntver = P->ntidx = 0; P->waitc4.clear(); P->gotc2 = false;
     P->pendcp.clear();
+    P->linesp.clear(); P->linedev = 0;
 }
 static void d8v_detach(D8Play *P);
 D8Play::~D8Play()
@@ -882,11 +896,11 @@ DXM8(DirectPlay8Peer, GetCaps)(dxif *self, vb_i32 f, DX8_DPN_CAPS *r) { (void)f;
 DXM8(DirectPlay8Peer, SetCaps)(dxif *self, DX8_DPN_CAPS *c, vb_i32 f) { (void)c; (void)f; DPINIT(self); return DX_OK; }
 DXM8(DirectPlay8Peer, GetSPCaps)(dxif *self, vb_wchar *g, vb_i32 f, DX8_DPN_SP_CAPS *r) { (void)f; return d8p_spcaps(self, g, r); }
 DXM8(DirectPlay8Peer, SetSPCaps)(dxif *self, vb_wchar *g, DX8_DPN_SP_CAPS *c, vb_i32 f) { (void)g; (void)c; (void)f; DPINIT(self); return DX_OK; }
-DXM8(DirectPlay8Peer, Host)(dxif *self, DX8_DPN_APPLICATION_DESC *ad, dxif *a, vb_i32 f) { (void)f; return d8p_host(self, ad, a); }
+DXM8(DirectPlay8Peer, Host)(dxif *self, DX8_DPN_APPLICATION_DESC *ad, dxif *a, vb_i32 f) { return d8p_host(self, ad, a, f); }
 DXM8(DirectPlay8Peer, Connect)(dxif *self, DX8_DPN_APPLICATION_DESC *ad, dxif *a, dxif *dev, vb_i32 f, void *ud, vb_i32 un, vb_i32 *h)
-{ (void)dev; return d8p_connect(self, ad, a, f, ud, un, h); }
+{ return d8p_connect(self, ad, a, f, ud, un, h, dev); }
 DXM8(DirectPlay8Peer, EnumHosts)(dxif *self, DX8_DPN_APPLICATION_DESC *ad, dxif *a, dxif *dev, vb_i32 n, vb_i32 r, vb_i32 t, vb_i32 f, void *ud, vb_i32 un, vb_i32 *h)
-{ (void)dev; return d8p_enum(self, ad, a, n, r, t, f, ud, un, h); }
+{ return d8p_enum(self, ad, a, n, r, t, f, ud, un, h, dev); }
 DXM8(DirectPlay8Peer, CancelAsyncOperation)(dxif *self, vb_i32 h, vb_i32 f) { return d8p_cancel(self, h, f); }
 DXM8(DirectPlay8Peer, SendTo)(dxif *self, vb_i32 to, vbvar *b, vb_i32 t, vb_i32 f, vb_i32 *h) { (void)t; return d8p_send(self, to, b, f, h); }
 DXM8(DirectPlay8Peer, GetSendQueueInfo)(dxif *self, vb_i32 id, vb_i32 *n, vb_i32 *b, vb_i32 f)
@@ -924,10 +938,10 @@ DXM8(DirectPlay8Client, SetCaps)(dxif *self, DX8_DPN_CAPS *c, vb_i32 f) { (void)
 DXM8(DirectPlay8Client, GetSPCaps)(dxif *self, vb_wchar *g, vb_i32 f, DX8_DPN_SP_CAPS *r) { (void)f; return d8p_spcaps(self, g, r); }
 DXM8(DirectPlay8Client, SetSPCaps)(dxif *self, vb_wchar *g, DX8_DPN_SP_CAPS *c, vb_i32 f) { (void)g; (void)c; (void)f; DPINIT(self); return DX_OK; }
 DXM8(DirectPlay8Client, EnumHosts)(dxif *self, DX8_DPN_APPLICATION_DESC *ad, dxif *a, dxif *dev, vb_i32 n, vb_i32 r, vb_i32 t, vb_i32 f, void *ud, vb_i32 un, vb_i32 *h)
-{ (void)dev; return d8p_enum(self, ad, a, n, r, t, f, ud, un, h); }
+{ return d8p_enum(self, ad, a, n, r, t, f, ud, un, h, dev); }
 DXM8(DirectPlay8Client, CancelAsyncOperation)(dxif *self, vb_i32 h, vb_i32 f) { return d8p_cancel(self, h, f); }
 DXM8(DirectPlay8Client, Connect)(dxif *self, DX8_DPN_APPLICATION_DESC *ad, dxif *a, dxif *dev, vb_i32 f, void *ud, vb_i32 un, vb_i32 *h)
-{ (void)dev; return d8p_connect(self, ad, a, f, ud, un, h); }
+{ return d8p_connect(self, ad, a, f, ud, un, h, dev); }
 DXM8(DirectPlay8Client, Send)(dxif *self, vbvar *b, vb_i32 t, vb_i32 f, vb_i32 *h) { (void)t; return d8p_send(self, 0, b, f, h); }
 DXM8(DirectPlay8Client, GetSendQueueInfo)(dxif *self, vb_i32 *n, vb_i32 *b, vb_i32 f) { (void)f; DPCONN(self); if (n) *n = 0; if (b) *b = 0; return DX_OK; }
 DXM8(DirectPlay8Client, GetApplicationDesc)(dxif *self, vb_i32 f, DX8_DPN_APPLICATION_DESC *r) { (void)f; return d8p_appdesc(self, r); }
@@ -955,7 +969,7 @@ DXM8(DirectPlay8Server, GetCaps)(dxif *self, vb_i32 f, DX8_DPN_CAPS *r) { (void)
 DXM8(DirectPlay8Server, SetCaps)(dxif *self, DX8_DPN_CAPS *c, vb_i32 f) { (void)c; (void)f; DPINIT(self); return DX_OK; }
 DXM8(DirectPlay8Server, GetSPCaps)(dxif *self, vb_wchar *g, vb_i32 f, DX8_DPN_SP_CAPS *r) { (void)f; return d8p_spcaps(self, g, r); }
 DXM8(DirectPlay8Server, SetSPCaps)(dxif *self, vb_wchar *g, DX8_DPN_SP_CAPS *c, vb_i32 f) { (void)g; (void)c; (void)f; DPINIT(self); return DX_OK; }
-DXM8(DirectPlay8Server, Host)(dxif *self, DX8_DPN_APPLICATION_DESC *ad, dxif *a, vb_i32 f) { (void)f; return d8p_host(self, ad, a); }
+DXM8(DirectPlay8Server, Host)(dxif *self, DX8_DPN_APPLICATION_DESC *ad, dxif *a, vb_i32 f) { return d8p_host(self, ad, a, f); }
 DXM8(DirectPlay8Server, CancelAsyncOperation)(dxif *self, vb_i32 h, vb_i32 f) { return d8p_cancel(self, h, f); }
 DXM8(DirectPlay8Server, SendTo)(dxif *self, vb_i32 to, vbvar *b, vb_i32 t, vb_i32 f, vb_i32 *h) { (void)t; return d8p_send(self, to, b, f, h); }
 DXM8(DirectPlay8Server, GetSendQueueInfo)(dxif *self, vb_i32 id, vb_i32 *n, vb_i32 *b, vb_i32 f)

@@ -1,0 +1,2 @@
+# Phase 55: DirectPlay 8 over a null modem cable between COM1 and COM2 - the service providers, the caps of the serial and modem providers, the addresses of the serial link, the errors of Host; two peers in one program: A hosts on COM1, B enumerates and connects on COM2; messages, a group, player info, Close (VB6 oracle VB-TESTS/DEV-55 r_dpser8, Windows 7)
+serial null

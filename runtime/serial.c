@@ -67,6 +67,23 @@ static int list_ports(char out[][64], int max)
 }
 #endif
 
+/* 1 if CommPort n is there (the serial and modem service providers of DirectPlay list them; Phase 55) */
+int lbser_exists(int n)
+{
+    if (n < 1) return 0;
+#ifdef _WIN32
+    wchar_t name[16], target[512];
+    swprintf(name, 16, L"COM%d", n);
+    return QueryDosDeviceW(name, target, 512) != 0;
+#else
+    char env[32];
+    snprintf(env, sizeof env, "VBRT_COM%d", n);
+    const char *e = getenv(env);
+    if (e && *e) return access(e, R_OK | W_OK) == 0;
+    char ports[64][64];
+    return n <= list_ports(ports, 64);
+#endif
+}
 /* 0, or the error of MSComm: 8002 no such port, 8005 in use */
 int lbser_open(int n, long long *handle)
 {
@@ -177,6 +194,15 @@ void lbser_break(long long h, int on)
     if (on) SetCommBreak((HANDLE)(intptr_t)h); else ClearCommBreak((HANDLE)(intptr_t)h);
 #else
     ioctl((int)h, on ? TIOCSBRK : TIOCCBRK, 0);
+#endif
+}
+/* the sizes of the driver's buffers (Windows: SetupComm; Linux: nothing - the tty has its own) */
+void lbser_setup(long long h, int in, int out)
+{
+#ifdef _WIN32
+    SetupComm((HANDLE)(intptr_t)h, (DWORD)in, (DWORD)out);
+#else
+    (void)h; (void)in; (void)out;
 #endif
 }
 int lbser_read(long long h, char *buf, int n)

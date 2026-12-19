@@ -1,0 +1,4 @@
+# Phase 55: DirectPlay 4 over modems (a Hayes modem on COM1 and one on COM2, a telephone line between them: serialpair.py) - a host that answers, a client that dials 5551234, in one program; a client without a number (its dialog cancelled) (VB6 oracle VB-TESTS/DEV-55 r_dpmdm, Windows XP with two standard modems and the modem emulator)
+serial modem
+env LINBASIC_DPLAY_MODEMS=ModemA=1;ModemB=2
+env LINBASIC_DPLAY_DIALOG=cancel

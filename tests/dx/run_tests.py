@@ -9,6 +9,8 @@
 #   mask X Y W H     a part of that picture not compared (text: the fonts of the systems differ)
 #   keys K ...       xdotool keys pressed once ready.txt is there (DirectInput)
 #   env NAME=VALUE   for the program
+#   serial null|modem COM1 and COM2 of the program joined (serialpair.py: two ptys, VBRT_COM1 / VBRT_COM2) by a null
+#                    modem cable, or by a Hayes modem on each and a telephone line between them (Phase 55)
 #   dumptol CH PCT   the lines of hex pixels (64 RRGGBB a line, a picture after each "== name" line) compared with a
 #                    tolerance: a pixel is alike when no channel is more than CH apart, and up to PCT percent of the
 #                    pixels of a picture may be unlike (the Direct3D IM oracles: the RGB device's own rounding)
@@ -91,6 +93,15 @@ KNOWN = {
                (r'^(\S+ sys )(\d+)( to=\S+ size \d+ \d+ w)(.*)$', lambda m: dp4_sysmask(m))],
 }
 
+# DirectPlay 4 over the serial link (Phase 55, VB6 oracle DEV-55 r_dpser, Windows XP): the same as r_dp4a
+KNOWN['r_dpser'] = KNOWN['r_dp4a']
+# ... over modems (DEV-55 r_dpmdm, Windows XP)
+KNOWN['r_dpmdm'] = KNOWN['r_dp4a']
+# DirectPlay 8 over modems (DEV-55 r_dpmdm8, Windows XP): the names of the service providers in the language of Windows
+# (Greek), the threads of dpnet's provider (by the processors of the computer: 4 in the VM)
+KNOWN['r_dpmdm8'] = [(r'^(sp\d) .*? (\{[0-9A-F-]{36}\} \d+ \d+)$', r'\1 <the name in the language of Windows> \2'),
+                     (r'^(spcaps \w+ 0 36 32) \d+ ', r'\1 <threads> ')]
+
 
 def dp4_sysmask(m):
     """(r_dp4a: the pointers of a DirectPlay 4 system message, the GUID of the instance and Reserved1)"""
@@ -122,7 +133,7 @@ def norm(name, text):
 
 
 def spec(d):
-    s = {'shot': None, 'at': None, 'mask': [], 'keys': [], 'env': {}, 'wait': 1000, 'dumptol': None}
+    s = {'shot': None, 'at': None, 'mask': [], 'keys': [], 'env': {}, 'wait': 1000, 'dumptol': None, 'serial': None}
     p = os.path.join(d, 'test.txt')
     if os.path.exists(p):
         for ln in open(p):
@@ -141,6 +152,8 @@ def spec(d):
                 s['dumptol'] = (int(w[1]), float(w[2]))
             elif w[0] == 'wait':
                 s['wait'] = int(w[1])
+            elif w[0] == 'serial':
+                s['serial'] = w[1]
             elif w[0] == 'env':
                 k, _, v = w[1].partition('=')
                 s['env'][k] = v
@@ -221,7 +234,13 @@ def run(n):
     disp = ':%d' % (60 + os.getpid() % 30)
     xv = subprocess.Popen(['Xvfb', disp, '-screen', '0', '1920x946x24', '-nolisten', 'tcp'],
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    sp_pair = None
     try:
+        if sp['serial']:                         # (COM1 and COM2 joined: a null modem or two modems, Phase 55)
+            sp_pair = subprocess.Popen([sys.executable, os.path.join(HERE, 'serialpair.py'), sp['serial'], 'pty', 'pty',
+                                        os.path.join(work, 'line.log')], stdout=subprocess.PIPE, text=True)
+            w = sp_pair.stdout.readline().split()
+            sp['env'].update(VBRT_COM1=w[1], VBRT_COM2=w[2])
         time.sleep(1)
         env = dict(os.environ, DISPLAY=disp, QT_QPA_PLATFORM='xcb', XDG_RUNTIME_DIR=xdg, VBRT_NO_ERRBOX='1',
                    LBVC_THEME='light', LINBASIC_DX_WINDOWED='1', LINBASIC_DX_SOUND='none')
@@ -258,6 +277,8 @@ def run(n):
                 return "timeout"
     finally:
         xv.terminate()
+        if sp_pair:
+            sp_pair.terminate()
     out = os.path.join(work, 'out.txt')
     got = norm(n, open(out, encoding='latin-1').read()) if os.path.exists(out) else ''
     exp = norm(n, open(os.path.join(src, 'expected', n + '.txt'), encoding='latin-1').read())

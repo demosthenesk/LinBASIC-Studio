@@ -33,6 +33,7 @@
 #define DPERR_NONEWPLAYERS       DPHR(330)
 #define DPERR_INVALIDPASSWORD    DPHR(340)
 #define DPERR_CANTCREATEPROCESS  DPHR(1010)
+#define DPERR_USERCANCEL         DPHR(280)
 #define DPERR_UNKNOWNAPPLICATION DPHR(1050)
 #define DPERR_NOTLOBBIED         DPHR(1070)
 #define DPERR_NOTREGISTERED      DPHR(1100)
@@ -49,6 +50,8 @@
 #define DPAID_INETPORT  "{E4524541-8EA5-11D1-8A96-006097B01411}"
 #define DPAID_COMPORT   "{F2F0CE00-E0AF-11CF-9C4E-00A0C905425E}"
 #define DPAID_PHONEW    "{BA5A7A70-9DBF-11D0-9CC1-00A0C905425E}"
+#define DPAID_PHONE     "{78EC89A0-E0AF-11CF-9C4E-00A0C905425E}"
+#define DPAID_MODEM     "{F6DCC200-A2FE-11D0-9C4F-00A0C905425E}"
 #define DPAID_MODEMW    "{01FD92E0-A2FF-11D0-9C4F-00A0C905425E}"
 #define DP4_ZGUID "{00000000-0000-0000-0000-000000000000}"
 
@@ -521,6 +524,11 @@ struct Dp4 : DxImpl {
     vb_i32 sendid = 0;
     qint64 pingnext = 0;
     vb_i32 lobbyapp = 0;                         /* (opened by DirectPlayLobby3.Connect: the lobby is told how it went) */
+    DpLine *line = nullptr;                      /* the serial / modem provider (sp 3 / 4): its line (Phase 55) */
+    DpLineCfg lcfg; bool lcfgset = false; QString lphone, lmodem;
+    enum { P2CHUNK = 65000 };                    /* (PACKET2: the most data in one packet) */
+    struct P2Out { QByteArray guid, msg; int idx = 0, total = 1, tries = 0; qint64 next = 0, first = 0, sent = 0; };
+    std::vector<P2Out> p2out; std::deque<QByteArray> p2done; qint64 p2rtt = 0;
     ~Dp4() override;
 };
 static std::set<Dp4 *> &dp4_all() { static std::set<Dp4 *> s; return s; }
@@ -700,8 +708,10 @@ static QString dp4_peerip(const QString &ip) { return ip.isEmpty() ? QString("12
    new one */
 static bool dp4_trace();
 static void dp4_dump(const QByteArray &b);
+static void dp4_line_send(Dp4 *P, const QByteArray &b, bool reliable);
 static void dp4_tcp(Dp4 *P, const QString &ip0, int port, const QByteArray &b)
 {
+    if (P->line) { dp4_line_send(P, b, true); return; }     /* (the serial and modem providers: their line) */
     QString ip = dp4_peerip(ip0);
     if (dp4_trace()) fprintf(stderr, "dp4 %p -> %s:%d cmd %d (%d bytes)\n", (void *)P, ip.toLatin1().constData(), port, b.mid(20, 4) == "play" ? dp4_rd16(b, 24) : -1, (int)b.size());
     dp4_dump(b);
@@ -722,6 +732,7 @@ static void dp4_tcp(Dp4 *P, const QString &ip0, int port, const QByteArray &b)
    datagram ports so: idFrom, idTo, the data / "play" ...); those to the port of the enumerations (47624) with them */
 static void dp4_udp(Dp4 *P, const QString &ip, int port, const QByteArray &b0, bool hdr = false)
 {
+    if (P->line) { if (!hdr) dp4_line_send(P, b0, false); return; }
     if (!port || !dp4_sockets(P)) return;
     QByteArray b = hdr ? b0 : b0.mid(20);
     if (dp4_trace()) { fprintf(stderr, "dp4 %p -> %s:%d/udp (%d bytes)\n", (void *)P, dp4_peerip(ip).toLatin1().constData(), port, (int)b.size()); dp4_dump(b); }
@@ -746,7 +757,7 @@ static void dp4_to_all(Dp4 *P, const QByteArray &b, vb_i32 except = 0)
  * group) and DPLAYI_SUPERPACKEDPLAYER (16 bytes, the parts PlayerInfoMask says) */
 static QByteArray dp4_spdata(Dp4 *P, const Dp4Ent *sys, const QString &forip)
 {
-    if (!sys) return QByteArray();
+    if (!sys || P->line) return QByteArray();   /* (dpmodemx: no data of its own in the players) */
     QString ip = sys->id == P->me ? QString() : dp4_peerip(sys->ip);
     if (ip.startsWith("127.") && !forip.startsWith("127.") && !forip.isEmpty()) { char l[16]; lbnet_localip(l); ip = QString::fromLatin1(l); }
     if (sys->id == P->me) return dp4_sockaddr(P->port) + dp4_sockaddr(P->port);
@@ -911,7 +922,7 @@ static void dp4_es_check()                       /* (closed when no object of th
     dp4_elinks().clear();
 }
 /* DPSP_MSG_ENUMSESSIONS: a DPSP_MSG_ENUMSESSIONSREPLY of each session that fits, over TCP to the port of its header */
-static void dp4_enum_answer(const QByteArray &b, const QString &ip)
+static void dp4_enum_reply(Dp4 *H, const QByteArray &b, const std::function<void(const QByteArray &)> &send)
 {
     const int S = 20;
     if (b.size() < S + 32) return;
@@ -919,20 +930,23 @@ static void dp4_enum_answer(const QByteArray &b, const QString &ip)
     int pwoff = (int)dp4_rd(b, S + 24);
     vb_i32 fl = (vb_i32)dp4_rd(b, S + 28);
     QString pw = pwoff ? dp4_wzat(b, S + pwoff) : QString();
+    if (!H->open || !H->host || H->lost) return;
+    if (!d8_guidnull(app) && app != H->d.app) return;
+    bool full = (H->d.max && H->d.cur >= H->d.max) || (H->d.flags & (DPSESSION_NEWPLAYERSDISABLED | DPSESSION_JOINDISABLED));
+    if ((fl & DPENUMSESSIONS_AVAILABLE) && !(fl & DPENUMSESSIONS_ALL) && full) return;
+    if (!H->d.pw.isEmpty() && pw != H->d.pw && ((H->d.flags & DPSESSION_PRIVATE) || !(fl & DPENUMSESSIONS_PASSWORDREQUIRED))) return;
+    QByteArray p = dp4_desc_bytes(H->d);
+    d8_le(p, H->d.name.isEmpty() ? 0 : 8 + 80 + 4);
+    if (!H->d.name.isEmpty()) p += dp4_wz(H->d.name);
+    send(dp4_frame(H, DPSP_ENUMSESSIONSREPLY, p));
+}
+static void dp4_enum_answer(const QByteArray &b, const QString &ip)
+{
     QString hip; int hport;
     dp4_sockaddr_get(b, 4, hip, hport);
     std::vector<Dp4 *> hosts(dp4_all().begin(), dp4_all().end());
-    for (Dp4 *H : hosts) {
-        if (!H->open || !H->host || H->lost) continue;
-        if (!d8_guidnull(app) && app != H->d.app) continue;
-        bool full = (H->d.max && H->d.cur >= H->d.max) || (H->d.flags & (DPSESSION_NEWPLAYERSDISABLED | DPSESSION_JOINDISABLED));
-        if ((fl & DPENUMSESSIONS_AVAILABLE) && !(fl & DPENUMSESSIONS_ALL) && full) continue;
-        if (!H->d.pw.isEmpty() && pw != H->d.pw && ((H->d.flags & DPSESSION_PRIVATE) || !(fl & DPENUMSESSIONS_PASSWORDREQUIRED))) continue;
-        QByteArray p = dp4_desc_bytes(H->d);
-        d8_le(p, H->d.name.isEmpty() ? 0 : 8 + 80 + 4);
-        if (!H->d.name.isEmpty()) p += dp4_wz(H->d.name);
-        dp4_tcp(H, ip, hport, dp4_frame(H, DPSP_ENUMSESSIONSREPLY, p));
-    }
+    for (Dp4 *H : hosts)
+        if (!H->line && H->sp == 1) dp4_enum_reply(H, b, [H, ip, hport](const QByteArray &r) { dp4_tcp(H, ip, hport, r); });
 }
 static Dp4Ent *dp4_sys_by(Dp4 *P, const QString &ip, int port)
 {
@@ -1318,7 +1332,7 @@ static void dp4_handle_sys(Dp4 *P, const QByteArray &b, const QString &ip, Dp4Li
         QByteArray g = b.mid(S + 8, 16);
         int idx = (int)dp4_rd(b, S + 24), n = (int)dp4_rd(b, S + 28), off = (int)dp4_rd(b, S + 32), total = (int)dp4_rd(b, S + 36);
         int size = (int)dp4_rd(b, S + 40), po = (int)dp4_rd(b, S + 44);
-        if (cmd == DPSP_PACKET2_DATA) { QByteArray p = b.mid(S + 8, 20); reply(DPSP_PACKET2_ACK, p); }
+        if (cmd == DPSP_PACKET2_DATA && !P->line) { QByteArray p = b.mid(S + 8, 20); reply(DPSP_PACKET2_ACK, p); }
         if (size <= 0 || size > (1 << 22) || off < 0 || n < 0 || off + n > size || total <= 0) break;
         Dp4Frag &f = P->frags[g];
         if (f.buf.size() != size) { f.buf = QByteArray(size, 0); f.got = 0; f.total = total; f.next = 0; }
@@ -1385,8 +1399,10 @@ static bool dp4_link_pump(Dp4Link *l, const std::function<void(const QByteArray 
     return !closed;
 }
 static void dp4_enum_send(Dp4 *P);
+static void dp4_line_pump(Dp4 *P);
 static void dp4_pump(Dp4 *P)
 {
+    if (P->line) { dp4_line_pump(P); return; }
     if (P->ls == -1) return;
     for (;;) {
         long long s = lbnet_accept(P->ls);
@@ -1495,15 +1511,192 @@ static bool dp4_wait(int ms, const std::function<bool()> &done)
         QThread::msleep(1);
     }
 }
-static bool dp4_flush(Dp4 *P, int ms)            /* (the links' messages gone) */
+static bool dp4_flush(Dp4 *P, int ms)            /* (the links' messages gone; the line's acknowledged) */
 {
-    return dp4_wait(ms, [P]() { for (auto &l : P->lk) if (!l->dead && !l->out.isEmpty()) return false; return true; });
+    return dp4_wait(ms, [P]() { for (auto &l : P->lk) if (!l->dead && !l->out.isEmpty()) return false; return P->p2out.empty(); });
 }
+
+/* ---------------------------------------------------------------- the serial and modem service providers (Phase 55)
+ * One line (a serial port, or a modem on one) joins this computer to the one other computer of the session; the
+ * frames of dpmodemx.dll carry the messages without the 20 bytes of Winsock's provider. dplayx sends its guaranteed
+ * messages of the session in DPSP_MSG_PACKET2_DATA, each acknowledged by a DPSP_MSG_PACKET2_ACK and sent again until
+ * it is (the provider is not reliable); the enumerations, chat, the data and the names of the players and the messages
+ * of the players go as they are (VB6 oracle DEV-55 s7a: what dplayx of Windows 7 sent over the null modem). */
+static bool dp4_line_direct(int cmd)
+{
+    switch (cmd) {
+    case DPSP_ENUMSESSIONSREPLY: case DPSP_ENUMSESSIONS: case DPSP_PLAYERDATACHANGED: case DPSP_PLAYERNAMECHANGED:
+    case DPSP_GROUPDATACHANGED: case DPSP_GROUPNAMECHANGED: case DPSP_PING: case DPSP_PINGREPLY: case DPSP_CHAT:
+    case DPSP_PACKET2_DATA: case DPSP_PACKET2_ACK:
+        return true;
+    }
+    return false;
+}
+static void dp4_p2_send(Dp4 *P, Dp4::P2Out &o)
+{
+    int n = (int)std::min<qsizetype>(o.msg.size() - (qsizetype)o.idx * Dp4::P2CHUNK, Dp4::P2CHUNK);
+    QByteArray f = "play";
+    dp4_le16(f, DPSP_PACKET2_DATA); dp4_le16(f, DP4_VERSION);
+    f += o.guid;
+    d8_le(f, (vb_u32)o.idx); d8_le(f, (vb_u32)n); d8_le(f, (vb_u32)(o.idx * Dp4::P2CHUNK)); d8_le(f, (vb_u32)o.total);
+    d8_le(f, (vb_u32)o.msg.size()); d8_le(f, 0);
+    f += o.msg.mid((qsizetype)o.idx * Dp4::P2CHUNK, n);
+    o.tries++;
+    o.sent = dp4_now();
+    o.next = o.sent + (P->p2rtt ? std::max<qint64>(38, P->p2rtt * 3 / 2) : 900);
+    dpl_write(P->line, dpl_frame(false, 0, f));
+}
+/* b: a message with the 20 bytes of Winsock's provider (dp4_frame, dp4_pframe) */
+static void dp4_line_send(Dp4 *P, const QByteArray &b, bool reliable)
+{
+    if (!P->line || P->line->h == -1 || b.size() < 20) return;
+    QByteArray m = b.mid(20);
+    bool sys = m.size() >= 8 && m.left(4) == "play";
+    if (dp4_trace()) fprintf(stderr, "dp4 %p -> line cmd %d (%d bytes)%s\n", (void *)P, sys ? dp4_rd16(m, 4) : -1, (int)m.size(), reliable && sys && !dp4_line_direct(dp4_rd16(m, 4)) ? " in PACKET2" : "");
+    dp4_dump(m);
+    if (!reliable || !sys || dp4_line_direct(dp4_rd16(m, 4))) { dpl_write(P->line, dpl_frame(false, 0, m)); return; }
+    Dp4::P2Out o;
+    o.guid = d8_guidbin(QUuid::createUuid().toString(QUuid::WithBraces));
+    o.msg = m;
+    o.total = (int)((m.size() + Dp4::P2CHUNK - 1) / Dp4::P2CHUNK);
+    o.first = dp4_now();
+    P->p2out.push_back(o);
+    dp4_p2_send(P, P->p2out.back());
+}
+static void dp4_enum_reply(Dp4 *H, const QByteArray &b, const std::function<void(const QByteArray &)> &send);
+/* a frame of the line (the message without the 20 bytes) */
+static void dp4_line_in(Dp4 *P, const QByteArray &m)
+{
+    QByteArray b;
+    d8_le(b, (vb_u32)(m.size() + 20) | DP4_TOKEN);
+    b += dp4_sockaddr(0);
+    b += m;
+    bool sys = m.size() >= 8 && m.left(4) == "play";
+    int cmd = sys ? dp4_rd16(m, 4) : -1;
+    if (cmd == DPSP_PACKET2_DATA && m.size() >= 48) {
+        QByteArray g = m.mid(8, 16);
+        QByteArray a = "play";                   /* (each packet acknowledged, a packet sent again too) */
+        dp4_le16(a, DPSP_PACKET2_ACK); dp4_le16(a, DP4_VERSION);
+        a += g; a += m.mid(24, 4);
+        dpl_write(P->line, dpl_frame(false, 0, a));
+        if (std::find(P->p2done.begin(), P->p2done.end(), g) != P->p2done.end()) return;
+        auto fr = P->frags.find(g);
+        int idx = (int)dp4_rd(m, 24), total = (int)dp4_rd(m, 36);
+        if (fr != P->frags.end() && idx < fr->second.next) return;
+        if (idx + 1 >= total) { P->p2done.push_back(g); if (P->p2done.size() > 256) P->p2done.pop_front(); }
+    } else if (cmd == DPSP_PACKET2_ACK && m.size() >= 28) {
+        QByteArray g = m.mid(8, 16);
+        int idx = (int)dp4_rd(m, 24);
+        for (size_t i = 0; i < P->p2out.size(); i++) {
+            Dp4::P2Out &o = P->p2out[i];
+            if (o.guid != g || o.idx != idx) continue;
+            qint64 rtt = dp4_now() - o.sent;
+            if (o.tries == 1) P->p2rtt = rtt;
+            if (++o.idx >= o.total) P->p2out.erase(P->p2out.begin() + (long)i);
+            else { o.tries = 0; dp4_p2_send(P, o); }
+            break;
+        }
+        return;
+    } else if (cmd == DPSP_ENUMSESSIONS) {
+        if (P->open && P->host && !P->lost)
+            dp4_enum_reply(P, b, [P](const QByteArray &r) { dp4_line_send(P, r, false); });
+        return;
+    }
+    if (dp4_trace() && sys) fprintf(stderr, "dp4 %p <- line cmd %d (%d bytes)\n", (void *)P, cmd, (int)m.size());
+    dp4_handle(P, b, QStringLiteral("serial"), nullptr);
+}
+static void dp4_line_lost(Dp4 *P)                /* (the modem hung up: the other computer is gone) */
+{
+    if (!P->open || P->lost) return;
+    std::vector<vb_i32> s;
+    for (auto &e : P->nt) if (e.sysp() && e.id != P->me) s.push_back(e.id);
+    if (!P->host) { P->lost = true; dp4_sys(P, dp4_m_1(DPSYS_SESSIONLOST)); return; }
+    for (vb_i32 id : s) dp4_computer_gone(P, id);
+}
+static void dp4_line_pump(Dp4 *P)
+{
+    DpLine *L = P->line;
+    if (!L || L->h == -1) return;
+    dpl_pump(L);
+    if (L->modem && L->st == DPL_HANGUP) { L->st = DPL_FAILED; dp4_line_lost(P); return; }
+    int kind;
+    QByteArray body;
+    while (P->line && P->line->h != -1 && dpl_take(P->line->in, false, &kind, &body)) dp4_line_in(P, body);
+    qint64 now = dp4_now();
+    for (size_t i = 0; i < P->p2out.size(); ) {
+        Dp4::P2Out &o = P->p2out[i];
+        if (now < o.next) { i++; continue; }
+        if (o.tries >= 16 && now - o.first > 60000) { P->p2out.erase(P->p2out.begin() + (long)i); continue; }
+        dp4_p2_send(P, o);
+        i++;
+    }
+}
+/* the settings of the address of InitializeConnection: DPAID_ComPort; DPAID_Phone(W), DPAID_Modem(W) */
+static void dp4_line_cfg(Dp4 *P, const QByteArray &addr)
+{
+    bool have = false;
+    QByteArray c = dp4_chunk_find(addr, DPAID_COMPORT, &have);
+    P->lcfgset = have && c.size() >= 20;
+    if (P->lcfgset) {
+        P->lcfg.port = (int)dp4_rd(c, 0); P->lcfg.baud = (int)dp4_rd(c, 4); P->lcfg.stop = (int)dp4_rd(c, 8);
+        P->lcfg.parity = (int)dp4_rd(c, 12); P->lcfg.flow = (int)dp4_rd(c, 16);
+    }
+    QByteArray ph = dp4_chunk_find(addr, DPAID_PHONEW, &have);
+    if (have) P->lphone = dp4_wzat(ph, 0);
+    else { ph = dp4_chunk_find(addr, DPAID_PHONE, &have); if (have) P->lphone = QString::fromLocal8Bit(ph.constData()); }
+    QByteArray mo = dp4_chunk_find(addr, DPAID_MODEMW, &have);
+    if (have) P->lmodem = dp4_wzat(mo, 0);
+    else { mo = dp4_chunk_find(addr, DPAID_MODEM, &have); if (have) P->lmodem = QString::fromLocal8Bit(mo.constData()); }
+}
+static bool dp4_dialog_modem7(Dp4 *P, bool answer);
+/* the line opened (the dialog of the provider when the address is not complete or its port cannot be opened); the
+   modem: told to dial (a client) or to wait for a call (the host) */
+static DXHR dp4_line(Dp4 *P, bool host)
+{
+    if (P->line && P->line->h != -1) return DX_OK;
+    if (!P->line) { P->line = new DpLine; P->line->modem = P->sp == 4; }
+    if (P->sp == 3) {
+        DpLineCfg c = P->lcfg;
+        if (P->lcfgset && dpl_open(P->line, c)) return DX_OK;
+        if (!dpl_dialog_serial7(&c)) return DPERR_USERCANCEL;
+        if (!dpl_open(P->line, c)) return DPERR_UNAVAILABLE;
+        P->lcfg = c; P->lcfgset = true;
+        return DX_OK;
+    }
+    if ((!host && P->lphone.isEmpty()) || (!P->lmodem.isEmpty() && !dpl_modem_port(P->lmodem)) || dpl_modems().empty())
+        if (!dp4_dialog_modem7(P, host)) return DPERR_USERCANCEL;
+    DpLineCfg c;
+    c.port = dpl_modem_port(P->lmodem);
+    c.flow = DPL_RTSDTR;
+    if (!c.port || !dpl_open(P->line, c)) return DPERR_UNAVAILABLE;
+    dpl_modem_start(P->line, host, P->lphone);
+    return DX_OK;
+}
+/* a client of a modem: waits until the call is made (CONNECT) */
+static DXHR dp4_line_ready(Dp4 *P)
+{
+    if (!P->line || !P->line->modem) return DX_OK;
+    DpLine *L = P->line;
+    dp4_wait(90000, [L]() { return L->st == DPL_CONNECTED || L->st == DPL_FAILED || L->h == -1; });
+    if (L->st == DPL_CONNECTED) return DX_OK;
+    dpl_close(L);
+    return DPERR_NOCONNECTION;
+}
+static void dp4_line_close(Dp4 *P)
+{
+    if (!P->line) return;
+    dpl_close(P->line);
+    delete P->line;
+    P->line = nullptr;
+    P->p2out.clear(); P->p2done.clear(); P->p2rtt = 0;
+}
+
 
 /* ---------------------------------------------------------------- DirectPlay4: the members */
 Dp4::~Dp4()
 {
     dp4_all().erase(this);
+    dp4_line_close(this);
     dp4_sockets_close(this);
     open = false;
     dp4_es_check();
@@ -1525,7 +1718,9 @@ static dxif *dp4_create(Dp4 *P)
 static bool dp4_init_sp(Dp4 *P, const QString &sp, DXHR *hr)
 {
     if (!sp.compare(DP4_SP_TCPIP, Qt::CaseInsensitive)) { P->sp = 1; return true; }
-    *hr = DPERR_UNAVAILABLE;                     /* (IPX, the modem, the serial link: not here) */
+    if (!sp.compare(DP4_SP_SERIAL, Qt::CaseInsensitive)) { P->sp = 3; return true; }
+    if (!sp.compare(DP4_SP_MODEM, Qt::CaseInsensitive)) { P->sp = 4; return true; }
+    *hr = DPERR_UNAVAILABLE;                     /* (IPX: not here) */
     return false;
 }
 DXM(IDirectX7, DirectPlayCreate)(dxif *self, vb_wchar *guid, dxif **ret)
@@ -1538,7 +1733,7 @@ DXM(IDirectX7, DirectPlayCreate)(dxif *self, vb_wchar *guid, dxif **ret)
         if (!dp4_guidin(g, b)) { delete P; return DXE_INVALIDARG; }
         DXHR hr = DX_OK;
         if (!d8_guidnull(b) && !dp4_init_sp(P, dp4_guid(b), &hr)) { delete P; return hr; }
-        if (P->sp) P->initaddr = dp4_address(DP4_SP_TCPIP, QByteArray());
+        if (P->sp) P->initaddr = dp4_address(dp4_guid(b).toLatin1().constData(), QByteArray());
     }
     *ret = dp4_create(P);
     return *ret ? DX_OK : DXE_OUTOFMEMORY;
@@ -1554,6 +1749,7 @@ DXM(DirectPlay4, InitializeConnection)(dxif *self, dxif *address)
     if (!dp4_init_sp(P, dp4_addr_sp(a->b), &hr)) return hr;
     P->initaddr = a->b;
     P->addrhost = dp4_addr_host(a->b, &P->addrport);
+    if (P->sp >= 3) dp4_line_cfg(P, a->b);
     return DX_OK;
 }
 /* ---------------------------------------------------------------- the connections, the enumeration of sessions */
@@ -1600,6 +1796,7 @@ static void dp4_enum_send(Dp4 *P)
     d8_le(p, P->enumpw.isEmpty() ? 0 : 32); d8_le(p, (vb_u32)(P->enumflags & (DPENUMSESSIONS_AVAILABLE | DPENUMSESSIONS_ALL | DPENUMSESSIONS_PASSWORDREQUIRED)));
     if (!P->enumpw.isEmpty()) p += dp4_wz(P->enumpw);
     QByteArray f = dp4_frame(P, DPSP_ENUMSESSIONS, p);
+    if (P->line) { dp4_line_send(P, f, false); return; }
     int port = P->addrport ? P->addrport : DP4_ENUMPORT;
     if (!P->addrhost.isEmpty()) {
         char ip[16];
@@ -1624,9 +1821,14 @@ DXM(DirectPlay4, GetDPEnumSessions)(dxif *self, dxif *sessionDesc, vb_i32 timeOu
     if (h) return h;
     Dp4Sd *s = dp4_sd(sessionDesc);
     if (!s || timeOut < 0) return DXE_INVALIDARG;
-    if (P->sp != 1) return DPERR_UNAVAILABLE;
+    if (P->sp == 2) return DPERR_UNAVAILABLE;
     if (flags & DPENUMSESSIONS_STOPASYNC) { P->enumasync = false; *retval = dx_new("DirectPlayEnumSessions", new Dp4EnumSess); return DX_OK; }
-    if (!dp4_sockets(P)) return DPERR_UNAVAILABLE;
+    if (P->sp >= 3) {                            /* (the serial / modem provider: the line, the call made) */
+        if (P->open && P->host) return DPERR_UNAVAILABLE;
+        DXHR hr = dp4_line(P, false);
+        if (!hr) hr = dp4_line_ready(P);
+        if (hr) return hr;
+    } else if (!dp4_sockets(P)) return DPERR_UNAVAILABLE;
     bool again = !(flags & DPENUMSESSIONS_ASYNC) || !P->enumasync || P->enumapp != s->d.app;
     P->enumapp = s->d.app; P->enumpw = s->d.pw; P->enumflags = flags;
     vb_i32 ms = timeOut ? timeOut : 5000;
@@ -1676,9 +1878,12 @@ static DXHR dp4_request_id(Dp4 *P, int cmd, vb_i32 fl, vb_i32 *id)   /* REQUESTP
 static DXHR dp4_open(Dp4 *P, Dp4Sd *s, vb_i32 flags)
 {
     if (P->open) return DPERR_ALREADYINITIALIZED;
-    if (P->sp != 1) return DPERR_UNAVAILABLE;
+    if (P->sp == 2) return DPERR_UNAVAILABLE;
     if (flags & DPOPEN_CREATE) {
-        if (!dp4_sockets(P)) return DPHR(70);    /* DPERR_CANTCREATESESSION */
+        if (P->sp >= 3) {                        /* (the serial / modem provider: the line; the modem waits for a call) */
+            DXHR hr = dp4_line(P, true);
+            if (hr) return hr;
+        } else if (!dp4_sockets(P)) return DPHR(70);    /* DPERR_CANTCREATESESSION */
         dp4_reset(P);
         P->d = s->d;
         P->d.inst = d8_guidbin(QUuid::createUuid().toString(QUuid::WithBraces));
@@ -1690,13 +1895,17 @@ static DXHR dp4_open(Dp4 *P, Dp4Sd *s, vb_i32 flags)
         e.born = dp4_now();
         P->nt.push_back(e);
         P->hostsys = P->me;
-        dp4_es_open();
+        if (!P->line) dp4_es_open();
         return DX_OK;
     }
     if (!(flags & DPOPEN_JOIN)) return DPERR_INVALIDFLAGS;
     Dp4Found f;
     if (!dp4_found(s->d.inst, &f)) return DPERR_NOSESSIONS;
-    if (!dp4_sockets(P)) return DPERR_UNAVAILABLE;
+    if (P->sp >= 3) {
+        DXHR hr = dp4_line(P, false);
+        if (!hr) hr = dp4_line_ready(P);
+        if (hr) return hr;
+    } else if (!dp4_sockets(P)) return DPERR_UNAVAILABLE;
     dp4_reset(P);
     P->hostip = f.ip; P->hostport = f.port;
     /* the system player of this computer: an id from the host */
@@ -1714,6 +1923,7 @@ static DXHR dp4_open(Dp4 *P, Dp4Sd *s, vb_i32 flags)
     Dp4Ent me; me.id = P->me; me.sys = P->me; me.flags = DPLAYI_SYSPLAYER | DPLAYI_INGROUP | DPLAYI_LOCAL; me.born = dp4_now();
     P->nt.push_back(me);
     QByteArray pk = dp4_packed(P, me, f.ip);
+    { QByteArray fl; d8_le(fl, DPLAYI_SYSPLAYER | DPLAYI_LOCAL); pk.replace(4, 4, fl); }   /* (Microsoft's: 9) */
     QByteArray a;
     d8_le(a, 0); d8_le(a, (vb_u32)P->me); d8_le(a, 0); d8_le(a, 28); d8_le(a, s->d.pw.isEmpty() ? 0 : (vb_u32)(28 + pk.size()));
     a += pk;
@@ -1751,9 +1961,10 @@ static void dp4_close(Dp4 *P)
         for (vb_i32 id : mine) { QByteArray p; d8_le(p, 0); d8_le(p, (vb_u32)id); d8_le(p, 0); d8_le(p, 0); d8_le(p, 0); dp4_to_all(P, dp4_frame(P, DPSP_DELETEPLAYER, p)); }
         QByteArray p; d8_le(p, 0); d8_le(p, (vb_u32)P->me); d8_le(p, 0); d8_le(p, 0); d8_le(p, 0);
         dp4_to_all(P, dp4_frame(P, DPSP_DELETEPLAYER, p));
-        dp4_flush(P, 1000);
+        dp4_flush(P, P->line ? 2000 : 1000);
     }
     dp4_reset(P);
+    dp4_line_close(P);
     dp4_sockets_close(P);
     dp4_es_check();
 }
@@ -1809,6 +2020,14 @@ DXM(DirectPlay4, SetSessionDesc)(dxif *self, dxif *sessionDesc)
 static void dp4_caps(Dp4 *P, DX_DPCAPS *c, vb_i32 flags, bool player)
 {
     c->lSize = 40;
+    if (P->sp >= 3) {                            /* (dpmodemx: VB6 oracle DEV-55 s7a, the same with DPGETCAPS_GUARANTEED) */
+        c->lFlags = P->host ? 2 : 0;             /* DPCAPS_ISHOST */
+        c->lMaxBufferSize = 65519; c->lMaxQueueSize = 0; c->lMaxPlayers = 65536;
+        c->lHundredBaud = !P->line || P->line->h == -1 ? 0 : !P->line->modem ? P->line->cfg.baud / 100
+                          : P->line->st == DPL_CONNECTED ? P->line->speed / 100 : 0;   /* (a modem: CONNECT's, r_dpmdm) */
+        c->lLatency = 250; c->lMaxLocalPlayers = 65536; c->lHeaderLength = 8; c->lTimeout = 2500;
+        return;
+    }
     c->lFlags = P->host ? 0x10062 : 0x10060;
     bool g = (flags & DPGETCAPS_GUARANTEED) != 0;
     c->lMaxBufferSize = g ? 1048547 : 65479;
@@ -1837,6 +2056,7 @@ DXM(DirectPlay4, GetPlayerCaps)(dxif *self, vb_i32 playerId, DX_DPCAPS *caps, vb
     Dp4Ent *e = dp4_ent(P, playerId);
     if (!e || e->group || !caps) return DPERR_INVALIDPLAYER;
     dp4_caps(P, caps, flags, true);
+    if (P->sp >= 3) { caps->lFlags |= e->local() ? 0x800 : 0; return DX_OK; }   /* (the caps of this computer: DEV-55 s7a) */
     Dp4Ent *s = dp4_ent(P, e->sysp() ? e->id : e->sys);
     caps->lFlags = (s && (s->flags & DPLAYI_NAMESRVR) ? 0x10062 : 0x10060) | (e->local() ? 0x800 : 0);
     return DX_OK;
@@ -1863,7 +2083,8 @@ static DXHR dp4_new_ent(Dp4 *P, bool group, const QString &sn, const QString &ln
     QByteArray p;
     d8_le(p, 0); d8_le(p, (vb_u32)id); d8_le(p, 0); d8_le(p, 28); d8_le(p, 0);
     p += dp4_packed(P, e, QString());
-    if (!group) { p.append(2, '\0'); d8_le(p, 0); }
+    if (group) { QByteArray fl; d8_le(fl, DPLAYI_LOCAL | 0x40); p.replace(20 + 4, 4, fl); }   /* (Microsoft's groups: 0x48) */
+    p.append(2, '\0'); d8_le(p, 0);
     dp4_to_all(P, dp4_frame(P, group ? DPSP_CREATEGROUP : DPSP_CREATEPLAYER, p));
     dp4_sys(P, dp4_m_create(P, e), group ? 0 : id);
     *out = id;
@@ -2086,6 +2307,24 @@ DXM(DirectPlay4, GetPlayerAddress)(dxif *self, vb_i32 playerId, dxif **ret)
     if (h) return h;
     Dp4Ent *e = dp4_ent(P, playerId);
     if (!e || e->group) return DPERR_INVALIDPLAYER;
+    if (P->sp == 3) {                            /* (the serial provider: the port of this computer, for every player) */
+        QByteArray c;
+        d8_le(c, (vb_u32)P->lcfg.port); d8_le(c, (vb_u32)P->lcfg.baud); d8_le(c, (vb_u32)P->lcfg.stop); d8_le(c, (vb_u32)P->lcfg.parity); d8_le(c, (vb_u32)P->lcfg.flow);
+        QByteArray more; dp4_chunk(more, DPAID_COMPORT, c);
+        *ret = dp4_newaddr(dp4_address(DP4_SP_SERIAL, more));
+        return DX_OK;
+    }
+    if (P->sp == 4) {                            /* (the modem: the number called; nothing before the call, r_dpmdm) */
+        if (!P->line || P->line->st != DPL_CONNECTED) return DXE_FAIL;
+        QByteArray more;
+        if (!P->line->answer) {
+            QByteArray a = P->lphone.toLocal8Bit(); a.append('\0');
+            dp4_chunk(more, DPAID_PHONE, a);
+            dp4_chunk(more, DPAID_PHONEW, dp4_wz(P->lphone));
+        }
+        *ret = dp4_newaddr(dp4_address(DP4_SP_MODEM, more));
+        return DX_OK;
+    }
     Dp4Ent *s = dp4_ent(P, e->sysp() ? e->id : e->sys);
     QString ip;
     if (!s || s->id == P->me) { char l[16]; lbnet_localip(l); ip = QString::fromLatin1(l); }
@@ -2589,8 +2828,8 @@ DXM(DirectPlayLobby3, CreateModemAddress)(dxif *self, vb_wchar *modem, vb_wchar 
 {
     (void)self;
     QByteArray more;
+    if (!dx_str(modem).isEmpty()) dp4_chunk(more, DPAID_MODEMW, dp4_wz(dx_str(modem)));   /* (the modem first: VB6 oracle DEV-55 s7a) */
     if (!dx_str(phone).isEmpty()) dp4_chunk(more, DPAID_PHONEW, dp4_wz(dx_str(phone)));
-    if (!dx_str(modem).isEmpty()) dp4_chunk(more, DPAID_MODEMW, dp4_wz(dx_str(modem)));
     *ret = dp4_newaddr(dp4_address(DP4_SP_MODEM, more));
     return DX_OK;
 }
@@ -2601,8 +2840,44 @@ DXM(DirectPlayLobby3, CreateCustomAddress)(dxif *self, vb_i32 size, void *data, 
     *ret = dp4_newaddr(QByteArray((const char *)data, size));
     return DX_OK;
 }
-DXM(DirectPlayLobby3, GetModemCount)(dxif *self, vb_i32 *count) { (void)self; *count = 0; return DX_OK; }   /* (no modems here) */
-DXM(DirectPlayLobby3, GetModemName)(dxif *self, vb_i32 index, vb_wchar **name) { (void)self; (void)index; (void)name; return DXE_INVALIDARG; }
+/* the modems of the computer (dx_serial.inc: LINBASIC_DPLAY_MODEMS or dplay-modems.ini, none otherwise); GetModemName
+ * from 1 */
+DXM(DirectPlayLobby3, GetModemCount)(dxif *self, vb_i32 *count) { (void)self; *count = (vb_i32)dpl_modems().size(); return DX_OK; }
+DXM(DirectPlayLobby3, GetModemName)(dxif *self, vb_i32 index, vb_wchar **name)
+{
+    (void)self;
+    std::vector<DpModem> v = dpl_modems();
+    if (index < 1 || index > (vb_i32)v.size()) return DXE_INVALIDARG;
+    *name = dx_bstr(v[(size_t)index - 1].name);
+    return DX_OK;
+}
+/* the dialog of the modem provider: the number to call (a client) and the modem (dpmodemx.dll's "Modem Connection") */
+static bool dp4_dialog_modem7(Dp4 *P, bool answer)
+{
+    std::vector<DpModem> v = dpl_modems();
+    int a = dpl_dialog_auto();
+    if (a) {
+        if (a == 2 || v.empty() || (!answer && P->lphone.isEmpty())) return false;
+        if (!dpl_modem_port(P->lmodem)) P->lmodem = v[0].name;
+        return true;
+    }
+    QDialog d;
+    d.setWindowTitle("Modem Connection");
+    d.setFixedSize(332, answer ? 120 : 160);
+    QLabel *lp = new QLabel("Phone Number", &d); lp->setGeometry(16, 16, 100, 18);
+    QLineEdit *ph = new QLineEdit(P->lphone, &d); ph->setGeometry(16, 36, 200, 22);
+    if (answer) { lp->hide(); ph->hide(); }
+    QLabel *lm = new QLabel("Modem", &d); lm->setGeometry(16, answer ? 16 : 68, 100, 18);
+    QStringList names; int sel = 0;
+    for (size_t i = 0; i < v.size(); i++) { names << v[i].name; if (!v[i].name.compare(P->lmodem, Qt::CaseInsensitive)) sel = (int)i; }
+    QComboBox *cm = dpl_combo(&d, names, sel, 16, answer ? 36 : 88, 200);
+    QPushButton *ok = new QPushButton(answer ? "Answer" : "Connect", &d), *cancel = new QPushButton("Cancel", &d);
+    ok->setGeometry(240, 16, 75, 23); cancel->setGeometry(240, 46, 75, 23);
+    if (!dpl_dialog_run(d, ok, cancel) || v.empty()) return false;
+    P->lphone = ph->text().trimmed();
+    P->lmodem = cm->currentText();
+    return answer || !P->lphone.isEmpty();
+}
 /* the registered applications */
 static QString dp4_store()
 {

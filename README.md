@@ -19,6 +19,16 @@
 > `MaxPoolSize` and `CreationTimeout` (`CO_E_ACTIVATIONFAILED_TIMEOUT`). Checked against VB6 under COM+ 1.0 (Windows
 > XP, with SQL Server 7 under MSDTC) and COM+ 1.5 (Windows 7), line for line, on Linux, 32-bit Windows 7 and XP and
 > 64-bit Windows 7 (see [MTS and COM+](#mts-and-com)).
+>
+> **DirectPlay over a serial cable or a modem** (DirectX 7 and 8): the serial and modem connections of DirectPlay
+> 4 and the serial and modem service providers of DirectPlay 8, with the frames of Microsoft's `dpmodemx.dll` and
+> `dpnmodem.dll` on the line, over a serial port of the computer (Linux: `/dev/ttyS*`, `/dev/ttyUSB*` or the device
+> in `VBRT_COMn`; Windows: `COMn`) and, for a modem, with the AT commands of a Hayes modem (dial, answer, hang up).
+> Windows' dialogs (*Serial Connection*, *Serial Settings*, *Modem Settings* …), the service providers, devices,
+> addresses, caps, errors and messages are dpnet's and dplayx's: a LinBASIC program and a VB6 program on Windows
+> were host and client of each other over a null-modem cable and over two modems, and the tests give the lines of VB6
+> (on Windows XP and 7) on Linux, 32-bit Windows 7 and 64-bit Windows 7 (see
+> [serial and modem](#directplay-over-a-serial-cable-or-a-modem)).
 
 > **2.1.6**: **Replication: the changes of the design reach the replicas.** A Design Master records each change
 > of its design in `MSysSchChange` as Jet 4 records it - a new table, a table made replicable or local later
@@ -4295,8 +4305,8 @@ the DirectX 7 SDK.
 
 **DirectPlay of DirectX 7** (`dx.DirectPlayCreate`, `dx.DirectPlayLobbyCreate`):
 
-* `DirectPlay4`: the connections (`GetDPEnumConnections`: TCP/IP, IPX, modem and serial; only TCP/IP can be
-  opened), `InitializeConnection` with an address (`DirectPlayLobby3.CreateINetAddress` and the other
+* `DirectPlay4`: the connections (`GetDPEnumConnections`: TCP/IP, IPX, modem and serial; TCP/IP, serial and
+  modem can be opened, IPX not), `InitializeConnection` with an address (`DirectPlayLobby3.CreateINetAddress` and the other
   `Create…Address`; `DirectPlayAddress.GetAddress` gives the bytes of Windows' DPADDRESS), `GetDPEnumSessions`
   (by broadcast or to an address; `DPENUMSESSIONS_ASYNC` too), `Open` (create or join), `Close`, players and
   groups (`CreatePlayer`, `CreateGroup`, `CreateGroupInGroup`, `AddPlayerToGroup`, `AddGroupToGroup`, their
@@ -4316,6 +4326,10 @@ the DirectX 7 SDK.
   (`SUPERENUMPLAYERSREPLY`), the ids of the host. A LinBASIC program and a VB6 program on Windows XP joined each
   other's sessions and exchanged messages, chat, data, names, groups and session descriptions both ways
   (`tools/dp4interop.sh`). The Windows Firewall has to let DirectPlay Helper and the program be reached.
+* **Serial and modem connections** ([serial and modem](#directplay-over-a-serial-cable-or-a-modem)): a session over
+  a null-modem cable (`CreateComPortAddress`) or a telephone line (`CreateModemAddress`, `GetModemCount`,
+  `GetModemName`), with the frames of Microsoft's `dpmodemx.dll`, so a LinBASIC program and a VB6 program on Windows
+  are host and client of each other over a cable or a modem.
 * `DirectPlayLobby3`: `RegisterApplication` (kept in `~/.local/share/linbasic-studio/dplay4-applications.ini`, on
   Windows in `%LOCALAPPDATA%\linbasic-studio`), `GetDPEnumLocalApplications`, `RunApplication`,
   `GetConnectionSettings`, `SetConnectionSettings`, `SendLobbyMessage` / `ReceiveLobbyMessage` with the system
@@ -4517,10 +4531,65 @@ Windows, with LinBASIC Studio's own DirectX 8 for VB (no file of Microsoft is ne
     `%LOCALAPPDATA%\linbasic-studio`).
   * A message that arrives while the program is inside a DirectPlay call (`Host`, `Connect` with the sync
     flag) runs there, as in VB6, so an `Err` it leaves reaches the caller.
+  * **The serial and modem service providers** (`DP8SP_SERIAL`, `DP8SP_MODEM`; see
+    [serial and modem](#directplay-over-a-serial-cable-or-a-modem)): `GetServiceProvider` lists them as
+    `dpnet.dll` does, a session runs over a null-modem cable or a telephone line with the frames of
+    Microsoft's `dpnmodem.dll`, and LinBASIC and VB6 programs host and join each other's sessions there.
 
 Checked against VB6 with `dx8vb.dll` on Windows 7 (VB6 oracles, the pictures of Direct3D 8 with the 3D
 acceleration of the VM), and with the Visual Basic samples of the DirectX 8.1 SDK (Direct3D, DirectDraw,
 DirectInput, DirectSound, DirectMusic, DirectPlay and the AirHockey demo).
+
+### DirectPlay over a serial cable or a modem
+
+DirectPlay of DirectX 7 and of DirectX 8 run a session over a serial line too, as Windows' service providers do
+(`dpmodemx.dll`, `dpnmodem.dll`): two computers joined by a null-modem cable, or each with a modem and a telephone
+line between them. The frames on the line are Microsoft's (DirectPlay 4: `AD 2B`, the length, two CRC-16 and the
+DirectPlay message, its system messages sent with acknowledgement and retries; DirectPlay 8: `CC`, the kind, the
+length, two CRC-16, then the enumeration or the frames of [MC-DPL8R]), so a LinBASIC program on Linux or Windows and
+a VB6 program on Windows are host and client of each other over the same cable or modems.
+
+* **The serial port**: CommPort *n* is `COMn` on Windows; on Linux it is the device in `VBRT_COMn` when that is set
+  (`VBRT_COM1=/dev/ttyUSB0`, also a pty), otherwise the *n*-th serial port of the computer (`/dev/ttyS*`,
+  `/dev/ttyUSB*`, `/dev/ttyACM*`), as MSComm finds it. The baud rate, stop bits, parity and flow control of the
+  address are set on the port (RTS/CTS for `DPCPA_RTSFLOW` / `DPCPA_RTSDTRFLOW` and DirectPlay 8's `RTS`, `RTSDTR`;
+  XON/XOFF).
+* **DirectPlay 7**: `CreateComPortAddress(port, baud, stopbits, parity, flow)` and `InitializeConnection`, then
+  `Open` with `DPOPEN_CREATE` on one side and `GetDPEnumSessions` / `Open` with `DPOPEN_JOIN` on the other. A port
+  that cannot be opened, or an address without the port, shows the *Serial Connection* dialog of Windows (port,
+  speed, stop bits, parity, flow control); Cancel gives `DPERR_USERCANCEL`. `GetCaps` and `GetPlayerCaps` give the
+  values of `dpmodemx.dll` (the speed of the line in hundreds of bits per second, the latency, the header of 8
+  bytes, the host flag), `GetPlayerAddress` the address of the local port.
+* **DirectPlay 8**: the service providers `DP8SP_SERIAL` and `DP8SP_MODEM` (listed by `GetServiceProvider` as on
+  Windows: Modem when there are modems, Serial, TCP/IP), their devices (`GetServiceProvider` / the device of an
+  address: the GUIDs of `dpnmodem.dll` for COM*n* and for the *k*-th modem), the device address
+  `x-directplay:/provider=…;device=…;baud=…;stopbits=…;parity=…;flowcontrol=…`, `Host`, `EnumHosts`, `Connect` and the
+  rest of the session as over TCP/IP. With `DPNHOST_OKTOQUERYFORADDRESSING` / `…ENUMHOSTS…` / `…CONNECT…` and an
+  incomplete address the *Serial Settings* or *Modem Settings* dialog asks (as the connection wizard of the SDK
+  samples expects). What `dpnet.dll` does there, LinBASIC does too: `Host` on a serial or modem device returns error
+  5 although the session is there, an enumeration over a line goes on until it is cancelled or `Connect` is called
+  (its `AsyncOpComplete` then gives `DPNERR_CONNECTING` after `ConnectComplete`), `IndicateConnect` comes for the
+  player on the line, and a guaranteed send completes once the other side acknowledged it.
+* **Modems**: a Hayes-compatible modem on a serial port. The modems the programs see are named in
+  `LINBASIC_DPLAY_MODEMS="name=port;name=port"` or in the lines `name=port` of
+  `~/.local/share/linbasic-studio/dplay-modems.ini` (on Windows `%LOCALAPPDATA%\linbasic-studio\dplay-modems.ini`);
+  without them there is no modem (as on a Windows computer without one): `GetModemCount` 0, no Modem provider in
+  DirectPlay 8. `DirectPlayLobby3.GetModemName` / `CreateModemAddress(modem, phone)` (DirectPlay 7) and the device
+  and `phonenumber` of a DirectPlay 8 address choose the modem and the number. The modem is set up with the commands
+  Windows' standard modem sends (`AT`, `ATE0V1`, `ATS0=0`); the client dials (`ATDT`), the host waits and answers a
+  `RING` (`ATA`), `CONNECT` starts the session, and `Close` hangs up (`+++`, `ATH`). Without a number the dialog
+  of Windows asks for it (DirectPlay 7: *Modem Connection*; DirectPlay 8: *Modem Settings*).
+* `LINBASIC_DPLAY_DIALOG=ok` or `cancel` answers the dialogs of the two service providers without a window (the
+  default values, or Cancel), for programs that run unattended; `LINBASIC_DPLAY_SERIAL_TRACE=1` writes the opening
+  of the port and the modem's commands to stderr (`2`: the bytes sent too).
+
+Checked against VB6 with `dx7vb.dll` and `dx8vb.dll` (Windows 7 32-bit over serial ports joined by a null-modem
+pair; Windows XP with two standard 33600 bps modems on its serial ports and a modem emulator between them): the
+tests `tests/dx/r_dpser`, `r_dpser8`, `r_dpmdm`, `r_dpmdm8` give VB6's lines on Linux, on 32-bit Windows 7 and on
+64-bit Windows 7 (a program with DirectX needs the Qt of the runtime, which does not run on Windows XP), and a
+LinBASIC program on Linux and a VB6 program in the VM were host and client of each other over the serial line and
+over the modems, both ways (`tests/dx/serialpair.py` joins two ports - ptys, or the serial ports of VMs over TCP -
+by a null-modem cable or by two emulated Hayes modems).
 
 ### Examples of DirectX 8
 
@@ -4807,7 +4876,8 @@ network and no access to your desktop session or your screen.
   * on Linux, ActiveX controls of other `.ocx` files and the OLE container control (they need Windows; the
     COM objects without a window run in Wine, see [COM and OLE](#com-and-ole))
   * the Voxware and TrueSpeech codecs of DirectPlay Voice (see [DirectX 8](#directx-8)); in DirectPlay of DirectX
-    7, the IPX, modem and serial connections, secure sessions (`SecureOpen` opens an ordinary one), the
+    7, the IPX connection (the serial and modem connections are there, see
+    [serial and modem](#directplay-over-a-serial-cable-or-a-modem)), secure sessions (`SecureOpen` opens an ordinary one), the
     DirectPlay 4 Reliable Protocol (`DPSESSION_DIRECTPLAYPROTOCOL`), and lobbies of other programs than LinBASIC
     ones (see [DirectX 7](#directx-7))
   * on Linux, DDE with programs that are not of LinBASIC Studio (see [DDE](#dde))
@@ -4885,6 +4955,16 @@ network and no access to your desktop session or your screen.
   * the update callbacks of a device (`AddUpdateCallback`) are kept but not called;
   * compressed `.x` files (`tzip`, `bzip`) are not read;
   * hardware devices (`IID_IDirect3DHALDevice`) are made as the RGB device.
+* **DirectPlay over a serial line or a modem** (see [serial and modem](#directplay-over-a-serial-cable-or-a-modem)):
+  the modems are the ones named in `LINBASIC_DPLAY_MODEMS` or `dplay-modems.ini`, driven with Hayes commands
+  (Windows' TAPI and its modem drivers and dialing locations are not used). Windows hangs a modem up some seconds
+  after `Close` (its telephony service does it, also after the program ended); LinBASIC hangs up in `Close`, and a
+  line that ends shows only as the modem's `NO CARRIER`. In a session over modems, a VB6 host on Windows XP showed
+  no `DPSYS_DELETEPLAYERFROMGROUP` / `DESTROYPLAYERORGROUP` for a VB6 client of the same computer that left, but
+  shows them for a LinBASIC client whose frames are the same; a LinBASIC host shows them, as a VB6 host on Windows
+  7 does over a cable. The dialogs of the service providers are drawn by the runtime (their fields and values are
+  Windows'), the names of the service providers are the English ones, and `GetSPCaps` of DirectPlay 8 gives the
+  6 threads of Windows 7 (Windows XP: 4).
 * **Projects of VB3 and VB4:** forms in the binary format of VB3 are not loaded (VB6 does not load them either); a
   `.VBX` control is upgraded only when its `.VBX` file is there (as in VB6). A missing folder of a `.VBX`, such as
   `C:\WINDOWS\SYSTEM`, is looked for in the Wine prefix (`$WINEPREFIX`, or `~/.wine`), so the question can say
