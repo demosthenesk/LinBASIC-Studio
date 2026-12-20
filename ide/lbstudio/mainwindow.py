@@ -185,6 +185,7 @@ class MainWindow(QMainWindow):
         self.cbuilder_loaded = bool(self.S["addin_cbuilder_startup"])   # and the VB 6 Class Builder Utility (9.2c)
         self.axwiz_loaded = bool(self.S["addin_axwiz_startup"])   # and the VB 6 ActiveX Ctrl Interface Wizard (9.2d)
         self.ppwiz_loaded = bool(self.S["addin_ppwiz_startup"])   # and the VB 6 Property Page Wizard (9.2e)
+        self.axdocwiz_loaded = bool(self.S["addin_axdocwiz_startup"])   # the ActiveX Doc Migration Wizard (56)
         self.dowiz_loaded = bool(self.S["addin_dowiz_startup"])   # and the VB 6 Data Object Wizard (9.2f)
         self.apiviewer_loaded = bool(self.S["addin_apiviewer_startup"])   # and the VB 6 API Viewer (9.4)
         self.aitool_loaded = bool(self.S["addin_aitool_startup"])   # and the VB 6 Add-In Toolbar (22.1)
@@ -498,8 +499,8 @@ class MainWindow(QMainWindow):
         self._act(m, "Add &Class Module", self.add_class_module)
         self.a_add_uctl = self._act(m, "Add &User Control", lambda: self.add_item("UserControl"))
         self._act(m, "Add &Property Page", lambda: self.add_item("PropertyPage"))
-        # not made by LinBASIC Studio yet (User Document: Phase 10.2, WebClass: 10.3, DHTML Page: never)
-        self.a_add_udoc = self._act(m, "Add User &Document", lambda: None)
+        # (User Document: Phase 56, ActiveX EXE / DLL projects; WebClass: not made yet, DHTML Page: never)
+        self.a_add_udoc = self._act(m, "Add User &Document", lambda: self.add_item("UserDocument"))
         self.a_add_webclass = self._act(m, "Add WebClass", lambda: None)
         self._act(m, "Add Data Report", lambda: self.add_module("DataReport"))
         self.a_add_dhtml = self._act(m, "Add DHTML Page", lambda: None)
@@ -665,6 +666,11 @@ class MainWindow(QMainWindow):
         self.sep_ppwiz = m.addSeparator()
         from .ppwizard import ppwizard_icon
         self.a_ppwiz = self._act(m, "Property Page Wizard...", self.property_page_wizard, icon=ppwizard_icon(16))
+        # the VB 6 ActiveX Doc Migration Wizard: ActiveX Document Migration Wizard... (VB6 DEV-56 mw5, Phase 56)
+        self.sep_axdocwiz = m.addSeparator()
+        from .axdocwiz import axdocwiz_icon
+        self.a_axdocwiz = self._act(m, "ActiveX Document Migration Wizard...", self.axdoc_migration_wizard,
+                                    icon=axdocwiz_icon(16))
         # the VB 6 Data Object Wizard: its name, without "..." (VB6 DEV-9/do1, phase 9.2f)
         self.sep_dowiz = m.addSeparator()
         from .dowizard import dowizard_icon
@@ -711,7 +717,7 @@ class MainWindow(QMainWindow):
                 self.a_view_props, self.a_view_toolbox, self.a_objbrowser, self.a_options}
         self.project_actions = [a for a in self.project_actions if a not in keep]
         # always grey: not made by LinBASIC Studio yet, or not on these systems
-        self.never_actions = [self.a_add_udoc, self.a_add_webclass, self.a_add_dhtml]
+        self.never_actions = [self.a_add_webclass, self.a_add_dhtml]
         self.project_actions = [a for a in self.project_actions if a not in self.never_actions]
         for a in self.never_actions:
             a.setEnabled(False)
@@ -1744,7 +1750,7 @@ class MainWindow(QMainWindow):
         return sw.widget() if sw is not None and isinstance(sw.widget(), FormDesigner) else None
 
     def designer_title(self, m):
-        kind = m.designer_kind or (m.kind if m.kind in ("UserControl", "PropertyPage") else
+        kind = m.designer_kind or (m.kind if m.kind in ("UserControl", "PropertyPage", "UserDocument") else
                                    "MDIForm" if m.display_kind == "MDIForm" else "Form")
         return f"{m.project.name} - {m.name} ({kind})" + (" *" if m.dirty else "")
 
@@ -2198,14 +2204,15 @@ class MainWindow(QMainWindow):
         for text, kind, icon in (("&Form", "Form", "form"), ("MD&I Form", "MDIForm", "mdiform"),
                                  ("&Module", "Module", "module"), ("&Class Module", "Class", "class"),
                                  ("&User Control", "UserControl", "usercontrol"),
-                                 ("P&roperty Page", "PropertyPage", "proppage"), ("User &Document", None, "userdoc"),
+                                 ("P&roperty Page", "PropertyPage", "proppage"), ("User &Document", "UserDocument", "userdoc"),
                                  ("WebClass", None, None), ("Data Report", "DataReport", None),
                                  ("DHTML Page", None, None), ("Data Environment", "DataEnvironment", None)):
             slot = self.add_mdi_form if kind == "MDIForm" else (lambda k=kind: self.add_module(k))
             a = add.addAction(text, slot)
             if icon is not None:
                 a.setIcon(edicons.icon(icon))
-            a.setEnabled(kind is not None and q is not None and not (kind == "MDIForm" and mdi))
+            a.setEnabled(kind is not None and q is not None and not (kind == "MDIForm" and mdi) and
+                         not (kind == "UserDocument" and q.ptype not in ("OleExe", "OleDll")))
         more = add.addMenu("More ActiveX Desi&gners...")
         more.addAction("Microsoft UserConnection", lambda: self.add_module("UserConnection"))
         more.setEnabled(q is not None)
@@ -2626,7 +2633,7 @@ class MainWindow(QMainWindow):
             self.select_in_tree(m)
             self.update_title()
         stem, ext = os.path.splitext(os.path.abspath(path))
-        bin_ext = {".frm": ".frx", ".ctl": ".ctx", ".pag": ".pgx"}.get(ext.lower())
+        bin_ext = {".frm": ".frx", ".ctl": ".ctx", ".pag": ".pgx", ".dob": ".dox"}.get(ext.lower())
         binf = next((stem + e for e in ((bin_ext, bin_ext.upper()) if bin_ext else ()) if os.path.isfile(stem + e)),
                     None)
         AH.template_added(self, p, m, old, binf)
@@ -2858,7 +2865,7 @@ class MainWindow(QMainWindow):
     def add_file(self):
         start = os.path.dirname(self.project.path) if self.project.path else os.path.expanduser("~")
         path, _ = QFileDialog.getOpenFileName(self, "Add File", start,
-                                              file_filter("VB Files", ["frm", "bas", "cls", "ctl", "pag", "dsr"]) + ";;" +
+                                              file_filter("VB Files", ["frm", "bas", "cls", "ctl", "pag", "dob", "dsr"]) + ";;" +
                                               file_filter("Resource Files", ["res"]) + ";;All Files (*)")
         if not path:
             return
@@ -2872,7 +2879,7 @@ class MainWindow(QMainWindow):
             return
         from .vbmodel import Module, KIND_OF_EXT, load_source
         kind = KIND_OF_EXT.get(os.path.splitext(path)[1].lower())
-        if kind not in ("Form", "Module", "Class", "UserControl", "PropertyPage", "Designer"):
+        if kind not in ("Form", "Module", "Class", "UserControl", "PropertyPage", "UserDocument", "Designer"):
             return
         sf = load_source(path, encoding=self.project.encoding)
         base = os.path.dirname(self.project.path) if self.project.path else os.path.dirname(path)
@@ -2950,6 +2957,8 @@ class MainWindow(QMainWindow):
             a.setVisible(bool(self.axwiz_loaded))
         for a in (self.sep_ppwiz, self.a_ppwiz):                    # the VB 6 Property Page Wizard (9.2e)
             a.setVisible(bool(self.ppwiz_loaded))
+        for a in (self.sep_axdocwiz, self.a_axdocwiz):              # the ActiveX Doc Migration Wizard (Phase 56)
+            a.setVisible(bool(self.axdocwiz_loaded))
         for a in (self.sep_dowiz, self.a_dowiz):                    # the VB 6 Data Object Wizard (9.2f)
             a.setVisible(bool(self.dowiz_loaded))
         for a in (self.sep_apiview, self.a_apiview):                # the VB 6 API Viewer (9.4)
@@ -2989,6 +2998,7 @@ class MainWindow(QMainWindow):
             return run
         return [(R.PDW, self.a_pdw.icon(), self.package_wizard),
                 (R.AXWIZ, self.a_axwiz.icon(), self.activex_wizard),
+                (R.AXDOCWIZ, self.a_axdocwiz.icon(), self.axdoc_migration_wizard),
                 (R.APIVIEW, self.a_apiview.icon(), ext("_apiviewer_external", self.api_viewer)),
                 (R.APPWIZ, self.a_appwiz.icon(), self.application_wizard),
                 (R.CBUILDER, self.a_cbuilder.icon(), self.class_builder),
@@ -3059,6 +3069,11 @@ class MainWindow(QMainWindow):
     def activex_wizard(self):
         """Add-Ins > ActiveX Control Interface Wizard... (phase 9.2d, axwizard.py)"""
         from .axwizard import open_wizard
+        return open_wizard(self)
+
+    def axdoc_migration_wizard(self):
+        """Add-Ins > ActiveX Document Migration Wizard... (Phase 56, axdocwiz.py)"""
+        from .axdocwiz import open_wizard
         return open_wizard(self)
 
     def property_page_wizard(self):
@@ -3531,7 +3546,20 @@ class MainWindow(QMainWindow):
             self.set_active(st)
         if not self.save_before_run():
             return
-        if self.project.ptype in ("OleDll", "Control") and getattr(self.project, "group", None) is None:
+        # an ActiveX Document project (Phase 56): F5 opens the document of Project Properties > Debugging > Start
+        # component (VB6: in Internet Explorer; here in the document host of LinBASIC)
+        udocs = [m.name for m in self.project.modules if m.kind == "UserDocument"]
+        self.runner.udoc_start = None
+        if udocs and self.project.ptype in ("OleDll", "OleExe") and getattr(self.project, "group", None) is None:
+            from . import projprops as P
+            try:
+                s = P.read(self.project.vbp, [], self.project.path)
+            except Exception:                   # noqa: BLE001 - the first document then
+                s = {}
+            opt = s.get("debug", 1)
+            comp = (s.get("debug_component") if opt == 1 else s.get("debug_url") if opt == 3 else "") or ""
+            self.runner.udoc_start = comp.strip().strip('"') or udocs[0]
+        elif self.project.ptype in ("OleDll", "Control") and getattr(self.project, "group", None) is None:
             return self.run_component()
         self._sync_editors()
         self.immediate.clear()
@@ -5408,6 +5436,8 @@ class MainWindow(QMainWindow):
             self.a_remove_proj.setEnabled(grp)
             # VB6: Make Project Group... for a group of two or more projects (DEV-8/me2 pictures 23, 26)
             self.a_make_group.setEnabled(design and grp and len(self.group.projects) > 1)
+            # VB6: user documents only in an ActiveX EXE / DLL project (Phase 56)
+            self.a_add_udoc.setEnabled(self.project.ptype in ("OleExe", "OleDll") and not self.project.is_addin)
         m = self.selected_module()
         fname = m.name if m else "<File>"       # VB6: "Save Form1", "Remove Form1" (DEV-8/me1)
         vdt = self.current_vdt() if hasattr(self, "mdi") else None

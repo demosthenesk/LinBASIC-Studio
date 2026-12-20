@@ -446,6 +446,7 @@ vbobj vb_createobject(vbs progid, vbvar server);
 typedef struct vb_progclass { const char *name; const vb_class *cls; vb_i32 flags; } vb_progclass;   /* name: lower case */
 enum { VBC_CREATABLE = 1, VBC_GLOBAL = 2, VBC_SINGLE = 4, VBC_CONTROL = 8,    /* VBC_CONTROL: a user control of an .ocx */
        VBC_PAGE = 16, VBC_WINDOWLESS = 32,      /* a property page of an .ocx; a user control with Windowless = True */
+       VBC_DOCUMENT = 64,                       /* a user document of an ActiveX Document DLL / EXE (Phase 56) */
        VBC_MTSSHIFT = 8 };                      /* (Phase 40) bits 8-10: the transaction of a configured class of COM+
                                                    (1 NotSupported, 2 Supported, 3 Required, 4 RequiresNew), 0: none */
 /* an ActiveX EXE with SingleUse classes: each of their objects has a copy of the server of its own (its
@@ -517,6 +518,13 @@ typedef struct vbf_ocx_cb {
     void (*size_req)(void *site, double w, double h);           /* UserControl.Width / Height / Size (twips) */
     void *(*container_hwnd)(void *site);
 } vbf_ocx_cb;
+/* a user document in a container of COM (Phase 56): udocsrv.c (Internet Explorer's IOleDocument ...) <-> forms/udoc.inc */
+typedef struct vbf_udoc_cb {
+    int (*navigate)(void *site, const char *target, const char *location);   /* Hyperlink.NavigateTo: 0, or an error */
+    int (*go)(void *site, int dir);                                          /* GoBack (-1), GoForward (1) */
+    int (*parent)(void *site, vbvar *out);                                   /* Parent: 1 when *out is set */
+    int (*has_focus)(void *site);                /* the focus of Windows is in the document's window */
+} vbf_udoc_cb;
 typedef struct vbf_ppg_cb {                     /* a property page of an .ocx (ocxsrv.c <-> forms/ppghost.inc) */
     void (*status)(void *site, vb_i32 flags);   /* Changed = True: IPropertyPageSite::OnStatusChange */
 } vbf_ppg_cb;
@@ -1197,6 +1205,9 @@ vbobj vbf_forms(void);
 void vbf_mdi_register(vbobj *slot, const vb_class *cls); /* the MDIForm of the project (its default instance) */
 void vbf_uctl_register(const char *progid, const vb_class *cls);   /* a user control: "project.name" */
 void vbf_uc_design(void);                     /* LBVC_UC_DESIGN: a user control drawn for the IDE's designer, then the end */
+void vbf_udoc_register(const char *progid, const char *clsid, const vb_class *cls);   /* a user document (Phase 56) */
+void vbf_udoc_main(int argc, char **argv);    /* the document host of an ActiveX Document project */
+int vbf_udoc_write_vbd(const char *path, const char *clsid);   /* a .vbd as Make writes it */
 void vbf_uctl_event(vbobj uc, const char *event, vb_i32 argc, vbvar *argv);   /* RaiseEvent: to its form */
 void vb_fire_named(vbobj src, const char *event, vb_i32 argc, vbvar *argv);    /* RaiseEvent of a form (object.c) */
 void vb_addin_run(vbobj connect);              /* the host of an add-in (addin.c, phase 12.5) */

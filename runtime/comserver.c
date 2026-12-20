@@ -221,6 +221,9 @@ static void start(void)
 #ifdef VB_OCX
     { void vb_ocxsrv_start(void); vb_ocxsrv_start(); }   /* an .ocx: the OLE interfaces of its user controls */
 #endif
+#ifdef VB_UDOC
+    { void vb_udocsrv_start(void); vb_udocsrv_start(); }   /* an ActiveX Document DLL / EXE: IOleDocument ... (Phase 56) */
+#endif
     debugger();
     if (vb_comsrv_def.reg) vb_comsrv_def.reg();
 }
@@ -356,8 +359,35 @@ static HRESULT register_classes(void)
         set_value(key, "", c->clsid);
         snprintf(key, sizeof key, "CLSID\\%s", c->clsid);
         set_value(key, "", progid);
-        if (!is_exe) set_value(key, "AppID", c->clsid);   /* (an ActiveX EXE: none, oracle DEV-21/axexe reg2.txt) */
-        if (c->flags & VBC_CONTROL) {           /* a user control of an .ocx (oracle DEV-21/axocx reg2.txt) */
+        if (!is_exe && !(c->flags & VBC_DOCUMENT)) set_value(key, "AppID", c->clsid);   /* (an ActiveX EXE, a document:
+                                                   none, oracle DEV-21/axexe reg2.txt, DEV-56 regq.txt) */
+        if (c->flags & VBC_DOCUMENT) {          /* a user document (Phase 56, oracle VB-TESTS/DEV-56 regq.txt) */
+            static const char *const cats[] = { "{0DE86A52-2BAA-11CF-A229-00AA003D7352}", "{0DE86A53-2BAA-11CF-A229-00AA003D7352}",
+                                                "{0DE86A56-2BAA-11CF-A229-00AA003D7352}", "{0DE86A57-2BAA-11CF-A229-00AA003D7352}",
+                                                "{40FC6ED8-2438-11CF-A3DB-080036F12502}" };
+            static const BYTE editflags[4] = { 0, 0, 1, 0 }, browserflags[4] = { 0, 0x10, 0, 0 };
+            HKEY k;
+            if (RegCreateKeyExA(reg_root, progid, 0, 0, 0, KEY_WRITE, 0, &k, 0) == ERROR_SUCCESS) {
+                RegSetValueExA(k, "EditFlags", 0, REG_BINARY, editflags, 4);
+                RegSetValueExA(k, "BrowserFlags", 0, REG_BINARY, browserflags, 4);
+                RegCloseKey(k);
+            }
+            snprintf(key, sizeof key, "%s\\DocObject", progid);
+            set_value(key, "", "8");
+            snprintf(key, sizeof key, "CLSID\\%s\\DocObject", c->clsid);
+            set_value(key, "", "4");
+            snprintf(key, sizeof key, "CLSID\\%s\\DefaultIcon", c->clsid);
+            snprintf(val, sizeof val, "%s, 0", self_path);
+            set_value(key, "", val);
+            for (int k2 = 0; k2 < 5; k2++) {
+                snprintf(key, sizeof key, "CLSID\\%s\\Implemented Categories\\%s", c->clsid, cats[k2]);
+                make_key(key);
+            }
+            snprintf(key, sizeof key, "CLSID\\%s\\MiscStatus", c->clsid);
+            set_value(key, "", "0");
+            snprintf(key, sizeof key, "CLSID\\%s\\MiscStatus\\1", c->clsid);
+            set_value(key, "", "131473");
+        } else if (c->flags & VBC_CONTROL) {    /* a user control of an .ocx (oracle DEV-21/axocx reg2.txt) */
             static const char *const cats[] = { "{0DE86A52-2BAA-11CF-A229-00AA003D7352}", "{0DE86A53-2BAA-11CF-A229-00AA003D7352}",
                                                 "{0DE86A57-2BAA-11CF-A229-00AA003D7352}", "{40FC6ED4-2438-11CF-A3DB-080036F12502}" };
             snprintf(key, sizeof key, "CLSID\\%s\\Control", c->clsid);

@@ -1,0 +1,103 @@
+Doc1 Initialize
+Doc1 InitProperties
+Doc1 Resize sw=vw sh=vh
+Doc1 Show
+Doc1 EnterFocus
+Doc1 step 1 txt=init
+  Parent=IWebBrowser2 Hyperlink=Hyperlink
+  LocationName=Doc1.vbd
+  LocationURL=file:///.../Doc1.vbd
+  ScrollBars=3 Min=4800x3600 HSmall=225 VSmall=225 Cont=True
+  Viewport=0,0 w=sw True h=sh True
+  Size w=sw True h=sh True Mode=1 hWnd True
+Doc1 Resize sw=19995 sh=vh
+Doc1 Resize sw=19995 sh=15000
+  after Min: ScrollBars=3 Viewport=0,0
+  after SetViewport: 225,450
+  after WM_VSCROLL: 225,450
+  after WM_HSCROLL: 225,450
+Doc1 step 2 txt=init
+  Viewport now 225,450
+Doc1 AsyncReadProgress D 11
+Doc1 AsyncReadProgress D 13
+Doc1 AsyncReadProgress D 14
+Doc1 AsyncReadProgress D 6
+Doc1 AsyncReadComplete D type=1 status=6
+  data=async data line
+Doc1 step 3 txt=init
+Doc1 step 4 txt=changed
+  relative: 691 Unable to complete navigation
+  after NavigateTo
+Doc1 ExitFocus
+Doc1 EnterFocus
+Doc2 Initialize
+Doc2 InitProperties
+Doc1 ExitFocus
+Doc1 LostFocus
+Doc1 Hide
+Doc1 Terminate
+Doc2 Resize sw=vw sh=vh
+Doc2 Show
+Doc2 EnterFocus
+Doc2 GotFocus
+Doc2 step 5
+  Parent=IWebBrowser2 Hyperlink=Hyperlink
+  LocationName=Doc2.vbd
+  LocationURL=file:///.../Doc2.vbd
+  ScrollBars=3 Min=4800x3600 HSmall=225 VSmall=225 Cont=True
+  Viewport=0,0 w=sw True h=sh True
+  Size w=sw True h=sh True Mode=1 hWnd True
+  GoBack
+Doc1 Initialize
+Doc1 InitProperties
+Doc2 LostFocus
+Doc2 ExitFocus
+Doc2 Hide
+Doc2 Terminate
+Doc1 Resize sw=vw sh=vh
+Doc1 Show
+Doc1 EnterFocus
+Doc1 step 6 txt=init
+  Parent=IWebBrowser2 Hyperlink=Hyperlink
+  LocationName=Doc1.vbd
+  LocationURL=file:///.../Doc1.vbd
+  ScrollBars=3 Min=4800x3600 HSmall=225 VSmall=225 Cont=True
+  Viewport=0,0 w=sw True h=sh True
+  Size w=sw True h=sh True Mode=1 hWnd True
+  GoForward
+Doc2 Initialize
+Doc2 InitProperties
+Doc1 ExitFocus
+Doc1 LostFocus
+Doc1 Hide
+Doc1 Terminate
+Doc2 Resize sw=vw sh=vh
+Doc2 Show
+Doc2 EnterFocus
+Doc2 GotFocus
+Doc2 step 7
+  after NavigateTo page
+Doc2 LostFocus
+Doc2 ExitFocus
+Doc2 Hide
+Doc2 Terminate
+Doc2 Initialize
+Doc2 InitProperties
+Doc2 Resize sw=vw sh=vh
+Doc2 Show
+Doc2 EnterFocus
+Doc2 GotFocus
+Doc2 step 8
+  Parent=IWebBrowser2 Hyperlink=Hyperlink
+  LocationName=Doc2.vbd
+  LocationURL=file:///.../Doc2.vbd
+  ScrollBars=3 Min=4800x3600 HSmall=225 VSmall=225 Cont=True
+  Viewport=0,0 w=sw True h=sh True
+  Size w=sw True h=sh True Mode=1 hWnd True
+  Doc1.vbd: 1536 bytes, sum 573247
+  Doc2.vbd: 1536 bytes, sum 573247
+  quit
+Doc2 LostFocus
+Doc2 ExitFocus
+Doc2 Hide
+Doc2 Terminate

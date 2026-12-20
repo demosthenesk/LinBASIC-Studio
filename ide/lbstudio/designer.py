@@ -1406,7 +1406,7 @@ class FormFrame(QWidget):
         self.sizing = None
 
     def frame(self):
-        if self.d.root.type_name in ("UserControl", "PropertyPage"):   # its client area only
+        if self.d.root.type_name in ("UserControl", "PropertyPage", "UserDocument"):   # its client area only
             return 0, 0, 0
         bs = V.border_style_drawn(self.d.root)          # (0 - None with menus: a caption bar, as VB6)
         if bs == 0:

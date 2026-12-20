@@ -140,7 +140,7 @@ class Module:
     @property
     def has_designer(self):
         """a form, a user control, a designer (.dsr): it opens in the designer"""
-        return self.kind in ("Form", "UserControl", "PropertyPage", "Designer") and self.sf is not None and \
+        return self.kind in ("Form", "UserControl", "PropertyPage", "UserDocument", "Designer") and self.sf is not None and \
             self.sf.root is not None
 
     @property
@@ -784,11 +784,12 @@ class VBProject:
         if kind == "MDIForm":                   # an MDI form is a form (Form= in the .vbp, .frm)
             kind = "Form"
         base = {"Form": "Form", "MDIForm": "MDIForm", "Module": "Module", "Class": "Class",
-                "UserControl": "UserControl", "PropertyPage": "PropertyPage"}[template]
+                "UserControl": "UserControl", "PropertyPage": "PropertyPage", "UserDocument": "UserDocument"}[template]
         name = name or self.unique_name(base)
-        ext = {"Form": ".frm", "Module": ".bas", "Class": ".cls", "UserControl": ".ctl", "PropertyPage": ".pag"}[kind]
+        ext = {"Form": ".frm", "Module": ".bas", "Class": ".cls", "UserControl": ".ctl", "PropertyPage": ".pag",
+               "UserDocument": ".dob"}[kind]
         text = {"Form": NEW_FORM, "MDIForm": NEW_MDIFORM, "Module": NEW_MODULE, "Class": NEW_CLASS,
-                "UserControl": NEW_UCTL, "PropertyPage": NEW_PAG}[template].replace("{name}", name)
+                "UserControl": NEW_UCTL, "PropertyPage": NEW_PAG, "UserDocument": NEW_UDOC}[template].replace("{name}", name)
         # ActiveX projects: their classes are MultiUse, their user controls public (VB6's defaults)
         exposed = (kind == "Class" and self.ptype in ("OleExe", "OleDll")) or \
             (kind in ("UserControl", "PropertyPage") and self.ptype == "Control")
@@ -831,7 +832,8 @@ class VBProject:
             if sf.root is not None:
                 sf.root.name = name
                 sf.root.raw_begin = None
-        ext = {"Form": ".frm", "Module": ".bas", "Class": ".cls", "UserControl": ".ctl", "PropertyPage": ".pag"}[mk]
+        ext = {"Form": ".frm", "Module": ".bas", "Class": ".cls", "UserControl": ".ctl", "PropertyPage": ".pag",
+               "UserDocument": ".dob"}[mk]
         m = Module(self, mk, name, name + ext, sf)
         m.dirty = True
         m.never_saved = True
@@ -1099,6 +1101,26 @@ Attribute VB_PredeclaredId = False
 Attribute VB_Exposed = {exposed}
 """
 
+# a user document (Phase 56): what VB6's Project > Add User Document saves (its template ActvDoc1.dob as VB6 saves it:
+# VB-TESTS/DEV-56 mw/after, the ActXDoc sample)
+NEW_UDOC = """VERSION 5.00
+Begin VB.UserDocument {name} 
+   ClientHeight    =   3600
+   ClientLeft      =   0
+   ClientTop       =   0
+   ClientWidth     =   4800
+   HScrollSmallChange=   225
+   ScaleHeight     =   3600
+   ScaleWidth      =   4800
+   VScrollSmallChange=   225
+End
+Attribute VB_Name = "{name}"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = True
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = True
+"""
+
 NEW_PAG = """VERSION 5.00
 Begin VB.PropertyPage {name} 
    Caption         =   "{name}"
@@ -1119,6 +1141,7 @@ Attribute VB_Exposed = {exposed}
 
 PROJECT_TYPES = [("Exe", "Standard EXE"), ("OleExe", "ActiveX EXE"), ("OleDll", "ActiveX DLL"),
                  ("Control", "ActiveX Control")]
+# (ActiveX Document Dll / Exe: the templates of Projects, as VB6's New Project has them - Phase 56)
 
 
 def new_vbp_text(ptype, name="Project1"):

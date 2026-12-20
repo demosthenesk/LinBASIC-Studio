@@ -433,7 +433,7 @@ def _make_lib(comp, m, types, asts, guid, version, desc, syskind):
                 impls.append(('_' + ic.name, 0))
         if ci.events or ci.is_uctl:
             impls.append(('__' + ci.name, tw.IMPLTYPEFLAG_FDEFAULT | tw.IMPLTYPEFLAG_FSOURCE))
-        if ci.is_uctl:                           # (oracle DEV-21/axocx: FCONTROL alone)
+        if ci.is_uctl and not getattr(ci, 'is_udoc', False):   # (oracle DEV-21/axocx: FCONTROL alone)
             flags = tw.TYPEFLAG_FCONTROL
         elif getattr(ci, 'is_ppg', False):       # a property page: no flags (oracle DEV-21/axocx2)
             flags = 0

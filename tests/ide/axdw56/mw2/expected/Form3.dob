@@ -1,0 +1,114 @@
+VERSION 5.00
+Begin VB.UserDocument Form3 
+   AutoRedraw      =   -1  'True
+   BackColor       =   &H00C0FFC0&
+   ClientHeight    =   2400
+   ClientLeft      =   120
+   ClientTop       =   450
+   ClientWidth     =   3600
+   BeginProperty Font 
+      Name            =   "Arial"
+      Size            =   9.75
+      Charset         =   0
+      Weight          =   700
+      Underline       =   0   'False
+      Italic          =   0   'False
+      Strikethrough   =   0   'False
+   EndProperty
+   ForeColor       =   &H00800000&
+   HScrollSmallChange=   225
+   KeyPreview      =   -1  'True
+   ScaleHeight     =   2400
+   ScaleWidth      =   3600
+   VScrollSmallChange=   225
+   Begin VB.Timer Timer1 
+      Interval        =   1000
+      Left            =   2880
+      Top             =   120
+   End
+   Begin VB.Menu mnuA 
+      Caption         =   "&A"
+      NegotiatePosition=   1  'Left
+      Begin VB.Menu mnuB 
+         Caption         =   "&B"
+      End
+   End
+   Begin VB.Menu mnuC 
+      Caption         =   "&C"
+      NegotiatePosition=   3  'Right
+      Visible         =   0   'False
+      Begin VB.Menu mnuD 
+         Caption         =   "&D"
+      End
+   End
+End
+Attribute VB_Name = "Form3"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = True
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = True
+Option Explicit
+Dim x As Single
+
+Private Sub UserDocument_Activate()
+'[AXDW] The following line was commented out by the ActiveX Document Migration Wizard.
+'    Me.Width = 100
+'[AXDW] The following statement may be invalid in a User Document:':Width'
+    x = Me.Width
+'[AXDW] The following line was commented out by the ActiveX Document Migration Wizard.
+'    Me.Height = 5: Me.Top = 1
+'[AXDW] The following line was commented out by the ActiveX Document Migration Wizard.
+'    Me.Move 0, 0
+End Sub
+
+Private Sub UserDocument_Click()
+'[AXDW] The following line was commented out by the ActiveX Document Migration Wizard.
+'    Me.WindowState = 2
+'[AXDW] The following line was commented out by the ActiveX Document Migration Wizard.
+'    Me.Icon = LoadPicture("")
+    UserDocument.PopupMenu mnuC
+    PopupMenu mnuC
+'[AXDW] The following line was commented out by the ActiveX Document Migration Wizard.
+'    Caption = "x"
+    UserDocument.Refresh
+    UserDocument.Cls
+'[AXDW] The following line was commented out by the ActiveX Document Migration Wizard.
+'    Show
+'[AXDW] The following line was commented out by the ActiveX Document Migration Wizard.
+'    Hide
+'[AXDW] The following line was commented out by the ActiveX Document Migration Wizard.
+'    Load Form3
+'[AXDW] The following line was commented out by the ActiveX Document Migration Wizard.
+'    Unload Form3
+    UserDocument.SetFocus
+End Sub
+
+Private Sub UserDocument_Deactivate()
+    x = 2 ' End here
+End Sub
+
+Private Sub UserDocument_Initialize()
+    x = 3
+End Sub
+
+Private Sub UserDocument_KeyPress(KeyAscii As Integer)
+    If KeyAscii = 27 Then Unload Me
+End Sub
+
+Private Sub UserDocument_Paint()
+    UserDocument.Print "paint"; UserDocument.ScaleHeight
+End Sub
+
+Private Sub UserDocument_QueryUnload(Cancel As Integer, UnloadMode As Integer)
+    Cancel = False
+End Sub
+
+Private Sub UserDocument_Terminate()
+    x = 0
+End Sub
+
+Private Sub Timer1_Timer()
+    UserDocument.BackColor = vbRed
+'[AXDW] The following statement may be invalid in a User Document:':Caption'
+    Debug.Print Me.Name, Form3.Caption
+End Sub

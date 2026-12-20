@@ -40,6 +40,7 @@ DFWIZ = "VB 6 Data Form Wizard"            # phase 9.2b (DEV-9/df1-01: Add-Ins >
 CBUILDER = "VB 6 Class Builder Utility"   # phase 9.2c (DEV-9/cb1-02: Add-Ins > Class Builder Utility...)
 AXWIZ = "VB 6 ActiveX Ctrl Interface Wizard"   # phase 9.2d (DEV-9/ax1: Add-Ins > ActiveX Control Interface Wizard...)
 PPWIZ = "VB 6 Property Page Wizard"    # phase 9.2e (DEV-9/pp1: Add-Ins > Property Page Wizard...)
+AXDOCWIZ = "VB 6 ActiveX Doc Migration Wizard"   # Phase 56 (DEV-56 mw5: Add-Ins > ActiveX Document Migration Wizard...)
 DOWIZ = "VB 6 Data Object Wizard"      # phase 9.2f (DEV-9/do1: Add-Ins > VB 6 Data Object Wizard)
 APIVIEW = "VB 6 API Viewer"             # phase 9.4 (DEV-9 api-w: Add-Ins > API Viewer)
 AITOOL = "VB 6 Add-In Toolbar"            # phase 22.1 (DEV-22/addins: the toolbar "Add-In Toolbar")
@@ -51,7 +52,7 @@ ADDINS = [("DTC Framework Registrar", "Registers the Design-Time Controls of web
           ("Source Code Control", "Puts the projects into Visual SourceSafe." + NOT_HERE),
           (AXWIZ, "Makes the properties, methods and events of a user control and the code under them "
                   "(ActiveX Control Interface Wizard)"),
-          ("VB 6 ActiveX Doc Migration Wizard", "Makes ActiveX documents of the forms of a project." + NOT_HERE),
+          (AXDOCWIZ, "Makes ActiveX documents (user documents) of the forms of a project."),
           (AITOOL, "A toolbar with a button for each add-in you choose: the button starts the add-in without "
                    "loading it here (Add-In Toolbar)"),
           (APIVIEW, "Shows the Constants, Declares and Types of the Windows API and puts them into the code (API "
@@ -281,6 +282,7 @@ class AddInManagerDialog(QDialog):
                       CBUILDER: [bool(main.cbuilder_loaded), bool(S["addin_cbuilder_startup"]), False],
                       AXWIZ: [bool(main.axwiz_loaded), bool(S["addin_axwiz_startup"]), False],
                       PPWIZ: [bool(main.ppwiz_loaded), bool(S["addin_ppwiz_startup"]), False],
+                      AXDOCWIZ: [bool(main.axdocwiz_loaded), bool(S["addin_axdocwiz_startup"]), False],
                       DOWIZ: [bool(main.dowiz_loaded), bool(S["addin_dowiz_startup"]), False],
                       APIVIEW: [bool(main.apiviewer_loaded), bool(S["addin_apiviewer_startup"]), False],
                       AITOOL: [bool(main.aitool_loaded), bool(S["addin_aitool_startup"]), False],
@@ -391,6 +393,9 @@ class AddInManagerDialog(QDialog):
         loaded, startup, _ = self.state[PPWIZ]
         self.main.ppwiz_loaded = loaded
         self.main.S["addin_ppwiz_startup"] = startup
+        loaded, startup, _ = self.state[AXDOCWIZ]
+        self.main.axdocwiz_loaded = loaded
+        self.main.S["addin_axdocwiz_startup"] = startup
         loaded, startup, _ = self.state[DOWIZ]
         self.main.dowiz_loaded = loaded
         self.main.S["addin_dowiz_startup"] = startup

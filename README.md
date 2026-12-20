@@ -4,6 +4,16 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **Since 2.1.7**: **ActiveX Documents** (Phase 56): ActiveX Document DLL and EXE projects with their user
+> documents (`.dob`), as VB6 makes them. On Linux the program is a document host of its own that opens the `.vbd`
+> files, navigates between documents and web pages (Back, Forward) and asks "save changes?"; for Windows the
+> project is also made as the COM server that Internet Explorer opens, as VB6's (32-bit and 64-bit). The events,
+> `Hyperlink`, `Parent`, `PropertyChanged`, `AsyncRead`, the scroll bars and viewport, the menus and the `.vbd`
+> file (the same bytes as VB6's) follow VB6; in the IDE the user document designer, Project → Add User Document,
+> F5 into the host, the project templates and the ActiveX Document Migration Wizard, which makes the same `.dob`
+> files as VB6's add-in. The tests give VB6's lines on Linux, Windows 7 32-bit and 64-bit and in Internet Explorer
+> (see [ActiveX Documents](#activex-documents)).
+>
 > **2.1.7**: **MTS / COM+: real transactions, roles and object pooling** in the programs of LinBASIC Studio
 > (Linux and Windows). The ADO connections and DAO databases that an object of a transaction opens - Jet files,
 > SQLite files, the installable ISAMs, ODBC data sources - are enlisted in it, as SQL Server's under MSDTC, and the
@@ -1138,6 +1148,12 @@ pictures are LinBASIC Studio's own.
   events and enums.
 * **ActiveX Control Interface Wizard** and **Property Page Wizard:** the interface of a user control
   (properties, methods, events mapped to its controls) and its property pages.
+* **ActiveX Document Migration Wizard:** makes user documents (`.dob`) of the forms of a project and the
+  project an ActiveX DLL or EXE, as VB6's add-in does - the same `.dob` files, line for line: the properties a
+  document has not left out, `NegotiatePosition` for the menus, `UserDocument_Initialize` calling `Form_Load`,
+  `Form_` events renamed, `Me.` made `UserDocument.`, and with "Comment out invalid code?" the statements a
+  document cannot run commented out and the doubtful ones marked (search on `[AXDW]`); see
+  [ActiveX Documents](#activex-documents).
 * **Data Object Wizard:** classes that are a source of data from the commands of a Data Environment,
   and user controls bound to them (single record, ListBox, ComboBox, DataGrid).
 * **Visual Data Manager:** the VisData of VB6 (Add-Ins → Visual Data Manager): Access `.mdb` databases
@@ -1174,19 +1190,20 @@ pictures are LinBASIC Studio's own.
 * **Templates of New Project and Add Form, Module, Class…:** the dialogs of VB6. When LinBASIC Studio starts,
   New Project has the tabs New, Existing and Recent and "Don't show this dialog in the future"; File → New Project
   and File → Add Project list the project types, the wizards (`.vbz`) and the project templates. Project → Add Form,
-  Add MDI Form, Add Module, Add Class Module, Add User Control and Add Property Page have New (the plain module, the
-  wizards and the templates) and Existing. The templates are LinBASIC Studio's own, with their own code: forms About
-  Dialog, Dialog, Log in Dialog, ODBC Log In, Options Dialog, Splash Screen, Tip of the Day, Web Browser; classes
-  Complex Data Consumer and Data Source; user controls Colorful Control and Control Events; projects Addin, Data
-  Project (a Data Environment, a Data Report and a form) and VB Enterprise Edition Controls (the toolbox of the
-  Enterprise Edition). A template added twice gets a new name (`frmAbout`, `frmAbout1`), as in VB6, and the add-ins
+  Add MDI Form, Add Module, Add Class Module, Add User Control, Add Property Page and Add User Document have New
+  (the plain module, the wizards and the templates) and Existing. The templates are LinBASIC Studio's own, with their
+  own code: forms About Dialog, Dialog, Log in Dialog, ODBC Log In, Options Dialog, Splash Screen, Tip of the Day,
+  Web Browser; classes Complex Data Consumer and Data Source; user controls Colorful Control and Control Events;
+  projects Addin, Data Project (a Data Environment, a Data Report and a form), ActiveX Document Dll and ActiveX
+  Document Exe (a project with one user document) and VB Enterprise Edition Controls (the toolbox of the Enterprise
+  Edition). A template added twice gets a new name (`frmAbout`, `frmAbout1`), as in VB6, and the add-ins
   see it as a new component (ItemAdded, ItemSelected). Tools → Options → Environment: When Visual Basic starts
   (Prompt for project / Create default project), When a program starts (Save Changes / Prompt To Save Changes /
   Don't Save Changes), Show Templates For (unchecked: Add Form adds a form at once) and the Templates Directory,
   which can be the `VB98\Template` of your VB6.
 
 The add-ins of VB6 that are not in LinBASIC Studio stay in the Add-In Manager, grey: DTC Framework Registrar,
-Source Code Control (SourceSafe), ActiveX Doc Migration Wizard, T-SQL Debugger, Visual Component Manager and the
+Source Code Control (SourceSafe), T-SQL Debugger, Visual Component Manager and the
 Visual Modeler add-ins. Add-ins compiled for VB6 (COM DLLs, such as MZ-Tools) do not load; add-ins are written in
 BASIC in LinBASIC Studio.
 
@@ -3944,6 +3961,68 @@ script also makes its roles, their members and the settings of its classes:
 lbvc --target win32 --complus Orders Orders.vbp     # Orders.dll and Orders.complus.vbs
 ```
 
+### ActiveX Documents
+
+An ActiveX Document DLL or EXE project (Project → Add User Document; File → New Project → ActiveX Document Dll or
+ActiveX Document Exe) has user documents: forms that live in a document container. Each user document is a
+`.dob` file (its binary data in a `.dox`), and Make writes a `.vbd` file for it next to the program - the file
+that opens the document, with its class and, once saved, its properties.
+
+```vb
+' UserDocument1.dob of an ActiveX Document DLL
+Private Sub UserDocument_InitProperties()
+    Text1.Text = "new"
+End Sub
+
+Private Sub UserDocument_ReadProperties(PropBag As PropertyBag)
+    Text1.Text = PropBag.ReadProperty("Text", "")
+End Sub
+
+Private Sub UserDocument_WriteProperties(PropBag As PropertyBag)
+    PropBag.WriteProperty "Text", Text1.Text
+End Sub
+
+Private Sub Text1_Change()
+    PropertyChanged "Text"                      ' the container asks "save changes?" when it leaves
+End Sub
+
+Private Sub cmdNext_Click()
+    Hyperlink.NavigateTo App.Path & "\UserDocument2.vbd"
+End Sub
+```
+
+* **Where they open.** On Linux the program of the project is the document host of LinBASIC: a window with File
+  (Open, Close), Go (Back, Forward), Help, a toolbar and an address line, which opens `.vbd` files, web pages (with
+  the WebBrowser of the runtime) and links between them; `lbvc MyDocs.vbp` makes it. `MyDocs Doc1.vbd` opens a
+  document; without one, the first document of the project (its `.vbd` is made when it is not there). F5 of the IDE
+  opens the document of Project → Properties → Debugging → Start component in it (the first document by default). For
+  Windows, `lbvc --target win32` (or `win64`) makes the COM server that Internet Explorer opens, as VB6's: `regsvr32
+  MyDocs.dll` (an EXE: `MyDocs.exe /regserver`), then open `Doc1.vbd` in Internet Explorer. `lbvc --udoc-host
+  --target win32` makes the document host for Windows instead, and an ActiveX Document EXE started with a `.vbd` on
+  its command line opens it in the host too.
+* **The UserDocument object:** the events of VB6 (Initialize, InitProperties / ReadProperties, Resize, Show,
+  EnterFocus / ExitFocus, GotFocus / LostFocus, Scroll, Hide, WriteProperties, Terminate, AsyncReadProgress,
+  AsyncReadComplete) in VB6's order; `Hyperlink` (`NavigateTo`, `GoBack`, `GoForward`; a relative target gives
+  error 691), `Parent` (the container's `IWebBrowser2`), `PropertyChanged` and the "save changes?" of the
+  container (Yes writes the properties into the `.vbd`, No leaves it, Cancel stays), `AsyncRead` /
+  `CancelAsyncRead`, `ScrollBars`, `MinWidth` / `MinHeight`, `HScrollSmallChange` / `VScrollSmallChange`,
+  `ContinuousScroll`, `SetViewport` and `ViewportLeft` / `Top` / `Width` / `Height`, the menus with
+  `NegotiatePosition`.
+* **The `.vbd` file** is an OLE compound file, as VB6 writes it: the class in its root and the properties in its
+  `CONTENTS` stream (with `_ExtentX` / `_ExtentY`), byte for byte VB6's but for the class and the time stamp.
+  Internet Explorer saves through `IPersistFile`, LinBASIC's host itself.
+* **In the IDE:** the user document designer (as the user control's, without a border), its properties
+  (ScrollBars, HScrollSmallChange, VScrollSmallChange, ContinuousScroll …), Project → Add User Document (ActiveX DLL
+  and EXE projects only), `.dob` files read and written as VB6 writes them (their binary data in a `.dox`, as a
+  form's in its `.frx`), and Add-Ins → ActiveX Document Migration Wizard, which makes user documents of the forms
+  of a project (see [Add-Ins and wizards](#add-ins-and-wizards)).
+
+The tests `tests/forms/f_udoc56n` and `f_udoc56c` (No and Cancel at "save changes?") give the lines of VB6 in
+Internet Explorer on Linux; `tests/forms/f_udoc56` (Yes) gives them on Linux (the host), on 32-bit Windows 7 (the
+host, the ActiveX Document EXE started with a `.vbd`, and the DLL in Internet Explorer) and on 64-bit Windows 7
+(the host, and the 32-bit and 64-bit DLLs in Internet Explorer); the EXE in Internet Explorer gives them but for
+two focus events (see [Known differences](#known-differences)).
+
 ### What LinBASIC Studio has itself
 
 These libraries are LinBASIC Studio's own, so they work on Linux and on Windows without anything of
@@ -4994,7 +5073,7 @@ network and no access to your desktop session or your screen.
     replica changed another field of the same record (see [Replication](#replication))
   * setup programs: the Package and Deployment Wizard makes portable packages (an AppImage, a folder or
     an archive)
-  * the add-ins DTC Framework Registrar, Source Code Control, ActiveX Doc Migration Wizard, T-SQL Debugger,
+  * the add-ins DTC Framework Registrar, Source Code Control, T-SQL Debugger,
     Visual Component Manager and Visual Modeler, and add-ins compiled for VB6 (see
     [Add-Ins and wizards](#add-ins-and-wizards))
 * **Win32 API:** on Linux the windows of other programs are found and changed on X11, not on Wayland, and messages
@@ -5078,6 +5157,28 @@ network and no access to your desktop session or your screen.
   7 does over a cable. The dialogs of the service providers are drawn by the runtime (their fields and values are
   Windows'), the names of the service providers are the English ones, and `GetSPCaps` of DirectPlay 8 gives the
   6 threads of Windows 7 (Windows XP: 4).
+* **ActiveX Documents** (see [ActiveX Documents](#activex-documents)):
+  * on Linux, and with F5 or `lbvc --udoc-host`, the documents open in LinBASIC's own document host, not in
+    Internet Explorer or Office Binder; `Parent` is the host's `IWebBrowser2` object (its common members:
+    `LocationName`, `LocationURL`, `Navigate`, `GoBack`, `GoForward`, `Quit`, `Busy`, `ReadyState`, `Document`,
+    the size and `hWnd`). The host shows web pages with the WebBrowser of the runtime (`LINBASIC_WEB=simple`: a plain
+    HTML view, as the tests use), and its menus are File, Go and Help with the document's menus merged in by
+    `NegotiatePosition`.
+  * in Internet Explorer the document's menus are not merged into IE's menu bar, and `NegotiateMenus` has no
+    effect there (the document host of LinBASIC merges them).
+  * a document made by LinBASIC keeps its COM server loaded while Internet Explorer runs (VB6's server unloads
+    between documents, so the module-level variables of a VB6 document project start again at each page; a
+    LinBASIC one keeps them).
+  * in an ActiveX Document EXE in Internet Explorer the `ExitFocus` / `EnterFocus` pair around IE's "save
+    changes?" dialog is not raised (the document's window is in another process than IE's dialog; VB6's own
+    EXE shows a race there too). An ActiveX Document DLL gives VB6's events.
+  * `.vbd` files: the same bytes as VB6's Make and VB6's save, but for the CLSID of the class (each project has its
+    own) and the time stamp of the root storage.
+  * the ActiveX Document Migration Wizard: the rules were taken from VB6's add-in with two projects (both forms of
+    a DLL, with comments; one form of an EXE, with the forms removed), which give the same files line for line. A
+    form with both `Form_Load` and `Form_Initialize` gets `Call Form_Load` at the top of its `UserDocument_Initialize`
+    (VB6's add-in was not seen with such a form); without "Comment out invalid code?" nothing is commented out or
+    marked (not checked against VB6). Its own texts (the pages, the Summary Report) are LinBASIC Studio's.
 * **Projects of VB3 and VB4:** forms in the binary format of VB3 are not loaded (VB6 does not load them either); a
   `.VBX` control is upgraded only when its `.VBX` file is there (as in VB6). A missing folder of a `.VBX`, such as
   `C:\WINDOWS\SYSTEM`, is looked for in the Wine prefix (`$WINEPREFIX`, or `~/.wine`), so the question can say

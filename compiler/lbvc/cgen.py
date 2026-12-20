@@ -336,6 +336,7 @@ class ClassInfo:
         self.is_mdi = False
         self.is_uctl = False             # a user control (.ctl): a form inside the form that has it
         self.is_ppg = False              # a property page (.pag) of an .ocx: a form inside a designer's window
+        self.is_udoc = False             # a user document (.dob, Phase 56): a user control inside the document host
         self.predeclared = False         # a class with VB_PredeclaredId = True (a DataEnvironment): its default instance
         self.exposed = self.creatable = self.global_ns = False   # Instancing (VB_Exposed, VB_Creatable ...)
         self.progid = None               # an exposed class: "project.class" (one class in every unit)
@@ -1552,7 +1553,8 @@ class Compiler:
             if getattr(ast, 'is_class', False):
                 ci = self.classes[mname.lower()] = ClassInfo(mname, mname.lower())
                 va = getattr(ast, 'vb_attrs', {})
-                if not getattr(ast, 'is_form', False) or getattr(ast, 'is_uctl', False) or getattr(ast, 'is_ppg', False):
+                if not getattr(ast, 'is_form', False) or getattr(ast, 'is_uctl', False) or getattr(ast, 'is_ppg', False) \
+                        or getattr(ast, 'is_udoc', False):
                     ci.exposed = va.get('vb_exposed') == 'true'
                     ci.creatable = ci.exposed and va.get('vb_creatable') == 'true'
                     ci.global_ns = ci.exposed and va.get('vb_globalnamespace') == 'true'
@@ -1579,7 +1581,8 @@ class Compiler:
                 if getattr(ast, 'is_form', False):
                     ci.is_form = True
                     ci.is_mdi = ast.form_root.type_name == 'MDIForm'
-                    ci.is_uctl = ast.form_root.type_name == 'UserControl'
+                    ci.is_uctl = ast.form_root.type_name in ('UserControl', 'UserDocument')
+                    ci.is_udoc = ast.form_root.type_name == 'UserDocument'   # (Phase 56: a user control of the host)
                     ci.is_ppg = ast.form_root.type_name == 'PropertyPage'
                     ci.form_root = ast.form_root
                     ci.form_dir = getattr(ast, 'form_dir', None)
@@ -2274,8 +2277,8 @@ class Compiler:
                         if cls:
                             cls.members[it.name.lower()] = sym
                             low = it.name.lower()
-                            pfx = 'usercontrol' if cls.is_uctl else 'propertypage' if cls.is_ppg else \
-                                'form' if cls.is_form else 'class'
+                            pfx = 'userdocument' if cls.is_udoc else 'usercontrol' if cls.is_uctl else \
+                                'propertypage' if cls.is_ppg else 'form' if cls.is_form else 'class'
                             init_name, term_name = pfx + '_initialize', pfx + '_terminate'
                             if low == init_name and it.pkind == 'sub' and not params:
                                 cls.init = sym
@@ -3071,7 +3074,8 @@ class Compiler:
             if m.kind != 'proc' or m.pkind != 'sub' or '_' not in low:
                 continue
             obj = low.rsplit('_', 1)[0]
-            if obj == ('mdiform' if ci.is_mdi else 'usercontrol' if ci.is_uctl else 'propertypage' if ci.is_ppg else 'form') \
+            if obj == ('mdiform' if ci.is_mdi else 'userdocument' if ci.is_udoc else 'usercontrol' if ci.is_uctl else
+                       'propertypage' if ci.is_ppg else 'form') \
                     or obj in ci.controls:
                 evs.append((low, th.proc(m)))
         tbl = ', '.join(f'{{ "{c_utf8(n)}", VBM_METHOD, {fn} }}' for n, fn in evs) or '{ 0, 0, 0 }'
@@ -3081,7 +3085,7 @@ class Compiler:
                 rows = [f'{{ "{c_utf8(n)}", VBM_METHOD, {th.proc(m)} }}' for n, m in f.wev_handlers] + \
                     [self.com_events_end(f, f"{k}_{f.cname}", sup)]
                 sup.append(f"static const vb_member HT_{k}_{f.cname}_m[{len(rows)}] = {{ {', '.join(rows)} }};")
-        sup.append(f'static const vbf_formdef FD_{k} = {{ "{c_utf8(ci.name)}", FP_{k}, {len(ctls)}, CD_{k}, EV_{k}, {len(evs)}, {1 if ci.is_mdi else 2 if ci.is_uctl else 3 if ci.is_ppg else 0} }};')
+        sup.append(f'static const vbf_formdef FD_{k} = {{ "{c_utf8(ci.name)}", FP_{k}, {len(ctls)}, CD_{k}, EV_{k}, {len(evs)}, {1 if ci.is_mdi else 4 if ci.is_udoc else 2 if ci.is_uctl else 3 if ci.is_ppg else 0} }};')
 
     # ---------------------------------------------------------------- classes
     def class_code(self, key):
@@ -3241,6 +3245,28 @@ class Compiler:
             # objects cannot leave the program - RegisterActiveObject gives 0x800A0062 as VB6 (oracle DEV-22/apis)
             out.append(f"__attribute__((constructor)) static void PV_{k}(void) {{ vb_class_private(&CLS_{k}); }}")
         out.append('')
+
+    def udoc_guid(self, key):
+        """Phase 56: the CLSID of a user document (the one its .vbd names): the COM server's on Windows, else the
+        compatible component's, else one of its own that stays the same from build to build"""
+        import uuid
+        ci = self.classes[key]
+        cm = getattr(self, 'com_model', None) and self.com_model.by_key.get(key)
+        g = getattr(cm, 'clsid', None) if cm else None
+        if g:
+            return '{' + str(g).strip('{}').upper() + '}'
+        b = self.persist_clsid(ci, None) if not getattr(self, '_udoc_own', False) else None
+        if b is None or ci.progid is None:
+            b = uuid.uuid5(uuid.NAMESPACE_URL, f"linbasic:userdocument:{self.project_name}.{ci.name}".lower()).bytes_le
+        else:
+            own = uuid.uuid5(uuid.NAMESPACE_URL, f"linbasic:persistable:{ci.progid}".lower()).bytes_le
+            if b == own:                        # not a compatible component's: the document's own
+                b = uuid.uuid5(uuid.NAMESPACE_URL, f"linbasic:userdocument:{self.project_name}.{ci.name}".lower()).bytes_le
+        return '{' + str(uuid.UUID(bytes_le=b)).upper() + '}'
+
+    def udoc_guids(self):
+        """[(name, CLSID)] of the user documents (the .vbd files Make writes)"""
+        return [(ci.name, self.udoc_guid(k)) for k, ci in self.classes.items() if ci.is_udoc]
 
     def persist_clsid(self, ci, cm=None):
         """the 16 bytes of the CLSID of a Persistable class in PropertyBag.Contents: the COM server's, the compatible
@@ -3446,7 +3472,10 @@ class Compiler:
         for key, ci in self.classes.items():
             if ci.is_form and ci.is_mdi:
                 out.append(f'    vbf_mdi_register(&G_FORM_{cident(key)}, &CLS_{cident(key)});')
-            if ci.is_uctl:
+            if ci.is_udoc:                      # Phase 56: a user document (the COM server: Internet Explorer's)
+                out.append(f'    vbf_udoc_register("{c_utf8(self.project_name)}.{c_utf8(ci.name)}", '
+                           f'"{self.udoc_guid(key)}", &CLS_{cident(key)});')
+            elif ci.is_uctl:
                 out.append(f'    vbf_uctl_register("{c_utf8(self.project_name.lower())}.{c_utf8(key)}", &CLS_{cident(key)});')
         out.append(f"    static const vb_progclass T[] = {{ {', '.join(rows) or '{ 0, 0, 0 }'} }};")
         out.append(f'    vb_register_component("{c_utf8(self.project_name)}", T, {len(rows)}, {init});')
@@ -3454,12 +3483,12 @@ class Compiler:
         if cmod is not None:                     # the COM server (runtime/comserver.c): its classes and type library
             rows = []
             page_ids = {cm.ci.name.lower(): cm.clsid for cm in cmod.classes if cm.ci.is_ppg}
-            ctls = [cm for cm in cmod.classes if cm.ci.is_uctl]
+            ctls = [cm for cm in cmod.classes if cm.ci.is_uctl and not cm.ci.is_udoc]
             for cm in cmod.classes:
                 ci = cm.ci
                 fl = ' | '.join(f for f, on in (('VBC_CREATABLE', ci.creatable), ('VBC_GLOBAL', ci.global_ns),
-                                                ('VBC_SINGLE', ci.single_ast), ('VBC_CONTROL', ci.is_uctl),
-                                                ('VBC_PAGE', ci.is_ppg),
+                                                ('VBC_SINGLE', ci.single_ast), ('VBC_CONTROL', ci.is_uctl and not ci.is_udoc),
+                                                ('VBC_PAGE', ci.is_ppg), ('VBC_DOCUMENT', ci.is_udoc),
                                                 ('VBC_WINDOWLESS', ci.is_uctl and self.root_prop(ci, 'Windowless') in ('-1', 'True')))
                                 if on) or '0'
                 ev = f'"{cm.evt_iid}"' if cm.evt_iid else '0'
@@ -3467,7 +3496,7 @@ class Compiler:
                 pages = ';'.join(page_ids.get(n.lower()) or self.STD_PAGES.get(n.lower(), '') for n in self.ctl_pages(ci))
                 pages = ';'.join(g for g in pages.split(';') if g)
                 # (the toolbox bitmaps: VB6 numbers them from the last control, 30000 ...: oracle DEV-21/axocx2 reg2.txt)
-                bmp = 30000 + len(ctls) - 1 - ctls.index(cm) if ci.is_uctl else 0
+                bmp = 30000 + len(ctls) - 1 - ctls.index(cm) if ci.is_uctl and not ci.is_udoc else 0
                 rows.append(f'{{ "{c_utf8(ci.name)}", "{cm.clsid}", "{cm.iid}", {ev}, {fl}, "{c_utf8(cm.helpstring)}", '
                             f'{chr(34) + eo + chr(34) if eo else "0"}, {chr(34) + pages + chr(34) if pages else "0"}, {bmp} }}')
             ver = cmod.version
@@ -3483,9 +3512,15 @@ class Compiler:
             out.append(f'const vb_comsrv vb_comsrv_def = {{ "{c_utf8(self.project_name)}", "{cmod.lib_guid}", {ver[0]}, '
                        f'{ver[1]}, "{c_utf8(cmod.lib.helpstring)}", LBS_CLASSES, {len(rows)}, lbvc_srv_start }};')
             if self.ptype == 'oleexe':          # an ActiveX EXE (Phase 21.6): the program, started by COM or by its user
-                if main is not None:
-                    go = 'vb_ctx_start0(&LB_CTX);' if self.ctx else f'vb_component_start("{c_utf8(self.project_name)}");'
-                    out.append(f'static void lbvc_exe_standalone(void) {{ {go} }}')
+                udoc = any(ci.is_udoc for ci in self.classes.values())
+                if main is not None or udoc:
+                    go = ('vb_ctx_start0(&LB_CTX);' if self.ctx else
+                          f'vb_component_start("{c_utf8(self.project_name)}");') if main is not None else ''
+                    # Phase 56: an ActiveX Document EXE started with a .vbd (or a URL) on its command line: the
+                    # document host of LinBASIC (started alone, VB6's ends, as ours does without one)
+                    if udoc:
+                        go += ' vbf_udoc_main(-1, 0);'
+                    out.append(f'static void lbvc_exe_standalone(void) {{ {go.strip()} }}')
                     sa = 'lbvc_exe_standalone'
                 else:
                     sa = '0'
@@ -3550,12 +3585,17 @@ class Compiler:
         if self.component:
             return self.component_entry()
         st = self.startup.strip().strip('"')
-        if st.lower() == '(none)':               # an ActiveX EXE started on its own, with no startup object
+        udocs = [k for k, ci in self.classes.items() if ci.is_udoc]
+        if udocs and st.lower() in ('(none)', ''):   # Phase 56: an ActiveX Document project: the document host
+            st = '(none)'
+        elif st.lower() == '(none)':             # an ActiveX EXE started on its own, with no startup object
             return [f'void {c.reg}(void);' for c in self.components] + \
                    ['int main(int argc, char **argv)', '{', '    vb_init(argc, argv);'] + self.check_init() + \
                    [f'    {c.reg}();' for c in self.components] + ['    ' + i for i in self.inits] + \
                    ['    vb_end();', '    return 0;', '}']
-        if st.lower() in ('sub main', ''):
+        if st.lower() == '(none)':
+            main = None
+        elif st.lower() in ('sub main', ''):
             cands = [s for s in (self.globals.get('main'),) if isinstance(s, Sym) and s.kind == 'proc']
             if not cands:
                 for mk in self.mscopes:
@@ -3578,7 +3618,10 @@ class Compiler:
         for key, ci in self.classes.items():
             if ci.is_form and ci.is_mdi:
                 pre.append(f'    vbf_mdi_register(&G_FORM_{cident(key)}, &CLS_{cident(key)});')
-            if ci.is_uctl:
+            if ci.is_udoc:                      # Phase 56: the documents of the host, by their CLSID in the .vbd
+                pre.append(f'    vbf_udoc_register("{c_utf8(self.project_name)}.{c_utf8(ci.name)}", '
+                           f'"{self.udoc_guid(key)}", &CLS_{cident(key)});')
+            elif ci.is_uctl:
                 pre.append(f'    vbf_uctl_register("{c_utf8(self.project_name.lower())}.{c_utf8(key)}", &CLS_{cident(key)});')
         if getattr(self, 'ptype', 'exe') in ('oleexe', 'oledll', 'control'):
             # an ActiveX project run as a program: CreateObject("Proj.Class") of its own classes (VB6, DEV-24/ps1)
@@ -3590,7 +3633,10 @@ class Compiler:
         if forms and (any(ci.is_uctl for ci in self.classes.values()) or
                       any(getattr(k, 'is_uctl', False) for c in self.components for k in (c.classes or {}).values())):
             pre.append('    vbf_uc_design();')     # the IDE's designer: a user control drawn, then the end (ucdesign.inc)
-        if main is not None:
+        if udocs:                               # Sub Main first when it is the startup, then the host's window
+            start = ([f'    {main.cname}();', '    if (vb_errpend) vb_unhandled();'] if main is not None else []) + \
+                    ['    vbf_udoc_main(argc, argv);', '    if (vb_errpend) vb_unhandled();']
+        elif main is not None:
             start = [f'    {main.cname}();', '    if (vb_errpend) vb_unhandled();']
         else:
             k = cident(st.lower())
@@ -3998,8 +4044,10 @@ class ProcGen:
             return s
         if self.cls and self.c.classes[self.cls].is_form and key in self.c.classes[self.cls].controls:
             return Sym('ctl', name, t='Object')
-        if key == 'usercontrol' and self.cls and self.c.classes[self.cls].is_uctl:
+        if key == 'usercontrol' and self.cls and self.c.classes[self.cls].is_uctl and not self.c.classes[self.cls].is_udoc:
             return Sym('me', 'UserControl', t='O:' + self.cls)       # UserControl.Enabled: Me
+        if key == 'userdocument' and self.cls and self.c.classes[self.cls].is_udoc:
+            return Sym('me', 'UserDocument', t='O:' + self.cls)      # UserDocument.Hyperlink: Me (Phase 56)
         if key == 'propertypage' and self.cls and self.c.classes[self.cls].is_ppg:
             return Sym('me', 'PropertyPage', t='O:' + self.cls)      # PropertyPage.Changed: Me
         if key in self.c.classes and ((self.c.classes[key].is_form and not self.c.classes[key].is_uctl and
@@ -4809,6 +4857,11 @@ class ProcGen:
                      'containerhwnd'}
     # (ContainerHwnd without UserControl.: wqweto's AlphaBlendImage, NinePatch, VBTixyLand, FlexContainer)
     PPG_BUILTINS = {'changed', 'selectedcontrols', 'standardsize'}   # a property page (.pag)
+    # a user document (.dob, Phase 56): its own members of VB6's UserDocument
+    UDOC_BUILTINS = {'hyperlink', 'parent', 'propertychanged', 'asyncread', 'cancelasyncread', 'viewportleft',
+                     'viewporttop', 'viewportwidth', 'viewportheight', 'minwidth', 'minheight', 'scrollbars',
+                     'hscrollsmallchange', 'vscrollsmallchange', 'continuousscroll', 'setviewport', 'scalemode',
+                     'hasdc', 'clipcontrols', 'palette', 'palettemode', 'righttoleft', 'olemousepointer'}
 
     def form_builtin(self, name, node=None):
         """an unqualified built-in member of the form inside its own code (Caption = "x", Hide)"""
@@ -4816,6 +4869,8 @@ class ProcGen:
             return None
         if self.cls and self.c.classes[self.cls].is_form and name.lower() in self.FORM_BUILTINS:
             return name.lower()
+        if self.cls and self.c.classes[self.cls].is_udoc:
+            return name.lower() if name.lower() in self.UDOC_BUILTINS else None
         if self.cls and self.c.classes[self.cls].is_uctl and name.lower() in {b.lower() for b in self.UCTL_BUILTINS}:
             return name.lower()
         if self.cls and self.c.classes[self.cls].is_ppg and name.lower() in self.PPG_BUILTINS:
@@ -5110,6 +5165,8 @@ class ProcGen:
     def member(self, m, args, node, kind='VBM_GET', value=None):
         self.check_member(m, node)
         if m.base.kind == 'name' and ((m.base.name.lower() == 'usercontrol' and self.cls and self.c.classes[self.cls].is_uctl)
+                                      or (m.base.name.lower() == 'userdocument' and self.cls and
+                                          self.c.classes[self.cls].is_udoc)
                                       or (m.base.name.lower() == 'propertypage' and self.cls and
                                           self.c.classes[self.cls].is_ppg)):
             sy = self.lookup(m.base.name, m.base)
@@ -7465,7 +7522,7 @@ class ProcGen:
 
     # ---------------------------------------------------------------- With, For Each
     def s_with(self, st):
-        uc = (st.e.kind == 'name' and st.e.name.lower() == 'usercontrol' and self.cls and self.c.classes[self.cls].is_uctl
+        uc = (st.e.kind == 'name' and st.e.name.lower() in ('usercontrol', 'userdocument') and self.cls and self.c.classes[self.cls].is_uctl
               and getattr(self.lookup(st.e.name, st.e), 'kind', None) == 'me')
         if uc or (st.e.kind == 'name' and st.e.name.lower() in ('err', 'app', 'debug') and self.lookup(st.e.name, st.e) is None):
             # With Err / With App: .Number ... are Err.Number ...; With UserControl: the built-in members

@@ -1013,6 +1013,8 @@ static QWidget *uctl_make(Ctl *c, QWidget *parent);
 static void uctl_after(Ctl *c);
 static vbvar uctl_member(Ctl *c, const std::string &n, vb_i32 kind, bool set, vbvar val, vb_i32 argc, vbvar *argv, int *found);
 static vbvar uctl_self_member(vbobj o, const std::string &n, bool set, vbvar val, vb_i32 argc, vbvar *argv, int *found);
+static vbvar udoc_self_member(vbobj o, FormState *st, const std::string &n, bool set, vbvar val, vb_i32 argc, vbvar *argv,
+                              int *found);   /* udoc.inc: a user document (Phase 56) */
 struct FormState;
 static vbvar ppg_self_member(vbobj o, FormState *st, const std::string &n, bool set, vbvar val, vb_i32 argc, vbvar *argv,
                              int *found);   /* ppghost.inc */
@@ -1286,7 +1288,7 @@ static bool fire_ctl(Ctl *c, const char *event, int argc = 0, vbvar *argv = null
     return r;
 }
 
-static std::string ev_prefix(vbobj form) { const vbf_formdef *d = formdef(form); return d && d->mdi == 2 ? "usercontrol_" : d && d->mdi == 3 ? "propertypage_" : d && d->mdi ? "mdiform_" : "form_"; }
+static std::string ev_prefix(vbobj form) { const vbf_formdef *d = formdef(form); return d && d->mdi == 2 ? "usercontrol_" : d && d->mdi == 3 ? "propertypage_" : d && d->mdi == 4 ? "userdocument_" : d && d->mdi ? "mdiform_" : "form_"; }
 static bool fire_form(vbobj form, const char *event, int argc = 0, vbvar *argv = nullptr)
 {
     vb_i32 m = vb_mark();
@@ -3814,7 +3816,7 @@ static vbvar menu_member(Ctl *c, const std::string &n, bool set, vbvar val, int 
         if (!set) return vb_v_bool(c->visible ? -1 : 0);
         { bool want = vb_v2bool(val) != 0; if (vb_errpend) return vb_v_empty(); c->visible = want; }
         FormState *st = c->form;
-        if (st && c->def->parent < 0 && st->menubar && !st->mdi && !st->mdichild) {
+        if (st && c->def->parent < 0 && st->menubar && !st->mdi && !st->mdichild && !(st->def && st->def->mdi == 4)) {
             /* a menu of the top: the menu bar comes or goes; the window keeps its size and the client area changes
                (oracle AXIS-TB2/menu: Height the same, ScaleHeight 300 less / more, as Windows does it) */
             bool was = menu_shown(st);
@@ -5974,6 +5976,11 @@ extern "C" vbvar vbf_form_member(vbobj o, const char *name, vb_i32 kind, vb_i32 
         if (*found || vb_errpend) return r;
         *found = 1;
     }
+    if (st->def && st->def->mdi == 4) {         /* UserDocument.Hyperlink, .Parent, .ViewportLeft ... (Phase 56) */
+        vbvar r = udoc_self_member(o, st, n, set, val, argc, argv, found);
+        if (*found || vb_errpend) return r;
+        *found = 1;
+    }
     if (st->def && st->def->mdi == 3) {         /* PropertyPage.Changed, .SelectedControls ... */
         vbvar r = ppg_self_member(o, st, n, set, val, argc, argv, found);
         if (*found || vb_errpend) return r;
@@ -7508,6 +7515,7 @@ extern "C" void vbf_run(void)
 #include "uctl.inc"
 #include "propstream.inc"
 #include "uctl_async.inc"
+#include "udoc.inc"
 #include "data.inc"
 #include "report.inc"
 #include "ocx_data.inc"

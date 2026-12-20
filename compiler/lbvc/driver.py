@@ -38,7 +38,7 @@ def find_runtime():
 def load_module(path, encoding, consts=None):
     """(module name, syntax tree) of a .bas file; consts: the CondComp constants of the project"""
     sf = load_source(path, encoding=encoding)
-    if sf.kind not in ('Module', 'Class', 'Form', 'UserControl', 'PropertyPage'):
+    if sf.kind not in ('Module', 'Class', 'Form', 'UserControl', 'PropertyPage', 'UserDocument'):
         what = {'UserControl': 'user controls', 'UserDocument': 'user documents',
                 'PropertyPage': 'property pages'}.get(sf.kind, sf.kind)
         raise VBError(f"{what} are not supported yet", 1, 1, path)
@@ -52,7 +52,7 @@ def load_module(path, encoding, consts=None):
         code = preprocess(code, consts or {}, hl + 1, path)
     text = '\n' * hl + '\n'.join(code)    # keep the line numbers of the file
     ast = parse_module(text, path, name)
-    ast.is_class = sf.kind in ('Class', 'Form', 'UserControl', 'PropertyPage')
+    ast.is_class = sf.kind in ('Class', 'Form', 'UserControl', 'PropertyPage', 'UserDocument')
     ast.vb_attrs = {n.lower(): v.strip('"').strip().lower() for n, v, _ in sf.attributes}
     ast.vb_attrs_raw = {n.lower(): v.strip().strip('"') for n, v, _ in sf.attributes}   # (VB_Description: its case)
     # MultiUse = 0 in the header of a class: SingleUse (an ActiveX EXE: a copy of the server for each object)
@@ -64,8 +64,11 @@ def load_module(path, encoding, consts=None):
                          if p.name.lower() == 'mtstransactionmode' and str(p.value).strip().isdigit()), 0)
     ast.databinding = any(p.name.lower() == 'databindingbehavior' and str(p.value).strip() not in ('0', '')
                           for p in (sf.class_props or []))
-    ast.is_form = sf.kind in ('Form', 'UserControl', 'PropertyPage')   # a user control: a form inside another form
+    ast.is_form = sf.kind in ('Form', 'UserControl', 'PropertyPage', 'UserDocument')   # a user control: a form inside another form
     ast.is_uctl = sf.root is not None and sf.root.type_name == 'UserControl'
+    # Phase 56: a user document (.dob) of an ActiveX Document project: a form inside the document host (Internet
+    # Explorer, or the host window of the runtime), compiled as a user control is
+    ast.is_udoc = sf.root is not None and sf.root.type_name == 'UserDocument'
     ast.is_ppg = sf.root is not None and sf.root.type_name == 'PropertyPage'   # a property page of an .ocx
     ast.form_root = sf.root if ast.is_form else None
     ast.form_dir = os.path.dirname(os.path.abspath(path))
@@ -595,6 +598,11 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
         if ptype not in ('exe',) and ptype not in COMPONENT_TYPES:
             raise VBError(f"this project is a {pr.type} project, which LinBASIC Studio does not compile", 0, 0, inputs[0])
         component = as_component or ptype in ('oledll', 'control') or (ptype == 'oleexe' and bool(com_syskind))
+        # Phase 56: an ActiveX Document project on Linux is a program: the host of its documents (Windows: a COM
+        # server Internet Explorer opens, as VB6's)
+        udoc_prj = any(k == 'UserDocument' for k, _, _ in pr.members())
+        if udoc_prj and not com_syskind and not as_component:
+            component = False
         res = pr.get('ResFile32', '').strip('"')
         if res and component:
             # a component's own resources (SimplyVBUnit's SVBUnit.RES: its LoadResString), as a DLL / OCX of VB6
@@ -625,7 +633,7 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
             if kind == 'Designer':
                 modules.extend(load_designer(path, encoding, consts))
                 continue
-            if kind not in ('Module', 'Class', 'Form', 'UserControl', 'PropertyPage'):
+            if kind not in ('Module', 'Class', 'Form', 'UserControl', 'PropertyPage', 'UserDocument'):
                 raise VBError(f"{kind} {mname} is not supported yet", 0, 0, path)
             if (ide or debug) and not os.path.isfile(path):
                 # a run in the IDE: VB6 says the file is not found and goes on loading the project without it
@@ -1437,7 +1445,8 @@ def build_server_windows_tcc(csrc, out, rt, target, ec=False):
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     forms, db = uses_forms(csrc, target) or ocx, uses_db(csrc)
     libs = ['vbrt'] + (['vbdb'] if db else []) + (['vbforms'] if forms else [])
-    srv = os.path.join(dlld, 'lbsrv-ocx.o' if ocx else 'lbsrv-exe.o' if exe else 'lbsrv.o')
+    udoc = any(getattr(ci, 'is_udoc', False) for ci in csrc.comp.classes.values())   # (Phase 56: IOleDocument ...)
+    srv = os.path.join(dlld, 'lbsrv-ocx.o' if ocx else 'lbsrv-doc.o' if udoc else 'lbsrv-exe.o' if exe else 'lbsrv.o')
     for f in [os.path.join(dlld, n + '.dll') for n in libs] + [srv]:
         if not os.path.exists(f):
             raise SystemExit(f"lbvc: {f} not found (runtime/build-dll-win.sh {target})")
@@ -1532,10 +1541,12 @@ def build_server_windows(csrc, out, rt, target, ec=False):
             f.write(f'LIBRARY "{os.path.basename(out)}"\nEXPORTS\n' + ''.join(f'    {e} PRIVATE\n' for e in SERVER_EXPORTS))
         link = (['-mconsole' if getattr(csrc, 'console', False) else '-mwindows'] if exe else ['-shared']) + \
             windows_res_object(csrc, target, td)
-        cfiles = write_units(csrc, td) + [os.path.join(rt, 'comserver.c')] + ([os.path.join(rt, 'ocxsrv.c')] if ocx else [])
+        udoc = any(getattr(ci, 'is_udoc', False) for ci in csrc.comp.classes.values())   # (Phase 56: IOleDocument ...)
+        cfiles = write_units(csrc, td) + [os.path.join(rt, 'comserver.c')] + ([os.path.join(rt, 'ocxsrv.c')] if ocx else []) + \
+            ([os.path.join(rt, 'udocsrv.c')] if udoc else [])
         dblibs = [os.path.join(kit, 'libvbdb.a')] if uses_db(csrc) else []
         syslibs = ['-lwinmm', '-lws2_32', '-lwininet', '-lole32', '-loleaut32', '-luuid', '-ladvapi32', '-lgdi32', '-lwinspool']
-        defs = ['-DVB_OCX'] if ocx else []
+        defs = (['-DVB_OCX'] if ocx else []) + (['-DVB_UDOC'] if udoc else [])
         if forms:
             qt = os.path.join(kit, 'qt', 'lib')
             objs = []
@@ -1761,6 +1772,9 @@ def main(argv=None):
     ap.add_argument('--ide', action='store_true',
                     help='a run of the IDE (as Run in VB6): the order of P-code, and Debug.Print (a made program has '
                          'no Debug.Print, as in VB6)')
+    ap.add_argument('--udoc-host', action='store_true',
+                    help='an ActiveX Document project for Windows as the document host program of LinBASIC (its '
+                         'window opens the .vbd files), not as the COM server for Internet Explorer')
     ap.add_argument('--ec', action='store_true',
                     help='with --debug: a run of the IDE that can change in break mode (Edit and Continue): its C kept '
                          'as <program>.ec.c')
@@ -1836,8 +1850,13 @@ def main(argv=None):
     com_syskind = 0                             # an ActiveX DLL for Windows: a COM server (Phase 21)
     if a.target in TARGETS and len(a.inputs) == 1 and _is_vbp(a.inputs[0]) and not a.check:
         try:
-            if load_project(a.inputs[0], a.codepage).type.lower() in ('oledll', 'oleexe', 'control'):
+            pr = load_project(a.inputs[0], a.codepage)
+            if pr.type.lower() in ('oledll', 'oleexe', 'control'):
                 com_syskind = 3 if a.target == 'win64' else 1
+                # an ActiveX Document project (Phase 56) run by the IDE, or --udoc-host: the document host program
+                # of LinBASIC (as on Linux), not the COM server of Internet Explorer
+                if (a.ide or a.udoc_host) and any(k == 'UserDocument' for k, _, _ in pr.members()):
+                    com_syskind = 0
         except Exception:                       # noqa: BLE001 - compile_project reports what is wrong with it
             pass
     if a.target != host_target() and not (a.target in TARGETS and use_tcc(a.target)) and not com_syskind:
@@ -1914,6 +1933,7 @@ def main(argv=None):
                 f.write(f"/* lbvc:ec-def {os.path.splitext(out)[0] + '.def'} */\n")
                 f.write(ecpatch.join_units(csrc, csrc.units))
         nm = register_component(a.inputs[0], a.codepage)
+        write_vbds(csrc, os.path.dirname(os.path.abspath(out)))   # (Phase 56: the .vbd of its user documents)
         how = f"{os.path.basename(out)} /regserver" if ext == '.exe' else "regsvr32"
         sys.stderr.write(f"lbvc: COM server {out} made ({a.target}); register it with {how}\n")
         if a.complus and ext == '.dll':
@@ -1954,6 +1974,7 @@ def main(argv=None):
         return 0
     ec = a.ec and a.debug and (a.target == 'linux' or use_tcc(a.target))   # (Windows: the programs tcc makes)
     build_exe(csrc, out, find_runtime(), debug_build=a.debug, target=a.target, ec=ec or bool(live))
+    write_vbds(csrc, os.path.dirname(os.path.abspath(out)))   # (Phase 56: the .vbd of its user documents)
     if live:                                    # the C of each component the IDE runs, as this program has it
         from . import ecpatch
         units = dict(csrc.units)
@@ -1973,6 +1994,43 @@ def main(argv=None):
                 f.write(f"/* lbvc:ec-def {os.path.splitext(exe)[0] + '.def'} */\n")
             f.write(ecpatch.join_units(csrc, csrc.units))   # (the units of the components of a group: Phase 49)
     return 0
+
+
+def vbd_bytes(clsid):
+    """Phase 56: a .vbd as VB6's Make writes it - an OLE compound file with no stream, its root storage the CLSID of
+    the user document and the time of now (VB-TESTS/DEV-56 p1/made: 1536 bytes)"""
+    import struct, time, uuid
+    b = bytearray(1536)
+    b[0:8] = bytes((0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1))
+    struct.pack_into('<HHHHH', b, 0x18, 0x3E, 3, 0xFFFE, 9, 6)
+    struct.pack_into('<IIIIIIIII', b, 0x2C, 1, 1, 0, 0x1000, 0xFFFFFFFE, 0, 0xFFFFFFFE, 0, 0)
+    for i in range(1, 109):
+        struct.pack_into('<I', b, 0x4C + 4 * i, 0xFFFFFFFF)
+    for i in range(128):                        # the FAT: itself, the directory
+        struct.pack_into('<I', b, 512 + 4 * i, 0xFFFFFFFD if i == 0 else 0xFFFFFFFE if i == 1 else 0xFFFFFFFF)
+    d = 1024
+    name = 'Root Entry'.encode('utf-16-le')
+    b[d:d + len(name)] = name
+    struct.pack_into('<HBB', b, d + 0x40, len(name) + 2, 5, 0)
+    for e in range(4):
+        struct.pack_into('<III', b, d + 128 * e + 0x44, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF)
+    b[d + 0x50:d + 0x60] = uuid.UUID(clsid.strip('{}')).bytes_le
+    struct.pack_into('<Q', b, d + 0x6C, int(time.time() * 10000000) + 116444736000000000)
+    struct.pack_into('<II', b, d + 0x74, 0xFFFFFFFE, 0)
+    return bytes(b)
+
+
+def write_vbds(csrc, folder):
+    """Phase 56: Make of an ActiveX Document project writes the .vbd of each user document next to the program"""
+    comp = getattr(csrc, 'comp', None)
+    if comp is None or not hasattr(comp, 'udoc_guids'):
+        return
+    for nm, g in comp.udoc_guids():
+        try:
+            with open(os.path.join(folder, nm + '.vbd'), 'wb') as f:
+                f.write(vbd_bytes(g))
+        except OSError as e:
+            sys.stderr.write(f"lbvc: {e}\n")
 
 
 def rdsd_classes(pr):

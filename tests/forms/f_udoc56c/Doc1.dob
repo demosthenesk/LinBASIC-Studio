@@ -1,0 +1,173 @@
+VERSION 5.00
+Begin VB.UserDocument Doc1 
+   ClientHeight    =   3600
+   ClientLeft      =   0
+   ClientTop       =   0
+   ClientWidth     =   4800
+   HScrollSmallChange=   225
+   ScaleHeight     =   3600
+   ScaleWidth      =   4800
+   VScrollSmallChange=   225
+   Begin VB.Timer tmr 
+      Enabled         =   0   'False
+      Interval        =   700
+      Left            =   3960
+      Top             =   240
+   End
+   Begin VB.Timer tmr2 
+      Enabled         =   0   'False
+      Interval        =   2000
+      Left            =   3960
+      Top             =   840
+   End
+   Begin VB.TextBox txt 
+      Height          =   285
+      Left            =   240
+      TabIndex        =   0
+      Text            =   "design"
+      Top             =   240
+      Width           =   2655
+   End
+   Begin VB.Menu mnuDoc 
+      Caption         =   "&Document"
+      Begin VB.Menu mnuItem 
+         Caption         =   "&Item"
+      End
+   End
+End
+Attribute VB_Name = "Doc1"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = True
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = True
+Option Explicit
+Private nav As Boolean
+
+Private Sub UserDocument_Initialize()
+    L "Doc1 Initialize"
+End Sub
+Private Sub UserDocument_Terminate()
+    L "Doc1 Terminate"
+End Sub
+Private Sub UserDocument_Show()
+    L "Doc1 Show"
+    tmr.Enabled = True
+End Sub
+Private Sub UserDocument_Hide()
+    L "Doc1 Hide"
+End Sub
+Private Sub UserDocument_Resize()
+    L "Doc1 Resize " & IIf(ScaleWidth = ViewportWidth, "sw=vw", "sw=" & ScaleWidth) & " " & IIf(ScaleHeight = ViewportHeight, "sh=vh", "sh=" & ScaleHeight)
+End Sub
+Private Sub UserDocument_Scroll()
+    L "Doc1 Scroll " & ViewportLeft & "," & ViewportTop
+End Sub
+Private Sub UserDocument_EnterFocus()
+    L "Doc1 EnterFocus"
+    If nav Then tmr2.Enabled = True
+End Sub
+Private Sub UserDocument_ExitFocus()
+    L "Doc1 ExitFocus"
+End Sub
+Private Sub UserDocument_GotFocus()
+    L "Doc1 GotFocus"
+End Sub
+Private Sub UserDocument_LostFocus()
+    L "Doc1 LostFocus"
+End Sub
+Private Sub Info()
+    On Error Resume Next
+    L "  Parent=" & TypeName(Parent) & " Hyperlink=" & TypeName(Hyperlink)
+    L "  LocationName=" & Parent.LocationName
+    L "  LocationURL=" & Left$(Parent.LocationURL, 8) & "..." & Mid$(Parent.LocationURL, InStrRev(Parent.LocationURL, "/"))
+    L "  ScrollBars=" & ScrollBars & " Min=" & MinWidth & "x" & MinHeight & " HSmall=" & HScrollSmallChange & " VSmall=" & VScrollSmallChange & " Cont=" & ContinuousScroll
+    L "  Viewport=" & ViewportLeft & "," & ViewportTop & " w=sw " & (ViewportWidth = ScaleWidth) & " h=sh " & (ViewportHeight = ScaleHeight)
+    L "  Size w=sw " & (Width = ScaleWidth) & " h=sh " & (Height = ScaleHeight) & " Mode=" & ScaleMode & " hWnd " & (hWnd <> 0)
+    If Err.Number Then L "  err " & Err.Number & " " & Err.Description: Err.Clear
+End Sub
+
+Private Sub tmr2_Timer()
+    tmr2.Enabled = False
+    nav = False
+    L "Doc1 still here"
+    L "  quit"
+    Parent.Quit
+End Sub
+
+Private Sub UserDocument_InitProperties()
+    L "Doc1 InitProperties"
+    txt.Text = "init"
+End Sub
+Private Sub UserDocument_ReadProperties(PropBag As PropertyBag)
+    txt.Text = PropBag.ReadProperty("Value", "dflt")
+    L "Doc1 ReadProperties Value=" & txt.Text & " Num=" & PropBag.ReadProperty("Num", -1)
+End Sub
+Private Sub UserDocument_WriteProperties(PropBag As PropertyBag)
+    L "Doc1 WriteProperties Value=" & txt.Text
+    PropBag.WriteProperty "Value", txt.Text, "dflt"
+    PropBag.WriteProperty "Num", 42&, 0
+End Sub
+Private Sub UserDocument_AsyncReadProgress(AsyncProp As AsyncProperty)
+    L "Doc1 AsyncReadProgress " & AsyncProp.PropertyName & " " & AsyncProp.StatusCode
+End Sub
+Private Sub UserDocument_AsyncReadComplete(AsyncProp As AsyncProperty)
+    Dim f As Integer, s As String
+    On Error Resume Next
+    L "Doc1 AsyncReadComplete " & AsyncProp.PropertyName & " type=" & AsyncProp.AsyncType & " status=" & AsyncProp.StatusCode
+    f = FreeFile
+    Open AsyncProp.Value For Input As #f
+    Line Input #f, s
+    Close #f
+    L "  data=" & s
+    If Err.Number Then L "  err " & Err.Number
+    tmr.Enabled = True
+End Sub
+Private Sub mnuItem_Click()
+    L "Doc1 mnuItem_Click"
+End Sub
+Private Sub tmr_Timer()
+    tmr.Enabled = False
+    Dim Step As Long
+    Step = NextStep()
+    L "Doc1 step " & Step & " txt=" & txt.Text
+    On Error GoTo bad
+    Select Case Step
+    Case 1
+        Info
+        MinWidth = 20000: MinHeight = 15000
+        L "  after Min: ScrollBars=" & ScrollBars & " Viewport=" & ViewportLeft & "," & ViewportTop
+        SetViewport 300, 600
+        L "  after SetViewport: " & ViewportLeft & "," & ViewportTop
+        SendMessage hWnd, &H115, 1, 0
+        L "  after WM_VSCROLL: " & ViewportLeft & "," & ViewportTop
+        SendMessage hWnd, &H114, 1, 0
+        L "  after WM_HSCROLL: " & ViewportLeft & "," & ViewportTop
+        If Command$ = "" And Dir(App.Path & "\pause.txt") <> "" Then tmr.Interval = 8000
+        tmr.Enabled = True
+    Case 2
+        tmr.Interval = 700
+        L "  Viewport now " & ViewportLeft & "," & ViewportTop
+        AsyncRead App.Path & "\data.dat", vbAsyncTypeFile, "D"
+    Case 3
+        txt.Text = "changed"
+        PropertyChanged "Value"
+        tmr.Enabled = True
+    Case 4
+        On Error Resume Next
+        Hyperlink.NavigateTo "Doc2.vbd"
+        L "  relative: " & Err.Number & " " & Err.Description
+        On Error GoTo bad
+        Hyperlink.NavigateTo App.Path & "\Doc2.vbd"
+        L "  after NavigateTo"
+        nav = True
+    Case 6
+        Info
+        L "  GoForward"
+        Hyperlink.GoForward
+    Case Else
+        L "  (nothing)"
+    End Select
+    Exit Sub
+bad:
+    L "  error " & Err.Number & " " & Err.Description
+End Sub

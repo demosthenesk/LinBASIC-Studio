@@ -262,6 +262,15 @@ CLASSES["UserControl"] = [NAME, _s("AccessKeys", "", "Misc"), _b("Alignable", Fa
                           P("Public", "enum", 0, "public", "Misc"), RTL,
                           _b("Windowless", False, "Misc")] + [p for p in DRAWING]
 ENUMS["ucbackstyle"] = [(0, "Transparent"), (1, "Opaque")]
+# a user document (.dob, Phase 56): the properties of VB6's UserDocument; HScrollSmallChange / VScrollSmallChange are
+# always written (VB6's .dob files: 225 each)
+CLASSES["UserDocument"] = [NAME, APPEARANCE, _c("BackColor", BTNFACE), _b("ContinuousScroll", True, "Behavior"), FONT,
+                           _c("ForeColor", BTNTEXT),
+                           P("HScrollSmallChange", "int", 225, category="Scale", always=True),
+                           _b("KeyPreview", False, "Misc"), MOUSEICON, MOUSEPOINTER, OLEDROP, _pic("Palette", "Misc"),
+                           _e("PaletteMode", "palettemode", 0, "Misc"), RTL,
+                           _e("ScrollBars", "scrollbars", 3, "Behavior"),
+                           P("VScrollSmallChange", "int", 225, category="Scale", always=True)] + [p for p in DRAWING]
 # a property page (.pag): the dialog of a user control's properties (design time)
 CLASSES["PropertyPage"] = [NAME, APPEARANCE, _c("BackColor", BTNFACE), _s("Caption", "", "Appearance"), FONT,
                            _c("ForeColor", BTNTEXT), MOUSEICON, MOUSEPOINTER, OLEDROP, _pic("Picture", "Appearance"),

@@ -42,6 +42,13 @@ DEFAULTS = {
     "addin_ppwiz_startup": False,  # Add-In Manager: VB 6 Property Page Wizard, Load on Startup (9.2e)
     "ppwiz_skip_intro": False,  # Property Page Wizard: "Skip this screen in the future."
     "ppwiz_no_created": False,  # Property Page Wizard: "Don't show this dialog in the future." (Property Page Created)
+    "addin_axdocwiz_startup": False,  # Add-In Manager: VB 6 ActiveX Doc Migration Wizard, Load on Startup (Phase 56)
+    "axdocwiz_skip_intro": False,  # ActiveX Document Migration Wizard: "Skip this screen in the future."
+    "axdocwiz_no_created": False,  # ... "Don't show this dialog in the future." (ActiveX Document(s) Created)
+    "axdocwiz_comment": False,  # ... "Save current settings as default": Comment out invalid code?
+    "axdocwiz_remove": False,  # ... Remove original forms after conversion?
+    "axdocwiz_dll": False,  # ... Convert to an ActiveX DLL? (else EXE)
+    "axdocwiz_no_summary": False,  # ... the Summary Report: No
     "addin_dowiz_startup": False,  # Add-In Manager: VB 6 Data Object Wizard, Load on Startup (9.2f)
     "dowiz_skip_intro": False,  # Data Object Wizard: "Skip this screen in the future."
     "dowiz_default_uc": False,  # Data Object Wizard: "Save current settings as default": a user control first
@@ -64,6 +71,7 @@ DEFAULTS = {
     "add_form_nodialog": False,
     "add_module_nodialog": False,
     "add_uctl_nodialog": False,
+    "add_udoc_nodialog": False,
     "add_ppage_nodialog": False,
     "startup_default_project": False,
     "run_save": 2,                              # Environment > When a program starts: 0 Save, 1 Prompt, 2 Don't Save

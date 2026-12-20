@@ -33,6 +33,8 @@ KINDS = {
                     "add_uctl_nodialog", "User Controls"),
     "PropertyPage": ("Add PropertyPage", "Proppage", "Property Page", ".pag", "Property Page Files (*.pag)",
                      "add_ppage_nodialog", "Property Pages"),
+    "UserDocument": ("Add User Document", "Userdocs", "User Document", ".dob", "User Document Files (*.dob)",
+                     "add_udoc_nodialog", "User Documents"),
 }
 # the wizards of the .vbz files (VB6's ProgIDs) -> the method of the main window that opens ours
 WIZARDS = {"appwizard6.wizard": "application_wizard", "wizman6.connect": "wizard_manager",

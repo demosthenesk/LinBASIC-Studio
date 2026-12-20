@@ -40,9 +40,9 @@ $CXX -shared -o "$D/vbforms.dll" -Wl,--whole-archive "$K/libvbforms.a" -Wl,--no-
 # entries lb_srv_* (LB_SRV_STUB) that the compiler's stub exports; the runtime's data from vbrt.dll (VB_DLL_IMPORT)
 LD=$(command -v $T-ld) || { echo "$T-ld not found"; exit 1; }
 UUID=$(dirname "$($CC -print-file-name=libuuid.a)")
-for v in "" ocx exe; do
+for v in "" ocx exe doc; do
     case $v in
-        ocx) defs="-DVB_OCX" ;; *) defs="" ;;
+        ocx) defs="-DVB_OCX" ;; doc) defs="-DVB_UDOC" ;; *) defs="" ;;
     esac
     $CC -O1 -w -D__USE_MINGW_ANSI_STDIO=0 -DVB_DLL_IMPORT -DLB_SRV_STUB $defs -I. -c comserver.c -o "$D/cs.o" || exit 1
     objs="$D/cs.o"
@@ -50,8 +50,12 @@ for v in "" ocx exe; do
         $CC -O1 -w -D__USE_MINGW_ANSI_STDIO=0 -DVB_DLL_IMPORT -DVB_OCX -I. -c ocxsrv.c -o "$D/ocxsrv.o" || exit 1
         objs="$objs $D/ocxsrv.o"
     fi
+    if [ "$v" = doc ]; then                    # (Phase 56: the user documents of an ActiveX Document DLL / EXE)
+        $CC -O1 -w -D__USE_MINGW_ANSI_STDIO=0 -DVB_DLL_IMPORT -I. -c udocsrv.c -o "$D/udocsrv.o" || exit 1
+        objs="$objs $D/udocsrv.o"
+    fi
     $LD -r -o "$D/lbsrv${v:+-$v}.o" $objs -L"$UUID" -luuid -lmingwex || exit 1
-    rm -f "$D/cs.o" "$D/ocxsrv.o"
+    rm -f "$D/cs.o" "$D/ocxsrv.o" "$D/udocsrv.o"
 done
 # what tcc links with
 case "$TCC" in /*) ;; */*) TCC="$PWD/$TCC" ;; esac

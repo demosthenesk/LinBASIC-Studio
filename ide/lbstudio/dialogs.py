@@ -250,15 +250,11 @@ class OptionsDialog(QDialog):
         self.show_tpl = {}
         for kind, mn in (("Form", "&Forms"), ("MDIForm", "MDI F&orms"), ("Module", "&Modules"),
                          ("Class", "&Class Modules"), ("UserControl", "&User Controls"),
-                         ("PropertyPage", "P&roperty Pages")):
+                         ("PropertyPage", "P&roperty Pages"), ("UserDocument", "User Document")):
             cb = QCheckBox(mn)
             cb.setChecked(not S[KINDS[kind][5]])
             self.show_tpl[kind] = cb
             tl.addWidget(cb)
-        ud = QCheckBox("User Document")
-        ud.setEnabled(False)                    # (LinBASIC Studio has no user documents)
-        ud.setToolTip("User documents (ActiveX Document projects) are not made by LinBASIC Studio")
-        tl.addWidget(ud)
         top.addWidget(tb)
         f.addRow(top)
         # (MR on Discord, 15/12/2026: as Visual Studio, Notepad++, VS Code)

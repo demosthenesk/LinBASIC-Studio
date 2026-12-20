@@ -1,0 +1,145 @@
+Doc1 Initialize
+Doc1 InitProperties
+Doc1 Resize sw=vw sh=vh
+Doc1 Show
+Doc1 EnterFocus
+Doc1 step 1 txt=init
+  Parent=IWebBrowser2 Hyperlink=Hyperlink
+  LocationName=Doc1.vbd
+  LocationURL=file:///.../Doc1.vbd
+  ScrollBars=3 Min=4800x3600 HSmall=225 VSmall=225 Cont=True
+  Viewport=0,0 w=sw True h=sh True
+  Size w=sw True h=sh True Mode=1 hWnd True
+Doc1 Resize sw=19995 sh=vh
+Doc1 Resize sw=19995 sh=15000
+  after Min: ScrollBars=3 Viewport=0,0
+  after SetViewport: 225,450
+  after WM_VSCROLL: 225,450
+  after WM_HSCROLL: 225,450
+Doc1 step 2 txt=init
+  Viewport now 225,450
+Doc1 AsyncReadProgress D 11
+Doc1 AsyncReadProgress D 13
+Doc1 AsyncReadProgress D 14
+Doc1 AsyncReadProgress D 6
+Doc1 AsyncReadComplete D type=1 status=6
+  data=async data line
+Doc1 step 3 txt=init
+Doc1 step 4 txt=changed
+  relative: 691 Unable to complete navigation
+  after NavigateTo
+Doc1 ExitFocus
+Doc1 EnterFocus
+Doc1 WriteProperties Value=changed
+Doc2 Initialize
+Doc2 InitProperties
+Doc1 ExitFocus
+Doc1 LostFocus
+Doc1 Hide
+Doc1 Terminate
+Doc2 Resize sw=vw sh=vh
+Doc2 Show
+Doc2 EnterFocus
+Doc2 GotFocus
+Doc2 step 5
+  Parent=IWebBrowser2 Hyperlink=Hyperlink
+  LocationName=Doc2.vbd
+  LocationURL=file:///.../Doc2.vbd
+  ScrollBars=3 Min=4800x3600 HSmall=225 VSmall=225 Cont=True
+  Viewport=0,0 w=sw True h=sh True
+  Size w=sw True h=sh True Mode=1 hWnd True
+  GoBack
+Doc1 Initialize
+Doc1 ReadProperties Value=changed Num=42
+Doc2 LostFocus
+Doc2 ExitFocus
+Doc2 Hide
+Doc2 Terminate
+Doc1 Resize sw=vw sh=vh
+Doc1 Show
+Doc1 EnterFocus
+Doc1 step 6 txt=changed
+  Parent=IWebBrowser2 Hyperlink=Hyperlink
+  LocationName=Doc1.vbd
+  LocationURL=file:///.../Doc1.vbd
+  ScrollBars=3 Min=4800x3600 HSmall=225 VSmall=225 Cont=True
+  Viewport=0,0 w=sw True h=sh True
+  Size w=sw True h=sh True Mode=1 hWnd True
+  GoForward
+Doc2 Initialize
+Doc2 InitProperties
+Doc1 ExitFocus
+Doc1 LostFocus
+Doc1 Hide
+Doc1 Terminate
+Doc2 Resize sw=vw sh=vh
+Doc2 Show
+Doc2 EnterFocus
+Doc2 GotFocus
+Doc2 step 7
+  after NavigateTo page
+Doc2 LostFocus
+Doc2 ExitFocus
+Doc2 Hide
+Doc2 Terminate
+Doc2 Initialize
+Doc2 InitProperties
+Doc2 Resize sw=vw sh=vh
+Doc2 Show
+Doc2 EnterFocus
+Doc2 GotFocus
+Doc2 step 8
+  Parent=IWebBrowser2 Hyperlink=Hyperlink
+  LocationName=Doc2.vbd
+  LocationURL=file:///.../Doc2.vbd
+  ScrollBars=3 Min=4800x3600 HSmall=225 VSmall=225 Cont=True
+  Viewport=0,0 w=sw True h=sh True
+  Size w=sw True h=sh True Mode=1 hWnd True
+  Doc1.vbd: 2560 bytes, sum 137161
+  600: 0100000002000000FEFFFFFFFFFFFFFF
+  610: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  620: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  630: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  640: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  650: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  660: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  670: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  680: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  690: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  6A0: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  6B0: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  6C0: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  6D0: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  6E0: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  6F0: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  700: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  710: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  720: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  730: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  740: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  750: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  760: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  770: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  780: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  790: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  7A0: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  7B0: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  7C0: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  7D0: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  7E0: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  7F0: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+  800: 93B2000088000000030008000BF25747
+  810: 200000005F0065007800740065006E00
+  820: 74007800C5890000030008000AF25747
+  830: 200000005F0065007800740065006E00
+  840: 740079005A67000008000500E4906EB7
+  850: 28000000760061006C00750065000700
+  860: 00006300680061006E00670065006400
+  870: 030003006CA00EB898FFFFFF6E007500
+  880: 6D002A00000000000000000000000000
+  Doc2.vbd: 1536 bytes, sum 573247
+  quit
+Doc2 LostFocus
+Doc2 ExitFocus
+Doc2 Hide
+Doc2 Terminate

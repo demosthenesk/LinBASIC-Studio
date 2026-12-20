@@ -1422,8 +1422,9 @@ def t_appwiz92(d):
     w.S["appwiz_no_created"] = True             # no "Application Created" in the test
     npd = NewProjectDialog(w)
     items = [npd.list.item(i).text() for i in range(npd.list.count())]
-    assert items[4:] == ["VB Application Wizard", "VB Wizard Manager", "Addin", "Data Project",
-                         "VB Enterprise Edition Controls"], items    # (VB6 DEV-25: the wizards, then the templates)
+    assert items[4:] == ["VB Application Wizard", "VB Wizard Manager", "ActiveX Document Dll", "ActiveX Document Exe",
+                         "Addin", "Data Project", "VB Enterprise Edition Controls"], items
+    # (VB6 DEV-25: the wizards, then the templates; ActiveX Document Dll / Exe since Phase 56)
     dlg = AppWizard(w)
     assert dlg.windowTitle() == "Application Wizard - Introduction" and not dlg.b_finish.isEnabled()
     dlg.go(1)
@@ -8143,8 +8144,8 @@ def t_templates25(d):
     texts = lambda lw: [lw.item(i).text() for i in range(lw.count())]
     npd = NewProjectDialog(w)
     assert texts(npd.list) == ["Standard EXE", "ActiveX EXE", "ActiveX DLL", "ActiveX Control", "VB Application Wizard",
-                               "VB Wizard Manager", "Addin", "Data Project", "VB Enterprise Edition Controls"], \
-        texts(npd.list)
+                               "VB Wizard Manager", "ActiveX Document Dll", "ActiveX Document Exe", "Addin",
+                               "Data Project", "VB Enterprise Edition Controls"], texts(npd.list)
     pd = TD.ProjectDialog(w, "New Project", start=True)
     assert [pd.tabs.tabText(i) for i in range(3)] == ["New", "Existing", "Recent"] and not pd.dont_show.isHidden()
     assert texts(pd.list) == texts(npd.list)
@@ -8364,7 +8365,7 @@ def t_templates25(d):
 
     def start():
         dlg = w._last_startup
-        dlg.list.setCurrentRow(7)
+        dlg.list.setCurrentRow(9)                # (Data Project, after ActiveX Document Dll / Exe and Addin)
         dlg.b_open.click()
     _QT.singleShot(0, start)
     q = w.startup_dialog()
@@ -10415,7 +10416,134 @@ def t_imgedit45(d):
     done(w)
 
 
-TESTS = {"t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
+
+def t_udoc56(d):
+    """ActiveX Documents (Phase 56): Project > Add User Document (only for an ActiveX EXE / DLL; its .dob as VB6
+    writes a new one), its designer and Properties (ScrollBars, H/VScrollSmallChange), F5 (the document host opens
+    the document of Project Properties > Debugging > Start component), the New Project templates ActiveX Document
+    Dll / Exe, and the ActiveX Document Migration Wizard: the same .dob and .vbp lines as VB6's add-in (oracle
+    VB-TESTS/DEV-56 mw, mw2: tests/ide/axdw56)"""
+    import shutil
+    import subprocess
+    from lbstudio import templdlg
+    from lbstudio.vbmodel import VBProject as Project
+    from lbstudio.axdocwiz import AxDocWizard, ADDIN
+    from lbstudio import axdocwizgen as G
+    from lbstudio.resedit import AddInManagerDialog, AXDOCWIZ, ADDINS, NOT_HERE
+    w = MainWindow()
+    w.show()
+    # ---- Add User Document: grey in a Standard EXE, a new user document in an ActiveX DLL
+    w.update_title()
+    assert not w.a_add_udoc.isEnabled()
+    w.new_project("OleDll")
+    w.update_title()
+    assert w.a_add_udoc.isEnabled()
+    p = w.project
+    m = w.add_module("UserDocument")
+    assert m.name == "UserDocument1" and m.kind == "UserDocument" and m.rel == "UserDocument1.dob"
+    f = w.current_designer()
+    assert f is not None
+    f.place_new("CommandButton", QRect(16, 16, 96, 30), None)
+    f.select([])                                # the user document itself
+    app.processEvents()
+    w.fill_properties()
+    names = [r.name for r in w.props.rows]
+    for n in ("ScrollBars", "HScrollSmallChange", "VScrollSmallChange", "ContinuousScroll"):
+        assert n in names, (n, names)
+    code(w, m, 'Private Sub UserDocument_Show()\n    Open App.Path & "/out.txt" For Output As #1\n'
+               '    Print #1, "doc1 "; TypeName(Parent)\n    Close #1\n    End\nEnd Sub\n')
+    m2 = w.add_module("UserDocument")
+    code(w, m2, 'Private Sub UserDocument_Show()\n    Open App.Path & "/out.txt" For Output As #1\n'
+                '    Print #1, "doc2 "; Parent.LocationName\n    Close #1\n    End\nEnd Sub\n')
+    saves(os.path.join(d, "Class1.cls"), os.path.join(d, "UserDocument1.dob"), os.path.join(d, "UserDocument2.dob"),
+          os.path.join(d, "Docs.vbp"))
+    assert w.save_project_as()
+    dob = open(os.path.join(d, "UserDocument1.dob"), encoding="cp1252").read()
+    assert dob.startswith("VERSION 5.00\nBegin VB.UserDocument UserDocument1 \n") or \
+        dob.startswith("VERSION 5.00\r\nBegin VB.UserDocument UserDocument1 \r\n"), dob[:80]
+    for s in ("HScrollSmallChange=   225", "VScrollSmallChange=   225", "Attribute VB_Creatable = True",
+              "Attribute VB_PredeclaredId = False", "Attribute VB_Exposed = True", "Begin VB.CommandButton Command1"):
+        assert s in dob, (s, dob)
+    vbp = open(os.path.join(d, "Docs.vbp"), encoding="cp1252").read()
+    assert "UserDocument=UserDocument1.dob" in vbp and "UserDocument=UserDocument2.dob" in vbp, vbp
+    # ---- F5: the host opens the first document (no Start component), then the one Project Properties names
+    out = os.path.join(d, "out.txt")
+    w.run_start()
+    wait(w, 120)
+    assert open(out).read().strip() == "doc1 IWebBrowser2", open(out).read()
+    os.remove(out)
+    p.vbp.set("DebugStartupOption", "1")
+    p.vbp.set("DebugStartupComponent", "UserDocument2")
+    w.run_start()
+    wait(w, 120)
+    assert open(out).read().strip() == "doc2 UserDocument2.vbd", open(out).read()
+    done(w)
+    # ---- the templates of File > New Project
+    w = MainWindow()
+    w.show()
+    texts = [t for t, _ in templdlg.entries(w, "Project")]
+    assert "ActiveX Document Dll" in texts and "ActiveX Document Exe" in texts, texts
+    for t, ptype in (("ActiveX Document Dll", "OleDll"), ("ActiveX Document Exe", "OleExe")):
+        q = Project.from_template(os.path.join(templdlg.folder_of(w, "Projects"), t + ".vbp"))
+        assert q.ptype == ptype and [(x.kind, x.name) for x in q.modules] == [("UserDocument", "UserDocument1")]
+    # ---- the ActiveX Document Migration Wizard: an add-in of the Add-In Manager
+    desc = dict(ADDINS)[AXDOCWIZ]
+    assert AXDOCWIZ == ADDIN and NOT_HERE not in desc and not w.a_axdocwiz.isVisible()
+    am = AddInManagerDialog(w)
+    am.state[AXDOCWIZ] = [True, False, False]
+    am._ok()
+    w.apply_addins()
+    assert w.axdocwiz_loaded and w.a_axdocwiz.isVisible() and \
+        w.a_axdocwiz.text() == "ActiveX Document Migration Wizard..."
+    src = os.path.join(HERE, "axdw56")
+    for case, forms, remove, dll, vbpname in (("mw", ["Form1", "Form2"], False, True, "MigTest.vbp"),
+                                              ("mw2", ["Form3"], True, False, "MigTest2.vbp")):
+        cd = os.path.join(d, case)
+        shutil.copytree(os.path.join(src, case, "orig"), cd)
+        w.open_project(os.path.join(cd, vbpname))
+        wz = AxDocWizard(w, quiet=True)
+        assert wz.key == "intro" and [x.name for x in wz.forms] == forms
+        wz.step(1)
+        assert wz.key == "forms"
+        wz.step(1)                              # no form chosen
+        assert wz.key == "forms" and wz.messages[-1] == G.NO_FORM
+        for n in forms:
+            wz.check(n)
+        wz.step(1)
+        assert wz.key == "options" and wz.type_group.isVisibleTo(wz)
+        wz.cb_comment.setChecked(True)
+        wz.cb_remove.setChecked(remove)
+        (wz.rb_dll if dll else wz.rb_exe).setChecked(True)
+        wz.step(1)
+        assert wz.key == "finished"
+        made = wz.finish()
+        assert [c.form for c in made] == forms
+        for n in forms:
+            assert G.FLAGGED.format(n) in wz.messages, wz.messages
+        assert wz.summary_dialog is not None and "[AXDW]" in wz.summary_dialog.text.toPlainText()
+        q = w.project
+        assert q.ptype == ("OleDll" if dll else "OleExe") and q.dirty
+        assert w.save_project()
+        for n in forms:
+            new = G.doc_name(n, remove)
+            got = open(os.path.join(cd, new + ".dob"), "rb").read()
+            want = open(os.path.join(src, case, "expected", new + ".dob"), "rb").read()
+            assert got == want, (new, got, want)
+        v = [ln for ln in open(os.path.join(cd, vbpname), encoding="cp1252").read().splitlines()]
+        assert v[0] == ("Type=OleDll" if dll else "Type=OleExe") and 'Startup="(None)"' in v and \
+            'CompatibleMode="1"' in v and "StartMode=1" in v, v
+        docs = [ln for ln in v if ln.startswith("UserDocument=")]
+        assert docs == [f"UserDocument={G.doc_name(n, remove)}.dob" for n in forms], docs
+        assert any(ln.startswith("Form=") for ln in v) == (not remove), v
+        if case == "mw":                        # (the user documents after the modules, as VB6's .vbp)
+            assert v.index("UserDocument=docForm1.dob") == v.index("Module=Module1; Module1.bas") + 1, v
+        rc = subprocess.run([sys.executable, "-m", "lbvc", "--check", os.path.join(cd, vbpname)],
+                            cwd=os.path.join(ROOT, "compiler"), capture_output=True, text=True)
+        assert rc.returncode == 0, rc.stderr
+    done(w)
+
+
+TESTS = {"t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir,

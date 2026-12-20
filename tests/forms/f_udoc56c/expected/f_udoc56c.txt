@@ -1,0 +1,40 @@
+Doc1 Initialize
+Doc1 InitProperties
+Doc1 Resize sw=vw sh=vh
+Doc1 Show
+Doc1 EnterFocus
+Doc1 step 1 txt=init
+  Parent=IWebBrowser2 Hyperlink=Hyperlink
+  LocationName=Doc1.vbd
+  LocationURL=file:///.../Doc1.vbd
+  ScrollBars=3 Min=4800x3600 HSmall=225 VSmall=225 Cont=True
+  Viewport=0,0 w=sw True h=sh True
+  Size w=sw True h=sh True Mode=1 hWnd True
+Doc1 Resize sw=19995 sh=vh
+Doc1 Resize sw=19995 sh=15000
+  after Min: ScrollBars=3 Viewport=0,0
+  after SetViewport: 225,450
+  after WM_VSCROLL: 225,450
+  after WM_HSCROLL: 225,450
+Doc1 step 2 txt=init
+  Viewport now 225,450
+Doc1 AsyncReadProgress D 11
+Doc1 AsyncReadProgress D 13
+Doc1 AsyncReadProgress D 14
+Doc1 AsyncReadProgress D 6
+Doc1 AsyncReadComplete D type=1 status=6
+  data=async data line
+Doc1 step 3 txt=init
+Doc1 step 4 txt=changed
+  relative: 691 Unable to complete navigation
+  after NavigateTo
+Doc1 ExitFocus
+Doc1 EnterFocus
+Doc1 still here
+  quit
+Doc1 ExitFocus
+Doc1 EnterFocus
+Doc1 ExitFocus
+Doc1 LostFocus
+Doc1 Hide
+Doc1 Terminate
