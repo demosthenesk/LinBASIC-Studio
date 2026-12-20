@@ -16,8 +16,9 @@ def _id(b, p):
     return b[p:end].decode("utf-16-le").upper(), end + 2
 
 
-def read_res(path):
-    """[(type, name, data)]: type and name are an int, or an upper-case str"""
+def read_res(path, lang=False):
+    """[(type, name, data)]: type and name are an int, or an upper-case str; with lang, [(type, name, language, data)]
+    (the LanguageId of the entry: a resource of the .exe keeps it, as VB6 and windres link it)"""
     with open(path, "rb") as f:
         b = f.read()
     out, p = [], 0
@@ -28,8 +29,10 @@ def read_res(path):
         t, q = _id(b, p + 8)
         n, q = _id(b, q)
         data = b[p + hsize:p + hsize + size]
+        q = (q + 3) & ~3
+        lid = struct.unpack_from("<H", b, q + 6)[0] if q + 8 <= p + hsize else 0
         if size or t != 0:
-            out.append((t, n, data))
+            out.append((t, n, lid, data) if lang else (t, n, data))
         p += hsize + size
         p = (p + 3) & ~3
     return out

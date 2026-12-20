@@ -1,0 +1,12 @@
+f_resdlg - the resources of the project's .res (ResFile32) in the program, as VB6 links them into the .exe
+(GitHub issue #14): DialogBoxParam of a DIALOGEX / DIALOG of the .res by number, by name and as "#105" with the
+program's dialog procedure (AddressOf), WM_INITDIALOG (lParam, the first WS_TABSTOP control), the WM_COMMAND
+notifications of an Edit (EN_UPDATE / EN_CHANGE of SetDlgItemText, EN_SETFOCUS, EN_KILLFOCUS), EndDialog's result,
+WM_CLOSE -> WM_COMMAND IDCANCEL of DefDlgProc, Get/SetDlgItemText, Get/SetDlgItemInt, CheckDlgButton,
+IsDlgButtonChecked, MapDialogRect (MS Shell Dlg 8: 6 x 13), CreateDialogParam + DestroyWindow, a missing dialog
+(-1, 1814), FindResource / LoadResource / LockResource / SizeofResource of the program's module, LoadString.
+Oracle: VB-TESTS/ISSUE-14/p2 (VB6 build of this project on Win7-32, out_vb6.txt). VB6 does not align the data of the
+resources it links (4 bytes): its dialogs 104 and 105 landed on 2-byte boundaries and DialogBox / CreateDialog of
+them failed (-1) in VB6's .exe; their lines here are Windows 7's own for the same templates aligned (the win32 build
+of LinBASIC on Win7-32 and the win64 one on Win7-64, lb32 / lb64), as VB6's first build of the probe gave them.
+probe.rc is the source of probe.res (i686-w64-mingw32-windres -O res).

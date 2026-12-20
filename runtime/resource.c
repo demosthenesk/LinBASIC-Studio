@@ -4,11 +4,34 @@
  * GPL-3.0-or-later WITH the LinBASIC Studio Runtime Library Exception (RUNTIME-EXCEPTION). */
 #include "vbrt_int.h"
 #include <strings.h>
+#include <stdlib.h>
 
 static const vb_res *res_tab;
 static vb_i32 res_n;
 
 void vb_res_init(const vb_res *table, vb_i32 n) { res_tab = table; res_n = n; }
+
+/* the resources of the program's own module for FindResource / LoadResource / LoadString and the dialogs of
+   DialogBoxParam / CreateDialogParam on Linux (winapi.inc, forms/winapi_dlg.inc; GitHub issue #14): the index + 1 of
+   type and name (a number, or a name in any case; "#123" is the number 123), 0 if none - *err 1813
+   (ERROR_RESOURCE_TYPE_NOT_FOUND) or 1814 (ERROR_RESOURCE_NAME_NOT_FOUND), as Windows */
+const vb_res *vb_res_at(vb_i32 i) { return i > 0 && i <= res_n ? &res_tab[i - 1] : 0; }
+vb_i32 vb_res_lookup(vb_i32 type_id, const char *type_name, vb_i32 id, const char *name, vb_i32 *err)
+{
+    if (type_name && type_name[0] == '#') { type_id = atoi(type_name + 1); type_name = 0; }
+    if (name && name[0] == '#') { id = atoi(name + 1); name = 0; }
+    int type_seen = 0;
+    for (vb_i32 i = 0; i < res_n; i++) {
+        const vb_res *r = &res_tab[i];
+        if (type_name ? !(r->type_name && !strcasecmp(r->type_name, type_name)) : (r->type_name || r->type_id != type_id))
+            continue;
+        type_seen = 1;
+        if (name ? !(r->name && !strcasecmp(r->name, name)) : (r->name || r->id != id)) continue;
+        return i + 1;
+    }
+    if (err) *err = type_seen ? 1814 : 1813;
+    return 0;
+}
 
 vbobj (*vb_picture_data_hook)(const char *data, vb_i32 n, vb_i32 type);
 

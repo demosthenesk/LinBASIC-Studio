@@ -55,6 +55,9 @@ static int rawin_depth, rawin_loops;                     /* inside a WM_INPUT of
 static vb_i32 tick_ms() { return (vb_i32)(QDateTime::currentMSecsSinceEpoch() & 0x7FFFFFFF); }
 static vb_i32 makelp(int lo, int hi) { return (vb_i32)((vb_u32)(lo & 0xFFFF) | ((vb_u32)(hi & 0xFFFF) << 16)); }
 
+class ApiWnd;
+static vb_i64 dlg_send(ApiWnd *w, vb_i32 msg, vb_i32 wp, vb_i32 lp);   /* (winapi_dlg.inc) */
+static bool dlg_key(ApiWnd *w, QKeyEvent *e, bool down);
 class ApiWnd : public QWidget {
 public:
     vb_i32 h = 0;
@@ -69,6 +72,11 @@ public:
     int lastw = -1, lasth = -1, lastx = INT_MIN, lasty = INT_MIN;
     vb_i32 parent_h = 0;                                 /* the parent (WS_CHILD) or the owner: GetParent */
     QString keytext[256];                                /* the text of a key: WM_CHAR of TranslateMessage */
+    /* a dialog box (winapi_dlg.inc): its procedure, EndDialog's result, the default button, the dialog units */
+    bool dlg = false, modal = false, dlg_end = false, dlg_setfocus = false;
+    vb_i64 dlgproc = 0;
+    vb_i32 dlg_result = 0, dlg_defid = 0, dlg_focus = 0, dlg_cur = 0;   /* (dlg_cur: the control with the focus) */
+    int dlg_bx = 6, dlg_by = 13;
     explicit ApiWnd(QWidget *parent) : QWidget(parent)
     {
         setMouseTracking(true);
@@ -147,6 +155,7 @@ protected:
     }
     void key(QKeyEvent *e, bool down)
     {
+        if (dlg && dlg_key(this, e, down)) return;      /* Enter, Esc of a dialog box */
         key_track(e, down);
         int vk = vk_of_qt(e->key(), e->text());
         if (vk <= 0 || vk > 255) return;
@@ -165,6 +174,7 @@ vb_i64 ApiWnd::send(vb_i32 msg, vb_i32 wp, vb_i32 lp)
 {
     if (destroyed && msg != WM_DESTROY && msg != WM_NCDESTROY) return 0;
     { vb_i64 r; if (sub_api(h, (vb_u32)msg, wp, lp, &r)) return r; }   /* SetWindowSubclass (winapi_ext.inc) */
+    if (dlg) return dlg_send(this, msg, wp, lp);       /* a dialog box: its dialog procedure, then DefDlgProc */
     if (!proc) return 0;
     vb_i32 args[4] = { h, msg, wp, lp };
     QPointer<ApiWnd> keep(this);
@@ -383,8 +393,10 @@ static void wnd_destroy(ApiWnd *w)
     w->send(WM_DESTROY, 0, 0);                  /* (Windows: the window first, then its children) */
     if (!keep) return;
     w->destroyed = true;
-    QList<QPointer<ApiWnd>> kids;
-    for (ApiWnd *k : w->findChildren<ApiWnd *>(QString(), Qt::FindDirectChildrenOnly)) kids << k;
+    QList<QPointer<ApiWnd>> kids;              /* (ApiWnd has no Q_OBJECT: findChildren<ApiWnd *> gave every child
+                                                   widget, the Edit of a dialog too - written past its end) */
+    for (QWidget *c : w->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly))
+        if (auto *k = dynamic_cast<ApiWnd *>(c)) kids << k;
     for (auto &k : kids) if (k) wnd_destroy(k);
     if (!keep) return;
     w->send(WM_NCDESTROY, 0, 0);
@@ -618,8 +630,8 @@ static void wnd_inval(ApiWnd *w, bool erase)
     w->needpaint = true;
     if (erase) w->erase = true;
     if (w->style & 0x02000000) return;          /* WS_CLIPCHILDREN: the children keep theirs */
-    for (ApiWnd *k : w->findChildren<ApiWnd *>(QString(), Qt::FindDirectChildrenOnly))
-        if (!k->destroyed && !k->isHidden()) wnd_inval(k, erase);
+    for (QWidget *c : w->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly))
+        if (auto *k = dynamic_cast<ApiWnd *>(c)) if (!k->destroyed && !k->isHidden()) wnd_inval(k, erase);
 }
 static bool wnd_invalidate(vb_i32 h, bool erase)
 {
@@ -635,7 +647,8 @@ static void wnd_upd(ApiWnd *w)
     if (w->needpaint && w->isVisible() && !w->destroyed) w->send(WM_PAINT, 0, 0);
     if (!keep) return;
     QList<QPointer<ApiWnd>> kids;
-    for (ApiWnd *k : w->findChildren<ApiWnd *>(QString(), Qt::FindDirectChildrenOnly)) kids << k;
+    for (QWidget *c : w->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly))
+        if (auto *k = dynamic_cast<ApiWnd *>(c)) kids << k;
     for (auto &k : kids) if (k && !k->destroyed) wnd_upd(k);
 }
 static bool wnd_update(vb_i32 h)

@@ -250,14 +250,119 @@ static vb_i64 k_GetProcAddress(args *x)
    as GetVersion; other resources of other modules: none (ERROR_RESOURCE_TYPE_NOT_FOUND) */
 #define RES_VER 0x7E5E0010
 static unsigned char res_ver[92];
-static vb_i64 k_FindResource(args *x)
+/* The program's own module (App.hInstance, GetModuleHandle(vbNullString), 0): the resources of its .res (ResFile32,
+   resource.c), as the .exe of VB6 has them (GitHub issue #14) - a handle RES_OWN + 16 * (index + 1) */
+#define RES_OWN 0x7E600000
+static int res_own_module(vb_i64 h) { return h == 0 || h == 0x00400000 || h == vb_app_hinstance(); }
+/* a name of a resource: MAKEINTRESOURCE (below 64K) -> *id, else the name ("#123": the number) */
+static int res_arg(args *x, int i, int wide, vb_i32 *id, char *nm, size_t cap)
 {
+    *id = 0; nm[0] = 0;
+    if (i >= x->n) return 0;
+    vb_dllarg *a = &x->a[i];
+    if (a->kind == VBD_INT && (unsigned long long)a->i < 0x10000) { *id = (vb_i32)a->i; return 1; }
+    if (wide) {
+        const vb_wchar *w = a_wstr(x, i, 1);
+        size_t k = 0;
+        if (!w) return 0;
+        for (; w[k] && k < cap - 1; k++) nm[k] = (char)(w[k] < 128 ? w[k] : '?');
+        nm[k] = 0;
+    } else {
+        char *t = a_str(x, i);
+        if (!t) return 0;
+        snprintf(nm, cap, "%s", t);
+    }
+    if (nm[0] == '#') { *id = atoi(nm + 1); nm[0] = 0; }
+    return 1;
+}
+static vb_i64 res_find(args *x, int iname, int itype, int wide)
+{
+    vb_i32 tid, nid, err = 1813;
+    char tn[256], nn[256];
+    if (!res_arg(x, itype, wide, &tid, tn, sizeof tn) || !res_arg(x, iname, wide, &nid, nn, sizeof nn)) { emu_lasterr = 1813; return 0; }
+    vb_i32 i = vb_res_lookup(tid, tn[0] ? tn : 0, nid, nn[0] ? nn : 0, &err);
+    if (!i) { emu_lasterr = err; return 0; }
+    return RES_OWN + 16 * (vb_i64)i;
+}
+static const vb_res *res_of(vb_i64 h) { return h > RES_OWN && h < RES_OWN + 0x1000000 && !(h & 15) ? vb_res_at((vb_i32)((h - RES_OWN) / 16)) : 0; }
+static vb_i64 k_FindResourceAny(args *x, int wide)
+{
+    if (res_own_module(a_int(x, 0))) return res_find(x, 1, 2, wide);
     if (a_int(x, 2) != 16) { emu_lasterr = 1813; return 0; }
     return RES_VER;
 }
-static vb_i64 k_LoadResource(args *x) { return a_int(x, 1) == RES_VER ? RES_VER : 0; }
+static vb_i64 k_FindResource(args *x) { return k_FindResourceAny(x, 0); }
+static vb_i64 k_FindResourceW(args *x) { return k_FindResourceAny(x, 1); }
+/* FindResourceEx(hModule, lpType, lpName, wLanguage): the language of the .res is not looked at */
+static vb_i64 k_FindResourceExAny(args *x, int wide)
+{
+    if (res_own_module(a_int(x, 0))) return res_find(x, 2, 1, wide);
+    emu_lasterr = 1813;
+    return 0;
+}
+static vb_i64 k_FindResourceExA(args *x) { return k_FindResourceExAny(x, 0); }
+static vb_i64 k_FindResourceExW(args *x) { return k_FindResourceExAny(x, 1); }
+/* LoadString(hInstance, uID, lpBuffer, cchBufferMax) of the program's string table: the characters copied (with a 0
+   after them), 0 if there is no such string; LoadStringW with cchBufferMax 0: a pointer to the string (not ended
+   by a 0), its length */
+static vb_i64 res_string(vb_i32 uid, const unsigned char **p)
+{
+    vb_i32 i = vb_res_lookup(6, 0, ((uid >> 4) & 0xFFF) + 1, 0, 0);
+    const vb_res *r = vb_res_at(i);
+    if (!r) return 0;
+    const unsigned char *q = r->data, *end = r->data + r->size;
+    for (int k = 0; k < 16 && q + 2 <= end; k++) {
+        int len = q[0] | q[1] << 8;
+        q += 2;
+        if (k == (uid & 15)) { *p = q; return q + 2 * len <= end ? len : 0; }
+        q += 2 * len;
+    }
+    return 0;
+}
+static vb_i64 k_LoadStringA(args *x)
+{
+    const unsigned char *p = 0;
+    vb_i64 len = res_own_module(a_int(x, 0)) ? res_string((vb_i32)a_int(x, 1), &p) : 0;
+    vb_i64 cap = a_int(x, 3);
+    char *b = a_str(x, 2);
+    if (!b || cap <= 0) return 0;
+    if (!len) { b[0] = 0; return 0; }
+    vb_i32 mk = vb_mark();
+    vbs t = vb_stmp((vb_i32)len);
+    for (vb_i64 k = 0; k < len; k++) t.p[k] = (vb_wchar)(p[2 * k] | p[2 * k + 1] << 8);
+    int an = 0; char *c = vb_stoansi(t, &an);
+    if (an > cap - 1) an = (int)cap - 1;
+    memcpy(b, c, (size_t)an); b[an] = 0;
+    vb_release(mk);
+    return an;
+}
+static vb_i64 k_LoadStringW(args *x)
+{
+    const unsigned char *p = 0;
+    vb_i64 len = res_own_module(a_int(x, 0)) ? res_string((vb_i32)a_int(x, 1), &p) : 0;
+    vb_i64 cap = a_int(x, 3);
+    if (cap == 0) {
+        vb_i64 *pp = (vb_i64 *)a_ptr(x, 2, 4);
+        if (pp && len) { vb_i32 v = (vb_i32)vb_varptr((void *)p, (vb_i32)len * 2); memcpy(pp, &v, 4); }
+        return len;
+    }
+    vb_wchar *b = (vb_wchar *)a_ptr(x, 2, (vb_i32)(cap > 0 ? cap * 2 : 2));
+    if (!b || cap <= 0) return 0;
+    if (len > cap - 1) len = cap - 1;
+    for (vb_i64 k = 0; k < len; k++) b[k] = (vb_wchar)(p[2 * k] | p[2 * k + 1] << 8);
+    b[len] = 0;
+    return len;
+}
+static vb_i64 k_LoadResource(args *x)
+{
+    vb_i64 h = a_int(x, 1);
+    if (res_of(h)) return h;
+    return h == RES_VER ? RES_VER : 0;
+}
 static vb_i64 k_LockResource(args *x)
 {
+    const vb_res *r = res_of(a_int(x, 0));
+    if (r) return vb_varptr((void *)r->data, r->size > 0 ? r->size : 1);
     if (a_int(x, 0) != RES_VER) return 0;
     unsigned char *b = res_ver;
     memset(b, 0, sizeof res_ver);
@@ -268,7 +373,12 @@ static vb_i64 k_LockResource(args *x)
     memcpy(b + 40, f, sizeof f);                /* VS_FIXEDFILEINFO: 6.1.7601.17514, VOS_NT_WINDOWS32, VFT_DLL */
     return vb_varptr(b, (vb_i32)sizeof res_ver);
 }
-static vb_i64 k_SizeofResource(args *x) { return a_int(x, 1) == RES_VER ? (vb_i64)sizeof res_ver : 0; }
+static vb_i64 k_SizeofResource(args *x)
+{
+    const vb_res *r = res_of(a_int(x, 1));
+    if (r) return r->size;
+    return a_int(x, 1) == RES_VER ? (vb_i64)sizeof res_ver : 0;
+}
 /* ole32: CoCreateInstance(rclsid, pUnkOuter, dwClsContext, riid, ppv) of a class no program here has (the classes of
    the runtime: New / CreateObject) - REGDB_E_CLASSNOTREG; CreateStreamOnHGlobal(hGlobal, fDeleteOnRelease, ppstm):
    no IStream (E_OUTOFMEMORY: ucShellBrowse then draws its ratings as text) */
@@ -2600,7 +2710,9 @@ static const struct { const char *lib, *name; apifn fn; } apis2[] = {
     { "kernel32", "GetCurrentThreadId", k_GetCurrentThreadId },
     { "kernel32", "LoadLibraryA", k_LoadLibraryA }, { "kernel32", "LoadLibrary", k_LoadLibraryA },
     { "kernel32", "FreeLibrary", ret1 }, { "kernel32", "GetProcAddress", k_GetProcAddress },
-    { "kernel32", "FindResourceW", k_FindResource }, { "kernel32", "FindResourceA", k_FindResource },
+    { "kernel32", "FindResourceW", k_FindResourceW }, { "kernel32", "FindResourceA", k_FindResource },
+    { "kernel32", "FindResourceExA", k_FindResourceExA }, { "kernel32", "FindResourceEx", k_FindResourceExA },
+    { "kernel32", "FindResourceExW", k_FindResourceExW },
     { "kernel32", "FindResource", k_FindResource }, { "kernel32", "LoadResource", k_LoadResource },
     { "kernel32", "LockResource", k_LockResource }, { "kernel32", "SizeofResource", k_SizeofResource },
     { "kernel32", "FreeResource", ret0 },
@@ -2695,7 +2807,7 @@ static const struct { const char *lib, *name; apifn fn; } apis2[] = {
     { "ole32", "CoTaskMemFree", o_CoTaskMemFree }, { "ole32", "CoTaskMemAlloc", o_CoTaskMemAlloc },
     { "ole32", "CoTaskMemRealloc", ret0 }, { "oleaut32", "VariantCopy", o_VariantCopy }, { "oleaut32", "VariantClear", o_VariantClear },
     { "oleaut32", "VariantInit", o_VariantClear }, { "oleaut32", "VariantCopyInd", o_VariantCopy },   /* (no VT_BYREF here) */
-    { "user32", "LoadStringW", ret0 }, { "user32", "LoadStringA", ret0 },
+    { "user32", "LoadStringW", k_LoadStringW }, { "user32", "LoadStringA", k_LoadStringA }, { "user32", "LoadString", k_LoadStringA },
     { "ole32", "CoCreateGuid", o_CoCreateGuid },
     { "ole32", "CoInitialize", ret0 }, { "ole32", "CoUninitialize", ret0 },
     { "winmm", "timeBeginPeriod", ret0 }, { "winmm", "timeEndPeriod", ret0 }, { "winmm", "midiOutGetNumDevs", ret0 },

@@ -2643,6 +2643,7 @@ static vb_i64 w_timeKillEvent(vb_i32 argc, vb_dllarg *a)
 #include "winapi_ctl.inc"
 #include "apimenu.inc"
 #include "otherwnd.inc"
+#include "winapi_dlg.inc"
 
 static const ApiName gui_user32[] = {
     /* (16/12/2026: the scroll bars of a window - winapi_ext.inc) */
@@ -3003,6 +3004,8 @@ static vb_apiext gui_api(const char *lib, const char *name)
     if (!strcmp(lib, "user32"))
         for (auto &e : gui_other_windows) if (!strcmp(e.n, name)) { ensure_app(); return e.f; }
 #ifndef _WIN32
+    if (!strcmp(lib, "user32"))                 /* the dialog boxes (winapi_dlg.inc) */
+        for (auto &e : gui_dlg) if (!strcmp(e.n, name)) { ensure_app(); return e.f; }
     for (size_t i = 0; i < sizeof gui_ext / sizeof *gui_ext; i++)
         if (!strcmp(gui_ext[i].n, name)) { ensure_app(); return gui_ext[i].f; }
     if (!strcmp(lib, "hhctrl.ocx") && (!strcmp(name, "HtmlHelpA") || !strcmp(name, "HtmlHelp") || !strcmp(name, "HtmlHelpW"))) {

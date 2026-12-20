@@ -1,0 +1,7 @@
+Type=Exe
+Module=MProbe; MProbe.bas
+ResFile32="probe.res"
+Startup="Sub Main"
+ExeName32="ResDlg.exe"
+Name="ResDlg"
+CompilationType=0

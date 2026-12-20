@@ -1018,6 +1018,8 @@ vbvar vb_getallsettings(vbs app, vbs section);
 typedef struct vb_res { vb_i32 type_id; const char *type_name; vb_i32 id; const char *name;
                         const unsigned char *data; vb_i32 size; } vb_res;
 void vb_res_init(const vb_res *table, vb_i32 n);
+const vb_res *vb_res_at(vb_i32 i);                 /* the program's own resources (FindResource, dialogs) */
+vb_i32 vb_res_lookup(vb_i32 type_id, const char *type_name, vb_i32 id, const char *name, vb_i32 *err);
 vbs vb_loadresstring(vb_i32 id);
 vbvar vb_loadresdata(vbvar id, vbvar type);
 vbobj vb_loadrespicture(vbvar id, vb_i32 format);

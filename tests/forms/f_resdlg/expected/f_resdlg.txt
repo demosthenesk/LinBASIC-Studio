@@ -1,0 +1,56 @@
+same module=True
+d1 WM_INITDIALOG lParam=1234 caption=Probe Dialog focus-ctl=1001
+d1 ctl 1001=1001 ctl 999=0
+d1 static=Enter text: button=OK
+d1 MapDialogRect 15 16 150 81
+d1 WM_COMMAND id=1001 code=1024
+d1 WM_COMMAND id=1001 code=768
+d1 text=Default text
+d1 WM_COMMAND id=1001 code=256
+d1 WM_COMMAND id=1001 code=1024
+d1 WM_COMMAND id=1001 code=768
+d1 WM_COMMAND id=1 code=0
+d1 OK text=typed
+d1 WM_COMMAND id=1001 code=512
+d1 WM_DESTROY
+d1 ret=1
+d2 WM_INITDIALOG lParam=5 caption=Second Dialog
+d2 WM_COMMAND id=2002 code=1024
+d2 WM_COMMAND id=2002 code=768
+d2 text=-42
+d2 signed=-42 ok=1
+d2 unsigned=0 ok=0
+d2 WM_COMMAND id=2002 code=1024
+d2 WM_COMMAND id=2002 code=768
+d2 unsigned2=77 ok=1
+d2 checked0=0
+d2 checked1=1
+d2 WM_CLOSE
+d2 WM_COMMAND id=2 code=0
+d2 WM_DESTROY
+d2 ret=7 err=0
+d3 WM_INITDIALOG caption=Old Edit static=
+t108 ret=33 err=0
+d3 WM_INITDIALOG caption=Old Check static=
+t109 ret=33 err=0
+d3 WM_INITDIALOG caption=Named static=Named dialog
+d3 ret=33
+d3 WM_INITDIALOG caption=Number 105 static=Dialog 105
+d3b ret=33
+d4 WM_INITDIALOG lParam=99
+d4 window=True IsWindow=1 caption=Modeless static=Modeless text
+d4 WM_DESTROY
+d4 after IsWindow=0
+missing ret=-1 err=1814
+dialog 101 found=True size=256
+dialog NAMEDDLG found=True size=132
+MYDATA found=True size=7
+MYDATA bytes=41424344454600
+string block 1 found=True size=112
+LoadString 10=27 Hello from the string table
+LoadString 11 cap5=4 Seco
+LoadString 12=0
+LoadResString 10=Hello from the string table
+dialog 77 found=False err=1814
+type 77 found=False err=1813
+end

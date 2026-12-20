@@ -1,6 +1,6 @@
 # LinBASIC Studio - lbvc driver: VB6 project -> C -> native executable
 # Copyright (C) 2026 Demosthenes Koptsis. GPL-3.0-or-later.
-import argparse, json, os, re, shutil, subprocess, sys, tempfile
+import argparse, json, os, re, shutil, struct, subprocess, sys, tempfile
 
 from .lexer import VBError
 from .parser import parse_module
@@ -603,6 +603,7 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
             rp = pr.resolve(res)
             if os.path.exists(rp):
                 app['res'] = read_res(rp)
+                app['res_path_comp'] = rp       # (a server tcc makes: its resources too, peres.py - GitHub issue #14)
         elif res:
             from .project.resfile import read_res
             rp = pr.resolve(res)
@@ -746,6 +747,7 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
         len(inputs) == 1 and _is_vbp(inputs[0]) and
         (pr.section_get('LinBASIC', 'PluginHost') or '').strip().lower() in ('1', 'true', 'yes'))
     csrc.resfile = app.get('res_path') if isinstance(app, dict) else None
+    csrc.resfile_comp = app.get('res_path_comp') if isinstance(app, dict) else None
     csrc.units = tuple(units)
     csrc.infos = tuple(comps)
     csrc.component = component
@@ -1224,6 +1226,7 @@ def build_exe_windows_tcc(csrc, out, rt, target, ec=False):
         r = subprocess.run(cmd, capture_output=True, text=True, **NO_WINDOW)
         if r.returncode != 0:
             link_failed(r, csrc)
+    tcc_add_res(out, [], getattr(csrc, 'resfile', None))
     dest = os.path.dirname(os.path.abspath(out))
     for n in libs:
         shutil.copyfile(os.path.join(dlld, n + '.dll'), os.path.join(dest, n + '.dll'))
@@ -1233,6 +1236,32 @@ def build_exe_windows_tcc(csrc, out, rt, target, ec=False):
         subprocess.run([tcc, '-B' + tdir, '-impdef', out, '-o', os.path.splitext(out)[0] + '.def'],
                        capture_output=True, text=True, **NO_WINDOW)
     return out
+
+
+def tcc_add_res(out, own, rp):
+    """the resources of a PE that tcc linked (tcc links none): the project's .res (ResFile32), every resource with its
+    type, name and language, as VB6 links it into the .exe (GitHub issue #14: DialogBoxParam(App.hInstance, 101 ...)
+    of a dialog of the .res gave 1812, no resource section), and own = [(type, id, bytes)] of lbvc (the TYPELIB of a
+    server), which win over the .res's of the same type and id; True if they went in"""
+    from . import peres
+    from .project.resfile import read_res
+    res = []
+    try:
+        if rp and os.path.isfile(rp):
+            res = read_res(rp, lang=True)
+    except (OSError, ValueError, struct.error) as e:
+        sys.stderr.write(f"lbvc: warning: {os.path.basename(rp)} cannot be read ({e}); its resources are not in the "
+                         f"{os.path.basename(out)}\n")
+    mine = {(t, i) for t, i, _ in own}
+    res = [r for r in res if (r[0], r[1]) not in mine] + [(t, i, 0, d) for t, i, d in own]
+    if not res:
+        return False
+    try:
+        peres.add_resources(out, res)
+        return True
+    except (OSError, peres.PeResError, struct.error) as e:
+        sys.stderr.write(f"lbvc: warning: the resources are not linked into {os.path.basename(out)} ({e})\n")
+        return False
 
 
 def windows_res_object(csrc, target, td):
@@ -1439,13 +1468,15 @@ def build_server_windows_tcc(csrc, out, rt, target, ec=False):
             link_failed(r, csrc)
     # the type library inside the server too (TYPELIB 1), as VB6 links it: LoadTypeLibEx of the .dll itself (FtaGuy's
     # LayeredImageSDK loads its plugins without registration). The .tlb next to it stays: comserver.c registers it
-    from . import peres
+    # The project's .res goes in with it (its LoadResString / LoadResData stay the table of the server's unit)
     try:
         with open(os.path.splitext(out)[0] + '.tlb', 'rb') as fh:
-            peres.add_resources(out, [('TYPELIB', 1, fh.read())])
-    except (OSError, peres.PeResError) as e:
+            tlb = fh.read()
+    except OSError as e:
+        tlb = None
         sys.stderr.write(f"lbvc: warning: the type library is not inside {os.path.basename(out)} ({e}); "
                          f"it is the .tlb next to it\n")
+    tcc_add_res(out, [('TYPELIB', 1, tlb)] if tlb else [], getattr(csrc, 'resfile_comp', None))
     dest = os.path.dirname(os.path.abspath(out))
     for n in libs:
         shutil.copyfile(os.path.join(dlld, n + '.dll'), os.path.join(dest, n + '.dll'))

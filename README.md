@@ -68,6 +68,25 @@
 > arguments.` ...), `msxml6.dll`'s own texts and source for a document of version 6.0, `transformNode(Nothing)` error
 > 5, the parse errors of an unfinished document (`The following tags were not closed: a, b.`) - checked against VB6
 > with Microsoft's MSXML on Windows 7 (some 1500 lines of tests).
+> **The resource file of the project is in the program, as VB6 links it** (GitHub issue #14). A Windows program made
+> by the bundled Tiny C Compiler (LinBASIC Studio on Windows, the AppImage without mingw-w64) had no resources at all,
+> so `DialogBoxParam(App.hInstance, 101, ...)` of a dialog of the `.res` (`ResFile32`) gave -1 and error 1812: every
+> resource of the `.res` is now in the `.exe` with its type, name and language (also in an ActiveX DLL / OCX, beside
+> its type library), as in the builds of mingw-w64. On Linux the program's module (`App.hInstance`,
+> `GetModuleHandle(vbNullString)`) has them too: `FindResource` / `FindResourceEx` / `LoadResource` /
+> `LockResource` / `SizeofResource` / `LoadString`, and the **dialog boxes of user32** - `DialogBoxParam`,
+> `DialogBoxIndirectParam`, `CreateDialogParam`, `CreateDialogIndirectParam` (A and W) of a `DIALOG` or `DIALOGEX`
+> template (by number, name or "#105"), the program's dialog procedure (`AddressOf`) with `WM_INITDIALOG` (its
+> lParam, the focus on the first tab stop, an Edit's text selected), the notifications of the controls
+> (`EN_UPDATE` / `EN_CHANGE` / `EN_SETFOCUS` / `EN_KILLFOCUS`, `BN_CLICKED`), Enter (the default push button), Esc
+> and closing the window (`WM_COMMAND IDCANCEL` of `DefDlgProc`), `EndDialog`'s result, `GetDlgItemText` /
+> `SetDlgItemText`, `GetDlgItemInt` / `SetDlgItemInt`, `CheckDlgButton` / `IsDlgButtonChecked` /
+> `CheckRadioButton`, `MapDialogRect` (MS Shell Dlg 8: 6 x 13 pixels per 4 x 8 dialog units, as Windows 7),
+> `IsDialogMessage`, `DefDlgProc`; a missing dialog gives -1 and error 1814, as Windows. Checked against VB6 on
+> Windows 7 (test `tests/forms/f_resdlg`). VB6 itself does not align the data of the resources it links: a dialog
+> whose data lands on a 2-byte boundary fails in VB6's `.exe` (-1); LinBASIC aligns them, so it opens. Fixed on the
+> way (Linux): `DestroyWindow` / `InvalidateRect` / `UpdateWindow` of a window of the program's class that has
+> controls of the classes of Windows (an Edit, a Button made by `CreateWindowEx`) wrote past those controls.
 
 > **2.1.6**: **Replication: the changes of the design reach the replicas.** A Design Master records each change
 > of its design in `MSysSchChange` as Jet 4 records it - a new table, a table made replicable or local later
