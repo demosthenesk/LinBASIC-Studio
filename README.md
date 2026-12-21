@@ -4,7 +4,7 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
-> **Since 2.1.7**: **ActiveX Documents** (Phase 56): ActiveX Document DLL and EXE projects with their user
+> **2.1.8**: **ActiveX Documents** (Phase 56): ActiveX Document DLL and EXE projects with their user
 > documents (`.dob`), as VB6 makes them. On Linux the program is a document host of its own that opens the `.vbd`
 > files, navigates between documents and web pages (Back, Forward) and asks "save changes?"; for Windows the
 > project is also made as the COM server that Internet Explorer opens, as VB6's (32-bit and 64-bit). The events,
@@ -790,10 +790,10 @@ Each zip also has `README.md`, `LICENSE` and `licenses/`, the licenses of the th
 it carries. The AppImage runs on Ubuntu 24.04 and other current x86-64 Linux distributions:
 
 ```sh
-unzip LinBASIC-Studio-2.1.7-linux-x86_64.zip
-cd LinBASIC-Studio-2.1.7-linux-x86_64
-chmod +x LinBASIC-Studio-2.1.7-x86_64.AppImage
-./LinBASIC-Studio-2.1.7-x86_64.AppImage
+unzip LinBASIC-Studio-2.1.8-linux-x86_64.zip
+cd LinBASIC-Studio-2.1.8-linux-x86_64
+chmod +x LinBASIC-Studio-2.1.8-x86_64.AppImage
+./LinBASIC-Studio-2.1.8-x86_64.AppImage
 ```
 
 ## Quick start
@@ -810,9 +810,9 @@ chmod +x LinBASIC-Studio-2.1.7-x86_64.AppImage
 **On the command line**
 
 ```sh
-./LinBASIC-Studio-2.1.7-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
+./LinBASIC-Studio-2.1.8-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
 ./hello
-./LinBASIC-Studio-2.1.7-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
+./LinBASIC-Studio-2.1.8-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
 ```
 
 A program with forms gets `libvbforms.so` next to it and uses the Qt 6 of the computer when it runs on
@@ -825,7 +825,7 @@ Documents folder or a USB stick (not *Program Files*), and start `LinBASIC Studi
 installed, and the settings stay in the `settings` folder next to it.
 
 ```
-LinBASIC-Studio-2.1.7-win64\
+LinBASIC-Studio-2.1.8-win64\
   LinBASIC Studio.exe   the IDE
   lbvc.cmd              the compiler:  lbvc MyProject.vbp -o MyProject.exe
   python\               Python 3.8 with PyQt5 and QScintilla (the IDE)
@@ -1764,7 +1764,7 @@ df.SubmitChanges "Provider=Microsoft.Jet.OLEDB.4.0;Data Source=C:\data\shop.mdb"
 * **The wire:** the RDS Transport Protocol of Microsoft (`[MS-ADTG]`): `POST /msadc/msadcs.dll/ProgID.Method`
   with the arguments as `application/x-varg` MIME parts, a recordset as an *Advanced Data TableGram*. A LinBASIC
   program works with the `msadcs.dll` of an IIS on Windows, and VB6 programs work with LinBASIC's server.
-* **The server `lbrdsd`** (`runtime/db/lbrdsd`; on Linux the AppImage has it: `LinBASIC-Studio-2.1.7-x86_64.AppImage
+* **The server `lbrdsd`** (`runtime/db/lbrdsd`; on Linux the AppImage has it: `LinBASIC-Studio-2.1.8-x86_64.AppImage
   --lbrdsd`): `lbrdsd -p 8080 -m 'C:\data=/srv/data'` answers
   `RDSServer.DataFactory` (`Query`, `SubmitChanges`, `CreateRecordSet`) and `AdvancedDataFactory` (`Execute`,
   `Synchronize`) over the ADO of LinBASIC Studio, so it opens `.mdb` files and ODBC data sources; `-m` puts a folder

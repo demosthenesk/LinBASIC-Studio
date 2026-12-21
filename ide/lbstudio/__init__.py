@@ -71,4 +71,4 @@ if "PyQt6" not in _sys.modules:
         _qt5_as_qt6()
 
 APP_NAME = "LinBASIC Studio"
-VERSION = "2.1.7"
+VERSION = "2.1.8"
