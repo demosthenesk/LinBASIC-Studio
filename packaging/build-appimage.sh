@@ -9,6 +9,7 @@
 # The AppImage: Python 3.12 + PyQt6 + QScintilla (the IDE), the compiler lbvc, the runtime
 # (libvbrt.a, libvbdb.a, libvbforms.so) and the Tiny C Compiler (runtime/tcc-linux), so that
 # the programs are built without gcc on the computer. The licenses: licenses/README.md.
+# Direct3D 11 of the programs (DXVK, vkd3d): from the cache of packaging/build-d3d11.sh, when it was run before.
 set -euo pipefail
 
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
@@ -223,6 +224,21 @@ for d in /usr/lib/x86_64-linux-gnu /lib/x86_64-linux-gnu; do
     break
   fi
 done
+
+# Direct3D 11 of the Linux programs (Phase 58): DXVK-native (zlib) and vkd3d's HLSL compiler (LGPL-2.1-or-later, as
+# shared libraries that may be replaced), built before by packaging/build-d3d11.sh into its cache - nothing is
+# fetched here. The runtime (runtime/forms/d3d11.inc) loads them from $APPDIR/usr/lib when a program run from the
+# IDE first calls Direct3D 11; lbvc --package copies them from here into the lib/ of a program. Their licenses:
+# licenses/d3d11 (with all of licenses/ above), the versions and checksums: licenses/d3d11/VERSIONS.txt
+D3D11_CACHE="${LINBASIC_D3D11_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/linbasic-studio/d3d11}"
+D3D11_LIBS="libdxvk_d3d11.so.0 libdxvk_dxgi.so.0 libvkd3d-utils.so.1 libvkd3d-shader.so.1 libvkd3d.so.1"
+if ( cd "$D3D11_CACHE/lib" 2>/dev/null && ls $D3D11_LIBS >/dev/null 2>&1 ); then
+  for l in $D3D11_LIBS; do cp -L "$D3D11_CACHE/lib/$l" "$APPDIR/usr/lib/"; done
+  mkdir -p "$SHARE/licenses/d3d11" && cp "$D3D11_CACHE/VERSIONS.txt" "$SHARE/licenses/d3d11/"
+  echo "   + Direct3D 11: DXVK, vkd3d ($D3D11_CACHE)"
+else
+  echo "   (no Direct3D 11 for the programs: packaging/build-d3d11.sh builds it into $D3D11_CACHE)"
+fi
 
 # --------------------------------------------------------- pre-compile .pyc
 "$APPDIR/usr/bin/python3.12" -I -m compileall -q -j0 "$APPDIR/usr/lib/python3.12" "$SHARE/ide" "$SHARE/compiler" \

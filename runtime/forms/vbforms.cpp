@@ -5030,11 +5030,18 @@ static void set_client(vbobj o, double cw, double ch, bool event)
     st->winw = cw + frame_w(st); st->winh = ch + frame_h(st);
     if (changed && event && st->loaded && st->shown_once) fire_form(o, "resize");
 }
-/* the window gets its real size in whole pixels when it is shown: ClientHeight 2000 -> 1995 (f_win) */
+/* the window gets its real size in whole pixels when it is shown: ClientHeight 2000 -> 1995 (f_win). VB6 rounds the
+   corners of the client area of the .frm (ClientLeft / ClientTop and those plus ClientWidth / ClientHeight) to pixels,
+   not the size: 2316 at ClientTop 456 -> 155 px, at ClientTop 345 -> 154 (Phase 58, VB6 oracle f_geo58 - a form made
+   at 120 DPI, wqweto's VBD3D11 tutorials). A size in whole pixels stays as it is wherever the corner is */
+static double snap_px(double at, double size)
+{
+    return (double)(std::lround((at + size) / TPP) - std::lround(at / TPP)) * TPP;
+}
 static void snap_client(vbobj o)
 {
     FormState *st = fstate(o);
-    set_client(o, std::floor(st->clientw / TPP) * TPP, std::floor(st->clienth / TPP) * TPP, false);
+    set_client(o, snap_px(st->left, st->clientw), snap_px(st->top, st->clienth), false);
     st->norm_cw = st->clientw; st->norm_ch = st->clienth;
 }
 /* Width/Height/Move: the window is that size in pixels; the client area is what the frame leaves */
@@ -6677,7 +6684,10 @@ static vb_i64 u_GetClientRect(vb_i32 argc, vb_dllarg *a)
         }
     }
     QWidget *c = client_of(w);
-    r[2] = c->width(); r[3] = c->height();
+    /* (inside the border a control draws in its widget: a PictureBox of BorderStyle 1, 160 x 100 -> 156 x 96, as
+       VB6 - Phase 58, VB6 oracle d11_t02p: the viewport of a swap chain in Picture1) */
+    QRect cr = c->contentsRect();
+    r[2] = cr.width(); r[3] = cr.height();
     ws_client_adjust((vb_i32)A(&a[0]), r);
     return 1;
 }
@@ -7122,9 +7132,15 @@ static void appactivate_hook(vbs title)
 }
 
 static vb_apiext dx8_api(const char *lib, const char *name);   /* dx8.inc: the procedures of dx8vb.dll (Phase 20) */
+#ifndef _WIN32
+static vb_apiext d3d_api(const char *lib, const char *name);    /* (d3d11.inc: d3d11, dxgi, d3dcompiler_47, Phase 58) */
+#endif
 static vb_apiext api_hook(const char *lib, const char *name)
 {
     if (vb_apiext f = gui_api(lib, name)) return f;
+#ifndef _WIN32
+    if (vb_apiext f = d3d_api(lib, name)) return f;
+#endif
     if (vb_apiext f = dx8_api(lib, name)) return f;
     if (!strcmp(lib, "gdi32")) {
         static const struct { const char *n; vb_apiext f; } t[] = {
@@ -7539,6 +7555,7 @@ extern "C" void vbf_run(void)
 #include "dx.inc"
 #include "shellimg.inc"
 #include "shellns.inc"
+#include "d3d11.inc"
 #include "shellops.inc"
 #include "shellsrch.inc"
 #include "realdc.inc"
@@ -7613,14 +7630,16 @@ static struct Init {
 #ifndef _WIN32
         vb_api_first = shellops_first;           /* (20.20: the shell's file operations, drag and drop, clipboard) */
         vb_ws_timer_hook = ws_timer_hook;
-        vb_ownif_nslots = shx_nslots;
+        vb_ownif_nslots = d3_nslots_chain;
 #endif
         vb_ds_changed_ctls_hook = ds_changed_ctls;
         vb_obj_inner = uctl_inner;
 #ifndef _WIN32
         vb_comhost_started_hook = comhost_watch;
         vb_objptr_hook = imlo_objptr;
-        vb_vtcall_hook = shns_vtcall;
+        vb_vtcall_hook = d3_vtcall_chain;        /* (Direct3D 11 of d3d11.inc, then the shell's objects) */
+        vb_ownif_rawobj = d3_rawobj;
+        vb_typeof_hook = d3_typeof;
         vb_com_class_hook = shell_com_class;
 #else
         vb_hwnd_foreign = hwnd_foreign;

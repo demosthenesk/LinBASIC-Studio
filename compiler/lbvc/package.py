@@ -216,6 +216,10 @@ def license_files(csrc, target, icu=False, appimage=False):
     from .driver import uses_web
     if target == 'linux' and uses_web(csrc) and uses_forms(csrc, target):    # Qt WebEngine: Chromium (Phase 34)
         out += [(os.path.join(lic, 'Chromium-BSD-3-Clause.txt'), 'Chromium-BSD-3-Clause.txt')]
+    from .driver import uses_d3d11
+    if target == 'linux' and uses_d3d11(csrc):  # Direct3D 11: DXVK, vkd3d (Phase 58)
+        d = os.path.join(lic, 'd3d11')
+        out += [(os.path.join(d, f), 'd3d11/' + f) for f in sorted(os.listdir(d)) if os.path.isfile(os.path.join(d, f))]
     for s, _ in out:
         if not os.path.exists(s):
             raise SystemExit(f"lbvc: {s} not found (the licenses that go with a program: LinBASIC Studio is "
@@ -255,6 +259,15 @@ def license_note(csrc, target, title, qt_libs=(), appimage=False):
         lines += ['', 'The cryptography of Windows (CryptoAPI, crypt32, bcrypt, ncrypt, SChannel): OpenSSL 3 (The OpenSSL',
                   'Project), Apache-2.0 (licenses/OpenSSL-Apache-2.0.txt), lib/libcrypto.so.3, lib/libssl.so.3 and',
                   'lib/ossl-modules/legacy.so, loaded as shared libraries. Source: https://github.com/openssl/openssl']
+    from .driver import uses_d3d11
+    if target == 'linux' and uses_d3d11(csrc):
+        lines += ['', 'Direct3D 11: DXVK (Philip Rebohle and others), zlib license (licenses/d3d11/DXVK-zlib.txt, with the',
+                  'MIT licenses of dxbc-spirv and libdisplay-info and the licenses of the headers of Vulkan, SPIR-V and',
+                  'DirectX it was built with), lib/libdxvk_d3d11.so.0, lib/libdxvk_dxgi.so.0; vkd3d (the vkd3d project),',
+                  'LGPL-2.1-or-later (licenses/d3d11/vkd3d-LICENSE.txt), lib/libvkd3d-utils.so.1, libvkd3d-shader.so.1,',
+                  'libvkd3d.so.1, loaded as shared libraries that can be replaced. They need a Vulkan driver of the',
+                  'computer. Source: https://github.com/doitsujin/dxvk, https://dl.winehq.org/vkd3d/source/',
+                  '(the versions: LinBASIC Studio packaging/build-d3d11.sh).']
     if appimage:
         lines += ['', 'The AppImage: its runtime is of the AppImage project (https://github.com/AppImage/type2-runtime,',
                   'MIT; it contains libfuse, LGPL-2.1, licenses/LGPL-2.1.txt, squashfuse BSD-2-Clause and zstd BSD).']
@@ -308,14 +321,18 @@ QT_DEPS = ('libQt6', 'libicu', 'libxcb-cursor', 'libxcb-icccm', 'libxcb-image', 
            'libts.so')
 
 
-def ldd(path):
+def ldd(path, siblings=False):
     """({name: file}, [names not found]) of the shared libraries of path, as the program would load them (the
-    Qt of the AppImage of LinBASIC Studio when the IDE runs from it: LBVC_QT_LIBDIR)"""
+    Qt of the AppImage of LinBASIC Studio when the IDE runs from it: LBVC_QT_LIBDIR); siblings: the libraries in
+    the folder of path too (the ones that go into lib/ together: libdxvk_d3d11.so.0 needs libdxvk_dxgi.so.0)"""
     import subprocess
     env = dict(os.environ)
     qt = os.environ.get('LBVC_QT_LIBDIR')
     if qt:
         env['LD_LIBRARY_PATH'] = qt + (':' + env['LD_LIBRARY_PATH'] if env.get('LD_LIBRARY_PATH') else '')
+    if siblings:
+        d = os.path.dirname(os.path.abspath(path))
+        env['LD_LIBRARY_PATH'] = env['LD_LIBRARY_PATH'] + ':' + d if env.get('LD_LIBRARY_PATH') else d
     r = subprocess.run(['ldd', path], capture_output=True, text=True, env=env)
     out, missing = {}, []
     for line in r.stdout.splitlines():
@@ -353,7 +370,7 @@ def linux_qt_files(objs):
     libs = {}
     for o in objs:
         if o.endswith('.so') or os.access(o, os.X_OK):
-            found, missing = ldd(o)
+            found, missing = ldd(o, siblings=True)
             if missing:
                 raise SystemExit(f"lbvc: {os.path.basename(o)} needs {', '.join(missing)}, not found on this computer")
             libs.update(found)

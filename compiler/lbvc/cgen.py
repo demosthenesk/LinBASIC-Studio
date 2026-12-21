@@ -274,8 +274,9 @@ DAO_NEW = {'tabledef', 'field', 'index', 'relation', 'querydef', 'dbengine'}
 ADO_TYPES = {'connection': 'connection', 'recordset': 'recordset', 'command': 'command', 'field': 'field',
              'fields': 'fields', 'parameter': 'parameter', 'parameters': 'parameters', 'error': 'error',
              'errors': 'errors', 'properties': 'properties', 'property': 'property',
-             '_connection': 'connection', '_recordset': 'recordset', '_command': 'command', '_parameter': 'parameter'}
-ADO_NEW = {'connection', 'recordset', 'command', 'parameter'}
+             '_connection': 'connection', '_recordset': 'recordset', '_command': 'command', '_parameter': 'parameter',
+             'stream': 'stream', '_stream': 'stream'}   # (ADODB.Stream: runtime/db/adostream.inc, Phase 58)
+ADO_NEW = {'connection', 'recordset', 'command', 'parameter', 'stream'}
 # members of type libraries whose ByRef Long is the first element of an array (the call passes its address: com_call_fn)
 VT_ARRAY_MEMBERS = {('dxvbliba', 'direct3ddevice8', 'createpixelshader'),
                     # the item lists of a selection (apidl(0)) of oleexp's IShellFolder (fafalone's ucShellBrowse: the
@@ -444,6 +445,7 @@ class Compiler:
         self.uses_com = False            # CreateObject of a class the runtime has not: COM (Linux: Wine, 15.6)
         self.static_libs = []            # Declare ... Lib "x.obj" / "x.o": the object files linked into the program
         self.wingui = False              # Declares of window classes (RegisterClassEx ...): Linux needs the forms runtime
+        self.uses_d3d11 = False          # Declares of d3d11 / dxgi / d3dcompiler_*: DXVK, vkd3d (Linux, Phase 58)
         self.global_cnames = []          # the module variables and Static locals: a copy of the server swaps them
         self.static_cnames = []
         self.global_types = {}           # cname -> (type, array): the reset of a document server (Phase 56b)
@@ -2242,6 +2244,9 @@ class Compiler:
                         if (lb == 'user32' and (en in WINGUI_PROCS or en not in USER32_NOGUI)) or lb in GUI_LIBS or \
                                 (lb == 'shell32' and en.startswith(('shgetfileinfo', 'shell_notifyicon', 'shbrowseforfolder'))):
                             self.wingui = True      # (Linux: the GDI / windows / image lists of the forms runtime)
+                        if lb in ('d3d11', 'dxgi') or lb.startswith('d3dcompiler'):
+                            self.wingui = True      # (Linux: Direct3D 11 of the forms runtime - DXVK, vkd3d: Phase 58)
+                            self.uses_d3d11 = True  # (lbvc --package: their libraries in lib/)
                         if is_static_lib(it.lib):   # an object file of the program: linked in (issue #7)
                             label = self.static_label(it, params, cconv)
                             proc = 'LBX_SPROC' if label.startswith('LBX_STDCALL') else 'LBX_CPROC'
@@ -2631,6 +2636,8 @@ class Compiler:
             head.insert(1, '/* lbvc:wingui */')
         if self.needs_db():
             head.insert(1, '/* lbvc:db */')
+        if self.uses_d3d11:
+            head.insert(1, '/* lbvc:d3d11 */')
         if self.uses_com:
             head.insert(1, '/* lbvc:com */')
         base = self.app.get('dir') or os.getcwd()
@@ -5683,7 +5690,7 @@ class ProcGen:
                    'O:dao.dbengine': '_dbengine', 'O:dao.index': '_index', 'O:dao.relation': '_relation',
                    'O:adodb.recordset': 'recordset15', 'O:adodb.connection': 'connection15',
                    'O:adodb.command': 'command15', 'O:adodb.field': 'field20', 'O:adodb.fields': 'fields',
-                   'O:adodb.parameter': '_parameter', 'O:adodb.parameters': 'parameters',
+                   'O:adodb.parameter': '_parameter', 'O:adodb.parameters': 'parameters', 'O:adodb.stream': '_stream',
                    'O:adox.catalog': '_catalog', 'O:adox.table': '_table', 'O:adox.column': '_column',
                    'O:adox.index': '_index', 'O:adox.key': '_key', 'O:adox.tables': 'tables', 'O:adox.columns': 'columns',
                    'O:adox.indexes': 'indexes', 'O:adox.keys': 'keys', 'O:adox.views': 'views',

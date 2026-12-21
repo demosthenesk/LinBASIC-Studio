@@ -161,6 +161,15 @@ int vb_cp_encode(int cp, const vb_wchar *w, int n, unsigned char *out)
 }
 
 int vb_cp_known(int cp) { return cp_find(cp) != 0; }
+/* us-ascii (20127) of WideCharToMultiByte: a Latin letter without its accent, a fullwidth one as ASCII; -1 for none
+   (ADODB.Stream's Charset "us-ascii", VB6 oracle DEV-58/adostm: é -> e, α and € -> ?) */
+int vb_cp_ascii_fit(vb_wchar u)
+{
+    if (u < 0x80) return u;
+    if (u >= 0xC0 && u < 0x250 && latin_base[u - 0xC0] && latin_base[u - 0xC0] < 0x80) return latin_base[u - 0xC0];
+    if (u >= 0xFF01 && u <= 0xFF5E) return u - 0xFEE0;
+    return -1;
+}
 int vb_cp_isdbcs(int cp) { const cpdef *d = cp_find(cp); return d && d->dbcs; }
 int vb_cp_islead(int cp, unsigned char c)
 {

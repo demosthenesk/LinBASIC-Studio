@@ -4,6 +4,20 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **Since 2.1.8**: **Direct3D 11 on Linux** (Phase 58): programs that use Direct3D 11 - `d3d11.dll`, `dxgi.dll`
+> and `d3dcompiler_47.dll` through `Declare` or through wqweto's type library VBD3D11 - run on Linux too, on
+> DXVK (Direct3D 11 and DXGI over Vulkan) with vkd3d's HLSL compiler. The swap chain presents into the window the
+> program gives (`Me.hWnd`, `Picture1.hWnd`) on X11 and on Wayland, the mouse and the keys go through the picture
+> to the form, multisampling works where the Vulkan device lacks the count asked for (2 samples: the next one it
+> has), and `D3D_DRIVER_TYPE_WARP` is the software rasterizer of Vulkan (lavapipe). VBD3D11's tutorials 1 to 10
+> give the picture VB6 gives with WARP on Windows 7, read back from the render target and compared pixel for pixel
+> (see [Direct3D 11](#direct3d-11)). On the way: **ADODB.Stream** (text and binary, its character sets, as ADO's);
+> `VarPtr` of an element of an array of Types with a fixed array or a String in them gives the array in VB6's
+> layout (the vertex buffer of tutorial 9: `pSysMem = VarPtr(obj.vertexBuffer(0))`); a fixed array of two
+> dimensions in a Type of a type library has VB6's bounds (C's `FLOAT m[3][4]` is `m(0 To 3, 0 To 2)`); a form made
+> at another DPI gets VB6's size in pixels (VB6 rounds the corners of its client area: 2316 twips at `ClientTop`
+> 456 are 155 pixels); `GetClientRect` of a control with a border gives the area inside it.
+>
 > **2.1.8**: **ActiveX Documents** (Phase 56): ActiveX Document DLL and EXE projects with their user
 > documents (`.dob`), as VB6 makes them. On Linux the program is a document host of its own that opens the `.vbd`
 > files, navigates between documents and web pages (Back, Forward) and asks "save changes?"; for Windows the
@@ -667,6 +681,7 @@ they did on Windows: the same events in the same order, the same numbers and dat
 * [Microsoft Agent](#microsoft-agent)
 * [DirectX 7](#directx-7)
 * [DirectX 8](#directx-8)
+* [Direct3D 11](#direct3d-11)
 * [Help](#help)
 * [The compiler](#the-compiler)
 * [Running compiled programs](#running-compiled-programs)
@@ -2669,10 +2684,10 @@ for each system and put next to the program.
 
 ### What does not work
 
-* **Direct3D 11** is Windows only: on Linux there is no `d3d11`. In Wine, swap chains with multisampling
-  (`SampleDesc.Count` above 1, which VBD3D11's tutorials 8 and 9 ask for) fail with `0x8876086A` because Wine
-  does not support them (a C program fails the same way there); on Windows they run. DXGI Desktop Duplication
-  (VbVncServer's screen capture) is not implemented by Wine either.
+* **DXGI Desktop Duplication** (`IDXGIOutput1.DuplicateOutput`, Windows 8 and later: VbVncServer's screen
+  capture) gives `DXGI_ERROR_UNSUPPORTED` on Linux (DXVK has none) and in Wine; Windows 7 has no `IDXGIOutput1`.
+  A Windows program of Direct3D 11 run in Wine fails to make swap chains with multisampling (`0x8876086A`: Wine
+  has none); the Linux program has them (see [Direct3D 11](#direct3d-11)).
 * **Cryptography:** the hardware providers of Windows (smart cards), the certificate stores of the
   registry of other programs and the user interface of `cryptui` are not there on Linux. `CertGetCertificateChain`
   does not download missing certificates or revocation lists; it looks for the issuers in the additional store, the
@@ -5056,6 +5071,80 @@ Private Sub Form_Unload(Cancel As Integer)
 End Sub
 ```
 
+## Direct3D 11
+
+Programs that use Direct3D 11 compile and run on Linux too: the `Declare`s of `d3d11.dll`, `dxgi.dll` and
+`d3dcompiler_47.dll` (or `d3dcompiler_43.dll` ...) and wqweto's type library **VBD3D11** ("DirectX 11 for VB6",
+https://github.com/wqweto/VBD3D11, MIT) with all its interfaces. On Windows the program calls Windows' own DLLs, as
+a program of VB6 does. On Linux the forms runtime gives them:
+
+* **DXVK** (https://github.com/doitsujin/dxvk, zlib license): Direct3D 11 and DXGI over **Vulkan**, built as
+  libraries for Linux (`libdxvk_d3d11.so.0`, `libdxvk_dxgi.so.0`). Any Vulkan driver of the computer runs it: the
+  one of the display card (Mesa's for Intel and AMD, NVIDIA's) or **lavapipe**, Mesa's software rasterizer, on a
+  computer or a virtual machine without a GPU (`mesa-vulkan-drivers`; `libvulkan1`).
+* **vkd3d** (https://gitlab.winehq.org/wine/vkd3d, LGPL-2.1-or-later): its HLSL compiler for `D3DCompile`,
+  `D3DCompile2`, `D3DCompileFromFile` (with the standard include handler: `#include` relative to the file that
+  includes), `D3DPreprocess`, `D3DDisassemble`, `D3DStripShader`, `D3DGetBlobPart`, the signature blobs and
+  `D3DCreateBlob` - shader models 2 to 5.1, as separate shared libraries (`libvkd3d-utils.so.1`,
+  `libvkd3d-shader.so.1`, `libvkd3d.so.1`) that may be replaced.
+
+The libraries are loaded when the program first calls Direct3D 11: from `LINBASIC_D3D11` (a folder), the
+program's folder and its `lib/`, the AppImage of LinBASIC Studio (a program run from the IDE), the cache of
+`packaging/build-d3d11.sh`, then the system. Without them the call gives error 53 ("File not found: d3d11").
+The portable package of a program (`lbvc --package`, the Package and Deployment Wizard) carries them in `lib/` and
+their licenses in `licenses/d3d11/`; the computer it runs on needs a Vulkan driver.
+
+**The program as VB6 has it.** The objects are 64-bit COM objects of DXVK; the program is a VB6 program, with its
+32-bit records, its `Long` pointers and its `VarPtr` numbers. Every object the program gets is one of the runtime,
+with the interfaces of the type library, that calls DXVK's: the records with pointers, `SIZE_T`, window handles
+or strings in them (`D3D11_SUBRESOURCE_DATA`, `D3D11_INPUT_ELEMENT_DESC`, `D3D11_MAPPED_SUBRESOURCE`,
+`DXGI_SWAP_CHAIN_DESC`, `DXGI_ADAPTER_DESC` ...) are converted both ways, `Map`'s `pData` and a blob's
+`GetBufferPointer` are numbers that `CopyMemory` takes, `Is`, `TypeOf` and `TypeName` ("Unknown") are VB6's, and
+an `HRESULT` that fails raises the error VB6 raises (`E_INVALIDARG`: 5; the others as automation errors).
+
+**The window.** `CreateSwapChain`, `CreateSwapChainForHwnd`, `D3D11CreateDeviceAndSwapChain` take the program's
+window (`Me.hWnd`, `Picture1.hWnd`): its client area (inside the border of a control) gets a window of the runtime
+that the swap chain presents into - an X11 window, or a Wayland subsurface of the form's surface - which follows
+its size; `Width = 0`, `Height = 0` are the size of the client area, also in `Form_Load`, before the form is shown,
+as on Windows. Clicks and keys go through it to the form (`Form_MouseDown`, `Form_KeyDown` with the coordinates
+of the client area). `Present` into a window that is hidden, minimized or gone gives `DXGI_STATUS_OCCLUDED`, and a
+form unloaded while the swap chain still exists is no error.
+
+**Devices.** `D3D_DRIVER_TYPE_HARDWARE` is the Vulkan device of the computer; `D3D_DRIVER_TYPE_WARP` (and
+`REFERENCE`, `SOFTWARE`) is lavapipe, the software rasterizer, as Windows' WARP is its software rasterizer - when
+the computer has it, else the first device. A **sample count** the device does not have becomes the next one it
+has, for the swap chain and the textures alike (lavapipe has 1 and 4: a swap chain of 2 samples - VBD3D11's
+tutorials 8 to 10 - is made with 4), while `GetDesc` and `CheckMultisampleQualityLevels` give the program what it
+asked, as on Windows. `D3D11_CREATE_DEVICE_DEBUG` is accepted (Windows 7 without the SDK's debug layer fails it
+with `E_FAIL`, which the tutorials do not retry); there is no `ID3D11InfoQueue` (its methods give `E_NOTIMPL`).
+`D3DReflect` gives `E_NOTIMPL`.
+
+**What it was checked against.** `tests/dx/d11_*` are VBD3D11's ten tutorials (`tests/dx/mkd3d11.py` makes them):
+each runs on a clock of its own, reads back the render target of frame 30 (resolved when it has samples) and
+writes it to a picture, with the description of the back buffer, to its output. VB6 made the same programs on
+Windows 7 with WARP (the oracle: `expected/`), and on Linux (lavapipe) the outputs are the same and the pictures
+the same pixel for pixel, but for these, which the rasterizers decide:
+
+* tutorials 3 and 7: the pixels whose centres lie on the left edge of the textured quad (one column of 504 in
+  658 x 504) - WARP interpolates the texture coordinate there to 0, lavapipe to a hair under it, and the point
+  sampler of `D3D11_TEXTURE_ADDRESS_BORDER` gives the border colour (white);
+* tutorials 8, 9 and 10: the edges of the multisampled triangles - 2 samples a pixel on WARP, 4 on lavapipe (at
+  most 0.32% of the pixels of 662 x 462).
+
+Tutorials 9 and 10 as they are fail in VB6 on Windows too, with error 5 at `CreateInputLayout`: two of their
+input elements take their `SemanticName` from one buffer, which holds the last name written (`"TEX"` twice,
+`"NORM"` twice). LinBASIC gives the same error at the same line; `d11_t09f` and `d11_t10f` are the two with that
+fixed, and their pictures are VB6's too. `d11_t02p` is tutorial 2 in a `PictureBox`, `d11_t07i` tutorial 7 with
+a click and a key through the picture. The tests also take the picture of the window after the last `Present` and
+compare it with the one read back: on X11 (Xvfb) and on Wayland (`tests/dx/wlhead.c`, a compositor without a
+screen: the subsurface of the swap chain).
+
+**Building it.** `packaging/build-d3d11.sh` downloads DXVK (v3.2.1 and its submodules, by their commits), vkd3d
+(2.2) and glslang (16.7.0, a tool of DXVK's build only) from the projects' own sites, checks them (commits,
+SHA-256) and builds the libraries into `~/.cache/linbasic-studio/d3d11/` (`LINBASIC_D3D11_CACHE`), outside the
+source tree; `--src FOLDER` takes sources downloaded before. `packaging/build-appimage.sh` puts them from there
+into the AppImage, fetching nothing.
+
 ## Help
 
 LinBASIC Studio does **not** include any help files: the MSDN Library is Microsoft's work and is
@@ -5240,8 +5329,7 @@ network and no access to your desktop session or your screen.
     Visual Component Manager and Visual Modeler, and add-ins compiled for VB6 (see
     [Add-Ins and wizards](#add-ins-and-wizards))
 * **Win32 API:** on Linux the windows of other programs are found and changed on X11, not on Wayland, and messages
-  with data and their child windows are not there (see [Windows of other programs](#windows-of-other-programs)). Direct3D 11
-  is not there on Linux (see [What does not work](#what-does-not-work)). SChannel on Linux has TLS 1.1, 1.2 and 1.3
+  with data and their child windows are not there (see [Windows of other programs](#windows-of-other-programs)). SChannel on Linux has TLS 1.1, 1.2 and 1.3
   by default for clients too (Windows 7: TLS 1.0, unless the registry enables more), and its signatures are
   OpenSSL's, so a TLS session of a program has other cipher suites than on Windows 7. `CryptDecodeObjectEx` of
   `X509_ECC_PRIVATE_KEY`, which Windows 7 does not know (error 2), works on Linux.
@@ -5280,6 +5368,13 @@ network and no access to your desktop session or your screen.
 * **Microsoft Agent:** no characters are included (use your own `.acs` / `.acf` files). The timing of
   speech can differ from Agent's by a fraction of a second. On Linux voice input needs PocketSphinx, and the
   listening key works on X11 only (not under Wayland). See [Microsoft Agent](#microsoft-agent).
+* **Direct3D 11 on Linux** (DXVK on Vulkan, see [Direct3D 11](#direct3d-11)): the pictures are those of WARP but
+  for what two rasterizers decide each in its own way - the texture coordinate at the very edge of a primitive
+  (a point sampler with a border colour can give the border there), and the edges of a multisampled picture where
+  the device has another count of samples than the one asked (lavapipe: 4 for 2). `D3DReflect` gives `E_NOTIMPL`,
+  there is no `ID3D11InfoQueue`, and `D3D11_CREATE_DEVICE_DEBUG` does not fail (Windows 7 without the SDK's debug
+  layer: `E_FAIL`). The HLSL compiler is vkd3d's: the bytecode of a shader is not byte for byte that of
+  `d3dcompiler_47.dll` (it does the same), and a shader it cannot compile gives its own error text.
 * **DirectX 7:** text drawn on surfaces uses the fonts of the computer. The following follow a real display
   card rather than the VM's software DirectDraw:
   * surfaces in video memory can be made;
@@ -5394,6 +5489,9 @@ ide/run.sh examples/Hello/Hello.vbp            # the IDE from the source tree
 
 * **The AppImage:** `packaging/build-tcc-linux.sh` builds the Tiny C Compiler for Linux, then
   `packaging/build-appimage.sh` builds the AppImage.
+* **Direct3D 11 for the Linux programs** (DXVK, vkd3d): `packaging/build-d3d11.sh` downloads and builds them into
+  `~/.cache/linbasic-studio/d3d11/` (before `build-appimage.sh`, which takes them from there; see
+  [Direct3D 11](#direct3d-11)). It needs git, curl, meson, ninja, cmake, bison, flex and a C++ compiler.
 * **The runtime for Windows** (`sudo apt install mingw-w64`), for `win64` and `win32`:
   1. `packaging/build-qt-windows.sh win64` builds Qt 5.15 with mingw-w64.
   2. `packaging/build-tcc.sh` builds the Tiny C Compiler for Windows. It adds the import lists of
@@ -5482,6 +5580,7 @@ The third-party software LinBASIC Studio carries, with its licenses, is listed i
 
 * the Tiny C Compiler, SQLite and CHMLib
 * Python, Qt, PyQt and QScintilla
+* DXVK (zlib) and vkd3d (LGPL-2.1-or-later, as shared libraries): Direct3D 11 of the Linux programs
 * the editor of Linpad++
 
 A program with forms that shows .chm help contains CHMLib (LGPL-2.1-or-later). If you give such a

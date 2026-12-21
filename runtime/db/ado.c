@@ -3055,6 +3055,7 @@ static vbvar cn_openschema(acn *c, vb_i32 argc, vbvar *argv)
 #define FB(f) 0, 0, 0, f
 #include "adox.inc"                     /* ADOX: Catalog, Tables ... (decision 29/11/2026) */
 #include "jro.inc"                      /* JRO: Replica, Filters, JetEngine (Phase 53 part 2) */
+#include "adostream.inc"                /* ADODB.Stream (Phase 58) */
 const vb_class vb_cls_ado_connection = { "Connection", sizeof(acn), cn_init, 0, cn_clear, 0, 0, "connectionstring", FB(cn_member) };
 const vb_class vb_cls_ado_recordset = { "Recordset", sizeof(ars), rs_init, 0, rs_clear2, 0, 0, "fields", FB(rs_member2) };
 const vb_class vb_cls_ado_fields = { "Fields", sizeof(aflds), 0, 0, flds_clear, 0, 0, "item", flds_each_count, flds_each_item, 0, flds_member };
@@ -3082,6 +3083,7 @@ vbobj ado_createobject(const char *progid)
     if (n == 9 && !strncmp(c, "recordset", 9)) return vb_onew(&vb_cls_ado_recordset);
     if (n == 7 && !strncmp(c, "command", 7)) return vb_onew(&vb_cls_ado_command);
     if (n == 9 && !strncmp(c, "parameter", 9)) return vb_onew(&vb_cls_ado_parameter);
+    if (n == 6 && !strncmp(c, "stream", 6)) return vb_onew(&vb_cls_ado_stream);
     return 0;
 }
 

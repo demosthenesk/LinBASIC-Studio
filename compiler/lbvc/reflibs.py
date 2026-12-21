@@ -25,11 +25,12 @@ SRC_ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 
 
 # ---------------------------------------------------------------- the JSON document of a library
-SCHEMA = 7      # 2: "sig" of the functions of interfaces (Implements of a library, Phase 15.3); 3: libflags;
+SCHEMA = 8      # 2: "sig" of the functions of interfaces (Implements of a library, Phase 15.3); 3: libflags;
                 # 4: modules of DLL entries ("dll", "entry"), the offsets of records; 5: the types of an imported
                 # library by its index (Win32API.tlb:#174 -> Win32Tlb_Lib.BGRA, issue #2); 6: by its GUID
                 # (dwvb_impl.tlb's DWVB.tlb:{GUID} -> DWVBLib.IDWriteFontFileLoader, Phase 20.15); 7: "byref2" of
-                # a parameter IFoo ** (Phase 20.20)
+                # a parameter IFoo ** (Phase 20.20); 8: the bounds of a fixed array of 2 or more dimensions as VB6
+                # sees them, the last first (VBD3D11's XMFLOAT3X3 m(0 To 3, 0 To 2), Phase 58)
 
 
 def raw_type(td, fix):

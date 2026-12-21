@@ -14,6 +14,19 @@
 #   dumptol CH PCT   the lines of hex pixels (64 RRGGBB a line, a picture after each "== name" line) compared with a
 #                    tolerance: a pixel is alike when no channel is more than CH apart, and up to PCT percent of the
 #                    pixels of a picture may be unlike (the Direct3D IM oracles: the RGB device's own rounding)
+#   d3d11            Direct3D 11 (Phase 58): the libraries of packaging/build-d3d11.sh (LINBASIC_D3D11_CACHE or
+#                    ~/.cache/linbasic-studio/d3d11: LINBASIC_D3D11=its lib/) on the Vulkan of the software rasterizer
+#                    (lavapipe, VK_ICD_FILENAMES); without them the test is skipped. The program (d3d11t.bas, D3T_HOLD)
+#                    waits after its last Present: the picture of its window - the X11 window of the swap chain - is
+#                    taken and must be the picture it read back (bmptol's NAME.bmp). Then the same again on Wayland:
+#                    wlhead.c (a compositor without a screen, built here) and Qt's wayland platform, the picture the
+#                    compositor got for the subsurface of the swap chain against the readback, and out.txt and the
+#                    readback against VB6's as on X11
+#   input X Y KEY    (with d3d11) once the program wrote waiting.txt: a click at X, Y of its window and the key KEY
+#                    (xdotool; the X11 pass only - wlhead has no input devices)
+#   bmptol NAME CH PCT  the picture NAME.bmp the program wrote (a readback of the render target) against VB6's
+#                    expected/NAME.png: a pixel is alike when no channel is more than CH apart, up to PCT percent of
+#                    the pixels may be unlike (the rasterizers of WARP and lavapipe: README, Direct3D 11)
 # Copyright (C) 2026 Demosthenes Koptsis. GPL-3.0-or-later.
 #   python3 tests/dx/run_tests.py [names...]
 # LBVC_TARGET=win64|win32: the programs for Windows, in Wine on the same Xvfb (out.txt compared; the screenshots
@@ -133,7 +146,8 @@ def norm(name, text):
 
 
 def spec(d):
-    s = {'shot': None, 'at': None, 'mask': [], 'keys': [], 'env': {}, 'wait': 1000, 'dumptol': None, 'serial': None}
+    s = {'shot': None, 'at': None, 'mask': [], 'keys': [], 'env': {}, 'wait': 1000, 'dumptol': None, 'serial': None,
+         'd3d11': False, 'bmptol': [], 'input': None}
     p = os.path.join(d, 'test.txt')
     if os.path.exists(p):
         for ln in open(p):
@@ -150,6 +164,12 @@ def spec(d):
                 s['keys'] += w[1:]
             elif w[0] == 'dumptol':
                 s['dumptol'] = (int(w[1]), float(w[2]))
+            elif w[0] == 'd3d11':
+                s['d3d11'] = True
+            elif w[0] == 'input':
+                s['input'] = (int(w[1]), int(w[2]), w[3])
+            elif w[0] == 'bmptol':
+                s['bmptol'].append((w[1], int(w[2]), float(w[3])))
             elif w[0] == 'wait':
                 s['wait'] = int(w[1])
             elif w[0] == 'serial':
@@ -212,6 +232,156 @@ def compare_shot(got_png, exp_png, sp):
     return f"{n} pixels differ in {bb}"
 
 
+def d3d11_env():
+    """the environment of a Direct3D 11 test, or None when the libraries are not built (build-d3d11.sh)"""
+    cache = os.environ.get('LINBASIC_D3D11_CACHE') or os.path.join(
+        os.environ.get('XDG_CACHE_HOME') or os.path.expanduser('~/.cache'), 'linbasic-studio', 'd3d11')
+    lib = os.environ.get('LINBASIC_D3D11') or os.path.join(cache, 'lib')
+    if not os.path.exists(os.path.join(lib, 'libdxvk_d3d11.so.0')):
+        return None
+    env = {'LINBASIC_D3D11': lib}
+    for icd in ('/usr/share/vulkan/icd.d/lvp_icd.json', '/usr/share/vulkan/icd.d/lvp_icd.x86_64.json'):
+        if os.path.exists(icd):
+            env['VK_ICD_FILENAMES'] = icd
+            break
+    return env
+
+
+def compare_bmp(got, exp_png, ch, pct):
+    """a readback (bmptol) against VB6's picture; None when alike"""
+    from PIL import Image
+    if not os.path.exists(got):
+        return f"no {os.path.basename(got)}"
+    a = Image.open(exp_png).convert('RGB')
+    b = Image.open(got).convert('RGB')
+    if a.size != b.size:
+        return f"picture {b.size} vs {a.size}"
+    bad = worst = 0
+    for u, v in zip(a.getdata(), b.getdata()):
+        d = max(abs(u[0] - v[0]), abs(u[1] - v[1]), abs(u[2] - v[2]))
+        worst = max(worst, d)
+        bad += d > ch
+    tot = a.size[0] * a.size[1]
+    if bad * 100.0 / tot > pct:
+        return f"{os.path.basename(got)}: {bad} of {tot} pixels more than {ch} apart (at most {worst})"
+    return None
+
+
+class Skip(Exception):
+    pass
+
+
+def wait_file(path, proc, secs):
+    t = time.time()
+    while not os.path.exists(path) and time.time() - t < secs and proc.poll() is None:
+        time.sleep(0.1)
+    return os.path.exists(path)
+
+
+def x11_window_shot(env, w, h, out):
+    """the picture of the deepest X window of w x h (the swap chain's, inside the form's) into out"""
+    r = subprocess.run(['xwininfo', '-root', '-tree'], env=env, capture_output=True, text=True)
+    wid = None
+    for ln in r.stdout.splitlines():
+        m = re.match(r'\s*(0x[0-9a-f]+) .*?\s(\d+)x(\d+)[+-]', ln)
+        if m and int(m.group(2)) == w and int(m.group(3)) == h:
+            wid = m.group(1)
+    if not wid:
+        return False
+    subprocess.run(['import', '-window', wid, out], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return os.path.exists(out)
+
+
+def bmp_size(path):
+    from PIL import Image
+    with Image.open(path) as im:
+        return im.size
+
+
+_WLHEAD = []
+
+
+def wlhead():
+    """the compositor of the Wayland pass (tests/dx/wlhead.c), built once; None without libwayland-server"""
+    if not _WLHEAD:
+        exe = os.path.join(HERE, 'work', 'wlhead')
+        os.makedirs(os.path.dirname(exe), exist_ok=True)
+        try:
+            fl = subprocess.run(['pkg-config', '--cflags', '--libs', 'wayland-server'], capture_output=True, text=True)
+            r = subprocess.run(['gcc', '-O2', '-o', exe, os.path.join(HERE, 'wlhead.c')] + fl.stdout.split(),
+                               capture_output=True, text=True) if fl.returncode == 0 else fl
+            _WLHEAD.append(exe if r.returncode == 0 else None)
+        except OSError:
+            _WLHEAD.append(None)
+    return _WLHEAD[0]
+
+
+def d3d11_wayland(n, src, work, exe, sp, env0):
+    """the Wayland pass of a Direct3D 11 test: None when alike"""
+    wl = wlhead()
+    if not wl:
+        return None
+    for f in ('out.txt', 'ready.txt', 'go.txt') + tuple(b + '.bmp' for b, _, _ in sp['bmptol']):
+        if os.path.exists(os.path.join(work, f)):
+            os.remove(os.path.join(work, f))
+    rt = os.path.join(HERE, 'work', '.wlrt')
+    os.makedirs(rt, mode=0o700, exist_ok=True)
+    os.chmod(rt, 0o700)
+    dump = os.path.join(work, 'wayland')
+    shutil.rmtree(dump, ignore_errors=True)
+    os.makedirs(dump)
+    sock = 'wl%d' % os.getpid()
+    if os.path.exists(os.path.join(rt, sock)):
+        os.remove(os.path.join(rt, sock))
+    comp = subprocess.Popen([wl, sock, dump], env=dict(os.environ, XDG_RUNTIME_DIR=rt), stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL)
+    try:
+        t = time.time()
+        while not os.path.exists(os.path.join(rt, sock)) and time.time() - t < 10:
+            time.sleep(0.05)
+        env = dict(env0, XDG_RUNTIME_DIR=rt, WAYLAND_DISPLAY=sock, QT_QPA_PLATFORM='wayland',
+                   QT_WAYLAND_SHELL_INTEGRATION='wl-shell', QT_WAYLAND_DISABLE_WINDOWDECORATION='1', D3T_HOLD='1')
+        env.pop('DISPLAY', None)
+        p = subprocess.Popen([exe], cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                             start_new_session=True)
+        shot = None
+        if wait_file(os.path.join(work, 'ready.txt'), p, 90):
+            time.sleep(1.0)
+            for b, _, _ in sp['bmptol'][:1]:
+                size = bmp_size(os.path.join(work, b + '.bmp'))
+                from PIL import Image
+                for f in sorted(glob.glob(os.path.join(dump, 'sub*.ppm'))):
+                    with Image.open(f) as im:
+                        if im.size == size:
+                            shot = os.path.join(work, 'wayland.png')
+                            im.convert('RGB').save(shot)
+            open(os.path.join(work, 'go.txt'), 'w').close()
+        try:
+            _, err = p.communicate(timeout=60)
+        except subprocess.TimeoutExpired:
+            kill_group(p)
+            return 'Wayland: timeout'
+        if p.returncode != 0:
+            return f'Wayland: exit {p.returncode}: {err.decode(errors="replace")[-500:]}'
+    finally:
+        comp.terminate()
+    out = os.path.join(work, 'out.txt')
+    got = norm(n, open(out, encoding='latin-1').read()) if os.path.exists(out) else ''
+    exp = norm(n, open(os.path.join(src, 'expected', n + '.txt'), encoding='latin-1').read())
+    if got != exp:
+        return 'Wayland: output differs: ' + got[:300]
+    for name, ch, pct in sp['bmptol']:
+        r = compare_bmp(os.path.join(work, name + '.bmp'), os.path.join(src, 'expected', name + '.png'), ch, pct)
+        if r:
+            return 'Wayland: picture differs: ' + r
+        if not shot:
+            return 'Wayland: no picture of the swap chain from the compositor'
+        r = compare_bmp(shot, os.path.join(work, name + '.bmp'), 2, 0)
+        if r:
+            return 'Wayland: the picture presented is not the one read back: ' + r
+    return None
+
+
 def run(n):
     src = os.path.join(HERE, n)
     vbp = glob.glob(os.path.join(src, '*.vbp'))[0]
@@ -225,6 +395,13 @@ def run(n):
         elif os.path.isdir(fp) and f != 'expected':  # (the data of a test: cases/ of r_xslt, r_xmlval)
             shutil.copytree(fp, os.path.join(work, f))
     sp = spec(src)
+    if sp['d3d11']:
+        e = d3d11_env()
+        if e is None:
+            raise Skip('the libraries of Direct3D 11 are not built (packaging/build-d3d11.sh)')
+        if os.environ.get('LBVC_TARGET', 'linux') != 'linux':
+            raise Skip('Direct3D 11 in Wine: not a test of LinBASIC')
+        sp['env'].update(e)
     csrc, _ = compile_project([vbp])
     target = os.environ.get('LBVC_TARGET', 'linux')
     exe = build_exe(csrc, os.path.join(work, 'prog'), find_runtime(), target=target) or os.path.join(work, 'prog')
@@ -244,6 +421,8 @@ def run(n):
         time.sleep(1)
         env = dict(os.environ, DISPLAY=disp, QT_QPA_PLATFORM='xcb', XDG_RUNTIME_DIR=xdg, VBRT_NO_ERRBOX='1',
                    LBVC_THEME='light', LINBASIC_DX_WINDOWED='1', LINBASIC_DX_SOUND='none')
+        if sp['d3d11']:
+            env['D3T_HOLD'] = '1'
         env.pop('WAYLAND_DISPLAY', None)
         env.update(sp['env'])
         cmd = [exe]
@@ -254,6 +433,26 @@ def run(n):
         p = subprocess.Popen(cmd, cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              start_new_session=os.name != 'nt')   # (kill_group: Wine with it)
         ready = os.path.join(work, 'ready.txt')
+        presented = None
+        if sp['input'] and target == 'linux' and wait_file(os.path.join(work, 'waiting.txt'), p, 60):
+            time.sleep(0.5)                     # (a click into the picture of Direct3D, a key: the form gets them)
+            ids = subprocess.run(['xdotool', 'search', '--onlyvisible', '--pid', str(p.pid)], env=env,
+                                 capture_output=True, text=True).stdout.split()
+            if ids:
+                x, y, key = sp['input']
+                subprocess.run(['xdotool', 'mousemove', '--window', ids[0], str(x), str(y), 'click', '1'], env=env)
+                time.sleep(0.3)
+                subprocess.run(['xdotool', 'windowfocus', '--sync', ids[0]], env=env, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, timeout=10)
+                subprocess.run(['xdotool', 'key', key], env=env)
+        if sp['d3d11'] and target == 'linux':   # (the window's picture after the last Present: D3T_HOLD)
+            if wait_file(ready, p, 90):
+                time.sleep(1.0)
+                for b, _, _ in sp['bmptol'][:1]:
+                    presented = os.path.join(work, 'x11.png')
+                    if not x11_window_shot(env, *bmp_size(os.path.join(work, b + '.bmp')), presented):
+                        presented = ''
+                open(os.path.join(work, 'go.txt'), 'w').close()
         if sp['shot'] or sp['keys']:
             t = time.time()
             while not os.path.exists(ready) and time.time() - t < 60 and p.poll() is None:
@@ -275,6 +474,8 @@ def run(n):
             kill_group(p)
             if not sp['shot']:
                 return "timeout"
+        if sp['d3d11'] and target == 'linux' and p.returncode != 0:
+            return f"exit {p.returncode}"
     finally:
         xv.terminate()
         if sp_pair:
@@ -289,6 +490,20 @@ def run(n):
     elif got != exp:
         import difflib
         return 'output differs:\n' + ''.join(difflib.unified_diff(exp.splitlines(True), got.splitlines(True), 'VB6', 'LinBASIC', n=0))
+    for name, ch, pct in sp['bmptol']:
+        r = compare_bmp(os.path.join(work, name + '.bmp'), os.path.join(src, 'expected', name + '.png'), ch, pct)
+        if r:
+            return 'picture differs: ' + r
+        if presented is not None and target == 'linux':
+            if not presented:
+                return 'no X11 window of the swap chain'
+            r = compare_bmp(presented, os.path.join(work, name + '.bmp'), 2, 0)
+            if r:
+                return 'the picture presented is not the one read back: ' + r
+    if sp['d3d11'] and target == 'linux' and not sp['input']:
+        r = d3d11_wayland(n, src, work, exe, sp, env)
+        if r:
+            return r
     if sp['shot'] and target == 'linux':
         r = compare_shot(os.path.join(work, 'shot.png'), os.path.join(src, 'expected', n + '.png'), sp)
         if r:
@@ -334,15 +549,19 @@ def run_compose():
 def main():
     names = sys.argv[1:] or sorted(os.path.basename(d) for d in glob.glob(os.path.join(HERE, '*'))
                                    if os.path.isdir(d) and glob.glob(os.path.join(d, '*.vbp'))) + ['fxdmo', 'compose']
-    bad = 0
+    bad = skip = 0
     for n in names:
         try:
             r = run_fxdmo() if n == 'fxdmo' else run_compose() if n == 'compose' else run(n)
+        except Skip as e:
+            print(f"SKIP {n} ({e})")
+            skip += 1
+            continue
         except Exception as e:                  # noqa: BLE001
             r = f"error: {e}"
         print(('OK   ' if r is None else 'FAIL ') + n + ('' if r is None else '\n' + r))
         bad += r is not None
-    print(f"{len(names) - bad}/{len(names)} OK")
+    print(f"{len(names) - bad - skip}/{len(names)} OK" + (f", {skip} skipped" if skip else ''))
     sys.exit(1 if bad else 0)
 
 

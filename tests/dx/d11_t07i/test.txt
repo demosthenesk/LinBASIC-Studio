@@ -1,0 +1,4 @@
+# Phase 58: wqweto's VBD3D11 tutorial 7 (mkd3d11.py), frame 30 against VB6 + WARP (VB-TESTS/DEV-58/d11)
+d3d11
+input 49 39 x
+bmptol d11_t07i 2 0.02

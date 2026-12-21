@@ -908,10 +908,12 @@ vbvar vb_com_call(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 argc, vbvar 
 
 /* TypeOf x Is Lib.IFace: the host asks the object (QueryInterface), as VB6; an object of the program: the interfaces
    of type libraries its class Implements */
+int (*vb_typeof_hook)(vbobj o, const char *iid);
 vb_bool vb_typeof_iid(vbobj o, const char *iid)
 {
     o = vb_oid(o);
     if (!o) { vb_raise(91); return 0; }         /* (VB6: TypeOf Nothing Is ... is error 91) */
+    if (vb_typeof_hook) { int r = vb_typeof_hook(o, iid); if (r >= 0) return r ? -1 : 0; }   /* (Direct3D 11, Phase 58) */
     { extern int vb_xml_iid(vbobj o, const char *iid); if (vb_xml_iid(o, iid)) return -1; }   /* (xmlsax.c) */
     { extern int vb_tli_iid(vbobj o, const char *iid); if (vb_tli_iid(o, iid)) return -1; }   /* (tli.c) */
     { extern int vb_mts_iid(vbobj o, const char *iid); if (vb_mts_iid(o, iid)) return -1; }   /* (mts.c) */

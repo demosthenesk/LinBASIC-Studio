@@ -17,6 +17,7 @@ the registry of Windows or of Wine, `atl.dll`, `ole32.dll`, `oleaut32.dll` of th
 | SQLite 3 | `runtime/db/sqlite`, inside `libvbdb` / `vbdb.dll` | public domain | `SQLite-public-domain.txt` |
 | CHMLib (Jed Wing), the .chm help of the programs | `runtime/forms/chm`, inside `libvbforms` / `vbforms.dll` | LGPL-2.1-or-later | `LGPL-2.1.txt` |
 | Parts of Linpad++ (editor, styles, languages) | `ide/lbstudio` | GPL-3.0 (same author) | `LICENSE` |
+| VBD3D11, "DirectX 11 for VB6" (wqweto): its IDL, from which the runtime's Direct3D 11 tables are made; its type library and tutorials as the tests of Direct3D 11 | `runtime/forms/vbd3d11.idl`; `tests/dx/typelib`, `tests/dx/d11_*` | MIT | `VBD3D11-MIT.txt` |
 
 ## Linux AppImage
 
@@ -36,6 +37,8 @@ the registry of Windows or of Wine, `atl.dll`, `ole32.dll`, `oleaut32.dll` of th
 | appimagetool and the type2 runtime of the AppImage project (the AppImages of your programs) | `usr/share/linbasic-studio/runtime/appimage` | MIT (the runtime contains libfuse, LGPL-2.1, squashfuse, BSD-2-Clause, and zstd, BSD) | `runtime/appimage/*.LICENSE`, `LGPL-2.1.txt` |
 | Qt WebEngine (The Qt Company), from the PyQt6-WebEngine-Qt6 wheel: the WebBrowser of the programs run from the IDE | `.../PyQt6/Qt6/lib/libQt6WebEngine*`, `libexec`, `resources`, `translations/qtwebengine_locales` | LGPL-3.0 | `LGPL-3.0.txt`, `QtWebEngine-of-PyQt6-LICENSE.txt` |
 | Chromium, inside Qt WebEngine | same | BSD-3-Clause, with the licenses of its parts | `Chromium-BSD-3-Clause.txt` |
+| DXVK (Philip Rebohle and others): Direct3D 11 and DXGI of the Linux programs over Vulkan, built by `packaging/build-d3d11.sh` (v3.2.1), with dxbc-spirv and libdisplay-info (MIT) and the headers of Vulkan (Apache-2.0 or MIT), SPIR-V (MIT-style) and DirectX of mingw-w64 | `usr/lib/libdxvk_d3d11.so.0`, `libdxvk_dxgi.so.0` | zlib | `d3d11/DXVK-zlib.txt`, `d3d11/dxbc-spirv-MIT.txt`, `d3d11/libdisplay-info-MIT.txt`, `d3d11/Vulkan-Headers-*`, `d3d11/SPIRV-Headers-LICENSE.txt`, `d3d11/mingw-directx-headers-COPYING.txt` |
+| vkd3d (the vkd3d project): the HLSL compiler of the Linux programs (`D3DCompile` ...), built by `packaging/build-d3d11.sh` (2.2), as shared libraries that can be replaced (source https://dl.winehq.org/vkd3d/source/) | `usr/lib/libvkd3d-utils.so.1`, `libvkd3d-shader.so.1`, `libvkd3d.so.1` | LGPL-2.1-or-later | `d3d11/vkd3d-LICENSE.txt`, `d3d11/vkd3d-COPYING.txt`, `d3d11/vkd3d-AUTHORS.txt` |
 | OpenSSL 3 (The OpenSSL Project): the cryptography of Windows of the programs (CryptoAPI, crypt32, bcrypt, ncrypt, SChannel) | `usr/lib/libcrypto.so.3`, `libssl.so.3`, `ossl-modules/legacy.so` | Apache-2.0 | `OpenSSL-Apache-2.0.txt` |
 | System libraries of Ubuntu 24.04 that Python and Qt need | `usr/lib` | the licenses of their Ubuntu packages, listed in `usr/lib/LIBRARIES.txt` | — |
 
@@ -82,6 +85,10 @@ terms of your choice, open or closed source; only a changed runtime must be give
 * the cryptography of Windows on Linux (CryptoAPI of advapi32, crypt32, bcrypt, ncrypt, SChannel of secur32,
   libsodium's functions): OpenSSL 3 (Apache-2.0, `OpenSSL-Apache-2.0.txt`), loaded as shared libraries; the
   package for Linux carries `lib/libcrypto.so.3`, `lib/libssl.so.3`, `lib/ossl-modules/legacy.so`;
+* Direct3D 11 on Linux (`d3d11.dll`, `dxgi.dll`, `d3dcompiler_*.dll` of the program's Declares or of the type
+  library VBD3D11): DXVK (zlib, with MIT and Apache-2.0 parts) and vkd3d (LGPL-2.1-or-later), loaded as shared
+  libraries that can be replaced; the package for Linux carries them in `lib/` and their licenses in
+  `licenses/d3d11/` (`d3d11/` here). They need the Vulkan of the computer (its driver: Mesa, NVIDIA's ...);
 * the WebBrowser on Linux (`libvbweb.so`, LinBASIC Studio's own, runtime): Qt WebEngine (LGPL-3.0), which is
   Chromium (BSD-3-Clause and the licenses of its parts, `Chromium-BSD-3-Clause.txt`), and in a package the
   libraries of Chromium a Linux may not have: NSS and NSPR (MPL-2.0, source https://hg.mozilla.org/projects/nss),
@@ -90,4 +97,5 @@ terms of your choice, open or closed source; only a changed runtime must be give
 The source of the LGPL libraries: Qt https://download.qt.io/archive/qt/ (5.15 for Windows,
 `packaging/build-qt-windows.sh` builds it), Tiny C Compiler https://github.com/TinyCC/tinycc
 (`packaging/build-tcc.sh`, `packaging/build-tcc-linux.sh`), CHMLib (the files used are in
-`runtime/forms/chm`).
+`runtime/forms/chm`), vkd3d https://dl.winehq.org/vkd3d/source/vkd3d-2.2.tar.xz (`packaging/build-d3d11.sh`
+builds it, with DXVK https://github.com/doitsujin/dxvk v3.2.1).

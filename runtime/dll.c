@@ -34,8 +34,10 @@
  * One entry per (address, kind): kind 0 a variable, 1 a String variable (its vbs: VarPtr(s)), 2 the characters of a
  * String (StrPtr). The fake numbers grow, so a number is found by a binary search, and an address by a hash
  * (robot 2026-11-10: TriQuickSort of 170,000 Strings with CopyMemory ByVal VarPtr(...): the old linear search) */
-/* u: the VarPtr of a Type whose memory is not its VB6 layout (vb_varptr_udt): a DLL gets a copy in that layout */
-typedef struct { char *real; vb_i32 size; vb_i32 kind; vb_i64 fake; const vb_udt *u; } amap;
+/* u: the VarPtr of a Type whose memory is not its VB6 layout (vb_varptr_udt): a DLL gets a copy in that layout;
+   n, esz: the VarPtr of an element of an array of such Types (vb_varptr_elem_udt) - the n elements of esz bytes here
+   are n of the VB6 layout's size at the fake number */
+typedef struct { char *real; vb_i32 size; vb_i32 kind; vb_i64 fake; const vb_udt *u; vb_i32 n, esz; } amap;
 static amap *maps; static int nmaps, capmaps;
 static int *mhash; static int hcap;             /* index + 1 of the newest entry of an address, 0 = empty */
 #define FAKE_BASE 0x00100000
@@ -94,7 +96,7 @@ static vb_i32 map_addr_k(const void *p, vb_i32 size, int kind)
         maps = n; capmaps = nc;
     }
     amap *m = &maps[nmaps];
-    m->real = (char *)p; m->size = size; m->kind = kind; m->u = 0;
+    m->real = (char *)p; m->size = size; m->kind = kind; m->u = 0; m->n = m->esz = 0;
     if (sizeof(void *) == 4) {                  /* 32-bit: the real address fits in a Long, as in VB6 */
         m->fake = (vb_i64)(uintptr_t)p;
     } else {
@@ -1129,6 +1131,7 @@ static vbobj objptr_obj(vb_i64 v)
     amap *m = map_find(v, 1);
     return m && m->kind == 5 && m->fake == v ? (vbobj)m->real : 0;
 }
+vbobj vb_objptr_obj(vb_i32 v) { return objptr_obj(v); }   /* (com.c vb_com_from_ret: Direct3D 11, Phase 58) */
 static void obj_put_ptr(vbobj *d, vb_i32 v)
 {
     if (!v) { *d = 0; return; }
@@ -3743,6 +3746,66 @@ vb_i32 vb_varptr_udt(const void *p, vb_i32 size, const vb_udt *u)
     return r;
 }
 
+/* VarPtr(a(i)) of an array of Types that are not in their VB6 layout (a fixed array, a String in it): the array as
+ * VB6 has it - its elements one after the other in that layout, VarPtr(a(1)) - VarPtr(a(0)) = the size of one there -
+ * so that a procedure given the number gets the elements in that layout (call(), vb_ptr_layout): wqweto's VBD3D11
+ * tutorial 9, D3D11_SUBRESOURCE_DATA.pSysMem = VarPtr(obj.vertexBuffer(0)) of a Type of pos(0 To 2) As Single ... */
+vb_i32 vb_varptr_elem_udt(const void *p, vb_i32 size, const vbarr *a, const vb_udt *u)
+{
+    if (!p || !a || !u || udt_flat(u) || !a->data || a->n <= 0 || a->esz <= 0) return vb_varptr_elem(p, size, a);
+    const char *e = a->data + (vb_i64)a->n * a->esz;
+    if ((const char *)p < a->data || (const char *)p >= e) return vb_varptr_udt(p, size, u);
+    if (!udt_sane(u, a->data, 0)) return vb_varptr_elem(p, size, a);
+    fstr_wide = 1;
+    vb_i32 al, vs = udt_size(u, a->data, &al);
+    fstr_wide = 0;
+    if (vs <= 0 || (vb_i64)vs * a->n >= 0x40000000) return vb_varptr_elem(p, size, a);
+    vb_i32 base = map_addr(a->data, vs * a->n);
+    int j = map_hget(a->data, 0);
+    if (!base || j < 0) return 0;
+    maps[j].u = u; maps[j].n = a->n; maps[j].esz = a->esz;
+    return base + (vb_i32)(((const char *)p - a->data) / a->esz) * vs;
+}
+
+/* the Types of an entry (vb_varptr_udt, vb_varptr_elem_udt) in their VB6 layout into a new buffer (*len bytes); the
+   Strings of it as ANSI copies in m (mstr_free) */
+static char *layout_copy(const amap *m, vb_i32 *len, vb_i32 *one, mstrs *ms)
+{
+    vb_i32 n = m->n > 0 ? m->n : 1, al;
+    fstr_wide = 1;
+    vb_i32 vs = udt_size(m->u, m->real, &al);
+    char *buf = vs > 0 ? (char *)calloc(1, (size_t)vs * n + 16) : 0;
+    for (vb_i32 k = 0; buf && k < n; k++) udt_put(m->u, m->real + (size_t)k * m->esz, buf, k * vs, ms);
+    fstr_wide = 0;
+    *len = vs * n; *one = vs;
+    return buf;
+}
+static void layout_back(const amap *m, const char *buf, vb_i32 one)
+{
+    vb_i32 n = m->n > 0 ? m->n : 1;
+    fstr_wide = 1;
+    for (vb_i32 k = 0; k < n; k++) udt_get(m->u, m->real + (size_t)k * m->esz, buf, k * one);
+    fstr_wide = 0;
+}
+/* the memory at a number for a procedure of the runtime that reads it as VB6's (D3D11_SUBRESOURCE_DATA.pSysMem): a
+   Type not in its VB6 layout as a copy in that layout (*owned: to free() after; its Strings are not there), any other
+   address as it is */
+void *vb_ptr_layout(vb_i64 addr, vb_i32 size, void **owned)
+{
+    *owned = 0;
+    amap *m = addr ? map_find(addr, size) : 0;
+    if (m && m->u && m->kind == 0 && udt_sane(m->u, m->real, 0)) {
+        mstrs ms = { 0, 0, 0, 0 };
+        vb_i32 len, one;
+        char *buf = layout_copy(m, &len, &one, &ms);
+        for (int j = 0; j < ms.n; j++) mstr_free(&ms.s[j], 0);
+        free(ms.s);
+        if (buf && addr - m->fake < len) { *owned = buf; return buf + (addr - m->fake); }
+        free(buf);
+    }
+    return vb_ptr_try(addr, size);
+}
+
 /* LSet a = b of two Types: the bytes of b (VB6 layout) over those of a */
 void vb_udt_lset(void *d, const vb_udt *du, const void *s, const vb_udt *su)
 {
@@ -3990,7 +4053,7 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
                vb_ownif->object((void *)(intptr_t)argv[0].i) != 0;
     /* a number in the range of the VarPtr of a Type that is not in its VB6 layout (vb_varptr_udt): the procedure
        gets the same place of a copy of it in that layout, copied back after the call */
-    struct { char *real; const vb_udt *u; vb_i64 fake; char *buf; mstrs strs; } sh[4];
+    struct { char *real; const vb_udt *u; vb_i64 fake; char *buf; mstrs strs; amap m; vb_i32 one; } sh[4];
     int nsh = 0;
     for (int i = 0; i < argc; i++) {
         if (argv[i].kind != VBD_INT || !argv[i].i) continue;
@@ -4001,13 +4064,14 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
         if (k == nsh) {
             if (!udt_sane(m->u, m->real, 0)) continue;   /* (a Type that is no more: see udt_sane) */
             fstr_wide = 1;                      /* (the memory of VB6: its fixed-length Strings in Unicode) */
-            vb_i32 al, vs = udt_size(m->u, m->real, &al);
-            if (nsh == 4 || argv[i].i - m->fake >= vs) { fstr_wide = 0; continue; }
+            vb_i32 al, vs = udt_size(m->u, m->real, &al) * (m->n > 0 ? m->n : 1);   /* (an array of them: all) */
+            fstr_wide = 0;
+            if (nsh == 4 || argv[i].i - m->fake >= vs) continue;
             memset(&sh[k], 0, sizeof sh[k]);
             sh[k].real = m->real; sh[k].u = m->u; sh[k].fake = m->fake; sh[k].strs.wide = wide;
-            if (!(sh[k].buf = (char *)calloc(1, (size_t)vs + 16))) { fstr_wide = 0; continue; }
-            udt_put(m->u, m->real, sh[k].buf, 0, &sh[k].strs);
-            fstr_wide = 0;
+            sh[k].m = *m;                       /* (a copy: the map may grow during the call) */
+            vb_i32 len;
+            if (!(sh[k].buf = layout_copy(m, &len, &sh[k].one, &sh[k].strs))) continue;
             nsh++;
         }
         argv[i].kind = VBD_PTR;
@@ -4055,6 +4119,10 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
         } else if (argv[i].kind == VBD_OBJ) {    /* ByVal IFoo *: the interface pointer of the object */
             slot[i] = (vb_i64)(intptr_t)vb_com_unk_of((vbobj)argv[i].p, (const char *)argv[i].s);
             post[i] = 3; argv[i].kind = VBD_INT; argv[i].i = slot[i]; argv[i].s = 0;
+        } else if (argv[i].kind == VBD_OREF && (d->cconv & VB_DECL_RAWOBJ) && d->lib && d->lib[0] == '*') {
+            /* (a slot of a vtable of the forms runtime that takes object variables as they are - an array of objects
+               of Direct3D 11, ppVertexBuffers: vb_ownif_rawobj, Phase 58) */
+            argv[i].kind = VBD_PTR; argv[i].s = 0; argv[i].i = 0;
         } else if (argv[i].kind == VBD_OREF) {   /* an object ByRef to As Any: its ObjPtr (CopyMemory o, lPtr, 4) */
             vbobj *ov = (vbobj *)argv[i].p;
             slot[i] = *ov ? (vb_i64)map_addr_k(vb_oid(*ov), (vb_i32)sizeof(vbobjh), 5) : 0;
@@ -4393,9 +4461,7 @@ copied:
     for (int k = 0; k < nv; k++) { var_get(&mv[k]); argv[mv[k].i].kind = VBD_VAR; argv[mv[k].i].p = mv[k].v; }
     if (nm) marshal_out(argv, mbuf, nm);
     for (int k = 0; k < nsh; k++) {
-        fstr_wide = 1;
-        udt_get(sh[k].u, sh[k].real, sh[k].buf, 0);
-        fstr_wide = 0;
+        layout_back(&sh[k].m, sh[k].buf, sh[k].one);
         for (int j = 0; j < sh[k].strs.n; j++) mstr_free(&sh[k].strs.s[j], wide);
         free(sh[k].strs.s);
         free(sh[k].buf);

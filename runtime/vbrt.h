@@ -364,7 +364,7 @@ extern VB_IMPORT const vb_class vb_cls_dao_dbengine, vb_cls_dao_workspace, vb_cl
     vb_cls_dao_user, vb_cls_dao_group, vb_cls_dao_container, vb_cls_dao_document;   /* (phase 39: daosec.inc) */
 extern VB_IMPORT const vb_class vb_cls_ado_connection, vb_cls_ado_recordset, vb_cls_ado_fields, vb_cls_ado_field,
     vb_cls_ado_command, vb_cls_ado_parameters, vb_cls_ado_parameter, vb_cls_ado_errors, vb_cls_ado_error,
-    vb_cls_ado_properties, vb_cls_ado_property;
+    vb_cls_ado_properties, vb_cls_ado_property, vb_cls_ado_stream;
 extern VB_IMPORT const vb_class vb_cls_adox_catalog, vb_cls_adox_table, vb_cls_adox_column, vb_cls_adox_index,
     vb_cls_adox_key, vb_cls_adox_view, vb_cls_adox_procedure, vb_cls_adox_tables, vb_cls_adox_columns,
     vb_cls_adox_indexes, vb_cls_adox_keys, vb_cls_adox_views, vb_cls_adox_procedures, vb_cls_adox_group,
@@ -606,6 +606,12 @@ const char *vb_cf_name(vb_i32 id);
 vb_i32 vb_galloc(const void *data, vb_i32 n);
 vb_i32 vb_gsize(vb_i32 h);
 extern VB_IMPORT int (*vb_ownif_nslots)(void *iface);   /* (Linux) the slots of a vtable of the runtime's objects; -1 unknown */
+/* (Linux, Phase 58) the interface pointer is one whose slots take the program's object variables ByRef as they are
+   (vbobj *: Direct3D 11's arrays of objects, runtime/forms/d3d11.inc): vb_com_vtthis marks the call VB_DECL_RAWOBJ */
+extern VB_IMPORT int (*vb_ownif_rawobj)(void *iface);
+/* (Linux, Phase 58) TypeOf x Is / Set x As IFoo of an object of the forms runtime that asks its native object: 1 / 0,
+   -1 not such an object */
+extern VB_IMPORT int (*vb_typeof_hook)(vbobj o, const char *iid);
 /* ActiveX controls of the forms (com.c; Windows: AtlAxWin of atl.dll, 15.4): made from the CLSID with the
    design-time properties of the .frm ("name", "typed value" ...) in a child window of parent (an HWND); 0 when it
    cannot be made (always on Linux) */
@@ -1071,6 +1077,7 @@ vb_dllarg vb_dllarg_var(vbvar v, vbs *tmp, vb_i32 wide);   /* a Variant to the "
 /* cconv 1: Declare ... CDecl Lib (the caller takes the arguments off the stack: x86); fn and state 2 set by the
  * compiler for a procedure of an object file linked into the program (Lib "x.obj" / "x.o") */
 typedef struct vb_declare { const char *lib, *entry; void *fn; vb_i32 state; vb_i32 cconv; } vb_declare;
+#define VB_DECL_RAWOBJ 0x40000000   /* cconv of a vtable call: object variables ByRef as vbobj * (vb_ownif_rawobj) */
 /* the name of a procedure of an object file (__asm__ of lbvc): a C name of x86 Windows is _Name for gcc (mingw-w64),
  * Name for tcc; a __stdcall one _Name@bytes for both; elsewhere the name itself */
 #if defined(_WIN32) && defined(__i386__)
@@ -1161,6 +1168,8 @@ vb_i32 vb_varptr_elem(const void *p, vb_i32 size, const vbarr *a);   /* VarPtr(a
 vb_i32 vb_varptr(const void *p, vb_i32 size);
 vb_i32 vb_extaddr(const void *p);                  /* AddressOf a Declare of an object file (issue #13) */
 vb_i32 vb_varptr_udt(const void *p, vb_i32 size, const vb_udt *u);   /* VarPtr of a Type (its VB6 layout for a DLL) */
+vb_i32 vb_varptr_elem_udt(const void *p, vb_i32 size, const vbarr *a, const vb_udt *u);   /* VarPtr(a(i)) of such Types */
+void *vb_ptr_layout(vb_i64 addr, vb_i32 size, void **owned);   /* the memory at a number as VB6's (a copy of a Type) */
 vb_i32 vb_varptr_str(const vbs *p);           /* VarPtr of a String variable (its 4-byte BSTR pointer for CopyMemory) */
 vb_i32 vb_varptr_var(const vbvar *p);        /* VarPtr of a Variant variable (its bytes 8..11 as VB6's for CopyMemory) */
 vb_i32 vb_varptr_obj(const vbobj *p);         /* VarPtr of an object variable (its 4 bytes: the ObjPtr, for CopyMemory) */

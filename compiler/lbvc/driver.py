@@ -962,7 +962,43 @@ def runtime_files(csrc, rt, target, exe=None):
     if uses_com(csrc) and comhost_exe(rt):      # COM: the host in Wine (15.6)
         files.append((comhost_exe(rt), 'lbcomhost.exe'))
     files += openssl_files(csrc)
+    files += d3d11_files(csrc)
     return files
+
+
+D3D11_LIBS = ('libdxvk_d3d11.so.0', 'libdxvk_dxgi.so.0', 'libvkd3d-utils.so.1', 'libvkd3d-shader.so.1', 'libvkd3d.so.1')
+
+
+def uses_d3d11(csrc):
+    """the program declares d3d11.dll, dxgi.dll or d3dcompiler_*.dll (the type library VBD3D11 too): on Linux the
+    forms runtime gives them DXVK and vkd3d (Phase 58), loaded when first called"""
+    texts = [csrc] + [u for _, u in getattr(csrc, 'units', ())]
+    return any('/* lbvc:d3d11 */' in t for t in texts)
+
+
+def d3d11_dir():
+    """the folder of the libraries of Direct3D 11 (runtime/forms/d3d11.inc looks in the same places): LINBASIC_D3D11,
+    the AppImage of LinBASIC Studio ($APPDIR/usr/lib), the cache of packaging/build-d3d11.sh; or None"""
+    cache = os.environ.get('LINBASIC_D3D11_CACHE') or os.path.join(
+        os.environ.get('XDG_CACHE_HOME') or os.path.join(os.path.expanduser('~'), '.cache'), 'linbasic-studio', 'd3d11')
+    dirs = [os.environ.get('LINBASIC_D3D11', '')]
+    if os.environ.get('APPDIR'):
+        dirs.append(os.path.join(os.environ['APPDIR'], 'usr', 'lib'))
+    dirs.append(os.path.join(cache, 'lib'))
+    for d in dirs:
+        if d and all(os.path.exists(os.path.join(d, n)) for n in D3D11_LIBS):
+            return d
+    return None
+
+
+def d3d11_files(csrc):
+    """[(file, name)]: Direct3D 11 for the portable package of a Linux program (Phase 58): in lib/ the libraries of
+    DXVK (zlib) and vkd3d (LGPL-2.1-or-later: shared libraries, which may be replaced) - their licenses go to
+    licenses/d3d11 (package.license_files)"""
+    if not uses_d3d11(csrc):
+        return []
+    d = d3d11_dir()
+    return [(os.path.join(d, n), 'lib/' + n) for n in D3D11_LIBS] if d else []
 
 
 OPENSSL_LIBS = re.compile(r'static vb_declare DD_\w+ = \{ "(?:(?:crypt32|bcrypt|ncrypt|secur32|libsodium)(?:\.dll)?"|'

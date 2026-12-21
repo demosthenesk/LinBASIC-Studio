@@ -175,6 +175,9 @@ static bool dx_callback_iid(const char *iid);
 static void *shimg_iface(vbobj o, const char *iid);              /* (shellimg.inc: the shell's image objects, Linux) */
 static vbobj shimg_object(void *p);
 static bool shimg_ours_any(vbobj o);
+static void *d3_hook_iface(vbobj o, const char *iid);             /* (d3d11.inc: Direct3D 11 on Linux, Phase 58) */
+static vbobj d3_hook_object(void *p);
+static bool d3_ours(vbobj o);
 #endif
 static void *dx_hook_iface(vbobj o, const char *iid)
 {
@@ -182,6 +185,7 @@ static void *dx_hook_iface(vbobj o, const char *iid)
     if (!o) return nullptr;
 #ifndef _WIN32
     if (void *q = shimg_iface(o, iid)) return q;
+    if (d3_ours(o)) return d3_hook_iface(o, iid);
 #endif
     if (dx_ours(o)) {
         if (!iid || !*iid || !strcasecmp(iid, "{00000000-0000-0000-C000-000000000046}") ||
@@ -214,13 +218,14 @@ static vbobj dx_hook_object(void *p)
 {
 #ifndef _WIN32
     if (vbobj s = shimg_object(p)) return s;
+    if (vbobj s = d3_hook_object(p)) return s;
 #endif
     if (!p || !dx_live.count((const dxif *)p)) return nullptr;
     vbobj o = ((dxif *)p)->owner;
     return o;                                   /* (the reference the member counted for its caller) */
 }
 #ifndef _WIN32
-static int dx_hook_ours(vbobj o) { return dx_ours(o) || shimg_ours_any(o); }
+static int dx_hook_ours(vbobj o) { return dx_ours(o) || shimg_ours_any(o) || d3_ours(o); }
 #else
 static int dx_hook_ours(vbobj o) { return dx_ours(o); }
 #endif

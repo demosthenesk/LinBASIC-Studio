@@ -295,7 +295,9 @@ class TypeLib:
             inner = self.tdesc(self.i32(ao))
             ndims = struct.unpack_from("<H", self.d, ao + 4)[0]
             dims = [struct.unpack_from("<ii", self.d, ao + 8 + 8 * i) for i in range(ndims)]
-            return TypeDesc(28, inner, dims=dims)
+            # (the bounds as a SAFEARRAY has them, the last dimension first: C's FLOAT m[3][4] is VB6's
+            # m(0 To 3, 0 To 2), in memory as C has it - VBD3D11's XMFLOAT3X3, Phase 58, VB6 oracle DEV-58/ubnd)
+            return TypeDesc(28, inner, dims=dims[::-1])
         if vt == 29:
             href = ((w3 & 0xFFFF) << 16) | (w2 & 0xFFFF)
             return TypeDesc(29, ref=self.href_name(href))

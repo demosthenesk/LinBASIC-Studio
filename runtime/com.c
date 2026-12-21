@@ -123,10 +123,12 @@ vb_i32 vb_comvt_call(void *t, vb_i32 slot, void **args) { (void)t; (void)slot; (
 /* a vtable call as a Declare (void *, records ...): the objects are in Wine, in another process, so no vtable is
    reachable from here: error 430 (Class does not support Automation or does not support expected interface) */
 int (*vb_ownif_nslots)(void *iface);
+int (*vb_ownif_rawobj)(void *iface);
 static vb_i64 vtbl_notimpl(void) { return (vb_i32)0x80004001; }
 vb_i64 vb_com_vtthis(vbobj o, const char *iid, vb_declare *d)
 {
     d->state = 0; d->fn = 0;
+    d->cconv &= ~VB_DECL_RAWOBJ;
     o = vb_oid(o);
     if (!o) { vb_raise(91); return 0; }
     {   /* IUnknown of a type library (ISHF_Ex): AddRef / Release of an object of the program, its own count */
@@ -152,6 +154,8 @@ vb_i64 vb_com_vtthis(vbobj o, const char *iid, vb_declare *d)
         if (n >= 0 && atoi(d->entry) >= n) d->fn = (void *)vtbl_notimpl;
         else d->fn = (*(void ***)p)[atoi(d->entry)];
         d->state = 2;
+        if (vb_ownif_rawobj && vb_ownif_rawobj(p)) d->cconv |= VB_DECL_RAWOBJ;   /* (Direct3D 11: arrays of objects) */
+        else d->cconv &= ~VB_DECL_RAWOBJ;
         return (vb_i64)(intptr_t)p;
     }
     vb_raise(430);
@@ -4508,4 +4512,17 @@ int vb_com_picbits(vbobj o, vb_i32 *w, vb_i32 *h, vb_u32 **px)
 
 /* a Declare ... As IFoo / As Object: the interface pointer the procedure gives (SHCreateMemStream of oleexp), the
    object with its reference (cgen call_dll) */
-vbobj vb_com_from_ret(vb_i64 p) { return vb_com_from_unk((void *)(intptr_t)p); }
+vbobj vb_com_from_ret(vb_i64 p)
+{
+    vbobj r = vb_com_from_unk((void *)(intptr_t)p);
+#ifndef _WIN32
+    /* (a procedure of the runtime gave the ObjPtr number of one of its objects - CreateDXGIFactory1 of Direct3D 11,
+       Phase 58: the procedure cannot tell a Declare's Long from this pointer - that object, with its reference) */
+    if (!r && p > 0 && p < 0x80000000LL) {
+        extern vbobj vb_objptr_obj(vb_i32 v);
+        vbobj o = vb_objptr_obj((vb_i32)p);
+        if (o) return vb_otmp(o);
+    }
+#endif
+    return r;
+}

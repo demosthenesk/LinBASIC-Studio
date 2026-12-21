@@ -1,0 +1,131 @@
+== new
+Stream State=0 Type=2 Size!3704 Position!3704 EOS!3704 Charset=Unicode LineSeparator=-1 Mode=0
+  ! readtext closed: 3704 Operation is not allowed when the object is closed. [ADODB.Stream]
+  ! writetext closed: 3704 Operation is not allowed when the object is closed. [ADODB.Stream]
+charset now utf-8
+State=0 Type=1 Size!3704 Position!3704 EOS!3704 Charset!3219 LineSeparator!3219 Mode=0
+State=0 Type=1 Size!3704 Position!3704 EOS!3704 Charset!3219 LineSeparator!3219 Mode=3
+== unicode text
+State=1 Type=2 Size=0 Position=0 EOS=True Charset=Unicode LineSeparator=-1 Mode=0
+State=1 Type=2 Size=8 Position=8 EOS=True Charset=Unicode LineSeparator=-1 Mode=0
+read [AB<3A9>] State=1 Type=2 Size=8 Position=8 EOS=True Charset=Unicode LineSeparator=-1 Mode=0
+bytes 0:FFFE41004200A903 State=1 Type=1 Size=8 Position=8 EOS=True Charset!3219 LineSeparator!3219 Mode=0
+  ! type at 2: 3219 Operation is not allowed in this context. [ADODB.Stream]
+read@2 [AB] State=1 Type=2 Size=8 Position=6 EOS=False Charset=Unicode LineSeparator=-1 Mode=0
+read@1 [<41FE><4200><A900>] State=1 Type=2 Size=8 Position=8 EOS=True Charset=Unicode LineSeparator=-1 Mode=0
+  ! charset at 1: 3219 Operation is not allowed in this context. [ADODB.Stream]
+State=1 Type=2 Size=8 Position=0 EOS=False Charset=utf-8 LineSeparator=-1 Mode=0
+closed State=0 Type=2 Size!3704 Position!3704 EOS!3704 Charset=utf-8 LineSeparator=-1 Mode=0
+== utf-8 text
+State=1 Type=2 Size=0 Position=0 EOS=True Charset=utf-8 LineSeparator=-1 Mode=0
+State=1 Type=2 Size=26 Position=26 EOS=True Charset=utf-8 LineSeparator=-1 Mode=0
+bytes 0:EFBBBF48656C6C6F0D0A57C3B6726C64E282AC0D0A6C696E6533
+all [Hello<D><A>W<F6>rld<20AC><D><A>line3] State=1 Type=2 Size=26 Position=26 EOS=True Charset=utf-8 LineSeparator=-1 Mode=0
+line1 [Hello] State=1 Type=2 Size=26 Position=10 EOS=False Charset=utf-8 LineSeparator=-1 Mode=0
+line2 [W<F6>rld<20AC>] State=1 Type=2 Size=26 Position=21 EOS=False Charset=utf-8 LineSeparator=-1 Mode=0
+line3 [line3] State=1 Type=2 Size=26 Position=26 EOS=True Charset=utf-8 LineSeparator=-1 Mode=0
+past [] State=1 Type=2 Size=26 Position=26 EOS=True Charset=utf-8 LineSeparator=-1 Mode=0
+after skip [W<F6>r] State=1 Type=2 Size=26 Position=14 EOS=False Charset=utf-8 LineSeparator=-1 Mode=0
+file 0:EFBBBF48656C6C6F0D0A57C3B6726C64E282AC0D0A6C696E6533
+  ! save again: 3004 Write to file failed. [ADODB.Stream]
+  ! save notexist: 3004 Write to file failed. [ADODB.Stream]
+State=1 Type=2 Size=26 Position=0 EOS=False Charset=utf-8 LineSeparator=-1 Mode=0
+== the charsets
+us-ascii: State=1 Type=2 Size=0 Position=0 EOS=True Charset=us-ascii LineSeparator=-1 Mode=0
+  read [ae??z] State=1 Type=2 Size=5 Position=5 EOS=True Charset=us-ascii LineSeparator=-1 Mode=0
+  bytes 0:61653F3F7A
+iso-8859-1: State=1 Type=2 Size=0 Position=0 EOS=True Charset=iso-8859-1 LineSeparator=-1 Mode=0
+  read [a<E9>??z] State=1 Type=2 Size=5 Position=5 EOS=True Charset=iso-8859-1 LineSeparator=-1 Mode=0
+  bytes 0:61E93F3F7A
+Windows-1252: State=1 Type=2 Size=0 Position=0 EOS=True Charset=Windows-1252 LineSeparator=-1 Mode=0
+  read [a<E9>a<20AC>z] State=1 Type=2 Size=5 Position=5 EOS=True Charset=Windows-1252 LineSeparator=-1 Mode=0
+  bytes 0:61E961807A
+Windows-1253: State=1 Type=2 Size=0 Position=0 EOS=True Charset=Windows-1253 LineSeparator=-1 Mode=0
+  read [ae<3B1><20AC>z] State=1 Type=2 Size=5 Position=5 EOS=True Charset=Windows-1253 LineSeparator=-1 Mode=0
+  bytes 0:6165E1807A
+utf-8: State=1 Type=2 Size=0 Position=0 EOS=True Charset=utf-8 LineSeparator=-1 Mode=0
+  read [a<E9><3B1><20AC>z] State=1 Type=2 Size=12 Position=12 EOS=True Charset=utf-8 LineSeparator=-1 Mode=0
+  bytes 0:EFBBBF61C3A9CEB1E282AC7A
+Unicode: State=1 Type=2 Size=0 Position=0 EOS=True Charset=Unicode LineSeparator=-1 Mode=0
+  read [a<E9><3B1><20AC>z] State=1 Type=2 Size=12 Position=12 EOS=True Charset=Unicode LineSeparator=-1 Mode=0
+  bytes 0:FFFE6100E900B103AC207A00
+unicodeFFFE: State=1 Type=2 Size=0 Position=0 EOS=True Charset=Unicode LineSeparator=-1 Mode=0
+  read [a<E9><3B1><20AC>z] State=1 Type=2 Size=12 Position=12 EOS=True Charset=Unicode LineSeparator=-1 Mode=0
+  bytes 0:FFFE6100E900B103AC207A00
+utf-16: State=1 Type=2 Size=0 Position=0 EOS=True Charset=Unicode LineSeparator=-1 Mode=0
+  read [a<E9><3B1><20AC>z] State=1 Type=2 Size=12 Position=12 EOS=True Charset=Unicode LineSeparator=-1 Mode=0
+  bytes 0:FFFE6100E900B103AC207A00
+== load
+State=1 Type=2 Size=10 Position=0 EOS=False Charset=utf-8 LineSeparator=-1 Mode=0
+text [A<3A9><D><A>B<A>]
+as 1252 [<EF><BB><BF>A<CE><A9><D><A>B<A>]
+as unicode [<BBEF><41BF><A9CE><A0D><A42>]
+no bom [A<3A9><D><A>] State=1 Type=2 Size=8 Position=8 EOS=True Charset=utf-8 LineSeparator=-1 Mode=0
+  ! load missing: 3002 File could not be opened. [ADODB.Stream]
+  ! load closed: 3704 Operation is not allowed when the object is closed. [ADODB.Stream]
+unicode file [A<3A9>] State=1 Type=2 Size=6 Position=6 EOS=True Charset=Unicode LineSeparator=-1 Mode=0
+  ! bad charset: 3001 Arguments are of the wrong type, are out of acceptable range, or are in conflict with one another. [ADODB.Stream]
+State=0 Type=2 Size!3704 Position!3704 EOS!3704 Charset=UTF-8 LineSeparator=-1 Mode=0
+State=1 Type=2 Size=4 Position=4 EOS=True Charset=UTF-8 LineSeparator=-1 Mode=0
+position 0 State=1 Type=2 Size=4 Position=0 EOS=False Charset=UTF-8 LineSeparator=-1 Mode=0
+== load and the BOM
+utf-8 load err=0 State=1 Type=2 Size=5 Position=0 EOS=False Charset=utf-8 LineSeparator=-1 Mode=0
+utf-8 again err=0 State=1 Type=2 Size=5 Position=0 EOS=False Charset=utf-8 LineSeparator=-1 Mode=0
+utf-8 read1 [A] err=0 State=1 Type=2 Size=5 Position=4 EOS=False Charset=utf-8 LineSeparator=-1 Mode=0
+Unicode load err=0 State=1 Type=2 Size=7 Position=0 EOS=False Charset=Unicode LineSeparator=-1 Mode=0
+Unicode again err=0 State=1 Type=2 Size=7 Position=0 EOS=False Charset=Unicode LineSeparator=-1 Mode=0
+Unicode read1 [<BBEF>] err=0 State=1 Type=2 Size=7 Position=4 EOS=False Charset=Unicode LineSeparator=-1 Mode=0
+Windows-1252 load err=0 State=1 Type=2 Size=5 Position=0 EOS=False Charset=Windows-1252 LineSeparator=-1 Mode=0
+Windows-1252 again err=0 State=1 Type=2 Size=5 Position=0 EOS=False Charset=Windows-1252 LineSeparator=-1 Mode=0
+Windows-1252 read1 [<EF>] err=0 State=1 Type=2 Size=5 Position=1 EOS=False Charset=Windows-1252 LineSeparator=-1 Mode=0
+us-ascii load err=0 State=1 Type=2 Size=5 Position=0 EOS=False Charset=us-ascii LineSeparator=-1 Mode=0
+us-ascii again err=0 State=1 Type=2 Size=5 Position=0 EOS=False Charset=us-ascii LineSeparator=-1 Mode=0
+us-ascii read1 [o] err=0 State=1 Type=2 Size=5 Position=1 EOS=False Charset=us-ascii LineSeparator=-1 Mode=0
+bin load err=0 State=1 Type=1 Size=5 Position=0 EOS=False Charset!3219 LineSeparator!3219 Mode=0
+bin again err=0 State=1 Type=1 Size=5 Position=0 EOS=False Charset!3219 LineSeparator!3219 Mode=0
+utf-8 ffbom err=0 State=1 Type=2 Size=7 Position=0 EOS=False Charset=utf-8 LineSeparator=-1 Mode=0 [<FFFD><FFFD>A<0>]
+Unicode ffbom err=0 State=1 Type=2 Size=4 Position=0 EOS=False Charset=Unicode LineSeparator=-1 Mode=0 [A]
+Windows-1252 ffbom err=0 State=1 Type=2 Size=4 Position=0 EOS=False Charset=Windows-1252 LineSeparator=-1 Mode=0 [<FF><FE>A<0>]
+== write at 0 again
+State=1 Type=2 Size=5 Position=4 EOS=False Charset=utf-8 LineSeparator=-1 Mode=0
+0:EFBBBF6362
+State=1 Type=2 Size=6 Position=4 EOS=False Charset=Unicode LineSeparator=-1 Mode=0
+0:FFFE64006200
+== mode
+State=1 Type=2 Size=0 Position=0 EOS=True Charset=Unicode LineSeparator=-1 Mode=1
+  ! mode open: 3705 Operation is not allowed when the object is open. [ADODB.Stream]
+  ! write read-only: -2147287035 Access Denied. [Provider]
+== binary
+State=1 Type=1 Size=0 Position=0 EOS=True Charset!3219 LineSeparator!3219 Mode=0
+State=1 Type=1 Size=6 Position=6 EOS=True Charset!3219 LineSeparator!3219 Mode=0
+read 3 0:5179A1 State=1 Type=1 Size=6 Position=5 EOS=False Charset!3219 LineSeparator!3219 Mode=0
+read rest 0:C9 State=1 Type=1 Size=6 Position=6 EOS=True Charset!3219 LineSeparator!3219 Mode=0
+read past Null State=1 Type=1 Size=6 Position=6 EOS=True Charset!3219 LineSeparator!3219 Mode=0
+  ! readtext binary: 3219 Operation is not allowed in this context. [ADODB.Stream]
+  ! writetext binary: 3219 Operation is not allowed in this context. [ADODB.Stream]
+State=1 Type=1 Size=3 Position=3 EOS=True Charset!3219 LineSeparator!3219 Mode=0
+  ! position past: -2147024809 The parameter is incorrect. [Provider]
+State=1 Type=1 Size=3 Position=3 EOS=True Charset!3219 LineSeparator!3219 Mode=0
+  ! position -1: 3001 Arguments are of the wrong type, are out of acceptable range, or are in conflict with one another. [ADODB.Stream]
+  ! write string: 3001 Arguments are of the wrong type, are out of acceptable range, or are in conflict with one another. [ADODB.Stream]
+copy State=1 Type=1 Size=3 Position=3 EOS=True Charset!3219 LineSeparator!3219 Mode=0
+copied 0:012951
+copy 1 0:29
+  ! type with data: 3219 Operation is not allowed in this context. [ADODB.Stream]
+State=1 Type=2 Size=3 Position=0 EOS=False Charset=Unicode LineSeparator=-1 Mode=0
+text [<2901>] State=1 Type=2 Size=3 Position=3 EOS=True Charset=Unicode LineSeparator=-1 Mode=0
+State=1 Type=2 Size=3 Position=0 EOS=False Charset=Unicode LineSeparator=-1 Mode=0
+== lines
+State=1 Type=2 Size=6 Position=6 EOS=True Charset=us-ascii LineSeparator=10 Mode=0
+[a<D>b] [c] []
+[a] [b<A>c<A>]
+  ! separator 5: 3001 Arguments are of the wrong type, are out of acceptable range, or are in conflict with one another. [ADODB.Stream]
+[p<A>q<D>r] [s] State=1 Type=2 Size=8 Position=8 EOS=True Charset=us-ascii LineSeparator=-1 Mode=0
+skipped 2 State=1 Type=2 Size=8 Position=8 EOS=True Charset=us-ascii LineSeparator=-1 Mode=0
+== save in other charsets
+1253 0:78D9
+unicodeFFFE 0:FFFE7800A903
+back [x<3A9>]
+== text of a file, as wqweto's ReadTextFile
+[v 1 2<D><A>f 1/2<D><A>]
+== end

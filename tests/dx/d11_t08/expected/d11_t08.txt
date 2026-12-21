@@ -1,0 +1,5 @@
+typename Unknown same True True
+backbuffer 662x462 mips 1 array 1 format 91 samples 2 0 usage 0 bind 32 cpu 0 misc 0
+map 0 True pitch True
+picture d11_t08.bmp 662x462
+frames 30 clock 31

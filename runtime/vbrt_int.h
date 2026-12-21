@@ -20,6 +20,8 @@ extern int vb_codepage;                          /* 1252, 1253 ... */
 int vb_cp_decode(int cp, const unsigned char *b, int n, vb_wchar *out);
 int vb_cp_encode(int cp, const vb_wchar *w, int n, unsigned char *out);
 int vb_cp_code(int cp, vb_wchar u, int bestfit);
+int vb_cp_ascii_fit(vb_wchar u);              /* (us-ascii's best fit; -1 none) */
+int vb_cp_known(int cp);
 int vb_cp_isdbcs(int cp);
 int vb_cp_islead(int cp, unsigned char c);
 int vb_lcid_cp(vb_i32 lcid);
