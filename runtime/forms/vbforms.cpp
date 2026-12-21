@@ -6242,10 +6242,12 @@ extern "C" vbvar vbf_form_member(vbobj o, const char *name, vb_i32 kind, vb_i32 
     return vb_v_empty();
 }
 
+static void udoc_forget(vbobj o);              /* udoc.inc: a user document that goes (Phase 56b) */
 extern "C" void vbf_form_clear(vbobj o)
 {
     FormState *st = (FormState *)o->ext;
     if (!st) return;
+    if (st->def && st->def->mdi == 4) udoc_forget(o);
     if (st->canvas) { st->canvas->on_paint = nullptr; st->canvas->on_resize = nullptr; }
     /* (hidden and out of its parent first: no paint of its Canvas comes after its Gfx goes with st - a user control
        of an .ocx that a container released, with a paint of Qt still queued: ppcli.c in Wine) */

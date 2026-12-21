@@ -6,8 +6,8 @@ The pages of VB6's: Introduction (Skip this screen in the future), Form Selectio
 Options (Comment out invalid code?, Remove original forms after conversion?, and for a Standard EXE "Your Project
 Type is invalid": Convert to an ActiveX EXE? / DLL?), Finished! (a Summary Report: Yes / No, Save current settings
 as default); then a message for each form whose code was flagged, "ActiveX Document(s) Created" (Don't show this
-dialog in the future) and the Summary Report (Close / Save). What it makes is axdocwizgen's; the long texts and the
-pictures are our own.
+dialog in the future) and the Summary Report (Close / Save). What it makes is axdocwizgen's; the texts are VB6's (Phase
+56b: VB-TESTS/DEV-56 shots mw6..mw9, AXDocWiz.txt), the pictures our own.
 """
 import os
 
@@ -149,15 +149,15 @@ class AxDocWizard(QDialog):
         return t
 
     def _intro_page(self, lay):
-        self._text(lay, "The ActiveX Document Migration Wizard makes ActiveX documents (user documents) of the forms "
-                        "of your project.\n\nIt converts the forms you choose; it does not make an ActiveX document "
-                        "project of a whole form-based program.")
+        self._text(lay, "The ActiveX Document Migration Wizard helps you convert forms in your current project into "
+                        "ActiveX documents.\n\nNote: The wizard converts only forms in a project. It does not create "
+                        "an ActiveX document project from your form-based project.")
         lay.addStretch(1)
         self.cb_skip = QCheckBox("&Skip this screen in the future.")
         lay.addWidget(self.cb_skip)
 
     def _forms_page(self, lay):
-        self._text(lay, "Choose the forms of the project to make ActiveX documents of.")
+        self._text(lay, "Select the project forms that you wish to migrate into ActiveX documents.")
         self.form_list = QListWidget()
         for m in self.forms:
             it = QListWidgetItem(m.name)
@@ -168,7 +168,7 @@ class AxDocWizard(QDialog):
         lay.addWidget(self.form_list, 1)
 
     def _options_page(self, lay):
-        self._text(lay, "Choose the options of the conversion.")
+        self._text(lay, "Select the options you would like to use.")
         lay.addStretch(1)
         self.cb_comment = QCheckBox("&Comment out invalid code?")
         self.cb_remove = QCheckBox("&Remove original forms after conversion?")
@@ -192,7 +192,7 @@ class AxDocWizard(QDialog):
                         "Would you like to see a Summary Report with instructions on what to do after the wizard is "
                         "done?")
         self.rb_yes = QRadioButton("&Yes")
-        self.rb_no = QRadioButton("N&o")
+        self.rb_no = QRadioButton("&No")
         self.rb_yes.setChecked(True)
         grp = QButtonGroup(self)
         grp.addButton(self.rb_yes)

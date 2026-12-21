@@ -250,8 +250,10 @@ class Runner(QObject):
         self.make_target = make_target
         # Make of an ActiveX DLL or Control: no program; the registry names the project (its real .vbp)
         self.register = project.path if make_target and getattr(project, "is_component", False) else None
+        udoc = any(getattr(m, "kind", "") == "UserDocument" for m in getattr(project, "modules", []))
         self.no_exe = make_target is not None and getattr(project, "ptype", "Exe") in ("OleDll", "Control") and \
-            not getattr(project, "is_addin", False) and not com_server   # (an add-in is made as a program, 12.5)
+            not getattr(project, "is_addin", False) and not com_server and \
+            not (udoc and target == "linux")    # (an add-in is made as a program, 12.5; Linux: a document host, 56b)
         # Make of a component that is also a plug-in ([LinBASIC] Plugin=1, Project Properties > Make; Linux): lbvc
         # --plugin builds <Project>.so next to the file Make names, and the component is registered as always
         vbpo = getattr(project, "vbp", None)

@@ -446,6 +446,7 @@ class Compiler:
         self.wingui = False              # Declares of window classes (RegisterClassEx ...): Linux needs the forms runtime
         self.global_cnames = []          # the module variables and Static locals: a copy of the server swaps them
         self.static_cnames = []
+        self.global_types = {}           # cname -> (type, array): the reset of a document server (Phase 56b)
         self.warnings = []               # (file, message): what compiles but will not work
         self.project_name = project_name
         self.startup = startup
@@ -2649,6 +2650,7 @@ class Compiler:
 
     def global_var(self, s, body):
         self.global_cnames.append(s.cname)
+        self.global_types[s.cname] = (s.t, bool(s.array))
         if s.array:
             body.append(f"static vbarr {s.cname};")
             if s.fixed_dims:
@@ -2681,6 +2683,29 @@ class Compiler:
         out += ["static void LB_init(void)", "{"] + ['    ' + i for i in self.inits] + ["}"]
         main = self.component_main()
         out.append(f"static vb_ctxdef LB_CTX = {{ LB_size, LB_swap, LB_init, {main.cname if main else '0'}, 0 }};")
+        return out
+
+    def udoc_reset_code(self, restart):
+        """Phase 56b: an ActiveX Document project that its container lets go between documents (VB6 in Internet
+        Explorer: the DLL is unloaded when no document is left - VB-TESTS/DEV-56/b t5 -, the EXE ends): its module
+        variables and Static locals freed (the Class_Terminate of the objects they hold), zeroed and initialised
+        again; restart: the component's Sub Main runs again before its next object (component.c)"""
+        names = self.global_cnames + self.static_cnames
+        out = ["static void lbvc_udoc_reset(void)", "{"]
+        for n in names:
+            t, arr = self.global_types.get(n, (None, False))
+            if arr:
+                out.append(f"    vb_afree(&{n});")
+            elif t is not None:
+                c = udt_free_code(t, '&' + n)
+                if c:
+                    out.append('    ' + c)
+        for n in names:                          # byte by byte, as LB_swap: the generated C needs no header for it
+            out.append(f"    {{ char *g = (char *)&{n}; unsigned long i; for (i = 0; i < sizeof({n}); i++) g[i] = 0; }}")
+        out += ['    ' + i for i in self.inits]
+        if restart:
+            out.append(f'    vb_component_restart("{c_utf8(self.project_name)}");')
+        out.append("}")
         return out
 
     def component_main(self):
@@ -3463,8 +3488,15 @@ class Compiler:
         if main is not None and not self.ctx:    # (with SingleUse classes each copy runs it: LB_CTX)
             out.append(f"static void lbvc_comp_main(void) {{ {main.cname}(); }}")
             init = 'lbvc_comp_main'
+        # Phase 56b: the documents of a COM server: the server unloaded by its container between documents (VB6)
+        udoc_life = cmod is not None and not self.ctx and any(ci.is_udoc for ci in self.classes.values())
+        if udoc_life:
+            out += self.udoc_reset_code(True)
+            out.append(f'static void lbvc_udoc_main(void) {{ vb_component_start("{c_utf8(self.project_name)}"); }}')
         out += [f'void {self.reg_name}(void)', '{']
         out += ['    ' + i for i in self.inits]
+        if udoc_life:
+            out.append('    vbf_udoc_lifetime(lbvc_udoc_reset, lbvc_udoc_main);')
         if self.debug and cmod is not None:      # a COM server made for a run of the IDE: its code breaks there
             out += self.debug_init()
         elif self.comp_hooks:                    # a component in a program: its modules for the debugger
@@ -3669,6 +3701,11 @@ class Compiler:
         if any(getattr(c, 'uses_forms', False) for c in self.components) and not forms and not self.uses_forms:
             regs.append("    vbf_use();")
         protos = [f'void {c.reg}(void);' for c in self.components]
+        if udocs:                               # Phase 56b: the module state again when no document is left (VB6 in IE)
+            protos += self.udoc_reset_code(False)
+            if main is not None:
+                protos.append(f"static void lbvc_udoc_main(void) {{ {main.cname}(); }}")
+            pre.append(f"    vbf_udoc_lifetime(lbvc_udoc_reset, {'lbvc_udoc_main' if main is not None else '0'});")
         return protos + ['int main(int argc, char **argv)', '{', '    vb_init(argc, argv);'] + self.check_init() + regs + dbg + \
                ['    ' + i for i in self.inits] + pre + start + ['    vb_end();', '    return 0;', '}']
 
@@ -4082,6 +4119,7 @@ class ProcGen:
         if static:
             cname = f"st_{cident(self.mk)}_{cident(self.sym.name)}_{cident(name)}"
             self.c.static_cnames.append(cname)
+            self.c.global_types[cname] = (t, bool(array))
         sym = Sym('var', name, t=t, cname=cname, array=array, ndims=ndims, byref=False,
                   storage='static' if static else 'local')
         self.locals[key] = sym
@@ -4097,6 +4135,7 @@ class ProcGen:
             if is_udt(t):
                 if static:
                     self.c.protos.append(f"static int {cname}_set;")
+                    self.c.static_cnames.append(f"{cname}_set")
                     self.prologue.append(f"if (!{cname}_set) {{ {cname}_set = 1; U_{t[2:]}_init(&{cname}); }}")
                 else:
                     self.prologue.append(f"U_{t[2:]}_init(&{cname});")

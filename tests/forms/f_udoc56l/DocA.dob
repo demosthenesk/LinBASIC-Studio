@@ -1,0 +1,141 @@
+VERSION 5.00
+Begin VB.UserDocument DocA 
+   ClientHeight    =   3600
+   ClientLeft      =   0
+   ClientTop       =   0
+   ClientWidth     =   4800
+   HScrollSmallChange=   225
+   ScaleHeight     =   3600
+   ScaleWidth      =   4800
+   VScrollSmallChange=   225
+   Begin VB.Timer tmr 
+      Enabled         =   0   'False
+      Interval        =   700
+      Left            =   3960
+      Top             =   240
+   End
+   Begin VB.Label lbl 
+      Caption         =   "DocA"
+      Height          =   495
+      Left            =   240
+      TabIndex        =   0
+      Top             =   120
+      Width           =   3975
+   End
+   Begin VB.Menu mnuL 
+      Caption         =   "&Left"
+      NegotiatePosition=   1  'Left
+      Begin VB.Menu mnuL1 
+         Caption         =   "Left Item &1"
+      End
+      Begin VB.Menu mnuLs 
+         Caption         =   "-"
+      End
+      Begin VB.Menu mnuL2 
+         Caption         =   "Left Item &2"
+      End
+   End
+   Begin VB.Menu mnuM 
+      Caption         =   "&Middle"
+      NegotiatePosition=   2  'Middle
+      Begin VB.Menu mnuM1 
+         Caption         =   "&Middle Item"
+      End
+   End
+   Begin VB.Menu mnuR 
+      Caption         =   "&Right"
+      NegotiatePosition=   3  'Right
+      Begin VB.Menu mnuR1 
+         Caption         =   "&Right Item"
+      End
+   End
+   Begin VB.Menu mnuN 
+      Caption         =   "&None"
+      Begin VB.Menu mnuN1 
+         Caption         =   "&None Item"
+      End
+   End
+   Begin VB.Menu mnuH 
+      Caption         =   "&Help"
+      NegotiatePosition=   3  'Right
+      Begin VB.Menu mnuH1 
+         Caption         =   "&About DocA"
+      End
+   End
+End
+Attribute VB_Name = "DocA"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = True
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = True
+Option Explicit
+
+Private Sub UserDocument_Initialize()
+    L "DocA Initialize"
+    Touch "DocA"
+End Sub
+Private Sub UserDocument_Terminate()
+    L "DocA Terminate gN=" & gN
+End Sub
+Private Sub UserDocument_Show()
+    L "DocA Show"
+    tmr.Enabled = True
+End Sub
+Private Sub UserDocument_Hide()
+    L "DocA Hide"
+End Sub
+Private Sub UserDocument_InitProperties()
+    L "DocA InitProperties"
+End Sub
+Private Sub mnuL_Click()
+    L "DocA mnuL_Click"
+End Sub
+Private Sub mnuL1_Click()
+    L "DocA mnuL1_Click"
+End Sub
+Private Sub mnuL2_Click()
+    L "DocA mnuL2_Click"
+End Sub
+Private Sub mnuM_Click()
+    L "DocA mnuM_Click"
+End Sub
+Private Sub mnuM1_Click()
+    L "DocA mnuM1_Click"
+End Sub
+Private Sub mnuR_Click()
+    L "DocA mnuR_Click"
+End Sub
+Private Sub mnuR1_Click()
+    L "DocA mnuR1_Click"
+End Sub
+Private Sub mnuN_Click()
+    L "DocA mnuN_Click"
+End Sub
+Private Sub mnuN1_Click()
+    L "DocA mnuN1_Click"
+End Sub
+Private Sub mnuH_Click()
+    L "DocA mnuH_Click"
+End Sub
+Private Sub mnuH1_Click()
+    L "DocA mnuH1_Click"
+End Sub
+
+Private Sub tmr_Timer()
+    tmr.Enabled = False
+    Dim Step As Long
+    If PauseMs() > 0 And tmr.Tag = "" Then tmr.Tag = "p": tmr.Interval = PauseMs(): tmr.Enabled = True: Exit Sub
+    tmr.Tag = "": tmr.Interval = 700
+    Step = NextStep()
+    L "DocA step " & Step & " gN=" & gN
+    On Error GoTo bad
+    Select Case Step
+    Case 1, 3
+        Hyperlink.NavigateTo App.Path & "\DocB.vbd"
+    Case Else
+        L "  (nothing)"
+    End Select
+    Exit Sub
+bad:
+    L "  error " & Err.Number & " " & Err.Description
+End Sub

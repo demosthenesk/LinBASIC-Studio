@@ -1,0 +1,56 @@
+VERSION 5.00
+Begin VB.UserDocument docForm4 
+   ClientHeight    =   3195
+   ClientLeft      =   60
+   ClientTop       =   345
+   ClientWidth     =   4680
+   HScrollSmallChange=   225
+   ScaleHeight     =   3195
+   ScaleWidth      =   4680
+   VScrollSmallChange=   225
+   Begin VB.CommandButton Command1 
+      Caption         =   "Go"
+      Height          =   375
+      Left            =   240
+      TabIndex        =   0
+      Top             =   240
+      Width           =   1215
+   End
+   Begin VB.Menu mnuEdit 
+      Caption         =   "&Edit"
+      NegotiatePosition=   1  'Left
+      Begin VB.Menu mnuCopy 
+         Caption         =   "&Copy"
+      End
+   End
+End
+Attribute VB_Name = "docForm4"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = True
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = True
+Option Explicit
+Private Started As Boolean
+
+Private Sub UserDocument_Initialize()
+    Started = False
+    Call Form_Load
+End Sub
+
+Private Sub Form_Load()
+    Started = True
+    Me.Caption = "Loaded"
+    Form4.Top = 0
+End Sub
+
+Private Sub Command1_Click()
+    Dim s As String
+    s = Me.Caption & " " & Me.Width
+    Show
+    Form5.Show
+    Unload Me
+End Sub
+
+Private Sub UserDocument_Terminate()
+    Started = False
+End Sub

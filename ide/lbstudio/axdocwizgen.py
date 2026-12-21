@@ -9,11 +9,12 @@ The rules (seen in the oracle's files):
 - an OLE container control with an embedded object (OleObjectBlob) is removed (a message says so);
 - the attributes: VB_Name the new name, GlobalNameSpace False, Creatable True, PredeclaredId False, Exposed True;
 - the code: with a Form_Load, "Private Sub UserDocument_Initialize() / Call Form_Load / End Sub" after the
-  declarations; " Form_X" -> " UserDocument_X" (but Form_Load); with "Comment out invalid code?", a statement that
+  declarations, or "Call Form_Load" at the end of a Form_Initialize (Phase 56b, mw3 - mw5); " Form_X" -> " UserDocument_X" (but Form_Load); with "Comment out invalid code?", a statement that
   begins with Load, Unload, End, Show or Hide, or with Me.X / X / <form>.X where X is in INVALID, is commented out
   ("'[AXDW] The following line was commented out ..." and the line after "'"); a line that uses Me.X or <form>.X
   further on gets "'[AXDW] The following statement may be invalid in a User Document:':X'" before it and stays as
-  it is; in the other lines "Me." -> "UserDocument.";
+  it is; in the other lines "Me." -> "UserDocument." (without the option: Me stays, nothing is commented; mw3, mw5);
+- the client size in whole pixels (ClientHeight 2000 -> 1995: the form as VB6's designer loaded it);
 - the new document's name: "doc" + the form's name when the forms are kept, the form's name when they are removed;
 - the project: Type OleDll / OleExe (the options' choice for a Standard EXE), Startup "(None)", CompatibleMode "1"
   and StartMode 1 (an ActiveX component).
@@ -82,6 +83,25 @@ def _header(lines, i, removed):
         m = _PROP.match(s)
         items.append((m.group(2) if m else "", [s]))
         j += 1
+    # the size of the document: the form's client size in whole pixels (15 twips), as VB6's designer had it when the
+    # add-in read it (ClientHeight 2000 -> 1995, VB-TESTS/DEV-56/b mw3 Form5; Phase 56b); ScaleWidth / ScaleHeight
+    # with it in twips
+    twips = not any(nm.lower() == "scalemode" and not re.match(r"^\s*ScaleMode\s*=\s*1\b", b[0], re.I)
+                    for nm, b in items)
+    size = {}
+    for idx, (name, block) in enumerate(items):
+        low = name.lower()
+        m = re.match(r"^(\s*\w+\s*=\s*)(\d+)\s*$", block[0])
+        if low in ("clientwidth", "clientheight") and m:
+            v = int(int(m.group(2)) / 15.0 + 0.5) * 15
+            size[low[6:]] = (int(m.group(2)), v)
+            items[idx] = (name, [m.group(1) + str(v)])
+    for idx, (name, block) in enumerate(items):
+        low = name.lower()
+        m = re.match(r"^(\s*\w+\s*=\s*)(\d+)\s*$", block[0])
+        if twips and m and low in ("scalewidth", "scaleheight") and low[5:] in size and \
+                int(m.group(2)) == size[low[5:]][0]:
+            items[idx] = (name, [m.group(1) + str(size[low[5:]][1])])
     keep = []
     for name, block in items:
         low = name.lower()
@@ -216,13 +236,15 @@ def convert_code(code, form, comment=True):
             out += [MAY_BE + "':" + x + "'", line]
             flagged = True
             continue
-        out.append(re.sub(r"\bMe\.", "UserDocument.", line))
+        # (without "Comment out invalid code?" VB6's add-in leaves Me as it is: VB-TESTS/DEV-56/b mw5, Phase 56b)
+        out.append(re.sub(r"\bMe\.", "UserDocument.", line) if comment else line)
     # a Form_Load: the document's Initialize calls it (after the declarations)
     if any(re.match(r"^\s*(?:(?:Public|Private)\s+)?Sub\s+Form_Load\s*\(", s, re.I) for s in out):
         init = next((i for i, s in enumerate(out)
                      if re.match(r"^\s*(?:(?:Public|Private)\s+)?Sub\s+UserDocument_Initialize\s*\(", s, re.I)), None)
-        if init is not None:                    # (our own choice: VB6's would make a second Initialize)
-            out.insert(init + 1, "    Call Form_Load")
+        if init is not None:                    # a Form_Initialize too: the call at its end (VB6, DEV-56/b mw3 - mw5)
+            end = next((i for i in range(init + 1, len(out)) if re.match(r"^\s*End\s+Sub\b", out[i], re.I)), None)
+            out.insert(end if end is not None else init + 1, "    Call Form_Load")
         else:
             first = next((i for i, s in enumerate(out) if _PROC.match(s)), len(out))
             last = first
@@ -287,23 +309,47 @@ def convert_vbp_entries(entries, ptype, docs, removed_forms):
 
 
 def summary():
-    """the Summary Report (our own words for what VB6's says: AXDocWiz.txt)"""
-    return ("The ActiveX Document Migration Wizard has finished converting your forms.\r\n\r\n"
-            "What To Do Next\r\n"
-            "===============\r\n"
-            "A user document is a form that lives inside a document container: the document host of LinBASIC "
-            "Studio (Linux and Windows) or Internet Explorer (Windows). The container shows it, sizes it and "
-            "ends it, so the statements that show, hide, load or unload a form do not apply to it, and the "
-            "properties of a window (its caption, its border, its place on the screen) belong to the container. "
-            "The wizard commented out such code and marked the lines that may need a change: search on [AXDW]. "
-            "To go from one document to another, use the Hyperlink object (UserDocument.Hyperlink.NavigateTo).\r\n\r\n"
-            "To try your new ActiveX documents:\r\n"
-            "1 Press F5: the document host opens the document of Project Properties > Debugging > Start "
-            "component (its .vbd file).\r\n"
-            "2 File > Open of the host opens the .vbd of another document of the project.\r\n"
-            "3 Debug them as any other ActiveX DLL or EXE project.\r\n\r\n"
-            "In Internet Explorer (Windows): make the project (File > Make), then open the .vbd file that Make "
-            "writes next to the program.\r\n")
+    """the Summary Report: VB6's words (its add-in's AXDocWiz.txt, VB-TESTS/DEV-56 mw; Phase 56b)"""
+    return ('The ActiveX Document Migration Wizard has finished converting your forms.\r\n'
+            '\r\n'
+            'What To Do Next\r\n'
+            '===============\r\n'
+            'ActiveX Document based applications provide a seamless way for Visual Basic developers to create '
+            'applications that run in-place in ActiveX Document container applications, such as Microsoft '
+            'Internet Explorer and Microsoft Office Binder. \r\n'
+            'While a UserDocument is very similar to a standard Visual Basic form, there are subtle differences. '
+            'For example, with a standard form, there are methods to show, hide, load, and unload forms. But '
+            "because the UserDocument object's display and lifetime are handled by the container, these methods "
+            "don't apply. Additionally, navigating between ActiveX documents typically requires using the "
+            'Hyperlink object.\r\n'
+            '\r\n'
+            'To test your new ActiveX document in Internet Explorer:\r\n'
+            '1 Press F5 to run your project.\r\n'
+            '2 Switch to Internet Explorer.\r\n'
+            '3 On the File menu, click Open, and type in the name of the temporary .vbd file created for your '
+            'ActiveX document, then click OK.\r\n'
+            '4 You can then test and debug your project in the same manner as any other ActiveX DLL or EXE '
+            'project.\r\n'
+            '\r\n'
+            'To test your new ActiveX document in Office Binder:\r\n'
+            '1 Press F5 to run your project.\r\n'
+            '2 Switch to Office Binder\r\n'
+            "3 On the Section menu click Add to display the Add Section dialog box. From the list of ProgID's, "
+            'double-click the ProgID of your ActiveX document.\r\n'
+            '4 You can then test and debug your project in the same manner as any other ActiveX DLL or EXE '
+            'project.\r\n'
+            ' \r\n'
+            'For a step-by-step lesson that teaches the basic principles of creating an ActiveX document from '
+            'scratch, see Chapter 5, "Creating an ActiveX Document," in "Creating ActiveX Components," in the '
+            'Component Tools Guide, available in the Professional and Enterprise editions.\r\n'
+            '\r\n'
+            'For more details about ActiveX document creation, see Chapter 11, "Building an ActiveX Document," '
+            'in "Creating ActiveX Components," in the Component Tools Guide, available in the Professional and '
+            'Enterprise editions.\r\n'
+            '\r\n'
+            '\r\n'
+            '\r\n')
+
 
 
 __all__ = ["INVALID", "convert_form", "convert_code", "convert_vbp_entries", "doc_name", "summary", "Converted"]

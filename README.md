@@ -12,7 +12,14 @@
 > file (the same bytes as VB6's) follow VB6; in the IDE the user document designer, Project → Add User Document,
 > F5 into the host, the project templates and the ActiveX Document Migration Wizard, which makes the same `.dob`
 > files as VB6's add-in. The tests give VB6's lines on Linux, Windows 7 32-bit and 64-bit and in Internet Explorer
-> (see [ActiveX Documents](#activex-documents)).
+> (see [ActiveX Documents](#activex-documents)). Then, checked against VB6 again: the document's menus are merged
+> into Internet Explorer's menu bar by `NegotiatePosition`, as VB6's in IE 11; the data of a document project
+> lives as long as its documents (VB6's server starts again between documents: the module-level variables, `Sub
+> Main` again, `Class_Terminate` of the objects the modules held); the ActiveX Document EXE raises VB6's
+> `ExitFocus` / `EnterFocus` around IE's "save changes?"; the documents open in Office Binder (Office 2000) with
+> VB6's events (`Parent` is the Binder's `Section`); File → Make of a document project on Linux makes the host
+> and the `.vbd` files as `lbvc` does; the Migration Wizard has VB6's own texts and Summary Report, and a new user
+> document is saved with the same bytes as VB6's.
 >
 > **2.1.7**: **MTS / COM+: real transactions, roles and object pooling** in the programs of LinBASIC Studio
 > (Linux and Windows). The ADO connections and DAO databases that an object of a transaction opens - Jet files,
@@ -1151,9 +1158,9 @@ pictures are LinBASIC Studio's own.
 * **ActiveX Document Migration Wizard:** makes user documents (`.dob`) of the forms of a project and the
   project an ActiveX DLL or EXE, as VB6's add-in does - the same `.dob` files, line for line: the properties a
   document has not left out, `NegotiatePosition` for the menus, `UserDocument_Initialize` calling `Form_Load`,
-  `Form_` events renamed, `Me.` made `UserDocument.`, and with "Comment out invalid code?" the statements a
-  document cannot run commented out and the doubtful ones marked (search on `[AXDW]`); see
-  [ActiveX Documents](#activex-documents).
+  `Form_` events renamed, and with "Comment out invalid code?" `Me.` made `UserDocument.`, the statements a
+  document cannot run commented out and the doubtful ones marked (search on `[AXDW]`); VB6's pages and texts, and
+  its Summary Report; see [ActiveX Documents](#activex-documents).
 * **Data Object Wizard:** classes that are a source of data from the commands of a Data Environment,
   and user controls bound to them (single record, ListBox, ComboBox, DataGrid).
 * **Visual Data Manager:** the VisData of VB6 (Add-Ins → Visual Data Manager): Access `.mdb` databases
@@ -3999,11 +4006,24 @@ End Sub
   Windows, `lbvc --target win32` (or `win64`) makes the COM server that Internet Explorer opens, as VB6's: `regsvr32
   MyDocs.dll` (an EXE: `MyDocs.exe /regserver`), then open `Doc1.vbd` in Internet Explorer. `lbvc --udoc-host
   --target win32` makes the document host for Windows instead, and an ActiveX Document EXE started with a `.vbd` on
-  its command line opens it in the host too.
+  its command line opens it in the host too. File → Make of the IDE makes on Linux what `lbvc MyDocs.vbp` makes
+  (the host program and the `.vbd` files); for Windows the COM server and its `.vbd` files. The documents also open
+  in Office Binder (Office 2000: Section → Add, the document's class), as VB6's: the same events, the section saved
+  into the `.obd` file and read back, `Parent` the Binder's `Section` object.
+* **Menus.** In Internet Explorer the document's menus go into IE's menu bar as VB6 puts them (IE 11): IE's File,
+  the menus of `NegotiatePosition` 1 (Left) and 2 (Middle), IE's Go to and Favorites, the menus of 3 (Right), IE's
+  Help; 0 (None) is not there, and a document without such menus leaves IE's bar as it is. A top-level menu's Click
+  comes when it drops, an item's when it is chosen. Office Binder merges them the same way. The host of LinBASIC:
+  File, Left, Middle, Go, Right, Help.
+* **The life of the project.** As VB6's, the data of a document project lives as long as its objects: when
+  Internet Explorer lets the last document of the project go (another page), the module-level variables and the
+  `Static` variables start again, the objects the modules held get their `Class_Terminate`, and `Sub Main` runs
+  again before the next document (`tests/forms/f_udoc56l`, VB6's lines). An ActiveX Document EXE, and the host of
+  LinBASIC, do the same.
 * **The UserDocument object:** the events of VB6 (Initialize, InitProperties / ReadProperties, Resize, Show,
   EnterFocus / ExitFocus, GotFocus / LostFocus, Scroll, Hide, WriteProperties, Terminate, AsyncReadProgress,
   AsyncReadComplete) in VB6's order; `Hyperlink` (`NavigateTo`, `GoBack`, `GoForward`; a relative target gives
-  error 691), `Parent` (the container's `IWebBrowser2`), `PropertyChanged` and the "save changes?" of the
+  error 691), `Parent` (the container's `IWebBrowser2`; Office Binder's `Section`), `PropertyChanged` and the "save changes?" of the
   container (Yes writes the properties into the `.vbd`, No leaves it, Cancel stays), `AsyncRead` /
   `CancelAsyncRead`, `ScrollBars`, `MinWidth` / `MinHeight`, `HScrollSmallChange` / `VScrollSmallChange`,
   `ContinuousScroll`, `SetViewport` and `ViewportLeft` / `Top` / `Width` / `Height`, the menus with
@@ -4014,14 +4034,16 @@ End Sub
 * **In the IDE:** the user document designer (as the user control's, without a border), its properties
   (ScrollBars, HScrollSmallChange, VScrollSmallChange, ContinuousScroll …), Project → Add User Document (ActiveX DLL
   and EXE projects only), `.dob` files read and written as VB6 writes them (their binary data in a `.dox`, as a
-  form's in its `.frx`), and Add-Ins → ActiveX Document Migration Wizard, which makes user documents of the forms
-  of a project (see [Add-Ins and wizards](#add-ins-and-wizards)).
+  form's in its `.frx`; a new user document saved as VB6 saves it, byte for byte), and Add-Ins → ActiveX Document
+  Migration Wizard, which makes user documents of the forms of a project with VB6's pages, texts and Summary
+  Report, with "Comment out invalid code?" checked or not (see [Add-Ins and wizards](#add-ins-and-wizards)).
 
 The tests `tests/forms/f_udoc56n` and `f_udoc56c` (No and Cancel at "save changes?") give the lines of VB6 in
 Internet Explorer on Linux; `tests/forms/f_udoc56` (Yes) gives them on Linux (the host), on 32-bit Windows 7 (the
 host, the ActiveX Document EXE started with a `.vbd`, and the DLL in Internet Explorer) and on 64-bit Windows 7
 (the host, and the 32-bit and 64-bit DLLs in Internet Explorer); the EXE in Internet Explorer gives them but for
-two focus events (see [Known differences](#known-differences)).
+one focus event of VB6's own EXE (see [Known differences](#known-differences)). `tests/forms/f_udoc56l` (the life
+of the project) gives VB6's lines on Linux and, as a DLL and as an EXE, in Internet Explorer on Windows 7.
 
 ### What LinBASIC Studio has itself
 
@@ -5164,21 +5186,16 @@ network and no access to your desktop session or your screen.
     the size and `hWnd`). The host shows web pages with the WebBrowser of the runtime (`LINBASIC_WEB=simple`: a plain
     HTML view, as the tests use), and its menus are File, Go and Help with the document's menus merged in by
     `NegotiatePosition`.
-  * in Internet Explorer the document's menus are not merged into IE's menu bar, and `NegotiateMenus` has no
-    effect there (the document host of LinBASIC merges them).
-  * a document made by LinBASIC keeps its COM server loaded while Internet Explorer runs (VB6's server unloads
-    between documents, so the module-level variables of a VB6 document project start again at each page; a
-    LinBASIC one keeps them).
-  * in an ActiveX Document EXE in Internet Explorer the `ExitFocus` / `EnterFocus` pair around IE's "save
-    changes?" dialog is not raised (the document's window is in another process than IE's dialog; VB6's own
-    EXE shows a race there too). An ActiveX Document DLL gives VB6's events.
+  * an ActiveX Document EXE in Internet Explorer: after `Hyperlink.GoBack` VB6's own EXE gives one more `ExitFocus`
+    just after the `EnterFocus` of the document it made again (in every run of VB6's EXE); VB6's EXE keeps that
+    document a moment in a top-level window of its own process, which Windows makes active before IE's window. A
+    LinBASIC EXE puts the document straight into IE's window, so it has no such window, nor that event. The DLL
+    gives VB6's lines.
+  * Office Binder asks "Do you want to save changes to ...?" when it closes right after the binder was saved or
+    opened, where with VB6's document it closes without the question (the events of the document are VB6's either
+    way, and the section answers `IsDirty` false; what keeps the Binder's own "modified" mark was not found).
   * `.vbd` files: the same bytes as VB6's Make and VB6's save, but for the CLSID of the class (each project has its
     own) and the time stamp of the root storage.
-  * the ActiveX Document Migration Wizard: the rules were taken from VB6's add-in with two projects (both forms of
-    a DLL, with comments; one form of an EXE, with the forms removed), which give the same files line for line. A
-    form with both `Form_Load` and `Form_Initialize` gets `Call Form_Load` at the top of its `UserDocument_Initialize`
-    (VB6's add-in was not seen with such a form); without "Comment out invalid code?" nothing is commented out or
-    marked (not checked against VB6). Its own texts (the pages, the Summary Report) are LinBASIC Studio's.
 * **Projects of VB3 and VB4:** forms in the binary format of VB3 are not loaded (VB6 does not load them either); a
   `.VBX` control is upgraded only when its `.VBX` file is there (as in VB6). A missing folder of a `.VBX`, such as
   `C:\WINDOWS\SYSTEM`, is looked for in the Wine prefix (`$WINEPREFIX`, or `~/.wine`), so the question can say

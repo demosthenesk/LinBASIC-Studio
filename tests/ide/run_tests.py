@@ -10477,6 +10477,34 @@ def t_udoc56(d):
     w.run_start()
     wait(w, 120)
     assert open(out).read().strip() == "doc2 UserDocument2.vbd", open(out).read()
+    # ---- File > Make on Linux (Phase 56b): the host program and the .vbd files, as lbvc Docs.vbp makes them (VB6's
+    # Make: the DLL and the .vbd files next to it)
+    from lbstudio.dialogs import MakeDialog
+    real_exec = MakeDialog.exec
+    seen = {}
+
+    def make_exec(self):
+        seen.update({k: b.text() for k, b in self.buttons.items()})
+        self.buttons["linux"].setChecked(True)
+        seen["path"] = self.path.text()
+        return 1
+    MakeDialog.exec = make_exec
+    try:
+        w.make_exe()
+    finally:
+        MakeDialog.exec = real_exec
+    assert seen["linux"] == "Linux x86_64 (the document host program and the .vbd files)", seen
+    wait(w, 240)
+    host = seen["path"]
+    assert os.path.dirname(host) == d, host
+    assert os.path.isfile(host) and os.access(host, os.X_OK), os.listdir(d)
+    for n in ("UserDocument1", "UserDocument2"):
+        b = open(os.path.join(d, n + ".vbd"), "rb").read()
+        assert len(b) == 1536 and b[:8] == bytes.fromhex("D0CF11E0A1B11AE1"), (n, len(b))
+    os.remove(os.path.join(d, "UserDocument1.vbd"))
+    r = subprocess.run([host], cwd=d, env=dict(os.environ, VBRT_UDOC_START="UserDocument1"), timeout=120)
+    assert open(out).read().strip() == "doc1 IWebBrowser2", open(out).read()   # (its .vbd made again by the host)
+    os.remove(out)
     done(w)
     # ---- the templates of File > New Project
     w = MainWindow()
@@ -10496,8 +10524,14 @@ def t_udoc56(d):
     assert w.axdocwiz_loaded and w.a_axdocwiz.isVisible() and \
         w.a_axdocwiz.text() == "ActiveX Document Migration Wizard..."
     src = os.path.join(HERE, "axdw56")
-    for case, forms, remove, dll, vbpname in (("mw", ["Form1", "Form2"], False, True, "MigTest.vbp"),
-                                              ("mw2", ["Form3"], True, False, "MigTest2.vbp")):
+    # (Phase 56b: mw3 / mw5 without "Comment out invalid code?", mw4 with it; Form4 has both Form_Initialize and
+    #  Form_Load, Form5's ClientHeight 2000 is 1995 in VB6's .dob - VB-TESTS/DEV-56/b)
+    for case, forms, remove, dll, vbpname, comment in (
+            ("mw", ["Form1", "Form2"], False, True, "MigTest.vbp", True),
+            ("mw2", ["Form3"], True, False, "MigTest2.vbp", True),
+            ("mw3", ["Form4", "Form5"], False, True, "MigTest3.vbp", False),
+            ("mw4", ["Form4", "Form5"], False, True, "MigTest3.vbp", True),
+            ("mw5", ["Form4", "Form5"], False, True, "MigTest3.vbp", False)):
         cd = os.path.join(d, case)
         shutil.copytree(os.path.join(src, case, "orig"), cd)
         w.open_project(os.path.join(cd, vbpname))
@@ -10511,7 +10545,8 @@ def t_udoc56(d):
             wz.check(n)
         wz.step(1)
         assert wz.key == "options" and wz.type_group.isVisibleTo(wz)
-        wz.cb_comment.setChecked(True)
+        assert not wz.cb_comment.isChecked() and not wz.cb_remove.isChecked() and wz.rb_exe.isChecked()   # (VB6's)
+        wz.cb_comment.setChecked(comment)
         wz.cb_remove.setChecked(remove)
         (wz.rb_dll if dll else wz.rb_exe).setChecked(True)
         wz.step(1)
@@ -10519,8 +10554,11 @@ def t_udoc56(d):
         made = wz.finish()
         assert [c.form for c in made] == forms
         for n in forms:
-            assert G.FLAGGED.format(n) in wz.messages, wz.messages
-        assert wz.summary_dialog is not None and "[AXDW]" in wz.summary_dialog.text.toPlainText()
+            assert (G.FLAGGED.format(n) in wz.messages) == comment, wz.messages
+        assert wz.summary_dialog is not None
+        vb6 = open(os.path.join(src, "AXDocWiz.txt"), "rb").read()        # VB6's Summary Report, saved
+        assert wz.summary_dialog.save(os.path.join(d, case + "-AXDocWiz.txt")) and \
+            open(os.path.join(d, case + "-AXDocWiz.txt"), "rb").read() == vb6
         q = w.project
         assert q.ptype == ("OleDll" if dll else "OleExe") and q.dirty
         assert w.save_project()
@@ -10540,6 +10578,15 @@ def t_udoc56(d):
         rc = subprocess.run([sys.executable, "-m", "lbvc", "--check", os.path.join(cd, vbpname)],
                             cwd=os.path.join(ROOT, "compiler"), capture_output=True, text=True)
         assert rc.returncode == 0, rc.stderr
+        if case == "mw5":                       # Project > Add User Document, then Save: VB6's bytes (b/mw5/udoc)
+            um = w.add_module("UserDocument")
+            assert um.name == "UserDocument1"
+            saves(os.path.join(cd, "UserDocument1.dob"))
+            assert w.save_project()
+            got = open(os.path.join(cd, "UserDocument1.dob"), "rb").read()
+            want = open(os.path.join(src, "udoc", "UserDocument1.dob"), "rb").read()
+            assert got == want, (got, want)
+            assert "UserDocument=UserDocument1.dob" in open(os.path.join(cd, vbpname), encoding="cp1252").read()
     done(w)
 
 

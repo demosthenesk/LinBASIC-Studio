@@ -465,6 +465,7 @@ void *vb_ctx_enter(vbobj o, vb_ctxdef *d);              /* a call into o */
 void vb_ctx_end(vb_ctxdef *d, void *prev);
 void vb_ctx_start0(vb_ctxdef *d);                        /* ActiveX EXE started by the user: copy 0 */
 void vb_component_start(const char *proj);              /* its Sub Main now (once) */
+void vb_component_restart(const char *proj);            /* Phase 56b: unloaded - its Sub Main again before its next object */
 int vb_comsrv_exe_main(int argc, char **argv, void (*standalone)(void));   /* comserver.c (Phase 21.6) */
 void vb_register_component(const char *proj, const vb_progclass *classes, vb_i32 n, void (*init)(void));
 vbobj vb_component_create(const char *lowprogid, int *found);
@@ -523,8 +524,14 @@ typedef struct vbf_udoc_cb {
     int (*navigate)(void *site, const char *target, const char *location);   /* Hyperlink.NavigateTo: 0, or an error */
     int (*go)(void *site, int dir);                                          /* GoBack (-1), GoForward (1) */
     int (*parent)(void *site, vbvar *out);                                   /* Parent: 1 when *out is set */
-    int (*has_focus)(void *site);                /* the focus of Windows is in the document's window */
+    int (*has_focus)(void *site);                /* the focus of Windows is in the document's window (1), not (0),
+                                                    no change to see (-1) */
+    int poll;                                    /* 1: the container is another process (an EXE): its focus watched */
+    void (*close_root)(void *site);              /* Alt+F4 in the document: the container's own window closes */
 } vbf_udoc_cb;
+/* Phase 56b: the document's menus for its container (vbf_udoc_com_menus): kind 0 an item, 1 a menu with items (then
+   its items, then kind 2), 3 a separator; group: 1 Left, 2 Middle, 3 Right (top-level menus) */
+typedef void (*vbf_menu_add_fn)(void *ctx, int level, int kind, const char *text, int id, int enabled, int checked, int group);
 typedef struct vbf_ppg_cb {                     /* a property page of an .ocx (ocxsrv.c <-> forms/ppghost.inc) */
     void (*status)(void *site, vb_i32 flags);   /* Changed = True: IPropertyPageSite::OnStatusChange */
 } vbf_ppg_cb;
@@ -1207,6 +1214,10 @@ void vbf_uctl_register(const char *progid, const vb_class *cls);   /* a user con
 void vbf_uc_design(void);                     /* LBVC_UC_DESIGN: a user control drawn for the IDE's designer, then the end */
 void vbf_udoc_register(const char *progid, const char *clsid, const vb_class *cls);   /* a user document (Phase 56) */
 void vbf_udoc_main(int argc, char **argv);    /* the document host of an ActiveX Document project */
+/* Phase 56b: the module state of an ActiveX Document project again when no document is left (VB6's server unloaded
+   by Internet Explorer): reset frees and initialises the module variables, main (or 0) runs before the next document */
+void vbf_udoc_lifetime(void (*reset)(void), void (*main)(void));
+int vbf_udoc_unload(void);                     /* the reset now (the host, or DllCanUnloadNow of the server); 1: done */
 int vbf_udoc_write_vbd(const char *path, const char *clsid);   /* a .vbd as Make writes it */
 void vbf_uctl_event(vbobj uc, const char *event, vb_i32 argc, vbvar *argv);   /* RaiseEvent: to its form */
 void vb_fire_named(vbobj src, const char *event, vb_i32 argc, vbvar *argv);    /* RaiseEvent of a form (object.c) */

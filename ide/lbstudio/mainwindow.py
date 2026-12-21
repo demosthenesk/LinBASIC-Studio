@@ -3636,13 +3636,16 @@ class MainWindow(QMainWindow):
         saved = self.S["make_target"]
         if saved not in dict(MakeDialog.targets()) or not MakeDialog.available(saved)[0]:
             saved = paths.host_target()
-        dlg = MakeDialog(self, start, name or p.name, saved, ext=ext, component=component)
+        # an ActiveX Document project (Phase 56b): on Linux Make writes its host program and the .vbd files (lbvc
+        # MyDocs.vbp), as VB6's Make writes the DLL / EXE and the .vbd files; on Windows the COM server and the .vbd
+        udoc = any(m.kind == "UserDocument" for m in p.modules) and p.ptype in ("OleDll", "OleExe")
+        dlg = MakeDialog(self, start, name or p.name, saved, ext=ext, component=component, udoc=udoc)
         if not dlg.exec():
             return
         target, path = dlg.result_values()
         if not path:
             return
-        if p.ptype in ("OleDll", "Control") and target == "linux":
+        if p.ptype in ("OleDll", "Control") and target == "linux" and not udoc:
             # no program: checked, then registered for the programs that use it
             self.S["make_target"] = target
             self._sync_editors()

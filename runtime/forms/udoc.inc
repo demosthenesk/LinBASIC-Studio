@@ -206,6 +206,39 @@ static const UDocCls *udoc_class_of_obj(vbobj o)
     return nullptr;
 }
 
+/* ---------------------------------------------------------------- the life of the project (Phase 56b)
+ * VB6's ActiveX Document DLL in Internet Explorer: when no document of it is left (a page of HTML shown), IE frees the
+ * DLL; the next document loads it again - its module variables start again, Sub Main runs again, and the objects the
+ * modules held go (their Class_Terminate) at the unload (VB-TESTS/DEV-56/b t5: DocB Terminate, CLife Terminate, then
+ * Main, DocA Initialize). The EXE ends with its last document, with the same lines (p5). Here: the module state is
+ * reset (the compiler's lbvc_udoc_reset) at that moment - the host when it shows a page, the COM server when its
+ * container asks DllCanUnloadNow with no object of it left - and Sub Main runs before the next document. */
+static void (*udoc_reset_fn)(void);
+static void (*udoc_main_fn)(void);
+static bool udoc_unloaded;
+extern "C" void vbf_udoc_lifetime(void (*reset)(void), void (*main)(void)) { udoc_reset_fn = reset; udoc_main_fn = main; }
+extern "C" int vbf_udoc_unload(void)
+{
+    if (!udoc_reset_fn || udoc_unloaded) return 0;
+    udoc_unloaded = true;
+    vb_i32 m = vb_mark();
+    udoc_reset_fn();
+    vb_release(m);
+    if (vb_errpend) vb_unhandled();
+    return 1;
+}
+/* before a new document: Sub Main again after an unload */
+static void udoc_reload(void)
+{
+    if (!udoc_unloaded) return;
+    udoc_unloaded = false;
+    if (!udoc_main_fn) return;
+    vb_i32 m = vb_mark();
+    udoc_main_fn();
+    vb_release(m);
+    if (vb_errpend) vb_unhandled();
+}
+
 /* ---------------------------------------------------------------- the state of a document in the host */
 struct DocHost;
 struct DocView;
@@ -224,9 +257,12 @@ struct UDocState {
     int vw = 0, vh = 0, aw = 0, ah = 0;         /* the viewport and the document (pixels) */
     bool sized = false;                         /* a Resize was given */
     bool selffocus = false;                     /* the document itself has the focus (no control can) */
+    bool modal = false;                         /* its container has a dialog (EnableModeless FALSE, Phase 56b) */
+    bool frozen = false;                        /* after such a dialog: the focus as it was, until a click into it */
     bool infocus = false;                       /* between its EnterFocus and its ExitFocus */
+    bool shown = false;                         /* between its Show and its Hide (a container of COM) */
 };
-static std::map<vbobj, UDocState *> udoc_states;
+static std::map<vbobj, UDocState *> udoc_states;   /* the documents alive */
 static UDocState *udoc_state(vbobj o) { auto it = udoc_states.find(vb_oid(o)); return it == udoc_states.end() ? nullptr : it->second; }
 
 static void udoc_go(DocHost *h, const QUrl &u, int how);   /* how: 0 a new entry of the history, -1 back, +1 forward */
@@ -235,6 +271,8 @@ static void udoc_quit(DocHost *h);
 /* the view of the document: its window inside, with the scroll bars of the document (17 pixels, as Windows') */
 struct DocView : QWidget {
     vbobj cur = nullptr;                        /* the document in it (weak) */
+    const vbf_udoc_cb *cb = nullptr;            /* (a container of COM: its window, the parent of this one) */
+    void *site = nullptr;
     QWidget *port;
     QScrollBar *hs, *vs;
     QWidget *corner;
@@ -248,7 +286,25 @@ struct DocView : QWidget {
         hs->hide(); vs->hide(); corner->hide();
     }
     void resizeEvent(QResizeEvent *) override;
+    /* (Alt+F4 with the focus in the document: Qt would close this window, a child of the container's; VB6's goes
+       to the container's own window - Office Binder, Internet Explorer close. VB-TESTS/DEV-56/b lbd r3, Phase 56b) */
+    void closeEvent(QCloseEvent *e) override
+    {
+        if (cb && cb->close_root) { e->ignore(); cb->close_root(site); return; }
+        QWidget::closeEvent(e);
+    }
 };
+
+/* the object of a document goes (vbf_form_clear): its state with it (udoc_states: the documents alive) */
+static void udoc_forget(vbobj o)
+{
+    auto it = udoc_states.find(o);
+    if (it == udoc_states.end()) return;
+    UDocState *u = it->second;
+    udoc_states.erase(it);
+    if (u->cb && u->view) { u->view->cur = nullptr; u->view->hide(); u->view->deleteLater(); }   /* (COM: its own view) */
+    delete u;
+}
 
 /* the container: Internet Explorer's part (Parent of the documents) */
 struct DocHost : QMainWindow {
@@ -571,8 +627,10 @@ static void udoc_menus_in(DocHost *h, vbobj o)
 {
     FormState *st = fstate(o);
     if (!st->menubar) return;
-    /* NegotiatePosition: 1 Left (after File), 2 Middle (after Go), 3 Right (after Help); 0 None: not in the container */
-    QAction *after_file = h->mfile->menuAction(), *after_go = h->mgo->menuAction(), *after_help = h->mhelp->menuAction();
+    /* NegotiatePosition: 1 Left (after File), 2 Middle (after those, before Go), 3 Right (after Go, before Help); 0
+       None: not in the container - as VB6's document in IE 11: "File Left Middle Go to Favorites Right Help Help"
+       (VB-TESTS/DEV-56/b p3, Phase 56b; the host has no Favorites, and one Help) */
+    QAction *go = h->mgo->menuAction();
     QList<QAction *> left, mid, right;
     for (vbobj co : st->ctls) {
         Ctl *c = C(co);
@@ -582,16 +640,12 @@ static void udoc_menus_in(DocHost *h, vbobj o)
         if (np == 0) left.removeLast();
     }
     QMenuBar *mb = h->menuBar();
-    QList<QAction *> all = mb->actions();
-    auto ins = [&](QList<QAction *> &l, QAction *after) {
-        int i = all.indexOf(after);
-        QAction *before = i >= 0 && i + 1 < all.size() ? all[i + 1] : nullptr;
+    auto ins = [&](QList<QAction *> &l, QAction *before) {
         for (QAction *a : l) { mb->insertAction(before, a); h->merged.append(a); }
-        all = mb->actions();
     };
-    ins(left, after_file);
-    ins(mid, after_go);
-    ins(right, after_help);
+    ins(left, go);                              /* File | Left | Middle | Go | Right | Help */
+    ins(mid, go);
+    ins(right, h->mhelp->menuAction());
 }
 static void udoc_menus_out(DocHost *h)
 {
@@ -611,12 +665,15 @@ static void udoc_activate(vbobj o)
     if (first && first->w) { st->focus = first->self; first->w->setFocus(); }
     else { if (st->w) { st->w->setFocusPolicy(Qt::StrongFocus); st->w->setFocus(); } fire_form(o, "gotfocus"); }
 }
-static void udoc_deactivate(vbobj o)
+/* (closing: the container closes the object still shown - Office Binder; VB6's LostFocus comes before its ExitFocus
+   then, VB-TESTS/DEV-56/b bd. No second ExitFocus when the focus has left the document already - Phase 56b) */
+static void udoc_deactivate(vbobj o, bool closing = false)
 {
     UDocState *u = udoc_state(o);
+    bool was = !u || u->infocus;
     if (u) u->infocus = false;
-    if (u && u->selffocus) { fire_form(o, "lostfocus"); fire_form(o, "exitfocus"); }
-    else { fire_form(o, "exitfocus"); fire_form(o, "lostfocus"); }
+    if (u && (u->selffocus || closing)) { fire_form(o, "lostfocus"); if (was) fire_form(o, "exitfocus"); }
+    else { if (was) fire_form(o, "exitfocus"); fire_form(o, "lostfocus"); }
 }
 
 /* the .vbd of a document: its WriteProperties into CONTENTS */
@@ -729,6 +786,7 @@ static bool udoc_open_vbd(DocHost *h, const QUrl &url)
         vb_release(m);
         return false;
     }
+    udoc_reload();                              /* (after an unload: Sub Main first) */
     vb_i32 m = vb_mark();
     vbobj o = vb_onew(dc->cls);                 /* UserDocument_Initialize */
     if (!o || vb_errpend) { vb_release(m); if (vb_errpend) vb_unhandled(); return false; }
@@ -805,6 +863,7 @@ static void udoc_simple_refresh(DocHost *h, const QUrl &page, const QString &htm
 static bool udoc_open_page(DocHost *h, const QUrl &url)
 {
     udoc_leave(h);
+    if (udoc_states.empty()) vbf_udoc_unload();  /* no document left: VB6's server unloaded (Phase 56b) */
     h->cururl = url;
     h->title.clear();
     if (!h->webw) {
@@ -871,6 +930,8 @@ static void udoc_quit(DocHost *h)
     }
     h->closing = true;
     udoc_leave(h);
+    if (udoc_states.empty()) vbf_udoc_unload();  /* (VB6: IE's end unloads the server - the Terminate of the objects
+                                                   its modules held, VB-TESTS/DEV-56/b t5; Phase 56b) */
     h->hide();
     if (app) app->exit(0);
 }
@@ -949,8 +1010,18 @@ static void udoc_com_focus_sync(vbobj d)
 {
     UDocState *x = udoc_state(d);
     if (!x || !x->cb || !x->view || !x->view->isVisible()) return;
-    bool inside = x->cb->has_focus ? x->cb->has_focus(x->site) != 0
-                                   : QGuiApplication::focusWindow() && QGuiApplication::focusWindow() == x->view->windowHandle();
+    /* (a dialog of the container: no focus event - VB6's in Office Binder, around its Save As and "save changes?";
+       after it the container keeps the focus, and VB6's document has no event until a click into it, not when
+       another program's window comes and goes - VB-TESTS/DEV-56/b bd r2; Phase 56b) */
+    if (x->modal) return;
+    if (x->frozen) {
+        if (!QGuiApplication::mouseButtons() || QGuiApplication::focusWindow() != x->view->windowHandle()) return;
+        x->frozen = false;
+    }
+    int hf = x->cb->has_focus ? x->cb->has_focus(x->site) : -2;
+    if (hf == -1) return;                       /* (the container's own window: no change - udocsrv.c, an EXE) */
+    bool inside = hf != -2 ? hf != 0
+                           : QGuiApplication::focusWindow() && QGuiApplication::focusWindow() == x->view->windowHandle();
     if (inside == x->infocus) return;
     vb_i32 m = vb_mark();
     x->infocus = inside;
@@ -962,6 +1033,7 @@ extern "C" void vbf_udoc_com_attach(vbobj o, void *site, const vbf_udoc_cb *cb)
 {
     o = vb_oid(o);
     if (!o || udoc_state(o)) return;
+    udoc_reload();                              /* (the server's Sub Main ran again before this object: component.c) */
     ensure_app();
     uctl_load(o);
     FormState *st = fstate(o);
@@ -982,6 +1054,22 @@ extern "C" void vbf_udoc_com_attach(vbobj o, void *site, const vbf_udoc_cb *cb)
                 for (vbobj d : docs) udoc_com_focus_sync(d);
             });
         });
+    }
+    /* (Phase 56b) an ActiveX Document EXE: IE's windows are another process's, whose focus changes Qt does not see
+       here - the focus of Windows (the input queue IE's window shares with the document's) watched every 50 ms */
+    static QTimer *poll = nullptr;
+    if (cb && cb->poll && !poll) {
+        poll = new QTimer(qApp);
+        poll->setInterval(50);
+        QObject::connect(poll, &QTimer::timeout, qApp, []() {
+            /* (two documents alive: IE goes from one to the other - its focus moves before it lets the old one go,
+               whose ExitFocus comes then; VB6's EXE gives none before it: DEV-56/b le32 res2) */
+            if (udoc_states.size() > 1) return;
+            std::vector<vbobj> docs;
+            for (auto &kv : udoc_states) if (kv.second->cb && kv.second->cb->poll && kv.second->view) docs.push_back(kv.first);
+            for (vbobj d : docs) udoc_com_focus_sync(d);
+        });
+        poll->start();
     }
 }
 /* udocsrv.c, before what it asks of the document (IPersistFile::Save ...): the focus as Windows has it now */
@@ -1102,6 +1190,7 @@ extern "C" void *vbf_udoc_com_window(vbobj o, void *parent, int x, int y, int w,
         DocView *v = new DocView;
         u->view = v;
         v->cur = o;
+        v->cb = u->cb; v->site = u->site;
         QObject::connect(v->hs, &QScrollBar::valueChanged, v, [v]() { udoc_scrolled(v); });
         QObject::connect(v->vs, &QScrollBar::valueChanged, v, [v]() { udoc_scrolled(v); });
         st->w->setParent(v->port);
@@ -1127,30 +1216,154 @@ extern "C" void *vbf_udoc_com_window(vbobj o, void *parent, int x, int y, int w,
     }
     DocView *v = u->view;
     v->setGeometry(x, y, std::max(0, w), std::max(0, h));
-    udoc_layout(o, true);
+    /* (its Resize when it is shown, once with the size the container settled on - VB6 in Office Binder: one Resize
+       before Show though the binder sizes the view twice, VB-TESTS/DEV-56/b bd; in IE one SetRect, the same) */
+    udoc_layout(o, v->isVisible());
     return (void *)(quintptr)v->winId();
 }
-/* Show (1): the view shown, Show, EnterFocus; Hide (0): ExitFocus / LostFocus, Hide */
+/* IPersistStorage::Load (Office Binder: a section from its file): VB6's document has a Resize at its design size
+   then, before the container sizes it (VB-TESTS/DEV-56/b bd r3; not from IE's IPersistFile / IPersistMoniker) */
+extern "C" void vbf_udoc_com_loaded(vbobj o)
+{
+    o = vb_oid(o);
+    if (!udoc_state(o)) return;
+    vb_i32 m = vb_mark();
+    fire_form(o, "resize");
+    vb_release(m);
+    vb_err_clear_pending();
+}
+/* IOleObject::GetExtent: the document's size in HIMETRIC (its _ExtentX / _ExtentY) */
+extern "C" void vbf_udoc_com_extent(vbobj o, int *cx, int *cy)
+{
+    FormState *st = fstate(vb_oid(o));
+    *cx = st ? (int)std::lround(st->clientw * 2540.0 / 1440.0) : 0;
+    *cy = st ? (int)std::lround(st->clienth * 2540.0 / 1440.0) : 0;
+}
+/* the container's IOleInPlaceActiveObject::EnableModeless (udocsrv.c; not Internet Explorer's) */
+extern "C" void vbf_udoc_com_modeless(vbobj o, int on)
+{
+    UDocState *u = udoc_state(vb_oid(o));
+    if (!u) return;
+    if (u->modal && on) u->frozen = true;
+    u->modal = !on;
+}
+/* Show (1): the view shown, Show, EnterFocus; Hide (0): ExitFocus / LostFocus, Hide; (-1) hidden as the container
+   closes the object (IOleObject::Close) */
 extern "C" void vbf_udoc_com_show(vbobj o, int on)
 {
     o = vb_oid(o);
     UDocState *u = udoc_state(o);
     if (!u || !u->view) return;
     vb_i32 m = vb_mark();
-    if (on) {
+    if (on > 0) {
         if (!u->view->isVisible()) {
+            udoc_layout(o, true);               /* (the Resize held back until now) */
             u->view->show();
+            u->shown = true;
             fire_form(o, "show");
             udoc_activate(o);
         }
-    } else if (u->view->isVisible()) {
-        udoc_deactivate(o);
+    } else if (u->shown || u->view->isVisible()) {   /* (the container may have hidden its window first) */
+        u->shown = false;
+        udoc_deactivate(o, on < 0);
         fire_form(o, "hide");
         u->view->hide();
     }
     vb_release(m);
 }
 extern "C" vb_i32 vbf_udoc_com_ask(vbobj o) { return udoc_ask_save(vb_oid(o)); }
+
+/* Phase 56b: the document's menus in its container's menu bar (Internet Explorer: IOleInPlaceFrame::InsertMenus /
+ * SetMenu, udocsrv.c builds the menus of Windows). VB6 in IE 11 (VB-TESTS/DEV-56/b p3, shots p56b-n*): IE's File,
+ * then the menus of NegotiatePosition 1 Left and 2 Middle, IE's Go to and Favorites, the menus of 3 Right, then IE's
+ * Help (the OLE groups Edit, Object, Help); 0 None: not there; a document without such menus leaves IE's bar as it
+ * is. A top-level menu's Click when it drops (WM_INITMENUPOPUP), an item's Click when it is chosen (WM_COMMAND).
+ * Each menu item has a number (its QAction's "udocmenu"), the same while the document lives. */
+static int udoc_menu_id(QAction *a)
+{
+    static int next = 0x5600;
+    QVariant v = a->property("udocmenu");
+    if (v.isValid()) return v.toInt();
+    int id = next++;
+    if (next > 0x7FF0) next = 0x5600;
+    a->setProperty("udocmenu", id);
+    return id;
+}
+static QAction *udoc_menu_act(vbobj o, int id)
+{
+    FormState *st = fstate(o);
+    for (vbobj co : st->ctls) {
+        Ctl *c = C(co);
+        if (c && c->kind == K_MENU && c->act && c->act->property("udocmenu").toInt() == id) return c->act;
+    }
+    return nullptr;
+}
+static void udoc_menu_walk(QMenu *m, int level, void *ctx, vbf_menu_add_fn add)
+{
+    for (QAction *a : m->actions()) {
+        if (!a->isVisible()) continue;
+        if (a->isSeparator()) { add(ctx, level, 3, "", 0, 1, 0, 0); continue; }
+        QString t = a->text();
+        if (!a->shortcut().isEmpty()) t += "\t" + a->shortcut().toString(QKeySequence::NativeText);
+        QByteArray u = t.toUtf8();
+        if (a->menu()) {
+            add(ctx, level, 1, u.constData(), udoc_menu_id(a), a->isEnabled(), 0, 0);
+            udoc_menu_walk(a->menu(), level + 1, ctx, add);
+            add(ctx, level, 2, "", 0, 1, 0, 0);
+        } else add(ctx, level, 0, u.constData(), udoc_menu_id(a), a->isEnabled(), a->isChecked(), 0);
+    }
+}
+/* top 0: the top-level menus that go into the container, with their group (1 Left, 2 Middle, 3 Right); top = the
+   number of a menu: its items only. The number of top-level menus given (top 0). */
+extern "C" int vbf_udoc_com_menus(vbobj o, int top, void *ctx, vbf_menu_add_fn add)
+{
+    o = vb_oid(o);
+    FormState *st = o ? fstate(o) : nullptr;
+    if (!st) return 0;
+    if (top) {
+        QAction *a = udoc_menu_act(o, top);
+        if (a && a->menu()) udoc_menu_walk(a->menu(), 1, ctx, add);
+        return 0;
+    }
+    int n = 0;
+    for (int g = 1; g <= 3; g++)
+        for (vbobj co : st->ctls) {
+            Ctl *c = C(co);
+            if (!c || c->kind != K_MENU || !c->def || c->def->parent >= 0 || !c->act || !c->visible) continue;
+            if ((int)propn(c->def->props, "NegotiatePosition", 0) != g) continue;
+            QByteArray u = c->act->text().toUtf8();
+            if (c->menu) {
+                add(ctx, 0, 1, u.constData(), udoc_menu_id(c->act), c->enabled, 0, g);
+                udoc_menu_walk(c->menu, 1, ctx, add);
+                add(ctx, 0, 2, "", 0, 1, 0, g);
+            } else add(ctx, 0, 0, u.constData(), udoc_menu_id(c->act), c->enabled, c->checked, g);
+            n++;
+        }
+    return n;
+}
+/* a menu of it drops: its Click (VB6: the Click of a menu with items when it opens) */
+extern "C" void vbf_udoc_com_menu_popup(vbobj o, int id)
+{
+    o = vb_oid(o);
+    QAction *a = o ? udoc_menu_act(o, id) : nullptr;
+    QVariant v = a ? a->property("vbmenu") : QVariant();
+    if (!v.isValid()) return;
+    vb_i32 m = vb_mark();
+    fire_ctl(C((vbobj)(quintptr)v.toULongLong()), "click");
+    vb_release(m);
+    if (vb_errpend) vb_unhandled();
+}
+/* an item chosen: its Click */
+extern "C" void vbf_udoc_com_menu_cmd(vbobj o, int id)
+{
+    o = vb_oid(o);
+    QAction *a = o ? udoc_menu_act(o, id) : nullptr;
+    if (!a || !a->isEnabled()) return;
+    vb_i32 m = vb_mark();
+    a->trigger();
+    vb_release(m);
+    if (vb_errpend) vb_unhandled();
+}
 /* its container lets it go */
 extern "C" void vbf_udoc_com_detach(vbobj o)
 {

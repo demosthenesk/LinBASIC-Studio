@@ -1,0 +1,78 @@
+VERSION 5.00
+Begin VB.UserDocument DocB 
+   ClientHeight    =   3600
+   ClientLeft      =   0
+   ClientTop       =   0
+   ClientWidth     =   4800
+   HScrollSmallChange=   225
+   ScaleHeight     =   3600
+   ScaleWidth      =   4800
+   VScrollSmallChange=   225
+   Begin VB.Timer tmr 
+      Enabled         =   0   'False
+      Interval        =   700
+      Left            =   3960
+      Top             =   240
+   End
+   Begin VB.Label lbl 
+      Caption         =   "DocB"
+      Height          =   495
+      Left            =   240
+      TabIndex        =   0
+      Top             =   120
+      Width           =   3975
+   End
+   Begin VB.Menu mnuB 
+      Caption         =   "Doc&B"
+      NegotiatePosition=   2  'Middle
+      Begin VB.Menu mnuB1 
+         Caption         =   "DocB &Item"
+      End
+   End
+End
+Attribute VB_Name = "DocB"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = True
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = True
+Option Explicit
+
+Private Sub UserDocument_Initialize()
+    L "DocB Initialize"
+    Touch "DocB"
+End Sub
+Private Sub UserDocument_Terminate()
+    L "DocB Terminate gN=" & gN
+End Sub
+Private Sub UserDocument_Show()
+    L "DocB Show"
+    tmr.Enabled = True
+End Sub
+Private Sub UserDocument_Hide()
+    L "DocB Hide"
+End Sub
+Private Sub UserDocument_InitProperties()
+    L "DocB InitProperties"
+End Sub
+Private Sub mnuB1_Click()
+    L "DocB mnuB1_Click"
+End Sub
+Private Sub tmr_Timer()
+    tmr.Enabled = False
+    Dim Step As Long
+    Step = NextStep()
+    L "DocB step " & Step & " gN=" & gN
+    On Error GoTo bad
+    Select Case Step
+    Case 2
+        Hyperlink.NavigateTo App.Path & "\page.htm"
+    Case 4
+        L "  quit"
+        Parent.Quit
+    Case Else
+        L "  (nothing)"
+    End Select
+    Exit Sub
+bad:
+    L "  error " & Err.Number & " " & Err.Description
+End Sub

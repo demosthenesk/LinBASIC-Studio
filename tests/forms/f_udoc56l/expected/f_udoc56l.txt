@@ -1,0 +1,35 @@
+Main gN=0 gMain=1 gObj=False
+DocA Initialize
+  DocA gN=1 gMain=1 gObj=False
+CLife Initialize
+DocA InitProperties
+DocA Show
+DocA step 1 gN=1
+DocB Initialize
+  DocB gN=2 gMain=1 gObj=True
+DocB InitProperties
+DocA Hide
+DocA Terminate gN=2
+DocB Show
+DocB step 2 gN=2
+DocB Hide
+DocB Terminate gN=2
+CLife Terminate DocA
+Main gN=0 gMain=1 gObj=False
+DocA Initialize
+  DocA gN=1 gMain=1 gObj=False
+CLife Initialize
+DocA InitProperties
+DocA Show
+DocA step 3 gN=1
+DocB Initialize
+  DocB gN=2 gMain=1 gObj=True
+DocB InitProperties
+DocA Hide
+DocA Terminate gN=2
+DocB Show
+DocB step 4 gN=2
+  quit
+DocB Hide
+DocB Terminate gN=2
+CLife Terminate DocA

@@ -333,6 +333,20 @@ void vb_component_start(const char *proj)
     low[k] = 0;
     for (int i = 0; i < ncomps; i++) if (!strcmp(comps[i].name, low)) { start(&comps[i]); return; }
 }
+/* Phase 56b: an ActiveX Document server that its container unloaded (VB6 in Internet Explorer, VB-TESTS/DEV-56/b t5):
+   its next object runs Sub Main again; the one instances of its GlobalMultiUse classes go */
+void vb_component_restart(const char *proj)
+{
+    char low[256]; int k = 0;
+    for (; proj[k] && k < 255; k++) low[k] = (char)tolower((unsigned char)proj[k]);
+    low[k] = 0;
+    for (int i = 0; i < ncomps; i++) {
+        comp *c = &comps[i];
+        if (strcmp(c->name, low)) continue;
+        c->started = 0;
+        for (int j = 0; j < c->n; j++) if (c->globals[j]) vb_ofree(&c->globals[j]);
+    }
+}
 void *vb_ctx_enter(vbobj o, vb_ctxdef *d)
 {
     void *prev = d->cur;

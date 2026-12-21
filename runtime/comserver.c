@@ -57,6 +57,24 @@ static int is_exe;                              /* an ActiveX EXE (vb_comsrv_exe
 static int exe_argc; static char **exe_argv;
 static LONG exe_objects;                        /* the objects of the program the clients have (CCWs) */
 static int exe_served;
+extern VB_IMPORT void (*vb_com_ccw_count_hook)(int delta);
+#ifdef VB_UDOC
+static LONG dll_objects;                        /* an ActiveX Document DLL: the objects the clients have (CCWs) */
+static int dll_unloaded;                        /* its module state reset since (its last object went, Phase 56b) */
+static DWORD dll_thread;                        /* the thread of the runtime (the container's STA) */
+static void dll_count(int delta)
+{
+    if (delta > 0) { InterlockedIncrement(&dll_objects); dll_unloaded = 0; return; }
+    /* the last object of the project goes: VB6's runtime ends the project's data then (its module variables, the
+       objects they hold - their Class_Terminate -, Sub Main again before the next object): VB-TESTS/DEV-56/b t5 in
+       IE 11, which asks DllCanUnloadNow only when it ends (our trace, b/ll32) */
+    if (InterlockedDecrement(&dll_objects) <= 0 && !dll_unloaded && GetCurrentThreadId() == dll_thread) {
+        dll_unloaded = 1;
+        vbf_udoc_unload();
+        vb_err_clear_pending();
+    }
+}
+#endif
 
 BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, LPVOID res)
 {
@@ -223,6 +241,10 @@ static void start(void)
 #endif
 #ifdef VB_UDOC
     { void vb_udocsrv_start(void); vb_udocsrv_start(); }   /* an ActiveX Document DLL / EXE: IOleDocument ... (Phase 56) */
+    if (!is_exe) {                              /* (Phase 56b: the objects of the clients - the last one ends the project data) */
+        dll_thread = GetCurrentThreadId();
+        vb_com_ccw_count_hook = dll_count;
+    }
 #endif
     debugger();
     if (vb_comsrv_def.reg) vb_comsrv_def.reg();
@@ -292,7 +314,20 @@ HRESULT WINAPI DllGetClassObject(REFCLSID rclsid, REFIID riid, void **pv)
     return CLASS_E_CLASSNOTAVAILABLE;
 }
 
+#ifdef VB_UDOC
+/* Phase 56b: an ActiveX Document DLL. VB6's project data ends with the last object of the project (dll_count); the
+   DLL itself stays loaded here (Qt with it): S_FALSE. (IE 11 asks only when it ends: the trace says so.) */
+HRESULT WINAPI DllCanUnloadNow(void)
+{
+    void vb_udocsrv_log(const char *s);
+    char t[128];
+    snprintf(t, sizeof t, "DllCanUnloadNow: objects %ld, locks %ld", (long)dll_objects, (long)locks);
+    vb_udocsrv_log(t);
+    return S_FALSE;
+}
+#else
 HRESULT WINAPI DllCanUnloadNow(void) { return S_FALSE; }
+#endif
 
 /* ---------------------------------------------------------------- registration */
 static HKEY reg_root;                           /* HKEY_CLASSES_ROOT, or HKCU\Software\Classes */
@@ -581,6 +616,10 @@ int vb_comsrv_exe_main(int argc, char **argv, void (*standalone)(void))
         while (GetMessageA(&m, 0, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageA(&m); }
     }
     for (int i = 0; cookies && i < n; i++) if (cookies[i]) CoRevokeClassObject(cookies[i]);
+#ifdef VB_UDOC
+    vbf_udoc_unload();                          /* (an ActiveX Document EXE ends: the objects its modules held go, as
+                                                   VB6's - VB-TESTS/DEV-56/b p5, Phase 56b) */
+#endif
     vb_end();
     return 0;
 }

@@ -55,6 +55,12 @@ vb_i32 vbf_udoc_com_ask(vbobj o);
 void vbf_udoc_com_detach(vbobj o);
 void vbf_udoc_com_sync(vbobj o);
 void vbf_udoc_com_refocus(vbobj o);
+void vbf_udoc_com_modeless(vbobj o, int on);
+void vbf_udoc_com_loaded(vbobj o);
+void vbf_udoc_com_extent(vbobj o, int *cx, int *cy);
+int vbf_udoc_com_menus(vbobj o, int top, void *ctx, vbf_menu_add_fn add);
+void vbf_udoc_com_menu_popup(vbobj o, int id);
+void vbf_udoc_com_menu_cmd(vbobj o, int id);
 
 static const IID UD_IID_IWebBrowserApp = { 0x0002DF05, 0x0000, 0x0000, { 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46 } };
 static const IID UD_IID_IWebBrowser2 = { 0xD30C1661, 0xCDAF, 0x11D0, { 0x8A, 0x3E, 0x00, 0xC0, 0x4F, 0xC9, 0xE2, 0x6E } };
@@ -85,6 +91,7 @@ static void T(const char *fmt, ...)
     va_end(a);
     fclose(o);
 }
+void vb_udocsrv_log(const char *s) { T("%s", s); }   /* (comserver.c: DllCanUnloadNow) */
 static const char *iid_name(REFIID r, char *buf, int n)
 {
     WCHAR g[64];
@@ -118,6 +125,10 @@ typedef struct udoc {
     SIZEL ext;
     int loaded, inplace, uiactive, shown, closing;
     char path[MAX_PATH * 3];
+    HMENU hmenu; HOLEMENU holemenu;             /* the shared menu with IE's (Phase 56b) */
+    struct { HMENU h; int id; } pops[64];       /* its menus with items: their numbers (udoc.inc) */
+    int npops;
+    WNDPROC oldproc;                            /* the document's window, subclassed for its menus' messages */
     struct udoc *next;
 } udoc;
 static udoc *udocs;
@@ -181,13 +192,25 @@ static int cb_parent(void *site, vbvar *out)
     if (!x->site) return 0;
     IServiceProvider *sp = 0;
     IDispatch *wb = 0;
-    int ok = 0;
+    int ok = 0, hassp = 0;
     if (SUCCEEDED(IOleClientSite_QueryInterface(x->site, &IID_IServiceProvider, (void **)&sp)) && sp) {
+        hassp = 1;
         if (SUCCEEDED(IServiceProvider_QueryService(sp, &UD_IID_IWebBrowserApp, &UD_IID_IWebBrowser2, (void **)&wb)) && wb) {
             VARIANT v; VariantInit(&v); v.vt = VT_DISPATCH; v.pdispVal = wb;
             *out = vb_com_from_variant(&v);
             VariantClear(&v);
             ok = 1;
+        }
+        if (!ok) {                              /* (the container's dispatch: Office Binder's Section, VB6's Parent
+                                                   there - VB-TESTS/DEV-56/b bd, Phase 56b) */
+            static const GUID SID_ContainerDispatch =
+                { 0xb722be00, 0x4e68, 0x101b, { 0xa2, 0xbc, 0x00, 0xaa, 0x00, 0x40, 0x47, 0x70 } };
+            if (SUCCEEDED(IServiceProvider_QueryService(sp, &SID_ContainerDispatch, &IID_IDispatch, (void **)&wb)) && wb) {
+                VARIANT v; VariantInit(&v); v.vt = VT_DISPATCH; v.pdispVal = wb;
+                *out = vb_com_from_variant(&v);
+                VariantClear(&v);
+                ok = 3;
+            }
         }
         IServiceProvider_Release(sp);
     }
@@ -200,7 +223,36 @@ static int cb_parent(void *site, vbvar *out)
             ok = 1;
         }
     }
-    return ok;
+    if (!ok && x->site) {                       /* (else the container of the site) */
+        IOleContainer *c = 0;
+        IDispatch *d = 0;
+        if (SUCCEEDED(IOleClientSite_GetContainer(x->site, &c)) && c) {
+            if (SUCCEEDED(IOleContainer_QueryInterface(c, &IID_IDispatch, (void **)&d)) && d) {
+                VARIANT v; VariantInit(&v); v.vt = VT_DISPATCH; v.pdispVal = d;
+                *out = vb_com_from_variant(&v);
+                VariantClear(&v);
+                ok = 2;
+            }
+            IOleContainer_Release(c);
+        }
+    }
+    T("Parent: %d (service provider %d)", ok, hassp);
+    return ok != 0;
+}
+/* the container is Internet Explorer (its WebBrowser a service of the site) */
+static int in_ie(udoc *x)
+{
+    IServiceProvider *sp = 0;
+    IUnknown *wb = 0;
+    int r = 0;
+    if (x->site && SUCCEEDED(IOleClientSite_QueryInterface(x->site, &IID_IServiceProvider, (void **)&sp)) && sp) {
+        if (SUCCEEDED(IServiceProvider_QueryService(sp, &UD_IID_IWebBrowserApp, &IID_IUnknown, (void **)&wb)) && wb) {
+            IUnknown_Release(wb);
+            r = 1;
+        }
+        IServiceProvider_Release(sp);
+    }
+    return r;
 }
 static int cb_has_focus(void *site)
 {
@@ -208,7 +260,146 @@ static int cb_has_focus(void *site)
     HWND f = GetFocus();
     return x->hwnd && f && (f == x->hwnd || IsChild(x->hwnd, f));
 }
-static const vbf_udoc_cb CALLBACKS = { cb_navigate, cb_go, cb_parent, cb_has_focus };
+static void cb_close_root(void *site)
+{
+    udoc *x = (udoc *)site;
+    HWND r = x->hwnd ? GetAncestor(x->hwnd, GA_ROOT) : 0;
+    T("Alt+F4: %p", (void *)r);
+    if (r && r != x->hwnd) PostMessageW(r, WM_SYSCOMMAND, SC_CLOSE, 0);
+}
+static const vbf_udoc_cb CALLBACKS = { cb_navigate, cb_go, cb_parent, cb_has_focus, 0, cb_close_root };
+/* an ActiveX Document EXE: IE is another process, whose windows (its "save changes?") take the focus without a change
+   that Qt sees in this one; the focus of the attached input queue is watched (udoc.inc) - Phase 56b */
+/* (the EXE: the focus out of the document counts only when a dialog has it - IE's "save changes?"; while IE goes to
+   another page its own window has the focus a moment before it lets the document go, and VB6's EXE gives its
+   ExitFocus only then: DEV-56/b le32 resf1. -1: no change) */
+static int cb_has_focus_exe(void *site)
+{
+    udoc *x = (udoc *)site;
+    HWND f = GetFocus();
+    if (x->hwnd && f && (f == x->hwnd || IsChild(x->hwnd, f))) return 1;
+    if (!f) {                                   /* (IE's process has it: the window of its foreground thread) */
+        GUITHREADINFO gi;
+        memset(&gi, 0, sizeof gi);
+        gi.cbSize = sizeof gi;
+        if (GetGUIThreadInfo(0, &gi)) f = gi.hwndFocus ? gi.hwndFocus : gi.hwndActive;
+    }
+    HWND r = f ? GetAncestor(f, GA_ROOT) : 0;
+    char cls[16] = "";
+    if (r) GetClassNameA(r, cls, sizeof cls);
+    return strcmp(cls, "#32770") == 0 ? 0 : -1;
+}
+static const vbf_udoc_cb CALLBACKS_EXE = { cb_navigate, cb_go, cb_parent, cb_has_focus_exe, 1, cb_close_root };
+static int in_exe(void)
+{
+    HMODULE hm = 0;
+    return GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                              (LPCSTR)(void *)&in_exe, &hm) && hm == GetModuleHandleA(0);
+}
+
+/* ---------------------------------------------------------------- the menus (Phase 56b)
+ * VB6's document in IE 11 (VB-TESTS/DEV-56/b p3, shots p56b-n1..7): IE's InsertMenus gives File, Go to, Favorites (and
+ * its Help after the shared groups); the document's top-level menus of NegotiatePosition 1 Left go into the group
+ * Edit (after File), 2 Middle into Object (before Go to), 3 Right into Help (after Favorites): "File Left Middle Go to
+ * Favorites Right Help Help". None: not there; no such menu: SetMenu is not called (IE keeps its own bar). Their
+ * messages come to the document's window (OleCreateMenuDescriptor): WM_INITMENUPOPUP (the Click of a menu that
+ * drops; its items made again then, as its code may have changed them), WM_COMMAND (an item's Click). */
+#define UD_MENU_FIRST 0x5600
+#define UD_MENU_LAST 0x7FF0
+typedef struct mbuild { udoc *x; HMENU stack[16]; int n[4]; LONG *w; } mbuild;
+static void mb_add(void *ctx, int level, int kind, const char *text, int id, int enabled, int checked, int group)
+{
+    mbuild *b = (mbuild *)ctx;
+    if (kind == 2 || level < 0 || level > 14) return;
+    WCHAR w[512];
+    MultiByteToWideChar(CP_UTF8, 0, text ? text : "", -1, w, 512);
+    UINT f = (kind == 3 ? MF_SEPARATOR : MF_STRING) | (enabled ? 0 : MF_GRAYED) | (checked ? MF_CHECKED : 0);
+    UINT_PTR item = (UINT_PTR)id;
+    HMENU pop = 0;
+    if (kind == 1) {
+        pop = CreatePopupMenu();
+        f |= MF_POPUP; item = (UINT_PTR)pop;
+        udoc *x = b->x;
+        if (x->npops < 64) { x->pops[x->npops].h = pop; x->pops[x->npops].id = id; x->npops++; }
+        b->stack[level + 1] = pop;
+    }
+    if (level == 0 && group >= 1 && group <= 3) {   /* into the shared menu, at its group's place */
+        LONG *cw = b->w;                            /* (the container's widths: File 0, Container 2, Window 4) */
+        UINT at = (UINT)(cw[0] + b->n[1] + (group >= 2 ? cw[2] + b->n[2] : 0) + (group >= 3 ? cw[4] + b->n[3] : 0));
+        InsertMenuW(b->stack[0], at, f | MF_BYPOSITION, item, kind == 3 ? 0 : w);
+        b->n[group]++;
+    } else if (b->stack[level]) AppendMenuW(b->stack[level], f, item, kind == 3 ? 0 : w);
+}
+static udoc *ud_of_hwnd(HWND h)
+{
+    for (udoc *x = udocs; x; x = x->next) if (x->hwnd == h && x->oldproc) return x;
+    return 0;
+}
+static LRESULT CALLBACK menu_proc(HWND h, UINT m, WPARAM wp, LPARAM lp)
+{
+    udoc *x = ud_of_hwnd(h);
+    WNDPROC old = x ? x->oldproc : 0;
+    if (x && m == WM_INITMENUPOPUP && !HIWORD(lp)) {
+        HMENU pop = (HMENU)wp;
+        for (int i = x->npops - 1; i >= 0; i--) {
+            if (x->pops[i].h != pop) continue;
+            int id = x->pops[i].id;
+            T("menu %d drops", id);
+            vbf_udoc_com_menu_popup(x->obj, id);    /* its Click */
+            vb_err_clear_pending();
+            while (GetMenuItemCount(pop) > 0) DeleteMenu(pop, 0, MF_BYPOSITION);
+            int k = 0;                              /* (the menus inside it went with its items) */
+            for (int j = 0; j < x->npops; j++) if (IsMenu(x->pops[j].h)) x->pops[k++] = x->pops[j];
+            x->npops = k;
+            mbuild b; memset(&b, 0, sizeof b);
+            b.x = x; b.stack[1] = pop;
+            vbf_udoc_com_menus(x->obj, id, &b, mb_add);
+            return 0;
+        }
+    }
+    if (x && m == WM_COMMAND && !HIWORD(wp) && !lp && LOWORD(wp) >= UD_MENU_FIRST && LOWORD(wp) <= UD_MENU_LAST) {
+        T("menu item %d", (int)LOWORD(wp));
+        vbf_udoc_com_menu_cmd(x->obj, (int)LOWORD(wp));
+        vb_err_clear_pending();
+        return 0;
+    }
+    return old ? CallWindowProcW(old, h, m, wp, lp) : DefWindowProcW(h, m, wp, lp);
+}
+static void menus_in(udoc *x)
+{
+    if (!x->frame || x->hmenu || !x->hwnd) return;
+    HMENU hm = CreateMenu();
+    OLEMENUGROUPWIDTHS w; memset(&w, 0, sizeof w);
+    HRESULT hr = IOleInPlaceFrame_InsertMenus(x->frame, hm, &w);
+    if (FAILED(hr)) { T("InsertMenus: %08lx", (unsigned long)hr); DestroyMenu(hm); return; }
+    mbuild b; memset(&b, 0, sizeof b);
+    b.x = x; b.stack[0] = hm; b.w = w.width;
+    x->npops = 0;
+    int n = vbf_udoc_com_menus(x->obj, 0, &b, mb_add);
+    vb_err_clear_pending();
+    T("menus: IE %ld %ld %ld, the document's %d %d %d", (long)w.width[0], (long)w.width[2], (long)w.width[4], b.n[1], b.n[2], b.n[3]);
+    if (!n) { IOleInPlaceFrame_RemoveMenus(x->frame, hm); DestroyMenu(hm); x->npops = 0; return; }
+    w.width[1] = b.n[1]; w.width[3] = b.n[2]; w.width[5] = b.n[3];
+    x->holemenu = OleCreateMenuDescriptor(hm, &w);
+    x->hmenu = hm;
+    if (!x->oldproc) x->oldproc = (WNDPROC)SetWindowLongPtrW(x->hwnd, GWLP_WNDPROC, (LONG_PTR)menu_proc);
+    hr = IOleInPlaceFrame_SetMenu(x->frame, hm, x->holemenu, x->hwnd);
+    T("SetMenu: %08lx", (unsigned long)hr);
+}
+static void menus_out(udoc *x)
+{
+    if (!x->hmenu) return;
+    if (x->frame) {
+        IOleInPlaceFrame_SetMenu(x->frame, 0, 0, 0);
+        IOleInPlaceFrame_RemoveMenus(x->frame, x->hmenu);
+    }
+    if (x->holemenu) OleDestroyMenuDescriptor(x->holemenu);
+    DestroyMenu(x->hmenu);                      /* (the document's menus with it) */
+    x->hmenu = 0; x->holemenu = 0; x->npops = 0;
+    if (x->oldproc && x->hwnd && IsWindow(x->hwnd) && (WNDPROC)GetWindowLongPtrW(x->hwnd, GWLP_WNDPROC) == menu_proc)
+        SetWindowLongPtrW(x->hwnd, GWLP_WNDPROC, (LONG_PTR)x->oldproc);
+    x->oldproc = 0;
+}
 
 /* ---------------------------------------------------------------- in place */
 static void inplace_activate(udoc *x)
@@ -243,11 +434,13 @@ static void ui_activate(udoc *x)
     if (x->frame) IOleInPlaceFrame_SetActiveObject(x->frame, (IOleInPlaceActiveObject *)&x->ipao, L"");
     if (x->uiw) IOleInPlaceUIWindow_SetActiveObject(x->uiw, (IOleInPlaceActiveObject *)&x->ipao, L"");
     if (x->frame) IOleInPlaceFrame_SetBorderSpace(x->frame, 0);
+    menus_in(x);                                /* (its menus into IE's bar, Phase 56b) */
 }
 static void ui_deactivate(udoc *x)
 {
     if (!x->uiactive) return;
     x->uiactive = 0;
+    menus_out(x);
     if (x->frame) IOleInPlaceFrame_SetActiveObject(x->frame, 0, 0);
     if (x->uiw) IOleInPlaceUIWindow_SetActiveObject(x->uiw, 0, 0);
     if (x->ips) IOleInPlaceSite_OnUIDeactivate(x->ips, FALSE);
@@ -328,6 +521,7 @@ static HRESULT STDMETHODCALLTYPE oo_Close(IOleObject *This, DWORD save)
     T("Close %lu", (unsigned long)save);
     if (save == OLECLOSE_PROMPTSAVE && prompt_save(x)) return OLE_E_PROMPTSAVECANCELLED;
     if (save == OLECLOSE_SAVEIFDIRTY && vbf_udoc_com_dirty(x->obj)) vbf_udoc_com_save_file(x->obj, x->path);
+    if (x->shown) { x->shown = 0; vbf_udoc_com_show(x->obj, -1); vb_err_clear_pending(); }   /* (Office Binder) */
     inplace_deactivate(x);
     if (x->ips) { IOleInPlaceSite_Release(x->ips); x->ips = 0; }
     vb_err_clear_pending();
@@ -363,26 +557,33 @@ static HRESULT STDMETHODCALLTYPE oo_DoVerb(IOleObject *This, LONG verb, LPMSG ms
 }
 static HRESULT STDMETHODCALLTYPE oo_EnumVerbs(IOleObject *This, IEnumOLEVERB **e) { (void)This; if (e) *e = 0; return OLE_S_USEREG; }
 static HRESULT STDMETHODCALLTYPE oo_Update(IOleObject *This) { (void)This; return S_OK; }
-static HRESULT STDMETHODCALLTYPE oo_IsUpToDate(IOleObject *This) { (void)This; return S_OK; }
+static HRESULT STDMETHODCALLTYPE oo_IsUpToDate(IOleObject *This) { (void)This; T("IsUpToDate"); return S_OK; }
 static HRESULT STDMETHODCALLTYPE oo_GetUserClassID(IOleObject *This, CLSID *c) { if (!c) return E_POINTER; clsid_of(UD_OF(This, oo), c); return S_OK; }
 static HRESULT STDMETHODCALLTYPE oo_GetUserType(IOleObject *This, DWORD form, LPOLESTR *s) { (void)This; (void)form; if (s) *s = 0; return OLE_S_USEREG; }
 static HRESULT STDMETHODCALLTYPE oo_SetExtent(IOleObject *This, DWORD aspect, SIZEL *s)
 {
     (void)aspect;
     if (!s) return E_POINTER;
+    T("SetExtent %ldx%ld", (long)s->cx, (long)s->cy);
     UD_OF(This, oo)->ext = *s;
     return S_OK;
 }
 static HRESULT STDMETHODCALLTYPE oo_GetExtent(IOleObject *This, DWORD aspect, SIZEL *s)
 {
-    (void)aspect;
+    udoc *x = UD_OF(This, oo);
     if (!s) return E_POINTER;
-    *s = UD_OF(This, oo)->ext;
+    if (!x->ext.cx && !x->ext.cy) {             /* (none set: the document's own, as its _ExtentX / _ExtentY) */
+        int cx = 0, cy = 0;
+        vbf_udoc_com_extent(x->obj, &cx, &cy);
+        s->cx = cx; s->cy = cy;
+    } else *s = x->ext;
+    T("GetExtent %lu: %ldx%ld", (unsigned long)aspect, (long)s->cx, (long)s->cy);
     return S_OK;
 }
 static HRESULT STDMETHODCALLTYPE oo_Advise(IOleObject *This, IAdviseSink *s, DWORD *c)
 {
     udoc *x = UD_OF(This, oo);
+    T("Advise %p", (void *)s);
     if (!x->oah && FAILED(CreateOleAdviseHolder(&x->oah))) return E_OUTOFMEMORY;
     return IOleAdviseHolder_Advise(x->oah, s, c);
 }
@@ -499,7 +700,8 @@ static HRESULT STDMETHODCALLTYPE dv_UIActivate(IOleDocumentView *This, BOOL on)
 {
     udoc *x = UD_OF(This, dv);
     T("UIActivate %d", (int)on);
-    if (on) ui_activate(x); else ui_deactivate(x);
+    /* (Office Binder makes the view active without IOleDocumentView::Show: the view shows itself - Phase 56b) */
+    if (on) { ui_activate(x); show(x, 1); } else ui_deactivate(x);
     vb_err_clear_pending();
     return S_OK;
 }
@@ -509,6 +711,10 @@ static HRESULT STDMETHODCALLTYPE dv_CloseView(IOleDocumentView *This, DWORD r)
     (void)r;
     udoc *x = UD_OF(This, dv);
     T("CloseView");
+    /* (Office Binder closes the view still shown: VB6's document leaves the frame (its menus out, the container sizes
+       it again: Resize) and stays shown until IOleObject::Close - LostFocus, ExitFocus, Hide; VB-TESTS/DEV-56/b bd,
+       Phase 56b) */
+    if (x->shown && x->site) { ui_deactivate(x); return S_OK; }
     inplace_deactivate(x);
     if (x->ips) { IOleInPlaceSite_Release(x->ips); x->ips = 0; }
     return S_OK;
@@ -551,11 +757,18 @@ static HRESULT STDMETHODCALLTYPE ipao_GetWindow(IOleInPlaceActiveObject *This, H
 }
 static HRESULT STDMETHODCALLTYPE ipao_ContextSensitiveHelp(IOleInPlaceActiveObject *This, BOOL b) { (void)This; (void)b; return E_NOTIMPL; }
 static HRESULT STDMETHODCALLTYPE ipao_TranslateAccelerator(IOleInPlaceActiveObject *This, LPMSG m) { (void)This; (void)m; return S_FALSE; }
-static HRESULT STDMETHODCALLTYPE ipao_OnFrameWindowActivate(IOleInPlaceActiveObject *This, BOOL b) { (void)This; (void)b; return S_OK; }
-static HRESULT STDMETHODCALLTYPE ipao_OnDocWindowActivate(IOleInPlaceActiveObject *This, BOOL b) { (void)This; (void)b; return S_OK; }
+static HRESULT STDMETHODCALLTYPE ipao_OnFrameWindowActivate(IOleInPlaceActiveObject *This, BOOL b) { (void)This; T("OnFrameWindowActivate %d", (int)b); return S_OK; }
+static HRESULT STDMETHODCALLTYPE ipao_OnDocWindowActivate(IOleInPlaceActiveObject *This, BOOL b) { (void)This; T("OnDocWindowActivate %d", (int)b); return S_OK; }
 static HRESULT STDMETHODCALLTYPE ipao_ResizeBorder(IOleInPlaceActiveObject *This, LPCRECT r, IOleInPlaceUIWindow *w, BOOL f)
 { (void)This; (void)r; (void)w; (void)f; return S_OK; }
-static HRESULT STDMETHODCALLTYPE ipao_EnableModeless(IOleInPlaceActiveObject *This, BOOL b) { (void)This; (void)b; return S_OK; }
+static int in_ie(udoc *x);
+static HRESULT STDMETHODCALLTYPE ipao_EnableModeless(IOleInPlaceActiveObject *This, BOOL b)
+{
+    udoc *x = UD_OF(This, ipao);
+    T("EnableModeless %d", (int)b);
+    if (!in_ie(x)) vbf_udoc_com_modeless(x->obj, b);   /* (Office Binder's dialogs: no focus event, as VB6's) */
+    return S_OK;
+}
 static const IOleInPlaceActiveObjectVtbl ipao_vtbl = {
     ipao_qi, ipao_addref, ipao_release, ipao_GetWindow, ipao_ContextSensitiveHelp, ipao_TranslateAccelerator,
     ipao_OnFrameWindowActivate, ipao_OnDocWindowActivate, ipao_ResizeBorder, ipao_EnableModeless };
@@ -569,7 +782,7 @@ static HRESULT load_init(udoc *x)
     return err_out();
 }
 static HRESULT STDMETHODCALLTYPE pst_GetClassID(IPersistStorage *This, CLSID *c) { if (!c) return E_POINTER; clsid_of(UD_OF(This, pst), c); return S_OK; }
-static HRESULT STDMETHODCALLTYPE pst_IsDirty(IPersistStorage *This) { return vbf_udoc_com_dirty(UD_OF(This, pst)->obj) ? S_OK : S_FALSE; }
+static HRESULT STDMETHODCALLTYPE pst_IsDirty(IPersistStorage *This) { int d = vbf_udoc_com_dirty(UD_OF(This, pst)->obj); T("IPersistStorage::IsDirty %d", d); return d ? S_OK : S_FALSE; }
 static HRESULT STDMETHODCALLTYPE pst_InitNew(IPersistStorage *This, IStorage *stg) { (void)stg; T("IPersistStorage::InitNew"); return load_init(UD_OF(This, pst)); }
 static HRESULT STDMETHODCALLTYPE pst_Load(IPersistStorage *This, IStorage *stg)
 {
@@ -597,6 +810,7 @@ static HRESULT STDMETHODCALLTYPE pst_Load(IPersistStorage *This, IStorage *stg)
     IStream_Release(s);
     vbf_udoc_com_load(x->obj, d, (int)got, 1);
     free(d);
+    if (!vb_errpend) vbf_udoc_com_loaded(x->obj);   /* (its Resize at the design size, as VB6's in Office Binder) */
     return err_out();
 }
 static HRESULT STDMETHODCALLTYPE pst_Save(IPersistStorage *This, IStorage *stg, BOOL same)
@@ -616,8 +830,16 @@ static HRESULT STDMETHODCALLTYPE pst_Save(IPersistStorage *This, IStorage *stg, 
     free(d);
     return hr;
 }
-static HRESULT STDMETHODCALLTYPE pst_SaveCompleted(IPersistStorage *This, IStorage *stg) { (void)This; (void)stg; return S_OK; }
-static HRESULT STDMETHODCALLTYPE pst_HandsOffStorage(IPersistStorage *This) { (void)This; return S_OK; }
+static HRESULT STDMETHODCALLTYPE pst_SaveCompleted(IPersistStorage *This, IStorage *stg)
+{
+    udoc *x = UD_OF(This, pst);
+    T("IPersistStorage::SaveCompleted %p", (void *)stg);
+    /* (its advise sinks told: Office Binder keeps the section modified until OnSave - "save changes?" at its close
+       otherwise, which VB6's does not ask; VB-TESTS/DEV-56/b bd, Phase 56b) */
+    if (x->oah) IOleAdviseHolder_SendOnSave(x->oah);
+    return S_OK;
+}
+static HRESULT STDMETHODCALLTYPE pst_HandsOffStorage(IPersistStorage *This) { (void)This; T("IPersistStorage::HandsOffStorage"); return S_OK; }
 static const IPersistStorageVtbl pst_vtbl = { pst_qi, pst_addref, pst_release, pst_GetClassID, pst_IsDirty, pst_InitNew,
                                               pst_Load, pst_Save, pst_SaveCompleted, pst_HandsOffStorage };
 
@@ -752,6 +974,11 @@ static const IPersistMonikerVtbl pm_vtbl = { pm_qi, pm_addref, pm_release, pm_Ge
 static HRESULT STDMETHODCALLTYPE ct_QueryStatus(IOleCommandTarget *This, const GUID *grp, ULONG n, OLECMD *cmds, OLECMDTEXT *t)
 {
     (void)This; (void)t;
+    {
+        char g[64] = "";
+        if (grp) iid_name(grp, g, sizeof g);
+        T("QueryStatus %s %lu: %lu", g, (unsigned long)n, n ? (unsigned long)cmds[0].cmdID : 0UL);
+    }
     if (grp) return OLECMDERR_E_UNKNOWNGROUP;
     for (ULONG i = 0; i < n; i++) cmds[i].cmdf = cmds[i].cmdID == OLECMDID_ONUNLOAD ? OLECMDF_SUPPORTED | OLECMDF_ENABLED : 0;
     return S_OK;
@@ -812,7 +1039,7 @@ static vb_i32 ud_qi(vbobj o, void *identity, const void *riid, void **pv)
         x->pst = &pst_vtbl; x->pf = &pf_vtbl; x->psi = &psi_vtbl; x->pm = &pm_vtbl; x->ct = &ct_vtbl;
         x->outer = (IUnknown *)identity; x->obj = o; x->cls = c;
         x->next = udocs; udocs = x;
-        vbf_udoc_com_attach(o, x, &CALLBACKS);
+        vbf_udoc_com_attach(o, x, in_exe() ? &CALLBACKS_EXE : &CALLBACKS);
         vb_err_clear_pending();
         T("object %s", c->name);
     }
