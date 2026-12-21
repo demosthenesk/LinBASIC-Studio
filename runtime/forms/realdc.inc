@@ -153,7 +153,18 @@ static bool rdc_alloc(Gfx *g, RealDC &r)
     bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
     void *bits = nullptr;
     HBITMAP bm = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
-    if (!bm || !bits) return false;
+    if (!bm || !bits) { if (bm) DeleteObject(bm); return false; }
+    /* the copies it keeps (the bits as the picture has them, the picture as the bits have it): a picture too big for
+       the memory of a 32-bit program (FtaGuy's ModernWindowChrome sized in twips on a form in pixels: 10200 x 11235
+       pixels, 458 MB each) - no real DC, as when the DIB can't be made (VB6: error 480 at its hDC) */
+    std::vector<unsigned char> last;
+    QImage shadow;
+    try { last.assign((unsigned char *)bits, (unsigned char *)bits + (size_t)w * h * 4); } catch (...) { last.clear(); }
+    if (last.size() == (size_t)w * h * 4) shadow = g->img.copy();
+    if (last.size() != (size_t)w * h * 4 || (!g->img.isNull() && shadow.size() != g->img.size())) {
+        DeleteObject(bm);
+        return false;
+    }
     if (!r.dc) r.dc = CreateCompatibleDC(nullptr);
     HGDIOBJ prev = SelectObject(r.dc, bm);
     if (r.bm) DeleteObject(r.bm); else r.old = (HBITMAP)prev;
@@ -163,9 +174,17 @@ static bool rdc_alloc(Gfx *g, RealDC &r)
         vb_u32 *dl = (vb_u32 *)(r.bits + (size_t)y * w * 4);
         for (int x = 0; x < std::min(w, g->img.width()); x++) dl[x] = g->transparent ? rdc_pix(g, sl[x]) : sl[x];
     }
+    r.last.swap(last);
     r.last.assign(r.bits, r.bits + (size_t)w * h * 4);
-    r.shadow = g->img.copy();
+    r.shadow = shadow;
     return true;
+}
+/* the DIB and its copies are of the picture's size (a picture whose DIB could not be made bigger keeps the old one:
+   nothing is copied between them until it can) */
+static bool rdc_ok(Gfx *g, const RealDC &r)
+{
+    return r.bits && r.w == g->img.width() && r.h == g->img.height() && r.shadow.width() == r.w &&
+           r.shadow.height() == r.h && r.last.size() == (size_t)r.w * r.h * 4;
 }
 static void rdc_in(Gfx *g)                      /* what a DLL drew into the DIB: into the picture */
 {
@@ -174,7 +193,7 @@ static void rdc_in(Gfx *g)                      /* what a DLL drew into the DIB:
     if (it == realdcs.end()) return;
     RealDC &r = it->second;
     if (r.w != g->img.width() || r.h != g->img.height()) { rdc_alloc(g, r); return; }   /* (resized: a new DIB) */
-    if (g->transparent) return;                 /* (its Paint: rdc_paint2) */
+    if (g->transparent || !rdc_ok(g, r)) return;   /* (its Paint: rdc_paint2) */
     size_t n = (size_t)r.w * r.h * 4;
     if (r.last.size() == n && !memcmp(r.last.data(), r.bits, n)) return;
     for (int y = 0; y < r.h; y++) {
@@ -192,6 +211,7 @@ static void rdc_out(Gfx *g)                     /* what the runtime drew: into t
     if (it == realdcs.end()) return;
     RealDC &r = it->second;
     if (r.w != g->img.width() || r.h != g->img.height()) { rdc_alloc(g, r); return; }
+    if (!rdc_ok(g, r)) return;
     bool any = false;
     for (int y = 0; y < r.h; y++) {
         const QRgb *now = (const QRgb *)g->img.constScanLine(y), *was = (const QRgb *)r.shadow.constScanLine(y);
@@ -208,6 +228,7 @@ static bool rdc_fill(Gfx *g, vb_u32 c)         /* the DIB of a transparent user 
     if (it == realdcs.end()) return false;
     RealDC &r = it->second;
     if (r.w != g->img.width() || r.h != g->img.height()) rdc_alloc(g, r);
+    if (!rdc_ok(g, r)) return false;
     vb_u32 *b = (vb_u32 *)r.bits;
     for (size_t i = 0, n = (size_t)r.w * r.h; i < n; i++) b[i] = c;
     r.last.assign(r.bits, r.bits + (size_t)r.w * r.h * 4);
@@ -222,6 +243,7 @@ static void rdc_paint2(Gfx *g, const std::function<void()> &paint, const std::fu
     auto it = realdcs.find(g);
     if (it == realdcs.end()) return;
     RealDC &r = it->second;
+    if (!rdc_ok(g, r)) return;
     std::vector<vb_u32> blk((vb_u32 *)r.bits, (vb_u32 *)r.bits + (size_t)r.w * r.h);   /* (the Paint just made on black) */
     reset();
     rdc_fill(g, 0x00FFFFFFu);
@@ -262,7 +284,7 @@ static vb_i32 rdc_hdc(Gfx *g)                   /* the hDC of a picture: a real 
                 for (auto &e : realdcs) {
                     RealDC &r = e.second;
                     size_t n = (size_t)r.w * r.h * 4;
-                    if (r.last.size() == n && memcmp(r.last.data(), r.bits, n)) { rdc_in(e.first); if (e.first->w) e.first->w->update(); }
+                    if (r.bits && r.last.size() == n && memcmp(r.last.data(), r.bits, n)) { rdc_in(e.first); if (e.first->w) e.first->w->update(); }
                 }
             });
             rdc_timer->start(100);

@@ -426,6 +426,7 @@ struct Gfx {
     double sl = 0, st = 0, sw = 0, sh = 0;      /* ScaleLeft, ScaleTop, ScaleWidth, ScaleHeight */
     double cx = 0, cy = 0;                      /* CurrentX, CurrentY */
     bool autoredraw = false, fonttransparent = true, clipcontrols = true;
+    bool grow_failed = false;                   /* the picture could not grow to the size (no memory for it): VB6's 480 */
     VFont *font = nullptr;
     QImage pic;                                 /* the Picture: the background that Cls restores */
     vb_i32 picdib = 0;                          /* the Picture is a bitmap of the program (OleCreatePictureIndirect of
@@ -464,6 +465,12 @@ static void gfx_resize(Gfx *g, int pw, int ph)
     g->pw = pw; g->ph = ph;
     if (pw > ow || ph > oh || g->img.isNull()) {
         QImage n(std::max(pw, ow), std::max(ph, oh), g->transparent ? QImage::Format_ARGB32_Premultiplied : QImage::Format_RGB32);
+        g->grow_failed = n.isNull();
+        if (n.isNull()) {                       /* too big for the memory (a 32-bit program): the picture it has stays,
+                                                   AutoRedraw's hDC then gives 480 "Can't create AutoRedraw image" (VB6) */
+            gfx_rescale(g);
+            return;
+        }
         if (g->transparent) n.fill(Qt::transparent); else n.fill(qcolor(g->back));
         if (!g->pic.isNull()) { QPainter p(&n); p.drawImage(0, 0, g->pic); }
         if (!g->img.isNull()) { QPainter p(&n); p.drawImage(0, 0, g->img); }
@@ -4277,6 +4284,7 @@ static vbvar ctl_member_raw(vbobj o, const char *name, vb_i32 kind, vb_i32 argc,
         return vb_v_empty();
     }
     if (n == "container") return vb_vtmp(vb_v_obj(c->container ? c->container : c->form->form));
+    if (n == "hdc" && c->g && c->g->autoredraw && c->g->grow_failed) { vb_raise(480); return vb_v_empty(); }
 #ifdef _WIN32
     if (n == "hdc" && c->g) { vb_i32 d = rdc_hdc(c->g); if (d) return vb_v_l(d); }   /* a real DC (realdc.inc) */
 #endif
@@ -6162,6 +6170,8 @@ extern "C" vbvar vbf_form_member(vbobj o, const char *name, vb_i32 kind, vb_i32 
         if (!st->focus) { vb_raise(91); return vb_v_empty(); }
         return vb_vtmp(vb_v_obj(st->focus));
     }
+    if (n == "hdc" && st->g.autoredraw && st->g.grow_failed) { vb_raise(480); return vb_v_empty(); }   /* (VB6, oracle
+                                                   VB-TESTS/FTA-MC/p1: a user control of 10200 x 11235 pixels) */
 #ifdef _WIN32
     if (n == "hdc") { vb_i32 d = rdc_hdc(&st->g); if (d) return vb_v_l(d); }   /* a real DC (realdc.inc) */
     /* UserControl.hWnd: a real child window, as in VB6 - the parent of the windows of comctl32 a control makes

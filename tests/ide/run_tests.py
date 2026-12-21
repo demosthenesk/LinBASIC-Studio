@@ -10863,7 +10863,70 @@ def wc57b_designer(dz, w, d, src):
     m.close()
 
 
-TESTS = {"t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
+def t_ucont26(d):
+    """the controls inside a user control whose ControlContainer is True (item 26, a user's ModernFrame / ModernCard
+    on Discord): the designer shows them in it (they were not built: only a Frame, a PictureBox, an SSTab and a CoolBar
+    held controls), a new control drawn on it goes into it, Save keeps them in its Begin ... End; a user control
+    without ControlContainer holds none"""
+    crlf = lambda t: t.replace("\n", "\r\n")
+    with open(os.path.join(d, "Cont.vbp"), "w", newline="") as f:
+        f.write(crlf('Type=Exe\nForm=Form1.frm\nUserControl=Box.ctl\nUserControl=Plain.ctl\nStartup="Form1"\nName="Cont"\n'))
+    for n, cc in (("Box", True), ("Plain", False)):
+        with open(os.path.join(d, n + ".ctl"), "w", newline="") as f:
+            f.write(crlf(f"VERSION 5.00\nBegin VB.UserControl {n} \n   ClientHeight    =   2400\n   ClientLeft      =   0\n"
+                         "   ClientTop       =   0\n   ClientWidth     =   3600\n" +
+                         ("   ControlContainer=   -1  'True\n" if cc else "") +
+                         f"   ScaleHeight     =   2400\n   ScaleWidth      =   3600\nEnd\nAttribute VB_Name = \"{n}\"\n"
+                         "Attribute VB_GlobalNameSpace = False\nAttribute VB_Creatable = True\n"
+                         "Attribute VB_PredeclaredId = False\nAttribute VB_Exposed = False\nOption Explicit\n"))
+    with open(os.path.join(d, "Form1.frm"), "w", newline="") as f:
+        f.write(crlf("VERSION 5.00\nBegin VB.Form Form1 \n   Caption         =   \"Form1\"\n   ClientHeight    =   4500\n"
+                     "   ClientLeft      =   60\n   ClientTop       =   450\n   ClientWidth     =   6000\n"
+                     "   ScaleHeight     =   4500\n   ScaleWidth      =   6000\n"
+                     "   Begin Cont.Box Box1 \n      Height          =   3000\n      Left            =   300\n"
+                     "      TabIndex        =   0\n      Top             =   300\n      Width           =   4500\n"
+                     "      _ExtentX        =   7938\n      _ExtentY        =   5292\n"
+                     "      Begin VB.CommandButton Command1 \n         Caption         =   \"Inside\"\n"
+                     "         Height          =   495\n         Left            =   240\n         TabIndex        =   2\n"
+                     "         Top             =   240\n         Width           =   1215\n      End\n"
+                     "      Begin Cont.Box Box2 \n         Height          =   1200\n         Left            =   1800\n"
+                     "         TabIndex        =   1\n         Top             =   1200\n         Width           =   2000\n"
+                     "         _ExtentX        =   3528\n         _ExtentY        =   2117\n"
+                     "         Begin VB.Label Label1 \n            Caption         =   \"Deep\"\n"
+                     "            Height          =   255\n            Left            =   120\n            TabIndex        =   3\n"
+                     "            Top             =   120\n            Width           =   975\n         End\n      End\n   End\n"
+                     "   Begin Cont.Plain Plain1 \n      Height          =   900\n      Left            =   300\n"
+                     "      TabIndex        =   4\n      Top             =   3420\n      Width           =   1500\n"
+                     "      _ExtentX        =   2646\n      _ExtentY        =   1588\n   End\nEnd\n"
+                     "Attribute VB_Name = \"Form1\"\nAttribute VB_GlobalNameSpace = False\nAttribute VB_Creatable = False\n"
+                     "Attribute VB_PredeclaredId = True\nAttribute VB_Exposed = False\nOption Explicit\n"))
+    from PyQt6.QtCore import QSize
+    w = MainWindow()
+    w.show()
+    assert w.open_project(os.path.join(d, "Cont.vbp"))
+    f = w.open_designer(w.project.module("Form1"))
+    by = {c.name: it for c, it in f.items.items()}
+    box1 = by["Box1"].ctl
+    assert {"Box1", "Command1", "Box2", "Label1", "Plain1"} <= set(by), sorted(by)
+    assert by["Command1"].parent() is by["Box1"] and by["Box2"].parent() is by["Box1"], "not inside Box1"
+    assert by["Label1"].parent() is by["Box2"], "not inside Box2"
+    assert by["Command1"].geometry().topLeft() == QPoint(16, 16), by["Command1"].geometry()
+    surf = f.surface
+    inside = by["Box2"].mapTo(surf, QPoint(5, 5))
+    assert surf.container_at(inside) is by["Box2"]
+    assert surf.container_at(by["Plain1"].mapTo(surf, QPoint(5, 5))) is None      # no ControlContainer: holds none
+    new = f.place_new("TextBox", QRect(by["Box1"].mapTo(surf, QPoint(20, 120)), QSize(60, 20)), by["Box1"])
+    assert new is not None
+    assert any(c.type_name == "TextBox" for c in box1.children), [c.name for c in box1.children]
+    w.save_project()
+    text = open(os.path.join(d, "Form1.frm"), encoding="cp1252").read()
+    i, j = text.index("Begin Cont.Box Box1"), text.index("Begin Cont.Plain Plain1")
+    seg = text[i:j]
+    assert "Begin VB.CommandButton Command1" in seg and "Begin VB.Label Label1" in seg and "Begin VB.TextBox" in seg, seg
+    w.close()
+
+
+TESTS = {"t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir,

@@ -36,6 +36,14 @@
 > `WebClassRuntime.WebClassManager` of LinBASIC's own where VB6's 32-bit `mswcrun.dll` cannot be loaded); the
 > designer writes the template copy as VB6's does through MSHTML, with VB6's `TagType` of every kind of tag, Cut /
 > Copy / Paste of Custom WebItems and Start IIS / Stop IIS; F5 in the IDE of Windows.
+> **The form designer shows the controls inside a user control whose `ControlContainer` is True** (a user's library
+> of modern controls on Discord: its cards and frames showed empty in the IDE, with only the containers drawn): the
+> controls the `.frm` has inside its `Begin ... End` are in it, drawn on its picture, a new control drawn on it goes
+> into it, and Save keeps them there, as VB6's designer (also in a container control of an `.ocx`). **A 32-bit
+> Windows program no longer crashes** when a picture with `AutoRedraw` is made very big (a user control sized in
+> twips on a form in pixels: 10200 x 11235 pixels) and the real device context of its `hDC` can't be made: the
+> program's own one is used; when the picture itself can't grow, its `hDC` gives VB6's error 480 "Can't create
+> AutoRedraw image".
 >
 > **2.1.7**: **MTS / COM+: real transactions, roles and object pooling** in the programs of LinBASIC Studio
 > (Linux and Windows). The ADO connections and DAO databases that an object of a transaction opens - Jet files,

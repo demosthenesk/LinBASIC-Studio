@@ -86,6 +86,22 @@ def uctl_look(main, module):
     return pm
 
 
+def holds_controls(c):
+    """a control the designer shows other controls in: a Frame, a PictureBox ..., a user control whose
+    ControlContainer is True (VB6: its controls are in the .frm inside its Begin ... End, FtaGuy's ModernFrame and
+    ModernCard), a container control of an .ocx"""
+    if c is None:
+        return False
+    if c.type_name in CONTAINERS:
+        return True
+    uc = uctl_of(c.cls)
+    if uc:
+        m = uc[4]
+        root = m.sf.root if getattr(m, "sf", None) is not None else None
+        return bool(root is not None and geti(root, "ControlContainer", 0))
+    return "." in (c.cls or "") and ocxlib.is_container(c.cls)
+
+
 def tool_spec(cls):
     """(class, base name, width, height) of a Toolbox entry: an intrinsic class (TextBox) or the
     class of an .ocx control with its library (MSComctlLib.TreeView)"""
@@ -1159,7 +1175,7 @@ class Surface(QWidget):
         """the Frame / PictureBox under pos (the deepest), or None for the form"""
         best = None
         for it in self.d.items.values():
-            if it.type in CONTAINERS:
+            if holds_controls(it.ctl):
                 tl = it.mapTo(self, QPoint(0, 0))
                 if QRect(tl, it.size()).contains(pos):
                     if best is None or best.isAncestorOf(it):
@@ -1227,7 +1243,7 @@ class Surface(QWidget):
         if e.button() != Qt.MouseButton.LeftButton:
             return
         tool = self.d.current_tool()
-        if tool and item.type in CONTAINERS:   # drawing a new control inside a Frame
+        if tool and holds_controls(item.ctl):   # drawing a new control inside a Frame (a container user control)
             self.band_origin = item.mapTo(self, e.position().toPoint())
             self.band.setGeometry(QRect(self.band_origin, QSize()))
             self.band.show()
@@ -1658,7 +1674,7 @@ class FormDesigner(QScrollArea):
             it = DesignItem(self, c, parent_widget)
             it.show()
             self.items[c] = it
-            if c.type_name in CONTAINERS:
+            if holds_controls(c):              # (a user control with ControlContainer: its controls too)
                 self._build_children(c, it)
 
     # ------------------------------------------------------------ selection
@@ -2247,7 +2263,7 @@ class FormDesigner(QScrollArea):
             return
         text = bytes(md.data("application/x-lbstudio-controls")).decode("utf-8")
         sf = parse_source("VERSION 5.00\r\nBegin VB.Form Clip \r\n" + text + "\r\nEnd\r\n", None, "Form")
-        target = self.primary.ctl if self.primary is not None and self.primary.type in CONTAINERS else self.root
+        target = self.primary.ctl if self.primary is not None and holds_controls(self.primary.ctl) else self.root
         self.checkpoint()
         new = []
         forms = self.form_names()
