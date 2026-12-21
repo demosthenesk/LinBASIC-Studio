@@ -36,6 +36,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <ctype.h>
+#include <stdarg.h>
 #ifdef LB_SRV_STUB
 #define SRV_ERR ((FILE *)0)                     /* (a server of tcc: msvcrt's stderr is not mingw's; no traces there) */
 #else
@@ -48,6 +49,8 @@ vb_i32 vb_com_server_qi(vbobj o, const void *riid, void **pv);
 vbobj vb_component_create(const char *low, int *found);
 void vb_err_clear_pending(void);
 vb_i32 vb_com_error_out(void);   /* com.c: the pending error as the HRESULT and IErrorInfo of a call */
+char *vb_com_stack_enter(unsigned long *tid);   /* com.c: the stack of the client's thread, one call at a time */
+void vb_com_stack_leave(char *old, unsigned long tid);
 
 static HMODULE self_module;
 static char self_path[MAX_PATH];
@@ -214,6 +217,104 @@ static void debugger(void)
     fclose(f);
 }
 
+/* ---------------------------------------------------------------- the WebClasses of an IIS Application (Phase 57)
+ * VB6's .asp gives the request to the WebClassManager of mswcrun.dll (ProcessNoStateWebClass /
+ * ProcessRetainInstanceWebClass), which makes the WebClass (CreateObject of its ProgID) and calls its
+ * IProcessWebClass::Process(Server, Application, Session, Request, Response) - the interface of mswcrun's type library
+ * VB6's WebClass objects have. Here it is a tear-off of the object; the request runs in webclass.c with IIS's objects.
+ * wc-trace.txt next to the DLL (when it is there): what the manager asks. */
+typedef struct pwcvt {
+    HRESULT (STDMETHODCALLTYPE *qi)(void *, REFIID, void **);
+    ULONG (STDMETHODCALLTYPE *addref)(void *);
+    ULONG (STDMETHODCALLTYPE *release)(void *);
+    HRESULT (STDMETHODCALLTYPE *process)(void *, IDispatch *, IDispatch *, IDispatch *, IDispatch *, IDispatch *);
+} pwcvt;
+typedef struct pwc { const pwcvt *vtbl; IUnknown *outer; vbobj obj; LONG refs; } pwc;
+static const IID IID_IProcessWebClass_ = { 0xB0CC5081, 0xBE92, 0x11D1, { 0x8D, 0x11, 0x00, 0x00, 0xF8, 0x75, 0x6A, 0x3E } };
+static vb_i32 (*wc_prev_qi)(vbobj o, void *identity, const void *riid, void **pv);
+extern VB_IMPORT vb_i32 (*vb_com_qi_hook)(vbobj o, void *identity, const void *riid, void **pv);
+static void wc_trace(const char *fmt, ...)
+{
+    char p[MAX_PATH + 32];
+    snprintf(p, sizeof p, "%s", self_path);
+    char *sl = strrchr(p, '\\');
+    if (!sl) return;
+    strcpy(sl + 1, "wc-trace.txt");
+    if (GetFileAttributesA(p) == INVALID_FILE_ATTRIBUTES) return;
+    FILE *f = fopen(p, "a");
+    if (!f) return;
+    va_list ap; va_start(ap, fmt); vfprintf(f, fmt, ap); va_end(ap);
+    fputc('\n', f); fclose(f);
+}
+static HRESULT STDMETHODCALLTYPE pwc_qi(void *This, REFIID riid, void **pv)
+{
+    pwc *t = (pwc *)This;
+    if (IsEqualGUID(riid, &IID_IProcessWebClass_)) { *pv = This; InterlockedIncrement(&t->refs); return S_OK; }
+    return IUnknown_QueryInterface(t->outer, riid, pv);
+}
+static ULONG STDMETHODCALLTYPE pwc_addref(void *This) { return (ULONG)InterlockedIncrement(&((pwc *)This)->refs); }
+static ULONG STDMETHODCALLTYPE pwc_release(void *This)
+{
+    pwc *t = (pwc *)This;
+    LONG n = InterlockedDecrement(&t->refs);
+    if (!n) { IUnknown *o = t->outer; free(t); IUnknown_Release(o); }
+    return (ULONG)n;
+}
+static vbobj pwc_wrap(IDispatch *d) { if (!d) return 0; IDispatch_AddRef(d); return vb_com_from_unk(d); }
+static HRESULT STDMETHODCALLTYPE pwc_process(void *This, IDispatch *srv, IDispatch *app, IDispatch *ses, IDispatch *req, IDispatch *resp)
+{
+    pwc *t = (pwc *)This;
+    unsigned long stid; char *slim = vb_com_stack_enter(&stid);   /* (a thread of ASP's pool: com.c) */
+    vb_i32 m = vb_mark();
+    vbs src = { 0, 0, 0 }, desc = { 0, 0, 0 };
+    int info = 0, leak = 0;
+    wc_trace("Process (%s)", t->obj && t->obj->cls ? t->obj->cls->name : "?");
+    vb_i32 hr = vb_wc_process_com(t->obj, pwc_wrap(srv), pwc_wrap(app), pwc_wrap(ses), pwc_wrap(req), pwc_wrap(resp),
+                                  &src, &desc, &info, &leak);
+    if (hr && info) {                           /* (an error of EndRequest: ASP shows its source and text) */
+        ICreateErrorInfo *ce = 0;
+        if (SUCCEEDED(CreateErrorInfo(&ce)) && ce) {
+            BSTR bs = SysAllocStringLen((const OLECHAR *)src.p, (UINT)src.len), bd = SysAllocStringLen((const OLECHAR *)desc.p, (UINT)desc.len);
+            ICreateErrorInfo_SetSource(ce, bs); ICreateErrorInfo_SetDescription(ce, bd);
+            IErrorInfo *ei = 0;
+            if (SUCCEEDED(ICreateErrorInfo_QueryInterface(ce, &IID_IErrorInfo, (void **)&ei)) && ei) { SetErrorInfo(0, ei); IErrorInfo_Release(ei); }
+            ICreateErrorInfo_Release(ce); SysFreeString(bs); SysFreeString(bd);
+        }
+    } else SetErrorInfo(0, 0);
+    vb_err_clear_pending();
+    vb_release(m);
+    if (leak) IUnknown_AddRef(t->outer);       /* (VB6's runtime never releases such a WebClass: no Terminate) */
+    wc_trace("Process -> %08lx", (unsigned long)hr);
+    vb_com_stack_leave(slim, stid);
+    return (HRESULT)hr;
+}
+static const pwcvt pwc_vtbl = { pwc_qi, pwc_addref, pwc_release, pwc_process };
+static const vb_comsrv_class *wc_class_of(vbobj o)
+{
+    o = vb_oid(o);
+    if (!o || !o->cls || !o->cls->name) return 0;
+    for (int i = 0; i < vb_comsrv_def.n; i++)
+        if (!_stricmp(o->cls->name, vb_comsrv_def.classes[i].name)) return &vb_comsrv_def.classes[i];
+    return 0;
+}
+static vb_i32 wc_qi(vbobj o, void *identity, const void *riid, void **pv)
+{
+    const vb_comsrv_class *c = wc_class_of(o);
+    if (c && (c->flags & VBC_WEBCLASS)) {
+        if (IsEqualGUID((REFIID)riid, &IID_IProcessWebClass_)) {
+            pwc *t = (pwc *)calloc(1, sizeof *t);
+            if (!t) return E_OUTOFMEMORY;
+            t->vtbl = &pwc_vtbl; t->outer = (IUnknown *)identity; t->obj = o; t->refs = 1;
+            IUnknown_AddRef(t->outer);
+            *pv = t;
+            return S_OK;
+        }
+        const GUID *g = (const GUID *)riid;
+        wc_trace("QueryInterface {%08lX-%04X-%04X-...} of %s", (unsigned long)g->Data1, g->Data2, g->Data3, c->name);
+    }
+    return wc_prev_qi ? wc_prev_qi(o, identity, riid, pv) : E_NOINTERFACE;
+}
+
 static void start(void)
 {
     if (started) return;
@@ -246,6 +347,8 @@ static void start(void)
         vb_com_ccw_count_hook = dll_count;
     }
 #endif
+    for (int i = 0; i < vb_comsrv_def.n; i++)  /* the WebClasses of an IIS Application (Phase 57): IProcessWebClass */
+        if (vb_comsrv_def.classes[i].flags & VBC_WEBCLASS) { wc_prev_qi = vb_com_qi_hook; vb_com_qi_hook = wc_qi; break; }
     debugger();
     if (vb_comsrv_def.reg) vb_comsrv_def.reg();
 }
@@ -261,12 +364,20 @@ static HRESULT STDMETHODCALLTYPE cf_qi(IClassFactory *This, REFIID riid, void **
 }
 static ULONG STDMETHODCALLTYPE cf_addref(IClassFactory *This) { (void)This; return 2; }
 static ULONG STDMETHODCALLTYPE cf_release(IClassFactory *This) { (void)This; return 1; }
+static HRESULT cf_make(factory *f, REFIID riid, void **pv);
 static HRESULT STDMETHODCALLTYPE cf_create(IClassFactory *This, IUnknown *outer, REFIID riid, void **pv)
 {
     factory *f = (factory *)This;
     *pv = 0;
     if (outer) return CLASS_E_NOAGGREGATION;
     start();
+    unsigned long stid; char *slim = vb_com_stack_enter(&stid);   /* (the client's thread: com.c) */
+    HRESULT hr = cf_make(f, riid, pv);
+    vb_com_stack_leave(slim, stid);
+    return hr;
+}
+static HRESULT cf_make(factory *f, REFIID riid, void **pv)
+{
     char low[512];
     snprintf(low, sizeof low, "%s.%s", vb_comsrv_def.name, f->cls->name);
     for (char *p = low; *p; p++) *p = (char)tolower((unsigned char)*p);

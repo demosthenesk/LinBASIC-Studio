@@ -1119,6 +1119,8 @@ typedef struct ccw {
     int pinned;                                 /* ObjPtr gave it out: it lives as long as the object (vb_objptr_own) */
 } ccw;
 static ccw *ccws;                               /* one wrapper for each object */
+char *vb_com_stack_enter(unsigned long *tid);   /* (below: the stack of the client's thread) */
+void vb_com_stack_leave(char *old, unsigned long tid);
 
 static void StringFromGUID2_lb(REFIID g, WCHAR *out)
 {
@@ -1215,6 +1217,7 @@ static ULONG STDMETHODCALLTYPE ccw_release(IDispatch *This)
         vb_orelease(o);
         return 0;
     }
+    unsigned long stid; char *slim = vb_com_stack_enter(&stid);   /* (Class_Terminate may run) */
     for (ccw **pp = &ccws; *pp; pp = &(*pp)->next) if (*pp == w) { *pp = w->next; break; }
     for (int i = 0; i < w->nnames; i++) free(w->names[i].name);
     free(w->names);
@@ -1226,6 +1229,7 @@ static ULONG STDMETHODCALLTYPE ccw_release(IDispatch *This)
     if (vb_com_ccw_gone_hook) vb_com_ccw_gone_hook(o);   /* (an .ocx: the OLE state of the control goes) */
     vb_orelease(o);                             /* may run Class_Terminate */
     if (vb_com_ccw_count_hook) vb_com_ccw_count_hook(-1);
+    vb_com_stack_leave(slim, stid);
     return 0;
 }
 /* the type information of an object of a COM server (comserver.c): its _Class in the server's type library */
@@ -1368,6 +1372,43 @@ static void dispatch_byref_back(DISPPARAMS *dp, vb_i32 argc, vbvar *orig, vbvar 
         }
     }
 }
+/* the stack of the thread that calls the program (Phase 57): a client may call from any of its threads - IIS's ASP runs
+   each request on a thread of its pool, with a stack of 256 KB -, and Out of stack space (28) compares a procedure's
+   frame with the limit of that thread's stack, not with the one of the thread of vb_init (the error on every other
+   request). vb_com_stack_enter at the entries of a client's calls, vb_com_stack_leave with what it gave on the way out.
+   In a DLL they also let one call at a time into the program (the runtime is not thread-safe: ASP may run two requests
+   at once on two threads); a call of the same thread inside another goes on (a recursive lock) */
+static DWORD stk_tid;
+static CRITICAL_SECTION stk_cs;
+static volatile LONG stk_cs_state;              /* 0 none, 1 being made, 2 ready */
+static void stk_lock(int on)
+{
+    if (!vb_app_in_dll) return;
+    if (stk_cs_state != 2) {
+        if (InterlockedCompareExchange(&stk_cs_state, 1, 0) == 0) { InitializeCriticalSection(&stk_cs); InterlockedExchange(&stk_cs_state, 2); }
+        else while (stk_cs_state != 2) Sleep(0);
+    }
+    if (on) EnterCriticalSection(&stk_cs); else LeaveCriticalSection(&stk_cs);
+}
+char *vb_com_stack_enter(unsigned long *tid)
+{
+    stk_lock(1);
+    char *old = vb_stack_lim;
+    *tid = stk_tid;
+    DWORD id = GetCurrentThreadId();
+    if (id != stk_tid) {
+        MEMORY_BASIC_INFORMATION mi;
+        char here;
+        if (VirtualQuery(&here, &mi, sizeof mi) && mi.AllocationBase) {
+            uintptr_t base = (uintptr_t)mi.AllocationBase, top = (uintptr_t)&here;
+            size_t size = top > base ? top - base : 0;
+            size_t room = (size / 4 > 256 * 1024 ? 256 * 1024 : size / 4) + 64 * 1024;
+            if (size > room) { vb_stack_lim = (char *)(base + room); stk_tid = id; }
+        }
+    }
+    return old;
+}
+void vb_com_stack_leave(char *old, unsigned long tid) { vb_stack_lim = old; stk_tid = (DWORD)tid; stk_lock(0); }
 /* the object a COM client is calling now (IDispatch::Invoke of its CCW): the forms runtime gives the Extender of an
    ActiveX control its Left / Top / Width / Height in twips to the control itself (vb_com_ccw_self) */
 static vbobj ccw_self_now;
@@ -1388,9 +1429,10 @@ static HRESULT STDMETHODCALLTYPE ccw_invoke(IDispatch *This, DISPID id, REFIID r
     vb_i32 kind = (flags & DISPATCH_PROPERTYPUTREF) ? VBM_SET : (flags & DISPATCH_PROPERTYPUT) ? VBM_LET
                 : (flags & DISPATCH_PROPERTYGET) ? VBM_GET : VBM_METHOD;
     void *stash = vb_err_stash();               /* an error of the caller waits while our code runs */
+    unsigned long stid; char *slim = vb_com_stack_enter(&stid);
     vb_i32 m = vb_mark();
     vbvar *argv = (vbvar *)calloc((size_t)(argc ? argc : 1), sizeof(vbvar));
-    if (!argv) { vb_err_unstash(stash); return E_OUTOFMEMORY; }
+    if (!argv) { vb_com_stack_leave(slim, stid); vb_err_unstash(stash); return E_OUTOFMEMORY; }
     vbvar *orig = (vbvar *)calloc((size_t)(argc ? argc : 1), sizeof(vbvar));
     for (vb_i32 i = 0; i < argc && !vb_errpend; i++) {
         vb_vset(&argv[i], from_variant(&dp->rgvarg[argc - 1 - i]));
@@ -1421,6 +1463,7 @@ static HRESULT STDMETHODCALLTYPE ccw_invoke(IDispatch *This, DISPID id, REFIID r
     for (vb_i32 i = 0; i < argc; i++) { vb_vfree(&argv[i]); if (orig) vb_vfree(&orig[i]); }
     free(argv); free(orig);
     vb_release(m);
+    vb_com_stack_leave(slim, stid);
     vb_err_unstash(stash);
     return hr;
 }
@@ -2049,10 +2092,11 @@ vb_i32 vb_comvt_call(void *t, vb_i32 slot, void **args)
         else pa = 0;
     }
     void *stash = vb_err_stash();
+    unsigned long stid; char *slim = vb_com_stack_enter(&stid);
     vb_i32 m = vb_mark();
     vbvar *argv = (vbvar *)calloc((size_t)(argc ? argc : 1), sizeof(vbvar));
     vbvar *orig = (vbvar *)calloc((size_t)(argc ? argc : 1), sizeof(vbvar));
-    if (!argv || !orig) { free(argv); free(orig); if (pa) ole.SafeArrayUnaccessData(pa); vb_err_unstash(stash); return E_OUTOFMEMORY; }
+    if (!argv || !orig) { free(argv); free(orig); if (pa) ole.SafeArrayUnaccessData(pa); vb_com_stack_leave(slim, stid); vb_err_unstash(stash); return E_OUTOFMEMORY; }
     for (vb_i32 i = nk; i < argc && !vb_errpend; i++) vb_vset(&argv[i], from_variant(&pav[i - nk]));
     if (pa) ole.SafeArrayUnaccessData(pa);
     for (vb_i32 i = 0; i < nk && !vb_errpend; i++) {
@@ -2115,6 +2159,7 @@ vb_i32 vb_comvt_call(void *t, vb_i32 slot, void **args)
     free(argv); free(orig);
     vb_release(m);
     vb_orelease(o);
+    vb_com_stack_leave(slim, stid);
     vb_err_unstash(stash);
     return hr;
 }
@@ -2152,10 +2197,11 @@ vb_i32 VB_STDCALL vb_comvt_invoke(void *t, vb_i32 id, const void *riid, vb_u32 l
         if (got != want && got != VT_ERROR) { if (argerr) *argerr = (vb_u32)(argc - 1 - i); return DISP_E_TYPEMISMATCH; }
     }
     void *stash = vb_err_stash();
+    unsigned long stid; char *slim = vb_com_stack_enter(&stid);
     vb_i32 m = vb_mark();
     vbvar *argv = (vbvar *)calloc((size_t)(argc ? argc : 1), sizeof(vbvar));
     vbvar *orig = (vbvar *)calloc((size_t)(argc ? argc : 1), sizeof(vbvar));
-    if (!argv || !orig) { free(argv); free(orig); vb_err_unstash(stash); return E_OUTOFMEMORY; }
+    if (!argv || !orig) { free(argv); free(orig); vb_com_stack_leave(slim, stid); vb_err_unstash(stash); return E_OUTOFMEMORY; }
     for (vb_i32 i = 0; i < argc && !vb_errpend; i++) {
         vb_vset(&argv[i], from_variant(&dp->rgvarg[argc - 1 - i]));
         vb_vset(&orig[i], argv[i]);
@@ -2184,6 +2230,7 @@ vb_i32 VB_STDCALL vb_comvt_invoke(void *t, vb_i32 id, const void *riid, vb_u32 l
     free(argv);
     vb_release(m);
     vb_orelease(o);
+    vb_com_stack_leave(slim, stid);
     vb_err_unstash(stash);
     return hr;
 }

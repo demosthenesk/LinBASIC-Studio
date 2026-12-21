@@ -184,6 +184,7 @@ class PropertiesWindow(QWidget):
         self.designer = None
         self.ctl = None
         self.project = None                  # a project selected in the Project Explorer: (Name) only
+        self.provider = None                 # the objects of a designer with their own properties (WebClass, Phase 57)
         self.rows = []                       # P or a category name per row
         self.editor = None
         self.edit_row = -1
@@ -222,6 +223,7 @@ class PropertiesWindow(QWidget):
     # ------------------------------------------------------------ what is shown
     def show_object(self, module, designer, ctl):
         """the module (and the control of its designer) whose properties are shown"""
+        self.provider = None
         self.module, self.designer = module, designer
         self.ctl = ctl
         self.project = None
@@ -232,11 +234,21 @@ class PropertiesWindow(QWidget):
 
     def show_project(self, q):
         """a project chosen in the Project Explorer: "Project1 Project" with (Name) (DEV-8/me5 picture 11)"""
-        self.module = self.designer = self.ctl = None
+        self.module = self.designer = self.ctl = self.provider = None
         self.project = q
         self._fill_objects()
         self.fill_rows()
         self._title(q.name if q is not None else None)
+
+    def show_provider(self, module, provider):
+        """an object of a designer that gives its own rows, values and changes (provider: rows, label(), title(),
+        value(p), set(p, v) -> error text or None, editable(p)): the WebClass and the WebItems of the WebClass
+        designer (Phase 57)"""
+        self.module, self.designer, self.ctl, self.project = module, None, None, None
+        self.provider = provider
+        self._fill_objects()
+        self.fill_rows()
+        self._title(provider.title())
 
     def _title(self, name):
         """VB6: "Properties - Project1", "Properties - Form1", "Properties - Command1"; "Properties" with nothing"""
@@ -250,6 +262,10 @@ class PropertiesWindow(QWidget):
         m = self.module
         if self.project is not None:
             self.obj.addItem(f"{self.project.name} Project", None)
+            self._busy = False
+            return
+        if self.provider is not None:
+            self.obj.addItem(self.provider.label(), None)
             self._busy = False
             return
         if m is None or m.sf is None:
@@ -284,6 +300,8 @@ class PropertiesWindow(QWidget):
         m = self.module
         if self.project is not None:             # a project: (Name) only
             self.rows = [V.P("(Name)", "name")]
+        elif self.provider is not None:          # an object of a designer (WebClass, WebItem)
+            self.rows = list(self.provider.rows)
         elif m is None or m.sf is None:
             self.desc.setText("")
             return
@@ -348,6 +366,8 @@ class PropertiesWindow(QWidget):
             return ""
         if self.project is not None:
             return self.project.name
+        if self.provider is not None:
+            return self.provider.value(p)
         if self.ctl is None:
             if p.name == "Instancing":
                 return self.module.instancing()
@@ -413,7 +433,9 @@ class PropertiesWindow(QWidget):
             return
         self.last_prop = p.name
         self.desc.setText(self._description(p))
-        if self.ctl is None and p.kind != "name" and p.name not in ("Instancing", "Persistable"):
+        if self.provider is not None and not self.provider.editable(p):
+            return
+        if self.ctl is None and self.provider is None and p.kind != "name" and p.name not in ("Instancing", "Persistable"):
             return
         if self.ctl is None and p.name == "Persistable" and self.module.instancing() == 2:
             return                              # (PublicNotCreatable: never Persistable)
@@ -877,6 +899,8 @@ class PropertiesWindow(QWidget):
         if not 0 <= r < len(self.rows) or isinstance(self.rows[r], str):
             return
         p = self.rows[r]
+        if self.provider is not None and not self.provider.editable(p):
+            return
         v = self.value(p)
         if p.kind == "bool":
             self.commit(p, not v)
@@ -890,6 +914,18 @@ class PropertiesWindow(QWidget):
             self.main.property_pages()
 
     def commit(self, p, value):
+        if self.provider is not None:
+            prov = self.provider
+            self._busy = True
+            try:
+                err = prov.set(p, value)
+            finally:
+                self._busy = False
+            if err:
+                self._error(err)
+            if self.provider is prov:
+                self.refresh_values()
+            return
         if self.project is not None:
             q = self.project
             err = self.main.rename_project(q, value)

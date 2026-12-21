@@ -1,0 +1,1152 @@
+### start: GET WebClass1.ASP
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 608
+Content-Type: text/html
+Expires: Date+0smin
+Set-Cookie: ASPSESSIONID*=*; path=/
+
+<HTML>
+<HEAD><TITLE>Page One</TITLE></HEAD>
+<BODY BGCOLOR="#ffffff">
+<H1>Page One</H1>
+<P>Hello, nobody.</P>
+<P>Data: []</P>
+<P><WC@KEEP>KEPT TAGS</WC@KEEP></P>
+<P><A href="WebClass1.ASP?WCI=Page2&amp;WCU=" >To page two</A></P>
+<P><A href="WebClass1.ASP?WCI=Info&amp;WCU=" >Custom item</A></P>
+<P><A href="WebClass1.ASP?WCI=Page1&amp;WCE=Hyperlink3&amp;WCU=" >An event</A></P>
+<FORM NAME="Form1" METHOD="post" ACTION="WebClass1.ASP?WCI=Page1&amp;WCE=Form1&amp;WCU=">
+<INPUT NAME="txtName" >
+<INPUT TYPE="submit" NAME="cmdGo" VALUE="Go"> </FORM>
+<IMG alt=logo src="logo.gif"> 
+</BODY>
+</HTML>
+
+
+### page2: GET WebClass1.ASP?WCI=Page2&WCU=
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 235
+Content-Type: text/html
+Expires: Date+0smin
+
+<html>
+<head><title>Page Two</title></head>
+<body>
+<h2>Page Two</H2>
+<p>Count: 0</P>
+<p>Outer: ([<WC@INNER>in</WC@INNER>])</P>
+<p>Empty tag: |</P>
+<p>Lower: TEXT</P>
+<A href="page1.htm">Back to page one</A> 
+</body>
+</html>
+
+
+### page2-rescan: GET WebClass1.ASP?WCI=Page2&WCU=abc&rescan=1
+HTTP/1.1 500 Internal Server Error
+Cache-Control: private
+Content-Length: 374
+Content-Type: text/html
+Expires: Date+0smin
+
+<html>
+<head><title>Page Two</title></head>
+<body>
+<h2>Page Two</H2>
+<p>Count: 3</P>
+<p>Outer:  <font face="Arial" size=2>
+<p>Microsoft VBScript runtime </font> <font face="Arial" size=2>error '800a2328'</font>
+<p>
+<font face="Arial" size=2>Unknown runtime error</font>
+<p>
+<font face="Arial" size=2>/wc57/WebClass1.ASP</font><font face="Arial" size=2>, line 13</font> 
+
+### page2-rescan2: GET WebClass1.ASP?WCI=Page2&WCU=abc&rescan=2
+HTTP/1.1 500 Internal Server Error
+Cache-Control: private
+Content-Length: 374
+Content-Type: text/html
+Expires: Date+0smin
+
+<html>
+<head><title>Page Two</title></head>
+<body>
+<h2>Page Two</H2>
+<p>Count: 3</P>
+<p>Outer:  <font face="Arial" size=2>
+<p>Microsoft VBScript runtime </font> <font face="Arial" size=2>error '800a2328'</font>
+<p>
+<font face="Arial" size=2>Unknown runtime error</font>
+<p>
+<font face="Arial" size=2>/wc57/WebClass1.ASP</font><font face="Arial" size=2>, line 13</font> 
+
+### page2-prefix: GET WebClass1.ASP?WCI=Page2&WCU=abc&prefix=wc@o
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 235
+Content-Type: text/html
+Expires: Date+0smin
+
+<html>
+<head><title>Page Two</title></head>
+<body>
+<h2>Page Two</H2>
+<p>Count: 3</P>
+<p>Outer: ([<WC@INNER>in</WC@INNER>])</P>
+<p>Empty tag: |</P>
+<p>Lower: TEXT</P>
+<A href="page1.htm">Back to page one</A> 
+</body>
+</html>
+
+
+### hyperlink3: GET WebClass1.ASP?WCI=Page1&WCE=Hyperlink3&WCU=
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 235
+Content-Type: text/html
+Expires: Date+0smin
+
+<html>
+<head><title>Page Two</title></head>
+<body>
+<h2>Page Two</H2>
+<p>Count: 5</P>
+<p>Outer: ([<WC@INNER>in</WC@INNER>])</P>
+<p>Empty tag: |</P>
+<p>Lower: TEXT</P>
+<A href="page1.htm">Back to page one</A> 
+</body>
+</html>
+
+
+### form1: POST WebClass1.ASP?WCI=Page1&WCE=Form1&WCU=
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 647
+Content-Type: text/html
+Expires: Date+0smin
+
+<HTML>
+<HEAD><TITLE>Page One</TITLE></HEAD>
+<BODY BGCOLOR="#ffffff">
+<H1>Page One</H1>
+<P>Hello, Anna B&amp;&lt;.</P>
+<P>Data: [posted]</P>
+<P><WC@KEEP>KEPT TAGS</WC@KEEP></P>
+<P><A href="WebClass1.ASP?WCI=Page2&amp;WCU=posted" >To page two</A></P>
+<P><A href="WebClass1.ASP?WCI=Info&amp;WCU=posted" >Custom item</A></P>
+<P><A href="WebClass1.ASP?WCI=Page1&amp;WCE=Hyperlink3&amp;WCU=posted" >An event</A></P>
+<FORM NAME="Form1" METHOD="post" ACTION="WebClass1.ASP?WCI=Page1&amp;WCE=Form1&amp;WCU=posted">
+<INPUT NAME="txtName" >
+<INPUT TYPE="submit" NAME="cmdGo" VALUE="Go"> </FORM>
+<IMG alt=logo src="logo.gif"> 
+</BODY>
+</HTML>
+
+
+### page1-again: GET WebClass1.ASP?WCI=Page1
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 617
+Content-Type: text/html
+Expires: Date+0smin
+
+<HTML>
+<HEAD><TITLE>Page One</TITLE></HEAD>
+<BODY BGCOLOR="#ffffff">
+<H1>Page One</H1>
+<P>Hello, Anna B&amp;&lt;.</P>
+<P>Data: []</P>
+<P><WC@KEEP>KEPT TAGS</WC@KEEP></P>
+<P><A href="WebClass1.ASP?WCI=Page2&amp;WCU=" >To page two</A></P>
+<P><A href="WebClass1.ASP?WCI=Info&amp;WCU=" >Custom item</A></P>
+<P><A href="WebClass1.ASP?WCI=Page1&amp;WCE=Hyperlink3&amp;WCU=" >An event</A></P>
+<FORM NAME="Form1" METHOD="post" ACTION="WebClass1.ASP?WCI=Page1&amp;WCE=Form1&amp;WCU=">
+<INPUT NAME="txtName" >
+<INPUT TYPE="submit" NAME="cmdGo" VALUE="Go"> </FORM>
+<IMG alt=logo src="logo.gif"> 
+</BODY>
+</HTML>
+
+
+### info: GET WebClass1.ASP?WCI=Info&WCU=some%20data&p=1&p=2&x=%E4
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 1720
+Content-Type: text/html
+Expires: Date+0smin
+
+<html><body><br>
+URLData=[some data]<br>
+URLFor(Page1)=WebClass1.ASP?WCI=Page1&WCU=some%20data<br>
+URLFor(Page1,Hyperlink3)=WebClass1.ASP?WCI=Page1&WCE=Hyperlink3&WCU=some%20data<br>
+URLFor(Info,Detail)=WebClass1.ASP?WCI=Info&WCE=Detail&WCU=some%20data<br>
+URLFor(Page2,dyn)=WebClass1.ASP?WCI=Page2&WCE=dyn&WCU=some%20data<br>
+URLFor("Info")=WebClass1.ASP?WCI=Info&WCU=some%20data<br>
+URLFor("Page2","x y")=WebClass1.ASP?WCI=Page2&WCE=x%20y&WCU=some%20data<br>
+Name=WebClass1<br>
+ERR 445 Wc57 Object doesn't support this action<br>
+StateManagement=1<br>
+Page1=Page1 WC@ False<br>
+Info=Info WC@<br>
+NextItem Is Nothing=True<br>
+QueryString=WCI=Info&WCU=some%20data&p=1&p=2&x=%E4<br>
+QS.Count=4<br>
+QS WCI=Info (1)<br>
+QS WCU=some data (1)<br>
+QS p=1, 2 (2)<br>
+QS x=ä (1)<br>
+QS none= (0)<br>
+WCI=Info WCE= WCU=some data<br>
+Form.Count=0<br>
+Form a= (0)<br>
+Form b= (0)<br>
+Form none= (0)<br>
+Cookie c1=v1 c2.a=1 HasKeys=True<br>
+Request("p")=1, 2<br>
+METHOD=GET<br>
+SCRIPT_NAME=/wc57/WebClass1.ASP<br>
+URL=/wc57/WebClass1.ASP<br>
+PATH_INFO=/wc57/WebClass1.ASP<br>
+QUERY_STRING=WCI=Info&WCU=some%20data&p=1&p=2&x=%E4<br>
+HTTP_USER_AGENT=Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1)<br>
+HTTP_X_TEST=hello<br>
+CONTENT_TYPE=<br>
+TotalBytes=0<br>
+URLEncode=a+b%26c%2Fd%3De%3Ff%2Bg%E4%7E<br>
+HTMLEncode=&lt;a href=&quot;x&quot;&gt;&amp;&#953;&lt;/a&gt;<br>
+URLPathEncode=a%20b/c?d<br>
+MapPath=\x.htm<br>
+ScriptTimeout=90<br>
+Session.Timeout=20 user=Anna B&<<br>
+Browser=IE Version=6.0 Majorver=6 Minorver=0<br>
+Frames=True Tables=True Cookies=True VBScript=True JavaScript=True Platform=WinNT<br>
+Response.Buffer=True ContentType=text/html Expires=0<br>
+</body></html><br>
+
+
+### info-post: POST WebClass1.ASP?WCI=Info&WCU=
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 1573
+Content-Type: text/html
+Expires: Date+0smin
+
+<html><body><br>
+URLData=[]<br>
+URLFor(Page1)=WebClass1.ASP?WCI=Page1<br>
+URLFor(Page1,Hyperlink3)=WebClass1.ASP?WCI=Page1&WCE=Hyperlink3<br>
+URLFor(Info,Detail)=WebClass1.ASP?WCI=Info&WCE=Detail<br>
+URLFor(Page2,dyn)=WebClass1.ASP?WCI=Page2&WCE=dyn<br>
+URLFor("Info")=WebClass1.ASP?WCI=Info<br>
+URLFor("Page2","x y")=WebClass1.ASP?WCI=Page2&WCE=x%20y<br>
+Name=WebClass1<br>
+ERR 445 Wc57 Object doesn't support this action<br>
+StateManagement=1<br>
+Page1=Page1 WC@ False<br>
+Info=Info WC@<br>
+NextItem Is Nothing=True<br>
+QueryString=WCI=Info&WCU=<br>
+QS.Count=2<br>
+QS WCI=Info (1)<br>
+QS WCU= (1)<br>
+QS p= (0)<br>
+QS x= (0)<br>
+QS none= (0)<br>
+WCI=Info WCE= WCU=<br>
+Form.Count=2<br>
+Form a=1, 3 (2)<br>
+Form b=x y (1)<br>
+Form none= (0)<br>
+Cookie c1= c2.a= HasKeys=False<br>
+Request("p")=<br>
+METHOD=POST<br>
+SCRIPT_NAME=/wc57/WebClass1.ASP<br>
+URL=/wc57/WebClass1.ASP<br>
+PATH_INFO=/wc57/WebClass1.ASP<br>
+QUERY_STRING=WCI=Info&WCU=<br>
+HTTP_USER_AGENT=Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1)<br>
+HTTP_X_TEST=<br>
+CONTENT_TYPE=application/x-www-form-urlencoded<br>
+TotalBytes=13<br>
+URLEncode=a+b%26c%2Fd%3De%3Ff%2Bg%E4%7E<br>
+HTMLEncode=&lt;a href=&quot;x&quot;&gt;&amp;&#953;&lt;/a&gt;<br>
+URLPathEncode=a%20b/c?d<br>
+MapPath=\x.htm<br>
+ScriptTimeout=90<br>
+Session.Timeout=20 user=Anna B&<<br>
+Browser=IE Version=6.0 Majorver=6 Minorver=0<br>
+Frames=True Tables=True Cookies=True VBScript=True JavaScript=True Platform=WinNT<br>
+Response.Buffer=True ContentType=text/html Expires=0<br>
+</body></html><br>
+
+
+### detail: GET WebClass1.ASP?WCI=Info&WCE=Detail&WCU=d1
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 44
+Content-Type: text/html
+Expires: Date+0smin
+
+<html><body>Detail [d1] Detail</body></html>
+
+### info-userevent: GET WebClass1.ASP?WCI=Info&WCE=dyn&WCU=u2
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 51
+Content-Type: text/html
+Expires: Date+0smin
+
+<html><body>Info UserEvent [dyn] [u2]</body></html>
+
+### page1-userevent: GET WebClass1.ASP?WCI=Page1&WCE=dyn1
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 639
+Content-Type: text/html
+Expires: Date+0smin
+
+<p>UserEvent dyn1 </p><HTML>
+<HEAD><TITLE>Page One</TITLE></HEAD>
+<BODY BGCOLOR="#ffffff">
+<H1>Page One</H1>
+<P>Hello, Anna B&amp;&lt;.</P>
+<P>Data: []</P>
+<P><WC@KEEP>KEPT TAGS</WC@KEEP></P>
+<P><A href="WebClass1.ASP?WCI=Page2&amp;WCU=" >To page two</A></P>
+<P><A href="WebClass1.ASP?WCI=Info&amp;WCU=" >Custom item</A></P>
+<P><A href="WebClass1.ASP?WCI=Page1&amp;WCE=Hyperlink3&amp;WCU=" >An event</A></P>
+<FORM NAME="Form1" METHOD="post" ACTION="WebClass1.ASP?WCI=Page1&amp;WCE=Form1&amp;WCU=">
+<INPUT NAME="txtName" >
+<INPUT TYPE="submit" NAME="cmdGo" VALUE="Go"> </FORM>
+<IMG alt=logo src="logo.gif"> 
+</BODY>
+</HTML>
+
+
+### page2-userevent: GET WebClass1.ASP?WCI=Page2&WCE=dyn
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 19
+Content-Type: text/html
+Expires: Date+0smin
+
+Page2 UserEvent dyn
+
+### log1: GET WebClass1.ASP?WCI=Info&act=log
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 1970
+Content-Type: text/html
+Expires: Date+0smin
+
+LOG:BeginRequest /;Start;Page1_Respond;Page1_ProcessTag WC@USER=nobody False;Page1_ProcessTag WC@DATA=none False;Page1_ProcessTag WC@KEEP=kept tags False;EndRequest;BeginRequest Page2/;Page2_Respond;Page2_ProcessTag wc@COUNT=0;Page2_ProcessTag WC@OUTER=[<WC@INNER>in</WC@INNER>];Page2_ProcessTag WC@EMPTY=;Page2_ProcessTag wc@LOWER=text;EndRequest;BeginRequest Page2/;Page2_Respond;Page2_ProcessTag wc@COUNT=0;Page2_ProcessTag WC@OUTER=[<WC@INNER>in</WC@INNER>];Page2_ProcessTag WC@INNER=in;FatalErrorResponse 9000 WebClass Runtime An internal exception has occurred;BeginRequest Page2/;Page2_Respond;Page2_ProcessTag wc@COUNT=0;Page2_ProcessTag WC@OUTER=[<WC@INNER>in</WC@INNER>];Page2_ProcessTag WC@INNER=x;FatalErrorResponse 9000 WebClass Runtime An internal exception has occurred;BeginRequest Page2/;Page2_Respond;Page2_ProcessTag wc@COUNT=0;Page2_ProcessTag WC@OUTER=[<WC@INNER>in</WC@INNER>];Page2_ProcessTag WC@EMPTY=;Page2_ProcessTag wc@LOWER=text;EndRequest;BeginRequest Page1/Hyperlink3;Page1_Hyperlink3;Page2_Respond;Page2_ProcessTag wc@COUNT=0;Page2_ProcessTag WC@OUTER=[<WC@INNER>in</WC@INNER>];Page2_ProcessTag WC@EMPTY=;Page2_ProcessTag wc@LOWER=text;EndRequest;BeginRequest Page1/Form1;Page1_Form1 Anna B&</Go;Page1_Respond;Page1_ProcessTag WC@USER=nobody False;Page1_ProcessTag WC@DATA=none False;Page1_ProcessTag WC@KEEP=kept tags False;EndRequest;BeginRequest Page1/;Page1_Respond;Page1_ProcessTag WC@USER=nobody False;Page1_ProcessTag WC@DATA=none False;Page1_ProcessTag WC@KEEP=kept tags False;EndRequest;BeginRequest Info/;Info_Respond;EndRequest;BeginRequest Info/;Info_Respond;EndRequest;BeginRequest Info/Detail;Info_Detail;EndRequest;BeginRequest Info/dyn;Info_UserEvent dyn;EndRequest;BeginRequest Page1/dyn1;Page1_UserEvent dyn1;Page1_ProcessTag WC@USER=nobody False;Page1_ProcessTag WC@DATA=none False;Page1_ProcessTag WC@KEEP=kept tags False;EndRequest;BeginRequest Page2/dyn;Page2_UserEvent dyn;EndRequest;BeginRequest Info/;Info_Respond;
+
+### act-redirect: GET WebClass1.ASP?WCI=Info&act=redirect
+HTTP/1.1 302 Object moved
+Cache-Control: private
+Content-Length: 144
+Content-Type: text/html
+Expires: Date+0smin
+Location: WebClass1.ASP?WCI=Page2
+
+<head><title>Object moved</title></head>
+<body><h1>Object Moved</h1>This object may be found <a HREF="WebClass1.ASP?WCI=Page2">here</a>.</body>
+
+
+### act-redirect2: GET WebClass1.ASP?WCI=Info&act=redirect2
+HTTP/1.1 302 Object moved
+Cache-Control: private
+Content-Length: 145
+Content-Type: text/html
+Expires: Date+0smin
+Location: http://example.com/x?y=1
+
+<head><title>Object moved</title></head>
+<body><h1>Object Moved</h1>This object may be found <a HREF="http://example.com/x?y=1">here</a>.</body>
+
+
+### act-ctype: GET WebClass1.ASP?WCI=Info&act=ctype
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 10
+Content-Type: text/plain
+Expires: Date+0smin
+
+plain text
+
+### act-end: GET WebClass1.ASP?WCI=Info&act=end
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 19
+Content-Type: text/html
+Expires: Date+0smin
+
+before endafter end
+
+### act-clear: GET WebClass1.ASP?WCI=Info&act=clear
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 11
+Content-Type: text/html
+Expires: Date+0smin
+
+after clear
+
+### act-status: GET WebClass1.ASP?WCI=Info&act=status
+HTTP/1.1 404 Not Found
+Cache-Control: private
+Content-Length: 10
+Content-Type: text/html
+Expires: Date+0smin
+
+status 404
+
+### act-cookie: GET WebClass1.ASP?WCI=Info&act=cookie
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 10
+Content-Type: text/html
+Expires: Date+0smin
+Set-Cookie: s=x+y%26z; path=/
+
+cookie set
+
+### act-cookie2: GET WebClass1.ASP?WCI=Info&act=cookie2
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 11
+Content-Type: text/html
+Expires: Date+0smin
+Set-Cookie: e=gone; expires=Tue, 01-Jan-2030 22:00:00 GMT; path=/wc57
+
+cookie2 set
+
+### act-cookie3: GET WebClass1.ASP?WCI=Info&act=cookie3
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 16
+Content-Type: text/html
+Expires: Date+0smin
+Set-Cookie: k=a=2+3; path=/wc57
+
+cookie3 set True
+
+### act-header: GET WebClass1.ASP?WCI=Info&act=header
+HTTP/1.1 200 OK
+Cache-Control: no-cache
+Content-Length: 6
+Content-Type: text/html; Charset=windows-1253
+Expires: Date+0smin
+X-Test: abc
+
+header
+
+### act-expires: GET WebClass1.ASP?WCI=Info&act=expires
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 7
+Content-Type: text/html
+Expires: Date+0smin
+
+expires
+
+### act-binary: GET WebClass1.ASP?WCI=Info&act=binary
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 5
+Content-Type: text/html
+Expires: Date+0smin
+
+ABCDE
+
+### act-error: GET WebClass1.ASP?WCI=Info&act=error
+HTTP/1.1 500 Internal Server Error
+Cache-Control: private
+Content-Length: 287
+Content-Type: text/html
+Expires: Date+0smin
+
+ <font face="Arial" size=2>
+<p>Microsoft VBScript runtime </font> <font face="Arial" size=2>error '800a0005'</font>
+<p>
+<font face="Arial" size=2>Invalid procedure call or argument</font>
+<p>
+<font face="Arial" size=2>/wc57/WebClass1.ASP</font><font face="Arial" size=2>, line 13</font> 
+
+### act-fatal2: GET WebClass1.ASP?WCI=Info&act=fatal2
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 20
+Content-Type: text/html
+Expires: Date+0smin
+
+Custom error page: 5
+
+### act-nextself: GET WebClass1.ASP?WCI=Info&act=nextself
+HTTP/1.1 500 Internal Server Error
+Cache-Control: private
+Content-Length: 274
+Content-Type: text/html
+Expires: Date+0smin
+
+ <font face="Arial" size=2>
+<p>Microsoft VBScript runtime </font> <font face="Arial" size=2>error '800a2335'</font>
+<p>
+<font face="Arial" size=2>Unknown runtime error</font>
+<p>
+<font face="Arial" size=2>/wc57/WebClass1.ASP</font><font face="Arial" size=2>, line 13</font> 
+
+### act-urldata: GET WebClass1.ASP?WCI=Info&act=urldata
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 814
+Content-Type: text/html
+Expires: Date+0smin
+
+URLFor(Page1)=WebClass1.ASP?WCI=Page1&WCU=x%20y%26z/%25<br>
+URLFor(Info,Detail)=WebClass1.ASP?WCI=Info&WCE=Detail&WCU=x%20y%26z/%25<br>
+<HTML>
+<HEAD><TITLE>Page One</TITLE></HEAD>
+<BODY BGCOLOR="#ffffff">
+<H1>Page One</H1>
+<P>Hello, Anna B&amp;&lt;.</P>
+<P>Data: [x y&z/%]</P>
+<P><WC@KEEP>KEPT TAGS</WC@KEEP></P>
+<P><A href="WebClass1.ASP?WCI=Page2&amp;WCU=x+y%26z%2F%25" >To page two</A></P>
+<P><A href="WebClass1.ASP?WCI=Info&amp;WCU=x+y%26z%2F%25" >Custom item</A></P>
+<P><A href="WebClass1.ASP?WCI=Page1&amp;WCE=Hyperlink3&amp;WCU=x+y%26z%2F%25" >An event</A></P>
+<FORM NAME="Form1" METHOD="post" ACTION="WebClass1.ASP?WCI=Page1&amp;WCE=Form1&amp;WCU=x+y%26z%2F%25">
+<INPUT NAME="txtName" >
+<INPUT TYPE="submit" NAME="cmdGo" VALUE="Go"> </FORM>
+<IMG alt=logo src="logo.gif"> 
+</BODY>
+</HTML>
+
+
+### act-buffer: GET WebClass1.ASP?WCI=Info&act=buffer
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Type: text/html
+Expires: Date+0smin
+
+Buffer=True<br>
+flushed<br>
+
+
+### log2: GET WebClass1.ASP?WCI=Info&act=log
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 1037
+Content-Type: text/html
+Expires: Date+0smin
+
+LOG:EndRequest;BeginRequest Info/;Info_Respond;EndRequest;BeginRequest Info/;Info_Respond;EndRequest;BeginRequest Info/;Info_Respond;EndRequest;BeginRequest Info/;Info_Respond;EndRequest;BeginRequest Info/;Info_Respond;EndRequest;BeginRequest Info/;Info_Respond;EndRequest;BeginRequest Info/;Info_Respond;EndRequest;BeginRequest Info/;Info_Respond;EndRequest;BeginRequest Info/;Info_Respond;EndRequest;BeginRequest Info/;Info_Respond;EndRequest;BeginRequest Info/;Info_Respond;EndRequest;BeginRequest Info/;Info_Respond;EndRequest;BeginRequest Info/;Info_Respond;FatalErrorResponse 5 Info Bad call;BeginRequest Info/;Info_Respond;FatalErrorResponse 5 Info Bad call;BeginRequest Info/;Info_Respond;FatalErrorResponse 9013 WebClass Runtime Cannot set NextItem to the current WebItem from its Respond event;BeginRequest Info/;Info_Respond;Page1_ProcessTag WC@USER=nobody False;Page1_ProcessTag WC@DATA=none False;Page1_ProcessTag WC@KEEP=kept tags False;EndRequest;BeginRequest Info/;Info_Respond;EndRequest;BeginRequest Info/;Info_Respond;
+
+### badwebitem: GET WebClass1.ASP?WCI=NoSuch
+HTTP/1.1 500 Internal Server Error
+Cache-Control: private
+Content-Length: 274
+Content-Type: text/html
+Expires: Date+0smin
+
+ <font face="Arial" size=2>
+<p>Microsoft VBScript runtime </font> <font face="Arial" size=2>error '800a2330'</font>
+<p>
+<font face="Arial" size=2>Unknown runtime error</font>
+<p>
+<font face="Arial" size=2>/wc57/WebClass1.ASP</font><font face="Arial" size=2>, line 13</font> 
+
+### badevent: GET WebClass1.ASP?WCI=Page1&WCE=NoSuchEvent
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 646
+Content-Type: text/html
+Expires: Date+0smin
+
+<p>UserEvent NoSuchEvent </p><HTML>
+<HEAD><TITLE>Page One</TITLE></HEAD>
+<BODY BGCOLOR="#ffffff">
+<H1>Page One</H1>
+<P>Hello, Anna B&amp;&lt;.</P>
+<P>Data: []</P>
+<P><WC@KEEP>KEPT TAGS</WC@KEEP></P>
+<P><A href="WebClass1.ASP?WCI=Page2&amp;WCU=" >To page two</A></P>
+<P><A href="WebClass1.ASP?WCI=Info&amp;WCU=" >Custom item</A></P>
+<P><A href="WebClass1.ASP?WCI=Page1&amp;WCE=Hyperlink3&amp;WCU=" >An event</A></P>
+<FORM NAME="Form1" METHOD="post" ACTION="WebClass1.ASP?WCI=Page1&amp;WCE=Form1&amp;WCU=">
+<INPUT NAME="txtName" >
+<INPUT TYPE="submit" NAME="cmdGo" VALUE="Go"> </FORM>
+<IMG alt=logo src="logo.gif"> 
+</BODY>
+</HTML>
+
+
+### go-info: GET WebClass1.ASP?go=info
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 1438
+Content-Type: text/html
+Expires: Date+0smin
+
+<html><body><br>
+URLData=[]<br>
+URLFor(Page1)=WebClass1.ASP?WCI=Page1<br>
+URLFor(Page1,Hyperlink3)=WebClass1.ASP?WCI=Page1&WCE=Hyperlink3<br>
+URLFor(Info,Detail)=WebClass1.ASP?WCI=Info&WCE=Detail<br>
+URLFor(Page2,dyn)=WebClass1.ASP?WCI=Page2&WCE=dyn<br>
+URLFor("Info")=WebClass1.ASP?WCI=Info<br>
+URLFor("Page2","x y")=WebClass1.ASP?WCI=Page2&WCE=x%20y<br>
+StateManagement=1<br>
+Page1=Page1 WC@ False<br>
+Info=Info WC@<br>
+NextItem Is Nothing=True<br>
+QueryString=go=info<br>
+QS.Count=1<br>
+QS WCI= (0)<br>
+QS WCU= (0)<br>
+QS p= (0)<br>
+QS x= (0)<br>
+QS none= (0)<br>
+WCI= WCE= WCU=<br>
+Form.Count=0<br>
+Form a= (0)<br>
+Form b= (0)<br>
+Form none= (0)<br>
+Cookie c1= c2.a= HasKeys=False<br>
+Request("p")=<br>
+METHOD=GET<br>
+SCRIPT_NAME=/wc57/WebClass1.ASP<br>
+URL=/wc57/WebClass1.ASP<br>
+PATH_INFO=/wc57/WebClass1.ASP<br>
+QUERY_STRING=go=info<br>
+HTTP_USER_AGENT=Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1)<br>
+HTTP_X_TEST=<br>
+CONTENT_TYPE=<br>
+TotalBytes=0<br>
+URLEncode=a+b%26c%2Fd%3De%3Ff%2Bg%E4%7E<br>
+HTMLEncode=&lt;a href=&quot;x&quot;&gt;&amp;&#953;&lt;/a&gt;<br>
+URLPathEncode=a%20b/c?d<br>
+MapPath=\x.htm<br>
+ScriptTimeout=90<br>
+Session.Timeout=20 user=Anna B&<<br>
+Browser=IE Version=6.0 Majorver=6 Minorver=0<br>
+Frames=True Tables=True Cookies=True VBScript=True JavaScript=True Platform=WinNT<br>
+Response.Buffer=True ContentType=text/html Expires=0<br>
+</body></html><br>
+
+
+### go-write: GET WebClass1.ASP?go=write
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 33
+Content-Type: text/html
+Expires: Date+0smin
+
+<html><body>Started</body></html>
+
+### lowercase: GET webclass1.asp?wci=page2&wcu=Q
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 235
+Content-Type: text/html
+Expires: Date+0smin
+
+<html>
+<head><title>Page Two</title></head>
+<body>
+<h2>Page Two</H2>
+<p>Count: 1</P>
+<p>Outer: ([<WC@INNER>in</WC@INNER>])</P>
+<p>Empty tag: |</P>
+<p>Lower: TEXT</P>
+<A href="page1.htm">Back to page one</A> 
+</body>
+</html>
+
+
+### log3: GET WebClass1.ASP?WCI=Info&act=log
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 583
+Content-Type: text/html
+Expires: Date+0smin
+
+LOG:EndRequest;BeginRequest NoSuch/;FatalErrorResponse 9008 WebClass Runtime URL contains invalid WebItem;BeginRequest Page1/NoSuchEvent;Page1_UserEvent NoSuchEvent;Page1_ProcessTag WC@USER=nobody False;Page1_ProcessTag WC@DATA=none False;Page1_ProcessTag WC@KEEP=kept tags False;EndRequest;BeginRequest /;Start;Info_Respond;EndRequest;BeginRequest /;Start;EndRequest;BeginRequest page2/;Page2_Respond;Page2_ProcessTag wc@COUNT=0;Page2_ProcessTag WC@OUTER=[<WC@INNER>in</WC@INNER>];Page2_ProcessTag WC@EMPTY=;Page2_ProcessTag wc@LOWER=text;EndRequest;BeginRequest Info/;Info_Respond;
+
+### evlog1: GET WebClass1.ASP?WCI=Info&act=evlog
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 2026
+Content-Type: text/html
+Expires: Date+0smin
+
+EV:Initialize;BeginRequest;Start;EndRequest;Terminate;Initialize;BeginRequest;EndRequest;Terminate;Initialize;BeginRequest;Initialize;BeginRequest;Initialize;BeginRequest;EndRequest;Terminate;Initialize;BeginRequest;EndRequest;Terminate;Initialize;BeginRequest;EndRequest;Terminate;Initialize;BeginRequest;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;EndRequest;Terminate;Initialize;BeginRequest;EndRequest;Terminate;Initialize;BeginRequest;EndRequest;Terminate;Initialize;BeginRequest;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;Terminate;Initialize;BeginRequest;Info_Respond;Terminate;Initialize;BeginRequest;Info_Respond;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Terminate;Initialize;BeginRequest;EndRequest;Terminate;Initialize;BeginRequest;Start;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Start;EndRequest;Terminate;Initialize;BeginRequest;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;
+
+### objerr: GET WebClass1.ASP?WCI=Info&act=objerr
+HTTP/1.1 500 Internal Server Error
+Cache-Control: private
+Content-Length: 150
+Content-Type: text/html
+Expires: Date+0smin
+
+ <font face="Arial" size=2>error '80040201'</font>
+<p>
+<font face="Arial" size=2>/wc57/WebClass1.ASP</font><font face="Arial" size=2>, line 13</font> 
+
+### err445: GET WebClass1.ASP?WCI=Info&act=err445
+HTTP/1.1 500 Internal Server Error
+Cache-Control: private
+Content-Length: 287
+Content-Type: text/html
+Expires: Date+0smin
+
+ <font face="Arial" size=2>
+<p>Microsoft VBScript runtime </font> <font face="Arial" size=2>error '800a01bd'</font>
+<p>
+<font face="Arial" size=2>Object doesn't support this action</font>
+<p>
+<font face="Arial" size=2>/wc57/WebClass1.ASP</font><font face="Arial" size=2>, line 13</font> 
+
+### rescan3: GET WebClass1.ASP?WCI=Page1&rescan=3
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 617
+Content-Type: text/html
+Expires: Date+0smin
+
+<HTML>
+<HEAD><TITLE>Page One</TITLE></HEAD>
+<BODY BGCOLOR="#ffffff">
+<H1>Page One</H1>
+<P>Hello, Anna B&amp;&lt;.</P>
+<P>Data: []</P>
+<P><WC@KEEP>KEPT TAGS</WC@KEEP></P>
+<P><A href="WebClass1.ASP?WCI=Page2&amp;WCU=" >To page two</A></P>
+<P><A href="WebClass1.ASP?WCI=Info&amp;WCU=" >Custom item</A></P>
+<P><A href="WebClass1.ASP?WCI=Page1&amp;WCE=Hyperlink3&amp;WCU=" >An event</A></P>
+<FORM NAME="Form1" METHOD="post" ACTION="WebClass1.ASP?WCI=Page1&amp;WCE=Form1&amp;WCU=">
+<INPUT NAME="txtName" >
+<INPUT TYPE="submit" NAME="cmdGo" VALUE="Go"> </FORM>
+<IMG alt=logo src="logo.gif"> 
+</BODY>
+</HTML>
+
+
+### nextitem-begin: GET WebClass1.ASP?WCI=Info&nb=1
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 235
+Content-Type: text/html
+Expires: Date+0smin
+
+<html>
+<head><title>Page Two</title></head>
+<body>
+<h2>Page Two</H2>
+<p>Count: 0</P>
+<p>Outer: ([<WC@INNER>in</WC@INNER>])</P>
+<p>Empty tag: |</P>
+<p>Lower: TEXT</P>
+<A href="page1.htm">Back to page one</A> 
+</body>
+</html>
+
+
+### wtfile: GET WebClass1.ASP?WCI=Info&act=wtfile
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 233
+Content-Type: text/html
+Expires: Date+0smin
+
+<html>
+<head><title>Page Two</title></head>
+<body>
+<h2>Page Two</H2>
+<p>Count: 0</P>
+<p>Outer: [<WC@INNER>in</WC@INNER>]</P>
+<p>Empty tag: |</P>
+<p>Lower: text</P>
+<A href="page1.htm">Back to page one</A> 
+</body>
+</html>
+
+
+### create: GET WebClass1.ASP?WCI=Info&act=create
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 125
+Content-Type: text/html
+Expires: Date+0smin
+
+Dictionary.Count=1 TypeName=Dictionary<br>
+Session("user")=Anna B&< Contents.Count>0=True<br>
+Application("n")>0=True<br>
+
+
+### enc: GET WebClass1.ASP?WCI=Info&act=enc
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 2195
+Content-Type: text/html
+Expires: Date+0smin
+
+URLEncode=+%21%22%23%24%25%26%27%28%29%2A%2B%2C%2D%2E%2F0123456789%3A%3B%3C%3D%3E%3F%40ABCDEFGHIJKLMNOPQRSTUVWXYZ%5B%5C%5D%5E%5F%60abcdefghijklmnopqrstuvwxyz%7B%7C%7D%7E%80%A0%C8%FF<br>
+URLPathEncode=%20!%22#$%25&%27%28%29*+%2C-./0123456789:%3B%3C%3D%3E?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~€ Èÿ<br>
+HTMLEncode= !&quot;#$%&amp;'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~&#8364;&#160;&#920;&#63739;<br>
+URLFor=WebClass1.ASP?WCI=Info&WCE=%20!"%23$%25%26'()*+,-./0123456789:;<%3d>%3f@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz%7b%7c%7d%7e%80%a0%c8%ff&WCU=%20!"%23$%25%26'()*+,-./0123456789:;<%3d>%3f@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz%7b%7c%7d%7e%80%a0%c8%ff<br>
+<p>Attr: [ !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~€ Èÿ] <WC@KEEP>K</WC@KEEP></p>
+<a href="WebClass1.ASP?WCI=Info&amp;WCU=+%21%22%23%24%25%26%27%28%29%2A%2B%2C%2D%2E%2F0123456789%3A%3B%3C%3D%3E%3F%40ABCDEFGHIJKLMNOPQRSTUVWXYZ%5B%5C%5D%5E%5F%60abcdefghijklmnopqrstuvwxyz%7B%7C%7D%7E%80%A0%C8%FF">x</a> <a href="WebClass1.ASP?WCI=Info&WCU=+%21%22%23%24%25%26%27%28%29%2A%2B%2C%2D%2E%2F0123456789%3A%3B%3C%3D%3E%3F%40ABCDEFGHIJKLMNOPQRSTUVWXYZ%5B%5C%5D%5E%5F%60abcdefghijklmnopqrstuvwxyz%7B%7C%7D%7E%80%A0%C8%FF">y</a> <a href=WebClass1.ASP?WCI=Info&amp;WCU=+%21%22%23%24%25%26%27%28%29%2A%2B%2C%2D%2E%2F0123456789%3A%3B%3C%3D%3E%3F%40ABCDEFGHIJKLMNOPQRSTUVWXYZ%5B%5C%5D%5E%5F%60abcdefghijklmnopqrstuvwxyz%7B%7C%7D%7E%80%A0%C8%FF>z</a> WCU <img src="a.gif?WCU=+%21%22%23%24%25%26%27%28%29%2A%2B%2C%2D%2E%2F0123456789%3A%3B%3C%3D%3E%3F%40ABCDEFGHIJKLMNOPQRSTUVWXYZ%5B%5C%5D%5E%5F%60abcdefghijklmnopqrstuvwxyz%7B%7C%7D%7E%80%A0%C8%FF"> <a href="WebClass1.ASP?WCI=Info&amp;WCE=e&amp;WCU=+%21%22%23%24%25%26%27%28%29%2A%2B%2C%2D%2E%2F0123456789%3A%3B%3C%3D%3E%3F%40ABCDEFGHIJKLMNOPQRSTUVWXYZ%5B%5C%5D%5E%5F%60abcdefghijklmnopqrstuvwxyz%7B%7C%7D%7E%80%A0%C8%FF">w</a> <a href="x.asp?WCU=+%21%22%23%24%25%26%27%28%29%2A%2B%2C%2D%2E%2F0123456789%3A%3B%3C%3D%3E%3F%40ABCDEFGHIJKLMNOPQRSTUVWXYZ%5B%5C%5D%5E%5F%60abcdefghijklmnopqrstuvwxyz%7B%7C%7D%7E%80%A0%C8%FF">v</a>
+
+
+### bad: GET WebClass1.ASP?WCI=Info&act=bad
+HTTP/1.1 500 Internal Server Error
+Cache-Control: private
+Content-Length: 274
+Content-Type: text/html
+Expires: Date+0smin
+
+ <font face="Arial" size=2>
+<p>Microsoft VBScript runtime </font> <font face="Arial" size=2>error '800a2332'</font>
+<p>
+<font face="Arial" size=2>Unknown runtime error</font>
+<p>
+<font face="Arial" size=2>/wc57/WebClass1.ASP</font><font face="Arial" size=2>, line 13</font> 
+
+### attr: GET WebClass1.ASP?WCI=Info&act=attr
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 296
+Content-Type: text/html
+Expires: Date+0smin
+
+<p>Attr: [u] <WC@KEEP>K</WC@KEEP></p>
+<a href="WebClass1.ASP?WCI=Info&amp;WCU=u">x</a> <a href="WebClass1.ASP?WCI=Info&WCU=u">y</a> <a href=WebClass1.ASP?WCI=Info&amp;WCU=u>z</a> WCU <img src="a.gif?WCU=u"> <a href="WebClass1.ASP?WCI=Info&amp;WCE=e&amp;WCU=u">w</a> <a href="x.asp?WCU=u">v</a>
+
+
+### badurlfor: GET WebClass1.ASP?WCI=Info&act=badurlfor
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 34
+Content-Type: text/html
+Expires: Date+0smin
+
+WebClass1.ASP?WCI=NoSuchItem<br>
+
+
+### setname: GET WebClass1.ASP?WCI=Info&act=setname
+HTTP/1.1 500 Internal Server Error
+Cache-Control: private
+Content-Length: 287
+Content-Type: text/html
+Expires: Date+0smin
+
+ <font face="Arial" size=2>
+<p>Microsoft VBScript runtime </font> <font face="Arial" size=2>error '800a01bd'</font>
+<p>
+<font face="Arial" size=2>Object doesn't support this action</font>
+<p>
+<font face="Arial" size=2>/wc57/WebClass1.ASP</font><font face="Arial" size=2>, line 13</font> 
+
+### wtnone: GET WebClass1.ASP?WCI=Info&act=wtnone
+HTTP/1.1 500 Internal Server Error
+Cache-Control: private
+Content-Length: 274
+Content-Type: text/html
+Expires: Date+0smin
+
+ <font face="Arial" size=2>
+<p>Microsoft VBScript runtime </font> <font face="Arial" size=2>error '800a232e'</font>
+<p>
+<font face="Arial" size=2>Unknown runtime error</font>
+<p>
+<font face="Arial" size=2>/wc57/WebClass1.ASP</font><font face="Arial" size=2>, line 13</font> 
+
+### wcu: GET WebClass1.ASP?WCI=Info&act=wcu&WCU=a+b%26c&WCU=2
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 23
+Content-Type: text/html
+Expires: Date+0smin
+
+[a b&c, 2][a b&c]<br>
+
+
+### browser0: GET WebClass1.ASP?WCI=Info&act=browser
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 224
+Content-Type: text/html
+Expires: Date+0smin
+
+Browser=IE Version=6.0 Majorver=6 Minorver=0 Platform=WinNT<br>
+Frames=True Tables=True Cookies=True BackgroundSounds=True VBScript=True JavaScript=True JavaApplets=True ActiveXControls=True Beta=False Crawler=unknown<br>
+
+
+### evlog2: GET WebClass1.ASP?WCI=Info&act=evlog
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 792
+Content-Type: text/html
+Expires: Date+0smin
+
+EV:EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;Terminate;Initialize;BeginRequest;Info_Respond;Terminate;Initialize;BeginRequest;EndRequest;Terminate;Initialize;BeginRequest;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;Terminate;Initialize;BeginRequest;Info_Respond;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;
+
+### browser1: GET WebClass1.ASP?WCI=Info&act=browser
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 223
+Content-Type: text/html
+Expires: Date+0smin
+
+Browser=IE Version=5.0 Majorver=5 Minorver=0 Platform=Win98<br>
+Frames=True Tables=True Cookies=True BackgroundSounds=True VBScript=True JavaScript=True JavaApplets=True ActiveXControls=True Beta=True Crawler=unknown<br>
+
+
+### browser2: GET WebClass1.ASP?WCI=Info&act=browser
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 226
+Content-Type: text/html
+Expires: Date+0smin
+
+Browser=IE Version=7.0 Majorver=7 Minorver=0 Platform=WinNT<br>
+Frames=True Tables=True Cookies=True BackgroundSounds=True VBScript=True JavaScript=True JavaApplets=True ActiveXControls=True Beta=unknown Crawler=unknown<br>
+
+
+### browser3: GET WebClass1.ASP?WCI=Info&act=browser
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 226
+Content-Type: text/html
+Expires: Date+0smin
+
+Browser=IE Version=8.0 Majorver=8 Minorver=0 Platform=WinNT<br>
+Frames=True Tables=True Cookies=True BackgroundSounds=True VBScript=True JavaScript=True JavaApplets=True ActiveXControls=True Beta=unknown Crawler=unknown<br>
+
+
+### browser4: GET WebClass1.ASP?WCI=Info&act=browser
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 236
+Content-Type: text/html
+Expires: Date+0smin
+
+Browser=Default Version=0.0 Majorver=0 Minorver=0 Platform=unknown<br>
+Frames=False Tables=True Cookies=False BackgroundSounds=False VBScript=False JavaScript=False JavaApplets=False ActiveXControls=False Beta=False Crawler=False<br>
+
+
+### browser5: GET WebClass1.ASP?WCI=Info&act=browser
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 236
+Content-Type: text/html
+Expires: Date+0smin
+
+Browser=Default Version=0.0 Majorver=0 Minorver=0 Platform=unknown<br>
+Frames=False Tables=True Cookies=False BackgroundSounds=False VBScript=False JavaScript=False JavaApplets=False ActiveXControls=False Beta=False Crawler=False<br>
+
+
+### browser6: GET WebClass1.ASP?WCI=Info&act=browser
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 236
+Content-Type: text/html
+Expires: Date+0smin
+
+Browser=Default Version=0.0 Majorver=0 Minorver=0 Platform=unknown<br>
+Frames=False Tables=True Cookies=False BackgroundSounds=False VBScript=False JavaScript=False JavaApplets=False ActiveXControls=False Beta=False Crawler=False<br>
+
+
+### browser7: GET WebClass1.ASP?WCI=Info&act=browser
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 236
+Content-Type: text/html
+Expires: Date+0smin
+
+Browser=Default Version=0.0 Majorver=0 Minorver=0 Platform=unknown<br>
+Frames=False Tables=True Cookies=False BackgroundSounds=False VBScript=False JavaScript=False JavaApplets=False ActiveXControls=False Beta=False Crawler=False<br>
+
+
+### browser8: GET WebClass1.ASP?WCI=Info&act=browser
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 236
+Content-Type: text/html
+Expires: Date+0smin
+
+Browser=Default Version=0.0 Majorver=0 Minorver=0 Platform=unknown<br>
+Frames=False Tables=True Cookies=False BackgroundSounds=False VBScript=False JavaScript=False JavaApplets=False ActiveXControls=False Beta=False Crawler=False<br>
+
+
+### browser9: GET WebClass1.ASP?WCI=Info&act=browser
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 231
+Content-Type: text/html
+Expires: Date+0smin
+
+Browser=Opera Version=3.60 Majorver=3 Minorver=60 Platform=unknown<br>
+Frames=True Tables=True Cookies=True BackgroundSounds=True VBScript=False JavaScript=True JavaApplets=True ActiveXControls=False Beta=False Crawler=False<br>
+
+
+### browser10: GET WebClass1.ASP?WCI=Info&act=browser
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 236
+Content-Type: text/html
+Expires: Date+0smin
+
+Browser=Default Version=0.0 Majorver=0 Minorver=0 Platform=unknown<br>
+Frames=False Tables=True Cookies=False BackgroundSounds=False VBScript=False JavaScript=False JavaApplets=False ActiveXControls=False Beta=False Crawler=False<br>
+
+
+### browser11: GET WebClass1.ASP?WCI=Info&act=browser
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 236
+Content-Type: text/html
+Expires: Date+0smin
+
+Browser=Default Version=0.0 Majorver=0 Minorver=0 Platform=unknown<br>
+Frames=False Tables=True Cookies=False BackgroundSounds=False VBScript=False JavaScript=False JavaApplets=False ActiveXControls=False Beta=False Crawler=False<br>
+
+
+### wc2-start: GET WebClass2.ASP
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 71
+Content-Type: text/html
+Expires: Date+0smin
+
+<html><body>Count=1 State=2 URL=WebClass2.ASP?WCI=Counter</body></html>
+
+### wc2-again: GET WebClass2.ASP?WCI=Counter
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 71
+Content-Type: text/html
+Expires: Date+0smin
+
+<html><body>Count=2 State=2 URL=WebClass2.ASP?WCI=Counter</body></html>
+
+### wc2-event: GET WebClass2.ASP?WCI=Counter&WCE=ev
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 72
+Content-Type: text/html
+Expires: Date+0smin
+
+<html><body>Count=13 State=2 URL=WebClass2.ASP?WCI=Counter</body></html>
+
+### wc2-release: GET WebClass2.ASP?WCI=Counter&release=1
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 81
+Content-Type: text/html
+Expires: Date+0smin
+
+<html><body>Count=14 State=2 URL=WebClass2.ASP?WCI=Counter released</body></html>
+
+### wc2-after: GET WebClass2.ASP?WCI=Counter
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 71
+Content-Type: text/html
+Expires: Date+0smin
+
+<html><body>Count=1 State=2 URL=WebClass2.ASP?WCI=Counter</body></html>
+
+### wc2-log: GET WebClass2.ASP?WCI=Counter&log=1
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 346
+Content-Type: text/html
+Expires: Date+0smin
+
+<html><body>Count=2 State=2 URL=WebClass2.ASP?WCI=Counter LOG:BeginRequest;Start;Counter_Respond 1;EndRequest;BeginRequest;Counter_Respond 2;EndRequest;BeginRequest;Counter_UserEvent ev;Counter_Respond 13;EndRequest;BeginRequest;Counter_Respond 14;EndRequest;BeginRequest;Counter_Respond 1;EndRequest;BeginRequest;Counter_Respond 2;</body></html>
+
+### wc2-newsession: GET WebClass2.ASP?WCI=Counter
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 71
+Content-Type: text/html
+Expires: Date+0smin
+Set-Cookie: ASPSESSIONID*=*; path=/
+
+<html><body>Count=1 State=2 URL=WebClass2.ASP?WCI=Counter</body></html>
+
+### evlog3: GET WebClass1.ASP?WCI=Info&act=evlog
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 957
+Content-Type: text/html
+Expires: Date+0smin
+
+EV:EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;Initialize;BeginRequest;Info_Respond;EndRequest;Terminate;2:Initialize;2:BeginRequest;2:EndRequest;2:BeginRequest;2:EndRequest;2:BeginRequest;2:EndRequest;2:BeginRequest;2:Released;2:EndRequest;2:Terminate;2:Initialize;2:BeginRequest;2:EndRequest;2:BeginRequest;2:EndRequest;2:Initialize;2:BeginRequest;2:EndRequest;Initialize;BeginRequest;Info_Respond;
+
+### nextitem-end: GET WebClass1.ASP?WCI=Info&ne=1
+HTTP/1.1 500 Internal Server Error
+Cache-Control: private
+Content-Length: 1804
+Content-Type: text/html
+Expires: Date+0smin
+
+<html><body><br>
+URLData=[]<br>
+URLFor(Page1)=WebClass1.ASP?WCI=Page1<br>
+URLFor(Page1,Hyperlink3)=WebClass1.ASP?WCI=Page1&WCE=Hyperlink3<br>
+URLFor(Info,Detail)=WebClass1.ASP?WCI=Info&WCE=Detail<br>
+URLFor(Page2,dyn)=WebClass1.ASP?WCI=Page2&WCE=dyn<br>
+URLFor("Info")=WebClass1.ASP?WCI=Info<br>
+URLFor("Page2","x y")=WebClass1.ASP?WCI=Page2&WCE=x%20y<br>
+Name=WebClass1<br>
+ERR 445 Wc57 Object doesn't support this action<br>
+StateManagement=1<br>
+Page1=Page1 WC@ False<br>
+Info=Info WC@<br>
+NextItem Is Nothing=True<br>
+QueryString=WCI=Info&ne=1<br>
+QS.Count=2<br>
+QS WCI=Info (1)<br>
+QS WCU= (0)<br>
+QS p= (0)<br>
+QS x= (0)<br>
+QS none= (0)<br>
+WCI=Info WCE= WCU=<br>
+Form.Count=0<br>
+Form a= (0)<br>
+Form b= (0)<br>
+Form none= (0)<br>
+Cookie c1= c2.a= HasKeys=False<br>
+Request("p")=<br>
+METHOD=GET<br>
+SCRIPT_NAME=/wc57/WebClass1.ASP<br>
+URL=/wc57/WebClass1.ASP<br>
+PATH_INFO=/wc57/WebClass1.ASP<br>
+QUERY_STRING=WCI=Info&ne=1<br>
+HTTP_USER_AGENT=Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1)<br>
+HTTP_X_TEST=<br>
+CONTENT_TYPE=<br>
+TotalBytes=0<br>
+URLEncode=a+b%26c%2Fd%3De%3Ff%2Bg%E4%7E<br>
+HTMLEncode=&lt;a href=&quot;x&quot;&gt;&amp;&#953;&lt;/a&gt;<br>
+URLPathEncode=a%20b/c?d<br>
+MapPath=\x.htm<br>
+ScriptTimeout=90<br>
+Session.Timeout=20 user=Anna B&<<br>
+Browser=IE Version=6.0 Majorver=6 Minorver=0<br>
+Frames=True Tables=True Cookies=True VBScript=True JavaScript=True Platform=WinNT<br>
+Response.Buffer=True ContentType=text/html Expires=0<br>
+</body></html><br>
+ <font face="Arial" size=2>
+<p>Wc57</font> <font face="Arial" size=2>error '800a9c68'</font>
+<p>
+<font face="Arial" size=2>Application-defined or object-defined error</font>
+<p>
+<font face="Arial" size=2>/wc57/WebClass1.ASP</font><font face="Arial" size=2>, line 13</font> 

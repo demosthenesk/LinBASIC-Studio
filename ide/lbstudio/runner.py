@@ -251,6 +251,13 @@ class Runner(QObject):
         # Make of an ActiveX DLL or Control: no program; the registry names the project (its real .vbp)
         self.register = project.path if make_target and getattr(project, "is_component", False) else None
         udoc = any(getattr(m, "kind", "") == "UserDocument" for m in getattr(project, "modules", []))
+        # an IIS Application (Phase 57): on Linux a web server program, not a component
+        webclass = getattr(project, "ptype", "Exe") == "OleDll" and any(
+            getattr(m, "kind", "") == "Designer" and getattr(m, "designer_kind", None) == "WebClass"
+            for m in getattr(project, "modules", []))
+        if webclass and target == "linux":
+            self.register = None
+            udoc = True                         # (made as the document host of 56b is: a program)
         self.no_exe = make_target is not None and getattr(project, "ptype", "Exe") in ("OleDll", "Control") and \
             not getattr(project, "is_addin", False) and not com_server and \
             not (udoc and target == "linux")    # (an add-in is made as a program, 12.5; Linux: a document host, 56b)
@@ -424,7 +431,36 @@ class Runner(QObject):
         if term:
             p.start("/bin/bash", self._console_scripts(env, term))
             return
+        ws = getattr(self, "webclass_start", None)
+        if ws:                                  # an IIS Application (Phase 57): its web server, then the browser
+            p.start(self.exe, ["-p", str(ws["port"]), "-r", self.project_dir, "-a", ws["app"]])
+            self._browse_tries = 0
+            self._browse_later()
+            return
         p.start(self.exe, [])
+
+    def _browse_later(self):
+        """the page of the start of an IIS Application once its server answers (VB6: the browser on
+        http://localhost/<project>/<WebClass>.ASP); LBSTUDIO_BROWSER=none: no browser (the tests: webclass_url)"""
+        from PyQt6.QtCore import QTimer
+        ws = getattr(self, "webclass_start", None)
+        if not ws or self.proc is None:
+            return
+        import socket
+        try:
+            socket.create_connection(("127.0.0.1", ws["port"]), timeout=0.2).close()
+        except OSError:
+            self._browse_tries += 1
+            if self._browse_tries < 50:
+                QTimer.singleShot(200, self._browse_later)
+            return
+        self.webclass_url = ws["url"]
+        self.info.emit(f"{ws['url']}", "info")
+        if os.environ.get("LBSTUDIO_BROWSER", "") == "none":
+            return
+        from PyQt6.QtCore import QUrl
+        from PyQt6.QtGui import QDesktopServices
+        QDesktopServices.openUrl(QUrl(ws["url"]))
 
     def _console_scripts(self, env, term):
         """the scripts of a run in a terminal window (CONSOLE_RUN, CONSOLE_LAUNCH): the arguments of the launcher.

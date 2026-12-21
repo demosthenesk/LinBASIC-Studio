@@ -775,11 +775,35 @@ class VBProject:
         self.dirty = True
         return m
 
+    def add_webclass(self, name=None):
+        """Project > Add WebClass (Phase 57): a .Dsr as VB6 makes it (its Start writes a page; DEV-57 snap/fresh),
+        the WebClass library referenced before it and ASP's after it, as in VB6's IIS Application"""
+        from . import wcmodel
+        name = name or self.unique_name("WebClass")
+        text = wcmodel.new_webclass_text(name, new_interfaces=any(
+            m.designer_kind == "WebClass" for m in self.modules if m.kind == "Designer"))
+        sf = parse_source(text.replace("\n", "\r\n"), None, "Designer", True, self.encoding)
+        m = Module(self, "Designer", name, name + ".Dsr", sf)
+        m.dirty = True
+        self.modules.append(m)
+        self.add_references([wcmodel.REF_WCLIB])
+        self._vbp_add(m)
+        entries = self.vbp.entries
+        have = {(v or "").split("#")[0].strip().lower() for k, v in entries if v is not None and k.strip() == "Reference"}
+        if wcmodel.REF_ASP.split("#")[0].lower() not in have:   # (after the Designer= line: DEV-57 snap/fresh)
+            at = next((i for i, (k, v) in enumerate(entries) if v is not None and k.strip() == "Designer"
+                       and v.strip().lower() == m.rel.lower()), len(entries) - 1)
+            entries.insert(at + 1, ["Reference", wcmodel.REF_ASP])
+        self.dirty = True
+        return m
+
     def add_module(self, kind, name=None, add_to_vbp=True):
         if kind in ("DataEnvironment", "DataReport"):
             return self.add_designer(kind, name)
         if kind == "UserConnection":
             return self.add_userconnection(name)
+        if kind == "WebClass":
+            return self.add_webclass(name)
         template = kind
         if kind == "MDIForm":                   # an MDI form is a form (Form= in the .vbp, .frm)
             kind = "Form"

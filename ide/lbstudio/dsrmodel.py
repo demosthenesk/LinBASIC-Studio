@@ -39,7 +39,8 @@ def kind_of(sf):
     g = (sf.root.type_name if sf is not None and sf.root is not None else "").upper()
     return "DataEnvironment" if g == DE_GUID else "DataReport" if g == REPORT_GUID else \
         "AddInDesigner" if g == "{AC0714F6-3D04-11D1-AE7D-00A0C90F26F4}" else \
-        "UserConnection" if g == "{FB079AE3-551B-11CF-A0BE-00AA0062BE57}" else None
+        "UserConnection" if g == "{FB079AE3-551B-11CF-A0BE-00AA0062BE57}" else \
+        "WebClass" if g == "{17016CEE-E118-11D0-94B8-00A0C91110ED}" else None
 
 
 def _props(block):

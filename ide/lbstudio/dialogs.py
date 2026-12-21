@@ -1021,13 +1021,15 @@ class MakeDialog(QDialog):
     # a COM server (.dll, .ocx, .exe) that any program of Windows uses
     COMPONENT = {".dll": "ActiveX DLL", ".ocx": "ActiveX Control", ".exe": "ActiveX EXE"}
 
-    def __init__(self, parent, project_dir, exe_name, target="linux", ext=".exe", component=False, udoc=False):
+    def __init__(self, parent, project_dir, exe_name, target="linux", ext=".exe", component=False, udoc=False,
+                 webclass=False):
         from PyQt6.QtWidgets import QRadioButton, QButtonGroup, QHBoxLayout, QVBoxLayout, QGroupBox, QDialogButtonBox
         super().__init__(parent)
         self.setWindowTitle("Make Project")
         self.project_dir, self.exe_name = project_dir, exe_name
         self.ext, self.component = ext, component
         self.udoc = udoc                        # (Phase 56b: an ActiveX Document project - on Linux its host program)
+        self.webclass = webclass                # (Phase 57: an IIS Application - on Linux its web server program)
         lay = QVBoxLayout(self)
         box = QGroupBox("Target system")
         bl = QVBoxLayout(box)
@@ -1037,6 +1039,8 @@ class MakeDialog(QDialog):
             if component:
                 kind = self.COMPONENT.get(ext, "component")
                 text = ("Linux x86_64 (the document host program and the .vbd files)" if key == "linux" and udoc else
+                        "Linux x86_64 (the web server program of the WebClasses and their .asp files)" if key == "linux"
+                        and webclass else
                         f"LinBASIC component (the programs of LinBASIC compile it into themselves)" if key == "linux" and
                         ext != ".exe" else text.replace("(.exe)", f"({kind}, {ext}: a COM server)") if key != "linux"
                         else text)
@@ -1080,7 +1084,11 @@ class MakeDialog(QDialog):
         cur = self.path.text().strip()
         if not cur or cur in {self.default_path(k) for k, _ in self.targets()}:
             self.path.setText(self.default_path(target))
-        if self.udoc and target == "linux":
+        if self.webclass and target == "linux":
+            self.note.setText("The web server program of the IIS Application (HTTP, or FastCGI behind Apache / nginx: "
+                              "-f) and the .asp file of each WebClass next to it, as VB6's Make writes them next to "
+                              "the DLL; the templates stay in the project's folder (-r).")
+        elif self.udoc and target == "linux":
             self.note.setText("The documents' host program (as Internet Explorer shows them) and the .vbd file of "
                               "each user document next to it, as VB6's Make writes them next to the DLL / EXE.")
         elif self.component and target == "linux" and self.ext != ".exe":

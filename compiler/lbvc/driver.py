@@ -78,15 +78,17 @@ def load_module(path, encoding, consts=None):
 
 def load_designer(path, encoding, consts=None):
     """the modules of a designer (.dsr): a DataEnvironment becomes a class with a default instance"""
-    from .designers import designer_kind, dataenv_source, datareport_source, addin_source, userconn_source
+    from .designers import designer_kind, dataenv_source, datareport_source, addin_source, userconn_source, \
+        webclass_source, webclass_info
     sf = load_source(path, encoding=encoding)
     kind = designer_kind(sf)
-    if kind not in ('DataEnvironment', 'DataReport', 'AddIn', 'UserConnection'):
+    if kind not in ('DataEnvironment', 'DataReport', 'AddIn', 'UserConnection', 'WebClass'):
         raise VBError(f"the designer {sf.root.type_name if sf.root else ''} ({kind or 'unknown'}) is not supported yet", 1, 1, path)
     hl = header_lines(path, encoding)
     out = []
     mods = dataenv_source(sf) if kind == 'DataEnvironment' else addin_source(sf) if kind == 'AddIn' else \
-        userconn_source(sf) if kind == 'UserConnection' else datareport_source(sf, path)
+        userconn_source(sf) if kind == 'UserConnection' else webclass_source(sf) if kind == 'WebClass' else \
+        datareport_source(sf, path)
     for name, (decls, user, procs), attrs in mods:
         if user:                                # the code of the .dsr keeps its line numbers
             if len(decls) > hl:
@@ -111,8 +113,21 @@ def load_designer(path, encoding, consts=None):
         ast.form_enc = encoding
         ast.addin = kind == 'AddIn'             # the Connect of an add-in (phase 12.5)
         ast.uc_designer = kind == 'UserConnection'
+        ast.webclass = kind == 'WebClass'       # a WebClass of an IIS Application (Phase 57)
+        ast.wc_state = webclass_info(sf)['state'] if kind == 'WebClass' else 0
+        ast.wc_nameinurl = webclass_info(sf)['nameinurl'] if kind == 'WebClass' else ''
         out.append((name, ast))
     return out
+
+
+def webclass_file(path):
+    """a .dsr of the WebClass designer (Phase 57)"""
+    try:
+        with open(path, 'rb') as f:
+            head = f.read(400).decode('latin-1')
+    except OSError:
+        return False
+    return '{17016CEE-E118-11D0-94B8-00A0C91110ED}' in head.upper()
 
 
 def header_lines(path, encoding):
@@ -625,6 +640,8 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
                 app['res_path'] = rp            # (Windows: linked as the resources of the .exe, as VB6: its manifest)
         from .condcomp import parse_condcomp
         consts = parse_condcomp(pr.get('CondComp', ''))
+        from . import designers as _dsg
+        _dsg.CURRENT_PROJECT = name             # (Phase 57: the ProgIDs of the WebClasses)
         for kind, mname, rel in pr.members():
             path = pr.resolve(rel)
             case_files.append(path)
@@ -649,6 +666,26 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
             hast.vb_attrs, hast.multiuse, hast.form_root = {'vb_name': 'lbaddinhost'}, True, None
             hast.form_dir, hast.form_enc = os.path.dirname(os.path.abspath(inputs[0])), encoding
             modules.append(('LbAddInHost', hast))
+            component = False
+            startup = 'Sub Main'
+        # an IIS Application (Phase 57): on Linux (and with --webserver) a program - the web server of the runtime with
+        # its WebClasses (designers.webclass_host_source); for Windows the COM server IIS runs (the .asp of VB6)
+        webcls = [(m, getattr(a, 'wc_state', 1) or 1) for m, a in modules if getattr(a, 'webclass', False)]
+        if webcls and not com_syskind and not as_component:
+            from .designers import webclass_host_source
+            hl, fl = webclass_host_source(webcls)
+            hast = parse_module('\n'.join(hl), inputs[0], 'LbWebClassHost')
+            hast.is_class = hast.is_form = hast.is_uctl = False
+            hast.vb_attrs, hast.multiuse, hast.form_root = {'vb_name': 'lbwebclasshost'}, True, None
+            hast.form_dir, hast.form_enc = os.path.dirname(os.path.abspath(inputs[0])), encoding
+            modules.append(('LbWebClassHost', hast))
+            fast = parse_module('\n'.join(fl), inputs[0], 'LbWebClassFactory')
+            fast.is_class = True
+            fast.is_form = fast.is_uctl = False
+            fast.vb_attrs = {'vb_name': 'lbwebclassfactory'}
+            fast.multiuse, fast.form_root = True, None
+            fast.form_dir, fast.form_enc = os.path.dirname(os.path.abspath(inputs[0])), encoding
+            modules.append(('LbWebClassFactory', fast))
             component = False
             startup = 'Sub Main'
         # the components it uses: each compiled as a C unit of its own (its names cannot clash)
@@ -760,6 +797,10 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
     csrc.infos = tuple(comps)
     csrc.component = component
     csrc.addin = bool(addin) and not as_component
+    # Phase 57: the WebClasses of an IIS Application (name, NameInURL, StateManagement): Make writes their .asp
+    csrc.webclasses = tuple((m, getattr(a, 'wc_nameinurl', '') or m, getattr(a, 'wc_state', 1) or 1)
+                            for m, a in modules if getattr(a, 'webclass', False))
+    csrc.project_name = name
     csrc.comp = comp                              # (the COM server of an ActiveX project: comsrv.py)
     csrc.project = pr if len(inputs) == 1 and _is_vbp(inputs[0]) else None
     if component:
@@ -1772,6 +1813,9 @@ def main(argv=None):
     ap.add_argument('--ide', action='store_true',
                     help='a run of the IDE (as Run in VB6): the order of P-code, and Debug.Print (a made program has '
                          'no Debug.Print, as in VB6)')
+    ap.add_argument('--webserver', action='store_true',
+                    help='an IIS Application (WebClass designers): make the web server program of LinBASIC Studio '
+                         '(the default on Linux) instead of the COM server IIS runs (Phase 57)')
     ap.add_argument('--udoc-host', action='store_true',
                     help='an ActiveX Document project for Windows as the document host program of LinBASIC (its '
                          'window opens the .vbd files), not as the COM server for Internet Explorer')
@@ -1857,6 +1901,10 @@ def main(argv=None):
                 # of LinBASIC (as on Linux), not the COM server of Internet Explorer
                 if (a.ide or a.udoc_host) and any(k == 'UserDocument' for k, _, _ in pr.members()):
                     com_syskind = 0
+                # an IIS Application run by the IDE, or --webserver: the web server program of LinBASIC (Phase 57)
+                if (a.ide or a.webserver) and any(k == 'Designer' and webclass_file(pr.resolve(r))
+                                                  for k, _, r in pr.members()):
+                    com_syskind = 0
         except Exception:                       # noqa: BLE001 - compile_project reports what is wrong with it
             pass
     if a.target != host_target() and not (a.target in TARGETS and use_tcc(a.target)) and not com_syskind:
@@ -1934,6 +1982,7 @@ def main(argv=None):
                 f.write(ecpatch.join_units(csrc, csrc.units))
         nm = register_component(a.inputs[0], a.codepage)
         write_vbds(csrc, os.path.dirname(os.path.abspath(out)))   # (Phase 56: the .vbd of its user documents)
+        write_asps(csrc, os.path.dirname(os.path.abspath(out)))   # (Phase 57: the .asp of its WebClasses)
         how = f"{os.path.basename(out)} /regserver" if ext == '.exe' else "regsvr32"
         sys.stderr.write(f"lbvc: COM server {out} made ({a.target}); register it with {how}\n")
         if a.complus and ext == '.dll':
@@ -1960,7 +2009,7 @@ def main(argv=None):
         sys.stderr.write(f"lbvc: component {nm} registered ({registry_path()}); the programs that use it "
                          f"compile it into themselves\n")
         return 0
-    if _is_vbp(a.inputs[0]) and not getattr(csrc, 'addin', False) and \
+    if _is_vbp(a.inputs[0]) and not getattr(csrc, 'addin', False) and not getattr(csrc, 'webclasses', ()) and \
             load_project(a.inputs[0], a.codepage).type.lower() in COMPONENT_TYPES:
         nm = register_component(a.inputs[0], a.codepage)    # an ActiveX EXE: a program, and a component
         sys.stderr.write(f"lbvc: component {nm} registered ({registry_path()})\n")
@@ -1975,6 +2024,7 @@ def main(argv=None):
     ec = a.ec and a.debug and (a.target == 'linux' or use_tcc(a.target))   # (Windows: the programs tcc makes)
     build_exe(csrc, out, find_runtime(), debug_build=a.debug, target=a.target, ec=ec or bool(live))
     write_vbds(csrc, os.path.dirname(os.path.abspath(out)))   # (Phase 56: the .vbd of its user documents)
+    write_asps(csrc, os.path.dirname(os.path.abspath(out)))   # (Phase 57: the .asp of its WebClasses)
     if live:                                    # the C of each component the IDE runs, as this program has it
         from . import ecpatch
         units = dict(csrc.units)
@@ -2029,6 +2079,18 @@ def write_vbds(csrc, folder):
         try:
             with open(os.path.join(folder, nm + '.vbd'), 'wb') as f:
                 f.write(vbd_bytes(g))
+        except OSError as e:
+            sys.stderr.write(f"lbvc: {e}\n")
+
+
+def write_asps(csrc, folder):
+    """Phase 57: Make of an IIS Application writes the .asp of each WebClass (NameInURL.ASP, VB6's bytes) next to the
+    program or the COM server - the page IIS (or the server of the program) runs"""
+    from .designers import webclass_asp
+    for nm, url, state in getattr(csrc, 'webclasses', ()):
+        try:
+            with open(os.path.join(folder, url + '.ASP'), 'wb') as f:
+                f.write(webclass_asp(f"{getattr(csrc, 'project_name', '')}.{nm}", state).encode('cp1252'))
         except OSError as e:
             sys.stderr.write(f"lbvc: {e}\n")
 

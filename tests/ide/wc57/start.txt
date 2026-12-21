@@ -1,0 +1,26 @@
+### start: GET WebClass1.ASP
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Length: 608
+Content-Type: text/html
+Expires: Date+0smin
+Set-Cookie: ASPSESSIONID*=*; path=/
+
+<HTML>
+<HEAD><TITLE>Page One</TITLE></HEAD>
+<BODY BGCOLOR="#ffffff">
+<H1>Page One</H1>
+<P>Hello, nobody.</P>
+<P>Data: []</P>
+<P><WC@KEEP>KEPT TAGS</WC@KEEP></P>
+<P><A href="WebClass1.ASP?WCI=Page2&amp;WCU=" >To page two</A></P>
+<P><A href="WebClass1.ASP?WCI=Info&amp;WCU=" >Custom item</A></P>
+<P><A href="WebClass1.ASP?WCI=Page1&amp;WCE=Hyperlink3&amp;WCU=" >An event</A></P>
+<FORM NAME="Form1" METHOD="post" ACTION="WebClass1.ASP?WCI=Page1&amp;WCE=Form1&amp;WCU=">
+<INPUT NAME="txtName" >
+<INPUT TYPE="submit" NAME="cmdGo" VALUE="Go"> </FORM>
+<IMG alt=logo src="logo.gif"> 
+</BODY>
+</HTML>
+
+

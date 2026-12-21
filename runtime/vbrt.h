@@ -447,6 +447,7 @@ typedef struct vb_progclass { const char *name; const vb_class *cls; vb_i32 flag
 enum { VBC_CREATABLE = 1, VBC_GLOBAL = 2, VBC_SINGLE = 4, VBC_CONTROL = 8,    /* VBC_CONTROL: a user control of an .ocx */
        VBC_PAGE = 16, VBC_WINDOWLESS = 32,      /* a property page of an .ocx; a user control with Windowless = True */
        VBC_DOCUMENT = 64,                       /* a user document of an ActiveX Document DLL / EXE (Phase 56) */
+       VBC_WEBCLASS = 2048,                     /* a WebClass of an IIS Application: IProcessWebClass (Phase 57) */
        VBC_MTSSHIFT = 8 };                      /* (Phase 40) bits 8-10: the transaction of a configured class of COM+
                                                    (1 NotSupported, 2 Supported, 3 Required, 4 RequiresNew), 0: none */
 /* an ActiveX EXE with SingleUse classes: each of their objects has a copy of the server of its own (its
@@ -1222,6 +1223,10 @@ int vbf_udoc_write_vbd(const char *path, const char *clsid);   /* a .vbd as Make
 void vbf_uctl_event(vbobj uc, const char *event, vb_i32 argc, vbvar *argv);   /* RaiseEvent: to its form */
 void vb_fire_named(vbobj src, const char *event, vb_i32 argc, vbvar *argv);    /* RaiseEvent of a form (object.c) */
 void vb_addin_run(vbobj connect);              /* the host of an add-in (addin.c, phase 12.5) */
+/* IIS Applications (webclass.c, Phase 57): the WebClass object of a designer's class, the server of the program */
+vbobj vb_webclass_new(vbobj owner, vbs def);
+void vb_webclass_serve(vbobj factory);
+vb_i32 vb_wc_process_com(vbobj o, vbobj srv, vbobj app, vbobj ses, vbobj req, vbobj resp, vbs *src, vbs *desc, int *info, int *leak);
 vbvar vbf_uc_member(vbobj uc, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv);   /* UserControl.X */
 vbobj vbf_screen(void);                                  /* the Screen object */
 vbobj vbf_clipboard(void);                               /* the Clipboard object */

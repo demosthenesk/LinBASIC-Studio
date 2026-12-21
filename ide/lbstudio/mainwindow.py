@@ -499,9 +499,10 @@ class MainWindow(QMainWindow):
         self._act(m, "Add &Class Module", self.add_class_module)
         self.a_add_uctl = self._act(m, "Add &User Control", lambda: self.add_item("UserControl"))
         self._act(m, "Add &Property Page", lambda: self.add_item("PropertyPage"))
-        # (User Document: Phase 56, ActiveX EXE / DLL projects; WebClass: not made yet, DHTML Page: never)
+        # (User Document: Phase 56, ActiveX EXE / DLL projects; WebClass: Phase 57, ActiveX DLL projects - the IIS
+        # Applications; DHTML Page: never)
         self.a_add_udoc = self._act(m, "Add User &Document", lambda: self.add_item("UserDocument"))
-        self.a_add_webclass = self._act(m, "Add WebClass", lambda: None)
+        self.a_add_webclass = self._act(m, "Add WebClass", lambda: self.add_module("WebClass"))
         self._act(m, "Add Data Report", lambda: self.add_module("DataReport"))
         self.a_add_dhtml = self._act(m, "Add DHTML Page", lambda: None)
         self._act(m, "Add Data Environment", lambda: self.add_module("DataEnvironment"))
@@ -717,7 +718,7 @@ class MainWindow(QMainWindow):
                 self.a_view_props, self.a_view_toolbox, self.a_objbrowser, self.a_options}
         self.project_actions = [a for a in self.project_actions if a not in keep]
         # always grey: not made by LinBASIC Studio yet, or not on these systems
-        self.never_actions = [self.a_add_webclass, self.a_add_dhtml]
+        self.never_actions = [self.a_add_dhtml]
         self.project_actions = [a for a in self.project_actions if a not in self.never_actions]
         for a in self.never_actions:
             a.setEnabled(False)
@@ -2205,14 +2206,15 @@ class MainWindow(QMainWindow):
                                  ("&Module", "Module", "module"), ("&Class Module", "Class", "class"),
                                  ("&User Control", "UserControl", "usercontrol"),
                                  ("P&roperty Page", "PropertyPage", "proppage"), ("User &Document", "UserDocument", "userdoc"),
-                                 ("WebClass", None, None), ("Data Report", "DataReport", None),
+                                 ("WebClass", "WebClass", None), ("Data Report", "DataReport", None),
                                  ("DHTML Page", None, None), ("Data Environment", "DataEnvironment", None)):
             slot = self.add_mdi_form if kind == "MDIForm" else (lambda k=kind: self.add_module(k))
             a = add.addAction(text, slot)
             if icon is not None:
                 a.setIcon(edicons.icon(icon))
             a.setEnabled(kind is not None and q is not None and not (kind == "MDIForm" and mdi) and
-                         not (kind == "UserDocument" and q.ptype not in ("OleExe", "OleDll")))
+                         not (kind == "UserDocument" and q.ptype not in ("OleExe", "OleDll")) and
+                         not (kind == "WebClass" and q.ptype != "OleDll"))
         more = add.addMenu("More ActiveX Desi&gners...")
         more.addAction("Microsoft UserConnection", lambda: self.add_module("UserConnection"))
         more.setEnabled(q is not None)
@@ -2338,7 +2340,9 @@ class MainWindow(QMainWindow):
         m = self.selected_module()
         sw = self.design_windows.get(m) if m is not None else None
         d = sw.widget() if sw is not None else None
-        if m is not None and m.kind == "Designer":
+        if m is not None and m.kind == "Designer" and d is not None and hasattr(d, "props_provider"):
+            self.props.show_provider(m, d.props_provider())   # (the WebClass designer: its objects, Phase 57)
+        elif m is not None and m.kind == "Designer":
             self.props.show_object(m, None, None)   # the designer has the properties of its objects
         elif d is not None:
             self.props.show_object(m, d, d.primary.ctl if d.primary else d.root)
@@ -3559,6 +3563,32 @@ class MainWindow(QMainWindow):
             opt = s.get("debug", 1)
             comp = (s.get("debug_component") if opt == 1 else s.get("debug_url") if opt == 3 else "") or ""
             self.runner.udoc_start = comp.strip().strip('"') or udocs[0]
+        self.runner.webclass_start = None
+        wcs = [m for m in self.project.modules if m.kind == "Designer" and m.designer_kind == "WebClass"]
+        if self.runner.udoc_start:
+            pass
+        elif wcs and self.project.ptype == "OleDll" and getattr(self.project, "group", None) is None:
+            # an IIS Application (Phase 57): F5 runs its WebClasses in the web server of LinBASIC and opens the page
+            # of Project Properties > Debugging > Start component in the browser (VB6: IIS / Personal Web Server
+            # and Internet Explorer, http://localhost/<project>/<WebClass>.ASP)
+            from . import projprops as P
+            from . import wcmodel
+            try:
+                s = P.read(self.project.vbp, [], self.project.path)
+            except Exception:                   # noqa: BLE001 - the first WebClass then
+                s = {}
+            comp = (s.get("debug_component") if s.get("debug", 1) == 1 else "") or ""
+            comp = comp.strip().strip('"')
+            m = next((x for x in wcs if x.name.lower() == comp.lower()), wcs[0])
+            nm = wcmodel.WcModel(m.sf)
+            asp = nm.aspfile or (nm.nameinurl or m.name) + ".ASP"
+            import socket
+            with socket.socket() as so:             # a free port of this computer
+                so.bind(("127.0.0.1", 0))
+                port = so.getsockname()[1]
+            app = "/" + self.project.name
+            self.runner.webclass_start = {"port": port, "app": app,
+                                          "url": f"http://127.0.0.1:{port}{app}/{asp}"}
         elif self.project.ptype in ("OleDll", "Control") and getattr(self.project, "group", None) is None:
             return self.run_component()
         self._sync_editors()
@@ -3639,13 +3669,16 @@ class MainWindow(QMainWindow):
         # an ActiveX Document project (Phase 56b): on Linux Make writes its host program and the .vbd files (lbvc
         # MyDocs.vbp), as VB6's Make writes the DLL / EXE and the .vbd files; on Windows the COM server and the .vbd
         udoc = any(m.kind == "UserDocument" for m in p.modules) and p.ptype in ("OleDll", "OleExe")
-        dlg = MakeDialog(self, start, name or p.name, saved, ext=ext, component=component, udoc=udoc)
+        # an IIS Application (Phase 57): on Linux Make writes its web server program and the .asp files (lbvc)
+        webclass = p.ptype == "OleDll" and any(m.kind == "Designer" and m.designer_kind == "WebClass" for m in p.modules)
+        dlg = MakeDialog(self, start, name or p.name, saved, ext=ext, component=component, udoc=udoc,
+                         webclass=webclass)
         if not dlg.exec():
             return
         target, path = dlg.result_values()
         if not path:
             return
-        if p.ptype in ("OleDll", "Control") and target == "linux" and not udoc:
+        if p.ptype in ("OleDll", "Control") and target == "linux" and not udoc and not webclass:
             # no program: checked, then registered for the programs that use it
             self.S["make_target"] = target
             self._sync_editors()
@@ -5441,6 +5474,8 @@ class MainWindow(QMainWindow):
             self.a_make_group.setEnabled(design and grp and len(self.group.projects) > 1)
             # VB6: user documents only in an ActiveX EXE / DLL project (Phase 56)
             self.a_add_udoc.setEnabled(self.project.ptype in ("OleExe", "OleDll") and not self.project.is_addin)
+            # WebClass: an ActiveX DLL (an IIS Application, Phase 57)
+            self.a_add_webclass.setEnabled(self.project.ptype == "OleDll" and not self.project.is_addin)
         m = self.selected_module()
         fname = m.name if m else "<File>"       # VB6: "Save Form1", "Remove Form1" (DEV-8/me1)
         vdt = self.current_vdt() if hasattr(self, "mdi") else None

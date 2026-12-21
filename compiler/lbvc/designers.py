@@ -26,6 +26,8 @@ def designer_kind(sf):
         return 'AddIn'
     if g == UC_GUID:
         return 'UserConnection'
+    if g == WEBCLASS_GUID:
+        return 'WebClass'
     return None
 
 
@@ -661,3 +663,204 @@ def userconn_source(sf):
         L += [f'Public Sub {qn}({sig})', f'    lb_uc.lb_ucrun {call}', 'End Sub', '']
     attrs = [(n, v) for n, v, _ in sf.attributes]
     return [(name, (decls, user, L), attrs)]
+
+
+# ---------------------------------------------------------------- the WebClass designer (Phase 57)
+# An IIS Application's WebClass (.dsr, all text: VB6 keeps no .dsx for it): its WebItems (HTML templates and custom
+# ones), their events (the custom events and the tags connected to them), TagPrefix, ReScanReplacements, the
+# StateManagement and NameInURL of the WebClass (VB6 oracle VB-TESTS/DEV-57). The class is made in VB here: the
+# WebClass object of the runtime inside (runtime/webclass.c), its members (Request, Response ... URLFor, NextItem) as
+# members of the class, every WebItem a property, and lb_wcevent - the runtime's way to the event procedures of the
+# code (WebClass_Start, Page1_Respond, Page1_ProcessTag, Page1_UserEvent, Page1_Form1 ...).
+WEBCLASS_GUID = '{17016CEE-E118-11D0-94B8-00A0C91110ED}'
+CURRENT_PROJECT = ''                                      # (the project's Name: the ProgIDs of its WebClasses)
+
+
+def webclass_info(sf):
+    """the WebClass of a .dsr: {'name', 'nameinurl', 'state', 'aspfile', 'items': [{'name', 'template', 'prefix',
+    'rescan', 'events': [(name, type)], 'dispid', 'bound': [...]}]}"""
+    root = sf.root
+    p = _props(root) if root is not None else {}
+    info = {'name': sf.name, 'nameinurl': str(p.get('nameinurl', sf.name) or sf.name),
+            'state': _num(p.get('statemanagementtype'), 1) or 1, 'aspfile': str(p.get('aspfilename', '') or ''), 'items': []}
+    wis = [it for it in (root.items if root is not None else []) if type(it).__name__ == 'PropertyBlock'
+           and it.name.lower() == 'webitems']
+    for blk in (_blocks(wis[0], 'WebItem') if wis else []):
+        q = _props(blk)
+        evs = []
+        for eb in [it for it in blk.items if type(it).__name__ == 'PropertyBlock' and it.name.lower() == 'events']:
+            for e in _blocks(eb, 'Event'):
+                ep = _props(e)
+                evs.append((str(ep.get('name', '') or ''), _num(ep.get('type'), 1)))
+        info['items'].append({'name': str(q.get('name', '') or ''), 'template': str(q.get('template', '') or ''),
+                              'prefix': str(q.get('token', 'WC@') or 'WC@'),
+                              'rescan': _num(str(q.get('parsereplacements', 0)).split("'")[0].strip() or 0) != 0,
+                              'events': evs, 'dispid': _num(q.get('dispid'), 0)})
+    return info
+
+
+WC_MEMBERS = [  # the members of the WebClass the code uses as its own: (name, kind, VB type)
+    ('Request', 'get', 'Object'), ('Response', 'get', 'Object'), ('Session', 'get', 'Object'),
+    ('Application', 'get', 'Object'), ('Server', 'get', 'Object'), ('BrowserType', 'get', 'Object'),
+]
+
+
+def webclass_source(sf):
+    """the VB code of the class of a WebClass .dsr"""
+    import re
+    info = webclass_info(sf)
+    name = sf.name
+    user = list(sf.code)
+    opts = []
+    for i, ln in enumerate(user):
+        if ln.strip().lower().startswith('option '):
+            opts.append(ln)
+            user[i] = ''
+    # Error.Number of FatalErrorResponse: the Error object of the WebClass (VB's Error is a statement)
+    for i, ln in enumerate(user):
+        if 'error' in ln.lower():
+            user[i] = _wc_error_refs(ln)
+    low = '\n'.join(user).lower()
+
+    def has(proc):
+        return re.search(r'(?m)^\s*(?:private\s+|public\s+|friend\s+)?sub\s+' + re.escape(proc.lower()) + r'\s*\(', low) is not None
+
+    proj = CURRENT_PROJECT or name
+    deflines = ['W|%s|%s|%d|%s|%s' % (name, info['nameinurl'], info['state'], proj, info['aspfile'])]
+    for it in info['items']:
+        deflines.append('I|%s|%s|%s|%d|%s' % (it['name'], it['template'], it['prefix'], 1 if it['rescan'] else 0,
+                                              ','.join(e for e, _t in it['events'])))
+    decls = list(opts) + ["' ---- made by LinBASIC Studio from the WebClass designer", 'Private lb_wc As Object']
+    for it in info['items']:
+        decls.append(f"Private lb_wi_{it['name']} As Object")
+    decls.append('')
+    L = ['Private Sub Class_Initialize()', '    Dim lb_d As String']
+    for d in deflines:
+        L.append('    lb_d = lb_d & ' + _s(d) + ' & Chr$(10)')
+    L.append('    Set lb_wc = lb_webclass_new(Me, lb_d)')
+    for it in info['items']:
+        L.append(f"    Set lb_wi_{it['name']} = lb_wc.lb_item({_s(it['name'])})")
+    if has('WebClass_Initialize'):
+        L.append('    WebClass_Initialize')
+    L += ['End Sub', '', 'Private Sub Class_Terminate()']
+    if has('WebClass_Terminate'):
+        L.append('    WebClass_Terminate')
+    L += ['    If Not lb_wc Is Nothing Then lb_wc.lb_close', 'End Sub', '',
+          'Public Property Get lb_inner() As Object', '    Set lb_inner = lb_wc', 'End Property', '']
+    for m, _k, t in WC_MEMBERS:
+        if m in ('Request', 'Session', 'Application'):
+            # Session("user"), Application("n") = 1, Request("p"): their default members, through the class
+            L += [f'Public Property Get {m}(Optional ByVal lb_k As Variant) As Variant', '    If IsMissing(lb_k) Then',
+                  f'        Set {m} = lb_wc.{m}', '    Else', f'        {m} = lb_wc.{m}(lb_k)', '    End If', 'End Property', '']
+            if m != 'Request':
+                L += [f'Public Property Let {m}(Optional ByVal lb_k As Variant, ByVal lb_v As Variant)',
+                      f'    lb_wc.{m}(lb_k) = lb_v', 'End Property', '',
+                      f'Public Property Set {m}(Optional ByVal lb_k As Variant, ByVal lb_v As Object)',
+                      f'    Set lb_wc.{m}(lb_k) = lb_v', 'End Property', '']
+        else:
+            L += [f'Public Property Get {m}() As {t}', f'    Set {m} = lb_wc.{m}', 'End Property', '']
+    L += ['Public Property Get lb_Error() As Object', '    Set lb_Error = lb_wc.Error', 'End Property', '',
+          'Public Property Get NextItem() As Object', '    Set NextItem = lb_wc.NextItem', 'End Property', '',
+          'Public Property Set NextItem(ByVal lb_v As Object)', '    Set lb_wc.NextItem = lb_v', 'End Property', '',
+          'Public Property Get URLData() As String', '    URLData = lb_wc.URLData', 'End Property', '',
+          'Public Property Let URLData(ByVal lb_v As String)', '    lb_wc.URLData = lb_v', 'End Property', '',
+          'Public Property Get StateManagement() As Long', '    StateManagement = lb_wc.StateManagement', 'End Property', '',
+          'Public Property Let StateManagement(ByVal lb_v As Long)', '    lb_wc.StateManagement = lb_v', 'End Property', '',
+          'Public Property Get Name() As String', '    Name = lb_wc.Name', 'End Property', '',
+          'Public Property Let Name(ByVal lb_v As String)', '    lb_wc.Name = lb_v', 'End Property', '',
+          'Public Property Get NameInURL() As String', '    NameInURL = lb_wc.NameInURL', 'End Property', '',
+          'Public Property Let NameInURL(ByVal lb_v As String)', '    lb_wc.NameInURL = lb_v', 'End Property', '',
+          'Public Function URLFor(ByVal lb_item As Variant, Optional ByVal lb_ev As Variant) As String',
+          '    If IsMissing(lb_ev) Then', '        URLFor = lb_wc.URLFor(lb_item)', '    Else',
+          '        URLFor = lb_wc.URLFor(lb_item, lb_ev)', '    End If', 'End Function', '',
+          'Public Sub ReleaseInstance()', '    lb_wc.ReleaseInstance', 'End Sub', '',
+          'Public Sub Trace(ByVal TraceOutput As String)', '    lb_wc.Trace TraceOutput', 'End Sub', '']
+    for it in info['items']:
+        n = it['name']
+        L += [f'Public Property Get {n}() As Object', f'    Set {n} = lb_wi_{n}', 'End Property', '']
+    # the events: the runtime calls lb_wcevent
+    L += ['Public Sub lb_wcevent(ByVal lb_item As String, ByVal lb_ev As String, lb_a1 As Variant, lb_a2 As Variant, lb_a3 As Variant)',
+          '    Dim lb_s As String, lb_b As Boolean',
+          '    Select Case LCase$(lb_item)', '    Case ""', '        Select Case LCase$(lb_ev)']
+    for ev in ('BeginRequest', 'Start', 'EndRequest'):
+        if has('WebClass_' + ev):
+            L += [f'        Case "{ev.lower()}"', f'            WebClass_{ev}']
+    if has('WebClass_FatalErrorResponse'):
+        L += ['        Case "fatalerrorresponse"', '            lb_b = lb_a1', '            WebClass_FatalErrorResponse lb_b',
+              '            lb_a1 = lb_b']
+    L.append('        End Select')
+    for it in info['items']:
+        n = it['name']
+        L += [f'    Case {_s(n.lower())}', '        Select Case LCase$(lb_ev)']
+        if has(f'{n}_Respond'):
+            L += ['        Case "respond"', f'            {n}_Respond']
+        if has(f'{n}_ProcessTag'):
+            L += ['        Case "processtag"', '            lb_s = lb_a2', '            lb_b = lb_a3',
+                  f'            {n}_ProcessTag CStr(lb_a1), lb_s, lb_b', '            lb_a2 = lb_s', '            lb_a3 = lb_b']
+        if has(f'{n}_UserEvent'):
+            L += ['        Case "userevent"', f'            {n}_UserEvent CStr(lb_a1)']
+        for e, _t in it['events']:
+            if e and e.lower() not in ('respond', 'processtag', 'userevent') and has(f'{n}_{e}'):
+                L += [f'        Case {_s(e.lower())}', f'            {n}_{e}']
+        L.append('        End Select')
+    L += ['    End Select', 'End Sub']
+    attrs = [(n, v) for n, v, _ in sf.attributes]
+    return [(name, (decls, user, L), attrs)]
+
+
+def _wc_error_refs(line):
+    """Error.Number, Error.Source, Error.Description of the code (outside strings and comments) -> lb_Error. ..."""
+    import re
+    out, i, n = [], 0, len(line)
+    while i < n:
+        c = line[i]
+        if c == '"':
+            j = line.find('"', i + 1)
+            while j >= 0 and j + 1 < n and line[j + 1] == '"':
+                j = line.find('"', j + 2)
+            j = n - 1 if j < 0 else j
+            out.append(line[i:j + 1]); i = j + 1
+            continue
+        if c == "'":
+            out.append(line[i:]); break
+        m = re.match(r'(?i)error(\s*)\.', line[i:])
+        if m and (i == 0 or not (line[i - 1].isalnum() or line[i - 1] in '_.')):
+            out.append('lb_Error' + m.group(1) + '.'); i += m.end()
+            continue
+        out.append(c); i += 1
+    return ''.join(out)
+
+
+def webclass_host_source(classes):
+    """an IIS Application made as a program (Linux): the server of the runtime with a factory of its WebClasses"""
+    lines = ['Attribute VB_Name = "LbWebClassHost"', 'Option Explicit', 'Sub Main()',
+             '    LbWebClass_Serve New LbWebClassFactory', 'End Sub']
+    fac = ['Attribute VB_Name = "LbWebClassFactory"',
+           'Option Explicit', 'Public Function Create(ByVal lb_name As String) As Object', '    Select Case LCase$(lb_name)']
+    for c, _st in classes:
+        fac += [f'    Case "{c.lower()}"', f'        Set Create = New {c}']
+    fac += ['    End Select', 'End Function', '',
+            'Public Function ProgID(ByVal lb_name As String) As String', '    Select Case LCase$(lb_name)']
+    for c, _st in classes:
+        fac += [f'    Case "{c.lower()}"', f'        ProgID = "{CURRENT_PROJECT}.{c}"']
+    fac += ['    End Select', 'End Function', '',
+            'Public Function State(ByVal lb_name As String) As Long', '    Select Case LCase$(lb_name)']
+    for c, st in classes:
+        fac += [f'    Case "{c.lower()}"', f'        State = {st}']
+    fac += ['    End Select', 'End Function']
+    return lines, fac
+
+
+def webclass_asp(progid, state):
+    """the .asp VB6's Make writes for a WebClass (DEV-57/b/WebClass1.ASP, WebClass2.ASP: the same bytes)"""
+    head = ('<%\r\nResponse.Buffer=True\r\nResponse.Expires=0\r\n\r\n'
+            'If (VarType(Application("~WC~WebClassManager")) = 0) Then\r\n\tApplication.Lock\r\n'
+            '\tIf (VarType(Application("~WC~WebClassManager")) = 0) Then\r\n'
+            '\t\tSet Application("~WC~WebClassManager") = Server.CreateObject("WebClassRuntime.WebClassManager")\r\n'
+            '\tEnd If\r\n\tApplication.UnLock\r\nEnd If\r\n\r\n')
+    if state == 2:
+        call = (f'Application("~WC~WebClassManager").ProcessRetainInstanceWebClass "{progid}", _\r\n'
+                f'\t\t"~WC~{progid}", _\r\n')
+    else:
+        call = f'Application("~WC~WebClassManager").ProcessNoStateWebClass "{progid}", _\r\n'
+    return head + call + '\t\tServer, _\r\n\t\tApplication, _\r\n\t\tSession, _\r\n\t\tRequest, _\r\n\t\tResponse\r\n%>\r\n'

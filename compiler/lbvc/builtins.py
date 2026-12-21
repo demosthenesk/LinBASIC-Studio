@@ -872,6 +872,13 @@ def s_lbaddin_hostrun(pg, st, args):
     pg.emit(f"vb_addin_run({_x(pg, a[0], 'Object', st)});")
 
 
+@stmt('lbwebclass_serve')
+def s_lbwebclass_serve(pg, st, args):
+    """the server of an IIS Application made as a program (Phase 57: runtime/webclass.c, designers.webclass_host_source)"""
+    a = _args(pg, st, args, 1, 1, 'LbWebClass_Serve')
+    pg.emit(f"vb_webclass_serve({_x(pg, a[0], 'Object', st)});")
+
+
 @stmt('doevents')
 def s_doevents(pg, st, args):
     pg.emit("vb_doevents();")
@@ -1241,6 +1248,13 @@ def s_unload(pg, st, args):
             pg.emit(f'vb_ofree(&G_FORM_{k});')
             return
     pg.emit(f"vbf_unload({_x(pg, a, 'Object', st)});")
+
+
+@func('lb_webclass_new')
+def f_lb_webclass_new(pg, node, args):
+    """the WebClass object of the runtime of a WebClass designer's class (Phase 57, designers.webclass_source)"""
+    a = _args(pg, node, args, 2, 2, 'lb_webclass_new')
+    return _E()(f"vb_webclass_new({_x(pg, a[0], 'Object', node)}, {_x(pg, a[1], 'String', node)})", 'Object')
 
 
 @func('lb_report_new')

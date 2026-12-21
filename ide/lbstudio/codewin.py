@@ -275,6 +275,12 @@ class CodeWindow(QWidget):
                 self.obj_box.addItem("DataReport", ("DataReport", False))
             elif k == "UserConnection":
                 self.obj_box.addItem("UserConnection", ("UserConnection", False))
+            elif k == "WebClass":                 # the WebClass and its WebItems (Phase 57)
+                from . import wcmodel
+                wm = wcmodel.WcModel(m.sf)
+                self.obj_box.addItem("WebClass", ("WebClass", False))
+                for it in sorted(wm.items, key=lambda i: i.name.lower()):
+                    self.obj_box.addItem(it.name, ("WebItem:" + it.name, False))
         self._filling = False
         self._fill_procs(GENERAL)
         self._follow_caret()
@@ -308,6 +314,10 @@ class CodeWindow(QWidget):
         else:
             tname, _ = self._object_type(obj)
             evs = [("Initialize", ""), ("Terminate", "")] if tname == "Class" else vbtypes.events(tname or "")
+            if tname and tname.startswith("WebItem:"):   # a WebItem: its events and its custom events (Phase 57)
+                from . import wcmodel
+                wi = wcmodel.WcModel(self.module.sf).item(tname[8:])
+                evs = vbtypes.events("WebItem") + ([(e.name, "") for e in wi.events] if wi is not None else [])
             if not evs and tname:
                 evs = uctl_events(tname)
             for ev, params in sorted(evs, key=lambda e: e[0].lower()):
@@ -329,7 +339,8 @@ class CodeWindow(QWidget):
         default = {"Form": "Load", "MDIForm": "Load", "Class": "Initialize", "UserControl": "Initialize", "PropertyPage": "SelectionChanged", "Timer": "Timer",
                    "TextBox": "Change", "HScrollBar": "Change", "VScrollBar": "Change",
                    "DirListBox": "Change", "DriveListBox": "Change", "Image": "Click",
-                   "UserConnection": "Connect"}.get(tname, "Click")
+                   "UserConnection": "Connect", "WebClass": "Start"}.get(tname, "Respond" if (tname or "").startswith(
+                       "WebItem:") else "Click")
         j = self.proc_box.findText(default)
         if j >= 0:
             self.proc_box.setCurrentIndex(j)
