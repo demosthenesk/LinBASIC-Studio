@@ -9,7 +9,7 @@ file it came from in OriginalTemplate). The tags of a template with a URL (A HRE
 "tags" (the right pane of the designer); one connected to a WebItem or to an event of the item has the URL of the
 WebClass in the copy (WebClass1.ASP?WCI=Page2&amp;WCU), as VB6's designer writes it. VB6 writes the whole copy again
 through MSHTML (its own way of writing HTML: lower case attributes, quotes...); here only the connected attribute
-changes, the rest of the file stays as it was."""
+changes, and the copy is written as MSHTML writes it (mshtmlfmt.py: the rules VB6 + IE 11 show, Phase 57b)."""
 import os
 import re
 import shutil
@@ -33,25 +33,33 @@ REF_WCLIB = "*\\G{198887E2-AC76-11D0-A77C-00A024A55AB0}#1.0#0#mswcrun.dll#Micros
 REF_ASP = "*\\G{D97A6DA0-A85C-11CF-83AE-00A0C90C2BD8}#2.0#0#ASP.TLB#Microsoft Active Server Pages Object Library"
 STATES = [(1, "wcNoState"), (2, "wcRetainInstance")]
 
-# the tags of a template the designer lists (DEV-57: Body1 BACKGROUND, Hyperlink1 HREF, Form1 ACTION, Img1 SRC /
-# DYNSRC / LOWSRC / USEMAP), with the number of the type in TagType (Hyperlink 0, Form 1: DEV-57 o2; the others
-# are ours: VB6 writes TagType only for a connected tag)
+# the tags of a template the designer lists, with the number of their type in TagType (VB6 Phase 57b oracles,
+# VB-TESTS/DEV-57/tpl57b conn1 / conn2: every kind connected). The tags of the body only (a SCRIPT or LINK of the head
+# is not listed, a LINK not at all); BODY, IMG, APPLET and OBJECT always with all their attributes, the others when
+# the attribute is there.
 TAG_KINDS = [  # (HTML tag, the name of its tags, TagType, the attributes with a URL)
     ("A", "Hyperlink", 0, ("HREF",)),
     ("FORM", "Form", 1, ("ACTION",)),
     ("IMG", "Img", 2, ("SRC", "DYNSRC", "LOWSRC", "USEMAP")),
-    ("BODY", "Body", 3, ("BACKGROUND",)),
-    ("AREA", "Area", 4, ("HREF",)),
+    ("AREA", "Area", 3, ("HREF",)),
+    ("BGSOUND", "BgSound", 4, ("SRC",)),
     ("FRAME", "Frame", 5, ("SRC",)),
     ("IFRAME", "IFrame", 6, ("SRC",)),
-    ("TABLE", "Table", 7, ("BACKGROUND",)),
-    ("TD", "TD", 8, ("BACKGROUND",)),
-    ("TH", "TH", 9, ("BACKGROUND",)),
-    ("INPUT", "Input", 10, ("SRC",)),
-    ("SCRIPT", "Script", 11, ("SRC",)),
-    ("LINK", "Link", 12, ("HREF",)),
-    ("EMBED", "Embed", 13, ("SRC",)),
+    ("SCRIPT", "Script", 7, ("SRC",)),
+    ("EMBED", "Embed", 9, ("SRC",)),
+    ("OBJECT", "Object", 11, ("CODE",)),
+    ("APPLET", "Applet", 12, ("CODE",)),
+    ("BODY", "Body", 14, ("BACKGROUND",)),
+    ("TABLE", "Table", 16, ("BACKGROUND",)),
+    ("TH", "Th", 17, ("BACKGROUND",)),
+    ("TD", "Td", 18, ("BACKGROUND",)),
+    ("INPUT", "Input", 20, ("SRC",)),
 ]
+ALWAYS_LISTED = ("IMG", "BODY", "APPLET", "OBJECT")
+# the kinds whose events (and connections) carry the attribute in their name: Img1Src, Img1LowSrc, Applet1Code ...
+SUFFIXES = {"IMG": {"SRC": "Src", "DYNSRC": "DynSrc", "LOWSRC": "LowSrc", "USEMAP": "UseMap"},
+            "APPLET": {"CODE": "Code"}, "OBJECT": {"CODE": "Code"}}
+TAG_EVENT_TYPE = 1                              # (TagType of the event of a connected tag: conn1)
 _KIND = {k[0]: k for k in TAG_KINDS}
 NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,39}$")
 
@@ -241,6 +249,7 @@ class WcTag:
 
     def __init__(self, kind, name, attribute, value, number, anon, start, end, vstart, vend, context):
         self.kind, self.name, self.attribute, self.value = kind, name, attribute, value
+        self.suffix = SUFFIXES.get(kind, {}).get(attribute, "")
         self.number, self.anon = number, anon
         self.start, self.end = start, end       # the tag in the text
         self.vstart, self.vend = vstart, vend   # its attribute's value (-1: the attribute is not there)
@@ -257,14 +266,18 @@ _ATTR_RE = re.compile(r"([^\s=>]+)(?:\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]*))?", re.
 
 def parse_tags(text):
     """the tags of a template the designer lists: [WcTag] in the order of the file; a tag without NAME / ID is
-    <Kind><n> (Hyperlink1, Hyperlink2 ...: UsesAnonymousName, TagNumber n), one with it has that name"""
+    <Kind><n> (Hyperlink1, Hyperlink2 ...: UsesAnonymousName, TagNumber n - the n-th tag of that kind without a
+    name: tpl57b tE, Hyperlink1 Link2 Hyperlink2), one with it has that name"""
     out = []
     counts = {}
+    body = re.search(r"<body[\s>]", text, re.I)
     for m in _TAG_RE.finditer(text):
         tag = m.group(1).upper()
         k = _KIND.get(tag)
         if k is None:
             continue
+        if body is not None and m.start() < body.start():
+            continue                            # (the head: VB6 lists none of its tags)
         attrs = {}
         for a in _ATTR_RE.finditer(m.group(2)):
             v = a.group(2)
@@ -272,14 +285,15 @@ def parse_tags(text):
             if v is not None and v[:1] in "\"'":
                 vs, v = vs + 1, v[1:-1]
             attrs.setdefault(a.group(1).upper(), (v, vs))
-        counts[tag] = counts.get(tag, 0) + 1
         nm = (attrs.get("NAME") or attrs.get("ID") or (None,))[0]
         anon = not (nm and NAME_RE.match(nm))
+        if anon:
+            counts[tag] = counts.get(tag, 0) + 1
         name = f"{k[1]}{counts[tag]}" if anon else nm
         ctx = re.sub(r"\s+", " ", text[m.start():m.start() + 120]).strip()
         for at in k[3]:
             if at not in attrs:
-                if tag in ("IMG", "BODY"):      # (VB6 lists them all: Img1 SRC, DYNSRC, LOWSRC, USEMAP - DEV-57)
+                if tag in ALWAYS_LISTED:        # (VB6 lists them all: Img1 SRC, DYNSRC, LOWSRC, USEMAP - DEV-57)
                     out.append(WcTag(tag, name, at, "", counts[tag] if anon else 0, anon, m.start(), m.end(), -1, -1, ctx))
                 continue
             v, vs = attrs[at]
@@ -361,11 +375,11 @@ class WcModel:
 
     def add_event(self, item, name=None, tagtype=CUSTOM_EVENT_TAGTYPE):
         low = {e.name.lower() for e in item.events}
-        if name is None:
+        if name is None:                        # (VB6: Event1, Event2 ... - tpl57b final)
             i = 1
-            while f"EventItem{i}".lower() in low:
+            while f"Event{i}".lower() in low:
                 i += 1
-            name = f"EventItem{i}"
+            name = f"Event{i}"
         e = WcEvent(name, max([x.dispid for x in item.events] + [FIRST_DISPID - 1]) + 1, tagtype)
         item.events.append(e)
         return e
@@ -420,8 +434,10 @@ class WcModel:
                 item.events.remove(e)
 
     def _attrib(self, item, tag, original, event="", target=""):
-        return WcAttrib(tag.name, tag.attribute, tag.tagtype, item.name, original, bound_event=event,
-                        bound_item=target, anon=tag.anon, number=tag.number)
+        a = WcAttrib(tag.name, tag.attribute, tag.tagtype, item.name, original, bound_event=event,
+                     bound_item=target, anon=tag.anon, number=tag.number)
+        a.suffix = tag.suffix
+        return a
 
     def original_of(self, item, tag):
         """the URL the tag had before it was connected"""
@@ -438,14 +454,15 @@ class WcModel:
         target.bound.append(self._attrib(item, tag, original, target=target.name))
 
     def connect_event(self, item, tag, name=None):
-        """Connect to Custom Event: an event of the item named after the tag (VB6: Form1, Hyperlink3)"""
+        """Connect to Custom Event: an event of the item named after the tag (VB6: Form1, Hyperlink3; Img1Src,
+        Img1LowSrc, Applet1Code: tpl57b conn1)"""
         original = self.original_of(item, tag)
         self.disconnect(item, tag)
-        name = name or tag.name
+        name = name or tag.name + tag.suffix
         e = item.event(name)
         if e is None:
-            e = self.add_event(item, name, tag.tagtype)
-        e.tagtype = tag.tagtype
+            e = self.add_event(item, name, TAG_EVENT_TYPE)
+        e.tagtype = TAG_EVENT_TYPE
         e.bound.append(self._attrib(item, tag, original, event=e.name))
         return e
 
@@ -556,6 +573,21 @@ def copy_template(src, folder, taken=()):
     return os.path.basename(dst)
 
 
+def format_file(path):
+    """the copy written as VB6's designer writes it (mshtmlfmt); the forms that had no METHOD=POST (their text), as
+    VB6 tells them"""
+    from .mshtmlfmt import format_template, forms_without_post
+    text = read_template(path)
+    if text is None:
+        return []
+    bad = forms_without_post(text)
+    new = format_template(text)
+    if new != text:
+        with open(path, "wb") as f:
+            f.write(new.encode("cp1252", "replace"))
+    return bad
+
+
 def rewrite_template(model, item, path):
     """the URLs of the tags of the template as their connections say (connected: the URL of the WebClass;
     disconnected: the URL the tag had); True when the file changed"""
@@ -573,10 +605,12 @@ def rewrite_template(model, item, path):
             want = model.restore.pop((item.name.lower(), t.name.lower(), t.attribute), None)
         if want is not None and want != t.value:
             edits.append((t.vstart, t.vend, want))
-    if not edits:
-        return False
     for s, e, v in sorted(edits, reverse=True):
         text = text[:s] + v + text[e:]
+    from .mshtmlfmt import format_template
+    new = format_template(text)
+    if new == read_template(path):
+        return False
     with open(path, "wb") as f:
-        f.write(text.encode("cp1252", "replace"))
+        f.write(new.encode("cp1252", "replace"))
     return True

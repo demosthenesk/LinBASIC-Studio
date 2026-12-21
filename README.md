@@ -29,7 +29,13 @@
 > ASP's error pages. On Linux the project is a web server program of its own (HTTP, or FastCGI behind Apache or
 > nginx); for Windows it is the COM DLL that IIS runs with VB6's `.asp` files, as VB6's. 75 requests to VB6's DLL
 > under IIS 7.5 give the same responses, byte for byte, from LinBASIC's server on Linux and on Windows 7 and from
-> LinBASIC's DLL under the same IIS (see [IIS Applications (WebClasses)](#iis-applications-webclasses)).
+> LinBASIC's DLL under the same IIS (see [IIS Applications (WebClasses)](#iis-applications-webclasses)). Then
+> (Phase 57b): requests at once, as IIS runs them - LinBASIC's DLL gives each thread of IIS its own copy of the
+> project's data (one image of the DLL for each thread, as VB6's apartment-threaded DLL), and its own server serves
+> them in worker processes with one `Application`; the 32-bit and the **64-bit** DLL under 64-bit IIS (a 64-bit
+> `WebClassRuntime.WebClassManager` of LinBASIC's own where VB6's 32-bit `mswcrun.dll` cannot be loaded); the
+> designer writes the template copy as VB6's does through MSHTML, with VB6's `TagType` of every kind of tag, Cut /
+> Copy / Paste of Custom WebItems and Start IIS / Stop IIS; F5 in the IDE of Windows.
 >
 > **2.1.7**: **MTS / COM+: real transactions, roles and object pooling** in the programs of LinBASIC Studio
 > (Linux and Windows). The ADO connections and DAO databases that an object of a transaction opens - Jet files,
@@ -4240,13 +4246,23 @@ WebClass's own (`WebClass1.ASP?WCI=Page2&amp;WCU`), and a request of it runs tha
 
 **The designer** is VB6's: the tree of the WebClass (HTML Template WebItems with the events of their tags, Custom
 WebItems with their custom events), the tags of a template on the right (Tag, Attribute, Target, HTML Context),
-Add HTML Template... (the file copied next to the project, an item named after it), Add Custom WebItem, Add Custom
-Event, Edit HTML Template... (`LBSTUDIO_HTML_EDITOR`, else the desktop's editor of `.htm`), Refresh HTML Template,
-Rename, Delete, and on a tag Connect to Custom Event, Connect to WebItem (VB6's "Connect To WebItem" dialog),
-Disconnect and View Code. The Properties window shows the WebClass ((Name), NameInURL, Public, StateManagement) and
+Add HTML Template... (the file copied next to the project, an item `Template1`, `Template2` ... to rename; a form
+without `METHOD=POST` gets it, with VB6's message), Add Custom WebItem, Add Custom Event (`Event1` ...), Edit HTML
+Template... (`LBSTUDIO_HTML_EDITOR`, else the desktop's editor of `.htm`), Refresh HTML Template, Rename, Delete, Cut
+/ Copy / Paste of a Custom WebItem (with its custom events; the copy is `WebItem<n>`), Start IIS / Stop IIS (the web
+server of LinBASIC with the project, without a browser), and on a tag Connect to Custom Event (the event is named
+after the tag - `Img1Src`, `Img1LowSrc`, `Applet1Code` for the kinds with several attributes), Connect to WebItem
+(VB6's "Connect To WebItem" dialog), Disconnect and View Code. The tags listed are VB6's: those of the body - `A`
+`HREF`, `FORM` `ACTION`, `IMG` `SRC` / `DYNSRC` / `LOWSRC` / `USEMAP`, `AREA`, `BGSOUND`, `FRAME`, `IFRAME`, `SCRIPT`,
+`EMBED` `SRC`, `OBJECT` / `APPLET` `CODE`, `BODY` / `TABLE` / `TD` / `TH` `BACKGROUND`, `INPUT` `SRC` - with VB6's
+`TagType` in the `.Dsr` (0 to 20), a tag without a name being `<Kind><n>` among the tags of its kind without one.
+The copy of a template in the project's folder is written as VB6's designer writes it through MSHTML (Internet
+Explorer 11's way: `<A href="..." >`, the attributes of `IMG` in MSHTML's order, `METHOD="post"`, the end tags of
+the body in capitals and the ones MSHTML adds, a fragment put into `<HTML><HEAD><TITLE></TITLE></HEAD><BODY>` ...). The Properties window shows the WebClass ((Name), NameInURL, Public, StateManagement) and
 the WebItem chosen ((Name), ReScanReplacements, TagPrefix); the code window has the WebClass and each WebItem with
 their events (`Respond`, `ProcessTag`, `UserEvent` and the custom ones). **F5** runs the project in LinBASIC's web
-server on a free port of `127.0.0.1` and opens the page of Project Properties → Debugging → Start component
+server on a free port of `127.0.0.1` (`LBSTUDIO_WEBCLASS_PORT`: a port of your own), one request at a time on the
+debugger's thread as VB6's IDE runs them, and opens the page of Project Properties → Debugging → Start component
 (`http://127.0.0.1:<port>/<project>/WebClass1.ASP`) in the browser; End stops it. **File → Make** on Linux writes
 the server program and the `.asp` of each WebClass (the same bytes as VB6's Make); for Windows, the COM DLL and the
 `.asp` files.
@@ -4275,8 +4291,14 @@ Options: `-p PORT` (HTTP, default 8080), `-b ADDRESS` (default `127.0.0.1`; `0.0
 FOLDER` (the application's folder: the `.asp` files, the templates, the other files; default the program's
 folder), `-a /PATH` (the virtual folder, as IIS's application: the `/shop` of `/shop/WebClass1.ASP`), `-f
 [SOCKET]` (FastCGI instead of HTTP; without SOCKET the socket the web server gives, as `mod_fcgid` does), `-q`
-(quiet). The server answers the requests one at a time; the other files of the folder (pictures, `.htm`) are sent
-as they are. Behind **nginx**:
+(quiet), `-t COUNT` (requests at once, default 25 - ASP's threads per processor; `-t 1`: one at a time in one
+process). As IIS with VB6's DLL, requests run at the same time and each "thread" has its own copy of the project's
+data: the server is a master process that gives each connection to a worker - a copy of the program (`fork` on
+Linux, the program started again on Windows) made when the others are busy - which serves its requests one after
+another with its own module variables. The `Application` is the master's (its values - numbers, strings, dates,
+arrays - go between the processes; `Application.Lock` makes the others wait, the end of a request unlocks; an object
+cannot be kept there, as in ASP), and a `Session` stays with the worker that began it (its requests one at a time,
+as ASP's). The other files of the folder (pictures, `.htm`) are sent as they are. Behind **nginx**:
 
 ```nginx
 location /shop/ {
@@ -4303,18 +4325,30 @@ lbvc --target win32 Shop.vbp        # Shop.dll (a COM server) and WebClass1.ASP
 ```
 
 Copy the DLL, the `.asp` files and the templates into the folder of an IIS application, register the DLL
-(`regsvr32 Shop.dll`), and turn on ASP in IIS. As for VB6's DLL, the WebClass runtime of VB6 (`mswcrun.dll`, the
-`WebClassRuntime.WebClassManager` the `.asp` creates) must be installed on the server; it is 32-bit, so on 64-bit
-Windows the application pool runs 32-bit applications (`enable32BitAppOnWin64`). LinBASIC's DLL gives IIS the
-interface VB6's runtime calls (`IProcessWebClass`), and keeps a `wcRetainInstance` WebClass in the `Session` as
-VB6's.
+(`regsvr32 Shop.dll`), and turn on ASP in IIS. The `.asp` creates `WebClassRuntime.WebClassManager`: VB6's WebClass
+runtime (`mswcrun.dll`, 32-bit: its `MSWcRun.CAB` installs it into `SysWOW64` on 64-bit Windows) where it is there -
+a 32-bit DLL of LinBASIC in an application pool with `enable32BitAppOnWin64`, as VB6's; and `lbvc --target win64`'s
+DLL in a 64-bit pool registers a manager of its own under the same name (only where no manager is registered; it
+goes again with `regsvr32 /u` of that DLL). LinBASIC's DLL gives IIS the interface VB6's runtime calls
+(`IProcessWebClass`), keeps a `wcRetainInstance` WebClass in the `Session` as VB6's, and is apartment-threaded as
+VB6's: each thread of IIS that makes its objects gets its own copy of the project's data (a copy of the DLL file in
+`%TEMP%\LinBASIC-apt`, loaded for that thread; the copies an ended process left are removed by the next one;
+`LINBASIC_APT_COPIES=0`: one copy, the requests one at a time). The same holds for every ActiveX DLL without forms
+that LinBASIC makes for Windows with mingw-w64 (not one tcc made: its runtime is the shared `vbrt.dll`).
 
 The tests: `tests/web` makes the oracle project (VB-TESTS/DEV-57: a WebClass with two templates and a custom
 WebItem, and a `wcRetainInstance` one) and asks its server the 75 requests VB6's DLL was asked under IIS 7.5 on
 Windows 7 - every response (status, headers, cookies, redirects, error pages, body) is VB6's, normalized only for
 the date, the server's name and the session cookie's value; the same through FastCGI. The same 75 requests gave
 VB6's responses from LinBASIC's server program on Windows 7 32-bit and from LinBASIC's DLL under IIS 7.5 there.
-`tests/ide` `t_webclass57`: the template, the designer, F5 and Make.
+Phase 57b: the same 75 requests under IIS 7.5 of Windows 7 64-bit - VB6's DLL (32-bit pool), LinBASIC's win32 DLL
+(32-bit pool, VB6's `mswcrun.dll`) and win64 DLL (64-bit pool, LinBASIC's manager), LinBASIC's server programs
+(win32 / win64) on both VMs, and F5 of the Windows IDE (tcc) on both: all VB6's responses. `tests/web` `thr57`: the
+oracle Thr57 (VB-TESTS/DEV-57/thr: a module counter, the first request of each thread, an `Application` counter, 8
+requests at once) - VB6's DLL under IIS runs them on several threads at once, each thread counting its own requests
+and the `Application` counting them all; LinBASIC's server (and its DLLs under IIS, 32 and 64-bit) shows the same.
+`tests/ide` `t_webclass57`: the template, the designer (the copies of seven templates as VB6 writes them, the tags
+and `TagType` of every kind, the events' names, Cut / Copy / Paste, Start IIS / Stop IIS), F5 and Make.
 
 ## DDE
 
@@ -5296,26 +5330,35 @@ network and no access to your desktop session or your screen.
   * `.vbd` files: the same bytes as VB6's Make and VB6's save, but for the CLSID of the class (each project has its
     own) and the time stamp of the root storage.
 * **IIS Applications (WebClasses)** (see [IIS Applications (WebClasses)](#iis-applications-webclasses)):
-  * The designer writes only the URL of a connected tag into the template; VB6's designer writes the whole copy of
-    the template again through MSHTML (lower-case attribute names, its own quotes and spaces, `</P>` closing tags),
-    so a template added in LinBASIC Studio keeps its own text where VB6's copy has MSHTML's. The pages a WebClass
-    sends are the template as it is in either case. `TagType` of a connected tag other than `A` (0) and `FORM` (1)
-    is LinBASIC's own number, and VB6's designer, after the project is opened again, shows some connected tags
-    under another anonymous name (`Hyperlink1` for the third link); LinBASIC shows `Hyperlink3`.
-  * LinBASIC's own server answers one request at a time (`Application.Lock` has nothing to wait for), and it runs
-    only the `.asp` files of WebClasses (VB6's: `Response.Buffer`, `Response.Expires`, the WebClassManager's call);
-    other ASP script is not run. `For Each` over the collections of ASP (`Request.QueryString`, `Form`, `Cookies`,
-    `ServerVariables`, `Session.Contents`, `Application.Contents`) gives the items in the order they came; IIS gives
-    them in the order of its own hash table. The `Set-Cookie` headers of several cookies come in the order they were
-    made. `BrowserType` answers from LinBASIC's table of IIS 7.5's answers (Internet Explorer 4 to 8, Opera, the
-    Default entry), or from a `browscap.ini` of your own (`LINBASIC_BROWSCAP`). ASP's error page is the detailed
-    one (IIS's `scriptErrorSentToBrowser` true).
-  * Under IIS, LinBASIC's DLL lets one request at a time into the program (its runtime is not thread-safe); VB6's
-    apartment-threaded DLL runs requests of different threads at once, each thread with its own copy of the
-    module-level data of the project. Checked on Windows 7 32-bit (IIS 7.5); not under 64-bit IIS.
+  * The template copy: VB6's designer does not write it itself but hands the template to the MSHTML of the
+    machine's Internet Explorer and saves what MSHTML gives back, so VB6's copy depends on the Internet Explorer
+    installed (it is not VB6's code). LinBASIC writes it with the rules Internet Explorer 11 showed for the elements of
+    seven templates (VB-TESTS/DEV-57/tpl57b, o2: byte for byte); an element or a layout those templates do not have
+    can come out otherwise than MSHTML writes it, and a `FRAMESET` document, which IE 11 writes again whole (its own
+    line wrapping, a `GENERATOR` `META` with its build number, a NUL byte at the end), is left as it is. The tags of
+    the head are not listed (as VB6) but neither are `LINK`, `META`, `STYLE`, `LAYER` (VB6 lists none of them and
+    `TagType` 8, 10, 13, 15 and 19 never appeared). VB6 writes the URLs of new connections into the copy only when
+    the designer closes, and when the project is opened again it takes the connections from the URLs in the copies
+    (a connection whose URL never reached the copy is dropped, and the tags are named again: VB-TESTS/DEV-57 conn2);
+    LinBASIC writes the copy at each change and keeps the connections of the `.Dsr`.
+  * `For Each` over `Request.QueryString`, `Form` and `Cookies` of LinBASIC's server gives the items in the order
+    they came; ASP's (VB-TESTS/DEV-57/hash) gives them grouped by the bucket of an 11-bucket hash table - each
+    bucket's items together, the buckets in the order their first item came - and its `Set-Cookie` headers in the
+    reverse of that order. The bucket is known for names of up to six characters (the sum of each upper-case
+    character times 5 to the power of its place, modulo 11) but not for longer ones (the 32-bit function of
+    `asp.dll` was not found), so LinBASIC keeps the order of arrival rather than an order right only for short
+    names. (`Session.Contents` and `Application.Contents`: the order of arrival in both.) The server runs only the
+    `.asp` files of WebClasses (VB6's: `Response.Buffer`, `Response.Expires`, the WebClassManager's call); other ASP
+    script is not run. `BrowserType` answers from LinBASIC's table of IIS 7.5's answers (Internet Explorer 4 to 8,
+    Opera, the Default entry), or from a `browscap.ini` of your own (`LINBASIC_BROWSCAP`). ASP's error page is the
+    detailed one (IIS's `scriptErrorSentToBrowser` true).
+  * Requests at once: IIS's threads are LinBASIC's worker processes (its own server) or copies of the DLL (under
+    IIS), so what VB6 shares between the threads of one process - a file the program opened, the objects in global
+    variables - is per worker / per copy; `Application` keeps no object (ASP keeps none of VB6's either). A session
+    stays with one worker, where IIS may run its requests on any thread unless it keeps an object of VB6.
   * F5 runs the WebClasses in LinBASIC's server on `127.0.0.1` and the desktop's browser, not IIS / Personal Web
-    Server and Internet Explorer with a virtual folder of the project; Start IIS / Stop IIS of the designer are
-    grey, and WebItems have no Cut / Copy / Paste.
+    Server and Internet Explorer with a virtual folder of the project (the application's path is `/<Project>`);
+    Start IIS / Stop IIS start and stop that server, not the web server of the machine.
 * **Projects of VB3 and VB4:** forms in the binary format of VB3 are not loaded (VB6 does not load them either); a
   `.VBX` control is upgraded only when its `.VBX` file is there (as in VB6). A missing folder of a `.VBX`, such as
   `C:\WINDOWS\SYSTEM`, is looked for in the Wine prefix (`$WINEPREFIX`, or `~/.wine`), so the question can say

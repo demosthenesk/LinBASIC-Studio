@@ -433,7 +433,8 @@ class Runner(QObject):
             return
         ws = getattr(self, "webclass_start", None)
         if ws:                                  # an IIS Application (Phase 57): its web server, then the browser
-            p.start(self.exe, ["-p", str(ws["port"]), "-r", self.project_dir, "-a", ws["app"]])
+            # (-t 1: one process, the requests one at a time on the debugger's thread, as VB6's IDE runs them)
+            p.start(self.exe, ["-p", str(ws["port"]), "-r", self.project_dir, "-a", ws["app"], "-t", "1"])
             self._browse_tries = 0
             self._browse_later()
             return

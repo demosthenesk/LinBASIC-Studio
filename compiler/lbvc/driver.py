@@ -1587,7 +1587,8 @@ def build_server_windows(csrc, out, rt, target, ec=False):
             ([os.path.join(rt, 'udocsrv.c')] if udoc else [])
         dblibs = [os.path.join(kit, 'libvbdb.a')] if uses_db(csrc) else []
         syslibs = ['-lwinmm', '-lws2_32', '-lwininet', '-lole32', '-loleaut32', '-luuid', '-ladvapi32', '-lgdi32', '-lwinspool']
-        defs = (['-DVB_OCX'] if ocx else []) + (['-DVB_UDOC'] if udoc else [])
+        defs = (['-DVB_OCX'] if ocx else []) + (['-DVB_UDOC'] if udoc else []) + \
+            (['-DVB_APT_COPIES'] if not (exe or forms or ocx or udoc) else [])   # (one image per thread, Phase 57b)
         if forms:
             qt = os.path.join(kit, 'qt', 'lib')
             objs = []
@@ -1604,7 +1605,7 @@ def build_server_windows(csrc, out, rt, target, ec=False):
                 ([] if os.environ.get('LBVC_NOSTRIP') else ['-s']) + ['-o', out]
         else:
             cfiles = big_units_to_objects(mingw_cc(target), ['-w', '-I', rt] + defs, cfiles)
-            cmd = [mingw_cc(target)] + link + ['-O1', '-w', '-I', rt] + cfiles + [res] + ([] if exe else [df]) + \
+            cmd = [mingw_cc(target)] + link + ['-O1', '-w', '-I', rt] + defs + cfiles + [res] + ([] if exe else [df]) + \
                 static_objects(csrc, target, td) + dblibs + [os.path.join(kit, 'libvbrt.a')] + syslibs + \
                 ['-lm', '-static'] + ([] if os.environ.get('LBVC_NOSTRIP') else ['-s']) + ['-o', out]
         r = subprocess.run(cmd, capture_output=True, text=True)

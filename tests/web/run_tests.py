@@ -60,7 +60,7 @@ def env():
     return e
 
 
-def t_wc57():
+def t_wc57(extra=()):
     """the 75 requests of the oracle: VB6's answers (IIS 7.5, VB6's Wc57.dll), byte for byte"""
     work, exe = build("wc57")
     exp = os.path.join(HERE, "wc57", "expected")
@@ -69,7 +69,7 @@ def t_wc57():
         want = open(os.path.join(exp, n), "rb").read()
         assert got == want, (n, got, want)
     port = free_port()
-    p = subprocess.Popen([exe, "-p", str(port), "-a", "/wc57", "-r", work, "-q"], env=env(), cwd=work,
+    p = subprocess.Popen([exe, "-p", str(port), "-a", "/wc57", "-r", work, "-q"] + list(extra), env=env(), cwd=work,
                          stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     try:
         assert wait_port(port, p), "the server did not start: " + (p.stderr.read().decode() if p.poll() is not None else "")
@@ -155,7 +155,34 @@ def t_fastcgi():
         p.wait()
 
 
-TESTS = {"wc57": t_wc57, "fastcgi": t_fastcgi}
+def t_wc57_one():
+    """the same with -t 1: one process, the requests one at a time (the IDE's F5)"""
+    t_wc57(["-t", "1"])
+
+
+def t_thr57():
+    """requests at once (Phase 57b): the oracle Thr57 (VB-TESTS/DEV-57/thr) - VB6's DLL under IIS runs them on
+    several threads at the same time, each thread with its own module data, one Application; LinBASIC's server with
+    its workers must show the same (thrclient.py: properties that do not depend on which thread got which request)"""
+    work, exe = build("thr57")
+    port = free_port()
+    p = subprocess.Popen([exe, "-p", str(port), "-a", "/thr57", "-r", work, "-q"], env=env(), cwd=work,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    try:
+        assert wait_port(port, p), "the server did not start"
+        out = os.path.join(work, "threads.txt")
+        r = subprocess.run([sys.executable, os.path.join(HERE, "thrclient.py"), f"http://127.0.0.1:{port}/thr57/", out],
+                           capture_output=True, text=True, timeout=300)
+        assert r.returncode == 0, r.stdout + r.stderr
+    finally:
+        p.kill()
+        p.wait()
+    got = open(out).read()
+    want = open(os.path.join(HERE, "thr57", "expected", "vb6.txt")).read()
+    assert got == want, got + "\n---- raw:\n" + open(out + ".raw").read()[:2000]
+
+
+TESTS = {"wc57": t_wc57, "wc57one": t_wc57_one, "thr57": t_thr57, "fastcgi": t_fastcgi}
 
 
 def main():

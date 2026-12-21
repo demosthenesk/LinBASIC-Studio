@@ -32,8 +32,13 @@ def ask(parent, text):
     return QMessageBox.question(parent, TITLE, text) == QMessageBox.StandardButton.Yes
 
 
-def tell(parent, text):
-    QMessageBox.warning(parent, TITLE, text)
+def tell(parent, text, title=TITLE):
+    """a message of the designer (a test puts its own here)"""
+    QMessageBox.warning(parent, title, text)
+
+
+MSG_FORMPOST = ("The following FORM tag ({name}) in the HTML template\n{path} for {item}\ndoes not specify METHOD=POST. "
+                "WebClasses require the POST method.\nThe tag will be changed to use METHOD=POST.\n\n{text}.")
 
 
 def choose_template(parent, start):
@@ -128,9 +133,9 @@ class WebClassDesigner(QWidget):
         tb = QToolBar()
         P = QStyle.StandardPixmap
         self.acts = {}
-        for key, icon, tip, fn in (("cut", P.SP_DialogDiscardButton, "Cut", None),
-                                   ("copy", P.SP_FileDialogContentsView, "Copy", None),
-                                   ("paste", P.SP_DialogSaveButton, "Paste", None),
+        for key, icon, tip, fn in (("cut", P.SP_DialogDiscardButton, "Cut", self.cut),
+                                   ("copy", P.SP_FileDialogContentsView, "Copy", self.copy),
+                                   ("paste", P.SP_DialogSaveButton, "Paste", self.paste),
                                    ("delete", P.SP_DialogCloseButton, "Delete", self.delete),
                                    ("-", None, None, None),
                                    ("addtemplate", P.SP_FileIcon, "Add HTML Template WebItem", self.add_template),
@@ -147,9 +152,12 @@ class WebClassDesigner(QWidget):
             a = tb.addAction(_icon(self, icon), "", fn if fn is not None else (lambda: None))
             a.setToolTip(tip)
             self.acts[key] = a
-        for k in ("cut", "copy", "paste"):
-            self.acts[k].setEnabled(False)      # (no clipboard of WebItems here)
         v.addWidget(tb)
+        from PyQt6.QtGui import QKeySequence, QShortcut
+        for keys, fn in (("Ctrl+X", self.cut), ("Ctrl+C", self.copy), ("Ctrl+V", self.paste)):
+            sc = QShortcut(QKeySequence(keys), self)
+            sc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            sc.activated.connect(fn)
         sp = QSplitter(Qt.Orientation.Horizontal)
         self.tree = QTreeWidget()
         self.tree.setHeaderHidden(True)
@@ -258,6 +266,12 @@ class WebClassDesigner(QWidget):
         self._fill_list()
         item = self.selected_item()
         self.acts["delete"].setEnabled(k in ("item", "event"))
+        # (VB6 tpl57b: Cut / Copy of a Custom WebItem only - grey for a template, an event, a folder; Paste once a
+        # WebItem was copied)
+        custom = k == "item" and not v.is_template
+        self.acts["cut"].setEnabled(custom)
+        self.acts["copy"].setEnabled(custom)
+        self.acts["paste"].setEnabled(self.can_paste())
         self.acts["addevent"].setEnabled(item is not None)
         self.acts["edit"].setEnabled(item is not None and item.is_template)
         self.acts["start"].setEnabled(True)
@@ -342,9 +356,11 @@ class WebClassDesigner(QWidget):
             self.tree.setCurrentItem(x)
         k, v = self.selection()
         m = QMenu(self)
-        for t, sc in (("Cu&t", "Ctrl+X"), ("&Copy", "Ctrl+C"), ("&Paste", "Ctrl+V")):
-            a = m.addAction(t + "\t" + sc)
-            a.setEnabled(False)
+        custom = k == "item" and not v.is_template
+        for t, sc, fn, on in (("Cu&t", "Ctrl+X", self.cut, custom), ("&Copy", "Ctrl+C", self.copy, custom),
+                              ("&Paste", "Ctrl+V", self.paste, self.can_paste())):
+            a = m.addAction(t + "\t" + sc, fn)
+            a.setEnabled(on)
         if k in ("item", "event"):
             m.addAction("&Delete\tDel", self.delete)
             m.addSeparator()
@@ -362,10 +378,12 @@ class WebClassDesigner(QWidget):
             m.addAction("Add &HTML Template...", self.add_template)
             m.addAction("Add C&ustom WebItem", self.add_custom)
             m.addSeparator()
-            a = m.addAction("&Start IIS")
-            a.setEnabled(False)
-            a = m.addAction("St&op IIS")
-            a.setEnabled(False)
+            # (VB6: IIS / Personal Web Server started or stopped; here the web server of LinBASIC for the project)
+            running = self.iis_running()
+            a = m.addAction("&Start IIS", self.start_iis)
+            a.setEnabled(not running)
+            a = m.addAction("St&op IIS", self.stop_iis)
+            a.setEnabled(running)
         m.addSeparator()
         m.addAction("&View Code\tEnter", self.view_code)
         m.popup(self.tree.viewport().mapToGlobal(pos))
@@ -416,7 +434,7 @@ class WebClassDesigner(QWidget):
             self.view_code(d.name)
 
     # ------------------------------------------------------------ the commands
-    def add_template(self, path=None):
+    def add_template(self, path=None, rename=None):
         """Add HTML Template WebItem: the .htm copied into the folder of the project, an item named after it"""
         if not getattr(self.module, "path", None) and not getattr(self.module.project, "path", None):
             tell(self, MSG_SAVEFIRST)
@@ -427,17 +445,23 @@ class WebClassDesigner(QWidget):
             path = choose_template(self, self.project_dir())
             if not path:
                 return None
+            rename = True if rename is None else rename
         taken = [os.path.basename(self.template_file(i)) for i in self.model.templates()]
         try:
             copy = W.copy_template(path, self.project_dir(), taken)
         except OSError as e:
             tell(self, str(e))
             return None
-        it = W.WcItem(self.model.unique(os.path.splitext(copy)[0]), self.model.next_dispid(), copy,
-                      os.path.abspath(path))
+        it = W.WcItem(self.model.unique("Template1"), self.model.next_dispid(), copy, os.path.abspath(path))
+        # (VB6: each form without METHOD=POST told, then the copy as MSHTML writes it - tpl57b add1)
+        for name, text in W.format_file(os.path.join(self.project_dir(), copy)):
+            tell(self, MSG_FORMPOST.format(name=name, path=os.path.abspath(path), item=it.name,
+                                           text=" ".join(text.split())), "WebClass Designer")
         self.model.items.append(it)
         self.changed()
         self.fill_tree(it)
+        if rename:                              # (VB6: the new item named Template<n>, its name in edit)
+            self.tree.editItem(self.tree.currentItem(), 0)
         return it
 
     def add_custom(self, name=None):
@@ -578,6 +602,75 @@ class WebClassDesigner(QWidget):
                     cw.proc_box.setCurrentIndex(j)
                     cw._proc_chosen(j)
         return cw
+
+    # ------------------------------------------------------------ Cut / Copy / Paste of a Custom WebItem
+    clip = None                                 # (one clipboard of WebItems for the designers of the IDE)
+
+    def can_paste(self):
+        k, v = self.selection()
+        return WebClassDesigner.clip is not None and (k in ("webclass", "folder") or (k == "item" and not v.is_template))
+
+    def copy(self):
+        """Copy of a Custom WebItem (with its custom events)"""
+        k, v = self.selection()
+        if k != "item" or v.is_template:
+            return None
+        import copy as _copy
+        c = _copy.deepcopy(v)
+        c.bound = []
+        c.events = [e for e in c.events if e.custom]
+        WebClassDesigner.clip = c
+        self._selected()
+        return c
+
+    def cut(self):
+        k, v = self.selection()
+        c = self.copy()
+        if c is None:
+            return None
+        self.model.remove(v)
+        for other in self.model.templates():
+            self._rewrite(other)
+        self.changed()
+        self.fill_tree(("folder", FOLDER_CUSTOM))
+        return c
+
+    def paste(self, name=None):
+        """Paste: a new Custom WebItem like the one copied, its name the next WebItemN (VB6: WebItem2), in rename"""
+        if not self.can_paste():
+            return None
+        import copy as _copy
+        c = _copy.deepcopy(WebClassDesigner.clip)
+        c.name = name or self.model.unique("WebItem1")
+        c.dispid = self.model.next_dispid()
+        c.diid = W.new_guid()
+        self.model.items.append(c)
+        self.changed()
+        self.fill_tree(c)
+        if name is None:
+            self.tree.editItem(self.tree.currentItem(), 0)
+        return c
+
+    # ------------------------------------------------------------ Start IIS / Stop IIS
+    def iis_running(self):
+        r = getattr(self.main, "runner", None)
+        return r is not None and r.state != "design" and getattr(r, "webclass_start", None) is not None
+
+    def start_iis(self):
+        """Start IIS (VB6: the web server of the machine): the web server of LinBASIC with the project's WebClasses,
+        without a browser"""
+        old = os.environ.get("LBSTUDIO_BROWSER")
+        os.environ["LBSTUDIO_BROWSER"] = "none"
+        try:
+            self.start()
+        finally:
+            from PyQt6.QtCore import QTimer
+            QTimer.singleShot(15000, lambda: os.environ.__setitem__("LBSTUDIO_BROWSER", old) if old is not None
+                              else os.environ.pop("LBSTUDIO_BROWSER", None))
+
+    def stop_iis(self):
+        if self.iis_running():
+            self.stop()
 
     def start(self):
         run = getattr(self.main, "run_start", None)

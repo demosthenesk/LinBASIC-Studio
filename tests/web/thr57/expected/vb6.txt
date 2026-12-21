@@ -1,0 +1,7 @@
+requests 40 all 200 OK: yes
+more than one thread: yes
+requests running at once (the 8 of a round, 1.5 s each): yes
+the rounds took less than the sum of their sleeps: yes
+each thread counts its own requests 1, 2, 3 ... (module data per thread): yes
+each thread keeps the id of its own first request (module data per thread): yes
+the Application counter is shared (1..40 once each): yes

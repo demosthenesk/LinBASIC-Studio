@@ -79,14 +79,28 @@ static void dll_count(int delta)
 }
 #endif
 
+#ifdef VB_APT_COPIES
+static int apt_copy;                            /* this image is the copy of one thread (apt_for) */
+static void apt_thread_gone(DWORD tid);
+#endif
 BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, LPVOID res)
 {
     (void)res;
     if (reason == DLL_PROCESS_ATTACH) {
         self_module = h;
         GetModuleFileNameA(h, self_path, sizeof self_path);
+#ifdef VB_APT_COPIES
+        char orig[MAX_PATH];                    /* (a copy: App.Path, the registry ... are those of the DLL itself) */
+        DWORD n = GetEnvironmentVariableA("LINBASIC_APT_COPY", orig, sizeof orig);
+        if (n && n < sizeof orig) { apt_copy = 1; lstrcpynA(self_path, orig, sizeof self_path); }
+        if (apt_copy) DisableThreadLibraryCalls(h);
+#else
         DisableThreadLibraryCalls(h);
+#endif
     }
+#ifdef VB_APT_COPIES
+    else if (reason == DLL_THREAD_DETACH && !apt_copy) apt_thread_gone(GetCurrentThreadId());
+#endif
     return TRUE;
 }
 
@@ -353,6 +367,260 @@ static void start(void)
     if (vb_comsrv_def.reg) vb_comsrv_def.reg();
 }
 
+/* ---------------------------------------------------------------- one apartment per thread (Phase 57b)
+ * VB6's ActiveX DLL is apartment-threaded: every thread that makes its objects (ASP's threads under IIS) has its own
+ * copy of the project's data - its module variables, Sub Main again in each thread (oracle VB-TESTS/DEV-57/thr: the
+ * module counter of Thr57.dll counts per thread) -, and the threads run at the same time. The runtime of LinBASIC is
+ * not thread-safe; its DLL gives each thread a whole image of its own instead: the first thread that makes an object
+ * keeps this image, another thread gets a copy of the DLL file (%TEMP%\LinBASIC-apt\<name>-<pid>-<n>.dll), loaded
+ * for it alone, whose DllGetClassObject makes the objects of that thread. Objects are called on their own thread
+ * (ThreadingModel Apartment: COM and ASP see to it), so each image runs on one thread; a client that calls across
+ * threads anyway waits for the image's lock (com.c vb_com_stack_enter). A thread that ends gives up its copy (a new
+ * thread starts with new data, as in VB6). LINBASIC_APT_COPIES=0: one image for all threads, one call at a time. */
+#ifdef VB_APT_COPIES
+typedef struct aptc { DWORD tid; HMODULE h; HRESULT (WINAPI *gco)(REFCLSID, REFIID, void **); } aptc;
+static aptc *apts; static int napts, capts;
+static volatile LONG apt_home;                  /* the thread of this image (0: none yet; -1: it ended) */
+static volatile LONG apt_seq;
+static CRITICAL_SECTION apt_cs; static volatile LONG apt_cs_state;
+static void apt_lock(int on)
+{
+    if (apt_cs_state != 2) {
+        if (InterlockedCompareExchange(&apt_cs_state, 1, 0) == 0) { InitializeCriticalSection(&apt_cs); InterlockedExchange(&apt_cs_state, 2); }
+        else while (apt_cs_state != 2) Sleep(0);
+    }
+    if (on) EnterCriticalSection(&apt_cs); else LeaveCriticalSection(&apt_cs);
+}
+static int apt_enabled(void)
+{
+    static int on = -1;
+    if (on < 0) { char v[8]; DWORD n = GetEnvironmentVariableA("LINBASIC_APT_COPIES", v, sizeof v); on = !(n && v[0] == '0'); }
+    return on;
+}
+static void apt_thread_gone(DWORD tid)
+{
+    if (apt_cs_state != 2) return;
+    if ((DWORD)apt_home == tid) { InterlockedExchange(&apt_home, -1); return; }
+    apt_lock(1);
+    for (int i = 0; i < napts; i++) if (apts[i].tid == tid) { apts[i].tid = 0; break; }   /* (its library stays: objects may live on) */
+    apt_lock(0);
+}
+/* the folder of the copies: the temporary folder, else next to the DLL; the copies an ended process left are removed
+   (a copy that a process still has loaded cannot be deleted) */
+static int apt_dir(char *dir, size_t cap, const char *base)
+{
+    char t[MAX_PATH];
+    DWORD n = GetTempPathA(sizeof t, t);
+    for (int pass = 0; pass < 2; pass++) {
+        if (pass == 0 && (!n || n >= sizeof t)) continue;
+        if (pass == 0) snprintf(dir, cap, "%sLinBASIC-apt", t);
+        else { snprintf(dir, cap, "%s", self_path); char *sl = strrchr(dir, '\\'); if (!sl) continue; snprintf(sl, cap - (size_t)(sl - dir), "\\LinBASIC-apt"); }
+        CreateDirectoryA(dir, 0);
+        DWORD a = GetFileAttributesA(dir);
+        if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_DIRECTORY)) continue;
+        char probe[MAX_PATH + 64];
+        snprintf(probe, sizeof probe, "%s\\%s-%lu-probe.tmp", dir, base, (unsigned long)GetCurrentProcessId());
+        HANDLE h = CreateFileA(probe, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, 0);
+        if (h == INVALID_HANDLE_VALUE) continue;
+        CloseHandle(h);
+        static int swept;
+        if (!swept) {
+            swept = 1;
+            char pat[MAX_PATH + 64]; WIN32_FIND_DATAA fd;
+            snprintf(pat, sizeof pat, "%s\\%s-*.dll", dir, base);
+            HANDLE fh = FindFirstFileA(pat, &fd);
+            if (fh != INVALID_HANDLE_VALUE) {
+                do { char f[MAX_PATH + 300]; snprintf(f, sizeof f, "%s\\%s", dir, fd.cFileName); DeleteFileA(f); } while (FindNextFileA(fh, &fd));
+                FindClose(fh);
+            }
+        }
+        return 1;
+    }
+    return 0;
+}
+static aptc *apt_for(DWORD tid)
+{
+    aptc *r = 0;
+    apt_lock(1);
+    for (int i = 0; i < napts; i++) if (apts[i].tid == tid) { r = &apts[i]; break; }
+    if (!r) {
+        char own[MAX_PATH], base[MAX_PATH], dir[MAX_PATH], copy[MAX_PATH + 64];
+        GetModuleFileNameA(self_module, own, sizeof own);
+        const char *sl = strrchr(own, '\\');
+        snprintf(base, sizeof base, "%s", sl ? sl + 1 : own);
+        char *dot = strrchr(base, '.'); if (dot) *dot = 0;
+        if (apt_dir(dir, sizeof dir, base)) {
+            snprintf(copy, sizeof copy, "%s\\%s-%lu-%ld.dll", dir, base, (unsigned long)GetCurrentProcessId(), (long)InterlockedIncrement(&apt_seq));
+            if (CopyFileA(own, copy, FALSE)) {
+                SetEnvironmentVariableA("LINBASIC_APT_COPY", self_path);
+                HMODULE h = LoadLibraryA(copy);
+                SetEnvironmentVariableA("LINBASIC_APT_COPY", 0);
+                FARPROC f = h ? GetProcAddress(h, "DllGetClassObject") : 0;
+                if (f) {
+                    if (napts == capts) { capts = capts ? capts * 2 : 8; apts = (aptc *)realloc(apts, sizeof *apts * (size_t)capts); }
+                    r = &apts[napts++];
+                    r->tid = tid; r->h = h;
+                    memcpy(&r->gco, &f, sizeof f);
+                    wc_trace("apartment of thread %lu: %s", (unsigned long)tid, copy);
+                } else {
+                    if (h) FreeLibrary(h);
+                    DeleteFileA(copy);
+                }
+            }
+        }
+    }
+    apt_lock(0);
+    return r;
+}
+#endif
+
+/* ---------------------------------------------------------------- WebClassRuntime.WebClassManager (Phase 57b)
+ * VB6's .asp asks Server.CreateObject("WebClassRuntime.WebClassManager") - mswcrun.dll, which is 32-bit only: a 64-bit
+ * IIS application pool (the win64 DLL of LinBASIC) has none. A DLL of LinBASIC with WebClasses brings its own manager
+ * under mswcrun's CLSID, registered only where none is (the 64-bit registry of 64-bit Windows; a machine without VB6's
+ * runtime): ProcessNoStateWebClass(ProgID, Server, Application, Session, Request, Response) makes the WebClass and
+ * calls its IProcessWebClass::Process; ProcessRetainInstanceWebClass(ProgID, SessionName, ...) first takes the
+ * WebClass the Session keeps under SessionName (the WebClass puts itself there, webclass.c). The manager lives in the
+ * Application (ASP keeps only agile objects there): ThreadingModel Both, the free-threaded marshaler; it keeps no
+ * state and does not touch the runtime, so any image (apartment) may serve it on any thread. */
+static const CLSID CLSID_WCManager_ = { 0x198887E6, 0xAC76, 0x11D0, { 0xA7, 0x7C, 0x00, 0xA0, 0x24, 0xA5, 0x5A, 0xB0 } };
+#define WCM_CLSID "{198887E6-AC76-11D0-A77C-00A024A55AB0}"
+typedef struct wcm { const IDispatchVtbl *vtbl; const ISupportErrorInfoVtbl *sei; volatile LONG refs; IUnknown *ftm; } wcm;
+static HRESULT STDMETHODCALLTYPE wcm_qi(IDispatch *This, REFIID riid, void **pv)
+{
+    wcm *m = (wcm *)This;
+    if (IsEqualGUID(riid, &IID_IUnknown) || IsEqualGUID(riid, &IID_IDispatch)) { *pv = This; InterlockedIncrement(&m->refs); return S_OK; }
+    if (IsEqualGUID(riid, &IID_ISupportErrorInfo)) { *pv = &m->sei; InterlockedIncrement(&m->refs); return S_OK; }
+    if (IsEqualGUID(riid, &IID_IMarshal) && m->ftm) return IUnknown_QueryInterface(m->ftm, riid, pv);
+    *pv = 0; return E_NOINTERFACE;
+}
+static ULONG STDMETHODCALLTYPE wcm_addref(IDispatch *This) { return (ULONG)InterlockedIncrement(&((wcm *)This)->refs); }
+static ULONG STDMETHODCALLTYPE wcm_release(IDispatch *This)
+{
+    wcm *m = (wcm *)This;
+    LONG n = InterlockedDecrement(&m->refs);
+    if (!n) { if (m->ftm) IUnknown_Release(m->ftm); free(m); }
+    return (ULONG)n;
+}
+static HRESULT STDMETHODCALLTYPE wcm_tcount(IDispatch *This, UINT *n) { (void)This; *n = 0; return S_OK; }
+static HRESULT STDMETHODCALLTYPE wcm_tinfo(IDispatch *This, UINT i, LCID l, ITypeInfo **ti) { (void)This; (void)i; (void)l; *ti = 0; return E_NOTIMPL; }
+static HRESULT STDMETHODCALLTYPE wcm_ids(IDispatch *This, REFIID riid, LPOLESTR *names, UINT n, LCID l, DISPID *ids)
+{
+    (void)This; (void)riid; (void)l;
+    HRESULT hr = S_OK;
+    for (UINT i = 0; i < n; i++) {
+        ids[i] = i == 0 && !_wcsicmp(names[0], L"ProcessNoStateWebClass") ? 1 : i == 0 && !_wcsicmp(names[0], L"ProcessRetainInstanceWebClass") ? 2 : DISPID_UNKNOWN;
+        if (ids[i] == DISPID_UNKNOWN) hr = DISP_E_UNKNOWNNAME;
+    }
+    return hr;
+}
+static IUnknown *wcm_arg_unk(VARIANT *v)
+{
+    VARIANT x; VariantInit(&x);
+    if (FAILED(VariantCopyInd(&x, v))) return 0;
+    IUnknown *u = 0;
+    if ((x.vt == VT_DISPATCH || x.vt == VT_UNKNOWN) && x.punkVal) { u = x.punkVal; IUnknown_AddRef(u); }
+    VariantClear(&x);
+    return u;
+}
+static BSTR wcm_arg_str(VARIANT *v)
+{
+    VARIANT x; VariantInit(&x);
+    if (FAILED(VariantChangeType(&x, v, 0, VT_BSTR))) return 0;
+    return x.bstrVal;                           /* (the caller frees it) */
+}
+static HRESULT STDMETHODCALLTYPE wcm_invoke(IDispatch *This, DISPID id, REFIID riid, LCID lcid, WORD flags,
+                                            DISPPARAMS *dp, VARIANT *res, EXCEPINFO *ei, UINT *argerr)
+{
+    (void)This; (void)riid; (void)lcid; (void)flags; (void)ei; (void)argerr;
+    if (id != 1 && id != 2) return DISP_E_MEMBERNOTFOUND;
+    UINT need = id == 1 ? 6 : 7;
+    if (!dp || dp->cArgs != need) return DISP_E_BADPARAMCOUNT;
+    if (res) VariantInit(res);
+    VARIANT *a = dp->rgvarg;                    /* (the arguments are in reverse order) */
+    BSTR progid = wcm_arg_str(&a[need - 1]), sname = id == 2 ? wcm_arg_str(&a[need - 2]) : 0;
+    IDispatch *o[5] = { 0, 0, 0, 0, 0 };        /* Server, Application, Session, Request, Response */
+    for (int i = 0; i < 5; i++) {
+        IUnknown *u = wcm_arg_unk(&a[4 - i]);
+        if (u) { IUnknown_QueryInterface(u, &IID_IDispatch, (void **)&o[i]); IUnknown_Release(u); }
+    }
+    HRESULT hr = S_OK;
+    IUnknown *wc = 0;
+    if (id == 2 && o[2] && sname) {             /* the WebClass the Session keeps */
+        VARIANT k, r; VariantInit(&r);
+        k.vt = VT_BSTR; k.bstrVal = sname;
+        DISPPARAMS p = { &k, 0, 1, 0 };
+        if (SUCCEEDED(IDispatch_Invoke(o[2], DISPID_VALUE, &IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_PROPERTYGET, &p, &r, 0, 0)))
+            wc = wcm_arg_unk(&r);
+        VariantClear(&r);
+    }
+    if (!wc) {
+        CLSID c;
+        hr = progid ? CLSIDFromProgID(progid, &c) : E_INVALIDARG;
+        if (SUCCEEDED(hr)) hr = CoCreateInstance(&c, 0, CLSCTX_INPROC_SERVER | CLSCTX_LOCAL_SERVER, &IID_IUnknown, (void **)&wc);
+    }
+    if (SUCCEEDED(hr) && wc) {
+        pwc *p = 0;
+        hr = IUnknown_QueryInterface(wc, &IID_IProcessWebClass_, (void **)&p);
+        if (SUCCEEDED(hr) && p) {
+            hr = p->vtbl->process(p, o[0], o[1], o[2], o[3], o[4]);   /* (its error info stays for the script) */
+            p->vtbl->release(p);
+        }
+    }
+    if (wc) IUnknown_Release(wc);
+    for (int i = 0; i < 5; i++) if (o[i]) IDispatch_Release(o[i]);
+    SysFreeString(progid); SysFreeString(sname);
+    if (FAILED(hr) && ei) {                     /* (as mswcrun: an exception of the call with the source and text of
+                                                   the WebClass's error object; without one, none: the script's error page
+                                                   has VBScript's own text of the number then) */
+        memset(ei, 0, sizeof *ei);
+        ei->scode = hr;
+        IErrorInfo *e = 0;
+        if (GetErrorInfo(0, &e) == S_OK && e) {
+            IErrorInfo_GetSource(e, &ei->bstrSource);
+            IErrorInfo_GetDescription(e, &ei->bstrDescription);
+            IErrorInfo_Release(e);
+        }
+        return DISP_E_EXCEPTION;
+    }
+    return hr;
+}
+static const IDispatchVtbl wcm_vtbl = { wcm_qi, wcm_addref, wcm_release, wcm_tcount, wcm_tinfo, wcm_ids, wcm_invoke };
+#define WCM_OF_SEI(p) ((IDispatch *)((char *)(p) - sizeof(void *)))
+static HRESULT STDMETHODCALLTYPE wcms_qi(ISupportErrorInfo *This, REFIID riid, void **pv) { return wcm_qi(WCM_OF_SEI(This), riid, pv); }
+static ULONG STDMETHODCALLTYPE wcms_addref(ISupportErrorInfo *This) { return wcm_addref(WCM_OF_SEI(This)); }
+static ULONG STDMETHODCALLTYPE wcms_release(ISupportErrorInfo *This) { return wcm_release(WCM_OF_SEI(This)); }
+static HRESULT STDMETHODCALLTYPE wcms_supports(ISupportErrorInfo *This, REFIID riid) { (void)This; return IsEqualGUID(riid, &IID_IDispatch) ? S_OK : S_FALSE; }
+static const ISupportErrorInfoVtbl wcm_sei_vtbl = { wcms_qi, wcms_addref, wcms_release, wcms_supports };
+static HRESULT STDMETHODCALLTYPE wcmf_qi(IClassFactory *This, REFIID riid, void **pv)
+{
+    if (IsEqualGUID(riid, &IID_IUnknown) || IsEqualGUID(riid, &IID_IClassFactory)) { *pv = This; return S_OK; }
+    *pv = 0; return E_NOINTERFACE;
+}
+static ULONG STDMETHODCALLTYPE wcmf_addref(IClassFactory *This) { (void)This; return 2; }
+static ULONG STDMETHODCALLTYPE wcmf_release(IClassFactory *This) { (void)This; return 1; }
+static HRESULT STDMETHODCALLTYPE wcmf_create(IClassFactory *This, IUnknown *outer, REFIID riid, void **pv)
+{
+    (void)This;
+    *pv = 0;
+    if (outer) return CLASS_E_NOAGGREGATION;
+    wcm *m = (wcm *)calloc(1, sizeof *m);
+    if (!m) return E_OUTOFMEMORY;
+    m->vtbl = &wcm_vtbl; m->sei = &wcm_sei_vtbl; m->refs = 1;
+    CoCreateFreeThreadedMarshaler((IUnknown *)m, &m->ftm);
+    HRESULT hr = wcm_qi((IDispatch *)m, riid, pv);
+    wcm_release((IDispatch *)m);
+    return hr;
+}
+static HRESULT STDMETHODCALLTYPE wcmf_lock(IClassFactory *This, BOOL lock) { (void)This; (void)lock; return S_OK; }
+static const IClassFactoryVtbl wcmf_vtbl = { wcmf_qi, wcmf_addref, wcmf_release, wcmf_create, wcmf_lock };
+static const struct { const IClassFactoryVtbl *vtbl; } wcm_factory = { &wcmf_vtbl };
+static int has_webclass(void)
+{
+    for (int i = 0; i < vb_comsrv_def.n; i++) if (vb_comsrv_def.classes[i].flags & VBC_WEBCLASS) return 1;
+    return 0;
+}
+
 /* ---------------------------------------------------------------- the class factory */
 typedef struct factory { const IClassFactoryVtbl *vtbl; const vb_comsrv_class *cls; } factory;
 
@@ -410,6 +678,18 @@ HRESULT WINAPI DllGetClassObject(REFCLSID rclsid, REFIID riid, void **pv)
 {
     self_init();
     *pv = 0;
+    if (IsEqualGUID(rclsid, &CLSID_WCManager_) && has_webclass())   /* (Phase 57b: where mswcrun.dll is not) */
+        return wcmf_qi((IClassFactory *)&wcm_factory, riid, pv);
+#ifdef VB_APT_COPIES
+    if (!apt_copy && !is_exe && apt_enabled()) {   /* (Phase 57b: one image for each thread) */
+        DWORD me = GetCurrentThreadId();
+        InterlockedCompareExchange(&apt_home, (LONG)me, 0);
+        if ((DWORD)apt_home != me) {
+            aptc *c = apt_for(me);
+            if (c && c->gco) return c->gco(rclsid, riid, pv);
+        }
+    }
+#endif
     if (!factories) {
         factories = (factory *)calloc((size_t)(vb_comsrv_def.n ? vb_comsrv_def.n : 1), sizeof *factories);
         if (!factories) return E_OUTOFMEMORY;
@@ -616,6 +896,55 @@ static void name_interfaces(void)
     }
 }
 
+/* WebClassRuntime.WebClassManager (Phase 57b): ours where this registry has no manager (or one of LinBASIC whose file
+   is gone); the keys of mswcrun's registration (VB-TESTS/DEV-57 probe2.txt), "LinBASIC" = our file to know it again */
+static int get_value(HKEY root, const char *key, const char *name, char *out, DWORD cap)
+{
+    HKEY k;
+    if (RegOpenKeyExA(root, key, 0, KEY_READ, &k) != ERROR_SUCCESS) return 0;
+    DWORD t = 0, n = cap - 1;
+    LONG r = RegQueryValueExA(k, name, 0, &t, (BYTE *)out, &n);
+    RegCloseKey(k);
+    if (r != ERROR_SUCCESS || t != REG_SZ) return 0;
+    out[n < cap ? n : cap - 1] = 0;
+    return 1;
+}
+static void register_manager(void)
+{
+    char v[MAX_PATH + 8];
+    if (get_value(HKEY_CLASSES_ROOT, "CLSID\\" WCM_CLSID "\\InprocServer32", "", v, sizeof v) && _stricmp(v, self_path)) {
+        char mine[MAX_PATH + 8];                /* (HKEY_CLASSES_ROOT: the machine's and the user's, as COM sees them) */
+        int ours = get_value(HKEY_CLASSES_ROOT, "CLSID\\" WCM_CLSID, "LinBASIC", mine, sizeof mine);
+        if (!ours || GetFileAttributesA(v) != INVALID_FILE_ATTRIBUTES) return;   /* (mswcrun's, or another DLL's that is there) */
+    }
+    set_value("CLSID\\" WCM_CLSID, "", "WebClassManager");
+    set_value("CLSID\\" WCM_CLSID, "LinBASIC", self_path);
+    set_value("CLSID\\" WCM_CLSID "\\InprocServer32", "", self_path);
+    set_value("CLSID\\" WCM_CLSID "\\InprocServer32", "ThreadingModel", "Both");
+    set_value("CLSID\\" WCM_CLSID "\\ProgID", "", "WebClassRuntime.WebClassManager.1");
+    set_value("CLSID\\" WCM_CLSID "\\VersionIndependentProgID", "", "WebClassRuntime.WebClassManager");
+    make_key("CLSID\\" WCM_CLSID "\\Programmable");
+    if (!get_value(HKEY_CLASSES_ROOT, "WebClassRuntime.WebClassManager\\CLSID", "", v, sizeof v)) {   /* (64-bit Windows: the
+                                                   ProgID of the 32-bit mswcrun is shared; else ours) */
+        set_value("WebClassRuntime.WebClassManager", "", "WebClassManager");
+        set_value("WebClassRuntime.WebClassManager", "LinBASIC", self_path);
+        set_value("WebClassRuntime.WebClassManager\\CLSID", "", WCM_CLSID);
+        set_value("WebClassRuntime.WebClassManager\\CurVer", "", "WebClassRuntime.WebClassManager.1");
+        set_value("WebClassRuntime.WebClassManager.1", "", "WebClassManager");
+        set_value("WebClassRuntime.WebClassManager.1", "LinBASIC", self_path);
+        set_value("WebClassRuntime.WebClassManager.1\\CLSID", "", WCM_CLSID);
+    }
+}
+static void unregister_manager(void)
+{
+    char v[MAX_PATH + 8];
+    if (get_value(reg_root, "CLSID\\" WCM_CLSID, "LinBASIC", v, sizeof v) && !_stricmp(v, self_path)) delete_tree("CLSID\\" WCM_CLSID);
+    if (get_value(reg_root, "WebClassRuntime.WebClassManager", "LinBASIC", v, sizeof v) && !_stricmp(v, self_path)) {
+        delete_tree("WebClassRuntime.WebClassManager");
+        delete_tree("WebClassRuntime.WebClassManager.1");
+    }
+}
+
 static HKEY user_classes(void)
 {
     HKEY k = 0;
@@ -632,6 +961,7 @@ static HRESULT do_register(int user)
         hr = register_classes();
         if (SUCCEEDED(hr)) hr = register_typelib(0);
         if (SUCCEEDED(hr)) name_interfaces();
+        if (SUCCEEDED(hr) && has_webclass()) register_manager();
         if (getenv("VBRT_TRACE") && SRV_ERR) fprintf(SRV_ERR, "comserver: register (HKCR): 0x%08lx\n", (unsigned long)hr);
         if (SUCCEEDED(hr)) return hr;
     }
@@ -642,6 +972,7 @@ static HRESULT do_register(int user)
     hr = register_classes();
     if (SUCCEEDED(hr)) hr = register_typelib(1);
     if (SUCCEEDED(hr)) name_interfaces();
+    if (SUCCEEDED(hr) && has_webclass()) register_manager();
     RegCloseKey(uk);
     return hr;
 }
@@ -661,6 +992,7 @@ static HRESULT do_unregister(int user)
         delete_tree(key);
     }
     unregister_typelib(user);
+    if (has_webclass()) unregister_manager();
     if (uk) RegCloseKey(uk);
     return S_OK;
 }

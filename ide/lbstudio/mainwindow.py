@@ -3583,9 +3583,11 @@ class MainWindow(QMainWindow):
             nm = wcmodel.WcModel(m.sf)
             asp = nm.aspfile or (nm.nameinurl or m.name) + ".ASP"
             import socket
-            with socket.socket() as so:             # a free port of this computer
-                so.bind(("127.0.0.1", 0))
-                port = so.getsockname()[1]
+            port = int(os.environ.get("LBSTUDIO_WEBCLASS_PORT", "0") or 0)   # (a port of one's own: VB6 had IIS's 80)
+            if not port:
+                with socket.socket() as so:         # a free port of this computer
+                    so.bind(("127.0.0.1", 0))
+                    port = so.getsockname()[1]
             app = "/" + self.project.name
             self.runner.webclass_start = {"port": port, "app": app,
                                           "url": f"http://127.0.0.1:{port}{app}/{asp}"}

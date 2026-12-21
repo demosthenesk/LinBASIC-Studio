@@ -18,6 +18,7 @@
 #ifndef _WIN32_WINNT
 #define _WIN32_WINNT 0x0601
 #endif
+#define FD_SETSIZE 512                          /* (the master's select: the listening socket and its workers) */
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
@@ -44,6 +45,10 @@ typedef SOCKET wsock;
 #include <unistd.h>
 #include <signal.h>
 #include <strings.h>
+#include <sys/uio.h>
+#include <sys/wait.h>
+#include <sys/time.h>
+#include <sys/select.h>
 typedef int wsock;
 #define WBAD (-1)
 #define wclose close
@@ -273,6 +278,12 @@ static session *sessions;
 static char sess_cookie[24] = "";             /* ASPSESSIONIDXXXXXXXX: one name for the server's life */
 static vbobj app_contents;                    /* Application */
 static vb_i32 sess_counter;
+/* several requests at once (Phase 57b, below): 0 one process, 1 the master, 2 a worker */
+static int wk_role;
+static vb_i32 wk_session_id(void);
+static void wk_note(int type, const char *key);
+static vbvar wk_app_member(const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found);
+static unsigned rnd_seed;
 
 typedef struct rcookie { wstr name, value; kvl keys; char path[256], domain[256]; double expires; int secure, haskeys; } rcookie;
 
@@ -913,19 +924,23 @@ static vbobj new_contents(void)
 }
 static void rnd_letters(char *out, int n)
 {
-    static unsigned seed;
-    if (!seed) seed = (unsigned)time(0) ^ (unsigned)(uintptr_t)&seed;
-    for (int i = 0; i < n; i++) { seed = seed * 1103515245u + 12345u; out[i] = (char)('A' + (seed >> 16) % 26); }
+    if (!rnd_seed) rnd_seed = (unsigned)time(0) ^ (unsigned)(uintptr_t)&rnd_seed;
+    for (int i = 0; i < n; i++) { rnd_seed = rnd_seed * 1103515245u + 12345u; out[i] = (char)('A' + (rnd_seed >> 16) % 26); }
     out[n] = 0;
+}
+static void sess_cookie_init(void)
+{
+    if (!*sess_cookie) { strcpy(sess_cookie, "ASPSESSIONID"); rnd_letters(sess_cookie + 12, 8); }
 }
 static session *session_find(aspctx *c, int make)
 {
-    if (!*sess_cookie) { strcpy(sess_cookie, "ASPSESSIONID"); rnd_letters(sess_cookie + 12, 8); }
+    sess_cookie_init();
     time_t now = time(0);
     for (session **pp = &sessions; *pp;) {     /* the sessions that timed out end */
         session *s = *pp;
         if (s->abandoned || now - s->last > (time_t)s->timeout * 60) {
             *pp = s->next;
+            if (wk_role == 2) wk_note('U', s->key);   /* (the master forgets where it was) */
             vbobj d = s->contents; free(s);
             if (d) vb_orelease(d);
             continue;
@@ -944,7 +959,8 @@ static session *session_find(aspctx *c, int make)
     if (!make) return 0;
     session *s = (session *)calloc(1, sizeof *s);
     rnd_letters(s->key, 24);
-    s->id = 100000000 + (vb_i32)(++sess_counter * 7919 % 899999999);
+    s->id = wk_role == 2 ? wk_session_id() : 100000000 + (vb_i32)(++sess_counter * 7919 % 899999999);
+    if (wk_role == 2) wk_note('B', s->key);    /* (before the response: the next request of the session comes here) */
     s->contents = new_contents();
     s->timeout = 20;
     s->last = now;
@@ -981,6 +997,10 @@ static vbvar session_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc,
 static vbvar application_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
 {
     (void)o;
+    if (wk_role == 2) {                         /* a worker: the Application is the master's (Phase 57b) */
+        vbvar r = wk_app_member(name, kind, argc, argv, found);
+        if (*found) return r;
+    }
     *found = 1;
     if (!app_contents) app_contents = new_contents();
     if (!strcmp(name, "item") || !*name || !strcmp(name, "value") || !strcmp(name, "contents")) return contents_item(app_contents, kind, argc, argv);
@@ -2042,6 +2062,17 @@ static void ctx_target(aspctx *c, const char *target)
 }
 
 /* ---------------------------------------------------------------- HTTP */
+/* the bytes of the request the master already read (Phase 57b): a worker reads them first */
+static const char *pre_p; static size_t pre_n;
+static int srecv(wsock s, char *b, int n)
+{
+    if (pre_n) {
+        int k = (int)(pre_n < (size_t)n ? pre_n : (size_t)n);
+        memcpy(b, pre_p, (size_t)k); pre_p += k; pre_n -= (size_t)k;
+        return k;
+    }
+    return (int)recv(s, b, n, 0);
+}
 static int sock_send(wsock s, const char *p, size_t n)
 {
     while (n) {
@@ -2057,13 +2088,13 @@ static int sock_send(wsock s, const char *p, size_t n)
 }
 static int http_send(aspctx *c, const char *p, size_t n) { return sock_send(*(wsock *)c->tr, p, n); }
 static int ctx_fcgi(aspctx *c) { return c->send != http_send; }
-static void http_one(wsock s, struct sockaddr_storage *peer, int lport)
+static void http_one(wsock s, const char *remote, int lport)
 {
     bbuf in = { 0 };
     char tmp[8192];
     size_t hend = 0;
     for (;;) {                                  /* the head */
-        int k = (int)recv(s, tmp, sizeof tmp, 0);
+        int k = srecv(s, tmp, sizeof tmp);
         if (k <= 0) { bb_free(&in); return; }
         bb_put(&in, tmp, (size_t)k);
         char *e = strstr(in.p, "\r\n\r\n");
@@ -2093,15 +2124,14 @@ static void http_one(wsock s, struct sockaddr_storage *peer, int lport)
         bbuf body = { 0 };
         bb_put(&body, in.p + hend, in.n - hend);
         while ((long)body.n < clen) {
-            int k = (int)recv(s, tmp, sizeof tmp, 0);
+            int k = srecv(s, tmp, sizeof tmp);
             if (k <= 0) break;
             bb_put(&body, tmp, (size_t)k);
         }
         c->body = body.p; c->blen = body.n > (size_t)clen ? (size_t)clen : body.n;
     }
     bb_free(&in);
-    if (peer->ss_family == AF_INET) inet_ntop(AF_INET, &((struct sockaddr_in *)peer)->sin_addr, c->remote, sizeof c->remote);
-    else if (peer->ss_family == AF_INET6) inet_ntop(AF_INET6, &((struct sockaddr_in6 *)peer)->sin6_addr, c->remote, sizeof c->remote);
+    snprintf(c->remote, sizeof c->remote, "%s", remote);
     struct sockaddr_storage me; socklen_t ml = sizeof me;
     if (!getsockname(s, (struct sockaddr *)&me, &ml) && me.ss_family == AF_INET)
         inet_ntop(AF_INET, &((struct sockaddr_in *)&me)->sin_addr, c->local, sizeof c->local);
@@ -2131,7 +2161,7 @@ static int fcgi_send(aspctx *c, const char *p, size_t n)
 }
 static int recv_all(wsock s, unsigned char *b, size_t n)
 {
-    while (n) { int k = (int)recv(s, (char *)b, (int)n, 0); if (k <= 0) return -1; b += k; n -= (size_t)k; }
+    while (n) { int k = srecv(s, (char *)b, (int)n); if (k <= 0) return -1; b += k; n -= (size_t)k; }
     return 0;
 }
 static void fcgi_conn(wsock s)
@@ -2212,7 +2242,7 @@ static wsock listen_on(const char *addr, int port, int unixsock)
         struct sockaddr_un u; memset(&u, 0, sizeof u); u.sun_family = AF_UNIX;
         snprintf(u.sun_path, sizeof u.sun_path, "%s", addr);
         unlink(addr);
-        if (s == WBAD || bind(s, (struct sockaddr *)&u, sizeof u) || listen(s, 16)) return WBAD;
+        if (s == WBAD || bind(s, (struct sockaddr *)&u, sizeof u) || listen(s, 64)) return WBAD;
         chmod(addr, 0666);
         return s;
     }
@@ -2226,15 +2256,726 @@ static wsock listen_on(const char *addr, int port, int unixsock)
     struct sockaddr_in a; memset(&a, 0, sizeof a);
     a.sin_family = AF_INET; a.sin_port = htons((unsigned short)port);
     a.sin_addr.s_addr = inet_addr(addr && *addr ? addr : "127.0.0.1");
-    if (bind(s, (struct sockaddr *)&a, sizeof a) || listen(s, 16)) { wclose(s); return WBAD; }
+    if (bind(s, (struct sockaddr *)&a, sizeof a) || listen(s, 64)) { wclose(s); return WBAD; }
     return s;
 }
+/* ---------------------------------------------------------------- several requests at once (Phase 57b)
+ * IIS runs the requests of an application on the threads of ASP at the same time, and VB6's DLL gives each thread its
+ * own copy of the project's data (module variables, Sub Main) while the Application is one (oracle VB-TESTS/DEV-57/thr,
+ * tools/p57b/thrclient.py). The runtime of LinBASIC is not thread-safe, so its server does the same with processes:
+ * the master accepts the connections and gives each to a worker - a copy of the program (fork on Linux; on Windows the
+ * program started again with -W) that serves its requests one after another, with its own module data, as a thread of
+ * ASP does. A worker is made when a request finds every worker busy (at most -t COUNT, default 25: ASP's threads per
+ * processor); -t 1: one process, the requests one at a time (the IDE's F5, as VB6's IDE runs them).
+ *   - The Application lives in the master: a worker asks it for each value (Lock / UnLock as ASP's: the other workers
+ *     wait; the end of a request unlocks). Its values are copied: numbers, strings, dates, arrays - not objects (ASP
+ *     keeps no apartment-threaded object there either).
+ *   - A Session stays in the worker that began it (as IIS keeps a session with an object of VB6 on its thread): the
+ *     master sends the requests of its ASPSESSIONID there, one at a time, as ASP serializes a session's requests.
+ * The channel of a worker: messages [type][length u32][bytes]; master -> worker: C a connection (Linux: its socket
+ * with SCM_RIGHTS; Windows: WSADuplicateSocket's data), R the answer of a question; worker -> master: D done, B / U a
+ * session begun / ended, S a new SessionID, A a question about the Application, H hello (Windows). */
+static wsock wk_ch = WBAD;                      /* a worker: its channel to the master */
+static int wk_max = 25;
+static void peer_text(struct sockaddr_storage *peer, char *out, size_t cap)
+{
+    *out = 0;
+    if (peer->ss_family == AF_INET) inet_ntop(AF_INET, &((struct sockaddr_in *)peer)->sin_addr, out, (socklen_t)cap);
+    else if (peer->ss_family == AF_INET6) inet_ntop(AF_INET6, &((struct sockaddr_in6 *)peer)->sin6_addr, out, (socklen_t)cap);
+}
+static void put_u32le(bbuf *b, vb_u32 v) { unsigned char x[4] = { (unsigned char)v, (unsigned char)(v >> 8), (unsigned char)(v >> 16), (unsigned char)(v >> 24) }; bb_put(b, x, 4); }
+static vb_u32 get_u32le(const unsigned char *p) { return (vb_u32)p[0] | (vb_u32)p[1] << 8 | (vb_u32)p[2] << 16 | (vb_u32)p[3] << 24; }
+static int ch_send(wsock ch, int type, const void *p, size_t n)
+{
+    bbuf b = { 0 };
+    unsigned char t = (unsigned char)type;
+    bb_put(&b, &t, 1); put_u32le(&b, (vb_u32)n); if (n) bb_put(&b, p, n);
+    int r = sock_send(ch, b.p, b.n);
+    bb_free(&b);
+    return r;
+}
+static int recv_full(wsock s, void *b, size_t n)
+{
+    char *q = (char *)b;
+    while (n) { int k = (int)recv(s, q, (int)n, 0); if (k <= 0) return -1; q += k; n -= (size_t)k; }
+    return 0;
+}
+/* a message; *fd: the socket that came with it (Linux) */
+static int ch_recv(wsock ch, int *type, bbuf *pl, wsock *fd)
+{
+    unsigned char h[5];
+    size_t got = 0;
+    if (fd) *fd = WBAD;
+#ifndef _WIN32
+    if (fd) {                                   /* (the socket comes with the first byte) */
+        struct msghdr m; memset(&m, 0, sizeof m);
+        struct iovec io = { h, sizeof h };
+        union { struct cmsghdr c; char b[CMSG_SPACE(sizeof(int))]; } cm;
+        m.msg_iov = &io; m.msg_iovlen = 1; m.msg_control = cm.b; m.msg_controllen = sizeof cm.b;
+        ssize_t k = recvmsg(ch, &m, 0);
+        if (k <= 0) return -1;
+        got = (size_t)k;
+        struct cmsghdr *c = CMSG_FIRSTHDR(&m);
+        if (c && c->cmsg_level == SOL_SOCKET && c->cmsg_type == SCM_RIGHTS) memcpy(fd, CMSG_DATA(c), sizeof(int));
+    }
+#endif
+    if (got < sizeof h && recv_full(ch, h + got, sizeof h - got)) return -1;
+    *type = h[0];
+    vb_u32 n = get_u32le(h + 1);
+    pl->n = 0;
+    if (n > (64u << 20)) return -1;
+    if (n) {
+        if (pl->cap < n + 1) { pl->p = (char *)realloc(pl->p, n + 1); pl->cap = n + 1; }
+        if (recv_full(ch, pl->p, n)) return -1;
+        pl->n = n;
+    }
+    return 0;
+}
+static bbuf wk_reply;
+/* a worker's question; the master's answer in wk_reply */
+static int wk_ask(int type, const void *p, size_t n)
+{
+    if (ch_send(wk_ch, type, p, n)) return -1;
+    int t = 0;
+    if (ch_recv(wk_ch, &t, &wk_reply, 0) || t != 'R') return -1;
+    return 0;
+}
+static vb_i32 wk_session_id(void)
+{
+    if (wk_ask('S', 0, 0) || wk_reply.n < 4) return 100000000;
+    return (vb_i32)get_u32le((const unsigned char *)wk_reply.p);
+}
+static void wk_note(int type, const char *key) { ch_send(wk_ch, type, key, strlen(key)); }
+
+/* the values of the Application between the processes */
+static int ser_var(bbuf *b, vbvar v);
+static int ser_elem(bbuf *b, int et, void *e)
+{
+    vbvar x = vb_v_empty();
+    if (et == VT_VARIANT) return ser_var(b, *(vbvar *)e);
+    if (et == VT_BSTR) return ser_var(b, vb_v_s(*(vbs *)e));
+    if (et == VT_DISPATCH) return 0;
+    x.vt = (vb_u16)et;
+    switch (et) {
+    case VT_I2: case VT_BOOL: memcpy(&x.u.i, e, 2); break;
+    case VT_I4: case VT_ERROR: memcpy(&x.u.l, e, 4); break;
+    case VT_R4: memcpy(&x.u.f, e, 4); break;
+    case VT_R8: case VT_DATE: memcpy(&x.u.d, e, 8); break;
+    case VT_CY: case VT_I8: memcpy(&x.u.cy, e, 8); break;
+    case VT_UI1: x.u.b = *(vb_u8 *)e; break;
+    default: return 0;
+    }
+    return ser_var(b, x);
+}
+static int ser_var(bbuf *b, vbvar v)            /* 0: an object (or a Type): not kept in the Application */
+{
+    unsigned char t[2] = { (unsigned char)v.vt, (unsigned char)(v.vt >> 8) };
+    if (v.vt & VT_ARRAY) {
+        vbarr *a = v.u.a;
+        int et = v.vt & ~VT_ARRAY;
+        if (et == VT_DISPATCH || et == VT_RECORD) return 0;
+        bb_put(b, t, 2);
+        int nd = a ? a->nd : 0;
+        unsigned char d = (unsigned char)nd; bb_put(b, &d, 1);
+        for (int k = 0; k < nd; k++) { put_u32le(b, (vb_u32)a->lb[k]); put_u32le(b, (vb_u32)a->ub[k]); }
+        for (vb_i32 i = 0; nd && i < a->n; i++) if (!ser_elem(b, et, vb_aelem_lin(a, i))) return 0;
+        return 1;
+    }
+    switch (v.vt) {
+    case VT_EMPTY: case VT_NULL: bb_put(b, t, 2); return 1;
+    case VT_I2: case VT_BOOL: bb_put(b, t, 2); bb_put(b, &v.u.i, 2); return 1;
+    case VT_I4: case VT_ERROR: bb_put(b, t, 2); bb_put(b, &v.u.l, 4); return 1;
+    case VT_R4: bb_put(b, t, 2); bb_put(b, &v.u.f, 4); return 1;
+    case VT_R8: case VT_DATE: bb_put(b, t, 2); bb_put(b, &v.u.d, 8); return 1;
+    case VT_CY: case VT_I8: bb_put(b, t, 2); bb_put(b, &v.u.cy, 8); return 1;
+    case VT_UI1: bb_put(b, t, 2); bb_put(b, &v.u.b, 1); return 1;
+    case VT_DECIMAL: { unsigned char pd[2] = { (unsigned char)v.pad, (unsigned char)(v.pad >> 8) };
+                       bb_put(b, t, 2); bb_put(b, pd, 2); bb_put(b, &v.u.dec, 12); return 1; }
+    case VT_BSTR: bb_put(b, t, 2); put_u32le(b, (vb_u32)v.u.s.len); if (v.u.s.len) bb_put(b, v.u.s.p, sizeof(vb_wchar) * (size_t)v.u.s.len); return 1;
+    }
+    return 0;
+}
+typedef struct { const unsigned char *p, *e; int bad; } rd;
+static int rd_take(rd *r, void *out, size_t n) { if (r->bad || (size_t)(r->e - r->p) < n) { r->bad = 1; return 0; } memcpy(out, r->p, n); r->p += n; return 1; }
+static vbvar de_var(rd *r)
+{
+    unsigned char t[2];
+    vbvar v = vb_v_empty();
+    if (!rd_take(r, t, 2)) return v;
+    int vt = t[0] | t[1] << 8;
+    if (vt & VT_ARRAY) {
+        int et = vt & ~VT_ARRAY;
+        unsigned char nd = 0; rd_take(r, &nd, 1);
+        vb_i32 lb[8], ub[8];
+        if (nd > 4) { r->bad = 1; return v; }
+        for (int k = 0; k < nd; k++) { unsigned char x[8]; if (!rd_take(r, x, 8)) return v; lb[k] = (vb_i32)get_u32le(x); ub[k] = (vb_i32)get_u32le(x + 4); }
+        vb_i32 kind = et == VT_VARIANT ? VBA_VAR : et == VT_BSTR ? VBA_STR : VBA_PLAIN;
+        vb_i32 esz = et == VT_VARIANT ? (vb_i32)sizeof(vbvar) : et == VT_BSTR ? (vb_i32)sizeof(vbs) :
+                     (et == VT_I2 || et == VT_BOOL) ? 2 : (et == VT_I4 || et == VT_R4 || et == VT_ERROR) ? 4 : et == VT_UI1 ? 1 : 8;
+        vbarr a; memset(&a, 0, sizeof a);
+        if (!nd) { vb_aempty(&a, esz, kind); a.nd = 0; }
+        else if (nd == 1 && ub[0] < lb[0]) vb_aempty(&a, esz, kind);
+        else switch (nd) {
+            case 1: vb_adim(&a, esz, kind, 0, 1, lb[0], ub[0]); break;
+            case 2: vb_adim(&a, esz, kind, 0, 2, lb[0], ub[0], lb[1], ub[1]); break;
+            case 3: vb_adim(&a, esz, kind, 0, 3, lb[0], ub[0], lb[1], ub[1], lb[2], ub[2]); break;
+            default: vb_adim(&a, esz, kind, 0, 4, lb[0], ub[0], lb[1], ub[1], lb[2], ub[2], lb[3], ub[3]); break;
+        }
+        for (vb_i32 i = 0; nd && i < a.n && !r->bad; i++) {
+            vbvar e = de_var(r);
+            void *p = vb_aelem_lin(&a, i);
+            if (et == VT_VARIANT) vb_vset((vbvar *)p, e);
+            else if (et == VT_BSTR) { if (e.vt == VT_BSTR) vb_sset((vbs *)p, e.u.s); }
+            else if (e.vt == et) memcpy(p, &e.u, (size_t)esz);
+        }
+        v = vb_v_arr(&a, et);
+        vb_afree(&a);
+        return v;
+    }
+    v.vt = (vb_u16)vt;
+    switch (vt) {
+    case VT_EMPTY: case VT_NULL: break;
+    case VT_I2: case VT_BOOL: rd_take(r, &v.u.i, 2); break;
+    case VT_I4: case VT_ERROR: rd_take(r, &v.u.l, 4); break;
+    case VT_R4: rd_take(r, &v.u.f, 4); break;
+    case VT_R8: case VT_DATE: rd_take(r, &v.u.d, 8); break;
+    case VT_CY: case VT_I8: rd_take(r, &v.u.cy, 8); break;
+    case VT_UI1: rd_take(r, &v.u.b, 1); break;
+    case VT_DECIMAL: { unsigned char pd[2]; rd_take(r, pd, 2); v.pad = (vb_u16)(pd[0] | pd[1] << 8); rd_take(r, &v.u.dec, 12); break; }
+    case VT_BSTR: {
+        unsigned char x[4]; if (!rd_take(r, x, 4)) return vb_v_empty();
+        vb_u32 n = get_u32le(x);
+        if ((size_t)(r->e - r->p) < sizeof(vb_wchar) * (size_t)n) { r->bad = 1; return vb_v_empty(); }
+        vbs s = vb_stmp((vb_i32)n);
+        if (n) memcpy(s.p, r->p, sizeof(vb_wchar) * (size_t)n);
+        r->p += sizeof(vb_wchar) * (size_t)n;
+        return vb_v_s(s);
+    }
+    default: r->bad = 1; return vb_v_empty();
+    }
+    return v;
+}
+/* the question 'A' of a worker: op, then the serialized key / value */
+static vbvar wk_app_ask(int op, const vbvar *key, const vbvar *val, int *ok)
+{
+    bbuf b = { 0 };
+    unsigned char o = (unsigned char)op;
+    bb_put(&b, &o, 1);
+    *ok = 1;
+    if (key && !ser_var(&b, *key)) *ok = 0;
+    if (*ok && val && !ser_var(&b, *val)) *ok = 0;
+    if (!*ok) { bb_free(&b); return vb_v_empty(); }
+    int r = wk_ask('A', b.p, b.n);
+    bb_free(&b);
+    if (r) { *ok = 0; return vb_v_empty(); }
+    rd x = { (const unsigned char *)wk_reply.p, (const unsigned char *)wk_reply.p + wk_reply.n, 0 };
+    return wk_reply.n ? de_var(&x) : vb_v_empty();
+}
+static void app_object_error(void)
+{
+    vb_raise_full((vb_i32)0x80004005, vb_sfromutf8("Application object"),
+                  vb_sfromutf8("Cannot add object with apartment model behavior to the application intrinsic object."));
+}
+/* Application.Contents of a worker: the master's values */
+static vbvar appc_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found);
+static vb_i32 appc_each_count(vbobj o)
+{
+    (void)o; int ok;
+    vbvar n = wk_app_ask('c', 0, 0, &ok);
+    return ok ? vb_v2l(n) : 0;
+}
+static vbvar appc_each_item(vbobj o, vb_i32 i)
+{
+    (void)o; int ok;
+    vbvar k = vb_v_l(i + 1);
+    return wk_app_ask('k', &k, 0, &ok);
+}
+const vb_class vb_cls_asp_appcontents = { "IVariantDictionary", sizeof(vbobjh), 0, 0, 0, 0, 0, "item", appc_each_count, appc_each_item, 0, appc_member };
+static vbvar wk_app_item(vb_i32 kind, vb_i32 argc, vbvar *argv)
+{
+    int ok;
+    if (kind == VBM_LET || kind == VBM_SET) {
+        if (argc < 2) return vb_v_empty();
+        vbvar v = argv[argc - 1];
+        if (v.vt == VT_DISPATCH || (v.vt & 0xFF) == VT_DISPATCH) { app_object_error(); return vb_v_empty(); }
+        wk_app_ask('s', &argv[0], &v, &ok);
+        if (!ok) app_object_error();
+        return vb_v_empty();
+    }
+    vbvar r = wk_app_ask('g', &argv[0], 0, &ok);
+    return r;
+}
+static vbvar appc_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
+{
+    (void)o;
+    int ok;
+    *found = 1;
+    if (!*name || !strcmp(name, "item")) {
+        if (missing(argc, argv, 0)) return vb_v_empty();
+        return wk_app_item(kind, argc, argv);
+    }
+    if (!strcmp(name, "count")) return vb_v_l(appc_each_count(o));
+    if (!strcmp(name, "key")) { if (missing(argc, argv, 0)) return vb_v_empty(); return wk_app_ask('k', &argv[0], 0, &ok); }
+    if (!strcmp(name, "remove")) { if (!missing(argc, argv, 0)) wk_app_ask('r', &argv[0], 0, &ok); return vb_v_empty(); }
+    if (!strcmp(name, "removeall")) { wk_app_ask('R', 0, 0, &ok); return vb_v_empty(); }
+    if (!strcmp(name, "exists")) { if (missing(argc, argv, 0)) return vb_v_bool(0); return wk_app_ask('e', &argv[0], 0, &ok); }
+    *found = 0;
+    return vb_v_empty();
+}
+static vbvar wk_app_member(const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
+{
+    int ok;
+    *found = 1;
+    if (!strcmp(name, "item") || !*name || !strcmp(name, "value") || !strcmp(name, "contents")) {
+        if (missing(argc, argv, 0)) { vbobj d = onew_owned(&vb_cls_asp_appcontents); vbvar r = retobj(d); vb_orelease(d); return r; }
+        return wk_app_item(kind, argc, argv);
+    }
+    if (!strcmp(name, "lock")) { wk_app_ask('L', 0, 0, &ok); return vb_v_empty(); }
+    if (!strcmp(name, "unlock")) { wk_app_ask('U', 0, 0, &ok); return vb_v_empty(); }
+    *found = 0;
+    return vb_v_empty();
+}
+
+/* ---- the master */
+typedef struct appent { char *mk; bbuf k, v; } appent;   /* mk: the key as it is compared (text: case ignored) */
+static appent *appv; static int nappv;
+typedef struct wkr { wsock ch; int busy, alive, ready; long pid; bbuf defer; int deferred;
+#ifdef _WIN32
+    HANDLE hp;
+#endif
+} wkr;
+static wkr *wks; static int nwk;
+typedef struct smap { char key[40]; int w; struct smap *next; } smap;
+static smap *smaps;
+typedef struct pconn { wsock s; bbuf head; char remote[64]; int target; struct pconn *next; } pconn;
+static pconn *pend;
+static int app_owner = -1;
+static vb_i32 m_sess_counter;
+static long m_done;
+
+static char *app_mkey(const unsigned char *p, size_t n)
+{
+    bbuf b = { 0 };
+    if (n >= 6 && (p[0] | p[1] << 8) == VT_BSTR) {   /* text: case ignored (CompareMode 1, as before) */
+        vb_u32 len = get_u32le(p + 2);
+        bb_puts(&b, "s:");
+        for (vb_u32 i = 0; i < len && 6 + 2 * (size_t)i + 1 < n; i++) {
+            vb_wchar c = (vb_wchar)(p[6 + 2 * i] | p[7 + 2 * i] << 8);
+            c = wlow(c);
+            char x[8]; snprintf(x, sizeof x, "%04x", (unsigned)c); bb_puts(&b, x);
+        }
+    } else {
+        bb_puts(&b, "x:");
+        for (size_t i = 0; i < n; i++) { char x[4]; snprintf(x, sizeof x, "%02x", p[i]); bb_puts(&b, x); }
+    }
+    bb_put(&b, "", 1);
+    return b.p;
+}
+static size_t var_len(const unsigned char *p, size_t n)   /* the length of one serialized value */
+{
+    rd r = { p, p + n, 0 };
+    vb_i32 m = vb_mark();
+    de_var(&r);
+    vb_release(m);
+    return r.bad ? n : (size_t)(r.p - p);
+}
+static int app_find(const char *mk) { for (int i = 0; i < nappv; i++) if (!strcmp(appv[i].mk, mk)) return i; return -1; }
+static void app_answer(int w, const unsigned char *p, size_t n)
+{
+    bbuf out = { 0 };
+    int op = n ? p[0] : 0;
+    p++; n = n ? n - 1 : 0;
+    size_t kl = (op == 'g' || op == 's' || op == 'r' || op == 'k' || op == 'e') ? var_len(p, n) : 0;
+    char *mk = kl ? app_mkey(p, kl) : 0;
+    int i = mk ? app_find(mk) : -1;
+    unsigned char empty[2] = { VT_EMPTY, 0 };
+    switch (op) {
+    case 'g': if (i >= 0) bb_put(&out, appv[i].v.p, appv[i].v.n); else bb_put(&out, empty, 2); break;
+    case 'e': { unsigned char t[4] = { VT_BOOL, 0, i >= 0 ? 0xFF : 0, i >= 0 ? 0xFF : 0 }; bb_put(&out, t, 4); break; }
+    case 's':
+        if (i < 0) {
+            appv = (appent *)realloc(appv, sizeof *appv * (size_t)(nappv + 1));
+            i = nappv++; memset(&appv[i], 0, sizeof appv[i]);
+            appv[i].mk = mk; mk = 0;
+            bb_put(&appv[i].k, p, kl);
+        }
+        appv[i].v.n = 0; bb_put(&appv[i].v, p + kl, n - kl);
+        break;
+    case 'r':
+        if (i >= 0) { free(appv[i].mk); bb_free(&appv[i].k); bb_free(&appv[i].v); memmove(&appv[i], &appv[i + 1], sizeof *appv * (size_t)(nappv - i - 1)); nappv--; }
+        break;
+    case 'R':
+        for (int j = 0; j < nappv; j++) { free(appv[j].mk); bb_free(&appv[j].k); bb_free(&appv[j].v); }
+        nappv = 0;
+        break;
+    case 'c': { unsigned char t[2] = { VT_I4, 0 }; vb_i32 c = nappv; bb_put(&out, t, 2); bb_put(&out, &c, 4); break; }
+    case 'k': {                                 /* the key of the index (1, 2, ...) */
+        rd r = { p, p + kl, 0 };
+        vb_i32 m = vb_mark();
+        vb_i32 ix = vb_v2l(de_var(&r));
+        vb_release(m);
+        if (ix >= 1 && ix <= nappv) bb_put(&out, appv[ix - 1].k.p, appv[ix - 1].k.n); else bb_put(&out, empty, 2);
+        break;
+    }
+    case 'L': app_owner = w; break;
+    case 'U': if (app_owner == w) app_owner = -1; break;
+    }
+    free(mk);
+    ch_send(wks[w].ch, 'R', out.p, out.n);
+    bb_free(&out);
+}
+static void app_undefer(void)                   /* the questions that waited for the lock */
+{
+    for (int i = 0; i < nwk && app_owner < 0; i++)
+        if (wks[i].deferred) { wks[i].deferred = 0; app_answer(i, (unsigned char *)wks[i].defer.p, wks[i].defer.n); }
+}
+static void app_ask(int w, const unsigned char *p, size_t n)
+{
+    if (app_owner >= 0 && app_owner != w) {     /* (another worker holds Application.Lock) */
+        wks[w].defer.n = 0; bb_put(&wks[w].defer, p, n); wks[w].deferred = 1;
+        return;
+    }
+    app_answer(w, p, n);
+    if (app_owner < 0) app_undefer();
+}
+static void smap_drop(int w, const char *key)
+{
+    for (smap **pp = &smaps; *pp;) {
+        smap *m = *pp;
+        if ((key && !strcmp(m->key, key)) || (!key && m->w == w)) { *pp = m->next; free(m); continue; }
+        pp = &m->next;
+    }
+}
+static int smap_find(const char *key) { for (smap *m = smaps; m; m = m->next) if (!strcmp(m->key, key)) return m->w; return -1; }
+static void wk_gone(int w)
+{
+    if (!wks[w].alive) return;
+    wks[w].alive = 0; wks[w].busy = 0; wks[w].ready = 0;
+    if (wks[w].ch != WBAD) { wclose(wks[w].ch); wks[w].ch = WBAD; }
+    smap_drop(w, 0);
+    if (app_owner == w) { app_owner = -1; app_undefer(); }
+    wks[w].deferred = 0;
+    for (pconn *c = pend; c; c = c->next) if (c->target == w) c->target = -1;
+}
+/* the head of a request (HTTP: to the empty line; FastCGI: the records to the end of the first PARAMS) and the value of
+   the session's cookie in it */
+static int read_head(wsock s, int fcgi, bbuf *b, char *skey, size_t cap)
+{
+    *skey = 0;
+#ifdef _WIN32
+    DWORD to = 15000;
+#else
+    struct timeval to = { 15, 0 };
+#endif
+    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, (const char *)&to, sizeof to);
+    char tmp[8192];
+    bbuf cookies = { 0 };
+    if (!fcgi) {
+        for (;;) {
+            int k = (int)recv(s, tmp, sizeof tmp, 0);
+            if (k <= 0) break;
+            bb_put(b, tmp, (size_t)k);
+            bb_put(b, "", 1); b->n--;
+            if (strstr(b->p, "\r\n\r\n") || b->n > (1 << 20)) break;
+        }
+        if (!b->n) return -1;
+        bb_put(b, "", 1); b->n--;
+        for (char *h = b->p; (h = strstr(h, "\r\n")) != 0; ) {
+            h += 2;
+            if (!strncasecmp(h, "Cookie:", 7)) { char *e = strstr(h, "\r\n"); bb_put(&cookies, h + 7, e ? (size_t)(e - h - 7) : strlen(h + 7)); bb_puts(&cookies, ";"); }
+        }
+    } else {
+        bbuf params = { 0 };
+        for (int end = 0; !end;) {
+            unsigned char hd[8];
+            if (recv_full(s, hd, 8)) break;
+            bb_put(b, hd, 8);
+            size_t len = (size_t)(hd[4] << 8 | hd[5]) + hd[6];
+            char *d = (char *)malloc(len + 1);
+            if (len && recv_full(s, d, len)) { free(d); break; }
+            bb_put(b, d, len);
+            if (hd[1] == 4) { if (hd[4] << 8 | hd[5]) bb_put(&params, d, (size_t)(hd[4] << 8 | hd[5])); else end = 1; }
+            free(d);
+            if (b->n > (1 << 20)) break;
+        }
+        for (size_t i = 0; i < params.n;) {
+            unsigned char *q = (unsigned char *)params.p + i;
+            size_t nl = q[0] & 0x80 ? ((size_t)(q[0] & 0x7F) << 24 | (size_t)q[1] << 16 | (size_t)q[2] << 8 | q[3]) : q[0];
+            q += q[0] & 0x80 ? 4 : 1;
+            size_t vl = q[0] & 0x80 ? ((size_t)(q[0] & 0x7F) << 24 | (size_t)q[1] << 16 | (size_t)q[2] << 8 | q[3]) : q[0];
+            q += q[0] & 0x80 ? 4 : 1;
+            if (nl == 11 && !memcmp(q, "HTTP_COOKIE", 11)) { bb_put(&cookies, q + nl, vl); bb_puts(&cookies, ";"); }
+            i = (size_t)((char *)q + nl + vl - params.p);
+        }
+        bb_free(&params);
+        if (!b->n) return -1;
+    }
+    if (cookies.n) {
+        bb_put(&cookies, "", 1);
+        const char *f = strstr(cookies.p, sess_cookie);
+        if (f && f[strlen(sess_cookie)] == '=') {
+            size_t j = 0;
+            for (const char *q = f + strlen(sess_cookie) + 1; *q && *q != ';' && *q != ' ' && j + 1 < cap; q++) skey[j++] = *q;
+            skey[j] = 0;
+        }
+    }
+    bb_free(&cookies);
+#ifdef _WIN32
+    to = 0;
+#else
+    to.tv_sec = 0;
+#endif
+    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, (const char *)&to, sizeof to);
+    return 0;
+}
+#ifdef _WIN32
+static wsock m_ipc = WBAD;                      /* where the workers connect */
+static char m_cmd[32768];                       /* the program's command line for a worker */
+#endif
+static wsock m_ls = WBAD;
+/* a new worker: its index; -2 in the child of fork (it becomes the worker) */
+static int wk_spawn(void)
+{
+    int w = -1;
+    for (int i = 0; i < nwk; i++) if (!wks[i].alive) { w = i; break; }
+    if (w < 0) {
+        if (nwk >= wk_max) return -1;
+        wks = (wkr *)realloc(wks, sizeof *wks * (size_t)(nwk + 1));
+        w = nwk++;
+        memset(&wks[w], 0, sizeof wks[w]);
+    }
+    wkr *k = &wks[w];
+    k->ch = WBAD; k->busy = 0; k->deferred = 0; k->defer.n = 0;
+#ifndef _WIN32
+    int sv[2];
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, sv)) return -1;
+    fflush(stdout); fflush(stderr);
+    pid_t pid = fork();
+    if (pid < 0) { close(sv[0]); close(sv[1]); return -1; }
+    if (pid == 0) {                             /* the worker: a copy of the program as it is now */
+        close(sv[0]);
+        for (int i = 0; i < nwk; i++) if (i != w && wks[i].ch != WBAD) close(wks[i].ch);
+        for (pconn *c = pend; c; c = c->next) close(c->s);
+        if (m_ls != WBAD) close(m_ls);
+        wk_ch = sv[1]; wk_role = 2;
+        rnd_seed = (unsigned)time(0) ^ (unsigned)getpid() * 2654435761u;
+        signal(SIGCHLD, SIG_DFL);
+        return -2;
+    }
+    close(sv[1]);
+    k->ch = sv[0]; k->pid = pid; k->alive = 1; k->ready = 1;
+#else
+    wchar_t *cl = (wchar_t *)malloc(sizeof(wchar_t) * 34000);
+    struct sockaddr_in a; int al = sizeof a;
+    getsockname(m_ipc, (struct sockaddr *)&a, &al);
+    _snwprintf(cl, 34000, L"%hs -W %d %d %hs", m_cmd, (int)ntohs(a.sin_port), w, sess_cookie);
+    STARTUPINFOW si; PROCESS_INFORMATION pi;
+    memset(&si, 0, sizeof si); si.cb = sizeof si;
+    BOOL ok = CreateProcessW(0, cl, 0, 0, FALSE, 0, 0, 0, &si, &pi);
+    free(cl);
+    if (!ok) return -1;
+    CloseHandle(pi.hThread);
+    k->hp = pi.hProcess; k->pid = (long)pi.dwProcessId; k->alive = 1; k->ready = 0;   /* (ready: its hello) */
+#endif
+    return w;
+}
+static int wk_give(int w, pconn *c, int lport)
+{
+    bbuf pl = { 0 };
+#ifdef _WIN32
+    WSAPROTOCOL_INFOW pi;
+    if (WSADuplicateSocketW(c->s, (DWORD)wks[w].pid, &pi)) { bb_free(&pl); return -1; }
+    bb_put(&pl, &pi, sizeof pi);
+#endif
+    unsigned char lp[2] = { (unsigned char)lport, (unsigned char)(lport >> 8) };
+    bb_put(&pl, lp, 2);
+    bb_put(&pl, c->remote, strlen(c->remote) + 1);
+    bb_put(&pl, c->head.p, c->head.n);
+    int r;
+#ifndef _WIN32
+    bbuf b = { 0 };
+    unsigned char t = 'C';
+    bb_put(&b, &t, 1); put_u32le(&b, (vb_u32)pl.n); bb_put(&b, pl.p, pl.n);
+    struct msghdr m; memset(&m, 0, sizeof m);
+    struct iovec io = { b.p, 1 };
+    union { struct cmsghdr c; char buf[CMSG_SPACE(sizeof(int))]; } cm;
+    memset(&cm, 0, sizeof cm);
+    m.msg_iov = &io; m.msg_iovlen = 1; m.msg_control = cm.buf; m.msg_controllen = sizeof cm.buf;
+    struct cmsghdr *h = CMSG_FIRSTHDR(&m);
+    h->cmsg_level = SOL_SOCKET; h->cmsg_type = SCM_RIGHTS; h->cmsg_len = CMSG_LEN(sizeof(int));
+    memcpy(CMSG_DATA(h), &c->s, sizeof(int));
+    r = sendmsg(wks[w].ch, &m, MSG_NOSIGNAL) == 1 ? sock_send(wks[w].ch, b.p + 1, b.n - 1) : -1;
+    bb_free(&b);
+#else
+    r = ch_send(wks[w].ch, 'C', pl.p, pl.n);
+#endif
+    bb_free(&pl);
+    return r;
+}
+/* the waiting connections to the workers that can take them */
+static int dispatch(int lport)
+{
+    int starting = 0;
+    for (int i = 0; i < nwk; i++) if (wks[i].alive && !wks[i].ready) starting++;
+    for (pconn **pp = &pend; *pp;) {
+        pconn *c = *pp;
+        int w = c->target;
+        if (w >= 0 && (!wks[w].alive)) w = c->target = -1;
+        if (w < 0) {
+            for (int i = 0; i < nwk; i++) if (wks[i].alive && wks[i].ready && !wks[i].busy) { w = i; break; }
+            if (w < 0) {
+                if (starting > 0) { starting--; pp = &c->next; continue; }   /* (one is starting for it) */
+                int n = wk_spawn();
+                if (n == -2) return -2;
+                if (n >= 0 && wks[n].ready) w = n;
+                else { pp = &c->next; continue; }
+            }
+        }
+        if (!wks[w].ready || wks[w].busy) { pp = &c->next; continue; }
+        if (wk_give(w, c, lport)) { wk_gone(w); pp = &c->next; continue; }
+        wks[w].busy = 1;
+        *pp = c->next;
+        wclose(c->s); bb_free(&c->head); free(c);
+    }
+    return 0;
+}
+static void wk_message(int w)
+{
+    int t = 0; bbuf pl = { 0 };
+    if (ch_recv(wks[w].ch, &t, &pl, 0)) { wk_gone(w); bb_free(&pl); return; }
+    char key[40];
+    switch (t) {
+    case 'D':
+        wks[w].busy = 0; m_done++;
+        if (app_owner == w) { app_owner = -1; app_undefer(); }   /* (the end of a page unlocks the Application) */
+        break;
+    case 'B': snprintf(key, sizeof key, "%.*s", (int)pl.n, pl.p); smap_drop(-1, key);
+              { smap *m = (smap *)calloc(1, sizeof *m); snprintf(m->key, sizeof m->key, "%s", key); m->w = w; m->next = smaps; smaps = m; } break;
+    case 'U': snprintf(key, sizeof key, "%.*s", (int)pl.n, pl.p); smap_drop(-1, key); break;
+    case 'S': { vb_i32 id = 100000000 + (vb_i32)(++m_sess_counter * 7919 % 899999999);
+                unsigned char x[4] = { (unsigned char)id, (unsigned char)(id >> 8), (unsigned char)(id >> 16), (unsigned char)(id >> 24) };
+                ch_send(wks[w].ch, 'R', x, 4); break; }
+    case 'A': app_ask(w, (unsigned char *)pl.p, pl.n); break;
+    }
+    bb_free(&pl);
+}
+/* the master's loop: returns when the server ends - or in a new worker (fork: wk_role 2) */
+static void master_loop(wsock ls, int fcgi, int lport, long count)
+{
+    m_ls = ls;
+#ifndef _WIN32
+    signal(SIGCHLD, SIG_IGN);                   /* (the workers that end are reaped) */
+#else
+    m_ipc = listen_on("127.0.0.1", 0, 0);
+    {   /* the command line of a worker: the program and its arguments as they were */
+        wchar_t *cl = GetCommandLineW();
+        WideCharToMultiByte(CP_UTF8, 0, cl, -1, m_cmd, sizeof m_cmd - 64, 0, 0);
+    }
+#endif
+    long accepted = 0;
+    for (;;) {
+        int busy = 0;
+        for (int i = 0; i < nwk; i++) if (wks[i].alive && wks[i].busy) busy = 1;
+        if (count >= 0 && accepted >= count && !busy && !pend) break;
+        fd_set rf; FD_ZERO(&rf);
+        wsock mx = 0;
+#define ADDFD(x) do { FD_SET((x), &rf); if ((x) > mx) mx = (x); } while (0)
+        if (count < 0 || accepted < count) ADDFD(ls);
+        for (int i = 0; i < nwk; i++) if (wks[i].alive && wks[i].ch != WBAD) ADDFD(wks[i].ch);
+#ifdef _WIN32
+        ADDFD(m_ipc);
+#endif
+        struct timeval tv = { 1, 0 };
+        int r = select((int)mx + 1, &rf, 0, 0, &tv);
+        if (r < 0) {
+#ifndef _WIN32
+            if (errno == EINTR) continue;
+#endif
+            break;
+        }
+#ifdef _WIN32
+        for (int i = 0; i < nwk; i++)          /* (a worker that ended before its hello) */
+            if (wks[i].alive && !wks[i].ready && WaitForSingleObject(wks[i].hp, 0) == WAIT_OBJECT_0) wk_gone(i);
+#endif
+        if (r == 0) { if (dispatch(lport) == -2) return; continue; }
+        for (int i = 0; i < nwk; i++)           /* the workers first (B before the next request of its session) */
+            if (wks[i].alive && wks[i].ch != WBAD && FD_ISSET(wks[i].ch, &rf)) wk_message(i);
+#ifdef _WIN32
+        if (FD_ISSET(m_ipc, &rf)) {             /* a worker's hello: H and its index */
+            wsock s = accept(m_ipc, 0, 0);
+            int t = 0; bbuf pl = { 0 };
+            if (s != WBAD && !ch_recv(s, &t, &pl, 0) && t == 'H' && pl.n >= 4) {
+                int w = (int)get_u32le((unsigned char *)pl.p);
+                if (w >= 0 && w < nwk && wks[w].alive && !wks[w].ready) { wks[w].ch = s; wks[w].ready = 1; s = WBAD; }
+            }
+            if (s != WBAD) wclose(s);
+            bb_free(&pl);
+        }
+#endif
+        if ((count < 0 || accepted < count) && FD_ISSET(ls, &rf)) {
+            struct sockaddr_storage peer; socklen_t pl = sizeof peer;
+            memset(&peer, 0, sizeof peer);
+            wsock s = accept(ls, (struct sockaddr *)&peer, &pl);
+            if (s != WBAD) {
+                pconn *c = (pconn *)calloc(1, sizeof *c);
+                char skey[40];
+                c->s = s; c->target = -1;
+                peer_text(&peer, c->remote, sizeof c->remote);
+                if (read_head(s, fcgi, &c->head, skey, sizeof skey)) { wclose(s); bb_free(&c->head); free(c); }
+                else {
+                    accepted++;
+                    if (*skey) c->target = smap_find(skey);
+                    pconn **pp = &pend; while (*pp) pp = &(*pp)->next; *pp = c;
+                }
+            }
+        }
+        if (dispatch(lport) == -2) return;
+    }
+    for (int i = 0; i < nwk; i++) if (wks[i].alive) {   /* the end: the workers end with their channels */
+        if (wks[i].ch != WBAD) { wclose(wks[i].ch); wks[i].ch = WBAD; }
+#ifdef _WIN32
+        if (WaitForSingleObject(wks[i].hp, 5000) != WAIT_OBJECT_0) TerminateProcess(wks[i].hp, 0);
+        CloseHandle(wks[i].hp);
+#endif
+        wks[i].alive = 0;
+    }
+}
+/* a worker: the connections the master gives it, one after another */
+static void worker_loop(int fcgi)
+{
+    bbuf pl = { 0 };
+    for (;;) {
+        int t = 0; wsock s = WBAD;
+        if (ch_recv(wk_ch, &t, &pl, &s)) break;
+        if (t != 'C') continue;
+        const char *p = pl.p, *e = pl.p + pl.n;
+#ifdef _WIN32
+        if ((size_t)(e - p) < sizeof(WSAPROTOCOL_INFOW)) continue;
+        WSAPROTOCOL_INFOW pi; memcpy(&pi, p, sizeof pi); p += sizeof pi;
+        s = WSASocketW(FROM_PROTOCOL_INFO, FROM_PROTOCOL_INFO, FROM_PROTOCOL_INFO, &pi, 0, 0);
+#endif
+        if (s == WBAD || e - p < 3) continue;
+        int lport = (unsigned char)p[0] | (unsigned char)p[1] << 8;
+        p += 2;
+        const char *remote = p;
+        p += strnlen(p, (size_t)(e - p)) + 1;
+        if (p > e) p = e;
+        pre_p = p; pre_n = (size_t)(e - p);
+        if (fcgi) fcgi_conn(s);
+        else { http_one(s, remote, lport); wclose(s); }
+        pre_n = 0;
+        if (ch_send(wk_ch, 'D', 0, 0)) break;
+    }
+    bb_free(&pl);
+}
+
 /* LbWebClass_Serve factory: the Sub Main of the server lbvc makes; it returns when the server ends */
 void vb_webclass_serve(vbobj factory)
 {
     char **argv; int argc = vb_main_args(&argv);
     int port = 8080, fcgi = 0; long count = -1;
     const char *bind_addr = "127.0.0.1", *fsock = 0;
+    int wport = 0, widx = -1;
     vb_oaddref(factory);
     wc_factory = factory;
     { vbs ap = vb_app_path(); snprintf(srv_root, sizeof srv_root, "%s", vb_stoutf8(ap)); }
@@ -2245,8 +2986,12 @@ void vb_webclass_serve(vbobj factory)
         else if (!strcmp(a, "-r") && i + 1 < argc) snprintf(srv_root, sizeof srv_root, "%s", argv[++i]);
         else if (!strcmp(a, "-a") && i + 1 < argc) snprintf(srv_app, sizeof srv_app, "%s", argv[++i]);
         else if (!strcmp(a, "-n") && i + 1 < argc) count = atol(argv[++i]);
+        else if (!strcmp(a, "-t") && i + 1 < argc) { wk_max = atoi(argv[++i]); if (wk_max < 1) wk_max = 1; }
         else if (!strcmp(a, "-q")) srv_quiet = 1;
         else if (!strcmp(a, "-f")) { fcgi = 1; if (i + 1 < argc && argv[i + 1][0] != '-') fsock = argv[++i]; }
+        else if (!strcmp(a, "-W") && i + 3 < argc) {   /* (Windows: a worker the master started) */
+            wport = atoi(argv[++i]); widx = atoi(argv[++i]); snprintf(sess_cookie, sizeof sess_cookie, "%s", argv[++i]);
+        }
     }
     size_t al = strlen(srv_app);
     while (al && srv_app[al - 1] == '/') srv_app[--al] = 0;
@@ -2257,6 +3002,26 @@ void vb_webclass_serve(vbobj factory)
     WSADATA wd; WSAStartup(MAKEWORD(2, 2), &wd);
 #else
     signal(SIGPIPE, SIG_IGN);
+#endif
+    sess_cookie_init();
+    if (getenv("VBRT_DEBUG")) wk_max = 1;       /* (under the IDE's debugger: one process) */
+#ifdef _WIN32
+    if (wport) {                                /* a worker: to the master, then its connections */
+        wsock ch = socket(AF_INET, SOCK_STREAM, 0);
+        struct sockaddr_in a; memset(&a, 0, sizeof a);
+        a.sin_family = AF_INET; a.sin_port = htons((unsigned short)wport); a.sin_addr.s_addr = inet_addr("127.0.0.1");
+        if (ch != WBAD && !connect(ch, (struct sockaddr *)&a, sizeof a)) {
+            unsigned char x[4] = { (unsigned char)widx, (unsigned char)(widx >> 8), (unsigned char)(widx >> 16), (unsigned char)(widx >> 24) };
+            wk_ch = ch; wk_role = 2;
+            rnd_seed = (unsigned)time(0) ^ (unsigned)GetCurrentProcessId() * 2654435761u;
+            if (!ch_send(ch, 'H', x, 4)) worker_loop(fcgi);
+            wclose(ch);
+        }
+        vb_orelease(factory);
+        return;
+    }
+#else
+    (void)wport; (void)widx;
 #endif
     wsock ls;
     if (fcgi && !fsock) ls = 0;                 /* FCGI_LISTENSOCK_FILENO: the web server's socket */
@@ -2269,13 +3034,23 @@ void vb_webclass_serve(vbobj factory)
         else fprintf(stderr, "http://%s:%d%s/ - the WebClasses of %s\n", strcmp(bind_addr, "0.0.0.0") ? bind_addr : "localhost", port, srv_app, srv_root);
     }
     fflush(stderr);
+    /* several requests at once: workers - not when the web server started this program on its socket (FastCGI
+       without a socket of its own: the web server keeps its processes), nor with -t 1 */
+    if (wk_max > 1 && !(fcgi && !fsock)) {
+        wk_role = 1;
+        master_loop(ls, fcgi, port, count);
+        if (wk_role == 2) worker_loop(fcgi);    /* (the child of fork) */
+        else wclose(ls);
+        vb_orelease(factory);
+        return;
+    }
     while (count != 0) {
         struct sockaddr_storage peer; socklen_t pl = sizeof peer;
         memset(&peer, 0, sizeof peer);
         wsock s = accept(ls, (struct sockaddr *)&peer, &pl);
         if (s == WBAD) { if (errno == EINTR) continue; break; }
         if (fcgi) fcgi_conn(s);
-        else { http_one(s, &peer, port); wclose(s); }
+        else { char remote[64]; peer_text(&peer, remote, sizeof remote); http_one(s, remote, port); wclose(s); }
         if (count > 0) count--;
     }
     wclose(ls);

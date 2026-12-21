@@ -10634,7 +10634,11 @@ def t_webclass57(d):
     assert w.design_windows[m].windowTitle().startswith("Wc57 - WebClass1 (WebClass)")
     p1 = dz.add_template(os.path.join(src, "src", "Page1.htm"))
     p2 = dz.add_template(os.path.join(src, "src", "Page2.htm"))
+    assert (p1.name, p2.name) == ("Template1", "Template2")    # (VB6 tpl57b: Template<n>, then renamed)
+    assert dz.rename(p1, "Page1") is None and dz.rename(p2, "Page2") is None
     assert (p1.name, p1.template, p1.dispid, p2.name, p2.dispid) == ("Page1", "Page1.htm", 1280, "Page2", 1281)
+    # (Phase 57b: the copy as VB6's designer writes it through MSHTML, byte for byte - o2 Page2.htm)
+    assert open(os.path.join(d, "Page2.htm"), "rb").read() == open(os.path.join(src, "vb6", "Page2.htm"), "rb").read()
     assert os.path.isfile(os.path.join(d, "Page1.htm")) and os.path.isfile(os.path.join(d, "Page2.htm"))
     assert p1.original == os.path.join(src, "src", "Page1.htm") and p1.relpath
     info = dz.add_custom("Info")
@@ -10666,15 +10670,9 @@ def t_webclass57(d):
     rows = {dz.list.topLevelItem(i).text(0): dz.list.topLevelItem(i).text(2) for i in range(5)}
     assert rows == {"Body1": "<None>", "Hyperlink1": "Page2", "Hyperlink2": "Info", "Hyperlink3": "Hyperlink3",
                     "Form1": "Form1"}, rows
-    # the copy of the template: the URLs VB6's designer writes (DEV-57 s1), the rest of the file as it was
-    page = open(os.path.join(d, "Page1.htm"), encoding="cp1252").read()
-    for u in ('HREF="WebClass1.ASP?WCI=Page2&amp;WCU"', 'HREF="WebClass1.ASP?WCI=Info&amp;WCU"',
-              'HREF="WebClass1.ASP?WCI=Page1&amp;WCE=Hyperlink3&amp;WCU"',
-              'ACTION="WebClass1.ASP?WCI=Page1&amp;WCE=Form1&amp;WCU"', 'SRC="logo.gif"'):
-        assert u in page, (u, page)
-    vb6 = open(os.path.join(src, "vb6", "Page1.htm"), encoding="cp1252").read()
-    for u in ("WebClass1.ASP?WCI=Page2&amp;WCU", "WebClass1.ASP?WCI=Page1&amp;WCE=Form1&amp;WCU"):
-        assert u in vb6
+    # the copy of the template with the URLs of its connections: VB6's (DEV-57 o2 Page1.htm), byte for byte
+    page = open(os.path.join(d, "Page1.htm"), "rb").read()
+    assert page == open(os.path.join(src, "vb6", "Page1.htm"), "rb").read(), page
     # the tree: the events of the tags under their template, the custom event under its item
     tree = []
 
@@ -10689,14 +10687,14 @@ def t_webclass57(d):
     dz.select("Page1")
     dz.select_tag("Hyperlink2")
     assert dz.disconnect()
-    assert 'HREF="custom.htm"' in open(os.path.join(d, "Page1.htm"), encoding="cp1252").read()
+    assert '<A href="custom.htm">' in open(os.path.join(d, "Page1.htm"), encoding="cp1252").read()
     dz.select_tag("Hyperlink2")
     dz.connect_item("Info")
     # a rename: the URLs follow
     dz.select("Page2")
     assert dz.rename(p2, "Page 2") == WD.MSG_BADNAME and dz.rename(p2, "Info") == WD.MSG_SAMENAME
     assert dz.rename(p2, "PageTwo") is None
-    assert 'HREF="WebClass1.ASP?WCI=PageTwo&amp;WCU"' in open(os.path.join(d, "Page1.htm"), encoding="cp1252").read()
+    assert 'href="WebClass1.ASP?WCI=PageTwo&amp;WCU"' in open(os.path.join(d, "Page1.htm"), encoding="cp1252").read()
     assert dz.rename(p2, "Page2") is None
     # the Properties window: "WebClass1 IWebClass" / "Page1 IWebItem" (VB6 DEV-57)
     dz.select("WebClass1")
@@ -10747,7 +10745,7 @@ def t_webclass57(d):
     url = w.runner.webclass_url
     assert url and url.endswith("/Wc57/WebClass1.ASP"), url
     body = urllib.request.urlopen(url, timeout=30).read().decode("cp1252")
-    assert "<P>Hello, nobody.</P>" in body and 'HREF="WebClass1.ASP?WCI=Page2&amp;WCU="' in body and \
+    assert "<P>Hello, nobody.</P>" in body and 'href="WebClass1.ASP?WCI=Page2&amp;WCU=" ' in body and \
         'ACTION="WebClass1.ASP?WCI=Page1&amp;WCE=Form1&amp;WCU="' in body and "KEPT TAGS" in body, body
     body = urllib.request.urlopen(url + "?WCI=Info", timeout=30).read().decode("cp1252")
     assert "URLFor(Page1)=WebClass1.ASP?WCI=Page1<br>" in body, body
@@ -10783,8 +10781,86 @@ def t_webclass57(d):
     dz.select("Info")
     WD.ask = lambda *a: True
     assert dz.delete()
-    assert dz.model.item("Info") is None and 'HREF="custom.htm"' in open(os.path.join(d, "Page1.htm"), encoding="cp1252").read()
+    assert dz.model.item("Info") is None and '<A href="custom.htm">' in open(os.path.join(d, "Page1.htm"), encoding="cp1252").read()
+    wc57b_designer(dz, w, d, src)
     done(w)
+
+
+def wc57b_designer(dz, w, d, src):
+    """Phase 57b: the designer against VB6 (VB-TESTS/DEV-57/tpl57b): the copies of templates as VB6 writes them
+    through MSHTML (add1, conn2), the tags and their TagType of every kind (conn1, conn2), the anonymous names
+    (tE), the events of IMG / APPLET / OBJECT (Img1Src ...), METHOD=POST and VB6's message, Cut / Copy / Paste of a
+    Custom WebItem, Start IIS / Stop IIS"""
+    from lbstudio import mshtmlfmt, wcmodel as W, webclassdesign as WD
+    tpl = os.path.join(src, "tpl")
+    told = []
+    WD.tell = lambda parent, text, title=WD.TITLE: told.append((title, text))
+    for n in ("tA", "tB", "tC", "tD", "tE"):
+        it = dz.add_template(os.path.join(tpl, "src", n + ".htm"))
+        assert it.name.startswith("Template"), it.name
+        got = open(os.path.join(d, n + ".htm"), "rb").read()
+        assert got == open(os.path.join(tpl, "vb6", n + ".htm"), "rb").read(), (n, got)
+        again = mshtmlfmt.format_template(got.decode("cp1252"))
+        assert again.encode("cp1252") == got, n                    # (VB6 writing it again: the same)
+    assert [t for t, _ in told] == ["WebClass Designer"] * 3, told   # (tB's form, tE's two)
+    assert "The following FORM tag (Second) in the HTML template" in told[2][1] and \
+        "does not specify METHOD=POST. WebClasses require the POST method.\nThe tag will be changed to use METHOD=POST." in told[2][1]
+    # the tags of tA (VB6 conn1): every kind, in the order of the file, the head's SCRIPT / LINK not listed
+    ta = next(i for i in dz.model.templates() if i.template == "tA.htm")
+    tags = [(t.name, t.attribute, t.tagtype) for t in dz.template_tags(ta)]
+    assert tags == [("Body1", "BACKGROUND", 14), ("Hyperlink1", "HREF", 0), ("Form1", "ACTION", 1), ("Input1", "SRC", 20),
+                    ("Img1", "SRC", 2), ("Img1", "DYNSRC", 2), ("Img1", "LOWSRC", 2), ("Img1", "USEMAP", 2),
+                    ("Area1", "HREF", 3), ("Table1", "BACKGROUND", 16), ("Td1", "BACKGROUND", 18),
+                    ("Th1", "BACKGROUND", 17), ("IFrame1", "SRC", 6), ("Embed1", "SRC", 9), ("Applet1", "CODE", 12),
+                    ("Object1", "CODE", 11)], tags
+    te = next(i for i in dz.model.templates() if i.template == "tE.htm")
+    names = [(t.name, t.anon, t.number) for t in dz.template_tags(te) if t.attribute in ("HREF", "ACTION")]
+    assert names == [("Hyperlink1", True, 1), ("Link2", False, 0), ("Hyperlink2", True, 2), ("Form1", True, 1),
+                     ("Second", False, 0)], names
+    dz.select(ta.name)
+    dz.select_tag("Img1", "LOWSRC")
+    e = dz.connect_event()
+    assert e.name == "Img1LowSrc" and e.tagtype == 1 and e.bound[0].suffix == "LowSrc" and e.bound[0].tagtype == 2, e.name
+    dz.select(ta.name)
+    dz.select_tag("Applet1", "CODE")
+    assert dz.connect_event().name == "Applet1Code"
+    dsr = W.WcModel(dz.module.sf).text()
+    assert 'Suffix          =   "LowSrc"' in dsr and 'Suffix          =   "Code"' in dsr
+    # tF: BGSOUND, SCRIPT of the body, ISINDEX (a form), the connections written as VB6 writes them (conn2)
+    tf = dz.add_template(os.path.join(tpl, "src", "tF.htm"))
+    kinds = [(t.name, t.attribute, t.tagtype) for t in dz.template_tags(tf)]
+    assert ("BgSound1", "SRC", 4) in kinds and ("Script1", "SRC", 7) in kinds and ("Form1", "ACTION", 1) in kinds, kinds
+    dz.select(tf.name)
+    assert dz.rename(tf, "Template6") is None or tf.name == "Template6"
+    for nm, at in (("BgSound1", "SRC"), ("Script1", "SRC"), ("Img1", "LOWSRC"), ("Img1", "USEMAP")):
+        dz.select(tf.name)
+        dz.select_tag(nm, at)
+        dz.connect_event()
+    got = open(os.path.join(d, "tF.htm"), "rb").read()
+    assert got == open(os.path.join(tpl, "vb6", "tF_connected.htm"), "rb").read(), got
+    # Cut / Copy / Paste: a Custom WebItem only (VB6 tpl57b)
+    c1 = dz.add_custom("Cust1")
+    dz.select("Cust1")
+    dz.add_event("Ev1")
+    dz.select("Cust1")
+    assert dz.acts["cut"].isEnabled() and dz.acts["copy"].isEnabled()
+    dz.copy()
+    assert dz.acts["paste"].isEnabled()
+    dz.select(ta.name)
+    assert not dz.acts["cut"].isEnabled() and not dz.acts["copy"].isEnabled() and not dz.acts["paste"].isEnabled()
+    dz.select("Custom WebItems")
+    p = dz.paste("Cust2")
+    assert p.name == "Cust2" and [e.name for e in p.events] == ["Ev1"] and p.dispid != c1.dispid and p.diid != c1.diid
+    dz.select("Cust2")
+    assert dz.cut() is not None and dz.model.item("Cust2") is None
+    dz.select("Custom WebItems")
+    assert dz.paste().name == "WebItem1"
+    # Start IIS / Stop IIS on the WebClass: the web server of LinBASIC (VB6: IIS)
+    dz.select("WebClass1")
+    m = dz._tree_menu(dz.tree.visualItemRect(dz.tree.topLevelItem(0)).center())
+    acts = {a.text().split("\t")[0].replace("&", ""): a for a in m.actions() if not a.isSeparator()}
+    assert acts["Start IIS"].isEnabled() and not acts["Stop IIS"].isEnabled(), list(acts)
+    m.close()
 
 
 TESTS = {"t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
