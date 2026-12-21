@@ -1,0 +1,62 @@
+create type 5 flags 0: 0 device True context True level B000
+  flags 0 level B000
+  typeof debug False infoqueue False context infoqueue False
+  set debug 13 Type mismatch True
+  set infoqueue 13 Type mismatch True
+create type 5 flags 2: 80004005 device False context False level 0
+create type 5 flags 22: 80004005 device False context False level 0
+create type 5 flags 21: 0 device True context True level B000
+  flags 21 level B000
+  typeof debug False infoqueue False context infoqueue False
+  set debug 13 Type mismatch True
+  set infoqueue 13 Type mismatch True
+create type 5 flags 40: 80004005 device False context False level 0
+create type 5 flags 42: 80004005 device False context False level 0
+create type 5 flags 800: 887A0004 device False context False level 0
+create type 5 flags 802: 887A0004 device False context False level 0
+create type 2 flags 0: 887A0004 device False context False level 0
+create type 2 flags 2: 887A0004 device False context False level 0
+create type 2 flags 22: 887A0004 device False context False level 0
+create type 2 flags 21: 887A0004 device False context False level 0
+create type 2 flags 40: 887A0004 device False context False level 0
+create type 2 flags 42: 887A0004 device False context False level 0
+create type 2 flags 800: 887A0004 device False context False level 0
+create type 2 flags 802: 887A0004 device False context False level 0
+create type 3 flags 0: 0 device True context True level B000
+  flags 0 level B000
+  typeof debug False infoqueue False context infoqueue False
+  set debug 13 Type mismatch True
+  set infoqueue 13 Type mismatch True
+create type 3 flags 2: 80004005 device False context False level 0
+create type 3 flags 22: 80004005 device False context False level 0
+create type 3 flags 21: 0 device True context True level B000
+  flags 21 level B000
+  typeof debug False infoqueue False context infoqueue False
+  set debug 13 Type mismatch True
+  set infoqueue 13 Type mismatch True
+create type 3 flags 40: 80004005 device False context False level 0
+create type 3 flags 42: 80004005 device False context False level 0
+create type 3 flags 800: 887A0004 device False context False level 0
+create type 3 flags 802: 887A0004 device False context False level 0
+create type 4 flags 0: 80070057 device False context False level 0
+create type 4 flags 2: 80070057 device False context False level 0
+create type 4 flags 22: 80070057 device False context False level 0
+create type 4 flags 21: 80070057 device False context False level 0
+create type 4 flags 40: 80070057 device False context False level 0
+create type 4 flags 42: 80070057 device False context False level 0
+create type 4 flags 800: 80070057 device False context False level 0
+create type 4 flags 802: 80070057 device False context False level 0
+create type 0 flags 0: 80070057 device False context False level 0
+create type 0 flags 2: 80070057 device False context False level 0
+create type 0 flags 22: 80070057 device False context False level 0
+create type 0 flags 21: 80070057 device False context False level 0
+create type 0 flags 40: 80070057 device False context False level 0
+create type 0 flags 42: 80070057 device False context False level 0
+create type 0 flags 800: 80070057 device False context False level 0
+create type 0 flags 802: 80070057 device False context False level 0
+andswapchain debug: 80004005 False 0
+andswapchain: 0 True B000
+DXGIGetDebugInterface1: error 453 Can't find DLL entry point DXGIGetDebugInterface1 in dxgi hr 0 7
+DXGIGetDebugInterface: error 53 File not found: dxgidebug hr 0 7
+CreateDXGIFactory2: error 453 Can't find DLL entry point CreateDXGIFactory2 in dxgi hr 0 7
+D3D11On12CreateDevice: error 453 Can't find DLL entry point D3D11On12CreateDevice in d3d11 hr 0 7

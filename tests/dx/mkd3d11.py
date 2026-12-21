@@ -117,8 +117,8 @@ def in_picture(frm):
     return frm
 
 
-def make(tdir, n, fix=False, inp=False, pic=False):
-    name = 'd11_t%02d' % n + ('f' if fix else '') + ('i' if inp else '') + ('p' if pic else '')
+def make(tdir, n, fix=False, inp=False, pic=False, dbg=False):
+    name = 'd11_t%02d' % n + ('f' if fix else '') + ('i' if inp else '') + ('p' if pic else '') + ('d' if dbg else '')
     out = os.path.join(HERE, name)
     if os.path.isdir(out):
         for f in os.listdir(out):
@@ -137,8 +137,10 @@ def make(tdir, n, fix=False, inp=False, pic=False):
     if pic:
         frm = in_picture(frm)
     # (no debug layer: Windows 7 without the SDK's d3d11_1sdklayers.dll answers E_FAIL to D3D11_CREATE_DEVICE_DEBUG,
-    # not the DXGI_ERROR_SDK_COMPONENT_MISSING the tutorials retry on)
-    frm = frm.replace('#Const DebugBuild = True', '#Const DebugBuild = False')
+    # not the DXGI_ERROR_SDK_COMPONENT_MISSING the tutorials retry on; d11_t01d: the tutorial as it is shipped, with
+    # the debug layer - its error, as Windows 7 gives it)
+    if not dbg:
+        frm = frm.replace('#Const DebugBuild = True', '#Const DebugBuild = False')
     frm, k = re.subn(r'(Private Property Get TimerEx\(\) As Double\n).*?(End Property)',
                      r'\1    TimerEx = D3T_Time()\n\2', frm, flags=re.S)
     assert k <= 1
@@ -176,12 +178,16 @@ def make(tdir, n, fix=False, inp=False, pic=False):
     open(os.path.join(out, name + '.vbp'), 'w', encoding='latin-1', newline='').write(vbp.replace('\n', '\r\n'))
     shutil.copy(os.path.join(HERE, 'd3d11t.bas'), out)
     with open(os.path.join(out, 'test.txt'), 'w') as f:
-        f.write(f"# Phase 58: wqweto's VBD3D11 tutorial {n}{' (its input layout fixed)' if fix else ''} (mkd3d11.py), "
-                f"frame 30 against VB6 + WARP (VB-TESTS/DEV-58/d11)\n")
+        if dbg:
+            f.write(f"# Phase 58b: wqweto's VBD3D11 tutorial {n} as shipped (#Const DebugBuild = True) (mkd3d11.py): "
+                    f"D3D11_CREATE_DEVICE_DEBUG without the SDK's layers, as VB6 + WARP on Windows 7 (VB-TESTS/DEV-58b/d11)\n")
+        else:
+            f.write(f"# Phase 58: wqweto's VBD3D11 tutorial {n}{' (its input layout fixed)' if fix else ''} (mkd3d11.py), "
+                    f"frame 30 against VB6 + WARP (VB-TESTS/DEV-58/d11)\n")
         f.write('d3d11\n')
         if inp:                                 # (X11 only: wlhead has no input devices; the click of the oracle
             f.write('input 49 39 x\n')        # landed at 49, 39 of the client area: 735, 585 twips)
-        if fix or n not in FIX:                 # (9 and 10 as they are: the error, no picture)
+        if (fix or n not in FIX) and not dbg:   # (9 and 10 as they are, 1 with the debug layer: the error, no picture)
             f.write(f'bmptol {name} {TOL.get(name, "2 0")}\n')
     return name
 
@@ -206,3 +212,5 @@ if __name__ == '__main__':
                 print(make(os.path.join(src, d), 7, inp=True))
             if int(m.group(1)) == 2:            # the swap chain of a control: a PictureBox
                 print(make(os.path.join(src, d), 2, pic=True))
+            if int(m.group(1)) == 1:            # as shipped: the debug layer asked (Phase 58b)
+                print(make(os.path.join(src, d), 1, dbg=True))

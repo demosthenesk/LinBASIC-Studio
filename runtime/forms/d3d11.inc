@@ -23,11 +23,17 @@
  *
  * Copyright (C) 2026 Demosthenes Koptsis.
  * GPL-3.0-or-later WITH the LinBASIC Studio Runtime Library Exception (RUNTIME-EXCEPTION). */
+#if !defined(_WIN32) || defined(_WIN64)
+/* 64-bit Windows (Phase 58b): the same objects of ours over Windows' own d3d11.dll, dxgi.dll and d3dcompiler_47.dll -
+   the program's records are 32-bit (VBD3D11 is a type library of 32-bit VB6: its pointers, SIZE_T, HWND are Longs, its
+   pointers VarPtr numbers), Windows' are 64-bit: converted here as on Linux. (32-bit Windows needs none of this: the
+   program calls Windows' Direct3D itself, its records are Windows' own - dll.c) */
 #ifndef _WIN32
 #include <dlfcn.h>
+#include <QtGui/qguiapplication_platform.h>
+#endif
 #include <climits>
 #include <unordered_map>
-#include <QtGui/qguiapplication_platform.h>
 
 #define D3_MAXARR 128                   /* (D3D11: 128 shader resource views, 16 buffers / samplers, 8 render targets) */
 #define D3_MAXIF 24
@@ -67,6 +73,33 @@ static void d3n_release(void *p) { if (p) ((vb_u32 (*)(void *))(*(void ***)p)[2]
 /* ---------------------------------------------------------------- the libraries */
 static void *d3_lib_d3d11, *d3_lib_dxgi, *d3_lib_utils;
 static bool d3_trace() { static int t = -1; if (t < 0) t = getenv("VBRT_TRACE") ? 1 : 0; return t; }
+#ifdef _WIN32
+/* Windows: its own (system32) */
+static void *d3_open(const char *name)
+{
+    HMODULE h = LoadLibraryA(name);
+    if (d3_trace()) fprintf(stderr, "d3d11: %s %s\n", name, h ? "loaded" : "not found");
+    return (void *)h;
+}
+static bool d3_load()
+{
+    static int tried;
+    if (tried) return d3_lib_d3d11 != nullptr;
+    tried = 1;
+    d3_lib_dxgi = d3_open("dxgi.dll");
+    d3_lib_d3d11 = d3_lib_dxgi ? d3_open("d3d11.dll") : nullptr;
+    return d3_lib_d3d11 != nullptr;
+}
+static bool d3_load_compiler()
+{
+    static int tried;
+    if (tried) return d3_lib_utils != nullptr;
+    tried = 1;
+    d3_lib_utils = d3_open("d3dcompiler_47.dll");
+    return d3_lib_utils != nullptr;
+}
+static void *d3_sym(void *lib, const char *name) { return lib ? (void *)GetProcAddress((HMODULE)lib, name) : nullptr; }
+#else
 /* a library of the runtime's Direct3D: LINBASIC_D3D11 (a folder), the program's folder and its lib/ (lbvc --package
    puts them there), the AppImage of LinBASIC Studio (the IDE runs the program: $APPDIR/usr/lib), the cache
    packaging/build-d3d11.sh builds them into (LINBASIC_D3D11_CACHE, ~/.cache/linbasic-studio/d3d11: LinBASIC Studio
@@ -128,6 +161,7 @@ static bool d3_load_compiler()
     return d3_lib_utils != nullptr;
 }
 static void *d3_sym(void *lib, const char *name) { return lib ? dlsym(lib, name) : nullptr; }
+#endif
 
 /* ---------------------------------------------------------------- objects */
 static vb_i32 VB_STDCALL d3_qi(d3if *self, const void *riid, void **pv);
@@ -319,6 +353,7 @@ static void d3_out_obj(vb_dllarg *a, d3if *f)
     else if (f) vb_orelease(&f->w->h);
 }
 
+#ifndef _WIN32
 /* ---------------------------------------------------------------- the windows of the swap chains
  * DXVK's native window system takes for an HWND a pointer to one of these (its include/native/wsi): the X11 window or
  * the Wayland surface, its size in pixels, and whether it is minimized (no present then). They are never freed: a swap
@@ -634,6 +669,28 @@ static void d3wl_place(d3_win *dw)
     d3wl.flush(dw->ww.display);
 }
 
+#else
+/* ---------------------------------------------------------------- the windows of the swap chains (Windows)
+ * the program's HWND is a window of Windows: as it is, but for a PictureBox with a border the window inside the border
+ * (VB6's client area of it) and for a form: Qt paints no more over what DXGI presents (realdc.inc) */
+static vb_i64 rdc_mark_native(vb_i64 v);
+static std::map<void *, vb_i32> d3_win_inner;        /* the window inside a border -> the program's HWND */
+static void *d3_hwnd_in(vb_i32 h)
+{
+    if (!h) return nullptr;
+    if (vb_i64 in = rdc_mark_native(h)) { d3_win_inner[(void *)(intptr_t)in] = h; return (void *)(intptr_t)in; }
+    return (void *)(intptr_t)h;
+}
+static vb_i32 d3_hwnd_out(const void *p)
+{
+    auto it = d3_win_inner.find((void *)p);
+    return it != d3_win_inner.end() ? it->second : (vb_i32)(intptr_t)p;
+}
+static void d3_chain_add(void *, void *) {}
+static bool d3_chain_dead(d3if *) { return false; }
+static void d3_chain_forget(void *) {}
+#endif
+
 /* ---------------------------------------------------------------- the records of two layouts
  * vbX: the record as the program has it (the type library: 32-bit, VB6 layout - dll.c gives it so); nX: native */
 #pragma pack(push, 4)
@@ -662,9 +719,15 @@ struct nMACRO { const char *name, *def; };
 static_assert(sizeof(vbSUBRES) == 12 && sizeof(vbINELEM) == 28 && sizeof(vbSOENTRY) == 16 && sizeof(vbSCDESC) == 60 &&
               sizeof(vbADESC) == 296 && sizeof(vbODESC) == 92 && sizeof(vbMRECT) == 8 && sizeof(vbPRESENT) == 16,
               "the 32-bit records of the type library");
+#ifdef _WIN32
+static_assert(sizeof(nSUBRES) == 16 && sizeof(nINELEM) == 32 && sizeof(nSOENTRY) == 24 && sizeof(nSCDESC) == 72 &&
+              offsetof(nADESC, flags) == 304 && sizeof(nODESC) == 96 && sizeof(nMRECT) == 16 && sizeof(nPRESENT) == 32,
+              "the records of 64-bit Windows (d3d11.h, dxgi.h: WCHAR of 2 bytes)");
+#else
 static_assert(sizeof(nSUBRES) == 16 && sizeof(nINELEM) == 32 && sizeof(nSOENTRY) == 24 && sizeof(nSCDESC) == 72 &&
               offsetof(nADESC, flags) == 560 && sizeof(nODESC) == 160 && sizeof(nMRECT) == 16 && sizeof(nPRESENT) == 32,
               "the 64-bit records of DXVK-native (d3d11.h, dxgi.h)");
+#endif
 static vb_u32 d3_u32(size_t v) { return v > 0xFFFFFFFFu ? 0xFFFFFFFFu : (vb_u32)v; }   /* (a SIZE_T for 32 bits) */
 static void d3_wcs16(vb_u16 *d, const wchar_t *s, int n)   /* WCHAR of DXVK-native (4 bytes) -> UTF-16 of VB6 */
 {
@@ -1253,7 +1316,8 @@ static void *d3a_obj(vb_dllarg *a, const unsigned char *guid)
     }
     return nullptr;
 }
-/* the adapter of a software rasterizer for D3D_DRIVER_TYPE_WARP / REFERENCE / SOFTWARE: Mesa's lavapipe (llvmpipe),
+#ifndef _WIN32
+/* the adapter of a software rasterizer for D3D_DRIVER_TYPE_WARP / NULL / SOFTWARE: Mesa's lavapipe (llvmpipe),
    when Vulkan has it; 0 else (DXVK's first adapter) */
 static void *d3_warp_adapter()
 {
@@ -1274,6 +1338,7 @@ static void *d3_warp_adapter()
     d3n_release(f);
     return found;
 }
+#endif
 typedef vb_i32 (*D3CreateDev)(void *, uint32_t, void *, uint32_t, const void *, uint32_t, uint32_t, void **, uint32_t *, void **);
 /* D3D11CreateDevice(pAdapter, DriverType, Software, Flags, pFeatureLevels, FeatureLevels, SDKVersion, ppDevice,
    pFeatureLevel, ppImmediateContext); D3D11CreateDeviceAndSwapChain(... SDKVersion, pSwapChainDesc, ppSwapChain,
@@ -1283,12 +1348,36 @@ static vb_i64 d3_create(vb_i32 argc, vb_dllarg *a, bool sc)
     if (argc < (sc ? 12 : 10)) return D3_E_INVALIDARG;
     if (!d3_load()) { d3_nofile("d3d11"); return 0; }
     void *adapter = d3a_obj(&a[0], d3guid_IDXGIAdapter), *warp = nullptr;
-    uint32_t type = (uint32_t)d3a_int(&a[1]);
-    if (!adapter && (type == 5 || type == 2 || type == 4)) {   /* WARP, REFERENCE, SOFTWARE: the software rasterizer */
+    uint32_t type = (uint32_t)d3a_int(&a[1]), flags = (uint32_t)d3a_int(&a[3]);
+    int o = sc ? 2 : 0;                         /* (ppDevice ... after the swap chain's two) */
+#ifndef _WIN32
+    /* what Windows 7 without the SDK answers before it makes a device (VB-TESTS/DEV-58b/dbg): no driver type and no
+       adapter, SOFTWARE without its module: E_INVALIDARG; REFERENCE (d3d11ref.dll is the SDK's): DXGI_ERROR_UNSUPPORTED;
+       WARP and NULL have no video (D3D11_CREATE_DEVICE_VIDEO_SUPPORT): DXGI_ERROR_UNSUPPORTED; DEBUG and DEBUGGABLE need
+       the SDK's layers (d3d11_1sdklayers.dll): E_FAIL - not DXGI_ERROR_SDK_COMPONENT_MISSING, which the tutorials of
+       VBD3D11 retry on. Nothing made then, *pFeatureLevel 0 */
+    vb_i32 early = 0;
+    if (!adapter && (type == 0 || (type == 4 && !d3a_int(&a[2])))) early = D3_E_INVALIDARG;
+    else if (!adapter && type == 2) early = D3_DXGI_UNSUPPORTED;
+    else if (!adapter && (type == 5 || type == 3) && (flags & 0x800)) early = D3_DXGI_UNSUPPORTED;
+    else if (flags & 0x42) early = D3_E_FAIL;
+    if (early) {
+        if (d3_trace()) fprintf(stderr, "d3d11: D3D11CreateDevice%s type %u flags %x: %08x (as Windows 7)\n",
+                                sc ? "AndSwapChain" : "", type, flags, (unsigned)early);
+        if (sc) d3_out_obj(&a[8], nullptr);
+        d3_out_obj(&a[7 + o], nullptr);
+        if (vb_u32 *p = (vb_u32 *)d3a_ptr(&a[8 + o])) *p = 0;
+        d3_out_obj(&a[9 + o], nullptr);
+        return early;
+    }
+    if (!adapter && (type == 5 || type == 3 || type == 4)) {   /* WARP, NULL, SOFTWARE: the software rasterizer */
         if ((warp = d3_warp_adapter())) { adapter = warp; type = 0; }
         else type = 1;
     }
-    int o = sc ? 2 : 0;                         /* (ppDevice ... after the swap chain's two) */
+    void *soft = nullptr;
+#else
+    void *soft = (void *)(intptr_t)d3a_int(&a[2]);   /* (Windows answers itself: its debug layer, WARP, REFERENCE ...) */
+#endif
     void *dev = nullptr, *ctx = nullptr, *chain = nullptr;
     uint32_t fl = 0;
     bool want_dev = d3a_ptr(&a[7 + o]) != nullptr, want_ctx = d3a_ptr(&a[9 + o]) != nullptr;
@@ -1299,7 +1388,7 @@ static vb_i64 d3_create(vb_i32 argc, vb_dllarg *a, bool sc)
     bool want_chain = sc && d3a_ptr(&a[8]);
     /* (AndSwapChain: the device, then the swap chain of its factory - as Windows makes it - with the samples the device
        has, multisampling above) */
-    hr = f ? f(adapter, type, nullptr, (uint32_t)d3a_int(&a[3]), d3a_ptr(&a[4]), (uint32_t)d3a_int(&a[5]),
+    hr = f ? f(adapter, type, soft, flags, d3a_ptr(&a[4]), (uint32_t)d3a_int(&a[5]),
                (uint32_t)d3a_int(&a[6]), (want_dev || want_chain) ? &dev : nullptr, &fl, want_ctx ? &ctx : nullptr) : D3_E_FAIL;
     if (hr >= 0 && want_chain && dev) {
         nSCDESC n{};
@@ -1336,27 +1425,21 @@ static vb_i64 d3_create(vb_i32 argc, vb_dllarg *a, bool sc)
 }
 static vb_i64 d3_D3D11CreateDevice(vb_i32 argc, vb_dllarg *a) { return d3_create(argc, a, false); }
 static vb_i64 d3_D3D11CreateDeviceAndSwapChain(vb_i32 argc, vb_dllarg *a) { return d3_create(argc, a, true); }
-/* CreateDXGIFactory(riid, ppFactory), CreateDXGIFactory1 (riid, ppFactory), CreateDXGIFactory2(Flags, riid, ppFactory) */
-static vb_i64 d3_factory(vb_i32 argc, vb_dllarg *a, const char *name, int first)
+/* CreateDXGIFactory(riid, ppFactory), CreateDXGIFactory1(riid, ppFactory). (CreateDXGIFactory2 and
+   DXGIGetDebugInterface1 are entries of Windows 8.1's dxgi.dll: not in Windows 7's, so error 453 as VB6 gives there -
+   dll.c win_libs; VB-TESTS/DEV-58b/dbg) */
+static vb_i64 d3_factory(vb_i32 argc, vb_dllarg *a, const char *name)
 {
-    if (argc < first + 2) return D3_E_INVALIDARG;
+    if (argc < 2) return D3_E_INVALIDARG;
     if (!d3_load()) { d3_nofile("dxgi"); return 0; }
-    const unsigned char *riid = (const unsigned char *)d3a_ptr(&a[first]);
+    const unsigned char *riid = (const unsigned char *)d3a_ptr(&a[0]);
     void *f = nullptr;
-    vb_i32 hr;
-    if (first) hr = ((vb_i32 (*)(uint32_t, const void *, void **))d3_sym(d3_lib_dxgi, name))((uint32_t)d3a_int(&a[0]), riid, &f);
-    else hr = ((vb_i32 (*)(const void *, void **))d3_sym(d3_lib_dxgi, name))(riid, &f);
-    d3_out_obj(&a[first + 1], d3_wrap(f, riid));
+    vb_i32 hr = ((vb_i32 (*)(const void *, void **))d3_sym(d3_lib_dxgi, name))(riid, &f);
+    d3_out_obj(&a[1], d3_wrap(f, riid));
     return hr;
 }
-static vb_i64 d3_CreateDXGIFactory(vb_i32 argc, vb_dllarg *a) { return d3_factory(argc, a, "CreateDXGIFactory", 0); }
-static vb_i64 d3_CreateDXGIFactory1(vb_i32 argc, vb_dllarg *a) { return d3_factory(argc, a, "CreateDXGIFactory1", 0); }
-static vb_i64 d3_CreateDXGIFactory2(vb_i32 argc, vb_dllarg *a) { return d3_factory(argc, a, "CreateDXGIFactory2", 1); }
-static vb_i64 d3_DXGIGetDebugInterface1(vb_i32 argc, vb_dllarg *a)   /* (no debug layer of DXGI: E_NOINTERFACE) */
-{
-    if (argc >= 3) d3_out_obj(&a[2], nullptr);
-    return D3_E_NOINTERFACE;
-}
+static vb_i64 d3_CreateDXGIFactory(vb_i32 argc, vb_dllarg *a) { return d3_factory(argc, a, "CreateDXGIFactory"); }
+static vb_i64 d3_CreateDXGIFactory1(vb_i32 argc, vb_dllarg *a) { return d3_factory(argc, a, "CreateDXGIFactory1"); }
 
 /* ---------------------------------------------------------------- HLSL (vkd3d-utils: the functions of d3dcompiler_47)
  * The include handler of D3DCompileFromFile and of D3D_COMPILE_STANDARD_FILE_INCLUDE (1): a file relative to the
@@ -1482,6 +1565,523 @@ static vb_i64 d3_D3DCompile(vb_i32 argc, vb_dllarg *a)
                       d3a_astr(&a[5]), d3a_astr(&a[6]), (uint32_t)d3a_int(&a[7]), (uint32_t)d3a_int(&a[8]),
                       &a[two ? 12 : 9], &a[two ? 13 : 10]);
 }
+/* ---------------------------------------------------------------- D3DReflect (Phase 58b)
+ * ID3D11ShaderReflection of vkd3d-utils (ms_abi COM, 64-bit records) as a VB6 program reaches it: VBD3D11 has no
+ * interface for it, so a program calls it through DispCallFunc of oleaut32 (d3_DispCallFunc) with the numbers it has -
+ * the reflection an object of the runtime (ObjPtr number, or an As IUnknown variable), its constant buffers,
+ * variables and types numbers of the map of their native objects (no reference counts, as on Windows: they live as
+ * long as the reflection). The records come back in VB6's 32-bit layout, their strings and DefaultValue numbers of
+ * the map. What vkd3d leaves out, as d3dcompiler_47 of Windows 7 (6.3.9600) gives it (VB-TESTS/DEV-58b/refl):
+ * GetMinFeatureLevel and GetRequiresFlags from the bytecode, E_NOINTERFACE (and 0) for an IID it has not, IUnknown. */
+static const unsigned char d3r_iid_refl[16] = { 0xA1, 0x6C, 0x53, 0x8D, 0xCA, 0x0C, 0x56, 0x49,
+                                                 0xA8, 0x37, 0x78, 0x69, 0x63, 0x75, 0x55, 0x84 };
+enum { D3R_CB = 1, D3R_VAR, D3R_TYPE };
+struct d3r { vbobjh h; void *nat; QByteArray *code; std::vector<vb_i32> *kids; };
+static std::unordered_set<const d3r *> d3r_live;
+struct d3rkid { int kind; void *nat; int owners; };
+static std::unordered_map<vb_i32, d3rkid> d3r_kids;   /* the number of a native child -> what it is */
+#define D3RN(ret, p, k, ...) ((ret (D3MS *)(void *, ##__VA_ARGS__))(*(void ***)(p))[k])
+static void d3r_clear(vbobj o)
+{
+    d3r *r = (d3r *)o;
+    d3r_live.erase(r);
+    if (r->kids)
+        for (vb_i32 n : *r->kids) {
+            auto it = d3r_kids.find(n);
+            if (it != d3r_kids.end() && --it->second.owners <= 0) d3r_kids.erase(it);
+        }
+    delete r->kids; r->kids = nullptr;
+    if (r->nat) D3RN(vb_u32, r->nat, 2)(r->nat);
+    r->nat = nullptr;
+    delete r->code; r->code = nullptr;
+}
+static const vb_class d3r_class = { "Unknown", (vb_i32)sizeof(d3r), 0, 0, d3r_clear, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+/* the number of a child (a constant buffer, variable, type) the reflection gave */
+static vb_i32 d3r_num(d3r *r, int kind, void *p)
+{
+    if (!p) return 0;
+    vb_i32 n = vb_varptr(p, 16);
+    auto it = d3r_kids.find(n);
+    if (it == d3r_kids.end() || it->second.nat != p) {
+        d3r_kids[n] = d3rkid{ kind, p, 0 };
+        it = d3r_kids.find(n);
+    }
+    it->second.kind = kind;
+    if (r && r->kids && std::find(r->kids->begin(), r->kids->end(), n) == r->kids->end()) {
+        r->kids->push_back(n);
+        it->second.owners++;
+    }
+    return n;
+}
+static vb_i32 d3r_str(const char *s) { return s ? vb_varptr(s, (vb_i32)strlen(s) + 1) : 0; }
+/* the native records of d3d11shader.h (64-bit) */
+struct nRSHADER { uint32_t ver; const char *creator; uint32_t rest[36]; };
+struct nRBUF { const char *name; uint32_t type, vars, size, flags; };
+struct nRVAR { const char *name; uint32_t start, size, flags; void *def; uint32_t stex, ntex, ssamp, nsamp; };
+struct nRTYPE { uint32_t cls, type, rows, cols, elems, members, offset; const char *name; };
+struct nRBIND { const char *name; uint32_t type, point, count, flags, ret, dim, samples, space, id; };
+struct nRSIG { const char *name; uint32_t index, reg, sv, comp; uint8_t mask, rw; uint32_t stream, minprec; };
+static_assert(sizeof(nRSHADER) == 160 && sizeof(nRBUF) == 24 && sizeof(nRVAR) == 48 && sizeof(nRTYPE) == 40 &&
+              offsetof(nRBIND, space) == 36 && sizeof(nRSIG) == 40, "the records of d3d11shader.h (64-bit)");
+/* a chunk of the DXBC container (0: none) */
+static const unsigned char *d3r_chunk(const QByteArray *code, const char *tag, uint32_t *len)
+{
+    if (!code || code->size() < 32 || memcmp(code->constData(), "DXBC", 4)) return nullptr;
+    const unsigned char *b = (const unsigned char *)code->constData();
+    uint32_t n, total = (uint32_t)code->size();
+    memcpy(&n, b + 28, 4);
+    for (uint32_t i = 0; i < n && 32 + 4 * i + 4 <= total; i++) {
+        uint32_t off;
+        memcpy(&off, b + 32 + 4 * i, 4);
+        if (off + 8 > total) continue;
+        if (!memcmp(b + off, tag, 4)) {
+            memcpy(len, b + off + 4, 4);
+            if (off + 8 + *len > total) return nullptr;
+            return b + off + 8;
+        }
+    }
+    return nullptr;
+}
+/* GetRequiresFlags: D3D_SHADER_REQUIRES_* - the shader's feature flags (SFI0; bit 2 there is the raw / structured
+   buffers of shader model 4, not a requirement) and forceEarlyDepthStencil of its dcl_globalFlags */
+__attribute__((unused)) static vb_u64 d3r_requires(const QByteArray *code)
+{
+    uint32_t n = 0;
+    vb_u64 r = 0;
+    if (const unsigned char *s = d3r_chunk(code, "SFI0", &n)) if (n >= 8) { memcpy(&r, s, 8); r &= ~(vb_u64)2; }
+    const unsigned char *t = d3r_chunk(code, "SHEX", &n);
+    if (!t) t = d3r_chunk(code, "SHDR", &n);
+    if (t && n >= 12) {                         /* (the declarations: dcl_globalFlags is one of the first) */
+        uint32_t len = 0;
+        memcpy(&len, t + 4, 4);
+        for (uint32_t i = 2; i < len && i < n / 4 && i < 64; ) {
+            uint32_t tok;
+            memcpy(&tok, t + 4 * i, 4);
+            uint32_t op = tok & 0x7FF, sz = (tok >> 24) & 0x7F;
+            if (op == 0x6A && (tok & (1u << 13))) r |= 2;   /* (D3D10_SB_OPCODE_DCL_GLOBAL_FLAGS: forceEarlyDepthStencil) */
+            if (op == 0x6A) break;
+            if (!sz) break;
+            i += sz;
+        }
+    }
+    return r;
+}
+/* GetMinFeatureLevel: of the shader model (5: 11_0, 4.1: 10_1, 4.0: 10_0); a shader of 4.0 for feature level 9 (its
+   Aon9 chunk: the shader of Direct3D 9 at the offset of its fourth word) - x.2.0: 9_1, x.2.x: 9_3 */
+__attribute__((unused)) static vb_u32 d3r_minlevel(const QByteArray *code, uint32_t ver)
+{
+    uint32_t n = 0;
+    uint32_t major = (ver >> 4) & 0xF, minor = ver & 0xF;
+    if (const unsigned char *a9 = d3r_chunk(code, "Aon9", &n)) {
+        uint32_t off = 0, tok = 0;
+        if (n >= 16) memcpy(&off, a9 + 12, 4);
+        if (off + 4 <= n) memcpy(&tok, a9 + off, 4);
+        return (tok & 0xFF) >= 1 ? 0x9300 : 0x9100;
+    }
+    if (major >= 5) return 0xB000;
+    if (major == 4 && minor >= 1) return 0xA100;
+    return 0xA000;
+}
+/* D3DReflect(pSrcData, SrcDataSize, pInterface, ppReflector): ppReflector a Long (the ObjPtr number) or an object
+   variable */
+static vb_i64 d3r_reflect(vb_i32 argc, vb_dllarg *a, void *f)
+{
+    if (argc < 4) return D3_E_INVALIDARG;
+    const void *data = d3a_ptr(&a[0]);
+    size_t size = (size_t)(vb_u32)d3a_int(&a[1]);
+    const unsigned char *iid = (const unsigned char *)d3a_ptr(&a[2]);
+#ifdef _WIN32
+    /* (Windows: d3dcompiler_47 answers itself - another IID, IUnknown; ppReflector 0 where it wrote 0) */
+    void *nat = (void *)1;
+    vb_i32 hr = ((vb_i32 (D3MS *)(const void *, size_t, const void *, void **))f)(data, size, iid, &nat);
+    if (hr < 0 || nat == (void *)1 || !nat) {
+        if (!nat) d3_out_obj(&a[3], nullptr);
+        return hr < 0 ? hr : D3_E_FAIL;
+    }
+#else
+    void *nat = nullptr;
+    vb_i32 hr = ((vb_i32 (D3MS *)(const void *, size_t, const void *, void **))f)(data, size, d3r_iid_refl, &nat);
+    if (hr < 0 || !nat) return hr;              /* (the bytecode is wrong: ppReflector as it was) */
+#endif
+    if (!iid || (memcmp(iid, d3r_iid_refl, 16) && memcmp(iid, d3_iid_unknown, 16))) {
+        D3RN(vb_u32, nat, 2)(nat);              /* (another interface: E_NOINTERFACE, ppReflector 0 - Windows 7) */
+        d3_out_obj(&a[3], nullptr);
+        return D3_E_NOINTERFACE;
+    }
+    /* (one reference, the caller's - not vb_onew's temporary of the statement, which a procedure of the program keeps
+       until it returns: the counts AddRef / Release give are VB6's) */
+    d3r *r = (d3r *)calloc(1, sizeof(d3r));
+    if (!r) { D3RN(vb_u32, nat, 2)(nat); return D3_E_OUTOFMEMORY; }
+    r->h.cls = &d3r_class;
+    r->h.refs = 1;
+    vbobj o = &r->h;
+    r->nat = nat;
+    r->code = new QByteArray((const char *)data, (int)qMin<size_t>(size, 0x7FFF0000));
+    r->kids = new std::vector<vb_i32>();
+    d3r_live.insert(r);
+    vb_i32 num = vb_objptr(o, nullptr);
+    if (a[3].kind == VBD_OREF && a[3].p) {
+        vb_oset((vbobj *)a[3].p, o);
+        vb_orelease(o);
+    } else if (void *pp = vb_dllarg_ptr(&a[3], 4)) memcpy(pp, &num, 4);
+    else vb_orelease(o);
+    return hr;
+}
+/* the reflection of a number DispCallFunc was given (its ObjPtr number), or 0 */
+static d3r *d3r_of(vb_i64 v)
+{
+    if (!v || (vb_u64)v >= 0x100000000ull) return nullptr;
+    vbobj o = vb_objptr_obj((vb_i32)v);
+    o = o ? vb_oid(o) : nullptr;
+    return o && d3r_live.count((const d3r *)o) ? (d3r *)o : nullptr;
+}
+static void *d3r_kid(vb_i64 v, int *kind)
+{
+    auto it = (vb_u64)v < 0x100000000ull ? d3r_kids.find((vb_i32)v) : d3r_kids.end();
+    if (it == d3r_kids.end()) return nullptr;
+    *kind = it->second.kind;
+    return it->second.nat;
+}
+static d3r *d3r_owner(vb_i32 n)                 /* (the reflection a child belongs to: for the numbers it gives) */
+{
+    for (const d3r *r : d3r_live) if (r->kids && std::find(r->kids->begin(), r->kids->end(), n) != r->kids->end()) return (d3r *)r;
+    return nullptr;
+}
+static vb_i32 d3r_sig(void *nat, int k, vb_i64 index, vb_i64 out)
+{
+    vb_u32 *s = (vb_u32 *)d3_ptr(out);
+    nRSIG n;
+    memset(&n, 0, sizeof n);
+    vb_i32 hr = D3RN(vb_i32, nat, k, uint32_t, void *)(nat, (uint32_t)index, s ? &n : nullptr);
+    if (s && hr >= 0) {
+        s[0] = (vb_u32)d3r_str(n.name); s[1] = n.index; s[2] = n.reg; s[3] = n.sv; s[4] = n.comp;
+        ((vb_u8 *)s)[20] = n.mask; ((vb_u8 *)s)[21] = n.rw;
+        s[6] = n.stream; s[7] = n.minprec;
+    }
+    return hr;
+}
+static vb_i32 d3r_bind(void *nat, vb_i32 hr, const nRBIND &n, vb_u32 *s)
+{
+    if (s && hr >= 0) {
+        s[0] = (vb_u32)d3r_str(n.name); s[1] = n.type; s[2] = n.point; s[3] = n.count; s[4] = n.flags; s[5] = n.ret;
+        s[6] = n.dim; s[7] = n.samples;
+    }
+    (void)nat;
+    return hr;
+}
+/* a member of ID3D11ShaderReflection (slot k) with the program's arguments */
+static vb_i64 d3r_call(d3r *r, int k, const vb_i64 *x, int n)
+{
+    void *p = r->nat;
+    vb_i64 x0 = n > 0 ? x[0] : 0, x1 = n > 1 ? x[1] : 0, x2 = n > 2 ? x[2] : 0;
+    switch (k) {
+    case 0: {                                   /* QueryInterface: the reflection itself, for IUnknown and its IID */
+        const unsigned char *iid = (const unsigned char *)d3_ptr(x0);
+        vb_i32 *out = (vb_i32 *)d3_ptr(x1);
+        if (!out) return D3_E_POINTER;
+        if (iid && (!memcmp(iid, d3r_iid_refl, 16) || !memcmp(iid, d3_iid_unknown, 16))) {
+            vb_oaddref(&r->h);
+            *out = vb_objptr(&r->h, nullptr);
+            return D3_S_OK;
+        }
+        *out = 0;
+        return D3_E_NOINTERFACE;
+    }
+    case 1: vb_oaddref(&r->h); return (vb_u32)r->h.refs;
+    case 2: { vb_i32 c = r->h.refs - 1; vb_orelease(&r->h); return (vb_u32)(c < 0 ? 0 : c); }
+    case 3: {                                   /* GetDesc */
+        vb_u32 *s = (vb_u32 *)d3_ptr(x0);
+        nRSHADER d;
+        memset(&d, 0, sizeof d);
+        vb_i32 hr = D3RN(vb_i32, p, 3, void *)(p, s ? &d : nullptr);
+        if (s && hr >= 0) { s[0] = d.ver; s[1] = (vb_u32)d3r_str(d.creator); memcpy(s + 2, d.rest, sizeof d.rest); }
+        return hr;
+    }
+    case 4: return d3r_num(r, D3R_CB, D3RN(void *, p, 4, uint32_t)(p, (uint32_t)x0));
+    case 5: return d3r_num(r, D3R_CB, D3RN(void *, p, 5, const char *)(p, (const char *)d3_ptr(x0)));
+    case 6: {                                   /* GetResourceBindingDesc */
+        vb_u32 *s = (vb_u32 *)d3_ptr(x1);
+        nRBIND b;
+        memset(&b, 0, sizeof b);
+        return d3r_bind(p, D3RN(vb_i32, p, 6, uint32_t, void *)(p, (uint32_t)x0, s ? &b : nullptr), b, s);
+    }
+    case 7: case 8: case 9: return d3r_sig(p, k, x0, x1);   /* Get(Input|Output|PatchConstant)ParameterDesc */
+    case 10: return d3r_num(r, D3R_VAR, D3RN(void *, p, 10, const char *)(p, (const char *)d3_ptr(x0)));
+    case 11: {                                  /* GetResourceBindingDescByName */
+        vb_u32 *s = (vb_u32 *)d3_ptr(x1);
+        nRBIND b;
+        memset(&b, 0, sizeof b);
+        return d3r_bind(p, D3RN(vb_i32, p, 11, const char *, void *)(p, (const char *)d3_ptr(x0), s ? &b : nullptr), b, s);
+    }
+    case 12: case 13: case 14: case 15: case 16: case 17: case 18:   /* the counts, GetGSInputPrimitive, IsSampleFrequency... */
+        return (vb_u32)D3RN(uint32_t, p, k)(p);
+#ifdef _WIN32
+    case 19: {                                  /* GetMinFeatureLevel (d3dcompiler_47's own) */
+        vb_u32 *lv = (vb_u32 *)d3_ptr(x0);
+        uint32_t l = 0;
+        vb_i32 hr = D3RN(vb_i32, p, 19, uint32_t *)(p, lv ? &l : nullptr);
+        if (lv) *lv = l;
+        return hr;
+    }
+    case 21: return (vb_i64)D3RN(vb_u64, p, 21)(p);
+    case 20: {                                  /* GetThreadGroupSize */
+        uint32_t tx = 0, ty = 0, tz = 0;
+        vb_u32 *px = (vb_u32 *)d3_ptr(x0), *py = (vb_u32 *)d3_ptr(x1), *pz = (vb_u32 *)d3_ptr(x2);
+        uint32_t t = D3RN(uint32_t, p, 20, uint32_t *, uint32_t *, uint32_t *)(p, &tx, &ty, &tz);
+        if (px) *px = tx;
+        if (py) *py = ty;
+        if (pz) *pz = tz;
+        return t;
+    }
+#else
+    case 19: {                                  /* GetMinFeatureLevel */
+        vb_u32 *lv = (vb_u32 *)d3_ptr(x0);
+        if (!lv) return D3_E_INVALIDARG;
+        nRSHADER d;
+        memset(&d, 0, sizeof d);
+        D3RN(vb_i32, p, 3, void *)(p, &d);
+        *lv = d3r_minlevel(r->code, d.ver);
+        return D3_S_OK;
+    }
+    case 20: {                                  /* GetThreadGroupSize */
+        uint32_t tx = 0, ty = 0, tz = 0;
+        vb_u32 *px = (vb_u32 *)d3_ptr(x0), *py = (vb_u32 *)d3_ptr(x1), *pz = (vb_u32 *)d3_ptr(x2);
+        uint32_t t = D3RN(uint32_t, p, 20, uint32_t *, uint32_t *, uint32_t *)(p, &tx, &ty, &tz);
+        if (px) *px = tx;
+        if (py) *py = ty;
+        if (pz) *pz = tz;
+        return t;
+    }
+    case 21: return (vb_i64)d3r_requires(r->code);   /* GetRequiresFlags */
+#endif
+    }
+    return D3_E_NOTIMPL;
+}
+/* a member of a constant buffer, variable or type (no IUnknown: slot 0 is GetDesc) */
+static vb_i64 d3r_kidcall(vb_i32 num, int kind, void *p, int k, const vb_i64 *x, int n)
+{
+    d3r *r = d3r_owner(num);
+    vb_i64 x0 = n > 0 ? x[0] : 0;
+    if (kind == D3R_CB) {
+        if (k == 0) {
+            vb_u32 *s = (vb_u32 *)d3_ptr(x0);
+            nRBUF b;
+            memset(&b, 0, sizeof b);
+            vb_i32 hr = D3RN(vb_i32, p, 0, void *)(p, s ? &b : nullptr);
+            if (s && hr >= 0) { s[0] = (vb_u32)d3r_str(b.name); s[1] = b.type; s[2] = b.vars; s[3] = b.size; s[4] = b.flags; }
+            return hr;
+        }
+        if (k == 1) return d3r_num(r, D3R_VAR, D3RN(void *, p, 1, uint32_t)(p, (uint32_t)x0));
+        if (k == 2) return d3r_num(r, D3R_VAR, D3RN(void *, p, 2, const char *)(p, (const char *)d3_ptr(x0)));
+    } else if (kind == D3R_VAR) {
+        if (k == 0) {
+            vb_u32 *s = (vb_u32 *)d3_ptr(x0);
+            nRVAR v;
+            memset(&v, 0, sizeof v);
+            vb_i32 hr = D3RN(vb_i32, p, 0, void *)(p, s ? &v : nullptr);
+            if (s && hr >= 0) {
+                s[0] = (vb_u32)d3r_str(v.name); s[1] = v.start; s[2] = v.size; s[3] = v.flags;
+                s[4] = v.def ? (vb_u32)vb_varptr(v.def, (vb_i32)qMax<uint32_t>(v.size, 1)) : 0;
+                s[5] = v.stex; s[6] = v.ntex; s[7] = v.ssamp; s[8] = v.nsamp;
+            }
+            return hr;
+        }
+        if (k == 1) return d3r_num(r, D3R_TYPE, D3RN(void *, p, 1)(p));
+        if (k == 2) return d3r_num(r, D3R_CB, D3RN(void *, p, 2)(p));
+#ifdef _WIN32
+        if (k == 3) return (vb_u32)D3RN(uint32_t, p, 3, uint32_t)(p, (uint32_t)x0);
+#endif
+        if (k == 3) {                           /* GetInterfaceSlot: -1 for a variable of no interface (Windows 7) */
+            nRVAR v;
+            memset(&v, 0, sizeof v);
+            if (D3RN(vb_i32, p, 0, void *)(p, &v) < 0) return 0xFFFFFFFFu;
+            nRTYPE t;
+            memset(&t, 0, sizeof t);
+            void *ty = D3RN(void *, p, 1)(p);
+            if (!ty || D3RN(vb_i32, ty, 0, void *)(ty, &t) < 0 || t.cls != 7 /* D3D_SVC_INTERFACE_POINTER */) return 0xFFFFFFFFu;
+            return (vb_u32)D3RN(uint32_t, p, 3, uint32_t)(p, (uint32_t)x0);
+        }
+    } else if (kind == D3R_TYPE) {
+        int ok = 0;
+        void *other = nullptr;
+        switch (k) {
+        case 0: {
+            vb_u32 *s = (vb_u32 *)d3_ptr(x0);
+            nRTYPE t;
+            memset(&t, 0, sizeof t);
+            vb_i32 hr = D3RN(vb_i32, p, 0, void *)(p, s ? &t : nullptr);
+            if (s && hr >= 0) {
+                s[0] = t.cls; s[1] = t.type; s[2] = t.rows; s[3] = t.cols; s[4] = t.elems; s[5] = t.members; s[6] = t.offset;
+                s[7] = (vb_u32)d3r_str(t.name);
+            }
+            return hr;
+        }
+        case 1: return d3r_num(r, D3R_TYPE, D3RN(void *, p, 1, uint32_t)(p, (uint32_t)x0));
+        case 2: return d3r_num(r, D3R_TYPE, D3RN(void *, p, 2, const char *)(p, (const char *)d3_ptr(x0)));
+        case 3: return d3r_str(D3RN(const char *, p, 3, uint32_t)(p, (uint32_t)x0));
+        case 4: case 9: case 10:                /* IsEqual, IsOfType, ImplementsInterface (a type) */
+            other = d3r_kid(x0, &ok);
+            return D3RN(vb_i32, p, k, void *)(p, ok == D3R_TYPE ? other : nullptr);
+        case 5: case 6: return d3r_num(r, D3R_TYPE, D3RN(void *, p, k)(p));   /* GetSubType, GetBaseClass */
+        case 7: return (vb_u32)D3RN(uint32_t, p, 7)(p);                       /* GetNumInterfaces */
+        case 8: return d3r_num(r, D3R_TYPE, D3RN(void *, p, 8, uint32_t)(p, (uint32_t)x0));
+        }
+    }
+    return D3_E_NOTIMPL;
+}
+
+#ifdef _WIN32
+/* 64-bit Windows: the real DispCallFunc for an object that is not one of these - the instance and the arguments as
+   64-bit Windows wants them: a number of the program (ObjPtr, VarPtr) the address it stands for, the Variants as
+   VARIANTs (a Long that is a number of the map: its address, VT_I8; a String a BSTR; an object its interface), the slot
+   of 8 bytes (VB6's oVft counts 4); the result back into pvargResult */
+struct d3VAR { vb_u16 vt, r1, r2, r3; union { vb_i64 ll; vb_i32 l; vb_i16 i; vb_u8 b; float f; double d; void *p; } u; void *rec; };
+static_assert(sizeof(d3VAR) == 24, "a VARIANT of 64-bit Windows");
+static vb_i64 d3_dispcall_real(vb_i64 inst, vb_i64 off, vb_i32 cc, vb_u16 vtret, vb_dllarg *res, vb_i32 n,
+                               const vb_u16 *vts, const vb_i32 *pv)
+{
+    typedef vb_i32 (*DCF)(void *, uintptr_t, vb_i32, vb_u16, vb_u32, vb_u16 *, d3VAR **, d3VAR *);
+    typedef void *(*SASL)(const vb_u16 *, vb_u32);
+    typedef void (*SFS)(void *);
+    static DCF f; static SASL sasl; static SFS sfs;
+    if (!f) {
+        HMODULE oa = LoadLibraryA("oleaut32.dll");
+        f = (DCF)GetProcAddress(oa, "DispCallFunc");
+        sasl = (SASL)GetProcAddress(oa, "SysAllocStringLen"); sfs = (SFS)GetProcAddress(oa, "SysFreeString");
+    }
+    if (!f || !sasl || !sfs) return D3_E_NOTIMPL;
+    void *self = (vb_u64)inst < 0x100000000ull ? vb_ptr_try(inst, 8) : nullptr;
+    if (!self) self = (void *)(intptr_t)inst;
+    d3VAR va[16], out;
+    d3VAR *pa[16];
+    vb_u16 vt2[16];
+    (void)vts;
+    for (vb_i32 i = 0; i < n; i++) {
+        const vbvar *v = (const vbvar *)vb_ptr_try((vb_i64)(vb_u32)pv[i], (vb_i32)sizeof(vbvar));
+        memset(&va[i], 0, sizeof va[i]);
+        vb_u16 t = v ? v->vt : (vb_u16)VT_EMPTY;
+        if (!v) { va[i].vt = VT_I4; }
+        else if (t == VT_I4) {
+            void *q = (vb_u32)v->u.l >= 0x10000u ? vb_ptr_try((vb_i64)(vb_u32)v->u.l, 1) : nullptr;
+            if (q) { va[i].vt = 20; va[i].u.ll = (vb_i64)(intptr_t)q; } else { va[i].vt = VT_I4; va[i].u.l = v->u.l; }
+        }
+        else if (t == VT_BSTR) { va[i].vt = VT_BSTR; va[i].u.p = sasl((const vb_u16 *)v->u.s.p, (vb_u32)v->u.s.len); }
+        else if (t == VT_DISPATCH) { va[i].vt = 13 /* VT_UNKNOWN */; va[i].u.p = vb_com_unk_of(v->u.o, nullptr); }
+        else if (t == VT_I2 || t == VT_BOOL) { va[i].vt = t; va[i].u.i = v->u.i; }
+        else if (t == VT_UI1) { va[i].vt = VT_UI1; va[i].u.b = v->u.b; }
+        else if (t == VT_R4) { va[i].vt = VT_R4; va[i].u.f = v->u.f; }
+        else if (t == VT_R8 || t == VT_DATE) { va[i].vt = t; va[i].u.d = v->u.d; }
+        else if (t == VT_CY || t == 20) { va[i].vt = t; va[i].u.ll = v->u.ll; }
+        else { va[i].vt = VT_I4; va[i].u.l = vb_v2l(*v); }
+        vt2[i] = va[i].vt;
+        pa[i] = &va[i];
+    }
+    memset(&out, 0, sizeof out);
+    vb_i32 hr = f(self, (uintptr_t)(off / 4) * sizeof(void *), cc, vtret, (vb_u32)n, vt2, pa, &out);
+    for (vb_i32 i = 0; i < n; i++) {
+        if (va[i].vt == VT_BSTR) sfs(va[i].u.p);
+        else if (va[i].vt == 13 && va[i].u.p) d3n_release(va[i].u.p);
+    }
+    if (hr >= 0 && vtret != VT_EMPTY) {
+        vb_i64 r = out.vt == 20 || out.vt == VT_CY ? out.u.ll : out.vt == VT_I2 || out.vt == VT_BOOL ? out.u.i :
+                   out.vt == VT_UI1 ? out.u.b : (vb_i64)out.u.l;
+        vb_i32 l = (vb_i32)r;
+        if (res->kind == VBD_VAR && res->p)
+            vb_vset((vbvar *)res->p, vtret == VT_I2 ? vb_v_i((vb_i16)l) : vtret == VT_BOOL ? vb_v_bool(l ? -1 : 0) : vb_v_l(l));
+        else if (unsigned char *b = (unsigned char *)d3a_ptr(res)) { memset(b, 0, 16); memcpy(b, &out.vt, 2); memcpy(b + 8, &r, 8); }
+    }
+    if (out.vt == VT_BSTR) sfs(out.u.p);
+    else if ((out.vt == 13 || out.vt == VT_DISPATCH) && out.u.p) d3n_release(out.u.p);
+    return hr;
+}
+#endif
+
+/* DispCallFunc(pvInstance, oVft, cc, vtReturn, cActuals, prgvt, prgpvarg, pvargResult) of oleaut32: a member of a
+   vtable, its arguments Variants (prgpvarg: their VarPtr numbers). Linux: the objects of the runtime's Direct3D -
+   D3DReflect's reflection and its children, IUnknown (QueryInterface / AddRef / Release) of the objects of Direct3D
+   11 and DXGI; any other instance is error 453 as before (no DispCallFunc on Linux) */
+static vb_i64 d3_DispCallFunc(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 8) return D3_E_INVALIDARG;
+    vb_i64 inst = d3a_int(&a[0]), off = d3a_int(&a[1]);
+    vb_u16 vtret = (vb_u16)d3a_int(&a[3]);
+    vb_i32 n = (vb_i32)d3a_int(&a[4]);
+    const vb_u16 *vts = (const vb_u16 *)d3a_ptr(&a[5]);
+    const vb_i32 *pv = (const vb_i32 *)d3a_ptr(&a[6]);
+    if (n < 0 || n > 16 || (n && !pv) || off < 0 || (off & 3)) return D3_E_INVALIDARG;
+    vb_i64 x[16] = { 0 };
+    for (vb_i32 i = 0; i < n; i++) {           /* (the program's Variants: VarPtr numbers of its vbvar) */
+        const vbvar *v = (const vbvar *)vb_ptr_try((vb_i64)(vb_u32)pv[i], (vb_i32)sizeof(vbvar));
+        if (!v) return (vb_i32)0x80020005;      /* DISP_E_TYPEMISMATCH */
+        vb_u16 vt = vts ? vts[i] : v->vt;
+        if ((vt & 0xFFF) == VT_BSTR) x[i] = (vb_i64)(intptr_t)v->u.s.p;   /* (as Windows passes it: the wide text) */
+        else if ((vt & 0xFFF) == VT_R4) { float f = (float)vb_v2d(*v); vb_i32 b; memcpy(&b, &f, 4); x[i] = b; }
+        else if ((vt & 0xFFF) == VT_R8) { double d = vb_v2d(*v); memcpy(&x[i], &d, 8); }   /* (the bits, as on the stack) */
+        else x[i] = vb_v2ll(*v);
+    }
+    /* (a number in a Type of the program whose memory is not VB6's layout - a GUID of a Byte array, a record with a
+       fixed array: the member gets it in that layout, copied back after it) */
+    void *lay[16] = { 0 };
+    for (vb_i32 i = 0; i < n; i++)
+        if (x[i] && (vb_u64)x[i] < 0x100000000ull) if (void *q = vb_ptr_layout_rw(x[i], &lay[i])) x[i] = (vb_i64)(intptr_t)q;
+    struct LayDone { void **l; ~LayDone() { for (int i = 0; i < 16; i++) vb_ptr_layout_done(l[i]); } } laydone{ lay };
+    int slot = (int)(off / 4), kind = 0;
+    vb_i64 ret;
+    if (d3_trace()) fprintf(stderr, "d3d11: DispCallFunc %lld slot %d (%d arguments)\n", (long long)inst, slot, (int)n);
+    if (d3r *r = d3r_of(inst)) {
+        if (slot > 21) return D3_E_NOTIMPL;
+        ret = d3r_call(r, slot, x, n);          /* (Release may free it: nothing of it after) */
+    } else if (void *p = d3r_kid(inst, &kind)) {
+        ret = d3r_kidcall((vb_i32)inst, kind, p, slot, x, n);
+    } else {
+        vbobj o = (vb_u64)inst < 0x100000000ull ? vb_objptr_obj((vb_i32)inst) : nullptr;
+        o = o ? vb_oid(o) : nullptr;
+        if (o && d3_ours(o) && slot <= 2) {     /* IUnknown of an object of Direct3D 11 / DXGI */
+            d3w *w = (d3w *)o;
+            if (slot == 1) { vb_oaddref(o); ret = (vb_u32)w->h.refs; }
+            else if (slot == 2) { vb_i32 c = w->h.refs - 1; vb_orelease(o); ret = (vb_u32)(c < 0 ? 0 : c); }
+            else {
+                const unsigned char *iid = (const unsigned char *)d3_ptr(x[0]);
+                vb_i32 *out = (vb_i32 *)d3_ptr(x[1]);
+                d3if *f = iid ? d3_if_for(w, iid, nullptr) : nullptr;
+                if (!out) ret = D3_E_POINTER;
+                else if (f) { vb_oaddref(o); *out = vb_objptr(o, nullptr); ret = D3_S_OK; }
+                else { *out = 0; ret = D3_E_NOINTERFACE; }
+            }
+        } else {
+#ifdef _WIN32
+            return d3_dispcall_real(inst, off, (vb_i32)d3a_int(&a[2]), vtret, &a[7], n, vts, pv);
+#else
+            vb_i32 m = vb_mark();
+            vb_raise_full(453, vb_stmp(0), vb_sfromutf8("Can't find DLL entry point DispCallFunc in oleaut32"));
+            vb_release(m);
+            return 0;
+#endif
+        }
+    }
+    /* the result as vtReturn says (pvargResult: a VARIANT of the call, or the program's Variant) */
+    vb_i32 l = (vb_i32)ret;
+    if (a[7].kind == VBD_VAR && a[7].p) {
+        vbvar *v = (vbvar *)a[7].p;
+        switch (vtret) {
+        case VT_EMPTY: break;
+        case VT_I2: case VT_UI1: vb_vset(v, vb_v_i((vb_i16)l)); break;
+        case VT_BOOL: vb_vset(v, vb_v_bool(l ? -1 : 0)); break;
+        default: vb_vset(v, vb_v_l(l)); break;
+        }
+    } else if (unsigned char *b = (unsigned char *)d3a_ptr(&a[7])) {
+        vb_u16 vt = vtret;
+        if (vt == VT_EMPTY) return D3_S_OK;
+        if (vt != VT_I2 && vt != VT_UI1 && vt != VT_BOOL && vt != VT_CY && vt != 20 /* VT_I8 */) vt = VT_I4;
+        memset(b, 0, 16);
+        memcpy(b, &vt, 2);
+        if (vt == VT_CY || vt == 20) memcpy(b + 8, &ret, 8);
+        else if (vt == VT_BOOL) { vb_i16 t = l ? -1 : 0; memcpy(b + 8, &t, 2); }
+        else memcpy(b + 8, &l, vt == VT_I4 ? 4 : 2);
+    }
+    return D3_S_OK;
+}
+
 /* the functions of a blob in, a blob out: D3DCreateBlob(Size, ppBlob), D3DDisassemble(pSrcData, SrcDataSize, Flags,
    szComments, ppDisassembly), D3DGetBlobPart(pSrcData, SrcDataSize, Part, Flags, ppPart), D3DStripShader(pShaderBytecode,
    BytecodeLength, uStripFlags, ppStrippedBlob), D3DGet[Input|Output|InputAndOutput]SignatureBlob(pSrcData, SrcDataSize,
@@ -1495,10 +2095,7 @@ static vb_i64 d3_blobfn(vb_i32 argc, vb_dllarg *a, const char *name)
     void *b1 = nullptr, *b2 = nullptr;
     vb_i32 hr = D3_E_INVALIDARG;
     int out1 = -1, out2 = -1;
-    if (!strcmp(name, "D3DReflect")) {         /* (its object is no interface of the type library: see README) */
-        if (argc >= 4) d3_out_obj(&a[3], nullptr);
-        return D3_E_NOTIMPL;
-    }
+    if (!strcmp(name, "D3DReflect")) return d3r_reflect(argc, a, f);
     if (!strcmp(name, "D3DCreateBlob") && argc >= 2) {   /* (one of ours, of Size zero bytes) */
         vbobj o = vb_onew(&d3_class);
         if (!o) return D3_E_OUTOFMEMORY;
@@ -1532,6 +2129,58 @@ static vb_i64 d3_blobfn(vb_i32 argc, vb_dllarg *a, const char *name)
     if (out2 >= 0) d3_out_obj(&a[out2], d3_blob(b2));
     return hr;
 }
+/* D3DReadFileToBlob(pFileName (LPCWSTR), ppContents), D3DWriteBlobToFile(pBlob, pFileName, bOverwrite): files and
+   blobs of ours (vkd3d-utils has neither) - the HRESULTs of Windows' errors (no file: 0x80070002, a file there and no
+   overwrite: 0x80070050) */
+static QString d3a_wpath(vb_dllarg *a)
+{
+    return d3_unix(a->kind == VBD_STR ? astr(a) : wstr_arg(a));
+}
+static vb_i64 d3_D3DReadFileToBlob(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 2) return D3_E_INVALIDARG;
+    QByteArray nb = d3a_wpath(&a[0]).toUtf8();
+    char path[4096];
+    snprintf(path, sizeof path, "%s", nb.constData());
+    vbos_ci_path(path);
+    QFile file(QString::fromUtf8(path));
+    if (!file.open(QIODevice::ReadOnly)) { d3_out_obj(&a[1], nullptr); return (vb_i32)0x80070002; }
+    vbobj o = vb_onew(&d3_class);
+    if (!o) return D3_E_OUTOFMEMORY;
+    ((d3w *)o)->own = new QByteArray(file.readAll());
+    vb_oaddref(o);
+    d3_ownif_on();
+    d3_out_obj(&a[1], d3_if_for((d3w *)o, d3guid_ID3D10Blob, nullptr));
+    return D3_S_OK;
+}
+static vb_i64 d3_D3DWriteBlobToFile(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 3) return D3_E_INVALIDARG;
+    vb_i64 v = d3a_int(&a[0]);                  /* (our interface pointer, or the blob's ObjPtr number) */
+    d3w *w = d3_of((void *)(intptr_t)v);
+    if (!w && v && (vb_u64)v < 0x100000000ull) { vbobj o = vb_objptr_obj((vb_i32)v); if (o && d3_ours(vb_oid(o))) w = (d3w *)vb_oid(o); }
+    if (!w) return D3_E_INVALIDARG;
+    QByteArray bytes;
+    if (w->own) bytes = *w->own;
+    else {
+        void *nb = nullptr;
+        if (w->unk && d3n_qi(w->unk, d3guid_ID3D10Blob, &nb) >= 0 && nb) {
+            const char *p = ((const char *(*)(void *))(*(void ***)nb)[3])(nb);
+            size_t n = ((size_t (*)(void *))(*(void ***)nb)[4])(nb);
+            bytes = QByteArray(p, (int)qMin<size_t>(n, 0x7FFF0000));
+            d3n_release(nb);
+        }
+    }
+    QByteArray pb = d3a_wpath(&a[1]).toUtf8();
+    char path[4096];
+    snprintf(path, sizeof path, "%s", pb.constData());
+    vbos_ci_path(path);
+    QFile file(QString::fromUtf8(path));
+    if (!d3a_int(&a[2]) && file.exists()) return (vb_i32)0x80070050;   /* HRESULT_FROM_WIN32(ERROR_FILE_EXISTS) */
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) return (vb_i32)0x80070005;   /* E_ACCESSDENIED */
+    if (file.write(bytes) != bytes.size()) return D3_E_FAIL;
+    return D3_S_OK;
+}
 #define D3BLOBFN(n) static vb_i64 d3_##n(vb_i32 argc, vb_dllarg *a) { return d3_blobfn(argc, a, #n); }
 D3BLOBFN(D3DCreateBlob) D3BLOBFN(D3DDisassemble) D3BLOBFN(D3DGetBlobPart) D3BLOBFN(D3DStripShader) D3BLOBFN(D3DPreprocess)
 D3BLOBFN(D3DReflect) D3BLOBFN(D3DGetInputSignatureBlob) D3BLOBFN(D3DGetOutputSignatureBlob)
@@ -1544,7 +2193,7 @@ static vb_apiext d3d_api(const char *lib, const char *name)
         { "d3d11", "D3D11CreateDevice", d3_D3D11CreateDevice },
         { "d3d11", "D3D11CreateDeviceAndSwapChain", d3_D3D11CreateDeviceAndSwapChain },
         { "dxgi", "CreateDXGIFactory", d3_CreateDXGIFactory }, { "dxgi", "CreateDXGIFactory1", d3_CreateDXGIFactory1 },
-        { "dxgi", "CreateDXGIFactory2", d3_CreateDXGIFactory2 }, { "dxgi", "DXGIGetDebugInterface1", d3_DXGIGetDebugInterface1 },
+        { "oleaut32", "DispCallFunc", d3_DispCallFunc },
         { "d3dcompiler", "D3DCompile", d3_D3DCompile }, { "d3dcompiler", "D3DCompile2", d3_D3DCompile },
         { "d3dcompiler", "D3DCompileFromFile", d3_D3DCompileFromFile }, { "d3dcompiler", "D3DCreateBlob", d3_D3DCreateBlob },
         { "d3dcompiler", "D3DDisassemble", d3_D3DDisassemble }, { "d3dcompiler", "D3DGetBlobPart", d3_D3DGetBlobPart },
@@ -1553,6 +2202,7 @@ static vb_apiext d3d_api(const char *lib, const char *name)
         { "d3dcompiler", "D3DGetOutputSignatureBlob", d3_D3DGetOutputSignatureBlob },
         { "d3dcompiler", "D3DGetInputAndOutputSignatureBlob", d3_D3DGetInputAndOutputSignatureBlob },
         { "d3dcompiler", "D3DGetDebugInfo", d3_D3DGetDebugInfo },
+        { "d3dcompiler", "D3DReadFileToBlob", d3_D3DReadFileToBlob }, { "d3dcompiler", "D3DWriteBlobToFile", d3_D3DWriteBlobToFile },
     };
     if (!lib || !name) return nullptr;
     const char *l = lib;
@@ -1561,6 +2211,7 @@ static vb_apiext d3d_api(const char *lib, const char *name)
     return nullptr;
 }
 
+#ifndef _WIN32
 /* the hooks of vbforms.cpp's Init: ours first, then the shell's objects (shellns.inc, shellops.inc) */
 static int shx_nslots(void *p);
 static int d3_nslots_chain(void *p) { int n = d3_nslots(p); return n >= 0 ? n : shx_nslots(p); }
@@ -1569,6 +2220,7 @@ static vbvar d3_vtcall_chain(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 a
     vbvar r = d3_vtcall(o, d, kind, argc, argv, done);
     return *done ? r : shns_vtcall(o, d, kind, argc, argv, done);
 }
+#endif
 /* dll.c: object variables ByRef to a slot of our vtables as they are (vbobj *: the arrays of objects of the members) */
 static int d3_rawobj(void *p) { return d3_of(p) != nullptr; }
-#endif /* !_WIN32 */
+#endif /* !_WIN32 || _WIN64 */

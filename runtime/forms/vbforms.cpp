@@ -7132,13 +7132,14 @@ static void appactivate_hook(vbs title)
 }
 
 static vb_apiext dx8_api(const char *lib, const char *name);   /* dx8.inc: the procedures of dx8vb.dll (Phase 20) */
-#ifndef _WIN32
-static vb_apiext d3d_api(const char *lib, const char *name);    /* (d3d11.inc: d3d11, dxgi, d3dcompiler_47, Phase 58) */
+#if !defined(_WIN32) || defined(_WIN64)
+static vb_apiext d3d_api(const char *lib, const char *name);    /* (d3d11.inc: d3d11, dxgi, d3dcompiler_47, Phase 58;
+                                                                   64-bit Windows: Phase 58b) */
 #endif
 static vb_apiext api_hook(const char *lib, const char *name)
 {
     if (vb_apiext f = gui_api(lib, name)) return f;
-#ifndef _WIN32
+#if !defined(_WIN32) || defined(_WIN64)
     if (vb_apiext f = d3d_api(lib, name)) return f;
 #endif
     if (vb_apiext f = dx8_api(lib, name)) return f;
@@ -7646,6 +7647,10 @@ static struct Init {
         vb_native_target_hook = rdc_mark_native;
 #if defined(_WIN64)
         vb_syswnd_create = syswnd_create_hook;
+        vb_ownif_nslots = d3_nslots;             /* (Direct3D 11 of d3d11.inc: VBD3D11's 32-bit records, Phase 58b) */
+        vb_vtcall_hook = d3_vtcall;
+        vb_ownif_rawobj = d3_rawobj;
+        vb_typeof_hook = d3_typeof;
 #endif
 #endif
         monkey_on = getenv("VBRT_MONKEY") != nullptr;

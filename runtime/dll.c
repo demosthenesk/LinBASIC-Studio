@@ -2392,7 +2392,11 @@ static const char *win_libs[] __attribute__((unused)) = { "kernel32", "user32", 
                                   "wininet", "shfolder", "olepro32", "mpr", "ntdll", "uxtheme", "imm32", "winspool.drv",
                                   /* GDI+: Linux may have Mono's libgdiplus.so, which takes the handles of Windows
                                    * and crashes (robot: GdipCreateBitmapFromHBITMAP of a Picture.Handle) */
-                                  "gdiplus", 0 };
+                                  "gdiplus",
+                                  /* Direct3D 11 (the forms runtime, d3d11.inc): an entry Windows 7's DLLs have not -
+                                     CreateDXGIFactory2, DXGIGetDebugInterface1 of Windows 8.1 - is 453 there, as in VB6
+                                     (Phase 58b, VB-TESTS/DEV-58b/dbg) */
+                                  "d3d11", "dxgi", "d3dcompiler_47", 0 };
 
 vb_apiext (*vb_api_hook)(const char *lib, const char *name);
 vb_i64 (*vb_realobj_hook)(vb_i32 h);              /* (Windows) a pen / brush / font of the runtime as Windows' own, or 0 */
@@ -2963,7 +2967,7 @@ int (*vb_hwnd_foreign)(vb_i32 h);
 vb_i64 (*vb_syswnd_create)(vb_i32 argc, vb_dllarg *a, int wide, int *done);
 /* the forms runtime: a window of the program a method of COM got (Direct2D's HWND render target, Direct3D's device):
    that form's client area is the DLL's to paint (realdc.inc rdc_mark_native) */
-void (*vb_native_target_hook)(vb_i64 h);
+vb_i64 (*vb_native_target_hook)(vb_i64 h);     /* (another window for the DLL, or 0: a control's inside its border) */
 /* the procedures of user32 whose first argument is a window, which the forms runtime gives for the program's */
 static int hwnd_first(const char *e)
 {
@@ -3806,6 +3810,36 @@ void *vb_ptr_layout(vb_i64 addr, vb_i32 size, void **owned)
     return vb_ptr_try(addr, size);
 }
 
+/* the same for a procedure of the runtime that reads and writes the memory at a number (DispCallFunc's arguments,
+   Phase 58b): 0 unless the number is in a Type that is not in its VB6 layout; then the address in a copy in that layout
+   (*h: for vb_ptr_layout_done after the call - the copy back into the Type, then freed) */
+typedef struct { amap m; char *buf; vb_i32 one; mstrs ms; } layout_tmp;
+void *vb_ptr_layout_rw(vb_i64 addr, void **h)
+{
+    *h = 0;
+    amap *m = addr ? map_find(addr, 1) : 0;
+    if (!m || !m->u || m->kind != 0 || !udt_sane(m->u, m->real, 0)) return 0;
+    layout_tmp *t = (layout_tmp *)calloc(1, sizeof *t);
+    if (!t) return 0;
+    vb_i32 len;
+    t->m = *m;                                  /* (a copy: the map may grow during the call) */
+    if (!(t->buf = layout_copy(m, &len, &t->one, &t->ms)) || addr - m->fake >= len) {
+        for (int j = 0; j < t->ms.n; j++) mstr_free(&t->ms.s[j], 0);
+        free(t->ms.s); free(t->buf); free(t);
+        return 0;
+    }
+    *h = t;
+    return t->buf + (addr - m->fake);
+}
+void vb_ptr_layout_done(void *h)
+{
+    layout_tmp *t = (layout_tmp *)h;
+    if (!t) return;
+    layout_back(&t->m, t->buf, t->one);
+    for (int j = 0; j < t->ms.n; j++) mstr_free(&t->ms.s[j], 0);
+    free(t->ms.s); free(t->buf); free(t);
+}
+
 /* LSet a = b of two Types: the bytes of b (VB6 layout) over those of a */
 void vb_udt_lset(void *d, const vb_udt *du, const void *s, const vb_udt *su)
 {
@@ -4077,6 +4111,11 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
         argv[i].kind = VBD_PTR;
         argv[i].p = sh[k].buf + (argv[i].i - sh[k].fake);
     }
+#if defined(_WIN32) && !defined(_WIN64)
+    vb_i32 rcnt[16];                            /* (the elements of a Type passed: those after it go too) */
+    for (int i = 0; i < argc && i < 16; i++)
+        rcnt[i] = argv[i].kind == VBD_UDT && argv[i].i > 1 && argv[i].i < (1 << 20) ? (vb_i32)argv[i].i : 1;
+#endif
     int nm = marshal_in(argc, argv, mbuf, wide);
     /* ByVal String: an ANSI BSTR, copied back afterwards (the procedure may write into it);
      * ByRef String: the address of one, and what the procedure leaves there comes back */
@@ -4086,6 +4125,47 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
     void *ounk[16] = { 0 };                     /* (an object of COM ByRef: the interface given, released after) */
     (void)ounk;
     int real = d->state == 2;
+#if defined(_WIN32) && !defined(_WIN64)
+    /* 32-bit Windows: a pointer in a record the procedure gets that is the VarPtr of an element of an array of Types
+       not in their VB6 layout (D3D11_SUBRESOURCE_DATA.pSysMem = VarPtr(obj.vertexBuffer(0)) of VBD3D11's tutorial 9,
+       a Type with fixed arrays; CreateBuffer of d3d11.dll): the address of a copy in that layout, as for a number
+       given to the procedure itself (sh above); the record's word put back after the call, the copy back into the
+       array (Phase 58b - Linux: d3d11.inc d3_data) */
+    struct { vb_i32 *at; vb_i32 was; void *h; } rp[16];
+    int nrp = 0;
+    if (real)
+        for (int k = 0; k < nm; k++) {
+            int ai = mbuf[k].i;
+            vb_dllarg *a = &argv[ai];
+            if (a->kind != VBD_PTR || !a->p || a->i <= 0) continue;
+            vb_i64 bytes = (vb_i64)a->i * (mbuf[k].buf ? (mbuf[k].n > 0 ? mbuf[k].n : 1) : (ai < 16 ? rcnt[ai] : 1));
+            for (vb_i64 off = 0; off + 4 <= bytes && off < 65536 && nrp < 16; off += 4) {
+                vb_i32 w;
+                memcpy(&w, (char *)a->p + off, 4);
+                if ((vb_u32)w < 0x10000u) continue;
+                void *h = 0, *q = vb_ptr_layout_rw((vb_i64)(vb_u32)w, &h);
+                if (!q) continue;
+                rp[nrp].at = (vb_i32 *)((char *)a->p + off); rp[nrp].was = w; rp[nrp].h = h; nrp++;
+                vb_i32 nvw = (vb_i32)(intptr_t)q;
+                memcpy((char *)a->p + off, &nvw, 4);
+            }
+        }
+    /* the same for the Long arguments of DispCallFunc (prgpvarg: the VarPtr of each Variant): a member of an interface
+       called with the VarPtr of a Type not in its VB6 layout (QueryInterface(VarPtr(iid), ...) with an IID of a fixed
+       Byte array) gets the address of a copy in that layout (Phase 58b: D3DReflect's object; Linux: d3d11.inc) */
+    if (real && argc == 8 && d->entry && name_is(d->entry, "DispCallFunc") && argv[6].kind == VBD_PTR && argv[6].p &&
+        argv[4].kind == VBD_INT && argv[4].i > 0 && real_mem((vb_i64)(intptr_t)argv[6].p, (vb_i32)argv[4].i * 4)) {
+        const vb_u32 *pv = (const vb_u32 *)argv[6].p;
+        for (vb_i64 j = 0; j < argv[4].i && j < 64 && nrp < 16; j++) {
+            vbvar *v = (vbvar *)(uintptr_t)pv[j];
+            if (!v || !real_mem((vb_i64)(uintptr_t)v, (vb_i32)sizeof *v) || v->vt != 3 || (vb_u32)v->u.l < 0x10000u) continue;
+            void *h = 0, *q = vb_ptr_layout_rw((vb_i64)(vb_u32)v->u.l, &h);
+            if (!q) continue;
+            rp[nrp].at = &v->u.l; rp[nrp].was = v->u.l; rp[nrp].h = h; nrp++;
+            v->u.l = (vb_i32)(intptr_t)q;
+        }
+    }
+#endif
 #ifndef _WIN32
     /* the number of AddressOf to a shared object of Linux: the C procedure cgen made for it (vb_addressof_nat) */
     if (real)
@@ -4128,9 +4208,13 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
             slot[i] = *ov ? (vb_i64)map_addr_k(vb_oid(*ov), (vb_i32)sizeof(vbobjh), 5) : 0;
 #ifdef _WIN32
             /* an object of COM ByRef to a DLL of Windows: its interface pointer, as VB6 passes it (fafalone's
-               ucShellBrowse: shell32 called the object of the runtime as an interface - a crash) */
+               ucShellBrowse: shell32 called the object of the runtime as an interface - a crash); IFoo ** of a method
+               of a type library (s: the IID of IFoo, cgen): that interface (Phase 58b: OMSetRenderTargets of
+               Direct3D 11, whose views' IUnknown is another pointer) */
             if (*ov && real && vb_is_com(vb_oid(*ov))) {
-                ounk[i] = vb_com_unk_of(vb_oid(*ov), 0);
+                const char *oiid = d->lib && d->lib[0] == '*' ? (const char *)argv[i].s : 0;
+                ounk[i] = vb_com_unk_of(vb_oid(*ov), oiid && *oiid ? oiid : 0);
+                if (!ounk[i] && oiid) ounk[i] = vb_com_unk_of(vb_oid(*ov), 0);
                 slot[i] = (vb_i64)(intptr_t)ounk[i];
             }
 #endif
@@ -4211,7 +4295,9 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
             vb_i32 v = 0;
             if (argv[i].kind == VBD_INT) v = (vb_i32)argv[i].i;
             else if ((argv[i].kind == VBD_UDT || argv[i].kind == VBD_PTR) && argv[i].p) memcpy(&v, argv[i].p, 4);
-            if (v) vb_native_target_hook(v);
+            vb_i64 nh = v ? vb_native_target_hook(v) : 0;
+            if (nh && argv[i].kind == VBD_INT) argv[i].i = nh;   /* (Picture1.hWnd of a PictureBox with a border:
+                                                                    the window inside it, as VB6's, Phase 58b) */
         }
 #if defined(_WIN64)
     if (vb_syswnd_create && argc >= 12 && d->entry && (name_is(d->entry, "CreateWindowExA") ||
@@ -4314,6 +4400,12 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
                  ((name_is(en, "SetClassLongA") || name_is(en, "SetClassLongW") || name_is(en, "SetClassLong")) && argv[1].i >= 0)))
                 keep = 2;
             if (argc == 3 && (name_is(en, "SetPropA") || name_is(en, "SetPropW") || name_is(en, "SetProp"))) keep = 2;
+            /* (Phase 58b) the byte count of the memory procedures is a count, never an address: CopyMemory of a
+               texture of 2048 x 512 bytes (1048576, the first number of the map) read 84 MB from elsewhere */
+            if (argc == 3 && (name_is(en, "RtlMoveMemory") || name_is(en, "CopyMemory") || name_is(en, "MoveMemory") ||
+                              name_is(en, "RtlCopyMemory"))) keep = 2;
+            if ((argc == 2 || argc == 3) && (name_is(en, "RtlZeroMemory") || name_is(en, "ZeroMemory") ||
+                                             name_is(en, "RtlFillMemory") || name_is(en, "FillMemory"))) keep = 1;
             for (int i = 0; i < argc; i++) if (argv[i].kind == VBD_INT && i != keep) argv[i].i = real_int_arg(d, argv[i].i);
         }
 #endif
@@ -4342,6 +4434,15 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
             }
             else q[i] = k == VBD_PTR ? (vb_i64)(intptr_t)argv[i].p : k == VBD_STR ? (vb_i64)(intptr_t)ansi[i] : argv[i].i;
         }
+#if defined(_WIN32) && defined(_WIN64)
+        /* a slot of the vtables of Direct3D 11 of the forms runtime (d3d11.inc, Phase 58b): its pointers numbers of the
+           map, all of them, as on Linux - an address of 64-bit Windows can be below 4 GB, where the numbers are */
+        if (argc > 0 && vb_ownif_rawobj && d->lib && d->lib[0] == '*' && argv[0].kind == VBD_INT &&
+            vb_ownif_rawobj((void *)(intptr_t)argv[0].i))
+            for (int i = 1; i < argc && i < 16; i++)
+                if (argv[i].kind == VBD_PTR && argv[i].p)
+                    q[i] = vb_varptr(argv[i].p, argv[i].i > 0 && argv[i].i < 0x40000000 ? (vb_i32)argv[i].i : 16);
+#endif
         if ((d->cconv & 4) && argc == (d->cconv >> 8) && argc < 16) {
             q[argc] = (vb_i64)(intptr_t)va_block(argv, 0, ansi, vblk, vlist);
             cn = argc + 1;
@@ -4459,6 +4560,9 @@ copied:
     }
     cur_vars = cv_was; cur_nvars = cn_was;
     for (int k = 0; k < nv; k++) { var_get(&mv[k]); argv[mv[k].i].kind = VBD_VAR; argv[mv[k].i].p = mv[k].v; }
+#if defined(_WIN32) && !defined(_WIN64)
+    for (int k = nrp - 1; k >= 0; k--) { memcpy(rp[k].at, &rp[k].was, 4); vb_ptr_layout_done(rp[k].h); }
+#endif
     if (nm) marshal_out(argv, mbuf, nm);
     for (int k = 0; k < nsh; k++) {
         layout_back(&sh[k].m, sh[k].buf, sh[k].one);

@@ -11,7 +11,7 @@
 /* a window of Windows none of whose widgets is the program's (a control of a class of Windows made with CreateWindowEx
    in a form): dll.c calls the real procedure of user32 for it (vb_hwnd_foreign) */
 extern "C" int (*vb_hwnd_foreign)(vb_i32 h);
-extern "C" void (*vb_native_target_hook)(vb_i64 h);
+extern "C" vb_i64 (*vb_native_target_hook)(vb_i64 h);
 /* FindWindowEx(0 / HWND_MESSAGE) on Windows: the windows CreateWindowEx of user32 made (winapi_gui.inc) */
 static vb_i32 win_find_window(vb_i32 parent, vb_i32 after, const QString &cls, const QString &title, vb_i32 *err)
 {
@@ -98,22 +98,73 @@ static LRESULT CALLBACK rdc_wndproc(HWND hw, UINT k, WPARAM wp, LPARAM lp)
    flushed from Qt's backing store after the program's Paint) covered what they drew - The trick's Direct2D demos
    showed only part of it, or nothing. From then on Qt paints nothing there, and the Paint event comes after Qt's
    WM_PAINT (VB6: the form's own WM_PAINT) */
-static void rdc_mark_native(vb_i64 v)
+/* a PictureBox with a border whose window a method of COM got (CreateSwapChainForHwnd(dev, Picture1.hWnd, ...) of
+   Direct3D 11): VB6's window of it has the border outside its client area, Qt's widget draws it inside - so the DLL
+   gets a native child window over the area inside the border (DXGI takes the size of its buffers from the window:
+   156 x 96 for a PictureBox of 160 x 100, as VB6 - VB-TESTS/DEV-58 d11_t02p, Phase 58b), which Qt does not paint
+   and the mouse goes through (to the PictureBox), as Linux's D3dSurf (d3d11.inc) */
+class RdcInner : public QWidget {
+public:
+    explicit RdcInner(QWidget *parent) : QWidget(parent)
+    {
+        setAttribute(Qt::WA_DontCreateNativeAncestors);
+        setAttribute(Qt::WA_NativeWindow); setAttribute(Qt::WA_PaintOnScreen);
+        setAttribute(Qt::WA_NoSystemBackground); setAttribute(Qt::WA_OpaquePaintEvent);
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        setFocusPolicy(Qt::NoFocus);
+        setObjectName("rdcinner");
+    }
+    QPaintEngine *paintEngine() const override { return nullptr; }
+protected:
+    void paintEvent(QPaintEvent *) override {}
+};
+class RdcInnerFilter : public QObject {
+public:
+    QPointer<RdcInner> in;
+    using QObject::QObject;
+    bool eventFilter(QObject *o, QEvent *e) override
+    {
+        if (in && e->type() == QEvent::Resize) if (auto *f = qobject_cast<QFrame *>(o)) in->setGeometry(f->contentsRect());
+        return false;
+    }
+};
+static std::map<QWidget *, QPointer<RdcInner>> rdc_inners;
+static vb_i64 rdc_inner_of(QWidget *w)
+{
+    auto *f = dynamic_cast<Canvas *>(w);
+    if (!f || dynamic_cast<FormWidget *>(w) || f->contentsRect() == f->rect()) return 0;
+    auto it = rdc_inners.find(w);
+    if (it != rdc_inners.end() && it->second) return (vb_i64)(intptr_t)it->second->winId();
+    auto *in = new RdcInner(f);
+    in->setGeometry(f->contentsRect());
+    in->show();
+    in->winId();
+    if (QWindow *qw = in->windowHandle()) qw->setFlag(Qt::WindowTransparentForInput, true);
+    auto *flt = new RdcInnerFilter(in);
+    flt->in = in;
+    f->installEventFilter(flt);
+    rdc_inners[w] = in;
+    if (getenv("VBRT_TRACE")) { fprintf(stderr, "native target: the window inside the border %p\n", (void *)in->winId()); fflush(stderr); }
+    return (vb_i64)(intptr_t)in->winId();
+}
+static vb_i64 rdc_mark_native(vb_i64 v)
 {
     HWND hw = (HWND)(intptr_t)v;
     if (getenv("VBRT_TRACE") && v > 0x10000 && v < 0x10000000) { fprintf(stderr, "native target arg %lld\n", (long long)v); fflush(stderr); }
-    if (!v || rdc_native.count(hw)) return;
+    if (!v || rdc_native.count(hw)) return 0;
     QWidget *w = widget_of_hwnd((vb_i32)v);
+    if (vb_i64 in = w ? rdc_inner_of(w) : 0) return in;
     auto *fw = dynamic_cast<FormWidget *>(w);
     if (getenv("VBRT_TRACE") && w) { fprintf(stderr, "native target? %p hooked %d form %d\n", (void *)hw, (int)rdc_qtproc.count(hw), fw != nullptr); fflush(stderr); }
-    if (!fw || !rdc_qtproc.count(hw)) return;
+    if (!fw || !rdc_qtproc.count(hw)) return 0;
     FormState *st = fstate(fw->form);
-    if (!st || !st->canvas || st->mdi) return;
+    if (!st || !st->canvas || st->mdi) return 0;
     rdc_native.insert(hw);
     if (getenv("VBRT_TRACE")) { fprintf(stderr, "native paint: the form's window %p\n", (void *)hw); fflush(stderr); }
     st->canvas->native_paint = true;
     st->canvas->setUpdatesEnabled(false);
     InvalidateRect(hw, nullptr, FALSE);         /* (a Paint now, over what Qt painted) */
+    return 0;
 }
 static void rdc_native_paint(HWND hw)
 {

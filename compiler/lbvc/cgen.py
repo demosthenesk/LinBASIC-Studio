@@ -6515,10 +6515,14 @@ class ProcGen:
                 cnt = f"vb_arest({x.ptr}, {x.aref})" if getattr(x, 'aref', None) else '0'
                 out.append(f"{{ VBD_UDT, {cnt}, 0, (void *)({x.ptr}), (vbs *)&UD_{t[2:]} }}")
                 continue
+            # (IFoo ** of a method of a type library: the IID of IFoo, so that Windows gives the method that interface of
+            # an object of COM - its IUnknown was another pointer for Direct3D 11's views, OMSetRenderTargets 1, rtv:
+            # a crash in d3d11.dll, Phase 58b)
+            oiid = f'(vbs *)"{p.iid}"' if getattr(p, 'iid', None) else '0'
             if (p.t == 'Any' or is_obj(p.t) or p.t == 'Object') and is_obj(x.t) and x.ptr is not None and not x.prop:
                 # (IPic As IPicture of OleCreatePictureIndirect: the object the procedure makes)
                 # an object variable: its ObjPtr, and what the procedure leaves becomes the object (VB6 trick)
-                out.append(f"{{ VBD_OREF, 0, 0, (void *)({x.ptr}), 0 }}")
+                out.append(f"{{ VBD_OREF, 0, 0, (void *)({x.ptr}), {oiid} }}")
                 continue
             # a String: the address of an ANSI BSTR (also for As Any); a Variant: a VARIANT
             def arg(ref):
@@ -6527,7 +6531,7 @@ class ProcGen:
                 if is_obj(t) or t == 'Object':
                     # an object expression (Nothing, a call) ByRef: a temporary object variable, as one of the
                     # program (its ObjPtr; what the procedure leaves there: InitAudio's DirectSound, DEV-20 rd39)
-                    return f"{{ VBD_OREF, 0, 0, (void *)({ref}), 0 }}"
+                    return f"{{ VBD_OREF, 0, 0, (void *)({ref}), {oiid} }}"
                 # (an array of DxVBLib, com_vt_decl: the runtime's own slot takes the vbvar itself)
                 vk = 'VBD_VAR' if t == 'Variant' and not getattr(p, 'rawvar', False) else 'VBD_PTR'
                 if vk == 'VBD_PTR' and p.t == 'Long' and re.fullmatch(r'&[A-Za-z_]\w*', ref.strip()):

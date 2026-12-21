@@ -1,0 +1,4 @@
+# Phase 58b: D3DReflect through DispCallFunc (ID3D11ShaderReflection, its constant buffers, variables, types), the
+# bytecode of d3dcompiler_47 (*.dxbc) and the shaders compiled here (lines "rt"); D3DReadFileToBlob, D3DWriteBlobToFile.
+# VB6 + D3DCompiler_47 on Windows 7: VB-TESTS/DEV-58b/d11
+d3d11

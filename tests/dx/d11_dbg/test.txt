@@ -1,0 +1,3 @@
+# Phase 58b: D3D11CreateDevice with the debug layer and the other flags for each driver type, ID3D11Debug /
+# ID3D11InfoQueue of a device, DXGIGetDebugInterface1 ... as Windows 7 without the SDK (VB-TESTS/DEV-58b/d11)
+d3d11

@@ -23,7 +23,8 @@
 #                    compositor got for the subsurface of the swap chain against the readback, and out.txt and the
 #                    readback against VB6's as on X11
 #   input X Y KEY    (with d3d11) once the program wrote waiting.txt: a click at X, Y of its window and the key KEY
-#                    (xdotool; the X11 pass only - wlhead has no input devices)
+#                    (X11: xdotool; Wayland: wlhead's pointer and keyboard - cmd.txt, the key's code of evdev - and
+#                    the click must reach the window, not the swap chain's subsurface over it: its empty input region)
 #   bmptol NAME CH PCT  the picture NAME.bmp the program wrote (a readback of the render target) against VB6's
 #                    expected/NAME.png: a pixel is alike when no channel is more than CH apart, up to PCT percent of
 #                    the pixels may be unlike (the rasterizers of WARP and lavapipe: README, Direct3D 11)
@@ -40,6 +41,16 @@ from lbvc.driver import compile_project, build_exe, find_runtime   # noqa: E402
 
 # what differs by nature (the timing of a run ...): masked on both sides
 KNOWN = {
+    # (D3DReflect of the shaders the program compiles itself - lines "rt": vkd3d's bytecode is not d3dcompiler_47's -
+    # its creator, instruction counts and statistics, the StartTexture / StartSampler of a variable (0 there, -1 in
+    # d3dcompiler_47's RDEF), the name of uint (uint, dword), the comparison flag of a comparison sampler, the used
+    # components of SV_Position; the layouts, bindings and signatures are the same - README, Direct3D 11)
+    'd11_refl': [(r'^rt desc .*$', 'rt desc <the compiler>'), (r'^rt counts .*$', 'rt counts <the compiler>'),
+                 (r'^rt gsin \d+ ', 'rt gsin <the compiler> '),
+                 (r'^(rt .*) tex -?\d+ (\d+) samp -?\d+ (\d+)$', r'\1 tex <start> \2 samp <start> \3'),
+                 (r'^(rt .*name) (?:uint|dword)$', r'\1 <uint>'),
+                 (r'^(rt bind \d+ \w+ type 3 point \d+ count \d+ flags) [13] ', r'\1 <sampler> '),
+                 (r'^(rt in \d+ SV_[Pp][Oo][Ss][Ii][Tt][Ii][Oo][Nn] .* rw) \d+ ', r'\1 <used> ')],
     'd_sound1': [(r'^(fromfile .* w: \S+ \S+ \S+ \S+ \S+ \S+ )-?\d+$', r'\1<cbSize: not set by dx7vb>'),
                  # (WriteBuffer past the end of the buffer: dx7vb writes bytes of its own stack at 0)
                  (r'^read wrap \d+ \d+', r'read wrap <bytes of the stack of dx7vb>'),
@@ -316,12 +327,16 @@ def wlhead():
     return _WLHEAD[0]
 
 
+# xdotool's names of the keys of the tests -> the codes of evdev (wlhead's keyboard)
+EVDEV = dict(zip('qwertyuiop', range(16, 26)), **dict(zip('asdfghjkl', range(30, 39))), **dict(zip('zxcvbnm', range(44, 51))))
+
+
 def d3d11_wayland(n, src, work, exe, sp, env0):
     """the Wayland pass of a Direct3D 11 test: None when alike"""
     wl = wlhead()
     if not wl:
         return None
-    for f in ('out.txt', 'ready.txt', 'go.txt') + tuple(b + '.bmp' for b, _, _ in sp['bmptol']):
+    for f in ('out.txt', 'ready.txt', 'go.txt', 'waiting.txt') + tuple(b + '.bmp' for b, _, _ in sp['bmptol']):
         if os.path.exists(os.path.join(work, f)):
             os.remove(os.path.join(work, f))
     rt = os.path.join(HERE, 'work', '.wlrt')
@@ -345,6 +360,12 @@ def d3d11_wayland(n, src, work, exe, sp, env0):
         p = subprocess.Popen([exe], cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                              start_new_session=True)
         shot = None
+        if sp['input'] and wait_file(os.path.join(work, 'waiting.txt'), p, 60):
+            time.sleep(0.5)                     # (wlhead's pointer and keyboard: the click and the key, Phase 58b)
+            x, y, key = sp['input']
+            with open(os.path.join(dump, 'cmd.tmp'), 'w') as f:
+                f.write(f'click {x} {y}\nkey {EVDEV[key]}\n')
+            os.rename(os.path.join(dump, 'cmd.tmp'), os.path.join(dump, 'cmd.txt'))
         if wait_file(os.path.join(work, 'ready.txt'), p, 90):
             time.sleep(1.0)
             for b, _, _ in sp['bmptol'][:1]:
@@ -370,6 +391,10 @@ def d3d11_wayland(n, src, work, exe, sp, env0):
     exp = norm(n, open(os.path.join(src, 'expected', n + '.txt'), encoding='latin-1').read())
     if got != exp:
         return 'Wayland: output differs: ' + got[:300]
+    if sp['input']:                             # (the click went to the window under the picture)
+        log = open(os.path.join(dump, 'input.log')).read() if os.path.exists(os.path.join(dump, 'input.log')) else ''
+        if not re.search(r'^click \d+ \d+: top\d+ ', log, re.M):
+            return 'Wayland: the click did not reach the window: ' + log[:300]
     for name, ch, pct in sp['bmptol']:
         r = compare_bmp(os.path.join(work, name + '.bmp'), os.path.join(src, 'expected', name + '.png'), ch, pct)
         if r:
@@ -500,7 +525,7 @@ def run(n):
             r = compare_bmp(presented, os.path.join(work, name + '.bmp'), 2, 0)
             if r:
                 return 'the picture presented is not the one read back: ' + r
-    if sp['d3d11'] and target == 'linux' and not sp['input']:
+    if sp['d3d11'] and target == 'linux':
         r = d3d11_wayland(n, src, work, exe, sp, env)
         if r:
             return r

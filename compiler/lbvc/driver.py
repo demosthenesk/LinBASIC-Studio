@@ -1067,8 +1067,11 @@ def web_so(rt):
 
 def uses_forms(csrc, target='linux'):
     """the program needs the forms runtime (Qt): forms, Screen, Clipboard ...; on Linux also the Declares of window
-    classes (lbvc:wingui: RegisterClassEx, CreateWindowEx, GetMessage ... of winapi_wnd.inc), which Windows has"""
-    marks = ('/* lbvc:forms */',) if target in TARGETS else ('/* lbvc:forms */', '/* lbvc:wingui */')
+    classes (lbvc:wingui: RegisterClassEx, CreateWindowEx, GetMessage ... of winapi_wnd.inc), which Windows has; on
+    64-bit Windows also Direct3D 11 (lbvc:d3d11: the records of VB6 converted for the 64-bit DLLs by d3d11.inc of the
+    forms runtime, Phase 58b - a program of Sub Main alone too)"""
+    marks = ('/* lbvc:forms */', '/* lbvc:d3d11 */') if target == 'win64' else \
+        ('/* lbvc:forms */',) if target in TARGETS else ('/* lbvc:forms */', '/* lbvc:wingui */')
     texts = [csrc] + [u for _, u in getattr(csrc, 'units', ())]
     return any(m in t for m in marks for t in texts)
 
@@ -1413,7 +1416,10 @@ def build_exe_windows(csrc, out, rt, target, ec=False):
                     sys.stderr.write(r.stderr)
                     raise SystemExit("lbvc: C compiler failed (this is a bug in lbvc)")
                 objs.append(obj)
-            cmd = [mingw_cc(target, cxx=True)] + objs + windows_res_object(csrc, target, td) + static_objects(csrc, target, td) + [fl] + dblibs + [os.path.join(kit, 'libvbrt.a'), '-lwinmm', '-lws2_32', '-lwininet', '-L', qt,
+            # (a program of Sub Main with Direct3D 11 alone calls nothing of the forms runtime: its Init - the hooks of
+            # d3d11.inc - linked in all the same, Phase 58b)
+            keep = ['-Wl,-u,vbf_forms'] if target == 'win64' else []
+            cmd = [mingw_cc(target, cxx=True)] + objs + windows_res_object(csrc, target, td) + static_objects(csrc, target, td) + keep + [fl] + dblibs + [os.path.join(kit, 'libvbrt.a'), '-lwinmm', '-lws2_32', '-lwininet', '-L', qt,
                    f'-lQt{qt_major(kit)}Widgets', f'-lQt{qt_major(kit)}Gui', f'-lQt{qt_major(kit)}Core', '-lwinspool',
                    '-mconsole' if getattr(csrc, 'console', False) else '-mwindows'] + \
                   ([] if os.environ.get('LBVC_NOSTRIP') else ['-s']) + ['-o', out]   # (LBVC_NOSTRIP=1: the symbols kept, for winedbg)

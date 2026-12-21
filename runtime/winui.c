@@ -328,9 +328,94 @@ static int x64_gdi32(const char *e, int argc, long long *q, const int *sz, long 
 /* GDI+'s encoders / decoders (ImageCodecInfo: 104 bytes on 64-bit Windows, 76 on 32-bit, with 7 pointers) in the
    layout of 32-bit Windows, the strings and signatures after the array as GDI+ puts them, their addresses VarPtr
    numbers of the program's buffer (oracle w_gdip in Win7 64-bit: the PNG encoder by its MIME type at +48) */
-static int x64_gdiplus(const char *e, int argc, long long *q, long long *ret)
+/* GDI+'s startup and locked bits in the layout of 32-bit Windows (Phase 58b: VBD3D11's tutorials load their textures
+   so - GdiplusStartup(token, input, output), GdipBitmapLockBits / GdipBitmapUnlockBits(bitmap, ..., BitmapData)):
+   GdiplusStartupInput of 16 bytes there (24 here: its callback a pointer), the token a ULONG_PTR the program keeps in
+   a Long, BitmapData of 24 bytes (32 here: Scan0 and Reserved pointers) - Scan0 a VarPtr number of the bits (CopyMemory
+   ByVal uData.Scan0), the 64-bit record kept for the unlock (its Reserved is GDI+'s) */
+static struct { unsigned key; unsigned char bd[32]; } gp_locks[64];
+static struct { unsigned t32; ULONG_PTR t64; } gp_tokens[16];
+static int x64_gdiplus_more(HMODULE m, const char *e, int argc, long long *q, const int *sz, long long *ret)
 {
     extern int vb_varptr(const void *p, int size);   /* (dll.c) */
+    if (!strcmp(e, "GdiplusStartup") && argc >= 2 && q[0] && q[1]) {
+        typedef int (WINAPI *fn)(ULONG_PTR *, const void *, void *);
+        fn f = (fn)(void *)GetProcAddress(m, "GdiplusStartup");
+        if (!f) return 0;
+        const unsigned char *in32 = (const unsigned char *)(ULONG_PTR)q[1];
+        unsigned char in64[24] = { 0 };
+        int cb = 0;
+        memcpy(in64, in32, 4);                  /* GdiplusVersion */
+        memcpy(&cb, in32 + 4, 4);               /* (DebugEventCallback: an AddressOf of the program - none here) */
+        (void)cb;
+        memcpy(in64 + 16, in32 + 8, 8);         /* SuppressBackgroundThread, SuppressExternalCodecs */
+        unsigned char out64[16] = { 0 };
+        ULONG_PTR tok = 0;
+        *ret = f(&tok, in64, argc > 2 && q[2] ? out64 : NULL);
+        unsigned t32 = (unsigned)tok;
+        for (int i = 0; i < 16; i++) if (!gp_tokens[i].t64 || gp_tokens[i].t32 == t32) { gp_tokens[i].t32 = t32; gp_tokens[i].t64 = tok; break; }
+        memcpy((void *)(ULONG_PTR)q[0], &t32, 4);
+        if (argc > 2 && q[2]) {                  /* (the hooks: their low words, as a 32-bit program cannot call them) */
+            memcpy((unsigned char *)(ULONG_PTR)q[2], out64, 4);
+            memcpy((unsigned char *)(ULONG_PTR)q[2] + 4, out64 + 8, 4);
+        }
+        return 1;
+    }
+    if (!strcmp(e, "GdiplusShutdown") && argc >= 1) {
+        typedef void (WINAPI *fn)(ULONG_PTR);
+        fn f = (fn)(void *)GetProcAddress(m, "GdiplusShutdown");
+        if (!f) return 0;
+        ULONG_PTR tok = (ULONG_PTR)(unsigned)q[0];
+        for (int i = 0; i < 16; i++) if (gp_tokens[i].t64 && gp_tokens[i].t32 == (unsigned)q[0]) { tok = gp_tokens[i].t64; gp_tokens[i].t64 = 0; break; }
+        f(tok);
+        *ret = 0;
+        return 1;
+    }
+    if (!strcmp(e, "GdipBitmapLockBits") && argc == 5 && q[4] && sz[4] == 24) {
+        typedef int (WINAPI *fn)(void *, const void *, unsigned, int, void *);
+        fn f = (fn)(void *)GetProcAddress(m, "GdipBitmapLockBits");
+        if (!f) return 0;
+        unsigned char *bd32 = (unsigned char *)(ULONG_PTR)q[4], bd64[32] = { 0 };
+        memcpy(bd64, bd32, 16);                 /* Width, Height, Stride, PixelFormat */
+        int s32; memcpy(&s32, bd32 + 16, 4);
+        if (s32) { extern void *vb_ptr_try(long long a, int size); void *r = vb_ptr_try((unsigned)s32, 1); void *sp = r ? r : (void *)(ULONG_PTR)(unsigned)s32; memcpy(bd64 + 16, &sp, 8); }
+        *ret = f((void *)(LONG_PTR)(LONG)q[0], (const void *)(ULONG_PTR)q[1], (unsigned)q[2], (int)q[3], bd64);
+        if (*ret == 0) {
+            int h, st; void *scan;
+            memcpy(&h, bd64 + 4, 4); memcpy(&st, bd64 + 8, 4); memcpy(&scan, bd64 + 16, 8);
+            long long n = (long long)(st < 0 ? -st : st) * (h > 0 ? h : 1);
+            int num = scan ? vb_varptr(st < 0 ? (const char *)scan + (long long)st * (h - 1) : scan, (int)(n > 0x7FFF0000 ? 0x7FFF0000 : n)) : 0;
+            if (st < 0 && num) num -= st * (h - 1);
+            memcpy(bd32, bd64, 16);
+            memcpy(bd32 + 16, &num, 4);
+            int rz = 0; memcpy(bd32 + 20, &rz, 4);
+            for (int i = 0; i < 64; i++) if (!gp_locks[i].key || gp_locks[i].key == (unsigned)num) { gp_locks[i].key = (unsigned)num; memcpy(gp_locks[i].bd, bd64, 32); break; }
+        }
+        return 1;
+    }
+    if (!strcmp(e, "GdipBitmapUnlockBits") && argc == 2 && q[1] && sz[1] == 24) {
+        typedef int (WINAPI *fn)(void *, void *);
+        fn f = (fn)(void *)GetProcAddress(m, "GdipBitmapUnlockBits");
+        if (!f) return 0;
+        unsigned char *bd32 = (unsigned char *)(ULONG_PTR)q[1], bd64[32] = { 0 };
+        unsigned key; memcpy(&key, bd32 + 16, 4);
+        int found = 0;
+        for (int i = 0; i < 64; i++) if (gp_locks[i].key && gp_locks[i].key == key) { memcpy(bd64, gp_locks[i].bd, 32); gp_locks[i].key = 0; found = 1; break; }
+        if (!found) return 0;
+        memcpy(bd64, bd32, 16);
+        *ret = f((void *)(LONG_PTR)(LONG)q[0], bd64);
+        return 1;
+    }
+    return 0;
+}
+static int x64_gdiplus(const char *e, int argc, long long *q, const int *sz, long long *ret)
+{
+    extern int vb_varptr(const void *p, int size);   /* (dll.c) */
+    {
+        HMODULE gm = GetModuleHandleA("gdiplus.dll");
+        if (!gm) gm = GetModuleHandleA("gdiplus");
+        if (gm && x64_gdiplus_more(gm, e, argc, q, sz, ret)) return 1;
+    }
     int dec = !strncmp(e, "GdipGetImageDecoders", 20);
     if (strncmp(e, "GdipGetImageEncoders", 20) && !dec) return 0;
     HMODULE m = GetModuleHandleA("gdiplus.dll");
@@ -434,7 +519,7 @@ int lbw_x64(const char *lib, const char *e, int argc, long long *q, const int *s
         return 0;
     }
     if (!strcmp(lib, "gdi32")) return x64_gdi32(e, argc, q, sz, ret);
-    if (!strcmp(lib, "gdiplus")) return x64_gdiplus(e, argc, q, ret);
+    if (!strcmp(lib, "gdiplus")) return x64_gdiplus(e, argc, q, sz, ret);
     if (strcmp(lib, "user32")) return 0;
     if (!strcmp(e, "CreateIconIndirect") && argc == 1 && q[0] && sz[0] == 20) {
         /* ICONINFO of 32-bit Windows (20 bytes: fIcon, the hot spot, the two bitmaps); oracle w_gdidib "icon True" */

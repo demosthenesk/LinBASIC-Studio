@@ -461,7 +461,8 @@ static vbobj rcw_of(IUnknown *u)
     IUnknown *unk = 0;
     if (FAILED(IUnknown_QueryInterface(u, &g_IID_IUnknown, (void **)&unk)) || !unk) { unk = u; IUnknown_AddRef(u); }
     char *tn = com_type_name(unk, d);
-    vbobj o = vb_onew(com_class_named(tn));
+    /* (no class information and no IDispatch: TypeName "Unknown", as VB6 - Direct3D 11's objects, VB-TESTS/DEV-58) */
+    vbobj o = vb_onew(com_class_named(tn ? tn : d ? 0 : "Unknown"));
     free(tn);
     if (!o) { if (d) IDispatch_Release(d); IUnknown_Release(unk); return 0; }
     ((comobj *)o)->disp = d;
@@ -2489,9 +2490,17 @@ static IUnknown *obj_as(vbvar v, const char *iid)
 
 /* x.Member of x As Lib.IFace whose parameters only a Declare can pass (void *, a record, LPSTR ...): VB6 calls the
    slot of the vtable as a Declare, the interface pointer first (issue #2: IClassFactory.CreateInstance of Win32API.tlb) */
+/* (64-bit Windows, Phase 58b: Direct3D 11 of the forms runtime - d3d11.inc - as on Linux: the slots of its vtables,
+   its arrays of objects, its calls through Variants, TypeOf) */
+int (*vb_ownif_nslots)(void *iface);
+int (*vb_ownif_rawobj)(void *iface);
+vbvar (*vb_vtcall_hook)(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 argc, vbvar *argv, int *done);
+int (*vb_typeof_hook)(vbobj o, const char *iid);
+static vb_i64 vtbl_notimpl_w(void) { return (vb_i32)0x80004001; }
 vb_i64 vb_com_vtthis(vbobj o, const char *iid, vb_declare *d)
 {
     d->state = 0; d->fn = 0;
+    d->cconv &= ~VB_DECL_RAWOBJ;
     o = vb_oid(o);
     if (!o) { vb_raise(91); return 0; }
     if (!vb_is_com(o)) {
@@ -2506,7 +2515,14 @@ vb_i64 vb_com_vtthis(vbobj o, const char *iid, vb_declare *d)
             if (cv) { d->fn = (void *)cv; d->state = 4; return (vb_i64)(intptr_t)o; }
         }
         void *q = vb_ownif ? vb_ownif->iface(o, iid) : 0;   /* an object of the runtime with vtables (DirectX 7) */
-        if (q) { d->fn = (*(void ***)q)[atoi(d->entry)]; d->state = 2; return (vb_i64)(intptr_t)q; }
+        if (q) {
+            int ns = vb_ownif_nslots ? vb_ownif_nslots(q) : -1;
+            if (ns >= 0 && atoi(d->entry) >= ns) d->fn = (void *)vtbl_notimpl_w;   /* (a slot past its vtable) */
+            else d->fn = (*(void ***)q)[atoi(d->entry)];
+            d->state = 2;
+            if (vb_ownif_rawobj && vb_ownif_rawobj(q)) d->cconv |= VB_DECL_RAWOBJ;   /* (Direct3D 11: arrays of objects) */
+            return (vb_i64)(intptr_t)q;
+        }
         vb_raise(430); return 0;                /* an object of the program has no vtable of that interface */
     }
     IUnknown *p = com_iface_of((comobj *)o, iid);
@@ -2556,6 +2572,11 @@ vbvar vb_com_call(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 argc, vbvar 
         extern int vb_ole_ctl_iid(vbobj o, const char *iid);
         extern vbvar vb_iunk_call(vbobj o, const char *iid, const char *name, int *done);
         { int done; vbvar r = vb_iunk_call(o, d->iid, d->name, &done); if (done) return r; }
+        if (vb_vtcall_hook) {                   /* an object of the runtime with that vtable (Direct3D 11, 64-bit) */
+            int done = 0;
+            vbvar r = vb_vtcall_hook(o, d, kind, argc, argv, &done);
+            if (done) return r;
+        }
         if (vb_ole_ctl_iid(o, d->iid)) return (d->ret | 0x20) == 'o' ? vb_v_obj(0) : vb_v_empty();
         return vb_late_o(o, d->name, kind, argc, argv);
     }
@@ -2699,6 +2720,7 @@ vb_bool vb_typeof_iid(vbobj o, const char *iid)
     { extern int vb_xml_iid(vbobj o, const char *iid); if (vb_xml_iid(o, iid)) return -1; }   /* (xmlsax.c) */
     { extern int vb_tli_iid(vbobj o, const char *iid); if (vb_tli_iid(o, iid)) return -1; }   /* (tli.c) */
     { extern int vb_mts_iid(vbobj o, const char *iid); if (vb_mts_iid(o, iid)) return -1; }   /* (mts.c) */
+    if (vb_typeof_hook) { int r = vb_typeof_hook(o, iid); if (r >= 0) return r ? -1 : 0; }   /* (Direct3D 11, 64-bit) */
     if (!vb_is_com(o)) return comvts_have(o, iid) ? -1 : 0;
     if (!ole_load()) return 0;
     comobj *c = (comobj *)o;

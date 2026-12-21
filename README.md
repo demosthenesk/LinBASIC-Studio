@@ -11,12 +11,24 @@
 > to the form, multisampling works where the Vulkan device lacks the count asked for (2 samples: the next one it
 > has), and `D3D_DRIVER_TYPE_WARP` is the software rasterizer of Vulkan (lavapipe). VBD3D11's tutorials 1 to 10
 > give the picture VB6 gives with WARP on Windows 7, read back from the render target and compared pixel for pixel
-> (see [Direct3D 11](#direct3d-11)). On the way: **ADODB.Stream** (text and binary, its character sets, as ADO's);
-> `VarPtr` of an element of an array of Types with a fixed array or a String in them gives the array in VB6's
-> layout (the vertex buffer of tutorial 9: `pSysMem = VarPtr(obj.vertexBuffer(0))`); a fixed array of two
-> dimensions in a Type of a type library has VB6's bounds (C's `FLOAT m[3][4]` is `m(0 To 3, 0 To 2)`); a form made
-> at another DPI gets VB6's size in pixels (VB6 rounds the corners of its client area: 2316 twips at `ClientTop`
-> 456 are 155 pixels); `GetClientRect` of a control with a border gives the area inside it.
+> (see [Direct3D 11](#direct3d-11)). Then (Phase 58b): **`D3DReflect`** - its `ID3D11ShaderReflection` and the
+> constant buffers, variables and types of it, called through `DispCallFunc` as a VB6 program calls them (VBD3D11
+> has no interface for them) - gives VB6's lines for the shaders of `d3dcompiler_47.dll`; `D3D11_CREATE_DEVICE_DEBUG`,
+> the driver types, `ID3D11InfoQueue` and `DXGIGetDebugInterface1` answer as on Windows 7 without the SDK (VBD3D11's
+> tutorials as shipped stop with `E_FAIL` there and here); the click and the key through the picture work under
+> Wayland too; and the Direct3D 11 programs made for **Windows** (32-bit and 64-bit: VBD3D11's 32-bit records
+> converted for the 64-bit DLLs, GDI+'s `BitmapData` of the texture loading in VB6's layout) give VB6's pictures
+> pixel for pixel with WARP on Windows 7, the input and the reflection too. On the way: **ADODB.Stream** (text and
+> binary, its character sets, as ADO's); `VarPtr` of an element of an array of Types with a fixed array or a String
+> in them gives the array in VB6's layout (the vertex buffer of tutorial 9: `pSysMem = VarPtr(obj.vertexBuffer(0))`);
+> a fixed array of two dimensions in a Type of a type library has VB6's bounds (C's `FLOAT m[3][4]` is
+> `m(0 To 3, 0 To 2)`); a form made at another DPI gets VB6's size in pixels (VB6 rounds the corners of its client
+> area: 2316 twips at `ClientTop` 456 are 155 pixels); `GetClientRect` of a control with a border gives the area
+> inside it, and on Windows a DLL given the `hWnd` of such a control draws inside the border, as in VB6; 32-bit
+> Windows: `DispCallFunc` given the `VarPtr` of a Type with a fixed array (an IID of 16 bytes) gets it in VB6's
+> layout, an object passed `ByRef` to a method of an interface is that interface, and `TypeName` of a COM object
+> with no type information is "Unknown"; 64-bit Windows: the byte count of `CopyMemory` / `ZeroMemory` /
+> `FillMemory` is never taken for a `VarPtr` number (1048576 is one).
 >
 > **2.1.8**: **ActiveX Documents** (Phase 56): ActiveX Document DLL and EXE projects with their user
 > documents (`.dob`), as VB6 makes them. On Linux the program is a document host of its own that opens the `.vbd`
@@ -5076,7 +5088,11 @@ End Sub
 Programs that use Direct3D 11 compile and run on Linux too: the `Declare`s of `d3d11.dll`, `dxgi.dll` and
 `d3dcompiler_47.dll` (or `d3dcompiler_43.dll` ...) and wqweto's type library **VBD3D11** ("DirectX 11 for VB6",
 https://github.com/wqweto/VBD3D11, MIT) with all its interfaces. On Windows the program calls Windows' own DLLs, as
-a program of VB6 does. On Linux the forms runtime gives them:
+a program of VB6 does: a 32-bit program with the records as they are (a `VarPtr` in a record that points into a Type
+not in VB6's layout - `pSysMem` of tutorial 9 - is the address of a copy in that layout), a 64-bit one through the
+same objects of the runtime as on Linux, which convert VBD3D11's records of 32 bits for the 64-bit DLLs (`Long`
+pointers, `VarPtr` numbers; a program of `Sub Main` alone gets the forms runtime for them). On Linux the forms runtime
+gives them:
 
 * **DXVK** (https://github.com/doitsujin/dxvk, zlib license): Direct3D 11 and DXGI over **Vulkan**, built as
   libraries for Linux (`libdxvk_d3d11.so.0`, `libdxvk_dxgi.so.0`). Any Vulkan driver of the computer runs it: the
@@ -5110,14 +5126,37 @@ as on Windows. Clicks and keys go through it to the form (`Form_MouseDown`, `For
 of the client area). `Present` into a window that is hidden, minimized or gone gives `DXGI_STATUS_OCCLUDED`, and a
 form unloaded while the swap chain still exists is no error.
 
-**Devices.** `D3D_DRIVER_TYPE_HARDWARE` is the Vulkan device of the computer; `D3D_DRIVER_TYPE_WARP` (and
-`REFERENCE`, `SOFTWARE`) is lavapipe, the software rasterizer, as Windows' WARP is its software rasterizer - when
-the computer has it, else the first device. A **sample count** the device does not have becomes the next one it
-has, for the swap chain and the textures alike (lavapipe has 1 and 4: a swap chain of 2 samples - VBD3D11's
+**Devices.** `D3D_DRIVER_TYPE_HARDWARE` is the Vulkan device of the computer; `D3D_DRIVER_TYPE_WARP` (and `NULL`,
+and `SOFTWARE` with a module) is lavapipe, the software rasterizer, as Windows' WARP is its software rasterizer -
+when the computer has it, else the first device. A **sample count** the device does not have becomes the next one
+it has, for the swap chain and the textures alike (lavapipe has 1 and 4: a swap chain of 2 samples - VBD3D11's
 tutorials 8 to 10 - is made with 4), while `GetDesc` and `CheckMultisampleQualityLevels` give the program what it
-asked, as on Windows. `D3D11_CREATE_DEVICE_DEBUG` is accepted (Windows 7 without the SDK's debug layer fails it
-with `E_FAIL`, which the tutorials do not retry); there is no `ID3D11InfoQueue` (its methods give `E_NOTIMPL`).
-`D3DReflect` gives `E_NOTIMPL`.
+asked, as on Windows. What Windows 7 without the SDK answers, Linux answers too (VB6 asked it every combination:
+`tests/dx/d11_dbg`):
+
+* `D3D11_CREATE_DEVICE_DEBUG` (and `DEBUGGABLE`): `E_FAIL` - the debug layer is the SDK's. VBD3D11's tutorials as
+  shipped (`DebugBuild = True`) stop there in `Form_Load` with "Automation error / Unspecified error", in VB6 on
+  Windows 7 and on Linux alike (`tests/dx/d11_t01d`);
+* `D3D_DRIVER_TYPE_REFERENCE`: `DXGI_ERROR_UNSUPPORTED` (`0x887A0004`), as `VIDEO_SUPPORT` with `WARP` or `NULL`;
+  `UNKNOWN` without an adapter and `SOFTWARE` without a module: `E_INVALIDARG` (error 5); the device, the context
+  and the level given back are `Nothing` and 0 then;
+* `ID3D11Debug` and `ID3D11InfoQueue` of a device: none (`QueryInterface`: `E_NOINTERFACE`, error 13 in a `Set`);
+  `DXGIGetDebugInterface1`, `CreateDXGIFactory2` and `D3D11On12CreateDevice` are not in Windows 7's DLLs (error
+  453), nor is `dxgidebug.dll` (error 53).
+
+**Reflection.** `D3DReflect` gives the `ID3D11ShaderReflection` of a shader (vkd3d's reflection on Linux, Windows'
+own on Windows). VBD3D11 has no interface for it, so a VB6 program calls it through `DispCallFunc` of oleaut32 with
+the slot of each member, as it would any interface without a type library: `GetDesc`, `GetConstantBufferByIndex` /
+`ByName` and their variables (`GetVariableByIndex`, `GetVariableByName`, `GetType`, `GetMemberTypeByIndex` ...),
+`GetResourceBindingDesc(ByName)`, `GetInputParameterDesc`, `GetOutputParameterDesc`, `GetPatchConstantParameterDesc`,
+the instruction counts, `GetGSInputPrimitive`, `IsSampleFrequencyShader`, `GetNumInterfaceSlots`,
+`GetMinFeatureLevel`, `GetThreadGroupSize`, `GetRequiresFlags`, and `QueryInterface` / `AddRef` / `Release`. Its
+records are VB6's (32-bit, the names `Long` pointers that `lstrlenA` and `CopyMemory` read), a wrong interface ID is
+`E_NOINTERFACE` with 0 given back, a bad or short bytecode `D3DERR_INVALIDCALL`. On Linux `DispCallFunc` works for
+these objects and for the `IUnknown` members of the runtime's Direct3D objects (any other instance: error 453). Also
+`D3DReadFileToBlob` and `D3DWriteBlobToFile`. `tests/dx/d11_refl` reflects 24 shaders of `d3dcompiler_47.dll` -
+vertex, pixel, geometry, hull, domain and compute, models 4.0 to 5.0 and level 9.1 / 9.3 - with VB6's lines on
+Linux and in the Windows programs, then the same sources compiled by the program itself (see the differences below).
 
 **What it was checked against.** `tests/dx/d11_*` are VBD3D11's ten tutorials (`tests/dx/mkd3d11.py` makes them):
 each runs on a clock of its own, reads back the render target of frame 30 (resolved when it has samples) and
@@ -5137,7 +5176,20 @@ input elements take their `SemanticName` from one buffer, which holds the last n
 fixed, and their pictures are VB6's too. `d11_t02p` is tutorial 2 in a `PictureBox`, `d11_t07i` tutorial 7 with
 a click and a key through the picture. The tests also take the picture of the window after the last `Present` and
 compare it with the one read back: on X11 (Xvfb) and on Wayland (`tests/dx/wlhead.c`, a compositor without a
-screen: the subsurface of the swap chain).
+screen: the subsurface of the swap chain; its seat has a pointer and a keyboard that the test drives, so the click
+and the key of `d11_t07i` reach the form there too, through the empty input region of the subsurface).
+
+The same tests made for Windows (`lbvc --target win32` and `--target win64`, `--package`) ran on Windows 7 32-bit
+and 64-bit with WARP: their outputs are VB6's line for line - the reflection, the answers of the debug flag and the
+driver types, the click and the key of `d11_t07i` - and their pictures VB6's pixel for pixel, all of them.
+
+In the lines of `d11_refl` for the shaders the program compiles itself on Linux, what vkd3d's compiler makes
+differently from `d3dcompiler_47.dll` shows (the layouts of the constant buffers, the bindings and the signatures
+are the same): its creator string and its instruction counts, the `StartTexture` / `StartSampler` of a variable
+(0; `d3dcompiler_47` writes -1), the name of the type `uint` (`d3dcompiler_47` names it `dword`), the flag of a
+comparison sampler, and the components of `SV_Position` a pixel shader reads. Two of its shaders vkd3d 2.2 does not
+compile at all (`InterlockedAdd` on a `RWByteAddressBuffer`; arithmetic of doubles): their bytecode of
+`d3dcompiler_47.dll` reflects as on Windows.
 
 **Building it.** `packaging/build-d3d11.sh` downloads DXVK (v3.2.1 and its submodules, by their commits), vkd3d
 (2.2) and glslang (16.7.0, a tool of DXVK's build only) from the projects' own sites, checks them (commits,
@@ -5371,10 +5423,14 @@ network and no access to your desktop session or your screen.
 * **Direct3D 11 on Linux** (DXVK on Vulkan, see [Direct3D 11](#direct3d-11)): the pictures are those of WARP but
   for what two rasterizers decide each in its own way - the texture coordinate at the very edge of a primitive
   (a point sampler with a border colour can give the border there), and the edges of a multisampled picture where
-  the device has another count of samples than the one asked (lavapipe: 4 for 2). `D3DReflect` gives `E_NOTIMPL`,
-  there is no `ID3D11InfoQueue`, and `D3D11_CREATE_DEVICE_DEBUG` does not fail (Windows 7 without the SDK's debug
-  layer: `E_FAIL`). The HLSL compiler is vkd3d's: the bytecode of a shader is not byte for byte that of
-  `d3dcompiler_47.dll` (it does the same), and a shader it cannot compile gives its own error text.
+  the device has another count of samples than the one asked (lavapipe: 4 for 2). The HLSL compiler is vkd3d's: the
+  bytecode of a shader is not byte for byte that of `d3dcompiler_47.dll` (it does the same), so `D3DReflect` of a
+  shader the program compiled itself tells vkd3d's creator, instruction counts and a few details of its own (see
+  [Direct3D 11](#direct3d-11)); vkd3d 2.2 does not compile `InterlockedAdd` on a `RWByteAddressBuffer` nor arithmetic
+  of doubles, and a shader it cannot compile gives its own error text. The debug layer is not there, as on Windows 7
+  without the SDK (`D3D11_CREATE_DEVICE_DEBUG`: `E_FAIL`; no `ID3D11InfoQueue`). `DispCallFunc` on Linux calls the
+  objects of Direct3D 11's reflection and the `IUnknown` of the runtime's Direct3D objects only (another instance:
+  error 453).
 * **DirectX 7:** text drawn on surfaces uses the fonts of the computer. The following follow a real display
   card rather than the VM's software DirectDraw:
   * surfaces in video memory can be made;

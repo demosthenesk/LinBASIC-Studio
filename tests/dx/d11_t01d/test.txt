@@ -1,0 +1,2 @@
+# Phase 58b: wqweto's VBD3D11 tutorial 1 as shipped (#Const DebugBuild = True) (mkd3d11.py): D3D11_CREATE_DEVICE_DEBUG without the SDK's layers, as VB6 + WARP on Windows 7 (VB-TESTS/DEV-58b/d11)
+d3d11

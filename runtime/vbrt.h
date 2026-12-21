@@ -1070,6 +1070,7 @@ typedef struct vb_dllarg { vb_i32 kind; vb_i64 i; double d; void *p; vbs *s; } v
 extern VB_IMPORT vb_i32 (*vb_objptr_hook)(vbobj o);
 vb_i32 vb_objptr(vbobj o, const char *iid);   /* ObjPtr: the number of the object, or of COM's interface (Windows) */
 vb_i32 vb_objmap(vbobj o);                    /* the map number of the object itself (kind 5) */
+vbobj vb_objptr_obj(vb_i32 v);                /* the object of an ObjPtr number (kind 5), or 0 */
 vb_dllarg vb_dllarg_obj(vbobj o, const char *iid);   /* ByVal object to a Declare: ObjPtr number, or COM's interface */
 vb_dllarg vb_dllarg_var(vbvar v, vbs *tmp, vb_i32 wide);   /* a Variant to the "..." of a variadic Declare (#11) */
 /* vb_declare.cconv: 1 CDecl; 2 a variadic procedure (ByVal ParamArray Args() As Any), 4 its arguments as a va_list
@@ -1170,6 +1171,8 @@ vb_i32 vb_extaddr(const void *p);                  /* AddressOf a Declare of an 
 vb_i32 vb_varptr_udt(const void *p, vb_i32 size, const vb_udt *u);   /* VarPtr of a Type (its VB6 layout for a DLL) */
 vb_i32 vb_varptr_elem_udt(const void *p, vb_i32 size, const vbarr *a, const vb_udt *u);   /* VarPtr(a(i)) of such Types */
 void *vb_ptr_layout(vb_i64 addr, vb_i32 size, void **owned);   /* the memory at a number as VB6's (a copy of a Type) */
+void *vb_ptr_layout_rw(vb_i64 addr, void **h);   /* the same, read and written: 0 or a copy, vb_ptr_layout_done(h) after */
+void vb_ptr_layout_done(void *h);
 vb_i32 vb_varptr_str(const vbs *p);           /* VarPtr of a String variable (its 4-byte BSTR pointer for CopyMemory) */
 vb_i32 vb_varptr_var(const vbvar *p);        /* VarPtr of a Variant variable (its bytes 8..11 as VB6's for CopyMemory) */
 vb_i32 vb_varptr_obj(const vbobj *p);         /* VarPtr of an object variable (its 4 bytes: the ObjPtr, for CopyMemory) */

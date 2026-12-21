@@ -1,0 +1,1971 @@
+== t02vs (t02.hlsl vs_main vs_5_0)
+reflect 0 True
+qi unknown 0 same True release 1
+qi reflection 0 same True release 1
+qi other 80004002 0
+addref 2 release 1
+desc 0 version 10050 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+desc 65616 256 0 0 2 2 4 0 0 0 4 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+counts mov 3 movc 0 conv 0 bitwise 0
+gsin 0 samplefreq 0 islots 0 minfl 0 B000
+threads 0 0 0 0 requires 0
+cb past the end True desc 80004005
+cb no such True desc 80004005
+var no such True desc 80004005
+bind 0 80070057
+bind no such 80070057
+in 0 POS 0 reg 0 sv 0 comp 3 mask 3 rw 3 stream 0 minprec 0
+in 1 COL 0 reg 1 sv 0 comp 3 mask 15 rw 15 stream 0 minprec 0
+in 2 80070057
+out 0 SV_POSITION 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 1 COL 0 reg 1 sv 0 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 2 80070057
+patch 0 80070057
+release 0
+rt compile 0
+rt reflect 0 True
+rt qi unknown 0 same True release 1
+rt qi reflection 0 same True release 1
+rt qi other 80004002 0
+rt addref 2 release 1
+rt desc 0 version 10050 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+rt desc 65616 256 0 0 2 2 4 0 0 0 4 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+rt counts mov 3 movc 0 conv 0 bitwise 0
+rt gsin 0 samplefreq 0 islots 0 minfl 0 B000
+rt threads 0 0 0 0 requires 0
+rt cb past the end True desc 80004005
+rt cb no such True desc 80004005
+rt var no such True desc 80004005
+rt bind 0 80070057
+rt bind no such 80070057
+rt in 0 POS 0 reg 0 sv 0 comp 3 mask 3 rw 3 stream 0 minprec 0
+rt in 1 COL 0 reg 1 sv 0 comp 3 mask 15 rw 15 stream 0 minprec 0
+rt in 2 80070057
+rt out 0 SV_POSITION 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt out 1 COL 0 reg 1 sv 0 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt out 2 80070057
+rt patch 0 80070057
+rt release 0
+== t02ps (t02.hlsl ps_main ps_5_0)
+reflect 0 True
+qi unknown 0 same True release 1
+qi reflection 0 same True release 1
+qi other 80004002 0
+addref 2 release 1
+desc 0 version 50 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+desc 80 256 0 0 2 1 2 0 0 0 2 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+counts mov 1 movc 0 conv 0 bitwise 0
+gsin 0 samplefreq 0 islots 0 minfl 0 B000
+threads 0 0 0 0 requires 0
+cb past the end True desc 80004005
+cb no such True desc 80004005
+var no such True desc 80004005
+bind 0 80070057
+bind no such 80070057
+in 0 SV_POSITION 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+in 1 COL 0 reg 1 sv 0 comp 3 mask 15 rw 15 stream 0 minprec 0
+in 2 80070057
+out 0 SV_TARGET 0 reg 0 sv 64 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 1 80070057
+patch 0 80070057
+release 0
+rt compile 0
+rt reflect 0 True
+rt qi unknown 0 same True release 1
+rt qi reflection 0 same True release 1
+rt qi other 80004002 0
+rt addref 2 release 1
+rt desc 0 version 50 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+rt desc 80 256 0 0 2 1 2 0 0 0 2 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+rt counts mov 1 movc 0 conv 0 bitwise 0
+rt gsin 0 samplefreq 0 islots 0 minfl 0 B000
+rt threads 0 0 0 0 requires 0
+rt cb past the end True desc 80004005
+rt cb no such True desc 80004005
+rt var no such True desc 80004005
+rt bind 0 80070057
+rt bind no such 80070057
+rt in 0 SV_POSITION 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt in 1 COL 0 reg 1 sv 0 comp 3 mask 15 rw 15 stream 0 minprec 0
+rt in 2 80070057
+rt out 0 SV_TARGET 0 reg 0 sv 64 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt out 1 80070057
+rt patch 0 80070057
+rt release 0
+== t03vs (t03.hlsl vs_main vs_5_0)
+reflect 0 True
+qi unknown 0 same True release 1
+qi reflection 0 same True release 1
+qi other 80004002 0
+addref 2 release 1
+desc 0 version 10050 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+desc 65616 256 0 0 2 2 4 0 0 0 4 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+counts mov 3 movc 0 conv 0 bitwise 0
+gsin 0 samplefreq 0 islots 0 minfl 0 B000
+threads 0 0 0 0 requires 0
+cb past the end True desc 80004005
+cb no such True desc 80004005
+var no such True desc 80004005
+bind 0 80070057
+bind no such 80070057
+in 0 POS 0 reg 0 sv 0 comp 3 mask 3 rw 3 stream 0 minprec 0
+in 1 TEX 0 reg 1 sv 0 comp 3 mask 3 rw 3 stream 0 minprec 0
+in 2 80070057
+out 0 SV_POSITION 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 1 TEXCOORD 0 reg 1 sv 0 comp 3 mask 3 rw 12 stream 0 minprec 0
+out 2 80070057
+patch 0 80070057
+release 0
+rt compile 0
+rt reflect 0 True
+rt qi unknown 0 same True release 1
+rt qi reflection 0 same True release 1
+rt qi other 80004002 0
+rt addref 2 release 1
+rt desc 0 version 10050 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+rt desc 65616 256 0 0 2 2 4 0 0 0 4 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+rt counts mov 3 movc 0 conv 0 bitwise 0
+rt gsin 0 samplefreq 0 islots 0 minfl 0 B000
+rt threads 0 0 0 0 requires 0
+rt cb past the end True desc 80004005
+rt cb no such True desc 80004005
+rt var no such True desc 80004005
+rt bind 0 80070057
+rt bind no such 80070057
+rt in 0 POS 0 reg 0 sv 0 comp 3 mask 3 rw 3 stream 0 minprec 0
+rt in 1 TEX 0 reg 1 sv 0 comp 3 mask 3 rw 3 stream 0 minprec 0
+rt in 2 80070057
+rt out 0 SV_POSITION 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt out 1 TEXCOORD 0 reg 1 sv 0 comp 3 mask 3 rw 12 stream 0 minprec 0
+rt out 2 80070057
+rt patch 0 80070057
+rt release 0
+== t03ps (t03.hlsl ps_main ps_5_0)
+reflect 0 True
+qi unknown 0 same True release 1
+qi reflection 0 same True release 1
+qi other 80004002 0
+addref 2 release 1
+desc 0 version 50 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+desc 80 256 0 2 2 1 2 0 0 0 2 1 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+counts mov 0 movc 0 conv 0 bitwise 0
+gsin 0 samplefreq 0 islots 0 minfl 0 B000
+threads 0 0 0 0 requires 0
+cb past the end True desc 80004005
+cb no such True desc 80004005
+var no such True desc 80004005
+bind 0 mysampler type 3 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+  byname 0 True
+bind 1 mytexture type 2 point 0 count 1 flags 13 ret 5 dim 4 samples -1
+  byname 0 True
+bind 2 80070057
+bind no such 80070057
+in 0 SV_POSITION 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+in 1 TEXCOORD 0 reg 1 sv 0 comp 3 mask 3 rw 3 stream 0 minprec 0
+in 2 80070057
+out 0 SV_Target 0 reg 0 sv 64 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 1 80070057
+patch 0 80070057
+release 0
+rt compile 0
+rt reflect 0 True
+rt qi unknown 0 same True release 1
+rt qi reflection 0 same True release 1
+rt qi other 80004002 0
+rt addref 2 release 1
+rt desc 0 version 50 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+rt desc 80 256 0 2 2 1 2 0 0 0 2 1 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+rt counts mov 0 movc 0 conv 0 bitwise 0
+rt gsin 0 samplefreq 0 islots 0 minfl 0 B000
+rt threads 0 0 0 0 requires 0
+rt cb past the end True desc 80004005
+rt cb no such True desc 80004005
+rt var no such True desc 80004005
+rt bind 0 mysampler type 3 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+rt   byname 0 True
+rt bind 1 mytexture type 2 point 0 count 1 flags 13 ret 5 dim 4 samples -1
+rt   byname 0 True
+rt bind 2 80070057
+rt bind no such 80070057
+rt in 0 SV_POSITION 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt in 1 TEXCOORD 0 reg 1 sv 0 comp 3 mask 3 rw 3 stream 0 minprec 0
+rt in 2 80070057
+rt out 0 SV_Target 0 reg 0 sv 64 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt out 1 80070057
+rt patch 0 80070057
+rt release 0
+== t04vs (t04.hlsl vs_main vs_4_0)
+reflect 0 True
+qi unknown 0 same True release 1
+qi reflection 0 same True release 1
+qi other 80004002 0
+addref 2 release 1
+desc 0 version 10040 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+desc 65600 256 1 1 1 2 4 0 0 0 3 0 0 0 0 0 1 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+counts mov 2 movc 0 conv 0 bitwise 0
+gsin 0 samplefreq 0 islots 0 minfl 0 A000
+threads 0 0 0 0 requires 0
+cb 0 constants type 0 vars 2 size 32 flags 0
+  byname same True
+  var 0 byname same True reflection byname same True
+    var offset offset 0 size 8 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 1 type 3 rows 1 cols 2 elements 0 members 0 offset 0 name (null)
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 1 byname same True reflection byname same True
+    var uniformColor offset 16 size 16 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 1 type 3 rows 1 cols 4 elements 0 members 0 offset 0 name (null)
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var past the end True desc 80004005
+  var no such True desc 80004005
+  its type True desc 80004005 its buffer True
+cb past the end True desc 80004005
+cb no such True desc 80004005
+var no such True desc 80004005
+bind 0 constants type 0 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+  byname 0 True
+bind 1 80070057
+bind no such 80070057
+in 0 POS 0 reg 0 sv 0 comp 3 mask 3 rw 3 stream 0 minprec 0
+in 1 80070057
+out 0 SV_POSITION 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 1 COLOR 0 reg 1 sv 0 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 2 80070057
+patch 0 80070057
+release 0
+rt compile 0
+rt reflect 0 True
+rt qi unknown 0 same True release 1
+rt qi reflection 0 same True release 1
+rt qi other 80004002 0
+rt addref 2 release 1
+rt desc 0 version 10040 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+rt desc 65600 256 1 1 1 2 4 0 0 0 3 0 0 0 0 0 1 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+rt counts mov 2 movc 0 conv 0 bitwise 0
+rt gsin 0 samplefreq 0 islots 0 minfl 0 A000
+rt threads 0 0 0 0 requires 0
+rt cb 0 constants type 0 vars 2 size 32 flags 0
+rt   byname same True
+rt   var 0 byname same True reflection byname same True
+rt     var offset offset 0 size 8 flags 2 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 1 type 3 rows 1 cols 2 elements 0 members 0 offset 0 name (null)
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var 1 byname same True reflection byname same True
+rt     var uniformColor offset 16 size 16 flags 2 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 1 type 3 rows 1 cols 4 elements 0 members 0 offset 0 name (null)
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var past the end True desc 80004005
+rt   var no such True desc 80004005
+rt   its type True desc 80004005 its buffer True
+rt cb past the end True desc 80004005
+rt cb no such True desc 80004005
+rt var no such True desc 80004005
+rt bind 0 constants type 0 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+rt   byname 0 True
+rt bind 1 80070057
+rt bind no such 80070057
+rt in 0 POS 0 reg 0 sv 0 comp 3 mask 3 rw 3 stream 0 minprec 0
+rt in 1 80070057
+rt out 0 SV_POSITION 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt out 1 COLOR 0 reg 1 sv 0 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt out 2 80070057
+rt patch 0 80070057
+rt release 0
+== t04ps (t04.hlsl ps_main ps_4_0)
+reflect 0 True
+qi unknown 0 same True release 1
+qi reflection 0 same True release 1
+qi other 80004002 0
+addref 2 release 1
+desc 0 version 40 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+desc 64 256 0 0 2 1 2 0 0 0 2 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+counts mov 1 movc 0 conv 0 bitwise 0
+gsin 0 samplefreq 0 islots 0 minfl 0 A000
+threads 0 0 0 0 requires 0
+cb past the end True desc 80004005
+cb no such True desc 80004005
+var no such True desc 80004005
+bind 0 80070057
+bind no such 80070057
+in 0 SV_POSITION 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+in 1 COLOR 0 reg 1 sv 0 comp 3 mask 15 rw 15 stream 0 minprec 0
+in 2 80070057
+out 0 SV_Target 0 reg 0 sv 64 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 1 80070057
+patch 0 80070057
+release 0
+rt compile 0
+rt reflect 0 True
+rt qi unknown 0 same True release 1
+rt qi reflection 0 same True release 1
+rt qi other 80004002 0
+rt addref 2 release 1
+rt desc 0 version 40 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+rt desc 64 256 0 0 2 1 2 0 0 0 2 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+rt counts mov 1 movc 0 conv 0 bitwise 0
+rt gsin 0 samplefreq 0 islots 0 minfl 0 A000
+rt threads 0 0 0 0 requires 0
+rt cb past the end True desc 80004005
+rt cb no such True desc 80004005
+rt var no such True desc 80004005
+rt bind 0 80070057
+rt bind no such 80070057
+rt in 0 SV_POSITION 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt in 1 COLOR 0 reg 1 sv 0 comp 3 mask 15 rw 15 stream 0 minprec 0
+rt in 2 80070057
+rt out 0 SV_Target 0 reg 0 sv 64 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt out 1 80070057
+rt patch 0 80070057
+rt release 0
+== t08vs (t08.hlsl vs_main vs_5_0)
+reflect 0 True
+qi unknown 0 same True release 1
+qi reflection 0 same True release 1
+qi other 80004002 0
+addref 2 release 1
+desc 0 version 10050 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+desc 65616 256 1 1 1 2 8 1 0 0 3 0 0 0 0 0 5 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+counts mov 2 movc 0 conv 0 bitwise 0
+gsin 0 samplefreq 0 islots 0 minfl 0 B000
+threads 0 0 0 0 requires 0
+cb 0 constants type 0 vars 1 size 64 flags 0
+  byname same True
+  var 0 byname same True reflection byname same True
+    var modelViewProj offset 0 size 64 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 3 type 3 rows 4 cols 4 elements 0 members 0 offset 0 name float4x4
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var past the end True desc 80004005
+  var no such True desc 80004005
+  its type True desc 80004005 its buffer True
+cb past the end True desc 80004005
+cb no such True desc 80004005
+var no such True desc 80004005
+bind 0 constants type 0 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+  byname 0 True
+bind 1 80070057
+bind no such 80070057
+in 0 POS 0 reg 0 sv 0 comp 3 mask 7 rw 7 stream 0 minprec 0
+in 1 80070057
+out 0 SV_POSITION 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 1 COLOR 0 reg 1 sv 0 comp 3 mask 7 rw 8 stream 0 minprec 0
+out 2 80070057
+patch 0 80070057
+release 0
+rt compile 0
+rt reflect 0 True
+rt qi unknown 0 same True release 1
+rt qi reflection 0 same True release 1
+rt qi other 80004002 0
+rt addref 2 release 1
+rt desc 0 version 10050 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+rt desc 65616 256 1 1 1 2 8 1 0 0 3 0 0 0 0 0 5 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+rt counts mov 2 movc 0 conv 0 bitwise 0
+rt gsin 0 samplefreq 0 islots 0 minfl 0 B000
+rt threads 0 0 0 0 requires 0
+rt cb 0 constants type 0 vars 1 size 64 flags 0
+rt   byname same True
+rt   var 0 byname same True reflection byname same True
+rt     var modelViewProj offset 0 size 64 flags 2 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 3 type 3 rows 4 cols 4 elements 0 members 0 offset 0 name float4x4
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var past the end True desc 80004005
+rt   var no such True desc 80004005
+rt   its type True desc 80004005 its buffer True
+rt cb past the end True desc 80004005
+rt cb no such True desc 80004005
+rt var no such True desc 80004005
+rt bind 0 constants type 0 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+rt   byname 0 True
+rt bind 1 80070057
+rt bind no such 80070057
+rt in 0 POS 0 reg 0 sv 0 comp 3 mask 7 rw 7 stream 0 minprec 0
+rt in 1 80070057
+rt out 0 SV_POSITION 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt out 1 COLOR 0 reg 1 sv 0 comp 3 mask 7 rw 8 stream 0 minprec 0
+rt out 2 80070057
+rt patch 0 80070057
+rt release 0
+== t08ps (t08.hlsl ps_main ps_5_0)
+reflect 0 True
+qi unknown 0 same True release 1
+qi reflection 0 same True release 1
+qi other 80004002 0
+addref 2 release 1
+desc 0 version 50 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+desc 80 256 0 0 2 1 3 0 0 0 2 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+counts mov 1 movc 0 conv 0 bitwise 0
+gsin 0 samplefreq 0 islots 0 minfl 0 B000
+threads 0 0 0 0 requires 0
+cb past the end True desc 80004005
+cb no such True desc 80004005
+var no such True desc 80004005
+bind 0 80070057
+bind no such 80070057
+in 0 SV_POSITION 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+in 1 COLOR 0 reg 1 sv 0 comp 3 mask 7 rw 7 stream 0 minprec 0
+in 2 80070057
+out 0 SV_Target 0 reg 0 sv 64 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 1 80070057
+patch 0 80070057
+release 0
+rt compile 0
+rt reflect 0 True
+rt qi unknown 0 same True release 1
+rt qi reflection 0 same True release 1
+rt qi other 80004002 0
+rt addref 2 release 1
+rt desc 0 version 50 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+rt desc 80 256 0 0 2 1 3 0 0 0 2 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+rt counts mov 1 movc 0 conv 0 bitwise 0
+rt gsin 0 samplefreq 0 islots 0 minfl 0 B000
+rt threads 0 0 0 0 requires 0
+rt cb past the end True desc 80004005
+rt cb no such True desc 80004005
+rt var no such True desc 80004005
+rt bind 0 80070057
+rt bind no such 80070057
+rt in 0 SV_POSITION 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt in 1 COLOR 0 reg 1 sv 0 comp 3 mask 7 rw 7 stream 0 minprec 0
+rt in 2 80070057
+rt out 0 SV_Target 0 reg 0 sv 64 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt out 1 80070057
+rt patch 0 80070057
+rt release 0
+== bpvs (bp.hlsl vs_main vs_5_0)
+reflect 0 True
+qi unknown 0 same True release 1
+qi reflection 0 same True release 1
+qi other 80004002 0
+addref 2 release 1
+desc 0 version 10050 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+desc 65616 256 1 1 3 4 14 1 0 0 7 0 0 0 0 0 10 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+counts mov 3 movc 0 conv 0 bitwise 0
+gsin 0 samplefreq 0 islots 0 minfl 0 B000
+threads 0 0 0 0 requires 0
+cb 0 vsConstants type 0 vars 3 size 176 flags 0
+  byname same True
+  var 0 byname same True reflection byname same True
+    var modelViewProj offset 0 size 64 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 3 type 3 rows 4 cols 4 elements 0 members 0 offset 0 name float4x4
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 1 byname same True reflection byname same True
+    var modelView offset 64 size 64 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 3 type 3 rows 4 cols 4 elements 0 members 0 offset 0 name float4x4
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 2 byname same True reflection byname same True
+    var normalMatrix offset 128 size 44 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 3 type 3 rows 3 cols 3 elements 0 members 0 offset 0 name float3x3
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var past the end True desc 80004005
+  var no such True desc 80004005
+  its type True desc 80004005 its buffer True
+cb past the end True desc 80004005
+cb no such True desc 80004005
+var no such True desc 80004005
+bind 0 vsConstants type 0 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+  byname 0 True
+bind 1 80070057
+bind no such 80070057
+in 0 POS 0 reg 0 sv 0 comp 3 mask 7 rw 7 stream 0 minprec 0
+in 1 TEX 0 reg 1 sv 0 comp 3 mask 3 rw 3 stream 0 minprec 0
+in 2 NORM 0 reg 2 sv 0 comp 3 mask 7 rw 7 stream 0 minprec 0
+in 3 80070057
+out 0 SV_POSITION 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 1 POSITION 0 reg 1 sv 0 comp 3 mask 7 rw 8 stream 0 minprec 0
+out 2 NORMAL 0 reg 2 sv 0 comp 3 mask 7 rw 8 stream 0 minprec 0
+out 3 TEXCOORD 0 reg 3 sv 0 comp 3 mask 3 rw 12 stream 0 minprec 0
+out 4 80070057
+patch 0 80070057
+release 0
+rt compile 0
+rt reflect 0 True
+rt qi unknown 0 same True release 1
+rt qi reflection 0 same True release 1
+rt qi other 80004002 0
+rt addref 2 release 1
+rt desc 0 version 10050 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+rt desc 65616 256 1 1 3 4 14 1 0 0 7 0 0 0 0 0 10 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+rt counts mov 3 movc 0 conv 0 bitwise 0
+rt gsin 0 samplefreq 0 islots 0 minfl 0 B000
+rt threads 0 0 0 0 requires 0
+rt cb 0 vsConstants type 0 vars 3 size 176 flags 0
+rt   byname same True
+rt   var 0 byname same True reflection byname same True
+rt     var modelViewProj offset 0 size 64 flags 2 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 3 type 3 rows 4 cols 4 elements 0 members 0 offset 0 name float4x4
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var 1 byname same True reflection byname same True
+rt     var modelView offset 64 size 64 flags 2 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 3 type 3 rows 4 cols 4 elements 0 members 0 offset 0 name float4x4
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var 2 byname same True reflection byname same True
+rt     var normalMatrix offset 128 size 44 flags 2 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 3 type 3 rows 3 cols 3 elements 0 members 0 offset 0 name float3x3
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var past the end True desc 80004005
+rt   var no such True desc 80004005
+rt   its type True desc 80004005 its buffer True
+rt cb past the end True desc 80004005
+rt cb no such True desc 80004005
+rt var no such True desc 80004005
+rt bind 0 vsConstants type 0 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+rt   byname 0 True
+rt bind 1 80070057
+rt bind no such 80070057
+rt in 0 POS 0 reg 0 sv 0 comp 3 mask 7 rw 7 stream 0 minprec 0
+rt in 1 TEX 0 reg 1 sv 0 comp 3 mask 3 rw 3 stream 0 minprec 0
+rt in 2 NORM 0 reg 2 sv 0 comp 3 mask 7 rw 7 stream 0 minprec 0
+rt in 3 80070057
+rt out 0 SV_POSITION 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt out 1 POSITION 0 reg 1 sv 0 comp 3 mask 7 rw 8 stream 0 minprec 0
+rt out 2 NORMAL 0 reg 2 sv 0 comp 3 mask 7 rw 8 stream 0 minprec 0
+rt out 3 TEXCOORD 0 reg 3 sv 0 comp 3 mask 3 rw 12 stream 0 minprec 0
+rt out 4 80070057
+rt patch 0 80070057
+rt release 0
+== bpps (bp.hlsl ps_main ps_5_0)
+reflect 0 True
+qi unknown 0 same True release 1
+qi reflection 0 same True release 1
+qi other 80004002 0
+addref 2 release 1
+desc 0 version 50 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+desc 80 256 1 3 4 1 47 4 0 0 4 1 0 0 0 0 36 3 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+counts mov 3 movc 0 conv 0 bitwise 0
+gsin 0 samplefreq 0 islots 0 minfl 0 B000
+threads 0 0 0 0 requires 0
+cb 0 fsConstants type 0 vars 2 size 96 flags 0
+  byname same True
+  var 0 byname same True reflection byname same True
+    var dirLight offset 0 size 32 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 5 type 0 rows 1 cols 8 elements 0 members 2 offset 0 name DirectionalLight
+        sub False base False interfaces 0 equal self 0
+        member 0 dirEye byname same True
+          type class 1 type 3 rows 1 cols 4 elements 0 members 0 offset 0 name float4
+            sub False base False interfaces 0 equal self 0
+            member past the end: 80004005 name (null)
+        member 1 color byname same True
+          type class 1 type 3 rows 1 cols 4 elements 0 members 0 offset 16 name float4
+            sub False base False interfaces 0 equal self 0
+            member past the end: 80004005 name (null)
+        member past the end: 80004005 name (null)
+  var 1 byname same True reflection byname same True
+    var pointLights offset 32 size 64 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 5 type 0 rows 1 cols 8 elements 2 members 2 offset 0 name PointLight
+        sub False base False interfaces 0 equal self 0
+        member 0 posEye byname same True
+          type class 1 type 3 rows 1 cols 4 elements 0 members 0 offset 0 name float4
+            sub False base False interfaces 0 equal self 0
+            member past the end: 80004005 name (null)
+        member 1 color byname same True
+          type class 1 type 3 rows 1 cols 4 elements 0 members 0 offset 16 name float4
+            sub False base False interfaces 0 equal self 0
+            member past the end: 80004005 name (null)
+        member past the end: 80004005 name (null)
+  var past the end True desc 80004005
+  var no such True desc 80004005
+  its type True desc 80004005 its buffer True
+cb past the end True desc 80004005
+cb no such True desc 80004005
+var no such True desc 80004005
+bind 0 mysampler type 3 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+  byname 0 True
+bind 1 mytexture type 2 point 0 count 1 flags 13 ret 5 dim 4 samples -1
+  byname 0 True
+bind 2 fsConstants type 0 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+  byname 0 True
+bind 3 80070057
+bind no such 80070057
+in 0 SV_POSITION 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+in 1 POSITION 0 reg 1 sv 0 comp 3 mask 7 rw 7 stream 0 minprec 0
+in 2 NORMAL 0 reg 2 sv 0 comp 3 mask 7 rw 7 stream 0 minprec 0
+in 3 TEXCOORD 0 reg 3 sv 0 comp 3 mask 3 rw 3 stream 0 minprec 0
+in 4 80070057
+out 0 SV_Target 0 reg 0 sv 64 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 1 80070057
+patch 0 80070057
+release 0
+rt compile 0
+rt reflect 0 True
+rt qi unknown 0 same True release 1
+rt qi reflection 0 same True release 1
+rt qi other 80004002 0
+rt addref 2 release 1
+rt desc 0 version 50 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+rt desc 80 256 1 3 4 1 47 4 0 0 4 1 0 0 0 0 36 3 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+rt counts mov 3 movc 0 conv 0 bitwise 0
+rt gsin 0 samplefreq 0 islots 0 minfl 0 B000
+rt threads 0 0 0 0 requires 0
+rt cb 0 fsConstants type 0 vars 2 size 96 flags 0
+rt   byname same True
+rt   var 0 byname same True reflection byname same True
+rt     var dirLight offset 0 size 32 flags 2 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 5 type 0 rows 1 cols 8 elements 0 members 2 offset 0 name DirectionalLight
+rt         sub False base False interfaces 0 equal self 0
+rt         member 0 dirEye byname same True
+rt           type class 1 type 3 rows 1 cols 4 elements 0 members 0 offset 0 name float4
+rt             sub False base False interfaces 0 equal self 0
+rt             member past the end: 80004005 name (null)
+rt         member 1 color byname same True
+rt           type class 1 type 3 rows 1 cols 4 elements 0 members 0 offset 16 name float4
+rt             sub False base False interfaces 0 equal self 0
+rt             member past the end: 80004005 name (null)
+rt         member past the end: 80004005 name (null)
+rt   var 1 byname same True reflection byname same True
+rt     var pointLights offset 32 size 64 flags 2 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 5 type 0 rows 1 cols 8 elements 2 members 2 offset 0 name PointLight
+rt         sub False base False interfaces 0 equal self 0
+rt         member 0 posEye byname same True
+rt           type class 1 type 3 rows 1 cols 4 elements 0 members 0 offset 0 name float4
+rt             sub False base False interfaces 0 equal self 0
+rt             member past the end: 80004005 name (null)
+rt         member 1 color byname same True
+rt           type class 1 type 3 rows 1 cols 4 elements 0 members 0 offset 16 name float4
+rt             sub False base False interfaces 0 equal self 0
+rt             member past the end: 80004005 name (null)
+rt         member past the end: 80004005 name (null)
+rt   var past the end True desc 80004005
+rt   var no such True desc 80004005
+rt   its type True desc 80004005 its buffer True
+rt cb past the end True desc 80004005
+rt cb no such True desc 80004005
+rt var no such True desc 80004005
+rt bind 0 mysampler type 3 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+rt   byname 0 True
+rt bind 1 mytexture type 2 point 0 count 1 flags 13 ret 5 dim 4 samples -1
+rt   byname 0 True
+rt bind 2 fsConstants type 0 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+rt   byname 0 True
+rt bind 3 80070057
+rt bind no such 80070057
+rt in 0 SV_POSITION 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt in 1 POSITION 0 reg 1 sv 0 comp 3 mask 7 rw 7 stream 0 minprec 0
+rt in 2 NORMAL 0 reg 2 sv 0 comp 3 mask 7 rw 7 stream 0 minprec 0
+rt in 3 TEXCOORD 0 reg 3 sv 0 comp 3 mask 3 rw 3 stream 0 minprec 0
+rt in 4 80070057
+rt out 0 SV_Target 0 reg 0 sv 64 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt out 1 80070057
+rt patch 0 80070057
+rt release 0
+== livs (li.hlsl vs_main vs_5_0)
+reflect 0 True
+qi unknown 0 same True release 1
+qi reflection 0 same True release 1
+qi other 80004002 0
+addref 2 release 1
+desc 0 version 10050 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+desc 65616 256 1 1 1 2 8 1 0 0 3 0 0 0 0 0 4 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+counts mov 3 movc 0 conv 0 bitwise 0
+gsin 0 samplefreq 0 islots 0 minfl 0 B000
+threads 0 0 0 0 requires 0
+cb 0 constants type 0 vars 2 size 80 flags 0
+  byname same True
+  var 0 byname same True reflection byname same True
+    var modelViewProj offset 0 size 64 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 3 type 3 rows 4 cols 4 elements 0 members 0 offset 0 name float4x4
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 1 byname same True reflection byname same True
+    var color offset 64 size 16 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 1 type 3 rows 1 cols 4 elements 0 members 0 offset 0 name float4
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var past the end True desc 80004005
+  var no such True desc 80004005
+  its type True desc 80004005 its buffer True
+cb past the end True desc 80004005
+cb no such True desc 80004005
+var no such True desc 80004005
+bind 0 constants type 0 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+  byname 0 True
+bind 1 80070057
+bind no such 80070057
+in 0 POS 0 reg 0 sv 0 comp 3 mask 7 rw 7 stream 0 minprec 0
+in 1 80070057
+out 0 SV_POSITION 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 1 COLOR 0 reg 1 sv 0 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 2 80070057
+patch 0 80070057
+release 0
+rt compile 0
+rt reflect 0 True
+rt qi unknown 0 same True release 1
+rt qi reflection 0 same True release 1
+rt qi other 80004002 0
+rt addref 2 release 1
+rt desc 0 version 10050 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+rt desc 65616 256 1 1 1 2 8 1 0 0 3 0 0 0 0 0 4 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+rt counts mov 3 movc 0 conv 0 bitwise 0
+rt gsin 0 samplefreq 0 islots 0 minfl 0 B000
+rt threads 0 0 0 0 requires 0
+rt cb 0 constants type 0 vars 2 size 80 flags 0
+rt   byname same True
+rt   var 0 byname same True reflection byname same True
+rt     var modelViewProj offset 0 size 64 flags 2 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 3 type 3 rows 4 cols 4 elements 0 members 0 offset 0 name float4x4
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var 1 byname same True reflection byname same True
+rt     var color offset 64 size 16 flags 2 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 1 type 3 rows 1 cols 4 elements 0 members 0 offset 0 name float4
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var past the end True desc 80004005
+rt   var no such True desc 80004005
+rt   its type True desc 80004005 its buffer True
+rt cb past the end True desc 80004005
+rt cb no such True desc 80004005
+rt var no such True desc 80004005
+rt bind 0 constants type 0 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+rt   byname 0 True
+rt bind 1 80070057
+rt bind no such 80070057
+rt in 0 POS 0 reg 0 sv 0 comp 3 mask 7 rw 7 stream 0 minprec 0
+rt in 1 80070057
+rt out 0 SV_POSITION 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt out 1 COLOR 0 reg 1 sv 0 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt out 2 80070057
+rt patch 0 80070057
+rt release 0
+== lips (li.hlsl ps_main ps_5_0)
+reflect 0 True
+qi unknown 0 same True release 1
+qi reflection 0 same True release 1
+qi other 80004002 0
+addref 2 release 1
+desc 0 version 50 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+desc 80 256 0 0 2 1 2 0 0 0 2 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+counts mov 1 movc 0 conv 0 bitwise 0
+gsin 0 samplefreq 0 islots 0 minfl 0 B000
+threads 0 0 0 0 requires 0
+cb past the end True desc 80004005
+cb no such True desc 80004005
+var no such True desc 80004005
+bind 0 80070057
+bind no such 80070057
+in 0 SV_POSITION 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+in 1 COLOR 0 reg 1 sv 0 comp 3 mask 15 rw 15 stream 0 minprec 0
+in 2 80070057
+out 0 SV_Target 0 reg 0 sv 64 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 1 80070057
+patch 0 80070057
+release 0
+rt compile 0
+rt reflect 0 True
+rt qi unknown 0 same True release 1
+rt qi reflection 0 same True release 1
+rt qi other 80004002 0
+rt addref 2 release 1
+rt desc 0 version 50 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+rt desc 80 256 0 0 2 1 2 0 0 0 2 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+rt counts mov 1 movc 0 conv 0 bitwise 0
+rt gsin 0 samplefreq 0 islots 0 minfl 0 B000
+rt threads 0 0 0 0 requires 0
+rt cb past the end True desc 80004005
+rt cb no such True desc 80004005
+rt var no such True desc 80004005
+rt bind 0 80070057
+rt bind no such 80070057
+rt in 0 SV_POSITION 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt in 1 COLOR 0 reg 1 sv 0 comp 3 mask 15 rw 15 stream 0 minprec 0
+rt in 2 80070057
+rt out 0 SV_Target 0 reg 0 sv 64 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt out 1 80070057
+rt patch 0 80070057
+rt release 0
+== reflvs (refl.hlsl vs_main vs_5_0)
+reflect 0 True
+qi unknown 0 same True release 1
+qi reflection 0 same True release 1
+qi other 80004002 0
+addref 2 release 1
+desc 0 version 10050 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+desc 65616 256 2 2 5 5 21 2 0 0 10 0 0 0 0 0 15 2 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+counts mov 2 movc 0 conv 0 bitwise 0
+gsin 0 samplefreq 0 islots 0 minfl 0 B000
+threads 0 0 0 0 requires 0
+cb 0 cbFrame type 0 vars 8 size 208 flags 0
+  byname same True
+  var 0 byname same True reflection byname same True
+    var viewProj offset 0 size 64 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 3 type 3 rows 4 cols 4 elements 0 members 0 offset 0 name float4x4
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 1 byname same True reflection byname same True
+    var eye offset 64 size 12 flags 0 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 1 type 3 rows 1 cols 3 elements 0 members 0 offset 0 name float3
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 2 byname same True reflection byname same True
+    var time offset 76 size 4 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 0 type 3 rows 1 cols 1 elements 0 members 0 offset 0 name float
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 3 byname same True reflection byname same True
+    var lights offset 80 size 96 flags 0 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 5 type 0 rows 1 cols 8 elements 3 members 3 offset 0 name Light
+        sub False base False interfaces 0 equal self 0
+        member 0 dir byname same True
+          type class 1 type 3 rows 1 cols 3 elements 0 members 0 offset 0 name float3
+            sub False base False interfaces 0 equal self 0
+            member past the end: 80004005 name (null)
+        member 1 intensity byname same True
+          type class 0 type 3 rows 1 cols 1 elements 0 members 0 offset 12 name float
+            sub False base False interfaces 0 equal self 0
+            member past the end: 80004005 name (null)
+        member 2 color byname same True
+          type class 1 type 3 rows 1 cols 4 elements 0 members 0 offset 16 name float4
+            sub False base False interfaces 0 equal self 0
+            member past the end: 80004005 name (null)
+        member past the end: 80004005 name (null)
+  var 4 byname same True reflection byname same True
+    var enabled offset 176 size 4 flags 0 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 0 type 1 rows 1 cols 1 elements 0 members 0 offset 0 name bool
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 5 byname same True reflection byname same True
+    var count offset 180 size 4 flags 0 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 0 type 19 rows 1 cols 1 elements 0 members 0 offset 0 name dword
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 6 byname same True reflection byname same True
+    var offs offset 184 size 8 flags 2 default 0000C03F000000C0 tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 1 type 3 rows 1 cols 2 elements 0 members 0 offset 0 name float2
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 7 byname same True reflection byname same True
+    var unusedF offset 192 size 4 flags 0 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 0 type 3 rows 1 cols 1 elements 0 members 0 offset 0 name float
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var past the end True desc 80004005
+  var no such True desc 80004005
+  its type True desc 80004005 its buffer True
+cb 1 cbObject type 0 vars 4 size 256 flags 0
+  byname same True
+  var 0 byname same True reflection byname same True
+    var mat offset 0 size 132 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 5 type 0 rows 1 cols 28 elements 0 members 4 offset 0 name Material
+        sub False base False interfaces 0 equal self 0
+        member 0 world byname same True
+          type class 3 type 3 rows 4 cols 4 elements 0 members 0 offset 0 name float4x4
+            sub False base False interfaces 0 equal self 0
+            member past the end: 80004005 name (null)
+        member 1 normalMat byname same True
+          type class 3 type 3 rows 3 cols 3 elements 0 members 0 offset 64 name float3x3
+            sub False base False interfaces 0 equal self 0
+            member past the end: 80004005 name (null)
+        member 2 shininess byname same True
+          type class 0 type 3 rows 1 cols 1 elements 0 members 0 offset 108 name float
+            sub False base False interfaces 0 equal self 0
+            member past the end: 80004005 name (null)
+        member 3 flags byname same True
+          type class 0 type 2 rows 1 cols 1 elements 2 members 0 offset 112 name int
+            sub False base False interfaces 0 equal self 0
+            member past the end: 80004005 name (null)
+        member past the end: 80004005 name (null)
+  var 1 byname same True reflection byname same True
+    var rm offset 144 size 28 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 2 type 3 rows 2 cols 3 elements 0 members 0 offset 0 name float2x3
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 2 byname same True reflection byname same True
+    var arr offset 176 size 52 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 0 type 3 rows 1 cols 1 elements 4 members 0 offset 0 name float
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 3 byname same True reflection byname same True
+    var iv offset 240 size 16 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 1 type 2 rows 1 cols 4 elements 0 members 0 offset 0 name int4
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var past the end True desc 80004005
+  var no such True desc 80004005
+  its type True desc 80004005 its buffer True
+cb past the end True desc 80004005
+cb no such True desc 80004005
+var no such True desc 80004005
+bind 0 cbFrame type 0 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+  byname 0 True
+bind 1 cbObject type 0 point 2 count 1 flags 1 ret 0 dim 0 samples 0
+  byname 0 True
+bind 2 80070057
+bind no such 80070057
+in 0 POSITION 0 reg 0 sv 0 comp 3 mask 7 rw 7 stream 0 minprec 0
+in 1 NORMAL 0 reg 1 sv 0 comp 3 mask 7 rw 7 stream 0 minprec 0
+in 2 TEXCOORD 0 reg 2 sv 0 comp 3 mask 3 rw 3 stream 0 minprec 0
+in 3 COLOR 1 reg 3 sv 0 comp 3 mask 15 rw 15 stream 0 minprec 0
+in 4 SV_VertexID 0 reg 4 sv 6 comp 1 mask 1 rw 1 stream 0 minprec 0
+in 5 80070057
+out 0 SV_Position 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 1 NORMAL 0 reg 1 sv 0 comp 3 mask 7 rw 8 stream 0 minprec 0
+out 2 TEXCOORD 0 reg 2 sv 0 comp 3 mask 3 rw 12 stream 0 minprec 0
+out 3 BLENDINDICES 0 reg 3 sv 0 comp 1 mask 1 rw 14 stream 0 minprec 0
+out 4 COLOR 1 reg 4 sv 0 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 5 80070057
+patch 0 80070057
+release 0
+rt compile 0
+rt reflect 0 True
+rt qi unknown 0 same True release 1
+rt qi reflection 0 same True release 1
+rt qi other 80004002 0
+rt addref 2 release 1
+rt desc 0 version 10050 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+rt desc 65616 256 2 2 5 5 21 2 0 0 10 0 0 0 0 0 15 2 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+rt counts mov 2 movc 0 conv 0 bitwise 0
+rt gsin 0 samplefreq 0 islots 0 minfl 0 B000
+rt threads 0 0 0 0 requires 0
+rt cb 0 cbFrame type 0 vars 8 size 208 flags 0
+rt   byname same True
+rt   var 0 byname same True reflection byname same True
+rt     var viewProj offset 0 size 64 flags 2 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 3 type 3 rows 4 cols 4 elements 0 members 0 offset 0 name float4x4
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var 1 byname same True reflection byname same True
+rt     var eye offset 64 size 12 flags 0 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 1 type 3 rows 1 cols 3 elements 0 members 0 offset 0 name float3
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var 2 byname same True reflection byname same True
+rt     var time offset 76 size 4 flags 2 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 0 type 3 rows 1 cols 1 elements 0 members 0 offset 0 name float
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var 3 byname same True reflection byname same True
+rt     var lights offset 80 size 96 flags 0 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 5 type 0 rows 1 cols 8 elements 3 members 3 offset 0 name Light
+rt         sub False base False interfaces 0 equal self 0
+rt         member 0 dir byname same True
+rt           type class 1 type 3 rows 1 cols 3 elements 0 members 0 offset 0 name float3
+rt             sub False base False interfaces 0 equal self 0
+rt             member past the end: 80004005 name (null)
+rt         member 1 intensity byname same True
+rt           type class 0 type 3 rows 1 cols 1 elements 0 members 0 offset 12 name float
+rt             sub False base False interfaces 0 equal self 0
+rt             member past the end: 80004005 name (null)
+rt         member 2 color byname same True
+rt           type class 1 type 3 rows 1 cols 4 elements 0 members 0 offset 16 name float4
+rt             sub False base False interfaces 0 equal self 0
+rt             member past the end: 80004005 name (null)
+rt         member past the end: 80004005 name (null)
+rt   var 4 byname same True reflection byname same True
+rt     var enabled offset 176 size 4 flags 0 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 0 type 1 rows 1 cols 1 elements 0 members 0 offset 0 name bool
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var 5 byname same True reflection byname same True
+rt     var count offset 180 size 4 flags 0 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 0 type 19 rows 1 cols 1 elements 0 members 0 offset 0 name dword
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var 6 byname same True reflection byname same True
+rt     var offs offset 184 size 8 flags 2 default 0000C03F000000C0 tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 1 type 3 rows 1 cols 2 elements 0 members 0 offset 0 name float2
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var 7 byname same True reflection byname same True
+rt     var unusedF offset 192 size 4 flags 0 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 0 type 3 rows 1 cols 1 elements 0 members 0 offset 0 name float
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var past the end True desc 80004005
+rt   var no such True desc 80004005
+rt   its type True desc 80004005 its buffer True
+rt cb 1 cbObject type 0 vars 4 size 256 flags 0
+rt   byname same True
+rt   var 0 byname same True reflection byname same True
+rt     var mat offset 0 size 132 flags 2 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 5 type 0 rows 1 cols 28 elements 0 members 4 offset 0 name Material
+rt         sub False base False interfaces 0 equal self 0
+rt         member 0 world byname same True
+rt           type class 3 type 3 rows 4 cols 4 elements 0 members 0 offset 0 name float4x4
+rt             sub False base False interfaces 0 equal self 0
+rt             member past the end: 80004005 name (null)
+rt         member 1 normalMat byname same True
+rt           type class 3 type 3 rows 3 cols 3 elements 0 members 0 offset 64 name float3x3
+rt             sub False base False interfaces 0 equal self 0
+rt             member past the end: 80004005 name (null)
+rt         member 2 shininess byname same True
+rt           type class 0 type 3 rows 1 cols 1 elements 0 members 0 offset 108 name float
+rt             sub False base False interfaces 0 equal self 0
+rt             member past the end: 80004005 name (null)
+rt         member 3 flags byname same True
+rt           type class 0 type 2 rows 1 cols 1 elements 2 members 0 offset 112 name int
+rt             sub False base False interfaces 0 equal self 0
+rt             member past the end: 80004005 name (null)
+rt         member past the end: 80004005 name (null)
+rt   var 1 byname same True reflection byname same True
+rt     var rm offset 144 size 28 flags 2 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 2 type 3 rows 2 cols 3 elements 0 members 0 offset 0 name float2x3
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var 2 byname same True reflection byname same True
+rt     var arr offset 176 size 52 flags 2 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 0 type 3 rows 1 cols 1 elements 4 members 0 offset 0 name float
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var 3 byname same True reflection byname same True
+rt     var iv offset 240 size 16 flags 2 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 1 type 2 rows 1 cols 4 elements 0 members 0 offset 0 name int4
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var past the end True desc 80004005
+rt   var no such True desc 80004005
+rt   its type True desc 80004005 its buffer True
+rt cb past the end True desc 80004005
+rt cb no such True desc 80004005
+rt var no such True desc 80004005
+rt bind 0 cbFrame type 0 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+rt   byname 0 True
+rt bind 1 cbObject type 0 point 2 count 1 flags 1 ret 0 dim 0 samples 0
+rt   byname 0 True
+rt bind 2 80070057
+rt bind no such 80070057
+rt in 0 POSITION 0 reg 0 sv 0 comp 3 mask 7 rw 7 stream 0 minprec 0
+rt in 1 NORMAL 0 reg 1 sv 0 comp 3 mask 7 rw 7 stream 0 minprec 0
+rt in 2 TEXCOORD 0 reg 2 sv 0 comp 3 mask 3 rw 3 stream 0 minprec 0
+rt in 3 COLOR 1 reg 3 sv 0 comp 3 mask 15 rw 15 stream 0 minprec 0
+rt in 4 SV_VertexID 0 reg 4 sv 6 comp 1 mask 1 rw 1 stream 0 minprec 0
+rt in 5 80070057
+rt out 0 SV_Position 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt out 1 NORMAL 0 reg 1 sv 0 comp 3 mask 7 rw 8 stream 0 minprec 0
+rt out 2 TEXCOORD 0 reg 2 sv 0 comp 3 mask 3 rw 12 stream 0 minprec 0
+rt out 3 BLENDINDICES 0 reg 3 sv 0 comp 1 mask 1 rw 14 stream 0 minprec 0
+rt out 4 COLOR 1 reg 4 sv 0 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt out 5 80070057
+rt patch 0 80070057
+rt release 0
+== reflps (refl.hlsl ps_main ps_5_0)
+reflect 0 True
+qi unknown 0 same True release 1
+qi reflection 0 same True release 1
+qi other 80004002 0
+addref 2 release 1
+desc 0 version 50 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+desc 80 256 1 9 6 3 37 4 0 0 9 4 2 1 0 0 12 2 3 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+counts mov 6 movc 1 conv 2 bitwise 0
+gsin 0 samplefreq 0 islots 0 minfl 0 B000
+threads 0 0 0 0 requires 0
+cb 0 cbFrame type 0 vars 8 size 208 flags 0
+  byname same True
+  var 0 byname same True reflection byname same True
+    var viewProj offset 0 size 64 flags 0 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 3 type 3 rows 4 cols 4 elements 0 members 0 offset 0 name float4x4
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 1 byname same True reflection byname same True
+    var eye offset 64 size 12 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 1 type 3 rows 1 cols 3 elements 0 members 0 offset 0 name float3
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 2 byname same True reflection byname same True
+    var time offset 76 size 4 flags 0 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 0 type 3 rows 1 cols 1 elements 0 members 0 offset 0 name float
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 3 byname same True reflection byname same True
+    var lights offset 80 size 96 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 5 type 0 rows 1 cols 8 elements 3 members 3 offset 0 name Light
+        sub False base False interfaces 0 equal self 0
+        member 0 dir byname same True
+          type class 1 type 3 rows 1 cols 3 elements 0 members 0 offset 0 name float3
+            sub False base False interfaces 0 equal self 0
+            member past the end: 80004005 name (null)
+        member 1 intensity byname same True
+          type class 0 type 3 rows 1 cols 1 elements 0 members 0 offset 12 name float
+            sub False base False interfaces 0 equal self 0
+            member past the end: 80004005 name (null)
+        member 2 color byname same True
+          type class 1 type 3 rows 1 cols 4 elements 0 members 0 offset 16 name float4
+            sub False base False interfaces 0 equal self 0
+            member past the end: 80004005 name (null)
+        member past the end: 80004005 name (null)
+  var 4 byname same True reflection byname same True
+    var enabled offset 176 size 4 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 0 type 1 rows 1 cols 1 elements 0 members 0 offset 0 name bool
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 5 byname same True reflection byname same True
+    var count offset 180 size 4 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 0 type 19 rows 1 cols 1 elements 0 members 0 offset 0 name dword
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 6 byname same True reflection byname same True
+    var offs offset 184 size 8 flags 0 default 0000C03F000000C0 tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 1 type 3 rows 1 cols 2 elements 0 members 0 offset 0 name float2
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 7 byname same True reflection byname same True
+    var unusedF offset 192 size 4 flags 0 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 0 type 3 rows 1 cols 1 elements 0 members 0 offset 0 name float
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var past the end True desc 80004005
+  var no such True desc 80004005
+  its type True desc 80004005 its buffer True
+cb past the end True desc 80004005
+cb no such True desc 80004005
+var no such True desc 80004005
+bind 0 samp0 type 3 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+  byname 0 True
+bind 1 sampc type 3 point 2 count 1 flags 3 ret 0 dim 0 samples 0
+  byname 0 True
+bind 2 tex0 type 2 point 0 count 1 flags 13 ret 5 dim 4 samples -1
+  byname 0 True
+bind 3 texArr type 2 point 1 count 1 flags 13 ret 5 dim 5 samples -1
+  byname 0 True
+bind 4 cube type 2 point 2 count 1 flags 13 ret 5 dim 9 samples -1
+  byname 0 True
+bind 5 tex1 type 2 point 3 count 1 flags 1 ret 5 dim 4 samples -1
+  byname 0 True
+bind 6 texms type 2 point 4 count 1 flags 13 ret 5 dim 6 samples 4
+  byname 0 True
+bind 7 buf type 2 point 5 count 1 flags 1 ret 4 dim 1 samples -1
+  byname 0 True
+bind 8 cbFrame type 0 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+  byname 0 True
+bind 9 80070057
+bind no such 80070057
+in 0 SV_Position 0 reg 0 sv 1 comp 3 mask 15 rw 7 stream 0 minprec 0
+in 1 NORMAL 0 reg 1 sv 0 comp 3 mask 7 rw 7 stream 0 minprec 0
+in 2 TEXCOORD 0 reg 2 sv 0 comp 3 mask 3 rw 3 stream 0 minprec 0
+in 3 BLENDINDICES 0 reg 3 sv 0 comp 1 mask 1 rw 1 stream 0 minprec 0
+in 4 COLOR 1 reg 4 sv 0 comp 3 mask 15 rw 15 stream 0 minprec 0
+in 5 SV_IsFrontFace 0 reg 5 sv 9 comp 1 mask 1 rw 1 stream 0 minprec 0
+in 6 80070057
+out 0 SV_Target 0 reg 0 sv 64 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 1 SV_Target 1 reg 1 sv 64 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 2 SV_Depth 0 reg -1 sv 65 comp 3 mask 1 rw 14 stream 0 minprec 0
+out 3 80070057
+patch 0 80070057
+release 0
+rt compile 0
+rt reflect 0 True
+rt qi unknown 0 same True release 1
+rt qi reflection 0 same True release 1
+rt qi other 80004002 0
+rt addref 2 release 1
+rt desc 0 version 50 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+rt desc 80 256 1 9 6 3 37 4 0 0 9 4 2 1 0 0 12 2 3 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+rt counts mov 6 movc 1 conv 2 bitwise 0
+rt gsin 0 samplefreq 0 islots 0 minfl 0 B000
+rt threads 0 0 0 0 requires 0
+rt cb 0 cbFrame type 0 vars 8 size 208 flags 0
+rt   byname same True
+rt   var 0 byname same True reflection byname same True
+rt     var viewProj offset 0 size 64 flags 0 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 3 type 3 rows 4 cols 4 elements 0 members 0 offset 0 name float4x4
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var 1 byname same True reflection byname same True
+rt     var eye offset 64 size 12 flags 2 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 1 type 3 rows 1 cols 3 elements 0 members 0 offset 0 name float3
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var 2 byname same True reflection byname same True
+rt     var time offset 76 size 4 flags 0 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 0 type 3 rows 1 cols 1 elements 0 members 0 offset 0 name float
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var 3 byname same True reflection byname same True
+rt     var lights offset 80 size 96 flags 2 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 5 type 0 rows 1 cols 8 elements 3 members 3 offset 0 name Light
+rt         sub False base False interfaces 0 equal self 0
+rt         member 0 dir byname same True
+rt           type class 1 type 3 rows 1 cols 3 elements 0 members 0 offset 0 name float3
+rt             sub False base False interfaces 0 equal self 0
+rt             member past the end: 80004005 name (null)
+rt         member 1 intensity byname same True
+rt           type class 0 type 3 rows 1 cols 1 elements 0 members 0 offset 12 name float
+rt             sub False base False interfaces 0 equal self 0
+rt             member past the end: 80004005 name (null)
+rt         member 2 color byname same True
+rt           type class 1 type 3 rows 1 cols 4 elements 0 members 0 offset 16 name float4
+rt             sub False base False interfaces 0 equal self 0
+rt             member past the end: 80004005 name (null)
+rt         member past the end: 80004005 name (null)
+rt   var 4 byname same True reflection byname same True
+rt     var enabled offset 176 size 4 flags 2 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 0 type 1 rows 1 cols 1 elements 0 members 0 offset 0 name bool
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var 5 byname same True reflection byname same True
+rt     var count offset 180 size 4 flags 2 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 0 type 19 rows 1 cols 1 elements 0 members 0 offset 0 name dword
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var 6 byname same True reflection byname same True
+rt     var offs offset 184 size 8 flags 0 default 0000C03F000000C0 tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 1 type 3 rows 1 cols 2 elements 0 members 0 offset 0 name float2
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var 7 byname same True reflection byname same True
+rt     var unusedF offset 192 size 4 flags 0 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 0 type 3 rows 1 cols 1 elements 0 members 0 offset 0 name float
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var past the end True desc 80004005
+rt   var no such True desc 80004005
+rt   its type True desc 80004005 its buffer True
+rt cb past the end True desc 80004005
+rt cb no such True desc 80004005
+rt var no such True desc 80004005
+rt bind 0 samp0 type 3 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+rt   byname 0 True
+rt bind 1 sampc type 3 point 2 count 1 flags 3 ret 0 dim 0 samples 0
+rt   byname 0 True
+rt bind 2 tex0 type 2 point 0 count 1 flags 13 ret 5 dim 4 samples -1
+rt   byname 0 True
+rt bind 3 texArr type 2 point 1 count 1 flags 13 ret 5 dim 5 samples -1
+rt   byname 0 True
+rt bind 4 cube type 2 point 2 count 1 flags 13 ret 5 dim 9 samples -1
+rt   byname 0 True
+rt bind 5 tex1 type 2 point 3 count 1 flags 1 ret 5 dim 4 samples -1
+rt   byname 0 True
+rt bind 6 texms type 2 point 4 count 1 flags 13 ret 5 dim 6 samples 4
+rt   byname 0 True
+rt bind 7 buf type 2 point 5 count 1 flags 1 ret 4 dim 1 samples -1
+rt   byname 0 True
+rt bind 8 cbFrame type 0 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+rt   byname 0 True
+rt bind 9 80070057
+rt bind no such 80070057
+rt in 0 SV_Position 0 reg 0 sv 1 comp 3 mask 15 rw 7 stream 0 minprec 0
+rt in 1 NORMAL 0 reg 1 sv 0 comp 3 mask 7 rw 7 stream 0 minprec 0
+rt in 2 TEXCOORD 0 reg 2 sv 0 comp 3 mask 3 rw 3 stream 0 minprec 0
+rt in 3 BLENDINDICES 0 reg 3 sv 0 comp 1 mask 1 rw 1 stream 0 minprec 0
+rt in 4 COLOR 1 reg 4 sv 0 comp 3 mask 15 rw 15 stream 0 minprec 0
+rt in 5 SV_IsFrontFace 0 reg 5 sv 9 comp 1 mask 1 rw 1 stream 0 minprec 0
+rt in 6 80070057
+rt out 0 SV_Target 0 reg 0 sv 64 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt out 1 SV_Target 1 reg 1 sv 64 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt out 2 SV_Depth 0 reg -1 sv 65 comp 3 mask 1 rw 14 stream 0 minprec 0
+rt out 3 80070057
+rt patch 0 80070057
+rt release 0
+== reflps4 (refl.hlsl ps_main ps_4_0)
+reflect 0 True
+qi unknown 0 same True release 1
+qi reflection 0 same True release 1
+qi other 80004002 0
+addref 2 release 1
+desc 0 version 40 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+desc 64 256 1 9 6 3 37 4 0 0 9 4 2 1 0 0 12 2 3 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+counts mov 6 movc 1 conv 2 bitwise 0
+gsin 0 samplefreq 0 islots 0 minfl 0 A000
+threads 0 0 0 0 requires 0
+cb 0 cbFrame type 0 vars 8 size 208 flags 0
+  byname same True
+  var 0 byname same True reflection byname same True
+    var viewProj offset 0 size 64 flags 0 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 3 type 3 rows 4 cols 4 elements 0 members 0 offset 0 name (null)
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 1 byname same True reflection byname same True
+    var eye offset 64 size 12 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 1 type 3 rows 1 cols 3 elements 0 members 0 offset 0 name (null)
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 2 byname same True reflection byname same True
+    var time offset 76 size 4 flags 0 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 0 type 3 rows 1 cols 1 elements 0 members 0 offset 0 name (null)
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 3 byname same True reflection byname same True
+    var lights offset 80 size 96 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 5 type 0 rows 1 cols 8 elements 3 members 3 offset 0 name (null)
+        sub False base False interfaces 0 equal self 0
+        member 0 dir byname same True
+          type class 1 type 3 rows 1 cols 3 elements 0 members 0 offset 0 name (null)
+            sub False base False interfaces 0 equal self 0
+            member past the end: 80004005 name (null)
+        member 1 intensity byname same True
+          type class 0 type 3 rows 1 cols 1 elements 0 members 0 offset 12 name (null)
+            sub False base False interfaces 0 equal self 0
+            member past the end: 80004005 name (null)
+        member 2 color byname same True
+          type class 1 type 3 rows 1 cols 4 elements 0 members 0 offset 16 name (null)
+            sub False base False interfaces 0 equal self 0
+            member past the end: 80004005 name (null)
+        member past the end: 80004005 name (null)
+  var 4 byname same True reflection byname same True
+    var enabled offset 176 size 4 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 0 type 1 rows 1 cols 1 elements 0 members 0 offset 0 name (null)
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 5 byname same True reflection byname same True
+    var count offset 180 size 4 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 0 type 19 rows 1 cols 1 elements 0 members 0 offset 0 name (null)
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 6 byname same True reflection byname same True
+    var offs offset 184 size 8 flags 0 default 0000C03F000000C0 tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 1 type 3 rows 1 cols 2 elements 0 members 0 offset 0 name (null)
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 7 byname same True reflection byname same True
+    var unusedF offset 192 size 4 flags 0 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 0 type 3 rows 1 cols 1 elements 0 members 0 offset 0 name (null)
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var past the end True desc 80004005
+  var no such True desc 80004005
+  its type True desc 80004005 its buffer True
+cb past the end True desc 80004005
+cb no such True desc 80004005
+var no such True desc 80004005
+bind 0 samp0 type 3 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+  byname 0 True
+bind 1 sampc type 3 point 2 count 1 flags 3 ret 0 dim 0 samples 0
+  byname 0 True
+bind 2 tex0 type 2 point 0 count 1 flags 13 ret 5 dim 4 samples -1
+  byname 0 True
+bind 3 texArr type 2 point 1 count 1 flags 13 ret 5 dim 5 samples -1
+  byname 0 True
+bind 4 cube type 2 point 2 count 1 flags 13 ret 5 dim 9 samples -1
+  byname 0 True
+bind 5 tex1 type 2 point 3 count 1 flags 1 ret 5 dim 4 samples -1
+  byname 0 True
+bind 6 texms type 2 point 4 count 1 flags 13 ret 5 dim 6 samples 4
+  byname 0 True
+bind 7 buf type 2 point 5 count 1 flags 1 ret 4 dim 1 samples -1
+  byname 0 True
+bind 8 cbFrame type 0 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+  byname 0 True
+bind 9 80070057
+bind no such 80070057
+in 0 SV_Position 0 reg 0 sv 1 comp 3 mask 15 rw 7 stream 0 minprec 0
+in 1 NORMAL 0 reg 1 sv 0 comp 3 mask 7 rw 7 stream 0 minprec 0
+in 2 TEXCOORD 0 reg 2 sv 0 comp 3 mask 3 rw 3 stream 0 minprec 0
+in 3 BLENDINDICES 0 reg 3 sv 0 comp 1 mask 1 rw 1 stream 0 minprec 0
+in 4 COLOR 1 reg 4 sv 0 comp 3 mask 15 rw 15 stream 0 minprec 0
+in 5 SV_IsFrontFace 0 reg 5 sv 9 comp 1 mask 1 rw 1 stream 0 minprec 0
+in 6 80070057
+out 0 SV_Target 0 reg 0 sv 64 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 1 SV_Target 1 reg 1 sv 64 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 2 SV_Depth 0 reg -1 sv 65 comp 3 mask 1 rw 14 stream 0 minprec 0
+out 3 80070057
+patch 0 80070057
+release 0
+rt compile 0
+rt reflect 0 True
+rt qi unknown 0 same True release 1
+rt qi reflection 0 same True release 1
+rt qi other 80004002 0
+rt addref 2 release 1
+rt desc 0 version 40 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+rt desc 64 256 1 9 6 3 37 4 0 0 9 4 2 1 0 0 12 2 3 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+rt counts mov 6 movc 1 conv 2 bitwise 0
+rt gsin 0 samplefreq 0 islots 0 minfl 0 A000
+rt threads 0 0 0 0 requires 0
+rt cb 0 cbFrame type 0 vars 8 size 208 flags 0
+rt   byname same True
+rt   var 0 byname same True reflection byname same True
+rt     var viewProj offset 0 size 64 flags 0 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 3 type 3 rows 4 cols 4 elements 0 members 0 offset 0 name (null)
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var 1 byname same True reflection byname same True
+rt     var eye offset 64 size 12 flags 2 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 1 type 3 rows 1 cols 3 elements 0 members 0 offset 0 name (null)
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var 2 byname same True reflection byname same True
+rt     var time offset 76 size 4 flags 0 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 0 type 3 rows 1 cols 1 elements 0 members 0 offset 0 name (null)
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var 3 byname same True reflection byname same True
+rt     var lights offset 80 size 96 flags 2 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 5 type 0 rows 1 cols 8 elements 3 members 3 offset 0 name (null)
+rt         sub False base False interfaces 0 equal self 0
+rt         member 0 dir byname same True
+rt           type class 1 type 3 rows 1 cols 3 elements 0 members 0 offset 0 name (null)
+rt             sub False base False interfaces 0 equal self 0
+rt             member past the end: 80004005 name (null)
+rt         member 1 intensity byname same True
+rt           type class 0 type 3 rows 1 cols 1 elements 0 members 0 offset 12 name (null)
+rt             sub False base False interfaces 0 equal self 0
+rt             member past the end: 80004005 name (null)
+rt         member 2 color byname same True
+rt           type class 1 type 3 rows 1 cols 4 elements 0 members 0 offset 16 name (null)
+rt             sub False base False interfaces 0 equal self 0
+rt             member past the end: 80004005 name (null)
+rt         member past the end: 80004005 name (null)
+rt   var 4 byname same True reflection byname same True
+rt     var enabled offset 176 size 4 flags 2 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 0 type 1 rows 1 cols 1 elements 0 members 0 offset 0 name (null)
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var 5 byname same True reflection byname same True
+rt     var count offset 180 size 4 flags 2 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 0 type 19 rows 1 cols 1 elements 0 members 0 offset 0 name (null)
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var 6 byname same True reflection byname same True
+rt     var offs offset 184 size 8 flags 0 default 0000C03F000000C0 tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 1 type 3 rows 1 cols 2 elements 0 members 0 offset 0 name (null)
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var 7 byname same True reflection byname same True
+rt     var unusedF offset 192 size 4 flags 0 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 0 type 3 rows 1 cols 1 elements 0 members 0 offset 0 name (null)
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var past the end True desc 80004005
+rt   var no such True desc 80004005
+rt   its type True desc 80004005 its buffer True
+rt cb past the end True desc 80004005
+rt cb no such True desc 80004005
+rt var no such True desc 80004005
+rt bind 0 samp0 type 3 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+rt   byname 0 True
+rt bind 1 sampc type 3 point 2 count 1 flags 3 ret 0 dim 0 samples 0
+rt   byname 0 True
+rt bind 2 tex0 type 2 point 0 count 1 flags 13 ret 5 dim 4 samples -1
+rt   byname 0 True
+rt bind 3 texArr type 2 point 1 count 1 flags 13 ret 5 dim 5 samples -1
+rt   byname 0 True
+rt bind 4 cube type 2 point 2 count 1 flags 13 ret 5 dim 9 samples -1
+rt   byname 0 True
+rt bind 5 tex1 type 2 point 3 count 1 flags 1 ret 5 dim 4 samples -1
+rt   byname 0 True
+rt bind 6 texms type 2 point 4 count 1 flags 13 ret 5 dim 6 samples 4
+rt   byname 0 True
+rt bind 7 buf type 2 point 5 count 1 flags 1 ret 4 dim 1 samples -1
+rt   byname 0 True
+rt bind 8 cbFrame type 0 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+rt   byname 0 True
+rt bind 9 80070057
+rt bind no such 80070057
+rt in 0 SV_Position 0 reg 0 sv 1 comp 3 mask 15 rw 7 stream 0 minprec 0
+rt in 1 NORMAL 0 reg 1 sv 0 comp 3 mask 7 rw 7 stream 0 minprec 0
+rt in 2 TEXCOORD 0 reg 2 sv 0 comp 3 mask 3 rw 3 stream 0 minprec 0
+rt in 3 BLENDINDICES 0 reg 3 sv 0 comp 1 mask 1 rw 1 stream 0 minprec 0
+rt in 4 COLOR 1 reg 4 sv 0 comp 3 mask 15 rw 15 stream 0 minprec 0
+rt in 5 SV_IsFrontFace 0 reg 5 sv 9 comp 1 mask 1 rw 1 stream 0 minprec 0
+rt in 6 80070057
+rt out 0 SV_Target 0 reg 0 sv 64 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt out 1 SV_Target 1 reg 1 sv 64 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt out 2 SV_Depth 0 reg -1 sv 65 comp 3 mask 1 rw 14 stream 0 minprec 0
+rt out 3 80070057
+rt patch 0 80070057
+rt release 0
+== cs (cs.hlsl cs_main cs_5_0)
+reflect 0 True
+qi unknown 0 same True release 1
+qi reflection 0 same True release 1
+qi other 80004002 0
+addref 2 release 1
+desc 0 version 50050 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+desc 327760 256 3 6 0 0 20 3 0 0 2 0 3 0 0 0 3 2 1 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 3
+counts mov 1 movc 0 conv 0 bitwise 0
+gsin 0 samplefreq 0 islots 0 minfl 0 B000
+threads 64 8 4 2 requires 0
+cb 0 cbSim type 0 vars 3 size 16 flags 0
+  byname same True
+  var 0 byname same True reflection byname same True
+    var n offset 0 size 4 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 0 type 19 rows 1 cols 1 elements 0 members 0 offset 0 name dword
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 1 byname same True reflection byname same True
+    var dt offset 4 size 4 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 0 type 3 rows 1 cols 1 elements 0 members 0 offset 0 name float
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 2 byname same True reflection byname same True
+    var gravity offset 8 size 8 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 1 type 3 rows 1 cols 2 elements 0 members 0 offset 0 name float2
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var past the end True desc 80004005
+  var no such True desc 80004005
+  its type True desc 80004005 its buffer True
+cb 1 inParts type 3 vars 1 size 20 flags 0
+  byname same True
+  var 0 byname same True reflection byname same True
+    var $Element offset 0 size 20 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 5 type 0 rows 1 cols 5 elements 0 members 3 offset 0 name Particle
+        sub False base False interfaces 0 equal self 0
+        member 0 pos byname same True
+          type class 1 type 3 rows 1 cols 3 elements 0 members 0 offset 0 name float3
+            sub False base False interfaces 0 equal self 0
+            member past the end: 80004005 name (null)
+        member 1 life byname same True
+          type class 0 type 3 rows 1 cols 1 elements 0 members 0 offset 12 name float
+            sub False base False interfaces 0 equal self 0
+            member past the end: 80004005 name (null)
+        member 2 id byname same True
+          type class 0 type 19 rows 1 cols 1 elements 0 members 0 offset 16 name dword
+            sub False base False interfaces 0 equal self 0
+            member past the end: 80004005 name (null)
+        member past the end: 80004005 name (null)
+  var past the end True desc 80004005
+  var no such True desc 80004005
+  its type True desc 80004005 its buffer True
+cb 2 outParts type 3 vars 1 size 20 flags 0
+  byname same True
+  var 0 byname same True reflection byname same False
+    var $Element offset 0 size 20 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 5 type 0 rows 1 cols 5 elements 0 members 3 offset 0 name Particle
+        sub False base False interfaces 0 equal self 0
+        member 0 pos byname same True
+          type class 1 type 3 rows 1 cols 3 elements 0 members 0 offset 0 name float3
+            sub False base False interfaces 0 equal self 0
+            member past the end: 80004005 name (null)
+        member 1 life byname same True
+          type class 0 type 3 rows 1 cols 1 elements 0 members 0 offset 12 name float
+            sub False base False interfaces 0 equal self 0
+            member past the end: 80004005 name (null)
+        member 2 id byname same True
+          type class 0 type 19 rows 1 cols 1 elements 0 members 0 offset 16 name dword
+            sub False base False interfaces 0 equal self 0
+            member past the end: 80004005 name (null)
+        member past the end: 80004005 name (null)
+  var past the end True desc 80004005
+  var no such True desc 80004005
+  its type True desc 80004005 its buffer True
+cb past the end True desc 80004005
+cb no such True desc 80004005
+var no such True desc 80004005
+bind 0 inParts type 5 point 0 count 1 flags 1 ret 6 dim 1 samples 20
+  byname 0 True
+bind 1 raw type 7 point 1 count 1 flags 1 ret 6 dim 1 samples 0
+  byname 0 True
+bind 2 outParts type 6 point 0 count 1 flags 1 ret 6 dim 1 samples 20
+  byname 0 True
+bind 3 img type 4 point 1 count 1 flags 13 ret 5 dim 4 samples -1
+  byname 0 True
+bind 4 counter type 8 point 2 count 1 flags 1 ret 6 dim 1 samples 0
+  byname 0 True
+bind 5 cbSim type 0 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+  byname 0 True
+bind 6 80070057
+bind no such 80070057
+in 0 80070057
+out 0 80070057
+patch 0 80070057
+release 0
+== gs (gs.hlsl gs_main gs_5_0)
+reflect 0 True
+qi unknown 0 same True release 1
+qi reflection 0 same True release 1
+qi other 80004002 0
+addref 2 release 1
+desc 0 version 20050 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+desc 131152 256 1 1 3 3 29 5 0 0 6 0 0 0 0 0 8 3 2 1 1 0 0 1 1 5 4 1 0 0 0 0 0 0 0 0 0
+counts mov 2 movc 0 conv 2 bitwise 0
+gsin 1 samplefreq 0 islots 0 minfl 0 B000
+threads 0 0 0 0 requires 0
+cb 0 cbGS type 0 vars 2 size 80 flags 0
+  byname same True
+  var 0 byname same True reflection byname same True
+    var proj offset 0 size 64 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 3 type 3 rows 4 cols 4 elements 0 members 0 offset 0 name float4x4
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var 1 byname same True reflection byname same True
+    var size offset 64 size 4 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 0 type 3 rows 1 cols 1 elements 0 members 0 offset 0 name float
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var past the end True desc 80004005
+  var no such True desc 80004005
+  its type True desc 80004005 its buffer True
+cb past the end True desc 80004005
+cb no such True desc 80004005
+var no such True desc 80004005
+bind 0 cbGS type 0 point 1 count 1 flags 1 ret 0 dim 0 samples 0
+  byname 0 True
+bind 1 80070057
+bind no such 80070057
+in 0 POSITION 0 reg 0 sv 0 comp 3 mask 15 rw 15 stream 0 minprec 0
+in 1 COLOR 0 reg 1 sv 0 comp 3 mask 15 rw 15 stream 0 minprec 0
+in 2 SV_PrimitiveID 0 reg -1 sv 7 comp 1 mask 1 rw 1 stream 0 minprec 0
+in 3 80070057
+out 0 SV_Position 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 1 COLOR 0 reg 1 sv 0 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 2 TEXCOORD 0 reg 2 sv 0 comp 3 mask 3 rw 12 stream 0 minprec 0
+out 3 80070057
+patch 0 80070057
+release 0
+rt compile 0
+rt reflect 0 True
+rt qi unknown 0 same True release 1
+rt qi reflection 0 same True release 1
+rt qi other 80004002 0
+rt addref 2 release 1
+rt desc 0 version 20050 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+rt desc 131152 256 1 1 3 3 29 5 0 0 6 0 0 0 0 0 8 3 2 1 1 0 0 1 1 5 4 1 0 0 0 0 0 0 0 0 0
+rt counts mov 2 movc 0 conv 2 bitwise 0
+rt gsin 1 samplefreq 0 islots 0 minfl 0 B000
+rt threads 0 0 0 0 requires 0
+rt cb 0 cbGS type 0 vars 2 size 80 flags 0
+rt   byname same True
+rt   var 0 byname same True reflection byname same True
+rt     var proj offset 0 size 64 flags 2 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 3 type 3 rows 4 cols 4 elements 0 members 0 offset 0 name float4x4
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var 1 byname same True reflection byname same True
+rt     var size offset 64 size 4 flags 2 default none tex -1 0 samp -1 0
+rt       buffer same True slot -1
+rt       type class 0 type 3 rows 1 cols 1 elements 0 members 0 offset 0 name float
+rt         sub False base False interfaces 0 equal self 0
+rt         member past the end: 80004005 name (null)
+rt   var past the end True desc 80004005
+rt   var no such True desc 80004005
+rt   its type True desc 80004005 its buffer True
+rt cb past the end True desc 80004005
+rt cb no such True desc 80004005
+rt var no such True desc 80004005
+rt bind 0 cbGS type 0 point 1 count 1 flags 1 ret 0 dim 0 samples 0
+rt   byname 0 True
+rt bind 1 80070057
+rt bind no such 80070057
+rt in 0 POSITION 0 reg 0 sv 0 comp 3 mask 15 rw 15 stream 0 minprec 0
+rt in 1 COLOR 0 reg 1 sv 0 comp 3 mask 15 rw 15 stream 0 minprec 0
+rt in 2 SV_PrimitiveID 0 reg -1 sv 7 comp 1 mask 1 rw 1 stream 0 minprec 0
+rt in 3 80070057
+rt out 0 SV_Position 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt out 1 COLOR 0 reg 1 sv 0 comp 3 mask 15 rw 0 stream 0 minprec 0
+rt out 2 TEXCOORD 0 reg 2 sv 0 comp 3 mask 3 rw 12 stream 0 minprec 0
+rt out 3 80070057
+rt patch 0 80070057
+rt release 0
+== edps (ed.hlsl ps_main ps_5_0)
+reflect 0 True
+qi unknown 0 same True release 1
+qi reflection 0 same True release 1
+qi other 80004002 0
+addref 2 release 1
+desc 0 version 50 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+desc 80 256 0 2 2 1 2 0 0 0 2 1 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+counts mov 0 movc 0 conv 0 bitwise 0
+gsin 0 samplefreq 0 islots 0 minfl 0 B000
+threads 0 0 0 0 requires 2
+cb past the end True desc 80004005
+cb no such True desc 80004005
+var no such True desc 80004005
+bind 0 s type 3 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+  byname 0 True
+bind 1 t type 2 point 0 count 1 flags 13 ret 5 dim 4 samples -1
+  byname 0 True
+bind 2 80070057
+bind no such 80070057
+in 0 SV_Position 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+in 1 TEXCOORD 0 reg 1 sv 0 comp 3 mask 3 rw 3 stream 0 minprec 0
+in 2 80070057
+out 0 SV_Target 0 reg 0 sv 64 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 1 80070057
+patch 0 80070057
+release 0
+== edps41 (ed.hlsl ps_low ps_4_1)
+reflect 0 True
+qi unknown 0 same True release 1
+qi reflection 0 same True release 1
+qi other 80004002 0
+addref 2 release 1
+desc 0 version 41 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+desc 65 256 0 2 2 1 3 1 0 0 2 1 0 0 0 0 1 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+counts mov 0 movc 0 conv 0 bitwise 0
+gsin 0 samplefreq 0 islots 0 minfl 0 A100
+threads 0 0 0 0 requires 0
+cb past the end True desc 80004005
+cb no such True desc 80004005
+var no such True desc 80004005
+bind 0 s type 3 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+  byname 0 True
+bind 1 t type 2 point 0 count 1 flags 13 ret 5 dim 4 samples -1
+  byname 0 True
+bind 2 80070057
+bind no such 80070057
+in 0 SV_Position 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+in 1 TEXCOORD 0 reg 1 sv 0 comp 3 mask 3 rw 3 stream 0 minprec 0
+in 2 80070057
+out 0 SV_Target 0 reg 0 sv 64 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 1 80070057
+patch 0 80070057
+release 0
+== edps93 (ed.hlsl ps_low ps_4_0_level_9_3)
+reflect 0 True
+qi unknown 0 same True release 1
+qi reflection 0 same True release 1
+qi other 80004002 0
+addref 2 release 1
+desc 0 version 40 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+desc 64 256 0 2 2 1 3 1 0 0 2 1 0 0 0 0 1 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+counts mov 0 movc 0 conv 0 bitwise 0
+gsin 0 samplefreq 0 islots 0 minfl 0 9300
+threads 0 0 0 0 requires 0
+cb past the end True desc 80004005
+cb no such True desc 80004005
+var no such True desc 80004005
+bind 0 s type 3 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+  byname 0 True
+bind 1 t type 2 point 0 count 1 flags 13 ret 5 dim 4 samples -1
+  byname 0 True
+bind 2 80070057
+bind no such 80070057
+in 0 SV_Position 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+in 1 TEXCOORD 0 reg 1 sv 0 comp 3 mask 3 rw 3 stream 0 minprec 0
+in 2 80070057
+out 0 SV_Target 0 reg 0 sv 64 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 1 80070057
+patch 0 80070057
+release 0
+== edps91 (ed.hlsl ps_low ps_4_0_level_9_1)
+reflect 0 True
+qi unknown 0 same True release 1
+qi reflection 0 same True release 1
+qi other 80004002 0
+addref 2 release 1
+desc 0 version 40 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+desc 64 256 0 2 2 1 3 1 0 0 2 1 0 0 0 0 1 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+counts mov 0 movc 0 conv 0 bitwise 0
+gsin 0 samplefreq 0 islots 0 minfl 0 9100
+threads 0 0 0 0 requires 0
+cb past the end True desc 80004005
+cb no such True desc 80004005
+var no such True desc 80004005
+bind 0 s type 3 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+  byname 0 True
+bind 1 t type 2 point 0 count 1 flags 13 ret 5 dim 4 samples -1
+  byname 0 True
+bind 2 80070057
+bind no such 80070057
+in 0 SV_Position 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+in 1 TEXCOORD 0 reg 1 sv 0 comp 3 mask 3 rw 3 stream 0 minprec 0
+in 2 80070057
+out 0 SV_Target 0 reg 0 sv 64 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 1 80070057
+patch 0 80070057
+release 0
+== dbl (dbl.hlsl cs_main cs_5_0)
+reflect 0 True
+qi unknown 0 same True release 1
+qi reflection 0 same True release 1
+qi other 80004002 0
+addref 2 release 1
+desc 0 version 50050 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+desc 327760 256 2 2 0 0 5 1 0 0 1 0 1 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1
+counts mov 0 movc 0 conv 0 bitwise 0
+gsin 0 samplefreq 0 islots 0 minfl 0 B000
+threads 4 4 1 1 requires 1
+cb 0 c type 0 vars 1 size 16 flags 0
+  byname same True
+  var 0 byname same True reflection byname same True
+    var k offset 0 size 8 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 0 type 39 rows 1 cols 1 elements 0 members 0 offset 0 name double
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var past the end True desc 80004005
+  var no such True desc 80004005
+  its type True desc 80004005 its buffer True
+cb 1 o type 3 vars 1 size 8 flags 0
+  byname same True
+  var 0 byname same True reflection byname same True
+    var $Element offset 0 size 8 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 0 type 39 rows 1 cols 1 elements 0 members 0 offset 0 name double
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var past the end True desc 80004005
+  var no such True desc 80004005
+  its type True desc 80004005 its buffer True
+cb past the end True desc 80004005
+cb no such True desc 80004005
+var no such True desc 80004005
+bind 0 o type 6 point 0 count 1 flags 1 ret 6 dim 1 samples 8
+  byname 0 True
+bind 1 c type 0 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+  byname 0 True
+bind 2 80070057
+bind no such 80070057
+in 0 80070057
+out 0 80070057
+patch 0 80070057
+release 0
+== hs (tess.hlsl hs_main hs_5_0)
+reflect 0 True
+qi unknown 0 same True release 1
+qi reflection 0 same True release 1
+qi other 80004002 0
+addref 2 release 1
+desc 0 version 30050 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+desc 196688 256 1 1 1 1 11 1 0 0 4 0 0 0 0 0 0 0 0 5 0 0 0 0 0 0 0 10 5 0 3 3 3 2 0 0 0
+counts mov 6 movc 0 conv 0 bitwise 0
+gsin 10 samplefreq 0 islots 0 minfl 0 B000
+threads 0 0 0 0 requires 0
+cb 0 cbT type 0 vars 1 size 16 flags 0
+  byname same True
+  var 0 byname same True reflection byname same True
+    var tess offset 0 size 4 flags 2 default none tex -1 0 samp -1 0
+      buffer same True slot -1
+      type class 0 type 3 rows 1 cols 1 elements 0 members 0 offset 0 name float
+        sub False base False interfaces 0 equal self 0
+        member past the end: 80004005 name (null)
+  var past the end True desc 80004005
+  var no such True desc 80004005
+  its type True desc 80004005 its buffer True
+cb past the end True desc 80004005
+cb no such True desc 80004005
+var no such True desc 80004005
+bind 0 cbT type 0 point 0 count 1 flags 1 ret 0 dim 0 samples 0
+  byname 0 True
+bind 1 80070057
+bind no such 80070057
+in 0 POSITION 0 reg 0 sv 0 comp 3 mask 7 rw 7 stream 0 minprec 0
+in 1 80070057
+out 0 POSITION 0 reg 0 sv 0 comp 3 mask 7 rw 8 stream 0 minprec 0
+out 1 80070057
+patch 0 SV_TessFactor 0 reg 0 sv 13 comp 3 mask 1 rw 14 stream 0 minprec 0
+patch 1 EXTRA 0 reg 0 sv 0 comp 3 mask 14 rw 1 stream 0 minprec 0
+patch 2 SV_TessFactor 1 reg 1 sv 13 comp 3 mask 1 rw 14 stream 0 minprec 0
+patch 3 SV_TessFactor 2 reg 2 sv 13 comp 3 mask 1 rw 14 stream 0 minprec 0
+patch 4 SV_InsideTessFactor 0 reg 3 sv 14 comp 3 mask 1 rw 14 stream 0 minprec 0
+patch 5 80070057
+release 0
+== ds (tess.hlsl ds_main ds_5_0)
+reflect 0 True
+qi unknown 0 same True release 1
+qi reflection 0 same True release 1
+qi other 80004002 0
+addref 2 release 1
+desc 0 version 40050 creator Microsoft (R) HLSL Shader Compiler 6.3.9600.18611
+desc 262224 256 0 0 1 1 6 1 0 0 4 0 0 0 0 0 4 0 0 1 0 0 0 0 0 0 0 0 5 0 3 0 0 2 0 0 0
+counts mov 1 movc 0 conv 0 bitwise 0
+gsin 0 samplefreq 0 islots 0 minfl 0 B000
+threads 0 0 0 0 requires 0
+cb past the end True desc 80004005
+cb no such True desc 80004005
+var no such True desc 80004005
+bind 0 80070057
+bind no such 80070057
+in 0 POSITION 0 reg 0 sv 0 comp 3 mask 7 rw 7 stream 0 minprec 0
+in 1 80070057
+out 0 SV_Position 0 reg 0 sv 1 comp 3 mask 15 rw 0 stream 0 minprec 0
+out 1 80070057
+patch 0 SV_TessFactor 0 reg 0 sv 13 comp 3 mask 1 rw 0 stream 0 minprec 0
+patch 1 EXTRA 0 reg 0 sv 0 comp 3 mask 14 rw 14 stream 0 minprec 0
+patch 2 SV_TessFactor 1 reg 1 sv 13 comp 3 mask 1 rw 0 stream 0 minprec 0
+patch 3 SV_TessFactor 2 reg 2 sv 13 comp 3 mask 1 rw 0 stream 0 minprec 0
+patch 4 SV_InsideTessFactor 0 reg 3 sv 14 comp 3 mask 1 rw 0 stream 0 minprec 0
+patch 5 80070057
+release 0
+== errors
+garbage 8876086C 7
+null 8876086C 7
+iid43 80004002 0
+iidunknown 0 True
+  release 0
+short 8876086C 7
+object 0 True Unknown
+  desc 0 cbs 1 in 1 addref - release 1
+  released True
+readfile 0 True
+  size 728 same True
+writefile 0 728
+writefile again, no overwrite 80070050 728
+writefile again, overwrite 0 728
+readfile written 0 728
+readfile missing 80070002 True
