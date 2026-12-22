@@ -1,0 +1,6 @@
+Type=Exe
+Module=M; M.bas
+Startup="Sub Main"
+ExeName32="c107_len_nested_type.exe"
+Name="c107_len_nested_type"
+CompatibleMode="0"

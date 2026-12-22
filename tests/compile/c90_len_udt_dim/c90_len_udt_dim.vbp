@@ -1,0 +1,6 @@
+Type=Exe
+Module=M; M.bas
+Startup="Sub Main"
+ExeName32="c90_len_udt_dim.exe"
+Name="c90_len_udt_dim"
+CompatibleMode="0"

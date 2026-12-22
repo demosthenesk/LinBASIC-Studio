@@ -2420,8 +2420,13 @@ class Compiler:
     def dim_bounds(self, d, mk, node, local=None):
         lb, ub = d
         base = self.mopts[mk].get('base', 0) if hasattr(self, 'mopts') else 0
-        lo = int(self.coerce_const(*self.eval_const(lb, mk, local), 'Long', node)) if lb is not None else base
-        hi = int(self.coerce_const(*self.eval_const(ub, mk, local), 'Long', node))
+        old_ctx = getattr(self, '_len_ctx', None)
+        self._len_ctx = 'proc' if local is not None else 'module'   # Len(var) is a constant in the bounds of a Dim of a
+        try:                                                         # procedure (len_const)
+            lo = int(self.coerce_const(*self.eval_const(lb, mk, local), 'Long', node)) if lb is not None else base
+            hi = int(self.coerce_const(*self.eval_const(ub, mk, local), 'Long', node))
+        finally:
+            self._len_ctx = old_ctx
         if hi < lo:
             self.err("range has no values", node)
         return lo, hi
@@ -2468,6 +2473,13 @@ class Compiler:
                     and self.lookup_const(e.base.name, mk, local) is None:
                 v, t = self.eval_const(e.args[0], mk, local)
                 return self.coerce_const(v, t, to, e), to
+        if k == 'apply' and getattr(e.base, 'kind', '') == 'name' and not e.base.suffix \
+                and e.base.name.lower() in ('len', 'lenb') and len(e.args) == 1 and e.args[0] is not None \
+                and e.args[0].kind != 'named' and getattr(self, '_len_ctx', None) \
+                and self.lookup_const(e.base.name, mk, local) is None \
+                and getattr(self.mscopes.get(mk, {}).get(e.base.name.lower()), 'kind', '') != 'proc' \
+                and getattr(self.globals.get(e.base.name.lower()), 'kind', '') != 'proc':
+            return self.len_const(e.args[0], e.base.name.lower() == 'lenb', mk, local, e), 'Long'
         if k == 'un':
             v, t = self.eval_const(e.e, mk, local)
             if e.op == '-':
@@ -2512,6 +2524,80 @@ class Compiler:
                 r = {'=': a == b, '<>': a != b, '<': a < b, '>': a > b, '<=': a <= b, '>=': a >= b}[op]
                 return (-1 if r else 0), 'Boolean'
         self.err("constant expression required", e)
+
+    _LEN_SIZES = {'Integer': 2, 'Boolean': 2, 'Long': 4, 'Single': 4, 'Double': 8, 'Currency': 8, 'Date': 8,
+                  'Byte': 1, 'LongLong': 8}
+
+    def len_const(self, a, lenb, mk, local, node):
+        """Len(x) / LenB(x) in the bounds of a Dim of a procedure, worked out at compile time as VB6 does
+        (oracle VB-TESTS/AXIS-TB5*, item 29): a numeric variable, a variable of a Type (any fields), an element of
+        an array of them, a field (x.y, x.y(0)); LenB of a fixed-length string; a string literal or String
+        constant. Len of a fixed-length string, a String / Variant / Object variable, a function: "Constant
+        expression required"; a whole array or a numeric constant: "Variable required"; at module level (a Dim
+        of the module, the bounds of a Type field) VB6 itself fails: "Unexpected error (32809)"."""
+        while a.kind == 'paren':
+            a = a.e
+        if a.kind in ('str', 'bin'):                 # Len("abcd"), Len("ab" & "cd"), LenB("abcd")
+            v, t = self.eval_const(a, mk, local)
+            if t != 'String':
+                self.err("constant expression required", node)
+            return len(v) * (2 if lenb else 1)
+
+        def var_of(name):
+            key = name.lower()
+            s = local.get(key) if local else None
+            if s is None:
+                s = self.mscopes.get(mk, {}).get(key)
+            if s is None:
+                g = self.globals.get(key)
+                s = g if g != 'ambiguous' else None
+            return s
+
+        # the reference: name, name(i...), x.field, x.field(i), x(i).field ...
+        def resolve(r):
+            """(type, fixlen, is_array_not_indexed) of a reference, or an error"""
+            if r.kind == 'name':
+                c = self.lookup_const(r.name, mk, local, getattr(r, 'line', 0))
+                if c is not None:
+                    if c[1] == 'String':
+                        return 'CONSTSTR', len(c[0]), False
+                    self.err("variable required - can't assign to this expression", node)
+                if self._len_ctx != 'proc':
+                    self.err("unexpected error (32809)", node)
+                s = var_of(r.name)
+                if s is None or s.kind != 'var' or getattr(s, 'storage', '') == 'ret':
+                    self.err("constant expression required", node)
+                return s.t, getattr(s, 'fixlen', None), bool(s.array)
+            if r.kind == 'apply' and r.args and all(x is not None and x.kind != 'named' for x in r.args):
+                t, fl, arr = resolve(r.base)
+                if not arr:
+                    self.err("constant expression required", node)
+                return t, fl, False
+            if r.kind == 'member' and not getattr(r, 'suffix', None):
+                t, fl, arr = resolve(r.base)
+                if arr or not is_udt(t):
+                    self.err("constant expression required", node)
+                for f in self.udts[t[2:]].fields:
+                    if f.name.lower() == r.name.lower():
+                        return f.t, f.fixlen, f.dims is not None
+                self.err("constant expression required", node)
+            self.err("constant expression required", node)
+
+        t, fl, arr = resolve(a)
+        if t == 'CONSTSTR':
+            return fl * (2 if lenb else 1)
+        if arr:
+            self.err("variable required - can't assign to this expression", node)
+        if fl:
+            if not lenb:
+                self.err("constant expression required", node)
+            return fl * 2
+        if is_udt(t):
+            return self.udt_lenb(t) if lenb else self.udt_len(t)
+        n = self._LEN_SIZES.get(t)
+        if n is None:                                # String, Variant, Object: their length is known when it runs
+            self.err("constant expression required", node)
+        return n
 
     def const_str(self, v, t):
         if t == 'String':

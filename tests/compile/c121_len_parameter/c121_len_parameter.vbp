@@ -1,0 +1,6 @@
+Type=Exe
+Module=M; M.bas
+Startup="Sub Main"
+ExeName32="c121_len_parameter.exe"
+Name="c121_len_parameter"
+CompatibleMode="0"

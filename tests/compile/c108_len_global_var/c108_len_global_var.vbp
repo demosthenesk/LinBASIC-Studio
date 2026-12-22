@@ -1,0 +1,7 @@
+Type=Exe
+Module=M; M.bas
+Module=G; G.bas
+Startup="Sub Main"
+ExeName32="c108_len_global_var.exe"
+Name="c108_len_global_var"
+CompatibleMode="0"

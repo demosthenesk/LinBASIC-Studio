@@ -1,0 +1,7 @@
+Type=Exe
+Module=M; M.bas
+Class=CArt; CArt.cls
+Startup="Sub Main"
+ExeName32="c116_len_class_module_dim.exe"
+Name="c116_len_class_module_dim"
+CompatibleMode="0"

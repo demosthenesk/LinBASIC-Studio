@@ -1,0 +1,6 @@
+Type=Exe
+Module=M; M.bas
+Startup="Sub Main"
+ExeName32="c97_len_fixstr_var.exe"
+Name="c97_len_fixstr_var"
+CompatibleMode="0"

@@ -1,0 +1,6 @@
+Type=Exe
+Module=M; M.bas
+Startup="Sub Main"
+ExeName32="c106_len_literal.exe"
+Name="c106_len_literal"
+CompatibleMode="0"

@@ -1,0 +1,6 @@
+Type=Exe
+Module=M; M.bas
+Startup="Sub Main"
+ExeName32="c103_len_local_later.exe"
+Name="c103_len_local_later"
+CompatibleMode="0"

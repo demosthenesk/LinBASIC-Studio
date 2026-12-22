@@ -785,3 +785,169 @@ Build of 'c88_udt_public_ambiguous.exe' failed.
 Build of 'c89_udt_module_qualified.exe' succeeded.
  3  32  8  40
 
+==== c90_len_udt_dim 
+
+Build of 'c90_len_udt_dim.exe' succeeded.
+46 46 76
+
+==== c91_lenb_udt_dim 
+
+Build of 'c91_lenb_udt_dim.exe' succeeded.
+76
+
+==== c92_len_module_dim 
+
+Unexpected error (32809)
+Build of 'c92_len_module_dim.exe' failed.
+
+==== c93_len_const 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\AXIS-TB5\c93_len_const\M.bas', Line 30 : Constant expression required
+Build of 'c93_len_const.exe' failed.
+
+==== c94_len_type_field_bounds 
+
+Unexpected error (32809)
+Build of 'c94_len_type_field_bounds.exe' failed.
+
+==== c95_len_fixstr_field 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\AXIS-TB5\c95_len_fixstr_field\M.bas', Line 33 : Constant expression required
+Build of 'c95_len_fixstr_field.exe' failed.
+
+==== c96_len_array_element 
+
+Build of 'c96_len_array_element.exe' succeeded.
+46
+
+==== c97_len_fixstr_var 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\AXIS-TB5\c97_len_fixstr_var\M.bas', Line 33 : Constant expression required
+Build of 'c97_len_fixstr_var.exe' failed.
+
+==== c98_len_numeric_vars 
+
+Build of 'c98_len_numeric_vars.exe' succeeded.
+4 2 8 1 8 2 8 4
+
+==== c99_len_variant_var 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\AXIS-TB5\c99_len_variant_var\M.bas', Line 33 : Constant expression required
+Build of 'c99_len_variant_var.exe' failed.
+
+==== c100_len_type_dynstr 
+
+Build of 'c100_len_type_dynstr.exe' succeeded.
+8
+
+==== c101_len_type_variant 
+
+Build of 'c101_len_type_variant.exe' succeeded.
+18 20
+
+==== c102_len_type_object 
+
+Build of 'c102_len_type_object.exe' succeeded.
+6
+
+==== c103_len_local_later 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\AXIS-TB5\c103_len_local_later\M.bas', Line 33 : Constant expression required
+Build of 'c103_len_local_later.exe' failed.
+
+==== c104_len_function 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\AXIS-TB5\c104_len_function\M.bas', Line 33 : Constant expression required
+Build of 'c104_len_function.exe' failed.
+
+==== c105_len_in_expression 
+
+Build of 'c105_len_in_expression.exe' succeeded.
+45 1 93
+
+==== c106_len_literal 
+
+Build of 'c106_len_literal.exe' succeeded.
+4
+
+==== c107_len_nested_type 
+
+Build of 'c107_len_nested_type.exe' succeeded.
+47 80 46
+
+==== c108_len_global_var 
+
+Build of 'c108_len_global_var.exe' succeeded.
+10
+
+==== c109_len_numeric_const 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\AXIS-TB5\c109_len_numeric_const\M.bas', Line 34 : Variable required - can't assign to this expression
+Build of 'c109_len_numeric_const.exe' failed.
+
+==== c110_len_class_packet 
+
+Build of 'c110_len_class_packet.exe' succeeded.
+38 38 64
+4172742D4E65742000210000C000000700004E6F646520202020202020202020202020200000
+
+==== c111_len_field_integer 
+
+Build of 'c111_len_field_integer.exe' succeeded.
+2
+
+==== c112_lenb_fixstr_field 
+
+Build of 'c112_lenb_fixstr_field.exe' succeeded.
+16
+
+==== c113_lenb_fixstr_var 
+
+Build of 'c113_lenb_fixstr_var.exe' succeeded.
+20
+
+==== c114_len_nested_field 
+
+Build of 'c114_len_nested_field.exe' succeeded.
+2
+
+==== c115_len_public_type 
+
+Build of 'c115_len_public_type.exe' succeeded.
+11 20
+
+==== c116_len_class_module_dim 
+
+Unexpected error (32809)
+Build of 'c116_len_class_module_dim.exe' failed.
+
+==== c117_len_whole_array 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\AXIS-TB5\c117_len_whole_array\M.bas', Line 33 : Variable required - can't assign to this expression
+Build of 'c117_len_whole_array.exe' failed.
+
+==== c118_lenb_literal 
+
+Build of 'c118_lenb_literal.exe' succeeded.
+8
+
+==== c119_len_string_const 
+
+Build of 'c119_len_string_const.exe' succeeded.
+5
+
+==== c120_lenb_string_var 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\AXIS-TB5\c120_lenb_string_var\M.bas', Line 33 : Constant expression required
+Build of 'c120_lenb_string_var.exe' failed.
+
+==== c121_len_parameter 
+
+Build of 'c121_len_parameter.exe' succeeded.
+2
+
+==== c122_len_static_local 
+
+Build of 'c122_len_static_local.exe' succeeded.
+4
+

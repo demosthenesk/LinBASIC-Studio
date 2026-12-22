@@ -1,0 +1,6 @@
+Type=Exe
+Module=M; M.bas
+Startup="Sub Main"
+ExeName32="c94_len_type_field_bounds.exe"
+Name="c94_len_type_field_bounds"
+CompatibleMode="0"

@@ -1,0 +1,6 @@
+Type=Exe
+Module=M; M.bas
+Startup="Sub Main"
+ExeName32="c91_lenb_udt_dim.exe"
+Name="c91_lenb_udt_dim"
+CompatibleMode="0"

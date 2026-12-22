@@ -1,0 +1,6 @@
+Type=Exe
+Module=M; M.bas
+Startup="Sub Main"
+ExeName32="c98_len_numeric_vars.exe"
+Name="c98_len_numeric_vars"
+CompatibleMode="0"

@@ -1,0 +1,7 @@
+Type=Exe
+Module=M; M.bas
+Class=CArt; CArt.cls
+Startup="Sub Main"
+ExeName32="c110_len_class_packet.exe"
+Name="c110_len_class_packet"
+CompatibleMode="0"

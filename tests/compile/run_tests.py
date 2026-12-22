@@ -28,6 +28,8 @@ def vb6_results():
 def summary(lines):
     if any(l.startswith('Build of') and l.endswith('failed.') for l in lines):
         e = [l for l in lines if 'Compile Error' in l]
+        if not e:                                 # VB6's own failure: "Unexpected error (32809)" (c92, c94, c116)
+            e = [' : ' + l for l in lines if l.startswith('Unexpected error')]
         return ['COMPILE ERROR: ' + (e[0].split(' : ', 1)[1] if e else '?')]
     return [l for l in lines if not l.startswith('Build of')]
 

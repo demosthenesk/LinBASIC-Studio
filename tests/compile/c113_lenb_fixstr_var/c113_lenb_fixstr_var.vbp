@@ -1,0 +1,6 @@
+Type=Exe
+Module=M; M.bas
+Startup="Sub Main"
+ExeName32="c113_lenb_fixstr_var.exe"
+Name="c113_lenb_fixstr_var"
+CompatibleMode="0"

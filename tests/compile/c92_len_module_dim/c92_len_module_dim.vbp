@@ -1,0 +1,6 @@
+Type=Exe
+Module=M; M.bas
+Startup="Sub Main"
+ExeName32="c92_len_module_dim.exe"
+Name="c92_len_module_dim"
+CompatibleMode="0"

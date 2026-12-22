@@ -32,6 +32,15 @@
 > for up to two seconds when another program (the search indexer, a virus scanner) holds it for a moment, where it
 > failed with "Access is denied".
 >
+> **`Len()` / `LenB()` of a variable in the bounds of a `Dim`** (a Discord user's project): as in VB6, inside a
+> procedure `Dim byBuffer(Len(ArtPollReply)) As Byte` takes the size of a variable of a Type at compile time (where
+> it was "Constant expression required") - also `Static`, an expression (`Len(pk) + 2`, with a `Const`), numeric
+> variables, parameters, an element of an array, a field (`pk.op`, `x.p.op`), `LenB()` of a fixed-length string and
+> string literals and constants. Where VB6 refuses, the error is VB6's: "Constant expression required" for `Const X =
+> Len(v)`, `Len()` of a fixed-length string or of a String, Variant or Object variable, a function or a local
+> declared later; "Variable required" for a whole array or a numeric constant; VB6's own "Unexpected error (32809)"
+> in a module-level `Dim` and in the bounds of a Type's field. New tests `tests/compile/c90`-`c122` (VB6 oracle).
+>
 > **2.1.10**: **wqweto's `InitAddressOfMethod` and VbVncServer** (Phase 59). An object of a class has VB6's
 > vtable now - the slots of IDispatch, then the Public variables (two slots each, three for an Object or a Variant),
 > the Public procedures in the order of the source, then all the others - so wqweto's Modern Subclassing Thunk finds

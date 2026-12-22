@@ -1,0 +1,6 @@
+Type=Exe
+Module=M; M.bas
+Startup="Sub Main"
+ExeName32="c99_len_variant_var.exe"
+Name="c99_len_variant_var"
+CompatibleMode="0"
