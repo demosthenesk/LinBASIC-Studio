@@ -1845,6 +1845,13 @@ class Compiler:
                     continue
                 if ci.is_uctl:                  # a user control: the event goes to the form that has it too
                     host = by_name('vbf_uctl_event')
+                    if getattr(self, 'com_model', None) and key in self.com_model.by_key:
+                        host += by_name('vb_com_srv_fire', ev.index + 1)
+                    # (Phase 59b) its WithEvents variables have tables of handlers by name (wev_ctl, as a form's):
+                    # by name too - the place of the event in a table of names called another handler, or none
+                    # (wqweto's cPrintersCombo: WithEvents m_oCtl As ctxOwnerDrawCombo, DrawItem never came)
+                    sup.append(proto + " { vb_i32 i;" + by_name('vb_fire_named') + host + " }")
+                    continue
                 if getattr(self, 'com_model', None) and key in self.com_model.by_key:
                     host += by_name('vb_com_srv_fire', ev.index + 1)  # a COM server: to its clients too (Phase 21)
                 sup.append(proto + " { vbobj *ls; const vb_fn **ts; vb_i32 i, n = vb_sinks_begin(vb_self, &ls, &ts); "
@@ -6505,6 +6512,11 @@ class ProcGen:
                     dv = E(self.c.const_code(*p.default), p.default[1])
                 elif is_obj(p.t):                # (an optional object of a type library: Nothing - the DirectSound
                     dv = E('((vbobj)0)', p.t)    # of DirectMusicPerformance8.InitAudio, the DX8 SDK samples)
+                elif p.t == 'Variant' and not p.byval and not getattr(p, 'rawvar', False):
+                    # an optional Variant left out (VARIANT * of a type library: IVBCollection.Add's Key / Before /
+                    # After of wqweto's VBWebView2Impl.tlb): VB6 passes a missing one, VT_ERROR DISP_E_PARAMNOTFOUND
+                    # (Phase 59b; a Long 0 before - Collection.Add got Before = 0, error 5)
+                    dv = E('vb_v_missing()', 'Variant')
                 else:
                     dv = E('0', 'Long')
                 x = dv

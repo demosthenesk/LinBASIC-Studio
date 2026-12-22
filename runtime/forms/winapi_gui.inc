@@ -19,6 +19,7 @@ extern "C" {
 #ifndef _WIN32
 vb_i32 vb_pidl_make(const char *path);
 const char *vb_pidl_path(vb_i32 p);
+const char *vb_pidl_path_mem(const void *m);
 #endif
 vbs vb_sfromansi(const char *s, int n);
 char *vb_stoansi(vbs s, int *n);
@@ -449,18 +450,43 @@ static vb_i64 u_GetWindow(vb_i32 argc, vb_dllarg *a)
     }
     return 0;
 }
+static bool class_name_of(vb_i32 h, QString *out);
 static vb_i64 u_GetClassNameA(vb_i32 argc, vb_dllarg *a)
 {
     if (argc < 3) return 0;
-    QWidget *w = widget_of_hwnd((vb_i32)A(&a[0]));
-    if (!w) return 0;
+    QString n;
+    if (!class_name_of((vb_i32)A(&a[0]), &n)) return 0;
+    return put_astr(&a[1], A(&a[2]), n);
+}
+#ifdef _WIN32
+/* (Phase 59b) GetClassNameW of a window of the program on Windows (user32's knows no such number: wqweto's
+   ctxOwnerDrawCombo found no "ThunderRT6ComboBox" in its WH_CBT hook) */
+static vb_i64 u_GetClassNameW(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 3) return 0;
+    QString n;
+    int cap = (int)A(&a[2]);
+    if (cap <= 0 || !class_name_of((vb_i32)A(&a[0]), &n)) return 0;
+    vb_wchar *p = (vb_wchar *)vb_dllarg_ptr(&a[1], cap * 2);
+    if (!p) return 0;
+    int k = std::min((int)n.size(), cap - 1);
+    for (int i = 0; i < k; i++) p[i] = (vb_wchar)n[i].unicode();
+    p[k] = 0;
+    return k;
+}
+#endif
+static bool class_name_of(vb_i32 h, QString *out)
+{
+    QWidget *w = widget_of_hwnd(h);
+    if (!w) return false;
     QString n = "ThunderRT6FormDC";
-    if (sys_classname((vb_i32)A(&a[0]), &n)) return put_astr(&a[1], A(&a[2]), n);
-    if (ApiWnd *aw = apiwnd((vb_i32)A(&a[0]))) n = wnd_class(aw);
+    if (sys_classname(h, &n)) { *out = n; return true; }
+    if (ApiWnd *aw = apiwnd(h)) n = wnd_class(aw);
     else if (!dynamic_cast<FormWidget *>(w)) {
         Ctl *c = ctl_of_widget(w);
         n = c ? "ThunderRT6" + QString::fromStdString(c->type) : "Static";
         if (c && c->kind == K_TEXT) n = "ThunderRT6TextBox";
+        if (w->property("vbuctl").isValid()) n = "ThunderRT6UserControlDC";   /* (a UserControl's own window, Phase 59b) */
         /* the parts of a combo box: its text box and its list (Phase 59: CBT's HCBT_CREATEWND, GetComboBoxInfo) */
         for (QWidget *p = w->parentWidget(); p && (!c || c->w != w); p = p->parentWidget())
             if (auto *cb = qobject_cast<QComboBox *>(p)) {
@@ -469,7 +495,8 @@ static vb_i64 u_GetClassNameA(vb_i32 argc, vb_dllarg *a)
                 break;
             }
     }
-    return put_astr(&a[1], A(&a[2]), n);
+    *out = n;
+    return true;
 }
 static vb_i64 u_WindowFromPoint(vb_i32 argc, vb_dllarg *a)
 {
@@ -516,7 +543,11 @@ static vb_i64 u_InvalidateRect(vb_i32 argc, vb_dllarg *a)
 {
     if (argc && wnd_invalidate((vb_i32)A(&a[0]), argc > 2 ? A(&a[2]) != 0 : true)) return 1;
     QWidget *w = argc ? widget_of_hwnd((vb_i32)A(&a[0])) : nullptr;
-    if (w) { w->update(); api_inner_update(w, false); }
+    if (w) {
+        w->update(); api_inner_update(w, false);
+        if (auto *sa = qobject_cast<QAbstractScrollArea *>(w)) sa->viewport()->update();   /* (a list: its items - the
+                                                   dropped list of a combo box, ComboLBox: wqweto's PrintersCombo) */
+    }
     return 1;
 }
 static vb_i64 u_RedrawWindow(vb_i32 argc, vb_dllarg *a)   /* (hWnd, lprcUpdate, hrgnUpdate, flags) */
@@ -602,6 +633,8 @@ static vb_i64 u_GetWindowLongA(vb_i32 argc, vb_dllarg *a)
     auto it = wlongs[h].find(idx);
     return it != wlongs[h].end() ? it->second : default_wlong(w, idx);
 }
+static void vbcombo_od(QComboBox *cb, vb_i32 h);   /* (odlist.inc: a VB ComboBox made owner-drawn) */
+static bool vbcombo_od_msg(QComboBox *cb, vb_u32 msg, vb_i64 wp, vb_i64 lp, vb_i64 *r);
 static vb_i64 u_SetWindowLongA(vb_i32 argc, vb_dllarg *a)
 {
     if (argc < 3) return 0;
@@ -614,6 +647,8 @@ static vb_i64 u_SetWindowLongA(vb_i32 argc, vb_dllarg *a)
     vb_i32 old = (vb_i32)u_GetWindowLongA(2, a);
     wlongs[h][idx] = v;
     if (idx == -4) sub_wndproc_set(h, v);       /* GWL_WNDPROC: the messages to the program's procedure */
+    if (idx == -16 && (v & 0x30) && !(old & 0x30))   /* CBS_OWNERDRAWFIXED / VARIABLE of a VB ComboBox (Phase 59b) */
+        if (auto *cb = qobject_cast<QComboBox *>(w)) if (ctl_of_widget(cb)) vbcombo_od(cb, h);
     QWidget *t = w->window();
     if (idx == -16 && w->isWindow()) {
         bool caption = (v & 0x00C00000) != 0, was = (old & 0x00C00000) != 0;
@@ -955,6 +990,7 @@ static vb_i64 send_message(vb_i32 h, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
     }
     /* combo boxes */
     if (auto *cb = qobject_cast<QComboBox *>(w)) {
+        { vb_i64 r; if (vbcombo_od_msg(cb, msg, wp, lp_int(), &r)) return r; }   /* (an owner-drawn one: odlist.inc) */
         auto find = [&](bool exact) -> vb_i64 {
             QString t = lp_text();
             for (int i = (int)wp + 1 < 0 ? 0 : (int)wp + 1, k = 0; k < cb->count(); k++, i = (i + 1) % std::max(1, cb->count())) {
@@ -1672,6 +1708,27 @@ static vb_i64 g_FillRect(vb_i32 argc, vb_dllarg *a, bool frame)
     return 1;
 }
 static vb_i64 u_FillRect(vb_i32 argc, vb_dllarg *a) { return g_FillRect(argc, a, false); }
+/* DrawFocusRect (Phase 59b): the dotted rectangle of the focus, by XOR as Windows (twice: gone again) - the selected
+   printer of wqweto's PrintersCombo */
+static vb_i64 u_DrawFocusRect(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 2) return 0;
+    vb_i32 dc = (vb_i32)A(&a[0]);
+    vb_i32 *r = (vb_i32 *)vb_dllarg_ptr(&a[1], 16);
+    Gfx *g = gfx_of_dc(dc);
+    if (!g || !r || r[2] <= r[0] || r[3] <= r[1]) return 0;
+    QPainter p(dc_dev(dc, g));
+    p.setTransform(dc_xf(dc));
+    p.setCompositionMode(QPainter::CompositionMode_Difference);   /* (white: the colours under it inverted) */
+    QPen pen(Qt::white, 0, Qt::CustomDashLine);
+    pen.setDashPattern({ 1, 1 });
+    p.setPen(pen);
+    p.setBrush(Qt::NoBrush);
+    p.drawRect(QRect(r[0], r[1], r[2] - r[0] - 1, r[3] - r[1] - 1));
+    p.end();
+    gfx_update(g);
+    return 1;
+}
 static vb_i64 u_FrameRect(vb_i32 argc, vb_dllarg *a) { return g_FillRect(argc, a, true); }
 static QFont dc_font(vb_i32 dc)
 {
@@ -2281,6 +2338,19 @@ static vb_i64 g_GetTextExtentPoint32A(vb_i32 argc, vb_dllarg *a)
     sz[0] = fm.horizontalAdvance(t); sz[1] = fm.height();
     return 1;
 }
+/* (Phase 59b) the same of a UTF-16 text (StrPtr): GetTextExtentPoint32W - on Windows too, for a DC of the program
+   (wqweto's PrintersCombo measures its printers' names on GetDC(0) with its fonts: the width of its list) */
+static vb_i64 g_GetTextExtentPoint32W(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 4) return 0;
+    QString t = wstr_arg(&a[1]);
+    if (A(&a[2]) >= 0) t = t.left((int)A(&a[2]));
+    vb_i32 *sz = (vb_i32 *)vb_dllarg_ptr(&a[3], 8);
+    if (!sz) return 0;
+    QFontMetrics fm(dc_font((vb_i32)A(&a[0])));
+    sz[0] = fm.horizontalAdvance(t); sz[1] = fm.height();
+    return 1;
+}
 static vb_i64 g_GetTextMetricsA(vb_i32 argc, vb_dllarg *a)
 {
     if (argc < 2) return 0;
@@ -2704,7 +2774,7 @@ static const ApiName gui_user32[] = {
     { "GetCursor", gui_handle }, { "SetCursor", gui_ret0 }, { "SetSystemCursor", gui_ret1 }, { "DestroyCursor", gui_ret1 },
     { "DestroyIcon", gui_ret1 }, { "DrawIconEx", gui_ret1 }, { "DrawIcon", gui_ret1 }, { "SetKeyboardState", gui_ret1 },
     { "GetQueueStatus", gui_ret0 }, { "PaintDesktop", gui_ret1 }, { "BlockInput", gui_ret1 }, { "SetDoubleClickTime", gui_ret1 },
-    { "GetClipCursor", gui_ret1 }, { "DrawFocusRect", gui_ret1 }, { "InvertRect", gui_ret1 }, { "DrawStateA", u_DrawStateA }, { "DrawState", u_DrawStateA },
+    { "GetClipCursor", gui_ret1 }, { "DrawFocusRect", u_DrawFocusRect }, { "InvertRect", gui_ret1 }, { "DrawStateA", u_DrawStateA }, { "DrawState", u_DrawStateA },
     { "CreateWindowExA", u_CreateWindowExA }, { "CreateWindowEx", u_CreateWindowExA }, { "CreateWindowExW", u_CreateWindowExW },
     { "AnimateWindow", u_ShowWindow }, { "UpdateLayeredWindow", gui_ret1 },
     { "RegisterClassExA", u_RegisterClassExA }, { "RegisterClassA", u_RegisterClassA },
@@ -2756,6 +2826,7 @@ static const ApiName gui_gdi32[] = {
     { "PtInRegion", g_PtInRegion }, { "FillRgn", g_FillRgn },
     { "FrameRgn", g_FrameRgn }, { "InvertRgn", g_InvertRgn }, { "PaintRgn", g_FillRgn }, { "GetRgnBox", g_GetRgnBox },
     { "GetTextExtentPoint32A", g_GetTextExtentPoint32A }, { "GetTextExtentPointA", g_GetTextExtentPoint32A },
+    { "GetTextExtentPoint32W", g_GetTextExtentPoint32W }, { "GetTextExtentPointW", g_GetTextExtentPoint32W },
     { "GetTextMetricsA", g_GetTextMetricsA }, { "GetTextMetricsW", g_GetTextMetricsW }, { "EnumFontFamiliesExW", g_EnumFontFamiliesExW },
     { "GetDIBits", g_GetDIBits }, { "SetDIBits", g_SetDIBits }, { "StretchDIBits", g_StretchDIBits },
     { "SetDIBitsToDevice", g_SetDIBitsToDevice }, { "CreateBrushIndirect", g_CreateBrushIndirect },
@@ -3002,6 +3073,7 @@ static vb_apiext gui_api(const char *lib, const char *name)
 #endif
     if (!strcmp(lib, "user32") && !strcmp(name, "FindWindowExW")) { ensure_app(); return u_FindWindowExW; }
     if (!strcmp(lib, "user32") && !strcmp(name, "SendMessageW")) { ensure_app(); return u_SendMessageW; }
+    if (!strcmp(lib, "user32") && !strcmp(name, "GetClassNameW")) { ensure_app(); return u_GetClassNameW; }
     if (!strcmp(lib, "user32") && !strcmp(name, "IsWindowUnicode")) { ensure_app(); return u_IsWindowUnicode; }
     if (!strcmp(lib, "user32") && !strcmp(name, "GetDlgItem")) { ensure_app(); return uw_GetDlgItem; }
     if (!strcmp(lib, "user32") && !strcmp(name, "SetPropW")) { ensure_app(); return u_SetPropW; }

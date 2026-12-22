@@ -6699,6 +6699,8 @@ static vb_i64 u_GetWindowRect(vb_i32 argc, vb_dllarg *a)
         r[2] = r[0] + (int)((st->clientw + frame_w(st)) / TPP); r[3] = r[1] + (int)((st->clienth + frame_h(st)) / TPP);
         return 1;
     }
+    if (qobject_cast<QAbstractItemView *>(w) && !w->isWindow() && (w->window()->windowFlags() & Qt::Popup) == Qt::Popup)
+        w = w->window();                        /* (the dropped list of a combo box: its popup, as SetWindowPos) */
     QPoint tl = w->mapToGlobal(QPoint(0, 0));
     r[0] = tl.x(); r[1] = tl.y(); r[2] = tl.x() + w->width(); r[3] = tl.y() + w->height();
     return 1;
@@ -6977,6 +6979,15 @@ static vb_i64 u_SetWindowPos(vb_i32 argc, vb_dllarg *a)
     if (!w) return 0;
     vb_i64 after = A(&a[1]);
     int flags = (int)A(&a[6]);
+    if (qobject_cast<QAbstractItemView *>(w) && !w->isWindow() && (w->window()->windowFlags() & Qt::Popup) == Qt::Popup) {
+        /* (Phase 59b) the dropped list of a combo box (ComboLBox, a window of its own in Windows): its popup, in
+           screen coordinates - wqweto's ctxOwnerDrawCombo widens it while it is down (the list moved inside its
+           popup before: an empty list) */
+        QWidget *box = w->window();
+        if (!(flags & 2)) box->move((int)A(&a[2]), (int)A(&a[3]));
+        if (!(flags & 1)) box->resize(std::max(1, (int)A(&a[4])), std::max(1, (int)A(&a[5])));
+        return 1;
+    }
     if (!w->isWindow() && !dynamic_cast<FormWidget *>(w)) {
         /* a child window (the list view, combo box ... of a user control: fafalone's ucShellBrowse): itself, in its
            parent's client area - not its form (the form became as small as the combo box: Form_Resize without end) */
@@ -7702,6 +7713,8 @@ static struct Init {
 #else
         vb_hwnd_foreign = hwnd_foreign;
         vb_native_target_hook = rdc_mark_native;
+        vb_postq_take = postq_take;              /* (the program's posts to its windows for user32's PeekMessage) */
+        vb_postq_dispatch = postq_dispatch;
 #if defined(_WIN64)
         vb_syswnd_create = syswnd_create_hook;
         vb_ownif_nslots = d3_nslots;             /* (Direct3D 11 of d3d11.inc: VBD3D11's 32-bit records, Phase 58b) */

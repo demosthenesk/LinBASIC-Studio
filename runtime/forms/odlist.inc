@@ -643,3 +643,217 @@ static bool od_combo_info(SysWnd *s, vb_i32 v[13])
     oc->info(v);
     return true;
 }
+
+/* ================================================================ a ComboBox of VB made owner-drawn
+ * (Phase 59b) SetWindowLong(GWL_STYLE, ... Or CBS_OWNERDRAWFIXED Or CBS_HASSTRINGS) of a VB ComboBox in a WH_CBT hook
+ * while it is created (HCBT_CREATEWND: wqweto's ctxOwnerDrawCombo of PrintersCombo): as Windows, its face and the
+ * items of its list are drawn by its parent from then on - WM_DRAWITEM (ODT_COMBOBOX; the face with ODS_COMBOBOXEDIT
+ * and the index of the selected item) into a picture whose hDC the parent draws on (a Gfx, "vbapigfx"), then shown.
+ * WM_MEASUREITEM (-1: the face, 0: the items) goes to the parent at once, as Windows sends it from WM_CREATE: a
+ * subclass the program puts on the parent later does not see it (VB6 the same); CB_SETITEMHEIGHT / CB_GETITEMHEIGHT
+ * give the heights afterwards. The QComboBox stays (its items, its list, its events): only the drawing changes. */
+#include <QStyledItemDelegate>
+#include <QAbstractItemView>
+struct VbOd;
+static VbOd *vbod_of(QComboBox *cb) { return cb ? (VbOd *)(quintptr)cb->property("vbod").toULongLong() : nullptr; }
+/* the parent of a VB control for its messages, as GetParent (winapi_gui.inc u_GetParent): the form or the control
+   (a UserControl) it is in */
+static vb_i32 vbod_parent(QWidget *w)
+{
+    for (QWidget *p = w ? w->parentWidget() : nullptr; p; p = p->parentWidget()) {
+        if (dynamic_cast<FormWidget *>(p)) return hwnd_of(p);
+        Ctl *c = ctl_of_widget(p);
+        if (c && c->w == p) return hwnd_of(p);
+        if (p->property("vbuctl").isValid()) return hwnd_of(p);   /* (a UserControl not placed yet: its own window) */
+    }
+    return 0;
+}
+struct VbOd : QObject {
+    QPointer<QComboBox> cb;
+    vb_i32 h;
+    int itemh, fieldh;
+    QWidget *facew;                             /* (hidden: the hDC of the face) */
+    Gfx *fg, *lg = nullptr;                     /* the face's picture, the list's */
+    bool busy = false;
+    VbOd(QComboBox *c, vb_i32 hw) : QObject(c), cb(c), h(hw)
+    {
+        int fh = QFontMetrics(c->font()).height();
+        itemh = fieldh = std::max(13, fh);
+        facew = new QWidget(c);
+        facew->hide();
+        fg = od_gfx(facew, facew);              /* (shown by paint_face: a drawing's update of the combo box would paint
+                                                   it again - without end) */
+    }
+    ~VbOd() override { delete fg; delete lg; }
+    vb_i32 data(int i) const
+    {
+        Ctl *k = ctl_of_widget(cb);
+        return k && i >= 0 && i < (int)k->itemdata.size() ? (vb_i32)k->itemdata[(size_t)i] : 0;
+    }
+    vb_i64 to_parent(vb_u32 msg, vb_i64 wp, vb_i64 lp)
+    {
+        vb_i32 p = vbod_parent(cb);
+        if (!p) return 0;
+        if (ApiWnd *w = apiwnd(p)) return w->send((vb_i32)msg, (vb_i32)wp, (vb_i32)lp);
+        if (sub_hooked(p)) return sub_dispatch(p, msg, wp, lp, 1, nullptr, nullptr);
+        return 0;
+    }
+    void measure()                              /* WM_MEASUREITEM: the face (-1), the items (0) */
+    {
+        for (int i = -1; i <= 0; i++) {
+            static unsigned char mis[24];
+            vb_i32 v[6] = { 3, 0, i, 0, i < 0 ? fieldh : itemh, 0 };
+            memcpy(mis, v, sizeof v);
+            to_parent(0x2C, 0, vb_varptr(mis, 24));
+            vb_i32 nh; memcpy(&nh, mis + 16, 4);
+            if (nh > 0 && nh < 256) (i < 0 ? fieldh : itemh) = nh;
+        }
+    }
+    /* WM_DRAWITEM of item i (-1: none) in r of the picture whose hDC is dc */
+    void draw(int i, vb_i32 state, vb_i32 dc, const QRect &r)
+    {
+        if (busy) return;
+        busy = true;
+        static unsigned char dis[48];
+        memset(dis, 0, sizeof dis);
+        vb_i32 v[12] = { 3, 0, i, 1, state, h, dc, r.left(), r.top(), r.left() + r.width(), r.top() + r.height(), data(i) };
+        memcpy(dis, v, sizeof v);                /* (ODT_COMBOBOX, ODA_DRAWENTIRE) */
+        to_parent(0x2B, 0, vb_varptr(dis, 48));
+        busy = false;
+    }
+    QStyleOptionComboBox opt() const
+    {
+        QStyleOptionComboBox o;
+        o.initFrom(cb);
+        o.editable = false;
+        o.frame = true;
+        o.subControls = QStyle::SC_All;
+        if (cb->view() && cb->view()->isVisible()) o.state |= QStyle::State_On;
+        return o;
+    }
+    void paint_face()
+    {
+        QPainter p(cb);
+        QStyleOptionComboBox o = opt();
+        cb->style()->drawComplexControl(QStyle::CC_ComboBox, &o, &p, cb);
+        QRect r = cb->style()->subControlRect(QStyle::CC_ComboBox, &o, QStyle::SC_ComboBoxEditField, cb);
+        if (r.isEmpty()) return;
+        int W = std::max(1, cb->width()), H = std::max(1, cb->height());
+        if (fg->pw != W || fg->ph != H) gfx_resize(fg, W, H);
+        bool f = cb->hasFocus() && !(cb->view() && cb->view()->isVisible());
+        { QPainter q(&fg->img); q.fillRect(r, cb->palette().color(QPalette::Base)); }
+        draw(cb->currentIndex(), 0x1000 | (f ? 0x11 : 0) | (cb->isEnabled() ? 0 : 4), hwnd_of(facew), r);   /* ODS_COMBOBOXEDIT */
+        p.drawImage(r.topLeft(), fg->img, r);
+    }
+    void command(int code)                      /* WM_COMMAND (CBN_*) to the parent, as Windows' combo box sends it */
+    {
+        to_parent(0x111, (vb_i64)(vb_u32)((vb_u32)code << 16), h);
+    }
+    void fit_list()                             /* the dropped list as high as its rows (Qt measured them before they
+                                                   became higher: two of three printers of PrintersCombo showed) */
+    {
+        QAbstractItemView *v = cb ? cb->view() : nullptr;
+        QWidget *box = v ? v->window() : nullptr;
+        if (!box || box == cb->window() || !box->isVisible()) return;
+        int n = std::max(1, std::min(cb->count(), cb->maxVisibleItems()));
+        int want = n * itemh + (box->height() - v->viewport()->height());
+        if (box->height() >= want) return;
+        QRect g = box->geometry();
+        g.setHeight(want);
+        QScreen *sc = QGuiApplication::screenAt(g.topLeft());
+        if (sc && g.bottom() > sc->availableGeometry().bottom()) g.moveBottom(sc->availableGeometry().bottom());
+        box->setGeometry(g);
+    }
+    bool eventFilter(QObject *o, QEvent *e) override
+    {
+        if (o == cb && e->type() == QEvent::Paint) { paint_face(); return true; }
+        if (cb && cb->view() && o == cb->view()->window() && o != cb->window()) {
+            if (e->type() == QEvent::Show) {
+                command(7);                     /* CBN_DROPDOWN */
+                QPointer<VbOd> me(this);
+                QTimer::singleShot(0, this, [me]() { if (me) me->fit_list(); });
+            } else if (e->type() == QEvent::Hide) {
+                command(8);                     /* CBN_CLOSEUP */
+                if (cb) cb->update();
+            }
+        }
+        return false;
+    }
+    void set_field(int hgt)                     /* CB_SETITEMHEIGHT -1: the face, the combo box as high as it and its edge */
+    {
+        fieldh = hgt;
+        QStyleOptionComboBox o = opt();
+        QRect all = cb->rect(), f = cb->style()->subControlRect(QStyle::CC_ComboBox, &o, QStyle::SC_ComboBoxEditField, cb);
+        int edge = std::max(4, all.height() - f.height());
+        cb->setFixedHeight(fieldh + edge);
+        cb->update();
+    }
+};
+class VbOdDelegate : public QStyledItemDelegate {
+public:
+    VbOd *od;
+    VbOdDelegate(VbOd *d, QObject *parent) : QStyledItemDelegate(parent), od(d) {}
+    QSize sizeHint(const QStyleOptionViewItem &o, const QModelIndex &) const override { return QSize(o.rect.width(), od->itemh); }
+    void paint(QPainter *p, const QStyleOptionViewItem &o, const QModelIndex &ix) const override
+    {
+        QComboBox *cb = od->cb;
+        QWidget *vp = cb && cb->view() ? cb->view()->viewport() : nullptr;
+        if (!vp || od->busy) { QStyledItemDelegate::paint(p, o, ix); return; }
+        if (!od->lg) od->lg = od_gfx(vp, od->facew);   /* (the same: no update of the list from its drawing) */
+        int W = std::max(1, vp->width()), H = std::max(1, vp->height());
+        if (od->lg->pw != W || od->lg->ph != H) gfx_resize(od->lg, W, H);
+        QRect r = o.rect;
+        { QPainter q(&od->lg->img); q.fillRect(r, o.palette.color(QPalette::Base)); }
+        vb_i32 st = ((o.state & QStyle::State_Selected) ? 0x11 : 0) | (cb->isEnabled() ? 0 : 4);   /* ODS_SELECTED, ODS_FOCUS */
+        od->draw(ix.row(), st, hwnd_of(vp), r);
+        p->drawImage(r.topLeft(), od->lg->img, r);
+    }
+};
+/* SetWindowLong of the style of a VB ComboBox with CBS_OWNERDRAWFIXED / VARIABLE (winapi_gui.inc) */
+static void vbcombo_od(QComboBox *cb, vb_i32 h)
+{
+    if (!cb || vbod_of(cb)) return;
+    auto *d = new VbOd(cb, h);
+    cb->setProperty("vbod", (qulonglong)(quintptr)d);
+    cb->installEventFilter(d);
+    cb->setItemDelegate(new VbOdDelegate(d, cb));
+    if (cb->view() && cb->view()->window() != cb->window()) cb->view()->window()->installEventFilter(d);   /* (its popup) */
+    QObject::connect(cb, QOverload<int>::of(&QComboBox::activated), d, [d](int) {   /* the user's choice */
+        d->command(1); d->command(9);           /* CBN_SELCHANGE, CBN_SELENDOK */
+    });
+    d->measure();
+    cb->update();
+}
+/* the height a VB ComboBox keeps when the program sizes it (SetWindowPos, MoveWindow: sys_clamp_cy): its face's, as
+   in VB6; the rest is the height of its dropped list, as Windows takes it (ctxOwnerDrawCombo's DropdownRows) */
+static int vbcombo_rows(QComboBox *cb, int cy)
+{
+    int hh = cb->height() > 0 ? cb->height() : cb->sizeHint().height();
+    if (cy <= hh + 4) return cy;
+    VbOd *d = vbod_of(cb);
+    int ih = d ? d->itemh : std::max(1, cb->view() ? cb->view()->sizeHintForRow(0) : 0);
+    if (ih <= 0) ih = QFontMetrics(cb->font()).height() + 2;
+    cb->setMaxVisibleItems(std::max(1, (cy - hh) / ih));
+    return hh;
+}
+/* CB_SETITEMHEIGHT, CB_GETITEMHEIGHT of such a combo box (send_message) */
+static bool vbcombo_od_msg(QComboBox *cb, vb_u32 msg, vb_i64 wp, vb_i64 lp, vb_i64 *r)
+{
+    VbOd *d = vbod_of(cb);
+    if (!d) return false;
+    if (msg == 0x153) {
+        int hgt = (int)(lp & 0xFFFF);
+        if (hgt <= 0 || hgt > 255) { *r = -1; return true; }
+        if (wp == -1) d->set_field(hgt);
+        else {                                  /* (the list lays its rows out again: the popup's height from them) */
+            d->itemh = hgt;
+            if (auto *dg = qobject_cast<QAbstractItemDelegate *>(cb->itemDelegate()))
+                for (int i = 0; i < cb->count(); i++) emit dg->sizeHintChanged(cb->model()->index(i, cb->modelColumn()));
+            if (cb->view()) cb->view()->doItemsLayout();
+        }
+        *r = 0;
+        return true;
+    }
+    if (msg == 0x154) { *r = wp == -1 ? d->fieldh : d->itemh; return true; }
+    return false;
+}

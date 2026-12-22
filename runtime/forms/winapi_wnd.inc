@@ -467,9 +467,24 @@ static void msg_out(vb_dllarg *a, const WinMsg &m)
    Windows): the event loop dispatches it, but not while the program is in GetMessage / PeekMessage - those find it
    first (wqweto's cAsyncSocket: SyncWaitForEvent takes the messages of its socket with PeekMessage, Phase 36) */
 static std::deque<WinMsg> postq;
+#ifdef _WIN32
+extern "C" int vb_dll_real_depth;               /* (dll.c: inside a procedure of a DLL the program called) */
+static vb_i32 postq_peeked;                     /* (when the program last took its messages itself: postq_take) */
+#endif
 static void postq_run()
 {
     if (msgloop_depth > 0) { QTimer::singleShot(5, []() { postq_run(); }); return; }
+#ifdef _WIN32
+    /* (Phase 59b) not while a procedure of a DLL the program called runs (Qt's events go on inside user32's
+       DispatchMessage, ole32's CoWaitForMultipleHandles ...), nor for 2 s after the program took every message itself
+       (PeekMessage(.., 0, 0, 0, PM_REMOVE) between its pumps: cWebView2's events posted after one pump wait for the
+       next, as in Windows' queue): VB6's messages wait in the queue, for the program's own PeekMessage / GetMessage
+       (postq_take) or for its loop afterwards */
+    if (vb_dll_real_depth > 0 || (postq_peeked && (vb_i32)(tick_ms() - postq_peeked) < 2000)) {
+        QTimer::singleShot(5, []() { postq_run(); });   /* (a program with a message loop of its own: 2 s for it) */
+        return;
+    }
+#endif
     if (postq.empty()) return;
     WinMsg m = postq.front();
     postq.pop_front();
@@ -536,6 +551,45 @@ static vb_i64 u_PeekMessageA(vb_i32 argc, vb_dllarg *a)
     msg_out(&a[0], m);
     return 1;
 }
+#ifdef _WIN32
+/* (Phase 59b) user32's PeekMessage / GetMessage of the program (dll.c vb_postq_take): first the messages it posted to
+   its own windows (PostMessage of the forms runtime keeps them here, Windows' queue never has them) - wqweto's
+   cWebView2: PostMessage(picHost.hWnd, "cWebView2 Defer Event"), then PeekMessageW(msg, 0, 0, 0, PM_REMOVE) in its
+   pump (postq_run leaves them to it while a procedure of a DLL runs). DispatchMessage of one of them
+   (vb_postq_dispatch): to its window as postq_run would send it */
+static WinMsg postq_given[8];
+static int postq_ngiven;
+static int postq_take(vb_i32 argc, vb_dllarg *a, int get)
+{
+    if (argc < 4) return 0;
+    vb_i32 h = (vb_i32)A(&a[1]), lo = (vb_i32)A(&a[2]), hi = (vb_i32)A(&a[3]);
+    bool remove = get || (argc > 4 && (A(&a[4]) & 1));
+    if (remove && !h && !lo && !hi) postq_peeked = tick_ms() ? tick_ms() : 1;   /* (a loop that takes every message) */
+    for (auto q = postq.begin(); q != postq.end(); ++q)
+        if (msg_matches(*q, h, lo, hi)) {
+            WinMsg m = *q;
+            if (remove) postq.erase(q);
+            msg_out(&a[0], m);
+            postq_given[postq_ngiven++ & 7] = m;
+            return 1;
+        }
+    return 0;
+}
+static int postq_dispatch(vb_i32 argc, vb_dllarg *a, vb_i64 *r)
+{
+    unsigned char *d = argc ? (unsigned char *)vb_dllarg_ptr(&a[0], 28) : nullptr;
+    if (!d || !postq_ngiven) return 0;
+    vb_i32 h, msg, wp, lp; memcpy(&h, d, 4); memcpy(&msg, d + 4, 4); memcpy(&wp, d + 8, 4); memcpy(&lp, d + 12, 4);
+    int n = postq_ngiven < 8 ? postq_ngiven : 8, k;
+    for (k = 0; k < n; k++)
+        if (postq_given[k].hwnd == h && postq_given[k].msg == msg && postq_given[k].wp == wp && postq_given[k].lp == lp) break;
+    if (k == n) return 0;
+    postq_given[k].msg = -1;                    /* (once) */
+    vb_dllarg l = { VBD_INT, lp, 0, 0, 0 };
+    if (!sub_send(h, (vb_u32)msg, wp, &l, r)) *r = h ? send_message(h, (vb_u32)msg, wp, &l) : 0;
+    return 1;
+}
+#endif
 static vb_i64 u_TranslateMessage(vb_i32 argc, vb_dllarg *a)
 {
     unsigned char *d = argc ? (unsigned char *)vb_dllarg_ptr(&a[0], 28) : nullptr;

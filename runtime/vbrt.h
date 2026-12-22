@@ -1188,6 +1188,7 @@ void vb_com_raise_hr(vb_i32 hr);           /* the error of VB6 for a failed HRES
 extern VB_IMPORT vb_i32 vb_lastdllerr;                     /* Err.LastDllError */
 void vb_setlasterr(vb_i32 e);                             /* the last error of a procedure of the runtime */
 vb_i32 vb_varptr_elem(const void *p, vb_i32 size, const vbarr *a);   /* VarPtr(a(0)): the rest too */
+vb_i32 vb_varptr_velem(const void *p, const vbarr *a);   /* VarPtr(v(i)) of an array of Variants (Phase 59b) */
 vb_i32 vb_varptr(const void *p, vb_i32 size);
 vb_i32 vb_extaddr(const void *p);                  /* AddressOf a Declare of an object file (issue #13) */
 vb_i32 vb_varptr_udt(const void *p, vb_i32 size, const vb_udt *u);   /* VarPtr of a Type (its VB6 layout for a DLL) */

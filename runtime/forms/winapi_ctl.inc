@@ -63,8 +63,10 @@ static void tv_image_cb_schedule(SysWnd *s);   /* (SysTreeView32: I_IMAGECALLBAC
 /* the height a window of these keeps when the program sizes it (SetWindowPos / MoveWindow): a combo box its edit's, also
    while it is hidden (Qt gives a hidden widget its resizeEvent only when shown: GetClientRect saw the list's height -
    fafalone's ucShellBrowse placed its file list under a combo box 300 pixels high) */
+static int vbcombo_rows(QComboBox *cb, int cy);   /* (odlist.inc) */
 static int sys_clamp_cy(QWidget *w, int cy)
 {
+    if (auto *cb = qobject_cast<QComboBox *>(w)) if (ctl_of_widget(cb)) return vbcombo_rows(cb, cy);
     auto *s = dynamic_cast<SysWnd *>(w);
     if (s && s->in && (s->style & 3) != 1 && (s->cls == "combobox" || s->cls == "comboboxex32")) {
         int hh = std::max(22, std::min(s->in->sizeHint().height(), 30));

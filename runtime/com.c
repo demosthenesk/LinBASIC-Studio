@@ -158,6 +158,11 @@ vb_i64 vb_com_vtthis(vbobj o, const char *iid, vb_declare *d)
         else d->cconv &= ~VB_DECL_RAWOBJ;
         return (vb_i64)(intptr_t)p;
     }
+    {   /* a Collection through a type library's _Collection (wqweto's IVBCollection: dll.c vb_coll_slot) */
+        extern void *vb_coll_slot(vbobj o, const char *iid, int slot);
+        void *f = vb_coll_slot(o, iid, atoi(d->entry));
+        if (f) { d->fn = f; d->state = 3; return (vb_i64)(intptr_t)o; }
+    }
     vb_raise(430);
     return 0;
 }
@@ -801,6 +806,37 @@ static vbvar from_variant(VARIANT *in)
 /* (ocxsrv.c: the properties and the Ambient of an ActiveX control of an .ocx, Phase 21.7) */
 vbvar vb_com_from_variant(void *var) { ole_load(); return from_variant((VARIANT *)var); }
 int vb_com_to_variant(vbvar v, void *var) { ole_load(); return to_variant(v, (VARIANT *)var); }
+/* (Phase 59b) the Variants of an array of the program as VARIANTs of 16 bytes (VB6's memory of the array), for a
+   procedure of Windows given the VarPtr of one of them inside a record (dll.c vb_ptr_layout_rw: wqweto's cWebView2,
+   IDispatch::Invoke with DISPPARAMS.rgvarg = VarPtr(aRev(0)) - the 24-byte Variants of the runtime were read as
+   VARIANTs, JavaScript got null arguments); back into the array afterwards what the procedure changed */
+typedef struct { VARIANT *v, *was; vbvar *dst; int n; } varr_copy;
+void *vb_com_varr_in(vbvar *src, int n, void **base)
+{
+    varr_copy *c = (varr_copy *)calloc(1, sizeof *c);
+    if (!c || !ole_load()) { free(c); return 0; }
+    c->v = (VARIANT *)calloc((size_t)n, sizeof(VARIANT));
+    c->was = (VARIANT *)calloc((size_t)n, sizeof(VARIANT));
+    if (!c->v || !c->was) { free(c->v); free(c->was); free(c); return 0; }
+    c->dst = src; c->n = n;
+    for (int i = 0; i < n; i++) {
+        ole.VariantInit(&c->v[i]);
+        if (!to_variant(src[i], &c->v[i])) ole.VariantInit(&c->v[i]);
+        c->was[i] = c->v[i];
+    }
+    *base = c->v;
+    return c;
+}
+void vb_com_varr_out(void *h)
+{
+    varr_copy *c = (varr_copy *)h;
+    if (!c) return;
+    for (int i = 0; i < c->n; i++) {
+        if (memcmp(&c->v[i], &c->was[i], sizeof(VARIANT))) vb_vset(&c->dst[i], from_variant(&c->v[i]));
+        ole.VariantClear(&c->v[i]);
+    }
+    free(c->v); free(c->was); free(c);
+}
 
 /* ---------------------------------------------------------------- late binding through IDispatch */
 /* the DISPID of a name: IDispatch::GetIDsOfNames at every call, as VB6 does (no cache: an object may answer a name
@@ -1275,6 +1311,29 @@ static ITypeInfo *stdole_ti(vbobj o)
     return ti[k];
 }
 #define LB_CTI_ALLOC(p, n) ole.SysAllocStringLen(p, n)
+/* (Phase 59b) ITypeInfo2::GetFuncIndexOfMemId of the type information of an object of the program (ccwti.inc): the
+   member of its class with the name of that DISPID (ccw_ids) and that kind - a Sub / Function INVOKE_FUNC, Property
+   Get / Let / Set INVOKE_PROPERTYGET / PUT / PUTREF; its index the member's place in the class. WebView2's host objects
+   call a member as a method only when it answers for INVOKE_FUNC */
+static const char *std_dispid_name(const vb_class *cls, DISPID id);
+static int ccw_fidx(IDispatch *d, MEMBERID m, INVOKEKIND k, UINT *index)
+{
+    ccw *w = (ccw *)d;
+    vbobj o = w->obj;
+    const vb_class *cls = o ? o->cls : 0;
+    if (!cls) return 0;
+    int base = std_dispid_name(cls, 2) ? 0x10000 : 0;
+    if (m < base + 1 || m > base + w->nnames) return 0;
+    const char *nm = w->names[m - base - 1].name;
+    vb_i32 want = k == INVOKE_FUNC ? VBM_METHOD : k == INVOKE_PROPERTYGET ? VBM_GET : k == INVOKE_PROPERTYPUT ? VBM_LET
+                : k == INVOKE_PROPERTYPUTREF ? VBM_SET : 0;
+    int r = 0;
+    for (vb_i32 i = 0; i < cls->nmembers && !r; i++)
+        if ((cls->members[i].kind & want) && !strcmp(cls->members[i].name, nm)) { *index = (UINT)i; r = 1; }
+    if (getenv("VBRT_TRACE")) { fprintf(stderr, "com: ccw GetFuncIndexOfMemId %s %d: %s\n", nm, (int)k, r ? "yes" : "no"); fflush(stderr); }
+    return r;
+}
+#define LB_CTI_FIDX ccw_fidx
 #include "ccwti.inc"
 /* the type information: a COM server's class its _Class, a Font / Picture stdole's; any other object of the program
    one that gives its class's name (ccwti.inc: as VB6's objects - TypeName of VBScript, oracle DEV-COM438b insp) */
@@ -1433,6 +1492,13 @@ static HRESULT STDMETHODCALLTYPE ccw_invoke(IDispatch *This, DISPID id, REFIID r
     vb_i32 argc = dp ? (vb_i32)dp->cArgs : 0;
     vb_i32 kind = (flags & DISPATCH_PROPERTYPUTREF) ? VBM_SET : (flags & DISPATCH_PROPERTYPUT) ? VBM_LET
                 : (flags & DISPATCH_PROPERTYGET) ? VBM_GET : VBM_METHOD;
+    if (getenv("VBRT_TRACE")) {
+        fprintf(stderr, "com: ccw invoke %s.%s id %ld flags %u args %d named %d:", w->obj->cls && w->obj->cls->name ?
+                w->obj->cls->name : "?", name, (long)id, (unsigned)flags, (int)argc, dp ? (int)dp->cNamedArgs : 0);
+        for (vb_i32 i = 0; i < argc; i++) fprintf(stderr, " %x", (unsigned)dp->rgvarg[i].vt);
+        for (UINT i = 0; dp && i < dp->cNamedArgs; i++) fprintf(stderr, " n%ld", (long)dp->rgdispidNamedArgs[i]);
+        fprintf(stderr, "\n"); fflush(stderr);
+    }
     void *stash = vb_err_stash();               /* an error of the caller waits while our code runs */
     unsigned long stid; char *slim = vb_com_stack_enter(&stid);
     vb_i32 m = vb_mark();
@@ -2081,7 +2147,7 @@ vb_i32 vb_comvt_call(void *t, vb_i32 slot, void **args)
     tearoff *to = (tearoff *)t;
     const vb_comslot *sl = &to->cv->slots[slot];
     vbobj o = to->owner->obj;
-    if (getenv("VBRT_TRACE")) fprintf(stderr, "com: %s.%s (vtable)\n", o->cls->name, sl->name);
+    if (getenv("VBRT_TRACE")) fprintf(stderr, "com: %s.%s (vtable %s)\n", o->cls->name, sl->name, to->cv->iid ? to->cv->iid : "?");
     { extern void vb_mts_trace(const char *fmt, ...); vb_mts_trace("vtable call %s.%s", o->cls->name, sl->name); }
     vb_i32 argc = (vb_i32)strlen(sl->kinds), nk = argc;
     /* a ParamArray (P, the last: a SAFEARRAY ** of Variants, COM server): its elements, the procedure's arguments */
@@ -2523,6 +2589,11 @@ vb_i64 vb_com_vtthis(vbobj o, const char *iid, vb_declare *d)
             if (vb_ownif_rawobj && vb_ownif_rawobj(q)) d->cconv |= VB_DECL_RAWOBJ;   /* (Direct3D 11: arrays of objects) */
             return (vb_i64)(intptr_t)q;
         }
+        {   /* a Collection through a type library's _Collection (wqweto's IVBCollection: dll.c vb_coll_slot) */
+            extern void *vb_coll_slot(vbobj o, const char *iid, int slot);
+            void *f = vb_coll_slot(o, iid, atoi(d->entry));
+            if (f) { d->fn = f; d->state = 3; return (vb_i64)(intptr_t)o; }
+        }
         vb_raise(430); return 0;                /* an object of the program has no vtable of that interface */
     }
     IUnknown *p = com_iface_of((comobj *)o, iid);
@@ -2720,6 +2791,7 @@ vb_bool vb_typeof_iid(vbobj o, const char *iid)
     { extern int vb_xml_iid(vbobj o, const char *iid); if (vb_xml_iid(o, iid)) return -1; }   /* (xmlsax.c) */
     { extern int vb_tli_iid(vbobj o, const char *iid); if (vb_tli_iid(o, iid)) return -1; }   /* (tli.c) */
     { extern int vb_mts_iid(vbobj o, const char *iid); if (vb_mts_iid(o, iid)) return -1; }   /* (mts.c) */
+    { extern int vb_coll_iid(vbobj o, const char *iid); if (vb_coll_iid(o, iid)) return -1; }   /* (dll.c: _Collection) */
     if (vb_typeof_hook) { int r = vb_typeof_hook(o, iid); if (r >= 0) return r ? -1 : 0; }   /* (Direct3D 11, 64-bit) */
     if (!vb_is_com(o)) return comvts_have(o, iid) ? -1 : 0;
     if (!ole_load()) return 0;

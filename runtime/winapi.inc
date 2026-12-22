@@ -1916,6 +1916,25 @@ static vb_i64 k_WaitForSingleObject(args *x)
         usleep(20000);
     }
 }
+/* (Phase 59b) CoWaitForMultipleHandles(dwFlags, dwTimeout, cHandles, pHandles, lpdwindex) of ole32 (wqweto's
+   cWebView2's message pump): as WaitForSingleObject here - a process handle when it has ended, an event or mutex
+   (always signalled here) at once; the index of the first one, S_OK; RPC_S_CALLPENDING after the timeout */
+static vb_i64 k_CoWaitForMultipleHandles(args *x)
+{
+    vb_i64 ms = a_int(x, 1);
+    vb_i32 n = (vb_i32)a_int(x, 2);
+    vb_i32 *h = n > 0 && n <= 64 ? (vb_i32 *)a_ptr(x, 3, 4 * n) : 0;
+    vb_i32 *idx = a_long(x, 4);
+    if (!h) return (vb_i32)0x80070057;         /* E_INVALIDARG */
+    for (vb_i64 waited = 0; ; waited += 20) {
+        for (vb_i32 k = 0; k < n; k++) {
+            int i = proc_of(h[k]);
+            if (i < 0 || proc_poll(i)) { if (idx) *idx = k; return 0; }
+        }
+        if (ms >= 0 && ms != 0xFFFFFFFF && waited >= ms) return (vb_i32)0x80010115;   /* RPC_S_CALLPENDING */
+        usleep(20000);
+    }
+}
 static vb_i64 k_GetExitCodeProcess(args *x)
 {
     int i = proc_of((vb_i32)a_int(x, 0));
@@ -2687,6 +2706,20 @@ static const char *pidl_path(vb_i64 p)
     return last;
 }
 const char *vb_pidl_path(vb_i32 p) { return pidl_path(p); }   /* (SHGetFileInfo of winapi_ext.inc) */
+/* (Phase 59b) the same for an item list given ByRef (SHGetFileInfo(pidlAbsolute(0), ...) of wqweto's cPrintersCombo:
+   the Printers folder's item, then the printer's, in a Byte array): the path of its last item of the runtime */
+const char *vb_pidl_path_mem(const void *m)
+{
+    const unsigned char *q = (const unsigned char *)m;
+    const char *last = 0;
+    for (int k = 0; q && k < 64; k++) {
+        vb_u16 cb; memcpy(&cb, q, 2);
+        if (!cb) break;
+        if (cb > PIDL_OFF && !memcmp(q + 2, "LBPI", 4) && !q[cb - 1]) last = (const char *)q + PIDL_OFF;
+        q += cb;
+    }
+    return last;
+}
 static void csidl_path(int c, char *out, size_t n)
 {
     const char *h = getenv("HOME"); if (!h) h = "/tmp";
@@ -3369,6 +3402,7 @@ static const struct { const char *lib, *name; apifn fn; } apis2[] = {
     { "kernel32", "CreateMutexA", k_handle }, { "kernel32", "OpenMutexA", ret0 }, { "kernel32", "ReleaseMutex", ret1 },
     { "kernel32", "CreateEventA", k_handle }, { "kernel32", "SetEvent", ret1 }, { "kernel32", "ResetEvent", ret1 },
     { "kernel32", "WaitForSingleObject", k_WaitForSingleObject }, { "kernel32", "OpenProcess", k_OpenProcess },
+    { "ole32", "CoWaitForMultipleHandles", k_CoWaitForMultipleHandles },
     { "kernel32", "TerminateProcess", k_TerminateProcess }, { "kernel32", "GetExitCodeProcess", k_GetExitCodeProcess },
     { "kernel32", "CreateProcessA", k_CreateProcessA }, { "kernel32", "CreateProcess", k_CreateProcessA },
     { "kernel32", "SetConsoleTextAttribute", ret1 }, { "kernel32", "WaitForInputIdle", ret0 },

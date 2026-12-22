@@ -90,6 +90,9 @@ static void uctl_load(vbobj o)
     };
     w->resize((int)(st->clientw / TPP), (int)(st->clienth / TPP));
     build_ctls(st);
+    /* WH_CBT's HCBT_CREATEWND of its window and its controls, as for a form (Phase 59b: a hook set in
+       UserControl_Initialize sees them - wqweto's ctxOwnerDrawCombo makes its ComboBox owner-drawn there) */
+    cbt_form_created(st);
     set_tab_order(st);
     for (vbobj co : st->ctls) timer_update(C(co));
 }

@@ -12,6 +12,8 @@
    in a form): dll.c calls the real procedure of user32 for it (vb_hwnd_foreign) */
 extern "C" int (*vb_hwnd_foreign)(vb_i32 h);
 extern "C" vb_i64 (*vb_native_target_hook)(vb_i64 h);
+extern "C" int (*vb_postq_take)(vb_i32 argc, vb_dllarg *a, int get);   /* (Phase 59b: winapi_wnd.inc postq_take) */
+extern "C" int (*vb_postq_dispatch)(vb_i32 argc, vb_dllarg *a, vb_i64 *r);
 /* FindWindowEx(0 / HWND_MESSAGE) on Windows: the windows CreateWindowEx of user32 made (winapi_gui.inc) */
 static vb_i32 win_find_window(vb_i32 parent, vb_i32 after, const QString &cls, const QString &title, vb_i32 *err)
 {
@@ -712,6 +714,26 @@ static QImage win_icon_image(vb_i32 h)
     }
     return out;
 }
+/* (Phase 59b) an image list of Windows itself (the system's of SHGetFileInfo(SHGFI_SYSICONINDEX): wqweto's
+   PrintersCombo) for a DC of the program: its size, the icon of an image (comctl32's ImageList_GetIcon) */
+static bool win_iml(vb_i32 h, int i, QImage *out, int *cx, int *cy)
+{
+    HMODULE m = GetModuleHandleA("comctl32.dll");
+    if (!m || !h) return false;
+    typedef BOOL (WINAPI *gs_t)(void *, int *, int *);
+    typedef HICON (WINAPI *gi_t)(void *, int, UINT);
+    if (cx && cy) {
+        auto gs = (gs_t)(void *)GetProcAddress(m, "ImageList_GetIconSize");
+        if (!gs || !gs((void *)(intptr_t)(vb_u32)h, cx, cy)) return false;
+    }
+    if (!out) return true;
+    auto gi = (gi_t)(void *)GetProcAddress(m, "ImageList_GetIcon");
+    HICON hi = gi ? gi((void *)(intptr_t)(vb_u32)h, i, 1) : nullptr;   /* ILD_TRANSPARENT */
+    if (!hi) return false;
+    *out = win_icon_image((vb_i32)(intptr_t)hi);
+    DestroyIcon(hi);
+    return !out->isNull();
+}
 #ifdef _WIN64
 /* (Phase 59, wqweto's VbVncServer) SendInput(nInputs, pInputs, cbSize) with VB6's INPUTs of 28 bytes (type; MOUSEINPUT dx,
    dy, mouseData, dwFlags, time, dwExtraInfo / KEYBDINPUT wVk, wScan, dwFlags, time, dwExtraInfo / HARDWAREINPUT): the
@@ -766,6 +788,29 @@ static vb_i64 w64_CreateDIBSection(vb_i32 argc, vb_dllarg *a)
     return (vb_i64)(vb_i32)(intptr_t)b;
 }
 #endif
+/* (Phase 59b) ImageList_Draw / ImageList_DrawEx: into a DC of the program the runtime draws (an image list of Windows
+   too: win_iml - the system's of SHGetFileInfo, wqweto's PrintersCombo on its owner-drawn combo box); into a DC of
+   Windows comctl32's own */
+static vb_i64 w_ImageList_Draw(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 6) return 0;
+    if (gfx_of_dc_((vb_i32)A(&a[2]))) return c_ImageList_Draw(argc, a);
+    typedef BOOL (WINAPI *f_t)(void *, int, HDC, int, int, UINT);
+    HMODULE m = GetModuleHandleA("comctl32.dll");
+    auto f = m ? (f_t)(void *)GetProcAddress(m, "ImageList_Draw") : nullptr;
+    return f ? f((void *)(intptr_t)A(&a[0]), (int)A(&a[1]), (HDC)(intptr_t)A(&a[2]), (int)A(&a[3]), (int)A(&a[4]),
+                 (UINT)A(&a[5])) : 0;
+}
+static vb_i64 w_ImageList_DrawEx(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 10) return 0;
+    if (gfx_of_dc_((vb_i32)A(&a[2]))) return c_ImageList_DrawEx(argc, a);
+    typedef BOOL (WINAPI *f_t)(void *, int, HDC, int, int, int, int, COLORREF, COLORREF, UINT);
+    HMODULE m = GetModuleHandleA("comctl32.dll");
+    auto f = m ? (f_t)(void *)GetProcAddress(m, "ImageList_DrawEx") : nullptr;
+    return f ? f((void *)(intptr_t)A(&a[0]), (int)A(&a[1]), (HDC)(intptr_t)A(&a[2]), (int)A(&a[3]), (int)A(&a[4]),
+                 (int)A(&a[5]), (int)A(&a[6]), (COLORREF)A(&a[7]), (COLORREF)A(&a[8]), (UINT)A(&a[9])) : 0;
+}
 static vb_apiext win_bridge(const char *lib, const char *name)
 {
     if (!strcmp(lib, "user32") && !strcmp(name, "CreateIconIndirect")) return w_CreateIconIndirect;
@@ -773,6 +818,8 @@ static vb_apiext win_bridge(const char *lib, const char *name)
         if (!strcmp(name, "ImageList_Add")) return w_ImageList_Add;
         if (!strcmp(name, "ImageList_AddMasked")) return w_ImageList_AddMasked;
         if (!strcmp(name, "ImageList_Replace")) return w_ImageList_Replace;
+        if (!strcmp(name, "ImageList_Draw")) return w_ImageList_Draw;
+        if (!strcmp(name, "ImageList_DrawEx")) return w_ImageList_DrawEx;
     }
     return nullptr;
 }

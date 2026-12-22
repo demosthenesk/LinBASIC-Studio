@@ -1,0 +1,18 @@
+search P1 True
+search A2 True
+search P3 False
+Item A2 hr 0 value two
+Item 1 hr 0 value 42
+Item nope hr 800A0005
+Count hr 0 n 2
+Add hr 0 count 3 B3 7
+Add again hr 800A01C9 count 3
+Remove P1 hr 0 count 2 search False
+Remove P1 again hr 800A0005 count 2
+registered True
+post True
+post True
+defer msg 0 0 to picHost True
+defer msg 1 2 to picHost True
+got 2
+done

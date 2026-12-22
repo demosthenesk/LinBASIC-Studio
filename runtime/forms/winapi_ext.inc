@@ -773,9 +773,21 @@ static vb_i64 c_ImageList_SetImageCount(vb_i32 argc, vb_dllarg *a)
     l->imgs.resize((size_t)n, blank);
     return 1;
 }
+#ifdef _WIN32
+static bool win_iml(vb_i32 h, int i, QImage *out, int *cx, int *cy);   /* (realdc.inc: an image list of Windows) */
+#endif
 static vb_i64 c_ImageList_GetIconSize(vb_i32 argc, vb_dllarg *a)
 {
     ImgList *l = argc > 2 ? iml_of((vb_i32)A(&a[0])) : nullptr;
+#ifdef _WIN32
+    if (!l && argc > 2) {
+        int cx = 0, cy = 0;
+        if (!win_iml((vb_i32)A(&a[0]), 0, nullptr, &cx, &cy)) return 0;
+        if (vb_i32 *p = (vb_i32 *)vb_dllarg_ptr(&a[1], 4)) *p = cx;
+        if (vb_i32 *p = (vb_i32 *)vb_dllarg_ptr(&a[2], 4)) *p = cy;
+        return 1;
+    }
+#endif
     if (!l) return 0;
     if (vb_i32 *p = (vb_i32 *)vb_dllarg_ptr(&a[1], 4)) *p = l->cx;
     if (vb_i32 *p = (vb_i32 *)vb_dllarg_ptr(&a[2], 4)) *p = l->cy;
@@ -845,6 +857,16 @@ static QImage iml_render(const ImgList &l, int i, vb_u32 bk, vb_u32 style)
 static vb_i64 iml_draw(vb_i32 h, int i, vb_i32 dc, int x, int y, int dx, int dy, vb_u32 bk, vb_u32 style)
 {
     ImgList *l = iml_of(h);
+#ifdef _WIN32
+    ImgList wl;                                 /* (an image list of Windows: its icon i as an image list of one) */
+    if (!l) {
+        QImage ic;
+        if (i < 0 || !win_iml(h, i, &ic, nullptr, nullptr)) return 0;
+        wl.flags = 1; wl.cx = ic.width(); wl.cy = ic.height();
+        wl.imgs.push_back(ic.convertToFormat(QImage::Format_ARGB32));
+        l = &wl; i = 0;
+    }
+#endif
     if (!l || i < 0 || i >= (int)l->imgs.size()) return 0;
     if (bk == 0xFF000000u) bk = l->bk;          /* CLR_DEFAULT */
     QImage img = iml_render(*l, i, bk, style);
@@ -1426,7 +1448,10 @@ static vb_i64 shgetfileinfo(vb_i32 argc, vb_dllarg *a, bool wide)
     vb_u32 fl = (vb_u32)A(&a[4]);
     QString win;
 #ifndef _WIN32
-    if (fl & 8) { const char *pp = vb_pidl_path((vb_i32)A(&a[0])); win = pp ? QString::fromUtf8(pp) : QString(); }   /* SHGFI_PIDL */
+    if (fl & 8) {                               /* SHGFI_PIDL: its number, or the list itself ByRef (pidl(0) As Any) */
+        const char *pp = a[0].kind == VBD_PTR ? vb_pidl_path_mem(a[0].p) : vb_pidl_path((vb_i32)A(&a[0]));
+        win = pp ? QString::fromUtf8(pp) : QString();
+    }
 #else
     if (fl & 8) win = QString();                /* (Windows: the real SHGetFileInfo; this table is Linux's) */
 #endif

@@ -68,4 +68,5 @@ unsigned vb_probe_gen(void);
 void vb_probe_trace(const char *fmt, ...);
 extern const char *(*vb_probe_find_hook_win)(const char *progid);
 const vb_class *vb_probe_progid(const char *low);
+void vb_map_forget(const void *p);          /* (dll.c, Phase 59b) array memory freed: its VarPtr numbers may go elsewhere */
 #endif

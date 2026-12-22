@@ -917,6 +917,7 @@ vb_bool vb_typeof_iid(vbobj o, const char *iid)
     { extern int vb_xml_iid(vbobj o, const char *iid); if (vb_xml_iid(o, iid)) return -1; }   /* (xmlsax.c) */
     { extern int vb_tli_iid(vbobj o, const char *iid); if (vb_tli_iid(o, iid)) return -1; }   /* (tli.c) */
     { extern int vb_mts_iid(vbobj o, const char *iid); if (vb_mts_iid(o, iid)) return -1; }   /* (mts.c) */
+    { extern int vb_coll_iid(vbobj o, const char *iid); if (vb_coll_iid(o, iid)) return -1; }   /* (dll.c: _Collection) */
     if (!vb_is_com(o)) {
         const vb_comvt *const *cvs = o->cls->comvts;
         for (int i = 0; cvs && cvs[i]; i++) if (!strcasecmp(cvs[i]->iid, iid)) return -1;

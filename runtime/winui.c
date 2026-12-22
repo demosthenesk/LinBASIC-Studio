@@ -836,5 +836,131 @@ static LONG WINAPI crash_filter(EXCEPTION_POINTERS *e)
     fflush(stderr);
     return EXCEPTION_CONTINUE_SEARCH;
 }
-void lbw_trace_addr(const char *what, void *a) { crash_where(what, (ULONG_PTR)a); fflush(stderr); }
-void lbw_crash_init(void) { if (getenv("VBRT_TRACE")) SetUnhandledExceptionFilter(crash_filter); }
+void lbw_trace_addr(const char *what, void *a)
+{
+    crash_where(what, (ULONG_PTR)a);
+    if (getenv("VBRT_TRACE_STACK")) {           /* (with VBRT_TRACE) the code addresses on the stack too: nm of an unstripped build */
+        volatile ULONG_PTR here = 0;
+        ULONG_PTR *sp = (ULONG_PTR *)&here;
+        int k = 0;
+        for (int i = 0; i < 1024 && k < 24; i++) {
+            MEMORY_BASIC_INFORMATION mb;
+            if (!VirtualQuery(sp + i, &mb, sizeof mb) || mb.State != MEM_COMMIT) break;
+            ULONG_PTR v = sp[i];
+            if (v < 0x10000 || !VirtualQuery((void *)v, &mb, sizeof mb) || mb.State != MEM_COMMIT || mb.Type != MEM_IMAGE ||
+                !(mb.Protect & (PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)))
+                continue;
+            crash_where("  stack", v);
+            k++;
+        }
+    }
+    fflush(stderr);
+}
+/* VBRT_PROF=file: a sampling profiler of the program's thread for a slow program on Windows (Phase 59b). Each ms
+   the thread is stopped and its instruction address counted ("S", self), and each code address of the program's
+   .exe that is on its stack once ("I", inclusive: the procedures that are running); "C": in a DLL, the nearest
+   return address into the .exe on the stack (its caller), "K": the 3 nearest; the file is written again every 2 s as "S|I|C address count" / "K count a1 a2 a3" lines, for nm of an unstripped build (LBVC_NOSTRIP=1). */
+#define PROF_N 65536
+static struct { ULONG_PTR a; unsigned n; } prof_s[PROF_N], prof_i[PROF_N], prof_c[PROF_N];
+static HANDLE prof_th; static ULONG_PTR prof_top, prof_lo, prof_hi, prof_tlo, prof_thi; static unsigned prof_total;
+static struct { ULONG_PTR a[3]; unsigned n; } prof_k[PROF_N];   /* (in a DLL: the 3 nearest callers in the .exe) */
+/* a return address: after a call (E8 rel32, FF /2 with a ModRM of 1, 2, 5 or 6 bytes in all) */
+static int prof_isret(const unsigned char *v)
+{
+    if (v[-5] == 0xE8) return 1;
+    for (int k = 2; k <= 7; k++) if (v[-k] == 0xFF && ((v[-k + 1] >> 3) & 7) == 2) return 1;
+    return 0;
+}
+static void prof_chain(const ULONG_PTR *c, int n)
+{
+    ULONG_PTR a[3] = { n > 0 ? c[0] : 0, n > 1 ? c[1] : 0, n > 2 ? c[2] : 0 };
+    unsigned k = (unsigned)(((a[0] * 2654435761u) ^ (a[1] * 40503u) ^ a[2]) >> 5) & (PROF_N - 1);
+    for (int i = 0; i < PROF_N; i++, k = (k + 1) & (PROF_N - 1)) {
+        if (prof_k[k].a[0] == a[0] && prof_k[k].a[1] == a[1] && prof_k[k].a[2] == a[2] && prof_k[k].n) { prof_k[k].n++; return; }
+        if (!prof_k[k].n) { memcpy(prof_k[k].a, a, sizeof a); prof_k[k].n = 1; return; }
+    }
+}
+static void prof_add(void *t, ULONG_PTR a)
+{
+    typeof(prof_s[0]) *h = t;
+    unsigned k = (unsigned)((a * 2654435761u) >> 7) & (PROF_N - 1);
+    for (int i = 0; i < PROF_N; i++, k = (k + 1) & (PROF_N - 1)) {
+        if (h[k].a == a) { h[k].n++; return; }
+        if (!h[k].a) { h[k].a = a; h[k].n = 1; return; }
+    }
+}
+static void prof_dump(const char *path)
+{
+    FILE *f = fopen(path, "w");
+    if (!f) return;
+    fprintf(f, "T %u\nB %p\n", prof_total, (void *)prof_lo);
+    { extern void vb_dll_stats(int *, int *); int a = 0, b = 0; vb_dll_stats(&a, &b); fprintf(f, "N slots %d maps %d\n", a, b); }
+    for (int i = 0; i < PROF_N; i++) if (prof_s[i].a) {
+        ULONG_PTR a = prof_s[i].a; HMODULE m = NULL; char n[MAX_PATH] = "?";
+        if (a >= prof_lo && a < prof_hi) { fprintf(f, "S %p %u\n", (void *)a, prof_s[i].n); continue; }
+        if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               (LPCSTR)a, &m) && m) GetModuleFileNameA(m, n, sizeof n);
+        const char *b = strrchr(n, '\\');
+        fprintf(f, "S %p %u %s+0x%lx\n", (void *)a, prof_s[i].n, b ? b + 1 : n, (unsigned long)(a - (ULONG_PTR)m));
+    }
+    for (int i = 0; i < PROF_N; i++) if (prof_i[i].a) fprintf(f, "I %p %u\n", (void *)prof_i[i].a, prof_i[i].n);
+    for (int i = 0; i < PROF_N; i++) if (prof_c[i].a) fprintf(f, "C %p %u\n", (void *)prof_c[i].a, prof_c[i].n);
+    for (int i = 0; i < PROF_N; i++) if (prof_k[i].n)
+        fprintf(f, "K %u %p %p %p\n", prof_k[i].n, (void *)prof_k[i].a[0], (void *)prof_k[i].a[1], (void *)prof_k[i].a[2]);
+    fclose(f);
+}
+static DWORD WINAPI prof_run(void *p)
+{
+    const char *path = p;
+    static ULONG_PTR seen[256];
+    DWORD last = GetTickCount();
+    timeBeginPeriod(1);
+    for (;;) {
+        Sleep(1);
+        if (SuspendThread(prof_th) == (DWORD)-1) break;
+        CONTEXT c; memset(&c, 0, sizeof c); c.ContextFlags = CONTEXT_CONTROL;
+        if (GetThreadContext(prof_th, &c)) {
+#ifdef _WIN64
+            ULONG_PTR ip = c.Rip, *sp = (ULONG_PTR *)c.Rsp;
+#else
+            ULONG_PTR ip = c.Eip, *sp = (ULONG_PTR *)c.Esp;
+#endif
+            prof_total++;
+            prof_add(prof_s, ip);
+            int ns = 0;
+            if (ip >= prof_lo && ip < prof_hi) seen[ns++] = ip;
+            for (ULONG_PTR *q = sp; (ULONG_PTR)q < prof_top && ns < 256; q++) {
+                ULONG_PTR v = *q;
+                if (v < prof_tlo + 8 || v >= prof_thi || !prof_isret((const unsigned char *)v)) continue;
+                int dup = 0;
+                for (int j = 0; j < ns; j++) if (seen[j] == v) { dup = 1; break; }
+                if (!dup) seen[ns++] = v;
+            }
+            for (int j = 0; j < ns; j++) prof_add(prof_i, seen[j]);
+            if (ip < prof_lo || ip >= prof_hi) { if (ns) prof_add(prof_c, seen[0]); prof_chain(seen, ns); }   /* (in a DLL: the .exe's callers) */
+        }
+        ResumeThread(prof_th);
+        if (GetTickCount() - last >= 2000) { last = GetTickCount(); prof_dump(path); }
+    }
+    return 0;
+}
+static void prof_init(void)
+{
+    const char *path = getenv("VBRT_PROF");
+    if (!path || !*path) return;
+    HMODULE m = GetModuleHandleA(NULL);
+    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)((char *)m + ((IMAGE_DOS_HEADER *)m)->e_lfanew);
+    prof_lo = (ULONG_PTR)m; prof_hi = prof_lo + nt->OptionalHeader.SizeOfImage;
+    IMAGE_SECTION_HEADER *sh = IMAGE_FIRST_SECTION(nt);   /* (the return addresses: in .text only) */
+    for (int i = 0; i < nt->FileHeader.NumberOfSections; i++)
+        if (sh[i].Characteristics & IMAGE_SCN_MEM_EXECUTE) {
+            ULONG_PTR a = prof_lo + sh[i].VirtualAddress, e = a + sh[i].Misc.VirtualSize;
+            if (!prof_tlo || a < prof_tlo) prof_tlo = a;
+            if (e > prof_thi) prof_thi = e;
+        }
+    prof_top = (ULONG_PTR)((NT_TIB *)NtCurrentTeb())->StackBase;
+    DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &prof_th,
+                    THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT, FALSE, 0);
+    CloseHandle(CreateThread(NULL, 0, prof_run, (void *)path, 0, NULL));
+}
+void lbw_crash_init(void) { if (getenv("VBRT_TRACE")) SetUnhandledExceptionFilter(crash_filter); prof_init(); }

@@ -236,6 +236,8 @@ def f_varptr(pg, node, args):
     if getattr(x, 'aref', None):              # VarPtr(Vert(0)) for an API that reads the array from there
         if is_udt(x.t) and ctype(x.t).startswith('U_'):   # (of Types: the array in their VB6 layout, dll.c)
             return _E()(f"vb_varptr_elem_udt({x.ptr}, (vb_i32)sizeof({ctype(x.t)}), {x.aref}, &UD_{ctype(x.t)[2:]})", 'Long')
+        if x.t == 'Variant':                   # (an array of Variants: VARIANTs of 16 bytes for Windows, dll.c)
+            return _E()(f"vb_varptr_velem({x.ptr}, {x.aref})", 'Long')
         return _E()(f"vb_varptr_elem({x.ptr}, (vb_i32)sizeof({ctype(x.t)}), {x.aref})", 'Long')
     if is_udt(x.t) and ctype(x.t).startswith('U_'):   # a Type: its VB6 layout for a DLL (dll.c: vb_varptr_udt)
         return _E()(f"vb_varptr_udt({x.ptr}, (vb_i32)sizeof({ctype(x.t)}), &UD_{ctype(x.t)[2:]})", 'Long')

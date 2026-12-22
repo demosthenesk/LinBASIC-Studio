@@ -24,6 +24,26 @@
 > display, `BitBlt` from it, `SetCursorPos`, `GetCursorPos` and `mouse_event` are Windows' own, and 64-bit Windows
 > converts VB6's `INPUT`s for `SendInput`. See [Machine code (thunks)](#machine-code-thunks) and
 > [The screen and the input of the desktop](#the-screen-and-the-input-of-the-desktop).
+> Then (Phase 59 part 2): **wqweto's cWebView2** runs on 32-bit Windows as VB6's build - VBA's `Collection` answers
+> through the vtable of `IVBCollection` (`_Collection`: `Item`, `Add`, `Count`, `Remove`, with VB6's errors), the
+> type information of a program's object is an `ITypeInfo2` (WebView2's host objects ask `GetFuncIndexOfMemId`),
+> what the program posts to its own windows waits for its own `PeekMessage` / `GetMessage` / `DispatchMessage`
+> (and for the end of a call of a DLL), and an `IDispatch::Invoke` of the program gets its Variants as `VARIANT`s of
+> 16 bytes (`VarPtr(v(0))` of an array of Variants). **VbVncServer** made for 64-bit Windows sends whole pictures,
+> the pointer and the keys (a number of Winsock that is no address - `FIONREAD`, a length, a flag - stays a
+> number; the numbers of `VarPtr` keep away from the memory of Windows and come back when the memory is freed), and
+> the 32-bit one shows the first full picture as fast as VB6's (0.6 - 1 s against 0.8 s on Windows 7: `ArrPtr` of
+> an array in a Type, the object variables a DLL may write, the map of `VarPtr` numbers). A **VB `ComboBox` made
+> owner-drawn** by `SetWindowLong(GWL_STYLE, ... Or CBS_OWNERDRAWFIXED)` (wqweto's PrintersCombo) is drawn by its
+> parent as in Windows: `WM_MEASUREITEM`, `WM_DRAWITEM` of its face and of its dropped list, `CB_SETITEMHEIGHT` /
+> `CB_GETITEMHEIGHT`, `WM_COMMAND` with `CBN_DROPDOWN`, `CBN_CLOSEUP` and `CBN_SELCHANGE`; PrintersCombo shows the
+> icons and the status line of each printer on Linux and on 32-bit Windows (where `GetClassNameW` now names the
+> program's windows, `ImageList_Draw` draws the system's image lists on the program's DCs, and the `VarPtr` of an
+> object variable is no longer taken for a place in the Type before it). Also: `WH_CBT` sees the controls of a
+> UserControl too (a hook set in its `Initialize`), the events of a UserControl reach the `WithEvents` variables of
+> classes, `DrawFocusRect` and `GetTextExtentPoint32W` work on the program's DCs, and `VBRT_PROF=file` profiles a
+> slow program on Windows (see
+> [Running compiled programs](#running-compiled-programs)).
 >
 > **2.1.9**: **Direct3D 11 on Linux** (Phase 58): programs that use Direct3D 11 - `d3d11.dll`, `dxgi.dll`
 > and `d3dcompiler_47.dll` through `Declare` or through wqweto's type library VBD3D11 - run on Linux too, on
@@ -2270,7 +2290,8 @@ and the Direct2D demos of The trick's type library were the test.
   `SysListView32` (owner data, groups and group subsets, tiles, custom draw, sorting), `SysTreeView32`,
   `SysHeader32`, `ComboBoxEx32`, `SysTabControl32`, `ToolbarWindow32`, `ReBarWindow32`, `SysPager`,
   `msctls_updown32`, `msctls_hotkey32`, `SysAnimate32`, `RichEdit20W` / `RICHEDIT50W`, owner-drawn list and combo
-  boxes (`LBS_NODATA`, `WM_DRAWITEM`), a class of the program that superclasses one of Windows
+  boxes (`LBS_NODATA`, `WM_DRAWITEM`; also a VB `ComboBox` made `CBS_OWNERDRAWFIXED` by `SetWindowLong` while it is
+  created - a `WH_CBT` hook -, whose face and list its parent then draws), a class of the program that superclasses one of Windows
   (`GetClassInfoEx`), `tooltips_class32`, with their messages and notifications (`WM_NOTIFY`, `LVN_GETDISPINFO`,
   `NM_CUSTOMDRAW`, label editing, drag), image lists (`ImageList_*`, `IImageList`) and `TaskDialog` /
   `TaskDialogIndirect`.
@@ -2522,8 +2543,8 @@ the runtime reads the well-known thunks and does what they do:
   value through the last argument), so `DispCallFunc(ObjPtr(o), slot * 4, ...)` and machine code call them too;
   `InitFireOnceTimerThunk` (its two versions: 13.5.2020 and 27.3.2019), `InitSubclassingThunk` (the method first, then
   `DefSubclassProc` unless it set `Handled`) and `InitHookingThunk` (`CallNextHookEx` unless handled; `WH_CBT` sees the
-  program's forms and controls being made, with VB6's class names: `ThunderRT6FormDC`, `ThunderRT6CommandButton`,
-  `ThunderRT6ComboBox` with its `ComboLBox` and `Edit`) are done by the runtime on Linux and on 64-bit Windows, and on
+  program's forms, UserControls and their controls being made, with VB6's class names: `ThunderRT6FormDC`,
+  `ThunderRT6CommandButton`, `ThunderRT6ComboBox` with its `ComboLBox` and `Edit`) are done by the runtime on Linux and on 64-bit Windows, and on
   32-bit Windows for a form or control of the program (whose window is no window of Windows) and for `WH_CBT`; there
   the other ones are the real thunks. wqweto's VbVncServer, PrintersCombo, cHttpRequest, cRateLimiter and the tests of
   `tests/dev/w_vt59` give VB6's lines;
@@ -5412,6 +5433,8 @@ As in VB6, checked against VB6 on Windows 7 with the Microsoft XPS Document Writ
 | `VBRT_NO_ERRBOX=1` | an unhandled run-time error is written to stderr instead of a message box |
 | `VBRT_MONKEY=1` | the test robot: clicks every button, option, list and menu item and reports every run-time error |
 | `VBRT_SCREENSHOT=file.png` | a picture of the forms after `VBRT_SCREENSHOT_DELAY` ms (default 1500), then the end |
+| `VBRT_TRACE=2`, `VBRT_TRACE_ONLY=send,recv`, `VBRT_TRACE_TIME=1` | each call of a `Declare` on stderr (only those of these libraries / names), with the ms in front |
+| `VBRT_PROF=file` (Windows) | a sampling profiler: each ms where the program is (`S`), the caller in the .exe of a DLL (`C`, `K`: three callers) and the procedures on its stack (`I`), written every 2 s; an unstripped build (`LBVC_NOSTRIP=1`) and its `nm` name them |
 
 `python3 tests/samples/run_samples.py <folder> <out folder>` runs the robot over every Standard EXE
 project under a folder (the samples of your VB6, for example), on a virtual screen. It reports
@@ -5457,15 +5480,12 @@ network and no access to your desktop session or your screen.
   `GetLastError` and `WSAGetLastError` through a `Declare` give the error of the call before them; in a
   program VB6 compiled to native code they give 0, because VB6 clears the error before each call (use
   `Err.LastDllError`, which is the same in both).
-* **wqweto's projects (Phase 59):** PrintersCombo on Linux lists the printers as plain text: its VB `ComboBox` made
-  `CBS_OWNERDRAWFIXED` by `SetWindowLong` in the CBT hook is not drawn by its owner there (the icons and the status
-  line of each printer are missing). VbVncServer made for 64-bit Windows connects and sends the first 64 KB of the
-  first picture, then closes the connection (the 32-bit one and VB6's work on Windows 7; a plain `send` on a
-  non-blocking socket gives `WSAEWOULDBLOCK` there as VB6's: the cause is elsewhere and not found yet). It is also
-  slower than VB6's build in its first full picture (35 s against 6 s on Windows 7 32-bit). cWebView2 on 32-bit
-  Windows makes the WebView2 control and navigates, but the arguments WebView2 passes to the events of
-  `cWebView2Callback` (the interfaces of `VBWebView2Impl.tlb`, e.g. `IVBCoreWebView2NavigationStartingEventArgs`) are
-  called late-bound and give error 430, so the status events and `jsRun` give nothing and the test ends with error 424.
+* **wqweto's projects (Phase 59):** cWebView2 is checked on 32-bit Windows only: the 64-bit Windows 7 of the tests
+  has no WebView2 runtime (installing it is a download of Microsoft's). Its form's caption shows Unicode text where
+  VB6's shows `?` for the letters outside the ANSI code page (a caption of VB6 is ANSI); whether its two JavaScript
+  calls answer within cWebView2's 2 s or time out varies from run to run, in VB6's build too. PrintersCombo on Linux
+  has the frame and the arrow of Qt's combo box around the owner-drawn face, and the status line of a printer is the
+  one of CUPS (`Status: Ready, Model: ..., Default printer`), not Windows' (`Printer status: Ready, Documents: 0`).
 * **Help:** on Linux the `.hlp` files are shown by the reader of the runtime: the macros that the reader does
   not know are ignored, and the annotations are in `$XDG_DATA_HOME/linbasic-studio/Help` (copy the `.ANN` files of
   `%APPDATA%\Help` there to keep the notes of WinHelp). CommonDialog.ShowHelp opens a `.chm` file (VB6 calls WinHelp,

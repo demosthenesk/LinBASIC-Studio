@@ -40,6 +40,9 @@
 typedef struct { char *real; vb_i32 size; vb_i32 kind; vb_i64 fake; const vb_udt *u; vb_i32 n, esz; } amap;
 static amap *maps; static int nmaps, capmaps;
 static int *mhash; static int hcap;             /* index + 1 of the newest entry of an address, 0 = empty */
+static int hfill;                               /* (the slots of mhash in use: an entry reused for other memory leaves
+                                                   its old slot - Phase 59b: the table filled up and map_hget never
+                                                   ended, wqweto's mdTlsThunks on Linux) */
 #define FAKE_BASE 0x00100000
 #define FAKE_TOP 0x7FF00000
 static vb_i64 next_fake = FAKE_BASE;
@@ -58,6 +61,7 @@ static void map_hput(int i)
         if (m->real == maps[i].real && m->kind == maps[i].kind) break;
         h = (h + 1) & (unsigned)(hcap - 1);
     }
+    if (!mhash[h]) hfill++;
     mhash[h] = i + 1;
 }
 static int map_hget(const void *p, int kind)
@@ -76,18 +80,56 @@ static void map_rehash(int cap)
     free(mhash);
     mhash = (int *)calloc((size_t)cap, sizeof(int));
     hcap = mhash ? cap : 0;
+    hfill = 0;
     for (int i = 0; i < nmaps && hcap; i++) map_hput(i);
 }
+/* room in mhash for one more slot: built again (twice as big when the entries need it) when it is half full */
+static void map_hroom(void)
+{
+    if (hcap && (hfill + 2) * 2 <= hcap) return;
+    map_rehash(!hcap ? 1024 : (nmaps + 2) * 4 <= hcap ? hcap : hcap * 2);
+}
 
+#if defined(_WIN32) && defined(_WIN64)
+static void fake_room(vb_i64 size);
+#endif
+/* (Phase 59b, 64-bit) the entries of an array's memory that was freed (array.c: vb_map_forget): their numbers go to
+   memory mapped later (map_addr_k), so that a program that makes and frees buffers all the time (VbVncServer: a tile
+   buffer of 256 KB for each tile, VarPtr(.Data(0)) of it) does not use up the numbers - they reached FAKE_TOP within
+   two minutes, the map started again and the numbers of a DIB section the program still had pointed nowhere: a crash */
+static int deadidx[4096], ndead;
+static int ndead32;                             /* (32-bit: the entries vb_map_forget emptied, for map_compact32) */
+static unsigned map_ver;                        /* (32-bit: the ranges changed - map_find32's index again) */
+/* (Phase 59b, 32-bit) the map without the entries of freed memory: map_find looks through all entries for an address
+   in one (the numbers are the real addresses there, in no order) - VbVncServer's buffers, made and freed for each
+   frame, left tens of thousands of them and each Declare call took longer */
+static void map_compact32(void)
+{
+    int w = 0;
+    for (int i = 0; i < nmaps; i++) if (maps[i].real) maps[w++] = maps[i];
+    nmaps = w; ndead32 = 0; map_ver++;
+    map_rehash(hcap ? hcap : 1024);
+}
 static vb_i32 map_addr_k(const void *p, vb_i32 size, int kind)
 {
     if (!p) return 0;
+    if (sizeof(void *) == 4 && ndead32 > 1024 && ndead32 * 2 > nmaps) map_compact32();
     int j = map_hget(p, kind);
     if (j >= 0 && maps[j].size >= size) return (vb_i32)maps[j].fake;
+    map_ver++;
     int grow = j;                               /* mapped before, smaller: a new entry takes its place */
+    if (j >= 0 && sizeof(void *) != 4 && !maps[j].u) {
+        /* (Phase 59b) the same memory grown (realloc in place: VbVncServer's send buffer, ArrPtr of it after each
+           ReDim Preserve): its entry grows where the numbers after it leave room (half as much again was kept for a
+           big one, below) - a new range for each size took the numbers to FAKE_TOP */
+        vb_i64 need = ((size + 16 + 15) / 16) * 16;
+        vb_i64 room = (j + 1 < nmaps ? maps[j + 1].fake : next_fake) - maps[j].fake;
+        if (room >= need) { maps[j].size = size; return (vb_i32)maps[j].fake; }
+    }
     if (sizeof(void *) != 4 && next_fake + size + 32 > FAKE_TOP) {   /* wrap (very long programs): a new map */
         nmaps = 0; next_fake = FAKE_BASE; grow = -1;
         if (hcap) memset(mhash, 0, sizeof(int) * (size_t)hcap);
+        hfill = 0;
     }
     if (nmaps == capmaps) {
         int nc = capmaps ? capmaps * 2 : 64;
@@ -95,33 +137,113 @@ static vb_i32 map_addr_k(const void *p, vb_i32 size, int kind)
         if (!n) { vb_raise(7); return 0; }
         maps = n; capmaps = nc;
     }
+    if (sizeof(void *) != 4 && ndead) {        /* (Phase 59b) the numbers of memory freed since (vb_map_forget) */
+        vb_i64 need = ((size + 16 + 15) / 16) * 16;
+        for (int k = ndead - 1; k >= 0; k--) {
+            int j = deadidx[k];
+            if (j >= nmaps || maps[j].real) { deadidx[k] = deadidx[--ndead]; continue; }
+            vb_i64 room = (j + 1 < nmaps ? maps[j + 1].fake : next_fake) - maps[j].fake;
+            if (room < need) continue;
+            deadidx[k] = deadidx[--ndead];
+            amap *r = &maps[j];
+            r->real = (char *)p; r->size = size; r->kind = kind; r->u = 0; r->n = r->esz = 0;
+            map_hroom(); map_hput(j);
+            return (vb_i32)r->fake;
+        }
+    }
     amap *m = &maps[nmaps];
     m->real = (char *)p; m->size = size; m->kind = kind; m->u = 0; m->n = m->esz = 0;
     if (sizeof(void *) == 4) {                  /* 32-bit: the real address fits in a Long, as in VB6 */
         m->fake = (vb_i64)(uintptr_t)p;
     } else {
+#if defined(_WIN32) && defined(_WIN64)
+        fake_room(((size + 16 + 15) / 16) * 16);   /* (out of the way of Windows' memory) */
+#endif
+        vb_i64 take = ((size + 16 + 15) / 16) * 16;
+        if (grow >= 0 && size >= 65536 && size < 0x10000000) {   /* (grown: room to grow again in place) */
+            take = (((vb_i64)size + size / 2 + 16 + 15) / 16) * 16;
+#if defined(_WIN32) && defined(_WIN64)
+            fake_room(take);
+#endif
+        }
         m->fake = next_fake;
-        next_fake += ((size + 16 + 15) / 16) * 16;
+        next_fake += take;
     }
     nmaps++;
     if (grow >= 0 && hcap && (nmaps + 1) * 2 <= hcap) {
         for (unsigned h = map_hkey(p, kind) & (unsigned)(hcap - 1); mhash[h]; h = (h + 1) & (unsigned)(hcap - 1))
             if (mhash[h] == grow + 1) { mhash[h] = nmaps; return (vb_i32)m->fake; }
     }
-    if ((nmaps + 1) * 2 > hcap) map_rehash(hcap ? hcap * 2 : 1024); else map_hput(nmaps - 1);
+    map_hroom(); map_hput(nmaps - 1);
     return (vb_i32)m->fake;
 }
 static vb_i32 map_addr(const void *p, vb_i32 size) { return map_addr_k(p, size, 0); }
 /* (kind 5: the ObjPtr of an object of the program - its own kind, so that memory a freed object leaves to calloc
    - CoTaskMemAlloc of SimplyVBUnit's lightweight enumerators - is not taken for that object again) */
 
+/* (Phase 59b, 32-bit) the entries in the order of their addresses, with the highest end so far: an address in one
+   by a binary search, not by a look through thousands of entries for each argument of each call of a DLL (VbVncServer:
+   RtlCompareMemory for each line of each block of the screen, 57000 calls a frame - 56% of its time) */
+static int *ms_idx; static vb_i64 *ms_pmax; static int ms_cap, ms_cnt, ms_nmaps = -1; static unsigned ms_ver;
+static int ms_cmp(const void *a, const void *b)
+{
+    int i = *(const int *)a, j = *(const int *)b;
+    return maps[i].fake < maps[j].fake ? -1 : maps[i].fake > maps[j].fake ? 1 : i - j;
+}
+static int map_index32(void)                    /* 0: no memory for it (map_find looks through them all) */
+{
+    if (ms_nmaps == nmaps && ms_ver == map_ver) return 1;
+    if (ms_cap < nmaps) {
+        int nc = nmaps * 2;
+        int *ni = (int *)realloc(ms_idx, sizeof(int) * (size_t)nc);
+        if (!ni) return 0;
+        ms_idx = ni;
+        vb_i64 *np = (vb_i64 *)realloc(ms_pmax, sizeof(vb_i64) * (size_t)nc);
+        if (!np) return 0;
+        ms_pmax = np; ms_cap = nc;
+    }
+    ms_cnt = 0;
+    for (int i = 0; i < nmaps; i++) if (maps[i].real) ms_idx[ms_cnt++] = i;
+    qsort(ms_idx, (size_t)ms_cnt, sizeof(int), ms_cmp);
+    vb_i64 mx = 0;
+    for (int i = 0; i < ms_cnt; i++) {
+        vb_i64 e = maps[ms_idx[i]].fake + maps[ms_idx[i]].size;
+        if (e > mx) mx = e;
+        ms_pmax[i] = mx;
+    }
+    ms_nmaps = nmaps; ms_ver = map_ver;
+    return 1;
+}
+/* (Phase 59b, 32-bit) the address of another variable of the program (VarPtr of an object variable, a Variant, a
+   Long ...: an entry of its own that starts there): not a place in a Type before it whose VB6 layout is longer than
+   its memory here - wqweto's PrintersCombo: VarPtr(pDataObject) lay in the range of the SHFILEINFO before it, the
+   object IShellFolder::GetUIObjectOf wrote went into a copy of that Type and was lost */
+static int var_own_at(vb_i64 addr)
+{
+    if (sizeof(void *) != 4 || !addr) return 0;
+    for (int k = 1; k <= 6; k++) if (map_hget((void *)(uintptr_t)addr, k) >= 0) return 1;
+    int j = map_hget((void *)(uintptr_t)addr, 0);
+    return j >= 0 && !maps[j].u;
+}
 /* the entry whose range holds [addr, addr + size) */
 static amap *map_find(vb_i64 addr, vb_i32 size)
 {
     if (sizeof(void *) == 4) {                  /* 32-bit: fake = real, not in order */
         for (int k = 0; k < 3; k++) { int j = map_hget((void *)(uintptr_t)addr, k); if (j >= 0 && maps[j].size >= size) return &maps[j]; }
+        if (nmaps > 32 && map_index32()) {     /* (the newest entry that holds it, as the look below) */
+            int lo = 0, hi = ms_cnt - 1, at = -1, best = -1;
+            while (lo <= hi) {
+                int mid = (lo + hi) / 2;
+                if (maps[ms_idx[mid]].fake <= addr) { at = mid; lo = mid + 1; } else hi = mid - 1;
+            }
+            for (int i = at; i >= 0 && ms_pmax[i] >= addr + size; i--) {
+                const amap *m = &maps[ms_idx[i]];
+                if (addr + size <= m->fake + m->size && ms_idx[i] > best) best = ms_idx[i];
+            }
+            return best >= 0 ? &maps[best] : 0;
+        }
         for (int i = nmaps - 1; i >= 0; i--)
-            if (addr >= maps[i].fake && addr + size <= maps[i].fake + maps[i].size) return &maps[i];
+            if (maps[i].real && addr >= maps[i].fake && addr + size <= maps[i].fake + maps[i].size) return &maps[i];
         return 0;
     }
     int lo = 0, hi = nmaps - 1, at = -1;
@@ -138,16 +260,92 @@ vb_i32 vb_varptr(const void *p, vb_i32 size) { return map_addr(p, size); }
    program does not know (16 MB of it are in the map, for an address inside it) */
 vb_i32 vb_extaddr(const void *p) { return map_addr(p, 0x01000000); }
 /* VarPtr(a(0)): the element and those after it (GradientFill hDC, VarPtr(Vert(0)), 5, ...) */
+/* (Phase 59b, 64-bit) the numbers of an array whose memory moved (ReDim Preserve: wqweto's VbVncServer grows its send
+   buffer of megabytes frame after frame, and takes VarPtr(.Data(.Pos)) for each send): the same range of numbers again
+   while the new memory fits in what was kept for it (half as much again as its first size), its entry pointing at the
+   new memory - before, each move took a new range, the numbers reached 0x4004667F (FIONREAD) within a minute, so that
+   ioctlsocket's command was taken for an address (WSAEOPNOTSUPP: VbVncServer closed the connection), and later the
+   whole map started again (FAKE_TOP) */
+static struct { const vbarr *a; vb_i64 fake; vb_i32 room; int idx; } relem[64];
+static int nrelem;
+static vb_i32 elem_base(const vbarr *a, vb_i32 len)
+{
+    if (sizeof(void *) == 4) return map_addr(a->data, len);
+    int j = map_hget(a->data, 0);
+    if (j >= 0 && maps[j].size >= len) return (vb_i32)maps[j].fake;
+    int k;
+    for (k = 0; k < 64 && k < nrelem; k++) if (relem[k].a == a) break;
+    if (k < 64 && k < nrelem && relem[k].idx < nmaps && maps[relem[k].idx].fake == relem[k].fake &&
+        maps[relem[k].idx].kind == 0 && !maps[relem[k].idx].u && len <= relem[k].room) {
+        amap *m = &maps[relem[k].idx];
+        m->real = a->data; m->size = len;
+        map_rehash(hcap ? hcap : 1024);
+        return (vb_i32)m->fake;
+    }
+    if (len < 65536) return map_addr(a->data, len);   /* (small arrays: as before) */
+    vb_i32 room = len > 0x20000000 ? len : len + len / 2;
+    vb_i32 base = map_addr(a->data, room);
+    j = base ? map_hget(a->data, 0) : -1;
+    if (j < 0) return base;
+    maps[j].size = len;                         /* (the rest of the range kept, not mapped) */
+    if (k < 64 && k < nrelem && relem[k].a == a) {   /* (its old range, if its memory is gone: for others) */
+        int o = relem[k].idx;
+        if (o < nmaps && o != j && maps[o].fake == relem[k].fake && !maps[o].real && ndead < 4096) deadidx[ndead++] = o;
+    }
+    if (k == 64 || k == nrelem) k = nrelem++ % 64;
+    relem[k].a = a; relem[k].fake = maps[j].fake; relem[k].room = room; relem[k].idx = j;
+    return base;
+}
+void vb_map_forget(const void *p)
+{
+    if (!p || !hcap) return;
+    int j = map_hget(p, 0);
+    if (j < 0 || maps[j].u) return;
+    maps[j].real = 0; maps[j].size = 0;         /* (its number points nowhere now) */
+    if (sizeof(void *) == 4) { ndead32++; map_ver++; return; }   /* (32-bit: the number is the address; map_compact32) */
+    for (int k = 0; k < nrelem && k < 64; k++)
+        if (relem[k].idx == j && relem[k].fake == maps[j].fake) return;   /* (kept for that array: elem_base) */
+    if (ndead < 4096) deadidx[ndead++] = j;
+}
 vb_i32 vb_varptr_elem(const void *p, vb_i32 size, const vbarr *a)
 {
     if (p && a && a->data && a->n > 0) {       /* the whole array: VarPtr(a(1)) - VarPtr(a(0)) = 4, as in VB6 */
         const char *e = a->data + (vb_i64)a->n * a->esz;
         if ((const char *)p >= a->data && (const char *)p < e && e - a->data < 0x40000000) {
-            vb_i32 base = map_addr(a->data, (vb_i32)(e - a->data));
+            vb_i32 base = elem_base(a, (vb_i32)(e - a->data));
             return base ? base + (vb_i32)((const char *)p - a->data) : 0;
         }
     }
     return map_addr(p, size);
+}
+/* (Phase 59b) VarPtr(v(i)) of an array of Variants: as vb_varptr_elem; on 32-bit Windows the array is noted, so that a
+   procedure of Windows given that number inside a record (DISPPARAMS.rgvarg of IDispatch::Invoke: wqweto's cWebView2)
+   gets VARIANTs of 16 bytes there (vb_ptr_layout_rw) - the Variants of the runtime have 24 */
+#if defined(_WIN32) && !defined(_WIN64)
+static struct { const vbarr *a; const char *data; vb_i32 n; } varrs[32];
+static int nvarrs;
+#endif
+#if defined(_WIN32) && !defined(_WIN64)
+static int varr_has(vb_u32 w)
+{
+    for (int k = 0; k < nvarrs && k < 32; k++)
+        if (w >= (vb_u32)(uintptr_t)varrs[k].data && w < (vb_u32)(uintptr_t)varrs[k].data + (vb_u32)varrs[k].n * sizeof(vbvar) &&
+            varrs[k].a->data == varrs[k].data)
+            return 1;
+    return 0;
+}
+#endif
+vb_i32 vb_varptr_velem(const void *p, const vbarr *a)
+{
+#if defined(_WIN32) && !defined(_WIN64)
+    if (a && a->data && a->n > 0 && a->esz == (vb_i32)sizeof(vbvar)) {
+        int k;
+        for (k = 0; k < 32 && k < nvarrs; k++) if (varrs[k].a == a || varrs[k].data == a->data) break;
+        if (k == 32 || k == nvarrs) k = nvarrs++ % 32;
+        varrs[k].a = a; varrs[k].data = a->data; varrs[k].n = a->n;
+    }
+#endif
+    return vb_varptr_elem(p, (vb_i32)sizeof(vbvar), a);
 }
 vb_i32 vb_varptr_str(const vbs *p) { return map_addr_k(p, (vb_i32)sizeof(vbs), 1); }
 void vb_tmp_pin(const void *p);                  /* (core.c: a temporary string whose StrPtr was taken) */
@@ -334,6 +532,37 @@ static int real_mem(vb_i64 addr, vb_i32 size)
     if (m.state != 0x1000 || (m.prot & 0x101) || !m.prot) return 0;   /* MEM_COMMIT; not PAGE_NOACCESS / PAGE_GUARD */
     return (char *)(intptr_t)addr + (size > 0 ? size : 1) <= (char *)m.base + m.size;
 }
+#if defined(_WIN64)
+/* (Phase 59b) 64-bit Windows: the numbers of the map are kept apart from memory of Windows below 2 GB - their range is
+   reserved (MEM_RESERVE, nothing committed) as they grow, and memory Windows had already given there is stepped over.
+   Before, the numbers reached memory VirtualAlloc gave the program later (wqweto's thunks at 0x07A10000 in
+   VbVncServer, which grows its buffers by megabytes): CopyMemory into it and CallWindowProc of it took the number for one
+   of the map's - crashes */
+__declspec(dllimport) void *__stdcall VirtualAlloc(void *, size_t, unsigned long, unsigned long);
+static vb_i64 fake_resv;                        /* [FAKE_BASE, fake_resv): reserved for the map, or stepped over */
+static void fake_room(vb_i64 size)
+{
+    if (!fake_resv) fake_resv = FAKE_BASE;
+    for (int guard = 0; guard < 100000; guard++) {
+        vb_i64 e = next_fake + size;
+        if (e > FAKE_TOP || fake_resv >= e) return;
+        vb_i64 p = next_fake > fake_resv ? next_fake : fake_resv;
+        lb_mbi mb;
+        if (!VirtualQuery((const void *)(intptr_t)p, &mb, sizeof mb)) return;
+        vb_i64 rend = (vb_i64)(intptr_t)mb.base + (vb_i64)mb.size;
+        if (mb.state == 0x10000) {              /* MEM_FREE: reserved for the map, 64 MB at a time */
+            vb_i64 want = e - p < 0x4000000 ? 0x4000000 : ((e - p + 0xFFFF) & ~(vb_i64)0xFFFF);
+            vb_i64 len = rend - p < want ? rend - p : want;
+            if (len > 0 && VirtualAlloc((void *)(intptr_t)p, (size_t)len, 0x2000, 0x01)) { fake_resv = p + len; continue; }
+            rend = p + 0x10000;                 /* (not reservable: stepped over) */
+        }
+        /* memory of Windows (or not reservable): the map's numbers go on after it */
+        rend = (rend + 0xFFFF) & ~(vb_i64)0xFFFF;
+        fake_resv = rend;
+        if (next_fake < rend) next_fake = rend;
+    }
+}
+#endif
 /* an interface pointer of COM: memory whose first word is a vtable of three procedures of code (QueryInterface, AddRef,
    Release) - not an object of this runtime, whose first word is its class (its name: data) */
 /* an ObjPtr of ours (an interface of an object of the program) that no one holds, written into an object variable:
@@ -356,6 +585,7 @@ static int com_ptr_like(vb_i64 p)
    there (an out parameter through VarPtr - DispCallFunc of IShellFolder::BindToObject(..., VarPtr(g_pPrintersFolder))
    in wqweto's PrintersCombo) makes the variable that object of COM, as VB6, whose variable is that pointer (Phase 49) */
 static vbobj **oslots; static int noslots;
+void vb_dll_stats(int *slots, int *nm) { *slots = noslots; *nm = nmaps; }   /* (VBRT_PROF: winui.c) */
 #define OSLOTS_MAX 4096
 static void oslot_add(const vbobj *p)
 {
@@ -365,18 +595,51 @@ static void oslot_add(const vbobj *p)
     if (noslots == OSLOTS_MAX) { memmove(oslots, oslots + 1, sizeof *oslots * (OSLOTS_MAX - 1)); noslots--; }   /* (the oldest go) */
     oslots[noslots++] = (vbobj *)p;
 }
+/* (Phase 59b) real_mem of many addresses at once (the slots: thousands of them, VirtualQuery twice for each in each
+   call of a DLL - VbVncServer's frames took twice as long): the regions VirtualQuery gave, for those after them */
+typedef struct { uintptr_t lo, hi; unsigned gen, pass; char ok; } rm_cell;
+static rm_cell rm_cells[1024];                  /* (by 64 KB granule of the address; gen: of these 50 ms) */
+static unsigned rm_gen = 1, rm_tick, rm_pass;
+__declspec(dllimport) unsigned long __stdcall GetTickCount(void);
+static void rm_next(void)                       /* (what VirtualQuery said is kept for 50 ms: the slots are the program's
+                                                   variables - its stack, heap and statics, whose memory stays) */
+{
+    unsigned t = (unsigned)GetTickCount();
+    if (t - rm_tick >= 50) { rm_tick = t; rm_gen++; }
+    rm_pass++;
+}
+static int real_mem_c(vb_i64 addr, vb_i32 size)
+{
+    uintptr_t a = (uintptr_t)addr, e = a + (uintptr_t)(size > 0 ? size : 1);
+    rm_cell *c = &rm_cells[(a >> 16) & 1023];
+    /* (memory that is there: for 50 ms; memory that is not: for this pass only - the stack grows into it: a slot of an
+       object variable there became real and the object a DLL wrote into it was missed, PrintersCombo's IDataObject) */
+    if (a >= c->lo && a < c->hi && (c->ok ? c->gen == rm_gen : c->pass == rm_pass)) return c->ok && e <= c->hi;
+    lb_mbi m;
+    if (addr < 0x10000 || !VirtualQuery((const void *)(intptr_t)addr, &m, sizeof m)) return 0;
+    int ok = !(m.state != 0x1000 || (m.prot & 0x101) || !m.prot);
+    c->lo = (uintptr_t)m.base; c->hi = c->lo + (uintptr_t)m.size; c->ok = (char)ok; c->gen = rm_gen; c->pass = rm_pass;
+    return ok && e <= c->hi;
+}
 static vbobj *oslot_snap(void)                  /* what they hold before a call of a DLL */
 {
     if (!noslots) return 0;
+    rm_next();
+    int w = 0;                                  /* (slots whose memory is gone: dropped - a variable of the stack there
+                                                   comes again with the VarPtr the program takes of it) */
+    for (int i = 0; i < noslots; i++) if (real_mem_c((vb_i64)(intptr_t)oslots[i], 4)) oslots[w++] = oslots[i];
+    noslots = w;
+    if (!noslots) return 0;
     vbobj *v = (vbobj *)malloc(sizeof *v * (size_t)noslots);
     if (!v) return 0;
-    for (int i = 0; i < noslots; i++) v[i] = real_mem((vb_i64)(intptr_t)oslots[i], 4) ? *oslots[i] : 0;
+    for (int i = 0; i < noslots; i++) v[i] = *oslots[i];
     return v;
 }
 static void oslot_check(vbobj *v, int n)        /* after it: what the DLL wrote there */
 {
+    rm_next();
     for (int i = 0; i < n && i < noslots; i++) {
-        if (!real_mem((vb_i64)(intptr_t)oslots[i], 4)) continue;
+        if (!real_mem_c((vb_i64)(intptr_t)oslots[i], 4)) continue;
         vbobj now = *oslots[i];
         if (!now || now == v[i] || !com_ptr_like((vb_i64)(intptr_t)now)) continue;
         vbobj mine = own_raw((vb_i64)(intptr_t)now);
@@ -3595,6 +3858,14 @@ vb_i64 (*vb_syswnd_create)(vb_i32 argc, vb_dllarg *a, int wide, int *done);
 /* the forms runtime: a window of the program a method of COM got (Direct2D's HWND render target, Direct3D's device):
    that form's client area is the DLL's to paint (realdc.inc rdc_mark_native) */
 vb_i64 (*vb_native_target_hook)(vb_i64 h);     /* (another window for the DLL, or 0: a control's inside its border) */
+/* (Phase 59b) the forms runtime: a message the program posted to one of its own windows (PostMessage of the forms
+   runtime: its queue) for the program's PeekMessage / GetMessage of user32 (1: given, the MSG written), and its
+   DispatchMessage (1: that window got it, *r its result) - wqweto's cWebView2 posts "cWebView2 Defer Event" to its
+   host PictureBox and takes it back with PeekMessageW(msg, 0, 0, 0, PM_REMOVE): Windows' own queue never had it, the
+   deferred events were lost */
+int (*vb_postq_take)(vb_i32 argc, vb_dllarg *a, int get);
+int vb_dll_real_depth;                          /* (> 0: inside a procedure of a DLL the program called: postq_run waits) */
+int (*vb_postq_dispatch)(vb_i32 argc, vb_dllarg *a, vb_i64 *r);
 /* the procedures of user32 whose first argument is a window, which the forms runtime gives for the program's */
 static int hwnd_first(const char *e)
 {
@@ -3610,7 +3881,7 @@ static int hwnd_first(const char *e)
         "ScreenToClient", "ClientToScreen", "GetWindowText", "SetWindowText", "GetClassName", "GetWindowLong",
         "SetWindowLong", "SetWindowSubclass", "#410", "GetWindowSubclass", "#411", "RemoveWindowSubclass", "#412",
         "DefSubclassProc", "#413", "GetWindowLongW", "SetWindowLongW", "GetClassLongW", "PostMessageW", "SendMessageW",
-        "IsWindowUnicode", "SetPropW", "GetPropW", "RemovePropW", 0 };
+        "IsWindowUnicode", "SetPropW", "GetPropW", "RemovePropW", "GetClassNameW", 0 };   /* (GetClassNameW: Phase 59b) */
     for (int i = 0; n[i]; i++) if (!strcmp(n[i], e)) return 1;
     return 0;
 }
@@ -3674,9 +3945,42 @@ static void hreal_add(vb_i64 v, vb_i64 fake_from)
     if (nhreal >= 512) nhreal -= 256;
 }
 #endif
+#if defined(_WIN64)
+/* (Phase 59b) memory Windows gave the program below 2 GB (VirtualAlloc, HeapAlloc, GlobalAlloc / GlobalLock, LocalAlloc /
+   LocalLock, CoTaskMemAlloc): its numbers are real addresses even where the map's numbers have reached them - the
+   thunk wqweto's InitAddressOfMethod writes with CopyMemory into VirtualAlloc's memory (VbVncServer: 0x07A10000, a number
+   of the map by then) went elsewhere, a crash in RtlMoveMemory */
+static struct { vb_i64 a, n; } rmem[256];
+static int nrmem;
+static int rmem_has(vb_i64 v)
+{
+    int n = nrmem < 256 ? nrmem : 256;
+    for (int i = 0; i < n; i++) if (v >= rmem[i].a && v < rmem[i].a + rmem[i].n) return 1;
+    return 0;
+}
+static void rmem_note(const vb_declare *d, int argc, const vb_dllarg *argv, vb_i64 r)
+{
+    if (!d || !d->entry || r < FAKE_BASE || r > FAKE_TOP || rmem_has(r)) return;
+    const char *e = d->entry;
+    vb_i64 n = 0;
+    if ((name_is(e, "VirtualAlloc") && argc >= 2) || (name_is(e, "VirtualAllocEx") && argc >= 3))
+        n = argv[name_is(e, "VirtualAlloc") ? 1 : 2].i;
+    else if (name_is(e, "HeapAlloc") && argc >= 3) n = argv[2].i;
+    else if ((name_is(e, "GlobalAlloc") || name_is(e, "LocalAlloc")) && argc >= 2 && !(argv[0].i & 2)) n = argv[1].i;   /* (fixed) */
+    else if (name_is(e, "CoTaskMemAlloc") && argc >= 1) n = argv[0].i;
+    else if (name_is(e, "GlobalLock") || name_is(e, "LocalLock")) n = 16;
+    else return;
+    if (n <= 0) n = 1;
+    rmem[nrmem % 256].a = r; rmem[nrmem % 256].n = n; nrmem++;
+    if (nrmem >= 512) nrmem -= 256;
+}
+#endif
 static __attribute__((unused)) vb_i64 real_int_arg(const vb_declare *d, vb_i64 v)
 {
     if (sizeof(void *) == 4 || v < FAKE_BASE || v > FAKE_TOP || !map_find(v, 1)) return v;
+#if defined(_WIN64)
+    if (rmem_has(v)) return v;
+#endif
 #if defined(_WIN64)
     if (hreal_lib(d) && hreal_has(v)) return v;
 #endif
@@ -4440,10 +4744,29 @@ void *vb_ptr_layout(vb_i64 addr, vb_i32 size, void **owned)
 /* the same for a procedure of the runtime that reads and writes the memory at a number (DispCallFunc's arguments,
    Phase 58b): 0 unless the number is in a Type that is not in its VB6 layout; then the address in a copy in that layout
    (*h: for vb_ptr_layout_done after the call - the copy back into the Type, then freed) */
-typedef struct { amap m; char *buf; vb_i32 one; mstrs ms; } layout_tmp;
+typedef struct { amap m; char *buf; vb_i32 one; mstrs ms; void *vh; } layout_tmp;   /* (vh: vb_com_varr_in's) */
+void *vb_com_varr_in(vbvar *src, int n, void **base);   /* (com.c) */
+void vb_com_varr_out(void *h);
 void *vb_ptr_layout_rw(vb_i64 addr, void **h)
 {
     *h = 0;
+#if defined(_WIN32) && !defined(_WIN64)
+    /* an element of an array of Variants (vb_varptr_velem) that still is that array: VARIANTs of 16 bytes */
+    for (int k = 0; addr && k < nvarrs && k < 32; k++) {
+        const char *d = varrs[k].data;
+        if ((uintptr_t)addr < (uintptr_t)d || (uintptr_t)addr >= (uintptr_t)d + (size_t)varrs[k].n * sizeof(vbvar)) continue;
+        const vbarr *a = varrs[k].a;
+        if (a->data != d || a->n != varrs[k].n || a->esz != (vb_i32)sizeof(vbvar)) continue;
+        vb_i32 off = (vb_i32)((uintptr_t)addr - (uintptr_t)d);
+        if (off % (vb_i32)sizeof(vbvar)) return 0;
+        layout_tmp *t = (layout_tmp *)calloc(1, sizeof *t);
+        void *base = 0;
+        if (!t || !(t->vh = vb_com_varr_in((vbvar *)d, varrs[k].n, &base))) { free(t); return 0; }
+        *h = t;
+        return (char *)base + (off / (vb_i32)sizeof(vbvar)) * 16;
+    }
+#endif
+    if (var_own_at(addr)) return 0;
     amap *m = addr ? map_find(addr, 1) : 0;
     if (!m || !m->u || m->kind != 0 || !udt_sane(m->u, m->real, 0)) return 0;
     layout_tmp *t = (layout_tmp *)calloc(1, sizeof *t);
@@ -4462,6 +4785,9 @@ void vb_ptr_layout_done(void *h)
 {
     layout_tmp *t = (layout_tmp *)h;
     if (!t) return;
+#if defined(_WIN32) && !defined(_WIN64)
+    if (t->vh) { vb_com_varr_out(t->vh); free(t); return; }
+#endif
     layout_back(&t->m, t->buf, t->one);
     for (int j = 0; j < t->ms.n; j++) mstr_free(&t->ms.s[j], 0);
     free(t->ms.s); free(t->buf); free(t);
@@ -4648,6 +4974,20 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
     }
     if (vb_errpend || !resolve(d)) return 0;
 #ifdef _WIN32
+    /* PeekMessage / GetMessage / DispatchMessage of user32 itself: first what the program posted to its own windows
+       (the forms runtime's queue: vb_postq_take) */
+    if (d->state == 2 && d->entry && argc >= 4 && vb_postq_take &&
+        (name_is(d->entry, "PeekMessageW") || name_is(d->entry, "PeekMessageA") || name_is(d->entry, "PeekMessage") ||
+         name_is(d->entry, "GetMessageW") || name_is(d->entry, "GetMessageA") || name_is(d->entry, "GetMessage")) &&
+        vb_postq_take(argc, argv, d->entry[0] == 'G')) {
+        *ok = 1;
+        return 1;
+    }
+    if (d->state == 2 && d->entry && argc >= 1 && vb_postq_dispatch &&
+        (name_is(d->entry, "DispatchMessageW") || name_is(d->entry, "DispatchMessageA") || name_is(d->entry, "DispatchMessage"))) {
+        vb_i64 r;
+        if (vb_postq_dispatch(argc, argv, &r)) { *ok = 1; return r; }
+    }
     /* RegisterActiveObject of an object of a private class (a Standard EXE's): VB6's object does not let COM marshal
        it - 0x800A0062 (oracle DEV-22/apis); the CCW of the runtime would (Linux: winapi.inc) */
     if (d->state == 2 && d->entry && !strcmp(d->entry, "RegisterActiveObject") && argc > 0 &&
@@ -4719,10 +5059,17 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
                vb_ownif->object((void *)(intptr_t)argv[0].i) != 0;
     /* a number in the range of the VarPtr of a Type that is not in its VB6 layout (vb_varptr_udt): the procedure
        gets the same place of a copy of it in that layout, copied back after the call */
-    struct { char *real; const vb_udt *u; vb_i64 fake; char *buf; mstrs strs; amap m; vb_i32 one; } sh[4];
+    struct { char *real; const vb_udt *u; vb_i64 fake; char *buf; mstrs strs; amap m; vb_i32 one, len; } sh[4];
     int nsh = 0;
     for (int i = 0; i < argc; i++) {
         if (argv[i].kind != VBD_INT || !argv[i].i) continue;
+#if defined(_WIN32) && !defined(_WIN64)
+        /* (Phase 59b) the ArrPtr of an array in such a Type (its descriptor's address: the number is the address on
+           32-bit Windows): the array itself (CopyMemory lPtr, ByVal ArrPtr(uOutput.Data), 4 - arr_move), not a copy
+           of the whole Type with its arrays of megabytes for each call (VbVncServer's send buffer: a frame took 15 s) */
+        if (map_hget((void *)(uintptr_t)argv[i].i, 3) >= 0) continue;
+#endif
+        if (var_own_at(argv[i].i)) continue;       /* (another variable there: var_own_at) */
         amap *m = map_find(argv[i].i, 1);
         if (!m || !m->u || m->kind != 0) continue;
         int k = 0;
@@ -4738,6 +5085,7 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
             sh[k].m = *m;                       /* (a copy: the map may grow during the call) */
             vb_i32 len;
             if (!(sh[k].buf = layout_copy(m, &len, &sh[k].one, &sh[k].strs))) continue;
+            sh[k].len = len;
             nsh++;
         }
         argv[i].kind = VBD_PTR;
@@ -4782,6 +5130,48 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
                 memcpy((char *)a->p + off, &nvw, 4);
             }
         }
+    /* (Phase 59b) a Long that is the VarPtr of an element of an array of Variants (vb_varptr_velem), or the VarPtr of a
+       Type of the program in the VB6 layout already (a flat one: APIDISPPARAMS of wqweto's cWebView2) with such a
+       number in it: VARIANTs of 16 bytes there for the procedure (vb_ptr_layout_rw), back into the array after it */
+    vb_i32 vslot[16];
+    if (real && nvarrs)
+        for (int i = 0; i < argc && i < 16 && nrp < 16; i++) {
+            if (argv[i].kind != VBD_INT || !argv[i].i) continue;
+            if (varr_has((vb_u32)argv[i].i)) {
+                void *h = 0, *q = vb_ptr_layout_rw(argv[i].i, &h);
+                if (!q) continue;
+                vslot[i] = (vb_i32)argv[i].i;
+                rp[nrp].at = &vslot[i]; rp[nrp].was = vslot[i]; rp[nrp].h = h; nrp++;
+                argv[i].i = (vb_i64)(uintptr_t)q;
+                continue;
+            }
+            amap *m = map_find(argv[i].i, 4);
+            if (!m || m->kind != 0 || m->u || m->size < 4 || m->size > 4096) continue;
+            for (vb_i32 off = 0; off + 4 <= m->size && nrp < 16; off += 4) {
+                vb_i32 w;
+                memcpy(&w, m->real + off, 4);
+                if (!varr_has((vb_u32)w)) continue;
+                void *h = 0, *q = vb_ptr_layout_rw((vb_i64)(vb_u32)w, &h);
+                if (!q) continue;
+                rp[nrp].at = (vb_i32 *)(m->real + off); rp[nrp].was = w; rp[nrp].h = h; nrp++;
+                vb_i32 nvw = (vb_i32)(intptr_t)q;
+                memcpy(m->real + off, &nvw, 4);
+            }
+        }
+    /* (Phase 59b) the same in a Type given by its VarPtr as a Long (its copy in the VB6 layout, sh above): IDispatch::Invoke
+       of wqweto's cWebView2 (VarPtr(uParams), uParams.rgvarg = VarPtr(aRev(0)) of an array of Variants) */
+    if (real)
+        for (int k = 0; k < nsh && nrp < 16; k++)
+            for (vb_i32 off = 0; off + 4 <= sh[k].len && off < 4096 && nrp < 16; off += 4) {
+                vb_i32 w;
+                memcpy(&w, sh[k].buf + off, 4);
+                if ((vb_u32)w < 0x10000u) continue;
+                void *h = 0, *q = vb_ptr_layout_rw((vb_i64)(vb_u32)w, &h);
+                if (!q) continue;
+                rp[nrp].at = (vb_i32 *)(sh[k].buf + off); rp[nrp].was = w; rp[nrp].h = h; nrp++;
+                vb_i32 nvw = (vb_i32)(intptr_t)q;
+                memcpy(sh[k].buf + off, &nvw, 4);
+            }
     /* the same for the Long arguments of DispCallFunc (prgpvarg: the VarPtr of each Variant): a member of an interface
        called with the VarPtr of a Type not in its VB6 layout (QueryInterface(VarPtr(iid), ...) with an IID of a fixed
        Byte array) gets the address of a copy in that layout (Phase 58b: D3DReflect's object; Linux: d3d11.inc) */
@@ -4958,6 +5348,13 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
             static const char *only = (const char *)-1;
             if (only == (const char *)-1) only = getenv("VBRT_TRACE_ONLY");
             if (tc >= 2 && (!only || (d->lib && strstr(only, d->lib)) || (d->entry && strstr(only, d->entry)))) {
+                static int tt = -1;             /* (VBRT_TRACE_TIME: the ms of each call in front, Phase 59b) */
+                if (tt < 0) tt = getenv("VBRT_TRACE_TIME") != 0;
+#ifdef _WIN32
+                if (tt) fprintf(stderr, "%lu ", (unsigned long)GetTickCount());
+#else
+                if (tt) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); fprintf(stderr, "%lu ", (unsigned long)(ts.tv_sec * 1000 + ts.tv_nsec / 1000000)); }
+#endif
                 fprintf(stderr, "%s\n", b); fflush(stderr);
                 tprint = only != 0;
             }
@@ -4966,6 +5363,10 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
 #ifdef _WIN32
     int osn = st == 2 && d->entry && !name_is(d->entry, "RtlMoveMemory") ? noslots : 0;
     vbobj *osv = osn ? oslot_snap() : 0;
+    if (osv) osn = noslots;                     /* (the slots that are still there) */
+#endif
+#ifdef _WIN32
+    int realcall = 0;
 #endif
     if (st == 1) { r = ((apifn)fn)(&x); LASTERR(); }
     else if (st == 3) {
@@ -4987,6 +5388,7 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
     }
     else {
 #ifdef _WIN32
+        realcall = 1; vb_dll_real_depth++;      /* (a procedure of a DLL runs: vb_dll_real_depth) */
         if (bstr_intercept(d->entry, &x)) { r = 0; goto bstr_done; }
 #if defined(__i386__)
         /* a variadic procedure (cconv 2, issue #11): as many words as its arguments make (the caller takes them
@@ -5038,7 +5440,28 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
                               name_is(en, "RtlCopyMemory"))) keep = 2;
             if ((argc == 2 || argc == 3) && (name_is(en, "RtlZeroMemory") || name_is(en, "ZeroMemory") ||
                                              name_is(en, "RtlFillMemory") || name_is(en, "FillMemory"))) keep = 1;
-            for (int i = 0; i < argc; i++) if (argv[i].kind == VBD_INT && i != keep) argv[i].i = real_int_arg(d, argv[i].i);
+            /* (Phase 59b) the numbers of Winsock that are never addresses: the command of ioctlsocket / WSAIoctl
+               (FIONREAD = &H4004667F was taken for an address once the map had grown that far: WSAEOPNOTSUPP),
+               levels, options, lengths, flags, messages and events, the values of htons & co */
+            unsigned kmask = keep >= 0 ? 1u << keep : 0;
+            {
+                char lk2[32] = "";
+                if (d->lib) lib_key(d->lib, lk2, sizeof lk2);
+                if (!strcmp(lk2, "ws2_32") || !strcmp(lk2, "wsock32")) {
+                    static const struct { const char *n; unsigned m; } ws[] = {
+                        { "ioctlsocket", 3 }, { "WSAIoctl", 1 | 2 | 8 | 32 }, { "setsockopt", 1 | 2 | 4 | 16 },
+                        { "getsockopt", 1 | 2 | 4 }, { "send", 1 | 4 | 8 }, { "recv", 1 | 4 | 8 },
+                        { "sendto", 1 | 4 | 8 | 32 }, { "recvfrom", 1 | 4 | 8 }, { "socket", 7 }, { "WSASocketA", 7 | 32 },
+                        { "WSASocketW", 7 | 32 }, { "WSAAsyncSelect", 1 | 4 | 8 }, { "WSAEventSelect", 1 | 4 },
+                        { "htons", 1 }, { "htonl", 1 }, { "ntohs", 1 }, { "ntohl", 1 }, { "inet_ntoa", 1 },
+                        { "listen", 3 }, { "shutdown", 3 }, { "closesocket", 1 }, { "bind", 1 | 4 }, { "connect", 1 | 4 },
+                        { "accept", 1 }, { "WSAAsyncGetHostByName", 2 | 16 }, { "WSAAsyncGetHostByAddr", 2 | 8 | 16 | 64 },
+                        { "WSACancelAsyncRequest", 1 }, { "gethostname", 2 }, { "WSAStartup", 1 }, { 0, 0 } };
+                    for (int w = 0; ws[w].n; w++) if (name_is(en, ws[w].n)) { kmask |= ws[w].m; break; }
+                }
+            }
+            for (int i = 0; i < argc; i++)
+                if (argv[i].kind == VBD_INT && !(i < 32 && (kmask >> i) & 1)) argv[i].i = real_int_arg(d, argv[i].i);
         }
 #endif
 #endif
@@ -5108,6 +5531,7 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
         LASTERR();
 #if defined(_WIN32) && defined(_WIN64)
 x64_done:;
+        rmem_note(d, argc, argv, r);
         if (hreal_lib(d)) {                     /* (the handles of crypt32 & co: real_int_arg, item 24) */
             hreal_add(r, fake_from);
             for (int i = 0; i < argc; i++) if (lref[i] && argv[i].p == &wide8[i]) hreal_add(wide8[i], fake_from);
@@ -5120,11 +5544,12 @@ x64_done:;
 #ifdef _WIN32
 bstr_done:
 #endif
-    if (tprint) { fprintf(stderr, "  = %lld (error %d)\n", (long long)r, (int)vb_lastdllerr); fflush(stderr); }
 #if defined(_WIN32) && defined(__i386__)
 copied:
 #endif
+    if (tprint) { fprintf(stderr, "  = %lld (error %d)\n", (long long)r, (int)vb_lastdllerr); fflush(stderr); }
 #ifdef _WIN32
+    if (realcall) vb_dll_real_depth--;
     if (osv) oslot_check(osv, osn);
 #endif
     for (int i = 0; i < argc; i++) {          /* the BSTRs and interfaces of a method of a vtable */
@@ -5341,6 +5766,96 @@ void *vb_iunk_slot(const char *iid, int slot)
 {
     if (!iid || strcasecmp_iid(iid, "{00000000-0000-0000-C000-000000000046}")) return 0;
     return slot == 0 ? (void *)iunk_qi : slot == 1 ? (void *)iunk_addref : slot == 2 ? (void *)iunk_release : 0;
+}
+/* (Phase 59b) a Collection of the program through a type library's _Collection ({A4C46780-499F-101B-BB78-00AA00383CBB},
+   wqweto's IVBCollection of VBWebView2Impl.tlb: `cCol.Item(sKey) >= 0` of cWebView2's pvSearchCollection - Item 7, Add 8,
+   Count 9, Remove 10, _NewEnum 11 after IUnknown and IDispatch, each giving its HRESULT as a Long, no error raised): the
+   Collection's own methods; the VARIANT * arguments are the program's Variants behind their buffers (cur_vars).
+   Error 430 before (vb_com_vtthis: no vtable of that interface) */
+static vbvar *coll_var(vb_dllarg *a)
+{
+    if (a->kind != VBD_PTR || !a->p) return 0;
+    for (int k = 0; k < cur_nvars; k++) if (cur_vars[k].buf == a->p) return cur_vars[k].v;
+    return 0;
+}
+static vbobj coll_this(vb_i32 argc, vb_dllarg *argv)
+{
+    vbobj o = argc > 0 && argv[0].kind == VBD_INT ? (vbobj)(intptr_t)argv[0].i : 0;
+    return o && vb_typeof(o, &vb_cls_collection) ? o : 0;
+}
+static vb_i64 coll_hr(void)
+{
+    if (!vb_errpend) return 0;
+    vb_i32 e = vb_err_number_pending();
+    vb_err_clear_pending();
+    return (vb_i32)(0x800A0000u | (vb_u32)(e & 0xFFFF));
+}
+static int coll_missing(const vbvar *v) { return !v || vb_ismissing(*v) || (v->vt == VT_ERROR && (vb_u32)v->u.l == 0x80020004u); }
+static vb_i64 coll_item(vb_i32 argc, vb_dllarg *argv)
+{
+    vbobj o = coll_this(argc, argv);
+    vbvar *ix = argc > 1 ? coll_var(&argv[1]) : 0;
+    if (!o) return (vb_i32)0x80004003;
+    if (!ix) return (vb_i32)0x80070057;
+    vbvar a = *ix;
+    vbvar r = vb_late_o(o, "item", VBM_METHOD | VBM_GET, 1, &a);
+    vb_i64 hr = coll_hr();
+    vbvar *out = argc > 2 ? coll_var(&argv[2]) : 0;
+    if (!hr && out && !coll_missing(out)) vb_vset(out, r);
+    return hr;
+}
+static vb_i64 coll_add(vb_i32 argc, vb_dllarg *argv)
+{
+    vbobj o = coll_this(argc, argv);
+    if (!o) return (vb_i32)0x80004003;
+    vbvar a[4]; int n = 0;
+    for (int k = 1; k < argc && k <= 4; k++) {
+        vbvar *v = coll_var(&argv[k]);
+        if (!v) break;
+        a[n++] = *v;
+    }
+    while (n > 1 && coll_missing(&a[n - 1])) n--;
+    if (!n) return (vb_i32)0x80070057;
+    vb_late_o(o, "add", VBM_METHOD, n, a);
+    return coll_hr();
+}
+static vb_i64 coll_count(vb_i32 argc, vb_dllarg *argv)
+{
+    vbobj o = coll_this(argc, argv);
+    if (!o) return (vb_i32)0x80004003;
+    vbvar r = vb_late_o(o, "count", VBM_GET, 0, 0);
+    vb_i64 hr = coll_hr();
+    vb_i32 n = hr ? 0 : vb_v2l(r);
+    if (argc > 1 && argv[1].kind == VBD_PTR && argv[1].p) memcpy(argv[1].p, &n, 4);
+    return hr;
+}
+static vb_i64 coll_remove(vb_i32 argc, vb_dllarg *argv)
+{
+    vbobj o = coll_this(argc, argv);
+    vbvar *ix = argc > 1 ? coll_var(&argv[1]) : 0;
+    if (!o) return (vb_i32)0x80004003;
+    if (!ix) return (vb_i32)0x80070057;
+    vbvar a = *ix;
+    vb_late_o(o, "remove", VBM_METHOD, 1, &a);
+    return coll_hr();
+}
+static vb_i64 coll_notimpl(vb_i32 argc, vb_dllarg *argv) { (void)argc; (void)argv; return (vb_i32)0x80004001; }
+/* a Collection is a _Collection (Set ic = c, TypeOf c Is IVBCollection: VB6's QueryInterface) */
+int vb_coll_iid(vbobj o, const char *iid)
+{
+    return o && iid && !strcasecmp_iid(iid, "{A4C46780-499F-101B-BB78-00AA00383CBB}") && vb_typeof(o, &vb_cls_collection);
+}
+void *vb_coll_slot(vbobj o, const char *iid, int slot)
+{
+    if (!o || !iid || strcasecmp_iid(iid, "{A4C46780-499F-101B-BB78-00AA00383CBB}") || !vb_typeof(o, &vb_cls_collection))
+        return 0;
+    switch (slot) {
+    case 7: return (void *)coll_item;
+    case 8: return (void *)coll_add;
+    case 9: return (void *)coll_count;
+    case 10: return (void *)coll_remove;
+    default: return (void *)coll_notimpl;   /* (IDispatch's slots, _NewEnum: E_NOTIMPL) */
+    }
 }
 /* IUnknown.AddRef / Release / QueryInterface of an object of the program through a type library's IUnknown (ISHF_Ex's
    IShellFolderEx_TLB.IUnknown): its own count of references, as VB6's objects (*done 0: another call) */

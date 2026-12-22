@@ -89,8 +89,10 @@ void vb_aredim(vbarr *a, vb_i32 esz, vb_i32 kind, vb_i32 preserve, vb_i32 nd, ..
         if (!same) { vb_raise(9); return; }
         vb_i32 old = a->n;
         if (n < old) { vbarr tmp = *a; tmp.data = a->data + (vb_i64)n * esz; tmp.n = old - n; free_elems(&tmp); }
+        char *od = a->data;
         char *nd2 = (char *)realloc(a->data, (size_t)(n ? n : 1) * (size_t)esz);
         if (!nd2) { vb_raise(7); return; }
+        if (nd2 != od) vb_map_forget(od);       /* (dll.c: the numbers of VarPtr of the old memory) */
         a->data = nd2; a->kind = kind;
         if (n > old) {
             memset(a->data + (vb_i64)old * esz, 0, (size_t)(n - old) * esz);
@@ -120,12 +122,12 @@ void vb_aredim(vbarr *a, vb_i32 esz, vb_i32 kind, vb_i32 preserve, vb_i32 nd, ..
                 vbarr tmp = *a; tmp.data = src; tmp.n = inner; free_elems(&tmp);
             }
         }
-        free(a->data);
+        vb_map_forget(a->data); free(a->data);
         a->data = nw; a->esz = esz;
         setup(a, nd, lb, ub, n);
         return;
     } else {
-        free_elems(a); free(a->data);
+        free_elems(a); vb_map_forget(a->data); free(a->data);
     }
     a->data = nw; a->esz = esz; a->kind = kind;
     setup(a, nd, lb, ub, n);
@@ -212,6 +214,7 @@ void vb_afree(vbarr *a)
         return;
     }
     free_elems(a);
+    vb_map_forget(a->data);
     free(a->data);
     a->data = 0; a->nd = 0; a->n = 0;
 }
@@ -296,7 +299,7 @@ void vb_acopy(vbarr *dst, const vbarr *src)
             }
         }
     }
-    if (dst->fixed != VBA_EXTERN) { free_elems(dst); free(dst->data); }
+    if (dst->fixed != VBA_EXTERN) { free_elems(dst); vb_map_forget(dst->data); free(dst->data); }
     *dst = nw;
 }
 
