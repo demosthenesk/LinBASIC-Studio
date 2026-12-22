@@ -4,7 +4,7 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
-> **Since 2.1.8**: **Direct3D 11 on Linux** (Phase 58): programs that use Direct3D 11 - `d3d11.dll`, `dxgi.dll`
+> **2.1.9**: **Direct3D 11 on Linux** (Phase 58): programs that use Direct3D 11 - `d3d11.dll`, `dxgi.dll`
 > and `d3dcompiler_47.dll` through `Declare` or through wqweto's type library VBD3D11 - run on Linux too, on
 > DXVK (Direct3D 11 and DXGI over Vulkan) with vkd3d's HLSL compiler. The swap chain presents into the window the
 > program gives (`Me.hWnd`, `Picture1.hWnd`) on X11 and on Wayland, the mouse and the keys go through the picture
@@ -828,10 +828,10 @@ Each zip also has `README.md`, `LICENSE` and `licenses/`, the licenses of the th
 it carries. The AppImage runs on Ubuntu 24.04 and other current x86-64 Linux distributions:
 
 ```sh
-unzip LinBASIC-Studio-2.1.8-linux-x86_64.zip
-cd LinBASIC-Studio-2.1.8-linux-x86_64
-chmod +x LinBASIC-Studio-2.1.8-x86_64.AppImage
-./LinBASIC-Studio-2.1.8-x86_64.AppImage
+unzip LinBASIC-Studio-2.1.9-linux-x86_64.zip
+cd LinBASIC-Studio-2.1.9-linux-x86_64
+chmod +x LinBASIC-Studio-2.1.9-x86_64.AppImage
+./LinBASIC-Studio-2.1.9-x86_64.AppImage
 ```
 
 ## Quick start
@@ -848,9 +848,9 @@ chmod +x LinBASIC-Studio-2.1.8-x86_64.AppImage
 **On the command line**
 
 ```sh
-./LinBASIC-Studio-2.1.8-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
+./LinBASIC-Studio-2.1.9-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
 ./hello
-./LinBASIC-Studio-2.1.8-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
+./LinBASIC-Studio-2.1.9-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
 ```
 
 A program with forms gets `libvbforms.so` next to it and uses the Qt 6 of the computer when it runs on
@@ -863,7 +863,7 @@ Documents folder or a USB stick (not *Program Files*), and start `LinBASIC Studi
 installed, and the settings stay in the `settings` folder next to it.
 
 ```
-LinBASIC-Studio-2.1.8-win64\
+LinBASIC-Studio-2.1.9-win64\
   LinBASIC Studio.exe   the IDE
   lbvc.cmd              the compiler:  lbvc MyProject.vbp -o MyProject.exe
   python\               Python 3.8 with PyQt5 and QScintilla (the IDE)
@@ -1802,7 +1802,7 @@ df.SubmitChanges "Provider=Microsoft.Jet.OLEDB.4.0;Data Source=C:\data\shop.mdb"
 * **The wire:** the RDS Transport Protocol of Microsoft (`[MS-ADTG]`): `POST /msadc/msadcs.dll/ProgID.Method`
   with the arguments as `application/x-varg` MIME parts, a recordset as an *Advanced Data TableGram*. A LinBASIC
   program works with the `msadcs.dll` of an IIS on Windows, and VB6 programs work with LinBASIC's server.
-* **The server `lbrdsd`** (`runtime/db/lbrdsd`; on Linux the AppImage has it: `LinBASIC-Studio-2.1.8-x86_64.AppImage
+* **The server `lbrdsd`** (`runtime/db/lbrdsd`; on Linux the AppImage has it: `LinBASIC-Studio-2.1.9-x86_64.AppImage
   --lbrdsd`): `lbrdsd -p 8080 -m 'C:\data=/srv/data'` answers
   `RDSServer.DataFactory` (`Query`, `SubmitChanges`, `CreateRecordSet`) and `AdvancedDataFactory` (`Execute`,
   `Synchronize`) over the ADO of LinBASIC Studio, so it opens `.mdb` files and ODBC data sources; `-m` puts a folder
