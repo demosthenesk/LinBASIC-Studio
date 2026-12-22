@@ -59,6 +59,17 @@ DEFAULTS = {
     "aitool_deleted": [],  # Add-In Toolbar > Add/Remove Toolbar Items: the add-ins Delete took from its list
     "addin_tempmgr_startup": False,  # Add-In Manager: VB 6 Template Manager, Load on Startup (22.2)
     "addin_wizmgr_startup": False,  # Add-In Manager: VB 6 Wizard Manager, Load on Startup (22.3)
+    "addin_vcm_startup": True,  # Add-In Manager: Visual Component Manager 6.0, Load on Startup (Phase 60; VB6's: on)
+    "vcm_repositories": [],  # Visual Component Manager: the repositories opened besides the Local Database (paths)
+    "vcm_skip_intro": False,  # its Publish Wizard: "Skip this screen in the future."
+    "vcm_templates_asked": False,  # "Do you want to Import the VB Templates on your system now?" asked once
+    "addin_vmodeler_startup": False,  # Add-In Manager: Visual Modeler Add-In, Load on Startup (Phase 60)
+    "addin_vmmenus_startup": False,  # Add-In Manager: Visual Modeler Menus Add-In, Load on Startup (Phase 60)
+    "vmodeler_recent": [],  # Visual Modeler: the models opened last (.mdl)
+    "vmodeler_re_skip_intro": False,  # Reverse Engineering Wizard: "Don't show this page in the future."
+    "vmodeler_cg_skip_intro": False,  # Code Generation Wizard: "Don't show this page in the future."
+    "vmodeler_cg_options": [True, True, True, True, True],  # Code Generation Wizard: Save, debug, Err.Raise, comments,
+                                                             # collection classes
     "templates_dir": "",  # Tools > Options > Environment: the templates of the Template Manager (empty: our own)
     "temp_dir": "",       # Tools > Options > Environment > Temporary folder (empty: paths.default_temp_dir())
     "user_addins": [],  # the add-ins of the user (phase 12.5): [{"progid", "name", "description", "exe", "vbp",

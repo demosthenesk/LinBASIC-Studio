@@ -4,6 +4,22 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **Since 2.1.10**: **the Visual Component Manager and the Visual Modeler** (Phase 60), the two add-ins of VB6's
+> Enterprise Edition that were grey in the Add-In Manager. The **Visual Component Manager** (View → Visual Component
+> Manager, the toolbar button, loaded on startup as in VB6) keeps forms, classes, modules, user controls, projects
+> and any other files in a repository with their descriptions, keywords and files: Publish (the wizard of VB6, also
+> Project → Publish → Source Files / Build Outputs), Find, Add to project, Save to disk, folders, Cut / Copy /
+> Paste. Its repository is a file of LinBASIC Studio's own (`.lbvcm`, SQLite); the `VCM.MDB` of VB6 opens too
+> (read-only), with the files inside its cabinets. The **Visual Modeler** (load "Visual Modeler Add-In" and "Visual
+> Modeler Menus Add-In" in the Add-In Manager, as in VB6; then Add-Ins → Visual Modeler) makes UML class
+> diagrams of a project as VB6's does: the Reverse Engineering Wizard (classes, modules, forms, their members, the
+> associations of members typed with a class, `Implements`), the Class Wizard, the class specifications, and the
+> Code Generation Wizard, which writes the code with VB6's tags (`'##ModelId=`, `RVB_UniqueId`, `RelatedDoc`) and
+> templates (our own text); models are saved as Rational Rose `.mdl` files that VB6's Visual Modeler opens, the
+> `.mdl` files of VB6's Visual Modeler open here, and a diagram is exported as PNG or SVG. On Linux and Windows (also
+> the 32-bit and 64-bit packages on Windows 7). New IDE tests `t_vcm60` and `t_vmod60` (VB6 oracle). See
+> [Add-Ins and wizards](#add-ins-and-wizards).
+>
 > **2.1.10**: **wqweto's `InitAddressOfMethod` and VbVncServer** (Phase 59). An object of a class has VB6's
 > vtable now - the slots of IDispatch, then the Public variables (two slots each, three for an Object or a Variant),
 > the Public procedures in the order of the source, then all the others - so wqweto's Modern Subclassing Thunk finds
@@ -1318,11 +1334,45 @@ pictures are LinBASIC Studio's own.
   (Prompt for project / Create default project), When a program starts (Save Changes / Prompt To Save Changes /
   Don't Save Changes), Show Templates For (unchecked: Add Form adds a form at once) and the Templates Directory,
   which can be the `VB98\Template` of your VB6.
+* **Visual Component Manager** (View → Visual Component Manager or its toolbar button; loaded on startup, as in VB6):
+  the window of VB6's VCM with the toolbar (repositories, Up One Level, New Folder, Publish, Find, Cut / Copy /
+  Paste, Show Folders, Properties), the Folders tree (the folders of VB6: Templates with Classes, Forms, Modules,
+  Projects, User Controls, ..., and your own), the contents of a folder and the details of an item (description,
+  keywords, author, files). **Publish** (the toolbar, the context menu of a folder, or Project → Publish → Source
+  Files / Build Outputs in the Project Explorer) is VB6's Publish Wizard: the folder, the name, type and
+  description, the keywords and the annotation, the files (the project's files in the order of the `.vbp`, with
+  their `.frx`, `.ctx`, `.res` and `RelatedDoc` files), and "'X' already exists, Republish?" for an item of the same
+  name. **Find** searches the names, descriptions, keywords and annotations by type ("N items(s) found").
+  **Add to project** puts a form, class, module, user control, ... into the project (its files into the project's
+  folder), and a project item opens as the project (or is added to the group); **Save to disk** writes an item's files
+  to a folder. The first time, the local repository asks whether to import the templates of the New Project and Add
+  dialogs, as VB6's asks. The repository is a file of LinBASIC Studio's own (`.lbvcm`, SQLite; "Local Database" is
+  `vcm.lbvcm` in the folder of the IDE's settings; New Repository... / Open Repository... in the context menu of a
+  folder, as VB6); a `VCM.MDB` of
+  VB6 (Microsoft Repository 2.0) opens read-only, with its folders, items, keywords and the files of its cabinets.
+* **Visual Modeler:** load "Visual Modeler Add-In" (the connection to the projects) and "Visual Modeler Menus
+  Add-In" (Add-Ins → Visual Modeler → Reverse Engineering Wizard, Browse Class Diagram, About Visual Modeler AddIn)
+  in the Add-In Manager, as in VB6. The **Reverse Engineering Wizard** makes a model of the project: its classes,
+  modules (`<<Module>>`) and forms (`<<Form>>`, with their controls) in the tiers User Services, Business Services and
+  Data Services (Assign to, as VB6), their members (Public variables, constants, events, properties - a `Get` / `Let`
+  pair is one -, Subs, Functions, Declares), the associations of the members typed with a class of the project, and
+  the realizations of `Implements`; it gives VB6's estimate ("N members. Estimated to less than one minute.") and its
+  log. The Visual Modeler window has the model's browser, the documentation of an element and the class diagram
+  (the three tiers, the classes with their attributes and operations, the associations with their roles,
+  realizations; drag to move, Tools → Layout Diagram), the **Class Wizard** (a new class: name, documentation, tier,
+  the class it implements, methods and properties) and the class specifications. The **Code Generation Wizard**
+  (Tools → Generate Code) writes the classes of the model into the project as VB6's does: `Attribute VB_Ext_KEY =
+  "RVB_UniqueId"`, a `'##ModelId=` line above each member, the documentation and `Option Base 0` at the top, the
+  members a class gets from the interfaces it implements, the debug code of `Class_Initialize` / `Class_Terminate`,
+  new classes from VB6's template with their error handler, the modules `modErrorHandling` and `modClassIDGenerator`
+  (LinBASIC Studio's own text) and `RelatedDoc=` in the `.vbp`. A model is saved as a Rational Rose 4.2 `.mdl` file
+  (Petal text, as VB6 writes it, with its tiers and class views, so VB6's Visual Modeler opens it); the `.mdl` files of
+  VB6's Visual Modeler open, and File → Export Diagram writes a PNG or an SVG. The diagram has the tiers side by side
+  as VB6's: each one as wide as its classes need, a new class under the others of its tier.
 
 The add-ins of VB6 that are not in LinBASIC Studio stay in the Add-In Manager, grey: DTC Framework Registrar,
-Source Code Control (SourceSafe), T-SQL Debugger, Visual Component Manager and the
-Visual Modeler add-ins. Add-ins compiled for VB6 (COM DLLs, such as MZ-Tools) do not load; add-ins are written in
-BASIC in LinBASIC Studio.
+Source Code Control (SourceSafe) and T-SQL Debugger. Add-ins compiled for VB6 (COM DLLs, such as MZ-Tools) do not
+load; add-ins are written in BASIC in LinBASIC Studio.
 
 ### Add-ins of your own
 
@@ -5475,9 +5525,23 @@ network and no access to your desktop session or your screen.
     replica changed another field of the same record (see [Replication](#replication))
   * setup programs: the Package and Deployment Wizard makes portable packages (an AppImage, a folder or
     an archive)
-  * the add-ins DTC Framework Registrar, Source Code Control, T-SQL Debugger,
-    Visual Component Manager and Visual Modeler, and add-ins compiled for VB6 (see
+  * the add-ins DTC Framework Registrar, Source Code Control and T-SQL Debugger, and add-ins compiled for VB6 (see
     [Add-Ins and wizards](#add-ins-and-wizards))
+* **Visual Component Manager and Visual Modeler (Phase 60):** the repository of the VCM is a SQLite file of LinBASIC
+  Studio (`.lbvcm`), not a Microsoft Repository database: a `VCM.MDB` of VB6 opens read-only (writing Jet and
+  Repository 2.0's tables and cabinets is not done), and VB6 does not open a `.lbvcm`. The COM page of the Publish
+  Wizard records the files to register with an item, but Add to project does not register them (there is no
+  registry on Linux; on Windows, register them yourself). The templates the VCM imports and those the Visual Modeler's
+  code generation adds (`modErrorHandling`, `modClassIDGenerator`) are LinBASIC Studio's own text, so their code
+  differs from VB6's templates (the code written into the classes is VB6's, line for line, in `t_vmod60`). In the
+  Reverse Engineering Wizard a project item is assigned to a tier with a button (VB6: drag and drop). The Code
+  Generation Wizard's "Generate new collection classes" makes no collection classes, and its Preview and Options pages
+  have fewer settings than VB6's (the five options of the Options page are there). The `.mdl` files LinBASIC Studio
+  writes leave out the long `properties` section (the default settings of Rose's tools) that VB6's Visual Modeler
+  writes; VB6's Visual Modeler 2.0 opens them (checked on Windows 7: the tiers, the classes, the associations and
+  realizations of `Shop1.mdl` of `t_vmod60`) and uses its defaults for those settings. The diagram is drawn by
+  LinBASIC Studio (the classes' boxes, lines and fonts look different from VB6's, and its fourth column, Unassigned,
+  is ours), and there are no component or deployment diagrams.
 * **Win32 API:** on Linux the windows of other programs are found and changed on X11, not on Wayland, and messages
   with data and their child windows are not there (see [Windows of other programs](#windows-of-other-programs)). SChannel on Linux has TLS 1.1, 1.2 and 1.3
   by default for clients too (Windows 7: TLS 1.0, unless the registry enables more), and its signatures are

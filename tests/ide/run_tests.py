@@ -90,6 +90,9 @@ checked in the files the IDE writes and in the program it runs.
     t_spy45 / t_testcont45 / t_errlook45 / t_imgedit45  the tools of the Visual Studio 6 CD (phase 45): the Spy, the
                ActiveX Control Test Container, Error Lookup, the Image Editor of the Resource Editor
 
+    t_vcm60 / t_vmod60  the Visual Component Manager and the Visual Modeler (Phase 60): the repository, Publish, Find, Add to
+               project; reverse engineering, the Class Wizard, the code as VB6's Visual Modeler generates it (VB-TESTS/DEV-60)
+
     python3 tests/ide/run_tests.py [names...]
 """
 import faulthandler
@@ -5576,8 +5579,9 @@ def t_pe87(d):
                                                                                        "Save", "Save As..."]
     assert mn.actions()[3].text() == "Project1 Prop&erties..."
     mn, got = menu(item("Project1 (Project1)"))
-    assert got == ["Set as Start Up", "Project1 Properties...", "|", "Save Project", "Remove Project", "|", "Add", "|",
-                   "Print...", "|", "Open Containing Folder", "Copy Full Path", "|", "Dockable", "Hide"], got
+    # (Publish: the Visual Component Manager, loaded on startup as in VB6 - VB-TESTS/DEV-60 p60_o2u, Phase 60)
+    assert got == ["Set as Start Up", "Project1 Properties...", "|", "Save Project", "Remove Project", "Publish", "|",
+                   "Add", "|", "Print...", "|", "Open Containing Folder", "Copy Full Path", "|", "Dockable", "Hide"], got
     assert mn.actions()[0].isEnabled() and mn.actions()[0].text() == "Set as Start &Up"
     assert mn.actions()[3].text() == "Sa&ve Project" and mn.actions()[-2].isChecked()
     add = next(a for a in mn.actions() if a.text() == "&Add").menu()
@@ -5641,8 +5645,8 @@ def t_pe87(d):
     w.add_project("Exe")
     _, got1 = menu(item("MyProj (MyProj.vbp)"))
     _, got2 = menu(item("Project1 (Project1)"))
-    want = ["Set as Start Up", "{} Properties...", "|", "Save Project", "Remove Project", "|", "Add", "|", "Print...",
-            "|", "Open Containing Folder", "Copy Full Path", "|", "Dockable", "Hide"]
+    want = ["Set as Start Up", "{} Properties...", "|", "Save Project", "Remove Project", "Publish", "|", "Add", "|",
+            "Print...", "|", "Open Containing Folder", "Copy Full Path", "|", "Dockable", "Hide"]     # (Publish: VCM)
     assert got1 == [x.format("MyProj") for x in want] and got2 == [x.format("Project1") for x in want], (got1, got2)
     assert w.dock_project.windowTitle().startswith("Project Group - ")
     done(w)
@@ -10958,7 +10962,352 @@ def t_theme27(d):
         w.close()
 
 
-TESTS = {"t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
+def t_vcm60(d):
+    """the Visual Component Manager (Phase 60): the add-in "Visual Component Manager 6.0" loaded on startup (View >
+    Visual Component Manager, the button of the Standard toolbar), its window (the Folders of VB6's repository, the
+    contents, the details), the Publish Wizard of Publish > Source Files... with VB6's pages and the files in VB6's
+    order, Find Items ("1 items(s) found"), Republish, Add to project of a project (Select Folder, "does not exist",
+    "already loaded") and of a class template, the templates imported; VB6's VCM.MDB read-only (VB-TESTS/DEV-60 vcm1)"""
+    import shutil
+    from PyQt6.QtWidgets import QMenu
+    from lbstudio import vcm as VC, vcmrepo as R
+    from lbstudio.resedit import AddInManagerDialog, VCM, ADDINS, NOT_HERE
+    src = os.path.join(HERE, "vmod60")
+    sd = os.path.join(d, "shop")
+    shutil.copytree(os.path.join(src, "shop"), sd)
+    w = MainWindow()
+    w._vcm_quiet = True
+    w.show()
+    # ---- the add-in: loaded on startup (VB6's), unloaded and loaded again in the Add-In Manager
+    assert NOT_HERE not in dict(ADDINS)[VCM]
+    assert w.vcm_loaded and w.a_vcm.isEnabled() and w.a_view_vcm.isVisible()
+    assert w.a_view_vcm.text() == "Visual Component &Manager" and w.a_view_vcm in w.view_menu.actions()
+    am = AddInManagerDialog(w)
+    am.state[VCM] = [False, True, False]
+    am._ok()
+    w.apply_addins()
+    assert not w.vcm_loaded and not w.a_vcm.isEnabled() and not w.a_view_vcm.isVisible()
+    am = AddInManagerDialog(w)
+    am.state[VCM] = [True, True, False]
+    am._ok()
+    w.apply_addins()
+    assert w.a_vcm.isEnabled()
+    w.open_project(os.path.join(sd, "Shop.vbp"))
+    # ---- the Publish menu of the project (VB6 p60_o2u)
+    top = w.tree.topLevelItem(0)
+    m = w.pe_menu(QMenu(), top)
+    pub = next(a.menu() for a in m.actions() if a.text() == "P&ublish")
+    assert [a.text() for a in pub.actions()] == ["&Source Files...", "&Build Outputs..."]
+    # ---- the window: the first time, VB6's question; the templates of the IDE into Visual Basic\Templates
+    v = w.show_vcm()
+    assert v.messages[0] == VC.IMPORT_Q, v.messages
+    local = v.repos[0]
+    assert local.items(local.find_folder("Visual Basic", "Templates", "Forms")), "no form templates"
+    assert v.shown() == ["Local Database"] and v.contents_label.text() == "Contents of 'VCM'"
+    assert v.select_folder()
+    assert v.shown() == ["Active Documents", "ActiveX Controls", "COM Servers", "Documents/Misc. Files", "HTML",
+                         "Standard Binaries", "Visual Basic", "Visual C++", "Visual InterDev", "Visual J++",
+                         "Visual Models"], v.shown()
+    v.select_folder("Visual Basic")
+    assert v.shown() == ["ActiveX Designer Templates", "Projects", "Templates"] and v.status_right.text() == "3 Items"
+    assert v.details_text() == "Component Name : ActiveX Designer Templates\nType : Folder", v.details_text()
+    # ---- Publish > Source Files... (VB6 p60_pub4 .. p60_pub16)
+    wz = w.vcm_publish()
+    assert wz.key == "intro" and wz.windowTitle() == "Visual Component Manager Publish Wizard - Introduction"
+    wz.step(1)
+    assert wz.key == "folder" and wz.new_name.text() == "Shop"
+    names = [wz.folder_list.item(i).text() for i in range(wz.folder_list.count())]
+    assert names == ["ActiveX Designer Templates", "Projects", "Templates"], names
+    assert wz.open_folder("Projects")
+    wz.step(1)
+    assert wz.key == "props" and wz.name.text() == "Shop" and wz.type_combo.currentText() == "VB Project"
+    assert os.path.samefile(wz.primary.text(), os.path.join(sd, "Shop.vbp"))
+    assert wz.cb_source.isChecked() and not (wz.cb_sample.isChecked() or wz.cb_doc.isChecked() or wz.cb_help.isChecked())
+    wz.author.setText("user")
+    wz.step(1)
+    assert wz.key == "more"
+    wz.description.setPlainText("A small shop: customers, orders and products.")
+    kd = VC.KeywordsDialog(wz, v.repos, [])
+    kd.available.setCurrentRow([kd.available.item(i).text() for i in range(kd.available.count())].index("Basic"))
+    kd.add_one()
+    kd.new_keyword("Shop")
+    assert kd.chosen() == ["Basic", "Shop"] and "Shop" in local.keywords()
+    wz.add_keywords(kd.chosen())
+    wz.step(1)
+    assert wz.key == "files"
+    assert [os.path.basename(f) for f in wz.files] == ["Shop.vbp", "Form1.frm", "modMain.bas", "CCustomer.cls",
+                                                       "COrder.cls", "COrders.cls", "IPrintable.cls", "CInvoice.cls"]
+    wz.remove_file(0)
+    assert v.messages[-1] == "Can't Remove the Primary File."
+    wz.step(1)
+    assert wz.key == "com" and wz.com_list.count() == 8
+    wz.step(1)
+    assert wz.key == "finish" and wz.windowTitle().endswith("Finished!")
+    iid = wz.finish()
+    assert iid is not None and v.shown() == ["Shop"]
+    det = v.details_text().split("\n")
+    assert det[:6] == ["Component Name : Shop", "Type : VB Project",
+                       "Description : A small shop: customers, orders and products.", "Keywords : Basic, Shop",
+                       "File Name : Shop.vbp, Form1.frm, modMain.bas, CCustomer.cls, COrder.cls, COrders.cls, "
+                       "IPrintable.cls, CInvoice.cls", "Author : user"], det
+    assert det[6].startswith("Date Published : ")
+    # ---- Republish under the same name
+    wz = w.vcm_publish()
+    v.answers["'Shop' already exists"] = True
+    wz.step(1)
+    assert wz.repo is local and wz.fid == local.find_folder("Visual Basic", "Projects")
+    assert wz.finish() == iid and "'Shop' already exists, Republish?" in v.messages
+    assert local.item(iid).date_republished
+    # ---- Find Items (VB6 p60_find3, p60_find4)
+    f = v.find_dialog()
+    f.text.setText("shop")
+    allf = f.find_now()
+    assert len(allf) == len(local.find()) and f.found.text() == f"{len(allf)} items(s) found"
+    f.cb_keywords.setChecked(True)
+    f.cb_description.setChecked(True)
+    res = f.find_now()
+    assert [it.name for r, it in res] == ["Shop"] and f.found.text() == "1 items(s) found", \
+        [(it.name, it.keywords, it.description) for r, it in res]
+    f.of_type.setCurrentText("VB Form Template")
+    assert f.find_now() == []
+    f.new_search()
+    f.look_in.item(0).setSelected(False)
+    f.find_now()
+    assert v.messages[-1] == "You must select at least one 'Find In' item!"
+    # ---- Add to project of the project (VB6 p60_add1 .. add3)
+    v.select_folder("Visual Basic", "Projects")
+    assert v.select_item("Shop")
+    menu = [a.text() for a in v.item_menu(local, iid).actions() if a.text()]
+    assert menu[:3] == ["Add to project...", "Save to disk...", "Open..."], menu
+    dest = os.path.join(d, "added")
+    got = v.add_to_project(local, iid, dest)
+    assert f"The folder, '{dest}' does not exist. Would you like to create it?" in v.messages
+    assert v.messages[-1] == "A project with the name 'Shop' is already loaded."
+    for p in got:
+        assert open(p, "rb").read() == open(os.path.join(sd, os.path.basename(p)), "rb").read(), p
+    assert local.item(iid).usage_count == 2
+    # ---- a class published alone (a VB Class Template), added to another project
+    v.select_folder("Visual Basic", "Templates", "Classes")
+    wz = v.publish_new_item(path=os.path.join(sd, "CInvoice.cls"))
+    assert wz.type_combo.currentText() == "VB Class Template" and wz.name.text() == "CInvoice"
+    cid = wz.finish()
+    v.select_folder("Visual Basic", "Templates", "Classes")
+    assert "CInvoice" in v.shown()
+    w.add_project("Exe")
+    p2 = os.path.join(d, "p2")
+    os.makedirs(p2)
+    saves(os.path.join(p2, "Form1.frm"), os.path.join(p2, "Project1.vbp"), os.path.join(p2, "Group1.vbg"))
+    assert w.save_project_as()
+    got = v.add_to_project(local, cid)
+    assert [os.path.basename(p) for p in got] == ["CInvoice.cls"] and w.project.module("CInvoice") is not None
+    assert os.path.dirname(got[0]) == p2
+    # ---- VB6's repository (VCM.MDB of the oracle, read-only; not part of LinBASIC Studio: there when the oracle is)
+    mdb = "/mnt/STORE/VMShared/VB-TESTS/DEV-60/snap/vcm1/VCM.MDB"
+    if os.path.isfile(mdb):
+        r = v.open_repository(mdb)
+        assert r.read_only and r in v.repos
+        assert v.select_folder("Visual Basic", "Projects", repo=r)
+        assert v.shown() == ["CtlsAdd", "DataReport", "DHShowMe", "ListCmbo", "MSFlexGd", "Shop", "WcDemo"], v.shown()
+        it = r.item_by_name(r.find_folder("Visual Basic", "Projects"), "Shop")
+        assert it.type == "VB Project" and it.keywords == ["Basic", "Shop"] and it.author == "user"
+        assert it.description == "A small shop: customers, orders and products." and len(it.files) == 12
+        out = r.extract(it.id, os.path.join(d, "fromvb6"))
+        for p in out:
+            ref = os.path.join(src, "vb6", os.path.basename(p))
+            if os.path.isfile(ref) and not p.endswith(".mdl"):
+                assert open(p, "rb").read() == open(ref, "rb").read(), p
+        try:
+            r.publish(r.root(), "x", "Document/File", [os.path.join(sd, "Shop.vbp")])
+            raise AssertionError("published into a read-only repository")
+        except R.RepoError:
+            pass
+        v.close_repository(r)
+    w.dock_vcm.hide()
+    done(w)
+
+
+def t_vmod60(d):
+    """the Visual Modeler (Phase 60): the two add-ins (Visual Modeler Add-In, Visual Modeler Menus Add-In) and VB6's
+    Add-Ins > Visual Modeler; the Reverse Engineering Wizard with VB6's pages, estimate and summary; the model as VB6's
+    (stereotypes, attributes, roles of the members whose type is a class of the project, Implements); the Class Wizard;
+    the Code Generation Wizard: the files VB6's Visual Modeler wrote (VB-TESTS/DEV-60 gc1) with the same lines but the
+    quids, the .vbp, the project compiled; the model saved (.mdl) and read again, VB6's .mdl read; the diagram exported
+    (PNG, SVG); Browse Class Diagram"""
+    import re as _re
+    import shutil
+    import subprocess
+    from lbstudio import vmodeler as VM, vmmodel as V
+    from lbstudio.resedit import AddInManagerDialog, VMOD, VMMENUS, ADDINS, NOT_HERE
+    src = os.path.join(HERE, "vmod60")
+    sd = os.path.join(d, "shop")
+    shutil.copytree(os.path.join(src, "shop"), sd)
+    w = MainWindow()
+    w._vmodeler_quiet = True
+    w.show()
+    desc = dict(ADDINS)
+    assert NOT_HERE not in desc[VMOD] and NOT_HERE not in desc[VMMENUS]
+    assert not w.m_vmodeler.menuAction().isVisible()
+    w.open_project(os.path.join(sd, "Shop.vbp"))
+    am = AddInManagerDialog(w)
+    am.state[VMMENUS] = [True, False, False]
+    am._ok()
+    w.apply_addins()
+    assert w.m_vmodeler.menuAction().isVisible()
+    assert [a.text() for a in w.m_vmodeler.actions()] == ["&Reverse Engineering Wizard...", "&Browse Class Diagram",
+                                                          "About Visual Modeler AddIn..."]
+    assert w.vm_reverse_engineering() is None and w._addin_messages[-1] == VM.NO_CONNECTION
+    am = AddInManagerDialog(w)
+    am.state[VMOD] = [True, False, False]
+    am._ok()
+    w.apply_addins()
+    # ---- the Reverse Engineering Wizard (VB6 p60_re_w2 .. w10)
+    re = w.vm_reverse_engineering()
+    assert re.key == "welcome" and re.windowTitle() == "Reverse Engineering Wizard - Welcome"
+    re.step(1)
+    assert re.key == "items" and re.cb_save.isChecked()
+    assert re.chosen() == ["Form1", "modMain", "CCustomer", "COrder", "COrders", "IPrintable", "CInvoice"], re.chosen()
+    re.step(1)
+    assert re.key == "assign" and re.assign_table.item(2, 2).text() == "Not assigned"
+    for n in ("CCustomer", "COrder", "COrders", "IPrintable", "CInvoice"):
+        re.assign_to(n, "Business Services")
+    re.assign_to("Form1", "User Services")
+    assert re.assign_table.item(2, 2).text() == "Business Services"
+    re.step(1)
+    assert re.key == "finish"
+    assert re.estimate.toPlainText().split("\n") == [
+        "Form1,  1 members. Estimated to less than one minute.",
+        "modMain,  2 members. Estimated to less than one minute.",
+        "CCustomer,  6 members. Estimated to less than one minute.",
+        "COrder,  4 members. Estimated to less than one minute.",
+        "COrders,  5 members. Estimated to less than one minute.",
+        "IPrintable,  1 members. Estimated to less than one minute.",
+        "CInvoice,  3 members. Estimated to less than one minute.", "",
+        "A total of 7 classes containing 22 members will be reverse engineered.",
+        "The estimated time to do this is 4 minutes. The time may vary depending on your hardware configuration."]
+    re.finish()
+    assert re.result_summary == ["The following project items were reverse engineered:", "Form Form1",
+                                 "Module modMain", "Class Module CCustomer", "Class Module COrder",
+                                 "Class Module COrders", "Class Module IPrintable", "Class Module CInvoice"]
+    assert any(ln.startswith("Warning: Project item 'modMain' is not assigned to any logical package")
+               for ln in re.result_log), re.result_log
+    win = re.window
+    model = win.model
+    c = model.cls("CCustomer")
+    assert (c.stereotype, c.package) == ("Class Module", "Business Services")
+    assert [a.label() for a in c.attributes] == ["Name : String", "mBalance : Currency"]
+    assert [("+" + r.name, r.supplier) for r in c.roles] == [("+Orders", "COrders")]
+    assert [o.label() for o in c.operations] == ["<<Get>> Balance()", "<<Let>> Balance()", "AddOrder()",
+                                                 "Class_Initialize()"]
+    assert model.cls("CInvoice").implements == ["IPrintable"] and model.cls("modMain").package == "Unassigned"
+    assert [k[:2] for k in model.cls("Form1").controls] == [("Command1", "CommandButton")]   # (VB6: Contained Control)
+    assert set(win.diagram.items) == {"Form1", "modMain", "CCustomer", "COrder", "COrders", "IPrintable", "CInvoice"}
+    # ---- the Class Wizard (VB6 p60_cw1 .. cw20)
+    cw = win.class_wizard()
+    assert cw.key == "name" and not cw.b_next.isEnabled()
+    cw.name.setText("CProduct")
+    cw.step(1)
+    assert cw.windowTitle() == "Class Wizard - Documentation of class CProduct"
+    cw.doc.setPlainText("A product the shop sells.")
+    cw.step(1)
+    cw.tier_buttons["Business Services"].setChecked(True)
+    cw.step(1)
+    cw.inherit("IPrintable")
+    cw.step(1)
+    cw.add_method("Discount", "Percent As Integer", "Currency", "Returns the price less the discount.")
+    cw.step(1)
+    cw.add_property("Price", "Variant", "", "The price of one unit.")
+    cw.step(1)
+    assert cw.summary.toPlainText().startswith("Name of the created class: CProduct")
+    cw.finish()
+    assert model.cls("CProduct").implements == ["IPrintable"] and "CProduct" in win.diagram.items
+    mdl = os.path.join(sd, "Shop1.mdl")
+    assert win.save_as(mdl)
+    # ---- the Code Generation Wizard (VB6 p60_cg2 .. cg8) and the files as VB6 wrote them (gc1)
+    cg = win.generate_code()
+    assert cg.key == "welcome"
+    cg.step(1)
+    cg.add_all()
+    assert cg.names() == ["CCustomer", "COrder", "COrders", "IPrintable", "CInvoice", "CProduct", "modMain"]
+    cg.step(1)
+    assert cg.key == "preview" and cg.preview_list.item(0, 1).text() == "Shop"
+    pv = cg.preview("CProduct")
+    assert "Public Function Discount(Percent As Integer) As Currency" in pv
+    cg.step(1)
+    assert all(b.isChecked() for b in (cg.cb_save, cg.cb_debug, cg.cb_err, cg.cb_comments, cg.cb_collections))
+    cg.step(1)
+    assert cg.finish_text.toPlainText().split("\n")[:3] == ["Project Shop", "            (Class Module) CCustomer",
+                                                             "            (Class Module) COrder"]
+    summary, log = cg.finish()
+    assert summary == ["The following components were generated:", "Module 'modErrorHandling' added.",
+                       "Module 'modClassIDGenerator' added.", "Class Module 'CCustomer' (Shop) updated",
+                       "Class Module 'COrder' (Shop) updated", "Class Module 'COrders' (Shop) updated",
+                       "Class Module 'IPrintable' (Shop) updated", "Class Module 'CInvoice' (Shop) updated",
+                       "Class Module 'CProduct' (Shop) added", "Module 'modMain' (Shop) updated"], summary
+    assert "Adding modErrorHandling.bas from \\Templates." in log
+    saves(*[os.path.join(sd, n) for n in ("modErrorHandling.bas", "modClassIDGenerator.bas", "CProduct.cls")])
+    assert w.save_project()
+    norm = lambda b: _re.sub(rb"[0-9A-F]{12}", b"Q", b)
+    for n in ("CCustomer.cls", "CInvoice.cls", "COrder.cls", "COrders.cls", "CProduct.cls", "Form1.frm",
+              "IPrintable.cls", "modMain.bas"):
+        got = open(os.path.join(sd, n), "rb").read()
+        want = open(os.path.join(src, "vb6", n), "rb").read()
+        assert norm(got) == norm(want), (n, got, want)
+    vbp = [ln for ln in open(os.path.join(sd, "Shop.vbp"), encoding="cp1252").read().splitlines()
+           if ln.split("=")[0] in ("Form", "Module", "Class", "RelatedDoc")]
+    want = [ln for ln in open(os.path.join(src, "vb6", "Shop.vbp"), encoding="cp1252").read().splitlines()
+            if ln.split("=")[0] in ("Form", "Module", "Class", "RelatedDoc")]
+    assert vbp == want, (vbp, want)
+    rc = subprocess.run([sys.executable, "-m", "lbvc", "--check", os.path.join(sd, "Shop.vbp")],
+                        cwd=os.path.join(ROOT, "compiler"), capture_output=True, text=True)
+    assert rc.returncode == 0, rc.stderr
+    # ---- the quids: in the code (ModelId, VB_Ext_KEY) the same as in the model; a second reverse engineering keeps them
+    q_disc = model.cls("CProduct").operation("Discount").quid
+    assert f"'##ModelId={q_disc}" in open(os.path.join(sd, "CProduct.cls"), encoding="cp1252").read()
+    re2 = VM.reverse_engineering_wizard(w, win, quiet=True)
+    re2.step(1)
+    re2.step(1)
+    re2.step(1)
+    re2.finish()
+    assert win.model.cls("CProduct").operation("Discount").quid == q_disc
+    assert win.model.cls("CProduct").package == "Business Services"
+    # ---- the model file: ours read back; VB6's read (gc2)
+    assert win.save()
+    m2 = V.read_petal(mdl)
+    assert sorted((c.name, c.package) for c in m2.classes) == sorted((c.name, c.package) for c in win.model.classes)
+    # (the tiers as VB6 writes them, TierViews: Visual Modeler shows a class on the three-tiered diagram only inside
+    # the tier of its package)
+    edges = [m2.tier_left.get(t) for t in V.TIERS]
+    assert edges[0] == 0 and edges[0] + V.TIER_MIN <= edges[1] and edges[1] + V.TIER_MIN <= edges[2], edges
+    for c in m2.classes:
+        if c.package in V.TIERS:
+            k = V.TIERS.index(c.package)
+            assert edges[k] < c.pos[0] - 40 and (k == 2 or c.pos[0] + 40 < edges[k + 1]), (c.name, c.pos, edges)
+    m6 = V.read_petal(os.path.join(src, "vb6", "Shop1.mdl"))
+    assert [c.name for c in m6.classes] == ["Form1", "CCustomer", "COrder", "COrders", "IPrintable", "CInvoice",
+                                            "CProduct", "modMain"]
+    assert m6.tier_left == {"User Services": 0, "Business Services": 600, "Data Services": 1306}, m6.tier_left
+    c6 = m6.cls("CProduct")
+    assert c6.doc == "A product the shop sells." and c6.implements == ["IPrintable"] and c6.pos == (944, 2368)
+    assert [r.name for r in m6.cls("CCustomer").roles] == ["Orders"] and m6.component["name"] == "Shop"
+    assert m6.cls("modMain").stereotype == "Module" and m6.cls("modMain").attribute("SHOP_NAME").const
+    w6 = w.visual_modeler(path=os.path.join(src, "vb6", "Shop1.mdl"))
+    assert set(w6.diagram.items) >= {"CCustomer", "CProduct"}
+    # ---- the diagram exported
+    assert win.export_dialog(os.path.join(d, "d.png")) and os.path.getsize(os.path.join(d, "d.png")) > 1000
+    assert win.export_dialog(os.path.join(d, "d.svg"))
+    svg = open(os.path.join(d, "d.svg"), encoding="utf-8").read()
+    assert svg.startswith("<svg") and "CCustomer" in svg and "+Orders" in svg and "Business Services" in svg
+    # ---- Browse Class Diagram: the model of the project (its RelatedDoc)
+    assert VM.related_model(w.project) == mdl
+    b = w.vm_browse_class_diagram()
+    assert b is not None and b.model.path and os.path.samefile(b.model.path, mdl)
+    for x in list(VM.windows(w)):
+        x.model.dirty = False
+        x.close()
+    done(w)
+
+
+TESTS = {"t_vcm60": t_vcm60, "t_vmod60": t_vmod60, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir,

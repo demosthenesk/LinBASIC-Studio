@@ -1,0 +1,1497 @@
+
+(object Petal
+    version    	42
+    _written   	"Microsoft Visual Modeler 2.0.8139"
+    charSet    	161)
+
+(object Design "Logical View"
+    is_unit    	TRUE
+    is_loaded  	TRUE
+    quid       	"6B2AA44B02FB"
+    defaults   	(object defaults
+	rightMargin 	0.250000
+	leftMargin 	0.250000
+	topMargin  	0.250000
+	bottomMargin 	0.500000
+	pageOverlap 	0.250000
+	clipIconLabels 	TRUE
+	autoResize 	TRUE
+	snapToGrid 	TRUE
+	gridX      	16
+	gridY      	16
+	defaultFont 	(object Font
+	    size       	9
+	    face       	"Tahoma"
+	    charSet    	161
+	    bold       	FALSE
+	    italics    	FALSE
+	    underline  	FALSE
+	    strike     	FALSE
+	    color      	0
+	    default_color 	TRUE)
+	showMessageNum 	3
+	showClassOfObject 	TRUE
+	notation   	"Unified")
+    root_usecase_package 	(object Class_Category "Use Case View"
+	quid       	"6B2AA44B02FD"
+	exportControl 	"Public"
+	global     	TRUE
+	logical_models 	(list unit_reference_list)
+	logical_presentations 	(list unit_reference_list
+	    (object UseCaseDiagram "Main"
+		quid       	"6B2AA44B033B"
+		title      	"Main"
+		zoom       	100
+		max_height 	28350
+		max_width  	21600
+		origin_x   	0
+		origin_y   	0
+		items      	(list diagram_item_list))))
+    root_category 	(object Class_Category "Logical View"
+	quid       	"6B2AA44B02FC"
+	exportControl 	"Public"
+	global     	TRUE
+	subsystem  	"Component View"
+	quidu      	"6B2AA44B02FE"
+	logical_models 	(list unit_reference_list
+	    (object Class_Category "User Services"
+		attributes 	(list Attribute_Set
+		    (object Attribute
+			tool       	"VisualBasic"
+			name       	"TierPackage"
+			value      	"User Services"))
+		quid       	"6B2AA44B033C"
+		documentation 	"User services provide the visual interface for presenting information and gathering data in an application. The user services connect the user with the application and request the business and/or data services needed by the user to execute business tasks."
+		visible_categories 	(list visibility_relationship_list
+		    (object Visibility_Relationship
+			attributes 	(list Attribute_Set
+			    (object Attribute
+				tool       	"VisualBasic"
+				name       	"TierPackage"
+				value      	"Business Services"))
+			quid       	"6B2AA44B0342"
+			supplier   	"Logical View::Business Services"
+			quidu      	"6B2AA44B033E")
+		    (object Visibility_Relationship
+			attributes 	(list Attribute_Set
+			    (object Attribute
+				tool       	"VisualBasic"
+				name       	"TierPackage"
+				value      	"Data Services"))
+			quid       	"6B2AA44B0343"
+			supplier   	"Logical View::Data Services"
+			quidu      	"6B2AA44B0340"))
+		exportControl 	"Public"
+		logical_models 	(list unit_reference_list
+		    (object Class "Form1"
+			attributes 	(list Attribute_Set
+			    (object Attribute
+				tool       	"Visual Basic"
+				name       	"OptionExplicit"
+				value      	TRUE))
+			quid       	"6B2AA4D302FB"
+			stereotype 	"Form"
+			operations 	(list Operations
+			    (object Operation "Command1_Click"
+				quid       	"6B2AA4D3033A"
+				concurrency 	"Sequential"
+				opExportControl 	"Private"
+				uid        	0))
+			module     	"Component View::Shop (task spec)"
+			quidu      	"6B2AA4D302EC"
+			language   	"Visual Basic")
+		    (object Association "$UNNAMED$0"
+			quid       	"6B2AA4D30349"
+			stereotype 	"Contained Control"
+			roles      	(list role_list
+			    (object Role "$UNNAMED$1"
+				quid       	"6B2AA4D3034A"
+				supplier   	"Logical View::User Services::Form1"
+				quidu      	"6B2AA4D302FB"
+				is_aggregate 	TRUE)
+			    (object Role "Command1"
+				attributes 	(list Attribute_Set
+				    (object Attribute
+					tool       	"Visual Basic"
+					name       	"GenerateDataMember"
+					value      	FALSE))
+				quid       	"6B2AA4D3034B"
+				label      	"Command1"
+				supplier   	"CommandButton"
+				is_navigable 	TRUE))))
+		logical_presentations 	(list unit_reference_list
+		    (object ClassDiagram "Package Overview"
+			quid       	"6B2AA44B033D"
+			title      	"Package Overview"
+			zoom       	100
+			max_height 	28350
+			max_width  	21600
+			origin_x   	0
+			origin_y   	0
+			items      	(list diagram_item_list
+			    (object ClassView "Class" "Logical View::User Services::Form1" @1
+				ShowCompartmentStereotypes 	TRUE
+				IncludeAttribute 	TRUE
+				IncludeOperation 	TRUE
+				location   	(272, 128)
+				label      	(object ItemLabel
+				    Parent_View 	@1
+				    location   	(163, 100)
+				    nlines     	1
+				    max_width  	218
+				    justify    	0
+				    label      	"Form1")
+				stereotype 	(object ItemLabel
+				    Parent_View 	@1
+				    location   	(163, 53)
+				    anchor     	10
+				    nlines     	1
+				    max_width  	215
+				    justify    	0
+				    label      	"<<Form>>")
+				icon_style 	"Icon"
+				quidu      	"6B2AA4D302FB"
+				compartment 	(object Compartment
+				    Parent_View 	@1
+				    location   	(163, 157)
+				    icon_style 	"Icon"
+				    anchor     	2
+				    nlines     	2
+				    max_width  	30)
+				width      	236
+				height     	172
+				annotation 	8
+				autoResize 	TRUE)))))
+	    (object Class_Category "Business Services"
+		attributes 	(list Attribute_Set
+		    (object Attribute
+			tool       	"VisualBasic"
+			name       	"TierPackage"
+			value      	"Business Services"))
+		quid       	"6B2AA44B033E"
+		documentation 	"Business services respond to requests from the user (or other business services) in order to execute a business task. They accomplish this by requesting the data services needed and applying formal procedures and business rules to the relevant data. This protocol insulates the user from direct interaction with the database. Because business rules tend to change more frequently than the specific business tasks they support, they are ideal candidates for encapsulating in components that are physically separate from the application logic itself."
+		visible_categories 	(list visibility_relationship_list
+		    (object Visibility_Relationship
+			attributes 	(list Attribute_Set
+			    (object Attribute
+				tool       	"VisualBasic"
+				name       	"TierPackage"
+				value      	"User Services"))
+			quid       	"6B2AA44B0344"
+			supplier   	"Logical View::User Services"
+			quidu      	"6B2AA44B033C")
+		    (object Visibility_Relationship
+			attributes 	(list Attribute_Set
+			    (object Attribute
+				tool       	"VisualBasic"
+				name       	"TierPackage"
+				value      	"Data Services"))
+			quid       	"6B2AA44B0345"
+			supplier   	"Logical View::Data Services"
+			quidu      	"6B2AA44B0340"))
+		exportControl 	"Public"
+		logical_models 	(list unit_reference_list
+		    (object Class "CCustomer"
+			attributes 	(list Attribute_Set
+			    (object Attribute
+				tool       	"Visual Basic"
+				name       	"OptionExplicit"
+				value      	TRUE))
+			quid       	"6B2AA4D303D6"
+			stereotype 	"Class Module"
+			operations 	(list Operations
+			    (object Operation "Balance"
+				quid       	"6B2AA4D4007B"
+				stereotype 	"Let"
+				parameters 	(list Parameters
+				    (object Parameter "ByVal NewValue"
+					type       	"Currency"))
+				concurrency 	"Sequential"
+				opExportControl 	"Public"
+				uid        	0)
+			    (object Operation "Balance"
+				quid       	"6B2AA4D400B9"
+				stereotype 	"Get"
+				result     	"Currency"
+				concurrency 	"Sequential"
+				opExportControl 	"Public"
+				uid        	0)
+			    (object Operation "AddOrder"
+				quid       	"6B2AA4D400D8"
+				parameters 	(list Parameters
+				    (object Parameter "ByVal Total"
+					type       	"Currency"))
+				result     	"COrder"
+				concurrency 	"Sequential"
+				opExportControl 	"Public"
+				uid        	0)
+			    (object Operation "Class_Initialize"
+				quid       	"6B2AA4D40117"
+				concurrency 	"Sequential"
+				opExportControl 	"Private"
+				uid        	0)
+			    (object Operation "Class_Terminate"
+				quid       	"6B2AA6EA0175"
+				concurrency 	"Sequential"
+				opExportControl 	"Private"
+				uid        	0))
+			class_attributes 	(list class_attribute_list
+			    (object ClassAttribute "Name"
+				quid       	"6B2AA4D4000D"
+				type       	"String"
+				exportControl 	"Public")
+			    (object ClassAttribute "mBalance"
+				quid       	"6B2AA4D4005B"
+				type       	"Currency"))
+			module     	"Component View::Shop (task spec)"
+			quidu      	"6B2AA4D302EC"
+			language   	"Visual Basic")
+		    (object Class "COrder"
+			attributes 	(list Attribute_Set
+			    (object Attribute
+				tool       	"Visual Basic"
+				name       	"OptionExplicit"
+				value      	TRUE))
+			quid       	"6B2AA4D40136"
+			stereotype 	"Class Module"
+			operations 	(list Operations
+			    (object Operation "Cancel"
+				quid       	"6B2AA4D401A4"
+				concurrency 	"Sequential"
+				opExportControl 	"Public"
+				uid        	0)
+			    (object Operation "Class_Initialize"
+				quid       	"6B2AA6EA01B3"
+				concurrency 	"Sequential"
+				opExportControl 	"Private"
+				uid        	0)
+			    (object Operation "Class_Terminate"
+				quid       	"6B2AA6EA01C3"
+				concurrency 	"Sequential"
+				opExportControl 	"Private"
+				uid        	0))
+			class_attributes 	(list class_attribute_list
+			    (object ClassAttribute "Total"
+				quid       	"6B2AA4D40165"
+				type       	"Currency"
+				exportControl 	"Public")
+			    (object ClassAttribute "Number"
+				quid       	"6B2AA4D40194"
+				type       	"Long"
+				exportControl 	"Public"))
+			module     	"Component View::Shop (task spec)"
+			quidu      	"6B2AA4D302EC"
+			language   	"Visual Basic")
+		    (object Class "COrders"
+			attributes 	(list Attribute_Set
+			    (object Attribute
+				tool       	"Visual Basic"
+				name       	"OptionExplicit"
+				value      	TRUE))
+			quid       	"6B2AA4D401C3"
+			stereotype 	"Class Module"
+			operations 	(list Operations
+			    (object Operation "Add"
+				quid       	"6B2AA4D40221"
+				parameters 	(list Parameters
+				    (object Parameter "ByVal Total"
+					type       	"Currency"))
+				result     	"COrder"
+				concurrency 	"Sequential"
+				opExportControl 	"Public"
+				uid        	0)
+			    (object Operation "Count"
+				quid       	"6B2AA4D4024F"
+				stereotype 	"Get"
+				result     	"Long"
+				concurrency 	"Sequential"
+				opExportControl 	"Public"
+				uid        	0)
+			    (object Operation "Item"
+				quid       	"6B2AA4D4026F"
+				stereotype 	"Get"
+				parameters 	(list Parameters
+				    (object Parameter "ByVal Index"
+					type       	"Variant"))
+				result     	"COrder"
+				concurrency 	"Sequential"
+				opExportControl 	"Public"
+				uid        	0)
+			    (object Operation "Class_Initialize"
+				quid       	"6B2AA4D402AD"
+				concurrency 	"Sequential"
+				opExportControl 	"Private"
+				uid        	0)
+			    (object Operation "Class_Terminate"
+				quid       	"6B2AA6EA0211"
+				concurrency 	"Sequential"
+				opExportControl 	"Private"
+				uid        	0))
+			class_attributes 	(list class_attribute_list
+			    (object ClassAttribute "mCol"
+				quid       	"6B2AA4D40201"
+				type       	"Collection"))
+			module     	"Component View::Shop (task spec)"
+			quidu      	"6B2AA4D302EC"
+			language   	"Visual Basic")
+		    (object Class "IPrintable"
+			attributes 	(list Attribute_Set
+			    (object Attribute
+				tool       	"Visual Basic"
+				name       	"OptionExplicit"
+				value      	TRUE))
+			quid       	"6B2AA4D402CC"
+			stereotype 	"Class Module"
+			operations 	(list Operations
+			    (object Operation "PrintOut"
+				quid       	"6B2AA4D402FB"
+				parameters 	(list Parameters
+				    (object Parameter "ByVal Copies"
+					type       	"Integer"))
+				concurrency 	"Sequential"
+				opExportControl 	"Public"
+				uid        	0)
+			    (object Operation "Class_Initialize"
+				quid       	"6B2AA6EA0240"
+				concurrency 	"Sequential"
+				opExportControl 	"Private"
+				uid        	0)
+			    (object Operation "Class_Terminate"
+				quid       	"6B2AA6EA027E"
+				concurrency 	"Sequential"
+				opExportControl 	"Private"
+				uid        	0))
+			module     	"Component View::Shop (task spec)"
+			quidu      	"6B2AA4D302EC"
+			language   	"Visual Basic")
+		    (object Class "CInvoice"
+			attributes 	(list Attribute_Set
+			    (object Attribute
+				tool       	"Visual Basic"
+				name       	"OptionExplicit"
+				value      	TRUE))
+			quid       	"6B2AA4D4033A"
+			stereotype 	"Class Module"
+			superclasses 	(list inheritance_relationship_list
+			    (object Inheritance_Relationship
+				attributes 	(list Attribute_Set
+				    (object Attribute
+					tool       	"Visual Basic"
+					name       	"UniqueId"
+					value      	"6B2AA6EA029E"))
+				quid       	"6B2AA4D40378"
+				supplier   	"Logical View::Business Services::IPrintable"
+				quidu      	"6B2AA4D402CC"))
+			operations 	(list Operations
+			    (object Operation "IPrintable_PrintOut"
+				quid       	"6B2AA4D40398"
+				parameters 	(list Parameters
+				    (object Parameter "ByVal Copies"
+					type       	"Integer"))
+				concurrency 	"Sequential"
+				opExportControl 	"Private"
+				uid        	0)
+			    (object Operation "Printed"
+				quid       	"6B2AA4D403C6"
+				stereotype 	"Event"
+				parameters 	(list Parameters
+				    (object Parameter "ByVal Copies"
+					type       	"Integer"))
+				concurrency 	"Sequential"
+				opExportControl 	"Public"
+				uid        	0)
+			    (object Operation "Class_Initialize"
+				quid       	"6B2AA6EA033A"
+				concurrency 	"Sequential"
+				opExportControl 	"Private"
+				uid        	0)
+			    (object Operation "Class_Terminate"
+				quid       	"6B2AA6EA0369"
+				concurrency 	"Sequential"
+				opExportControl 	"Private"
+				uid        	0))
+			class_attributes 	(list class_attribute_list
+			    (object ClassAttribute "mIPrintableObject"
+				attributes 	(list Attribute_Set
+				    (object Attribute
+					tool       	"Visual Basic"
+					name       	"New"
+					value      	TRUE))
+				quid       	"6B2AA6EA029E"
+				documentation 	"local superclass object (generated)"
+				type       	"IPrintable"))
+			module     	"Component View::Shop (task spec)"
+			quidu      	"6B2AA4D302EC"
+			language   	"Visual Basic")
+		    (object Class "CProduct"
+			quid       	"6B2AA62001D2"
+			documentation 	"A product the shop sells."
+			stereotype 	"Class Module"
+			superclasses 	(list inheritance_relationship_list
+			    (object Inheritance_Relationship
+				attributes 	(list Attribute_Set
+				    (object Attribute
+					tool       	"Visual Basic"
+					name       	"UniqueId"
+					value      	"6B2AA6EB004C"))
+				quid       	"6B2AA62001D3"
+				supplier   	"Logical View::Business Services::IPrintable"
+				quidu      	"6B2AA4D402CC"))
+			operations 	(list Operations
+			    (object Operation "Discount"
+				quid       	"6B2AA62001E2"
+				documentation 	"Returns the price less the discount."
+				parameters 	(list Parameters
+				    (object Parameter "Percent"
+					type       	"Integer"))
+				result     	"Currency"
+				concurrency 	"Sequential"
+				opExportControl 	"Public"
+				uid        	0)
+			    (object Operation "ClassDebugID"
+				quid       	"6B2AA6EB000D"
+				stereotype 	"Get"
+				result     	"Long"
+				concurrency 	"Sequential"
+				opExportControl 	"Public"
+				uid        	0)
+			    (object Operation "IPrintable_PrintOut"
+				quid       	"6B2AA6EB008A"
+				parameters 	(list Parameters
+				    (object Parameter "ByVal Copies"
+					type       	"Integer"))
+				concurrency 	"Sequential"
+				opExportControl 	"Private"
+				uid        	0)
+			    (object Operation "Class_Initialize"
+				quid       	"6B2AA6EB00F8"
+				concurrency 	"Sequential"
+				opExportControl 	"Private"
+				uid        	0)
+			    (object Operation "Class_Terminate"
+				quid       	"6B2AA6EB0117"
+				concurrency 	"Sequential"
+				opExportControl 	"Private"
+				uid        	0))
+			class_attributes 	(list class_attribute_list
+			    (object ClassAttribute "Price"
+				quid       	"6B2AA62001D4"
+				documentation 	"The price of one unit."
+				type       	"Variant"
+				exportControl 	"Public")
+			    (object ClassAttribute "mlClassDebugID"
+				quid       	"6B2AA6EA03C6"
+				documentation 	"local variable to hold the serialized class ID that was created in  Class_Initialize"
+				type       	"Long")
+			    (object ClassAttribute "mIPrintableObject"
+				attributes 	(list Attribute_Set
+				    (object Attribute
+					tool       	"Visual Basic"
+					name       	"New"
+					value      	TRUE))
+				quid       	"6B2AA6EB004C"
+				documentation 	"local superclass object (generated)"
+				type       	"IPrintable"))
+			module     	"Component View::Shop (task spec)"
+			quidu      	"6B2AA4D302EC"
+			language   	"Visual Basic")
+		    (object Association "$UNNAMED$2"
+			quid       	"6B2AA4D4004C"
+			roles      	(list role_list
+			    (object Role "$UNNAMED$3"
+				quid       	"6B2AA4D4004D"
+				supplier   	"Logical View::Business Services::CCustomer"
+				quidu      	"6B2AA4D303D6")
+			    (object Role "Orders"
+				quid       	"6B2AA4D4004E"
+				label      	"Orders"
+				supplier   	"Logical View::Business Services::COrders"
+				quidu      	"6B2AA4D401C3"
+				is_navigable 	TRUE)))
+		    (object Association "$UNNAMED$4"
+			quid       	"6B2AA4D40175"
+			roles      	(list role_list
+			    (object Role "$UNNAMED$5"
+				quid       	"6B2AA4D40176"
+				supplier   	"Logical View::Business Services::COrder"
+				quidu      	"6B2AA4D40136")
+			    (object Role "Customer"
+				quid       	"6B2AA4D40177"
+				label      	"Customer"
+				supplier   	"Logical View::Business Services::CCustomer"
+				quidu      	"6B2AA4D303D6"
+				is_navigable 	TRUE)))
+		    (object Association "$UNNAMED$6"
+			quid       	"6B2AA4D40388"
+			roles      	(list role_list
+			    (object Role "$UNNAMED$7"
+				quid       	"6B2AA4D40389"
+				supplier   	"Logical View::Business Services::CInvoice"
+				quidu      	"6B2AA4D4033A")
+			    (object Role "Order"
+				quid       	"6B2AA4D4038A"
+				label      	"Order"
+				supplier   	"Logical View::Business Services::COrder"
+				quidu      	"6B2AA4D40136"
+				is_navigable 	TRUE))))
+		logical_presentations 	(list unit_reference_list
+		    (object ClassDiagram "Package Overview"
+			quid       	"6B2AA44B033F"
+			title      	"Package Overview"
+			zoom       	100
+			max_height 	28350
+			max_width  	21600
+			origin_x   	0
+			origin_y   	0
+			items      	(list diagram_item_list
+			    (object ClassView "Class" "Logical View::Business Services::CCustomer" @2
+				ShowCompartmentStereotypes 	TRUE
+				IncludeAttribute 	TRUE
+				IncludeOperation 	TRUE
+				location   	(272, 240)
+				label      	(object ItemLabel
+				    Parent_View 	@2
+				    location   	(72, 56)
+				    nlines     	1
+				    max_width  	400
+				    justify    	0
+				    label      	"CCustomer")
+				stereotype 	(object ItemLabel
+				    Parent_View 	@2
+				    location   	(72, 12)
+				    anchor     	10
+				    nlines     	1
+				    max_width  	400
+				    justify    	0
+				    label      	"<<Class Module>>")
+				icon_style 	"Icon"
+				quidu      	"6B2AA4D303D6"
+				compartment 	(object Compartment
+				    Parent_View 	@2
+				    location   	(72, 113)
+				    icon_style 	"Icon"
+				    anchor     	2
+				    nlines     	8
+				    max_width  	397)
+				width      	418
+				height     	478
+				annotation 	8
+				autoResize 	TRUE)
+			    (object ClassView "Class" "Logical View::Business Services::COrders" @3
+				ShowCompartmentStereotypes 	TRUE
+				IncludeAttribute 	TRUE
+				IncludeOperation 	TRUE
+				location   	(816, 224)
+				label      	(object ItemLabel
+				    Parent_View 	@3
+				    location   	(629, 62)
+				    nlines     	1
+				    max_width  	374
+				    justify    	0
+				    label      	"COrders")
+				stereotype 	(object ItemLabel
+				    Parent_View 	@3
+				    location   	(629, 18)
+				    anchor     	10
+				    nlines     	1
+				    max_width  	374
+				    justify    	0
+				    label      	"<<Class Module>>")
+				icon_style 	"Icon"
+				quidu      	"6B2AA4D401C3"
+				compartment 	(object Compartment
+				    Parent_View 	@3
+				    location   	(629, 119)
+				    icon_style 	"Icon"
+				    anchor     	2
+				    nlines     	7
+				    max_width  	372)
+				width      	392
+				height     	434
+				annotation 	8
+				autoResize 	TRUE)
+			    (object AssociationViewNew "$UNNAMED$2" @4
+				location   	(550, 231)
+				stereotype 	TRUE
+				quidu      	"6B2AA4D4004C"
+				roleview_list 	(list RoleViews
+				    (object RoleView "Orders" @5
+					Parent_View 	@4
+					location   	(278, 103)
+					label      	(object SegLabel @6
+					    Parent_View 	@5
+					    location   	(604, 188)
+					    anchor     	1
+					    anchor_loc 	1
+					    nlines     	1
+					    max_width  	144
+					    justify    	0
+					    label      	"+Orders"
+					    pctDist    	0.800000
+					    height     	42
+					    orientation 	0)
+					stereotype 	TRUE
+					quidu      	"6B2AA4D4004E"
+					client     	@4
+					supplier   	@3
+					line_style 	0)
+				    (object RoleView "$UNNAMED$3" @7
+					Parent_View 	@4
+					location   	(278, 103)
+					label      	(object SegLabel @8
+					    Parent_View 	@7
+					    location   	(496, 192)
+					    hidden     	TRUE
+					    anchor     	1
+					    anchor_loc 	1
+					    nlines     	1
+					    max_width  	450
+					    justify    	0
+					    label      	""
+					    pctDist    	0.800000
+					    height     	42
+					    orientation 	1)
+					stereotype 	TRUE
+					quidu      	"6B2AA4D4004D"
+					client     	@4
+					supplier   	@2
+					line_style 	0)))
+			    (object ClassView "Class" "Logical View::Business Services::IPrintable" @9
+				ShowCompartmentStereotypes 	TRUE
+				IncludeAttribute 	TRUE
+				IncludeOperation 	TRUE
+				location   	(816, 480)
+				label      	(object ItemLabel
+				    Parent_View 	@9
+				    location   	(635, 384)
+				    nlines     	1
+				    max_width  	362
+				    justify    	0
+				    label      	"IPrintable")
+				stereotype 	(object ItemLabel
+				    Parent_View 	@9
+				    location   	(635, 340)
+				    anchor     	10
+				    nlines     	1
+				    max_width  	362
+				    justify    	0
+				    label      	"<<Class Module>>")
+				icon_style 	"Icon"
+				quidu      	"6B2AA4D402CC"
+				compartment 	(object Compartment
+				    Parent_View 	@9
+				    location   	(635, 441)
+				    icon_style 	"Icon"
+				    anchor     	2
+				    nlines     	4
+				    max_width  	359)
+				width      	380
+				height     	302
+				annotation 	8
+				autoResize 	TRUE)
+			    (object ClassView "Class" "Logical View::Business Services::CInvoice" @10
+				ShowCompartmentStereotypes 	TRUE
+				IncludeAttribute 	TRUE
+				IncludeOperation 	TRUE
+				location   	(288, 848)
+				label      	(object ItemLabel
+				    Parent_View 	@10
+				    location   	(12, 708)
+				    nlines     	1
+				    max_width  	552
+				    justify    	0
+				    label      	"CInvoice")
+				stereotype 	(object ItemLabel
+				    Parent_View 	@10
+				    location   	(12, 664)
+				    anchor     	10
+				    nlines     	1
+				    max_width  	552
+				    justify    	0
+				    label      	"<<Class Module>>")
+				icon_style 	"Icon"
+				quidu      	"6B2AA4D4033A"
+				compartment 	(object Compartment
+				    Parent_View 	@10
+				    location   	(12, 765)
+				    icon_style 	"Icon"
+				    anchor     	2
+				    nlines     	6
+				    max_width  	550)
+				width      	570
+				height     	390
+				annotation 	8
+				autoResize 	TRUE)
+			    (object InheritView "" @11
+				stereotype 	TRUE
+				quidu      	"6B2AA4D40378"
+				client     	@10
+				supplier   	@9
+				line_style 	0)
+			    (object ClassView "Class" "Logical View::Business Services::COrder" @12
+				ShowCompartmentStereotypes 	TRUE
+				IncludeAttribute 	TRUE
+				IncludeOperation 	TRUE
+				location   	(272, 480)
+				label      	(object ItemLabel
+				    Parent_View 	@12
+				    location   	(91, 340)
+				    nlines     	1
+				    max_width  	362
+				    justify    	0
+				    label      	"COrder")
+				stereotype 	(object ItemLabel
+				    Parent_View 	@12
+				    location   	(91, 296)
+				    anchor     	10
+				    nlines     	1
+				    max_width  	362
+				    justify    	0
+				    label      	"<<Class Module>>")
+				icon_style 	"Icon"
+				quidu      	"6B2AA4D40136"
+				compartment 	(object Compartment
+				    Parent_View 	@12
+				    location   	(91, 397)
+				    icon_style 	"Icon"
+				    anchor     	2
+				    nlines     	6
+				    max_width  	359)
+				width      	380
+				height     	390
+				annotation 	8
+				autoResize 	TRUE)
+			    (object AssociationViewNew "$UNNAMED$4" @13
+				location   	(272, 381)
+				stereotype 	TRUE
+				quidu      	"6B2AA4D40175"
+				roleview_list 	(list RoleViews
+				    (object RoleView "Customer" @14
+					Parent_View 	@13
+					location   	(0, -99)
+					label      	(object SegLabel @15
+					    Parent_View 	@14
+					    location   	(314, 458)
+					    anchor     	1
+					    anchor_loc 	1
+					    nlines     	1
+					    max_width  	192
+					    justify    	0
+					    label      	"+Customer"
+					    pctDist    	0.800000
+					    height     	42
+					    orientation 	0)
+					stereotype 	TRUE
+					quidu      	"6B2AA4D40177"
+					client     	@13
+					supplier   	@2
+					line_style 	0)
+				    (object RoleView "$UNNAMED$5" @16
+					Parent_View 	@13
+					location   	(0, -99)
+					label      	(object SegLabel @17
+					    Parent_View 	@16
+					    location   	(314, 304)
+					    hidden     	TRUE
+					    anchor     	1
+					    anchor_loc 	1
+					    nlines     	1
+					    max_width  	450
+					    justify    	0
+					    label      	""
+					    pctDist    	0.800000
+					    height     	42
+					    orientation 	1)
+					stereotype 	TRUE
+					quidu      	"6B2AA4D40176"
+					client     	@13
+					supplier   	@12
+					line_style 	0)))
+			    (object AssociationViewNew "$UNNAMED$6" @18
+				location   	(279, 663)
+				stereotype 	TRUE
+				quidu      	"6B2AA4D40388"
+				roleview_list 	(list RoleViews
+				    (object RoleView "Order" @19
+					Parent_View 	@18
+					location   	(7, -185)
+					label      	(object SegLabel @20
+					    Parent_View 	@19
+					    location   	(322, 670)
+					    anchor     	1
+					    anchor_loc 	1
+					    nlines     	1
+					    max_width  	120
+					    justify    	0
+					    label      	"+Order"
+					    pctDist    	0.800000
+					    height     	42
+					    orientation 	0)
+					stereotype 	TRUE
+					quidu      	"6B2AA4D4038A"
+					client     	@18
+					supplier   	@12
+					line_style 	0)
+				    (object RoleView "$UNNAMED$7" @21
+					Parent_View 	@18
+					location   	(7, -185)
+					label      	(object SegLabel @22
+					    Parent_View 	@21
+					    location   	(321, 655)
+					    hidden     	TRUE
+					    anchor     	1
+					    anchor_loc 	1
+					    nlines     	1
+					    max_width  	450
+					    justify    	0
+					    label      	""
+					    pctDist    	0.800000
+					    height     	42
+					    orientation 	1)
+					stereotype 	TRUE
+					quidu      	"6B2AA4D40389"
+					client     	@18
+					supplier   	@10
+					line_style 	0)))
+			    (object ClassView "Class" "Logical View::Business Services::CProduct" @23
+				ShowCompartmentStereotypes 	TRUE
+				IncludeAttribute 	TRUE
+				IncludeOperation 	TRUE
+				location   	(992, 848)
+				label      	(object ItemLabel
+				    Parent_View 	@23
+				    location   	(716, 642)
+				    nlines     	1
+				    max_width  	552
+				    justify    	0
+				    label      	"CProduct")
+				stereotype 	(object ItemLabel
+				    Parent_View 	@23
+				    location   	(716, 598)
+				    anchor     	10
+				    nlines     	1
+				    max_width  	552
+				    justify    	0
+				    label      	"<<Class Module>>")
+				icon_style 	"Icon"
+				quidu      	"6B2AA62001D2"
+				compartment 	(object Compartment
+				    Parent_View 	@23
+				    location   	(716, 699)
+				    icon_style 	"Icon"
+				    anchor     	2
+				    nlines     	9
+				    max_width  	550)
+				width      	570
+				height     	522
+				annotation 	8
+				autoResize 	TRUE)
+			    (object InheritView "" @24
+				stereotype 	TRUE
+				quidu      	"6B2AA62001D3"
+				client     	@23
+				supplier   	@9
+				line_style 	0)))))
+	    (object Class_Category "Data Services"
+		attributes 	(list Attribute_Set
+		    (object Attribute
+			tool       	"VisualBasic"
+			name       	"TierPackage"
+			value      	"Data Services"))
+		quid       	"6B2AA44B0340"
+		documentation 	"Data services maintain, access, and update data. They also manage and satisfy requests to manipulate data that are initiated by business services. Separating data services allows the data structure and access mechanisms to be maintained, modified, or, if necessary, even re-architected without affecting business or user services."
+		visible_categories 	(list visibility_relationship_list
+		    (object Visibility_Relationship
+			attributes 	(list Attribute_Set
+			    (object Attribute
+				tool       	"VisualBasic"
+				name       	"TierPackage"
+				value      	"User Services"))
+			quid       	"6B2AA44B0346"
+			supplier   	"Logical View::User Services"
+			quidu      	"6B2AA44B033C")
+		    (object Visibility_Relationship
+			attributes 	(list Attribute_Set
+			    (object Attribute
+				tool       	"VisualBasic"
+				name       	"TierPackage"
+				value      	"Data Services"))
+			quid       	"6B2AA44B0347"
+			supplier   	"Logical View::Business Services"
+			quidu      	"6B2AA44B033E"))
+		exportControl 	"Public"
+		logical_models 	(list unit_reference_list)
+		logical_presentations 	(list unit_reference_list
+		    (object ClassDiagram "Package Overview"
+			quid       	"6B2AA44B0341"
+			title      	"Package Overview"
+			zoom       	100
+			max_height 	28350
+			max_width  	21600
+			origin_x   	0
+			origin_y   	0
+			items      	(list diagram_item_list))))
+	    (object Class_Category "Unassigned"
+		quid       	"6B2AA4D30369"
+		exportControl 	"Public"
+		logical_models 	(list unit_reference_list
+		    (object Class_Utility "modMain"
+			attributes 	(list Attribute_Set
+			    (object Attribute
+				tool       	"Visual Basic"
+				name       	"OptionExplicit"
+				value      	TRUE))
+			quid       	"6B2AA4D3036B"
+			stereotype 	"Module"
+			operations 	(list Operations
+			    (object Operation "NewCustomer"
+				quid       	"6B2AA4D303A7"
+				parameters 	(list Parameters
+				    (object Parameter "ByVal Name"
+					type       	"String"))
+				result     	"CCustomer"
+				concurrency 	"Sequential"
+				opExportControl 	"Public"
+				uid        	0))
+			class_attributes 	(list class_attribute_list
+			    (object ClassAttribute "SHOP_NAME"
+				attributes 	(list Attribute_Set
+				    (object Attribute
+					tool       	"Visual Basic"
+					name       	"IsConst"
+					value      	TRUE))
+				quid       	"6B2AA4D30398"
+				type       	"String"
+				initv      	
+|"Shop"
+				
+				exportControl 	"Public"))
+			module     	"Component View::Shop (task spec)"
+			quidu      	"6B2AA4D302EC"
+			language   	"Visual Basic"))
+		logical_presentations 	(list unit_reference_list
+		    (object ClassDiagram "Package Overview"
+			quid       	"6B2AA4D3036A"
+			title      	"Package Overview"
+			zoom       	100
+			max_height 	28350
+			max_width  	21600
+			origin_x   	0
+			origin_y   	0
+			items      	(list diagram_item_list
+			    (object ClassView "ClassUtility" "Logical View::Unassigned::modMain" @25
+				ShowCompartmentStereotypes 	TRUE
+				IncludeAttribute 	TRUE
+				IncludeOperation 	TRUE
+				location   	(272, 128)
+				label      	(object ItemLabel
+				    Parent_View 	@25
+				    location   	(144, 100)
+				    nlines     	1
+				    max_width  	256
+				    justify    	0
+				    label      	"modMain")
+				stereotype 	(object ItemLabel
+				    Parent_View 	@25
+				    location   	(144, 53)
+				    anchor     	10
+				    nlines     	1
+				    max_width  	254
+				    justify    	0
+				    label      	"<<Module>>")
+				icon_style 	"Icon"
+				quidu      	"6B2AA4D3036B"
+				compartment 	(object Compartment
+				    Parent_View 	@25
+				    location   	(144, 157)
+				    icon_style 	"Icon"
+				    anchor     	2
+				    nlines     	3
+				    max_width  	30)
+				width      	274
+				height     	172
+				annotation 	8
+				autoResize 	TRUE))))))
+	logical_presentations 	(list unit_reference_list
+	    (object Tier_Diagram "Three-Tiered Service Model"
+		quid       	"6B2AA44B0348"
+		title      	"Three-Tiered Service Model"
+		documentation 	"A three-tiered architectural approach separates the various components of a client/server system into three tiers of services. The user services, business and other middle tier services, and data services are the logical tiers that collaborate in an application"
+		zoom       	100
+		max_height 	28350
+		max_width  	21600
+		origin_x   	0
+		origin_y   	0
+		items      	(list diagram_item_list
+		    (object TierView "User Services" @26
+			label      	(object ItemLabel
+			    Parent_View 	@26
+			    location   	(6, 6)
+			    nlines     	2
+			    max_width  	288
+			    justify    	0
+			    label      	"User Services")
+			icon_style 	"Icon"
+			hidden     	TRUE
+			quidu      	"6B2AA44B033C"
+			width      	300
+			height     	180)
+		    (object TierView "Business Services" @27
+			location   	(600, 0)
+			label      	(object ItemLabel
+			    Parent_View 	@27
+			    location   	(606, 6)
+			    nlines     	2
+			    max_width  	288
+			    justify    	0
+			    label      	"Business Services")
+			icon_style 	"Icon"
+			hidden     	TRUE
+			quidu      	"6B2AA44B033E"
+			width      	300
+			height     	180)
+		    (object TierView "Data Services" @28
+			location   	(1306, 0)
+			label      	(object ItemLabel
+			    Parent_View 	@28
+			    location   	(1312, 6)
+			    nlines     	2
+			    max_width  	288
+			    justify    	0
+			    label      	"Data Services")
+			icon_style 	"Icon"
+			hidden     	TRUE
+			quidu      	"6B2AA44B0340"
+			width      	300
+			height     	180)
+		    (object ClassView "Class" "Logical View::User Services::Form1" @29
+			ShowCompartmentStereotypes 	TRUE
+			IncludeAttribute 	TRUE
+			IncludeOperation 	TRUE
+			location   	(272, 128)
+			label      	(object ItemLabel
+			    Parent_View 	@29
+			    location   	(88, 72)
+			    nlines     	1
+			    max_width  	368
+			    justify    	0
+			    label      	"Form1")
+			stereotype 	(object ItemLabel
+			    Parent_View 	@29
+			    location   	(88, 25)
+			    anchor     	10
+			    nlines     	1
+			    max_width  	368
+			    justify    	0
+			    label      	"<<Form>>")
+			icon_style 	"Icon"
+			quidu      	"6B2AA4D302FB"
+			compartment 	(object Compartment
+			    Parent_View 	@29
+			    location   	(88, 129)
+			    icon_style 	"Icon"
+			    anchor     	2
+			    nlines     	2
+			    max_width  	366)
+			width      	386
+			height     	228
+			annotation 	8
+			autoResize 	TRUE)
+		    (object ClassView "Class" "Logical View::Business Services::CCustomer" @30
+			ShowCompartmentStereotypes 	TRUE
+			IncludeAttribute 	TRUE
+			IncludeOperation 	TRUE
+			location   	(962, 256)
+			label      	(object ItemLabel
+			    Parent_View 	@30
+			    location   	(762, 59)
+			    nlines     	1
+			    max_width  	400
+			    justify    	0
+			    label      	"CCustomer")
+			stereotype 	(object ItemLabel
+			    Parent_View 	@30
+			    location   	(762, 12)
+			    anchor     	10
+			    nlines     	1
+			    max_width  	400
+			    justify    	0
+			    label      	"<<Class Module>>")
+			icon_style 	"Icon"
+			quidu      	"6B2AA4D303D6"
+			compartment 	(object Compartment
+			    Parent_View 	@30
+			    location   	(762, 116)
+			    icon_style 	"Icon"
+			    anchor     	2
+			    nlines     	8
+			    max_width  	397)
+			width      	418
+			height     	510
+			annotation 	8
+			autoResize 	TRUE)
+		    (object ClassView "Class" "Logical View::Business Services::COrders" @31
+			ShowCompartmentStereotypes 	TRUE
+			IncludeAttribute 	TRUE
+			IncludeOperation 	TRUE
+			location   	(962, 1200)
+			label      	(object ItemLabel
+			    Parent_View 	@31
+			    location   	(775, 1027)
+			    nlines     	1
+			    max_width  	374
+			    justify    	0
+			    label      	"COrders")
+			stereotype 	(object ItemLabel
+			    Parent_View 	@31
+			    location   	(775, 980)
+			    anchor     	10
+			    nlines     	1
+			    max_width  	374
+			    justify    	0
+			    label      	"<<Class Module>>")
+			icon_style 	"Icon"
+			quidu      	"6B2AA4D401C3"
+			compartment 	(object Compartment
+			    Parent_View 	@31
+			    location   	(775, 1084)
+			    icon_style 	"Icon"
+			    anchor     	2
+			    nlines     	7
+			    max_width  	372)
+			width      	392
+			height     	462
+			annotation 	8
+			autoResize 	TRUE)
+		    (object AssociationViewNew "$UNNAMED$2" @32
+			location   	(979, 739)
+			stereotype 	TRUE
+			quidu      	"6B2AA4D4004C"
+			roleview_list 	(list RoleViews
+			    (object RoleView "Orders" @33
+				Parent_View 	@32
+				location   	(115, 515)
+				label      	(object SegLabel @34
+				    Parent_View 	@33
+				    location   	(938, 921)
+				    anchor     	1
+				    anchor_loc 	1
+				    nlines     	1
+				    max_width  	144
+				    justify    	0
+				    label      	"+Orders"
+				    pctDist    	0.800000
+				    height     	42
+				    orientation 	1)
+				stereotype 	TRUE
+				quidu      	"6B2AA4D4004E"
+				client     	@32
+				supplier   	@31
+				line_style 	0)
+			    (object RoleView "$UNNAMED$3" @35
+				Parent_View 	@32
+				location   	(115, 515)
+				label      	(object SegLabel @36
+				    Parent_View 	@35
+				    location   	(938, 558)
+				    hidden     	TRUE
+				    anchor     	1
+				    anchor_loc 	1
+				    nlines     	1
+				    max_width  	450
+				    justify    	0
+				    label      	""
+				    pctDist    	0.800000
+				    height     	42
+				    orientation 	0)
+				stereotype 	TRUE
+				quidu      	"6B2AA4D4004D"
+				client     	@32
+				supplier   	@30
+				line_style 	0)))
+		    (object ClassView "Class" "Logical View::Business Services::IPrintable" @37
+			ShowCompartmentStereotypes 	TRUE
+			IncludeAttribute 	TRUE
+			IncludeOperation 	TRUE
+			location   	(962, 1648)
+			label      	(object ItemLabel
+			    Parent_View 	@37
+			    location   	(781, 1545)
+			    nlines     	1
+			    max_width  	362
+			    justify    	0
+			    label      	"IPrintable")
+			stereotype 	(object ItemLabel
+			    Parent_View 	@37
+			    location   	(781, 1498)
+			    anchor     	10
+			    nlines     	1
+			    max_width  	362
+			    justify    	0
+			    label      	"<<Class Module>>")
+			icon_style 	"Icon"
+			quidu      	"6B2AA4D402CC"
+			compartment 	(object Compartment
+			    Parent_View 	@37
+			    location   	(781, 1602)
+			    icon_style 	"Icon"
+			    anchor     	2
+			    nlines     	4
+			    max_width  	359)
+			width      	380
+			height     	322
+			annotation 	8
+			autoResize 	TRUE)
+		    (object ClassView "Class" "Logical View::Business Services::CInvoice" @38
+			ShowCompartmentStereotypes 	TRUE
+			IncludeAttribute 	TRUE
+			IncludeOperation 	TRUE
+			location   	(961, 2016)
+			label      	(object ItemLabel
+			    Parent_View 	@38
+			    location   	(685, 1866)
+			    nlines     	1
+			    max_width  	552
+			    justify    	0
+			    label      	"CInvoice")
+			stereotype 	(object ItemLabel
+			    Parent_View 	@38
+			    location   	(685, 1819)
+			    anchor     	10
+			    nlines     	1
+			    max_width  	552
+			    justify    	0
+			    label      	"<<Class Module>>")
+			icon_style 	"Icon"
+			quidu      	"6B2AA4D4033A"
+			compartment 	(object Compartment
+			    Parent_View 	@38
+			    location   	(685, 1923)
+			    icon_style 	"Icon"
+			    anchor     	2
+			    nlines     	6
+			    max_width  	550)
+			width      	570
+			height     	416
+			annotation 	8
+			autoResize 	TRUE)
+		    (object InheritView "" @39
+			stereotype 	TRUE
+			quidu      	"6B2AA4D40378"
+			client     	@38
+			supplier   	@37
+			line_style 	0)
+		    (object ClassView "Class" "Logical View::Business Services::COrder" @40
+			ShowCompartmentStereotypes 	TRUE
+			IncludeAttribute 	TRUE
+			IncludeOperation 	TRUE
+			location   	(962, 752)
+			label      	(object ItemLabel
+			    Parent_View 	@40
+			    location   	(781, 602)
+			    nlines     	1
+			    max_width  	362
+			    justify    	0
+			    label      	"COrder")
+			stereotype 	(object ItemLabel
+			    Parent_View 	@40
+			    location   	(781, 555)
+			    anchor     	10
+			    nlines     	1
+			    max_width  	362
+			    justify    	0
+			    label      	"<<Class Module>>")
+			icon_style 	"Icon"
+			quidu      	"6B2AA4D40136"
+			compartment 	(object Compartment
+			    Parent_View 	@40
+			    location   	(781, 659)
+			    icon_style 	"Icon"
+			    anchor     	2
+			    nlines     	6
+			    max_width  	359)
+			width      	380
+			height     	416
+			annotation 	8
+			autoResize 	TRUE)
+		    (object AssociationViewNew "$UNNAMED$4" @41
+			location   	(979, 527)
+			stereotype 	TRUE
+			quidu      	"6B2AA4D40175"
+			roleview_list 	(list RoleViews
+			    (object RoleView "Customer" @42
+				Parent_View 	@41
+				location   	(115, -225)
+				label      	(object SegLabel @43
+				    Parent_View 	@42
+				    location   	(938, 514)
+				    anchor     	1
+				    anchor_loc 	1
+				    nlines     	1
+				    max_width  	192
+				    justify    	0
+				    label      	"+Customer"
+				    pctDist    	0.800000
+				    height     	42
+				    orientation 	0)
+				stereotype 	TRUE
+				quidu      	"6B2AA4D40177"
+				client     	@41
+				supplier   	@30
+				line_style 	0)
+			    (object RoleView "$UNNAMED$5" @44
+				Parent_View 	@41
+				location   	(115, -225)
+				label      	(object SegLabel @45
+				    Parent_View 	@44
+				    location   	(938, 540)
+				    hidden     	TRUE
+				    anchor     	1
+				    anchor_loc 	1
+				    nlines     	1
+				    max_width  	450
+				    justify    	0
+				    label      	""
+				    pctDist    	0.800000
+				    height     	42
+				    orientation 	1)
+				stereotype 	TRUE
+				quidu      	"6B2AA4D40176"
+				client     	@41
+				supplier   	@40
+				line_style 	0)))
+		    (object AssociationViewNew "$UNNAMED$6" @46
+			location   	(978, 1383)
+			stereotype 	TRUE
+			quidu      	"6B2AA4D40388"
+			roleview_list 	(list RoleViews
+			    (object RoleView "Order" @47
+				Parent_View 	@46
+				location   	(114, -633)
+				label      	(object SegLabel @48
+				    Parent_View 	@47
+				    location   	(937, 1045)
+				    anchor     	1
+				    anchor_loc 	1
+				    nlines     	1
+				    max_width  	120
+				    justify    	0
+				    label      	"+Order"
+				    pctDist    	0.800000
+				    height     	42
+				    orientation 	0)
+				stereotype 	TRUE
+				quidu      	"6B2AA4D4038A"
+				client     	@46
+				supplier   	@40
+				line_style 	0)
+			    (object RoleView "$UNNAMED$7" @49
+				Parent_View 	@46
+				location   	(114, -633)
+				label      	(object SegLabel @50
+				    Parent_View 	@49
+				    location   	(937, 1721)
+				    hidden     	TRUE
+				    anchor     	1
+				    anchor_loc 	1
+				    nlines     	1
+				    max_width  	450
+				    justify    	0
+				    label      	""
+				    pctDist    	0.800000
+				    height     	42
+				    orientation 	1)
+				stereotype 	TRUE
+				quidu      	"6B2AA4D40389"
+				client     	@46
+				supplier   	@38
+				line_style 	0)))
+		    (object ClassView "Class" "Logical View::Business Services::CProduct" @51
+			ShowCompartmentStereotypes 	TRUE
+			IncludeAttribute 	TRUE
+			IncludeOperation 	TRUE
+			location   	(944, 2368)
+			label      	(object ItemLabel
+			    Parent_View 	@51
+			    location   	(668, 2148)
+			    nlines     	1
+			    max_width  	552
+			    justify    	0
+			    label      	"CProduct")
+			stereotype 	(object ItemLabel
+			    Parent_View 	@51
+			    location   	(668, 2101)
+			    anchor     	10
+			    nlines     	1
+			    max_width  	552
+			    justify    	0
+			    label      	"<<Class Module>>")
+			icon_style 	"Icon"
+			quidu      	"6B2AA62001D2"
+			compartment 	(object Compartment
+			    Parent_View 	@51
+			    location   	(668, 2205)
+			    icon_style 	"Icon"
+			    anchor     	2
+			    nlines     	9
+			    max_width  	562)
+			width      	570
+			height     	556
+			annotation 	8
+			autoResize 	TRUE)
+		    (object InheritView "" @52
+			stereotype 	TRUE
+			quidu      	"6B2AA62001D3"
+			client     	@51
+			supplier   	@37
+			line_style 	0)))))
+    root_subsystem 	(object SubSystem "Component View"
+	quid       	"6B2AA44B02FE"
+	physical_models 	(list unit_reference_list
+	    (object module "Shop" "TaskType" "Specification"
+		attributes 	(list Attribute_Set
+		    (object Attribute
+			tool       	"Visual Basic"
+			name       	"ProjectFile"
+			value      	"Shop.vbp"))
+		quid       	"6B2AA4D302EC"
+		stereotype 	"EXE"
+		language   	"Visual Basic"))
+	physical_presentations 	(list unit_reference_list
+	    (object Module_Diagram "Main"
+		quid       	"6B2AA44B033A"
+		title      	"Main"
+		zoom       	100
+		max_height 	28350
+		max_width  	21600
+		origin_x   	0
+		origin_y   	0
+		items      	(list diagram_item_list
+		    (object ModView "Component View::Shop" "TaskType" "Specification" @53
+			location   	(256, 256)
+			label      	(object ItemLabel
+			    Parent_View 	@53
+			    location   	(221, 231)
+			    anchor_loc 	3
+			    nlines     	2
+			    max_width  	127
+			    label      	"Shop")
+			icon       	"EXE"
+			icon_style 	"Icon"
+			quidu      	"6B2AA4D302EC"
+			width      	228
+			autoResize 	TRUE
+			width      	228
+			height     	162)))))
+    process_structure 	(object Processes
+	quid       	"6B2AA44B02FF"
+	ProcsNDevs 	(list
+	    (object Process_Diagram "Deployment View"
+		quid       	"6B2AA44B0301"
+		title      	"Deployment View"
+		zoom       	100
+		max_height 	28350
+		max_width  	21600
+		origin_x   	0
+		origin_y   	0
+		items      	(list diagram_item_list)))))

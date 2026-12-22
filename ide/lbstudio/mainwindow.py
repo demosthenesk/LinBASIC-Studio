@@ -191,6 +191,13 @@ class MainWindow(QMainWindow):
         self.aitool_loaded = bool(self.S["addin_aitool_startup"])   # and the VB 6 Add-In Toolbar (22.1)
         self.tempmgr_loaded = bool(self.S["addin_tempmgr_startup"])   # and the VB 6 Template Manager (22.2)
         self.wizmgr_loaded = bool(self.S["addin_wizmgr_startup"])   # and the VB 6 Wizard Manager (22.3)
+        # Phase 60: the Visual Component Manager 6.0 (loaded on startup, as VB6 installs it) and the two add-ins of
+        # the Visual Modeler (the API and its menus)
+        self.vcm_loaded = bool(self.S["addin_vcm_startup"])
+        self.vmodeler_loaded = bool(self.S["addin_vmodeler_startup"])
+        self.vmmenus_loaded = bool(self.S["addin_vmmenus_startup"])
+        self.vcm_window = None
+        self.dock_vcm = None
         self.aitool = None
         self.res_editor = None
         self.res_sub = None
@@ -489,6 +496,10 @@ class MainWindow(QMainWindow):
         self.a_zoom_in.setShortcuts([QKeySequence("Ctrl+="), QKeySequence("Ctrl++")])
         self.a_zoom_out = self._act(zm, "Zoom &Out", lambda: self.code_zoom_step(-1), "Ctrl+-")
         self.a_zoom_reset = self._act(zm, "Zoom &Reset", lambda: self.code_zoom_step(0), "Ctrl+0")
+        # VB6: the last item of View when the Visual Component Manager is loaded (Phase 60, DEV-60 p60_v1)
+        self.sep_view_vcm = m.addSeparator()
+        self.a_view_vcm = self._act(m, "Visual Component &Manager", self.show_vcm,
+                                    icon=edicons.icon("component_manager"))
 
         m = mb.addMenu("&Project")             # VB6's Project menu (DEV-8/me1, picture 10)
         self.project_menu = m
@@ -684,6 +695,14 @@ class MainWindow(QMainWindow):
         self.sep_wizmgr = m.addSeparator()
         from .wizmgr import wizmgr_icon
         self.a_wizmgr = self._act(m, "Wizard Manager...", self.wizard_manager, icon=wizmgr_icon(16))
+        # the Visual Modeler Menus Add-In: Add-Ins > Visual Modeler > Reverse Engineering Wizard..., Browse Class
+        # Diagram, About Visual Modeler AddIn... (VB6 DEV-60 p60_o2b, Phase 60)
+        self.sep_vmod = m.addSeparator()
+        from .vmodeler import vmodeler_icon
+        self.m_vmodeler = m.addMenu(vmodeler_icon(16), "Visual Modeler")
+        self.a_vm_re = self._act(self.m_vmodeler, "&Reverse Engineering Wizard...", self.vm_reverse_engineering)
+        self.a_vm_browse = self._act(self.m_vmodeler, "&Browse Class Diagram", self.vm_browse_class_diagram)
+        self.a_vm_about = self._act(self.m_vmodeler, "About Visual Modeler AddIn...", self.vm_about)
 
         m = mb.addMenu("&Window")              # VB6 (DEV-8/me1, pictures 24, 37)
         self.window_menu = m
@@ -715,7 +734,7 @@ class MainWindow(QMainWindow):
                     elif not a.isSeparator() and a not in self.project_actions:
                         self.project_actions.append(a)
         keep = {self.a_view_output, self.a_view_immediate, self.a_view_locals, self.a_view_watch, self.a_view_project,
-                self.a_view_props, self.a_view_toolbox, self.a_objbrowser, self.a_options}
+                self.a_view_props, self.a_view_toolbox, self.a_objbrowser, self.a_options, self.a_view_vcm}
         self.project_actions = [a for a in self.project_actions if a not in keep]
         # always grey: not made by LinBASIC Studio yet, or not on these systems
         self.never_actions = [self.a_add_dhtml]
@@ -753,8 +772,8 @@ class MainWindow(QMainWindow):
                   self.a_view_toolbox):
             tb.addAction(a)
         self.a_data_view = self.a_view_dataview                                              # phase 12.3
-        self.a_vcm = QAction(edicons.icon("component_manager"), "Visual Component Manager", self)   # Enterprise:
-        self.a_vcm.setEnabled(False)                                                         # not made
+        self.a_vcm = QAction(edicons.icon("component_manager"), "Visual Component Manager", self)   # Phase 60
+        self.a_vcm.triggered.connect(self.show_vcm)
         tb.addAction(self.a_data_view)
         tb.addAction(self.a_vcm)
         tb.addAction(self.a_res_editor)         # the button of the VB 6 Resource Editor (when loaded)
@@ -2170,6 +2189,10 @@ class MainWindow(QMainWindow):
             menu.addSeparator()
             menu.addAction("Sa&ve Project", self.save_project)
             menu.addAction("&Remove Project", lambda: self.remove_project(q))
+            if self.vcm_loaded:                 # the Visual Component Manager (Phase 60, VB6 DEV-60 p60_o2u)
+                pub = menu.addMenu("P&ublish")
+                pub.addAction(edicons.icon("component_manager"), "&Source Files...", lambda: self.vcm_publish(False, q))
+                pub.addAction("&Build Outputs...", lambda: self.vcm_publish(True, q))
             menu.addSeparator()
             self._pe_add_menu(menu)
             menu.addSeparator()
@@ -2981,6 +3004,16 @@ class MainWindow(QMainWindow):
         wm = getattr(self, "_wizmgr", None)
         if not self.wizmgr_loaded and wm is not None and not getattr(self, "_wizmgr_external", False):
             wm.close()                          # (unloading the add-in closes its window)
+        # the Visual Component Manager (Phase 60): View > Visual Component Manager and the button of the Standard
+        # toolbar; unloaded, its window goes
+        for a in (self.sep_view_vcm, self.a_view_vcm):
+            a.setVisible(bool(self.vcm_loaded))
+        self.a_vcm.setEnabled(bool(self.vcm_loaded))
+        if not self.vcm_loaded and self.dock_vcm is not None and not getattr(self, "_vcm_external", False):
+            self.dock_vcm.hide()
+        # the Visual Modeler Menus Add-In: the submenu Visual Modeler of Add-Ins
+        for a in (self.sep_vmod, self.m_vmodeler.menuAction()):
+            a.setVisible(bool(self.vmmenus_loaded))
         from .aitoolbar import AddInToolbar     # the VB 6 Add-In Toolbar (phase 22.1)
         if self.aitool is None:
             self.aitool = AddInToolbar(self)
@@ -3011,7 +3044,52 @@ class MainWindow(QMainWindow):
                 (R.PPWIZ, self.a_ppwiz.icon(), self.property_page_wizard),
                 (R.ADDIN, self.a_res_editor.icon(), ext("_res_external", self.show_res_editor)),
                 (R.TEMPMGR, self.a_snippet.icon(), lambda: self.template_manager("code")),
-                (R.WIZMGR, self.a_wizmgr.icon(), ext("_wizmgr_external", self.wizard_manager))]
+                (R.WIZMGR, self.a_wizmgr.icon(), ext("_wizmgr_external", self.wizard_manager)),
+                (R.VCM, self.a_vcm.icon(), ext("_vcm_external", self.show_vcm)),
+                (R.VMOD, self.m_vmodeler.icon(), lambda: self.visual_modeler())]
+
+    # ------------------------------------------------------------ the Visual Component Manager (Phase 60)
+    def show_vcm(self):
+        """View > Visual Component Manager: its window, docked above the code windows as VB6's"""
+        from PyQt6.QtWidgets import QDockWidget
+        from .vcm import VCMWindow, TITLE
+        if self.vcm_window is None:
+            self.vcm_window = VCMWindow(self, quiet=getattr(self, "_vcm_quiet", False))
+            d = QDockWidget(TITLE, self)
+            d.setObjectName("VisualComponentManager")
+            d.setWidget(self.vcm_window)
+            self.addDockWidget(Qt.DockWidgetArea.TopDockWidgetArea, d)
+            self.dock_vcm = d
+        self.dock_vcm.show()
+        self.dock_vcm.raise_()
+        return self.vcm_window
+
+    def vcm_publish(self, outputs=False, project=None):
+        """Project Explorer > Publish > Source Files... / Build Outputs... (VB6 DEV-60 p60_o2u)"""
+        q = project or self.project
+        if q is None:
+            return None
+        self._sync_editors()
+        return self.show_vcm().publish_project(q, outputs)
+
+    # ------------------------------------------------------------ the Visual Modeler (Phase 60)
+    def visual_modeler(self, path=None, model=None):
+        """a Visual Modeler window (a model of the user, or a new one)"""
+        from . import vmodeler
+        return vmodeler.open_window(self, model=model, path=path, quiet=getattr(self, "_vmodeler_quiet", False))
+
+    def vm_reverse_engineering(self):
+        """Add-Ins > Visual Modeler > Reverse Engineering Wizard..."""
+        from . import vmodeler
+        return vmodeler.reverse_engineering_wizard(self, quiet=getattr(self, "_vmodeler_quiet", False))
+
+    def vm_browse_class_diagram(self):
+        from . import vmodeler
+        return vmodeler.browse_class_diagram(self, quiet=getattr(self, "_vmodeler_quiet", False))
+
+    def vm_about(self):
+        from . import vmodeler
+        vmodeler.about(self)
 
     def wizard_manager(self):
         """Add-Ins > Wizard Manager... (phase 22.3, wizmgr.py)"""

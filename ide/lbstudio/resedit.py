@@ -46,6 +46,9 @@ APIVIEW = "VB 6 API Viewer"             # phase 9.4 (DEV-9 api-w: Add-Ins > API 
 AITOOL = "VB 6 Add-In Toolbar"            # phase 22.1 (DEV-22/addins: the toolbar "Add-In Toolbar")
 TEMPMGR = "VB 6 Template Manager"          # phase 22.2 (Tools > Add Code Snippet, Add Menu, Add Control Set)
 WIZMGR = "VB 6 Wizard Manager"             # phase 22.3 (Add-Ins > Wizard Manager...)
+VCM = "Visual Component Manager 6.0"       # Phase 60 (View > Visual Component Manager; Publish in the Project Explorer)
+VMOD = "Visual Modeler Add-In"             # Phase 60 (the Visual Modeler's connection: its wizards need it)
+VMMENUS = "Visual Modeler Menus Add-In"    # Phase 60 (Add-Ins > Visual Modeler)
 NOT_HERE = " Not part of LinBASIC Studio."
 # the add-ins of VB6 that LinBASIC Studio does not have (decision of the user, 2026-12-07): in the list, grey
 ADDINS = [("DTC Framework Registrar", "Registers the Design-Time Controls of web pages." + NOT_HERE), (PDW, PDW),
@@ -68,9 +71,14 @@ ADDINS = [("DTC Framework Registrar", "Registers the Design-Time Controls of web
                     "of the templates into a form or a module (Template Manager)"),
           (WIZMGR, "Makes a wizard project and manages the steps of its wizard (Wizard Manager)"),
           ("VB T-SQL Debugger", "Debugs the stored procedures of SQL Server." + NOT_HERE),
-          ("Visual Component Manager 6.0", "Publishes and finds components in a repository." + NOT_HERE),
-          ("Visual Modeler Add-In", "Visual Modeler." + NOT_HERE),
-          ("Visual Modeler Menus Add-In", "The menus of Visual Modeler." + NOT_HERE)]
+          (VCM, "Visual Component Manager is a tool for publishing, sharing, and reusing software components: "
+                "projects, forms, classes, modules, user controls, templates, models and documents. It publishes your "
+                "source code or built programs to a repository, where they can be found, described with keywords and "
+                "added to your projects (View > Visual Component Manager, Publish in the Project Explorer)"),
+          (VMOD, "The connection of the Visual Modeler to the projects: reverse engineering of the classes of a project "
+                 "into a UML model and code generation from the model (Visual Modeler)"),
+          (VMMENUS, "Adds Visual Modeler to the Add-Ins menu: Reverse Engineering Wizard, Browse Class Diagram (Visual "
+                    "Modeler Menus)")]
 
 
 def short_list(combo):
@@ -287,7 +295,11 @@ class AddInManagerDialog(QDialog):
                       APIVIEW: [bool(main.apiviewer_loaded), bool(S["addin_apiviewer_startup"]), False],
                       AITOOL: [bool(main.aitool_loaded), bool(S["addin_aitool_startup"]), False],
                       TEMPMGR: [bool(main.tempmgr_loaded), bool(S["addin_tempmgr_startup"]), False],
-                      WIZMGR: [bool(main.wizmgr_loaded), bool(S["addin_wizmgr_startup"]), False]}
+                      WIZMGR: [bool(main.wizmgr_loaded), bool(S["addin_wizmgr_startup"]), False],
+                      VCM: [bool(getattr(main, "vcm_loaded", False)), bool(S["addin_vcm_startup"]), False],
+                      VMOD: [bool(getattr(main, "vmodeler_loaded", False)), bool(S["addin_vmodeler_startup"]), False],
+                      VMMENUS: [bool(getattr(main, "vmmenus_loaded", False)), bool(S["addin_vmmenus_startup"]),
+                                False]}
         # the add-ins of the user (phase 12.5): registered by Make of an add-in project, among VB6's in the order of
         # their names (VB6 oracle 12.5/addinmgr-1: "My Add-In" after "DTC Framework Registrar")
         from . import addinhost as AH
@@ -411,6 +423,12 @@ class AddInManagerDialog(QDialog):
         loaded, startup, _ = self.state[WIZMGR]
         self.main.wizmgr_loaded = loaded
         self.main.S["addin_wizmgr_startup"] = startup
+        for key, attr, setting in ((VCM, "vcm_loaded", "addin_vcm_startup"),
+                                   (VMOD, "vmodeler_loaded", "addin_vmodeler_startup"),
+                                   (VMMENUS, "vmmenus_loaded", "addin_vmmenus_startup")):   # (Phase 60)
+            loaded, startup, _ = self.state[key]
+            setattr(self.main, attr, loaded)
+            self.main.S[setting] = startup
         # the add-ins of the user: Load on Startup / Command Line kept; Loaded / Unloaded now (OnConnection with
         # ext_cm_AfterStartup, OnDisconnection with ext_dm_UserClosed)
         from . import addinhost as AH

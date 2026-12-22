@@ -977,11 +977,11 @@ class VBProject:
         if any(k.strip() == m.kind and v is not None and m.rel.lower() in v.lower() for k, v in entries):
             return
         value = m.rel if m.kind in ("Form", "UserControl", "PropertyPage", "UserDocument", "Designer") else f"{m.name}; {m.rel}"
-        # after the last member line, as VB6 writes them
+        # after the last member line, as VB6 writes them (and after a RelatedDoc: VB-TESTS/DEV-60 gc1, Phase 60)
         last = -1
         for i, (k, v) in enumerate(entries):
             if v is not None and k.strip() in ("Reference", "Object", "Form", "Module", "Class", "UserControl",
-                                                "PropertyPage", "UserDocument", "Designer"):
+                                                "PropertyPage", "UserDocument", "Designer", "RelatedDoc"):
                 last = i
         entries.insert(last + 1, [m.kind, value])
 
