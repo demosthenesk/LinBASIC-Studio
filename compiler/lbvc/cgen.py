@@ -3616,11 +3616,13 @@ class Compiler:
 
     def check_init(self):
         """the run-time switches of the code VB6 makes: Remove Floating Point Error Checks; the code page of the
-        project ([LinBASIC] CodePage of the .vbp): the ANSI code page of the program on Linux"""
+        project ([LinBASIC] CodePage of the .vbp): the ANSI code page of the program on Linux; its Theme"""
         cp = getattr(self, 'project_cp', 0)
+        th = getattr(self, 'project_theme', 0)   # [LinBASIC] Theme: 1 dark, 2 system (0 light: the runtime's default)
         return (['    vb_fpchecks = 0;'] if self.order[0] != 'pcode' and self.order[3] else []) + \
                (['    vb_lasterr_keep = 1;'] if self.order[0] == 'pcode' else []) + \
-               ([f'    vb_project_codepage({cp});'] if cp else [])
+               ([f'    vb_project_codepage({cp});'] if cp else []) + \
+               ([f'    vb_project_theme({th});'] if th else [])
 
     def entry_point(self):
         if self.component:

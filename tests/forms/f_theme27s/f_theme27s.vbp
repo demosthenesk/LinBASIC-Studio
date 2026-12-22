@@ -1,0 +1,9 @@
+Type=Exe
+Form=F.frm
+Startup="F"
+ExeName32="f_theme27s.exe"
+Name="f_theme27s"
+CompilationType=0
+
+[LinBASIC]
+Theme=System

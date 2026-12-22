@@ -1,0 +1,9 @@
+Type=Exe
+Form=F.frm
+Startup="F"
+ExeName32="f_theme27d.exe"
+Name="f_theme27d"
+CompilationType=0
+
+[LinBASIC]
+Theme=Dark

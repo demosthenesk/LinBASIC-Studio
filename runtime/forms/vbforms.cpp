@@ -161,13 +161,19 @@ static QApplication *app;
 static void install_filters();
 static bool dark_theme;                         /* the system has a dark theme (ensure_app) */
 
-/* is the theme of the system dark? LBVC_THEME=light|dark first; then Windows: AppsUseLightTheme; Linux:
- * GTK_THEME, MATE / Cinnamon, GNOME's color-scheme / gtk-theme, KDE, and what Qt knows (6.5 and later) */
+/* are the program's windows dark? LBVC_THEME=light|dark|system first, then the project's [LinBASIC] Theme (Light when
+ * the .vbp says nothing: the colors of Windows, as VB6 shows them on a dark desktop too); System: the system's theme -
+ * Windows: AppsUseLightTheme; Linux: GTK_THEME, MATE / Cinnamon, GNOME's color-scheme / gtk-theme, KDE, and what Qt
+ * knows (6.5 and later) */
 static bool system_dark()
 {
     QByteArray env = qgetenv("LBVC_THEME").toLower();
     if (env == "dark") return true;
     if (env == "light") return false;
+    if (env != "system") {
+        int t = vb_project_theme_get();
+        if (t != 2) return t == 1;
+    }
 #ifdef _WIN32
     QSettings w("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
                 QSettings::NativeFormat);
@@ -258,9 +264,10 @@ static void ensure_app()
         }
         QApplication::setWindowIcon(ic);
     }
-    /* the colors of the program follow the theme of the system (light: the colors of Windows, as VB6 shows
-     * them; dark: a dark set of the same system colors). The Fusion style draws with the palette, so that a
-     * control does not mix a dark style with light colors. LBVC_THEME=light|dark chooses it by hand. */
+    /* the colors of the program: light (the colors of Windows, as VB6 shows them) unless the project's [LinBASIC]
+     * Theme says Dark (a dark set of the same system colors) or System (as the theme of the system is). The Fusion
+     * style draws with the palette, so that a control does not mix a dark style with light colors.
+     * LBVC_THEME=light|dark|system chooses it by hand. */
     dark_theme = system_dark();
 #ifndef _WIN32
     if (QStyle *st = QStyleFactory::create("Fusion")) QApplication::setStyle(st);
@@ -427,6 +434,7 @@ struct Gfx {
     double cx = 0, cy = 0;                      /* CurrentX, CurrentY */
     bool autoredraw = false, fonttransparent = true, clipcontrols = true;
     bool grow_failed = false;                   /* the picture could not grow to the size (no memory for it): VB6's 480 */
+    bool capped = false;                        /* the picture is limited to the desktop's size (no memory for all of it) */
     VFont *font = nullptr;
     QImage pic;                                 /* the Picture: the background that Cls restores */
     vb_i32 picdib = 0;                          /* the Picture is a bitmap of the program (OleCreatePictureIndirect of
@@ -464,10 +472,32 @@ static void gfx_resize(Gfx *g, int pw, int ph)
     int ow = g->img.width(), oh = g->img.height();
     g->pw = pw; g->ph = ph;
     if (pw > ow || ph > oh || g->img.isNull()) {
-        QImage n(std::max(pw, ow), std::max(ph, oh), g->transparent ? QImage::Format_ARGB32_Premultiplied : QImage::Format_RGB32);
+        const QImage::Format fmt = g->transparent ? QImage::Format_ARGB32_Premultiplied : QImage::Format_RGB32;
+        /* VBRT_GFX_MAXMB (tests): a picture bigger than that many MB can't be made, as in a 32-bit program */
+        static const long long maxmb = qEnvironmentVariableIsSet("VBRT_GFX_MAXMB") ? qgetenv("VBRT_GFX_MAXMB").toLongLong() : -1;
+        auto make = [&](int w, int h) {
+            if (maxmb >= 0 && (long long)w * h * 4 > maxmb * 1024 * 1024) return QImage();
+            return QImage(w, h, fmt);
+        };
+        QImage n;
+        if (!g->capped) n = make(std::max(pw, ow), std::max(ph, oh));
+        if (n.isNull()) {
+            /* too big for the memory of a 32-bit program (VB6 keeps an AutoRedraw picture as a bitmap of GDI, outside the
+               program's 2 GB: FtaGuy's ModernWindowChrome sized in twips on a form in pixels, 10200 x 11235 pixels, works
+               there): the picture covers what can be on the screen at once - at most the size of the whole desktop - and
+               the rest of the control shows its BackColor (drawing there is clipped) */
+            QRect vs;
+            for (QScreen *s : QGuiApplication::screens()) vs |= s->geometry();
+            int cw = std::max(ow, std::min(std::max(pw, ow), std::max(1, vs.width())));
+            int ch = std::max(oh, std::min(std::max(ph, oh), std::max(1, vs.height())));
+            if (cw <= ow && ch <= oh && !g->img.isNull()) {   /* (as big as that already) */
+                g->capped = true; g->grow_failed = false; gfx_rescale(g); return;
+            }
+            if (cw < std::max(pw, ow) || ch < std::max(ph, oh)) { n = make(cw, ch); g->capped = !n.isNull(); }
+        }
         g->grow_failed = n.isNull();
-        if (n.isNull()) {                       /* too big for the memory (a 32-bit program): the picture it has stays,
-                                                   AutoRedraw's hDC then gives 480 "Can't create AutoRedraw image" (VB6) */
+        if (n.isNull()) {                       /* not even that: the picture it has stays, AutoRedraw's hDC then gives
+                                                   480 "Can't create AutoRedraw image" (VB6) */
             gfx_rescale(g);
             return;
         }
@@ -688,6 +718,8 @@ static vbvar gfx_member(Gfx *g, const std::string &n, bool set, vbvar val, int a
     if (n == "point") {
         int x = ipx(px_x(g, arg_d(argc, argv, 0))), y = ipx(px_y(g, arg_d(argc, argv, 1)));
         if (x < 0 || y < 0 || x >= g->pw || y >= g->ph) return vb_v_l(-1);
+        if (x >= g->img.width() || y >= g->img.height()) return vb_v_l((vb_i32)vbcolor(qcolor(g->back).rgb()));   /* (past a
+                                                   picture limited to the desktop's size: gfx_resize) */
         return vb_v_l((vb_i32)vbcolor(g->img.pixel(x, y)));
     }
     if (n == "textwidth" || n == "textheight") {

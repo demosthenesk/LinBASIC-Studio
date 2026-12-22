@@ -29,6 +29,17 @@
 > layout, an object passed `ByRef` to a method of an interface is that interface, and `TypeName` of a COM object
 > with no type information is "Unknown"; 64-bit Windows: the byte count of `CopyMemory` / `ZeroMemory` /
 > `FillMemory` is never taken for a `VarPtr` number (1048576 is one).
+> Then: **the theme of a program's windows is the project's**, `Theme=Light|Dark|System` in the `[LinBASIC]`
+> section at the end of the `.vbp` (as `Subsystem` and `CodePage`; VB6 opens, makes and saves such a project and
+> keeps the section), chosen in **Project → Properties → Make → Theme**. **Light is the default**: a program shows
+> the colors of Windows, as VB6 shows them, also on a dark desktop (before, every program followed a dark theme of
+> the system); Dark is a dark set of the same system colors; System follows the theme of the computer where it runs.
+> `LBVC_THEME=light|dark|system` still decides at run time. **A very big AutoRedraw picture** (a user control moved
+> in twips on a form in pixels: 10200 x 11235 pixels, 458 MB) no longer fails with 480 "Can't create AutoRedraw
+> image" in a 32-bit program where VB6 runs it (VB6 keeps the picture as a bitmap of GDI, outside the program's
+> 2 GB): when there is no memory for all of it, the picture covers the size of the whole desktop - what can be on the
+> screen at once - and drawing past that is clipped; its real hDC on Windows needs only the picture and the bits
+> (no more copies of them); 480 stays for a picture that can't be made even so.
 >
 > **2.1.8**: **ActiveX Documents** (Phase 56): ActiveX Document DLL and EXE projects with their user
 > documents (`.dob`), as VB6 makes them. On Linux the program is a document host of its own that opens the `.vbd`
@@ -5407,8 +5418,8 @@ network and no access to your desktop session or your screen.
   height of the grid, as GRID32.OCX does.
 * **Printing:** the page is drawn at the printer's resolution up to 600 dpi; `TextWidth` follows the
   fonts of the computer (GDI's hinted widths differ by a pixel or two); `PrintForm` prints what the form
-  shows (also the AutoRedraw drawing of a PictureBox, which VB6 leaves out) in the colours of the system's
-  theme.
+  shows (also the AutoRedraw drawing of a PictureBox, which VB6 leaves out) in the colours of the program's
+  theme (`[LinBASIC] Theme`, light by default).
 * **Databases:** the ISAMs Btrieve, Exchange, Lotus WKS and Paradox 7 are not supported; a database made with
   `CreateDatabase` is not secured by the workgroup, and the system tables of a workgroup file are listed but cannot be
   read with `SELECT`. HTML: a field whose name is in the header twice is not named `Table.Field` as Jet names it in a

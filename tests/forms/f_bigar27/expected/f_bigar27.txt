@@ -1,0 +1,7 @@
+move  0  10200  11235 
+hdc  0 True
+line  0 
+point FF F0F0F0 F0F0F0
+getpixel FF
+far F0F0F0
+cls  0  F0F0F0

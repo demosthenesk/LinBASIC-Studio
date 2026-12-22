@@ -584,6 +584,7 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
     addin = []
     console_prj = False
     project_cp = 0
+    project_theme = 0
     case_files = []                               # (casing.py: the files in the order of the project)
     if len(inputs) == 1 and _is_vbp(inputs[0]):
         pr = load_project(inputs[0], encoding)
@@ -593,6 +594,7 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
         name = pr.name
         console_prj = pr.console
         project_cp = codepage_number(pr.codepage)
+        project_theme = pr.theme
         exe = os.path.splitext(os.path.basename(pr.exe_name))[0]
         app = {'title': pr.get('Title', name), 'exename': exe,
                'major': int(pr.get('MajorVer', '1') or 1), 'minor': int(pr.get('MinorVer', '0') or 0),
@@ -786,6 +788,7 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
     comp.on_demand = bool(debug or ide) and os.environ.get('LBVC_NO_ON_DEMAND') != '1'   # Compile On Demand, as a run in the VB6 IDE
     comp.on_demand_warn = not ide
     comp.project_cp = project_cp
+    comp.project_theme = project_theme
     csrc = CSource(comp.compile())
     csrc.console = bool(console_prj) or os.environ.get('LBVC_CONSOLE', '') not in ('', '0')
     csrc.plugin_host = os.environ.get('LBVC_PLUGIN_HOST', '') not in ('', '0') or bool(

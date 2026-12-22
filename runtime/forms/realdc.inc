@@ -189,7 +189,27 @@ struct RealDC {
     int w = 0, h = 0;
     std::vector<unsigned char> last;            /* the bits as the picture has them */
     QImage shadow;                              /* the picture as the bits have it */
+    /* a big picture (more than RDC_LEAN bytes: no room for two more copies in a 32-bit program): a hash of each row
+       of the bits and of the picture instead of the copies - what changed is copied a whole row at a time */
+    bool lean = false;
+    std::vector<uint64_t> lasth, shadowh;
 };
+static const size_t RDC_LEAN = (size_t)64 << 20;
+static uint64_t rdc_hrow(const unsigned char *p, int w)    /* a row of w pixels */
+{
+    uint64_t h = 0x9E3779B97F4A7C15ull ^ (uint64_t)w;
+    const vb_u32 *q = (const vb_u32 *)p;
+    for (int i = 0; i < w; i++) { h ^= q[i] + 0x9E3779B97F4A7C15ull + (h << 6) + (h >> 2); h *= 0xFF51AFD7ED558CCDull; }
+    return h;
+}
+static void rdc_hashes(Gfx *g, RealDC &r)       /* (lean) both rows as they are now */
+{
+    r.lasth.resize(r.h); r.shadowh.resize(r.h);
+    for (int y = 0; y < r.h; y++) {
+        r.lasth[y] = rdc_hrow(r.bits + (size_t)y * r.w * 4, r.w);
+        r.shadowh[y] = rdc_hrow(g->img.constScanLine(y), r.w);
+    }
+}
 static std::map<Gfx *, RealDC> realdcs;
 /* a transparent user control (Gfx::transparent): its Paint is drawn on black and on white, and the two give the alpha
    of each pixel (GDI leaves the alpha bytes of a DIB alone; AlphaBlend and GDI+ blend with what is there) */
@@ -204,17 +224,39 @@ static bool rdc_alloc(Gfx *g, RealDC &r)
     bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
     void *bits = nullptr;
     HBITMAP bm = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if ((!bm || !bits) && !g->img.isNull()) {
+        /* no room for the bits beside the picture (a 32-bit program): the picture keeps what can be on the screen at once
+           - at most the size of the whole desktop (gfx_resize) - and the bits are of that size */
+        if (bm) { DeleteObject(bm); bm = nullptr; }
+        QRect vs;
+        for (QScreen *s : QGuiApplication::screens()) vs |= s->geometry();
+        int cw = std::min(w, std::max(1, vs.width())), ch = std::min(h, std::max(1, vs.height()));
+        if (cw < w || ch < h) {
+            QImage small = g->img.copy(0, 0, cw, ch);
+            if (!small.isNull()) {
+                g->img = small;
+                g->capped = true;
+                w = cw; h = ch;
+                bi.bmiHeader.biWidth = w; bi.bmiHeader.biHeight = -h;
+                bits = nullptr;
+                bm = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+            }
+        }
+    }
     if (!bm || !bits) { if (bm) DeleteObject(bm); return false; }
-    /* the copies it keeps (the bits as the picture has them, the picture as the bits have it): a picture too big for
-       the memory of a 32-bit program (FtaGuy's ModernWindowChrome sized in twips on a form in pixels: 10200 x 11235
-       pixels, 458 MB each) - no real DC, as when the DIB can't be made (VB6: error 480 at its hDC) */
+    /* the copies it keeps (the bits as the picture has them, the picture as the bits have it); a big picture (FtaGuy's
+       ModernWindowChrome sized in twips on a form in pixels: 10200 x 11235 pixels, 458 MB) keeps a hash of each row
+       instead (lean), so that it needs only the picture and the bits, as VB6 needs only its bitmap */
     std::vector<unsigned char> last;
     QImage shadow;
-    try { last.assign((unsigned char *)bits, (unsigned char *)bits + (size_t)w * h * 4); } catch (...) { last.clear(); }
-    if (last.size() == (size_t)w * h * 4) shadow = g->img.copy();
-    if (last.size() != (size_t)w * h * 4 || (!g->img.isNull() && shadow.size() != g->img.size())) {
-        DeleteObject(bm);
-        return false;
+    const bool lean = (size_t)w * h * 4 > RDC_LEAN;
+    if (!lean) {
+        try { last.assign((unsigned char *)bits, (unsigned char *)bits + (size_t)w * h * 4); } catch (...) { last.clear(); }
+        if (last.size() == (size_t)w * h * 4) shadow = g->img.copy();
+        if (last.size() != (size_t)w * h * 4 || (!g->img.isNull() && shadow.size() != g->img.size())) {
+            DeleteObject(bm);
+            return false;
+        }
     }
     if (!r.dc) r.dc = CreateCompatibleDC(nullptr);
     HGDIOBJ prev = SelectObject(r.dc, bm);
@@ -225,6 +267,13 @@ static bool rdc_alloc(Gfx *g, RealDC &r)
         vb_u32 *dl = (vb_u32 *)(r.bits + (size_t)y * w * 4);
         for (int x = 0; x < std::min(w, g->img.width()); x++) dl[x] = g->transparent ? rdc_pix(g, sl[x]) : sl[x];
     }
+    r.lean = lean;
+    if (lean) {
+        std::vector<unsigned char>().swap(r.last); r.shadow = QImage();
+        rdc_hashes(g, r);
+        return true;
+    }
+    r.lasth.clear(); r.shadowh.clear();
     r.last.swap(last);
     r.last.assign(r.bits, r.bits + (size_t)w * h * 4);
     r.shadow = shadow;
@@ -234,8 +283,20 @@ static bool rdc_alloc(Gfx *g, RealDC &r)
    nothing is copied between them until it can) */
 static bool rdc_ok(Gfx *g, const RealDC &r)
 {
-    return r.bits && r.w == g->img.width() && r.h == g->img.height() && r.shadow.width() == r.w &&
-           r.shadow.height() == r.h && r.last.size() == (size_t)r.w * r.h * 4;
+    if (!r.bits || r.w != g->img.width() || r.h != g->img.height()) return false;
+    if (r.lean) return r.lasth.size() == (size_t)r.h && r.shadowh.size() == (size_t)r.h;
+    return r.shadow.width() == r.w && r.shadow.height() == r.h && r.last.size() == (size_t)r.w * r.h * 4;
+}
+static bool rdc_changed(const RealDC &r)        /* did a DLL draw into the bits since they were last read? */
+{
+    if (!r.bits) return false;
+    if (r.lean) {
+        if (r.lasth.size() != (size_t)r.h) return false;
+        for (int y = 0; y < r.h; y++) if (rdc_hrow(r.bits + (size_t)y * r.w * 4, r.w) != r.lasth[y]) return true;
+        return false;
+    }
+    size_t n = (size_t)r.w * r.h * 4;
+    return r.last.size() == n && memcmp(r.last.data(), r.bits, n);
 }
 static void rdc_in(Gfx *g)                      /* what a DLL drew into the DIB: into the picture */
 {
@@ -245,6 +306,18 @@ static void rdc_in(Gfx *g)                      /* what a DLL drew into the DIB:
     RealDC &r = it->second;
     if (r.w != g->img.width() || r.h != g->img.height()) { rdc_alloc(g, r); return; }   /* (resized: a new DIB) */
     if (g->transparent || !rdc_ok(g, r)) return;   /* (its Paint: rdc_paint2) */
+    if (r.lean) {
+        for (int y = 0; y < r.h; y++) {
+            const unsigned char *b = r.bits + (size_t)y * r.w * 4;
+            uint64_t hv = rdc_hrow(b, r.w);
+            if (hv == r.lasth[y]) continue;
+            QRgb *dl = (QRgb *)g->img.scanLine(y);
+            const vb_u32 *sl = (const vb_u32 *)b;
+            for (int x = 0; x < r.w; x++) dl[x] = 0xFF000000u | (sl[x] & 0xFFFFFF);
+            r.lasth[y] = hv; r.shadowh[y] = rdc_hrow((const unsigned char *)dl, r.w);
+        }
+        return;
+    }
     size_t n = (size_t)r.w * r.h * 4;
     if (r.last.size() == n && !memcmp(r.last.data(), r.bits, n)) return;
     for (int y = 0; y < r.h; y++) {
@@ -263,6 +336,17 @@ static void rdc_out(Gfx *g)                     /* what the runtime drew: into t
     RealDC &r = it->second;
     if (r.w != g->img.width() || r.h != g->img.height()) { rdc_alloc(g, r); return; }
     if (!rdc_ok(g, r)) return;
+    if (r.lean) {
+        for (int y = 0; y < r.h; y++) {
+            const QRgb *now = (const QRgb *)g->img.constScanLine(y);
+            uint64_t hv = rdc_hrow((const unsigned char *)now, r.w);
+            if (hv == r.shadowh[y]) continue;
+            vb_u32 *dl = (vb_u32 *)(r.bits + (size_t)y * r.w * 4);
+            for (int x = 0; x < r.w; x++) dl[x] = rdc_pix(g, now[x]);
+            r.shadowh[y] = hv; r.lasth[y] = rdc_hrow((const unsigned char *)dl, r.w);
+        }
+        return;
+    }
     bool any = false;
     for (int y = 0; y < r.h; y++) {
         const QRgb *now = (const QRgb *)g->img.constScanLine(y), *was = (const QRgb *)r.shadow.constScanLine(y);
@@ -282,6 +366,7 @@ static bool rdc_fill(Gfx *g, vb_u32 c)         /* the DIB of a transparent user 
     if (!rdc_ok(g, r)) return false;
     vb_u32 *b = (vb_u32 *)r.bits;
     for (size_t i = 0, n = (size_t)r.w * r.h; i < n; i++) b[i] = c;
+    if (r.lean) { rdc_hashes(g, r); return true; }
     r.last.assign(r.bits, r.bits + (size_t)r.w * r.h * 4);
     r.shadow = g->img.copy();
     return true;
@@ -295,7 +380,8 @@ static void rdc_paint2(Gfx *g, const std::function<void()> &paint, const std::fu
     if (it == realdcs.end()) return;
     RealDC &r = it->second;
     if (!rdc_ok(g, r)) return;
-    std::vector<vb_u32> blk((vb_u32 *)r.bits, (vb_u32 *)r.bits + (size_t)r.w * r.h);   /* (the Paint just made on black) */
+    std::vector<vb_u32> blk;                    /* (the Paint just made on black) */
+    try { blk.assign((vb_u32 *)r.bits, (vb_u32 *)r.bits + (size_t)r.w * r.h); } catch (...) { return; }
     reset();
     rdc_fill(g, 0x00FFFFFFu);
     paint();
@@ -316,6 +402,7 @@ static void rdc_paint2(Gfx *g, const std::function<void()> &paint, const std::fu
             dl[x] = qRgba(rr, gg, bb, a);       /* (premultiplied: the color on black) */
         }
     }
+    if (q.lean) { rdc_hashes(g, q); return; }
     q.last.assign(q.bits, q.bits + (size_t)q.w * q.h * 4);
     q.shadow = g->img.copy();
 }
@@ -333,9 +420,7 @@ static vb_i32 rdc_hdc(Gfx *g)                   /* the hDC of a picture: a real 
             rdc_timer = new QTimer(app);
             QObject::connect(rdc_timer, &QTimer::timeout, []() {
                 for (auto &e : realdcs) {
-                    RealDC &r = e.second;
-                    size_t n = (size_t)r.w * r.h * 4;
-                    if (r.bits && r.last.size() == n && memcmp(r.last.data(), r.bits, n)) { rdc_in(e.first); if (e.first->w) e.first->w->update(); }
+                    if (rdc_changed(e.second)) { rdc_in(e.first); if (e.first->w) e.first->w->update(); }
                 }
             });
             rdc_timer->start(100);

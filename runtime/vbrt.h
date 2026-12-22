@@ -1274,6 +1274,8 @@ vbs vb_pr_take(vb_i32 *newline);               /* the text of a Print method (vb
 /* ---- program ----------------------------------------------------------- */
 void vb_init(int argc, char **argv);
 void vb_project_codepage(int cp);           /* [LinBASIC] CodePage of the .vbp: the ANSI code page on Linux */
+void vb_project_theme(int t);             /* [LinBASIC] Theme of the .vbp: 0 light (default, as VB6), 1 dark, 2 system */
+int vb_project_theme_get(void);
 
 /* ---- the debugger (lbvc --debug, debug.c) ----------------------------- */
 typedef struct vb_dbgvar { const char *name; vb_i32 vt; void *p; } vb_dbgvar;  /* vt: VT_*, VT_ARRAY|elem (p: vbarr), 36 a Type */

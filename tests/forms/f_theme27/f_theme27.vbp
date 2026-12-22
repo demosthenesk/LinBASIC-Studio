@@ -1,0 +1,6 @@
+Type=Exe
+Form=F.frm
+Startup="F"
+ExeName32="f_theme27.exe"
+Name="f_theme27"
+CompilationType=0

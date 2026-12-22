@@ -1,0 +1,6 @@
+Type=Exe
+Form=F.frm
+Startup="F"
+ExeName32="f_bigar27.exe"
+Name="f_bigar27"
+CompilationType=0

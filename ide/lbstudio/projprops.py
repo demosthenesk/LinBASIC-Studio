@@ -142,6 +142,7 @@ def read(vbp, modules=(), path=None):
         "console": (_section(vbp, "LinBASIC", "Subsystem") or "").strip().lower() == "console",
         "plugin": (_section(vbp, "LinBASIC", "Plugin") or "").strip().lower() in ("1", "true", "yes"),
         "plugin_host": (_section(vbp, "LinBASIC", "PluginHost") or "").strip().lower() in ("1", "true", "yes"),
+        "theme": {"dark": "Dark", "system": "System"}.get((_section(vbp, "LinBASIC", "Theme") or "").strip().lower(), "Light"),
         "ui": any(k in UI_KINDS for k, _ in modules),
     }
     opt = g("DebugStartupOption")
@@ -251,6 +252,9 @@ def write(vbp, old, s, visited):
             # exports its runtime to the plug-ins it loads
             vbp.section_set("LinBASIC", "Plugin", "1" if s.get("plugin") else None)
             vbp.section_set("LinBASIC", "PluginHost", "1" if s.get("plugin_host") else None)
+            # the theme of the program's windows: Light (the colors of Windows, as VB6) is written as nothing
+            th = s.get("theme", "Light")
+            vbp.section_set("LinBASIC", "Theme", th if th in ("Dark", "System") else None)
     else:
         put(vbp, "Command32", s["command"], quote=True)
     put(vbp, "CompatibleMode", str(s["compat"]), quote=True)

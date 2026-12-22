@@ -1,0 +1,6 @@
+f_bigar27: an AutoRedraw PictureBox of 10200 x 11235 pixels (as a user control moved in twips on a form in pixels).
+VBRT_GFX_MAXMB=100 (env.txt) makes the runtime fail pictures above 100 MB, as a 32-bit program without room for
+458 MB does: the picture then covers the size of the desktop (offscreen: 800 x 600), drawing past it is clipped
+("far" = BackColor), hDC and Line work. VB6 itself depends on the machine: VB-TESTS/FTA27/big on Win7-32 gives 480
+at hDC and Line; a user's Windows 11 runs such a control (VB6 keeps its AutoRedraw picture as a GDI bitmap). The
+expected output is LinBASIC's, not VB6's.

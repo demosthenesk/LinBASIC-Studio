@@ -1142,6 +1142,11 @@ void vb_project_codepage(int cp)
     (void)cp;
 #endif
 }
+/* the theme of the project's windows ([LinBASIC] Theme of the .vbp, called by main after vb_init): 0 light (as VB6, also
+ * when the .vbp says nothing), 1 dark, 2 the system's; LBVC_THEME=light|dark|system says otherwise (vbforms.cpp) */
+static int g_theme;
+void vb_project_theme(int t) { g_theme = t; }
+int vb_project_theme_get(void) { return g_theme; }
 const char *vb_argv0(void) { return g_argc > 0 ? g_argv[0] : "program"; }
 int vb_main_args(char ***argv) { *argv = g_argv; return g_argc; }   /* (the command line as main got it: lbvc --rdsd) */
 vbs vb_command(void)

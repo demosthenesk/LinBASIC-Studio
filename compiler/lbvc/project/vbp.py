@@ -151,6 +151,13 @@ class Project:
         return cp
 
     @property
+    def theme(self):
+        """the theme of the program's windows ([LinBASIC] Theme=Light|Dark|System): 0 light (also when the .vbp says
+        nothing: the colors of Windows, as VB6), 1 dark, 2 as the system's theme"""
+        t = (self.section_get("LinBASIC", "Theme") or "").strip().lower()
+        return {"dark": 1, "system": 2}.get(t, 0)
+
+    @property
     def console(self):
         """a Windows console program ([LinBASIC] Subsystem=Console); else a GUI program, as VB6 makes them"""
         return (self.section_get("LinBASIC", "Subsystem") or "").strip().lower() == "console"
