@@ -11200,7 +11200,12 @@ def t_vmod60(d):
                                                  "Class_Initialize()"]
     assert model.cls("CInvoice").implements == ["IPrintable"] and model.cls("modMain").package == "Unassigned"
     assert [k[:2] for k in model.cls("Form1").controls] == [("Command1", "CommandButton")]   # (VB6: Contained Control)
-    assert set(win.diagram.items) == {"Form1", "modMain", "CCustomer", "COrder", "COrders", "IPrintable", "CInvoice"}
+    # (the three-tiered diagram has no Unassigned column: modMain is on the Package Overview of Unassigned, as VB6's)
+    assert set(win.diagram.items) == {"Form1", "CCustomer", "COrder", "COrders", "IPrintable", "CInvoice"}
+    assert [t for t, _l, _r in win.diagram.tier_columns()] == V.TIERS
+    un = win.open_diagram(("package", "Unassigned"))
+    assert set(un.items) == {"modMain"} and win.windowTitle().endswith("[Class Diagram: Unassigned / Package Overview]")
+    win.open_diagram("tier")
     # ---- the Class Wizard (VB6 p60_cw1 .. cw20)
     cw = win.class_wizard()
     assert cw.key == "name" and not cw.b_next.isEnabled()
@@ -11230,8 +11235,14 @@ def t_vmod60(d):
     assert cg.names() == ["CCustomer", "COrder", "COrders", "IPrintable", "CInvoice", "CProduct", "modMain"]
     cg.step(1)
     assert cg.key == "preview" and cg.preview_list.item(0, 1).text() == "Shop"
-    pv = cg.preview("CProduct")
-    assert "Public Function Discount(Percent As Integer) As Currency" in pv
+    pw = cg.preview("CProduct")                 # (VB6's preview: Class / Property / Role / Method Options)
+    assert pw.windowTitle() == "Code Generation Wizard - Class Options"
+    pw.step(1)
+    pw.step(1)
+    pw.step(1)
+    assert pw.key == "methods" and pw.select_method("Discount") is not None
+    assert pw.m_preview.toPlainText() == "Public Function Discount(Percent As Integer) As Currency"
+    pw.reject()
     cg.step(1)
     assert all(b.isChecked() for b in (cg.cb_save, cg.cb_debug, cg.cb_err, cg.cb_comments, cg.cb_collections))
     cg.step(1)
@@ -11307,7 +11318,332 @@ def t_vmod60(d):
     done(w)
 
 
-TESTS = {"t_vcm60": t_vcm60, "t_vmod60": t_vmod60, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
+def t_vcm60b(d):
+    """the Visual Component Manager (Phase 60b): a COM server published with Build Outputs' type ("COM Server
+    Library", the server checked on the COM registration page) and added to a project as VB6's VCM does it
+    (VB-TESTS/DEV-60b p60b_c4 .. c28): Select Folder, "does not exist...create it?", the files there, the checked files
+    registered (here: LinBASIC Studio's folders of type libraries, which References / Components and lbvc read; on
+    Windows regsvr32), "A Reference to the '<x>' Server has been successfully added to your Project." with VB6's
+    Reference= line; a file that cannot be registered: "Unable to register '<x>'!"; VB6's VCM.MDB: the registered
+    files of an item (InstallationType "Register")"""
+    sys.path.insert(0, os.path.join(ROOT, "compiler"))
+    from lbvc import tlbwrite as T, reflibs
+    from lbstudio import vcm as VC, settings
+    lib = T.TypeLibDesc("P60bLib", "{C91CD1D4-7359-4282-959A-F01D0CB7449F}", (1, 0), "Phase 60b test library")
+    os.makedirs(os.path.join(d, "lib"))
+    tlb = os.path.join(d, "lib", "P60bLib.tlb")
+    with open(tlb, "wb") as f:
+        f.write(T.write_typelib(lib))
+    w = MainWindow()
+    w._vcm_quiet = True
+    w.show()
+    w.add_project("Exe")
+    host = os.path.join(d, "host")
+    os.makedirs(host)
+    saves(os.path.join(host, "Form1.frm"), os.path.join(host, "Project1.vbp"))
+    assert w.save_project_as()
+    v = w.show_vcm()
+    local = v.repos[0]
+    v.select_folder("COM Servers")
+    wz = v.publish_wizard("P60bLib", [tlb], "COM Server Library", has_source=False)
+    wz.step(1)
+    wz.step(1)
+    assert wz.type_combo.currentText() == "COM Server Library"
+    wz.step(1)
+    wz.step(1)
+    wz.step(1)
+    assert wz.key == "com" and wz.com_list.item(0).text() == "P60bLib.tlb"
+    assert wz.com_list.item(0).checkState() == Qt.CheckState.Checked        # (VB6 p60b_c12)
+    iid = wz.finish()
+    assert local.registered(iid) == ["P60bLib.tlb"]
+    menu = [a.text() for a in v.item_menu(local, iid).actions() if a.text()]
+    assert menu[0] == "Add to project...", menu
+    comp = os.path.join(d, "comp")
+    folders0 = list(settings.S["typelib_folders"] or [])
+    got = v.add_to_project(local, iid, comp)
+    assert f"The folder, '{comp}' does not exist. Would you like to create it?" in v.messages
+    assert [os.path.basename(p) for p in got] == ["P60bLib.tlb"]
+    if os.name != "nt":
+        assert v.registered_now == got and comp in settings.S["typelib_folders"]
+        found = [e for e in reflibs.folder_typelibs(reflibs.extra_dirs(w.project.path, settings.S["typelib_folders"]))
+                 if e["guid"].upper() == "{C91CD1D4-7359-4282-959A-F01D0CB7449F}"]
+        assert found, "the registered type library is not in the folders References reads"
+    assert v.messages[-1] == "A Reference to the 'P60bLib' Server has been successfully added to your Project."
+    refs = [x for k, x in w.project.vbp.entries if k.strip() == "Reference" and x and "C91CD1D4" in x]
+    assert refs == ["*\\G{C91CD1D4-7359-4282-959A-F01D0CB7449F}#1.0#0#..\\comp\\P60bLib.tlb#Phase 60b test library"], refs
+    assert local.item(iid).usage_count == 2
+    # ---- a file that is no COM server: "Unable to register"
+    bad = os.path.join(d, "lib", "NotCom.dll")
+    with open(bad, "wb") as f:
+        f.write(b"MZ not a COM server")
+    bid = local.publish(local.find_folder("COM Servers"), "NotCom", "COM Server Library", [bad], registered=[bad])
+    v.add_to_project(local, bid, os.path.join(d, "comp2"))
+    assert "Unable to register 'NotCom.dll'!" in v.messages, v.messages
+    assert v.messages[-1] == "Unable to add the Reference, please try the Project|References dialog."
+    settings.S["typelib_folders"] = folders0
+    settings.S.save()
+    # ---- VB6's repository after its Publish of P60bLib.dll (VB-TESTS/DEV-60b vcm-after.MDB; there when the oracle is)
+    mdb = "/mnt/STORE/VMShared/VB-TESTS/DEV-60b/vcm-after.MDB"
+    if os.path.isfile(mdb):
+        r = v.open_repository(mdb)
+        it = r.item_by_name(r.find_folder("COM Servers"), "P60bLib")
+        assert it.type == "COM Server Library" and it.description == "Phase 60b test library"
+        assert r.registered(it.id) == ["P60bLib.dll"] and it.files == ["P60bLib.dll"]
+        v.close_repository(r)
+    w.dock_vcm.hide()
+    done(w)
+
+
+def _vmod60b_project(d, name):
+    """VB6's project after the generation of DEV-60 (tests/ide/vmod60/vb6) with our template modules and the model of
+    VB-TESTS/DEV-60b/gen (new classes CItem / CBasket with Class / Property / Role / Method Options; without Rose's
+    "properties" section)"""
+    import shutil
+    from lbstudio import vmmodel as V
+    sd = os.path.join(d, name)
+    shutil.copytree(os.path.join(HERE, "vmod60", "vb6"), sd)
+    shutil.copy(os.path.join(HERE, "vmod60b", "Shop1.mdl"), os.path.join(sd, "Shop1.mdl"))
+    for n, text in (("modErrorHandling.bas", V.TEMPLATE_ERRORS), ("modClassIDGenerator.bas", V.TEMPLATE_CLASSID)):
+        with open(os.path.join(sd, n), "wb") as f:
+            f.write(text.replace("\n", "\r\n").encode("cp1252"))
+    return sd
+
+
+def t_vmod60b(d):
+    """the Code Generation Wizard of the Visual Modeler (Phase 60b) against VB6's (VB-TESTS/DEV-60b g1..g4: the model
+    DEV-60b/gen generated by VB6's Visual Modeler with four combinations of the General Options): the new classes line
+    for line (the quids normalized) - Option Compare / Base, Property procedures of attributes and roles (m<Name>, at
+    the end), the error handlers of Property Get / Let / Set (<Name>GetErr, "CItem:Price Property Get"), Entry / Exit
+    Code, Static, Events, the multiplicity of roles (n: the collection class; 0..5: an array), "Generate new collection
+    classes" (CItems), GenerateInitialization / Termination; the classes the project had; the .vbp; the model after the
+    generation (the members renamed, the procedures, the collection class) saved and read again; the Preview pages
+    (Class / Property / Role / Method Options) with VB6's lists and previews"""
+    import re as _re
+    import shutil
+    from PyQt6.QtCore import Qt
+    from lbstudio import vmodeler as VM, vmmodel as V
+    norm = lambda b: _re.sub(rb"[0-9A-F]{12}", b"Q", b)
+    vb6 = os.path.join(HERE, "vmod60", "vb6")
+
+    def run(name, debug, err, comments, collections):
+        sd = _vmod60b_project(d, name)
+        w = MainWindow()
+        w._vmodeler_quiet = True
+        w.show()
+        w.open_project(os.path.join(sd, "Shop.vbp"))
+        win = VM.open_window(w, path=os.path.join(sd, "Shop1.mdl"), quiet=True)
+        cg = win.generate_code()
+        cg.step(1)
+        cg.add_all()
+        assert cg.names() == ["CCustomer", "COrder", "COrders", "IPrintable", "CInvoice", "CProduct", "CItem",
+                              "CBasket", "modMain"], cg.names()
+        cg.step(1)
+        cg.step(1)
+        for b, v in ((cg.cb_debug, debug), (cg.cb_err, err), (cg.cb_comments, comments),
+                     (cg.cb_collections, collections)):
+            b.setChecked(v)
+        cg.step(1)
+        summary, log = cg.finish()
+        new = [n for n in ("CItem", "CItems", "CBasket") if w.project.module(n) is not None]
+        saves(*[os.path.join(sd, n + ".cls") for n in new])
+        assert w.save_project()
+        return w, win, sd, summary, log
+
+    def same(got_path, want_path, drop_doc=False):
+        got = open(got_path, "rb").read()
+        want = open(want_path, "rb").read()
+        if drop_doc:                            # (VB6 g2..g4: the empty documentation "'" goes without debug code)
+            want = want.replace(b"\r\n'\r\n", b"\r\n", 1)
+        assert norm(got) == norm(want), (got_path, got.decode("cp1252"), want.decode("cp1252"))
+
+    # ---- the preview of the classes (VB6 p60b_p1 .. p16, q1 .. q7): VB6's lists (by type) and code lines
+    from PyQt6.QtCore import QPointF, QItemSelectionModel
+    from PyQt6.QtGui import QDropEvent
+    from PyQt6.QtWidgets import QApplication
+    sd = _vmod60b_project(d, "pv")
+    w = MainWindow()
+    w._vmodeler_quiet = True
+    w.show()
+    w.open_project(os.path.join(sd, "Shop.vbp"))
+    win = VM.open_window(w, path=os.path.join(sd, "Shop1.mdl"), quiet=True)
+    cg = win.generate_code()
+    cg.step(1)
+    cg.add_all()
+    cg.step(1)
+    pw = cg.preview("CItem")
+    assert pw.windowTitle() == "Code Generation Wizard - Class Options" and pw.instancing.currentText() == "Private"
+    assert [pw.instancing.itemText(i) for i in range(pw.instancing.count())] == [
+        "Private", "PublicNotCreatable", "SingleUse", "GlobalSingleUse", "MultiUse", "GlobalMultiUse"]
+    assert pw.coll.currentText() == "CItems"
+    pw.step(1)
+    assert pw.windowTitle() == "Code Generation Wizard - Property Options"
+    assert [m.name for m in pw.prop_w["members"]] == ["Qty", "MaxQty", "Picture", "Name", "Tags"]
+    want = {"Qty": ["Private Qty As Integer"], "MaxQty": ["Private Const MaxQty As Integer = 10"],
+            "Picture": ["Private mPicture As Object", "Public Property Get Picture() As Object",
+                        "Public Property Set Picture(Value As Object)"],
+            "Name": ["Private mName As String", "Public Property Get Name() As String",
+                     "Public Property Let Name(Value As String)"],
+            "Tags": ["Private Tags (1 To 5) As String"]}
+    for n, lines in want.items():
+        pw.select_member(n)
+        assert pw.prop_w["preview"].toPlainText().split("\n") == lines, (n, pw.prop_w["preview"].toPlainText())
+    pw.select_member("Picture")
+    assert pw.prop_w["new"].isEnabled() and pw.prop_w["set"].isEnabled() and not pw.prop_w["let"].isEnabled()
+    pw.select_member("MaxQty")
+    assert pw.prop_w["const"].isChecked() and not pw.prop_w["set"].isEnabled() and not pw.prop_w["let"].isEnabled()
+    pw.select_member("Tags")
+    assert pw.prop_w["bounds"].text() == "1 To 5"
+    pw.select_member("Qty")
+    pw.prop_w["var"].setChecked(False)          # Generate Variable off: VB6's text
+    assert pw.prop_w["preview"].toPlainText() == VM.NO_MEMBER
+    pw.step(1)
+    assert pw.windowTitle() == "Code Generation Wizard - Role Options" and pw.role_w["members"] == []
+    pw.step(1)
+    assert [(o.name, o.stereotype) for o in pw.methods] == [("Price", "Let"), ("Owner", "Set"), ("Clear", ""),
+                                                            ("Changed", "Event"), ("Price", "Get"), ("Total", ""),
+                                                            ("Owner", "Get")]
+    for (n, st), line in ((("Price", "Let"), "Public Property Let Price(ByVal NewPrice As Currency)"),
+                          (("Total", ""), "Public Static Function Total(Count As Integer) As Currency"),
+                          (("Clear", ""), "Public Sub Clear()"),
+                          (("Changed", "Event"), "Public Event Changed(ByVal What As String)"),
+                          (("Owner", "Set"), "Public Property Set Owner(ByVal NewOwner As Object)")):
+        pw.select_method(n, st)
+        assert pw.m_preview.toPlainText() == line, (n, pw.m_preview.toPlainText())
+    pw.select_method("Total")
+    assert pw.m_static.isChecked() and pw.m_type.currentText() == "Sub or Function" and not pw.dll.isEnabled()
+    assert [pw.m_type.itemText(i) for i in range(pw.m_type.count())] == [
+        "Sub or Function", "DLL Sub or Function", "Property Get", "Property Set", "Property Let", "Event"]
+    pw.finish()                                 # (into the model: Qty without its variable)
+    assert win.model.cls("CItem").attribute("Qty").vb["GenerateDataMember"] is False
+    pw = cg.preview("CBasket")
+    pw.step(1)
+    pw.step(1)
+    assert [m.name for m in pw.role_w["members"]] == ["Buyer", "Items", "Lines", "Products"]
+    for n, lines in (("Buyer", ["Private mBuyer As CCustomer", "Public Property Get Buyer() As CCustomer",
+                                "Public Property Set Buyer(Value As CCustomer)"]),
+                     ("Items", ["Public Items As Collection"]), ("Lines", ["Public Lines (0 To 5) As CItem"]),
+                     ("Products", ["Public Products As Collection"])):
+        pw.select_member(n, roles=True)
+        assert pw.role_w["preview"].toPlainText().split("\n") == lines, (n, pw.role_w["preview"].toPlainText())
+    pw.step(1)
+    pw.select_method("AddItem")
+    assert pw.m_preview.toPlainText() == "Public Sub AddItem(ByVal ItemName As String,Optional Qty As Integer = 1)"
+    pw.reject()
+    cg.reject()
+    # ---- the component diagram (VB6 p60b_cv2) and the deployment diagram; the browser as VB6's (cv4, cv5)
+    cv = win.open_diagram("component")
+    assert win.windowTitle().endswith("[Component Diagram: Component View / Main]") and cv.item is not None
+    cv.item.setPos(400 * VM.SCALE, 300 * VM.SCALE)
+    assert win.model.component["pos"] == (400, 300)
+    dv = win.open_diagram("deployment")
+    assert win.windowTitle().endswith("[Deployment Diagram]")
+    tops = [win.browser.topLevelItem(i).text(0) for i in range(win.browser.topLevelItemCount())]
+    assert tops == ["Logical View", "Component View", "Deployment View"], tops
+    cvi = win.browser.topLevelItem(1)
+    assert [cvi.child(i).text(0) for i in range(cvi.childCount())] == ["Main", "<<EXE>> Shop"]
+    un = win.browser.topLevelItem(0).child(4)
+    assert un.text(0) == "Unassigned" and un.child(0).text(0) == "Package Overview"
+    assert "Unassigned" not in [t for t, _l, _r in win.diagram.tier_columns()]
+    # the .mdl: the component's place and a "properties" section of the file kept as they were
+    m = win.model
+    m.properties_text = ('(object Properties\n\tattributes \t(list Attribute_Set\n\t    (object Attribute\n'
+                         '\t\ttool       \t"LinBASIC"\n\t\tname       \t"note"\n\t\tvalue      \t(value Text \n'
+                         '|two lines\n|of text\n\t\t)))\n\tquid       \t"6C00000000FF")')
+    V.write_petal(m, os.path.join(d, "pr.mdl"))
+    m2 = V.read_petal(os.path.join(d, "pr.mdl"))
+    assert m2.properties_text == m.properties_text and m2.component["pos"] == (400, 300)
+    V.write_petal(m2, os.path.join(d, "pr2.mdl"))
+    assert norm(open(os.path.join(d, "pr.mdl"), "rb").read()) == norm(open(os.path.join(d, "pr2.mdl"), "rb").read())
+    m3 = V.read_petal(os.path.join(HERE, "vmod60b", "Shop1.mdl"))   # (a file without the section: our minimal one)
+    assert m3.properties_text is None
+    # ---- the Reverse Engineering Wizard: items dragged into a package (VB6 p60_re_w6, w7)
+    shutil.copytree(os.path.join(HERE, "vmod60", "shop"), os.path.join(d, "shop"))
+    w.open_project(os.path.join(d, "shop", "Shop.vbp"))
+    win2 = VM.open_window(w, quiet=True)
+    re = VM.REWizard(w, win2, w.project, quiet=True)
+    re.show()
+    re.step(1)
+    re.step(1)
+    assert re.key == "assign" and re.hint.text() == "HINT:\nAssign a project item by dragging it into a package"
+    tm = re.assign_table.model()
+    rows = [i for i in range(re.assign_table.rowCount()) if re.assign_table.item(i, 0).text() in ("CCustomer", "COrder")]
+    for i in rows:
+        re.assign_table.selectionModel().select(tm.index(i, 0), QItemSelectionModel.SelectionFlag.Select |
+                                                QItemSelectionModel.SelectionFlag.Rows)
+    QApplication.processEvents()
+    tgt = re.packages.find("Business Services")
+    pt = QPointF(re.packages.visualItemRect(tgt).center())
+    mime = tm.mimeData([tm.index(i, 0) for i in rows])     # (kept: the event does not own it)
+    ev = QDropEvent(pt, Qt.DropAction.CopyAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+    re.packages.dropEvent(ev)
+    assert re.assign.get("CCustomer") == "Business Services" and re.assign.get("COrder") == "Business Services"
+    assert [re.assigned.item(i, 0).text() for i in range(re.assigned.rowCount())] == ["CCustomer", "COrder"]
+    assert re.assign_table.item(rows[0], 2).text() == "Business Services"
+    re.reject()
+    for x in list(VM.windows(w)):
+        x.model.dirty = False
+        x.close()
+    done(w)
+    # ---- g1: all the options (VB6's defaults)
+    w, win, sd, summary, log = run("g1", True, True, True, True)
+    assert summary[-5:] == ["Class Module 'CProduct' (Shop) updated", "Class Module 'CItems' added as collection class.",
+                            "Class Module 'CItem' (Shop) added", "Class Module 'CBasket' (Shop) added (2 warnings)",
+                            "Module 'modMain' (Shop) updated"], summary
+    for ln in ("Adding Class Module ' CItem ' to project.",
+               "Warning: Name of property ' Name ' changed to ' mName '. Model updated.",
+               "Warning: Name of property ' Picture ' changed to ' mPicture '. Model updated.",
+               "Generating collection class CItems for module CItem",
+               "Warning: Name of property ' Buyer ' changed to ' mBuyer '. Model updated.",
+               "Warning: Public arrays only allowed in Modules. Export control for property ' Lines ' set to Private. "
+               "Model updated."):
+        assert ln in log, (ln, log)
+    for n in ("CItem.cls", "CItems.cls", "CBasket.cls"):
+        same(os.path.join(sd, n), os.path.join(HERE, "vmod60b", "g1", n))
+    for n in ("CCustomer.cls", "CInvoice.cls", "COrder.cls", "COrders.cls", "IPrintable.cls", "modMain.bas"):
+        same(os.path.join(sd, n), os.path.join(vb6, n))
+    vbp = lambda p: [ln for ln in open(p, encoding="cp1252").read().splitlines()
+                     if ln.split("=")[0] in ("Form", "Module", "Class", "RelatedDoc")]
+    assert vbp(os.path.join(sd, "Shop.vbp")) == vbp(os.path.join(HERE, "vmod60b", "g1", "Shop.vbp"))
+    # the model after the generation, as VB6's (DEV-60b/snap/g1/Shop1.mdl): saved and read again
+    m = V.read_petal(os.path.join(sd, "Shop1.mdl"))
+    ci = m.cls("CItem")
+    assert [a.name for a in ci.attributes] == ["mName", "Qty", "MaxQty", "Tags", "mPicture", "mlClassDebugID"], \
+        [a.name for a in ci.attributes]
+    assert not ci.attribute("mName").has_procs() and ci.attribute("mName").export == "Private"
+    assert [(o.name, o.stereotype) for o in ci.operations][-7:] == [
+        ("Name", "Let"), ("Name", "Get"), ("Picture", "Set"), ("Picture", "Get"), ("ClassDebugID", "Get"),
+        ("Class_Initialize", ""), ("Class_Terminate", "")], [(o.name, o.stereotype) for o in ci.operations]
+    cs = m.cls("CItems")
+    assert cs is not None and cs.no_stereo and cs.doc == "Collection class CItems (generated)"
+    assert [(r.name, r.supplier, r.card, r.gen_member) for r in cs.roles] == [("Collection", "CItem", "0..*", False)]
+    assert [o.name for o in cs.operations] == ["Class_Terminate", "Class_Initialize", "NewEnum", "Count", "Add",
+                                               "Remove", "Item"]
+    assert [(r.name, r.export) for r in m.cls("CBasket").roles] == [("Items", "Public"), ("Products", "Public"),
+                                                                    ("mBuyer", "Private"), ("Lines", "Private")]
+    code = open(os.path.join(sd, "CItem.cls"), encoding="cp1252").read()
+    for o in ci.operations:                     # (the quids of the code are the model's)
+        assert f"'##ModelId={o.quid}" in code, o.name
+    for x in list(VM.windows(w)):
+        x.model.dirty = False
+        x.close()
+    done(w)
+    # ---- g2: no option; g3: Err.Raise only; g4: comments only
+    for g, opts in (("g2", (False, False, False, False)), ("g3", (False, True, False, False)),
+                    ("g4", (False, False, True, False))):
+        w, win, sd, summary, log = run(g, *opts)
+        assert "Class Module 'CItem' (Shop) added (2 warnings)" in summary and w.project.module("CItems") is None
+        for n in ("CItem.cls", "CBasket.cls"):
+            same(os.path.join(sd, n), os.path.join(HERE, "vmod60b", g, n))
+        for n in ("CCustomer.cls", "CInvoice.cls", "COrder.cls", "COrders.cls", "IPrintable.cls", "modMain.bas"):
+            same(os.path.join(sd, n), os.path.join(vb6, n), drop_doc=True)
+        for x in list(VM.windows(w)):
+            x.model.dirty = False
+            x.close()
+        done(w)
+    assert vbp(os.path.join(d, "g2", "Shop.vbp")) == vbp(os.path.join(HERE, "vmod60b", "g2", "Shop.vbp"))
+
+
+TESTS = {"t_vcm60": t_vcm60, "t_vcm60b": t_vcm60b, "t_vmod60": t_vmod60, "t_vmod60b": t_vmod60b, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir,

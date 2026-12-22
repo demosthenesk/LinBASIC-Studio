@@ -16,7 +16,9 @@ on startup, as VB6 6.0 Enterprise installs it). As VB6's (oracle VB-TESTS/DEV-60
     Look In; "<n> items(s) found"), the items with their context menu: Add to project..., Save to disk..., Open...,
     Open in Visual Modeler..., Delete, Rename, Properties; Add to project of a project: Select Folder ("The folder,
     '<x>' does not exist. Would you like to create it?"), its files, then the project added ("A project with the name
-    '<x>' is already loaded."); of a form, class, module ...: its file into the project's folder and the project.
+    '<x>' is already loaded."); of a form, class, module ...: its file into the project's folder and the project; of a
+    COM server / ActiveX control (Phase 60b, DEV-60b p60b_c*): its files into a folder, the files of the COM
+    registration page registered (register_file), the reference / the control added with VB6's messages.
 The repository is ours (vcmrepo: SQLite, .lbvcm); VB6's VCM.MDB opens read-only (Open Repository...)."""
 import os
 
@@ -38,6 +40,52 @@ FIND_TITLE = "Find Items in Visual Component Manager"
 IMPORT_Q = ("Do you want to Import the VB Templates on your system now?\n\nIf not, you can do it at any time from the "
             "context menu on the Folders Tree.")
 NO_PROJECT = "A project must be selected before this item can be added to a project."
+COM_TYPES = ("COM Server Library", "ActiveX Control", "COM Server Application")
+
+
+def register_file(path, unregister=False):
+    """the COM registration VCM's Add to project does for the files checked on the COM registration page (VB6
+    DEV-60b p60b_c12, c28: registered where they were extracted, silently): on Windows regsvr32 /s (an .exe:
+    /regserver); elsewhere LinBASIC Studio's registry of components: an ActiveX project (.vbp) in lbvc's registry, a
+    type library (.tlb, or an .ocx / .dll / .exe that has one) by its folder in the folders of type libraries (Tools >
+    Options), which Project > References / Components and lbvc read. -> (ok, needs registration)"""
+    ext = os.path.splitext(path)[1].lower()
+    if os.name == "nt":
+        import subprocess
+        if ext not in (".dll", ".ocx", ".exe"):
+            return False, False
+        cmd = [path, "/unregserver" if unregister else "/regserver"] if ext == ".exe" else \
+            ["regsvr32", "/s"] + (["/u"] if unregister else []) + [path]
+        try:
+            return subprocess.run(cmd, capture_output=True, timeout=120).returncode == 0, True
+        except (OSError, subprocess.TimeoutExpired):
+            return False, True
+    if ext == ".vbp":
+        try:
+            from lbvc.driver import register_component
+            register_component(path)
+            return True, True
+        except Exception:                       # noqa: BLE001 - not a project lbvc reads
+            return False, True
+    if ext not in (".tlb", ".olb", ".dll", ".ocx", ".exe"):
+        return False, False
+    try:
+        from lbvc.typelib import TypeLib
+        TypeLib.load(path)
+    except Exception:                           # noqa: BLE001 - no type library in it
+        return False, True
+    from . import settings
+    S = settings.S
+    if S is not None:
+        folder = os.path.dirname(os.path.abspath(path))
+        have = list(S["typelib_folders"] or [])
+        if unregister and folder in have:
+            have.remove(folder)
+        elif not unregister and folder not in have:
+            have.append(folder)
+        S["typelib_folders"] = have
+        S.save()
+    return True, True
 
 
 # ---------------------------------------------------------------------------------------------------- pictures
@@ -472,7 +520,8 @@ class VCMWindow(QWidget):
         m = QMenu(self)
         if it.type == "Visual Model":
             m.addAction("Open in Visual Modeler...", lambda: self.open_model(repo, iid))
-        if it.type in R.VB_FILE_TYPES or it.type in ("VB Project", "VB Project Template", "VB Sample"):
+        if it.type in R.VB_FILE_TYPES or it.type in ("VB Project", "VB Project Template", "VB Sample") or \
+                it.type in COM_TYPES:
             m.addAction("Add to project...", lambda: self.add_to_project(repo, iid))
         m.addAction("Save to disk...", lambda: self.save_to_disk(repo, iid))
         m.addAction("Open...", lambda: self.open_item(repo, iid))
@@ -743,9 +792,103 @@ class VCMWindow(QWidget):
                     if hasattr(main, "add_file_path"):
                         main.add_file_path(p)
             return paths
+        if it.type in COM_TYPES:
+            return self.add_com(repo, iid, folder)
         if self.ask("Item is not applicable in this context, would you like to extract the files anyway?"):
             return self.save_to_disk(repo, iid, folder)
         return None
+
+    def add_com(self, repo, iid, folder=None):
+        """Add to project... of a COM server / ActiveX control (VB6 DEV-60b p60b_c23 .. c28): Select Folder ("does not
+        exist...create it?"), its files there, the files the COM registration page checked registered there
+        ("Unable to register '<x>'!"), then a reference to the server ("A Reference to the '<x>' Server has been
+        successfully added to your Project.") or the control in the toolbox ("The '<x>' Control has been
+        successfully added to the Toolbox.")"""
+        it = repo.item(iid)
+        main = self.main
+        project = getattr(main, "project", None)
+        if project is None:
+            self.message(NO_PROJECT)
+            return None
+        if folder is None:
+            if self.quiet:
+                return None
+            dlg = SelectFolder(self, os.path.dirname(project.path or "") or os.path.expanduser("~"))
+            if not dlg.exec():
+                return None
+            folder = dlg.path.text().strip()
+        if not os.path.isdir(folder):
+            if not self.ask(f"The folder, '{folder}' does not exist. Would you like to create it?"):
+                return None
+            os.makedirs(folder, exist_ok=True)
+        paths = repo.extract(iid, folder, overwrite=lambda n: self.ask(f"'{n}' already exists, overwrite it?"))
+        repo.used(iid)
+        reg = {n.lower() for n in repo.registered(iid)}
+        self.registered_now = []
+        for p in paths:
+            if os.path.basename(p).lower() not in reg:
+                continue
+            ok, needs = register_file(p)
+            if ok:
+                self.registered_now.append(p)
+            elif not needs:
+                self.message(f"'{os.path.basename(p)}' does not require Registration!", info=True)
+            else:
+                self.message(f"Unable to register '{os.path.basename(p)}'!")
+        primary = next((p for p in paths if os.path.basename(p).lower() == (it.primary_file or "").lower()),
+                       paths[0] if paths else None)
+        if primary is None:
+            return paths
+        if it.type == "ActiveX Control":
+            if self._add_control(project, primary):
+                if hasattr(main, "refresh_toolbox"):
+                    main.refresh_toolbox()
+                self.message(f"The '{it.name}' Control has been successfully added to the Toolbox.", info=True)
+            else:
+                self.message("Unable to add the Control, please ensure that it is not already in the toolbox")
+        else:
+            if self._add_reference(project, primary):
+                self.message(f"A Reference to the '{it.name}' Server has been successfully added to your Project.",
+                             info=True)
+            else:
+                self.message("Unable to add the Reference, please try the Project|References dialog.")
+        if hasattr(main, "update_title"):
+            main.update_title()
+        return paths
+
+    @staticmethod
+    def _add_reference(project, path):
+        """Reference=*\\G{guid}#ver#0#<the path from the project>#<the description of the type library> (VB6 DEV-60b
+        Host.vbp)"""
+        try:
+            from lbvc.typelib import TypeLib
+            from lbvc.reflibs import reference_line
+            lib = TypeLib.load(path)
+        except Exception:                       # noqa: BLE001 - no type library
+            return False
+        base = os.path.dirname(project.path) if project.path else os.getcwd()
+        rel = os.path.relpath(path, base).replace("/", "\\")
+        project.add_references([reference_line((lib.guid or "").upper(), "%x.%x" % tuple(lib.version[:2]), "0", rel,
+                                               lib.helpstring or lib.name)])
+        return True
+
+    @staticmethod
+    def _add_control(project, path):
+        try:
+            from lbvc.typelib import TypeLib
+            from .ocxlib import ext_lib
+            lib = TypeLib.load(path)
+            ol = ext_lib((lib.guid or "").upper(), "%x.%x" % tuple(lib.version[:2]), "0", os.path.basename(path),
+                         path=path)
+        except Exception:                       # noqa: BLE001 - no controls in it
+            return False
+        if ol is None:
+            return False
+        keys = list(project.components()) if hasattr(project, "components") else []
+        if ol.key in keys:
+            return False
+        project.set_components(keys + [ol.key])
+        return True
 
     # ------------------------------------------------------------ publish
     def default_folder(self, type_):
@@ -1312,11 +1455,15 @@ class PublishWizard(QDialog):
     def _fill_files(self):
         self.file_list.clear()
         self.com_list.clear()
+        com = self.type_combo.currentText() in COM_TYPES if hasattr(self, "type_combo") else False
         for p in self.files:
             self.file_list.addItem(p)
             it = QListWidgetItem(os.path.basename(p))
             it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-            it.setCheckState(Qt.CheckState.Unchecked)
+            ext = os.path.splitext(p)[1].lower()     # (VB6 p60b_c12: the server of Build Outputs checked)
+            on = com and (ext in (".dll", ".ocx", ".tlb") or (ext == ".exe" and
+                                                               self.type_combo.currentText() == "COM Server Application"))
+            it.setCheckState(Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
             self.com_list.addItem(it)
 
     def add_files(self, paths=None):
@@ -1383,7 +1530,7 @@ class PublishWizard(QDialog):
             p = self.primary.text()
             if p and p not in self.files:
                 self.files.insert(0, p)
-                self._fill_files()
+            self._fill_files()                  # (the type chosen: what the COM registration page checks)
         i = self.KEYS.index(self.key)
         self.show_page(self.KEYS[max(0, min(len(self.KEYS) - 1, i + d))])
 

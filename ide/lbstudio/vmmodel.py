@@ -50,6 +50,14 @@ DEBUG_COMMENT = "set this to 0 to disable debug code in this class"
 DEBUG_VAR_DOC = "local variable to hold the serialized class ID that was created in Class_Initialize"
 SUPER_DOC = "local superclass object (generated)"
 CODE_HERE = "your code goes here..."
+ENTRY_DOC = "generated Entry Code"
+EXIT_DOC = "generated Exit Code"
+# the Class Options of the Code Generation Wizard: Instancing (the codes of the .mdl's CreatableSet), Option Compare
+INSTANCING = ["Private", "PublicNotCreatable", "SingleUse", "GlobalSingleUse", "MultiUse", "GlobalMultiUse"]
+CREATABLE = {"Private": 221, "PublicNotCreatable": 213, "SingleUse": 214, "GlobalSingleUse": 215, "MultiUse": 219,
+             "GlobalMultiUse": 220}
+COMPARE = {"None": 202, "Binary": 203, "Text": 204}
+OBJECT_TYPES = {"Object"}                       # (with the classes: Set, not Let)
 
 
 # ---------------------------------------------------------------------------------------------------- quids
@@ -99,11 +107,47 @@ class Param:
             ("ByRef " if self.byref else "") + self.name
 
 
-class Attribute:
+class _VBProps:
+    """the "Visual Basic" properties of a model element (the Attribute_Set of the .mdl; VB6's Code Generation Wizard
+    edits them on its Class / Property / Role / Method Options pages)"""
+
+    def prop(self, name, default=None):
+        v = self.vb.get(name, default)
+        return v
+
+    def flag(self, name, default=False):
+        v = self.vb.get(name, default)
+        return v if isinstance(v, bool) else str(v).upper() == "TRUE"
+
+    def set_flag(self, name, value):
+        self.vb[name] = bool(value)
+
+    @property
+    def get_op(self):
+        return self.flag("GenerateGetOperation")
+
+    @property
+    def let_op(self):
+        return self.flag("GenerateLetOperation")
+
+    @property
+    def set_op(self):
+        return self.flag("GenerateSetOperation")
+
+    @property
+    def gen_member(self):
+        return self.flag("GenerateDataMember", True)
+
+    def has_procs(self):
+        return self.get_op or self.let_op or self.set_op
+
+
+class Attribute(_VBProps):
     def __init__(self, name, type_="Variant", export="Private", quid="", doc="", initial="", const=False, new=False,
                  withevents=False, subscript=""):
         self.name, self.type, self.export, self.quid, self.doc = name, type_, export, quid, doc
         self.initial, self.const, self.new, self.withevents, self.subscript = initial, const, new, withevents, subscript
+        self.vb = {}
 
     def decl(self, in_module=False):
         if self.const:
@@ -119,11 +163,20 @@ class Attribute:
         return f"{self.name} : {self.type}" if self.type else self.name
 
 
-class Operation:
+class Operation(_VBProps):
     def __init__(self, name, params=None, result="", stereotype="", export="Public", quid="", doc="", lib="",
                  alias="", static=False):
         self.name, self.params, self.result, self.stereotype = name, params or [], result, stereotype
         self.export, self.quid, self.doc, self.lib, self.alias, self.static = export, quid, doc, lib, alias, static
+        self.vb = {}
+
+    @property
+    def entry_code(self):
+        return _text(self.vb.get("EntryCode", "")).strip("\n")
+
+    @property
+    def exit_code(self):
+        return _text(self.vb.get("ExitCode", "")).strip("\n")
 
     @property
     def keyword(self):
@@ -156,20 +209,50 @@ class Operation:
         return f"{st}{self.name}()"
 
 
-class Role:
+def card_bounds(card):
+    """the multiplicity of a role ("1", "0..1", "0..n", "1..*", "0..5"): (lower, upper) with None for n / *"""
+    s = str(card or "").strip()
+    if not s:
+        return None, 1
+    lo, _, hi = s.partition("..")
+    hi = hi or lo
+    up = None if hi.strip().lower() in ("n", "*") else (int(hi) if hi.strip().isdigit() else 1)
+    return (int(lo) if lo.strip().isdigit() else 0), up
+
+
+class Role(_VBProps):
     """an association role: the class (client) has the other (supplier) under the name of the role"""
 
     def __init__(self, name, supplier, export="Public", quid="", doc="", assoc_quid="", other_quid="", new=False,
                  withevents=False):
         self.name, self.supplier, self.export, self.quid, self.doc = name, supplier, export, quid, doc
         self.assoc_quid, self.other_quid, self.new, self.withevents = assoc_quid, other_quid, new, withevents
+        self.vb = {}
+        self.card = ""                          # the multiplicity at the supplier ("0..n", "1", "0..5")
+        self.subscript = ""
 
-    def decl(self):
+    def many(self):
+        return card_bounds(self.card)[1] is None
+
+    def bound(self):
+        """the upper bound of a multiplicity more than 1 and not n (an array of the role), or None"""
+        up = card_bounds(self.card)[1]
+        return up if up is not None and up > 1 else None
+
+    def type_in(self, model):
+        """the type of the role's variable: the supplier, or its collection class for a multiplicity of n"""
+        if self.many():
+            sup = model.cls(self.supplier) if model is not None else None
+            return (sup.collection_class() if sup is not None else "") or "Collection"
+        return self.supplier
+
+    def decl(self, model=None):
+        sub = self.subscript or (f"({self.bound()})" if self.bound() else "")
         return f"{self.export} " + ("WithEvents " if self.withevents else "") + \
-            f"{self.name} As " + ("New " if self.new else "") + self.supplier
+            f"{self.name}{sub} As " + ("New " if self.new else "") + self.type_in(model)
 
 
-class ModelClass:
+class ModelClass(_VBProps):
     def __init__(self, name, stereotype="Class Module", package=UNASSIGNED, quid="", doc=""):
         self.name, self.stereotype, self.package, self.quid, self.doc = name, stereotype, package, quid, doc
         self.attributes, self.operations, self.roles, self.implements = [], [], [], []
@@ -178,6 +261,25 @@ class ModelClass:
         self.component = ""                     # the component (project) it is generated into
         self.file = ""                          # the file of the project (as the .vbp has it)
         self.controls = []                      # the controls of a form: (name, type, quids...) of the .mdl
+        self.vb = {"OptionExplicit": True}      # the Class Options (OptionBase, OptionCompare, Creatable ...)
+        self.no_stereo = False                  # (a collection class VB6 generated has no stereotype in the .mdl)
+
+    def option_base(self):
+        return str(self.vb.get("OptionBase", "0") or "0")
+
+    def option_compare(self):
+        v = self.vb.get("OptionCompare")
+        code = v[1] if isinstance(v, tuple) and len(v) > 1 else v
+        return {203: "Binary", 204: "Text"}.get(code) if isinstance(code, int) else \
+            (code if code in ("Binary", "Text") else None)
+
+    def instancing(self):
+        v = self.vb.get("Creatable")
+        code = v[1] if isinstance(v, tuple) and len(v) > 1 else v
+        return {c: n for n, c in CREATABLE.items()}.get(code, code if code in CREATABLE else "Private")
+
+    def collection_class(self):
+        return str(self.vb.get("CollectionClass", "Collection") or "Collection")
 
     def members(self):
         return list(self.attributes) + list(self.roles) + list(self.operations)
@@ -212,6 +314,7 @@ class Model:
         self.quid = self.quids.new()            # the quids of the views and packages
         self.pkg_quids = {p: self.quids.new() for p in TIERS + [UNASSIGNED]}
         self.tier_left = {}                     # the left edges of the tiers a .mdl gave (its TierViews)
+        self.properties_text = None             # the "properties" of a .mdl read (Rose's tool properties), as it was
 
     def cls(self, name):
         return next((c for c in self.classes if c.name.lower() == name.lower()), None)
@@ -601,7 +704,10 @@ def debug_initialize(quid):
 
 
 def op_body(cls, op, opts):
-    """the lines of a new operation (after its '##ModelId line)"""
+    """the lines of a new operation (after its '##ModelId line), as VB6's Visual Modeler writes them (VB-TESTS/DEV-60b
+    g1..g4): with its Entry / Exit Code (Method Options) the code and no error handler; else with Err.Raise the
+    handler (the label <name>[Get|Let|Set]Err, the source "<class>:<name> Method" or "... Property Get"), "your code
+    goes here..." only with the comments too; without Err.Raise an empty procedure"""
     kw = op.keyword
     if op.stereotype in ("Event", "Declare"):
         return [op.signature()]
@@ -609,12 +715,108 @@ def op_body(cls, op, opts):
     exit_ = {"Sub": "Exit Sub", "Function": "Exit Function"}.get(kw, "Exit Property")
     what = "Method" if kw in ("Sub", "Function") else kw
     out = [op.signature()]
-    if opts.err:
-        out += [f"    On Error GoTo {op.name}Err", "", f"    '{CODE_HERE}", "", f"    {exit_}", f"{op.name}Err:",
-                f"    Call RaiseError(MyUnhandledError, \"{cls.name}:{op.name} {what}\")"]
-    else:
-        out += [f"    '{CODE_HERE}"]
+    entry, exit_code = op.entry_code, op.exit_code
+    if entry or exit_code:
+        if entry:
+            out += ([f"'{ENTRY_DOC}"] if opts.comments else []) + entry.split("\n") + [""]
+        if opts.comments:
+            out += [f"'{CODE_HERE}", ""]
+        if exit_code:
+            out += ([f"'{EXIT_DOC}"] if opts.comments else []) + exit_code.split("\n")
+        while out[-1] == "" and len(out) > 1:
+            out.pop()
+    elif opts.err:
+        label = op.name + (op.stereotype if op.stereotype in ("Get", "Let", "Set") else "") + "Err"
+        out += [f"    On Error GoTo {label}", ""] + ([f"    '{CODE_HERE}", ""] if opts.comments else []) + \
+            [f"    {exit_}", f"{label}:", f"    Call RaiseError(MyUnhandledError, \"{cls.name}:{op.name} {what}\")"]
     return out + [end]
+
+
+def is_object_type(model, type_):
+    """a type whose Property procedure is Set (an object: Object, a class of the model, any other not fundamental)"""
+    t = (type_ or "Variant").strip()
+    return t in OBJECT_TYPES or t.split(".")[-1] not in FUNDAMENTAL
+
+
+def member_type(model, member):
+    return member.type_in(model) if isinstance(member, Role) else (member.type or "Variant")
+
+
+def prop_procs(model, member, name=None, flags=None):
+    """the Property Get / Set / Let of an attribute or a role whose Property / Role Options ask for them (VB6 DEV-60b
+    g1: the data member m<Name>; a Get of a fundamental type with Let and three spaces, a blank line more after the
+    Get of a fundamental type and of a role): [(stereotype, lines)]"""
+    name = name or member.name
+    get_op, let_op, set_op = flags or (member.get_op, member.let_op, member.set_op)
+    data = "m" + name
+    t = member_type(model, member)
+    is_role = isinstance(member, Role)
+    obj = is_object_type(model, t)
+    out = []
+    if get_op:
+        body = f"    Set {name} = {data}" if obj else f"   Let {name} = {data}"
+        extra = [""] if (is_role or not obj) else []
+        out.append(("Get", [f"Public Property Get {name}() As {t}", body, "End Property"] + extra))
+    if set_op and obj:
+        out.append(("Set", [f"Public Property Set {name}(ByVal Value As {t})", f"    Set {data} = Value",
+                            "End Property"]))
+    if let_op and not obj:
+        out.append(("Let", [f"Public Property Let {name}(ByVal Value As {t})", f"    Let {data} = Value",
+                            "End Property"]))
+    return out
+
+
+def by_type(members, type_of):
+    """VB6's lists of the Property / Role / Method Options (and the order of the generated procedures): by type"""
+    return sorted(members, key=lambda m: (type_of(m) or "").lower())
+
+
+def apply_procs(model, cls, log=None):
+    """the attributes and roles with Property procedures (Property / Role Options), as VB6's generation leaves the
+    model: the data member renamed m<Name>, Private, the options off (DataMemberName "$relationship"), the procedures
+    added (Let / Set before Get, in the order of the members), the warning of VB6's log.
+    -> [[(stereotype, Operation, lines)]] in the order of the code (the attributes, then the roles, each by type)"""
+    q = model.quids if model is not None else Quids()
+    done = []
+    for members in (cls.attributes, cls.roles):
+        for m in members:
+            if not m.has_procs():
+                continue
+            old = m.name
+            procs = prop_procs(model, m)
+            m.name = "m" + old
+            m.export = "Private"
+            if isinstance(m, Role):
+                m.label = m.name
+            for k in ("GenerateGetOperation", "GenerateLetOperation", "GenerateSetOperation"):
+                m.vb[k] = False
+            m.vb["DataMemberName"] = "$relationship"
+            if log is not None:
+                log.append(f"Warning: Name of property ' {old} ' changed to ' {m.name} '. Model updated.")
+            t = member_type(model, m)
+            ops = {}
+            for st, _lines in sorted(procs, key=lambda p: p[0] == "Get"):     # (the model: Let / Set, then Get)
+                o = Operation(old, [] if st == "Get" else [Param("Value", t, byval=True)], t if st == "Get" else "",
+                              st, "Public", q.new())
+                cls.operations.append(o)
+                ops[st] = o
+            done.append((m, t, [(st, ops[st], lines) for st, lines in procs]))
+    attrs = by_type([d for d in done if not isinstance(d[0], Role)], lambda d: d[1])
+    roles = by_type([d for d in done if isinstance(d[0], Role)], lambda d: d[0].supplier)
+    return [d[2] for d in attrs + roles]
+
+
+def _public_arrays(cls, log):
+    """VB6: a Public array in a class is made Private (with its warning)"""
+    if cls.stereotype == "Module":
+        return
+    for m in list(cls.attributes) + list(cls.roles):
+        arr = bool(getattr(m, "subscript", "")) or (isinstance(m, Role) and m.bound())
+        if arr and m.export == "Public" and not getattr(m, "const", False):
+            m.export = "Private"
+            if log is not None:
+                log.append(f"Warning: Public arrays only allowed in Modules. Export control for property ' {m.name} ' "
+                           "set to Private. Model updated.")
 
 
 def interface_ops(model, iface):
@@ -643,40 +845,69 @@ def impl_body(iface, op):
     return [sig, body, end]
 
 
-def new_class_code(model, cls, opts):
-    """the code of a class the model has and the project not (after its Attribute lines), as VB6's Visual Modeler
-    writes a new class (DEV-60 gc1 CProduct.cls)"""
-    is_class = cls.stereotype == "Class Module"
-    out = ["'" + ln for ln in cls.doc.split("\n")] if cls.doc else ["'"]
-    out += ["Option Base 0", "Option Explicit"]
+def class_head(cls, opts):
+    """the top of a new class: its documentation (an empty one "'" with the debug code), its Options of the Class
+    Options page, Implements, then one blank line (two after Implements) - VB6 DEV-60b g1..g4, DEV-60 gc1"""
+    out = ["'" + ln for ln in cls.doc.split("\n")] if cls.doc else (["'"] if opts.debug else [])
+    if cls.option_compare():
+        out.append(f"Option Compare {cls.option_compare()}")
+    out.append(f"Option Base {cls.option_base()}")
+    if cls.flag("OptionExplicit", True):
+        out.append("Option Explicit")
     out += [f"Implements {i}" for i in cls.implements]
-    out += ["", ""]
+    return out + [""] + ([""] if cls.implements else [])
+
+
+def new_class_code(model, cls, opts, log=None):
+    """the code of a class the model has and the project not (after its Attribute lines), as VB6's Visual Modeler
+    writes a new class (DEV-60 gc1 CProduct.cls, DEV-60b g1..g4 CItem.cls / CBasket.cls): the head, the debug
+    variable, the attributes, the roles, the events, the local superclass objects, Class_Terminate / Class_Initialize
+    (the debug ones, or empty ones of GenerateTermination / GenerateInitialization), the operations, the implemented
+    interfaces, ClassDebugID, then the Property procedures of the attributes / roles that ask for them"""
+    is_class = cls.stereotype == "Class Module"
+    procs = apply_procs(model, cls, log)
+    _public_arrays(cls, log)
+    out = class_head(cls, opts)
     if opts.debug and is_class:
         q = _member_quid(model, cls, "mlClassDebugID", "attr")
         out += [f"'{DEBUG_COMMENT}", "#Const DebugMode = 1", "#If DebugMode Then", f"    '{DEBUG_VAR_DOC}",
                 f"    '##ModelId={q}", "    Private mlClassDebugID As Long", "#End If", ""]
     for a in cls.attributes:
         if a.name == "mlClassDebugID" or (a.name.startswith("m") and a.name.endswith("Object") and
-                                           a.type in cls.implements):
+                                           a.type in cls.implements) or not a.gen_member:
             continue
-        out += (_doc_lines(a.doc) if opts.comments else []) + [f"'##ModelId={a.quid}", a.decl(), ""]
+        out += _doc_lines(a.doc) + [f"'##ModelId={a.quid}", a.decl(), ""]
     for r in cls.roles:
-        out += (_doc_lines(r.doc) if opts.comments else []) + [f"'##ModelId={r.quid}", r.decl(), ""]
+        if r.gen_member:
+            out += _doc_lines(r.doc) + [f"'##ModelId={r.quid}", r.decl(model), ""]
+    for o in cls.operations:
+        if o.stereotype == "Event":
+            out += _doc_lines(o.doc) + [f"'##ModelId={o.quid}", o.signature(), ""]
     for i in cls.implements:
         q = _member_quid(model, cls, f"m{i}Object", "attr")
         out += [f"'{SUPER_DOC}", f"'##ModelId={q}", f"Private m{i}Object As New {i}", ""]
-    if opts.debug and is_class:
-        if cls.operation("Class_Terminate") is None:
-            out += debug_terminate(_member_quid(model, cls, "Class_Terminate", "op")) + [""]
-        if cls.operation("Class_Initialize") is None:
-            out += debug_initialize(_member_quid(model, cls, "Class_Initialize", "op")) + [""]
+    if is_class:
+        for n, dbg, want in (("Class_Terminate", debug_terminate, cls.flag("GenerateTermination")),
+                             ("Class_Initialize", debug_initialize, cls.flag("GenerateInitialization"))):
+            if cls.operation(n) is not None:
+                continue
+            q = _member_quid(model, cls, n, "op")
+            if opts.debug:
+                out += dbg(q) + [""]
+            elif want:
+                out += [f"'##ModelId={q}", f"Private Sub {n}()", "End Sub", ""]
+                o = Operation(n, [], "", "", "Private", q)
+                o.generated_debug = True
+                cls.operations.append(o)
     impl_names = {f"{i}_{o.name}".lower() for i in cls.implements for o in interface_ops(model, i)}
+    made = {id(o) for p in procs for _st, o, _ln in p}
     for o in cls.operations:
-        if o.name in ("Class_Initialize", "Class_Terminate") and opts.debug and is_class and _is_debug_op(o):
+        if o.name in ("Class_Initialize", "Class_Terminate") and is_class and _is_debug_op(o):
             continue
-        if o.name.lower() in impl_names or (o.name == "ClassDebugID" and opts.debug):
+        if o.name.lower() in impl_names or (o.name == "ClassDebugID" and opts.debug) or o.stereotype == "Event" or \
+                id(o) in made:
             continue
-        out += (_doc_lines(o.doc) if opts.comments else []) + [f"'##ModelId={o.quid}"] + op_body(cls, o, opts) + [""]
+        out += _doc_lines(o.doc) + [f"'##ModelId={o.quid}"] + op_body(cls, o, opts) + [""]
     for i in cls.implements:
         for o in interface_ops(model, i):
             q = _member_quid(model, cls, f"{i}_{o.name}", "op")
@@ -685,10 +916,87 @@ def new_class_code(model, cls, opts):
         q = _member_quid(model, cls, "ClassDebugID", "op")
         out += ["#If DebugMode Then", f"    '##ModelId={q}", "    Public Property Get ClassDebugID() As Long",
                 "        'if we are in debug mode, surface this property that consumers can query",
-                "        ClassDebugID = mlClassDebugID", "    End Property", "#End If"]
+                "        ClassDebugID = mlClassDebugID", "    End Property", "#End If", ""]
+    for p in procs:
+        for _st, o, lines in p:
+            out += [f"'##ModelId={o.quid}"] + lines + [""]
     while out and out[-1] == "":
         out.pop()
     _add_generated_members(model, cls, opts)
+    return out
+
+
+# the collection class VB6's Code Generation Wizard makes for a class whose Class Options name one that does not exist
+# ("Generate new collection classes"; VB-TESTS/DEV-60b g1 CItems.cls: the code VB6 generated for our oracle model)
+COLL_DOC = "Collection class {} (generated)"
+COLL_MEMBERS = [
+    ("mCol", "attr", ["local variable to hold collection"]),
+    ("Item", "Get", ["used when referencing an element in the collection",
+                     "vntIndexKey contains either the Index or Key, which is why", "it is declared as a Variant",
+                     "Syntax: Set foo = x.Item(xyz) or Set foo = x.Item(5)"]),
+    ("Remove", "", ["used when removing an element from the collection",
+                    "vntIndexKey contains either the Index or Key, which is why", "it is declared as a Variant",
+                    "Syntax: x.Remove"]),
+    ("Add", "", ["used when adding a new item to the collection.", "Syntax: x.Add xyz"]),
+    ("Count", "Get", ["used when retrieving the number of elements in the collection.", "Syntax: Debug.Print x.Count"]),
+    ("NewEnum", "Get", ["this property allows you to enumerate", "this collection with the For...Each syntax"]),
+    ("Class_Initialize", "", ["creates the collection when this class is created"]),
+    ("Class_Terminate", "", ["destroys collection when this class is terminated"])]
+
+
+def collection_class(model, name, item, component=""):
+    """the model class of a new collection class <name> of <item> (VB6 DEV-60b g1 Shop1.mdl: no stereotype, the
+    members in reverse order, an association to the item with the role "Collection" that generates no member)"""
+    q = model.quids
+    c = ModelClass(name, "Class Module", item.package, q.new(), COLL_DOC.format(name))
+    c.no_stereo = True
+    c.vb = {}
+    c.component = component or item.component
+    ops = {"Item": Operation("Item", [Param("vntIndexKey", "Variant")], item.name, "Get"),
+           "Remove": Operation("Remove", [Param("vntIndexKey", "Variant")]),
+           "Add": Operation("Add", [Param("Item", item.name), Param("Key", "String", optional=True),
+                                    Param("Before", "Variant", optional=True), Param("After", "Variant", optional=True)]),
+           "Count": Operation("Count", [], "Long", "Get"), "NewEnum": Operation("NewEnum", [], "IUnknown", "Get"),
+           "Class_Initialize": Operation("Class_Initialize", export="Private"),
+           "Class_Terminate": Operation("Class_Terminate", export="Private")}
+    quids = {}
+    for n, kind, doc in reversed(COLL_MEMBERS):            # (VB6 makes them from the last one)
+        quids[n] = q.new()
+        if kind == "attr":
+            c.attributes.append(Attribute("mCol", "Collection", "Private", quids[n], doc[0]))
+        else:
+            o = ops[n]
+            o.quid, o.doc = quids[n], "\n".join(doc)
+            c.operations.append(o)
+    r = Role("Collection", item.name, "Private", q.new(), "", q.new(), q.new())
+    r.vb = {"GenerateDataMember": False}
+    r.card = "0..*"
+    c.roles.append(r)
+    model.add_class(c)
+    return c
+
+
+def collection_class_code(c, item):
+    """the code of a collection class (after its Attribute lines), VB6's lines (DEV-60b g1 CItems.cls)"""
+    body = {
+        "mCol": ["Private mCol As Collection"],
+        "Item": [f"Public Property Get Item(vntIndexKey As Variant) As {item}", "Attribute Item.VB_UserMemId = 0",
+                 "   Set Item = mCol(vntIndexKey)", "End Property"],
+        "Remove": ["Public Sub Remove(vntIndexKey As Variant)", "   mCol.Remove vntIndexKey", "End Sub"],
+        "Add": [f"Public Sub Add(Item As {item}, Optional Key As String, Optional Before As Variant, "
+                "Optional After As Variant)", "    If IsMissing(Key) Then", "        mCol.Add Item", "    Else",
+                "        mCol.Add Item, Key", "    End If", "", "End Sub"],
+        "Count": ["Public Property Get Count() As Long", "   Count = mCol.Count", "End Property"],
+        "NewEnum": ["Public Property Get NewEnum() As IUnknown", "Attribute NewEnum.VB_UserMemId = -4",
+                    "   Set NewEnum = mCol.[_NewEnum]", "End Property"],
+        "Class_Initialize": ["Private Sub Class_Initialize()", "   Set mCol = New Collection", "End Sub"],
+        "Class_Terminate": ["Private Sub Class_Terminate()", "   Set mCol = Nothing", "End Sub"]}
+    out = [f"'{c.doc}", "", ""]
+    for n, kind, doc in COLL_MEMBERS:
+        m = c.attribute(n) if kind == "attr" else c.operation(n)
+        out += ["'" + d for d in doc] + [f"'##ModelId={m.quid if m is not None else ''}"] + body[n] + [""]
+    while out and out[-1] == "":
+        out.pop()
     return out
 
 
@@ -698,38 +1006,41 @@ def _is_debug_op(o):
 
 def _member_quid(model, cls, name, what):
     """the quid of a member the generation adds (kept in the model, so a second generation finds it again)"""
-    if what == "attr":
-        a = cls.attribute(name)
-        if a is None:
-            return model.quids.new() if model is not None else Quids().new()
-        return a.quid
-    o = cls.operation(name)
-    if o is None:
-        return model.quids.new() if model is not None else Quids().new()
-    return o.quid
+    m = cls.attribute(name) if what == "attr" else cls.operation(name)
+    if m is not None:
+        return m.quid
+    gq = cls.__dict__.setdefault("_gen_quids", {})
+    if name not in gq:                          # (the same quid for the code and for the member the model gets)
+        gq[name] = model.quids.new() if model is not None else Quids().new()
+    return gq[name]
 
 
 def _add_generated_members(model, cls, opts):
     """the members the generation wrote, into the model (VB6's model has them after the generation: Class_Initialize,
-    Class_Terminate, ClassDebugID, mlClassDebugID, m<Interface>Object, <Interface>_<op>)"""
+    Class_Terminate, ClassDebugID, mlClassDebugID, m<Interface>Object, <Interface>_<op>), with the quids of the code"""
     q = model.quids if model is not None else Quids()
+    gq = cls.__dict__.get("_gen_quids", {})
+    nq = lambda n: gq.pop(n, None) or q.new()
     is_class = cls.stereotype == "Class Module"
+    if opts.debug and is_class and getattr(cls, "_new", False):     # (VB6's order: gc2 CProduct, DEV-60b g1 CItem)
+        if cls.attribute("mlClassDebugID") is None:
+            cls.attributes.append(Attribute("mlClassDebugID", "Long", "Private", nq("mlClassDebugID"), DEBUG_VAR_DOC))
+        if cls.operation("ClassDebugID") is None:
+            cls.operations.append(Operation("ClassDebugID", [], "Long", "Get", "Public", nq("ClassDebugID")))
     for i in cls.implements:
         if cls.attribute(f"m{i}Object") is None:
-            cls.attributes.append(Attribute(f"m{i}Object", i, "Private", q.new(), SUPER_DOC, new=True))
+            cls.attributes.append(Attribute(f"m{i}Object", i, "Private", nq(f"m{i}Object"), SUPER_DOC, new=True))
         for o in interface_ops(model, i):
             if cls.operation(f"{i}_{o.name}") is None:
-                cls.operations.append(Operation(f"{i}_{o.name}", o.params, o.result, o.stereotype, "Private", q.new()))
+                cls.operations.append(Operation(f"{i}_{o.name}", o.params, o.result, o.stereotype, "Private",
+                                                nq(f"{i}_{o.name}")))
     if opts.debug and is_class:
-        if cls.attribute("mlClassDebugID") is None and getattr(cls, "_new", False):
-            cls.attributes.append(Attribute("mlClassDebugID", "Long", "Private", q.new(), DEBUG_VAR_DOC))
         for n in ("Class_Initialize", "Class_Terminate"):
             if cls.operation(n) is None:
-                o = Operation(n, [], "", "", "Private", q.new())
+                o = Operation(n, [], "", "", "Private", nq(n))
                 o.generated_debug = True
                 cls.operations.append(o)
-        if getattr(cls, "_new", False) and cls.operation("ClassDebugID") is None:
-            cls.operations.append(Operation("ClassDebugID", [], "Long", "Get", "Public", q.new()))
+    cls.__dict__.pop("_gen_quids", None)
 
 
 def update_code(model, cls, lines, kind, opts):
@@ -749,10 +1060,12 @@ def update_code(model, cls, lines, kind, opts):
         ins.setdefault(i, []).extend(new)
 
     if first_gen and stereo not in ("Form", "MDI Form"):
-        head = (["'" + ln for ln in cls.doc.split("\n")] if cls.doc else ["'"])
+        head = (["'" + ln for ln in cls.doc.split("\n")] if cls.doc else (["'"] if opts.debug else []))
         if not any(ln.strip().lower().startswith("option base") for ln in lines):
-            head += ["Option Base 0"]
+            head += [f"Option Base {cls.option_base()}"]
         before(0, head + [""])
+    elif not first_gen and not cls.doc and not opts.debug and lines and lines[0].strip() == "'":
+        repl[0] = None                          # (VB6 DEV-60b g2..g4: the empty documentation goes without debug code)
     member_of = {}
     for a in cls.attributes:
         member_of[("var", a.name.lower())] = a
@@ -785,13 +1098,13 @@ def update_code(model, cls, lines, kind, opts):
             continue
         if a.name == "mlClassDebugID" or (a.name.startswith("m") and a.name.endswith("Object") and a.type in cls.implements):
             continue
-        new_decl += (_doc_lines(a.doc) if opts.comments else []) + [f"'##ModelId={a.quid}", a.decl()]
+        new_decl += _doc_lines(a.doc) + [f"'##ModelId={a.quid}", a.decl()]
     for r in cls.roles:
-        if ("var", r.name.lower()) not in have:
-            new_decl += (_doc_lines(r.doc) if opts.comments else []) + [f"'##ModelId={r.quid}", r.decl()]
+        if ("var", r.name.lower()) not in have and r.gen_member:
+            new_decl += _doc_lines(r.doc) + [f"'##ModelId={r.quid}", r.decl(model)]
     for o in cls.operations:
         if o.stereotype == "Event" and ("event", o.name.lower()) not in have:
-            new_decl += (_doc_lines(o.doc) if opts.comments else []) + [f"'##ModelId={o.quid}", o.signature()]
+            new_decl += _doc_lines(o.doc) + [f"'##ModelId={o.quid}", o.signature()]
     sup = []
     for i in cls.implements:
         if ("var", f"m{i}Object".lower()) not in have and is_class:
@@ -820,7 +1133,7 @@ def update_code(model, cls, lines, kind, opts):
         if (k, o.name.lower()) in have or o.name in ("Class_Initialize", "Class_Terminate") or \
                 o.name == "ClassDebugID":
             continue
-        new_ops += [""] + (_doc_lines(o.doc) if opts.comments else []) + [f"'##ModelId={o.quid}"] + op_body(cls, o, opts)
+        new_ops += [""] + _doc_lines(o.doc) + [f"'##ModelId={o.quid}"] + op_body(cls, o, opts)
     for i in cls.implements:
         for o in interface_ops(model, i):
             if f"{i}_{o.name}".lower() not in impl_have:
@@ -836,7 +1149,8 @@ def update_code(model, cls, lines, kind, opts):
     out = []
     for i, ln in enumerate(lines):
         out += ins.get(i, [])
-        out.append(repl.get(i, ln))
+        if repl.get(i, ln) is not None:
+            out.append(repl.get(i, ln))
     out += ins.get(len(lines), [])
     while out and out[-1] == "":
         out.pop()
@@ -1114,6 +1428,10 @@ def read_petal(path):
             r = Role(other.get("label") or other.name, sup, other.get("exportControl", "Public"),
                      model.quids.keep(other.get("quid", "")), _text(other.get("documentation", "")),
                      a.get("quid", ""), me.get("quid", ""))
+            r.vb = _vb_props(other)
+            r.new, r.withevents = bool(r.vb.get("New")), bool(r.vb.get("WithEvents"))
+            r.subscript = _text(r.vb.get("Subscript", "")) or ""
+            r.card = _text(other.get("client_cardinality", "")) or ""
             client.roles.append(r)
     # the positions: those of the three-tiered diagram (with the left edges of its tiers), else of another diagram
     tier = next((o for o in _walk(design) if isinstance(o, PObj) and o.type == "Tier_Diagram"), None)
@@ -1140,8 +1458,41 @@ def read_petal(path):
                 model.component = {"name": m.name, "type": m.get("stereotype", "EXE"), "quid": m.get("quid", ""),
                                    "file": pf}
                 break
+        for o in _walk(sub):                    # the component on the component diagram "Main"
+            if isinstance(o, PObj) and o.type == "ModView" and model.component and \
+                    str(o.get("quidu", "")) == model.component.get("quid") and isinstance(o.get("location"), tuple):
+                model.component["pos"] = tuple(int(v) for v in o.get("location")[:2])
+    model.properties_text = raw_field(text, "properties")
     model.dirty = False
     return model
+
+
+def raw_field(text, key):
+    """the text of a field of the Design object as the file has it ("properties": Rose's tool properties, which we keep
+    as data of the user's own file and write back unchanged), or None"""
+    m = re.search(r"\n[ \t]+" + re.escape(key) + r"[ \t]+\(", text)
+    if m is None:
+        return None
+    i = m.end() - 1
+    depth, n = 0, len(text)
+    while i < n:
+        ch = text[i]
+        if ch == '"':
+            i += 1
+            while i < n and text[i] != '"':
+                i += 2 if text[i] == "\\" else 1
+        elif ch == "|":                         # a line of a text: to its end
+            j = text.find("\n", i)
+            i = n if j < 0 else j
+            continue
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 0:
+                return text[m.end() - 1:i + 1].replace("\r\n", "\n")
+        i += 1
+    return None
 
 
 def _vb_props(o):
@@ -1156,6 +1507,8 @@ def _vb_props(o):
 def _read_class(o, pkg, model):
     c = ModelClass(o.name, o.get("stereotype", "Class Module") or "Class Module", pkg,
                    model.quids.keep(o.get("quid", "")), _text(o.get("documentation", "")))
+    c.no_stereo = o.get("stereotype") is None and o.type == "Class"
+    c.vb = _vb_props(o)
     mod = str(o.get("module", ""))
     c.component = mod.split("::")[-1].replace(" (task spec)", "") if mod else ""
     for sup in (o.get("superclasses").items if isinstance(o.get("superclasses"), PList) else []):
@@ -1176,19 +1529,22 @@ def _read_class(o, pkg, model):
                 params.append(Param(words[-1] if words else "", p.get("type", ""), byval, byref, optional,
                                     str(p.get("initv", "") or "")))
         props = _vb_props(op)
-        c.operations.append(Operation(op.name, params, op.get("result", ""), op.get("stereotype", ""),
-                                      op.get("opExportControl", "Public"), model.quids.keep(op.get("quid", "")),
-                                      _text(op.get("documentation", "")), props.get("LibraryName", "") or "",
-                                      props.get("AliasName", "") or "", bool(props.get("IsStatic"))))
+        oo = Operation(op.name, params, op.get("result", ""), op.get("stereotype", ""),
+                       op.get("opExportControl", "Public"), model.quids.keep(op.get("quid", "")),
+                       _text(op.get("documentation", "")), props.get("LibraryName", "") or "",
+                       props.get("AliasName", "") or "", bool(props.get("IsStatic")))
+        oo.vb = props
+        c.operations.append(oo)
     for a in (o.get("class_attributes").items if isinstance(o.get("class_attributes"), PList) else []):
         if not isinstance(a, PObj):
             continue
         props = _vb_props(a)
-        c.attributes.append(Attribute(a.name, a.get("type", ""), a.get("exportControl", "Private"),
-                                      model.quids.keep(a.get("quid", "")), _text(a.get("documentation", "")),
-                                      str(a.get("initv", "") or ""), bool(props.get("IsConst")),
-                                      bool(props.get("New")), bool(props.get("WithEvents")),
-                                      props.get("Subscript", "") or ""))
+        at = Attribute(a.name, a.get("type", ""), a.get("exportControl", "Private"),
+                       model.quids.keep(a.get("quid", "")), _text(a.get("documentation", "")),
+                       str(a.get("initv", "") or ""), bool(props.get("IsConst")),
+                       bool(props.get("New")), bool(props.get("WithEvents")), props.get("Subscript", "") or "")
+        at.vb = props
+        c.attributes.append(at)
     return c
 
 
@@ -1244,6 +1600,18 @@ def _ser(v, ind, out, first_line):
         out.append(pad(ind))
     elif isinstance(v, tuple) and v[0] == "pt":
         out.append(first_line + f"({v[1]}, {v[2]})")
+    elif isinstance(v, tuple) and v[0] == "value":
+        if "\n" in v[2] or v[1] == "Text":
+            out.append(first_line + f"(value {v[1]} ")
+            for ln in v[2].split("\n"):
+                out.append("|" + ln)
+            out.append(pad(ind) + ")")
+        else:
+            out.append(first_line + f"(value {v[1]} {_q(v[2])})")
+    elif isinstance(v, tuple) and v[0] == "raw":  # a part of a file we read, as it was
+        lines = v[1].split("\n")
+        out.append(first_line + lines[0])
+        out.extend(lines[1:])
     else:
         out.append(first_line + str(v))
 
@@ -1256,12 +1624,36 @@ def P(x, y):
     return ("pt", int(x), int(y))
 
 
+def _pval(v):
+    """a value of a "Visual Basic" property as the .mdl writes it"""
+    if isinstance(v, bool):
+        return B(v)
+    if isinstance(v, int):
+        return str(v)
+    if isinstance(v, tuple):                    # ("CompareSet" 204)
+        return "(" + " ".join(_q(x) if isinstance(x, str) else str(x) for x in v) + ")"
+    if isinstance(v, PValue):
+        return ("value", v.type, v.text)
+    return _q(v)
+
+
 def _vbattrs(items):
     if not items:
         return None
     return ("attributes", L("Attribute_Set", [O("Attribute", fields=[("tool", _q("Visual Basic")), ("name", _q(n)),
-                                                                     ("value", B(v) if isinstance(v, bool) else _q(v))])
+                                                                     ("value", _pval(v))])
                                               for n, v in items]))
+
+
+def _merged(vb, fixed):
+    """the properties of an element: those it had (read from a .mdl or set on the Options pages) with ours over them"""
+    out = dict(vb or {})
+    for k, v in fixed:
+        if v is None:
+            out.pop(k, None)
+        else:
+            out[k] = v
+    return list(out.items())
 
 
 def _diagram_fields(title, quid, items, doc=None):
@@ -1304,10 +1696,10 @@ def tier_layout(model, size=class_size, top=120, gap=96, strict=False):
     classes need (at least TIER_MIN); a class without a position goes under the others of its tier, in the middle of
     it, and a class left of its tier's edge is moved into it (Visual Modeler does not show a class outside its tier).
     The left edges a .mdl or the diagram gave (model.tier_left) are kept where the classes of the tier before are left
-    of them (strict, the diagram: their whole boxes; else their centres). Unassigned classes get a fourth column (ours
-    only: VB6 does not draw them there). -> {tier: (left, right)}"""
+    of them (strict, the diagram: their whole boxes; else their centres). Unassigned classes are not on it (VB6 shows
+    them on the Package Overview of Unassigned only: VB-TESTS/DEV-60b p60b_cv6). -> {tier: (left, right)}"""
     out, x, prev, prev_left = {}, 0, None, 0
-    for t in TIERS + [UNASSIGNED]:
+    for t in TIERS:
         given = model.tier_left.get(t)
         if prev is not None:
             need = max([prev_left + TIER_MIN] + [c.pos[0] + (size(c)[0] // 2 + 80 if strict else 40) for c in prev])
@@ -1355,6 +1747,17 @@ def _tier_views(model, bounds, refs):
     return items
 
 
+def _box_edge(a, b):
+    """where the line from the centre of a's box to b's leaves a's box (Rose units)"""
+    (x1, y1), (x2, y2) = a.pos, b.pos
+    w, h = class_size(a)
+    dx, dy = x2 - x1, y2 - y1
+    if dx == 0 and dy == 0:
+        return x1, y1
+    t = min((w / 2) / abs(dx) if dx else 1e9, (h / 2) / abs(dy) if dy else 1e9, 1.0)
+    return int(x1 + dx * t), int(y1 + dy * t)
+
+
 def _views(model, classes, refs):
     auto_place(model, classes)
     items = []
@@ -1389,7 +1792,11 @@ def _views(model, classes, refs):
         a = refs.new()
         x1, y1 = c.pos
         x2, y2 = sup.pos
-        mx, my = (x1 + x2) // 2, (y1 + y2) // 2
+        # (the middle between the edges of the two boxes: a point inside one of them - a big box near another - makes
+        # VB6's Visual Modeler draw the association from the corner of the diagram, VB-TESTS/DEV-60b p60b_v13..v18)
+        (ex1, ey1), (ex2, ey2) = _box_edge(c, sup), _box_edge(sup, c)
+        mx, my = (ex1 + ex2) // 2, (ey1 + ey2) // 2
+
         r1, l1, r2, l2 = refs.new(), refs.new(), refs.new(), refs.new()
         vn = getattr(role, "view_n", None)
         items.append(O("AssociationViewNew", (f"$UNNAMED${vn}" if vn is not None else "$UNNAMED$",), a, [
@@ -1421,6 +1828,22 @@ def _views(model, classes, refs):
     return items
 
 
+def _mod_views(model, refs):
+    """the component of the project on the component diagram "Main" (VB6's Shop1.mdl: at (256, 256), 228 x 162, the
+    icon of its stereotype)"""
+    comp = model.component
+    if not comp:
+        return []
+    r = refs.new()
+    x, y = comp.get("pos") or (256, 256)
+    return [("obj", f'ModView "Component View::{comp["name"]}" "TaskType" "Specification" {r}', [
+        ("location", P(x, y)),
+        ("label", O("ItemLabel", fields=[("Parent_View", str(r)), ("location", P(x - 35, y - 25)), ("anchor_loc", "3"),
+                                        ("nlines", "2"), ("max_width", "127"), ("label", _q(comp["name"]))])),
+        ("icon", _q(comp.get("type", "EXE"))), ("icon_style", _q("Icon")), ("quidu", _q(comp.get("quid", ""))),
+        ("width", "228"), ("autoResize", "TRUE"), ("height", "162")])]
+
+
 class _Refs:
     def __init__(self):
         self.n = 0
@@ -1433,9 +1856,10 @@ class _Refs:
 def _class_obj(model, c):
     ops = []
     for o in c.operations:
+        fixed = [("LibraryName", o.lib), ("AliasName", o.alias), ("IsStatic", bool(o.static))] \
+            if (o.stereotype == "Declare" or o.static) else [("IsStatic", True if o.static else None)]
         ops.append(O("Operation", (o.name,), None, [
-            _vbattrs([("LibraryName", o.lib), ("AliasName", o.alias), ("IsStatic", bool(o.static))])
-            if (o.stereotype == "Declare" or o.static) else None,
+            _vbattrs(_merged(o.vb, fixed)),
             ("quid", _q(o.quid)), ("documentation", T(o.doc)) if o.doc else None,
             ("stereotype", _q(o.stereotype)) if o.stereotype else None,
             ("parameters", L("Parameters", [O("Parameter", (p.petal_name(),), None,
@@ -1445,10 +1869,10 @@ def _class_obj(model, c):
             ("concurrency", _q("Sequential")), ("opExportControl", _q(o.export)), ("uid", "0")]))
     attrs = []
     for a in c.attributes:
-        props = [("New", True)] if a.new else []
-        props += [("IsConst", True)] if a.const else []
-        props += [("WithEvents", True)] if a.withevents else []
-        props += [("Subscript", a.subscript)] if a.subscript else []
+        props = _merged(a.vb, [("New", True if a.new else (False if "New" in a.vb else None)),
+                               ("IsConst", True if a.const else (False if "IsConst" in a.vb else None)),
+                               ("WithEvents", True if a.withevents else (False if "WithEvents" in a.vb else None)),
+                               ("Subscript", a.subscript if a.subscript else ("" if "Subscript" in a.vb else None))])
         attrs.append(O("ClassAttribute", (a.name,), None, [
             _vbattrs(props), ("quid", _q(a.quid)), ("documentation", T(a.doc)) if a.doc else None,
             ("type", _q(a.type)), ("initv", _q(a.initial)) if (a.const or a.initial) else None,
@@ -1463,8 +1887,8 @@ def _class_obj(model, c):
             ("quidu", _q(s.quid if s else ""))]))
     comp = c.component or (model.component or {}).get("name")
     return O("Class_Utility" if c.stereotype == "Module" else "Class", (c.name,), None, [
-        _vbattrs([("OptionExplicit", True)]), ("quid", _q(c.quid)), ("documentation", T(c.doc)) if c.doc else None,
-        ("stereotype", _q(c.stereotype)) if c.stereotype else None,
+        _vbattrs(list(c.vb.items())), ("quid", _q(c.quid)), ("documentation", T(c.doc)) if c.doc else None,
+        ("stereotype", _q(c.stereotype)) if c.stereotype and not c.no_stereo else None,
         ("superclasses", L("inheritance_relationship_list", sups)) if sups else None,
         ("operations", L("Operations", ops)) if ops else None,
         ("class_attributes", L("class_attribute_list", attrs)) if attrs else None,
@@ -1490,10 +1914,17 @@ def _assoc_objs(model, pkg):
                 O("Role", (f"$UNNAMED${n + 1}",), None, [("quid", _q(r.other_quid)),
                                                         ("supplier", _q(f"Logical View::{c.package}::{c.name}")),
                                                         ("quidu", _q(c.quid))]),
-                O("Role", (r.name,), None, [("quid", _q(r.quid)), ("documentation", T(r.doc)) if r.doc else None,
+                O("Role", (r.name,), None, [_vbattrs(_merged(r.vb, [
+                                               ("New", True if r.new else (False if "New" in r.vb else None)),
+                                               ("WithEvents", True if r.withevents else
+                                                (False if "WithEvents" in r.vb else None)),
+                                               ("Subscript", r.subscript if r.subscript else
+                                                ("" if "Subscript" in r.vb else None))])),
+                                           ("quid", _q(r.quid)), ("documentation", T(r.doc)) if r.doc else None,
                                            ("label", _q(r.name)),
                                            ("supplier", _q(f"Logical View::{sup.package}::{sup.name}")),
                                            ("quidu", _q(sup.quid)),
+                                           ("client_cardinality", ("value", "cardinality", r.card)) if r.card else None,
                                            ("exportControl", _q(r.export)) if r.export != "Public" else None,
                                            ("is_navigable", "TRUE")])]))]))
         n += 2
@@ -1577,12 +2008,14 @@ def write_petal(model, path):
             ("quid", _q(pq["$component"])),
             ("physical_models", L("unit_reference_list", comp_objs)),
             ("physical_presentations", L("unit_reference_list", [
-                O("Module_Diagram", ("Main",), None, _diagram_fields("Main", pq.setdefault("$md", q.new()), []))]))])),
+                O("Module_Diagram", ("Main",), None, _diagram_fields("Main", pq.setdefault("$md", q.new()),
+                                                                     _mod_views(model, refs)))]))])),
         ("process_structure", O("Processes", (), None, [
             ("quid", _q(pq.setdefault("$process", q.new()))),
             ("ProcsNDevs", L("", [O("Process_Diagram", ("Deployment View",), None,
                                     _diagram_fields("Deployment View", pq.setdefault("$pd", q.new()), []))]))])),
-        ("properties", O("Properties", (), None, [("quid", _q(pq.setdefault("$props", q.new())))]))])
+        ("properties", ("raw", model.properties_text) if getattr(model, "properties_text", None) else
+         O("Properties", (), None, [("quid", _q(pq.setdefault("$props", q.new())))]))])
     out = [""]
     _ser(O("Petal", (), None, [("version", "42"), ("_written", _q("LinBASIC Studio Visual Modeler")),
                                ("charSet", "0")]), 0, out, "")

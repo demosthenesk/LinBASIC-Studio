@@ -4,6 +4,7 @@
 Form=main.frm for MAIN.FRM, a form says "BUTTON.frx" for BUTTON.FRX.  On Linux the name is
 found again by its letters."""
 import os
+import time
 
 
 def write_file(path, data):
@@ -19,13 +20,26 @@ def write_file(path, data):
             os.chmod(tmp, os.stat(path).st_mode & 0o7777)   # (the permissions of the old file stay)
         except OSError:
             pass
-        os.replace(tmp, path)
+        _replace(tmp, path)
     except BaseException:
         try:
             os.remove(tmp)
         except OSError:
             pass
         raise
+
+
+def _replace(tmp, path):
+    """os.replace(tmp, path). On Windows another program (a virus scanner, the search indexer) can hold a file
+    that was just written for a moment: "Access is denied" then, and the next tries (up to 2 seconds) succeed"""
+    for i in range(40):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if os.name != "nt" or i == 39:
+                raise
+            time.sleep(0.05)
 
 
 def ci_path(path):

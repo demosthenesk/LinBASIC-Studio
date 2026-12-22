@@ -370,6 +370,12 @@ class Repository:
             out.append(path)
         return out
 
+    def registered(self, iid):
+        """the names of the files of an item that need COM registration (the COM registration page of the Publish
+        Wizard; VB6's VcmComponentContainerFile.InstallationType "Register")"""
+        return [n for (n,) in self.db.execute("SELECT name FROM files WHERE item = ? AND registered = 1 ORDER BY seq",
+                                               (iid,))]
+
     def used(self, iid):
         """Usage Count + 1 (an item added to a project)"""
         if not self.read_only:
@@ -509,6 +515,8 @@ def open_vcm_mdb(path):
             if names.get(k):
                 cur.execute("INSERT INTO item_keywords (item, keyword) VALUES (?, ?)", (iid, names[k]))
         order = [files_of[f]["SourceFileName"] for f in rels.get((obj, _ITEM_FILE), []) if f in files_of]
+        reg = {(files_of[f]["SourceFileName"] or "").lower() for f in rels.get((obj, _ITEM_FILE), [])
+               if f in files_of and (files_of[f].get("InstallationType") or "").lower() == "register"}
         data = {}
         for link in rels.get((obj, _ITEM_LINK), []):
             blob = cabs.get(link_to_cab.get(link, ""))
@@ -525,8 +533,8 @@ def open_vcm_mdb(path):
                 continue
             names_done.add(n.lower())
             name, b, dt = data.get(n.lower(), (n, b"", None))
-            cur.execute("INSERT INTO files (item, seq, name, source_path, data, mtime) VALUES (?, ?, ?, ?, ?, ?)",
-                        (iid, seq, name, "", b, _dos_time(dt)))
+            cur.execute("INSERT INTO files (item, seq, name, source_path, data, registered, mtime) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?)", (iid, seq, name, "", b, int(name.lower() in reg), _dos_time(dt)))
             seq += 1
         if order:
             cur.execute("UPDATE items SET primary_file = ? WHERE id = ?", (order[0], iid))
