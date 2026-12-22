@@ -1350,6 +1350,9 @@ static vb_i64 a_CryptEncrypt(args *x)
     int fin = a_int(x, 2) != 0;
     vb_i32 fl = (vb_i32)a_int(x, 3);
     vb_i32 *pl = a_long(x, 5), buflen = (vb_i32)a_int(x, 6);
+    /* (dwBufLen ByRef in the Declare - wqweto's VbVncServer: Windows gets the address of the Long, a number above any
+       length) */
+    if (x->n > 6 && x->a[6].kind == VBD_PTR) buflen = 0x7FFFFFFF;
     if (!k || !pl || (a_int(x, 1) && !h)) return CR_FAIL(87);
     vb_i32 n = *pl;
     int nullbuf = x->a[4].kind == VBD_INT && x->a[4].i == 0;

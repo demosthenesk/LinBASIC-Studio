@@ -48,3 +48,16 @@ f_inetasync (Φάση 10.4): UserControl.AsyncRead / CancelAsyncRead, τα event
         (ο αριθμός τους αλλάζει) πάνε στο expected/f_inetasync-raw.txt, που δεν συγκρίνεται· οι κωδικοί 1 και 2
         (FindingResource, Connecting) δεν γράφονται (έρχονται ή όχι, όπως η μνήμη ονομάτων του WinINet). Το
         NavigateTo στο VB6 ανοίγει τον browser· στα tests του LinBASIC όχι (VBRT_NO_BROWSER του run_tests.py).
+
+w_vt59 (Φάση 59): το InitAddressOfMethod του wqweto (το MST του PrintersCombo, MIT: LICENSE-PrintersCombo.txt)
+        απέναντι στο vtable του VB6 μιας κλάσης - το slot κάθε μέλους (IDispatch, οι Public μεταβλητές, οι Public
+        διαδικασίες με τη σειρά του κώδικα, μετά όλες οι άλλες), οι κλήσεις των slots με DispCallFunc (HRESULT,
+        τιμή στο τελευταίο όρισμα, Err.Raise -> 800A0005), το Friend μέσω του thunk (error 97), και τα thunks
+        InitFireOnceTimerThunk, InitSubclassingThunk, InitHookingThunk(WH_CBT: ThunderRT6FormDC,
+        ThunderRT6CommandButton, ThunderRT6ComboBox, ComboLBox, Edit). Η έξοδος του VB6: VB-TESTS/DEV-59/w_vt59
+        (Win7-32)· ίδια και στα Windows 32-bit και 64-bit (tools/p59/winpkg.sh, DEV-59/wrun.bat).
+
+f_inet59 (Φάση 59): τα cHttpRequest, cHttpDownload και cRateLimiter του VbAsyncSocket του wqweto (MIT:
+        LICENSE-VbAsyncSocket.txt) απέναντι στο inet_server.py (47120: /hello.txt, /big, /missing· η λήψη του
+        /big με όριο 40000 bytes το δευτερόλεπτο). Στο VM το server.txt είναι η διεύθυνση του host στο LAN
+        (192.168.1.6: το Win7-32 έχει μόνο bridged κάρτα). Η έξοδος του VB6: VB-TESTS/DEV-59/f_inet59.

@@ -461,6 +461,13 @@ static vb_i64 u_GetClassNameA(vb_i32 argc, vb_dllarg *a)
         Ctl *c = ctl_of_widget(w);
         n = c ? "ThunderRT6" + QString::fromStdString(c->type) : "Static";
         if (c && c->kind == K_TEXT) n = "ThunderRT6TextBox";
+        /* the parts of a combo box: its text box and its list (Phase 59: CBT's HCBT_CREATEWND, GetComboBoxInfo) */
+        for (QWidget *p = w->parentWidget(); p && (!c || c->w != w); p = p->parentWidget())
+            if (auto *cb = qobject_cast<QComboBox *>(p)) {
+                if (cb->lineEdit() == w) n = "Edit";
+                else if (cb->view() == w) n = "ComboLBox";
+                break;
+            }
     }
     return put_astr(&a[1], A(&a[2]), n);
 }
@@ -2953,6 +2960,10 @@ static const ApiName gui_ext[] = {          /* winapi_ext.inc (Phase 20.17): bef
 #endif
 #ifdef _WIN32
 static vb_apiext win_gdi_fwd(const char *lib, const char *name, vb_apiext f);   /* (realdc.inc) */
+#ifdef _WIN64
+static vb_i64 w64_SendInput(vb_i32 argc, vb_dllarg *a);           /* (realdc.inc, Phase 59) */
+static vb_i64 w64_CreateDIBSection(vb_i32 argc, vb_dllarg *a);
+#endif
 static QImage win_icon_image(vb_i32 h);
 static vb_apiext win_bridge(const char *lib, const char *name);
 #endif
@@ -2967,7 +2978,7 @@ static vb_apiext gui_api(const char *lib, const char *name)
         "SetCursor", "DestroyCursor", "DestroyIcon", "BlockInput", "SetDoubleClickTime", "GetClipCursor",
         "GetQueueStatus", "GetDeviceGammaRamp", "SetDeviceGammaRamp", "PaintDesktop", "timeSetEvent", "timeKillEvent",
         "GetInputState", "ChangeDisplaySettingsA", "ChangeDisplaySettings", "CreateCaret", "ShowCaret", "HideCaret",
-        "DestroyCaret", "SetCaretPos",
+        "DestroyCaret", "SetCaretPos", "GdiFlush",
         /* the window classes and the message loop: Windows' own (winapi_wnd.inc is the one of Linux) */
         "RegisterClassExA", "RegisterClassA", "RegisterClassEx", "RegisterClass", "UnregisterClassA", "UnregisterClass",
         "GetClassInfoExA", "CreateWindowExA", "CreateWindowEx", "DefWindowProcA", "DefWindowProc", "CallWindowProcA",
@@ -2983,6 +2994,12 @@ static vb_apiext gui_api(const char *lib, const char *name)
     for (int i = 0; wsame_w[i]; i++)
         if (!strcmp(wsame_w[i], name)) { snprintf(anw, sizeof anw, "%.*sA", (int)strlen(name) - 1, name); name = anw; break; }
     if (vb_apiext f = win_bridge(lib, name)) { ensure_app(); return f; }   /* (bitmaps of the runtime to Windows') */
+#ifdef _WIN64
+    /* (Phase 59, wqweto's VbVncServer: 64-bit Windows) VB6's 28-byte INPUTs to the 40-byte ones of 64-bit user32; the
+       bits of a DIB section of a DC of Windows as a number of the program (realdc.inc) */
+    if (!strcmp(lib, "user32") && !strcmp(name, "SendInput")) return w64_SendInput;
+    if (!strcmp(lib, "gdi32") && !strcmp(name, "CreateDIBSection")) { ensure_app(); return w64_CreateDIBSection; }
+#endif
     if (!strcmp(lib, "user32") && !strcmp(name, "FindWindowExW")) { ensure_app(); return u_FindWindowExW; }
     if (!strcmp(lib, "user32") && !strcmp(name, "SendMessageW")) { ensure_app(); return u_SendMessageW; }
     if (!strcmp(lib, "user32") && !strcmp(name, "IsWindowUnicode")) { ensure_app(); return u_IsWindowUnicode; }
@@ -3031,6 +3048,11 @@ static vb_apiext gui_api(const char *lib, const char *name)
         { "DefSubclassProc", c_DefSubclassProc }, { "#413", c_DefSubclassProc } };
     if (!strcmp(lib, "comctl32"))
         for (auto &e : subcls) if (!strcmp(e.n, name)) { ensure_app(); return e.f; }
+    if (!strcmp(lib, "lbrt")) {                 /* (dll.c: wqweto's InitHookingThunk(WH_CBT) - winapi_ext.inc) */
+        if (!strcmp(name, "CbtHook")) { ensure_app(); return lb_CbtHook; }
+        if (!strcmp(name, "CbtUnhook")) return lb_CbtUnhook;
+        if (!strcmp(name, "CbtNext")) return lb_CbtNext;
+    }
 #endif
     const ApiName *t = nullptr; size_t n = 0;
     if (!strcmp(lib, "user32")) { t = gui_user32; n = sizeof gui_user32 / sizeof *gui_user32; }

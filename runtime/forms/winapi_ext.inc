@@ -2657,6 +2657,58 @@ static vb_i64 gp_GetImageThumbnail(vb_i32 argc, vb_dllarg *a)
     return gp_img_ret(&a[3], o->img.scaled(w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
 }
 
+/* WH_CBT (5), Phase 59: HCBT_CREATEWND (nCode 3, wParam the new window, lParam a CBT_CREATEWND) of the windows of a
+   form that is loaded - the form, then its controls with a window in the order of the .frm, a ComboBox followed by its
+   list ("ComboLBox") and its text box ("Edit"), as VB6's (oracle DEV-59 vt59: ThunderRT6FormDC, ThunderRT6CommandButton,
+   ThunderRT6ComboBox, ComboLBox, Edit); wqweto's PrintersCombo finds the list of its combo so. The other codes: never
+   called. Windows: the hook of wqweto's InitHookingThunk(WH_CBT) (dll.c mstx: "lbrt" CbtHook / CbtUnhook) - the windows
+   of Qt are not VB6's; SetWindowsHookEx of a Declare is user32's there. */
+struct CbtHook { vb_i32 h; vb_i64 proc; };
+static std::vector<CbtHook> cbt_hooks;
+static vb_i32 *cbt_buf;                          /* CBT_CREATEWND (lpcs, hwndInsertAfter) + CREATESTRUCT (48 bytes) */
+static vb_i32 cbt_num;
+static void cbt_call(QWidget *w, QWidget *parent)
+{
+    if (!w || cbt_hooks.empty()) return;
+    if (!cbt_buf) {
+        cbt_buf = (vb_i32 *)calloc(16, sizeof(vb_i32));
+        cbt_num = cbt_buf ? vb_varptr(cbt_buf, 16 * (vb_i32)sizeof(vb_i32)) : 0;
+    }
+    if (!cbt_num) return;
+    vb_i32 h = hwnd_of(w);
+    memset(cbt_buf, 0, 16 * sizeof(vb_i32));
+    cbt_buf[0] = cbt_num + 8;                    /* lpcs: the CREATESTRUCT after it */
+    vb_i32 *cs = cbt_buf + 2;
+    cs[3] = parent ? hwnd_of(parent) : 0;        /* hwndParent, cy, cx, y, x */
+    cs[4] = w->height(); cs[5] = w->width(); cs[6] = w->y(); cs[7] = w->x();
+    cs[8] = w->isWindow() ? 0x06CF0000 : 0x56000000;   /* (WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | ... / WS_CHILD | WS_VISIBLE ...) */
+    std::vector<CbtHook> hs = cbt_hooks;
+    for (auto &k : hs) {
+        vb_i32 args[3] = { 3, h, cbt_num };
+        vb_callback(k.proc, 3, args);
+        if (vb_errpend) break;
+    }
+}
+static void cbt_form_created(FormState *st)
+{
+    if (cbt_hooks.empty() || !st->w) return;
+    cbt_call(st->w, nullptr);
+    for (vbobj co : st->ctls) {
+        Ctl *c = C(co);
+        if (!c || !c->w) continue;
+        switch (c->kind) {                       /* (no window in VB6) */
+        case K_LABEL: case K_TIMER: case K_MENU: case K_IMAGE: case K_SHAPE: case K_LINE: case K_DIALOG: continue;
+        default: break;
+        }
+        cbt_call(c->w, st->w);
+        if (c->kind == K_COMBO) {
+            QComboBox *cb = qobject_cast<QComboBox *>(c->w);
+            if (!cb) cb = c->w->findChild<QComboBox *>();
+            if (cb) { cbt_call(cb->view(), nullptr); if (cb->lineEdit()) cbt_call(cb->lineEdit(), c->w); }
+        }
+        if (vb_errpend) return;
+    }
+}
 #ifndef _WIN32
 /* ---------------------------------------------------------------- SetWindowsHookEx (Linux, Phase 20.18)
  * WH_MOUSE (7) and WH_MOUSE_LL (14) of this program: its procedure (AddressOf) gets the mouse messages of the windows
@@ -2726,15 +2778,35 @@ static vb_i64 u_SetWindowsHookEx(vb_i32 argc, vb_dllarg *a)
         if (!spy && qApp) { spy = new MouseHookSpy(qApp); qApp->installEventFilter(spy); }
         mouse_hooks.push_back({ h, type, proc });
     }
+    if (type == 5 && vb_callback_fn(proc)) cbt_hooks.push_back({ h, proc });
     return h;
 }
 static vb_i64 u_UnhookWindowsHookEx(vb_i32 argc, vb_dllarg *a)
 {
     vb_i32 h = argc > 0 ? (vb_i32)A(&a[0]) : 0;
     for (size_t i = 0; i < mouse_hooks.size(); i++) if (mouse_hooks[i].h == h) { mouse_hooks.erase(mouse_hooks.begin() + (long)i); break; }
+    for (size_t i = 0; i < cbt_hooks.size(); i++) if (cbt_hooks[i].h == h) { cbt_hooks.erase(cbt_hooks.begin() + (long)i); break; }
     return 1;
 }
 static vb_i64 u_CallNextHookEx(vb_i32 argc, vb_dllarg *a) { (void)argc; (void)a; return 0; }
+#else
+static vb_i64 lb_CbtHook(vb_i32 argc, vb_dllarg *a)     /* (idHook, lpfn, hMod, dwThreadId): WH_CBT only */
+{
+    static vb_i32 next = 0x00610010;
+    int type = argc > 0 ? (int)A(&a[0]) : 0;
+    vb_i64 proc = argc > 1 ? A(&a[1]) : 0;
+    if (type != 5 || !vb_callback_fn(proc)) return 0;
+    vb_i32 h = next; next += 4;
+    cbt_hooks.push_back({ h, proc });
+    return h;
+}
+static vb_i64 lb_CbtUnhook(vb_i32 argc, vb_dllarg *a)
+{
+    vb_i32 h = argc > 0 ? (vb_i32)A(&a[0]) : 0;
+    for (size_t i = 0; i < cbt_hooks.size(); i++) if (cbt_hooks[i].h == h) { cbt_hooks.erase(cbt_hooks.begin() + (long)i); return 1; }
+    return 0;
+}
+static vb_i64 lb_CbtNext(vb_i32 argc, vb_dllarg *a) { (void)argc; (void)a; return 0; }
 #endif
 
 #ifndef _WIN32

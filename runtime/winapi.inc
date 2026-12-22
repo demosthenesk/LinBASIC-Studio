@@ -112,6 +112,28 @@ static vb_i64 u_MessageBoxA(args *x)
 static vb_i64 u_CharUpperA(args *x) { char *s = a_str(x, 0); if (s) for (char *p = s; *p; p++) *p = (char)toupper((unsigned char)*p); return x->n ? a_int(x, 0) : 0; }
 static vb_i64 u_CharLowerA(args *x) { char *s = a_str(x, 0); if (s) for (char *p = s; *p; p++) *p = (char)tolower((unsigned char)*p); return x->n ? a_int(x, 0) : 0; }
 static vb_i64 ret0(args *x) { (void)x; return 0; }
+static void cr_random(unsigned char *b, int n);
+/* RtlCompareMemory(Source1, Source2, Length): the number of bytes that are the same before the first that is not */
+static vb_i64 k_RtlCompareMemory(args *x)
+{
+    vb_i64 n = a_int(x, 2);
+    if (n <= 0) return 0;
+    const unsigned char *a = (const unsigned char *)a_ptr(x, 0, (vb_i32)n), *b = (const unsigned char *)a_ptr(x, 1, (vb_i32)n);
+    if (!a || !b) return 0;
+    if (!memcmp(a, b, (size_t)n)) return n;
+    vb_i64 i = 0;
+    while (i < n && a[i] == b[i]) i++;
+    return i;
+}
+/* RtlGenRandom (advapi32's SystemFunction036): the bytes of the system's random source */
+static vb_i64 k_RtlGenRandom(args *x)
+{
+    vb_i32 n = (vb_i32)a_int(x, 1);
+    unsigned char *b = n > 0 ? (unsigned char *)a_ptr(x, 0, n) : 0;
+    if (!b) return n == 0;
+    cr_random(b, n);
+    return 1;
+}
 static vb_i64 ret1(args *x) { (void)x; return 1; }
 
 /* ---------------------------------------------------------------- kernel32: names, drives, modules */
@@ -506,9 +528,9 @@ static vb_i64 o_CoCreateInstance(args *x) { void *p = x->n > 4 ? a_ptr(x, 4, 4) 
    GdipLoadImageFromStream / GdipSaveImageToStream (forms: vb_memstm_bytes / vb_memstm_put), so NinePatch's,
    AlphaBlendImage's, ucShellBrowse's and VBCCR's pictures from arrays of bytes load. Its methods of IStream through a
    vtable are not there (DispCallFunc of VbQRCodegen). */
-typedef struct { vbobjh h; unsigned char *b; vb_i64 n, cap, pos; } memstm;
+typedef struct { vbobjh h; unsigned char *b; vb_i64 n, cap, pos; char *file; } memstm;   /* (file: SHCreateStreamOnFile's) */
 static int gmem_find(vb_i32 h, const void **p, vb_i64 *n, int release);
-static void memstm_clear(vbobj o) { memstm *m = (memstm *)o; free(m->b); m->b = 0; m->n = m->cap = m->pos = 0; }
+static void memstm_clear(vbobj o) { memstm *m = (memstm *)o; free(m->b); m->b = 0; m->n = m->cap = m->pos = 0; free(m->file); m->file = 0; }
 static const vb_class CLS_MEMSTM = { "IStream", (vb_i32)sizeof(memstm), 0, 0, memstm_clear, 0, 0, 0, 0, 0, 0, 0 };
 static vbobj memstm_new(const void *p, vb_i64 n)
 {
@@ -677,6 +699,312 @@ static vb_i64 sh_SHCreateMemStream(args *x)
     if (memstm_nmade < 16) memstm_made[memstm_nmade++] = s;
     return (vb_i64)(intptr_t)s;
 }
+/* ---- IStream of a memory stream through its vtable (Phase 59: DispCallFunc of wqweto's VbVncServer - DispCallByVtbl
+   of Read 3, Write 4, Seek 5, SetSize 6, Stat 12; QueryInterface / AddRef / Release 0-2). The arguments are the
+   program's Variants: numbers of its memory, a Currency for the LARGE_INTEGERs. 1: done (*hr) */
+static void *ms_ptr(vbvar *v, vb_i32 n) { vb_i64 a = vb_v2ll(*v); return a ? vb_ptr_try(a, n > 0 ? n : 1) : 0; }
+static vb_i64 ms_ll(vbvar *v) { return v->vt == VT_CY ? v->u.cy : vb_v2ll(*v); }
+static int memstm_dispcall(vbobj o, int slot, int n, vbvar **v, vb_i32 *hr)
+{
+    memstm *m = memstm_of(o);
+    if (!m) return 0;
+    *hr = 0;
+    switch (slot) {
+    case 1: vb_oaddref(o); *hr = o->refs; return 1;
+    case 2: { vb_i32 c = o->refs - 1; vb_orelease(o); *hr = c < 0 ? 0 : c; return 1; }
+    case 3: case 4: {                           /* Read / Write (pv, cb, pcb) */
+        vb_i32 cb = n > 1 ? (vb_i32)vb_v2ll(*v[1]) : 0;
+        if (cb < 0) cb = 0;
+        unsigned char *p = n > 0 && cb ? (unsigned char *)ms_ptr(v[0], cb) : 0;
+        vb_i32 *pcb = n > 2 ? (vb_i32 *)ms_ptr(v[2], 4) : 0;
+        if (cb && !p) { *hr = (vb_i32)0x80030009; return 1; }   /* STG_E_INVALIDPOINTER */
+        if (slot == 3) {
+            vb_i64 k = m->n - m->pos;
+            if (k > cb) k = cb;
+            if (k < 0) k = 0;
+            if (k) memcpy(p, m->b + m->pos, (size_t)k);
+            m->pos += k;
+            if (pcb) *pcb = (vb_i32)k;
+            *hr = k < cb ? 1 : 0;               /* S_FALSE at the end */
+        } else {
+            if (m->pos + cb > m->cap) {
+                vb_i64 c = (m->pos + cb) * 2;
+                unsigned char *nb = (unsigned char *)realloc(m->b, (size_t)c);
+                if (!nb) { *hr = (vb_i32)0x8007000E; return 1; }
+                m->b = nb; m->cap = c;
+            }
+            if (cb) memcpy(m->b + m->pos, p, (size_t)cb);
+            if (cb && m->file) {                /* (a stream of a file: written through) */
+                FILE *f = fopen(m->file, "r+b");
+                if (!f || fseek(f, (long)m->pos, SEEK_SET) || fwrite(p, 1, (size_t)cb, f) != (size_t)cb) {
+                    if (f) fclose(f);
+                    *hr = (vb_i32)0x8003001D;   /* STG_E_WRITEFAULT */
+                    return 1;
+                }
+                fclose(f);
+            }
+            m->pos += cb;
+            if (m->pos > m->n) m->n = m->pos;
+            if (pcb) *pcb = cb;
+        }
+        return 1;
+    }
+    case 5: {                                   /* Seek (dlibMove, dwOrigin, plibNewPosition) */
+        vb_i64 mv = n > 0 ? ms_ll(v[0]) : 0;
+        vb_i32 org = n > 1 ? (vb_i32)vb_v2ll(*v[1]) : 0;
+        vb_i64 np = org == 0 ? mv : org == 1 ? m->pos + mv : org == 2 ? m->n + mv : -1;
+        if (np < 0) { *hr = (vb_i32)0x80030019; return 1; }   /* STG_E_INVALIDFUNCTION */
+        m->pos = np;
+        if (n > 2) { vb_i64 *q = (vb_i64 *)ms_ptr(v[2], 8); if (q) *q = np; }
+        return 1;
+    }
+    case 6: {                                   /* SetSize (libNewSize) */
+        vb_i64 ns = n > 0 ? ms_ll(v[0]) : 0;
+        if (ns < 0) { *hr = (vb_i32)0x80070057; return 1; }
+        if (ns > m->cap) {
+            unsigned char *nb = (unsigned char *)realloc(m->b, (size_t)ns);
+            if (!nb) { *hr = (vb_i32)0x8007000E; return 1; }
+            memset(nb + m->n, 0, (size_t)(ns - m->n));
+            m->b = nb; m->cap = ns;
+        }
+        m->n = ns;
+        if (m->file && truncate(m->file, (off_t)ns)) *hr = (vb_i32)0x8003001D;
+        return 1;
+    }
+    case 8: case 9: return 1;                   /* Commit, Revert */
+    case 12: {                                  /* Stat (pstatstg, grfStatFlag): STATSTG of 32-bit Windows (72 bytes) */
+        unsigned char *st = n > 0 ? (unsigned char *)ms_ptr(v[0], 72) : 0;
+        if (!st) { *hr = (vb_i32)0x80030009; return 1; }
+        memset(st, 0, 72);
+        vb_i32 type = 2;                        /* STGTY_STREAM */
+        memcpy(st + 4, &type, 4); memcpy(st + 8, &m->n, 8);
+        return 1;
+    }
+    case 0: {
+        vb_i32 *out = n > 1 ? (vb_i32 *)ms_ptr(v[1], 4) : 0;
+        if (!out) { *hr = (vb_i32)0x80004003; return 1; }
+        vb_oaddref(o); *out = vb_objmap(o);
+        return 1;
+    }
+    }
+    *hr = (vb_i32)0x80004001;
+    return 1;
+}
+/* SHCreateStreamOnFileW / A(pszFile, grfMode, ppstm), SHCreateStreamOnFileEx(pszFile, grfMode, dwAttributes, fCreate,
+   pstmTemplate, ppstm) of shlwapi (Phase 59: wqweto's cHttpDownload, VbVncServer's file transfer): a memory stream of
+   the file's bytes, its writes written through to the file. STGM_CREATE (&H1000) / fCreate: a new empty file; else
+   the file must be there (ERROR_FILE_NOT_FOUND) */
+static vb_wchar *wp_arg(args *x, int i, vb_i32 bytes);
+static vb_i32 wp_len(const vb_wchar *w);
+static vb_i64 sh_stream_file(args *x, const char *name, int create, int out)
+{
+    char f[1500];
+    if (!name || !*name) return (vb_i32)0x80070057;
+    lpath(name, f, sizeof f);
+    vb_i32 mode = (vb_i32)a_int(x, 1);
+    FILE *h = 0;
+    if (create) h = fopen(f, "w+b");
+    else h = fopen(f, (mode & 3) ? "r+b" : "rb");
+    if (!h) return errno == ENOENT ? (vb_i32)0x80070002 : errno == EACCES ? (vb_i32)0x80070005 : (vb_i32)0x80004005;
+    unsigned char *b = 0; long n = 0;
+    if (!create && !fseek(h, 0, SEEK_END) && (n = ftell(h)) > 0 && !fseek(h, 0, SEEK_SET)) {
+        b = (unsigned char *)malloc((size_t)n);
+        if (!b || fread(b, 1, (size_t)n, h) != (size_t)n) { free(b); fclose(h); return (vb_i32)0x8007000E; }
+    }
+    fclose(h);
+    vbobj s = memstm_new(b, n > 0 ? n : 0);
+    free(b);
+    if (!s) return (vb_i32)0x8007000E;
+    memstm *m = (memstm *)s;
+    if ((mode & 3) || create) m->file = strdup(f);
+    if (!memstm_slot(x, out, s)) return (vb_i32)0x80004003;
+    return 0;
+}
+static vb_i64 sh_SHCreateStreamOnFileW(args *x)
+{
+    const vb_wchar *w = wp_arg(x, 0, 2);
+    if (!w) return (vb_i32)0x80070057;
+    vb_i32 mk = vb_mark();
+    vbs s = { (vb_wchar *)w, wp_len(w), 0 };
+    vb_i64 r = sh_stream_file(x, vb_stoutf8(s), (a_int(x, 1) & 0x1000) != 0, 2);
+    vb_release(mk);
+    return r;
+}
+static vb_i64 sh_SHCreateStreamOnFileA(args *x) { return sh_stream_file(x, a_str(x, 0), (a_int(x, 1) & 0x1000) != 0, 2); }
+static vb_i64 sh_SHCreateStreamOnFileEx(args *x)
+{
+    const vb_wchar *w = wp_arg(x, 0, 2);
+    if (!w) return (vb_i32)0x80070057;
+    vb_i32 mk = vb_mark();
+    vbs s = { (vb_wchar *)w, wp_len(w), 0 };
+    vb_i64 r = sh_stream_file(x, vb_stoutf8(s), (a_int(x, 1) & 0x1000) != 0 || a_int(x, 3) != 0, 5);
+    vb_release(mk);
+    return r;
+}
+/* ---- WIC (windowscodecs): the encoders of JPEG and PNG of wqweto's VbVncServer (the Tight encoding's JPEG) through the
+   flat procedures of windowscodecs.dll - WICCreateImagingFactory_Proxy, IWICImagingFactory_CreateStream_Proxy,
+   _CreateEncoder_Proxy, _CreateBitmapFromMemory_Proxy, IWICStream_InitializeFromIStream_Proxy,
+   IWICBitmapEncoder_Initialize / CreateNewFrame / Commit_Proxy, IPropertyBag2_Write_Proxy (ImageQuality),
+   IWICBitmapFrameEncode_Initialize / SetSize / WriteSource / Commit_Proxy: objects of the runtime; the picture made
+   by the forms runtime (Qt: vb_img_encode_hook) into the memory stream of the IWICStream at its position */
+int (*vb_img_encode_hook)(const unsigned char *bgrx, int w, int h, int stride, int jpeg, int quality, unsigned char **out,
+                          vb_i64 *n);
+typedef struct { vbobjh hd; int kind, jpeg, w, h, stride, has_q; float q; vbobj target, bmp, bag; unsigned char *px; } wicobj;
+enum { WIC_FACTORY = 1, WIC_STREAM, WIC_ENCODER, WIC_FRAME, WIC_BAG, WIC_BITMAP };
+static void wic_clear(vbobj o)
+{
+    wicobj *w = (wicobj *)o;
+    free(w->px); w->px = 0;
+    if (w->target) vb_ofree(&w->target);
+    if (w->bmp) vb_ofree(&w->bmp);
+    if (w->bag) vb_ofree(&w->bag);
+}
+static const vb_class CLS_WIC = { "Unknown", (vb_i32)sizeof(wicobj), 0, 0, wic_clear, 0, 0, 0, 0, 0, 0, 0 };
+static wicobj *wic_new(int kind)
+{
+    vbobj o = vb_onew(&CLS_WIC);
+    if (o) ((wicobj *)o)->kind = kind;
+    return (wicobj *)o;
+}
+static wicobj *wic_of(args *x, int i, int kind)
+{
+    vbobj o = rot_obj(x, i);
+    if (o && o->main) o = o->main;
+    return o && o->cls == &CLS_WIC && (!kind || ((wicobj *)o)->kind == kind) ? (wicobj *)o : 0;
+}
+static vb_i64 wic_out(args *x, int i, wicobj *w)
+{
+    if (!w) return (vb_i32)0x8007000E;
+    return memstm_slot(x, i, (vbobj)w) ? 0 : (vb_i32)0x80004003;   /* (vb_onew's reference: the statement's) */
+}
+static vb_i64 wic_Factory(args *x) { return wic_out(x, 1, wic_new(WIC_FACTORY)); }
+static vb_i64 wic_CreateStream(args *x) { return wic_of(x, 0, WIC_FACTORY) ? wic_out(x, 1, wic_new(WIC_STREAM)) : (vb_i32)0x80070057; }
+static vb_i64 wic_CreateEncoder(args *x)
+{
+    static const unsigned char jpg[16] = { 0xAA,0xA5,0xE4,0x19, 0x62,0x56, 0xC5,0x4F, 0xA0,0xC0,0x17,0x58,0x02,0x8E,0x10,0x57 };
+    static const unsigned char png[16] = { 0xF4,0xFA,0x7C,0x1B, 0x3F,0x71, 0x3C,0x47, 0xBB,0xCD,0x61,0x37,0x42,0x5F,0xAE,0xAF };
+    const unsigned char *g = (const unsigned char *)a_ptr(x, 1, 16);
+    if (!wic_of(x, 0, WIC_FACTORY) || !g) return (vb_i32)0x80070057;
+    int j = !memcmp(g, jpg, 16);
+    if (!j && memcmp(g, png, 16)) return (vb_i32)0x88982F50;   /* WINCODEC_ERR_COMPONENTNOTFOUND */
+    wicobj *e = wic_new(WIC_ENCODER);
+    if (e) e->jpeg = j;
+    return wic_out(x, 3, e);
+}
+/* CreateBitmapFromMemory(factory, w, h, pixelFormat, stride, size, buffer, ppBitmap): 32bpp BGR / BGRA */
+static vb_i64 wic_CreateBitmap(args *x)
+{
+    vb_i32 w = (vb_i32)a_int(x, 1), h = (vb_i32)a_int(x, 2), stride = (vb_i32)a_int(x, 4), size = (vb_i32)a_int(x, 5);
+    if (!wic_of(x, 0, WIC_FACTORY) || w <= 0 || h <= 0 || stride < w * 4 || size < stride * (h - 1) + w * 4) return (vb_i32)0x80070057;
+    const unsigned char *p = (const unsigned char *)a_ptr(x, 6, size);
+    if (!p) return (vb_i32)0x80070057;
+    wicobj *b = wic_new(WIC_BITMAP);
+    if (!b || !(b->px = (unsigned char *)malloc((size_t)w * h * 4))) return (vb_i32)0x8007000E;
+    for (vb_i32 r = 0; r < h; r++) memcpy(b->px + (size_t)r * w * 4, p + (size_t)r * stride, (size_t)w * 4);
+    b->w = w; b->h = h; b->stride = w * 4;
+    return wic_out(x, 7, b);
+}
+static void wic_set(vbobj *slot, vbobj o) { vbobj old = *slot; if (o) vb_oaddref(o); *slot = o; if (old) vb_ofree(&old); }
+static vb_i64 wic_StreamInit(args *x)
+{
+    wicobj *s = wic_of(x, 0, WIC_STREAM);
+    vbobj t = rot_obj(x, 1);
+    if (!s || !t || !memstm_of(t)) return (vb_i32)0x80070057;
+    wic_set(&s->target, t);
+    return 0;
+}
+static vb_i64 wic_EncoderInit(args *x)
+{
+    wicobj *e = wic_of(x, 0, WIC_ENCODER), *s = wic_of(x, 1, WIC_STREAM);
+    if (!e || !s) return (vb_i32)0x80070057;
+    wic_set(&e->target, (vbobj)s);
+    return 0;
+}
+static vb_i64 wic_NewFrame(args *x)
+{
+    wicobj *e = wic_of(x, 0, WIC_ENCODER);
+    if (!e || !e->target) return (vb_i32)0x88982F0C;   /* WINCODEC_ERR_NOTINITIALIZED */
+    wicobj *f = wic_new(WIC_FRAME), *b = wic_new(WIC_BAG);
+    if (!f || !b) return (vb_i32)0x8007000E;
+    wic_set(&f->target, (vbobj)e);
+    wic_set(&f->bag, (vbobj)b);
+    vb_i64 r = wic_out(x, 1, f);
+    if (!r) r = wic_out(x, 2, b);
+    return r;
+}
+/* IPropertyBag2_Write_Proxy(bag, cProperties, PROPBAG2 *, VARIANT *): ImageQuality (a Single, 0 - 1) */
+static vb_i64 wic_BagWrite(args *x)
+{
+    wicobj *b = wic_of(x, 0, WIC_BAG);
+    vb_i32 n = (vb_i32)a_int(x, 1);
+    const vb_i32 *pb = n > 0 ? (const vb_i32 *)a_ptr(x, 2, 32 * n) : 0;
+    if (!b || !pb) return (vb_i32)0x80070057;
+    const vb_wchar *nm = pb[3] ? (const vb_wchar *)vb_ptr_try(pb[3], 2) : 0;
+    static const vb_wchar iq[] = { 'I','m','a','g','e','Q','u','a','l','i','t','y',0 };
+    if (nm && !memcmp(nm, iq, sizeof iq) && x->n > 3 && x->a[3].kind == VBD_VAR && x->a[3].p) {
+        b->q = (float)vb_v2d(*(vbvar *)x->a[3].p); b->has_q = 1;
+    }
+    return 0;
+}
+static vb_i64 wic_FrameInit(args *x)
+{
+    wicobj *f = wic_of(x, 0, WIC_FRAME), *b = wic_of(x, 1, WIC_BAG);
+    if (!f) return (vb_i32)0x80070057;
+    if (b && b->has_q) { f->q = b->q; f->has_q = 1; }
+    return 0;
+}
+static vb_i64 wic_FrameSize(args *x)
+{
+    wicobj *f = wic_of(x, 0, WIC_FRAME);
+    if (!f) return (vb_i32)0x80070057;
+    f->w = (vb_i32)a_int(x, 1); f->h = (vb_i32)a_int(x, 2);
+    return 0;
+}
+static vb_i64 wic_WriteSource(args *x)
+{
+    wicobj *f = wic_of(x, 0, WIC_FRAME), *b = wic_of(x, 1, WIC_BITMAP);
+    if (!f || !b) return (vb_i32)0x80070057;
+    wic_set(&f->bmp, (vbobj)b);
+    return 0;
+}
+static vb_i64 wic_FrameCommit(args *x)
+{
+    wicobj *f = wic_of(x, 0, WIC_FRAME);
+    if (!f || !f->bmp || !f->target) return (vb_i32)0x88982F0C;
+    wicobj *b = (wicobj *)f->bmp, *e = (wicobj *)f->target, *s = e->target ? (wicobj *)e->target : 0;
+    memstm *m = s && s->target ? memstm_of(s->target) : 0;
+    if (!m || !vb_img_encode_hook) return (vb_i32)0x88982F0C;
+    int w = f->w > 0 && f->w <= b->w ? f->w : b->w, h = f->h > 0 && f->h <= b->h ? f->h : b->h;
+    int q = f->has_q ? (int)(f->q * 100.0f + 0.5f) : 75;
+    unsigned char *out = 0; vb_i64 n = 0;
+    if (!vb_img_encode_hook(b->px, w, h, b->stride, e->jpeg, q < 0 ? 0 : q > 100 ? 100 : q, &out, &n) || !out) return (vb_i32)0x80004005;
+    if (m->pos + n > m->cap) {
+        vb_i64 c = (m->pos + n) * 2;
+        unsigned char *nb = (unsigned char *)realloc(m->b, (size_t)c);
+        if (!nb) { free(out); return (vb_i32)0x8007000E; }
+        m->b = nb; m->cap = c;
+    }
+    memcpy(m->b + m->pos, out, (size_t)n);
+    m->pos += n;
+    if (m->pos > m->n) m->n = m->pos;
+    free(out);
+    return 0;
+}
+static vb_i64 wic_EncoderCommit(args *x) { return wic_of(x, 0, WIC_ENCODER) ? 0 : (vb_i32)0x80070057; }
+#define WIC_APIS \
+    { "windowscodecs", "WICCreateImagingFactory_Proxy", wic_Factory }, \
+    { "windowscodecs", "IWICImagingFactory_CreateStream_Proxy", wic_CreateStream }, \
+    { "windowscodecs", "IWICImagingFactory_CreateEncoder_Proxy", wic_CreateEncoder }, \
+    { "windowscodecs", "IWICImagingFactory_CreateBitmapFromMemory_Proxy", wic_CreateBitmap }, \
+    { "windowscodecs", "IWICStream_InitializeFromIStream_Proxy", wic_StreamInit }, \
+    { "windowscodecs", "IWICBitmapEncoder_Initialize_Proxy", wic_EncoderInit }, \
+    { "windowscodecs", "IWICBitmapEncoder_CreateNewFrame_Proxy", wic_NewFrame }, \
+    { "windowscodecs", "IWICBitmapEncoder_Commit_Proxy", wic_EncoderCommit }, \
+    { "windowscodecs", "IPropertyBag2_Write_Proxy", wic_BagWrite }, \
+    { "windowscodecs", "IWICBitmapFrameEncode_Initialize_Proxy", wic_FrameInit }, \
+    { "windowscodecs", "IWICBitmapFrameEncode_SetSize_Proxy", wic_FrameSize }, \
+    { "windowscodecs", "IWICBitmapFrameEncode_WriteSource_Proxy", wic_WriteSource }, \
+    { "windowscodecs", "IWICBitmapFrameEncode_Commit_Proxy", wic_FrameCommit },
 /* (16/12/2026) SHGetMalloc(ppMalloc) / CoGetMalloc(1, ppMalloc): the shell's IMalloc - an object of the runtime whose
    calls through a type library's IMalloc (com.c: vb_imalloc_slot) are QueryInterface, AddRef, Release, Alloc, Realloc,
    Free, GetSize, DidAlloc, HeapMinimize on blocks of their own (vbAccelerator's ColumnTreeView keeps each node's data
@@ -1323,6 +1651,150 @@ static vb_i64 o_CoTaskMemAlloc(args *x)
     return k_GlobalAlloc(&y);
 }
 static vb_i64 o_CoTaskMemFree(args *x) { k_GlobalFree(x); return 0; }
+/* ---- wqweto's ZipArchive (cZipArchive of 12.1.2018 - VbVncServer's, Biff12Writer's): the procedures of its machine
+   code (PuTTY's sshzlib) that CallWindowProc runs through its table of addresses - CompressInit, CompressBlock (each
+   block raw deflate ending in a flush, so its reader has all of it; Final: the last), CompressCleanup, DecompressInit /
+   Block / Cleanup, CalcCrc32 - done with zlib (libz.so.1 by dlopen), on Linux (Phase 59: VbVncServer's Zlib encoding,
+   its folders of file transfer). Its own crypto procedures (MemNonce, MemXor, ZipCrypt): not done (0). */
+#if defined(__has_include)
+#if __has_include(<zlib.h>)
+#include <zlib.h>
+#define LB_ZIPEMU 1
+#endif
+#endif
+#ifdef LB_ZIPEMU
+static struct {
+    int (*deflateInit2_)(z_streamp, int, int, int, int, int, const char *, int);
+    int (*deflate)(z_streamp, int);
+    int (*deflateEnd)(z_streamp);
+    int (*deflateParams)(z_streamp, int, int);
+    int (*inflateInit2_)(z_streamp, int, const char *, int);
+    int (*inflate)(z_streamp, int);
+    int (*inflateEnd)(z_streamp);
+    uLong (*crc32)(uLong, const Bytef *, uInt);
+    const char *(*zlibVersion)(void);
+} ZL;
+static int zl_load(void)
+{
+    static int st;
+    if (st) return st > 0;
+    st = -1;
+    void *h = dlopen("libz.so.1", RTLD_NOW | RTLD_LOCAL);
+    if (!h) return 0;
+    *(void **)&ZL.deflateInit2_ = dlsym(h, "deflateInit2_"); *(void **)&ZL.deflate = dlsym(h, "deflate");
+    *(void **)&ZL.deflateEnd = dlsym(h, "deflateEnd"); *(void **)&ZL.deflateParams = dlsym(h, "deflateParams");
+    *(void **)&ZL.inflateInit2_ = dlsym(h, "inflateInit2_"); *(void **)&ZL.inflate = dlsym(h, "inflate");
+    *(void **)&ZL.inflateEnd = dlsym(h, "inflateEnd"); *(void **)&ZL.crc32 = dlsym(h, "crc32");
+    *(void **)&ZL.zlibVersion = dlsym(h, "zlibVersion");
+    if (!ZL.deflateInit2_ || !ZL.deflate || !ZL.deflateEnd || !ZL.inflateInit2_ || !ZL.inflate || !ZL.inflateEnd || !ZL.crc32 ||
+        !ZL.zlibVersion) return 0;
+    st = 1;
+    return 1;
+}
+static const unsigned char zip_sig[12] = { 0x51,0x8B,0x44,0x24,0x08,0x53,0x8B,0x5C,0x24,0x10,0x55,0x8B };
+static const int zip_offs[10] = { 592, 656, 704, 784, 800, 912, 0, 288, 368, 416 };   /* (STR_THUNK_OFFSETS) */
+enum { ZE_CINIT, ZE_CCLEAN, ZE_CBLOCK, ZE_DINIT, ZE_DCLEAN, ZE_DBLOCK, ZE_CRC, ZE_NONCE, ZE_XOR, ZE_CRYPT };
+static z_stream *zstreams[64];
+static int zstream_kind[64];
+#define ZE_BASE 0x5A000010
+static z_stream *ze_ctx(vb_i64 h, int kind)
+{
+    vb_i64 i = (h - ZE_BASE) / 4;
+    if (h < ZE_BASE || (h - ZE_BASE) % 4 || i >= 64 || !zstreams[i] || zstream_kind[i] != kind) return 0;
+    return zstreams[i];
+}
+/* CompressBlock / DecompressBlock (hCtx, VarPtr(uBuf) [, VarPtr(Crc32) [, level]]): uBuf InBlock, InLen, OutBlock,
+   OutLen, Final ... - OutBlock a block of CoTaskMemAlloc the program frees */
+static vb_i32 ze_block(z_stream *z, int comp, const vb_i32 *v, int nv)
+{
+    vb_i32 *b = (vb_i32 *)vb_ptr_try(v[1], 32);
+    if (!b) return 0;
+    vb_i32 inlen = b[1] > 0 ? b[1] : 0;
+    unsigned char *in = inlen ? (unsigned char *)vb_ptr_try(b[0], inlen) : 0;
+    if (inlen && !in) return 0;
+    if (nv > 2 && v[2] && comp && in) {         /* (the CRC-32 of what goes in: a ZIP's entry) */
+        vb_u32 *pc = (vb_u32 *)vb_ptr_try(v[2], 4);
+        if (pc) *pc = (vb_u32)ZL.crc32(*pc, in, (uInt)inlen);
+    }
+    size_t cap = comp ? (size_t)inlen + (size_t)inlen / 8 + 1024 : (size_t)inlen * 4 + 4096, n = 0;
+    unsigned char *out = (unsigned char *)malloc(cap);
+    if (!out) return 0;
+    z->next_in = in; z->avail_in = (uInt)inlen;
+    int fin = comp && b[4] != 0, r;
+    for (;;) {
+        if (n == cap) { size_t c2 = cap * 2; unsigned char *o2 = (unsigned char *)realloc(out, c2); if (!o2) { free(out); return 0; } out = o2; cap = c2; }
+        z->next_out = out + n; z->avail_out = (uInt)(cap - n);
+        r = comp ? ZL.deflate(z, fin ? Z_FINISH : Z_SYNC_FLUSH) : ZL.inflate(z, Z_NO_FLUSH);
+        n = cap - z->avail_out;
+        if (r == Z_STREAM_END) break;
+        if (r != Z_OK && r != Z_BUF_ERROR) { free(out); return 0; }
+        if (z->avail_out > 0 && (comp ? !fin || r == Z_BUF_ERROR : z->avail_in == 0)) break;
+    }
+    if (!comp && nv > 2 && v[2] && n) {          /* (the CRC-32 of what came out) */
+        vb_u32 *pc = (vb_u32 *)vb_ptr_try(v[2], 4);
+        if (pc) *pc = (vb_u32)ZL.crc32(*pc, out, (uInt)n);
+    }
+    vb_dllarg d[1]; memset(d, 0, sizeof d);
+    d[0].kind = VBD_INT; d[0].i = (vb_i64)(n ? n : 1);
+    args y = { d, 1, 0 };
+    vb_i32 num = (vb_i32)o_CoTaskMemAlloc(&y);
+    unsigned char *dst = num ? (unsigned char *)vb_ptr_try(num, (vb_i32)(n ? n : 1)) : 0;
+    if (!dst) { free(out); return 0; }
+    if (n) memcpy(dst, out, n);
+    free(out);
+    b[2] = num; b[3] = (vb_i32)n;
+    return 1;
+}
+static int zip_call(vb_i64 h, const vb_i32 *v, int nv, vb_i64 *ret)
+{
+    int b = thmem_of(h);
+    if (b < 0 || thmem[b].size < 7300 || memcmp(thmem[b].real, zip_sig, sizeof zip_sig)) return 0;
+    vb_i64 off = h - thmem[b].num;
+    int k = -1;
+    for (int i = 0; i < 10; i++) if (zip_offs[i] == off) k = i;
+    if (k < 0 || !zl_load()) return 0;
+    *ret = 0;
+    switch (k) {
+    case ZE_CINIT: case ZE_DINIT: {
+        int i = 0;
+        while (i < 64 && zstreams[i]) i++;
+        if (i == 64) return 1;
+        z_stream *z = (z_stream *)calloc(1, sizeof *z);
+        if (!z) return 1;
+        int r = k == ZE_CINIT ? ZL.deflateInit2_(z, 6, Z_DEFLATED, -15, 8, Z_DEFAULT_STRATEGY, ZL.zlibVersion(), (int)sizeof *z)
+                              : ZL.inflateInit2_(z, -15, ZL.zlibVersion(), (int)sizeof *z);
+        if (r != Z_OK) { free(z); return 1; }
+        zstreams[i] = z; zstream_kind[i] = k == ZE_CINIT;
+        *ret = ZE_BASE + 4 * i;
+        return 1;
+    }
+    case ZE_CCLEAN: case ZE_DCLEAN: {
+        z_stream *z = ze_ctx(v[0], k == ZE_CCLEAN);
+        if (z) {
+            if (k == ZE_CCLEAN) ZL.deflateEnd(z); else ZL.inflateEnd(z);
+            free(z);
+            zstreams[(v[0] - ZE_BASE) / 4] = 0;
+        }
+        return 1;
+    }
+    case ZE_CBLOCK: case ZE_DBLOCK: {
+        z_stream *z = ze_ctx(v[0], k == ZE_CBLOCK);
+        *ret = z ? ze_block(z, k == ZE_CBLOCK, v, nv) : 0;
+        return 1;
+    }
+    case ZE_CRC: {                              /* CalcCrc32(pRtbl, pData, size, pCrc) */
+        vb_i32 n = v[2];
+        const unsigned char *p = n > 0 ? (const unsigned char *)vb_ptr_try(v[1], n) : 0;
+        vb_u32 *pc = (vb_u32 *)vb_ptr_try(v[3], 4);
+        if (p && pc) *pc = (vb_u32)ZL.crc32(*pc, p, (uInt)n);
+        return 1;
+    }
+    }
+    return 1;                                   /* (MemNonce, MemXor, ZipCrypt: not done) */
+}
+#else
+static int zip_call(vb_i64 h, const vb_i32 *v, int nv, vb_i64 *ret) { (void)h; (void)v; (void)nv; (void)ret; return 0; }
+#endif
 /* VariantCopy(dest, src) / VariantClear(v): a Variant of the program at an address (VarPtr) or ByRef */
 static vbvar *var_at(args *x, int i)
 {
@@ -2138,17 +2610,82 @@ static vb_i64 s_ShellExecuteA(args *x)
     return system(cmd) == 0 ? 42 : 31;
 }
 /* the special folders (CSIDL) and their "item lists": numbers that stand for a path */
-static char *pidls[256];
+/* (one number for one path: the programs never free them - CoTaskMemFree, ILFree do nothing - and the list of the
+   Printers folder, of ucShellBrowse, asks for the same ones again and again.) Phase 59: the number is that of memory
+   holding an ITEMIDLIST as Windows' - one SHITEMID (cb, "LBPI", zeros to 40, the path) and the 0 that ends it - so a
+   program that copies an item list into a Byte array by its sizes (wqweto's PrintersCombo: pvToPidl, the printers'
+   folder and a printer joined by CopyMemory) gives the shell a copy that is the same place: an item list that is
+   no number of these is read in memory, the last such SHITEMID in it. (The zeros: no field of an object there for
+   the code that tries a number as an ObjPtr.) */
+#define PIDL_OFF 40
+typedef struct { char *path; vb_i32 num; } pidlent;
+static pidlent *pidlv; static int npidl, cappidl;
+static int *pidl_hp, *pidl_hn; static int pidl_hcap;     /* (index + 1 by path, by number) */
+static unsigned pidl_shash(const char *s) { unsigned h = 2166136261u; while (*s) { h ^= (unsigned char)*s++; h *= 16777619u; } return h; }
+static void pidl_hput(int i)
+{
+    unsigned m = (unsigned)pidl_hcap - 1, h = pidl_shash(pidlv[i].path) & m;
+    while (pidl_hp[h]) h = (h + 1) & m;
+    pidl_hp[h] = i + 1;
+    h = ((unsigned)pidlv[i].num * 2654435761u) & m;
+    while (pidl_hn[h]) h = (h + 1) & m;
+    pidl_hn[h] = i + 1;
+}
 vb_i32 vb_pidl_make(const char *path)
 {
-    /* (one number for one path: the programs never free them - CoTaskMemFree, ILFree do nothing - and the list
-       of the Printers folder, of ucShellBrowse, asks for the same ones again and again) */
-    for (int i = 1; i < 256 && pidls[i]; i++) if (!strcmp(pidls[i], path)) return 0x00800000 + i * 16;
-    for (int i = 1; i < 256; i++) if (!pidls[i]) { pidls[i] = strdup(path); return 0x00800000 + i * 16; }
-    free(pidls[1]); pidls[1] = strdup(path);
-    return 0x00800000 + 16;
+    if (!path) path = "";
+    if (pidl_hcap) {
+        unsigned m = (unsigned)pidl_hcap - 1;
+        for (unsigned h = pidl_shash(path) & m; pidl_hp[h]; h = (h + 1) & m)
+            if (!strcmp(pidlv[pidl_hp[h] - 1].path, path)) return pidlv[pidl_hp[h] - 1].num;
+    }
+    size_t L = strlen(path);
+    if (L > 60000) return 0;
+    vb_u16 cb = (vb_u16)(PIDL_OFF + L + 1);
+    size_t sz = (size_t)cb + 2 < 64 ? 64 : (size_t)cb + 2;
+    unsigned char *b = (unsigned char *)calloc(1, sz);
+    if (!b) return 0;
+    memcpy(b, &cb, 2); memcpy(b + 2, "LBPI", 4); memcpy(b + PIDL_OFF, path, L + 1);
+    if (npidl == cappidl) {
+        int nc = cappidl ? cappidl * 2 : 256;
+        pidlent *n = (pidlent *)realloc(pidlv, sizeof *n * (size_t)nc);
+        if (!n) { free(b); return 0; }
+        pidlv = n; cappidl = nc;
+    }
+    vb_i32 num = vb_varptr(b, (vb_i32)sz);
+    pidlv[npidl].path = (char *)b + PIDL_OFF; pidlv[npidl].num = num; npidl++;
+    if (npidl * 2 > pidl_hcap) {
+        int nc = pidl_hcap ? pidl_hcap * 2 : 1024;
+        free(pidl_hp); free(pidl_hn);
+        pidl_hp = (int *)calloc((size_t)nc, sizeof(int)); pidl_hn = (int *)calloc((size_t)nc, sizeof(int));
+        if (!pidl_hp || !pidl_hn) { free(pidl_hp); free(pidl_hn); pidl_hp = pidl_hn = 0; pidl_hcap = 0; return num; }
+        pidl_hcap = nc;
+        for (int i = 0; i < npidl; i++) pidl_hput(i);
+    } else pidl_hput(npidl - 1);
+    return num;
 }
-static const char *pidl_path(vb_i64 p) { vb_i64 i = (p - 0x00800000) / 16; return i > 0 && i < 256 ? pidls[i] : 0; }
+static const char *pidl_path(vb_i64 p)
+{
+    if (!p) return 0;
+    if (pidl_hcap) {
+        unsigned m = (unsigned)pidl_hcap - 1;
+        for (unsigned h = ((unsigned)(vb_i32)p * 2654435761u) & m; pidl_hn[h]; h = (h + 1) & m)
+            if (pidlv[pidl_hn[h] - 1].num == (vb_i32)p) return pidlv[pidl_hn[h] - 1].path;
+    }
+    const char *last = 0;                       /* (a copy: its SHITEMIDs in memory) */
+    vb_i64 off = 0;
+    for (int k = 0; k < 64; k++) {
+        const unsigned char *q = (const unsigned char *)vb_ptr_try(p + off, 2);
+        if (!q) break;
+        vb_u16 cb; memcpy(&cb, q, 2);
+        if (!cb) break;
+        q = (const unsigned char *)vb_ptr_try(p + off, cb);
+        if (!q) break;
+        if (cb > PIDL_OFF && !memcmp(q + 2, "LBPI", 4) && !q[cb - 1]) last = (const char *)q + PIDL_OFF;
+        off += cb;
+    }
+    return last;
+}
 const char *vb_pidl_path(vb_i32 p) { return pidl_path(p); }   /* (SHGetFileInfo of winapi_ext.inc) */
 static void csidl_path(int c, char *out, size_t n)
 {
@@ -2172,6 +2709,7 @@ static void csidl_path(int c, char *out, size_t n)
 static vb_i64 s_SHGetSpecialFolderLocation(args *x)
 {
     char p[1024]; csidl_path((int)a_int(x, 1), p, sizeof p);
+    if (((int)a_int(x, 1) & 0xFF) == 4) snprintf(p, sizeof p, "::printers");   /* CSIDL_PRINTERS (as SHGetFolderLocation) */
     vb_i32 *out = a_long(x, 2);
     if (out) *out = vb_pidl_make(p);
     return 0;
@@ -2444,6 +2982,57 @@ static vb_i64 wcmp(const vb_wchar *a, const vb_wchar *b, int ci)
 }
 static vb_i64 k_lstrcmpW(args *x) { return wcmp(wp_arg(x, 0, 2), wp_arg(x, 1, 2), 0); }
 static vb_i64 k_lstrcmpiW(args *x) { return wcmp(wp_arg(x, 0, 2), wp_arg(x, 1, 2), 1); }
+/* UrlEscapeW / UrlEscapeA(pszUrl, pszEscaped, pcchEscaped, dwFlags) of shlwapi (Phase 59: wqweto's cHttpRequest):
+   the characters Windows escapes as %XX - the controls, 127-255, space < > " { } | \ ^ [ ] ` (% with
+   URL_ESCAPE_PERCENT &H1000; only spaces with URL_ESCAPE_SPACES_ONLY &H4000000; / ? # too with URL_ESCAPE_SEGMENT_ONLY
+   &H2000, else what follows ? or # as it is). *pcchEscaped: the buffer's characters; too few: E_POINTER and the size
+   it needs (with the 0), else the length */
+static vb_i64 sh_url_escape(args *x, int wide)
+{
+    vb_i32 *pc = a_long(x, 2);
+    vb_u32 fl = (vb_u32)a_int(x, 3);
+    if (!pc) return (vb_i32)0x80070057;
+    const vb_wchar *wi = wide ? wp_arg(x, 0, 2) : 0;
+    const char *ai = wide ? 0 : a_str(x, 0);
+    if (wide ? !wi : !ai) return (vb_i32)0x80070057;
+    vb_i32 n = 0;
+    if (wide) while (wi[n]) n++; else n = (vb_i32)strlen(ai);
+    vb_wchar *o = (vb_wchar *)malloc(sizeof(vb_wchar) * ((size_t)n * 3 + 1));
+    if (!o) return (vb_i32)0x8007000E;
+    vb_i32 k = 0, extra = 0;
+    static const char hx[] = "0123456789ABCDEF";
+    for (vb_i32 i = 0; i < n; i++) {
+        unsigned c = wide ? wi[i] : (unsigned char)ai[i];
+        int esc;
+        if (!(fl & 0x2000) && (c == '?' || c == '#')) extra = 1;
+        if (extra) esc = 0;
+        else if (fl & 0x4000000) esc = c == ' ';
+        else if (c == '%') esc = (fl & 0x1000) != 0;
+        else if (c <= 31 || (c >= 127 && c <= 255)) esc = 1;
+        else if (c > 255) esc = 0;
+        else if (strchr(" <>\"{}|\\^[]`", (int)c)) esc = 1;
+        else if (c == '/' || c == '?' || c == '#') esc = (fl & 0x2000) != 0;
+        else esc = 0;
+        if (esc) { o[k++] = '%'; o[k++] = (vb_wchar)hx[(c >> 4) & 15]; o[k++] = (vb_wchar)hx[c & 15]; }
+        else o[k++] = (vb_wchar)c;
+    }
+    if (*pc < k + 1) { *pc = k + 1; free(o); return (vb_i32)0x80004003; }   /* E_POINTER */
+    if (wide) {
+        vb_wchar *d = (vb_wchar *)ptr_arg(a_int(x, 1), (k + 1) * 2);
+        if (!d) { free(o); return (vb_i32)0x80070057; }
+        memcpy(d, o, sizeof(vb_wchar) * (size_t)k); d[k] = 0;
+    } else {
+        char *d = a_str(x, 1);
+        if (!d) { free(o); return (vb_i32)0x80070057; }
+        for (vb_i32 i = 0; i < k; i++) d[i] = (char)o[i];
+        d[k] = 0;
+    }
+    *pc = k;
+    free(o);
+    return 0;
+}
+static vb_i64 sh_UrlEscapeW(args *x) { return sh_url_escape(x, 1); }
+static vb_i64 sh_UrlEscapeA(args *x) { return sh_url_escape(x, 0); }
 /* StrCmpLogicalW: the digits as numbers ("file2" < "file10"), the rest without case */
 static vb_i64 sh_StrCmpLogicalW(args *x)
 {
@@ -2684,6 +3273,11 @@ static vb_i64 u_wsprintfW(args *x)
 #include "sspi.inc"                             /* (ncrypt, SChannel: Phase 37) */
 
 static const struct { const char *lib, *name; apifn fn; } apis2[] = {
+    /* (Phase 59, wqweto's VbVncServer: the input desktop of Windows - none here, as without the right to it; its
+       random challenge: RtlGenRandom; the priority of the GPU) */
+    { "user32", "OpenInputDesktop", ret0 }, { "user32", "SetThreadDesktop", ret1 }, { "user32", "CloseDesktop", ret1 },
+    { "advapi32", "SystemFunction036", k_RtlGenRandom }, { "gdi32", "D3DKMTSetProcessSchedulingPriorityClass", ret0 },
+    { "ntdll", "RtlCompareMemory", k_RtlCompareMemory },
     { "user32", "SetRect", u_SetRect }, { "user32", "SetRectEmpty", u_SetRectEmpty }, { "user32", "CopyRect", u_CopyRect },
     { "user32", "InflateRect", u_InflateRect }, { "user32", "OffsetRect", u_OffsetRect },
     { "user32", "IntersectRect", u_IntersectRect }, { "user32", "UnionRect", u_UnionRect },
@@ -2719,6 +3313,7 @@ static const struct { const char *lib, *name; apifn fn; } apis2[] = {
     { "ole32", "CoCreateInstance", o_CoCreateInstance }, { "ole32", "CreateStreamOnHGlobal", o_CreateStreamOnHGlobal },
     { "shell32", "SHGetMalloc", sh_SHGetMalloc }, { "ole32", "CoGetMalloc", o_CoGetMalloc },
     { "shlwapi", "#12", sh_SHCreateMemStream }, { "shlwapi", "SHCreateMemStream", sh_SHCreateMemStream },
+    WIC_APIS
     { "oleaut32", "RegisterActiveObject", o_RegisterActiveObject }, { "oleaut32", "RevokeActiveObject", o_RevokeActiveObject },
     { "oleaut32", "GetActiveObject", o_GetActiveObject },
     { "ntdll", "RtlInitUnicodeString", nt_RtlInitUnicodeString }, { "ntdll", "RtlFreeUnicodeString", ret0 },
@@ -2770,7 +3365,7 @@ static const struct { const char *lib, *name; apifn fn; } apis2[] = {
     { "kernel32", "GlobalCompact", k_GlobalCompact },
     { "kernel32", "WinExec", k_WinExec }, { "kernel32", "ExitProcess", k_ExitProcess },
     { "kernel32", "SetErrorMode", ret0 }, { "kernel32", "OutputDebugStringA", k_OutputDebugStringA },
-    { "kernel32", "IsDebuggerPresent", ret0 }, { "kernel32", "FormatMessageA", ret0 },
+    { "kernel32", "IsDebuggerPresent", ret0 }, { "kernel32", "FormatMessageA", ret0 }, { "kernel32", "FormatMessageW", ret0 },
     { "kernel32", "CreateMutexA", k_handle }, { "kernel32", "OpenMutexA", ret0 }, { "kernel32", "ReleaseMutex", ret1 },
     { "kernel32", "CreateEventA", k_handle }, { "kernel32", "SetEvent", ret1 }, { "kernel32", "ResetEvent", ret1 },
     { "kernel32", "WaitForSingleObject", k_WaitForSingleObject }, { "kernel32", "OpenProcess", k_OpenProcess },
@@ -2847,6 +3442,9 @@ static const struct { const char *lib, *name; apifn fn; } apis2[] = {
     { "kernel32", "lstrcpyW", k_lstrcpyW }, { "kernel32", "lstrcpynW", k_lstrcpynW }, { "kernel32", "lstrcatW", k_lstrcatW },
     { "kernel32", "lstrcmpW", k_lstrcmpW }, { "kernel32", "lstrcmpiW", k_lstrcmpiW },
     { "shlwapi", "StrCmpLogicalW", sh_StrCmpLogicalW }, { "shlwapi", "PathFindFileNameW", sh_PathFindFileNameW },
+    { "shlwapi", "UrlEscapeW", sh_UrlEscapeW }, { "shlwapi", "UrlEscapeA", sh_UrlEscapeA },
+    { "shlwapi", "SHCreateStreamOnFileW", sh_SHCreateStreamOnFileW }, { "shlwapi", "SHCreateStreamOnFileA", sh_SHCreateStreamOnFileA },
+    { "shlwapi", "SHCreateStreamOnFile", sh_SHCreateStreamOnFileA }, { "shlwapi", "SHCreateStreamOnFileEx", sh_SHCreateStreamOnFileEx },
     { "shlwapi", "PathFindExtensionW", sh_PathFindExtensionW }, { "shlwapi", "PathGetArgsW", sh_PathGetArgsW },
     { "shlwapi", "PathIsUNCW", sh_PathIsUNCW }, { "shlwapi", "PathIsNetworkPathW", sh_PathIsNetworkPathW },
     { "shlwapi", "PathRemoveFileSpecW", sh_PathRemoveFileSpecW }, { "shlwapi", "PathAddBackslashW", sh_PathAddBackslashW },

@@ -259,6 +259,8 @@ vb_i32 vb_objptr(vbobj o, const char *iid)
     }
 #endif
     (void)iid;
+    { extern vb_i32 vb_mstx_objptr(vbobj o); vb_i32 x = vb_mstx_objptr(o); if (x) return x; }   /* (a thunk's object of
+                                                                                     the runtime: its image, Phase 59) */
     return map_addr_k(o, (vb_i32)sizeof(vbobjh), 5);
 }
 /* an object ByVal to a Declare (ByVal x As IUnknown / As Object / As SomeClass): the ObjPtr number of an object of
@@ -386,12 +388,13 @@ static void oslot_check(vbobj *v, int n)        /* after it: what the DLL wrote 
     free(v);
 }
 #endif
-#ifndef _WIN32
-static void *vt6_cell(vb_i64 addr);              /* (the vtable of VB6 at ObjPtr, Linux: Phase 20.19.3) */
+#if !defined(_WIN32) || defined(_WIN64)
+static void *vt6_cell(vb_i64 addr);              /* (the vtable of VB6 at ObjPtr, Linux: Phase 20.19.3; 64-bit Windows,
+                                                    classes: Phase 59) */
 #endif
 static void *ptr_arg(vb_i64 addr, vb_i32 size)
 {
-#ifndef _WIN32
+#if !defined(_WIN32) || defined(_WIN64)
     if (size <= 4) { void *c = vt6_cell(addr); if (c) return c; }
 #endif
     void *p = vb_ptr_try(addr, size);
@@ -776,6 +779,22 @@ static vbobj *obj_slot(args *x, int i)
     amap *m = map_find(x->a[i].i, 1);
     return m && m->kind == 4 && m->fake == x->a[i].i ? (vbobj *)m->real : 0;
 }
+/* (Phase 59) an object into the program's object variable whose VarPtr is num - an interface pointer out through
+   DispCallFunc (wqweto's PrintersCombo: IShellFolder::EnumObjects(..., VarPtr(pEnumIds))); a Long there: its ObjPtr
+   with a reference. 1: done */
+int vb_objvar_put(vb_i64 num, vbobj o)
+{
+    vb_dllarg a; memset(&a, 0, sizeof a);
+    a.kind = VBD_INT; a.i = num;
+    args xa = { &a, 1, 0 };
+    vbobj *d = obj_slot(&xa, 0);
+    if (d) { vb_oset(d, o); return 1; }
+    vb_i32 *p = num ? (vb_i32 *)vb_ptr_try(num, 4) : 0;
+    if (!p) return 0;
+    if (o) vb_oaddref(o);
+    *p = o ? vb_objptr(o, 0) : 0;
+    return 1;
+}
 #ifndef _WIN32
 /* a lightweight object of COM the program made itself in memory (Krool's GetNewEnum of VBCCR: a block of
  * CoTaskMemAlloc with the address of a vtable of AddressOf procedures, put into an object variable with CopyMemory):
@@ -849,16 +868,6 @@ static vb_i32 lw_objptr(vbobj o) { return o && o->cls == &CLS_LWOBJ ? ((lwobj *)
  *  - InitCleanupThunk(hHandle, "user32", "DestroyWindow"): an object that destroys the window when it goes. */
 static void mstaddr_clear(vbobj o) { o->ext = 0; }
 const vb_class vb_cls_mstaddr = { "Object", (vb_i32)sizeof(vbobjh), 0, 0, mstaddr_clear, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-vb_i32 vb_mst_member(vbobj o, const char *name)
-{
-    vbobj t = o ? (vbobj)o->ext : 0;
-    if (!t || !t->cls || !t->cls->members) return 0;
-    for (vb_i32 i = 0; i < t->cls->nmembers; i++)
-        if ((t->cls->members[i].kind & (VBM_METHOD | VBM_GET)) && !strcmp(t->cls->members[i].name, name))
-            return vb_addressof_method_n(t, t->cls->members[i].fn, t->cls->members[i].nparams,
-                                         t->cls->members[i].rvt != 24);
-    return 0;
-}
 /* Windows too (wqweto 2026-12-13: test/Secure of VbAsyncSocket, error 91 in cAsyncSocket's Class_Initialize): the real
    InitAddressOfMethod thunk built an object in VB6's layout, which an object variable of this runtime cannot hold */
 #ifdef _WIN32
@@ -906,7 +915,7 @@ static vb_i64 mst_hook(const char *lib, const char *name, int n, const vb_i64 *v
     for (int i = 0; i < n && i < 8; i++) { a[i].kind = VBD_INT; a[i].i = v[i]; }
     return f(n, a);
 }
-typedef struct { vbobjh h; vb_i32 hwnd, cb, id, on, busy, start, end, tnum; unsigned char *table; } mstnote;
+typedef struct { vbobjh h; vb_i32 hwnd, cb, id, on, busy, start, end, tnum, obj; unsigned char *table; } mstnote;
 static mstnote *mst_live[64];
 static vb_i32 mst_subnum;
 static void mstnote_off(mstnote *n)
@@ -919,6 +928,155 @@ static void mstnote_off(mstnote *n)
 }
 static void mstnote_clear(vbobj o) { mstnote_off((mstnote *)o); }
 static const vb_class CLS_MSTNOTE = { "Unknown", (vb_i32)sizeof(mstnote), 0, 0, mstnote_clear, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static vbobj objptr_obj(vb_i64 v);
+/* ---- Phase 59: the methods wqweto's thunks call (InitAddressOfMethod's slots), as the thunks call them: the object
+   (its ObjPtr kept by the thunk), the arguments, the address of a Boolean Handled (Subclassing, Hooking), the address
+   of the Function's value - vb_vt6_invoke; a number of before (no slot: Phase 36) by vb_callback, its value returned */
+static vb_i32 mst_depth;
+static vb_i32 *mst_cell(vb_i32 *num)
+{
+    static vb_i32 cells[16][4]; static vb_i32 nums[16];
+    int d = mst_depth < 0 ? 0 : mst_depth > 15 ? 15 : mst_depth;
+    if (!nums[d]) nums[d] = vb_varptr(cells[d], 16);
+    *num = nums[d];
+    return cells[d];
+}
+static vb_i32 mst_method(vb_i64 objnum, vb_i64 pfn, int nargs, const vb_i32 *args, vb_bool *handled)
+{
+    vb_i32 num, *cell = mst_cell(&num), w[16], nw = 0;
+    for (int i = 0; i < nargs && nw < 12; i++) w[nw++] = args[i];
+    cell[0] = cell[1] = 0;
+    if (handled) w[nw++] = num + 4;             /* (the Boolean in the second Long of the cell) */
+    w[nw++] = num;
+    vbobj o = objnum ? objptr_obj(objnum) : 0;
+    vb_i32 e = vb_errpend, r = 0;
+    mst_depth++;
+    vb_i32 hr = o ? vb_vt6_invoke(o, pfn, nw, w) : (vb_i32)0x80004003;
+    if (hr == (vb_i32)0x80004001 && vb_callback_ok(pfn)) {   /* (a number of vb_addressof_method: its value) */
+        vb_i32 a[16];
+        for (int i = 0; i < nargs && i < 16; i++) a[i] = args[i];
+        cell[0] = vb_callback(pfn, nargs, a);
+    }
+    mst_depth--;
+    r = cell[0];
+    if (handled) *handled = (vb_bool)(cell[1] & 0xFFFF);
+    if (!e) vb_errpend = 0;                     /* (an error of the method stays in it: the thunk goes on) */
+    return r;
+}
+/* the procedures of the forms runtime (SetTimer, SetWindowsHookEx ...) - on Windows too: the program's timers and
+   windows are Qt's (a window of Windows: mst_hook). WH_CBT on Windows: "lbrt" CbtHook / CbtUnhook / CbtNext of the
+   forms runtime (the creation of the program's forms and controls, VB6's classes) */
+#ifdef _WIN32
+#define MST_HOOKLIB "lbrt"
+#define MST_SETHOOK "CbtHook"
+#define MST_UNHOOK "CbtUnhook"
+#define MST_NEXTHOOK "CbtNext"
+#else
+#define MST_HOOKLIB "user32"
+#define MST_SETHOOK "SetWindowsHookExA"
+#define MST_UNHOOK "UnhookWindowsHookEx"
+#define MST_NEXTHOOK "CallNextHookEx"
+#endif
+static vb_i64 mst_api(const char *lib, const char *name, int n, const vb_i64 *v)
+{
+    vb_apiext f = vb_api_hook ? vb_api_hook(lib, name) : 0;
+    if (!f) return 0;
+    vb_dllarg a[8];
+    memset(a, 0, sizeof a);
+    for (int i = 0; i < n && i < 8; i++) { a[i].kind = VBD_INT; a[i].i = v[i]; }
+    return f(n, a);
+}
+/* the image of a thunk's object at its ObjPtr (64-bit: a number of its own) - 32-bit words as the real thunk keeps them:
+   vtable, references, the timer / hook, ..., +16 the ObjPtr of the object it calls (cWebView2's TerminateFireOnceTimerThunk
+   writes 0 there: no call), +20 the method */
+typedef struct { vbobjh h; vb_i32 img[8]; vb_i32 imgnum; vb_i32 kind, hwnd, id, on, busy, gone; } mstx;
+enum { MSTX_TIMER = 1, MSTX_SUB, MSTX_HOOK };
+static mstx *mstx_live[256];
+static mstx *mstx_hooks[8];               /* (the hooks: a procedure of its own each, mstx_hookfns) */
+static vb_i32 mstx_timernum, mstx_subnum;
+static void mstx_off(mstx *t)
+{
+    if (!t->on) return;
+    t->on = 0;
+    if (t->kind == MSTX_TIMER) { vb_i64 v[2] = { 0, t->img[2] }; mst_api("user32", "KillTimer", 2, v); t->img[2] = 0; }
+    else if (t->kind == MSTX_SUB) { vb_i64 v[3] = { t->hwnd, mstx_subnum, t->id }; mst_api("comctl32", "RemoveWindowSubclass", 3, v); }
+    else if (t->kind == MSTX_HOOK) { vb_i64 v[1] = { t->img[3] }; mst_api(MST_HOOKLIB, MST_UNHOOK, 1, v); }
+    for (int k = 0; k < 8; k++) if (mstx_hooks[k] == t) mstx_hooks[k] = 0;
+}
+static void mstx_clear(vbobj o)
+{
+    mstx *t = (mstx *)o;
+    mstx_off(t);
+    for (int i = 0; i < 256; i++) if (mstx_live[i] == t) mstx_live[i] = 0;
+}
+static const vb_class CLS_MSTX = { "Unknown", (vb_i32)sizeof(mstx), 0, 0, mstx_clear, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static mstx *mstx_new(int kind, const vb_i32 *prm)
+{
+    int id = 0;
+    for (int i = 0; i < 256 && !id; i++) if (!mstx_live[i]) id = i + 1;
+    if (!id) return 0;
+    mstx *t = (mstx *)calloc(1, sizeof(mstx));
+    if (!t) return 0;
+    t->h.cls = &CLS_MSTX; t->h.refs = 1;
+    t->kind = kind; t->id = id;
+    t->img[1] = 1; t->img[4] = prm[0]; t->img[5] = prm[1];
+    t->imgnum = vb_varptr(t->img, (vb_i32)sizeof t->img);
+    mstx_live[id - 1] = t;
+    return t;
+}
+vb_i32 vb_mstx_objptr(vbobj o) { return o && o->cls == &CLS_MSTX ? ((mstx *)o)->imgnum : 0; }
+/* the timer of InitFireOnceTimerThunk: once, then the method (if the object at +16 is still there) */
+static vb_i32 mstx_timer(vb_i32 argc, vb_i32 *a)
+{
+    if (argc < 3) return 0;
+    mstx *t = 0;
+    for (int i = 0; i < 256 && !t; i++) if (mstx_live[i] && mstx_live[i]->kind == MSTX_TIMER && mstx_live[i]->img[2] == a[2]) t = mstx_live[i];
+    if (!t || !t->on) return 0;
+    mstx_off(t);
+    if (!t->img[4]) return 0;
+    vb_oaddref((vbobj)t);
+    mst_method(t->img[4], t->img[5], 0, 0, 0);
+    vb_orelease((vbobj)t);
+    return 0;
+}
+/* the subclass of InitSubclassingThunk: (hWnd, uMsg, wParam, lParam, uIdSubclass, dwRefData) - the method first, then
+   DefSubclassProc when it did not handle the message */
+static vb_i32 mstx_sub(vb_i32 argc, vb_i32 *a)
+{
+    if (argc < 6) return 0;
+    vb_i64 dv[4] = { a[0], a[1], a[2], a[3] };
+    mstx *t = a[4] >= 1 && a[4] <= 256 ? mstx_live[a[4] - 1] : 0;
+    if (!t || !t->on || t->kind != MSTX_SUB || !t->img[4]) return (vb_i32)mst_api("comctl32", "DefSubclassProc", 4, dv);
+    vb_bool handled = 0;
+    vb_oaddref((vbobj)t);
+    t->img[6]++;
+    vb_i32 r = mst_method(t->img[4], t->img[5], 4, a, &handled);
+    t->img[6]--;
+    if (!handled) r = (vb_i32)mst_api("comctl32", "DefSubclassProc", 4, dv);
+    vb_orelease((vbobj)t);
+    return r;
+}
+/* the hook of InitHookingThunk: (nCode, wParam, lParam) - the method, then CallNextHookEx when it did not handle it;
+   a procedure of its own for each of 8 hooks (k: the hook's in mstx_hooks) */
+static vb_i32 mstx_hook(int k, vb_i32 argc, vb_i32 *a)
+{
+    mstx *t = mstx_hooks[k];
+    if (argc < 3 || !t || !t->on || t->kind != MSTX_HOOK || !t->img[4]) return 0;
+    vb_bool handled = 0;
+    vb_oaddref((vbobj)t);
+    vb_i32 r = mst_method(t->img[4], t->img[5], 3, a, &handled);
+    vb_i64 nv[4] = { t->img[3], a[0], a[1], a[2] };
+    if (!handled) r = (vb_i32)mst_api(MST_HOOKLIB, MST_NEXTHOOK, 4, nv);
+    vb_orelease((vbobj)t);
+    return r;
+}
+#define MSTX_HK(k) static vb_i32 mstx_hook##k(vb_i32 c, vb_i32 *a) { return mstx_hook(k, c, a); }
+MSTX_HK(0) MSTX_HK(1) MSTX_HK(2) MSTX_HK(3) MSTX_HK(4) MSTX_HK(5) MSTX_HK(6) MSTX_HK(7)
+static const vb_cbfn mstx_hookfns[8] = { mstx_hook0, mstx_hook1, mstx_hook2, mstx_hook3, mstx_hook4, mstx_hook5,
+                                         mstx_hook6, mstx_hook7 };
+static vb_i32 mstx_hooknums[8];
+static vb_cbfn mstx_timer_fn(void) { return mstx_timer; }
+static vb_cbfn mstx_sub_fn(void) { return mstx_sub; }
 /* a message the window got (after DefSubclassProc): into the table, and the callback for what is in it */
 static void mst_note(vb_i32 id, vb_i32 msg, vb_i32 wp, vb_i32 lp)
 {
@@ -934,9 +1092,7 @@ static void mst_note(vb_i32 id, vb_i32 msg, vb_i32 wp, vb_i32 lp)
     n->busy = 1;
     while (n->start != n->end && mst_live[id - 1] == n && n->on) {
         vb_i32 end = n->end, c[4] = { n->tnum, 1024, n->start, end };
-        vb_i32 e = vb_errpend;
-        vb_callback(n->cb, 4, c);
-        if (!e) vb_errpend = 0;
+        mst_method(n->obj, n->cb, 4, c, 0);     /* (NotifyProc of the object, by its slot: Phase 59) */
         if (mst_live[id - 1] != n) return;     /* (the object went while the callback ran) */
         n->start = end;
     }
@@ -1034,6 +1190,11 @@ static void mst_put(vbobj *slot, vbobj o)
 static const unsigned char mst_sig_aom[16] = { 0xE8,0,0,0,0, 0x5A, 0x83,0xEA,0x05, 0x57, 0x8B,0xFA, 0x81,0xEF,0x50,0x10 };
 static const unsigned char mst_sig_asn[16] = { 0xE8,0,0,0,0, 0x5A, 0x81,0xEA,0x65,0x10,0x44,0x00, 0x57,0x56,0x8B,0x74 };
 static const unsigned char mst_sig_cln[16] = { 0xE8,0,0,0,0, 0x5A, 0x83,0xEA,0x05, 0x81,0xEA,0x50,0x10,0x3C,0x01,0x57 };
+/* (Phase 59) InitFireOnceTimerThunk (13.5.2020 and 27.3.2019), InitSubclassingThunk, InitHookingThunk */
+static const unsigned char mst_sig_fot[16] = { 0xE8,0,0,0,0, 0x5A, 0x83,0xEA,0x05, 0x81,0xEA,0x20,0x11,0x05,0x00,0x57 };
+static const unsigned char mst_sig_fo1[16] = { 0xE8,0,0,0,0, 0x5A, 0x83,0xEA,0x05, 0x81,0xEA,0x20,0x11,0x19,0x00,0x57 };
+static const unsigned char mst_sig_sub[16] = { 0xE8,0,0,0,0, 0x5A, 0x83,0xEA,0x05, 0x81,0xEA,0x70,0x10,0x10,0x00,0x57 };
+static const unsigned char mst_sig_hok[16] = { 0xE8,0,0,0,0, 0x5A, 0x83,0xEA,0x05, 0x81,0xEA,0x70,0x10,0xDE,0x00,0x57 };
 /* the object of InitCleanupThunk: its procedure (pfnCleanup, by the number GetProcAddress gave the program) called
    with the handle when it goes - user32's DestroyWindow (cAsyncSocket's helper window), ws2_32's closesocket (its
    socket: pvClose closes it only so, Phase 50 - the sockets stayed open before) */
@@ -1094,7 +1255,7 @@ static int mst_call(vb_i64 h, const vb_i32 *v, vb_i64 *ret)
         if (n) n->table = (unsigned char *)calloc(1024, 12);
         if (n && n->table) {
             if (!mst_subnum) mst_subnum = vb_addressof(mst_cbfn());
-            n->hwnd = v[0]; n->cb = prm[1]; n->id = id;
+            n->hwnd = v[0]; n->cb = prm[1]; n->id = id; n->obj = prm[0];
             n->tnum = vb_varptr(n->table, 1024 * 12);
             mst_live[id - 1] = n;
             vb_i64 sv[4] = { v[0], mst_subnum, id, id };
@@ -1103,6 +1264,51 @@ static int mst_call(vb_i64 h, const vb_i32 *v, vb_i64 *ret)
         }
         mst_put(slot, (vbobj)n);
         *ret = 13064;
+        return 1;
+    }
+    int fot = !memcmp(p, mst_sig_fot, 16), fo1 = !memcmp(p, mst_sig_fo1, 16), sub = !memcmp(p, mst_sig_sub, 16),
+        hok = !memcmp(p, mst_sig_hok, 16);
+#if defined(_WIN32) && !defined(_WIN64)
+    /* (32-bit Windows runs these thunks - they call the real procedures of the slots, Phase 49 / 59 - but for a form or
+       control of the program, whose window is no window of Windows (the subclass: the forms runtime's messages, DEV-59
+       w_vt59) and WH_CBT (the creation of the program's windows, VB6's classes) */
+    if (fot || fo1) fot = fo1 = 0;
+    if (sub && (!vb_hwnd_foreign || vb_hwnd_foreign(v[0]))) sub = 0;
+    if (hok && v[0] != 5) hok = 0;
+#endif
+    if (fot || fo1 || sub || hok) {             /* Init...Thunk(hWnd / idHook / 0, 0 / ThreadID / Delay, VarPtr(aParams(0)) -
+                                                   its ObjPtr(pObj), pfnCallback -, VarPtr(ret)) */
+        const vb_i32 *prm = (const vb_i32 *)vb_ptr_try(v[2], 8);
+#ifdef _WIN32
+        if (!prm && sizeof(void *) == 4 && real_mem(v[2], 8)) prm = (const vb_i32 *)(intptr_t)v[2];
+#endif
+        vbobj *slot = mst_slot(v[3]);
+        if (!prm || !slot) return 0;
+        mstx *t = mstx_new(fot || fo1 ? MSTX_TIMER : sub ? MSTX_SUB : MSTX_HOOK, prm);
+        if (t && (fot || fo1)) {
+            if (!mstx_timernum) mstx_timernum = vb_addressof(mstx_timer_fn());
+            vb_i64 sv[4] = { 0, 0, v[1] > 0 ? v[1] : 10, mstx_timernum };
+            t->img[2] = (vb_i32)mst_api("user32", "SetTimer", 4, sv);
+            t->on = t->img[2] != 0;
+        } else if (t && sub) {
+            if (!mstx_subnum) mstx_subnum = vb_addressof(mstx_sub_fn());
+            t->hwnd = v[0]; t->img[3] = v[0];
+            vb_i64 sv[4] = { v[0], mstx_subnum, t->id, 0 };
+            t->on = mst_api("comctl32", "SetWindowSubclass", 4, sv) != 0;
+        } else if (t) {
+            int k = -1;
+            for (int i = 0; i < 8 && k < 0; i++) if (!mstx_hooks[i]) k = i;
+            if (k >= 0) {
+                if (!mstx_hooknums[k]) mstx_hooknums[k] = vb_addressof(mstx_hookfns[k]);
+                mstx_hooks[k] = t;
+                vb_i64 sv[4] = { v[0], mstx_hooknums[k], 0, v[1] };
+                t->img[3] = (vb_i32)mst_api(MST_HOOKLIB, MST_SETHOOK, 4, sv);
+                t->on = t->img[3] != 0;
+            }
+        }
+        if (getenv("VBRT_TRACE")) { fprintf(stderr, "mst: %s %p on %d\n", fot || fo1 ? "timer" : sub ? "subclass" : "hook", (void *)t, t ? t->on : -1); fflush(stderr); }
+        mst_put(slot, (vbobj)t);
+        *ret = fot ? 5660 : fo1 ? 5652 : sub ? 492 : 5648;
         return 1;
     }
     if (!memcmp(p, mst_sig_cln, 16)) {         /* InitCleanupThunk(hHandle, pfnCleanup, VarPtr(aParams(0)), VarPtr(ret)) */
@@ -1289,9 +1495,15 @@ static int name_is(const char *a, const char *b)           /* the same name, wit
     return *a == *b;
 }
 static vb_i32 wlen(const vb_wchar *w);
+#ifdef _WIN32
+static int vt6_read32(const char *entry, args *x);   /* (the vtable at ObjPtr: Phase 59) */
+#endif
 static __attribute__((unused)) int bstr_intercept(const char *entry, args *x)
 {
     if (!entry) return 0;
+#ifdef _WIN32
+    if (vt6_read32(entry, x)) return 1;
+#endif
     if ((name_is(entry, "RtlMoveMemory") || name_is(entry, "CopyMemory") || name_is(entry, "MoveMemory") ||
          name_is(entry, "RtlCopyMemory")) && x->n == 3)
         return bstr_copy(x, 0, 1, (vb_i32)a_int(x, 2));
@@ -1828,6 +2040,461 @@ static vb_i64 m_mciExecute(args *x)
 }
 #endif
 
+#if !defined(_WIN32) || defined(_WIN64)
+/* ---------------------------------------------------------------- the vtable of VB6 on Linux (Phase 20.19.3)
+ * cgen vt6_code (64): the slots of a form / user control / class (its members in VB6's order). At ObjPtr the program
+ * reads the address of a vtable (CopyMemory nAddr, ByVal ObjPtr(Me), 4); at its +&H6F8 / +&H7A4 (a form, a user
+ * control) or +&H1C (a class, Phase 59: after IUnknown's and IDispatch's seven) the slots, each the number of 8 bytes
+ * that begin with &HE9 (jmp, the signature GetAddressOfEx / zProbe look for), a 0 after the last and room after it
+ * (a program reads more than there is, as in VB6's memory). The runtime calls the procedure of a slot itself when a
+ * thunk of Paul Caton / LaVolpe or of wqweto would, or DispCallFunc (vb_vt6_invoke, vt6_call). 64-bit Windows the
+ * same (Phase 59): its ObjPtr is a number of the map too. */
+typedef struct { const vb_class *cls; vb_i32 cell; vb_i32 vtnum, code; int n; const vb_cbfn64 *fns; } vt6l;
+static vt6l *vt6s;
+static int nvt6;
+#define VT6_IUNK 7                              /* (cells after the n slots: IUnknown's three, IDispatch's four) */
+void vb_vt6_register(const vb_class *c, const vb_cbfn64 *fns, const unsigned char *na, int n, int uctl)
+{
+    (void)na;
+    int off = uctl == 3 ? 0x1C : uctl == 2 ? 0x710 : uctl ? 0x7A4 : 0x6F8;   /* (2: a property page, 3: a class) */
+    size_t vsz = (size_t)off + 4 * (size_t)(n + 1) + 512;
+    unsigned char *vt = (unsigned char *)calloc(1, vsz);
+    unsigned char *code = (unsigned char *)calloc(1, 8 * (size_t)(n + VT6_IUNK) + 16);
+    if (!vt || !code) return;
+    vb_i32 vtn = vb_varptr(vt, (vb_i32)vsz), cn = vb_varptr(code, 8 * (n + VT6_IUNK));
+    for (int i = 0; i < n + VT6_IUNK; i++) {
+        code[8 * i] = 0xE9; code[8 * i + 5] = code[8 * i + 6] = code[8 * i + 7] = 0xCC;
+        vb_i32 e = cn + 8 * i;
+        if (i < n) memcpy(vt + off + 4 * i, &e, 4);
+        else if (i - n < 3 || uctl == 3) memcpy(vt + 4 * (i - n), &e, 4);   /* (slots 0-2: IUnknown's QueryInterface,
+                                                                           AddRef, Release; a class: 3-6 IDispatch's) */
+    }
+    vt6s = realloc(vt6s, (size_t)(nvt6 + 1) * sizeof *vt6s);
+    vt6s[nvt6].cls = c; vt6s[nvt6].cell = vtn; vt6s[nvt6].vtnum = vtn; vt6s[nvt6].code = cn; vt6s[nvt6].n = n; vt6s[nvt6].fns = fns;
+    nvt6++;
+}
+static const vt6l *vt6_of_cls(const vb_class *c)
+{
+    for (int i = 0; i < nvt6; i++) if (vt6s[i].cls == c) return &vt6s[i];
+    return 0;
+}
+static void *vt6_cell(vb_i64 addr)
+{
+    if (!nvt6 || !addr) return 0;
+    amap *m = map_find(addr, 1);
+    if (!m || m->kind != 5 || m->fake != addr) return 0;
+    vbobj o = (vbobj)m->real;
+    for (int i = 0; i < nvt6; i++) if (vt6s[i].cls == o->cls) return &vt6s[i].cell;
+    return 0;
+}
+static const vt6l *vt6_of_code(vb_i32 num, int *slot)
+{
+    for (int i = 0; i < nvt6; i++)
+        if (num >= vt6s[i].code && num < vt6s[i].code + 8 * vt6s[i].n && !((num - vt6s[i].code) & 7)) {
+            *slot = (num - vt6s[i].code) / 8;
+            return &vt6s[i];
+        }
+    return 0;
+}
+/* a cell of IUnknown / IDispatch of the vtable of a class (Phase 59): its index 0-6, or -1 */
+static int vt6_iunk_of(vb_i32 num, const vt6l **pv)
+{
+    for (int i = 0; i < nvt6; i++) {
+        vb_i32 b = vt6s[i].code + 8 * vt6s[i].n;
+        if (num >= b && num < b + 8 * VT6_IUNK && !((num - b) & 7)) { *pv = &vt6s[i]; return (num - b) / 8; }
+    }
+    return -1;
+}
+#endif
+
+/* ---------------------------------------------------------------- VB6's vtable of the program's objects (Phase 59)
+ * cgen gives each class / form / user control the slots of its vtable in VB6's order (vt6_slots: oracle
+ * VB-TESTS/DEV-59/vt59) with the member of each ("m:name", "g:", "l:", "s:"), the words of VB6's stack it takes
+ * (vt6_code: i d D c C s v V o p x) and the offset of a variable's field. Then:
+ *  - wqweto's InitAddressOfMethod (mst_call): a member called on its object gives the slot of that member, as the
+ *    thunk reads it from the vtable at ObjPtr (vb_mst_member) - on 32-bit Windows a real procedure of VB6's
+ *    convention (the real thunks call it), elsewhere the number of its cell (the runtime calls it: vb_vt6_invoke);
+ *  - DispCallFunc(ObjPtr(o), slot * 4, CC_STDCALL, ...) and DispCallFunc(0, <a slot's address>, ..., ObjPtr(o), ...):
+ *    the member, its error as VB6's HRESULT (vt6_dispcall);
+ *  - CopyMemory / GetMem4 of the 4 bytes at ObjPtr: the vtable (Linux, 64-bit Windows: vt6_cell; 32-bit Windows: the
+ *    runtime's vtable of real procedures - vb_vt6_class32 - for a class; a form's is after its class, Phase 20.17). */
+typedef struct { const vb_class *cls; void *const *vt32; const void *fns; const char *const *names, *const *sigs;
+                 const int *offs; int n, base; } vt6info;
+static vt6info *vt6i;
+static int nvt6i;
+void vb_vt6_info(const vb_class *c, void *const *vt, const void *fns, const char *const *names, const char *const *sigs,
+                 const int *offs, int n, int base)
+{
+    vt6info *p = (vt6info *)realloc(vt6i, (size_t)(nvt6i + 1) * sizeof *vt6i);
+    if (!p) return;
+    vt6i = p;
+    vt6info *v = &vt6i[nvt6i++];
+    v->cls = c; v->vt32 = vt; v->fns = fns; v->names = names; v->sigs = sigs; v->offs = offs; v->n = n; v->base = base;
+}
+static const vt6info *vt6i_of(const vb_class *c)
+{
+    for (int i = 0; i < nvt6i; i++) if (vt6i[i].cls == c) return &vt6i[i];
+    return 0;
+}
+static int vt6i_slot(const vt6info *v, const char *name, char kind)
+{
+    for (int i = 0; i < v->n; i++)
+        if (v->names[i][0] == kind && v->names[i][1] == ':' && !strcmp(v->names[i] + 2, name)) return i;
+    return -1;
+}
+/* the address (32-bit Windows) or the number (else) of slot i of the vtable of class c, 0 if none */
+static vb_i32 vt6_slot_addr(const vb_class *c, const vt6info *v, int i)
+{
+    if (i < 0 || i >= v->n) return 0;
+#if defined(_WIN32) && !defined(_WIN64)
+    (void)c;
+    return v->vt32 ? (vb_i32)(intptr_t)v->vt32[i] : 0;
+#else
+    const vt6l *l = vt6_of_cls(c);
+    return l && i < l->n ? l->code + 8 * i : 0;
+#endif
+}
+/* the class and slot of a slot's address / number, or 0 */
+static const vt6info *vt6_slot_of(vb_i64 pfn, int *slot)
+{
+#if defined(_WIN32) && !defined(_WIN64)
+    for (int k = 0; k < nvt6i; k++)
+        for (int i = 0; vt6i[k].vt32 && i < vt6i[k].n; i++)
+            if ((vb_i64)(intptr_t)vt6i[k].vt32[i] == pfn) { *slot = i; return &vt6i[k]; }
+    return 0;
+#else
+    const vt6l *l = pfn >= 0 && pfn <= 0x7FFFFFFF ? vt6_of_code((vb_i32)pfn, slot) : 0;
+    return l ? vt6i_of(l->cls) : 0;
+#endif
+}
+vb_i32 vb_mst_member(vbobj o, const char *name)
+{
+    vbobj t = o ? (vbobj)o->ext : 0;
+    if (!t || !t->cls) return 0;
+    const vt6info *v = vt6i_of(t->cls);
+    if (v) {
+        int i = vt6i_slot(v, name, 'm');
+        if (i < 0) i = vt6i_slot(v, name, 'g');
+        vb_i32 a = vt6_slot_addr(t->cls, v, i);
+        if (a) return a;
+    }
+    if (!t->cls->members) return 0;             /* (a class of no slots: a number that calls the member, Phase 36) */
+    for (vb_i32 i = 0; i < t->cls->nmembers; i++)
+        if ((t->cls->members[i].kind & (VBM_METHOD | VBM_GET)) && !strcmp(t->cls->members[i].name, name))
+            return vb_addressof_method_n(t, t->cls->members[i].fn, t->cls->members[i].nparams,
+                                         t->cls->members[i].rvt != 24);
+    return 0;
+}
+/* a Public variable read on InitAddressOfMethod's object (p.A): the address of the slot of its Get, in a copy of the
+   fields of the class (object.c vb_ofields) */
+void *vb_mst_fields(vbobj o, void *dummy)
+{
+    vbobj t = o ? (vbobj)o->ext : 0;
+    static char *buf; static size_t cap;
+    if (!t || !t->cls || t->cls->size <= 0) return dummy;
+    size_t sz = (size_t)t->cls->size + 16;
+    if (sz > cap) { char *b = (char *)realloc(buf, sz); if (!b) return dummy; buf = b; cap = sz; }
+    memset(buf, 0, sz);
+    const vt6info *v = vt6i_of(t->cls);
+    for (int i = 0; v && v->offs && i < v->n; i++)
+        if (v->offs[i] >= 0 && v->names[i][0] == 'g' && (size_t)v->offs[i] + 4 <= sz) {
+            vb_i32 a = vt6_slot_addr(t->cls, v, i);
+            memcpy(buf + v->offs[i], &a, 4);
+        }
+    return buf;
+}
+/* the error of a slot's procedure as VB6's HRESULT (0x800A0000 | number); Err keeps it, as after VB6's call */
+vb_i32 vb_vt6_hr(void)
+{
+    if (!vb_errpend) return 0;
+    vb_i32 num = vb_err_number_pending();
+    vb_err_take(0);
+    return num > 0 && num < 65536 ? (vb_i32)(0x800A0000u | (vb_u32)num) : num;
+}
+#if defined(_WIN32) && !defined(_WIN64)
+typedef vb_i32 vt6w;                            /* (a word of the stack: 32-bit Windows' own) */
+#else
+typedef vb_i64 vt6w;
+#endif
+/* call slot i of v on o with the words a[1..nw] (a[0]: the object); the procedure's HRESULT */
+static vb_i32 vt6_run(const vt6info *v, int i, vbobj o, vt6w *a, int nw)
+{
+    a[0] = (vt6w)(intptr_t)o;
+#if defined(_WIN32) && !defined(_WIN64)
+    const vb_cbfn *f = (const vb_cbfn *)v->fns;
+#else
+    const vb_cbfn64 *f = (const vb_cbfn64 *)v->fns;
+#endif
+    if (!f || !f[i]) return (vb_i32)0x80004001;
+    vb_oaddref(o);                              /* (the object lives while its method runs, as VB6's call) */
+    vb_i32 hr = f[i](1 + nw, a);
+    vb_orelease(o);
+    return hr;
+}
+/* IUnknown / IDispatch of an object of the program through its vtable: 0-2, 3-6 E_NOTIMPL (VB6: its own) */
+static vb_i32 vt6_iunk(vbobj o, int k, vb_i64 riid_num, vb_i64 ppv_num)
+{
+    if (k == 1) { vb_oaddref(o); return o->refs; }
+    if (k == 2) { vb_i32 n = o->refs - 1; vb_orelease(o); return n < 0 ? 0 : n; }
+    if (k != 0) return (vb_i32)0x80004001;
+    static const unsigned char iunk[16] = { 0,0,0,0, 0,0, 0,0, 0xC0,0,0,0,0,0,0,0x46 };
+    static const unsigned char idisp[16] = { 0,4,2,0, 0,0, 0,0, 0xC0,0,0,0,0,0,0,0x46 };
+    const unsigned char *iid = (const unsigned char *)vb_ptr_try(riid_num, 16);
+#if defined(_WIN32) && !defined(_WIN64)
+    if (!iid && real_mem(riid_num, 16)) iid = (const unsigned char *)(intptr_t)riid_num;
+    vb_i32 *out = (vb_i32 *)vb_ptr_try(ppv_num, 4);
+    if (!out && real_mem(ppv_num, 4)) out = (vb_i32 *)(intptr_t)ppv_num;
+#else
+    vb_i32 *out = (vb_i32 *)vb_ptr_try(ppv_num, 4);
+#endif
+    if (!out) return (vb_i32)0x80004003;
+    if (iid && (!memcmp(iid, iunk, 16) || !memcmp(iid, idisp, 16))) {
+        vb_oaddref(o);
+        *out = vb_objmap(o);
+        return 0;
+    }
+    *out = 0;
+    return (vb_i32)0x80004002;
+}
+/* the program's number of an argument word as the slot takes it (sig c): 64-bit, a pointer real (0: none); *bad when
+   a pointer the slot would write through is not one of the program */
+static vt6w vt6_word(char c, vb_i64 w, int *bad)
+{
+    switch (c) {
+    case 'o': return (vt6w)(intptr_t)(w ? objptr_obj(w) : 0);
+    case 'p': case 'x': case 's': case 'v': {
+        if (!w) return 0;
+        void *p = vb_ptr_try(w, 1);
+#if defined(_WIN32) && !defined(_WIN64)
+        if (!p && real_mem(w, 1)) p = (void *)(intptr_t)w;
+#endif
+        if (!p) *bad = 1;
+        return (vt6w)(intptr_t)p;
+    }
+    }
+    return (vt6w)(vb_i32)w;
+}
+/* the method at pfn (a slot's address / number) on the object o with VB6's words w[0..nw) after the object, the
+   pointers among them numbers of the program (the result's last): its HRESULT - wqweto's thunks done by the runtime
+   (mst_call: FireOnceTimer, Subclassing, Hooking, AsyncSelectNotify), CallWindowProc of a slot */
+vb_i32 vb_vt6_invoke(vbobj o, vb_i64 pfn, int nw, const vb_i32 *w)
+{
+    int slot = -1;
+    if (!o) return (vb_i32)0x80004003;
+    const vt6info *v = vt6_slot_of(pfn, &slot);
+    if (!v || nw > 30) {
+#if !defined(_WIN32) || defined(_WIN64)
+        const vt6l *l = 0;
+        int k = pfn >= 0 && pfn <= 0x7FFFFFFF ? vt6_iunk_of((vb_i32)pfn, &l) : -1;
+        if (k >= 0) return vt6_iunk(o, k, nw > 0 ? w[0] : 0, nw > 1 ? w[1] : 0);
+#endif
+        return (vb_i32)0x80004001;
+    }
+    vt6w a[32] = { 0 };
+    const char *sg = v->sigs[slot];
+    int bad = 0;
+    for (int k = 0; k < nw; k++) {
+        char c = k < (int)strlen(sg) ? sg[k] : 'i';
+        if (c == 'd' || c == 'c') {             /* (a Double / Currency: its 8 bytes in the first word) */
+            vb_i64 q = (vb_i64)(vb_u32)w[k] | (k + 1 < nw ? (vb_i64)w[k + 1] << 32 : 0);
+#if defined(_WIN32) && !defined(_WIN64)
+            a[1 + k] = w[k]; if (k + 1 < nw) a[2 + k] = w[k + 1];
+            (void)q;
+#else
+            a[1 + k] = q;
+#endif
+            k++;
+            continue;
+        }
+        if (c == 's' || c == 'v') {             /* (a String / Variant ByVal from a thunk: an empty one) */
+            static vbs es; static vbvar ev;
+            a[1 + k] = (vt6w)(intptr_t)(c == 's' ? (void *)&es : (void *)&ev);
+            continue;
+        }
+        a[1 + k] = vt6_word(c, w[k], &bad);
+    }
+    if (bad) return (vb_i32)0x80004003;         /* E_POINTER */
+    return vt6_run(v, slot, o, a, nw);
+}
+
+/* DispCallFunc of a member of an object of the program by its vtable (Phase 59): pvInstance its ObjPtr and oVft the
+   offset of the slot, or pvInstance 0 and oVft the slot's address with the object the first argument. The Variants
+   (prgpvarg: their VarPtr) as the slot's words want them; the HRESULT in pvargResult (VT_I4 / VT_ERROR / VT_EMPTY ...),
+   DispCallFunc itself S_OK, as oleaut32 gives it for VB6's objects. 0: not such a call */
+#ifndef _WIN32
+static int memstm_dispcall(vbobj o, int slot, int n, vbvar **v, vb_i32 *hr);   /* (winapi.inc: IStream of a memory
+                                                                                stream - Phase 59) */
+#endif
+static int vt6_dispcall(vb_i32 argc, vb_dllarg *x, vb_i64 *res)
+{
+    if (argc != 8) return 0;
+    args xa = { x, argc, 0 };
+    vb_i64 inst = a_int(&xa, 0), off = a_int(&xa, 1);
+    vb_i32 n = (vb_i32)a_int(&xa, 4);
+    const vt6info *v = 0;
+    vbobj o = 0;
+    int slot = -1, iu = -1, first = 0;
+    if (n < 0 || n > 24) return 0;
+    const vb_u16 *vts = n ? (const vb_u16 *)a_ptr(&xa, 5, 2 * n) : 0;
+    const vb_i32 *pv = n ? (const vb_i32 *)a_ptr(&xa, 6, 4 * n) : 0;
+    if (n && (!vts || !pv)) return 0;
+    vbvar *vars[24] = { 0 };
+    for (int i = 0; i < n; i++) {
+        vars[i] = (vbvar *)vb_ptr_try((vb_i64)(vb_u32)pv[i], (vb_i32)sizeof(vbvar));
+#if defined(_WIN32) && !defined(_WIN64)
+        if (!vars[i] && real_mem((vb_i64)(vb_u32)pv[i], (vb_i32)sizeof(vbvar))) vars[i] = (vbvar *)(intptr_t)(vb_u32)pv[i];
+#endif
+        if (!vars[i]) return 0;
+    }
+    if (inst) {
+        o = objptr_obj(inst);
+        if (!o || !o->cls) return 0;
+#ifndef _WIN32
+        vb_i32 mh;
+        if (off >= 0 && !(off & 3) && memstm_dispcall(o, (int)(off / 4), n, vars, &mh)) {
+            vb_u16 vtr0 = (vb_u16)a_int(&xa, 3);
+            if (x[7].kind == VBD_VAR && x[7].p && vtr0 != VT_EMPTY) vb_vset((vbvar *)x[7].p, vb_v_l(mh));
+            *res = 0;
+            return 1;
+        }
+#endif
+        if (!nvt6i) return 0;
+        v = vt6i_of(o->cls);
+        if (!v || off < 0 || (off & 3)) return 0;
+        vb_i64 s = off / 4;
+        if (s < 7 && v->base == 7) iu = (int)s;
+        else if (s >= v->base && s < v->base + v->n) slot = (int)(s - v->base);
+        else return 0;
+    } else {
+        if (!nvt6i) return 0;
+        v = vt6_slot_of(off, &slot);
+        if (!v || n < 1) return 0;
+        vb_i64 self = vb_v2ll(*vars[0]);
+        o = objptr_obj(self);
+        if (!o) return 0;
+        first = 1;
+    }
+    vb_i32 hr;
+    if (iu >= 0) {
+        hr = vt6_iunk(o, iu, n > 0 ? vb_v2ll(*vars[0]) : 0, n > 1 ? vb_v2ll(*vars[1]) : 0);
+    } else {
+        vt6w a[34] = { 0 };
+        vbs tmps[24]; memset(tmps, 0, sizeof tmps);
+        const char *sg = v->sigs[slot];
+        int w = 0, bad = 0, sl = (int)strlen(sg);
+        vb_i32 mk = vb_mark();
+        for (int i = first; i < n && w < 30; i++) {
+            vbvar *q = vars[i];
+            vb_u16 vt = (vb_u16)(vts[i] & 0xFFF);
+            char c = w < sl ? sg[w] : 'i';
+            switch (c) {
+            case 'd': case 'c': {
+                vb_i64 b;
+                if (c == 'd') { double d = vt == VT_CY ? (double)q->u.cy / 10000.0 : vb_v2d(*q); memcpy(&b, &d, 8); }
+                else { vb_cy cy = vt == VT_CY ? q->u.cy : vb_v2c(*q); b = cy; }
+#if defined(_WIN32) && !defined(_WIN64)
+                a[1 + w] = (vb_i32)b; a[2 + w] = (vb_i32)(b >> 32);
+#else
+                a[1 + w] = b;
+#endif
+                w += 2;
+                break;
+            }
+            case 's':                           /* a String ByVal: the Variant's own, or the text of a BSTR number */
+                if (vt == VT_BSTR) a[1 + w] = (vt6w)(intptr_t)&q->u.s;
+                else { tmps[i] = vb_scopy(vb_v2s(*q)); a[1 + w] = (vt6w)(intptr_t)&tmps[i]; }
+                w++;
+                break;
+            case 'v':                           /* a Variant ByVal: the program's */
+                a[1 + w] = (vt6w)(intptr_t)q;
+                w += 4;
+                break;
+            case 'o':
+                if (vt == VT_DISPATCH || vt == 13) a[1 + w] = (vt6w)(intptr_t)q->u.o;
+                else a[1 + w] = vt6_word('o', vb_v2ll(*q), &bad);
+                w++;
+                break;
+            default:                            /* i, p, x: a value or a number of the program */
+                if (vt == VT_R4) { float f = (float)vb_v2d(*q); vb_i32 b; memcpy(&b, &f, 4); a[1 + w] = b; }
+                else a[1 + w] = vt6_word(c, vb_v2ll(*q), &bad);
+                w++;
+            }
+        }
+        hr = bad ? (vb_i32)0x80004003 : vt6_run(v, slot, o, a, w);
+        vb_release(mk);
+    }
+    vb_dllarg *r = &x[7];
+    vb_u16 vtr = (vb_u16)a_int(&xa, 3);
+    if (r->kind == VBD_VAR && r->p && vtr != VT_EMPTY) { vbvar e = vb_v_l(hr); if (vtr == 10) e.vt = 10; vb_vset((vbvar *)r->p, e); }
+    *res = 0;
+    return 1;
+}
+#if defined(_WIN32) && !defined(_WIN64)
+/* 32-bit Windows: the vtable of a class of the program (its objects begin with their class, not with a vtable): real
+   procedures - IUnknown's, IDispatch's E_NOTIMPL, the slots (vb_vt6_fill: jmp to the procedure of each) - which
+   CopyMemory / GetMem4 of the 4 bytes at ObjPtr give (vt6_read32) */
+static vb_i32 __stdcall vt6c_qi(vbobj o, vb_i32 riid, vb_i32 ppv) { return vt6_iunk(o, 0, riid, ppv); }
+static vb_i32 __stdcall vt6c_addref(vbobj o) { return vt6_iunk(o, 1, 0, 0); }
+static vb_i32 __stdcall vt6c_release(vbobj o) { return vt6_iunk(o, 2, 0, 0); }
+static vb_i32 __stdcall vt6c_tic(vbobj o, vb_i32 a) { (void)o; (void)a; return (vb_i32)0x80004001; }
+static vb_i32 __stdcall vt6c_ti(vbobj o, vb_i32 a, vb_i32 b, vb_i32 c) { (void)o; (void)a; (void)b; (void)c; return (vb_i32)0x80004001; }
+static vb_i32 __stdcall vt6c_ids(vbobj o, vb_i32 a, vb_i32 b, vb_i32 c, vb_i32 d, vb_i32 e)
+{ (void)o; (void)a; (void)b; (void)c; (void)d; (void)e; return (vb_i32)0x80004001; }
+static vb_i32 __stdcall vt6c_inv(vbobj o, vb_i32 a, vb_i32 b, vb_i32 c, vb_i32 d, vb_i32 e, vb_i32 f, vb_i32 g, vb_i32 h)
+{ (void)o; (void)a; (void)b; (void)c; (void)d; (void)e; (void)f; (void)g; (void)h; return (vb_i32)0x80004001; }
+typedef struct { const vb_class *cls; void **vt; } vt6c32;
+static vt6c32 *vt6c; static int nvt6c;
+void *const *vb_vt6_class32(const vb_class *c, const vb_cbfn *fns, const unsigned char *na, int n)
+{
+    void **vt = (void **)calloc((size_t)(7 + n + 1) + 128, sizeof(void *));
+    if (!vt) return 0;
+    vt[0] = (void *)vt6c_qi; vt[1] = (void *)vt6c_addref; vt[2] = (void *)vt6c_release;
+    vt[3] = (void *)vt6c_tic; vt[4] = (void *)vt6c_ti; vt[5] = (void *)vt6c_ids; vt[6] = (void *)vt6c_inv;
+    vb_vt6_fill(vt + 7, fns, na, n);
+    vt6c32 *p = (vt6c32 *)realloc(vt6c, (size_t)(nvt6c + 1) * sizeof *vt6c);
+    if (p) { vt6c = p; vt6c[nvt6c].cls = c; vt6c[nvt6c].vt = vt; nvt6c++; }
+    return (void *const *)(vt + 7);
+}
+/* CopyMemory x, ByVal ObjPtr(o), 4 / GetMem4 ObjPtr(o), x of an object of a class of the program: its vtable */
+static int vt6_read32(const char *entry, args *x)
+{
+    int cm = (name_is(entry, "RtlMoveMemory") || name_is(entry, "CopyMemory") || name_is(entry, "MoveMemory") ||
+              name_is(entry, "RtlCopyMemory")) && x->n == 3;
+    int gm = name_is(entry, "GetMem4") && x->n == 2;
+    if (!nvt6c || (!cm && !gm) || (cm && a_int(x, 2) != 4)) return 0;
+    int si = cm ? 1 : 0, di = cm ? 0 : 1;
+    if (x->a[si].kind != VBD_INT || !x->a[si].i) return 0;
+    int j = map_hget((void *)(uintptr_t)(vb_u32)x->a[si].i, 5);
+    if (j < 0) return 0;
+    vbobj o = (vbobj)maps[j].real;
+    for (int i = 0; i < nvt6c; i++)
+        if (vt6c[i].cls == o->cls) {
+            vb_i32 *d = (vb_i32 *)a_ptr(x, di, 4);
+            if (!d) return 0;
+            *d = (vb_i32)(intptr_t)vt6c[i].vt;
+            return 1;
+        }
+    return 0;
+}
+#elif defined(_WIN64)
+/* 64-bit Windows: the same reads (the real procedure would read the object of the runtime) give the vtable's number */
+static int vt6_read32(const char *entry, args *x)
+{
+    int cm = (name_is(entry, "RtlMoveMemory") || name_is(entry, "CopyMemory") || name_is(entry, "MoveMemory") ||
+              name_is(entry, "RtlCopyMemory")) && x->n == 3;
+    int gm = name_is(entry, "GetMem4") && x->n == 2;
+    if (!nvt6 || (!cm && !gm) || (cm && a_int(x, 2) != 4)) return 0;
+    int si = cm ? 1 : 0, di = cm ? 0 : 1;
+    if (x->a[si].kind != VBD_INT || !x->a[si].i) return 0;
+    vb_i32 *c = (vb_i32 *)vt6_cell(x->a[si].i);
+    if (!c) return 0;
+    vb_i32 *d = (vb_i32 *)a_ptr(x, di, 4);
+    if (!d) return 0;
+    *d = *c;
+    return 1;
+}
+#endif
+
 #ifndef _WIN32
 /* uxtheme on Linux: no visual styles (OpenThemeData 0: the program draws as without themes, as on Windows Classic);
    the theme's parts: E_FAIL; SetWindowTheme: S_OK (fafalone's ucPrinterComboEx, ucShellBrowse) */
@@ -2079,50 +2746,6 @@ static vb_i64 k_VirtualQuery(args *x)
     mb[0] = (vb_i32)m->fake; mb[1] = (vb_i32)m->fake; mb[2] = 0x40; mb[3] = m->size;
     mb[4] = 0x1000; mb[5] = 0x40; mb[6] = 0x20000;   /* MEM_COMMIT, PAGE_EXECUTE_READWRITE, MEM_PRIVATE */
     return 28;
-}
-/* ---------------------------------------------------------------- the vtable of VB6 on Linux (Phase 20.19.3)
- * cgen vt6_code_linux: the slots of a form / user control (its members in VB6's order). At ObjPtr the program reads
- * the address of a vtable (CopyMemory nAddr, ByVal ObjPtr(Me), 4); at its +&H6F8 / +&H7A4 the slots, each the number
- * of 8 bytes that begin with &HE9 (jmp, the signature GetAddressOfEx / zProbe look for), a 0 after the last. The
- * runtime calls the procedure of a slot itself when a thunk of Paul Caton / LaVolpe would (vb_thunk_call). */
-typedef struct { const vb_class *cls; vb_i32 cell; vb_i32 vtnum, code; int n; const vb_cbfn64 *fns; } vt6l;
-static vt6l *vt6s;
-static int nvt6;
-void vb_vt6_register(const vb_class *c, const vb_cbfn64 *fns, const unsigned char *na, int n, int uctl)
-{
-    (void)na;
-    int off = uctl == 2 ? 0x710 : uctl ? 0x7A4 : 0x6F8;   /* (2: a property page) */
-    unsigned char *vt = (unsigned char *)calloc(1, (size_t)off + 4 * (size_t)(n + 1) + 16);
-    unsigned char *code = (unsigned char *)calloc(1, 8 * (size_t)(n + 3) + 16);
-    if (!vt || !code) return;
-    vb_i32 vtn = vb_varptr(vt, off + 4 * (n + 1)), cn = vb_varptr(code, 8 * (n + 3));
-    for (int i = 0; i < n + 3; i++) {
-        code[8 * i] = 0xE9; code[8 * i + 5] = code[8 * i + 6] = code[8 * i + 7] = 0xCC;
-        vb_i32 e = cn + 8 * i;
-        if (i < n) memcpy(vt + off + 4 * i, &e, 4);
-        else memcpy(vt + 4 * (i - n), &e, 4);   /* (slots 0-2: IUnknown's QueryInterface, AddRef, Release) */
-    }
-    vt6s = realloc(vt6s, (size_t)(nvt6 + 1) * sizeof *vt6s);
-    vt6s[nvt6].cls = c; vt6s[nvt6].cell = vtn; vt6s[nvt6].vtnum = vtn; vt6s[nvt6].code = cn; vt6s[nvt6].n = n; vt6s[nvt6].fns = fns;
-    nvt6++;
-}
-static void *vt6_cell(vb_i64 addr)
-{
-    if (!nvt6 || !addr) return 0;
-    amap *m = map_find(addr, 1);
-    if (!m || m->kind != 5 || m->fake != addr) return 0;
-    vbobj o = (vbobj)m->real;
-    for (int i = 0; i < nvt6; i++) if (vt6s[i].cls == o->cls) return &vt6s[i].cell;
-    return 0;
-}
-static const vt6l *vt6_of_code(vb_i32 num, int *slot)
-{
-    for (int i = 0; i < nvt6; i++)
-        if (num >= vt6s[i].code && num < vt6s[i].code + 8 * vt6s[i].n && !((num - vt6s[i].code) & 7)) {
-            *slot = (num - vt6s[i].code) / 8;
-            return &vt6s[i];
-        }
-    return 0;
 }
 /* the subclassing thunk of ssc_Subclass (LaVolpe / Paul Caton): its data (IDX_SHUTDOWN 1, IDX_INDEX 2 hWnd,
    IDX_OWNER 8 ObjPtr, IDX_PREVPROC 9, IDX_CALLBACK 10 the slot, IDX_BTABLE 11, IDX_ATABLE 12, IDX_PARM_USER 13) and its
@@ -2413,6 +3036,9 @@ static vb_i64 real_int(vb_i64 v);
    (GlobalLock's, sign-extended) */
 static void *x64_res(int addr) { return (void *)(intptr_t)real_int(addr); }
 #endif
+#ifndef _WIN32
+static int zip_call(vb_i64 h, const vb_i32 *v, int nv, vb_i64 *ret);   /* (winapi.inc: ZipArchive's thunk, Phase 59) */
+#endif
 static vb_i64 u_CallWindowProc(vb_i32 argc, vb_dllarg *a, const char *real)
 {
     vb_i64 h = argc > 0 ? (a[0].kind == VBD_DBL ? (vb_i64)a[0].d : a[0].i) : 0;
@@ -2469,6 +3095,7 @@ static vb_i64 u_CallWindowProc(vb_i32 argc, vb_dllarg *a, const char *real)
         }
     return r;
 #else
+    { vb_i64 r; if (zip_call(h, v, argc - 1, &r)) return r; }
     /* Linux: a window of a class of the program or a subclassed form / control (winapi_wnd.inc, winapi_ext.inc) */
     if (vb_api_hook) { vb_apiext f = vb_api_hook("user32", "CallWindowProcA"); if (f) return f(argc, a); }
     (void)real;
@@ -4014,6 +4641,11 @@ static vb_i64 call(vb_declare *d, vb_i32 argc, vb_dllarg *argv, int *ok, int rk,
     for (int i = 0; i < argc && i < 16; i++)
         if (argv[i].kind == VBD_PTR && argv[i].i == -4) { argv[i].i = 0; lref[i] = (vb_i32 *)argv[i].p; }
     (void)lref;
+    if (!vb_errpend && argc == 8 && d->entry && name_is(d->entry, "DispCallFunc")) {   /* (a member of an object of the
+                                                                                         program by its slot: Phase 59) */
+        vb_i64 r;
+        if (vt6_dispcall(argc, argv, &r)) { *ok = 1; return r; }
+    }
     if (vb_errpend || !resolve(d)) return 0;
 #ifdef _WIN32
     /* RegisterActiveObject of an object of a private class (a Standard EXE's): VB6's object does not let COM marshal

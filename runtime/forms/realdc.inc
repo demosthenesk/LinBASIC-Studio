@@ -712,6 +712,60 @@ static QImage win_icon_image(vb_i32 h)
     }
     return out;
 }
+#ifdef _WIN64
+/* (Phase 59, wqweto's VbVncServer) SendInput(nInputs, pInputs, cbSize) with VB6's INPUTs of 28 bytes (type; MOUSEINPUT dx,
+   dy, mouseData, dwFlags, time, dwExtraInfo / KEYBDINPUT wVk, wScan, dwFlags, time, dwExtraInfo / HARDWAREINPUT): the
+   INPUTs of 64-bit Windows (40 bytes) */
+static vb_i64 w64_SendInput(vb_i32 argc, vb_dllarg *a)
+{
+    vb_i32 n = argc > 0 ? (vb_i32)A(&a[0]) : 0, cb = argc > 2 ? (vb_i32)A(&a[2]) : 28;
+    if (n <= 0 || n > 4096 || cb < 24) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
+    void *h = nullptr;
+    const unsigned char *p = nullptr;
+    if (a[1].kind == VBD_INT) p = (const unsigned char *)vb_ptr_layout_rw(a[1].i, &h);
+    if (!p) p = (const unsigned char *)vb_dllarg_ptr(&a[1], n * cb);
+    if (!p) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
+    std::vector<INPUT> in((size_t)n);
+    for (vb_i32 i = 0; i < n; i++) {
+        const unsigned char *e = p + (size_t)i * (size_t)cb;
+        INPUT &x = in[(size_t)i];
+        memset(&x, 0, sizeof x);
+        vb_i32 type, l[6]; memcpy(&type, e, 4); memcpy(l, e + 4, 20);
+        x.type = (DWORD)type;
+        if (type == INPUT_MOUSE) {
+            x.mi.dx = l[0]; x.mi.dy = l[1]; x.mi.mouseData = (DWORD)l[2]; x.mi.dwFlags = (DWORD)l[3]; x.mi.time = (DWORD)l[4];
+            vb_i32 ex = 0; if (cb >= 28) memcpy(&ex, e + 24, 4); x.mi.dwExtraInfo = (ULONG_PTR)(vb_u32)ex;
+        } else if (type == INPUT_KEYBOARD) {
+            vb_u16 vk, sc; memcpy(&vk, e + 4, 2); memcpy(&sc, e + 6, 2);
+            x.ki.wVk = vk; x.ki.wScan = sc; x.ki.dwFlags = (DWORD)l[1]; x.ki.time = (DWORD)l[2]; x.ki.dwExtraInfo = (ULONG_PTR)(vb_u32)l[3];
+        } else {
+            x.hi.uMsg = (DWORD)l[0]; memcpy(&x.hi.wParamL, e + 8, 2); memcpy(&x.hi.wParamH, e + 10, 2);
+        }
+    }
+    if (h) vb_ptr_layout_done(h);
+    return (vb_i64)SendInput((UINT)n, in.data(), (int)sizeof(INPUT));
+}
+/* CreateDIBSection(hdc, pbmi, usage, ppvBits, hSection, offset) of a DC of Windows (CreateDC of the display): Windows'
+   own, its bits a number of the program (the address of 64-bit Windows does not fit in VB6's Long) */
+static vb_i64 w64_CreateDIBSection(vb_i32 argc, vb_dllarg *a)
+{
+    vb_i32 hdc = argc > 0 && a[0].kind == VBD_INT ? (vb_i32)a[0].i : 0;
+    if (argc < 6 || !hdc || hdc == DESKTOP || !win_gdi_real(hdc)) return g_CreateDIBSection(argc, a);
+    const BITMAPINFO *bi = (const BITMAPINFO *)vb_dllarg_ptr(&a[1], (vb_i32)sizeof(BITMAPINFOHEADER));
+    vb_i32 *out = (vb_i32 *)vb_dllarg_ptr(&a[3], 4);
+    if (!bi) return 0;
+    void *bits = nullptr;
+    HBITMAP b = CreateDIBSection((HDC)(intptr_t)hdc, bi, (UINT)A(&a[2]), &bits, (HANDLE)(intptr_t)(vb_i32)A(&a[4]),
+                                 (DWORD)A(&a[5]));
+    if (out) *out = 0;
+    if (b && bits && out) {
+        LONG w = bi->bmiHeader.biWidth, ht = bi->bmiHeader.biHeight < 0 ? -bi->bmiHeader.biHeight : bi->bmiHeader.biHeight;
+        size_t stride = (((size_t)w * (size_t)bi->bmiHeader.biBitCount) + 31) / 32 * 4;
+        *out = vb_varptr(bits, (vb_i32)(stride * (size_t)ht));
+    }
+    return (vb_i64)(vb_i32)(intptr_t)b;
+}
+#endif
 static vb_apiext win_bridge(const char *lib, const char *name)
 {
     if (!strcmp(lib, "user32") && !strcmp(name, "CreateIconIndirect")) return w_CreateIconIndirect;

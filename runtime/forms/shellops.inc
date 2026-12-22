@@ -263,6 +263,10 @@ static bool shx_dobj_has(ShNs *s, vb_u32 cf)
     for (const QString &l : s->x->items) if (l.startsWith('/')) fs = true;
     if (cf == 15 && fs) return true;            /* CF_HDROP: places of the file system */
     if (cf == shx_cf("Shell IDList Array")) return true;
+    if (cf == shx_cf("PrinterFriendlyName")) {  /* (CFSTR_PRINTERGROUP: printers - wqweto's PrintersCombo) */
+        for (const QString &l : s->x->items) if (!l.startsWith("::printers/")) return false;
+        return true;
+    }
     if (fs && (cf == shx_cf("FileNameW") || cf == shx_cf("FileName"))) return true;
     if (cf == 13 || cf == 1) return fs;         /* CF_UNICODETEXT, CF_TEXT: the paths */
     return false;
@@ -275,6 +279,17 @@ static QByteArray shx_dobj_bytes(ShNs *s, vb_u32 cf)
     if (it != s->x->fmts.end()) return it->second;
     const QStringList &items = s->x->items;
     if (cf == 15) return shx_dropfiles(items);
+    if (cf == shx_cf("PrinterFriendlyName")) {  /* a DROPFILES (fWide) of the printers' names */
+        QByteArray b(20, 0);
+        vb_u32 off = 20, wide = 1; memcpy(b.data(), &off, 4); memcpy(b.data() + 16, &wide, 4);
+        for (const QString &l : items) {
+            QString w = l.mid(11);
+            b.append((const char *)w.utf16(), (int)w.size() * 2);
+            b.append(2, 0);
+        }
+        b.append(2, 0);
+        return b;
+    }
     if (cf == shx_cf("Shell IDList Array")) {
         /* CIDA: cidl, aoffset[cidl + 1] (the parent first), then the item lists: here each a 4-byte number of the
            runtime's item lists after a 2-byte size, as the program only gives them back to the shell */
@@ -2017,6 +2032,111 @@ static vb_i64 o_CoCreateInstance2(vb_i32 argc, vb_dllarg *a)
     memcpy(pp, &n, 4);
     vb_ownif = &dx_ownif_ops;
     return SHNS_OK;
+}
+
+/* ---------------------------------------------------------------- DispCallFunc of these objects (Phase 59)
+ * wqweto's PrintersCombo calls the shell's objects by their vtables with DispCallFunc(ObjPtr(o), slot * 4, ...):
+ * IShellFolder EnumObjects (4: an IEnumIDList of the item lists of its children), BindToObject (5), GetAttributesOf
+ * (9), GetUIObjectOf (10), GetDisplayNameOf (11); IEnumIDList Next / Skip / Reset; IDataObject GetData (3);
+ * IQueryInfo GetInfoTip (3); IUnknown. raw: the program's numbers (an item list, VarPtr of an object variable for an
+ * interface pointer out), x: the same with the records of the program in VB6's layout (FORMATETC). The HRESULT into
+ * *ret; false: no object of these */
+static void *shd_ptr(vb_i64 v, vb_i32 n) { if (!v) return nullptr; if ((vb_u64)v > 0xFFFFFFFFull) return (void *)(intptr_t)v; return vb_ptr_try(v, n); }
+static vb_i32 shd_out(vb_i64 num, void *itf, vb_i32 hr)   /* an interface pointer of these (its reference) into the variable */
+{
+    if (hr < 0 || !itf) return hr;
+    vbobj o = (vbobj)shns_of(itf);
+    if (!o) return SHNS_POINTER;
+    if (!vb_objvar_put(num, o)) hr = SHNS_POINTER;
+    vb_orelease(o);                             /* (the variable has its own reference) */
+    return hr;
+}
+static bool shns_dispcall(vb_i64 inst, int slot, const vb_i64 *raw, const vb_i64 *x, vb_i32 n, vb_i64 *ret)
+{
+    vbobj o = (vb_u64)inst < 0x100000000ull ? vb_objptr_obj((vb_i32)inst) : nullptr;
+    o = o ? vb_oid(o) : nullptr;
+    if (!o || !shns_ours(o)) return false;
+    ShNs *s = (ShNs *)o;
+    void *t = &s->itf;
+    vb_i64 r0[8] = { 0 }, x0[8] = { 0 };
+    for (vb_i32 i = 0; i < n && i < 8; i++) { r0[i] = raw[i]; x0[i] = x[i]; }
+    vb_i32 hr = SHNS_NOTIMPL;
+    if (slot == 1) { vb_oaddref(o); *ret = (vb_u32)o->refs; return true; }
+    if (slot == 2) { vb_i32 c = o->refs - 1; vb_orelease(o); *ret = (vb_u32)(c < 0 ? 0 : c); return true; }
+    if (slot == 0) {
+        const void *iid = shd_ptr(x0[0], 16);
+        if (!iid) hr = SHNS_POINTER;
+        else if (shns_guid(iid, "{00000000-0000-0000-C000-000000000046}") || shns_iid_ok_bin(s->kind, iid) ||
+                 (shns_idl.count(t) && shns_guid(iid, "{000214F2-0000-0000-C000-000000000046}"))) {
+            vb_oaddref(o); hr = shd_out(r0[1], t, SHNS_OK);
+        } else hr = (vb_i32)0x80004002;
+        *ret = (vb_u32)hr; return true;
+    }
+    if (shns_idl.count(t)) {                    /* IEnumIDList: Next(celt, rgelt, pceltFetched), Skip, Reset */
+        int cnt = s->list ? s->list->size() : 0;
+        if (slot == 3) {
+            vb_i32 celt = (vb_i32)r0[0];
+            vb_i32 *rg = celt > 0 ? (vb_i32 *)shd_ptr(x0[1], 4 * celt) : nullptr;
+            vb_u32 *got = (vb_u32 *)shd_ptr(x0[2], 4);
+            if (!rg) hr = SHNS_INVALIDARG;
+            else {
+                vb_i32 k = 0;
+                while (k < celt && s->pos < cnt) rg[k++] = shns_pidl_loc(s->list->at(s->pos++));
+                if (got) *got = (vb_u32)k;
+                hr = k == celt ? SHNS_OK : SHNS_FALSE;
+            }
+        } else if (slot == 4) { s->pos += (int)r0[0]; hr = s->pos <= cnt ? SHNS_OK : SHNS_FALSE; }
+        else if (slot == 5) { s->pos = 0; hr = SHNS_OK; }
+        *ret = (vb_u32)hr; return true;
+    }
+    void *p = nullptr;
+    switch (s->kind) {
+    case SHNS_FOLDER:
+        if (slot == 4) {                        /* EnumObjects(hwnd, grfFlags, ppenumIDList) */
+            vb_i32 fl = (vb_i32)r0[1];
+            QStringList l;
+            if (shns_is_path(s)) {
+                for (const QString &c : shns_children(*s->path)) {
+                    bool dir = (shns_attrs(c) & 0x20000000u) != 0;
+                    if ((dir && !(fl & 0x20)) || (!dir && !(fl & 0x40))) continue;   /* SHCONTF_FOLDERS, NONFOLDERS */
+                    if (c.startsWith('/') && QFileInfo(c).isHidden() && !(fl & 0x80)) continue;   /* INCLUDEHIDDEN */
+                    l << c;
+                }
+            } else if (fl & 0x40)
+                for (int i = 0; i < (int)shns_printers().size(); i++) l << "::printers/" + shns_name(i);
+            vbobj e = vb_onew(shns_cls(SHNS_ENUM));
+            if (!e) { hr = (vb_i32)0x8007000E; break; }
+            ShNs *es = (ShNs *)e;
+            es->list = new QStringList(l);
+            shns_idl.insert(&es->itf);
+            vb_oaddref(e);
+            hr = shd_out(r0[2], &es->itf, SHNS_OK);
+        } else if (slot == 5) {                 /* BindToObject(pidl, pbc, riid, ppv) */
+            hr = sf_BindToObject(t, r0[0], r0[1], shd_ptr(x0[2], 16), &p);
+            hr = shd_out(r0[3], p, hr);
+        } else if (slot == 9) {                 /* GetAttributesOf(cidl, apidl, rgfInOut) */
+            vb_i32 c = (vb_i32)r0[0];
+            hr = sf_GetAttributesOf(t, c, c > 0 ? (const vb_i32 *)shd_ptr(r0[1], 4 * c) : nullptr, (vb_u32 *)shd_ptr(x0[2], 4));
+        } else if (slot == 10) {                /* GetUIObjectOf(hwndOwner, cidl, apidl, riid, rgfReserved, ppv) */
+            vb_i32 c = (vb_i32)r0[1];
+            hr = sf_GetUIObjectOf(t, r0[0], c, c > 0 ? (const vb_i32 *)shd_ptr(r0[2], 4 * c) : nullptr,
+                                  shd_ptr(x0[3], 16), nullptr, &p);
+            hr = shd_out(r0[5], p, hr);
+        } else if (slot == 11)                  /* GetDisplayNameOf(pidl, uFlags, pName) */
+            hr = sf_GetDisplayNameOf(t, r0[0], r0[1], (unsigned char *)shd_ptr(x0[2], 8));
+        break;
+    case SHNS_DOBJ:
+        if (slot == 3) hr = dobj_GetData(t, (const unsigned char *)shd_ptr(x0[0], 20), (unsigned char *)shd_ptr(x0[1], 12));
+        else if (slot == 5) hr = dobj_QueryGetData(t, (const unsigned char *)shd_ptr(x0[0], 20));
+        break;
+    case SHNS_QINFO:
+        if (slot == 3) hr = qi_GetInfoTip(t, r0[0], (vb_i32 *)shd_ptr(x0[1], 4));
+        else if (slot == 4) hr = qi_GetInfoFlags(t, (vb_u32 *)shd_ptr(x0[0], 4));
+        break;
+    default: break;
+    }
+    *ret = (vb_u32)hr;
+    return true;
 }
 
 /* the procedures before the runtime's own (dll.c vb_api_first) */

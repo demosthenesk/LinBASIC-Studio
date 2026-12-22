@@ -115,6 +115,7 @@ static QString shx_vparsing(const QString &loc);
 static QString shx_vfrom_parsing(const QString &n);
 #define SHNS_PATH (-2)
 static std::set<const void *> shns_live;
+static std::set<const void *> shns_idl;         /* (Phase 59) the IEnumShellItems that are IEnumIDList (EnumObjects) */
 static const vb_class *shns_cls(int kind);
 static ShNs *shns_of(void *t) { return t ? ((shns_itf *)t)->self : nullptr; }
 #define SHNS_OK 0
@@ -1184,7 +1185,7 @@ template <int K> static void shns_init_k(vbobj o) { shns_init(o, K); }
 static void shns_clear(vbobj o)
 {
     ShNs *s = (ShNs *)o;
-    shns_live.erase(&s->itf); shns_live.erase(&s->img);
+    shns_live.erase(&s->itf); shns_live.erase(&s->img); shns_idl.erase(&s->itf);
     for (auto &m : s->more) shns_live.erase(&m);
     shx_free(s);
     delete s->path; s->path = nullptr;

@@ -1121,6 +1121,18 @@ D3W(IDXGIOutput, GetDesc)(d3if *self, vb_i64 desc)
         d3_wcs16(s->name, n.name, 32);
         memcpy(s->rect, n.rect, sizeof s->rect);
         s->attached = n.attached; s->rotation = n.rotation; s->monitor = (vb_u32)(uintptr_t)n.monitor;
+#ifndef _WIN32
+        /* (Phase 59) DXVK's monitor of its own idea (1920 x 1080 on a screen of Xvfb of 1024 x 768): the place of the
+           screen of the desktop of that number, as Windows gives DesktopCoordinates - wqweto's VbVncServer maps the
+           pointer of its clients by them */
+        QString nm = QString::fromWCharArray(n.name, (int)wcsnlen(n.name, 32));
+        QList<QScreen *> sl = QGuiApplication::screens();
+        int i = nm.startsWith("\\.\DISPLAY", Qt::CaseInsensitive) ? nm.mid(11).toInt() - 1 : 0;
+        if (i >= 0 && i < (int)sl.size() && sl[i]) {
+            QRect g = sl[i]->geometry();
+            s->rect[0] = g.left(); s->rect[1] = g.top(); s->rect[2] = g.left() + g.width(); s->rect[3] = g.top() + g.height();
+        }
+#endif
     }
     return hr;
 }
@@ -2000,6 +2012,9 @@ static vb_i64 d3_dispcall_real(vb_i64 inst, vb_i64 off, vb_i32 cc, vb_u16 vtret,
    vtable, its arguments Variants (prgpvarg: their VarPtr numbers). Linux: the objects of the runtime's Direct3D -
    D3DReflect's reflection and its children, IUnknown (QueryInterface / AddRef / Release) of the objects of Direct3D
    11 and DXGI; any other instance is error 453 as before (no DispCallFunc on Linux) */
+#ifndef _WIN32
+static bool shns_dispcall(vb_i64 inst, int slot, const vb_i64 *raw, const vb_i64 *x, vb_i32 n, vb_i64 *ret);
+#endif
 static vb_i64 d3_DispCallFunc(vb_i32 argc, vb_dllarg *a)
 {
     if (argc < 8) return D3_E_INVALIDARG;
@@ -2022,6 +2037,9 @@ static vb_i64 d3_DispCallFunc(vb_i32 argc, vb_dllarg *a)
     /* (a number in a Type of the program whose memory is not VB6's layout - a GUID of a Byte array, a record with a
        fixed array: the member gets it in that layout, copied back after it) */
     void *lay[16] = { 0 };
+    vb_i64 raw[16];
+    memcpy(raw, x, sizeof raw);
+    (void)raw;
     for (vb_i32 i = 0; i < n; i++)
         if (x[i] && (vb_u64)x[i] < 0x100000000ull) if (void *q = vb_ptr_layout_rw(x[i], &lay[i])) x[i] = (vb_i64)(intptr_t)q;
     struct LayDone { void **l; ~LayDone() { for (int i = 0; i < 16; i++) vb_ptr_layout_done(l[i]); } } laydone{ lay };
@@ -2052,10 +2070,12 @@ static vb_i64 d3_DispCallFunc(vb_i32 argc, vb_dllarg *a)
 #ifdef _WIN32
             return d3_dispcall_real(inst, off, (vb_i32)d3a_int(&a[2]), vtret, &a[7], n, vts, pv);
 #else
-            vb_i32 m = vb_mark();
-            vb_raise_full(453, vb_stmp(0), vb_sfromutf8("Can't find DLL entry point DispCallFunc in oleaut32"));
-            vb_release(m);
-            return 0;
+            if (!shns_dispcall(inst, slot, raw, x, n, &ret)) {   /* (the shell's objects: shellops.inc) */
+                vb_i32 m = vb_mark();
+                vb_raise_full(453, vb_stmp(0), vb_sfromutf8("Can't find DLL entry point DispCallFunc in oleaut32"));
+                vb_release(m);
+                return 0;
+            }
 #endif
         }
     }

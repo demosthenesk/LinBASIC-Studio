@@ -4,6 +4,27 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **Since 2.1.9**: **wqweto's `InitAddressOfMethod` and VbVncServer** (Phase 59). An object of a class has VB6's
+> vtable now - the slots of IDispatch, then the Public variables (two slots each, three for an Object or a Variant),
+> the Public procedures in the order of the source, then all the others - so wqweto's Modern Subclassing Thunk finds
+> a method's address where VB6 has it, and machine code, `DispCallFunc` and the thunks call it as VB6 calls it
+> (stdcall, the object first, the HRESULT of an error and the value through the last argument; a `Friend` member
+> through `InitAddressOfMethod` is error 97, as in VB6). The thunks that call such methods run on Linux and on
+> 64-bit Windows - `InitFireOnceTimerThunk` (both versions), `InitSubclassingThunk`, `InitHookingThunk` - and on
+> 32-bit Windows for the program's own forms, with `WH_CBT` that sees the program's windows being made with VB6's
+> classes (`ThunderRT6FormDC`, `ThunderRT6ComboBox`, its `ComboLBox` and `Edit`). **VbVncServer** serves the desktop
+> of Linux to any VNC client: the screen of X11 (XShm, the cursor of XFixes) or of Wayland (the ScreenCast portal
+> and PipeWire, asked once: the portal's restore token), the pointer and the keys through XTEST or the RemoteDesktop
+> portal, Raw, CopyRect, Zlib and Tight JPEG (WIC's JPEG / PNG encoders and wqweto's ZipArchive thunk done by the
+> runtime). On Windows 7 it runs as VB6's build (GDI, no Desktop Duplication there): the picture, the click and the
+> keys are the same. Also: `cHttpRequest`, `cHttpDownload` and `cRateLimiter` of VbAsyncSocket give VB6's lines on
+> Linux and on Windows 7 32-bit and 64-bit (`UrlEscape`, `SHCreateStreamOnFile`); wqweto's PrintersCombo lists the
+> printers on Linux (the item lists of the shell are memory a program can copy, and `DispCallFunc` reaches the
+> Printers folder's `IShellFolder`, `IEnumIDList`, `IDataObject` and `IQueryInfo`); on Windows `CreateDC` of the
+> display, `BitBlt` from it, `SetCursorPos`, `GetCursorPos` and `mouse_event` are Windows' own, and 64-bit Windows
+> converts VB6's `INPUT`s for `SendInput`. See [Machine code (thunks)](#machine-code-thunks) and
+> [The screen and the input of the desktop](#the-screen-and-the-input-of-the-desktop).
+>
 > **2.1.9**: **Direct3D 11 on Linux** (Phase 58): programs that use Direct3D 11 - `d3d11.dll`, `dxgi.dll`
 > and `d3dcompiler_47.dll` through `Declare` or through wqweto's type library VBD3D11 - run on Linux too, on
 > DXVK (Direct3D 11 and DXGI over Vulkan) with vkd3d's HLSL compiler. The swap chain presents into the window the
@@ -2493,6 +2514,19 @@ the runtime reads the well-known thunks and does what they do:
   program is in `PeekMessage(..., PM_NOREMOVE)` those messages wait in the window's queue, as with VB6. On 64-bit
   Windows the runtime does the same: the `ObjPtr` that `cAsyncSocket` keeps in `GWL_USERDATA` stays its own
   number, and the cleanup thunk closes the object's socket with `closesocket` when the object goes;
+* the other thunks of wqweto's MST (Phase 59): `InitAddressOfMethod` gives the address of a method where VB6's vtable
+  of the class has it (the 7 slots of IDispatch, the Public variables - Get and Let, and Set for an Object or a
+  Variant -, the Public procedures in the order of the source, each Property Get / Let / Set a slot of its own, then
+  every other procedure: Private, Friend, `Class_Initialize`, event handlers), and the slots are real procedures of
+  VB6's convention (stdcall, the object first, an HRESULT - `&H800A0000` + the error, which stays in `Err` - and the
+  value through the last argument), so `DispCallFunc(ObjPtr(o), slot * 4, ...)` and machine code call them too;
+  `InitFireOnceTimerThunk` (its two versions: 13.5.2020 and 27.3.2019), `InitSubclassingThunk` (the method first, then
+  `DefSubclassProc` unless it set `Handled`) and `InitHookingThunk` (`CallNextHookEx` unless handled; `WH_CBT` sees the
+  program's forms and controls being made, with VB6's class names: `ThunderRT6FormDC`, `ThunderRT6CommandButton`,
+  `ThunderRT6ComboBox` with its `ComboLBox` and `Edit`) are done by the runtime on Linux and on 64-bit Windows, and on
+  32-bit Windows for a form or control of the program (whose window is no window of Windows) and for `WH_CBT`; there
+  the other ones are the real thunks. wqweto's VbVncServer, PrintersCombo, cHttpRequest, cRateLimiter and the tests of
+  `tests/dev/w_vt59` give VB6's lines;
 * wqweto's trampolines (`pvPatchTrampoline`, `pvPatchMethodTrampoline`): an empty procedure whose `AddressOf`
   the program overwrites with a jump calls the function it is given (the x86 thunk of VbAsyncSocket's
   `mdTlsThunks`: X25519, P-256 / P-384, SHA-2, ChaCha20-Poly1305, AES-GCM / CBC, RSA, done by the runtime with
@@ -2705,10 +2739,34 @@ Windows does. On Linux the same `Declare` loads a shared library of the same nam
 on Windows and `libyoga.so` on Linux, so a project like VbYoga's FlexContainer only needs the library built
 for each system and put next to the program.
 
+### The screen and the input of the desktop
+
+Programs that read the whole screen and move the pointer of the desktop (wqweto's VbVncServer, a VNC server written
+in VB6) do it on Linux too. `CreateDC` of the display, `GetDC(0)` and `BitBlt` from them give the pixels of the
+screen: on X11 through XShm (the cursor's shape: XFixes), on Wayland through the desktop's portals - the
+ScreenCast portal gives a PipeWire stream of the monitor, which the desktop asks the user for once (the portal's
+restore token is kept in `~/.config/linbasic-studio/portal/<program>.token`; until the user answers, the picture is
+black). `SetCursorPos`, `mouse_event`, `keybd_event` and `SendInput` (also `KEYEVENTF_UNICODE`, typed with the
+right Shift) move the pointer and press the keys of the desktop: XTEST on X11, the RemoteDesktop portal on Wayland
+(`NotifyPointerMotionAbsolute`, `NotifyPointerButton`, `NotifyPointerAxisDiscrete`, `NotifyKeyboardKeysym`).
+`GetCursorInfo`, `EnumDisplayDevices`, `EnumDisplaySettings`, `MapVirtualKey` (a US keyboard) answer for that
+screen. libX11 / libXext / libXfixes / libXtst and libdbus-1 / libpipewire-0.3 are opened when needed (a program
+needs none of them otherwise). DXGI Desktop Duplication is not there (see [What does not work](#what-does-not-work)):
+VbVncServer then uses its GDI path, as on Windows 7. The VNC client of the test (`tools/p59/rfbclient.py` of the
+environment: VNC authentication, Raw, CopyRect, Zlib, Tight JPEG) sees the screen, moves the pointer, clicks and
+types on X11 (Xvfb) and through a stand-in of the portals with a PipeWire stream (`LBVC_PORTAL=1` uses the portals on
+another platform of Qt than Wayland, for such a test).
+
+On Windows these are Windows' own: the real screen DC, `BitBlt` from it into a DIB section, the real pointer
+(`SetCursorPos`, `GetCursorPos`, `mouse_event`) and `SendInput` (64-bit Windows: VB6's 28-byte `INPUT`s converted to
+the 40-byte ones of 64-bit user32, and the bits of a DIB section of a DC of Windows a number the program can read).
+
 ### What does not work
 
 * **DXGI Desktop Duplication** (`IDXGIOutput1.DuplicateOutput`, Windows 8 and later: VbVncServer's screen
   capture) gives `DXGI_ERROR_UNSUPPORTED` on Linux (DXVK has none) and in Wine; Windows 7 has no `IDXGIOutput1`.
+  VbVncServer then takes the screen through GDI, which works on Linux (see
+  [The screen and the input of the desktop](#the-screen-and-the-input-of-the-desktop)).
   A Windows program of Direct3D 11 run in Wine fails to make swap chains with multisampling (`0x8876086A`: Wine
   has none); the Linux program has them (see [Direct3D 11](#direct3d-11)).
 * **Cryptography:** the hardware providers of Windows (smart cards), the certificate stores of the
@@ -5399,6 +5457,15 @@ network and no access to your desktop session or your screen.
   `GetLastError` and `WSAGetLastError` through a `Declare` give the error of the call before them; in a
   program VB6 compiled to native code they give 0, because VB6 clears the error before each call (use
   `Err.LastDllError`, which is the same in both).
+* **wqweto's projects (Phase 59):** PrintersCombo on Linux lists the printers as plain text: its VB `ComboBox` made
+  `CBS_OWNERDRAWFIXED` by `SetWindowLong` in the CBT hook is not drawn by its owner there (the icons and the status
+  line of each printer are missing). VbVncServer made for 64-bit Windows connects and sends the first 64 KB of the
+  first picture, then closes the connection (the 32-bit one and VB6's work on Windows 7; a plain `send` on a
+  non-blocking socket gives `WSAEWOULDBLOCK` there as VB6's: the cause is elsewhere and not found yet). It is also
+  slower than VB6's build in its first full picture (35 s against 6 s on Windows 7 32-bit). cWebView2 on 32-bit
+  Windows makes the WebView2 control and navigates, but the arguments WebView2 passes to the events of
+  `cWebView2Callback` (the interfaces of `VBWebView2Impl.tlb`, e.g. `IVBCoreWebView2NavigationStartingEventArgs`) are
+  called late-bound and give error 430, so the status events and `jsRun` give nothing and the test ends with error 424.
 * **Help:** on Linux the `.hlp` files are shown by the reader of the runtime: the macros that the reader does
   not know are ignored, and the annotations are in `$XDG_DATA_HOME/linbasic-studio/Help` (copy the `.ANN` files of
   `%APPDATA%\Help` there to keep the notes of WinHelp). CommonDialog.ShowHelp opens a `.chm` file (VB6 calls WinHelp,

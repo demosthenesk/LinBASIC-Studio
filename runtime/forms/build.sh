@@ -8,7 +8,11 @@ $CXX -O2 -g0 -fPIC -std=c++17 -Wall $(pkg-config --cflags ${LBVC_QT_PKG:-Qt6Widg
 for f in chm_lib lzx; do
     $CC -O2 -g0 -fPIC -w -include chm/lbchm.h -c chm/$f.c -o chm-$f.o || exit 1
 done
-rm -f libvbforms.a && ar rcs libvbforms.a vbforms.o chm-chm_lib.o chm-lzx.o && rm -f vbforms.o chm-chm_lib.o chm-lzx.o \
+# the screen of X11 (MIT-SHM, XFIXES, XTEST) and of Wayland (the portals, PipeWire) - Phase 59: their libraries by dlopen
+$CC -O2 -g0 -fPIC -Wall -c screen_x11.c -o screen_x11.o || exit 1
+$CC -O2 -g0 -fPIC -Wall $(pkg-config --cflags libpipewire-0.3 dbus-1 2>/dev/null) -c screen_wl.c -o screen_wl.o || exit 1
+rm -f libvbforms.a && ar rcs libvbforms.a vbforms.o chm-chm_lib.o chm-lzx.o screen_x11.o screen_wl.o && \
+    rm -f vbforms.o chm-chm_lib.o chm-lzx.o screen_x11.o screen_wl.o \
     && echo "runtime/forms/libvbforms.a built"
 # libvbforms.so: the same runtime as a shared library, for the programs the bundled Tiny C Compiler
 # of the AppImage builds (tcc links C, not the C++ of libvbforms.a); it goes next to such a program

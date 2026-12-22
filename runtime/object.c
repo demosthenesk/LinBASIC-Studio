@@ -188,6 +188,7 @@ vbobj vb_ocast_lib(vbobj o, const vb_class *c)
 void *vb_ofields(vbobj o, void *dummy)
 {
     if (!o) { vb_raise(91); return dummy; }
+    if (o->cls == &vb_cls_mstaddr) return vb_mst_fields(o, dummy);   /* (wqweto's InitAddressOfMethod: Phase 59) */
     return vb_oid(o);
 }
 

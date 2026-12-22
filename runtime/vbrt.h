@@ -678,7 +678,29 @@ vb_i32 vb_addressof_n(vb_cbfn f, vb_i32 nargs);   /* (Windows: a real procedure 
 void vb_vt6_fill(void **vt, const vb_cbfn *fns, const unsigned char *na, int n);   /* the vtable of VB6 (win32) */
 #endif
 typedef vb_i32 (*vb_cbfn64)(vb_i32 argc, vb_i64 *argv);
-void vb_vt6_register(const vb_class *c, const vb_cbfn64 *fns, const unsigned char *na, int n, int uctl);   /* (Linux) */
+void vb_vt6_register(const vb_class *c, const vb_cbfn64 *fns, const unsigned char *na, int n, int uctl);   /* (Linux,
+                                                                                    64-bit Windows; uctl 3: a class) */
+/* Phase 59: the slots of VB6's vtable of a class / form / user control (cgen vt6_code): their procedures (fns:
+   vb_cbfn on 32-bit Windows, vb_cbfn64 else), members ("m:name" ...), words (sigs), the offsets of the fields of the
+   Public variables (-1), the first slot's index (7 a class, &H6F8 / 4 a form ...); vt: the real slots (32-bit Windows) */
+void vb_vt6_info(const vb_class *c, void *const *vt, const void *fns, const char *const *names, const char *const *sigs,
+                 const int *offs, int n, int base);
+void *const *vb_vt6_class32(const vb_class *c, const vb_cbfn *fns, const unsigned char *na, int n);   /* (32-bit Windows) */
+vb_i32 vb_vt6_hr(void);                           /* the pending error as the HRESULT of a slot (Err keeps it) */
+vb_i32 vb_vt6_invoke(vbobj o, vb_i64 pfn, int nw, const vb_i32 *w);   /* a slot called as VB6 (wqweto's thunks) */
+void *vb_mst_fields(vbobj o, void *dummy);        /* p.Var on InitAddressOfMethod's object: its Get's slot */
+int vb_objvar_put(vb_i64 num, vbobj o);           /* (Phase 59) o into the object variable whose VarPtr is num */
+#ifndef _WIN32
+/* (Phase 59) the forms runtime's encoder of pictures for WIC of Linux: B G R X pixels to a JPEG (jpeg 1, quality 0 - 100)
+   or a PNG - *out malloc'ed */
+extern int (*vb_img_encode_hook)(const unsigned char *bgrx, int w, int h, int stride, int jpeg, int quality,
+                                 unsigned char **out, vb_i64 *n);
+#endif
+static inline void vt6_mv(void *d, const void *s, int n)
+{ for (int i = 0; i < n; i++) ((unsigned char *)d)[i] = ((const unsigned char *)s)[i]; }
+static inline double vt6_dbl(const void *a) { double d; vt6_mv(&d, a, 8); return d; }
+static inline vb_cy vt6_cy(const void *a) { vb_cy c; vt6_mv(&c, a, 8); return c; }
+static inline float vt6_flt(const void *a) { float f; vt6_mv(&f, a, 4); return f; }
 vb_cbfn vb_callback_fn(vb_i64 h);                    /* 0 if h is no AddressOf number */
 vb_i32 vb_addressof_nat(vb_cbfn f, vb_i32 nargs, void *native);   /* (Linux: and its C procedure, for a .so) */
 void *vb_callback_native(vb_i64 h);

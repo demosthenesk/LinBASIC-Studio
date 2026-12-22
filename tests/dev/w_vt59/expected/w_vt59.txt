@@ -1,0 +1,100 @@
+vtable read: True
+A get -> slot 7
+P1 get -> slot 16
+Fn1 -> slot 17
+FnErr -> slot 21
+FnD -> slot 22
+TimerProc -> slot 23
+SubclassProc -> slot 24
+CbtHookProc -> slot 25
+Count -> slot 26
+same object, same address: True
+call slot 8 (A let)
+  DispCallFunc 0, HRESULT 0
+  A = 42
+call slot 7 (A get)
+  DispCallFunc 0, HRESULT 0
+  value 42
+call slot 15 (S1)
+S1
+  DispCallFunc 0, HRESULT 0
+call slot 18 (P1 let)
+P1 let 7
+  DispCallFunc 0, HRESULT 0
+call slot 16 (P1 get)
+P1 get
+  DispCallFunc 0, HRESULT 0
+  value 7
+call slot 17 (Fn1)
+Fn1 5 10
+  DispCallFunc 0, HRESULT 0
+  value 105, y 11
+call slot 27 (F1)
+F1 21
+  DispCallFunc 0, HRESULT 0
+  value 42
+call slot 28 (Priv)
+Priv
+  DispCallFunc 0, HRESULT 0
+call slot 29 (F2)
+F2
+  DispCallFunc 0, HRESULT 0
+call slot 20 (Fn2)
+Fn2 ab
+  DispCallFunc 0, HRESULT 0
+  value ab!
+call slot 21 (FnErr)
+  DispCallFunc 0, HRESULT 800A0005
+  Err 5
+call slot 22 (FnD)
+FnD 1.5 2.25
+  DispCallFunc 0, HRESULT 0
+  value 3.75
+call slot 19 (PO set)
+PO set Collection
+  DispCallFunc 0, HRESULT 0
+call slot 11 (O set)
+  DispCallFunc 0, HRESULT 0
+  O is col: True
+call slot 26 (Count)
+  DispCallFunc 0, HRESULT 0
+  value 0
+call slot 13 (V let)
+  DispCallFunc 0, HRESULT 0
+  V = vv
+cVt2 Class_Initialize
+call slot 7 (cVt2 G)
+cVt2 G
+  DispCallFunc 0, HRESULT 0
+call slot 8 (cVt2)
+cVt2 Class_Initialize
+  DispCallFunc 0, HRESULT 0
+call slot 9 (cVt2)
+cVt2 H
+  DispCallFunc 0, HRESULT 0
+call slot 10 (cVt2)
+cVt2 Class_Terminate
+  DispCallFunc 0, HRESULT 0
+call slot 11 (cVt2)
+cVt2 K
+  DispCallFunc 0, HRESULT 0
+cVt2 Class_Terminate
+timer
+TimerProc 1
+TimerProc 2
+TimerProc 3
+count 3
+released before it fired: count 3
+SubclassProc 1 2
+send 1: 1234
+SubclassProc 2 3
+send 2: 0
+send 3: 0
+CbtHookProc create ThunderRT6FormDC
+CbtHookProc create ThunderRT6CommandButton
+CbtHookProc create ThunderRT6ComboBox
+CbtHookProc create ComboLBox
+CbtHookProc create Edit
+hook released
+end
+error 364 Object was unloaded

@@ -142,6 +142,12 @@ static int ws_sa_in(const unsigned char *p, vb_i64 len, struct sockaddr_storage 
     }
     return 10047;
 }
+/* the length of a SOCKADDR (namelen / tolen): a Declare that has it ByRef (the cAsyncSocket of VbVncServer: "ByRef
+   namelen As Long") gives Windows the address of the Long, a number far above 28 - the length is then enough, as there */
+static vb_i64 ws_alen(args *x, int i)
+{
+    return i < x->n && x->a[i].kind == VBD_PTR ? 0x7FFFFFFF : a_int(x, i);
+}
 static int ws_sa_len(const struct sockaddr_storage *ss) { return ss->ss_family == AF_INET6 ? 28 : 16; }
 /* Linux's address in the program's SOCKADDR of Windows (*plen: its room, then the length); 0 or 10014 */
 static int ws_sa_out(const struct sockaddr_storage *ss, unsigned char *p, vb_i32 *plen)
@@ -220,7 +226,7 @@ static vb_i64 ws2_bind(args *x)
     WS_BEGIN(-1);
     WS_SOCK(k, 0, -1);
     struct sockaddr_storage ss; socklen_t sl;
-    int e = ws_sa_in((const unsigned char *)a_ptr(x, 1, 16), a_int(x, 2), &ss, &sl);
+    int e = ws_sa_in((const unsigned char *)a_ptr(x, 1, 16), ws_alen(x, 2), &ss, &sl);
     if (e) return ws_fail(e, -1);
     if (k->bound) return ws_fail(10022, -1);
     if (ss.ss_family != k->af) return ws_fail(10047, -1);
@@ -286,7 +292,7 @@ static vb_i64 ws2_connect(args *x)
     WS_BEGIN(-1);
     WS_SOCK(k, 0, -1);
     struct sockaddr_storage ss; socklen_t sl;
-    int e = ws_sa_in((const unsigned char *)a_ptr(x, 1, 16), a_int(x, 2), &ss, &sl);
+    int e = ws_sa_in((const unsigned char *)a_ptr(x, 1, 16), ws_alen(x, 2), &ss, &sl);
     if (e) return ws_fail(e, -1);
     if (k->listening) return ws_fail(10022, -1);
     if (k->type == SOCK_STREAM) {
@@ -351,7 +357,7 @@ static vb_i64 ws2_sendto(args *x)
     const unsigned char *pa = (const unsigned char *)a_ptr(x, 4, 16);
     struct sockaddr_storage ss; socklen_t sl;
     if (k->type != SOCK_STREAM && pa) {
-        int e = ws_sa_in(pa, a_int(x, 5), &ss, &sl);
+        int e = ws_sa_in(pa, ws_alen(x, 5), &ss, &sl);
         if (e) return ws_fail(e, -1);
         return ws_sendcommon(k, n > 0 ? a_ptr(x, 1, (vb_i32)n) : 0, n, a_int(x, 3), &ss, sl);
     }
@@ -830,7 +836,7 @@ static vb_i64 ws2_WSAAddressToStringA(args *x)
 {
     WS_BEGIN(-1);
     struct sockaddr_storage ss; socklen_t sl;
-    int e = ws_sa_in((const unsigned char *)a_ptr(x, 0, 16), a_int(x, 1), &ss, &sl);
+    int e = ws_sa_in((const unsigned char *)a_ptr(x, 0, 16), ws_alen(x, 1), &ss, &sl);
     if (e) return ws_fail(e == 10047 ? 10022 : e, -1);
     char t[96];
     ws_satext(&ss, t, sizeof t);

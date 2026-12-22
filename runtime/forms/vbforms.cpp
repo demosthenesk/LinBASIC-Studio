@@ -5191,6 +5191,7 @@ static void mdi_child_default(vbobj o)
     if (st->sub) st->sub->move(sp * k, sp * k);
 }
 static void load_form(vbobj o);
+static void cbt_form_created(FormState *st);
 
 /* the active MDI child changes: ActiveForm at once; Deactivate of the old one and Activate of
  * the new one come from the message queue, after the MDIForm's own Activate (f_win) */
@@ -5431,6 +5432,7 @@ static void load_form(vbobj o)
     };
     st->ctls_loading = true;
     build_ctls(st);
+    cbt_form_created(st);                       /* WH_CBT's HCBT_CREATEWND of its windows (winapi_ext.inc) */
     build_menus(st);
     if (st->menubar && !st->mdi && !st->mdichild) st->menubar->setVisible(menu_shown(st));   /* no visible top menu: no bar */
     if (st->mdichild && st->menubar) {          /* shown in the MDIForm while the child is active */
@@ -6770,8 +6772,14 @@ static Gfx *gfx_of_dc_(vb_i32 h)
     return c && c->g ? c->g : nullptr;
 }
 static Gfx *gfx_of_dc(vb_i32 h) { Gfx *g = gfx_of_dc_(h); if (g) rdc_in(g); return g; }
+#ifndef _WIN32
+static bool sc_desktop(int x, int y, int w, int h, QImage &out);   /* (screencap.inc: X11, Wayland - Phase 59) */
+#endif
 static QImage desktop_image(int x, int y, int w, int h)
 {
+#ifndef _WIN32
+    { QImage i; if (sc_desktop(x, y, w, h, i)) return i; }
+#endif
     QScreen *s = QGuiApplication::primaryScreen();
     QImage img = s ? s->grabWindow(0, x, y, w, h).toImage().convertToFormat(QImage::Format_RGB32) : QImage();
     if (img.isNull()) { img = QImage(w, h, QImage::Format_RGB32); img.fill(Qt::black); }
@@ -7163,6 +7171,7 @@ static void appactivate_hook(vbs title)
     if (!appactivate_other(t)) vb_raise(5);
 }
 
+#include "screencap.inc"                        /* (the screen and the input of the desktop on Linux: Phase 59) */
 static vb_apiext dx8_api(const char *lib, const char *name);   /* dx8.inc: the procedures of dx8vb.dll (Phase 20) */
 #if !defined(_WIN32) || defined(_WIN64)
 static vb_apiext d3d_api(const char *lib, const char *name);    /* (d3d11.inc: d3d11, dxgi, d3dcompiler_47, Phase 58;
@@ -7170,6 +7179,9 @@ static vb_apiext d3d_api(const char *lib, const char *name);    /* (d3d11.inc: d
 #endif
 static vb_apiext api_hook(const char *lib, const char *name)
 {
+#ifndef _WIN32
+    if (vb_apiext f = sc_api(lib, name)) return f;
+#endif
     if (vb_apiext f = gui_api(lib, name)) return f;
 #if !defined(_WIN32) || defined(_WIN64)
     if (vb_apiext f = d3d_api(lib, name)) return f;
@@ -7179,10 +7191,23 @@ static vb_apiext api_hook(const char *lib, const char *name)
         static const struct { const char *n; vb_apiext f; } t[] = {
             { "BitBlt", g_BitBlt }, { "StretchBlt", g_StretchBlt }, { "GetPixel", g_GetPixel },
             { "SetPixel", g_SetPixel }, { "SetPixelV", g_SetPixel }, { "GetDeviceCaps", g_GetDeviceCaps } };
-        for (auto &e : t) if (!strcmp(e.n, name)) return e.f;
+        for (auto &e : t)
+            if (!strcmp(e.n, name)) {
+#ifdef _WIN32
+                return win_gdi_fwd("gdi32", e.n, e.f);   /* (DCs of Windows: Windows' own - CreateDC of "\\.\DISPLAY1",
+                                                            wqweto's VbVncServer, Phase 59) */
+#else
+                return e.f;
+#endif
+            }
         return nullptr;
     }
     if (strcmp(lib, "user32")) return nullptr;
+#ifdef _WIN32
+    /* (Phase 59) the real pointer of Windows: VB6's SetCursorPos / GetCursorPos / mouse_event move and read it on the
+       whole desktop (wqweto's VbVncServer: the pointer of its client), not only over the program's forms */
+    if (!strcmp(name, "SetCursorPos") || !strcmp(name, "GetCursorPos") || !strcmp(name, "mouse_event")) return nullptr;
+#endif
     static const struct { const char *n; vb_apiext f; } t2[] = {
         { "GetSystemMetrics", u_GetSystemMetrics }, { "GetDesktopWindow", u_GetDesktopWindow },
         { "GetDC", u_GetDC }, { "GetWindowDC", u_GetDC }, { "ReleaseDC", u_ReleaseDC },

@@ -2895,7 +2895,7 @@ class Compiler:
                 out.append(f"    {'vbarr' if f.array else ctype(f.t)} {f.cname};")
             out.append(f"}} C_{k};")
             out.append(f"static C_{k} D_{k};                   /* stands in for Nothing after error 91 */")
-            slots = self.vt6_slots(ci)
+            slots = self.vt6_slots(ci) if ci.is_form else []
             if slots:                            # win32: the vtable of VB6 after the class (vt6_code)
                 off = 0x7A4 if ci.is_uctl else 0x710 if ci.is_ppg else 0x6F8
                 out.append("#if defined(_WIN32) && !defined(_WIN64)")
@@ -3255,20 +3255,29 @@ class Compiler:
                 f'{"CT_" + k if ci.term else "0"}, CC_{k}, MB_{k}, {len(members)}, {dm}, 0, 0, {ifl}{form} }}')
         slots = self.vt6_slots(ci)
         if slots:
-            off = 0x7A4 if ci.is_uctl else 0x710 if ci.is_ppg else 0x6F8
+            n = len(slots)
             out.append("#if defined(_WIN32) && !defined(_WIN64)")
-            out.extend(self.vt6_code(ci, k, slots))
-            out.append(f"static VTW_{k}_t VTW_{k} = {{ {init} }};")
-            out.append(f"_Static_assert(__builtin_offsetof(VTW_{k}_t, vt) == {off}, \"the vtable of VB6 at its offset\");")
-            out.append(f"__attribute__((constructor)) static void VTI_{k}(void) "
-                       f"{{ vb_vt6_fill(VTW_{k}.vt, VTFN_{k}, VTNA_{k}, {len(slots)}); }}")
-            out.append("#elif !defined(_WIN32)")      # Linux (Phase 20.19.3): the same slots, called by the runtime
-            out.extend(self.vt6_code_linux(ci, k, slots))
+            out.extend(self.vt6_code(ci, k, slots, 32))
+            if ci.is_form:                       # (the vtable after the class: [ObjPtr] + &H6F8 / &H7A4 / &H710)
+                off = 0x7A4 if ci.is_uctl else 0x710 if ci.is_ppg else 0x6F8
+                out.append(f"static VTW_{k}_t VTW_{k} = {{ {init} }};")
+                out.append(f"_Static_assert(__builtin_offsetof(VTW_{k}_t, vt) == {off}, \"the vtable of VB6 at its offset\");")
+                out.append(f"__attribute__((constructor)) static void VTI_{k}(void) "
+                           f"{{ vb_vt6_fill(VTW_{k}.vt, VTFN_{k}, VTFA_{k}, {n}); VTFOI_{k}(); "
+                           f"vb_vt6_info(&CLS_{k}, VTW_{k}.vt, VTFN_{k}, VTFM_{k}, VTFS_{k}, VTFO_{k}, {n}, {off // 4}); }}")
+            else:                                # a class (Phase 59): the vtable of the runtime (winui.c)
+                out.append(f'static const vb_class CLS_{k} = {init};')
+                out.append(f"__attribute__((constructor)) static void VTI_{k}(void) "
+                           f"{{ VTFOI_{k}(); vb_vt6_info(&CLS_{k}, vb_vt6_class32(&CLS_{k}, VTFN_{k}, VTFA_{k}, {n}), VTFN_{k}, "
+                           f"VTFM_{k}, VTFS_{k}, VTFO_{k}, {n}, 7); }}")
+            out.append("#else")                  # Linux (Phase 20.19.3) and 64-bit Windows (Phase 59): called by the runtime
+            out.extend(self.vt6_code(ci, k, slots, 64))
             out.append(f'static const vb_class CLS_{k} = {init};')
+            kind = 1 if ci.is_uctl else 2 if ci.is_ppg else 0 if ci.is_form else 3
             out.append(f"__attribute__((constructor)) static void VTLI_{k}(void) "
-                       f"{{ vb_vt6_register(&CLS_{k}, VTLN_{k}, VTLA_{k}, {len(slots)}, {1 if ci.is_uctl else 2 if ci.is_ppg else 0}); }}")
-            out.append("#else")
-            out.append(f'static const vb_class CLS_{k} = {init};')
+                       f"{{ vb_vt6_register(&CLS_{k}, VTLN_{k}, VTLA_{k}, {n}, {kind}); VTLOI_{k}(); "
+                       f"vb_vt6_info(&CLS_{k}, 0, VTLN_{k}, VTLM_{k}, VTLS_{k}, VTLO_{k}, {n}, "
+                       f"{(0x7A4 if ci.is_uctl else 0x710 if ci.is_ppg else 0x6F8) // 4 if ci.is_form else 7}); }}")
             out.append("#endif")
         else:
             out.append(f'static const vb_class CLS_{k} = {init};')
@@ -3327,107 +3336,182 @@ class Compiler:
         return uuid.uuid5(uuid.NAMESPACE_URL, f"linbasic:persistable:{owner}.{ci.name}".lower()).bytes_le
 
     def vt6_slots(self, ci):
-        """win32 (Phase 20.17): the slots of the vtable of VB6 of a form / user control, in VB6's order - its public
-        members (a variable two), then its other procedures in the order of the source - for the self-subclassers of
-        Paul Caton / LaVolpe (ssc_Subclass, GetAddressOfEx: the method of ordinal n, counted from the last), which find
-        it at ObjPtr's vtable + &H6F8 / &H7A4 and call it with the object, the arguments and the address of the result"""
-        if not ci.is_form or getattr(ci, 'mk', None) is None:
+        """the slots of the vtable of VB6 of a form / user control (win32: Phase 20.17) and of a class (Phase 59), in
+        VB6's order (oracle VB-TESTS/DEV-59/vt59): the Public variables (a Long, String ... two slots: Get, Let; an
+        Object or a Variant three: Get, Let, Set), the Public procedures - each Property Get / Let / Set one, in the
+        order of the source -, then the other procedures (Private, Friend, the events of the class or form) in the
+        order of the source. Each: (kind, Sym, accessor) - ('var', field, 'get' | 'let' | 'set') or ('proc', Sym, None).
+        For the self-subclassers of Paul Caton / LaVolpe (a form's slots at &H6F8 / &H7A4) and wqweto's MST
+        (InitAddressOfMethod: the slot of a method, which his thunks call with the object, the arguments and the
+        address of the result)"""
+        if getattr(ci, 'mk', None) is None or getattr(ci, 'comp', None) is not None:
             return []
         if hasattr(ci, '_vt6'):
             return ci._vt6
-        pub, priv = [], []
+        pub, priv, procs = [], [], []
         for low, m in ci.members.items():
             if getattr(m, 'dll', False) or getattr(m, 'is_event', False):   # (a Declare, an Event: no slot)
                 continue
             if m.kind == 'var':
-                if m.public:
-                    pub += [('var', m), ('var', m)]
+                if m.public and not getattr(m, 'array', False):
+                    acc = ('get', 'let', 'set') if (is_obj(m.t) or m.t == 'Variant') else ('get', 'let')
+                    pub += [('var', m, a) for a in acc]
             elif m.kind == 'proc':
-                (pub if m.public and not getattr(m, 'friend', False) else priv).append(('proc', m))
+                procs.append(m)
             elif m.kind == 'prop':
                 for slot in ('get', 'let', 'set'):
                     q = getattr(m, slot, None)
                     if q is not None:
-                        (pub if q.public and not getattr(q, 'friend', False) else priv).append(('proc', q))
+                        procs.append(q)
+        line = lambda q: (getattr(getattr(q, 'node', None), 'line', 0) or 0)
+        procs.sort(key=line)                     # (each Property Get / Let / Set where it is in the source)
+        for q in procs:
+            (pub if q.public and not getattr(q, 'friend', False) else priv).append(('proc', q, None))
+        if not ci.is_form and not (pub or priv):
+            return []
         ci._vt6 = pub + priv
         return ci._vt6
 
-    def vt6_code(self, ci, k, slots):
-        """the procedures of the slots: vb_cbfn (argc, argv: the object, the arguments as VB6 passes them - a pointer
-        for ByRef -, the address of the result of a Function), which call the procedure; vb_vt6_fill makes each a real
-        procedure that starts with a jmp (the signature &HE9 GetAddressOfEx looks for)"""
-        out, fns, nas = [], [], []
-        simple = ('vb_i32', 'vb_i16', 'vb_u8', 'vb_bool', 'float', 'double')
-        for i, (kind, m) in enumerate(slots):
-            fn = f"VTF_{k}_{i}"
-            fns.append(fn)
+    def vt6_names(self, slots):
+        """the member of each slot: "g:name" / "l:" / "s:" (a variable or a property), "m:name" (a procedure) - the
+        runtime finds InitAddressOfMethod's member by it (dll.c vb_mst_member)"""
+        out = []
+        for kind, m, acc in slots:
             if kind == 'var':
-                nas.append(2)
-                out.append(f"static vb_i32 {fn}(vb_i32 argc, vb_i32 *argv) {{ (void)argc; (void)argv; return (vb_i32)0x80004001; }}")
-                continue
-            m = ci.dispatch.get(m.cname, m)
-            n, args, ok, pre, post = 1, ['o'], True, [], []
-            for q in m.params:
-                try:
-                    ct = ctype(q.t) if not q.array else 'vbarr'
-                except Exception:                # (a type the slot cannot pass: the slot answers E_NOTIMPL)
-                    ct = '?'
-                if getattr(q, 'paramarray', False) or q.array or is_udt(q.t):
-                    ok = False; n += 1; continue
-                if q.byval and q.t == 'Variant':
-                    ok = False; n += 4; continue
-                if q.byval and ct in ('double', 'vb_cy', 'vb_date', 'vb_i64'):
-                    if ct == 'double':
-                        pre.append(f"double d{n}; memcpy(&d{n}, &argv[{n}], 8);")
-                        args.append(f"d{n}")
-                    else:
-                        ok = False
-                    n += 2; continue
-                if is_obj(q.t) or q.t == 'Object':
-                    args.append(f"(vbobj)(unsigned long)argv[{n}]" if q.byval else f"(vbobj *)(unsigned long)argv[{n}]")
-                    n += 1; continue
-                if ct not in simple:
-                    ok = False; n += 1; continue
-                args.append(f"({ct})argv[{n}]" if q.byval else f"({ct} *)(unsigned long)argv[{n}]")
-                n += 1
-            rt = m.rt
-            call = f"{m.cname}({', '.join(args)})"
-            if rt:
-                try:
-                    rct = ctype(rt)
-                except Exception:
-                    rct = '?'
-                if rct in simple or is_obj(rt) or rt == 'Object':
-                    if is_obj(rt) or rt == 'Object':
-                        body = f"vbobj r = {call}; vb_oaddref(r); *(vbobj *)(unsigned long)argv[{n}] = r;"
-                    else:
-                        body = f"{rct} r = {call}; *({rct} *)(unsigned long)argv[{n}] = r;"
-                else:
-                    ok = False
-                n += 1
+                out.append(f"{acc[0]}:{m.name.lower()}")
             else:
-                body = f"{call};"
-            nas.append(n)
-            if not ok:
-                out.append(f"static vb_i32 {fn}(vb_i32 argc, vb_i32 *argv) {{ (void)argc; (void)argv; return (vb_i32)0x80004001; }}")
-                continue
-            out.append(f"static vb_i32 {fn}(vb_i32 argc, vb_i32 *argv) {{ vbobj o = (vbobj)(unsigned long)argv[0]; "
-                       f"vb_i32 m = vb_mark(); (void)argc; {' '.join(pre)} {body} vb_release(m); return 0; }}")
-        out.append(f"static const vb_cbfn VTFN_{k}[] = {{ {', '.join(fns)} }};")
-        out.append(f"static const unsigned char VTNA_{k}[] = {{ {', '.join(str(x) for x in nas)} }};")
+                pk = getattr(m, 'pkind', 'sub')
+                c = {'property get': 'g', 'property let': 'l', 'property set': 's'}.get(pk, 'm')
+                out.append(f"{c}:{m.name.lower()}")
         return out
 
-    def vt6_code_linux(self, ci, k, slots):
-        """Linux (Phase 20.19.3): the procedures of vt6_code with 64-bit arguments (the pointers of ByRef), which the
-        runtime calls for the vtable of VB6 it shows at ObjPtr (dll.c vb_vt6_register: the thunks of Paul Caton /
-        LaVolpe, whose machine code the runtime does itself)"""
-        out = []
-        for line in self.vt6_code(ci, k, slots):
-            line = line.replace('vb_i32 argc, vb_i32 *argv', 'vb_i32 argc, vb_i64 *argv')
-            line = line.replace('(unsigned long)argv', '(long)argv')   # (LP64: long holds a pointer)
-            line = line.replace(f'VTF_{k}_', f'VTL_{k}_').replace(f'VTFN_{k}', f'VTLN_{k}').replace(f'VTNA_{k}', f'VTLA_{k}')
-            line = line.replace('static const vb_cbfn ', 'static const vb_cbfn64 ')
-            out.append(line)
+    def vt6_code(self, ci, k, slots, bits=32):
+        """the procedures of the slots: vb_cbfn (argc, argv: the object, then the arguments as VB6 passes them - a
+        pointer for ByRef -, the address of the result of a Function), which call the procedure and give its error as
+        VB6's HRESULT (0x800A0000 | number; Err keeps it). bits 32 (win32: the words of the stack, a Double in two;
+        vb_vt6_fill makes each slot a real procedure that starts with a jmp, the signature GetAddressOfEx looks for) or
+        64 (Linux and 64-bit Windows: one vb_i64 per word of VB6's stack, a pointer real - the runtime makes them from
+        the program's numbers, dll.c vt6_call; a Double's 8 bytes in the first of its two). VTSG_<k>: the words of each
+        slot for that: i a value, d/D and c/C the two words of a Double / Currency, s a String ByVal (vbs *), v/V a
+        Variant ByVal (vbvar * in the first of four), o an object ByVal, p a pointer (ByRef, the result), x a pointer
+        the slot does not take (E_NOTIMPL: a Type, ParamArray)"""
+        A = 'vb_i32' if bits == 32 else 'vb_i64'
+        P = 'unsigned long' if bits == 32 else 'vb_i64'
+        tag = 'VTF' if bits == 32 else 'VTL'
+        simple = ('vb_i32', 'vb_i16', 'vb_u8', 'vb_bool')
+        out, fns, nas, sigs = [], [], [], []
+        ptr = lambda n, t: f"(({t} *)({P})argv[{n}])"
+
+        def slot_fn(i, body, n, sig, ok=True):
+            fn = f"{tag}_{k}_{i}"
+            fns.append(fn)
+            nas.append(n)
+            sigs.append(sig)
+            if not ok:
+                out.append(f"static vb_i32 {fn}(vb_i32 argc, {A} *argv) {{ (void)argc; (void)argv; return (vb_i32)0x80004001; }}")
+            else:
+                out.append(f"static vb_i32 {fn}(vb_i32 argc, {A} *argv) {{ vbobj o = (vbobj)({P})argv[0]; "
+                           f"vb_i32 m = vb_mark(); (void)argc; (void)o; {body} vb_i32 hr = vb_vt6_hr(); vb_release(m); return hr; }}")
+
+        def take(t, n):
+            """a ByVal argument of type t at word n: (C expression, words, signature, ok)"""
+            if is_obj(t):
+                return f"(vbobj)({P})argv[{n}]", 1, 'o', True
+            if t == 'String':
+                return f"(*{ptr(n, 'vbs')})", 1, 's', True
+            if t == 'Variant':
+                return f"(*{ptr(n, 'vbvar')})", 4, 'vVVV', True
+            try:
+                ct = ctype(t)
+            except Exception:
+                return '0', 1, 'x', False
+            if ct in ('double', 'vb_date', 'vb_cy'):
+                return f"vt6_{'cy' if ct == 'vb_cy' else 'dbl'}(&argv[{n}])", 2, 'cC' if ct == 'vb_cy' else 'dD', True
+            if ct == 'float':
+                return f"vt6_flt(&argv[{n}])", 1, 'i', True
+            if ct in simple:
+                return f"({ct})argv[{n}]", 1, 'i', True
+            return '0', 1, 'x', False
+
+        def put(t, n, val):
+            """the value val of type t into the result at the pointer of word n"""
+            if is_obj(t):
+                return f"{{ vbobj r = {val}; vb_oaddref(r); *{ptr(n, 'vbobj')} = r; }}"
+            if t == 'String':
+                return f"vb_sset({ptr(n, 'vbs')}, {val});"
+            if t == 'Variant':
+                return f"vb_vset({ptr(n, 'vbvar')}, {val});"
+            ct = ctype(t)
+            return f"*{ptr(n, ct)} = {val};"
+
+        for i, (kind, m, acc) in enumerate(slots):
+            if kind == 'var':
+                fld = f"((C_{k} *)o)->{m.cname}"
+                t = m.t
+                if is_udt(t) or getattr(m, 'fixlen', None):
+                    slot_fn(i, '', 2, 'x', ok=False)
+                elif acc == 'get':
+                    try:
+                        slot_fn(i, put(t, 1, fld), 2, 'p')
+                    except Exception:
+                        slot_fn(i, '', 2, 'x', ok=False)
+                elif acc == 'set':
+                    if is_obj(t):
+                        slot_fn(i, f"vb_oset(&{fld}, (vbobj)({P})argv[1]);", 2, 'o')
+                    else:                         # (a Variant)
+                        slot_fn(i, f"vb_vset(&{fld}, vb_v_obj((vbobj)({P})argv[1]));", 2, 'o')
+                elif is_obj(t):                   # (Let of an Object variable: its default property - not done)
+                    slot_fn(i, '', 2, 'x', ok=False)
+                elif t == 'Variant':              # (Let of a Variant: the VARIANT by its address - the oracle)
+                    slot_fn(i, f"vb_vset(&{fld}, *{ptr(1, 'vbvar')});", 2, 'p')
+                else:
+                    expr, w, sg, ok = take(t, 1)
+                    body = f"vb_sset(&{fld}, {expr});" if t == 'String' else f"{fld} = {expr};"
+                    slot_fn(i, body, 1 + w, sg, ok)
+                continue
+            m = ci.dispatch.get(m.cname, m)
+            n, args, ok, sig = 1, ['o'], True, ''
+            for q in m.params:
+                if getattr(q, 'paramarray', False) or (q.byval and is_udt(q.t)):
+                    ok = False; n += 1; sig += 'x'; continue
+                if not q.byval or q.array:
+                    if is_udt(q.t) and not q.array:
+                        ok = False; n += 1; sig += 'x'; continue
+                    try:
+                        ct = 'vbarr' if q.array else ctype(q.t)
+                    except Exception:
+                        ok = False; n += 1; sig += 'x'; continue
+                    args.append(ptr(n, ct))
+                    n += 1; sig += 'p'; continue
+                expr, w, sg, good = take(q.t, n)
+                ok = ok and good
+                args.append(expr)
+                n += w; sig += sg
+            call = f"{m.cname}({', '.join(args)})"
+            rt = m.rt
+            if rt and getattr(m, 'pkind', '') in ('function', 'property get'):
+                if is_udt(rt) or rt.startswith('A:'):
+                    ok = False; body = ''
+                else:
+                    try:
+                        body = put(rt, n, call)
+                    except Exception:
+                        ok = False; body = ''
+                n += 1; sig += 'p'
+            else:
+                body = f"{call};"
+            slot_fn(i, body, n, sig, ok)
+        out.append(f"static const vb_cbfn{'' if bits == 32 else '64'} {tag}N_{k}[] = {{ {', '.join(fns)} }};")
+        out.append(f"static const unsigned char {tag}A_{k}[] = {{ {', '.join(str(x) for x in nas)} }};")
+        out.append(f"static const char *const {tag}S_{k}[] = {{ {', '.join(chr(34) + s + chr(34) for s in sigs)} }};")
+        nm = self.vt6_names(slots)
+        out.append(f"static const char *const {tag}M_{k}[] = {{ {', '.join(chr(34) + c_utf8(s) + chr(34) for s in nm)} }};")
+        # the offsets of the fields of the Public variables (p.Var on InitAddressOfMethod's object: dll.c vb_mst_fields)
+        offs = [f"{tag}O_{k}[{i}] = (int)((char *)&z.{m.cname} - (char *)&z);" for i, (kind, m, acc) in enumerate(slots)
+                if kind == 'var' and acc == 'get']
+        out.append(f"static int {tag}O_{k}[{len(slots)}];")
+        out.append(f"static void {tag}OI_{k}(void) {{ C_{k} z; for (int i = 0; i < {len(slots)}; i++) {tag}O_{k}[i] = -1; "
+                   f"{' '.join(offs)} }}")
         return out
 
     @property
@@ -3908,11 +3992,21 @@ class ProcGen:
         self.tramp_prologue(prologue)
         self.method_tramp_prologue(prologue)
         rt = s.rt
-        if self.cls and s.pkind == 'function' and getattr(s, 'public', False) and not getattr(s, 'friend', False) and \
-                rt in ('Long', 'Integer', 'Byte', 'Boolean') and not getattr(s, 'dll', False):
-            # called on the object of wqweto's InitAddressOfMethod (MST): the address of this member of its object
-            prologue.append(f'if (vb_self->cls == &vb_cls_mstaddr) {{ vb_ret = ({ctype(rt)})vb_mst_member(vb_self, '
-                            f'"{s.name.lower()}"); goto vb_exit; }}')
+        if self.cls and s.pkind in ('function', 'property get') and not getattr(s, 'dll', False) and \
+                getattr(s, 'public', False):
+            # called on the object of wqweto's InitAddressOfMethod (MST): the address of this member's slot of the
+            # object behind it, which the thunk writes as the value (the low 4 bytes of a Double / Currency; a String,
+            # Variant or object: nothing); a Friend member: error 97, as VB6 (oracle DEV-59/vt59, Phase 59)
+            if getattr(s, 'friend', False):
+                prologue.append('if (vb_self->cls == &vb_cls_mstaddr) { vb_raise(97); goto vb_exit; }')
+            elif rt in ('Long', 'Integer', 'Byte', 'Boolean'):
+                prologue.append(f'if (vb_self->cls == &vb_cls_mstaddr) {{ vb_ret = ({ctype(rt)})vb_mst_member(vb_self, '
+                                f'"{s.name.lower()}"); goto vb_exit; }}')
+            elif rt in ('Double', 'Single', 'Currency', 'Date'):
+                prologue.append(f'if (vb_self->cls == &vb_cls_mstaddr) {{ vb_i32 a_ = vb_mst_member(vb_self, '
+                                f'"{s.name.lower()}"); vt6_mv(&vb_ret, &a_, 4); goto vb_exit; }}')
+            elif rt:
+                prologue.append('if (vb_self->cls == &vb_cls_mstaddr) goto vb_exit;')
         if rt:
             self.decls.append(f"{ctype(rt)} vb_ret = {zero(rt)};")
             if is_udt(rt):
