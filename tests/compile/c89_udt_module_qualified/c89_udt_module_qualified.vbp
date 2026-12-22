@@ -1,0 +1,6 @@
+Type=Exe
+Module=A1; A1.bas
+Module=M; M.bas
+Startup="Sub Main"
+ExeName32="c89_udt_module_qualified.exe"
+Name="c89_udt_module_qualified"

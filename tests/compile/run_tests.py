@@ -41,7 +41,7 @@ def lbvc_result(n):
     if r.returncode != 0:
         e = [l for l in (r.stderr + r.stdout).splitlines() if ': error: ' in l]
         msg = e[0].split(': error: ', 1)[1] if e else (r.stderr + r.stdout).strip()
-        if msg.count(': ') and not msg.rstrip().endswith("'"):
+        if msg.count(': ') and not msg.rstrip().endswith("'") and not msg.startswith('ambiguous name detected'):
             msg = msg.rsplit(': ', 1)[0]          # lbvc adds the name: "variable not defined: x"
         return ['COMPILE ERROR: ' + msg]
     subprocess.run([os.path.join(d, 'prog')], cwd=d, capture_output=True, timeout=60,

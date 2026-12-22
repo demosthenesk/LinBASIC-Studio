@@ -1,0 +1,6 @@
+Type=Exe
+Module=M; M.bas
+Module=Z9; Z9.bas
+Startup="Sub Main"
+ExeName32="c87_udt_own_public_first.exe"
+Name="c87_udt_own_public_first"

@@ -45,6 +45,12 @@
 > slow program on Windows (see
 > [Running compiled programs](#running-compiled-programs)).
 >
+> **The same Public Type in several modules** (a Discord user's project): a module that declares a Public Type
+> uses its own, also for the Types of its fields and in `With BackBmp.Header` (LinBASIC took the first module's
+> Type of that name, so `.biBitCount` was "method or data member not found"); `Module1.TypeName` names the Type of
+> that module; another module that uses the bare name gets VB6's "Ambiguous name detected" when the Types differ
+> (when they are alike, the first one, as before). New tests `tests/compile/c85`-`c89` (VB6 oracle).
+>
 > **2.1.9**: **Direct3D 11 on Linux** (Phase 58): programs that use Direct3D 11 - `d3d11.dll`, `dxgi.dll`
 > and `d3dcompiler_47.dll` through `Declare` or through wqweto's type library VBD3D11 - run on Linux too, on
 > DXVK (Direct3D 11 and DXGI over Vulkan) with vkd3d's HLSL compiler. The swap chain presents into the window the

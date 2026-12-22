@@ -476,6 +476,8 @@ class Compiler:
                 self.tlb_libs.setdefault(ast.tlb_lib, set()).add(m.lower())
         self.udts = {}                   # type key -> N('type') with .key .mk .ftypes
         self.udt_names = {}              # (module key or '', lower name) -> type key
+        self.udt_own = {}                # (module key, lower name) -> the key of a Public Type of that module
+        self.udt_dup = {}                # lower name -> the keys of a Public Type declared in more than one module
         self.enum_names = set()          # (module key or '', lower name) of the Enum types
         self.classes = {}                # class key -> ClassInfo
         self.class_support = []          # C code of class descriptors and late-binding thunks
@@ -546,10 +548,14 @@ class Compiler:
             if new:
                 self.err("invalid use of New keyword", node)
             return 'Long'
-        key = self.udt_names.get((mod, low)) or self.udt_names.get(('', low))
+        key = self.udt_names.get((mod, low)) or self.udt_own.get((mod, low)) or self.udt_names.get(('', low))
+        if key and low in self.udt_dup and not self.udt_names.get((mod, low)) and not self.udt_own.get((mod, low)) \
+                and not self.udts_alike(self.udt_dup[low]):
+            self.err(f"ambiguous name detected: {name}", node)   # the Public Types of two other modules differ
         if not key and low.count('.') == 1:      # Module1.MEMORYSTATUS: a Type of that module
             m1, t1 = low.split('.')
-            key = self.udt_names.get((m1, t1)) or (m1 in self.module_names and self.udt_names.get(('', t1)))
+            key = self.udt_names.get((m1, t1)) or self.udt_own.get((m1, t1)) or \
+                (m1 in self.module_names and self.udt_names.get(('', t1)))
         if key:
             if new:
                 self.err("invalid use of New keyword", node)
@@ -1638,10 +1644,14 @@ class Compiler:
                     it.imported = False
                     key = cident(mk) + '_' + cident(it.name)
                     scope = '' if it.scope in ('public', 'global') else mk
+                    if not scope:                # a Public Type: its own module sees it first (VB6)
+                        self.udt_own[(mk, it.name.lower())] = key
                     if (scope, it.name.lower()) in self.udt_names:
                         if scope:
                             self.err(f"ambiguous name detected: {it.name}", it)
-                        # the same Public Type in two modules (POINTAPI ...): the first one is used
+                        # the same Public Type in two modules (POINTAPI ...): each module uses its own; another
+                        # module gets the first one when they are alike, VB6's "Ambiguous name detected" when not
+                        self.udt_dup.setdefault(it.name.lower(), [self.udt_names[(scope, it.name.lower())]]).append(key)
                     else:
                         self.udt_names[(scope, it.name.lower())] = key
                     it.key, it.mk = key, mk
@@ -1681,6 +1691,25 @@ class Compiler:
         for k, it in self.udts.items():
             visit(k, it)
         self.udt_order = order
+
+    def udts_alike(self, keys):
+        """the same Public Type declared in several modules: alike when its fields have the same names and
+        declarations (POINTAPI copied into two modules)"""
+        def ft(f):
+            t = getattr(f, 't', None)
+            if isinstance(t, str) and t.startswith('U:') and t[2:] in self.udts:
+                return 'U:' + self.udts[t[2:]].name.lower()
+            if t is None:
+                ty = getattr(f, 'type', None)
+                t = (getattr(ty, 'name', None) or '').lower() if ty is not None else ''
+            return str(t)
+
+        def sig(k):
+            it = self.udts[k]
+            return [(f.name.lower(), ft(f), getattr(f, 'suffix', None), getattr(f, 'dims', None) is not None)
+                    for f in it.fields]
+        first = sig(keys[0])
+        return all(sig(k) == first for k in keys[1:])
 
     def import_comp_types(self):
         """the Public Types of the components this program uses (their CompInfo.types, resolved there): a copy in

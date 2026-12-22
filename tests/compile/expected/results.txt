@@ -760,3 +760,28 @@ Build of 'c83_enum_formvar_shadow.exe' failed.
 
 Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\AXIS-TB3\en12\M.bas', Line 2 : Sub or Function not defined
 Build of 'c84_undefined_no_explicit.exe' failed.
+==== c85_udt_own_public 
+
+Build of 'c85_udt_own_public.exe' succeeded.
+ 32 -10  40
+
+==== c86_udt_own_public_field 
+
+Build of 'c86_udt_own_public_field.exe' succeeded.
+ 32 -10  40
+
+==== c87_udt_own_public_first 
+
+Build of 'c87_udt_own_public_first.exe' succeeded.
+ 32 -10  40
+
+==== c88_udt_public_ambiguous 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\AXIS-TB4\c88_udt_public_ambiguous\M.bas', Line 2 : Ambiguous name detected: BITMAPINFOHEADER
+Build of 'c88_udt_public_ambiguous.exe' failed.
+
+==== c89_udt_module_qualified 
+
+Build of 'c89_udt_module_qualified.exe' succeeded.
+ 3  32  8  40
+

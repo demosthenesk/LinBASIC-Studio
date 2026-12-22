@@ -1,0 +1,7 @@
+Type=Exe
+Module=A1; A1.bas
+Module=B2; B2.bas
+Module=M; M.bas
+Startup="Sub Main"
+ExeName32="c88_udt_public_ambiguous.exe"
+Name="c88_udt_public_ambiguous"

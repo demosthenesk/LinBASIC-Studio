@@ -1,0 +1,6 @@
+Type=Exe
+Module=A1; A1.bas
+Module=M; M.bas
+Startup="Sub Main"
+ExeName32="c85_udt_own_public.exe"
+Name="c85_udt_own_public"
