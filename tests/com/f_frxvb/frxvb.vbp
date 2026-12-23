@@ -1,0 +1,7 @@
+Type=Exe
+Form=vbsaved.frm
+Startup="Form1"
+Command32=""
+Name="FrxVb"
+ExeName32="frxvb.exe"
+CompilationType=0

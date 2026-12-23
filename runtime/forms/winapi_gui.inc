@@ -729,7 +729,11 @@ static vb_i64 u_SetLayeredWindowAttributes(vb_i32 argc, vb_dllarg *a)
 
 /* the system menu: a handle; removing its items changes nothing on Linux */
 static vb_i64 u_GetSystemMenu(vb_i32 argc, vb_dllarg *a) { return argc ? (0x00A00000 | ((vb_i32)A(&a[0]) & 0xFFFF)) : 0; }
+#ifdef _WIN32
+static vb_i64 u_GetMenuItemID(vb_i32 argc, vb_dllarg *a) { return u_GetMenuItemIDF(argc, a); }   /* (Phase 62b) */
+#else
 static vb_i64 u_GetMenuItemID(vb_i32, vb_dllarg *) { return -1; }
+#endif
 static vb_i64 u_ShowCursor(vb_i32 argc, vb_dllarg *a)
 {
     static int count = 0;
@@ -1047,6 +1051,12 @@ static vb_i64 send_message(vb_i32 h, vb_u32 msg, vb_i64 wp, vb_dllarg *lpa)
 static vb_i64 u_SendMessageA(vb_i32 argc, vb_dllarg *a)
 {
     if (argc < 2) return 0;
+#ifdef _WIN32
+    /* (Phase 62b) a command / the opening of a menu of a menu of Windows on the form (the shared menu of an OLE object
+       in place): to the window itself, as in VB6 */
+    { vb_u32 m = (vb_u32)A(&a[1]); if ((m == 0x111 || m == 0x117) && wm_GetMenu(A(&a[0])))
+        return wm_SendMessage(A(&a[0]), m, argc > 2 ? A(&a[2]) : 0, argc > 3 ? A(&a[3]) : 0, false); }
+#endif
     { vb_i64 r; if (wnd_sendmsg(argc, a, &r)) return r; }
     { vb_i64 r; if (sub_send((vb_i32)A(&a[0]), (vb_u32)A(&a[1]), argc > 2 ? A(&a[2]) : 0, argc > 3 ? &a[3] : nullptr, &r)) return r; }
     return send_message((vb_i32)A(&a[0]), (vb_u32)A(&a[1]), argc > 2 ? A(&a[2]) : 0, argc > 3 ? &a[3] : nullptr);
@@ -1054,6 +1064,10 @@ static vb_i64 u_SendMessageA(vb_i32 argc, vb_dllarg *a)
 static vb_i64 u_PostMessageA(vb_i32 argc, vb_dllarg *a)
 {
     if (argc < 2) return 0;
+#ifdef _WIN32
+    { vb_u32 m = (vb_u32)A(&a[1]); if ((m == 0x111 || m == 0x117) && wm_GetMenu(A(&a[0])))   /* (Phase 62b, as above) */
+        return wm_SendMessage(A(&a[0]), m, argc > 2 ? A(&a[2]) : 0, argc > 3 ? A(&a[3]) : 0, true); }
+#endif
     { vb_i64 r; if (wnd_postmsg(argc, a, &r)) return r; }
     vb_i32 h = (vb_i32)A(&a[0]); vb_u32 msg = (vb_u32)A(&a[1]);
     vb_i64 wp = argc > 2 ? A(&a[2]) : 0, lp = argc > 3 ? A(&a[3]) : 0;

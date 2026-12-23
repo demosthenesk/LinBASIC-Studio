@@ -1,0 +1,7 @@
+scenario pastewordesc
+  ev Resize
+copy 0  | 1 [Word.Document.8] 0 False
+delete 0  | 3 [] 0 True
+pasteok True
+pastespecialdlg 0  | 3 [] 0 True
+end 31004

@@ -12271,19 +12271,37 @@ def t_ax62w(d):
     os.environ.pop("LBSTUDIO_NO_AX", None)
     from lbstudio import axhost
     assert axhost.available(), axhost.helper()
-    tb = axhost.save("{8BD21D10-EC42-11CE-9E0D-00AA006002F3}", 145, 25)            # MSForms.TextBox
-    assert tb is not None, "TextBox not made"
-    names = [k for k, _ in tb[2]]
-    assert "VariousPropertyBits" in names and "Size" in names, names
-    fr = axhost.save("{6E182020-F460-11CE-9BCD-00AA00608E01}", 145, 100)           # MSForms.Frame: a storage
-    assert fr is not None, "Frame not made"
-    blob = dict(fr[2]).get("OleObjectBlob", "")
-    assert blob.startswith("b") and len(blob) > 20, fr[2]
-    raw = bytes.fromhex(blob[1:])
-    assert int.from_bytes(raw[:4], "little") == len(raw) - 4, len(raw)
+    import winreg
+
+    def registered(clsid):
+        try:
+            winreg.CloseKey(winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, "CLSID\\%s\\InprocServer32" % clsid))
+            return True
+        except OSError:
+            return False
+    # (Phase 62b) the 64-bit IDE on Windows 7 64-bit, without Office: FM20.DLL (32-bit only) is not there - the
+    # Windows Media Player control (wmp.dll, 64-bit too) instead, the storage of the Forms 2.0 Frame not checked
+    ctl = "{8BD21D10-EC42-11CE-9E0D-00AA006002F3}"                               # MSForms.TextBox
+    if registered(ctl):
+        tb = axhost.save(ctl, 145, 25)
+        assert tb is not None, "TextBox not made"
+        names = [k for k, _ in tb[2]]
+        assert "VariousPropertyBits" in names and "Size" in names, names
+        fr = axhost.save("{6E182020-F460-11CE-9BCD-00AA00608E01}", 145, 100)       # MSForms.Frame: a storage
+        assert fr is not None, "Frame not made"
+        blob = dict(fr[2]).get("OleObjectBlob", "")
+        assert blob.startswith("b") and len(blob) > 20, fr[2]
+        raw = bytes.fromhex(blob[1:])
+        assert int.from_bytes(raw[:4], "little") == len(raw) - 4, len(raw)
+        items = axhost.typed_items_list([("Value", "shello")]) if hasattr(axhost, "typed_items_list") else []
+    else:
+        print("    (FM20.DLL not registered: the Windows Media Player control instead)")
+        ctl = "{6BF52A52-394A-11D3-B153-00C04F79FAA6}"                           # WMPlayer.OCX
+        tb = axhost.save(ctl, 145, 25)
+        assert tb is not None and tb[2], "WindowsMediaPlayer not made"
+        items = []
     got = []
-    axhost.draw("{8BD21D10-EC42-11CE-9E0D-00AA006002F3}", axhost.typed_items_list([("Value", "shello")])
-                if hasattr(axhost, "typed_items_list") else [], 145, 25, got.append)
+    axhost.draw(ctl, items, 145, 25, got.append)
     t0 = time.time()
     while not got and time.time() - t0 < 60:
         app.processEvents()
@@ -12315,7 +12333,44 @@ def t_ax62w(d):
     done(w)
 
 
-TESTS = {"t_frx62": t_frx62, "t_ax62w": t_ax62w, "t_dhtml61": t_dhtml61, "t_dhtml61w": t_dhtml61w, "t_udoc61w": t_udoc61w, "t_dhtml61w64": t_dhtml61w64, "t_vcm60": t_vcm60, "t_vcm60b": t_vcm60b, "t_vmod60": t_vmod60, "t_vmod60b": t_vmod60b, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
+def t_axreg62w(d):
+    """Phase 62b, the Windows IDE: Project > Components > Browse... of an .ocx that is not registered registers it
+    (lbaxhost register, as VB6) and lists it, checked; the .ocx given by LBSTUDIO_TEST_OCX (VM: SimplyVBUnit's
+    Component .ocx, unregistered afterwards by the job); elsewhere skipped"""
+    ocx = os.environ.get("LBSTUDIO_TEST_OCX")
+    if os.name != "nt" or not ocx:
+        print("    (not Windows, or no LBSTUDIO_TEST_OCX: skipped)")
+        return
+    os.environ.pop("LBSTUDIO_NO_AX", None)
+    from lbstudio import dialogs
+    from lbvc.typelib import TypeLib
+    lib = TypeLib.load(ocx)
+    assert not dialogs.ComponentsDialog._registered(lib), "registered before the test"
+    pd = os.path.join(d, "P")
+    os.makedirs(pd)
+    with open(os.path.join(pd, "P.vbp"), "w", encoding="cp1252", newline="\r\n") as f:
+        f.write("Type=Exe\nName=\"P\"\n")
+    w = MainWindow()
+    w.show()
+    w.open_project(os.path.join(pd, "P.vbp"))
+    orig = dialogs.QFileDialog.getOpenFileName
+    dialogs.QFileDialog.getOpenFileName = staticmethod(lambda *a, **k: (ocx, ""))
+    try:
+        dlg = dialogs.ComponentsDialog(w, w.project)
+        n0 = dlg.list.count()
+        dlg._browse()
+        assert dialogs.ComponentsDialog._registered(lib), "not registered"
+        it = dlg.list.currentItem()
+        assert it is not None and dlg.list.count() >= n0 and (lib.guid or "").upper() in it.data(Qt.ItemDataRole.UserRole), \
+            (n0, dlg.list.count(), it and it.data(Qt.ItemDataRole.UserRole))
+        assert it.checkState() == Qt.CheckState.Checked
+        dlg.reject()
+    finally:
+        dialogs.QFileDialog.getOpenFileName = orig
+    done(w)
+
+
+TESTS = {"t_frx62": t_frx62, "t_ax62w": t_ax62w, "t_axreg62w": t_axreg62w, "t_dhtml61": t_dhtml61, "t_dhtml61w": t_dhtml61w, "t_udoc61w": t_udoc61w, "t_dhtml61w64": t_dhtml61w64, "t_vcm60": t_vcm60, "t_vcm60b": t_vcm60b, "t_vmod60": t_vmod60, "t_vmod60b": t_vmod60b, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir,

@@ -16,10 +16,12 @@
 struct OleState {
     void *ole = nullptr;
     QString cls, sourcedoc, sourceitem, format, hostname;
+    QString cls_set;                            /* the Class the program (or the .frm) gave: Delete goes back to it */
     int typeallowed = 2, autoactivate = 2, display = 0, sizemode = 0, updateoptions = 0, verb = 0, misc = 0;
     int filenumber = 0;
     bool inplace = false;                       /* the object's own window is in the control (in-place active) */
     bool open = false;                          /* the server shows it in its own window: hatched, as VB6 */
+    std::vector<QPointer<QAction>> menu_items;  /* the form's menus as sent to the shared menu (ole_send_menus) */
 };
 static std::vector<Ctl *> g_ole_inplace;      /* the controls whose object is in place now */
 
@@ -31,6 +33,7 @@ protected:
     void paintEvent(QPaintEvent *) override;
 };
 
+static void ole_place(Ctl *c);
 static void ole_event(void *ctx, int what, int code)
 {
     Ctl *c = (Ctl *)ctx;
@@ -48,6 +51,38 @@ static void ole_event(void *ctx, int what, int code)
         if (code && it == g_ole_inplace.end()) g_ole_inplace.push_back(c);
         if (!code && it != g_ole_inplace.end()) g_ole_inplace.erase(it);
         if (c->w) c->w->update();
+        return;
+    }
+    if (what == 4) {                            /* the shared menu on the form (1) or off (0): its own bar goes / comes */
+        FormState *fs = c->form;
+        if (!fs->menubar || fs->mdi || fs->mdichild || !fs->w) return;
+        /* (the native bar of the shared menu takes the place of the form's: the canvas keeps its size - VB6's ScaleHeight
+           stays, no Resize, oracle olemenu; the window's resizes of this change are not the program's) */
+        fs->sizing = true;
+        fs->menubar->setVisible(code ? false : menu_shown(fs));
+        if (fs->w->layout()) fs->w->layout()->activate();
+        /* (the controls moved up by the bar's height in the native window: the object's rectangle again, after the
+           server's call that brought the shared menu - Word's ruler then falls on the form's top as in VB6) */
+        if (code && c->w) QTimer::singleShot(0, c->w, [c]() { ole_place(c); });
+        vbobj fo = fs->form;
+        QTimer::singleShot(250, fs->w, [fo]() {
+            FormState *s = fstate(fo);
+            s->sizing = false;
+            for (Ctl *oc : g_ole_inplace) if (oc->form == s) ole_place(oc);   /* (the window's new size: the clip) */
+            if (!s->canvas) return;
+            double cw = s->canvas->width() * TPP, ch = s->canvas->height() * TPP;
+            if (cw == s->clientw && ch == s->clienth) return;
+            s->clientw = cw; s->clienth = ch;   /* (a bar of another height: the size it has now, with its Resize) */
+            align_layout(s);
+            if (s->loaded && s->visible && s->shown_once) fire_form(fo, "resize");
+        });
+        return;
+    }
+    if (what == 5 || what == 6) {               /* a menu of the form chosen (5) or opened (6) in the shared menu: Click */
+        OleState *st = c->ole_st;
+        if (!st || code < 0 || code >= (int)st->menu_items.size() || !st->menu_items[code]) return;
+        vbobj self = (vbobj)(quintptr)st->menu_items[code]->property("vbmenu").toULongLong();
+        if (self) fire_ctl(C(self), "click");
         return;
     }
     vbvar a[1] = { vb_v_i((vb_i16)code) };     /* Updated(Code As Integer) */
@@ -76,6 +111,7 @@ static QWidget *ole_make(Ctl *c, QWidget *parent)
     auto *st = c->ole_st = new OleState;
     const char *const *p = c->def ? c->def->props : nullptr;
     prop(p, "Class", &st->cls);
+    st->cls_set = st->cls;
     prop(p, "SourceDoc", &st->sourcedoc);
     prop(p, "SourceItem", &st->sourceitem);
     prop(p, "Format", &st->format);
@@ -168,13 +204,55 @@ static void ole_place(Ctl *c)
                  (int)std::lround(np->width() * r), (int)std::lround(np->height() * r));
 }
 
-/* the HostName, and whether the form keeps its own menus while the object is in place (a form with menus: they stay;
-   VB6 merges them by NegotiateMenus / NegotiatePosition - README Known differences) */
+/* Phase 62b: the form's menus for the shared menu of the object in place, as VB6 merges them (oracle
+   VB-TESTS/DEV-62b/olemenu with Word 2000): the top menus by their NegotiatePosition (1 Left, 2 Middle, 3 Right; 0 and
+   hidden ones not there), their items as the form has them now ("&New\tCtrl+N", checked, disabled); the menus are read
+   from the form's menu bar (menus loaded at run time too) */
+static QString ole_menu_text(Ctl *m)
+{
+    QString t = m->caption;
+    if (!m->shortcut.isEmpty()) t += "\t" + shortcut_of(m->shortcut).toString(QKeySequence::PortableText);
+    return t;
+}
+struct OleMenuSpec { std::vector<int> lv, fl, gr; std::vector<QByteArray> tx; };
+static void ole_menu_walk(QWidget *w, int level, OleState *st, OleMenuSpec &s)
+{
+    for (QAction *a : w->actions()) {
+        vbobj self = (vbobj)(quintptr)a->property("vbmenu").toULongLong();
+        if (!self) continue;
+        Ctl *m = C(self);
+        int f = (m->checked ? 1 : 0) | (m->enabled ? 0 : 2) | (a->isSeparator() ? 4 : 0) | (a->menu() ? 8 : 0) | (m->visible ? 0 : 16);
+        s.lv.push_back(level); s.fl.push_back(f);
+        s.gr.push_back(level == 0 && m->def ? (int)propn(m->def->props, "NegotiatePosition", 0) : 0);
+        s.tx.push_back(ole_menu_text(m).toUtf8());
+        st->menu_items.push_back(a);
+        if (a->menu()) ole_menu_walk(a->menu(), level + 1, st, s);
+    }
+}
+static void ole_send_menus(Ctl *c)
+{
+    OleState *st = c->ole_st;
+    if (!st || !st->ole) return;
+    OleMenuSpec s;
+    st->menu_items.clear();
+    if (c->form && c->form->menubar) ole_menu_walk(c->form->menubar, 0, st, s);
+    std::vector<const char *> t;
+    for (auto &b : s.tx) t.push_back(b.constData());
+    vb_ole_menus(st->ole, (int)s.lv.size(), s.lv.data(), s.fl.data(), s.gr.data(), t.data());
+}
+/* a menu of the form changed (menu_apply): the shared menu of an object in place follows, as VB6's */
+static void ole_menus_changed(FormState *fs)
+{
+    for (Ctl *c : g_ole_inplace) if (c->form == fs) ole_send_menus(c);
+}
+
+/* the HostName, NegotiateMenus of the form (False: its own menus stay, the server's are not shown) and its menus */
 static void ole_options(Ctl *c)
 {
     OleState *st = c->ole_st;
-    bool menus = c->form && c->form->menubar && !c->form->menubar->isHidden();
-    vb_ole_options(st->ole, st->hostname.isEmpty() ? nullptr : st->hostname.toUtf8().constData(), menus);
+    bool nego = !(c->form && c->form->def && propn(c->form->def->props, "NegotiateMenus", -1) == 0);
+    vb_ole_options(st->ole, st->hostname.isEmpty() ? nullptr : st->hostname.toUtf8().constData(), nego);
+    ole_send_menus(c);
 }
 
 static void ole_doverb(Ctl *c, int verb)
@@ -232,7 +310,8 @@ static void ole_changed(Ctl *c)
     if (c->w) c->w->update();
 }
 
-/* a new object came (CreateEmbed, CreateLink, ReadFromFile, Paste; the dialogs: no Resize, VB6 oracle ole62 insdlg) */
+/* a new object came (CreateEmbed, CreateLink, ReadFromFile, Paste, Paste Special; Insert Object: no Resize, VB6 oracle
+   ole62 insdlg) */
 static void ole_new_object(Ctl *c, bool resize = true)
 {
     OleState *st = c->ole_st;
@@ -320,7 +399,8 @@ static void ole_dialog(Ctl *c, bool paste)
     if (e < 0) return;                          /* Cancel: no error, the object before stays */
     if (e) { ole_raise(e); return; }
     st->display = icon;
-    ole_new_object(c, false);
+    ole_new_object(c, paste);                   /* (Paste Special: Resize, Insert Object: none - VB6 oracles DEV-62b/oledlg
+                                                   pasteword, DEV-62/ole62 insdlg) */
 }
 
 static vbvar ole_member(Ctl *c, const std::string &n, vb_i32 kind, bool set, vbvar val, vb_i32 argc, vbvar *argv, int *found)
@@ -331,7 +411,7 @@ static vbvar ole_member(Ctl *c, const std::string &n, vb_i32 kind, bool set, vbv
     auto has = [&]() { return st->ole && vb_ole_type(st->ole) != 3; };
     auto sprop = [&](QString &v) -> vbvar { if (set) { v = qs(vb_v2s(val)); return vb_v_empty(); } return vstr(v); };
     auto iprop = [&](int &v) -> vbvar { if (set) { v = (int)vb_v2l(val); if (c->w) c->w->update(); return vb_v_empty(); } return vb_v_i((vb_i16)v); };
-    if (n == "class") return sprop(st->cls);
+    if (n == "class") { vbvar r = sprop(st->cls); if (set) st->cls_set = st->cls; return r; }
     if (n == "sourcedoc") return sprop(st->sourcedoc);
     if (n == "sourceitem") return sprop(st->sourceitem);
     if (n == "format") return sprop(st->format);
@@ -348,7 +428,7 @@ static vbvar ole_member(Ctl *c, const std::string &n, vb_i32 kind, bool set, vbv
         if (set) { if (vb_v2bool(val) && has()) ole_doverb(c, -1 /* OLEIVERB_SHOW */); return vb_v_empty(); }
         return vb_v_bool(has() && vb_ole_running(st->ole) ? -1 : 0);
     }
-    if (n == "pasteok") return vb_v_bool(vb_ole_pasteok(st->typeallowed) ? -1 : 0);
+    if (n == "pasteok") return vb_v_bool(vb_ole_pasteok(st->ole, st->typeallowed) ? -1 : 0);
     if (n == "hostname") { vbvar r = sprop(st->hostname); if (set && st->ole) ole_options(c); return r; }
     if (n == "data" || n == "datatext") { vb_ole_raise(31008, 0); return vb_v_empty(); }
     if (n == "objectverbscount") {
@@ -374,7 +454,11 @@ static vbvar ole_member(Ctl *c, const std::string &n, vb_i32 kind, bool set, vbv
     if (n == "createlink") { ole_link(c, argc > 0 ? arg_s(argc, argv, 0) : st->sourcedoc, argc > 1 ? arg_s(argc, argv, 1) : st->sourceitem); return vb_v_empty(); }
     if (n == "doverb") { ole_doverb(c, (int)arg_l(argc, argv, 0, st->verb)); return vb_v_empty(); }
     if (n == "close") { if (st->ole) ole_raise(vb_ole_close(st->ole)); return vb_v_empty(); }
-    if (n == "delete") { if (st->ole) vb_ole_delete(st->ole); if (c->w) c->w->update(); return vb_v_empty(); }   /* (Class stays: VB6 oracle ole62) */
+    /* Delete: Class goes back to the one the program gave (VB6 oracles: ole62 "action" keeps the Class it set,
+       DEV-62b/oledlg pasteok2 - the class of an object made from a file - is "" after Delete) */
+    if (n == "delete") { if (st->ole) vb_ole_delete(st->ole); st->cls = st->cls_set; if (c->w) c->w->update(); return vb_v_empty(); }
+    if (n == "copy") { ole_copy(c); return vb_v_empty(); }   /* (Phase 62b: the methods, as Action 4 / 5) */
+    if (n == "paste") { ole_paste(c); if (c->w) c->w->update(); return vb_v_empty(); }
     if (n == "insertobjdlg") { ole_dialog(c, false); return vb_v_empty(); }
     if (n == "pastespecialdlg") { ole_dialog(c, true); return vb_v_empty(); }
     if (n == "update") { ole_raise(st->ole ? vb_ole_update(st->ole) : 31004); if (c->w) c->w->update(); return vb_v_empty(); }
@@ -391,7 +475,7 @@ static vbvar ole_member(Ctl *c, const std::string &n, vb_i32 kind, bool set, vbv
         case 6: ole_raise(st->ole ? vb_ole_update(st->ole) : 31004); break;
         case 7: ole_doverb(c, st->verb); break;
         case 9: if (st->ole) ole_raise(vb_ole_close(st->ole)); break;
-        case 10: if (st->ole) vb_ole_delete(st->ole); break;
+        case 10: if (st->ole) vb_ole_delete(st->ole); st->cls = st->cls_set; break;
         case 11: ole_save_file(c, st->filenumber); break;
         case 12: ole_read_file(c, st->filenumber); break;
         case 14: ole_dialog(c, false); break;

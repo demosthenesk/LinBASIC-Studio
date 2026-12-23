@@ -1882,11 +1882,27 @@ typedef VbGraphical<QCheckBox> VbCheck;
 typedef VbGraphical<QRadioButton> VbOption;
 /* a graphical CommandButton (Style 1) as VB6 draws it: the picture centred, the caption under it, the two
  * together centred up and down, a half pixel downwards (VB6 oracle DEV-13/btn1, GitHub issue #3) */
+static Ctl *ctl_of_widget(QObject *w);
+static bool focus_to(FormState *st, Ctl *c, bool events, bool user);
+static bool can_focus(Ctl *c);
 class VbButton : public QPushButton {
 public:
     using QPushButton::QPushButton;
     QPixmap pic;
 protected:
+    /* its access key (&Go): Click, then the focus, as VB6 (oracle VB-TESTS/DEV-62b/axkeys "mnem": Command1_Click, then
+       Command1_GotFocus) - Qt only clicks it, later (animateClick) (Phase 62b) */
+    bool event(QEvent *e) override
+    {
+        if (e->type() == QEvent::Shortcut && !static_cast<QShortcutEvent *>(e)->isAmbiguous() && isEnabled()) {
+            QPointer<VbButton> self(this);
+            click();
+            Ctl *c = self ? ctl_of_widget(self) : nullptr;
+            if (c && c->form && c->form->loaded && can_focus(c)) focus_to(c->form, c, true, true);
+            return true;
+        }
+        return QPushButton::event(e);
+    }
     void paintEvent(QPaintEvent *e) override
     {
         if (pic.isNull()) { QPushButton::paintEvent(e); return; }
@@ -2124,6 +2140,7 @@ protected:
 static void ax_event(void *ctx, const char *name, vb_i32 argc, vbvar *argv) { fire_ctl((Ctl *)ctx, name, argc, argv); }
 static bool focus_to(FormState *st, Ctl *c, bool events, bool user);
 static void tab_move(FormState *st, bool back);
+static bool can_focus(Ctl *c);
 /* the focus went into the window of an ActiveX control (a click, Tab of the control), or Tab was pressed in it: later,
    from the event loop (the hooks of com.c run inside the messages of Windows) */
 static void ax_focus_event(void *ctx, int what)
@@ -2134,6 +2151,16 @@ static void ax_focus_event(void *ctx, int what)
         Ctl *c = C(self);
         if (c && c->form && c->form->loaded) {
             if (what == 1) { if (c->form->focus != self && !c->isie) focus_to(c->form, c, true, true); }
+            else if (what == 4) { if (c->form->focus != self && can_focus(c)) focus_to(c->form, c, true, true); }   /* (its mnemonic) */
+            else if (what == 5) {               /* (the mnemonic of a control that acts like a label: the next one) */
+                std::vector<Ctl *> v;
+                for (vbobj o : c->form->ctls) { Ctl *k = C(o); if (can_focus(k) && propn(k->def->props, "TabStop", -1) != 0) v.push_back(k); }
+                std::stable_sort(v.begin(), v.end(), [](Ctl *x, Ctl *y) { return x->tabindex < y->tabindex; });
+                Ctl *to = nullptr;
+                for (Ctl *k : v) if (k->tabindex > c->tabindex) { to = k; break; }
+                if (!to && !v.empty()) to = v[0];
+                if (to) focus_to(c->form, to, true, true);
+            }
             else if (c->form->focus == self) tab_move(c->form, what == 3);
         }
         vb_orelease(self);
@@ -3432,6 +3459,7 @@ static QKeySequence shortcut_of(const QString &raw)
 
 static bool menu_shown(FormState *st);
 static void set_client(vbobj o, double cw, double ch, bool event);
+static void ole_menus_changed(FormState *fs);   /* (ole.inc: the shared menu of an object in place follows) */
 static void menu_apply(Ctl *c)
 {
     QAction *a = c->act;
@@ -3441,6 +3469,7 @@ static void menu_apply(Ctl *c)
     a->setVisible(c->visible);
     a->setCheckable(c->checked || a->isCheckable());
     a->setChecked(c->checked);
+    if (c->form) ole_menus_changed(c->form);
 }
 
 static void build_menus(FormState *st)
@@ -7092,14 +7121,31 @@ static vb_i32 menu_handle(QWidget *m)
     menu_handles[h] = m;
     return h;
 }
+#ifdef _WIN32
+/* (Phase 62b) user32's menus, for a menu of Windows on a form (end of this file: after windows.h) */
+static vb_i64 wm_GetMenu(vb_i64 hwnd);
+static vb_i64 wm_GetSubMenu(vb_i64 h, int pos);
+static vb_i64 wm_GetMenuItemCount(vb_i64 h);
+static vb_i64 wm_GetMenuString(vb_i64 h, vb_u32 item, void *buf, int n, vb_u32 fl, bool wide);
+static vb_i64 wm_GetMenuState(vb_i64 h, vb_u32 item, vb_u32 fl);
+static vb_i64 wm_GetMenuItemID(vb_i64 h, int pos);
+static vb_i64 wm_SendMessage(vb_i64 h, vb_u32 msg, vb_i64 wp, vb_i64 lp, bool post);
+static vb_i64 u_GetMenuItemIDF(vb_i32 argc, vb_dllarg *a);
+#endif
+/* the items of a menu of the form as Windows has them in VB6's menu: the visible ones, separators too (Phase 62b) */
 static QList<QAction *> visible_actions(QWidget *m)
 {
     QList<QAction *> r;
-    if (m) for (QAction *ac : m->actions()) if (ac->isVisible() && !ac->isSeparator()) r.push_back(ac);
+    if (m) for (QAction *ac : m->actions()) if (ac->isVisible()) r.push_back(ac);
     return r;
 }
 static vb_i64 u_GetMenu(vb_i32 argc, vb_dllarg *a)
 {
+#ifdef _WIN32
+    /* (Phase 62b) a menu of Windows on the form - the shared menu of an OLE object in place, VB6 oracle DEV-62b/olemenu:
+       GetMenu gives it, as in VB6 */
+    if (argc) if (vb_i64 m = wm_GetMenu(A(&a[0]))) return m;
+#endif
     QWidget *w = argc ? widget_of_hwnd((vb_i32)A(&a[0])) : nullptr;
     auto *fw = w ? dynamic_cast<FormWidget *>(w->window()) : nullptr;
     return fw && fstate(fw->form)->menubar ? menu_handle(fstate(fw->form)->menubar) : 0;
@@ -7108,6 +7154,9 @@ static vb_i64 u_GetSubMenu(vb_i32 argc, vb_dllarg *a)
 {
     if (argc < 2) return 0;
     auto it = menu_handles.find((vb_i32)A(&a[0]));
+#ifdef _WIN32
+    if (it == menu_handles.end()) return wm_GetSubMenu(A(&a[0]), (int)A(&a[1]));
+#endif
     if (it == menu_handles.end() || !it->second) return 0;
     QList<QAction *> acts = visible_actions(it->second);
     int pos = (int)A(&a[1]);
@@ -7117,8 +7166,95 @@ static vb_i64 u_GetSubMenu(vb_i32 argc, vb_dllarg *a)
 static vb_i64 u_GetMenuItemCount(vb_i32 argc, vb_dllarg *a)
 {
     auto it = argc ? menu_handles.find((vb_i32)A(&a[0])) : menu_handles.end();
+#ifdef _WIN32
+    if (argc && it == menu_handles.end()) return wm_GetMenuItemCount(A(&a[0]));
+#endif
     return it == menu_handles.end() || !it->second ? -1 : visible_actions(it->second).size();
 }
+/* GetMenuString / GetMenuState / GetMenuItemID of a menu of the form (Phase 62b): an item by its position, or by the
+   number GetMenuItemID gave; the text as VB6's menu has it ("&New\tCtrl+N"), the state MF_ (checked 8, disabled 3,
+   separator 0x800, a submenu 0x10 with its count in the high byte). True when the handle is one of the forms' menus */
+static std::map<QAction *, vb_u32> fm_ids;
+static QAction *fm_item(vb_i32 h, vb_u32 item, bool bypos)
+{
+    auto it = menu_handles.find(h);
+    if (it == menu_handles.end() || !it->second) return nullptr;
+    QList<QAction *> acts = visible_actions(it->second);
+    if (bypos) return item < (vb_u32)acts.size() ? acts[(int)item] : nullptr;
+    std::function<QAction *(QWidget *)> find = [&](QWidget *m) -> QAction * {
+        for (QAction *ac : visible_actions(m)) {
+            auto f = fm_ids.find(ac);
+            if (f != fm_ids.end() && f->second == item) return ac;
+            if (ac->menu()) if (QAction *r = find(ac->menu())) return r;
+        }
+        return nullptr;
+    };
+    return find(it->second);
+}
+static bool fm_menu_text(vb_i32 h, vb_u32 item, bool bypos, QString *out)
+{
+    if (menu_handles.find(h) == menu_handles.end()) return false;
+    QAction *ac = fm_item(h, item, bypos);
+    *out = !ac || ac->isSeparator() ? QString()
+         : ac->text() + (ac->shortcut().isEmpty() ? QString() : "\t" + ac->shortcut().toString(QKeySequence::PortableText));
+    return true;
+}
+static bool fm_menu_state(vb_i32 h, vb_u32 item, bool bypos, vb_i64 *r)
+{
+    if (menu_handles.find(h) == menu_handles.end()) return false;
+    QAction *ac = fm_item(h, item, bypos);
+    if (!ac) { *r = -1; return true; }
+    vb_i64 s = (ac->isChecked() ? 8 : 0) | (ac->isEnabled() ? 0 : 3) | (ac->isSeparator() ? 0x800 : 0);
+    if (ac->menu()) s = (s & 0xFF) | 0x10 | ((vb_i64)visible_actions(ac->menu()).size() << 8);
+    *r = s;
+    return true;
+}
+static bool fm_menu_id(vb_i32 h, vb_u32 pos, vb_i64 *r)
+{
+    if (menu_handles.find(h) == menu_handles.end()) return false;
+    QAction *ac = fm_item(h, pos, true);
+    if (!ac || ac->menu()) { *r = -1; return true; }
+    if (ac->isSeparator()) { *r = 0; return true; }
+    auto f = fm_ids.find(ac);
+    if (f == fm_ids.end()) { static vb_u32 next = 2; f = fm_ids.emplace(ac, next++).first; }
+    *r = f->second;
+    return true;
+}
+static vb_i64 put_astr(vb_dllarg *a, vb_i64 n, const QString &v);
+static void wstr_put(vb_wchar *w, int cap, const QString &s);
+#ifdef _WIN32
+static vb_i64 fm_getstring(vb_i32 argc, vb_dllarg *a, bool wide)
+{
+    if (argc < 5) return 0;
+    QString t;
+    if (!fm_menu_text((vb_i32)A(&a[0]), (vb_u32)A(&a[1]), (A(&a[4]) & 0x400) != 0, &t)) {
+        void *buf = wide ? vb_dllarg_ptr(&a[2], (vb_i32)A(&a[3]) * 2) : (void *)vb_dllarg_str(&a[2]);
+        return wm_GetMenuString(A(&a[0]), (vb_u32)A(&a[1]), buf, (int)A(&a[3]), (vb_u32)A(&a[4]), wide);
+    }
+    vb_i64 n = A(&a[3]);
+    if (n > 0) {
+        if (wide) { vb_wchar *w = (vb_wchar *)vb_dllarg_ptr(&a[2], (vb_i32)n * 2); if (w) wstr_put(w, (int)n, t); }
+        else put_astr(&a[2], n, t);
+    }
+    return n > 0 ? std::min((vb_i64)t.size(), n - 1) : (vb_i64)t.size();
+}
+static vb_i64 u_GetMenuStringFA(vb_i32 argc, vb_dllarg *a) { return fm_getstring(argc, a, false); }
+static vb_i64 u_GetMenuStringFW(vb_i32 argc, vb_dllarg *a) { return fm_getstring(argc, a, true); }
+static vb_i64 u_GetMenuStateF(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 3) return -1;
+    vb_i64 r;
+    if (fm_menu_state((vb_i32)A(&a[0]), (vb_u32)A(&a[1]), (A(&a[2]) & 0x400) != 0, &r)) return r;
+    return wm_GetMenuState(A(&a[0]), (vb_u32)A(&a[1]), (vb_u32)A(&a[2]));
+}
+static vb_i64 u_GetMenuItemIDF(vb_i32 argc, vb_dllarg *a)
+{
+    if (argc < 2) return -1;
+    vb_i64 r;
+    if (fm_menu_id((vb_i32)A(&a[0]), (vb_u32)A(&a[1]), &r)) return r;
+    return wm_GetMenuItemID(A(&a[0]), (int)A(&a[1]));
+}
+#endif
 static vb_i64 u_TrackPopupMenu(vb_i32 argc, vb_dllarg *a)
 {
     if (argc < 3) return 0;
@@ -7267,6 +7403,13 @@ static vb_apiext api_hook(const char *lib, const char *name)
         { "GetSubMenu", u_GetSubMenu }, { "GetMenuItemCount", u_GetMenuItemCount },
         { "TrackPopupMenu", u_TrackPopupMenu }, { "SetTimer", u_SetTimer }, { "KillTimer", u_KillTimer } };
     for (auto &e : t2) if (!strcmp(e.n, name)) return e.f;
+#ifdef _WIN32
+    /* (Phase 62b) the items of the forms' menus (Linux: apimenu.inc); a menu of Windows goes to user32 */
+    static const struct { const char *n; vb_apiext f; } t3[] = {
+        { "GetMenuStringA", u_GetMenuStringFA }, { "GetMenuString", u_GetMenuStringFA }, { "GetMenuStringW", u_GetMenuStringFW },
+        { "GetMenuState", u_GetMenuStateF }, { "GetMenuItemID", u_GetMenuItemIDF } };
+    for (auto &e : t3) if (!strcmp(e.n, name)) return e.f;
+#endif
     static const struct { const char *n; vb_apiext f; } t[] = {
         { "SetCursorPos", u_SetCursorPos }, { "GetCursorPos", u_GetCursorPos }, { "ClientToScreen", u_ClientToScreen },
         { "ScreenToClient", u_ScreenToClient }, { "MapWindowPoints", u_MapWindowPoints }, { "GetWindowRect", u_GetWindowRect }, { "GetClientRect", u_GetClientRect },
@@ -7787,3 +7930,22 @@ extern "C" void lbf_dump_widgets(void)
     for (QWidget *w : QApplication::topLevelWidgets()) if (w->isVisible()) dump_widget(w, 0);
     fflush(stderr);
 }
+
+#ifdef _WIN32
+/* (Phase 62b) user32's menus (see u_GetMenu) */
+static vb_i64 wm_GetMenu(vb_i64 hwnd) { return (vb_i64)(intptr_t)::GetMenu((HWND)(intptr_t)hwnd); }
+static vb_i64 wm_GetSubMenu(vb_i64 h, int pos) { return (vb_i64)(intptr_t)::GetSubMenu((HMENU)(intptr_t)h, pos); }
+static vb_i64 wm_GetMenuItemCount(vb_i64 h) { return ::GetMenuItemCount((HMENU)(intptr_t)h); }
+static vb_i64 wm_GetMenuString(vb_i64 h, vb_u32 item, void *buf, int n, vb_u32 fl, bool wide)
+{
+    if (wide) return ::GetMenuStringW((HMENU)(intptr_t)h, item, (LPWSTR)buf, n, fl);
+    return ::GetMenuStringA((HMENU)(intptr_t)h, item, (LPSTR)buf, n, fl);
+}
+static vb_i64 wm_GetMenuState(vb_i64 h, vb_u32 item, vb_u32 fl) { return (vb_i64)(vb_i32)::GetMenuState((HMENU)(intptr_t)h, item, fl); }
+static vb_i64 wm_GetMenuItemID(vb_i64 h, int pos) { return (vb_i64)(vb_i32)::GetMenuItemID((HMENU)(intptr_t)h, pos); }
+static vb_i64 wm_SendMessage(vb_i64 h, vb_u32 msg, vb_i64 wp, vb_i64 lp, bool post)
+{
+    if (post) return ::PostMessageW((HWND)(intptr_t)h, msg, (WPARAM)wp, (LPARAM)lp);
+    return (vb_i64)::SendMessageW((HWND)(intptr_t)h, msg, (WPARAM)wp, (LPARAM)lp);
+}
+#endif

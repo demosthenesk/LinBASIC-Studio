@@ -1,0 +1,14 @@
+scenario nonego Form3
+  ev Form_Resize 4800
+  ev GotFocus
+menu before: 2 [&File]1{&New/0} [&Tools]1{&Options/0}
+scaleheight 4800
+embed 0  | 1 False
+show 0  | 1 True
+menu active: 2 [&File]1{&New/0} [&Tools]1{&Options/0}
+scaleheight 4800
+focus text1
+  ev LostFocus
+menu after: 2 [&File]1{&New/0} [&Tools]1{&Options/0}
+scaleheight 4800
+end 0

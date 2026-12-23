@@ -8,6 +8,7 @@
   * writes C that calls the libvbrt runtime.
 """
 import os
+from types import SimpleNamespace
 import re
 from .lexer import VBError
 from .parser import N
@@ -332,6 +333,7 @@ class ClassInfo:
         self.is_form = False
         self.controls = {}               # form: lower control name -> (name, is control array)
         self.ctl_cls = {}                # form: lower control name -> its class (VB.TextBox, Proj.UserCtl)
+        self.ctl_invis = set()           # form: the foreign controls invisible at run time (Phase 62b)
         self.form_root = None            # form: the designer tree of the .frm
         self.form_dir = self.form_enc = None
         self.is_mdi = False
@@ -1517,6 +1519,51 @@ class Compiler:
                     return t['guid'].upper()
         return None
 
+    def ax_members(self, cls):
+        """(Phase 62b) (the names of the members of the default interface of a control of another .ocx, whether one of
+        them is bindable) from its type library (Object= of the .vbp), or None when lbvc does not have it"""
+        cache = self.__dict__.setdefault('_ax_members', {})
+        key = cls.lower()
+        if key in cache:
+            return cache[key]
+        from . import symbols as _sym
+        lib, _, short = cls.rpartition('.')
+        libs = {lib.lower()}
+        if lib.lower().endswith('ctl'):
+            libs.add(lib.lower()[:-3])
+        res = None
+        for doc in _sym.EXT_DOCS:
+            if (doc.get('library') or '').lower() not in libs:
+                continue
+            types = {(t.get('name') or '').lower(): t for t in doc.get('types', [])}
+            co = types.get(short.lower())
+            if not co or co.get('kind') != 'coclass':
+                continue
+            names, bind, seen = set(), False, set()
+            todo = [i['name'] for i in co.get('implements', []) if i.get('default') and not i.get('source')]
+            if not todo:
+                continue
+            # like VB6, only an interface marked nonextensible is checked at compile time: an extensible one
+            # (Forms 2.0, for example) can have members that are not in its type library -> error 438 at run time
+            first = types.get((todo[0] or '').rpartition('.')[2].lower())
+            if not first or 'nonextensible' not in (first.get('flags') or []):
+                break
+            while todo:
+                n = (todo.pop() or '').rpartition('.')[2].lower()
+                if n in seen or n not in types:
+                    continue
+                seen.add(n)
+                t = types[n]
+                for mm in t.get('members', []):
+                    names.add((mm.get('name') or '').lower())
+                    if 'bindable' in (mm.get('flags') or ()):
+                        bind = True
+                todo += [i['name'] for i in t.get('implements', [])]
+            res = (names, bind)
+            break
+        cache[key] = res
+        return res
+
     def check_control(self, ast, c):
         """a warning for a control that the forms runtime does not have (it stays an empty box)"""
         lib, _, cls = c.cls.rpartition('.')
@@ -1622,6 +1669,11 @@ class Compiler:
                             self.err(f"control {c.name}: an array element and a single control with the same name")
                         ci.controls[key] = (c.name, arr)
                         ci.ctl_cls[key] = c.cls
+                        if self.is_ax(c):                # (Phase 62b) a foreign control with no Width / Height in
+                            from .project.source import Property   # the .frm: invisible at run time (VB6 writes none)
+                            have = {it.name.lower() for it in c.items if isinstance(it, Property)}
+                            if 'width' not in have and 'height' not in have:
+                                ci.ctl_invis.add(key)
         for mname, ast in self.modules:          # the Enum types: As Colors is a Long
             for it in ast.items:
                 if it.kind == 'enum':
@@ -5337,9 +5389,17 @@ class ProcGen:
                 'helpcontextid', 'whatsthishelpid', 'cancel', 'default', 'causesvalidation', 'object',
                 'datafield', 'datamember', 'datasource', 'datachanged', 'dataformat', 'showwhatsthis'}
 
-    def static_class(self, base):
+    # (Phase 62b) VB6's Extender of a control of another .ocx (oracle DEV-62b/cmem: vbalGrid, vbalImageList)
+    EXTENDER_AX = {'name', 'index', 'tag', 'parent', 'object', 'left', 'top', 'width', 'height', 'visible', 'container',
+                   'tabindex', 'tabstop', 'tooltiptext', 'helpcontextid', 'whatsthishelpid', 'dragicon', 'dragmode',
+                   'drag', 'move', 'zorder', 'setfocus', 'showwhatsthis', 'causesvalidation'}
+    EXTENDER_INVIS = {'name', 'index', 'tag', 'parent', 'object'}
+    EXTENDER_DATA = {'datafield', 'datasource', 'datamember', 'datachanged', 'dataformat'}
+
+    def static_class(self, base, ax=False):
         """(ClassInfo, is a control) of an expression whose class VB6 knows when it compiles, though it
-        is late bound in C: a user control on the form, a variable As Lib.Class / As UserCtl"""
+        is late bound in C: a user control on the form, a variable As Lib.Class / As UserCtl; ax: also a control of
+        another .ocx (a namespace of its members: check_member)"""
         name = base.base if base.kind == 'apply' else base
         owner = self.cls
         if name.kind == 'member' and name.base.kind in ('name', 'me'):
@@ -5363,6 +5423,13 @@ class ProcGen:
         if (sy is None or sy.kind == 'ctl') and owner:
             if sy is not None:
                 cls = self.c.classes[owner].ctl_cls.get(name.name.lower())
+            if cls and self.c.is_ax(SimpleNamespace(cls=cls)):
+                if ax:                           # (Phase 62b) a control of another .ocx whose type library lbvc has
+                    mem = self.c.ax_members(cls)
+                    if mem is not None:
+                        invis = name.name.lower() in getattr(self.c.classes[owner], 'ctl_invis', ())
+                        return SimpleNamespace(ax=True, members=mem[0], bindable=mem[1], invis=invis), True
+                return None
             if cls and cls.lower() in getattr(self.c, 'uctl_names', ()):
                 proj, _, short = cls.lower().rpartition('.')
                 ci = self.c.classes.get(short) if proj == self.c.project_name.lower() else None
@@ -5418,11 +5485,26 @@ class ProcGen:
 
     def check_member(self, m, node):
         """VB6: Method or data member not found, for a class it binds early"""
-        st = self.static_class(m.base)
+        st = self.static_class(m.base, ax=True)
         if st is None:
             return
         ci, is_ctl = st
         low = m.name.lower()
+        if getattr(ci, 'ax', False):
+            # (Phase 62b, VB6 oracle VB-TESTS/DEV-62b/cmem) a foreign control: the members of its type library and of
+            # VB6's Extender - for a control invisible at run time only Name, Index, Tag, Parent, Object; the data
+            # members only for a control with a bindable property; Cancel / Default (a control that acts like a button:
+            # the registry says it, not the type library) are let through
+            if low in ci.members:
+                return
+            ext = self.EXTENDER_INVIS if ci.invis else self.EXTENDER_AX
+            if low in ext or (not ci.invis and (low in ('cancel', 'default') or
+                                                (ci.bindable and low in self.EXTENDER_DATA))):
+                return
+            if low in ('count', 'ubound', 'lbound', 'item') and m.base.kind == 'name':
+                return                           # (a control array)
+            self.err(f"method or data member not found: {m.name}", node)
+            return
         sy = ci.members.get(low)
         if sy is not None and getattr(sy, 'public', False) and sy.kind in ('var', 'proc', 'prop'):
             return

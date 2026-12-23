@@ -649,10 +649,16 @@ void vb_ole_raise(int err, vb_i32 hr);  /* 31004 31023 31032 with VB6's texts */
 void vb_ole_place(void *p, void *hwnd, int x, int y, int w, int h, int clipw, int cliph);
 int vb_ole_deactivate(void *p);            /* 1: it was in place */
 int vb_ole_inplace(void *p);               /* 0 no, 1 in place, 2 UI active */
-void vb_ole_options(void *p, const char *hostname, int nomenus);
+void vb_ole_options(void *p, const char *hostname, int negotiate);   /* negotiate: NegotiateMenus of the form */
+/* Phase 62b: the form's menus for the shared menu of an object in place (VB6's NegotiatePosition): n entries in the
+   order of the form, level 0 the top menus; flags 1 checked, 2 disabled, 4 separator, 8 has items, 16 hidden; group
+   (top menus) 0 none, 1 left, 2 middle, 3 right; text UTF-8 ("&New\tCtrl+N"). While merged the menus follow at once.
+   cb what 4: the shared menu is on the form (1) or off (0); 5: entry code chosen (WM_COMMAND); 6: entry code opened
+   (WM_INITMENUPOPUP, after the messages already queued, as VB6) */
+void vb_ole_menus(void *p, int n, const int *level, const int *flags, const int *group, const char *const *text);
 int vb_ole_copy(void *p);
 int vb_ole_paste(void *p, int typeallowed);
-int vb_ole_pasteok(int typeallowed);
+int vb_ole_pasteok(void *p, int typeallowed);   /* (p: the control's object - its own copy is not pasteable) */
 int vb_ole_insertdlg(void *p, void *hwnd, int typeallowed, int *icon);   /* 0, -1 Cancel, or VB6's error */
 int vb_ole_pastedlg(void *p, void *hwnd, int typeallowed, int *icon);
 long vb_file_rawio(vb_i32 fileno, int wr, void *p, long n);   /* bytes at the position of a Binary file (it stays) */

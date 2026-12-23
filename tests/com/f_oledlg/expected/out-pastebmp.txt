@@ -1,0 +1,4 @@
+scenario pastebmp
+pasteok False
+pastespecialdlg 31035 Incorrect Clipboard format | 3 [] 0 False
+end 31004

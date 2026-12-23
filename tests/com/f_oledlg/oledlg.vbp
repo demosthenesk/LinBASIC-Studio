@@ -1,0 +1,7 @@
+Type=Exe
+Form=Form1.frm
+Startup="Form1"
+Command32=""
+Name="OleDlg"
+ExeName32="oledlg.exe"
+CompilationType=0

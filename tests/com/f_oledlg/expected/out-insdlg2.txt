@@ -1,0 +1,3 @@
+scenario insdlg2
+insertobjdlg 0  | 3 [] 0 False
+end 31004

@@ -1,0 +1,10 @@
+scenario pasteok2
+  ev Resize
+copy 0  | 1 [Word.Document.8] 0 False
+close 0  | 1 [Word.Document.8] 0 False
+delete 0  | 3 [] 0 True
+  ev Resize
+embedbmp 0  | 1 [Paint.Picture] 0 True
+  ev Resize
+paste 0  | 1 [Word.Document.8] 0 True
+end 0

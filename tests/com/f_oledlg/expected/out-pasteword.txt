@@ -1,0 +1,10 @@
+scenario pasteword
+  ev Resize
+copy 0  | 1 [Word.Document.8] 0 False
+delete 0  | 3 [] 0 True
+pasteok True
+  ev Resize
+pastespecialdlg 0  | 1 [Word.Document.8] 0 True
+object Document 0
+  ev Updated 0
+end 0

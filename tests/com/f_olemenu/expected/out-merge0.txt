@@ -1,0 +1,15 @@
+scenario merge0 Form2
+  ev Form_Resize 4800
+  ev GotFocus
+menu before: 2 [&File]1{&New/0} [&View]1{&Zoom/0}
+scaleheight 4800
+embed 0  | 1 False
+show 0  | 1 True
+menu active: 7 [&Edit]18{Can't &Undo<TAB>Ctrl+Z/1|Can't &Repeat<TAB>Ctrl+Y/1|/2051|...} [&View]15{&Normal/1|&Web Layout/1|&Print Layout/1|...} [&Insert]19{&Break.../1|Page N&umbers.../1|Date and &Time.../1|...} [F&ormat]18{&Font.../1|&Paragraph.../1|Bullets and &Numbering.../1|...} [&Tools]20{&Spelling and Grammar...<TAB>F7/1|&Language/0|&Word Count.../1|...} [T&able]19{Dra&w Table/1|/2051|&Insert/2048|...} [&Help]10{Microsoft Word &Help<TAB>F1/0|Show the &Office Assistant/0|/2051|...}
+scaleheight 4800
+post &Zoom: posted
+focus text1
+  ev LostFocus
+menu after: 2 [&File]1{&New/0} [&View]1{&Zoom/0}
+scaleheight 4800
+end 0

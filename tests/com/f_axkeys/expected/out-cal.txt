@@ -1,0 +1,9 @@
+scenario cal
+  ev Text1_GotFocus
+embed 0 [MSCAL.Calendar.7]
+set 0
+uiactivate 0
+  ev OLE1_GotFocus
+active OLE1
+value 2026-01-24 0
+end 0

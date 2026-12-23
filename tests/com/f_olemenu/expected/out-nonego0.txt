@@ -1,0 +1,14 @@
+scenario nonego0 Form4
+  ev Form_Resize 4800
+  ev GotFocus
+menu before: none
+scaleheight 4800
+embed 0  | 1 False
+show 0  | 1 True
+menu active: none
+scaleheight 4800
+focus text1
+  ev LostFocus
+menu after: none
+scaleheight 4800
+end 0

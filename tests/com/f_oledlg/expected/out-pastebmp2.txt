@@ -1,0 +1,5 @@
+scenario pastebmp2
+pastebmp 31007 Can't paste | 3 [] 0 False
+pastetxt 31007 Can't paste | 3 [] 0 False
+action5 31007 Can't paste | 3 [] 0 False
+end 31004

@@ -1,0 +1,22 @@
+scenario merge Form1
+  ev Form_Resize 4800
+  ev GotFocus
+menu before: 4 [&File]2{&New<TAB>Ctrl+N/0|E&xit/0} [&Edit]1{Cu&t<TAB>Ctrl+X/0} [&Tools]3{&Options<TAB>Ctrl+F1/0|&Checked/8|&Disabled/3} [&Help]1{&About/0}
+scaleheight 4800
+embed 0  | 1 False
+show 0  | 1 True
+menu active: 10 [&File]2{&New<TAB>Ctrl+N/0|E&xit/0} [&Edit]18{Can't &Undo<TAB>Ctrl+Z/1|Can't &Repeat<TAB>Ctrl+Y/1|/2051|...} [&Tools]3{&Options<TAB>Ctrl+F1/0|&Checked/8|&Disabled/3} [&View]15{&Normal/1|&Web Layout/1|&Print Layout/1|...} [&Insert]19{&Break.../1|Page N&umbers.../1|Date and &Time.../1|...} [F&ormat]18{&Font.../1|&Paragraph.../1|Bullets and &Numbering.../1|...} [&Tools]20{&Spelling and Grammar...<TAB>F7/1|&Language/0|&Word Count.../1|...} [T&able]19{Dra&w Table/1|/2051|&Insert/2048|...} [&Help]1{&About/0} [&Help]10{Microsoft Word &Help<TAB>F1/0|Show the &Office Assistant/0|/2051|...}
+scaleheight 4800
+post &Options: posted
+post &New: posted
+popup &Tools: sent
+menu active2: 10 [&File]2{&New<TAB>Ctrl+N/0|E&xit/0} [&Edit]18{Can't &Undo<TAB>Ctrl+Z/1|Can't &Repeat<TAB>Ctrl+Y/1|/2051|...} [&Tools]3{&Options<TAB>Ctrl+F1/0|&Checked/8|&Disabled/3} [&View]15{&Normal/1|&Web Layout/1|&Print Layout/1|...} [&Insert]19{&Break.../1|Page N&umbers.../1|Date and &Time.../1|...} [F&ormat]18{&Font.../1|&Paragraph.../1|Bullets and &Numbering.../1|...} [&Tools]20{&Spelling and Grammar...<TAB>F7/1|&Language/0|&Word Count.../1|...} [T&able]19{Dra&w Table/1|/2051|&Insert/2048|...} [&Help]1{&About/0} [&Help]10{Microsoft Word &Help<TAB>F1/0|Show the &Office Assistant/0|/2051|...}
+  ev click mnuOpt
+  ev click mnuNew
+  ev click mnuTools
+menu active3: 10 [&File]2{&New<TAB>Ctrl+N/0|E&xit/0} [&Edit]18{Can't &Undo<TAB>Ctrl+Z/1|Can't &Repeat<TAB>Ctrl+Y/1|/2051|...} [&Tools]3{&Options<TAB>Ctrl+F1/0|&Checked/0|&Disabled/3} [&View]15{&Normal/1|&Web Layout/1|&Print Layout/1|...} [&Insert]19{&Break.../1|Page N&umbers.../1|Date and &Time.../1|...} [F&ormat]18{&Font.../1|&Paragraph.../1|Bullets and &Numbering.../1|...} [&Tools]20{&Spelling and Grammar...<TAB>F7/1|&Language/0|&Word Count.../1|...} [T&able]19{Dra&w Table/1|/2051|&Insert/2048|...} [&Help]1{&About/0} [&Help]10{Microsoft Word &Help<TAB>F1/0|Show the &Office Assistant/0|/2051|...}
+focus text1
+  ev LostFocus
+menu after: 4 [&File]2{&New<TAB>Ctrl+N/0|E&xit/0} [&Edit]1{Cu&t<TAB>Ctrl+X/0} [&Tools]3{&Options<TAB>Ctrl+F1/0|&Checked/0|&Disabled/3} [&Help]1{&About/0}
+scaleheight 4800
+end 0

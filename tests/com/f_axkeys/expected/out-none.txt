@@ -1,0 +1,4 @@
+scenario none
+  ev Text1_GotFocus
+active Text1
+end 31004

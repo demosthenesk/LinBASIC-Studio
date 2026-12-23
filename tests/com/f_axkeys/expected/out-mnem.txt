@@ -1,0 +1,9 @@
+scenario mnem
+  ev Text1_GotFocus
+  ev CommandButton1_Click
+  ev CommandButton1_GotFocus
+  ev TextBox1_GotFocus
+  ev Command1_Click
+  ev Command1_GotFocus
+active Command1
+end 31004

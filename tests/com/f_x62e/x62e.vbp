@@ -1,0 +1,11 @@
+Type=Exe
+Reference=*\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\Windows\system32\stdole2.tlb#OLE Automation
+Object={E910F8E1-8996-4EE9-90F1-3E7C64FA9829}#1.1#0; vbaListView6.ocx
+Object={1C4D3904-8E59-437B-A010-B3CE69588807}#1.0#0; vbalColumnTreeView6.ocx
+Object={4A3A29A4-F2E3-11D3-B06C-00500427A693}#3.0#0; vbalDDFm6.ocx
+Form=Form1.frm
+Startup="Form1"
+Command32=""
+Name="X62e"
+ExeName32="x62e.exe"
+CompilationType=0

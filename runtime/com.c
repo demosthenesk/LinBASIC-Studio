@@ -241,10 +241,12 @@ int vb_ole_render(void *p, int icon, int w, int h, int x, int y, int cw, int ch,
 void vb_ole_place(void *p, void *hwnd, int x, int y, int w, int h, int clipw, int cliph) { (void)p; (void)hwnd; (void)x; (void)y; (void)w; (void)h; (void)clipw; (void)cliph; }
 int vb_ole_deactivate(void *p) { (void)p; return 0; }
 int vb_ole_inplace(void *p) { (void)p; return 0; }
-void vb_ole_options(void *p, const char *hostname, int nomenus) { (void)p; (void)hostname; (void)nomenus; }
+void vb_ole_options(void *p, const char *hostname, int negotiate) { (void)p; (void)hostname; (void)negotiate; }
+void vb_ole_menus(void *p, int n, const int *level, const int *flags, const int *group, const char *const *text)
+{ (void)p; (void)n; (void)level; (void)flags; (void)group; (void)text; }
 int vb_ole_copy(void *p) { (void)p; return 31004; }
 int vb_ole_paste(void *p, int typeallowed) { (void)p; (void)typeallowed; return 31007; }
-int vb_ole_pasteok(int typeallowed) { (void)typeallowed; return 0; }
+int vb_ole_pasteok(void *p, int typeallowed) { (void)p; (void)typeallowed; return 0; }
 int vb_ole_insertdlg(void *p, void *hwnd, int typeallowed, int *icon) { (void)p; (void)hwnd; (void)typeallowed; (void)icon; return 31023; }
 int vb_ole_pastedlg(void *p, void *hwnd, int typeallowed, int *icon) { (void)p; (void)hwnd; (void)typeallowed; (void)icon; return 31007; }
 void vb_ole_raise(int err, vb_i32 hr)
@@ -366,7 +368,7 @@ typedef struct comobj {
     IUnknown *unk;
     ITypeInfo *ti; int ti_tried;                /* its type information: which parameters are ByRef */
     struct { const char *iid; IUnknown *p; } *ifs; int nifs;   /* early binding: its interfaces (QueryInterface) */
-    struct { DISPID id; WORD flags; int argc; unsigned mask, vmask; } *refs; int nrefs;
+    struct { DISPID id; WORD flags; int argc; unsigned mask, vmask; VARTYPE pt[32]; } *refs; int nrefs;
     VARIANT *each; ULONG neach;                 /* For Each: what _NewEnum gave */
     struct evsink *sink;                        /* WithEvents: the sink connected to its events */
     IUnknown *given;                            /* the pointer it was made from, when not its IUnknown (a reference) */
@@ -916,11 +918,12 @@ static DISPID com_dispid(comobj *c, const char *name, HRESULT *hr)
 
 /* the parameters of a member that are ByRef (bit i: the i-th argument), from the type information of the object;
    (unsigned)-1: not known (no type information, or not that member) */
-static unsigned byref_mask(comobj *c, DISPID id, WORD flags, vb_i32 argc, unsigned *vmask)
+static unsigned byref_mask(comobj *c, DISPID id, WORD flags, vb_i32 argc, unsigned *vmask, VARTYPE *pt)
 {
     *vmask = 0;
+    memset(pt, 0, sizeof(VARTYPE) * 32);
     for (int i = 0; i < c->nrefs; i++)
-        if (c->refs[i].id == id && c->refs[i].flags == flags && c->refs[i].argc == argc) { *vmask = c->refs[i].vmask; return c->refs[i].mask; }
+        if (c->refs[i].id == id && c->refs[i].flags == flags && c->refs[i].argc == argc) { *vmask = c->refs[i].vmask; memcpy(pt, c->refs[i].pt, sizeof(VARTYPE) * 32); return c->refs[i].mask; }
     if (!c->ti_tried) {
         c->ti_tried = 1;
         if (FAILED(IDispatch_GetTypeInfo(c->disp, 0, LOCALE_USER_DEFAULT, &c->ti))) c->ti = 0;
@@ -945,6 +948,7 @@ static unsigned byref_mask(comobj *c, DISPID id, WORD flags, vb_i32 argc, unsign
                               e->tdesc.lptdesc->vt != VT_USERDEFINED) || (vt == VT_PTR && e->tdesc.lptdesc &&
                               e->tdesc.lptdesc->vt == VT_PTR);
                     if (ref) mask |= 1u << n;
+                    if (vt == VT_PTR && e->tdesc.lptdesc) pt[n] = e->tdesc.lptdesc->vt;   /* (its type: Phase 62b) */
                     if (vt == VT_PTR && e->tdesc.lptdesc && e->tdesc.lptdesc->vt == VT_VARIANT) *vmask |= 1u << n;
                     n++;
                 }
@@ -955,7 +959,7 @@ static unsigned byref_mask(comobj *c, DISPID id, WORD flags, vb_i32 argc, unsign
     }
     void *nt = realloc(c->refs, sizeof *c->refs * (size_t)(c->nrefs + 1));
     if (nt) { c->refs = nt; c->refs[c->nrefs].id = id; c->refs[c->nrefs].flags = flags; c->refs[c->nrefs].argc = argc;
-              c->refs[c->nrefs].mask = mask; c->refs[c->nrefs].vmask = *vmask; c->nrefs++; }
+              c->refs[c->nrefs].mask = mask; c->refs[c->nrefs].vmask = *vmask; memcpy(c->refs[c->nrefs].pt, pt, sizeof(VARTYPE) * 32); c->nrefs++; }
     return mask;
 }
 
@@ -987,7 +991,9 @@ static vbvar com_invoke(comobj *c, DISPID id, WORD flags, vb_i32 argc, vbvar *ar
     int cbn = com_cbn;                          /* (CallByName) */
     com_cbn = 0;
     unsigned vmask = 0;
-    unsigned mask = byref ? byref_mask(c, id, flags, argc, &vmask) : 0;
+    VARTYPE pt[32];
+    memset(pt, 0, sizeof pt);
+    unsigned mask = byref ? byref_mask(c, id, flags, argc, &vmask, pt) : 0;
     VARIANT *vals = (VARIANT *)calloc((size_t)(argc ? argc : 1), sizeof(VARIANT));
     VARIANT *args = (VARIANT *)calloc((size_t)(argc ? argc : 1), sizeof(VARIANT));
     VARIANT *before = (VARIANT *)calloc((size_t)(argc ? argc : 1), sizeof(VARIANT));
@@ -1000,6 +1006,14 @@ static vbvar com_invoke(comobj *c, DISPID id, WORD flags, vb_i32 argc, vbvar *ar
         int pass_ref = byref && !(flags & (DISPATCH_PROPERTYPUT | DISPATCH_PROPERTYPUTREF) && i == argc - 1) &&
                        v->vt != VT_EMPTY && v->vt != VT_NULL && v->vt != VT_ERROR &&
                        (mask == (unsigned)-1 || (i < 32 && (mask >> i) & 1));
+        if (pass_ref && i < 32 && pt[i] && pt[i] != v->vt && !(v->vt & VT_ARRAY) &&
+            (pt[i] == VT_I2 || pt[i] == VT_I4 || pt[i] == VT_R4 || pt[i] == VT_R8 || pt[i] == VT_CY || pt[i] == VT_DATE ||
+             pt[i] == VT_BSTR || pt[i] == VT_BOOL || pt[i] == VT_UI1)) {
+            /* (Phase 62b) a ByRef parameter of another type (Width As Single of vbaListView6's Columns.Add given 1500):
+               a temporary of its type, as VB6's early binding makes one - DispInvoke takes no other (80020005) */
+            VARIANT cv; ole.VariantInit(&cv);
+            if (SUCCEEDED(ole.VariantChangeType(&cv, v, 0, pt[i]))) { ole.VariantClear(v); *v = cv; }
+        }
         before[i] = *v;                         /* (its bits: what the server changes is copied back) */
         int var_ref = byref && i < 32 && ((vmask >> i) & 1) && v->vt != VT_ERROR &&
                       !(flags & (DISPATCH_PROPERTYPUT | DISPATCH_PROPERTYPUTREF) && i == argc - 1);
@@ -1114,6 +1128,31 @@ static vbvar mshtml_typed(comobj *c, DISPID id, vbvar r)
     return n ? vb_v_obj(n) : r;
 }
 
+/* (Phase 62b) the number of parameters of a property get / method of the object's type information (without the
+   retval and lcid ones), or -1 */
+static int com_nparams(comobj *c, DISPID id)
+{
+    if (!c->ti_tried) {
+        c->ti_tried = 1;
+        if (FAILED(IDispatch_GetTypeInfo(c->disp, 0, LOCALE_USER_DEFAULT, &c->ti))) c->ti = 0;
+    }
+    int r = -1;
+    TYPEATTR *ta = 0;
+    if (!c->ti || FAILED(ITypeInfo_GetTypeAttr(c->ti, &ta)) || !ta) return -1;
+    for (UINT k = 0; k < ta->cFuncs; k++) {
+        FUNCDESC *fd = 0;
+        if (FAILED(ITypeInfo_GetFuncDesc(c->ti, k, &fd)) || !fd) continue;
+        if (fd->memid == id && (fd->invkind == INVOKE_FUNC || fd->invkind == INVOKE_PROPERTYGET)) {
+            int n = 0;
+            for (SHORT p = 0; p < fd->cParams; p++)
+                if (!(fd->lprgelemdescParam[p].paramdesc.wParamFlags & (PARAMFLAG_FLCID | PARAMFLAG_FRETVAL))) n++;
+            r = fd->cParamsOpt == -1 ? 99 : n;
+        }
+        ITypeInfo_ReleaseFuncDesc(c->ti, fd);
+    }
+    ITypeInfo_ReleaseTypeAttr(c->ti, ta);
+    return r;
+}
 static vbvar com_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
 {
     comobj *c = (comobj *)o;
@@ -1133,6 +1172,13 @@ static vbvar com_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     }
     if (c->dti && (kind == VBM_GET || kind == VBM_METHOD))   /* (MSHTML: the native object, Phase 61) */
         return mshtml_typed(c, id, com_invoke(c, id, flags, argc, argv, 1));
+    if (argc > 0 && (kind == VBM_GET || kind == VBM_METHOD) && com_nparams(c, id) == 0) {
+        /* (Phase 62b) lvw.Columns(1) / ListItems("K3") of vbaListView6: a property of no parameters, the arguments
+           for the default member of what it gives - as VB6 binds it from the type library */
+        vbvar r = com_invoke(c, id, flags, 0, 0, 1);
+        if (vb_errpend || r.vt != VT_DISPATCH || !r.u.o) return r;
+        return vb_late_o(r.u.o, "", kind, argc, argv);   /* (r: a temporary of the statement) */
+    }
     return com_invoke(c, id, flags, argc, argv, 1);
 }
 
@@ -3449,7 +3495,56 @@ AXS_UNK(IOleControlSite, ocs)
 AXS_UNK(IDispatch, amb)
 static HRESULT STDMETHODCALLTYPE axs_SaveObject(IOleClientSite *This) { (void)This; return S_OK; }
 static HRESULT STDMETHODCALLTYPE axs_GetMoniker(IOleClientSite *This, DWORD a, DWORD w, IMoniker **m) { (void)This; (void)a; (void)w; if (m) *m = 0; return E_NOTIMPL; }
-static HRESULT STDMETHODCALLTYPE axs_GetContainer(IOleClientSite *This, IOleContainer **c) { (void)This; if (c) *c = 0; return E_NOINTERFACE; }
+/* (Phase 62b) the container of a control: an IOleContainer whose IDispatch is the form the control is on (Extender.Parent)
+   - VB6's UserControl.Parent (vbAccelerator's DropDownClient: UserControl.Parent.hwnd in its ReadProperties; without
+   it error 80004002 in the control and the next controls of the form could not be made) */
+typedef struct { const IOleContainerVtbl *vt; LONG refs; vbobj form; } axcont;
+static const GUID g_IID_IParseDisplayName = { 0x0000011A, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
+static const GUID g_IID_IOleContainer = { 0x0000011B, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
+static HRESULT STDMETHODCALLTYPE axc_qi(IOleContainer *This, REFIID r, void **pv)
+{
+    axcont *c = (axcont *)This;
+    if (IsEqualGUID(r, &g_IID_IUnknown) || IsEqualGUID(r, &g_IID_IParseDisplayName) || IsEqualGUID(r, &g_IID_IOleContainer)) {
+        *pv = This; InterlockedIncrement(&c->refs); return S_OK;
+    }
+    if (IsEqualGUID(r, &g_IID_IDispatch) && c->form) { *pv = ccw_of(c->form); return *pv ? S_OK : E_NOINTERFACE; }
+    *pv = 0; return E_NOINTERFACE;
+}
+static ULONG STDMETHODCALLTYPE axc_ar(IOleContainer *This) { return (ULONG)InterlockedIncrement(&((axcont *)This)->refs); }
+static ULONG STDMETHODCALLTYPE axc_rl(IOleContainer *This)
+{
+    axcont *c = (axcont *)This;
+    LONG n = InterlockedDecrement(&c->refs);
+    if (!n) { if (c->form) vb_orelease(c->form); free(c); }
+    return (ULONG)n;
+}
+static HRESULT STDMETHODCALLTYPE axc_parse(IOleContainer *This, IBindCtx *b, LPOLESTR n, ULONG *e, IMoniker **m)
+{ (void)This; (void)b; (void)n; (void)e; if (m) *m = 0; return E_NOTIMPL; }
+static HRESULT STDMETHODCALLTYPE axc_enum(IOleContainer *This, DWORD f, IEnumUnknown **e) { (void)This; (void)f; if (e) *e = 0; return E_NOTIMPL; }
+static HRESULT STDMETHODCALLTYPE axc_lock(IOleContainer *This, BOOL l) { (void)This; (void)l; return S_OK; }
+static const IOleContainerVtbl axc_vtbl = { axc_qi, axc_ar, axc_rl, axc_parse, axc_enum, axc_lock };
+static HRESULT ax_container_of(vbobj ext, IOleContainer **out)
+{
+    *out = 0;
+    if (!ext) return E_NOINTERFACE;
+    vb_i32 mk = vb_mark();
+    void *stash = vb_err_stash();
+    vbvar f = vb_late_o(ext, "parent", VBM_GET, 0, 0);
+    vbobj fo = !vb_errpend && f.vt == VT_DISPATCH ? f.u.o : 0;
+    if (vb_errpend) vb_err_clear_pending();
+    vb_err_unstash(stash);
+    axcont *c = fo ? (axcont *)calloc(1, sizeof *c) : 0;
+    if (c) { c->vt = &axc_vtbl; c->refs = 1; c->form = fo; vb_oaddref(fo); }
+    vb_release(mk);
+    if (!c) return E_NOINTERFACE;
+    *out = (IOleContainer *)c;
+    return S_OK;
+}
+static HRESULT STDMETHODCALLTYPE axs_GetContainer(IOleClientSite *This, IOleContainer **c)
+{
+    if (!c) return E_POINTER;
+    return ax_container_of(AXS(This, cs)->ext, c);
+}
 static HRESULT STDMETHODCALLTYPE axs_ShowObject(IOleClientSite *This) { (void)This; return S_OK; }
 static HRESULT STDMETHODCALLTYPE axs_OnShowWindow(IOleClientSite *This, BOOL b) { (void)This; (void)b; return S_OK; }
 static HRESULT STDMETHODCALLTYPE axs_RequestNewObjectLayout(IOleClientSite *This) { (void)This; return E_NOTIMPL; }
@@ -3738,6 +3833,8 @@ typedef HRESULT (STDMETHODCALLTYPE *ax_gec_fn)(IOleControlSite *, IDispatch **);
 typedef HRESULT (STDMETHODCALLTYPE *ax_tc_fn)(IOleControlSite *, POINTL *, POINTF *, DWORD);
 typedef HRESULT (STDMETHODCALLTYPE *ax_ta_fn)(IOleControlSite *, MSG *, DWORD);
 static struct { void **vt; ax_gec_fn orig; ax_tc_fn tc; ax_ta_fn ta; } ax_gecs[4]; static int nax_gecs;
+typedef HRESULT (STDMETHODCALLTYPE *ax_gc_fn)(IOleClientSite *, IOleContainer **);
+static struct { void **vt; ax_gc_fn orig; } ax_gcs[4]; static int nax_gcs;   /* (Phase 62b: GetContainer) */
 static vb_axc *ax_of_hwnd(HWND h);
 static int ax_tab_done;                         /* the site moved the focus for this Tab (ax_getmsg: not again) */
 static struct { HWND hw; vbobj ext; } *ax_xs; static int nax_xs, cap_ax_xs;
@@ -3793,11 +3890,45 @@ static HRESULT STDMETHODCALLTYPE ax_ta_hook(IOleControlSite *This, MSG *m, DWORD
     for (int i = 0; i < nax_gecs; i++) if (ax_gecs[i].vt == vt && ax_gecs[i].ta) return ax_gecs[i].ta(This, m, mods);
     return S_FALSE;
 }
+/* GetContainer of AtlAxWin's site: for a site in the window of one of our controls, the container whose IDispatch is
+   its form (UserControl.Parent, as VB6's site), the others as ATL (Phase 62b) */
+static HRESULT STDMETHODCALLTYPE ax_gc_hook(IOleClientSite *This, IOleContainer **c)
+{
+    HWND hw = 0;
+    IOleWindow *ow = 0;
+    if (nax_xs && SUCCEEDED(IOleClientSite_QueryInterface(This, &g_IID_IOleWindow, (void **)&ow)) && ow) {
+        if (FAILED(IOleWindow_GetWindow(ow, &hw))) hw = 0;
+        IOleWindow_Release(ow);
+    }
+    for (int i = 0; hw && i < nax_xs; i++)
+        if (ax_xs[i].hw == hw) { if (!c) return E_POINTER; return ax_container_of(ax_xs[i].ext, c); }
+    void **vt = *(void ***)This;
+    for (int i = 0; i < nax_gcs; i++) if (ax_gcs[i].vt == vt) return ax_gcs[i].orig(This, c);
+    if (c) *c = 0;
+    return E_NOINTERFACE;
+}
+static void ax_gc_patch(IUnknown *host)
+{
+    IOleClientSite *cs = 0;
+    if (FAILED(IUnknown_QueryInterface(host, &g_IID_IOleClientSite, (void **)&cs)) || !cs) return;
+    void **vt = *(void ***)cs;
+    IOleClientSite_Release(cs);
+    ax_gc_fn hook = ax_gc_hook;
+    void *hp; memcpy(&hp, &hook, sizeof hp);
+    DWORD old;
+    if (vt[5] == hp || nax_gcs >= 4 || !VirtualProtect(&vt[5], sizeof(void *), PAGE_EXECUTE_READWRITE, &old)) return;
+    ax_gcs[nax_gcs].vt = vt;                    /* (QueryInterface, AddRef, Release, SaveObject, GetMoniker, GetContainer) */
+    memcpy(&ax_gcs[nax_gcs].orig, &vt[5], sizeof(void *));
+    vt[5] = hp;
+    VirtualProtect(&vt[5], sizeof(void *), old, &old);
+    nax_gcs++;
+}
 /* (1: the window hw of a control gives ext as its Extender) */
 static int ax_xsite(HWND hw, vbobj ext)
 {
     IUnknown *host = 0; IOleControlSite *s = 0;
     if (!ext || FAILED(atl.AtlAxGetHost(hw, &host)) || !host) return 0;
+    ax_gc_patch(host);
     if (FAILED(IUnknown_QueryInterface(host, &g_IID_IOleControlSite, (void **)&s))) s = 0;
     IUnknown_Release(host);
     if (!s) return 0;
@@ -4125,8 +4256,76 @@ static LRESULT CALLBACK ax_callwnd(int code, WPARAM wp, LPARAM lp)
     }
     return CallNextHookEx(hk_call, code, wp, lp);
 }
+/* (Phase 62b) the objects of OLE containers that are UI active in place (IOleInPlaceFrame::SetActiveObject): a key in
+   the window of one of them goes to its IOleInPlaceActiveObject::TranslateAccelerator first, as VB6's container does -
+   an in-process server (the Calendar control in an OLE container: its arrows, VB6 oracle DEV-62b/axkeys "cal") */
+static IOleInPlaceActiveObject *ole_aos[16]; static int nole_aos;
+static void ax_hooks_on(void);
+static void ax_ole_active(IOleInPlaceActiveObject *ao, int on)
+{
+    int i;
+    for (i = 0; i < nole_aos && ole_aos[i] != ao; i++) ;
+    if (on && i == nole_aos && nole_aos < 16) { IOleInPlaceActiveObject_AddRef(ao); ole_aos[nole_aos++] = ao; ax_hooks_on(); }
+    if (!on && i < nole_aos) { IOleInPlaceActiveObject_Release(ao); ole_aos[i] = ole_aos[--nole_aos]; }
+}
+static int ax_ole_translate(MSG *m)
+{
+    for (int i = 0; i < nole_aos; i++) {
+        HWND w = 0;
+        if (FAILED(IOleInPlaceActiveObject_GetWindow(ole_aos[i], &w)) || !w) continue;
+        if (m->hwnd == w || IsChild(w, m->hwnd)) return IOleInPlaceActiveObject_TranslateAccelerator(ole_aos[i], m) == S_OK;
+    }
+    return 0;
+}
+/* (Phase 62b) Alt+key: the mnemonic of an ActiveX control of the form (IOleControl::GetControlInfo, OnMnemonic), as
+   VB6 (oracle DEV-62b/axkeys "mnem": a Forms 2.0 CommandButton's Accelerator clicks it, then it has the focus; a Label's
+   gives the focus to the control after it in the Tab order) */
+static int ax_mnemonic(MSG *m)
+{
+    static const GUID iid_ioc = { 0xB196B288, 0xBAB4, 0x101A, { 0xB6, 0x9C, 0x00, 0xAA, 0x00, 0x34, 0x1D, 0x07 } };
+    if (m->message != WM_SYSKEYDOWN || m->wParam == VK_MENU || !m->hwnd) return 0;
+    HWND root = GetAncestor(m->hwnd, GA_ROOT);
+    int ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0, shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+    for (int i = 0; i < naxs; i++) {
+        vb_axc *a = axs[i];
+        if (!a->unk || !a->hwnd || GetAncestor(a->hwnd, GA_ROOT) != root || !IsWindowVisible(a->hwnd) || !IsWindowEnabled(a->hwnd)) continue;
+        IOleControl *oc = 0;
+        if (FAILED(IUnknown_QueryInterface(a->unk, &iid_ioc, (void **)&oc)) || !oc) continue;
+        CONTROLINFO ci; memset(&ci, 0, sizeof ci); ci.cb = sizeof ci;
+        int hit = 0;
+        if (SUCCEEDED(IOleControl_GetControlInfo(oc, &ci)) && ci.hAccel && ci.cAccel) {
+            ACCEL ac[32];
+            int n = CopyAcceleratorTableW(ci.hAccel, ac, ci.cAccel < 32 ? ci.cAccel : 32);
+            for (int k = 0; k < n && !hit; k++) {
+                if (!(ac[k].fVirt & FALT)) continue;
+                int key = (ac[k].fVirt & FVIRTKEY) ? ac[k].key : (int)(WORD)(ULONG_PTR)CharUpperW((LPWSTR)(ULONG_PTR)ac[k].key);
+                hit = key == (int)m->wParam && ((ac[k].fVirt & FCONTROL) != 0) == ctrl && (!(ac[k].fVirt & FVIRTKEY) ||
+                      ((ac[k].fVirt & FSHIFT) != 0) == shift);
+            }
+        }
+        if (hit) {
+            IOleObject *oo = 0; DWORD misc = 0;
+            if (SUCCEEDED(IUnknown_QueryInterface(a->unk, &g_IID_IOleObject, (void **)&oo)) && oo) {
+                if (FAILED(IOleObject_GetMiscStatus(oo, DVASPECT_CONTENT, &misc))) misc = 0;
+                IOleObject_Release(oo);
+            }
+            if (misc & OLEMISC_ACTSLIKELABEL) { if (a->fcb) a->fcb(a->fctx, 5); }   /* the next control */
+            else {
+                IOleControl_OnMnemonic(oc, m);
+                if (a->fcb && !(misc & (OLEMISC_NOUIACTIVATE | OLEMISC_INVISIBLEATRUNTIME))) a->fcb(a->fctx, 4);
+            }
+        }
+        IOleControl_Release(oc);
+        if (hit) return 1;
+    }
+    return 0;
+}
 static LRESULT CALLBACK ax_getmsg(int code, WPARAM wp, LPARAM lp)
 {
+    if (code == HC_ACTION && wp == PM_REMOVE && nole_aos) {
+        MSG *m = (MSG *)lp;
+        if (m->message >= WM_KEYFIRST && m->message <= WM_KEYLAST && ax_ole_translate(m)) m->message = WM_NULL;
+    }
     if (code == HC_ACTION && wp == PM_REMOVE && naxs) {
         MSG *m = (MSG *)lp;
         if (m->message >= WM_KEYFIRST && m->message <= WM_KEYLAST) {
@@ -4166,9 +4365,22 @@ static LRESULT CALLBACK ax_getmsg(int code, WPARAM wp, LPARAM lp)
                     m->message = WM_NULL;       /* (the form's: not the control's window) */
                 }
             }
+            if (m->message == WM_SYSKEYDOWN && ax_mnemonic(m)) m->message = WM_NULL;
+            else if ((m->message == WM_SYSKEYDOWN || m->message == WM_SYSKEYUP) && m->wParam != VK_MENU && a) {
+                /* (Phase 62b) Alt+key in a control that does not take it: the form's own mnemonics (a VB CommandButton's
+                   &Go, VB6 oracle DEV-62b/axkeys "mnem" from a Forms 2.0 TextBox) - the message to the form's window,
+                   where Qt has its shortcuts */
+                HWND root = GetAncestor(m->hwnd, GA_ROOT);
+                if (root) m->hwnd = root;
+            }
         }
     }
     return CallNextHookEx(hk_msg, code, wp, lp);
+}
+static void ax_hooks_on(void)
+{
+    if (!hk_call) hk_call = SetWindowsHookExW(WH_CALLWNDPROC, ax_callwnd, 0, GetCurrentThreadId());
+    if (!hk_msg) hk_msg = SetWindowsHookExW(WH_GETMESSAGE, ax_getmsg, 0, GetCurrentThreadId());
 }
 
 int vb_ax_focus_events(void *ax, void (*fn)(void *ctx, int what), void *ctx)
@@ -4557,6 +4769,10 @@ static struct {
     HRESULT (WINAPI *OleCreateLinkFromData)(LPDATAOBJECT, REFIID, DWORD, LPFORMATETC, LPOLECLIENTSITE, LPSTORAGE, LPVOID *);
     HRESULT (WINAPI *OleSetMenuDescriptor)(HOLEMENU, HWND, HWND, LPOLEINPLACEFRAME, LPOLEINPLACEACTIVEOBJECT);
     HRESULT (WINAPI *OleCreateDefaultHandler)(REFCLSID, LPUNKNOWN, REFIID, LPVOID *);
+    /* Phase 62b */
+    HRESULT (WINAPI *OleIsCurrentClipboard)(LPDATAOBJECT);
+    HRESULT (WINAPI *OleFlushClipboard)(void);
+    void (WINAPI *ReleaseStgMedium)(LPSTGMEDIUM);
 } ol;
 
 static int ol_load(void)
@@ -4573,6 +4789,7 @@ static int ol_load(void)
     GETO(StgOpenStorageOnILockBytes);
     GETO(OleRun); GETO(OleSetClipboard); GETO(OleGetClipboard); GETO(OleQueryCreateFromData); GETO(OleQueryLinkFromData);
     GETO(OleCreateFromData); GETO(OleCreateLinkFromData); GETO(OleSetMenuDescriptor); GETO(OleCreateDefaultHandler);
+    GETO(OleIsCurrentClipboard); GETO(OleFlushClipboard); GETO(ReleaseStgMedium);
 #undef GETO
     ol.state = 1;
     return 1;
@@ -4603,7 +4820,15 @@ typedef struct vb_ole {
     IOleInPlaceActiveObject *ao;                /* while UI active (SetActiveObject) */
     int uiactive;
     HMENU oldmenu; int menuset;                 /* the form's menu before the server's shared one */
-    int nomenus;                                /* the form keeps its own menus (NegotiateMenus False) */
+    int nonego;                                 /* NegotiateMenus False: the form keeps its own menus, the server's
+                                                   are not shown (VB6 oracle DEV-62b/olemenu nonego, nonego0) */
+    /* Phase 62b: the form's menus merged into the shared menu (VB6's NegotiatePosition; oracle DEV-62b/olemenu) */
+    struct { int level, flags, group; WCHAR *text; } *ment; int nment;
+    HMENU tpop[64]; int tent[64]; int ntpop;    /* the top menus put into the shared menu (0: a command item) */
+    HMENU pops[256]; int pent[256]; int npops;  /* every popup of ours, its entry (WM_INITMENUPOPUP) */
+    HMENU shared;                               /* the server's shared menu on the form now */
+    int subclassed;
+    IDataObject *xfer;                          /* (Phase 62b) what Copy put on the clipboard (ole_xfer) */
     int quiet;                                  /* inside our own calls: the object's notifications are not events */
     DWORD dconn;                                /* IDataObject::DAdvise */
     WCHAR app[128];                             /* HostName (SetHostNames' container app) */
@@ -4716,6 +4941,99 @@ static HRESULT STDMETHODCALLTYPE ips_getcontext(IOleInPlaceSite *This, IOleInPla
     return S_OK;
 }
 static HRESULT STDMETHODCALLTYPE ips_scroll(IOleInPlaceSite *This, SIZE s) { (void)This; (void)s; return E_NOTIMPL; }
+/* ---- Phase 62b: the form's menus in the shared menu (VB6 oracle DEV-62b/olemenu with Word 2000: the top menus of
+   NegotiatePosition 1 Left go into the container's File group, 2 Middle into its Container group - after the server's
+   Edit -, 3 Right into its Window group - before the server's Help -, 0 None and hidden ones are left out; a command
+   of the form's menus while merged is its Click; the opening of one of its menus is the Click of that menu, after the
+   messages already queued; NegotiateMenus False: no menus of the server). Our popups are kept here; the form's frame
+   window is subclassed while the shared menu is on it (WM_COMMAND, WM_INITMENUPOPUP of ours). */
+#define OLE_MENU_BASE 0x6200
+static void ole_menus_destroy(vb_ole *o)
+{
+    for (int k = 0; k < o->ntpop; k++) if (o->tpop[k] && IsMenu(o->tpop[k])) DestroyMenu(o->tpop[k]);   /* (and its submenus) */
+    o->ntpop = 0; o->npops = 0;
+}
+static void ole_menus_free(vb_ole *o)
+{
+    ole_menus_destroy(o);
+    for (int i = 0; i < o->nment; i++) free(o->ment[i].text);
+    free(o->ment); o->ment = 0; o->nment = 0;
+}
+static UINT ole_mstate(vb_ole *o, int i)
+{
+    UINT f = 0;
+    if (o->ment[i].flags & 1) f |= MF_CHECKED;
+    if (o->ment[i].flags & 2) f |= MF_GRAYED | MF_DISABLED;   /* (VB6's merged menu: state 3) */
+    return f;
+}
+/* the items of entry i (a popup of ours) appended to pop */
+static void ole_mfill(vb_ole *o, HMENU pop, int i)
+{
+    int lv = o->ment[i].level;
+    for (int j = i + 1; j < o->nment && o->ment[j].level > lv; j++) {
+        if (o->ment[j].level != lv + 1 || (o->ment[j].flags & 16)) continue;   /* (deeper: in its own popup; hidden) */
+        if (o->ment[j].flags & 4) { AppendMenuW(pop, MF_SEPARATOR, 0, 0); continue; }
+        if (o->ment[j].flags & 8) {
+            HMENU sub = CreatePopupMenu();
+            if (!sub) continue;
+            if (o->npops < 256) { o->pops[o->npops] = sub; o->pent[o->npops++] = j; }
+            ole_mfill(o, sub, j);
+            AppendMenuW(pop, MF_POPUP | MF_STRING | ole_mstate(o, j), (UINT_PTR)sub, o->ment[j].text);
+        } else AppendMenuW(pop, MF_STRING | ole_mstate(o, j), OLE_MENU_BASE + j, o->ment[j].text);
+    }
+}
+static int ole_mpos(HMENU m, HMENU pop, UINT id)   /* the position of our top item in the shared menu */
+{
+    int n = GetMenuItemCount(m);
+    for (int i = 0; i < n; i++) {
+        HMENU s = GetSubMenu(m, i);
+        if (pop ? s == pop : (!s && GetMenuItemID(m, i) == id)) return i;
+    }
+    return -1;
+}
+static LRESULT CALLBACK ole_frame_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
+{
+    static UINT popmsg;
+    if (!popmsg) popmsg = RegisterWindowMessageW(L"LbOleMenuPopup");
+    WNDPROC old = (WNDPROC)GetPropW(h, L"LbOleMenuOld");
+    vb_ole *o = (vb_ole *)GetPropW(h, L"LbOleMenu");
+    if (o && o->cb) {
+        if (msg == WM_COMMAND && HIWORD(wp) == 0 && LOWORD(wp) >= OLE_MENU_BASE && LOWORD(wp) < OLE_MENU_BASE + o->nment) {
+            o->cb(o->ctx, 5, LOWORD(wp) - OLE_MENU_BASE);
+            return 0;
+        }
+        if (msg == WM_INITMENUPOPUP) {
+            for (int k = 0; k < o->npops; k++)
+                if (o->pops[k] == (HMENU)wp) { PostMessageW(h, popmsg, (WPARAM)o->pent[k], 0); break; }
+        }
+        if (msg == popmsg && msg) { o->cb(o->ctx, 6, (int)wp); return 0; }
+    }
+    return old ? CallWindowProcW(old, h, msg, wp, lp) : DefWindowProcW(h, msg, wp, lp);
+}
+static void ole_subclass(vb_ole *o)
+{
+    if (!o->frame || o->subclassed) return;
+    if (!GetPropW(o->frame, L"LbOleMenuOld")) {
+        LONG_PTR old = GetWindowLongPtrW(o->frame, GWLP_WNDPROC);
+        SetPropW(o->frame, L"LbOleMenuOld", (HANDLE)old);
+        SetWindowLongPtrW(o->frame, GWLP_WNDPROC, (LONG_PTR)ole_frame_proc);
+    }
+    SetPropW(o->frame, L"LbOleMenu", (HANDLE)o);
+    o->subclassed = 1;
+}
+static void ole_unsubclass(vb_ole *o)
+{
+    if (!o->subclassed) return;
+    o->subclassed = 0;
+    if (!o->frame || !IsWindow(o->frame)) return;
+    if (GetPropW(o->frame, L"LbOleMenu") == (HANDLE)o) RemovePropW(o->frame, L"LbOleMenu");
+    /* (back to the window's own procedure when ours is still the first; else ours stays, passing everything on) */
+    if (GetWindowLongPtrW(o->frame, GWLP_WNDPROC) == (LONG_PTR)ole_frame_proc) {
+        LONG_PTR old = (LONG_PTR)GetPropW(o->frame, L"LbOleMenuOld");
+        if (old) SetWindowLongPtrW(o->frame, GWLP_WNDPROC, old);
+        RemovePropW(o->frame, L"LbOleMenuOld");
+    }
+}
 static void ole_menu_off(vb_ole *o)
 {
     if (!o->menuset) return;
@@ -4725,7 +5043,9 @@ static void ole_menu_off(vb_ole *o)
         ol.OleSetMenuDescriptor(0, o->frame, 0, 0, 0);
         DrawMenuBar(o->frame);
     }
-    o->oldmenu = 0;
+    ole_unsubclass(o);
+    o->oldmenu = 0; o->shared = 0;
+    if (o->cb) o->cb(o->ctx, 4, 0);             /* the form's own menu bar again */
 }
 static HRESULT STDMETHODCALLTYPE ips_onuideactivate(IOleInPlaceSite *This, BOOL undoable)
 {
@@ -4733,7 +5053,7 @@ static HRESULT STDMETHODCALLTYPE ips_onuideactivate(IOleInPlaceSite *This, BOOL 
     (void)undoable;
     o->uiactive = 0;
     ole_menu_off(o);
-    if (o->ao) { IOleInPlaceActiveObject_Release(o->ao); o->ao = 0; }
+    if (o->ao) { ax_ole_active(o->ao, 0); IOleInPlaceActiveObject_Release(o->ao); o->ao = 0; }
     return S_OK;
 }
 static HRESULT STDMETHODCALLTYPE ips_oninplacedeactivate(IOleInPlaceSite *This)
@@ -4789,14 +5109,33 @@ static HRESULT STDMETHODCALLTYPE frm_setactive(IOleInPlaceFrame *This, IOleInPla
     vb_ole *o = OLE_OF_FRM(This);
     (void)name;
     if (a) IOleInPlaceActiveObject_AddRef(a);
-    if (o->ao) IOleInPlaceActiveObject_Release(o->ao);
+    if (o->ao) { ax_ole_active(o->ao, 0); IOleInPlaceActiveObject_Release(o->ao); }
     o->ao = a;
+    if (a) ax_ole_active(a, 1);                 /* (its keys: ax_getmsg) */
     return S_OK;
 }
+/* the container's groups: File (width 0) the top menus of NegotiatePosition 1, Container (2) those of 2, Window (4)
+   those of 3, in the order of the form; the server puts its Edit, Object and Help groups between them */
 static HRESULT STDMETHODCALLTYPE frm_insertmenus(IOleInPlaceFrame *This, HMENU m, LPOLEMENUGROUPWIDTHS w)
 {
-    (void)This; (void)m;
-    w->width[0] = w->width[2] = w->width[4] = 0;   /* (File, Container, Window: the form gives none) */
+    vb_ole *o = OLE_OF_FRM(This);
+    w->width[0] = w->width[2] = w->width[4] = 0;
+    if (o->nonego || !m) return S_OK;
+    ole_menus_destroy(o);
+    for (int g = 1; g <= 3; g++)
+        for (int i = 0; i < o->nment; i++) {
+            if (o->ment[i].level || o->ment[i].group != g || (o->ment[i].flags & (16 | 4)) || o->ntpop >= 64) continue;
+            HMENU pop = 0;
+            if (o->ment[i].flags & 8) {
+                pop = CreatePopupMenu();
+                if (!pop) continue;
+                if (o->npops < 256) { o->pops[o->npops] = pop; o->pent[o->npops++] = i; }
+                ole_mfill(o, pop, i);
+                AppendMenuW(m, MF_POPUP | MF_STRING | ole_mstate(o, i), (UINT_PTR)pop, o->ment[i].text);
+            } else AppendMenuW(m, MF_STRING | ole_mstate(o, i), OLE_MENU_BASE + i, o->ment[i].text);
+            o->tpop[o->ntpop] = pop; o->tent[o->ntpop++] = i;
+            w->width[(g - 1) * 2]++;
+        }
     return S_OK;
 }
 static HRESULT STDMETHODCALLTYPE frm_setmenu(IOleInPlaceFrame *This, HMENU m, HOLEMENU om, HWND act)
@@ -4804,14 +5143,27 @@ static HRESULT STDMETHODCALLTYPE frm_setmenu(IOleInPlaceFrame *This, HMENU m, HO
     vb_ole *o = OLE_OF_FRM(This);
     if (!o->frame) return E_FAIL;
     if (!m) { ole_menu_off(o); return S_OK; }
-    if (o->nomenus) return S_OK;                /* the form keeps its own menus */
-    if (!o->menuset) { o->oldmenu = GetMenu(o->frame); o->menuset = 1; }
+    if (o->nonego) return S_OK;                 /* NegotiateMenus False: the form keeps its own menus */
+    if (!o->menuset) {
+        o->oldmenu = GetMenu(o->frame); o->menuset = 1;
+        if (o->cb) o->cb(o->ctx, 4, 1);         /* (the form's own menu bar goes while the shared one is there) */
+        ole_subclass(o);                        /* (before OLE's dispatcher, which goes in by OleSetMenuDescriptor) */
+    }
+    o->shared = m;
     SetMenu(o->frame, m);
     ol.OleSetMenuDescriptor(om, o->frame, act, 0, 0);
     DrawMenuBar(o->frame);
     return S_OK;
 }
-static HRESULT STDMETHODCALLTYPE frm_removemenus(IOleInPlaceFrame *This, HMENU m) { (void)This; (void)m; return S_OK; }
+static HRESULT STDMETHODCALLTYPE frm_removemenus(IOleInPlaceFrame *This, HMENU m)
+{
+    vb_ole *o = OLE_OF_FRM(This);
+    for (int k = 0; m && k < o->ntpop; k++) {   /* (RemoveMenu: our popups are not destroyed with the shared menu) */
+        int pos = ole_mpos(m, o->tpop[k], OLE_MENU_BASE + o->tent[k]);
+        if (pos >= 0) RemoveMenu(m, (UINT)pos, MF_BYPOSITION);
+    }
+    return S_OK;
+}
 static HRESULT STDMETHODCALLTYPE frm_statustext(IOleInPlaceFrame *This, LPCOLESTR t) { (void)This; (void)t; return S_OK; }
 static HRESULT STDMETHODCALLTYPE frm_modeless(IOleInPlaceFrame *This, BOOL b) { (void)This; (void)b; return S_OK; }
 static HRESULT STDMETHODCALLTYPE frm_translate(IOleInPlaceFrame *This, LPMSG m, WORD id) { (void)This; (void)m; (void)id; return S_FALSE; }
@@ -4846,15 +5198,22 @@ static void ole_deactivate(vb_ole *o)
         IOleInPlaceObject_Release(ip);
     }
     ole_menu_off(o);
-    if (o->ao) { IOleInPlaceActiveObject_Release(o->ao); o->ao = 0; }
+    if (o->ao) { ax_ole_active(o->ao, 0); IOleInPlaceActiveObject_Release(o->ao); o->ao = 0; }
     if (o->ipo) { IOleInPlaceObject_Release(o->ipo); o->ipo = 0; }
     o->uiactive = 0;
 }
 
+/* the clipboard holds this object's data (Copy): 1 (VB6's PasteOK is False then, oracle DEV-62b/oledlg pasteok2) */
+static int ole_on_clipboard(vb_ole *o)
+{
+    return o->xfer && ol.OleIsCurrentClipboard(o->xfer) == S_OK;
+}
 static void ole_release(vb_ole *o)
 {
     o->quiet++;
     if (o->obj) ole_deactivate(o);
+    if (ole_on_clipboard(o)) ol.OleFlushClipboard();   /* (the data stays on the clipboard: Paste after Delete) */
+    if (o->xfer) { IDataObject_Release(o->xfer); o->xfer = 0; }
     if (o->obj) {
         if (o->conn) IOleObject_Unadvise(o->obj, o->conn);
         if (o->dconn) {
@@ -4884,6 +5243,8 @@ void vb_ole_free(void *p)
     if (!o) return;
     ole_release(o);
     o->cb = 0;
+    ole_menu_off(o);
+    ole_menus_free(o);
     site_release((IOleClientSite *)o);
 }
 
@@ -5120,11 +5481,46 @@ int vb_ole_deactivate(void *p)
     return 1;
 }
 int vb_ole_inplace(void *p) { vb_ole *o = (vb_ole *)p; return o && o->ipo ? 1 + o->uiactive : 0; }
-void vb_ole_options(void *p, const char *hostname, int nomenus)
+/* the form's menus (see vbrt.h); while they are merged their popups follow at once (VB6: the menus of the form in the
+   shared menu are the form's own - a Checked set while merged shows there, oracle DEV-62b/olemenu "active3") */
+void vb_ole_menus(void *p, int n, const int *level, const int *flags, const int *group, const char *const *text)
 {
     vb_ole *o = (vb_ole *)p;
     if (!o) return;
-    o->nomenus = nomenus;
+    int same = n == o->nment;
+    for (int i = 0; i < o->nment; i++) free(o->ment[i].text);
+    void *nm = n > 0 ? realloc(o->ment, sizeof *o->ment * (size_t)n) : 0;
+    if (n > 0 && !nm) { free(o->ment); o->ment = 0; o->nment = 0; return; }
+    if (n <= 0) { free(o->ment); nm = 0; }
+    o->ment = nm; o->nment = n > 0 ? n : 0;
+    for (int i = 0; i < o->nment; i++) {
+        o->ment[i].level = level[i]; o->ment[i].flags = flags[i]; o->ment[i].group = group[i];
+        int k = MultiByteToWideChar(CP_UTF8, 0, text[i] ? text[i] : "", -1, 0, 0);
+        o->ment[i].text = (WCHAR *)calloc((size_t)(k > 0 ? k : 1), sizeof(WCHAR));
+        if (o->ment[i].text && k > 0) MultiByteToWideChar(CP_UTF8, 0, text[i] ? text[i] : "", -1, o->ment[i].text, k);
+    }
+    if (!o->menuset || !o->shared || !same) return;
+    /* merged now: the items of our popups again, the top items' text and state */
+    int top = 0;
+    for (int k = 0; k < o->npops; k++) if (!o->ment[o->pent[k]].level) o->pops[top] = o->pops[k], o->pent[top++] = o->pent[k];
+    o->npops = top;
+    for (int k = 0; k < o->ntpop; k++) {
+        int i = o->tent[k];
+        HMENU pop = o->tpop[k];
+        int pos = ole_mpos(o->shared, pop, OLE_MENU_BASE + i);
+        if (pop) {
+            while (GetMenuItemCount(pop) > 0) DeleteMenu(pop, 0, MF_BYPOSITION);   /* (its submenus too) */
+            ole_mfill(o, pop, i);
+            if (pos >= 0) ModifyMenuW(o->shared, (UINT)pos, MF_BYPOSITION | MF_POPUP | MF_STRING | ole_mstate(o, i), (UINT_PTR)pop, o->ment[i].text);
+        } else if (pos >= 0) ModifyMenuW(o->shared, (UINT)pos, MF_BYPOSITION | MF_STRING | ole_mstate(o, i), OLE_MENU_BASE + i, o->ment[i].text);
+    }
+    if (o->frame && IsWindow(o->frame)) DrawMenuBar(o->frame);
+}
+void vb_ole_options(void *p, const char *hostname, int negotiate)
+{
+    vb_ole *o = (vb_ole *)p;
+    if (!o) return;
+    o->nonego = !negotiate;
     if (hostname) {
         MultiByteToWideChar(CP_UTF8, 0, hostname, -1, o->app, 128);
         o->app[127] = 0;
@@ -5135,26 +5531,190 @@ void vb_ole_options(void *p, const char *hostname, int nomenus)
 /* Copy (Action 4): the object's data to the clipboard - the object must be running (VB6 oracle: 31028 "Object not
    running" otherwise); Paste (Action 5): an object from the clipboard (31007 "Can't paste"), embedded unless
    OLETypeAllowed is 0 (linked); PasteOK: what Paste would do now */
+/* (Phase 62b) what Copy puts on the clipboard: a copy of the object's storage of now ("Embed Source"), its "Object
+   Descriptor" and its picture, as a container does - VB6 oracle DEV-62b/oledlg pasteok2 / pasteword: the copy can be
+   pasted after the object is closed and deleted (the clipboard is flushed when the object goes) */
+typedef struct {
+    const IDataObjectVtbl *vt; LONG refs;
+    IStorage *stg; ILockBytes *lb;
+    HGLOBAL desc;                               /* OBJECTDESCRIPTOR */
+    HGLOBAL mfp;                                /* METAFILEPICT (its picture), or 0 */
+} ole_xfer;
+static UINT cf_embsrc, cf_objdesc;
+static HGLOBAL ole_dup_global(HGLOBAL g)
+{
+    SIZE_T n = g ? GlobalSize(g) : 0;
+    HGLOBAL r = n ? GlobalAlloc(GMEM_MOVEABLE, n) : 0;
+    if (r) { void *a = GlobalLock(g), *b = GlobalLock(r); memcpy(b, a, n); GlobalUnlock(r); GlobalUnlock(g); }
+    return r;
+}
+static HGLOBAL ole_dup_mfp(HGLOBAL g)
+{
+    METAFILEPICT *m = g ? (METAFILEPICT *)GlobalLock(g) : 0;
+    if (!m) return 0;
+    HGLOBAL r = GlobalAlloc(GMEM_MOVEABLE, sizeof(METAFILEPICT));
+    METAFILEPICT *n = r ? (METAFILEPICT *)GlobalLock(r) : 0;
+    if (n) { *n = *m; n->hMF = CopyMetaFileW(m->hMF, 0); GlobalUnlock(r); }
+    GlobalUnlock(g);
+    return r;
+}
+static int xf_fmt(const FORMATETC *f)
+{
+    if (!f) return -1;
+    if (f->cfFormat == cf_embsrc && (f->tymed & TYMED_ISTORAGE)) return 0;
+    if (f->cfFormat == cf_objdesc && (f->tymed & TYMED_HGLOBAL)) return 1;
+    if (f->cfFormat == CF_METAFILEPICT && (f->tymed & TYMED_MFPICT)) return 2;
+    return -1;
+}
+static HRESULT STDMETHODCALLTYPE xf_qi(IDataObject *This, REFIID riid, void **pv)
+{
+    if (IsEqualGUID(riid, &g_IID_IUnknown) || IsEqualGUID(riid, &g_IID_IDataObject)) { *pv = This; IDataObject_AddRef(This); return S_OK; }
+    *pv = 0; return E_NOINTERFACE;
+}
+static ULONG STDMETHODCALLTYPE xf_addref(IDataObject *This) { return (ULONG)InterlockedIncrement(&((ole_xfer *)This)->refs); }
+static ULONG STDMETHODCALLTYPE xf_release(IDataObject *This)
+{
+    ole_xfer *x = (ole_xfer *)This;
+    LONG n = InterlockedDecrement(&x->refs);
+    if (!n) {
+        if (x->stg) IStorage_Release(x->stg);
+        if (x->lb) ILockBytes_Release(x->lb);
+        if (x->desc) GlobalFree(x->desc);
+        if (x->mfp) { METAFILEPICT *m = (METAFILEPICT *)GlobalLock(x->mfp); if (m) { DeleteMetaFile(m->hMF); GlobalUnlock(x->mfp); } GlobalFree(x->mfp); }
+        free(x);
+    }
+    return (ULONG)n;
+}
+static HRESULT STDMETHODCALLTYPE xf_getdata(IDataObject *This, FORMATETC *f, STGMEDIUM *m)
+{
+    ole_xfer *x = (ole_xfer *)This;
+    int k = xf_fmt(f);
+    memset(m, 0, sizeof *m);
+    if (k == 0) {
+        ILockBytes *lb = 0; IStorage *st = 0;
+        HRESULT hr = ol.CreateILockBytesOnHGlobal(0, TRUE, &lb);
+        if (SUCCEEDED(hr)) hr = ol.StgCreateDocfileOnILockBytes(lb, STGM_CREATE | STGM_READWRITE | STGM_SHARE_EXCLUSIVE, 0, &st);
+        if (lb) ILockBytes_Release(lb);     /* (the storage keeps it) */
+        if (SUCCEEDED(hr)) hr = IStorage_CopyTo(x->stg, 0, 0, 0, st);
+        if (FAILED(hr)) { if (st) IStorage_Release(st); return hr; }
+        m->tymed = TYMED_ISTORAGE; m->pstg = st;
+        return S_OK;
+    }
+    if (k == 1 && x->desc) { m->tymed = TYMED_HGLOBAL; m->hGlobal = ole_dup_global(x->desc); return m->hGlobal ? S_OK : E_OUTOFMEMORY; }
+    if (k == 2 && x->mfp) { m->tymed = TYMED_MFPICT; m->hMetaFilePict = ole_dup_mfp(x->mfp); return m->hMetaFilePict ? S_OK : E_OUTOFMEMORY; }
+    return DV_E_FORMATETC;
+}
+static HRESULT STDMETHODCALLTYPE xf_getdatahere(IDataObject *This, FORMATETC *f, STGMEDIUM *m)
+{
+    ole_xfer *x = (ole_xfer *)This;
+    if (xf_fmt(f) == 0 && m && m->tymed == TYMED_ISTORAGE && m->pstg) return IStorage_CopyTo(x->stg, 0, 0, 0, m->pstg);
+    return DV_E_FORMATETC;
+}
+static HRESULT STDMETHODCALLTYPE xf_querygetdata(IDataObject *This, FORMATETC *f)
+{
+    ole_xfer *x = (ole_xfer *)This;
+    int k = xf_fmt(f);
+    return k == 0 || (k == 1 && x->desc) || (k == 2 && x->mfp) ? S_OK : DV_E_FORMATETC;
+}
+static HRESULT STDMETHODCALLTYPE xf_canon(IDataObject *This, FORMATETC *a, FORMATETC *b)
+{ (void)This; (void)a; if (b) b->ptd = 0; return DATA_S_SAMEFORMATETC; }
+static HRESULT STDMETHODCALLTYPE xf_setdata(IDataObject *This, FORMATETC *f, STGMEDIUM *m, BOOL r)
+{ (void)This; (void)f; (void)m; (void)r; return E_NOTIMPL; }
+static HRESULT STDMETHODCALLTYPE xf_enum(IDataObject *This, DWORD dir, IEnumFORMATETC **e)
+{
+    ole_xfer *x = (ole_xfer *)This;
+    static HRESULT (WINAPI *mk)(UINT, const FORMATETC *, IEnumFORMATETC **);
+    *e = 0;
+    if (dir != DATADIR_GET) return E_NOTIMPL;
+    if (!mk) { FARPROC f = GetProcAddress(LoadLibraryA("shell32.dll"), "SHCreateStdEnumFmtEtc"); memcpy(&mk, &f, sizeof f); }
+    if (!mk) return E_NOTIMPL;
+    FORMATETC fe[3]; UINT n = 0;
+    FORMATETC a = { (CLIPFORMAT)cf_embsrc, 0, DVASPECT_CONTENT, -1, TYMED_ISTORAGE }; fe[n++] = a;
+    if (x->desc) { FORMATETC b = { (CLIPFORMAT)cf_objdesc, 0, DVASPECT_CONTENT, -1, TYMED_HGLOBAL }; fe[n++] = b; }
+    if (x->mfp) { FORMATETC c = { CF_METAFILEPICT, 0, DVASPECT_CONTENT, -1, TYMED_MFPICT }; fe[n++] = c; }
+    return mk(n, fe, e);
+}
+static HRESULT STDMETHODCALLTYPE xf_dadvise(IDataObject *This, FORMATETC *f, DWORD a, IAdviseSink *s, DWORD *c)
+{ (void)This; (void)f; (void)a; (void)s; if (c) *c = 0; return OLE_E_ADVISENOTSUPPORTED; }
+static HRESULT STDMETHODCALLTYPE xf_dunadvise(IDataObject *This, DWORD c) { (void)This; (void)c; return OLE_E_ADVISENOTSUPPORTED; }
+static HRESULT STDMETHODCALLTYPE xf_enumadvise(IDataObject *This, IEnumSTATDATA **e) { (void)This; *e = 0; return OLE_E_ADVISENOTSUPPORTED; }
+static const IDataObjectVtbl xf_vtbl = { xf_qi, xf_addref, xf_release, xf_getdata, xf_getdatahere, xf_querygetdata,
+    xf_canon, xf_setdata, xf_enum, xf_dadvise, xf_dunadvise, xf_enumadvise };
+static IDataObject *ole_xfer_new(vb_ole *o)
+{
+    if (!cf_embsrc) { cf_embsrc = RegisterClipboardFormatW(L"Embed Source"); cf_objdesc = RegisterClipboardFormatW(L"Object Descriptor"); }
+    if (FAILED(ole_save_storage(o))) return 0;
+    ole_xfer *x = (ole_xfer *)calloc(1, sizeof *x);
+    if (!x) return 0;
+    x->vt = &xf_vtbl; x->refs = 1;
+    HRESULT hr = ol.CreateILockBytesOnHGlobal(0, TRUE, &x->lb);
+    if (SUCCEEDED(hr)) hr = ol.StgCreateDocfileOnILockBytes(x->lb, STGM_CREATE | STGM_READWRITE | STGM_SHARE_EXCLUSIVE, 0, &x->stg);
+    if (SUCCEEDED(hr)) hr = IStorage_CopyTo(o->stg, 0, 0, 0, x->stg);
+    if (FAILED(hr)) { xf_release((IDataObject *)x); return 0; }
+    /* the Object Descriptor: its class, its user type ("Microsoft Word Document"), its size, its misc status */
+    CLSID cl; memset(&cl, 0, sizeof cl);
+    IOleObject_GetUserClassID(o->obj, &cl);
+    LPOLESTR ut = 0; IOleObject_GetUserType(o->obj, USERCLASSTYPE_FULL, &ut);
+    SIZEL ext = { 0, 0 }; IOleObject_GetExtent(o->obj, DVASPECT_CONTENT, &ext);
+    DWORD misc = 0; IOleObject_GetMiscStatus(o->obj, DVASPECT_CONTENT, &misc);
+    size_t ul = ut ? wcslen(ut) + 1 : 1;
+    x->desc = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, sizeof(OBJECTDESCRIPTOR) + 2 * ul * sizeof(WCHAR));
+    OBJECTDESCRIPTOR *od = x->desc ? (OBJECTDESCRIPTOR *)GlobalLock(x->desc) : 0;
+    if (od) {
+        od->cbSize = (ULONG)GlobalSize(x->desc); od->clsid = cl; od->dwDrawAspect = DVASPECT_CONTENT; od->sizel = ext;
+        od->dwStatus = misc; od->dwFullUserTypeName = sizeof(OBJECTDESCRIPTOR);
+        od->dwSrcOfCopy = (DWORD)(sizeof(OBJECTDESCRIPTOR) + ul * sizeof(WCHAR));
+        WCHAR *w = (WCHAR *)((char *)od + sizeof(OBJECTDESCRIPTOR));
+        if (ut) { memcpy(w, ut, ul * sizeof(WCHAR)); memcpy(w + ul, ut, ul * sizeof(WCHAR)); }   /* (its source: the same name) */
+        GlobalUnlock(x->desc);
+    }
+    if (ut) ol.CoTaskMemFree(ut);
+    /* its picture, from the object's data (its cache when it is not running) */
+    IDataObject *d = 0;
+    if (SUCCEEDED(IOleObject_QueryInterface(o->obj, &g_IID_IDataObject, (void **)&d)) && d) {
+        FORMATETC fe = { CF_METAFILEPICT, 0, DVASPECT_CONTENT, -1, TYMED_MFPICT };
+        STGMEDIUM sm; memset(&sm, 0, sizeof sm);
+        if (SUCCEEDED(IDataObject_GetData(d, &fe, &sm)) && sm.tymed == TYMED_MFPICT) {
+            x->mfp = ole_dup_mfp(sm.hMetaFilePict);
+            ol.ReleaseStgMedium(&sm);
+        }
+        IDataObject_Release(d);
+    }
+    return (IDataObject *)x;
+}
 int vb_ole_copy(void *p)
 {
     vb_ole *o = (vb_ole *)p;
     if (!o || !o->obj) return 31004;
     if (!ol.OleIsRunning(o->obj)) return 31028;
-    IDataObject *d = 0;
-    if (FAILED(IOleObject_QueryInterface(o->obj, &g_IID_IDataObject, (void **)&d)) || !d) return 31028;
+    o->quiet++;
+    IDataObject *d = ole_xfer_new(o);
+    o->quiet--;
+    if (!d) return 31032;
     HRESULT hr = ol.OleSetClipboard(d);
-    IDataObject_Release(d);
+    if (o->xfer) IDataObject_Release(o->xfer);
+    o->xfer = SUCCEEDED(hr) ? d : 0;            /* (kept: PasteOK is False for it while the object is here) */
+    if (FAILED(hr)) IDataObject_Release(d);
     return FAILED(hr) ? 31032 : 0;
 }
-int vb_ole_pasteok(int typeallowed)
+/* PasteOK (VB6 oracle DEV-62b/oledlg): an object on the clipboard - a picture or a text alone (a static object) is not,
+   nor the control's own object that it copied while it is still in the control */
+static int ole_can_paste(IDataObject *d, int typeallowed)
 {
+    HRESULT hr = typeallowed == 0 ? ol.OleQueryLinkFromData(d) : ol.OleQueryCreateFromData(d);
+    if (typeallowed == 2 && hr != S_OK) hr = ol.OleQueryLinkFromData(d);
+    return hr == S_OK;
+}
+int vb_ole_pasteok(void *p, int typeallowed)
+{
+    vb_ole *o = (vb_ole *)p;
     if (!ol_load()) return 0;
+    if (o && ole_on_clipboard(o)) return 0;
     IDataObject *d = 0;
     if (FAILED(ol.OleGetClipboard(&d)) || !d) return 0;
-    HRESULT hr = typeallowed == 0 ? ol.OleQueryLinkFromData(d) : ol.OleQueryCreateFromData(d);
-    if (typeallowed == 2 && hr != S_OK && hr != OLE_S_STATIC) hr = ol.OleQueryLinkFromData(d);
+    int r = ole_can_paste(d, typeallowed);
     IDataObject_Release(d);
-    return hr == S_OK || hr == OLE_S_STATIC;
+    return r;
 }
 int vb_ole_paste(void *p, int typeallowed)
 {
@@ -5163,8 +5723,9 @@ int vb_ole_paste(void *p, int typeallowed)
     IDataObject *d = 0;
     if (FAILED(ol.OleGetClipboard(&d)) || !d) return 31007;
     HRESULT q = typeallowed == 0 ? E_FAIL : ol.OleQueryCreateFromData(d);
-    int link = typeallowed == 0 || (typeallowed == 2 && q != S_OK && q != OLE_S_STATIC);
-    if (link ? ol.OleQueryLinkFromData(d) != S_OK : (q != S_OK && q != OLE_S_STATIC)) { IDataObject_Release(d); return 31007; }
+    /* (a picture or a text alone - a static object - is not pasted: 31007, VB6 oracle DEV-62b/oledlg pastebmp2) */
+    int link = typeallowed == 0 || (typeallowed == 2 && q != S_OK);
+    if (link ? ol.OleQueryLinkFromData(d) != S_OK : q != S_OK) { IDataObject_Release(d); return 31007; }
     ole_release(o);
     o->quiet++;
     HRESULT hr = ole_new_storage(o);
@@ -5198,7 +5759,7 @@ typedef struct {
 #define OLE_IOF_DISABLELINK 0x100
 #define OLE_IOF_VERIFYSERVERSEXIST 0x200
 #define OLE_IOF_DISABLEDISPLAYASICON 0x400
-typedef struct { LPWSTR lpstrFormatName, lpstrResultText; FORMATETC fmtetc; DWORD dwFlags, dwScratchSpace; } ole_ui_pasteentry;
+typedef struct { FORMATETC fmtetc; LPWSTR lpstrFormatName, lpstrResultText; DWORD dwFlags, dwScratchSpace; } ole_ui_pasteentry;   /* (OLEUIPASTEENTRYW: FORMATETC first - 62b) */
 typedef struct {
     DWORD cbStruct, dwFlags; HWND hWndOwner; LPCWSTR lpszCaption; void *lpfnHook; LPARAM lCustData; HINSTANCE hInstance;
     LPCWSTR lpszTemplate; HRSRC hResource; LPDATAOBJECT lpSrcDataObj; ole_ui_pasteentry *arrPasteEntries; int cPasteEntries;
@@ -5224,6 +5785,25 @@ static int oledlg_load(void)
     memcpy(&p_OleUIInsertObjectW, &a, sizeof a); memcpy(&p_OleUIPasteSpecialW, &b, sizeof b);
     st = 1;
     return 1;
+}
+/* where VB6 opens the Insert Object and Paste Special dialogs (oracle DEV-62b/oledlg, the dialog's rectangle while it
+   is up, the form at two places): centred across the work area of the monitor and at a third of its height (the room
+   above it half of that below), wherever the form is - VB6 gives them a hidden owner of no size; ours keeps the form as
+   the owner (the form disabled while the dialog is up) and moves the dialog there when it opens */
+static UINT_PTR CALLBACK ole_dlg_hook(HWND h, UINT msg, WPARAM wp, LPARAM lp)
+{
+    (void)wp; (void)lp;
+    if (msg == WM_INITDIALOG) {
+        RECT r; MONITORINFO mi; mi.cbSize = sizeof mi;
+        HMONITOR mon = MonitorFromWindow(GetWindow(h, GW_OWNER) ? GetWindow(h, GW_OWNER) : h, MONITOR_DEFAULTTONEAREST);
+        if (GetWindowRect(h, &r) && mon && GetMonitorInfoW(mon, &mi)) {
+            int w = r.right - r.left, ht = r.bottom - r.top;
+            int x = mi.rcWork.left + (mi.rcWork.right - mi.rcWork.left - w) / 2;
+            int y = mi.rcWork.top + (mi.rcWork.bottom - mi.rcWork.top - ht) / 3;
+            SetWindowPos(h, 0, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    }
+    return 0;
 }
 /* the object an OLE dialog made into o (its storage o->stg), as DisplayType asks (the icon aspect) */
 static void ole_after_dialog(vb_ole *o, int icon, HGLOBAL mp)
@@ -5260,6 +5840,7 @@ int vb_ole_insertdlg(void *p, void *hwnd, int typeallowed, int *icon)
     if (hwnd) { o->ctlwnd = (HWND)hwnd; o->frame = GetAncestor(o->ctlwnd, GA_ROOT); o->hwnd = o->ctlwnd; }
     io.hWndOwner = o->frame ? o->frame : (HWND)hwnd;   /* (hwnd: the control's window; the dialog's owner: its form) */
     io.lpszFile = file; io.cchFile = MAX_PATH;
+    io.lpfnHook = (void *)ole_dlg_hook;
     io.iid = g_IID_IOleObject; io.oleRender = OLERENDER_DRAW;
     io.lpIOleClientSite = (IOleClientSite *)o; io.lpIStorage = stg; io.ppvObj = (void **)&obj;
     o->quiet++;
@@ -5287,22 +5868,28 @@ int vb_ole_pastedlg(void *p, void *hwnd, int typeallowed, int *icon)
     vb_ole *o = (vb_ole *)p;
     if (!o || !ol_load() || !oledlg_load()) return 31007;
     IDataObject *d = 0;
-    if (FAILED(ol.OleGetClipboard(&d)) || !d) return 31007;
-    static WCHAR obj_name[] = L"Object", obj_res[] = L"%s";
-    static WCHAR link_name[] = L"Linked Object", link_res[] = L"%s";
+    if (FAILED(ol.OleGetClipboard(&d)) || !d) return 31035;
+    /* (VB6 oracle DEV-62b/oledlg: no object on the clipboard - nothing, a text, a picture -: 31035 "Incorrect Clipboard
+       format", no dialog) */
+    if (!ole_can_paste(d, typeallowed)) { IDataObject_Release(d); return 31035; }
+    /* (Phase 62b, VB6 oracle DEV-62b/oledlg pasteword: "Embed Source" listed by the object's own name - "%s" from its
+       Object Descriptor -, Paste Link only for what has a Link Source) */
+    static WCHAR obj_name[] = L"%s", obj_res[] = L"%s";
+    static WCHAR link_name[] = L"%s", link_res[] = L"%s";
     ole_ui_pasteentry pe[2]; memset(pe, 0, sizeof pe);
-    UINT cf_eo = RegisterClipboardFormatW(L"Embedded Object"), cf_lsd = RegisterClipboardFormatW(L"Link Source Descriptor");
+    UINT cf_eo = RegisterClipboardFormatW(L"Embed Source"), cf_lsd = RegisterClipboardFormatW(L"Link Source Descriptor");
     UINT cf_ls = RegisterClipboardFormatW(L"Link Source");
     int n = 0;
     if (typeallowed != 0) {
         pe[n].fmtetc.cfFormat = (CLIPFORMAT)cf_eo; pe[n].fmtetc.dwAspect = DVASPECT_CONTENT; pe[n].fmtetc.lindex = -1;
         pe[n].fmtetc.tymed = TYMED_ISTORAGE; pe[n].lpstrFormatName = obj_name; pe[n].lpstrResultText = obj_res;
-        pe[n].dwFlags = 2 /* OLEUIPASTE_PASTEONLY */ | 0x400 /* OLEUIPASTE_ENABLEICON */; n++;
+        pe[n].dwFlags = 0x200 /* OLEUIPASTE_PASTE */ | 0x800 /* OLEUIPASTE_ENABLEICON */; n++;   /* (62b: 2 | 0x400 were
+                                                   LINKTYPE2 | LINKANYTYPE - nothing to paste was listed) */
     }
     if (typeallowed != 1) {
         pe[n].fmtetc.cfFormat = (CLIPFORMAT)cf_lsd; pe[n].fmtetc.dwAspect = DVASPECT_CONTENT; pe[n].fmtetc.lindex = -1;
         pe[n].fmtetc.tymed = TYMED_HGLOBAL; pe[n].lpstrFormatName = link_name; pe[n].lpstrResultText = link_res;
-        pe[n].dwFlags = 1 /* OLEUIPASTE_LINKTYPE1 */ | 0x400; n++;
+        pe[n].dwFlags = 1 /* OLEUIPASTE_LINKTYPE1 */ | 0x800 /* OLEUIPASTE_ENABLEICON */; n++;
     }
     UINT lt[1] = { cf_ls };
     ole_ui_paste ps; memset(&ps, 0, sizeof ps);
@@ -5310,6 +5897,7 @@ int vb_ole_pastedlg(void *p, void *hwnd, int typeallowed, int *icon)
     ps.cbStruct = sizeof ps; ps.hWndOwner = o->frame ? o->frame : (HWND)hwnd; ps.lpSrcDataObj = d;
     ps.dwFlags = OLE_PSF_SELECTPASTE | (icon && *icon ? OLE_PSF_CHECKDISPLAYASICON : 0);
     ps.arrPasteEntries = pe; ps.cPasteEntries = n; ps.arrLinkTypes = lt; ps.cLinkTypes = 1;
+    ps.lpfnHook = (void *)ole_dlg_hook;
     UINT r = p_OleUIPasteSpecialW(&ps);
     if (r != OLE_UI_OK) { IDataObject_Release(d); if (ps.hMetaPict) GlobalFree(ps.hMetaPict); return r == 2 ? -1 : 31007; }
     ole_release(o);
@@ -5437,7 +6025,7 @@ void vb_ole_raise(int err, vb_i32 hr)
     const WCHAR *t = err == 31004 ? L"No object" : err == 31023 ? L"Invalid or unknown Class" :
                      err == 31008 ? L"Unable to get data" : err == 31039 ? L"Unable to access source document" :
                      err == 31037 ? L"Error loading from file" : err == 31028 ? L"Object not running" :
-                     err == 31007 ? L"Can't paste" : 0;
+                     err == 31007 ? L"Can't paste" : err == 31035 ? L"Incorrect Clipboard format" : 0;
     if ((err == 31032 || err == 31024) && hr) {   /* VB6: "System Error &H800401EA (-2147221014).   <the system's> " */
         WCHAR sys[512];                         /* in the language of the user's Windows, as VB6 shows it */
         DWORD n = FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, 0, (DWORD)hr,

@@ -1,0 +1,11 @@
+Type=Exe
+Form=Form1.frm
+Form=Form2.frm
+Form=Form3.frm
+Form=Form4.frm
+Module=Module1; Module1.bas
+Startup="Sub Main"
+Command32=""
+Name="OleMenu"
+ExeName32="olemenu.exe"
+CompilationType=0

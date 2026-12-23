@@ -1,0 +1,11 @@
+scenario code
+columns 2 Name Size 0
+items 5 Item 3 20 False 9
+remove 4 view 3 True vbalListViewCtl 0
+tree 0 3 Child 2 2 2 0
+  ev tvw_Expand Root
+expanded True 0
+ddc vbalDropDownClient [Drop] 0
+tbm vbalTitleBarModifier 0
+  ev lvw_GotFocus
+active lvw

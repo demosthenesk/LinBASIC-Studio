@@ -21,6 +21,21 @@
 #             ListBox.Text "" - a LinBASIC program sets the text and fires Change (README, Known differences).
 #   f_vbal    vbAccelerator's vbalImageList and vbalGrid (registered on the VM).   f_wmp   Windows Media Player (wmp.dll).
 #   f_media   the old MediaPlayer (msdxm.ocx): no expected/ - VB6 on Windows 7 cannot load it; a LinBASIC program hosts it.
+# Phase 62b (the same way; VB-TESTS/DEV-62b):
+#   f_olemenu Word 2000 in place on forms with menus: the shared menu (NegotiateMenus, NegotiatePosition) dumped with
+#             GetMenu / GetMenuString, the form's commands and the opening of its menus while merged, the keys of the
+#             object (scenarios merge merge0 nonego nonego0; keys: the host types Ctrl+A Ctrl+B Ctrl+F1). doc.doc as f_ole62.
+#   f_oledlg  Insert Object / Paste Special: where they open (out-<scen>-rect.txt of VB6 is not compared: a shot is),
+#             PasteOK / Paste / PasteSpecialDlg with a picture, a text, nothing, a copied Word object (insdlg insdlg2
+#             pastenone pastetxt pastebmp pastebmpok pastebmp2 pasteok2; pasteword / pastewordesc: Enter / Esc at 8 s).
+#   f_axkeys  the keys of in-process objects: mnem (Forms 2.0 Accelerator of a CommandButton and a Label, a VB &Go:
+#             Alt+K Alt+L Alt+G), cal (the Calendar control of MSCAL in place in an OLE container: Right Right Down).
+#   f_x62e    vbAccelerator's vbaListView6, vbalColumnTreeView6, vbalDDFm6 (registered on the VM): code, keys (Down End).
+#             One difference: "items ... 9" - VB6's Err.Number 9 left by the control's own error handling (a VB6 .exe and
+#             a VB6 .ocx share msvbvm60's Err object); a LinBASIC program has 0 there.
+#   f_frxvb   the .frx VB6 wrote (Save Form As of VB6's IDE) for f_olefrx's object, read by a LinBASIC program.
+# The compile-time check of foreign controls' members (lbvc, VB6's "Method or data member not found") is checked on the
+# host against VB6's make.log: Claude Enviroment/tools/p62b/cmemcheck.sh (VB-TESTS/DEV-62b/cmem, 78 cases).
 # The programs need the type libraries of their controls when compiled on Linux: LBVC_TYPELIB_PATH = a folder with
 # copies of the VM's .ocx / .dll / .tlb (never in source/).
 # Copyright (C) 2026 Demosthenes Koptsis. GPL-3.0-or-later.

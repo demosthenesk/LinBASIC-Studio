@@ -336,6 +336,8 @@ static vb_i64 u_GetMenuItemID2(vb_i32 argc, vb_dllarg *a)
     if (argc < 2) return -1;
     AMenu *m = amenu_of((vb_i32)A(&a[0]));
     vb_u32 pos = (vb_u32)A(&a[1]);
+    vb_i64 fr;
+    if (!m && fm_menu_id((vb_i32)A(&a[0]), pos, &fr)) return fr;   /* (a menu of a form: vbforms.cpp, Phase 62b) */
     if (!m || pos >= m->items.size()) return -1;
     return m->items[pos].sub ? -1 : (vb_i64)m->items[pos].id;
 }
@@ -351,6 +353,8 @@ static vb_i64 u_GetMenuState(vb_i32 argc, vb_dllarg *a)
 {
     if (argc < 3) return -1;
     AMItem *it = am_find((vb_i32)A(&a[0]), (vb_u32)A(&a[1]), (A(&a[2]) & 0x400) != 0);
+    vb_i64 fr;
+    if (!it && fm_menu_state((vb_i32)A(&a[0]), (vb_u32)A(&a[1]), (A(&a[2]) & 0x400) != 0, &fr)) return fr;
     if (!it) return -1;
     vb_u32 r = (it->state & (0x1 | 0x2 | 0x8 | 0x80 | 0x1000)) | (it->type & (0x800 | 0x4 | 0x100 | 0x20 | 0x40 | 0x200));
     if (it->sub) { AMenu *s = amenu_of(it->sub); r = (r & 0xFF) | 0x10 | ((vb_u32)(s ? s->items.size() : 0) << 8); }
@@ -361,13 +365,15 @@ static vb_i64 am_getstring(vb_i32 argc, vb_dllarg *a, bool wide)
 {
     if (argc < 5) return 0;
     AMItem *it = am_find((vb_i32)A(&a[0]), (vb_u32)A(&a[1]), (A(&a[4]) & 0x400) != 0);
-    if (!it) return 0;
+    QString ft;                                 /* (a menu of a form: vbforms.cpp, Phase 62b) */
+    if (!it && !fm_menu_text((vb_i32)A(&a[0]), (vb_u32)A(&a[1]), (A(&a[4]) & 0x400) != 0, &ft)) return 0;
+    const QString &text = it ? it->text : ft;
     vb_i64 n = A(&a[3]);
     if (n > 0) {
-        if (wide) { vb_wchar *w = (vb_wchar *)vb_dllarg_ptr(&a[2], (vb_i32)n * 2); if (w) wstr_put(w, (int)n, it->text); }
-        else put_astr(&a[2], n, it->text);
+        if (wide) { vb_wchar *w = (vb_wchar *)vb_dllarg_ptr(&a[2], (vb_i32)n * 2); if (w) wstr_put(w, (int)n, text); }
+        else put_astr(&a[2], n, text);
     }
-    return n > 0 ? std::min((vb_i64)it->text.size(), n - 1) : (vb_i64)it->text.size();
+    return n > 0 ? std::min((vb_i64)text.size(), n - 1) : (vb_i64)text.size();
 }
 static vb_i64 u_GetMenuStringA(vb_i32 argc, vb_dllarg *a) { return am_getstring(argc, a, false); }
 static vb_i64 u_GetMenuStringW(vb_i32 argc, vb_dllarg *a) { return am_getstring(argc, a, true); }
