@@ -10,7 +10,9 @@ anywhere (a USB stick too) on Windows 7 and later, 32-bit or 64-bit.
     lbvc.cmd                 the compiler on the command line
     portable.ini             the settings stay in settings\\ (paths.py)
     python\\                  Python 3.8.10 embeddable (the last Python for Windows 7) + PyQt5 5.15,
-                             QScintilla 2.14, pefile in Lib\\site-packages
+                             QScintilla 2.14, pefile in Lib\\site-packages, and Qt WebEngine 5.15 for the
+                             DHTML Page Designer (PyQtWebEngine, PyQtWebEngine-Qt5: the cache of
+                             packaging/fetch-webengine.sh, --webengine DIR; --no-webengine: without it)
     ide\\lbstudio, compiler\\, data\\vb6
     runtime\\vbrt.h, runtime\\<target>\\{dll (+ lbsrv*.o of the COM servers), tcc, qt\\bin, qt\\plugins, lbdbinfo.exe}
                              what the programs are built with: the Tiny C Compiler (LGPL), the runtime
@@ -41,6 +43,107 @@ QT_DROP = ("Qt5Quick", "Qt5Qml", "Qt5WebSockets", "Qt5WebChannel", "Qt5Multimedi
            "libGLESv2", "libcrypto", "libssl", "libeay32", "ssleay32")
 PYQT_KEEP = ("QtCore", "QtGui", "QtWidgets", "QtNetwork", "QtPrintSupport", "Qsci", "sip")
 PLUGINS_KEEP = ("platforms", "imageformats", "styles", "printsupport")
+# Qt WebEngine of the DHTML Page Designer (Phase 61 part 3): PyQtWebEngine 5.15.6 (the binding, GPL-3.0) and
+# PyQtWebEngine-Qt5 5.15.2 (Qt WebEngine of Qt 5.15.2, LGPL-3.0, with Chromium) from the cache of
+# packaging/fetch-webengine.sh (pinned there with their SHA-256; nothing is fetched here), with the Qt of PyQt5-Qt5
+# and the PyQt5 modules they need
+WEBENGINE = {t: [f"PyQtWebEngine-5.15.6-cp37-abi3-{PLAT[t]}.whl", f"PyQtWebEngine_Qt5-5.15.2-py3-none-{PLAT[t]}.whl"]
+             for t in PLAT}
+# OpenGL, which Qt WebEngine needs (the contexts shared from the start - app.share_gl): where the computer has no
+# OpenGL 2 (a virtual machine without 3D, an old driver) Qt 5 takes ANGLE (OpenGL ES over Direct3D) or Mesa's
+# software OpenGL (opengl32sw) - without them the IDE stops at its start (Win7-32 VM, Phase 61 part 3). Not
+# d3dcompiler_47.dll, a file of Microsoft: ANGLE takes the system's (Windows 8.1 and later), else Mesa is used
+QT_WEB_GL = ("libEGL.dll", "libGLESv2.dll", "opengl32sw.dll")
+QT_WEB_KEEP = ("Qt5Quick.dll", "Qt5QuickWidgets.dll", "Qt5Qml.dll", "Qt5QmlModels.dll", "Qt5WebChannel.dll",
+               "Qt5Positioning.dll") + QT_WEB_GL
+PYQT_WEB_KEEP = ("QtWebChannel", "QtWebEngineCore", "QtWebEngineWidgets")
+WEB_LOCALES = ("en-US.pak", "el.pak")           # (Chromium's texts: those of the IDE, as qtbase_el / qtbase_en)
+
+
+def webengine_cache():
+    base = os.environ.get("LINBASIC_WHEELS_CACHE") or \
+        os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "linbasic-studio", "wheels")
+    return base
+
+
+def webengine_wheels(target, cache):
+    """the two wheels of the target in the cache, checked against the SHA-256 that fetch-webengine.sh pins"""
+    import hashlib
+    import re
+    pins = {}
+    with open(os.path.join(HERE, "fetch-webengine.sh"), encoding="utf-8") as f:
+        for m in re.finditer(r"^(\S+) (\S+\.whl) (\S+) ([0-9a-f]{64})$", f.read(), re.M):
+            pins[(m.group(1), m.group(2))] = m.group(4)
+    out = []
+    for name in WEBENGINE[target]:
+        p = os.path.join(cache, target, name)
+        want = pins.get((target, name))
+        if want is None:
+            raise SystemExit(f"{name} is not pinned in packaging/fetch-webengine.sh")
+        if not os.path.isfile(p):
+            raise SystemExit(f"{p} is missing: bash packaging/fetch-webengine.sh (or --no-webengine: the DHTML Page "
+                             "Designer edits the HTML text)")
+        h = hashlib.sha256()
+        with open(p, "rb") as f:
+            for b in iter(lambda: f.read(1 << 20), b""):
+                h.update(b)
+        if h.hexdigest() != want:
+            raise SystemExit(f"{p}: SHA-256 {h.hexdigest()}, fetch-webengine.sh pins {want}")
+        out.append(p)
+    return out
+
+
+def add_webengine(site, files):
+    """Qt WebEngine for the IDE's PyQt5: the widgets' module and its process, resources and two locales"""
+    for w in files:
+        with zipfile.ZipFile(w) as z:
+            z.extractall(site)
+    q = os.path.join(site, "PyQt5")
+    qt = os.path.join(q, "Qt5")
+    for f in ("QtWebEngine.pyd", "QtWebEngine.pyi", os.path.join("Qt5", "bin", "Qt5WebEngine.dll")):
+        p = os.path.join(q, f)                          # (the QML module: not used)
+        if os.path.exists(p):
+            os.remove(p)
+    for sub in ("bindings", os.path.join("Qt5", "qml"), os.path.join("Qt5", "qsci")):
+        shutil.rmtree(os.path.join(q, sub), ignore_errors=True)
+    loc = os.path.join(qt, "translations", "qtwebengine_locales")
+    for f in os.listdir(loc):
+        if f not in WEB_LOCALES:
+            os.remove(os.path.join(loc, f))
+    for f in glob.glob(os.path.join(qt, "translations", "qtwebengine_*.qm")):
+        os.remove(f)
+    # the closure of what it imports: every Qt5*.dll there, every PyQt5 module there
+    sys.path.insert(0, site)
+    import pefile
+    import re
+    b = os.path.join(qt, "bin")
+    inbin = {f.lower(): os.path.join(b, f) for f in os.listdir(b)}     # (Windows' names: any case)
+    todo = [os.path.join(b, "Qt5WebEngineWidgets.dll"), os.path.join(b, "QtWebEngineProcess.exe")] + \
+        [os.path.join(q, m + ".pyd") for m in PYQT_WEB_KEEP] + [inbin.get(n.lower(), os.path.join(b, n)) for n in QT_WEB_GL]
+    seen, missing = set(), []
+    while todo:
+        f = todo.pop()
+        if f in seen:
+            continue
+        seen.add(f)
+        if not os.path.isfile(f):
+            missing.append(os.path.relpath(f, site))
+            continue
+        pe = pefile.PE(f, fast_load=True)
+        pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"]])
+        for e in getattr(pe, "DIRECTORY_ENTRY_IMPORT", []):
+            n = e.dll.decode().lower()
+            if n.startswith(("qt5", "msvcp140")):
+                todo.append(inbin.get(n, os.path.join(b, n)))
+        pe.close()
+        if f.endswith(".pyd"):
+            with open(f, "rb") as fh:
+                for m in set(re.findall(rb"PyQt5\.(Qt[A-Za-z]+)", fh.read())):
+                    todo.append(os.path.join(q, m.decode() + ".pyd"))
+    if missing:
+        raise SystemExit("Qt WebEngine needs what the package has not: " + ", ".join(sorted(missing)))
+    with zipfile.ZipFile(files[1]) as z:                # its licence (LGPL-3.0 and the Qt Company's text)
+        return z.read(next(n for n in z.namelist() if n.endswith(".dist-info/LICENSE")))
 
 
 def version():
@@ -71,10 +174,11 @@ def wheels(target, wdir, work):
     return files
 
 
-def trim_qt(site):
+def trim_qt(site, web=False):
     q = os.path.join(site, "PyQt5")
+    keep = PYQT_KEEP + (PYQT_WEB_KEEP if web else ())
     for f in os.listdir(q):                              # the bindings of the dropped libraries
-        if f.endswith((".pyd", ".pyi")) and not f.split(".")[0] in PYQT_KEEP:
+        if f.endswith((".pyd", ".pyi")) and not f.split(".")[0] in keep:
             os.remove(os.path.join(q, f))
     for sub in ("uic", "bindings", "lupdate", "pylupdate", "pyrcc"):
         shutil.rmtree(os.path.join(q, sub), ignore_errors=True)
@@ -83,7 +187,7 @@ def trim_qt(site):
     qt = os.path.join(q, "Qt5") if os.path.isdir(os.path.join(q, "Qt5")) else os.path.join(q, "Qt")
     b = os.path.join(qt, "bin")
     for f in os.listdir(b):
-        if f.startswith(QT_DROP):
+        if f.startswith(QT_DROP) and not (web and f in QT_WEB_KEEP):
             os.remove(os.path.join(b, f))
     pl = os.path.join(qt, "plugins")
     for d in os.listdir(pl):
@@ -109,8 +213,13 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--wheels")
     ap.add_argument("--version", default=version())
+    ap.add_argument("--webengine", default=None,
+                    help="the cache of packaging/fetch-webengine.sh (default: ~/.cache/linbasic-studio/wheels)")
+    ap.add_argument("--no-webengine", action="store_true",
+                    help="without Qt WebEngine: the DHTML Page Designer edits the HTML text")
     a = ap.parse_args()
     t = a.target
+    web = None if a.no_webengine else webengine_wheels(t, a.webengine or webengine_cache())
     rt = os.path.join(SRC, "runtime", t)
     for need in ("dll/vbrt.dll", "dll/vbrt.def", "dll/lbsrv.o", "dll/lbsrv-exe.o", "dll/lbsrv-ocx.o", "tcc/tcc.exe",
                  "qt/bin", "lbdbinfo.exe"):
@@ -138,7 +247,8 @@ def main():
         for w in wheels(t, a.wheels, work):
             with zipfile.ZipFile(w) as z:
                 z.extractall(site)
-        trim_qt(site)
+        trim_qt(site, web=bool(web))
+        web_lic = add_webengine(site, web) if web else None
         # the IDE, the compiler, the data of VB6
         copytree(os.path.join(SRC, "ide", "lbstudio"), os.path.join(dest, "ide", "lbstudio"))
         for f in ("Icon.png", "logo.png"):                 # (the pictures of the icon / README: res/appicon)
@@ -184,6 +294,9 @@ def main():
             if os.path.exists(os.path.join(SRC, f)):
                 shutil.copy(os.path.join(SRC, f), dest)
         shutil.copytree(os.path.join(SRC, "licenses"), os.path.join(dest, "licenses"))   # the third parties
+        if web_lic:
+            with open(os.path.join(dest, "licenses", "QtWebEngine-of-PyQt5-LICENSE.txt"), "wb") as f:
+                f.write(web_lic)
     size = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(dest) for f in fs)
     print(f"{dest}  ({size / 1048576:.0f} MB)")
 

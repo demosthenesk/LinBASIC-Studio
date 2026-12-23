@@ -5,10 +5,9 @@
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
 > **Since 2.1.11: DHTML Applications** (Phase 61): File → New Project → DHTML Application and Project → Add DHTML
-> Page, the DHTML Page Designer of VB6 - the page edited where it is shown (Qt WebEngine in design mode; as HTML text
-> where the IDE's PyQt has no Qt WebEngine module: the IDE of Windows, the AppImage), the tree of its elements,
-> VB6's toolbars and the 16 tools of the HTML tab with an ID of their own, the Properties window of the page and of
-> an element, Save Mode (the HTML in the project or in an external file) -, `.Dsr` and `.dsx` files as VB6 and its
+> Page, the DHTML Page Designer of VB6 - the page edited where it is shown (Qt WebEngine in design mode), the tree of
+> its elements, VB6's toolbars and the 16 tools of the HTML tab with an ID of their own, the Properties window of the
+> page and of an element, Save Mode (the HTML in the project or in an external file) -, `.Dsr` and `.dsx` files as VB6 and its
 > designer write them (VB6 opens and makes LinBASIC Studio's projects; a page VB6 saved is kept byte for
 > byte), the code window with the events of the page and its elements (a `Function ... As Boolean` where MSHTML's event
 > returns a value), F5 and Make. At run time the page's class has VB6's `Document`, `BaseWindow`, `DHTMLEvent` and
@@ -27,7 +26,10 @@
 > Document project works in the IDE of Windows and the 64-bit IDE shows the page in IE 11's 64-bit process; on Linux
 > the focus events come after the code as in IE, cookies with `Expires` are kept from run to run and the pages have
 > more of IE's DOM (`sourceIndex`, `uniqueID`, `removeNode`, `swapNode`, `replaceNode`, `pixelLeft` ...); new tests
-> `tests/dhtml` `d61b_ie`, `tests/ide` `t_udoc61w`, `t_dhtml61w64`. See [DHTML Applications](#dhtml-applications).
+> `tests/dhtml` `d61b_ie`, `tests/ide` `t_udoc61w`, `t_dhtml61w64`. And (Phase 61 part 3) the designer is WYSIWYG in
+> the AppImage and in the IDE of Windows too (it edited the HTML text there): the AppImage carries PyQt6-WebEngine,
+> the Python module of the Qt WebEngine it already had, and the win32 / win64 packages Qt WebEngine 5.15 for their
+> PyQt5 (PyQtWebEngine), Windows 7 included. See [DHTML Applications](#dhtml-applications).
 >
 > **2.1.11**: **the Visual Component Manager and the Visual Modeler** (Phase 60), the two add-ins of VB6's
 > Enterprise Edition that were grey in the Add-In Manager. The **Visual Component Manager** (View → Visual Component
@@ -4621,8 +4623,11 @@ elements - not SCRIPT, META, NOSCRIPT, HTML, HEAD and the comments - as VB6 labe
 the element's text, at most 48 characters - `Button1 INPUT ()`, `BODY (Hello)`; Show Details shows the tags in the
 page), the page on the right,
 edited where it is shown - in Qt WebEngine (Chromium) in design mode, as VB6's designer edits it in Internet
-Explorer's MSHTML; as HTML text where the IDE's PyQt has no Qt WebEngine module (see
-[Known differences](#known-differences)) - and the
+Explorer's MSHTML: in the AppImage (PyQt6-WebEngine, the Python module of its Qt WebEngine), in the IDE of Windows
+(Qt WebEngine 5.15 of PyQtWebEngine for its PyQt5, Windows 7 included: Chromium 83, with Mesa's software OpenGL where
+the computer has no OpenGL 2) and from source with PyQt6's Qt WebEngine module (Debian / Ubuntu:
+`python3-pyqt6.qtwebengine`); as HTML text where the IDE's PyQt has no Qt WebEngine module or with
+`LBSTUDIO_DHTML_ENGINE=source` - and the
 toolbars of VB6: Paragraph Style (Normal, Formatted, Address, Heading 1 to 6, the lists ...), the font and its size,
 Bold, Italic, Underline, the alignments; Properties (Save Mode: the HTML in the project, or in an external file -
 `SourceFile`, read again when another program changes it), Launch Editor (the external file in
@@ -4718,8 +4723,9 @@ win64 DLLs in IE 11 on Windows 7 64-bit (the 32-bit tabs; the 64-bit ones with `
 the template (VB6's new project), the designer, the Properties window, the code window, F5, Make, Save Mode, VB6's
 saved page kept byte for byte and changed as VB6's designer writes it, and the designer without Qt WebEngine;
 the tools' HTML, the tree's labels, the Properties window, `SourceFile` and a page saved as with IE 7 (Phase 61 part
-2); on Windows `t_dhtml61w` (F5 in IE), `t_udoc61w` (F5 and Make of an ActiveX Document) and `t_dhtml61w64` (the
-64-bit IDE: F5 in IE 11's 64-bit process).
+2); on Windows `t_dhtml61w` (the designer of Qt WebEngine where the package has it, F5 in IE), `t_udoc61w` (F5 and
+Make of an ActiveX Document) and `t_dhtml61w64` (the 64-bit IDE: F5 in IE 11's 64-bit process). `t_dhtml61` run by
+the IDE of the AppImage checks that it is WYSIWYG there (Phase 61 part 3).
 
 ## DDE
 
@@ -5893,10 +5899,11 @@ network and no access to your desktop session or your screen.
     (VB-TESTS/DEV-61b t5w, t5x). In the Properties window the values of the element's state (`scrollTop`,
     `selectedIndex` ...) are Chromium's, and the lists of IE 7 are those of the elements' interfaces seen on XP.
     The Help button of the "File Changed" question is not there.
-  * Where the IDE's PyQt has no Qt WebEngine module - the IDE of Windows (PyQt5), and the AppImage, whose PyQt6
-    carries Qt WebEngine's libraries for the programs but not its Python module - the page is edited as HTML text,
-    with the same tree, tools and properties (from source, with PyQt6's Qt WebEngine module - Debian / Ubuntu:
-    `python3-pyqt6.qtwebengine` - the designer edits the page where it is shown). F5 in the 64-bit IDE of Windows
+  * The page in the designer is Chromium's of the IDE's Qt WebEngine: Chromium 140 in the AppImage (Qt WebEngine
+    6.12), Chromium 83 in the IDE of Windows (Qt WebEngine 5.15, the last one for Windows 7), the system's from
+    source, so what typing into the page makes of it can differ a little between them. Where the IDE's PyQt has no
+    Qt WebEngine module (from source without PyQt6's - Debian / Ubuntu: `python3-pyqt6.qtwebengine`) the page is
+    edited as HTML text, with the same tree, tools and properties. F5 in the 64-bit IDE of Windows
     falls back to `mshta.exe` where there is no 64-bit Internet Explorer (or with `LBSTUDIO_DHTML_IE64`=0): there
     the page has the document mode of an HTML Application, not IE 11's.
   * On Linux the pages are Chromium's with an emulation of Internet Explorer 11's DOM for the VB code: what the code
@@ -5936,6 +5943,11 @@ ide/run.sh examples/Hello/Hello.vbp            # the IDE from the source tree
 * **Direct3D 11 for the Linux programs** (DXVK, vkd3d): `packaging/build-d3d11.sh` downloads and builds them into
   `~/.cache/linbasic-studio/d3d11/` (before `build-appimage.sh`, which takes them from there; see
   [Direct3D 11](#direct3d-11)). It needs git, curl, meson, ninja, cmake, bison, flex and a C++ compiler.
+* **Qt WebEngine for the IDE's DHTML Page Designer:** `packaging/fetch-webengine.sh` downloads the wheels from PyPI
+  into `~/.cache/linbasic-studio/wheels/` (pinned with their SHA-256): PyQt6-WebEngine 6.140.1 for the AppImage,
+  PyQtWebEngine 5.15.6 and PyQtWebEngine-Qt5 5.15.2 (win32, win64) for the Windows editions. `build-appimage.sh` and
+  `make-win.py` take them from there and stop without them (`make-win.py --no-webengine`: an edition whose designer
+  edits the HTML text); `fetch-webengine.sh --check` checks the cache.
 * **The runtime for Windows** (`sudo apt install mingw-w64`), for `win64` and `win32`:
   1. `packaging/build-qt-windows.sh win64` builds Qt 5.15 with mingw-w64.
   2. `packaging/build-tcc.sh` builds the Tiny C Compiler for Windows. It adds the import lists of

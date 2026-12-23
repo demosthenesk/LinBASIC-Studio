@@ -62,6 +62,27 @@ def _qt5_as_qt6():
     QtWidgets.QApplication.setAttribute(QtCore.Qt.ApplicationAttribute.AA_UseHighDpiPixmaps, True)
 
 
+def qt5_webengine():
+    """(PyQt5) Qt WebEngine under the names of PyQt6, for the DHTML Page Designer (Phase 61 part 3; the packages of
+    Windows carry PyQtWebEngine 5.15): Qt 5 has the page, its settings, scripts and profile in QtWebEngineWidgets,
+    Qt 6 in QtWebEngineCore. PyQt5 loads QtWebEngineWidgets only before the QApplication is made: app.share_gl calls
+    this then. False where it is not PyQt5 or the package has no Qt WebEngine (or LBSTUDIO_DHTML_ENGINE=source)"""
+    qt = _sys.modules.get("PyQt6")
+    if qt is None or qt.__name__ != "PyQt5" or _os.environ.get("LBSTUDIO_DHTML_ENGINE", "") == "source":
+        return False
+    try:
+        from PyQt5 import QtWebEngineCore, QtWebEngineWidgets
+    except Exception:                           # noqa: BLE001 - no Qt WebEngine in this package
+        return False
+    for n in ("QWebEnginePage", "QWebEngineScript", "QWebEngineScriptCollection", "QWebEngineSettings",
+              "QWebEngineProfile", "QWebEngineHistory", "QWebEngineHistoryItem"):
+        if hasattr(QtWebEngineWidgets, n) and not hasattr(QtWebEngineCore, n):
+            setattr(QtWebEngineCore, n, getattr(QtWebEngineWidgets, n))
+    _sys.modules["PyQt6.QtWebEngineCore"] = QtWebEngineCore
+    _sys.modules["PyQt6.QtWebEngineWidgets"] = QtWebEngineWidgets
+    return True
+
+
 if "PyQt6" not in _sys.modules:
     try:
         if _os.environ.get("LBSTUDIO_QT") == "5":

@@ -8,12 +8,15 @@ from . import APP_NAME, VERSION, paths, settings
 
 def share_gl():
     """the DHTML Page designer (Phase 61) has Qt WebEngine, which needs OpenGL contexts shared before the
-    application is made (only where PyQt has Qt WebEngine)"""
+    application is made (only where PyQt has Qt WebEngine); with PyQt5 (Windows) its module is loaded now, as PyQt5
+    wants it (lbstudio.qt5_webengine)"""
     try:
         from PyQt6.QtCore import QCoreApplication, Qt
         QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts, True)
     except Exception:                           # noqa: BLE001 - an attribute this Qt does not have
         pass
+    from . import qt5_webengine
+    qt5_webengine()
 
 
 def main(argv=None):

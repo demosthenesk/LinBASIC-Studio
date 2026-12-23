@@ -4,8 +4,10 @@ alignments; Properties, Launch Editor, Wrap selection in <SPAN> / <DIV>, Make se
 Details, Show Table Borders, Absolute Position, Absolute Position Mode, Order), the tools of the HTML tab (Button ...
 List: VB6's 16, the HTML VB6's designer inserts, an ID of their own), the tree of the page's elements on the left and
 the page on the right, edited where it is shown (WYSIWYG: Qt WebEngine with the page in design mode - Chromium, as
-VB6's designer edits it in MSHTML). Where Qt WebEngine is not there (the IDE of Windows with PyQt5) the page is edited
-as HTML text, with the same tree, tools and properties. The Properties window shows the page ((Name), AsyncLoad,
+VB6's designer edits it in MSHTML; the AppImage and the IDE of Windows have it since Phase 61 part 3 - PyQt6-WebEngine,
+PyQtWebEngine 5.15 under the names of PyQt6: lbstudio.qt5_webengine). Where Qt WebEngine is not there (a PyQt without
+its module, LBSTUDIO_DHTML_ENGINE=source) the page is edited as HTML text, with the same tree, tools and properties.
+The Properties window shows the page ((Name), AsyncLoad,
 BuildFile, id, Public, SourceFile), the document (HTMLDocument) or the element chosen as VB6 shows it: "(Id)" and
 the properties of its dispinterface in the Internet Explorer chosen in Tools > Options (Phase 61 part 2, DEV-61b:
 the rule of VB6's list, observed on XP / IE 7 and Windows 7 / IE 11). SourceFile as VB6 SP6 handles it (New / Open,
@@ -63,10 +65,11 @@ def web_engine():
         return None
     try:
         from PyQt6 import QtWebEngineWidgets    # noqa: F401
-        from PyQt6 import QtWebEngineCore       # noqa: F401
-    except Exception:                           # noqa: BLE001 - no Qt WebEngine (PyQt5 on Windows, a Qt without it)
+        from PyQt6 import QtWebEngineCore
+    except Exception:                           # noqa: BLE001 - no Qt WebEngine (a PyQt without its module)
         return None
-    return True
+    # (PyQt5: only as lbstudio.qt5_webengine loaded it, before the QApplication - the page in QtWebEngineCore)
+    return True if hasattr(QtWebEngineCore, "QWebEnginePage") else None
 
 
 # ---------------------------------------------------------------------------------------------------- the tools' pictures
@@ -782,6 +785,9 @@ class DhtmlDesigner(QWidget):
         while n not in self.flushed and time.time() - t0 < timeout:
             QApplication.processEvents()
             time.sleep(0.01)
+        if self.tree_timer.isActive():          # (the tree too: a page that changes faster than the timer -
+            self.tree_timer.stop()              #  Chromium 140 of Qt WebEngine 6.12 - had it waiting)
+            self.fill_tree()
         return n in self.flushed
 
     def html(self):

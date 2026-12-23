@@ -11020,6 +11020,9 @@ def _t_dhtml61(d):
     assert w.design_windows[m].windowTitle().startswith("Dh61 - DHTMLPage1 (DHTMLPage)")
     assert dz.sync_html() and dz.ready
     web = isinstance(dz.engine, DD.WebEngine)
+    print("engine:", type(dz.engine).__name__)
+    # (Phase 61 part 3: the AppImage has PyQt6-WebEngine - the IDE run from it, LBSTUDIO_APPDIR, is WYSIWYG)
+    assert web or not os.environ.get("LBSTUDIO_APPDIR"), "the AppImage has no Qt WebEngine module"
     assert dz.tree_lines() == ["Document", "  BODY ()"], dz.tree_lines()     # (Show Details: VB6's new page, xp)
     assert [b.toolTip() for b in dz.tool_buttons.values()] == [t for t, _, _ in DM.TOOLS]
     assert dz.insert_tool("Button") == "Button1"
@@ -11285,10 +11288,11 @@ def _t_dhtml61(d):
 
 
 def t_dhtml61w(d):
-    """Phase 61, the IDE of Windows (the packages: PyQt5 without Qt WebEngine - the designer edits the page as HTML
-    text): the DHTML Application template, the designer's tools, the Properties window, Save (the .dsx as VB6's
-    designer writes it), the code window; F5: the DLL made by tcc in a temporary folder, registered, and the page shown
-    by the program of LBSTUDIO_DHTML_BROWSER (here Internet Explorer through dhtml61/f5ie.vbs, which clicks Button1)"""
+    """Phase 61, the IDE of Windows (the packages: PyQt5 with PyQtWebEngine 5.15 since Phase 61 part 3 - the designer
+    edits the page where it is shown, Qt WebEngine's; a package without it: as HTML text): the DHTML Application
+    template, the designer's tools, the Properties window, Save (the .dsx as VB6's designer writes it), the code
+    window; F5: the DLL made by tcc in a temporary folder, registered, and the page shown by the program of
+    LBSTUDIO_DHTML_BROWSER (here Internet Explorer through dhtml61/f5ie.vbs, which clicks Button1)"""
     if os.name != "nt":
         print("(Windows only: t_dhtml61 on Linux)")
         return
@@ -11310,6 +11314,9 @@ def t_dhtml61w(d):
     dz = w.open_designer(m)
     assert isinstance(dz, DD.DhtmlDesigner) and dz.sync_html()
     print("engine:", type(dz.engine).__name__)
+    import PyQt6 as _qt                         # (PyQt5: Qt WebEngine where the package has PyQtWebEngine)
+    has_web = os.path.isfile(os.path.join(os.path.dirname(_qt.__file__), "QtWebEngineWidgets.pyd"))
+    assert isinstance(dz.engine, DD.WebEngine if has_web else DD.SourceEngine), (type(dz.engine), has_web)
     if isinstance(dz.engine, DD.SourceEngine):
         c = dz.engine.view.textCursor()
         c.movePosition(c.MoveOperation.End)

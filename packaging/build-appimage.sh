@@ -10,6 +10,8 @@
 # (libvbrt.a, libvbdb.a, libvbforms.so) and the Tiny C Compiler (runtime/tcc-linux), so that
 # the programs are built without gcc on the computer. The licenses: licenses/README.md.
 # Direct3D 11 of the programs (DXVK, vkd3d): from the cache of packaging/build-d3d11.sh, when it was run before.
+# PyQt6-WebEngine (the DHTML Page Designer's Qt WebEngine module): from the cache of packaging/fetch-webengine.sh,
+# which must have been run before (the build stops without it, where the AppImage has Qt WebEngine).
 set -euo pipefail
 
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
@@ -108,6 +110,39 @@ if web_ok; then
   cp -a "$QT/resources" "$LIBDIR/PyQt6/Qt6/"
   cp -a "$QT/translations/qtwebengine_locales" "$LIBDIR/PyQt6/Qt6/translations/"
   echo "   + Qt WebEngine"
+  # its Python module (Phase 61 part 3): the DHTML Page Designer of the IDE edits the page where it is shown with it -
+  # PyQt6.QtWebEngineCore / QtWebEngineWidgets of the PyQt6-WebEngine wheel (GPL-3.0-only) in the cache of
+  # packaging/fetch-webengine.sh (nothing is fetched here), for the PyQt6 and the Qt WebEngine above (its Requires-Dist
+  # checked against them), with PyQt6.QtWebChannel of PyQt6 that they import
+  WHEELS_CACHE="${LINBASIC_WHEELS_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/linbasic-studio/wheels}"
+  WE_WHEEL="$WHEELS_CACHE/pyqt6_webengine-6.140.1-cp310-abi3-manylinux_2_34_x86_64.whl"
+  LINBASIC_WHEELS_CACHE="$WHEELS_CACHE" bash "$SRC/packaging/fetch-webengine.sh" --check ||
+    { echo "no PyQt6-WebEngine in $WHEELS_CACHE: bash packaging/fetch-webengine.sh first"; exit 1; }
+  "$VENV/bin/python" -I - "$WE_WHEEL" "$LIBDIR/PyQt6" <<'PY'
+import sys, zipfile
+from importlib import metadata
+from pip._vendor.packaging.requirements import Requirement
+whl, dest = sys.argv[1], sys.argv[2]
+z = zipfile.ZipFile(whl)
+meta = z.read(next(n for n in z.namelist() if n.endswith(".dist-info/METADATA"))).decode()
+for line in meta.splitlines():                  # (the PyQt6, PyQt6-sip, PyQt6-WebEngine-Qt6 of the venv)
+    if line.startswith("Requires-Dist:"):
+        r = Requirement(line.split(":", 1)[1].strip())
+        have = metadata.version(r.name)
+        if not r.specifier.contains(have, prereleases=True):
+            sys.exit(f"{whl}: needs {r}, the venv has {r.name} {have}")
+for n in ("PyQt6/QtWebEngineCore.abi3.so", "PyQt6/QtWebEngineWidgets.abi3.so"):
+    with open(dest + "/" + n.split("/")[1], "wb") as f:
+        f.write(z.read(n))
+PY
+  cp -a "$SP/PyQt6/QtWebChannel.abi3.so" "$LIBDIR/PyQt6/"
+  chmod 755 "$LIBDIR"/PyQt6/QtWebEngine*.abi3.so
+  QT_QPA_PLATFORM=offscreen LD_LIBRARY_PATH="$LIBDIR/PyQt6/Qt6/lib" "$VENV/bin/python" -I -c "
+import sys; sys.path.insert(0, sys.argv[1])
+from PyQt6 import QtWebEngineCore, QtWebEngineWidgets
+assert QtWebEngineCore.__file__.startswith(sys.argv[1]), QtWebEngineCore.__file__" "$LIBDIR" ||
+    { echo "PyQt6.QtWebEngineWidgets of $WE_WHEEL does not load with this Qt"; exit 1; }
+  echo "   + PyQt6-WebEngine (the DHTML Page Designer)"
 else
   echo "   (no Qt WebEngine: the WebBrowser of programs run from the IDE is the simple one)"
 fi
