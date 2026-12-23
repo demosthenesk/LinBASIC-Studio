@@ -25,8 +25,10 @@ function listen(tok,t,ev){
   var o=target(t); if(!o) return false;
   o.addEventListener(ev.substr(2),function(e){
     if(o===document&&ev==='onreadystatechange'&&document.readyState==='interactive') return;   /* (IE 11: already) */
-    var r=sync(JSON.stringify({k:'ev',p:tok,t:t,e:ev}));
-    if(r==='0'){ e.preventDefault(); }
+    var go=function(){ var r=sync(JSON.stringify({k:'ev',p:tok,t:t,e:ev})); if(r==='0'){ e.preventDefault(); } };
+    /* (Phase 61b) focus / blur the code caused: after its procedure, as IE 11 raises them */
+    if(W.dhq&&/^(focus|blur|focusin|focusout)$/.test(e.type)){ W.dhq.push(go); return; }
+    go();
   },false);
   return true;
 }
@@ -148,13 +150,28 @@ function get(o,n,args){
     case 'fireevent': return fire(o,args[0],args[1]);
     case 'currentstyle': { var cs=getComputedStyle(o); CUR.add(cs); return cs; }
     case 'children': { var ch=o.children; JST.add(ch); return args.length?W.item(ch,args[0]):ch; }
-    case 'focus': {                     /* IE 11: focus / blur come after the procedure (a page without the focus of
-                                           the window - the tests - gets them so too) */
-      var prev=document.activeElement; o.focus();
-      if(!document.hasFocus()) setTimeout(function(){
+    case 'focus': case 'blur': {        /* IE 11: focus / blur come after the procedure (Chromium raises them while
+                                           focus() runs when the window has the focus: held until then - Phase 61b;
+                                           a page without the focus of the window - the tests - gets them so too) */
+      var prev=document.activeElement, q=[]; W.dhq=q;
+      try{ if(n==='focus') o.focus(); else o.blur(); } finally{ W.dhq=null; }
+      if(q.length) setTimeout(function(){ q.forEach(function(f){ f(); }); },0);
+      else if(n==='focus'&&!document.hasFocus()) setTimeout(function(){
         if(prev&&prev!==o&&prev!==document.body) prev.dispatchEvent(new FocusEvent('blur'));
         o.dispatchEvent(new FocusEvent('focus')); },0);
       return undefined; }
+    /* (Phase 61b) IE's own members of an element that VB6's DHTML programs use */
+    case 'document': return document;
+    case 'sourceindex': return allof().indexOf(o);
+    case 'uniqueid': { var u=UID.get(o); if(!u){ u='ms__id'+(++UIDN); UID.set(o,u); } return u; }
+    case 'canhavechildren': return true;          /* (IE 11 in its document mode 11: IMG, BR too - DEV-61 d61b_ie) */
+    case 'removenode': { var keep=!(args.length&&args[0]);
+      if(keep){ while(o.firstChild) o.parentNode.insertBefore(o.firstChild,o); }
+      if(o.parentNode) o.parentNode.removeChild(o); return o; }
+    case 'swapnode': { var other=args[0], mk=document.createComment('');
+      o.parentNode.insertBefore(mk,o); other.parentNode.insertBefore(o,other); mk.parentNode.insertBefore(other,mk);
+      mk.parentNode.removeChild(mk); return o; }
+    case 'replacenode': { o.parentNode.replaceChild(args[0],o); return o; }
     case 'innerhtml': return inner(o);
     case 'outerhtml': return outer(o);
     case 'options': if(o instanceof HTMLSelectElement) return args.length?W.item(o.options,args[0]):o; break;
@@ -164,9 +181,18 @@ function get(o,n,args){
     }
   }
   if(o instanceof CSSStyleDeclaration&&DEC[n]){ return (' '+o.textDecoration+' ').indexOf(' '+DEC[n]+' ')>=0; }
+  if(o instanceof CSSStyleDeclaration&&PIX[n]){      /* (Phase 61b) IE: style.pixelLeft (pixels), posLeft (its unit) */
+    var pv=o.getPropertyValue(PIX[n][0]); return PIX[n][1]?(parseInt(pv,10)||0):(parseFloat(pv)||0); }
   return SKIP;
 }
+var UID=new WeakMap(), UIDN=0;
+var PIX={pixelleft:['left',1],pixeltop:['top',1],pixelwidth:['width',1],pixelheight:['height',1],pixelright:['right',1],
+  pixelbottom:['bottom',1],posleft:['left',0],postop:['top',0],poswidth:['width',0],posheight:['height',0],
+  posright:['right',0],posbottom:['bottom',0]};
 function set(o,n,v){
+  if(o instanceof CSSStyleDeclaration&&PIX[n]){
+    var cur=o.getPropertyValue(PIX[n][0]), unit=PIX[n][1]?'px':((/[a-z%]+$/i.exec(cur)||['px'])[0]);
+    o.setProperty(PIX[n][0],(PIX[n][1]?Math.round(Number(v)):Number(v))+unit); return true; }
   if(o===document&&n==='cookie'){ sync(JSON.stringify({k:'setcookie',v:String(v)})); return true; }
   if(o===document&&n==='bgcolor'){ if(document.body) document.body.setAttribute('bgcolor',String(v)); return true; }
   if(o instanceof CSSStyleDeclaration){

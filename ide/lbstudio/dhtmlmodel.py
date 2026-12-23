@@ -20,36 +20,65 @@ REFERENCES = [
 NEW_HTML = b'<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN">\r\n\r\n'
 ATTRS = ["VB_Name", "VB_GlobalNameSpace", "VB_Creatable", "VB_PredeclaredId", "VB_Exposed"]
 
-# the HTML tab of the Toolbox: (tool, the base of the IDs it gives, the HTML it inserts: VB6's templates, %s = style,
-# name, id, value / text)
+# the HTML tab of the Toolbox: (tool, the base of the IDs it gives, the HTML it inserts). VB6's designer
+# (MSHtmPgd.dll, VB-TESTS/DEV-61b): the item "DHTMLPage.<n>" of the Toolbox, its HTML (a wsprintf format: the first
+# %s the style, every other %s the ID - a button's value and a link's text are its ID), its ID "<base><k>" with k
+# from 1 ("%.117s%lu") while the page has that name
 TOOLS = [
     ("Pointer", None, None),
-    ("Button", "Button", '<input type="button" {s}name="{id}" id="{id}" value="{id}">'),
-    ("SubmitButton", "SubmitButton", '<input type="submit" {s}name="{id}" id="{id}" value="{id}">'),
-    ("ResetButton", "ResetButton", '<input type="reset" {s}name="{id}" id="{id}" value="{id}">'),
-    ("TextField", "TextField", '<input type="text" {s}name="{id}" id="{id}" value="{id}">'),
-    ("TextArea", "TextArea", '<textarea rows=4 cols=25 {s}name="{id}" id="{id}">TextArea</textarea>'),
-    ("PasswordField", "PasswordField", '<input type="password" {s}name="{id}" id="{id}" value="{id}">'),
-    ("Option", "Option", '<input type="radio" {s}name="{id}" id="{id}" value="{id}">'),
-    ("Checkbox", "Checkbox", '<input type="checkbox" {s}name="{id}" id="{id}" value="{id}">'),
-    ("Select", "Select", '<select {s}id="{id}" name="{id}" value="{id}"><option value="Select">Select</select>'),
-    ("Image", "Image", '<img {s}src="" id="{id}" name="{id}">'),
-    ("Hyperlink", "Hyperlink", '<a href="" {s}id="{id}" name="{id}">{id}</a>'),
-    ("HorizontalRule", "HorizontalRule", '<hr {s}id="{id}">'),
-    ("FileUpload", "FileUpload", '<input type="file" {s}name="{id}" id="{id}" value="{id}">'),
-    ("HiddenField", "HiddenField", '<input type="hidden" {s}name="{id}" id="{id}" value="{id}">'),
-    ("InputImage", "InputImage", '<input type="image" {s}src="" name="{id}" id="{id}" value="{id}">'),
-    ("List", "List", '<select {s}id="{id}" name="{id}" value="{id}" size=4><option value="List"></select>'),
+    ("Button", "Button", '<input type="button" %s name="%s" id="%s" value="%s">'),
+    ("SubmitButton", "SubmitButton", '<input type="submit" %s name="%s" id="%s" value="%s">'),
+    ("ResetButton", "ResetButton", '<input type="reset" %s name="%s" id="%s" value="%s">'),
+    ("TextField", "TextField", '<input type="text" %s name="%s" id="%s" value="%s">'),
+    ("TextArea", "TextArea", '<textarea rows=4 cols=25 %s name="%s" id="%s">TextArea</textarea>'),
+    ("PasswordField", "PasswordField", '<input type="password" %s name="%s" id="%s" value="%s">'),
+    ("Option", "Option", '<input type="radio" %s name="%s" id="%s" value="%s">'),
+    ("Checkbox", "Checkbox", '<input type="checkbox" %s name="%s" id="%s" value="%s">'),
+    ("Select", "Select", '<select %s id="%s" name="%s" value="%s"><option value="Select">Select</select>'),
+    ("Image", "Image", '<img %s src="" id="%s" name="%s">'),
+    ("Hyperlink", "Hyperlink", '<a href="" %s id="%s" name="%s">%s</a>'),
+    ("HorizontalRule", "HorizontalRule", '<hr %s id="%s">'),
+    ("FileUpload", "FileUpload", '<input type="file" %s name="%s" id="%s" value="%s">'),
+    ("HiddenField", "HiddenField", '<input type="hidden" %s name="%s" id="%s" value="%s">'),
+    ("InputImage", "InputImage", '<input type="image" %s src="" name="%s" id="%s" value="%s">'),
+    ("List", "List", '<select %s id="%s" name="%s" value="%s" size=4><option value="List"></select>'),
 ]
 TOOL_OF = {t: (b, h) for t, b, h in TOOLS}
 
 
-def tool_html(tool, ident, left=None, top=None):
-    """the HTML a tool inserts with that ID; left / top (pixels): absolutely positioned (VB6's "Absolute Position
-    Mode")"""
+def tool_style(size=None, pos=None):
+    """the style VB6's designer gives an element it inserts: STYLE="%s %s" of the size drawn ("Width: %d px; Height:
+    %d px;") and, in Absolute Position Mode, the place ("Position: absolute; left: %d px; top: %d px;"); none when the
+    tool was double-clicked (and the first %s of the HTML is empty: two spaces)"""
+    if size is None and pos is None:
+        return ""
+    a = "Width: %d px; Height: %d px;" % (int(size[0]), int(size[1])) if size is not None else ""
+    b = "Position: absolute; left: %d px; top: %d px;" % (int(pos[0]), int(pos[1])) if pos is not None else ""
+    return 'STYLE="%s %s"' % (a, b)
+
+
+def tool_html(tool, ident, left=None, top=None, size=None):
+    """the HTML a tool inserts with that ID, as VB6's designer makes it; left / top (pixels): absolutely positioned
+    (Absolute Position Mode), size: (width, height) drawn. A hyperlink never has the style (VB6)"""
     base, tpl = TOOL_OF[tool]
-    s = "" if left is None else f'style="Position: absolute; left: {int(left)}px; top: {int(top)}px;" '
-    return tpl.replace("{s}", s).replace("{id}", ident)
+    s = "" if tool == "Hyperlink" else tool_style(size, None if left is None else (left, top))
+    return tpl % tuple([s] + [ident] * (tpl.count("%s") - 1))
+
+
+# ---------------------------------------------------------------------------------------------------- the IE version
+# VB6's designer edits and saves the page with the MSHTML of the computer's Internet Explorer: Tools > Options >
+# Environment > DHTML Page Designer ("11": Windows 7 and later, "7": Windows XP; LBSTUDIO_DHTML_IE for the tests)
+IE = "11"
+
+
+def set_ie(v):
+    global IE
+    IE = "7" if str(v).strip() == "7" else "11"
+
+
+def ie():
+    e = os.environ.get("LBSTUDIO_DHTML_IE", "").strip()
+    return e if e in ("7", "11") else IE
 
 
 # ---------------------------------------------------------------------------------------------------- the tree
@@ -77,7 +106,7 @@ CLOSES = {"P": {"P", "DIV", "H1", "H2", "H3", "H4", "H5", "H6", "PRE", "BLOCKQUO
 
 
 class Node:
-    __slots__ = ("kind", "tag", "attrs", "children", "text", "parent", "decls")
+    __slots__ = ("kind", "tag", "attrs", "children", "text", "parent", "decls", "raw", "end")
 
     def __init__(self, kind, tag="", attrs=None, text=""):
         self.kind = kind                        # "el", "text", "comment", "decl"
@@ -87,6 +116,11 @@ class Node:
         self.text = text
         self.parent = None
         self.decls = []
+        # (Phase 61b) the start tag as the source has it: MSHTML keeps it while the element is not changed
+        # (VB-TESTS/DEV-61b t5x, t5w); its end: "explicit" (in the source), "implied" (ended by the start of another
+        # element: none written, as MSHTML), None (written)
+        self.raw = None
+        self.end = None
 
     def add(self, n):
         n.parent = self
@@ -103,7 +137,8 @@ class Node:
         return default
 
     def set(self, name, value):
-        """an attribute (None: removed)"""
+        """an attribute (None: removed); the element is then written as MSHTML writes a changed one"""
+        self.raw = None
         for i, (k, v) in enumerate(self.attrs):
             if k.lower() == name.lower():
                 if value is None:
@@ -112,7 +147,7 @@ class Node:
                     self.attrs[i] = [k, value]
                 return
         if value is not None:
-            self.attrs.append([name.lower(), value])
+            self.attrs.append([name, value])
 
     @property
     def id(self):
@@ -172,11 +207,13 @@ class _Parser(HTMLParser):
             self.seen_html = True
             for k, v in attrs:
                 self.root.set(k, v)
+            self.root.raw = self.get_starttag_text()
             return
         if tag == "HEAD":
             h = self._ensure_head()
             for k, v in attrs:
                 h.set(k, v)
+            h.raw = self.get_starttag_text()
             if self._cur() is self.root:
                 self.stack.append(h)
             return
@@ -186,6 +223,7 @@ class _Parser(HTMLParser):
             b = self._ensure_body()
             for k, v in attrs:
                 b.set(k, v)
+            b.raw = self.get_starttag_text()
             if self._cur() is self.root:
                 self.stack.append(b)
             return
@@ -194,10 +232,11 @@ class _Parser(HTMLParser):
         while len(self.stack) > 1:
             top = self._cur().tag
             if top in CLOSES and tag in CLOSES[top]:
-                self.stack.pop()
+                self.stack.pop().end = "implied"
                 continue
             break
         n = self._cur().add(Node("el", tag, [[k.lower(), v] for k, v in attrs]))
+        n.raw = self.get_starttag_text()
         if tag not in VOID:
             self.stack.append(n)
 
@@ -208,18 +247,35 @@ class _Parser(HTMLParser):
 
     def handle_endtag(self, tag):
         tag = tag.upper()
+        if tag in ("HTML", "BODY"):
+            self.ended = True                   # (the white space after </BODY> </HTML>: MSHTML writes its own)
         if tag in ("HTML", "BODY", "HEAD"):
             if tag == "HEAD" and self._cur() is self.head:
                 self.stack.pop()
             return
         for i in range(len(self.stack) - 1, 0, -1):
             if self.stack[i].tag == tag:
+                self.stack[i].end = "explicit"
                 del self.stack[i:]
                 return
+        if tag == "P" and self.body is not None:    # (a </P> with no P open: an empty P, as MSHTML - t5x)
+            cur = self._cur()
+            if cur is self.root or cur is self.head:
+                cur = self._ensure_body()
+            cur.add(Node("el", "P")).end = "explicit"
 
     def handle_data(self, data):
         cur = self._cur()
+        if not data.strip(WS) and getattr(self, "ended", False):
+            return
         if not data.strip(WS) and (cur is self.root or cur is self.head or cur.tag in NO_TEXT):
+            # (kept where the source has it - MSHTML keeps the source's white space between the elements it keeps;
+            # nothing before <HTML>'s first element)
+            if cur is self.root and not cur.children and self.seen_html and self.head is None:
+                cur.text += data                # (between <HTML> and <HEAD>: kept with the HTML element)
+            elif cur.children or cur is not self.root:
+                cur.add(Node("text", text=data)) if not (cur.children and cur.children[-1].kind == "text") \
+                    else setattr(cur.children[-1], "text", cur.children[-1].text + data)
             return
         if cur is self.root or cur is self.head and data.strip(WS):
             if cur is self.head:
@@ -297,32 +353,232 @@ def _skip(n, i, sibs):
     return (prev is None or prev.kind == "el" and prev.tag in BLOCK) or (nxt is None or nxt.kind == "el" and nxt.tag in BLOCK)
 
 
-def _write(n, out):
+# (Phase 61b) MSHTML's save keeps the start tag of an element that was not changed as the source has it (VB-TESTS/
+# DEV-61b t5x: IE 7, t5w: IE 11): a tool's HTML stays as VB6's designer inserted it; what it rewrites in such a tag:
+# a default type="text" and a file field's value go (the runs of white space stay where they were, the attributes
+# move), the style becomes IE's (capitals, "50px", IE's order; the tag one character shorter, the difference as
+# spaces after the next attribute's name), TEXTAREA is written anew, the first OPTION of a single SELECT gets
+# "selected"; IE 11 writes every end tag in capitals, IE 7 as the start tag is written
+_ATTR_RE = re.compile(r"""(\s+)([^\s=>/"']+)((?:\s*=\s*)(?:"[^"]*"|'[^']*'|[^\s>]*))?""")
+# the order of IE's style text (the observed ones: the properties of the tools' styles; others after them)
+STYLE_ORDER = {"11": ["height", "width", "position", "left", "top"],
+               "7": ["left", "width", "position", "top", "height"]}
+TEXTAREA_ORDER = {"11": ["id", "rows", "cols", "name"], "7": ["id", "name", "rows", "cols"]}
+
+
+def ie_style(text, version=None):
+    """a style attribute as MSHTML writes it: "HEIGHT: 30px; WIDTH: 100px; POSITION: absolute" (VB6's own template
+    "Width: 100 px;" included)"""
+    order = STYLE_ORDER[version or ie()]
+    parts = []
+    for part in (text or "").split(";"):
+        k, _, v = part.partition(":")
+        k, v = k.strip(), v.strip()
+        if not k:
+            continue
+        v = re.sub(r"(-?\d+(?:\.\d+)?)\s+(px|pt|em|ex|in|cm|mm|pc|%)\b", r"\1\2", v, flags=re.I)
+        parts.append((k.lower(), k.upper(), v))
+    rank = {k: i for i, k in enumerate(order)}
+    keyed = sorted(enumerate(parts), key=lambda ip: (rank.get(ip[1][0], len(order)), ip[0]))
+    return "; ".join(f"{u}: {v}" for _, (_, u, v) in keyed)
+
+
+def _tokens(raw):
+    """a start tag's text: (head "<input", [[ws, name, rest]], tail "" before ">", close ">")"""
+    m = re.match(r"<[^\s>/]+", raw)
+    head = m.group(0) if m else raw
+    close = "/>" if raw.endswith("/>") else ">"
+    body = raw[len(head):len(raw) - len(close)]
+    toks, pos = [], 0
+    for a in _ATTR_RE.finditer(body):
+        if a.start() != pos:
+            break
+        toks.append([a.group(1), a.group(2), a.group(3) or ""])
+        pos = a.end()
+    return head, toks, body[pos:], close
+
+
+def _value_of(rest):
+    v = rest.split("=", 1)[1].strip() if "=" in rest else ""
+    return v[1:-1] if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'" else v
+
+
+def _raw_tag(n, version):
+    head, toks, tail, close = _tokens(n.raw)
+    names = [t[1].lower() for t in toks]
+
+    def drop(k):
+        nonlocal tail
+        runs = [t[0] for t in toks]
+        del toks[k]
+        for i, t in enumerate(toks):
+            t[0] = runs[i]
+        tail = runs[-1] + tail
+    if n.tag == "INPUT":
+        typ = (n.get("type") or "").lower()
+        if typ == "text" and "type" in names:
+            drop(names.index("type"))
+        elif typ == "file" and "value" in names:
+            drop(names.index("value"))
+        names = [t[1].lower() for t in toks]
+    before = len(head) + sum(len(t[0]) + len(t[1]) + len(t[2]) for t in toks) + len(tail) + len(close)
+    if "style" in names:
+        i = names.index("style")
+        old = _value_of(toks[i][2])
+        new = ie_style(old, version)
+        if new != old:
+            q = toks[i][2].split("=", 1)[1].lstrip()[:1]
+            q = q if q in "\"'" else '"'
+            toks[i][2] = f"={q}{new}{q}"
+            tail = ""
+            now = len(head) + sum(len(t[0]) + len(t[1]) + len(t[2]) for t in toks) + len(close)
+            pad = " " * max(0, before - 1 - now)
+            if i + 1 < len(toks):
+                toks[i + 1][1] += pad
+            else:
+                tail = pad
+    if n.tag == "OPTION" and n.get("selected") is None and _first_option(n):
+        if version == "7":
+            tail += " selected \r\n "
+        else:
+            tail += " \r\n  selected"
+    return head + "".join(t[0] + t[1] + t[2] for t in toks) + tail + close
+
+
+def _first_option(n):
+    """the first OPTION of a SELECT that shows one line (MSHTML marks it selected when it saves the page)"""
+    sel = n.parent
+    while sel is not None and sel.tag not in ("SELECT", "BODY"):
+        sel = sel.parent
+    if sel is None or sel.tag != "SELECT" or sel.get("multiple") is not None:
+        return False
+    try:
+        if int(sel.get("size") or "1") > 1:
+            return False
+    except ValueError:
+        pass
+    opts = [x for x in sel.walk() if x.kind == "el" and x.tag == "OPTION"]
+    return bool(opts) and opts[0] is n and not any(o.get("selected") is not None for o in opts)
+
+
+_CANON = {}
+
+
+def canon_attr(k, version):
+    """an attribute's name as MSHTML writes it: its property's (tabIndex, maxLength, cellPadding ...)"""
+    if version not in _CANON:
+        c = {}
+        for props in browse(version).get("props", {}).values():
+            for name, _ in props:
+                if name.lower() != name and prop_attr(name) == name.lower():
+                    c[name.lower()] = name
+        _CANON[version] = c
+    return _CANON[version].get(k, k) if k == k.lower() else k
+
+
+def _classic_tag(n, version):
+    attrs = [[canon_attr(k, version), v] for k, v in n.attrs]
+    if n.tag == "TEXTAREA":
+        order = TEXTAREA_ORDER[version]
+        rank = {k: i for i, k in enumerate(order)}
+        attrs = [kv for _, kv in sorted(enumerate(attrs), key=lambda ik: (rank.get(ik[1][0].lower(), len(order)), ik[0]))]
+    return "<" + n.tag + "".join(_attr(k, v) for k, v in attrs) + ">"
+
+
+def _verbatim(n, i, sibs, version):
+    """white space between two things MSHTML kept from the source: written as the source has it (None: not such)"""
+    if n.kind != "text" or n.text.strip(WS):
+        return None
+    p = n.parent
+    prev = sibs[i - 1] if i > 0 else None
+    nxt = sibs[i + 1] if i + 1 < len(sibs) else None
+
+    def kept(x, edge):
+        if x is None:
+            return edge
+        return x.kind == "comment" or (x.kind == "el" and (x.raw is not None or x.end == "explicit"))
+    edge = p is not None and p.raw is not None
+    if not (kept(prev, edge) and kept(nxt, edge)):
+        return None
+    if nxt is not None and nxt.kind == "comment" and version == "7":
+        return ""                               # (IE 7: none before a comment - t5x)
+    if version == "11" and n.text == " " and nxt is not None and nxt.kind == "el" and nxt.tag in ("A", "IMG") and \
+            prev is not None and prev.kind == "el":
+        return ""                               # (IE 11: the space between an element and <A> / <IMG> goes - t5w)
+    return n.text.replace("\r\n", "\n").replace("\n", "\r\n")   # (Chromium's page: LF)
+
+
+def _children(n, out, version):
+    sibs = n.children
+    for i, c in enumerate(sibs):
+        v = _verbatim(c, i, sibs, version)
+        if v is not None:
+            out.append(v)
+        elif not _skip(c, i, sibs):
+            _write(c, out, version)
+
+
+def _write(n, out, version="11"):
     if n.kind == "text":
         out.append(n.text if n.parent is not None and n.parent.tag in ("SCRIPT", "STYLE", "XMP") else _esc_text(n.text))
         return
     if n.kind == "comment":
         out.append(f"<!--{n.text}-->")
         return
-    if n.tag in BLOCK:
+    raw = n.raw is not None and n.tag != "TEXTAREA"
+    if n.tag in BLOCK and not raw:
         out.append("\r\n")
-    out.append("<" + n.tag + "".join(_attr(k, v) for k, v in n.attrs) + ">")
+    out.append(_raw_tag(n, version) if raw else _classic_tag(n, version))
     if n.tag in VOID:
         return
-    sibs = n.children
+    _children(n, out, version)
+    if raw and n.end == "implied":
+        return                                  # (ended by the next element's start tag: MSHTML writes no end tag)
+    name = n.tag
+    if raw and version == "7":
+        name = _tokens(n.raw)[0][1:]           # (IE 7: as the start tag is written)
+    out.append(f"</{name}>")
+
+
+def serialize(root, version=None):
+    """the page as VB6's designer saves it through MSHTML (a2s: no DOCTYPE, IE's classic serialization, CR LF at the
+    end; the elements that were not changed as the source has them; version: the Internet Explorer, ie())"""
+    version = version or ie()
+    out = []
+    if version == "7":                          # (IE 7, DEV-61/xp a1x: the DOCTYPE kept, MSHTML's META in a new head)
+        for d in getattr(root, "decls", []) or []:
+            out.append(f"<!{d}>\r\n")
+    out.append(_raw_tag(root, version) if root.raw is not None else
+               "<HTML" + "".join(_attr(k, v) for k, v in root.attrs) + ">")
+    sibs = root.children
     for i, c in enumerate(sibs):
-        if not _skip(c, i, sibs):
-            _write(c, out)
-    out.append(f"</{n.tag}>")
-
-
-def serialize(root):
-    """the page as VB6's designer saves it (a2s: no DOCTYPE, IE's classic serialization, CR LF at the end)"""
-    out = ["<HTML" + "".join(_attr(k, v) for k, v in root.attrs) + ">"]
-    for c in root.elements():
-        _write(c, out)
+        if version == "7" and c.kind == "el" and c.tag == "HEAD" and c.raw is None and not c.elements():
+            out.append("<HEAD>\r\n" + "\r\n".join(ie7_meta()) + "</HEAD>")
+            continue
+        if c.kind == "el" and c.tag == "HEAD" and c.raw is not None:
+            if root.raw is not None and i == 0:
+                out.append(root.text)           # (the source's white space between <HTML> and <HEAD>)
+            out.append(_raw_tag(c, version))
+            _children(c, out, version)
+            out.append("</HEAD>" if version == "11" else "</" + _tokens(c.raw)[0][1:] + ">")
+            continue
+        v = _verbatim(c, i, sibs, version)
+        if v is not None:
+            out.append(v)
+        elif c.kind != "text" or c.text.strip(WS):
+            _write(c, out, version)
     out.append("</HTML>\r\n")
     return "".join(out)
+
+
+# the head IE 7's MSHTML writes for a page that had none (DEV-61/xp a1x: a page of VB6's new project, saved on XP);
+# the code page is the computer's (here the one of the IDE's projects)
+CHARSET = "windows-1252"
+
+
+def ie7_meta():
+    return ['<META http-equiv=Content-Type content="text/html; charset=%s">' % CHARSET,
+            '<META content="MSHTML 6.00.5730.13" name=GENERATOR>']
 
 
 def to_bytes(text):
@@ -369,33 +625,123 @@ def unique_id(root, base, taken=()):
 
 
 ID_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,39}$")
-# the object box of the Properties window names an element by its ID and its dispinterface (VB6 on WinXP, DEV-61/xp:
-# "DispHTMLBody" for a BODY without an ID)
-IFACE = {"INPUT": "DispHTMLInputElement", "A": "DispHTMLAnchorElement", "IMG": "DispHTMLImg",
-         "SELECT": "DispHTMLSelectElement", "TEXTAREA": "DispHTMLTextAreaElement", "P": "DispHTMLParaElement",
-         "DIV": "DispHTMLDivElement", "SPAN": "DispHTMLSpanElement", "HR": "DispHTMLHRElement", "TABLE": "DispHTMLTable",
-         "TD": "DispHTMLTableCell", "TH": "DispHTMLTableCell", "TR": "DispHTMLTableRow", "FORM": "DispHTMLFormElement",
-         "BODY": "DispHTMLBody", "BUTTON": "DispHTMLButtonElement", "OPTION": "DispHTMLOptionElement",
-         "LI": "DispHTMLLIElement", "UL": "DispHTMLUListElement", "OL": "DispHTMLOListElement",
-         "H1": "DispHTMLHeaderElement", "H2": "DispHTMLHeaderElement", "H3": "DispHTMLHeaderElement",
-         "H4": "DispHTMLHeaderElement", "H5": "DispHTMLHeaderElement", "H6": "DispHTMLHeaderElement",
-         "FONT": "DispHTMLFontElement", "B": "DispHTMLPhraseElement", "I": "DispHTMLPhraseElement",
-         "U": "DispHTMLPhraseElement", "STRONG": "DispHTMLPhraseElement", "EM": "DispHTMLPhraseElement",
-         "BR": "DispHTMLBRElement", "LABEL": "DispHTMLLabelElement", "PRE": "DispHTMLPreElement",
-         "BLOCKQUOTE": "DispHTMLBlockElement", "ADDRESS": "DispHTMLBlockElement", "CENTER": "DispHTMLBlockElement"}
 
 
-def iface_of(n):
-    return IFACE.get(n.tag, "DispHTMLGenericElement")
+# ---------------------------------------------------------------------------------------------------- the Properties
+# what VB6's Properties window lists for an element and for the document, per Internet Explorer (the "browse" part of
+# data/vb6/typelibs/own/MSHTML.json, tools/p61b/mkprops.py: the element's dispinterface by its tag, its properties
+# [name, VARTYPE] - VB6: those of the runtime type information with a get and a put, not hidden, not an object, whose
+# get succeeds; not id ("(Id)"), lang, innerHTML, innerText, outerHTML, outerText, the events - and the value each
+# has on an element without attributes)
+_BROWSE = {}
+
+
+def browse(version=None):
+    version = version or ie()
+    if version not in _BROWSE:
+        import json
+        try:
+            from lbvc.reflibs import DATA
+            doc = json.load(open(os.path.join(DATA, "own", "MSHTML.json"), encoding="utf-8"))
+            _BROWSE[version] = doc.get("browse", {}).get(version) or {}
+        except (OSError, ValueError, ImportError):
+            _BROWSE[version] = {}
+    return _BROWSE[version]
+
+
+def kind_key(n):
+    if n.tag == "INPUT":
+        return "INPUT/" + ((n.get("type") or "text").strip().lower() or "text")
+    return n.tag
+
+
+def iface_of(n, version=None):
+    """the object box of the Properties window: the element's dispinterface (VB6: "Button1 DispHTMLInputElement",
+    "DispHTMLBody")"""
+    return browse(version).get("tags", {}).get(n.tag, "DispHTMLUnknownElement")
+
+
+def element_props(n, version=None):
+    """[(name, VARTYPE, default)] VB6's Properties window lists for an element, in its order (alphabetical)"""
+    b = browse(version)
+    key = kind_key(n)
+    omit = set(b.get("omit", {}).get(key, []))
+    dflt = b.get("defaults", {}).get(key) or b.get("defaults", {}).get(n.tag) or {}
+    return [(k, vt, dflt.get(k, "")) for k, vt in b.get("props", {}).get(iface_of(n, version), []) if k not in omit]
+
+
+def document_props(version=None):
+    return [tuple(x) for x in browse(version).get("document", [])]
+
+
+# the attribute a property of an element is written as (MSHTML: lower case, but these)
+PROP_ATTR = {"className": "class", "htmlFor": "for", "httpEquiv": "http-equiv", "acceptCharset": "accept-charset",
+             "xmsAcceleratorKey": "x-ms-acceleratorkey", "defaultChecked": "checked", "defaultSelected": "selected",
+             "defaultValue": "value"}
+# properties of the element's state, not attributes: shown, not written into the page
+RUNTIME = {"scrollleft", "scrolltop", "nodevalue", "textcontent", "valueasnumber", "status", "indeterminate",
+           "selectionstart", "selectionend", "selectedindex", "length", "prefix", "readystate", "ie9_value"}
+
+
+def prop_attr(name):
+    """the attribute of a property (None: not an attribute)"""
+    if name.lower() in RUNTIME:
+        return None
+    if name in PROP_ATTR:
+        return PROP_ATTR[name]
+    if name.startswith("aria") and len(name) > 4:
+        return "aria-" + name[4:].lower()
+    if re.match(r"^ie\d+_", name):
+        return name.split("_", 1)[1].lower()
+    return name.lower()
 
 
 def label_of(n, detail=False):
-    """the name of an element in the designer's tree, as VB6's designer writes it ("%s (%s)", "%s %s (%s)": BODY (abc)
-    with Show Details, DEV-61/xp): its tag, its ID, and with Show Details its text in parentheses"""
-    s = n.tag + (" " + n.id if n.id else "")
-    if detail:
-        s += " (" + n.inner_text().replace("\r", "").replace("\n", "") + ")"
-    return s
+    """the name of an element in the designer's tree, as VB6's designer writes it (MSHtmPgd.dll, VB-TESTS/DEV-61b):
+    "%s (%s)" - its tag and its text -, "%s %s (%s)" with an ID: the ID first ("Button1 INPUT ()", "BODY (abc)");
+    the text is its innerText (its innerHTML when that is empty) without control characters and doubled spaces, at
+    most 47 characters ("..."), cut to 48 - the ID - the tag - 4 when the whole is longer"""
+    raw = n.inner_text()
+    if not raw:
+        out = []
+        for c in n.children:
+            _write(c, out, ie())
+        raw = "".join(out)
+    limit = 128 if n.kind == "comment" else 48
+    txt = []
+    i = 0
+    while i < len(raw) and len(txt) < limit - 1:
+        c = raw[i]
+        if c == "\r" or c == "\n" or c == "\t" or ord(c) < 32:
+            i += 1
+            continue
+        if c == " " and i + 1 < len(raw) and raw[i + 1] == " ":
+            i += 1
+            continue
+        txt.append(c)
+        i += 1
+    s = "".join(txt)
+    if len(txt) >= limit - 1:
+        s = s[:limit - 6] + "..."
+    if len(raw) + len(n.tag) + len(n.id) + len(s) >= limit:
+        s = s[:max(0, limit - len(n.id) - len(n.tag) - 4)]
+    return f"{n.id} {n.tag} ({s})" if n.id else f"{n.tag} ({s})"
+
+
+def raw_key(n):
+    """(the designer of Qt WebEngine) an element known by its tag and attributes: the start tag the source had is kept
+    while they are the same"""
+    return (n.tag, tuple(sorted((k.lower(), v if v is not None else "") for k, v in n.attrs)))
+
+
+def dom_html(html):
+    """a tool's HTML as the page of the designer shows it (Chromium does not take VB6's "10 px"): the style as MSHTML
+    writes it"""
+    return re.sub(r'STYLE="([^"]*)"', lambda m: 'STYLE="%s"' % ie_style(m.group(1)), html)
+
+
+# the elements VB6's tree does not show (nor what is inside them)
+NOT_IN_TREE = {"SCRIPT", "META", "NOSCRIPT", "HTML", "HEAD"}
 
 
 # ---------------------------------------------------------------------------------------------------- the .Dsr
@@ -454,7 +800,9 @@ class PageModel:
     def header_lines(self):
         L = ["VERSION 5.00", f"Begin {DHTML_GUID} {self.name} "]
         L += [_line(k, self.props[k]) for k in PROP_ORDER]
-        L += [f'   HTMLDocument    =   "{self.dsx}":0000', "End"]
+        if not self.props["SourceFile"]:        # (VB6: a page in an external file has no .dsx - DEV-61b s3)
+            L.append(f'   HTMLDocument    =   "{self.dsx}":0000')
+        L.append("End")
         return L
 
     def text(self):

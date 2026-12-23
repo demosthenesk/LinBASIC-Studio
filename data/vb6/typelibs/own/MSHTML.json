@@ -5813,5 +5813,17334 @@
 "helpcontext": 0,
 "members": []
 }
+],
+"browse": {
+"11": {
+"tags": {
+"HTML": "DispHTMLHtmlElement",
+"HEAD": "DispHTMLHeadElement",
+"TITLE": "DispHTMLTitleElement",
+"META": "DispHTMLMetaElement",
+"BODY": "DispHTMLBody",
+"INPUT": "DispHTMLInputElement",
+"A": "DispHTMLAnchorElement",
+"IMG": "DispHTMLImg",
+"SELECT": "DispHTMLSelectElement",
+"TEXTAREA": "DispHTMLTextAreaElement",
+"P": "DispHTMLParaElement",
+"DIV": "DispHTMLDivElement",
+"SPAN": "DispHTMLSpanElement",
+"HR": "DispHTMLHRElement",
+"TABLE": "DispHTMLTable",
+"TBODY": "DispHTMLTableSection",
+"FORM": "DispHTMLFormElement",
+"BUTTON": "DispHTMLButtonElement",
+"UL": "DispHTMLUListElement",
+"LI": "DispHTMLLIElement",
+"OL": "DispHTMLOListElement",
+"H1": "DispHTMLHeaderElement",
+"H2": "DispHTMLHeaderElement",
+"H3": "DispHTMLHeaderElement",
+"H4": "DispHTMLHeaderElement",
+"H5": "DispHTMLHeaderElement",
+"H6": "DispHTMLHeaderElement",
+"FONT": "DispHTMLFontElement",
+"B": "DispHTMLPhraseElement",
+"I": "DispHTMLPhraseElement",
+"U": "DispHTMLPhraseElement",
+"STRONG": "DispHTMLPhraseElement",
+"EM": "DispHTMLPhraseElement",
+"BR": "DispHTMLBRElement",
+"LABEL": "DispHTMLLabelElement",
+"PRE": "DispHTMLBlockElement",
+"BLOCKQUOTE": "DispHTMLBlockElement",
+"ADDRESS": "DispHTMLBlockElement",
+"CENTER": "DispHTMLBlockElement",
+"OPTION": "DispHTMLOptionElement",
+"CODE": "DispHTMLPhraseElement",
+"SMALL": "DispHTMLPhraseElement",
+"BIG": "DispHTMLPhraseElement",
+"SUB": "DispHTMLPhraseElement",
+"SUP": "DispHTMLPhraseElement",
+"STRIKE": "DispHTMLPhraseElement",
+"S": "DispHTMLPhraseElement",
+"TT": "DispHTMLPhraseElement",
+"DL": "DispHTMLDListElement",
+"DT": "DispHTMLDTElement",
+"DD": "DispHTMLDDElement",
+"IFRAME": "DispHTMLIFrame",
+"MARQUEE": "DispHTMLMarqueeElement",
+"OBJECT": "DispHTMLObjectElement",
+"MAP": "DispHTMLMapElement",
+"AREA": "DispHTMLAreaElement",
+"FIELDSET": "DispHTMLFieldSetElement",
+"LEGEND": "DispHTMLLegendElement",
+"NOBR": "DispHTMLPhraseElement",
+"ABBR": "DispHTMLPhraseElement",
+"ACRONYM": "DispHTMLPhraseElement",
+"CITE": "DispHTMLPhraseElement",
+"DFN": "DispHTMLPhraseElement",
+"KBD": "DispHTMLPhraseElement",
+"SAMP": "DispHTMLPhraseElement",
+"VAR": "DispHTMLPhraseElement",
+"Q": "DispHTMLPhraseElement",
+"INS": "DispHTMLPhraseElement",
+"DEL": "DispHTMLPhraseElement",
+"BDO": "DispHTMLPhraseElement",
+"NOSCRIPT": "DispHTMLNoShowElement",
+"EMBED": "DispHTMLEmbed",
+"APPLET": "DispHTMLObjectElement",
+"BASEFONT": "DispHTMLBaseFontElement",
+"DIR": "DispHTMLUListElement",
+"MENU": "DispHTMLUListElement",
+"XMP": "DispHTMLBlockElement",
+"LISTING": "DispHTMLBlockElement",
+"SCRIPT": "DispHTMLScriptElement",
+"STYLE": "DispHTMLStyleElement",
+"SECTION": "DispHTMLUnknownElement",
+"CAPTION": "DispHTMLTableCaption",
+"COLGROUP": "DispHTMLTableCol",
+"COL": "DispHTMLTableCol",
+"THEAD": "DispHTMLTableSection",
+"TR": "DispHTMLTableRow",
+"TH": "DispHTMLTableCell",
+"TD": "DispHTMLTableCell",
+"TFOOT": "DispHTMLTableSection"
+},
+"props": {
+"DispHTMLHtmlElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"version",
+8
+],
+[
+"xmsAcceleratorKey",
+8
 ]
+],
+"DispHTMLHeadElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"ie8_profile",
+8
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"profile",
+8
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLTitleElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"text",
+8
+],
+[
+"title",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLMetaElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"charset",
+8
+],
+[
+"className",
+8
+],
+[
+"content",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"httpEquiv",
+8
+],
+[
+"ie8_url",
+8
+],
+[
+"language",
+8
+],
+[
+"name",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"role",
+8
+],
+[
+"scheme",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"url",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLBody": [
+[
+"accessKey",
+8
+],
+[
+"aLink",
+12
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"background",
+8
+],
+[
+"bgColor",
+12
+],
+[
+"bgProperties",
+8
+],
+[
+"bottomMargin",
+12
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"ie8_background",
+8
+],
+[
+"language",
+8
+],
+[
+"leftMargin",
+12
+],
+[
+"link",
+12
+],
+[
+"nodeValue",
+12
+],
+[
+"noWrap",
+11
+],
+[
+"rightMargin",
+12
+],
+[
+"role",
+8
+],
+[
+"scroll",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"text",
+12
+],
+[
+"title",
+8
+],
+[
+"topMargin",
+12
+],
+[
+"vLink",
+12
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLInputElement": [
+[
+"accept",
+8
+],
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"alt",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"border",
+12
+],
+[
+"checked",
+11
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataSrc",
+8
+],
+[
+"defaultChecked",
+11
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"dynsrc",
+8
+],
+[
+"height",
+3
+],
+[
+"hideFocus",
+11
+],
+[
+"hspace",
+3
+],
+[
+"ie8_dynsrc",
+8
+],
+[
+"ie8_lowsrc",
+8
+],
+[
+"ie8_src",
+8
+],
+[
+"ie8_vrml",
+8
+],
+[
+"indeterminate",
+11
+],
+[
+"language",
+8
+],
+[
+"loop",
+12
+],
+[
+"lowsrc",
+8
+],
+[
+"max",
+8
+],
+[
+"maxLength",
+3
+],
+[
+"min",
+8
+],
+[
+"name",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"prefix",
+12
+],
+[
+"readOnly",
+11
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"selectionEnd",
+3
+],
+[
+"selectionStart",
+3
+],
+[
+"size",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"src",
+8
+],
+[
+"start",
+8
+],
+[
+"status",
+11
+],
+[
+"step",
+8
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"textContent",
+12
+],
+[
+"title",
+8
+],
+[
+"type",
+8
+],
+[
+"useMap",
+8
+],
+[
+"value",
+8
+],
+[
+"valueAsNumber",
+5
+],
+[
+"vrml",
+8
+],
+[
+"vspace",
+3
+],
+[
+"width",
+3
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLAnchorElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"charset",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"coords",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataSrc",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hash",
+8
+],
+[
+"hideFocus",
+11
+],
+[
+"host",
+8
+],
+[
+"hostname",
+8
+],
+[
+"href",
+8
+],
+[
+"hreflang",
+8
+],
+[
+"ie8_coords",
+8
+],
+[
+"ie8_href",
+8
+],
+[
+"ie8_shape",
+8
+],
+[
+"language",
+8
+],
+[
+"Methods",
+8
+],
+[
+"name",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"pathname",
+8
+],
+[
+"port",
+8
+],
+[
+"prefix",
+12
+],
+[
+"protocol",
+8
+],
+[
+"rel",
+8
+],
+[
+"rev",
+8
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"search",
+8
+],
+[
+"shape",
+8
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"target",
+8
+],
+[
+"textContent",
+12
+],
+[
+"title",
+8
+],
+[
+"type",
+8
+],
+[
+"urn",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLImg": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"alt",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"border",
+12
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataSrc",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"dynsrc",
+8
+],
+[
+"height",
+3
+],
+[
+"hideFocus",
+11
+],
+[
+"hspace",
+3
+],
+[
+"ie8_dynsrc",
+8
+],
+[
+"ie8_longDesc",
+8
+],
+[
+"ie8_lowsrc",
+8
+],
+[
+"ie8_vrml",
+8
+],
+[
+"isMap",
+11
+],
+[
+"language",
+8
+],
+[
+"longDesc",
+8
+],
+[
+"loop",
+12
+],
+[
+"lowsrc",
+8
+],
+[
+"msPlayToDisabled",
+11
+],
+[
+"msPlayToPrimary",
+11
+],
+[
+"name",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"prefix",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"src",
+8
+],
+[
+"start",
+8
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"textContent",
+12
+],
+[
+"title",
+8
+],
+[
+"useMap",
+8
+],
+[
+"vrml",
+8
+],
+[
+"vspace",
+3
+],
+[
+"width",
+3
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLSelectElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataSrc",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"ie9_value",
+8
+],
+[
+"language",
+8
+],
+[
+"length",
+3
+],
+[
+"multiple",
+11
+],
+[
+"name",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"prefix",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"selectedIndex",
+3
+],
+[
+"size",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"textContent",
+12
+],
+[
+"title",
+8
+],
+[
+"value",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLTextAreaElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"cols",
+3
+],
+[
+"contentEditable",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataSrc",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"name",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"prefix",
+12
+],
+[
+"readOnly",
+11
+],
+[
+"role",
+8
+],
+[
+"rows",
+3
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"selectionEnd",
+3
+],
+[
+"selectionStart",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"status",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"textContent",
+12
+],
+[
+"title",
+8
+],
+[
+"value",
+8
+],
+[
+"wrap",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLParaElement": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"clear",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLDivElement": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataSrc",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"noWrap",
+11
+],
+[
+"prefix",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"textContent",
+12
+],
+[
+"title",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLSpanElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataSrc",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"prefix",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"textContent",
+12
+],
+[
+"title",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLHRElement": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"color",
+12
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"noShade",
+11
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"size",
+12
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"width",
+12
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLTable": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"background",
+8
+],
+[
+"bgColor",
+12
+],
+[
+"border",
+12
+],
+[
+"borderColor",
+12
+],
+[
+"borderColorDark",
+12
+],
+[
+"borderColorLight",
+12
+],
+[
+"cellPadding",
+12
+],
+[
+"cellSpacing",
+12
+],
+[
+"className",
+8
+],
+[
+"cols",
+3
+],
+[
+"contentEditable",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataPageSize",
+3
+],
+[
+"dataSrc",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"frame",
+8
+],
+[
+"height",
+12
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"prefix",
+12
+],
+[
+"role",
+8
+],
+[
+"rules",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"summary",
+8
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"textContent",
+12
+],
+[
+"title",
+8
+],
+[
+"width",
+12
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLTableSection": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"bgColor",
+12
+],
+[
+"ch",
+8
+],
+[
+"chOff",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"ie9_ch",
+8
+],
+[
+"ie9_chOff",
+8
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"vAlign",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLFormElement": [
+[
+"acceptCharset",
+8
+],
+[
+"accessKey",
+8
+],
+[
+"action",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"encoding",
+8
+],
+[
+"hideFocus",
+11
+],
+[
+"ie8_action",
+8
+],
+[
+"language",
+8
+],
+[
+"length",
+3
+],
+[
+"method",
+8
+],
+[
+"name",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"target",
+8
+],
+[
+"title",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLButtonElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataSrc",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"ie9_type",
+8
+],
+[
+"language",
+8
+],
+[
+"name",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"prefix",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"status",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"textContent",
+12
+],
+[
+"title",
+8
+],
+[
+"value",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLUListElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"compact",
+11
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"type",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLLIElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"type",
+8
+],
+[
+"value",
+3
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLOListElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"compact",
+11
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"start",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"type",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLHeaderElement": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"clear",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLFontElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"color",
+12
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"face",
+8
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"size",
+12
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLPhraseElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"cite",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dateTime",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"ie8_cite",
+8
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLBRElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"clear",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLLabelElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataSrc",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"htmlFor",
+8
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"prefix",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"textContent",
+12
+],
+[
+"title",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLBlockElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"cite",
+8
+],
+[
+"className",
+8
+],
+[
+"clear",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"ie8_cite",
+8
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"width",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLOptionElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"defaultSelected",
+11
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"ie9_value",
+8
+],
+[
+"index",
+3
+],
+[
+"label",
+8
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"prefix",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"selected",
+11
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"text",
+8
+],
+[
+"textContent",
+12
+],
+[
+"title",
+8
+],
+[
+"value",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLDListElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"compact",
+11
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLDTElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"noWrap",
+11
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLDDElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"noWrap",
+11
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLIFrame": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"allowTransparency",
+11
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"border",
+12
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataSrc",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"frameBorder",
+8
+],
+[
+"frameSpacing",
+12
+],
+[
+"height",
+12
+],
+[
+"hideFocus",
+11
+],
+[
+"hspace",
+3
+],
+[
+"ie8_frameBorder",
+8
+],
+[
+"ie8_longDesc",
+8
+],
+[
+"ie8_src",
+8
+],
+[
+"language",
+8
+],
+[
+"longDesc",
+8
+],
+[
+"marginHeight",
+12
+],
+[
+"marginWidth",
+12
+],
+[
+"name",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"noResize",
+11
+],
+[
+"prefix",
+12
+],
+[
+"role",
+8
+],
+[
+"scrolling",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"src",
+8
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"textContent",
+12
+],
+[
+"title",
+8
+],
+[
+"vspace",
+3
+],
+[
+"width",
+12
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLMarqueeElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"behavior",
+8
+],
+[
+"bgColor",
+12
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataSrc",
+8
+],
+[
+"dir",
+8
+],
+[
+"direction",
+8
+],
+[
+"disabled",
+11
+],
+[
+"height",
+12
+],
+[
+"hideFocus",
+11
+],
+[
+"hspace",
+3
+],
+[
+"language",
+8
+],
+[
+"loop",
+3
+],
+[
+"nodeValue",
+12
+],
+[
+"prefix",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollAmount",
+3
+],
+[
+"scrollDelay",
+3
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"textContent",
+12
+],
+[
+"title",
+8
+],
+[
+"trueSpeed",
+11
+],
+[
+"vspace",
+3
+],
+[
+"width",
+12
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLObjectElement": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"alt",
+8
+],
+[
+"altHtml",
+8
+],
+[
+"archive",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"border",
+12
+],
+[
+"className",
+8
+],
+[
+"code",
+8
+],
+[
+"codeBase",
+8
+],
+[
+"codeType",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataSrc",
+8
+],
+[
+"declare",
+11
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"height",
+12
+],
+[
+"hideFocus",
+11
+],
+[
+"hspace",
+3
+],
+[
+"ie8_codeBase",
+8
+],
+[
+"ie9_object",
+8
+],
+[
+"language",
+8
+],
+[
+"name",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"prefix",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"standby",
+8
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"textContent",
+12
+],
+[
+"title",
+8
+],
+[
+"type",
+8
+],
+[
+"useMap",
+8
+],
+[
+"vspace",
+3
+],
+[
+"width",
+12
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLMapElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"name",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLAreaElement": [
+[
+"accessKey",
+8
+],
+[
+"alt",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"coords",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hash",
+8
+],
+[
+"hideFocus",
+11
+],
+[
+"host",
+8
+],
+[
+"hostname",
+8
+],
+[
+"href",
+8
+],
+[
+"ie8_coords",
+8
+],
+[
+"ie8_href",
+8
+],
+[
+"ie8_shape",
+8
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"noHref",
+11
+],
+[
+"pathname",
+8
+],
+[
+"port",
+8
+],
+[
+"protocol",
+8
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"search",
+8
+],
+[
+"shape",
+8
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"target",
+8
+],
+[
+"title",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLFieldSetElement": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLLegendElement": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataSrc",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"prefix",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"textContent",
+12
+],
+[
+"title",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLNoShowElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLEmbed": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"height",
+12
+],
+[
+"hidden",
+8
+],
+[
+"hideFocus",
+11
+],
+[
+"ie8_src",
+8
+],
+[
+"language",
+8
+],
+[
+"name",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"src",
+8
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"units",
+8
+],
+[
+"width",
+12
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLBaseFontElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"color",
+12
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"face",
+8
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"size",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLScriptElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"charset",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"defer",
+11
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"event",
+8
+],
+[
+"hideFocus",
+11
+],
+[
+"htmlFor",
+8
+],
+[
+"ie8_src",
+8
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"src",
+8
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"text",
+8
+],
+[
+"title",
+8
+],
+[
+"type",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLStyleElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"media",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"type",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLUnknownElement": [
+[
+"accessKey",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLTableCaption": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"vAlign",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLTableCol": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"ch",
+8
+],
+[
+"chOff",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"ie9_ch",
+8
+],
+[
+"ie9_chOff",
+8
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"span",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"vAlign",
+8
+],
+[
+"width",
+12
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLTableRow": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"bgColor",
+12
+],
+[
+"borderColor",
+12
+],
+[
+"borderColorDark",
+12
+],
+[
+"borderColorLight",
+12
+],
+[
+"ch",
+8
+],
+[
+"chOff",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"height",
+12
+],
+[
+"hideFocus",
+11
+],
+[
+"ie9_ch",
+8
+],
+[
+"ie9_chOff",
+8
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"role",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"vAlign",
+8
+],
+[
+"xmsAcceleratorKey",
+8
+]
+],
+"DispHTMLTableCell": [
+[
+"abbr",
+8
+],
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"ariaActivedescendant",
+8
+],
+[
+"ariaBusy",
+8
+],
+[
+"ariaChecked",
+8
+],
+[
+"ariaControls",
+8
+],
+[
+"ariaDescribedby",
+8
+],
+[
+"ariaDisabled",
+8
+],
+[
+"ariaExpanded",
+8
+],
+[
+"ariaFlowto",
+8
+],
+[
+"ariaHaspopup",
+8
+],
+[
+"ariaHidden",
+8
+],
+[
+"ariaInvalid",
+8
+],
+[
+"ariaLabelledby",
+8
+],
+[
+"ariaLevel",
+2
+],
+[
+"ariaLive",
+8
+],
+[
+"ariaMultiselectable",
+8
+],
+[
+"ariaOwns",
+8
+],
+[
+"ariaPosinset",
+2
+],
+[
+"ariaPressed",
+8
+],
+[
+"ariaReadonly",
+8
+],
+[
+"ariaRelevant",
+8
+],
+[
+"ariaRequired",
+8
+],
+[
+"ariaSecret",
+8
+],
+[
+"ariaSelected",
+8
+],
+[
+"ariaSetsize",
+2
+],
+[
+"ariaValuemax",
+8
+],
+[
+"ariaValuemin",
+8
+],
+[
+"ariaValuenow",
+8
+],
+[
+"axis",
+8
+],
+[
+"background",
+8
+],
+[
+"bgColor",
+12
+],
+[
+"borderColor",
+12
+],
+[
+"borderColorDark",
+12
+],
+[
+"borderColorLight",
+12
+],
+[
+"ch",
+8
+],
+[
+"chOff",
+8
+],
+[
+"className",
+8
+],
+[
+"colSpan",
+3
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"headers",
+8
+],
+[
+"height",
+12
+],
+[
+"hideFocus",
+11
+],
+[
+"ie9_ch",
+8
+],
+[
+"ie9_chOff",
+8
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"noWrap",
+11
+],
+[
+"role",
+8
+],
+[
+"rowSpan",
+3
+],
+[
+"scope",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"spellcheck",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"vAlign",
+8
+],
+[
+"width",
+12
+],
+[
+"xmsAcceleratorKey",
+8
+]
+]
+},
+"defaults": {
+"HTML": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"HEAD": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"TITLE": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"META": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"BODY": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"bottomMargin": "15",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"leftMargin": "10",
+"noWrap": "False",
+"rightMargin": "10",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0",
+"topMargin": "15"
+},
+"INPUT/button": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"checked": "False",
+"contentEditable": "inherit",
+"defaultChecked": "False",
+"disabled": "False",
+"height": "0",
+"hideFocus": "False",
+"hspace": "0",
+"indeterminate": "False",
+"loop": "1",
+"maxLength": "2147483647",
+"readOnly": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"size": "20",
+"spellcheck": "False",
+"start": "fileopen",
+"status": "False",
+"tabIndex": "0",
+"type": "button",
+"valueAsNumber": "-1.#QNAN",
+"vspace": "0",
+"width": "0"
+},
+"INPUT/submit": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"checked": "False",
+"contentEditable": "inherit",
+"defaultChecked": "False",
+"disabled": "False",
+"height": "0",
+"hideFocus": "False",
+"hspace": "0",
+"indeterminate": "False",
+"loop": "1",
+"maxLength": "2147483647",
+"readOnly": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"size": "20",
+"spellcheck": "False",
+"start": "fileopen",
+"status": "False",
+"tabIndex": "0",
+"type": "submit",
+"value": "Submit Query",
+"valueAsNumber": "-1.#QNAN",
+"vspace": "0",
+"width": "0"
+},
+"INPUT/reset": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"checked": "False",
+"contentEditable": "inherit",
+"defaultChecked": "False",
+"disabled": "False",
+"height": "0",
+"hideFocus": "False",
+"hspace": "0",
+"indeterminate": "False",
+"loop": "1",
+"maxLength": "2147483647",
+"readOnly": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"size": "20",
+"spellcheck": "False",
+"start": "fileopen",
+"status": "False",
+"tabIndex": "0",
+"type": "reset",
+"value": "Reset",
+"valueAsNumber": "-1.#QNAN",
+"vspace": "0",
+"width": "0"
+},
+"INPUT/text": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"checked": "False",
+"contentEditable": "inherit",
+"defaultChecked": "False",
+"disabled": "False",
+"height": "0",
+"hideFocus": "False",
+"hspace": "0",
+"indeterminate": "False",
+"loop": "1",
+"maxLength": "2147483647",
+"readOnly": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"selectionEnd": "0",
+"selectionStart": "0",
+"size": "20",
+"spellcheck": "False",
+"start": "fileopen",
+"status": "False",
+"tabIndex": "0",
+"type": "text",
+"valueAsNumber": "-1.#QNAN",
+"vspace": "0",
+"width": "0"
+},
+"INPUT/password": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"checked": "False",
+"contentEditable": "inherit",
+"defaultChecked": "False",
+"disabled": "False",
+"height": "0",
+"hideFocus": "False",
+"hspace": "0",
+"indeterminate": "False",
+"loop": "1",
+"maxLength": "2147483647",
+"readOnly": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"selectionEnd": "0",
+"selectionStart": "0",
+"size": "20",
+"spellcheck": "False",
+"start": "fileopen",
+"status": "False",
+"tabIndex": "0",
+"type": "password",
+"valueAsNumber": "-1.#QNAN",
+"vspace": "0",
+"width": "0"
+},
+"INPUT/radio": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"checked": "False",
+"contentEditable": "inherit",
+"defaultChecked": "False",
+"disabled": "False",
+"height": "0",
+"hideFocus": "False",
+"hspace": "0",
+"indeterminate": "False",
+"loop": "1",
+"maxLength": "2147483647",
+"readOnly": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"size": "20",
+"spellcheck": "False",
+"start": "fileopen",
+"status": "False",
+"tabIndex": "0",
+"type": "radio",
+"value": "on",
+"valueAsNumber": "-1.#QNAN",
+"vspace": "0",
+"width": "0"
+},
+"INPUT/checkbox": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"checked": "False",
+"contentEditable": "inherit",
+"defaultChecked": "False",
+"disabled": "False",
+"height": "0",
+"hideFocus": "False",
+"hspace": "0",
+"indeterminate": "False",
+"loop": "1",
+"maxLength": "2147483647",
+"readOnly": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"size": "20",
+"spellcheck": "False",
+"start": "fileopen",
+"status": "False",
+"tabIndex": "0",
+"type": "checkbox",
+"value": "on",
+"valueAsNumber": "-1.#QNAN",
+"vspace": "0",
+"width": "0"
+},
+"INPUT/file": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"checked": "False",
+"contentEditable": "inherit",
+"defaultChecked": "False",
+"disabled": "False",
+"height": "0",
+"hideFocus": "False",
+"hspace": "0",
+"indeterminate": "False",
+"loop": "1",
+"maxLength": "2147483647",
+"readOnly": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"size": "20",
+"spellcheck": "False",
+"start": "fileopen",
+"status": "False",
+"tabIndex": "0",
+"type": "file",
+"valueAsNumber": "-1.#QNAN",
+"vspace": "0",
+"width": "0"
+},
+"INPUT/hidden": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"checked": "False",
+"contentEditable": "inherit",
+"defaultChecked": "False",
+"disabled": "False",
+"height": "0",
+"hideFocus": "False",
+"hspace": "0",
+"indeterminate": "False",
+"loop": "1",
+"maxLength": "2147483647",
+"readOnly": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"size": "20",
+"spellcheck": "False",
+"start": "fileopen",
+"status": "False",
+"tabIndex": "0",
+"type": "hidden",
+"valueAsNumber": "-1.#QNAN",
+"vspace": "0",
+"width": "0"
+},
+"INPUT/image": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"checked": "False",
+"contentEditable": "inherit",
+"defaultChecked": "False",
+"disabled": "False",
+"height": "0",
+"hideFocus": "False",
+"hspace": "0",
+"indeterminate": "False",
+"loop": "1",
+"maxLength": "2147483647",
+"readOnly": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"size": "20",
+"spellcheck": "False",
+"start": "fileopen",
+"status": "False",
+"tabIndex": "0",
+"type": "image",
+"valueAsNumber": "-1.#QNAN",
+"vspace": "0",
+"width": "0"
+},
+"INPUT/none": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"checked": "False",
+"contentEditable": "inherit",
+"defaultChecked": "False",
+"disabled": "False",
+"height": "0",
+"hideFocus": "False",
+"hspace": "0",
+"indeterminate": "False",
+"loop": "1",
+"maxLength": "2147483647",
+"readOnly": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"selectionEnd": "0",
+"selectionStart": "0",
+"size": "20",
+"spellcheck": "False",
+"start": "fileopen",
+"status": "False",
+"tabIndex": "0",
+"type": "text",
+"valueAsNumber": "-1.#QNAN",
+"vspace": "0",
+"width": "0"
+},
+"A": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"ie8_shape": "rect",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"IMG": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"height": "0",
+"hideFocus": "False",
+"hspace": "0",
+"isMap": "False",
+"loop": "1",
+"msPlayToDisabled": "False",
+"msPlayToPrimary": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"start": "fileopen",
+"tabIndex": "0",
+"vspace": "0",
+"width": "0"
+},
+"SELECT": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"length": "0",
+"multiple": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"selectedIndex": "-1",
+"size": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"TEXTAREA": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"cols": "20",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"readOnly": "False",
+"rows": "2",
+"scrollLeft": "0",
+"scrollTop": "0",
+"selectionEnd": "0",
+"selectionStart": "0",
+"spellcheck": "False",
+"tabIndex": "0",
+"wrap": "soft"
+},
+"P": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"DIV": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"noWrap": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"SPAN": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"HR": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"noShade": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"TABLE": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"cols": "0",
+"contentEditable": "inherit",
+"dataPageSize": "0",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"TBODY": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"FORM": {
+"acceptCharset": "UNKNOWN",
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"encoding": "application/x-www-form-urlencoded",
+"hideFocus": "False",
+"length": "0",
+"method": "get",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"BUTTON": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"ie9_type": "button",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"UL": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"compact": "False",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"LI": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0",
+"value": "0"
+},
+"OL": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"compact": "False",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"start": "1",
+"tabIndex": "0"
+},
+"H1": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"H2": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"H3": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"H4": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"H5": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"H6": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"FONT": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"B": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"I": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"U": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"STRONG": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"EM": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"BR": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"LABEL": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"PRE": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"BLOCKQUOTE": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"ADDRESS": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"CENTER": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"OPTION": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"defaultSelected": "False",
+"disabled": "False",
+"hideFocus": "False",
+"index": "0",
+"scrollLeft": "0",
+"scrollTop": "0",
+"selected": "True",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"CODE": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"SMALL": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"BIG": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"SUB": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"SUP": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"STRIKE": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"S": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"TT": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"DL": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"compact": "False",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"DT": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"noWrap": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"DD": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"noWrap": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"IFRAME": {
+"allowTransparency": "False",
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"hspace": "0",
+"ie8_frameBorder": "1",
+"noResize": "False",
+"scrolling": "auto",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "-32768",
+"vspace": "0"
+},
+"MARQUEE": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"behavior": "scroll",
+"contentEditable": "inherit",
+"direction": "left",
+"disabled": "False",
+"hideFocus": "False",
+"hspace": "0",
+"loop": "-1",
+"scrollAmount": "6",
+"scrollDelay": "85",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0",
+"trueSpeed": "False",
+"vspace": "0"
+},
+"OBJECT": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"declare": "False",
+"disabled": "False",
+"hideFocus": "False",
+"hspace": "0",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0",
+"vspace": "0"
+},
+"MAP": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"AREA": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"coords": "0,0,0,0",
+"disabled": "False",
+"hideFocus": "False",
+"ie8_shape": "rect",
+"noHref": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"shape": "RECT",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"FIELDSET": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"LEGEND": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"NOBR": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"ABBR": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"ACRONYM": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"CITE": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"DFN": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"KBD": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"SAMP": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"VAR": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"Q": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"INS": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"DEL": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"BDO": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"NOSCRIPT": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"EMBED": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hidden": "false",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"APPLET": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"declare": "False",
+"disabled": "False",
+"hideFocus": "False",
+"hspace": "0",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0",
+"vspace": "0"
+},
+"BASEFONT": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"size": "3",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"DIR": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"compact": "False",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"MENU": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"compact": "False",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"XMP": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"LISTING": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"SCRIPT": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"defer": "False",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"STYLE": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"SECTION": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"CAPTION": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"COLGROUP": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"span": "1",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"COL": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"span": "1",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"THEAD": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"TR": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"TH": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"colSpan": "1",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"noWrap": "False",
+"rowSpan": "1",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"TD": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"colSpan": "1",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"noWrap": "False",
+"rowSpan": "1",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+},
+"TFOOT": {
+"ariaLevel": "0",
+"ariaPosinset": "0",
+"ariaSetsize": "0",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"spellcheck": "False",
+"tabIndex": "0"
+}
+},
+"omit": {
+"INPUT/button": [
+"selectionEnd",
+"selectionStart"
+],
+"INPUT/submit": [
+"selectionEnd",
+"selectionStart"
+],
+"INPUT/reset": [
+"selectionEnd",
+"selectionStart"
+],
+"INPUT/radio": [
+"selectionEnd",
+"selectionStart"
+],
+"INPUT/checkbox": [
+"selectionEnd",
+"selectionStart"
+],
+"INPUT/file": [
+"selectionEnd",
+"selectionStart"
+],
+"INPUT/hidden": [
+"selectionEnd",
+"selectionStart"
+],
+"INPUT/image": [
+"dataFld",
+"dataFormatAs",
+"dataSrc",
+"selectionEnd",
+"selectionStart"
+]
+},
+"document": [
+[
+"alinkColor",
+12,
+"#0000ff"
+],
+[
+"bgColor",
+12,
+"#ffffff"
+],
+[
+"cookie",
+8,
+""
+],
+[
+"defaultCharset",
+8,
+"windows-1253"
+],
+[
+"dir",
+8,
+""
+],
+[
+"fgColor",
+12,
+"#000000"
+],
+[
+"linkColor",
+12,
+"#0000ff"
+],
+[
+"media",
+8,
+""
+],
+[
+"msCapsLockWarningOff",
+11,
+"False"
+],
+[
+"nodeValue",
+12,
+""
+],
+[
+"onabort",
+12,
+""
+],
+[
+"onactivate",
+12,
+""
+],
+[
+"onafterupdate",
+12,
+""
+],
+[
+"onbeforeactivate",
+12,
+""
+],
+[
+"onbeforedeactivate",
+12,
+""
+],
+[
+"onbeforeeditfocus",
+12,
+""
+],
+[
+"onbeforeupdate",
+12,
+""
+],
+[
+"onblur",
+12,
+""
+],
+[
+"oncanplay",
+12,
+""
+],
+[
+"oncanplaythrough",
+12,
+""
+],
+[
+"oncellchange",
+12,
+""
+],
+[
+"onchange",
+12,
+""
+],
+[
+"onclick",
+12,
+""
+],
+[
+"oncontextmenu",
+12,
+""
+],
+[
+"oncontrolselect",
+12,
+""
+],
+[
+"ondataavailable",
+12,
+""
+],
+[
+"ondatasetchanged",
+12,
+""
+],
+[
+"ondatasetcomplete",
+12,
+""
+],
+[
+"ondblclick",
+12,
+""
+],
+[
+"ondeactivate",
+12,
+""
+],
+[
+"ondrag",
+12,
+""
+],
+[
+"ondragend",
+12,
+""
+],
+[
+"ondragenter",
+12,
+""
+],
+[
+"ondragleave",
+12,
+""
+],
+[
+"ondragover",
+12,
+""
+],
+[
+"ondragstart",
+12,
+""
+],
+[
+"ondrop",
+12,
+""
+],
+[
+"ondurationchange",
+12,
+""
+],
+[
+"onemptied",
+12,
+""
+],
+[
+"onended",
+12,
+""
+],
+[
+"onerror",
+12,
+""
+],
+[
+"onerrorupdate",
+12,
+""
+],
+[
+"onfocus",
+12,
+""
+],
+[
+"onfocusin",
+12,
+""
+],
+[
+"onfocusout",
+12,
+""
+],
+[
+"onhelp",
+12,
+""
+],
+[
+"oninput",
+12,
+""
+],
+[
+"onkeydown",
+12,
+""
+],
+[
+"onkeypress",
+12,
+""
+],
+[
+"onkeyup",
+12,
+""
+],
+[
+"onload",
+12,
+""
+],
+[
+"onloadeddata",
+12,
+""
+],
+[
+"onloadedmetadata",
+12,
+""
+],
+[
+"onloadstart",
+12,
+""
+],
+[
+"onmousedown",
+12,
+""
+],
+[
+"onmousemove",
+12,
+""
+],
+[
+"onmouseout",
+12,
+""
+],
+[
+"onmouseover",
+12,
+""
+],
+[
+"onmouseup",
+12,
+""
+],
+[
+"onmousewheel",
+12,
+""
+],
+[
+"onmscontentzoom",
+12,
+""
+],
+[
+"onmsgesturechange",
+12,
+""
+],
+[
+"onmsgesturedoubletap",
+12,
+""
+],
+[
+"onmsgestureend",
+12,
+""
+],
+[
+"onmsgesturehold",
+12,
+""
+],
+[
+"onmsgesturestart",
+12,
+""
+],
+[
+"onmsgesturetap",
+12,
+""
+],
+[
+"onmsinertiastart",
+12,
+""
+],
+[
+"onmsmanipulationstatechanged",
+12,
+""
+],
+[
+"onmspointercancel",
+12,
+""
+],
+[
+"onmspointerdown",
+12,
+""
+],
+[
+"onmspointerhover",
+12,
+""
+],
+[
+"onmspointermove",
+12,
+""
+],
+[
+"onmspointerout",
+12,
+""
+],
+[
+"onmspointerover",
+12,
+""
+],
+[
+"onmspointerup",
+12,
+""
+],
+[
+"onmssitemodejumplistitemremoved",
+12,
+""
+],
+[
+"onmsthumbnailclick",
+12,
+""
+],
+[
+"onpause",
+12,
+""
+],
+[
+"onplay",
+12,
+""
+],
+[
+"onplaying",
+12,
+""
+],
+[
+"onprogress",
+12,
+""
+],
+[
+"onpropertychange",
+12,
+""
+],
+[
+"onratechange",
+12,
+""
+],
+[
+"onreadystatechange",
+12,
+""
+],
+[
+"onreset",
+12,
+""
+],
+[
+"onrowenter",
+12,
+""
+],
+[
+"onrowexit",
+12,
+""
+],
+[
+"onrowsdelete",
+12,
+""
+],
+[
+"onrowsinserted",
+12,
+""
+],
+[
+"onscroll",
+12,
+""
+],
+[
+"onseeked",
+12,
+""
+],
+[
+"onseeking",
+12,
+""
+],
+[
+"onselect",
+12,
+""
+],
+[
+"onselectionchange",
+12,
+""
+],
+[
+"onselectstart",
+12,
+""
+],
+[
+"onstalled",
+12,
+""
+],
+[
+"onstop",
+12,
+""
+],
+[
+"onstorage",
+12,
+""
+],
+[
+"onstoragecommit",
+12,
+""
+],
+[
+"onsubmit",
+12,
+""
+],
+[
+"onsuspend",
+12,
+""
+],
+[
+"ontimeupdate",
+12,
+""
+],
+[
+"onvolumechange",
+12,
+""
+],
+[
+"onwaiting",
+12,
+""
+],
+[
+"prefix",
+12,
+""
+],
+[
+"textContent",
+12,
+""
+],
+[
+"title",
+8,
+"t"
+],
+[
+"url",
+8,
+"about:blank"
+],
+[
+"vlinkColor",
+12,
+"#800080"
+],
+[
+"xmlStandalone",
+11,
+"False"
+],
+[
+"xmlVersion",
+8,
+""
+]
+]
+},
+"7": {
+"tags": {
+"HTML": "DispHTMLHtmlElement",
+"HEAD": "DispHTMLHeadElement",
+"TITLE": "DispHTMLTitleElement",
+"META": "DispHTMLMetaElement",
+"BODY": "DispHTMLBody",
+"INPUT": "DispHTMLInputElement",
+"A": "DispHTMLAnchorElement",
+"IMG": "DispHTMLImg",
+"SELECT": "DispHTMLSelectElement",
+"TEXTAREA": "DispHTMLTextAreaElement",
+"P": "DispHTMLParaElement",
+"DIV": "DispHTMLDivElement",
+"SPAN": "DispHTMLSpanElement",
+"HR": "DispHTMLHRElement",
+"TABLE": "DispHTMLTable",
+"TBODY": "DispHTMLTableSection",
+"FORM": "DispHTMLFormElement",
+"BUTTON": "DispHTMLButtonElement",
+"UL": "DispHTMLUListElement",
+"LI": "DispHTMLLIElement",
+"OL": "DispHTMLOListElement",
+"H1": "DispHTMLHeaderElement",
+"H2": "DispHTMLHeaderElement",
+"H3": "DispHTMLHeaderElement",
+"H4": "DispHTMLHeaderElement",
+"H5": "DispHTMLHeaderElement",
+"H6": "DispHTMLHeaderElement",
+"FONT": "DispHTMLFontElement",
+"B": "DispHTMLPhraseElement",
+"I": "DispHTMLPhraseElement",
+"U": "DispHTMLPhraseElement",
+"STRONG": "DispHTMLPhraseElement",
+"EM": "DispHTMLPhraseElement",
+"BR": "DispHTMLBRElement",
+"LABEL": "DispHTMLLabelElement",
+"PRE": "DispHTMLBlockElement",
+"BLOCKQUOTE": "DispHTMLBlockElement",
+"ADDRESS": "DispHTMLBlockElement",
+"CENTER": "DispHTMLBlockElement",
+"OPTION": "DispHTMLOptionElement",
+"CODE": "DispHTMLPhraseElement",
+"SMALL": "DispHTMLPhraseElement",
+"BIG": "DispHTMLPhraseElement",
+"SUB": "DispHTMLPhraseElement",
+"SUP": "DispHTMLPhraseElement",
+"STRIKE": "DispHTMLPhraseElement",
+"S": "DispHTMLPhraseElement",
+"TT": "DispHTMLPhraseElement",
+"DL": "DispHTMLDListElement",
+"DT": "DispHTMLDTElement",
+"DD": "DispHTMLDDElement",
+"IFRAME": "DispHTMLIFrame",
+"MARQUEE": "DispHTMLMarqueeElement",
+"OBJECT": "DispHTMLObjectElement",
+"MAP": "DispHTMLMapElement",
+"AREA": "DispHTMLAreaElement",
+"FIELDSET": "DispHTMLFieldSetElement",
+"LEGEND": "DispHTMLLegendElement",
+"NOBR": "DispHTMLPhraseElement",
+"ABBR": "DispHTMLPhraseElement",
+"ACRONYM": "DispHTMLPhraseElement",
+"CITE": "DispHTMLPhraseElement",
+"DFN": "DispHTMLPhraseElement",
+"KBD": "DispHTMLPhraseElement",
+"SAMP": "DispHTMLPhraseElement",
+"VAR": "DispHTMLPhraseElement",
+"Q": "DispHTMLPhraseElement",
+"INS": "DispHTMLPhraseElement",
+"DEL": "DispHTMLPhraseElement",
+"BDO": "DispHTMLPhraseElement",
+"NOSCRIPT": "DispHTMLNoShowElement",
+"EMBED": "DispHTMLEmbed",
+"APPLET": "DispHTMLObjectElement",
+"BASEFONT": "DispHTMLBaseFontElement",
+"DIR": "DispHTMLUListElement",
+"MENU": "DispHTMLUListElement",
+"XMP": "DispHTMLBlockElement",
+"LISTING": "DispHTMLBlockElement",
+"SCRIPT": "DispHTMLScriptElement",
+"STYLE": "DispHTMLStyleElement",
+"SECTION": "DispHTMLUnknownElement",
+"CAPTION": "DispHTMLTableCaption",
+"COLGROUP": "DispHTMLTableCol",
+"COL": "DispHTMLTableCol",
+"THEAD": "DispHTMLTableSection",
+"TR": "DispHTMLTableRow",
+"TH": "DispHTMLTableCell",
+"TD": "DispHTMLTableCell",
+"TFOOT": "DispHTMLTableSection"
+},
+"props": {
+"DispHTMLHtmlElement": [
+[
+"accessKey",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"version",
+8
+]
+],
+"DispHTMLHeadElement": [
+[
+"accessKey",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"profile",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+]
+],
+"DispHTMLTitleElement": [
+[
+"accessKey",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"text",
+8
+],
+[
+"title",
+8
+]
+],
+"DispHTMLMetaElement": [
+[
+"accessKey",
+8
+],
+[
+"charset",
+8
+],
+[
+"className",
+8
+],
+[
+"content",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"httpEquiv",
+8
+],
+[
+"language",
+8
+],
+[
+"name",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scheme",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"url",
+8
+]
+],
+"DispHTMLBody": [
+[
+"accessKey",
+8
+],
+[
+"aLink",
+12
+],
+[
+"background",
+8
+],
+[
+"bgColor",
+12
+],
+[
+"bgProperties",
+8
+],
+[
+"bottomMargin",
+12
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"leftMargin",
+12
+],
+[
+"link",
+12
+],
+[
+"nodeValue",
+12
+],
+[
+"noWrap",
+11
+],
+[
+"rightMargin",
+12
+],
+[
+"scroll",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"text",
+12
+],
+[
+"title",
+8
+],
+[
+"topMargin",
+12
+],
+[
+"vLink",
+12
+]
+],
+"DispHTMLInputElement": [
+[
+"accept",
+8
+],
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"alt",
+8
+],
+[
+"border",
+12
+],
+[
+"checked",
+11
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataSrc",
+8
+],
+[
+"defaultChecked",
+11
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"dynsrc",
+8
+],
+[
+"height",
+3
+],
+[
+"hideFocus",
+11
+],
+[
+"hspace",
+3
+],
+[
+"indeterminate",
+11
+],
+[
+"language",
+8
+],
+[
+"loop",
+12
+],
+[
+"lowsrc",
+8
+],
+[
+"maxLength",
+3
+],
+[
+"name",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"readOnly",
+11
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"size",
+3
+],
+[
+"src",
+8
+],
+[
+"Start",
+8
+],
+[
+"status",
+11
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"type",
+8
+],
+[
+"useMap",
+8
+],
+[
+"value",
+8
+],
+[
+"vrml",
+8
+],
+[
+"vspace",
+3
+],
+[
+"width",
+3
+]
+],
+"DispHTMLAnchorElement": [
+[
+"accessKey",
+8
+],
+[
+"charset",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"coords",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataSrc",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hash",
+8
+],
+[
+"hideFocus",
+11
+],
+[
+"host",
+8
+],
+[
+"hostname",
+8
+],
+[
+"href",
+8
+],
+[
+"hreflang",
+8
+],
+[
+"language",
+8
+],
+[
+"Methods",
+8
+],
+[
+"name",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"pathname",
+8
+],
+[
+"port",
+8
+],
+[
+"protocol",
+8
+],
+[
+"rel",
+8
+],
+[
+"rev",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"search",
+8
+],
+[
+"shape",
+8
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"target",
+8
+],
+[
+"title",
+8
+],
+[
+"type",
+8
+],
+[
+"urn",
+8
+]
+],
+"DispHTMLImg": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"alt",
+8
+],
+[
+"border",
+12
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataSrc",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"dynsrc",
+8
+],
+[
+"height",
+3
+],
+[
+"hideFocus",
+11
+],
+[
+"hspace",
+3
+],
+[
+"isMap",
+11
+],
+[
+"language",
+8
+],
+[
+"longDesc",
+8
+],
+[
+"loop",
+12
+],
+[
+"lowsrc",
+8
+],
+[
+"name",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"src",
+8
+],
+[
+"Start",
+8
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"useMap",
+8
+],
+[
+"vrml",
+8
+],
+[
+"vspace",
+3
+],
+[
+"width",
+3
+]
+],
+"DispHTMLSelectElement": [
+[
+"accessKey",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataSrc",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"length",
+3
+],
+[
+"multiple",
+11
+],
+[
+"name",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"selectedIndex",
+3
+],
+[
+"size",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"value",
+8
+]
+],
+"DispHTMLTextAreaElement": [
+[
+"accessKey",
+8
+],
+[
+"className",
+8
+],
+[
+"cols",
+3
+],
+[
+"contentEditable",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataSrc",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"name",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"readOnly",
+11
+],
+[
+"rows",
+3
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"status",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"value",
+8
+],
+[
+"wrap",
+8
+]
+],
+"DispHTMLParaElement": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"className",
+8
+],
+[
+"clear",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+]
+],
+"DispHTMLDivElement": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataSrc",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"noWrap",
+11
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+]
+],
+"DispHTMLSpanElement": [
+[
+"accessKey",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataSrc",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+]
+],
+"DispHTMLHRElement": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"className",
+8
+],
+[
+"color",
+12
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"noShade",
+11
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"size",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"width",
+12
+]
+],
+"DispHTMLTable": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"background",
+8
+],
+[
+"bgColor",
+12
+],
+[
+"border",
+12
+],
+[
+"borderColor",
+12
+],
+[
+"borderColorDark",
+12
+],
+[
+"borderColorLight",
+12
+],
+[
+"cellPadding",
+12
+],
+[
+"cellSpacing",
+12
+],
+[
+"className",
+8
+],
+[
+"cols",
+3
+],
+[
+"contentEditable",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataPageSize",
+3
+],
+[
+"dataSrc",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"frame",
+8
+],
+[
+"height",
+12
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"rules",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"summary",
+8
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"width",
+12
+]
+],
+"DispHTMLTableSection": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"bgColor",
+12
+],
+[
+"ch",
+8
+],
+[
+"chOff",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"vAlign",
+8
+]
+],
+"DispHTMLFormElement": [
+[
+"acceptCharset",
+8
+],
+[
+"accessKey",
+8
+],
+[
+"action",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"encoding",
+8
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"length",
+3
+],
+[
+"method",
+8
+],
+[
+"name",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"target",
+8
+],
+[
+"title",
+8
+]
+],
+"DispHTMLButtonElement": [
+[
+"accessKey",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataSrc",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"name",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"status",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"value",
+8
+]
+],
+"DispHTMLUListElement": [
+[
+"accessKey",
+8
+],
+[
+"className",
+8
+],
+[
+"compact",
+11
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"type",
+8
+]
+],
+"DispHTMLLIElement": [
+[
+"accessKey",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"type",
+8
+],
+[
+"value",
+3
+]
+],
+"DispHTMLOListElement": [
+[
+"accessKey",
+8
+],
+[
+"className",
+8
+],
+[
+"compact",
+11
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"Start",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"type",
+8
+]
+],
+"DispHTMLHeaderElement": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"className",
+8
+],
+[
+"clear",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+]
+],
+"DispHTMLFontElement": [
+[
+"accessKey",
+8
+],
+[
+"className",
+8
+],
+[
+"color",
+12
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"face",
+8
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"size",
+12
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+]
+],
+"DispHTMLPhraseElement": [
+[
+"accessKey",
+8
+],
+[
+"cite",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dateTime",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+]
+],
+"DispHTMLBRElement": [
+[
+"accessKey",
+8
+],
+[
+"className",
+8
+],
+[
+"clear",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+]
+],
+"DispHTMLLabelElement": [
+[
+"accessKey",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataSrc",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"htmlFor",
+8
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+]
+],
+"DispHTMLBlockElement": [
+[
+"accessKey",
+8
+],
+[
+"cite",
+8
+],
+[
+"className",
+8
+],
+[
+"clear",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"width",
+8
+]
+],
+"DispHTMLOptionElement": [
+[
+"accessKey",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"defaultSelected",
+11
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"index",
+3
+],
+[
+"label",
+8
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"selected",
+11
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"text",
+8
+],
+[
+"title",
+8
+],
+[
+"value",
+8
+]
+],
+"DispHTMLDListElement": [
+[
+"accessKey",
+8
+],
+[
+"className",
+8
+],
+[
+"compact",
+11
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+]
+],
+"DispHTMLDTElement": [
+[
+"accessKey",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"noWrap",
+11
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+]
+],
+"DispHTMLDDElement": [
+[
+"accessKey",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"noWrap",
+11
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+]
+],
+"DispHTMLIFrame": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"allowTransparency",
+11
+],
+[
+"border",
+12
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataSrc",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"frameBorder",
+8
+],
+[
+"frameSpacing",
+12
+],
+[
+"height",
+12
+],
+[
+"hideFocus",
+11
+],
+[
+"hspace",
+3
+],
+[
+"language",
+8
+],
+[
+"longDesc",
+8
+],
+[
+"marginHeight",
+12
+],
+[
+"marginWidth",
+12
+],
+[
+"name",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"noResize",
+11
+],
+[
+"scrolling",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"src",
+8
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"vspace",
+3
+],
+[
+"width",
+12
+]
+],
+"DispHTMLMarqueeElement": [
+[
+"accessKey",
+8
+],
+[
+"behavior",
+8
+],
+[
+"bgColor",
+12
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataSrc",
+8
+],
+[
+"dir",
+8
+],
+[
+"direction",
+8
+],
+[
+"disabled",
+11
+],
+[
+"height",
+12
+],
+[
+"hideFocus",
+11
+],
+[
+"hspace",
+3
+],
+[
+"language",
+8
+],
+[
+"loop",
+3
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollAmount",
+3
+],
+[
+"scrollDelay",
+3
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"trueSpeed",
+11
+],
+[
+"vspace",
+3
+],
+[
+"width",
+12
+]
+],
+"DispHTMLObjectElement": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"alt",
+8
+],
+[
+"altHtml",
+8
+],
+[
+"archive",
+8
+],
+[
+"border",
+12
+],
+[
+"className",
+8
+],
+[
+"code",
+8
+],
+[
+"codeBase",
+8
+],
+[
+"codeType",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataSrc",
+8
+],
+[
+"declare",
+11
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"height",
+12
+],
+[
+"hideFocus",
+11
+],
+[
+"hspace",
+3
+],
+[
+"language",
+8
+],
+[
+"name",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"standby",
+8
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"type",
+8
+],
+[
+"useMap",
+8
+],
+[
+"vspace",
+3
+],
+[
+"width",
+12
+]
+],
+"DispHTMLMapElement": [
+[
+"accessKey",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"name",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+]
+],
+"DispHTMLAreaElement": [
+[
+"accessKey",
+8
+],
+[
+"alt",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"coords",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hash",
+8
+],
+[
+"hideFocus",
+11
+],
+[
+"host",
+8
+],
+[
+"hostname",
+8
+],
+[
+"href",
+8
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"noHref",
+11
+],
+[
+"pathname",
+8
+],
+[
+"port",
+8
+],
+[
+"protocol",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"search",
+8
+],
+[
+"shape",
+8
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"target",
+8
+],
+[
+"title",
+8
+]
+],
+"DispHTMLFieldSetElement": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+]
+],
+"DispHTMLLegendElement": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dataFld",
+8
+],
+[
+"dataFormatAs",
+8
+],
+[
+"dataSrc",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+]
+],
+"DispHTMLNoShowElement": [
+[
+"accessKey",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+]
+],
+"DispHTMLEmbed": [
+[
+"accessKey",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"height",
+12
+],
+[
+"hidden",
+8
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"name",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"src",
+8
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"units",
+8
+],
+[
+"width",
+12
+]
+],
+"DispHTMLBaseFontElement": [
+[
+"accessKey",
+8
+],
+[
+"className",
+8
+],
+[
+"color",
+12
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"face",
+8
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"size",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+]
+],
+"DispHTMLScriptElement": [
+[
+"accessKey",
+8
+],
+[
+"charset",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"defer",
+11
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"event",
+8
+],
+[
+"hideFocus",
+11
+],
+[
+"htmlFor",
+8
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"src",
+8
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"text",
+8
+],
+[
+"title",
+8
+],
+[
+"type",
+8
+]
+],
+"DispHTMLStyleElement": [
+[
+"accessKey",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"media",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"type",
+8
+]
+],
+"DispHTMLUnknownElement": [
+[
+"accessKey",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+]
+],
+"DispHTMLTableCaption": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"vAlign",
+8
+]
+],
+"DispHTMLTableCol": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"ch",
+8
+],
+[
+"chOff",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"span",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"vAlign",
+8
+],
+[
+"width",
+12
+]
+],
+"DispHTMLTableRow": [
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"bgColor",
+12
+],
+[
+"borderColor",
+12
+],
+[
+"borderColorDark",
+12
+],
+[
+"borderColorLight",
+12
+],
+[
+"ch",
+8
+],
+[
+"chOff",
+8
+],
+[
+"className",
+8
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"height",
+12
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"vAlign",
+8
+]
+],
+"DispHTMLTableCell": [
+[
+"abbr",
+8
+],
+[
+"accessKey",
+8
+],
+[
+"align",
+8
+],
+[
+"axis",
+8
+],
+[
+"background",
+8
+],
+[
+"bgColor",
+12
+],
+[
+"borderColor",
+12
+],
+[
+"borderColorDark",
+12
+],
+[
+"borderColorLight",
+12
+],
+[
+"ch",
+8
+],
+[
+"chOff",
+8
+],
+[
+"className",
+8
+],
+[
+"colSpan",
+3
+],
+[
+"contentEditable",
+8
+],
+[
+"dir",
+8
+],
+[
+"disabled",
+11
+],
+[
+"headers",
+8
+],
+[
+"height",
+12
+],
+[
+"hideFocus",
+11
+],
+[
+"language",
+8
+],
+[
+"nodeValue",
+12
+],
+[
+"noWrap",
+11
+],
+[
+"rowSpan",
+3
+],
+[
+"scope",
+8
+],
+[
+"scrollLeft",
+3
+],
+[
+"scrollTop",
+3
+],
+[
+"tabIndex",
+2
+],
+[
+"tagUrn",
+8
+],
+[
+"title",
+8
+],
+[
+"vAlign",
+8
+],
+[
+"width",
+12
+]
+]
+},
+"defaults": {
+"HTML": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"HEAD": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"TITLE": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"META": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"BODY": {
+"bottomMargin": "15",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"leftMargin": "10",
+"noWrap": "False",
+"rightMargin": "10",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0",
+"topMargin": "15"
+},
+"INPUT/button": {
+"checked": "False",
+"contentEditable": "inherit",
+"defaultChecked": "False",
+"disabled": "False",
+"height": "0",
+"hideFocus": "False",
+"hspace": "0",
+"indeterminate": "False",
+"loop": "1",
+"maxLength": "2147483647",
+"readOnly": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"size": "20",
+"Start": "fileopen",
+"status": "False",
+"tabIndex": "0",
+"type": "button",
+"vspace": "0",
+"width": "0"
+},
+"INPUT/submit": {
+"checked": "False",
+"contentEditable": "inherit",
+"defaultChecked": "False",
+"disabled": "False",
+"height": "0",
+"hideFocus": "False",
+"hspace": "0",
+"indeterminate": "False",
+"loop": "1",
+"maxLength": "2147483647",
+"readOnly": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"size": "20",
+"Start": "fileopen",
+"status": "False",
+"tabIndex": "0",
+"type": "submit",
+"value": "Submit Query",
+"vspace": "0",
+"width": "0"
+},
+"INPUT/reset": {
+"checked": "False",
+"contentEditable": "inherit",
+"defaultChecked": "False",
+"disabled": "False",
+"height": "0",
+"hideFocus": "False",
+"hspace": "0",
+"indeterminate": "False",
+"loop": "1",
+"maxLength": "2147483647",
+"readOnly": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"size": "20",
+"Start": "fileopen",
+"status": "False",
+"tabIndex": "0",
+"type": "reset",
+"value": "Reset",
+"vspace": "0",
+"width": "0"
+},
+"INPUT/text": {
+"checked": "False",
+"contentEditable": "inherit",
+"defaultChecked": "False",
+"disabled": "False",
+"height": "0",
+"hideFocus": "False",
+"hspace": "0",
+"indeterminate": "False",
+"loop": "1",
+"maxLength": "2147483647",
+"readOnly": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"size": "20",
+"Start": "fileopen",
+"status": "False",
+"tabIndex": "0",
+"type": "text",
+"vspace": "0",
+"width": "0"
+},
+"INPUT/password": {
+"checked": "False",
+"contentEditable": "inherit",
+"defaultChecked": "False",
+"disabled": "False",
+"height": "0",
+"hideFocus": "False",
+"hspace": "0",
+"indeterminate": "False",
+"loop": "1",
+"maxLength": "2147483647",
+"readOnly": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"size": "20",
+"Start": "fileopen",
+"status": "False",
+"tabIndex": "0",
+"type": "password",
+"vspace": "0",
+"width": "0"
+},
+"INPUT/radio": {
+"checked": "False",
+"contentEditable": "inherit",
+"defaultChecked": "False",
+"disabled": "False",
+"height": "0",
+"hideFocus": "False",
+"hspace": "0",
+"indeterminate": "False",
+"loop": "1",
+"maxLength": "2147483647",
+"readOnly": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"size": "20",
+"Start": "fileopen",
+"status": "False",
+"tabIndex": "0",
+"type": "radio",
+"value": "on",
+"vspace": "0",
+"width": "0"
+},
+"INPUT/checkbox": {
+"checked": "False",
+"contentEditable": "inherit",
+"defaultChecked": "False",
+"disabled": "False",
+"height": "0",
+"hideFocus": "False",
+"hspace": "0",
+"indeterminate": "False",
+"loop": "1",
+"maxLength": "2147483647",
+"readOnly": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"size": "20",
+"Start": "fileopen",
+"status": "False",
+"tabIndex": "0",
+"type": "checkbox",
+"value": "on",
+"vspace": "0",
+"width": "0"
+},
+"INPUT/file": {
+"checked": "False",
+"contentEditable": "inherit",
+"defaultChecked": "False",
+"disabled": "False",
+"height": "0",
+"hideFocus": "False",
+"hspace": "0",
+"indeterminate": "False",
+"loop": "1",
+"maxLength": "2147483647",
+"readOnly": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"size": "20",
+"Start": "fileopen",
+"status": "False",
+"tabIndex": "0",
+"type": "file",
+"vspace": "0",
+"width": "0"
+},
+"INPUT/hidden": {
+"checked": "False",
+"contentEditable": "inherit",
+"defaultChecked": "False",
+"disabled": "False",
+"height": "0",
+"hideFocus": "False",
+"hspace": "0",
+"indeterminate": "False",
+"loop": "1",
+"maxLength": "2147483647",
+"readOnly": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"size": "20",
+"Start": "fileopen",
+"status": "False",
+"tabIndex": "0",
+"type": "hidden",
+"vspace": "0",
+"width": "0"
+},
+"INPUT/image": {
+"checked": "False",
+"contentEditable": "inherit",
+"defaultChecked": "False",
+"disabled": "False",
+"height": "0",
+"hideFocus": "False",
+"hspace": "0",
+"indeterminate": "False",
+"loop": "1",
+"maxLength": "2147483647",
+"readOnly": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"size": "20",
+"Start": "fileopen",
+"status": "False",
+"tabIndex": "0",
+"type": "image",
+"vspace": "0",
+"width": "0"
+},
+"INPUT/none": {
+"checked": "False",
+"contentEditable": "inherit",
+"defaultChecked": "False",
+"disabled": "False",
+"height": "0",
+"hideFocus": "False",
+"hspace": "0",
+"indeterminate": "False",
+"loop": "1",
+"maxLength": "2147483647",
+"readOnly": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"size": "20",
+"Start": "fileopen",
+"status": "False",
+"tabIndex": "0",
+"type": "text",
+"vspace": "0",
+"width": "0"
+},
+"A": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"IMG": {
+"contentEditable": "inherit",
+"disabled": "False",
+"height": "0",
+"hideFocus": "False",
+"hspace": "0",
+"isMap": "False",
+"loop": "1",
+"scrollLeft": "0",
+"scrollTop": "0",
+"Start": "fileopen",
+"tabIndex": "0",
+"vspace": "0",
+"width": "0"
+},
+"SELECT": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"length": "0",
+"multiple": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"selectedIndex": "-1",
+"size": "0",
+"tabIndex": "0"
+},
+"TEXTAREA": {
+"cols": "20",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"readOnly": "False",
+"rows": "2",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0",
+"wrap": "soft"
+},
+"P": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"DIV": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"noWrap": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"SPAN": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"HR": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"noShade": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"TABLE": {
+"cols": "0",
+"contentEditable": "inherit",
+"dataPageSize": "0",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"TBODY": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"FORM": {
+"acceptCharset": "UNKNOWN",
+"contentEditable": "inherit",
+"disabled": "False",
+"encoding": "application/x-www-form-urlencoded",
+"hideFocus": "False",
+"length": "0",
+"method": "get",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"BUTTON": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"UL": {
+"compact": "False",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"LI": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0",
+"value": "0"
+},
+"OL": {
+"compact": "False",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"Start": "1",
+"tabIndex": "0"
+},
+"H1": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"H2": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"H3": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"H4": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"H5": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"H6": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"FONT": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"B": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"I": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"U": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"STRONG": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"EM": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"BR": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"LABEL": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"PRE": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"BLOCKQUOTE": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"ADDRESS": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"CENTER": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"OPTION": {
+"contentEditable": "inherit",
+"defaultSelected": "False",
+"disabled": "False",
+"hideFocus": "False",
+"index": "0",
+"scrollLeft": "0",
+"scrollTop": "0",
+"selected": "True",
+"tabIndex": "0"
+},
+"CODE": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"SMALL": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"BIG": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"SUB": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"SUP": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"STRIKE": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"S": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"TT": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"DL": {
+"compact": "False",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"DT": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"noWrap": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"DD": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"noWrap": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"IFRAME": {
+"allowTransparency": "False",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"hspace": "0",
+"noResize": "False",
+"scrolling": "auto",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "-32768",
+"vspace": "0"
+},
+"MARQUEE": {
+"behavior": "scroll",
+"contentEditable": "inherit",
+"direction": "left",
+"disabled": "False",
+"hideFocus": "False",
+"hspace": "0",
+"loop": "-1",
+"scrollAmount": "6",
+"scrollDelay": "85",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0",
+"trueSpeed": "False",
+"vspace": "0"
+},
+"OBJECT": {
+"contentEditable": "inherit",
+"declare": "False",
+"disabled": "False",
+"hideFocus": "False",
+"hspace": "0",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0",
+"vspace": "0"
+},
+"MAP": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"AREA": {
+"contentEditable": "inherit",
+"coords": "0,0,0,0",
+"disabled": "False",
+"hideFocus": "False",
+"noHref": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"shape": "RECT",
+"tabIndex": "0"
+},
+"FIELDSET": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"LEGEND": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"NOBR": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"ABBR": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"ACRONYM": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"CITE": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"DFN": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"KBD": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"SAMP": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"VAR": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"Q": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"INS": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"DEL": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"BDO": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"NOSCRIPT": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"EMBED": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hidden": "false",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"APPLET": {
+"contentEditable": "inherit",
+"declare": "False",
+"disabled": "False",
+"hideFocus": "False",
+"hspace": "0",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0",
+"vspace": "0"
+},
+"BASEFONT": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"size": "3",
+"tabIndex": "0"
+},
+"DIR": {
+"compact": "False",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"MENU": {
+"compact": "False",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"XMP": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"LISTING": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"SCRIPT": {
+"contentEditable": "inherit",
+"defer": "False",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"STYLE": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"SECTION": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"CAPTION": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"COLGROUP": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"span": "1",
+"tabIndex": "0"
+},
+"COL": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"span": "1",
+"tabIndex": "0"
+},
+"THEAD": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"TR": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"TH": {
+"colSpan": "1",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"noWrap": "False",
+"rowSpan": "1",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"TD": {
+"colSpan": "1",
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"noWrap": "False",
+"rowSpan": "1",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+},
+"TFOOT": {
+"contentEditable": "inherit",
+"disabled": "False",
+"hideFocus": "False",
+"scrollLeft": "0",
+"scrollTop": "0",
+"tabIndex": "0"
+}
+},
+"omit": {
+"INPUT/image": [
+"dataFld",
+"dataFormatAs",
+"dataSrc"
+]
+},
+"document": [
+[
+"alinkColor",
+12,
+"#0000ff"
+],
+[
+"bgColor",
+12,
+"#ffffff"
+],
+[
+"cookie",
+8,
+""
+],
+[
+"defaultCharset",
+8,
+"windows-1253"
+],
+[
+"dir",
+8,
+""
+],
+[
+"fgColor",
+12,
+"#000000"
+],
+[
+"linkColor",
+12,
+"#0000ff"
+],
+[
+"media",
+8,
+""
+],
+[
+"nodeValue",
+12,
+""
+],
+[
+"onactivate",
+12,
+""
+],
+[
+"onafterupdate",
+12,
+""
+],
+[
+"onbeforeactivate",
+12,
+""
+],
+[
+"onbeforedeactivate",
+12,
+""
+],
+[
+"onbeforeeditfocus",
+12,
+""
+],
+[
+"onbeforeupdate",
+12,
+""
+],
+[
+"oncellchange",
+12,
+""
+],
+[
+"onclick",
+12,
+""
+],
+[
+"oncontextmenu",
+12,
+""
+],
+[
+"oncontrolselect",
+12,
+""
+],
+[
+"ondataavailable",
+12,
+""
+],
+[
+"ondatasetchanged",
+12,
+""
+],
+[
+"ondatasetcomplete",
+12,
+""
+],
+[
+"ondblclick",
+12,
+""
+],
+[
+"ondeactivate",
+12,
+""
+],
+[
+"ondragstart",
+12,
+""
+],
+[
+"onerrorupdate",
+12,
+""
+],
+[
+"onfocusin",
+12,
+""
+],
+[
+"onfocusout",
+12,
+""
+],
+[
+"onhelp",
+12,
+""
+],
+[
+"onkeydown",
+12,
+""
+],
+[
+"onkeypress",
+12,
+""
+],
+[
+"onkeyup",
+12,
+""
+],
+[
+"onmousedown",
+12,
+""
+],
+[
+"onmousemove",
+12,
+""
+],
+[
+"onmouseout",
+12,
+""
+],
+[
+"onmouseover",
+12,
+""
+],
+[
+"onmouseup",
+12,
+""
+],
+[
+"onmousewheel",
+12,
+""
+],
+[
+"onpropertychange",
+12,
+""
+],
+[
+"onreadystatechange",
+12,
+""
+],
+[
+"onrowenter",
+12,
+""
+],
+[
+"onrowexit",
+12,
+""
+],
+[
+"onrowsdelete",
+12,
+""
+],
+[
+"onrowsinserted",
+12,
+""
+],
+[
+"onselectionchange",
+12,
+""
+],
+[
+"onselectstart",
+12,
+""
+],
+[
+"onstop",
+12,
+""
+],
+[
+"title",
+8,
+"t"
+],
+[
+"url",
+8,
+"about:blank"
+],
+[
+"vlinkColor",
+12,
+"#800080"
+]
+]
+}
+}
 }

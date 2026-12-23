@@ -263,6 +263,16 @@ class OptionsDialog(QDialog):
                                     "Studio asks whether to reload it or keep its own text")
         self.watch_files.setChecked(bool(S["watch_files"]))
         f.addRow(self.watch_files)
+        # Phase 61b: VB6's DHTML Page Designer edits and saves a page with the MSHTML of the computer's Internet Explorer:
+        # what it writes and what its Properties window lists depend on it (VB-TESTS/DEV-61b: IE 11 on Windows 7, IE 7 on
+        # Windows XP)
+        self.dhtml_ie = QComboBox()
+        self.dhtml_ie.addItem("Internet Explorer 11 (Windows 7 and later)", "11")
+        self.dhtml_ie.addItem("Internet Explorer 7 (Windows XP)", "7")
+        self.dhtml_ie.setCurrentIndex(1 if str(S["dhtml_ie"]) == "7" else 0)
+        self.dhtml_ie.setToolTip("The pages of DHTML Applications are saved, and their elements' properties listed, as "
+                                 "VB6's DHTML Page Designer does with this Internet Explorer on the computer")
+        f.addRow("DHTML Page Designer:", self.dhtml_ie)
         self.theme = QComboBox()
         self.theme.addItems(["system", "light", "dark"])     # system: as Ubuntu / Windows is
         self.theme.setCurrentText(S["dark_mode"] if S["dark_mode"] in ("system", "light", "dark") else "system")
@@ -407,6 +417,7 @@ class OptionsDialog(QDialog):
         S["startup_default_project"] = self.start_default.isChecked()
         S["run_save"] = next(n for n, rb in enumerate(self.run_save) if rb.isChecked())
         S["watch_files"] = self.watch_files.isChecked()
+        S["dhtml_ie"] = self.dhtml_ie.currentData()
         from .templdlg import KINDS
         for kind, cb in self.show_tpl.items():
             S[KINDS[kind][5]] = not cb.isChecked()

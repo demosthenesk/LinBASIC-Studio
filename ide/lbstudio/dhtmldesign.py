@@ -6,7 +6,10 @@ List: VB6's 16, the HTML VB6's designer inserts, an ID of their own), the tree o
 the page on the right, edited where it is shown (WYSIWYG: Qt WebEngine with the page in design mode - Chromium, as
 VB6's designer edits it in MSHTML). Where Qt WebEngine is not there (the IDE of Windows with PyQt5) the page is edited
 as HTML text, with the same tree, tools and properties. The Properties window shows the page ((Name), AsyncLoad,
-BuildFile, id, Public, SourceFile) or the element chosen (its ID and attributes). The .Dsr and the HTML (.dsx or the
+BuildFile, id, Public, SourceFile), the document (HTMLDocument) or the element chosen as VB6 shows it: "(Id)" and
+the properties of its dispinterface in the Internet Explorer chosen in Tools > Options (Phase 61 part 2, DEV-61b:
+the rule of VB6's list, observed on XP / IE 7 and Windows 7 / IE 11). SourceFile as VB6 SP6 handles it (New / Open,
+BuildFile, no .dsx, "File Changed" when another program changes it). The .Dsr and the HTML (.dsx or the
 SourceFile): dhtmlmodel.py."""
 import json
 import os
@@ -22,9 +25,15 @@ from . import dhtmlmodel as M
 
 TITLE = "Microsoft DHTML Page Designer"
 MSG_NOFILE = "You must enter a file name if you want to store your HTML in an external file."
-MSG_SAVEINTERNAL = "Save internal HTML to File?"
+MSG_NEEDFILE = ("You cannot launch an editor if your page is saved as part of the VB project.  Click  the DHTML Page "
+                "Properties toolbar icon  to save your page to a new, external file.")
+TITLE_NEEDFILE = "HTML File needed"
 MSG_BADID = "Invalid property value"
 MSG_SAMEID = "An element with this ID already exists"
+# (VB6 SP6 on XP, VB-TESTS/DEV-61b: the designer asks this, titled "File Changed", when another program changed the
+# SourceFile; Yes reloads it)
+MSG_RELOAD = "Reload changed HTML file?"
+TITLE_RELOAD = "File Changed"
 ROLE = Qt.ItemDataRole.UserRole
 PARAGRAPH = [("Normal", "P"), ("Formatted", "PRE"), ("Address", "ADDRESS"), ("Heading 1", "H1"), ("Heading 2", "H2"),
              ("Heading 3", "H3"), ("Heading 4", "H4"), ("Heading 5", "H5"), ("Heading 6", "H6"),
@@ -32,9 +41,9 @@ PARAGRAPH = [("Normal", "P"), ("Formatted", "PRE"), ("Address", "ADDRESS"), ("He
              ("Definition Term", "DT"), ("Definition", "DD")]
 
 
-def ask(parent, text):
+def ask(parent, text, title=TITLE):
     """Yes / No of the designer (a test puts its own answer here)"""
-    return QMessageBox.question(parent, TITLE, text) == QMessageBox.StandardButton.Yes
+    return QMessageBox.question(parent, title, text) == QMessageBox.StandardButton.Yes
 
 
 def tell(parent, text):
@@ -160,6 +169,7 @@ class SaveModeDialog(QDialog):
         row.addWidget(b)
         v.addLayout(row)
         (self.external if source else self.internal).setChecked(True)
+        self.new = None                         # (a path typed: the file's page when there is one)
         bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         bb.accepted.connect(self._ok)
         bb.rejected.connect(self.reject)
@@ -170,6 +180,7 @@ class SaveModeDialog(QDialog):
         if p:
             self.path.setText(p)
             self.external.setChecked(True)
+            self.new = new                      # (New...: the page goes into the file; Open...: the file's page)
 
     def _ok(self):
         if self.external.isChecked() and not self.path.text().strip():
@@ -220,8 +231,15 @@ new MutationObserver(function () { if (!pending) { pending = true; setTimeout(do
   .observe(document, {subtree: true, childList: true, attributes: true, characterData: true});
 D.base = function () { post('base', js(document.documentElement)); };
 D.flush = function (n) { if (pending) dom(); post('flushed', n); };
-var sheet = new CSSStyleSheet(), bsheet = new CSSStyleSheet();
-document.adoptedStyleSheets = [sheet, bsheet];
+var sheet = new CSSStyleSheet(), bsheet = new CSSStyleSheet(), dsheet = new CSSStyleSheet();
+document.adoptedStyleSheets = [sheet, bsheet, dsheet];
+var G = 'font: 9px monospace; color: #000; background: #ffffc0; border: 1px solid #808080; padding: 0 2px; margin: 0 1px;';
+var tags = ['div', 'span', 'table', 'form', 'a', 'b', 'i', 'u', 'font', 'strong', 'em', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+            'ul', 'ol', 'li', 'pre', 'address', 'blockquote', 'center', 'label'], glyphs = '';
+for (var i = 0; i < tags.length; i++)
+  glyphs += tags[i] + '::before{content:"' + tags[i] + '";' + G + '} ' + tags[i] + '::after{content:"/' + tags[i] + '";' + G + '} ';
+glyphs += 'p::before{content:"\\2759";' + G + '} p::after{content:"\\00b6";' + G + '}';
+D.details = function (on) { dsheet.replaceSync(on ? glyphs : ''); };
 function selector(p) { var s = 'html'; for (var i = 0; i < p.length; i++) s += ' > :nth-child(' + (p[i] + 1) + ')'; return s; }
 D.show = function (p) { sheet.replaceSync(p && p.length > 1 ? selector(p) + '{outline: 1px dashed #0000c0 !important; outline-offset: 1px}' : ''); };
 D.borders = function (on) { bsheet.replaceSync(on ? 'table, td, th {border: 1px dotted #808080}' : ''); };
@@ -342,6 +360,7 @@ class WebEngine:
         self.page.loading = False
         self.run(DESIGN_JS)
         self.run(f"__lbd.borders({'true' if self.d.model.props['ShowBorder'] else 'false'})")
+        self.run(f"__lbd.details({'true' if self.d.show_detail else 'false'})")
 
     def run(self, js, cb=None):
         if cb is None:
@@ -381,6 +400,9 @@ class WebEngine:
 
     def borders(self, on):
         self.call("borders", bool(on))
+
+    def details(self, on):
+        self.call("details", bool(on))
 
     def flush(self, n):
         self.call("flush", n)
@@ -478,6 +500,9 @@ class SourceEngine:
     def set_tool(self, tool):
         pass
 
+    def details(self, on):
+        pass
+
     def borders(self, on):
         pass
 
@@ -500,6 +525,14 @@ class DhtmlDesigner(QWidget):
         self.main = main
         self.module = module
         self.model = M.PageModel(module.sf)
+        S = getattr(main, "S", None)
+        try:
+            M.set_ie(S["dhtml_ie"] if S is not None else "11")
+        except Exception:                       # noqa: BLE001 - settings without it: IE 11
+            M.set_ie("11")
+        cp = getattr(getattr(module, "project", None), "encoding", None) or "cp1252"
+        M.CHARSET = "windows-" + cp[2:] if str(cp).lower().startswith("cp") and cp[2:].isdigit() else "windows-1252"
+        self.pending_raw = {}                   # (Qt WebEngine) the start tags of the tools just inserted
         self.html0 = M.read_html(module)
         self.root = M.parse(self.html0)
         self.base_text = M.serialize(self.root)
@@ -672,6 +705,8 @@ class DhtmlDesigner(QWidget):
             root = M.from_json(v) if isinstance(self.engine, WebEngine) else M.parse(self.engine.text())
             if root is None:
                 return
+            if isinstance(self.engine, WebEngine):
+                self._keep_raw(root)
             self.root = root
             text = M.serialize(root)
             if kind == "base":
@@ -697,6 +732,28 @@ class DhtmlDesigner(QWidget):
             self.view_code()
         elif kind == "flushed":
             self.flushed.add(v)
+
+    def _keep_raw(self, new):
+        """the start tags MSHTML keeps (those of the elements whose attributes did not change, VB-TESTS/DEV-61b) moved
+        to the tree read from Chromium's page"""
+        pool = {}
+        for n in self.root.walk():
+            if n.kind == "el" and n.raw is not None:
+                pool.setdefault(M.raw_key(n), []).append((n.raw, n.end))
+        for k, v in self.pending_raw.items():
+            pool.setdefault(k, []).extend(v)
+        self.pending_raw = {}
+        for n in new.walk():
+            if n.kind == "el":
+                lst = pool.get(M.raw_key(n))
+                if lst:
+                    n.raw, n.end = lst.pop(0)
+        if self.root.raw is not None and new.raw is not None:
+            new.text = self.root.text           # (Chromium drops the white space before <HEAD>)
+        ob, nb = M.body_of(self.root), M.body_of(new)
+        if ob is not None and nb is not None and nb.children and nb.children[-1].kind == "text" and \
+                not nb.children[-1].text.strip(M.WS) and not (ob.children and ob.children[-1].kind == "text"):
+            nb.children.pop()                   # (Chromium puts the white space after </HTML> into the BODY)
 
     def _store(self, text):
         """the page changed: its .dsx (and the SourceFile) to write"""
@@ -748,6 +805,7 @@ class DhtmlDesigner(QWidget):
         f.setBold(True)
         top.setFont(0, f)
         self.tree.addTopLevelItem(top)
+        top.setData(0, ROLE, [])               # (the document: its properties, VB6's "HTMLDocument")
         cur = top
         body = M.body_of(self.root)
         if body is not None:
@@ -757,11 +815,15 @@ class DhtmlDesigner(QWidget):
         self.tree.blockSignals(False)
 
     def _add_items(self, parent, n, cur):
-        it = QTreeWidgetItem([M.label_of(n, self.show_detail)])
+        it = QTreeWidgetItem([M.label_of(n)])
         it.setData(0, ROLE, M.path_of(self.root, n))
+        if n.id:                                # (VB6: an element with an ID in bold)
+            f = it.font(0)
+            f.setBold(True)
+            it.setFont(0, f)
         parent.addChild(it)
         for c in n.children:
-            if c.kind == "el":
+            if c.kind == "el" and c.tag not in M.NOT_IN_TREE:
                 self._add_items(it, c, cur)
         it.setExpanded(True)
         return None
@@ -850,9 +912,16 @@ class DhtmlDesigner(QWidget):
         base, _ = M.TOOL_OF[tool]
         ident = M.unique_id(self.root, base)
         left = top = None
-        if self.model.props["AbsPos"]:
-            left, top = (px, py) if px is not None else (10, 10)
+        if self.model.props["AbsPos"] and px is not None:
+            left, top = px, py
         html = M.tool_html(tool, ident, left, top)
+        if isinstance(self.engine, WebEngine):  # (the start tag kept as VB6's designer inserted it)
+            for n in M.parse(html).walk():
+                if n.kind == "el" and n.raw is not None and n.tag not in ("HTML", "HEAD", "BODY"):
+                    probe = M.Node("el", n.tag, [[a, (M.ie_style(v) if a.lower() == "style" and v else v)]
+                                                 for a, v in n.attrs])
+                    self.pending_raw.setdefault(M.raw_key(probe), []).append((n.raw, n.end))
+            html = M.dom_html(html)
         self.engine.insert(html, x, y)
         self._reset_tool()
         self.engine.set_tool(None)
@@ -906,9 +975,10 @@ class DhtmlDesigner(QWidget):
             self.engine.table(op)
 
     def toggle_detail(self):
+        """Show Details: the tags of the page shown in it (VB6: MSHTML's glyphs - VB-TESTS/DEV-61b; not the tree)"""
         self.show_detail = self.acts["detail"].isChecked()
         self.set_page_prop("ShowDetail", self.show_detail, quiet=True)
-        self.fill_tree()
+        self.engine.details(self.show_detail)
 
     def toggle_borders(self):
         on = self.acts["borders"].isChecked()
@@ -971,53 +1041,50 @@ class DhtmlDesigner(QWidget):
         self.changed()
 
     # ------------------------------------------------------------ Save Mode, Launch Editor
-    def page_properties(self, source=None):
-        """the designer's Properties: Save Mode (source: the tests' choice, "" for the project)"""
+    def page_properties(self, source=None, new=None):
+        """the designer's Properties: Save Mode (source: the tests' choice, "" for the project; new: New... / Open...)"""
         if source is None:
             dlg = SaveModeDialog(self, self.model.props["SourceFile"])
             if dlg.exec() != QDialog.DialogCode.Accepted:
                 return None
-            source = dlg.source()
-        return self.set_source(source)
+            source, new = dlg.source(), dlg.new
+        return self.set_source(source, new)
 
-    def set_source(self, source):
-        """SourceFile: the HTML in that file (it is read when it is there, else the page is written to it); "": in
-        the project (.dsx)"""
+    def set_source(self, source, new=None):
+        """Save Mode, as VB6's designer (VB-TESTS/DEV-61b s1..s4): an external file - SourceFile, and BuildFile the
+        same file when it had none; New... keeps the page (written into the file when the project is saved: the .dsx
+        then goes and the .Dsr names no HTMLDocument), Open... (or a file that is there) shows the file's page; back
+        to "Save HTML as part of the VB project": SourceFile and BuildFile emptied, the page in the .dsx again (the
+        file stays)"""
         source = (source or "").strip()
+        from lbvc.designers import dsx_bytes
         if source:
             p = M.source_path(self.module, source)
-            if p and os.path.isfile(p):
+            if not self.model.props["BuildFile"]:
+                self.model.props["BuildFile"] = source
+            self.model.props["SourceFile"] = source
+            self.model.apply()
+            if new is not True and p and os.path.isfile(p):
                 with open(p, "rb") as f:
                     data = f.read()
-                self.model.props["SourceFile"] = source
-                self.model.apply()
                 self.module.dhtml_external = (p, data)
-                from lbvc.designers import dsx_bytes
-                self.module.dsx_data = dsx_bytes(data)
+                self.module.dsx_data = None
                 self.reload(data)
             else:
-                self.model.props["SourceFile"] = source
-                self.model.apply()
-                b = M.to_bytes(self.base_text)
-                try:
-                    os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
-                    with open(p, "wb") as f:
-                        f.write(b)
-                except OSError as e:
-                    tell(self, str(e))
-                self.module.dhtml_external = (p, b)
+                self.module.dhtml_external = (p, M.to_bytes(self.base_text))
+                self.module.dsx_data = None
         else:
             self.model.props["SourceFile"] = ""
+            self.model.props["BuildFile"] = ""
             self.model.apply()
             self.module.dhtml_external = None
-            from lbvc.designers import dsx_bytes
             self.module.dsx_data = dsx_bytes(M.to_bytes(self.base_text))
         self._watch()
         self.changed()
         return source
 
     def _watch(self):
-        """a SourceFile changed by its editor: the page again (VB6: the designer asks to refresh)"""
+        """a SourceFile changed by another program: VB6 asks "Reload changed HTML file?" (File Changed)"""
         from PyQt6.QtCore import QFileSystemWatcher
         if self.watcher is not None:
             self.watcher.deleteLater()
@@ -1027,6 +1094,18 @@ class DhtmlDesigner(QWidget):
         if p and os.path.isfile(p):
             self.watcher = QFileSystemWatcher([p], self)
             self.watcher.fileChanged.connect(self._source_changed)
+        elif p and os.path.isdir(os.path.dirname(p) or "."):
+            # (a new SourceFile: written when the project is saved - watched from then on)
+            self.watcher = QFileSystemWatcher([os.path.dirname(p) or "."], self)
+            self.watcher.directoryChanged.connect(lambda *_: os.path.isfile(p) and QTimer.singleShot(0, self._appeared))
+
+    def _appeared(self):
+        """the SourceFile is there now: watched; changed already by another program: asked at once"""
+        self._watch()
+        src = self.model.props["SourceFile"]
+        p = M.source_path(self.module, src) if src else None
+        if p and os.path.isfile(p):
+            self._source_changed(p)
 
     def _source_changed(self, path):
         try:
@@ -1036,27 +1115,34 @@ class DhtmlDesigner(QWidget):
             return
         ext = getattr(self.module, "dhtml_external", None)
         if ext is not None and ext[1] == data:
+            self._watch()
             return
-        self.module.dhtml_external = (path, data)
-        from lbvc.designers import dsx_bytes
-        self.module.dsx_data = dsx_bytes(data)
-        self.reload(data)
-        self.changed()
+        if ask(self, MSG_RELOAD, TITLE_RELOAD):
+            self.module.dhtml_external = (path, data)
+            self.reload(data)
+            self.changed()
         self._watch()
 
     def launch_editor(self):
-        """Launch Editor: the SourceFile in the HTML editor (LBSTUDIO_HTML_EDITOR, else the desktop's); a page kept
-        in the project is saved to a file first (VB6 asks)"""
+        """Launch Editor: the SourceFile in the HTML editor (LBSTUDIO_HTML_EDITOR, else the desktop's); a page kept in
+        the project: VB6's message (MSHtmPgd.dll), no editor"""
         if not self.model.props["SourceFile"]:
-            if not ask(self, MSG_SAVEINTERNAL):
-                return False
-            p = choose_file(self, self.base_dir(), save=True)
-            if not p:
-                return False
-            self.set_source(p)
+            QMessageBox.information(self, TITLE_NEEDFILE, MSG_NEEDFILE) if not os.environ.get("LBSTUDIO_TEST_NOBOX") \
+                else None
+            return False
         self.sync_html()
         from .webclassdesign import edit_file
-        return edit_file(M.source_path(self.module, self.model.props["SourceFile"]))
+        p = M.source_path(self.module, self.model.props["SourceFile"])
+        if p and not os.path.isfile(p):         # (a New... file not saved yet: written first)
+            try:
+                with open(p, "wb") as f:
+                    f.write(M.to_bytes(self.base_text))
+            except OSError as e:
+                tell(self, str(e))
+                return False
+            self.module.dhtml_external = (p, M.to_bytes(self.base_text))
+            self._watch()
+        return edit_file(p)
 
     # ------------------------------------------------------------ the code
     def view_code(self, event=None):
@@ -1083,56 +1169,93 @@ class DhtmlDesigner(QWidget):
 
 
 class DhProps:
-    """the page ("DHTMLPage1 DHTMLPage": (Name), AsyncLoad, BuildFile, id, Public, SourceFile - VB6 DEV-61) or the
-    element chosen, as VB6's (DEV-61/xp: "(Id)", then the properties of its dispinterface in alphabetical order; here
-    those that are attributes of the element, and its text; the object box "Button1 DispHTMLInputElement")"""
-    ELEMENT = ["accessKey", "className", "dir", "lang", "language", "name", "style", "title"]
-    BY_TAG = {"INPUT": ["type", "value", "src", "size", "maxLength", "checked", "disabled", "readOnly"],
-              "A": ["href", "target", "innerText"], "IMG": ["src", "alt", "width", "height", "border"],
-              "SELECT": ["size", "multiple", "disabled"], "TEXTAREA": ["rows", "cols", "innerText", "readOnly"],
-              "FORM": ["action", "method", "target"], "TABLE": ["border", "width", "cellPadding", "cellSpacing"],
-              "TD": ["width", "innerText", "align", "vAlign"], "BODY": ["background", "bgColor", "text", "link",
-                                                                         "aLink", "vLink"],
-              "FONT": ["color", "face", "size", "innerText"], "HR": ["size", "width", "noShade", "color"]}
-    ATTR = {"className": "class", "accessKey": "accesskey", "maxLength": "maxlength", "readOnly": "readonly",
-            "cellPadding": "cellpadding", "cellSpacing": "cellspacing", "vAlign": "valign", "bgColor": "bgcolor",
-            "aLink": "alink", "vLink": "vlink", "noShade": "noshade", "(Id)": "id"}
+    """the Properties window: the page ("DHTMLPage1 DHTMLPage": (Name), AsyncLoad, BuildFile, id, Public, SourceFile -
+    VB6 DEV-61), the document (the tree's Document: "HTMLDocument") or the element chosen ("Button1
+    DispHTMLInputElement": "(Id)", then the properties of the element's dispinterface as VB6 lists them with the
+    Internet Explorer of Tools > Options - dhtmlmodel.element_props, VB-TESTS/DEV-61b); a change is the element's
+    attribute, written into the page as MSHTML writes it"""
+    # the document's properties that are attributes of the page's BODY (MSHTML)
+    DOC_BODY = {"alinkColor": "alink", "bgColor": "bgcolor", "fgColor": "text", "linkColor": "link",
+                "vlinkColor": "vlink"}
 
     def __init__(self, designer):
         from . import vbprops as V
+        self.V = V
         self.d = designer
         self.node = designer.selected_node()
-        if self.node is None or self.node.tag == "HTML":
-            self.node = None
+        self.doc = self.node is not None and self.node.tag == "HTML"
+        self.types = {}
+        self.defaults = {}
+        if self.node is None:
             self.rows = [V.P("(Name)", "name"), V.P("AsyncLoad", "bool", False), V.P("BuildFile", "string", ""),
                          V.P("id", "string", ""), V.P("Public", "bool", True), V.P("SourceFile", "string", "")]
-        else:
-            names = list(self.ELEMENT) + self.BY_TAG.get(self.node.tag, [])
-            if self.node.tag in ("P", "SPAN", "DIV", "H1", "H2", "H3", "H4", "H5", "H6", "LI", "B", "I", "U",
-                                 "BUTTON", "LABEL", "OPTION", "PRE", "BLOCKQUOTE", "CENTER") and "innerText" not in names:
-                names.append("innerText")
-            names = ["(Id)"] + sorted(set(names), key=str.lower)
-            self.rows = [V.P(n, "string", "") for n in names]
+            return
+        props = M.document_props() if self.doc else [("(Id)", 8, "")] + M.element_props(self.node)
+        self.rows = []
+        for name, vt, dflt in props:
+            self.types[name] = vt
+            self.defaults[name] = dflt
+            self.rows.append(V.P(name, "bool" if vt == 11 else "string", dflt == "True" if vt == 11 else dflt))
 
     def label(self):
         if self.node is None:
             return f"{self.d.module.name} DHTMLPage"
+        if self.doc:
+            return "HTMLDocument"
         return (self.node.id + " " if self.node.id else "") + M.iface_of(self.node)
 
     def title(self):
-        return self.d.module.name if self.node is None else self.node.id
+        return self.d.module.name if self.node is None else "" if self.doc else self.node.id
+
+    def _attr(self, p):
+        if self.doc:
+            return self.DOC_BODY.get(p.name)
+        return "id" if p.name == "(Id)" else M.prop_attr(p.name)
+
+    def _content(self, p):
+        """a property that is the element's text, not an attribute (an A's or OPTION's text, a TEXTAREA's value)"""
+        t = self.node.tag
+        return ((p.name == "text" and t != "BODY") or p.name in ("textContent", "ie9_value")
+                or (p.name == "value" and t in ("TEXTAREA", "BUTTON")))
 
     def editable(self, p):
-        return p.name != "Public"
+        if self.node is None:
+            return p.name != "Public"
+        if self.doc:
+            return p.name in self.DOC_BODY or p.name in ("title", "dir")
+        if self._content(p):
+            return p.name != "textContent"
+        return self._attr(p) is not None
 
     def value(self, p):
         if self.node is None:
             pr = self.d.model.props
             return {"(Name)": self.d.module.name, "AsyncLoad": bool(pr["AsyncLoad"]), "BuildFile": pr["BuildFile"],
                     "id": pr["id"], "Public": True, "SourceFile": pr["SourceFile"]}.get(p.name)
-        if p.name == "innerText":
+        vt = self.types.get(p.name, 8)
+        if self.doc:
+            body = M.body_of(self.d.root)
+            if p.name in self.DOC_BODY and body is not None and body.get(self.DOC_BODY[p.name]) is not None:
+                return body.get(self.DOC_BODY[p.name])
+            if p.name == "title":
+                t = next((x for x in self.d.root.walk() if x.kind == "el" and x.tag == "TITLE"), None)
+                return t.inner_text() if t is not None else ""
+            if p.name == "dir":
+                return self.d.root.get("dir") or ""
+            if p.name == "defaultCharset":
+                return M.CHARSET
+            return self.defaults.get(p.name, "")
+        if self._content(p):
             return self.node.inner_text()
-        return self.node.get(self.ATTR.get(p.name, p.name.lower()), "")
+        a = self._attr(p)
+        v = self.node.get(a) if a else None
+        if vt == 11:
+            if a and v is not None:
+                return v.lower() not in ("false", "0")
+            return self.defaults.get(p.name) == "True"
+        if v is not None:
+            return v
+        return self.defaults.get(p.name, "")
 
     def set(self, p, value):
         """a value typed in the Properties window: the error text, or None"""
@@ -1147,6 +1270,29 @@ class DhProps:
                 return MSG_BADID
             d.set_page_prop(p.name, bool(value) if p.name == "AsyncLoad" else str(value).strip())
             return None
+        if self.doc:
+            body = M.body_of(d.root)
+            if p.name in self.DOC_BODY and body is not None:
+                d.change_attr(M.path_of(d.root, body), self.DOC_BODY[p.name], str(value) or None)
+            elif p.name == "dir":
+                d.change_attr([], "dir", str(value) or None)
+            elif p.name == "title":
+                t = next((x for x in d.root.walk() if x.kind == "el" and x.tag == "TITLE"), None)
+                if t is not None:
+                    d.change_text(M.path_of(d.root, t), str(value))
+            return None
+        vt = self.types.get(p.name, 8)
+        if self._content(p):
+            d.change_text(d.sel, str(value))
+            return None
+        a = self._attr(p)
+        if a is None:
+            return None
+        if vt == 11:
+            on = value if isinstance(value, bool) else str(value).strip().lower() in ("true", "-1", "1")
+            d.change_attr(d.sel, a if a.lower() in M.BOOLEAN else p.name, ("" if a.lower() in M.BOOLEAN else "true")
+                          if on else None)
+            return None
         v = str(value)
         if p.name == "(Id)":
             v = v.strip()
@@ -1154,9 +1300,10 @@ class DhProps:
                 return MSG_BADID
             if v and v.lower() != self.node.id.lower() and v.lower() in {i.lower() for i in M.ids(d.root)}:
                 return MSG_SAMEID
-        if p.name == "innerText":
-            d.change_text(d.sel, v)
+            d.change_attr(d.sel, "id", v or None)
             return None
-        name = self.ATTR.get(p.name, p.name.lower())
+        if vt in (2, 3) and v.strip() and not v.strip().lstrip("-").isdigit():
+            return MSG_BADID
+        name = a if a != p.name.lower() else p.name    # (MSHTML: the property's name - maxLength, tabIndex)
         d.change_attr(d.sel, name, v if v != "" or p.name in ("value", "href", "src") else None)
         return None

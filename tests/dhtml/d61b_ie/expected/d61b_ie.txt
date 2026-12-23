@@ -1,0 +1,20 @@
+Load
+pix 10 300 100 50
+pos 10 300 100 50
+set 30px 45px 30 45
+w 120px 120 0
+doc HTMLDocument True
+si 12 13
+uid ms__id
+chc True True True
+html a<span id="Span2">s<i id="I1">i</i>t</span>b
+rm1 as<i id="I1">i</i>tb
+rm2 astb
+swap <i id="I2">i2</i> <b id="B2">b2</b> <u id="U2">u2</u>
+repl <i id="I2">i2</i> <b id="B2">b2</b> <strong>new</strong>
+focus before
+focus after
+end
+T1_onfocus
+Unload
+url D61bIE_DHTMLPage1.htm

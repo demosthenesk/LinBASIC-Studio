@@ -408,6 +408,10 @@ class Module:
                 with open(path, "wb") as f:
                     f.write(ext[1])
 
+    def _dhtml_source(self):
+        from . import dhtmlmodel
+        return dhtmlmodel.PageModel(self.sf).props["SourceFile"]
+
     def write_form(self, target, permanent):
         """the .frm (and its .frx when the designer changed what is in it) at target; permanent:
         the properties keep their new offsets (a save), else they come back (a copy for F5)"""
@@ -415,9 +419,18 @@ class Module:
             if self.designer_kind == "DHTMLPage":
                 self._dhtml_files(target, permanent)
             self.sf.save(target)
+            from lbvc.project.fsutil import ci_path
+            dsx = ci_path(os.path.splitext(target)[0] + ".dsx")
+            if self.designer_kind == "DHTMLPage" and self._dhtml_source():
+                # (VB6, VB-TESTS/DEV-61b s3: the page saved in its SourceFile, the .dsx deleted)
+                if permanent and os.path.isfile(dsx):
+                    try:
+                        os.remove(dsx)
+                    except OSError:
+                        pass
+                return
             if self.dsx_data is not None:
-                from lbvc.project.fsutil import ci_path
-                with open(ci_path(os.path.splitext(target)[0] + ".dsx"), "wb") as f:
+                with open(dsx, "wb") as f:
                     f.write(self.dsx_data)
             return
         self.sync_ole_blobs()

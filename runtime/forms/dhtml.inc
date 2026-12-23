@@ -8,8 +8,9 @@
  * come into its procedures while the page waits (the synchronous messages of vbweb.cpp: a Function that returns
  * False cancels what the page does then). Another page, or the window closing: Unload, Terminate.
  * The program: P [page.htm] - the page (default: the first page of the project, or Project Properties, Debugging,
- * Start component). Cookies (PutProperty / GetProperty): the host's, for the life of the program (Chromium keeps none
- * for file pages; Internet Explorer keeps those with an expires date on the disk too).
+ * Start component). Cookies (PutProperty / GetProperty): the host's (Chromium keeps none for file pages); as Internet
+ * Explorer, those with an expires date in the future are kept on the disk until then - in the program's cookie file
+ * (<data>/LinBASIC/dhtml-cookies/<Project>-<hash of the program's path>.txt; Phase 61b) - the others for the run.
  * For the tests (tests/dhtml): LINBASIC_DHTML_TEST="Go1+Next1+w+Get1" clicks those elements after the page has come
  * (w: 3 seconds), as VB-TESTS/DEV-61/ie.vbs does in IE; then LINBASIC_DHTML_WAIT seconds (2), the page's address
  * into LINBASIC_DHTML_URLLOG ("url <file>"), about:blank and the end.
@@ -20,6 +21,9 @@
 #include <QToolBar>
 #include <QLineEdit>
 #include <QCloseEvent>
+#include <QCryptographicHash>
+#include <QStandardPaths>
+#include <map>
 
 struct DhPageDef { QString cls, clsid, file, id; };
 struct DhLive { vbobj inst = nullptr, rt = nullptr; int token = 0; };
@@ -30,6 +34,7 @@ static struct DhState {
     std::vector<DhPageDef> defs;
     std::vector<DhLive> live;
     std::vector<std::pair<QString, QString>> cookies;    /* name -> value, in the order they came */
+    std::map<QString, QDateTime> expires;       /* the cookies kept on the disk: until then (UTC) */
     OcxWebBrowser *b = nullptr;
     Ctl *ctl = nullptr;
     vbobj self = nullptr;
@@ -89,6 +94,48 @@ static QString dh_filter(const QString &page)
     return out;
 }
 
+/* the program's cookie file (IE: the user's cookie store): name TAB value TAB expires (ISO, UTC) */
+static QString dh_cookie_file()
+{
+    QString base = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+    if (base.isEmpty()) return QString();
+    vb_i32 m = vb_mark();
+    QString exe = QFileInfo(qs(vb_app_path())).absoluteFilePath() + "/" + dh.project;
+    vb_release(m);
+    QString h = QString::fromLatin1(QCryptographicHash::hash(exe.toUtf8(), QCryptographicHash::Md5).toHex().left(8));
+    return base + "/LinBASIC/dhtml-cookies/" + (dh.project.isEmpty() ? QString("DHTML") : dh.project) + "-" + h + ".txt";
+}
+static void dh_cookies_load()
+{
+    QFile f(dh_cookie_file());
+    if (!f.open(QIODevice::ReadOnly)) return;
+    QDateTime now = QDateTime::currentDateTimeUtc();
+    for (const QByteArray &line : f.readAll().split('\n')) {
+        QList<QByteArray> p = line.trimmed().split('\t');
+        if (p.size() < 3) continue;
+        QDateTime e = QDateTime::fromString(QString::fromUtf8(p[2]), Qt::ISODate);
+        if (!e.isValid() || e < now) continue;
+        dh.cookies.push_back({ QString::fromUtf8(p[0]), QString::fromUtf8(p[1]) });
+        dh.expires[QString::fromUtf8(p[0])] = e;
+    }
+}
+static void dh_cookies_save()
+{
+    QString fn = dh_cookie_file();
+    if (fn.isEmpty()) return;
+    QByteArray out;
+    QDateTime now = QDateTime::currentDateTimeUtc();
+    for (auto &c : dh.cookies) {
+        auto it = dh.expires.find(c.first);
+        if (it == dh.expires.end() || it->second < now) continue;
+        out += c.first.toUtf8() + "\t" + c.second.toUtf8() + "\t" + it->second.toString(Qt::ISODate).toUtf8() + "\n";
+    }
+    if (out.isEmpty()) { QFile::remove(fn); return; }
+    QDir().mkpath(QFileInfo(fn).absolutePath());
+    QFile f(fn);
+    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) f.write(out);
+}
+
 /* IE's cookies of the host: "name=value[; expires=...]"; an expires in the past deletes it */
 static void dh_setcookie(const QString &c)
 {
@@ -98,13 +145,15 @@ static void dh_setcookie(const QString &c)
     QString name = (eq < 0 ? nv : nv.left(eq)).trimmed(), val = eq < 0 ? QString() : nv.mid(eq + 1);
     if (name.isEmpty()) return;
     bool gone = false;
+    QDateTime until;
     for (int i = 1; i < parts.size(); i++) {
         QString a = parts[i].trimmed();
         if (!a.startsWith("expires=", Qt::CaseInsensitive)) continue;
         QString t = a.mid(8).trimmed();
         t.remove(QRegularExpression("\\s*(GMT|UTC)$", QRegularExpression::CaseInsensitiveOption));
+        t.remove(QRegularExpression("^[^,\\d]+,\\s*"));   /* (the day's name: Qt refuses "Fri" of a 19yy date) */
         QDateTime d;
-        for (const char *f : { "ddd, dd-MMM-yy hh:mm:ss", "ddd, dd-MMM-yyyy hh:mm:ss", "ddd, dd MMM yyyy hh:mm:ss" }) {
+        for (const char *f : { "dd-MMM-yy hh:mm:ss", "dd-MMM-yyyy hh:mm:ss", "dd MMM yyyy hh:mm:ss" }) {
             d = QLocale::c().toDateTime(t, f);
             if (d.isValid()) break;
         }
@@ -112,14 +161,20 @@ static void dh_setcookie(const QString &c)
             if (d.date().year() < 1970) d = d.addYears(100);
             d = QDateTime(d.date(), d.time(), Qt::UTC);
             gone = d < QDateTime::currentDateTimeUtc();
+            if (!gone) until = d;
         }
     }
+    bool had = dh.expires.count(name) > 0;
+    if (until.isValid()) dh.expires[name] = until; else dh.expires.erase(name);
+    bool found = false;
     for (size_t i = 0; i < dh.cookies.size(); i++) {
         if (dh.cookies[i].first != name) continue;
         if (gone) dh.cookies.erase(dh.cookies.begin() + (long)i); else dh.cookies[i].second = val;
-        return;
+        found = true;
+        break;
     }
-    if (!gone) dh.cookies.push_back({ name, val });
+    if (!found && !gone) dh.cookies.push_back({ name, val });
+    if (had || until.isValid()) dh_cookies_save();
 }
 static QString dh_cookie()
 {
@@ -258,6 +313,7 @@ void vbf_dhtml_run(vbobj factory)
         QStringList f = l.split('|');
         if (f.size() >= 4) dh.defs.push_back({ f[0], f[1], f[2], f[3] });
     }
+    dh_cookies_load();
     auto *w = new DhWin();
     dh.win = w;
     w->setAttribute(Qt::WA_DeleteOnClose);

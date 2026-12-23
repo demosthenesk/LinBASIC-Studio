@@ -11032,15 +11032,33 @@ def _t_dhtml61(d):
     assert m.dirty and m.dsx_data is not None
     page = dsx_html(m.dsx_data).decode("cp1252")
     assert page.startswith("<HTML>\r\n<HEAD></HEAD>\r\n<BODY>") and page.endswith("</BODY></HTML>\r\n"), page
-    assert "<INPUT type=button name=Button1 id=Button1 value=Button1>" in page and \
-        "<INPUT type=text name=TextField1 id=TextField1 value=TextField1>" in page, page
+    # (Phase 61b, VB-TESTS/DEV-61b: VB6's designer inserts its template - two spaces where no style - and MSHTML
+    # keeps that text when it saves the page; a text field without its type="text")
+    assert '<input type="button"  name="Button1" id="Button1" value="Button1">' in page and \
+        '<input name="TextField1"  id="TextField1" value="TextField1" >' in page, page
     # the Properties window: the element, the page (VB6 DEV-61: (Name), AsyncLoad, BuildFile, id, Public, SourceFile)
     dz.select("Button1")
     app.processEvents()
     assert w.props.obj.itemText(0) == "Button1 DispHTMLInputElement", w.props.obj.itemText(0)
-    names = [r.name for r in w.props.rows]                  # (VB6, DEV-61/xp: (Id), then in alphabetical order)
-    assert names[0] == "(Id)" and names[1:] == sorted(names[1:], key=str.lower) and \
-        {"className", "name", "style", "title", "type", "value"} <= set(names), names
+    names = [r.name for r in w.props.rows]      # (VB6 with IE 11, DEV-61b: (Id), then its DispHTMLInputElement's)
+    assert names[0] == "(Id)" and names[1:] == sorted(names[1:], key=str.lower), names
+    assert names == ["(Id)"] + [n for n, _, _ in DM.element_props(dz.selected_node(), "11")], names
+    assert len(names) == 82 and {"accept", "ariaBusy", "className", "dataFld", "ie8_src", "maxLength", "name",
+                                 "start", "title", "type", "value", "valueAsNumber", "xmsAcceleratorKey"} <= set(names) \
+        and not {"style", "id", "innerHTML", "onclick", "selectionStart"} & set(names), names
+    prov = DD.DhProps(dz)
+    assert prov.value(next(r for r in prov.rows if r.name == "maxLength")) == "2147483647"
+    assert prov.value(next(r for r in prov.rows if r.name == "disabled")) is False
+    assert prov.value(next(r for r in prov.rows if r.name == "value")) == "Button1"
+    w.props.commit(next(r for r in w.props.rows if r.name == "tabIndex"), "3")
+    dz.sync_html()
+    assert dz.selected_node().get("tabIndex") == "3", dz.selected_node().attrs
+    w.props.commit(next(r for r in w.props.rows if r.name == "disabled"), True)
+    dz.sync_html()
+    assert dz.selected_node().get("disabled") is not None, dz.selected_node().attrs
+    w.props.commit(next(r for r in w.props.rows if r.name == "disabled"), False)
+    w.props.commit(next(r for r in w.props.rows if r.name == "tabIndex"), "")
+    dz.sync_html()
     w.props.commit(next(r for r in w.props.rows if r.name == "value"), "Go")
     dz.sync_html()
     assert dz.selected_node().get("value") == "Go"
@@ -11074,9 +11092,15 @@ def _t_dhtml61(d):
         "POSITION" in dsx_html(m.dsx_data).decode().upper(), dsx_html(m.dsx_data)
     dz.acts["absmode"].setChecked(False)
     dz.toggle_absmode()
-    if web:                                          # (the page's tree: the elements and, Show Details, the text)
-        assert dz.tree_lines()[:2] == ["Document", "  BODY ()"] and \
-            any(x.startswith("    INPUT Button1 (") for x in dz.tree_lines()), dz.tree_lines()
+    # (the page's tree: VB6's labels - "ID TAG (text)", MSHtmPgd.dll, VB-TESTS/DEV-61b)
+    # (BODY's innerText is empty: its innerHTML, 40 characters - 48 - "BODY" - 4)
+    assert dz.tree_lines()[:3] == ["Document", "  BODY (<INPUT type=button name=Button1 id=Butto)",
+                                   "    Button1 INPUT ()"], dz.tree_lines()
+    dz.select([])                                   # (the tree's Document: VB6's "HTMLDocument")
+    app.processEvents()
+    assert w.props.obj.itemText(0) == "HTMLDocument", w.props.obj.itemText(0)
+    names = [r.name for r in w.props.rows]
+    assert "alinkColor" in names and "onclick" in names and "vlinkColor" in names and "domain" not in names, names
     # ---- the code window: BaseWindow, DHTMLPage, Document, the elements; a Function for onclick
     cw = w.open_code(m)
     cw.fill_objects()
@@ -11139,23 +11163,39 @@ def _t_dhtml61(d):
     os.makedirs(keep)
     for n in ("Dh61.vbp", "DHTMLPage1.Dsr", "DHTMLPage1.dsx", "modDHTML.bas"):
         shutil.copyfile(os.path.join(d, n), os.path.join(keep, n))
-    # ---- Save Mode: the HTML in an external file (SourceFile), read again when it changes
-    assert dz.page_properties("Page1.htm") == "Page1.htm"
-    assert open(os.path.join(d, "Page1.htm"), "rb").read() == dsx_html(m.dsx_data)
+    # ---- Save Mode (VB6 on XP, DEV-61b s1..s4): New... - the page kept, BuildFile the same file; the save writes the
+    # file, deletes the .dsx and names no HTMLDocument; another program changes the file: "Reload changed HTML
+    # file?"; back into the project: SourceFile and BuildFile emptied, the .dsx again
+    before = dz.html()
+    assert dz.page_properties("Page1.htm", new=True) == "Page1.htm"
+    assert not os.path.exists(os.path.join(d, "Page1.htm"))
     assert w.save_project()
-    assert 'SourceFile      =   "Page1.htm"' in open(os.path.join(d, "DHTMLPage1.Dsr"), encoding="cp1252").read()
-    with open(os.path.join(d, "Page1.htm"), "wb") as f:
-        f.write(b"<HTML><BODY><P id=Ext1>outside</P></BODY></HTML>")
-    t0 = time.time()
-    while time.time() - t0 < 20 and "Ext1" not in DM.ids(dz.root):
-        app.processEvents()
-        time.sleep(0.05)
+    dsr = open(os.path.join(d, "DHTMLPage1.Dsr"), encoding="cp1252").read()
+    assert 'SourceFile      =   "Page1.htm"' in dsr and 'BuildFile       =   "Page1.htm"' in dsr and \
+        "HTMLDocument" not in dsr, dsr
+    assert not os.path.exists(os.path.join(d, "DHTMLPage1.dsx")), os.listdir(d)
+    assert open(os.path.join(d, "Page1.htm"), "rb").read() == before.encode("cp1252")
+    asked = []
+    real_ask = DD.ask
+    DD.ask = lambda parent, text, title=DD.TITLE: asked.append((title, text)) or True
+    try:
+        with open(os.path.join(d, "Page1.htm"), "wb") as f:
+            f.write(b"<HTML><BODY><P id=Ext1>outside</P></BODY></HTML>")
+        t0 = time.time()
+        while time.time() - t0 < 20 and "Ext1" not in DM.ids(dz.root):
+            app.processEvents()
+            time.sleep(0.05)
+    finally:
+        DD.ask = real_ask
+    assert asked == [("File Changed", "Reload changed HTML file?")], asked
     dz.sync_html()
     assert DM.ids(dz.root) == ["Ext1"], DM.ids(dz.root)
     dz.page_properties("")
     assert w.save_project()
-    assert 'SourceFile      =   ""' in open(os.path.join(d, "DHTMLPage1.Dsr"), encoding="cp1252").read()
+    dsr = open(os.path.join(d, "DHTMLPage1.Dsr"), encoding="cp1252").read()
+    assert 'SourceFile      =   ""' in dsr and 'BuildFile       =   ""' in dsr and 'HTMLDocument    =   "DHTMLPage1.dsx"' in dsr
     assert b"Ext1" in open(os.path.join(d, "DHTMLPage1.dsx"), "rb").read()
+    assert os.path.isfile(os.path.join(d, "Page1.htm"))
     # ---- Project > Add DHTML Page: DHTMLPage2, the references once
     m2 = w.add_module("DHTMLPage")
     assert m2.name == "DHTMLPage2" and m2.designer_kind == "DHTMLPage"
@@ -11178,8 +11218,9 @@ def _t_dhtml61(d):
     m = w.project.modules[0]
     dz = w.open_designer(m)
     assert dz.sync_html()
-    assert dz.tree_lines() == ["Document", "  BODY", "    P", "    P"], dz.tree_lines()
-    assert dz.html().encode("cp1252") == dsx_html(open(os.path.join(src, "vb6", "a2s", "DHTMLPage1.dsx"), "rb").read())
+    assert dz.tree_lines() == ["Document", "  BODY (HelloWorld & <more>)", "    P (Hello)", "    P (World & <more>)"], \
+        dz.tree_lines()
+    assert dz.html().encode("cp1252") == dsx_html(open(os.path.join(src, "vb6", "a2s", "DHTMLPage1.dsx"), "rb").read()), repr(dz.html())
     assert not m.dirty
     m.dirty = True
     assert w.save_project()
@@ -11198,7 +11239,18 @@ def _t_dhtml61(d):
     assert w.save_project()
     page = dsx_html(open(os.path.join(d2, "DHTMLPage1.dsx"), "rb").read())
     assert page == (b'<HTML>\r\n<HEAD><TITLE></TITLE></HEAD>\r\n<BODY>\r\n<P>Hello</P>\r\n<P>World &amp; &lt;more&gt;</P>'
-                    b'<INPUT type=button name=Button1 id=Button1 value=Button1></BODY></HTML>\r\n'), page
+                    b'<input type="button"  name="Button1" id="Button1" value="Button1"></BODY></HTML>\r\n'), page
+    # Tools > Options > DHTML Page Designer: Internet Explorer 7 (Windows XP): its lists, its end tags
+    DM.set_ie("7")
+    try:
+        inp = next(x for x in DM.parse(b"<INPUT type=button>").walk() if x.kind == "el" and x.tag == "INPUT")
+        names = [n for n, _, _ in DM.element_props(inp, "7")]
+        assert names[:3] == ["accept", "accessKey", "align"] and "Start" in names and len(names) == 41, names
+        out = DM.serialize(DM.parse(b'<HTML><BODY><P><a href="x">y</BODY></HTML>'))
+        assert '<P><a href="x">y</a></P>' in out and "MSHTML 6.00" in out, out    # (IE 11: </A></P>)
+        assert '<P><a href="x">y</A></P>' in DM.serialize(DM.parse(b'<HTML><BODY><P><a href="x">y</BODY></HTML>'), "11")
+    finally:
+        DM.set_ie("11")
     done(w)
     # ---- without Qt WebEngine (the IDE of Windows): the page as HTML text, the same tools and tree
     os.environ["LBSTUDIO_DHTML_ENGINE"] = "source"
@@ -11217,12 +11269,16 @@ def _t_dhtml61(d):
         assert dz.insert_tool("TextArea") == "TextArea1"
         dz.sync_html()
         assert DM.ids(dz.root) == ["Button1", "TextArea1"], DM.ids(dz.root)
+        dz.select("TextArea1")                  # (a TEXTAREA's value is its text, as VB6's Properties window shows it)
+        app.processEvents()
+        assert DD.DhProps(dz).value(next(r for r in w.props.rows if r.name == "value")) == "TextArea"
         dz.select("Button1")
         w.props.commit(next(r for r in w.props.rows if r.name == "value"), "OK")
         dz.sync_html()
         assert w.save_project()
         page = dsx_html(open(os.path.join(d2, "DHTMLPage1.dsx"), "rb").read()).decode("cp1252")
-        assert "value=OK" in page and "<TEXTAREA rows=4 cols=25 name=TextArea1 id=TextArea1>TextArea</TEXTAREA>" in page, page
+        # (MSHTML 11 writes a TEXTAREA anew: id, rows, cols, name - VB-TESTS/DEV-61b t5w)
+        assert "value=OK" in page and "<TEXTAREA id=TextArea1 rows=4 cols=25 name=TextArea1>TextArea</TEXTAREA>" in page, page
         done(w)
     finally:
         os.environ.pop("LBSTUDIO_DHTML_ENGINE", None)
@@ -11276,7 +11332,7 @@ def t_dhtml61w(d):
     assert w.save_project()
     page = dsx_html(open(os.path.join(d, "DHTMLPage1.dsx"), "rb").read()).decode("cp1252")
     assert "<INPUT type=button name=Button1 id=Button1 value=Go>" in page and \
-        "<INPUT type=text name=TextField1 id=TextField1 value=TextField1>" in page, page
+        '<input name="TextField1"  id="TextField1" value="TextField1" >' in page, page
     # ---- F5: tcc makes the DLL, regsvr32, the page in IE (f5ie.vbs clicks Button1, then about:blank and quits)
     os.environ["LBSTUDIO_DHTML_BROWSER"] = f'cscript.exe //nologo "{os.path.join(src, "f5ie.vbs")}" Button1'
     folder, ev, htm = None, [], False
@@ -11304,6 +11360,135 @@ def t_dhtml61w(d):
     assert htm, folder
     assert ev == ["Initialize", "Load ", "click clicked", "Unload", "Terminate"], ev
     m.dirty = q.dirty = False
+    done(w)
+
+
+def t_dhtml61w64(d):
+    """Phase 61b, the 64-bit IDE of Windows: F5 of a DHTML Application with the browser of the IDE itself (no
+    LBSTUDIO_DHTML_BROWSER) - the 64-bit iexplore.exe of IE 11 with TabProcGrowth = 0 while it starts (its page in a
+    64-bit process, which loads the 64-bit DLL made by tcc: Initialize and Load come), IE's setting given back"""
+    import sys as _sys
+    if os.name != "nt" or _sys.maxsize <= 2 ** 32:
+        print("(the 64-bit IDE of Windows only)")
+        return
+    import winreg
+    from lbstudio import templdlg, runner as RN
+    src = os.path.join(HERE, "dhtml61")
+
+    def tabproc():
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Internet Explorer\Main") as k:
+                return winreg.QueryValueEx(k, "TabProcGrowth")[0]
+        except OSError:
+            return None
+    before = tabproc()
+    prog, args = RN.dhtml_browser()
+    assert prog.lower().endswith("\\internet explorer\\iexplore.exe") and "x86" not in prog.lower() and \
+        args == ["-noframemerging"], (prog, args)
+    w = MainWindow()
+    w.show()
+    q = w.project_from_template(os.path.join(templdlg.folder_of(w, "Projects"), "DHTML Application.vbp"))
+    w.update_title()
+    assert w.rename_project(q, "Dh61x") is None
+    m = q.modules[0]
+    code(w, m, open(os.path.join(src, "code1.txt"), encoding="cp1252").read())
+    saves(os.path.join(d, "DHTMLPage1.Dsr"), os.path.join(d, "modDHTML.bas"), os.path.join(d, "Dh61x.vbp"))
+    assert w.save_project_as()
+    folder, ev, during = None, [], "unseen"
+    w.run_start()
+    t0 = time.time()
+    while time.time() - t0 < 600:
+        app.processEvents()
+        time.sleep(0.05)
+        ss = getattr(w.runner, "session", None)
+        if ss and ss.get("path"):
+            folder = os.path.dirname(ss["path"])
+            if ss.get("proc") is not None and during == "unseen":
+                during = tabproc()
+            try:
+                ev = open(os.path.join(folder, "ev.txt"), encoding="cp1252").read().splitlines()
+            except OSError:
+                pass
+            if ev[:2] == ["Initialize", "Load "]:
+                break
+        if time.time() - t0 > 5 and w.runner.state == "design":
+            break
+    out = getattr(w.output, "toPlainText", lambda: "")()
+    print(out)
+    w.runner.stop()
+    t0 = time.time()
+    while time.time() - t0 < 60 and w.runner.state != "design":
+        app.processEvents()
+        time.sleep(0.05)
+    assert during == 0, during
+    assert ev[:2] == ["Initialize", "Load "], (ev, out)
+    assert tabproc() == before, (tabproc(), before)
+    m.dirty = q.dirty = False
+    done(w)
+
+
+def t_udoc61w(d):
+    """Phase 61b, the IDE of Windows: an ActiveX Document project (the New Project template ActiveX Document Dll) -
+    F5 (tcc makes LinBASIC's document host, which opens the document of Project Properties > Debugging) and File >
+    Make of the DLL for the IDE's Windows (tcc links runtime/<target>/dll/lbsrv-doc.o: 2.1.11's had an unresolved
+    ___chkstk_ms), the .vbd files next to it, and the DLL registered and unregistered (regsvr32)"""
+    if os.name != "nt":
+        print("(Windows only: t_udoc56 on Linux)")
+        return
+    import subprocess
+    import sys as _sys
+    from lbstudio import templdlg
+    from lbstudio.dialogs import MakeDialog
+    w = MainWindow()
+    w.show()
+    tpl = os.path.join(templdlg.folder_of(w, "Projects"), "ActiveX Document Dll.vbp")
+    q = w.project_from_template(tpl)
+    w.update_title()
+    assert w.rename_project(q, "Docs61w") is None
+    m = next(x for x in q.modules if x.kind == "UserDocument")
+    out = os.path.join(d, "out.txt")
+    code(w, m, 'Private Sub UserDocument_Show()\n    Open App.Path & "\\out.txt" For Output As #1\n'
+               '    Print #1, "doc1 "; TypeName(Parent)\n    Close #1\n    End\nEnd Sub\n')
+    saves(*[os.path.join(d, os.path.basename(x.rel)) for x in q.modules] + [os.path.join(d, "Docs61w.vbp")])
+    assert w.save_project_as()
+    # ---- F5: the document host made by tcc opens UserDocument1 (no Start component: the first document)
+    w.run_start()
+    wait(w, 600)
+    text = getattr(w.output, "toPlainText", lambda: "")()
+    print(text)
+    assert os.path.isfile(out), text
+    assert open(out).read().strip() == "doc1 IWebBrowser2", open(out).read()
+    os.remove(out)
+    # ---- File > Make: the DLL for this Windows (tcc + lbsrv-doc.o) and the .vbd files
+    arch = "win64" if _sys.maxsize > 2 ** 32 else "win32"
+    real_exec = MakeDialog.exec
+    seen = {}
+
+    def make_exec(self):
+        seen.update({k: b.text() for k, b in self.buttons.items()})
+        self.buttons[arch].setChecked(True)
+        seen["path"] = self.path.text()
+        return 1
+    MakeDialog.exec = make_exec
+    try:
+        w.make_exe()
+    finally:
+        MakeDialog.exec = real_exec
+    wait(w, 600)
+    text = getattr(w.output, "toPlainText", lambda: "")()
+    print(seen)
+    dll = os.path.splitext(seen["path"])[0] + ".dll"
+    assert os.path.isfile(dll), (os.listdir(d), text)
+    assert "chkstk" not in text, text
+    vbd = os.path.join(os.path.dirname(dll), m.name + ".vbd")
+    assert os.path.isfile(vbd), os.listdir(os.path.dirname(dll))
+    r = subprocess.run(["regsvr32", "/s", dll], timeout=120)
+    assert r.returncode == 0, r.returncode
+    r = subprocess.run(["regsvr32", "/s", "/u", dll], timeout=120)
+    assert r.returncode == 0, r.returncode
+    for x in q.modules:
+        x.dirty = False
+    q.dirty = False
     done(w)
 
 
@@ -11988,7 +12173,7 @@ def t_vmod60b(d):
     assert vbp(os.path.join(d, "g2", "Shop.vbp")) == vbp(os.path.join(HERE, "vmod60b", "g2", "Shop.vbp"))
 
 
-TESTS = {"t_dhtml61": t_dhtml61, "t_dhtml61w": t_dhtml61w, "t_vcm60": t_vcm60, "t_vcm60b": t_vcm60b, "t_vmod60": t_vmod60, "t_vmod60b": t_vmod60b, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
+TESTS = {"t_dhtml61": t_dhtml61, "t_dhtml61w": t_dhtml61w, "t_udoc61w": t_udoc61w, "t_dhtml61w64": t_dhtml61w64, "t_vcm60": t_vcm60, "t_vcm60b": t_vcm60b, "t_vmod60": t_vmod60, "t_vmod60b": t_vmod60b, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir,

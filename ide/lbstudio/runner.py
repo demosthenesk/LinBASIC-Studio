@@ -7,7 +7,7 @@ import shutil
 import sys
 import tempfile
 
-from PyQt6.QtCore import QObject, QProcess, QProcessEnvironment, pyqtSignal
+from PyQt6.QtCore import QObject, QProcess, QProcessEnvironment, QTimer, pyqtSignal
 from PyQt6.QtNetwork import QLocalServer
 
 from . import paths
@@ -689,6 +689,8 @@ class Runner(QObject):
                 prog, args = dhtml_browser()
                 self.session["program"] = prog
                 self.session["args"] = args + [os.path.join(os.path.dirname(tmp_out), dhtml_page)]
+                self.session["ie64"] = sys.maxsize > 2 ** 32 and os.path.basename(prog).lower() == "iexplore.exe" \
+                    and not os.environ.get("LBSTUDIO_DHTML_BROWSER", "").strip()
             self.start(project, codepage, make_target=tmp_out, target=target, debug=debug)
             return
         self.debug = debug
@@ -757,6 +759,10 @@ class Runner(QObject):
             p.finished.connect(lambda *a: self._session_end())
             p.errorOccurred.connect(lambda e: self._session_end() if e == QProcess.ProcessError.FailedToStart else None)
             ss["proc"] = p
+            if ss.get("ie64"):                  # (Phase 61b: IE 11's 64-bit tab for the 64-bit DLL)
+                ss["tabproc"] = ie64_single_process(True)
+                QTimer.singleShot(15000, lambda s=ss: ie64_single_process(False, s.pop("tabproc", None))
+                                  if "tabproc" in s else None)
             self.info.emit(f"Started {ss['program']}: the run ends with it", "info")
             p.start(ss["program"], ss.get("args") or [])
         else:
@@ -777,6 +783,8 @@ class Runner(QObject):
         ss, self.session = self.session, None
         if ss is None:
             return
+        if "tabproc" in ss:                     # (IE's setting as it was)
+            ie64_single_process(False, ss.pop("tabproc"))
         p = ss.get("proc")
         if p is not None and p.state() != QProcess.ProcessState.NotRunning:
             p.kill()
@@ -834,17 +842,59 @@ class Runner(QObject):
             self.tmp = None
 
 
+_KEEP = object()
+
+
+def ie64_single_process(on, prev=_KEEP):
+    """(64-bit IDE, F5 of a DHTML Application - Phase 61b) IE 11 on 64-bit Windows shows pages in 32-bit tab
+    processes, which cannot load the 64-bit DLL; with TabProcGrowth = 0 (HKCU\\Software\\Microsoft\\Internet
+    Explorer\\Main) a new 64-bit iexplore.exe shows them in its own 64-bit process. on: set for the start of IE (the
+    value it had returned); off: the value given back (None: there was none)"""
+    try:
+        import winreg
+    except ImportError:
+        return None
+    key = r"Software\Microsoft\Internet Explorer\Main"
+    try:
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key) as k:
+            if on:
+                try:
+                    old = winreg.QueryValueEx(k, "TabProcGrowth")[0]
+                except OSError:
+                    old = None
+                winreg.SetValueEx(k, "TabProcGrowth", 0, winreg.REG_DWORD, 0)
+                return old
+            if prev is _KEEP:
+                return None
+            if prev is None:
+                try:
+                    winreg.DeleteValue(k, "TabProcGrowth")
+                except OSError:
+                    pass
+            else:
+                winreg.SetValueEx(k, "TabProcGrowth", 0, winreg.REG_DWORD if isinstance(prev, int) else winreg.REG_SZ,
+                                  prev)
+    except OSError:
+        return None
+    return None
+
+
 def dhtml_browser():
     """Windows, F5 of a DHTML Application (Phase 61): the program that shows its page with the DLL just made -
-    Internet Explorer when its pages run in a process of the DLL's kind (32-bit), else the HTML Application host of
-    the system (mshta.exe of System32: 64-bit, as the DLL of a 64-bit IDE; IE 11's tabs are 32-bit on 64-bit
-    Windows). LBSTUDIO_DHTML_BROWSER: another program."""
+    Internet Explorer (32-bit IDE: its 32-bit tabs; 64-bit IDE: the 64-bit iexplore.exe in one process, TabProcGrowth
+    = 0 while it starts - ie64_single_process; LBSTUDIO_DHTML_IE64=0, or no 64-bit IE: the HTML Application host of the
+    system, mshta.exe of System32, 64-bit, whose pages have the document mode of an HTML Application).
+    LBSTUDIO_DHTML_BROWSER: another program."""
     own = os.environ.get("LBSTUDIO_DHTML_BROWSER", "").strip()
     if own:                                     # (a program and its first arguments; "..." around a path)
         import shlex
         parts = [x.strip('"') for x in shlex.split(own, posix=False)]
         return parts[0], parts[1:]
     if sys.maxsize > 2 ** 32:
+        ie64 = os.path.join(os.environ.get("ProgramW6432") or os.environ.get("ProgramFiles", "C:\\Program Files"),
+                            "Internet Explorer", "iexplore.exe")
+        if os.environ.get("LBSTUDIO_DHTML_IE64", "1") != "0" and os.path.isfile(ie64):
+            return ie64, ["-noframemerging"]
         return os.path.join(os.environ.get("SystemRoot", "C:\\Windows"), "System32", "mshta.exe"), []
     ie = os.path.join(os.environ.get("ProgramFiles", "C:\\Program Files"), "Internet Explorer", "iexplore.exe")
     return ie, ["-noframemerging"]
