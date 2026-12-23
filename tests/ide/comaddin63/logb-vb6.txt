@@ -1,0 +1,6 @@
+B OnConnection mode=1 custom=err 9 TypeName(AddInInst)=AddIn
+B   ProgId=LbOra63B.Connect Projects=0 err=0
+B OnAddInsUpdate custom=err 9
+B OnStartupComplete custom=err 9 Active=P63
+B OnBeginShutdown custom=err 9
+B OnDisconnection mode=0 custom=err 9

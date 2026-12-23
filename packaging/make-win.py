@@ -276,6 +276,13 @@ def main():
         if os.path.exists(ax):
             os.makedirs(os.path.join(r, "win32"), exist_ok=True)
             shutil.copy(ax, os.path.join(r, "win32"))
+        # the host of the add-ins compiled by VB6 (Phase 63): the package's own bitness, and the 32-bit one for the
+        # 32-bit add-ins (all VB6 ones) in the 64-bit package
+        for b in dict.fromkeys((t, "win32")):
+            ah = os.path.join(SRC, "runtime", b, "lbaddinhost.exe")
+            if os.path.exists(ah):
+                os.makedirs(os.path.join(r, b), exist_ok=True)
+                shutil.copy(ah, os.path.join(r, b))
         # the launcher, the command line, the settings
         cc = shutil.which(MINGW[t] + "-gcc")
         if cc is None:

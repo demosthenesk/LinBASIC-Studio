@@ -1063,6 +1063,10 @@ class MainWindow(QMainWindow):
         cb = getattr(self, "cmdbars", None)
         if cb is not None and name:
             cb.shortcut(name, menu)
+        extra = getattr(self, "addin_ctx_menus", {}).get(name)     # (the commands add-ins put on it: Phase 63)
+        if extra is not None and extra.actions():
+            menu.addSeparator()
+            menu.addActions(extra.actions())
         return menu
 
     def createPopupMenu(self):
@@ -3255,7 +3259,7 @@ class MainWindow(QMainWindow):
         with ext_cm_Startup / ext_cm_CommandLine, then OnStartupComplete"""
         from . import addinhost as AH
         done = []
-        for a in AH.user_addins(self):
+        for a in AH.all_addins(self):           # (and the COM add-ins of the registry on Windows: Phase 63)
             if a.get("startup") or (cmdline and a.get("cmdline")):
                 h = AH.load_addin(self, a["progid"], AH.CM_COMMANDLINE if cmdline and not a.get("startup")
                                   else AH.CM_STARTUP)

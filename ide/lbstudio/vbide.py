@@ -224,6 +224,11 @@ class VBE(VBObject):
     def get_version(self):
         return "6.00"
 
+    def get_templatepath(self):
+        """the templates of the IDE (Tools > Options > Environment; VB6: VB98\\Template) - Phase 63, Template Manager"""
+        from .templmgr import templates_dir
+        return os.path.join(templates_dir(self.main), "")
+
     def get_name(self):
         return "Microsoft Visual Basic"
 
@@ -418,6 +423,18 @@ class VBProject(VBObject):
 
     def get_references(self):
         return self.vbe.wrap(References, self.p)
+
+    def call_readproperty(self, section, key):
+        """ReadProperty(Section, Key): an add-in's value kept in the .vbp ([Section] Key=...); "" when it is not there
+        (Phase 63: the Visual Modeler add-in reads RVB_UniqueId of every project without trapping an error)"""
+        v = self.p.vbp.section_get(str(section), str(key)) if self.p.vbp is not None else None
+        return "" if v is None else v
+
+    def call_writeproperty(self, section, key, value):
+        if self.p.vbp is None:
+            raise AddInError(5, "Invalid procedure call or argument")
+        self.p.vbp.section_set(str(section), str(key), str(value))
+        self.p.dirty = True
 
 
 class References(Collection):
@@ -733,6 +750,125 @@ class VBComponent(VBObject):
         self.m.sync()
         self.m.write_form(str(path), permanent=False)
 
+    def _attrs(self):
+        """the Attribute lines of the component's header [(name, value, line)], None without a header"""
+        sf = getattr(self.m, "sf", None)
+        return sf.attributes if sf is not None and getattr(sf, "attributes", None) is not None else None
+
+    def _attr(self, name):
+        for n, v, _ in self._attrs() or []:
+            if n.strip().lower() == name.lower():
+                return v
+        return None
+
+    def _set_attr(self, name, value):
+        """an Attribute line of the header set (value: its text as written, quoted or a number), the component changed"""
+        attrs = self._attrs()
+        if attrs is None:
+            return False
+        line = f"Attribute {name} = {value}"
+        for i, (n, v, raw) in enumerate(attrs):
+            if n.strip().lower() == name.lower():
+                if v.strip() != value:
+                    attrs[i] = (n, value, line)
+                    self.m.dirty = True
+                return True
+        attrs.append((name, value, line))
+        self._order()
+        self.m.dirty = True
+        return True
+
+    def _order(self):
+        """the header as VB6 writes it after an add-in set these (oracle ora63d, Class2-vb6.cls): the others, then
+        VB_HelpID, VB_Description, the VB_Ext_KEY lines"""
+        attrs = self._attrs()
+        rank = {"vb_helpid": 1, "vb_description": 2, "vb_ext_key": 3}
+        attrs[:] = sorted(attrs, key=lambda a: rank.get(a[0].strip().lower(), 0))
+
+    @staticmethod
+    def _q(s):
+        return '"' + str(s).replace('"', '""') + '"'
+
+    @staticmethod
+    def _unq(v):
+        v = (v or "").strip()
+        return v[1:-1].replace('""', '"') if len(v) >= 2 and v[0] == v[-1] == '"' else v
+
+    _EXT = re.compile(r'^\s*"([^"]*)"\s*,\s*"(.*)"\s*$')
+
+    def call_readproperty(self, key):
+        """ReadProperty(Key) / WriteProperty(Key, Value) of a component: as VB6, the VB_Ext_KEY attributes of its header
+        (Attribute VB_Ext_KEY = "Key" ,"Value" - Class Builder's SavedWithClassBuilder6, Top_Level, Member<n>; Phase 63);
+        a component without a header: kept while the IDE runs"""
+        attrs = self._attrs()
+        if attrs is None:
+            return getattr(self.m, "addin_props", {}).get(str(key).lower(), "")
+        for n, v, _ in attrs:
+            if n.strip().lower() == "vb_ext_key":
+                mt = self._EXT.match(v or "")
+                if mt and mt.group(1).lower() == str(key).lower():
+                    return mt.group(2).replace('""', '"')
+        return ""
+
+    def call_writeproperty(self, key, value):
+        attrs = self._attrs()
+        if attrs is None:
+            if not hasattr(self.m, "addin_props"):
+                self.m.addin_props = {}
+            self.m.addin_props[str(key).lower()] = str(value)
+            return
+        val = f"{self._q(key)} ,{self._q(value)}"
+        line = f"Attribute VB_Ext_KEY = {val}"
+        for i, (n, v, _) in enumerate(attrs):
+            if n.strip().lower() == "vb_ext_key":
+                mt = self._EXT.match(v or "")
+                if mt and mt.group(1).lower() == str(key).lower():
+                    if v.strip() != val:
+                        attrs[i] = (n, val, line)
+                        self.m.dirty = True
+                    return
+        attrs.append(("VB_Ext_KEY", val, line))
+        self._order()
+        self.m.dirty = True
+
+    def get_description(self):
+        """Description / HelpContextID: VB_Description / VB_HelpID of the header (Project > Procedure Attributes of the
+        module; the Object Browser)"""
+        return self._unq(self._attr("VB_Description"))
+
+    def let_description(self, v):
+        self._set_attr("VB_Description", self._q(v))
+
+    def get_helpcontextid(self):
+        try:
+            return int(str(self._attr("VB_HelpID") or 0).strip())
+        except ValueError:
+            return 0
+
+    def let_helpcontextid(self, v):
+        self._set_attr("VB_HelpID", str(int(v)))
+
+    def get_filecount(self):
+        """the component's files: its own (.frm/.cls ...) and its binary one (.frx/.ctx ...) when there is one"""
+        p = getattr(self.m, "path", "") or ""
+        if not p:
+            return 0
+        x = os.path.splitext(p)[0] + {".frm": ".frx", ".ctl": ".ctx", ".pag": ".pgx", ".dob": ".dox",
+                                       ".dsr": ".dca"}.get(os.path.splitext(p)[1].lower(), "")
+        return 2 if x != os.path.splitext(p)[0] and os.path.exists(x) else 1
+
+    def get_designerid(self):
+        """"" for a module, a class (VB6 oracle ora63d); an ActiveX designer: its ProgID"""
+        if getattr(self.m, "kind", "") != "Designer":
+            return ""
+        return str(getattr(self.m, "designer_progid", "") or "")
+
+    def get_iconstate(self):
+        return getattr(self.m, "addin_iconstate", 0)
+
+    def let_iconstate(self, v):
+        self.m.addin_iconstate = int(v)
+
     def get_hasopendesigner(self):
         return self.m in getattr(self.vbe.main, "design_windows", {})
 
@@ -876,6 +1012,11 @@ class CodeModule(VBObject):
 
     call_procofline = get_procofline
 
+    def get_members(self, *args):
+        """the members of the module (Phase 63, VB6 oracle DEV-63: Module1's Counter, Foo, Bar - 3)"""
+        c = self.vbe.wrap(Members, self.m)
+        return c.call_item(args[0]) if args else c
+
     def call_createeventproc(self, event, obj):
         """CreateEventProc: Private Sub <object>_<event>(<its parameters>) ... End Sub at the end, as the code window
         adds it; its line (VB6, oracle evlog: 1 in an empty module); an object or event that is not there: 57017"""
@@ -916,6 +1057,332 @@ class CodeModule(VBObject):
         ls += [f"Private Sub {name}({params})", "", "End Sub"]
         self._put(ls)
         return len(ls) - 2
+
+
+_DECL = re.compile(r"^\s*(Public|Private|Global|Dim|Friend)\s+(.*)$", re.IGNORECASE)
+_EVENT = re.compile(r"^\s*(?:(Public|Private)\s+)?Event\s+(\w+)", re.IGNORECASE)
+_DECLARE = re.compile(r"^\s*(?:(Public|Private)\s+)?Declare\s+(?:Sub|Function)\s+(\w+)", re.IGNORECASE)
+MT_METHOD, MT_PROPERTY, MT_VARIABLE, MT_EVENT, MT_CONST = 1, 2, 3, 4, 5
+SC_PRIVATE, SC_PUBLIC, SC_FRIEND = 1, 2, 3
+
+
+def module_members(lines, is_bas):
+    """[(name, vbext_MemberType, vbext_Scope, line, static, procedure)] of a module's code: its variables, constants,
+    events and Declares, then its procedures (a property once, at its first procedure)"""
+    out = []
+    nd = declaration_lines(lines)
+    for i in range(nd):
+        ln = lines[i].split("'", 1)[0]
+        m = _EVENT.match(ln)
+        if m:
+            out.append((m.group(2), MT_EVENT, SC_PRIVATE if (m.group(1) or "").lower() == "private" else SC_PUBLIC, i + 1, False,
+                        False))
+            continue
+        m = _DECLARE.match(ln)
+        if m:
+            out.append((m.group(2), MT_METHOD, SC_PRIVATE if (m.group(1) or "").lower() == "private" else SC_PUBLIC, i + 1, False,
+                        False))
+            continue
+        m = _DECL.match(ln)
+        if not m or _HEAD.match(ln):
+            continue
+        scope = {"public": SC_PUBLIC, "global": SC_PUBLIC, "friend": SC_FRIEND}.get(m.group(1).lower(), SC_PRIVATE)
+        rest = m.group(2).strip()
+        if re.match(r"(Type|Enum)\s", rest, re.IGNORECASE):     # (a Type / Enum block: not a member)
+            continue
+        kind = MT_VARIABLE
+        if rest.lower().startswith("const "):
+            kind, rest = MT_CONST, rest[6:]
+        if rest.lower().startswith("withevents "):
+            rest = rest[11:]
+        depth, cur, parts = 0, "", []
+        for ch in rest:                         # (a, b As Long, c(1 To 2): the names, not inside parentheses)
+            depth += ch == "("
+            depth -= ch == ")"
+            if ch == "," and depth == 0:
+                parts.append(cur)
+                cur = ""
+            else:
+                cur += ch
+        parts.append(cur)
+        for part in parts:
+            nm = re.match(r"\s*(\w+)", part)
+            if nm:
+                out.append((nm.group(1), kind, scope, i + 1, False, False))
+    seen = set()
+    for i, ln in enumerate(lines):
+        m = _HEAD.match(ln)
+        if not m:
+            continue
+        name = m.group(3)
+        if name.lower() in seen:
+            continue
+        seen.add(name.lower())
+        head = ln.lower().split()
+        scope = SC_PRIVATE if "private" in head[:2] else SC_FRIEND if "friend" in head[:2] else SC_PUBLIC
+        kind = MT_PROPERTY if m.group(2) else MT_METHOD
+        out.append((name, kind, scope, i + 1, "static" in head[:3], True))
+    if is_bas:                                  # (VB6 oracle DEV-63 ora63d: a .bas's variables and constants are Static)
+        out = [x[:4] + (True, False) if x[1] in (MT_VARIABLE, MT_CONST) else x for x in out]
+    return out
+
+
+def vb6_member_order(members):
+    """Members in VB6's order (VB6 oracle DEV-63 ora63d): the events, then the procedures from the last, then the
+    variables, constants and Declares from the last"""
+    ev = [x for x in members if x[1] == MT_EVENT]
+    procs = [x for x in members if x[1] != MT_EVENT and x[5]]
+    decl = [x for x in members if x[1] != MT_EVENT and not x[5]]
+    return ev + procs[::-1] + decl[::-1]
+
+
+# the attributes of a member (Procedure Attributes): of a procedure, property or event under its header, in this order
+# (VB6 oracle DEV-63 ora63d, Class2-vb6.cls); of a variable (VB_Var...) under its declaration, in the reverse order
+MEMBER_ATTRS = ("VB_Description", "VB_HelpID", "VB_ProcData.VB_Invoke_Property", "VB_UserMemId", "VB_MemberFlags")
+VAR_ATTRS = ("VB_VarUserMemId", "VB_VarMemberFlags", "VB_VarProcData", "VB_VarHelpID", "VB_VarDescription")
+_MATTR = re.compile(r'^\s*Attribute\s+([A-Za-z_]\w*)\.(VB_[A-Za-z_.]+)\s*=\s*(.*?)\s*$', re.IGNORECASE)
+
+
+class Members(Collection):
+    TYPENAME = "Members"
+
+    def __init__(self, vbe, m):
+        super().__init__(vbe)
+        self.m = m
+
+    def items(self):
+        cm = self.vbe.wrap(CodeModule, self.m)
+        mem = module_members(cm._lines(), getattr(self.m, "kind", "") == "Module")
+        return [self.vbe.wrap(Member, self.m, x[0]) for x in vb6_member_order(mem)]
+
+    def name_of(self, it):
+        return it.name
+
+    def get_parent(self):
+        return self.vbe.wrap(CodeModule, self.m)
+
+
+class Member(VBObject):
+    TYPENAME = "Member"
+
+    def __init__(self, vbe, m, name):
+        super().__init__(vbe)
+        self.m, self.name = m, name
+
+    def _it(self):
+        cm = self.vbe.wrap(CodeModule, self.m)
+        for x in module_members(cm._lines(), getattr(self.m, "kind", "") == "Module"):
+            if x[0].lower() == self.name.lower():
+                return x
+        raise AddInError(9, "Subscript out of range")
+
+    def get_name(self):
+        return self._it()[0]
+
+    def get_type(self):
+        return self._it()[1]
+
+    def get_scope(self):
+        return self._it()[2]
+
+    def get_codelocation(self):
+        return self._it()[3]
+
+    def get_static(self):
+        return self._it()[4]
+
+    # ------------------------------------------------ its attributes (Phase 63, VB6 oracle DEV-63 ora63d)
+    def _var(self):
+        return self._it()[1] in (MT_VARIABLE, MT_CONST)
+
+    def _keys(self):
+        return VAR_ATTRS if self._var() else MEMBER_ATTRS
+
+    def _attrs(self):
+        """{its attribute (VB_Description ... or VB_VarDescription ...): the value as written}"""
+        out = {}
+        low = self.name.lower()
+        keys = {k.lower(): k for k in self._keys()}
+        for ln in self.vbe.wrap(CodeModule, self.m)._lines():
+            mt = _MATTR.match(ln)
+            if mt and mt.group(1).lower() == low and mt.group(2).lower() in keys:
+                out[keys[mt.group(2).lower()]] = mt.group(3)
+        return out
+
+    def _k(self, key):
+        """VB_Description -> VB_VarDescription ... for a variable (VB_ProcData.VB_Invoke_Property -> VB_VarProcData)"""
+        if not self._var():
+            return key
+        return "VB_VarProcData" if key.lower().startswith("vb_procdata") else "VB_Var" + key[3:]
+
+    def _get(self, key):
+        return self._attrs().get(self._k(key))
+
+    def _set(self, key, value):
+        """an attribute set (value: as written; None: the line goes) - all the member's attribute lines written again
+        under its header / declaration in VB6's order"""
+        cm = self.vbe.wrap(CodeModule, self.m)
+        it = self._it()
+        k = self._k(key)
+        attrs = self._attrs()
+        if value is None:
+            attrs.pop(k, None)
+        else:
+            attrs[k] = value
+        low = self.name.lower()
+        lines = [ln for ln in cm._lines()
+                 if not ((lambda mt: mt and mt.group(1).lower() == low and mt.group(2).lower() in
+                          {x.lower() for x in self._keys()})(_MATTR.match(ln)))]
+        mem = module_members(lines, getattr(self.m, "kind", "") == "Module")
+        at = next((x[3] for x in mem if x[0].lower() == low), it[3])
+        new = [f"Attribute {it[0]}.{n} = {attrs[n]}" for n in self._keys() if n in attrs]
+        if lines[:at] + new + lines[at:] != cm._lines():
+            cm._put(lines[:at] + new + lines[at:])
+
+    def _flags(self):
+        try:
+            return int(_unq(self._get("VB_MemberFlags") or "0") or "0", 16)
+        except ValueError:
+            return 0
+
+    def _set_flag(self, bit, on):
+        f = (self._flags() | bit) if on else (self._flags() & ~bit)
+        self._set("VB_MemberFlags", f'"{f:x}"' if f else None)
+
+    def _auto_id(self):
+        """the DISPID VB6 gives a member without a Procedure ID: procedures &H6003xxxx, properties &H6803xxxx, variables
+        &H4003xxxx (a .bas: &H6000xxxx, &H4000xxxx), numbered in their order; an event 1, 2 ...; a constant -1"""
+        bas = getattr(self.m, "kind", "") == "Module"
+        mem = module_members(self.vbe.wrap(CodeModule, self.m)._lines(), bas)
+        it = self._it()
+        if it[1] == MT_CONST or (it[1] == MT_METHOD and not it[5]):
+            return -1
+        if it[1] == MT_EVENT:
+            evs = [x[0].lower() for x in mem if x[1] == MT_EVENT]
+            return evs.index(it[0].lower()) + 1
+        mid = 0 if bas else 3
+        base = {MT_METHOD: 0x6000, MT_PROPERTY: 0x6800, MT_VARIABLE: 0x4000}[it[1]] | mid
+        n = 0
+        for x in mem:
+            if x[0].lower() == it[0].lower():
+                break
+            if x[1] != it[1] or (it[1] == MT_METHOD and not x[5]):
+                continue
+            mid_ = Member(self.vbe, self.m, x[0])._get("VB_UserMemId")
+            # (an explicit Procedure ID: no number - but a procedure's (Default) 0 keeps its own, as VB6)
+            if mid_ is None or (it[1] != MT_VARIABLE and mid_.strip() == "0"):
+                n += 1
+        v = (base << 16) + n
+        return v - (1 << 32) if v >= 0x80000000 else v
+
+    def get_description(self):
+        return _unq(self._get("VB_Description") or "")
+
+    def let_description(self, v):
+        self._set("VB_Description", ('"' + str(v).replace('"', '""') + '"') if str(v) else None)
+
+    def get_helpcontextid(self):
+        try:
+            return int((self._get("VB_HelpID") or "0").strip())
+        except ValueError:
+            return 0
+
+    def let_helpcontextid(self, v):
+        self._set("VB_HelpID", str(int(v)) if int(v) else None)
+
+    def get_standardmethod(self):
+        v = self._get("VB_UserMemId")
+        if v is not None:
+            try:
+                return int(v.strip())
+            except ValueError:
+                pass
+        return self._auto_id()
+
+    def let_standardmethod(self, v):
+        v = int(v)
+        old = self._get("VB_UserMemId")
+        if v == -1 or (old is None and v == self._auto_id()):
+            self._set("VB_UserMemId", None)
+        else:
+            self._set("VB_UserMemId", str(v))
+
+    def _procdata(self):
+        k = "VB_ProcData.VB_Invoke_Property"
+        page, _, cat = _unq(self._get(k) or "").partition(";")
+        return page, cat
+
+    def _set_procdata(self, page, cat):
+        k = "VB_ProcData.VB_Invoke_Property"
+        s = page + (";" + cat if cat else "")
+        self._set(k, f'"{s}"' if s else None)
+
+    def get_propertypage(self):
+        return self._procdata()[0]
+
+    def let_propertypage(self, v):
+        self._set_procdata(str(v), getattr(self.m, "addin_member_cat", {}).get(self.name.lower(), ""))
+
+    def get_category(self):
+        """"" - as VB6 (oracle ora63d: also for a member whose ProcData has one, and after Category was set)"""
+        return ""
+
+    def let_category(self, v):
+        """VB6 writes ProcData = "<page>;<category>" with the category set here; one there before is lost (oracle)"""
+        if not hasattr(self.m, "addin_member_cat"):
+            self.m.addin_member_cat = {}
+        self.m.addin_member_cat[self.name.lower()] = str(v)
+        self._set_procdata(self._procdata()[0], str(v))
+
+    def get_hidden(self):
+        return bool(self._flags() & 0x40)
+
+    def let_hidden(self, v):
+        self._set_flag(0x40, bool(v))
+
+    def get_uidefault(self):
+        return bool(self._flags() & 0x200)
+
+    def let_uidefault(self, v):
+        self._set_flag(0x200, bool(v))
+
+    def get_browsable(self):
+        return not self._flags() & 0x400
+
+    def let_browsable(self, v):
+        self._set_flag(0x400, not bool(v))
+
+    def get_bindable(self):
+        return bool(self._flags() & 0x4)
+
+    def let_bindable(self, v):
+        self._set_flag(0x4, bool(v))
+
+    def get_requestedit(self):
+        return bool(self._flags() & 0x8)
+
+    def let_requestedit(self, v):
+        self._set_flag(0x8, bool(v))
+
+    def get_displaybind(self):
+        return bool(self._flags() & 0x10)
+
+    def let_displaybind(self, v):
+        self._set_flag(0x10, bool(v))
+
+    def get_defaultbind(self):
+        return bool(self._flags() & 0x20)
+
+    def let_defaultbind(self, v):
+        self._set_flag(0x20, bool(v))
+
+    def get_collection(self):
+        return self.vbe.wrap(Members, self.m)
+
+
+def _unq(v):
+    v = (v or "").strip()
+    return v[1:-1].replace('""', '"') if len(v) >= 2 and v[0] == v[-1] == '"' else v
 
 
 class CodePanes(Collection):
@@ -973,11 +1440,74 @@ class CodePane(VBObject):
         cw = self.vbe.main.open_code(self.m)
         cw.editor.setSelection(int(startline) - 1, int(startcol) - 1, int(endline) - 1, int(endcol) - 1)
 
+    def call_getselection(self, *args):
+        """GetSelection(StartLine, StartColumn, EndLine, EndColumn): all four ByRef, from 1 (Phase 63, VB6 oracle
+        DEV-63: after SetSelection 2, 5, 2, 10 it gives 2, 5, 2, 10); no selection: the caret"""
+        cw = self._cw()
+        if cw is None:
+            return Out(None, {0: 1, 1: 1, 2: 1, 3: 1})
+        l1, c1, l2, c2 = cw.editor.getSelection()
+        if l1 < 0:
+            l1, c1 = cw.editor.getCursorPosition()
+            l2, c2 = l1, c1
+        return Out(None, {0: l1 + 1, 1: c1 + 1, 2: l2 + 1, 3: c2 + 1})
+
     def get_codepaneview(self):
         return 0
 
 
 # ---------------------------------------------------------------- windows
+def _foreign_box_class():
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtWidgets import QWidget
+
+    class _ForeignBox(QWidget):
+        """a window of another process (the user document of an add-in compiled by VB6, in lbaddinhost.exe) inside a
+        widget of the IDE: made its child (SetParent), sized with it (Windows only; Phase 63)"""
+
+        def __init__(self, hwnd, parent=None):
+            super().__init__(parent)
+            self.hwnd = hwnd
+            self.setAttribute(Qt.WidgetAttribute.WA_NativeWindow)
+            self.adopted = False
+
+        def _adopt(self):
+            import ctypes
+            u = ctypes.windll.user32
+            me = int(self.winId())
+            if not self.adopted:
+                GWL_STYLE, WS_CHILD, WS_POPUP, WS_VISIBLE = -16, 0x40000000, 0x80000000, 0x10000000
+                st = (u.GetWindowLongW(self.hwnd, GWL_STYLE) & 0xFFFFFFFF & ~WS_POPUP) | WS_CHILD | WS_VISIBLE
+                u.SetWindowLongW(self.hwnd, GWL_STYLE, ctypes.c_long(st - (1 << 32) if st & 0x80000000 else st))
+                u.SetParent(self.hwnd, me)
+                self.adopted = True
+            r = self.devicePixelRatioF()
+            u.MoveWindow(self.hwnd, 0, 0, int(self.width() * r), int(self.height() * r), True)
+            if os.environ.get("LBADDINHOST_LOG"):
+                print("tool window", hex(self.hwnd), "in", hex(me), self.width(), self.height(), flush=True)
+            u.ShowWindow(self.hwnd, 5)          # SW_SHOW
+
+        def showEvent(self, e):
+            super().showEvent(e)
+            self._adopt()
+
+        def resizeEvent(self, e):
+            super().resizeEvent(e)
+            if self.adopted:
+                self._adopt()
+
+    return _ForeignBox
+
+
+_FOREIGN = []
+
+
+def ForeignBox(hwnd, parent=None):
+    if not _FOREIGN:
+        _FOREIGN.append(_foreign_box_class())
+    return _FOREIGN[0](hwnd, parent)
+
+
 class Windows(Collection):
     TYPENAME = "Windows"
 
@@ -987,10 +1517,35 @@ class Windows(Collection):
 
     def items(self):
         mdi = getattr(self.main, "mdi", None)
-        return [self.vbe.wrap(Window, sw) for sw in (mdi.subWindowList() if mdi is not None else [])]
+        out = [self.vbe.wrap(Window, sw) for sw in (mdi.subWindowList() if mdi is not None else [])]
+        host = self.vbe.host
+        return out + [self.vbe.wrap(Window, d, "tool") for d in getattr(host, "tool_windows", [])]
 
     def name_of(self, it):
         return it.get_caption()
+
+    def call_createtoolwindow(self, addininst=None, progid="", caption="", guidpos="", docobj=None, hwnd=0):
+        """CreateToolWindow (Phase 63): the add-in's user document in a dockable window of the IDE - an add-in compiled by
+        VB6 only: lbaddinhost.exe made the document in a window of its own (hwnd), put here; hidden until the add-in
+        sets Visible, as in VB6"""
+        if not hwnd:
+            raise AddInError(438, "Object doesn't support this property or method")
+        from PyQt6.QtCore import Qt
+        from PyQt6.QtWidgets import QDockWidget
+        main = self.main
+        dock = QDockWidget(str(caption), main)
+        dock.setObjectName("addin_tool_" + str(guidpos))
+        box = ForeignBox(int(hwnd) & 0xFFFFFFFF, dock)
+        box.setMinimumSize(80, 60)
+        dock.setWidget(box)
+        main.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
+        dock.hide()
+        host = self.vbe.host
+        if host is not None:
+            if not hasattr(host, "tool_windows"):
+                host.tool_windows = []
+            host.tool_windows.append(dock)
+        return self.vbe.wrap(Window, dock, "tool")
 
 
 class Window(VBObject):
@@ -1036,8 +1591,27 @@ class Window(VBObject):
     def get_windowstate(self):
         return 1 if self.w.isMinimized() else 2 if self.w.isMaximized() else 0
 
+    def get_type(self):
+        """vbext_WindowType: the main window 12, a code window 0, a designer 1, another 15 (Phase 63, VB6 oracle
+        DEV-63)"""
+        main = self.vbe.main
+        if self.kind == "main" or self.w is main:
+            return 12
+        if self.w in getattr(main, "code_windows", {}).values():
+            return 0
+        if self.w in getattr(main, "design_windows", {}).values():
+            return 1
+        return 15
+
 
 # ---------------------------------------------------------------- the command bars (Office)
+# the context menus of the IDE (the names of the Shortcut Menus toolbar, as VB6's command bars are named)
+CONTEXT_BARS = {n.lower(): n for n in (
+    "Project Window", "Project Window Project", "Project Window Form Folder", "Project Window Module/Class Folder",
+    "Project Window Related Documents Folder", "Project Window (Break)", "Project Window Insert", "New Object Insert",
+    "Code Window", "Code Window (Break)", "Forms", "Controls", "Data View")}
+
+
 class CommandBars(Collection):
     TYPENAME = "CommandBars"
 
@@ -1049,13 +1623,40 @@ class CommandBars(Collection):
         return self.vbe.wrap(CommandBar, self.main.menuBar(), "Menu Bar")
 
     def items(self):
+        """VB6's order (Phase 63: VB6's Resource Editor takes CommandBars(2), the Standard toolbar): the menu bar, the
+        toolbars (Standard, Edit, Debug, Form Editor first), the menus, the context menus"""
         out = [self._menubar()]
+        order = {"standard": 0, "edit": 1, "debug": 2, "form editor": 3}
+        tbs = [tb for tb in self.main.findChildren(QToolBar) if tb.parent() is self.main or tb.windowTitle()]
+        tbs.sort(key=lambda tb: order.get(tb.windowTitle().lower(), 9))
+        for tb in tbs:
+            out.append(self.vbe.wrap(CommandBar, tb, tb.windowTitle()))
         for a in self.main.menuBar().actions():        # each menu is a command bar too (VB6: "Add-Ins", "Tools")
             if a.menu() is not None:
                 out.append(self.vbe.wrap(CommandBar, a.menu(), a.text().replace("&", "")))
-        for tb in self.main.findChildren(QToolBar):
-            out.append(self.vbe.wrap(CommandBar, tb, tb.windowTitle()))
+        for name, menu in getattr(self.main, "addin_ctx_menus", {}).items():
+            out.append(self.vbe.wrap(CommandBar, menu, name))
         return out
+
+    def call_item(self, index):
+        """(Phase 63) a context menu of the IDE by its name (VB6's Package and Deployment Wizard adds to "Project
+        Window Project"): a bar whose commands the IDE puts at the end of that menu when it opens (shortcut_menu)"""
+        try:
+            return super().call_item(index)
+        except AddInError:
+            if isinstance(index, str) and index.strip().lower() in CONTEXT_BARS:
+                name = CONTEXT_BARS[index.strip().lower()]
+                if not hasattr(self.main, "addin_ctx_menus"):
+                    self.main.addin_ctx_menus = {}
+                menu = self.main.addin_ctx_menus.get(name)
+                if menu is None:
+                    menu = QMenu(name, self.main)
+                    menu.setObjectName("addin:ctx:" + name)
+                    self.main.addin_ctx_menus[name] = menu
+                return self.vbe.wrap(CommandBar, menu, name)
+            raise
+
+    get_item = call_item
 
     def name_of(self, it):
         return it.name_
@@ -1116,6 +1717,57 @@ class CommandBar(VBObject):
         if isinstance(self.w, QToolBar) and self.w.objectName().startswith("addin:"):
             self.vbe.main.removeToolBar(self.w)
             self.w.deleteLater()
+
+    def get_top(self):
+        return self.w.geometry().top() if isinstance(self.w, QToolBar) else 0
+
+    def get_left(self):
+        return self.w.geometry().left() if isinstance(self.w, QToolBar) else 0
+
+    def get_width(self):
+        return self.w.width()
+
+    def get_height(self):
+        return self.w.height()
+
+    def let_top(self, v):
+        """(a floating toolbar moves; a docked one keeps its place in the IDE's layout)"""
+        if isinstance(self.w, QToolBar) and self.w.isFloating():
+            self.w.move(self.w.x(), int(v))
+
+    def let_left(self, v):
+        if isinstance(self.w, QToolBar) and self.w.isFloating():
+            self.w.move(int(v), self.w.y())
+
+    def let_width(self, v):
+        pass
+
+    def let_height(self, v):
+        pass
+
+    def get_rowindex(self):
+        return 0
+
+    def let_rowindex(self, v):
+        pass
+
+    def get_position(self):
+        """msoBarPosition: a toolbar's place (0 left, 1 top, 2 right, 3 bottom, 4 floating), a menu 5 (popup)"""
+        if isinstance(self.w, QToolBar):
+            from PyQt6.QtCore import Qt
+            if self.w.isFloating():
+                return 4
+            area = self.vbe.main.toolBarArea(self.w)
+            return {Qt.ToolBarArea.LeftToolBarArea: 0, Qt.ToolBarArea.RightToolBarArea: 2,
+                    Qt.ToolBarArea.BottomToolBarArea: 3}.get(area, 1)
+        return 5 if isinstance(self.w, QMenu) else 1
+
+    def let_position(self, v):
+        if isinstance(self.w, QToolBar):
+            from PyQt6.QtCore import Qt
+            area = {0: Qt.ToolBarArea.LeftToolBarArea, 2: Qt.ToolBarArea.RightToolBarArea,
+                    3: Qt.ToolBarArea.BottomToolBarArea}.get(int(v), Qt.ToolBarArea.TopToolBarArea)
+            self.vbe.main.addToolBar(area, self.w)
 
     def call_findcontrol(self, type_=None, id_=None, tag=None, visible=None, recursive=False):
         for c in self.get_controls().items():
@@ -1223,6 +1875,17 @@ class CommandBarControl(VBObject):
     def let_parameter(self, v):
         self.parameter = str(v)
 
+    def get_control(self):
+        """(an OLE control on a bar: none here) VB6 fails it for a button - its Add-In Toolbar then says "Method '~' of
+        object '~' failed" (VB6 oracle DEV-63, the add-ins loaded on startup)"""
+        raise AddInError(-2147467259, "Method '~' of object '~' failed")
+
+    def get_onaction(self):
+        return getattr(self, "onaction", "")
+
+    def let_onaction(self, v):
+        self.onaction = str(v)
+
     def get_tooltiptext(self):
         return self.a.toolTip()
 
@@ -1292,10 +1955,26 @@ class CommandBarControl(VBObject):
     def get_controls(self, *args):
         return self.get_commandbar().get_controls(*args)
 
-    def call_pasteface(self):
-        """PasteFace: the picture on the clipboard as the picture of the command"""
-        img = QApplication.clipboard().image()
+    def call_pasteface(self, data=None):
+        """PasteFace: the picture on the clipboard as the picture of the command (data: a .bmp in hex, the clipboard's
+        bitmap as lbaddinhost.exe read it for an add-in compiled by VB6 - Phase 63)"""
+        from PyQt6.QtGui import QImage
+        img = QImage.fromData(bytes.fromhex(data), "BMP") if data else QApplication.clipboard().image()
         if img is not None and not img.isNull():
+            # (Phase 63: an add-in compiled by VB6 puts a bitmap without alpha there - Qt reads it transparent / black;
+            # as Office, the colour of its corner is the transparent one)
+            from PyQt6.QtGui import QImage, QColor
+            from PyQt6.QtCore import Qt
+            if img.hasAlphaChannel() and all(QColor(img.pixel(x, y)).alpha() == 0
+                                             for x in range(0, img.width(), max(1, img.width() // 4))
+                                             for y in range(0, img.height(), max(1, img.height() // 4))):
+                img = img.convertToFormat(QImage.Format.Format_RGB32)
+            if not img.hasAlphaChannel():
+                key = img.pixel(0, img.height() - 1)
+                pm = QPixmap.fromImage(img)
+                pm.setMask(pm.createMaskFromColor(QColor(key), Qt.MaskMode.MaskInColor))
+                self.a.setIcon(QIcon(pm))
+                return
             self.a.setIcon(QIcon(QPixmap.fromImage(img)))
 
     def call_copyface(self):
@@ -1353,7 +2032,10 @@ class Events(VBObject):
         return self.vbe.wrap(SourceEvents, project if project is not None else self, "ReferencesEvents")
 
     def get_vbcontrolsevents(self, project=None, form=None):
-        """the controls added, removed, renamed on a form (VBForm: its root control)"""
+        """the controls added, removed, renamed on a form (VBForm: its root control); VBControlsEvents(Nothing,
+        Nothing) as VB6's Application Wizard asks for it: an object (Phase 63)"""
+        if (project is None or project is NOTHING) and (form is None or form is NOTHING):
+            return self.vbe.wrap(SourceEvents, self.vbe.main, "VBControlsEvents")
         if not isinstance(form, VBForm):
             raise AddInError(E_INVALIDARG, "Invalid procedure call or argument")
         return self.vbe.wrap(SourceEvents, form.root, "VBControlsEvents")
@@ -1365,6 +2047,13 @@ class Events(VBObject):
 
     def get_filecontrolevents(self, project=None):
         return self.vbe.wrap(SourceEvents, project if project is not None else self, "FileControlEvents")
+
+    def get_vbbuildevents(self):
+        """(Events2) BeginCompile, EnterRunMode, EnterDesignMode - from the states of Run (Phase 63: the T-SQL Debugger
+        of VB6 takes them)"""
+        from .addinhost import hook_build_events
+        hook_build_events(self.vbe.main)
+        return self.vbe.wrap(SourceEvents, self.vbe.main, "VBBuildEvents")
 
 
 class CommandBarEvents(VBObject):
@@ -1393,8 +2082,8 @@ class AddIns(Collection):
         self.main = main
 
     def items(self):
-        from .addinhost import user_addins
-        return [self.vbe.wrap(AddIn, self.main, a["progid"]) for a in user_addins(self.main)]
+        from .addinhost import all_addins
+        return [self.vbe.wrap(AddIn, self.main, a["progid"]) for a in all_addins(self.main)]
 
     def name_of(self, it):
         return it.progid
@@ -1412,8 +2101,8 @@ class AddIn(VBObject):
         self.progid = progid
 
     def _info(self):
-        from .addinhost import user_addins
-        return next((a for a in user_addins(self.main) if a["progid"] == self.progid), {})
+        from .addinhost import all_addins
+        return next((a for a in all_addins(self.main) if a["progid"].lower() == self.progid.lower()), {})
 
     def get_progid(self):
         return self.progid
@@ -1422,7 +2111,7 @@ class AddIn(VBObject):
         return self._info().get("description", "")
 
     def get_guid(self):
-        return ""
+        return self._info().get("clsid", "")    # (a COM add-in: its CLSID, as VB6; Phase 63)
 
     def get_connect(self):
         from .addinhost import loaded_host

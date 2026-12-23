@@ -12,6 +12,7 @@ The protocol (as lbdbinfo -server writes values: e, m, n, s:, h:, i:, f:, d:, c:
 """
 import os
 import secrets
+import sys
 from contextlib import contextmanager
 
 from PyQt6.QtCore import QObject, QProcess, QProcessEnvironment, QElapsedTimer, QCoreApplication, QEventLoop
@@ -47,6 +48,24 @@ def user_addins(main):
     return list(main.S["user_addins"] or [])
 
 
+def com_addins(main, refresh=False):
+    """the add-ins compiled by VB6 (COM DLLs) of the registry and VBADDIN.INI - Windows only (Phase 63, comaddins.py)"""
+    if os.environ.get("LBSTUDIO_NO_COM_ADDINS") == "1" and getattr(main, "_com_addins", None) is None:
+        return []                               # (the tests: none of the computer's add-ins)
+    if refresh or getattr(main, "_com_addins", None) is None:
+        from . import comaddins
+        try:
+            main._com_addins = comaddins.available()
+        except Exception:                       # noqa: BLE001 - a registry that cannot be read: none
+            main._com_addins = []
+    return list(main._com_addins)
+
+
+def all_addins(main):
+    """the add-ins of the user (BASIC, Make of an add-in project) and the COM add-ins (Windows)"""
+    return user_addins(main) + com_addins(main)
+
+
 def register_addin(main, info):
     """Make of an add-in project: it goes into the Add-In Manager (again: its file and texts are updated, its Load
     Behavior kept)"""
@@ -71,7 +90,7 @@ def load_addin(main, progid, mode=CM_AFTERSTARTUP):
     """Loaded: the program of the add-in starts, then OnConnection"""
     if loaded_host(main, progid) is not None:
         return loaded_host(main, progid)
-    info = next((a for a in user_addins(main) if a["progid"].lower() == progid.lower()), None)
+    info = next((a for a in all_addins(main) if a["progid"].lower() == progid.lower()), None)
     if info is None:
         return None
     h = AddInHost(main, info)
@@ -114,7 +133,7 @@ def run_external(main, progid):
         main.addin_hosts = {}
     h = main.addin_hosts.get(key)
     if h is None or not h.running():
-        info = next((a for a in user_addins(main) if a["progid"].lower() == progid.lower()), None)
+        info = next((a for a in all_addins(main) if a["progid"].lower() == progid.lower()), None)
         if info is None:
             return None
         h = AddInHost(main, info)
@@ -438,6 +457,27 @@ def template_added(main, project, m, old_name, binfile):
         h.snap = Snap.of(main)
 
 
+def hook_build_events(main):
+    """VBBuildEvents of the add-ins from the states of Run: compiling -> BeginCompile(the active project), running after
+    design / compiling -> EnterRunMode, design after running / break -> EnterDesignMode"""
+    runner = getattr(main, "runner", None)
+    if runner is None or getattr(main, "_addin_build_hooked", False):
+        return
+    main._addin_build_hooked = True
+    last = {"st": getattr(runner, "state", "design")}
+
+    def changed(st):
+        prev, last["st"] = last["st"], st
+        p = getattr(main, "project", None)
+        if st == "compiling" and p is not None:
+            fire_all(main, "VBBuildEvents", "BeginCompile", None, ("p", p))
+        elif st == "running" and prev in ("design", "compiling"):
+            fire_all(main, "VBBuildEvents", "EnterRunMode", None)
+        elif st == "design" and prev in ("running", "break"):
+            fire_all(main, "VBBuildEvents", "EnterDesignMode", None)
+    runner.state_changed.connect(changed)
+
+
 def sync_all(main):
     if getattr(main, "_addin_hold", 0):
         return
@@ -568,13 +608,14 @@ class AddInHost(QObject):
         env.insert("LBADDIN_PORT", str(self.server.serverPort()))
         env.insert("LBADDIN_KEY", key)
         env.insert("VBRT_APP_PATH", os.path.dirname(os.path.abspath(exe)))
+        # (an add-in compiled by VB6: the COM helper, runtime/<t>/lbaddinhost.exe, with its ProgID - Phase 63)
         p = QProcess(self)
         p.setProcessEnvironment(env)
         p.setWorkingDirectory(os.path.dirname(os.path.abspath(exe)))
         p.setProcessChannelMode(QProcess.ProcessChannelMode.ForwardedChannels)
         p.finished.connect(self._ended)
         self.proc = p
-        p.start(exe, [])
+        p.start(exe, [str(a) for a in self.info.get("args", [])])
         if not p.waitForStarted(timeout):
             self.error = f"The add-in did not start: {exe}"
             return False
@@ -596,6 +637,16 @@ class AddInHost(QObject):
         self.sock.readyRead.connect(self._ready)
         return True
 
+    def drop_tool_windows(self):
+        """the dockable windows of its user documents (CreateToolWindow) go with the add-in"""
+        for d in list(getattr(self, "tool_windows", [])):
+            try:
+                self.main.removeDockWidget(d)
+                d.deleteLater()
+            except RuntimeError:
+                pass
+        self.tool_windows = []
+
     def stop(self):
         for c in list(self.controls):           # (an add-in that did not delete its commands: they go with it)
             try:
@@ -603,6 +654,7 @@ class AddInHost(QObject):
             except RuntimeError:
                 pass
         self.controls = []
+        self.drop_tool_windows()
         if self.sock is not None and self.running():
             self._send(["X", "quit"])
             self.sock.flush()
@@ -629,6 +681,7 @@ class AddInHost(QObject):
             except RuntimeError:
                 pass
         self.controls = []
+        self.drop_tool_windows()
 
     # ------------------------------------------------------------ the lines
     def _send(self, fields):
@@ -656,6 +709,8 @@ class AddInHost(QObject):
             if self.sock.bytesAvailable() == 0:
                 self.sock.waitForReadyRead(20)
                 QCoreApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
+                if self.sock is None:           # (the add-in's program ended meanwhile: _ended)
+                    return None
             self.buf += bytes(self.sock.readAll())
             if timeout and t.elapsed() > timeout and self.sock.bytesAvailable() == 0 and b"\n" not in self.buf:
                 return None
@@ -767,6 +822,14 @@ class AddInHost(QObject):
         raw: fields already written (the object and the name of an event)"""
         if self.sock is None:
             raise AddInError(440, "The add-in is not running")
+        if sys.platform == "win32" and self.proc is not None:
+            # (Windows: the add-in's program may bring its own windows to the front - the dialogs of an add-in
+            # compiled by VB6 in lbaddinhost.exe, which would open behind the IDE otherwise)
+            try:
+                import ctypes
+                ctypes.windll.user32.AllowSetForegroundWindow(int(self.proc.processId()))
+            except Exception:
+                pass
         self._send(["X", op] + list(raw or []) + [self.enc(a) for a in args])
         self.waiting += 1
         try:

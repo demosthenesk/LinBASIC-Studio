@@ -1,0 +1,73 @@
+OnConnection mode=1 custom=err 9
+  TypeName(Application)=VBE TypeName(AddInInst)=AddIn
+  AddInInst.ProgId=LbOra63A.Connect Connect=True
+  VBProjects.Count=0
+  button Caption=LbOra63A Run Type=1 TypeName=CommandBarButton
+  OnConnection done
+OnAddInsUpdate custom=err 9
+  [PE ItemRenamed P63 from '']
+  [CE ItemAdded Form1]
+  [CE ItemAdded Module1]
+  [CE ItemAdded Class1]
+  [PE ItemAdded P63]
+OnStartupComplete custom=err 9
+  VBProjects.Count=1 ActiveVBProject=P63
+Click Caption=LbOra63A Run handled=False CancelDefault=False
+RunTests
+  VBE.Version=6.00 Name=Microsoft Visual Basic
+  ActiveVBProject=P63 VBProjects.Count=1
+  project P63 Type=0 File=P63.vbp Components=3 Description=''
+    component Form1 Type=5 Lines=5 Decl=1 File=Form1.frm
+    component Module1 Type=1 Lines=10 Decl=2 File=Module1.bas
+    component Class1 Type=2 Lines=2 Decl=2 File=Class1.cls
+    References.Count=4
+    reference VBA {000204EF-0000-0000-C000-000000000046} 6.0 BuiltIn=True IsBroken=False Type=0
+    reference VBRUN {EA544A21-C82D-11D1-A3E4-00A0C90AEA82} 6.0 BuiltIn=True IsBroken=False Type=0
+    reference VB {FCFB3D2E-A0FA-1068-A738-08002B3371B5} 6.0 BuiltIn=True IsBroken=False Type=0
+    reference stdole {00020430-0000-0000-C000-000000000046} 2.0 BuiltIn=False IsBroken=False Type=0
+  Module1 Lines(1,2)=Option Explicit|Public Counter As Long
+  ProcStartLine(Foo)=3 ProcBodyLine=4 ProcCountLines=4
+  ProcOfLine(9)=Bar kind=0
+  Find(Bar)=True 8,17,8,20
+  Members(Module1).Count=3
+  [CE ItemSelected Module2]
+  [CE ItemAdded Module2]
+  added Module2 Type=1
+  [CE ItemRenamed LbMod from Module2]
+  renamed LbMod
+  LbMod Lines=4 Line1=' replaced Decl=0
+  after DeleteLines 3 Line1=Public Sub Hello()
+  GetSelection 2,5,2,10
+  ActiveCodePane=LbMod CodePane.Window.Type=0
+  SelectedVBComponent=LbMod
+  MainWindow.Type=12 CodePanes.Count>0=True
+  Add-Ins bar: Add-Ins Menu Bar(1)=&File
+  Addins(me).ProgId=LbOra63A.Connect Connect=True
+  late: P63 | Option Explicit | 4
+  VBProjects(99) err=9
+  VBComponents(NoSuch) err=9
+  [FE RequestWriteFile LbMod.bas False]
+  [FE AfterWriteFile 1 LbMod.bas 0]
+  [FE AfterChangeFileName 1 LbMod.bas LbMod]
+  [CE ItemRemoved LbMod]
+  [CE ItemSelected Module1]
+  [FE AfterRemoveFile 1 LbMod.bas]
+  after Remove Components=3
+  frmOra Load
+  modeless Show err=0
+  frmModal Load
+  frmModal timer
+  frmModal Unload
+  modal returned err=0
+RunTests end
+  frmOra timer
+  frmOra Unload
+OnBeginShutdown custom=err 9
+  [PE ItemRemoved P63]
+  [RE ItemRemoved stdole]
+  [FE AfterCloseFile 2 Class1.cls False]
+  [FE AfterCloseFile 1 Module1.bas False]
+  [FE AfterCloseFile 0 Form1.frm False]
+  [FE AfterCloseFile 3 P63.vbp True]
+OnDisconnection mode=0 custom=err 9
+  button deleted err=0

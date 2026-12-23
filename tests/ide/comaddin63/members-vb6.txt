@@ -1,0 +1,67 @@
+== OnStartupComplete P63D
+comp Module1 Type=1 Description= HelpContextID=0 FileCount=1 IconState=0 DesignerID=
+  ReadProperty(SavedWithClassBuilder6)='' ReadProperty(Top_Level)='' ReadProperty(Nothing)=''
+  CountOfLines=6 CountOfDeclarationLines=3
+  line1=Option Explicit
+  member Main Type=1 Scope=2 Static=False CodeLocation=5 Description= HelpContextID=0 Hidden=False Browsable=True UIDefault=False StandardMethod=1610612736 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+  member K Type=5 Scope=2 Static=True CodeLocation=3 Description= HelpContextID=0 Hidden=False Browsable=True UIDefault=False StandardMethod=-1 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+  member Counter Type=3 Scope=2 Static=True CodeLocation=2 Description= HelpContextID=0 Hidden=False Browsable=True UIDefault=False StandardMethod=1073741824 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+comp Class1 Type=2 Description=Class one HelpContextID=4 FileCount=1 IconState=0 DesignerID=
+  ReadProperty(SavedWithClassBuilder6)='Yes' ReadProperty(Top_Level)='Yes' ReadProperty(Nothing)=''
+  CountOfLines=26 CountOfDeclarationLines=5
+  line1=Option Explicit
+  member Changed Type=4 Scope=2 Static=False CodeLocation=5 Description=It changed HelpContextID=0 Hidden=False Browsable=True UIDefault=False StandardMethod=1 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+  member Fr Type=1 Scope=3 Static=False CodeLocation=25 Description= HelpContextID=0 Hidden=False Browsable=True UIDefault=False StandardMethod=1610809347 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+  member Plain Type=1 Scope=2 Static=False CodeLocation=22 Description= HelpContextID=0 Hidden=False Browsable=True UIDefault=False StandardMethod=1610809346 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+  member Hidden1 Type=1 Scope=2 Static=False CodeLocation=19 Description= HelpContextID=0 Hidden=True Browsable=True UIDefault=False StandardMethod=1610809345 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+  member Item Type=1 Scope=2 Static=False CodeLocation=15 Description= HelpContextID=0 Hidden=False Browsable=True UIDefault=False StandardMethod=1610809344 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+  member Caption Type=2 Scope=2 Static=False CodeLocation=7 Description=Title Text HelpContextID=5 Hidden=False Browsable=True UIDefault=True StandardMethod=-518 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+  member mCap Type=3 Scope=1 Static=False CodeLocation=4 Description= HelpContextID=0 Hidden=False Browsable=True UIDefault=False StandardMethod=1073938433 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+  member Other Type=3 Scope=2 Static=False CodeLocation=3 Description= HelpContextID=0 Hidden=False Browsable=True UIDefault=False StandardMethod=1073938432 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+  member Value Type=3 Scope=2 Static=False CodeLocation=2 Description=The value HelpContextID=6 Hidden=False Browsable=True UIDefault=False StandardMethod=0 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+comp Class2 Type=2 Description= HelpContextID=0 FileCount=1 IconState=0 DesignerID=
+  ReadProperty(SavedWithClassBuilder6)='' ReadProperty(Top_Level)='' ReadProperty(Nothing)=''
+  CountOfLines=26 CountOfDeclarationLines=5
+  line1=Option Explicit
+  member Changed Type=4 Scope=2 Static=False CodeLocation=5 Description=It changed HelpContextID=0 Hidden=False Browsable=True UIDefault=False StandardMethod=1 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+  member Fr Type=1 Scope=3 Static=False CodeLocation=25 Description= HelpContextID=0 Hidden=False Browsable=True UIDefault=False StandardMethod=1610809347 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+  member Plain Type=1 Scope=2 Static=False CodeLocation=22 Description= HelpContextID=0 Hidden=False Browsable=True UIDefault=False StandardMethod=1610809346 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+  member Hidden1 Type=1 Scope=2 Static=False CodeLocation=19 Description= HelpContextID=0 Hidden=True Browsable=True UIDefault=False StandardMethod=1610809345 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+  member Item Type=1 Scope=2 Static=False CodeLocation=15 Description= HelpContextID=0 Hidden=False Browsable=True UIDefault=False StandardMethod=1610809344 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+  member Caption Type=2 Scope=2 Static=False CodeLocation=7 Description=Title Text HelpContextID=5 Hidden=False Browsable=True UIDefault=True StandardMethod=-518 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+  member mCap Type=3 Scope=1 Static=False CodeLocation=4 Description= HelpContextID=0 Hidden=False Browsable=True UIDefault=False StandardMethod=1073938434 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+  member Other Type=3 Scope=2 Static=False CodeLocation=3 Description= HelpContextID=0 Hidden=False Browsable=True UIDefault=False StandardMethod=1073938433 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+  member Value Type=3 Scope=2 Static=False CodeLocation=2 Description= HelpContextID=0 Hidden=False Browsable=True UIDefault=False StandardMethod=1073938432 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+== writes on Class2
+  WriteProperty err=0
+  Description err=0
+  HelpContextID err=0
+  let Value.Description=A value ok
+  let Value.HelpContextID=3 ok
+  let Value.StandardMethod=0 ok
+  let Value.Category=Data ok
+  let Plain.Description=Plain sub ok
+  let Plain.Hidden=True ok
+  let Plain.StandardMethod=-552 ok
+  let Caption.Description=New caption ok
+  let Caption.StandardMethod=-1 ok
+  let Caption.UIDefault=False ok
+  let Caption.PropertyPage=Page1 ok
+  let Item.StandardMethod=0 ok
+  let Changed.Description=Fired ok
+  IsDirty=True
+  SaveAs err=0 
+comp Class2 Type=2 Description=Class two HelpContextID=9 FileCount=1 IconState=0 DesignerID=
+  ReadProperty(SavedWithClassBuilder6)='Yes' ReadProperty(Top_Level)='No' ReadProperty(Nothing)=''
+  CountOfLines=26 CountOfDeclarationLines=5
+  line1=Option Explicit
+  member Changed Type=4 Scope=2 Static=False CodeLocation=5 Description=Fired HelpContextID=0 Hidden=False Browsable=True UIDefault=False StandardMethod=1 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+  member Fr Type=1 Scope=3 Static=False CodeLocation=25 Description= HelpContextID=0 Hidden=False Browsable=True UIDefault=False StandardMethod=1610809346 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+  member Plain Type=1 Scope=2 Static=False CodeLocation=22 Description=Plain sub HelpContextID=0 Hidden=True Browsable=True UIDefault=False StandardMethod=-552 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+  member Hidden1 Type=1 Scope=2 Static=False CodeLocation=19 Description= HelpContextID=0 Hidden=True Browsable=True UIDefault=False StandardMethod=1610809345 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+  member Item Type=1 Scope=2 Static=False CodeLocation=15 Description= HelpContextID=0 Hidden=False Browsable=True UIDefault=False StandardMethod=0 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+  member Caption Type=2 Scope=2 Static=False CodeLocation=7 Description=New caption HelpContextID=0 Hidden=False Browsable=True UIDefault=False StandardMethod=1745027072 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=Page1
+  member mCap Type=3 Scope=1 Static=False CodeLocation=4 Description= HelpContextID=0 Hidden=False Browsable=True UIDefault=False StandardMethod=1073938433 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+  member Other Type=3 Scope=2 Static=False CodeLocation=3 Description= HelpContextID=0 Hidden=False Browsable=True UIDefault=False StandardMethod=1073938432 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+  member Value Type=3 Scope=2 Static=False CodeLocation=2 Description=A value HelpContextID=3 Hidden=False Browsable=True UIDefault=False StandardMethod=0 Bindable=False DefaultBind=False DisplayBind=False RequestEdit=False Category= PropertyPage=
+end err=0

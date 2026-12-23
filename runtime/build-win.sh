@@ -23,3 +23,7 @@ $CC -O2 -g0 -Wall -mwindows lbaxhost.c "$OUT/libvbrt.a" -lwinmm -lws2_32 -lwinin
 # lbcomhost.exe: the COM host of the programs on Linux, in Wine (Phase 15.6)
 $CC -O2 -g0 -Wall lbcomhost.c -lole32 -loleaut32 -luuid -lgdi32 -static -s -o "$OUT/lbcomhost.exe" \
     && echo "runtime/$OUT/lbcomhost.exe built"
+# lbaddinhost.exe: the host of the add-ins compiled by VB6 (COM DLLs) for the Windows IDE (Phase 63; its VBIDE / Office
+# interfaces: lbaddinhost_tab.inc, made by mkaddinhost.py)
+python3 mkaddinhost.py >/dev/null && $CC -O2 -g0 -Wall -mwindows lbaddinhost.c -lole32 -loleaut32 -luuid -lws2_32 -lshell32 \
+    -static -s -o "$OUT/lbaddinhost.exe" && echo "runtime/$OUT/lbaddinhost.exe built"

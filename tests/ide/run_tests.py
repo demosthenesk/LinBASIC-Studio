@@ -93,6 +93,11 @@ checked in the files the IDE writes and in the program it runs.
     t_vcm60 / t_vmod60  the Visual Component Manager and the Visual Modeler (Phase 60): the repository, Publish, Find, Add to
                project; reverse engineering, the Class Wizard, the code as VB6's Visual Modeler generates it (VB-TESTS/DEV-60)
 
+    t_comaddin63 / t_comaddin63w  the add-ins compiled by VB6 (Phase 63): VBADDIN.INI, the Add-In Manager with COM add-ins,
+               the tables of runtime/lbaddinhost.c; on Windows the oracle add-ins (comaddin63/) in lbaddinhost.exe, their
+               logs as VB6 wrote them (VB-TESTS/DEV-63); t_members63 the members and attributes VB6's Class Builder
+               reads and writes (VBComponent, Member; VB6 oracle ora63d); t_msaddins63w VB6's own add-ins (Windows)
+
     python3 tests/ide/run_tests.py [names...]
 """
 import faulthandler
@@ -107,6 +112,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "ide"))
 os.environ.setdefault("QT_QPA_PLATFORM", "windows" if os.name == "nt" else "offscreen")   # the programs F5 runs: the Qt of the runtime
+os.environ.setdefault("LBSTUDIO_NO_COM_ADDINS", "1")  # (Windows: not the add-ins of the computer's registry; Phase 63)
 work = os.path.join(HERE, "work")
 shutil.rmtree(work, ignore_errors=True)
 os.makedirs(os.path.join(work, ".xdg"), mode=0o700)
@@ -12370,7 +12376,326 @@ def t_axreg62w(d):
     done(w)
 
 
-TESTS = {"t_frx62": t_frx62, "t_ax62w": t_ax62w, "t_axreg62w": t_axreg62w, "t_dhtml61": t_dhtml61, "t_dhtml61w": t_dhtml61w, "t_udoc61w": t_udoc61w, "t_dhtml61w64": t_dhtml61w64, "t_vcm60": t_vcm60, "t_vcm60b": t_vcm60b, "t_vmod60": t_vmod60, "t_vmod60b": t_vmod60b, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
+def t_comaddin63(d):
+    """Phase 63, what runs on every system: the COM add-ins are a Windows thing (Linux: none listed); VBADDIN.INI read
+    and written as VB6 writes it; the Add-In Manager with COM add-ins (a stand-in list): their rows among VB6's, a grey
+    row of VB6's (Source Code Control) replaced by the add-in of that name, LoadBehavior written back on OK (1 Startup,
+    2 Loaded, 4 Command Line - VB6 oracle DEV-63); the tables of runtime/lbaddinhost.c are those mkaddinhost.py makes"""
+    import subprocess
+    from lbstudio import comaddins, addinhost as AH
+    from lbstudio.resedit import AddInManagerDialog
+    if os.name != "nt":
+        assert not comaddins.supported() and comaddins.available() == []
+    ini = os.path.join(d, "vbaddin.ini")
+    with open(ini, "w", newline="\r\n") as f:
+        f.write("[Add-Ins32]\nDTCFrameWork.AddIn=0\nRVBAddIn.Connector=0\nvbscc=1\n")
+    assert comaddins.read_ini(ini) == [("DTCFrameWork.AddIn", 0), ("RVBAddIn.Connector", 0), ("vbscc", 1)]
+    if os.name == "nt":                         # (write_ini keeps the file in the ANSI code page of Windows)
+        assert comaddins.write_ini("vbscc", 3, ini) and comaddins.read_ini(ini)[2] == ("vbscc", 3)
+    w = MainWindow()
+    try:
+        fake = [{"progid": "LbOra63B.Connect", "name": "LbOra63B Oracle", "description": "Phase 63 class add-in",
+                 "com": True, "source": "reg", "behavior": 1, "startup": True, "cmdline": False, "exe": "", "args": []},
+                {"progid": "vbscc", "name": "Source Code Control", "description": "", "com": True, "source": "ini",
+                 "behavior": 1, "startup": True, "cmdline": False, "exe": "", "args": []}]
+        w._com_addins = fake
+        orig_av, orig_set = comaddins.available, comaddins.set_behavior
+        written = []
+        comaddins.available = lambda include_native=False: fake
+        comaddins.set_behavior = lambda info, l, s, c: written.append((info["progid"], l, s, c))
+        try:
+            dlg = AddInManagerDialog(w)
+            names = [n for n, _ in dlg.rows]
+            assert names.count("Source Code Control") == 1 and "LbOra63B Oracle" in names, names
+            row = names.index("LbOra63B Oracle")
+            assert dlg.list.item(row, 1).text() == "Startup", dlg.list.item(row, 1).text()
+            assert dict(dlg.rows)["LbOra63B Oracle"] == "Phase 63 class add-in"
+            assert dict(dlg.rows)["Source Code Control"] == "", "the grey row's description stayed"
+            dlg.state["LbOra63B Oracle"] = [False, True, True]       # (not loaded: nothing to start)
+            dlg._ok()
+            assert written == [("LbOra63B.Connect", False, True, True)], written
+        finally:
+            comaddins.available, comaddins.set_behavior = orig_av, orig_set
+        assert [a["progid"] for a in AH.all_addins(w)][-2:] == ["LbOra63B.Connect", "vbscc"]
+        # VBComponent.ReadProperty / WriteProperty: the VB_Ext_KEY attributes of the header (as VB6: Class Builder's
+        # SavedWithClassBuilder6), Description / HelpContextID: VB_Description / VB_HelpID, FileCount
+        from lbstudio import vbide
+        pd = os.path.join(d, "proj")
+        shutil.copytree(os.path.join(HERE, "comaddin63", "proj"), pd)
+        assert w.open_project(os.path.join(pd, "P63.vbp"))
+        vbe = vbide.VBE(w)
+        cls = [vbe.wrap(vbide.VBComponent, m) for m in w.project.modules if m.name == "Class1"][0]
+        assert cls.call_readproperty("SavedWithClassBuilder6") == "" and cls.get_description() == ""
+        assert cls.get_helpcontextid() == 0 and cls.get_filecount() == 1
+        cls.call_writeproperty("SavedWithClassBuilder6", "Yes")
+        cls.call_writeproperty("Top_Level", "Yes")
+        cls.call_writeproperty("Top_Level", "No")
+        cls.let_description('A "class"')
+        cls.let_helpcontextid(7)
+        assert cls.call_readproperty("savedwithclassbuilder6") == "Yes" and cls.call_readproperty("Top_Level") == "No"
+        assert cls.get_description() == 'A "class"' and cls.get_helpcontextid() == 7 and cls.m.dirty
+        w.save_project()
+        txt = open(os.path.join(pd, "Class1.cls")).read()
+        for line in ('Attribute VB_Ext_KEY = "SavedWithClassBuilder6" ,"Yes"', 'Attribute VB_Ext_KEY = "Top_Level" ,"No"',
+                     'Attribute VB_Description = "A ""class"""', 'Attribute VB_HelpID = 7'):
+            assert txt.count(line) == 1, (line, txt)
+    finally:
+        w._com_addins = []
+        done(w)
+    out = os.path.join(d, "tab.inc")
+    cp = subprocess.run([sys.executable, os.path.join(ROOT, "runtime", "mkaddinhost.py"), out], capture_output=True,
+                        text=True, timeout=120)
+    assert cp.returncode == 0, cp.stderr
+    assert open(out).read() == open(os.path.join(ROOT, "runtime", "lbaddinhost_tab.inc")).read(), \
+        "runtime/lbaddinhost_tab.inc is not what mkaddinhost.py makes"
+    tab = open(out).read()
+    assert "static void *const V_VBE[32]" in tab and "static void *const V_CommandBarButton[95]" in tab
+
+
+def t_comaddin63w(d):
+    """Phase 63, the Windows IDE: add-ins compiled by VB6 (the oracle add-ins of tests/ide/comaddin63, made by VB6 on the
+    VM and registered: LbOra63A - the Connect designer - and LbOra63B - a class that Implements IDTExtensibility2) loaded
+    in runtime/win32/lbaddinhost.exe as VB6 loads them: Load on Startup with the IDE opening P63.vbp, then Add-Ins >
+    LbOra63A Run (its tests of VBE, VBProjects, VBComponents, CodeModule, CodePane, CommandBars, the events of the
+    projects, components and files, late binding, errors, a modeless and a modal form), then the IDE closed: their
+    logs as VB6 wrote them (VB6 oracle DEV-63: comaddin63/log-vb6.txt, logb-vb6.txt). The 64-bit IDE: the same 32-bit
+    add-ins through the 32-bit helper (LbOra63B alone where the Add-In Designer runtime, MSADDNDR.DLL, is not there);
+    Linux: skipped"""
+    if os.name != "nt":
+        print("    (not Windows: skipped)")
+        return
+    from lbstudio import comaddins, addinhost as AH
+    infos = {a["progid"].lower(): a for a in comaddins.available(include_native=True)}
+    oracles = [(infos.get(p), exp) for p, exp in (("lbora63a.connect", "log-vb6.txt"), ("lbora63b.connect", "logb-vb6.txt"))]
+    oracles = [(a, exp) for a, exp in oracles if a is not None and a.get("dll") and os.path.exists(a["dll"])]
+    if not oracles:
+        print("    (the oracle add-ins LbOra63A / LbOra63B are not registered here: skipped)")
+        return
+    print("    add-ins:", [a["progid"] for a, _ in oracles], "helper:", oracles[0][0]["exe"])
+    logs = [os.path.join(os.path.dirname(a["dll"]), "log.txt") for a, _ in oracles]
+    for lg in logs:
+        if os.path.exists(lg):
+            os.remove(lg)
+    pd = os.path.join(d, "proj")
+    shutil.copytree(os.path.join(HERE, "comaddin63", "proj"), pd)
+    w = MainWindow()
+    w._com_addins = [dict(a, startup=True, cmdline=False) for a, _ in oracles]     # (only these of the registry)
+    w.open_project(os.path.join(pd, "P63.vbp"))
+    w.close_all_code()                          # (VB6: no .vbw, no window open)
+    w.show()
+
+    def pump(sec=0.3):
+        t = time.time()
+        while time.time() - t < sec:
+            app.processEvents()
+            time.sleep(0.01)
+    pump(1.0)                                   # Load on Startup (the IDE's start): OnConnection (Startup), OnAddInsUpdate,
+                                                # the project's events, OnStartupComplete
+    assert not w.addin_errors, w.addin_errors
+    a0 = oracles[0][0]
+    if a0["progid"].lower() == "lbora63a.connect":
+        h = AH.loaded_host(w, a0["progid"])
+        assert h is not None and h.running()
+        ctl = next((c for c in h.controls if c.get_caption() == "LbOra63A Run"), None)
+        assert ctl is not None, [c.get_caption() for c in h.controls]
+        h.control_clicked(ctl)                  # Add-Ins > LbOra63A Run
+        pump(2.0)                               # (its modeless form's timer)
+        assert not w.addin_errors, w.addin_errors
+    w.confirm_discard = lambda *a_, **k: True   # (VB6: Save changes? No)
+    w.close()
+    pump(1.0)
+    for lg, (_, exp) in zip(logs, oracles):
+        ours = open(lg, "rb").read().decode("cp1252").replace("\r\n", "\n")
+        vb6 = open(os.path.join(HERE, "comaddin63", exp), "rb").read().decode("cp1252").replace("\r\n", "\n")
+        if ours != vb6:
+            import difflib
+            raise AssertionError(exp + "\n" + "".join(difflib.unified_diff(vb6.splitlines(True), ours.splitlines(True),
+                                                                          "vb6", "ours")))
+
+MS_ADDINS63 = ["WizMan6.Connect", "VBSDIAddIn.Connect", "TempMgr.AddInDesigner1", "ResEdit6.Connect",
+               "PropertyPageWizard6.Wizard", "PDAddIn.AddIn", "MyAddIn.Connect", "MSVBDataObjGen.Wizard",
+               "DataFormWizard6.Wizard", "ControlWiz6.Wizard", "ClassBuilder6.Wizard", "AppWizard6.Wizard",
+               "APIDeclarationLoader.AddInDesigner", "AddInToolbar6.Connect", "ActiveXDocumentWizard6.Wizard",
+               "RVBAddIn.Connector", "RVBAddInMenus.Connector", "DTCFrameWork.AddIn"]
+
+
+def _cbdump(path):
+    """LbOra63C's dump: {"bar": set, "menu <caption>": [items], "std": [captions]}"""
+    out, cur = {"bar": set(), "std": []}, None
+    for ln in open(path, "rb").read().decode("cp1252").splitlines():
+        if ln.startswith("bar "):
+            out["bar"].add(ln.split(" Visible=")[0][4:])
+        elif ln.startswith("menu "):
+            cur = "menu " + ln[5:]
+            out[cur] = []
+        elif ln.startswith("  ") and cur:
+            out[cur].append(ln.strip().split(" | ")[0])
+        elif ln.startswith("std "):
+            out["std"].append(ln[4:].split(" | ")[0])
+    return out
+
+
+def _cbdelta(base, full):
+    """what the add-ins added: {key: sorted [items]}"""
+    d = {}
+    for k, v in full.items():
+        b = list(base.get(k, []))
+        add = []
+        for x in v:
+            if x in b:
+                b.remove(x)
+            else:
+                add.append(x)
+        if add:
+            d[k] = sorted(add)
+    return d
+
+
+def t_members63(d):
+    """Phase 63 (every system): what VB6's Class Builder add-in reads and writes - VBComponent.Description /
+    HelpContextID / ReadProperty (the VB_Ext_KEY lines) / FileCount, the members (CodeModule.Members) in VB6's order with
+    Type, Scope, Static, Description, HelpContextID, Hidden, Browsable, UIDefault, StandardMethod (the Procedure ID, or
+    the DISPID VB6 gives), the data binding flags, Category, PropertyPage; then the same writes on Class2 as the oracle
+    add-in and the file saved (VB6 oracle DEV-63 ora63d, LbOra63D.Connect on startup: comaddin63/members-vb6.txt,
+    Class2-vb6.cls). Not compared: CountOfLines / CodeLocation (VB6 hides the member Attribute lines, the code window
+    of LinBASIC Studio shows them), and Caption's VB_HelpID line, which VB6 drops for a reason not known"""
+    import re
+    from lbstudio import vbide
+    pd = os.path.join(d, "proj63d")
+    shutil.copytree(os.path.join(HERE, "comaddin63", "proj63d"), pd)
+    w = MainWindow()
+    try:
+        assert w.open_project(os.path.join(pd, "P63D.vbp"))
+        vbe = vbide.VBE(w)
+        out = []
+
+        def L(s):
+            out.append(s)
+
+        def G(o, what):
+            try:
+                v = getattr(o, "get_" + what.lower())()
+            except vbide.AddInError as e:
+                return f"{what}=err {e.args[0]}"
+            return f"{what}={v}"
+
+        def dump(c):
+            L(f"comp {c.get_name()} " + " ".join(G(c, p) for p in ("Type", "Description", "HelpContextID", "FileCount",
+                                                                   "IconState", "DesignerID")))
+            L("  " + " ".join(f"ReadProperty({k})='{c.call_readproperty(k)}'" for k in ("SavedWithClassBuilder6",
+                                                                                         "Top_Level", "Nothing")))
+            for m in c.get_codemodule().get_members().items():
+                L(f"  member {m.get_name()} " + " ".join(G(m, p) for p in (
+                    "Type", "Scope", "Static", "Description", "HelpContextID", "Hidden", "Browsable", "UIDefault",
+                    "StandardMethod", "Bindable", "DefaultBind", "DisplayBind", "RequestEdit", "Category",
+                    "PropertyPage")))
+
+        comps = {vbe.wrap(vbide.VBComponent, m).get_name(): vbe.wrap(vbide.VBComponent, m) for m in w.project.modules}
+        L(f"== OnStartupComplete {w.project.name}")
+        for n in ("Module1", "Class1", "Class2"):
+            dump(comps[n])
+        c = comps["Class2"]
+        L("== writes on Class2")
+        c.call_writeproperty("SavedWithClassBuilder6", "Yes")
+        c.call_writeproperty("Top_Level", "No")
+        c.let_description("Class two")
+        c.let_helpcontextid(9)
+        mem = {m.get_name(): m for m in c.get_codemodule().get_members().items()}
+        for mn, what, v in (("Value", "Description", "A value"), ("Value", "HelpContextID", 3),
+                            ("Value", "StandardMethod", 0), ("Value", "Category", "Data"),
+                            ("Plain", "Description", "Plain sub"), ("Plain", "Hidden", True),
+                            ("Plain", "StandardMethod", -552), ("Caption", "Description", "New caption"),
+                            ("Caption", "StandardMethod", -1), ("Caption", "UIDefault", False),
+                            ("Caption", "PropertyPage", "Page1"), ("Item", "StandardMethod", 0),
+                            ("Changed", "Description", "Fired")):
+            getattr(mem[mn], "let_" + what.lower())(v)
+        L(f"  IsDirty={c.get_isdirty()}")
+        dump(c)
+        w.save_project()
+
+        def norm(s):
+            s = re.sub(r" CodeLocation=\d+", "", s)
+            if "member Caption" in s and "Description=New caption" in s:     # (VB6 lost its Help Context ID, 5)
+                s = re.sub(r" HelpContextID=\d+", "", s)
+            return s
+
+        exp = [norm(x) for x in open(os.path.join(HERE, "comaddin63", "members-vb6.txt"), encoding="cp1252").read().splitlines()
+               if not re.match(r"\s*(CountOfLines=|line1=|let |WriteProperty err|Description err|HelpContextID err|"
+                               r"SaveAs err|end err)", x)]
+        got = [norm(x) for x in out]
+        assert got == exp, "\n".join(f"{'  ' if a == b else '!!'} {a}\n   {b}" for a, b in zip(exp, got)) + \
+            f"\n({len(exp)} / {len(got)} lines)"
+        keep = lambda t: [x for x in t.replace("\r\n", "\n").split("\n") if x.strip() != "Attribute Caption.VB_HelpID = 5"]
+        mine = open(os.path.join(pd, "Class2.cls"), encoding="cp1252").read()
+        vb6 = open(os.path.join(HERE, "comaddin63", "Class2-vb6.cls"), encoding="cp1252").read()
+        assert keep(mine) == keep(vb6), mine
+    finally:
+        done(w)
+
+
+def t_msaddins63w(d):
+    """Phase 63, the Windows IDE with VB6 installed: VB6's own compiled add-ins (Wizard Manager, T-SQL Debugger, Template
+    Manager, Resource Editor, the wizards, API Viewer - an ActiveX EXE -, Add-In Toolbar, Visual Modeler, DTC Framework
+    Registrar) and the template add-in of DEV-12 loaded on startup in lbaddinhost.exe: the commands each adds to the
+    menus and bars as in VB6 (LbOra63C's dump of the command bars on OnStartupComplete, without and with them; VB6 oracle
+    DEV-63: comaddin63/msaddins-vb6.txt); Linux: skipped"""
+    if os.name != "nt":
+        print("    (not Windows: skipped)")
+        return
+    from lbstudio import comaddins
+    infos = {a["progid"].lower(): a for a in comaddins.available(include_native=True)}
+    c = infos.get("lbora63c.connect")
+    if c is None or not c.get("dll"):
+        print("    (the oracle add-in LbOra63C is not registered here: skipped)")
+        return
+    log = os.path.join(os.path.dirname(c["dll"]), "log.txt")
+    os.environ["LBADDINHOST_DIALOGS"] = "close"     # (an add-in's message box: written into the helper's log, closed)
+    dumps = []
+    for run in ("base", "all"):
+        if os.path.exists(log):
+            os.remove(log)
+        pd = os.path.join(d, "proj-" + run)
+        shutil.copytree(os.path.join(HERE, "comaddin63", "proj"), pd)
+        lst = [dict(infos[p.lower()], startup=True) for p in MS_ADDINS63 if p.lower() in infos] if run == "all" else []
+        # (LbOra63C where VB6 had it - after MSVBDataObjGen.Wizard, VB6's order: the OnStartupComplete of the add-ins
+        # after it come after its dump, as in VB6)
+        at = next((i for i, a in enumerate(lst) if a["progid"].lower() == "msvbdataobjgen.wizard"), len(lst) - 1) + 1
+        w = MainWindow()
+        w._com_addins = lst[:at] + [dict(c, startup=True)] + lst[at:]
+        w.open_project(os.path.join(pd, "P63.vbp"))
+        w.show()
+        t0 = time.time()
+        while time.time() - t0 < (25 if run == "all" else 3) and not os.path.exists(log):
+            app.processEvents()
+            time.sleep(0.02)
+        t0 = time.time()
+        while time.time() - t0 < 1:
+            app.processEvents()
+            time.sleep(0.02)
+        assert os.path.exists(log), ("no dump", w.addin_errors)
+        print("    errors:", w.addin_errors)
+        dumps.append(_cbdump(log))
+        shutil.copy(log, os.path.join(d, "dump-" + run + ".txt"))
+        w.confirm_discard = lambda *a_, **k: True
+        w.close()
+        t0 = time.time()
+        while time.time() - t0 < 2:
+            app.processEvents()
+            time.sleep(0.02)
+    ours = _cbdelta(*dumps)
+    vb6 = {}
+    for ln in open(os.path.join(HERE, "comaddin63", "msaddins-vb6.txt"), encoding="utf-8").read().splitlines():
+        k, _, v = ln.partition("\t")
+        vb6.setdefault(k, []).append(v)
+    vb6 = {k: sorted(v) for k, v in vb6.items()}
+    with open(os.path.join(d, "delta-ours.txt"), "w", encoding="utf-8") as f:
+        for k in sorted(ours):
+            for v in ours[k]:
+                f.write(f"{k}\t{v}\n")
+    assert ours == vb6, (ours, vb6)
+
+
+TESTS = {"t_comaddin63": t_comaddin63, "t_members63": t_members63, "t_comaddin63w": t_comaddin63w, "t_msaddins63w": t_msaddins63w, "t_frx62": t_frx62, "t_ax62w": t_ax62w, "t_axreg62w": t_axreg62w, "t_dhtml61": t_dhtml61, "t_dhtml61w": t_dhtml61w, "t_udoc61w": t_udoc61w, "t_dhtml61w64": t_dhtml61w64, "t_vcm60": t_vcm60, "t_vcm60b": t_vcm60b, "t_vmod60": t_vmod60, "t_vmod60b": t_vmod60b, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir,

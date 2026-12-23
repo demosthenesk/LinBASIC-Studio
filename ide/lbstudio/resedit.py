@@ -304,10 +304,18 @@ class AddInManagerDialog(QDialog):
         # their names (VB6 oracle 12.5/addinmgr-1: "My Add-In" after "DTC Framework Registrar")
         from . import addinhost as AH
         self.user = {a["name"]: a for a in AH.user_addins(main)}
-        for n, a in self.user.items():
+        # Phase 63 (Windows): the add-ins compiled by VB6 of the registry and VBADDIN.INI, one row for each name; a
+        # grey row of VB6's (Source Code Control, DTC Framework Registrar, T-SQL Debugger) gives its place to it
+        self.com = {}
+        for a in AH.com_addins(main, refresh=True):     # (one row for each name, as VB6's: the first of that name)
+            if a["name"] not in self.user and a["name"] not in self.com:
+                self.com[a["name"]] = a
+        for n, a in list(self.user.items()) + list(self.com.items()):
             self.state[n] = [AH.loaded_host(main, a["progid"]) is not None, bool(a.get("startup")),
                              bool(a.get("cmdline"))]
-        self.rows = sorted(ADDINS + [(n, a.get("description", "")) for n, a in self.user.items()],
+        self.rows = sorted([r for r in ADDINS if r[0] not in self.com] +
+                           [(n, a.get("description", "")) for n, a in self.user.items()] +
+                           [(n, a.get("description", "")) for n, a in self.com.items()],
                            key=lambda r: r[0].lower())
         lay = QGridLayout(self)
         self.list = QTableWidget(len(self.rows), 2)
@@ -439,8 +447,15 @@ class AddInManagerDialog(QDialog):
                 a["startup"], a["cmdline"] = st[1], st[2]
         self.main.S["user_addins"] = lst
         self.main.S.save()
+        # the COM add-ins: their LoadBehavior written back as VB6 does (1 Startup, 2 Loaded, 4 Command Line)
+        from . import comaddins
+        for n, a in self.com.items():
+            st = self.state.get(n)
+            v = (1 if st[1] else 0) | (2 if st[0] else 0) | (4 if st[2] else 0)
+            if v != a.get("behavior"):
+                comaddins.set_behavior(a, st[0], st[1], st[2])
         self.accept()
-        for a in lst:
+        for a in lst + list(self.com.values()):
             st = self.state.get(a["name"])
             if not st:
                 continue
