@@ -126,6 +126,8 @@ from PyQt6.QtTest import QTest  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox, QToolBar  # noqa: E402
 from PyQt6.Qsci import QsciScintilla as S  # noqa: E402
 
+from lbstudio.app import share_gl  # noqa: E402
+share_gl()                                      # (the DHTML Page designer's Qt WebEngine, t_dhtml61)
 app = QApplication(sys.argv[:1])
 QMessageBox.information = lambda *a, **k: None
 QMessageBox.warning = lambda *a, **k: None
@@ -1426,8 +1428,9 @@ def t_appwiz92(d):
     npd = NewProjectDialog(w)
     items = [npd.list.item(i).text() for i in range(npd.list.count())]
     assert items[4:] == ["VB Application Wizard", "VB Wizard Manager", "ActiveX Document Dll", "ActiveX Document Exe",
-                         "Addin", "Data Project", "IIS Application", "VB Enterprise Edition Controls"], items
-    # (VB6 DEV-25: the wizards, then the templates; ActiveX Document Dll / Exe since Phase 56, IIS Application since 57)
+                         "Addin", "Data Project", "DHTML Application", "IIS Application", "VB Enterprise Edition Controls"], items
+    # (VB6 DEV-25: the wizards, then the templates; ActiveX Document Dll / Exe since Phase 56, IIS Application since 57,
+    # DHTML Application since 61)
     dlg = AppWizard(w)
     assert dlg.windowTitle() == "Application Wizard - Introduction" and not dlg.b_finish.isEnabled()
     dlg.go(1)
@@ -8149,7 +8152,7 @@ def t_templates25(d):
     npd = NewProjectDialog(w)
     assert texts(npd.list) == ["Standard EXE", "ActiveX EXE", "ActiveX DLL", "ActiveX Control", "VB Application Wizard",
                                "VB Wizard Manager", "ActiveX Document Dll", "ActiveX Document Exe", "Addin",
-                               "Data Project", "IIS Application", "VB Enterprise Edition Controls"], texts(npd.list)
+                               "Data Project", "DHTML Application", "IIS Application", "VB Enterprise Edition Controls"], texts(npd.list)
     pd = TD.ProjectDialog(w, "New Project", start=True)
     assert [pd.tabs.tabText(i) for i in range(3)] == ["New", "Existing", "Recent"] and not pd.dont_show.isHidden()
     assert texts(pd.list) == texts(npd.list)
@@ -10962,6 +10965,348 @@ def t_theme27(d):
         w.close()
 
 
+def t_dhtml61(d):
+    """Phase 61: _t_dhtml61 with the address space Chromium (Qt WebEngine, the designer and the program F5 runs)
+    reserves - more than the ulimit -v of the suites (a soft limit; not set back: the process has that space now)"""
+    import resource
+    lim = resource.getrlimit(resource.RLIMIT_AS)
+    resource.setrlimit(resource.RLIMIT_AS, (lim[1], lim[1]))
+    _t_dhtml61(d)
+
+
+def _t_dhtml61(d):
+    """DHTML Applications (Phase 61): the New Project template DHTML Application (its page as VB6 writes it, VB-TESTS/
+    DEV-61 a1), Project > Add DHTML Page (an ActiveX DLL only), the DHTML Page designer (Qt WebEngine: the tree of the
+    page, the tools of the HTML tab with their IDs, the Properties window of the page and of an element, Absolute
+    Position, Save Mode with a SourceFile), the .dsx written as VB6's designer writes it, a page VB6 saved (a2s) opened
+    and kept byte for byte, the code window's objects and events (a Function for an event that returns a value),
+    F5 (the program that shows the pages, a click on the page) and Make on Linux (the program and the .htm); the same
+    designer without Qt WebEngine (the HTML text: the IDE of Windows)"""
+    import re
+    from lbstudio import templdlg, dhtmlmodel as DM, dhtmldesign as DD
+    from lbstudio.vbmodel import VBProject as Project
+    from lbvc.designers import dsx_html
+    src = os.path.join(HERE, "dhtml61")
+    norm = lambda b: re.sub(rb"TypeLibCookie   =   \d+", b"TypeLibCookie   =   0", b)
+    w = MainWindow()
+    w.show()
+    w.update_title()
+    assert not w.a_add_dhtml.isEnabled()             # (a Standard EXE)
+    texts = [t for t, _ in templdlg.entries(w, "Project")]
+    assert "DHTML Application" in texts, texts
+    tpl = os.path.join(templdlg.folder_of(w, "Projects"), "DHTML Application.vbp")
+    q = Project.from_template(tpl)
+    assert q.ptype == "OleDll" and [(x.kind, x.name, x.designer_kind) for x in q.modules] == \
+        [("Designer", "DHTMLPage1", "DHTMLPage"), ("Module", "modDHTML", None)], [(x.kind, x.name) for x in q.modules]
+    q = w.project_from_template(tpl)
+    w.update_title()
+    assert w.a_add_dhtml.isEnabled()
+    assert w.rename_project(q, "Dh61") is None
+    m = q.modules[0]
+    saves(os.path.join(d, "DHTMLPage1.Dsr"), os.path.join(d, "modDHTML.bas"), os.path.join(d, "Dh61.vbp"))
+    assert w.save_project_as()
+    got = open(os.path.join(d, "DHTMLPage1.Dsr"), "rb").read()
+    assert norm(got) == norm(open(os.path.join(src, "vb6", "a1", "DHTMLPage1.Dsr"), "rb").read()), got
+    assert open(os.path.join(d, "DHTMLPage1.dsx"), "rb").read() == \
+        open(os.path.join(src, "vb6", "a1", "DHTMLPage1.dsx"), "rb").read()
+    v = open(os.path.join(d, "Dh61.vbp"), encoding="cp1252").read().splitlines()
+    assert v[0] == "Type=OleDll" and any(x.startswith("Reference=*\\G{90290CCA-F27D-11D0-8031-00C04FB6C701}#1.0#0#")
+                                          for x in v) and any(x.startswith(
+                                              "Reference=*\\G{3050F1C5-98B5-11CF-BB82-00AA00BDCE0B}#4.0#0#") for x in v), v
+    assert "Designer=DHTMLPage1.Dsr" in v and 'Description="DHTML Application Project"' in v, v
+    # ---- the designer
+    dz = w.open_designer(m)
+    assert isinstance(dz, DD.DhtmlDesigner), dz
+    assert w.design_windows[m].windowTitle().startswith("Dh61 - DHTMLPage1 (DHTMLPage)")
+    assert dz.sync_html() and dz.ready
+    web = isinstance(dz.engine, DD.WebEngine)
+    assert dz.tree_lines() == ["Document", "  BODY ()"], dz.tree_lines()     # (Show Details: VB6's new page, xp)
+    assert [b.toolTip() for b in dz.tool_buttons.values()] == [t for t, _, _ in DM.TOOLS]
+    assert dz.insert_tool("Button") == "Button1"
+    dz.sync_html()
+    assert dz.insert_tool("TextField") == "TextField1"
+    dz.sync_html()
+    assert dz.insert_tool("Button") == "Button2"
+    dz.sync_html()
+    assert DM.ids(dz.root) == ["Button1", "TextField1", "Button2"], DM.ids(dz.root)
+    assert m.dirty and m.dsx_data is not None
+    page = dsx_html(m.dsx_data).decode("cp1252")
+    assert page.startswith("<HTML>\r\n<HEAD></HEAD>\r\n<BODY>") and page.endswith("</BODY></HTML>\r\n"), page
+    assert "<INPUT type=button name=Button1 id=Button1 value=Button1>" in page and \
+        "<INPUT type=text name=TextField1 id=TextField1 value=TextField1>" in page, page
+    # the Properties window: the element, the page (VB6 DEV-61: (Name), AsyncLoad, BuildFile, id, Public, SourceFile)
+    dz.select("Button1")
+    app.processEvents()
+    assert w.props.obj.itemText(0) == "Button1 DispHTMLInputElement", w.props.obj.itemText(0)
+    names = [r.name for r in w.props.rows]                  # (VB6, DEV-61/xp: (Id), then in alphabetical order)
+    assert names[0] == "(Id)" and names[1:] == sorted(names[1:], key=str.lower) and \
+        {"className", "name", "style", "title", "type", "value"} <= set(names), names
+    w.props.commit(next(r for r in w.props.rows if r.name == "value"), "Go")
+    dz.sync_html()
+    assert dz.selected_node().get("value") == "Go"
+    assert w.props.commit(next(r for r in w.props.rows if r.name == "(Id)"), "TextField1") is not None or \
+        dz.selected_node().id == "Button1"                   # (an ID in use: refused)
+    dz.select(None)
+    app.processEvents()
+    assert w.props.obj.itemText(0) == "DHTMLPage1 DHTMLPage", w.props.obj.itemText(0)
+    assert [r.name for r in w.props.rows] == ["(Name)", "AsyncLoad", "BuildFile", "id", "Public", "SourceFile"]
+    w.props.commit(next(r for r in w.props.rows if r.name == "AsyncLoad"), True)
+    assert "AsyncLoad       =   -1  'True" in DM.PageModel(m.sf).text()
+    w.props.commit(next(r for r in w.props.rows if r.name == "AsyncLoad"), False)
+    # Absolute Position: the button positioned where it is; again: in the flow
+    dz.select("Button2")
+    assert dz.absolute()
+    dz.sync_html()
+    st = dz.selected_node().get("style") or ""
+    assert DM.style_get(st, "position") == "absolute" and DM.style_get(st, "left") == "10px", st
+    dz.order("front")
+    dz.sync_html()
+    assert DM.style_get(dz.selected_node().get("style"), "z-index") == "1", dz.selected_node().get("style")
+    dz.absolute()
+    dz.sync_html()
+    assert not dz.selected_node().get("style"), dz.selected_node().get("style")
+    # Absolute Position Mode: a tool placed at a place of the page
+    dz.acts["absmode"].setChecked(True)
+    dz.toggle_absmode()
+    assert dz.insert_tool("Checkbox", None, None, 40, 60) == "Checkbox1"
+    dz.sync_html()
+    assert "style=\"Position: absolute; left: 40px; top: 60px;\"" in dsx_html(m.dsx_data).decode() or \
+        "POSITION" in dsx_html(m.dsx_data).decode().upper(), dsx_html(m.dsx_data)
+    dz.acts["absmode"].setChecked(False)
+    dz.toggle_absmode()
+    if web:                                          # (the page's tree: the elements and, Show Details, the text)
+        assert dz.tree_lines()[:2] == ["Document", "  BODY ()"] and \
+            any(x.startswith("    INPUT Button1 (") for x in dz.tree_lines()), dz.tree_lines()
+    # ---- the code window: BaseWindow, DHTMLPage, Document, the elements; a Function for onclick
+    cw = w.open_code(m)
+    cw.fill_objects()
+    objs = [cw.obj_box.itemText(i) for i in range(cw.obj_box.count())]
+    assert objs[1:] == ["BaseWindow", "DHTMLPage", "Document", "Button1", "TextField1", "Button2", "Checkbox1"], objs
+    cw._fill_procs("DHTMLPage")
+    assert [cw.proc_box.itemText(i) for i in range(cw.proc_box.count())] == ["Initialize", "Load", "Terminate", "Unload"]
+    cw._fill_procs("Button1")
+    procs = [cw.proc_box.itemText(i) for i in range(cw.proc_box.count())]
+    assert "onclick" in procs and "onmouseover" in procs and "onchange" in procs, procs
+    i = cw.obj_box.findText("Button1")
+    cw.obj_box.setCurrentIndex(i)
+    cw._object_chosen(i)
+    assert "Private Function Button1_onclick() As Boolean\n\nEnd Function" in cw.text().replace("\r\n", "\n"), cw.text()
+    code(w, m, open(os.path.join(src, "code1.txt"), encoding="cp1252").read())
+    assert w.save_project()
+    page = dsx_html(open(os.path.join(d, "DHTMLPage1.dsx"), "rb").read()).decode("cp1252")
+    assert "value=Go" in page and "Checkbox1" in page, page
+    # the compiler reads the page as it reads VB6's
+    from lbvc.designers import dhtml_info, html_ids
+    from lbvc.project.source import load_source
+    info = dhtml_info(load_source(os.path.join(d, "DHTMLPage1.Dsr")), os.path.join(d, "DHTMLPage1.Dsr"))
+    assert html_ids(info["html"])[:3] == ["Button1", "TextField1", "Button2"], info
+    # ---- F5: the program that shows the page; a click on Button1 (the program's robot), then it ends
+    os.environ["LINBASIC_DHTML_TEST"] = "Button1"
+    try:
+        w.run_start()
+        t0 = time.time()
+        while time.time() - t0 < 240 and (w.runner.state != "design" or time.time() - t0 < 1):
+            app.processEvents()
+            time.sleep(0.05)
+    finally:
+        os.environ.pop("LINBASIC_DHTML_TEST", None)
+    assert w.runner.state == "design"
+    assert os.path.isfile(os.path.join(d, "ev.txt")), getattr(w.output, "toPlainText", lambda: "")()
+    ev = open(os.path.join(d, "ev.txt"), encoding="cp1252").read().splitlines()
+    assert ev == ["Initialize", "Load ", "click clicked", "Unload", "Terminate"], ev
+    # ---- Make on Linux: the program and the page's .htm (VB6's name: <Project>_<Page>.htm)
+    from lbstudio.dialogs import MakeDialog
+    real_exec = MakeDialog.exec
+    seen = {}
+
+    def make_exec(self):
+        seen.update({k: b.text() for k, b in self.buttons.items()})
+        self.buttons["linux"].setChecked(True)
+        seen["path"] = self.path.text()
+        return 1
+    MakeDialog.exec = make_exec
+    try:
+        w.make_exe()
+    finally:
+        MakeDialog.exec = real_exec
+    assert seen["linux"] == "Linux x86_64 (the program that shows the pages and their .htm files)", seen
+    wait(w, 240)
+    prog = seen["path"]
+    assert os.path.isfile(prog) and os.access(prog, os.X_OK), os.listdir(d)
+    htm = open(os.path.join(os.path.dirname(prog), "Dh61_DHTMLPage1.htm"), "rb").read()
+    assert b'<!--METADATA TYPE="MsHtmlPageDesigner" startspan--><object id="DHTMLPage1" classid="clsid:' in htm, htm
+    keep = os.path.join(d, "saved")                 # (the project as the IDE wrote it: what VB6 opens, Phase 61 notes)
+    os.makedirs(keep)
+    for n in ("Dh61.vbp", "DHTMLPage1.Dsr", "DHTMLPage1.dsx", "modDHTML.bas"):
+        shutil.copyfile(os.path.join(d, n), os.path.join(keep, n))
+    # ---- Save Mode: the HTML in an external file (SourceFile), read again when it changes
+    assert dz.page_properties("Page1.htm") == "Page1.htm"
+    assert open(os.path.join(d, "Page1.htm"), "rb").read() == dsx_html(m.dsx_data)
+    assert w.save_project()
+    assert 'SourceFile      =   "Page1.htm"' in open(os.path.join(d, "DHTMLPage1.Dsr"), encoding="cp1252").read()
+    with open(os.path.join(d, "Page1.htm"), "wb") as f:
+        f.write(b"<HTML><BODY><P id=Ext1>outside</P></BODY></HTML>")
+    t0 = time.time()
+    while time.time() - t0 < 20 and "Ext1" not in DM.ids(dz.root):
+        app.processEvents()
+        time.sleep(0.05)
+    dz.sync_html()
+    assert DM.ids(dz.root) == ["Ext1"], DM.ids(dz.root)
+    dz.page_properties("")
+    assert w.save_project()
+    assert 'SourceFile      =   ""' in open(os.path.join(d, "DHTMLPage1.Dsr"), encoding="cp1252").read()
+    assert b"Ext1" in open(os.path.join(d, "DHTMLPage1.dsx"), "rb").read()
+    # ---- Project > Add DHTML Page: DHTMLPage2, the references once
+    m2 = w.add_module("DHTMLPage")
+    assert m2.name == "DHTMLPage2" and m2.designer_kind == "DHTMLPage"
+    refs = [v for k, v in q.vbp.entries if v is not None and k.strip() == "Reference"]
+    assert len([r for r in refs if "90290CCA" in r]) == 1, refs
+    for x in list(w.design_windows.values()):
+        x.widget().module.dirty = False
+    done(w)
+    # ---- VB6's page (a2s: "Hello", "World & <more>" typed in VB6's designer) opened, kept, then changed
+    d2 = os.path.join(d, "a2s")
+    os.makedirs(d2)
+    for n in ("DHTMLPage1.Dsr", "DHTMLPage1.dsx"):
+        shutil.copyfile(os.path.join(src, "vb6", "a2s", n), os.path.join(d2, n))
+    with open(os.path.join(d2, "A2s.vbp"), "w", newline="\r\n", encoding="cp1252") as f:
+        f.write('Type=OleDll\nReference=' + DM.REFERENCES[0] + '\nReference=' + DM.REFERENCES[1] +
+                '\nDesigner=DHTMLPage1.Dsr\nName="A2s"\n')
+    w = MainWindow()
+    w.show()
+    assert w.open_project(os.path.join(d2, "A2s.vbp"))
+    m = w.project.modules[0]
+    dz = w.open_designer(m)
+    assert dz.sync_html()
+    assert dz.tree_lines() == ["Document", "  BODY", "    P", "    P"], dz.tree_lines()
+    assert dz.html().encode("cp1252") == dsx_html(open(os.path.join(src, "vb6", "a2s", "DHTMLPage1.dsx"), "rb").read())
+    assert not m.dirty
+    m.dirty = True
+    assert w.save_project()
+    for n in ("DHTMLPage1.Dsr", "DHTMLPage1.dsx"):                  # (VB6's files, byte for byte)
+        assert open(os.path.join(d2, n), "rb").read() == open(os.path.join(src, "vb6", "a2s", n), "rb").read(), n
+    dz.acts["detail"].setChecked(True)
+    dz.toggle_detail()
+    assert dz.tree_lines() == ["Document", "  BODY (HelloWorld & <more>)", "    P (Hello)", "    P (World & <more>)"], \
+        dz.tree_lines()                                       # (VB6: "BODY (HelloWorld & <mo...", Win7-32 a2s)
+    dz.select(None)
+    dz.engine.select([1, 1])                         # (the second P: a button after it)
+    dz.engine.run("var r=document.createRange();r.setStartAfter(document.body.children[1]);r.collapse(true);"
+                  "getSelection().removeAllRanges();getSelection().addRange(r);") if web else None
+    dz.insert_tool("Button")
+    dz.sync_html()
+    assert w.save_project()
+    page = dsx_html(open(os.path.join(d2, "DHTMLPage1.dsx"), "rb").read())
+    assert page == (b'<HTML>\r\n<HEAD><TITLE></TITLE></HEAD>\r\n<BODY>\r\n<P>Hello</P>\r\n<P>World &amp; &lt;more&gt;</P>'
+                    b'<INPUT type=button name=Button1 id=Button1 value=Button1></BODY></HTML>\r\n'), page
+    done(w)
+    # ---- without Qt WebEngine (the IDE of Windows): the page as HTML text, the same tools and tree
+    os.environ["LBSTUDIO_DHTML_ENGINE"] = "source"
+    try:
+        w = MainWindow()
+        w.show()
+        assert w.open_project(os.path.join(d2, "A2s.vbp"))
+        m = w.project.modules[0]
+        dz = w.open_designer(m)
+        assert isinstance(dz.engine, DD.SourceEngine)
+        assert dz.sync_html()
+        assert DM.ids(dz.root) == ["Button1"]
+        c = dz.engine.view.textCursor()
+        c.movePosition(c.MoveOperation.End)
+        dz.engine.view.setTextCursor(c)
+        assert dz.insert_tool("TextArea") == "TextArea1"
+        dz.sync_html()
+        assert DM.ids(dz.root) == ["Button1", "TextArea1"], DM.ids(dz.root)
+        dz.select("Button1")
+        w.props.commit(next(r for r in w.props.rows if r.name == "value"), "OK")
+        dz.sync_html()
+        assert w.save_project()
+        page = dsx_html(open(os.path.join(d2, "DHTMLPage1.dsx"), "rb").read()).decode("cp1252")
+        assert "value=OK" in page and "<TEXTAREA rows=4 cols=25 name=TextArea1 id=TextArea1>TextArea</TEXTAREA>" in page, page
+        done(w)
+    finally:
+        os.environ.pop("LBSTUDIO_DHTML_ENGINE", None)
+
+
+def t_dhtml61w(d):
+    """Phase 61, the IDE of Windows (the packages: PyQt5 without Qt WebEngine - the designer edits the page as HTML
+    text): the DHTML Application template, the designer's tools, the Properties window, Save (the .dsx as VB6's
+    designer writes it), the code window; F5: the DLL made by tcc in a temporary folder, registered, and the page shown
+    by the program of LBSTUDIO_DHTML_BROWSER (here Internet Explorer through dhtml61/f5ie.vbs, which clicks Button1)"""
+    if os.name != "nt":
+        print("(Windows only: t_dhtml61 on Linux)")
+        return
+    from lbstudio import templdlg, dhtmlmodel as DM, dhtmldesign as DD
+    from lbvc.designers import dsx_html
+    src = os.path.join(HERE, "dhtml61")
+    w = MainWindow()
+    w.show()
+    tpl = os.path.join(templdlg.folder_of(w, "Projects"), "DHTML Application.vbp")
+    q = w.project_from_template(tpl)
+    w.update_title()
+    assert w.a_add_dhtml.isEnabled()
+    assert w.rename_project(q, "Dh61w") is None
+    m = q.modules[0]
+    saves(os.path.join(d, "DHTMLPage1.Dsr"), os.path.join(d, "modDHTML.bas"), os.path.join(d, "Dh61w.vbp"))
+    assert w.save_project_as()
+    assert open(os.path.join(d, "DHTMLPage1.dsx"), "rb").read() == \
+        open(os.path.join(src, "vb6", "a1", "DHTMLPage1.dsx"), "rb").read()
+    dz = w.open_designer(m)
+    assert isinstance(dz, DD.DhtmlDesigner) and dz.sync_html()
+    print("engine:", type(dz.engine).__name__)
+    if isinstance(dz.engine, DD.SourceEngine):
+        c = dz.engine.view.textCursor()
+        c.movePosition(c.MoveOperation.End)
+        dz.engine.view.setTextCursor(c)
+    assert dz.insert_tool("Button") == "Button1"
+    dz.sync_html()
+    assert dz.insert_tool("TextField") == "TextField1"
+    dz.sync_html()
+    assert DM.ids(dz.root) == ["Button1", "TextField1"], DM.ids(dz.root)
+    dz.select("Button1")
+    app.processEvents()
+    assert w.props.obj.itemText(0) == "Button1 DispHTMLInputElement", w.props.obj.itemText(0)
+    w.props.commit(next(r for r in w.props.rows if r.name == "value"), "Go")
+    dz.sync_html()
+    cw = w.open_code(m)
+    cw.fill_objects()
+    objs = [cw.obj_box.itemText(i) for i in range(cw.obj_box.count())]
+    assert objs[1:] == ["BaseWindow", "DHTMLPage", "Document", "Button1", "TextField1"], objs
+    code(w, m, open(os.path.join(src, "code1.txt"), encoding="cp1252").read())
+    assert w.save_project()
+    page = dsx_html(open(os.path.join(d, "DHTMLPage1.dsx"), "rb").read()).decode("cp1252")
+    assert "<INPUT type=button name=Button1 id=Button1 value=Go>" in page and \
+        "<INPUT type=text name=TextField1 id=TextField1 value=TextField1>" in page, page
+    # ---- F5: tcc makes the DLL, regsvr32, the page in IE (f5ie.vbs clicks Button1, then about:blank and quits)
+    os.environ["LBSTUDIO_DHTML_BROWSER"] = f'cscript.exe //nologo "{os.path.join(src, "f5ie.vbs")}" Button1'
+    folder, ev, htm = None, [], False
+    try:
+        w.run_start()
+        t0 = time.time()
+        while time.time() - t0 < 600:
+            app.processEvents()
+            time.sleep(0.05)
+            ss = getattr(w.runner, "session", None)
+            if ss and ss.get("path"):
+                folder = os.path.dirname(ss["path"])
+                htm = htm or os.path.isfile(os.path.join(folder, "Dh61w_DHTMLPage1.htm"))
+                try:                            # (the temporary folder goes when the run ends)
+                    ev = open(os.path.join(folder, "ev.txt"), encoding="cp1252").read().splitlines()
+                except OSError:
+                    pass
+            if time.time() - t0 > 2 and w.runner.state == "design":
+                break
+    finally:
+        os.environ.pop("LBSTUDIO_DHTML_BROWSER", None)
+    out = getattr(w.output, "toPlainText", lambda: "")()
+    print(out)
+    assert w.runner.state == "design" and folder, out
+    assert htm, folder
+    assert ev == ["Initialize", "Load ", "click clicked", "Unload", "Terminate"], ev
+    m.dirty = q.dirty = False
+    done(w)
+
+
 def t_vcm60(d):
     """the Visual Component Manager (Phase 60): the add-in "Visual Component Manager 6.0" loaded on startup (View >
     Visual Component Manager, the button of the Standard toolbar), its window (the Folders of VB6's repository, the
@@ -11643,7 +11988,7 @@ def t_vmod60b(d):
     assert vbp(os.path.join(d, "g2", "Shop.vbp")) == vbp(os.path.join(HERE, "vmod60b", "g2", "Shop.vbp"))
 
 
-TESTS = {"t_vcm60": t_vcm60, "t_vcm60b": t_vcm60b, "t_vmod60": t_vmod60, "t_vmod60b": t_vmod60b, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
+TESTS = {"t_dhtml61": t_dhtml61, "t_dhtml61w": t_dhtml61w, "t_vcm60": t_vcm60, "t_vcm60b": t_vcm60b, "t_vmod60": t_vmod60, "t_vmod60b": t_vmod60b, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir,

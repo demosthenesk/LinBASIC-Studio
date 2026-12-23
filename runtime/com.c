@@ -359,6 +359,7 @@ typedef struct comobj {
     VARIANT *each; ULONG neach;                 /* For Each: what _NewEnum gave */
     struct evsink *sink;                        /* WithEvents: the sink connected to its events */
     IUnknown *given;                            /* the pointer it was made from, when not its IUnknown (a reference) */
+    ITypeInfo *dti; int dti_tried;              /* an object of MSHTML: its class's default interface (Phase 61) */
 } comobj;
 static void ev_disconnect(comobj *c);
 
@@ -491,6 +492,7 @@ static void com_clear(vbobj o)
     for (int i = 0; i < c->nifs; i++) if (c->ifs[i].p) IUnknown_Release(c->ifs[i].p);
     free(c->ifs); c->ifs = 0; c->nifs = 0;
     if (c->ti) { ITypeInfo_Release(c->ti); c->ti = 0; }
+    if (c->dti) { ITypeInfo_Release(c->dti); c->dti = 0; }
     if (c->disp) { IDispatch_Release(c->disp); c->disp = 0; }
     if (c->unk) { IUnknown_Release(c->unk); c->unk = 0; }
     if (c->given) { IUnknown_Release(c->given); c->given = 0; }
@@ -842,6 +844,49 @@ void vb_com_varr_out(void *h)
 /* the DISPID of a name: IDispatch::GetIDsOfNames at every call, as VB6 does (no cache: an object may answer a name
    otherwise from one call to the next - IDispatchEx / expando objects of JScript and of the DOM of Internet Explorer -
    and it sees every name; oracle DEV-COM438b c_case) */
+/* Phase 61: an object of Internet Explorer's MSHTML (its class in the Microsoft HTML Object Library): the DISPIDs of
+   its class's default interface, as VB6's early binding calls it (the elements of a DHTML page: Button1.click is
+   the method, Div1.style the native style, document.all MSHTML's collection) - IE 9 and later answer
+   GetIDsOfNames with the names of their JavaScript side (click: a function object, style and all: JScript's) */
+static ITypeInfo *mshtml_dti(comobj *c)
+{
+    if (c->dti_tried) return c->dti;
+    c->dti_tried = 1;
+    static const GUID lib = { 0x3050F1C5, 0x98B5, 0x11CF, { 0xBB, 0x82, 0x00, 0xAA, 0x00, 0xBD, 0xCE, 0x0B } };
+    IProvideClassInfo *pci = 0;
+    ITypeInfo *ct = 0;
+    if (FAILED(IUnknown_QueryInterface(c->unk, &g_IID_IProvideClassInfo, (void **)&pci)) || !pci) return 0;
+    if (FAILED(IProvideClassInfo_GetClassInfo(pci, &ct))) ct = 0;
+    IProvideClassInfo_Release(pci);
+    if (!ct) return 0;
+    ITypeLib *tl = 0; UINT ix = 0; TLIBATTR *la = 0; int ms = 0;
+    if (SUCCEEDED(ITypeInfo_GetContainingTypeLib(ct, &tl, &ix)) && tl) {
+        if (SUCCEEDED(ITypeLib_GetLibAttr(tl, &la)) && la) { ms = IsEqualGUID(&la->guid, &lib); ITypeLib_ReleaseTLibAttr(tl, la); }
+        ITypeLib_Release(tl);
+    }
+    TYPEATTR *ta = 0;
+    if (ms && SUCCEEDED(ITypeInfo_GetTypeAttr(ct, &ta)) && ta) {
+        for (UINT i = 0; i < ta->cImplTypes && !c->dti; i++) {
+            INT fl = 0; HREFTYPE h;
+            if (FAILED(ITypeInfo_GetImplTypeFlags(ct, i, &fl)) || !(fl & IMPLTYPEFLAG_FDEFAULT) || (fl & IMPLTYPEFLAG_FSOURCE)) continue;
+            if (SUCCEEDED(ITypeInfo_GetRefTypeOfImplType(ct, i, &h))) ITypeInfo_GetRefTypeInfo(ct, h, &c->dti);
+        }
+        ITypeInfo_ReleaseTypeAttr(ct, ta);
+    }
+    ITypeInfo_Release(ct);
+    if (c->dti && SUCCEEDED(ITypeInfo_GetTypeAttr(c->dti, &ta)) && ta) {
+        /* the object through that interface (its IID: DispHTMLDivElement ...), as VB6's early binding has it: IE 9 and
+           later give this one the native objects (style: DispHTMLStyle), the object's own IDispatch JScript's */
+        IDispatch *d = 0;
+        if (SUCCEEDED(IUnknown_QueryInterface(c->unk, &ta->guid, (void **)&d)) && d) {
+            if (c->disp) IDispatch_Release(c->disp);
+            c->disp = d;
+        }
+        ITypeInfo_ReleaseTypeAttr(c->dti, ta);
+    }
+    return c->dti;
+}
+
 static DISPID com_dispid(comobj *c, const char *name, HRESULT *hr)
 {
     *hr = S_OK;
@@ -851,6 +896,8 @@ static DISPID com_dispid(comobj *c, const char *name, HRESULT *hr)
     if (n <= 0) { *hr = DISP_E_UNKNOWNNAME; return DISPID_UNKNOWN; }
     LPOLESTR names[1] = { w };
     DISPID id = DISPID_UNKNOWN;
+    ITypeInfo *dti = mshtml_dti(c);
+    if (dti && SUCCEEDED(ITypeInfo_GetIDsOfNames(dti, names, 1, &id)) && id != DISPID_UNKNOWN) return id;
     *hr = IDispatch_GetIDsOfNames(c->disp, &g_IID_NULL, names, 1, LOCALE_USER_DEFAULT, &id);
     if (FAILED(*hr)) return DISPID_UNKNOWN;
     return id;
@@ -1015,6 +1062,47 @@ static vbvar com_invoke(comobj *c, DISPID id, WORD flags, vb_i32 argc, vbvar *ar
     return r;
 }
 
+/* Phase 61: the result of a member of an MSHTML object whose type library gives it an interface (style: IHTMLStyle,
+   all: IHTMLElementCollection ...): that interface of the object, as VB6's early binding takes it - IE 9 and later
+   give JScript's object by IDispatch, its native object by QueryInterface (TypeName DispHTMLStyle, oracle DEV-61 t2);
+   a member that gives an IDispatch (childNodes, children) keeps JScript's, as VB6's (JScriptTypeInfo) */
+static vbvar mshtml_typed(comobj *c, DISPID id, vbvar r)
+{
+    if (!c->dti || r.vt != VT_DISPATCH || !r.u.o) return r;
+    vbobj ro = vb_oid(r.u.o);
+    if (!ro || ro->cls->fallback != com_member || !((comobj *)ro)->unk) return r;
+    TYPEATTR *ta = 0;
+    GUID want; int have = 0;
+    if (FAILED(ITypeInfo_GetTypeAttr(c->dti, &ta)) || !ta) return r;
+    for (UINT k = 0; k < ta->cFuncs && !have; k++) {
+        FUNCDESC *fd = 0;
+        if (FAILED(ITypeInfo_GetFuncDesc(c->dti, k, &fd)) || !fd) continue;
+        if (fd->memid == id && (fd->invkind == INVOKE_FUNC || fd->invkind == INVOKE_PROPERTYGET)) {
+            TYPEDESC *td = &fd->elemdescFunc.tdesc;
+            if (td->vt == VT_PTR && td->lptdesc) td = td->lptdesc;
+            ITypeInfo *rt = 0; TYPEATTR *ra = 0;
+            if (td->vt == VT_USERDEFINED && SUCCEEDED(ITypeInfo_GetRefTypeInfo(c->dti, td->hreftype, &rt)) && rt) {
+                if (SUCCEEDED(ITypeInfo_GetTypeAttr(rt, &ra)) && ra) {
+                    if ((ra->typekind == TKIND_INTERFACE || ra->typekind == TKIND_DISPATCH) &&
+                        !IsEqualGUID(&ra->guid, &g_IID_IDispatch) && !IsEqualGUID(&ra->guid, &g_IID_IUnknown)) {
+                        want = ra->guid; have = 1;
+                    }
+                    ITypeInfo_ReleaseTypeAttr(rt, ra);
+                }
+                ITypeInfo_Release(rt);
+            }
+        }
+        ITypeInfo_ReleaseFuncDesc(c->dti, fd);
+    }
+    ITypeInfo_ReleaseTypeAttr(c->dti, ta);
+    if (!have) return r;
+    IUnknown *p = 0;
+    if (FAILED(IUnknown_QueryInterface(((comobj *)ro)->unk, &want, (void **)&p)) || !p) return r;
+    vbobj n = rcw_of(p);
+    IUnknown_Release(p);
+    return n ? vb_v_obj(n) : r;
+}
+
 static vbvar com_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
 {
     comobj *c = (comobj *)o;
@@ -1032,6 +1120,8 @@ static vbvar com_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
         if (vb_errpend) return vb_v_empty();
         if (b.vt != argv[0].vt) return com_invoke(c, id, flags, 1, &b, 0);
     }
+    if (c->dti && (kind == VBM_GET || kind == VBM_METHOD))   /* (MSHTML: the native object, Phase 61) */
+        return mshtml_typed(c, id, com_invoke(c, id, flags, argc, argv, 1));
     return com_invoke(c, id, flags, argc, argv, 1);
 }
 

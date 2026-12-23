@@ -281,6 +281,10 @@ class CodeWindow(QWidget):
                 self.obj_box.addItem("WebClass", ("WebClass", False))
                 for it in sorted(wm.items, key=lambda i: i.name.lower()):
                     self.obj_box.addItem(it.name, ("WebItem:" + it.name, False))
+            elif k == "DHTMLPage":                # a page of a DHTML Application and its elements (Phase 61)
+                from . import dhtmlmodel
+                for name, kind, tag in dhtmlmodel.code_objects(m):
+                    self.obj_box.addItem(name, (f"DHTML:{kind}:{tag or ''}", False))
         self._filling = False
         self._fill_procs(GENERAL)
         self._follow_caret()
@@ -318,6 +322,10 @@ class CodeWindow(QWidget):
                 from . import wcmodel
                 wi = wcmodel.WcModel(self.module.sf).item(tname[8:])
                 evs = vbtypes.events("WebItem") + ([(e.name, "") for e in wi.events] if wi is not None else [])
+            if tname and tname.startswith("DHTML:"):     # the objects of a DHTML page (Phase 61)
+                from . import dhtmlmodel
+                _, kind, tag = tname.split(":", 2)
+                evs = dhtmlmodel.events(kind, tag)
             if not evs and tname:
                 evs = uctl_events(tname)
             for ev, params in sorted(evs, key=lambda e: e[0].lower()):
@@ -341,6 +349,8 @@ class CodeWindow(QWidget):
                    "DirListBox": "Change", "DriveListBox": "Change", "Image": "Click",
                    "UserConnection": "Connect", "WebClass": "Start"}.get(tname, "Respond" if (tname or "").startswith(
                        "WebItem:") else "Click")
+        if (tname or "").startswith("DHTML:"):
+            default = {"page": "Load", "window": "onload"}.get(tname.split(":")[1], "onclick")
         j = self.proc_box.findText(default)
         if j >= 0:
             self.proc_box.setCurrentIndex(j)
@@ -366,17 +376,20 @@ class CodeWindow(QWidget):
         line = self._existing().get(name.lower())
         if line is None:
             params = self.proc_box.itemData(i) or ""
+            params, _, ret = params.partition("\x00")   # (an event that returns a value: a Function, Phase 61)
             if arr:
                 params = "Index As Integer" + (", " + params if params else "")
-            line = self._insert_proc(f"Private Sub {name}({params})")
+            line = self._insert_proc(f"Private Function {name}({params}) As {ret}" if ret else
+                                     f"Private Sub {name}({params})", "Function" if ret else "Sub")
         self._goto_body(line)
         self.editor.setFocus()
 
-    def _insert_proc(self, header):
+    def _insert_proc(self, header, end="Sub"):
         """a new event procedure at the end of the module, as VB6 adds it"""
         ed = self.editor
         text = self.text()
-        add = ("" if text.endswith("\n") or not text else "\n") + ("\n" if text.strip() else "") + header + "\n\nEnd Sub\n"
+        add = ("" if text.endswith("\n") or not text else "\n") + ("\n" if text.strip() else "") + header + \
+            f"\n\nEnd {end}\n"
         ed.SendScintilla(S.SCI_APPENDTEXT, len(add.encode("utf-8")), add.encode("utf-8"))
         return ed.line_count() - 4 if ed.line_count() >= 4 else 0
 

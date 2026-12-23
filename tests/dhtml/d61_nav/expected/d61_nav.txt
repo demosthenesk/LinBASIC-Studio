@@ -1,0 +1,20 @@
+1 Initialize
+1 Load interactive DHTMLPage1 P61 t2 page 1
+  err 13 Type mismatch
+1 Load ev2 Nothing
+N1 navigate relative
+  err -2147024891 Access is denied.
+
+N1 after
+N3 location.href relative
+N3 after
+1 Unload
+1 Terminate
+2 Initialize
+2 Load interactive  
+  err 424 Object required
+Get1_onclick complete 
+MyValue The value of the property is 
+2 Unload
+2 Terminate
+url D61Nav_DHTMLPage2.htm

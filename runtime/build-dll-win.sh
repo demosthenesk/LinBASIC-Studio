@@ -40,9 +40,9 @@ $CXX -shared -o "$D/vbforms.dll" -Wl,--whole-archive "$K/libvbforms.a" -Wl,--no-
 # entries lb_srv_* (LB_SRV_STUB) that the compiler's stub exports; the runtime's data from vbrt.dll (VB_DLL_IMPORT)
 LD=$(command -v $T-ld) || { echo "$T-ld not found"; exit 1; }
 UUID=$(dirname "$($CC -print-file-name=libuuid.a)")
-for v in "" ocx exe doc; do
+for v in "" ocx exe doc dhtml; do
     case $v in
-        ocx) defs="-DVB_OCX" ;; doc) defs="-DVB_UDOC" ;; *) defs="" ;;
+        ocx) defs="-DVB_OCX" ;; doc) defs="-DVB_UDOC" ;; dhtml) defs="-DVB_DHTML" ;; *) defs="" ;;
     esac
     $CC -O1 -w -D__USE_MINGW_ANSI_STDIO=0 -DVB_DLL_IMPORT -DLB_SRV_STUB $defs -I. -c comserver.c -o "$D/cs.o" || exit 1
     objs="$D/cs.o"
@@ -54,8 +54,12 @@ for v in "" ocx exe doc; do
         $CC -O1 -w -D__USE_MINGW_ANSI_STDIO=0 -DVB_DLL_IMPORT -I. -c udocsrv.c -o "$D/udocsrv.o" || exit 1
         objs="$objs $D/udocsrv.o"
     fi
+    if [ "$v" = dhtml ]; then                  # (Phase 61: the objects of the pages of a DHTML Application in IE)
+        $CC -O1 -w -D__USE_MINGW_ANSI_STDIO=0 -DVB_DLL_IMPORT -I. -c dhtmlsrv.c -o "$D/dhtmlsrv.o" || exit 1
+        objs="$objs $D/dhtmlsrv.o"
+    fi
     $LD -r -o "$D/lbsrv${v:+-$v}.o" $objs -L"$UUID" -luuid -lmingwex || exit 1
-    rm -f "$D/cs.o" "$D/ocxsrv.o" "$D/udocsrv.o"
+    rm -f "$D/cs.o" "$D/ocxsrv.o" "$D/udocsrv.o" "$D/dhtmlsrv.o"
 done
 # what tcc links with
 case "$TCC" in /*) ;; */*) TCC="$PWD/$TCC" ;; esac

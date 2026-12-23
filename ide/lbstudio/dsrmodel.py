@@ -40,7 +40,8 @@ def kind_of(sf):
     return "DataEnvironment" if g == DE_GUID else "DataReport" if g == REPORT_GUID else \
         "AddInDesigner" if g == "{AC0714F6-3D04-11D1-AE7D-00A0C90F26F4}" else \
         "UserConnection" if g == "{FB079AE3-551B-11CF-A0BE-00AA0062BE57}" else \
-        "WebClass" if g == "{17016CEE-E118-11D0-94B8-00A0C91110ED}" else None
+        "WebClass" if g == "{17016CEE-E118-11D0-94B8-00A0C91110ED}" else \
+        "DHTMLPage" if g == "{90290CCD-F27D-11D0-8031-00C04FB6C701}" else None
 
 
 def _props(block):

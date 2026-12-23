@@ -1,0 +1,61 @@
+{
+"library": "DHTMLPageLib",
+"short": "DHTMLPageLib",
+"guid": "{90290CCA-F27D-11D0-8031-00C04FB6C701}",
+"version": "1.0",
+"lcid": 0,
+"helpfile": "",
+"file": "MSHtmPgr.dll",
+"lbdoc": 8,
+"libflags": 0,
+"types": [
+{
+"name": "DHTMLPage",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DHTMLPageDispatch",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DHTMLPageEvents",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IDHTMLPage",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IDHTMLPageDesigner",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DHTMLPageDesigner",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+}
+]
+}

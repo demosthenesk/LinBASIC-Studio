@@ -1,0 +1,36 @@
+Initialize
+Load interactive 11 6 <!--METADATA TYPE="MsHtmlPageDesigner" startspan--><object width="0" height="0" id="DHTMLPage1" classid="clsid:364BB85C-F3C0-49E0-AC06-DB48B489846A"></object>
+  err 424 Object required
+  err 424 Object required
+Document_onreadystatechange complete
+BaseWindow_onload complete
+Go1_onclick complete
+Load P61 t1 | HTMLDocument | HTMLWindow2 | DHTMLPage1
+Button1 HTMLInputElement Button1 INPUT Button1 button
+Text1 abc
+Text1 xyz
+P1 Para span text end|Para <span id="Span1">span text</span> end
+P1 Para <span id="Span1">changed</span> end
+Div1 blue | color: blue; | DispHTMLStyle
+all 22 1 DispHTMLElementCollection
+Sel1 b 2
+loc D61Events_DHTMLPage1.htm D61Events_DHTMLPage1.htm
+same True
+Button1_onclick Button1 click DispCEventObj
+Document_onclick Button1
+Button1_onmouseover mouseover
+Span1_onclick Span1 1
+P1_onclick Span1
+Document_onclick Span1
+Span1_onclick Span1 2
+Check1_onclick True
+Document_onclick Check1
+Check1 False
+Link1_onclick
+Document_onclick Link1
+cookie v1 42 []
+end
+Document_onclick Go1
+Unload
+Terminate
+url D61Events_DHTMLPage1.htm

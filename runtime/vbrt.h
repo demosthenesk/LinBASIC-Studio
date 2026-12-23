@@ -448,6 +448,7 @@ enum { VBC_CREATABLE = 1, VBC_GLOBAL = 2, VBC_SINGLE = 4, VBC_CONTROL = 8,    /*
        VBC_PAGE = 16, VBC_WINDOWLESS = 32,      /* a property page of an .ocx; a user control with Windowless = True */
        VBC_DOCUMENT = 64,                       /* a user document of an ActiveX Document DLL / EXE (Phase 56) */
        VBC_WEBCLASS = 2048,                     /* a WebClass of an IIS Application: IProcessWebClass (Phase 57) */
+       VBC_DHTML = 4096,                        /* a page of a DHTML Application: IOleObject ... in IE (Phase 61) */
        VBC_MTSSHIFT = 8 };                      /* (Phase 40) bits 8-10: the transaction of a configured class of COM+
                                                    (1 NotSupported, 2 Supported, 3 Required, 4 RequiresNew), 0: none */
 /* an ActiveX EXE with SingleUse classes: each of their objects has a copy of the server of its own (its
@@ -1261,6 +1262,26 @@ void vb_addin_run(vbobj connect);              /* the host of an add-in (addin.c
 /* IIS Applications (webclass.c, Phase 57): the WebClass object of a designer's class, the server of the program */
 vbobj vb_webclass_new(vbobj owner, vbs def);
 void vb_webclass_serve(vbobj factory);
+/* DHTML Applications (dhtml.c, Phase 61): the runtime object of a DHTML Page designer's class; its host (forms/dhtml.inc
+   on Linux, dhtmlsrv.c in Internet Explorer) gives it the page and fires its events */
+vbobj vb_dhtml_new(vbobj owner, vbs def);
+vbobj vb_dhtml_page(vbobj inst);                       /* the runtime object of a designer class (its lb_inner) */
+void vb_dhtml_attach(vbobj page, vbobj doc, vbobj win);
+vbvar vb_dhtml_fire(vbobj page, const char *target, const char *ev);   /* "", "load": Load; "Button1", "onclick" ... */
+void vb_dhtml_detach(vbobj page);                      /* Unload; the document and the window let go */
+const char *vb_dhtml_handlers(vbobj page);             /* "target|event|f\n" lines (f 1: a Function) */
+const char *vb_dhtml_name(vbobj page);
+int vb_dhtml_token(vbobj page);
+int vb_dhtml_async(vbobj page);
+int vb_dhtml_dead(void);                               /* an error no procedure handled: the pages are stopped */
+void vb_dhtml_trace(const char *s);                    /* VBRT_DHTML_LOG */
+void vb_dhtml_event(vbobj page, vbobj ev, int on);     /* the event object of the event now (DHTMLEvent) */
+void vb_dhtml_ready(vbobj page, char *out, int n);     /* the document's readyState */
+typedef struct vb_dhtml_backend {
+    void (*error_box)(vb_i32 number, const char *text);   /* VB6's "Run-time error" box (the forms runtime) */
+} vb_dhtml_backend;
+extern VB_IMPORT vb_dhtml_backend vb_dhtml_be;
+void vbf_dhtml_run(vbobj factory);                     /* the host of a DHTML Application (Linux: forms/dhtml.inc) */
 vb_i32 vb_wc_process_com(vbobj o, vbobj srv, vbobj app, vbobj ses, vbobj req, vbobj resp, vbs *src, vbs *desc, int *info, int *leak);
 vbvar vbf_uc_member(vbobj uc, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv);   /* UserControl.X */
 vbobj vbf_screen(void);                                  /* the Screen object */

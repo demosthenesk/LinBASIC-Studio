@@ -19,11 +19,12 @@ rm -f libvbforms.a && ar rcs libvbforms.a vbforms.o chm-chm_lib.o chm-lzx.o scre
 $CXX -shared -o libvbforms.so -Wl,--whole-archive libvbforms.a -Wl,--no-whole-archive \
     $(pkg-config --libs ${LBVC_QT_PKG:-Qt6Widgets}) -s || exit 1
 echo "runtime/forms/libvbforms.so built"
-# libvbweb.so: the WebBrowser on Qt WebEngine (vbweb.cpp, Phase 34), opened by the forms runtime when it is there
+# libvbweb.so: the WebBrowser on Qt WebEngine (vbweb.cpp, Phase 34), opened by the forms runtime when it is there;
+# Qt6Network: the synchronous messages of the pages of a DHTML Application (Phase 61)
 WEBPKG=${LBVC_WEB_PKG:-Qt6WebEngineWidgets}
 if pkg-config --exists $WEBPKG; then
-    $CXX -O2 -g0 -fPIC -std=c++17 -Wall -shared $(pkg-config --cflags $WEBPKG ${LBVC_QT_PKG:-Qt6Widgets} Qt6PrintSupport) vbweb.cpp \
-        -o libvbweb.so $(pkg-config --libs $WEBPKG Qt6PrintSupport) -s || exit 1
+    $CXX -O2 -g0 -fPIC -std=c++17 -Wall -shared $(pkg-config --cflags $WEBPKG ${LBVC_QT_PKG:-Qt6Widgets} Qt6PrintSupport Qt6Network) vbweb.cpp \
+        -o libvbweb.so $(pkg-config --libs $WEBPKG Qt6PrintSupport Qt6Network) -s || exit 1
     echo "runtime/forms/libvbweb.so built"
 else
     echo "runtime/forms/libvbweb.so not built: no $WEBPKG (sudo apt install qt6-webengine-dev)"

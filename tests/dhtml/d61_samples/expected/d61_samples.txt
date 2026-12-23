@@ -1,0 +1,30 @@
+Load #ffffee
+-- bubbling on
+TheButton_onclick True
+EventArea_onclick TheButton
+bg #f5deb3 button slateblue
+bg #ffffff button buttonface
+-- bubbling off
+TheButton_onclick False
+bg #ffffff button slateblue
+-- styles
+colorme color=red size= weight=bold deco=
+colorme color=black size= weight=bold deco=
+sizeme color= size=30px weight= deco=
+sizeme color= size=15px weight= deco=
+strike color= size= weight= deco=line-through
+underline color= size= weight= deco=underline
+underline color= size= weight= deco=
+strike color= size= weight= deco=
+dynamic color=darkred size=30px weight= deco=
+-- lists
+List1 3 one ListItemValue two []
+-- text
+changeme <b>new</b> text | new text
+changeme This line will change. | This line will change.
+-- layout
+layoutme border=3px margin=10px padding=5px
+-- property bag
+MyValue The value of the property is Put Value Here
+end
+url D61Samples_DHTMLPage1.htm

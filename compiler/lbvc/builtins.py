@@ -883,6 +883,15 @@ def s_lbwebclass_serve(pg, st, args):
     pg.emit(f"vb_webclass_serve({_x(pg, a[0], 'Object', st)});")
 
 
+@stmt('lbdhtml_run')
+def s_lbdhtml_run(pg, st, args):
+    """the host of a DHTML Application made as a program (Phase 61: runtime/forms/dhtml.inc, designers.dhtml_host_source)"""
+    pg.c.uses_forms = True
+    pg.c.uses_web = True                       # (Qt WebEngine: libvbweb.so next to the program)
+    a = _args(pg, st, args, 1, 1, 'LbDhtml_Run')
+    pg.emit(f"vbf_dhtml_run({_x(pg, a[0], 'Object', st)});")
+
+
 @stmt('doevents')
 def s_doevents(pg, st, args):
     pg.emit("vb_doevents();")
@@ -1259,6 +1268,13 @@ def f_lb_webclass_new(pg, node, args):
     """the WebClass object of the runtime of a WebClass designer's class (Phase 57, designers.webclass_source)"""
     a = _args(pg, node, args, 2, 2, 'lb_webclass_new')
     return _E()(f"vb_webclass_new({_x(pg, a[0], 'Object', node)}, {_x(pg, a[1], 'String', node)})", 'Object')
+
+
+@func('lb_dhtml_new')
+def f_lb_dhtml_new(pg, node, args):
+    """the page object of the runtime of a DHTML Page designer's class (Phase 61, designers.dhtml_source; dhtml.c)"""
+    a = _args(pg, node, args, 2, 2, 'lb_dhtml_new')
+    return _E()(f"vb_dhtml_new({_x(pg, a[0], 'Object', node)}, {_x(pg, a[1], 'String', node)})", 'Object')
 
 
 @func('lb_report_new')

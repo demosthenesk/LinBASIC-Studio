@@ -6,6 +6,16 @@ import sys
 from . import APP_NAME, VERSION, paths, settings
 
 
+def share_gl():
+    """the DHTML Page designer (Phase 61) has Qt WebEngine, which needs OpenGL contexts shared before the
+    application is made (only where PyQt has Qt WebEngine)"""
+    try:
+        from PyQt6.QtCore import QCoreApplication, Qt
+        QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts, True)
+    except Exception:                           # noqa: BLE001 - an attribute this Qt does not have
+        pass
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="lbstudio", description=f"{APP_NAME} {VERSION}")
     ap.add_argument("project", nargs="?", help="a .vbp project to open")
@@ -19,6 +29,7 @@ def main(argv=None):
 
     from PyQt6.QtWidgets import QApplication
     from .mainwindow import MainWindow
+    share_gl()
     app = QApplication(sys.argv[:1])
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(VERSION)

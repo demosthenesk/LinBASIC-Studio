@@ -170,10 +170,13 @@ static int cb_navigate(void *site, const char *target, const char *location)
     udoc *x = (udoc *)site;
     hl_nav_fn nav = (hl_nav_fn)(void *)urlmon_fn("HlinkSimpleNavigateToString");
     if (!nav) return 691;
-    WCHAR t[2048], l[1024];
+    /* (on the heap: a frame over a page has a stack probe, which tcc does not link - Phase 61) */
+    WCHAR *t = (WCHAR *)calloc(2048 + 1024, sizeof(WCHAR)), *l = t ? t + 2048 : 0;
+    if (!t) return 691;
     MultiByteToWideChar(CP_UTF8, 0, target, -1, t, 2048);
     MultiByteToWideChar(CP_UTF8, 0, location ? location : "", -1, l, 1024);
     HRESULT hr = nav(t, *l ? l : 0, 0, x->outer, 0, 0, 0, 0);
+    free(t);
     T("NavigateTo %s: %08lx", target, (unsigned long)hr);
     return FAILED(hr) ? 691 : 0;
 }
@@ -895,7 +898,7 @@ static HRESULT STDMETHODCALLTYPE psi_Load(IPersistStreamInit *This, IStream *s)
     x->loaded = 1;
     char *d = 0; ULONG n = 0;
     for (;;) {
-        char buf[8192]; ULONG got = 0;
+        char buf[2048]; ULONG got = 0;          /* (under a page: no stack probe, which tcc does not link) */
         if (FAILED(IStream_Read(s, buf, sizeof buf, &got)) || !got) break;
         char *nd = (char *)realloc(d, n + got);
         if (!nd) break;

@@ -21,8 +21,16 @@
 #include <QPrinter>
 #include <QPrintDialog>
 #include <QWebEngineDownloadRequest>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QRandomGenerator>
+#include <QJsonDocument>
+#include <QJsonValue>
+#include <QJsonArray>
 #include <dlfcn.h>
 #include <memory>
+#include <vector>
+#include <cstdio>
 
 /* Qt WebEngine of a package (lbvc --package: qt.conf, libexec/QtWebEngineProcess, resources/, translations/
  * qtwebengine_locales/, lib/ next to the program) or of the Qt of the AppImage of LinBASIC Studio (the same layout
@@ -75,6 +83,14 @@ struct Engine : LbWebEngine {
     bool dead = false;                          /* its render process could not start or ended: no more JavaScript */
     QString bridge;
     QTimer watch;                               /* a page that never loads (no render process): the control goes on */
+    /* Phase 61: the synchronous messages of the page (set_sync): a server on 127.0.0.1; a frame for each message
+       the page waits in (nested: a call of the program makes the page raise an event again) */
+    struct Frame { QPointer<QTcpSocket> sock; bool have = false; QString result; QEventLoop *loop = nullptr; };
+    QTcpServer *srv = nullptr;
+    QString token;
+    std::vector<Frame *> frames;
+    std::vector<QPointer<QTcpSocket>> used;
+    int bridge_world = 1;                       /* set_sync: the page's own world (0) */
 
     explicit Engine(QWidget *parent)
     {
@@ -186,6 +202,105 @@ struct Engine : LbWebEngine {
         page->save(path, QWebEngineDownloadRequest::CompleteHtmlSaveFormat);
         return true;
     }
+
+    /* ------------------------------------------------ Phase 61: the page's synchronous messages */
+    void set_sync(const QString &js) override
+    {
+        bridge_world = 0;
+        if (!srv) {
+            srv = new QTcpServer(view);
+            srv->listen(QHostAddress::LocalHost, 0);
+            token = QString::number(QRandomGenerator::global()->generate64(), 16);
+            QObject::connect(srv, &QTcpServer::newConnection, view, [this]() {
+                while (srv->hasPendingConnections()) accept(srv->nextPendingConnection());
+            });
+        }
+        QString url = QString("http://127.0.0.1:%1/%2").arg(srv->serverPort()).arg(token);
+        QWebEngineScript s;
+        s.setName("lbweb-bridge");
+        s.setSourceCode("window.__lbsyncurl=" + QString::fromUtf8(QJsonDocument(QJsonArray{ url }).toJson(QJsonDocument::Compact))
+                        + "[0];\n" + js);
+        s.setInjectionPoint(QWebEngineScript::DocumentCreation);
+        s.setWorldId(QWebEngineScript::MainWorld);
+        s.setRunsOnSubFrames(false);
+        page->scripts().insert(s);
+    }
+    static void reply(QTcpSocket *s, const QString &txt, bool options = false)
+    {
+        if (!s) return;
+        QByteArray b = txt.toUtf8();
+        QByteArray h = "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nAccess-Control-Allow-Origin: *\r\n"
+                       "Cache-Control: no-store\r\nConnection: close\r\n";
+        if (options) h += "Access-Control-Allow-Methods: POST\r\nAccess-Control-Allow-Headers: *\r\n"
+                          "Access-Control-Allow-Private-Network: true\r\n";
+        h += "Content-Length: " + QByteArray::number(b.size()) + "\r\n\r\n";
+        s->write(h + b);
+        s->flush();
+        s->disconnectFromHost();
+    }
+    void accept(QTcpSocket *s)
+    {
+        auto buf = std::make_shared<QByteArray>();
+        if (frames.empty()) {                   /* (the sockets of the messages before: none of them is busy now) */
+            for (auto &o : used) if (o) o->deleteLater();
+            used.clear();
+        }
+        used.push_back(s);
+        QObject::connect(s, &QTcpSocket::readyRead, s, [this, s, buf]() {
+            buf->append(s->readAll());
+            int he = buf->indexOf("\r\n\r\n");
+            if (he < 0) return;
+            QByteArray head = buf->left(he);
+            int cl = 0;
+            for (const QByteArray &l : head.split('\n'))
+                if (l.trimmed().toLower().startsWith("content-length:")) cl = l.mid(l.indexOf(':') + 1).trimmed().toInt();
+            if (buf->size() < he + 4 + cl) return;
+            QObject::disconnect(s, &QTcpSocket::readyRead, nullptr, nullptr);
+            QByteArray first = head.left(head.indexOf("\r\n"));
+            if (first.startsWith("OPTIONS")) { reply(s, QString(), true); return; }
+            if (!first.contains("/" + token.toLatin1())) { reply(s, QString()); return; }
+            QString b = QString::fromUtf8(buf->mid(he + 4, cl));
+            if (b.startsWith("r:")) {           /* the answer of a call (run) the program waits for */
+                if (frames.empty()) { reply(s, "a:"); return; }
+                Frame *f = frames.back();
+                f->sock = s; f->result = b.mid(2); f->have = true;
+                if (f->loop) f->loop->quit();
+                return;
+            }
+            if (!b.startsWith("m:")) { reply(s, "a:"); return; }
+            Frame f;
+            f.sock = s;
+            frames.push_back(&f);
+            QString ans = host ? host->web_sync(b.mid(2)) : QString();
+            frames.pop_back();
+            reply(f.sock, "a:" + ans);
+        });
+    }
+    QString run(const QString &call, bool *ok) override
+    {
+        if (!frames.empty() && !dead) {         /* the page waits in __lbsync: the call is the answer of its request */
+            Frame *f = frames.back();
+            f->have = false;
+            reply(f->sock, "c:" + call);
+            f->sock = nullptr;
+            QEventLoop loop;
+            f->loop = &loop;
+            QTimer t;
+            t.setSingleShot(true);
+            QObject::connect(&t, &QTimer::timeout, &loop, &QEventLoop::quit);
+            t.start(15000);
+            auto c = QObject::connect(page, &QWebEnginePage::renderProcessTerminated, &loop, &QEventLoop::quit);
+            if (!f->have) loop.exec(QEventLoop::ExcludeUserInputEvents);
+            QObject::disconnect(c);
+            f->loop = nullptr;
+            if (ok) *ok = f->have;
+            if (!f->have) dead = true;
+            return f->result;
+        }
+        QString code = "(function(c){return window.__lbw?window.__lbw.run(c[0],c[1],c[2],c[3],c[4]):"
+                       "'{\"t\":\"x\",\"m\":\"bridge\"}';})(" + call + ")";
+        return js(code, bridge_world, ok);
+    }
 };
 
 bool Page::acceptNavigationRequest(const QUrl &u, NavigationType t, bool main)
@@ -201,8 +316,10 @@ QWebEnginePage *Page::createWindow(WebWindowType)
     LbWebEngine *e = eng->host->web_new_window();
     return e ? static_cast<Engine *>(e)->page : nullptr;
 }
-void Page::javaScriptConsoleMessage(JavaScriptConsoleMessageLevel, const QString &m, int, const QString &)
+void Page::javaScriptConsoleMessage(JavaScriptConsoleMessageLevel, const QString &m, int line, const QString &src)
 {
+    if (qEnvironmentVariableIsSet("LINBASIC_WEB_CONSOLE"))   /* (the page's console: its errors, for the tests) */
+        fprintf(stderr, "web console: %s (%s:%d)\n", m.toUtf8().constData(), src.toUtf8().constData(), line);
     if (m.startsWith(QChar(1)) && m.mid(1, 4) == "lbw:" && eng->host) eng->host->web_message(m.mid(5));
 }
 

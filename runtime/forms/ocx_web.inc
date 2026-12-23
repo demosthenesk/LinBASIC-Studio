@@ -98,7 +98,7 @@ struct WebView : QTextBrowser {
 static const char *const WEB_BRIDGE = R"JS(
 (function(){ if (window.__lbw) return;
 var objs=[null], map=new Map();
-function hid(o){ var i=map.get(o); if(i) return i; objs.push(o); i=objs.length-1; map.set(o,i); return i; }
+function hid(o){ var i=map.get(o); if(i) return i; objs.push(o); i=objs.length-1; if(!(X().fresh&&X().fresh(o))) map.set(o,i); return i; }
 var NOTHING={getelementbyid:1,item:1,nameditem:1,parentelement:1,parentnode:1,firstchild:1,lastchild:1,
   nextsibling:1,previoussibling:1,queryselector:1,body:1,documentelement:1,offsetparent:1,form:1,activeelement:1,
   elementfrompoint:1,createelement:1,appendchild:1,insertbefore:1,removechild:1,replacechild:1,clonenode:1,
@@ -110,8 +110,9 @@ var TN={HTMLParagraphElement:'HTMLParaElement',HTMLHeadingElement:'HTMLHeaderEle
   CSSStyleDeclaration:'HTMLStyle',CSS2Properties:'HTMLStyle',Text:'HTMLDOMTextNode',Location:'HTMLLocation',
   HTMLTableCellElement:'HTMLTableCell',HTMLTableRowElement:'HTMLTableRow',HTMLUListElement:'HTMLUListElement',
   HTMLLIElement:'HTMLLIElement',HTMLImageElement:'HTMLImg',HTMLDivElement:'HTMLDivElement'};
-function tname(o){ var n=o&&o.constructor?o.constructor.name:'Object'; return TN[n]||n; }
-function iscoll(o){ return o instanceof HTMLCollection||o instanceof NodeList||(typeof HTMLAllCollection!=='undefined'&&o instanceof HTMLAllCollection)||o instanceof HTMLOptionsCollection; }
+function X(){ return window.__lbw_ext||{}; }   /* Phase 61: the DHTML host's own rules (mode 11: IE 11) */
+function tname(o){ var x=X(); if(x.tname){ var r=x.tname(o); if(r) return r; } var n=o&&o.constructor?o.constructor.name:'Object'; return TN[n]||n; }
+function iscoll(o){ if(X().iscoll&&X().iscoll(o)) return true; return o instanceof HTMLCollection||o instanceof NodeList||(typeof HTMLAllCollection!=='undefined'&&o instanceof HTMLAllCollection)||o instanceof HTMLOptionsCollection; }
 function wrap(v,nothing){
   if(v===undefined) return {t:'u'};
   if(v===null) return nothing?{t:'o',h:0}:{t:'z'};
@@ -173,6 +174,7 @@ function post(f){   /* a POST of a form: the control sends it, with its BeforeNa
   console.log('\u0001lbw:post:'+JSON.stringify({a:f.action,d:p.join('&').replace(/%20/g,'+')}));
 }
 function get(o,n,args){
+  var xg=X().get; if(xg){ var xr=xg(o,n,args); if(xr!==X().SKIP) return xr; }
   switch(n){
   case 'submit': if(o instanceof HTMLFormElement&&(o.method||'').toLowerCase()==='post'){ post(o); return undefined; } break;
   case 'innerhtml': if(o.nodeType===1) return inner(o); break;
@@ -196,12 +198,13 @@ function get(o,n,args){
   return v;
 }
 function set(o,n,v){
+  var xs=X().set; if(xs&&xs(o,n,v)) return;
   if(n==='innerhtml'){ o.innerHTML=v; return; }
   var k=key(o,n);
   if(k===null){ if(o instanceof CSSStyleDeclaration){ o.setProperty(n,v); return; } k=n; }
   o[k]=v;
 }
-window.__lbw={ run:function(op,h,n,a,v){
+window.__lbw={ wrap:wrap, unwrap:unwrap, item:item, NOTHING:NOTHING, run:function(op,h,n,a,v){
   try{
     var o=h===-1?document:h===-2?window:objs[h];
     if(o===undefined||o===null) return JSON.stringify({t:'x',m:'70'});   /* (document.all is falsy) */
@@ -211,7 +214,8 @@ window.__lbw={ run:function(op,h,n,a,v){
     else if(op==='l') r=o.length;
     else if(op==='i') r=o[a[0]];
     return JSON.stringify(wrap(r,NOTHING[n]||op==='i'));
-  }catch(e){ return JSON.stringify({t:'x',m:String(e&&e.message||e)}); }
+  }catch(e){ if(e&&e.lbnum) return JSON.stringify({t:'x',m:'n',n:e.lbnum,d:e.lbdesc||''});
+    return JSON.stringify({t:'x',m:String(e&&e.message||e)}); }
 } };
 document.addEventListener('submit',function(e){
   var f=e.target; if(!f||(f.method||'').toLowerCase()!=='post') return;
@@ -220,12 +224,14 @@ document.addEventListener('submit',function(e){
 },true);
 })();
 )JS";
+#include "dhtml_js.inc"
 
 struct OcxWebBrowser;
 static std::set<OcxWebBrowser *> web_live;      /* (the DOM objects of a control that is gone fail) */
 struct WebObj { OcxWebBrowser *b; int gen; int h; };   /* an object of the DOM: its control, its page, its handle */
 static vbvar web_run(OcxWebBrowser *b, int gen, int h, const char *op, const std::string &n, vb_i32 argc, vbvar *argv, vbvar *val);
-static void webobj_clear(vbobj o) { delete (WebObj *)o->ext; o->ext = nullptr; }
+static void webobj_forget(vbobj o);            /* (the identity cache of a DHTML host's page, Phase 61) */
+static void webobj_clear(vbobj o) { webobj_forget(o); delete (WebObj *)o->ext; o->ext = nullptr; }
 static vbvar webobj_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
 {
     WebObj *w = (WebObj *)vb_oid(o)->ext;
@@ -289,6 +295,14 @@ struct OcxWebBrowser : Ocx, LbWebHost {
          statusbar = true, fullscreen = false, theater = false, resizable = true;
     long toolbar = 1;
     std::map<QString, QString> props;           /* PutProperty / GetProperty */
+    /* Phase 61: the browser of the host of a DHTML Application (dhtml.inc): the bridge in the page's world with its
+       synchronous messages (sync_fn), the page given to the engine changed (page_filter: the objects of the pages),
+       the pages told before another comes (leaving); the objects of the DOM kept one for each (objs) */
+    bool dhtml = false;
+    std::function<QString(const QString &)> sync_fn, page_filter;
+    std::function<void()> leaving;
+    std::function<bool()> defer;                /* (a page's procedure runs: IE navigates after it) */
+    std::map<int, vbobj> objs;
     int gen = 0;                                /* the navigation in progress: a newer one stops it */
     void *job = nullptr;
     QTimer *poll = nullptr;
@@ -308,7 +322,8 @@ struct OcxWebBrowser : Ocx, LbWebHost {
         if (lbweb_create_fn f = web_factory()) eng = f(parent, LBWEB_ABI);
         if (eng) {
             eng->set_host(this);
-            eng->set_bridge(QString::fromUtf8(WEB_BRIDGE));
+            if (dhtml) eng->set_sync(QString::fromUtf8(WEB_BRIDGE) + QString::fromUtf8(DH_BRIDGE));   /* (Phase 61) */
+            else eng->set_bridge(QString::fromUtf8(WEB_BRIDGE));
             rs = 1;                             /* VB6: ReadyState 1 at Form_Load (oracle wb1) */
             return eng->widget();
         }
@@ -479,6 +494,13 @@ struct OcxWebBrowser : Ocx, LbWebHost {
     /* mode 0: a new page, 1: back, 2: forward */
     void navigate(const QString &given, long flags, int mode, const QByteArray &post = QByteArray(), const QString &hdrs = QString())
     {
+        if (dhtml && defer && defer()) {        /* Phase 61: location.href = ... in a page's procedure: after it */
+            std::shared_ptr<bool> a = alive;
+            QTimer::singleShot(20, qApp, [this, a, given, flags, mode, post, hdrs]() {
+                if (*a) navigate(given, flags, mode, post, hdrs);
+            });
+            return;
+        }
         if (firing) {                           /* Navigate inside one of its events (DocumentComplete): IE starts it
                                                    after the event, BeforeNavigate2 comes later (VB6 oracle objev) */
             std::shared_ptr<bool> a = alive;
@@ -598,11 +620,14 @@ struct OcxWebBrowser : Ocx, LbWebHost {
         if (!blank && (!ev_progress(10000, 10000) || g != gen)) return;
         if (!ev_progress(-1, blank ? 0 : 10000) || g != gen) return;
         html = page;
+        if (dhtml && leaving) leaving();        /* (Phase 61: Unload, Terminate of the pages that go) */
         if (eng) {
+            QString shown = dhtml && page_filter && !blank ? page_filter(page) : page;
+            objs.clear();
             pend = Pending();
             pend.on = true; pend.g = g; pend.given = given; pend.u = u; pend.blank = blank; pend.err = err; pend.page = page;
             docgen++;
-            eng->show_page(blank ? QByteArray() : page.toUtf8(), blank ? QUrl("about:blank") : u);
+            eng->show_page(blank ? QByteArray() : shown.toUtf8(), blank ? QUrl("about:blank") : u);
             return;                             /* web_loaded goes on */
         }
         if (v) {
@@ -693,6 +718,7 @@ struct OcxWebBrowser : Ocx, LbWebHost {
         if (cur.url.scheme() != "http" && cur.url.scheme() != "https") return QString();
         return "Referer: " + url_text(cur.url) + "\r\n";
     }
+    QString web_sync(const QString &m) override { return sync_fn ? sync_fn(m) : QString(); }   /* (Phase 61) */
     void web_message(const QString &m) override
     {
         if (!m.startsWith("post:")) return;     /* a POST form: navigate with its data */
@@ -886,6 +912,13 @@ struct OcxWebBrowser : Ocx, LbWebHost {
     }
 };
 static Ocx *new_webbrowser() { return new OcxWebBrowser; }
+static void webobj_forget(vbobj o)
+{
+    WebObj *w = (WebObj *)o->ext;
+    if (!w || !web_live.count(w->b) || !w->b->dhtml) return;
+    auto it = w->b->objs.find(w->h);
+    if (it != w->b->objs.end() && it->second == o) w->b->objs.erase(it);
+}
 
 /* ---------------------------------------------------------------- the DOM: a call of the bridge */
 static QJsonValue web_json(vbvar v)
@@ -912,11 +945,9 @@ static vbvar web_run(OcxWebBrowser *b, int gen, int h, const char *op, const std
     QJsonArray call;
     call.append(QString(op)); call.append(h); call.append(QString::fromStdString(n)); call.append(a);
     call.append(val ? web_json(*val) : QJsonValue());
-    QString code = "(function(c){return window.__lbw?window.__lbw.run(c[0],c[1],c[2],c[3],c[4]):'{\"t\":\"x\",\"m\":\"bridge\"}';})(" +
-                   QString::fromUtf8(QJsonDocument(call).toJson(QJsonDocument::Compact)) + ")";
     bool ok = false;
-    vbweb_waiting++;
-    QString r = b->eng->js(code, 1, &ok);
+    vbweb_waiting++;                            /* (the engine: the bridge's world, or the page's own request: Phase 61) */
+    QString r = b->eng->run(QString::fromUtf8(QJsonDocument(call).toJson(QJsonDocument::Compact)), &ok);
     vbweb_waiting--;
     if (!web_live.count(b)) { vb_raise(70); return vb_v_empty(); }
     QJsonObject j = QJsonDocument::fromJson(r.toUtf8()).object();
@@ -934,11 +965,26 @@ static vbvar web_run(OcxWebBrowser *b, int gen, int h, const char *op, const std
     if (t == "o") {
         int oh = j.value("h").toInt();
         if (!oh) return vb_v_obj((vbobj)0);
-        vbobj o = vb_onew(webobj_class(j.value("c").toString()));
+        QString cn = j.value("c").toString();
+        bool keep = b->dhtml && cn != "DispCEventObj";   /* Phase 61: one object for one of the page (Is: IE's identity;
+                                                           an event object is a new one each time, as IE 11 gives) */
+        if (keep) {
+            auto it = b->objs.find(oh);
+            if (it != b->objs.end() && it->second && it->second->ext && ((WebObj *)it->second->ext)->gen == gen) {
+                vb_oaddref(it->second);
+                return vb_vtmp(vb_v_obj(it->second));
+            }
+        }
+        vbobj o = vb_onew(webobj_class(cn));
         o->ext = new WebObj{ b, gen, oh };
+        if (keep) b->objs[oh] = vb_oid(o);
         return vb_vtmp(vb_v_obj(o));
     }
     QString m = j.value("m").toString();
+    if (m == "n") {                             /* an error of IE the bridge gives (Phase 61: navigate "x.htm" ...) */
+        vb_raise_full((vb_i32)j.value("n").toDouble(), vs(QString()), vs(j.value("d").toString()));
+        return vb_v_empty();
+    }
     if (m == "438") { vb_raise(438); return vb_v_empty(); }
     if (m == "70" || m == "bridge") { vb_raise(70); return vb_v_empty(); }
     vb_raise_full((vb_i32)0x80020101, vs(QString()), vs(QString("Could not complete the operation due to error 80020101.")));

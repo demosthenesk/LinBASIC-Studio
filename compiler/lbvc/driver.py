@@ -79,16 +79,16 @@ def load_module(path, encoding, consts=None):
 def load_designer(path, encoding, consts=None):
     """the modules of a designer (.dsr): a DataEnvironment becomes a class with a default instance"""
     from .designers import designer_kind, dataenv_source, datareport_source, addin_source, userconn_source, \
-        webclass_source, webclass_info
+        webclass_source, webclass_info, dhtml_source, dhtml_info
     sf = load_source(path, encoding=encoding)
     kind = designer_kind(sf)
-    if kind not in ('DataEnvironment', 'DataReport', 'AddIn', 'UserConnection', 'WebClass'):
+    if kind not in ('DataEnvironment', 'DataReport', 'AddIn', 'UserConnection', 'WebClass', 'DHTMLPage'):
         raise VBError(f"the designer {sf.root.type_name if sf.root else ''} ({kind or 'unknown'}) is not supported yet", 1, 1, path)
     hl = header_lines(path, encoding)
     out = []
     mods = dataenv_source(sf) if kind == 'DataEnvironment' else addin_source(sf) if kind == 'AddIn' else \
         userconn_source(sf) if kind == 'UserConnection' else webclass_source(sf) if kind == 'WebClass' else \
-        datareport_source(sf, path)
+        dhtml_source(sf, path) if kind == 'DHTMLPage' else datareport_source(sf, path)
     for name, (decls, user, procs), attrs in mods:
         if user:                                # the code of the .dsr keeps its line numbers
             if len(decls) > hl:
@@ -116,6 +116,8 @@ def load_designer(path, encoding, consts=None):
         ast.webclass = kind == 'WebClass'       # a WebClass of an IIS Application (Phase 57)
         ast.wc_state = webclass_info(sf)['state'] if kind == 'WebClass' else 0
         ast.wc_nameinurl = webclass_info(sf)['nameinurl'] if kind == 'WebClass' else ''
+        ast.dhtml = kind == 'DHTMLPage'         # a page of a DHTML Application (Phase 61)
+        ast.dhtml_info = dhtml_info(sf, path) if kind == 'DHTMLPage' else None
         out.append((name, ast))
     return out
 
@@ -364,6 +366,10 @@ OWN_TYPELIBS = {
     '{2a005c00-a5de-11cf-9e66-00aa00a3f464}': ('comsvcslib', 'COMSVCSLib'),
     '{74c08640-cedb-11cf-8b49-00aa00b8a790}': ('comsvcslib', 'COMSVCSLib'),
     '{7999fc20-d3c6-11cf-acab-00a024a55aef}': ('comsvcslib', 'COMSVCSLib'),
+    # Phase 61: the Microsoft HTML Object Library and the DHTML Page library of a DHTML Application - their types
+    # by name, late bound: Internet Explorer's objects on Windows, the bridge's of Qt WebEngine on Linux
+    '{3050f1c5-98b5-11cf-bb82-00aa00bdce0b}': ('mshtml', 'MSHTML'),
+    '{90290cca-f27d-11d0-8031-00c04fb6c701}': ('dhtmlpagelib', 'DHTMLPageLib'),
 }
 _OWN_DOCS = {}
 
@@ -690,6 +696,31 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
             modules.append(('LbWebClassFactory', fast))
             component = False
             startup = 'Sub Main'
+        # a DHTML Application (Phase 61): on Linux (and with --dhtml-host) a program - the host of the runtime that shows
+        # its pages (Qt WebEngine) with a factory of their classes (designers.dhtml_host_source); for Windows the
+        # ActiveX DLL Internet Explorer makes the objects of (VB6's), with the pages Make writes
+        dhpages = [(m, a) for m, a in modules if getattr(a, 'dhtml', False)]
+        if dhpages and not com_syskind and not as_component:
+            from .designers import dhtml_host_source
+            pg = [(m, dhtml_own_clsid(name, m), dhtml_page_file(name, m, a.dhtml_info), a.dhtml_info['id'] or m)
+                  for m, a in dhpages]
+            start = (pr.get('DebugStartupComponent', '') or '').strip().strip('"').lower()
+            pg.sort(key=lambda x: 0 if x[0].lower() == start else 1)
+            hl, fl = dhtml_host_source(pg, name)
+            hast = parse_module('\n'.join(hl), inputs[0], 'LbDhtmlHost')
+            hast.is_class = hast.is_form = hast.is_uctl = False
+            hast.vb_attrs, hast.multiuse, hast.form_root = {'vb_name': 'lbdhtmlhost'}, True, None
+            hast.form_dir, hast.form_enc = os.path.dirname(os.path.abspath(inputs[0])), encoding
+            modules.append(('LbDhtmlHost', hast))
+            fast = parse_module('\n'.join(fl), inputs[0], 'LbDhtmlFactory')
+            fast.is_class = True
+            fast.is_form = fast.is_uctl = False
+            fast.vb_attrs = {'vb_name': 'lbdhtmlfactory'}
+            fast.multiuse, fast.form_root = True, None
+            fast.form_dir, fast.form_enc = os.path.dirname(os.path.abspath(inputs[0])), encoding
+            modules.append(('LbDhtmlFactory', fast))
+            component = False
+            startup = 'Sub Main'
         # the components it uses: each compiled as a C unit of its own (its names cannot clash)
         for cv in find_components(pr, inputs[0], encoding):
             key = os.path.abspath(cv)
@@ -803,6 +834,8 @@ def compile_project(inputs, encoding='cp1252', debug=False, as_component=False, 
     # Phase 57: the WebClasses of an IIS Application (name, NameInURL, StateManagement): Make writes their .asp
     csrc.webclasses = tuple((m, getattr(a, 'wc_nameinurl', '') or m, getattr(a, 'wc_state', 1) or 1)
                             for m, a in modules if getattr(a, 'webclass', False))
+    # Phase 61: the pages of a DHTML Application (class, info): Make writes their .htm
+    csrc.dhtml_pages = tuple((m, a.dhtml_info) for m, a in modules if getattr(a, 'dhtml', False))
     csrc.project_name = name
     csrc.comp = comp                              # (the COM server of an ActiveX project: comsrv.py)
     csrc.project = pr if len(inputs) == 1 and _is_vbp(inputs[0]) else None
@@ -1532,7 +1565,9 @@ def build_server_windows_tcc(csrc, out, rt, target, ec=False):
     forms, db = uses_forms(csrc, target) or ocx, uses_db(csrc)
     libs = ['vbrt'] + (['vbdb'] if db else []) + (['vbforms'] if forms else [])
     udoc = any(getattr(ci, 'is_udoc', False) for ci in csrc.comp.classes.values())   # (Phase 56: IOleDocument ...)
-    srv = os.path.join(dlld, 'lbsrv-ocx.o' if ocx else 'lbsrv-doc.o' if udoc else 'lbsrv-exe.o' if exe else 'lbsrv.o')
+    dhtml = any(getattr(ci, 'is_dhtml', False) for ci in csrc.comp.classes.values())   # (Phase 61: the pages in IE)
+    srv = os.path.join(dlld, 'lbsrv-ocx.o' if ocx else 'lbsrv-doc.o' if udoc else 'lbsrv-dhtml.o' if dhtml else
+                       'lbsrv-exe.o' if exe else 'lbsrv.o')
     for f in [os.path.join(dlld, n + '.dll') for n in libs] + [srv]:
         if not os.path.exists(f):
             raise SystemExit(f"lbvc: {f} not found (runtime/build-dll-win.sh {target})")
@@ -1628,11 +1663,12 @@ def build_server_windows(csrc, out, rt, target, ec=False):
         link = (['-mconsole' if getattr(csrc, 'console', False) else '-mwindows'] if exe else ['-shared']) + \
             windows_res_object(csrc, target, td)
         udoc = any(getattr(ci, 'is_udoc', False) for ci in csrc.comp.classes.values())   # (Phase 56: IOleDocument ...)
+        dhtml = any(getattr(ci, 'is_dhtml', False) for ci in csrc.comp.classes.values())   # (Phase 61: the pages in IE)
         cfiles = write_units(csrc, td) + [os.path.join(rt, 'comserver.c')] + ([os.path.join(rt, 'ocxsrv.c')] if ocx else []) + \
-            ([os.path.join(rt, 'udocsrv.c')] if udoc else [])
+            ([os.path.join(rt, 'udocsrv.c')] if udoc else []) + ([os.path.join(rt, 'dhtmlsrv.c')] if dhtml else [])
         dblibs = [os.path.join(kit, 'libvbdb.a')] if uses_db(csrc) else []
         syslibs = ['-lwinmm', '-lws2_32', '-lwininet', '-lole32', '-loleaut32', '-luuid', '-ladvapi32', '-lgdi32', '-lwinspool']
-        defs = (['-DVB_OCX'] if ocx else []) + (['-DVB_UDOC'] if udoc else []) + \
+        defs = (['-DVB_OCX'] if ocx else []) + (['-DVB_UDOC'] if udoc else []) + (['-DVB_DHTML'] if dhtml else []) + \
             (['-DVB_APT_COPIES'] if not (exe or forms or ocx or udoc) else [])   # (one image per thread, Phase 57b)
         if forms:
             qt = os.path.join(kit, 'qt', 'lib')
@@ -2029,6 +2065,7 @@ def main(argv=None):
         nm = register_component(a.inputs[0], a.codepage)
         write_vbds(csrc, os.path.dirname(os.path.abspath(out)))   # (Phase 56: the .vbd of its user documents)
         write_asps(csrc, os.path.dirname(os.path.abspath(out)))   # (Phase 57: the .asp of its WebClasses)
+        write_dhtml_pages(csrc, os.path.dirname(os.path.abspath(out)))   # (Phase 61: the pages of its designers)
         how = f"{os.path.basename(out)} /regserver" if ext == '.exe' else "regsvr32"
         sys.stderr.write(f"lbvc: COM server {out} made ({a.target}); register it with {how}\n")
         if a.complus and ext == '.dll':
@@ -2056,6 +2093,7 @@ def main(argv=None):
                          f"compile it into themselves\n")
         return 0
     if _is_vbp(a.inputs[0]) and not getattr(csrc, 'addin', False) and not getattr(csrc, 'webclasses', ()) and \
+            not getattr(csrc, 'dhtml_pages', ()) and \
             load_project(a.inputs[0], a.codepage).type.lower() in COMPONENT_TYPES:
         nm = register_component(a.inputs[0], a.codepage)    # an ActiveX EXE: a program, and a component
         sys.stderr.write(f"lbvc: component {nm} registered ({registry_path()})\n")
@@ -2071,6 +2109,7 @@ def main(argv=None):
     build_exe(csrc, out, find_runtime(), debug_build=a.debug, target=a.target, ec=ec or bool(live))
     write_vbds(csrc, os.path.dirname(os.path.abspath(out)))   # (Phase 56: the .vbd of its user documents)
     write_asps(csrc, os.path.dirname(os.path.abspath(out)))   # (Phase 57: the .asp of its WebClasses)
+    write_dhtml_pages(csrc, os.path.dirname(os.path.abspath(out)))   # (Phase 61: the pages of its designers)
     if live:                                    # the C of each component the IDE runs, as this program has it
         from . import ecpatch
         units = dict(csrc.units)
@@ -2125,6 +2164,41 @@ def write_vbds(csrc, folder):
         try:
             with open(os.path.join(folder, nm + '.vbd'), 'wb') as f:
                 f.write(vbd_bytes(g))
+        except OSError as e:
+            sys.stderr.write(f"lbvc: {e}\n")
+
+
+def dhtml_own_clsid(project, cls):
+    """Phase 61: the CLSID of a page of a DHTML Application made as a program (Linux): its own, the same from build to
+    build (the object of the page names it)"""
+    import uuid
+    return '{' + str(uuid.uuid5(uuid.NAMESPACE_URL, f"linbasic:dhtmlpage:{project}.{cls}".lower())).upper() + '}'
+
+
+def dhtml_page_file(project, cls, info):
+    """the name of the .htm Make writes for a page: BuildFile's (VB6 writes it there; LinBASIC next to the program),
+    else VB6's default <Project>_<Page>.htm"""
+    import re
+    b = (info or {}).get('build') or ''
+    return re.split(r'[\\/]', b)[-1] if b.strip() else f"{project}_{cls}.htm"
+
+
+def write_dhtml_pages(csrc, folder):
+    """Phase 61: Make of a DHTML Application writes the page of each designer next to the program / the DLL: its HTML
+    with the object of its class after <BODY> (VB6's bytes, oracle VB-TESTS/DEV-61/t1); the CLSID is the COM
+    server's (Windows) or the program's own (Linux)"""
+    from .designers import dhtml_page
+    comp = getattr(csrc, 'comp', None)
+    proj = getattr(csrc, 'project_name', '')
+    for nm, info in getattr(csrc, 'dhtml_pages', ()):
+        g = None
+        if comp is not None and getattr(comp, 'com_model', None) is not None:
+            cm = comp.com_model.by_key.get(nm.lower())
+            g = getattr(cm, 'clsid', None) if cm else None
+        g = '{' + str(g).strip('{}').upper() + '}' if g else dhtml_own_clsid(proj, nm)
+        try:
+            with open(os.path.join(folder, dhtml_page_file(proj, nm, info)), 'wb') as f:
+                f.write(dhtml_page(info.get('html') or b'', info.get('id') or nm, g))
         except OSError as e:
             sys.stderr.write(f"lbvc: {e}\n")
 

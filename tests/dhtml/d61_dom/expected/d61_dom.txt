@@ -1,0 +1,107 @@
+1 Initialize
+1 Load interactive DHTMLPage1 P61 t2 page 1
+  err 13 Type mismatch
+1 Load ev2 Nothing
+tn Document HTMLDocument
+tn body HTMLBody
+tn all DispHTMLElementCollection
+tn all(0) HTMLHtmlElement
+tn forms DispHTMLElementCollection
+tn forms(0) HTMLFormElement
+tn F1.elements JScriptTypeInfo
+tn Sel1.options HTMLSelectElement
+tn Sel1.options(0) HTMLOptionElement
+tn P1 HTMLParaElement
+tn B1 HTMLPhraseElement
+tn Span1 HTMLSpanElement
+tn Div1 HTMLDivElement
+tn A1 HTMLAnchorElement
+tn Img1 HTMLImg
+tn Tab1 HTMLTable
+tn R1 HTMLTableRow
+tn D1 HTMLTableCell
+tn U1 HTMLUListElement
+tn Li1 HTMLLIElement
+tn H1 HTMLHeaderElement
+tn T1 HTMLInputElement
+tn TA1 HTMLTextAreaElement
+tn F1 HTMLFormElement
+tn C1 HTMLInputElement
+tn Sel1 HTMLSelectElement
+tn parentWindow HTMLWindow2
+tn location DispHTMLLocation
+tn navigator DispHTMLNavigator
+tn DHTMLEvent DispCEventObj
+tn srcElement HTMLInputElement
+tn createElement OPTION HTMLOptionElement
+tn style DispHTMLStyle
+tn currentStyle DispHTMLCurrentStyle
+tn styleSheets DispHTMLStyleSheetsCollection
+tn childNodes JScriptTypeInfo
+tn firstChild DispHTMLDOMTextNode
+tn attributes JScriptTypeInfo
+tn documentElement HTMLHtmlElement
+tn images DispHTMLElementCollection
+tn links DispHTMLElementCollection
+tn children JScriptTypeInfo
+tn rows DispHTMLElementCollection
+tn selection IHTMLSelectionObject
+doc 11 BackCompat P61 t2 page 1 #ffffff
+body BODY Body1
+foreach 38 HTML HEAD TITLE BODY#Body1 ! OBJECT#DHTMLPage1 ! P INPUT#Go1 P#P1 B#B1 I SPAN#Span1 DIV#Div1 A#A1 FORM#F1 INPUT#T1 INPUT#K1 INPUT#S1 P INPUT#C1 INPUT#C2 SELECT#Sel1 OPTION OPTION TABLE#Tab1 TBODY TR#R1 TD#D1 TD UL#U1 LI#Li1 LI H1#H1 IMG#Img1 TEXTAREA#TA1 P A#Next1 
+P1 One <b id="B1">bold</b> <i>it</i> <span class="c1" id="Span1">span</span>
+P1 text One bold it span|<p id="P1">One <b id="B1">bold</b> <i>it</i> <span class="c1" id="Span1">span</span></p>
+Div1 red 12px color: red; font-size: 12px; |c1
+Div1 fs 30px
+Span1 u True underline
+Span1 u False []
+Div1 bg slateblue
+bgColor #f5deb3
+Sel1 3 Added ListItemValue
+P1 One <b id="B1">bold</b> <i>it</i> <span class="c1" id="Span1" style="text-decoration:;">span</span><em id="Em1">em</em>
+B1 &gt;This line will change.&lt;&lt; >This line will change.<<
+Div1 title tip tip
+D1 0 2 1
+Li1 one 2
+Img1 img True
+TA1 text
+pw True True True
+event pw False False
+ev click Go1 0 0 True False
+C1_onclick True ret False
+Document_onclick C1 ret False
+C1 False False -> False
+C1_onclick True ret False
+Document_onclick C1 ret True
+C1 False True -> False
+C1_onclick True ret True
+Document_onclick C1 ret False
+C1 True False -> False
+C1_onclick True ret True
+Document_onclick C1 ret True
+C1 True True -> True
+Document_onclick C2 ret False
+C2 False -> False
+Document_onclick C2 ret True
+C2 True -> True
+K1_onkeypress 0 keypress K1
+K1_onkeydown 0
+K1 fire 
+Sel1_onchange 0
+active K1
+S1_onclick
+Document_onclick S1 ret False
+after S1
+T1_onfocus
+T1_onblur
+Next1_onclick set in page 1
+1 Unload
+1 Terminate
+2 Initialize
+2 Load interactive set in page 1 from page 1
+  err 424 Object required
+Get1_onclick complete from page 1
+MyValue The value of the property is from page 1
+2 Unload
+2 Terminate
+url D61Dom_DHTMLPage2.htm

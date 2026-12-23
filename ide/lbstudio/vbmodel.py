@@ -128,6 +128,7 @@ class Module:
         self.dirty = False
         self.editor_text = None             # the text of an open code window (newer than sf.code)
         self.dsx_data = None                # a DataReport its designer changed: the .dsx to write
+        self.dhtml_external = None          # a DHTML page kept in a file of its own: (path, bytes) to write
 
     @property
     def path(self):
@@ -385,10 +386,34 @@ class Module:
             else:
                 p.value = FrxData("raw", new)
 
+    def _dhtml_files(self, target, permanent):
+        """a DHTML page (Phase 61): HTMLDocument names the .dsx next to the .Dsr written (VB6: <file>.dsx); the page's
+        HTML written there when the file is new, and to the SourceFile the designer changed"""
+        from . import dhtmlmodel
+        from lbvc.designers import dsx_bytes
+        pm = dhtmlmodel.PageModel(self.sf)
+        dsx = os.path.splitext(os.path.basename(target))[0] + ".dsx"
+        if self.dsx_data is None and (not self.path or os.path.abspath(self.path) != os.path.abspath(target)):
+            self.dsx_data = dsx_bytes(dhtmlmodel.read_html(self))
+        if pm.dsx != dsx:
+            pm.dsx = dsx
+            pm.apply()
+        ext = self.dhtml_external
+        src = pm.props["SourceFile"]
+        if ext is not None and src:
+            rel = not os.path.isabs(src.replace("\\", "/")) and not re.match(r"^[A-Za-z]:", src)
+            path = ext[0] if permanent or not rel else os.path.join(os.path.dirname(target), src.replace("\\", "/"))
+            if path:
+                os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+                with open(path, "wb") as f:
+                    f.write(ext[1])
+
     def write_form(self, target, permanent):
         """the .frm (and its .frx when the designer changed what is in it) at target; permanent:
         the properties keep their new offsets (a save), else they come back (a copy for F5)"""
         if self.kind == "Designer":
+            if self.designer_kind == "DHTMLPage":
+                self._dhtml_files(target, permanent)
             self.sf.save(target)
             if self.dsx_data is not None:
                 from lbvc.project.fsutil import ci_path
@@ -797,7 +822,27 @@ class VBProject:
         self.dirty = True
         return m
 
+    def add_dhtml_page(self, name=None):
+        """Project > Add DHTML Page (Phase 61, an ActiveX DLL): a .Dsr as VB6 makes it and the .dsx of a new page
+        (VB-TESTS/DEV-61 a1), MSHTML and the designer's library referenced"""
+        from . import dhtmlmodel
+        from lbvc.designers import dsx_bytes
+        name = name or self.unique_name("DHTMLPage")
+        text = dhtmlmodel.new_page_text(name)
+        sf = parse_source(text.replace("\n", "\r\n"), None, "Designer", True, self.encoding)
+        m = Module(self, "Designer", name, name + ".Dsr", sf)
+        m.dsx_data = dsx_bytes(dhtmlmodel.NEW_HTML)
+        m.dirty = True
+        m.never_saved = True
+        self.modules.append(m)
+        self.add_references(dhtmlmodel.REFERENCES)
+        self._vbp_add(m)
+        self.dirty = True
+        return m
+
     def add_module(self, kind, name=None, add_to_vbp=True):
+        if kind == "DHTMLPage":
+            return self.add_dhtml_page(name)
         if kind in ("DataEnvironment", "DataReport"):
             return self.add_designer(kind, name)
         if kind == "UserConnection":
@@ -890,7 +935,8 @@ class VBProject:
         where), its modules and the data of their .frx / .dsx in memory"""
         p = cls.open(path, encoding)
         for m in p.modules:
-            for q in m.frx_props():
+            # (a DHTML page's HTMLDocument names its .dsx, read below - Phase 61)
+            for q in (m.frx_props() if m.designer_kind != "DHTMLPage" else []):
                 if isinstance(q.value, FrxRef):
                     d = m.frx_data(q)
                     q.value = d if d is not None else FrxData("raw", b"")

@@ -39,6 +39,7 @@ the registry of Windows or of Wine, `atl.dll`, `ole32.dll`, `oleaut32.dll` of th
 | Chromium, inside Qt WebEngine | same | BSD-3-Clause, with the licenses of its parts | `Chromium-BSD-3-Clause.txt` |
 | DXVK (Philip Rebohle and others): Direct3D 11 and DXGI of the Linux programs over Vulkan, built by `packaging/build-d3d11.sh` (v3.2.1), with dxbc-spirv and libdisplay-info (MIT) and the headers of Vulkan (Apache-2.0 or MIT), SPIR-V (MIT-style) and DirectX of mingw-w64 | `usr/lib/libdxvk_d3d11.so.0`, `libdxvk_dxgi.so.0` | zlib | `d3d11/DXVK-zlib.txt`, `d3d11/dxbc-spirv-MIT.txt`, `d3d11/libdisplay-info-MIT.txt`, `d3d11/Vulkan-Headers-*`, `d3d11/SPIRV-Headers-LICENSE.txt`, `d3d11/mingw-directx-headers-COPYING.txt` |
 | vkd3d (the vkd3d project): the HLSL compiler of the Linux programs (`D3DCompile` ...), built by `packaging/build-d3d11.sh` (2.2), as shared libraries that can be replaced (source https://dl.winehq.org/vkd3d/source/) | `usr/lib/libvkd3d-utils.so.1`, `libvkd3d-shader.so.1`, `libvkd3d.so.1` | LGPL-2.1-or-later | `d3d11/vkd3d-LICENSE.txt`, `d3d11/vkd3d-COPYING.txt`, `d3d11/vkd3d-AUTHORS.txt` |
+| The descriptions of the MSHTML and DHTMLPage type libraries (names, GUIDs, DISPIDs and signatures), taken from Wine's `mshtml` type library (the Wine project, https://gitlab.winehq.org/wine/wine): the DOM of the DHTML Applications | `usr/share/linbasic-studio/data/vb6/typelibs/own/MSHTML.json`, `DHTMLPageLib.json` | LGPL-2.1-or-later | `LGPL-2.1.txt` |
 | OpenSSL 3 (The OpenSSL Project): the cryptography of Windows of the programs (CryptoAPI, crypt32, bcrypt, ncrypt, SChannel) | `usr/lib/libcrypto.so.3`, `libssl.so.3`, `ossl-modules/legacy.so` | Apache-2.0 | `OpenSSL-Apache-2.0.txt` |
 | System libraries of Ubuntu 24.04 that Python and Qt need | `usr/lib` | the licenses of their Ubuntu packages, listed in `usr/lib/LIBRARIES.txt` | — |
 
@@ -55,6 +56,7 @@ the registry of Windows or of Wine, `atl.dll`, `ole32.dll`, `oleaut32.dll` of th
 | Qt 5.15 LTS (qtbase), built with mingw-w64 (the programs' forms) | `runtime/<target>/qt` | LGPL-3.0 | `LGPL-3.0.txt` |
 | libstdc++, libgcc of GCC (mingw-w64) | `runtime/<target>/qt/bin` | GPL-3.0 with the GCC Runtime Library Exception 3.1 | `LICENSE`, `GCC-Runtime-Library-Exception-3.1.txt` |
 | winpthreads of mingw-w64 | `runtime/<target>/qt/bin/libwinpthread-1.dll` | MIT | `winpthreads-MIT.txt` |
+| The descriptions of the MSHTML and DHTMLPage type libraries, taken from Wine's `mshtml` type library (the Wine project) | `data/vb6/typelibs/own/MSHTML.json`, `DHTMLPageLib.json` | LGPL-2.1-or-later | `LGPL-2.1.txt` |
 
 ## The programs you make
 

@@ -1,0 +1,30 @@
+Option Explicit
+
+Private Sub Log(ByVal s As String)
+    Dim f As Integer
+    f = FreeFile
+    Open App.Path & "/ev.txt" For Append As #f
+    Print #f, s
+    Close #f
+End Sub
+
+Private Sub DHTMLPage_Initialize()
+    Log "Initialize"
+End Sub
+
+Private Sub DHTMLPage_Load()
+    Log "Load " & Document.title
+End Sub
+
+Private Function Button1_onclick() As Boolean
+    TextField1.value = "clicked"
+    Log "click " & TextField1.value
+End Function
+
+Private Sub DHTMLPage_Unload()
+    Log "Unload"
+End Sub
+
+Private Sub DHTMLPage_Terminate()
+    Log "Terminate"
+End Sub

@@ -511,11 +511,11 @@ class MainWindow(QMainWindow):
         self.a_add_uctl = self._act(m, "Add &User Control", lambda: self.add_item("UserControl"))
         self._act(m, "Add &Property Page", lambda: self.add_item("PropertyPage"))
         # (User Document: Phase 56, ActiveX EXE / DLL projects; WebClass: Phase 57, ActiveX DLL projects - the IIS
-        # Applications; DHTML Page: never)
+        # Applications; DHTML Page: Phase 61, ActiveX DLL projects - the DHTML Applications)
         self.a_add_udoc = self._act(m, "Add User &Document", lambda: self.add_item("UserDocument"))
         self.a_add_webclass = self._act(m, "Add WebClass", lambda: self.add_module("WebClass"))
         self._act(m, "Add Data Report", lambda: self.add_module("DataReport"))
-        self.a_add_dhtml = self._act(m, "Add DHTML Page", lambda: None)
+        self.a_add_dhtml = self._act(m, "Add DHTML Page", lambda: self.add_module("DHTMLPage"))
         self._act(m, "Add Data Environment", lambda: self.add_module("DataEnvironment"))
         self.m_more_designers = m.addMenu("More ActiveX Desi&gners...")
         # the designers of VB6 that have no Add item of their own (VB6 oracle DEV-31: Microsoft UserConnection)
@@ -737,7 +737,7 @@ class MainWindow(QMainWindow):
                 self.a_view_props, self.a_view_toolbox, self.a_objbrowser, self.a_options, self.a_view_vcm}
         self.project_actions = [a for a in self.project_actions if a not in keep]
         # always grey: not made by LinBASIC Studio yet, or not on these systems
-        self.never_actions = [self.a_add_dhtml]
+        self.never_actions = []
         self.project_actions = [a for a in self.project_actions if a not in self.never_actions]
         for a in self.never_actions:
             a.setEnabled(False)
@@ -1642,6 +1642,10 @@ class MainWindow(QMainWindow):
             cw = sw.widget()
             if isinstance(cw, CodeWindow):
                 m.set_code(cw.text())
+        for m, sw in list(self.design_windows.items()):    # (a DHTML page: what its designer shows, Phase 61)
+            d = sw.widget()
+            if hasattr(d, "sync_html"):
+                d.sync_html()
 
     def update_tab_title(self, cw):
         sw = self.code_windows.get(cw.module)
@@ -2230,14 +2234,14 @@ class MainWindow(QMainWindow):
                                  ("&User Control", "UserControl", "usercontrol"),
                                  ("P&roperty Page", "PropertyPage", "proppage"), ("User &Document", "UserDocument", "userdoc"),
                                  ("WebClass", "WebClass", None), ("Data Report", "DataReport", None),
-                                 ("DHTML Page", None, None), ("Data Environment", "DataEnvironment", None)):
+                                 ("DHTML Page", "DHTMLPage", None), ("Data Environment", "DataEnvironment", None)):
             slot = self.add_mdi_form if kind == "MDIForm" else (lambda k=kind: self.add_module(k))
             a = add.addAction(text, slot)
             if icon is not None:
                 a.setIcon(edicons.icon(icon))
             a.setEnabled(kind is not None and q is not None and not (kind == "MDIForm" and mdi) and
                          not (kind == "UserDocument" and q.ptype not in ("OleExe", "OleDll")) and
-                         not (kind == "WebClass" and q.ptype != "OleDll"))
+                         not (kind in ("WebClass", "DHTMLPage") and q.ptype != "OleDll"))
         more = add.addMenu("More ActiveX Desi&gners...")
         more.addAction("Microsoft UserConnection", lambda: self.add_module("UserConnection"))
         more.setEnabled(q is not None)
@@ -3642,9 +3646,19 @@ class MainWindow(QMainWindow):
             comp = (s.get("debug_component") if opt == 1 else s.get("debug_url") if opt == 3 else "") or ""
             self.runner.udoc_start = comp.strip().strip('"') or udocs[0]
         self.runner.webclass_start = None
+        self.runner.dhtml_start = None
         wcs = [m for m in self.project.modules if m.kind == "Designer" and m.designer_kind == "WebClass"]
+        dhs = [m for m in self.project.modules if m.kind == "Designer" and m.designer_kind == "DHTMLPage"]
         if self.runner.udoc_start:
             pass
+        elif dhs and self.project.ptype == "OleDll" and getattr(self.project, "group", None) is None:
+            # a DHTML Application (Phase 61): F5 shows the page of Project Properties > Debugging > Start component
+            # (VB6: in Internet Explorer with the DLL; Linux: in the program of LinBASIC that shows the pages;
+            # Windows: the DLL made and registered, the page in the browser - runner.dhtml_browser)
+            page = self.dhtml_start_page(dhs)
+            if os.name == "nt":
+                return self.run_component(dhtml_page=page)
+            self.runner.dhtml_start = page
         elif wcs and self.project.ptype == "OleDll" and getattr(self.project, "group", None) is None:
             # an IIS Application (Phase 57): F5 runs its WebClasses in the web server of LinBASIC and opens the page
             # of Project Properties > Debugging > Start component in the browser (VB6: IIS / Personal Web Server
@@ -3702,7 +3716,21 @@ class MainWindow(QMainWindow):
             return True
         return bool(self.save_group() if g is not None else self.save_project())
 
-    def run_component(self):
+    def dhtml_start_page(self, pages):
+        """the file of the page F5 shows: Debugging > Start component's, else the first page's"""
+        from . import dhtmlmodel
+        from . import projprops as P
+        from lbvc.driver import dhtml_page_file
+        try:
+            s = P.read(self.project.vbp, [], self.project.path)
+        except Exception:                       # noqa: BLE001 - the first page then
+            s = {}
+        comp = ((s.get("debug_component") if s.get("debug", 1) == 1 else "") or "").strip().strip('"')
+        m = next((x for x in pages if x.name.lower() == comp.lower()), pages[0])
+        pm = dhtmlmodel.PageModel(m.sf)
+        return dhtml_page_file(self.project.name, m.name, {"build": pm.props["BuildFile"]})
+
+    def run_component(self, dhtml_page=None):
         """F5 of an ActiveX DLL / Control project: what Project Properties > Debugging says (VB6): wait for components
         to be created, or start a program (runner.start_component); Start component / browser: waiting too"""
         p = self.project
@@ -3719,6 +3747,9 @@ class MainWindow(QMainWindow):
         if option == 2 and not program:
             option = 0
         self.message(f"------ {p.name}: " + ("compiling ------" if os.name == "nt" else "registering ------"), "head")
+        if dhtml_page:
+            self.runner.start_component(p, self.codepage(), 0, "", dhtml_page=dhtml_page)
+            return
         self.runner.start_component(p, self.codepage(), option, program)
 
     def run_end(self):
@@ -3751,14 +3782,17 @@ class MainWindow(QMainWindow):
         udoc = any(m.kind == "UserDocument" for m in p.modules) and p.ptype in ("OleDll", "OleExe")
         # an IIS Application (Phase 57): on Linux Make writes its web server program and the .asp files (lbvc)
         webclass = p.ptype == "OleDll" and any(m.kind == "Designer" and m.designer_kind == "WebClass" for m in p.modules)
+        # a DHTML Application (Phase 61): on Linux Make writes the program that shows its pages and the .htm of each
+        # page (VB6: the DLL and the pages)
+        dhtml = p.ptype == "OleDll" and any(m.kind == "Designer" and m.designer_kind == "DHTMLPage" for m in p.modules)
         dlg = MakeDialog(self, start, name or p.name, saved, ext=ext, component=component, udoc=udoc,
-                         webclass=webclass)
+                         webclass=webclass, dhtml=dhtml)
         if not dlg.exec():
             return
         target, path = dlg.result_values()
         if not path:
             return
-        if p.ptype in ("OleDll", "Control") and target == "linux" and not udoc and not webclass:
+        if p.ptype in ("OleDll", "Control") and target == "linux" and not udoc and not webclass and not dhtml:
             # no program: checked, then registered for the programs that use it
             self.S["make_target"] = target
             self._sync_editors()
@@ -5556,6 +5590,8 @@ class MainWindow(QMainWindow):
             self.a_add_udoc.setEnabled(self.project.ptype in ("OleExe", "OleDll") and not self.project.is_addin)
             # WebClass: an ActiveX DLL (an IIS Application, Phase 57)
             self.a_add_webclass.setEnabled(self.project.ptype == "OleDll" and not self.project.is_addin)
+            # DHTML Page: an ActiveX DLL (a DHTML Application, Phase 61)
+            self.a_add_dhtml.setEnabled(self.project.ptype == "OleDll" and not self.project.is_addin)
         m = self.selected_module()
         fname = m.name if m else "<File>"       # VB6: "Save Form1", "Remove Form1" (DEV-8/me1)
         vdt = self.current_vdt() if hasattr(self, "mdi") else None

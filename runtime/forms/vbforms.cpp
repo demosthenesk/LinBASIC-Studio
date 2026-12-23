@@ -7613,6 +7613,7 @@ extern "C" void vbf_run(void)
 #include "propstream.inc"
 #include "uctl_async.inc"
 #include "udoc.inc"
+#include "dhtml.inc"                     /* the host of a DHTML Application (Phase 61) */
 #include "data.inc"
 #include "report.inc"
 #include "ocx_data.inc"

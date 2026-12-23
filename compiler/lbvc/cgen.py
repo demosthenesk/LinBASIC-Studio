@@ -1588,6 +1588,7 @@ class Compiler:
                     ci.predeclared = True
                 ci.no_events = bool(getattr(ast, 'uc_designer', False))   # a UserConnection: no WithEvents (Phase 31)
                 ci.is_webclass = bool(getattr(ast, 'webclass', False))     # a WebClass: IProcessWebClass (Phase 57)
+                ci.is_dhtml = bool(getattr(ast, 'dhtml', False))     # a DHTML page: the object of the page in IE (Phase 61)
                 if getattr(ast, 'is_form', False):
                     ci.is_form = True
                     ci.is_mdi = ast.form_root.type_name == 'MDIForm'
@@ -3736,6 +3737,7 @@ class Compiler:
                                                 ('VBC_SINGLE', ci.single_ast), ('VBC_CONTROL', ci.is_uctl and not ci.is_udoc),
                                                 ('VBC_PAGE', ci.is_ppg), ('VBC_DOCUMENT', ci.is_udoc),
                                                 ('VBC_WEBCLASS', getattr(ci, 'is_webclass', False)),
+                                                ('VBC_DHTML', getattr(ci, 'is_dhtml', False)),
                                                 ('VBC_WINDOWLESS', ci.is_uctl and self.root_prop(ci, 'Windowless') in ('-1', 'True')))
                                 if on) or '0'
                 ev = f'"{cm.evt_iid}"' if cm.evt_iid else '0'

@@ -1665,6 +1665,9 @@ def designer_for(main, module):
     if k == "WebClass":                         # the WebClass of an IIS Application (Phase 57)
         from .webclassdesign import WebClassDesigner
         return WebClassDesigner(main, module)
+    if k == "DHTMLPage":                        # a page of a DHTML Application (Phase 61)
+        from .dhtmldesign import DhtmlDesigner
+        return DhtmlDesigner(main, module)
     if k == "AddInDesigner":                    # Connect of an add-in project (phase 12.5)
         from .addindesign import AddInDesigner
         return AddInDesigner(main, module)

@@ -28,6 +28,8 @@ def designer_kind(sf):
         return 'UserConnection'
     if g == WEBCLASS_GUID:
         return 'WebClass'
+    if g == DHTML_GUID:
+        return 'DHTMLPage'
     return None
 
 
@@ -864,3 +866,234 @@ def webclass_asp(progid, state):
     else:
         call = f'Application("~WC~WebClassManager").ProcessNoStateWebClass "{progid}", _\r\n'
     return head + call + '\t\tServer, _\r\n\t\tApplication, _\r\n\t\tSession, _\r\n\t\tRequest, _\r\n\t\tResponse\r\n%>\r\n'
+
+
+# ================================================================ DHTML Applications (Phase 61)
+# The DHTML Page designer of VB6 {90290CCD-F27D-11D0-8031-00C04FB6C701}: the page (its HTML in the .dsx, or in the
+# SourceFile .htm), the elements with an ID as members of the class, their events, those of the document and the
+# window (Document_onclick, BaseWindow_onload ...) and of the page (DHTMLPage_Initialize, _Load, _Unload,
+# _Terminate). VB6's .dsx: u32 the size of the rest, the CLSID {51605BD3-0A98-11D1-808B-00C04FB6C701}
+# (DHTMLPageDesigner.StreamPersistHelper), u32 the length, the HTML (oracle VB-TESTS/DEV-61/a1, t1).
+DHTML_GUID = '{90290CCD-F27D-11D0-8031-00C04FB6C701}'
+DHTML_DSX_CLSID = '51605BD3-0A98-11D1-808B-00C04FB6C701'
+DHTML_MEMBERS = ('document', 'basewindow', 'dhtmlevent', 'me', 'lb_inner', 'lb_dhevent', 'lb_pg', 'id')
+
+
+def dsx_html(data):
+    """the HTML of a .dsx (bytes), or None"""
+    import struct
+    import uuid
+    if len(data) < 24 or data[4:20] != uuid.UUID(DHTML_DSX_CLSID).bytes_le:
+        return None
+    n, = struct.unpack_from('<I', data, 20)
+    return data[24:24 + n]
+
+
+def dsx_bytes(html):
+    """a .dsx of the HTML (bytes), as VB6 writes it"""
+    import struct
+    import uuid
+    body = uuid.UUID(DHTML_DSX_CLSID).bytes_le + struct.pack('<I', len(html)) + html
+    return struct.pack('<I', len(body)) + body
+
+
+def _find_near(path, rel):
+    """a file a designer names: as it is, next to the .dsr (VB6 projects moved to another computer: its name only)"""
+    import os
+    import re
+    if not rel:
+        return None
+    cands = [rel] if os.path.isabs(rel) else []
+    base = os.path.dirname(os.path.abspath(path))
+    rr = rel.replace('\\', '/')
+    if not re.match(r'^([A-Za-z]:|/)', rr):
+        cands.append(os.path.join(base, *[x for x in rr.split('/') if x]))
+    cands.append(os.path.join(base, re.split(r'[\\/]', rel)[-1]))
+    for c in cands:
+        if os.path.isfile(c):
+            return c
+        d, f = os.path.split(c)                 # (the case of the name on Linux)
+        if os.path.isdir(d):
+            for x in os.listdir(d):
+                if x.lower() == f.lower() and os.path.isfile(os.path.join(d, x)):
+                    return os.path.join(d, x)
+    return None
+
+
+def dhtml_info(sf, path):
+    """the page of a DHTML Page .dsr: {'name', 'id', 'async', 'html' (bytes), 'source', 'build', 'buildmode', 'absPos'}"""
+    import os
+    root = sf.root
+    p = _props(root) if root is not None else {}
+    info = {'name': sf.name, 'id': str(p.get('id', '') or ''), 'async': _num(p.get('asyncload'), 0) != 0,
+            'source': str(p.get('sourcefile', '') or ''), 'build': str(p.get('buildfile', '') or ''),
+            'buildmode': _num(p.get('buildmode'), 0), 'abspos': _num(p.get('abspos'), 0) != 0, 'html': b''}
+    html = None
+    if info['source']:                          # Save HTML in an external file: the SourceFile
+        f = _find_near(path, info['source'])
+        if f:
+            html = open(f, 'rb').read()
+    if html is None:
+        ref = p.get('htmldocument')
+        fn = getattr(ref, 'file', None) or os.path.splitext(os.path.basename(path))[0] + '.dsx'
+        f = _find_near(path, fn)
+        if f:
+            html = dsx_html(open(f, 'rb').read())
+    info['html'] = html or b''
+    return info
+
+
+def html_ids(html):
+    """the IDs of the elements of a page, in their order (the first of each name, case as written)"""
+    import re
+    t = html.decode('cp1252', 'replace') if isinstance(html, (bytes, bytearray)) else html
+    t = re.sub(r'(?s)<!--.*?-->', '', t)
+    t = re.sub(r'(?is)<(script|style)\b[^>]*>.*?</\1\s*>', lambda m: '<' + m.group(1) + '>', t)
+    out, seen = [], set()
+    for m in re.finditer(r'<([A-Za-z][A-Za-z0-9]*)((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>', t):
+        a = re.search(r'(?i)(?:^|\s)id\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))', m.group(2))
+        if not a:
+            continue
+        v = a.group(1) if a.group(1) is not None else a.group(2) if a.group(2) is not None else a.group(3)
+        if re.match(r'^[A-Za-z][A-Za-z0-9_]*$', v or '') and v.lower() not in seen:
+            seen.add(v.lower())
+            out.append(v)
+    return out
+
+
+def _qual_refs(line, word, repl):
+    """word. (outside strings and comments, not after a name or a dot) -> repl. : DHTMLPage.Document -> Me.Document"""
+    import re
+    out, i, n = [], 0, len(line)
+    pat = re.compile(r'(?i)' + re.escape(word) + r'(\s*)\.')
+    while i < n:
+        c = line[i]
+        if c == '"':
+            j = line.find('"', i + 1)
+            while j >= 0 and j + 1 < n and line[j + 1] == '"':
+                j = line.find('"', j + 2)
+            j = n - 1 if j < 0 else j
+            out.append(line[i:j + 1]); i = j + 1
+            continue
+        if c == "'":
+            out.append(line[i:]); break
+        m = pat.match(line, i)
+        if m and (i == 0 or not (line[i - 1].isalnum() or line[i - 1] in '_.')):
+            out.append(repl + m.group(1) + '.'); i = m.end()
+            continue
+        out.append(c); i += 1
+    return ''.join(out)
+
+
+def dhtml_source(sf, path):
+    """the VB code of the class of a DHTML Page .dsr"""
+    import re
+    info = dhtml_info(sf, path)
+    name = sf.name
+    user = list(sf.code)
+    opts = []
+    for i, ln in enumerate(user):
+        if ln.strip().lower().startswith('option '):
+            opts.append(ln)
+            user[i] = ''
+    for i, ln in enumerate(user):
+        if 'dhtmlpage' in ln.lower():
+            user[i] = _qual_refs(ln, 'DHTMLPage', 'Me')
+    low = '\n'.join(user).lower()
+    procs = {}                                  # lower name -> 'f' (Function) / 's' (Sub)
+    for m in re.finditer(r'(?m)^\s*(?:private\s+|public\s+|friend\s+)?(?:static\s+)?(sub|function)\s+(\w+)\s*\(', low):
+        procs[m.group(2)] = 'f' if m.group(1) == 'function' else 's'
+    declared = set(procs) | {m.group(1) for m in re.finditer(
+        r'(?m)^\s*(?:dim|private|public|const|global)\s+(?:withevents\s+)?(\w+)', low)}
+
+    def has(proc):
+        return proc.lower() in procs
+
+    ids = [x for x in html_ids(info['html']) if x.lower() not in DHTML_MEMBERS and x.lower() not in declared
+           and x.lower() != name.lower()]
+    targets = {x.lower(): x for x in ids}
+    targets['document'] = 'document'
+    targets['basewindow'] = 'basewindow'
+    handlers = []                               # (target as the page has it, event, 'f' / 's', the procedure)
+    for pn, k in procs.items():
+        tgt, _, ev = pn.rpartition('_')
+        if not tgt or not ev.startswith('on') or tgt not in targets:
+            continue
+        handlers.append((targets[tgt], ev, k, pn))
+    deflines = ['P|%s|%s|%d' % (name, info['id'] or name, 1 if info['async'] else 0)]
+    for t, ev, k, _pn in handlers:
+        deflines.append('H|%s|%s|%d' % (t, ev, 1 if k == 'f' else 0))
+    decls = list(opts) + ["' ---- made by LinBASIC Studio from the DHTML Page designer", 'Private lb_pg As Object', '']
+    L = ['Private Sub Class_Initialize()', '    Dim lb_d As String']
+    for d in deflines:
+        L.append('    lb_d = lb_d & ' + _s(d) + ' & Chr$(10)')
+    L.append('    Set lb_pg = lb_dhtml_new(Me, lb_d)')
+    if has('DHTMLPage_Initialize'):
+        L.append('    DHTMLPage_Initialize')
+    L += ['End Sub', '', 'Private Sub Class_Terminate()']
+    if has('DHTMLPage_Terminate'):
+        L.append('    DHTMLPage_Terminate')
+    L += ['    If Not lb_pg Is Nothing Then lb_pg.lb_close', 'End Sub', '',
+          'Public Property Get lb_inner() As Object', '    Set lb_inner = lb_pg', 'End Property', '',
+          'Public Property Get Document() As Object', '    Set Document = lb_pg.Document', 'End Property', '',
+          'Public Property Get BaseWindow() As Object', '    Set BaseWindow = lb_pg.BaseWindow', 'End Property', '',
+          'Public Property Get DHTMLEvent() As Object', '    Set DHTMLEvent = lb_pg.DHTMLEvent', 'End Property', '']
+    for x in ids:
+        L += [f'Public Property Get {x}() As Object', f'    Set {x} = lb_pg.lb_el({_s(x)})', 'End Property', '']
+    # the events: the runtime calls lb_dhevent (dhtml.c vb_dhtml_fire)
+    L += ['Public Function lb_dhevent(ByVal lb_t As String, ByVal lb_e As String) As Variant',
+          '    Select Case LCase$(lb_t)', '    Case ""', '        Select Case lb_e']
+    for ev in ('Load', 'Unload'):
+        if has('DHTMLPage_' + ev):
+            L += [f'        Case "{ev.lower()}"', f'            DHTMLPage_{ev}']
+    L.append('        End Select')
+    bytgt = {}
+    for t, ev, k, pn in handlers:
+        bytgt.setdefault(t.lower(), []).append((ev, k, pn))
+    for t, evs in bytgt.items():
+        L += [f'    Case {_s(t)}', '        Select Case lb_e']
+        for ev, k, pn in evs:
+            L.append(f'        Case {_s(ev)}')
+            L.append(f'            lb_dhevent = CBool({pn}())' if k == 'f' else f'            {pn}')
+        L.append('        End Select')
+    L += ['    End Select', 'End Function']
+    attrs = [(n, v) for n, v, _ in sf.attributes]
+    return [(name, (decls, user, L), attrs)]
+
+
+def dhtml_object_tag(id_, clsid):
+    """the object VB6's Make puts into the page, after <BODY ...> (oracle DEV-61/t1: the same bytes)"""
+    return ('<!--METADATA TYPE="MsHtmlPageDesigner" startspan--><object id="%s" classid="clsid:%s" width=0 height=0>'
+            '</object><!--METADATA TYPE="MsHtmlPageDesigner" endspan-->' % (id_, clsid.strip('{}').upper()))
+
+
+def dhtml_page(html, id_, clsid):
+    """the page Make writes: the designer's HTML with the object after <BODY ...> (a page without a BODY: at its
+    start); the object of an earlier Make (between the METADATA comments) is taken out first"""
+    import re
+    t = html.decode('cp1252', 'replace') if isinstance(html, (bytes, bytearray)) else html
+    t = re.sub(r'<!--METADATA TYPE="MsHtmlPageDesigner" startspan-->.*?<!--METADATA TYPE="MsHtmlPageDesigner" endspan-->',
+               '', t, flags=re.S)
+    tag = dhtml_object_tag(id_, clsid)
+    m = re.search(r'(?i)<body\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>', t)
+    if m:
+        t = t[:m.end()] + tag + t[m.end():]
+    else:
+        t = tag + t
+    return t.encode('cp1252', 'replace')
+
+
+def dhtml_host_source(pages, project):
+    """a DHTML Application made as a program (Linux): the host of the runtime with a factory of its pages"""
+    lines = ['Attribute VB_Name = "LbDhtmlHost"', 'Option Explicit', 'Sub Main()',
+             '    LbDhtml_Run New LbDhtmlFactory', 'End Sub']
+    fac = ['Attribute VB_Name = "LbDhtmlFactory"', 'Option Explicit',
+           'Public Function Create(ByVal lb_name As String) As Object', '    Select Case LCase$(lb_name)']
+    for c, _clsid, _f, _id in pages:
+        fac += [f'    Case "{c.lower()}"', f'        Set Create = New {c}']
+    fac += ['    End Select', 'End Function', '',
+            'Public Function Pages() As String', '        Pages = ""']
+    for c, clsid, f, id_ in pages:
+        fac.append(f'        Pages = Pages & {_s(c + "|" + clsid + "|" + f + "|" + id_)} & Chr$(10)')
+    fac += ['End Function', '', 'Public Function Project() As String', f'    Project = {_s(project)}', 'End Function']
+    return lines, fac

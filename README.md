@@ -4,6 +4,22 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **Since 2.1.11: DHTML Applications** (Phase 61): File → New Project → DHTML Application and Project → Add DHTML
+> Page, the DHTML Page Designer of VB6 - the page edited where it is shown (Qt WebEngine in design mode; as HTML text
+> where the IDE's PyQt has no Qt WebEngine module: the IDE of Windows, the AppImage), the tree of its elements,
+> VB6's toolbars and the 16 tools of the HTML tab with an ID of their own, the Properties window of the page and of
+> an element, Save Mode (the HTML in the project or in an external file) -, `.Dsr` and `.dsx` files as VB6 and its
+> designer write them (VB6 opens and makes LinBASIC Studio's projects; a page VB6 saved is kept byte for
+> byte), the code window with the events of the page and its elements (a `Function ... As Boolean` where MSHTML's event
+> returns a value), F5 and Make. At run time the page's class has VB6's `Document`, `BaseWindow`, `DHTMLEvent` and
+> its elements by their IDs, and VB6's events: `Initialize`, `Load` while the page loads, the events of the elements,
+> of `Document` and of `BaseWindow` with bubbling and cancelling, `Unload` and `Terminate` when the browser leaves
+> the page; `PutProperty` / `GetProperty` (a `modDHTML` of LinBASIC Studio's own). On Linux the project is a program
+> that shows its pages with Chromium and an emulation of Internet Explorer 11's DOM for the VB code; for Windows it is
+> the ActiveX DLL VB6 makes, which Internet Explorer loads from the page, 32-bit and 64-bit. The new tests
+> `tests/dhtml` give the lines of VB6's DLL in Internet Explorer 11 on Linux and from LinBASIC's DLLs in Internet
+> Explorer 11 on Windows 7 32-bit and 64-bit; `tests/ide` `t_dhtml61`. See [DHTML Applications](#dhtml-applications).
+>
 > **2.1.11**: **the Visual Component Manager and the Visual Modeler** (Phase 60), the two add-ins of VB6's
 > Enterprise Edition that were grey in the Add-In Manager. The **Visual Component Manager** (View → Visual Component
 > Manager, the toolbar button, loaded on startup as in VB6) keeps forms, classes, modules, user controls, projects
@@ -784,6 +800,7 @@ they did on Windows: the same events in the same order, the same numbers and dat
 * [Your own C and assembler code](#your-own-c-and-assembler-code-object-files)
 * [COM and OLE](#com-and-ole)
 * [IIS Applications (WebClasses)](#iis-applications-webclasses)
+* [DHTML Applications](#dhtml-applications)
 * [DDE](#dde)
 * [Microsoft Agent](#microsoft-agent)
 * [DirectX 7](#directx-7)
@@ -4568,6 +4585,102 @@ and the `Application` counting them all; LinBASIC's server (and its DLLs under I
 `tests/ide` `t_webclass57`: the template, the designer (the copies of seven templates as VB6 writes them, the tags
 and `TagType` of every kind, the events' names, Cut / Copy / Paste, Start IIS / Stop IIS), F5 and Make.
 
+## DHTML Applications
+
+A DHTML Application (File → New Project → DHTML Application, or Project → Add DHTML Page in an ActiveX DLL project)
+is an ActiveX DLL whose pages are HTML pages with VB code behind them: each page is a designer (`.Dsr`, with the
+page's HTML in a `.dsx` file, or in an `.htm` file of its own - `SourceFile`), and its code handles the events of the
+page and of its elements as Internet Explorer raises them. Make writes the DLL and an `.htm` for each page (the
+page's HTML with the `<OBJECT>` of its class right after `<BODY>`, as VB6's Make writes it: `BuildFile`, else
+`<Project>_<Page>.htm`); the page opened in Internet Explorer creates the object of its class, and the class runs as
+long as the page is shown.
+
+```vb
+' DHTMLPage1 of a DHTML Application: a button Button1 and a text field TextField1 on the page
+Private Sub DHTMLPage_Load()
+    Document.title = "Hello"
+End Sub
+
+Private Function Button1_onclick() As Boolean
+    TextField1.value = "clicked"
+    Button1_onclick = True          ' False: the browser does not do what the click does (a link, a submit ...)
+End Function
+```
+
+**The designer** is VB6's DHTML Page Designer: the tree of the page's elements on the left (Document, BODY and the
+elements by their tag and ID - `INPUT Button1`; Show Details adds their text: `BODY (abc)`), the page on the right,
+edited where it is shown - in Qt WebEngine (Chromium) in design mode, as VB6's designer edits it in Internet
+Explorer's MSHTML; as HTML text where the IDE's PyQt has no Qt WebEngine module (see
+[Known differences](#known-differences)) - and the
+toolbars of VB6: Paragraph Style (Normal, Formatted, Address, Heading 1 to 6, the lists ...), the font and its size,
+Bold, Italic, Underline, the alignments; Properties (Save Mode: the HTML in the project, or in an external file -
+`SourceFile`, read again when another program changes it), Launch Editor (the external file in
+`LBSTUDIO_HTML_EDITOR`, else the desktop's editor of `.htm`), Wrap selection in `<SPAN>` / `<DIV>`, Make selection into
+link, Table (insert a table, a row, a column, a cell; delete a row, a column), Show Table Borders, Absolute Position
+(the element chosen positioned where it is), Absolute Position Mode (the new elements placed where they are dropped)
+and Order (Bring to Front, Send to Back ...). The HTML tab of the Toolbox is in the designer: VB6's 16 tools - Button,
+SubmitButton, ResetButton, TextField, TextArea, PasswordField, Option, Checkbox, Select, Image, Hyperlink,
+HorizontalRule, FileUpload, HiddenField, InputImage, List - each inserting the HTML VB6's designer inserts with an ID
+of its own (`Button1`, `TextField1` ...), where the page is clicked or (a double click on the tool) at the caret. The
+Properties window shows the page ((Name), AsyncLoad, BuildFile, id, Public, SourceFile) or the element chosen as VB6
+shows it (`Button1 DispHTMLInputElement`: `(Id)` - unique on the page -, then in alphabetical order the properties
+that are its attributes - `className`, `name`, `style`, `title`, `value` ... - and its text). The code window has
+`DHTMLPage`, `BaseWindow`, `Document` and every element with an ID, with the events of MSHTML's event interfaces; an
+event that returns a value (`onclick`, `onkeypress`, `onsubmit` ...) is a `Function ... As Boolean`, as VB6 writes
+it. The `.Dsr` is written as VB6 writes it and the `.dsx` as VB6's designer saves it through MSHTML (Internet
+Explorer's classic serialization: `<HTML>`, `<P>` and the other tags in capitals, a line break before a block,
+attributes quoted only where they must be); a page that was not changed keeps its bytes. VB6 opens and makes the
+projects of LinBASIC Studio, and LinBASIC Studio opens VB6's. **F5** shows the page of Project Properties → Debugging
+→ Start component (on Linux in the program that shows the pages; in the IDE of Windows the DLL is made in a
+temporary folder, registered, and the page opened in Internet Explorer - 32-bit - or, in the 64-bit IDE, in
+Windows' HTML Application host `mshta.exe`, whose pages run in a 64-bit process as the IDE's DLL;
+`LBSTUDIO_DHTML_BROWSER`: a program of your own). **File → Make** on Linux writes the program and the `.htm` of each
+page; for Windows the DLL and the pages.
+
+**At run time** the page's class has VB6's members: `Document` (the page's `HTMLDocument`), `BaseWindow` (its
+`HTMLWindow2`), `DHTMLEvent` (the `event` object of the event being handled; outside an event error 13, as VB6), and
+each element with an ID by its ID (`Button1.value`, `P1.innerText`, `Div1.style.color`), as typed objects of MSHTML
+(early bound on Windows, with MSHTML's DISPIDs and interfaces). The events: `DHTMLPage_Initialize`, then
+`DHTMLPage_Load` when the page's object is made - while the page loads (`readyState` "interactive"): an element
+after the object is not there yet (error 424), as in VB6 -, the element events (`Button1_onclick` ...) and those of
+`Document` and `BaseWindow`, a `Document_onclick` after the element's (bubbling; `DHTMLEvent.cancelBubble` stops it,
+`DHTMLEvent.returnValue = False` or a `Function` that returns `False` cancels what the browser does next: the check
+of a checkbox, a link, a submit), then `DHTMLPage_Unload` and `DHTMLPage_Terminate` when the browser leaves the page.
+The module-level variables keep their values from page to page while the browser runs. An error the code does not
+handle shows VB6's "Run-time error" message box, titled with the project's name, and the page's events stop.
+`PutProperty` / `GetProperty` (the `modDHTML` of the template - LinBASIC Studio's own module, with the behaviour of
+VB6's) keep values for the other pages in the page's cookies. `BaseWindow.navigate` of a relative address is error
+-2147024891 "Access is denied." as in Internet Explorer 11 (`Document.location.href` and an absolute address work).
+
+**On Linux** the program `lbvc` makes of the project shows its pages - Chromium (Qt WebEngine, as the WebBrowser
+control of Phase 34) with the window of a browser (Back, Forward, Refresh, the address):
+
+```sh
+lbvc DHTMLProject.vbp               # ./DHTMLProject and DHTMLProject_DHTMLPage1.htm next to it
+./DHTMLProject                      # the first page (Project Properties → Debugging → Start component)
+./DHTMLProject Other.htm            # another page
+```
+
+The page's objects are those of Internet Explorer 11 for the VB code: an emulation of IE 11's DOM over Chromium's
+(`document.all` with its comments, `documentMode` 11, `TypeName` of IE's objects - `HTMLDocument`,
+`HTMLInputElement`, `DispHTMLStyle`, `DispCEventObj`, `JScriptTypeInfo` -, `innerHTML` and `outerHTML` written as IE
+11 writes them, the attributes in IE's order, `srcElement`, `returnValue`, `cancelBubble`, `fireEvent`,
+`createEventObject`, `currentStyle`, `navigate`, `readyState` ...); the calls go to the page synchronously, so the
+code runs while the page waits, as in IE. **For Windows**, `lbvc --target win32` (or `win64`) makes the DLL VB6 makes
+(the page object is a control Internet Explorer creates: `IOleObject`, `IObjectWithSite`, `IObjectSafety`, the
+events through MSHTML's connection points), and Make writes the pages next to it: register the DLL (`regsvr32
+DHTMLProject.dll`) and open a page in Internet Explorer (a page of the computer with an ActiveX object shows IE's
+"Allow blocked content" bar, as with VB6's DLL; a 64-bit DLL needs IE's 64-bit tabs, `TabProcGrowth`=0).
+
+The tests: `tests/dhtml` (`d61_events`, `d61_dom`, `d61_nav`, `d61_samples`) give the lines VB6's DLL gave in
+Internet Explorer 11 on Windows 7 (VB-TESTS/DEV-61: the events, their order, cancelling, bubbling, `DHTMLEvent`,
+the DOM and its `TypeName`s, `innerHTML`, styles, forms, tables, navigation between pages with `Unload` /
+`Terminate`, module data across pages, `PutProperty` / `GetProperty`, the errors, and pages like the DHTML samples of
+VB6's MSDN) on Linux, and the same from LinBASIC's win32 DLL in IE 11 on Windows 7 32-bit and from its win32 and
+win64 DLLs in IE 11 on Windows 7 64-bit (the 32-bit tabs; the 64-bit ones with `TabProcGrowth`=0); `tests/ide` `t_dhtml61`:
+the template (VB6's new project), the designer, the Properties window, the code window, F5, Make, Save Mode, VB6's
+saved page kept byte for byte and changed as VB6's designer writes it, and the designer without Qt WebEngine.
+
 ## DDE
 
 Dynamic Data Exchange links a control of one program to an item of another program, as VB6 does it:
@@ -5725,6 +5838,37 @@ network and no access to your desktop session or your screen.
   * F5 runs the WebClasses in LinBASIC's server on `127.0.0.1` and the desktop's browser, not IIS / Personal Web
     Server and Internet Explorer with a virtual folder of the project (the application's path is `/<Project>`);
     Start IIS / Stop IIS start and stop that server, not the web server of the machine.
+* **DHTML Applications** (see [DHTML Applications](#dhtml-applications)):
+  * VB6's DHTML Page Designer stops with an error in `MSHtmPgd.dll` when an element is inserted into a page with
+    Internet Explorer 11 on the computer (VB-TESTS/DEV-61: every tool, Windows 7 32-bit), so what its tools insert
+    was taken from the designer's own templates and not seen in a page: the IDs LinBASIC gives (`Button1`,
+    `TextField1` ... after the tool's name) and the value of a new button (its ID) may not be VB6's. An absolutely
+    positioned new element gets `left: 10px` (VB6's template writes `10 px`, which Internet Explorer 11 does not
+    take). An element with an ID is `TAG ID` in the tree (VB6's format has the two, their order was not seen). The
+    Properties window of an element lists the properties that are attributes of the element and its text, where
+    VB6's lists every property of its dispinterface. The HTML tab of the Toolbox is in the designer's window, not a
+    tab of the Toolbox window; there is no
+    Lock (absolutely positioned elements are not dragged in the designer: Absolute Position and the Properties window
+    place them). What is typed into the page is Chromium's editing (a new paragraph is a `<P>` as in MSHTML; bold
+    and italic are `<B>` and `<I>`), written back as VB6's designer writes MSHTML's page. VB6's designer saves
+    the page through the Internet Explorer of the computer, so its `.dsx` depends on it: LinBASIC writes it as with
+    IE 11 (VB-TESTS/DEV-61 a2s: no `DOCTYPE`, no `META` added); with IE 7 (Windows XP, DEV-61/xp) VB6 keeps the
+    `DOCTYPE` and MSHTML adds a `META` of the code page and one of its `GENERATOR`. VB6's handling of an external file
+    (`SourceFile`) was not observed: LinBASIC also keeps the HTML in the `.dsx`.
+  * Where the IDE's PyQt has no Qt WebEngine module - the IDE of Windows (PyQt5), and the AppImage, whose PyQt6
+    carries Qt WebEngine's libraries for the programs but not its Python module - the page is edited as HTML text,
+    with the same tree, tools and properties (from source, with PyQt6's Qt WebEngine module - Debian / Ubuntu:
+    `python3-pyqt6.qtwebengine` - the designer edits the page where it is shown). F5 in the IDE of Windows opens
+    the page in Internet Explorer (32-bit IDE) or in `mshta.exe` (64-bit IDE: IE 11's tabs are 32-bit on 64-bit
+    Windows), where the page has the document mode of an HTML Application, not IE 11's.
+  * On Linux the pages are Chromium's with an emulation of Internet Explorer 11's DOM for the VB code: what the code
+    reads and changes is IE 11's (the tests' 4 projects, line for line), but the page is laid out and drawn by
+    Chromium (sizes and positions in pixels, fonts, the default look of the controls), CSS and the page's own
+    JavaScript run as Chromium runs them, a member of IE's DOM that the emulation does not have is Chromium's or is
+    missing (error 438), and when the program's window has the focus, the `onfocus` / `onblur` of an element the
+    code gives the focus come while that code runs (Chromium's way), where IE 11 raises them after it (without the
+    focus - the tests - they come after it, as IE's). Cookies (`PutProperty`) last while the program runs (IE keeps
+    one with `Expires` on disk).
 * **Projects of VB3 and VB4:** forms in the binary format of VB3 are not loaded (VB6 does not load them either); a
   `.VBX` control is upgraded only when its `.VBX` file is there (as in VB6). A missing folder of a `.VBX`, such as
   `C:\WINDOWS\SYSTEM`, is looked for in the Wine prefix (`$WINEPREFIX`, or `~/.wine`), so the question can say
@@ -5852,6 +5996,8 @@ so that they can link it again with a changed CHMLib.
 
 LinBASIC Studio is an independent project. It is not affiliated with or endorsed by Microsoft, and it
 contains no VB6 or other Microsoft program, type library, help or documentation file. The
-`.mdb` files and the DAO / Jet DLLs of VB6 are not part of it either. The Windows editions include
+`.mdb` files and the DAO / Jet DLLs of VB6 are not part of it either, nor the run-time of VB6's DHTML Page Designer
+(`MSHtmPgr.dll`), its `modDHTML` or VB6's DHTML samples (the `modDHTML` of the DHTML Application template is LinBASIC
+Studio's own). The Windows editions include
 only the redistributable runtime DLLs that come with Python and Qt.
 Microsoft, Visual Basic and Windows are trademarks of Microsoft Corporation.

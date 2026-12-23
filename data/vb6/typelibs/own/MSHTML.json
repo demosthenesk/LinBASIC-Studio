@@ -1,0 +1,5817 @@
+{
+"library": "MSHTML",
+"short": "MSHTML",
+"guid": "{3050F1C5-98B5-11CF-BB82-00AA00BDCE0B}",
+"version": "4.0",
+"lcid": 0,
+"helpfile": "",
+"file": "mshtml.tlb",
+"lbdoc": 8,
+"libflags": 0,
+"types": [
+{
+"name": "__WIDL_mshtml_tlb_generated_name_0000002C",
+"kind": "enum",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": [
+{
+"name": "POINTER_GRAVITY_Left",
+"memid": 1073741824,
+"kind": "const",
+"type": "Long",
+"value": 0
+},
+{
+"name": "POINTER_GRAVITY_Right",
+"memid": 1073741825,
+"kind": "const",
+"type": "Long",
+"value": 1
+},
+{
+"name": "POINTER_GRAVITY_Max",
+"memid": 1073741826,
+"kind": "const",
+"type": "Long",
+"value": 2147483647
+}
+]
+},
+{
+"name": "__WIDL_mshtml_tlb_generated_name_0000002D",
+"kind": "enum",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": [
+{
+"name": "CONTEXT_TYPE_None",
+"memid": 1073741824,
+"kind": "const",
+"type": "Long",
+"value": 0
+},
+{
+"name": "CONTEXT_TYPE_Text",
+"memid": 1073741825,
+"kind": "const",
+"type": "Long",
+"value": 1
+},
+{
+"name": "CONTEXT_TYPE_EnterScope",
+"memid": 1073741826,
+"kind": "const",
+"type": "Long",
+"value": 2
+},
+{
+"name": "CONTEXT_TYPE_ExitScope",
+"memid": 1073741827,
+"kind": "const",
+"type": "Long",
+"value": 3
+},
+{
+"name": "CONTEXT_TYPE_NoScope",
+"memid": 1073741828,
+"kind": "const",
+"type": "Long",
+"value": 4
+},
+{
+"name": "MARKUP_CONTEXT_TYPE_Max",
+"memid": 1073741829,
+"kind": "const",
+"type": "Long",
+"value": 2147483647
+}
+]
+},
+{
+"name": "__WIDL_mshtml_tlb_generated_name_0000002E",
+"kind": "enum",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": [
+{
+"name": "ELEM_ADJ_BeforeBegin",
+"memid": 1073741824,
+"kind": "const",
+"type": "Long",
+"value": 0
+},
+{
+"name": "ELEM_ADJ_AfterBegin",
+"memid": 1073741825,
+"kind": "const",
+"type": "Long",
+"value": 1
+},
+{
+"name": "ELEM_ADJ_BeforeEnd",
+"memid": 1073741826,
+"kind": "const",
+"type": "Long",
+"value": 2
+},
+{
+"name": "ELEM_ADJ_AfterEnd",
+"memid": 1073741827,
+"kind": "const",
+"type": "Long",
+"value": 3
+},
+{
+"name": "ELEMENT_ADJACENCY_Max",
+"memid": 1073741828,
+"kind": "const",
+"type": "Long",
+"value": 2147483647
+}
+]
+},
+{
+"name": "__WIDL_mshtml_tlb_generated_name_0000002F",
+"kind": "enum",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": [
+{
+"name": "MOVEUNIT_PREVCHAR",
+"memid": 1073741824,
+"kind": "const",
+"type": "Long",
+"value": 0
+},
+{
+"name": "MOVEUNIT_NEXTCHAR",
+"memid": 1073741825,
+"kind": "const",
+"type": "Long",
+"value": 1
+},
+{
+"name": "MOVEUNIT_PREVCLUSTERBEG",
+"memid": 1073741826,
+"kind": "const",
+"type": "Long",
+"value": 2
+},
+{
+"name": "MOVEUNIT_NEXTCLUSTERBEG",
+"memid": 1073741827,
+"kind": "const",
+"type": "Long",
+"value": 3
+},
+{
+"name": "MOVEUNIT_PREVCLUSTEREND",
+"memid": 1073741828,
+"kind": "const",
+"type": "Long",
+"value": 4
+},
+{
+"name": "MOVEUNIT_NEXTCLUSTEREND",
+"memid": 1073741829,
+"kind": "const",
+"type": "Long",
+"value": 5
+},
+{
+"name": "MOVEUNIT_PREVWORDBEG",
+"memid": 1073741830,
+"kind": "const",
+"type": "Long",
+"value": 6
+},
+{
+"name": "MOVEUNIT_NEXTWORDBEG",
+"memid": 1073741831,
+"kind": "const",
+"type": "Long",
+"value": 7
+},
+{
+"name": "MOVEUNIT_PREVWORDEND",
+"memid": 1073741832,
+"kind": "const",
+"type": "Long",
+"value": 8
+},
+{
+"name": "MOVEUNIT_NEXTWORDEND",
+"memid": 1073741833,
+"kind": "const",
+"type": "Long",
+"value": 9
+},
+{
+"name": "MOVEUNIT_PREVPROOFWORD",
+"memid": 1073741834,
+"kind": "const",
+"type": "Long",
+"value": 10
+},
+{
+"name": "MOVEUNIT_NEXTPROOFWORD",
+"memid": 1073741835,
+"kind": "const",
+"type": "Long",
+"value": 11
+},
+{
+"name": "MOVEUNIT_NEXTURLBEG",
+"memid": 1073741836,
+"kind": "const",
+"type": "Long",
+"value": 12
+},
+{
+"name": "MOVEUNIT_PREVURLBEG",
+"memid": 1073741837,
+"kind": "const",
+"type": "Long",
+"value": 13
+},
+{
+"name": "MOVEUNIT_NEXTURLEND",
+"memid": 1073741838,
+"kind": "const",
+"type": "Long",
+"value": 14
+},
+{
+"name": "MOVEUNIT_PREVURLEND",
+"memid": 1073741839,
+"kind": "const",
+"type": "Long",
+"value": 15
+},
+{
+"name": "MOVEUNIT_PREVSENTENCE",
+"memid": 1073741840,
+"kind": "const",
+"type": "Long",
+"value": 16
+},
+{
+"name": "MOVEUNIT_NEXTSENTENCE",
+"memid": 1073741841,
+"kind": "const",
+"type": "Long",
+"value": 17
+},
+{
+"name": "MOVEUNIT_PREVBLOCK",
+"memid": 1073741842,
+"kind": "const",
+"type": "Long",
+"value": 18
+},
+{
+"name": "MOVEUNIT_NEXTBLOCK",
+"memid": 1073741843,
+"kind": "const",
+"type": "Long",
+"value": 19
+},
+{
+"name": "MOVEUNIT_ACTION_Max",
+"memid": 1073741844,
+"kind": "const",
+"type": "Long",
+"value": 2147483647
+}
+]
+},
+{
+"name": "_SELECTION_TYPE",
+"kind": "enum",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": [
+{
+"name": "SELECTION_TYPE_None",
+"memid": 1073741824,
+"kind": "const",
+"type": "Long",
+"value": 0
+},
+{
+"name": "SELECTION_TYPE_Caret",
+"memid": 1073741825,
+"kind": "const",
+"type": "Long",
+"value": 1
+},
+{
+"name": "SELECTION_TYPE_Text",
+"memid": 1073741826,
+"kind": "const",
+"type": "Long",
+"value": 2
+},
+{
+"name": "SELECTION_TYPE_Control",
+"memid": 1073741827,
+"kind": "const",
+"type": "Long",
+"value": 3
+},
+{
+"name": "SELECTION_TYPE_Max",
+"memid": 1073741828,
+"kind": "const",
+"type": "Long",
+"value": 2147483647
+}
+]
+},
+{
+"name": "_ELEMENT_TAG_ID",
+"kind": "enum",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": [
+{
+"name": "TAGID_NULL",
+"memid": 1073741824,
+"kind": "const",
+"type": "Long",
+"value": 0
+},
+{
+"name": "TAGID_UNKNOWN",
+"memid": 1073741825,
+"kind": "const",
+"type": "Long",
+"value": 1
+},
+{
+"name": "TAGID_A",
+"memid": 1073741826,
+"kind": "const",
+"type": "Long",
+"value": 2
+},
+{
+"name": "TAGID_ACRONYM",
+"memid": 1073741827,
+"kind": "const",
+"type": "Long",
+"value": 3
+},
+{
+"name": "TAGID_ADDRESS",
+"memid": 1073741828,
+"kind": "const",
+"type": "Long",
+"value": 4
+},
+{
+"name": "TAGID_APPLET",
+"memid": 1073741829,
+"kind": "const",
+"type": "Long",
+"value": 5
+},
+{
+"name": "TAGID_AREA",
+"memid": 1073741830,
+"kind": "const",
+"type": "Long",
+"value": 6
+},
+{
+"name": "TAGID_B",
+"memid": 1073741831,
+"kind": "const",
+"type": "Long",
+"value": 7
+},
+{
+"name": "TAGID_BASE",
+"memid": 1073741832,
+"kind": "const",
+"type": "Long",
+"value": 8
+},
+{
+"name": "TAGID_BASEFONT",
+"memid": 1073741833,
+"kind": "const",
+"type": "Long",
+"value": 9
+},
+{
+"name": "TAGID_BDO",
+"memid": 1073741834,
+"kind": "const",
+"type": "Long",
+"value": 10
+},
+{
+"name": "TAGID_BGSOUND",
+"memid": 1073741835,
+"kind": "const",
+"type": "Long",
+"value": 11
+},
+{
+"name": "TAGID_BIG",
+"memid": 1073741836,
+"kind": "const",
+"type": "Long",
+"value": 12
+},
+{
+"name": "TAGID_BLINK",
+"memid": 1073741837,
+"kind": "const",
+"type": "Long",
+"value": 13
+},
+{
+"name": "TAGID_BLOCKQUOTE",
+"memid": 1073741838,
+"kind": "const",
+"type": "Long",
+"value": 14
+},
+{
+"name": "TAGID_BODY",
+"memid": 1073741839,
+"kind": "const",
+"type": "Long",
+"value": 15
+},
+{
+"name": "TAGID_BR",
+"memid": 1073741840,
+"kind": "const",
+"type": "Long",
+"value": 16
+},
+{
+"name": "TAGID_BUTTON",
+"memid": 1073741841,
+"kind": "const",
+"type": "Long",
+"value": 17
+},
+{
+"name": "TAGID_CAPTION",
+"memid": 1073741842,
+"kind": "const",
+"type": "Long",
+"value": 18
+},
+{
+"name": "TAGID_CENTER",
+"memid": 1073741843,
+"kind": "const",
+"type": "Long",
+"value": 19
+},
+{
+"name": "TAGID_CITE",
+"memid": 1073741844,
+"kind": "const",
+"type": "Long",
+"value": 20
+},
+{
+"name": "TAGID_CODE",
+"memid": 1073741845,
+"kind": "const",
+"type": "Long",
+"value": 21
+},
+{
+"name": "TAGID_COL",
+"memid": 1073741846,
+"kind": "const",
+"type": "Long",
+"value": 22
+},
+{
+"name": "TAGID_COLGROUP",
+"memid": 1073741847,
+"kind": "const",
+"type": "Long",
+"value": 23
+},
+{
+"name": "TAGID_COMMENT",
+"memid": 1073741848,
+"kind": "const",
+"type": "Long",
+"value": 24
+},
+{
+"name": "TAGID_COMMENT_RAW",
+"memid": 1073741849,
+"kind": "const",
+"type": "Long",
+"value": 25
+},
+{
+"name": "TAGID_DD",
+"memid": 1073741850,
+"kind": "const",
+"type": "Long",
+"value": 26
+},
+{
+"name": "TAGID_DEL",
+"memid": 1073741851,
+"kind": "const",
+"type": "Long",
+"value": 27
+},
+{
+"name": "TAGID_DFN",
+"memid": 1073741852,
+"kind": "const",
+"type": "Long",
+"value": 28
+},
+{
+"name": "TAGID_DIR",
+"memid": 1073741853,
+"kind": "const",
+"type": "Long",
+"value": 29
+},
+{
+"name": "TAGID_DIV",
+"memid": 1073741854,
+"kind": "const",
+"type": "Long",
+"value": 30
+},
+{
+"name": "TAGID_DL",
+"memid": 1073741855,
+"kind": "const",
+"type": "Long",
+"value": 31
+},
+{
+"name": "TAGID_DT",
+"memid": 1073741856,
+"kind": "const",
+"type": "Long",
+"value": 32
+},
+{
+"name": "TAGID_EM",
+"memid": 1073741857,
+"kind": "const",
+"type": "Long",
+"value": 33
+},
+{
+"name": "TAGID_EMBED",
+"memid": 1073741858,
+"kind": "const",
+"type": "Long",
+"value": 34
+},
+{
+"name": "TAGID_FIELDSET",
+"memid": 1073741859,
+"kind": "const",
+"type": "Long",
+"value": 35
+},
+{
+"name": "TAGID_FONT",
+"memid": 1073741860,
+"kind": "const",
+"type": "Long",
+"value": 36
+},
+{
+"name": "TAGID_FORM",
+"memid": 1073741861,
+"kind": "const",
+"type": "Long",
+"value": 37
+},
+{
+"name": "TAGID_FRAME",
+"memid": 1073741862,
+"kind": "const",
+"type": "Long",
+"value": 38
+},
+{
+"name": "TAGID_FRAMESET",
+"memid": 1073741863,
+"kind": "const",
+"type": "Long",
+"value": 39
+},
+{
+"name": "TAGID_GENERIC",
+"memid": 1073741864,
+"kind": "const",
+"type": "Long",
+"value": 40
+},
+{
+"name": "TAGID_H1",
+"memid": 1073741865,
+"kind": "const",
+"type": "Long",
+"value": 41
+},
+{
+"name": "TAGID_H2",
+"memid": 1073741866,
+"kind": "const",
+"type": "Long",
+"value": 42
+},
+{
+"name": "TAGID_H3",
+"memid": 1073741867,
+"kind": "const",
+"type": "Long",
+"value": 43
+},
+{
+"name": "TAGID_H4",
+"memid": 1073741868,
+"kind": "const",
+"type": "Long",
+"value": 44
+},
+{
+"name": "TAGID_H5",
+"memid": 1073741869,
+"kind": "const",
+"type": "Long",
+"value": 45
+},
+{
+"name": "TAGID_H6",
+"memid": 1073741870,
+"kind": "const",
+"type": "Long",
+"value": 46
+},
+{
+"name": "TAGID_HEAD",
+"memid": 1073741871,
+"kind": "const",
+"type": "Long",
+"value": 47
+},
+{
+"name": "TAGID_HR",
+"memid": 1073741872,
+"kind": "const",
+"type": "Long",
+"value": 48
+},
+{
+"name": "TAGID_HTML",
+"memid": 1073741873,
+"kind": "const",
+"type": "Long",
+"value": 49
+},
+{
+"name": "TAGID_I",
+"memid": 1073741874,
+"kind": "const",
+"type": "Long",
+"value": 50
+},
+{
+"name": "TAGID_IFRAME",
+"memid": 1073741875,
+"kind": "const",
+"type": "Long",
+"value": 51
+},
+{
+"name": "TAGID_IMG",
+"memid": 1073741876,
+"kind": "const",
+"type": "Long",
+"value": 52
+},
+{
+"name": "TAGID_INPUT",
+"memid": 1073741877,
+"kind": "const",
+"type": "Long",
+"value": 53
+},
+{
+"name": "TAGID_INS",
+"memid": 1073741878,
+"kind": "const",
+"type": "Long",
+"value": 54
+},
+{
+"name": "TAGID_KBD",
+"memid": 1073741879,
+"kind": "const",
+"type": "Long",
+"value": 55
+},
+{
+"name": "TAGID_LABEL",
+"memid": 1073741880,
+"kind": "const",
+"type": "Long",
+"value": 56
+},
+{
+"name": "TAGID_LEGEND",
+"memid": 1073741881,
+"kind": "const",
+"type": "Long",
+"value": 57
+},
+{
+"name": "TAGID_LI",
+"memid": 1073741882,
+"kind": "const",
+"type": "Long",
+"value": 58
+},
+{
+"name": "TAGID_LINK",
+"memid": 1073741883,
+"kind": "const",
+"type": "Long",
+"value": 59
+},
+{
+"name": "TAGID_LISTING",
+"memid": 1073741884,
+"kind": "const",
+"type": "Long",
+"value": 60
+},
+{
+"name": "TAGID_MAP",
+"memid": 1073741885,
+"kind": "const",
+"type": "Long",
+"value": 61
+},
+{
+"name": "TAGID_MARQUEE",
+"memid": 1073741886,
+"kind": "const",
+"type": "Long",
+"value": 62
+},
+{
+"name": "TAGID_MENU",
+"memid": 1073741887,
+"kind": "const",
+"type": "Long",
+"value": 63
+},
+{
+"name": "TAGID_META",
+"memid": 1073741888,
+"kind": "const",
+"type": "Long",
+"value": 64
+},
+{
+"name": "TAGID_NEXTID",
+"memid": 1073741889,
+"kind": "const",
+"type": "Long",
+"value": 65
+},
+{
+"name": "TAGID_NOBR",
+"memid": 1073741890,
+"kind": "const",
+"type": "Long",
+"value": 66
+},
+{
+"name": "TAGID_NOEMBED",
+"memid": 1073741891,
+"kind": "const",
+"type": "Long",
+"value": 67
+},
+{
+"name": "TAGID_NOFRAMES",
+"memid": 1073741892,
+"kind": "const",
+"type": "Long",
+"value": 68
+},
+{
+"name": "TAGID_NOSCRIPT",
+"memid": 1073741893,
+"kind": "const",
+"type": "Long",
+"value": 69
+},
+{
+"name": "TAGID_OBJECT",
+"memid": 1073741894,
+"kind": "const",
+"type": "Long",
+"value": 70
+},
+{
+"name": "TAGID_OL",
+"memid": 1073741895,
+"kind": "const",
+"type": "Long",
+"value": 71
+},
+{
+"name": "TAGID_OPTION",
+"memid": 1073741896,
+"kind": "const",
+"type": "Long",
+"value": 72
+},
+{
+"name": "TAGID_P",
+"memid": 1073741897,
+"kind": "const",
+"type": "Long",
+"value": 73
+},
+{
+"name": "TAGID_PARAM",
+"memid": 1073741898,
+"kind": "const",
+"type": "Long",
+"value": 74
+},
+{
+"name": "TAGID_PLAINTEXT",
+"memid": 1073741899,
+"kind": "const",
+"type": "Long",
+"value": 75
+},
+{
+"name": "TAGID_PRE",
+"memid": 1073741900,
+"kind": "const",
+"type": "Long",
+"value": 76
+},
+{
+"name": "TAGID_Q",
+"memid": 1073741901,
+"kind": "const",
+"type": "Long",
+"value": 77
+},
+{
+"name": "TAGID_RP",
+"memid": 1073741902,
+"kind": "const",
+"type": "Long",
+"value": 78
+},
+{
+"name": "TAGID_RT",
+"memid": 1073741903,
+"kind": "const",
+"type": "Long",
+"value": 79
+},
+{
+"name": "TAGID_RUBY",
+"memid": 1073741904,
+"kind": "const",
+"type": "Long",
+"value": 80
+},
+{
+"name": "TAGID_S",
+"memid": 1073741905,
+"kind": "const",
+"type": "Long",
+"value": 81
+},
+{
+"name": "TAGID_SAMP",
+"memid": 1073741906,
+"kind": "const",
+"type": "Long",
+"value": 82
+},
+{
+"name": "TAGID_SCRIPT",
+"memid": 1073741907,
+"kind": "const",
+"type": "Long",
+"value": 83
+},
+{
+"name": "TAGID_SELECT",
+"memid": 1073741908,
+"kind": "const",
+"type": "Long",
+"value": 84
+},
+{
+"name": "TAGID_SMALL",
+"memid": 1073741909,
+"kind": "const",
+"type": "Long",
+"value": 85
+},
+{
+"name": "TAGID_SPAN",
+"memid": 1073741910,
+"kind": "const",
+"type": "Long",
+"value": 86
+},
+{
+"name": "TAGID_STRIKE",
+"memid": 1073741911,
+"kind": "const",
+"type": "Long",
+"value": 87
+},
+{
+"name": "TAGID_STRONG",
+"memid": 1073741912,
+"kind": "const",
+"type": "Long",
+"value": 88
+},
+{
+"name": "TAGID_STYLE",
+"memid": 1073741913,
+"kind": "const",
+"type": "Long",
+"value": 89
+},
+{
+"name": "TAGID_SUB",
+"memid": 1073741914,
+"kind": "const",
+"type": "Long",
+"value": 90
+},
+{
+"name": "TAGID_SUP",
+"memid": 1073741915,
+"kind": "const",
+"type": "Long",
+"value": 91
+},
+{
+"name": "TAGID_TABLE",
+"memid": 1073741916,
+"kind": "const",
+"type": "Long",
+"value": 92
+},
+{
+"name": "TAGID_TBODY",
+"memid": 1073741917,
+"kind": "const",
+"type": "Long",
+"value": 93
+},
+{
+"name": "TAGID_TC",
+"memid": 1073741918,
+"kind": "const",
+"type": "Long",
+"value": 94
+},
+{
+"name": "TAGID_TD",
+"memid": 1073741919,
+"kind": "const",
+"type": "Long",
+"value": 95
+},
+{
+"name": "TAGID_TEXTAREA",
+"memid": 1073741920,
+"kind": "const",
+"type": "Long",
+"value": 96
+},
+{
+"name": "TAGID_TFOOT",
+"memid": 1073741921,
+"kind": "const",
+"type": "Long",
+"value": 97
+},
+{
+"name": "TAGID_TH",
+"memid": 1073741922,
+"kind": "const",
+"type": "Long",
+"value": 98
+},
+{
+"name": "TAGID_THEAD",
+"memid": 1073741923,
+"kind": "const",
+"type": "Long",
+"value": 99
+},
+{
+"name": "TAGID_TITLE",
+"memid": 1073741924,
+"kind": "const",
+"type": "Long",
+"value": 100
+},
+{
+"name": "TAGID_TR",
+"memid": 1073741925,
+"kind": "const",
+"type": "Long",
+"value": 101
+},
+{
+"name": "TAGID_TT",
+"memid": 1073741926,
+"kind": "const",
+"type": "Long",
+"value": 102
+},
+{
+"name": "TAGID_U",
+"memid": 1073741927,
+"kind": "const",
+"type": "Long",
+"value": 103
+},
+{
+"name": "TAGID_UL",
+"memid": 1073741928,
+"kind": "const",
+"type": "Long",
+"value": 104
+},
+{
+"name": "TAGID_VAR",
+"memid": 1073741929,
+"kind": "const",
+"type": "Long",
+"value": 105
+},
+{
+"name": "TAGID_WBR",
+"memid": 1073741930,
+"kind": "const",
+"type": "Long",
+"value": 106
+},
+{
+"name": "TAGID_XMP",
+"memid": 1073741931,
+"kind": "const",
+"type": "Long",
+"value": 107
+},
+{
+"name": "TAGID_ROOT",
+"memid": 1073741932,
+"kind": "const",
+"type": "Long",
+"value": 108
+},
+{
+"name": "TAGID_OPTGROUP",
+"memid": 1073741933,
+"kind": "const",
+"type": "Long",
+"value": 109
+},
+{
+"name": "TAGID_ABBR",
+"memid": 1073741934,
+"kind": "const",
+"type": "Long",
+"value": 110
+},
+{
+"name": "TAGID_COUNT",
+"memid": 1073741935,
+"kind": "const",
+"type": "Long",
+"value": 111
+},
+{
+"name": "TAGID_LAST_PREDEFINED",
+"memid": 1073741936,
+"kind": "const",
+"type": "Long",
+"value": 10000
+},
+{
+"name": "ELEMENT_TAG_ID_Max",
+"memid": 1073741937,
+"kind": "const",
+"type": "Long",
+"value": 2147483647
+}
+]
+},
+{
+"name": "_COORD_SYSTEM",
+"kind": "enum",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": [
+{
+"name": "COORD_SYSTEM_GLOBAL",
+"memid": 1073741824,
+"kind": "const",
+"type": "Long",
+"value": 0
+},
+{
+"name": "COORD_SYSTEM_PARENT",
+"memid": 1073741825,
+"kind": "const",
+"type": "Long",
+"value": 1
+},
+{
+"name": "COORD_SYSTEM_CONTAINER",
+"memid": 1073741826,
+"kind": "const",
+"type": "Long",
+"value": 2
+},
+{
+"name": "COORD_SYSTEM_CONTENT",
+"memid": 1073741827,
+"kind": "const",
+"type": "Long",
+"value": 3
+},
+{
+"name": "COORD_SYSTEM_FRAME",
+"memid": 1073741828,
+"kind": "const",
+"type": "Long",
+"value": 4
+},
+{
+"name": "COORD_SYSTEM_Max",
+"memid": 1073741829,
+"kind": "const",
+"type": "Long",
+"value": 2147483647
+}
+]
+},
+{
+"name": "_DISPLAY_MOVEUNIT",
+"kind": "enum",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": [
+{
+"name": "DISPLAY_MOVEUNIT_PreviousLine",
+"memid": 1073741824,
+"kind": "const",
+"type": "Long",
+"value": 1
+},
+{
+"name": "DISPLAY_MOVEUNIT_NextLine",
+"memid": 1073741825,
+"kind": "const",
+"type": "Long",
+"value": 2
+},
+{
+"name": "DISPLAY_MOVEUNIT_CurrentLineStart",
+"memid": 1073741826,
+"kind": "const",
+"type": "Long",
+"value": 3
+},
+{
+"name": "DISPLAY_MOVEUNIT_CurrentLineEnd",
+"memid": 1073741827,
+"kind": "const",
+"type": "Long",
+"value": 4
+},
+{
+"name": "DISPLAY_MOVEUNIT_TopOfWindow",
+"memid": 1073741828,
+"kind": "const",
+"type": "Long",
+"value": 5
+},
+{
+"name": "DISPLAY_MOVEUNIT_BottomOfWindow",
+"memid": 1073741829,
+"kind": "const",
+"type": "Long",
+"value": 6
+},
+{
+"name": "DISPLAY_MOVEUNIT_Max",
+"memid": 1073741830,
+"kind": "const",
+"type": "Long",
+"value": 2147483647
+}
+]
+},
+{
+"name": "_DISPLAY_GRAVITY",
+"kind": "enum",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": [
+{
+"name": "DISPLAY_GRAVITY_PreviousLine",
+"memid": 1073741824,
+"kind": "const",
+"type": "Long",
+"value": 1
+},
+{
+"name": "DISPLAY_GRAVITY_NextLine",
+"memid": 1073741825,
+"kind": "const",
+"type": "Long",
+"value": 2
+},
+{
+"name": "DISPLAY_GRAVITY_Max",
+"memid": 1073741826,
+"kind": "const",
+"type": "Long",
+"value": 2147483647
+}
+]
+},
+{
+"name": "_CARET_DIRECTION",
+"kind": "enum",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": [
+{
+"name": "CARET_DIRECTION_INDETERMINATE",
+"memid": 1073741824,
+"kind": "const",
+"type": "Long",
+"value": 0
+},
+{
+"name": "CARET_DIRECTION_SAME",
+"memid": 1073741825,
+"kind": "const",
+"type": "Long",
+"value": 1
+},
+{
+"name": "CARET_DIRECTION_BACKWARD",
+"memid": 1073741826,
+"kind": "const",
+"type": "Long",
+"value": 2
+},
+{
+"name": "CARET_DIRECTION_FORWARD",
+"memid": 1073741827,
+"kind": "const",
+"type": "Long",
+"value": 3
+},
+{
+"name": "CARET_DIRECTION_Max",
+"memid": 1073741828,
+"kind": "const",
+"type": "Long",
+"value": 2147483647
+}
+]
+},
+{
+"name": "_DomConstructor",
+"kind": "enum",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": [
+{
+"name": "DomConstructorObject",
+"memid": 1073741824,
+"kind": "const",
+"type": "Long",
+"value": 0
+},
+{
+"name": "DomConstructorAttr",
+"memid": 1073741825,
+"kind": "const",
+"type": "Long",
+"value": 1
+},
+{
+"name": "DomConstructorBehaviorUrnsCollection",
+"memid": 1073741826,
+"kind": "const",
+"type": "Long",
+"value": 2
+},
+{
+"name": "DomConstructorBookmarkCollection",
+"memid": 1073741827,
+"kind": "const",
+"type": "Long",
+"value": 3
+},
+{
+"name": "DomConstructorCompatibleInfo",
+"memid": 1073741828,
+"kind": "const",
+"type": "Long",
+"value": 4
+},
+{
+"name": "DomConstructorCompatibleInfoCollection",
+"memid": 1073741829,
+"kind": "const",
+"type": "Long",
+"value": 5
+},
+{
+"name": "DomConstructorControlRangeCollection",
+"memid": 1073741830,
+"kind": "const",
+"type": "Long",
+"value": 6
+},
+{
+"name": "DomConstructorCSSCurrentStyleDeclaration",
+"memid": 1073741831,
+"kind": "const",
+"type": "Long",
+"value": 7
+},
+{
+"name": "DomConstructorCSSRuleList",
+"memid": 1073741832,
+"kind": "const",
+"type": "Long",
+"value": 8
+},
+{
+"name": "DomConstructorCSSRuleStyleDeclaration",
+"memid": 1073741833,
+"kind": "const",
+"type": "Long",
+"value": 9
+},
+{
+"name": "DomConstructorCSSStyleDeclaration",
+"memid": 1073741834,
+"kind": "const",
+"type": "Long",
+"value": 10
+},
+{
+"name": "DomConstructorCSSStyleRule",
+"memid": 1073741835,
+"kind": "const",
+"type": "Long",
+"value": 11
+},
+{
+"name": "DomConstructorCSSStyleSheet",
+"memid": 1073741836,
+"kind": "const",
+"type": "Long",
+"value": 12
+},
+{
+"name": "DomConstructorDataTransfer",
+"memid": 1073741837,
+"kind": "const",
+"type": "Long",
+"value": 13
+},
+{
+"name": "DomConstructorDOMImplementation",
+"memid": 1073741838,
+"kind": "const",
+"type": "Long",
+"value": 14
+},
+{
+"name": "DomConstructorElement",
+"memid": 1073741839,
+"kind": "const",
+"type": "Long",
+"value": 15
+},
+{
+"name": "DomConstructorEvent",
+"memid": 1073741840,
+"kind": "const",
+"type": "Long",
+"value": 16
+},
+{
+"name": "DomConstructorHistory",
+"memid": 1073741841,
+"kind": "const",
+"type": "Long",
+"value": 17
+},
+{
+"name": "DomConstructorHTCElementBehaviorDefaults",
+"memid": 1073741842,
+"kind": "const",
+"type": "Long",
+"value": 18
+},
+{
+"name": "DomConstructorHTMLAnchorElement",
+"memid": 1073741843,
+"kind": "const",
+"type": "Long",
+"value": 19
+},
+{
+"name": "DomConstructorHTMLAreaElement",
+"memid": 1073741844,
+"kind": "const",
+"type": "Long",
+"value": 20
+},
+{
+"name": "DomConstructorHTMLAreasCollection",
+"memid": 1073741845,
+"kind": "const",
+"type": "Long",
+"value": 21
+},
+{
+"name": "DomConstructorHTMLBaseElement",
+"memid": 1073741846,
+"kind": "const",
+"type": "Long",
+"value": 22
+},
+{
+"name": "DomConstructorHTMLBaseFontElement",
+"memid": 1073741847,
+"kind": "const",
+"type": "Long",
+"value": 23
+},
+{
+"name": "DomConstructorHTMLBGSoundElement",
+"memid": 1073741848,
+"kind": "const",
+"type": "Long",
+"value": 24
+},
+{
+"name": "DomConstructorHTMLBlockElement",
+"memid": 1073741849,
+"kind": "const",
+"type": "Long",
+"value": 25
+},
+{
+"name": "DomConstructorHTMLBodyElement",
+"memid": 1073741850,
+"kind": "const",
+"type": "Long",
+"value": 26
+},
+{
+"name": "DomConstructorHTMLBRElement",
+"memid": 1073741851,
+"kind": "const",
+"type": "Long",
+"value": 27
+},
+{
+"name": "DomConstructorHTMLButtonElement",
+"memid": 1073741852,
+"kind": "const",
+"type": "Long",
+"value": 28
+},
+{
+"name": "DomConstructorHTMLCollection",
+"memid": 1073741853,
+"kind": "const",
+"type": "Long",
+"value": 29
+},
+{
+"name": "DomConstructorHTMLCommentElement",
+"memid": 1073741854,
+"kind": "const",
+"type": "Long",
+"value": 30
+},
+{
+"name": "DomConstructorHTMLDDElement",
+"memid": 1073741855,
+"kind": "const",
+"type": "Long",
+"value": 31
+},
+{
+"name": "DomConstructorHTMLDivElement",
+"memid": 1073741856,
+"kind": "const",
+"type": "Long",
+"value": 32
+},
+{
+"name": "DomConstructorHTMLDocument",
+"memid": 1073741857,
+"kind": "const",
+"type": "Long",
+"value": 33
+},
+{
+"name": "DomConstructorHTMLDListElement",
+"memid": 1073741858,
+"kind": "const",
+"type": "Long",
+"value": 34
+},
+{
+"name": "DomConstructorHTMLDTElement",
+"memid": 1073741859,
+"kind": "const",
+"type": "Long",
+"value": 35
+},
+{
+"name": "DomConstructorHTMLEmbedElement",
+"memid": 1073741860,
+"kind": "const",
+"type": "Long",
+"value": 36
+},
+{
+"name": "DomConstructorHTMLFieldSetElement",
+"memid": 1073741861,
+"kind": "const",
+"type": "Long",
+"value": 37
+},
+{
+"name": "DomConstructorHTMLFontElement",
+"memid": 1073741862,
+"kind": "const",
+"type": "Long",
+"value": 38
+},
+{
+"name": "DomConstructorHTMLFormElement",
+"memid": 1073741863,
+"kind": "const",
+"type": "Long",
+"value": 39
+},
+{
+"name": "DomConstructorHTMLFrameElement",
+"memid": 1073741864,
+"kind": "const",
+"type": "Long",
+"value": 40
+},
+{
+"name": "DomConstructorHTMLFrameSetElement",
+"memid": 1073741865,
+"kind": "const",
+"type": "Long",
+"value": 41
+},
+{
+"name": "DomConstructorHTMLGenericElement",
+"memid": 1073741866,
+"kind": "const",
+"type": "Long",
+"value": 42
+},
+{
+"name": "DomConstructorHTMLHeadElement",
+"memid": 1073741867,
+"kind": "const",
+"type": "Long",
+"value": 43
+},
+{
+"name": "DomConstructorHTMLHeadingElement",
+"memid": 1073741868,
+"kind": "const",
+"type": "Long",
+"value": 44
+},
+{
+"name": "DomConstructorHTMLHRElement",
+"memid": 1073741869,
+"kind": "const",
+"type": "Long",
+"value": 45
+},
+{
+"name": "DomConstructorHTMLHtmlElement",
+"memid": 1073741870,
+"kind": "const",
+"type": "Long",
+"value": 46
+},
+{
+"name": "DomConstructorHTMLIFrameElement",
+"memid": 1073741871,
+"kind": "const",
+"type": "Long",
+"value": 47
+},
+{
+"name": "DomConstructorHTMLImageElement",
+"memid": 1073741872,
+"kind": "const",
+"type": "Long",
+"value": 48
+},
+{
+"name": "DomConstructorHTMLInputElement",
+"memid": 1073741873,
+"kind": "const",
+"type": "Long",
+"value": 49
+},
+{
+"name": "DomConstructorHTMLIsIndexElement",
+"memid": 1073741874,
+"kind": "const",
+"type": "Long",
+"value": 50
+},
+{
+"name": "DomConstructorHTMLLabelElement",
+"memid": 1073741875,
+"kind": "const",
+"type": "Long",
+"value": 51
+},
+{
+"name": "DomConstructorHTMLLegendElement",
+"memid": 1073741876,
+"kind": "const",
+"type": "Long",
+"value": 52
+},
+{
+"name": "DomConstructorHTMLLIElement",
+"memid": 1073741877,
+"kind": "const",
+"type": "Long",
+"value": 53
+},
+{
+"name": "DomConstructorHTMLLinkElement",
+"memid": 1073741878,
+"kind": "const",
+"type": "Long",
+"value": 54
+},
+{
+"name": "DomConstructorHTMLMapElement",
+"memid": 1073741879,
+"kind": "const",
+"type": "Long",
+"value": 55
+},
+{
+"name": "DomConstructorHTMLMarqueeElement",
+"memid": 1073741880,
+"kind": "const",
+"type": "Long",
+"value": 56
+},
+{
+"name": "DomConstructorHTMLMetaElement",
+"memid": 1073741881,
+"kind": "const",
+"type": "Long",
+"value": 57
+},
+{
+"name": "DomConstructorHTMLModelessDialog",
+"memid": 1073741882,
+"kind": "const",
+"type": "Long",
+"value": 58
+},
+{
+"name": "DomConstructorHTMLNamespaceInfo",
+"memid": 1073741883,
+"kind": "const",
+"type": "Long",
+"value": 59
+},
+{
+"name": "DomConstructorHTMLNamespaceInfoCollection",
+"memid": 1073741884,
+"kind": "const",
+"type": "Long",
+"value": 60
+},
+{
+"name": "DomConstructorHTMLNextIdElement",
+"memid": 1073741885,
+"kind": "const",
+"type": "Long",
+"value": 61
+},
+{
+"name": "DomConstructorHTMLNoShowElement",
+"memid": 1073741886,
+"kind": "const",
+"type": "Long",
+"value": 62
+},
+{
+"name": "DomConstructorHTMLObjectElement",
+"memid": 1073741887,
+"kind": "const",
+"type": "Long",
+"value": 63
+},
+{
+"name": "DomConstructorHTMLOListElement",
+"memid": 1073741888,
+"kind": "const",
+"type": "Long",
+"value": 64
+},
+{
+"name": "DomConstructorHTMLOptionElement",
+"memid": 1073741889,
+"kind": "const",
+"type": "Long",
+"value": 65
+},
+{
+"name": "DomConstructorHTMLParagraphElement",
+"memid": 1073741890,
+"kind": "const",
+"type": "Long",
+"value": 66
+},
+{
+"name": "DomConstructorHTMLParamElement",
+"memid": 1073741891,
+"kind": "const",
+"type": "Long",
+"value": 67
+},
+{
+"name": "DomConstructorHTMLPhraseElement",
+"memid": 1073741892,
+"kind": "const",
+"type": "Long",
+"value": 68
+},
+{
+"name": "DomConstructorHTMLPluginsCollection",
+"memid": 1073741893,
+"kind": "const",
+"type": "Long",
+"value": 69
+},
+{
+"name": "DomConstructorHTMLPopup",
+"memid": 1073741894,
+"kind": "const",
+"type": "Long",
+"value": 70
+},
+{
+"name": "DomConstructorHTMLScriptElement",
+"memid": 1073741895,
+"kind": "const",
+"type": "Long",
+"value": 71
+},
+{
+"name": "DomConstructorHTMLSelectElement",
+"memid": 1073741896,
+"kind": "const",
+"type": "Long",
+"value": 72
+},
+{
+"name": "DomConstructorHTMLSpanElement",
+"memid": 1073741897,
+"kind": "const",
+"type": "Long",
+"value": 73
+},
+{
+"name": "DomConstructorHTMLStyleElement",
+"memid": 1073741898,
+"kind": "const",
+"type": "Long",
+"value": 74
+},
+{
+"name": "DomConstructorHTMLTableCaptionElement",
+"memid": 1073741899,
+"kind": "const",
+"type": "Long",
+"value": 75
+},
+{
+"name": "DomConstructorHTMLTableCellElement",
+"memid": 1073741900,
+"kind": "const",
+"type": "Long",
+"value": 76
+},
+{
+"name": "DomConstructorHTMLTableColElement",
+"memid": 1073741901,
+"kind": "const",
+"type": "Long",
+"value": 77
+},
+{
+"name": "DomConstructorHTMLTableElement",
+"memid": 1073741902,
+"kind": "const",
+"type": "Long",
+"value": 78
+},
+{
+"name": "DomConstructorHTMLTableRowElement",
+"memid": 1073741903,
+"kind": "const",
+"type": "Long",
+"value": 79
+},
+{
+"name": "DomConstructorHTMLTableSectionElement",
+"memid": 1073741904,
+"kind": "const",
+"type": "Long",
+"value": 80
+},
+{
+"name": "DomConstructorHTMLTextAreaElement",
+"memid": 1073741905,
+"kind": "const",
+"type": "Long",
+"value": 81
+},
+{
+"name": "DomConstructorHTMLTextElement",
+"memid": 1073741906,
+"kind": "const",
+"type": "Long",
+"value": 82
+},
+{
+"name": "DomConstructorHTMLTitleElement",
+"memid": 1073741907,
+"kind": "const",
+"type": "Long",
+"value": 83
+},
+{
+"name": "DomConstructorHTMLUListElement",
+"memid": 1073741908,
+"kind": "const",
+"type": "Long",
+"value": 84
+},
+{
+"name": "DomConstructorHTMLUnknownElement",
+"memid": 1073741909,
+"kind": "const",
+"type": "Long",
+"value": 85
+},
+{
+"name": "DomConstructorImage",
+"memid": 1073741910,
+"kind": "const",
+"type": "Long",
+"value": 86
+},
+{
+"name": "DomConstructorLocation",
+"memid": 1073741911,
+"kind": "const",
+"type": "Long",
+"value": 87
+},
+{
+"name": "DomConstructorNamedNodeMap",
+"memid": 1073741912,
+"kind": "const",
+"type": "Long",
+"value": 88
+},
+{
+"name": "DomConstructorNavigator",
+"memid": 1073741913,
+"kind": "const",
+"type": "Long",
+"value": 89
+},
+{
+"name": "DomConstructorNodeList",
+"memid": 1073741914,
+"kind": "const",
+"type": "Long",
+"value": 90
+},
+{
+"name": "DomConstructorOption",
+"memid": 1073741915,
+"kind": "const",
+"type": "Long",
+"value": 91
+},
+{
+"name": "DomConstructorScreen",
+"memid": 1073741916,
+"kind": "const",
+"type": "Long",
+"value": 92
+},
+{
+"name": "DomConstructorSelection",
+"memid": 1073741917,
+"kind": "const",
+"type": "Long",
+"value": 93
+},
+{
+"name": "DomConstructorStaticNodeList",
+"memid": 1073741918,
+"kind": "const",
+"type": "Long",
+"value": 94
+},
+{
+"name": "DomConstructorStorage",
+"memid": 1073741919,
+"kind": "const",
+"type": "Long",
+"value": 95
+},
+{
+"name": "DomConstructorStyleSheetList",
+"memid": 1073741920,
+"kind": "const",
+"type": "Long",
+"value": 96
+},
+{
+"name": "DomConstructorStyleSheetPage",
+"memid": 1073741921,
+"kind": "const",
+"type": "Long",
+"value": 97
+},
+{
+"name": "DomConstructorStyleSheetPageList",
+"memid": 1073741922,
+"kind": "const",
+"type": "Long",
+"value": 98
+},
+{
+"name": "DomConstructorText",
+"memid": 1073741923,
+"kind": "const",
+"type": "Long",
+"value": 99
+},
+{
+"name": "DomConstructorTextRange",
+"memid": 1073741924,
+"kind": "const",
+"type": "Long",
+"value": 100
+},
+{
+"name": "DomConstructorTextRangeCollection",
+"memid": 1073741925,
+"kind": "const",
+"type": "Long",
+"value": 101
+},
+{
+"name": "DomConstructorTextRectangle",
+"memid": 1073741926,
+"kind": "const",
+"type": "Long",
+"value": 102
+},
+{
+"name": "DomConstructorTextRectangleList",
+"memid": 1073741927,
+"kind": "const",
+"type": "Long",
+"value": 103
+},
+{
+"name": "DomConstructorWindow",
+"memid": 1073741928,
+"kind": "const",
+"type": "Long",
+"value": 104
+},
+{
+"name": "DomConstructorXDomainRequest",
+"memid": 1073741929,
+"kind": "const",
+"type": "Long",
+"value": 105
+},
+{
+"name": "DomConstructorXMLHttpRequest",
+"memid": 1073741930,
+"kind": "const",
+"type": "Long",
+"value": 106
+},
+{
+"name": "DomConstructorMax",
+"memid": 1073741931,
+"kind": "const",
+"type": "Long",
+"value": 107
+},
+{
+"name": "DomConstructor_Max",
+"memid": 1073741932,
+"kind": "const",
+"type": "Long",
+"value": 2147483647
+}
+]
+},
+{
+"name": "IHTMLDOMConstructor",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLComputedStyle",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDocument7",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLFramesCollection2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLWindow2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLImageElementFactory",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLImgElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLLocation",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IOmHistory",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IOmNavigator",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLMimeTypesCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLPluginsCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLOpsProfile",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDocument",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDocument2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLElementCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLStyle",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLFiltersCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLSelectionObject",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLStyleSheetsCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLStyleSheet",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLStyleSheetRulesCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLStyleSheetRule",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLRuleStyle",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLEventObj",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLScreen",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLOptionElementFactory",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLOptionElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLFormElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDOMNode",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLSelection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDOMRange",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLRectCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLRect",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDOMAttribute",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IDOMProcessingInstruction",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDOMNode3",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLElement2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLCurrentStyle",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLFrameBase",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLStorage",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLTableSection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLWindow3",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDataTransfer",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLWindow4",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLWindow5",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLWindow6",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLWindow7",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLCSSStyleDeclaration",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLStyleMedia",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IDOMEvent",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IEventTarget",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGSVGElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGAnimatedLength",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGLength",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGRect",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGViewSpec",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGPoint",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGMatrix",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGAnimatedEnumeration",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGNumber",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGAngle",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGTransform",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLCSSStyleDeclaration2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLStyle2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLCSSRule",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLStyle",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLStyle3",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLStyle4",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLStyle5",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLStyle6",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLStyle",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLW3CComputedStyle",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLRenderStyle",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLCurrentStyle2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLCurrentStyle3",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLCurrentStyle4",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLCurrentStyle",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLCurrentStyle",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLRect2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDOMNode2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDOMAttribute2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDOMTextNode",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDOMTextNode2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLDOMTextNode",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLDOMTextNode",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IDOMDocumentType",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispDOMDocumentType",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DOMDocumentType",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDOMImplementation",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDOMImplementation2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLDOMImplementation",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLDOMAttribute",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDocumentCompatibleInfo",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDocumentCompatibleInfoCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLAttributeCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLAttributeCollection2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLAttributeCollection3",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLAttributeCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDOMChildrenCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispDOMChildrenCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLElement3",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLElement4",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLElement6",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLElement7",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IElementTraversal",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IElementSelector",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLUniqueName",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDatabinding",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLGenericElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLGenericElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLGenericElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLElementEvents",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLElementEvents2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLStyleSheetRule",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLStyleSheetRule",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLStyleSheetRulesCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLStyleSheetRulesCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLStyleSheetPage",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLStyleSheetPage",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLStyleSheetPage",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLStyleSheetPagesCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLStyleSheetPagesCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLStyleSheetPagesCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLStyleSheet2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLStyleSheet4",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLStyleSheet",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLStyleSheet",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLStyleSheetsCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLLinkElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLLinkElement2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLLinkElement3",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLLinkElement4",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLLinkElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLLinkElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLTxtRange",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLDOMRange",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLStyleSheetsCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLFormElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLFormElementEvents",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLFormElementEvents2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLFormElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLTextContainer",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLImg",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLImg",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLControlElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLXMLHttpRequest",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLXMLHttpRequest2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLXMLHttpRequestFactory",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLXMLHttpRequest",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLXMLHttpRequest",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLXDomainRequest",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLXDomainRequestFactory",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispXDomainRequest",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "XDomainRequest",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "XDomainRequestFactory",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLBodyElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLBodyElement2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLBody",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLBody",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLTextContainerEvents",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLTextContainerEvents2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLAnchorElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLAnchorElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLAnchorElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLAreaElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLAreaElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLAreaElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLLabelElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLLabelElement2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLLabelElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLLabelElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLElementCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLSelectElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLSelectElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLSelectElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLSelectionObject2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLOptionElement3",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLOptionElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLOptionElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLInputElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLInputTextElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLInputTextElement2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLInputElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLInputElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLTextAreaElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLTextAreaElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLTextAreaElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLButtonElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLButtonElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLButtonElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLHtmlElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLHeadElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLHeadElement2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLTitleElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLMetaElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLMetaElement2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLMetaElement3",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLHtmlElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLHtmlElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLHeadElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLHeadElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLTitleElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLTitleElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLMetaElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLMetaElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLUnknownElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLUnknownElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispSVGElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "SVGElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGStringList",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGTransformList",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGAnimatedTransformList",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGAnimatedBoolean",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGAnimatedString",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGAnimatedRect",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGPreserveAspectRatio",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGAnimatedPreserveAspectRatio",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGTransformable",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGTests",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGLangSpace",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGExternalResourcesRequired",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGStylable",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGLocatable",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGFitToViewBox",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGZoomAndPan",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispSVGSVGElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "SVGSVGElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGCircleElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispSVGCircleElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "SVGCircleElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGTextContentElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGLengthList",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGAnimatedLengthList",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGNumberList",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGAnimatedNumberList",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGTextPositioningElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISVGTSpanElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispSVGTSpanElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "SVGTSpanElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLHistory",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "CMimeTypes",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispCPlugins",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "CPlugins",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "COpsProfile",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLNavigator",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLNavigator",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLHistory",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLLocation",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLLocation",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLBookmarkCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLEventObj2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLEventObj3",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLEventObj4",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLEventObj5",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLEventObj6",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispCEventObj",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLScreen",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLWindow2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLWindow2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLWindowEvents",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLWindowEvents2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLWindowProxy",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLWindowProxy",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLDocumentEvents2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLDocumentEvents",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLPerformanceNavigation",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLPerformanceTiming",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLPerformance",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDocument3",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDocument4",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDocument5",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDocument6",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDocument8",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IDocumentEvent",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IDocumentSelector",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IDocumentRange",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLDocument",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLDocument",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DWebBridgeEvents",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IWebBridge",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "Scriptlet",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLEmbedElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLEmbed",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLEmbed",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLCommentElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLCommentElement2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLCommentElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLCommentElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLTableEvents",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLTableEvents2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLTableCaption",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLTable",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLTable2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLTable3",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLTable",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLTable",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLTableRow",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLTableCell",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLTableRow",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLTableRow",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLTableCell",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLTableCell",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLScriptElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLScriptElement2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLScriptElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLScriptElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLObjectElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLObjectElement2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDivElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLDivElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLParamElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLParamElement2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLObjectElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLObjectElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLParamElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLFrameBase2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLFrameElement3",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLFrameElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLFrameElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLIFrameElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLIFrameElement2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLIFrameElement3",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLIFrame",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLIFrame",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLStyleElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLStyleElement2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLStyleElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLStyleElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "_DOM_EVENT_PHASE",
+"kind": "enum",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": [
+{
+"name": "DEP_CAPTURING_PHASE",
+"memid": 1073741824,
+"kind": "const",
+"type": "Long",
+"value": 1
+},
+{
+"name": "DEP_AT_TARGET",
+"memid": 1073741825,
+"kind": "const",
+"type": "Long",
+"value": 2
+},
+{
+"name": "DEP_BUBBLING_PHASE",
+"memid": 1073741826,
+"kind": "const",
+"type": "Long",
+"value": 3
+},
+{
+"name": "DOM_EVENT_PHASE_Max",
+"memid": 1073741827,
+"kind": "const",
+"type": "Long",
+"value": 2147483647
+}
+]
+},
+{
+"name": "DispDOMEvent",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IDOMUIEvent",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispDOMUIEvent",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IDOMMouseEvent",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispDOMMouseEvent",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IDOMKeyboardEvent",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispDOMKeyboardEvent",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IDOMCustomEvent",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispDOMCustomEvent",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IDOMMessageEvent",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispDOMMessageEvent",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IDOMProgressEvent",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispDOMProgressEvent",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IDOMStorageEvent",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispDOMStorageEvent",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLNamespaceCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLNamespaceCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ILineInfo",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLCaret",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IDisplayPointer",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IMarkupPointer",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IMarkupContainer",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IDisplayServices",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISegmentList",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISegmentListIterator",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISegment",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLChangeLog",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLChangeSink",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IMarkupServices",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IMarkupServices2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IMarkupContainer2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IMarkupPointer2",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IMarkupTextFrags",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDOMConstructorCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IDOMParser",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispDOMParser",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DOMParser",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IXMLGenericParse",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IElementSegment",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISelectionServicesListener",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "ISelectionServices",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLEditDesigner",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLEditServices",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IElementBehaviorSite",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IElementBehavior",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IElementBehaviorFactory",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLSpanElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLFrameElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLParaElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLHeaderElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLListElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLUListElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLOListElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLLIElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLHRElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLFontElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLOptionsHolder",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLHistory",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLNavigator",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLLegendElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLFieldSetElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLMapElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLAreasCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLMarqueeElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLBRElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDListElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLBlockElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLTableCol",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLBaseElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLUnknownElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLControlRange",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLTextElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLPhraseElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLDialog",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "IHTMLPopup",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLDivElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLSpanElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLParaElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLPhraseElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLHeaderElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLTableSection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLTableCol",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLTableCaption",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLUListElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLOListElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLLIElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLListElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLDListElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLDDElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLDTElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLHRElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLBRElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLFontElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLBaseFontElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLBlockElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLFrameSetSite",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLBaseElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLNextIdElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLIsIndexElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLMapElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLAreasCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLMarqueeElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLFieldSetElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLLegendElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLScreen",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLElementCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLAttributeCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLDOMAttribute",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLDOMImplementation",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLDOMChildrenCollection",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLRuleStyle",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLRenderStyle",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLDefaults",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLPopup",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLDialog",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLTextElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLSelectionObject",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLTxtRange",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLOptionButtonElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLTextContainer",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLWndOptionElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLWndSelectElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLButtonElementEvents",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLInputTextElementEvents",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLSelectElementEvents",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLAnchorEvents",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "HTMLImgEvents",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "CEventObj",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+},
+{
+"name": "DispHTMLSpanElement",
+"kind": "dispatch",
+"guid": null,
+"flags": [],
+"helpcontext": 0,
+"members": []
+}
+]
+}

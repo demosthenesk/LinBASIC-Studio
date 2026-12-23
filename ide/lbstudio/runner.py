@@ -255,7 +255,11 @@ class Runner(QObject):
         webclass = getattr(project, "ptype", "Exe") == "OleDll" and any(
             getattr(m, "kind", "") == "Designer" and getattr(m, "designer_kind", None) == "WebClass"
             for m in getattr(project, "modules", []))
-        if webclass and target == "linux":
+        # a DHTML Application (Phase 61): on Linux the program that shows its pages, not a component
+        dhtml = getattr(project, "ptype", "Exe") == "OleDll" and any(
+            getattr(m, "kind", "") == "Designer" and getattr(m, "designer_kind", None) == "DHTMLPage"
+            for m in getattr(project, "modules", []))
+        if (webclass or dhtml) and target == "linux":
             self.register = None
             udoc = True                         # (made as the document host of 56b is: a program)
         self.no_exe = make_target is not None and getattr(project, "ptype", "Exe") in ("OleDll", "Control") and \
@@ -437,6 +441,10 @@ class Runner(QObject):
             p.start(self.exe, ["-p", str(ws["port"]), "-r", self.project_dir, "-a", ws["app"], "-t", "1"])
             self._browse_tries = 0
             self._browse_later()
+            return
+        dh = getattr(self, "dhtml_start", None)
+        if dh:                                  # a DHTML Application (Phase 61): its page of the start
+            p.start(self.exe, [os.path.join(os.path.dirname(self.exe), dh)])
             return
         p.start(self.exe, [])
 
@@ -664,7 +672,7 @@ class Runner(QObject):
     # made with the hooks of the debugger and <server>.dbg next to it names the IDE's pipe (comserver.c); on Linux
     # the component's code in the other program has the hooks (lbvc: idle there) and <XDG_RUNTIME_DIR or
     # /tmp>/linbasic-debug-<component> names the IDE's socket (debug.c vb_dbg_component).
-    def start_component(self, project, codepage, option=0, program="", target=None, debug=True):
+    def start_component(self, project, codepage, option=0, program="", target=None, debug=True, dhtml_page=None):
         if self.state != "design":
             return
         self.group_names = []
@@ -677,6 +685,10 @@ class Runner(QObject):
             target = target or ("win64" if sys.maxsize > 2 ** 32 else "win32")
             tmp_out = os.path.join(tempfile.mkdtemp(prefix="lbstudio-comp-"), project.name + ext)
             self.session["path"] = tmp_out
+            if dhtml_page:                      # a DHTML Application (Phase 61): its page in the browser
+                prog, args = dhtml_browser()
+                self.session["program"] = prog
+                self.session["args"] = args + [os.path.join(os.path.dirname(tmp_out), dhtml_page)]
             self.start(project, codepage, make_target=tmp_out, target=target, debug=debug)
             return
         self.debug = debug
@@ -746,7 +758,7 @@ class Runner(QObject):
             p.errorOccurred.connect(lambda e: self._session_end() if e == QProcess.ProcessError.FailedToStart else None)
             ss["proc"] = p
             self.info.emit(f"Started {ss['program']}: the run ends with it", "info")
-            p.start(ss["program"], [])
+            p.start(ss["program"], ss.get("args") or [])
         else:
             self.info.emit("Waiting for components to be created (Run > End to stop)", "info")
 
@@ -820,3 +832,19 @@ class Runner(QObject):
         if self.tmp and os.path.isdir(self.tmp) and self.state == "design":
             shutil.rmtree(self.tmp, ignore_errors=True)
             self.tmp = None
+
+
+def dhtml_browser():
+    """Windows, F5 of a DHTML Application (Phase 61): the program that shows its page with the DLL just made -
+    Internet Explorer when its pages run in a process of the DLL's kind (32-bit), else the HTML Application host of
+    the system (mshta.exe of System32: 64-bit, as the DLL of a 64-bit IDE; IE 11's tabs are 32-bit on 64-bit
+    Windows). LBSTUDIO_DHTML_BROWSER: another program."""
+    own = os.environ.get("LBSTUDIO_DHTML_BROWSER", "").strip()
+    if own:                                     # (a program and its first arguments; "..." around a path)
+        import shlex
+        parts = [x.strip('"') for x in shlex.split(own, posix=False)]
+        return parts[0], parts[1:]
+    if sys.maxsize > 2 ** 32:
+        return os.path.join(os.environ.get("SystemRoot", "C:\\Windows"), "System32", "mshta.exe"), []
+    ie = os.path.join(os.environ.get("ProgramFiles", "C:\\Program Files"), "Internet Explorer", "iexplore.exe")
+    return ie, ["-noframemerging"]

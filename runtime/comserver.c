@@ -361,6 +361,9 @@ static void start(void)
         vb_com_ccw_count_hook = dll_count;
     }
 #endif
+#ifdef VB_DHTML
+    { void vb_dhtmlsrv_start(void); vb_dhtmlsrv_start(); }   /* a DHTML Application: its pages' objects in IE (Phase 61) */
+#endif
     for (int i = 0; i < vb_comsrv_def.n; i++)  /* the WebClasses of an IIS Application (Phase 57): IProcessWebClass */
         if (vb_comsrv_def.classes[i].flags & VBC_WEBCLASS) { wc_prev_qi = vb_com_qi_hook; vb_com_qi_hook = wc_qi; break; }
     debugger();
