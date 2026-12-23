@@ -3821,6 +3821,11 @@ class Compiler:
                     # document host of LinBASIC (started alone, VB6's ends, as ours does without one)
                     if udoc:
                         go += ' vbf_udoc_main(-1, 0);'
+                    # (Phase 62c) the forms Sub Main showed run until they are unloaded, as in a Standard EXE - the
+                    # program ended after Sub Main unless a client held one of its objects (VB6 goes on while a form
+                    # is loaded: DEV-62c/svu2, an ActiveX EXE with SimplyVBUnit's runner on its form)
+                    elif main is not None and (self.uses_forms or any(ci.is_form for ci in self.classes.values())):
+                        go += ' if (vb_errpend) vb_unhandled(); vbf_run();'
                     out.append(f'static void lbvc_exe_standalone(void) {{ {go.strip()} }}')
                     sa = 'lbvc_exe_standalone'
                 else:
@@ -8026,6 +8031,11 @@ class ProcGen:
         else:
             self.emit(f"vb_vset({var.ptr}, vb_v_empty());")
         self.emit(f"{lbl}:;")
+        # (Phase 62c) the enumerator goes when the loop ends (Next or Exit For), as VB6 releases it - a lightweight
+        # IEnumVARIANT of the program got its Release only at the end of the procedure (VB6 oracle tests/compile
+        # c123_lwenum: the block's Release after each loop)
+        if arr is None:
+            self.emit(f"vb_vset(&{c}, vb_v_empty());")
 
     def cond_stmt(self):
         """the condition of If / ElseIf / Do / Loop is a statement of its own for Resume and Resume Next: VB6 goes on

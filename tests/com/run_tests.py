@@ -31,9 +31,14 @@
 #   f_axkeys  the keys of in-process objects: mnem (Forms 2.0 Accelerator of a CommandButton and a Label, a VB &Go:
 #             Alt+K Alt+L Alt+G), cal (the Calendar control of MSCAL in place in an OLE container: Right Right Down).
 #   f_x62e    vbAccelerator's vbaListView6, vbalColumnTreeView6, vbalDDFm6 (registered on the VM): code, keys (Down End).
-#             One difference: "items ... 9" - VB6's Err.Number 9 left by the control's own error handling (a VB6 .exe and
-#             a VB6 .ocx share msvbvm60's Err object); a LinBASIC program has 0 there.
+#             "items ... 9": the Err.Number 9 the control's own error handling leaves (a VB6 .exe and a VB6 .ocx share
+#             msvbvm60's Err object; since Phase 62c a LinBASIC program reads it back after each call of such a control).
 #   f_frxvb   the .frx VB6 wrote (Save Form As of VB6's IDE) for f_olefrx's object, read by a LinBASIC program.
+# Phase 62c (the same way; VB-TESTS/DEV-62c):
+#   f_svu2    SimplyVBUnit.Component.ocx (registered on the VM; never in source/) on the form of an ActiveX EXE:
+#             UIRunner1.Init(App) (VB6's _App interface of the program's App), a Public test class, Run from a Timer:
+#             the runner runs its three tests (setup / test / teardown). Its type library SimplyVBUnitType.tlb is MIT
+#             (Kelly Ethridge) but stays out of source/ too: LBVC_TYPELIB_PATH as for the others.
 # The compile-time check of foreign controls' members (lbvc, VB6's "Method or data member not found") is checked on the
 # host against VB6's make.log: Claude Enviroment/tools/p62b/cmemcheck.sh (VB-TESTS/DEV-62b/cmem, 78 cases).
 # The programs need the type libraries of their controls when compiled on Linux: LBVC_TYPELIB_PATH = a folder with

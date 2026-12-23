@@ -1,0 +1,9 @@
+Type=Exe
+Reference=*\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\Windows\system32\stdole2.tlb#OLE Automation
+Module=ModMain; ModMain.bas
+Module=ModEnum; ModEnum.bas
+Class=CItems; CItems.cls
+Class=CList; CList.cls
+Startup="Sub Main"
+ExeName32="c123_lwenum.exe"
+Name="c123_lwenum"

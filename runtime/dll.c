@@ -433,9 +433,7 @@ void *vb_ptr_resolve(vb_i64 addr, vb_i32 size)
 }
 
 vb_i32 (*vb_objptr_hook)(vbobj o);             /* the forms runtime: an object whose ObjPtr is a handle (IImageList) */
-#ifndef _WIN32
 static vb_i32 lw_objptr(vbobj o);
-#endif
 /* the number of the map that stands for an object (kind 5), without the ObjPtr of COM or of a handle (an out argument
    of a procedure of the runtime the program's object variable gets: OleCreatePictureIndirect, ImageList_*) */
 vb_i32 vb_objmap(vbobj o) { o = vb_oid(o); return o ? map_addr_k(o, (vb_i32)sizeof(vbobjh), 5) : 0; }
@@ -444,9 +442,7 @@ vb_i32 vb_objptr(vbobj o, const char *iid)
     o = vb_oid(o);
     if (!o) return 0;
     if (vb_objptr_hook) { vb_i32 h = vb_objptr_hook(o); if (h) return h; }
-#ifndef _WIN32
     { vb_i32 lw = lw_objptr(o); if (lw) return lw; }   /* (a lightweight object: its memory) */
-#endif
 #ifdef _WIN32
     if (vb_is_com(o)) { extern vb_i32 vb_objptr_com(vbobj o, const char *iid); return vb_objptr_com(o, iid); }
     /* ObjPtr(x), x As Lib.IFace that the class Implements: that interface for COM, as VB6 (com.c vb_objptr_own) */
@@ -1058,17 +1054,27 @@ int vb_objvar_put(vb_i64 num, vbobj o)
     *p = o ? vb_objptr(o, 0) : 0;
     return 1;
 }
-#ifndef _WIN32
 /* a lightweight object of COM the program made itself in memory (Krool's GetNewEnum of VBCCR: a block of
  * CoTaskMemAlloc with the address of a vtable of AddressOf procedures, put into an object variable with CopyMemory):
  * an object of the runtime that keeps that address (ObjPtr gives it back) and calls the procedures of the vtable -
- * IEnumVARIANT's Next for For Each (each item fetched once, when the loop begins), Release when it goes */
+ * IEnumVARIANT's Next for For Each (each item fetched once, when the loop begins), Release when it goes.
+ * (Phase 62c) Windows too: SimplyVBUnit's modIEnumerator built into a win32 program - its block of CoTaskMemAlloc is
+ * real memory there, and the object was taken for an interface of COM whose QueryInterface (the program's own, through
+ * its real thunk) wrote the IID back into read-only memory - a crash; For Each over it was error 438 (no IDispatch) */
 typedef struct { vbobjh h; vb_i32 addr; vbvar *items; vb_i32 n, cap; int filled; } lwobj;
+static void *lw_mem(vb_i64 addr, vb_i32 size)
+{
+    void *p = vb_ptr_try(addr, size);
+#if defined(_WIN32) && !defined(_WIN64)
+    if (!p && real_mem(addr, size)) p = (void *)(uintptr_t)(vb_u32)addr;   /* (32-bit Windows: memory of Windows) */
+#endif
+    return p;
+}
 static vb_i32 lw_slot(vb_i32 addr, int k)
 {
-    vb_i32 *p = (vb_i32 *)vb_ptr_try(addr, 4);
+    vb_i32 *p = (vb_i32 *)lw_mem(addr, 4);
     if (!p || !*p) return 0;
-    vb_i32 *vt = (vb_i32 *)vb_ptr_try((vb_i64)(vb_u32)*p + 4 * k, 4);
+    vb_i32 *vt = (vb_i32 *)lw_mem((vb_i64)(vb_u32)*p + 4 * k, 4);
     return vt ? *vt : 0;
 }
 static void lw_fill(lwobj *w)
@@ -1118,7 +1124,7 @@ static vbobj lw_new(vb_i32 addr)
     return (vbobj)w;
 }
 static vb_i32 lw_objptr(vbobj o) { return o && o->cls == &CLS_LWOBJ ? ((lwobj *)o)->addr : 0; }
-#endif
+vb_i32 vb_lw_addr(vbobj o) { return lw_objptr(vb_oid(o)); }   /* (com.c: the block itself is the interface for COM) */
 /* ---------------------------------------------------------------- wqweto's Modern Subclassing Thunk (MST), Phase 36
  * VbAsyncSocket's cAsyncSocket (and his other projects) make three thunks of x86 code with VirtualAlloc and run them
  * with CallWindowProc. Linux runs none of it, so the runtime does what they do (CallWindowProcA: mst_call):
@@ -1616,6 +1622,7 @@ static void obj_put_ptr(vbobj *d, vb_i32 v)
         else vb_raise(5);
     }
 #else
+    else if ((po = lw_new(v)) != 0) *d = po;   /* (a lightweight object the program made: Phase 62c) */
     else {
         /* an interface pointer of COM copied into an object variable (CopyMemory VarPtr(obj), VarPtr(pDisp), 4 of
            FtaGuy's LayeredImageSDK after IClassFactory::CreateInstance): the variable is that object of COM, with
@@ -1761,9 +1768,44 @@ static vb_i32 wlen(const vb_wchar *w);
 #ifdef _WIN32
 static int vt6_read32(const char *entry, args *x);   /* (the vtable at ObjPtr: Phase 59) */
 #endif
+/* (Phase 62c) the blocks of CoTaskMemFree a callback of the program freed itself: a ByRef Type at such a block is not
+   written back when the callback returns (Release -> Delete of SimplyVBUnit's lightweight enumerator: CoTaskMemFree
+   VarPtr(This) - VB6 wrote This.UserEnum = Nothing into the block before; here the copy went back after the free) */
+static vb_i32 cb_freed[8];
+static int cb_nfreed;
+static __attribute__((unused)) void cb_unfree(vb_i32 a) { for (int i = 0; i < 8; i++) if (cb_freed[i] == a) cb_freed[i] = 0; }
+static __attribute__((unused)) int cb_was_freed(vb_i32 a)
+{
+    for (int i = 0; a && i < 8; i++) if (cb_freed[i] == a) { cb_freed[i] = 0; return 1; }
+    return 0;
+}
+/* (Phase 62c) a Variant of the program an argument of a Declare stands for: ByRef (the buffer of call()) or its VarPtr */
+static __attribute__((unused)) vbvar *wvar_at(args *x, int i)
+{
+    if (i >= x->n) return 0;
+    if (x->a[i].kind == VBD_VAR) return (vbvar *)x->a[i].p;
+    if (x->a[i].kind == VBD_PTR)
+        for (int k = 0; k < cur_nvars; k++) if (cur_vars[k].buf == x->a[i].p) return cur_vars[k].v;
+    if (x->a[i].kind == VBD_INT && x->a[i].i) {
+        amap *m = map_find(x->a[i].i, 1);
+        if (m && m->kind == 6 && m->fake == x->a[i].i) return (vbvar *)m->real;
+    }
+    return 0;
+}
 static __attribute__((unused)) int bstr_intercept(const char *entry, args *x)
 {
     if (!entry) return 0;
+    if (name_is(entry, "CoTaskMemFree") && x->n == 1 && x->a[0].kind == VBD_INT && x->a[0].i) {
+        cb_freed[cb_nfreed++ & 7] = (vb_i32)x->a[0].i;     /* (and freed by the real one, below) */
+    }
+    /* (Phase 62c) VariantCopy / VariantCopyInd of two Variants of the program: the copy here, as on Linux - through
+       oleaut32 an object came back as nothing (the VARIANT of the call gives back numbers and Strings only):
+       SimplyVBUnit's IEnumVariant_Next (VariantCopyInd prgVar, This.UserEnum.Current) in a win32 program, error 424
+       in For Each */
+    if ((name_is(entry, "VariantCopy") || name_is(entry, "VariantCopyInd")) && x->n == 2) {
+        vbvar *dv = wvar_at(x, 0), *sv = wvar_at(x, 1);
+        if (dv && sv) { if (dv != sv) vb_vset(dv, *sv); return 1; }
+    }
 #ifdef _WIN32
     if (vt6_read32(entry, x)) return 1;
 #endif
@@ -4254,6 +4296,7 @@ static vb_i32 udt_layout(const vb_udt *u, vb_i32 *align)
    the one a Declare gets it in (ANSI) - PrintersCombo's SystemParametersInfoW(..., VarPtr(uFont), ...) wrote 92
    bytes into a copy of 60 */
 static int fstr_wide;
+static int udt_objmem;                          /* (Windows: the Type is in the program's own memory - objects as ObjPtr) */
 static vb_i32 kind_size(vb_i32 kind, vb_i32 fixlen, const vb_udt *u, vb_i32 *align)
 {
     switch (kind) {
@@ -4384,7 +4427,14 @@ static void put_value(vb_i32 kind, vb_i32 fixlen, const vb_udt *u, const char *s
        object; the procedures of its vtable get it back in This.UserEnum (get_value) */
     case VBK_OBJ: { vbobj o = *(vbobj const *)src; vb_i32 z = o ? vb_objptr(o, 0) : 0; memcpy(d, &z, 4); break; }
 #else
-    case VBK_OBJ: { vb_i32 z = 0; memcpy(d, &z, 4); break; }
+    /* (Phase 62c) the same in the program's own memory - the VB6 layout of VarPtr(t) for CopyMemory, a callback's
+       ByRef Type: SimplyVBUnit's lightweight enumerator in a win32 program; a Type for a DLL of Windows: 0 as before */
+    case VBK_OBJ: {
+        vb_i32 z = 0;
+        if (udt_objmem) { vbobj o = *(vbobj const *)src; z = o ? vb_objptr(o, 0) : 0; }
+        memcpy(d, &z, 4);
+        break;
+    }
 #endif
     case VBK_FSTR: {
         const vbs *v = (const vbs *)src;
@@ -4479,8 +4529,10 @@ static void get_value(vb_i32 kind, vb_i32 fixlen, const vb_udt *u, char *dstv, c
         break;
     }
     case VBK_UDT: if (u) udt_get(u, dstv, buf, boff); break;
-#ifndef _WIN32
     case VBK_OBJ: {
+#ifdef _WIN32
+        if (!udt_objmem) break;                 /* (Windows: in the program's own memory only - Phase 62c) */
+#endif
         /* the ObjPtr in the memory (put_value): another number there is what the procedure wrote - ZeroMemory
            ByVal VarPtr(Wrapper) clears the variable without a Release (the memory keeps the reference, as in
            VB6); a callback's ByRef Type (vb_cb_udt_in) gets the object with a reference of its own, which its
@@ -4497,7 +4549,6 @@ static void get_value(vb_i32 kind, vb_i32 fixlen, const vb_udt *u, char *dstv, c
         if (udt_cb_in) vb_oset(o, t); else *o = t;
         break;
     }
-#endif
     default: break;                             /* Strings: after, from their buffers */
     }
 }
@@ -4512,17 +4563,91 @@ static char *cb_addr(vb_i64 addr, vb_i32 size)
     if (sizeof(void *) == 4) return (char *)(uintptr_t)(vb_u32)addr;   /* 32-bit Windows: the address itself */
     return 0;
 }
+/* (Phase 62c) the callbacks that run: the program's copy of a ByRef Type, the caller's address and its bytes when the
+   callback began. Windows: VarPtr(This) of that parameter is the caller's address, as in VB6 (SimplyVBUnit's
+   lightweight enumerator: QueryInterface's pvObj = VarPtr(This), Delete's CoTaskMemFree VarPtr(This) - the address of
+   the copy went to ole32's CoTaskMemFree before) */
+typedef struct { const void *local; const vb_udt *u; vb_i32 addr, sz; char *snap; } cb_alias;
+static cb_alias cbal[32];
+static int ncbal;
+static void cbal_drop(int k) { free(cbal[k].snap); for (int j = k; j + 1 < ncbal; j++) cbal[j] = cbal[j + 1]; ncbal--; }
 void vb_cb_udt_in(const vb_udt *u, void *dst, vb_i32 addr)
 {
     vb_i32 al, sz = udt_size(u, (const char *)dst, &al);
     char *p = cb_addr(addr, sz);
-    if (p) { udt_cb_in = 1; udt_get(u, (char *)dst, p, 0); udt_cb_in = 0; }
+    if (p) { udt_cb_in = 1; udt_objmem = 1; udt_get(u, (char *)dst, p, 0); udt_cb_in = 0; udt_objmem = 0; }
+    for (int k = ncbal - 1; k >= 0; k--) if (cbal[k].local == dst) cbal_drop(k);   /* (one left by an error) */
+    if (ncbal == 32) cbal_drop(0);
+    cb_alias *c = &cbal[ncbal++];
+    c->local = dst; c->u = u; c->addr = addr; c->sz = p && sz > 0 ? sz : 0;
+    c->snap = c->sz ? (char *)malloc((size_t)c->sz) : 0;
+    if (c->snap) memcpy(c->snap, p, (size_t)c->sz); else c->sz = 0;
+}
+/* (Phase 62c) only what the procedure changed goes back (the bytes that differ from the caller's memory when the
+   callback began): that memory may be read-only - the IID a QueryInterface of the program gets ByRef (riid As VBGUID)
+   is a constant of the caller - or freed by the procedure itself (Delete: CoTaskMemFree VarPtr(This)), and VB6 writes
+   nothing there unless the procedure does */
+/* an object field of the caller's memory the procedure changed (Set This.UserEnum = Nothing): the reference that memory
+   held goes, the new object gets one - as VB6's Set does in that memory (the copy's own references are its own) */
+static void udt_objref_move(const vb_udt *u, const char *src, const char *oldb, const char *newb, vb_i32 base, int depth)
+{
+    vb_i32 off = 0;
+    for (int i = 0; u && i < u->nfields && depth < 8; i++) {
+        const vb_ufield *f = &u->fields[i];
+        vb_i32 a, cnt, sz = field_size(f, src, &a, &cnt);
+        if (f->kind == VBK_UDT && f->arr == 0) sz = udt_size(f->udt, src + f->offset, &a);
+        off = (off + a - 1) / a * a;
+        if (f->arr == 0 && f->kind == VBK_OBJ) {
+            vb_i32 was, now;
+            memcpy(&was, oldb + base + off, 4); memcpy(&now, newb + base + off, 4);
+            if (was != now) {
+                vbobj n = now ? objptr_obj(now) : 0, o = was ? objptr_obj(was) : 0;
+                if (n) vb_oaddref(n);
+                if (o) vb_orelease(o);          /* (may run its Class_Terminate) */
+            }
+        } else if (f->arr == 0 && f->kind == VBK_UDT && f->udt)
+            udt_objref_move(f->udt, src + f->offset, oldb, newb, base + off, depth + 1);
+        off += sz;
+    }
 }
 void vb_cb_udt_out(const vb_udt *u, const void *src, vb_i32 addr)
 {
     vb_i32 al, sz = udt_size(u, (const char *)src, &al);
+    int k = ncbal - 1;
+    while (k >= 0 && cbal[k].local != src) k--;
+    char *snap = k >= 0 && cbal[k].sz == sz ? cbal[k].snap : 0;
+    char *t = sz > 0 && snap ? (char *)malloc((size_t)sz + 16) : 0;
+    if (t) {                                    /* the Type as the procedure left it, in the caller's layout */
+        memcpy(t, snap, (size_t)sz);
+        udt_objmem = 1;
+        udt_put(u, (const char *)src, t, 0, 0);
+        udt_objmem = 0;
+        udt_objref_move(u, (const char *)src, snap, t, 0, 0);
+    }
+#ifdef _WIN32
+    if (cb_was_freed(addr)) { free(t); if (k >= 0) cbal_drop(k); return; }
+#endif
     char *p = cb_addr(addr, sz);
-    if (p) udt_put(u, (const char *)src, p, 0, 0);
+    if (!t) {
+        if (p) { udt_objmem = 1; udt_put(u, (const char *)src, p, 0, 0); udt_objmem = 0; }
+        if (k >= 0) cbal_drop(k);
+        return;
+    }
+    if (p)
+        for (vb_i32 i = 0; i < sz; i++)
+            if (t[i] != snap[i]) p[i] = t[i];
+    free(t);
+    cbal_drop(k);
+}
+/* VarPtr of a callback's ByRef Type parameter: the caller's address (Windows, Phase 62c); 0 if p is no such copy */
+static vb_i32 cb_alias_of(const void *p, const vb_udt *u)
+{
+#ifdef _WIN32
+    for (int k = ncbal - 1; k >= 0; k--) if (cbal[k].local == p && cbal[k].u == u) return cbal[k].addr;
+#else
+    (void)p; (void)u;
+#endif
+    return 0;
 }
 /* a record parameter of a vtable of the program a COM object calls (com.c vb_comvt_call: DrawGlyphRun of
    IDWriteTextRenderer gets a DWRITE_GLYPH_RUN *): the Type from / into the memory of the caller, in the VB6 layout */
@@ -4671,6 +4796,7 @@ static void marshal_out(vb_dllarg *argv, marg *ms, int n)
  * gets the bytes of VB6 there (call(): GetMem8 c, ByVal VarPtr(IID) + 8 of a UUID of The trick's Direct2D modules) */
 vb_i32 vb_varptr_udt(const void *p, vb_i32 size, const vb_udt *u)
 {
+    { vb_i32 a = p && u && ncbal ? cb_alias_of(p, u) : 0; if (a) return a; }   /* (a callback's ByRef Type) */
     if (!p || !u || udt_flat(u)) return map_addr(p, size);
     fstr_wide = 1;
     vb_i32 al, vs = udt_size(u, (const char *)p, &al);
@@ -4710,7 +4836,9 @@ static char *layout_copy(const amap *m, vb_i32 *len, vb_i32 *one, mstrs *ms)
     fstr_wide = 1;
     vb_i32 vs = udt_size(m->u, m->real, &al);
     char *buf = vs > 0 ? (char *)calloc(1, (size_t)vs * n + 16) : 0;
+    udt_objmem = 1;
     for (vb_i32 k = 0; buf && k < n; k++) udt_put(m->u, m->real + (size_t)k * m->esz, buf, k * vs, ms);
+    udt_objmem = 0;
     fstr_wide = 0;
     *len = vs * n; *one = vs;
     return buf;
@@ -4718,9 +4846,9 @@ static char *layout_copy(const amap *m, vb_i32 *len, vb_i32 *one, mstrs *ms)
 static void layout_back(const amap *m, const char *buf, vb_i32 one)
 {
     vb_i32 n = m->n > 0 ? m->n : 1;
-    fstr_wide = 1;
+    fstr_wide = 1; udt_objmem = 1;
     for (vb_i32 k = 0; k < n; k++) udt_get(m->u, m->real + (size_t)k * m->esz, buf, k * one);
-    fstr_wide = 0;
+    fstr_wide = 0; udt_objmem = 0;
 }
 /* the memory at a number for a procedure of the runtime that reads it as VB6's (D3D11_SUBRESOURCE_DATA.pSysMem): a
    Type not in its VB6 layout as a copy in that layout (*owned: to free() after; its Strings are not there), any other
@@ -4924,10 +5052,8 @@ vbvar *vb_cb_var(vb_i32 addr, vbvar *tmp)
 {
     *tmp = vb_v_empty();
     if (!addr) return tmp;
-#ifndef _WIN32
-    amap *m = map_find(addr, 1);
+    amap *m = map_find(addr, 1);                /* (Windows too since Phase 62c: lw_fill of a win32 program) */
     if (m && m->kind == 6 && m->fake == addr) return (vbvar *)m->real;
-#endif
     char *p = cb_addr(addr, 16);
     if (p) { mvar mm; memset(&mm, 0, sizeof mm); mm.v = tmp; memcpy(mm.buf, p, 16); var_get(&mm); }
     return tmp;
@@ -5547,6 +5673,10 @@ bstr_done:
 #if defined(_WIN32) && defined(__i386__)
 copied:
 #endif
+#ifdef _WIN32
+    if (realcall && d->entry && (name_is(d->entry, "CoTaskMemAlloc") || name_is(d->entry, "CoTaskMemRealloc")) && r)
+        cb_unfree((vb_i32)r);                   /* (the block is in use again: Phase 62c) */
+#endif
     if (tprint) { fprintf(stderr, "  = %lld (error %d)\n", (long long)r, (int)vb_lastdllerr); fflush(stderr); }
 #ifdef _WIN32
     if (realcall) vb_dll_real_depth--;
@@ -5590,6 +5720,12 @@ copied:
                 if (slot[i] != argv[i].i) vb_oset(ov, slot[i] ? vb_com_from_unk((void *)(intptr_t)slot[i]) : 0);
             }
 #ifdef _WIN32
+            /* (Phase 62c) the block of a lightweight object the program made (ObjectPtr(CreateEnumerator) = This of
+               SimplyVBUnit's modIEnumerator, a vtable of its AddressOf procedures): that object, as on Linux - taken
+               for an interface of COM its own QueryInterface wrote the IID back into read-only memory (a crash) */
+            else if (slot[i] != argv[i].i && slot[i] && !objptr_obj(nv) && lw_slot(nv, 0) &&
+                     vb_callback_fn(lw_slot(nv, 0)))
+                *ov = lw_new(nv);
             /* an interface pointer of COM a DLL of Windows gave (PSGetPropertyDescription(key, riid, ppd): propsys
                of fafalone's ucShellBrowse), not an ObjPtr of the program: the object of COM (no AddRef, VB6) */
             else if (slot[i] != argv[i].i && slot[i] && (!vb_ptr_try(nv, 1) || com_ptr_like(slot[i])))
@@ -5603,7 +5739,16 @@ copied:
                was a crash) */
             else if (nv != (vb_i32)argv[i].i) obj_put_ptr(ov, nv);
 #else
-            else if (nv != (vb_i32)argv[i].i) *ov = nv ? (vbobj)vb_ptr_resolve(nv, 1) : 0;
+            else if (nv != (vb_i32)argv[i].i) {
+                /* an object's ObjPtr: that object; (Phase 62c) other memory of the program (SimplyVBUnit's ArrayProxy:
+                   ObjectPtr(.This) = VarPtr(.pVTable), whose Release is in the Type's VB6 layout only): Nothing, as on
+                   Linux - that memory was taken for an object, and the Type's end released it (a crash) */
+                vbobj po = nv ? objptr_obj(nv) : 0;
+                amap *mm = nv && !po ? map_find(nv, 1) : 0;
+                if (po || !nv) *ov = po;
+                else if (mm && mm->kind != 5) *ov = 0;
+                else *ov = (vbobj)vb_ptr_resolve(nv, 1);
+            }
 #endif
             argv[i].kind = VBD_OREF; argv[i].p = ov; argv[i].s = 0;
             continue;
@@ -5884,10 +6029,8 @@ vbobj vb_com_as(vbobj o, const char *iid)
 {
     vbobj p = vb_oid(o);
     if (!p || vb_errpend || p->ext) return o;
-#ifndef _WIN32
     if (p->cls == &CLS_LWOBJ) return o;         /* (an interface the program built itself - a vtable of AddressOf
                                                    procedures in memory: Krool's IRichEditOleCallback - is its own) */
-#endif
     if (!vb_typeof_iid(p, iid)) {
         /* the OLE interfaces of a UserControl (and a form) of VB6, which every ActiveX control has: Set IPAO = Me
            of vbAccelerator's controls (the IOleInPlaceActiveObject hook of Mike Gainer / Matt Curland) - the object

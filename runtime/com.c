@@ -984,6 +984,108 @@ static void com_names(comobj *c, DISPID id, WCHAR *m, WCHAR *o, int cap)
     }
 }
 
+/* ---------------------------------------------------------------- (Phase 62c) the Err object a component made with
+ * VB6 shares with its host. In VB6 a program and the .ocx / .dll it loads use one Err object (msvbvm60's, per
+ * thread): the control's own On Error code leaves Err.Number 9 after vbaListView6's ListItems.Exists("K9"), and the
+ * program reads 9 (oracle DEV-62b/x62e "items ... 9"). Here the program's Err is the runtime's, so around a call of a
+ * method of an object whose code is in such a module (its vtable is in a module that imports MSVBVM60.DLL, loaded in
+ * this process) the two are kept in step: before the call msvbvm60's Err is cleared when the program's is 0 (Err.Clear
+ * of the program clears the shared one in VB6); after it, what the call left in msvbvm60's Err (rtcErrObj, the Err of
+ * that runtime: Number, Source, Description) goes into the program's Err - only when the call changed it. */
+static int vb6_module(const void *code)
+{
+    static struct { HMODULE m; int vb6; } seen[16];
+    static int nseen;
+    HMODULE m = 0;
+    if (!code || !GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                     (LPCSTR)code, &m) || !m)
+        return 0;
+    for (int i = 0; i < nseen; i++) if (seen[i].m == m) return seen[i].vb6;
+    int vb6 = 0;
+    const unsigned char *b = (const unsigned char *)m;
+    const IMAGE_DOS_HEADER *dh = (const IMAGE_DOS_HEADER *)b;
+    if (dh->e_magic == IMAGE_DOS_SIGNATURE) {
+        const IMAGE_NT_HEADERS *nh = (const IMAGE_NT_HEADERS *)(b + dh->e_lfanew);
+        const IMAGE_DATA_DIRECTORY *dd = &nh->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+        if (nh->Signature == IMAGE_NT_SIGNATURE && dd->VirtualAddress && dd->Size) {
+            const IMAGE_IMPORT_DESCRIPTOR *id = (const IMAGE_IMPORT_DESCRIPTOR *)(b + dd->VirtualAddress);
+            for (; id->Name && !vb6; id++) vb6 = !lstrcmpiA((const char *)(b + id->Name), "MSVBVM60.DLL");
+        }
+    }
+    if (nseen < 16) { seen[nseen].m = m; seen[nseen].vb6 = vb6; nseen++; }
+    return vb6;
+}
+static IDispatch *vb6_errobj(DISPID *num)
+{
+    HMODULE vm = GetModuleHandleA("msvbvm60.dll");
+    if (!vm) return 0;
+    static IUnknown *(WINAPI *errobj)(void);
+    if (!errobj) { FARPROC f = GetProcAddress(vm, "rtcErrObj"); memcpy(&errobj, &f, sizeof f); }
+    IUnknown *u = errobj ? errobj() : 0;       /* (no reference of its own: VB6's code takes one with __vbaObjSet) */
+    IDispatch *d = 0;
+    if (!u || FAILED(IUnknown_QueryInterface(u, &g_IID_IDispatch, (void **)&d)) || !d) return 0;
+    LPOLESTR nm = L"Number";
+    if (FAILED(IDispatch_GetIDsOfNames(d, &g_IID_NULL, &nm, 1, LOCALE_USER_DEFAULT, num))) { IDispatch_Release(d); return 0; }
+    return d;
+}
+static int vb6_err_get(IDispatch *e, DISPID id, VARIANT *out)
+{
+    DISPPARAMS dp = { 0, 0, 0, 0 };
+    ole.VariantInit(out);
+    return SUCCEEDED(IDispatch_Invoke(e, id, &g_IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_PROPERTYGET, &dp, out, 0, 0));
+}
+static vb_i32 vb6_err_number(IDispatch *e, DISPID num)
+{
+    VARIANT v;
+    if (!vb6_err_get(e, num, &v)) return 0;
+    vb_i32 n = v.vt == VT_I4 ? v.lVal : v.vt == VT_I2 ? v.iVal : 0;
+    ole.VariantClear(&v);
+    return n;
+}
+static vbs vb6_err_text(IDispatch *e, const wchar_t *name)
+{
+    LPOLESTR nm = (LPOLESTR)name;
+    DISPID id;
+    VARIANT v;
+    vbs s = vb_stmp(0);
+    if (SUCCEEDED(IDispatch_GetIDsOfNames(e, &g_IID_NULL, &nm, 1, LOCALE_USER_DEFAULT, &id)) && vb6_err_get(e, id, &v)) {
+        if (v.vt == VT_BSTR) s = vbs_of(v.bstrVal);
+        ole.VariantClear(&v);
+    }
+    return s;
+}
+typedef struct { IDispatch *e; DISPID num; vb_i32 before; } vb6sync;
+static void vb6_err_enter(const void *iface, vb6sync *x)
+{
+    x->e = 0;
+    if (!iface || !GetModuleHandleA("msvbvm60.dll") || !vb6_module(*(void *const *)iface)) return;
+    if (!(x->e = vb6_errobj(&x->num))) return;
+    x->before = vb6_err_number(x->e, x->num);
+    if (x->before && !vb_err_number()) {        /* the program's Err.Clear: the shared one too */
+        LPOLESTR nm = L"Clear";
+        DISPID cl;
+        DISPPARAMS dp = { 0, 0, 0, 0 };
+        if (SUCCEEDED(IDispatch_GetIDsOfNames(x->e, &g_IID_NULL, &nm, 1, LOCALE_USER_DEFAULT, &cl)))
+            IDispatch_Invoke(x->e, cl, &g_IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_METHOD, &dp, 0, 0, 0);
+        x->before = 0;
+    }
+}
+static void vb6_err_leave(vb6sync *x)
+{
+    if (!x->e) return;
+    vb_i32 n = vb6_err_number(x->e, x->num);
+    if (n != x->before && !vb_errpend) {
+        if (getenv("VBRT_TRACE")) fprintf(stderr, "com: msvbvm60's Err.Number %d -> %d (the program's Err)\n", (int)x->before, (int)n);
+        vb_err_set_number(n);
+        if (n) {
+            vb_err_set_source(vb6_err_text(x->e, L"Source"));
+            vb_err_set_description(vb6_err_text(x->e, L"Description"));
+        }
+    }
+    IDispatch_Release(x->e);
+    x->e = 0;
+}
+
 static vbvar com_invoke(comobj *c, DISPID id, WORD flags, vb_i32 argc, vbvar *argv, int byref)
 {
     int early = com_early;                      /* (a call made by an event inside this one is not) */
@@ -1045,6 +1147,8 @@ static vbvar com_invoke(comobj *c, DISPID id, WORD flags, vb_i32 argc, vbvar *ar
     IDispatch_AddRef(c->disp);
     extern void vb_mts_trace(const char *fmt, ...);
     vb_mts_trace("com_invoke %p id %ld flags %d argc %d", (void *)c->disp, (long)id, (int)flags, (int)argc);
+    vb6sync v6;                                 /* (Phase 62c: the Err of a component made with VB6) */
+    vb6_err_enter(c->disp, &v6);
     HRESULT hr = IDispatch_Invoke(c->disp, id, &g_IID_NULL, LOCALE_USER_DEFAULT, flags, &dp,
                                   (flags & (DISPATCH_PROPERTYPUT | DISPATCH_PROPERTYPUTREF)) ? 0 : &res, &ei, &argerr);
     if (hr == DISP_E_MEMBERNOTFOUND && (flags & DISPATCH_PROPERTYPUTREF)) {   /* Set of a property that has only Let */
@@ -1052,6 +1156,7 @@ static vbvar com_invoke(comobj *c, DISPID id, WORD flags, vb_i32 argc, vbvar *ar
         hr = IDispatch_Invoke(c->disp, id, &g_IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_PROPERTYPUT, &dp, 0, &ei, &argerr);
     }
     COM_FNCLEX();                               /* (as after DispCallFunc: vb_com_call) */
+    if (SUCCEEDED(hr)) vb6_err_leave(&v6); else if (v6.e) { IDispatch_Release(v6.e); v6.e = 0; }
     vb_mts_trace("com_invoke %p id %ld -> %08lx res %d", (void *)c->disp, (long)id, (unsigned long)hr, (int)res.vt);
     IDispatch_Release(c->disp);
     if (getenv("VBRT_TRACE")) {
@@ -1307,6 +1412,9 @@ typedef struct ccw {
     int pinned;                                 /* ObjPtr gave it out: it lives as long as the object (vb_objptr_own) */
 } ccw;
 static ccw *ccws;                               /* one wrapper for each object */
+#ifndef _WIN64
+static const vb_comvt *app_iface(void);         /* (Phase 62c: App as VB6's _App) */
+#endif
 char *vb_com_stack_enter(unsigned long *tid);   /* (below: the stack of the client's thread) */
 void vb_com_stack_leave(char *old, unsigned long tid);
 
@@ -1353,6 +1461,11 @@ static HRESULT STDMETHODCALLTYPE ccw_qi(IDispatch *This, REFIID riid, void **pv)
     if (!found && vb_com_own_default && vb_com_classinfo_hook && (IsEqualGUID(riid, &iid_pci) || IsEqualGUID(riid, &iid_pci2)) &&
         !stdole_ti_kind(w->obj))
         found = &pci_cv;                        /* (a server's: IProvideClassInfo2; not of a Font / Picture) */
+#ifndef _WIN64
+    /* (Phase 62c) App as VB6's _App, for a component made with VB6 that takes it typed (app_iface below) */
+    static const IID iid_app6 = { 0x33AD4F79, 0x6699, 0x11CF, { 0xB7, 0x0C, 0x00, 0xAA, 0x00, 0x60, 0xD3, 0x93 } };
+    if (!found && IsEqualGUID(riid, &iid_app6) && w->obj == vb_oid(vb_app_obj())) found = app_iface();
+#endif
     static const IID iid_enumv = { 0x00020404, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
     if (IsEqualGUID(riid, &iid_enumv)) {        /* For Each of a client over a Collection of ours */
         *pv = ccw_enum(w->obj);
@@ -1960,6 +2073,157 @@ static vb_i32 VB_STDCALL pci_guid(void *t, DWORD kind, GUID *g)
 static void *const pci_vtbl[] = { (void *)vb_comvt_qi, (void *)vb_comvt_addref, (void *)vb_comvt_release,
                                   (void *)pci_classinfo, (void *)pci_guid };
 static const vb_comvt pci_cv = { "{A6BC3AC0-DBAA-11CE-9DE3-00AA004BB851}", 0, 0, 0, pci_vtbl };
+
+#ifndef _WIN64
+/* (Phase 62c) App as VB6's _App ({33AD4F79-6699-11CF-B70C-00AA0060D393}, VB6.OLB): a component made with VB6 takes it
+ * typed (SimplyVBUnit.Component.ocx: Friend Sub Init(ByVal Info As App) after UIRunner1.Init(App) - error 13 when App
+ * gave only IDispatch) and calls its members through the vtable at VB6's offsets (Path 80, EXEName 88, ...; the
+ * slots VB6 keeps for itself in between answer E_NOTIMPL). Each member asks the program's App object by name; its
+ * IDispatch is the App object's own (the CCW's names). */
+static HRESULT app_err(void)
+{
+    vb_i32 e = vb_err_number_pending();
+    vb_err_clear_pending();
+    return (HRESULT)(0x800A0000u | (vb_u32)(e & 0xFFFF));
+}
+static HRESULT app_get(void *t, const char *nm, VARTYPE vt, void *out)
+{
+    if (!out) return E_POINTER;
+    void *stash = vb_err_stash();
+    vb_i32 m = vb_mark();
+    vbvar r = vb_late_o(((tearoff *)t)->owner->obj, nm, VBM_GET, 0, 0);
+    HRESULT hr = S_OK;
+    VARIANT v, c;
+    ole.VariantInit(&v); ole.VariantInit(&c);
+    if (vb_errpend) hr = app_err();
+    else if (!to_variant(r, &v) || FAILED(hr = ole.VariantChangeType(&c, &v, 0, vt))) { if (hr == S_OK) hr = DISP_E_TYPEMISMATCH; }
+    else switch (vt) {
+        case VT_BSTR: *(BSTR *)out = c.bstrVal; c.vt = VT_EMPTY; break;
+        case VT_BOOL: *(VARIANT_BOOL *)out = c.boolVal; break;
+        case VT_I2: *(SHORT *)out = c.iVal; break;
+        default: *(LONG *)out = c.lVal; break;
+    }
+    ole.VariantClear(&v); ole.VariantClear(&c);
+    vb_vfree(&r);
+    vb_release(m);
+    vb_err_unstash(stash);
+    return hr;
+}
+static HRESULT app_let(void *t, const char *nm, vbvar val)
+{
+    void *stash = vb_err_stash();
+    vb_i32 m = vb_mark();
+    vb_late_o(((tearoff *)t)->owner->obj, nm, VBM_LET, 1, &val);
+    HRESULT hr = vb_errpend ? app_err() : S_OK;
+    vb_vfree(&val);
+    vb_release(m);
+    vb_err_unstash(stash);
+    return hr;
+}
+#define APP_GET(f, nm, vt, ct) static vb_i32 VB_STDCALL f(void *t, ct *r) { return app_get(t, nm, vt, r); }
+APP_GET(app_path, "path", VT_BSTR, BSTR)
+APP_GET(app_exename, "exename", VT_BSTR, BSTR)
+APP_GET(app_title, "title", VT_BSTR, BSTR)
+APP_GET(app_previnstance, "previnstance", VT_BOOL, VARIANT_BOOL)
+APP_GET(app_startmode, "startmode", VT_I2, SHORT)
+APP_GET(app_taskvisible, "taskvisible", VT_BOOL, VARIANT_BOOL)
+APP_GET(app_osbt, "oleserverbusytimeout", VT_I4, LONG)
+APP_GET(app_osbmtitle, "oleserverbusymsgtitle", VT_BSTR, BSTR)
+APP_GET(app_osbmtext, "oleserverbusymsgtext", VT_BSTR, BSTR)
+APP_GET(app_osbre, "oleserverbusyraiseerror", VT_BOOL, VARIANT_BOOL)
+APP_GET(app_orpt, "olerequestpendingtimeout", VT_I4, LONG)
+APP_GET(app_orpmtitle, "olerequestpendingmsgtitle", VT_BSTR, BSTR)
+APP_GET(app_orpmtext, "olerequestpendingmsgtext", VT_BSTR, BSTR)
+APP_GET(app_major, "major", VT_I2, SHORT)
+APP_GET(app_minor, "minor", VT_I2, SHORT)
+APP_GET(app_revision, "revision", VT_I2, SHORT)
+APP_GET(app_comments, "comments", VT_BSTR, BSTR)
+APP_GET(app_company, "companyname", VT_BSTR, BSTR)
+APP_GET(app_filedesc, "filedescription", VT_BSTR, BSTR)
+APP_GET(app_copyright, "legalcopyright", VT_BSTR, BSTR)
+APP_GET(app_trademarks, "legaltrademarks", VT_BSTR, BSTR)
+APP_GET(app_product, "productname", VT_BSTR, BSTR)
+APP_GET(app_hinstance, "hinstance", VT_I4, LONG)
+APP_GET(app_nonmodal, "nonmodalallowed", VT_BOOL, VARIANT_BOOL)
+APP_GET(app_logpath, "logpath", VT_BSTR, BSTR)
+APP_GET(app_logmode, "logmode", VT_I4, LONG)
+APP_GET(app_unattended, "unattendedapp", VT_BOOL, VARIANT_BOOL)
+APP_GET(app_threadid, "threadid", VT_I4, LONG)
+APP_GET(app_helpfile, "helpfile", VT_BSTR, BSTR)
+APP_GET(app_retained, "retainedproject", VT_BOOL, VARIANT_BOOL)
+#undef APP_GET
+static vb_i32 VB_STDCALL app_let_title(void *t, BSTR s) { return app_let(t, "title", vb_v_s(vbs_of(s))); }
+static vb_i32 VB_STDCALL app_let_helpfile(void *t, BSTR s) { return app_let(t, "helpfile", vb_v_s(vbs_of(s))); }
+static vb_i32 VB_STDCALL app_let_taskvisible(void *t, VARIANT_BOOL b) { return app_let(t, "taskvisible", vb_v_bool(b ? -1 : 0)); }
+static vb_i32 VB_STDCALL app_let_osbt(void *t, LONG n) { return app_let(t, "oleserverbusytimeout", vb_v_l(n)); }
+static vb_i32 VB_STDCALL app_let_osbmtitle(void *t, BSTR s) { return app_let(t, "oleserverbusymsgtitle", vb_v_s(vbs_of(s))); }
+static vb_i32 VB_STDCALL app_let_osbmtext(void *t, BSTR s) { return app_let(t, "oleserverbusymsgtext", vb_v_s(vbs_of(s))); }
+static vb_i32 VB_STDCALL app_let_osbre(void *t, VARIANT_BOOL b) { return app_let(t, "oleserverbusyraiseerror", vb_v_bool(b ? -1 : 0)); }
+static vb_i32 VB_STDCALL app_let_orpt(void *t, LONG n) { return app_let(t, "olerequestpendingtimeout", vb_v_l(n)); }
+static vb_i32 VB_STDCALL app_let_orpmtitle(void *t, BSTR s) { return app_let(t, "olerequestpendingmsgtitle", vb_v_s(vbs_of(s))); }
+static vb_i32 VB_STDCALL app_let_orpmtext(void *t, BSTR s) { return app_let(t, "olerequestpendingmsgtext", vb_v_s(vbs_of(s))); }
+static vb_i32 VB_STDCALL app_startlogging(void *t, BSTR target, LONG modes)
+{
+    void *stash = vb_err_stash();
+    vb_i32 m = vb_mark();
+    vbvar a[2] = { vb_v_s(vbs_of(target)), vb_v_l(modes) };
+    vb_late_o(((tearoff *)t)->owner->obj, "startlogging", VBM_METHOD, 2, a);
+    HRESULT hr = vb_errpend ? app_err() : S_OK;
+    vb_vfree(&a[0]);
+    vb_release(m);
+    vb_err_unstash(stash);
+    return hr;
+}
+static vb_i32 VB_STDCALL app_logevent(void *t, BSTR buf, VARIANT evtype)
+{
+    void *stash = vb_err_stash();
+    vb_i32 m = vb_mark();
+    vbvar a[2] = { vb_v_s(vbs_of(buf)), from_variant(&evtype) };
+    vb_late_o(((tearoff *)t)->owner->obj, "logevent", VBM_METHOD, 2, a);
+    HRESULT hr = vb_errpend ? app_err() : S_OK;
+    vb_vfree(&a[0]); vb_vfree(&a[1]);
+    vb_release(m);
+    vb_err_unstash(stash);
+    return hr;
+}
+static vb_i32 VB_STDCALL app_tic(void *t, UINT *n)
+{ IDispatch *d = (IDispatch *)((tearoff *)t)->owner; return d->lpVtbl->GetTypeInfoCount(d, n); }
+static vb_i32 VB_STDCALL app_ti(void *t, UINT i, LCID lcid, ITypeInfo **ti)
+{ IDispatch *d = (IDispatch *)((tearoff *)t)->owner; return d->lpVtbl->GetTypeInfo(d, i, lcid, ti); }
+static vb_i32 VB_STDCALL app_ids(void *t, REFIID riid, LPOLESTR *names, UINT n, LCID lcid, DISPID *ids)
+{ IDispatch *d = (IDispatch *)((tearoff *)t)->owner; return d->lpVtbl->GetIDsOfNames(d, riid, names, n, lcid, ids); }
+static vb_i32 VB_STDCALL app_invoke(void *t, DISPID id, REFIID riid, LCID lcid, WORD fl, DISPPARAMS *dp, VARIANT *res,
+                                    EXCEPINFO *ei, UINT *ae)
+{ IDispatch *d = (IDispatch *)((tearoff *)t)->owner; return d->lpVtbl->Invoke(d, id, riid, lcid, fl, dp, res, ei, ae); }
+static void *app_vtbl[81];
+static vb_comvt app_cv = { "{33AD4F79-6699-11CF-B70C-00AA0060D393}", 0, 0, 0, 0 };
+static const vb_comvt *app_iface(void)
+{
+    if (!app_cv.vtbl) {
+        static const struct { int off; void *fn; } at[] = {
+            { 80, (void *)app_path }, { 88, (void *)app_exename }, { 96, (void *)app_title }, { 100, (void *)app_let_title },
+            { 104, (void *)app_previnstance }, { 112, (void *)app_startmode }, { 120, (void *)app_taskvisible },
+            { 124, (void *)app_let_taskvisible }, { 128, (void *)app_osbt }, { 132, (void *)app_let_osbt },
+            { 136, (void *)app_osbmtitle }, { 140, (void *)app_let_osbmtitle }, { 144, (void *)app_osbmtext },
+            { 148, (void *)app_let_osbmtext }, { 152, (void *)app_osbre }, { 156, (void *)app_let_osbre },
+            { 160, (void *)app_orpt }, { 164, (void *)app_let_orpt }, { 168, (void *)app_orpmtitle },
+            { 172, (void *)app_let_orpmtitle }, { 176, (void *)app_orpmtext }, { 180, (void *)app_let_orpmtext },
+            { 184, (void *)app_major }, { 192, (void *)app_minor }, { 200, (void *)app_revision }, { 208, (void *)app_comments },
+            { 216, (void *)app_company }, { 224, (void *)app_filedesc }, { 232, (void *)app_copyright },
+            { 240, (void *)app_trademarks }, { 248, (void *)app_product }, { 256, (void *)app_hinstance },
+            { 264, (void *)app_nonmodal }, { 272, (void *)app_logpath }, { 280, (void *)app_logmode },
+            { 288, (void *)app_unattended }, { 296, (void *)app_threadid }, { 304, (void *)app_helpfile },
+            { 308, (void *)app_let_helpfile }, { 312, (void *)app_startlogging }, { 316, (void *)app_logevent },
+            { 320, (void *)app_retained } };
+        app_vtbl[0] = (void *)vb_comvt_qi; app_vtbl[1] = (void *)vb_comvt_addref; app_vtbl[2] = (void *)vb_comvt_release;
+        app_vtbl[3] = (void *)app_tic; app_vtbl[4] = (void *)app_ti; app_vtbl[5] = (void *)app_ids; app_vtbl[6] = (void *)app_invoke;
+        for (int i = 7; i < 81; i++) app_vtbl[i] = (void *)vb_comvt_pad;
+        for (size_t k = 0; k < sizeof at / sizeof at[0]; k++) app_vtbl[at[k].off / 4] = at[k].fn;
+        app_cv.vtbl = (void *const *)app_vtbl;
+    }
+    return &app_cv;
+}
+#endif
 
 vbvar vb_com_notimpl(vbobj o, vb_i32 argc, vbvar *argv) { (void)o; (void)argc; (void)argv; vb_raise(445); return vb_v_empty(); }
 vb_i32 VB_STDCALL vb_comvt_pad(void *t) { (void)t; return E_NOTIMPL; }
@@ -2769,6 +3033,14 @@ void *vb_com_unk_of(vbobj o, const char *iid)   /* (the Variant only lends the o
     o = vb_oid(o);
     void *p = o && !vb_is_com(o) && vb_ownif ? vb_ownif->iface(o, iid) : 0;   /* the runtime's (DirectX 7) */
     if (p) { IUnknown_AddRef((IUnknown *)p); return p; }
+#ifndef _WIN64
+    {   /* (Phase 62c) a lightweight object the program made (a vtable of its AddressOf procedures in a block of its
+           own, dll.c lwobj): the block is the interface, as VB6 passes it */
+        extern vb_i32 vb_lw_addr(vbobj o);
+        vb_i32 lw = o ? vb_lw_addr(o) : 0;
+        if (lw) { p = (void *)(uintptr_t)(vb_u32)lw; IUnknown_AddRef((IUnknown *)p); return p; }
+    }
+#endif
     return o ? (void *)obj_as(vb_v_obj(o), iid) : 0;
 }
 void vb_com_unref(void *p) { if (p) IUnknown_Release((IUnknown *)p); }
@@ -2888,9 +3160,12 @@ vbvar vb_com_call(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 argc, vbvar 
             pp[n] = &pass[n];
         }
         VARIANT res; ole.VariantInit(&res);
+        vb6sync v6;                             /* (Phase 62c: the Err of a component made with VB6) */
+        vb6_err_enter(pif, &v6);
         HRESULT hr = DispCallFunc_(pif, (ULONG_PTR)d->slot * sizeof(void *), CC_STDCALL, VT_I4, (UINT)total, vts, pp, &res);
         COM_FNCLEX();                           /* the FPU's exception flags the method left: cleared, as VB6 does */
         if (SUCCEEDED(hr)) hr = (HRESULT)res.lVal;
+        if (SUCCEEDED(hr)) vb6_err_leave(&v6); else if (v6.e) { IDispatch_Release(v6.e); v6.e = 0; }
         if (FAILED(hr)) {
             IID ii;                             /* (VB6: ISupportErrorInfo first, for the interface of the call) */
             WCHAR iw[64];

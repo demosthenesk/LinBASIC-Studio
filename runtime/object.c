@@ -470,6 +470,21 @@ vbvar vb_late_o(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv
         vbvar r = own_dispatch(o, name, argc, argv, &found);
         if (found || vb_errpend) return r;
     }
+    /* (Phase 62c) a member of a dual interface of a type library the class Implements (IzStatic: Implements
+       SimplyVBUnitType.IzSyntaxHelper, Private Function IzSyntaxHelper_EqualTo): in VB6 the object reference a program
+       got As IzSyntaxHelper is that interface, whose IDispatch knows EqualTo - a late-bound Iz.EqualTo(2) of a test
+       class over a component's global (SimplyVBUnit built from source into the program) was error 438 */
+    for (int k = 0; c->comvts && c->comvts[k]; k++) {
+        const vb_comvt *cv = c->comvts[k];
+        if (!cv->dual) continue;
+        for (vb_i32 i = 0; i < cv->nslots; i++) {
+            const vb_comslot *s = &cv->slots[i];
+            if (s->fn && s->name && (s->kind & want) && strcmp(s->name, name) == 0) {
+                vb_oaddref(o); vb_otmp(o);
+                return s->fn(o, argc, argv);
+            }
+        }
+    }
     static int trace = -1;
     if (trace < 0) trace = getenv("VBRT_MONKEY") || getenv("VBRT_TRACE");
     if (trace) fprintf(stderr, "monkey: 438 member %s.%s (%s)\n", c->name ? c->name : "?", name,

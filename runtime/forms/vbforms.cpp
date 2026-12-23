@@ -5793,10 +5793,14 @@ static void unload_destroy(vbobj o)            /* the Unload event; then the for
     st->menubar = nullptr;
     std::vector<vbobj> ctls; ctls.swap(st->ctls);
     std::map<std::string, vbobj> names; names.swap(st->byname);
-    st->loaded = false; st->visible = false; st->unloading = false; st->active_child = nullptr;
+    /* (Phase 62c) the controls go while the form is still being unloaded: a user control's Hide / Terminate that reads
+       its Parent (SimplyVBUnit's UIRunner: SaveFormConfiguration reads mContainer.WindowState, Left, Width ...) does
+       not load the form again - VB6 does not (the program went on with a new instance of the form, never ending) */
+    st->visible = false; st->active_child = nullptr;
     if (mdi_live == o) mdi_live = nullptr;
     for (auto &kv : names) if (kv.second->cls == &CLS_ARRAY) vb_orelease(kv.second);
     for (vbobj co : ctls) vb_orelease(co);
+    st->loaded = false; st->visible = false; st->unloading = false; st->active_child = nullptr;
     auto it = std::find(loaded_forms.begin(), loaded_forms.end(), o);
     if (it != loaded_forms.end()) { loaded_forms.erase(it); vb_orelease(o); }   /* may run Form_Terminate */
     if (loaded_forms.empty() && running && app) QTimer::singleShot(0, []() { if (loaded_forms.empty()) app->quit(); });

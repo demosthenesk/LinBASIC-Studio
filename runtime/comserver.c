@@ -1013,10 +1013,14 @@ HRESULT WINAPI DllUnregisterServer(void)
  * (as regsvr32 for a DLL); started by the user: its Sub Main / startup form, then on while objects or forms are there.
  * (Oracle DEV-21/axexe: one process for MultiUse objects, which also serves the first SingleUse one; Command$ is
  * "-Embedding"; the process ends with its last object.) */
+/* (Phase 62c) while the program started by the user runs its Sub Main / forms (exe_user), the objects it gave to COM
+   going to 0 do not end it: SimplyVBUnit's UIRunner (an .ocx made with VB6) releases the program's test objects while
+   the form is open - the PostQuitMessage ended the forms' loop, and the program with it (VB6 goes on) */
+static volatile LONG exe_user;
 static void exe_count(int delta)                /* com.c: a CCW made (+1) or gone (-1) */
 {
     if (delta > 0) { InterlockedIncrement(&exe_objects); exe_served = 1; return; }
-    if (InterlockedDecrement(&exe_objects) <= 0 && locks <= 0 && exe_served) PostQuitMessage(0);
+    if (InterlockedDecrement(&exe_objects) <= 0 && locks <= 0 && exe_served && !exe_user) PostQuitMessage(0);
 }
 extern VB_IMPORT void (*vb_com_ccw_count_hook)(int delta);
 
@@ -1056,7 +1060,11 @@ int vb_comsrv_exe_main(int argc, char **argv, void (*standalone)(void))
         CoRegisterClassObject(&g, (IUnknown *)&fs[i], CLSCTX_LOCAL_SERVER,
                               (c->flags & VBC_SINGLE) ? REGCLS_SINGLEUSE : REGCLS_MULTIPLEUSE, &cookies[i]);
     }
-    if (!embedding && standalone) standalone();  /* (started by the user: Sub Main, the startup form) */
+    if (!embedding && standalone) {             /* (started by the user: Sub Main, the startup form) */
+        exe_user = 1;
+        standalone();
+        exe_user = 0;
+    }
     if (embedding || exe_objects > 0) {
         MSG m;
         while (GetMessageA(&m, 0, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageA(&m); }

@@ -951,3 +951,16 @@ Build of 'c121_len_parameter.exe' succeeded.
 Build of 'c122_len_static_local.exe' succeeded.
 4
 
+==== c123_lwenum 
+
+Build of 'c123_lwenum.exe' succeeded.
+1 Integer
+2 String
+3 Collection
+4 Double
+count 4 released 1
+again 8 released 2
+items terminate
+released 2
+done
+

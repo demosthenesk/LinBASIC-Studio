@@ -56,7 +56,15 @@
 > another `.ocx` does not have, as VB6 ("Method or data member not found": `vbalImageList1.Left`), when it has the
 > control's type library; `UserControl.Parent` inside such a control is the form; vbAccelerator's ListView, Column
 > TreeView and Drop-Down Form controls work. New Windows tests `tests/com` `f_olemenu`, `f_oledlg`, `f_axkeys`,
-> `f_x62e`, `f_frxvb` and `tests/ide` `t_axreg62w` (Components → Browse registers an `.ocx`). See
+> `f_x62e`, `f_frxvb` and `tests/ide` `t_axreg62w` (Components → Browse registers an `.ocx`). Then (Phase 62,
+> part 3): a control made with VB6 gets the program's **`App`** as VB6's own (`UIRunner1.Init(App)` of SimplyVBUnit's
+> `.ocx`, which takes it `As App`, runs the program's tests as in VB6); the **`Err`** a VB6-made control leaves with its
+> own error handling is the program's `Err` after the call, as with VB6 (they share one `Err` there: vbaListView6's
+> `ListItems.Exists` leaves 9); SimplyVBUnit **compiled from its source** into a 32-bit Windows program no longer
+> crashes (its lightweight enumerator, a block of `CoTaskMemAlloc` with a vtable of `AddressOf` procedures, is now
+> the same object on Windows as on Linux); an ActiveX EXE started by the user keeps running while its forms are
+> loaded; `For Each` lets its enumerator go when the loop ends, as VB6. New tests `tests/compile` `c123_lwenum`
+> and the Windows test `tests/com` `f_svu2`. See
 > [ActiveX controls of other .ocx files](#activex-controls-of-other-ocx-files) and
 > [The OLE container control](#the-ole-container-control).
 >
@@ -3721,7 +3729,8 @@ Checked against VB6 on Windows 7 32-bit (`tests/com` `f_fm20`, `f_fm20c`, `f_vba
 `vbalDropDownClient` and `vbalTitleBarModifier` (`vbalDDFm6.ocx`), the Windows Media Player control (`wmp.dll`) and
 the old Media Player (`msdxm.ocx`, which VB6 itself cannot load on Windows 7; a LinBASIC program hosts it); the
 compile-time check of the members against VB6's own (78 members of `vbalGrid` and `vbalImageList`). In the IDE on
-Windows, Components → Browse registered SimplyVBUnit's `.ocx` (`tests/ide` `t_axreg62w`, Windows 7 32-bit), and the
+Windows, Components → Browse registered SimplyVBUnit's `.ocx` (`tests/ide` `t_axreg62w`, Windows 7 32-bit), its
+`UIRunner` runs a program's tests as in VB6 (`tests/com` `f_svu2`: `UIRunner1.Init(App)`, Phase 62c), and the
 designer's helper works in the 64-bit IDE on Windows 7 64-bit (`t_ax62w`). These controls are 32-bit: a 64-bit
 program cannot load them (error 711, as Windows gives for any 32-bit DLL). See [Known differences](#known-differences)
 for what they do otherwise.
@@ -5883,12 +5892,20 @@ network and no access to your desktop session or your screen.
   a LinBASIC program hosts it. lbvc lets `Cancel` and `Default` of a foreign control through at compile time: VB6
   gives them only to a control that acts like a button, which the registry says (`MiscStatus`), not the type
   library - a program that uses them on another control compiles and gets error 438 when it runs, where VB6 refuses it;
-  without the control's type library lbvc refuses no member. A control made with VB6 that uses `On Error` inside
-  itself can leave `Err.Number` set in a VB6 program that calls it (the program and the control share the `Err` object
-  of msvbvm60.dll: vbaListView6's `ListItems.Exists` leaves 9); a LinBASIC program's `Err` is its own and stays 0.
-  SimplyVBUnit's `.ocx` (`UIRunner`) stops at `UIRunner1.Init(App)` with error 13: it wants VB6's own `App` object
-  (the `_App` interface of msvbvm60.dll), which a LinBASIC program does not have (SimplyVBUnit's runner from its
-  source, the component project compiled with the program, is the way LinBASIC Studio runs it). On the test VM, whose
+  without the control's type library lbvc refuses no member. The `Err` a control made with VB6 leaves is copied into
+  the program's `Err` when the call of the control returns (VB6's program and control share one `Err` object): an
+  error the control sets and clears again inside one call, or sets from its own events or timers between the
+  program's calls, is not seen by the program, where VB6's program would see the last state at any moment; a control
+  made with LinBASIC Studio has no such `Err` to share. The `App` a VB6-made control gets is the program's own `App`
+  with VB6's `_App` interface (32-bit programs; the 64-bit programs cannot load VB6 controls). A test runner that
+  lists the members of the **private** classes of a Standard EXE (SimplyVBUnit, through TLI) finds them in a
+  LinBASIC program, as when VB6 runs the project in its IDE; the EXE VB6 compiles has no type information for its
+  private classes (TLI's `Members` gives error 445), so VB6's compiled program finds no tests there - make the test
+  classes Public in an ActiveX EXE or DLL for the same result in both. A lightweight object of COM that a program
+  builds in memory of `CoTaskMemAlloc` with a vtable of `AddressOf` procedures (Matthew Curland's technique, as
+  SimplyVBUnit's enumerator; `tests/compile` `c123_lwenum`) works in Linux and 32-bit Windows programs; in a 64-bit
+  Windows program it stops the program (the address of the block does not fit in the `Long` such code keeps it in -
+  VB6 has no 64-bit programs; build such projects as `win32`). On the test VM, whose
   clipboard VirtualBox shares with the host, a `PasteOK` right after a `Delete` was False once and True in the runs
   before and after (the clipboard is the system's: another program can take it in between).
 * **Visual Component Manager and Visual Modeler (Phase 60):** the repository of the VCM is a SQLite file of LinBASIC
