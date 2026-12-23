@@ -6,6 +6,23 @@
 # VB6's, so each test also has expected/out-wine.txt, what it must write in Wine (the differences listed in KNOWN,
 # with their reason); out-wine.txt is compared exactly, so a change of LinBASIC shows.
 # The f_* tests (ActiveX controls, the OLE container) are of Windows: they run in the VM (com.c).
+# Phase 62 (Windows only; this script does not run them): each is built with lbvc --target win32 (f_ole62 also win64)
+# and run on Windows 7; its out*.txt is compared with expected/, what VB6 wrote there (VB-TESTS/DEV-62).
+#   f_ole62   the OLE container: Form1 takes a scenario on its command line (bmp paint wordpad rtf word worddoc action
+#             frx frxload wpshow pshow inplace show open uiact deact insdlg) and writes out-<scenario>.txt; sc.bat runs
+#             one and kills the servers it started. doc.doc of word/worddoc is made on the VM by Word 2000
+#             (cscript mkdoc.vbs <path>\doc.doc); win64 on Win7-64: bmp paint wordpad wpshow pshow (no Office there).
+#             The lines "ev Updated 0" are left out of the comparison: servers send them as they save, a number that
+#             changes from run to run.
+#   f_olefrx  an OleObjectBlob of the .frx (a Paint picture of pic.bmp, made by lbaxhost olenew) read back.
+#   f_fm20, f_fm20c  the Forms 2.0 controls of Office 2000's FM20.DLL (registered on the VM; never in source/):
+#             their properties, events, the keys and Tab, windowless drawing. The difference: VB6 + FM20 refuses
+#             TextBox.Text / ComboBox.Text set from code (-2147417848), fires no Change while typing and gives
+#             ListBox.Text "" - a LinBASIC program sets the text and fires Change (README, Known differences).
+#   f_vbal    vbAccelerator's vbalImageList and vbalGrid (registered on the VM).   f_wmp   Windows Media Player (wmp.dll).
+#   f_media   the old MediaPlayer (msdxm.ocx): no expected/ - VB6 on Windows 7 cannot load it; a LinBASIC program hosts it.
+# The programs need the type libraries of their controls when compiled on Linux: LBVC_TYPELIB_PATH = a folder with
+# copies of the VM's .ocx / .dll / .tlb (never in source/).
 # Copyright (C) 2026 Demosthenes Koptsis. GPL-3.0-or-later.
 #   python3 tests/com/run_tests.py [names...]       (LBVC_COM_PREFIX: the Wine prefix; default work/wpfx)
 import os, shutil, subprocess, sys

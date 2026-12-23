@@ -1287,9 +1287,32 @@ class ComponentsDialog(QDialog):
         except Exception:                       # noqa: BLE001
             QMessageBox.warning(self, "Components", f"'{path}' could not be registered.")
             return
+        if os.name == "nt" and not self._registered(lib):   # (Phase 62) VB6 registers the file it is given
+            from . import axhost
+            ok = False
+            if axhost.helper():
+                import subprocess
+                try:
+                    ok = subprocess.run(axhost._cmd(["register", path]), capture_output=True, timeout=120,
+                                        creationflags=0x08000000).returncode == 0
+                except (OSError, subprocess.TimeoutExpired):
+                    ok = False
+            if not ok:
+                QMessageBox.warning(self, "Components", f"'{path}' could not be registered.")
+                return
         key = "ext:" + "#".join([(lib.guid or "").upper(), "%x.%x" % lib.version, "0", path])
         it = self._add(lib.helpstring or lib.name, key, True, path)
         self.list.setCurrentItem(it)
+
+    @staticmethod
+    def _registered(lib):
+        """its type library in the registry (Windows)"""
+        try:
+            import winreg
+            winreg.CloseKey(winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, "TypeLib\\" + (lib.guid or "").upper()))
+            return True
+        except OSError:
+            return False
 
     def checked(self):
         from PyQt6.QtCore import Qt

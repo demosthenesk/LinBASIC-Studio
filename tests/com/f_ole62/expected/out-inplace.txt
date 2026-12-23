@@ -1,0 +1,8 @@
+scenario inplace
+  ev GotFocus
+  ev Resize True True
+embed 0  | 1 [Word.Document.8] [doc.doc] False 3 0  0
+inplace 0  | 1 [Word.Document.8] [doc.doc] True 3 0  0
+  ev Updated 0
+end 1 [Word.Document.8] [doc.doc] True 3 0  0 Document
+closed 0 1 [Word.Document.8] [doc.doc] False 3 0  0

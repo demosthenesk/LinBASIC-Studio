@@ -31,6 +31,25 @@
 > the Python module of the Qt WebEngine it already had, and the win32 / win64 packages Qt WebEngine 5.15 for their
 > PyQt5 (PyQtWebEngine), Windows 7 included. See [DHTML Applications](#dhtml-applications).
 >
+> **Since 2.1.11: ActiveX controls of other `.ocx` files and the OLE container on Windows** (Phase 62, VB6 on
+> Windows 7 the oracle). In the programs made for Windows (`win32`, `win64`) a foreign control is hosted as VB6
+> hosts it: windowless when the control can be (the Forms 2.0 controls of `FM20.DLL` are drawn and get the mouse
+> and the keys), Tab and Enter between it and the other controls, its properties saved in the `.frx` as a property
+> bag, a stream or a storage - whichever the control writes - and read back from VB6's `.frx`. The **OLE container**
+> edits its object in place inside the form (Word, WordPad, Paint: the server's toolbars and, on a form without its
+> own menus, its menus), or in the window of its program (`DoVerb vbOLEOpen`, the object hatched), and has the
+> **Insert Object** and **Paste Special** dialogs (`InsertObjDlg`, `PasteSpecialDlg`, `Action` 14 and 15),
+> `Copy`, `Paste`, `PasteOK`, `HostName`, `Resize`, `Updated`, and the `.frx` of VB6 both ways. In the **IDE on
+> Windows** the designer draws the real control, **Properties** on its context menu opens the control's own
+> property pages, **Components → Browse** registers an `.ocx` that is not registered yet, and an OLE container drawn
+> on a form opens Insert Object (its context menu: Insert Object, Edit, Open). **On Linux nothing changes:** a
+> foreign ActiveX control and the OLE container are a box with the control's name and are not run; their `.frx`
+> data is kept byte for byte, so a project made on Windows can be edited on Linux and built for Windows. To use
+> them, build for Windows. New tests: `tests/ide` `t_frx62` (Linux) and `t_ax62w` (Windows); the Windows tests
+> `tests/com` `f_ole62`, `f_olefrx`, `f_fm20`, `f_vbal`, `f_wmp` are run on Windows 7 against VB6. See
+> [ActiveX controls of other .ocx files](#activex-controls-of-other-ocx-files) and
+> [The OLE container control](#the-ole-container-control).
+>
 > **2.1.11**: **the Visual Component Manager and the Visual Modeler** (Phase 60), the two add-ins of VB6's
 > Enterprise Edition that were grey in the Add-In Manager. The **Visual Component Manager** (View → Visual Component
 > Manager, the toolbar button, loaded on startup as in VB6) keeps forms, classes, modules, user controls, projects
@@ -3646,9 +3665,30 @@ references. A checked control goes to the Toolbox, and it is drawn on the form l
   `UserControl.Extender` inside the control is the control on the form, as in VB6 (a user control of a VB6
   `.ocx` that reads `Extender.Height` in its `Resize`, such as Krool's VBFlexGrid, works). A 32-bit `.ocx`
   needs a 32-bit program (`win32`); the 64-bit one cannot load it and `Controls.Add` gives error 711.
-* **In the designer** the control draws itself. On Linux it is drawn through Wine, if Wine is
-  installed; without Wine it is a box with its name. Its properties are shown in the Properties
-  window, as the type library describes them, and they are saved as VB6 saves them.
+  The control is windowless when it can be, as in VB6 (the Forms 2.0 `Label`, `CommandButton`, `TextBox` …
+  of `FM20.DLL`): LinBASIC Studio draws it with the colour of the form behind it and passes it the mouse and the
+  keys. `LBVC_AX_WINDOWED=1` asks every control for a window of its own instead. Tab moves from the control to
+  the next one in the Tab order and back, and Enter clicks a control that acts like a button. The properties are
+  saved in the `.frx` in the control's own form - a property bag, a stream (`IPersistStreamInit`) or a storage
+  (`IPersistStorage`, the Forms 2.0 `Frame`) - and the `.frx` of VB6 is read in all three.
+* **On Linux** a control of another `.ocx` is a box with its name, in the program and in the designer. It is not
+  run, and its data in the `.frm` and `.frx` is kept as it is, byte for byte, when the form is saved. To use the
+  control, build the program for Windows (File → Make, Windows 32-bit or 64-bit, or `lbvc --target win32`) and
+  run it on Windows.
+* **In the designer on Windows** the control draws itself. Its properties are shown in the Properties
+  window, as the type library describes them, and they are saved as VB6 saves them. **Properties** on the
+  control's context menu opens the control's own property pages (those of its `ISpecifyPropertyPages`, as in
+  VB6's `(Custom)` property); what is changed there goes to the form. **Project → Components → Browse...** takes an
+  `.ocx` that is not registered yet and registers it (its `DllRegisterServer`, as VB6 does; with User Account
+  Control this can need the IDE run as administrator - when it fails the IDE says that the control could not be
+  registered). On Linux the designer shows the box (`LBSTUDIO_AX_WINE=1` still draws the control through Wine,
+  if Wine is installed; this is not tested).
+
+Checked against VB6 on Windows 7 32-bit (`tests/com` `f_fm20`, `f_fm20c`, `f_vbal`, `f_wmp`, `f_media`): the Forms 2.0
+controls `Label`, `CommandButton`, `TextBox`, `ComboBox`, `ListBox`, `CheckBox` and `ToggleButton` of Office 2000's
+`FM20.DLL` (and its `Frame` in the designer), vbAccelerator's `vbalGrid` and `vbalImageList`, the Windows Media Player
+control (`wmp.dll`) and the old Media Player (`msdxm.ocx`, which VB6 itself cannot load on Windows 7; a LinBASIC
+program hosts it). See [Known differences](#known-differences) for what they do otherwise.
 
 `Controls.Add` makes a control while the program runs. As in VB6, the properties of the Extender are
 those of the control on the form, and the control's own ones are reached through `.Object`:
@@ -3844,8 +3884,55 @@ Private Sub cmdSave_Click()
 End Sub
 ```
 
-It works on Windows. In-place editing and the menus of the server inside the form are not supported:
-the object is edited in the window of its own program.
+It works in the programs made for Windows (`win32`, `win64`) and in the IDE on Windows. **On Linux** the OLE
+container is a box: the object is not shown or run, and the object in the `.frx` is kept byte for byte when the
+form is saved. Build the program for Windows to use it.
+
+**Editing in place.** `DoVerb` (`vbOLEPrimary`, `vbOLEShow`, `vbOLEUIActivate`, `vbOLEInPlaceActivate`, a double click
+when `AutoActivate` is 2) edits the object inside the control, as in VB6: Word, WordPad or Paint draws in the
+control's rectangle (Word with its ruler), and - when the form has no menus of its own - the server's menus become the
+form's menu until the object is deactivated (another control of the form takes the focus, or `OLE1.Close`).
+`vbOLEOpen` (-2) opens the object in the window of its program instead, and the control is hatched until that window
+is closed. `SizeMode` (clip, stretch, autosize, zoom) is that of the in-place window too. When an object is made,
+`Resize(HeightNew, WidthNew)` gives the size the server wants, as in VB6 (with autosize the control takes it).
+
+**Insert Object and Paste Special.** `OLE1.InsertObjDlg` (or `Action = 14`) shows Windows' Insert Object dialog (new
+object of a class, or from a file, embedded or linked, as an icon); `OLE1.PasteSpecialDlg` (`Action = 15`) shows Paste
+Special for what is on the clipboard. Cancel leaves the control as it was. `OLE1.Copy` (`Action = 4`) puts the object
+on the clipboard (error 31028 "Object not running" when it is not running), `OLE1.PasteOK` tells whether the clipboard
+has something the control can take, and `OLE1.Paste` (`Action = 5`) takes it (error 31007 when it cannot), embedded or
+linked by `OLETypeAllowed`.
+
+```vb
+Private Sub cmdInsert_Click()
+    OLE1.InsertObjDlg
+    If OLE1.OLEType = vbOLENone Then Exit Sub        ' Cancel
+    Debug.Print OLE1.Class, OLE1.SourceDoc
+End Sub
+
+Private Sub cmdPaste_Click()
+    If OLE1.PasteOK Then OLE1.Paste Else MsgBox "Nothing to paste"
+End Sub
+
+Private Sub OLE1_Resize(HeightNew As Single, WidthNew As Single)
+    Debug.Print "server wants"; WidthNew; HeightNew
+End Sub
+```
+
+`HostName` is the name the server shows in its title (VB6 gives an empty one unless it is set). `Object` is the
+object's own automation object (for Word, its `Document`: `OLE1.Object.Content.Text`); for a link it is the linked
+document. The object is saved in the `.frx` as VB6 saves it (`OleObjectBlob`), and the `.frx` of VB6 is read.
+
+**In the designer on Windows** an OLE container drawn on a form opens the Insert Object dialog, as in VB6; Cancel
+leaves an empty container. Its context menu has **Insert Object...**, **Edit** and **Open**: the object is edited
+in its program and what is saved there goes into the `.frx`. The designer shows the object's picture. On Linux the
+designer shows the box, and keeps the object of a form made on Windows unchanged.
+
+Checked against VB6 on Windows 7 32-bit (`tests/com` `f_ole62`, `f_olefrx`): a Paint picture and a WordPad document
+(new and from a file), an RTF file, a Word 2000 document (embedded, linked, in place, its `Object`), `Action` 0, 1, 4,
+5, 6, 9, 10, 11 and 12, `SaveToFile` / `ReadFromFile`, a `.frx` made by LinBASIC Studio loaded by VB6 and by LinBASIC
+Studio alike, in-place activation and deactivation, the open window and its hatching, the Insert Object dialog; on
+Windows 7 64-bit, in a 64-bit program, the Paint and WordPad cases (new, from a file, in place).
 
 ### COM servers: ActiveX DLL, EXE and OCX
 
@@ -4474,10 +4561,14 @@ stays a Linux program, so the examples above run on Linux unchanged.
 
 ### What is not supported
 
-* ActiveX controls of other `.ocx` files and the OLE container control on Linux (see above)
+* on Linux, ActiveX controls of other `.ocx` files and the OLE container control: they are shown as a box (a
+  placeholder) and are not run; build the program for Windows to use them (see
+  [ActiveX controls of other .ocx files](#activex-controls-of-other-ocx-files) and
+  [The OLE container control](#the-ole-container-control))
 * on Linux, the members of an interface that only a `Declare` could pass (records, `void *`): the objects are
   in Wine, another process, so such a call is error 430
-* in-place editing of OLE objects, and the menus of an OLE server inside the form
+* the menus of an OLE server merged with the form's own menus (`NegotiateMenus`): on a form with menus the
+  object in place keeps the form's menus; on a form without menus it has the server's
 * COM servers on Linux
 
 ## IIS Applications (WebClasses)
@@ -5699,8 +5790,9 @@ network and no access to your desktop session or your screen.
 ## Known differences
 
 * **Not available:**
-  * on Linux, ActiveX controls of other `.ocx` files and the OLE container control (they need Windows; the
-    COM objects without a window run in Wine, see [COM and OLE](#com-and-ole))
+  * on Linux, ActiveX controls of other `.ocx` files and the OLE container control: they are a box with the
+    control's name (a placeholder) and are not run; their data in the `.frx` is kept unchanged. Build the program
+    for Windows to use them (the COM objects without a window run in Wine, see [COM and OLE](#com-and-ole))
   * the Voxware and TrueSpeech codecs of DirectPlay Voice (see [DirectX 8](#directx-8)); in DirectPlay of DirectX
     7, the IPX connection (the serial and modem connections are there, see
     [serial and modem](#directplay-over-a-serial-cable-or-a-modem)), secure sessions (`SecureOpen` opens an ordinary one), the
@@ -5723,6 +5815,17 @@ network and no access to your desktop session or your screen.
     an archive)
   * the add-ins DTC Framework Registrar, Source Code Control and T-SQL Debugger, and add-ins compiled for VB6 (see
     [Add-Ins and wizards](#add-ins-and-wizards))
+* **ActiveX controls and the OLE container on Windows (Phase 62):** VB6 with Office 2000's `FM20.DLL` refuses to set
+  `Text` of a Forms 2.0 `TextBox` or `ComboBox` from code (error -2147417848), fires no `Change` while the user types
+  and gives `""` for `ListBox.Text`; a LinBASIC program sets the text, fires `Change` and gives the item. The number
+  of `Updated` events with code 0 (`vbOLEChanged`) that a server sends while it saves can differ from VB6's (they come
+  when the server sends them, and their number changes from run to run). On a form with its own menus the object in
+  place keeps the form's menus (VB6 merges the server's into them). The Insert Object dialog opens at another place of
+  the screen. The accelerators of a server that runs in the program's own process are not passed to it. A 32-bit
+  `.ocx` cannot be loaded in a 64-bit program (error 711), as with any 32-bit DLL. VB6 compiles a member of a foreign
+  control only if the control or its Extender has it ("Method or data member not found"); lbvc compiles it and the
+  member is looked for when the program runs. VB6 cannot load the old Media Player (`msdxm.ocx`) on Windows 7; a
+  LinBASIC program hosts it.
 * **Visual Component Manager and Visual Modeler (Phase 60):** the repository of the VCM is a SQLite file of LinBASIC
   Studio (`.lbvcm`), not a Microsoft Repository database: a `VCM.MDB` of VB6 opens read-only, and VB6 does not open a
   `.lbvcm`. Writing into VB6's `VCM.MDB` is not done: one Publish of VB6's VCM changes some twenty tables of the

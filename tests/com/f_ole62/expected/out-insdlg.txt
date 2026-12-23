@@ -1,0 +1,5 @@
+scenario insdlg
+  ev GotFocus
+insertobjdlg 0  | 1 [MS_ClipArt_Gallery.2] [] True 2 0  0
+end 1 [MS_ClipArt_Gallery.2] [] True 2 0  0 Object
+closed 0 1 [MS_ClipArt_Gallery.2] [] False 2 0  0

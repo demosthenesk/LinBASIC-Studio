@@ -1143,8 +1143,17 @@ class MainWindow(QMainWindow):
                     (None, "Update &UserControls", d.update_user_controls, bool(d.user_controls_used()), None)]
         front, back = d.z_order_state()
         cut = after(lambda: (d.copy_selection(), d.delete_selection()))
+        ole = []
+        if item.ctl.cls.lower() == "vb.ole" and os.name == "nt":   # (Phase 62) the object of an OLE container
+            from . import axhost
+            if axhost.available():
+                has = isinstance(d.module.frx_value(item.ctl, "OleObjectBlob"), (bytes, bytearray))
+                ole = [("ole_insert", "&Insert Object...", after(lambda: d.ole_insert(item.ctl) and (d.build(), d.changed())),
+                        True, None),
+                       ("ole_edit", "&Edit", after(lambda: d.ole_edit(item.ctl, 0)), has, None),
+                       ("ole_open", "&Open", after(lambda: d.ole_edit(item.ctl, -2)), has, None), None]
         if item.ctl.cls.lower().startswith("vb."):
-            return [("cut", "Cu&t", cut, True, None), ("copy", "&Copy", d.copy_selection, True, None),
+            return ole + [("cut", "Cu&t", cut, True, None), ("copy", "&Copy", d.copy_selection, True, None),
                     ("paste", "&Paste", after(d.paste), paste, None),
                     (None, "&Delete", after(d.delete_selection), True, None), None,
                     ("front", "&Bring to Front", after(lambda: d.z_order(True)), front, None),
@@ -1154,8 +1163,10 @@ class MainWindow(QMainWindow):
                     ("properties", "Prope&rties", self.show_properties, True, None)]
         from .ppdesign import uc_pages_of
         from .ocxpages import pages_of
+        from . import ocxlib
+        com_pages = os.name == "nt" and ocxlib.is_ext(item.ctl.cls)   # (Phase 62: the pages of a control of COM)
         pages = [None, (None, "P&roperties", self.property_pages, True, None)] \
-            if uc_pages_of(self, d, item.ctl) is not None or pages_of(item.ctl.type_name) else []  # pp1-16, phase 11
+            if uc_pages_of(self, d, item.ctl) is not None or pages_of(item.ctl.type_name) or com_pages else []
         return [(None, "Cu&t", cut, True, None), (None, "&Copy", d.copy_selection, True, None),
                 (None, "&Paste", after(d.paste), paste, None), (None, "&Delete", after(d.delete_selection), True, None),
                 None, (None, "&Bring To Front", after(lambda: d.z_order(True)), front, None),
@@ -1315,10 +1326,37 @@ class MainWindow(QMainWindow):
             if not quiet:
                 dlg.exec()
             return dlg
+        from . import ocxlib
+        if ctl is not None and os.name == "nt" and ocxlib.is_ext(ctl.cls) and self._com_pages(d, item, ctl):
+            return None                         # (Phase 62: its own pages, in the frame of Windows)
         from .dialogs import PropertyPagesDialog
         dlg = PropertyPagesDialog(self)
         self._last_ppages = dlg
         dlg.exec()
+
+    def _com_pages(self, d, item, ctl):
+        """the property pages of a control of another .ocx (Windows), as VB6's designer shows them: the control made by
+        lbaxhost with its properties, its pages (OleCreatePropertyFrame), and what it saves afterwards back into the
+        .frm / .frx; False when it has none"""
+        from . import axhost, ocxlib
+        from . import vbprops as V
+        from .designer import geti, TPP
+        lc = ocxlib.control_of(ctl.cls)
+        clsid = getattr(lc[1], "clsid", "") if lc else ""
+        if not clsid or not axhost.available():
+            return False
+        root = d.root
+        amb = axhost.ambient(ctl.name, geti(root, "BackColor", 0x8000000F), geti(root, "ForeColor", 0x80000012))
+        saved = axhost.pages(clsid, max(1, geti(ctl, "Width", 1200) // TPP), max(1, geti(ctl, "Height", 600) // TPP),
+                             axhost.typed_items(ctl), amb, caption=f"{ctl.name} Properties")
+        if saved is None:
+            return False
+        d.checkpoint()
+        kinds = {p.name.lower(): p.kind for p in V.props_of(lc[1].cls)}
+        axhost.replace_saved(ctl, saved[2], kinds)
+        d.build()
+        d.changed()
+        return True
 
     def show_palette(self):
         """View > Color Palette: the colours of the selected control (or the form)"""

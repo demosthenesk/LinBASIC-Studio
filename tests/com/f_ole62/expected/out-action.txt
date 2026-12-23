@@ -1,0 +1,20 @@
+scenario action
+  ev GotFocus
+class 0  | 3 [Word.Document.8] [] False E31004 0  0
+  ev Resize True True
+action0 0  | 1 [Word.Document.8] [] True 3 0  0
+action9 0  | 1 [Word.Document.8] [] False 3 0  0
+action10 0  | 3 [Word.Document.8] [] False E31004 0  0
+  ev Resize True True
+action0doc 0  | 1 [Word.Document.8] [doc.doc] False 3 0  0
+action6 0  | 1 [Word.Document.8] [doc.doc] False 3 0  0
+action4 31028 Object not running | 1 [Word.Document.8] [doc.doc] False 3 0  0
+action5 31007 Can't paste | 3 [Word.Document.8] [doc.doc] False E31004 0  0
+pasteok False
+  ev Resize True True
+action1 0  | 0 [Word.Document.8] [doc.doc] False 3 0  0
+action11 0  | 0 [Word.Document.8] [doc.doc] False 3 2  0
+  ev Resize True True
+action12 0  | 0 [Word.Document.8] [doc.doc] False 3 2  0
+end 0 [Word.Document.8] [doc.doc] False 3 2  0 Document
+closed 0 0 [Word.Document.8] [doc.doc] False 3 2  0

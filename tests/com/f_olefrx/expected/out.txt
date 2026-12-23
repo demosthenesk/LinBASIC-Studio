@@ -1,0 +1,4 @@
+loaded 1 [Paint.Picture] 3 False
+  verb 0 [&Edit]
+  verb 1 [&Edit]
+  verb 2 [&Open]

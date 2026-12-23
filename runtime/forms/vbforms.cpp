@@ -887,6 +887,8 @@ struct OleState;
 static QWidget *ole_make(Ctl *c, QWidget *parent);
 static void ole_free(Ctl *c);
 static void ole_dblclick(Ctl *c);
+static void ole_resized(Ctl *c);
+static void ole_focus_moved(QWidget *now);
 static vbvar ole_member(Ctl *c, const std::string &n, vb_i32 kind, bool set, vbvar val, vb_i32 argc, vbvar *argv, int *found);
 /* the CommonDialog control (MSComDlg.CommonDialog, comdlg32.ocx) */
 struct CDlg {
@@ -1354,12 +1356,18 @@ public:
     QSize minimumSizeHint() const override { return QSize(QMenuBar::minimumSizeHint().width(), MENU_PX); }
     int heightForWidth(int) const override { return MENU_PX; }
 };
+static void form_activated_ax(vbobj form);
 class FormWidget : public QWidget {
 public:
     vbobj form;
     explicit FormWidget(vbobj f) : QWidget(nullptr), form(f) {}
 protected:
     void resizeEvent(QResizeEvent *e) override;
+    void changeEvent(QEvent *e) override
+    {
+        QWidget::changeEvent(e);
+        if (e->type() == QEvent::ActivationChange && isActiveWindow()) form_activated_ax(form);
+    }
     void closeEvent(QCloseEvent *e) override
     {
         FormState *st = fstate(form);
@@ -1396,6 +1404,7 @@ static void ctl_geometry(Ctl *c)
     if (c->kind == K_IMAGE && c->stretch) image_show(c);   /* (an enhanced metafile drawn at the new size) */
     if (c->kind == K_USER) uctl_geometry(c);    /* its Resize */
     if (c->ocx) ocx_resized(c);                 /* a CoolBar: its bands */
+    if (c->kind == K_OLE) ole_resized(c);       /* an object in place: its window follows */
     /* a PictureBox: its Resize when its size changes, at once (VB6 oracle DEV-22/picrs: not when it is made, not for
        Left / Top or ScaleMode, also hidden; SimplyVBUnit's runner places its panels' controls in picLeftPanel_Resize) */
     if (c->kind == K_PICTURE && c->form) {
@@ -1487,6 +1496,11 @@ static Kind kind_of(const std::string &cls, std::string *type)
         }
     }
     auto it = m.find(t);
+    /* (Phase 62: the intrinsic names only for VB's own controls - MSForms.TextBox, MSForms.CheckBox ... of FM20.DLL are
+       controls of COM, VB-TESTS/DEV-62/x_fm20; CommonDialog keeps its library MSComDlg) */
+    size_t dot = cls.find('.');
+    if (it != m.end() && it->second != K_DIALOG && dot != std::string::npos && lower(cls.substr(0, dot).c_str()) != "vb")
+        it = m.end();
     if (it == m.end()) return uctl_class(cls.c_str()) ? K_USER : ocx_type(t) ? K_OCX : K_OTHER;
     return it->second;
 }
@@ -2529,7 +2543,7 @@ static bool can_focus(Ctl *c)
     }
     switch (c->kind) {
     case K_COMMAND: case K_TEXT: case K_CHECK: case K_OPTION: case K_LIST: case K_COMBO: case K_PICTURE:
-    case K_HSCROLL: case K_VSCROLL: case K_DRIVE: case K_DIR: case K_FILE: break;
+    case K_HSCROLL: case K_VSCROLL: case K_DRIVE: case K_DIR: case K_FILE: case K_OLE: break;
     case K_OCX: if (!ocx_focusable(c->ocx)) return false; break;
     case K_OTHER: if (!c->ax || c->axunseen || c->isie || !vb_ax_focusable(c->ax)) return false; break;   /* an ActiveX control */
     default: return false;
@@ -2555,6 +2569,19 @@ static bool validate(Ctl *c)
 }
 /* the focus of Qt, and of the window of an ActiveX control (its own window: Qt does not move the focus into or out
    of it; com.c vb_ax_focus / vb_ax_release_focus) */
+static void ax_focus_qt(Ctl *c);
+/* the form's window became the active one: the ActiveX control that has the form's focus gets the focus of Windows
+   back (Qt gives it to the form's own window when Windows activates it; Phase 62: the keys reach the MSForms TextBox) */
+static void form_activated_ax(vbobj form)
+{
+    FormState *st = fstate(form);
+    if (!st || !st->loaded || !st->focus) return;
+    Ctl *fc = C(st->focus);
+    if (!fc || !fc->ax || fc->form != st) return;
+    vbobj fo = st->focus;
+    vb_oaddref(fo);
+    post([fo]() { Ctl *c = C(fo); if (c && c->ax && c->form && c->form->focus == fo && !vb_ax_has_focus(c->ax)) ax_focus_qt(c); vb_orelease(fo); });
+}
 static void ax_focus_qt(Ctl *c)
 {
     QWidget *w = focus_widget(c);
@@ -2726,6 +2753,8 @@ static int key_events(FormState *st, Ctl *c, const char *ev, int code, int shift
     /* the scroll bars of MSWLESS.OCX keep their keys (VB6 oracle DEV-29 w1: no KeyDown of Right) */
     bool wl_keys = t && t->wl && (t->kind == K_HSCROLL || t->kind == K_VSCROLL) && code >= 33 && code <= 40;
     if (t && t->kind == K_OCX && ocx_own_key(t->ocx, code)) wl_keys = true;    /* (DEV-30 f_threed) */
+    if (t && t->kind == K_OTHER && t->ax) wl_keys = true;   /* an ActiveX control: its own KeyDown (MSForms: KeyCode As
+                                                   ReturnInteger), not the Extender's (Phase 62, DEV-62/x_fm20) */
     if (t && code && t->form && !wl_keys) {
         vbvar a[2] = { vb_v_i((vb_i16)code), vb_v_i((vb_i16)shift) };
         if (uc) fire_form(uc, ev, 2, a);
@@ -2748,7 +2777,7 @@ static int keypress_events(FormState *st, Ctl *c, int ascii)
         fire_form(pv, "keypress", 1, a);
         ascii = vb_v2i(a[0]);
     }
-    if (t && ascii && t->form) {
+    if (t && ascii && t->form && !(t->kind == K_OTHER && t->ax)) {   /* (an ActiveX control: its own KeyPress) */
         vbvar a[1] = { vb_v_i((vb_i16)ascii) };
         if (uc) fire_form(uc, "keypress", 1, a);
         else fire_ctl(t, "keypress", 1, a);
@@ -3158,6 +3187,8 @@ static void send_one(const SKey &k0, int mods)
     if (to_modal(k.key, mods, k.text, true, true)) return;
     FormState *st = key_target_form();
     if (!st) return;
+    if (Ctl *fc = st->focus ? C(st->focus) : nullptr) if (fc->ax && !vb_ax_has_focus(fc->ax) && vb_ax_focusable(fc->ax))
+        ax_focus_qt(fc);                        /* (the form's focus is the control's: Windows' too) */
     if (Ctl *fc = st->focus ? C(st->focus) : nullptr) if (fc->ax && vb_ax_has_focus(fc->ax)) {
         /* an ActiveX control has the focus (its own window): the keys of Windows, as VB6's SendKeys */
         vb_ax_sendkey(k.vk, k.text.size() == 1 ? k.text[0].unicode() : 0, mods);
@@ -5265,7 +5296,7 @@ static void build_ctls(FormState *st)
     for (int i = 0; i < d->nctls; i++) {
         const vbf_ctldef *cd = &d->ctls[i];
         std::string type; Kind k = kind_of(cd->cls, &type);
-        if (k == K_OCX && prop(cd->props, "_LbClsid", nullptr)) k = K_OTHER;   /* not ours: the control of COM */
+        if (k != K_OTHER && k != K_USER && prop(cd->props, "_LbClsid", nullptr)) k = K_OTHER;   /* not ours: the control of COM */
 #ifndef _WIN32
         if (k == K_OTHER && !strcasecmp(cd->cls, "SHDocVwCtl.WebBrowser")) k = K_OCX;   /* (Linux: ours; Windows: IE's, Phase 34) */
 #endif
@@ -5482,6 +5513,16 @@ static void activate_now(vbobj o)
         activation_order.erase(std::remove(activation_order.begin(), activation_order.end(), o), activation_order.end());
         activation_order.push_back(o);
         if (s->w) s->w->activateWindow();
+        /* an ActiveX control that got the focus before the form was shown (SetFocus in Form_Load): the focus of
+           Windows into its window now, and once more after Qt's own activation (Phase 62: the keys of SendKeys / the
+           keyboard reach the MSForms TextBox, VB6 oracle VB-TESTS/DEV-62/x_fm20) */
+        if (getenv("VBRT_TRACE")) for (vbobj co : s->ctls) if (C(co) && C(co)->ax) { vb_ax_trace_windows(C(co)->ax); break; }
+        if (s->focus && C(s->focus) && C(s->focus)->ax) {
+            vbobj fo = s->focus;
+            ax_focus_qt(C(fo));
+            vb_oaddref(fo);
+            post([fo]() { Ctl *fc = C(fo); if (fc && fc->ax && fc->form && fc->form->focus == fo) ax_focus_qt(fc); vb_orelease(fo); });
+        }
         /* the first control in the tab order has the focus already in Form_Activate,
          * its GotFocus comes after it (f_ui) */
         Ctl *first = s->focus ? nullptr : first_focusable(s);
@@ -7244,6 +7285,7 @@ extern "C" vbobj vbf_forms(void)
 static void on_focus_changed(QWidget *, QWidget *now)
 {
     if (!now) return;
+    ole_focus_moved(now);                       /* an OLE object in place leaves when another control takes the focus */
     FormState *st = form_of_widget(now);
     if (!st || !st->loaded) return;
     Ctl *c = ctl_of_widget(now);

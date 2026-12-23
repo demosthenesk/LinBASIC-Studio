@@ -1,0 +1,12 @@
+scenario wordpad
+  ev GotFocus
+  ev Resize True True
+embed 0  | 1 [WordPad.Document.1] [] True 3 0  0
+  verb 0 [&Edit] 0
+  verb 1 [&Edit] 0
+  verb 2 [&Open] 0
+  ev Updated 0
+  ev Updated 0
+  ev Updated 0
+end 1 [WordPad.Document.1] [] True 3 0  0 Nothing
+closed 0 1 [WordPad.Document.1] [] False 3 0  0

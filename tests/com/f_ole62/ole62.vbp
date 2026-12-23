@@ -1,0 +1,7 @@
+Type=Exe
+Form=Form1.frm
+Startup="Form1"
+Command32=""
+Name="Ole62"
+ExeName32="Ole62.exe"
+CompilationType=0

@@ -12180,7 +12180,142 @@ def t_vmod60b(d):
     assert vbp(os.path.join(d, "g2", "Shop.vbp")) == vbp(os.path.join(HERE, "vmod60b", "g2", "Shop.vbp"))
 
 
-TESTS = {"t_dhtml61": t_dhtml61, "t_dhtml61w": t_dhtml61w, "t_udoc61w": t_udoc61w, "t_dhtml61w64": t_dhtml61w64, "t_vcm60": t_vcm60, "t_vcm60b": t_vcm60b, "t_vmod60": t_vmod60, "t_vmod60b": t_vmod60b, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
+def t_frx62(d):
+    """Phase 62: on Linux the designer keeps a control of another .ocx (MSForms.TextBox of FM20.DLL, saved in a stream:
+    OleObjectBlob) and an OLE container control with its object (a Package, VB6's .frx of tests/com/f_ole3) as boxes,
+    and a form edited there (another control moved) is written with their .frx data and their .frm lines unchanged, so
+    the project still works on Windows (no lbaxhost, no Wine)"""
+    import re
+    import struct
+    from PyQt6.QtWidgets import QWidget
+    os.environ["LBSTUDIO_NO_AX"] = "1"
+    pd = os.path.join(d, "P")
+    os.makedirs(pd)
+    ole = open(os.path.join(HERE, "..", "com", "f_ole3", "Form1.frx"), "rb").read()
+    fm = struct.pack("<I", 40) + bytes(range(40))           # a stream of the control (the length, then the bytes)
+    with open(os.path.join(pd, "Form1.frx"), "wb") as f:
+        f.write(ole + fm)
+    frm = ("VERSION 5.00\nObject = \"{0D452EE1-E08F-101A-852E-02608C4D0BB4}#2.0#0\"; \"FM20.DLL\"\n"
+           "Begin VB.Form Form1 \n   Caption         =   \"Form1\"\n   ClientHeight    =   3600\n   ClientLeft      =   60\n"
+           "   ClientTop       =   345\n   ClientWidth     =   4800\n   LinkTopic       =   \"Form1\"\n"
+           "   ScaleHeight     =   3600\n   ScaleWidth      =   4800\n   StartUpPosition =   3  'Windows Default\n"
+           "   Begin VB.TextBox Text1 \n      Height          =   375\n      Left            =   120\n"
+           "      TabIndex        =   2\n      Text            =   \"Text1\"\n      Top             =   3000\n"
+           "      Width           =   1215\n   End\n"
+           "   Begin MSForms.TextBox TextBox1 \n      Height          =   375\n      Left            =   2520\n"
+           "      OleObjectBlob   =   \"Form1.frx\":%04X\n      TabIndex        =   1\n      Top             =   2400\n"
+           "      Width           =   2175\n      VariousPropertyBits=   746604571\n      Size            =   \"3836;661\"\n"
+           "      Value           =   \"first\"\n      FontHeight      =   165\n      FontCharSet     =   0\n"
+           "      FontPitchAndFamily=   2\n   End\n"
+           "   Begin VB.OLE OLE1 \n      Class           =   \"Package\"\n      OleObjectBlob   =   \"Form1.frx\":0000\n"
+           "      Height          =   2295\n      Left            =   120\n      TabIndex        =   0\n      Top             =   120\n"
+           "      Width           =   2295\n   End\nEnd\nAttribute VB_Name = \"Form1\"\nAttribute VB_GlobalNameSpace = False\n"
+           "Attribute VB_Creatable = False\nAttribute VB_PredeclaredId = True\nAttribute VB_Exposed = False\n") % len(ole)
+    with open(os.path.join(pd, "Form1.frm"), "w", encoding="cp1252", newline="\r\n") as f:
+        f.write(frm)
+    with open(os.path.join(pd, "P.vbp"), "w", encoding="cp1252", newline="\r\n") as f:
+        f.write("Type=Exe\nObject={0D452EE1-E08F-101A-852E-02608C4D0BB4}#2.0#0; FM20.DLL\nForm=Form1.frm\n"
+                "Startup=\"Form1\"\nName=\"P\"\n")
+    w = MainWindow()
+    w.show()
+    w.open_project(os.path.join(pd, "P.vbp"))
+    m = next(x for x in w.project.modules if x.is_form)
+    w.open_designer(m)
+    app.processEvents()
+    f = w.current_designer()
+    items = {}
+    t1 = next(c for c in f.root.walk() if c.name == "Text1")
+    it = items.get("Text1") or next(x for x in f.findChildren(QWidget) if getattr(x, "ctl", None) is t1)
+    r = it.rect_twips()
+    f.move_item(it, r.x() + 240, r.y())
+    f.changed()
+    # the box of the control of COM: its name (no helper on Linux)
+    box = next(x for x in f.findChildren(QWidget) if getattr(getattr(x, "ctl", None), "name", "") == "TextBox1")
+    lab = getattr(box, "visual", None)
+    assert lab is not None and "TextBox1" in lab.text() and "MSForms.TextBox" in lab.text(), getattr(lab, "text", lambda: None)()
+    m.save(os.path.join(pd, "out", "X.frm"))
+    got = open(os.path.join(pd, "out", "X.frm"), "rb").read().decode("cp1252")
+    gfrx = open(os.path.join(pd, "out", "X.frx"), "rb").read()
+
+    def rec(text, frx, name):
+        blk = text[text.index("Begin " + name):]
+        blk = blk[:blk.index("   End")]
+        o = int(re.search(r'OleObjectBlob\s+=\s+"X\.frx":([0-9A-Fa-f]+)', blk).group(1), 16)
+        offs = sorted(int(x, 16) for x in re.findall(r'"X\.frx":([0-9A-Fa-f]+)', text))
+        nxt = [x for x in offs if x > o]
+        return blk, frx[o:nxt[0] if nxt else len(frx)]
+    oblk, ob = rec(got, gfrx, "VB.OLE OLE1")
+    fblk, fb = rec(got, gfrx, "MSForms.TextBox TextBox1")
+    assert ob == ole, (len(ob), len(ole))
+    assert fb == fm, fb[:16]
+    exp = frm.replace("\n", "\r\n")
+    for name, blk in (("VB.OLE OLE1", oblk), ("MSForms.TextBox TextBox1", fblk)):
+        e = exp[exp.index("Begin " + name):]
+        e = e[:e.index("   End")]
+        assert re.sub(r'"(Form1|X)\.frx":[0-9A-F]{4}', "frx", blk) == re.sub(r'"(Form1|X)\.frx":[0-9A-F]{4}', "frx", e), \
+            "\n".join(a + " | " + b for a, b in zip(e.splitlines(), blk.splitlines()) if a != b)
+    assert "Left            =   360" in got[got.index("Begin VB.TextBox Text1"):], "Text1 not moved"
+    for x in w.project.modules:
+        x.dirty = False
+    done(w)
+
+
+def t_ax62w(d):
+    """Phase 62, the Windows IDE (Win7-32 with Office 2000's FM20.DLL registered): lbaxhost of the designer - what a
+    control of COM saves (MSForms.TextBox: its property bag; MSForms.Frame, which saves a storage only: its OleObjectBlob of
+    the .frx, as VB6 writes it), the picture of a control, the picture of the object of an OLE container (the Package of
+    tests/com/f_ole3, VB6's .frx), and the designer drawing that object; Linux: skipped (t_frx62 there)"""
+    if os.name != "nt":
+        print("    (not Windows: skipped)")
+        return
+    os.environ.pop("LBSTUDIO_NO_AX", None)
+    from lbstudio import axhost
+    assert axhost.available(), axhost.helper()
+    tb = axhost.save("{8BD21D10-EC42-11CE-9E0D-00AA006002F3}", 145, 25)            # MSForms.TextBox
+    assert tb is not None, "TextBox not made"
+    names = [k for k, _ in tb[2]]
+    assert "VariousPropertyBits" in names and "Size" in names, names
+    fr = axhost.save("{6E182020-F460-11CE-9BCD-00AA00608E01}", 145, 100)           # MSForms.Frame: a storage
+    assert fr is not None, "Frame not made"
+    blob = dict(fr[2]).get("OleObjectBlob", "")
+    assert blob.startswith("b") and len(blob) > 20, fr[2]
+    raw = bytes.fromhex(blob[1:])
+    assert int.from_bytes(raw[:4], "little") == len(raw) - 4, len(raw)
+    got = []
+    axhost.draw("{8BD21D10-EC42-11CE-9E0D-00AA006002F3}", axhost.typed_items_list([("Value", "shello")])
+                if hasattr(axhost, "typed_items_list") else [], 145, 25, got.append)
+    t0 = time.time()
+    while not got and time.time() - t0 < 60:
+        app.processEvents()
+        time.sleep(0.05)
+    assert got and got[0] is not None and got[0].width() == 145, got
+    frx = open(os.path.join(HERE, "..", "com", "f_ole3", "Form1.frx"), "rb").read()
+    img = axhost.ole_draw(frx, 225, 153)
+    assert img is not None and img.width() == 225, img
+    # the designer: a form with that OLE control shows the picture of its object
+    pd = os.path.join(d, "P")
+    os.makedirs(pd)
+    shutil.copy(os.path.join(HERE, "..", "com", "f_ole3", "Form1.frm"), pd)
+    shutil.copy(os.path.join(HERE, "..", "com", "f_ole3", "Form1.frx"), pd)
+    with open(os.path.join(pd, "P.vbp"), "w", encoding="cp1252", newline="\r\n") as f:
+        f.write("Type=Exe\nForm=Form1.frm\nStartup=\"Form1\"\nName=\"P\"\n")
+    w = MainWindow()
+    w.show()
+    w.open_project(os.path.join(pd, "P.vbp"))
+    m = next(x for x in w.project.modules if x.is_form)
+    w.open_designer(m)
+    app.processEvents()
+    f = w.current_designer()
+    from PyQt6.QtWidgets import QLabel, QWidget
+    box = next(x for x in f.findChildren(QWidget) if getattr(getattr(x, "ctl", None), "name", "") == "OLE1")
+    vis = getattr(box, "visual", None)
+    assert isinstance(vis, QLabel) and vis.pixmap() is not None and not vis.pixmap().isNull(), vis
+    for x in w.project.modules:
+        x.dirty = False
+    done(w)
+
+
+TESTS = {"t_frx62": t_frx62, "t_ax62w": t_ax62w, "t_dhtml61": t_dhtml61, "t_dhtml61w": t_dhtml61w, "t_udoc61w": t_udoc61w, "t_dhtml61w64": t_dhtml61w64, "t_vcm60": t_vcm60, "t_vcm60b": t_vcm60b, "t_vmod60": t_vmod60, "t_vmod60b": t_vmod60b, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir,

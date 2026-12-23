@@ -1,0 +1,9 @@
+scenario paint
+  ev GotFocus
+  ev Resize True True
+embed 0  | 1 [Paint.Picture] [] True 3 0  0
+  verb 0 [&Edit] 0
+  verb 1 [&Edit] 0
+  verb 2 [&Open] 0
+end 1 [Paint.Picture] [] True 3 0  0 Nothing
+closed 0 1 [Paint.Picture] [] False 3 0  0

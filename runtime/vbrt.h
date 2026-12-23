@@ -624,6 +624,7 @@ int vb_ax_invisible(void *ax);          /* OLEMISC_INVISIBLEATRUNTIME: no window
 int vb_ax_classinfo(void *ax);          /* it has IProvideClassInfo */
 int vb_ax_save(void *ax, void (*fn)(void *ctx, const char *name, const char *value), void *ctx);   /* what it saves */
 int vb_ax_draw(void *ax, void *hdc, int w, int h);   /* its picture (OleDraw) into an HDC */
+int vb_ax_pages(void *ax, void *owner, const char *caption);   /* its property pages (OleCreatePropertyFrame) */
 /* the OLE container control (com.c, Windows; 15.5): an object embedded or linked, kept in a storage in memory */
 void *vb_ole_new(void *hwnd, void (*cb)(void *ctx, int what, int code), void *ctx);   /* what 0: Updated(code); 1: draw */
 void vb_ole_free(void *p);
@@ -644,6 +645,16 @@ vbobj vb_ole_object(void *p);           /* its IDispatch as an object, or 0 */
 int vb_ole_extent(void *p, int icon, double *w, double *h);
 int vb_ole_render(void *p, int icon, int w, int h, int x, int y, int cw, int ch, unsigned back, unsigned *pix);
 void vb_ole_raise(int err, vb_i32 hr);  /* 31004 31023 31032 with VB6's texts */
+/* Phase 62: in place (the control's window and size), Copy / Paste, the Insert Object and Paste Special dialogs */
+void vb_ole_place(void *p, void *hwnd, int x, int y, int w, int h, int clipw, int cliph);
+int vb_ole_deactivate(void *p);            /* 1: it was in place */
+int vb_ole_inplace(void *p);               /* 0 no, 1 in place, 2 UI active */
+void vb_ole_options(void *p, const char *hostname, int nomenus);
+int vb_ole_copy(void *p);
+int vb_ole_paste(void *p, int typeallowed);
+int vb_ole_pasteok(int typeallowed);
+int vb_ole_insertdlg(void *p, void *hwnd, int typeallowed, int *icon);   /* 0, -1 Cancel, or VB6's error */
+int vb_ole_pastedlg(void *p, void *hwnd, int typeallowed, int *icon);
 long vb_file_rawio(vb_i32 fileno, int wr, void *p, long n);   /* bytes at the position of a Binary file (it stays) */
 int vb_ax_clsid_of(const char *progid, char *out, int n);   /* Controls.Add "Lib.Class": its CLSID */
 int vb_ax_lickey(const char *clsid, char *out, int n);  /* the runtime licence key of a licensed control (lbaxhost) */
@@ -656,6 +667,7 @@ void vb_ax_destroy(void *ax);
 int vb_ax_focus_events(void *ax, void (*fn)(void *ctx, int what), void *ctx);   /* 1 focus in, 2 Tab, 3 Shift+Tab */
 int vb_ax_focusable(void *ax);
 void vb_ax_focus(void *ax);
+void vb_ax_trace_windows(void *ax);           /* (VBRT_TRACE: its windows and the thread's) */
 int vb_ax_release_focus(void *top);             /* the focus out of a control (into the form's window top) */
 int vb_ax_has_focus(void *ax);
 void vb_ax_sendkey(int vk, int ch, int mods);   /* SendKeys into a control that has the focus: SendInput */

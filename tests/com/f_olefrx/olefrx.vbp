@@ -1,0 +1,7 @@
+Type=Exe
+Form=Form1.frm
+Startup="Form1"
+Command32=""
+Name="OleFrx"
+ExeName32="olefrx.exe"
+CompilationType=0

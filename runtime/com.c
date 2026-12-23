@@ -216,6 +216,7 @@ int vb_ax_classinfo(void *ax) { (void)ax; return 0; }
 int vb_ax_save(void *ax, void (*fn)(void *ctx, const char *name, const char *value), void *ctx)
 { (void)ax; (void)fn; (void)ctx; return -1; }
 int vb_ax_draw(void *ax, void *hdc, int w, int h) { (void)ax; (void)hdc; (void)w; (void)h; return 0; }
+int vb_ax_pages(void *ax, void *owner, const char *caption) { (void)ax; (void)owner; (void)caption; return 0; }
 void vb_ax_design_ambient(const char *spec) { (void)spec; }
 /* the OLE container control: no OLE here (the box of the forms runtime) */
 void *vb_ole_new(void *hwnd, void (*cb)(void *ctx, int what, int code), void *ctx) { (void)hwnd; (void)cb; (void)ctx; return 0; }
@@ -237,6 +238,15 @@ vbobj vb_ole_object(void *p) { (void)p; return 0; }
 int vb_ole_extent(void *p, int icon, double *w, double *h) { (void)p; (void)icon; (void)w; (void)h; return 0; }
 int vb_ole_render(void *p, int icon, int w, int h, int x, int y, int cw, int ch, unsigned back, unsigned *pix)
 { (void)p; (void)icon; (void)w; (void)h; (void)x; (void)y; (void)cw; (void)ch; (void)back; (void)pix; return 0; }
+void vb_ole_place(void *p, void *hwnd, int x, int y, int w, int h, int clipw, int cliph) { (void)p; (void)hwnd; (void)x; (void)y; (void)w; (void)h; (void)clipw; (void)cliph; }
+int vb_ole_deactivate(void *p) { (void)p; return 0; }
+int vb_ole_inplace(void *p) { (void)p; return 0; }
+void vb_ole_options(void *p, const char *hostname, int nomenus) { (void)p; (void)hostname; (void)nomenus; }
+int vb_ole_copy(void *p) { (void)p; return 31004; }
+int vb_ole_paste(void *p, int typeallowed) { (void)p; (void)typeallowed; return 31007; }
+int vb_ole_pasteok(int typeallowed) { (void)typeallowed; return 0; }
+int vb_ole_insertdlg(void *p, void *hwnd, int typeallowed, int *icon) { (void)p; (void)hwnd; (void)typeallowed; (void)icon; return 31023; }
+int vb_ole_pastedlg(void *p, void *hwnd, int typeallowed, int *icon) { (void)p; (void)hwnd; (void)typeallowed; (void)icon; return 31007; }
 void vb_ole_raise(int err, vb_i32 hr)
 {
     (void)hr;
@@ -257,6 +267,7 @@ void vb_ax_destroy(void *ax) { (void)ax; }
 int vb_ax_focus_events(void *ax, void (*fn)(void *ctx, int what), void *ctx) { (void)ax; (void)fn; (void)ctx; return 0; }
 int vb_ax_focusable(void *ax) { (void)ax; return 0; }
 void vb_ax_focus(void *ax) { (void)ax; }
+void vb_ax_trace_windows(void *ax) { (void)ax; }
 int vb_ax_release_focus(void *top) { (void)top; return 0; }
 int vb_ax_has_focus(void *ax) { (void)ax; return 0; }
 void vb_ax_sendkey(int vk, int ch, int mods) { (void)vk; (void)ch; (void)mods; }
@@ -3031,6 +3042,8 @@ static const GUID g_IID_IPropertyBag = { 0x55272A00, 0x42CB, 0x11CE, { 0x81, 0x3
 static const GUID g_IID_IPersistPropertyBag = { 0x37D84F60, 0x42CB, 0x11CE, { 0x81, 0x35, 0x00, 0xAA, 0x00, 0x4B, 0xB8, 0x51 } };
 static const GUID g_IID_IPersistStreamInit = { 0x7FD52380, 0x4E07, 0x101B, { 0xAE, 0x2D, 0x08, 0x00, 0x2B, 0x2E, 0xC7, 0x13 } };
 static const GUID g_IID_IPersistStream = { 0x00000109, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
+static const GUID g_IID_IPersistStorage_ax = { 0x0000010A, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
+static FARPROC ole32_proc(const char *name);
 static const GUID g_IID_IOleObject = { 0x00000112, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
 static const GUID g_IID_IOleClientSite = { 0x00000118, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
 static const GUID g_IID_IClassFactory2 = { 0xB196B28F, 0xBAB4, 0x101A, { 0xB6, 0x9C, 0x00, 0xAA, 0x00, 0x34, 0x1D, 0x07 } };
@@ -3231,7 +3244,29 @@ static HRESULT ax_load(IUnknown *u, const char *const *props, const char *prefix
         IStream *st = d ? stream_of(d, n) : 0;
         free(b);
         IPersistStreamInit *psi = 0; IPersistStream *ps = 0;
-        if (st && SUCCEEDED(IUnknown_QueryInterface(u, &g_IID_IPersistStreamInit, (void **)&psi)) && psi) {
+        if (d && n >= 8 && !memcmp(d, "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1", 8)) {   /* a docfile: IPersistStorage
+                                                   (Phase 62, the MSForms.Frame of FM20) */
+            IPersistStorage *pst = 0;
+            if (SUCCEEDED(IUnknown_QueryInterface(u, &g_IID_IPersistStorage_ax, (void **)&pst)) && pst) {
+                HRESULT (WINAPI *cil)(HGLOBAL, BOOL, ILockBytes **) = 0;
+                HRESULT (WINAPI *sos)(ILockBytes *, IStorage *, DWORD, SNB, DWORD, IStorage **) = 0;
+                FARPROC fa = ole32_proc("CreateILockBytesOnHGlobal"), fb = ole32_proc("StgOpenStorageOnILockBytes");
+                memcpy(&cil, &fa, sizeof fa); memcpy(&sos, &fb, sizeof fb);
+                HGLOBAL g = GlobalAlloc(GMEM_MOVEABLE, n);
+                ILockBytes *lb = 0; IStorage *stg = 0;
+                if (g && cil && sos) {
+                    memcpy(GlobalLock(g), d, n); GlobalUnlock(g);
+                    if (SUCCEEDED(cil(g, TRUE, &lb))) {
+                        if (SUCCEEDED(sos(lb, 0, STGM_READWRITE | STGM_SHARE_EXCLUSIVE, 0, 0, &stg))) {
+                            hr = IPersistStorage_Load(pst, stg);
+                            IStorage_Release(stg);
+                        }
+                        ILockBytes_Release(lb);
+                    } else GlobalFree(g);
+                }
+                IPersistStorage_Release(pst);
+            }
+        } else if (st && SUCCEEDED(IUnknown_QueryInterface(u, &g_IID_IPersistStreamInit, (void **)&psi)) && psi) {
             hr = IPersistStreamInit_Load(psi, st); IPersistStreamInit_Release(psi);
         } else if (st && SUCCEEDED(IUnknown_QueryInterface(u, &g_IID_IPersistStream, (void **)&ps)) && ps) {
             hr = IPersistStream_Load(ps, st); IPersistStream_Release(ps);
@@ -3529,27 +3564,56 @@ static int ax_form_prop(vbobj ext, const char *pn, VARIANT *res) { return ax_via
 /* The background of the window of AtlAxWin a control is in: the BackColor of its container (Extender.Container, else
    the form), as VB6 shows it around a user control of BackStyle 0 (transparent: its window has a region), where ATL
    paints nothing (the screen behind the program: a project of MR, Discord 2026-12-17; DEV-AMB CtlTr) */
-static const WCHAR ax_wp_prop[] = L"LbAxWp", ax_ext_prop[] = L"LbAxExt";
+static const GUID g_IID_IViewObject_ax = { 0x0000010D, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
+static const WCHAR ax_wp_prop[] = L"LbAxWp", ax_ext_prop[] = L"LbAxExt", ax_unk_prop[] = L"LbAxUnk";
+static COLORREF ax_back_rgb(HWND hw)
+{
+    vbobj ext = (vbobj)GetPropW(hw, ax_ext_prop);
+    VARIANT v;
+    unsigned long c = 0x8000000FUL;
+    if (ext && (ax_via_prop(ext, "Container", "BackColor", &v) || ax_form_prop(ext, "BackColor", &v))) c = (unsigned long)v.lVal;
+    return (c & 0x80000000UL) ? GetSysColor((int)(c & 0xFF)) : (COLORREF)(c & 0xFFFFFF);
+}
 static LRESULT CALLBACK ax_win_proc(HWND hw, UINT msg, WPARAM wp, LPARAM lp)
 {
     WNDPROC old = (WNDPROC)GetPropW(hw, ax_wp_prop);
     if (!old) return DefWindowProcW(hw, msg, wp, lp);
     if (msg == WM_ERASEBKGND && wp) {
-        vbobj ext = (vbobj)GetPropW(hw, ax_ext_prop);
-        VARIANT v;
-        unsigned long c = 0x8000000FUL;
-        if (ext && (ax_via_prop(ext, "Container", "BackColor", &v) || ax_form_prop(ext, "BackColor", &v))) c = (unsigned long)v.lVal;
-        COLORREF rgb = (c & 0x80000000UL) ? GetSysColor((int)(c & 0xFF)) : (COLORREF)(c & 0xFFFFFF);
         RECT r;
         GetClientRect(hw, &r);
-        HBRUSH b = CreateSolidBrush(rgb);
+        HBRUSH b = CreateSolidBrush(ax_back_rgb(hw));
         FillRect((HDC)wp, &r, b);
         DeleteObject(b);
         return 1;
     }
+    /* a windowless control (no window of its own in AtlAxWin's: the MSForms controls of FM20.DLL): its picture over the
+       BackColor of its container. ATL fills behind it with the ambient BackColor as an RGB, and the form's system
+       colour (&H8000000F) is black there: a transparent MSForms Label was a black box (Phase 62, DEV-62/x_fm20b) */
+    if (msg == WM_PAINT && GetPropW(hw, ax_unk_prop) && !GetWindow(hw, GW_CHILD)) {
+        IUnknown *u = (IUnknown *)GetPropW(hw, ax_unk_prop);
+        IViewObject *vo = 0;
+        if (SUCCEEDED(IUnknown_QueryInterface(u, &g_IID_IViewObject_ax, (void **)&vo)) && vo) {
+            PAINTSTRUCT ps;
+            HDC dc = BeginPaint(hw, &ps);
+            RECT r; GetClientRect(hw, &r);
+            HDC md = CreateCompatibleDC(dc);
+            HBITMAP bm = CreateCompatibleBitmap(dc, r.right > 0 ? r.right : 1, r.bottom > 0 ? r.bottom : 1);
+            HGDIOBJ ob = SelectObject(md, bm);
+            HBRUSH b = CreateSolidBrush(ax_back_rgb(hw));
+            FillRect(md, &r, b);
+            DeleteObject(b);
+            RECTL rl = { r.left, r.top, r.right, r.bottom };
+            IViewObject_Draw(vo, DVASPECT_CONTENT, -1, 0, 0, 0, md, &rl, &rl, 0, 0);
+            BitBlt(dc, 0, 0, r.right, r.bottom, md, 0, 0, SRCCOPY);
+            SelectObject(md, ob); DeleteObject(bm); DeleteDC(md);
+            EndPaint(hw, &ps);
+            IViewObject_Release(vo);
+            return 0;
+        }
+    }
     if (msg == WM_NCDESTROY) {
         SetWindowLongPtrW(hw, GWLP_WNDPROC, (LONG_PTR)old);
-        RemovePropW(hw, ax_wp_prop); RemovePropW(hw, ax_ext_prop);
+        RemovePropW(hw, ax_wp_prop); RemovePropW(hw, ax_ext_prop); RemovePropW(hw, ax_unk_prop);
     }
     return CallWindowProcW(old, hw, msg, wp, lp);
 }
@@ -3607,6 +3671,14 @@ static void ax_host_ambient(HWND hw, vbobj ext)
             v.vt = VT_BOOL; v.boolVal = VARIANT_FALSE; ax_amb_put(ad, -709, &v);
             if (ax_default_font(&v)) { ax_amb_put(ad, -703, &v); ole.VariantClear(&v); }
         } else {
+            /* (LBVC_AX_WINDOWED=1: a control that can be windowless - the MSForms controls of FM20.DLL - gets a window of
+               its own; by default it is windowless, as in VB6) */
+            if (getenv("LBVC_AX_WINDOWED")) {
+                LPOLESTR nm = L"AllowWindowlessActivation"; DISPID id;
+                if (SUCCEEDED(IDispatch_GetIDsOfNames(ad, &g_IID_NULL, &nm, 1, LOCALE_USER_DEFAULT, &id))) {
+                    v.vt = VT_BOOL; v.boolVal = VARIANT_FALSE; ax_amb_put(ad, id, &v);
+                }
+            }
             if (ax_form_prop(ext, "BackColor", &v)) ax_amb_put(ad, -701, &v);
             if (ax_form_prop(ext, "ForeColor", &v)) ax_amb_put(ad, -704, &v);
             if (ax_form_prop(ext, "Font", &v)) { ax_amb_put(ad, -703, &v); ole.VariantClear(&v); }
@@ -3664,7 +3736,10 @@ static const IDispatchVtbl axs_amb_vtbl = { axs_amb_qi, axs_amb_ar, axs_amb_rl, 
    with its control of the form, the others as ATL. */
 typedef HRESULT (STDMETHODCALLTYPE *ax_gec_fn)(IOleControlSite *, IDispatch **);
 typedef HRESULT (STDMETHODCALLTYPE *ax_tc_fn)(IOleControlSite *, POINTL *, POINTF *, DWORD);
-static struct { void **vt; ax_gec_fn orig; ax_tc_fn tc; } ax_gecs[4]; static int nax_gecs;
+typedef HRESULT (STDMETHODCALLTYPE *ax_ta_fn)(IOleControlSite *, MSG *, DWORD);
+static struct { void **vt; ax_gec_fn orig; ax_tc_fn tc; ax_ta_fn ta; } ax_gecs[4]; static int nax_gecs;
+static vb_axc *ax_of_hwnd(HWND h);
+static int ax_tab_done;                         /* the site moved the focus for this Tab (ax_getmsg: not again) */
 static struct { HWND hw; vbobj ext; } *ax_xs; static int nax_xs, cap_ax_xs;
 static const GUID g_IID_IOleWindow = { 0x00000114, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
 static HRESULT STDMETHODCALLTYPE ax_gec_hook(IOleControlSite *This, IDispatch **d)
@@ -3700,6 +3775,24 @@ static HRESULT STDMETHODCALLTYPE ax_tc_hook(IOleControlSite *This, POINTL *a, PO
     for (int i = 0; i < nax_gecs; i++) if (ax_gecs[i].vt == vt && ax_gecs[i].tc) return ax_gecs[i].tc(This, a, b, f);
     return E_NOTIMPL;
 }
+/* TranslateAccelerator of AtlAxWin's site: Tab / Shift+Tab a control gives its container (the MSForms TextBox of FM20
+   does, after its KeyDown) moves the focus in the tab order of the form, as VB6's site does (Phase 62, VB-TESTS/DEV-62/
+   x_fm20); ATL's own answers S_FALSE and the focus stayed */
+static HRESULT STDMETHODCALLTYPE ax_ta_hook(IOleControlSite *This, MSG *m, DWORD mods)
+{
+    HWND hw = 0;
+    IOleWindow *ow = 0;
+    if (m && m->message == WM_KEYDOWN && m->wParam == VK_TAB && !(mods & 6) &&
+        SUCCEEDED(IOleControlSite_QueryInterface(This, &g_IID_IOleWindow, (void **)&ow)) && ow) {
+        if (FAILED(IOleWindow_GetWindow(ow, &hw))) hw = 0;
+        IOleWindow_Release(ow);
+        vb_axc *a = hw ? ax_of_hwnd(hw) : 0;
+        if (a && a->fcb) { a->fcb(a->fctx, (mods & 1) ? 3 : 2); ax_tab_done = 1; return S_OK; }
+    }
+    void **vt = *(void ***)This;
+    for (int i = 0; i < nax_gecs; i++) if (ax_gecs[i].vt == vt && ax_gecs[i].ta) return ax_gecs[i].ta(This, m, mods);
+    return S_FALSE;
+}
 /* (1: the window hw of a control gives ext as its Extender) */
 static int ax_xsite(HWND hw, vbobj ext)
 {
@@ -3727,6 +3820,13 @@ static int ax_xsite(HWND hw, vbobj ext)
             vt[6] = tp;
             VirtualProtect(&vt[6], sizeof(void *), old, &old);
         }
+        ax_ta_fn tah = ax_ta_hook;               /* (TranslateAccelerator, the next one) */
+        void *tap; memcpy(&tap, &tah, sizeof tap);
+        if (VirtualProtect(&vt[7], sizeof(void *), PAGE_EXECUTE_READWRITE, &old)) {
+            memcpy(&ax_gecs[nax_gecs].ta, &vt[7], sizeof(void *));
+            vt[7] = tap;
+            VirtualProtect(&vt[7], sizeof(void *), old, &old);
+        }
         nax_gecs++;
     }
     if (nax_xs == cap_ax_xs) {
@@ -3743,6 +3843,7 @@ static void ax_xsite_free(HWND hw)
     for (int i = 0; hw && i < nax_xs; i++) if (ax_xs[i].hw == hw) { ax_xs[i] = ax_xs[--nax_xs]; break; }
 }
 
+static BOOL CALLBACK ax_trace_child(HWND c, LPARAM lp);
 void *vb_ax_create(const char *clsid, const char *const *props, void *parent, int w, int h)
 {
     int trace = getenv("VBRT_TRACE") != 0;
@@ -3771,7 +3872,7 @@ void *vb_ax_create(const char *clsid, const char *const *props, void *parent, in
     if (!hw) { if (trace) fprintf(stderr, "ax: %s: no window (%lu)\n", clsid, (unsigned long)GetLastError()); IUnknown_Release(u); return 0; }
     /* OLEMISC_SETCLIENTSITEFIRST: the site of its container before it loads, as VB6 does (VB6 oracle f_ocxadd: a
        ScriptControl of Controls.Add has no Language yet) */
-    SIZEL ext = { 0, 0 }; int has_ext = 0;
+    SIZEL ext = { 0, 0 }; int has_ext = 0, oursite = 0;
     IOleObject *oo = 0;
     DWORD misc = 0;
     if (SUCCEEDED(IUnknown_QueryInterface(u, &g_IID_IOleObject, (void **)&oo)) && oo) {
@@ -3784,6 +3885,7 @@ void *vb_ax_create(const char *clsid, const char *const *props, void *parent, in
                 as->cs = &axs_cs_vtbl; as->ocs = &axs_ocs_vtbl; as->amb = &axs_amb_vtbl; as->refs = 1; as->ext = axext;
                 IOleObject_SetClientSite(oo, (IOleClientSite *)&as->cs);
                 axs_release(as);
+                oursite = 1;
             }
         } else if ((misc & (OLEMISC_SETCLIENTSITEFIRST | OLEMISC_INVISIBLEATRUNTIME)) &&
             SUCCEEDED(atl.AtlAxGetHost(hw, &host)) && host) {
@@ -3796,7 +3898,14 @@ void *vb_ax_create(const char *clsid, const char *const *props, void *parent, in
     }
     hr = ax_load(u, props, "");
     if (trace) fprintf(stderr, "ax: %s: loaded (%08lx)\n", clsid, (unsigned long)hr);
-    if (oo) { has_ext = SUCCEEDED(IOleObject_GetExtent(oo, DVASPECT_CONTENT, &ext)); IOleObject_Release(oo); }
+    if (oo) {
+        has_ext = SUCCEEDED(IOleObject_GetExtent(oo, DVASPECT_CONTENT, &ext));
+        /* our site of its loading goes: AtlAxWin's host puts its own (Phase 62: a control that keeps the first site -
+           the MSForms controls of FM20.DLL - asked that one for IOleInPlaceSite and was never activated: invisible,
+           VB-TESTS/DEV-62/x_fm20b; its Extender after this: ax_xsite) */
+        if (oursite) IOleObject_SetClientSite(oo, 0);
+        IOleObject_Release(oo);
+    }
     IUnknown *cont = 0;
     /* one invisible at run time (ScriptControl, a timer) is not activated in a window, as VB6 (its site only): ATL's
        activation would change it (a new ScriptControl would get Language "VBScript"; VB6 oracle f_ocxadd: "") */
@@ -3811,7 +3920,42 @@ void *vb_ax_create(const char *clsid, const char *const *props, void *parent, in
     vb_axc *a = (vb_axc *)calloc(1, sizeof *a);
     if (!a) { DestroyWindow(hw); if (xsite) ax_xsite_free(hw); if (cont) IUnknown_Release(cont); IUnknown_Release(u); return 0; }
     a->unk = u; a->cont = cont; a->hwnd = hw; a->ext = ext; a->has_ext = has_ext; a->xsite = xsite;
-    if (!(misc & OLEMISC_INVISIBLEATRUNTIME)) ax_win_back(hw, axext);
+    if (trace) {                                /* (Phase 62: how it was activated - windowless or its own window) */
+        static const GUID iid_ipow = { 0x1C2056CC, 0x5EF4, 0x101B, { 0x8B, 0xC8, 0x00, 0xAA, 0x00, 0x3E, 0x3B, 0x29 } };
+        static const GUID iid_ipo = { 0x00000113, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
+        IUnknown *wl = 0; IOleInPlaceObject *ip = 0; HWND own = 0; RECT rc; GetClientRect(hw, &rc);
+        int haswl = SUCCEEDED(IUnknown_QueryInterface(u, &iid_ipow, (void **)&wl)) && wl;
+        if (wl) IUnknown_Release(wl);
+        if (SUCCEEDED(IUnknown_QueryInterface(u, &iid_ipo, (void **)&ip)) && ip) {
+            if (FAILED(IOleInPlaceObject_GetWindow(ip, &own))) own = 0;
+            IOleInPlaceObject_Release(ip);
+        }
+        fprintf(stderr, "ax: %s: host %p %ldx%ld, windowless iface %d, own window %p, misc %08lx, visible %d\n", clsid,
+                (void *)hw, (long)rc.right, (long)rc.bottom, haswl, (void *)own, (unsigned long)misc, IsWindowVisible(hw));
+        if (getenv("LBVC_AX_DOVERB")) {         /* (diagnosis: the in-place activation asked again, its HRESULT) */
+            IOleObject *o2 = 0; IUnknown *h2 = 0; IOleClientSite *s2 = 0;
+            if (SUCCEEDED(IUnknown_QueryInterface(u, &g_IID_IOleObject, (void **)&o2)) && o2) {
+                if (SUCCEEDED(atl.AtlAxGetHost(hw, &h2)) && h2) {
+                    IOleClientSite *cur = 0;
+                    HRESULT hs = IOleObject_GetClientSite(o2, &cur);
+                    if (SUCCEEDED(IUnknown_QueryInterface(h2, &g_IID_IOleClientSite, (void **)&s2)) && s2) {
+                        HRESULT hv = IOleObject_DoVerb(o2, OLEIVERB_INPLACEACTIVATE, 0, s2, 0, hw, &rc);
+                        fprintf(stderr, "ax:   site now %p (%08lx), host site %p, DoVerb(INPLACEACTIVATE) %08lx\n",
+                                (void *)cur, (unsigned long)hs, (void *)s2, (unsigned long)hv);
+                        IOleClientSite_Release(s2);
+                    }
+                    if (cur) IOleClientSite_Release(cur);
+                    IUnknown_Release(h2);
+                }
+                IOleObject_Release(o2);
+            }
+            EnumChildWindows(hw, ax_trace_child, 0);
+        }
+    }
+    if (!(misc & OLEMISC_INVISIBLEATRUNTIME)) {
+        ax_win_back(hw, axext);
+        if (GetPropW(hw, ax_wp_prop)) SetPropW(hw, ax_unk_prop, (HANDLE)u);   /* (its picture when windowless) */
+    }
     a->rcw = rcw_of(u);
     if (a->rcw) vb_oaddref(a->rcw);
     return a;
@@ -3851,10 +3995,35 @@ int vb_ax_invisible(void *ax)
     return (misc & OLEMISC_INVISIBLEATRUNTIME) != 0;
 }
 
+static BOOL CALLBACK ax_trace_child(HWND c, LPARAM lp)
+{
+    WCHAR cls[64]; RECT r; GetClassNameW(c, cls, 64); GetWindowRect(c, &r);
+    fprintf(stderr, "ax:   child %p of %p [%ls] %ld,%ld %ldx%ld vis %d\n", (void *)c, (void *)GetParent(c), cls,
+            (long)r.left, (long)r.top, (long)(r.right - r.left), (long)(r.bottom - r.top), IsWindowVisible(c));
+    (void)lp;
+    return TRUE;
+}
+static BOOL CALLBACK ax_trace_top(HWND c, LPARAM lp)
+{
+    WCHAR cls[64]; RECT r; GetClassNameW(c, cls, 64); GetWindowRect(c, &r);
+    fprintf(stderr, "ax:   top %p [%ls] %ld,%ld %ldx%ld vis %d active %d\n", (void *)c, cls, (long)r.left, (long)r.top,
+            (long)(r.right - r.left), (long)(r.bottom - r.top), IsWindowVisible(c), GetActiveWindow() == c);
+    (void)lp;
+    return TRUE;
+}
+void vb_ax_trace_windows(void *ax)
+{
+    vb_axc *a = (vb_axc *)ax;
+    if (!a || !getenv("VBRT_TRACE")) return;
+    fprintf(stderr, "ax: windows of %p (focus %p, fg %p):\n", (void *)a->hwnd, (void *)GetFocus(), (void *)GetForegroundWindow());
+    EnumChildWindows(a->hwnd, ax_trace_child, 0);
+    EnumThreadWindows(GetCurrentThreadId(), ax_trace_top, 0);
+}
 void vb_ax_move(void *ax, int w, int h)
 {
     vb_axc *a = (vb_axc *)ax;
     if (a && a->hwnd) MoveWindow(a->hwnd, 0, 0, w > 0 ? w : 1, h > 0 ? h : 1, TRUE);
+    if (a && getenv("VBRT_TRACE")) fprintf(stderr, "ax: move %p to %dx%d\n", (void *)a->hwnd, w, h);
 }
 
 int vb_ax_events(void *ax, void (*fn)(void *ctx, const char *name, vb_i32 argc, vbvar *argv), void *ctx)
@@ -3966,6 +4135,7 @@ static LRESULT CALLBACK ax_getmsg(int code, WPARAM wp, LPARAM lp)
                 /* as VB6's container: the control that has the focus translates the key first (MSCAL moves its date
                    there, and then the key is not a KeyDown of its window); Tab it does not take moves the focus */
                 int own = 0;
+                ax_tab_done = 0;
                 IOleInPlaceActiveObject *ao = 0;
                 if (a->unk && SUCCEEDED(IUnknown_QueryInterface(a->unk, &g_IID_IOleInPlaceActiveObject, (void **)&ao)) && ao) {
                     own = IOleInPlaceActiveObject_TranslateAccelerator(ao, m) == S_OK;
@@ -3973,7 +4143,24 @@ static LRESULT CALLBACK ax_getmsg(int code, WPARAM wp, LPARAM lp)
                 }
                 int tab = m->wParam == (m->message == WM_CHAR ? '\t' : VK_TAB) && !(GetKeyState(VK_CONTROL) & 0x8000) &&
                           !(GetKeyState(VK_MENU) & 0x8000) && m->message != WM_SYSKEYDOWN && m->message != WM_SYSKEYUP;
-                if (own) m->message = WM_NULL;
+                int enter = !own && m->message == WM_KEYDOWN && m->wParam == VK_RETURN && !(GetKeyState(VK_CONTROL) & 0x8000) &&
+                            !(GetKeyState(VK_MENU) & 0x8000);
+                if (enter) {                    /* Enter on a control that acts like a button (OLEMISC_ACTSLIKEBUTTON: the
+                                                   MSForms CommandButton) clicks it, as VB6's container (DEV-62/x_fm20) */
+                    static const GUID iid_ioc = { 0xB196B288, 0xBAB4, 0x101A, { 0xB6, 0x9C, 0x00, 0xAA, 0x00, 0x34, 0x1D, 0x07 } };
+                    IOleObject *oo = 0; DWORD misc = 0;
+                    if (a->unk && SUCCEEDED(IUnknown_QueryInterface(a->unk, &g_IID_IOleObject, (void **)&oo)) && oo) {
+                        if (FAILED(IOleObject_GetMiscStatus(oo, DVASPECT_CONTENT, &misc))) misc = 0;
+                        IOleObject_Release(oo);
+                    }
+                    IOleControl *oc = 0;
+                    if ((misc & OLEMISC_ACTSLIKEBUTTON) && SUCCEEDED(IUnknown_QueryInterface(a->unk, &iid_ioc, (void **)&oc)) && oc) {
+                        IOleControl_OnMnemonic(oc, m);
+                        IOleControl_Release(oc);
+                        own = 1;
+                    }
+                }
+                if (own || ax_tab_done) { m->message = WM_NULL; ax_tab_done = 0; }
                 else if (tab) {
                     if (m->message == WM_KEYDOWN) a->fcb(a->fctx, (GetKeyState(VK_SHIFT) & 0x8000) ? 3 : 2);
                     m->message = WM_NULL;       /* (the form's: not the control's window) */
@@ -4032,6 +4219,8 @@ void vb_ax_focus(void *ax)
         IOleObject_Release(oo);
     }
     if (ax_of_hwnd(GetFocus()) != a) SetFocus(w ? w : a->hwnd);
+    if (getenv("VBRT_TRACE")) fprintf(stderr, "ax: focus into %p (own %p): now %p, %s\n", (void *)a->hwnd, (void *)w,
+                                      (void *)GetFocus(), ax_of_hwnd(GetFocus()) == a ? "in" : "NOT in");
 }
 /* the focus out of the control it is in, to the window of the form (a control of Qt gets it next); 1: it was in one */
 int vb_ax_release_focus(void *top)
@@ -4193,12 +4382,118 @@ static HRESULT ax_save_into(IUnknown *u, void (*fn)(void *, const char *, const 
     return hr;
 }
 
-/* what the control saves now (the .frm of the designer), name and typed value; -1 when it has no property bag */
+/* ole32 procedures loaded by name (the programs are not linked with ole32) */
+static FARPROC ole32_proc(const char *name)
+{
+    HMODULE m = GetModuleHandleA("ole32.dll");
+    if (!m) m = LoadLibraryA("ole32.dll");
+    return m ? GetProcAddress(m, name) : 0;
+}
+/* "b<hex>" of n bytes with their length (4 bytes) first: an OleObjectBlob of the .frx */
+static void ax_put_blob(void (*fn)(void *, const char *, const char *), void *ctx, const unsigned char *d, size_t n)
+{
+    static const char hx[] = "0123456789abcdef";
+    char *hex = (char *)malloc(2 * (n + 4) + 2);
+    if (!hex) return;
+    unsigned char len4[4] = { (unsigned char)n, (unsigned char)(n >> 8), (unsigned char)(n >> 16), (unsigned char)(n >> 24) };
+    char *q = hex;
+    *q++ = 'b';
+    for (int i = 0; i < 4; i++) { *q++ = hx[len4[i] >> 4]; *q++ = hx[len4[i] & 15]; }
+    for (size_t i = 0; i < n; i++) { *q++ = hx[d[i] >> 4]; *q++ = hx[d[i] & 15]; }
+    *q = 0;
+    fn(ctx, "OleObjectBlob", hex);
+    free(hex);
+}
+/* a control that saves itself in a storage only (IPersistStorage: the MSForms.Frame of FM20, a container): its docfile */
+static HRESULT ax_save_storage(IUnknown *u, void (*fn)(void *, const char *, const char *), void *ctx)
+{
+    IPersistStorage *ps = 0;
+    if (FAILED(IUnknown_QueryInterface(u, &g_IID_IPersistStorage_ax, (void **)&ps)) || !ps) return E_NOINTERFACE;
+    HRESULT (WINAPI *cil)(HGLOBAL, BOOL, ILockBytes **) = 0;
+    HRESULT (WINAPI *sdc)(ILockBytes *, DWORD, DWORD, IStorage **) = 0;
+    HRESULT (WINAPI *ghl)(ILockBytes *, HGLOBAL *) = 0;
+    FARPROC a = ole32_proc("CreateILockBytesOnHGlobal"), b = ole32_proc("StgCreateDocfileOnILockBytes"),
+            c = ole32_proc("GetHGlobalFromILockBytes");
+    memcpy(&cil, &a, sizeof a); memcpy(&sdc, &b, sizeof b); memcpy(&ghl, &c, sizeof c);
+    ILockBytes *lb = 0; IStorage *stg = 0;
+    HRESULT hr = cil && sdc && ghl ? cil(0, TRUE, &lb) : E_FAIL;
+    if (SUCCEEDED(hr)) hr = sdc(lb, STGM_CREATE | STGM_READWRITE | STGM_SHARE_EXCLUSIVE, 0, &stg);
+    if (SUCCEEDED(hr)) hr = IPersistStorage_Save(ps, stg, FALSE);
+    if (SUCCEEDED(hr)) { IPersistStorage_SaveCompleted(ps, 0); hr = IStorage_Commit(stg, STGC_DEFAULT); }
+    if (SUCCEEDED(hr)) {
+        STATSTG ss; HGLOBAL g = 0;
+        if (SUCCEEDED(ILockBytes_Stat(lb, &ss, STATFLAG_NONAME)) && SUCCEEDED(ghl(lb, &g)) && g) {
+            const unsigned char *d = (const unsigned char *)GlobalLock(g);
+            if (d) { ax_put_blob(fn, ctx, d, (size_t)ss.cbSize.QuadPart); GlobalUnlock(g); }
+        } else hr = E_FAIL;
+    }
+    if (stg) IStorage_Release(stg);
+    if (lb) ILockBytes_Release(lb);
+    IPersistStorage_Release(ps);
+    return hr;
+}
+/* what the control saves now (the .frm of the designer), name and typed value; a control without a property bag (only
+   IPersistStreamInit / IPersistStream): its stream as VB6 keeps it in the .frx, "OleObjectBlob" "b<hex>" (the length
+   in 4 bytes, then the stream: frx_body) - Phase 62; -1 when it saves neither way */
+typedef struct { void (*fn)(void *, const char *, const char *); void *ctx; int n; } ax_save_count;
+static void ax_save_counted(void *c, const char *name, const char *value)
+{ ax_save_count *k = (ax_save_count *)c; k->n++; k->fn(k->ctx, name, value); }
 int vb_ax_save(void *ax, void (*fn)(void *ctx, const char *name, const char *value), void *ctx)
 {
     vb_axc *a = (vb_axc *)ax;
     if (!a || !a->unk) return -1;
-    return SUCCEEDED(ax_save_into(a->unk, fn, ctx, "")) ? 0 : -1;
+    ax_save_count k = { fn, ctx, 0 };
+    /* (a property bag that saves nothing - MSForms.Frame of FM20 - and a stream: the stream, as VB6 writes it) */
+    if (SUCCEEDED(ax_save_into(a->unk, ax_save_counted, &k, "")) && k.n) return 0;
+    IPersistStreamInit *psi = 0; IPersistStream *ps = 0; IStream *st = 0;
+    HRESULT hr = E_NOINTERFACE;
+    if (FAILED(ole.CreateStreamOnHGlobal(0, TRUE, &st)) || !st) return -1;
+    if (SUCCEEDED(IUnknown_QueryInterface(a->unk, &g_IID_IPersistStreamInit, (void **)&psi)) && psi) {
+        hr = IPersistStreamInit_Save(psi, st, TRUE); IPersistStreamInit_Release(psi);
+    } else if (SUCCEEDED(IUnknown_QueryInterface(a->unk, &g_IID_IPersistStream, (void **)&ps)) && ps) {
+        hr = IPersistStream_Save(ps, st, TRUE); IPersistStream_Release(ps);
+    }
+    if (SUCCEEDED(hr)) {
+        HGLOBAL g = 0; STATSTG ss;
+        HRESULT (WINAPI *ghfs)(LPSTREAM, HGLOBAL *) = 0;
+        FARPROC fp = ole32_proc("GetHGlobalFromStream");
+        memcpy(&ghfs, &fp, sizeof fp);
+        if (ghfs && SUCCEEDED(IStream_Stat(st, &ss, STATFLAG_NONAME)) && SUCCEEDED(ghfs(st, &g)) && g) {
+            const unsigned char *d = (const unsigned char *)GlobalLock(g);
+            if (d) { ax_put_blob(fn, ctx, d, (size_t)ss.cbSize.QuadPart); GlobalUnlock(g); }
+        } else hr = E_FAIL;
+    }
+    IStream_Release(st);
+    if (FAILED(hr)) hr = ax_save_storage(a->unk, fn, ctx);
+    return SUCCEEDED(hr) ? 0 : -1;
+}
+
+/* the property pages of the control (ISpecifyPropertyPages), in the frame of Windows (OleCreatePropertyFrame), as VB6's
+   designer shows them for a control of another .ocx - Phase 62; 1 when it has pages */
+int vb_ax_pages(void *ax, void *owner, const char *caption)
+{
+    static const GUID iid_spp = { 0xB196B28B, 0xBAB4, 0x101A, { 0xB6, 0x9C, 0x00, 0xAA, 0x00, 0x34, 0x1D, 0x07 } };
+    vb_axc *a = (vb_axc *)ax;
+    if (!a || !a->unk) return 0;
+    ISpecifyPropertyPages *sp = 0;
+    if (FAILED(IUnknown_QueryInterface(a->unk, &iid_spp, (void **)&sp)) || !sp) return 0;
+    CAUUID pages = { 0, 0 };
+    HRESULT hr = ISpecifyPropertyPages_GetPages(sp, &pages);
+    ISpecifyPropertyPages_Release(sp);
+    void (WINAPI *ctmf)(LPVOID) = 0;
+    FARPROC fq = ole32_proc("CoTaskMemFree");
+    memcpy(&ctmf, &fq, sizeof fq);
+    if (FAILED(hr) || !pages.cElems) { if (pages.pElems && ctmf) ctmf(pages.pElems); return 0; }
+    HMODULE m = LoadLibraryA("oleaut32.dll");
+    typedef HRESULT (WINAPI *opf_fn)(HWND, UINT, UINT, LPCOLESTR, ULONG, LPUNKNOWN *, ULONG, LPCLSID, LCID, DWORD, LPVOID);
+    opf_fn opf = 0;
+    FARPROC fp = m ? GetProcAddress(m, "OleCreatePropertyFrame") : 0;
+    memcpy(&opf, &fp, sizeof fp);
+    WCHAR cap[256];
+    MultiByteToWideChar(CP_UTF8, 0, caption ? caption : "", -1, cap, 256);
+    if (opf) opf((HWND)owner, 0, 0, cap, 1, &a->unk, pages.cElems, pages.pElems, GetUserDefaultLCID(), 0, 0);
+    if (ctmf) ctmf(pages.pElems);
+    return opf != 0;
 }
 
 /* its picture into a device context (OleDraw), w x h pixels. A user control of VB6 draws the windows of its
@@ -4252,6 +4547,16 @@ static struct {
     HRESULT (WINAPI *GetHGlobalFromILockBytes)(LPLOCKBYTES, HGLOBAL *);
     HRESULT (WINAPI *StgCreateDocfileOnILockBytes)(ILockBytes *, DWORD, DWORD, IStorage **);
     HRESULT (WINAPI *StgOpenStorageOnILockBytes)(ILockBytes *, IStorage *, DWORD, SNB, DWORD, IStorage **);
+    /* Phase 62 */
+    HRESULT (WINAPI *OleRun)(LPUNKNOWN);
+    HRESULT (WINAPI *OleSetClipboard)(LPDATAOBJECT);
+    HRESULT (WINAPI *OleGetClipboard)(LPDATAOBJECT *);
+    HRESULT (WINAPI *OleQueryCreateFromData)(LPDATAOBJECT);
+    HRESULT (WINAPI *OleQueryLinkFromData)(LPDATAOBJECT);
+    HRESULT (WINAPI *OleCreateFromData)(LPDATAOBJECT, REFIID, DWORD, LPFORMATETC, LPOLECLIENTSITE, LPSTORAGE, LPVOID *);
+    HRESULT (WINAPI *OleCreateLinkFromData)(LPDATAOBJECT, REFIID, DWORD, LPFORMATETC, LPOLECLIENTSITE, LPSTORAGE, LPVOID *);
+    HRESULT (WINAPI *OleSetMenuDescriptor)(HOLEMENU, HWND, HWND, LPOLEINPLACEFRAME, LPOLEINPLACEACTIVEOBJECT);
+    HRESULT (WINAPI *OleCreateDefaultHandler)(REFCLSID, LPUNKNOWN, REFIID, LPVOID *);
 } ol;
 
 static int ol_load(void)
@@ -4266,6 +4571,8 @@ static int ol_load(void)
     GETO(OleSetContainedObject); GETO(OleIsRunning); GETO(ProgIDFromCLSID); GETO(CoTaskMemFree);
     GETO(CreateILockBytesOnHGlobal); GETO(GetHGlobalFromILockBytes); GETO(StgCreateDocfileOnILockBytes);
     GETO(StgOpenStorageOnILockBytes);
+    GETO(OleRun); GETO(OleSetClipboard); GETO(OleGetClipboard); GETO(OleQueryCreateFromData); GETO(OleQueryLinkFromData);
+    GETO(OleCreateFromData); GETO(OleCreateLinkFromData); GETO(OleSetMenuDescriptor); GETO(OleCreateDefaultHandler);
 #undef GETO
     ol.state = 1;
     return 1;
@@ -4283,16 +4590,39 @@ typedef struct vb_ole {
     char *cls;
     struct { char *name; LONG verb; UINT flags; } *verbs; int nverbs;
     HWND hwnd;
-    void (*cb)(void *ctx, int what, int code);  /* what 0: Updated(code); 1: draw it again */
+    void (*cb)(void *ctx, int what, int code);  /* what 0: Updated(code); 1: draw it again; 2: in place (code 1) or
+                                                   not (0) */
     void *ctx;
+    /* Phase 62: in-place activation (the object's window inside the control, the server's menus in the form's) */
+    const IOleInPlaceSiteVtbl *ips;             /* IOleInPlaceSite of the control */
+    const IOleInPlaceFrameVtbl *frm;            /* IOleInPlaceFrame of the form */
+    HWND ctlwnd, frame;                         /* the control's window, the form's (top-level) */
+    int cx, cy, cw, ch;                         /* the control's place in the site's window, pixels */
+    int clipw, cliph;                           /* the site window's client size */
+    IOleInPlaceObject *ipo;                     /* while in place */
+    IOleInPlaceActiveObject *ao;                /* while UI active (SetActiveObject) */
+    int uiactive;
+    HMENU oldmenu; int menuset;                 /* the form's menu before the server's shared one */
+    int nomenus;                                /* the form keeps its own menus (NegotiateMenus False) */
+    int quiet;                                  /* inside our own calls: the object's notifications are not events */
+    DWORD dconn;                                /* IDataObject::DAdvise */
+    WCHAR app[128];                             /* HostName (SetHostNames' container app) */
 } vb_ole;
 #define OLE_OF_SINK(p) ((vb_ole *)((char *)(p) - offsetof(vb_ole, sink)))
+#define OLE_OF_IPS(p) ((vb_ole *)((char *)(p) - offsetof(vb_ole, ips)))
+#define OLE_OF_FRM(p) ((vb_ole *)((char *)(p) - offsetof(vb_ole, frm)))
+static const GUID g_IID_IOleInPlaceUIWindow = { 0x00000115, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
+static const GUID g_IID_IOleInPlaceFrame = { 0x00000116, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
+static const GUID g_IID_IOleInPlaceSite = { 0x00000119, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
+static const GUID g_IID_IOleInPlaceObject2 = { 0x00000113, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
+static const GUID g_IID_IDataObject = { 0x0000010E, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
 
 static HRESULT STDMETHODCALLTYPE site_qi(IOleClientSite *This, REFIID riid, void **pv)
 {
     vb_ole *o = (vb_ole *)This;
     if (IsEqualGUID(riid, &g_IID_IUnknown) || IsEqualGUID(riid, &g_IID_IOleClientSite)) *pv = &o->site;
     else if (IsEqualGUID(riid, &g_IID_IAdviseSink)) *pv = &o->sink;
+    else if ((IsEqualGUID(riid, &g_IID_IOleInPlaceSite) || IsEqualGUID(riid, &g_IID_IOleWindow)) && o->ctlwnd) *pv = &o->ips;
     else { *pv = 0; return E_NOINTERFACE; }
     InterlockedIncrement(&o->refs);
     return S_OK;
@@ -4314,8 +4644,7 @@ static HRESULT STDMETHODCALLTYPE site_showobject(IOleClientSite *This) { (void)T
 static HRESULT STDMETHODCALLTYPE site_onshowwindow(IOleClientSite *This, BOOL show)
 {
     vb_ole *o = (vb_ole *)This;
-    if (o->cb) o->cb(o->ctx, 1, 0);             /* (VB6 hatches the object while the server shows it) */
-    (void)show;
+    if (o->cb) o->cb(o->ctx, 3, show ? 1 : 0);  /* VB6 hatches the object while the server shows it in its own window */
     return S_OK;
 }
 static HRESULT STDMETHODCALLTYPE site_layout(IOleClientSite *This) { (void)This; return E_NOTIMPL; }
@@ -4326,21 +4655,169 @@ static HRESULT STDMETHODCALLTYPE sink_qi(IAdviseSink *This, REFIID riid, void **
 { return site_qi((IOleClientSite *)OLE_OF_SINK(This), riid, pv); }
 static ULONG STDMETHODCALLTYPE sink_addref(IAdviseSink *This) { return site_addref((IOleClientSite *)OLE_OF_SINK(This)); }
 static ULONG STDMETHODCALLTYPE sink_release(IAdviseSink *This) { return site_release((IOleClientSite *)OLE_OF_SINK(This)); }
-static void STDMETHODCALLTYPE sink_ondatachange(IAdviseSink *This, FORMATETC *f, STGMEDIUM *m) { (void)This; (void)f; (void)m; }
+/* (Phase 62, VB6 oracle DEV-62/ole62: what the object says while the program's own call runs - CreateEmbed, Close,
+   Delete, Update, Action - is no Updated event; what it says by itself after - the server running, the user saving
+   or closing its window - is one) */
+static void STDMETHODCALLTYPE sink_ondatachange(IAdviseSink *This, FORMATETC *f, STGMEDIUM *m)
+{
+    vb_ole *o = OLE_OF_SINK(This);
+    (void)f; (void)m;
+    if (o->cb && !o->quiet) o->cb(o->ctx, 0, 0);   /* vbOLEChanged */
+}
 static void STDMETHODCALLTYPE sink_onviewchange(IAdviseSink *This, DWORD a, LONG i)
 {
     vb_ole *o = OLE_OF_SINK(This);
     (void)a; (void)i;
-    if (o->cb) { o->cb(o->ctx, 1, 0); o->cb(o->ctx, 0, 0); }   /* vbOLEChanged */
+    if (o->cb) { o->cb(o->ctx, 1, 0); if (!o->quiet) o->cb(o->ctx, 0, 0); }   /* vbOLEChanged */
 }
 static void STDMETHODCALLTYPE sink_onrename(IAdviseSink *This, IMoniker *m)
-{ vb_ole *o = OLE_OF_SINK(This); (void)m; if (o->cb) o->cb(o->ctx, 0, 3); }   /* vbOLERenamed */
+{ vb_ole *o = OLE_OF_SINK(This); (void)m; if (o->cb && !o->quiet) o->cb(o->ctx, 0, 3); }   /* vbOLERenamed */
 static void STDMETHODCALLTYPE sink_onsave(IAdviseSink *This)
-{ vb_ole *o = OLE_OF_SINK(This); if (o->cb) o->cb(o->ctx, 0, 1); }   /* vbOLESaved */
+{ vb_ole *o = OLE_OF_SINK(This); if (o->cb && !o->quiet) o->cb(o->ctx, 0, 1); }   /* vbOLESaved */
 static void STDMETHODCALLTYPE sink_onclose(IAdviseSink *This)
-{ vb_ole *o = OLE_OF_SINK(This); if (o->cb) { o->cb(o->ctx, 1, 0); o->cb(o->ctx, 0, 2); } }   /* vbOLEClosed */
+{ vb_ole *o = OLE_OF_SINK(This); if (o->cb) { o->cb(o->ctx, 1, 0); if (!o->quiet) o->cb(o->ctx, 0, 2); } }   /* vbOLEClosed */
 static const IAdviseSinkVtbl sink_vtbl = { sink_qi, sink_addref, sink_release, sink_ondatachange, sink_onviewchange,
                                            sink_onrename, sink_onsave, sink_onclose };
+
+/* ---- Phase 62: in-place activation. The control's window is the site's (IOleInPlaceSite: the object's window goes
+   inside it, at 0,0 and the control's size); the form's top-level window is the frame (IOleInPlaceFrame): the server's
+   shared menu is put on it (SetMenu + OleSetMenuDescriptor, which sends the server's commands to the server), as
+   VB6 shows Word's menus in a form that has none (VB6 oracle DEV-62/ole62 "show"); no room for the server's toolbars
+   (INPLACE_E_NOTOOLSPACE: VB6 gives none, its shot). A form with menus of its own keeps them (NegotiateMenus: see
+   ole.inc). Win7's WordPad and Paint have no in-place activation: they open in their own window, in VB6 too. */
+static HRESULT STDMETHODCALLTYPE ips_qi(IOleInPlaceSite *This, REFIID riid, void **pv)
+{ return site_qi((IOleClientSite *)OLE_OF_IPS(This), riid, pv); }
+static ULONG STDMETHODCALLTYPE ips_addref(IOleInPlaceSite *This) { return site_addref((IOleClientSite *)OLE_OF_IPS(This)); }
+static ULONG STDMETHODCALLTYPE ips_release(IOleInPlaceSite *This) { return site_release((IOleClientSite *)OLE_OF_IPS(This)); }
+static HRESULT STDMETHODCALLTYPE ips_getwindow(IOleInPlaceSite *This, HWND *h)
+{ vb_ole *o = OLE_OF_IPS(This); *h = o->ctlwnd; return o->ctlwnd ? S_OK : E_FAIL; }
+static HRESULT STDMETHODCALLTYPE ips_csh(IOleInPlaceSite *This, BOOL b) { (void)This; (void)b; return E_NOTIMPL; }
+static HRESULT STDMETHODCALLTYPE ips_caninplace(IOleInPlaceSite *This)
+{ vb_ole *o = OLE_OF_IPS(This); return o->ctlwnd && o->frame ? S_OK : S_FALSE; }
+static HRESULT STDMETHODCALLTYPE ips_oninplace(IOleInPlaceSite *This)
+{
+    vb_ole *o = OLE_OF_IPS(This);
+    if (!o->ipo && o->obj) IOleObject_QueryInterface(o->obj, &g_IID_IOleInPlaceObject2, (void **)&o->ipo);
+    if (o->cb) o->cb(o->ctx, 2, 1);
+    return S_OK;
+}
+static HRESULT STDMETHODCALLTYPE ips_onuiactivate(IOleInPlaceSite *This) { OLE_OF_IPS(This)->uiactive = 1; return S_OK; }
+static HRESULT STDMETHODCALLTYPE ips_getcontext(IOleInPlaceSite *This, IOleInPlaceFrame **f, IOleInPlaceUIWindow **d,
+                                                LPRECT pos, LPRECT clip, LPOLEINPLACEFRAMEINFO fi)
+{
+    vb_ole *o = OLE_OF_IPS(This);
+    *f = (IOleInPlaceFrame *)&o->frm;
+    site_addref((IOleClientSite *)o);
+    *d = 0;                                     /* (no document window: the form is the frame) */
+    RECT r = { o->cx, o->cy, o->cx + o->cw, o->cy + o->ch }, c = { 0, 0, o->clipw, o->cliph };
+    if (o->ctlwnd && (!o->clipw || !o->cliph)) GetClientRect(o->ctlwnd, &c);
+    *pos = r; *clip = c;                        /* (the clip: the whole window, where Word draws its ruler and hatching) */
+    if (fi) { fi->fMDIApp = FALSE; fi->hwndFrame = o->frame; fi->haccel = 0; fi->cAccelEntries = 0; }
+    return S_OK;
+}
+static HRESULT STDMETHODCALLTYPE ips_scroll(IOleInPlaceSite *This, SIZE s) { (void)This; (void)s; return E_NOTIMPL; }
+static void ole_menu_off(vb_ole *o)
+{
+    if (!o->menuset) return;
+    o->menuset = 0;
+    if (o->frame && IsWindow(o->frame)) {
+        SetMenu(o->frame, o->oldmenu);
+        ol.OleSetMenuDescriptor(0, o->frame, 0, 0, 0);
+        DrawMenuBar(o->frame);
+    }
+    o->oldmenu = 0;
+}
+static HRESULT STDMETHODCALLTYPE ips_onuideactivate(IOleInPlaceSite *This, BOOL undoable)
+{
+    vb_ole *o = OLE_OF_IPS(This);
+    (void)undoable;
+    o->uiactive = 0;
+    ole_menu_off(o);
+    if (o->ao) { IOleInPlaceActiveObject_Release(o->ao); o->ao = 0; }
+    return S_OK;
+}
+static HRESULT STDMETHODCALLTYPE ips_oninplacedeactivate(IOleInPlaceSite *This)
+{
+    vb_ole *o = OLE_OF_IPS(This);
+    if (o->ipo) { IOleInPlaceObject_Release(o->ipo); o->ipo = 0; }
+    if (o->cb) { o->cb(o->ctx, 2, 0); o->cb(o->ctx, 1, 0); }   /* its picture again */
+    return S_OK;
+}
+static HRESULT STDMETHODCALLTYPE ips_discardundo(IOleInPlaceSite *This) { (void)This; return S_OK; }
+static HRESULT STDMETHODCALLTYPE ips_deactivateandundo(IOleInPlaceSite *This)
+{ vb_ole *o = OLE_OF_IPS(This); if (o->ipo) IOleInPlaceObject_UIDeactivate(o->ipo); return S_OK; }
+static HRESULT STDMETHODCALLTYPE ips_onposrectchange(IOleInPlaceSite *This, LPCRECT r)
+{
+    vb_ole *o = OLE_OF_IPS(This);
+    RECT clip = { 0, 0, o->clipw, o->cliph };
+    if (o->ipo && r) IOleInPlaceObject_SetObjectRects(o->ipo, r, &clip);
+    return S_OK;
+}
+static const IOleInPlaceSiteVtbl ips_vtbl = { ips_qi, ips_addref, ips_release, ips_getwindow, ips_csh, ips_caninplace,
+    ips_oninplace, ips_onuiactivate, ips_getcontext, ips_scroll, ips_onuideactivate, ips_oninplacedeactivate,
+    ips_discardundo, ips_deactivateandundo, ips_onposrectchange };
+
+static HRESULT STDMETHODCALLTYPE frm_qi(IOleInPlaceFrame *This, REFIID riid, void **pv)
+{
+    vb_ole *o = OLE_OF_FRM(This);
+    if (IsEqualGUID(riid, &g_IID_IUnknown) || IsEqualGUID(riid, &g_IID_IOleWindow) ||
+        IsEqualGUID(riid, &g_IID_IOleInPlaceUIWindow) || IsEqualGUID(riid, &g_IID_IOleInPlaceFrame)) {
+        *pv = &o->frm;
+        site_addref((IOleClientSite *)o);
+        return S_OK;
+    }
+    *pv = 0;
+    return E_NOINTERFACE;
+}
+static ULONG STDMETHODCALLTYPE frm_addref(IOleInPlaceFrame *This) { return site_addref((IOleClientSite *)OLE_OF_FRM(This)); }
+static ULONG STDMETHODCALLTYPE frm_release(IOleInPlaceFrame *This) { return site_release((IOleClientSite *)OLE_OF_FRM(This)); }
+static HRESULT STDMETHODCALLTYPE frm_getwindow(IOleInPlaceFrame *This, HWND *h)
+{ vb_ole *o = OLE_OF_FRM(This); *h = o->frame; return o->frame ? S_OK : E_FAIL; }
+static HRESULT STDMETHODCALLTYPE frm_csh(IOleInPlaceFrame *This, BOOL b) { (void)This; (void)b; return E_NOTIMPL; }
+static HRESULT STDMETHODCALLTYPE frm_getborder(IOleInPlaceFrame *This, LPRECT r)
+{ (void)This; (void)r; return INPLACE_E_NOTOOLSPACE; }   /* (no toolbars of the server: VB6's form shows none) */
+static HRESULT STDMETHODCALLTYPE frm_requestborder(IOleInPlaceFrame *This, LPCBORDERWIDTHS b)
+{
+    (void)This;
+    if (!b || (!b->left && !b->top && !b->right && !b->bottom)) return S_OK;
+    return INPLACE_E_NOTOOLSPACE;
+}
+static HRESULT STDMETHODCALLTYPE frm_setborder(IOleInPlaceFrame *This, LPCBORDERWIDTHS b)
+{ return frm_requestborder(This, b); }
+static HRESULT STDMETHODCALLTYPE frm_setactive(IOleInPlaceFrame *This, IOleInPlaceActiveObject *a, LPCOLESTR name)
+{
+    vb_ole *o = OLE_OF_FRM(This);
+    (void)name;
+    if (a) IOleInPlaceActiveObject_AddRef(a);
+    if (o->ao) IOleInPlaceActiveObject_Release(o->ao);
+    o->ao = a;
+    return S_OK;
+}
+static HRESULT STDMETHODCALLTYPE frm_insertmenus(IOleInPlaceFrame *This, HMENU m, LPOLEMENUGROUPWIDTHS w)
+{
+    (void)This; (void)m;
+    w->width[0] = w->width[2] = w->width[4] = 0;   /* (File, Container, Window: the form gives none) */
+    return S_OK;
+}
+static HRESULT STDMETHODCALLTYPE frm_setmenu(IOleInPlaceFrame *This, HMENU m, HOLEMENU om, HWND act)
+{
+    vb_ole *o = OLE_OF_FRM(This);
+    if (!o->frame) return E_FAIL;
+    if (!m) { ole_menu_off(o); return S_OK; }
+    if (o->nomenus) return S_OK;                /* the form keeps its own menus */
+    if (!o->menuset) { o->oldmenu = GetMenu(o->frame); o->menuset = 1; }
+    SetMenu(o->frame, m);
+    ol.OleSetMenuDescriptor(om, o->frame, act, 0, 0);
+    DrawMenuBar(o->frame);
+    return S_OK;
+}
+static HRESULT STDMETHODCALLTYPE frm_removemenus(IOleInPlaceFrame *This, HMENU m) { (void)This; (void)m; return S_OK; }
+static HRESULT STDMETHODCALLTYPE frm_statustext(IOleInPlaceFrame *This, LPCOLESTR t) { (void)This; (void)t; return S_OK; }
+static HRESULT STDMETHODCALLTYPE frm_modeless(IOleInPlaceFrame *This, BOOL b) { (void)This; (void)b; return S_OK; }
+static HRESULT STDMETHODCALLTYPE frm_translate(IOleInPlaceFrame *This, LPMSG m, WORD id) { (void)This; (void)m; (void)id; return S_FALSE; }
+static const IOleInPlaceFrameVtbl frm_vtbl = { frm_qi, frm_addref, frm_release, frm_getwindow, frm_csh, frm_getborder,
+    frm_requestborder, frm_setborder, frm_setactive, frm_insertmenus, frm_setmenu, frm_removemenus, frm_statustext,
+    frm_modeless, frm_translate };
 
 void *vb_ole_new(void *hwnd, void (*cb)(void *ctx, int what, int code), void *ctx)
 {
@@ -4348,6 +4825,7 @@ void *vb_ole_new(void *hwnd, void (*cb)(void *ctx, int what, int code), void *ct
     vb_ole *o = (vb_ole *)calloc(1, sizeof *o);
     if (!o) return 0;
     o->site = &site_vtbl; o->sink = &sink_vtbl; o->refs = 1; o->type = 3;
+    o->ips = &ips_vtbl; o->frm = &frm_vtbl;
     o->hwnd = (HWND)hwnd; o->cb = cb; o->ctx = ctx;
     return o;
 }
@@ -4358,21 +4836,46 @@ static void ole_verbs_free(vb_ole *o)
     free(o->verbs); o->verbs = 0; o->nverbs = 0;
 }
 
+static void ole_deactivate(vb_ole *o)
+{
+    if (o->ipo) {
+        IOleInPlaceObject *ip = o->ipo;
+        IOleInPlaceObject_AddRef(ip);
+        IOleInPlaceObject_UIDeactivate(ip);
+        IOleInPlaceObject_InPlaceDeactivate(ip);
+        IOleInPlaceObject_Release(ip);
+    }
+    ole_menu_off(o);
+    if (o->ao) { IOleInPlaceActiveObject_Release(o->ao); o->ao = 0; }
+    if (o->ipo) { IOleInPlaceObject_Release(o->ipo); o->ipo = 0; }
+    o->uiactive = 0;
+}
+
 static void ole_release(vb_ole *o)
 {
+    o->quiet++;
+    if (o->obj) ole_deactivate(o);
     if (o->obj) {
         if (o->conn) IOleObject_Unadvise(o->obj, o->conn);
+        if (o->dconn) {
+            IDataObject *d = 0;
+            if (SUCCEEDED(IOleObject_QueryInterface(o->obj, &g_IID_IDataObject, (void **)&d)) && d) {
+                IDataObject_DUnadvise(d, o->dconn);
+                IDataObject_Release(d);
+            }
+        }
         IOleObject_Close(o->obj, OLECLOSE_NOSAVE);
         IOleObject_SetClientSite(o->obj, 0);
         IOleObject_Release(o->obj);
     }
-    o->obj = 0; o->conn = 0;
+    o->obj = 0; o->conn = 0; o->dconn = 0;
     if (o->stg) IStorage_Release(o->stg);
     if (o->lb) ILockBytes_Release(o->lb);
     o->stg = 0; o->lb = 0;
     free(o->cls); o->cls = 0;
     ole_verbs_free(o);
     o->type = 3;
+    o->quiet--;
 }
 
 void vb_ole_free(void *p)
@@ -4395,8 +4898,18 @@ static HRESULT ole_new_storage(vb_ole *o)
 static void ole_attach(vb_ole *o)
 {
     ol.OleSetContainedObject((IUnknown *)o->obj, TRUE);
-    IOleObject_SetHostNames(o->obj, L"Visual Basic", L"Form");
+    /* (VB6 gives empty names unless HostName is set - WordPad's title "WordPad Document in ", Word's "Document in
+       Unnamed", Clip Gallery's "Microsoft Clip Gallery 5.0 - ()": VB6 oracle DEV-62/ole62 shots) */
+    IOleObject_SetHostNames(o->obj, o->app, L"");
     IOleObject_Advise(o->obj, (IAdviseSink *)&o->sink, &o->conn);
+    {
+        IDataObject *d = 0;
+        if (SUCCEEDED(IOleObject_QueryInterface(o->obj, &g_IID_IDataObject, (void **)&d)) && d) {
+            FORMATETC fe = { CF_METAFILEPICT, 0, DVASPECT_CONTENT, -1, TYMED_MFPICT };   /* (its picture changes) */
+            if (FAILED(IDataObject_DAdvise(d, &fe, ADVF_NODATA, (IAdviseSink *)&o->sink, &o->dconn))) o->dconn = 0;
+            IDataObject_Release(d);
+        }
+    }
     IViewObject *vo = 0;
     if (SUCCEEDED(IOleObject_QueryInterface(o->obj, &g_IID_IViewObject, (void **)&vo)) && vo) {
         IViewObject_SetAdvise(vo, DVASPECT_CONTENT, 0, (IAdviseSink *)&o->sink);
@@ -4445,7 +4958,7 @@ static int ole_error(HRESULT hr, int unknown_class)
     return 31032;
 }
 
-int vb_ole_create_embed(void *p, const char *doc, const char *cls, vb_i32 *hr_out)
+static int ole_create_embed_(void *p, const char *doc, const char *cls, vb_i32 *hr_out)
 {
     vb_ole *o = (vb_ole *)p;
     if (!o || !ol_load()) return 31023;
@@ -4470,7 +4983,7 @@ int vb_ole_create_embed(void *p, const char *doc, const char *cls, vb_i32 *hr_ou
     return 0;
 }
 
-int vb_ole_create_link(void *p, const char *doc, const char *item, vb_i32 *hr_out)
+static int ole_create_link_(void *p, const char *doc, const char *item, vb_i32 *hr_out)
 {
     vb_ole *o = (vb_ole *)p;
     if (!o || !ol_load()) return 31023;
@@ -4491,7 +5004,7 @@ int vb_ole_create_link(void *p, const char *doc, const char *item, vb_i32 *hr_ou
 }
 
 /* the object from a docfile (the .frx: OleObjectBlob, ReadFromFile) */
-int vb_ole_load(void *p, const unsigned char *data, long n)
+static int ole_load_(void *p, const unsigned char *data, long n)
 {
     vb_ole *o = (vb_ole *)p;
     if (!o || !ol_load()) return 31023;
@@ -4543,6 +5056,12 @@ int vb_ole_save(void *p, unsigned char **data, long *n)
     return 0;
 }
 
+int vb_ole_create_embed(void *p, const char *doc, const char *cls, vb_i32 *hr)
+{ vb_ole *o = (vb_ole *)p; if (o) o->quiet++; int r = ole_create_embed_(p, doc, cls, hr); if (o) o->quiet--; return r; }
+int vb_ole_create_link(void *p, const char *doc, const char *item, vb_i32 *hr)
+{ vb_ole *o = (vb_ole *)p; if (o) o->quiet++; int r = ole_create_link_(p, doc, item, hr); if (o) o->quiet--; return r; }
+int vb_ole_load(void *p, const unsigned char *data, long n)
+{ vb_ole *o = (vb_ole *)p; if (o) o->quiet++; int r = ole_load_(p, data, n); if (o) o->quiet--; return r; }
 int vb_ole_type(void *p) { vb_ole *o = (vb_ole *)p; return o ? o->type : 3; }
 const char *vb_ole_class(void *p) { vb_ole *o = (vb_ole *)p; return o && o->cls ? o->cls : ""; }
 int vb_ole_verbs(void *p) { vb_ole *o = (vb_ole *)p; return o && o->obj ? o->nverbs : -1; }
@@ -4556,21 +5075,265 @@ const char *vb_ole_verb(void *p, int i, int *flags)
 int vb_ole_running(void *p) { vb_ole *o = (vb_ole *)p; return o && o->obj && ol.OleIsRunning(o->obj); }
 
 /* DoVerb: 0 the default one, negative the OLEIVERB_ ones, else ObjectVerbs(i) */
+/* DoVerb: 0 the default one, negative the OLEIVERB_ ones, else ObjectVerbs(i); hwnd: the control's window (the site
+   of in-place activation: Word in the form, VB6 oracle DEV-62/ole62), w x h its size */
 int vb_ole_doverb(void *p, int verb, void *hwnd, int w, int h)
 {
     vb_ole *o = (vb_ole *)p;
     if (!o || !o->obj) return 31004;
-    if (hwnd) o->hwnd = (HWND)hwnd;
+    if (hwnd) {
+        o->ctlwnd = (HWND)hwnd;
+        o->frame = GetAncestor(o->ctlwnd, GA_ROOT);
+        o->hwnd = o->ctlwnd;
+    }
+    (void)w; (void)h;                           /* (the place: vb_ole_place) */
     LONG v = verb > 0 && verb < o->nverbs ? o->verbs[verb].verb : verb;
-    RECT r = { 0, 0, w, h };
+    RECT r = { o->cx, o->cy, o->cx + o->cw, o->cy + o->ch };
+    o->quiet++;
     HRESULT hr = IOleObject_DoVerb(o->obj, v, 0, (IOleClientSite *)o, 0, o->hwnd, &r);
+    o->quiet--;
     return FAILED(hr) ? 31032 : 0;
+}
+
+/* the control's place: the window of the site (the form's, or the native window the control is in: the object's
+   window goes there, as VB6 puts it in the form), the control's rectangle in it and the window's size, pixels; while
+   the object is in place its window follows */
+void vb_ole_place(void *p, void *hwnd, int x, int y, int w, int h, int clipw, int cliph)
+{
+    vb_ole *o = (vb_ole *)p;
+    if (!o) return;
+    if (hwnd) { o->ctlwnd = (HWND)hwnd; o->frame = GetAncestor(o->ctlwnd, GA_ROOT); o->hwnd = o->ctlwnd; }
+    o->cx = x; o->cy = y; o->cw = w; o->ch = h; o->clipw = clipw; o->cliph = cliph;
+    if (o->ipo) {
+        RECT r = { x, y, x + w, y + h }, c = { 0, 0, clipw, cliph };
+        IOleInPlaceObject_SetObjectRects(o->ipo, &r, &c);
+    }
+}
+/* the object leaves the form (the focus went to another control of the form, as VB6): UI and in-place deactivated */
+int vb_ole_deactivate(void *p)
+{
+    vb_ole *o = (vb_ole *)p;
+    if (!o || !o->ipo) return 0;
+    o->quiet++;
+    ole_deactivate(o);
+    o->quiet--;
+    return 1;
+}
+int vb_ole_inplace(void *p) { vb_ole *o = (vb_ole *)p; return o && o->ipo ? 1 + o->uiactive : 0; }
+void vb_ole_options(void *p, const char *hostname, int nomenus)
+{
+    vb_ole *o = (vb_ole *)p;
+    if (!o) return;
+    o->nomenus = nomenus;
+    if (hostname) {
+        MultiByteToWideChar(CP_UTF8, 0, hostname, -1, o->app, 128);
+        o->app[127] = 0;
+        if (o->obj && o->app[0]) IOleObject_SetHostNames(o->obj, o->app, L"");
+    }
+}
+
+/* Copy (Action 4): the object's data to the clipboard - the object must be running (VB6 oracle: 31028 "Object not
+   running" otherwise); Paste (Action 5): an object from the clipboard (31007 "Can't paste"), embedded unless
+   OLETypeAllowed is 0 (linked); PasteOK: what Paste would do now */
+int vb_ole_copy(void *p)
+{
+    vb_ole *o = (vb_ole *)p;
+    if (!o || !o->obj) return 31004;
+    if (!ol.OleIsRunning(o->obj)) return 31028;
+    IDataObject *d = 0;
+    if (FAILED(IOleObject_QueryInterface(o->obj, &g_IID_IDataObject, (void **)&d)) || !d) return 31028;
+    HRESULT hr = ol.OleSetClipboard(d);
+    IDataObject_Release(d);
+    return FAILED(hr) ? 31032 : 0;
+}
+int vb_ole_pasteok(int typeallowed)
+{
+    if (!ol_load()) return 0;
+    IDataObject *d = 0;
+    if (FAILED(ol.OleGetClipboard(&d)) || !d) return 0;
+    HRESULT hr = typeallowed == 0 ? ol.OleQueryLinkFromData(d) : ol.OleQueryCreateFromData(d);
+    if (typeallowed == 2 && hr != S_OK && hr != OLE_S_STATIC) hr = ol.OleQueryLinkFromData(d);
+    IDataObject_Release(d);
+    return hr == S_OK || hr == OLE_S_STATIC;
+}
+int vb_ole_paste(void *p, int typeallowed)
+{
+    vb_ole *o = (vb_ole *)p;
+    if (!o || !ol_load()) return 31007;
+    IDataObject *d = 0;
+    if (FAILED(ol.OleGetClipboard(&d)) || !d) return 31007;
+    HRESULT q = typeallowed == 0 ? E_FAIL : ol.OleQueryCreateFromData(d);
+    int link = typeallowed == 0 || (typeallowed == 2 && q != S_OK && q != OLE_S_STATIC);
+    if (link ? ol.OleQueryLinkFromData(d) != S_OK : (q != S_OK && q != OLE_S_STATIC)) { IDataObject_Release(d); return 31007; }
+    ole_release(o);
+    o->quiet++;
+    HRESULT hr = ole_new_storage(o);
+    if (SUCCEEDED(hr))
+        hr = (link ? ol.OleCreateLinkFromData : ol.OleCreateFromData)(d, &g_IID_IOleObject, OLERENDER_DRAW, 0,
+                                                                   (IOleClientSite *)o, o->stg, (void **)&o->obj);
+    IDataObject_Release(d);
+    if (FAILED(hr) || !o->obj) { o->quiet--; ole_release(o); return 31007; }
+    ole_attach(o);
+    o->quiet--;
+    return 0;
+}
+
+/* The Insert Object and Paste Special dialogs of Windows (oledlg.dll), as VB6's InsertObjDlg / PasteSpecialDlg and the
+   designer of the IDE: OLETypeAllowed 0 linked only, 1 embedded only, 2 either; *icon: "Display As Icon" (DisplayType
+   1) in and out. 0: an object is there; -1: Cancel (no error, the object before stays); else VB6's error */
+typedef struct {
+    DWORD cbStruct, dwFlags; HWND hWndOwner; LPCWSTR lpszCaption; void *lpfnHook; LPARAM lCustData; HINSTANCE hInstance;
+    LPCWSTR lpszTemplate; HRSRC hResource; CLSID clsid; LPWSTR lpszFile; UINT cchFile; UINT cClsidExclude;
+    LPCLSID lpClsidExclude; IID iid; DWORD oleRender; LPFORMATETC lpFormatEtc; LPOLECLIENTSITE lpIOleClientSite;
+    LPSTORAGE lpIStorage; LPVOID *ppvObj; SCODE sc; HGLOBAL hMetaPict;
+} ole_ui_insert;
+#define OLE_IOF_SHOWHELP 1
+#define OLE_IOF_SELECTCREATENEW 2
+#define OLE_IOF_SELECTCREATEFROMFILE 4
+#define OLE_IOF_CHECKLINK 8
+#define OLE_IOF_CHECKDISPLAYASICON 0x10
+#define OLE_IOF_CREATENEWOBJECT 0x20
+#define OLE_IOF_CREATEFILEOBJECT 0x40
+#define OLE_IOF_CREATELINKOBJECT 0x80
+#define OLE_IOF_DISABLELINK 0x100
+#define OLE_IOF_VERIFYSERVERSEXIST 0x200
+#define OLE_IOF_DISABLEDISPLAYASICON 0x400
+typedef struct { LPWSTR lpstrFormatName, lpstrResultText; FORMATETC fmtetc; DWORD dwFlags, dwScratchSpace; } ole_ui_pasteentry;
+typedef struct {
+    DWORD cbStruct, dwFlags; HWND hWndOwner; LPCWSTR lpszCaption; void *lpfnHook; LPARAM lCustData; HINSTANCE hInstance;
+    LPCWSTR lpszTemplate; HRSRC hResource; LPDATAOBJECT lpSrcDataObj; ole_ui_pasteentry *arrPasteEntries; int cPasteEntries;
+    UINT *arrLinkTypes; int cLinkTypes; UINT cClsidExclude; LPCLSID lpClsidExclude; int nSelectedIndex; BOOL fLink;
+    HGLOBAL hMetaPict; SIZEL sizel;
+} ole_ui_paste;
+#define OLE_PSF_SELECTPASTE 2
+#define OLE_PSF_SELECTPASTELINK 4
+#define OLE_PSF_CHECKDISPLAYASICON 8
+#define OLE_PSF_DISABLEDISPLAYASICON 0x40
+#define OLE_UI_OK 1
+static UINT (WINAPI *p_OleUIInsertObjectW)(ole_ui_insert *);
+static UINT (WINAPI *p_OleUIPasteSpecialW)(ole_ui_paste *);
+static int oledlg_load(void)
+{
+    static int st;
+    if (st) return st > 0;
+    st = -1;
+    HMODULE m = LoadLibraryA("oledlg.dll");
+    if (!m) return 0;
+    FARPROC a = GetProcAddress(m, "OleUIInsertObjectW"), b = GetProcAddress(m, "OleUIPasteSpecialW");
+    if (!a || !b) return 0;
+    memcpy(&p_OleUIInsertObjectW, &a, sizeof a); memcpy(&p_OleUIPasteSpecialW, &b, sizeof b);
+    st = 1;
+    return 1;
+}
+/* the object an OLE dialog made into o (its storage o->stg), as DisplayType asks (the icon aspect) */
+static void ole_after_dialog(vb_ole *o, int icon, HGLOBAL mp)
+{
+    if (icon && mp) {                           /* Display As Icon: the cache of the icon aspect (OleSetIconToCache's job) */
+        IOleCache *ca = 0;
+        static const GUID iid_cache = { 0x0000011E, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
+        if (SUCCEEDED(IOleObject_QueryInterface(o->obj, &iid_cache, (void **)&ca)) && ca) {
+            FORMATETC fe = { CF_METAFILEPICT, 0, DVASPECT_ICON, -1, TYMED_MFPICT };
+            DWORD conn = 0;
+            if (SUCCEEDED(IOleCache_Cache(ca, &fe, ADVF_PRIMEFIRST, &conn))) {
+                STGMEDIUM sm; sm.tymed = TYMED_MFPICT; sm.hMetaFilePict = mp; sm.pUnkForRelease = 0;
+                IOleCache_SetData(ca, &fe, &sm, FALSE);
+            }
+            IOleCache_Release(ca);
+        }
+    }
+    ole_attach(o);
+}
+int vb_ole_insertdlg(void *p, void *hwnd, int typeallowed, int *icon)
+{
+    vb_ole *o = (vb_ole *)p;
+    if (!o || !ol_load() || !oledlg_load()) return 31023;
+    ILockBytes *lb = 0; IStorage *stg = 0; IOleObject *obj = 0;
+    HRESULT hr = ol.CreateILockBytesOnHGlobal(0, TRUE, &lb);
+    if (SUCCEEDED(hr)) hr = ol.StgCreateDocfileOnILockBytes(lb, STGM_CREATE | STGM_READWRITE | STGM_SHARE_EXCLUSIVE, 0, &stg);
+    if (FAILED(hr)) { if (lb) ILockBytes_Release(lb); return 31032; }
+    WCHAR file[MAX_PATH] = L"";
+    ole_ui_insert io; memset(&io, 0, sizeof io);
+    io.cbStruct = sizeof io;
+    io.dwFlags = OLE_IOF_SELECTCREATENEW | OLE_IOF_CREATENEWOBJECT | OLE_IOF_CREATEFILEOBJECT | OLE_IOF_VERIFYSERVERSEXIST |
+                 (typeallowed == 1 ? OLE_IOF_DISABLELINK : OLE_IOF_CREATELINKOBJECT) |
+                 (typeallowed == 0 ? OLE_IOF_CHECKLINK : 0) | (icon && *icon ? OLE_IOF_CHECKDISPLAYASICON : 0);
+    if (hwnd) { o->ctlwnd = (HWND)hwnd; o->frame = GetAncestor(o->ctlwnd, GA_ROOT); o->hwnd = o->ctlwnd; }
+    io.hWndOwner = o->frame ? o->frame : (HWND)hwnd;   /* (hwnd: the control's window; the dialog's owner: its form) */
+    io.lpszFile = file; io.cchFile = MAX_PATH;
+    io.iid = g_IID_IOleObject; io.oleRender = OLERENDER_DRAW;
+    io.lpIOleClientSite = (IOleClientSite *)o; io.lpIStorage = stg; io.ppvObj = (void **)&obj;
+    o->quiet++;
+    UINT r = p_OleUIInsertObjectW(&io);
+    o->quiet--;
+    if (r != OLE_UI_OK || !obj) {
+        if (obj) { IOleObject_Close(obj, OLECLOSE_NOSAVE); IOleObject_Release(obj); }
+        IStorage_Release(stg); ILockBytes_Release(lb);
+        if (io.hMetaPict) GlobalFree(io.hMetaPict);
+        return r == OLE_UI_OK || r == 2 /* OLEUI_CANCEL */ ? -1 : 31032;
+    }
+    ole_release(o);                             /* the object before goes only now */
+    o->quiet++;
+    o->obj = obj; o->stg = stg; o->lb = lb;
+    int ic = (io.dwFlags & OLE_IOF_CHECKDISPLAYASICON) != 0;
+    ole_after_dialog(o, ic, io.hMetaPict);
+    if (icon) *icon = ic;
+    if (io.dwFlags & OLE_IOF_SELECTCREATENEW)   /* a new object: shown for editing (the server's window or in place) */
+        { RECT rc = { o->cx, o->cy, o->cx + o->cw, o->cy + o->ch }; IOleObject_DoVerb(o->obj, OLEIVERB_SHOW, 0, (IOleClientSite *)o, 0, o->hwnd, &rc); }
+    o->quiet--;
+    return 0;
+}
+int vb_ole_pastedlg(void *p, void *hwnd, int typeallowed, int *icon)
+{
+    vb_ole *o = (vb_ole *)p;
+    if (!o || !ol_load() || !oledlg_load()) return 31007;
+    IDataObject *d = 0;
+    if (FAILED(ol.OleGetClipboard(&d)) || !d) return 31007;
+    static WCHAR obj_name[] = L"Object", obj_res[] = L"%s";
+    static WCHAR link_name[] = L"Linked Object", link_res[] = L"%s";
+    ole_ui_pasteentry pe[2]; memset(pe, 0, sizeof pe);
+    UINT cf_eo = RegisterClipboardFormatW(L"Embedded Object"), cf_lsd = RegisterClipboardFormatW(L"Link Source Descriptor");
+    UINT cf_ls = RegisterClipboardFormatW(L"Link Source");
+    int n = 0;
+    if (typeallowed != 0) {
+        pe[n].fmtetc.cfFormat = (CLIPFORMAT)cf_eo; pe[n].fmtetc.dwAspect = DVASPECT_CONTENT; pe[n].fmtetc.lindex = -1;
+        pe[n].fmtetc.tymed = TYMED_ISTORAGE; pe[n].lpstrFormatName = obj_name; pe[n].lpstrResultText = obj_res;
+        pe[n].dwFlags = 2 /* OLEUIPASTE_PASTEONLY */ | 0x400 /* OLEUIPASTE_ENABLEICON */; n++;
+    }
+    if (typeallowed != 1) {
+        pe[n].fmtetc.cfFormat = (CLIPFORMAT)cf_lsd; pe[n].fmtetc.dwAspect = DVASPECT_CONTENT; pe[n].fmtetc.lindex = -1;
+        pe[n].fmtetc.tymed = TYMED_HGLOBAL; pe[n].lpstrFormatName = link_name; pe[n].lpstrResultText = link_res;
+        pe[n].dwFlags = 1 /* OLEUIPASTE_LINKTYPE1 */ | 0x400; n++;
+    }
+    UINT lt[1] = { cf_ls };
+    ole_ui_paste ps; memset(&ps, 0, sizeof ps);
+    if (hwnd) { o->ctlwnd = (HWND)hwnd; o->frame = GetAncestor(o->ctlwnd, GA_ROOT); o->hwnd = o->ctlwnd; }
+    ps.cbStruct = sizeof ps; ps.hWndOwner = o->frame ? o->frame : (HWND)hwnd; ps.lpSrcDataObj = d;
+    ps.dwFlags = OLE_PSF_SELECTPASTE | (icon && *icon ? OLE_PSF_CHECKDISPLAYASICON : 0);
+    ps.arrPasteEntries = pe; ps.cPasteEntries = n; ps.arrLinkTypes = lt; ps.cLinkTypes = 1;
+    UINT r = p_OleUIPasteSpecialW(&ps);
+    if (r != OLE_UI_OK) { IDataObject_Release(d); if (ps.hMetaPict) GlobalFree(ps.hMetaPict); return r == 2 ? -1 : 31007; }
+    ole_release(o);
+    o->quiet++;
+    HRESULT hr = ole_new_storage(o);
+    int ic = (ps.dwFlags & OLE_PSF_CHECKDISPLAYASICON) != 0;
+    if (SUCCEEDED(hr))
+        hr = (ps.fLink ? ol.OleCreateLinkFromData : ol.OleCreateFromData)(d, &g_IID_IOleObject, OLERENDER_DRAW, 0,
+                                                                       (IOleClientSite *)o, o->stg, (void **)&o->obj);
+    IDataObject_Release(d);
+    if (FAILED(hr) || !o->obj) { o->quiet--; ole_release(o); if (ps.hMetaPict) GlobalFree(ps.hMetaPict); return 31007; }
+    ole_after_dialog(o, ic, ps.hMetaPict);
+    if (icon) *icon = ic;
+    o->quiet--;
+    return 0;
 }
 int vb_ole_close(void *p)
 {
     vb_ole *o = (vb_ole *)p;
     if (!o || !o->obj) return 31004;
+    o->quiet++;
+    ole_deactivate(o);
     IOleObject_Close(o->obj, OLECLOSE_SAVEIFDIRTY);
+    o->quiet--;
     return 0;
 }
 void vb_ole_delete(void *p) { vb_ole *o = (vb_ole *)p; if (o) ole_release(o); }
@@ -4578,14 +5341,32 @@ int vb_ole_update(void *p)
 {
     vb_ole *o = (vb_ole *)p;
     if (!o || !o->obj) return 31004;
-    return FAILED(IOleObject_Update(o->obj)) ? 31032 : 0;
+    o->quiet++;
+    HRESULT hr = IOleObject_Update(o->obj);
+    o->quiet--;
+    return FAILED(hr) ? 31032 : 0;
 }
 vbobj vb_ole_object(void *p)
 {
     vb_ole *o = (vb_ole *)p;
     if (!o || !o->obj) return 0;
+    /* (VB6 oracle DEV-62/ole62: Object runs the server - AppIsRunning is True after, also when the object has no
+       IDispatch, as Paint's; Word's then gives its Document) */
+    if (!ol.OleIsRunning(o->obj)) { o->quiet++; ol.OleRun((IUnknown *)o->obj); o->quiet--; }
     IDispatch *d = 0;
-    if (FAILED(IOleObject_QueryInterface(o->obj, &g_IID_IDispatch, (void **)&d)) || !d) return 0;
+    if (FAILED(IOleObject_QueryInterface(o->obj, &g_IID_IDispatch, (void **)&d)) || !d) {
+        d = 0;                                  /* a link: the object of its source (VB6: a linked .doc gives Document) */
+        IOleLink *lk = 0;
+        if (SUCCEEDED(IOleObject_QueryInterface(o->obj, &g_IID_IOleLink, (void **)&lk)) && lk) {
+            IUnknown *src = 0;
+            if (SUCCEEDED(IOleLink_GetBoundSource(lk, &src)) && src) {
+                if (FAILED(IUnknown_QueryInterface(src, &g_IID_IDispatch, (void **)&d))) d = 0;
+                IUnknown_Release(src);
+            }
+            IOleLink_Release(lk);
+        }
+        if (!d) return 0;
+    }
     vbobj r = rcw_of((IUnknown *)d);
     IDispatch_Release(d);
     return r;
@@ -4655,7 +5436,8 @@ void vb_ole_raise(int err, vb_i32 hr)
     WCHAR w[700];
     const WCHAR *t = err == 31004 ? L"No object" : err == 31023 ? L"Invalid or unknown Class" :
                      err == 31008 ? L"Unable to get data" : err == 31039 ? L"Unable to access source document" :
-                     err == 31037 ? L"Error loading from file" : 0;
+                     err == 31037 ? L"Error loading from file" : err == 31028 ? L"Object not running" :
+                     err == 31007 ? L"Can't paste" : 0;
     if ((err == 31032 || err == 31024) && hr) {   /* VB6: "System Error &H800401EA (-2147221014).   <the system's> " */
         WCHAR sys[512];                         /* in the language of the user's Windows, as VB6 shows it */
         DWORD n = FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, 0, (DWORD)hr,

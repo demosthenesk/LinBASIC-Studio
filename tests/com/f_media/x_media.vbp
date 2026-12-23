@@ -1,0 +1,10 @@
+Type=Exe
+Reference=*\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\Windows\system32\stdole2.tlb#OLE Automation
+Object={22D6F304-B0F6-11D0-94AB-0080C74C7E95}#1.0#0; msdxm.ocx
+Object={6BF52A50-394A-11D3-B153-00C04F79FAA6}#1.0#0; wmp.dll
+Form=Form1.frm
+Startup="Form1"
+Command32=""
+Name="XMedia"
+ExeName32="x_media.exe"
+CompilationType=0

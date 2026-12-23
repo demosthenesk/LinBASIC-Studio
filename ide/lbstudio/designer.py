@@ -850,6 +850,10 @@ class DesignItem(QWidget):
         c, t = self.ctl, self.type
         t = WL_LOOK.get(t, t) if c.cls.lower().startswith("mswless.") else t   # the Windowless Controls: as the
         val = self.val                                                          # intrinsic ones (phase 29)
+        lib = c.cls.rpartition(".")[0].lower()
+        if lib and lib not in ("vb", "mswless") and not ocxlib.control_of(c.cls) and not uctl_of(c.cls):
+            t = "?"                             # (Phase 62) a control of an .ocx this computer does not have, whose name
+                                                # is one of VB's (MSForms.TextBox ...): the box with its name, not VB's
         cap = str(val("Caption", ""))           # no Caption in the .frm: none (VB6 DEV-13/btn1; a new control gets its name)
         w = None
         if t == "CommandButton":
@@ -913,6 +917,11 @@ class DesignItem(QWidget):
             w = QListWidget()
         elif t == "Data":
             w = DataLook(strip_amp(cap))
+        elif t == "OLE" and c.cls.lower() == "vb.ole" and self._ole_image() is not None:
+            from PyQt6.QtGui import QPixmap         # (Phase 62, Windows: the picture of its object, lbaxhost oledraw)
+            w = QLabel()
+            w.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+            w.setPixmap(QPixmap.fromImage(self._ole_image()))
         elif ocxlib.control_of(c.cls) and not ocxlib.is_ext(c.cls) and t not in FIXED:
             w = ocx_visual(c, t, val, lambda n: list_images(self.designer.module, self.designer.root, n))
         elif uctl_of(c.cls):                    # a user control: as its designer has it
@@ -958,6 +967,21 @@ class DesignItem(QWidget):
             self._ax_draw(w)                    # a control of COM: its own picture when the helper can draw it
         elif w is not None and uctl_of(c.cls) and isinstance(w, QLabel):
             self._uc_draw(w)                    # a user control: drawn by its own code, as VB6's designer runs it
+
+    def _ole_image(self):
+        """the picture of the object of an OLE container control (its OleObjectBlob), drawn by lbaxhost on Windows;
+        None elsewhere (Linux: the box of the designer; the .frx keeps the object as it was read)"""
+        if os.name != "nt":
+            return None
+        from . import axhost
+        if not axhost.available():
+            return None
+        blob = self.designer.module.frx_value(self.ctl, "OleObjectBlob")
+        if not isinstance(blob, (bytes, bytearray)) or len(blob) < 30:
+            return None
+        r = self.rect_twips()
+        return axhost.ole_draw(bytes(blob), max(2, r.width() // TPP), max(2, r.height() // TPP),
+                               geti(self.ctl, "SizeMode", 0), geti(self.ctl, "DisplayType", 0))
 
     def _uc_draw(self, label):
         """the picture of a user control of the project as its code draws it (ucdesign: the project compiled, its
@@ -2062,12 +2086,60 @@ class FormDesigner(QScrollArea):
             h = max(self.grid_h, self.surface.snap(rect_px.height() * TPP, True)) if self.align_grid else rect_px.height() * TPP
         self.checkpoint()
         c = self.make_control(cls, name, x, y, w, h)
+        if cls == "OLE" and os.name == "nt":     # (Phase 62) VB6's designer asks for the object with Insert Object
+            self.ole_insert(c, w, h)
         self._insert(parent, c)
         self.main.toolbox.reset()
         self.build()
         self.select_control(c)
         self.changed()
         return c
+
+    def ole_insert(self, c, w=None, h=None):
+        """the Insert Object dialog for an OLE container control (Windows): its Class and the object in the .frx
+        (OleObjectBlob), as VB6's designer keeps them; Cancel leaves the control without an object, as VB6"""
+        from . import axhost
+        from lbvc.project.frx import FrxData
+        if not axhost.available():
+            return False
+        w = w if w is not None else geti(c, "Width", 2000)
+        h = h if h is not None else geti(c, "Height", 1500)
+        r = axhost.ole_new(max(1, w // TPP), max(1, h // TPP), geti(c, "OLETypeAllowed", 2), geti(c, "SizeMode", 0))
+        if r is None:
+            return False
+        blob, info, _img = r
+        self.ole_apply(c, blob, info)
+        return True
+
+    def ole_apply(self, c, blob, info):
+        """Class and OleObjectBlob first in the control's .frm lines (f_ole3: as VB6 writes them)"""
+        from lbvc.project.frx import FrxData
+        if info.get("class"):
+            set_prop(c, "Class", info["class"])
+        set_prop(c, "OleObjectBlob", FrxData("raw", blob))
+        if info.get("display") == "1":
+            set_prop(c, "DisplayType", 1)
+        first = [x for x in c.order if getattr(x[1], "name", "") in ("Class", "OleObjectBlob")]
+        rest = [x for x in c.order if x not in first]
+        first.sort(key=lambda x: 0 if getattr(x[1], "name", "") == "Class" else 1)
+        c.order[:] = first + rest
+
+    def ole_edit(self, c, verb=0):
+        """Edit / Open of the object of an OLE container control at design time (Windows): its server edits it and the
+        .frx gets it back when that closes"""
+        from . import axhost
+        blob = self.module.frx_value(c, "OleObjectBlob")
+        if not isinstance(blob, (bytes, bytearray)) or not axhost.available():
+            return False
+        r = axhost.ole_edit(bytes(blob), max(1, geti(c, "Width", 2000) // TPP), max(1, geti(c, "Height", 1500) // TPP),
+                            verb, geti(c, "SizeMode", 0), geti(c, "DisplayType", 0))
+        if r is None:
+            return False
+        self.checkpoint()
+        self.ole_apply(c, r[0], r[1])
+        self.build()
+        self.changed()
+        return True
 
     def make_control(self, cls, name, x, y, w, h):
         lc = ocxlib.control_of(cls)

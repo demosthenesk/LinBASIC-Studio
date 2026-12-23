@@ -1,0 +1,55 @@
+load
+ctl Text1 TextBox 7 3480 3960 1815 375 !E438
+ctl TextBox1 TextBox 0 120 120 2175 375
+ctl CheckBox1 CheckBox 1 120 600 2175 375
+ctl CommandButton1 CommandButton 2 120 1080 2175 375
+ctl ListBox1 ListBox 3 2520 120 1935 1335
+ctl ComboBox1 ComboBox 4 2520 1560 1935 315
+ctl ToggleButton1 ToggleButton 5 4680 120 1695 375
+ctl Label1 Label 6 4680 600 1695 375
+TextBox1 [first] first 5 False MS Sans Serif 8,25 80000005
+CheckBox1 [Check me] False 8000000F
+CommandButton1 [Press] True
+Label1 [A label] True False
+ToggleButton1 [Toggle] False
+typename TextBox ListBox True
+tag tagged tagged E438 !E438
+  ev CheckBox1_Change True
+  ev CheckBox1_Click True
+check True
+list 3 gamma beta
+  ev ListBox1_Change 1
+  ev ListBox1_Click 1
+listindex 1 
+removed 2 0
+  ev ComboBox1_Change [two]
+  ev ComboBox1_Click 1
+combo two 2
+  ev ToggleButton1_Change True
+  ev ToggleButton1_Click True
+toggle True
+captions changed Pressed
+moved 120 2400
+nosuch 438 Object doesn't support this property or method !E438
+  ev TextBox1_GotFocus
+active TextBox1
+text first 5 !E-2147417848
+combotext two 1  !E380
+  ev TextBox1_KeyDown 65 0
+  ev TextBox1_KeyPress 97
+  ev TextBox1_KeyDown 66 0
+  ev TextBox1_KeyPress 98
+  ev TextBox1_KeyDown 90 0
+  ev TextBox1_KeyPress 122
+typed [firstabZ]
+  ev TextBox1_KeyDown 9 0
+  ev TextBox1_LostFocus
+  ev CheckBox1_GotFocus
+after tab CheckBox1
+  ev CheckBox1_Change False
+  ev CheckBox1_Click False
+after space False
+after tab2 CommandButton1
+  ev CommandButton1_Click
+  ev Text1_GotFocus
+end Text1

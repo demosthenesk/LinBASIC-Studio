@@ -1,0 +1,16 @@
+load
+wmp False 50 full [] WindowsMediaPlayer 0
+  ev WMP OpenStateChange 1
+  ev WMP PlayStateChange 9
+  ev WMP OpenStateChange 7
+  ev WMP OpenStateChange 6
+  ev WMP PlayStateChange 10
+set ding.wav
+opened ding 0,0 10
+  ev WMP OpenStateChange 21
+  ev WMP OpenStateChange 13
+  ev WMP PlayStateChange 3
+  ev WMP PlayStateChange 8
+  ev WMP PlayStateChange 1
+playing 1
+stopped 1 3015
