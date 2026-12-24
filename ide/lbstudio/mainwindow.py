@@ -350,6 +350,10 @@ class MainWindow(QMainWindow):
         self.bp_disabled = False                # Debug > Disable All Breakpoints
         self.runner.broke.connect(self.on_break)
         self.runner.sql_call.connect(self.tsql_sql_call)    # (Phase 64: step into a stored procedure)
+        self.runner.sql_end.connect(self.tsql_sql_end)      # (Phase 64 part 4: the program's call SQL Server debugged)
+        self.runner.state_changed.connect(lambda st: self.tsql_sql_end() if st == "design" else None)
+        self.runner.sql_auto_provider = lambda: bool(self.tsql_loaded and self.S["tsql_auto_step"])
+        self.tsql_live = []                     # (the server-mode sessions of the program's calls)
         self.runner.bp_provider = lambda: [] if self.bp_disabled else self.breakpoint_list()
         self.runner.trap_provider = self.trap_mode
         self.runner.watch_provider = lambda: [self._watch_cmd(w) for w in self.watches if w["kind"]]
@@ -3152,9 +3156,19 @@ class MainWindow(QMainWindow):
         return d
 
     def tsql_sql_call(self, fields):
-        """the program calls a stored procedure on the line stepped into (F8): with the T-SQL Debugger loaded and
-        "Automatically step into Stored Procedures" on, the debugger opens on it (Safe Mode: rolled back, as the
-        program then runs the call itself); the program goes on (sqlgo) when the debugging ends"""
+        """(the runtime's sqlcall: handled once the runner's reading is over - the server mode talks to the program
+        while the debugger runs)"""
+        from PyQt6.QtCore import QTimer
+        QTimer.singleShot(0, lambda: self._tsql_sql_call(fields))
+
+    def _tsql_sql_call(self, fields):
+        """the program calls a stored procedure (with the T-SQL Debugger loaded and "Automatically step into Stored
+        Procedures" on: any call of the program run from the IDE, as VB6 - Phase 64 part 4 - or the line stepped into):
+        the debugger opens on it. The server mode (Phase 64 part 4): SQL Server debugs the program's OWN call -
+        sp_sdidebug 'on' on the program's connection, as VB6's VBSDIDB -, the program's results are its own, the
+        window closes at the end of the procedure. The client stepper (no SDI on the server, or the option): the
+        procedure runs in the debugger first, rolled back (Safe Mode), then the program runs the call itself (sqlgo
+        when the debugging ends) - the rehearsal"""
         from . import tsqlwin as TW
         go = lambda: self.runner.send("sqlgo")
         call = TW.parse_call(fields[1] if len(fields) > 1 else "", fields[2:]) if len(fields) > 1 else None
@@ -3162,6 +3176,15 @@ class MainWindow(QMainWindow):
             go()
             return None
         proc, values = call
+        try:
+            w = TW.open_program_call(self, fields[0], proc, values, exec_fn=self.runner.sql_exec,
+                                     go=lambda: self.runner.send("sqlgo sdi"))
+        except Exception as e:                  # noqa: BLE001 ("SQL Server" mode and it cannot: the call runs)
+            self.message(str(e), "error")
+            go()
+            return None
+        if w is not None:
+            return w
         try:
             w = TW.open_debugger(self, fields[0], proc=proc, values=values, safe=True, runtime=True)
         except Exception as e:                  # noqa: BLE001 (a debugger that cannot start: the call runs)
@@ -3172,6 +3195,12 @@ class MainWindow(QMainWindow):
         if w.session is None or w.session.state != "break":
             w.finished()
         return w
+
+    def tsql_sql_end(self):
+        """the runtime's sqlend (the program's call that SQL Server debugged has ended), or the program ended"""
+        live, self.tsql_live = self.tsql_live, []
+        for s in live:
+            s.end()
 
     def tsql_options(self):
         """Tools > T-SQL Debugging Options..."""

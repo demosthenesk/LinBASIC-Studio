@@ -108,6 +108,10 @@ typedef struct acn {
     int accodbc;                        /* ... a Jet file through MSDASQL and the Access ODBC driver (its error texts) */
     int multres, oneact, freetds;       /* Phase 64 part 2: the driver gives several results (SQL_MULT_RESULT_SETS), one
                                          * statement with results at a time (SQL_MAX_CONCURRENT_ACTIVITIES 1), FreeTDS */
+    int sdioff;                         /* Phase 64 part 4: SQL Server debugs a call of the program on it (the IDE's
+                                         * sp_sdidebug 'on'): sp_sdidebug 'off' once its results are read (ado_odbc.inc) */
+    int mspersist;                      /* Phase 64 part 4: the ActiveConnection of a recordset opened with Provider=MSPersist
+                                         * (no database behind it: UpdateBatch takes the changes, VB6 oracle d_save64b) */
 } acn;
 
 typedef struct odtxrm { acn *c; int closed; } odtxrm;   /* (ado_odbc.inc) */
@@ -148,7 +152,10 @@ typedef struct ars {
     vbobj datasource;                   /* (counted) */
     int xcc;                            /* a client cursor of a crosstab: in memory, the Cursor Engine's (d_xtab26b) */
     char *xsql; vbobj xqd; int xtype;   /* ... and what made it (Requery): the Jet SQL, its QueryDef (counted), DAO type */
-    struct abatch { int row, op; vbvar *old; int *dirty; } *bat;   /* adLockBatchOptimistic: the changes UpdateBatch sends */
+    struct abatch { int row, op; vbvar *old; int *dirty;            /* adLockBatchOptimistic: the changes UpdateBatch sends */
+                    sqlite3_int64 rid; int st; } *bat;  /* (rows in memory: by their rowid, any view; st: adRecConcurrencyViolation ...) */
+    int pview;                          /* Phase 64 part 4: the view of Filter adFilterPendingRecords / ConflictingRecords
+                                         * (its deleted rows shown: Status adRecDeleted, a field of one an error) */
     int nbat, batlast;                  /* ... the row its last Update kept (EditMode adEditInProgress there), -1 */
     int in_delete;                      /* the Update that follows a Delete of a client cursor: EditMode adEditDelete,
                                          * Status adRecDeleted in its WillChangeRecord (VB6 oracle do2) */
@@ -171,6 +178,7 @@ static vbvar rs_save(ars *r, vb_i32 argc, vbvar *argv);                  /* (per
 static int persist_wanted(ars *r, vb_i32 argc, vbvar *argv);
 static vbvar rs_open_persist(ars *r, vb_i32 argc, vbvar *argv);
 static int fab_hold(void *ctx, struct drs *d, int op);
+static int rds_hold(void *ctx, struct drs *d, int op);  /* (rds.inc) */
 
 typedef struct aflds { vbobjh h; vbobj rs; } aflds;
 typedef struct afld { vbobjh h; vbobj rs; int col; int def; } afld;   /* def: a field appended, not open yet */
@@ -211,6 +219,7 @@ static void chap_free(struct achap *a);
 static int starts_word(const char *s, const char *w);
 static void odbc_rs_props(ars *r, alist *l);
 static void ot_free(struct otarget *t);
+static int ot_table(struct otarget *t);         /* (ado_odbc.inc: it names a base table) */
 static void batch_clear(struct ars *r);
 static vbvar rs_nextrecordset(ars *r, vb_i32 argc, vbvar *argv);   /* Phase 64 part 2 (ado_next.inc) */
 static void om_drop(ars *r, int closing);
@@ -429,9 +438,21 @@ static int alive(drs *d, int i) { return i >= 0 && i < d->d->n && !d->d->r[i].de
 static int nalive(drs *d) { int k = 0; for (int i = 0; i < d->d->n; i++) if (!d->d->r[i].del) k++; return k; }
 static int first_alive(drs *d) { for (int i = 0; i < d->d->n; i++) if (!d->d->r[i].del) return i; return -1; }
 static int last_alive(drs *d) { for (int i = d->d->n - 1; i >= 0; i--) if (!d->d->r[i].del) return i; return -1; }
-static int is_bof(drs *d) { return d->editmode != 2 && (d->cur < 0 || nalive(d) == 0); }
-static int is_eof(drs *d) { return d->editmode != 2 && (d->cur >= d->d->n || nalive(d) == 0); }
+/* (on a deleted row - the last one deleted: neither BOF nor EOF, VB6 oracle d_save64b) */
+static int on_row(drs *d) { return d->cur >= 0 && d->cur < d->d->n; }
+static int is_bof(drs *d) { return d->editmode != 2 && (d->cur < 0 || (nalive(d) == 0 && !on_row(d))); }
+static int is_eof(drs *d) { return d->editmode != 2 && (d->cur >= d->d->n || (nalive(d) == 0 && !on_row(d))); }
 static void go_first(drs *d) { int i = first_alive(d); d->cur = i >= 0 ? i : d->d->n; }
+/* the kept change of a batch of row i of v: its index in r->bat, or -1 (rows in memory: by the rowid, so that any view
+ * of them finds it - Filter, Sort, a view rebuilt; Phase 64 part 4) */
+static int bat_find(ars *r, drs *v, int i)
+{
+    if (!v || i < 0 || i >= v->d->n) return -1;
+    for (int k = 0; k < r->nbat; k++)
+        if (r->memdb && r->bat[k].rid ? r->bat[k].rid == v->d->r[i].rid : r->bat[k].row == i) return k;
+    return -1;
+}
+static int bat_op(ars *r, drs *v, int i) { int k = bat_find(r, v, i); return k < 0 ? 0 : r->bat[k].op; }
 
 static int is_open(ars *r)
 {
@@ -567,8 +588,10 @@ static int cur_value(ars *r, int col, vbvar *out)
         *out = ado_value(v->ebuf[col]);
         return 0;
     }
-    if (v->cur >= 0 && v->cur < v->d->n && v->d->r[v->cur].del) {
-        provider_raise(cn_of(r), -2147217885, 0, "Row handle referred to a deleted row or a row marked for deletion.");
+    if (v->cur >= 0 && v->cur < v->d->n && (v->d->r[v->cur].del || (r->pview && bat_op(r, v, v->cur) == 3))) {
+        if (r->memdb || r->cursorloc == adUseClient)    /* (the Cursor Engine's rows: VB6 oracle d_save64b) */
+            raise(-2147217885, "Microsoft Cursor Engine", "Row handle referred to a deleted row or a row marked for deletion.");
+        else provider_raise(cn_of(r), -2147217885, 0, "Row handle referred to a deleted row or a row marked for deletion.");
         return -1;
     }
     if (!alive(v, v->cur)) { raise(3021, SRC_FLD, MSG_BOFEOF); return -1; }
@@ -1455,18 +1478,20 @@ static void batch_clear(ars *r)
 /* a change of a batch cursor kept: its row, what it was (op 1 new, 2 changed, 3 deleted) */
 static void batch_note(ars *r, drs *v, int row, int op, vbvar *old, int *dirty)
 {
-    for (int i = 0; i < r->nbat; i++)
-        if (r->bat[i].row == row) {             /* changed again: the first old values, the columns of both */
-            if (op == 3) {
-                if (r->bat[i].op == 2) r->bat[i].op = 3;
-            } else if (dirty && r->bat[i].dirty)
-                for (int c = 0; c < v->ncols; c++) r->bat[i].dirty[c] |= dirty[c];
-            if (old) { for (int c = 0; c < v->ncols; c++) vb_vfree(&old[c]); free(old); }
-            free(dirty);
-            return;
-        }
+    int i = bat_find(r, v, row);
+    if (i >= 0) {                               /* changed again: the first old values, the columns of both */
+        if (op == 3) {
+            if (r->bat[i].op == 2) r->bat[i].op = 3;
+        } else if (dirty && r->bat[i].dirty)
+            for (int c = 0; c < v->ncols; c++) r->bat[i].dirty[c] |= dirty[c];
+        if (old) { for (int c = 0; c < v->ncols; c++) vb_vfree(&old[c]); free(old); }
+        free(dirty);
+        return;
+    }
     r->bat = realloc(r->bat, sizeof *r->bat * (size_t)(r->nbat + 1));
     r->bat[r->nbat].row = row; r->bat[r->nbat].op = op; r->bat[r->nbat].old = old; r->bat[r->nbat].dirty = dirty;
+    r->bat[r->nbat].rid = r->memdb && row >= 0 && row < v->d->n ? v->d->r[row].rid : 0;
+    r->bat[r->nbat].st = 0;
     r->nbat++;
 }
 static vbvar *row_copy(drs *v, int row)
@@ -1501,9 +1526,179 @@ static int flush_edit(ars *r)
         return -1;
     }
     if (add && v->lastmod >= 0) v->cur = v->lastmod;
+    if (batch && add && r->memdb && v->cur >= 0 && v->cur < v->d->n) {
+        /* (SQLite gives a new row the rowid of the last row deleted: a deleted row of the batch keeps its own) */
+        sqlite3_int64 nr = v->d->r[v->cur].rid, mx = 0;
+        int clash = 0;
+        for (int k = 0; k < r->nbat; k++) { if (r->bat[k].rid > mx) mx = r->bat[k].rid; if (r->bat[k].rid == nr) clash = 1; }
+        if (clash) {
+            char q[128];
+            snprintf(q, sizeof q, "UPDATE lbrs SET rowid = %lld WHERE rowid = %lld", (long long)(mx + 1), (long long)nr);
+            if (sqlite3_exec(bd->db, q, 0, 0, 0) == SQLITE_OK) v->d->r[v->cur].rid = mx + 1;
+        }
+    }
     if (batch) { batch_note(r, v, add ? v->cur : row, add ? 1 : 2, old, dirty); r->batlast = v->cur; }
     ev_recordchangecomplete(r, adRsnUpdate);
     return 0;
+}
+/* ---- Phase 64 part 4: the batch of a recordset in memory (a client cursor, a recordset of the program or of a saved
+ * file): its kept changes know their rows by the rowid of lbrs, whatever view (Filter, Sort) the program looks at.
+ * lbrs has the rows as they are now (a deleted one not at all); a view's row of a deleted one is marked del. */
+static void base_refresh(ars *r)                /* the base again from lbrs (changes made through another view) */
+{
+    int f2;
+    rs_member(r->base, "requery", VBM_METHOD, 0, 0, &f2);
+    if (vb_errpend) vb_err_clear_pending();
+}
+static void bat_drop(ars *r, int i)
+{
+    drs *b = r->base ? (drs *)vb_oid(r->base) : 0;
+    if (r->bat[i].old) { for (int c = 0; b && c < b->ncols; c++) vb_vfree(&r->bat[i].old[c]); free(r->bat[i].old); }
+    free(r->bat[i].dirty);
+    memmove(&r->bat[i], &r->bat[i + 1], sizeof *r->bat * (size_t)(r->nbat - i - 1));
+    r->nbat--;
+}
+/* where the program is in the view (row, before the first, after the last), to come back to it after a rebuild */
+typedef struct apos { sqlite3_int64 rid; int bof, eof; } apos;
+static apos pos_keep(drs *v)
+{
+    apos p = { 0, 0, 0 };
+    if (!v || v->cur < 0) p.bof = 1;
+    else if (v->cur >= v->d->n) p.eof = 1;
+    else p.rid = v->d->r[v->cur].rid;
+    return p;
+}
+static void pos_back(drs *v, apos p)
+{
+    if (p.bof) { v->cur = nalive(v) ? -1 : v->d->n; return; }
+    if (!p.eof) for (int i = 0; i < v->d->n; i++) if (v->d->r[i].rid == p.rid && !v->d->r[i].del) { v->cur = i; return; }
+    v->cur = v->d->n;
+}
+static int rebuild_view(ars *r);
+/* the view again over lbrs (the same Filter and Sort), the program where it was */
+static void view_again(ars *r, apos p)
+{
+    base_refresh(r);
+    rebuild_view(r);
+    pos_back(VW(r), p);
+}
+static int update_batch_mem(ars *r)
+{
+    ddb *bd = DB(r->db);
+    int (*w)(void *, drs *, int) = bd->remote;
+    if (w == fab_hold || w == rds_hold) {       /* a recordset of the program / of a saved file: to the database of its
+                                                 * ActiveConnection when it has one and the file named the base table;
+                                                 * else (no connection, MSPersist's) the changes are taken here (VB6
+                                                 * oracle d_save64b) */
+        acn *c = cn_of(r);
+        w = c && c->state == 1 && !c->mspersist && ot_table(r->ot) ? cursor_write : 0;
+    }
+    if (!w) { batch_clear(r); return 0; }
+    drs *v = VW(r);
+    apos p = pos_keep(v);
+    int rebuilt = r->view != r->base;
+    if (rebuilt) base_refresh(r);
+    drs *b = (drs *)vb_oid(r->base);
+    int keepcur = b->cur;
+    void *first = 0;
+    for (int i = 0; i < r->nbat; ) {
+        struct abatch *e = &r->bat[i];
+        int row = -1, tmp = 0;
+        for (int k = 0; k < b->d->n; k++)
+            if (b->d->r[k].rid == e->rid && (e->op == 3 || !b->d->r[k].del)) { row = k; break; }
+        if (row < 0 && e->op == 3 && e->old) {  /* a deleted row the base no longer has: what it was, for a moment */
+            if (b->d->n == b->d->cap) { b->d->cap = b->d->cap ? b->d->cap * 2 : 64; b->d->r = realloc(b->d->r, sizeof(rrow) * (size_t)b->d->cap); }
+            rrow *t = &b->d->r[b->d->n++];
+            memset(t, 0, sizeof *t);
+            t->v = e->old; t->rid = e->rid; t->del = 1;
+            row = b->d->n - 1; tmp = 1;
+        }
+        if (row < 0) { bat_drop(r, i); continue; }
+        b->cur = row;
+        vbvar *now = b->d->r[row].v;
+        b->ebuf = row_copy(b, row);
+        b->edirty = e->dirty;
+        if ((e->op == 2 || e->op == 3) && e->old) b->d->r[row].v = e->old;   /* the row as it was: where it is found */
+        int rc = w(r, b, e->op);
+        b->d->r[row].v = now;
+        for (int c = 0; c < b->ncols; c++) vb_vfree(&b->ebuf[c]);
+        free(b->ebuf); b->ebuf = 0; b->edirty = 0;
+        if (tmp) b->d->n--;
+        remote_err = 0;
+        if (rc) {                               /* kept, its Status says why; the others go on (VB6: the first error) */
+            vb_i32 num = vb_err_number_pending();
+            e->st = num == -2147217864 ? 2048 : num == -2147217873 ? 4096 : 0;   /* adRecConcurrencyViolation, adRecIntegrityViolation */
+            if (!first) first = vb_err_stash();
+            else if (vb_errpend) vb_err_clear_pending();
+            i++;
+            continue;
+        }
+        bat_drop(r, i);
+    }
+    b->cur = keepcur < b->d->n ? keepcur : b->d->n;
+    if (rebuilt) view_again(r, p);
+    else pos_back(b, p);
+    if (first) { vb_err_unstash(first); return -1; }
+    return 0;
+}
+/* CancelBatch of a recordset in memory: lbrs as it was (a new row out, a changed one back, a deleted one in again with
+ * its rowid), then the view anew; affect 1 adAffectCurrent, 2 adAffectGroup (the rows of the view), 3 all */
+static void cancel_batch_mem(ars *r, int affect)
+{
+    drs *v = VW(r);
+    drs *b = (drs *)vb_oid(r->base);
+    sqlite3 *db = DB(r->db)->db;
+    apos p = pos_keep(v);
+    sqlite3_int64 currid = p.rid;
+    int inplace = 1;                            /* the rows of the view stay where they are (a new one marked deleted, a
+                                                 * deleted one back in its place - in adFilterPendingRecords' view too:
+                                                 * VB6 oracles d_save64, d_rds41, d_save64b); a row the view has not (a
+                                                 * view rebuilt since): the view anew */
+    for (int i = r->nbat - 1; i >= 0; i--) {
+        struct abatch *e = &r->bat[i];
+        if (affect == 1 && (!currid || e->rid != currid)) continue;
+        if (affect == 2) {
+            int in = 0;
+            for (int k = 0; k < v->d->n && !in; k++) in = v->d->r[k].rid == e->rid;
+            if (!in) continue;
+        }
+        char q[128];
+        if (e->op == 1 || e->op == 2) {
+            snprintf(q, sizeof q, "DELETE FROM lbrs WHERE rowid = %lld", (long long)e->rid);
+            sqlite3_exec(db, q, 0, 0, 0);
+        }
+        if ((e->op == 2 || e->op == 3) && e->old) {
+            jbuf s = { 0 };
+            jb_s(&s, "INSERT INTO lbrs VALUES (");
+            for (int c = 0; c < b->ncols; c++) jb_f(&s, c ? ", ?%d" : "?%d", c + 1);
+            jb_s(&s, ")");
+            sqlite3_stmt *st = 0;
+            if (sqlite3_prepare_v2(db, s.p, -1, &st, 0) == SQLITE_OK) {
+                for (int c = 0; c < b->ncols; c++) jet_bind(st, c + 1, e->old[c].vt == VT_EMPTY ? vb_v_null() : e->old[c], b->cols[c].type);
+                if (sqlite3_step(st) == SQLITE_DONE) {
+                    sqlite3_int64 nid = sqlite3_last_insert_rowid(db);
+                    snprintf(q, sizeof q, "UPDATE lbrs SET rowid = %lld WHERE rowid = %lld", (long long)e->rid, (long long)nid);
+                    sqlite3_exec(db, q, 0, 0, 0);
+                }
+                sqlite3_finalize(st);
+            }
+            jb_free(&s);
+        }
+        if (inplace) {
+            int k = -1;
+            for (int j = 0; j < v->d->n && k < 0; j++) if (v->d->r[j].rid == e->rid) k = j;
+            if (k < 0) { if (e->op != 1) inplace = 0; }
+            else if (e->op == 1) v->d->r[k].del = 1;
+            else if (e->old) {
+                for (int c = 0; c < v->ncols; c++) vb_vset(&v->d->r[k].v[c], e->old[c].vt == VT_EMPTY ? vb_v_null() : e->old[c]);
+                v->d->r[k].del = 0;
+            }
+        }
+        bat_drop(r, i);
+    }
+    r->batlast = -1;
+    if (!inplace) view_again(r, p);
+    else if (v->cur > v->d->n) v->cur = v->d->n;
 }
 /* UpdateBatch: the kept changes, in their order (cursor_write) */
 static int update_batch(ars *r)
@@ -1513,6 +1708,7 @@ static int update_batch(ars *r)
     ddb *bd = r->db ? DB(r->db) : 0;
     r->batlast = -1;
     if (!bd || !bd->remote || !v) { batch_clear(r); return 0; }
+    if (r->memdb) return update_batch_mem(r);
     int keepcur = v->cur, err = 0;
     for (int i = 0; i < r->nbat && !err; i++) {
         struct abatch *b = &r->bat[i];
@@ -1557,11 +1753,12 @@ static int xtab_requery(ars *r)
     return e;
 }
 /* CancelBatch: the kept changes undone here */
-static void cancel_batch(ars *r)
+static void cancel_batch(ars *r, int affect)
 {
     drs *v = VW(r);
     ddb *bd = r->db ? DB(r->db) : 0;
     if (!v || !bd || !r->nbat) { batch_clear(r); return; }
+    if (r->memdb && r->base) { cancel_batch_mem(r, affect); return; }
     int (*keep)(void *, drs *, int) = bd->remote;
     bd->remote = 0;
     int keepcur = v->cur, f;
@@ -1614,9 +1811,47 @@ static int rebuild_view(ars *r)
     vbvar f = r->filter;
     int has_filter = (f.vt == VT_BSTR && f.u.s.len > 0) || (r->chcrit && *r->chcrit);
     int has_sort = r->sort && *r->sort;
+    int was_other = r->view && r->view != r->base;
     if (r->view && r->view != r->base) { rs_close((drs *)vb_oid(r->view)); vb_orelease(r->view); }
     else if (r->view) vb_orelease(r->view);
     r->view = 0;
+    r->pview = 0;
+    if (r->memdb && was_other) base_refresh(r); /* rows changed through that view: the base as lbrs has them */
+    int fk = f.vt == VT_BSTR ? 0 : (int)vb_v2l(f);
+    if (r->memdb && (fk == 1 || fk == 5) && is_batch(r)) {
+        /* adFilterPendingRecords / adFilterConflictingRecords (Phase 64 part 4, VB6 oracle d_save64b): the rows of
+         * the batch in the order of the base (Sort is not used), a deleted one shown (Status 4, its fields an error) */
+        int fnd;
+        vbvar cv = rs_member(r->base, "clone", VBM_METHOD, 0, 0, &fnd);
+        if (vb_errpend) { vb_err_clear_pending(); r->view = r->base; vb_oaddref(r->base); go_first(b); return 0; }
+        drs *pv = (drs *)vb_oid(vb_v2obj(cv));
+        rdata *nd = calloc(1, sizeof *nd);
+        nd->refs = 1;
+        for (int k = 0; k < r->nbat; k++) {
+            struct abatch *e = &r->bat[k];
+            if (fk == 5 && !(e->st & 2048)) continue;
+            vbvar *src = 0;
+            if (e->op != 3) {
+                for (int i = 0; i < b->d->n && !src; i++) if (b->d->r[i].rid == e->rid && !b->d->r[i].del) src = b->d->r[i].v;
+                if (!src) continue;
+            } else src = e->old;
+            if (nd->n == nd->cap) { nd->cap = nd->cap ? nd->cap * 2 : 16; nd->r = realloc(nd->r, sizeof(rrow) * (size_t)nd->cap); }
+            rrow *w = &nd->r[nd->n++];
+            memset(w, 0, sizeof *w);
+            w->rid = e->rid;
+            w->v = calloc((size_t)(b->ncols ? b->ncols : 1), sizeof(vbvar));
+            for (int c = 0; c < b->ncols && src; c++) vb_vset(&w->v[c], src[c]);
+        }
+        for (int i = 1; i < nd->n; i++)         /* (the order of the base: the rowid) */
+            for (int j = i; j > 0 && nd->r[j - 1].rid > nd->r[j].rid; j--) { rrow t = nd->r[j]; nd->r[j] = nd->r[j - 1]; nd->r[j - 1] = t; }
+        pv->d->refs--;
+        pv->d = nd;
+        pv->reached = nd->n;
+        r->view = vb_v2obj(cv); vb_oaddref(r->view);
+        r->pview = 1;
+        go_first(pv);
+        return 0;
+    }
     if (!has_filter && !has_sort) {
         r->view = r->base; vb_oaddref(r->base);
         go_first(b);
@@ -1750,7 +1985,21 @@ static int to_memory(ars *r, int keepcn)
        writes them with UpdateBatch: a business object of RDS, VB6 oracle d_rds51) */
     struct otarget *keep_t = r->ot;
     r->ot = 0;
-    if (!keep_t && !r->memdb && b->base && r->db) { ars tmp; memset(&tmp, 0, sizeof tmp); jet_target(&tmp, DB(b->db), b); keep_t = tmp.ot; }
+    const char *one = 0;                        /* (SELECT TOP n ... of one table: that table, as the Cursor Engine
+                                                 * knows it from the columns: d_save64, d_save64b) */
+    if (!keep_t && !r->memdb && !b->base && !b->xbase && r->db)
+        for (int i = 0; i < b->ncols; i++) {
+            if (!b->cols[i].stable) { one = 0; break; }
+            if (!one) one = b->cols[i].stable;
+            else if (strcasecmp(one, b->cols[i].stable)) { one = 0; break; }
+        }
+    if (!keep_t && !r->memdb && (b->base || one) && r->db) {
+        ars tmp; memset(&tmp, 0, sizeof tmp);
+        if (one) b->base = (char *)one;
+        jet_target(&tmp, DB(b->db), b);
+        if (one) b->base = 0;
+        keep_t = tmp.ot;
+    }
     int e = make_memory(r, defs, n);
     if (!r->ot) r->ot = keep_t; else ot_free(keep_t);
     vb_orelease(keepbase);
@@ -1899,6 +2148,12 @@ static vbvar rs_open_core(ars *r, vb_i32 argc, vbvar *argv, acn **execd, acmd **
     if (!o) return vb_v_empty();                /* an action query: the recordset stays closed */
     rs_from_drs(r, o, r->cursortype == adOpenForwardOnly);
     vb_orelease(o);
+    if (r->state == 1 && !r->xcc && !r->memdb && r->cursorloc == adUseClient && r->locktype == adLockBatchOptimistic &&
+        r->base && !((drs *)vb_oid(r->base))->xtab) {
+        /* a batch of the Cursor Engine over Jet (Phase 64 part 4, VB6 oracle d_save64b): the rows in memory, the changes
+         * kept until UpdateBatch sends them to the base table (by the key and the old values, as an ODBC client cursor) */
+        if (!to_memory(r, 1)) { DB(r->db)->remote = cursor_write; DB(r->db)->remote_ctx = r; go_first(VW(r)); }
+    }
     vb_vset(&r->filter, vb_v_l(0));
     free(r->sort); r->sort = strdup("");
     ev_opened(r);
@@ -1961,8 +2216,11 @@ static int do_move(ars *r, int how, int n)
     if (how == 3 && is_eof(v) && !v->editmode) { raise(3021, SRC_RS, MSG_BOFEOF); return -1; }
     if (how == 2 && is_bof(v) && !v->editmode) { raise(3021, SRC_RS, MSG_BOFEOF); return -1; }
     if (how == 5 && n != 0 && (is_bof(v) || is_eof(v)) && !v->editmode) { raise(3021, SRC_RS, MSG_BOFEOF); return -1; }
-    if ((how == 1 || how == 4) && !nalive(v) && !v->editmode && r->rds && v->d->n) { v->cur = v->d->n; return 0; }   /* RDS:
-                                                                    * its rows all deleted (CancelUpdate: VB6 oracle d_rds41) */
+    if ((how == 1 || how == 4) && !nalive(v) && !v->editmode && (r->rds || (r->memdb && is_batch(r))) && v->d->n) {
+        v->cur = v->d->n;                       /* RDS: its rows all deleted (CancelUpdate: VB6 oracle d_rds41); a batch's
+                                                 * rows all deleted (d_save64b) */
+        return 0;
+    }
     if ((how == 1 || how == 4) && !nalive(v) && !v->editmode) { raise(3021, SRC_RS, MSG_BOFEOF); return -1; }   /* empty
                                                                     * (an empty chapter, VB6 oracle f_dfw) */
     int reason = how == 1 ? adRsnMoveFirst : how == 2 ? adRsnMovePrevious : how == 3 ? adRsnMoveNext : how == 4 ? adRsnMoveLast : adRsnMove;
@@ -2370,7 +2628,8 @@ static vbvar rs_member2(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
                 co = co ? vb_oid(co) : 0;
                 if (!co) {
                     om_drop(r, 0);              /* (set apart: no results to come, VB6 oracle d_nextrs64 R) */
-                    if (is_open(r) && r->cn) disconnect(r);
+                    if (is_open(r) && r->cn && !(r->fab && r->memdb)) disconnect(r);   /* (a recordset of the program
+                                                 * or of a saved file is in memory already: d_save64b) */
                     else if (r->cn) { vb_orelease(r->cn); r->cn = 0; }
                     return vb_v_empty();
                 }
@@ -2423,8 +2682,8 @@ static vbvar rs_member2(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
         if (is_batch(r) && !r->in_delete) {     /* a batch cursor: unmodified 8, its kept changes (VB6 oracle d_xtab26b) */
             drs *bv = VW(r);
             if (r->rds && bv && (is_bof(bv) || is_eof(bv))) { raise(3021, SRC_RS, MSG_BOFEOF); return vb_v_empty(); }
-            for (int i = 0; bv && i < r->nbat; i++)
-                if (r->bat[i].row == bv->cur) return vb_v_l(r->bat[i].op == 1 ? 1 : r->bat[i].op == 2 ? 2 : 4);
+            int k = bat_find(r, bv, bv ? bv->cur : -1);
+            if (k >= 0) return vb_v_l((r->bat[k].op == 1 ? 1 : r->bat[k].op == 2 ? 2 : 4) | r->bat[k].st);
             return vb_v_l(8);
         }
         return vb_v_l(r->in_delete ? 0x40000 : r->status);      /* adRecDeleted */
@@ -2546,8 +2805,13 @@ static vbvar rs_member2(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     if (!strcmp(name, "update")) { if (!odbc_pending(r)) update_m(r, argc, argv); return vb_v_empty(); }
     if (!strcmp(name, "updatebatch")) { if (r->rds) rds_update_batch(r); else update_batch(r); return vb_v_empty(); }
     if (!strcmp(name, "cancelupdate") || !strcmp(name, "cancelbatch")) {
+        int affect = name[6] == 'b' ? along(argc, argv, 0, 3) : 3;
+        if (name[6] == 'b' && affect == 2 && (r->filter.vt == VT_BSTR || vb_v2l(r->filter) == 0)) {
+            raise(3219, SRC_RS, MSG_CONTEXT);   /* (adAffectGroup needs a Filter of FilterGroupEnum: VB6 oracle d_save64b) */
+            return vb_v_empty();
+        }
         if (v->editmode) { int f; rs_member(r->view, "cancelupdate", VBM_METHOD, 0, 0, &f); if (vb_errpend) vb_err_clear_pending(); }
-        if (name[6] == 'b') cancel_batch(r);
+        if (name[6] == 'b') cancel_batch(r, affect);
         else r->batlast = -1;
         note_fill(r);
         return vb_v_empty();
@@ -2559,7 +2823,12 @@ static vbvar rs_member2(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
         if (!alive(v, v->cur)) { raise(3021, SRC_RS, MSG_BOFEOF); return vb_v_empty(); }
         int cur = v->cur;
         if (r->cursorloc == adUseClient && ev_willchangerecord(r, adRsnDelete)) return vb_v_empty();
+        ddb *dd = DB(r->db);
+        int (*keepw)(void *, drs *, int) = dd->remote;
+        if (is_batch(r) && r->memdb && keepw && keepw != fab_hold && keepw != rds_hold)
+            dd->remote = rds_hold;              /* a batch: the delete kept until UpdateBatch (Phase 64 part 4, d_save64b) */
         dao_call(r, r->view, "delete", VBM_METHOD, 0, 0, 1);
+        dd->remote = keepw;
         if (vb_errpend) return vb_v_empty();
         v->cur = cur;
         if (r->cursorloc == adUseClient) {      /* the Cursor Engine: Delete, then its Update (VB6 oracle f_ado) */

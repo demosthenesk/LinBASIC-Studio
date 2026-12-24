@@ -1361,6 +1361,11 @@ void vb_dbg_line(vb_dbgframe *f, vb_i32 line);
    first (it may step through the procedure), then the call runs */
 int vb_dbg_sql_wanted(void);
 void vb_dbg_sql(const char *connect, const char *sql, const char *const *vals, int nvals);
+/* Phase 64 part 4: the same with the program's connection for the IDE's statements (sp_sdidebug 'on' there: SQL
+   Server debugs the program's own call); 1 when it does - vb_dbg_sql_end after the call */
+int vb_dbg_sql2(const char *connect, const char *sql, const char *const *vals, int nvals,
+                int (*exec)(void *ctx, const char *sql, char *out, int cap), void *ctx);
+void vb_dbg_sql_end(void);
 void vb_dbg_stop(vb_dbgframe *f);
 void vb_dbg_error(vb_dbgframe *f);
 void vb_dbg_trap(vb_dbgframe *f);              /* an error the procedure handles: Break on All Errors     */

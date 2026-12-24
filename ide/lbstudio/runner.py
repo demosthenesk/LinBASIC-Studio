@@ -177,6 +177,7 @@ class Runner(QObject):
     info = pyqtSignal(str, str)                 # a line for the Output window, its kind ("info", "ok", "error")
     sql_call = pyqtSignal(list)                 # the program calls a stored procedure while stepping (Phase 64):
                                                 # [connect, sql, values...]; the IDE answers sqlgo
+    sql_end = pyqtSignal()                      # (Phase 64 part 4) the program's call that SQL Server debugged ended
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -198,6 +199,8 @@ class Runner(QObject):
         self.bp_provider = lambda: []           # [(module, line of the file)] of the IDE
         self.trap_provider = lambda: 1          # Error Trapping: 0 all errors, 1 in class module, 2 unhandled
         self.watch_provider = lambda: []        # the watch commands of the watches that break
+        self.sql_auto_provider = lambda: False  # (Phase 64 part 4) the T-SQL Debugger on every procedure call
+        self._sql_reply = None
         self.session = None                     # Run of an ActiveX DLL / Control: its components for other programs
         self.ec = False                         # Edit and Continue (Phase 46): a run whose code can change in break mode
         self.ec_c = None                        # the C of the program as it runs now (lbvc --ec / --ec-patch)
@@ -599,6 +602,8 @@ class Runner(QObject):
         parts = line.split("\t")
         if parts[0] == "hello":
             self.send(f"trap {self.trap_provider()}")
+            if self.sql_auto_provider():
+                self.send("sqlauto 1")
             for cmd in self.watch_provider():
                 self.send(cmd)
             for mod, ln in self.bp_provider():
@@ -611,6 +616,12 @@ class Runner(QObject):
                 self.sql_call.emit(vals)
             else:
                 self.send("sqlgo")
+            return
+        if parts[0] in ("sqlrow", "sqlfail"):  # (the answer of a sqlexec: Phase 64 part 4)
+            self._sql_reply = parts
+            return
+        if parts[0] == "sqlend":
+            self.sql_end.emit()
             return
         if parts[0] == "break" and len(parts) >= 4:
             self._set("break")
@@ -633,6 +644,31 @@ class Runner(QObject):
         if self.sock is not None:
             self.sock.write((cmd.replace("\n", " ") + "\n").encode("utf-8"))
             self.sock.flush()
+
+    def sql_exec(self, sql, timeout=30):
+        """(Phase 64 part 4) a statement of the T-SQL Debugger on the connection of the program's call (it waits in
+        its sqlcall): -> the values of its first row; tsqldbg.DebugError when it fails"""
+        import time
+        from PyQt6.QtCore import QCoreApplication
+        from .tsqldbg import DebugError
+        if self.sock is None:
+            raise DebugError("The program is not running.")
+        self._sql_reply = None
+        esc = sql.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n").replace("\r", "\\r")
+        self.send("sqlexec\t" + esc)
+        end = time.time() + timeout
+        while self._sql_reply is None and self.sock is not None and time.time() < end:
+            if self.sock.bytesAvailable() > 0 or self.sock.waitForReadyRead(20):
+                self._read()                    # (readyRead is not emitted again inside its own slot)
+            if self._sql_reply is None:
+                QCoreApplication.processEvents()
+        r, self._sql_reply = self._sql_reply, None
+        if r is None:
+            raise DebugError("The program does not answer.")
+        vals = [unescape_field(x) for x in r[1:]]
+        if r[0] == "sqlfail":
+            raise DebugError(vals[0] if vals else "The statement failed.")
+        return vals
 
     def request(self, cmd, cb, multi=False):
         """a question to the program in break mode; cb(rows) for locals/stack, cb(ok, text) else"""

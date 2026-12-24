@@ -207,7 +207,11 @@ class ServerSession:
     mode_name = "server"
 
     def __init__(self, connect, safe=True, max_rows=500, on_output=None, where="server", port=DEFAULT_PORT,
-                 machine="", timeout=15, pump=None):
+                 machine="", timeout=15, pump=None, attach=None):
+        """attach (Phase 64 part 4): a call of the program (64d) - a function that runs a statement on the PROGRAM's
+        own connection (the runtime's "sqlexec") and gives its first row: SQL Server then debugs the program's call
+        itself, as VB6's VBSDIDB does it (select @@SPID, select @@SERVERNAME, sp_sdidebug 'on' on that connection;
+        the runtime runs sp_sdidebug 'off' after the call); no connection of our own is debugged"""
         host, tport, user, pwd, db, integ = T.parse_connect(connect)
         if integ:
             raise SdiUnavailable("The server mode needs a SQL Server login.")
@@ -226,13 +230,32 @@ class ServerSession:
         self.results = []
         self.mode, self.depth0, self.target = "start", 0, None
         self.callid = 0
+        self.attach_fn = attach
+        self.top, self._seen_top, self.servername = None, False, ""
+        self.c = None
         try:
-            self.c = T.TdsConnection(host, tport, user, pwd, db, timeout=timeout)     # the debugged connection
+            if attach is None:
+                self.c = T.TdsConnection(host, tport, user, pwd, db, timeout=timeout)     # the debugged connection
             self.r = T.TdsConnection(host, tport, user, pwd, db, timeout=timeout)     # texts, globals, temp tables
         except T.TdsError as e:
             raise SdiUnavailable(str(e))
-        self.database = self.c.database
-        self.spid = self.c.batch("SELECT @@SPID")[0].rows[0][0]
+        if attach is None:
+            self.database = self.c.database
+            self.spid = self.c.batch("SELECT @@SPID")[0].rows[0][0]
+        else:
+            self.runtime = True
+            try:
+                row = attach("select @@SPID, @@SERVERNAME")         # (VB6: the two statements on the program's
+            except D.DebugError as e:                               # connection)
+                self.r.close()
+                raise SdiUnavailable(str(e))
+            try:
+                self.spid = int(row[0])
+            except (ValueError, IndexError, TypeError):
+                self.r.close()
+                raise SdiUnavailable("The program's connection gave no SPID.")
+            self.servername = row[1] if len(row) > 1 else ""
+            self.database = self.r.database
 
     # ------------------------------------------------------------------ as tsqldbg.Session
     def out(self, text):
@@ -311,16 +334,24 @@ class ServerSession:
         if not machine:
             if self.where == "client":
                 machine = socket.gethostname().split(".")[0].upper()
+            elif self.attach_fn is not None:
+                machine = (self.servername or "").split("\\")[0]
             else:
                 rows = self.c.batch("SELECT @@SERVERNAME")[0].rows
                 machine = (rows[0][0] or "").split("\\")[0] if rows else ""
         relay = "127.0.0.1" if self.where == "client" else self.host
-        self.c.batch("EXEC sp_sdidebug 'off'")
-        res = self.c.batch(f"EXEC sp_sdidebug 'on', 'SDI', '{machine.replace(chr(39), '')}', {TAG}, {TAG}, "
-                           f"0x{sdi_blob()}")
-        errs = [r.text for r in res if r.kind == "msg" and (r.severity or 0) > 10]    # (its return status is 1 both
-        if errs:                                                                       # when SDI works and when not)
-            raise SdiUnavailable(errs[0])
+        on = f"sp_sdidebug 'on', 'SDI', '{machine.replace(chr(39), '')}', {TAG}, {TAG}, 0x{sdi_blob()}"
+        if self.attach_fn is not None:              # (the program's connection; VB6 runs no 'off' first there)
+            try:
+                self.attach_fn(on)
+            except D.DebugError as e:
+                raise SdiUnavailable(str(e))
+        else:
+            self.c.batch("EXEC sp_sdidebug 'off'")
+            res = self.c.batch("EXEC " + on)
+            errs = [r.text for r in res if r.kind == "msg" and (r.severity or 0) > 10]    # (its return status is 1
+            if errs:                                                                       # both when SDI works and
+                raise SdiUnavailable(errs[0])                                              # when not)
         try:
             s = socket.create_connection((relay, self.port), timeout=5)
             s.settimeout(10)
@@ -341,8 +372,11 @@ class ServerSession:
 
     def _off(self):
         try:
-            self.c.batch("EXEC sp_sdidebug 'off'")
-        except (T.TdsError, OSError):
+            if self.attach_fn is not None:
+                self.attach_fn("EXEC sp_sdidebug 'off'")
+            elif self.c is not None:
+                self.c.batch("EXEC sp_sdidebug 'off'")
+        except (T.TdsError, OSError, D.DebugError):
             pass
 
     def _reader(self):
@@ -385,6 +419,52 @@ class ServerSession:
         self.state = "running"
         self._wait()
         return self
+
+    def prepare_attached(self, name):
+        """64d (Phase 64 part 4): the program's own call of the procedure name, debugged by SQL Server -
+        sp_sdidebug 'on' on the program's connection and the relay (SdiUnavailable when they fail: nothing has run)"""
+        pr = self.load(name)
+        self.kind = "proc"
+        self.top = pr if pr is not None else SProc(self.norm(name), "", 0)
+        self._attach()
+        return self
+
+    def run_attached(self, go):
+        """... then go() lets the program run its call (the runtime's "sqlgo sdi"); -> at the first statement (as
+        VB6's Runtime Mode) or at the end. The program's results are its own (no rehearsal, no rollback); the runtime
+        runs sp_sdidebug 'off' after the call and says so (end)"""
+        self.state = "running"
+        if go is not None:
+            go()
+        self._wait()
+        return self
+
+    def start_attached(self, name, go):
+        return self.prepare_attached(name).run_attached(go)
+
+    def end(self):
+        """the program's call has ended (the runtime's "sqlend", or the program ended)"""
+        self.done.set()
+        self.q.put({"ev": "(done)", "args": []})
+
+    def _drain(self):
+        """the window has closed at the end of the program's procedure: what may still come of its call (a trigger
+        of a later statement, another procedure ...) is continued at once until the call ends"""
+        def run():
+            while True:
+                m = self.backlog.pop(0) if self.backlog else self.q.get()
+                ev = m.get("ev")
+                if ev == "SingleStep":
+                    self._continue()
+                elif ev in ("(done)", "(closed)"):
+                    break
+            if self.sock is not None:
+                try:
+                    self.sock.close()
+                except OSError:
+                    pass
+                self.sock = None
+        threading.Thread(target=run, daemon=True).start()
 
     def start_batch(self, text):
         raise SdiUnavailable("SQL Server does not step an ad hoc batch (only its procedures).")
@@ -461,9 +541,15 @@ class ServerSession:
                 level = int(a[4])
                 self.frames = [f for f in self.frames if f.level < level]
                 self.frames.append(SFrame(self._load_id(a[1], a[2]), level))
+                self._seen_top = True
             elif ev == "PopLvl":
                 level = int(a[3])
                 self.frames = [f for f in self.frames if f.level < level]
+                if level == 1 and self.attach_fn is not None and self.top is not None and self.frames == [] \
+                        and getattr(self, "_seen_top", False):
+                    self._finish()                  # (VB6, Runtime Mode: the window closes at the end of the
+                    self._drain()                   # procedure; the rest of the program's call goes on by itself)
+                    return
             elif ev in ("SetParams", "SetLocals"):
                 f = self._frame(int(a[1]))
                 if f is not None:
@@ -485,7 +571,7 @@ class ServerSession:
             elif ev == "Error":
                 self.out(f"{a[7]}: {a[8]}")
             elif ev in ("(done)", "(closed)"):
-                if ev == "(closed)" and not self.done.is_set():
+                if ev == "(closed)" and not self.done.is_set() and self.attach_fn is None:
                     self.done.wait(30)
                 self._finish()
                 return
@@ -520,7 +606,7 @@ class ServerSession:
             self.out("")
             self.out(f"Return Value = {D.vb_str(self.ret_value)}")
         self.state = "done"
-        if self.sock is not None:
+        if self.sock is not None and (self.attach_fn is None or self.done.is_set()):
             try:
                 self.sock.close()
             except OSError:
@@ -626,6 +712,6 @@ class ServerSession:
         for c in (getattr(self, "c", None), getattr(self, "r", None)):
             if c is not None:
                 c.close()
-        if self.sock is not None:
-            self.sock.close()
+        if self.sock is not None and (self.attach_fn is None or self.done.is_set()):   # (a program's call: _drain
+            self.sock.close()                                                         # closes it at its end)
             self.sock = None

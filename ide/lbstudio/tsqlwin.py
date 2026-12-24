@@ -161,7 +161,8 @@ class Margin(QWidget):
 class DebuggerWindow(QMainWindow):
     """the T-SQL Debugger (one session): open with a procedure (and the values of its parameters) or a batch"""
 
-    def __init__(self, main, connect, proc=None, values=None, batch=None, executor=None, safe=None, runtime=False):
+    def __init__(self, main, connect, proc=None, values=None, batch=None, executor=None, safe=None, runtime=False,
+                 session=None, go=None):
         super().__init__(main if isinstance(main, QWidget) else None)
         self.setWindowFlag(Qt.WindowType.Window, True)
         self.main = main
@@ -173,6 +174,8 @@ class DebuggerWindow(QMainWindow):
         self.runtime = runtime                  # 64d: a program's call (VB6: "Runtime Mode", no output of its own)
         self.sdi_error = None                   # (why the server mode did not start, in "auto")
         self.on_finished = None                 # (a call of the program: it goes on when the debugging ends)
+        self.pre_session = session              # (Phase 64 part 4) the program's own call, SQL Server debugging it
+        self.go_fn = go                         # ... what lets the program run its call (the runtime's sqlgo sdi)
         self.session = None
         self.view_proc = None                   # the procedure shown (the combo)
         self.view_level = None                  # a frame of the Call Stack shown
@@ -330,6 +333,8 @@ class DebuggerWindow(QMainWindow):
     def start(self):
         self.output.clear()
         self._status(ST_EXEC)
+        if self.pre_session is not None:
+            return self._start_attached()
         try:
             if self.ex is None and not self._server_wanted():   # (the login timeout of the Options, milliseconds)
                 ms = int(self.S.get("tsql_login_timeout", 10000)) if hasattr(self.S, "get") else 10000
@@ -415,6 +420,33 @@ class DebuggerWindow(QMainWindow):
         self.combo.addItems(names)
         self.st_conn.setText("Connected")
         self._mode_text()
+        self.view_proc = None
+        self._update()
+        return True
+
+    def _start_attached(self):
+        """64d (Phase 64 part 4): the program's own call of the procedure, which SQL Server debugs (tsqlsdi
+        ServerSession.prepare_attached ran sp_sdidebug 'on' on the program's connection): the program runs its call
+        now; the window stops at its first statement, "Runtime Mode", and closes at its end (VB6)"""
+        s, self.pre_session = self.pre_session, None
+        self.session = s
+        s.on_output = self._out
+        s.runtime = True
+        self._load_breakpoints()
+        names = [s.norm(self.proc_name)]
+        try:
+            names += s.dependencies(self.proc_name)
+        except D.DebugError:
+            pass
+        self.combo.clear()
+        self.combo.addItems(names)
+        self.st_conn.setText("Connected")
+        self._mode_text()
+        try:
+            s.run_attached(self.go_fn)
+        except D.DebugError as e:
+            self._out(str(e))
+            self._status(str(e))
         self.view_proc = None
         self._update()
         return True
@@ -624,6 +656,8 @@ class DebuggerWindow(QMainWindow):
             self._status(ST_CANCEL)
 
     def restart(self):
+        if self.go_fn is not None:              # (the program's own call: it runs once)
+            return
         if self.session is not None and self.session.state == "break":
             self.session.stop()
         self._save_breakpoints()
@@ -1208,10 +1242,11 @@ def parse_call(sql, values=()):
     return name, out
 
 
-def open_debugger(main, connect, proc=None, values=None, batch=None, executor=None, show=True, safe=None, runtime=False):
+def open_debugger(main, connect, proc=None, values=None, batch=None, executor=None, show=True, safe=None, runtime=False,
+                  session=None, go=None):
     """the T-SQL Debugger window on a procedure (or a batch); main keeps it in main.tsql_windows"""
     w = DebuggerWindow(main, connect, proc=proc, values=values, batch=batch, executor=executor, safe=safe,
-                       runtime=runtime)
+                       runtime=runtime, session=session, go=go)
     wins = getattr(main, "tsql_windows", None)
     if wins is None and main is not None:
         try:
@@ -1224,6 +1259,39 @@ def open_debugger(main, connect, proc=None, values=None, batch=None, executor=No
         w.show()
         w.raise_()
     return w
+
+
+def open_program_call(main, connect, proc, values, exec_fn, go):
+    """64d (Phase 64 part 4): the program's call of a stored procedure, debugged by SQL Server on the program's own
+    connection (as VB6: exec_fn runs select @@SPID / sp_sdidebug 'on' there; go lets the program run the call). ->
+    the window, or None when the server mode is not wanted or cannot start in "Automatic" (the caller then uses the
+    client stepper, which runs the procedure in the debugger first: the rehearsal); DebugError in "SQL Server" mode"""
+    from . import tsqlsdi as SD
+    from PyQt6.QtWidgets import QApplication
+    S = getattr(main, "S", None)
+    get = (lambda k, d: S.get(k, d)) if hasattr(S, "get") else (lambda k, d: d)
+    mode = get("tsql_server_mode", "auto")
+    if mode not in ("auto", "server"):
+        return None
+    ms = int(get("tsql_login_timeout", 10000))
+    s = None
+    try:
+        s = SD.ServerSession(connect, safe=False, max_rows=int(get("tsql_max_rows", 500)),
+                             where=get("tsql_sdi_where", "server"),
+                             port=int(get("tsql_sdi_port", SD.DEFAULT_PORT) or SD.DEFAULT_PORT),
+                             machine=get("tsql_sdi_machine", ""), timeout=max(1, ms // 1000),
+                             pump=QApplication.processEvents, attach=exec_fn)
+        s.prepare_attached(proc)
+    except SD.SdiUnavailable as e:
+        if s is not None:
+            s.close()
+        if mode == "server":
+            raise D.DebugError(str(e))
+        return None
+    live = getattr(main, "tsql_live", None)
+    if isinstance(live, list):
+        live.append(s)
+    return open_debugger(main, connect, proc=proc, values=values, safe=False, runtime=True, session=s, go=go)
 
 
 def debug_procedure(main, connect, proc, parent=None, values=None, ask=True):

@@ -1,0 +1,15 @@
+d_save64b: CancelBatch with Sort and Filter, UpdateBatch of a recordset opened from a saved file (LinBASIC Studio,
+Phase 64 part 4)
+
+1. A recordset of the program (Fields.Append, adLockBatchOptimistic): a row deleted with Sort or Filter set and
+   CancelBatch (the row back where the view shows it, the position kept), a row deleted under one Filter / Sort and
+   cancelled under another, CancelBatch adAffectGroup with a criteria Filter (3219), adFilterPendingRecords (the
+   deleted rows shown, Status adRecDeleted, their fields an error of the Cursor Engine), the last visible row deleted.
+2. A client batch cursor of Jet (a copy of BIBLIO.MDB with a table of its own): its changes kept until UpdateBatch,
+   saved as XML and ADTG with them; the saved files opened again: UpdateBatch without a connection (Provider=MSPersist:
+   taken by the recordset), with ActiveConnection set to the Jet connection (sent to the base table the file names), a
+   file that carries changes, and a conflict.
+
+Open d_save64b\Save64b.vbp in VB6 (BIBLIO.MDB of VB6 next to it), Make Save64b.exe and run it from a folder of a local
+disk. It ends by itself; the output is written to d_save64b\expected\d_save64b.txt. The expected output came from VB6
+SP6 on Windows 7 (Windows DAC 6.1).

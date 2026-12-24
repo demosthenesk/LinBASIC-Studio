@@ -334,7 +334,7 @@ def main():
         exp = open(exp_path, 'rb').read()
         # App.Path in the output: the shared folder of the VM there, the work folder here
         exp = re.sub(rb'\\\\VBoxSvr\\VMShared\\[A-Za-z0-9_]+\\' + re.escape(n.encode()), b'<App.Path>', exp)
-        exp = re.sub(rb'C:\\p64c\\' + re.escape(n.encode()), b'<App.Path>', exp)   # (or a folder of its disk: d_save64)
+        exp = re.sub(rb'C:\\p64[cd]\\' + re.escape(n.encode()), b'<App.Path>', exp)   # (or a folder of its disk: d_save64)
         got = got.replace(work.encode(), b'<App.Path>')
         got = got.replace(('Z:' + work.replace('/', '\\')).encode(), b'<App.Path>')   # in Wine
         got = got.replace(b'<App.Path>/', b'<App.Path>\\')     # (a path in a message of Jet: d_adox)

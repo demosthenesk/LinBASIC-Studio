@@ -1,0 +1,19 @@
+d_save64s: UpdateBatch of a recordset opened from a saved file against a real SQL Server (LinBASIC Studio, Phase 64
+part 4)
+
+A client cursor of SQLOLEDB over a table of tempdb (lbsv64_items, made and dropped by the program) saved as XML and
+ADTG (rs:basecatalog, the "catalog".."table" name of the ADTG file, the key a flag of its column), its changes saved
+and not sent, the saved files opened again: UpdateBatch without a connection (Provider=MSPersist: the changes are taken
+by the recordset, nothing is sent), after ActiveConnection is set to the server (the changes go to the base table the
+file names), a file that carries changes, and a conflict (the row changed in the table since: error -2147217864,
+Status 2050, adFilterConflictingRecords, the other changes sent).
+
+1. Next to Save64s.exe a server.txt: line 1 the Data Source, line 2 a SQL login, line 3 its password (an empty line if
+   none). Without it the program only writes "SKIP no server.txt".
+2. Open d_save64s\Save64s.vbp in VB6, Make Save64s.exe and run it. It ends by itself.
+3. The output is written to d_save64s\expected\d_save64s.txt.
+
+In run_tests.py: LBVC_SQLSERVER="<Data Source>;<user>;<password>" writes server.txt; without it the test counts as
+"without VB6 output". On Linux SQLOLEDB goes through the ODBC driver of SQL Server (FreeTDS).
+
+The expected output came from VB6 SP6 on Windows 7 (Windows DAC 6.1) against SQL Server 7.0 SP4 on Windows XP.

@@ -46,13 +46,16 @@ typedef struct otarget {
     int ncols;
     int *iskey;                         /* the primary key */
     int autocol;                        /* an identity column, or -1 */
+    char *catalog;                      /* SQLOLEDB: the database of the table (rs:basecatalog of a saved file), 0 */
 } otarget;
 
+static int ot_table(otarget *t) { return t && t->table; }
+static void odbc_sdi_done(acn *c, int force);   /* (Phase 64 part 4: after ado_next.inc) */
 static void ot_free(otarget *t)
 {
     if (!t) return;
     for (int i = 0; i < t->ncols; i++) free(t->cols[i]);
-    free(t->cols); free(t->iskey); free(t->table); free(t);
+    free(t->cols); free(t->iskey); free(t->table); free(t->catalog); free(t);
 }
 
 /* ---------------------------------------------------------------- errors */
@@ -565,6 +568,7 @@ static void odbc_close(acn *c)
 {
     if (!c->odbc) return;
     om_close_conn(c);                           /* (the statements of results still to come go first) */
+    odbc_sdi_done(c, 1);                        /* (a debugged call: sp_sdidebug 'off') */
     /* its server cursors close with it (VB6 oracle d_odbc3: State 0, Fields 3265, MoveNext 3704) */
     for (int i = noservers - 1; i >= 0; i--) {
         if (i >= noservers) continue;
@@ -770,6 +774,11 @@ static void target_of(ars *r, acn *c, const char *sql, lbo_colinfo *ci, int n)
         }
     }
     lbo_stmt_free(st);
+    if (c->sqlsrc) {                            /* SQLOLEDB: its catalog, the key a flag of the column (VB6 oracle
+                                                 * d_save64s) */
+        char db[256] = "";
+        if (lbo_info(c->odbc, 16 /* SQL_DATABASE_NAME */, db, sizeof db) == 0 && db[0]) t->catalog = strdup(db);
+    }
     r->ot = t;
 }
 
@@ -813,9 +822,11 @@ static void odbc_stream_free(ars *r)
     r->ost = 0;
     int shared = s->st && om_stmt(r) == s->st;  /* the statement of results still to come (ado_next.inc) */
     if (s->st && !shared) lbo_stmt_free(s->st);
+    acn *sc = s->c;
     free(s->ci); free(s);
     for (int i = 0; i < nostreams; i++) if (ostreams[i] == r) { ostreams[i] = ostreams[--nostreams]; break; }
     if (shared) om_stream_done(r);
+    if (sc && sc->sdioff) odbc_sdi_done(sc, 0);  /* (a debugged call's rows read: Phase 64 part 4) */
 }
 /* rows of the statement into lbrs: limit of them (-1 all); *end: the statement has no more */
 static int odbc_insert(ars *r, lbo_stmt *st, lbo_colinfo *ci, int nc, long limit, int *end)
@@ -956,6 +967,12 @@ static int odbc_fill(ars *r, acn *c, lbo_stmt *st, int nc, const char *sql, int 
         r->ocount = got;
         r->pdel = 0;
         target_of(r, c, sql, ci, nc);
+        if (c->sqlsrc && r->cursorloc == adUseClient)    /* SQLOLEDB under the Cursor Engine: write unknown, the key a
+                                                         * flag (adFldKeyColumn; VB6 oracle d_save64s) */
+            for (int i = 0; i < nc && i < r->ndefs; i++) {
+                if (r->defs[i].attrs & adFldUpdatable) r->defs[i].attrs = (r->defs[i].attrs & ~adFldUpdatable) | adFldUnknownUpdatable;
+                if (r->ot && i < r->ot->ncols && r->ot->iskey[i]) r->defs[i].attrs |= 0x8000;
+            }
         d->remote = cursor_write;
         d->remote_ctx = r;
     }
@@ -966,25 +983,87 @@ static int odbc_fill(ars *r, acn *c, lbo_stmt *st, int nc, const char *sql, int 
 
 /* run a statement: its rows into r (when it has some and r is given), else the rows affected.
  * *rows: it returned rows. 0, or -1 with the error raised */
-static void odbc_dbg_hook(acn *c, const char *sql, vbvar *vals, int nvals)
+/* a statement that calls a stored procedure: "{[? =] call ...}", "exec[ute] ..." */
+static int looks_call(const char *sql)
 {
-    if (vb_dbg_sql_wanted()) {                  /* the IDE steps into this line: its T-SQL Debugger first (Phase 64) */
-        char **sv = calloc((size_t)(nvals > 0 ? nvals : 1), sizeof(char *));
-        for (int i = 0; i < nvals; i++)
-            if (vals[i].vt != VT_NULL && vals[i].vt != VT_EMPTY) {
-                vb_i32 m = vb_mark();
-                sv[i] = strdup(vb_stoutf8(vb_v2s(vals[i])));
-                vb_release(m);
-            }
-        vb_dbg_sql(c->cs ? c->cs : "", sql, (const char *const *)sv, nvals);
-        for (int i = 0; i < nvals; i++) free(sv[i]);
-        free(sv);
+    const char *p = sql;
+    while (isspace((unsigned char)*p)) p++;
+    if (*p == '{') {
+        p++;
+        while (isspace((unsigned char)*p)) p++;
+        if (*p == '?') { p++; while (isspace((unsigned char)*p)) p++; if (*p == '=') p++; while (isspace((unsigned char)*p)) p++; }
+        return !strncasecmp(p, "call", 4) && (isspace((unsigned char)p[4]) || p[4] == '(' || p[4] == '}' || !p[4]);
     }
+    if (!strncasecmp(p, "exec", 4)) return isspace((unsigned char)p[4]) || !strncasecmp(p + 4, "ute", 3);
+    return 0;
 }
+/* a statement of the IDE's T-SQL Debugger on the program's connection (select @@SPID, sp_sdidebug 'on' ...): its first
+ * row, the fields separated by \x1f; or -1 and the error's text */
+static int odbc_dbg_exec(void *ctx, const char *sql, char *out, int cap)
+{
+    acn *c = (acn *)ctx;
+    out[0] = 0;
+    if (!c->odbc) { snprintf(out, (size_t)cap, "The connection is closed."); return -1; }
+    odbc_streams_finish(c);
+    lbo_stmt *st = lbo_stmt_new(c->odbc);
+    if (!st || lbo_exec_direct(st, sql)) {
+        snprintf(out, (size_t)cap, "%s", lbo_nerr() > 0 ? lbo_errs()[0].msg : "The statement failed.");
+        lbo_stmt_free(st);
+        return -1;
+    }
+    int got = 0;
+    do {
+        int nc = lbo_ncols(st);
+        if (nc <= 0 || got) continue;
+        if (lbo_fetch(st) == 1) {
+            size_t n = 0;
+            for (int i = 0; i < nc; i++) {
+                lbo_val v; memset(&v, 0, sizeof v);
+                const char *s = lbo_get(st, i + 1, LBS_VARCHAR, &v) == 0 && v.s ? v.s : "";
+                n += (size_t)snprintf(out + n, n < (size_t)cap ? (size_t)cap - n : 0, i ? "\x1f%s" : "%s", s);
+                if (n >= (size_t)cap) n = (size_t)cap - 1;
+                lbo_val_free(&v);
+            }
+        }
+        got = 1;
+    } while (lbo_more(st) == 1);
+    lbo_stmt_free(st);
+    return 0;
+}
+/* the T-SQL Debugger of the IDE on a call of the program (Phase 64; part 4: the IDE may have SQL Server debug the
+ * program's own call - sp_sdidebug 'on' on this connection; then 1: sp_sdidebug 'off' after the call) */
+static int odbc_dbg_hook(acn *c, const char *sql, vbvar *vals, int nvals)
+{
+    if (!vb_dbg_sql_wanted() || !looks_call(sql)) return 0;
+    char **sv = calloc((size_t)(nvals > 0 ? nvals : 1), sizeof(char *));
+    for (int i = 0; i < nvals; i++)
+        if (vals[i].vt != VT_NULL && vals[i].vt != VT_EMPTY) {
+            vb_i32 m = vb_mark();
+            sv[i] = strdup(vb_stoutf8(vb_v2s(vals[i])));
+            vb_release(m);
+        }
+    int sdi = vb_dbg_sql2(c->cs ? c->cs : "", sql, (const char *const *)sv, nvals, odbc_dbg_exec, c);
+    for (int i = 0; i < nvals; i++) free(sv[i]);
+    free(sv);
+    return sdi;
+}
+static void odbc_sdi_done(acn *c, int force);   /* (after ado_next.inc) */
 static int om_before_other(acn *c);
+static int odbc_run2(acn *c, const char *sql, vbvar *vals, int nvals, ars *r, long *affected, int *rows);
 static int odbc_run(acn *c, const char *sql, vbvar *vals, int nvals, ars *r, long *affected, int *rows)
 {
-    odbc_dbg_hook(c, sql, vals, nvals);
+    int sdi = odbc_dbg_hook(c, sql, vals, nvals);
+    int e = odbc_run2(c, sql, vals, nvals, r, affected, rows);
+    if (sdi) c->sdioff = 1;
+    if (c->sdioff) {                            /* sp_sdidebug 'off' now, or once the call's results are all read */
+        void *pe = vb_err_stash();
+        odbc_sdi_done(c, 0);
+        if (pe) { if (vb_errpend) vb_err_clear_pending(); vb_err_unstash(pe); }
+    }
+    return e;
+}
+static int odbc_run2(acn *c, const char *sql, vbvar *vals, int nvals, ars *r, long *affected, int *rows)
+{
     if (affected) *affected = -1;
     if (rows) *rows = 0;
     alist_clear(c->errs);
@@ -1017,6 +1096,25 @@ static int odbc_run(acn *c, const char *sql, vbvar *vals, int nvals, ars *r, lon
 }
 
 #include "ado_next.inc"
+
+/* after a call of the program that SQL Server debugged (Phase 64 part 4): sp_sdidebug 'off' on its connection once
+ * the call's results are all read (force: the connection closes), and the IDE told (sqlend) - as VB6's VBSDIDB does
+ * after the call (VB6 oracle, WinXP DEV: ODBC trace sql64d-2.log) */
+static void odbc_sdi_done(acn *c, int force)
+{
+    if (!c->sdioff) return;
+    if (!force) {
+        for (int i = 0; i < nomultis; i++) if (omultis[i]->c == c && omultis[i]->st) return;   /* (results to come) */
+        for (int i = 0; i < nostreams; i++) if (ostreams[i]->ost && ostreams[i]->ost->c == c) return;
+    }
+    c->sdioff = 0;
+    if (c->odbc) {
+        lbo_stmt *st = lbo_stmt_new(c->odbc);
+        if (st && !lbo_exec_direct(st, "EXEC sp_sdidebug 'off'")) while (lbo_more(st) == 1) { }
+        lbo_stmt_free(st);
+    }
+    vb_dbg_sql_end();
+}
 
 /* the SQL of a CommandText */
 static char *odbc_sql(const char *text, int type, int nparams, char **src)

@@ -1,0 +1,320 @@
+==== SQL Server: the table and the saved files
+  items.xml (1355 bytes):
+  |<xml xmlns:s='uuid:BDC6E3F0-6DA3-11d1-A2A3-00AA00C14882'
+  |\x09xmlns:dt='uuid:C2F41010-65B3-11d1-A29F-00AA00C14882'
+  |\x09xmlns:rs='urn:schemas-microsoft-com:rowset'
+  |\x09xmlns:z='#RowsetSchema'>
+  |<s:Schema id='RowsetSchema'>
+  |\x09<s:ElementType name='row' content='eltOnly' rs:updatable='true'>
+  |\x09\x09<s:AttributeType name='ID' rs:number='1' rs:writeunknown='true' rs:basecatalog='tempdb' rs:basetable='lbsv64_items'
+  |\x09\x09\x09 rs:basecolumn='ID' rs:keycolumn='true'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='10' rs:fixedlength='true' rs:maybenull='false'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Name' rs:number='2' rs:nullable='true' rs:writeunknown='true' rs:basecatalog='tempdb'
+  |\x09\x09\x09 rs:basetable='lbsv64_items' rs:basecolumn='Name'>
+  |\x09\x09\x09<s:datatype dt:type='string' rs:dbtype='str' dt:maxLength='20'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Qty' rs:number='3' rs:nullable='true' rs:writeunknown='true' rs:basecatalog='tempdb'
+  |\x09\x09\x09 rs:basetable='lbsv64_items' rs:basecolumn='Qty'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='10' rs:fixedlength='true'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:extends type='rs:rowbase'/>
+  |\x09</s:ElementType>
+  |</s:Schema>
+  |<rs:data>
+  |\x09<z:row ID='1' Name='Ann' Qty='3'/>
+  |\x09<z:row ID='2' Name='Bob' Qty='1'/>
+  |\x09<z:row ID='3' Name='Cy' Qty='5'/>
+  |\x09<z:row ID='4' Name='Dee' Qty='2'/>
+  |</rs:data>
+  |</xml>
+  items.adtg (607 bytes):
+  #010754472100000000021900B692F23F04B2CF118D2300AA005FFE5801000000
+  #0000000000036700D2AD63F602EBCF11B0E300AA003F000F0000000300030000
+  #0001000000040000000100C13C8EB6EB6DD0118DF600AA005FFE5807000B0000
+  #00040001000000130000000400010000000D00000000000E00000000000F0000
+  #000000100000000000120000000000107C000200BE22B5C8F35CCE11ADE500AA
+  #0044773D04007F0000000200FFFF860000000200FFFF22000000040000000000
+  #49000000040000000000C13C8EB6EB6DD0118DF600AA005FFE58050004000000
+  #04000F000000050000000400020000000300000004000F000000070000000400
+  #3200000008000000040003000000055600010018002200740065006D00700064
+  #00620022002E002E0022006C00620073007600360034005F006900740065006D
+  #00730022000C006C00620073007600360034005F006900740065006D00730000
+  #00030001000100063900F2010001000200490044000100010002004900440003
+  #00040000000A000000FF000000188000000600740065006D0070006400620000
+  #00FFFF064100F20100020004004E0061006D0065000100020004004E0061006D
+  #006500810014000000FF000000FF000000680000000600740065006D00700064
+  #0062000000FFFF063D00F2010003000300510074007900010003000300510074
+  #0079000300040000000A000000FF000000780000000600740065006D00700064
+  #0062000000FFFF07FF0100000003416E6E0300000007FF0200000003426F6201
+  #00000007FF030000000243790500000007FF0400000003446565020000000F
+==== changes saved, not sent
+  pend.xml (1543 bytes):
+  |<xml xmlns:s='uuid:BDC6E3F0-6DA3-11d1-A2A3-00AA00C14882'
+  |\x09xmlns:dt='uuid:C2F41010-65B3-11d1-A29F-00AA00C14882'
+  |\x09xmlns:rs='urn:schemas-microsoft-com:rowset'
+  |\x09xmlns:z='#RowsetSchema'>
+  |<s:Schema id='RowsetSchema'>
+  |\x09<s:ElementType name='row' content='eltOnly' rs:updatable='true'>
+  |\x09\x09<s:AttributeType name='ID' rs:number='1' rs:writeunknown='true' rs:basecatalog='tempdb' rs:basetable='lbsv64_items'
+  |\x09\x09\x09 rs:basecolumn='ID' rs:keycolumn='true'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='10' rs:fixedlength='true' rs:maybenull='false'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Name' rs:number='2' rs:nullable='true' rs:writeunknown='true' rs:basecatalog='tempdb'
+  |\x09\x09\x09 rs:basetable='lbsv64_items' rs:basecolumn='Name'>
+  |\x09\x09\x09<s:datatype dt:type='string' rs:dbtype='str' dt:maxLength='20'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Qty' rs:number='3' rs:nullable='true' rs:writeunknown='true' rs:basecatalog='tempdb'
+  |\x09\x09\x09 rs:basetable='lbsv64_items' rs:basecolumn='Qty'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='10' rs:fixedlength='true'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:extends type='rs:rowbase'/>
+  |\x09</s:ElementType>
+  |</s:Schema>
+  |<rs:data>
+  |\x09<rs:update>
+  |\x09\x09<rs:original>
+  |\x09\x09\x09<z:row ID='1' Name='Ann' Qty='3'/>
+  |\x09\x09</rs:original>
+  |\x09\x09<z:row Name='Ann2'/>
+  |\x09</rs:update>
+  |\x09<z:row ID='3' Name='Cy' Qty='5'/>
+  |\x09<z:row ID='4' Name='Dee' Qty='2'/>
+  |\x09<rs:insert>
+  |\x09\x09<z:row ID='10' Name='New' Qty='7'/>
+  |\x09</rs:insert>
+  |\x09<rs:delete>
+  |\x09\x09<z:row ID='2' Name='Bob' Qty='1'/>
+  |\x09</rs:delete>
+  |</rs:data>
+  |</xml>
+  pend.adtg (631 bytes):
+  #010754472100000000021900B692F23F04B2CF118D2300AA005FFE5801000000
+  #0000000000036700D2AD63F602EBCF11B0E300AA003F000F0000000300030000
+  #0001000000040000000100C13C8EB6EB6DD0118DF600AA005FFE5807000B0000
+  #00040001000000130000000400010000000D00000000000E00000000000F0000
+  #000000100000000000120000000000107C000200BE22B5C8F35CCE11ADE500AA
+  #0044773D04007F0000000200FFFF860000000200FFFF22000000040000000000
+  #49000000040000000000C13C8EB6EB6DD0118DF600AA005FFE58050004000000
+  #04000F000000050000000400020000000300000004000F000000070000000400
+  #3200000008000000040003000000055600010018002200740065006D00700064
+  #00620022002E002E0022006C00620073007600360034005F006900740065006D
+  #00730022000C006C00620073007600360034005F006900740065006D00730000
+  #00030001000100063900F2010001000200490044000100010002004900440003
+  #00040000000A000000FF000000188000000600740065006D0070006400620000
+  #00FFFF064100F20100020004004E0061006D0065000100020004004E0061006D
+  #006500810014000000FF000000FF000000680000000600740065006D00700064
+  #0062000000FFFF063D00F2010003000300510074007900010003000300510074
+  #0079000300040000000A000000FF000000780000000600740065006D00700064
+  #0062000000FFFF07FF0200000003426F62010000000C07FF0100000003416E6E
+  #030000000A400004416E6E3207FF030000000243790500000007FF0400000003
+  #446565020000000DE0000A000000034E6577070000000F
+  == table lbsv64_items (nothing sent)
+     L1 S'Ann' L3
+     L2 S'Bob' L1
+     L3 S'Cy' L5
+     L4 S'Dee' L2
+==== items.xml: UpdateBatch without a connection
+  ActiveConnection OConnection
+  -- after UpdateBatch: RecordCount 4 at 4 ID L10 Status 8
+     L1 S'Ann2' L3 Status 8
+     L3 S'Cy' L5 Status 8
+     L4 S'Dee' L2 Status 8
+     L10 S'New' L7 Status 8
+  pending 0
+  again.xml (1357 bytes):
+  |<xml xmlns:s='uuid:BDC6E3F0-6DA3-11d1-A2A3-00AA00C14882'
+  |\x09xmlns:dt='uuid:C2F41010-65B3-11d1-A29F-00AA00C14882'
+  |\x09xmlns:rs='urn:schemas-microsoft-com:rowset'
+  |\x09xmlns:z='#RowsetSchema'>
+  |<s:Schema id='RowsetSchema'>
+  |\x09<s:ElementType name='row' content='eltOnly' rs:updatable='true'>
+  |\x09\x09<s:AttributeType name='ID' rs:number='1' rs:writeunknown='true' rs:basecatalog='tempdb' rs:basetable='lbsv64_items'
+  |\x09\x09\x09 rs:basecolumn='ID' rs:keycolumn='true'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='10' rs:fixedlength='true' rs:maybenull='false'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Name' rs:number='2' rs:nullable='true' rs:writeunknown='true' rs:basecatalog='tempdb'
+  |\x09\x09\x09 rs:basetable='lbsv64_items' rs:basecolumn='Name'>
+  |\x09\x09\x09<s:datatype dt:type='string' rs:dbtype='str' dt:maxLength='20'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Qty' rs:number='3' rs:nullable='true' rs:writeunknown='true' rs:basecatalog='tempdb'
+  |\x09\x09\x09 rs:basetable='lbsv64_items' rs:basecolumn='Qty'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='10' rs:fixedlength='true'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:extends type='rs:rowbase'/>
+  |\x09</s:ElementType>
+  |</s:Schema>
+  |<rs:data>
+  |\x09<z:row ID='1' Name='Ann2' Qty='3'/>
+  |\x09<z:row ID='3' Name='Cy' Qty='5'/>
+  |\x09<z:row ID='4' Name='Dee' Qty='2'/>
+  |\x09<z:row ID='10' Name='New' Qty='7'/>
+  |</rs:data>
+  |</xml>
+  ActiveConnection = SQL Server, UpdateBatch
+  -- after UpdateBatch with a connection: RecordCount 4 at 1 ID L1 Status 8
+     L1 S'Ann2' L3 Status 8
+     L3 S'Cy' L5 Status 8
+     L4 S'Dee' L2 Status 8
+     L10 S'New' L7 Status 8
+  == table lbsv64_items (nothing sent)
+     L1 S'Ann' L3
+     L2 S'Bob' L1
+     L3 S'Cy' L5
+     L4 S'Dee' L2
+==== items.xml: ActiveConnection = SQL Server, UpdateBatch
+  ActiveConnection OConnection LockType 4 CursorType 3
+  -- after UpdateBatch: RecordCount 4 at 4 ID L10 Status 8
+     L1 S'Ann2' L3 Status 8
+     L3 S'Cy' L5 Status 8
+     L4 S'Dee' L2 Status 8
+     L10 S'New' L7 Status 8
+  == table lbsv64_items after UpdateBatch
+     L1 S'Ann2' L3
+     L3 S'Cy' L5
+     L4 S'Dee' L2
+     L10 S'New' L7
+  sent.xml (1357 bytes):
+  |<xml xmlns:s='uuid:BDC6E3F0-6DA3-11d1-A2A3-00AA00C14882'
+  |\x09xmlns:dt='uuid:C2F41010-65B3-11d1-A29F-00AA00C14882'
+  |\x09xmlns:rs='urn:schemas-microsoft-com:rowset'
+  |\x09xmlns:z='#RowsetSchema'>
+  |<s:Schema id='RowsetSchema'>
+  |\x09<s:ElementType name='row' content='eltOnly' rs:updatable='true'>
+  |\x09\x09<s:AttributeType name='ID' rs:number='1' rs:writeunknown='true' rs:basecatalog='tempdb' rs:basetable='lbsv64_items'
+  |\x09\x09\x09 rs:basecolumn='ID' rs:keycolumn='true'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='10' rs:fixedlength='true' rs:maybenull='false'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Name' rs:number='2' rs:nullable='true' rs:writeunknown='true' rs:basecatalog='tempdb'
+  |\x09\x09\x09 rs:basetable='lbsv64_items' rs:basecolumn='Name'>
+  |\x09\x09\x09<s:datatype dt:type='string' rs:dbtype='str' dt:maxLength='20'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Qty' rs:number='3' rs:nullable='true' rs:writeunknown='true' rs:basecatalog='tempdb'
+  |\x09\x09\x09 rs:basetable='lbsv64_items' rs:basecolumn='Qty'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='10' rs:fixedlength='true'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:extends type='rs:rowbase'/>
+  |\x09</s:ElementType>
+  |</s:Schema>
+  |<rs:data>
+  |\x09<z:row ID='1' Name='Ann2' Qty='3'/>
+  |\x09<z:row ID='3' Name='Cy' Qty='5'/>
+  |\x09<z:row ID='4' Name='Dee' Qty='2'/>
+  |\x09<z:row ID='10' Name='New' Qty='7'/>
+  |</rs:data>
+  |</xml>
+==== items.adtg: UpdateBatch without a connection
+  ActiveConnection OConnection
+  -- after UpdateBatch: RecordCount 4 at 4 ID L10 Status 8
+     L1 S'Ann2' L3 Status 8
+     L3 S'Cy' L5 Status 8
+     L4 S'Dee' L2 Status 8
+     L10 S'New' L7 Status 8
+  pending 0
+  again.xml (1357 bytes):
+  |<xml xmlns:s='uuid:BDC6E3F0-6DA3-11d1-A2A3-00AA00C14882'
+  |\x09xmlns:dt='uuid:C2F41010-65B3-11d1-A29F-00AA00C14882'
+  |\x09xmlns:rs='urn:schemas-microsoft-com:rowset'
+  |\x09xmlns:z='#RowsetSchema'>
+  |<s:Schema id='RowsetSchema'>
+  |\x09<s:ElementType name='row' content='eltOnly' rs:updatable='true'>
+  |\x09\x09<s:AttributeType name='ID' rs:number='1' rs:writeunknown='true' rs:basecatalog='tempdb' rs:basetable='lbsv64_items'
+  |\x09\x09\x09 rs:basecolumn='ID' rs:keycolumn='true'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='10' rs:fixedlength='true' rs:maybenull='false'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Name' rs:number='2' rs:nullable='true' rs:writeunknown='true' rs:basecatalog='tempdb'
+  |\x09\x09\x09 rs:basetable='lbsv64_items' rs:basecolumn='Name'>
+  |\x09\x09\x09<s:datatype dt:type='string' rs:dbtype='str' dt:maxLength='20'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Qty' rs:number='3' rs:nullable='true' rs:writeunknown='true' rs:basecatalog='tempdb'
+  |\x09\x09\x09 rs:basetable='lbsv64_items' rs:basecolumn='Qty'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='10' rs:fixedlength='true'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:extends type='rs:rowbase'/>
+  |\x09</s:ElementType>
+  |</s:Schema>
+  |<rs:data>
+  |\x09<z:row ID='1' Name='Ann2' Qty='3'/>
+  |\x09<z:row ID='3' Name='Cy' Qty='5'/>
+  |\x09<z:row ID='4' Name='Dee' Qty='2'/>
+  |\x09<z:row ID='10' Name='New' Qty='7'/>
+  |</rs:data>
+  |</xml>
+  ActiveConnection = SQL Server, UpdateBatch
+  -- after UpdateBatch with a connection: RecordCount 4 at 1 ID L1 Status 8
+     L1 S'Ann2' L3 Status 8
+     L3 S'Cy' L5 Status 8
+     L4 S'Dee' L2 Status 8
+     L10 S'New' L7 Status 8
+  == table lbsv64_items (nothing sent)
+     L1 S'Ann' L3
+     L2 S'Bob' L1
+     L3 S'Cy' L5
+     L4 S'Dee' L2
+==== items.adtg: ActiveConnection = SQL Server, UpdateBatch
+  ActiveConnection OConnection LockType 4 CursorType 3
+  -- after UpdateBatch: RecordCount 4 at 4 ID L10 Status 8
+     L1 S'Ann2' L3 Status 8
+     L3 S'Cy' L5 Status 8
+     L4 S'Dee' L2 Status 8
+     L10 S'New' L7 Status 8
+  == table lbsv64_items after UpdateBatch
+     L1 S'Ann2' L3
+     L3 S'Cy' L5
+     L4 S'Dee' L2
+     L10 S'New' L7
+  sent.xml (1357 bytes):
+  |<xml xmlns:s='uuid:BDC6E3F0-6DA3-11d1-A2A3-00AA00C14882'
+  |\x09xmlns:dt='uuid:C2F41010-65B3-11d1-A29F-00AA00C14882'
+  |\x09xmlns:rs='urn:schemas-microsoft-com:rowset'
+  |\x09xmlns:z='#RowsetSchema'>
+  |<s:Schema id='RowsetSchema'>
+  |\x09<s:ElementType name='row' content='eltOnly' rs:updatable='true'>
+  |\x09\x09<s:AttributeType name='ID' rs:number='1' rs:writeunknown='true' rs:basecatalog='tempdb' rs:basetable='lbsv64_items'
+  |\x09\x09\x09 rs:basecolumn='ID' rs:keycolumn='true'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='10' rs:fixedlength='true' rs:maybenull='false'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Name' rs:number='2' rs:nullable='true' rs:writeunknown='true' rs:basecatalog='tempdb'
+  |\x09\x09\x09 rs:basetable='lbsv64_items' rs:basecolumn='Name'>
+  |\x09\x09\x09<s:datatype dt:type='string' rs:dbtype='str' dt:maxLength='20'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Qty' rs:number='3' rs:nullable='true' rs:writeunknown='true' rs:basecatalog='tempdb'
+  |\x09\x09\x09 rs:basetable='lbsv64_items' rs:basecolumn='Qty'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='10' rs:fixedlength='true'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:extends type='rs:rowbase'/>
+  |\x09</s:ElementType>
+  |</s:Schema>
+  |<rs:data>
+  |\x09<z:row ID='1' Name='Ann2' Qty='3'/>
+  |\x09<z:row ID='3' Name='Cy' Qty='5'/>
+  |\x09<z:row ID='4' Name='Dee' Qty='2'/>
+  |\x09<z:row ID='10' Name='New' Qty='7'/>
+  |</rs:data>
+  |</xml>
+==== pend.xml: the changes it carries, sent
+  pending 3
+  -- after UpdateBatch: RecordCount 4 at 1 ID L1 Status 8
+     L1 S'Ann2' L3 Status 8
+     L3 S'Cy' L5 Status 8
+     L4 S'Dee' L2 Status 8
+     L10 S'New' L7 Status 8
+  == table lbsv64_items after UpdateBatch
+     L1 S'Ann2' L3
+     L3 S'Cy' L5
+     L4 S'Dee' L2
+     L10 S'New' L7
+==== pend.adtg: a conflict (the row changed in the table since)
+  ! updatebatch: -2147217864 Row cannot be located for updating. Some values may have been changed since it was last read. [Microsoft Cursor Engine]
+  -- after UpdateBatch: RecordCount 4 at 1 ID L1 Status 2050
+     L1 S'Ann2' L3 Status 2050
+     L3 S'Cy' L5 Status 8
+     L4 S'Dee' L2 Status 8
+     L10 S'New' L7 Status 8
+  conflicting 1
+  == table lbsv64_items after UpdateBatch
+     L1 S'Zed' L3
+     L3 S'Cy' L5
+     L4 S'Dee' L2
+     L10 S'New' L7
+end

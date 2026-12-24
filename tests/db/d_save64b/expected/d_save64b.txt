@@ -1,0 +1,437 @@
+==== CancelBatch of a deleted row with Sort
+  -- sorted by Qty DESC: RecordCount 5 at 1 ID L3 Status 8
+     L3 S'Cy' L5 Status 8
+     L5 S'Eve' L4 Status 8
+     L1 S'Ann' L3 Status 8
+     L4 S'Dee' L2 Status 8
+     L2 S'Bob' L1 Status 8
+  ! where: -2147217885 Row handle referred to a deleted row or a row marked for deletion. [Microsoft Cursor Engine]
+  -- Eve deleted (sorted): RecordCount 4 at 
+     L3 S'Cy' L5 Status 8
+     L1 S'Ann' L3 Status 8
+     L4 S'Dee' L2 Status 8
+     L2 S'Bob' L1 Status 8
+  -- after CancelBatch (sorted): RecordCount 5 at 5 ID L2 Status 8
+     L3 S'Cy' L5 Status 8
+     L5 S'Eve' L4 Status 8
+     L1 S'Ann' L3 Status 8
+     L4 S'Dee' L2 Status 8
+     L2 S'Bob' L1 Status 8
+  -- Sort off: RecordCount 5 at 1 ID L1 Status 8
+     L1 S'Ann' L3 Status 8
+     L2 S'Bob' L1 Status 8
+     L3 S'Cy' L5 Status 8
+     L4 S'Dee' L2 Status 8
+     L5 S'Eve' L4 Status 8
+==== CancelBatch of a deleted row with Filter
+  -- Filter Qty > 2: RecordCount 3 at 1 ID L1 Status 8
+     L1 S'Ann' L3 Status 8
+     L3 S'Cy' L5 Status 8
+     L5 S'Eve' L4 Status 8
+  ! where: -2147217885 Row handle referred to a deleted row or a row marked for deletion. [Microsoft Cursor Engine]
+  -- Cy deleted (filtered): RecordCount 2 at 
+     L1 S'Ann' L3 Status 8
+     L5 S'Eve' L4 Status 8
+  -- after CancelBatch (filtered): RecordCount 3 at <eof>
+     L1 S'Ann' L3 Status 8
+     L3 S'Cy' L5 Status 8
+     L5 S'Eve' L4 Status 8
+  -- Filter off: RecordCount 5 at 1 ID L1 Status 8
+     L1 S'Ann' L3 Status 8
+     L2 S'Bob' L1 Status 8
+     L3 S'Cy' L5 Status 8
+     L4 S'Dee' L2 Status 8
+     L5 S'Eve' L4 Status 8
+==== deleted under a Filter, cancelled without it
+  -- Dee deleted, Filter off: RecordCount 4 at 1 ID L1 Status 8
+     L1 S'Ann' L3 Status 8
+     L2 S'Bob' L1 Status 8
+     L3 S'Cy' L5 Status 8
+     L5 S'Eve' L4 Status 8
+  -- after CancelBatch: RecordCount 5 at <eof>
+     L1 S'Ann' L3 Status 8
+     L2 S'Bob' L1 Status 8
+     L3 S'Cy' L5 Status 8
+     L4 S'Dee' L2 Status 8
+     L5 S'Eve' L4 Status 8
+==== deleted under one Sort, cancelled under another
+  -- last by Name deleted, sorted by ID DESC: RecordCount 4 at 1 ID L4 Status 8
+     L4 S'Dee' L2 Status 8
+     L3 S'Cy' L5 Status 8
+     L2 S'Bob' L1 Status 8
+     L1 S'Ann' L3 Status 8
+  -- after CancelBatch (ID DESC): RecordCount 5 at <eof>
+     L5 S'Eve' L4 Status 8
+     L4 S'Dee' L2 Status 8
+     L3 S'Cy' L5 Status 8
+     L2 S'Bob' L1 Status 8
+     L1 S'Ann' L3 Status 8
+==== two deleted rows under a Filter, CancelBatch adAffectGroup
+  ! where: -2147217885 Row handle referred to a deleted row or a row marked for deletion. [Microsoft Cursor Engine]
+  -- deleted (Qty < 3): RecordCount 0 at 
+  ! cancelbatch group: 3219 Operation is not allowed in this context. [ADODB.Recordset]
+  -- after CancelBatch adAffectGroup: RecordCount 0 at <empty>
+  -- Filter off: RecordCount 3 at 1 ID L1 Status 8
+     L1 S'Ann' L3 Status 8
+     L3 S'Cy' L5 Status 8
+     L5 S'Eve' L4 Status 8
+==== a change, a new row and a deleted row under Sort, Filter pending
+  ! changes: 3021 Either BOF or EOF is True, or the current record has been deleted. Requested operation requires a current record. [ADODB.Recordset]
+  -- pending: RecordCount 4 at 1 ID L1 Status 2
+     L1 S'Abe' L3 Status 2
+     Status 4
+     Status 4
+     L6 S'Fay' L9 Status 1
+  ! rows: -2147217885 Row handle referred to a deleted row or a row marked for deletion. [Microsoft Cursor Engine]
+  -- all (Name DESC): RecordCount 4 at 1 ID L6 Status 1
+     L6 S'Fay' L9 Status 1
+     L5 S'Eve' L4 Status 8
+     L3 S'Cy' L5 Status 8
+     L1 S'Abe' L3 Status 2
+  -- after CancelBatch (Name DESC): RecordCount 5 at <eof>
+     L5 S'Eve' L4 Status 8
+     L4 S'Dee' L2 Status 8
+     L3 S'Cy' L5 Status 8
+     L2 S'Bob' L1 Status 8
+     L1 S'Ann' L3 Status 8
+  -- Sort off: RecordCount 5 at 1 ID L1 Status 8
+     L1 S'Ann' L3 Status 8
+     L2 S'Bob' L1 Status 8
+     L3 S'Cy' L5 Status 8
+     L4 S'Dee' L2 Status 8
+     L5 S'Eve' L4 Status 8
+==== CancelBatch adAffectCurrent, and adAffectGroup with adFilterPendingRecords
+  -- after CancelBatch adAffectCurrent (on Eva): RecordCount 4 at 4 ID L5 Status 8
+     L1 S'Ann' L3 Status 8
+     L2 S'Bob' L20 Status 2
+     L4 S'Dee' L2 Status 8
+     L5 S'Eve' L4 Status 8
+  -- pending: RecordCount 2 at 1 ID L2 Status 2
+     L2 S'Bob' L20 Status 2
+     Status 4
+  ! rows: -2147217885 Row handle referred to a deleted row or a row marked for deletion. [Microsoft Cursor Engine]
+  -- after CancelBatch adAffectGroup (pending): RecordCount 2 at 1 ID L2 Status 8
+     L2 S'Bob' L1 Status 8
+     L3 S'Cy' L5 Status 8
+  -- Filter off: RecordCount 5 at 1 ID L1 Status 8
+     L1 S'Ann' L3 Status 8
+     L2 S'Bob' L1 Status 8
+     L3 S'Cy' L5 Status 8
+     L4 S'Dee' L2 Status 8
+     L5 S'Eve' L4 Status 8
+==== Jet: the table and the saved files
+  items.xml (1301 bytes):
+  |<xml xmlns:s='uuid:BDC6E3F0-6DA3-11d1-A2A3-00AA00C14882'
+  |\x09xmlns:dt='uuid:C2F41010-65B3-11d1-A29F-00AA00C14882'
+  |\x09xmlns:rs='urn:schemas-microsoft-com:rowset'
+  |\x09xmlns:z='#RowsetSchema'>
+  |<s:Schema id='RowsetSchema'>
+  |\x09<s:ElementType name='row' content='eltOnly' rs:updatable='true'>
+  |\x09\x09<s:AttributeType name='ID' rs:number='1' rs:nullable='true' rs:maydefer='true' rs:writeunknown='true' rs:basetable='Items'
+  |\x09\x09\x09 rs:basecolumn='ID' rs:keycolumn='true'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='10' rs:fixedlength='true'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Name' rs:number='2' rs:nullable='true' rs:maydefer='true' rs:writeunknown='true' rs:basetable='Items'
+  |\x09\x09\x09 rs:basecolumn='Name'>
+  |\x09\x09\x09<s:datatype dt:type='string' dt:maxLength='20'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Qty' rs:number='3' rs:nullable='true' rs:maydefer='true' rs:writeunknown='true' rs:basetable='Items'
+  |\x09\x09\x09 rs:basecolumn='Qty'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='10' rs:fixedlength='true'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:extends type='rs:rowbase'/>
+  |\x09</s:ElementType>
+  |</s:Schema>
+  |<rs:data>
+  |\x09<z:row ID='1' Name='Ann' Qty='3'/>
+  |\x09<z:row ID='2' Name='Bob' Qty='1'/>
+  |\x09<z:row ID='3' Name='Cy' Qty='5'/>
+  |\x09<z:row ID='4' Name='Dee' Qty='2'/>
+  |</rs:data>
+  |</xml>
+  items.adtg (528 bytes):
+  #010754472100000000021900B692F23F04B2CF118D2300AA005FFE5801000000
+  #0000000000036700D2AD63F602EBCF11B0E300AA003F000F0000000300030000
+  #0001000000040000000100C13C8EB6EB6DD0118DF600AA005FFE5807000B0000
+  #00040001000000130000000400010000000D00000000000E00000000000F0000
+  #000000100000000000120000000000107C000200BE22B5C8F35CCE11ADE500AA
+  #0044773D04007F0000000200FFFF860000000200FFFF22000000040000000000
+  #49000000040000000000C13C8EB6EB6DD0118DF600AA005FFE58050004000000
+  #04000F000000050000000400020000000300000004000F000000070000000400
+  #32000000080000000400030000000526000100070022004900740065006D0073
+  #00220005004900740065006D0073000000030001000100062B00F00100010002
+  #0049004400010001000200490044000300040000000A000000FF0000007A0000
+  #000000FFFF063300F00100020004004E0061006D0065000100020004004E0061
+  #006D006500820014000000FF000000FF0000006A0000000000FFFF062F00F001
+  #00030003005100740079000100030003005100740079000300040000000A0000
+  #00FF0000007A0000000000FFFF07FF010000000641006E006E000300000007FF
+  #020000000642006F0062000100000007FF0300000004430079000500000007FF
+  #0400000006440065006500020000000F
+==== changes saved, not sent
+  pend.xml (1489 bytes):
+  |<xml xmlns:s='uuid:BDC6E3F0-6DA3-11d1-A2A3-00AA00C14882'
+  |\x09xmlns:dt='uuid:C2F41010-65B3-11d1-A29F-00AA00C14882'
+  |\x09xmlns:rs='urn:schemas-microsoft-com:rowset'
+  |\x09xmlns:z='#RowsetSchema'>
+  |<s:Schema id='RowsetSchema'>
+  |\x09<s:ElementType name='row' content='eltOnly' rs:updatable='true'>
+  |\x09\x09<s:AttributeType name='ID' rs:number='1' rs:nullable='true' rs:maydefer='true' rs:writeunknown='true' rs:basetable='Items'
+  |\x09\x09\x09 rs:basecolumn='ID' rs:keycolumn='true'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='10' rs:fixedlength='true'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Name' rs:number='2' rs:nullable='true' rs:maydefer='true' rs:writeunknown='true' rs:basetable='Items'
+  |\x09\x09\x09 rs:basecolumn='Name'>
+  |\x09\x09\x09<s:datatype dt:type='string' dt:maxLength='20'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Qty' rs:number='3' rs:nullable='true' rs:maydefer='true' rs:writeunknown='true' rs:basetable='Items'
+  |\x09\x09\x09 rs:basecolumn='Qty'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='10' rs:fixedlength='true'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:extends type='rs:rowbase'/>
+  |\x09</s:ElementType>
+  |</s:Schema>
+  |<rs:data>
+  |\x09<rs:update>
+  |\x09\x09<rs:original>
+  |\x09\x09\x09<z:row ID='1' Name='Ann' Qty='3'/>
+  |\x09\x09</rs:original>
+  |\x09\x09<z:row Name='Ann2'/>
+  |\x09</rs:update>
+  |\x09<z:row ID='3' Name='Cy' Qty='5'/>
+  |\x09<z:row ID='4' Name='Dee' Qty='2'/>
+  |\x09<rs:insert>
+  |\x09\x09<z:row ID='10' Name='New' Qty='7'/>
+  |\x09</rs:insert>
+  |\x09<rs:delete>
+  |\x09\x09<z:row ID='2' Name='Bob' Qty='1'/>
+  |\x09</rs:delete>
+  |</rs:data>
+  |</xml>
+  pend.adtg (559 bytes):
+  #010754472100000000021900B692F23F04B2CF118D2300AA005FFE5801000000
+  #0000000000036700D2AD63F602EBCF11B0E300AA003F000F0000000300030000
+  #0001000000040000000100C13C8EB6EB6DD0118DF600AA005FFE5807000B0000
+  #00040001000000130000000400010000000D00000000000E00000000000F0000
+  #000000100000000000120000000000107C000200BE22B5C8F35CCE11ADE500AA
+  #0044773D04007F0000000200FFFF860000000200FFFF22000000040000000000
+  #49000000040000000000C13C8EB6EB6DD0118DF600AA005FFE58050004000000
+  #04000F000000050000000400020000000300000004000F000000070000000400
+  #32000000080000000400030000000526000100070022004900740065006D0073
+  #00220005004900740065006D0073000000030001000100062B00F00100010002
+  #0049004400010001000200490044000300040000000A000000FF0000007A0000
+  #000000FFFF063300F00100020004004E0061006D0065000100020004004E0061
+  #006D006500820014000000FF000000FF0000006A0000000000FFFF062F00F001
+  #00030003005100740079000100030003005100740079000300040000000A0000
+  #00FF0000007A0000000000FFFF07FF020000000642006F006200010000000C07
+  #FF010000000641006E006E00030000000A40000841006E006E00320007FF0300
+  #000004430079000500000007FF0400000006440065006500020000000DE0000A
+  #000000064E0065007700070000000F
+  == table Items (nothing sent)
+     L1 S'Ann' L3
+     L2 S'Bob' L1
+     L3 S'Cy' L5
+     L4 S'Dee' L2
+==== items.xml: UpdateBatch without a connection
+  ActiveConnection OConnection
+  -- after UpdateBatch: RecordCount 4 at 4 ID L10 Status 8
+     L1 S'Ann2' L3 Status 8
+     L3 S'Cy' L5 Status 8
+     L4 S'Dee' L2 Status 8
+     L10 S'New' L7 Status 8
+  pending 0
+  again.xml (1303 bytes):
+  |<xml xmlns:s='uuid:BDC6E3F0-6DA3-11d1-A2A3-00AA00C14882'
+  |\x09xmlns:dt='uuid:C2F41010-65B3-11d1-A29F-00AA00C14882'
+  |\x09xmlns:rs='urn:schemas-microsoft-com:rowset'
+  |\x09xmlns:z='#RowsetSchema'>
+  |<s:Schema id='RowsetSchema'>
+  |\x09<s:ElementType name='row' content='eltOnly' rs:updatable='true'>
+  |\x09\x09<s:AttributeType name='ID' rs:number='1' rs:nullable='true' rs:maydefer='true' rs:writeunknown='true' rs:basetable='Items'
+  |\x09\x09\x09 rs:basecolumn='ID' rs:keycolumn='true'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='10' rs:fixedlength='true'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Name' rs:number='2' rs:nullable='true' rs:maydefer='true' rs:writeunknown='true' rs:basetable='Items'
+  |\x09\x09\x09 rs:basecolumn='Name'>
+  |\x09\x09\x09<s:datatype dt:type='string' dt:maxLength='20'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Qty' rs:number='3' rs:nullable='true' rs:maydefer='true' rs:writeunknown='true' rs:basetable='Items'
+  |\x09\x09\x09 rs:basecolumn='Qty'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='10' rs:fixedlength='true'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:extends type='rs:rowbase'/>
+  |\x09</s:ElementType>
+  |</s:Schema>
+  |<rs:data>
+  |\x09<z:row ID='1' Name='Ann2' Qty='3'/>
+  |\x09<z:row ID='3' Name='Cy' Qty='5'/>
+  |\x09<z:row ID='4' Name='Dee' Qty='2'/>
+  |\x09<z:row ID='10' Name='New' Qty='7'/>
+  |</rs:data>
+  |</xml>
+  ActiveConnection = Jet, UpdateBatch
+  -- after UpdateBatch with a connection: RecordCount 4 at 1 ID L1 Status 8
+     L1 S'Ann2' L3 Status 8
+     L3 S'Cy' L5 Status 8
+     L4 S'Dee' L2 Status 8
+     L10 S'New' L7 Status 8
+  == table Items (nothing sent)
+     L1 S'Ann' L3
+     L2 S'Bob' L1
+     L3 S'Cy' L5
+     L4 S'Dee' L2
+==== items.xml: ActiveConnection = Jet, UpdateBatch
+  ActiveConnection OConnection LockType 4 CursorType 3
+  -- after UpdateBatch: RecordCount 4 at 4 ID L10 Status 8
+     L1 S'Ann2' L3 Status 8
+     L3 S'Cy' L5 Status 8
+     L4 S'Dee' L2 Status 8
+     L10 S'New' L7 Status 8
+  == table Items after UpdateBatch
+     L1 S'Ann2' L3
+     L3 S'Cy' L5
+     L4 S'Dee' L2
+     L10 S'New' L7
+  sent.xml (1303 bytes):
+  |<xml xmlns:s='uuid:BDC6E3F0-6DA3-11d1-A2A3-00AA00C14882'
+  |\x09xmlns:dt='uuid:C2F41010-65B3-11d1-A29F-00AA00C14882'
+  |\x09xmlns:rs='urn:schemas-microsoft-com:rowset'
+  |\x09xmlns:z='#RowsetSchema'>
+  |<s:Schema id='RowsetSchema'>
+  |\x09<s:ElementType name='row' content='eltOnly' rs:updatable='true'>
+  |\x09\x09<s:AttributeType name='ID' rs:number='1' rs:nullable='true' rs:maydefer='true' rs:writeunknown='true' rs:basetable='Items'
+  |\x09\x09\x09 rs:basecolumn='ID' rs:keycolumn='true'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='10' rs:fixedlength='true'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Name' rs:number='2' rs:nullable='true' rs:maydefer='true' rs:writeunknown='true' rs:basetable='Items'
+  |\x09\x09\x09 rs:basecolumn='Name'>
+  |\x09\x09\x09<s:datatype dt:type='string' dt:maxLength='20'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Qty' rs:number='3' rs:nullable='true' rs:maydefer='true' rs:writeunknown='true' rs:basetable='Items'
+  |\x09\x09\x09 rs:basecolumn='Qty'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='10' rs:fixedlength='true'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:extends type='rs:rowbase'/>
+  |\x09</s:ElementType>
+  |</s:Schema>
+  |<rs:data>
+  |\x09<z:row ID='1' Name='Ann2' Qty='3'/>
+  |\x09<z:row ID='3' Name='Cy' Qty='5'/>
+  |\x09<z:row ID='4' Name='Dee' Qty='2'/>
+  |\x09<z:row ID='10' Name='New' Qty='7'/>
+  |</rs:data>
+  |</xml>
+==== items.adtg: UpdateBatch without a connection
+  ActiveConnection OConnection
+  -- after UpdateBatch: RecordCount 4 at 4 ID L10 Status 8
+     L1 S'Ann2' L3 Status 8
+     L3 S'Cy' L5 Status 8
+     L4 S'Dee' L2 Status 8
+     L10 S'New' L7 Status 8
+  pending 0
+  again.xml (1303 bytes):
+  |<xml xmlns:s='uuid:BDC6E3F0-6DA3-11d1-A2A3-00AA00C14882'
+  |\x09xmlns:dt='uuid:C2F41010-65B3-11d1-A29F-00AA00C14882'
+  |\x09xmlns:rs='urn:schemas-microsoft-com:rowset'
+  |\x09xmlns:z='#RowsetSchema'>
+  |<s:Schema id='RowsetSchema'>
+  |\x09<s:ElementType name='row' content='eltOnly' rs:updatable='true'>
+  |\x09\x09<s:AttributeType name='ID' rs:number='1' rs:nullable='true' rs:maydefer='true' rs:writeunknown='true' rs:basetable='Items'
+  |\x09\x09\x09 rs:basecolumn='ID' rs:keycolumn='true'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='10' rs:fixedlength='true'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Name' rs:number='2' rs:nullable='true' rs:maydefer='true' rs:writeunknown='true' rs:basetable='Items'
+  |\x09\x09\x09 rs:basecolumn='Name'>
+  |\x09\x09\x09<s:datatype dt:type='string' dt:maxLength='20'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Qty' rs:number='3' rs:nullable='true' rs:maydefer='true' rs:writeunknown='true' rs:basetable='Items'
+  |\x09\x09\x09 rs:basecolumn='Qty'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='10' rs:fixedlength='true'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:extends type='rs:rowbase'/>
+  |\x09</s:ElementType>
+  |</s:Schema>
+  |<rs:data>
+  |\x09<z:row ID='1' Name='Ann2' Qty='3'/>
+  |\x09<z:row ID='3' Name='Cy' Qty='5'/>
+  |\x09<z:row ID='4' Name='Dee' Qty='2'/>
+  |\x09<z:row ID='10' Name='New' Qty='7'/>
+  |</rs:data>
+  |</xml>
+  ActiveConnection = Jet, UpdateBatch
+  -- after UpdateBatch with a connection: RecordCount 4 at 1 ID L1 Status 8
+     L1 S'Ann2' L3 Status 8
+     L3 S'Cy' L5 Status 8
+     L4 S'Dee' L2 Status 8
+     L10 S'New' L7 Status 8
+  == table Items (nothing sent)
+     L1 S'Ann' L3
+     L2 S'Bob' L1
+     L3 S'Cy' L5
+     L4 S'Dee' L2
+==== items.adtg: ActiveConnection = Jet, UpdateBatch
+  ActiveConnection OConnection LockType 4 CursorType 3
+  -- after UpdateBatch: RecordCount 4 at 4 ID L10 Status 8
+     L1 S'Ann2' L3 Status 8
+     L3 S'Cy' L5 Status 8
+     L4 S'Dee' L2 Status 8
+     L10 S'New' L7 Status 8
+  == table Items after UpdateBatch
+     L1 S'Ann2' L3
+     L3 S'Cy' L5
+     L4 S'Dee' L2
+     L10 S'New' L7
+  sent.xml (1303 bytes):
+  |<xml xmlns:s='uuid:BDC6E3F0-6DA3-11d1-A2A3-00AA00C14882'
+  |\x09xmlns:dt='uuid:C2F41010-65B3-11d1-A29F-00AA00C14882'
+  |\x09xmlns:rs='urn:schemas-microsoft-com:rowset'
+  |\x09xmlns:z='#RowsetSchema'>
+  |<s:Schema id='RowsetSchema'>
+  |\x09<s:ElementType name='row' content='eltOnly' rs:updatable='true'>
+  |\x09\x09<s:AttributeType name='ID' rs:number='1' rs:nullable='true' rs:maydefer='true' rs:writeunknown='true' rs:basetable='Items'
+  |\x09\x09\x09 rs:basecolumn='ID' rs:keycolumn='true'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='10' rs:fixedlength='true'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Name' rs:number='2' rs:nullable='true' rs:maydefer='true' rs:writeunknown='true' rs:basetable='Items'
+  |\x09\x09\x09 rs:basecolumn='Name'>
+  |\x09\x09\x09<s:datatype dt:type='string' dt:maxLength='20'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Qty' rs:number='3' rs:nullable='true' rs:maydefer='true' rs:writeunknown='true' rs:basetable='Items'
+  |\x09\x09\x09 rs:basecolumn='Qty'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='10' rs:fixedlength='true'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:extends type='rs:rowbase'/>
+  |\x09</s:ElementType>
+  |</s:Schema>
+  |<rs:data>
+  |\x09<z:row ID='1' Name='Ann2' Qty='3'/>
+  |\x09<z:row ID='3' Name='Cy' Qty='5'/>
+  |\x09<z:row ID='4' Name='Dee' Qty='2'/>
+  |\x09<z:row ID='10' Name='New' Qty='7'/>
+  |</rs:data>
+  |</xml>
+==== pend.xml: the changes it carries, sent
+  pending 3
+  -- after UpdateBatch: RecordCount 4 at 1 ID L1 Status 8
+     L1 S'Ann2' L3 Status 8
+     L3 S'Cy' L5 Status 8
+     L4 S'Dee' L2 Status 8
+     L10 S'New' L7 Status 8
+  == table Items after UpdateBatch
+     L1 S'Ann2' L3
+     L3 S'Cy' L5
+     L4 S'Dee' L2
+     L10 S'New' L7
+==== pend.adtg: a conflict (the row changed in the table since)
+  ! updatebatch: -2147217864 Row cannot be located for updating. Some values may have been changed since it was last read. [Microsoft Cursor Engine]
+  -- after UpdateBatch: RecordCount 4 at 1 ID L1 Status 2050
+     L1 S'Ann2' L3 Status 2050
+     L3 S'Cy' L5 Status 8
+     L4 S'Dee' L2 Status 8
+     L10 S'New' L7 Status 8
+  conflicting 1
+  == table Items after UpdateBatch
+     L1 S'Zed' L3
+     L3 S'Cy' L5
+     L4 S'Dee' L2
+     L10 S'New' L7
+end

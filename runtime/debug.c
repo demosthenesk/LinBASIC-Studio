@@ -181,8 +181,10 @@ static void watch_cmd(const char *cmd)
 }
 
 /* what the IDE may send at any time: 1 if cmd was one of these */
+static int sql_auto;                            /* the T-SQL Debugger: every stored procedure call (sqlauto 1, Phase 64 part 4) */
 static int common_cmd(const char *cmd)
 {
+    if (!strncmp(cmd, "sqlauto ", 8)) { sql_auto = atoi(cmd + 8); return 1; }
     if (!strncmp(cmd, "bp+ ", 4) || !strncmp(cmd, "bp- ", 4)) { bp_cmd(cmd); return 1; }
     if (!strcmp(cmd, "bpclear")) { nbps = 0; return 1; }
     if (!strncmp(cmd, "trap ", 5)) { trap_mode = atoi(cmd + 5); return 1; }
@@ -1092,10 +1094,21 @@ static void break_loop(vb_dbgframe *f, const char *reason)
 
 /* ---------------------------------------------------------------- the T-SQL Debugger (Phase 64)
  * program -> IDE   sqlcall <connect> <sql> <value>...   (TABs; \\ \t \n \r escaped, a Null value: \0)
+ * IDE -> program   sqlexec <sql>                         (Phase 64 part 4) run on the program's connection; the answer:
+ *                                                        sqlrow <value>... (its first row) or sqlfail <message>
  * IDE -> program   sqlgo                                 the call runs now (after the IDE's T-SQL Debugger)
- * Sent by the database runtime (ODBC: ADO, RDO) before it runs a statement while the IDE steps into a line (F8), as
- * VB6's "Automatically step into Stored Procedures through RDO and ADO connections". */
-int vb_dbg_sql_wanted(void) { return vb_dbg_on == 1 && sock >= 0 && mode == STEP_INTO; }
+ *                  sqlgo sdi                             the call runs now, SQL Server debugging it (the IDE ran
+ *                                                        sp_sdidebug 'on' on the program's connection): after it the
+ *                                                        runtime runs sp_sdidebug 'off' and says
+ * program -> IDE   sqlend                                the call has ended
+ * IDE -> program   sqlauto 1                             every stored procedure call (the T-SQL Debugger loaded and
+ *                                                        "Automatically step into Stored Procedures" on: VB6 opens its
+ *                                                        debugger on any call of the program run from the IDE)
+ * Sent by the database runtime (ODBC: ADO, RDO) before it runs a statement that calls a procedure while the IDE steps
+ * into a line (F8) or sqlauto is on, as VB6's "Automatically step into Stored Procedures through RDO and ADO
+ * connections" (VB6 oracle, WinXP DEV: VBSDIDB runs select @@SPID, select @@SERVERNAME and sp_sdidebug 'on' on the
+ * program's own connection, the program's call is debugged, then sp_sdidebug 'off' on it). */
+int vb_dbg_sql_wanted(void) { return vb_dbg_on == 1 && sock >= 0 && (mode == STEP_INTO || sql_auto); }
 
 static void esc_cat(char **buf, size_t *len, size_t *cap, const char *s, int null)
 {
@@ -1113,9 +1126,22 @@ static void esc_cat(char **buf, size_t *len, size_t *cap, const char *s, int nul
     (*buf)[*len] = 0;
 }
 
-void vb_dbg_sql(const char *connect, const char *sql, const char *const *vals, int nvals)
+static void unesc(char *s)                     /* a field of a line of the IDE: \\ \t \n \r undone, in place */
 {
-    if (!vb_dbg_sql_wanted()) return;
+    char *d = s;
+    for (; *s; s++) {
+        if (*s == '\\' && s[1]) { s++; *d++ = *s == 't' ? '\t' : *s == 'n' ? '\n' : *s == 'r' ? '\r' : *s; }
+        else *d++ = *s;
+    }
+    *d = 0;
+}
+/* the IDE's part of a call of the program; 1 when SQL Server debugs it (sqlgo sdi: vb_dbg_sql_end after it). exec runs
+ * a statement of the IDE on the program's connection: 0 and its first row (fields separated by \x1f), or -1 and the
+ * error's text */
+int vb_dbg_sql2(const char *connect, const char *sql, const char *const *vals, int nvals,
+                int (*exec)(void *ctx, const char *sql, char *out, int cap), void *ctx)
+{
+    if (!vb_dbg_sql_wanted()) return 0;
     size_t cap = 256, len = 7;
     char *buf = malloc(cap);
     memcpy(buf, "sqlcall", 8);
@@ -1124,13 +1150,44 @@ void vb_dbg_sql(const char *connect, const char *sql, const char *const *vals, i
     for (int i = 0; i < nvals; i++) esc_cat(&buf, &len, &cap, vals[i], vals[i] == 0);
     send_line(buf);
     free(buf);
-    char cmd[4096];
+    static char cmd[16384];
     while (sock >= 0) {                         /* (the program waits, as at a break) */
         if (!read_line(cmd, sizeof cmd, -1)) break;
-        if (!strcmp(cmd, "sqlgo")) return;
+        if (!strcmp(cmd, "sqlgo")) return 0;
+        if (!strcmp(cmd, "sqlgo sdi")) return exec ? 1 : 0;
+        if (!strncmp(cmd, "sqlexec\t", 8)) {
+            static char out[8192];
+            unesc(cmd + 8);
+            int e = exec ? exec(ctx, cmd + 8, out, sizeof out) : (snprintf(out, sizeof out, "no connection"), -1);
+            size_t c2 = 256, l2 = 6;
+            char *b = malloc(c2);
+            memcpy(b, e ? "sqlfail" : "sqlrow", e ? 8 : 7);
+            l2 = e ? 7 : 6;
+            if (e) esc_cat(&b, &l2, &c2, out, 0);
+            else if (out[0] || strchr(out, '\x1f')) {
+                for (char *p = out; p; ) {
+                    char *q = strchr(p, '\x1f');
+                    if (q) *q = 0;
+                    esc_cat(&b, &l2, &c2, p, 0);
+                    p = q ? q + 1 : 0;
+                }
+            }
+            send_line(b);
+            free(b);
+            continue;
+        }
         if (!strcmp(cmd, "end")) { disconnect(); vb_end(); }
         common_cmd(cmd);
     }
+    return 0;
+}
+void vb_dbg_sql(const char *connect, const char *sql, const char *const *vals, int nvals)
+{
+    vb_dbg_sql2(connect, sql, vals, nvals, 0, 0);
+}
+void vb_dbg_sql_end(void)                       /* a call SQL Server debugged has ended (sp_sdidebug 'off' ran) */
+{
+    if (vb_dbg_on == 1 && sock >= 0) send_line("sqlend");
 }
 
 /* commands that may come while the program runs: pause, breakpoints */

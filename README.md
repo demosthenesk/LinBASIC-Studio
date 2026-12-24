@@ -181,6 +181,19 @@
 > `SDI.DLL`), `tests/db` `d_save64`; `d_nextrsj64` now saves and opens again too. See
 > [The T-SQL Debugger](#the-t-sql-debugger) and [Saved recordsets](#saved-recordsets-recordsetsave-and-mspersist).
 >
+> And (Phase 64 part 4): **a program's call is debugged as VB6 debugs it** - with SQL Server's debugging the program's
+> own connection runs `sp_sdidebug 'on'` (as VB6's add-in does, seen in an ODBC trace of VB6), SQL Server stops in the
+> program's own call and the program gets its own results: the procedure no longer runs twice (LinBASIC Studio's own
+> stepper still rehearses it, rolled back); and, as in VB6, the debugger opens on **any** stored procedure call of a
+> program run from the IDE, not only on F8. **`UpdateBatch` of a saved recordset** sends its changes to the base table
+> the file names once it has an `ActiveConnection` (Jet, SQL Server; conflicts as ADO's: error -2147217864, Status
+> 2050, `adFilterConflictingRecords`), and opened with `Provider=MSPersist` it takes them as ADO does. A client cursor
+> of Jet in batch mode keeps its changes until `UpdateBatch`; a SQL Server recordset's file has SQLOLEDB's metadata
+> (`rs:basecatalog` ...). **`CancelBatch` with `Filter` / `Sort`**: a deleted row comes back where the view shows it;
+> `adFilterPendingRecords` shows deleted rows, `CancelBatch adAffectGroup` / `adAffectCurrent` as ADO's. New tests:
+> `t_tsql64e`, `tests/db` `d_save64b`, `d_save64s` (VB6 oracles: VB6 on Windows XP for the debugger, VB6 on Windows 7
+> for ADO).
+>
 > **2.1.11**: **the Visual Component Manager and the Visual Modeler** (Phase 60), the two add-ins of VB6's
 > Enterprise Edition that were grey in the Add-In Manager. The **Visual Component Manager** (View → Visual Component
 > Manager, the toolbar button, loaded on startup as in VB6) keeps forms, classes, modules, user controls, projects
@@ -2290,6 +2303,27 @@ stm.Open: rs.Save stm, adPersistXML: stm.Position = 0: r2.Open stm
   and adFldFixed; `adNumeric` / `adDecimal` fields keep their decimals (a Variant Decimal); `adChar` / `adWChar` values
   are padded with spaces to DefinedSize; with `adLockBatchOptimistic` its changes are kept until `UpdateBatch` (which
   accepts them) or `CancelBatch` (which undoes them).
+* **UpdateBatch of a saved file** (Phase 64 part 4; VB6 oracles `tests/db/d_save64b` with Jet, `d_save64s` with SQL
+  Server): opened with `Provider=MSPersist` the recordset's `ActiveConnection` is MSPersist's Connection and
+  `UpdateBatch` takes the changes into the recordset (Status adRecUnmodified, nothing sent; setting another
+  `ActiveConnection` afterwards sends nothing). Opened without a connection and given `Set rs.ActiveConnection = cn`
+  (Jet or SQL Server), `UpdateBatch` sends the changes - those made since and those the file carries - to the base
+  table the file names (`rs:basetable`, `rs:basecolumn`, `rs:keycolumn`; SQL Server's `rs:basecatalog`), each row
+  found by its key and the old values of the columns changed, as ADO's Cursor Engine does. A row changed in the table
+  since: error -2147217864 "Row cannot be located for updating..." of the Cursor Engine, that row keeps its change with
+  Status adRecModified + adRecConcurrencyViolation (2050) and `Filter = adFilterConflictingRecords` shows it; the other
+  changes are sent.
+* A **client cursor of Jet in batch mode** (`CursorLocation = adUseClient`, `adLockBatchOptimistic`) keeps its changes
+  until `UpdateBatch` (Save writes them as changes) as ADO does; a SQL Server recordset of SQLOLEDB saved to a file has
+  SQLOLEDB's metadata (`rs:writeunknown`, `rs:basecatalog`, the key column flag).
+* **CancelBatch with Filter and Sort** (VB6 oracle `d_save64b`): a deleted row comes back where the view shows it (in
+  its sorted place, in the filtered rows when it meets the Filter, also when it was deleted under another Filter or
+  Sort), the current row stays the current row (EOF stays EOF); `CancelBatch adAffectGroup` with a criteria Filter gives
+  3219, `adAffectCurrent` undoes the current row's change only. `Filter = adFilterPendingRecords` lists the changed,
+  new and deleted rows in the order of the recordset (not of its Sort): a deleted one has Status adRecDeleted and its
+  fields give -2147217885 "Row handle referred to a deleted row or a row marked for deletion." (Microsoft Cursor
+  Engine). Deleting the last row the view shows leaves the recordset on that deleted row (neither BOF nor EOF) and
+  `MoveFirst` then goes to EOF without an error.
 
 ### Replication
 
@@ -2506,12 +2540,18 @@ statement is on cyan; a NULL variable is an empty cell. Breakpoints are kept fro
 Mode (VB6's AutoRollback, on by default) the session runs with `SET IMPLICIT_TRANSACTIONS ON` and ends with
 `IF @@TRANCOUNT > 0 ROLLBACK TRAN`, so what the procedure changed is undone.
 
-**From the program**: with "Automatically step into Stored Procedures" on and the add-in loaded, F8 on a line whose
-ADO (`Connection.Execute`, `Command.Execute`) or RDO call runs a stored procedure (`EXEC name ...`, `{CALL name(?)}`)
-opens the debugger on that procedure with the values of the call; when the debugging ends (Go to the end, Stop, or the
-window closed) the program goes on and makes its own call. The debugger's run is always rolled back here, because the
-program then runs the procedure for real; as in VB6 the window says "Runtime Mode", shows no output and closes itself
-at the end.
+**From the program**: with "Automatically step into Stored Procedures" on and the add-in loaded, a program run from
+the IDE that calls a stored procedure through ADO (`Connection.Execute`, `Command.Execute`, `Recordset.Open`) or RDO
+(`EXEC name ...`, `{CALL name(?)}`) opens the debugger on that procedure with the values of the call - on any call, as
+VB6 does (no F8 needed; F8 on such a line too). As in VB6 the window says "Runtime Mode", stops at the first statement,
+shows no output and closes itself at the end of the procedure; the program then goes on. With SQL Server's debugging
+(Phase 64 part 4) it is **the program's own call** that is debugged, as VB6's: the IDE has the program run `select
+@@SPID`, `select @@SERVERNAME` and `sp_sdidebug 'on', ...` on its own connection (what VB6's add-in does, seen in an
+ODBC trace of VB6), SQL Server stops in the program's call, and after it the program's connection runs `sp_sdidebug
+'off'`; the program gets its own results (nothing is rolled back) and the procedure runs once. With LinBASIC Studio's
+stepper (no `SDI.DLL` on the server, a Windows login, or *LinBASIC Studio* in the options) the procedure runs first in
+the debugger on a connection of its own, always rolled back, and when the debugging ends the program makes its own
+call (the procedure runs twice: see [Known differences](#known-differences)).
 
 **How it works.** VB6's debugger asks the server to debug its connection (`sp_sdidebug 'on', 'SDI', <the client's
 computer>, ...`); SQL Server then loads its `SDI.DLL` and calls the client back for every statement through DCOM or
@@ -6233,17 +6273,18 @@ network and no access to your desktop session or your screen.
     triggers or into dynamic SQL (`EXEC('...')` runs as one statement), cursor variables (`DECLARE @c CURSOR`) cannot
     be debugged, `text` / `ntext` / `image` parameters are held as `varchar(8000)` / `nvarchar(4000)` /
     `varbinary(8000)`, an error that aborts the batch ends the session at that statement and `@@NESTLEVEL` is the
-    level of the debugger's call stack. When a program's call is stepped into (F8 on an ADO / RDO line) the procedure
-    runs twice in either mode - once in the debugger, rolled back, then for real by the program (VB6 debugs the
-    program's own call). Through a Windows login (the runtime's ADO) the PRINT messages have no line numbers
+    level of the debugger's call stack. A program's call (64d) debugged by LinBASIC Studio's stepper (no `SDI.DLL`, a
+    Windows login, or *LinBASIC Studio* in the options) runs twice - once in the debugger, rolled back, then for real
+    by the program - where VB6 (and SQL Server's debugging in LinBASIC Studio) debugs the program's own call. Through
+    a Windows login (the runtime's ADO) the PRINT messages have no line numbers
   * ADO with SQL Server on Linux (FreeTDS): SQLOLEDB's closed recordsets of NextRecordset for the row counts of the
     statements inside a stored procedure (`SET NOCOUNT OFF`) and for a PRINT of a statement with parameters do not come
     (FreeTDS does not report them; the Windows build gives them, `tests/db/d_nextrsw64`). When to refuse another
     statement while results are pending (MSDASQL's "Connection is busy with results for another hstmt") follows VB6's
     observed rule (a Command object bound to the connection)
-  * `Recordset.Save` / MSPersist: `UpdateBatch` of a recordset opened from a file does not send its changes to a
-    database (it keeps them, as a recordset of the program's own); a CancelBatch of a deleted row of the program's own
-    recordset puts it back only when no Filter or Sort is set
+  * `Recordset.Save` / MSPersist: a file of a SQL Server recordset read through MSDASQL (the ODBC driver) has the
+    metadata of SQLOLEDB's (`rs:basecatalog` ...) only for SQLOLEDB connections (the tests' case); the other
+    providers' files (Oracle, MySQL ...) were not compared with ADO's
   * the add-ins DTC Framework Registrar, Source Code Control and T-SQL Debugger of LinBASIC Studio's own (on Windows
     with VB6 installed, VB6's compiled ones load); on Linux, add-ins compiled for VB6 (COM DLLs: they need Windows -
     use the add-ins of LinBASIC Studio, written in BASIC; see [Add-Ins and wizards](#add-ins-and-wizards))

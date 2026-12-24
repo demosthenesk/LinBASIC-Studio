@@ -105,6 +105,7 @@ static void om_end_stmt(omulti *m)
     }
     lbo_stmt_free(m->st);
     m->st = 0;
+    if (m->c && m->c->sdioff) odbc_sdi_done(m->c, 0);   /* (a debugged call's results read: Phase 64 part 4) */
 }
 /* the statement is on a result: what it is (msgs: the messages that came with it) */
 static void om_classify(omulti *m, const lbo_err *msgs, int nmsgs)
@@ -187,7 +188,9 @@ static void om_free(omulti *m, int fill)
     if (m->cur && m->cur->om == m) m->cur->om = 0;
     if (m->orig && m->orig->om == m) m->orig->om = 0;
     for (int i = 0; i < nomultis; i++) if (omultis[i] == m) { omultis[i] = omultis[--nomultis]; break; }
+    acn *mc = m->c;
     free(m);
+    if (mc && mc->sdioff) odbc_sdi_done(mc, 0);
 }
 static void oeof_free(ars *r)
 {
@@ -447,11 +450,25 @@ static int tsql_single(const char *sql)
    into r: rows (*rows 1), or a closed one (*affected: its count). The statement stays with r (r->om) while results may
    follow, when the driver gives several (SQL_MULT_RESULT_SETS). cl/ct/lt: the cursor asked for. 0, or -1 with the
    error raised (r closed) */
-static void odbc_dbg_hook(acn *c, const char *sql, vbvar *vals, int nvals);
+static int odbc_dbg_hook(acn *c, const char *sql, vbvar *vals, int nvals);
+static int odbc_exec2(acn *c, const char *sql, vbvar *vals, int nvals, acmd *cmd, ars *r, long *affected, int *rows,
+                      int cl, int ct, int lt, int stream);
 static int odbc_exec(acn *c, const char *sql, vbvar *vals, int nvals, acmd *cmd, ars *r, long *affected, int *rows,
                      int cl, int ct, int lt, int stream)
 {
-    odbc_dbg_hook(c, sql, vals, nvals);
+    int sdi = odbc_dbg_hook(c, sql, vals, nvals);   /* (Phase 64 part 4: SQL Server may debug the call itself) */
+    int e = odbc_exec2(c, sql, vals, nvals, cmd, r, affected, rows, cl, ct, lt, stream);
+    if (sdi) c->sdioff = 1;
+    if (c->sdioff) {                            /* sp_sdidebug 'off' now, or once the call's results are all read */
+        void *pe = vb_err_stash();
+        odbc_sdi_done(c, 0);
+        if (pe) { if (vb_errpend) vb_err_clear_pending(); vb_err_unstash(pe); }
+    }
+    return e;
+}
+static int odbc_exec2(acn *c, const char *sql, vbvar *vals, int nvals, acmd *cmd, ars *r, long *affected, int *rows,
+                      int cl, int ct, int lt, int stream)
+{
     if (affected) *affected = -1;
     if (rows) *rows = 0;
     alist_clear(c->errs);

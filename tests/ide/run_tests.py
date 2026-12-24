@@ -14354,7 +14354,143 @@ def t_tsql64d(d):
         w.S["tsql_server_mode"] = "auto"
         done(w)
 
-TESTS = {"t_tsql64": t_tsql64, "t_tsql64s": t_tsql64s, "t_tsql64d": t_tsql64d, "t_tsql64r": t_tsql64r, "t_cmdbars3p": t_cmdbars3p, "t_smartind3pw": t_smartind3pw, "t_codewin63c": t_codewin63c, "t_vb4ev63cw": t_vb4ev63cw, "t_dispid63c": t_dispid63c, "t_vb4tpl63c": t_vb4tpl63c, "t_comaddin63bw": t_comaddin63bw, "t_codemodule63b": t_codemodule63b, "t_addins63b": t_addins63b, "t_comaddin63": t_comaddin63, "t_members63": t_members63, "t_comaddin63w": t_comaddin63w, "t_msaddins63w": t_msaddins63w, "t_frx62": t_frx62, "t_ax62w": t_ax62w, "t_axreg62w": t_axreg62w, "t_dhtml61": t_dhtml61, "t_dhtml61w": t_dhtml61w, "t_udoc61w": t_udoc61w, "t_dhtml61w64": t_dhtml61w64, "t_vcm60": t_vcm60, "t_vcm60b": t_vcm60b, "t_vmod60": t_vmod60, "t_vmod60b": t_vmod60b, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
+
+TSQL64E = """Sub Main()
+    Dim cn As Object, rs As Object, f As Integer, s As String, cm As Object
+    Set cn = CreateObject("ADODB.Connection")
+    cn.Open "%CS%"
+    Set rs = cn.Execute("exec lbt64_spid 7")
+    Do While rs.State = 0: Set rs = rs.NextRecordset: Loop
+    s = "spid " & rs.Fields(0).Value
+    rs.Close
+    Set cm = CreateObject("ADODB.Command")
+    Set cm.ActiveConnection = cn
+    cm.CommandType = 4
+    cm.CommandText = "lbt64_spid"
+    cm.Parameters.Append cm.CreateParameter("@n", 3, 1, , 8)
+    Set rs = cm.Execute
+    Do While rs.State = 0: Set rs = rs.NextRecordset: Loop
+    s = s & " " & rs.Fields(0).Value
+    rs.Close
+    Set rs = cn.Execute("select count(*) from lbt64_runs")
+    s = s & " runs " & rs.Fields(0).Value
+    f = FreeFile
+    Open "%OUT%" For Output As #f
+    Print #f, s
+    Close #f
+    cn.Close
+End Sub
+"""
+
+
+def t_tsql64e(d):
+    """64d in the server mode (Phase 64 part 4): SQL Server debugs the PROGRAM's own call, as VB6 does it (VB6 oracle,
+    WinXP DEV, VB-TESTS/DEV-64D fwd64d-2.log / sql64d-2.log: VBSDIDB runs select @@SPID, select @@SERVERNAME and
+    sp_sdidebug 'on' on the program's connection, the program's call is stepped, sp_sdidebug 'off' after it). The
+    debugger opens on any call of the program run from the IDE (VB6: no F8 needed with "Automatically step into
+    Stored Procedures"), stops at the first statement ("Runtime Mode", no output), steps, Go, closes itself at the end;
+    the procedure runs ONCE, on the program's connection (its @@SPID = the SPID SQL Server debugged; one row in
+    lbt64_runs - no rehearsal), and the program gets its own results. LBVC_SQLSERVER and LBVC_SDIRELAY=1 (lbsdicli.exe
+    registered on the SQL Server machine)"""
+    cs = _tsql_server()
+    if cs is None or os.environ.get("LBVC_SDIRELAY") != "1":
+        print("     (no LBVC_SQLSERVER / LBVC_SDIRELAY=1: not run)")
+        return
+    _tsql_setup(cs)
+    from lbstudio import tdsclient as T
+    h = T.parse_connect(cs)
+    c = T.TdsConnection(*h[:5])
+    for b in ("if object_id('lbt64_spid') is not null drop procedure lbt64_spid",
+              "if object_id('lbt64_runs') is not null drop table lbt64_runs",
+              "create table lbt64_runs (spid int not null, n int null)",
+              "create procedure lbt64_spid @n int\nas\n\tdeclare @s int\n\tselect @s = @@spid\n"
+              "\tinsert lbt64_runs values (@s, @n)\n\tselect @s as s\n\treturn @n"):
+        assert not [r for r in c.batch(b) if r.kind == "msg" and r.severity > 10], b
+    out = os.path.join(d, "out.txt")
+    os.environ["LBSTUDIO_NO_EC"] = "1"
+    w = MainWindow()
+    w.show()
+    w.S["tsql_server_mode"] = "auto"
+    try:
+        w.tsql_loaded = True
+        w.apply_addins()
+        p = w.project
+        w.add_module("Module")
+        m = p.module("Module1")
+        code(w, m, TSQL64E.replace("%CS%", cs).replace("%OUT%", out.replace("\\", "\\\\")))
+        p.vbp.set("Startup", "Sub Main", quote=True)
+        saves(os.path.join(d, "Form1.frm"), os.path.join(d, "Module1.bas"), os.path.join(d, "T64E.vbp"))
+        assert w.save_project()
+        calls = []
+        w.runner.sql_call.connect(lambda f: calls.append(f))
+
+        def pump_until(cond, seconds=60):
+            t0 = time.time()
+            while time.time() - t0 < seconds:
+                app.processEvents()
+                time.sleep(0.02)
+                if cond():
+                    return
+            raise AssertionError(f"timeout: calls {calls} {w.output.toPlainText()[-500:]}")
+        w.run_start()                           # F5, no breakpoint: the debugger opens on the program's call (VB6)
+        pump_until(lambda: calls and w.tsql_windows and w.tsql_windows[-1].session is not None and
+                   w.tsql_windows[-1].session.state == "break")
+        assert calls[0][1] == "exec lbt64_spid 7", calls
+        dw = w.tsql_windows[-1]
+        s = dw.session
+        assert s.mode_name == "server" and s.attach_fn is not None and s.c is None     # (no connection of its own)
+        assert dw.st_mode.text() == "Runtime Mode" and dw.output.toPlainText() == "" and dw.current_line() == 4
+        assert s.locals()[0][0::2] == ("@n", 7), s.locals()
+        spid = s.spid
+        dw.step_into()
+        assert dw.current_line() == 5 and s.locals()[1][0::2] == ("@s", spid), s.locals()
+        dw.go()
+        pump_until(lambda: not dw.isVisible())          # (VB6: the window closes itself at the end)
+        # the same procedure through an ADO Command (adCmdStoredProc: "{call lbt64_spid(?)}", an RPC - the VB6
+        # oracle's form): the debugger again on the program's call
+        pump_until(lambda: len(calls) > 1 and w.tsql_windows and w.tsql_windows[-1] is not dw and
+                   w.tsql_windows[-1].session is not None and w.tsql_windows[-1].session.state == "break")
+        assert calls[1][1].replace(" ", "").lower() == "{calllbt64_spid(?)}" and calls[1][2:] == ["8"], calls
+        dwc = w.tsql_windows[-1]
+        assert dwc.session.attach_fn is not None and dwc.current_line() == 4 and dwc.session.spid == spid
+        assert dwc.session.locals()[0][0::2] == ("@n", 8), dwc.session.locals()
+        dwc.go()
+        pump_until(lambda: not dwc.isVisible())
+        wait(w)
+        got = open(out).read().strip()
+        assert got == f"spid {spid} {spid} runs 2", (got, spid)   # (the program's own calls, once each: no rehearsal)
+        rows = [r for r in c.batch("select spid, n from lbt64_runs") if r.kind == "rows"][0].rows
+        assert [tuple(r) for r in rows] == [(spid, 7), (spid, 8)], rows
+        # "LinBASIC Studio" (the client stepper): the rehearsal as before - the debugger's run rolled back, then the
+        # program's own call
+        c.batch("delete lbt64_runs")
+        w.S["tsql_server_mode"] = "client"
+        calls.clear()
+        w.run_start()
+        pump_until(lambda: calls and w.tsql_windows and w.tsql_windows[-1] is not dw and
+                   w.tsql_windows[-1].session is not None and w.tsql_windows[-1].session.state == "break")
+        dw2 = w.tsql_windows[-1]
+        assert dw2.session.mode_name == "client" and dw2.session.safe and dw2.current_line() == 4
+        dw2.go()
+        pump_until(lambda: not dw2.isVisible())
+        pump_until(lambda: len(calls) > 1 and w.tsql_windows and w.tsql_windows[-1] is not dw2 and
+                   w.tsql_windows[-1].session is not None and w.tsql_windows[-1].session.state == "break")
+        dw3 = w.tsql_windows[-1]
+        dw3.go()
+        pump_until(lambda: not dw3.isVisible())
+        wait(w)
+        got = open(out).read().strip()
+        assert got.endswith(" runs 2"), got             # (the rehearsals rolled back: the program's two rows)
+    finally:
+        os.environ.pop("LBSTUDIO_NO_EC", None)
+        w.S["tsql_server_mode"] = "auto"
+        done(w)
+        c.batch("drop procedure lbt64_spid")
+        c.batch("drop table lbt64_runs")
+        c.close()
+
+
+TESTS = {"t_tsql64": t_tsql64, "t_tsql64s": t_tsql64s, "t_tsql64d": t_tsql64d, "t_tsql64r": t_tsql64r, "t_tsql64e": t_tsql64e, "t_cmdbars3p": t_cmdbars3p, "t_smartind3pw": t_smartind3pw, "t_codewin63c": t_codewin63c, "t_vb4ev63cw": t_vb4ev63cw, "t_dispid63c": t_dispid63c, "t_vb4tpl63c": t_vb4tpl63c, "t_comaddin63bw": t_comaddin63bw, "t_codemodule63b": t_codemodule63b, "t_addins63b": t_addins63b, "t_comaddin63": t_comaddin63, "t_members63": t_members63, "t_comaddin63w": t_comaddin63w, "t_msaddins63w": t_msaddins63w, "t_frx62": t_frx62, "t_ax62w": t_ax62w, "t_axreg62w": t_axreg62w, "t_dhtml61": t_dhtml61, "t_dhtml61w": t_dhtml61w, "t_udoc61w": t_udoc61w, "t_dhtml61w64": t_dhtml61w64, "t_vcm60": t_vcm60, "t_vcm60b": t_vcm60b, "t_vmod60": t_vmod60, "t_vmod60b": t_vmod60b, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir,

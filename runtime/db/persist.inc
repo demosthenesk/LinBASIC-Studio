@@ -221,6 +221,11 @@ static void persist_xml(tgram *g, xw *w)
         if (c->flags & DBCF_MAYDEFER) xw_attr(w, "rs:maydefer", "true", 3);
         if (c->flags & DBCF_WRITE) xw_attr(w, "rs:write", "true", 3);
         if (c->flags & DBCF_WRITEUNKNOWN) xw_attr(w, "rs:writeunknown", "true", 3);
+        if (g->table && c->bname && c->catalog) {         /* (SQL Server's: VB6 oracle d_save64s) */
+            char *k = xml_escape(c->catalog);
+            xw_attr(w, "rs:basecatalog", k, 3);
+            free(k);
+        }
         if (g->table && c->bname) {
             char *t = xml_escape(g->table), *b = xml_escape(c->bname);
             xw_attr(w, "rs:basetable", t, 3);
@@ -448,6 +453,8 @@ static int xml_read(const char *p, size_t n, tgram *g)
             const char *bt = xel_get(&x, "rs:basetable"), *bc = xel_get(&x, "rs:basecolumn");
             if (bt && !g->table) g->table = strdup(bt);
             if (bc) c->bname = strdup(bc);
+            const char *bk = xel_get(&x, "rs:basecatalog");
+            if (bk) { c->catalog = strdup(bk); if (!g->catalog) g->catalog = strdup(bk); }
             c->iskey = xel_true(&x, "rs:keycolumn");
             c->autoinc = xel_true(&x, "rs:autoincrement");
             c->prec = 255; c->scale = 255;
@@ -688,6 +695,15 @@ static vbvar rs_open_persist(ars *r, vb_i32 argc, vbvar *argv)
     if (e) return vb_v_empty();
     r->rds = 0;
     ((ddb *)DB(r->db))->remote = fab_hold;          /* (its changes kept as a batch's: Status, Save) */
+    if (!missing(argc, argv, 1) && !vb_isobject(argv[1])) {    /* Provider=MSPersist: its Connection is the recordset's
+                                                     * ActiveConnection (no database: UpdateBatch takes the changes) */
+        acn *c = (acn *)vb_onew(&vb_cls_ado_connection);
+        vb_oaddref((vbobj)c);
+        free(c->cs); c->cs = strdup(vb_stoutf8(vb_v2s(argv[1])));
+        c->state = 1; c->mspersist = 1;
+        if (r->cn) vb_orelease(r->cn);
+        r->cn = (vbobj)c;
+    }
     if (!st) { free(r->persist); r->persist = strdup(path); }
     ev_opened(r);
     return vb_v_empty();

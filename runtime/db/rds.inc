@@ -115,18 +115,26 @@ typedef struct tgcol {
     int dbtype, size, prec, scale, flags;       /* what the wire says */
     int adtype;                                 /* the type of ADO */
     int iskey, autoinc;
+    char *catalog;                              /* its base catalog (SQL Server: the database), 0 */
 } tgcol;
 typedef struct tgrow { int op; vbvar *orig; vbvar *now; int *dirty; } tgrow;   /* op: 0 unchanged, 1 new, 2 changed, 3 deleted */
 typedef struct tgram {
     tgcol *cols; int ncols;
     char *table;                                /* the base table, 0 */
+    char *catalog;                              /* ... its catalog, 0 (Phase 64 part 4, VB6 oracle d_save64s) */
     tgrow *rows; int nrows;
     int rowcount;                               /* what the result descriptor says (-1: the changes only) */
 } tgram;
 
+static char *ps_ndup2(const char *s, size_t n)  /* (strndup: not in mingw-w64) */
+{
+    char *p = malloc(n + 1);
+    memcpy(p, s, n); p[n] = 0;
+    return p;
+}
 static void tg_free(tgram *g)
 {
-    for (int i = 0; i < g->ncols; i++) { free(g->cols[i].name); free(g->cols[i].bname); }
+    for (int i = 0; i < g->ncols; i++) { free(g->cols[i].name); free(g->cols[i].bname); free(g->cols[i].catalog); }
     for (int i = 0; i < g->nrows; i++) {
         for (int c = 0; c < g->ncols; c++) {
             if (g->rows[i].orig) vb_vfree(&g->rows[i].orig[c]);
@@ -134,7 +142,7 @@ static void tg_free(tgram *g)
         }
         free(g->rows[i].orig); free(g->rows[i].now); free(g->rows[i].dirty);
     }
-    free(g->cols); free(g->rows); free(g->table);
+    free(g->cols); free(g->rows); free(g->table); free(g->catalog);
     memset(g, 0, sizeof *g);
 }
 
@@ -362,7 +370,9 @@ static void tg_write(rb *b, const tgram *g)
     if (g->table) {
         rb_u8(b, 0x05); at = b->n; rb_u16(b, 0);
         rb_u16(b, 1);
-        char q[512]; snprintf(q, sizeof q, "\"%s\"", g->table);
+        char q[1024];                           /* (SQL Server's: "catalog".."table", VB6 oracle d_save64s) */
+        if (g->catalog) snprintf(q, sizeof q, "\"%s\"..\"%s\"", g->catalog, g->table);
+        else snprintf(q, sizeof q, "\"%s\"", g->table);
         rb_lps(b, q); rb_lps(b, g->table);
         int nk = 0; for (int i = 0; i < g->ncols; i++) if (g->cols[i].iskey) nk++;
         rb_u16(b, 0); rb_u16(b, (unsigned)g->ncols); rb_u16(b, (unsigned)nk);
@@ -373,12 +383,14 @@ static void tg_write(rb *b, const tgram *g)
         const tgcol *c = &g->cols[i];
         rb_u8(b, 0x06); at = b->n; rb_u16(b, 0);
         int base = g->table && c->bname;
-        rb_u8(b, base ? 0xF0 : 0x80); rb_u8(b, 0x01); rb_u8(b, 0x00);   /* the name (base table, column, name), IsAutoIncrement */
+        int cat = base && c->catalog;
+        rb_u8(b, base ? (cat ? 0xF2 : 0xF0) : 0x80); rb_u8(b, 0x01); rb_u8(b, 0x00);   /* the name (base table, column, name), IsAutoIncrement */
         rb_u16(b, (unsigned)(i + 1));
         rb_lps(b, c->name);
         if (base) { rb_u16(b, 1); rb_u16(b, (unsigned)(c->bord ? c->bord : i + 1)); rb_lps(b, c->bname); }
         rb_u16(b, (unsigned)c->dbtype); rb_u32(b, (unsigned)c->size); rb_u32(b, (unsigned)c->prec); rb_u32(b, (unsigned)c->scale);
         rb_u32(b, (unsigned)c->flags);
+        if (cat) rb_lps(b, c->catalog);         /* (its base catalog) */
         rb_u16(b, c->autoinc ? 0xFFFF : 0);
         rb_u16(b, 0xFFFF);                      /* IsVisible */
         rb_set16(b, at, (unsigned)(b->n - at - 2));
@@ -442,6 +454,8 @@ static int tg_read(rr *r, tgram *g)
             unsigned n = rr_u16(r); size_t end = r->o + n;
             rr_u16(r);
             char *q = rr_lps(r), *nm = rr_lps(r);
+            char *dd = q ? strstr(q, "\"..\"") : 0;  /* ("catalog".."table") */
+            if (dd && q[0] == '"' && !g->catalog) g->catalog = ps_ndup2(q + 1, (size_t)(dd - q - 1));
             free(q);
             free(g->table); g->table = nm;
             rr_u16(r); rr_u16(r);
@@ -470,7 +484,7 @@ static int tg_read(rr *r, tgram *g)
             if (pm & 0x100000) c->bname = rr_lps(r);
             c->dbtype = (int)rr_u16(r); c->size = (int)rr_u32(r); c->prec = (int)rr_u32(r); c->scale = (int)rr_u32(r);
             c->flags = (int)rr_u32(r);
-            if (pm & 0x020000) free(rr_lps(r));
+            if (pm & 0x020000) { free(c->catalog); c->catalog = rr_lps(r); }
             if (pm & 0x010000) free(rr_lps(r));
             if (pm & 0x008000) rr_u32(r);
             if (pm & 0x004000) rr_u32(r);
@@ -562,6 +576,7 @@ static void tg_cols_of(ars *r, tgram *g)
         else r->ot = t;
     }
     if (t && t->table) g->table = strdup(t->table);
+    if (t && t->table && t->catalog) g->catalog = strdup(t->catalog);
     for (int i = 0; i < g->ncols; i++) {
         tgcol *c = &g->cols[i];
         c->name = strdup(r->memdb && r->defs && i < r->ndefs ? r->defs[i].name : b->cols[i].name);
@@ -576,13 +591,16 @@ static void tg_cols_of(ars *r, tgram *g)
         if (c->flags & DBCF_ISLONG) c->size = c->dbtype == DBT_BYTES ? 1073741823 : 536870910;
         if (t && i < t->ncols && t->cols[i]) {
             c->bname = strdup(t->cols[i]);
+            if (t->catalog) c->catalog = strdup(t->catalog);
             c->iskey = t->iskey[i];
             c->autoinc = t->autocol == i;
         }
         if (!r->memdb && b->cols[i].autoinc) c->autoinc = 1;
     }
-    if (g->table && !r->memdb) {                           /* the ordinals of the columns in the base table */
-        dtd *td = schema_load_table(DB(b->db), g->table);
+    acn *jc = r->memdb ? cn_of(r) : 0;                     /* (a Jet client batch cursor in memory: its connection's) */
+    ddb *sd = !r->memdb ? DB(b->db) : jc && jc->db && !jc->odbc && !jc->mspersist && jc->state == 1 ? DB(jc->db) : 0;
+    if (g->table && sd) {                                  /* the ordinals of the columns in the base table */
+        dtd *td = schema_load_table(sd, g->table);
         if (td) {
             for (int i = 0; i < g->ncols; i++) {
                 if (!g->cols[i].bname) continue;
@@ -599,17 +617,32 @@ static void tg_rows_of(ars *r, tgram *g, int changes)
 {
     drs *b = VW(r);
     int n = b->d->n;
-    g->rows = calloc((size_t)(n ? n : 1), sizeof(tgrow));
-    for (int i = 0; i < n; i++) {
+    g->rows = calloc((size_t)(n + r->nbat + 1), sizeof(tgrow));
+    char *seen = calloc((size_t)(r->nbat + 1), 1);
+    int nall = n;
+    /* rows in memory: a deleted row the view no longer has (a view rebuilt since the Delete) after the others */
+    int extra = r->memdb && r->filter.vt != VT_BSTR && (!r->chcrit || !*r->chcrit);
+    if (extra) nall += r->nbat;
+    for (int i = 0; i < nall; i++) {
         struct abatch *bt = 0;
-        for (int k = 0; k < r->nbat; k++) if (r->bat[k].row == i) { bt = &r->bat[k]; break; }
+        rrow xr;
+        if (i < n) {
+            int k = bat_find(r, b, i);
+            if (k >= 0) { bt = &r->bat[k]; seen[k] = 1; }
+        } else {
+            int k = i - n;
+            if (seen[k] || r->bat[k].op != 3 || !r->bat[k].old) continue;
+            bt = &r->bat[k];
+        }
+        rrow *rw = i < n ? &b->d->r[i] : &xr;
+        if (i >= n) { memset(&xr, 0, sizeof xr); xr.v = bt->old; xr.del = 1; }
         int op = bt ? bt->op : 0;
-        if (b->d->r[i].del && op != 3) continue;
+        if (rw->del && op != 3) continue;
         if (changes && !op) continue;
-        if (op == 1 && b->d->r[i].del) continue;            /* added and deleted again: nothing */
+        if (op == 1 && rw->del) continue;                   /* added and deleted again: nothing */
         tgrow *w = &g->rows[g->nrows++];
         w->op = op;
-        vbvar *cur = b->d->r[i].v;
+        vbvar *cur = rw->v;
         if (op == 0 || op == 3 || op == 2) {
             w->orig = calloc((size_t)g->ncols, sizeof(vbvar));
             for (int c = 0; c < g->ncols; c++) vb_vset(&w->orig[c], (op == 2 || op == 3) && bt->old ? bt->old[c] : cur[c]);
@@ -627,6 +660,7 @@ static void tg_rows_of(ars *r, tgram *g, int changes)
             }
         }
     }
+    free(seen);
     int live = 0;
     for (int i = 0; i < g->nrows; i++) if (g->rows[i].op != 3) live++;
     g->rowcount = changes ? -1 : live;           /* (the deleted rows not counted: d_save64) */
@@ -672,7 +706,7 @@ static int rds_rs_from(ars *r, tgram *g, int cursorloc)
     if (g->ncols && sqlite3_prepare_v2(d->db, s.p, -1, &st, 0) == SQLITE_OK) {
         for (int i = 0; i < g->nrows; i++) {
             tgrow *w = &g->rows[i];
-            vbvar *v = w->op == 1 ? w->now : w->orig;
+            vbvar *v = (w->op == 1 || w->op == 2) && w->now ? w->now : w->orig;   /* (a change: as it is now) */
             sqlite3_reset(st);
             for (int c = 0; c < g->ncols; c++) jet_bind(st, c + 1, v[c].vt == VT_EMPTY ? vb_v_null() : v[c], m->cols[c].type);
             sqlite3_step(st);
@@ -688,6 +722,8 @@ static int rds_rs_from(ars *r, tgram *g, int cursorloc)
     if (g->table) {
         otarget *t = calloc(1, sizeof *t);
         t->table = strdup(g->table); t->ncols = g->ncols; t->autocol = -1;
+        for (int i = 0; i < g->ncols && !t->catalog; i++) if (g->cols[i].catalog) t->catalog = strdup(g->cols[i].catalog);
+        if (!t->catalog && g->catalog) t->catalog = strdup(g->catalog);
         t->cols = calloc((size_t)(g->ncols ? g->ncols : 1), sizeof(char *));
         t->iskey = calloc((size_t)(g->ncols ? g->ncols : 1), sizeof(int));
         for (int i = 0; i < g->ncols; i++) {
@@ -722,6 +758,9 @@ static int rds_rs_from(ars *r, tgram *g, int cursorloc)
             for (int c = 0; c < g->ncols; c++) vb_vset(&old[c], w->orig[c]);
             batch_note(r, b, i, 3, old, 0);
             b->d->r[i].del = 1;
+            char q[96];                         /* (lbrs: the rows as they are now - a view of them leaves it out) */
+            snprintf(q, sizeof q, "DELETE FROM lbrs WHERE rowid = %lld", (long long)b->d->r[i].rid);
+            sqlite3_exec(d->db, q, 0, 0, 0);
         }
     }
     rebuild_view(r);
@@ -734,22 +773,14 @@ static int rds_hold(void *ctx, drs *d, int op)
 {
     ars *r = (ars *)ctx;
     if (op != 3 || d->cur < 0 || d->cur >= d->d->n) return 0;
-    for (int i = 0; i < r->nbat; i++)                      /* a new row deleted: no longer a change */
-        if (r->bat[i].row == d->cur && r->bat[i].op == 1) {
-            if (r->bat[i].old) { for (int c = 0; c < d->ncols; c++) vb_vfree(&r->bat[i].old[c]); free(r->bat[i].old); }
-            free(r->bat[i].dirty);
-            r->bat[i] = r->bat[--r->nbat];
-            return 0;
-        }
-    vbvar *old = 0;
-    for (int i = 0; i < r->nbat; i++)
-        if (r->bat[i].row == d->cur && r->bat[i].op == 2 && r->bat[i].old) {   /* changed, then deleted: as it was */
-            old = r->bat[i].old; r->bat[i].old = 0;
-            free(r->bat[i].dirty); r->bat[i].dirty = 0;
-            r->bat[i].op = 3; r->bat[i].old = old;
-            return 0;
-        }
-    old = row_copy(d, d->cur);
+    int i = bat_find(r, d, d->cur);
+    if (i >= 0 && r->bat[i].op == 1) { bat_drop(r, i); return 0; }   /* a new row deleted: no longer a change */
+    if (i >= 0 && r->bat[i].op == 2 && r->bat[i].old) {   /* changed, then deleted: as it was */
+        free(r->bat[i].dirty); r->bat[i].dirty = 0;
+        r->bat[i].op = 3;
+        return 0;
+    }
+    vbvar *old = row_copy(d, d->cur);
     batch_note(r, d, d->cur, 3, old, 0);
     return 0;
 }
@@ -1356,7 +1387,8 @@ static int rds_write_batch(acn *c, ars *r)
     int nb = r->nbat;
     vbvar **keepv = calloc((size_t)(nb ? nb : 1), sizeof(vbvar *));
     int *keeprow = calloc((size_t)(nb ? nb : 1), sizeof(int));
-    for (int i = 0; i < nb; i++)                           /* a deleted row: found by what it was */
+    for (int i = 0; i < nb && !r->memdb; i++)              /* a deleted row: found by what it was (rows in memory:
+                                                            * update_batch_mem does it) */
         if (r->bat[i].op == 3 && r->bat[i].old && r->bat[i].row >= 0 && r->bat[i].row < v->d->n) {
             keeprow[i] = r->bat[i].row;
             keepv[i] = row_copy(v, keeprow[i]);
