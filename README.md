@@ -141,8 +141,8 @@
 > Temp Table Dump, the output of each statement (rows, PRINT, errors, "Return Value"), Safe (AutoRollback) Mode. With
 > "Automatically step into Stored Procedures through RDO and ADO connections", **F8 on a line of the program that calls
 > a stored procedure** through ADO or RDO opens the debugger on that call. VB6's debugger needs SQL Server's `SDI.DLL`
-> and a DCOM call from the server back to the client; LinBASIC Studio's needs nothing on the server: it steps the
-> procedure itself on its own connection (a TDS client of its own). New tests: `t_tsql64` (all systems), `t_tsql64s`
+> and a DCOM call from the server back to the client; LinBASIC Studio's can work that way too (Phase 64 part 3, below)
+> or need nothing on the server: it steps the procedure itself on its own connection (a TDS client of its own). New tests: `t_tsql64` (all systems), `t_tsql64s`
 > and `t_tsql64d` (against a SQL Server: `LBVC_SQLSERVER`). See [The T-SQL Debugger](#the-t-sql-debugger).
 >
 > And (Phase 64 part 2): **ADO's `Recordset.NextRecordset`** (it gave Nothing before), as VB6's ADO 2.x gives it with
@@ -162,6 +162,24 @@
 > connection of a Windows login (the runtime's ADO) now shows every result set and the PRINT messages too. The Data
 > View of the Windows IDE no longer lists an Access view under Stored Procedures. New tests: `tests/db` `d_nextrs64`
 > (SQLOLEDB and MSDASQL against a SQL Server), `d_nextrsw64` (Windows only), `d_nextrsj64` (Jet, the Access driver).
+>
+> And (Phase 64 part 3): **the T-SQL Debugger through SQL Server's own debugging** (`sp_sdidebug`, `SDI.DLL`), as VB6's
+> (VB6's own debugger the oracle, run on Windows XP against SQL Server 7.0): SQL Server steps the procedure and calls
+> back a COM object of LinBASIC Studio's own (`lbsdicli.exe`, written from what the calls of VB6's debugger showed, no
+> file of Microsoft's) for every statement; it then steps into **triggers** too, and the procedure runs once. The
+> object can be registered on the SQL Server computer and pass the calls on over TCP, so **the Linux IDE** uses this
+> mode as well (no Wine, no DCOM on the client). Tools → T-SQL Debugging Options... chooses the mode: Automatic (SQL
+> Server's when it can, else LinBASIC Studio's own stepper, as before), SQL Server, or LinBASIC Studio. The output,
+> the Call Stack, the Local Variables and the colours of the window are now VB6's ("Executing Query:", "SQLSTATE: text",
+> fixed-width columns, "Return Value =  n"; a program's call stepped into: "Runtime Mode", no output, the window closes
+> at the end). And **ADO's `Recordset.Save`** and **MSPersist** (VB6 oracle on Windows 7): `adPersistADTG` and
+> `adPersistXML` to a file or to an `ADODB.Stream`, `Recordset.Open` of such a file or Stream (`Provider=MSPersist`, or
+> no connection at all) with the changes it carries (Status, `Filter`, `CancelBatch`); the XML and the ADTG are
+> written byte for byte as ADO's (in the tests' cases). A recordset of the program's own (`Fields.Append`) now has ADO's `Precision`,
+> `NumericScale` and `Attributes`, `adNumeric` fields keep their decimals, `adChar` fields are padded, and its changes
+> in batch mode are kept until `UpdateBatch`. New tests: `t_tsql64r` (the server mode, against a SQL Server that has
+> `SDI.DLL`), `tests/db` `d_save64`; `d_nextrsj64` now saves and opens again too. See
+> [The T-SQL Debugger](#the-t-sql-debugger) and [Saved recordsets](#saved-recordsets-recordsetsave-and-mspersist).
 >
 > **2.1.11**: **the Visual Component Manager and the Visual Modeler** (Phase 60), the two add-ins of VB6's
 > Enterprise Edition that were grey in the Add-In Manager. The **Visual Component Manager** (View → Visual Component
@@ -1862,6 +1880,7 @@ Access, VB6 and other programs can still open it.
 * [Crosstab queries](#crosstab-queries)
 * [One database, several programs](#one-database-several-programs)
 * [Remote Data Services (RDS)](#remote-data-services-rds)
+* [Saved recordsets (Recordset.Save and MSPersist)](#saved-recordsets-recordsetsave-and-mspersist)
 * [Text, dBASE, FoxPro, Excel and Paradox files](#text-dbase-foxpro-excel-and-paradox-files)
 * [Databases in the IDE](#databases-in-the-ide)
 * [The T-SQL Debugger](#the-t-sql-debugger)
@@ -2240,6 +2259,38 @@ df.SubmitChanges "Provider=Microsoft.Jet.OLEDB.4.0;Data Source=C:\data\shop.mdb"
   creatable classes of the DLLs as its business objects (on Windows, an ActiveX DLL made by LinBASIC Studio or VB6 is a
   COM server that IIS launches: `regsvr32` and the `ADCLaunch` key).
 
+### Saved recordsets (Recordset.Save and MSPersist)
+
+`Recordset.Save` writes a recordset to a file or to an `ADODB.Stream`, and `Recordset.Open` makes a recordset of such
+a file or Stream again, as ADO 2.x does (Phase 64 part 3; VB6 oracle `tests/db/d_save64` on Windows 7):
+
+```vb
+rs.Save App.Path & "\items.xml", adPersistXML          ' or adPersistADTG (the default)
+...
+Dim r2 As New ADODB.Recordset
+r2.Open App.Path & "\items.xml", "Provider=MSPersist", adOpenStatic, adLockBatchOptimistic, adCmdFile
+r2.Open App.Path & "\items.adtg"                        ' no connection at all: a saved file too
+Dim stm As New ADODB.Stream
+stm.Open: rs.Save stm, adPersistXML: stm.Position = 0: r2.Open stm
+```
+
+* **adPersistXML** is ADO's rowset XML (`s:Schema` with `s:AttributeType` / `s:datatype`, the rows as `z:row`), as
+  ADO writes it byte for byte: UTF-8 in a file, UTF-16 in a Stream, the attributes in single quotes, `< & > ' "` as
+  `&#x3c;` ..., a field name that is not an XML name as `c1` with `rs:name`, the base table and column of a Jet or SQL
+  Server field (`rs:basetable`, `rs:basecolumn`, `rs:keycolumn`), and the changes not sent yet (`rs:update` with
+  `rs:original`, `rs:insert`, `rs:delete`). **adPersistADTG** is the Advanced Data TableGram of RDS (`[MS-ADTG]`), the
+  same bytes as ADO's.
+* Open gives a client cursor of its own (static, batch optimistic): its fields as they were (Type, DefinedSize,
+  Precision, NumericScale, Attributes), the rows, and the changes the file carries: `Status` (adRecModified,
+  adRecNew ...), `Filter = adFilterPendingRecords`, `CancelBatch`, and Save again with them.
+* Save to a file that exists gives error 58 "File already exists" (ADO's); a missing file -2147287038 "File ...
+  cannot be found." and a file that is not a recordset -2147467259, both of "Microsoft OLEDB Persistence Provider".
+* A recordset of the program's own (`Fields.Append`, then `Open`) has ADO's field properties: `Precision` and
+  `NumericScale` as set before Open (`rs.Fields("Num").Precision = 9`), 0 otherwise; `Attributes` with adFldUpdatable
+  and adFldFixed; `adNumeric` / `adDecimal` fields keep their decimals (a Variant Decimal); `adChar` / `adWChar` values
+  are padded with spaces to DefinedSize; with `adLockBatchOptimistic` its changes are kept until `UpdateBatch` (which
+  accepts them) or `CancelBatch` (which undoes them).
+
 ### Replication
 
 Jet's replication works as in VB6 with DAO 3.6 (Jet 4), on Linux and Windows, from LinBASIC Studio's own code, in the
@@ -2435,7 +2486,10 @@ Enterprise's does. Load "VB T-SQL Debugger" in the Add-In Manager, then:
   procedure. Each asks the values of the parameters first ("Enter Unassigned Parameters").
 * **Tools → T-SQL Debugging Options...**: Automatically step into Stored Procedures through RDO and ADO connections,
   Use Safe Mode (transaction rollback) for Stored Procedure calls, the number of rows of each result set in the
-  output (500), the login timeout.
+  output (500), the login timeout; and (LinBASIC Studio's own) **Debugging done by**: *Automatic* (SQL Server's
+  debugging when the server has it, else LinBASIC Studio's stepper), *SQL Server (sp_sdidebug)* or *LinBASIC Studio*,
+  where `lbsdicli.exe` is registered (*The SQL Server computer* or *This computer*), its port (47164) and the machine
+  name given to `sp_sdidebug` (empty: found by itself). See *How it works* below.
 
 The window "T-SQL Debugger" has VB6's menus and toolbar: File → Exit; Edit → ClearAll Breakpoints (Ctrl+Shift+F9),
 Toggle Breakpoint (F9 or a click in the margin), Add Watch...; Debug → Go (F5), Stop Debugging (Alt+F5), Restart
@@ -2445,8 +2499,10 @@ variables); Options → Font..., Colors, Safe (AutoRollback) Mode. The combo box
 calls (`sysdepends`): choose one to set breakpoints in it before it runs. The yellow arrow and line are the statement
 that runs next. **Local Variables** are the parameters and the variables declared so far - double-click a value to
 change it; in **Global Variables** type `@@ROWCOUNT`, `@@ERROR`, `@@TRANCOUNT`, `@@FETCH_STATUS` ... or any expression
-of the procedure's variables (a watch). The output shows the rows of each statement, PRINT and RAISERROR, the errors,
-and at the end `Return Value =  n` and the OUTPUT parameters. Breakpoints are kept from session to session. In Safe
+of the procedure's variables (a watch). The output is VB6's: `Executing Query: {?= CALL name (...)}`, the messages
+as `SQLSTATE: text` (`01000: ...` for PRINT), each result set in fixed-width columns (the server's column sizes) under a
+line of dashes, and at the end `Return Value =  n`. The Call Stack lists `<object id>, <name> (<line>)`; the next
+statement is on cyan; a NULL variable is an empty cell. Breakpoints are kept from session to session. In Safe
 Mode (VB6's AutoRollback, on by default) the session runs with `SET IMPLICIT_TRANSACTIONS ON` and ends with
 `IF @@TRANCOUNT > 0 ROLLBACK TRAN`, so what the procedure changed is undone.
 
@@ -2454,14 +2510,30 @@ Mode (VB6's AutoRollback, on by default) the session runs with `SET IMPLICIT_TRA
 ADO (`Connection.Execute`, `Command.Execute`) or RDO call runs a stored procedure (`EXEC name ...`, `{CALL name(?)}`)
 opens the debugger on that procedure with the values of the call; when the debugging ends (Go to the end, Stop, or the
 window closed) the program goes on and makes its own call. The debugger's run is always rolled back here, because the
-program then runs the procedure for real.
+program then runs the procedure for real; as in VB6 the window says "Runtime Mode", shows no output and closes itself
+at the end.
 
 **How it works.** VB6's debugger asks the server to debug its connection (`sp_sdidebug 'on', 'SDI', <the client's
 computer>, ...`); SQL Server then loads its `SDI.DLL` and calls the client back for every statement through DCOM or
 Remote Automation (VB6's `vbsdicli.exe`). That needs `SDI.DLL` installed on the server, the MSSQLServer service
 running under a user account (not LocalSystem), DCOM rights for that account on the client, and the client's RPC
-endpoint mapper (TCP port 135) - which an ordinary user cannot open on Linux. LinBASIC Studio's debugger needs none
-of that: it reads the procedure's text (`syscomments`), splits it into statements, follows `IF` / `ELSE` / `WHILE` /
+endpoint mapper (TCP port 135) - which an ordinary user cannot open on Linux. LinBASIC Studio has two ways:
+
+* **SQL Server's debugging** (Phase 64 part 3), as VB6's: `sp_sdidebug 'on'` names LinBASIC Studio's own COM class
+  (`lbsdicli.exe`, in the program's folder, written for LinBASIC Studio from the calls VB6's debugger was seen to get
+  - no file of Visual Basic or SQL Server). SQL Server stops before each statement and sends the variables; Step, Step
+  Over, Go, Run to Cursor and the breakpoints are the IDE's (it lets the server go on where it does not stop, as VB6
+  does), a changed variable goes back with SQL Server's own call. It steps into the procedures a procedure calls and
+  into **triggers**, and the procedure runs once. Set it up once on the SQL Server computer (Windows): `SDI.DLL` in
+  SQL Server's `Binn` folder (from SQL Server's setup: "Development Tools / Debugger Interface"), the MSSQLServer
+  service under a user account (Services → MSSQLServer → Log On), and **`lbsdicli.exe /regserver /machine`** there
+  (as an administrator; `/port N` for another port). Then `lbsdicli.exe` listens on TCP port 47164 of that computer
+  (let it through its firewall) and the IDE - on Linux or on Windows - connects to it: no DCOM to the client. Or, with
+  the Windows IDE only, register it on the client (`lbsdicli.exe /regserver /machine /interactive`, *This computer* in
+  the options) and give the server's account the DCOM launch and access rights there, as VB6's debugger needs.
+  `lbsdicli.exe /unregserver /machine` removes it. When the server cannot (no `SDI.DLL`, LocalSystem, no
+  `lbsdicli.exe`) *Automatic* uses the second way, and *SQL Server* says why.
+* **LinBASIC Studio's stepper** needs nothing on the server: it reads the procedure's text (`syscomments`), splits it into statements, follows `IF` / `ELSE` / `WHILE` /
 `BREAK` / `CONTINUE` / `GOTO` / `RETURN` itself, and sends each statement to the server as a batch of its own, with the
 procedure's parameters and variables kept in a temporary table of the session (`#lbtsql_1`, `#lbtsql_2` ... one for
 each level of the call stack) and `@@ROWCOUNT` / `@@ERROR` of the statement before; `EXEC` of another procedure is
@@ -6150,22 +6222,28 @@ network and no access to your desktop session or your screen.
     replica changed another field of the same record (see [Replication](#replication))
   * setup programs: the Package and Deployment Wizard makes portable packages (an AppImage, a folder or
     an archive)
-  * the T-SQL Debugger does not use SQL Server's own debugging (`sp_sdidebug`, `SDI.DLL`, the DCOM call back to
-    the client): it steps the procedure itself, each statement a batch of its own (see
-    [The T-SQL Debugger](#the-t-sql-debugger)). So it cannot step into triggers or into dynamic SQL (`EXEC('...')`
-    runs as one statement), cursor variables (`DECLARE @c CURSOR`) cannot be debugged, `text` / `ntext` / `image`
-    parameters are held as `varchar(8000)` / `nvarchar(4000)` / `varbinary(8000)`, an error that aborts the batch ends
-    the session at that statement, `@@NESTLEVEL` is the level of the debugger's call stack, and when a program's call
-    is stepped into (F8 on an ADO / RDO line) the procedure runs twice - once in the debugger, rolled back, then for
-    real by the program (VB6 debugs the program's own call). The output's layout of a result set (tab-separated
-    columns) and the OUTPUT parameters after "Return Value" are LinBASIC Studio's own (VB6's debugger could not be run
-    against the test server: its SDI.DLL refuses a SQL Server that runs as LocalSystem). Through a Windows login (the
-    runtime's ADO) the PRINT messages have no line numbers
+  * the T-SQL Debugger: with SQL Server's debugging (`sp_sdidebug`, Phase 64 part 3) a batch query (Batch Query, a
+    batch of the SQL editor) is stepped by LinBASIC Studio's own stepper, because SQL Server does not step an ad hoc
+    batch (VB6 shows it in the window and runs it); the messages have no ODBC driver prefix (`[Microsoft][ODBC SQL
+    Server Driver][SQL Server]`, VB6's connection is ODBC's, LinBASIC Studio's is TDS); Global Variables stay empty
+    with SQL Server 7.0 in that mode, as in VB6 (its `SDI.DLL` gives no value); the Linux IDE needs `lbsdicli.exe` on
+    the SQL Server computer (the relay) where VB6 needs DCOM to the client; that mode needs a SQL Server login (a
+    Windows login is stepped by LinBASIC Studio's stepper). Without `SDI.DLL` (LinBASIC Studio's
+    stepper, see [The T-SQL Debugger](#the-t-sql-debugger)) each statement is a batch of its own: it cannot step into
+    triggers or into dynamic SQL (`EXEC('...')` runs as one statement), cursor variables (`DECLARE @c CURSOR`) cannot
+    be debugged, `text` / `ntext` / `image` parameters are held as `varchar(8000)` / `nvarchar(4000)` /
+    `varbinary(8000)`, an error that aborts the batch ends the session at that statement and `@@NESTLEVEL` is the
+    level of the debugger's call stack. When a program's call is stepped into (F8 on an ADO / RDO line) the procedure
+    runs twice in either mode - once in the debugger, rolled back, then for real by the program (VB6 debugs the
+    program's own call). Through a Windows login (the runtime's ADO) the PRINT messages have no line numbers
   * ADO with SQL Server on Linux (FreeTDS): SQLOLEDB's closed recordsets of NextRecordset for the row counts of the
     statements inside a stored procedure (`SET NOCOUNT OFF`) and for a PRINT of a statement with parameters do not come
     (FreeTDS does not report them; the Windows build gives them, `tests/db/d_nextrsw64`). When to refuse another
     statement while results are pending (MSDASQL's "Connection is busy with results for another hstmt") follows VB6's
-    observed rule (a Command object bound to the connection); `Recordset.Save` and MSPersist files are not there
+    observed rule (a Command object bound to the connection)
+  * `Recordset.Save` / MSPersist: `UpdateBatch` of a recordset opened from a file does not send its changes to a
+    database (it keeps them, as a recordset of the program's own); a CancelBatch of a deleted row of the program's own
+    recordset puts it back only when no Filter or Sort is set
   * the add-ins DTC Framework Registrar, Source Code Control and T-SQL Debugger of LinBASIC Studio's own (on Windows
     with VB6 installed, VB6's compiled ones load); on Linux, add-ins compiled for VB6 (COM DLLs: they need Windows -
     use the add-ins of LinBASIC Studio, written in BASIC; see [Add-Ins and wizards](#add-ins-and-wizards))

@@ -187,8 +187,9 @@ for k in win32 win64; do
   fi
 done
 # COM (Phase 15.4 / 15.6): the helper of the designer for ActiveX controls and the COM host of the programs, both
-# 32-bit programs of Windows that run in the user's Wine (runtime/build-win.sh win32)
-for x in lbaxhost.exe lbcomhost.exe; do
+# 32-bit programs of Windows that run in the user's Wine (runtime/build-win.sh win32); lbsdicli.exe (Phase 64 part 3):
+# the T-SQL Debugger's object for the SQL Server machine (copied there and registered: its server mode from Linux)
+for x in lbaxhost.exe lbcomhost.exe lbsdicli.exe; do
   if [ -f "$SRC/runtime/win32/$x" ]; then
     mkdir -p "$SHARE/runtime/win32" && cp -a "$SRC/runtime/win32/$x" "$SHARE/runtime/win32/" && echo "   + runtime/win32/$x"
   else

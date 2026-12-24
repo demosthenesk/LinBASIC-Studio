@@ -1,0 +1,395 @@
+==== a recordset of the program
+  made: State 1 RecordCount 3 CursorType 3 LockType 4 CursorLocation 3 Fields 8
+    field ID Type 3 DefinedSize 4 Precision 0 NumericScale 0 Attributes 20
+    field Name Type 202 DefinedSize 20 Precision 0 NumericScale 0 Attributes 36
+    field Price Type 6 DefinedSize 8 Precision 0 NumericScale 0 Attributes 52
+    field Born Type 7 DefinedSize 8 Precision 0 NumericScale 0 Attributes 52
+    field Ok Type 11 DefinedSize 2 Precision 0 NumericScale 0 Attributes 20
+    field Ratio Type 5 DefinedSize 8 Precision 0 NumericScale 0 Attributes 52
+    field Code Type 129 DefinedSize 4 Precision 0 NumericScale 0 Attributes 52
+    field Num Type 131 DefinedSize 19 Precision 9 NumericScale 2 Attributes 52
+    row L1 S'Apple <&> Ä' C12.5 D2026-12-24 17:45:01 BT Do.25 S'AB  ' M1234.56 Status 8
+    row L2 S'it's "q"' Null Null BF Null Null Null Status 8
+    row L3 S'' C-.0001 Null BT Do-1E+300 Null M-.5 Status 8
+---- saved
+  fab.xml (2456 bytes):
+  |<xml xmlns:s='uuid:BDC6E3F0-6DA3-11d1-A2A3-00AA00C14882'
+  |\x09xmlns:dt='uuid:C2F41010-65B3-11d1-A29F-00AA00C14882'
+  |\x09xmlns:rs='urn:schemas-microsoft-com:rowset'
+  |\x09xmlns:z='#RowsetSchema'>
+  |<s:Schema id='RowsetSchema'>
+  |\x09<s:ElementType name='row' content='eltOnly' rs:updatable='true'>
+  |\x09\x09<s:AttributeType name='ID' rs:number='1' rs:write='true'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='0' rs:fixedlength='true' rs:maybenull='false'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Name' rs:number='2' rs:nullable='true' rs:write='true'>
+  |\x09\x09\x09<s:datatype dt:type='string' dt:maxLength='20' rs:precision='0' rs:maybenull='false'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Price' rs:number='3' rs:nullable='true' rs:write='true'>
+  |\x09\x09\x09<s:datatype dt:type='number' rs:dbtype='currency' dt:maxLength='8' rs:precision='0' rs:fixedlength='true'
+  |\x09\x09\x09 rs:maybenull='false'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Born' rs:number='4' rs:nullable='true' rs:write='true'>
+  |\x09\x09\x09<s:datatype dt:type='dateTime' rs:dbtype='variantdate' dt:maxLength='16' rs:precision='0' rs:fixedlength='true'
+  |\x09\x09\x09 rs:maybenull='false'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Ok' rs:number='5' rs:write='true'>
+  |\x09\x09\x09<s:datatype dt:type='boolean' dt:maxLength='2' rs:precision='0' rs:fixedlength='true' rs:maybenull='false'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Ratio' rs:number='6' rs:nullable='true' rs:write='true'>
+  |\x09\x09\x09<s:datatype dt:type='float' dt:maxLength='8' rs:precision='0' rs:fixedlength='true' rs:maybenull='false'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Code' rs:number='7' rs:nullable='true' rs:write='true'>
+  |\x09\x09\x09<s:datatype dt:type='string' rs:dbtype='str' dt:maxLength='4' rs:precision='0' rs:fixedlength='true' rs:maybenull='false'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Num' rs:number='8' rs:nullable='true' rs:write='true'>
+  |\x09\x09\x09<s:datatype dt:type='number' rs:dbtype='numeric' dt:maxLength='19' rs:scale='2' rs:precision='9' rs:fixedlength='true'
+  |\x09\x09\x09 rs:maybenull='false'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:extends type='rs:rowbase'/>
+  |\x09</s:ElementType>
+  |</s:Schema>
+  |<rs:data>
+  |\x09<z:row ID='1' Name='Apple &#x3c;&#x26;&#x3e; \xCE\x94' Price='12.5' Born='2026-12-24T17:45:01' Ok='True' Ratio='0.25'
+  |\x09\x09 Code='AB  ' Num='1234.56'/>
+  |\x09<z:row ID='2' Name='it&#x27;s &#x22;q&#x22;' Ok='False'/>
+  |\x09<z:row ID='3' Name='' Price='-0.0001' Ok='True' Ratio='-1.0000000000000001E+300' Num='-.50'/>
+  |</rs:data>
+  |</xml>
+  fab.adtg (732 bytes):
+  #010754472100000000021900B692F23F04B2CF118D2300AA005FFE5801000000
+  #0000000000036700D2AD63F602EBCF11B0E300AA003F000F0000000800080000
+  #0000000000030000000100C13C8EB6EB6DD0118DF600AA005FFE5807000B0000
+  #00040001000000130000000400010000000D00000000000E00000000000F0000
+  #000000100000000000120000000000107C000200BE22B5C8F35CCE11ADE500AA
+  #0044773D04007F0000000200FFFF860000000200FFFF22000000040000000000
+  #49000000040000000000C13C8EB6EB6DD0118DF600AA005FFE58050004000000
+  #04000F000000050000000400020000000300000004000F000000070000000400
+  #3200000008000000040003000000062100800100010002004900440003000400
+  #00000000000000000000140000000000FFFF062500800100020004004E006100
+  #6D0065008200140000000000000000000000240000000000FFFF062700800100
+  #0300050050007200690063006500060008000000000000000000000034000000
+  #0000FFFF0625008001000400040042006F0072006E0007000800000000000000
+  #00000000340000000000FFFF062100800100050002004F006B000B0002000000
+  #0000000000000000140000000000FFFF06270080010006000500520061007400
+  #69006F000500080000000000000000000000340000000000FFFF062500800100
+  #0700040043006F00640065008100040000000000000000000000340000000000
+  #FFFF062300800100080003004E0075006D008300130000000900000002000000
+  #340000000000FFFF07FF01000000164100700070006C00650020003C0026003E
+  #002000940348E801000000000073F0C2AA97A5E640FFFF000000000000D03F41
+  #42202009020140E2010000000000000000000000000007830200000010690074
+  #00270073002000220071002200000007D70300000000FFFFFFFFFFFFFFFFFFFF
+  #9C7500883CE437FE090200320000000000000000000000000000000F
+  fab.xml opened (MSPersist): State 1 RecordCount 3 CursorType 3 LockType 4 CursorLocation 3 Fields 8
+    field ID Type 3 DefinedSize 4 Precision 0 NumericScale 255 Attributes 20
+    field Name Type 202 DefinedSize 20 Precision 0 NumericScale 255 Attributes 36
+    field Price Type 6 DefinedSize 8 Precision 0 NumericScale 255 Attributes 52
+    field Born Type 7 DefinedSize 8 Precision 0 NumericScale 255 Attributes 52
+    field Ok Type 11 DefinedSize 2 Precision 0 NumericScale 255 Attributes 20
+    field Ratio Type 5 DefinedSize 8 Precision 0 NumericScale 255 Attributes 52
+    field Code Type 129 DefinedSize 4 Precision 0 NumericScale 255 Attributes 52
+    field Num Type 131 DefinedSize 19 Precision 9 NumericScale 2 Attributes 52
+    row L1 S'Apple <&> Ä' C12.5 D2026-12-24 17:45:01 BT Do.25 S'AB  ' M1234.56 Status 8
+    row L2 S'it's "q"' Null Null BF Null Null Null Status 8
+    row L3 S'' C-.0001 Null BT Do-1E+300 Null M-.5 Status 8
+  fab.adtg opened (MSPersist): State 1 RecordCount 3 CursorType 3 LockType 4 CursorLocation 3 Fields 8
+    field ID Type 3 DefinedSize 4 Precision 0 NumericScale 0 Attributes 20
+    field Name Type 202 DefinedSize 20 Precision 0 NumericScale 0 Attributes 36
+    field Price Type 6 DefinedSize 8 Precision 0 NumericScale 0 Attributes 52
+    field Born Type 7 DefinedSize 8 Precision 0 NumericScale 0 Attributes 52
+    field Ok Type 11 DefinedSize 2 Precision 0 NumericScale 0 Attributes 20
+    field Ratio Type 5 DefinedSize 8 Precision 0 NumericScale 0 Attributes 52
+    field Code Type 129 DefinedSize 4 Precision 0 NumericScale 0 Attributes 52
+    field Num Type 131 DefinedSize 19 Precision 9 NumericScale 2 Attributes 52
+    row L1 S'Apple <&> Ä' C12.5 D2026-12-24 17:45:01 BT Do.25 S'AB  ' M1234.56 Status 8
+    row L2 S'it's "q"' Null Null BF Null Null Null Status 8
+    row L3 S'' C-.0001 Null BT Do-1E+300 Null M-.5 Status 8
+  fab.adtg opened (no connection): State 1 RecordCount 3 CursorType 3 LockType 4 CursorLocation 3 Fields 8
+    field ID Type 3 DefinedSize 4 Precision 0 NumericScale 0 Attributes 20
+    field Name Type 202 DefinedSize 20 Precision 0 NumericScale 0 Attributes 36
+    field Price Type 6 DefinedSize 8 Precision 0 NumericScale 0 Attributes 52
+    field Born Type 7 DefinedSize 8 Precision 0 NumericScale 0 Attributes 52
+    field Ok Type 11 DefinedSize 2 Precision 0 NumericScale 0 Attributes 20
+    field Ratio Type 5 DefinedSize 8 Precision 0 NumericScale 0 Attributes 52
+    field Code Type 129 DefinedSize 4 Precision 0 NumericScale 0 Attributes 52
+    field Num Type 131 DefinedSize 19 Precision 9 NumericScale 2 Attributes 52
+    row L1 S'Apple <&> Ä' C12.5 D2026-12-24 17:45:01 BT Do.25 S'AB  ' M1234.56 Status 8
+    row L2 S'it's "q"' Null Null BF Null Null Null Status 8
+    row L3 S'' C-.0001 Null BT Do-1E+300 Null M-.5 Status 8
+  fab.xml opened (no connection, adCmdFile): State 1 RecordCount 3 CursorType 3 LockType 4 CursorLocation 3 Fields 8
+    field ID Type 3 DefinedSize 4 Precision 0 NumericScale 255 Attributes 20
+    field Name Type 202 DefinedSize 20 Precision 0 NumericScale 255 Attributes 36
+    field Price Type 6 DefinedSize 8 Precision 0 NumericScale 255 Attributes 52
+    field Born Type 7 DefinedSize 8 Precision 0 NumericScale 255 Attributes 52
+    field Ok Type 11 DefinedSize 2 Precision 0 NumericScale 255 Attributes 20
+    field Ratio Type 5 DefinedSize 8 Precision 0 NumericScale 255 Attributes 52
+    field Code Type 129 DefinedSize 4 Precision 0 NumericScale 255 Attributes 52
+    field Num Type 131 DefinedSize 19 Precision 9 NumericScale 2 Attributes 52
+    row L1 S'Apple <&> Ä' C12.5 D2026-12-24 17:45:01 BT Do.25 S'AB  ' M1234.56 Status 8
+    row L2 S'it's "q"' Null Null BF Null Null Null Status 8
+    row L3 S'' C-.0001 Null BT Do-1E+300 Null M-.5 Status 8
+==== a saved file again (the existing file)
+  ! save again: 58 File already exists [Save64]
+==== changes not sent (batch): saved, opened again
+---- saved with changes
+  chg.xml (2647 bytes):
+  |<xml xmlns:s='uuid:BDC6E3F0-6DA3-11d1-A2A3-00AA00C14882'
+  |\x09xmlns:dt='uuid:C2F41010-65B3-11d1-A29F-00AA00C14882'
+  |\x09xmlns:rs='urn:schemas-microsoft-com:rowset'
+  |\x09xmlns:z='#RowsetSchema'>
+  |<s:Schema id='RowsetSchema'>
+  |\x09<s:ElementType name='row' content='eltOnly' rs:updatable='true'>
+  |\x09\x09<s:AttributeType name='ID' rs:number='1' rs:write='true'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='0' rs:fixedlength='true' rs:maybenull='false'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Name' rs:number='2' rs:nullable='true' rs:write='true'>
+  |\x09\x09\x09<s:datatype dt:type='string' dt:maxLength='20' rs:precision='0' rs:maybenull='false'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Price' rs:number='3' rs:nullable='true' rs:write='true'>
+  |\x09\x09\x09<s:datatype dt:type='number' rs:dbtype='currency' dt:maxLength='8' rs:precision='0' rs:fixedlength='true'
+  |\x09\x09\x09 rs:maybenull='false'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Born' rs:number='4' rs:nullable='true' rs:write='true'>
+  |\x09\x09\x09<s:datatype dt:type='dateTime' rs:dbtype='variantdate' dt:maxLength='16' rs:precision='0' rs:fixedlength='true'
+  |\x09\x09\x09 rs:maybenull='false'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Ok' rs:number='5' rs:write='true'>
+  |\x09\x09\x09<s:datatype dt:type='boolean' dt:maxLength='2' rs:precision='0' rs:fixedlength='true' rs:maybenull='false'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Ratio' rs:number='6' rs:nullable='true' rs:write='true'>
+  |\x09\x09\x09<s:datatype dt:type='float' dt:maxLength='8' rs:precision='0' rs:fixedlength='true' rs:maybenull='false'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Code' rs:number='7' rs:nullable='true' rs:write='true'>
+  |\x09\x09\x09<s:datatype dt:type='string' rs:dbtype='str' dt:maxLength='4' rs:precision='0' rs:fixedlength='true' rs:maybenull='false'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Num' rs:number='8' rs:nullable='true' rs:write='true'>
+  |\x09\x09\x09<s:datatype dt:type='number' rs:dbtype='numeric' dt:maxLength='19' rs:scale='2' rs:precision='9' rs:fixedlength='true'
+  |\x09\x09\x09 rs:maybenull='false'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:extends type='rs:rowbase'/>
+  |\x09</s:ElementType>
+  |</s:Schema>
+  |<rs:data>
+  |\x09<rs:update>
+  |\x09\x09<rs:original>
+  |\x09\x09\x09<z:row ID='1' Name='Apple &#x3c;&#x26;&#x3e; \xCE\x94' Price='12.5' Born='2026-12-24T17:45:01' Ok='True' Ratio='0.25'
+  |\x09\x09\x09\x09 Code='AB  ' Num='1234.56'/>
+  |\x09\x09</rs:original>
+  |\x09\x09<z:row Name='Pear'/>
+  |\x09</rs:update>
+  |\x09<z:row ID='2' Name='it&#x27;s &#x22;q&#x22;' Ok='False'/>
+  |\x09<rs:insert>
+  |\x09\x09<z:row ID='4' Name='Fig' Ok='True'/>
+  |\x09</rs:insert>
+  |\x09<rs:delete>
+  |\x09\x09<z:row ID='3' Name='' Price='-0.0001' Ok='True' Ratio='-1.0000000000000001E+300' Num='-.50'/>
+  |\x09</rs:delete>
+  |</rs:data>
+  |</xml>
+  chg.adtg (761 bytes):
+  #010754472100000000021900B692F23F04B2CF118D2300AA005FFE5801000000
+  #0000000000036700D2AD63F602EBCF11B0E300AA003F000F0000000800080000
+  #0000000000030000000100C13C8EB6EB6DD0118DF600AA005FFE5807000B0000
+  #00040001000000130000000400010000000D00000000000E00000000000F0000
+  #000000100000000000120000000000107C000200BE22B5C8F35CCE11ADE500AA
+  #0044773D04007F0000000200FFFF860000000200FFFF22000000040000000000
+  #49000000040000000000C13C8EB6EB6DD0118DF600AA005FFE58050004000000
+  #04000F000000050000000400020000000300000004000F000000070000000400
+  #3200000008000000040003000000062100800100010002004900440003000400
+  #00000000000000000000140000000000FFFF062500800100020004004E006100
+  #6D0065008200140000000000000000000000240000000000FFFF062700800100
+  #0300050050007200690063006500060008000000000000000000000034000000
+  #0000FFFF0625008001000400040042006F0072006E0007000800000000000000
+  #00000000340000000000FFFF062100800100050002004F006B000B0002000000
+  #0000000000000000140000000000FFFF06270080010006000500520061007400
+  #69006F000500080000000000000000000000340000000000FFFF062500800100
+  #0700040043006F00640065008100040000000000000000000000340000000000
+  #FFFF062300800100080003004E0075006D008300130000000900000002000000
+  #340000000000FFFF07D70300000000FFFFFFFFFFFFFFFFFFFF9C7500883CE437
+  #FE090200320000000000000000000000000000000C07FF010000001641007000
+  #70006C00650020003C0026003E002000940348E801000000000073F0C2AA97A5
+  #E640FFFF000000000000D03F4142202009020140E20100000000000000000000
+  #0000000A40000850006500610072000783020000001069007400270073002000
+  #22007100220000000DC8000400000006460069006700FFFF0F
+  chg.xml opened: State 1 RecordCount 3 CursorType 3 LockType 4 CursorLocation 3 Fields 8
+    field ID Type 3 DefinedSize 4 Precision 0 NumericScale 255 Attributes 20
+    field Name Type 202 DefinedSize 20 Precision 0 NumericScale 255 Attributes 36
+    field Price Type 6 DefinedSize 8 Precision 0 NumericScale 255 Attributes 52
+    field Born Type 7 DefinedSize 8 Precision 0 NumericScale 255 Attributes 52
+    field Ok Type 11 DefinedSize 2 Precision 0 NumericScale 255 Attributes 20
+    field Ratio Type 5 DefinedSize 8 Precision 0 NumericScale 255 Attributes 52
+    field Code Type 129 DefinedSize 4 Precision 0 NumericScale 255 Attributes 52
+    field Num Type 131 DefinedSize 19 Precision 9 NumericScale 2 Attributes 52
+    row L1 S'Pear' C12.5 D2026-12-24 17:45:01 BT Do.25 S'AB  ' M1234.56 Status 2
+    row L2 S'it's "q"' Null Null BF Null Null Null Status 8
+    row L4 S'Fig' Null Null BT Null Null Null Status 1
+  pending: 3
+  chg.adtg opened: State 1 RecordCount 3 CursorType 3 LockType 4 CursorLocation 3 Fields 8
+    field ID Type 3 DefinedSize 4 Precision 0 NumericScale 0 Attributes 20
+    field Name Type 202 DefinedSize 20 Precision 0 NumericScale 0 Attributes 36
+    field Price Type 6 DefinedSize 8 Precision 0 NumericScale 0 Attributes 52
+    field Born Type 7 DefinedSize 8 Precision 0 NumericScale 0 Attributes 52
+    field Ok Type 11 DefinedSize 2 Precision 0 NumericScale 0 Attributes 20
+    field Ratio Type 5 DefinedSize 8 Precision 0 NumericScale 0 Attributes 52
+    field Code Type 129 DefinedSize 4 Precision 0 NumericScale 0 Attributes 52
+    field Num Type 131 DefinedSize 19 Precision 9 NumericScale 2 Attributes 52
+    row L1 S'Pear' C12.5 D2026-12-24 17:45:01 BT Do.25 S'AB  ' M1234.56 Status 2
+    row L2 S'it's "q"' Null Null BF Null Null Null Status 8
+    row L4 S'Fig' Null Null BT Null Null Null Status 1
+  pending: 3
+==== a Stream as the target
+  stream: Type 2 Size 5048 Position 0 Charset Unicode
+  stream text (2523 characters):
+  |<xml xmlns:s='uuid:BDC6E3F0-6DA3-11d1-A2A3-00AA00C14882'
+  |\u0009xmlns:dt='uuid:C2F41010-65B3-11d1-A29F-00AA00C14882'
+  |\u0009xmlns:rs='urn:schemas-microsoft-com:rowset'
+  |\u0009xmlns:z='#RowsetSchema'>
+  |<s:Schema id='RowsetSchema'>
+  |\u0009<s:ElementType name='row' content='eltOnly' rs:updatable='true'>
+  |\u0009\u0009<s:AttributeType name='ID' rs:number='1' rs:write='true'>
+  |\u0009\u0009\u0009<s:datatype dt:type='int' dt:maxLength='4' rs:precision='0'
+  |\u0009\u0009\u0009 rs:fixedlength='true' rs:maybenull='false'/>
+  |\u0009\u0009</s:AttributeType>
+  |\u0009\u0009<s:AttributeType name='Name' rs:number='2' rs:nullable='true'
+  |\u0009\u0009\u0009 rs:write='true'>
+  |\u0009\u0009\u0009<s:datatype dt:type='string' dt:maxLength='20' rs:precision='0'
+  |\u0009\u0009\u0009 rs:maybenull='false'/>
+  |\u0009\u0009</s:AttributeType>
+  |\u0009\u0009<s:AttributeType name='Price' rs:number='3' rs:nullable='true'
+  |\u0009\u0009\u0009 rs:write='true'>
+  |\u0009\u0009\u0009<s:datatype dt:type='number' rs:dbtype='currency' dt:maxLength='8'
+  |\u0009\u0009\u0009 rs:precision='0' rs:fixedlength='true' rs:maybenull='false'/>
+  |\u0009\u0009</s:AttributeType>
+  |\u0009\u0009<s:AttributeType name='Born' rs:number='4' rs:nullable='true'
+  |\u0009\u0009\u0009 rs:write='true'>
+  |\u0009\u0009\u0009<s:datatype dt:type='dateTime' rs:dbtype='variantdate'
+  |\u0009\u0009\u0009 dt:maxLength='16' rs:precision='0' rs:fixedlength='true'
+  |\u0009\u0009\u0009 rs:maybenull='false'/>
+  |\u0009\u0009</s:AttributeType>
+  |\u0009\u0009<s:AttributeType name='Ok' rs:number='5' rs:write='true'>
+  |\u0009\u0009\u0009<s:datatype dt:type='boolean' dt:maxLength='2' rs:precision='0'
+  |\u0009\u0009\u0009 rs:fixedlength='true' rs:maybenull='false'/>
+  |\u0009\u0009</s:AttributeType>
+  |\u0009\u0009<s:AttributeType name='Ratio' rs:number='6' rs:nullable='true'
+  |\u0009\u0009\u0009 rs:write='true'>
+  |\u0009\u0009\u0009<s:datatype dt:type='float' dt:maxLength='8' rs:precision='0'
+  |\u0009\u0009\u0009 rs:fixedlength='true' rs:maybenull='false'/>
+  |\u0009\u0009</s:AttributeType>
+  |\u0009\u0009<s:AttributeType name='Code' rs:number='7' rs:nullable='true'
+  |\u0009\u0009\u0009 rs:write='true'>
+  |\u0009\u0009\u0009<s:datatype dt:type='string' rs:dbtype='str' dt:maxLength='4'
+  |\u0009\u0009\u0009 rs:precision='0' rs:fixedlength='true' rs:maybenull='false'/>
+  |\u0009\u0009</s:AttributeType>
+  |\u0009\u0009<s:AttributeType name='Num' rs:number='8' rs:nullable='true'
+  |\u0009\u0009\u0009 rs:write='true'>
+  |\u0009\u0009\u0009<s:datatype dt:type='number' rs:dbtype='numeric' dt:maxLength='19'
+  |\u0009\u0009\u0009 rs:scale='2' rs:precision='9' rs:fixedlength='true' rs:maybenull='false'/>
+  |\u0009\u0009</s:AttributeType>
+  |\u0009\u0009<s:extends type='rs:rowbase'/>
+  |\u0009</s:ElementType>
+  |</s:Schema>
+  |<rs:data>
+  |\u0009<z:row ID='1' Name='Apple &#x3c;&#x26;&#x3e; \u0394' Price='12.5'
+  |\u0009\u0009 Born='2026-12-24T17:45:01' Ok='True' Ratio='0.25' Code='AB  '
+  |\u0009\u0009 Num='1234.56'/>
+  |\u0009<z:row ID='2' Name='it&#x27;s &#x22;q&#x22;' Ok='False'/>
+  |\u0009<z:row ID='3' Name='' Price='-0.0001' Ok='True' Ratio='-1.0000000000000001E+300'
+  |\u0009\u0009 Num='-.50'/>
+  |</rs:data>
+  |</xml>
+  opened from the stream: State 1 RecordCount 3 CursorType 3 LockType 4 CursorLocation 3 Fields 8
+    field ID Type 3 DefinedSize 4 Precision 0 NumericScale 255 Attributes 20
+    field Name Type 202 DefinedSize 20 Precision 0 NumericScale 255 Attributes 36
+    field Price Type 6 DefinedSize 8 Precision 0 NumericScale 255 Attributes 52
+    field Born Type 7 DefinedSize 8 Precision 0 NumericScale 255 Attributes 52
+    field Ok Type 11 DefinedSize 2 Precision 0 NumericScale 255 Attributes 20
+    field Ratio Type 5 DefinedSize 8 Precision 0 NumericScale 255 Attributes 52
+    field Code Type 129 DefinedSize 4 Precision 0 NumericScale 255 Attributes 52
+    field Num Type 131 DefinedSize 19 Precision 9 NumericScale 2 Attributes 52
+    row L1 S'Apple <&> Ä' C12.5 D2026-12-24 17:45:01 BT Do.25 S'AB  ' M1234.56 Status 8
+    row L2 S'it's "q"' Null Null BF Null Null Null Status 8
+    row L3 S'' C-.0001 Null BT Do-1E+300 Null M-.5 Status 8
+==== Jet (a client cursor)
+---- Jet saved
+  jet.xml (1336 bytes):
+  |<xml xmlns:s='uuid:BDC6E3F0-6DA3-11d1-A2A3-00AA00C14882'
+  |\x09xmlns:dt='uuid:C2F41010-65B3-11d1-A29F-00AA00C14882'
+  |\x09xmlns:rs='urn:schemas-microsoft-com:rowset'
+  |\x09xmlns:z='#RowsetSchema'>
+  |<s:Schema id='RowsetSchema'>
+  |\x09<s:ElementType name='row' content='eltOnly' rs:updatable='true'>
+  |\x09\x09<s:AttributeType name='Au_ID' rs:number='1' rs:maydefer='true' rs:writeunknown='true' rs:basetable='Authors'
+  |\x09\x09\x09 rs:basecolumn='Au_ID' rs:keycolumn='true' rs:autoincrement='true'>
+  |\x09\x09\x09<s:datatype dt:type='int' dt:maxLength='4' rs:precision='10' rs:fixedlength='true'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='Author' rs:number='2' rs:nullable='true' rs:maydefer='true' rs:writeunknown='true' rs:basetable='Authors'
+  |\x09\x09\x09 rs:basecolumn='Author'>
+  |\x09\x09\x09<s:datatype dt:type='string' dt:maxLength='50'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:AttributeType name='c2' rs:name='Year Born' rs:number='3' rs:nullable='true' rs:maydefer='true' rs:writeunknown='true'
+  |\x09\x09\x09 rs:basetable='Authors' rs:basecolumn='Year Born'>
+  |\x09\x09\x09<s:datatype dt:type='i2' dt:maxLength='2' rs:precision='5' rs:fixedlength='true'/>
+  |\x09\x09</s:AttributeType>
+  |\x09\x09<s:extends type='rs:rowbase'/>
+  |\x09</s:ElementType>
+  |</s:Schema>
+  |<rs:data>
+  |\x09<z:row Au_ID='1' Author='Jacobs, Russell'/>
+  |\x09<z:row Au_ID='2' Author='Metzger, Philip W.'/>
+  |\x09<z:row Au_ID='3' Author='Boddie, John'/>
+  |</rs:data>
+  |</xml>
+  jet.adtg (625 bytes):
+  #010754472100000000021900B692F23F04B2CF118D2300AA005FFE5801000000
+  #0000000000036700D2AD63F602EBCF11B0E300AA003F000F0000000300030000
+  #0001000000030000000100C13C8EB6EB6DD0118DF600AA005FFE5807000B0000
+  #00040001000000130000000400010000000D00000000000E00000000000F0000
+  #000000100000000000120000000000107C000200BE22B5C8F35CCE11ADE500AA
+  #0044773D04007F0000000200FFFF860000000200FFFF22000000040000000000
+  #49000000040000000000C13C8EB6EB6DD0118DF600AA005FFE58050004000000
+  #04000F000000050000000400020000000300000004000F000000070000000400
+  #3200000008000000040003000000052E0001000900220041007500740068006F
+  #00720073002200070041007500740068006F0072007300000003000100010006
+  #3700F0010001000500410075005F0049004400010001000500410075005F0049
+  #0044000300040000000A000000FF0000005A000000FFFFFFFF063B00F0010002
+  #00060041007500740068006F00720001000200060041007500740068006F0072
+  #00820032000000FF000000FF0000006A0000000000FFFF064700F00100030009
+  #005900650061007200200042006F0072006E0001000300090059006500610072
+  #00200042006F0072006E0002000200000005000000FF0000007A0000000000FF
+  #FF07DF010000001E4A00610063006F00620073002C0020005200750073007300
+  #65006C006C0007DF02000000244D00650074007A006700650072002C00200050
+  #00680069006C0069007000200057002E0007DF030000001842006F0064006400
+  #690065002C0020004A006F0068006E000F
+  jet.xml opened (MSPersist): State 1 RecordCount 3 CursorType 3 LockType 4 CursorLocation 3 Fields 3
+    field Au_ID Type 3 DefinedSize 4 Precision 10 NumericScale 255 Attributes 90
+    field Author Type 202 DefinedSize 50 Precision 255 NumericScale 255 Attributes 106
+    field Year Born Type 2 DefinedSize 2 Precision 5 NumericScale 255 Attributes 122
+    row L1 S'Jacobs, Russell' Null Status 8
+    row L2 S'Metzger, Philip W.' Null Status 8
+    row L3 S'Boddie, John' Null Status 8
+  jet.adtg opened (MSPersist): State 1 RecordCount 3 CursorType 3 LockType 4 CursorLocation 3 Fields 3
+    field Au_ID Type 3 DefinedSize 4 Precision 10 NumericScale 255 Attributes 90
+    field Author Type 202 DefinedSize 50 Precision 255 NumericScale 255 Attributes 106
+    field Year Born Type 2 DefinedSize 2 Precision 5 NumericScale 255 Attributes 122
+    row L1 S'Jacobs, Russell' Null Status 8
+    row L2 S'Metzger, Philip W.' Null Status 8
+    row L3 S'Boddie, John' Null Status 8
+  jet.adtg opened (no connection): State 1 RecordCount 3 CursorType 3 LockType 4 CursorLocation 3 Fields 3
+    field Au_ID Type 3 DefinedSize 4 Precision 10 NumericScale 255 Attributes 90
+    field Author Type 202 DefinedSize 50 Precision 255 NumericScale 255 Attributes 106
+    field Year Born Type 2 DefinedSize 2 Precision 5 NumericScale 255 Attributes 122
+    row L1 S'Jacobs, Russell' Null Status 8
+    row L2 S'Metzger, Philip W.' Null Status 8
+    row L3 S'Boddie, John' Null Status 8
+  jet.xml opened (no connection, adCmdFile): State 1 RecordCount 3 CursorType 3 LockType 4 CursorLocation 3 Fields 3
+    field Au_ID Type 3 DefinedSize 4 Precision 10 NumericScale 255 Attributes 90
+    field Author Type 202 DefinedSize 50 Precision 255 NumericScale 255 Attributes 106
+    field Year Born Type 2 DefinedSize 2 Precision 5 NumericScale 255 Attributes 122
+    row L1 S'Jacobs, Russell' Null Status 8
+    row L2 S'Metzger, Philip W.' Null Status 8
+    row L3 S'Boddie, John' Null Status 8
+==== errors
+  ! save of a closed recordset: 3704 Operation is not allowed when the object is closed. [ADODB.Recordset]
+  ! open of a missing file: -2147287038 File C:\p64c\d_save64\none.xml cannot be found. [Microsoft OLEDB Persistence Provider]
+  ! open of a file that is not a recordset: -2147467259 Recordset cannot be created from the specified source. The source file or stream must contain Recordset data in XML or ADTG format. [Microsoft OLEDB Persistence Provider]
+end

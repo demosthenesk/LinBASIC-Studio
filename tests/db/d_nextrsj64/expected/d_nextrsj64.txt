@@ -53,4 +53,7 @@
 ==== a recordset of the program
   ! F next: 3251 Current provider does not support returning multiple recordsets from a single execution. [ADODB.Recordset]
   F next: ra -99 old 1 new Nothing same F
+==== a recordset saved and opened again (MSPersist)
+  ! P next: 3251 Current provider does not support returning multiple recordsets from a single execution. [ADODB.Recordset]
+  P next: ra -99 old 1 new Nothing same F
 end

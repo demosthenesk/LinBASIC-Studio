@@ -162,10 +162,18 @@ typedef struct ars {
     int ostpast;                        /* ... rows of it were let go (MoveFirst runs the statement again) */
     struct omulti *om;                  /* Phase 64 part 2: the results still to come of its statement (ado_next.inc) */
     struct oeof *eoferr;                /* ... an error that came after its rows: at the MoveNext to EOF (MSDASQL) */
+    char *persist;                      /* Phase 64 part 3: the file it was saved to / opened from (Save without one) */
+    int appended;                       /* ... defs: of Fields.Append (not of a provider's rows) */
+    int fab;                            /* ... a recordset of the program (Fields.Append, Open) or of a saved file: the
+                                         * fields' Precision, NumericScale, Attributes as defs has them (VB6 oracle d_save64) */
 } ars;
+static vbvar rs_save(ars *r, vb_i32 argc, vbvar *argv);                  /* (persist.inc) */
+static int persist_wanted(ars *r, vb_i32 argc, vbvar *argv);
+static vbvar rs_open_persist(ars *r, vb_i32 argc, vbvar *argv);
+static int fab_hold(void *ctx, struct drs *d, int op);
 
 typedef struct aflds { vbobjh h; vbobj rs; } aflds;
-typedef struct afld { vbobjh h; vbobj rs; int col; } afld;
+typedef struct afld { vbobjh h; vbobj rs; int col; int def; } afld;   /* def: a field appended, not open yet */
 typedef struct acmd { vbobjh h; vbobj cn; char *text, *name; int type, timeout, prepared; alist *params; } acmd;
 typedef struct apar { vbobjh h; char *name; int type, dir, size, attrs, prec, scale; vbvar value; } apar;
 
@@ -498,6 +506,12 @@ static int field_attrs(ars *r, int col)
     drs *v = VW(r);
     int t = ado_type(r, col);
     if ((r->odbc || r->exact) && r->defs && col < r->ndefs) return r->defs[col].attrs;
+    if (r->fab && r->memdb && r->defs && col < r->ndefs) { /* a recordset of the program: updatable, fixed (ADO 6.1) */
+        int t2 = r->defs[col].type;
+        int fixed = !(t2 == adVarChar || t2 == adVarWChar || t2 == adLongVarChar || t2 == adLongVarWChar ||
+                      t2 == adVarBinary || t2 == adLongVarBinary || t2 == adBSTR);
+        return r->defs[col].attrs | adFldUpdatable | (fixed ? adFldFixed : 0);
+    }
     if (r->memdb && r->defs && col < r->ndefs)
         return (r->defs[col].attrs | adFldUpdatable | adFldUnknownUpdatable) & ~adFldUpdatable;
     rcol *c = &v->cols[col];
@@ -1338,7 +1352,7 @@ static void rs_drop_rows(ars *r)
     free(r->orig_valid); r->orig_valid = 0;
     ot_free(r->ot); r->ot = 0;
     if (r->chaps) { for (int i = 0; i < r->ndefs; i++) chap_free(r->chaps[i]); free(r->chaps); r->chaps = 0; }
-    r->exact = 0;
+    r->exact = 0; r->fab = 0;
     r->odbc = 0; r->pdel = 0;
     batch_clear(r);
     odbc_stream_free(r);
@@ -1363,7 +1377,7 @@ static void rs_clear2(vbobj o)
     om_drop(r, 1);                              /* (the recordset Execute gave: ADO closes it, the output parameters come) */
     rs_drop_rows(r);
     if (r->cn) vb_orelease(r->cn);
-    free(r->source); free(r->sort); free(r->datamember);
+    free(r->source); free(r->sort); free(r->datamember); free(r->persist);
     if (r->datasource) vb_orelease(r->datasource);
     vb_vfree(&r->filter);
     for (int i = 0; i < r->ndefs; i++) free(r->defs[i].name);
@@ -1553,6 +1567,31 @@ static void cancel_batch(ars *r)
     int keepcur = v->cur, f;
     for (int i = r->nbat - 1; i >= 0; i--) {
         struct abatch *b = &r->bat[i];
+        if (b->op == 3 && r->memdb && r->view == r->base && b->old && b->row >= 0 && b->row < v->d->n && v->d->r[b->row].del) {
+            /* a row of memory deleted: back in its place (its rowid), as it was (VB6 oracle d_save64) */
+            rrow *w = &v->d->r[b->row];
+            sqlite3 *db = DB(r->db)->db;
+            jbuf s = { 0 };
+            jb_s(&s, "INSERT INTO lbrs VALUES (");
+            for (int c = 0; c < v->ncols; c++) jb_f(&s, c ? ", ?%d" : "?%d", c + 1);
+            jb_s(&s, ")");
+            sqlite3_stmt *st = 0;
+            if (sqlite3_prepare_v2(db, s.p, -1, &st, 0) == SQLITE_OK) {
+                for (int c = 0; c < v->ncols; c++) jet_bind(st, c + 1, b->old[c].vt == VT_EMPTY ? vb_v_null() : b->old[c], v->cols[c].type);
+                if (sqlite3_step(st) == SQLITE_DONE) {
+                    sqlite3_int64 nid = sqlite3_last_insert_rowid(db);
+                    char q[96];
+                    snprintf(q, sizeof q, "UPDATE lbrs SET rowid = %lld WHERE rowid = %lld", (long long)w->rid, (long long)nid);
+                    if (sqlite3_exec(db, q, 0, 0, 0) == SQLITE_OK) {
+                        for (int c = 0; c < v->ncols; c++) vb_vset(&w->v[c], b->old[c]);
+                        w->del = 0;
+                    }
+                }
+                sqlite3_finalize(st);
+            }
+            jb_free(&s);
+            continue;
+        }
         if (b->row < 0 || b->row >= v->d->n || v->d->r[b->row].del) continue;
         v->cur = b->row;
         if (b->op == 1) rs_member(r->view, "delete", VBM_METHOD, 0, 0, &f);
@@ -1623,7 +1662,10 @@ static const char *jet_ddl_type(int t, int size, char *buf, int cap)
     case adInteger: case adUnsignedInt: case adBigInt: return "LONG";
     case adCurrency: return "CURRENCY";
     case adSingle: return "SINGLE";
-    case adDouble: case adNumeric: case adDecimal: return "DOUBLE";
+    case adNumeric: case adDecimal:
+        if (size > 0) { snprintf(buf, (size_t)cap, "DECIMAL(%d,%d)", size & 0xFF, (size >> 8) & 0xFF); return buf; }
+        return "DOUBLE";
+    case adDouble: return "DOUBLE";
     case adDate: case adDBDate: case adDBTime: case adDBTimeStamp: return "DATETIME";
     case adLongVarChar: case adLongVarWChar: return "MEMO";
     case adBinary: case adVarBinary: return "BINARY";
@@ -1635,6 +1677,7 @@ static const char *jet_ddl_type(int t, int size, char *buf, int cap)
         return buf;
     }
 }
+static int mm_decimal;                         /* Phase 64 part 3: fabricated and persisted recordsets keep DECIMAL(p,s) */
 static int make_memory(ars *r, adef *defs, int n)
 {
     vbobj mdb = dao_memory_db();
@@ -1650,11 +1693,16 @@ static int make_memory(ars *r, adef *defs, int n)
         jb_s(&s, "["); jb_s(&s, defs[i].name);
         if (dup) jb_f(&s, "~%d", dup + 1);
         jb_s(&s, "] ");
-        jb_s(&s, jet_ddl_type(defs[i].type, defs[i].size, buf, sizeof buf));
+        int num = (defs[i].type == adNumeric || defs[i].type == adDecimal);   /* (DECIMAL(p,s) when a precision is set) */
+        jb_s(&s, jet_ddl_type(defs[i].type, num ? (mm_decimal && defs[i].prec > 0 && defs[i].prec <= 28 ? defs[i].prec | defs[i].scale << 8 : 0) :
+                              defs[i].size, buf, sizeof buf));
     }
     jb_s(&s, ")");
     long aff;
+    int ansi = jet_ansi;
+    jet_ansi = 1;                               /* (DECIMAL(p,s): Jet 4's ANSI SQL) */
     int e = dao_execute_qd(d, s.p, 0, &aff);
+    jet_ansi = ansi;
     jb_free(&s);
     if (e) { vb_err_clear_pending(); vb_orelease(mdb); raise(-2147467259, "Microsoft Cursor Engine", "Unspecified error"); return -1; }
     vbobj o = rs_open(d, "lbrs", dbOpenDynaset, 0, 0, 0, 0, 0);
@@ -1667,6 +1715,7 @@ static int make_memory(ars *r, adef *defs, int n)
         for (int i = 0; i < r->ndefs; i++) free(r->defs[i].name);
         free(r->defs);
         r->defs = malloc(sizeof(adef) * (size_t)(n ? n : 1));
+        r->appended = 0;
         for (int i = 0; i < n; i++) { r->defs[i] = defs[i]; r->defs[i].name = strdup(defs[i].name); }
         r->ndefs = n;
     }
@@ -1759,6 +1808,8 @@ static vbvar rs_open_core(ars *r, vb_i32 argc, vbvar *argv, acn **execd, acmd **
         vbobj so = vb_oid(vb_v2obj(src));
         if (so && so->cls == &vb_cls_ado_command) cmd = (acmd *)so;
     }
+    if (!cmd && persist_wanted(r, argc, argv))   /* a saved recordset: a file or a Stream (MSPersist, persist.inc) */
+        return rs_open_persist(r, argc, argv);
     /* the connection */
     if (!missing(argc, argv, 1)) {
         vbvar a = argv[1];
@@ -1789,7 +1840,12 @@ static vbvar rs_open_core(ars *r, vb_i32 argc, vbvar *argv, acn **execd, acmd **
         if (!r->ndefs) { raise(3709, SRC_RS, MSG_NOCONN); return vb_v_empty(); }
         r->cursorloc = adUseClient; r->cursortype = adOpenStatic;
         if (r->locktype == adLockReadOnly && missing(argc, argv, 3)) r->locktype = adLockBatchOptimistic;
-        if (make_memory(r, r->defs, r->ndefs)) return vb_v_empty();
+        mm_decimal = 1;
+        int mme = make_memory(r, r->defs, r->ndefs);
+        mm_decimal = 0;
+        if (mme) return vb_v_empty();
+        r->fab = 1;
+        DB(r->db)->remote = fab_hold; DB(r->db)->remote_ctx = r;   /* (a batch: its changes kept, Status, Save) */
         r->state = 1;
         go_first(VW(r));
         ev_opened(r);
@@ -2085,6 +2141,12 @@ static int set_field(ars *r, int col, vbvar val)
     ev_willchangefield(r);
     vbvar x = vb_v_letval(val);
     if (vb_errpend) return -1;
+    if (r->fab && r->memdb && r->defs && col < r->ndefs && (r->defs[col].type == adChar || r->defs[col].type == adWChar) &&
+        x.vt != VT_NULL && x.vt != VT_EMPTY && r->defs[col].size > 0 && r->defs[col].size < 8000) {
+        vbs s = vb_v2s(x);                      /* a fixed-length field of the program's own: padded (VB6 oracle d_save64) */
+        if (vb_errpend) return -1;
+        if (s.len < r->defs[col].size) x = vb_v_s(vb_scat(s, vb_space(r->defs[col].size - s.len)));
+    }
     if (rs_field_let(v, col, x)) {
         int jet = vb_err_number_pending();
         char *msg = strdup(vb_err_text_pending());
@@ -2231,6 +2293,20 @@ static vbvar fields_obj(ars *r)
     f->rs = (vbobj)r; vb_oaddref((vbobj)r);
     return retobj((vbobj)f);
 }
+/* the number of an appended field (before Open), or -1 */
+static int appended_of(ars *r, vbvar key)
+{
+    vbvar k = vb_v_letval(key);
+    if (k.vt == VT_BSTR) {
+        char *nm = vb_stoutf8(k.u.s);
+        for (int i = 0; i < r->ndefs; i++) if (!strcasecmp(r->defs[i].name, nm)) return i;
+        return -1;
+    }
+    vb_i32 save = vb_errpend;
+    vb_i32 i = vb_v2l(k);
+    if (vb_errpend && !save) { vb_err_clear_pending(); return -1; }
+    return i >= 0 && i < r->ndefs ? i : -1;
+}
 static vbvar field_obj(ars *r, int col)
 {
     afld *f = (afld *)vb_onew(&vb_cls_ado_field);
@@ -2312,9 +2388,17 @@ static vbvar rs_member2(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
         return retobj(r->cn);
     }
     if (!strcmp(name, "open")) return rs_open_m(r, argc, argv);
+    if (!strcmp(name, "save")) return rs_save(r, argc, argv);
     if (!strcmp(name, "fields") || !strcmp(name, "")) {
         if (argc == 0 || (kind == VBM_GET && !strcmp(name, "fields") && argc == 0)) return fields_obj(r);
         if (r->state != 1 && !r->ndefs) { raise(3265, SRC_FLDS, MSG_NOTFOUND); return vb_v_empty(); }
+        if (!is_open(r) && !set && r->appended) {   /* an appended field before Open: the Fields collection's */
+            int c = appended_of(r, argv[0]);
+            if (c < 0) { raise(3265, SRC_FLDS, MSG_NOTFOUND); return vb_v_empty(); }
+            vbvar fv = field_obj(r, c);
+            ((afld *)vb_oid(vb_v2obj(fv)))->def = 1;
+            return fv;
+        }
         if (!is_open(r)) { raise(3265, SRC_FLDS, MSG_NOTFOUND); return vb_v_empty(); }
         int c = col_of(r, argv[0], SRC_FLDS);
         if (c < 0) return vb_v_empty();
@@ -2566,6 +2650,13 @@ static vbvar flds_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
     if (!strcmp(name, "count")) return vb_v_l(flds_count(r));
     if (!strcmp(name, "item") || !strcmp(name, "")) {
         if (argc < 1) { vb_raise(450); return vb_v_empty(); }
+        if (!is_open(r) && r->ndefs && r->appended) {          /* an appended field before Open: its definition */
+            int c = appended_of(r, argv[0]);
+            if (c < 0) { raise(3265, SRC_FLDS, MSG_NOTFOUND); return vb_v_empty(); }
+            vbvar fv = field_obj(r, c);
+            ((afld *)vb_oid(vb_v2obj(fv)))->def = 1;
+            return fv;
+        }
         if (!is_open(r)) { raise(3265, SRC_FLDS, MSG_NOTFOUND); return vb_v_empty(); }
         int c = col_of(r, argv[0], SRC_FLDS);
         if (c < 0) return vb_v_empty();
@@ -2584,6 +2675,8 @@ static vbvar flds_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
         d->type = vb_v2l(argv[1]);
         d->size = along(argc, argv, 2, 0);
         d->attrs = along(argc, argv, 3, 0);
+        d->prec = d->scale = 0;
+        r->appended = 1;
         return vb_v_empty();
     }
     if (!strcmp(name, "delete")) {
@@ -2610,6 +2703,17 @@ static vbvar fld_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     *found = 1;
     if (r->chparent) chap_sync(r);
     if (r->pendmove && (!strcmp(name, "value") || !strcmp(name, ""))) { r->pendmove = 0; ev_movecomplete(r, adRsnMove); }
+    if (f->def && !is_open(r) && f->col < r->ndefs) {      /* an appended field before Open (Phase 64 part 3) */
+        adef *d = &r->defs[f->col];
+        int set = is_set(kind);
+        if (!strcmp(name, "precision")) { if (set) d->prec = vb_v2l(argv[argc - 1]); return set ? vb_v_empty() : vb_v_byte((vb_u8)d->prec); }
+        if (!strcmp(name, "numericscale")) { if (set) d->scale = vb_v2l(argv[argc - 1]); return set ? vb_v_empty() : vb_v_byte((vb_u8)d->scale); }
+        if (!strcmp(name, "name")) return vstr(d->name);
+        if (!strcmp(name, "type")) return vb_v_l(d->type);
+        if (!strcmp(name, "definedsize")) return vb_v_l(d->size);
+        if (!strcmp(name, "attributes")) return vb_v_l(d->attrs);
+        raise(3704, SRC_FLD, MSG_CLOSED); return vb_v_empty();
+    }
     if (!is_open(r)) { raise(3704, SRC_FLD, MSG_CLOSED); return vb_v_empty(); }
     drs *v = VW(r);
     int c = f->col;
@@ -2625,8 +2729,9 @@ static vbvar fld_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
     if (!strcmp(name, "definedsize")) return vb_v_l(defined_size(r, c));
     if (!strcmp(name, "attributes")) return vb_v_l(field_attrs(r, c));
     int dec = !((r->odbc || r->exact) && c < r->ndefs) && ado_type(r, c) == adNumeric && v->cols[c].numps;   /* a Decimal of the file: its own (d_jetdec) */
-    if (!strcmp(name, "precision")) return vb_v_byte((vb_u8)(dec ? v->cols[c].numps & 0xFF : (r->odbc || r->exact) && c < r->ndefs ? r->defs[c].prec : precision_of(ado_type(r, c))));
-    if (!strcmp(name, "numericscale")) return vb_v_byte((vb_u8)(dec ? (v->cols[c].numps >> 8) & 0xFF : (r->odbc || r->exact) && c < r->ndefs ? r->defs[c].scale : 255));
+    int own = r->fab && r->memdb && !r->odbc && !r->exact && r->defs && c < r->ndefs;   /* a recordset of the program (ADO 6.1) */
+    if (!strcmp(name, "precision")) return vb_v_byte((vb_u8)(own ? r->defs[c].prec : dec ? v->cols[c].numps & 0xFF : (r->odbc || r->exact) && c < r->ndefs ? r->defs[c].prec : precision_of(ado_type(r, c))));
+    if (!strcmp(name, "numericscale")) return vb_v_byte((vb_u8)(own ? r->defs[c].scale : dec ? (v->cols[c].numps >> 8) & 0xFF : (r->odbc || r->exact) && c < r->ndefs ? r->defs[c].scale : 255));
     if (!strcmp(name, "actualsize")) {
         vbvar x;
         if (cur_value(r, c, &x)) return vb_v_empty();
@@ -3099,6 +3204,7 @@ const vb_class vb_cls_ado_error = { "Error", sizeof(aerr), 0, 0, err_clear, 0, 0
 const vb_class vb_cls_ado_properties = { "Properties", sizeof(alist), 0, 0, alist_free, 0, 0, "item", alist_each_count, alist_each_item, 0, alist_member };
 
 #include "rds.inc"                      /* RDS: DataControl, DataSpace, DataFactory, the RDS Transport Protocol (Phase 41) */
+#include "persist.inc"                  /* Recordset.Save, MSPersist: ADTG and XML files and Streams (Phase 64 part 3) */
 
 /* CreateObject("ADODB.Connection") ... */
 vbobj ado_createobject(const char *progid)

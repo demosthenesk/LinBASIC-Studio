@@ -276,6 +276,12 @@ def main():
         if os.path.exists(ax):
             os.makedirs(os.path.join(r, "win32"), exist_ok=True)
             shutil.copy(ax, os.path.join(r, "win32"))
+        # the T-SQL Debugger's object called back by SQL Server (Phase 64 part 3): the 32-bit one, to register on the
+        # SQL Server machine (or here)
+        sd = os.path.join(SRC, "runtime", "win32", "lbsdicli.exe")
+        if os.path.exists(sd):
+            os.makedirs(os.path.join(r, "win32"), exist_ok=True)
+            shutil.copy(sd, os.path.join(r, "win32"))
         # the host of the add-ins compiled by VB6 (Phase 63): the package's own bitness, and the 32-bit one for the
         # 32-bit add-ins (all VB6 ones) in the 64-bit package
         for b in dict.fromkeys((t, "win32")):

@@ -27,3 +27,7 @@ $CC -O2 -g0 -Wall lbcomhost.c -lole32 -loleaut32 -luuid -lgdi32 -static -s -o "$
 # interfaces: lbaddinhost_tab.inc, made by mkaddinhost.py)
 python3 mkaddinhost.py >/dev/null && $CC -O2 -g0 -Wall -mwindows lbaddinhost.c -lole32 -loleaut32 -luuid -lws2_32 -lshell32 \
     -static -s -o "$OUT/lbaddinhost.exe" && echo "runtime/$OUT/lbaddinhost.exe built"
+# lbsdicli.exe: the T-SQL Debugger's object that SQL Server's debugging interface (SDI) calls back (Phase 64 part 3; 32-bit
+# programs of Windows on the SQL Server machine or on the client, both packages and the AppImage carry the win32 one)
+$CC -O2 -g0 -Wall -mwindows lbsdicli.c -lole32 -loleaut32 -luuid -lws2_32 -lshell32 -static -s -o "$OUT/lbsdicli.exe" \
+    && echo "runtime/$OUT/lbsdicli.exe built"

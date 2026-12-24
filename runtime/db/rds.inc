@@ -273,7 +273,16 @@ static vbvar tg_get_value(rr *r, const tgcol *c)
         return vb_v_d(sg & 0x80 ? -d : d);
     }
     case DBT_NUMERIC: {
-        rr_u8(r); int sc = (int)rr_u8(r), sg = (int)rr_u8(r); unsigned long long m = rr_u64(r); rr_u64(r);
+        rr_u8(r); int sc = (int)rr_u8(r), sg = (int)rr_u8(r); unsigned long long m = rr_u64(r), hi = rr_u64(r);
+        if (!hi && sc >= 0 && sc <= 28) {       /* a Decimal (as ADO gives it: d_save64) */
+            char dg[64], tx[80]; int n = snprintf(dg, sizeof dg, "%llu", m), k = 0;
+            if (!sg) tx[k++] = '-';
+            if (n <= sc) { tx[k++] = '0'; tx[k++] = '.'; for (int i = n; i < sc; i++) tx[k++] = '0'; memcpy(tx + k, dg, (size_t)n); k += n; }
+            else { memcpy(tx + k, dg, (size_t)(n - sc)); k += n - sc; if (sc) { tx[k++] = '.'; memcpy(tx + k, dg + n - sc, (size_t)sc); k += sc; } }
+            tx[k] = 0;
+            vbvar dv = vb_dec_from_ascii(tx);
+            if (dv.vt == VT_DECIMAL) return dv;
+        }
         double d = (double)m; for (int i = 0; i < sc; i++) d /= 10;
         return vb_v_d(sg ? d : -d);
     }
@@ -375,8 +384,10 @@ static void tg_write(rb *b, const tgram *g)
         rb_set16(b, at, (unsigned)(b->n - at - 2));
     }
     int nb = (tg_nnull(g) + 7) / 8;
+    for (int pass = 0; pass < 2; pass++)       /* the deleted rows first (VB6 oracle d_save64) */
     for (int k = 0; k < g->nrows; k++) {
         const tgrow *w = &g->rows[k];
+        if ((w->op == 3) != (pass == 0)) continue;
         if (w->op != 1) {                       /* the row as it was: the presence of its nullable values, the values */
             const vbvar *o = w->orig;
             rb_u8(b, 0x07);
@@ -386,6 +397,7 @@ static void tg_write(rb *b, const tgram *g)
                 if (o[c].vt != VT_NULL && o[c].vt != VT_EMPTY) m[bit / 8] |= (unsigned char)(0x80 >> (bit % 8));
                 bit++;
             }
+            for (; bit < nb * 8; bit++) m[bit / 8] |= (unsigned char)(0x80 >> (bit % 8));   /* (the bits past them: 1, VB6 oracle d_save64) */
             rb_put(b, m, (size_t)nb);
             for (int c = 0; c < g->ncols; c++)
                 if (!tg_nullable(&g->cols[c]) || (o[c].vt != VT_NULL && o[c].vt != VT_EMPTY)) tg_put_value(b, &g->cols[c], o[c]);
@@ -531,12 +543,23 @@ static void tg_cols_of(ars *r, tgram *g)
     drs *b = VW(r);                                        /* (the rows the batch speaks of: the view's) */
     g->ncols = b->ncols;
     g->cols = calloc((size_t)(g->ncols ? g->ncols : 1), sizeof(tgcol));
-    otarget *t = r->ot;
-    if (!t && !r->memdb && b->base) {                      /* a recordset of Jet: its base table, its key */
+    otarget *t = r->ot, *own_t = 0;
+    const char *one = 0;                                   /* (SELECT TOP n ... of one table: that table, d_save64) */
+    if (!t && !r->memdb && !b->base && !b->xbase && b->db) {
+        for (int i = 0; i < b->ncols; i++) {
+            if (!b->cols[i].stable) { one = 0; break; }
+            if (!one) one = b->cols[i].stable;
+            else if (strcasecmp(one, b->cols[i].stable)) { one = 0; break; }
+        }
+    }
+    if (!t && !r->memdb && (b->base || one)) {             /* a recordset of Jet: its base table, its key */
         ars tmp; memset(&tmp, 0, sizeof tmp);
+        if (one) b->base = (char *)one;
         jet_target(&tmp, DB(b->db), b);
+        if (one) b->base = 0;
         t = tmp.ot;
-        r->ot = t;
+        if (one) own_t = t;                     /* (for the TableGram only: such a cursor's changes go nowhere else) */
+        else r->ot = t;
     }
     if (t && t->table) g->table = strdup(t->table);
     for (int i = 0; i < g->ncols; i++) {
@@ -544,7 +567,7 @@ static void tg_cols_of(ars *r, tgram *g)
         c->name = strdup(r->memdb && r->defs && i < r->ndefs ? r->defs[i].name : b->cols[i].name);
         c->adtype = ado_type(r, i);
         c->size = defined_size(r, i);
-        int exact = (r->odbc || r->exact) && r->defs && i < r->ndefs;
+        int exact = (r->odbc || r->exact || r->fab) && r->defs && i < r->ndefs;   /* (fab: d_save64) */
         c->prec = exact ? r->defs[i].prec : precision_of(c->adtype);
         c->scale = exact ? r->defs[i].scale : 255;
         c->flags = field_attrs(r, i);
@@ -569,6 +592,7 @@ static void tg_cols_of(ars *r, tgram *g)
             vb_orelease((vbobj)td);
         }
     }
+    if (own_t) ot_free(own_t);
 }
 /* the rows: all (changes 0) or those changed (changes 1); with their changes kept by the batch */
 static void tg_rows_of(ars *r, tgram *g, int changes)
@@ -595,6 +619,7 @@ static void tg_rows_of(ars *r, tgram *g, int changes)
             for (int c = 0; c < g->ncols; c++) {
                 vb_vset(&w->now[c], cur[c]);
                 if (op == 1 && cur[c].vt == VT_EMPTY) vb_vset(&w->now[c], vb_v_null());
+                if (op == 1 && bt->dirty && !bt->dirty[c] && cur[c].vt == VT_NULL) vb_vset(&w->now[c], vb_v_empty());   /* (not given: d_save64) */
             }
             if (op == 2) {
                 w->dirty = calloc((size_t)g->ncols, sizeof(int));
@@ -602,7 +627,9 @@ static void tg_rows_of(ars *r, tgram *g, int changes)
             }
         }
     }
-    g->rowcount = changes ? -1 : g->nrows;
+    int live = 0;
+    for (int i = 0; i < g->nrows; i++) if (g->rows[i].op != 3) live++;
+    g->rowcount = changes ? -1 : live;           /* (the deleted rows not counted: d_save64) */
 }
 static void rds_tablegram(ars *r, rb *out, int changes)
 {

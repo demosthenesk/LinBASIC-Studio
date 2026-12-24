@@ -667,10 +667,28 @@ class AdoExecutor:
         while not rs.get("EOF"):
             rows.append([None if v is R.EMPTY else v for v in (x.get("Value") for x in items)])
             rs.call("MoveNext")
-        out.append(Result("rows", cols=[x.get("Name") for x in items], types=["?"] * n, rows=rows))
+        out.append(Result("rows", cols=[x.get("Name") for x in items], types=["?"] * n, rows=rows,
+                          sizes=[self._size(x) for x in items]))
         for x in items:
             x.release()
         f.release()
+
+    def _size(self, fld):
+        """the ODBC column size of an ADO Field (the width of its column in the output)"""
+        try:
+            t = fld.get("Type")
+            fixed = {3: 10, 2: 5, 16: 3, 17: 3, 11: 1, 20: 19, 4: 7, 5: 15, 72: 36}
+            if t in fixed:
+                return fixed[t]
+            if t == 6:
+                return 10 if fld.get("DefinedSize") == 4 else 19
+            if t in (14, 131):
+                return fld.get("Precision") or 18
+            if t in (7, 133, 134, 135):
+                return 16 if fld.get("DefinedSize") == 4 or fld.get("Precision") == 16 else 23
+            return min(int(fld.get("DefinedSize") or 0), 8000)
+        except (self.R.RtError, TypeError, ValueError):
+            return 0
 
     def batch(self, sql):
         R = self.R
@@ -753,6 +771,61 @@ def show_value(v):
     return str(v)
 
 
+# ---------------------------------------------------------------------------------------------------- the output
+# as VB6's T-SQL Debugger writes it (Phase 64 part 3, VB6 on XP with the debugger working): "Executing Query: {?= CALL
+# p (3, 'Fig', 0)}", the messages as "<SQLSTATE>: text", a result set as columns of their ODBC size (int 10,
+# varchar(30) 30) one space apart with a line of dashes under the names, an empty line before each result set and
+# before "Return Value =  6"; the OUTPUT parameters are not written.
+_STATES = {8134: "22012", 515: "23000", 547: "23000", 2627: "23000", 2601: "23000", 245: "22018", 8115: "22003",
+           220: "22003", 232: "22003", 241: "22007", 242: "22008", 295: "22007", 296: "22008"}
+
+
+def msg_line(r):
+    """a message of the server as VB6's debugger shows it (the ODBC SQLSTATE before the text)"""
+    if (r.severity or 0) <= 10:
+        state = "01000"
+    else:
+        state = _STATES.get(r.number or 0, "42000")
+    return f"{state}: {r.text}"
+
+
+def rows_lines(r, max_rows=500):
+    """the lines of a result set (the empty line before it included)"""
+    sizes = getattr(r, "sizes", None) or [len(show_value(v)) for v in (r.rows[0] if r.rows else [""] * len(r.cols))]
+    widths = [max(len(c or ""), min(int(s or 0), 255)) for c, s in zip(r.cols, sizes)]
+    out = ["", " ".join((c or "").ljust(w) for c, w in zip(r.cols, widths)).rstrip(),
+           " ".join("-" * w for w in widths)]
+    for row in r.rows[:max_rows]:
+        out.append(" ".join(show_value(v).ljust(w) for v, w in zip(row, widths)).rstrip())
+    if len(r.rows) > max_rows:
+        out.append("Resultset is too large and has been truncated.")
+    return out
+
+
+def call_text(name, params, values):
+    """the query of the Stored Procedure tab: {?= CALL p (3, 'Fig', 0)} (VB6), {?= CALL p } without parameters"""
+    if not params:
+        return f"{{?= CALL {name} }}"
+    vals = values or {}
+    if isinstance(vals, (list, tuple)):
+        vals = {p[0].lower(): v for p, v in zip(params, vals)}
+    else:
+        vals = {(k if k.startswith("@") else "@" + k).lower(): v for k, v in vals.items()}
+    out = []
+    for pn, typ, default, _o in params:
+        v = vals.get(pn.lower())
+        t = (typ or "").lower()
+        num = t.split("(")[0] in ("int", "smallint", "tinyint", "bigint", "bit", "real", "float", "money",
+                                  "smallmoney", "decimal", "numeric")
+        if v is None or v == "":
+            out.append("0" if num else "''")
+        elif num:
+            out.append(str(v))
+        else:
+            out.append("'" + str(v).replace("'", "''") + "'")
+    return f"{{?= CALL {name} ({', '.join(out)})}}"
+
+
 _DECL_MAP = {"text": "varchar(8000)", "ntext": "nvarchar(4000)", "image": "varbinary(8000)"}
 
 
@@ -801,6 +874,8 @@ class Session:
         self.error = None
         self.batches = []           # the batches sent (the tests read them)
         self.kind = None            # "proc" | "batch"
+        self.runtime = False        # 64d: the program's own call (VB6: "Runtime Mode", no output of its own)
+        self.mode_name = "client"   # (the server mode is tsqlsdi.ServerSession)
 
     # ------------------------------------------------------------------ output
     def out(self, text):
@@ -821,18 +896,11 @@ class Session:
                     for row in r.rows:
                         self.out(show_value(row[0]))
                     continue
-                self.out("\t".join(c or "" for c in r.cols))
-                for row in r.rows[:self.max_rows]:
-                    self.out("\t".join(show_value(v) for v in row))
-                if len(r.rows) > self.max_rows:
-                    self.out("Resultset is too large and has been truncated.")
-                self.out("")
-            elif r.kind == "msg":
-                if r.severity > 10:
-                    where = f", Procedure {frame.proc.name}, Line {frame.line}" if frame is not None and \
-                        not frame.proc.is_batch else ""
-                    self.out(f"Server: Msg {r.number}, Level {r.severity}, State {r.state}{where}")
-                self.out(r.text)
+                if not self.runtime:            # (64d, VB6's "Runtime Mode": the program reads the results)
+                    for ln in rows_lines(r, self.max_rows):
+                        self.out(ln)
+            elif r.kind == "msg" and not self.runtime:
+                self.out(msg_line(r))
         return frow
 
     def _batch(self, sql):
@@ -850,7 +918,7 @@ class Session:
             return self.procs[key]
         n = key.replace("'", "''")
         res = self._batch("SELECT c.text, OBJECTPROPERTY(o.id, 'ExecIsAnsiNullsOn'), OBJECTPROPERTY(o.id, "
-                          "'ExecIsQuotedIdentOn'), c.encrypted FROM sysobjects o, syscomments c WHERE c.id = o.id AND "
+                          "'ExecIsQuotedIdentOn'), c.encrypted, o.id FROM sysobjects o, syscomments c WHERE c.id = o.id AND "
                           f"o.id = OBJECT_ID(N'{n}') AND o.type = 'P' ORDER BY c.number, c.colid")
         rows = next((r.rows for r in res if r.kind == "rows"), [])
         if not rows or any(r[3] for r in rows):
@@ -862,6 +930,7 @@ class Session:
         except ParseError as e:
             raise DebugError(f"{key}: {e} (line {e.line})")
         pr.ansi_nulls, pr.quoted_ident = bool(rows[0][1]), bool(rows[0][2])
+        pr.procid = rows[0][4]
         self.procs[key] = pr
         return pr
 
@@ -987,6 +1056,8 @@ class Session:
         if pr is None:
             raise DebugError("We could not get the stored procedure text from SQL Server.")
         self.kind = "proc"
+        if not self.runtime:
+            self.out("Executing Query: " + call_text(pr.name, pr.params, values))
         self._begin()
         f = self._create_frame(pr)
         self.frames.append(f)
@@ -1049,7 +1120,8 @@ class Session:
             return []
         f = self.frames[-1] if level is None else self.frames[level - 1]
         out = []
-        for name, typ in f.all_vars:
+        # (VB6 / SQL Server's SDI: the parameters in order, then the variables in the reverse order of their DECLAREs)
+        for name, typ in [(p[0], p[1]) for p in f.proc.params] + list(reversed(f.proc.vars)):
             if name.lower() in f.declared:
                 out.append((name, typ, f.values.get(name.lower())))
         return out
@@ -1246,10 +1318,9 @@ class Session:
                 self._batch("SET IMPLICIT_TRANSACTIONS OFF")
             except DebugError:
                 pass
-        if not canceled and self.kind == "proc" and self.ret_value is not None:
+        if not canceled and self.kind == "proc" and self.ret_value is not None and not self.runtime:
+            self.out("")
             self.out(f"Return Value = {vb_str(self.ret_value)}")
-            for name, v in self.top_outputs:
-                self.out(f"{name} = {show_value(v)}")
         self.state = "done"
 
     # ------------------------------------------------------------------ values

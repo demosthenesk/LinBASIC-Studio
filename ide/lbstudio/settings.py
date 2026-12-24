@@ -74,6 +74,10 @@ DEFAULTS = {
     "tsql_breakpoints": {},  # the T-SQL Debugger's breakpoints: procedure name -> lines (VB6: its BreakPoints key)
     "tsql_font": "",  # its Options > Font... (QFont.toString)
     "tsql_colors": {},  # its Options > Colors (keyword, string, number, comment -> #rrggbb)
+    "tsql_server_mode": "auto",  # who steps (Phase 64 part 3): auto (the server when it can) | server | client
+    "tsql_sdi_where": "server",  # where lbsdicli.exe is registered: server (the SQL Server machine) | client (here)
+    "tsql_sdi_port": 47164,  # its TCP port
+    "tsql_sdi_machine": "",  # the machine named to sp_sdidebug ("": the server's name, or this computer's)
     "vmodeler_recent": [],  # Visual Modeler: the models opened last (.mdl)
     "vmodeler_re_skip_intro": False,  # Reverse Engineering Wizard: "Don't show this page in the future."
     "vmodeler_cg_skip_intro": False,  # Code Generation Wizard: "Don't show this page in the future."

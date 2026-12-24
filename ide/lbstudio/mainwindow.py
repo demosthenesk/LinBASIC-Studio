@@ -3163,7 +3163,7 @@ class MainWindow(QMainWindow):
             return None
         proc, values = call
         try:
-            w = TW.open_debugger(self, fields[0], proc=proc, values=values, safe=True)
+            w = TW.open_debugger(self, fields[0], proc=proc, values=values, safe=True, runtime=True)
         except Exception as e:                  # noqa: BLE001 (a debugger that cannot start: the call runs)
             self.message(str(e), "error")
             go()

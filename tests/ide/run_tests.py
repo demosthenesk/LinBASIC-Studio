@@ -14020,15 +14020,18 @@ def t_tsql64s(d):
                                     ("lbt64_outer", 16), ("lbt64_outer", 17)], [t[0] for t in trace]
     assert trace[0][1] == (3, "Fig", None, None, None, None), trace[0]
     assert trace[4][1] == (1, 0, None) and trace[6][1] == (1, 3, 2), (trace[4], trace[6])
-    assert trace[-1][1] == (3, "Fig", 15, 3, 6, "big"), trace[-1]
+    assert trace[-1][1] == (3, "Fig", 15, "big", 6, 3), trace[-1]      # (VB6: the variables in reverse order)
     assert (s.state, s.ret_value, s.top_outputs) == ("done", 6, [("@total", 15)])
-    out = s.output
-    assert out[:5] == ["total 15", "ItemID\tName\tQty", "4\tFig\t8", "", "Return Value =  6"] and out[5] == "@total = 15", out
+    out = s.output                                      # (Phase 64 part 3: VB6's output, VB-TESTS/DEV-64C)
+    assert out[0] == "Executing Query: {?= CALL lbt64_outer (3, '', 0)}" and out[1] == "01000: total 15", out
+    assert out[2] == "" and out[3].split() == ["ItemID", "Name", "Qty"] and out[4].split() == ["-" * 10, "-" * 30,
+                                                                                               "-" * 10], out
+    assert out[5].split() == ["4", "Fig", "8"] and out[5].index("Fig") == 11 and out[6:] == ["", "Return Value =  6"], out
     s.close()
     s = D.Session(D.open_executor(cs))                    # Safe Mode: the UPDATE was rolled back
     s.start_batch("select Qty from lbt64_items where Name = 'Fig'")
     s.go()
-    assert s.output[:2] == ["Qty", "7"], s.output
+    assert s.output[:4] == ["", "Qty", "----------", "7"], s.output
     s.close()
     s = D.Session(D.open_executor(cs))                    # a breakpoint in the nested procedure, Go, watch, @@
     s.start_proc("lbt64_outer", ["2", "Plum"])
@@ -14042,14 +14045,15 @@ def t_tsql64s(d):
     s.step_over()
     assert s.current == ("lbt64_outer", 5) and s.locals()[4] == ("@r", "int", 100)
     s.run_to_cursor("lbt64_outer", 14)
-    assert s.current == ("lbt64_outer", 14) and s.locals()[5] == ("@msg", "varchar(40)", "big")
+    assert s.current == ("lbt64_outer", 14) and s.locals()[3] == ("@msg", "varchar(40)", "big")
     s.stop()
     assert s.state == "done" and s.output[-1] == "Debugging session canceled."
     s.close()
     s = D.Session(D.open_executor(cs))                    # GOTO, a label
     s.start_proc("lbt64_count")
     s.go()
-    assert s.output == ["Cnt", "4", "", "Return Value =  4"], s.output
+    assert s.output == ["Executing Query: {?= CALL lbt64_count }", "", "Cnt", "----------", "4", "",
+                        "Return Value =  4"], s.output
     s.close()
     # the connection of a Windows login: the runtime's ADO (Phase 64 part 2) - every result set (NextRecordset), PRINT
     # and RAISERROR from Connection.Errors; the results after an error lost as with VB6's ADO, the frame read again
@@ -14078,11 +14082,12 @@ def t_tsql64s(d):
         outs[name] = (steps, out1, list(s.output))
         s.close()
     assert outs["ado"] == outs["tds"], outs
-    assert outs["ado"][1][:5] == ["total 15", "ItemID\tName\tQty", "4\tFig\t8", "", "Return Value =  6"], outs["ado"][1]
-    assert "Divide by zero error encountered." in outs["ado"][2] and "after" in outs["ado"][2], outs["ado"][2]
+    assert outs["ado"][1][1] == "01000: total 15" and outs["ado"][1][-1] == "Return Value =  6", outs["ado"][1]
+    assert "22012: Divide by zero error encountered." in outs["ado"][2] and "01000: after" in outs["ado"][2], outs["ado"][2]
     # the window: Add-Ins > T-SQL Debugger..., Stored Procedure, Execute
     w = MainWindow()
     w.show()
+    w.S["tsql_server_mode"] = "client"                  # (the server mode: t_tsql64r)
     try:
         ds, user, pwd = (os.environ["LBVC_SQLSERVER"].split(";") + ["", ""])[:3]
         b = TW.BatchDialog(w)
@@ -14112,7 +14117,7 @@ def t_tsql64s(d):
         dw.step_into()
         assert dw.current_line() == 7
         rows = [(dw.locals_tbl.item(r, 0).text(), dw.locals_tbl.item(r, 1).text()) for r in range(dw.locals_tbl.rowCount())]
-        assert rows == [("@n", "3"), ("@name", "Fig"), ("@total", "0"), ("@i", "0"), ("@r", "NULL"), ("@msg", "NULL")], rows
+        assert rows == [("@n", "3"), ("@name", "Fig"), ("@total", "0"), ("@msg", ""), ("@r", ""), ("@i", "0")], rows
         dw.show_proc("lbt64_inner")
         dw.toggle_breakpoint(5)
         assert w.S["tsql_breakpoints"]["lbt64_inner"] == [5]
@@ -14123,8 +14128,8 @@ def t_tsql64s(d):
         g = [(dw.globals_tbl.item(r, 0).text(), dw.globals_tbl.item(r, 1).text()) for r in range(dw.globals_tbl.rowCount())]
         assert g == [("@z + 1", "3"), ("@@NESTLEVEL", "2"), ("", "")], g
         cs_dlg = dw.call_stack()
-        assert [cs_dlg.list.item(i).text() for i in range(cs_dlg.list.count())] == ["lbt64_inner  Line 5",
-                                                                                     "lbt64_outer  Line 8"]
+        stk = [cs_dlg.list.item(i).text() for i in range(cs_dlg.list.count())]     # (VB6: "<id>, <name> (<line - 1>)")
+        assert len(stk) == 2 and stk[0].endswith(", lbt64_inner (4)") and stk[1].endswith(", lbt64_outer (7)"), stk
         dw.show_level(1)
         assert dw.current_line() == 8 and dw.shown_proc().name == "lbt64_outer"
         dw.clear_breakpoints()
@@ -14158,7 +14163,110 @@ def t_tsql64s(d):
         assert "Return Value =  2" in dw2.output.toPlainText()
         dw2.close()
     finally:
+        w.S["tsql_server_mode"] = "auto"
         done(w)
+
+
+def t_tsql64r(d):
+    """the T-SQL Debugger's server mode (Phase 64 part 3): SQL Server steps the procedure itself (sp_sdidebug + SDI.DLL
+    in its Binn folder, the service under a user account) and calls back LinBASIC Studio's own lbsdicli.exe registered
+    on the SQL Server machine (LBVC_SQLSERVER and LBVC_SDIRELAY=1 when the server has them): the first stop, Step into
+    the nested procedure, a TRIGGER stepped into, the call stack, a variable changed through SetLocalsAndParams,
+    GetGlobal, a breakpoint and Go, Step Over, Run to Cursor, Stop Debugging, the output as the client mode's (VB6's),
+    the window in "server" mode; "auto" falls back to the client mode when the server cannot"""
+    cs = _tsql_server()
+    if cs is None or os.environ.get("LBVC_SDIRELAY") != "1":
+        print("     (no LBVC_SQLSERVER / LBVC_SDIRELAY=1: not run)")
+        return
+    _tsql_setup(cs)
+    from lbstudio import tsqldbg as D, tsqlwin as TW, tsqlsdi as SD, tdsclient as T
+    h = T.parse_connect(cs)
+    c = T.TdsConnection(*h[:5])
+    for b in ("if object_id('lbt64_log') is not null drop table lbt64_log",
+              "create table lbt64_log (n int null, q int null)",
+              "create trigger lbt64_trg on lbt64_items for update as\n\tdeclare @k int, @q int\n"
+              "\tselect @k = count(*), @q = max(Qty) from inserted\n\tinsert lbt64_log values (@k, @q)"):
+        assert not [r for r in c.batch(b) if r.kind == "msg" and r.severity > 10], b
+    try:
+        # the variables' bytes of SDI (decode / encode: int, varchar, money, datetime, decimal, NULL)
+        import datetime
+        import decimal
+        raw = bytes([2, 0, 0, 0, 2, 0, 64, 110, 5, 0, 0, 0, 4, 0, 3, 0, 0, 0, 10, 0, 2, 0, 0, 0, 4, 0, 64, 109, 115, 103,
+                     11, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0])
+        vs = SD.decode_vars(raw)
+        assert [(v.name, v.type, v.value, v.kind) for v in vs] == [("@n", "int", 3, 2), ("@msg", "varchar", None, 1)]
+        assert SD.decode_vars(SD.encode_var(vs[0], "77"))[0].value == 77
+        for code, x, text, want in ((25, 0x0413, "12.3456", decimal.Decimal("12.3456")),
+                                    (27, 0x0317, "2026-12-24 17:45:01.123", datetime.datetime(2026, 12, 24, 17, 45, 1, 123000)),
+                                    (9, 0x0209, "-1234.56", decimal.Decimal("-1234.56")), (11, 0, "Fig", "Fig"),
+                                    (23, 0, "\u0394", "\u0394"), (5, 10, "NULL", None)):
+            v = SD.Var("@v", code, None, x, 1)
+            assert SD.decode_vars(SD.encode_var(v, text))[0].value == want, (code, text)
+        # the engine: lbt64_outer stepped by the server
+        s = SD.ServerSession(cs)
+        s.start_proc("lbt64_outer", {"@n": "3"})
+        trace = []
+        while s.state == "break":
+            trace.append(s.current)
+            if s.current == ("lbt64_inner", 4) and len(trace) < 6:
+                assert s.call_stack() == [("lbt64_inner", 4), ("lbt64_outer", 8)], s.call_stack()
+                assert s.locals() == [("@x", "int", 1), ("@y", "int", 0), ("@z", "int", None)], s.locals()
+                assert s.global_value("@@rowcount") is None             # (SQL Server 7's SDI answers NULL: VB6 too)
+            s.step_into()
+        assert trace[:5] == [("lbt64_outer", 4), ("lbt64_outer", 5), ("lbt64_outer", 7), ("lbt64_outer", 8),
+                             ("lbt64_inner", 4)], trace
+        assert ("lbt64_trg", 3) in trace and trace[trace.index(("lbt64_trg", 3)) - 1] == ("lbt64_outer", 15), trace
+        assert (s.state, s.ret_value) == ("done", 6)
+        srv_out = list(s.output)
+        s.close()
+        cl = D.Session(D.open_executor(cs))
+        cl.start_proc("lbt64_outer", {"@n": "3"})
+        cl.go()
+        assert srv_out == cl.output, (srv_out, cl.output)     # (the same output as the client mode: VB6's)
+        cl.close()
+        s = SD.ServerSession(cs)                            # a breakpoint, a variable changed, Step Over, Run to Cursor
+        s.toggle_breakpoint("lbt64_inner", 6)
+        s.start_proc("lbt64_outer", ["2", "Plum"])
+        s.go()
+        assert s.current == ("lbt64_inner", 6) and s.locals()[2] == ("@z", "int", 2), (s.current, s.locals())
+        s.set_local("@z", "100")
+        s.clear_breakpoints()
+        s.step_over()
+        assert s.current == ("lbt64_outer", 5) and s.locals()[4] == ("@r", "int", 100), (s.current, s.locals())
+        s.run_to_cursor("lbt64_outer", 14)
+        assert s.current == ("lbt64_outer", 14) and s.locals()[3] == ("@msg", "varchar", "big"), s.locals()
+        s.stop()
+        assert s.state == "done" and "Debugging session canceled." in s.output
+        s.close()
+        # the window in "server" mode; "auto" with a machine where lbsdicli.exe is not: the client mode
+        w = MainWindow()
+        w.show()
+        try:
+            w.S["tsql_server_mode"] = "server"
+            dw = TW.open_debugger(w, cs, proc="lbt64_outer", values={"@n": "1"})
+            assert dw.session.mode_name == "server" and dw.session.state == "break" and dw.current_line() == 4
+            assert dw.st_mode.text() == "AutoRollback Mode" and "server" in dw.st_conn.toolTip()
+            dw.step_into()
+            rows = [(dw.locals_tbl.item(r, 0).text(), dw.locals_tbl.item(r, 1).text()) for r in range(dw.locals_tbl.rowCount())]
+            assert rows == [("@n", "1"), ("@name", "Fig"), ("@total", "0"), ("@msg", ""), ("@r", ""), ("@i", "0")], rows
+            dw.globals_tbl.item(0, 0).setText("@@trancount")
+            assert dw.globals_tbl.item(0, 1).text() == ""                # (NULL from SDI: an empty cell, VB6)
+            dw.go()
+            assert dw.st_msg.text() == TW.ST_DONE and "Return Value =  2" in dw.output.toPlainText()
+            dw.close()
+            w.S["tsql_server_mode"], w.S["tsql_sdi_port"] = "auto", 1
+            dw = TW.open_debugger(w, cs, proc="lbt64_count")
+            assert dw.session.mode_name == "client" and dw.sdi_error and dw.session.state == "break"
+            dw.go()
+            assert "Return Value =  4" in dw.output.toPlainText()
+            dw.close()
+        finally:
+            w.S["tsql_server_mode"], w.S["tsql_sdi_port"] = "auto", 47164
+            done(w)
+    finally:
+        c.batch("drop trigger lbt64_trg")
+        c.batch("drop table lbt64_log")
+        c.close()
 
 
 TSQL64D = """Sub Main()
@@ -14192,6 +14300,7 @@ def t_tsql64d(d):
     os.environ["LBSTUDIO_NO_EC"] = "1"
     w = MainWindow()
     w.show()
+    w.S["tsql_server_mode"] = "client"                  # (the server mode: t_tsql64r)
     try:
         w.tsql_loaded = True
         w.apply_addins()
@@ -14229,9 +14338,11 @@ def t_tsql64d(d):
         dw = w.tsql_windows[-1]
         assert dw.session.state == "break" and dw.session.safe and dw.current_line() == 4
         assert dw.session.locals()[:2] == [("@n", "int", 2), ("@name", "varchar(30)", "Pear")]
+        assert dw.st_mode.text() == "Runtime Mode" and dw.output.toPlainText() == ""     # (VB6: nothing written)
         dw.step_into()
         dw.go()
-        assert "Return Value =  4" in dw.output.toPlainText()
+        assert dw.session.ret_value == 4 and dw.output.toPlainText() == ""
+        pump_until(lambda: not dw.isVisible())          # (VB6: the window closes itself at the end)
         pump_until(lambda: len(breaks) >= 2 and w.runner.state == "break")
         assert breaks[1][1:] == (5, "step"), (breaks, dets)
         w.run_start()
@@ -14240,9 +14351,10 @@ def t_tsql64d(d):
         dw.close()
     finally:
         os.environ.pop("LBSTUDIO_NO_EC", None)
+        w.S["tsql_server_mode"] = "auto"
         done(w)
 
-TESTS = {"t_tsql64": t_tsql64, "t_tsql64s": t_tsql64s, "t_tsql64d": t_tsql64d, "t_cmdbars3p": t_cmdbars3p, "t_smartind3pw": t_smartind3pw, "t_codewin63c": t_codewin63c, "t_vb4ev63cw": t_vb4ev63cw, "t_dispid63c": t_dispid63c, "t_vb4tpl63c": t_vb4tpl63c, "t_comaddin63bw": t_comaddin63bw, "t_codemodule63b": t_codemodule63b, "t_addins63b": t_addins63b, "t_comaddin63": t_comaddin63, "t_members63": t_members63, "t_comaddin63w": t_comaddin63w, "t_msaddins63w": t_msaddins63w, "t_frx62": t_frx62, "t_ax62w": t_ax62w, "t_axreg62w": t_axreg62w, "t_dhtml61": t_dhtml61, "t_dhtml61w": t_dhtml61w, "t_udoc61w": t_udoc61w, "t_dhtml61w64": t_dhtml61w64, "t_vcm60": t_vcm60, "t_vcm60b": t_vcm60b, "t_vmod60": t_vmod60, "t_vmod60b": t_vmod60b, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
+TESTS = {"t_tsql64": t_tsql64, "t_tsql64s": t_tsql64s, "t_tsql64d": t_tsql64d, "t_tsql64r": t_tsql64r, "t_cmdbars3p": t_cmdbars3p, "t_smartind3pw": t_smartind3pw, "t_codewin63c": t_codewin63c, "t_vb4ev63cw": t_vb4ev63cw, "t_dispid63c": t_dispid63c, "t_vb4tpl63c": t_vb4tpl63c, "t_comaddin63bw": t_comaddin63bw, "t_codemodule63b": t_codemodule63b, "t_addins63b": t_addins63b, "t_comaddin63": t_comaddin63, "t_members63": t_members63, "t_comaddin63w": t_comaddin63w, "t_msaddins63w": t_msaddins63w, "t_frx62": t_frx62, "t_ax62w": t_ax62w, "t_axreg62w": t_axreg62w, "t_dhtml61": t_dhtml61, "t_dhtml61w": t_dhtml61w, "t_udoc61w": t_udoc61w, "t_dhtml61w64": t_dhtml61w64, "t_vcm60": t_vcm60, "t_vcm60b": t_vcm60b, "t_vmod60": t_vmod60, "t_vmod60b": t_vmod60b, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir,

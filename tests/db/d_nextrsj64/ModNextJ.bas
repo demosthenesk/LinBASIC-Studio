@@ -125,6 +125,20 @@ Sub Main()
     rs.Update
     NextOf rs, "F"
 
+    Out "==== a recordset saved and opened again (MSPersist)"
+    Set rs = New ADODB.Recordset
+    rs.Fields.Append "n", adInteger
+    rs.Open
+    rs.AddNew "n", 1
+    rs.Update
+    If Dir(App.Path & "\nx.xml") <> "" Then Kill App.Path & "\nx.xml"
+    rs.Save App.Path & "\nx.xml", 1
+    ChkE "save"
+    Set rs = New ADODB.Recordset
+    rs.Open App.Path & "\nx.xml", "Provider=MSPersist", , , adCmdFile
+    ChkE "open"
+    NextOf rs, "P"
+
     Out "end"
     CloseOut
 End Sub

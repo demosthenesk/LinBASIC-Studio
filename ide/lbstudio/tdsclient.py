@@ -28,7 +28,7 @@ class TdsError(Exception):
 
 class Result:
     __slots__ = ("kind", "cols", "types", "rows", "number", "severity", "state", "text", "line", "proc", "count",
-                 "status", "value")
+                 "status", "value", "sizes")
 
     def __init__(self, kind, **kw):
         self.kind = kind
@@ -102,6 +102,27 @@ _EPOCH = datetime.datetime(1900, 1, 1)
 
 class _Col:
     __slots__ = ("name", "type", "size", "prec", "scale")
+
+
+# the column size of ODBC (SQL_DESC_LENGTH: the characters of a string, the digits of a number) - the width of a
+# column in the output of VB6's T-SQL Debugger (Phase 64 part 3: int 10, varchar(30) 30)
+_SIZES = {"tinyint": 3, "smallint": 5, "int": 10, "bigint": 19, "bit": 1, "real": 7, "float": 15, "money": 19,
+          "smallmoney": 10, "datetime": 23, "smalldatetime": 16, "uniqueidentifier": 36}
+
+
+def col_size(c):
+    name = TYPE_NAMES.get(c.type, "?")
+    if name in ("decimal", "numeric"):
+        return c.prec or 18
+    if name == "int" and c.type == 0x26:
+        return {1: 3, 2: 5, 4: 10, 8: 19}.get(c.size, 10)
+    if name in ("float", "money", "datetime") and c.type in (0x6D, 0x6E, 0x6F):
+        return {"float": {4: 7}, "money": {4: 10}, "datetime": {4: 16}}[name].get(c.size, _SIZES[name])
+    if name in _SIZES:
+        return _SIZES[name]
+    if name in ("nchar", "nvarchar", "ntext"):
+        return min(c.size // 2, 4000)
+    return min(c.size, 8000)
 
 
 class TdsConnection:
@@ -271,7 +292,7 @@ class TdsConnection:
                         c.name = r.bvar()
                         cols.append(c)
                 cur = Result("rows", cols=[c.name for c in cols], types=[TYPE_NAMES.get(c.type, "?") for c in cols],
-                             rows=[])
+                             rows=[], sizes=[col_size(c) for c in cols])
                 out.append(cur)
             elif tok == 0xD1:               # ROW
                 cur.rows.append([self._value(r, c) for c in cols])

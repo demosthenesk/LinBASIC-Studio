@@ -161,7 +161,7 @@ class Margin(QWidget):
 class DebuggerWindow(QMainWindow):
     """the T-SQL Debugger (one session): open with a procedure (and the values of its parameters) or a batch"""
 
-    def __init__(self, main, connect, proc=None, values=None, batch=None, executor=None, safe=None):
+    def __init__(self, main, connect, proc=None, values=None, batch=None, executor=None, safe=None, runtime=False):
         super().__init__(main if isinstance(main, QWidget) else None)
         self.setWindowFlag(Qt.WindowType.Window, True)
         self.main = main
@@ -170,12 +170,14 @@ class DebuggerWindow(QMainWindow):
         self.connect, self.proc_name, self.values, self.batch_text = connect, proc, values, batch
         self.ex = executor
         self.force_safe = safe
+        self.runtime = runtime                  # 64d: a program's call (VB6: "Runtime Mode", no output of its own)
+        self.sdi_error = None                   # (why the server mode did not start, in "auto")
         self.on_finished = None                 # (a call of the program: it goes on when the debugging ends)
         self.session = None
         self.view_proc = None                   # the procedure shown (the combo)
         self.view_level = None                  # a frame of the Call Stack shown
         self.colors = {"keyword": "#0000c0", "string": "#ff0000", "number": "#ff8000", "comment": "#008000",
-                       "current": "#ffff00", "breakpoint": "#800000"}
+                       "current": "#00ffff", "breakpoint": "#800000"}   # (VB6: the next statement on cyan)
         self.colors.update(self.S.get("tsql_colors", {}) if hasattr(self.S, "get") else {})
         self.setWindowTitle(TITLE)
         self.setWindowIcon(tsql_icon(32))
@@ -329,12 +331,15 @@ class DebuggerWindow(QMainWindow):
         self.output.clear()
         self._status(ST_EXEC)
         try:
-            if self.ex is None:                 # (T-SQL Debugging Options: the login timeout, milliseconds)
+            if self.ex is None and not self._server_wanted():   # (the login timeout of the Options, milliseconds)
                 ms = int(self.S.get("tsql_login_timeout", 10000)) if hasattr(self.S, "get") else 10000
                 self.ex = D.open_executor(self.connect, timeout=max(1, ms // 1000))
             safe = self.a_safe.isChecked() if self.force_safe is None else self.force_safe
             rows = int(self.S.get("tsql_max_rows", 500)) if hasattr(self.S, "get") else 500
+            if self._start_server(safe, rows):
+                return True
             self.session = D.Session(self.ex, safe=safe, max_rows=rows, on_output=self._out)
+            self.session.runtime = self.runtime
             self._load_breakpoints()
             if self.batch_text is not None:
                 self.session.start_batch(self.batch_text)
@@ -351,7 +356,65 @@ class DebuggerWindow(QMainWindow):
             self._status(str(e))
             self._update()
             return False
-        self.st_mode.setText("AutoRollback Mode" if self.session.safe else "")
+        self._mode_text()
+        self.view_proc = None
+        self._update()
+        return True
+
+    def _mode_text(self):
+        """the third panel of the status bar: "Runtime Mode" (a program's call, 64d) or "AutoRollback Mode" (VB6)"""
+        s = self.session
+        self.st_mode.setText("Runtime Mode" if self.runtime else ("AutoRollback Mode" if s is not None and s.safe else ""))
+        self.st_conn.setToolTip("Stepped by SQL Server (server mode)" if getattr(s, "mode_name", "") == "server" else
+                                "Stepped by LinBASIC Studio (client mode)")
+
+    def _setting(self, key, default):
+        return self.S.get(key, default) if hasattr(self.S, "get") else default
+
+    def _server_wanted(self):
+        return self.batch_text is None and self._setting("tsql_server_mode", "auto") in ("auto", "server")
+
+    def _start_server(self, safe, rows):
+        """the server mode (tsqlsdi): SQL Server steps the procedure; True when it runs. In "auto" mode a server
+        that cannot (no SDI.DLL, a LocalSystem service, no lbsdicli.exe ...) leaves it to the client mode."""
+        if not self._server_wanted():
+            return False
+        from . import tsqlsdi as SD
+        from PyQt6.QtWidgets import QApplication
+        mode = self._setting("tsql_server_mode", "auto")
+        ms = int(self._setting("tsql_login_timeout", 10000))
+        try:
+            s = SD.ServerSession(self.connect, safe=safe, max_rows=rows, on_output=self._out,
+                                 where=self._setting("tsql_sdi_where", "server"),
+                                 port=int(self._setting("tsql_sdi_port", SD.DEFAULT_PORT) or SD.DEFAULT_PORT),
+                                 machine=self._setting("tsql_sdi_machine", ""), timeout=max(1, ms // 1000),
+                                 pump=QApplication.processEvents)
+        except SD.SdiUnavailable as e:
+            if mode == "server":
+                raise D.DebugError(str(e))
+            self.sdi_error = str(e)
+            if self.ex is None:
+                self.ex = D.open_executor(self.connect, timeout=max(1, ms // 1000))
+            return False
+        s.runtime = self.runtime
+        self.session = s
+        self._load_breakpoints()
+        try:
+            s.start_proc(self.proc_name, self.values)
+        except SD.SdiUnavailable as e:
+            s.close()
+            self.session = None
+            if mode == "server":
+                raise D.DebugError(str(e))
+            self.sdi_error = str(e)
+            if self.ex is None:
+                self.ex = D.open_executor(self.connect, timeout=max(1, ms // 1000))
+            return False
+        names = [s.norm(self.proc_name)] + s.dependencies(self.proc_name)
+        self.combo.clear()
+        self.combo.addItems(names)
+        self.st_conn.setText("Connected")
+        self._mode_text()
         self.view_proc = None
         self._update()
         return True
@@ -434,11 +497,12 @@ class DebuggerWindow(QMainWindow):
         line = self.current_line()
         sel = []
         if line:
-            es = QTextEdit.ExtraSelection()
+            es = QTextEdit.ExtraSelection()             # (VB6: from the line's first column to its text's end)
             es.format.setBackground(QColor(self.colors["current"]))
-            es.format.setProperty(QTextFormat.Property.FullWidthSelection, True)
-            c = QTextCursor(self.code.document().findBlockByNumber(line - 1))
-            es.cursor = c
+            blk = self.code.document().findBlockByNumber(line - 1)
+            c = QTextCursor(blk)
+            es.cursor = QTextCursor(blk)
+            es.cursor.setPosition(blk.position() + len(blk.text().rstrip()), QTextCursor.MoveMode.KeepAnchor)
             sel.append(es)
             self.code.setTextCursor(c)
             self.code.ensureCursorVisible()
@@ -454,7 +518,7 @@ class DebuggerWindow(QMainWindow):
         for r, (name, _t, v) in enumerate(rows):
             a = QTableWidgetItem(name)
             a.setFlags(a.flags() & ~Qt.ItemFlag.ItemIsEditable)
-            b = QTableWidgetItem(D.show_value(v))
+            b = QTableWidgetItem("" if v is None else D.show_value(v))      # (VB6: NULL is an empty cell)
             self.locals_tbl.setItem(r, 0, a)
             self.locals_tbl.setItem(r, 1, b)
         self.locals_tbl.blockSignals(False)
@@ -464,11 +528,14 @@ class DebuggerWindow(QMainWindow):
                 self._status(ST_WAIT)
             elif s.state == "done":
                 self._status(ST_DONE)
-                self.st_mode.setText("AutoRollback Mode" if s.safe else "")
+                self._mode_text()
             elif s.state == "error":
                 self._status(s.error or "")
             if s.state in ("done", "error"):
                 self.finished()
+                if s.state == "done" and self.runtime:     # (VB6, Runtime Mode: the window closes at the end)
+                    from PyQt6.QtCore import QTimer
+                    QTimer.singleShot(0, self.close)
 
     def finished(self):
         """the end of the debugging: the program that called the procedure goes on (once)"""
@@ -495,10 +562,8 @@ class DebuggerWindow(QMainWindow):
             val = ""
             if name and self.session is not None and self.session.state == "break":
                 try:
-                    if name.startswith("@@"):
-                        val = D.show_value(self.session.global_value(name))
-                    else:
-                        val = D.show_value(self.session.watch(name))
+                    gv = self.session.global_value(name) if name.startswith("@@") else self.session.watch(name)
+                    val = "" if gv is None else D.show_value(gv)
                 except D.DebugError as e:
                     val = str(e)
             elif name:
@@ -678,8 +743,10 @@ class CallStackDialog(QDialog):
         self.list = QListWidget()
         s = win.session
         n = len(s.frames)
+        ids = [getattr(f.proc, "procid", 0) or 0 for f in reversed(s.frames)]
         for k, (name, line) in enumerate(s.call_stack()):
-            self.list.addItem(f"{name}  Line {line}")
+            pid = ids[k] if k < len(ids) else 0          # (VB6: "213575799, lbt_inner (3)" - the line counted from 0)
+            self.list.addItem(f"{pid}, {name} ({max(0, line - 1)})" if pid else f"{name} ({max(0, line - 1)})")
             self.list.item(k).setData(Qt.ItemDataRole.UserRole, n - k)
         self.list.itemDoubleClicked.connect(lambda it: self.win.show_level(it.data(Qt.ItemDataRole.UserRole)))
         v.addWidget(self.list)
@@ -782,6 +849,33 @@ class OptionsDialog(QDialog):
         g.addWidget(self.rows, 2, 1)
         g.addWidget(QLabel("Login &Timeout value for retrieving stored\nprocedure text:"), 3, 0)
         g.addWidget(self.timeout, 3, 1)
+        # LinBASIC Studio's own (Phase 64 part 3): who steps the procedure
+        self.mode = QComboBox()
+        self.mode.addItems(["Automatic (SQL Server when it can)", "SQL Server (sp_sdidebug)", "LinBASIC Studio"])
+        self.mode.setCurrentIndex({"auto": 0, "server": 1, "client": 2}.get(S.get("tsql_server_mode", "auto"), 0))
+        self.where = QComboBox()
+        self.where.addItems(["The SQL Server computer", "This computer"])
+        self.where.setCurrentIndex(1 if S.get("tsql_sdi_where", "server") == "client" else 0)
+        self.port = QLineEdit(str(S.get("tsql_sdi_port", 47164)))
+        self.port.setMaximumWidth(72)
+        self.port.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.machine = QLineEdit(str(S.get("tsql_sdi_machine", "") or ""))
+        lab = QLabel("&Debugging done by:")
+        lab.setBuddy(self.mode)
+        g.addWidget(lab, 4, 0)
+        g.addWidget(self.mode, 4, 1)
+        lab = QLabel("lbsdicli.exe registered on:")
+        lab.setBuddy(self.where)
+        g.addWidget(lab, 5, 0)
+        g.addWidget(self.where, 5, 1)
+        lab = QLabel("Its &port:")
+        lab.setBuddy(self.port)
+        g.addWidget(lab, 6, 0)
+        g.addWidget(self.port, 6, 1)
+        lab = QLabel("Machine name for sp_sdidebug (empty: automatic):")
+        lab.setBuddy(self.machine)
+        g.addWidget(lab, 7, 0)
+        g.addWidget(self.machine, 7, 1)
         h = QHBoxLayout()
         h.addStretch()
         ok, cancel = QPushButton("OK"), QPushButton("Cancel")
@@ -789,11 +883,11 @@ class OptionsDialog(QDialog):
         cancel.clicked.connect(self.reject)
         h.addWidget(ok)
         h.addWidget(cancel)
-        g.addLayout(h, 4, 0, 1, 2)
+        g.addLayout(h, 8, 0, 1, 2)
 
     def _ok(self):
         try:
-            rows, tmo = int(self.rows.text()), int(self.timeout.text())
+            rows, tmo, port = int(self.rows.text()), int(self.timeout.text()), int(self.port.text())
         except ValueError:
             QMessageBox.warning(self, "T-SQL Debugging Options", "Please enter a number.")
             return
@@ -801,6 +895,10 @@ class OptionsDialog(QDialog):
         self.S["tsql_safe"] = self.safe.isChecked()
         self.S["tsql_max_rows"] = max(1, rows)
         self.S["tsql_login_timeout"] = max(0, tmo)
+        self.S["tsql_server_mode"] = ("auto", "server", "client")[self.mode.currentIndex()]
+        self.S["tsql_sdi_where"] = "client" if self.where.currentIndex() == 1 else "server"
+        self.S["tsql_sdi_port"] = port if 0 < port < 65536 else 47164
+        self.S["tsql_sdi_machine"] = self.machine.text().strip()
         self.accept()
 
 
@@ -1110,9 +1208,10 @@ def parse_call(sql, values=()):
     return name, out
 
 
-def open_debugger(main, connect, proc=None, values=None, batch=None, executor=None, show=True, safe=None):
+def open_debugger(main, connect, proc=None, values=None, batch=None, executor=None, show=True, safe=None, runtime=False):
     """the T-SQL Debugger window on a procedure (or a batch); main keeps it in main.tsql_windows"""
-    w = DebuggerWindow(main, connect, proc=proc, values=values, batch=batch, executor=executor, safe=safe)
+    w = DebuggerWindow(main, connect, proc=proc, values=values, batch=batch, executor=executor, safe=safe,
+                       runtime=runtime)
     wins = getattr(main, "tsql_windows", None)
     if wins is None and main is not None:
         try:
