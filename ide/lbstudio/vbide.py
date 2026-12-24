@@ -37,6 +37,32 @@ class Short(int):
     """an Integer (VT_I2) for an add-in (a Variant that VB6 gives as an Integer: a ControlTemplate's Index)"""
 
 
+class NullStr(str):
+    """a NULL BSTR from an add-in (vbNullString, a String never set; lbaddinhost.exe's "z"): "" everywhere but where
+    VB6 tells it apart (VB6 oracles DEV-ADDINS oras, orat, orau) - Member.Description = vbNullString leaves the
+    description as it is (the Help Context ID is cleared all the same), CodeModule.ReplaceLine / InsertLines refuse it
+    (Invalid procedure call or argument), AddFromString does nothing"""
+
+
+NULL_BSTR = NullStr("")
+
+
+def _long_of(v):
+    """a value for a Long parameter as VB6 changes it (the helper changes a late-bound one already; this is for the
+    rest): True -1, 2.5 -> 2 (banker's rounding), "7" 7, "abc" / "" a type mismatch (VB6 oracle DEV-ADDINS orau)"""
+    if isinstance(v, bool):
+        return -1 if v else 0
+    if isinstance(v, int):
+        return v
+    if isinstance(v, float):
+        return int(round(v))
+    try:
+        s = str(v).strip()
+        return int(s) if s.lstrip("+-").isdigit() else int(round(float(s)))
+    except (TypeError, ValueError, OverflowError):
+        raise AddInError(13, "Type mismatch")
+
+
 class Out:
     """a value and the new values of ByRef arguments (Find: StartLine ...; ProcOfLine: ProcKind): {index: value}"""
 
@@ -1054,31 +1080,39 @@ class CodeModule(VBObject):
 
     call_lines = get_lines
 
+    # (VB6's errors here, oracles DEV-ADDINS orat / orau: InsertLines 0, ReplaceLine 0 or after the last line,
+    # DeleteLines past the end and vbNullString for ReplaceLine / InsertLines are E_INVALIDARG; DeleteLines 0 is 5)
     def call_insertlines(self, line, text):
         ls = self._lines()
-        line = int(line)
-        if line < 1:
-            raise AddInError(5, "Invalid procedure call or argument")
+        line = _long_of(line)
+        if line < 1 or isinstance(text, NullStr):
+            raise AddInError(E_INVALIDARG, "Invalid procedure call or argument")
         self._edit(min(line - 1, len(ls)), 0, str(text).replace("\r\n", "\n").split("\n"))
 
     def call_deletelines(self, start, count=1):
         ls = self._lines()
-        start, count = int(start), int(count)
-        if start < 1 or start + count - 1 > len(ls):
+        start, count = _long_of(start), _long_of(count)
+        if start < 1:
             raise AddInError(5, "Invalid procedure call or argument")
+        if start + count - 1 > len(ls):
+            raise AddInError(E_INVALIDARG, "Invalid procedure call or argument")
+        if count < 1:                               # (DeleteLines 2, 0: nothing - oracle orau)
+            return
         self._edit(start - 1, count, [])
 
     def call_replaceline(self, line, text):
         """(VB6: the line is deleted, then the new text inserted - a procedure's header replaced loses its member's
         attributes, oracle ora63e)"""
         ls = self._lines()
-        line = int(line)
-        if not 1 <= line <= len(ls):
-            raise AddInError(5, "Invalid procedure call or argument")
+        line = _long_of(line)
+        if not 1 <= line <= len(ls) or isinstance(text, NullStr):
+            raise AddInError(E_INVALIDARG, "Invalid procedure call or argument")
         self._edit(line - 1, 1, str(text).replace("\r\n", "\n").split("\n"))
 
     def call_addfromstring(self, text):
-        """AddFromString: after the declarations, as VB6 puts it"""
+        """AddFromString: after the declarations, as VB6 puts it ("" and vbNullString: nothing - oracle orat)"""
+        if str(text) == "":
+            return
         self._edit(declaration_lines(self._lines()), 0, str(text).replace("\r\n", "\n").split("\n"))
 
     def call_addfromfile(self, path):
@@ -1479,6 +1513,11 @@ class Member(VBObject):
         # (VB6 clears the member's Help Context ID when its Description is set - oracle DEV-63b ora63i)
         if self._get("VB_HelpID") is not None:
             self._set("VB_HelpID", None)
+        if isinstance(v, NullStr):
+            # (vbNullString: VB6 keeps the description - "" deletes it -, the Help Context ID goes all the same; VB6
+            # oracles DEV-ADDINS oras, orat, orau. Smart Indenter's Undo Indenting lets an unset String of its own on
+            # Class1's Name, the attributes it saved of Module1's constant on the same line: VB6 keeps the attribute)
+            return
         self._set("VB_Description", ('"' + str(v).replace('"', '""') + '"') if str(v) else None)
 
     def get_helpcontextid(self):
@@ -1488,7 +1527,8 @@ class Member(VBObject):
             return 0
 
     def let_helpcontextid(self, v):
-        self._set("VB_HelpID", str(int(v)) if int(v) else None)
+        v = _long_of(v)                             # ("abc" / "": Type mismatch, nothing changes - oracle orau)
+        self._set("VB_HelpID", str(v) if v else None)
 
     def get_standardmethod(self):
         v = self._get("VB_UserMemId")

@@ -1195,6 +1195,8 @@ class AddInHost(QObject):
             return None
         if k == "s":
             return v
+        if k == "z":                            # (a NULL BSTR: vbNullString, a String never set)
+            return vbide.NULL_BSTR
         if k in ("h", "i", "y"):
             return int(v)
         if k in ("f", "d", "c", "t"):

@@ -13582,7 +13582,9 @@ def t_cmdbars3p(d):
     Indenter finds the Edit menu by 30003, its Outdent by 14, the Add-Ins menu by 30038); FaceId gives an add-in's
     command the picture of the IDE's command with that Id; ActiveWindow / ActiveCodePane while no MDI window has Qt's
     activation (a menu, an add-in's hot-key); InsertLines / ReplaceLine keep a label or a line number at column 1 and
-    the indent after it, as VB6 (VB6 oracle DEV-ADDINS oral); the code window scrolls with the mouse wheel (VB6 needed
+    the indent after it, as VB6 (VB6 oracle DEV-ADDINS oral); a NULL BSTR (vbNullString) as VB6 takes it - Member.
+    Description keeps its text, ReplaceLine / InsertLines refuse it -, CodeModule's errors and HelpContextID's type
+    mismatch as VB6's (part 2, oracles oras / orat / orau); the code window scrolls with the mouse wheel (VB6 needed
     Microsoft's Mouse Wheel add-in for that)"""
     from PyQt6.QtCore import QPoint, QPointF, Qt
     from PyQt6.QtGui import QWheelEvent
@@ -13660,6 +13662,47 @@ def t_cmdbars3p(d):
         cm.call_replaceline(n + 4, "      20 x = 2")
         assert cm.get_lines(n + 2, 1) == "Lbl1:" and cm.get_lines(n + 4, 1) == "20       x = 2"
         cm.call_deletelines(n + 1, len(src))
+        # a NULL BSTR (vbNullString) from an add-in - lbaddinhost.exe's "z" - and VB6's errors of CodeModule (VB6
+        # oracles DEV-ADDINS oras, orat, orau; Smart Indenter's Undo Indenting lets one on a member's Description)
+        nb = vbide.NULL_BSTR
+        mn = vbe.wrap(vbide.CodeModule, w.project.module("Class1")).get_members().call_item("Name")
+        assert mn.get_description() == "The name"
+        mn.let_helpcontextid(9)
+        mn.let_description(nb)                  # (the description stays, the Help Context ID goes)
+        assert mn.get_description() == "The name" and mn.get_helpcontextid() == 0
+        mn.let_standardmethod(-1)
+        assert mn.get_standardmethod() == -1 and mn.get_description() == "The name"
+        md = vbe.wrap(vbide.CodeModule, w.project.module("Class1")).get_members().call_item("Describe")
+        md.let_helpcontextid("7")
+        assert md.get_helpcontextid() == 7
+        md.let_helpcontextid(True)
+        assert md.get_helpcontextid() == -1
+        for bad in ("abc", "", nb):
+            try:
+                md.let_helpcontextid(bad)
+                raise AssertionError(("HelpContextID", bad))
+            except vbide.AddInError as ex:
+                assert ex.number == 13, ex.number
+        assert md.get_helpcontextid() == -1
+        md.let_helpcontextid(0)
+        n = cm.get_countoflines()
+        l2 = cm.get_lines(2, 1)
+        for call, err in ((lambda: cm.call_replaceline(2, nb), vbide.E_INVALIDARG),
+                          (lambda: cm.call_insertlines(2, nb), vbide.E_INVALIDARG),
+                          (lambda: cm.call_insertlines(0, "x"), vbide.E_INVALIDARG),
+                          (lambda: cm.call_replaceline(0, "x"), vbide.E_INVALIDARG),
+                          (lambda: cm.call_replaceline(n + 1, "x"), vbide.E_INVALIDARG),
+                          (lambda: cm.call_deletelines(n, 5), vbide.E_INVALIDARG),
+                          (lambda: cm.call_deletelines(0, 1), 5)):
+            try:
+                call()
+                raise AssertionError("no error")
+            except vbide.AddInError as ex:
+                assert ex.number == err and ex.description == "Invalid procedure call or argument", ex.number
+        cm.call_addfromstring(nb)
+        cm.call_addfromstring("")
+        cm.call_deletelines(2, 0)
+        assert cm.get_countoflines() == n and cm.get_lines(2, 1) == l2
         # the mouse wheel scrolls the code window
         cm.call_insertlines(cm.get_countoflines() + 1, "\r\n".join("' line %d" % i for i in range(300)))
         app.processEvents()
@@ -13685,7 +13728,8 @@ def t_smartind3pw(d):
     the computer by its own setup, never part of LinBASIC Studio) in lbaddinhost.exe: its commands where VB6 puts them
     (a popup after the Edit menu's Outdent, the code window's context menu, a line of the Add-Ins menu, a line on the
     Project window's context menus - VB6 oracle DEV-ADDINS), Indent Project on thirdparty/proj -> VB6's text
-    (thirdparty/vb6-indented: VB6 with the add-in's default options), Undo Indenting -> the text before; the add-in's
+    (thirdparty/vb6-indented: VB6 with the add-in's default options), Undo Indenting -> the files before, Class1's
+    member Description kept (part 2: the add-in lets vbNullString on it, VB6 leaves it then); the add-in's
     commands are found by their Tag and place, not by their text. Skipped when the add-in is not installed, and on
     Linux"""
     if os.name != "nt":
@@ -13743,14 +13787,12 @@ def t_smartind3pw(d):
         pump(4.0)
         w.save_project()
         pump(0.5)
-        # (known difference, README: in our IDE the add-in's Undo puts back on Class1's property the attributes of
-        # Module1's constant on the same line - its Description line goes; VB6 keeps it. The code lines are VB6's.)
-        def code(t):
-            return [ln for ln in t.split(b"\r\n") if not ln.startswith(b"Attribute Name.VB_Description")]
+        # (the add-in's Undo puts back on Class1's property Name the attributes it saved of Module1's constant on the
+        # same line - its Description an unset String of its own, vbNullString: VB6 keeps the description then, and so
+        # do we - VB6 oracles DEV-ADDINS orar, oras; the files are the ones before, byte for byte, as in VB6)
         for f in ("Module1.bas", "Class1.cls"):
-            assert code(text(f)) == code(expect(f, "proj")), (f, text(f))
-        if text("Class1.cls") != expect("Class1.cls", "proj"):
-            print("    (known difference: Class1's member Description lost by Undo Indenting)")
+            assert text(f) == expect(f, "proj"), (f, text(f))
+        assert b'Attribute Name.VB_Description = "The name"' in text("Class1.cls")
     finally:
         w.confirm_discard = lambda *a, **k: True
         w.close()

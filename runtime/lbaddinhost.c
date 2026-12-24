@@ -591,6 +591,14 @@ static void sb_value(sbuf *b, const VARIANT *v0)
     char t[96];
     VARIANT v;
     VariantInit(&v);
+    /* a NULL BSTR (vbNullString, a String never set) is "z", not "": VB6 tells it apart - Member.Description =
+       vbNullString leaves the description, ReplaceLine / InsertLines refuse it (VB6 oracles DEV-ADDINS oras, orat) */
+    const VARIANT *p0 = v0;
+    while (V_VT(p0) == (VT_BYREF | VT_VARIANT) && V_VARIANTREF(p0)) p0 = V_VARIANTREF(p0);
+    if ((V_VT(p0) == VT_BSTR && !V_BSTR(p0)) || (V_VT(p0) == (VT_BYREF | VT_BSTR) && V_BSTRREF(p0) && !*V_BSTRREF(p0))) {
+        sb_s(b, "z");
+        return;
+    }
     if (V_VT(v0) & VT_BYREF) { if (FAILED(VariantCopyInd(&v, (VARIANT *)v0))) { sb_s(b, "e"); return; } }
     else if (FAILED(VariantCopy(&v, (VARIANT *)v0))) { sb_s(b, "e"); return; }
     switch (V_VT(&v)) {
@@ -835,6 +843,37 @@ static int nparams(const char *types)
 }
 
 static char kind_of(char inv) { return inv == 'g' ? 'G' : inv == 'l' ? 'L' : inv == 's' ? 'S' : 'M'; }
+
+/* a late-bound call: VB6's VBIDE takes it through its type library, which changes each ByVal argument to the type of
+   its parameter first, in the caller's locale - Member.HelpContextID = "7" is 7, = True is -1, = "abc" is a type
+   mismatch (error 13) and nothing changes (VB6 oracle DEV-ADDINS orau; the early-bound slots get them typed already).
+   The changed ones are marked in owned (to be cleared after the call); -1: a type mismatch */
+static int coerce_args(const AMember *m, VARIANT *args, int n, LCID lcid, unsigned char *owned)
+{
+    const char *p = m->types;
+    int i = 0;
+    while (i < n && i < 16 && p && *p) {
+        size_t l = strcspn(p, ",");
+        char c0 = p[0] == 'o' ? p[1] : p[0];
+        int ret = p[0] == 'r';
+        p = p[l] ? p + l + 1 : p + l;
+        if (ret) continue;
+        VARIANT *a = &args[i++];
+        VARTYPE vt = c0 == 'S' ? VT_BSTR : c0 == 'L' ? VT_I4 : c0 == 'I' ? VT_I2 : c0 == 'B' ? VT_BOOL :
+                     c0 == 'D' ? VT_R8 : c0 == 'F' ? VT_R4 : 0;     /* ('p': ByRef, 'V', 'O' objects: as they are) */
+        if (!vt || V_VT(a) == vt || (V_VT(a) == VT_ERROR && V_ERROR(a) == DISP_E_PARAMNOTFOUND)) continue;
+        if (V_VT(a) == (VT_BYREF | VT_BSTR) && vt == VT_BSTR && V_BSTRREF(a) && !*V_BSTRREF(a)) continue;  /* (NULL) */
+        VARIANT x;
+        VariantInit(&x);
+        if (FAILED(VariantChangeTypeEx(&x, a, lcid ? lcid : LOCALE_USER_DEFAULT, 0, vt))) {
+            for (int j = 0; j < i - 1; j++) if (owned[j]) { VariantClear(&args[j]); owned[j] = 0; }
+            return -1;
+        }
+        *a = x;
+        owned[i - 1] = 1;
+    }
+    return 0;
+}
 
 /* ---------------------------------------------------------------- Windows.CreateToolWindow
  * the add-in's user document (an ActiveX document of the DLL, its ProgID) in a window of this helper, activated as VB6's
@@ -1471,6 +1510,12 @@ static HRESULT STDMETHODCALLTYPE ao_Invoke(void *t, DISPID id, REFIID riid, LCID
     VARIANT r;
     HRESULT hr;
     int np = m ? nparams(m->types) : -1;
+    unsigned char owned[16] = {0};
+    if (m && coerce_args(m, args, (int)k < np ? (int)k : np, lcid, owned) < 0) {
+        free(args);
+        if (argerr) *argerr = 0;
+        return DISP_E_TYPEMISMATCH;
+    }
     if (m && (int)k > np && kind == 'G' && rt && rt[0] == 'p' && rt[1] == 'O') {
         /* o.VBProjects(1): arguments for a property that has none go to the default member (Item) of its object, as
          * VB6's late binding does (VB6 oracle DEV-63: o.VBProjects(1).VBComponents("Module1") ...) */
@@ -1483,6 +1528,7 @@ static HRESULT STDMETHODCALLTYPE ao_Invoke(void *t, DISPID id, REFIID riid, LCID
             VariantClear(&coll);
         }
     } else hr = call_ide(o, kind, name, args, (int)k, &r, decl);
+    for (UINT i = 0; i < k && i < sizeof owned; i++) if (owned[i]) VariantClear(&args[i]);
     free(args);                                 /* (ByRef ones were written through their pointers) */
     if (FAILED(hr)) {
         if (ei) {
