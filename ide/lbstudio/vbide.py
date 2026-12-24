@@ -177,6 +177,18 @@ class Collection(VBObject):
 
     get_item = call_item
 
+    def enum_items(self):
+        """the items in the order For Each gives them (Item's order but for Members)"""
+        return self.items()
+
+    def call__enumitem(self, index):
+        """the items one by one for For Each (lbaddinhost.exe's IEnumVARIANT: Count, then _EnumItem(1..Count))"""
+        its = self.enum_items()
+        i = int(index)
+        if 1 <= i <= len(its):
+            return its[i - 1]
+        raise not_found()
+
     def get_parent(self):
         return self.vbe
 
@@ -269,8 +281,21 @@ class VBE(VBObject):
     def get_mainwindow(self):
         return self.wrap(Window, self.main, "main")
 
+    def _active_sub(self):
+        """the active MDI window - also while no window of the MDI area has Qt's activation (a menu, a hot-key of an
+        add-in: QMdiArea's activeSubWindow() / currentSubWindow() are None then, VB6's ActiveWindow stays the window
+        in front): MainWindow.current_sub, the one activated last. Smart Indenter's menu commands and hot-keys read
+        ActiveWindow / ActiveCodePane so (third-party add-ins test, 24/12/2026)"""
+        mdi = getattr(self.main, "mdi", None)
+        if mdi is None:
+            return None
+        sw = mdi.activeSubWindow()
+        if sw is None and hasattr(self.main, "current_sub"):
+            sw = self.main.current_sub()
+        return sw
+
     def get_activewindow(self):
-        sw = self.main.mdi.activeSubWindow() if hasattr(self.main, "mdi") else None
+        sw = self._active_sub()
         return self.wrap(Window, sw) if sw is not None else NOTHING
 
     def get_codepanes(self, *args):
@@ -283,7 +308,7 @@ class VBE(VBObject):
 
     def _active_code(self):
         from .codewin import CodeWindow
-        sw = self.main.mdi.activeSubWindow() if hasattr(self.main, "mdi") else None
+        sw = self._active_sub()
         w = sw.widget() if sw is not None else None
         return w if isinstance(w, CodeWindow) else None
 
@@ -986,7 +1011,12 @@ class CodeModule(VBObject):
         for ln in new:
             if _MATTR.match(ln):
                 lit.append(ln)
-        entries[start:start] = [[ln, []] for ln in new]
+        prev = entries[start - 1][0] if start > 0 else ""
+        out = []
+        for ln in new:
+            out.append(ln if _continued(prev) else label_to_margin(ln))
+            prev = out[-1]
+        entries[start:start] = [[ln, []] for ln in out]
         self._put_entries(entries)
 
     def _put(self, lines):
@@ -1230,6 +1260,39 @@ MEMBER_ATTRS = ("VB_Description", "VB_HelpID", "VB_ProcData.VB_Invoke_Property",
 VAR_ATTRS = ("VB_VarUserMemId", "VB_VarMemberFlags", "VB_VarProcData", "VB_VarHelpID", "VB_VarDescription")
 _MATTR = re.compile(r'^\s*Attribute\s+([A-Za-z_]\w*)\.(VB_[A-Za-z_.]+)\s*=\s*(.*?)\s*$', re.IGNORECASE)
 
+# a line label or a line number at the start of an indented line (third-party add-ins test, 24/12/2026)
+_LABEL = re.compile(r'^([ \t]+)([A-Za-z][A-Za-z0-9_]*|\d+)([ \t]*:(?!=))?(.*)$')
+_NOT_LABELS = {w.lower() for w in (
+    "Else ElseIf End EndIf Loop Next Wend Resume Return Stop Do Exit Rem Then Close Print Reset Get Put Open Input "
+    "Line Width Write Lock Unlock Call Case Select With Option Dim ReDim Static Private Public Friend Global Const "
+    "Declare Enum Type Event Sub Function Property Let Set Error GoTo GoSub On For If While Until Each To Step And Or "
+    "Not Xor Eqv Imp Mod Is Like New Nothing Empty Null True False Me Implements RaiseEvent Erase Seek Name Kill "
+    "Load Unload Date Time Mid MidB LSet RSet Debug").split()}
+
+
+def _continued(line):
+    """the line goes on in the next one (" _" at its end)"""
+    s = line.rstrip()
+    return s.endswith(" _") or s == "_"
+
+
+def label_to_margin(line):
+    """VB6 keeps the label (or the line number) of a line at column 1 and the line's indent after it, when an add-in
+    inserts or replaces a line: "    Lbl2: x = 1" -> "Lbl2:     x = 1", "    20 x = 2" -> "20     x = 2", "    Fail:" ->
+    "Fail:", "    Lbl5 :" -> "Lbl5:"; not a keyword ("    Else: x = 3" stays), not in a continued line (VB6 oracle
+    DEV-ADDINS/oral; Smart Indenter writes "    Fail:" with ReplaceLine, VB6 shows "Fail:")"""
+    m = _LABEL.match(line)
+    if not m:
+        return line
+    ind, name, colon, rest = m.groups()
+    if name[0].isdigit():
+        if rest and not rest[0] in " \t":
+            return line
+    elif colon is None or name.lower() in _NOT_LABELS:
+        return line
+    lab = name + (":" if colon is not None else "")
+    return lab if not rest.strip() else lab + ind + rest
+
 
 class Members(Collection):
     TYPENAME = "Members"
@@ -1238,10 +1301,18 @@ class Members(Collection):
         super().__init__(vbe)
         self.m = m
 
-    def items(self):
+    def enum_items(self):
+        """For Each: vb6_member_order (events, procedures from the last, the rest from the last - VB6 oracle DEV-63
+        ora63d)"""
         cm = self.vbe.wrap(CodeModule, self.m)
         mem = module_members(cm._lines(), getattr(self.m, "kind", "") == "Module")
         return [self.vbe.wrap(Member, self.m, x[0]) for x in vb6_member_order(mem)]
+
+    def items(self):
+        """Item(1..Count): the other way round - variables, constants, Declares, then the procedures in the order of
+        the code, the events last (VB6 oracle DEV-ADDINS oram: Members(i) of the same modules as ora63d; Smart
+        Indenter saves and restores the members' attributes by Members(i) around each line it changes)"""
+        return self.enum_items()[::-1]
 
     def name_of(self, it):
         return it.name
@@ -1274,7 +1345,11 @@ class Member(VBObject):
         return self._it()[2]
 
     def get_codelocation(self):
-        return self._it()[3]
+        """the member's line as VB6 counts it: a line continued with " _" and the next one are one line (VB6 oracle
+        DEV-ADDINS oram: a function whose header is on line 28 after one continued line is at 27)"""
+        loc = self._it()[3]
+        ls = self.vbe.wrap(CodeModule, self.m)._lines()
+        return loc - sum(1 for s in ls[:loc - 1] if _continued(s))
 
     def get_static(self):
         return self._it()[4]
@@ -1832,6 +1907,90 @@ class Window(VBObject):
 
 
 # ---------------------------------------------------------------- the command bars (Office)
+# VB6's Ids of its command bar controls, by caption (no "&", no "..."; lower case) - what CommandBarControl.Id and
+# FindControl give for the IDE's own commands. Third-party add-ins find their places by them: Smart Indenter looks for
+# the Edit menu (30003), its Outdent (14), the Add-Ins menu (30038), the Object Browser (473) (third-party add-ins
+# test, 24/12/2026; VB6 oracle DEV-ADDINS/orak - VB6's command bars as an add-in reads them). VB6 gives 746 to its
+# commands without a picture and 1 to the add-ins' commands.
+VB6_MENU_IDS = {"file": 30002, "edit": 30003, "view": 30004, "project": 30005, "format": 30006, "debug": 30165,
+                "run": 30012, "query": 32858, "diagram": 32859, "tools": 30007, "add-ins": 30038, "window": 30009,
+                "help": 30010}
+VB6_IDS = {
+    'about microsoft visual basic': 927, 'activex control': 3050, 'activex dll': 3049, 'activex exe': 3048,
+    'add': 32804, 'add class module': 2579, 'add form': 3038, 'add mdi form': 3040, 'add module': 3039,
+    'add procedure': 559, 'add project': 3196, 'add property page': 3042, 'add tab': 1756, 'add user control': 3041,
+    'add user document': 3044, 'add watch': 1820, 'add-in manager': 943, 'align': 32787, 'align to grid': 549,
+    'arrange icons': 1435, 'bookmark': 2525, 'bookmarks': 32769, 'both': 1648, 'bottoms': 667, 'break': 189,
+    'breakpoint': 51, 'bring to front': 166, 'call stack': 620, "can't redo": 129, "can't undo": 128,
+    'cascade': 1826, 'center in form': 32789, 'centers': 668, 'class module': 2579, 'clear all bookmarks': 2528,
+    'clear all breakpoints': 579, 'code': 2558, 'collapse parent': 725, 'color palette': 207, 'comment block': 192,
+    'complete word': 2533, 'contents': 926, 'copy': 19, 'customize': 797, 'cut': 21, 'definition': 939,
+    'delete': 478, 'delete tab': 1746, 'delete watch': 1083, 'description': 850, 'edit watch': 940, 'end': 228,
+    'exit': 752, 'find': 141, 'find next': 570, 'find whole word only': 2953, 'form': 3038,
+    'form layout window': 3046, 'go to row': 32853, 'height': 1647, 'hide': 865, 'horizontal spacing': 32791,
+    'horizontally': 1644, 'immediate window': 2554, 'indent': 15, 'index': 810, 'insert file': 1400,
+    'insert object': 32806, 'last position': 1822, 'lefts': 664, 'list constants': 2530,
+    'list properties/methods': 2529, 'locals window': 2555, 'lock controls': 519, 'make same size': 32790,
+    'mdi form': 3040, 'menu editor': 474, 'middles': 669, 'module': 3039, 'more activex designers': 32816,
+    'more windows': 959, 'next bookmark': 2526, 'object': 2553, 'object browser': 473, 'open project': 23,
+    'options': 522, 'order': 32809, 'outdent': 14, 'parameter info': 2532, 'paste': 22, 'paste link': 755,
+    'previous bookmark': 2527, 'print': 4, 'print setup': 511, 'project explorer': 2557, 'properties': 222,
+    'properties window': 222, 'property page': 3042, 'property pages': 3045, 'quick info': 2531,
+    'quick watch': 229, 'redo': 129, 'references': 942, 'rename tab': 1878, 'replace': 313,
+    'resolution guides': 520, 'restart': 515, 'rights': 665, 'run to cursor': 1811, 'save project': 3,
+    'save project as': 749, 'search': 564, 'select all': 756, 'send to back': 167, 'set as start up': 1821,
+    'set next statement': 1812, 'show hidden members': 2689, 'show next statement': 1813, 'show panes': 32856,
+    'size to grid': 550, 'split': 302, 'standard exe': 3047, 'start': 186, 'startup position': 32851,
+    'step into': 188, 'step out': 2559, 'step over': 194, 'technical support': 815, 'tile horizontally': 2562,
+    'tile vertically': 2561, 'to grid': 573, 'toggle': 32805, 'toggle bookmark': 2525, 'toggle breakpoint': 51,
+    'toolbars': 30045, 'toolbox': 548, 'tops': 666, 'uncomment block': 2552, 'undo': 128, 'user control': 3041,
+    'user document': 3044, 'vertical spacing': 32800, 'vertically': 1645, 'view code': 2558,
+    'view definition': 2690, 'view object': 2553, 'watch window': 2556, 'width': 1646, 'zoom': 32855,
+}
+# FaceIds an add-in may give that are not the Id of a command of VB6 (VB6 draws them from Office's pictures): the
+# command whose picture is the nearest (Smart Indenter: 2564 its Indent Procedure, 472 its Indent Module)
+FACE_ALIAS = {2564: 15, 472: 3039}
+
+
+def _caption_key(text):
+    c = str(text).split("\t")[0].replace("&", "").strip()
+    if c.endswith("..."):
+        c = c[:-3]
+    return c.strip().lower()
+
+
+def vb6_control_id(a, bar):
+    """VB6's Id of a command of the IDE (a QAction on the CommandBar bar): VB6_MENU_IDS for the menus of the menu bar,
+    VB6_IDS by the caption, VB6's Ids of the commands named after the project or a file ("Save Form1.frm As...",
+    "Project1 Properties..."), else 746 (VB6's Id of its commands without a picture)"""
+    key = _caption_key(a.text())
+    if a.menu() is not None and getattr(bar, "name_", "") == "Menu Bar" and key in VB6_MENU_IDS:
+        return VB6_MENU_IDS[key]
+    if key.startswith("undo") or key.startswith("can't undo"):
+        return 128
+    if key.startswith("redo") or key.startswith("can't redo"):
+        return 129
+    if key in VB6_IDS:
+        return VB6_IDS[key]
+    if key.startswith("save ") and key.endswith(" as") and key != "save project as":
+        return 748
+    if key.endswith(" properties"):
+        return 2578
+    return 746
+
+
+def face_icon(main, face):
+    """the picture of the IDE's command whose VB6 Id is face (a FaceId), None if no command with a picture has it"""
+    if face in (None, 746, 1):
+        return None
+    for a in main.findChildren(QAction):
+        if getattr(a, "lb_addin", False) or a.isSeparator() or a.menu() is not None or a.icon().isNull():
+            continue
+        if vb6_control_id(a, None) == face:
+            return a.icon()
+    return None
+
+
 # the context menus of the IDE (the names of the Shortcut Menus toolbar, as VB6's command bars are named)
 CONTEXT_BARS = {n.lower(): n for n in (
     "Project Window", "Project Window Project", "Project Window Form Folder", "Project Window Module/Class Folder",
@@ -1890,6 +2049,19 @@ class CommandBars(Collection):
 
     def get_activemenubar(self):
         return self._menubar()
+
+    def call_findcontrol(self, type_=None, id_=None, tag=None, visible=None):
+        """FindControl(Type, Id, Tag, Visible): the first control of a bar with them - the bars' own controls (not
+        inside their popups), the menu bar, the toolbars and the context menus first, then the menus of the menu bar
+        (VB6 oracle DEV-ADDINS/orak: Id 14 is found on the Edit toolbar, Smart Indenter's Tag on the Code Window
+        bar - not in the menus; Smart Indenter calls it on startup)"""
+        bars = self.items()
+        menus = [b for b in bars if isinstance(b.w, QMenu) and b.w.menuAction() in self.main.menuBar().actions()]
+        for b in [b for b in bars if b not in menus] + menus:
+            c = b.call_findcontrol(type_, id_, tag, visible, False)
+            if c is not NOTHING:
+                return c
+        return NOTHING
 
     def call_add(self, name="", position=None, menubar=False, temporary=False):
         tb = QToolBar(str(name) or "Custom", self.main)
@@ -1997,12 +2169,19 @@ class CommandBar(VBObject):
             self.vbe.main.addToolBar(area, self.w)
 
     def call_findcontrol(self, type_=None, id_=None, tag=None, visible=None, recursive=False):
+        """FindControl(Type, Id, Tag, Visible, Recursive): the first control with them; Recursive: inside the popups
+        too, depth first (VB6 oracle DEV-ADDINS/orak: the menu bar's FindControl(, 14) is Nothing, with Recursive the
+        Edit menu's Outdent)"""
         for c in self.get_controls().items():
-            if tag is not None and c.tag != str(tag):
-                continue
-            if id_ is not None and c.get_id() != int(id_):
-                continue
-            return c
+            if (type_ in (None, "") or c.get_type() == int(type_)) and \
+                    (id_ in (None, "") or c.get_id() == int(id_)) and \
+                    (tag in (None, "") or c.tag == str(tag)) and \
+                    (visible in (None, "") or not visible or c.a.isVisible()):
+                return c
+            if recursive and c.a.menu() is not None:
+                f = c.get_commandbar().call_findcontrol(type_, id_, tag, visible, True)
+                if f is not NOTHING:
+                    return f
         return NOTHING
 
 
@@ -2142,7 +2321,8 @@ class CommandBarControl(VBObject):
         return getattr(self.a, "lb_type", 10 if self.a.menu() is not None or getattr(self.a, "lb_popup", False) else 1)
 
     def get_id(self):
-        return 1 if getattr(self.a, "lb_addin", False) else abs(hash(self.a.text())) % 30000 + 2
+        """1 for an add-in's control (VB6), VB6's Id for the IDE's own (vb6_control_id)"""
+        return 1 if getattr(self.a, "lb_addin", False) else vb6_control_id(self.a, self.bar)
 
     def get_builtin(self):
         return not getattr(self.a, "lb_addin", False)
@@ -2168,10 +2348,26 @@ class CommandBarControl(VBObject):
         self.style_ = int(v)
 
     def get_faceid(self):
-        return 0
+        """the picture's number: an add-in's FaceId as it set it (0: none), VB6's built-in commands the Id of their
+        command (VB6 oracle DEV-ADDINS/orak)"""
+        if getattr(self.a, "lb_addin", False):
+            return getattr(self.a, "lb_faceid", 0)
+        return self.get_id()
 
     def let_faceid(self, v):
-        pass
+        """FaceId = the number of a picture: as in VB6, the picture of the IDE's command with that Id (Smart Indenter:
+        128 Undo, 222 Properties, 2557 Project Explorer; FACE_ALIAS for the pictures that are not one of VB6's
+        commands); a number without one leaves the command without a picture"""
+        try:
+            n = int(v)
+        except (TypeError, ValueError):
+            return
+        self.a.lb_faceid = n
+        icon = face_icon(self.vbe.main, FACE_ALIAS.get(n, n)) if n > 0 else None
+        if icon is not None:
+            self.a.setIcon(icon)
+        elif n == 0:
+            self.a.setIcon(QIcon())
 
     def get_commandbar(self):
         """a popup: the command bar of its menu"""

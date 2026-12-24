@@ -114,6 +114,19 @@
 > numbers the members as VB6 does (the procedures and properties together, lazily). New tests: `t_codewin63c`,
 > `t_vb4tpl63c`, `t_dispid63c` (all systems), `t_vb4ev63cw` (Windows; VB6 oracles DEV-63c).
 >
+> And (third-party add-ins): **Smart Indenter for VB6** (free, Office Automation Ltd) works in the Windows IDE as in
+> VB6 - its Smart Indent menu after Edit → Outdent and on the code window's context menu, its line in the Add-Ins menu,
+> Indent on the Project window's context menus, Indent Procedure / Module / Project (the text VB6 gives, byte for byte),
+> Undo Indenting, its options and its hot-keys (Ctrl+Shift+P / Ctrl+Shift+M). For that the IDE's own commands have
+> **VB6's command bar Ids** (`Id`, `FindControl` - also `CommandBars.FindControl` and `Recursive` -, the Edit menu
+> 30003, Outdent 14, Add-Ins 30038 ...), `FaceId` gives an add-in's command the picture of the IDE's command with that
+> Id, `VBE.ActiveWindow` / `ActiveCodePane` stay the window in front while a menu or an add-in's hot-key has the
+> focus, `InsertLines` / `ReplaceLine` keep a line label or line number at column 1 with the indent after it (as VB6),
+> `CodeModule.Members(i)` counts as VB6 (the variables first, the events last - the other way round from `For Each`)
+> and `Member.CodeLocation` counts a continued line as one, as VB6. New tests: `t_cmdbars3p` (all systems),
+> `t_smartind3pw` (Windows, when the add-in is installed; VB6 oracles DEV-ADDINS). See
+> [Tested third-party add-ins](#tested-third-party-add-ins).
+>
 > **2.1.11**: **the Visual Component Manager and the Visual Modeler** (Phase 60), the two add-ins of VB6's
 > Enterprise Edition that were grey in the Add-In Manager. The **Visual Component Manager** (View → Visual Component
 > Manager, the toolbar button, loaded on startup as in VB6) keeps forms, classes, modules, user controls, projects
@@ -1592,6 +1605,24 @@ project `Nothing`) when File → Make starts.
 
 On Linux these add-ins are not listed: they are COM DLLs of Windows (there is no COM, and no Wine is used); the
 add-ins of LinBASIC Studio itself are written in BASIC (below), and a project can be moved between the two systems.
+
+#### Tested third-party add-ins
+
+Free add-ins for VB6 tried in the Windows IDE (Windows 7, VB6 on the same computer the oracle; none of them is part
+of LinBASIC Studio - install them with their own setup):
+
+* **Smart Indenter for VB6** 3.5 (Office Automation Ltd, free from its publisher's site): works as in VB6 - Edit →
+  Smart Indent (after Outdent) and the same menu on the code window's context menu: Indent Procedure, Indent Module,
+  Indent Project (the indented text is VB6's, byte for byte), Undo Indenting, Indenting Options (its dialog in front);
+  Add-Ins → About Smart Indenter; Indent on the Project window's context menus; the hot-keys Ctrl+Shift+P (procedure)
+  and Ctrl+Shift+M (module) of its options. Its hot-keys are global (`RegisterHotKey`) while it is loaded, in VB6 too,
+  so LinBASIC Studio's Ctrl+Shift+M (Extract Procedure) goes to the add-in then. One difference, see
+  [Known differences](#known-differences): Undo Indenting can take a member's `Description` from a class.
+* **MZ-Tools 3.0** and Microsoft's **VB6 Mouse Wheel** add-in (KB 837910) could not be tried: their publishers no longer
+  offer them (MZ-Tools now offers only its commercial version 8; Microsoft's download is gone). The Mouse Wheel
+  add-in subclasses VB6's code window to scroll it with the wheel - out of the IDE's process that cannot work (see
+  [Known differences](#known-differences)), and it is not needed: LinBASIC Studio's code window scrolls with the
+  mouse wheel by itself.
 
 ### The code window and the members' Attribute lines
 
@@ -6036,6 +6067,12 @@ network and no access to your desktop session or your screen.
   into `DoGetAddFileName`'s `FileNames()` are not read back (with `CancelDefault` True the Add File dialog is simply
   not shown); `ProjectTemplate`'s source code control events (`CheckIn` ...) never come (no SourceSafe); a form's
   `Left` / `Top` in its designer are not VB6's (VB6 gives the form's place in its designer window, 105, 105).
+  Smart Indenter for VB6: after Indent Project, Undo Indenting puts back the code lines as VB6 does, but the
+  attributes it saves for each member (it keys them by the member's line) can come from a member of another module on
+  the same line - a class property then loses its `Description` (`Attribute ... VB_Description` line) and its
+  procedure ID is set to -1; in VB6 the same steps keep them. The cause is inside the add-in's bookkeeping and was not
+  found (VB6's answers to all the members it reads were checked - VB6 oracles DEV-ADDINS); setting the description
+  again (Tools → Procedure Attributes) repairs it.
 * **The code window and the members' Attribute lines (Phase 63, part 3):** hidden and moved as VB6's code window does
   them (VB6 oracle DEV-63c). Not copied: VB6's Edit → Undo after Tools → Procedure Attributes (with nothing else to
   undo in that window) marks the module unchanged, so a Save writes nothing and the new attributes are saved only with

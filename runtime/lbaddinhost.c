@@ -757,7 +757,9 @@ static HRESULT call_ide_(AObj *o, char kind, const char *name, VARIANT *args, in
     }
 }
 
-/* the items of a collection for For Each: Count, then Item(1..Count) */
+/* the items of a collection for For Each: Count, then _EnumItem(1..Count) - the IDE's order of For Each, which is not
+   Item's for VB6's Members (third-party add-ins test, VB6 oracle DEV-ADDINS oram) -, Item(1..Count) if the IDE has no
+   _EnumItem for it */
 static HRESULT make_enum(AObj *o, IUnknown **out)
 {
     VARIANT c;
@@ -767,10 +769,15 @@ static HRESULT make_enum(AObj *o, IUnknown **out)
     LONG n = V_VT(&c) == VT_I4 ? V_I4(&c) : 0;
     VariantClear(&c);
     VARIANT *items = (VARIANT *)calloc(n > 0 ? (size_t)n : 1, sizeof(VARIANT));
+    const char *get = "_enumitem";
     for (LONG i = 0; i < n; i++) {
         VARIANT a;
         V_VT(&a) = VT_I4; V_I4(&a) = i + 1;
-        hr = call_ide(o, 'M', "item", &a, 1, &items[i], 0);
+        hr = call_ide(o, 'M', get, &a, 1, &items[i], 0);
+        if (FAILED(hr) && i == 0 && get[0] == '_') {
+            get = "item";
+            hr = call_ide(o, 'M', get, &a, 1, &items[i], 0);
+        }
         if (FAILED(hr)) { for (LONG j = 0; j < i; j++) VariantClear(&items[j]); free(items); return hr; }
     }
     AEnum *e = enum_new(items, (ULONG)n, 0);

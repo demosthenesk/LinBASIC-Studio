@@ -110,6 +110,11 @@ checked in the files the IDE writes and in the program it runs.
     t_dispid63c  Phase 63c: Member.StandardMethod numbered as VB6 (together, lazily - VB6 oracle DEV-63b ora63i)
     t_vb4ev63cw  Phase 63c (Windows): the oracle add-in LbOra63J (VB4-style Connector + Connect) in lbaddinhost.exe
                through VB6's steps - its log as VB6 wrote it (vb4tpl63c/logj-vb6.txt)
+    t_cmdbars3p  third-party add-ins: VB6's Ids of the IDE's commands, FindControl (CommandBars, Recursive), FaceId,
+               ActiveWindow / ActiveCodePane without Qt's activation, labels kept at column 1 by InsertLines /
+               ReplaceLine as VB6 (VB6 oracles DEV-ADDINS orak, oral), the code window and the mouse wheel
+    t_smartind3pw  third-party add-ins (Windows, when Smart Indenter for VB6 is installed): its commands where VB6
+               puts them, Indent Project -> VB6's text (thirdparty/vb6-indented), Undo Indenting
 
     python3 tests/ide/run_tests.py [names...]
 """
@@ -12601,7 +12606,7 @@ def t_members63(d):
             cmod = c.get_codemodule()
             L(f"  CountOfLines={cmod.get_countoflines()} CountOfDeclarationLines={cmod.get_countofdeclarationlines()}")
             L(f"  line1={cmod.get_lines(1, 1)}")
-            for m in c.get_codemodule().get_members().items():
+            for m in c.get_codemodule().get_members().enum_items():     # (For Each)
                 L(f"  member {m.get_name()} " + " ".join(G(m, p) for p in (
                     "Type", "Scope", "Static", "CodeLocation", "Description", "HelpContextID", "Hidden", "Browsable",
                     "UIDefault",
@@ -12719,7 +12724,7 @@ def _cm_dump(L, tag, cm):
         r = cm.get_procofline(i, 0)
         nm, k = (r.value, r.back.get(1, 0)) if isinstance(r, vbide.Out) else (r, 0)
         L(f"{tag} {i} [{nm}/{k}] {cm.get_lines(i, 1)}")
-    for m in cm.get_members().items():
+    for m in cm.get_members().enum_items():           # (For Each)
         L(f"{tag} member {m.get_name()} Type={m.get_type()} CodeLocation={m.get_codelocation()} "
           f"Description={m.get_description()}")
     for nm, k in (("Caption", 3), ("Caption", 1), ("Foo", 0), ("Bar", 0), ("Baz", 0), ("Added", 0)):
@@ -13571,7 +13576,188 @@ def t_vb4ev63cw(d):
                 f.write(ini_text)
 
 
-TESTS = {"t_codewin63c": t_codewin63c, "t_vb4ev63cw": t_vb4ev63cw, "t_dispid63c": t_dispid63c, "t_vb4tpl63c": t_vb4tpl63c, "t_comaddin63bw": t_comaddin63bw, "t_codemodule63b": t_codemodule63b, "t_addins63b": t_addins63b, "t_comaddin63": t_comaddin63, "t_members63": t_members63, "t_comaddin63w": t_comaddin63w, "t_msaddins63w": t_msaddins63w, "t_frx62": t_frx62, "t_ax62w": t_ax62w, "t_axreg62w": t_axreg62w, "t_dhtml61": t_dhtml61, "t_dhtml61w": t_dhtml61w, "t_udoc61w": t_udoc61w, "t_dhtml61w64": t_dhtml61w64, "t_vcm60": t_vcm60, "t_vcm60b": t_vcm60b, "t_vmod60": t_vmod60, "t_vmod60b": t_vmod60b, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
+def t_cmdbars3p(d):
+    """third-party add-ins test (24/12/2026; what runs on every system): VB6's Ids of the IDE's own commands and the
+    FindControl of CommandBars / CommandBar (Recursive) as an add-in reads them (VB6 oracle DEV-ADDINS orak: Smart
+    Indenter finds the Edit menu by 30003, its Outdent by 14, the Add-Ins menu by 30038); FaceId gives an add-in's
+    command the picture of the IDE's command with that Id; ActiveWindow / ActiveCodePane while no MDI window has Qt's
+    activation (a menu, an add-in's hot-key); InsertLines / ReplaceLine keep a label or a line number at column 1 and
+    the indent after it, as VB6 (VB6 oracle DEV-ADDINS oral); the code window scrolls with the mouse wheel (VB6 needed
+    Microsoft's Mouse Wheel add-in for that)"""
+    from PyQt6.QtCore import QPoint, QPointF, Qt
+    from PyQt6.QtGui import QWheelEvent
+    from lbstudio import vbide
+    pd = os.path.join(d, "proj")
+    shutil.copytree(os.path.join(HERE, "thirdparty", "proj"), pd)
+    w = MainWindow()
+    try:
+        assert w.open_project(os.path.join(pd, "P3P.vbp"))
+        vbe = vbide.VBE(w)
+        cbs = vbe.get_commandbars()
+        mb = cbs.get_activemenubar()
+        cap = lambda c: c.get_caption().replace("&", "")            # noqa: E731
+        for c in mb.get_controls().items():     # the menus of the menu bar: VB6's Ids
+            k = vbide._caption_key(c.get_caption())
+            if k in vbide.VB6_MENU_IDS:
+                assert c.get_id() == vbide.VB6_MENU_IDS[k], (k, c.get_id())
+        e = cbs.call_findcontrol(None, 30003)
+        assert cap(e) == "Edit" and e.get_index() == 2 and e.get_parent().get_name() == "Menu Bar", cap(e)
+        assert cap(mb.call_findcontrol(None, 30038)) == "Add-Ins"
+        assert mb.call_findcontrol(None, 14) is vbide.NOTHING, "not recursive: only the menus themselves"
+        o = mb.call_findcontrol(None, 14, None, None, True)
+        assert cap(o) == "Outdent" and o.get_parent().get_name() == "Edit", cap(o)
+        eb = e.get_commandbar()
+        assert cap(eb.call_findcontrol(None, 14)) == "Outdent" and cap(eb.call_findcontrol(None, 15)) == "Indent"
+        assert eb.call_findcontrol(None, 14).get_faceid() == 14 and o.get_builtin()
+        assert cap(cbs.call_findcontrol(None, 14)) == "Outdent"
+        # an add-in's popup after Outdent (Smart Indenter's way), its buttons with FaceIds
+        pop = eb.get_controls().call_add(10, None, None, o.get_index() + 1, True)
+        pop.let_caption("&Tidy")
+        pop.let_tag("T3P")
+        acts = [a for a in eb.w.actions() if not a.isSeparator()]
+        assert acts[acts.index(o.a) + 1] is pop.a and pop.get_id() == 1 and not pop.get_builtin()
+        assert cbs.call_findcontrol(None, None, "T3P") is pop
+        assert cbs.call_findcontrol(None, None, "nosuch") is vbide.NOTHING
+        b1 = pop.get_commandbar().get_controls().call_add(1)
+        b1.let_faceid(128)                      # (Undo)
+        assert b1.get_faceid() == 128 and not b1.a.icon().isNull() and b1.get_id() == 1
+        b2 = pop.get_commandbar().get_controls().call_add(1)
+        b2.let_faceid(2564)                     # (not one of VB6's commands: FACE_ALIAS - Indent's picture)
+        assert not b2.a.icon().isNull()
+        b3 = pop.get_commandbar().get_controls().call_add(1)
+        b3.let_faceid(99999)
+        assert b3.a.icon().isNull() and b3.get_faceid() == 99999
+        # ActiveWindow / ActiveCodePane with no MDI window active (Qt): the window activated last
+        m1 = w.project.module("Module1")
+        w.open_code(m1)
+        app.processEvents()
+        w.mdi.setActiveSubWindow(None)
+        app.processEvents()
+        assert vbe.get_activewindow() is not vbide.NOTHING and vbe.get_activecodepane() is not vbide.NOTHING
+        assert vbe.get_activecodepane().get_codemodule().get_parent().get_name() == "Module1"
+        # Members(i) and For Each the other way round, CodeLocation in VB6's lines (VB6 oracle DEV-ADDINS oram)
+        for mod, want in (("Module1", [("MAXN", 3), ("Main", 4), ("Total", 27)]),
+                          ("Class1", [("mName", 2), ("Name", 3), ("Describe", 11)])):
+            ms = vbe.wrap(vbide.CodeModule, w.project.module(mod)).get_members()
+            got = [(ms.call_item(i).get_name(), ms.call_item(i).get_codelocation())
+                   for i in range(1, ms.get_count() + 1)]
+            assert got == want, got
+            assert [x.get_name() for x in ms.enum_items()] == [n for n, _ in want][::-1]
+            assert ms.call__enumitem(1).get_name() == want[-1][0]
+        # labels and line numbers (VB6 oracle DEV-ADDINS oral: the lines as VB6 keeps them)
+        cm = vbe.wrap(vbide.CodeModule, m1)
+        n = cm.get_countoflines()
+        src = ["Sub T1()", "    Lbl1:", "    Lbl2: x = 1", "    20 x = 2", "    30", "    x = Array(1, _", "    2, 3)",
+               "    If x Then", "    Else: x = 3", "    End If", "    Beep: Beep", "  x = Array(1, _", "    Lbl3: 3)",
+               "\tLbl4:", "    Lbl5 :", "    Resume: x = 4", "End Sub"]
+        vb6 = ["Sub T1()", "Lbl1:", "Lbl2:     x = 1", "20     x = 2", "30", "    x = Array(1, _", "    2, 3)",
+               "    If x Then", "    Else: x = 3", "    End If", "Beep:     Beep", "  x = Array(1, _", "    Lbl3: 3)",
+               "Lbl4:", "Lbl5:", "    Resume: x = 4", "End Sub"]
+        cm.call_insertlines(n + 1, "\r\n".join(src))
+        got = [cm.get_lines(n + 1 + i, 1) for i in range(len(src))]
+        assert got == vb6, got
+        cm.call_replaceline(n + 2, "        Lbl1:")
+        cm.call_replaceline(n + 4, "      20 x = 2")
+        assert cm.get_lines(n + 2, 1) == "Lbl1:" and cm.get_lines(n + 4, 1) == "20       x = 2"
+        cm.call_deletelines(n + 1, len(src))
+        # the mouse wheel scrolls the code window
+        cm.call_insertlines(cm.get_countoflines() + 1, "\r\n".join("' line %d" % i for i in range(300)))
+        app.processEvents()
+        cw = w.current_cw()
+        assert cw is not None and cw.module is m1
+        ed = cw.editor
+        ed.resize(600, 300)
+        ed.setFirstVisibleLine(0)
+        app.processEvents()
+        vp = ed.viewport()
+        ev = QWheelEvent(QPointF(50, 50), QPointF(vp.mapToGlobal(QPoint(50, 50))), QPoint(0, 0), QPoint(0, -360),
+                         Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
+        QApplication.sendEvent(vp, ev)
+        app.processEvents()
+        assert ed.firstVisibleLine() > 0, ed.firstVisibleLine()
+    finally:
+        w.confirm_discard = lambda *a, **k: True
+        w.close()
+
+
+def t_smartind3pw(d):
+    """third-party add-ins test (24/12/2026), Windows: Smart Indenter for VB6 (IndenterVB6.Connect - free, installed on
+    the computer by its own setup, never part of LinBASIC Studio) in lbaddinhost.exe: its commands where VB6 puts them
+    (a popup after the Edit menu's Outdent, the code window's context menu, a line of the Add-Ins menu, a line on the
+    Project window's context menus - VB6 oracle DEV-ADDINS), Indent Project on thirdparty/proj -> VB6's text
+    (thirdparty/vb6-indented: VB6 with the add-in's default options), Undo Indenting -> the text before; the add-in's
+    commands are found by their Tag and place, not by their text. Skipped when the add-in is not installed, and on
+    Linux"""
+    if os.name != "nt":
+        print("    (not Windows: skipped)")
+        return
+    from lbstudio import comaddins
+    lst = [a for a in comaddins.available(include_native=True) if a["progid"].lower() == "indentervb6.connect"
+           and a.get("dll") and os.path.exists(a["dll"])]
+    if not lst:
+        print("    (Smart Indenter for VB6 is not installed here: skipped)")
+        return
+    pd = os.path.join(d, "proj")
+    shutil.copytree(os.path.join(HERE, "thirdparty", "proj"), pd)
+
+    def pump(sec=0.3):
+        t = time.time()
+        while time.time() - t < sec:
+            app.processEvents()
+            time.sleep(0.01)
+
+    def text(name):
+        return open(os.path.join(pd, name), "rb").read()
+
+    def expect(name, folder):
+        return open(os.path.join(HERE, "thirdparty", folder, name), "rb").read()
+    w = MainWindow()
+    try:
+        w._com_addins = [dict(lst[0], startup=True, cmdline=False)]
+        assert w.open_project(os.path.join(pd, "P3P.vbp"))
+        w.show()
+        pump(3.0)
+        assert not w.addin_errors, w.addin_errors
+        edit = next(a.menu() for a in w.menuBar().actions() if a.text().replace("&", "") == "Edit")
+        acts = [a for a in edit.actions() if not a.isSeparator()]
+        k = next(i for i, a in enumerate(acts) if a.text().replace("&", "").startswith("Outdent"))
+        pop = acts[k + 1]
+        assert getattr(pop, "lb_addin", False) and pop.menu() is not None, [a.text() for a in acts]
+        cmds = [a for a in pop.menu().actions() if not a.isSeparator()]
+        assert len(cmds) == 5 and all(not a.icon().isNull() for a in cmds), len(cmds)
+        addins = [a for a in w.m_addins.actions() if not a.isSeparator()]
+        assert getattr(addins[-1], "lb_addin", False), [a.text() for a in addins]
+        ctx = w.addin_ctx_menus
+        assert len([a for a in ctx["Code Window"].actions() if a.menu() is not None]) == 1
+        for bar in ("Project Window Project", "Project Window Form Folder", "Project Window Module/Class Folder"):
+            assert len([a for a in ctx[bar].actions() if not a.isSeparator()]) == 1, bar
+        w.open_code(w.project.module("Module1"))
+        pump(0.5)
+        cmds[2].trigger()                       # Indent Project
+        pump(4.0)
+        w.save_project()
+        pump(0.5)
+        for f in ("Module1.bas", "Class1.cls"):
+            assert text(f) == expect(f, "vb6-indented"), (f, text(f))
+        cmds[3].trigger()                       # Undo Indenting
+        pump(4.0)
+        w.save_project()
+        pump(0.5)
+        # (known difference, README: in our IDE the add-in's Undo puts back on Class1's property the attributes of
+        # Module1's constant on the same line - its Description line goes; VB6 keeps it. The code lines are VB6's.)
+        def code(t):
+            return [ln for ln in t.split(b"\r\n") if not ln.startswith(b"Attribute Name.VB_Description")]
+        for f in ("Module1.bas", "Class1.cls"):
+            assert code(text(f)) == code(expect(f, "proj")), (f, text(f))
+        if text("Class1.cls") != expect("Class1.cls", "proj"):
+            print("    (known difference: Class1's member Description lost by Undo Indenting)")
+    finally:
+        w.confirm_discard = lambda *a, **k: True
+        w.close()
+        pump(1.5)
+
+
+TESTS = {"t_cmdbars3p": t_cmdbars3p, "t_smartind3pw": t_smartind3pw, "t_codewin63c": t_codewin63c, "t_vb4ev63cw": t_vb4ev63cw, "t_dispid63c": t_dispid63c, "t_vb4tpl63c": t_vb4tpl63c, "t_comaddin63bw": t_comaddin63bw, "t_codemodule63b": t_codemodule63b, "t_addins63b": t_addins63b, "t_comaddin63": t_comaddin63, "t_members63": t_members63, "t_comaddin63w": t_comaddin63w, "t_msaddins63w": t_msaddins63w, "t_frx62": t_frx62, "t_ax62w": t_ax62w, "t_axreg62w": t_axreg62w, "t_dhtml61": t_dhtml61, "t_dhtml61w": t_dhtml61w, "t_udoc61w": t_udoc61w, "t_dhtml61w64": t_dhtml61w64, "t_vcm60": t_vcm60, "t_vcm60b": t_vcm60b, "t_vmod60": t_vmod60, "t_vmod60b": t_vmod60b, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir,
