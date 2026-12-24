@@ -4,7 +4,7 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
-> **Since 2.1.11: DHTML Applications** (Phase 61): File → New Project → DHTML Application and Project → Add DHTML
+> **2.1.12: DHTML Applications** (Phase 61): File → New Project → DHTML Application and Project → Add DHTML
 > Page, the DHTML Page Designer of VB6 - the page edited where it is shown (Qt WebEngine in design mode), the tree of
 > its elements, VB6's toolbars and the 16 tools of the HTML tab with an ID of their own, the Properties window of the
 > page and of an element, Save Mode (the HTML in the project or in an external file) -, `.Dsr` and `.dsx` files as VB6 and its
@@ -31,7 +31,7 @@
 > the Python module of the Qt WebEngine it already had, and the win32 / win64 packages Qt WebEngine 5.15 for their
 > PyQt5 (PyQtWebEngine), Windows 7 included. See [DHTML Applications](#dhtml-applications).
 >
-> **Since 2.1.11: ActiveX controls of other `.ocx` files and the OLE container on Windows** (Phase 62, VB6 on
+> **2.1.12: ActiveX controls of other `.ocx` files and the OLE container on Windows** (Phase 62, VB6 on
 > Windows 7 the oracle). In the programs made for Windows (`win32`, `win64`) a foreign control is hosted as VB6
 > hosts it: windowless when the control can be (the Forms 2.0 controls of `FM20.DLL` are drawn and get the mouse
 > and the keys), Tab and Enter between it and the other controls, its properties saved in the `.frx` as a property
@@ -68,7 +68,7 @@
 > [ActiveX controls of other .ocx files](#activex-controls-of-other-ocx-files) and
 > [The OLE container control](#the-ole-container-control).
 >
-> **Since 2.1.11: add-ins compiled by VB6 in the Windows IDE** (Phase 63, VB6 on Windows 7 the oracle). The IDE of the
+> **2.1.12: add-ins compiled by VB6 in the Windows IDE** (Phase 63, VB6 on Windows 7 the oracle). The IDE of the
 > `win32` and `win64` packages lists the add-ins of the registry (`HKEY_CURRENT_USER\Software\Microsoft\Visual
 > Basic\6.0\Addins`) and of `VBADDIN.INI` in the Add-In Manager, as VB6 does, and loads them: COM DLL add-ins made
 > with VB6 (a Connect designer, or a class that `Implements IDTExtensibility2`) or with other tools, and ActiveX EXE
@@ -1104,10 +1104,10 @@ Each zip also has `README.md`, `LICENSE` and `licenses/`, the licenses of the th
 it carries. The AppImage runs on Ubuntu 24.04 and other current x86-64 Linux distributions:
 
 ```sh
-unzip LinBASIC-Studio-2.1.11-linux-x86_64.zip
-cd LinBASIC-Studio-2.1.11-linux-x86_64
-chmod +x LinBASIC-Studio-2.1.11-x86_64.AppImage
-./LinBASIC-Studio-2.1.11-x86_64.AppImage
+unzip LinBASIC-Studio-2.1.12-linux-x86_64.zip
+cd LinBASIC-Studio-2.1.12-linux-x86_64
+chmod +x LinBASIC-Studio-2.1.12-x86_64.AppImage
+./LinBASIC-Studio-2.1.12-x86_64.AppImage
 ```
 
 ## Quick start
@@ -1124,9 +1124,9 @@ chmod +x LinBASIC-Studio-2.1.11-x86_64.AppImage
 **On the command line**
 
 ```sh
-./LinBASIC-Studio-2.1.11-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
+./LinBASIC-Studio-2.1.12-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
 ./hello
-./LinBASIC-Studio-2.1.11-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
+./LinBASIC-Studio-2.1.12-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
 ```
 
 A program with forms gets `libvbforms.so` next to it and uses the Qt 6 of the computer when it runs on
@@ -1139,7 +1139,7 @@ Documents folder or a USB stick (not *Program Files*), and start `LinBASIC Studi
 installed, and the settings stay in the `settings` folder next to it.
 
 ```
-LinBASIC-Studio-2.1.11-win64\
+LinBASIC-Studio-2.1.12-win64\
   LinBASIC Studio.exe   the IDE
   lbvc.cmd              the compiler:  lbvc MyProject.vbp -o MyProject.exe
   python\               Python 3.8 with PyQt5 and QScintilla (the IDE)
@@ -1372,7 +1372,7 @@ VB6 writes, so the projects go on working in VB6.
   Its queries are SQL with parameters or stored procedures (Insert Query, Insert Multiple Queries).
   The `.dsr` is written as VB6 writes it. VB6 rebuilds the `.DCA` cache next to it, so LinBASIC Studio
   removes the cache of a designer it changes.
-  Debug Stored Procedure (the T-SQL Debugger of SQL Server) is in the menu but not enabled.
+  Debug Stored Procedure opens the [T-SQL Debugger](#the-t-sql-debugger) on a query based on a stored procedure.
 * **Output:** compile errors and run-time errors go to the Output tab at the bottom (with
   Immediate, Locals, Watches and References), and a double click opens the code at the line.
 * **Temporary files:** everything the IDE writes for a while goes into one folder of its own: the program
@@ -1428,8 +1428,8 @@ VB6 writes, so the projects go on working in VB6.
     * New Stored Procedure and New Trigger start from VB6's templates (for SQL Server)
     * Design shows the text, with `CREATE` turned into `Alter` for SQL Server
     * the toolbar has New, Open Text File, Save To Database, Save As Text, Print, Find, Cut, Copy and Paste
-    * Run runs a procedure with its parameters. VB6 has Debug in that place: the T-SQL Debugger of SQL
-      Server, which LinBASIC Studio does not have
+    * Run runs a procedure with its parameters; for SQL Server, Debug... opens the
+      [T-SQL Debugger](#the-t-sql-debugger) on it, as in VB6
     * Line and Column in the status bar
   * **Jet:** no CHECK constraints, triggers or Filter by Owner. Its stored procedures and views are its
     queries
@@ -1599,8 +1599,8 @@ pictures are LinBASIC Studio's own.
   the classes of no tier are on the Package Overview of Unassigned. The browser opens the Package Overview of each
   package, the component diagram Main (the project's component) and the Deployment View, each in its window.
 
-The add-ins of VB6 that are not in LinBASIC Studio stay in the Add-In Manager, grey: DTC Framework Registrar,
-Source Code Control (SourceSafe) and T-SQL Debugger - on Windows, when VB6 is installed, they are its compiled
+The add-ins of VB6 that are not in LinBASIC Studio stay in the Add-In Manager, grey: DTC Framework Registrar and
+Source Code Control (SourceSafe) - on Windows, when VB6 is installed, they are its compiled
 add-ins instead (see below). On Linux, add-ins are written in BASIC in LinBASIC Studio.
 
 ### Add-ins compiled by VB6 (Windows)
@@ -2248,7 +2248,7 @@ df.SubmitChanges "Provider=Microsoft.Jet.OLEDB.4.0;Data Source=C:\data\shop.mdb"
 * **The wire:** the RDS Transport Protocol of Microsoft (`[MS-ADTG]`): `POST /msadc/msadcs.dll/ProgID.Method`
   with the arguments as `application/x-varg` MIME parts, a recordset as an *Advanced Data TableGram*. A LinBASIC
   program works with the `msadcs.dll` of an IIS on Windows, and VB6 programs work with LinBASIC's server.
-* **The server `lbrdsd`** (`runtime/db/lbrdsd`; on Linux the AppImage has it: `LinBASIC-Studio-2.1.11-x86_64.AppImage
+* **The server `lbrdsd`** (`runtime/db/lbrdsd`; on Linux the AppImage has it: `LinBASIC-Studio-2.1.12-x86_64.AppImage
   --lbrdsd`): `lbrdsd -p 8080 -m 'C:\data=/srv/data'` answers
   `RDSServer.DataFactory` (`Query`, `SubmitChanges`, `CreateRecordSet`) and `AdvancedDataFactory` (`Execute`,
   `Synchronize`) over the ADO of LinBASIC Studio, so it opens `.mdb` files and ODBC data sources; `-m` puts a folder
