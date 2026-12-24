@@ -74,6 +74,9 @@ DEFAULTS = {
     "temp_dir": "",       # Tools > Options > Environment > Temporary folder (empty: paths.default_temp_dir())
     "user_addins": [],  # the add-ins of the user (phase 12.5): [{"progid", "name", "description", "exe", "vbp",
                         # "startup", "cmdline", "cmdsafe"}], registered by Make of an add-in project
+    "addin_toolwindows": {},  # Phase 63b: the place of each tool window of an add-in (Windows.CreateToolWindow) by its
+                              # GuidPosition, as VB6 keeps it ("Dock" of its registry key): {guid: {"floating", "area",
+                              # "geom": [x, y, w, h]}}
     "apiviewer_last": "",  # API Viewer: the file loaded last (View > Load Last File)
     "apiviewer_load_last": False,  # API Viewer: View > Load Last File (it is loaded when the viewer opens)
     "add_class_nodialog": False,  # Project > Add Class Module: "Don't show this dialog in the future"

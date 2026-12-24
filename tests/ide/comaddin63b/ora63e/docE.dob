@@ -1,0 +1,25 @@
+VERSION 5.00
+Begin VB.UserDocument docE 
+   ClientHeight    =   3000
+   ClientLeft      =   0
+   ClientTop       =   0
+   ClientWidth     =   3600
+   HScrollSmallChange=   225
+   ScaleHeight     =   3000
+   ScaleWidth      =   3600
+   VScrollSmallChange=   225
+   Begin VB.Label lblE 
+      Caption         =   "LbOra63E tool window"
+      Height          =   375
+      Left            =   240
+      TabIndex        =   0
+      Top             =   240
+      Width           =   3000
+   End
+End
+Attribute VB_Name = "docE"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = True
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = True
+Option Explicit

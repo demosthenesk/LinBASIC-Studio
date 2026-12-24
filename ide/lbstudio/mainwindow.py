@@ -749,11 +749,12 @@ class MainWindow(QMainWindow):
         tb = self.addToolBar("Standard")
         tb.setObjectName("Standard")
         self.tb_add_project = self._list_button(tb, "add_project", [
-            (f"Add {text} Project", lambda k=key: self.add_project(k)) for key, text in vbmodel.PROJECT_TYPES])
+            (f"Add {text} Project", lambda k=key: self.add_project(k)) for key, text in vbmodel.PROJECT_TYPES],
+            "Add Project")
         self.tb_add_form = self._list_button(tb, "form", [
             (norm_text(a.text()), a) for a in self.project_menu.actions()
             if not a.isSeparator() and a.menu() is None and norm_text(a.text()).startswith("Add ")
-            and norm_text(a.text()) != "Add File..."])
+            and norm_text(a.text()) != "Add File..."], "Insert Object")
         tb.addAction(self.a_menu_editor)
         tb.addSeparator()
         for a in (self.a_open, self.a_save_proj):
@@ -870,9 +871,10 @@ class MainWindow(QMainWindow):
         self.a_customize = tm.addAction("&Customize...", lambda: self.cmdbars.customize())
         self.m_toolbars = tm
 
-    def _list_button(self, tb, icon, entries):
+    def _list_button(self, tb, icon, entries, caption=""):
         """a button of the Standard toolbar with its list (VB6: Add Standard EXE Project, Add Form): the button does
-        the command chosen last from the list, and shows it"""
+        the command chosen last from the list, and shows it; for the add-ins a popup of VB6's caption (Phase 63b,
+        VB6 oracle DEV-63b ora63h: Controls(1) of "Standard" is "Add Project", CopyFace 438)"""
         from PyQt6.QtWidgets import QMenu
         b = QToolButton(tb)
         b.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
@@ -892,7 +894,9 @@ class MainWindow(QMainWindow):
         b.last = first
         b.setToolTip(first.text() if first else "")
         b.clicked.connect(lambda: b.last.trigger() if b.last is not None else None)
-        tb.addWidget(b)
+        wa = tb.addWidget(b)
+        wa.setText(caption)
+        wa.lb_popup = True
         return b
 
     def _show_dock(self, dock, widget):
@@ -3262,9 +3266,11 @@ class MainWindow(QMainWindow):
         for a in AH.all_addins(self):           # (and the COM add-ins of the registry on Windows: Phase 63)
             if a.get("startup") or (cmdline and a.get("cmdline")):
                 h = AH.load_addin(self, a["progid"], AH.CM_COMMANDLINE if cmdline and not a.get("startup")
-                                  else AH.CM_STARTUP)
+                                  else AH.CM_STARTUP, update=False)
                 if h is not None:
                     done.append(h)
+        for h in done:                          # (VB6: all connected first, then each one's OnAddInsUpdate - Phase 63b)
+            AH.startup_update(h)
         for h in done:
             try:
                 h.call("startup")
@@ -3804,6 +3810,9 @@ class MainWindow(QMainWindow):
     def make_exe(self):
         if self.project is None:
             return
+        if getattr(self, "addin_hosts", None):  # (VB6: the add-ins' BeginCompile before the Make dialog, Phase 63b)
+            from . import addinhost as AH
+            AH.make_begin(self)
         p = self.project
         if p.is_addin:                          # an add-in (phase 12.5): a program the Add-In Manager loads
             return self.make_addin()

@@ -2,6 +2,11 @@
  * (Phase 63).
  *
  *   lbaddinhost <ProgID>          (LBADDIN_PORT / LBADDIN_KEY in the environment, as for the add-ins of runtime/addin.c)
+ *   lbaddinhost --shared          (Phase 63b: all the add-ins of one bitness in one process, as VB6 has them all in its
+ *                                 own - AddIn.Object is shared between them: LBADDIN_PORT / LBADDIN_KEY are those of a
+ *                                 control connection, on which the IDE asks "L <ProgID> <port> <key>" for each add-in,
+ *                                 which then has a connection of its own; "Q" or the end of the control connection ends
+ *                                 the process)
  *
  * VB6 loads an add-in DLL into its own process and gives it its extensibility objects (VBIDE: VBE, VBProjects,
  * CodeModule, CommandBars ...) as COM objects. The IDE of LinBASIC Studio is a Python program; this helper is the
@@ -60,6 +65,7 @@ static HRESULT ah_call(void *t, const AMember *m, VARIANT *v, int n, void *ret);
 struct AObj;
 static HRESULT addin_object(struct AObj *o, const AMember *m, VARIANT *v, int n, void *ret);
 static HRESULT paste_face(struct AObj *o, const AMember *m);
+static HRESULT copy_face(struct AObj *o, const AMember *m);
 static void ah_ref(VARIANT *v, VARTYPE vt, void *p) { VariantInit(v); V_VT(v) = vt; v->byref = p; }
 
 #include "lbaddinhost_tab.inc"
@@ -143,11 +149,39 @@ static LONG WINAPI crashed(EXCEPTION_POINTERS *ep)
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
-/* ---------------------------------------------------------------- the connection to the IDE */
-static SOCKET g_sock = INVALID_SOCKET;
-static WSAEVENT g_ev;
-static char *g_in; static size_t g_inn, g_incap;
-static int g_quit, g_closing;
+/* ---------------------------------------------------------------- the connections to the IDE
+ * One connection for each add-in (its objects' ids are its own); in a shared helper also the control connection. The
+ * code below works on the current connection C (the g_ names are its fields): a line of a connection is handled with C
+ * set to it, a call of an object goes over the connection of the object. */
+struct AObj;
+typedef struct Conn {
+    SOCKET sock;
+    WSAEVENT ev;
+    char *in; size_t inn, incap;
+    int quit, depth, dead, control;
+    struct AObj *objs;                  /* the objects of the IDE it has */
+    IUnknown *addin;                    /* the add-in's Connect object */
+    void **ext;                         /* its IDTExtensibility2 (or VB5's IDTExtensibility) */
+    int ext2;
+    IDispatch *vb4;                     /* a VB4-style add-in: ConnectAddIn / DisconnectAddIn by name (Phase 63b) */
+    HRESULT create_hr;
+    char progid[256];
+    struct Conn *next;
+} Conn;
+static Conn g_conn0, *C = &g_conn0, *g_conns;
+static int g_closing, g_shared, g_exit;
+#define g_sock (C->sock)
+#define g_ev (C->ev)
+#define g_in (C->in)
+#define g_inn (C->inn)
+#define g_incap (C->incap)
+#define g_quit (C->quit)
+#define g_objs (C->objs)
+#define g_addin (C->addin)
+#define g_ext (C->ext)
+#define g_ext2 (C->ext2)
+#define g_create_hr (C->create_hr)
+#define g_progid (C->progid)
 
 static void put(const char *s, size_t n)
 {
@@ -162,13 +196,14 @@ static void put(const char *s, size_t n)
 }
 static void sb_send(sbuf *b)
 {
-    if (g_log) trace("> %.300s", b->p ? b->p : "");
+    if (g_log) trace("%s> %.300s", C->control ? "ctl " : "", b->p ? b->p : "");
     sb_s(b, "\n"); put(b->p, b->n); free(b->p); b->p = 0; b->n = b->cap = 0;
 }
 
 /* what the socket has now (without waiting); 0 when the connection ended */
 static int recv_some(void)
 {
+    if (g_sock == INVALID_SOCKET) return 0;
     for (;;) {
         char b[8192];
         int r = recv(g_sock, b, sizeof b, 0);
@@ -179,6 +214,7 @@ static int recv_some(void)
     }
 }
 static int has_line(void) { return g_in && g_inn && memchr(g_in, '\n', g_inn) != 0; }
+static void serve_others(Conn *waiting);
 
 /* a line (its fields unescaped, in *line which the caller frees); waits for it when wait; 0: none / the end */
 static int take_line(char **f, int maxf, char **line, int wait)
@@ -187,10 +223,17 @@ static int take_line(char **f, int maxf, char **line, int wait)
     while (!has_line()) {
         if (g_sock == INVALID_SOCKET || !wait) return 0;
         /* (while the IDE answers, the messages other threads and processes send to this thread's windows are handled -
-         * the IDE putting a tool window of this helper in its own window sends some: no deadlock; posted messages wait) */
-        DWORD r = MsgWaitForMultipleObjectsEx(1, &g_ev, 50, QS_SENDMESSAGE, 0);
-        if (r == WAIT_OBJECT_0) WSAResetEvent(g_ev);
-        else if (r == WAIT_OBJECT_0 + 1) { MSG m; PeekMessageW(&m, 0, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE); }
+         * the IDE putting a tool window of this helper in its own window sends some: no deadlock; posted messages wait;
+         * and what the IDE asks the other add-ins of a shared helper meanwhile - an event while it does what this one
+         * asked - is done now, as VB6 does it on its one thread) */
+        HANDLE evs[64];
+        int ne = 0;
+        evs[ne++] = g_ev;
+        for (Conn *x = g_conns; x && ne < 64; x = x->next) if (x != C && x->sock != INVALID_SOCKET) evs[ne++] = x->ev;
+        DWORD r = MsgWaitForMultipleObjectsEx((DWORD)ne, evs, 50, QS_SENDMESSAGE, 0);
+        if (r < WAIT_OBJECT_0 + (DWORD)ne) WSAResetEvent(evs[r - WAIT_OBJECT_0]);
+        else if (r == WAIT_OBJECT_0 + (DWORD)ne) { MSG m; PeekMessageW(&m, 0, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE); }
+        if (g_conns) serve_others(C);
         if (!recv_some()) return 0;
     }
     char *nl = (char *)memchr(g_in, '\n', g_inn);
@@ -199,7 +242,7 @@ static int take_line(char **f, int maxf, char **line, int wait)
     memcpy(s, g_in, n); s[n] = 0;
     memmove(g_in, nl + 1, g_inn - n - 1); g_inn -= n + 1;
     if (n && s[n - 1] == '\r') s[n - 1] = 0;
-    if (g_log) trace("< %.300s", s);
+    if (g_log) trace("%s< %.300s", C->control ? "ctl " : "", s);
     int nf = 0;
     char *p = s;
     f[nf++] = p;
@@ -268,9 +311,10 @@ typedef struct AObj {
     const AIface *ifc, *evif;
     char tname[64];
     IDispatch *sink[MAXSINKS];
+    unsigned char byname[MAXSINKS];     /* a VB4 add-in's sink (ConnectEvents): its methods by name (Phase 63b) */
+    Conn *c;                            /* the connection (add-in) it belongs to */
     struct AObj *next;
 } AObj;
-static AObj *g_objs;
 
 #define OBJ_OF(p, f) ((AObj *)((char *)(p) - offsetof(AObj, f)))
 
@@ -315,6 +359,7 @@ static AObj *proxy_get(long id, const char *tname, const AIface *decl)
     o->cp = CP_VT;
     o->ref = 1;
     o->id = id;
+    o->c = C;
     snprintf(o->tname, sizeof o->tname, "%s", tname && *tname ? tname : o->ifc->name);
     o->next = g_objs;
     g_objs = o;
@@ -323,19 +368,25 @@ static AObj *proxy_get(long id, const char *tname, const AIface *decl)
 
 static void obj_free(AObj *o)
 {
+    Conn *save = C;
+    C = o->c;
     for (AObj **pp = &g_objs; *pp; pp = &(*pp)->next) if (*pp == o) { *pp = o->next; break; }
     for (int i = 0; i < MAXSINKS; i++) if (o->sink[i]) IDispatch_Release(o->sink[i]);
-    if (!g_closing && g_sock != INVALID_SOCKET && o->id > 0) {
+    if (!g_closing && !C->dead && g_sock != INVALID_SOCKET && o->id > 0) {
         char b[48];
         snprintf(b, sizeof b, "R\t%ld\n", o->id);
         put(b, strlen(b));
     }
     free(o);
+    C = save;
 }
 
 static HRESULT obj_qi(AObj *o, REFIID riid, void **ppv)
 {
     *ppv = 0;
+    /* (VB6's VBBuildEvents object has no IDispatch: Set x As Object = Events2.VBBuildEvents is error 13 - VB6 oracle
+     * DEV-63b ora63e; WithEvents takes it through its connection point) */
+    if (IsEqualIID(riid, &IID_IDispatch) && o->ifc == &I_U_VBBuildEvents) { trace_iid("QI-no", o->tname, riid); return E_NOINTERFACE; }
     if (IsEqualIID(riid, &IID_IUnknown) || IsEqualIID(riid, &IID_IDispatch)) *ppv = &o->vtbl;
     else if (IsEqualIID(riid, &IID_LbProxy)) *ppv = o;
     else if (IsEqualIID(riid, &IID_ISupportErrorInfo_)) *ppv = &o->sei;
@@ -556,8 +607,9 @@ static void sb_value(sbuf *b, const VARIANT *v0)
     case VT_BOOL: sb_s(b, V_BOOL(&v) ? "b:1" : "b:0"); break;
     case VT_UI1: snprintf(t, sizeof t, "y:%d", V_UI1(&v)); sb_s(b, t); break;
     case VT_DISPATCH: case VT_UNKNOWN: {
-        AObj *o = proxy_of(V_UNKNOWN(&v));      /* (an object of the add-in itself: the IDE gets Nothing) */
-        snprintf(t, sizeof t, "o:%ld", o ? o->id : 0L);
+        AObj *o = proxy_of(V_UNKNOWN(&v));      /* (an object of the add-in itself: the IDE gets Nothing; one of
+                                                   another add-in's connection too) */
+        snprintf(t, sizeof t, "o:%ld", o && o->c == C ? o->id : 0L);
         sb_s(b, t);
         break;
     }
@@ -634,7 +686,18 @@ static void put_byref(VARIANT *a, VARIANT *val)
 static void handle_ide(char **f, int nf);
 
 /* C <id> <kind> <member> <args>: the answer of the IDE into *res; ByRef arguments back; S_OK or the error */
+static HRESULT call_ide_(AObj *o, char kind, const char *name, VARIANT *args, int n, VARIANT *res, const AIface *decl);
 static HRESULT call_ide(AObj *o, char kind, const char *name, VARIANT *args, int n, VARIANT *res, const AIface *decl)
+{
+    Conn *save = C;
+    C = o->c;
+    C->depth++;
+    HRESULT hr = call_ide_(o, kind, name, args, n, res, decl);
+    C->depth--;
+    C = save;
+    return hr;
+}
+static HRESULT call_ide_(AObj *o, char kind, const char *name, VARIANT *args, int n, VARIANT *res, const AIface *decl)
 {
     VariantInit(res);
     if (g_sock == INVALID_SOCKET) { set_errinfo("The IDE is not there any more", 0); return hr_of(440); }
@@ -935,6 +998,7 @@ static HRESULT create_toolwindow(AObj *o, const AMember *m, VARIANT *v, int n, v
         RegisterClassW(&wc);
     }
     BSTR progid = V_VT(&v[1]) == VT_BSTR ? V_BSTR(&v[1]) : 0, caption = V_VT(&v[2]) == VT_BSTR ? V_BSTR(&v[2]) : 0;
+    LONG pw = 0, ph = 0;
     CLSID clsid;
     HRESULT hr = progid ? CLSIDFromProgID(progid, &clsid) : E_INVALIDARG;
     TW *t = (TW *)calloc(1, sizeof *t);
@@ -951,6 +1015,15 @@ static HRESULT create_toolwindow(AObj *o, const AMember *m, VARIANT *v, int n, v
             IPersistStreamInit_InitNew(ps);
             IPersistStreamInit_Release(ps);
         }
+        /* the document's own size in pixels, before it is put in the window (the IDE makes the tool window that size
+         * the first time, as VB6: 256 x 234 for a document of 240 x 200 - Phase 63b) */
+        SIZEL ext = {0, 0};
+        if (SUCCEEDED(IOleObject_GetExtent(t->obj, DVASPECT_CONTENT, &ext)) && ext.cx > 0 && ext.cy > 0) {
+            HDC dc = GetDC(0);
+            pw = MulDiv(ext.cx, GetDeviceCaps(dc, LOGPIXELSX), 2540);
+            ph = MulDiv(ext.cy, GetDeviceCaps(dc, LOGPIXELSY), 2540);
+            ReleaseDC(0, dc);
+        }
         RECT rc;
         GetClientRect(t->hwnd, &rc);
         hr = IOleObject_DoVerb(t->obj, OLEIVERB_SHOW, 0, (IOleClientSite *)&t->cs, 0, t->hwnd, &rc);
@@ -966,12 +1039,15 @@ static HRESULT create_toolwindow(AObj *o, const AMember *m, VARIANT *v, int n, v
         return hr_of(429);
     }
     for (int i = 0; i < 16; i++) if (!g_tws[i]) { g_tws[i] = t; break; }
-    VARIANT a[6];
+    VARIANT a[8];
     for (int i = 0; i < 4 && i < n; i++) a[i] = v[i];
     V_VT(&a[4]) = VT_DISPATCH; V_DISPATCH(&a[4]) = 0;           /* (DocObj: given back here) */
     V_VT(&a[5]) = VT_I4; V_I4(&a[5]) = (LONG)(LONG_PTR)t->hwnd;   /* (window handles are 32-bit values) */
+    V_VT(&a[6]) = VT_I4; V_I4(&a[6]) = pw;
+    V_VT(&a[7]) = VT_I4; V_I4(&a[7]) = ph;
+    trace("tool window document %ldx%ld px", (long)pw, (long)ph);
     VARIANT res;
-    hr = call_ide(o, 'M', m->name, a, 6, &res, iface_named("Window"));
+    hr = call_ide(o, 'M', m->name, a, 8, &res, iface_named("Window"));
     if (FAILED(hr)) return hr;
     IDispatch *d = 0;
     IOleObject_QueryInterface(t->obj, &IID_IDispatch, (void **)&d);
@@ -988,69 +1064,224 @@ static HRESULT create_toolwindow(AObj *o, const AMember *m, VARIANT *v, int n, v
     return hr;
 }
 
-/* AddIn.Object: the object an add-in gives its AddIn (VB6: for other add-ins to use) - kept here, in the add-in's own
- * process, by the AddIn's id (another add-in, in another helper, does not see it) */
-typedef struct { long id; IDispatch *obj; } AddInObj;
-static AddInObj g_aobj[16];
+/* AddIn.Object: the object an add-in gives its AddIn, for the other add-ins (VB6 oracle DEV-63b ora63e / ora63f: one
+ * add-in sees the object of the other - VBE.Addins("X").Object -, uses it late bound, Is gives True; Nothing before it is
+ * set). Kept here by the add-in's ProgID: every add-in of the process sees it (a shared helper has them all, as VB6's
+ * process; an add-in of the other bitness, in the other helper, does not). It goes with the add-in that set it. */
+typedef struct { char progid[256]; IDispatch *obj; Conn *owner; } AddInObj;
+#define MAXAOBJ 64
+static AddInObj g_aobj[MAXAOBJ];
 static HRESULT addin_object(struct AObj *o, const AMember *m, VARIANT *v, int n, void *ret)
 {
+    VARIANT pid;
+    char key[256] = "";
+    if (SUCCEEDED(call_ide(o, 'G', "ProgId", 0, 0, &pid, 0)) && V_VT(&pid) == VT_BSTR) {
+        char *u = utf8_of(V_BSTR(&pid), -1);
+        snprintf(key, sizeof key, "%s", u);
+        free(u);
+    }
+    VariantClear(&pid);
+    if (!key[0]) snprintf(key, sizeof key, "#%p:%ld", (void *)o->c, o->id);
     int k = 0;
-    while (k < 16 && g_aobj[k].id && g_aobj[k].id != o->id) k++;
-    if (k == 16) k = 15;
+    while (k < MAXAOBJ && !(g_aobj[k].progid[0] && !_stricmp(g_aobj[k].progid, key))) k++;
     if (m->inv == 'g') {
-        IDispatch *d = g_aobj[k].id == o->id ? g_aobj[k].obj : 0;
+        IDispatch *d = k < MAXAOBJ ? g_aobj[k].obj : 0;
         if (d) IDispatch_AddRef(d);
         if (ret) *(IDispatch **)ret = d;
         return S_OK;
     }
+    if (k == MAXAOBJ) for (k = 0; k < MAXAOBJ && g_aobj[k].progid[0]; k++) ;
+    if (k == MAXAOBJ) { set_errinfo("Too many add-in objects", 0); return hr_of(7); }
     IDispatch *nu = n > 0 && (V_VT(&v[0]) == VT_DISPATCH || V_VT(&v[0]) == VT_UNKNOWN) ? V_DISPATCH(&v[0]) : 0;
     if (nu) IDispatch_AddRef(nu);
-    if (g_aobj[k].obj && g_aobj[k].id == o->id) IDispatch_Release(g_aobj[k].obj);
-    g_aobj[k].id = o->id;
+    if (g_aobj[k].obj) IDispatch_Release(g_aobj[k].obj);
+    snprintf(g_aobj[k].progid, sizeof g_aobj[k].progid, "%s", key);
     g_aobj[k].obj = nu;
+    g_aobj[k].owner = o->c;
+    if (!nu) g_aobj[k].progid[0] = 0;
     return S_OK;
 }
 
-/* CommandBarButton.PasteFace: the picture an add-in put on the clipboard (a bitmap of its resources: Qt reads such a
- * bitmap of another program black) read here as a DIB and given to the IDE as the bytes of a .bmp, in hex */
+/* VB4's ConnectEvents (a MenuLine, the ProjectTemplate, the FileControl): the add-in's object is kept here as a sink whose
+ * methods are called by name (AfterClick ...); the cookie is its place */
+static int vb4_events_object(AObj *o)
+{
+    return o->ifc == &I_U_MenuLine || o->ifc == &I_U_ProjectTemplate || o->ifc == &I_U_FileControl;
+}
+static HRESULT vb4_connect_events(AObj *o, VARIANT *v, int n, LONG *cookie)
+{
+    VARIANT x;
+    VariantInit(&x);
+    if (n < 1 || FAILED(VariantCopyInd(&x, &v[0])) || (V_VT(&x) != VT_DISPATCH && V_VT(&x) != VT_UNKNOWN) || !V_UNKNOWN(&x)) {
+        VariantClear(&x);
+        set_errinfo("Invalid procedure call or argument", 0);
+        return hr_of(5);
+    }
+    IDispatch *d = 0;
+    HRESULT hr = IUnknown_QueryInterface(V_UNKNOWN(&x), &IID_IDispatch, (void **)&d);
+    VariantClear(&x);
+    if (FAILED(hr) || !d) { set_errinfo("Object required", 0); return hr_of(424); }
+    for (int i = 0; i < MAXSINKS; i++)
+        if (!o->sink[i]) {
+            o->sink[i] = d;
+            o->byname[i] = 1;
+            if (cookie) *cookie = (LONG)((o->id << 4) | (i + 1));
+            return S_OK;
+        }
+    IDispatch_Release(d);
+    set_errinfo("Too many connections", 0);
+    return hr_of(7);
+}
+static HRESULT vb4_disconnect_events(AObj *o, VARIANT *v, int n)
+{
+    VARIANT x;
+    VariantInit(&x);
+    if (n < 1 || FAILED(VariantChangeType(&x, &v[0], 0, VT_I4))) { set_errinfo("Invalid procedure call or argument", 0); return hr_of(5); }
+    int i = (int)(V_I4(&x) & 15) - 1;
+    if (i < 0 || i >= MAXSINKS || !o->sink[i]) { set_errinfo("Invalid procedure call or argument", 0); return hr_of(5); }
+    IDispatch *d = o->sink[i];
+    o->sink[i] = 0;
+    o->byname[i] = 0;
+    IDispatch_Release(d);
+    return S_OK;
+}
+
+/* CommandBarButton.PasteFace / CopyFace as Office does them in VB6's process (Phase 63b, VB6 oracle DEV-63b ora63h).
+ * PasteFace: the clipboard's bitmap (CF_BITMAP first: an add-in that sets it without emptying the clipboard leaves the
+ * DIB the system made of the one before - VB6's T-SQL Debugger does) read as a 32-bit DIB and given to the IDE as the
+ * bytes of a .bmp, in hex; nothing there: Office's error (E_FAIL). CopyFace: the IDE gives the face (.bmp in hex, "" for
+ * a command without one) and it goes onto the clipboard as a bitmap of the screen's format - a blank face is filled with
+ * COLOR_BTNFACE, as Office's (VB6's Wizard Manager takes that bitmap, draws its icon into it and pastes it back). */
+static char *hex_of(const BYTE *p, size_t n)
+{
+    char *hex = (char *)malloc(n * 2 + 1), *q = hex;
+    for (size_t i = 0; i < n; i++, q += 2) sprintf(q, "%02x", p[i]);
+    *q = 0;
+    return hex;
+}
+
+/* a bitmap as the bytes of a 32-bit .bmp (bottom-up, BI_RGB) */
+static char *bmp_hex_of_bitmap(HBITMAP hb)
+{
+    BITMAP bm;
+    if (!hb || !GetObjectA(hb, sizeof bm, &bm) || bm.bmWidth <= 0 || bm.bmHeight <= 0) return 0;
+    BITMAPINFOHEADER bi;
+    memset(&bi, 0, sizeof bi);
+    bi.biSize = sizeof bi;
+    bi.biWidth = bm.bmWidth;
+    bi.biHeight = bm.bmHeight;
+    bi.biPlanes = 1;
+    bi.biBitCount = 32;
+    bi.biCompression = BI_RGB;
+    DWORD size = (DWORD)bm.bmWidth * 4 * (DWORD)bm.bmHeight;
+    BYTE *buf = (BYTE *)calloc(1, 14 + sizeof bi + size);
+    HDC dc = GetDC(0);
+    int got = GetDIBits(dc, hb, 0, (UINT)bm.bmHeight, buf + 14 + sizeof bi, (BITMAPINFO *)&bi, DIB_RGB_COLORS);
+    ReleaseDC(0, dc);
+    char *hex = 0;
+    if (got > 0) {
+        DWORD total = (DWORD)(14 + sizeof bi + size), off = (DWORD)(14 + sizeof bi);
+        buf[0] = 'B'; buf[1] = 'M';
+        memcpy(buf + 2, &total, 4);
+        memcpy(buf + 10, &off, 4);
+        bi.biSizeImage = size;
+        memcpy(buf + 14, &bi, sizeof bi);
+        hex = hex_of(buf, total);
+    }
+    free(buf);
+    return hex;
+}
+
+static HRESULT face_failed(const char *member)
+{
+    char t[96];
+    snprintf(t, sizeof t, "Method '%s' of object '_CommandBarButton' failed", member);
+    set_errinfo(t, 0);
+    return E_FAIL;
+}
+
 static HRESULT paste_face(struct AObj *o, const AMember *m)
 {
     char *hex = 0;
     if (OpenClipboard(0)) {
-        if (g_log) {
+        if (g_log)
             for (UINT f = EnumClipboardFormats(0); f; f = EnumClipboardFormats(f)) trace("  clipboard format %u", f);
-            HBITMAP hb = (HBITMAP)GetClipboardData(CF_BITMAP);
+        HBITMAP hb = (HBITMAP)GetClipboardData(CF_BITMAP);
+        if (hb) {
             BITMAP bm;
-            if (hb && GetObjectA(hb, sizeof bm, &bm)) trace("  CF_BITMAP %ldx%ld %d bpp", bm.bmWidth, bm.bmHeight, bm.bmBitsPixel);
+            if (g_log && GetObjectA(hb, sizeof bm, &bm)) trace("  CF_BITMAP %ldx%ld %d bpp", bm.bmWidth, bm.bmHeight, bm.bmBitsPixel);
+            hex = bmp_hex_of_bitmap(hb);
         }
-        HANDLE h = GetClipboardData(CF_DIB);
-        const BYTE *p = h ? (const BYTE *)GlobalLock(h) : 0;
-        if (p) {
-            SIZE_T n = GlobalSize(h);
-            const BITMAPINFOHEADER *bi = (const BITMAPINFOHEADER *)p;
-            DWORD colors = bi->biClrUsed ? bi->biClrUsed : (bi->biBitCount <= 8 ? 1u << bi->biBitCount : 0);
-            DWORD off = 14 + bi->biSize + colors * 4 + (bi->biCompression == BI_BITFIELDS ? 12 : 0);
-            BYTE fh[14] = {'B', 'M'};
-            DWORD total = (DWORD)(14 + n);
-            memcpy(fh + 2, &total, 4);
-            memcpy(fh + 10, &off, 4);
-            hex = (char *)malloc((14 + n) * 2 + 1);
-            char *q = hex;
-            for (int i = 0; i < 14; i++, q += 2) sprintf(q, "%02x", fh[i]);
-            for (SIZE_T i = 0; i < n; i++, q += 2) sprintf(q, "%02x", p[i]);
-            *q = 0;
-            GlobalUnlock(h);
+        if (!hex) {                             /* (no bitmap: a DIB only) */
+            HANDLE h = GetClipboardData(CF_DIB);
+            const BYTE *p = h ? (const BYTE *)GlobalLock(h) : 0;
+            if (p) {
+                SIZE_T n = GlobalSize(h);
+                const BITMAPINFOHEADER *bi = (const BITMAPINFOHEADER *)p;
+                DWORD colors = bi->biClrUsed ? bi->biClrUsed : (bi->biBitCount <= 8 ? 1u << bi->biBitCount : 0);
+                DWORD off = 14 + bi->biSize + colors * 4 + (bi->biCompression == BI_BITFIELDS ? 12 : 0);
+                BYTE *buf = (BYTE *)malloc(14 + n);
+                DWORD total = (DWORD)(14 + n);
+                memset(buf, 0, 14);
+                buf[0] = 'B'; buf[1] = 'M';
+                memcpy(buf + 2, &total, 4);
+                memcpy(buf + 10, &off, 4);
+                memcpy(buf + 14, p, n);
+                hex = hex_of(buf, total);
+                free(buf);
+                GlobalUnlock(h);
+            }
         }
         CloseClipboard();
     }
+    if (!hex) return face_failed("PasteFace");
     VARIANT a, res;
     V_VT(&a) = VT_BSTR;
-    V_BSTR(&a) = bstr_of(hex ? hex : "");
+    V_BSTR(&a) = bstr_of(hex);
     free(hex);
     HRESULT hr = call_ide(o, 'M', m->name, &a, 1, &res, 0);
     SysFreeString(V_BSTR(&a));
     VariantClear(&res);
     return hr;
+}
+
+static HRESULT copy_face(struct AObj *o, const AMember *m)
+{
+    VARIANT res;
+    HRESULT hr = call_ide(o, 'M', m->name, 0, 0, &res, 0);
+    if (FAILED(hr)) return hr;
+    HBITMAP hb = 0;
+    HDC dc = GetDC(0);
+    if (V_VT(&res) == VT_BSTR && SysStringLen(V_BSTR(&res)) > 2 * 54) {
+        char *s = utf8_of(V_BSTR(&res), -1);
+        size_t n = strlen(s) / 2;
+        BYTE *b = (BYTE *)malloc(n);
+        for (size_t i = 0; i < n; i++) { unsigned v = 0; sscanf(s + 2 * i, "%2x", &v); b[i] = (BYTE)v; }
+        DWORD off;
+        memcpy(&off, b + 10, 4);
+        const BITMAPINFOHEADER *bi = (const BITMAPINFOHEADER *)(b + 14);
+        if (b[0] == 'B' && b[1] == 'M' && off < n)
+            hb = CreateDIBitmap(dc, bi, CBM_INIT, b + off, (const BITMAPINFO *)bi, DIB_RGB_COLORS);
+        free(b);
+        free(s);
+    }
+    if (!hb) {                                  /* (a command without a picture: a blank face, COLOR_BTNFACE) */
+        hb = CreateCompatibleBitmap(dc, 16, 16);
+        HDC mdc = CreateCompatibleDC(dc);
+        HGDIOBJ old = SelectObject(mdc, hb);
+        RECT rc = {0, 0, 16, 16};
+        FillRect(mdc, &rc, GetSysColorBrush(COLOR_BTNFACE));
+        SelectObject(mdc, old);
+        DeleteDC(mdc);
+    }
+    ReleaseDC(0, dc);
+    VariantClear(&res);
+    if (!OpenClipboard(0)) { DeleteObject(hb); return face_failed("CopyFace"); }
+    EmptyClipboard();
+    if (!SetClipboardData(CF_BITMAP, hb)) DeleteObject(hb);   /* (the clipboard owns it now) */
+    CloseClipboard();
+    trace("  CopyFace: a bitmap on the clipboard");
+    return S_OK;
 }
 
 /* a slot of an interface (lbaddinhost_tab.inc's thunks) */
@@ -1061,6 +1292,9 @@ static HRESULT ah_call(void *t, const AMember *m, VARIANT *v, int n, void *ret)
     if (!strcmp(m->name, "CreateToolWindow") && n >= 5) return create_toolwindow(o, m, v, n, ret);
     if (!strcmp(m->name, "Object") && o->ifc == &I_AddIn) return addin_object(o, m, v, n, ret);
     if (!strcmp(m->name, "PasteFace") && n == 0) return paste_face(o, m);
+    if (!strcmp(m->name, "CopyFace") && n == 0) return copy_face(o, m);
+    if (!strcmp(m->name, "ConnectEvents") && vb4_events_object(o)) return vb4_connect_events(o, v, n, (LONG *)ret);
+    if (!strcmp(m->name, "DisconnectEvents") && vb4_events_object(o)) return vb4_disconnect_events(o, v, n);
     const char *rt = ret_type(m->types);
     const AIface *decl = rt && !strncmp(rt, "pO:", 3) && rt[3] ? iface_named(rt + 3) : 0;
     VARIANT res;
@@ -1097,6 +1331,12 @@ static HRESULT STDMETHODCALLTYPE ao_GetIDsOfNames(void *t, REFIID riid, LPOLESTR
     AObj *o = (AObj *)t;
     if (n == 0) return S_OK;
     char *s = utf8_of(names[0], -1);
+    if (o->ifc == &I_Events2 && !_stricmp(s, "VBBuildEvents")) {
+        /* (late bound VB6 does not know it: the dispatch type of its Events object is Events - 438, oracle ora63e) */
+        free(s);
+        ids[0] = DISPID_UNKNOWN;
+        return DISP_E_UNKNOWNNAME;
+    }
     const AMember *m = member_by_name(o->ifc, s);
     if (m) ids[0] = m->memid;
     else {
@@ -1155,6 +1395,17 @@ static HRESULT STDMETHODCALLTYPE ao_Invoke(void *t, DISPID id, REFIID riid, LCID
             return S_OK;
         }
         if (m && !strcmp(m->name, "PasteFace") && (!dp || dp->cArgs == 0)) return paste_face(o, m);
+        if (m && !strcmp(m->name, "CopyFace") && (!dp || dp->cArgs == 0)) return copy_face(o, m);
+        if (m && vb4_events_object(o) && (!strcmp(m->name, "ConnectEvents") || !strcmp(m->name, "DisconnectEvents"))) {
+            UINT na0 = dp ? dp->cArgs : 0;
+            VARIANT a0[1];
+            if (na0) a0[0] = dp->rgvarg[na0 - 1];
+            LONG cookie = 0;
+            HRESULT hr = !strcmp(m->name, "ConnectEvents") ? vb4_connect_events(o, a0, (int)na0, &cookie)
+                                                           : vb4_disconnect_events(o, a0, (int)na0);
+            if (SUCCEEDED(hr) && res && !strcmp(m->name, "ConnectEvents")) { VariantInit(res); V_VT(res) = VT_I4; V_I4(res) = cookie; }
+            return hr;
+        }
         if (m && !strcmp(m->name, "CreateToolWindow")) {
             UINT na0 = dp ? dp->cArgs : 0;
             VARIANT *a0 = (VARIANT *)calloc(na0 ? na0 : 1, sizeof(VARIANT));
@@ -1219,11 +1470,6 @@ static HRESULT STDMETHODCALLTYPE ao_Invoke(void *t, DISPID id, REFIID riid, LCID
 }
 
 /* ---------------------------------------------------------------- the IDE calls the add-in */
-static IUnknown *g_addin;                        /* the add-in's Connect object */
-static void **g_ext;                             /* its IDTExtensibility2 (or VB5's IDTExtensibility) */
-static int g_ext2;
-static HRESULT g_create_hr = S_OK;
-static char g_progid[256];
 
 typedef HRESULT (STDMETHODCALLTYPE *OnConnectionF)(void *, IDispatch *, LONG, IDispatch *, SAFEARRAY **);
 typedef HRESULT (STDMETHODCALLTYPE *OnDisconnectionF)(void *, LONG, SAFEARRAY **);
@@ -1271,15 +1517,23 @@ static void fire_event(char **f, int nf)
         if (byref && V_VT(&val[i]) != VT_EMPTY) { VariantInit(a); V_VT(a) = (VARTYPE)(V_VT(&val[i]) | VT_BYREF); a->byref = &val[i].lVal; }
         else *a = val[i];
     }
-    if (m) {
-        for (int s = 0; s < MAXSINKS; s++) {
-            if (!o->sink[s]) continue;
+    for (int s = 0; o && s < MAXSINKS; s++) {
+        if (!o->sink[s] || (!m && !o->byname[s])) continue;
+        {
             IDispatch *d = o->sink[s];
+            DISPID id = m ? m->memid : DISPID_UNKNOWN;
+            if (o->byname[s]) {                 /* (VB4: its own method of that name) */
+                BSTR w = bstr_of(ev);
+                LPOLESTR nm = w;
+                HRESULT h2 = IDispatch_GetIDsOfNames(d, &IID_NULL, &nm, 1, 0, &id);
+                SysFreeString(w);
+                if (FAILED(h2)) continue;
+            }
             IDispatch_AddRef(d);
             DISPPARAMS dp = {rg, 0, (UINT)na, 0};
             EXCEPINFO ei;
             memset(&ei, 0, sizeof ei);
-            IDispatch_Invoke(d, m->memid, &IID_NULL, 0, DISPATCH_METHOD, &dp, 0, &ei, 0);
+            IDispatch_Invoke(d, id, &IID_NULL, 0, DISPATCH_METHOD, &dp, 0, &ei, 0);
             SysFreeString(ei.bstrSource); SysFreeString(ei.bstrDescription); SysFreeString(ei.bstrHelpFile);
             IDispatch_Release(d);
         }
@@ -1298,6 +1552,43 @@ static void handle_ide(char **f, int nf)
     if (!strcmp(op, "event") && nf > 3) { fire_event(f, nf); return; }
     if (!strcmp(op, "quit")) { g_quit = 1; return; }    /* (no answer: runtime/addin.c) */
     HRESULT hr = S_OK;
+    if (!strcmp(op, "kind")) {                  /* (Phase 63b: ext2 | ext1 | vb4 | none) */
+        sbuf b = {0};
+        sb_s(&b, "D\ts:");
+        sb_s(&b, g_ext ? (g_ext2 ? "ext2" : "ext1") : C->vb4 ? "vb4" : "none");
+        sb_send(&b);
+        return;
+    }
+    if (C->vb4 && !g_ext) {
+        /* a VB4-style add-in (VB6 oracle DEV-63b ora63g: after "could not be loaded ... Remove it?" - No - VB6 calls its
+         * ConnectAddIn with VBIDE.Application; DisconnectAddIn not even when VB6 closes): its methods by name */
+        if (!strcmp(op, "connect4")) {
+            VARIANT app;
+            value_of(nf > 2 ? f[2] : "e", &app, iface_named("Application"));
+            WCHAR *nm = L"ConnectAddIn";
+            DISPID id;
+            hr = IDispatch_GetIDsOfNames(C->vb4, &IID_NULL, &nm, 1, 0, &id);
+            IDispatch *pd = V_VT(&app) == VT_DISPATCH ? V_DISPATCH(&app) : 0;
+            VARIANT arg;                        /* (VBInst As Object: ByRef) */
+            VariantInit(&arg);
+            V_VT(&arg) = VT_BYREF | VT_DISPATCH;
+            arg.ppdispVal = &pd;
+            if (SUCCEEDED(hr)) {
+                DISPPARAMS dp = {&arg, 0, 1, 0};
+                EXCEPINFO ei;
+                memset(&ei, 0, sizeof ei);
+                hr = IDispatch_Invoke(C->vb4, id, &IID_NULL, 0, DISPATCH_METHOD, &dp, 0, &ei, 0);
+                if (hr == DISP_E_EXCEPTION) { set_errinfo(ei.bstrDescription ? "Automation error" : "", 0); hr = ei.scode ? ei.scode : E_FAIL; }
+                SysFreeString(ei.bstrSource); SysFreeString(ei.bstrDescription); SysFreeString(ei.bstrHelpFile);
+            }
+            VariantClear(&app);
+        }
+        if (FAILED(hr)) { answer_hr(hr); return; }
+        sbuf b = {0};
+        sb_s(&b, "D");
+        sb_send(&b);
+        return;
+    }
     void **EXT_VT = g_ext ? *(void ***)g_ext : 0;      /* (the vtable of its IDTExtensibility2) */
     SAFEARRAY *custom = 0;                      /* (VB6 gives custom() without bounds: LBound -> error 9) */
     if (!g_ext) {
@@ -1615,10 +1906,127 @@ static void create_addin(void)
         void *p = 0;
         if (SUCCEEDED(IUnknown_QueryInterface(g_addin, &IID_IDTExt2, &p))) { g_ext = (void **)p; g_ext2 = 1; }
         else if (SUCCEEDED(IUnknown_QueryInterface(g_addin, &IID_IDTExt1, &p))) g_ext = (void **)p;
+        else if (SUCCEEDED(IUnknown_QueryInterface(g_addin, &IID_IDispatch, &p)) && p) {
+            /* (VB4's add-ins: a class with ConnectAddIn / DisconnectAddIn - Phase 63b) */
+            WCHAR *nm = L"ConnectAddIn";
+            DISPID id;
+            if (SUCCEEDED(IDispatch_GetIDsOfNames((IDispatch *)p, &IID_NULL, &nm, 1, 0, &id))) C->vb4 = (IDispatch *)p;
+            else { IDispatch_Release((IDispatch *)p); hr = E_NOINTERFACE; }
+        }
         else hr = E_NOINTERFACE;
     }
     g_create_hr = hr;
     if (FAILED(hr)) fprintf(stderr, "lbaddinhost: %s: 0x%08lX\n", g_progid, (unsigned long)hr);
+}
+
+/* a connection to the IDE on that port (its socket non-blocking, an event for it); 0 when it cannot connect */
+static Conn *conn_open(const char *port, int control)
+{
+    SOCKET so = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    struct sockaddr_in sa;
+    memset(&sa, 0, sizeof sa);
+    sa.sin_family = AF_INET;
+    sa.sin_port = htons((u_short)atoi(port));
+    sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    if (so == INVALID_SOCKET || connect(so, (struct sockaddr *)&sa, sizeof sa) != 0) {
+        if (so != INVALID_SOCKET) closesocket(so);
+        return 0;
+    }
+    int one = 1;
+    setsockopt(so, IPPROTO_TCP, TCP_NODELAY, (const char *)&one, sizeof one);
+    Conn *c = (Conn *)calloc(1, sizeof *c);
+    c->sock = so;
+    c->control = control;
+    c->create_hr = S_OK;
+    c->ev = WSACreateEvent();
+    WSAEventSelect(so, c->ev, FD_READ | FD_CLOSE);   /* (the socket is non-blocking from now on) */
+    Conn **pp = &g_conns;
+    while (*pp) pp = &(*pp)->next;
+    *pp = c;
+    return c;
+}
+
+/* an add-in that ended (X quit): its objects for the others released, the add-in released, the connection closed */
+static void conn_close(Conn *c)
+{
+    Conn *save = C;
+    C = c;
+    c->dead = 1;
+    for (int k = 0; k < MAXAOBJ; k++)
+        if (g_aobj[k].owner == c && g_aobj[k].obj) {
+            IDispatch_Release(g_aobj[k].obj);
+            g_aobj[k].obj = 0;
+            g_aobj[k].progid[0] = 0;
+        }
+    if (g_ext) ((IUnknown *)g_ext)->lpVtbl->Release((IUnknown *)g_ext);
+    if (c->vb4) IDispatch_Release(c->vb4);
+    if (g_addin) IUnknown_Release(g_addin);
+    g_ext = 0; g_addin = 0; c->vb4 = 0;
+    if (g_sock != INVALID_SOCKET) closesocket(g_sock);
+    g_sock = INVALID_SOCKET;
+    trace("add-in %s ended", g_progid);
+    C = save;
+    CoFreeUnusedLibraries();
+}
+
+/* the control connection of a shared helper: L <ProgID> <port> <key> - an add-in of its own connection; Q - the end */
+static void handle_control(char **f, int nf)
+{
+    if (!strcmp(f[0], "Q")) { g_exit = 1; return; }
+    if (strcmp(f[0], "L") || nf < 4) return;
+    Conn *ctl = C;
+    Conn *c = conn_open(f[2], 0);
+    if (!c) {
+        sbuf b = {0};
+        sb_s(&b, "ER\t3\tcannot connect to the IDE");
+        sb_send(&b);
+        return;
+    }
+    C = c;
+    snprintf(g_progid, sizeof g_progid, "%s", f[1]);
+    trace("lbaddinhost %s (shared)", g_progid);
+    create_addin();
+    sbuf b = {0};
+    sb_s(&b, "K\t");
+    sb_text(&b, f[3]);
+    sb_send(&b);
+    C = ctl;
+    sbuf d = {0};
+    sb_s(&d, "D");
+    sb_send(&d);
+}
+
+/* the lines a connection has (C) that ask something: X ... of an add-in's connection, anything of the control one;
+ * an answer (OK / ER) stays for the call that waits for it */
+static void serve_lines(void)
+{
+    while (has_line() && !g_exit) {
+        if (!C->control && !(g_inn > 1 && g_in[0] == 'X' && g_in[1] == '\t')) return;
+        char *f[64], *line;
+        int nf = take_line(f, 64, &line, 0);
+        if (nf) {
+            if (C->control) handle_control(f, nf);
+            else {
+                C->depth++;
+                handle_ide(f, nf);
+                C->depth--;
+            }
+        }
+        free(line);
+    }
+}
+
+/* while a connection waits for the IDE: what the IDE asks on the others (the add-ins of a shared helper) */
+static void serve_others(Conn *waiting)
+{
+    Conn *save = C;
+    for (Conn *x = g_conns; x; x = x->next) {
+        if (x == waiting || x->dead || x->sock == INVALID_SOCKET) continue;
+        C = x;
+        recv_some();
+        serve_lines();
+    }
+    C = save;
 }
 
 int main(void)
@@ -1627,12 +2035,14 @@ int main(void)
     LPWSTR *argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     const char *port = getenv("LBADDIN_PORT"), *key = getenv("LBADDIN_KEY");
     if (argc < 2 || !port || !*port) {
-        fprintf(stderr, "usage: lbaddinhost <ProgID> (started by the Add-In Manager of LinBASIC Studio)\n");
+        fprintf(stderr, "usage: lbaddinhost <ProgID> | --shared (started by the Add-In Manager of LinBASIC Studio)\n");
         return 2;
     }
-    WideCharToMultiByte(CP_UTF8, 0, argv[1], -1, g_progid, sizeof g_progid, 0, 0);
+    g_shared = !wcscmp(argv[1], L"--shared");
+    char first[256];
+    WideCharToMultiByte(CP_UTF8, 0, argv[1], -1, first, sizeof first, 0, 0);
     const char *lg = getenv("LBADDINHOST_LOG");
-    if (lg && *lg) { g_log = fopen(lg, "a"); SetUnhandledExceptionFilter(crashed); trace("lbaddinhost %s", g_progid); }
+    if (lg && *lg) { g_log = fopen(lg, "a"); SetUnhandledExceptionFilter(crashed); trace("lbaddinhost %s", first); }
     const char *dc = getenv("LBADDINHOST_DIALOGS");
     if (dc && !strcmp(dc, "close")) CloseHandle(CreateThread(0, 0, dlg_closer, 0, 0, 0));
     OleInitialize(0);                           /* (an STA, with drag and drop and the clipboard for its forms) */
@@ -1642,57 +2052,63 @@ int main(void)
     SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, 0, fg_shown, GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT);
     WSADATA wd;
     WSAStartup(MAKEWORD(2, 2), &wd);
-    g_sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    struct sockaddr_in sa;
-    memset(&sa, 0, sizeof sa);
-    sa.sin_family = AF_INET;
-    sa.sin_port = htons((u_short)atoi(port));
-    sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    if (g_sock == INVALID_SOCKET || connect(g_sock, (struct sockaddr *)&sa, sizeof sa) != 0) {
+    Conn *c0 = conn_open(port, g_shared);
+    if (!c0) {
         fprintf(stderr, "lbaddinhost: cannot connect to the IDE\n");
         return 3;
     }
-    int one = 1;
-    setsockopt(g_sock, IPPROTO_TCP, TCP_NODELAY, (const char *)&one, sizeof one);
-    g_ev = WSACreateEvent();
-    WSAEventSelect(g_sock, g_ev, FD_READ | FD_CLOSE);   /* (the socket is non-blocking from now on) */
-    create_addin();
+    C = c0;
+    if (!g_shared) {                            /* (one add-in: the connection is its own) */
+        snprintf(g_progid, sizeof g_progid, "%s", first);
+        create_addin();
+    }
     sbuf b = {0};
     sb_s(&b, "K\t");
     sb_text(&b, key ? key : "");
     sb_send(&b);
-    /* the IDE's requests and the add-in's windows, until X quit */
-    while (!g_quit && g_sock != INVALID_SOCKET) {
-        if (has_line()) {
-            char *f[64], *line;
-            int nf = take_line(f, 64, &line, 0);
-            if (nf && !strcmp(f[0], "X")) handle_ide(f, nf);
-            free(line);
-            continue;
+    /* the IDE's requests and the add-ins' windows: until the add-in ends (X quit), or for a shared helper until the IDE
+     * says Q or goes */
+    for (;;) {
+        for (Conn *x = g_conns; x; x = x->next) {
+            if (x->dead) continue;
+            C = x;
+            serve_lines();
+            if (x->quit && !x->depth && !x->control) conn_close(x);
+            else if (x->sock == INVALID_SOCKET && !x->control) { x->quit = 1; conn_close(x); }
         }
-        DWORD r = MsgWaitForMultipleObjectsEx(1, &g_ev, cm_any() && cm_idle() ? 100 : INFINITE, QS_ALLINPUT,
+        C = c0;
+        if (g_exit || c0->sock == INVALID_SOCKET || (!g_shared && c0->dead)) break;
+        HANDLE evs[64];
+        int ne = 0;
+        for (Conn *x = g_conns; x && ne < 64; x = x->next) if (!x->dead && x->sock != INVALID_SOCKET) evs[ne++] = x->ev;
+        DWORD r = MsgWaitForMultipleObjectsEx((DWORD)ne, evs, cm_any() && cm_idle() ? 100 : INFINITE, QS_ALLINPUT,
                                               MWMO_INPUTAVAILABLE);
         if (r == WAIT_TIMEOUT) continue;
-        if (r == WAIT_OBJECT_0) {
-            WSANETWORKEVENTS ne;
-            WSAEnumNetworkEvents(g_sock, g_ev, &ne);
-            if (!recv_some()) break;
+        if (r < WAIT_OBJECT_0 + (DWORD)ne) {
+            for (Conn *x = g_conns; x; x = x->next) {
+                if (x->dead || x->ev != evs[r - WAIT_OBJECT_0]) continue;
+                WSANETWORKEVENTS ne_;
+                WSAEnumNetworkEvents(x->sock, x->ev, &ne_);
+                C = x;
+                recv_some();
+            }
+            C = c0;
             continue;
         }
         MSG msg;
+        int quit = 0;
         while (PeekMessageW(&msg, 0, 0, 0, PM_REMOVE)) {
-            if (msg.message == WM_QUIT) { g_quit = 1; break; }
+            if (msg.message == WM_QUIT) { quit = 1; break; }
             if (tw_pretranslate(&msg)) continue;                  /* (a tool window's user document) */
             if (cm_any() && cm_pretranslate(&msg, 0)) continue;   /* (the DLL's forms: Tab, accelerators) */
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
+        if (quit) break;
     }
     g_closing = 1;
-    if (g_ext) ((IUnknown *)g_ext)->lpVtbl->Release((IUnknown *)g_ext);
-    if (g_addin) IUnknown_Release(g_addin);
-    g_ext = 0; g_addin = 0;
-    if (g_sock != INVALID_SOCKET) closesocket(g_sock);
+    for (Conn *x = g_conns; x; x = x->next) if (!x->dead && !x->control) conn_close(x);
+    if (c0->sock != INVALID_SOCKET) closesocket(c0->sock);
     CoFreeUnusedLibraries();
     OleUninitialize();
     WSACleanup();

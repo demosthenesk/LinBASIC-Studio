@@ -88,6 +88,19 @@
 > systems), `t_comaddin63w` and `t_msaddins63w` (Windows). See
 > [Add-ins compiled by VB6](#add-ins-compiled-by-vb6-windows).
 >
+> And (Phase 63, part 2): all the add-ins of one bitness run in **one** `lbaddinhost.exe`, as VB6 has them all in its
+> own process, so one add-in uses the object another gives its `AddIn.Object`; **VB4-style add-ins** (a class with
+> `ConnectAddIn` / `DisconnectAddIn`) are connected as VB6 connects them - VB6's question "could not be loaded. Remove
+> it from the list of available Add-Ins?", `VBIDE.Application` with its `AddInMenu` (`MenuItems`, `MenuLine`,
+> `SubMenu`, `AfterClick`); `CodeModule` counts the lines as VB6 does, **without the members' `Attribute` lines**
+> (`CountOfLines`, `Lines`, `Find`, `ProcStartLine` ..., the code pane's selection; the attributes follow their member
+> through `InsertLines`, `ReplaceLine`, `DeleteLines`), and `VBComponent.SaveAs` is there; a **tool window comes back
+> where it was** (docked or floating, its size) - floating the first time, as in VB6; the pictures VB6's own add-ins put
+> on their commands (Wizard Manager, T-SQL Debugger) are **coloured** as in VB6 (`CopyFace` / `PasteFace` as Office does
+> them in VB6's process); `VBBuildEvents` as VB6 fires them (`EnterRunMode` once a run, `EnterDesignMode` at its end,
+> `BeginCompile` for File → Make). New tests: `t_codemodule63b`, `t_addins63b` (all systems), `t_comaddin63bw`
+> (Windows; VB6 oracles DEV-63b).
+>
 > **2.1.11**: **the Visual Component Manager and the Visual Modeler** (Phase 60), the two add-ins of VB6's
 > Enterprise Edition that were grey in the Add-In Manager. The **Visual Component Manager** (View → Visual Component
 > Manager, the toolbar button, loaded on startup as in VB6) keeps forms, classes, modules, user controls, projects
@@ -1516,13 +1529,41 @@ which the IDE starts for it; its menus and buttons appear in the IDE's menus and
 the Project Explorer's), its forms and message boxes on top of the IDE, its tool windows (`Windows.CreateToolWindow`)
 dockable in the IDE. It sees the IDE through VBIDE as in VB6: VBE, VBProjects, VBComponents, CodeModule (also
 Members), CodePanes and the selection, Windows, CommandBars, Addins, References, Properties, VBForm and VBControls,
-and the events of the command bars, projects, components, references, files, controls and builds. The members of a
+and the events of the command bars, projects, components, references, files, controls and builds. `CodeModule`
+gives VB6's lines: VB6 keeps the members' `Attribute` lines (`Attribute Foo.VB_Description = ...`) apart from the code,
+so `CountOfLines`, `Lines`, `Find`, `ProcOfLine`, `ProcStartLine` / `ProcBodyLine` / `ProcCountLines`,
+`CountOfDeclarationLines`, `Member.CodeLocation` and the code pane's `SetSelection` / `GetSelection` / `TopLine` count
+the lines without them, and an edit moves them as VB6 does (the attributes of a deleted `Property Get` go to its `Let`;
+a procedure whose header is replaced or renamed loses them; an `Attribute` line an add-in inserts is an ordinary line
+until the module is loaded again). The code window of LinBASIC Studio still shows them (the compiler, the debugger,
+breakpoints and Tools → Procedure Attributes work on the file's lines). The members of a
 module (`CodeModule.Members`) come in VB6's order with their attributes - `Description`, `HelpContextID`,
 `StandardMethod` (the Procedure ID, or the number VB6 gives the member), `Hidden`, `Browsable`, `UIDefault`, the data
-binding flags, `PropertyPage` - and setting them writes the `Attribute` lines VB6 writes; `VBComponent.Description`,
+binding flags, `PropertyPage` - and setting them writes the `Attribute` lines VB6 writes (setting a member's
+`Description` clears its `HelpContextID`, as VB6 does); `VBComponent.Description`,
 `HelpContextID` and `ReadProperty` / `WriteProperty` (the `VB_Ext_KEY` lines of the header) likewise. The add-ins of
 VB6's own Visual Studio 6 were tried this way: they load and add the same commands as in VB6, and the Class Builder
 reads and updates the classes of the project.
+
+All the add-ins of one bitness run in one `lbaddinhost.exe` (the IDE starts it with the first one and ends it with the
+last), as VB6 has them all in its process: an add-in's `AddIn.Object` is seen by the others (`VBE.Addins("X.Connect")
+.Object`), one add-in's events can come while another's call waits, and a crash of one add-in ends the others too, as
+in VB6. `LBSTUDIO_ADDIN_ISOLATE=1` in the environment gives each add-in a process of its own (then `AddIn.Object` is
+seen only by its own add-in). A **VB4-style add-in** - a class of `VBADDIN.INI` or of the registry with `ConnectAddIn`
+and `DisconnectAddIn` and no `IDTExtensibility` - is treated as VB6 treats one: it is connected with
+`ConnectAddIn(VBIDE.Application)`, then VB6's question "'X' could not be loaded. Remove it from the list of available
+Add-Ins?" comes (Yes takes its line out of the list; it stays connected until the IDE closes); its menu lines
+(`Application.AddInMenu.MenuItems.Add` / `AddMenu`) go into the Add-Ins menu after Add-In Manager, in a group of their
+own, and call its object's `AfterClick` (`MenuLine.ConnectEvents`); `ActiveProject` is VB4's `ProjectTemplate`
+(`FileName`, `Components` ...). The Add-In Manager does not show it loaded, its line is written 0 when the IDE closes
+and its `DisconnectAddIn` is not called - as in VB6. A **tool window** (`Windows.CreateToolWindow`) comes hidden until
+the add-in shows it, floating at the top left of the IDE and of its document's size the first time; then it comes
+back where it was left - docked or floating, its place and size, kept by its `GuidPosition` (VB6 keeps the same in
+its registry). The picture an add-in puts on its command with `CopyFace` / `PasteFace` is shown as VB6 shows it
+(opaque; `CopyFace` of a command without a picture gives a bitmap of the button face's colour, which VB6's Wizard
+Manager draws its icon into). `VBBuildEvents` (through `Events2`, as VB6 gives it - late bound the name is not there)
+fires `EnterRunMode` when a run starts (not after a break), `EnterDesignMode` when it ends and `BeginCompile` (its
+project `Nothing`) when File → Make starts.
 
 On Linux these add-ins are not listed: they are COM DLLs of Windows (there is no COM, and no Wine is used); the
 add-ins of LinBASIC Studio itself are written in BASIC (below), and a project can be moved between the two systems.
@@ -5935,19 +5976,25 @@ network and no access to your desktop session or your screen.
   * the add-ins DTC Framework Registrar, Source Code Control and T-SQL Debugger of LinBASIC Studio's own (on Windows
     with VB6 installed, VB6's compiled ones load); on Linux, add-ins compiled for VB6 (COM DLLs: they need Windows -
     use the add-ins of LinBASIC Studio, written in BASIC; see [Add-Ins and wizards](#add-ins-and-wizards))
-* **Add-ins compiled by VB6 in the Windows IDE (Phase 63):** the add-in runs in `lbaddinhost.exe`, a process of its
-  own, not inside the IDE: its forms and tool windows are windows of that process (on top of the IDE, docked in it),
-  `VBE.MainWindow.hWnd` is the IDE's window, and an add-in that subclasses the IDE's windows or reaches into the
-  memory of VB6 (as MZ-Tools does for some features) cannot do that here. `AddIn.Object` is kept in the add-in's own
-  process: another add-in does not get it. The commands of VB4 (`VBE.AddInMenu`, `MenuItems`) are not there (Visual
-  Modeler's menus add-in asks for them only when it unloads). The picture an add-in pastes on its command from the
-  clipboard (`PasteFace`) comes out empty for VB6's own add-ins: VB6's runtime, outside VB6, puts a monochrome bitmap
-  there. A tool window opens docked on the right of the IDE (VB6 keeps the place of each in its registry). The code
-  window of LinBASIC Studio shows the `Attribute` lines of the members, and `CodeModule` counts them as lines
-  (`CountOfLines`, `Lines`, `CodeLocation` ...), where VB6 hides them. VB6 drops a property's Help Context ID when an
-  add-in changes some of its other attributes (seen with the Class Builder's calls; which call does it is not known),
-  LinBASIC Studio keeps it. `ReadProperty` / `WriteProperty` of a component without a header keep their values while
-  the IDE runs. The add-ins of VB6 that LinBASIC Studio has itself are not offered a second time as COM add-ins.
+* **Add-ins compiled by VB6 in the Windows IDE (Phase 63):** the add-ins run in `lbaddinhost.exe` (all of one bitness
+  in one process), not inside the IDE: their forms and tool windows are windows of that process (on top of the IDE,
+  docked in it) and `VBE.MainWindow.hWnd` is the IDE's window. What cannot work out of the IDE's process: subclassing
+  the IDE's windows (`SetWindowLong(GWL_WNDPROC)` on a window of another process is refused by Windows), a thread hook
+  on the IDE's thread, reading or patching VB6's memory, and finding VB6's own window classes (`wndclass_desked_gsk`,
+  `VbaWindow` ...) - MZ-Tools and add-ins like it use these for some features. Loading the add-in into the IDE's process
+  instead was weighed and not done: the IDE is Python without COM, a 32-bit add-in cannot load into the 64-bit IDE, the
+  IDE would wait on itself while the add-in calls it, and the windows such an add-in looks for are VB6's, not the IDE's
+  (Qt), so even in-process those features would not find what they expect. An add-in of the other bitness (64-bit)
+  runs in the other helper and does not see the 32-bit add-ins' `AddIn.Object`. The code window of LinBASIC Studio
+  shows the members' `Attribute` lines, which VB6's hides (`CodeModule` counts as VB6). VB6 numbers the members it
+  gives no Procedure ID again only at its next attribute write (`StandardMethod` reads -1 right after it was set to
+  -1, and another member's number moves by one later); LinBASIC Studio gives the final numbers at once. When the
+  clipboard is opened by another program at the moment an add-in takes the picture it just put there, the add-in gets
+  no picture - in VB6 too (the IDE itself leaves the clipboard alone while an add-in works). `ReadProperty` /
+  `WriteProperty` of a component without a header keep their values while the IDE runs. The add-ins of VB6 that
+  LinBASIC Studio has itself are not offered a second time as COM add-ins; a VB4-style add-in's `FileControl` and
+  `ProjectTemplate` events are not given, and VB4's `FormTemplate` / `ControlTemplate` objects (`ActiveForm`,
+  `AddFormTemplate` ...) are not there.
 * **ActiveX controls and the OLE container on Windows (Phase 62):** VB6 with Office 2000's `FM20.DLL` refuses to set
   `Text` of a Forms 2.0 `TextBox` or `ComboBox` from code (error -2147417848), fires no `Change` while the user types
   and gives `""` for `ListBox.Text`; a LinBASIC program sets the text, fires `Change` and gives the item. The number

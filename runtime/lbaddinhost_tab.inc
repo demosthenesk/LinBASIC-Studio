@@ -5447,6 +5447,14 @@ static const ATypeMap TYPEMAP[] = {
     {"SelectedVBControlsEvents", &I_U_SelectedVBControlsEvents, &I_U_dispSelectedVBControlsEvents},
     {"FileControlEvents", &I_U_VBFileControlEvents, &I_U_dispVBFileControlEvents},
     {"VBBuildEvents", &I_U_VBBuildEvents, &I_U_dispVBBuildEvents},
+    {"SubMenu", &I_SubMenu, 0},
+    {"MenuItems", &I_MenuItems, 0},
+    {"MenuLine", &I_U_MenuLine, &I_MenuLineEvents},
+    {"ProjectTemplate", &I_U_ProjectTemplate, &I_ProjectTemplateEvents},
+    {"FileControl", &I_U_FileControl, &I_U_FileControlEvents},
+    {"Components", &I_U_Components, 0},
+    {"Component", &I_U_Component, 0},
+    {"SelectedComponents", &I_SelectedComponents, 0},
     {0, 0, 0}
 };
 static const AIface *const ALL_IFACES[] = {

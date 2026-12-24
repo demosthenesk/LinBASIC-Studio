@@ -1,0 +1,356 @@
+F OnConnection 1
+F Object set err=0 
+F sees E's Object in OnConnection: Nothing err=0
+E OnConnection 1
+E VBBuildEvents err=438
+E Object set err=0
+G ConnectAddIn TypeName=Application
+G Name=Microsoft Visual Basic Version=6.00 err=0
+G AddInMenu err=0 SubMenu
+G MenuItems.Count=0 err=0 Caption=&Add-Ins
+G Add err=0 MenuLine Caption=LbOra63G &Item
+G ConnectEvents=37859160 err=0
+G AddMenu err=0 SubMenu
+G MenuItems.Count=2 ActiveProject=Nothing err=0
+F OnAddInsUpdate
+E OnAddInsUpdate
+F OnStartupComplete
+F sees E's Object err=0 TypeName=CShared
+F o.Hello=Hello F from E err=0
+F o.Value=42 err=0
+F E's Object Is E's Object=True
+F own Object(1)=fromF err=0
+E OnStartupComplete P63E
+E VBBuildEvents (startup) err=438 Nothing
+E Events2 QI err=0
+E Events2.VBBuildEvents err=13 Nothing
+E BldEv set err=0 True
+E late VBBuildEvents err=438 TypeName(Events)=Events
+E AddInMenu err=438 Object doesn't support this property or method TypeName=Nothing
+E CallByName AddInMenu err=438 Object doesn't support this property or method
+E sees F's Object err=0 TypeName=Collection
+E F's Object(1)=fromF Count=1 err=0
+E own Object Is mShared=True err=0
+E WizMan6 Object TypeName=Nothing Connect=True err=0
+E mShared.Value=42 Calls=1
+E CreateToolWindow err=0  doc=docE
+E toolwin created Visible=False Left=0 Top=0 Width=0 Height=0 Type=15 Caption=LbOra63E Tool err=0
+E toolwin shown Visible=True Left=857 Top=314 Width=256 Height=234 Type=15 Caption=LbOra63E Tool err=0
+A CountOfLines=20 CountOfDeclarationLines=3
+A 1 [/0] Option Explicit
+A 2 [/0] Public Value As Long
+A 3 [/0] Private mCap As String
+A 4 [Caption/3] 
+A 5 [Caption/3] Public Property Get Caption() As String
+A 6 [Caption/3]     Caption = mCap
+A 7 [Caption/3] End Property
+A 8 [Caption/1] 
+A 9 [Caption/1] Public Property Let Caption(ByVal v As String)
+A 10 [Caption/1]     mCap = v
+A 11 [Caption/1] End Property
+A 12 [Foo/0] 
+A 13 [Foo/0] ' comment before Foo
+A 14 [Foo/0] Public Function Foo(ByVal i As Long) As Long
+A 15 [Foo/0]     Foo = i * 2
+A 16 [Foo/0] End Function
+A 17 [Bar/0] 
+A 18 [Bar/0] Public Sub Bar()
+A 19 [Bar/0]     Debug.Print "VB_Description"
+A 20 [Bar/0] End Sub
+A member Bar Type=1 CodeLocation=18 Description=
+A member Foo Type=1 CodeLocation=14 Description=Foo it
+A member Caption Type=2 CodeLocation=5 Description=Title
+A member mCap Type=3 CodeLocation=3 Description=
+A member Value Type=3 CodeLocation=2 Description=The value
+A proc Caption/3 start=4 body=5 count=4
+A proc Caption/1 start=8 body=9 count=4
+A proc Foo/0 start=12 body=14 count=5
+A proc Bar/0 start=17 body=18 count=4
+A proc Baz/0 err 35
+A proc Added/0 err 35
+A Lines(1,n) len=380 Attribute at 0
+A Find(VB_Description)=True 19,18-19,32
+A Find(Foo = i)=True 15,5-15,12
+A Find(Attribute)=False 1,1--1,-1
+E step CodePane.Show err=0
+E step SetSelection err=0
+A GetSelection 15,5-15,8 TopLine=1 CountOfVisibleLines>0=True
+E step InsertLines body(Foo)+1 err=0
+B1 CountOfLines=21 CountOfDeclarationLines=3
+B1 1 [/0] Option Explicit
+B1 2 [/0] Public Value As Long
+B1 3 [/0] Private mCap As String
+B1 4 [Caption/3] 
+B1 5 [Caption/3] Public Property Get Caption() As String
+B1 6 [Caption/3]     Caption = mCap
+B1 7 [Caption/3] End Property
+B1 8 [Caption/1] 
+B1 9 [Caption/1] Public Property Let Caption(ByVal v As String)
+B1 10 [Caption/1]     mCap = v
+B1 11 [Caption/1] End Property
+B1 12 [Foo/0] 
+B1 13 [Foo/0] ' comment before Foo
+B1 14 [Foo/0] Public Function Foo(ByVal i As Long) As Long
+B1 15 [Foo/0]     ' ins1
+B1 16 [Foo/0]     Foo = i * 2
+B1 17 [Foo/0] End Function
+B1 18 [Bar/0] 
+B1 19 [Bar/0] Public Sub Bar()
+B1 20 [Bar/0]     Debug.Print "VB_Description"
+B1 21 [Bar/0] End Sub
+B1 member Bar Type=1 CodeLocation=19 Description=
+B1 member Foo Type=1 CodeLocation=14 Description=Foo it
+B1 member Caption Type=2 CodeLocation=5 Description=Title
+B1 member mCap Type=3 CodeLocation=3 Description=
+B1 member Value Type=3 CodeLocation=2 Description=The value
+B1 proc Caption/3 start=4 body=5 count=4
+B1 proc Caption/1 start=8 body=9 count=4
+B1 proc Foo/0 start=12 body=14 count=6
+B1 proc Bar/0 start=18 body=19 count=4
+B1 proc Baz/0 err 35
+B1 proc Added/0 err 35
+B1 Lines(1,n) len=392 Attribute at 0
+B1 Find(VB_Description)=True 20,18-20,32
+B1 Find(Foo = i)=True 16,5-16,12
+B1 Find(Attribute)=False 1,1--1,-1
+E step ReplaceLine header Foo err=0
+B2 CountOfLines=21 CountOfDeclarationLines=3
+B2 1 [/0] Option Explicit
+B2 2 [/0] Public Value As Long
+B2 3 [/0] Private mCap As String
+B2 4 [Caption/3] 
+B2 5 [Caption/3] Public Property Get Caption() As String
+B2 6 [Caption/3]     Caption = mCap
+B2 7 [Caption/3] End Property
+B2 8 [Caption/1] 
+B2 9 [Caption/1] Public Property Let Caption(ByVal v As String)
+B2 10 [Caption/1]     mCap = v
+B2 11 [Caption/1] End Property
+B2 12 [Foo/0] 
+B2 13 [Foo/0] ' comment before Foo
+B2 14 [Foo/0] Public Function Foo(ByVal j As Long) As Long
+B2 15 [Foo/0]     ' ins1
+B2 16 [Foo/0]     Foo = i * 2
+B2 17 [Foo/0] End Function
+B2 18 [Bar/0] 
+B2 19 [Bar/0] Public Sub Bar()
+B2 20 [Bar/0]     Debug.Print "VB_Description"
+B2 21 [Bar/0] End Sub
+B2 member Bar Type=1 CodeLocation=19 Description=
+B2 member Foo Type=1 CodeLocation=14 Description=
+B2 member Caption Type=2 CodeLocation=5 Description=Title
+B2 member mCap Type=3 CodeLocation=3 Description=
+B2 member Value Type=3 CodeLocation=2 Description=The value
+B2 proc Caption/3 start=4 body=5 count=4
+B2 proc Caption/1 start=8 body=9 count=4
+B2 proc Foo/0 start=12 body=14 count=6
+B2 proc Bar/0 start=18 body=19 count=4
+B2 proc Baz/0 err 35
+B2 proc Added/0 err 35
+B2 Lines(1,n) len=392 Attribute at 0
+B2 Find(VB_Description)=True 20,18-20,32
+B2 Find(Foo = i)=True 16,5-16,12
+B2 Find(Attribute)=False 1,1--1,-1
+E step ReplaceLine header Bar -> Baz err=0
+B3 CountOfLines=21 CountOfDeclarationLines=3
+B3 1 [/0] Option Explicit
+B3 2 [/0] Public Value As Long
+B3 3 [/0] Private mCap As String
+B3 4 [Caption/3] 
+B3 5 [Caption/3] Public Property Get Caption() As String
+B3 6 [Caption/3]     Caption = mCap
+B3 7 [Caption/3] End Property
+B3 8 [Caption/1] 
+B3 9 [Caption/1] Public Property Let Caption(ByVal v As String)
+B3 10 [Caption/1]     mCap = v
+B3 11 [Caption/1] End Property
+B3 12 [Foo/0] 
+B3 13 [Foo/0] ' comment before Foo
+B3 14 [Foo/0] Public Function Foo(ByVal j As Long) As Long
+B3 15 [Foo/0]     ' ins1
+B3 16 [Foo/0]     Foo = i * 2
+B3 17 [Foo/0] End Function
+B3 18 [Baz/0] 
+B3 19 [Baz/0] Public Sub Baz()
+B3 20 [Baz/0]     Debug.Print "VB_Description"
+B3 21 [Baz/0] End Sub
+B3 member Baz Type=1 CodeLocation=19 Description=
+B3 member Foo Type=1 CodeLocation=14 Description=
+B3 member Caption Type=2 CodeLocation=5 Description=Title
+B3 member mCap Type=3 CodeLocation=3 Description=
+B3 member Value Type=3 CodeLocation=2 Description=The value
+B3 proc Caption/3 start=4 body=5 count=4
+B3 proc Caption/1 start=8 body=9 count=4
+B3 proc Foo/0 start=12 body=14 count=6
+B3 proc Bar/0 err 35
+B3 proc Baz/0 start=18 body=19 count=4
+B3 proc Added/0 err 35
+B3 Lines(1,n) len=392 Attribute at 0
+B3 Find(VB_Description)=True 20,18-20,32
+B3 Find(Foo = i)=True 16,5-16,12
+B3 Find(Attribute)=False 1,1--1,-1
+E step DeleteLines Caption Get err=0
+B4 CountOfLines=17 CountOfDeclarationLines=3
+B4 1 [/0] Option Explicit
+B4 2 [/0] Public Value As Long
+B4 3 [/0] Private mCap As String
+B4 4 [Caption/1] 
+B4 5 [Caption/1] Public Property Let Caption(ByVal v As String)
+B4 6 [Caption/1]     mCap = v
+B4 7 [Caption/1] End Property
+B4 8 [Foo/0] 
+B4 9 [Foo/0] ' comment before Foo
+B4 10 [Foo/0] Public Function Foo(ByVal j As Long) As Long
+B4 11 [Foo/0]     ' ins1
+B4 12 [Foo/0]     Foo = i * 2
+B4 13 [Foo/0] End Function
+B4 14 [Baz/0] 
+B4 15 [Baz/0] Public Sub Baz()
+B4 16 [Baz/0]     Debug.Print "VB_Description"
+B4 17 [Baz/0] End Sub
+B4 member Baz Type=1 CodeLocation=15 Description=
+B4 member Foo Type=1 CodeLocation=10 Description=
+B4 member Caption Type=2 CodeLocation=5 Description=Title
+B4 member mCap Type=3 CodeLocation=3 Description=
+B4 member Value Type=3 CodeLocation=2 Description=The value
+B4 proc Caption/3 err 35
+B4 proc Caption/1 start=4 body=5 count=4
+B4 proc Foo/0 start=8 body=10 count=6
+B4 proc Bar/0 err 35
+B4 proc Baz/0 start=14 body=15 count=4
+B4 proc Added/0 err 35
+B4 Lines(1,n) len=315 Attribute at 0
+B4 Find(VB_Description)=True 16,18-16,32
+B4 Find(Foo = i)=True 12,5-12,12
+B4 Find(Attribute)=False 1,1--1,-1
+E step AddFromString Added err=0
+B5 CountOfLines=19 CountOfDeclarationLines=3
+B5 1 [/0] Option Explicit
+B5 2 [/0] Public Value As Long
+B5 3 [/0] Private mCap As String
+B5 4 [Added/0] Public Sub Added()
+B5 5 [Added/0] End Sub
+B5 6 [Caption/1] 
+B5 7 [Caption/1] Public Property Let Caption(ByVal v As String)
+B5 8 [Caption/1]     mCap = v
+B5 9 [Caption/1] End Property
+B5 10 [Foo/0] 
+B5 11 [Foo/0] ' comment before Foo
+B5 12 [Foo/0] Public Function Foo(ByVal j As Long) As Long
+B5 13 [Foo/0]     ' ins1
+B5 14 [Foo/0]     Foo = i * 2
+B5 15 [Foo/0] End Function
+B5 16 [Baz/0] 
+B5 17 [Baz/0] Public Sub Baz()
+B5 18 [Baz/0]     Debug.Print "VB_Description"
+B5 19 [Baz/0] End Sub
+B5 member Baz Type=1 CodeLocation=17 Description=
+B5 member Foo Type=1 CodeLocation=12 Description=
+B5 member Caption Type=2 CodeLocation=7 Description=Title
+B5 member Added Type=1 CodeLocation=4 Description=
+B5 member mCap Type=3 CodeLocation=3 Description=
+B5 member Value Type=3 CodeLocation=2 Description=The value
+B5 proc Caption/3 err 35
+B5 proc Caption/1 start=6 body=7 count=4
+B5 proc Foo/0 start=10 body=12 count=6
+B5 proc Bar/0 err 35
+B5 proc Baz/0 start=16 body=17 count=4
+B5 proc Added/0 start=4 body=4 count=2
+B5 Lines(1,n) len=344 Attribute at 0
+B5 Find(VB_Description)=True 18,18-18,32
+B5 Find(Foo = i)=True 14,5-14,12
+B5 Find(Attribute)=False 1,1--1,-1
+E step InsertLines 1 err=0
+E step InsertLines Attribute err=0
+B6 CountOfLines=21 CountOfDeclarationLines=4
+B6 1 [/0] ' top
+B6 2 [/0] Option Explicit
+B6 3 [/0] Public Value As Long
+B6 4 [/0] Private mCap As String
+B6 5 [Added/0] Public Sub Added()
+B6 6 [Added/0] Attribute Added.VB_Description = "Via insert"
+B6 7 [Added/0] End Sub
+B6 8 [Caption/1] 
+B6 9 [Caption/1] Public Property Let Caption(ByVal v As String)
+B6 10 [Caption/1]     mCap = v
+B6 11 [Caption/1] End Property
+B6 12 [Foo/0] 
+B6 13 [Foo/0] ' comment before Foo
+B6 14 [Foo/0] Public Function Foo(ByVal j As Long) As Long
+B6 15 [Foo/0]     ' ins1
+B6 16 [Foo/0]     Foo = i * 2
+B6 17 [Foo/0] End Function
+B6 18 [Baz/0] 
+B6 19 [Baz/0] Public Sub Baz()
+B6 20 [Baz/0]     Debug.Print "VB_Description"
+B6 21 [Baz/0] End Sub
+B6 member Baz Type=1 CodeLocation=19 Description=
+B6 member Foo Type=1 CodeLocation=14 Description=
+B6 member Caption Type=2 CodeLocation=9 Description=Title
+B6 member Added Type=1 CodeLocation=5 Description=
+B6 member mCap Type=3 CodeLocation=4 Description=
+B6 member Value Type=3 CodeLocation=3 Description=The value
+B6 proc Caption/3 err 35
+B6 proc Caption/1 start=8 body=9 count=4
+B6 proc Foo/0 start=12 body=14 count=6
+B6 proc Bar/0 err 35
+B6 proc Baz/0 start=18 body=19 count=4
+B6 proc Added/0 start=5 body=5 count=3
+B6 Lines(1,n) len=398 Attribute at 91
+B6 Find(VB_Description)=True 6,17-6,31
+B6 Find(Foo = i)=True 16,5-16,12
+B6 Find(Attribute)=True 6,1-6,10
+E step DeleteLines last err=0
+E step ReplaceLine 1 err=0
+B7 CountOfLines=20 CountOfDeclarationLines=4
+B7 1 [/0] ' top2
+B7 2 [/0] Option Explicit
+B7 3 [/0] Public Value As Long
+B7 4 [/0] Private mCap As String
+B7 5 [Added/0] Public Sub Added()
+B7 6 [Added/0] Attribute Added.VB_Description = "Via insert"
+B7 7 [Added/0] End Sub
+B7 8 [Caption/1] 
+B7 9 [Caption/1] Public Property Let Caption(ByVal v As String)
+B7 10 [Caption/1]     mCap = v
+B7 11 [Caption/1] End Property
+B7 12 [Foo/0] 
+B7 13 [Foo/0] ' comment before Foo
+B7 14 [Foo/0] Public Function Foo(ByVal j As Long) As Long
+B7 15 [Foo/0]     ' ins1
+B7 16 [Foo/0]     Foo = i * 2
+B7 17 [Foo/0] End Function
+B7 18 [Baz/0] 
+B7 19 [Baz/0] Public Sub Baz()
+B7 20 [Baz/0]     Debug.Print "VB_Description"
+B7 member Baz Type=1 CodeLocation=19 Description=
+B7 member Foo Type=1 CodeLocation=14 Description=
+B7 member Caption Type=2 CodeLocation=9 Description=Title
+B7 member Added Type=1 CodeLocation=5 Description=
+B7 member mCap Type=3 CodeLocation=4 Description=
+B7 member Value Type=3 CodeLocation=3 Description=The value
+B7 proc Caption/3 err 35
+B7 proc Caption/1 start=8 body=9 count=4
+B7 proc Foo/0 start=12 body=14 count=6
+B7 proc Bar/0 err 35
+B7 proc Baz/0 start=18 body=19 count=3
+B7 proc Added/0 start=5 body=5 count=3
+B7 Lines(1,n) len=390 Attribute at 92
+B7 Find(VB_Description)=True 6,17-6,31
+B7 Find(Foo = i)=True 16,5-16,12
+B7 Find(Attribute)=True 6,1-6,10
+E step SaveAs err=0
+E end err=0
+G AfterClick
+G ActiveProject=ProjectTemplate err=0
+G FileName=P63E.vbp err=0
+G Components.Count=3 err=0
+G FileControl=FileControl LastUsedPath>''=True ReadOnlyMode=1 err=0
+G Line Enabled=True Checked=False Parent=MenuItems App=Application
+G after Caption=LbOra63G &Clicked Checked=True err=0
+G MenuItems("LbOra63G &Sub")=SubMenu err=0
+F OnBeginShutdown
+E OnBeginShutdown mShared.Value=42 Calls=1
+E toolwin at shutdown Visible=True Left=857 Top=314 Width=256 Height=234 Type=15 Caption=LbOra63E Tool err=0
+F OnDisconnection 0
+E OnDisconnection 0

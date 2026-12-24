@@ -230,6 +230,11 @@ TYPEMAP = {
     "SelectedVBControlsEvents": ("_SelectedVBControlsEvents", "_dispSelectedVBControlsEvents"),
     "FileControlEvents": ("_VBFileControlEvents", "_dispVBFileControlEvents"),
     "VBBuildEvents": ("_VBBuildEvents", "_dispVBBuildEvents"),
+    # VB4's add-in objects (VBIDE.Application and its menus, Phase 63b: a VB4-style add-in's ConnectAddIn)
+    "SubMenu": ("SubMenu", None), "MenuItems": ("MenuItems", None), "MenuLine": ("_MenuLine", "MenuLineEvents"),
+    "ProjectTemplate": ("_ProjectTemplate", "ProjectTemplateEvents"), "FileControl": ("_FileControl", "_FileControlEvents"),
+    "Components": ("_Components", None), "Component": ("_Component", None),
+    "SelectedComponents": ("SelectedComponents", None),
 }
 CTYPE = {"S": "BSTR", "L": "LONG", "I": "SHORT", "B": "VARIANT_BOOL", "D": "DOUBLE", "F": "FLOAT", "V": "VARIANT",
          "O": "IDispatch *", "U": "IUnknown *", "A": "SAFEARRAY *"}

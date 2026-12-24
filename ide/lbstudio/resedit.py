@@ -311,7 +311,7 @@ class AddInManagerDialog(QDialog):
             if a["name"] not in self.user and a["name"] not in self.com:
                 self.com[a["name"]] = a
         for n, a in list(self.user.items()) + list(self.com.items()):
-            self.state[n] = [AH.loaded_host(main, a["progid"]) is not None, bool(a.get("startup")),
+            self.state[n] = [AH.loaded_host(main, a["progid"], managed=True) is not None, bool(a.get("startup")),
                              bool(a.get("cmdline"))]
         self.rows = sorted([r for r in ADDINS if r[0] not in self.com] +
                            [(n, a.get("description", "")) for n, a in self.user.items()] +
@@ -459,7 +459,7 @@ class AddInManagerDialog(QDialog):
             st = self.state.get(a["name"])
             if not st:
                 continue
-            on = AH.loaded_host(self.main, a["progid"]) is not None
+            on = AH.loaded_host(self.main, a["progid"], managed=True) is not None
             if st[0] and not on:
                 AH.load_addin(self.main, a["progid"], AH.CM_AFTERSTARTUP)
             elif not st[0] and on:

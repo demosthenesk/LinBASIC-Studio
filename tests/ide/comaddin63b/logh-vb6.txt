@@ -1,0 +1,23 @@
+H OnConnection 1 screen bpp=32 planes=1
+H H Res24 pic Type=1 16x16x32 err=0
+H   SetData err=0 clipboard CF_BITMAP=1 CF_DIB=1 bitmap=16x16x32
+H   PasteFace err=0 
+H H Res8 pic Type=1 16x16x32 err=0
+H   SetData err=0 clipboard CF_BITMAP=1 CF_DIB=1 bitmap=16x16x32
+H   PasteFace err=0 
+H H File24 pic Type=1 16x16x24 err=0
+H   SetData err=0 clipboard CF_BITMAP=1 CF_DIB=1 bitmap=16x16x32
+H   PasteFace err=0 
+H H NoClear pic Type=1 16x16x32 err=0
+H   SetData err=0 clipboard CF_BITMAP=1 CF_DIB=1 bitmap=16x16x32
+H   PasteFace err=0 
+H CopyFace source Add Project err=0
+H   CopyFace err=438 clipboard CF_BITMAP=0 CF_DIB=0 bitmap=none
+H   PasteFace err=-2147467259
+H COLOR_BTNFACE=F0F0F0 COLOR_MENU=F0F0F0
+H Blank CopyFace err=0 16x16x32 sel=True px(0,0)=F0F0F0 px(0,15)=F0F0F0 px(8,8)=F0F0F0 px(2,2)=F0F0F0
+H   PasteFace err=0
+H Copy24 CopyFace err=0 16x16x32 sel=True px(0,0)=1E1EDC px(0,15)=FF00FF px(8,8)=DCFF px(2,2)=1E1EDC
+H   PasteFace err=0
+H Copy8 CopyFace err=0 16x16x32 sel=True px(0,0)=1E1EDC px(0,15)=FF00FF px(8,8)=DCFF px(2,2)=1E1EDC
+H   PasteFace err=0

@@ -81,13 +81,54 @@ def register_addin(main, info):
     main.S.save()
 
 
-def loaded_host(main, progid):
+def loaded_host(main, progid, managed=False):
+    """the running add-in of that ProgID; managed: as the Add-In Manager sees it - a VB4-style add-in VB6 connected
+    after its question is not "loaded" there (VB6 oracle DEV-63b ora63g)"""
     h = getattr(main, "addin_hosts", {}).get(progid.lower())
+    if h is not None and managed and getattr(h, "vb4", False):
+        return None
     return h if h is not None and h.running() else None
 
 
-def load_addin(main, progid, mode=CM_AFTERSTARTUP):
-    """Loaded: the program of the add-in starts, then OnConnection"""
+def vb4_question(main, info):
+    """VB6's question for an add-in it cannot load as one (no IDTExtensibility - a VB4-style add-in, or not an add-in
+    at all): "'<ProgID>' could not be loaded. Remove it from the list of available Add-Ins?" - "yes" | "no" (VB6 oracle
+    DEV-63b ora63g; the tests replace this function)"""
+    from PyQt6.QtWidgets import QMessageBox
+    B = QMessageBox.StandardButton
+    r = QMessageBox.warning(main, "LinBASIC Studio",
+                            f"'{info['progid']}' could not be loaded.\n\nRemove it from the list of available Add-Ins?",
+                            B.Yes | B.No, B.Yes)
+    return "yes" if r == B.Yes else "no"
+
+
+def _vb4_or_none(main, h, info):
+    """an add-in without IDTExtensibility (Phase 63b, VB6 oracle DEV-63b ora63g, log-s5-vb6.txt): a VB4-style one
+    (ConnectAddIn) is connected first as VB6 connects it - ConnectAddIn(VBIDE.Application) -, then VB6's question
+    "could not be loaded. Remove it from the list?" - Yes: its line / key goes at once, the add-in stays connected for
+    this session; No: it stays in the list. Not an add-in at all: the question, nothing loaded. None: an ordinary add-in;
+    True: h is a VB4 add-in now; False: nothing loaded"""
+    try:
+        kind = (h.call("kind") or [""])[0]
+    except AddInError:
+        kind = "ext2"
+    if kind not in ("vb4", "none"):
+        return None
+    if kind == "vb4":
+        h.vb4 = True
+        h.call("connect4", h.vbe.wrap(vbide.Application, main))
+    if vb4_question(main, info) == "yes":
+        from . import comaddins
+        comaddins.remove(info)
+        h.removed = True
+        com_addins(main, refresh=True)
+    return kind == "vb4"
+
+
+def load_addin(main, progid, mode=CM_AFTERSTARTUP, update=True):
+    """Loaded: the program of the add-in starts, then OnConnection. update False (the IDE's start): OnAddInsUpdate and
+    the projects' events later, by startup_update - VB6 connects all the add-ins first (VB6 oracle DEV-63b: F's and E's
+    OnConnection, a VB4 add-in's ConnectAddIn, then F's and E's OnAddInsUpdate)"""
     if loaded_host(main, progid) is not None:
         return loaded_host(main, progid)
     info = next((a for a in all_addins(main) if a["progid"].lower() == progid.lower()), None)
@@ -97,6 +138,22 @@ def load_addin(main, progid, mode=CM_AFTERSTARTUP):
     if not h.start():
         main.addin_error(info, h.error)
         return None
+    if info.get("com"):
+        try:
+            h.hide_projects = mode in (CM_STARTUP, CM_COMMANDLINE)     # (VB6: no project yet - ActiveProject Nothing)
+            v4 = _vb4_or_none(main, h, info)
+            h.hide_projects = False
+        except AddInError as e:
+            main.addin_error(info, f"{e.description} ({e.number})")
+            v4 = False
+        if v4 is False:
+            h.stop()
+            return None
+        if v4:
+            if not hasattr(main, "addin_hosts"):
+                main.addin_hosts = {}
+            main.addin_hosts[progid.lower()] = h
+            return h
     if not hasattr(main, "addin_hosts"):
         main.addin_hosts = {}
     main.addin_hosts[progid.lower()] = h
@@ -113,15 +170,22 @@ def load_addin(main, progid, mode=CM_AFTERSTARTUP):
         h.connect(mode)
     except AddInError as e:
         main.addin_error(info, f"{e.description} ({e.number})")
-    if mode in (CM_STARTUP, CM_COMMANDLINE):
-        try:
-            if h.running():
-                h.call("update")
-        except AddInError as e:
-            main.addin_error(info, f"{e.description} ({e.number})")
-        h.hide_projects = False
-        sync(h)
+    if mode in (CM_STARTUP, CM_COMMANDLINE) and update:
+        startup_update(h)
     return h
+
+
+def startup_update(h):
+    """an add-in loaded on startup: OnAddInsUpdate, then the events of the projects loading"""
+    if getattr(h, "vb4", False):
+        return
+    try:
+        if h.running():
+            h.call("update")
+    except AddInError as e:
+        h.main.addin_error(h.info, f"{e.description} ({e.number})")
+    h.hide_projects = False
+    sync(h)
 
 
 def run_external(main, progid):
@@ -458,8 +522,9 @@ def template_added(main, project, m, old_name, binfile):
 
 
 def hook_build_events(main):
-    """VBBuildEvents of the add-ins from the states of Run: compiling -> BeginCompile(the active project), running after
-    design / compiling -> EnterRunMode, design after running / break -> EnterDesignMode"""
+    """VBBuildEvents of the add-ins as VB6 gives them (VB6 oracle DEV-63b ora63e, log-s7-vb6.txt): a run that starts
+    (Start, Start With Full Compile) -> EnterRunMode, once - not after a break; the run that ends -> EnterDesignMode;
+    BeginCompile only for File > Make (make_begin), with VBProject Nothing, before the Make dialog"""
     runner = getattr(main, "runner", None)
     if runner is None or getattr(main, "_addin_build_hooked", False):
         return
@@ -468,14 +533,17 @@ def hook_build_events(main):
 
     def changed(st):
         prev, last["st"] = last["st"], st
-        p = getattr(main, "project", None)
-        if st == "compiling" and p is not None:
-            fire_all(main, "VBBuildEvents", "BeginCompile", None, ("p", p))
-        elif st == "running" and prev in ("design", "compiling"):
+        if st == "running" and prev in ("design", "compiling"):
             fire_all(main, "VBBuildEvents", "EnterRunMode", None)
         elif st == "design" and prev in ("running", "break"):
             fire_all(main, "VBBuildEvents", "EnterDesignMode", None)
     runner.state_changed.connect(changed)
+
+
+def make_begin(main):
+    """File > Make: BeginCompile (VBProject Nothing, as VB6 gives it) for the add-ins that took VBBuildEvents"""
+    if getattr(main, "_addin_build_hooked", False):
+        fire_all(main, "VBBuildEvents", "BeginCompile", None, NOTHING)
 
 
 def sync_all(main):
@@ -569,6 +637,165 @@ def close_events(main):
         h.snap = Snap()
 
 
+_QUIET = [0, False]
+
+
+def _clipboard_quiet(step):
+    """while an add-in works (an X call), the IDE's widgets do not react to the clipboard - QScintilla and Qt open it
+    on each change, and an add-in compiled by VB6 that puts a picture there and takes it again at once (VB6's Wizard
+    Manager: CopyFace, OpenClipboard, PasteFace) found it open by the IDE; their update comes after the call (Phase 63b)"""
+    try:
+        from PyQt6.QtWidgets import QApplication
+        cb = QApplication.clipboard()
+    except Exception:
+        return
+    if cb is None:
+        return
+    if step > 0:
+        if _QUIET[0] == 0:
+            _QUIET[1] = cb.signalsBlocked()
+            cb.blockSignals(True)
+        _QUIET[0] += 1
+        return
+    _QUIET[0] = max(0, _QUIET[0] - 1)
+    if _QUIET[0] == 0:
+        cb.blockSignals(_QUIET[1])
+        if not _QUIET[1]:
+            cb.dataChanged.emit()
+
+
+# ---------------------------------------------------------------- one helper for the COM add-ins (Phase 63b)
+class ComHelper(QObject):
+    """runtime/<t>/lbaddinhost.exe --shared: all the add-ins compiled by VB6 of one bitness in one process, as VB6 has
+    them all in its own - an add-in's AddIn.Object is seen by the others (VB6 oracle DEV-63b ora63e / ora63f). A control
+    connection asks it for each add-in ("L <ProgID> <port> <key>"); the add-in then talks with its AddInHost over a
+    connection of its own, as before. LBSTUDIO_ADDIN_ISOLATE=1: one process for each add-in (Phase 63's way)."""
+
+    def __init__(self, main, exe):
+        super().__init__(main)
+        self.main, self.exe = main, exe
+        self.proc = self.sock = None
+        self.buf = b""
+        self.hosts = []
+        self.error = ""
+
+    def running(self):
+        return self.proc is not None and self.proc.state() != QProcess.ProcessState.NotRunning and self.sock is not None
+
+    def start(self, timeout=15000):
+        if not os.path.exists(self.exe):
+            self.error = f"The file of the add-in host is not there: {self.exe}"
+            return False
+        server = QTcpServer(self)
+        if not server.listen(QHostAddress(QHostAddress.SpecialAddress.LocalHost), 0):
+            self.error = "can't listen for the add-in host"
+            return False
+        key = secrets.token_hex(16)
+        env = QProcessEnvironment.systemEnvironment()
+        env.insert("LBADDIN_PORT", str(server.serverPort()))
+        env.insert("LBADDIN_KEY", key)
+        p = QProcess(self)
+        p.setProcessEnvironment(env)
+        p.setWorkingDirectory(os.path.dirname(os.path.abspath(self.exe)))
+        p.setProcessChannelMode(QProcess.ProcessChannelMode.ForwardedChannels)
+        p.finished.connect(self._ended)
+        self.proc = p
+        p.start(self.exe, ["--shared"])
+        if not p.waitForStarted(timeout):
+            self.error = f"The add-in host did not start: {self.exe}"
+            return False
+        t = QElapsedTimer()
+        t.start()
+        while not server.hasPendingConnections():
+            if p.state() == QProcess.ProcessState.NotRunning or t.elapsed() > timeout:
+                self.error = "The add-in host did not connect to LinBASIC Studio"
+                p.kill()
+                return False
+            server.waitForNewConnection(50)
+        self.sock = server.nextPendingConnection()
+        server.close()
+        while b"\n" not in self.buf and t.elapsed() < timeout:
+            if self.sock.bytesAvailable() == 0:
+                self.sock.waitForReadyRead(50)
+            self.buf += bytes(self.sock.readAll())
+        line, _, self.buf = self.buf.partition(b"\n")
+        if line.decode("utf-8", "replace").strip().split("\t") != ["K", key]:
+            self.error = "The add-in host did not give the key"
+            self.stop()
+            return False
+        self.sock.readyRead.connect(self._ready)
+        return True
+
+    def load(self, progid, port, key):
+        """an add-in of its own connection: the AddInHost waits for it"""
+        self.error = ""
+        self.sock.write(("\t".join(_esc(str(f)) for f in ("L", progid, port, key)) + "\n").encode("utf-8"))
+        self.sock.flush()
+
+    def _ready(self):
+        """its answers to L: D, or ER <n> <text> (the add-in's connection did not come)"""
+        if self.sock is None:
+            return
+        self.buf += bytes(self.sock.readAll())
+        while b"\n" in self.buf:
+            line, _, self.buf = self.buf.partition(b"\n")
+            f = [_unesc(x) for x in line.decode("utf-8", "replace").rstrip("\r").split("\t")]
+            if f[0] == "ER":
+                self.error = f[2] if len(f) > 2 else "error"
+
+    def release(self, host):
+        """an add-in ended; the process with the last one"""
+        if host in self.hosts:
+            self.hosts.remove(host)
+        if not self.hosts:
+            self.stop()
+
+    def stop(self):
+        if self.sock is not None and self.running():
+            self.sock.write(b"Q\n")
+            self.sock.flush()
+        p = self.proc
+        if p is not None and p.state() != QProcess.ProcessState.NotRunning:
+            if not p.waitForFinished(3000):
+                p.kill()
+                p.waitForFinished(1000)
+        if self.sock is not None:
+            self.sock.close()
+        self.sock = None
+        helpers = getattr(self.main, "_com_helpers", {})
+        for k, v in list(helpers.items()):
+            if v is self:
+                helpers.pop(k)
+
+    def _ended(self, *_):
+        for h in list(self.hosts):
+            h._ended()
+        self.hosts = []
+        if self.sock is not None:
+            self.sock.close()
+            self.sock = None
+        helpers = getattr(self.main, "_com_helpers", {})
+        for k, v in list(helpers.items()):
+            if v is self:
+                helpers.pop(k)
+
+
+def com_helper(main, exe):
+    """the running shared helper of this lbaddinhost.exe (started now if it is not); None when it cannot start"""
+    if not hasattr(main, "_com_helpers"):
+        main._com_helpers = {}
+    k = os.path.normcase(os.path.abspath(exe))
+    h = main._com_helpers.get(k)
+    if h is not None and h.running():
+        return h
+    h = ComHelper(main, exe)
+    if not h.start():
+        main._com_helper_error = h.error
+        return None
+    main._com_helpers[k] = h
+    return h
+
+
 # ---------------------------------------------------------------- the program of an add-in
 class AddInHost(QObject):
     def __init__(self, main, info):
@@ -589,16 +816,59 @@ class AddInHost(QObject):
         self.snap = None
         self.syncing = False
         self.quiet_active = False
+        self.helper = None                      # (an add-in compiled by VB6 in the shared helper: ComHelper)
+        self.vb4 = False                        # (a VB4-style add-in: ConnectAddIn, Phase 63b)
 
     # ------------------------------------------------------------ the process
     def running(self):
+        if self.helper is not None:
+            return self.sock is not None and self.helper.running()
         return self.proc is not None and self.proc.state() != QProcess.ProcessState.NotRunning and self.sock is not None
+
+    def pid(self):
+        p = self.helper.proc if self.helper is not None else self.proc
+        return int(p.processId()) if p is not None else 0
+
+    def _start_shared(self, exe, timeout):
+        """an add-in compiled by VB6: its connection from the shared helper of its bitness (Phase 63b)"""
+        helper = com_helper(self.main, exe)
+        if helper is None:
+            self.error = getattr(self.main, "_com_helper_error", "") or "The add-in host did not start"
+            return False
+        self.server = QTcpServer(self)
+        if not self.server.listen(QHostAddress(QHostAddress.SpecialAddress.LocalHost), 0):
+            self.error = "can't listen for the add-in"
+            return False
+        key = secrets.token_hex(16)
+        helper.load(self.info.get("progid", ""), str(self.server.serverPort()), key)
+        t = QElapsedTimer()
+        t.start()
+        while not self.server.hasPendingConnections():
+            QCoreApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
+            if not helper.running() or helper.error or t.elapsed() > timeout:
+                self.error = helper.error or "The add-in did not connect to LinBASIC Studio"
+                self.server.close()
+                return False
+            self.server.waitForNewConnection(50)
+        self.sock = self.server.nextPendingConnection()
+        self.server.close()
+        self.helper = helper
+        line = self._read_line(timeout)
+        if line is None or line != ["K", key]:
+            self.error = "The add-in did not give the key"
+            self.stop()
+            return False
+        helper.hosts.append(self)
+        self.sock.readyRead.connect(self._ready)
+        return True
 
     def start(self, timeout=15000):
         exe = self.info.get("exe", "")
         if not exe or not os.path.exists(exe):
             self.error = f"The file of the add-in is not there: {exe}"
             return False
+        if self.info.get("com") and os.environ.get("LBSTUDIO_ADDIN_ISOLATE") != "1":
+            return self._start_shared(exe, timeout)
         self.server = QTcpServer(self)
         if not self.server.listen(QHostAddress(QHostAddress.SpecialAddress.LocalHost), 0):
             self.error = "can't listen for the add-in"
@@ -641,6 +911,7 @@ class AddInHost(QObject):
         """the dockable windows of its user documents (CreateToolWindow) go with the add-in"""
         for d in list(getattr(self, "tool_windows", [])):
             try:
+                vbide.save_tool_place(self.main, d)     # (its place for the next time, as VB6 keeps it)
                 self.main.removeDockWidget(d)
                 d.deleteLater()
             except RuntimeError:
@@ -655,9 +926,28 @@ class AddInHost(QObject):
                 pass
         self.controls = []
         self.drop_tool_windows()
-        if self.sock is not None and self.running():
-            self._send(["X", "quit"])
-            self.sock.flush()
+        if self.vb4:
+            # (VB6: a VB4-style add-in is not "loaded" for the Add-In Manager - its line written 0 when VB6 closes, and
+            # its DisconnectAddIn is not called; oracle DEV-63b ora63g)
+            self.drop_vb4_menus()
+            if not getattr(self, "removed", False):
+                from . import comaddins
+                comaddins.set_behavior(self.info, False, False, False)
+        if self.helper is not None:
+            if self.sock is not None and self.running():
+                self._send(["X", "quit"])
+                self.sock.flush()
+                t = QElapsedTimer()
+                t.start()
+                while self.sock is not None and self.sock.state() != self.sock.SocketState.UnconnectedState \
+                        and t.elapsed() < 3000:
+                    self.sock.waitForDisconnected(50)
+            if self.sock is not None:
+                self.sock.close()
+            self.sock = None
+            helper, self.helper = self.helper, None
+            helper.release(self)
+            return
         p = self.proc
         if p is not None and p.state() != QProcess.ProcessState.NotRunning:
             if not p.waitForFinished(3000):
@@ -822,16 +1112,17 @@ class AddInHost(QObject):
         raw: fields already written (the object and the name of an event)"""
         if self.sock is None:
             raise AddInError(440, "The add-in is not running")
-        if sys.platform == "win32" and self.proc is not None:
+        if sys.platform == "win32" and self.pid():
             # (Windows: the add-in's program may bring its own windows to the front - the dialogs of an add-in
             # compiled by VB6 in lbaddinhost.exe, which would open behind the IDE otherwise)
             try:
                 import ctypes
-                ctypes.windll.user32.AllowSetForegroundWindow(int(self.proc.processId()))
+                ctypes.windll.user32.AllowSetForegroundWindow(self.pid())
             except Exception:
                 pass
         self._send(["X", op] + list(raw or []) + [self.enc(a) for a in args])
         self.waiting += 1
+        _clipboard_quiet(+1)
         try:
             while True:
                 ln = self._read_line(0)
@@ -845,6 +1136,7 @@ class AddInHost(QObject):
                 self._request(ln)
         finally:
             self.waiting -= 1
+            _clipboard_quiet(-1)
 
     def connect(self, mode):
         inst = vbide.AddIn(self.vbe, self.main, self.info["progid"])
@@ -864,6 +1156,22 @@ class AddInHost(QObject):
 
     def control_added(self, ctl):
         self.controls.append(ctl)
+
+    def drop_vb4_menus(self):
+        """the menu lines a VB4-style add-in added to the Add-Ins menu (AddInMenu.MenuItems) go with it"""
+        for a in list(getattr(self, "vb4_actions", [])):
+            try:
+                a.parent_menu.removeAction(a.action)
+            except (RuntimeError, AttributeError):
+                pass
+        self.vb4_actions = []
+
+    def menu_clicked(self, line):
+        """a menu line of a VB4-style add-in: AfterClick of the objects connected to it (ConnectEvents)"""
+        try:
+            self.fire_event(line, "AfterClick")
+        except AddInError as er:
+            self.main.addin_error(self.info, f"{er.description} ({er.number})")
 
     def control_deleted(self, ctl):
         if ctl in self.controls:

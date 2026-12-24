@@ -258,3 +258,36 @@ def set_behavior(info, loaded, startup, cmdline):
     except OSError:
         return False
     return True
+
+
+def remove(info):
+    """VB6's question for an add-in it cannot load (Phase 63b): Yes - "Remove it from the list of available Add-Ins": its
+    line of VBADDIN.INI goes, or its key of HKEY_CURRENT_USER\\...\\6.0\\Addins"""
+    if not supported():
+        return False
+    if info.get("source") == "ini":
+        path = vbaddin_ini()
+        try:
+            lines = open(path, encoding="mbcs").read().splitlines()
+        except OSError:
+            return False
+        sect, keep = None, []
+        for ln in lines:
+            s = ln.strip()
+            if s.startswith("["):
+                sect = s.strip("[]").strip().lower()
+            elif sect == "add-ins32" and s.partition("=")[0].strip().lower() == info["progid"].lower():
+                continue
+            keep.append(ln)
+        try:
+            with open(path, "w", encoding="mbcs", newline="\r\n") as f:
+                f.write("\n".join(keep) + "\n")
+        except OSError:
+            return False
+        return True
+    wr = _winreg()
+    try:
+        wr.DeleteKey(wr.HKEY_CURRENT_USER, KEY + "\\" + info["progid"])
+    except OSError:
+        return False
+    return True
