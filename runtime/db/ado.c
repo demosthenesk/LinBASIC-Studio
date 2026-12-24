@@ -104,6 +104,10 @@ typedef struct acn {
     int shape;                          /* MSDataShape over the provider (ado_shape.inc) */
     struct odtxrm *odtx;                /* Phase 54: an ODBC connection enlisted in a transaction of COM+ */
     char *sqlsrc;                       /* SQLOLEDB / SQLNCLI / MSOLEDBSQL through ODBC: the Source of its errors */
+    int ncmds;                          /* Phase 64 part 2: the Command objects whose ActiveConnection it is */
+    int accodbc;                        /* ... a Jet file through MSDASQL and the Access ODBC driver (its error texts) */
+    int multres, oneact, freetds;       /* Phase 64 part 2: the driver gives several results (SQL_MULT_RESULT_SETS), one
+                                         * statement with results at a time (SQL_MAX_CONCURRENT_ACTIVITIES 1), FreeTDS */
 } acn;
 
 typedef struct odtxrm { acn *c; int closed; } odtxrm;   /* (ado_odbc.inc) */
@@ -156,6 +160,8 @@ typedef struct ars {
     struct ostream *ost;                /* a forward-only read-only server cursor of ODBC: the statement whose rows are
                                          * still to come (ado_odbc.inc, task #56) */
     int ostpast;                        /* ... rows of it were let go (MoveFirst runs the statement again) */
+    struct omulti *om;                  /* Phase 64 part 2: the results still to come of its statement (ado_next.inc) */
+    struct oeof *eoferr;                /* ... an error that came after its rows: at the MoveNext to EOF (MSDASQL) */
 } ars;
 
 typedef struct aflds { vbobjh h; vbobj rs; } aflds;
@@ -175,6 +181,8 @@ static void odtx_enlist(acn *c);                /* Phase 54 (ado_odbc.inc) */
 static void odbc_props(acn *c, alist *l);
 static vbvar odbc_trans(acn *c, int what);
 static int odbc_run(acn *c, const char *sql, vbvar *vals, int nvals, ars *r, long *affected, int *rows);
+static int odbc_exec(acn *c, const char *sql, vbvar *vals, int nvals, acmd *cmd, ars *r, long *affected, int *rows,
+                     int cl, int ct, int lt, int stream);
 static int odbc_stream_req;                     /* the next odbc_run may stream its rows (a forward-only read-only server cursor) */
 static void odbc_stream_free(ars *r);
 static int odbc_stream_more(ars *r);
@@ -196,6 +204,9 @@ static int starts_word(const char *s, const char *w);
 static void odbc_rs_props(ars *r, alist *l);
 static void ot_free(struct otarget *t);
 static void batch_clear(struct ars *r);
+static vbvar rs_nextrecordset(ars *r, vb_i32 argc, vbvar *argv);   /* Phase 64 part 2 (ado_next.inc) */
+static void om_drop(ars *r, int closing);
+static void om_eof_check(ars *r);
 vbvar alist_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found);
 
 /* ---------------------------------------------------------------- errors of the provider */
@@ -230,16 +241,24 @@ static vb_i32 native_of(int jet)
 }
 static void provider_raise(acn *cn, vb_i32 hr, int jet, const char *msg)
 {
+    /* MSDASQL over the Access driver (a Jet file through ODBC): the driver's text and states, the ODBC provider's
+       Source (VB6 oracle d_nextrsj64: "[Microsoft][ODBC Microsoft Access Driver] Characters found after end of SQL
+       statement.") */
+    int acc = cn && !cn->odbc && cn->accodbc;
+    char buf[1200];
+    if (acc) { snprintf(buf, sizeof buf, "[Microsoft][ODBC Microsoft Access Driver] %s", msg); msg = buf; }
+    const char *src = acc ? "Microsoft OLE DB Provider for ODBC Drivers" : SRC_JET;
     if (cn) {
         alist_clear(cn->errs);
         aerr *e = (aerr *)vb_onew(&vb_cls_ado_error);
         e->number = hr; e->native = native_of(jet);
-        e->desc = strdup(msg); e->src = strdup(SRC_JET);
+        e->desc = strdup(msg); e->src = strdup(src);
         char st[16]; snprintf(st, sizeof st, "%d", jet);
+        if (acc) snprintf(st, sizeof st, "%s", hr == -2147217900 ? "37000" : hr == -2147217865 ? "S0002" : "S1000");
         e->state = strdup(st);
         alist_add(cn->errs, (vbobj)e);
     }
-    raise(hr, SRC_JET, msg);
+    raise(hr, src, msg);
 }
 /* a DAO error pending: raised again as the provider's; 1 if there was one */
 static int dao_failed(acn *cn, int ctx)
@@ -1020,6 +1039,7 @@ static int cn_open(acn *c)
     }
     const char *cs = c->cs ? c->cs : "";
     char *prov = cs_get(cs, "Provider");
+    c->accodbc = !prov || !strncasecmp(prov, "MSDASQL", 7);     /* (no OLE DB provider: the Access ODBC driver) */
     char *path = cs_get(cs, "Data Source");
     if (!path) path = cs_get(cs, "DBQ");
     int odbc_ext = 0;                           /* MSDASQL with the Access driver in Extended Properties (a .udl of the
@@ -1156,11 +1176,9 @@ static vbvar cn_execute(acn *c, vb_i32 argc, vbvar *argv)
         free(text);
         ars *r = (ars *)rs_new_for(c);
         long n = 0; int rows = 0;
-        odbc_stream_req = c->cursorloc != adUseClient;
-        int e = odbc_run(c, sql, 0, 0, r, &n, &rows);
-        odbc_stream_req = 0;
+        int e = odbc_exec(c, sql, 0, 0, 0, r, &n, &rows, c->cursorloc, adOpenForwardOnly, adLockReadOnly, c->cursorloc != adUseClient);
         if (e) { free(sql); free(src); vb_orelease((vbobj)r); return vb_v_empty(); }
-        if (argc > 1 && !vb_ismissing(argv[1])) vb_vset(&argv[1], vb_v_l(rows ? -1 : (vb_i32)n));
+        if (argc > 1 && !vb_ismissing(argv[1])) vb_vset(&argv[1], vb_v_l((vb_i32)n));
         if (rows) {
             r->cursortype = c->cursorloc == adUseClient ? adOpenStatic : adOpenForwardOnly;
             r->locktype = adLockReadOnly;
@@ -1182,7 +1200,10 @@ static vbvar cn_execute(acn *c, vb_i32 argc, vbvar *argv)
     int e = run_sql(c, d, sql, 0, 0, dbOpenSnapshot, &o, &n);
     free(sql);
     if (e) { free(src); return vb_v_empty(); }
-    if (argc > 1 && !vb_ismissing(argv[1])) vb_vset(&argv[1], vb_v_l(o ? -1 : (vb_i32)n));
+    /* the rows of a SELECT: RecordsAffected 0 with Jet's OLE DB provider, -1 with its ODBC driver (VB6 oracle
+       d_nextrsj64) */
+    int jetole = c->provider && !strncasecmp(c->provider, "Microsoft.Jet.OLEDB", 19);
+    if (argc > 1 && !vb_ismissing(argv[1])) vb_vset(&argv[1], vb_v_l(o ? (jetole ? 0 : -1) : (vb_i32)n));
     ars *r = (ars *)rs_new_for(c);
     if (o) {
         r->cursortype = c->cursorloc == adUseClient ? adOpenStatic : adOpenForwardOnly;
@@ -1339,6 +1360,7 @@ static void rs_init(vbobj o)
 static void rs_clear2(vbobj o)
 {
     ars *r = (ars *)o;
+    om_drop(r, 1);                              /* (the recordset Execute gave: ADO closes it, the output parameters come) */
     rs_drop_rows(r);
     if (r->cn) vb_orelease(r->cn);
     free(r->source); free(r->sort); free(r->datamember);
@@ -1935,6 +1957,7 @@ static int do_move(ars *r, int how, int n)
         v->cur = i;
         break; }
     }
+    if (how == 3 && r->eoferr && is_eof(v)) { om_eof_check(r); return -1; }
     if (is_bof(v) || is_eof(v)) ev_endofrecordset(r);
     ev_movecomplete(r, reason);
     note_fill(r);                               /* the bound controls after MoveComplete (VB6 oracle f_ado) */
@@ -2270,6 +2293,7 @@ static vbvar rs_member2(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
                 vbobj co = vb_v2obj(a);
                 co = co ? vb_oid(co) : 0;
                 if (!co) {
+                    om_drop(r, 0);              /* (set apart: no results to come, VB6 oracle d_nextrs64 R) */
                     if (is_open(r) && r->cn) disconnect(r);
                     else if (r->cn) { vb_orelease(r->cn); r->cn = 0; }
                     return vb_v_empty();
@@ -2352,8 +2376,10 @@ static vbvar rs_member2(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
         }
         return vstr(r->sort);
     }
+    if (!strcmp(name, "nextrecordset")) return rs_nextrecordset(r, argc, argv);
     if (!strcmp(name, "close")) {
         if (need_open(r, SRC_RS)) return vb_v_empty();
+        om_drop(r, 1);
         int pend = r->pdel;
         rs_close_m(r);
         if (pend) raise(3219, SRC_RS, MSG_CONTEXT);  /* a delete that failed was pending (VB6 oracle d_odbc1) */
@@ -2511,7 +2537,6 @@ static vbvar rs_member2(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
         vbvar x; if (cur_value(r, c, &x)) return vb_v_empty();
         return vb_vtmp(x);
     }
-    if (!strcmp(name, "nextrecordset")) return retobj(0);
     if (!strcmp(name, "cancel")) return vb_v_empty();
     *found = 0;
     return vb_v_empty();
@@ -2805,10 +2830,15 @@ static void cmd_init(vbobj o)
     c->params = alist_new(L_PARAMS);
     c->params->owner = o;
 }
+static void cmd_cn_count(vbobj cn, int d)    /* (MSDASQL refuses another statement while results are pending when a
+                                                 Command is bound to the connection: ado_next.inc om_before_other) */
+{
+    if (cn && cn->cls == &vb_cls_ado_connection) ((acn *)cn)->ncmds += d;
+}
 static void cmd_clear(vbobj o)
 {
     acmd *c = (acmd *)o;
-    if (c->cn) vb_orelease(c->cn);
+    if (c->cn) { cmd_cn_count(vb_oid(c->cn), -1); vb_orelease(c->cn); }
     free(c->text); free(c->name);
     if (c->params) vb_orelease((vbobj)c->params);
 }
@@ -2904,16 +2934,17 @@ static vbvar cmd_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
             if (vb_isobject(a)) {
                 vbobj co = vb_v2obj(a);
                 co = co ? vb_oid(co) : 0;
-                if (c->cn) vb_orelease(c->cn);
+                if (c->cn) { cmd_cn_count(vb_oid(c->cn), -1); vb_orelease(c->cn); }
                 c->cn = co;
-                if (co) vb_oaddref(co);
+                if (co) { vb_oaddref(co); cmd_cn_count(co, 1); }
             } else {
                 acn *n = (acn *)vb_onew(&vb_cls_ado_connection);
                 vb_oaddref((vbobj)n);
                 free(n->cs); n->cs = strdup(vb_stoutf8(vb_v2s(a)));
                 if (cn_open(n)) { vb_orelease((vbobj)n); return vb_v_empty(); }
-                if (c->cn) vb_orelease(c->cn);
+                if (c->cn) { cmd_cn_count(vb_oid(c->cn), -1); vb_orelease(c->cn); }
                 c->cn = (vbobj)n;
+                cmd_cn_count((vbobj)n, 1);
             }
             return vb_v_empty();
         }

@@ -1,0 +1,25 @@
+d_nextrs64: ADO Recordset.NextRecordset against a real SQL Server (LinBASIC Studio, Phase 64 part 2)
+
+Both providers of SQL Server: SQLOLEDB and MSDASQL with the "SQL Server" ODBC driver. The result sets of a batch and of
+stored procedures, the closed recordsets of statements without rows and their RecordsAffected, Nothing after the
+last result (Errors: 265929 "No more results."), server and client cursors (the old recordset closes / stays open, a
+new object each time), a keyset server cursor over a batch (SQLOLEDB fails at Open, MSDASQL changes the cursor), PRINT
+and RAISERROR messages in Errors and the InfoMessage event, output parameters and the return value of a Command, an
+error in the middle of a batch, another statement while results are pending (with and without a Command bound to the
+connection), and what ADO refuses (3251, 3219).
+
+The program makes its procedures lbnr64_p, lbnr64_q, lbnr64_r, lbnr64_o in tempdb and drops them at the end.
+
+1. Next to NextRs64.exe a server.txt: line 1 the Data Source, line 2 a SQL login, line 3 its password (an empty
+   line if none). Without it the program only writes "SKIP no server.txt".
+2. Open d_nextrs64\NextRs64.vbp in VB6, Make NextRs64.exe and run it. It ends by itself.
+3. The output is written to d_nextrs64\expected\d_nextrs64.txt.
+
+In run_tests.py: LBVC_SQLSERVER="<Data Source>;<user>;<password>" writes server.txt; without it the test counts as
+"without VB6 output" (it does not fail). On Linux the ODBC driver of SQL Server is FreeTDS (tdsodbc); tested from
+Linux against SQL Server 7.0 on Windows XP with a SQL login.
+
+The expected output came from VB6 SP6 on Windows 7 (Windows DAC 6.1, English) against SQL Server 7.0 SP4 on Windows
+XP; VB6 on Windows XP (MDAC 2.81) gives the same apart from the language of the messages. SQLOLEDB's row counts of
+the statements inside a procedure and its closed result for a PRINT of a statement with parameters are in
+d_nextrsw64 (FreeTDS does not give them).

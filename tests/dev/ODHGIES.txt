@@ -60,7 +60,7 @@ w_vt59 (Φάση 59): το InitAddressOfMethod του wqweto (το MST του Pr
 f_inet59 (Φάση 59): τα cHttpRequest, cHttpDownload και cRateLimiter του VbAsyncSocket του wqweto (MIT:
         LICENSE-VbAsyncSocket.txt) απέναντι στο inet_server.py (47120: /hello.txt, /big, /missing· η λήψη του
         /big με όριο 40000 bytes το δευτερόλεπτο). Στο VM το server.txt είναι η διεύθυνση του host στο LAN
-        (192.168.1.6: το Win7-32 έχει μόνο bridged κάρτα). Η έξοδος του VB6: VB-TESTS/DEV-59/f_inet59.
+        (το Win7-32 έχει μόνο bridged κάρτα). Η έξοδος του VB6: VB-TESTS/DEV-59/f_inet59.
 
 w_wv59 (Φάση 59 μέρος 2): ό,τι χρειάζεται το cWebView2 του wqweto (MIT: LICENSE-cWebView2.txt· το VBWebView2Impl.tlb
         είναι δικό του, όχι της Microsoft) χωρίς το WebView2 - η Collection μέσω του vtable του IVBCollection

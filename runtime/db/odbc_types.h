@@ -28,6 +28,8 @@ typedef unsigned short SQLWCHAR;
 #define SQL_FETCH_NEXT 1
 #define SQL_FETCH_FIRST 2
 #define SQL_PARAM_INPUT 1
+#define SQL_PARAM_INPUT_OUTPUT 2
+#define SQL_PARAM_OUTPUT 4
 #define SQL_NULL_DATA (-1)
 #define SQL_NO_TOTAL (-4)
 #define SQL_TRUE 1

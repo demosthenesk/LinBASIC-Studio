@@ -21,6 +21,10 @@
 #include <unistd.h>
 #endif
 vbvar alist_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found);
+typedef struct oeof { lbo_err *errs; int n; } oeof;     /* (Phase 64 part 2, ado_next.inc) */
+static void om_stream_done(ars *r);
+static lbo_stmt *om_stmt(ars *r);
+static void om_close_conn(acn *c);
 
 #define SRC_ODBC "Microsoft OLE DB Provider for ODBC Drivers"
 
@@ -480,17 +484,17 @@ static char *tds_cs(const char *ocs)
     free(srv);
     return o.p ? o.p : strdup("");
 }
-static lbo_conn *tds_open(const char *ocs, char *out, int n)
+static lbo_conn *tds_open(const char *ocs, char *out, int n, int ver)
 {
     char *t = tds_cs(ocs);
-    lbo_conn *k = lbo_connect(t, out, n);
+    lbo_conn *k = lbo_connect_v(t, out, n, ver);
     const char *env = getenv("TDSVER");
     if (!k && !has_key(t, "TDS_Version") && !(env && *env)) {
         int down = 0;                           /* not reached, or it answered (login, catalog): no second try */
         for (int i = 0; i < lbo_nerr(); i++) { int nv = lbo_errs()[i].native; if (nv == 20009 || nv == 18456 || nv == 18452 || nv == 4060) down = 1; }
         if (!down) {
             jbuf o = { 0 }; jb_s(&o, t); jb_s(&o, ";TDS_Version=7.0");
-            k = lbo_connect(o.p, out, n);
+            k = lbo_connect_v(o.p, out, n, ver);
             jb_free(&o);
         }
     }
@@ -517,7 +521,11 @@ static int odbc_open(acn *c)
     free(c->sqlsrc);
     c->sqlsrc = sql_prov_src(gprov) ? strdup(sql_prov_src(gprov)) : 0;
     char out[2048] = "";
-    lbo_conn *k = c->sqlsrc && is_freetds(ocs) ? tds_open(ocs, out, sizeof out) : lbo_connect(ocs, out, sizeof out);
+    /* SQL Server's OLE DB providers through ODBC 3: the results of a batch as they give them (Phase 64 part 2) */
+    int ver = c->sqlsrc ? 3 : 2;
+    c->freetds = is_freetds(ocs);
+    /* (FreeTDS through MSDASQL too: "Driver={SQL Server};Server=host" of a program written for Windows, d_nextrs64) */
+    lbo_conn *k = c->freetds ? tds_open(ocs, out, sizeof out, ver) : lbo_connect_v(ocs, out, sizeof out, ver);
     free(ocs);
     if (!k) { free(gprov); odbc_raise(c); return 1; }
     vbobj mdb = dao_memory_db();
@@ -537,6 +545,9 @@ static int odbc_open(acn *c)
     lbo_info_int(k, LBI_ODBC_SQL_CONFORMANCE, &conf);
     c->odbc_sql = (conf >= 2 ? 7 : conf == 1 ? 3 : 1) | 0x100;   /* DBPROPVAL_SQL_ODBC_* | ESCAPECLAUSES */
     if (!lbo_info(k, LBI_DATABASE_NAME, b, sizeof b)) { free(c->defdb); c->defdb = strdup(b); }
+    c->multres = !lbo_info(k, LBI_MULT_RESULT_SETS, b, sizeof b) && (b[0] == 'Y' || b[0] == 'y');
+    long act = 0;
+    c->oneact = !lbo_info_int(k, LBI_MAX_CONCURRENT_ACTIVITIES, &act) && act == 1;
     if (c->sqlsrc) {
         char *ncs = sql_prov_cs(c->cs ? c->cs : "");
         free(c->cs); c->cs = ncs;
@@ -553,6 +564,7 @@ static int odbc_open(acn *c)
 static void odbc_close(acn *c)
 {
     if (!c->odbc) return;
+    om_close_conn(c);                           /* (the statements of results still to come go first) */
     /* its server cursors close with it (VB6 oracle d_odbc3: State 0, Fields 3265, MoveNext 3704) */
     for (int i = noservers - 1; i >= 0; i--) {
         if (i >= noservers) continue;
@@ -799,9 +811,11 @@ static void odbc_stream_free(ars *r)
     ostream *s = r->ost;
     if (!s) return;
     r->ost = 0;
-    if (s->st) lbo_stmt_free(s->st);
+    int shared = s->st && om_stmt(r) == s->st;  /* the statement of results still to come (ado_next.inc) */
+    if (s->st && !shared) lbo_stmt_free(s->st);
     free(s->ci); free(s);
     for (int i = 0; i < nostreams; i++) if (ostreams[i] == r) { ostreams[i] = ostreams[--nostreams]; break; }
+    if (shared) om_stream_done(r);
 }
 /* rows of the statement into lbrs: limit of them (-1 all); *end: the statement has no more */
 static int odbc_insert(ars *r, lbo_stmt *st, lbo_colinfo *ci, int nc, long limit, int *end)
@@ -834,6 +848,15 @@ static int odbc_insert(ars *r, lbo_stmt *st, lbo_colinfo *ci, int nc, long limit
     if (tx) sqlite3_exec(d->db, "COMMIT", 0, 0, 0);
     if (ins) sqlite3_finalize(ins);
     if (end) *end = f != 1 || !ins;
+    if (f < 0 && ins && r->cn && ACN(r->cn)->multres && lbo_nerr() && !r->eoferr) {
+        /* an error of the statement after the rows (the ODBC driver of SQL Server gives it to SQLFetch): at the MoveNext
+           that reaches the end (MSDASQL, VB6 oracle d_nextrs64 J) */
+        oeof *fe = calloc(1, sizeof *fe);
+        fe->n = lbo_nerr();
+        fe->errs = malloc(sizeof(lbo_err) * (size_t)fe->n);
+        memcpy(fe->errs, lbo_errs(), sizeof(lbo_err) * (size_t)fe->n);
+        r->eoferr = fe;
+    }
     return got;
 }
 static void odbc_reload(ars *r)                 /* the recordset shows what lbrs has now */
@@ -943,7 +966,7 @@ static int odbc_fill(ars *r, acn *c, lbo_stmt *st, int nc, const char *sql, int 
 
 /* run a statement: its rows into r (when it has some and r is given), else the rows affected.
  * *rows: it returned rows. 0, or -1 with the error raised */
-static int odbc_run(acn *c, const char *sql, vbvar *vals, int nvals, ars *r, long *affected, int *rows)
+static void odbc_dbg_hook(acn *c, const char *sql, vbvar *vals, int nvals)
 {
     if (vb_dbg_sql_wanted()) {                  /* the IDE steps into this line: its T-SQL Debugger first (Phase 64) */
         char **sv = calloc((size_t)(nvals > 0 ? nvals : 1), sizeof(char *));
@@ -957,9 +980,15 @@ static int odbc_run(acn *c, const char *sql, vbvar *vals, int nvals, ars *r, lon
         for (int i = 0; i < nvals; i++) free(sv[i]);
         free(sv);
     }
+}
+static int om_before_other(acn *c);
+static int odbc_run(acn *c, const char *sql, vbvar *vals, int nvals, ars *r, long *affected, int *rows)
+{
+    odbc_dbg_hook(c, sql, vals, nvals);
     if (affected) *affected = -1;
     if (rows) *rows = 0;
     alist_clear(c->errs);
+    if (om_before_other(c)) return -1;
     int stream = odbc_stream_req;
     odbc_stream_req = 0;
     odbc_streams_finish(c);
@@ -986,6 +1015,8 @@ static int odbc_run(acn *c, const char *sql, vbvar *vals, int nvals, ars *r, lon
     if (!kept) lbo_stmt_free(st);
     return e;
 }
+
+#include "ado_next.inc"
 
 /* the SQL of a CommandText */
 static char *odbc_sql(const char *text, int type, int nparams, char **src)
@@ -1423,6 +1454,22 @@ static int is_bare_name(const char *text)
     return 1;
 }
 
+/* the SQL of a Command: a procedure whose first parameter is its return value (adParamReturnValue) is called as
+   "{? = call p(?, ...)}" (Phase 64 part 2) */
+static char *odbc_cmd_sql(acmd *cmd, const char *text, int opts, int nv, char **src)
+{
+    int t = opts & ~(128 | 16 | 32 | 64);
+    if (t == adCmdStoredProc && cmd && nv > 0 && ((apar *)vb_oid(cmd->params->items[0]))->dir == 4) {
+        jbuf s = { 0 };
+        jb_s(&s, "{? = call "); jb_s(&s, text);
+        if (nv > 1) { jb_s(&s, "("); for (int i = 1; i < nv; i++) jb_s(&s, i > 1 ? ",?" : "?"); jb_s(&s, ")"); }
+        jb_s(&s, "}");
+        *src = strdup(text);
+        return s.p;
+    }
+    return odbc_sql(text, opts, nv, src);
+}
+
 static vbvar odbc_rs_open(ars *r, acn *c, acmd *cmd, vbvar src, int opts, vb_i32 argc, vbvar *argv)
 {
     int req = !missing(argc, argv, 2) ? vb_v2l(argv[2]) : r->cursortype;
@@ -1438,15 +1485,23 @@ static vbvar odbc_rs_open(ars *r, acn *c, acmd *cmd, vbvar src, int opts, vb_i32
     }
     int nv = cmd ? cmd->params->n : 0;
     char *srcname;
-    char *sql = odbc_sql(text, opts, nv, &srcname);
+    char *sql = odbc_cmd_sql(cmd, text, opts, nv, &srcname);
     free(text);
     vbvar *vals = calloc((size_t)(nv ? nv : 1), sizeof(vbvar));
     for (int i = 0; i < nv; i++) vb_vset(&vals[i], ((apar *)vb_oid(cmd->params->items[i]))->value);
     int ct = r->cursortype, lt = r->locktype, cl = r->cursorloc;
     int rows = 0;
-    odbc_stream_req = cl != adUseClient && ct == adOpenForwardOnly && lt == adLockReadOnly;
-    int e = odbc_run(c, sql, vals, nv, r, 0, &rows);
-    if (e || !rows) {                           /* an error, or a statement without rows: closed */
+    int e;
+    if (c->sqlsrc && cl != adUseClient && !(ct == adOpenForwardOnly && lt == adLockReadOnly) && !tsql_single(sql)) {
+        /* SQLOLEDB: a server cursor that is not forward-only read-only is SQL Server's sp_cursoropen, which takes one
+           SELECT or one EXEC only - nothing of the batch runs (VB6 oracle d_nextrs64 F) */
+        alist_clear(c->errs);
+        lbo_seterr("42000", 16938, "[SQL Server]sp_cursoropen/sp_cursorprepare: The statement parameter can only be a single select or a single stored procedure.");
+        odbc_raise(c);
+        e = -1;
+    } else e = odbc_exec(c, sql, vals, nv, cmd, r, 0, &rows, cl, ct, lt, cl != adUseClient && ct == adOpenForwardOnly && lt == adLockReadOnly);
+    if (e || !rows) {                           /* an error, or a statement without rows: closed (its results to come stay
+                                                   with it: NextRecordset) */
         for (int i = 0; i < nv; i++) vb_vfree(&vals[i]);
         free(vals); free(sql);
         free(r->source); r->source = srcname;
@@ -1487,21 +1542,28 @@ static vbvar odbc_cmd_execute(acmd *c, acn *cn, vb_i32 argc, vbvar *argv)
     }
     int opts = along(argc, argv, 2, -1);
     if (opts == -1) opts = c->type;
+    else if (!(opts & ~(128 | 16 | 32 | 64))) opts |= c->type;     /* adExecuteNoRecords alone: the CommandType stays */
     int nv = c->params->n;
     char *src;
-    char *sql = odbc_sql(c->text ? c->text : "", opts, nv, &src);
+    char *sql = odbc_cmd_sql(c, c->text ? c->text : "", opts, nv, &src);
     vbvar *vals = calloc((size_t)(nv ? nv : 1), sizeof(vbvar));
     for (int i = 0; i < nv; i++) vb_vset(&vals[i], ((apar *)vb_oid(c->params->items[i]))->value);
     ars *r = (ars *)rs_new_for(cn);
     long n = 0; int rows = 0;
-    odbc_stream_req = cn->cursorloc != adUseClient;
-    int e = odbc_run(cn, sql, vals, nv, r, &n, &rows);
+    int e = odbc_exec(cn, sql, vals, nv, c, r, &n, &rows, cn->cursorloc, adOpenForwardOnly, adLockReadOnly, cn->cursorloc != adUseClient);
     if (e) {
         for (int i = 0; i < nv; i++) vb_vfree(&vals[i]);
         free(vals); free(sql); free(src); vb_orelease((vbobj)r);
         return vb_v_empty();
     }
-    if (argc > 0 && !vb_ismissing(argv[0])) vb_vset(&argv[0], vb_v_l(rows ? -1 : (vb_i32)n));
+    if (argc > 0 && !vb_ismissing(argv[0])) vb_vset(&argv[0], vb_v_l((vb_i32)n));
+    if (opts & 128) {                           /* adExecuteNoRecords: the rest of the results read, the output parameters
+                                                   come, no recordset (VB6 oracle d_nextrs64 L4) */
+        om_drop(r, 1);
+        for (int i = 0; i < nv; i++) vb_vfree(&vals[i]);
+        free(vals); free(sql); free(src); vb_orelease((vbobj)r);
+        return retobj(0);
+    }
     if (rows) {
         r->cursortype = cn->cursorloc == adUseClient ? adOpenStatic : adOpenForwardOnly;
         r->locktype = adLockReadOnly;

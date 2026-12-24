@@ -1,0 +1,1 @@
+the ODBC driver of SQL Server on Linux (FreeTDS) does not report the row counts of the statements inside a procedure, nor a PRINT of a statement with parameters, as results of their own; the Windows build (the SQL Server ODBC driver) gives them as SQLOLEDB does.

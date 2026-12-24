@@ -1,0 +1,777 @@
+==== SQLOLEDB
+-- SQLOLEDB A: three selects
+  execute: ra -1
+  rs1: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields a:3
+    L1
+    rows 1
+  next 2: ra -1 old 0 same F
+  rs2: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields b:200 c:3
+    S'x' L2
+    rows 1
+  next 3: ra 0 old 0 same F
+  rs3: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF T EOF T
+    fields d:3
+    rows 0
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 4: ra -1 old 0 same F
+  rs4: Nothing
+-- SQLOLEDB B: statements without rows (nocount off)
+  execute: ra 1
+  rs1: State 0 CursorType 0 LockType 1 CursorLocation 2
+  next 2: ra 1 old 0 same F
+  rs2: State 0 CursorType 0 LockType 1 CursorLocation 2
+  next 3: ra 2 old 0 same F
+  rs3: State 0 CursorType 0 LockType 1 CursorLocation 2
+  next 4: ra -1 old 0 same F
+  rs4: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields i:3
+    L2
+    L3
+    rows 2
+  next 5: ra 2 old 0 same F
+  rs5: State 0 CursorType 0 LockType 1 CursorLocation 2
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 6: ra -1 old 0 same F
+  rs6: Nothing
+-- SQLOLEDB C: the same with nocount on
+  execute: ra -1
+  rs1: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields i:3
+    L2
+    L3
+    rows 2
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 2: ra -1 old 0 same F
+  rs2: Nothing
+-- SQLOLEDB D: only statements without rows
+  execute: ra 1
+  rs1: State 0 CursorType 0 LockType 1 CursorLocation 2
+  next 2: ra 1 old 0 same F
+  rs2: State 0 CursorType 0 LockType 1 CursorLocation 2
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 3: ra -1 old 0 same F
+  rs3: Nothing
+-- SQLOLEDB E: Open, server forward-only
+  errors open: 0
+  rs1: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields a:3
+    L1
+    rows 1
+  next 2: ra -1 old 0 same F
+  errors next 2: 0
+  rs2: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields b:3
+    L2
+    rows 1
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 3: ra -1 old 0 same F
+  errors next 3: 1
+    e 265929 native 265929 state  No more results. [Provider]
+  rs3: Nothing
+-- SQLOLEDB F: Open, server keyset optimistic
+  ! open: -2147217900 sp_cursoropen/sp_cursorprepare: The statement parameter can only be a single select or a single stored procedure. [Microsoft OLE DB Provider for SQL Server]
+  errors open: 1
+    e -2147217900 native 16938 state 42000 sp_cursoropen/sp_cursorprepare: The statement parameter can only be a single select or a single stored procedure. [Microsoft OLE DB Provider for SQL Server]
+  rs1: State 0 CursorType 1 LockType 3 CursorLocation 2
+  ! next 2: 3251 Current provider does not support returning multiple recordsets from a single execution. [ADODB.Recordset]
+  next 2: ra -99 old 0 same F
+  errors next 2: 0
+  rs2: Nothing
+-- SQLOLEDB G: Open, client static batch optimistic
+  errors open: 0
+  rs1: State 1 CursorType 3 LockType 4 CursorLocation 3
+    RecordCount 1 BOF F EOF F
+    fields a:3
+    L1
+    rows 1
+  next 2: ra -1 old 1 same F
+  errors next 2: 0
+  rs2: State 1 CursorType 3 LockType 4 CursorLocation 3
+    RecordCount 1 BOF F EOF F
+    fields b:3
+    L2
+    rows 1
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 3: ra -1 old 1 same F
+  errors next 3: 1
+    e 265929 native 265929 state  No more results. [Provider]
+  rs3: Nothing
+-- SQLOLEDB I: PRINT between the results
+    ev InfoMessage 0 native 0 state 01000 m1 [Microsoft OLE DB Provider for SQL Server] (errors 1)
+  execute: ra -1
+  errors execute: 1
+    e 0 native 0 state 01000 m1 [Microsoft OLE DB Provider for SQL Server]
+  rs1: State 0 CursorType 0 LockType 1 CursorLocation 2
+  next 2: ra -1 old 0 same F
+  errors next 2: 0
+  rs2: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields a:3
+    L1
+    rows 1
+    ev InfoMessage 0 native 0 state 01000 m2 [Microsoft OLE DB Provider for SQL Server] (errors 1)
+  next 3: ra 1 old 0 same F
+  errors next 3: 1
+    e 0 native 0 state 01000 m2 [Microsoft OLE DB Provider for SQL Server]
+  rs3: State 0 CursorType 0 LockType 1 CursorLocation 2
+  next 4: ra -1 old 0 same F
+  errors next 4: 0
+  rs4: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields b:3
+    L2
+    rows 1
+    ev InfoMessage 0 native 0 state 01000 m3 [Microsoft OLE DB Provider for SQL Server] (errors 1)
+  next 5: ra 1 old 0 same F
+  errors next 5: 1
+    e 0 native 0 state 01000 m3 [Microsoft OLE DB Provider for SQL Server]
+  rs5: State 0 CursorType 0 LockType 1 CursorLocation 2
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 6: ra -1 old 0 same F
+  errors next 6: 1
+    e 265929 native 265929 state  No more results. [Provider]
+  rs6: Nothing
+-- SQLOLEDB I2: two PRINTs, then a select
+    ev InfoMessage 0 native 0 state 01000 a1 [Microsoft OLE DB Provider for SQL Server] (errors 1)
+  execute: ra -1
+  errors execute: 1
+    e 0 native 0 state 01000 a1 [Microsoft OLE DB Provider for SQL Server]
+  rs1: State 0 CursorType 0 LockType 1 CursorLocation 2
+    ev InfoMessage 0 native 0 state 01000 a2 [Microsoft OLE DB Provider for SQL Server] (errors 1)
+  next 2: ra -1 old 0 same F
+  errors next 2: 1
+    e 0 native 0 state 01000 a2 [Microsoft OLE DB Provider for SQL Server]
+  rs2: State 0 CursorType 0 LockType 1 CursorLocation 2
+  next 3: ra -1 old 0 same F
+  errors next 3: 0
+  rs3: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields a:3
+    L1
+    rows 1
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 4: ra -1 old 0 same F
+  errors next 4: 1
+    e 265929 native 265929 state  No more results. [Provider]
+  rs4: Nothing
+-- SQLOLEDB I3: procedure, two PRINTs, then a select
+    ev InfoMessage 0 native 0 state 01000 r1 [Microsoft OLE DB Provider for SQL Server] (errors 2)
+  execute: ra -1
+  errors execute: 2
+    e 0 native 0 state 01000 r1 [Microsoft OLE DB Provider for SQL Server]
+    e 0 native 0 state 01000 r2 [Microsoft OLE DB Provider for SQL Server]
+  rs1: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields a:3
+    L1
+    rows 1
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 2: ra -1 old 0 same F
+  errors next 2: 1
+    e 265929 native 265929 state  No more results. [Provider]
+  rs2: Nothing
+-- SQLOLEDB J: an error in the middle
+  execute: ra -1
+  errors execute: 0
+  rs1: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields a:3
+    L1
+    rows 1
+  ! next 2: -2147217900 boom [Microsoft OLE DB Provider for SQL Server]
+  next 2: ra -99 old 0 same F
+  errors next 2: 1
+    e -2147217900 native 50000 state 42000 boom [Microsoft OLE DB Provider for SQL Server]
+  rs2: Nothing
+-- SQLOLEDB K: an error first
+  ! execute: -2147217900 first [Microsoft OLE DB Provider for SQL Server]
+  execute: ra -99
+  errors execute: 1
+    e -2147217900 native 50000 state 42000 first [Microsoft OLE DB Provider for SQL Server]
+  rs1: Nothing
+-- SQLOLEDB L: procedure, output parameter and return value (Command)
+    ev InfoMessage 0 native 0 state 01000 p start [Microsoft OLE DB Provider for SQL Server] (errors 1)
+  execute: ra -1
+  errors execute: 1
+    e 0 native 0 state 01000 p start [Microsoft OLE DB Provider for SQL Server]
+  params execute: RETURN_VALUE=Empty @a=L5 @b=Empty
+  rs1: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields a:3 s:200
+    L5 S'one'
+    rows 1
+    ev InfoMessage 0 native 50000 state 01000 p info [Microsoft OLE DB Provider for SQL Server] (errors 1)
+  next 2: ra -1 old 0 same F
+  errors next 2: 1
+    e 0 native 50000 state 01000 p info [Microsoft OLE DB Provider for SQL Server]
+  params next 2: RETURN_VALUE=Empty @a=L5 @b=Empty
+  rs2: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields twice:3
+    L10
+    rows 1
+    ev InfoMessage 0 native 0 state 01000 p end [Microsoft OLE DB Provider for SQL Server] (errors 1)
+  next 3: ra 1 old 0 same F
+  errors next 3: 1
+    e 0 native 0 state 01000 p end [Microsoft OLE DB Provider for SQL Server]
+  params next 3: RETURN_VALUE=Empty @a=L5 @b=Empty
+  rs3: State 0 CursorType 0 LockType 1 CursorLocation 2
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 4: ra -1 old 0 same F
+  errors next 4: 1
+    e 265929 native 265929 state  No more results. [Provider]
+  params next 4: RETURN_VALUE=Empty @a=L5 @b=Empty
+  rs4: Nothing
+  ! close: 3704 Operation is not allowed when the object is closed. [ADODB.Recordset]
+  params after close: RETURN_VALUE=Empty @a=L5 @b=Empty
+-- SQLOLEDB L1: the same, the first recordset closed at once
+    ev InfoMessage 0 native 0 state 01000 p start [Microsoft OLE DB Provider for SQL Server] (errors 1)
+  params after close: RETURN_VALUE=L7 @a=L6 @b=L106
+  errors after close: 1
+    e 0 native 0 state 01000 p start [Microsoft OLE DB Provider for SQL Server]
+-- SQLOLEDB L4: procedure without rows, output parameter and return value
+  execute: ra -1 state 0
+  params execute: RETURN_VALUE=L3 @a=L41 @b=L42
+  errors execute: 0
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next: ra -1 new Nothing
+  params next: RETURN_VALUE=L3 @a=L41 @b=L42
+  no records: ra -1
+  params no records: RETURN_VALUE=L3 @a=L1 @b=L2
+-- SQLOLEDB L2: Command without parameters, PRINT
+    ev InfoMessage 0 native 0 state 01000 c1 [Microsoft OLE DB Provider for SQL Server] (errors 1)
+  errors execute: 1
+    e 0 native 0 state 01000 c1 [Microsoft OLE DB Provider for SQL Server]
+  rs1: State 0 CursorType 0 LockType 1 CursorLocation 2
+  next 2: ra -1 old 0 same F
+  errors next 2: 0
+  rs2: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields a:3
+    L1
+    rows 1
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 3: ra -1 old 0 same F
+  errors next 3: 1
+    e 265929 native 265929 state  No more results. [Provider]
+  rs3: Nothing
+-- SQLOLEDB M: Command, one parameter for each statement
+  rs1: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields a:3
+    L11
+    rows 1
+  next 2: ra -1 old 0 same F
+  rs2: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields b:3
+    L22
+    rows 1
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 3: ra -1 old 0 same F
+  rs3: Nothing
+-- SQLOLEDB N: a single select
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next: ra -1 old 0 new Nothing
+-- SQLOLEDB O: the first rows not read
+  first a L1
+  rs2: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields b:200
+    S'z'
+    rows 1
+-- SQLOLEDB P: another statement while results are pending
+  other: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields z:3
+    L9
+    rows 1
+  rs2: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields b:3
+    L2
+    rows 1
+-- SQLOLEDB P2: another statement while the rows of a single select are pending
+  other: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields z:3
+    L9
+    rows 1
+  rs1: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields a:3
+    L1
+    L2
+    rows 2
+-- SQLOLEDB P3: another statement after the rows, before NextRecordset
+  other: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields z:3
+    L9
+    rows 1
+  rs2: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields b:3
+    L2
+    rows 1
+-- SQLOLEDB P4: another statement after all the rows of a single select
+  other: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields z:3
+    L9
+    rows 1
+-- SQLOLEDB P5: another statement after a client cursor's first result
+  other: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields z:3
+    L9
+    rows 1
+  rs2: State 1 CursorType 3 LockType 1 CursorLocation 3
+    RecordCount 1 BOF F EOF F
+    fields b:3
+    L2
+    rows 1
+-- SQLOLEDB P6: the same with a Command bound to the connection
+  other: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields z:3
+    L9
+    rows 1
+  rs2: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields b:3
+    L2
+    rows 1
+-- SQLOLEDB Q: edit in progress
+  EditMode 1
+  ! next: 3219 Operation is not allowed in this context. [ADODB.Recordset]
+  after: old 1 new 1
+-- SQLOLEDB R: disconnected
+  ! next: 3251 Current provider does not support returning multiple recordsets from a single execution. [ADODB.Recordset]
+  after: old 1 new 1
+-- SQLOLEDB S: closed by the program
+  ! next: 3251 Current provider does not support returning multiple recordsets from a single execution. [ADODB.Recordset]
+  after: new 1
+-- SQLOLEDB T: an empty select, NextRecordset after Nothing, after an error
+  empty select: ra 0 state 1
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  first next: Nothing
+  ! next again: 3251 Current provider does not support returning multiple recordsets from a single execution. [ADODB.Recordset]
+  ! next: -2147217900 boom2 [Microsoft OLE DB Provider for SQL Server]
+  after error: Nothing
+  ! next again: 3251 Current provider does not support returning multiple recordsets from a single execution. [ADODB.Recordset]
+  after error, again: Nothing
+==== MSDASQL
+-- MSDASQL A: three selects
+  execute: ra -1
+  rs1: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields a:3
+    L1
+    rows 1
+  next 2: ra -1 old 0 same F
+  rs2: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields b:200 c:3
+    S'x' L2
+    rows 1
+  next 3: ra 0 old 0 same F
+  rs3: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF T EOF T
+    fields d:3
+    rows 0
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 4: ra -1 old 0 same F
+  rs4: Nothing
+-- MSDASQL B: statements without rows (nocount off)
+  execute: ra 1
+  rs1: State 0 CursorType 0 LockType 1 CursorLocation 2
+  next 2: ra 1 old 0 same F
+  rs2: State 0 CursorType 0 LockType 1 CursorLocation 2
+  next 3: ra 2 old 0 same F
+  rs3: State 0 CursorType 0 LockType 1 CursorLocation 2
+  next 4: ra -1 old 0 same F
+  rs4: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields i:3
+    L2
+    L3
+    rows 2
+  next 5: ra 2 old 0 same F
+  rs5: State 0 CursorType 0 LockType 1 CursorLocation 2
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 6: ra -1 old 0 same F
+  rs6: Nothing
+-- MSDASQL C: the same with nocount on
+  execute: ra -1
+  rs1: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields i:3
+    L2
+    L3
+    rows 2
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 2: ra -1 old 0 same F
+  rs2: Nothing
+-- MSDASQL D: only statements without rows
+  execute: ra 1
+  rs1: State 0 CursorType 0 LockType 1 CursorLocation 2
+  next 2: ra 1 old 0 same F
+  rs2: State 0 CursorType 0 LockType 1 CursorLocation 2
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 3: ra -1 old 0 same F
+  rs3: Nothing
+-- MSDASQL E: Open, server forward-only
+  errors open: 0
+  rs1: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields a:3
+    L1
+    rows 1
+  next 2: ra -1 old 0 same F
+  errors next 2: 0
+  rs2: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields b:3
+    L2
+    rows 1
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 3: ra -1 old 0 same F
+  errors next 3: 1
+    e 265929 native 265929 state  No more results. [Provider]
+  rs3: Nothing
+-- MSDASQL F: Open, server keyset optimistic
+    ev InfoMessage 0 native 0 state 01S02 Cursor type changed [Microsoft OLE DB Provider for ODBC Drivers] (errors 2)
+  errors open: 2
+    e 0 native 0 state 01S02 Cursor type changed [Microsoft OLE DB Provider for ODBC Drivers]
+    e 0 native 0 state 01S02 Cursor concurrency changed [Microsoft OLE DB Provider for ODBC Drivers]
+  rs1: State 1 CursorType 3 LockType 3 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields a:3
+    L1
+    rows 1
+    ev InfoMessage 0 native 0 state 01S02 Cursor type changed [Microsoft OLE DB Provider for ODBC Drivers] (errors 2)
+  next 2: ra -1 old 0 same F
+  errors next 2: 2
+    e 0 native 0 state 01S02 Cursor type changed [Microsoft OLE DB Provider for ODBC Drivers]
+    e 0 native 0 state 01S02 Cursor concurrency changed [Microsoft OLE DB Provider for ODBC Drivers]
+  rs2: State 1 CursorType 3 LockType 4 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields b:3
+    L2
+    rows 1
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 3: ra -1 old 0 same F
+  errors next 3: 1
+    e 265929 native 265929 state  No more results. [Provider]
+  rs3: Nothing
+-- MSDASQL G: Open, client static batch optimistic
+  errors open: 0
+  rs1: State 1 CursorType 3 LockType 4 CursorLocation 3
+    RecordCount 1 BOF F EOF F
+    fields a:3
+    L1
+    rows 1
+  next 2: ra -1 old 1 same F
+  errors next 2: 0
+  rs2: State 1 CursorType 3 LockType 4 CursorLocation 3
+    RecordCount 1 BOF F EOF F
+    fields b:3
+    L2
+    rows 1
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 3: ra -1 old 1 same F
+  errors next 3: 1
+    e 265929 native 265929 state  No more results. [Provider]
+  rs3: Nothing
+-- MSDASQL H: procedure with row counts
+  execute: ra -1
+  rs1: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields i:3
+    L1
+    L2
+    rows 2
+  next 2: ra -1 old 0 same F
+  rs2: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields i:3
+    L11
+    L12
+    rows 2
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 3: ra -1 old 0 same F
+  rs3: Nothing
+-- MSDASQL I: PRINT between the results
+    ev InfoMessage 0 native 0 state 01000 m1 [Microsoft OLE DB Provider for ODBC Drivers] (errors 1)
+  execute: ra -1
+  errors execute: 1
+    e 0 native 0 state 01000 m1 [Microsoft OLE DB Provider for ODBC Drivers]
+  rs1: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields a:3
+    L1
+    rows 1
+  next 2: ra -1 old 0 same F
+  errors next 2: 0
+  rs2: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields b:3
+    L2
+    rows 1
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 3: ra -1 old 0 same F
+  errors next 3: 1
+    e 265929 native 265929 state  No more results. [Provider]
+  rs3: Nothing
+-- MSDASQL I2: two PRINTs, then a select
+    ev InfoMessage 0 native 0 state 01000 a1 [Microsoft OLE DB Provider for ODBC Drivers] (errors 2)
+  execute: ra -1
+  errors execute: 2
+    e 0 native 0 state 01000 a1 [Microsoft OLE DB Provider for ODBC Drivers]
+    e 0 native 0 state 01000 a2 [Microsoft OLE DB Provider for ODBC Drivers]
+  rs1: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields a:3
+    L1
+    rows 1
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 2: ra -1 old 0 same F
+  errors next 2: 1
+    e 265929 native 265929 state  No more results. [Provider]
+  rs2: Nothing
+-- MSDASQL I3: procedure, two PRINTs, then a select
+    ev InfoMessage 0 native 0 state 01000 r1 [Microsoft OLE DB Provider for ODBC Drivers] (errors 2)
+  execute: ra -1
+  errors execute: 2
+    e 0 native 0 state 01000 r1 [Microsoft OLE DB Provider for ODBC Drivers]
+    e 0 native 0 state 01000 r2 [Microsoft OLE DB Provider for ODBC Drivers]
+  rs1: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields a:3
+    L1
+    rows 1
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 2: ra -1 old 0 same F
+  errors next 2: 1
+    e 265929 native 265929 state  No more results. [Provider]
+  rs2: Nothing
+-- MSDASQL J: an error in the middle
+  execute: ra -1
+  errors execute: 0
+  rs1: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields a:3
+    L1
+  ! rs1 rows: -2147467259 boom [Microsoft OLE DB Provider for ODBC Drivers]
+    rows 1
+  next 2: ra -1 old 0 same F
+  errors next 2: 0
+  rs2: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields b:3
+    L2
+    rows 1
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 3: ra -1 old 0 same F
+  errors next 3: 1
+    e 265929 native 265929 state  No more results. [Provider]
+  rs3: Nothing
+-- MSDASQL K: an error first
+  ! execute: -2147217900 first [Microsoft OLE DB Provider for ODBC Drivers]
+  execute: ra -99
+  errors execute: 1
+    e -2147217900 native 50000 state 37000 first [Microsoft OLE DB Provider for ODBC Drivers]
+  rs1: Nothing
+-- MSDASQL L: procedure, output parameter and return value (Command)
+    ev InfoMessage 265946 native 0 state 01000 p start [Microsoft OLE DB Provider for ODBC Drivers] (errors 1)
+  execute: ra -1
+  errors execute: 1
+    e 265946 native 0 state 01000 p start [Microsoft OLE DB Provider for ODBC Drivers]
+  params execute: RETURN_VALUE=Empty @a=L5 @b=Empty
+  rs1: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields a:3 s:200
+    L5 S'one'
+    rows 1
+  next 2: ra -1 old 0 same F
+  errors next 2: 0
+  params next 2: RETURN_VALUE=Empty @a=L5 @b=Empty
+  rs2: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields twice:3
+    L10
+    rows 1
+  next 3: ra -1 old 0 same F
+  errors next 3: 0
+  params next 3: RETURN_VALUE=Empty @a=L5 @b=Empty
+  rs3: State 0 CursorType 0 LockType 1 CursorLocation 2
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 4: ra -1 old 0 same F
+  errors next 4: 1
+    e 265929 native 265929 state  No more results. [Provider]
+  params next 4: RETURN_VALUE=Empty @a=L5 @b=Empty
+  rs4: Nothing
+  ! close: 3704 Operation is not allowed when the object is closed. [ADODB.Recordset]
+  params after close: RETURN_VALUE=Empty @a=L5 @b=Empty
+-- MSDASQL L1: the same, the first recordset closed at once
+    ev InfoMessage 265946 native 0 state 01000 p start [Microsoft OLE DB Provider for ODBC Drivers] (errors 1)
+  params after close: RETURN_VALUE=L7 @a=L6 @b=L106
+  errors after close: 1
+    e 265946 native 0 state 01000 p start [Microsoft OLE DB Provider for ODBC Drivers]
+-- MSDASQL L4: procedure without rows, output parameter and return value
+  execute: ra -1 state 0
+  params execute: RETURN_VALUE=Empty @a=L41 @b=Empty
+  errors execute: 0
+  next: ra -1 new 0
+  params next: RETURN_VALUE=Empty @a=L41 @b=Empty
+  no records: ra -1
+  params no records: RETURN_VALUE=L3 @a=L1 @b=L2
+-- MSDASQL L2: Command without parameters, PRINT
+    ev InfoMessage 0 native 0 state 01000 c1 [Microsoft OLE DB Provider for ODBC Drivers] (errors 1)
+  errors execute: 1
+    e 0 native 0 state 01000 c1 [Microsoft OLE DB Provider for ODBC Drivers]
+  rs1: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields a:3
+    L1
+    rows 1
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 2: ra -1 old 0 same F
+  errors next 2: 1
+    e 265929 native 265929 state  No more results. [Provider]
+  rs2: Nothing
+-- MSDASQL L3: Command with a parameter, PRINT
+    ev InfoMessage 265946 native 0 state 01000 c2 [Microsoft OLE DB Provider for ODBC Drivers] (errors 1)
+  errors execute: 1
+    e 265946 native 0 state 01000 c2 [Microsoft OLE DB Provider for ODBC Drivers]
+  rs1: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields a:3
+    L7
+    rows 1
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 2: ra -1 old 0 same F
+  errors next 2: 1
+    e 265929 native 265929 state  No more results. [Provider]
+  rs2: Nothing
+-- MSDASQL M: Command, one parameter for each statement
+  rs1: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields a:3
+    L11
+    rows 1
+  next 2: ra -1 old 0 same F
+  rs2: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields b:3
+    L22
+    rows 1
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 3: ra -1 old 0 same F
+  rs3: Nothing
+-- MSDASQL N: a single select
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next: ra -1 old 0 new Nothing
+-- MSDASQL O: the first rows not read
+  first a L1
+  rs2: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields b:200
+    S'z'
+    rows 1
+-- MSDASQL P: another statement while results are pending
+  other: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields z:3
+    L9
+    rows 1
+  rs2: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields b:3
+    L2
+    rows 1
+-- MSDASQL P2: another statement while the rows of a single select are pending
+  other: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields z:3
+    L9
+    rows 1
+  rs1: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields a:3
+    L1
+    L2
+    rows 2
+-- MSDASQL P3: another statement after the rows, before NextRecordset
+  other: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields z:3
+    L9
+    rows 1
+  rs2: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields b:3
+    L2
+    rows 1
+-- MSDASQL P4: another statement after all the rows of a single select
+  other: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields z:3
+    L9
+    rows 1
+-- MSDASQL P5: another statement after a client cursor's first result
+  other: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields z:3
+    L9
+    rows 1
+  rs2: State 1 CursorType 3 LockType 1 CursorLocation 3
+    RecordCount 1 BOF F EOF F
+    fields b:3
+    L2
+    rows 1
+-- MSDASQL P6: the same with a Command bound to the connection
+  ! other execute: -2147467259 Connection is busy with results for another hstmt [Microsoft OLE DB Provider for ODBC Drivers]
+  other: Nothing
+  rs2: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields b:3
+    L2
+    rows 1
+-- MSDASQL Q: edit in progress
+  EditMode 1
+  ! next: 3219 Operation is not allowed in this context. [ADODB.Recordset]
+  after: old 1 new 1
+-- MSDASQL R: disconnected
+  ! next: 3251 Current provider does not support returning multiple recordsets from a single execution. [ADODB.Recordset]
+  after: old 1 new 1
+-- MSDASQL S: closed by the program
+  ! next: 3251 Current provider does not support returning multiple recordsets from a single execution. [ADODB.Recordset]
+  after: new 1
+-- MSDASQL T: an empty select, NextRecordset after Nothing, after an error
+  empty select: ra 0 state 1
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  first next: Nothing
+  ! next again: 3251 Current provider does not support returning multiple recordsets from a single execution. [ADODB.Recordset]
+  ! rows: -2147467259 boom2 [Microsoft OLE DB Provider for ODBC Drivers]
+  after error: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields b:3
+    L2
+    rows 1
+  ! next again: 3251 Current provider does not support returning multiple recordsets from a single execution. [ADODB.Recordset]
+  after error, again: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF T
+    fields b:3
+    rows 0
+end

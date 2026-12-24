@@ -22,6 +22,9 @@ const lbo_err *lbo_errs(void);
 void lbo_seterr(const char *state, int native, const char *msg);
 
 lbo_conn *lbo_connect(const char *cs, char *outcs, int outlen);
+lbo_conn *lbo_connect_v(const char *cs, char *outcs, int outlen, int ver);  /* ver 3: ODBC 3 results (SQLOLEDB) */
+int lbo_ninfo(void);                            /* the messages of the last call that succeeded with information */
+const lbo_err *lbo_infos(void);
 void lbo_disconnect(lbo_conn *c);
 int lbo_info(lbo_conn *c, int what, char *buf, int len);          /* SQLGetInfo, a string */
 int lbo_info_int(lbo_conn *c, int what, long *out);
@@ -38,13 +41,16 @@ int lbo_execute(lbo_stmt *s);
 int lbo_nparams(lbo_stmt *s);
 int lbo_describe_param(lbo_stmt *s, int i, int *sqltype, unsigned long *size, int *dec, int *nullable);
 int lbo_bind(lbo_stmt *s, int i, int kind, long long iv, double dv, const char *text, int len, int sqltype);
+int lbo_bind_out(lbo_stmt *s, int i, int io, int kind, long long iv, double dv, const char *text, int len, int sqltype, long size);
+int lbo_param_get(lbo_stmt *s, int i, lbo_val *v);
+int lbo_nodata(lbo_stmt *s);
 int lbo_ncols(lbo_stmt *s);
 long lbo_rowcount(lbo_stmt *s);
 int lbo_colinfo_get(lbo_stmt *s, int i, lbo_colinfo *ci);
 int lbo_fetch(lbo_stmt *s);                     /* 1 a row, 0 no more, -1 error */
 int lbo_get(lbo_stmt *s, int i, int sqltype, lbo_val *v);
 void lbo_val_free(lbo_val *v);
-int lbo_more(lbo_stmt *s);
+int lbo_more(lbo_stmt *s);                      /* 1 another result, 0 none, -1 an error */
 void lbo_close_cursor(lbo_stmt *s);
 int lbo_tables(lbo_stmt *s, const char *cat, const char *sch, const char *tab, const char *types);
 int lbo_columns(lbo_stmt *s, const char *cat, const char *sch, const char *tab, const char *col);
@@ -66,5 +72,6 @@ enum { LBS_CHAR = 1, LBS_NUMERIC = 2, LBS_DECIMAL = 3, LBS_INTEGER = 4, LBS_SMAL
 /* SQLGetInfo */
 enum { LBI_DBMS_NAME = 17, LBI_DBMS_VER = 18, LBI_DRIVER_NAME = 6, LBI_DRIVER_VER = 7, LBI_DATABASE_NAME = 16,
        LBI_DATA_SOURCE_NAME = 2, LBI_SERVER_NAME = 13, LBI_USER_NAME = 47, LBI_IDENTIFIER_QUOTE = 29,
-       LBI_DATA_SOURCE_READ_ONLY = 25, LBI_ODBC_SQL_CONFORMANCE = 15 };
+       LBI_DATA_SOURCE_READ_ONLY = 25, LBI_ODBC_SQL_CONFORMANCE = 15, LBI_MAX_CONCURRENT_ACTIVITIES = 1,
+       LBI_MULT_RESULT_SETS = 36 };
 #endif

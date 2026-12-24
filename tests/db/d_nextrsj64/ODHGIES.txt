@@ -1,0 +1,13 @@
+d_nextrsj64: ADO Recordset.NextRecordset with providers of one result per command (LinBASIC Studio, Phase 64 part 2)
+
+Jet (Microsoft.Jet.OLEDB.4.0) and the Access ODBC driver through MSDASQL on a copy of BIBLIO.MDB, and a recordset of
+the program (Fields.Append): NextRecordset gives 3251 "Current provider does not support returning multiple
+recordsets from a single execution." for each kind of recordset (a SELECT, a statement without rows, a client cursor,
+a keyset cursor, one the program closed), two statements in one command fail at Execute, RecordsAffected of a SELECT
+(0 with Jet's OLE DB provider, -1 with the ODBC driver).
+
+1. BIBLIO.MDB of VB6 next to NextRsJ64.vbp (run_tests.py copies it from VB98_DIR).
+2. Open d_nextrsj64\NextRsJ64.vbp in VB6, Make NextRsJ64.exe and run it. It ends by itself.
+3. The output is written to d_nextrsj64\expected\d_nextrsj64.txt.
+
+The expected output came from VB6 SP6 on Windows 7 (English); Windows XP gives the same apart from the language.

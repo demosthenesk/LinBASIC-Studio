@@ -233,6 +233,11 @@ def main():
                   + ("; for win32 the 32-bit driver: sh tests/db/sqliteodbc/build32.sh" if os.environ.get('LBVC_TARGET') == 'win32' else ""))
             pending += 1
             continue
+        winonly = os.path.join(src, 'windows-only.txt')   # what only the Windows build can give (Phase 64 part 2:
+        if os.path.exists(winonly) and os.environ.get('LBVC_TARGET', 'linux') == 'linux':   # d_nextrsw64), the reason
+            print(f"---- {n}: Windows only - {open(winonly, encoding='utf-8').read().strip()}")
+            pending += 1
+            continue
         if 'server.txt' in text.lower():          # a test against a real SQL Server (d_udlsql): its Data Source, user, password
             sv = os.environ.get('LBVC_SQLSERVER', '')
             if not sv:

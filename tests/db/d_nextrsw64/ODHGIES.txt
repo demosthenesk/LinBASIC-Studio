@@ -1,0 +1,17 @@
+d_nextrsw64: ADO Recordset.NextRecordset with SQLOLEDB, what only the Windows build gives (LinBASIC Studio, Phase 64
+part 2)
+
+The row counts of the statements inside a stored procedure (SET NOCOUNT OFF), through Connection.Execute and through a
+Command (adCmdStoredProc), and a PRINT in a statement with parameters, each a closed recordset of its own. FreeTDS,
+the ODBC driver of SQL Server on Linux, does not report them, so on Linux run_tests.py counts this test as "Windows
+only" (windows-only.txt); the Windows build of LinBASIC Studio goes through Windows' "SQL Server" ODBC driver, which
+gives them as SQLOLEDB does.
+
+The program makes the procedure lbnr64_q in tempdb and drops it at the end.
+
+1. Next to NextRsW64.exe a server.txt: line 1 the Data Source, line 2 a SQL login, line 3 its password (an empty
+   line if none). Without it the program only writes "SKIP no server.txt".
+2. Open d_nextrsw64\NextRsW64.vbp in VB6, Make NextRsW64.exe and run it. It ends by itself.
+3. The output is written to d_nextrsw64\expected\d_nextrsw64.txt.
+
+The expected output came from VB6 SP6 on Windows 7 (Windows DAC 6.1) against SQL Server 7.0 SP4 on Windows XP.

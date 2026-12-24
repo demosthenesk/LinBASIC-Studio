@@ -1,0 +1,56 @@
+==== Jet
+-- execute a select
+  execute: ra 0
+  rs1: State 1 CursorType 0 LockType 1 CursorLocation 2
+    fields Au_ID Author
+    L1 S'Jacobs, Russell'
+    L2 S'Metzger, Philip W.'
+    rows 2
+  ! A next: 3251 Current provider does not support returning multiple recordsets from a single execution. [ADODB.Recordset]
+  A next: ra -99 old 1 new Nothing same F
+-- execute without rows
+  execute: ra 0 state 0
+  ! B next: 3251 Current provider does not support returning multiple recordsets from a single execution. [ADODB.Recordset]
+  B next: ra -99 old 0 new Nothing same F
+-- two statements
+  ! execute: -2147217900 Characters found after end of SQL statement. [Microsoft JET Database Engine]
+  state 0
+-- client cursor
+  ! C next: 3251 Current provider does not support returning multiple recordsets from a single execution. [ADODB.Recordset]
+  C next: ra -99 old 1 new Nothing same F
+-- server keyset
+  ! D next: 3251 Current provider does not support returning multiple recordsets from a single execution. [ADODB.Recordset]
+  D next: ra -99 old 1 new Nothing same F
+-- closed by the program
+  ! E next: 3251 Current provider does not support returning multiple recordsets from a single execution. [ADODB.Recordset]
+  E next: ra -99 old 0 new Nothing same F
+==== MSDASQL Access
+-- execute a select
+  execute: ra -1
+  rs1: State 1 CursorType 0 LockType 1 CursorLocation 2
+    fields Au_ID Author
+    L1 S'Jacobs, Russell'
+    L2 S'Metzger, Philip W.'
+    rows 2
+  ! A next: 3251 Current provider does not support returning multiple recordsets from a single execution. [ADODB.Recordset]
+  A next: ra -99 old 1 new Nothing same F
+-- execute without rows
+  execute: ra 0 state 0
+  ! B next: 3251 Current provider does not support returning multiple recordsets from a single execution. [ADODB.Recordset]
+  B next: ra -99 old 0 new Nothing same F
+-- two statements
+  ! execute: -2147217900 [Microsoft][ODBC Microsoft Access Driver] Characters found after end of SQL statement. [Microsoft OLE DB Provider for ODBC Drivers]
+  state 0
+-- client cursor
+  ! C next: 3251 Current provider does not support returning multiple recordsets from a single execution. [ADODB.Recordset]
+  C next: ra -99 old 1 new Nothing same F
+-- server keyset
+  ! D next: 3251 Current provider does not support returning multiple recordsets from a single execution. [ADODB.Recordset]
+  D next: ra -99 old 1 new Nothing same F
+-- closed by the program
+  ! E next: 3251 Current provider does not support returning multiple recordsets from a single execution. [ADODB.Recordset]
+  E next: ra -99 old 0 new Nothing same F
+==== a recordset of the program
+  ! F next: 3251 Current provider does not support returning multiple recordsets from a single execution. [ADODB.Recordset]
+  F next: ra -99 old 1 new Nothing same F
+end

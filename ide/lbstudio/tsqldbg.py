@@ -575,6 +575,7 @@ class DebugError(Exception):
 class TdsExecutor:
     """the debugger's connection through tdsclient (SQL Server logins)"""
     messages = True
+    partial = False                 # (all the results of a batch, also after an error)
 
     def __init__(self, connect, timeout=15):
         from . import tdsclient as T
@@ -602,9 +603,12 @@ class TdsExecutor:
 
 
 class AdoExecutor:
-    """the debugger's connection through the runtime's ADO (a Windows login; no PRINT messages, only the first result
-    set of a batch)"""
-    messages = False
+    """the debugger's connection through the runtime's ADO (a Windows login): every result set of a batch through
+    Recordset.NextRecordset, the PRINT / RAISERROR messages from Connection.Errors after Execute and after each
+    NextRecordset, as VB6's ADO gives them (Phase 64 part 2). As with VB6's ADO the results after an error are lost
+    (partial): the engine reads the frame again (Session._run_in)."""
+    messages = True
+    partial = True
 
     def __init__(self, connect):
         from . import rtobj
@@ -619,26 +623,76 @@ class AdoExecutor:
         self.server = ""
         self.database = ""
 
-    def batch(self, sql):
+    @staticmethod
+    def _text(s):
+        """a message without the prefixes of the ODBC driver ([Microsoft][ODBC SQL Server Driver][SQL Server])"""
+        s = str(s or "")
+        while s.startswith("["):
+            j = s.find("]")
+            if j < 0:
+                break
+            s = s[j + 1:]
+        return s
+
+    def _errors(self, out, failed=None):
+        """Connection.Errors after a call: its messages (and the error of a call that failed) into out"""
         R, Result = self.R, self.Result
+        got = False
+        try:
+            for e in self.cn.each("Errors"):
+                try:
+                    num, native = e.get("Number"), e.get("NativeError")
+                    state, text = str(e.get("SQLState") or ""), self._text(e.get("Description"))
+                finally:
+                    e.release()
+                if num == 265929:           # DB_S_NORESULT: "No more results." after the last one
+                    continue
+                if state.startswith("01"):
+                    out.append(Result("msg", number=native or 0, severity=10 if native else 0, state=1, text=text, line=0,
+                                      proc=""))
+                else:
+                    out.append(Result("msg", number=native or 0, severity=16, state=1, text=text, line=0, proc=""))
+                    got = True
+        except R.RtError:
+            pass
+        if failed is not None and not got:
+            out.append(Result("msg", number=0, severity=16, state=1, text=self._text(failed.description), line=0, proc=""))
+
+    def _rows(self, rs, out):
+        R, Result = self.R, self.Result
+        f = rs.get("Fields")
+        n = f.get("Count")
+        items = [f.call("Item", i) for i in range(n)]
+        rows = []
+        while not rs.get("EOF"):
+            rows.append([None if v is R.EMPTY else v for v in (x.get("Value") for x in items)])
+            rs.call("MoveNext")
+        out.append(Result("rows", cols=[x.get("Name") for x in items], types=["?"] * n, rows=rows))
+        for x in items:
+            x.release()
+        f.release()
+
+    def batch(self, sql):
+        R = self.R
+        out = []
         try:
             rs = self.cn.call("Execute", sql)
         except R.RtError as e:
-            return [Result("msg", number=0, severity=16, state=1, text=e.description, line=0, proc="")]
-        out = []
-        try:
-            if rs is not None and rs.get("State"):
-                f = rs.get("Fields")
-                n = f.get("Count")
-                items = [f.call("Item", i) for i in range(n)]
-                rows = []
-                while not rs.get("EOF"):
-                    rows.append([None if v is R.EMPTY else v for v in (x.get("Value") for x in items)])
-                    rs.call("MoveNext")
-                out.append(Result("rows", cols=[x.get("Name") for x in items], types=["?"] * n, rows=rows))
-                rs.call("Close")
-        except R.RtError as e:
-            out.append(Result("msg", number=0, severity=16, state=1, text=e.description, line=0, proc=""))
+            self._errors(out, e)
+            return out
+        self._errors(out)
+        while rs is not None:
+            try:
+                if rs.get("State"):
+                    self._rows(rs, out)
+                nxt = rs.call("NextRecordset")
+            except R.RtError as e:
+                self._errors(out, e)
+                rs.release()
+                break
+            rs.release()
+            self._errors(out)
+            rs = nxt
         return out
 
     def close(self):
@@ -713,6 +767,7 @@ class Frame:
         self.er = 0
         self.caller_exec = None     # the EXEC instruction of the caller that made this frame
         self.outputs = []           # [(callee column, caller variable)]
+        self.seq = 0                # lb__seq of the frame row last read (the statements the frame ran)
         self.ret_var = None
         self.c = self.ret = None
 
@@ -890,6 +945,12 @@ class Session:
         self._ansi_for(f.proc)
         res = self._batch(self._wrapped(f, user_sql, keep_rc))
         frow = self._results(res, f)
+        if frow is None and getattr(self.ex, "partial", False):
+            # ADO gives no results after an error (Phase 64 part 2): the frame again - written by the batch when the
+            # error did not abort it (its lb__seq one more)
+            again = self._results(self._batch(f"SELECT 'lb__frame' lb__frame, * FROM {f.table}"), f)
+            if again is not None and (again.get("lb__seq") or 0) > f.seq:
+                frow = again
         if frow is None:                        # the batch was aborted by an error
             errs = self._errors(res)
             f.er = errs[0].number if errs else 0
@@ -903,6 +964,7 @@ class Session:
             f.values[name.lower()] = frow.get(name.lstrip("@").lower())
         f.rc, f.er = frow.get("lb__rc") or 0, frow.get("lb__er") or 0
         f.c, f.ret = frow.get("lb__c"), frow.get("lb__ret")
+        f.seq = frow.get("lb__seq") or 0
 
     def _ansi_for(self, proc):
         want = (proc.ansi_nulls, proc.quoted_ident)

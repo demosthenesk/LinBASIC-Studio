@@ -129,8 +129,15 @@ def ado_query(connect, sql, limit=1000):
     out = r.stdout.decode("utf-8", "replace")
     if r.returncode != 0:
         raise AdoError(r.stderr.decode("utf-8", "replace").strip() or "the query failed")
+    return parse_ado_sql(out)
+
+
+def parse_ado_sql(out):
+    """the output of lbdbinfo -ado-sql: ([(column, ADO type)], [[value or None]], more rows than the limit)"""
     cols, rows, more = [], [], False
-    for line in out.split("\n"):
+    # (Windows: lbdbinfo's lines end in CR LF - the last column of a row kept the CR, so the Data View took a Jet view
+    # for a stored procedure, Phase 64 part 2; a CR in a value comes escaped)
+    for line in out.replace("\r\n", "\n").split("\n"):
         if not line:
             continue
         parts = line.split("\t")

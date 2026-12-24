@@ -59,6 +59,7 @@ static struct {
     SQLRETURN (SQL_API *ProceduresW)(SQLHSTMT, SQLWCHAR *, SQLSMALLINT, SQLWCHAR *, SQLSMALLINT, SQLWCHAR *, SQLSMALLINT);
     SQLRETURN (SQL_API *ProcedureColumnsW)(SQLHSTMT, SQLWCHAR *, SQLSMALLINT, SQLWCHAR *, SQLSMALLINT, SQLWCHAR *, SQLSMALLINT, SQLWCHAR *, SQLSMALLINT);
     SQLHENV env;
+    SQLHENV env3;                       /* ODBC 3 (Phase 64 part 2: SQL Server's OLE DB providers, see lbo_connect_v) */
 } O;
 
 static void *sym(void *h, const char *n)
@@ -148,23 +149,31 @@ static lbo_err errs[8];
 static int nerrs;
 int lbo_nerr(void) { return nerrs; }
 const lbo_err *lbo_errs(void) { return errs; }
+/* the diagnostics of the last call that succeeded with information (SQL_SUCCESS_WITH_INFO: PRINT, RAISERROR of a low
+   severity, "Cursor type changed" ... - Phase 64 part 2) */
+static lbo_err infos[16];
+static int ninfos;
+int lbo_ninfo(void) { return ninfos; }
+const lbo_err *lbo_infos(void) { return infos; }
 
-static void diag(SQLSMALLINT type, SQLHANDLE h)
+static int diag_into(SQLSMALLINT type, SQLHANDLE h, lbo_err *out, int max)
 {
-    nerrs = 0;
-    for (SQLSMALLINT i = 1; i <= 8; i++) {
+    int n = 0;
+    for (SQLSMALLINT i = 1; i <= max; i++) {
         SQLWCHAR st[8], msg[1024];
         SQLINTEGER native = 0;
         SQLSMALLINT len = 0;
         if (!SQL_SUCCEEDED(O.GetDiagRecW(type, h, i, st, &native, msg, 1024, &len))) break;
-        lbo_err *e = &errs[nerrs++];
+        lbo_err *e = &out[n++];
         char *s = uz(st, 5), *m = uz(msg, len < 1024 ? len : 1023);
         snprintf(e->state, sizeof e->state, "%s", s);
         snprintf(e->msg, sizeof e->msg, "%s", m);
         e->native = (int)native;
         free(s); free(m);
     }
+    return n;
 }
+static void diag(SQLSMALLINT type, SQLHANDLE h) { nerrs = diag_into(type, h, errs, 8); }
 /* one error in place of those of the driver (ado_odbc.inc: SSPI through FreeTDS) */
 void lbo_seterr(const char *state, int native, const char *msg)
 {
@@ -186,13 +195,19 @@ struct lbo_conn { SQLHDBC dbc; };
 struct lbo_stmt {
     SQLHSTMT st;
     lbo_conn *c;
-    struct pbuf { SQLLEN ind; void *data; } **pb; int npb;  /* the values bound to the parameters: each
-                                                                where the driver keeps its address */
+    struct pbuf { SQLLEN ind; void *data; int ctype, kind; SQLLEN cap; } **pb; int npb;  /* the values bound to the
+                                                                parameters: each where the driver keeps its address
+                                                                (ctype, kind, cap: an output parameter's buffer) */
+    int nodata;
 };
 
-lbo_conn *lbo_connect(const char *cs, char *outcs, int outlen)
+lbo_conn *lbo_connect(const char *cs, char *outcs, int outlen) { return lbo_connect_v(cs, outcs, outlen, 2); }
+/* ver 3: through an environment of ODBC 3 - the results of a batch as SQL Server's OLE DB provider gives them (each
+   PRINT of the batch a result of its own, the row counts of the statements in a procedure; the ODBC 2 behaviour of
+   MSDASQL leaves them out: VB6 oracle tests/db/d_nextrs64, VB-TESTS/DEV-64B probe_ms2/3.txt) */
+lbo_conn *lbo_connect_v(const char *cs, char *outcs, int outlen, int ver)
 {
-    nerrs = 0;
+    nerrs = 0; ninfos = 0;
     if (!lbo_available()) {
 #ifdef _WIN32
         fail("IM002", "[Microsoft][ODBC Driver Manager] Data source name not found and no default driver specified");
@@ -202,7 +217,15 @@ lbo_conn *lbo_connect(const char *cs, char *outcs, int outlen)
         return 0;
     }
     SQLHDBC dbc;
-    if (!SQL_SUCCEEDED(O.AllocHandle(SQL_HANDLE_DBC, O.env, &dbc))) { diag(SQL_HANDLE_ENV, O.env); return 0; }
+    SQLHENV env = O.env;
+    if (ver == 3) {
+        if (!O.env3) {
+            if (!SQL_SUCCEEDED(O.AllocHandle(SQL_HANDLE_ENV, SQL_NULL_HANDLE, &O.env3))) { O.env3 = 0; fail("HY001", "Memory allocation error"); return 0; }
+            O.SetEnvAttr(O.env3, SQL_ATTR_ODBC_VERSION, (SQLPOINTER)(intptr_t)3, 0);
+        }
+        env = O.env3;
+    }
+    if (!SQL_SUCCEEDED(O.AllocHandle(SQL_HANDLE_DBC, env, &dbc))) { diag(SQL_HANDLE_ENV, env); return 0; }
     SQLWCHAR *w = wz(cs), out[2048];
     SQLSMALLINT olen = 0;
     SQLRETURN r = O.DriverConnectW(dbc, 0, w, SQL_NTS, out, 2048, &olen, SQL_DRIVER_NOPROMPT);
@@ -381,14 +404,14 @@ void lbo_stmt_free(lbo_stmt *s)
 }
 static int check(lbo_stmt *s, SQLRETURN r)
 {
-    if (r == SQL_NO_DATA) return 0;
+    if (r == SQL_NO_DATA) { s->nodata = 1; return 0; }
     if (!SQL_SUCCEEDED(r)) { diag(SQL_HANDLE_STMT, s->st); return -1; }
-    if (r == SQL_SUCCESS_WITH_INFO) nerrs = 0;
+    if (r == SQL_SUCCESS_WITH_INFO) { nerrs = 0; ninfos = diag_into(SQL_HANDLE_STMT, s->st, infos, 16); }
     return 0;
 }
 int lbo_prepare(lbo_stmt *s, const char *sql)
 {
-    nerrs = 0;
+    nerrs = 0; ninfos = 0; s->nodata = 0;
     SQLWCHAR *w = wz(sql);
     SQLRETURN r = O.PrepareW(s->st, w, SQL_NTS);
     free(w);
@@ -396,13 +419,15 @@ int lbo_prepare(lbo_stmt *s, const char *sql)
 }
 int lbo_exec_direct(lbo_stmt *s, const char *sql)
 {
-    nerrs = 0;
+    nerrs = 0; ninfos = 0; s->nodata = 0;
     SQLWCHAR *w = wz(sql);
     SQLRETURN r = O.ExecDirectW(s->st, w, SQL_NTS);
     free(w);
     return check(s, r);
 }
-int lbo_execute(lbo_stmt *s) { nerrs = 0; return check(s, O.Execute(s->st)); }
+int lbo_execute(lbo_stmt *s) { nerrs = 0; ninfos = 0; s->nodata = 0; return check(s, O.Execute(s->st)); }
+/* the statement gave nothing at all (SQL_NO_DATA of SQLExecute / SQLExecDirect: a procedure without results, ODBC 3) */
+int lbo_nodata(lbo_stmt *s) { return s->nodata; }
 int lbo_nparams(lbo_stmt *s) { SQLSMALLINT n = 0; if (!SQL_SUCCEEDED(O.NumParams(s->st, &n))) return -1; return n; }
 int lbo_describe_param(lbo_stmt *s, int i, int *sqltype, unsigned long *size, int *dec, int *nullable)
 {
@@ -462,6 +487,88 @@ int lbo_bind(lbo_stmt *s, int i, int kind, long long iv, double dv, const char *
                                     (SQLSMALLINT)(kind == LBO_DEC ? 10 : 0), b->data, b->ind > 0 ? b->ind : 0, &b->ind));
 }
 
+/* an output parameter i (io: 2 input and output, 4 output; SQL_PARAM_INPUT_OUTPUT / SQL_PARAM_OUTPUT) of the kind
+   LBO_INT / LBO_BOOL / LBO_DBL / LBO_BIN, else text (a date, a decimal, a string: as the driver writes them); size:
+   of a string or binary value, 0 for the default (Phase 64 part 2: Command parameters adParamOutput, adParamInputOutput,
+   adParamReturnValue) */
+int lbo_bind_out(lbo_stmt *s, int i, int io, int kind, long long iv, double dv, const char *text, int len, int sqltype, long size)
+{
+    if (i > s->npb) {
+        s->pb = (struct pbuf **)realloc(s->pb, sizeof *s->pb * (size_t)i);
+        for (int k = s->npb; k < i; k++) s->pb[k] = (struct pbuf *)calloc(1, sizeof **s->pb);
+        s->npb = i;
+    }
+    struct pbuf *b = s->pb[i - 1];
+    free(b->data); b->data = 0;
+    int null = kind == LBO_NULL;
+    SQLSMALLINT ctype, stype;
+    SQLULEN col = 0;
+    SQLSMALLINT dec = 0;
+    if (null) kind = sqltype == SQL_INTEGER || sqltype == SQL_SMALLINT || sqltype == SQL_TINYINT || sqltype == SQL_BIGINT ? LBO_INT :
+                     sqltype == SQL_BIT ? LBO_BOOL : sqltype == SQL_DOUBLE || sqltype == SQL_REAL || sqltype == SQL_FLOAT ? LBO_DBL :
+                     sqltype == SQL_BINARY || sqltype == SQL_VARBINARY || sqltype == SQL_LONGVARBINARY ? LBO_BIN : LBO_TEXT;
+    switch (kind) {
+    case LBO_INT: case LBO_BOOL:
+        b->cap = sizeof(long long); b->data = calloc(1, (size_t)b->cap); *(long long *)b->data = iv;
+        ctype = SQL_C_SBIGINT; stype = kind == LBO_BOOL ? SQL_BIT : sqltype ? (SQLSMALLINT)sqltype : SQL_INTEGER;
+        break;
+    case LBO_DBL:
+        b->cap = sizeof(double); b->data = calloc(1, (size_t)b->cap); *(double *)b->data = dv;
+        ctype = SQL_C_DOUBLE; stype = sqltype ? (SQLSMALLINT)sqltype : SQL_DOUBLE;
+        break;
+    case LBO_BIN: {
+        long n = size > 0 ? size : 8000;
+        if (len > n) n = len;
+        b->cap = n; b->data = calloc(1, (size_t)n + 1);
+        if (text && len > 0) memcpy(b->data, text, (size_t)len);
+        ctype = SQL_C_BINARY; stype = SQL_VARBINARY; col = (SQLULEN)n;
+        break;
+    }
+    default: {
+        long n = size > 0 ? size : 4000;
+        SQLWCHAR *w = wz(text && !null ? text : "");
+        long wl = 0; while (w[wl]) wl++;
+        if (wl > n) n = wl;
+        b->cap = (SQLLEN)((n + 1) * (long)sizeof(SQLWCHAR));
+        b->data = calloc(1, (size_t)b->cap);
+        memcpy(b->data, w, (size_t)wl * sizeof(SQLWCHAR));
+        free(w);
+        ctype = SQL_C_WCHAR;
+        stype = sqltype ? (SQLSMALLINT)sqltype : SQL_WVARCHAR;
+        col = (SQLULEN)n;
+        if (stype == SQL_NUMERIC || stype == SQL_DECIMAL) { col = 38; dec = 10; }
+        if (stype == SQL_TIMESTAMP || stype == SQL_TYPE_TIMESTAMP) { col = 23; dec = 3; }
+        len = (int)(wl * (long)sizeof(SQLWCHAR));
+        break;
+    }
+    }
+    b->ctype = ctype; b->kind = kind;
+    b->ind = null || io == 4 ? SQL_NULL_DATA : kind == LBO_INT || kind == LBO_BOOL || kind == LBO_DBL ? 0 : (SQLLEN)len;
+    return check(s, O.BindParameter(s->st, (SQLUSMALLINT)i, (SQLSMALLINT)io, ctype, stype, col, dec, b->data, b->cap, &b->ind));
+}
+/* the value of output parameter i after the statement (all of its results read) */
+int lbo_param_get(lbo_stmt *s, int i, lbo_val *v)
+{
+    memset(v, 0, sizeof *v);
+    if (i < 1 || i > s->npb || !s->pb[i - 1]->data || !s->pb[i - 1]->ctype) return -1;
+    struct pbuf *b = s->pb[i - 1];
+    if (b->ind == SQL_NULL_DATA) { v->kind = LBO_NULL; return 0; }
+    switch (b->ctype) {
+    case SQL_C_SBIGINT: v->kind = b->kind == LBO_BOOL ? LBO_BOOL : LBO_INT; v->iv = *(long long *)b->data; return 0;
+    case SQL_C_DOUBLE: v->kind = LBO_DBL; v->dv = *(double *)b->data; return 0;
+    case SQL_C_BINARY: {
+        long n = b->ind > b->cap ? (long)b->cap : (long)b->ind;
+        v->kind = LBO_BIN; v->s = malloc((size_t)n + 1); memcpy(v->s, b->data, (size_t)n); v->len = (int)n;
+        return 0;
+    }
+    default: {
+        long n = (b->ind > b->cap - (SQLLEN)sizeof(SQLWCHAR) ? (long)b->cap - (long)sizeof(SQLWCHAR) : (long)b->ind) / (long)sizeof(SQLWCHAR);
+        v->kind = LBO_TEXT; v->s = uz((SQLWCHAR *)b->data, n < 0 ? 0 : n); v->len = (int)strlen(v->s);
+        return 0;
+    }
+    }
+}
+
 int lbo_ncols(lbo_stmt *s) { SQLSMALLINT n = 0; if (!SQL_SUCCEEDED(O.NumResultCols(s->st, &n))) { diag(SQL_HANDLE_STMT, s->st); return -1; } return n; }
 long lbo_rowcount(lbo_stmt *s) { SQLLEN n = -1; if (!SQL_SUCCEEDED(O.RowCount(s->st, &n))) return -1; return (long)n; }
 
@@ -508,7 +615,17 @@ int lbo_fetch(lbo_stmt *s)
     if (!SQL_SUCCEEDED(r)) { diag(SQL_HANDLE_STMT, s->st); return -1; }
     return 1;
 }
-int lbo_more(lbo_stmt *s) { return O.MoreResults(s->st) == SQL_SUCCESS; }
+/* the next result of the statement: 1 there is one (its messages in lbo_infos), 0 no more, -1 an error (lbo_errs) -
+   SQLMoreResults goes on to the result after a failed statement on the next call */
+int lbo_more(lbo_stmt *s)
+{
+    nerrs = 0; ninfos = 0;
+    SQLRETURN r = O.MoreResults(s->st);
+    if (r == SQL_NO_DATA) return 0;
+    if (!SQL_SUCCEEDED(r)) { diag(SQL_HANDLE_STMT, s->st); return -1; }
+    if (r == SQL_SUCCESS_WITH_INFO) ninfos = diag_into(SQL_HANDLE_STMT, s->st, infos, 16);
+    return 1;
+}
 void lbo_close_cursor(lbo_stmt *s) { O.CloseCursor(s->st); }
 
 static int get_long(lbo_stmt *s, int i, SQLSMALLINT ctype, lbo_val *v)

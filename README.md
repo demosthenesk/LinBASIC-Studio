@@ -145,6 +145,24 @@
 > procedure itself on its own connection (a TDS client of its own). New tests: `t_tsql64` (all systems), `t_tsql64s`
 > and `t_tsql64d` (against a SQL Server: `LBVC_SQLSERVER`). See [The T-SQL Debugger](#the-t-sql-debugger).
 >
+> And (Phase 64 part 2): **ADO's `Recordset.NextRecordset`** (it gave Nothing before), as VB6's ADO 2.x gives it with
+> SQL Server (VB6 oracles on Windows XP and Windows 7 against SQL Server 7.0): every result set of a batch or of a
+> stored procedure, the closed recordsets of statements without rows with their `RecordsAffected`, Nothing after the
+> last one (`Errors` then holds 265929 "No more results."), a new recordset object each time, the old one closed (a
+> client cursor's stays open), error 3251 for a recordset that has no results to come (Jet, a recordset of the program,
+> one closed or set apart from its connection) and 3219 during an edit. SQLOLEDB gives a closed result for each PRINT
+> of a batch and the row counts of the statements in a procedure; MSDASQL gives what its ODBC 2 driver gives (an error
+> after a rowset comes at the MoveNext that reaches its end). The messages of each result (PRINT, RAISERROR) are in
+> `Connection.Errors` and the **InfoMessage** event (new); `Command` parameters `adParamOutput`, `adParamInputOutput`
+> and `adParamReturnValue` work through ODBC (the values come when the recordset of `Execute` is closed, with
+> `adExecuteNoRecords`, or at once for a procedure without rows - never through NextRecordset, as in VB6); a server
+> cursor of SQLOLEDB over a batch fails at Open (SQL Server's 16938) as in VB6; another statement while results are
+> pending works (MSDASQL: "Connection is busy" while a Command object is bound to the connection, as VB6's).
+> `RecordsAffected` of an empty SELECT is 0, of a SELECT through Jet's OLE DB provider 0. The T-SQL Debugger's
+> connection of a Windows login (the runtime's ADO) now shows every result set and the PRINT messages too. The Data
+> View of the Windows IDE no longer lists an Access view under Stored Procedures. New tests: `tests/db` `d_nextrs64`
+> (SQLOLEDB and MSDASQL against a SQL Server), `d_nextrsw64` (Windows only), `d_nextrsj64` (Jet, the Access driver).
+>
 > **2.1.11**: **the Visual Component Manager and the Visual Modeler** (Phase 60), the two add-ins of VB6's
 > Enterprise Edition that were grey in the Add-In Manager. The **Visual Component Manager** (View → Visual Component
 > Manager, the toolbar button, loaded on startup as in VB6) keeps forms, classes, modules, user controls, projects
@@ -2018,6 +2036,11 @@ or when you replaced it.
 * **ODBC:** ADO (MSDASQL), RDO and DAO (`OpenDatabase` of an ODBC source, `RegisterDatabase`)
   reach SQL Server, MySQL / MariaDB, PostgreSQL, Oracle, SQLite and other ODBC databases. They go
   through unixODBC on Linux and odbc32.dll on Windows; install the driver of your database.
+* **Several results (Phase 64 part 2):** `Recordset.NextRecordset` gives the next result of a batch or a stored
+  procedure (rows, a closed recordset for a statement without rows, Nothing at the end), with the messages of each
+  result in `Connection.Errors` and the InfoMessage event; `Command` output parameters and return values. SQLOLEDB
+  (`Provider=SQLOLEDB`) gives SQL Server's results as Microsoft's provider does (through an ODBC 3 connection), MSDASQL
+  as its ODBC 2 driver does - see `tests/db/d_nextrs64` for what VB6 gives.
 * **Pass-through queries** and **ODBC linked tables** of a `.mdb` run on the ODBC source.
 * **Other `.mdb` files in Jet SQL:** `SELECT … FROM [;database=other.mdb].T` and `IN 'other.mdb'`. A
   file changed this way is written back too.
@@ -2447,8 +2470,10 @@ it is. The procedure's own `ANSI_NULLS` / `QUOTED_IDENTIFIER` are used, its `#te
 connection is LinBASIC Studio's own TDS 7.0 client (`ide/lbstudio/tdsclient.py`, written from Microsoft's published
 TDS specification): it gives every result set of a statement, the PRINT messages with their line numbers and the
 return status. It needs a SQL Server login (user and password); a Windows login (`Integrated Security=SSPI`,
-`Trusted_Connection=yes`) goes through the runtime's ADO instead, which shows the first result set of a statement and
-no PRINT messages. See [Known differences](#known-differences).
+`Trusted_Connection=yes`) goes through the runtime's ADO instead (Phase 64 part 2): every result set through
+`Recordset.NextRecordset`, the PRINT and RAISERROR messages from `Connection.Errors` (without line numbers), and after
+an error of a statement - whose following results ADO does not give - the frame is read again, so a statement that
+fails without ending the batch goes on as with the TDS client. See [Known differences](#known-differences).
 
 ### Database limits
 
@@ -5454,7 +5479,7 @@ Dim dx As New DirectX7, dp As DirectPlay4, lob As DirectPlayLobby3, sd As Direct
 Dim es As DirectPlayEnumSessions, me1 As Long, m As DirectPlayMessage, fr As Long, t As Long
 Set lob = dx.DirectPlayLobbyCreate
 Set dp = dx.DirectPlayCreate("")
-dp.InitializeConnection lob.CreateINetAddress("192.168.1.10", 0)    ' the host ("": broadcast)
+dp.InitializeConnection lob.CreateINetAddress("192.0.2.10", 0)      ' the host ("": broadcast)
 Set sd = dp.CreateSessionData
 sd.SetGuidApplication "{5A3C2B1D-7E6F-4A8B-9C0D-1E2F3A4B5C6D}"     ' the game's GUID
 Set es = dp.GetDPEnumSessions(sd, 3000, DPENUMSESSIONS_AVAILABLE)
@@ -6134,7 +6159,13 @@ network and no access to your desktop session or your screen.
     is stepped into (F8 on an ADO / RDO line) the procedure runs twice - once in the debugger, rolled back, then for
     real by the program (VB6 debugs the program's own call). The output's layout of a result set (tab-separated
     columns) and the OUTPUT parameters after "Return Value" are LinBASIC Studio's own (VB6's debugger could not be run
-    against the test server: its SDI.DLL refuses a SQL Server that runs as LocalSystem)
+    against the test server: its SDI.DLL refuses a SQL Server that runs as LocalSystem). Through a Windows login (the
+    runtime's ADO) the PRINT messages have no line numbers
+  * ADO with SQL Server on Linux (FreeTDS): SQLOLEDB's closed recordsets of NextRecordset for the row counts of the
+    statements inside a stored procedure (`SET NOCOUNT OFF`) and for a PRINT of a statement with parameters do not come
+    (FreeTDS does not report them; the Windows build gives them, `tests/db/d_nextrsw64`). When to refuse another
+    statement while results are pending (MSDASQL's "Connection is busy with results for another hstmt") follows VB6's
+    observed rule (a Command object bound to the connection); `Recordset.Save` and MSPersist files are not there
   * the add-ins DTC Framework Registrar, Source Code Control and T-SQL Debugger of LinBASIC Studio's own (on Windows
     with VB6 installed, VB6's compiled ones load); on Linux, add-ins compiled for VB6 (COM DLLs: they need Windows -
     use the add-ins of LinBASIC Studio, written in BASIC; see [Add-Ins and wizards](#add-ins-and-wizards))

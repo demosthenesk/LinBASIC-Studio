@@ -1,0 +1,65 @@
+-- SQLOLEDB H: procedure with row counts
+  execute: ra 1
+  rs1: State 0 CursorType 0 LockType 1 CursorLocation 2
+  next 2: ra 1 old 0 same F
+  rs2: State 0 CursorType 0 LockType 1 CursorLocation 2
+  next 3: ra -1 old 0 same F
+  rs3: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields i:3
+    L1
+    L2
+    rows 2
+  next 4: ra 2 old 0 same F
+  rs4: State 0 CursorType 0 LockType 1 CursorLocation 2
+  next 5: ra -1 old 0 same F
+  rs5: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields i:3
+    L11
+    L12
+    rows 2
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 6: ra -1 old 0 same F
+  rs6: Nothing
+-- SQLOLEDB H2: the same as a Command (adCmdStoredProc)
+  rs1: State 0 CursorType 0 LockType 1 CursorLocation 2
+  next 2: ra 1 old 0 same F
+  rs2: State 0 CursorType 0 LockType 1 CursorLocation 2
+  next 3: ra -1 old 0 same F
+  rs3: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields i:3
+    L1
+    L2
+    rows 2
+  next 4: ra 2 old 0 same F
+  rs4: State 0 CursorType 0 LockType 1 CursorLocation 2
+  next 5: ra -1 old 0 same F
+  rs5: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields i:3
+    L11
+    L12
+    rows 2
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 6: ra -1 old 0 same F
+  rs6: Nothing
+-- SQLOLEDB L3: Command with a parameter, PRINT
+    ev InfoMessage 0 native 0 state 01000 c2 [Microsoft OLE DB Provider for SQL Server] (errors 1)
+  errors execute: 1
+    e 0 native 0 state 01000 c2 [Microsoft OLE DB Provider for SQL Server]
+  rs1: State 0 CursorType 0 LockType 1 CursorLocation 2
+  next 2: ra -1 old 0 same F
+  errors next 2: 0
+  rs2: State 1 CursorType 0 LockType 1 CursorLocation 2
+    RecordCount -1 BOF F EOF F
+    fields a:3
+    L7
+    rows 1
+    ev InfoMessage 265929 native 0 state  No more results. [Provider] (errors 1)
+  next 3: ra -1 old 0 same F
+  errors next 3: 1
+    e 265929 native 265929 state  No more results. [Provider]
+  rs3: Nothing
+end

@@ -7020,7 +7020,11 @@ def t_dataview12(d):
         f.setExpanded(True)
     kids = lambda it: [it.child(i).text(0) for i in range(it.childCount())]
     assert kids(tables) == ["Customers", "Orders"], kids(tables)
+    # (VB6's Data View on Windows 7 with this database: the view under Views only, the parameter query under Stored
+    # Procedures - VB-TESTS/DEV-64B w7/dv; the Windows build had listed the view as a procedure too: lbdbinfo's CR LF)
     assert kids(views) == ["CustNames"] and kids(procs) == ["ByCity"], (kids(views), kids(procs))
+    assert dbinfo.parse_ado_sql("C\tname\t202\r\nC\ttype\t3\r\nR\tCustNames\t0\r\nR\tA\\rB\t5\r\n") == \
+        ([("name", 202), ("type", 3)], [["CustNames", "0"], ["A\rB", "5"]], False)
     cust = tables.child(0)
     cust.setExpanded(True)
     assert kids(cust) == ["CustID", "Name", "City"], kids(cust)
@@ -9380,83 +9384,95 @@ def t_vdt32(d):
     vd = vb6_diagram(open(os.path.join(td, "diagram1.dtg"), "rb").read())
     assert [(t["name"], t["owner"], t["x"], t["y"]) for t in vd["tables"]] == [("Authors", "dbo", 232, 113),
                                                                               ("Books", "dbo", 731, 113)], vd
-    # ---- SQLite (the SQLite3 ODBC driver through LinBASIC Studio's ADO): designed for real
-    db = os.path.join(d, "vdt.db")
-    con = sqlite3.connect(db)
-    con.executescript("""CREATE TABLE Authors (AuID INTEGER PRIMARY KEY AUTOINCREMENT, Name VARCHAR(50) NOT NULL,
+    # ---- SQLite (the SQLite3 ODBC driver through LinBASIC Studio's ADO): designed for real - when the driver is installed
+    # (Phase 64 part 2: Win7-64 has only the 32-bit one, which a 64-bit IDE cannot load)
+    from lbstudio.vdtconn import DbError
+    try:
+        Connection("Driver={SQLite3 ODBC Driver};Database=" + os.path.join(d, "probe.db")).open().close()
+        have_sqlite = True
+    except DbError as e:
+        if "Data source name not found" not in str(e):
+            raise
+        have_sqlite = False
+    if not have_sqlite:
+        print("     (the SQLite3 ODBC Driver is not installed for this bitness: the SQLite part skipped)")
+    else:
+        db = os.path.join(d, "vdt.db")
+        con = sqlite3.connect(db)
+        con.executescript("""CREATE TABLE Authors (AuID INTEGER PRIMARY KEY AUTOINCREMENT, Name VARCHAR(50) NOT NULL,
         Born SMALLINT DEFAULT 1950);
         CREATE TABLE Books (BookID INTEGER NOT NULL, Title VARCHAR(80), AuID INTEGER, Price DECIMAL(10, 2),
         CONSTRAINT PK_Books PRIMARY KEY (BookID), CONSTRAINT CK_Books_Price CHECK (Price >= 0));
         CREATE INDEX IX_Books_Title ON Books (Title);
         CREATE TRIGGER trBooks AFTER INSERT ON Books BEGIN UPDATE Books SET Price = 0 WHERE Price IS NULL; END;
         INSERT INTO Authors (Name, Born) VALUES ('Adams', 1950); INSERT INTO Books VALUES (1, 'Basic One', 1, 10);""")
-    con.commit()
-    con.close()
-    cs = "Driver={SQLite3 ODBC Driver};Database=" + db
-    cn = Connection(cs)
-    assert cn.dialect == "sqlite"
-    t = cn.table("Books")
-    assert [(x.name, x.type, x.length, x.precision, x.scale, x.nullable) for x in t.columns] == [
-        ("BookID", "INTEGER", 8, 19, 0, False), ("Title", "VARCHAR", 80, 0, 0, True), ("AuID", "INTEGER", 8, 19, 0, True),
-        ("Price", "DECIMAL", 9, 10, 2, True)]
-    assert [(k.name, k.expr) for k in t.checks] == [("CK_Books_Price", "Price >= 0")] and t.triggers[0][0] == "trBooks"
-    assert cn.table("Authors").column("AuID").identity and cn.table("Authors").column("Born").default == "1950"
-    cn.close()
-    w = TableDesigner(None, Connection(cs), "Books", folder=d)
-    w.quiet = True
-    assert w.title == "Design Table:Books" and w.vdt_name == "Books"
-    w.table.columns.insert(2, S.Column("Yr", "INTEGER", 8, 19, 0, True))
-    w.table.column("Title").length = 100
-    assert "CREATE TABLE Tmp_Books" in w.script() and "ALTER TABLE Tmp_Books RENAME TO Books" in w.script()
-    path = w.save_change_script()
-    assert path == os.path.join(d, "DbDgm1.sql") and told[-1] == f"Contents of display saved to file: {path}"
-    assert open(path, "rb").read().startswith(b"/*\r\r\n")
-    assert w.save(), told
-    con = sqlite3.connect(db)
-    assert con.execute("SELECT * FROM Books").fetchall() == [(1, "Basic One", None, 1, 10)]
-    assert sorted(r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type IN ('index', 'trigger')")) == [
-        "IX_Books_Title", "trBooks"]
-    con.close()
-    assert w.change().empty() and not w.dirty
-    w.conn.close()
-    n = TableDesigner(None, Connection(cs), None, folder=d)
-    n.quiet = True
-    n.set_new_name("Pubs")
-    assert n.title == "New Table:"
-    n.table.columns = [S.Column("PubID", "INTEGER", 8, 19, 0, False, identity=True),
-                       S.Column("PubName", "VARCHAR", 40, 0, 0, False, "'x'")]
-    n.table.indexes = [S.Index("PK_Pubs", [("PubID", False)], primary=True)]
-    assert n.save() and n.old is not None and n.title == "Design Table:Pubs"
-    n.conn.close()
-    dg = DbDiagram(None, Connection(cs), None, folder=d)
-    dg.quiet = True
-    assert dg.title == "New Database Diagram:"
-    dg.add_table("Authors", 10, 10)
-    dg.add_table("Books", 300, 10)
-    fk = dg.relate("Books", "AuID", "Authors", "AuID")        # (the key is Authors': it is the primary key table)
-    assert (fk.name, fk.ref_table, fk.columns) == ("FK_Books_Authors", "Authors", ["AuID"]) and len(dg.lines) == 1
-    assert dg.boxes[1].title() == "Books *"
-    assert dg.save("Diagram1") and told[-1] == ("save", ["Books"]) and list_diagrams(Connection(cs)) == ["Diagram1"]
-    assert load_diagram(Connection(cs), "Diagram1")["tables"][1] == {"name": "Books", "owner": "", "x": 300, "y": 10,
-                                                                     "w": 150, "view": "Column Names"}
-    con = sqlite3.connect(db)
-    assert con.execute("PRAGMA foreign_key_list(Books)").fetchall()[0][2:5] == ("Authors", "AuID", "AuID")
-    con.close()
-    dg.conn.close()
-    dg2 = DbDiagram(None, Connection(cs), "Diagram1", folder=d)
-    assert [b.table.name for b in dg2.boxes] == ["Authors", "Books"] and len(dg2.lines) == 1
-    assert dg2.title == "Database Diagram:Diagram1" and dg2.boxes[1].title() == "Books"
-    dg2.conn.close()
-    e = SqlEditor(None, Connection(cs), "trigger", table="Authors", folder=d)
-    e.quiet = True
-    assert e.title == "New Trigger:" and e.edit.toPlainText().startswith("CREATE TRIGGER Authors_Trigger1\n")
-    e.edit.setPlainText("CREATE TRIGGER trA AFTER INSERT ON Authors BEGIN UPDATE Authors SET Born = 1 WHERE Born IS "
-                        "NULL; END")
-    assert e.save() and e.title == "Design: trA"
-    e2 = SqlEditor(None, Connection(cs), "trigger", "trA", "Authors")
-    assert e2.edit.toPlainText().startswith("CREATE TRIGGER trA AFTER INSERT ON Authors")
-    for x in (e, e2):
-        x.conn.close()
+        con.commit()
+        con.close()
+        cs = "Driver={SQLite3 ODBC Driver};Database=" + db
+        cn = Connection(cs)
+        assert cn.dialect == "sqlite"
+        t = cn.table("Books")
+        assert [(x.name, x.type, x.length, x.precision, x.scale, x.nullable) for x in t.columns] == [
+            ("BookID", "INTEGER", 8, 19, 0, False), ("Title", "VARCHAR", 80, 0, 0, True), ("AuID", "INTEGER", 8, 19, 0, True),
+            ("Price", "DECIMAL", 9, 10, 2, True)]
+        assert [(k.name, k.expr) for k in t.checks] == [("CK_Books_Price", "Price >= 0")] and t.triggers[0][0] == "trBooks"
+        assert cn.table("Authors").column("AuID").identity and cn.table("Authors").column("Born").default == "1950"
+        cn.close()
+        w = TableDesigner(None, Connection(cs), "Books", folder=d)
+        w.quiet = True
+        assert w.title == "Design Table:Books" and w.vdt_name == "Books"
+        w.table.columns.insert(2, S.Column("Yr", "INTEGER", 8, 19, 0, True))
+        w.table.column("Title").length = 100
+        assert "CREATE TABLE Tmp_Books" in w.script() and "ALTER TABLE Tmp_Books RENAME TO Books" in w.script()
+        path = w.save_change_script()
+        assert path == os.path.join(d, "DbDgm1.sql") and told[-1] == f"Contents of display saved to file: {path}"
+        assert open(path, "rb").read().startswith(b"/*\r\r\n")
+        assert w.save(), told
+        con = sqlite3.connect(db)
+        assert con.execute("SELECT * FROM Books").fetchall() == [(1, "Basic One", None, 1, 10)]
+        assert sorted(r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type IN ('index', 'trigger')")) == [
+            "IX_Books_Title", "trBooks"]
+        con.close()
+        assert w.change().empty() and not w.dirty
+        w.conn.close()
+        n = TableDesigner(None, Connection(cs), None, folder=d)
+        n.quiet = True
+        n.set_new_name("Pubs")
+        assert n.title == "New Table:"
+        n.table.columns = [S.Column("PubID", "INTEGER", 8, 19, 0, False, identity=True),
+                           S.Column("PubName", "VARCHAR", 40, 0, 0, False, "'x'")]
+        n.table.indexes = [S.Index("PK_Pubs", [("PubID", False)], primary=True)]
+        assert n.save() and n.old is not None and n.title == "Design Table:Pubs"
+        n.conn.close()
+        dg = DbDiagram(None, Connection(cs), None, folder=d)
+        dg.quiet = True
+        assert dg.title == "New Database Diagram:"
+        dg.add_table("Authors", 10, 10)
+        dg.add_table("Books", 300, 10)
+        fk = dg.relate("Books", "AuID", "Authors", "AuID")        # (the key is Authors': it is the primary key table)
+        assert (fk.name, fk.ref_table, fk.columns) == ("FK_Books_Authors", "Authors", ["AuID"]) and len(dg.lines) == 1
+        assert dg.boxes[1].title() == "Books *"
+        assert dg.save("Diagram1") and told[-1] == ("save", ["Books"]) and list_diagrams(Connection(cs)) == ["Diagram1"]
+        assert load_diagram(Connection(cs), "Diagram1")["tables"][1] == {"name": "Books", "owner": "", "x": 300, "y": 10,
+                                                                         "w": 150, "view": "Column Names"}
+        con = sqlite3.connect(db)
+        assert con.execute("PRAGMA foreign_key_list(Books)").fetchall()[0][2:5] == ("Authors", "AuID", "AuID")
+        con.close()
+        dg.conn.close()
+        dg2 = DbDiagram(None, Connection(cs), "Diagram1", folder=d)
+        assert [b.table.name for b in dg2.boxes] == ["Authors", "Books"] and len(dg2.lines) == 1
+        assert dg2.title == "Database Diagram:Diagram1" and dg2.boxes[1].title() == "Books"
+        dg2.conn.close()
+        e = SqlEditor(None, Connection(cs), "trigger", table="Authors", folder=d)
+        e.quiet = True
+        assert e.title == "New Trigger:" and e.edit.toPlainText().startswith("CREATE TRIGGER Authors_Trigger1\n")
+        e.edit.setPlainText("CREATE TRIGGER trA AFTER INSERT ON Authors BEGIN UPDATE Authors SET Born = 1 WHERE Born IS "
+                            "NULL; END")
+        assert e.save() and e.title == "Design: trA"
+        e2 = SqlEditor(None, Connection(cs), "trigger", "trA", "Authors")
+        assert e2.edit.toPlainText().startswith("CREATE TRIGGER trA AFTER INSERT ON Authors")
+        for x in (e, e2):
+            x.conn.close()
     # ---- Jet (a .mdb of LinBASIC Studio): DEFAULT of its SQL, a column added, the table made again, a relationship
     mdb = os.path.join(d, "vdt.mdb")
     srv = rtobj.Server()
@@ -13959,7 +13975,7 @@ def t_tsql64(d):
         assert not b.execute.isEnabled()
         b.reject()
         # the window of the debugger (a connection that fails: the window, its menus, the error in the output)
-        dw = TW.DebuggerWindow(w, "Server=127.0.0.1,1;UID=sa;PWD=", proc="p")
+        dw = TW.DebuggerWindow(w, "Server=127.0.0.1,1;UID=user;PWD=", proc="p")
         menus = {a.text().replace("&", ""): [(x.text().replace("&", ""), x.shortcut().toString()) for x in a.menu().actions()
                                              if not x.isSeparator()] for a in dw.menuBar().actions()}
         assert menus == {"File": [("Exit", "")],
@@ -13983,7 +13999,8 @@ def t_tsql64s(d):
     tempdb from tsql64/procs.sql): the engine (Step into the nested procedure and out, the variables, OUTPUT
     parameters and the return status, PRINT, the rows, GOTO, Safe Mode rolled back, a breakpoint, Go, Run to Cursor,
     a variable changed, @@ variables, a watch), the window of Add-Ins > T-SQL Debugger... (Stored Procedure: its
-    parameters, {CALL ...}; Execute), Data View's Debug... (Enter Unassigned Parameters), the Call Stack"""
+    parameters, {CALL ...}; Execute), Data View's Debug... (Enter Unassigned Parameters), the Call Stack; the ADO
+    connection of a Windows login (Phase 64 part 2: all the result sets, PRINT, an error) as the TDS one"""
     cs = _tsql_server()
     if cs is None:
         print("     (no LBVC_SQLSERVER: the parts against a SQL Server not run)")
@@ -14034,6 +14051,35 @@ def t_tsql64s(d):
     s.go()
     assert s.output == ["Cnt", "4", "", "Return Value =  4"], s.output
     s.close()
+    # the connection of a Windows login: the runtime's ADO (Phase 64 part 2) - every result set (NextRecordset), PRINT
+    # and RAISERROR from Connection.Errors; the results after an error lost as with VB6's ADO, the frame read again
+    ado = D.AdoExecutor(cs)
+    res = ado.batch("print 'm1' select 1 as a print 'm2' select 2 as b raiserror('r10', 10, 1)")
+    got = [(r.kind, r.text if r.kind == "msg" else (r.cols, r.rows)) for r in res]
+    assert got == [("msg", "m1"), ("rows", (["a"], [[1]])), ("msg", "m2"), ("rows", (["b"], [[2]])), ("msg", "r10")], got
+    res = ado.batch("select 1 as a raiserror('boom', 16, 1) select 2 as b")
+    got = [(r.kind, r.text if r.kind == "msg" else r.cols, getattr(r, "severity", None)) for r in res]
+    assert got == [("rows", ["a"], None), ("msg", "boom", 16)], got
+    ado.close()
+    outs = {}
+    for name, mk in (("tds", lambda: D.open_executor(cs)), ("ado", lambda: D.AdoExecutor(cs))):
+        s = D.Session(mk())
+        s.start_proc("lbt64_outer", {"@n": "3"})
+        steps = []
+        while s.state == "break":
+            steps.append(s.current)
+            s.step_into()
+        assert (s.state, s.ret_value, s.top_outputs) == ("done", 6, [("@total", 15)]), (name, s.state)
+        out1 = list(s.output)
+        s.close()
+        s = D.Session(mk())                             # an error that does not end the batch: the next statement runs
+        s.start_batch("declare @x int\nset @x = 1 / 0\nprint 'after'\nselect @x as x")
+        s.go()
+        outs[name] = (steps, out1, list(s.output))
+        s.close()
+    assert outs["ado"] == outs["tds"], outs
+    assert outs["ado"][1][:5] == ["total 15", "ItemID\tName\tQty", "4\tFig\t8", "", "Return Value =  6"], outs["ado"][1]
+    assert "Divide by zero error encountered." in outs["ado"][2] and "after" in outs["ado"][2], outs["ado"][2]
     # the window: Add-Ins > T-SQL Debugger..., Stored Procedure, Execute
     w = MainWindow()
     w.show()
@@ -14120,6 +14166,7 @@ TSQL64D = """Sub Main()
     Set cn = CreateObject("ADODB.Connection")
     cn.Open "%CS%"
     Set rs = cn.Execute("exec lbt64_outer 2, 'Pear', 0")
+    Do While rs.State = 0: Set rs = rs.NextRecordset: Loop
     f = FreeFile
     Open "%OUT%" For Output As #f
     Print #f, "qty " & rs.Fields("Qty").Value
@@ -14133,7 +14180,9 @@ def t_tsql64d(d):
     """the T-SQL Debugger from the program (Phase 64, VB6's "Automatically step into Stored Procedures through RDO and
     ADO connections"): F8 on a line whose ADO Execute calls a stored procedure opens the debugger on it with the
     values of the call; Go ends it (Safe Mode: rolled back) and the program then makes its own call (LBVC_SQLSERVER
-    and an ODBC driver of SQL Server for the runtime: FreeTDS on Linux)"""
+    and an ODBC driver of SQL Server for the runtime: FreeTDS on Linux). (Phase 64 part 2: the procedure's UPDATE is a
+    closed recordset first with SQLOLEDB, as VB6 gives it on Windows: the program goes on to the rows with
+    NextRecordset)"""
     cs = _tsql_server()
     if cs is None:
         print("     (no LBVC_SQLSERVER: not run)")
