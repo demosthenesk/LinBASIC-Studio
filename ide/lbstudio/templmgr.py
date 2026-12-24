@@ -140,8 +140,8 @@ def _lines(main, m):
 def insert_code(main, m, lines):
     """the lines of a template into the code of m: at the line of the caret of its code window (VB6), or at the end"""
     ls, cw = _lines(main, m)
-    if cw is not None:
-        at = cw.editor.getCursorPosition()[0]
+    if cw is not None:                          # (the caret's line in the module's text: the window hides the
+        at = cw.full_line(cw.editor.getCursorPosition()[0])     # member Attribute lines, Phase 63c)
         at = max(0, min(at, len(ls)))
     else:
         at = len(ls)
@@ -158,7 +158,7 @@ def insert_code(main, m, lines):
     text = "\n".join(ls) + ("\n" if ls else "")
     if cw is not None:
         cw.set_text(text)
-        cw.editor.setCursorPosition(at, 0)      # (VB6: the caret stays on its line; the next one goes there too)
+        cw.editor.setCursorPosition(cw.shown_line(at), 0)   # (VB6: the caret stays on its line; the next one goes there too)
         if hasattr(main, "update_tab_title"):
             main.update_tab_title(cw)
     m.set_code(text)

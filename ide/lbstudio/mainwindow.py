@@ -12,7 +12,7 @@ from PyQt6.Qsci import QsciScintilla as S
 from . import APP_NAME, VERSION, paths, settings, styles as stl
 from .codewin import CodeWindow
 from . import refactorui as RF
-from . import codeops, edicons, vbmodel
+from . import codeops, edicons, vbmodel, attrlines
 from .designer import FormDesigner, Toolbox
 from .propwin import PropertiesWindow
 from .dialogs import FindDialog, OptionsDialog, ProjectPropertiesDialog
@@ -170,6 +170,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.S = settings.S
+        attrlines.HIDE = not self.S["code_show_attributes"]   # (the code windows hide the member Attribute lines)
         self.langdb = LangDB()
         self.styles = self._load_styles()
         self.project = None
@@ -1413,7 +1414,7 @@ class MainWindow(QMainWindow):
         m = m or self._module_of_file(rel)
         if m is None:
             return
-        self.open_code(m, max(0, line - 1 - m.code_offset()))
+        self.open_code(m, max(0, self._editor_line(m, line)))
 
     # ================================================================ editor host (Linpad++ Editor)
     def _load_styles(self):
@@ -1506,6 +1507,8 @@ class MainWindow(QMainWindow):
         cw = self._cw_of(ed)
         if cw is not None:
             cw.module.set_code(None)            # read from the editor when needed
+            if ed is cw.first:                  # (the member Attribute lines follow their members, Phase 63c)
+                cw.text_modified(pos, mtype, added)
 
     def on_double_click(self, ed, pos, line, mods):
         pass
@@ -1677,6 +1680,7 @@ class MainWindow(QMainWindow):
         """a code window closes: its text stays in the module"""
         cw = sw.widget()
         if isinstance(cw, CodeWindow):
+            cw.commit()
             cw.module.set_code(cw.text())
             self._bookmarks(cw.module)
             self._breakpoints(cw.module)
@@ -1687,11 +1691,34 @@ class MainWindow(QMainWindow):
         for m, sw in list(self.code_windows.items()):
             cw = sw.widget()
             if isinstance(cw, CodeWindow):
+                cw.commit()                     # (the line being edited is checked first, as VB6 does)
                 m.set_code(cw.text())
         for m, sw in list(self.design_windows.items()):    # (a DHTML page: what its designer shows, Phase 61)
             d = sw.widget()
             if hasattr(d, "sync_html"):
                 d.sync_html()
+
+    def apply_show_attributes(self):
+        """Tools > Options > Editor > Show member Attribute lines changed: the open code windows again (Phase 63c)"""
+        texts = {}
+        for m, sw in list(self.code_windows.items()):
+            cw = sw.widget()
+            if isinstance(cw, CodeWindow):
+                cw.commit()
+                texts[m] = (cw, cw.text(), cw.module.dirty)
+        attrlines.HIDE = not self.S["code_show_attributes"]
+        for m, (cw, text, dirty) in texts.items():
+            caret = cw.full_line(cw.editor.line_from_pos(cw.editor.pos()))
+            bps, bms = [cw.full_line(x) for x in self._breakpoints(m)], [cw.full_line(x) for x in self._bookmarks(m)]
+            cw.set_text(text)
+            m.breakpoints, m.bookmarks = {cw.shown_line(x) for x in bps}, {cw.shown_line(x) for x in bms}
+            for ed in cw.panes():
+                for mk in (MARK_BP, MARK_BP_BACK, stl.MARK_BOOKMARK):
+                    ed.SendScintilla(S.SCI_MARKERDELETEALL, mk)
+            self.restore_breakpoints(cw)
+            cw.editor.goto_line(cw.shown_line(caret))
+            m.dirty = dirty
+            self.update_tab_title(cw)
 
     def update_tab_title(self, cw):
         sw = self.code_windows.get(cw.module)
@@ -2725,6 +2752,13 @@ class MainWindow(QMainWindow):
     def open_project_dialog(self):
         if not self.confirm_discard():
             return
+        if getattr(self, "addin_hosts", None):  # (VB4's add-ins: DoGetOpenProjectName before the dialog - Phase 63c;
+            from . import addinhost as AH       # CancelDefault True: the ProjectName it gave, no dialog)
+            for b in AH.vb4_all(self, "DoGetOpenProjectName", "", False):
+                if len(b) >= 2 and b[-1]:
+                    if b[0]:
+                        self.open_project(str(b[0]))
+                    return
         start = self.S["last_dir"] or os.path.expanduser("~")
         path, _ = QFileDialog.getOpenFileName(self, "Open Project", start,
                                               file_filter("Project Files", ["vbp", "mak", "vbg"]) + ";;All Files (*)")
@@ -2789,9 +2823,17 @@ class MainWindow(QMainWindow):
         if p.untitled:
             return self.save_project_as()
         self._sync_editors()
-        for m in p.modules:                     # VB6: Save File As for each file never saved (oracle 12.5/evlog-vb6-gui)
-            if ask_new and getattr(m, "never_saved", False) and not self._ask_new_file(m):
-                return False
+        # VB6: each file never saved first, in the project's order - Save File As, then written -, then the changed
+        # ones, then the .vbp (oracles 12.5/evlog-vb6-gui; DEV-63c ora63j: a new Form2 before a changed Module1)
+        for m in p.modules:
+            if ask_new and getattr(m, "never_saved", False):
+                if not self._ask_new_file(m):
+                    return False
+                try:
+                    m.save()
+                except OSError as e:
+                    self.message(f"Can't save the project: {e}", "error", show=True)
+                    return False
         try:
             p.save()
         except OSError as e:
@@ -2903,8 +2945,18 @@ class MainWindow(QMainWindow):
             self.save_project_as()
             return
         ext = os.path.splitext(m.rel)[1]
+        if getattr(self, "addin_hosts", None) and not getattr(m, "never_saved", False):
+            # (the add-ins, VB6 oracle DEV-63c ora63j: DoGetNewFileName with the file's own name before the dialog, then
+            # RequestChangeFileName / AfterChangeFileName with the old file - Phase 63c)
+            from . import addinhost as AH
+            from .vbide import file_type
+            AH.file_event(self, "DoGetNewFileName", self.project, file_type(m), m.path, m.path, False)
+            m._lb_getnew_done = True
+            m._lb_old_path = m.path
         path, _ = QFileDialog.getSaveFileName(self, "Save File As", m.path, file_filter(f"{m.kind} Files", [ext[1:]]))
         if not path:
+            m._lb_getnew_done = False
+            m._lb_old_path = None
             return
         self._sync_editors()
         p = self.project
@@ -2940,6 +2992,10 @@ class MainWindow(QMainWindow):
         return m
 
     def add_file(self):
+        if getattr(self, "addin_hosts", None):  # (VB4's add-ins: DoGetAddFileName before the dialog - Phase 63c; its
+            from . import addinhost as AH       # CancelDefault True: no dialog - the names it gives are not read back)
+            if any(len(b) >= 2 and b[-1] for b in AH.vb4_all(self, "DoGetAddFileName", [""], False)):
+                return
         start = os.path.dirname(self.project.path) if self.project.path else os.path.expanduser("~")
         path, _ = QFileDialog.getOpenFileName(self, "Add File", start,
                                               file_filter("VB Files", ["frm", "bas", "cls", "ctl", "pag", "dob", "dsr"]) + ";;" +
@@ -2958,6 +3014,9 @@ class MainWindow(QMainWindow):
         kind = KIND_OF_EXT.get(os.path.splitext(path)[1].lower())
         if kind not in ("Form", "Module", "Class", "UserControl", "PropertyPage", "UserDocument", "Designer"):
             return
+        if events and getattr(self, "addin_hosts", None):  # (VB4's add-ins: BeforeLoadFile of the file, Phase 63c)
+            from . import addinhost as AH
+            AH.vb4_all(self, "BeforeLoadFile", [os.path.abspath(path)])
         sf = load_source(path, encoding=self.project.encoding)
         base = os.path.dirname(self.project.path) if self.project.path else os.path.dirname(path)
         m = Module(self.project, kind, sf.name or os.path.splitext(os.path.basename(path))[0], os.path.relpath(path, base), sf)
@@ -4006,10 +4065,10 @@ class MainWindow(QMainWindow):
         self._making = None
         m = self._module_of_file(rel)
         if m is not None and line > 0:
-            self.message(f"{os.path.basename(m.rel.replace(chr(92), '/'))}({line - m.code_offset()}, {col}): "
+            self.message(f"{os.path.basename(m.rel.replace(chr(92), '/'))}({self._editor_line(m, line) + 1}, {col}): "
                          f"Compile error: {msg}", "error", (m.name, line, col), show=True)
             self.message("Compilation failed.", "error")
-            self.open_code(m, line - 1 - m.code_offset())
+            self.open_code(m, self._editor_line(m, line))
         else:
             self.message(msg if msg.startswith("lbvc:") else f"Compile error: {msg}", "error", show=True)
             self.message("Compilation failed.", "error")
@@ -4026,8 +4085,30 @@ class MainWindow(QMainWindow):
         self.message(f"Run-time error '{number}': {msg}", "error", show=True)
 
     # ================================================================ the debugger
+    # the lines of the code window and of the file (Phase 63c): the window hides the member Attribute lines
+    # (attrlines), so a line of the file (the compiler's, the debugger's) is mapped through the window's groups, or,
+    # with no window open, through those of the module's text
+    def _module_groups(self, m):
+        sw = self.code_windows.get(m)
+        if sw is not None and isinstance(sw.widget(), CodeWindow):
+            return sw.widget().groups()
+        return attrlines.split(m.code_text().replace("\r\n", "\n"), getattr(m, "_lb_literal_attrs", None) or ())[1]
+
     def _editor_line(self, m, file_line):
-        return file_line - 1 - m.code_offset()
+        """the line (from 0) of the code window of m of a line of its file (from 1)"""
+        return attrlines.shown_index(self._module_groups(m), file_line - 1 - m.code_offset())
+
+    def _file_line(self, m, line):
+        """the line of the file (from 1) of the line (from 0) of the code window of m"""
+        return attrlines.full_index(self._module_groups(m), line) + 1 + m.code_offset()
+
+    def shown_code(self, m):
+        """the code of m as its code window shows it (without the member Attribute lines)"""
+        sw = self.code_windows.get(m)
+        if sw is not None and isinstance(sw.widget(), CodeWindow):
+            return sw.widget().shown_text()
+        return "\n".join(attrlines.split(m.code_text().replace("\r\n", "\n"),
+                                         getattr(m, "_lb_literal_attrs", None) or ())[0])
 
     def _run_projects(self):
         """the projects whose code the program of a run has: the project and, in a group, the group's other projects
@@ -4055,7 +4136,7 @@ class MainWindow(QMainWindow):
         out = []
         for m in [m for p in self._run_projects() for m in p.modules]:
             for ln in sorted(self._breakpoints(m)):
-                out.append((m.name, ln + 1 + m.code_offset()))
+                out.append((m.name, self._file_line(m, ln)))
         return out
 
     def _breakpoints(self, m):
@@ -4090,7 +4171,7 @@ class MainWindow(QMainWindow):
             self.message("Can't set breakpoint on this line", "error", show=True)   # VB6 says the same
             self.statusBar().showMessage("Can't set breakpoint on this line", 4000)
             return
-        fl = line + 1 + m.code_offset()
+        fl = self._file_line(m, line)
         if on:
             ed.SendScintilla(S.SCI_MARKERDELETE, line, MARK_BP)
             ed.SendScintilla(S.SCI_MARKERDELETE, line, MARK_BP_BACK)
@@ -4248,9 +4329,8 @@ class MainWindow(QMainWindow):
         return os.path.splitext(p.path)[0] + ".lbw" if p is not None and p.path else None
 
     def _code_lines(self, m):
-        sw = self.code_windows.get(m)
-        t = sw.widget().text() if sw is not None and isinstance(sw.widget(), CodeWindow) else m.code_text()
-        return t.replace("\r\n", "\n").split("\n")
+        """the lines of m's code as its code window shows them (the lines of the bookmarks and breakpoints)"""
+        return self.shown_code(m).replace("\r\n", "\n").split("\n")
 
     def save_marks(self, p):
         """the bookmarks and the breakpoints of a project into its .lbw (no marks: no file)"""
@@ -4343,24 +4423,53 @@ class MainWindow(QMainWindow):
         dlg.exec()
 
     def _set_code_text(self, cw, new):
-        """the code window gets the text new (\\n line ends) in one edit (one undo): only the part that differs"""
+        """the code window gets the module's text new (\\n line ends) in one edit (one undo): only the part that
+        differs; the member Attribute lines of new go aside (attrlines: the window does not show them, Phase 63c)"""
         ed = cw.editor
-        raw = cw.text()                         # the line ends of the text (CR LF from VB6 files)
+        raw = cw.shown_text()                   # the line ends of the text (CR LF from VB6 files)
         eol = "\r\n" if "\r\n" in raw else "\n" if "\n" in raw else \
             "\r\n" if ed.SendScintilla(S.SCI_GETEOLMODE) == S.SC_EOL_CRLF else "\n"
-        old_b = ed.get_bytes()
-        new_b = new.replace("\n", eol).encode("utf-8")
-        p = 0
-        while p < len(old_b) and p < len(new_b) and old_b[p] == new_b[p]:
-            p += 1
-        q = 0
-        while q < len(old_b) - p and q < len(new_b) - p and old_b[-1 - q] == new_b[-1 - q]:
-            q += 1
-        if p == len(old_b) == len(new_b):
+        cw.commit()
+        lit = list(getattr(cw.module, "_lb_literal_attrs", None) or ()) + \
+            [x.rstrip("\r") for x in raw.split("\n") if attrlines.is_attr(x)]   # (Attribute lines typed as code stay)
+        shown, groups = attrlines.split(new.replace("\r\n", "\n"), lit)
+        old_groups = cw.groups()
+        if groups != old_groups:
+            cw.module.dirty = True
+        # the lines that differ, whole (Phase 63c: by lines, not bytes - the text has the line ends of its file and
+        # CR LF where Enter was typed; compared by bytes, a text of both kinds was replaced from its first line on, and
+        # the breakpoints and bookmarks of the window went to its first line)
+        ol = raw.split("\n")
+        a = 0
+        while a < len(ol) and a < len(shown) and ol[a].rstrip("\r") == shown[a]:
+            a += 1
+        if a == len(ol) == len(shown):
+            if groups != old_groups:
+                cw._set_groups(groups)
+                self.update_tab_title(cw)
+                self.update_tree_marks()
             return
-        ed.SendScintilla(S.SCI_BEGINUNDOACTION)
-        ed.replace_range(p, len(old_b) - q, new_b[p:len(new_b) - q])
-        ed.SendScintilla(S.SCI_ENDUNDOACTION)
+        b = 0
+        while b < len(ol) - a and b < len(shown) - a and ol[-1 - b].rstrip("\r") == shown[-1 - b]:
+            b += 1
+        mid = shown[a:len(shown) - b]
+        start = ed.line_start(a) if a < ed.line_count() else ed.length()
+        if b:
+            end = ed.line_start(len(ol) - b)
+            repl = "".join(x + eol for x in mid)
+        else:
+            end = ed.length()
+            repl = eol.join(mid)
+            if a >= len(ol) and mid:                # (lines after the last one: after a line end)
+                repl = eol + repl
+        cw._quiet = True
+        try:
+            ed.SendScintilla(S.SCI_BEGINUNDOACTION)
+            ed.replace_range(start, end, repl.encode("utf-8"))
+            ed.SendScintilla(S.SCI_ENDUNDOACTION)
+        finally:
+            cw._quiet = False
+        cw._set_groups(groups)
 
     def procedure_attributes(self):
         """Tools > Procedure Attributes... for the procedures of the active code window (the caret's one first)"""
@@ -4390,7 +4499,7 @@ class MainWindow(QMainWindow):
             return None
         line = cw.editor.line_from_pos(cw.editor.pos())
         start = None
-        for n, _, l0 in codeops.procedures(text):
+        for n, _, l0 in codeops.procedures(cw.shown_text().replace("\r\n", "\n")):
             if l0 <= line:
                 start = n
         m = cw.module
@@ -4456,11 +4565,8 @@ class MainWindow(QMainWindow):
         from . import printing
         m = self._active_module()
 
-        def code_of(mod):
-            sw = self.code_windows.get(mod)
-            if sw is not None and isinstance(sw.widget(), CodeWindow):
-                return sw.widget().text()
-            return mod.code_text()
+        def code_of(mod):                       # (as the code window shows it: VB6 prints no Attribute lines)
+            return self.shown_code(mod)
         if rng == "selection":
             cw = self.current_cw()
             jobs = printing.jobs([], code_of, what, (cw.module, cw.editor.sel_text())) if cw is not None else []
@@ -4513,6 +4619,7 @@ class MainWindow(QMainWindow):
         except ValueError as e:
             return str(e)
         self._set_code_text(cw, new)
+        line = cw.shown_line(line)
         ed.goto_line(line)
         ed.goto_pos(ed.line_end(line))
         ed.setFocus()
@@ -4529,7 +4636,7 @@ class MainWindow(QMainWindow):
         if cw is None:
             return
         ed = cw.editor
-        fl = ed.line_from_pos(ed.pos()) + 1 + cw.module.code_offset()
+        fl = self._file_line(cw.module, ed.line_from_pos(ed.pos()))
         cmd = f"runto {cw.module.name} {fl}"
         if self.runner.state == "break":
             self.ec_then(lambda: self.runner.resume(cmd))
@@ -4566,7 +4673,7 @@ class MainWindow(QMainWindow):
             num, _, text = detail.partition("\t")
             self.runner.error_seen = True
             # VB6 asks End / Debug; here the program waits at the line (Debug) and Run > End ends it
-            where = f" ({module}, line {file_line - m.code_offset()})" if m is not None else ""
+            where = f" ({module}, line {self._editor_line(m, file_line) + 1})" if m is not None else ""
             self.message(f"Run-time error '{num}': {text}{where}", "error",
                          (module, file_line, 0) if m is not None else None, show=True)
             self.message("The program is in break mode at the line of the error: F5 / F8 run the line again, "
@@ -4680,7 +4787,7 @@ class MainWindow(QMainWindow):
             return "", ""
         line = cw.editor.line_from_pos(cw.editor.pos())
         proc = ""
-        for name, kind, l0 in vbmodel.procedures(cw.text()):
+        for name, kind, l0 in vbmodel.procedures(cw.shown_text()):
             if l0 <= line:
                 proc = name
         return cw.module.name, proc
@@ -4794,7 +4901,7 @@ class MainWindow(QMainWindow):
             return
         ed = cw.editor
         line = ed.line_from_pos(ed.pos())
-        fl = line + 1 + cw.module.code_offset()
+        fl = self._file_line(cw.module, line)
 
         def done(ok, text):
             if not ok:

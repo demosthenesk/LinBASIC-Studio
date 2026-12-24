@@ -1,0 +1,188 @@
+K OnConnection
+J ConnectAddIn ActiveProject=Nothing
+J FileControl.ConnectEvents>0=True err=0
+J menu err=0
+J BeforeLoadFile String()(0..0) [P63J.vbp]
+J BeforeLoadFile String()(0..2) [Form1.frm] [Module1.bas] [Class1.cls]
+J AfterNewProject String:P63J
+K OnStartupComplete
+J AfterClick
+J ActiveProject=ProjectTemplate err=0
+J ProjectTemplate.ConnectEvents>0=True err=0
+J FileName=P63J.vbp IsDirty=False err=0
+J Components=Components Count=3 Parent=ProjectTemplate err=0
+J Components(0)=Component
+J  Name=Form1 err=0
+J  FileCount=1 err=0
+J  FileNames(0)=Form1.frm err=0
+J  IsDirty=False err=0
+J  IconState=0 err=0
+J  Parent=Components Application=Application err=0
+J Components(1)=Component
+J  Name=Module1 err=0
+J  FileCount=1 err=0
+J  FileNames(0)=Module1.bas err=0
+J  IsDirty=False err=0
+J  IconState=0 err=0
+J  Parent=Components Application=Application err=0
+J Components(2)=Component
+J  Name=Class1 err=0
+J  FileCount=1 err=0
+J  FileNames(0)=Class1.cls err=0
+J  IsDirty=False err=0
+J  IconState=0 err=0
+J  Parent=Components Application=Application err=0
+J Components(3) err=9
+J Components("Module1")=Component err=0
+J SelectedComponents.Count=1 err=0
+J SelectedComponents(0)=Component Form1 err=0
+J SelectedComponents(1)=Component Form1 err=0
+J ActiveForm err=0
+J  ActiveForm=FormTemplate
+J  ActiveForm Parent=VBProject Application=Application err=0
+J   ActiveForm Properties Properties Count=51 err=0
+J   ActiveForm Properties.Item(0..6)= 0:Name 1:Caption 2:BackColor 3:ForeColor 4:Left 5:Top 6:Width
+J   ActiveForm Properties(Count)=Property err=9
+J   ActiveForm Properties("Name")=Property Parent=Properties err=0
+J   ActiveForm Name=Form1 err=0
+J   ActiveForm Caption=Form1 err=0
+J   ActiveForm Left=105 err=0
+J   ActiveForm Top=105 err=0
+J  ActiveForm ControlTemplates=ControlTemplates Count=4 Parent=FormTemplate err=0
+J  ActiveForm ControlTemplates(0)=ControlTemplate ClassName=VB.CommandButton Container=FormTemplate err=0
+J   ActiveForm.0 Properties Properties Count=33 err=0
+J   ActiveForm.0 Properties.Item(0..6)= 0:Name 1:Caption 2:Index 3:BackColor 4:Left 5:Top 6:Width
+J   ActiveForm.0 Properties(Count)=Property err=9
+J   ActiveForm.0 Properties("Name")=Property Parent=Properties err=0
+J   ActiveForm.0 Name=Command1 err=0
+J   ActiveForm.0 Caption=Command1 err=0
+J   ActiveForm.0 Left=600 err=0
+J   ActiveForm.0 Top=600 err=0
+J   ActiveForm.0 Index=Integer:-1 err=0
+J  ActiveForm ControlTemplates(1)=ControlTemplate ClassName=VB.Label Container=FormTemplate err=0
+J   ActiveForm.1 Properties Properties Count=37 err=0
+J   ActiveForm.1 Properties.Item(0..6)= 0:Name 1:Caption 2:Index 3:BackColor 4:ForeColor 5:Left 6:Top
+J   ActiveForm.1 Properties(Count)=Property err=9
+J   ActiveForm.1 Properties("Name")=Property Parent=Properties err=0
+J   ActiveForm.1 Name=Label1 err=0
+J   ActiveForm.1 Caption=Label1 err=0
+J   ActiveForm.1 Left=600 err=0
+J   ActiveForm.1 Top=1560 err=0
+J   ActiveForm.1 Index=Integer:-1 err=0
+J  ActiveForm ControlTemplates(2)=ControlTemplate ClassName=VB.Menu Container=FormTemplate err=0
+J   ActiveForm.2 Properties Properties Count=11 err=0
+J   ActiveForm.2 Properties.Item(0..6)= 0:Name 1:Index 2:Visible 3:Caption 4:Checked 5:Enabled 6:Shortcut
+J   ActiveForm.2 Properties(Count)=Property err=9
+J   ActiveForm.2 Properties("Name")=Property Parent=Properties err=0
+J   ActiveForm.2 Name=mnuFile err=0
+J   ActiveForm.2 Caption=&File err=0
+J   ActiveForm.2 Index=Integer:-1 err=0
+J  ActiveForm ControlTemplates(3)=ControlTemplate ClassName=VB.Menu Container=ControlTemplate err=0
+J   ActiveForm.3 Properties Properties Count=11 err=0
+J   ActiveForm.3 Properties.Item(0..6)= 0:Name 1:Index 2:Visible 3:Caption 4:Checked 5:Enabled 6:Shortcut
+J   ActiveForm.3 Properties(Count)=Property err=9
+J   ActiveForm.3 Properties("Name")=Property Parent=Properties err=0
+J   ActiveForm.3 Name=mnuOpen err=0
+J   ActiveForm.3 Caption=&Open err=0
+J   ActiveForm.3 Index=Integer:-1 err=0
+J  ActiveForm ControlTemplates(4) err=9
+J  ActiveForm ControlTemplates("Command1")=ControlTemplate err=0
+J  ActiveForm SelectedControlTemplates.Count=1 err=0
+J  ActiveForm SelectedControlTemplates(0)=ControlTemplate err=0
+J ControlTemplates.Add(VB.CommandButton)=ControlTemplate err=0
+J   added Properties Properties Count=33 err=0
+J   added Properties.Item(0..6)= 0:Name 1:Caption 2:Index 3:BackColor 4:Left 5:Top 6:Width
+J   added Properties(Count)=Property err=9
+J   added Properties("Name")=Property Parent=Properties err=0
+J   added Name=Command2 err=0
+J   added Caption=Command2 err=0
+J   added Left=1740 err=0
+J   added Top=1350 err=0
+J   added Index=Integer:-1 err=0
+J AddMenuTemplate(mnuJ)=ControlTemplate err=0
+J  menu ClassName=VB.Menu Name=mnuJ err=0
+J Command1 Caption=Changed Left=720 err=0
+J ControlTemplates.Add(VB.TextBox)=ControlTemplate Name=Text1 err=0
+J ControlTemplates.Add(CommandButton)=ControlTemplate err=0
+J ControlTemplates.Add(VB.NoSuch)=ControlTemplate err=363
+J ControlTemplates.Count=8
+J ActiveForm.InsertFile err=0
+J AddFormTemplate err=0
+J  NewForm=FormTemplate
+J  NewForm Parent=ProjectTemplate Application=Application err=0
+J   NewForm Properties Properties Count=51 err=0
+J   NewForm Properties.Item(0..6)= 0:Name 1:Caption 2:BackColor 3:ForeColor 4:Left 5:Top 6:Width
+J   NewForm Properties(Count)=Property err=9
+J   NewForm Properties("Name")=Property Parent=Properties err=0
+J   NewForm Name=Form2 err=0
+J   NewForm Caption=Form2 err=0
+J   NewForm Left=0 err=0
+J   NewForm Top=0 err=0
+J  NewForm ControlTemplates=ControlTemplates Count=0 Parent=FormTemplate err=0
+J  NewForm ControlTemplates(0) err=9
+J  NewForm ControlTemplates("Command1")=Nothing err=340
+J  NewForm SelectedControlTemplates.Count=0 err=0
+J  NewForm SelectedControlTemplates(0)=Nothing err=9
+J ReadProperty(missing)=? err=5 Invalid procedure call or argument
+J WriteProperty err=0 ReadProperty=J1
+J Component.InsertFile err=0
+J IsDirty=True Components.Count=4
+J DoGetAddFileName String()(0..0) [] Boolean:False
+J BeforeLoadFile String()(0..0) [Extra.bas]
+K AfterAddFile P63J 1 Extra.bas
+J AfterAddFile String:Extra.bas
+K AfterRemoveFile P63J 1 Extra.bas
+J AfterRemoveFile String:Extra.bas
+K RequestWriteFile P63J Form1.frm False
+J RequestWriteFile String:Form1.frm Boolean:False
+K AfterWriteFile P63J 0 Form1.frm 0
+J AfterWriteFile String:Form1.frm Integer:0
+K DoGetNewFileName P63J 0 Form1.frm Form1.frm False
+J DoGetNewFileName Integer:0 String:Form1.frm String:Form1.frm Boolean:False
+K RequestChangeFileName P63J 0 Form1b.frm Form1.frm False
+J RequestChangeFileName Integer:0 String:Form1b.frm String:Form1.frm Boolean:False
+K RequestWriteFile P63J Form1b.frm False
+J RequestWriteFile String:Form1b.frm Boolean:False
+K AfterWriteFile P63J 0 Form1b.frm 0
+J AfterWriteFile String:Form1b.frm Integer:0
+K AfterChangeFileName P63J 0 Form1b.frm Form1.frm
+J AfterChangeFileName Integer:0 String:Form1b.frm String:Form1.frm
+K DoGetNewFileName P63J 0 Form2 Form2 False
+J DoGetNewFileName Integer:0 String:Form2 String:Form2 Boolean:False
+K RequestChangeFileName P63J 0 Form2.frm Form2 False
+J RequestChangeFileName Integer:0 String:Form2.frm String:Form2 Boolean:False
+K RequestWriteFile P63J Form2.frm False
+J RequestWriteFile String:Form2.frm Boolean:False
+K AfterWriteFile P63J 0 Form2.frm 0
+J AfterWriteFile String:Form2.frm Integer:0
+K AfterChangeFileName P63J 0 Form2.frm Form2
+J AfterChangeFileName Integer:0 String:Form2.frm String:Form2
+K RequestWriteFile P63J Module1.bas False
+J RequestWriteFile String:Module1.bas Boolean:False
+K AfterWriteFile P63J 1 Module1.bas 0
+J AfterWriteFile String:Module1.bas Integer:0
+K RequestWriteFile P63J P63J.vbp False
+J RequestWriteFile String:P63J.vbp Boolean:False
+K AfterWriteFile P63J 3 P63J.vbp 0
+J AfterWriteFile String:P63J.vbp Integer:0
+K AfterCloseFile P63J 0 Form2.frm False
+K AfterCloseFile P63J 2 Class1.cls False
+K AfterCloseFile P63J 1 Module1.bas False
+K AfterCloseFile P63J 0 Form1b.frm False
+J AfterCloseFile String()(0..3) [Form1b.frm] [Module1.bas] [Class1.cls] [Form2.frm]
+K AfterCloseFile P63J 3 P63J.vbp False
+J AfterCloseFile String()(0..0) [P63J.vbp]
+J AfterNewProject String:Project1
+J DoGetOpenProjectName String: Boolean:False
+J BeforeLoadFile String()(0..0) [P63J.vbp]
+J BeforeLoadFile String()(0..3) [Form1b.frm] [Module1.bas] [Class1.cls] [Form2.frm]
+J AfterNewProject String:P63J
+K OnBeginShutdown
+K AfterCloseFile P63J 0 Form2.frm False
+K AfterCloseFile P63J 2 Class1.cls False
+K AfterCloseFile P63J 1 Module1.bas False
+K AfterCloseFile P63J 0 Form1b.frm False
+J AfterCloseFile String()(0..3) [Form1b.frm] [Module1.bas] [Class1.cls] [Form2.frm]
+K AfterCloseFile P63J 3 P63J.vbp False
+J AfterCloseFile String()(0..0) [P63J.vbp]
+K OnDisconnection

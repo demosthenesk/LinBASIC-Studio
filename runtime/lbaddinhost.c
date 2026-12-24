@@ -648,6 +648,28 @@ static void value_of(const char *a, VARIANT *v, const AIface *decl)
         V_DISPATCH(v) = id > 0 ? (IDispatch *)&proxy_get(id, tn ? tn + 1 : "", decl)->vtbl : 0;
         break;
     }
+    case 'a': {                                 /* a String() (VB4's FileControl events, Phase 63c): "a:<n>" then each
+                                                   item after a 0x1F; lower bound 0, as VB6 passes it */
+        long n = atol(s);
+        SAFEARRAY *sa = SafeArrayCreateVector(VT_BSTR, 0, (ULONG)(n > 0 ? n : 0));
+        const char *p = strchr(s, 0x1F);
+        for (long i = 0; sa && i < n; i++) {
+            const char *e = p ? strchr(p + 1, 0x1F) : 0;
+            char tmp[1024] = "";
+            if (p) {
+                size_t l = e ? (size_t)(e - p - 1) : strlen(p + 1);
+                if (l >= sizeof tmp) l = sizeof tmp - 1;
+                memcpy(tmp, p + 1, l);
+                tmp[l] = 0;
+            }
+            BSTR w = bstr_of(tmp);
+            SafeArrayPutElement(sa, &i, w);     /* (copies the BSTR) */
+            SysFreeString(w);
+            p = e;
+        }
+        if (sa) { V_VT(v) = VT_ARRAY | VT_BSTR; V_ARRAY(v) = sa; }
+        break;
+    }
     default: break;
     }
 }
@@ -1126,6 +1148,9 @@ static HRESULT vb4_connect_events(AObj *o, VARIANT *v, int n, LONG *cookie)
             o->sink[i] = d;
             o->byname[i] = 1;
             if (cookie) *cookie = (LONG)((o->id << 4) | (i + 1));
+            /* kept while connected (Phase 63c): VB6's FileControl / MenuLine stay when the add-in lets go of the
+               object it connected (gApp.FileControl.ConnectEvents Me) - the IDE's events still find the sink */
+            InterlockedIncrement(&o->ref);
             return S_OK;
         }
     IDispatch_Release(d);
@@ -1143,6 +1168,7 @@ static HRESULT vb4_disconnect_events(AObj *o, VARIANT *v, int n)
     o->sink[i] = 0;
     o->byname[i] = 0;
     IDispatch_Release(d);
+    obj_release(o);                             /* (the reference ConnectEvents kept) */
     return S_OK;
 }
 

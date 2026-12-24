@@ -1,0 +1,17 @@
+I start Caption HelpContextID=5 Description=Title Text StandardMethod=-518 UIDefault=True PropertyPage=
+I start Item HelpContextID=0 StandardMethod=1610809344
+I after Description Caption HelpContextID=0 Description=New caption StandardMethod=-518 UIDefault=True PropertyPage=
+I after Description Item HelpContextID=0 StandardMethod=1610809344
+I after StandardMethod -1 Caption HelpContextID=0 Description=New caption StandardMethod=-1 UIDefault=True PropertyPage=
+I after StandardMethod -1 Item HelpContextID=0 StandardMethod=1610809344
+I after UIDefault False Caption HelpContextID=0 Description=New caption StandardMethod=1745027072 UIDefault=False PropertyPage=
+I after UIDefault False Item HelpContextID=0 StandardMethod=1610809345
+I after PropertyPage Caption HelpContextID=0 Description=New caption StandardMethod=1745027072 UIDefault=False PropertyPage=Page1
+I after PropertyPage Item HelpContextID=0 StandardMethod=1610809345
+I after Item HelpContextID 8 Caption HelpContextID=0 Description=New caption StandardMethod=1745027072 UIDefault=False PropertyPage=Page1
+I after Item HelpContextID 8 Item HelpContextID=8 StandardMethod=1610809345
+I after Item StandardMethod 0 Caption HelpContextID=0 Description=New caption StandardMethod=1745027072 UIDefault=False PropertyPage=Page1
+I after Item StandardMethod 0 Item HelpContextID=8 StandardMethod=0
+I after Item StandardMethod -1 Caption HelpContextID=0 Description=New caption StandardMethod=1745027072 UIDefault=False PropertyPage=Page1
+I after Item StandardMethod -1 Item HelpContextID=8 StandardMethod=-1
+I end err=0

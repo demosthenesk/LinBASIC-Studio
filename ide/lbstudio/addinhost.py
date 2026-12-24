@@ -153,6 +153,8 @@ def load_addin(main, progid, mode=CM_AFTERSTARTUP, update=True):
             if not hasattr(main, "addin_hosts"):
                 main.addin_hosts = {}
             main.addin_hosts[progid.lower()] = h
+            install_file_hook(main)             # (VB4's FileControl events, Phase 63c)
+            h.snap = Snap() if mode in (CM_STARTUP, CM_COMMANDLINE) else Snap.of(main)
             return h
     if not hasattr(main, "addin_hosts"):
         main.addin_hosts = {}
@@ -176,8 +178,11 @@ def load_addin(main, progid, mode=CM_AFTERSTARTUP, update=True):
 
 
 def startup_update(h):
-    """an add-in loaded on startup: OnAddInsUpdate, then the events of the projects loading"""
+    """an add-in loaded on startup: OnAddInsUpdate, then the events of the projects loading (a VB4-style add-in:
+    BeforeLoadFile / AfterNewProject of the project of the command line, after its ConnectAddIn - VB6 oracle DEV-63c)"""
     if getattr(h, "vb4", False):
+        h.hide_projects = False
+        sync(h)
         return
     try:
         if h.running():
@@ -384,8 +389,9 @@ def _sync_once(h):
     h.snap = new
     changed = False
     projs = new.projects
-    sel_done = False
-    act_done = False
+    sel_done = getattr(h, "_sel_pre", False)    # (projects that went: done for all the add-ins at once - _gone_all)
+    act_done = getattr(h, "_act_pre", False)
+    h._sel_pre = h._act_pre = False
     # projects that went: ItemRemoved, the References, the new active one, the files closed (oracle evlog)
     for p in old.projects:
         if p in projs:
@@ -401,8 +407,10 @@ def _sync_once(h):
         for m, _ in reversed(old.comps.get(id(p), [])):
             if m.path and os.path.exists(m.path):
                 fire(h, "FileControlEvents", "AfterCloseFile", p, ("p", p), vbide.file_type(m), m.path, bool(m.dirty))
+        vb4_closed(h, p, [m for m, _ in old.comps.get(id(p), [])], before_vbp=True)
         if p.path:
             fire(h, "FileControlEvents", "AfterCloseFile", p, ("p", p), vbide.FT_PROJECT, p.path, bool(p.any_dirty()))
+        vb4_closed(h, p, [], before_vbp=False)
     # projects that came: (opened from a file: ItemRenamed "") the components, ItemAdded
     for p in projs:
         if p in old.projects:
@@ -414,6 +422,7 @@ def _sync_once(h):
         for m in p.modules:
             fire(h, "VBComponentsEvents", "ItemAdded", p, ("c", m))
         fire(h, "VBProjectsEvents", "ItemAdded", None, ("p", p))
+        vb4_opened(h, p)
         if p is new.active:
             act_done = True                     # (a new project is the active one without ItemActivated)
         if new.selected is not None and new.selected in p.modules:
@@ -546,9 +555,71 @@ def make_begin(main):
         fire_all(main, "VBBuildEvents", "BeginCompile", None, NOTHING)
 
 
-def sync_all(main):
-    if getattr(main, "_addin_hold", 0):
+def _project_closed(holders, p, refs_of, mods, active=None, activated=None):
+    """a project that went, for the add-ins that saw it, all at once: each one's ItemRemoved, its References' and the
+    new active project's ItemActivated, then the files closed event by event across the add-ins (VB6 oracle DEV-63c
+    ora63j: each add-in's AfterCloseFile of a file in turn, the VB4 add-in's AfterCloseFile of them all, then the .vbp's)"""
+    for h in holders:
+        fire(h, "VBProjectsEvents", "ItemRemoved", None, ("p", p))
+        for line in refs_of(h):
+            fire(h, "ReferencesEvents", "ItemRemoved", p, ("r", line))
+        if active is not None and activated is not None and activated(h) and not getattr(h, "_act_pre", False):
+            fire(h, "VBProjectsEvents", "ItemActivated", None, ("p", active))
+            h._act_pre = True
+        h._sel_pre = True                       # (VB6: no ItemSelected when a project goes)
+    for m in reversed(mods):
+        if m.path and os.path.exists(m.path):
+            for h in holders:
+                fire(h, "FileControlEvents", "AfterCloseFile", p, ("p", p), vbide.file_type(m), m.path, bool(m.dirty))
+    for h in holders:
+        vb4_closed(h, p, mods, before_vbp=True)
+    if p.path:
+        for h in holders:
+            fire(h, "FileControlEvents", "AfterCloseFile", p, ("p", p), vbide.FT_PROJECT, p.path, bool(p.any_dirty()))
+    for h in holders:
+        vb4_closed(h, p, [], before_vbp=False)
+
+
+def _gone_all(main):
+    """the projects that went since the add-ins last saw the IDE (New Project, Open Project, Remove Project): their
+    events for all the add-ins at once (_project_closed); the add-ins' pictures then without them"""
+    hs = [h for h in hosts(main) if not getattr(h, "syncing", False) and not getattr(h, "hide_projects", False)
+          and getattr(h, "snap", None) is not None]
+    cur = ide_projects(main)
+    gone = []
+    for h in hs:
+        for p in h.snap.projects:
+            if p not in cur and p not in gone:
+                gone.append(p)
+    if not gone or getattr(main, "_addin_gone_busy", False):
         return
+    active = getattr(main, "project", None)
+    jobs = []
+    for p in gone:                              # (out of the pictures first: an add-in that changes the IDE from its
+        holders = [h for h in hs if p in h.snap.projects]          # event syncs again)
+        mods = [m for m, _ in holders[0].snap.comps.get(id(p), [])]
+        refs = {id(h): list(h.snap.refs.get(id(p), [])) for h in holders}
+        wasact = {id(h): (active is not None and active in h.snap.projects and active is not h.snap.active)
+                  for h in holders}
+        for h in holders:
+            sn = h.snap
+            sn.projects = [x for x in sn.projects if x is not p]
+            for d_ in (sn.pnames, sn.comps, sn.refs):
+                d_.pop(id(p), None)
+        jobs.append((p, holders, mods, refs, wasact))
+    main._addin_gone_busy = True
+    try:
+        for p, holders, mods, refs, wasact in jobs:
+            _project_closed(holders, p, lambda h, r=refs: r.get(id(h), []), mods,
+                            active, lambda h, w=wasact: w.get(id(h), False))
+    finally:
+        main._addin_gone_busy = False
+
+
+def sync_all(main):
+    if getattr(main, "_addin_hold", 0) or getattr(main, "_addin_gone_busy", False):
+        return                                  # (inside the closing events: the rest after them)
+    _gone_all(main)
     for h in hosts(main):
         sync(h)
 
@@ -579,9 +650,71 @@ def api_change(main):
 
 
 def file_event(main, name, project, *args):
-    """a FileControlEvents event for every add-in; True when one of them cancelled it (Cancel / CancelDefault)"""
+    """a FileControlEvents event for every add-in; True when one of them cancelled it (Cancel / CancelDefault). Then its
+    twin of VB4's FileControl for the VB4-style add-ins (VB6 oracle DEV-63c ora63j: right after the VB5/6 event, without
+    the project - and AfterWriteFile, AfterAddFile, AfterRemoveFile without the file type)"""
     backs = fire_all(main, "FileControlEvents", name, project, ("p", project), *args)
+    conv = VB4_FILE_ARGS.get(name)
+    if conv is not None:
+        backs += vb4_all(main, name, *conv(*args))
     return any(bool(b[-1]) for b in backs if b)
+
+
+# ---------------------------------------------------------------- VB4's FileControl events (Phase 63c)
+# VB6 fires them for a VB4-style add-in on the object it gave FileControl.ConnectEvents (lbaddinhost.exe calls its
+# methods by name), each right after the VB5/6 FileControlEvents event it matches (VB6 oracle DEV-63c ora63j,
+# logj-s2-vb6.txt); VB4's own: BeforeLoadFile (the .vbp, then its files, on opening a project; the file of Add File),
+# DoGetAddFileName before the Add File dialog, DoGetOpenProjectName before the Open Project dialog, AfterNewProject
+# (a project opened or new), AfterCloseFile with the project's files in one String() (and the .vbp's alone).
+VB4_FILE_ARGS = {
+    "DoGetNewFileName": lambda ft, new, old, cancel: (ft, new, old, cancel),
+    "RequestChangeFileName": lambda ft, new, old, cancel: (ft, new, old, cancel),
+    "RequestWriteFile": lambda fn, cancel: (fn, cancel),
+    "AfterWriteFile": lambda ft, fn, result: (fn, result),
+    "AfterChangeFileName": lambda ft, new, old: (ft, new, old),
+    "AfterAddFile": lambda ft, fn: (fn,),
+    "AfterRemoveFile": lambda ft, fn: (fn,),
+}
+
+
+def vb4_fire(h, name, *args):
+    """a VB4 FileControl event for one VB4-style add-in; the values it gave back (ByRef Cancel ...) or None"""
+    if not getattr(h, "vb4", False) or not h.running():
+        return None
+    try:
+        return h.fire_event(h.vbe.wrap(vbide.FileControl, h.main), name, *args)
+    except AddInError as e:
+        h.main.addin_error(h.info, f"{e.description} ({e.number})")
+        return None
+
+
+def vb4_all(main, name, *args):
+    return [b for b in (vb4_fire(h, name, *args) for h in hosts(main)) if b is not None]
+
+
+def vb4_opened(h, p):
+    """a project opened (or made): BeforeLoadFile of its .vbp, then of its files, AfterNewProject"""
+    if not getattr(h, "vb4", False):
+        return
+    if p.path and os.path.exists(p.path):
+        vb4_fire(h, "BeforeLoadFile", [p.path])
+        files = [m.path for m in p.modules if m.path]
+        if files:
+            vb4_fire(h, "BeforeLoadFile", files)
+    vb4_fire(h, "AfterNewProject", p.name)
+
+
+def vb4_closed(h, p, mods, before_vbp):
+    """a project closed: AfterCloseFile of its files (saved ones, in the project's order) - before the .vbp's VB5/6
+    event - then of its .vbp"""
+    if not getattr(h, "vb4", False):
+        return
+    if before_vbp:
+        files = [m.path for m in mods if m.path and os.path.exists(m.path)]
+        if files:
+            vb4_fire(h, "AfterCloseFile", files)
+    elif p.path:
+        vb4_fire(h, "AfterCloseFile", [p.path])
 
 
 def _file_hook(event, project, m, target):
@@ -593,6 +726,10 @@ def _file_hook(event, project, m, target):
         return True
     ft = vbide.file_type(m) if m is not None else vbide.FT_PROJECT
     name = m.name if m is not None else project.name
+    obj = m if m is not None else project
+    old = getattr(obj, "_lb_old_path", None)    # (Save File As of a saved file: its old file - Phase 63c)
+    if old:
+        name = old
     if event == "before":
         obj = m if m is not None else project     # never written (a new one), even if a file of its name is there
         new = getattr(obj, "never_saved", False) or not os.path.exists(target)
@@ -608,6 +745,7 @@ def _file_hook(event, project, m, target):
         file_event(main, "AfterWriteFile", project, ft, target, 0)
         if getattr(m if m is not None else project, "_lb_was_new", False):
             file_event(main, "AfterChangeFileName", project, ft, target, name)
+        obj._lb_old_path = None
     return True
 
 
@@ -623,17 +761,20 @@ def install_file_hook(main):
 def close_events(main):
     """the IDE closes (after OnBeginShutdown and its question): for each project ItemRemoved, its References, its
     files closed (VB6, oracle evlog-vb6-shutdown1)"""
-    for h in hosts(main):
-        snap = getattr(h, "snap", None) or Snap.of(main)
-        for p in snap.projects:
-            fire(h, "VBProjectsEvents", "ItemRemoved", None, ("p", p))
-            for line in snap.refs.get(id(p), []):
-                fire(h, "ReferencesEvents", "ItemRemoved", p, ("r", line))
-            for m, _ in reversed(snap.comps.get(id(p), [])):
-                if m.path and os.path.exists(m.path):
-                    fire(h, "FileControlEvents", "AfterCloseFile", p, ("p", p), vbide.file_type(m), m.path, bool(m.dirty))
-            if p.path:
-                fire(h, "FileControlEvents", "AfterCloseFile", p, ("p", p), vbide.FT_PROJECT, p.path, bool(p.any_dirty()))
+    hs = hosts(main)
+    for h in hs:
+        if getattr(h, "snap", None) is None:
+            h.snap = Snap.of(main)
+    order = []
+    for h in hs:
+        for p in h.snap.projects:
+            if p not in order:
+                order.append(p)
+    for p in order:                             # (all the add-ins at once, event by event - VB6 oracle DEV-63c ora63j)
+        holders = [h for h in hs if p in h.snap.projects]
+        _project_closed(holders, p, lambda h: h.snap.refs.get(id(p), []),
+                        [m for m, _ in holders[0].snap.comps.get(id(p), [])])
+    for h in hs:
         h.snap = Snap()
 
 
@@ -1036,10 +1177,14 @@ class AddInHost(QObject):
             return f"o:{self.ref(v)}:{v.typename()}"
         if isinstance(v, bool):
             return "b:1" if v else "b:0"
+        if isinstance(v, vbide.Short):          # (an Integer: VT_I2)
+            return f"h:{int(v)}"
         if isinstance(v, int):
             return f"i:{v}" if -2 ** 31 <= v < 2 ** 31 else f"d:{v}"
         if isinstance(v, float):
             return f"d:{v!r}"
+        if isinstance(v, (list, tuple)):        # a String() (VB4's FileControl events, Phase 63c)
+            return f"a:{len(v)}" + "".join("\x1f" + str(x) for x in v)
         return "s:" + str(v)
 
     def dec(self, a):

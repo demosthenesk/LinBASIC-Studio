@@ -101,6 +101,15 @@ checked in the files the IDE writes and in the program it runs.
                lines, the attributes following their member); VB4's add-in objects, PasteFace / CopyFace, the tool
                windows' places, VBBuildEvents; on Windows the oracle add-ins of comaddin63b/ in one shared
                lbaddinhost.exe (AddIn.Object across add-ins, a VB4-style add-in) - their logs as VB6 wrote them (DEV-63b)
+    t_codewin63c  Phase 63c: the code window hides the member Attribute lines as VB6's (the line map: breakpoints,
+               bookmarks, compile errors, the debugger, a code pane, Add Procedure) and edits move them as VB6's code
+               window does (VB6 oracle DEV-63c cw1: codewin63c/vb6)
+    t_vb4tpl63c  Phase 63c: VB4's FileControl events of the IDE's flows (VB6's log: vb4tpl63c/logj-vb6.txt) and VB4's
+               ProjectTemplate / FormTemplate / ControlTemplate (VB6 oracle DEV-63c ora63j: vb4tpl63c/ora63j, built
+               by VB6 on the VM only)
+    t_dispid63c  Phase 63c: Member.StandardMethod numbered as VB6 (together, lazily - VB6 oracle DEV-63b ora63i)
+    t_vb4ev63cw  Phase 63c (Windows): the oracle add-in LbOra63J (VB4-style Connector + Connect) in lbaddinhost.exe
+               through VB6's steps - its log as VB6 wrote it (vb4tpl63c/logj-vb6.txt)
 
     python3 tests/ide/run_tests.py [names...]
 """
@@ -3971,9 +3980,10 @@ def t_procattr83(d):
     assert dlg.apply_btn.isEnabled()
     dlg._apply()
     assert "Attribute Run.VB_UserMemId = 0" in cw.text()
-    ed.undo()                                   # one undo for Apply
-    assert "Attribute Run" not in cw.text()
-    ed.redo()
+    # (the code window does not show the attribute lines, as VB6's: Apply leaves the code it shows as it was, and
+    # Undo does not take it back - VB6 the same, DEV-63c)
+    assert "Attribute" not in ed.text() and ed.text().replace("\r\n", "\n") == ED2_SRC
+    assert not ed.isUndoAvailable() or ed.text().replace("\r\n", "\n") == ED2_SRC
     dlg.name.setCurrentIndex(1)                 # Hidden
     dlg.flag_boxes["hide"].setChecked(True)
     dlg.name.setCurrentIndex(2)                 # Caption: Hidden is applied on the way
@@ -12753,10 +12763,10 @@ def t_codemodule63b(d):
         s = cm.get_codepane().call_getselection(0, 0, 0, 0).back
         out.append(f"A GetSelection {s[0]},{s[1]}-{s[2]},{s[3]} TopLine={cm.get_codepane().get_topline()} "
                    "CountOfVisibleLines>0=True")
-        # (the code window shows the attribute lines: the selection is on the text's line of VB6's line 15)
+        # (the code window hides the attribute lines as VB6's, Phase 63c: VB6's line 15 is the window's line 15)
         cw = w.code_windows[cm.m].widget()
-        assert cw.editor.getSelection()[0] == cm.full_index(body + 1) and \
-            cw.editor.text(cm.full_index(body + 1)).strip() == "Foo = i * 2", cw.editor.getSelection()
+        assert cw.editor.getSelection()[0] == body and \
+            cw.editor.text(body).strip() == "Foo = i * 2", cw.editor.getSelection()
         cb = comps["ClassB"]
         cm = cb.get_codemodule()
         cm.call_insertlines(cm.get_procbodyline("Foo", 0) + 1, "    ' ins1")
@@ -13032,7 +13042,536 @@ def t_comaddin63bw(d):
                 f.write(ini_text)
 
 
-TESTS = {"t_comaddin63bw": t_comaddin63bw, "t_codemodule63b": t_codemodule63b, "t_addins63b": t_addins63b, "t_comaddin63": t_comaddin63, "t_members63": t_members63, "t_comaddin63w": t_comaddin63w, "t_msaddins63w": t_msaddins63w, "t_frx62": t_frx62, "t_ax62w": t_ax62w, "t_axreg62w": t_axreg62w, "t_dhtml61": t_dhtml61, "t_dhtml61w": t_dhtml61w, "t_udoc61w": t_udoc61w, "t_dhtml61w64": t_dhtml61w64, "t_vcm60": t_vcm60, "t_vcm60b": t_vcm60b, "t_vmod60": t_vmod60, "t_vmod60b": t_vmod60b, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
+def t_codewin63c(d):
+    """Phase 63c (every system): the code window hides the members' Attribute lines as VB6's does (the module's text,
+    the file, keep them) and maps its lines to the file's for the compiler, the debugger, breakpoints, bookmarks, a
+    code pane; an edit moves them as VB6's code window does (VB6 oracle DEV-63c cw1, codewin63c/vb6/ClassC*.cls): a
+    line added, a procedure cut and pasted (they go), a header renamed and renamed back (kept), a header's scope
+    changed (kept), a procedure deleted and brought back by Undo (they go), a Property Get deleted (under its Let),
+    Procedure Attributes (Undo does not take it back), a procedure dragged (they go), cut and pasted in place (they
+    go), a header renamed (they follow the new name); Tools > Options shows them again"""
+    from lbstudio import vbide, attrlines
+    pd = os.path.join(d, "cw")
+    shutil.copytree(os.path.join(HERE, "codewin63c", "proj"), pd)
+    w = MainWindow()
+    w.show()
+    try:
+        assert w.open_project(os.path.join(pd, "P63CW.vbp"))
+        p = w.project
+
+        def cwin(n):
+            m = p.module(f"ClassC{n}")
+            cw = w.open_code(m)
+            app.processEvents()
+            return m, cw, cw.editor
+
+        def ev():
+            for _ in range(3):
+                app.processEvents()
+
+        def sel_lines(ed, a, b):                # VB6: from the start of line a, Shift+Down to the start of line b
+            ed.set_sel(ed.line_start(a), ed.line_start(b))
+            ev()
+
+        def key(ed, msg):
+            ed.SendScintilla(msg)
+            ev()
+
+        def goto(ed, pos):
+            ed.goto_pos(pos)
+            ev()
+
+        def typed(ed, text):
+            ed.replaceSelectedText(text)
+            ev()
+
+        # the window: no Attribute line; the module's text and the line map
+        m1, cw, ed = cwin(1)
+        assert "Attribute" not in ed.text() and ed.lines() == 18, (ed.lines(), ed.text())
+        assert ed.text(4).startswith("Public Function Foo") and "Attribute Foo.VB_Description" in cw.text()
+        assert cw.full_line(4) == 6 and cw.shown_line(7) == 4 and cw.full_line(9) == 14, cw.groups()
+        assert w.shown_code(m1) == ed.text() and "Attribute" in m1.code_text()
+        # C1: a line added at the end (VB6: Ctrl+End - its code window has an empty line after the last one -, Enter, a
+        # comment; here the window ends with the last line: Enter twice)
+        goto(ed, ed.length())
+        key(ed, S.SCI_NEWLINE)
+        key(ed, S.SCI_NEWLINE)
+        typed(ed, "' c1")
+        # C2: Bar cut and pasted at the end
+        m, cw2, ed = cwin(2)
+        sel_lines(ed, 8, 12)
+        key(ed, S.SCI_CUT)
+        goto(ed, ed.length())
+        key(ed, S.SCI_NEWLINE)                  # (VB6's empty line at the end)
+        key(ed, S.SCI_PASTE)
+        assert "Bar" not in "".join(a for v in cw2.groups().values() for a in v)
+        # C3: Bar renamed Baz (the caret leaves the line), then Bar again
+        m, cw3, ed = cwin(3)
+        goto(ed, ed.line_end(8) - 2)
+        key(ed, S.SCI_DELETEBACK)
+        typed(ed, "z")
+        key(ed, S.SCI_LINEDOWN)
+        assert "Attribute Baz.VB_Description" in cw3.text(), cw3.text()
+        key(ed, S.SCI_LINEUP)
+        goto(ed, ed.line_end(8) - 2)
+        key(ed, S.SCI_DELETEBACK)
+        typed(ed, "r")
+        key(ed, S.SCI_LINEDOWN)
+        # C4: Public Function Foo -> Friend Function Foo
+        m, cw4, ed = cwin(4)
+        ed.set_sel(ed.line_start(4), ed.line_start(4) + 7)
+        typed(ed, "Friend ")
+        key(ed, S.SCI_LINEDOWN)
+        # C5: Bar deleted, then Undo
+        m, cw5, ed = cwin(5)
+        sel_lines(ed, 8, 12)
+        key(ed, S.SCI_CLEAR)
+        ed.undo()
+        ev()
+        assert ed.text(8).startswith("Public Sub Bar") and "Attribute Bar" not in cw5.text()
+        # C6: Property Get Caption deleted - its attributes go under the Let (VB6 re-test: vb6/ClassC6-delget.cls is VB6's
+        # file of that edit, made on another copy of the class); then Undo: the Get comes back without them (cw1: VB6's
+        # Undo of that deletion - vb6/ClassC6.cls)
+        m6, cw6, ed = cwin(6)
+        sel_lines(ed, 12, 16)
+        key(ed, S.SCI_CLEAR)
+        want = open(os.path.join(HERE, "codewin63c", "vb6", "ClassC6-delget.cls"), newline="").read()
+        assert cw6.text().replace("\r\n", "\n").rstrip() == \
+            "Option Explicit" + want.replace("\r\n", "\n").split("Option Explicit", 1)[1].rstrip(), cw6.text()
+        ed.undo()
+        ev()
+        # C7: Procedure Attributes (Undo does not take it back)
+        m7, cw7, ed = cwin(7)
+        goto(ed, ed.line_start(5))
+        dlg = w.procedure_attributes_dialog(cw7)
+        assert dlg.cur == "Foo"
+        dlg.desc.setPlainText("new desc")
+        dlg._ok()
+        ed.undo()
+        ev()
+        assert 'Attribute Foo.VB_Description = "new desc"' in cw7.text() and m7.dirty
+        dlg = w.procedure_attributes_dialog(cw7)
+        dlg.desc.setPlainText("third")
+        dlg._ok()
+        # C8: Bar dragged to the end (Scintilla's drag and drop: the selection deleted, then the text inserted)
+        m, cw8, ed = cwin(8)
+        sel_lines(ed, 8, 12)
+        text = ed.sel_text()
+        ed.SendScintilla(S.SCI_BEGINUNDOACTION)
+        ed.replace_range(ed.line_start(8), ed.line_start(12), "")
+        ed.replace_range(ed.length(), ed.length(), "\r\n" + text)
+        ed.SendScintilla(S.SCI_ENDUNDOACTION)
+        ev()
+        # C9: Bar cut and pasted in its place
+        m, cw9, ed = cwin(9)
+        sel_lines(ed, 8, 12)
+        key(ed, S.SCI_CUT)
+        key(ed, S.SCI_PASTE)
+        # C10: Bar renamed Baz
+        m, cw10, ed = cwin(10)
+        goto(ed, ed.line_end(8) - 2)
+        key(ed, S.SCI_DELETEBACK)
+        typed(ed, "z")
+        key(ed, S.SCI_LINEDOWN)
+        assert w.save_project()
+        bad = []
+        for n in range(1, 11):
+            got = open(os.path.join(pd, f"ClassC{n}.cls"), newline="").read()
+            want = open(os.path.join(HERE, "codewin63c", "vb6", f"ClassC{n}.cls"), newline="").read()
+            # (VB6 keeps an empty line more at the end after a paste on its last line - C2, C8: not compared)
+            if got.rstrip("\r\n") != want.rstrip("\r\n"):
+                bad.append((n, got, want))
+        assert not bad, [(n, g[len(g) // 2:]) for n, g, _ in bad]
+        # the line map: breakpoints (the program gets the file's line), bookmarks, compile errors, a code pane
+        m, cw, ed = cwin(1)
+        goto(ed, ed.line_start(9))              # "    Count = Count + 1"
+        w.toggle_breakpoint()
+        fl = 14 + 1 + m.code_offset()
+        assert ("ClassC1", fl) in w.breakpoint_list() and w._editor_line(m, fl) == 9, w.breakpoint_list()
+        assert w._editor_line(m, fl - 1) == 8 and w._editor_line(m, fl - 2) == 8     # (Bar's attribute lines: its header)
+        w.toggle_code_bookmark()
+        assert w._bookmarks(m) == [9] and w._code_lines(m)[9] == "    Count = Count + 1"
+        goto(ed, 0)
+        w.on_compile_error(m.rel, fl, 5, "Variable not defined")
+        assert ed.line_from_pos(ed.pos()) == 9 and "(10, 5)" in w.output.toPlainText(), w.output.toPlainText()[-300:]
+        vbe = vbide.VBE(w)
+        pane = vbe.wrap(vbide.CodePane, m)
+        pane.call_setselection(10, 5, 10, 10)
+        assert ed.getSelection() == (9, 4, 9, 9), ed.getSelection()
+        s = pane.call_getselection(0, 0, 0, 0).back
+        assert (s[0], s[1], s[2], s[3]) == (10, 5, 10, 10), s
+        assert vbe.wrap(vbide.CodeModule, m).get_lines(10, 1) == "    Count = Count + 1"
+        # Add Procedure: the caret in the new procedure (the window's line)
+        assert w.apply_add_procedure(cw, "NewOne", "Sub", "Public", False) is None
+        ln = ed.line_from_pos(ed.pos())
+        assert "Sub NewOne" in ed.text(ln - 1) + ed.text(ln), (ln, ed.text())
+        # Tools > Options > Show member Attribute lines: the window shows them, the marks stay on their lines
+        w.S["code_show_attributes"] = True
+        w.apply_show_attributes()
+        assert "Attribute Foo.VB_Description" in ed.text() and w._breakpoints(m) == {14} and \
+            ed.text(14).strip() == "Count = Count + 1", (w._breakpoints(m), ed.text())
+        assert ("ClassC1", fl) in w.breakpoint_list()
+        w.S["code_show_attributes"] = False
+        w.apply_show_attributes()
+        assert "Attribute" not in ed.text() and w._breakpoints(m) == {9} and w._bookmarks(m) == [9]
+        w.clear_breakpoints()
+        # the debugger: a breakpoint after a member with attributes, F8 - the yellow line on the window's lines
+        mod = p.module("Module1")
+        mcw = w.open_code(mod)
+        w._set_code_text(mcw, "Option Explicit\n\nPublic Function Twice(ByVal n As Long) As Long\n"
+                              "Attribute Twice.VB_Description = \"twice\"\n    Twice = n * 2\nEnd Function\n\n"
+                              "Sub Main()\n    Dim x As Long\n    x = Twice(2)\n    Debug.Print x\nEnd Sub\n")
+        med = mcw.editor
+        assert med.text(7).strip() == "Dim x As Long" and "Attribute" not in med.text(), med.text()
+        goto(med, med.line_start(8))
+        w.toggle_breakpoint()
+        assert w.save_project()
+        assert "Attribute Twice.VB_Description" in open(os.path.join(pd, "Module1.bas")).read()
+        breaks = []
+        w.runner.broke.connect(lambda mo, ln, why, det: breaks.append((mo, ln, why)))
+        w.run_start()
+        t0 = time.time()
+        while time.time() - t0 < 90 and not (breaks and w.runner.state == "break"):
+            app.processEvents()
+            time.sleep(0.02)
+        assert breaks and breaks[0][1] == 9 + 1 + mod.code_offset() and w.break_at == (mod, 8), (breaks, w.break_at,
+                                                                                                  w.output.toPlainText())
+        n0 = len(breaks)
+        w.debug_step("step")
+        t0 = time.time()
+        while time.time() - t0 < 60 and not (len(breaks) > n0 and w.runner.state == "break"):
+            app.processEvents()
+            time.sleep(0.02)
+        assert w.break_at == (mod, 3) and breaks[-1][1] == 4 + 1 + mod.code_offset(), (breaks, w.break_at)   # (in Twice)
+        w.run_end()
+        wait(w)
+    finally:
+        done(w)
+
+
+def t_vb4tpl63c(d):
+    """Phase 63c (every system): what VB6 gives a VB4-style add-in (VB6 oracle DEV-63c ora63j, vb4tpl63c/logj-vb6.txt):
+    VB4's FileControl events, each after its VB5/6 twin (the IDE's flows: a project loaded at startup, Add File, Remove,
+    Save, Save As, a project saved, New Project, Open Project, the IDE closing - the same events and arguments as VB6's
+    log, by the object the add-in gave ConnectEvents); ProjectTemplate (Components from 0, FileNames from 0,
+    SelectedComponents, ActiveForm), FormTemplate / ControlTemplates / ControlTemplate / SelectedControlTemplates
+    (from 0, menus too, VB6's order of the properties), ControlTemplates.Add in the middle of the form, AddMenuTemplate,
+    AddFormTemplate, InsertFile"""
+    from lbstudio import vbide, addinhost as AH
+    pd = os.path.join(d, "proj63j")
+    shutil.copytree(os.path.join(HERE, "vb4tpl63c", "proj63j"), pd)
+    sig = {"AfterAddFile": "S", "AfterChangeFileName": "ISS", "AfterCloseFile": "A", "AfterWriteFile": "SI",
+           "AfterRemoveFile": "S", "BeforeLoadFile": "A", "DoGetAddFileName": "AB", "DoGetNewFileName": "ISSB",
+           "DoGetOpenProjectName": "SB", "RequestChangeFileName": "ISSB", "RequestWriteFile": "SB",
+           "AfterNewProject": "S"}
+
+    def fo(s):
+        return str(s).replace("\\", "/").rsplit("/", 1)[-1]
+
+    def vv(t, v):                               # (as the oracle's VV writes it)
+        if t == "A":
+            return f"String()(0..{len(v) - 1}) " + " ".join(f"[{fo(x)}]" for x in v)
+        return {"S": "String:" + fo(v), "I": f"Integer:{v}", "B": "Boolean:" + ("True" if v else "False")}[t]
+
+    class FakeVB4:                              # (a VB4-style add-in: lbaddinhost.exe calls its methods by name)
+        vb4 = True
+        info = {"com": True, "progid": "LbOra63J.Connector"}
+
+        def __init__(self, main):
+            self.main = main
+            self.vbe = vbide.VBE(main, self)
+            self.log = []
+            self.fc = None
+
+        def running(self):
+            return True
+
+        def fire_event(self, src, name, *args):
+            assert src is self.vbe.wrap(vbide.FileControl, self.main)
+            self.log.append(("J " + name + " " + " ".join(vv(t, a) for t, a in zip(sig[name], args))).rstrip())
+            return list(args)
+
+    w = MainWindow()
+    w.show()
+    try:
+        assert w.open_project(os.path.join(pd, "P63J.vbp"))
+        h = FakeVB4(w)
+        w.addin_hosts = {"lbora63j.connector": h}
+        AH.install_file_hook(w)
+        h.snap = AH.Snap()                      # (connected at startup: the project of the command line after it)
+        AH.startup_update(h)
+        vbe = h.vbe
+        ap = vbe.wrap(vbide.Application, w)
+        p = w.project
+        pt = ap.get_activeproject()
+        # ---- ProjectTemplate (the oracle's AfterClick: the designer of Form1 in front, Command1 selected)
+        f1 = p.module("Form1")
+        dz = w.open_designer(f1)
+        dz.select_control(next(c for c in f1.sf.root.children if c.name == "Command1"))
+        app.processEvents()
+        w.select_in_tree(f1)                    # (VB6: the Project Explorer on Form1, its designer opened from there)
+        cs = pt.get_components()
+        assert cs.get_count() == 3 and cs.get_parent() is pt
+        c0 = cs.call_item(0)
+        assert c0.typename() == "Component" and c0.get_name() == "Form1" and c0.get_filecount() == 1
+        assert fo(c0.get_filenames(0)) == "Form1.frm" and c0.get_isdirty() is False and c0.get_iconstate() == 0
+        assert [cs.call_item(i).get_name() for i in range(3)] == ["Form1", "Module1", "Class1"]
+        for bad in (lambda: cs.call_item(3), lambda: c0.get_filenames(1)):
+            try:
+                bad()
+                raise AssertionError("no error")
+            except vbide.AddInError:
+                pass
+        assert cs.call_item("Module1").get_name() == "Module1"
+        sc = pt.get_selectedcomponents()
+        assert sc.get_count() == 1 and sc.call_item(0).get_name() == "Form1" and sc.call_item(1).get_name() == "Form1", \
+            (sc.items(), w.selected_module(), vbe.get_selectedvbcomponent())
+        af = pt.get_activeform()
+        assert af.typename() == "FormTemplate" and af.get_parent().typename() == "VBProject", af
+        fp = af.get_properties()
+        assert fp.get_count() == 51 and [fp.call_item(i).get_name() for i in range(7)] == \
+            ["Name", "Caption", "BackColor", "ForeColor", "Left", "Top", "Width"], [fp.call_item(i).get_name() for i in range(7)]
+        assert fp.call_item("Name").get_value() == "Form1" and fp.call_item("Caption").get_value() == "Form1"
+        cts = af.get_controltemplates()
+        assert cts.get_count() == 4 and cts.get_parent() is af
+        kids = [cts.call_item(i) for i in range(4)]
+        assert [k.get_classname() for k in kids] == ["VB.CommandButton", "VB.Label", "VB.Menu", "VB.Menu"]
+        assert [k.get_properties().call_item("Name").get_value() for k in kids] == ["Command1", "Label1", "mnuFile", "mnuOpen"]
+        assert kids[0].get_container() is af and kids[3].get_container() is kids[2]
+        order = {0: (33, ["Name", "Caption", "Index", "BackColor", "Left", "Top", "Width"]),
+                 1: (37, ["Name", "Caption", "Index", "BackColor", "ForeColor", "Left", "Top"]),
+                 2: (11, ["Name", "Index", "Visible", "Caption", "Checked", "Enabled", "Shortcut"])}
+        for i, (n, names) in order.items():
+            ps = kids[i].get_properties()
+            got = [ps.call_item(k).get_name() for k in range(7)]
+            assert ps.get_count() == n and got == names, (i, ps.get_count(), got)
+        assert kids[0].get_properties().call_item("Left").get_value() == 600
+        assert cts.call_item("Command1") is kids[0]
+        try:
+            cts.call_item(4)
+            raise AssertionError("Item(4)")
+        except vbide.AddInError as e:
+            assert e.number == 9
+        sel = af.get_selectedcontroltemplates()
+        assert sel.get_count() == 1 and sel.call_item(0) is kids[0]
+        ct = cts.call_add("VB.CommandButton")
+        cp = ct.get_properties()
+        assert cp.call_item("Name").get_value() == "Command2" and cp.call_item("Left").get_value() == 1740 and \
+            cp.call_item("Top").get_value() == 1350, (cp.call_item("Left").get_value(), cp.call_item("Top").get_value())
+        mt = af.call_addmenutemplate("mnuJ", vbide.NOTHING)
+        assert mt.get_classname() == "VB.Menu" and mt.get_properties().call_item("Name").get_value() == "mnuJ"
+        k0 = cts.call_item("Command1")
+        k0.get_properties().call_item("Caption").let_value("Changed")
+        k0.get_properties().call_item("Left").let_value(720)
+        assert k0.get_properties().call_item("Caption").get_value() == "Changed" and \
+            k0.get_properties().call_item("Left").get_value() == 720
+        assert cts.call_add("VB.TextBox").get_properties().call_item("Name").get_value() == "Text1"
+        assert cts.call_add("CommandButton").get_classname() == "VB.CommandButton"
+        try:
+            cts.call_add("VB.NoSuch")
+            raise AssertionError("VB.NoSuch added")
+        except vbide.AddInError as e:
+            assert e.number == 363
+        assert cts.get_count() == 8, cts.get_count()
+        af.call_insertfile(os.path.join(pd, "Ins.txt"))
+        assert "Public Sub FromIns()" in w.code_windows[f1].widget().text() if f1 in w.code_windows else \
+            "Public Sub FromIns()" in f1.code_text()
+        nf = pt.call_addformtemplate()
+        assert nf.typename() == "FormTemplate" and nf.get_parent() is pt and \
+            nf.get_properties().call_item("Name").get_value() == "Form2"
+        assert nf.get_controltemplates().get_count() == 0 and nf.get_selectedcontroltemplates().get_count() == 0
+        try:
+            nf.get_controltemplates().call_item("Command1")
+            raise AssertionError("Command1 on Form2")
+        except vbide.AddInError as e:
+            assert e.number == 340
+        try:
+            pt.call_readproperty("LbOra63J", "Key")
+            raise AssertionError("ReadProperty of nothing")
+        except vbide.AddInError:
+            pass
+        pt.call_writeproperty("LbOra63J", "Key", "J1")
+        assert pt.call_readproperty("LbOra63J", "Key") == "J1"
+        cs.call_item("Module1").call_insertfile(os.path.join(pd, "Ins.txt"))
+        assert pt.get_isdirty() and pt.get_components().get_count() == 4
+        # ---- the FileControl events of the IDE's flows (VB6's log, the same steps)
+        QFileDialog.getOpenFileName = lambda *a, **k: (os.path.join(pd, "Extra.bas"), "")
+        w.add_file()
+        w.select_in_tree(p.module("Extra"))
+        w.remove_module()
+        w.select_in_tree(f1)
+        w.save_file()
+        saves(os.path.join(pd, "Form1b.frm"))
+        w.save_file_as()
+        saves(os.path.join(pd, "Form2.frm"))
+        w.save_project()
+        w.new_project("Exe")
+        QFileDialog.getOpenFileName = lambda *a, **k: (os.path.join(pd, "P63J.vbp"), "")
+        w.open_project_dialog()
+        AH.close_events(w)
+        want = [ln for ln in open(os.path.join(HERE, "vb4tpl63c", "logj-vb6.txt")).read().splitlines()
+                if ln.startswith("J ") and ln.split()[1] in sig]
+        assert h.log == want, "\n".join(f"{'==' if a == b else '!='} {a!r:90} {b!r}" for a, b in
+                                        __import__("itertools").zip_longest(h.log, want))
+    finally:
+        w.addin_hosts = {}
+        done(w)
+
+
+def t_dispid63c(d):
+    """Phase 63c (every system): Member.StandardMethod as VB6 gives it (VB6 oracle DEV-63b ora63i: dispid63c/logi-vb6.txt,
+    Class2i-vb6.cls): the automatic numbers of the procedures and properties together in their order (a member with a
+    Procedure ID takes none), and lazily - a StandardMethod set to -1 reads -1 and the others keep their numbers until
+    the next attribute write of the module (Caption -1, then UIDefault: Caption &H68030000, Item &H60030001)"""
+    from lbstudio import vbide
+    pd = os.path.join(d, "proj63d")
+    shutil.copytree(os.path.join(HERE, "comaddin63", "proj63d"), pd)
+    w = MainWindow()
+    try:
+        assert w.open_project(os.path.join(pd, "P63D.vbp"))
+        vbe = vbide.VBE(w)
+        c = next(vbe.wrap(vbide.VBComponent, m) for m in w.project.modules if m.name == "Class2")
+        out = []
+
+        def show(tag):
+            m = c.get_codemodule().get_members().call_item("Caption")
+            out.append(f"I {tag} Caption HelpContextID={m.get_helpcontextid()} Description={m.get_description()} "
+                       f"StandardMethod={m.get_standardmethod()} UIDefault={m.get_uidefault()} "
+                       f"PropertyPage={m.get_propertypage()}")
+            m = c.get_codemodule().get_members().call_item("Item")
+            out.append(f"I {tag} Item HelpContextID={m.get_helpcontextid()} StandardMethod={m.get_standardmethod()}")
+        mm = c.get_codemodule().get_members().call_item("Caption")
+        show("start")
+        mm.let_description("New caption")
+        show("after Description")
+        mm.let_standardmethod(-1)
+        show("after StandardMethod -1")
+        mm.let_uidefault(False)
+        show("after UIDefault False")
+        mm.let_propertypage("Page1")
+        show("after PropertyPage")
+        c.get_codemodule().get_members().call_item("Item").let_helpcontextid(8)
+        show("after Item HelpContextID 8")
+        c.get_codemodule().get_members().call_item("Item").let_standardmethod(0)
+        show("after Item StandardMethod 0")
+        c.get_codemodule().get_members().call_item("Item").let_standardmethod(-1)
+        show("after Item StandardMethod -1")
+        os.makedirs(os.path.join(pd, "out"), exist_ok=True)
+        c.call_saveas(os.path.join(pd, "out", "Class2.cls"))
+        out.append("I end err=0")
+        want = open(os.path.join(HERE, "dispid63c", "logi-vb6.txt")).read().replace("\r\n", "\n").splitlines()
+        assert out == want, "\n".join(f"{'==' if a == b else '!='} {a}\n   {b}" for a, b in zip(out, want))
+        got = open(os.path.join(pd, "out", "Class2.cls"), newline="").read()
+        vb6 = open(os.path.join(HERE, "dispid63c", "Class2i-vb6.cls"), newline="").read()
+        assert got.replace("\r\n", "\n").split("Option Explicit", 1)[1] == vb6.replace("\r\n", "\n").split(
+            "Option Explicit", 1)[1], got
+    finally:
+        done(w)
+
+
+def t_vb4ev63cw(d):
+    """Phase 63c, the Windows IDE with the oracle add-in LbOra63J made by VB6 on the VM and registered (Connector: a
+    VB4-style add-in in VBADDIN.INI; Connect: an IDTExtensibility2 add-in that logs VB5/6's FileControlEvents): the
+    steps of VB6's session (VB6 oracle DEV-63c ora63j) - startup with P63J.vbp, the menu line of the Connector clicked
+    with Form1's designer in front and Command1 selected (ProjectTemplate, FormTemplate, ControlTemplates ... explored
+    and changed), Add File, Remove, Save, Save As, the project saved, New Project, Open Project, the IDE closed - and the
+    log (C:\\p63c\\logj.txt) as VB6 wrote it (vb4tpl63c/logj-vb6.txt); Linux: skipped"""
+    if os.name != "nt":
+        print("    (not Windows: skipped)")
+        return
+    import difflib
+    from lbstudio import comaddins, addinhost as AH
+    log = r"C:\p63c\logj.txt"
+    ini = comaddins.vbaddin_ini()
+    ini_text = open(ini, encoding="mbcs").read() if os.path.exists(ini) else None
+    if ini_text is not None and "lbora63j.connector" not in ini_text.lower():
+        with open(ini, "w", encoding="mbcs", newline="\r\n") as f:
+            f.write(ini_text.rstrip("\r\n").replace("\r\n", "\n") + "\nLbOra63J.Connector=1\n")
+    try:
+        want = ["lbora63j.connect", "lbora63j.connector"]
+        lst = [a for a in comaddins.available(include_native=True) if a["progid"].lower() in want]
+        have = {a["progid"].lower() for a in lst if a.get("dll") and os.path.exists(a["dll"])}
+        if set(want) - have:
+            print("    (the oracle add-in LbOra63J is not registered here: skipped)", have)
+            return
+        pd = r"C:\p63c\proj63j"                 # (the add-in's InsertFile uses C:\p63c\proj63j\Ins.txt)
+
+        def unlock(func, path, _exc):           # (a read-only or hidden file left there: MSSCCPRJ.SCC ...)
+            import stat
+            os.chmod(path, stat.S_IWRITE)
+            func(path)
+        if os.path.isdir(pd):
+            shutil.rmtree(pd, onerror=unlock)
+        shutil.copytree(os.path.join(HERE, "vb4tpl63c", "proj63j"), pd)
+        if os.path.exists(log):
+            os.remove(log)
+        os.environ["LBADDINHOST_DIALOGS"] = "close"
+        orig_q = AH.vb4_question
+        AH.vb4_question = lambda main, info: "no"
+        # the Connect first, as VB6 (its OnConnection before the Connector's ConnectAddIn)
+        lst.sort(key=lambda a: a["progid"].lower() != "lbora63j.connect")
+        w = MainWindow()
+
+        def pump(sec=0.3):
+            t = time.time()
+            while time.time() - t < sec:
+                app.processEvents()
+                time.sleep(0.01)
+        try:
+            w._com_addins = [dict(a, startup=True, cmdline=False) for a in lst]
+            w.open_project(os.path.join(pd, "P63J.vbp"))
+            w.show()
+            pump(2.0)
+            assert not w.addin_errors, w.addin_errors
+            p = w.project
+            f1 = p.module("Form1")
+            dz = w.open_designer(f1)
+            dz.select_control(next(c for c in f1.sf.root.children if c.name == "Command1"))
+            w.select_in_tree(f1)
+            pump(0.5)
+            line = next(a for a in w.m_addins.actions() if a.text().replace("&", "") == "LbOra63J Templates")
+            line.trigger()
+            pump(2.0)
+            QFileDialog.getOpenFileName = lambda *a, **k: (os.path.join(pd, "Extra.bas"), "")
+            w.add_file()
+            pump(0.5)
+            w.select_in_tree(p.module("Extra"))
+            w.remove_module()
+            pump(0.5)
+            w.select_in_tree(f1)
+            w.save_file()
+            saves(os.path.join(pd, "Form1b.frm"))
+            w.save_file_as()
+            saves(os.path.join(pd, "Form2.frm"))
+            w.save_project()
+            pump(0.5)
+            w.new_project("Exe")
+            pump(0.5)
+            QFileDialog.getOpenFileName = lambda *a, **k: (os.path.join(pd, "P63J.vbp"), "")
+            w.open_project_dialog()
+            pump(1.0)
+            w.confirm_discard = lambda *a_, **k: True
+            w.close()
+            pump(1.5)
+        finally:
+            AH.vb4_question = orig_q
+            os.environ.pop("LBADDINHOST_DIALOGS", None)
+        import re
+
+        def norm(t):                            # (the form's Left / Top in the designer: VB6 places the form 7 pixels in)
+            return re.sub(r"(J   ActiveForm (?:Left|Top))=-?\d+", r"\1=n", t.replace("\r\n", "\n").rstrip("\n"))
+        ours = norm(open(log, "rb").read().decode("cp1252"))
+        vb6 = norm(open(os.path.join(HERE, "vb4tpl63c", "logj-vb6.txt"), "rb").read().decode("cp1252"))
+        if ours != vb6:
+            raise AssertionError("logj\n" + "".join(difflib.unified_diff(vb6.splitlines(True), ours.splitlines(True),
+                                                                        "vb6", "ours")))
+    finally:
+        if ini_text is not None:
+            with open(ini, "w", encoding="mbcs", newline="") as f:
+                f.write(ini_text)
+
+
+TESTS = {"t_codewin63c": t_codewin63c, "t_vb4ev63cw": t_vb4ev63cw, "t_dispid63c": t_dispid63c, "t_vb4tpl63c": t_vb4tpl63c, "t_comaddin63bw": t_comaddin63bw, "t_codemodule63b": t_codemodule63b, "t_addins63b": t_addins63b, "t_comaddin63": t_comaddin63, "t_members63": t_members63, "t_comaddin63w": t_comaddin63w, "t_msaddins63w": t_msaddins63w, "t_frx62": t_frx62, "t_ax62w": t_ax62w, "t_axreg62w": t_axreg62w, "t_dhtml61": t_dhtml61, "t_dhtml61w": t_dhtml61w, "t_udoc61w": t_udoc61w, "t_dhtml61w64": t_dhtml61w64, "t_vcm60": t_vcm60, "t_vcm60b": t_vcm60b, "t_vmod60": t_vmod60, "t_vmod60b": t_vmod60b, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir,

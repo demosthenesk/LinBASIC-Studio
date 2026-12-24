@@ -33,6 +33,10 @@ NOTHING = Nothing()
 E_INVALIDARG = -2147024809                      # VB6's "Invalid procedure call or argument" of VBIDE (oracle evlog)
 
 
+class Short(int):
+    """an Integer (VT_I2) for an add-in (a Variant that VB6 gives as an Integer: a ControlTemplate's Index)"""
+
+
 class Out:
     """a value and the new values of ByRef arguments (Find: StartLine ...; ProcOfLine: ProcKind): {index: value}"""
 
@@ -1304,9 +1308,33 @@ class Member(VBObject):
     def _get(self, key):
         return self._attrs().get(self._k(key))
 
+    # VB6 numbers the members without a Procedure ID lazily (VB6 oracle DEV-63b ora63i, logi-vb6.txt; Phase 63c): a
+    # StandardMethod set to -1 reads -1 until the next attribute write of the module, and the automatic numbers of the
+    # other members stay as they were until then; at that write all are numbered again (Caption -1 -> &H68030000 and
+    # Item &H60030000 -> &H60030001 only at the UIDefault written after it)
+    def _dispids(self):
+        """{"sig": the members, "auto": {member: its automatic number as VB6 last numbered them}, "pending": members
+        set to -1 since}"""
+        bas = getattr(self.m, "kind", "") == "Module"
+        mem = module_members(self.vbe.wrap(CodeModule, self.m)._lines(), bas)
+        sig = tuple((x[0].lower(), x[1]) for x in mem)
+        st = getattr(self.m, "_lb_dispids", None)
+        if st is None or st.get("sig") != sig:      # (the code changed: numbered as it is now)
+            st = {"sig": sig, "pending": set(), "auto": {x[0].lower(): Member(self.vbe, self.m, x[0])._auto_id()
+                                                         for x in mem}}
+            self.m._lb_dispids = st
+        return st
+
+    def _renumber(self):
+        """an attribute is written: VB6's numbers of now first"""
+        st = self._dispids()
+        st["pending"] = set()
+        st["auto"] = {n: Member(self.vbe, self.m, n)._auto_id() for n, _ in st["sig"]}
+
     def _set(self, key, value):
         """an attribute set (value: as written; None: the line goes) - all the member's attribute lines written again
         under its header / declaration in VB6's order"""
+        self._renumber()
         cm = self.vbe.wrap(CodeModule, self.m)
         it = self._it()
         k = self._k(key)
@@ -1352,15 +1380,19 @@ class Member(VBObject):
             return evs.index(it[0].lower()) + 1
         mid = 0 if bas else 3
         base = {MT_METHOD: 0x6000, MT_PROPERTY: 0x6800, MT_VARIABLE: 0x4000}[it[1]] | mid
+        # (VB6 oracles DEV-63 ora63d, DEV-63b ora63i - Phase 63c: the procedures and the properties are numbered
+        # together in their order - Item &H60030000 becomes &H60030001 when the Caption property before it loses its
+        # Procedure ID -, the variables apart; a member with a Procedure ID, (Default) 0 too, takes no number)
         n = 0
         for x in mem:
             if x[0].lower() == it[0].lower():
                 break
-            if x[1] != it[1] or (it[1] == MT_METHOD and not x[5]):
+            if it[1] == MT_VARIABLE:
+                if x[1] != MT_VARIABLE:
+                    continue
+            elif x[1] not in (MT_METHOD, MT_PROPERTY) or (x[1] == MT_METHOD and not x[5]):
                 continue
-            mid_ = Member(self.vbe, self.m, x[0])._get("VB_UserMemId")
-            # (an explicit Procedure ID: no number - but a procedure's (Default) 0 keeps its own, as VB6)
-            if mid_ is None or (it[1] != MT_VARIABLE and mid_.strip() == "0"):
+            if Member(self.vbe, self.m, x[0])._get("VB_UserMemId") is None:
                 n += 1
         v = (base << 16) + n
         return v - (1 << 32) if v >= 0x80000000 else v
@@ -1390,13 +1422,21 @@ class Member(VBObject):
                 return int(v.strip())
             except ValueError:
                 pass
-        return self._auto_id()
+        st = self._dispids()
+        low = self.name.lower()
+        if low in st["pending"]:
+            return -1                               # (set to -1, not numbered yet)
+        return st["auto"].get(low, self._auto_id())
 
     def let_standardmethod(self, v):
         v = int(v)
         old = self._get("VB_UserMemId")
         if v == -1 or (old is None and v == self._auto_id()):
             self._set("VB_UserMemId", None)
+            if v == -1:
+                st = self._dispids()
+                st["sig"] = tuple(st["sig"])
+                st["pending"].add(self.name.lower())
         else:
             self._set("VB_UserMemId", str(v))
 
@@ -1517,18 +1557,25 @@ class CodePane(VBObject):
         self.vbe.main.open_code(self.m)
 
     # (the lines of a code pane are VB6's - without the member Attribute lines, which VB6's code window does not show;
-    # the code window of LinBASIC Studio shows them: CodeModule.full_index / vb6_line, Phase 63b)
+    # the code window hides them too (Phase 63c) unless Tools > Options shows them: a line of the pane -> the module's
+    # text (CodeWindow.full_line) -> VB6's line (CodeModule.vb6_line), and back)
     def _cm(self):
         return self.vbe.wrap(CodeModule, self.m)
 
+    def _vb6(self, cw, line):
+        return self._cm().vb6_line(cw.full_line(line))
+
+    def _pane(self, cw, n):
+        return cw.shown_line(self._cm().full_index(n))
+
     def get_topline(self):
         cw = self._cw()
-        return self._cm().vb6_line(cw.editor.firstVisibleLine()) if cw is not None else 1
+        return self._vb6(cw, cw.editor.firstVisibleLine()) if cw is not None else 1
 
     def let_topline(self, v):
         cw = self._cw()
         if cw is not None:
-            cw.editor.setFirstVisibleLine(self._cm().full_index(max(1, int(v))))
+            cw.editor.setFirstVisibleLine(self._pane(cw, max(1, int(v))))
 
     def get_countofvisiblelines(self):
         cw = self._cw()
@@ -1537,7 +1584,7 @@ class CodePane(VBObject):
     def call_setselection(self, startline, startcol, endline, endcol):
         cw = self.vbe.main.open_code(self.m)
         cm = self._cm()
-        cw.editor.setSelection(cm.full_index(int(startline)), int(startcol) - 1, cm.full_index(int(endline)),
+        cw.editor.setSelection(self._pane(cw, int(startline)), int(startcol) - 1, self._pane(cw, int(endline)),
                                int(endcol) - 1)
 
     def call_getselection(self, *args):
@@ -1550,8 +1597,7 @@ class CodePane(VBObject):
         if l1 < 0:
             l1, c1 = cw.editor.getCursorPosition()
             l2, c2 = l1, c1
-        cm = self._cm()
-        return Out(None, {0: cm.vb6_line(l1), 1: c1 + 1, 2: cm.vb6_line(l2), 3: c2 + 1})
+        return Out(None, {0: self._vb6(cw, l1), 1: c1 + 1, 2: self._vb6(cw, l2), 3: c2 + 1})
 
     def get_codepaneview(self):
         return 0
@@ -2359,9 +2405,9 @@ class Properties(Collection):
 class Property(VBObject):
     TYPENAME = "Property"
 
-    def __init__(self, vbe, ctl, m, name):
+    def __init__(self, vbe, ctl, m, name, flavor=""):
         super().__init__(vbe)
-        self.ctl, self.m, self.pname = ctl, m, name
+        self.ctl, self.m, self.pname, self.flavor = ctl, m, name, flavor
 
     def _p(self):
         from . import vbprops as V
@@ -2377,6 +2423,9 @@ class Property(VBObject):
         from . import vbprops as V
         if self.m is None:
             return self.ctl.name
+        if self.flavor == "tpl" and self.pname.lower() == "index":
+            # (VB4's ControlTemplate: an Integer, -1 for a control that is not in an array - VB6 oracle DEV-63c)
+            return Short(-1 if self.ctl.index is None else int(self.ctl.index))
         p = self._p()
         if p is None:
             raise AddInError(438, "Object doesn't support this property or method")
@@ -2426,6 +2475,8 @@ class Property(VBObject):
         ide_changed(self.vbe)
 
     def get_parent(self):
+        if self.flavor == "tpl":
+            return self.vbe.wrap(TemplateProperties, self.ctl, self.m)
         return self.vbe.wrap(Properties, self.ctl, self.m)
 
     def get_collection(self):
@@ -2602,8 +2653,8 @@ class VBControl(VBObject):
 # are the add-ins' own (Count 0 at first); MenuItems.Add -> a MenuLine, AddMenu -> a SubMenu (an empty popup), in the
 # Add-Ins menu after "Add-In Manager..." in a group of their own; Item(caption); MenuLine Caption / Checked / Enabled;
 # ConnectEvents(object) -> AfterClick of that object (lbaddinhost.exe keeps the object and calls it by name);
-# ActiveProject = a ProjectTemplate (FileName, Components). VB4's FormTemplate / ControlTemplate objects (ActiveForm,
-# AddFormTemplate ...) are not here.
+# ActiveProject = a ProjectTemplate (FileName, Components); FileControl's events (addinhost.vb4_*) and FormTemplate /
+# ControlTemplate (below): Phase 63c.
 class Application(VBObject):
     TYPENAME = "Application"
 
@@ -2654,7 +2705,8 @@ class Application(VBObject):
 
 
 class FileControl(VBObject):
-    """VB4's FileControl: ConnectEvents / DisconnectEvents (kept by lbaddinhost.exe; its events are not given)"""
+    """VB4's FileControl: ConnectEvents / DisconnectEvents (kept by lbaddinhost.exe, which calls the events on the
+    object by name - addinhost.vb4_fire, Phase 63c)"""
     TYPENAME = "FileControl"
 
     def __init__(self, vbe, main):
@@ -2877,7 +2929,31 @@ class ProjectTemplate(VBObject):
         return self.vbe.wrap(SelectedComponents, self.p)
 
     def get_activeform(self):
-        return NOTHING                          # (VB4's FormTemplate: not here)
+        """the form of the active designer (VB6 oracle DEV-63c: a FormTemplate whose Parent is the VBProject)"""
+        d = self.vbe.main.current_designer() if hasattr(self.vbe.main, "current_designer") else None
+        m = getattr(d, "module", None)
+        if m is None or m not in self.p.modules or not getattr(m, "is_form", False):
+            return NOTHING
+        return self.vbe.wrap(FormTemplate, m, "vbp")
+
+    def _add_form(self, kind):
+        main = self.vbe.main
+        before = list(self.p.modules)
+        from .addinhost import api_change
+        with api_change(main):
+            main.add_module(kind)
+        new = [x for x in self.p.modules if x not in before]
+        ide_changed(self.vbe)
+        if not new:
+            raise AddInError(E_INVALIDARG, "Invalid procedure call or argument")
+        return self.vbe.wrap(FormTemplate, new[0], "pt")
+
+    def call_addformtemplate(self):
+        """a new form (its designer opens, VB6: Form2 - Left / Top 0)"""
+        return self._add_form("Form")
+
+    def call_addmdiformtemplate(self):
+        return self._add_form("MDIForm")
 
     def call_addfile(self, path):
         r = self._vbp().get_vbcomponents().call_addfile(path)
@@ -2888,7 +2964,11 @@ class ProjectTemplate(VBObject):
             self._vbp().get_vbcomponents().call_remove(self.vbe.wrap(VBComponent, comp.m))
 
     def call_readproperty(self, section, key):
-        return self._vbp().call_readproperty(section, key)
+        """(VB4's: a key that is not there is error 5 - VB6 oracle DEV-63c; VBProject.ReadProperty gives "")"""
+        v = self.p.vbp.section_get(str(section), str(key)) if self.p.vbp is not None else None
+        if v is None:
+            raise AddInError(5, "Invalid procedure call or argument")
+        return v
 
     def call_writeproperty(self, section, key, value):
         return self._vbp().call_writeproperty(section, key, value)
@@ -2913,6 +2993,17 @@ class Components(Collection):
     def name_of(self, it):
         return it.m.name
 
+    def call_item(self, index):
+        """from 0 (VB6 oracle DEV-63c: Item(Count) is error 9), or by name"""
+        if isinstance(index, (int, float)) and not isinstance(index, bool):
+            its = self.items()
+            if 0 <= int(index) < len(its):
+                return its[int(index)]
+            raise not_found()
+        return super().call_item(index)
+
+    get_item = call_item
+
     def get_application(self):
         return self.vbe.wrap(Application, self.vbe.main)
 
@@ -2933,6 +3024,19 @@ class SelectedComponents(Collection):
 
     def name_of(self, it):
         return it.m.name
+
+    def call_item(self, index):
+        """(VB6 oracle DEV-63c: Item(0) and Item(1) both give the one selected component)"""
+        its = self.items()
+        if isinstance(index, (int, float)) and not isinstance(index, bool):
+            i = int(index)
+            i = 0 if i <= 1 else i - 1
+            if 0 <= i < len(its):
+                return its[i]
+            raise not_found()
+        return super().call_item(index)
+
+    get_item = call_item
 
     def get_application(self):
         return self.vbe.wrap(Application, self.vbe.main)
@@ -2956,7 +3060,7 @@ class Component(VBObject):
         return self.vbe.wrap(Application, self.vbe.main)
 
     def get_parent(self):
-        return self.vbe.wrap(ProjectTemplate, self.m.project)
+        return self.vbe.wrap(Components, self.m.project)     # (VB6 oracle DEV-63c: Components)
 
     def get_name(self):
         return self._c().get_name()
@@ -2970,14 +3074,18 @@ class Component(VBObject):
     def let_isdirty(self, v):
         self.m.dirty = bool(v)
 
-    def get_filenames(self, index=1):
-        return self._c().get_filenames(index)
+    def get_filenames(self, index=0):
+        """from 0 (VB6 oracle DEV-63c: FileNames(0) is the file, FileNames(FileCount) an error)"""
+        i = int(index)
+        if not 0 <= i < self.get_filecount():
+            raise AddInError(E_INVALIDARG, "Invalid procedure call or argument")
+        return self._c().get_filenames(i + 1)
 
     def get_filecount(self):
         return self._c().get_filecount()
 
     def get_iconstate(self):
-        return self._c().get_iconstate()
+        return 0                                # (VB6 oracle DEV-63c: 0)
 
     def let_iconstate(self, v):
         pass
@@ -2990,3 +3098,278 @@ class Component(VBObject):
 
     def call_reload(self):
         pass
+
+
+# ---------------------------------------------------------------- VB4's FormTemplate / ControlTemplate (Phase 63c)
+# What VB6 gives a VB4-style add-in (VB6 oracle DEV-63c ora63j, logj-s2-vb6.txt): ProjectTemplate.ActiveForm = the form
+# of the active designer (its Parent the VBProject - as VB6 gives it), AddFormTemplate / AddMDIFormTemplate a new form
+# (its Parent the ProjectTemplate); a FormTemplate's ControlTemplates (from 0, menus too, in the order of the .frm, a
+# submenu's Container its menu's ControlTemplate), SelectedControlTemplates, Properties (VB6's order: that of the class's
+# interface in VB6.OLB - Name, Caption, Index, BackColor, Left, Top ... - not the Properties window's), AddMenuTemplate,
+# InsertFile; ControlTemplates.Add(ClassName) in the middle of the form; a ControlTemplate's ClassName ("VB.Label"),
+# Container, Properties, ZOrder.
+_VB_ORDER = {}
+# the design-time properties that are not in the class's interface: where VB6 lists them (oracle ora63j: a Menu's
+# Shortcut after its Enabled); the others after all of the interface's
+_VB_EXTRA = {"menu": [("shortcut", "enabled")]}
+
+
+def _vb_order(type_name):
+    """the property names of an intrinsic class in the order of its interface (data/vb6/typelibs/VB.json)"""
+    if not _VB_ORDER:
+        import json
+        from . import paths
+        try:
+            with open(os.path.join(paths.VB6_DATA, "typelibs", "VB.json"), encoding="utf-8") as f:
+                doc = json.load(f)
+        except (OSError, ValueError):
+            doc = {"types": []}
+        for t in doc.get("types", []):
+            if t.get("kind") in ("interface", "dispatch") and t["name"].startswith("_"):
+                seen = []
+                for mm in t.get("members", []):
+                    n = mm["name"].lower()
+                    if n not in seen:
+                        seen.append(n)
+                _VB_ORDER[t["name"][1:].lower()] = seen
+        _VB_ORDER.setdefault("", [])
+    return _VB_ORDER.get((type_name or "").lower())
+
+
+class TemplateProperties(Properties):
+    """the Properties of a FormTemplate / ControlTemplate (VB4's): VB6's order of the class"""
+    TYPENAME = "Properties"
+
+    def items(self):
+        its = [self.vbe.wrap(Property, self.ctl, self.m, p.pname, "tpl") for p in super().items()]
+        order = _vb_order(self.ctl.type_name)
+        if not order:
+            return its
+        order = list(order)
+        for name, after in _VB_EXTRA.get(self.ctl.type_name.lower(), ()):
+            if name not in order and after in order:
+                order.insert(order.index(after) + 1, name)
+        pos = {n: i for i, n in enumerate(order)}
+        big = len(order)
+        return sorted(its, key=lambda p: pos.get(p.get_name().lower(), big))
+
+    def call_item(self, index):
+        its = self.items()
+        if isinstance(index, (int, float)) and not isinstance(index, bool):
+            i = int(index)
+            if 0 <= i < len(its):
+                return its[i]
+            raise not_found()
+        return super().call_item(index)
+
+    get_item = call_item
+
+
+def _template_controls(root):
+    """the controls of a form, menus too, in the order of the .frm (a container's controls after it)"""
+    out = []
+    for c in root.children:
+        out.append(c)
+        out += _template_controls(c)
+    return out
+
+
+class FormTemplate(VBObject):
+    TYPENAME = "FormTemplate"
+
+    def __init__(self, vbe, m, parent="vbp"):
+        super().__init__(vbe)
+        self.m, self.parent_kind = m, parent
+
+    def _root(self):
+        return self.m.sf.root
+
+    def get_application(self):
+        return self.vbe.wrap(Application, self.vbe.main)
+
+    def get_parent(self):
+        if self.parent_kind == "pt":
+            return self.vbe.wrap(ProjectTemplate, self.m.project)
+        return self.vbe.wrap(VBProject, self.m.project)
+
+    def get_properties(self, *args):
+        c = self.vbe.wrap(TemplateProperties, self._root(), self.m)
+        return c.call_item(args[0]) if args else c
+
+    def get_controltemplates(self, *args):
+        c = self.vbe.wrap(ControlTemplates, self.m, self.parent_kind)
+        return c.call_item(*args) if args else c
+
+    def get_selectedcontroltemplates(self):
+        return self.vbe.wrap(SelectedControlTemplates, self.m, self.parent_kind)
+
+    def call_addmenutemplate(self, name, parent=None):
+        """a menu named name: at the end of the menu bar, or under the menu of parent (a ControlTemplate)"""
+        from lbvc.project.source import Control
+        d = self.vbe.form_designer(self.m)
+        if d is None:
+            raise AddInError(E_INVALIDARG, "Invalid procedure call or argument")
+        under = parent.ctl if isinstance(parent, ControlTemplate) and parent.ctl.type_name == "Menu" else None
+        c = Control("VB.Menu", str(name))
+        from .addinhost import api_change
+        with api_change(self.vbe.main):
+            if under is None:
+                d.set_menus(d.menus() + [c])
+            else:
+                d.checkpoint()
+                c.parent = under
+                under.children.append(c)
+                d.build()
+                d.changed()
+        ide_changed(self.vbe)
+        return self.vbe.wrap(ControlTemplate, c, self.m, self.parent_kind)
+
+    def call_insertfile(self, path):
+        """the text of a file into the form's code (VB6: at its end)"""
+        self.vbe.wrap(CodeModule, self.m).call_addfromfile(path)
+
+
+class ControlTemplates(Collection):
+    TYPENAME = "ControlTemplates"
+
+    def __init__(self, vbe, m, kind="vbp"):
+        super().__init__(vbe)
+        self.m, self.kind = m, kind
+
+    def items(self):
+        return [self.vbe.wrap(ControlTemplate, c, self.m, self.kind) for c in _template_controls(self.m.sf.root)]
+
+    def name_of(self, it):
+        return it.ctl.name
+
+    def call_item(self, item, index=None):
+        """Item(number from 0) / Item(name [, index of a control array])"""
+        its = self.items()
+        if isinstance(item, (int, float)) and not isinstance(item, bool):
+            i = int(item)
+            if 0 <= i < len(its):
+                return its[i]
+            raise not_found()
+        key = str(item).lower()
+        for it in its:
+            if it.ctl.name.lower() == key and (index is None or it.ctl.index == int(index)):
+                return it
+        raise AddInError(340, f"Control array element '{item}' doesn't exist")
+
+    get_item = call_item
+
+    def get_application(self):
+        return self.vbe.wrap(Application, self.vbe.main)
+
+    def get_parent(self):
+        return self.vbe.wrap(FormTemplate, self.m, self.kind)
+
+    def call_add(self, classname, container=None):
+        """a control of that class ("VB.CommandButton" or "CommandButton") in the middle of the form (VB6: 1740, 1350
+        for a 1215 x 495 CommandButton on a 4680 x 3195 form - whole pixels), or of the container (a ControlTemplate)"""
+        from PyQt6.QtCore import QRect
+        from . import vbprops as V
+        from .designer import geti
+        d = self.vbe.form_designer(self.m)
+        if d is None:
+            raise AddInError(E_INVALIDARG, "Invalid procedure call or argument")
+        cls = str(classname)
+        cls = cls[3:] if cls.lower().startswith("vb.") else cls
+        item = d.items.get(container.ctl) if isinstance(container, ControlTemplate) else None
+        from . import ocxlib
+        from .designer import uctl_of
+        known = (cls in V.CLASSES and cls not in ("Form", "MDIForm", "Menu", "UserControl", "UserDocument",
+                                                  "PropertyPage")) or ocxlib.control_of(cls) or uctl_of(cls)
+        from .addinhost import api_change
+        with api_change(self.vbe.main):
+            try:
+                c = d.place_new(cls, QRect(0, 0, 0, 0), item) if known else None
+            except Exception:                   # noqa: BLE001 - an unknown class
+                c = None
+            if c is None:
+                raise AddInError(363, f"Control '{classname}' not found")
+            par = c.parent if c.parent is not None else self.m.sf.root
+            pw = geti(par, "ScaleWidth", 0) or geti(par, "ClientWidth", 0) or geti(par, "Width", 0)
+            ph = geti(par, "ScaleHeight", 0) or geti(par, "ClientHeight", 0) or geti(par, "Height", 0)
+            w, h = geti(c, "Width", 0), geti(c, "Height", 0)
+            if pw and ph and V.prop_def(c.type_name, "Left") is not None:
+                x = int(round((pw - w) / 2 / 15.0)) * 15
+                y = int(round((ph - h) / 2 / 15.0)) * 15
+                for nm, val in (("Left", max(0, x)), ("Top", max(0, y))):
+                    p = V.prop_def(c.type_name, nm)
+                    if p is not None:
+                        d.set_property(c, p, val)
+        ide_changed(self.vbe)
+        return self.vbe.wrap(ControlTemplate, c, self.m, self.kind)
+
+
+class SelectedControlTemplates(Collection):
+    TYPENAME = "SelectedControlTemplates"
+
+    def __init__(self, vbe, m, kind="vbp"):
+        super().__init__(vbe)
+        self.m, self.kind = m, kind
+
+    def items(self):
+        d = getattr(self.vbe.main, "design_windows", {}).get(self.m)
+        d = d.widget() if d is not None else None
+        sel = [it.ctl for it in getattr(d, "selection", [])] if d is not None else []
+        return [self.vbe.wrap(ControlTemplate, c, self.m, self.kind) for c in sel]
+
+    def name_of(self, it):
+        return it.ctl.name
+
+    def call_item(self, item):
+        its = self.items()
+        i = int(item)
+        if 0 <= i < len(its):
+            return its[i]
+        raise not_found()
+
+    get_item = call_item
+
+    def get_application(self):
+        return self.vbe.wrap(Application, self.vbe.main)
+
+    def get_parent(self):
+        return self.vbe.wrap(FormTemplate, self.m, self.kind)
+
+
+class ControlTemplate(VBObject):
+    TYPENAME = "ControlTemplate"
+
+    def __init__(self, vbe, ctl, m, kind="vbp"):
+        super().__init__(vbe)
+        self.ctl, self.m, self.kind = ctl, m, kind
+
+    def get_classname(self):
+        return self.ctl.cls
+
+    def get_application(self):
+        return self.vbe.wrap(Application, self.vbe.main)
+
+    def get_parent(self):
+        return self.vbe.wrap(ControlTemplates, self.m, self.kind)
+
+    def get_container(self):
+        par = self.ctl.parent
+        if par is None or par.parent is None:
+            return self.vbe.wrap(FormTemplate, self.m, self.kind)
+        return self.vbe.wrap(ControlTemplate, par, self.m, self.kind)
+
+    def get_properties(self, *args):
+        c = self.vbe.wrap(TemplateProperties, self.ctl, self.m)
+        return c.call_item(args[0]) if args else c
+
+    def call_zorder(self, position=0):
+        """ZOrder 0: in front of the others of its container, 1: behind them"""
+        d = self.vbe.form_designer(self.m)
+        if d is not None and self.ctl in d.items:
+            from .addinhost import api_change
+            with api_change(self.vbe.main):
+                old = list(d.selection)
+                d.select([d.items[self.ctl]])
+                d.z_order(int(position or 0) == 0)
+                d.select([x for x in old if x.ctl in d.items])
+            ide_changed(self.vbe)
+        return self

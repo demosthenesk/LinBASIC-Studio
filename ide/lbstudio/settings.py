@@ -15,6 +15,7 @@ DEFAULTS = {
                                        # (Phase 15.1; a project's own: <project>.lbproj, References > Folders...)
     "auto_list_members": True,         # Tools > Options > Editor of VB6
     "auto_quick_info": True,
+    "code_show_attributes": False,              # Editor > Show member Attribute lines (VB6 hides them; Phase 63c)
     "recent_projects": [],
     "mdi_tabbed": True,                # code windows as tabs (False: MDI windows like VB6)
     "make_target": "linux",            # File > Make: linux | win32 | win64

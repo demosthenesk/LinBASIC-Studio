@@ -5,6 +5,7 @@ from PyQt6.QtGui import QBrush, QColor
 from PyQt6.QtWidgets import QTreeWidget, QTreeWidgetItem, QInputDialog, QMessageBox, QLineEdit
 
 from . import refactor as R
+from . import attrlines
 
 
 class Unit:
@@ -25,10 +26,20 @@ class Unit:
 
 
 def module_text(main, m):
+    """the code of m as its code window shows it (the lines and columns of the analysis are the window's: without
+    the member Attribute lines, Phase 63c)"""
+    if hasattr(main, "shown_code"):
+        return main.shown_code(m).replace("\r\n", "\n")
     sw = main.code_windows.get(m)
     if sw is not None:
         return sw.widget().text().replace("\r\n", "\n")
     return m.code_text().replace("\r\n", "\n")
+
+
+def _member(s):
+    """a member of its module (a procedure, property, event, Declare, module-level variable or constant): Rename
+    takes its Attribute lines with it"""
+    return s.scope != "local" and s.kind in ("var", "const", "proc", "event", "declare")
 
 
 def analyze(main, project=None):
@@ -219,6 +230,7 @@ def apply_rename(main, pr, s, new):
                         and it.value.lower() == s.name.lower():
                     it.value = new
     n = 0
+    owner = s.mod.module.m if _member(s) else None
     for mi, ed_list in edits.items():
         m = mi.module.m
         n += len(ed_list)
@@ -229,9 +241,18 @@ def apply_rename(main, pr, s, new):
             for line, col, length, text in sorted(set(ed_list), key=lambda e: (e[0], e[1]), reverse=True):
                 ed.replace_range(_byte_pos(ed, line, col), _byte_pos(ed, line, col + length), text)
             ed.endUndoAction()
+            if m is owner and hasattr(sw.widget(), "rename_attrs"):
+                sw.widget().rename_attrs(s.name, new)
             m.set_code(sw.widget().text())
         else:
-            m.set_code(R.apply_edits(module_text(main, m), ed_list))
+            new_code = R.apply_edits(module_text(main, m), ed_list)
+            if hasattr(main, "shown_code"):     # (the member Attribute lines of the module's text back in their places)
+                groups = attrlines.split(m.code_text().replace("\r\n", "\n"),
+                                         getattr(m, "_lb_literal_attrs", None) or ())[1]
+                if m is owner:
+                    groups = attrlines.rename(groups, s.name, new)
+                new_code = "\n".join(attrlines.compose(new_code.split("\n"), groups))
+            m.set_code(new_code)
         m.dirty = True
     for m, sw in main.code_windows.items():
         sw.widget().fill_objects()
@@ -264,9 +285,12 @@ def extract(main, name=None):
         return False
     if "\r\n" in cw.text():
         text = text.replace("\n", "\r\n")
-    ed.beginUndoAction()
-    ed.replace_range(0, ed.length(), text)
-    ed.endUndoAction()
+    if hasattr(cw, "replace_shown"):                # (the member Attribute lines under their members again)
+        cw.replace_shown(text)
+    else:
+        ed.beginUndoAction()
+        ed.replace_range(0, ed.length(), text)
+        ed.endUndoAction()
     cw.module.set_code(cw.text())
     cw.module.dirty = True
     cw.fill_objects()

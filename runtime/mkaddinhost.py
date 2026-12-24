@@ -235,6 +235,9 @@ TYPEMAP = {
     "ProjectTemplate": ("_ProjectTemplate", "ProjectTemplateEvents"), "FileControl": ("_FileControl", "_FileControlEvents"),
     "Components": ("_Components", None), "Component": ("_Component", None),
     "SelectedComponents": ("SelectedComponents", None),
+    # VB4's form templates (Phase 63c)
+    "FormTemplate": ("FormTemplate", None), "ControlTemplates": ("ControlTemplates", None),
+    "ControlTemplate": ("ControlTemplate", None), "SelectedControlTemplates": ("SelectedControlTemplates", None),
 }
 CTYPE = {"S": "BSTR", "L": "LONG", "I": "SHORT", "B": "VARIANT_BOOL", "D": "DOUBLE", "F": "FLOAT", "V": "VARIANT",
          "O": "IDispatch *", "U": "IUnknown *", "A": "SAFEARRAY *"}

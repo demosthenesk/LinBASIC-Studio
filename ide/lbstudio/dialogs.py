@@ -94,8 +94,9 @@ class FindDialog(QDialog):
         targets = self._editors()
         for i, t in enumerate(targets):
             cw = t if not isinstance(t, vbmodel.Module) else None
-            if cw is None:
-                if text.lower() not in t.code_text().lower() if not self.case.isChecked() else text not in t.code_text():
+            if cw is None:                  # (the code as its window will show it: no member Attribute lines)
+                code = self.main.shown_code(t) if hasattr(self.main, "shown_code") else t.code_text()
+                if text.lower() not in code.lower() if not self.case.isChecked() else text not in code:
                     continue
                 cw = self.main.open_code(t)
                 cw.editor.SendScintilla(S.SCI_GOTOPOS, 0)
@@ -171,6 +172,12 @@ class OptionsDialog(QDialog):
         self.auto_info.setChecked(bool(S["auto_quick_info"]))
         f.addRow("Code Settings:", self.auto_list)
         f.addRow("", self.auto_info)
+        # (not VB6's: VB6's code window never shows the members' Attribute lines; for looking at them - Phase 63c)
+        self.show_attrs = QCheckBox("Show member Attribute lines")
+        self.show_attrs.setToolTip("The code window shows the Attribute lines of the members (Description, Procedure "
+                                   "ID ...) that VB6 keeps apart from the code and does not show")
+        self.show_attrs.setChecked(bool(S["code_show_attributes"]))
+        f.addRow("", self.show_attrs)
         # General: Form Grid Settings (DEV-8/fd1 stage 7), Error Trapping (the code window's Toggle changes it for
         # one session)
         f = page("General")
@@ -423,6 +430,10 @@ class OptionsDialog(QDialog):
             S[KINDS[kind][5]] = not cb.isChecked()
         S["auto_list_members"] = self.auto_list.isChecked()
         S["auto_quick_info"] = self.auto_info.isChecked()
+        if bool(S["code_show_attributes"]) != self.show_attrs.isChecked():
+            S["code_show_attributes"] = self.show_attrs.isChecked()
+            if hasattr(self.main, "apply_show_attributes"):
+                self.main.apply_show_attributes()
         S["error_trapping"] = next(n for n, rb in enumerate(self.trap) if rb.isChecked())
         if self.wine_prog is not None:
             from lbvc import wine

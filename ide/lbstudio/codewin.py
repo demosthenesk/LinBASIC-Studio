@@ -9,11 +9,14 @@ from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QComboBox, QSplit
 from PyQt6 import sip
 from PyQt6.Qsci import QsciScintilla as S
 
+from PyQt6.QtCore import QTimer
+
 from .editor import Editor
-from . import vbmodel, vbtypes
+from . import vbmodel, vbtypes, attrlines
 
 GENERAL = "(General)"
 DECLARATIONS = "(Declarations)"
+MARK_ATTR = 14          # the line a group of hidden member Attribute lines follows (no margin shows it, Phase 63c)
 
 # ------------------------------------------------------------ file numbers in the colours of the code
 # Scintilla's VB lexer takes "#" followed by a letter for the start of a date literal (#January 1, 2000#): in
@@ -123,6 +126,12 @@ class CodeWindow(QWidget):
         self.main = main
         self.module = module
         self._filling = False
+        self._groups = {}               # marker handle -> [the member Attribute lines under its line] (Phase 63c)
+        self._pending = None            # the line of an edit of that line alone, not committed yet
+        self._edited = None             # the line of the last edit of several lines (committed after it)
+        self._gone = set()              # (marker handle, member) whose member an edit deleted: their lines go
+        self._commit_due = False
+        self._quiet = False
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(2)
@@ -212,9 +221,15 @@ class CodeWindow(QWidget):
             self.splitter.setSizes([max(1, self.splitter.height())])
 
     # ----------------------------------------------------------------- text
-    def set_text(self, text):
+    def set_text(self, text, literal=None):
+        """the module's text (with the member Attribute lines) into the window: the code shown, the attribute lines
+        kept aside (attrlines); literal: Attribute lines that stay code (an add-in's, default the module's)"""
         ed = self.editor
-        data = text.replace("\r\n", "\n").encode("utf-8")
+        if literal is None:
+            literal = getattr(self.module, "_lb_literal_attrs", None) or ()
+        shown, groups = attrlines.split(text.replace("\r\n", "\n"), literal)
+        data = "\n".join(shown).encode("utf-8")
+        self._quiet = True
         # a code window opened while the program runs or waits in break mode is read-only (Edit and Continue): the
         # text goes in all the same (it was empty, and the "reset your project" question came, DEV-9 df3)
         ro = ed.SendScintilla(S.SCI_GETREADONLY)
@@ -230,15 +245,130 @@ class CodeWindow(QWidget):
         ed.SendScintilla(S.SCI_EMPTYUNDOBUFFER)
         ed.SendScintilla(S.SCI_SETSAVEPOINT)
         ed.SendScintilla(S.SCI_GOTOPOS, 0)
+        self._set_groups(groups)
+        self._pending = None
+        self._quiet = False
 
     def text(self):
+        """the module's text: the code of the window with the member Attribute lines in their places"""
+        if not self._groups:
+            return self.editor.all_text()
+        return "\n".join(attrlines.compose(self.editor.all_text().split("\n"), self.groups()))
+
+    def shown_text(self):
+        """the code as the window shows it (without the member Attribute lines)"""
         return self.editor.all_text()
+
+    # ------------------------------------------------- the member Attribute lines kept aside (Phase 63c)
+    # VB6's code window does not show them (VB6 oracle DEV-63b / DEV-63c cw1). Each group follows its line with a
+    # marker (Scintilla moves it with the text); an edit of several lines is committed at once, an edit of one line
+    # when the caret leaves it (as VB6 checks a line): then each group goes under a line that declares its member, or
+    # goes (attrlines.normalize). As in VB6: a member whose lines an edit deletes loses its attributes at once - cut and
+    # pasted, dragged to another place, deleted and brought back by Undo, it comes back without them; a Property Get
+    # deleted: they go under its Let; a header typed over with another name: the member keeps them under the new name.
+    # full_line / shown_line: the line map between the window and the module's text.
+    def _set_groups(self, groups):
+        ed = self.first
+        ed.SendScintilla(S.SCI_MARKERDELETEALL, MARK_ATTR)
+        self._groups = {}
+        self._gone = set()
+        n = ed.line_count()
+        for line in sorted(groups):
+            if groups[line]:
+                h = ed.SendScintilla(S.SCI_MARKERADD, min(line, n - 1), MARK_ATTR)
+                self._groups[h] = list(groups[line])
+
+    def groups(self, live=False):
+        """{shown line: [its attribute lines]} (live: without those of the members an edit deleted)"""
+        out = {}
+        ed = self.first
+        for h, attrs in self._groups.items():
+            ln = ed.SendScintilla(S.SCI_MARKERLINEFROMHANDLE, h)
+            if ln >= 0:
+                if live and self._gone:
+                    attrs = [a for a in attrs if (h, (attrlines.attr_name(a) or "").lower()) not in self._gone]
+                out.setdefault(ln, []).extend(attrs)
+        return out
+
+    def full_line(self, line):
+        """the line (from 0) of the module's text of the window's line (from 0)"""
+        return attrlines.full_index(self.groups(), line) if self._groups else line
+
+    def shown_line(self, line):
+        """the window's line (from 0) of the line (from 0) of the module's text"""
+        return attrlines.shown_index(self.groups(), line) if self._groups else line
+
+    def text_modified(self, pos, mtype, added):
+        """an edit of the code (Editor SCN_MODIFIED): several lines - committed at once (after the edit); one line -
+        when the caret leaves it. Lines deleted: the members no longer declared lose their attributes (even if the
+        same edit puts them back: a drag and drop is a deletion then an insertion - VB6 oracle DEV-63c cw1)"""
+        if self._quiet or not self._groups:
+            return
+        if added < 0 and mtype & S.SC_MOD_DELETETEXT:
+            dec = attrlines.declared(self.first.all_text().split("\n"))
+            for h, attrs in self._groups.items():
+                for a in attrs:
+                    n = (attrlines.attr_name(a) or "").lower()
+                    if n not in dec:
+                        self._gone.add((h, n))
+        if added:
+            self._edited = self.first.line_from_pos(pos)
+            if not self._commit_due:
+                self._commit_due = True
+                QTimer.singleShot(0, self._commit_later)
+        else:
+            self._pending = self.first.line_from_pos(pos)
+
+    def _commit_later(self):
+        self._commit_due = False
+        if not sip.isdeleted(self):
+            self.commit(self._edited)
+
+    def commit(self, edited=None):
+        """the attribute lines follow their members again (VB6: after the line is checked); edited: the line typed in
+        (a member renamed there keeps its attributes)"""
+        if edited is None:
+            edited = self._pending
+        self._pending = self._edited = None
+        if not self._groups:
+            return False
+        gone = bool(self._gone)
+        g, changed = attrlines.normalize(self.editor.all_text().split("\n"), self.groups(live=True), edited)
+        if changed or gone:
+            self._set_groups(g)
+            self.module.dirty = True
+        return changed or gone
+
+    def replace_shown(self, text):
+        """the whole code replaced by the IDE (Extract Procedure): one undo; the attribute lines go under their
+        members again by name (not an edit that deletes them)"""
+        ed = self.editor
+        allg = [a for v in self.groups().values() for a in v]
+        self._quiet = True
+        try:
+            ed.beginUndoAction()
+            ed.replace_range(0, ed.length(), text)
+            ed.endUndoAction()
+        finally:
+            self._quiet = False
+        if allg:
+            self._set_groups({0: allg})
+            self.commit()
+
+    def rename_attrs(self, old, new):
+        """Rename Symbol: the member's attribute lines go with its new name"""
+        if self._groups:
+            self._set_groups(attrlines.rename(self.groups(), old, new))
 
     def mark_saved(self):
         self.editor.SendScintilla(S.SCI_SETSAVEPOINT)
 
+    def goto_full_line(self, line, col=0):
+        """line: 0-based line of the module's text (with the member Attribute lines)"""
+        return self.goto_line(self.shown_line(line), col)
+
     def goto_line(self, line, col=0):
-        """line: 0-based line of the code (not of the file)"""
+        """line: 0-based line of the code as the window shows it (not of the file)"""
         ed = self.editor
         line = max(0, min(line, ed.line_count() - 1))
         ed.goto_line(line)
@@ -299,7 +429,7 @@ class CodeWindow(QWidget):
         return d if d else (None, False)
 
     def _existing(self):
-        return {name.lower(): line for name, kind, line in vbmodel.procedures(self.text())}
+        return {name.lower(): line for name, kind, line in vbmodel.procedures(self.shown_text())}
 
     def _fill_procs(self, obj):
         self._filling = True
@@ -310,7 +440,7 @@ class CodeWindow(QWidget):
         if obj == GENERAL:
             self.proc_box.addItem(DECLARATIONS)
             objs = {self.obj_box.itemText(i).lower() for i in range(1, self.obj_box.count())}
-            for name, kind, line in vbmodel.procedures(self.text()):
+            for name, kind, line in vbmodel.procedures(self.shown_text()):
                 head = name.split("_", 1)[0].lower()
                 if "_" in name and head in objs:
                     continue                    # event procedures are under their object
@@ -387,7 +517,7 @@ class CodeWindow(QWidget):
     def _insert_proc(self, header, end="Sub"):
         """a new event procedure at the end of the module, as VB6 adds it"""
         ed = self.editor
-        text = self.text()
+        text = self.shown_text()
         add = ("" if text.endswith("\n") or not text else "\n") + ("\n" if text.strip() else "") + header + \
             f"\n\nEnd {end}\n"
         ed.SendScintilla(S.SCI_APPENDTEXT, len(add.encode("utf-8")), add.encode("utf-8"))
@@ -402,11 +532,13 @@ class CodeWindow(QWidget):
 
     def _follow_caret(self):
         """the boxes show the procedure that has the caret"""
+        line = self.editor.line_from_pos(self.editor.pos())
+        if self._pending is not None and line != self._pending:
+            self.commit()               # (the caret left the line that was edited: VB6 checks it now)
         if self._filling:
             return
-        line = self.editor.line_from_pos(self.editor.pos())
         cur = None
-        procs = vbmodel.procedures(self.text())
+        procs = vbmodel.procedures(self.shown_text())
         for name, kind, l0 in procs:
             if l0 <= line:
                 cur = name

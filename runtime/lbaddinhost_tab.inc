@@ -5455,6 +5455,10 @@ static const ATypeMap TYPEMAP[] = {
     {"Components", &I_U_Components, 0},
     {"Component", &I_U_Component, 0},
     {"SelectedComponents", &I_SelectedComponents, 0},
+    {"FormTemplate", &I_FormTemplate, 0},
+    {"ControlTemplates", &I_ControlTemplates, 0},
+    {"ControlTemplate", &I_ControlTemplate, 0},
+    {"SelectedControlTemplates", &I_SelectedControlTemplates, 0},
     {0, 0, 0}
 };
 static const AIface *const ALL_IFACES[] = {

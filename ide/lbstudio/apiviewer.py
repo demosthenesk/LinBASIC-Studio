@@ -398,7 +398,9 @@ class ApiViewer(QMainWindow):
         if cw is not None and hasattr(main, "_set_code_text"):
             main._set_code_text(cw, new)
             m.set_code(cw.text())
-            if hasattr(cw, "goto_line"):
+            if hasattr(cw, "goto_full_line"):
+                cw.goto_full_line(line + 1)     # (a line of the module's text, Phase 63c)
+            elif hasattr(cw, "goto_line"):
                 cw.goto_line(line + 1)
         else:
             m.set_code(new)
