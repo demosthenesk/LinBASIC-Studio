@@ -66,6 +66,14 @@ DEFAULTS = {
     "vcm_templates_asked": False,  # "Do you want to Import the VB Templates on your system now?" asked once
     "addin_vmodeler_startup": False,  # Add-In Manager: Visual Modeler Add-In, Load on Startup (Phase 60)
     "addin_vmmenus_startup": False,  # Add-In Manager: Visual Modeler Menus Add-In, Load on Startup (Phase 60)
+    "addin_tsql_startup": False,  # Add-In Manager: VB T-SQL Debugger, Load on Startup (Phase 64)
+    "tsql_auto_step": True,  # T-SQL Debugging Options: Automatically step into Stored Procedures (RDO / ADO)
+    "tsql_safe": True,  # ... Use Safe Mode (transaction rollback) for Stored Procedure calls
+    "tsql_max_rows": 500,  # ... Limit SQL Output to the following number of lines per resultset
+    "tsql_login_timeout": 10000,  # ... Login Timeout value for retrieving stored procedure text
+    "tsql_breakpoints": {},  # the T-SQL Debugger's breakpoints: procedure name -> lines (VB6: its BreakPoints key)
+    "tsql_font": "",  # its Options > Font... (QFont.toString)
+    "tsql_colors": {},  # its Options > Colors (keyword, string, number, comment -> #rrggbb)
     "vmodeler_recent": [],  # Visual Modeler: the models opened last (.mdl)
     "vmodeler_re_skip_intro": False,  # Reverse Engineering Wizard: "Don't show this page in the future."
     "vmodeler_cg_skip_intro": False,  # Code Generation Wizard: "Don't show this page in the future."

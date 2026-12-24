@@ -49,6 +49,7 @@ WIZMGR = "VB 6 Wizard Manager"             # phase 22.3 (Add-Ins > Wizard Manage
 VCM = "Visual Component Manager 6.0"       # Phase 60 (View > Visual Component Manager; Publish in the Project Explorer)
 VMOD = "Visual Modeler Add-In"             # Phase 60 (the Visual Modeler's connection: its wizards need it)
 VMMENUS = "Visual Modeler Menus Add-In"    # Phase 60 (Add-Ins > Visual Modeler)
+TSQL = "VB T-SQL Debugger"                 # Phase 64 (Add-Ins > T-SQL Debugger..., Tools > T-SQL Debugging Options...)
 NOT_HERE = " Not part of LinBASIC Studio."
 # the add-ins of VB6 that LinBASIC Studio does not have (decision of the user, 2026-12-07): in the list, grey
 ADDINS = [("DTC Framework Registrar", "Registers the Design-Time Controls of web pages." + NOT_HERE), (PDW, PDW),
@@ -70,7 +71,8 @@ ADDINS = [("DTC Framework Registrar", "Registers the Design-Time Controls of web
           (TEMPMGR, "Adds Add Code Snippet, Add Menu and Add Control Set to the Tools menu: code, menus and controls "
                     "of the templates into a form or a module (Template Manager)"),
           (WIZMGR, "Makes a wizard project and manages the steps of its wizard (Wizard Manager)"),
-          ("VB T-SQL Debugger", "Debugs the stored procedures of SQL Server." + NOT_HERE),
+          (TSQL, "Steps through the stored procedures of Microsoft SQL Server: breakpoints, Step, the local and "
+                 "global variables, the call stack (Add-Ins > T-SQL Debugger..., Tools > T-SQL Debugging Options...)"),
           (VCM, "Visual Component Manager is a tool for publishing, sharing, and reusing software components: "
                 "projects, forms, classes, modules, user controls, templates, models and documents. It publishes your "
                 "source code or built programs to a repository, where they can be found, described with keywords and "
@@ -299,7 +301,8 @@ class AddInManagerDialog(QDialog):
                       VCM: [bool(getattr(main, "vcm_loaded", False)), bool(S["addin_vcm_startup"]), False],
                       VMOD: [bool(getattr(main, "vmodeler_loaded", False)), bool(S["addin_vmodeler_startup"]), False],
                       VMMENUS: [bool(getattr(main, "vmmenus_loaded", False)), bool(S["addin_vmmenus_startup"]),
-                                False]}
+                                False],
+                      TSQL: [bool(getattr(main, "tsql_loaded", False)), bool(S["addin_tsql_startup"]), False]}
         # the add-ins of the user (phase 12.5): registered by Make of an add-in project, among VB6's in the order of
         # their names (VB6 oracle 12.5/addinmgr-1: "My Add-In" after "DTC Framework Registrar")
         from . import addinhost as AH
@@ -433,7 +436,10 @@ class AddInManagerDialog(QDialog):
         self.main.S["addin_wizmgr_startup"] = startup
         for key, attr, setting in ((VCM, "vcm_loaded", "addin_vcm_startup"),
                                    (VMOD, "vmodeler_loaded", "addin_vmodeler_startup"),
-                                   (VMMENUS, "vmmenus_loaded", "addin_vmmenus_startup")):   # (Phase 60)
+                                   (VMMENUS, "vmmenus_loaded", "addin_vmmenus_startup"),
+                                   (TSQL, "tsql_loaded", "addin_tsql_startup")):   # (Phase 60, 64)
+            if key not in self.state or key in getattr(self, "com", {}):
+                continue                        # (VB6's own compiled add-in of that name in its place: Phase 63)
             loaded, startup, _ = self.state[key]
             setattr(self.main, attr, loaded)
             self.main.S[setting] = startup

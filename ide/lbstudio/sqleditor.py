@@ -1,7 +1,7 @@
 """The SQL editor of the Visual Database Tools (phase 32, VB6 oracle VB-TESTS/DEV-32 sp32 / tr32): New Stored Procedure,
 New Trigger and the Design of a procedure or a trigger. Its toolbar: New Stored Procedure (New Trigger), Open Text
-File, Save To Database, Save As Text | Print | Find | Cut, Copy, Paste | Run (procedures: VB6 has Debug there, the T-SQL
-Debugger of SQL Server, which LinBASIC Studio does not have). The keywords dark red, comments green, numbers and
+File, Save To Database, Save As Text | Print | Find | Cut, Copy, Paste | Debug (procedures of SQL Server: the T-SQL Debugger,
+Phase 64) or Run (the procedures of the other databases). The keywords dark red, comments green, numbers and
 operators blue; Line: n Column: n in the status bar."""
 import re
 
@@ -100,8 +100,12 @@ class SqlEditor(QWidget):
         self.a_cut = tb.addAction(QIcon.fromTheme("edit-cut"), "Cut", lambda: self.edit.cut())
         self.a_copy = tb.addAction(QIcon.fromTheme("edit-copy"), "Copy", lambda: self.edit.copy())
         self.a_paste = tb.addAction(QIcon.fromTheme("edit-paste"), "Paste", lambda: self.edit.paste())
-        self.a_run = None
-        if kind == "procedure":
+        self.a_run = self.a_debug = None
+        if kind == "procedure" and self.dialect == "mssql":     # VB6: Debug, the T-SQL Debugger (Phase 64)
+            tb.addSeparator()
+            from .tsqlwin import tsql_icon
+            self.a_debug = tb.addAction(tsql_icon(16), "Debug", self.debug)
+        elif kind == "procedure":
             tb.addSeparator()
             self.a_run = tb.addAction(_icon(self, st.SP_MediaPlay), "Run", self.run)
         v.addWidget(tb)
@@ -318,6 +322,15 @@ class SqlEditor(QWidget):
 
     def params(self):
         return S.procedure_params(self.dialect, self.edit.toPlainText())
+
+    def debug(self, values=None):
+        """Debug (SQL Server): the procedure saved, then the T-SQL Debugger on it (its parameters asked)"""
+        if self.edit.document().isModified() or self.saved_name is None:
+            if not self.save():
+                return None
+        from .tsqlwin import debug_procedure
+        return debug_procedure(self.main, self.conn.connect, self.saved_name, parent=self, values=values,
+                               ask=values is None)
 
     def run(self, values=None):
         """Run: the procedure saved, its parameters asked, the rows it gives shown"""

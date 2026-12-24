@@ -684,8 +684,8 @@ class ConnDesigner(QWidget):
         a = m.addAction("&Delete", self.delete)
         a.setEnabled(isinstance(q, U.UcQuery))
         m.addAction("&View Code", lambda: self.main.open_code(self.module))
-        a = m.addAction("&Debug Stored Procedure")
-        a.setEnabled(False)                     # (T-SQL Debugging of SQL Server)
+        a = m.addAction("&Debug Stored Procedure", lambda: self.debug_procedure(q))
+        a.setEnabled(isinstance(q, U.UcQuery) and bool(q.proc))   # (the T-SQL Debugger, Phase 64)
         m.addSeparator()
         m.addAction("Insert &Query", self.insert_query)
         m.addAction("&Insert Multiple Queries", lambda: self.insert_procs())
@@ -695,6 +695,15 @@ class ConnDesigner(QWidget):
         return m
 
     # ------------------------------------------------------------ the commands
+    def debug_procedure(self, q, values=None):
+        """Debug Stored Procedure: the T-SQL Debugger on the query's procedure (Phase 64)"""
+        cs = self.design_connect()
+        if cs is None:
+            tell(self, MSG_NOCONN)
+            return None
+        from .tsqlwin import debug_procedure
+        return debug_procedure(self.main, cs, q.proc, parent=self, values=values, ask=values is None)
+
     def insert_query(self):
         """Insert Query: QueryN, the query timeout of the connection (DEV-31 d1: 40)"""
         q = U.UcQuery(self.model.unique("Query"))

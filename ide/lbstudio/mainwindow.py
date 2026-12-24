@@ -197,6 +197,8 @@ class MainWindow(QMainWindow):
         self.vcm_loaded = bool(self.S["addin_vcm_startup"])
         self.vmodeler_loaded = bool(self.S["addin_vmodeler_startup"])
         self.vmmenus_loaded = bool(self.S["addin_vmmenus_startup"])
+        self.tsql_loaded = bool(self.S["addin_tsql_startup"])      # the VB T-SQL Debugger (Phase 64)
+        self.tsql_windows = []
         self.vcm_window = None
         self.dock_vcm = None
         self.aitool = None
@@ -347,6 +349,7 @@ class MainWindow(QMainWindow):
         self.trap_session = None                # Toggle > Break on ...: Error Trapping for this session only
         self.bp_disabled = False                # Debug > Disable All Breakpoints
         self.runner.broke.connect(self.on_break)
+        self.runner.sql_call.connect(self.tsql_sql_call)    # (Phase 64: step into a stored procedure)
         self.runner.bp_provider = lambda: [] if self.bp_disabled else self.breakpoint_list()
         self.runner.trap_provider = self.trap_mode
         self.runner.watch_provider = lambda: [self._watch_cmd(w) for w in self.watches if w["kind"]]
@@ -637,6 +640,9 @@ class MainWindow(QMainWindow):
         self.a_menu_editor = self._act(m, "&Menu Editor...", lambda: self._designer_do("menu_editor", None), "Ctrl+E")
         m.addSeparator()
         self.a_options = self._act(m, "&Options...", self.options)
+        # the VB T-SQL Debugger loaded (Phase 64, VB6 oracle DEV-64: after Options... and Publish)
+        from .tsqlwin import tsql_icon
+        self.a_tsql_opts = self._act(m, "T-SQL Debugging Options...", self.tsql_options)
         self.sep_res = m.addSeparator()
         self.a_res_editor = self._act(m, "Resource Editor", self.show_res_editor, icon=res_icon("bitmap"))
         # the tools of the Visual Studio 6 CD, our own (phase 45): ActiveX Control Test Container, Error Lookup, Spy
@@ -704,6 +710,9 @@ class MainWindow(QMainWindow):
         self.a_vm_re = self._act(self.m_vmodeler, "&Reverse Engineering Wizard...", self.vm_reverse_engineering)
         self.a_vm_browse = self._act(self.m_vmodeler, "&Browse Class Diagram", self.vm_browse_class_diagram)
         self.a_vm_about = self._act(self.m_vmodeler, "About Visual Modeler AddIn...", self.vm_about)
+        # the VB T-SQL Debugger: T-SQL Debugger... with its picture (VB6 DEV-64 w7_a2, Phase 64)
+        self.sep_tsql = m.addSeparator()
+        self.a_tsql = self._act(m, "T-SQL Debugger...", self.tsql_debugger, icon=tsql_icon(16))
 
         m = mb.addMenu("&Window")              # VB6 (DEV-8/me1, pictures 24, 37)
         self.window_menu = m
@@ -3123,6 +3132,8 @@ class MainWindow(QMainWindow):
         # the Visual Modeler Menus Add-In: the submenu Visual Modeler of Add-Ins
         for a in (self.sep_vmod, self.m_vmodeler.menuAction()):
             a.setVisible(bool(self.vmmenus_loaded))
+        for a in (self.sep_tsql, self.a_tsql, self.a_tsql_opts):        # the VB T-SQL Debugger (Phase 64)
+            a.setVisible(bool(self.tsql_loaded))
         from .aitoolbar import AddInToolbar     # the VB 6 Add-In Toolbar (phase 22.1)
         if self.aitool is None:
             self.aitool = AddInToolbar(self)
@@ -3130,6 +3141,45 @@ class MainWindow(QMainWindow):
             self.aitool.show()
         else:
             self.aitool.hide()
+
+    # ------------------------------------------------------------ the T-SQL Debugger (Phase 64)
+    def tsql_debugger(self):
+        """Add-Ins > T-SQL Debugger...: "Visual Basic Batch T-SQL Debugger" (tsqlwin.py)"""
+        from .tsqlwin import BatchDialog
+        d = BatchDialog(self)
+        self._tsql_batch = d
+        d.show()
+        return d
+
+    def tsql_sql_call(self, fields):
+        """the program calls a stored procedure on the line stepped into (F8): with the T-SQL Debugger loaded and
+        "Automatically step into Stored Procedures" on, the debugger opens on it (Safe Mode: rolled back, as the
+        program then runs the call itself); the program goes on (sqlgo) when the debugging ends"""
+        from . import tsqlwin as TW
+        go = lambda: self.runner.send("sqlgo")
+        call = TW.parse_call(fields[1] if len(fields) > 1 else "", fields[2:]) if len(fields) > 1 else None
+        if not (self.tsql_loaded and self.S["tsql_auto_step"]) or call is None:
+            go()
+            return None
+        proc, values = call
+        try:
+            w = TW.open_debugger(self, fields[0], proc=proc, values=values, safe=True)
+        except Exception as e:                  # noqa: BLE001 (a debugger that cannot start: the call runs)
+            self.message(str(e), "error")
+            go()
+            return None
+        w.on_finished = go
+        if w.session is None or w.session.state != "break":
+            w.finished()
+        return w
+
+    def tsql_options(self):
+        """Tools > T-SQL Debugging Options..."""
+        from .tsqlwin import OptionsDialog
+        d = OptionsDialog(self, self.S)
+        if d.exec():
+            self.S.save()
+        return d
 
     # ------------------------------------------------------------ the Add-In Toolbar (phase 22.1)
     def builtin_addin_commands(self):
@@ -3155,7 +3205,8 @@ class MainWindow(QMainWindow):
                 (R.TEMPMGR, self.a_snippet.icon(), lambda: self.template_manager("code")),
                 (R.WIZMGR, self.a_wizmgr.icon(), ext("_wizmgr_external", self.wizard_manager)),
                 (R.VCM, self.a_vcm.icon(), ext("_vcm_external", self.show_vcm)),
-                (R.VMOD, self.m_vmodeler.icon(), lambda: self.visual_modeler())]
+                (R.VMOD, self.m_vmodeler.icon(), lambda: self.visual_modeler()),
+                (R.TSQL, self.a_tsql.icon(), self.tsql_debugger)]
 
     # ------------------------------------------------------------ the Visual Component Manager (Phase 60)
     def show_vcm(self):

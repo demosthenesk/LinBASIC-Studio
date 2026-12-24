@@ -13799,7 +13799,401 @@ def t_smartind3pw(d):
         pump(1.5)
 
 
-TESTS = {"t_cmdbars3p": t_cmdbars3p, "t_smartind3pw": t_smartind3pw, "t_codewin63c": t_codewin63c, "t_vb4ev63cw": t_vb4ev63cw, "t_dispid63c": t_dispid63c, "t_vb4tpl63c": t_vb4tpl63c, "t_comaddin63bw": t_comaddin63bw, "t_codemodule63b": t_codemodule63b, "t_addins63b": t_addins63b, "t_comaddin63": t_comaddin63, "t_members63": t_members63, "t_comaddin63w": t_comaddin63w, "t_msaddins63w": t_msaddins63w, "t_frx62": t_frx62, "t_ax62w": t_ax62w, "t_axreg62w": t_axreg62w, "t_dhtml61": t_dhtml61, "t_dhtml61w": t_dhtml61w, "t_udoc61w": t_udoc61w, "t_dhtml61w64": t_dhtml61w64, "t_vcm60": t_vcm60, "t_vcm60b": t_vcm60b, "t_vmod60": t_vmod60, "t_vmod60b": t_vmod60b, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
+
+# ---------------------------------------------------------------- Phase 64: the T-SQL Debugger
+import re  # noqa: E402
+TSQL64 = os.path.join(HERE, "tsql64")
+
+
+def _tsql_server():
+    """LBVC_SQLSERVER="<Data Source>;<user>;<password>": the connection string of the tests (tempdb), or None"""
+    sv = os.environ.get("LBVC_SQLSERVER", "")
+    if not sv:
+        return None
+    ds, user, pwd = (sv.split(";") + ["", ""])[:3]
+    return f"Provider=SQLOLEDB.1;Data Source={ds};User ID={user};Password={pwd};Initial Catalog=tempdb"
+
+
+def _tsql_setup(cs):
+    """the procedures of tests/ide/tsql64/procs.sql made in tempdb"""
+    from lbstudio import tdsclient as T
+    h = T.parse_connect(cs)
+    c = T.TdsConnection(*h[:5])
+    try:
+        text = open(os.path.join(TSQL64, "procs.sql")).read()
+        for b in re.split(r"(?im)^\s*go\s*$", text):
+            if b.strip():                       # (the text kept as it starts: "create procedure" on line 1)
+                errs = [r for r in c.batch(b.strip()) if r.kind == "msg" and r.severity > 10]
+                assert not errs, errs
+    finally:
+        c.close()
+
+
+def t_tsql64(d):
+    """the T-SQL Debugger (Phase 64), what needs no server: the statements and jumps of T-SQL (IF / ELSE, WHILE with
+    BREAK / CONTINUE, BEGIN..END, GOTO and labels, RETURN, EXEC with OUTPUT, DECLARE CURSOR made GLOBAL, CASE ... END,
+    INSERT ... SELECT, UPDATE ... SET), the header of CREATE PROCEDURE, the calls of the programs ("{? = CALL p(?)}",
+    "EXEC p ..."), the data of TDS 7.0, the add-in "VB T-SQL Debugger" in the Add-In Manager (Add-Ins > T-SQL
+    Debugger..., Tools > T-SQL Debugging Options... as VB6), the options dialog, the batch dialog and the menus of the
+    debugger's window (VB6 oracle VB-TESTS/DEV-64)"""
+    from lbstudio import tsqldbg as D, tsqlwin as TW, tdsclient as T
+    from lbstudio import resedit as R
+    text = open(os.path.join(TSQL64, "procs.sql")).read()
+    blocks = [b for b in re.split(r"(?im)^\s*go\s*$", text) if "create procedure lbt64_outer" in b]
+    pr = D.compile_proc(blocks[0].strip())
+    assert pr.name == "lbt64_outer" and pr.params == [("@n", "int", None, False), ("@name", "varchar(30)", "'Fig'", False),
+                                                      ("@total", "int", None, True)], pr.params
+    assert pr.vars == [("@i", "int"), ("@r", "int"), ("@msg", "varchar(40)")], pr.vars
+    got = [(i.op, i.line, i.target) for i in pr.code]
+    assert got == [("declare", 3, None), ("stmt", 4, None), ("cond", 5, 6), ("stmt", 7, None), ("exec", 8, None),
+                   ("jmp", 0, 2), ("cond", 10, 9), ("stmt", 11, None), ("jmp", 0, 10), ("stmt", 13, None),
+                   ("print", 14, None), ("stmt", 15, None), ("stmt", 16, None), ("ret", 17, None)], got
+    assert pr.stop_lines() == [4, 5, 7, 8, 10, 11, 13, 14, 15, 16, 17]
+    ex = pr.code[4].node
+    assert (ex.ret, ex.proc, ex.args) == ("@r", "lbt64_inner", [(None, "@i", False), (None, "@total", True)])
+    b = [x for x in re.split(r"(?im)^\s*go\s*$", text) if "create procedure lbt64_count" in x][0].strip()
+    pc = D.compile_proc(b)
+    assert [(i.op, i.line, i.target) for i in pc.code] == [("declare", 3, None), ("stmt", 4, None), ("cond", 5, 4),
+            ("goto", 5, 6), ("stmt", 6, None), ("ret", 7, None), ("label", 8, None), ("print", 9, None),
+            ("ret", 10, None)], [(i.op, i.line, i.target) for i in pc.code]
+    src = ("CREATE PROC [dbo].[p] (@a int = -1, @b varchar(10) = NULL OUTPUT) WITH RECOMPILE AS\n"
+           "BEGIN TRAN\n"
+           "while 1 = 1 begin\n"
+           "  if @a > 3 break\n"
+           "  set @a = @a + case when @a < 0 then 2 else 1 end\n"
+           "  if @a = 2 continue\n"
+           "  insert t (x) select y from u union all select 3\n"
+           "end\n"
+           "declare c cursor for select x from t for update of x\n"
+           "update t set x = 1 where x = (select max(x) from t)\n"
+           "/* a comment /* nested */ */ commit\n"
+           "exec('select 1')\n"
+           "return (@a)\n")
+    p2 = D.compile_proc(src)
+    assert p2.name == "[dbo].[p]" and p2.params == [("@a", "int", "-1", False), ("@b", "varchar(10)", "NULL", True)]
+    ops = [(i.op, i.line, i.target, i.sql) for i in p2.code]
+    assert ops == [("stmt", 2, None, "BEGIN TRAN"), ("cond", 3, 9, "WHILE 1 = 1"), ("cond", 4, 4, "IF @a > 3"),
+                   ("jmp", 4, 9, "BREAK"), ("stmt", 5, None, "set @a = @a + case when @a < 0 then 2 else 1 end"),
+                   ("cond", 6, 7, "IF @a = 2"), ("jmp", 6, 1, "CONTINUE"),
+                   ("stmt", 7, None, "insert t (x) select y from u union all select 3"), ("jmp", 0, 1, None),
+                   ("stmt", 9, None, "declare c cursor GLOBAL for select x from t for update of x"),
+                   ("stmt", 10, None, "update t set x = 1 where x = (select max(x) from t)"),
+                   ("stmt", 11, None, "commit"), ("stmt", 12, None, "exec('select 1')"),
+                   ("ret", 13, None, "return (@a)")], ops
+    assert p2.cursors == {"c"}
+    try:
+        D.compile_proc("create procedure q as\ngoto nowhere\n")
+        raise AssertionError("no error")
+    except D.ParseError as e:
+        assert "nowhere" in str(e) and e.line == 2
+    # the calls of the programs (the runtime's sqlcall)
+    assert TW.parse_call("{ ? = CALL lbt64_outer(?, ?, ?) }", ["0", "3", "Fig", None]) == ("lbt64_outer", ["3", "Fig", None])
+    assert TW.parse_call("{call lbt64_count}") == ("lbt64_count", [])
+    assert TW.parse_call("exec lbt64_outer 2, N'Pe''ar', @t output") == ("lbt64_outer", ["2", "Pe'ar", None])
+    assert TW.parse_call("select 1") is None and TW.parse_call("{call sp_sproc_columns(?)}", ["x"]) is None
+    assert D.vb_str(6) == " 6" and D.vb_str(-6) == "-6"
+    from lbstudio.runner import unescape_field
+    assert unescape_field("a\\tb\\\\c\\nd") == "a\tb\\c\nd" and unescape_field("\\0") is None
+    # TDS 7.0: a reply of COLMETADATA (int, varchar, money, datetime, decimal), a row, INFO, RETURNSTATUS, DONE
+    import struct
+
+    def col(t, extra, name):
+        return struct.pack("<HH", 0, 0) + bytes([t]) + extra + bytes([len(name)]) + name.encode("utf-16-le")
+    meta = b"\x81" + struct.pack("<H", 5) + col(0x26, b"\x04", "a") + col(0xA7, struct.pack("<H", 30), "b") + \
+        col(0x6E, b"\x08", "m") + col(0x6F, b"\x08", "d") + col(0x6A, b"\x05\x09\x02", "e")
+    row = b"\xd1" + b"\x04" + struct.pack("<i", -7) + struct.pack("<H", 3) + b"Fig" + b"\x08" + struct.pack("<iI", 0, 125000) + \
+        b"\x08" + struct.pack("<iI", 45283, 300 * 3600) + b"\x05\x00" + struct.pack("<I", 325)
+    msg = "total 15".encode("utf-16-le")
+    info = struct.pack("<iBB", 0, 1, 0) + struct.pack("<H", 8) + msg + b"\x02" + "PC".encode("utf-16-le") + b"\x00" + \
+        struct.pack("<H", 14)
+    data = meta + row + b"\xab" + struct.pack("<H", len(info)) + info + b"\x79" + struct.pack("<i", 6) + \
+        b"\xfd" + struct.pack("<HHI", 0x10, 0xc1, 1)
+    c = T.TdsConnection.__new__(T.TdsConnection)
+    res = c._parse(data)
+    assert [r.kind for r in res] == ["rows", "msg", "status", "done"], res
+    import datetime
+    import decimal
+    assert res[0].cols == ["a", "b", "m", "d", "e"] and res[0].rows == [[-7, "Fig", decimal.Decimal("12.5"),
+                                                                          datetime.datetime(2023, 12, 25, 1, 0), decimal.Decimal("-3.25")]], res[0].rows
+    assert (res[1].text, res[1].line, res[2].value, res[3].count) == ("total 15", 14, 6, 1)
+    assert T.parse_connect("Driver={SQL Server};Server=srv,1500;Database=db1;UID=u;PWD=p") == ("srv", 1500, "u", "p", "db1", False)
+    assert T.parse_connect("Provider=SQLOLEDB;Data Source=(local);Integrated Security=SSPI")[5] is True
+    # the add-in: a row of its own (not grey), its commands when loaded
+    assert R.NOT_HERE not in dict(R.ADDINS)[R.TSQL]
+    w = MainWindow()
+    w.show()
+    try:
+        assert not w.a_tsql.isVisible() and not w.a_tsql_opts.isVisible()
+        am = R.AddInManagerDialog(w)
+        row = [i for i, (n, _) in enumerate(am.rows) if n == R.TSQL][0]
+        am.list.setCurrentCell(row, 0)
+        assert am.cb_loaded.isEnabled()
+        if R.TSQL in getattr(am, "com", {}):  # (Windows with VB6: VB6's own compiled add-in has the row, Phase 63)
+            am.reject()
+            w.tsql_loaded = True
+        else:
+            am.state[R.TSQL] = [True, False, False]
+            am._ok()
+        w.apply_addins()
+        assert w.tsql_loaded and w.a_tsql.isVisible() and w.a_tsql_opts.isVisible()
+        tools = next(a.menu() for a in w.menuBar().actions() if a.text() == "&Tools")
+        names = [a.text() for a in tools.actions() if not a.isSeparator() and a.isVisible()]
+        assert names.index("T-SQL Debugging Options...") == names.index("&Options...") + 1, names
+        assert [a.text() for a in w.m_addins.actions() if a.isVisible() and not a.isSeparator()][-1] == "T-SQL Debugger..."
+        # Tools > T-SQL Debugging Options...: VB6's four settings
+        o = TW.OptionsDialog(w, w.S)
+        assert o.windowTitle() == "T-SQL Debugging Options..." and o.auto.isChecked() and o.safe.isChecked()
+        assert (o.rows.text(), o.timeout.text()) == ("500", "10000")
+        assert o.auto.text().replace("&", "") == "Automatically step into Stored Procedures through RDO and ADO connections"
+        o.auto.setChecked(False)
+        o.rows.setText("20")
+        o._ok()
+        assert w.S["tsql_auto_step"] is False and w.S["tsql_max_rows"] == 20
+        w.S["tsql_auto_step"], w.S["tsql_max_rows"] = True, 500
+        # Add-Ins > T-SQL Debugger...: Visual Basic Batch T-SQL Debugger
+        b = w.tsql_debugger()
+        assert b.windowTitle() == TW.BATCH_TITLE
+        assert [b.tabs.tabText(i).replace("&", "") for i in range(3)] == ["Settings", "Stored Procedure", "Batch Query"]
+        assert b.uid.text() == "sa" and b.lock.currentText() == "rdConcurReadOnly" and \
+            b.rstype.currentText() == "rdOpenKeyset" and b.opts.currentText() == "rdExecDirect"
+        assert not b.execute.isEnabled()
+        b.reject()
+        # the window of the debugger (a connection that fails: the window, its menus, the error in the output)
+        dw = TW.DebuggerWindow(w, "Server=127.0.0.1,1;UID=sa;PWD=", proc="p")
+        menus = {a.text().replace("&", ""): [(x.text().replace("&", ""), x.shortcut().toString()) for x in a.menu().actions()
+                                             if not x.isSeparator()] for a in dw.menuBar().actions()}
+        assert menus == {"File": [("Exit", "")],
+                         "Edit": [("ClearAll Breakpoints", "Ctrl+Shift+F9"), ("Toggle Breakpoint", "F9"), ("Add Watch...", "")],
+                         "Debug": [("Go", "F5"), ("Stop Debugging", "Alt+F5"), ("Restart", "Shift+F5"), ("Step", "F8"),
+                                   ("Run to Cursor", "Ctrl+F8")],
+                         "View": [("Output Window", ""), ("Temp Table Dump", ""), ("Call Stack", "")],
+                         "Options": [("Font...", ""), ("Colors", ""), ("Safe (AutoRollback) Mode", "")],
+                         "Help": [("About T-SQL Debugging", "")]}, menus
+        assert dw.windowTitle() == "T-SQL Debugger" and dw.session is None and "Cannot connect" in dw.output.toPlainText()
+        assert not dw.a_go.isEnabled() and dw.a_safe.isChecked() and dw.st_conn.text() == ""
+        assert [dw.locals_tbl.horizontalHeaderItem(i).text() for i in range(2)] == ["Name", "Value"]
+        dw.close()
+    finally:
+        w.S["addin_tsql_startup"] = False
+        done(w)
+
+
+def t_tsql64s(d):
+    """the T-SQL Debugger against a SQL Server (LBVC_SQLSERVER="<Data Source>;<user>;<password>"; its procedures made in
+    tempdb from tsql64/procs.sql): the engine (Step into the nested procedure and out, the variables, OUTPUT
+    parameters and the return status, PRINT, the rows, GOTO, Safe Mode rolled back, a breakpoint, Go, Run to Cursor,
+    a variable changed, @@ variables, a watch), the window of Add-Ins > T-SQL Debugger... (Stored Procedure: its
+    parameters, {CALL ...}; Execute), Data View's Debug... (Enter Unassigned Parameters), the Call Stack"""
+    cs = _tsql_server()
+    if cs is None:
+        print("     (no LBVC_SQLSERVER: the parts against a SQL Server not run)")
+        return
+    _tsql_setup(cs)
+    from lbstudio import tsqldbg as D, tsqlwin as TW
+    s = D.Session(D.open_executor(cs))
+    s.start_proc("lbt64_outer", {"@n": "3"})
+    trace = []
+    while s.state == "break":
+        trace.append((s.current, tuple(v for _n, _t, v in s.locals())))
+        s.step_into()
+    assert [t[0] for t in trace] == [("lbt64_outer", 4), ("lbt64_outer", 5), ("lbt64_outer", 7), ("lbt64_outer", 8)] + \
+        [("lbt64_inner", 4), ("lbt64_inner", 5), ("lbt64_inner", 6), ("lbt64_outer", 5), ("lbt64_outer", 7),
+         ("lbt64_outer", 8)] * 2 + [("lbt64_inner", 4), ("lbt64_inner", 5), ("lbt64_inner", 6), ("lbt64_outer", 5),
+                                    ("lbt64_outer", 10), ("lbt64_outer", 11), ("lbt64_outer", 14), ("lbt64_outer", 15),
+                                    ("lbt64_outer", 16), ("lbt64_outer", 17)], [t[0] for t in trace]
+    assert trace[0][1] == (3, "Fig", None, None, None, None), trace[0]
+    assert trace[4][1] == (1, 0, None) and trace[6][1] == (1, 3, 2), (trace[4], trace[6])
+    assert trace[-1][1] == (3, "Fig", 15, 3, 6, "big"), trace[-1]
+    assert (s.state, s.ret_value, s.top_outputs) == ("done", 6, [("@total", 15)])
+    out = s.output
+    assert out[:5] == ["total 15", "ItemID\tName\tQty", "4\tFig\t8", "", "Return Value =  6"] and out[5] == "@total = 15", out
+    s.close()
+    s = D.Session(D.open_executor(cs))                    # Safe Mode: the UPDATE was rolled back
+    s.start_batch("select Qty from lbt64_items where Name = 'Fig'")
+    s.go()
+    assert s.output[:2] == ["Qty", "7"], s.output
+    s.close()
+    s = D.Session(D.open_executor(cs))                    # a breakpoint in the nested procedure, Go, watch, @@
+    s.start_proc("lbt64_outer", ["2", "Plum"])
+    s.toggle_breakpoint("lbt64_inner", 6)
+    s.go()
+    assert s.current == ("lbt64_inner", 6) and s.call_stack() == [("lbt64_inner", 6), ("lbt64_outer", 8)]
+    assert s.watch("@z * 10") == 20 and s.global_value("@@NESTLEVEL") == 2 and s.global_value("@@TRANCOUNT") == 1
+    s.set_local("@z", "100")
+    assert s.locals() == [("@x", "int", 1), ("@y", "int", 3), ("@z", "int", 100)]
+    s.clear_breakpoints()
+    s.step_over()
+    assert s.current == ("lbt64_outer", 5) and s.locals()[4] == ("@r", "int", 100)
+    s.run_to_cursor("lbt64_outer", 14)
+    assert s.current == ("lbt64_outer", 14) and s.locals()[5] == ("@msg", "varchar(40)", "big")
+    s.stop()
+    assert s.state == "done" and s.output[-1] == "Debugging session canceled."
+    s.close()
+    s = D.Session(D.open_executor(cs))                    # GOTO, a label
+    s.start_proc("lbt64_count")
+    s.go()
+    assert s.output == ["Cnt", "4", "", "Return Value =  4"], s.output
+    s.close()
+    # the window: Add-Ins > T-SQL Debugger..., Stored Procedure, Execute
+    w = MainWindow()
+    w.show()
+    try:
+        ds, user, pwd = (os.environ["LBVC_SQLSERVER"].split(";") + ["", ""])[:3]
+        b = TW.BatchDialog(w)
+        b.server.setCurrentText(ds)
+        b.database.setCurrentText("tempdb")
+        b.uid.setText(user)
+        b.pwd.setText(pwd)
+        b.tabs.setCurrentIndex(1)
+        assert {"lbt64_count", "lbt64_inner", "lbt64_outer"} <= set(b.procs), b.procs
+        b.proc.setCurrentIndex(b.proc.findText("lbt64_outer"))
+        b._proc_chosen()
+        assert [b.plist.item(i).text() for i in range(b.plist.count())] == ["@n", "@name", "@total"]
+        assert b.query.text() == "{CALL lbt64_outer (0, '', 0)}", b.query.text()
+        b.plist.setCurrentRow(0)
+        b._value_edited("3")
+        assert b.query.text() == "{CALL lbt64_outer (3, '', 0)}" and b.dtype.text() == "int"
+        b.plist.setCurrentRow(1)
+        b._value_edited("Fig")
+        assert b.query.text() == "{CALL lbt64_outer (3, 'Fig', 0)}" and b.execute.isEnabled()
+        dw = b.run()
+        b.reject()
+        assert dw in w.tsql_windows and dw.combo.count() == 2 and dw.combo.itemText(1) == "lbt64_inner"
+        assert (dw.st_msg.text(), dw.st_conn.text(), dw.st_mode.text()) == ("Waiting for user input", "Connected",
+                                                                            "AutoRollback Mode")
+        assert dw.current_line() == 4 and dw.code.toPlainText().startswith("create procedure lbt64_outer")
+        dw.step_into()
+        dw.step_into()
+        assert dw.current_line() == 7
+        rows = [(dw.locals_tbl.item(r, 0).text(), dw.locals_tbl.item(r, 1).text()) for r in range(dw.locals_tbl.rowCount())]
+        assert rows == [("@n", "3"), ("@name", "Fig"), ("@total", "0"), ("@i", "0"), ("@r", "NULL"), ("@msg", "NULL")], rows
+        dw.show_proc("lbt64_inner")
+        dw.toggle_breakpoint(5)
+        assert w.S["tsql_breakpoints"]["lbt64_inner"] == [5]
+        dw.go()
+        assert dw.session.current == ("lbt64_inner", 5) and dw.combo.currentText() == "lbt64_inner"
+        dw.add_watch("@z + 1")
+        dw.globals_tbl.item(1, 0).setText("@@NESTLEVEL")
+        g = [(dw.globals_tbl.item(r, 0).text(), dw.globals_tbl.item(r, 1).text()) for r in range(dw.globals_tbl.rowCount())]
+        assert g == [("@z + 1", "3"), ("@@NESTLEVEL", "2"), ("", "")], g
+        cs_dlg = dw.call_stack()
+        assert [cs_dlg.list.item(i).text() for i in range(cs_dlg.list.count())] == ["lbt64_inner  Line 5",
+                                                                                     "lbt64_outer  Line 8"]
+        dw.show_level(1)
+        assert dw.current_line() == 8 and dw.shown_proc().name == "lbt64_outer"
+        dw.clear_breakpoints()
+        assert "lbt64_inner" not in w.S["tsql_breakpoints"]
+        dw.go()
+        assert dw.st_msg.text() == TW.ST_DONE and "Return Value =  6" in dw.output.toPlainText()
+        dw.restart()
+        assert dw.session.state == "break" and dw.current_line() == 4
+        dw.stop()
+        assert dw.st_msg.text() == "Debugging session canceled."
+        dw.close()
+        assert dw not in w.tsql_windows
+        # Data View > Debug...: the parameters asked (Enter Unassigned Parameters)
+        orig = TW.ParamsDialog.exec
+
+        def fake(dlg):
+            assert dlg.windowTitle() == "Enter Unassigned Parameters" and dlg.query.toPlainText() == \
+                "{ CALL lbt64_outer(?, ?, ?) }", dlg.query.toPlainText()
+            dlg.list.setCurrentRow(0)
+            dlg.value.setText("1")
+            dlg._edited("1")
+            assert dlg.query.toPlainText() == "{ CALL lbt64_outer(1, ?, ?) }"
+            return 1
+        TW.ParamsDialog.exec = fake
+        try:
+            dw2 = TW.debug_procedure(w, cs, "lbt64_outer", parent=w)
+        finally:
+            TW.ParamsDialog.exec = orig
+        assert dw2.session.locals()[0] == ("@n", "int", 1)
+        dw2.go()
+        assert "Return Value =  2" in dw2.output.toPlainText()
+        dw2.close()
+    finally:
+        done(w)
+
+
+TSQL64D = """Sub Main()
+    Dim cn As Object, rs As Object, f As Integer
+    Set cn = CreateObject("ADODB.Connection")
+    cn.Open "%CS%"
+    Set rs = cn.Execute("exec lbt64_outer 2, 'Pear', 0")
+    f = FreeFile
+    Open "%OUT%" For Output As #f
+    Print #f, "qty " & rs.Fields("Qty").Value
+    Close #f
+    cn.Close
+End Sub
+"""
+
+
+def t_tsql64d(d):
+    """the T-SQL Debugger from the program (Phase 64, VB6's "Automatically step into Stored Procedures through RDO and
+    ADO connections"): F8 on a line whose ADO Execute calls a stored procedure opens the debugger on it with the
+    values of the call; Go ends it (Safe Mode: rolled back) and the program then makes its own call (LBVC_SQLSERVER
+    and an ODBC driver of SQL Server for the runtime: FreeTDS on Linux)"""
+    cs = _tsql_server()
+    if cs is None:
+        print("     (no LBVC_SQLSERVER: not run)")
+        return
+    _tsql_setup(cs)
+    out = os.path.join(d, "out.txt")
+    os.environ["LBSTUDIO_NO_EC"] = "1"
+    w = MainWindow()
+    w.show()
+    try:
+        w.tsql_loaded = True
+        w.apply_addins()
+        p = w.project
+        w.add_module("Module")
+        m = p.module("Module1")
+        code(w, m, TSQL64D.replace("%CS%", cs).replace("%OUT%", out.replace("\\", "\\\\")))
+        p.vbp.set("Startup", "Sub Main", quote=True)
+        saves(os.path.join(d, "Form1.frm"), os.path.join(d, "Module1.bas"), os.path.join(d, "T64.vbp"))
+        assert w.save_project()
+        breaks = []
+        dets = []
+        w.runner.broke.connect(lambda mod, ln, why, det: (breaks.append((mod, ln - m.code_offset() - 1, why)),
+                                                          dets.append(det)))
+        calls = []
+        w.runner.sql_call.connect(lambda f: calls.append(f))
+
+        def pump_until(cond, seconds=60):
+            t0 = time.time()
+            while time.time() - t0 < seconds:
+                app.processEvents()
+                time.sleep(0.02)
+                if cond():
+                    return
+            raise AssertionError(f"timeout: breaks {breaks} calls {calls} {w.output.toPlainText()[-500:]}")
+        ed = w.open_code(m).editor
+        ed.goto_line(4)
+        w.toggle_breakpoint()                   # Set rs = cn.Execute(...)
+        w.run_start()
+        pump_until(lambda: breaks and w.runner.state == "break")
+        assert breaks[0][1:] == (4, "bp"), breaks
+        w.debug_step("step")                    # F8: the T-SQL Debugger opens on lbt64_outer 2, 'Pear'
+        pump_until(lambda: calls and w.tsql_windows)
+        assert calls[0][1] == "exec lbt64_outer 2, 'Pear', 0", calls
+        dw = w.tsql_windows[-1]
+        assert dw.session.state == "break" and dw.session.safe and dw.current_line() == 4
+        assert dw.session.locals()[:2] == [("@n", "int", 2), ("@name", "varchar(30)", "Pear")]
+        dw.step_into()
+        dw.go()
+        assert "Return Value =  4" in dw.output.toPlainText()
+        pump_until(lambda: len(breaks) >= 2 and w.runner.state == "break")
+        assert breaks[1][1:] == (5, "step"), (breaks, dets)
+        w.run_start()
+        wait(w)
+        assert open(out).read().strip() == "qty 5", open(out).read()    # (the program's own call: 4 + 1)
+        dw.close()
+    finally:
+        os.environ.pop("LBSTUDIO_NO_EC", None)
+        done(w)
+
+TESTS = {"t_tsql64": t_tsql64, "t_tsql64s": t_tsql64s, "t_tsql64d": t_tsql64d, "t_cmdbars3p": t_cmdbars3p, "t_smartind3pw": t_smartind3pw, "t_codewin63c": t_codewin63c, "t_vb4ev63cw": t_vb4ev63cw, "t_dispid63c": t_dispid63c, "t_vb4tpl63c": t_vb4tpl63c, "t_comaddin63bw": t_comaddin63bw, "t_codemodule63b": t_codemodule63b, "t_addins63b": t_addins63b, "t_comaddin63": t_comaddin63, "t_members63": t_members63, "t_comaddin63w": t_comaddin63w, "t_msaddins63w": t_msaddins63w, "t_frx62": t_frx62, "t_ax62w": t_ax62w, "t_axreg62w": t_axreg62w, "t_dhtml61": t_dhtml61, "t_dhtml61w": t_dhtml61w, "t_udoc61w": t_udoc61w, "t_dhtml61w64": t_dhtml61w64, "t_vcm60": t_vcm60, "t_vcm60b": t_vcm60b, "t_vmod60": t_vmod60, "t_vmod60b": t_vmod60b, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir,

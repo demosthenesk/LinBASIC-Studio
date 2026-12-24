@@ -1090,6 +1090,49 @@ static void break_loop(vb_dbgframe *f, const char *reason)
     }
 }
 
+/* ---------------------------------------------------------------- the T-SQL Debugger (Phase 64)
+ * program -> IDE   sqlcall <connect> <sql> <value>...   (TABs; \\ \t \n \r escaped, a Null value: \0)
+ * IDE -> program   sqlgo                                 the call runs now (after the IDE's T-SQL Debugger)
+ * Sent by the database runtime (ODBC: ADO, RDO) before it runs a statement while the IDE steps into a line (F8), as
+ * VB6's "Automatically step into Stored Procedures through RDO and ADO connections". */
+int vb_dbg_sql_wanted(void) { return vb_dbg_on == 1 && sock >= 0 && mode == STEP_INTO; }
+
+static void esc_cat(char **buf, size_t *len, size_t *cap, const char *s, int null)
+{
+    if (*len + 4 > *cap) { *cap = *cap * 2 + 64; *buf = realloc(*buf, *cap); }
+    (*buf)[(*len)++] = '\t';
+    if (null) { (*buf)[(*len)++] = '\\'; (*buf)[(*len)++] = '0'; (*buf)[*len] = 0; return; }
+    for (; s && *s; s++) {
+        if (*len + 4 > *cap) { *cap = *cap * 2 + 64; *buf = realloc(*buf, *cap); }
+        char c = *s;
+        if (c == '\\' || c == '\t' || c == '\n' || c == '\r') {
+            (*buf)[(*len)++] = '\\';
+            (*buf)[(*len)++] = c == '\\' ? '\\' : c == '\t' ? 't' : c == '\n' ? 'n' : 'r';
+        } else (*buf)[(*len)++] = c;
+    }
+    (*buf)[*len] = 0;
+}
+
+void vb_dbg_sql(const char *connect, const char *sql, const char *const *vals, int nvals)
+{
+    if (!vb_dbg_sql_wanted()) return;
+    size_t cap = 256, len = 7;
+    char *buf = malloc(cap);
+    memcpy(buf, "sqlcall", 8);
+    esc_cat(&buf, &len, &cap, connect, 0);
+    esc_cat(&buf, &len, &cap, sql, 0);
+    for (int i = 0; i < nvals; i++) esc_cat(&buf, &len, &cap, vals[i], vals[i] == 0);
+    send_line(buf);
+    free(buf);
+    char cmd[4096];
+    while (sock >= 0) {                         /* (the program waits, as at a break) */
+        if (!read_line(cmd, sizeof cmd, -1)) break;
+        if (!strcmp(cmd, "sqlgo")) return;
+        if (!strcmp(cmd, "end")) { disconnect(); vb_end(); }
+        common_cmd(cmd);
+    }
+}
+
 /* commands that may come while the program runs: pause, breakpoints */
 static void poll_commands(void)
 {

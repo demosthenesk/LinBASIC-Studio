@@ -945,6 +945,18 @@ static int odbc_fill(ars *r, acn *c, lbo_stmt *st, int nc, const char *sql, int 
  * *rows: it returned rows. 0, or -1 with the error raised */
 static int odbc_run(acn *c, const char *sql, vbvar *vals, int nvals, ars *r, long *affected, int *rows)
 {
+    if (vb_dbg_sql_wanted()) {                  /* the IDE steps into this line: its T-SQL Debugger first (Phase 64) */
+        char **sv = calloc((size_t)(nvals > 0 ? nvals : 1), sizeof(char *));
+        for (int i = 0; i < nvals; i++)
+            if (vals[i].vt != VT_NULL && vals[i].vt != VT_EMPTY) {
+                vb_i32 m = vb_mark();
+                sv[i] = strdup(vb_stoutf8(vb_v2s(vals[i])));
+                vb_release(m);
+            }
+        vb_dbg_sql(c->cs ? c->cs : "", sql, (const char *const *)sv, nvals);
+        for (int i = 0; i < nvals; i++) free(sv[i]);
+        free(sv);
+    }
     if (affected) *affected = -1;
     if (rows) *rows = 0;
     alist_clear(c->errs);

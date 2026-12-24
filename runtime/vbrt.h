@@ -1357,6 +1357,10 @@ void vb_dbg_init(const char *const *mods, int nmods, const vb_dbgvar *globals, i
 void vb_dbg_enter(vb_dbgframe *f);
 void vb_dbg_leave(vb_dbgframe *f);
 void vb_dbg_line(vb_dbgframe *f, vb_i32 line);
+/* the T-SQL Debugger (Phase 64): a stored procedure the program calls while the IDE steps (F8) - the IDE asked
+   first (it may step through the procedure), then the call runs */
+int vb_dbg_sql_wanted(void);
+void vb_dbg_sql(const char *connect, const char *sql, const char *const *vals, int nvals);
 void vb_dbg_stop(vb_dbgframe *f);
 void vb_dbg_error(vb_dbgframe *f);
 void vb_dbg_trap(vb_dbgframe *f);              /* an error the procedure handles: Break on All Errors     */

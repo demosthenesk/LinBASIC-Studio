@@ -131,6 +131,20 @@
 > range give VB6's errors. New tests: `t_cmdbars3p` (all systems), `t_smartind3pw` (Windows, when the add-in is
 > installed; VB6 oracles DEV-ADDINS). See [Tested third-party add-ins](#tested-third-party-add-ins).
 >
+> And (Phase 64): **the T-SQL Debugger** of VB6's Enterprise Edition, for the stored procedures of Microsoft SQL
+> Server 7.0 and later, on Linux and Windows. The add-in "VB T-SQL Debugger" of the Add-In Manager gives Add-Ins →
+> T-SQL Debugger... (VB6's "Visual Basic Batch T-SQL Debugger": Settings, Stored Procedure, Batch Query) and Tools →
+> T-SQL Debugging Options...; the Data View's Debug... of a procedure, the Debug button of the SQL editor and the
+> UserConnection designer's Debug Stored Procedure open the debugger too (with "Enter Unassigned Parameters" first).
+> Its window is VB6's: the procedure and the procedures it calls in the combo box, breakpoints, Go, Step, Step Over,
+> Run to Cursor, Stop, Restart, Local Variables (they can be changed), Global Variables and watches, the Call Stack,
+> Temp Table Dump, the output of each statement (rows, PRINT, errors, "Return Value"), Safe (AutoRollback) Mode. With
+> "Automatically step into Stored Procedures through RDO and ADO connections", **F8 on a line of the program that calls
+> a stored procedure** through ADO or RDO opens the debugger on that call. VB6's debugger needs SQL Server's `SDI.DLL`
+> and a DCOM call from the server back to the client; LinBASIC Studio's needs nothing on the server: it steps the
+> procedure itself on its own connection (a TDS client of its own). New tests: `t_tsql64` (all systems), `t_tsql64s`
+> and `t_tsql64d` (against a SQL Server: `LBVC_SQLSERVER`). See [The T-SQL Debugger](#the-t-sql-debugger).
+>
 > **2.1.11**: **the Visual Component Manager and the Visual Modeler** (Phase 60), the two add-ins of VB6's
 > Enterprise Edition that were grey in the Add-In Manager. The **Visual Component Manager** (View → Visual Component
 > Manager, the toolbar button, loaded on startup as in VB6) keeps forms, classes, modules, user controls, projects
@@ -1832,6 +1846,7 @@ Access, VB6 and other programs can still open it.
 * [Remote Data Services (RDS)](#remote-data-services-rds)
 * [Text, dBASE, FoxPro, Excel and Paradox files](#text-dbase-foxpro-excel-and-paradox-files)
 * [Databases in the IDE](#databases-in-the-ide)
+* [The T-SQL Debugger](#the-t-sql-debugger)
 * [Database limits](#database-limits)
 
 ### Access .mdb files
@@ -2382,6 +2397,58 @@ The database tools of the IDE work through the same runtime as the programs, so 
 Data Form Wizard, the Data Object Wizard, the Data Environment designer, and the DataSource / DataField
 lists of the Properties window. A database you change in the Visual Data Manager is a `.mdb` file
 that Access opens.
+
+### The T-SQL Debugger
+
+The T-SQL Debugger (Phase 64) steps through the stored procedures of Microsoft SQL Server 7.0 and later, as VB6
+Enterprise's does. Load "VB T-SQL Debugger" in the Add-In Manager, then:
+
+* **Add-Ins → T-SQL Debugger...** - "Visual Basic Batch T-SQL Debugger": on **Settings** a DSN (its server, database
+  and last user come from the ODBC configuration) or a server and a database, the user and the password; on **Stored
+  Procedure** the procedures of the database, their parameters with their data type and the value you give each (the
+  call `{CALL name (...)}` shown as you type); on **Batch Query** any batch of T-SQL. **Execute** opens the debugger.
+* **Data View**: Debug... on a procedure of a SQL Server connection; the **SQL editor** of a procedure: Debug (the
+  procedure is saved first); the **UserConnection designer**: Debug Stored Procedure on a query based on a stored
+  procedure. Each asks the values of the parameters first ("Enter Unassigned Parameters").
+* **Tools → T-SQL Debugging Options...**: Automatically step into Stored Procedures through RDO and ADO connections,
+  Use Safe Mode (transaction rollback) for Stored Procedure calls, the number of rows of each result set in the
+  output (500), the login timeout.
+
+The window "T-SQL Debugger" has VB6's menus and toolbar: File → Exit; Edit → ClearAll Breakpoints (Ctrl+Shift+F9),
+Toggle Breakpoint (F9 or a click in the margin), Add Watch...; Debug → Go (F5), Stop Debugging (Alt+F5), Restart
+(Shift+F5), Step (F8, into a procedure the statement calls), Run to Cursor (Ctrl+F8); Step Over (Shift+F8, the
+toolbar); View → Output Window, Temp Table Dump, Call Stack (double-click a procedure to see where it is and its
+variables); Options → Font..., Colors, Safe (AutoRollback) Mode. The combo box lists the procedure and the procedures it
+calls (`sysdepends`): choose one to set breakpoints in it before it runs. The yellow arrow and line are the statement
+that runs next. **Local Variables** are the parameters and the variables declared so far - double-click a value to
+change it; in **Global Variables** type `@@ROWCOUNT`, `@@ERROR`, `@@TRANCOUNT`, `@@FETCH_STATUS` ... or any expression
+of the procedure's variables (a watch). The output shows the rows of each statement, PRINT and RAISERROR, the errors,
+and at the end `Return Value =  n` and the OUTPUT parameters. Breakpoints are kept from session to session. In Safe
+Mode (VB6's AutoRollback, on by default) the session runs with `SET IMPLICIT_TRANSACTIONS ON` and ends with
+`IF @@TRANCOUNT > 0 ROLLBACK TRAN`, so what the procedure changed is undone.
+
+**From the program**: with "Automatically step into Stored Procedures" on and the add-in loaded, F8 on a line whose
+ADO (`Connection.Execute`, `Command.Execute`) or RDO call runs a stored procedure (`EXEC name ...`, `{CALL name(?)}`)
+opens the debugger on that procedure with the values of the call; when the debugging ends (Go to the end, Stop, or the
+window closed) the program goes on and makes its own call. The debugger's run is always rolled back here, because the
+program then runs the procedure for real.
+
+**How it works.** VB6's debugger asks the server to debug its connection (`sp_sdidebug 'on', 'SDI', <the client's
+computer>, ...`); SQL Server then loads its `SDI.DLL` and calls the client back for every statement through DCOM or
+Remote Automation (VB6's `vbsdicli.exe`). That needs `SDI.DLL` installed on the server, the MSSQLServer service
+running under a user account (not LocalSystem), DCOM rights for that account on the client, and the client's RPC
+endpoint mapper (TCP port 135) - which an ordinary user cannot open on Linux. LinBASIC Studio's debugger needs none
+of that: it reads the procedure's text (`syscomments`), splits it into statements, follows `IF` / `ELSE` / `WHILE` /
+`BREAK` / `CONTINUE` / `GOTO` / `RETURN` itself, and sends each statement to the server as a batch of its own, with the
+procedure's parameters and variables kept in a temporary table of the session (`#lbtsql_1`, `#lbtsql_2` ... one for
+each level of the call stack) and `@@ROWCOUNT` / `@@ERROR` of the statement before; `EXEC` of another procedure is
+stepped into (its parameters bound, its OUTPUT parameters and return status given back), a system procedure runs as
+it is. The procedure's own `ANSI_NULLS` / `QUOTED_IDENTIFIER` are used, its `#temp` tables and cursors end with it. The
+connection is LinBASIC Studio's own TDS 7.0 client (`ide/lbstudio/tdsclient.py`, written from Microsoft's published
+TDS specification): it gives every result set of a statement, the PRINT messages with their line numbers and the
+return status. It needs a SQL Server login (user and password); a Windows login (`Integrated Security=SSPI`,
+`Trusted_Connection=yes`) goes through the runtime's ADO instead, which shows the first result set of a statement and
+no PRINT messages. See [Known differences](#known-differences).
 
 ### Database limits
 
@@ -6058,6 +6125,16 @@ network and no access to your desktop session or your screen.
     replica changed another field of the same record (see [Replication](#replication))
   * setup programs: the Package and Deployment Wizard makes portable packages (an AppImage, a folder or
     an archive)
+  * the T-SQL Debugger does not use SQL Server's own debugging (`sp_sdidebug`, `SDI.DLL`, the DCOM call back to
+    the client): it steps the procedure itself, each statement a batch of its own (see
+    [The T-SQL Debugger](#the-t-sql-debugger)). So it cannot step into triggers or into dynamic SQL (`EXEC('...')`
+    runs as one statement), cursor variables (`DECLARE @c CURSOR`) cannot be debugged, `text` / `ntext` / `image`
+    parameters are held as `varchar(8000)` / `nvarchar(4000)` / `varbinary(8000)`, an error that aborts the batch ends
+    the session at that statement, `@@NESTLEVEL` is the level of the debugger's call stack, and when a program's call
+    is stepped into (F8 on an ADO / RDO line) the procedure runs twice - once in the debugger, rolled back, then for
+    real by the program (VB6 debugs the program's own call). The output's layout of a result set (tab-separated
+    columns) and the OUTPUT parameters after "Return Value" are LinBASIC Studio's own (VB6's debugger could not be run
+    against the test server: its SDI.DLL refuses a SQL Server that runs as LocalSystem)
   * the add-ins DTC Framework Registrar, Source Code Control and T-SQL Debugger of LinBASIC Studio's own (on Windows
     with VB6 installed, VB6's compiled ones load); on Linux, add-ins compiled for VB6 (COM DLLs: they need Windows -
     use the add-ins of LinBASIC Studio, written in BASIC; see [Add-Ins and wizards](#add-ins-and-wizards))

@@ -150,6 +150,22 @@ def component_debug_file(name):
     return os.path.join(d, "linbasic-debug-" + name.lower())
 
 
+def unescape_field(s):
+    """a field of the sqlcall line of the program: its escapes undone; the Null value (backslash 0): None"""
+    if s == "\\0":
+        return None
+    out, i = [], 0
+    while i < len(s):
+        c = s[i]
+        if c == "\\" and i + 1 < len(s):
+            out.append({"t": "\t", "n": "\n", "r": "\r", "\\": "\\"}.get(s[i + 1], s[i + 1]))
+            i += 2
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
 class Runner(QObject):
     output = pyqtSignal(str)                    # text for the Immediate window
     compile_error = pyqtSignal(str, int, int, str)   # file, line (1-based, of the file), column, message
@@ -159,6 +175,8 @@ class Runner(QObject):
     built = pyqtSignal(str)                     # Make EXE: the executable
     broke = pyqtSignal(str, int, str, str)      # module, line of the file, reason, detail (error n<TAB>text)
     info = pyqtSignal(str, str)                 # a line for the Output window, its kind ("info", "ok", "error")
+    sql_call = pyqtSignal(list)                 # the program calls a stored procedure while stepping (Phase 64):
+                                                # [connect, sql, values...]; the IDE answers sqlgo
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -586,6 +604,13 @@ class Runner(QObject):
             for mod, ln in self.bp_provider():
                 self.send(f"bp+ {mod} {ln}")
             self.send(self.first)
+            return
+        if parts[0] == "sqlcall":               # (Phase 64: the T-SQL Debugger; nothing connected: on at once)
+            vals = [unescape_field(x) for x in parts[1:]]
+            if self.receivers(self.sql_call) > 0:
+                self.sql_call.emit(vals)
+            else:
+                self.send("sqlgo")
             return
         if parts[0] == "break" and len(parts) >= 4:
             self._set("break")

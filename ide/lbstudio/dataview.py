@@ -468,6 +468,12 @@ class DataView(QWidget):
                       it.parent().text(0) if k == KIND_TRIGGER else None, folder=self._folder())
         return w.save_text(path)
 
+    def debug_procedure(self, it, values=None):
+        """Debug... of a procedure of SQL Server: the T-SQL Debugger (Phase 64; its parameters asked first)"""
+        from .tsqlwin import debug_procedure
+        return debug_procedure(self.main, self.connect_of(it), it.text(0), parent=self, values=values,
+                               ask=values is None)
+
     def run_procedure(self, it, values=None):
         from .sqleditor import SqlEditor
         w = SqlEditor(self.main, self.conn(it), "procedure", it.text(0), folder=self._folder())
@@ -870,7 +876,8 @@ class DataView(QWidget):
             return ([("&New Stored Procedure...", lambda: self.new_procedure(it), True),
                      ("&Design...", lambda: self.design_object(it), True),
                      ("Save &As Text...", lambda: self.save_object_text(it), True),
-                     ("R&un...", lambda: self.run_procedure(it), True), None,
+                     (("Debu&g...", lambda: self.debug_procedure(it), True) if dialect == "mssql" else
+                      ("R&un...", lambda: self.run_procedure(it), True)), None,
                      ("&Delete", lambda: self.delete_object(it), True),
                      ("Re&name", lambda: self.rename_object(it), True), None, ("&Refresh", R, True)],
                     [("P&roperties...", lambda: self.properties(it), True)])
