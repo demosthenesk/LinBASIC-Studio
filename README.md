@@ -4786,11 +4786,9 @@ Remote Automation, as VB6's `AUTMGR32.EXE`.
   program with that right may answer: `lbautmgr --epmap` (or `--epmap-port N`, with port 135 redirected to N by
   the administrator). The administrator can give that right to the manager's program alone:
   `sudo setcap cap_net_bind_service=+ep <the lbautmgr program>` (`sudo setcap -r` takes it back; building the program
-  again drops it). VB6's client on Windows 7 64-bit reaches the Linux manager that way (tested): its results were
-  those it gets from VB6's own AUTMGR32 but for two lines - the Source of an argument of the wrong type, `Command$` of
-  the server - which the manager now gives as AUTMGR32 does (checked with LinBASIC Studio's client; the run with VB6's
-  client again is still to be done). The components it serves see `-Embedding` in `Command$`, as VB6's ActiveX EXE
-  started by COM.
+  again drops it). Tested with VB6's clients on Windows 7 64-bit against the Linux manager through port 135: their
+  output is byte for byte what they give against VB6's own AUTMGR32 (a class the policy refuses included). The
+  components it serves see `-Embedding` in `Command$`, as VB6's ActiveX EXE started by COM.
 
 ```sh
 python3 -m lbstudio.automgr --port 4900 --users ~/.config/linbasic-studio/automation-manager-users --path ~/servers
