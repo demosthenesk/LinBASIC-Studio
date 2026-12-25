@@ -737,6 +737,23 @@ static LONG set_value(const char *key, const char *name, const char *val)
     if (r != ERROR_SUCCESS && getenv("VBRT_TRACE") && SRV_ERR) fprintf(SRV_ERR, "comserver: %s [%s]: error %ld\n", key, name, (long)r);
     return r;
 }
+/* a value of UTF-8 (the description of a class, which the compiler gives in UTF-8) */
+static LONG set_value_u8(const char *key, const char *name, const char *val)
+{
+    int n = MultiByteToWideChar(CP_UTF8, 0, val, -1, 0, 0);
+    wchar_t *w = n > 0 ? (wchar_t *)malloc((size_t)n * sizeof *w) : 0;
+    if (!w) return set_value(key, name, val);
+    MultiByteToWideChar(CP_UTF8, 0, val, -1, w, n);
+    HKEY k;
+    LONG r = RegCreateKeyExA(reg_root, key, 0, 0, 0, KEY_WRITE, 0, &k, 0);
+    if (r == ERROR_SUCCESS) {
+        r = RegSetValueExW(k, 0, 0, REG_SZ, (const BYTE *)w, (DWORD)(n * sizeof *w));
+        RegCloseKey(k);
+    }
+    (void)name;
+    free(w);
+    return r;
+}
 static LONG make_key(const char *key)
 {
     HKEY k;
@@ -782,12 +799,15 @@ static HRESULT register_classes(void)
             set_value(key, "ThreadingModel", "Apartment");
             continue;
         }
-        LONG r = set_value(progid, "", progid);
+        /* the default value of the ProgID and of the CLSID: the class's description (VB_Description), else the
+           ProgID (oracle DEV-21/axdll reg1.txt, DEV-65/reg/10-regserver.txt) */
+        const char *dv = c->desc && *c->desc ? c->desc : progid;
+        LONG r = set_value_u8(progid, "", dv);
         if (r != ERROR_SUCCESS) return HRESULT_FROM_WIN32(r);
         snprintf(key, sizeof key, "%s\\Clsid", progid);
         set_value(key, "", c->clsid);
         snprintf(key, sizeof key, "CLSID\\%s", c->clsid);
-        set_value(key, "", progid);
+        set_value_u8(key, "", dv);
         if (!is_exe && !(c->flags & VBC_DOCUMENT)) set_value(key, "AppID", c->clsid);   /* (an ActiveX EXE, a document:
                                                    none, oracle DEV-21/axexe reg2.txt, DEV-56 regq.txt) */
         if (c->flags & VBC_DOCUMENT) {          /* a user document (Phase 56, oracle VB-TESTS/DEV-56 regq.txt) */

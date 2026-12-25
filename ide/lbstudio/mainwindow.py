@@ -658,6 +658,8 @@ class MainWindow(QMainWindow):
         # the Remote Automation tools of VB6 Enterprise, our own (Phase 65): CLIREG32 and RACMGR32
         self.a_clireg = self._act(m, "Client Re&gistration...", self.client_registration)
         self.a_racmgr = self._act(m, "Remote Automation Co&nnection Manager...", self.remote_connection_manager)
+        # and AUTMGR32 (Phase 65 part 2): the server of Remote Automation on this computer
+        self.a_automgr = self._act(m, "A&utomation Manager...", self.automation_manager)
 
         m = mb.addMenu("&Add-Ins")             # VB6 (DEV-8/me1, picture 23)
         self.m_addins = m                       # (the add-ins of the user add their commands to it, phase 12.5)
@@ -3504,6 +3506,19 @@ class MainWindow(QMainWindow):
         w.resize(520, 440)
         self._tool_windows = [x for x in getattr(self, "_tool_windows", []) if x.isVisible()] + [w]
         w.show()
+        return w
+
+    def automation_manager(self):
+        """Tools > Automation Manager...: lbautmgr.exe with its own window on Windows; on Linux the window that runs
+        lbautmgr (automgr.py)"""
+        from . import automgr
+        w = automgr.open_tool(self)
+        if isinstance(w, str):
+            QMessageBox.critical(self, automgr.TITLE, w)
+            return None
+        if w is not None:
+            self._tool_windows = [x for x in getattr(self, "_tool_windows", []) if x.isVisible()] + [w]
+            w.show()
         return w
 
     def error_lookup(self):

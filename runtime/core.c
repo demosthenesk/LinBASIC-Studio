@@ -683,6 +683,13 @@ void vb_err_unstash(void *p)
     free(e);
 }
 void vb_err_clear_pending(void) { vb_errpend = 0; }
+/* the help file and context of the pending error (the Automation Manager of Linux: the EXCEPINFO of a call) */
+void vb_err_pending_helpinfo(vbs *hfile, vb_i32 *ctx)
+{
+    vbs none = { 0, 0, 0 };
+    *hfile = pend_has_hfile ? vb_scopy(pend_hfile) : none;
+    *ctx = pend_has_ctx ? pend_ctx : help_context(pend_num);
+}
 /* the pending error as COM gives it back (com.c: an error under a wrapper of the program): number, Source (the
  * project, as vb_err_take gives it) and Description; temporaries */
 void vb_err_pending_parts(vb_i32 *num, vbs *src, vbs *desc)

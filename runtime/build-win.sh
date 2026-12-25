@@ -12,7 +12,7 @@ CC=$(command -v $T-gcc-posix || command -v $T-gcc) || { echo "$T-gcc not found (
 python3 mkerrors.py >/dev/null || exit 1
 OUT=$1
 mkdir -p "$OUT/obj"
-SRCS="core variant longlong decimal intl array io lib object binfile dll varray format settings resource os scripting vbscript xml xmlhttp xmlsax tli component probe mts mci mci_win serial net inet stdfmt lbmapi mapi addin com comhost debug ec_os dbgpipe_win winui ws64 crypt64 webclass dhtml"
+SRCS="core variant longlong decimal intl array io lib object binfile dll varray format settings resource os scripting vbscript xml xmlhttp xmlsax tli component probe mts mci mci_win serial net inet stdfmt lbmapi mapi addin com comhost debug ec_os dbgpipe_win winui ws64 crypt64 webclass dhtml rpcnt racli dcomcli"
 for f in $SRCS; do $CC -O2 -g0 -Wall -Wno-unused-result -Wno-unused-function -Wno-unused-variable -c $f.c -o "$OUT/obj/$f.o" || exit 1; done
 rm -f "$OUT/libvbrt.a" && ${CC%gcc*}ar rcs "$OUT/libvbrt.a" "$OUT"/obj/*.o 2>/dev/null || $T-ar rcs "$OUT/libvbrt.a" "$OUT"/obj/*.o
 rm -rf "$OUT/obj"
@@ -31,3 +31,7 @@ python3 mkaddinhost.py >/dev/null && $CC -O2 -g0 -Wall -mwindows lbaddinhost.c -
 # programs of Windows on the SQL Server machine or on the client, both packages and the AppImage carry the win32 one)
 $CC -O2 -g0 -Wall -mwindows lbsdicli.c -lole32 -loleaut32 -luuid -lws2_32 -lshell32 -static -s -o "$OUT/lbsdicli.exe" \
     && echo "runtime/$OUT/lbsdicli.exe built"
+# lbautmgr.exe: the Automation Manager (Phase 65 part 2), the server of Remote Automation as AUTMGR32 of VB6 Enterprise
+# (the packages carry the win32 one: it makes the 32-bit classes of VB6 in its process too, as AUTMGR32)
+$CC -O2 -g0 -Wall -mwindows lbautmgr.c -lrpcrt4 -lole32 -loleaut32 -luuid -lws2_32 -ladvapi32 -static -s \
+    -o "$OUT/lbautmgr.exe" && echo "runtime/$OUT/lbautmgr.exe built"

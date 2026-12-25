@@ -14,7 +14,10 @@
 #   - the Client Registration utility (Phase 65, clireg): CLIREG32's registry, state by state (no Wine);
 #   - the Remote Automation Connection Manager (Phase 65, racmgr): RACMGR32's registry, step by step (no Wine);
 #   - the packages of a client of a remote server (Phase 65, rsfpkg: mingw-w64, no Wine);
-#   python3 tests/comsrv/run_tests.py [tlb] [compat] [rsf] [clireg] [racmgr] [rsfpkg] [win32] [win64]     (LBVC_COMSRV_PREFIX: the Wine prefix)
+#   - Remote Automation on Linux (Phase 65 part 2, ra): the runtime's client against VB6's Automation Manager's answers
+#     (rafake.py) and against our Automation Manager (lbautmgr), the errors of VB6's client (no Wine);
+#   - DCOM on Linux (Phase 65 part 2, dcom): the runtime's client against Windows' answers (dcomfake.c) (no Wine);
+#   python3 tests/comsrv/run_tests.py [tlb] [compat] [rsf] [clireg] [racmgr] [rsfpkg] [ra] [dcom] [win32] [win64]     (LBVC_COMSRV_PREFIX: the Wine prefix)
 #   python3 tests/comsrv/run_tests.py --dump <dll or tlb>                 (the dump the expected files hold)
 import os, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -431,6 +434,273 @@ def t_racmgr(td):
     return ok and good
 
 
+# ---------------------------------------------------------------- Phase 65 part 2: Remote Automation and DCOM on Linux
+RA65 = os.path.join(HERE, 'ra65b')
+TEST_PW = 'Secret#65'                           # (the account of the tests' own servers, made in a temporary folder)
+CL_CALC, CL_DENY = '{8FADDAFE-D48D-4B36-89A0-C5E5984A9892}', '{F60D794D-0DCD-4678-8BAB-9497C82F14BE}'
+# the lines our runtime gives otherwise than VB6, for reasons of the whole language, not of Remote Automation
+RA_KNOWN = {
+    'RefTyped': "late-bound ByRef arguments: VB6 writes them back after the whole expression, LinBASIC right after the "
+                "call (the RefTyped line shows the new values; VB6 the old ones)",
+    'Twice v': "our Automation Manager on Linux converts a ByRef argument to the parameter's type; VB6's server "
+               "gives error 13 for a Variant holding an Integer passed to a ByRef Long",
+    'Fail3/Fail5': "Err.Raise in VB6 keeps the description / help context of an earlier error that was not cleared",
+}
+
+
+def _ra_build(td, src_dir, vbp, name):
+    """a client of the tests, built for Linux in td/name"""
+    d = os.path.join(td, name)
+    shutil.copytree(src_dir, d)
+    csrc, _ = driver.compile_project([os.path.join(d, vbp)])
+    exe = os.path.join(d, os.path.splitext(vbp)[0])
+    driver.build_exe(csrc, exe, driver.find_runtime())
+    return d, exe
+
+
+def _ra_reg(path, entries):
+    """the registry file of LinBASIC Studio (regstore's REGEDIT4) with these keys: [(key, value)]"""
+    with open(path, 'w') as f:
+        f.write('REGEDIT4\n')
+        for k, v in entries:
+            f.write('\n[%s]\n@="%s"\n' % (k, v.replace('\\', '\\\\')))
+
+
+def _ra_client_reg(path, progid, clsid, address, level, protseq='ncacn_ip_tcp'):
+    _ra_reg(path, [(f'HKEY_CLASSES_ROOT\\{progid}\\CLSID', clsid),
+                   (f'HKEY_CLASSES_ROOT\\CLSID\\{clsid}\\InprocServer32', 'C:\\Windows\\system32\\autprx32.dll'),
+                   (f'HKEY_CLASSES_ROOT\\CLSID\\{clsid}\\NetworkAddress', address),
+                   (f'HKEY_CLASSES_ROOT\\CLSID\\{clsid}\\ProtocolSequence', protseq),
+                   (f'HKEY_CLASSES_ROOT\\CLSID\\{clsid}\\AuthenticationLevel', str(level))])
+
+
+def _wait_file(p, n=100):
+    for _ in range(n):
+        if os.path.exists(p) and open(p).read().strip():
+            return open(p).read().split()
+        import time
+        time.sleep(0.1)
+    return None
+
+
+def _ra_out(d, tag):
+    return open(os.path.join(d, f'out-{tag}.txt'), encoding='cp1253', errors='replace').read().replace('\r', '')
+
+
+def _ra_compare(label, got, exp, known=()):
+    """the lines of VB6's output, but those of the known differences (their first words)"""
+    g = [l for l in got.splitlines() if not any(l.startswith(k) or l.startswith('  err ' + k) for k in known)]
+    e = [l for l in exp.splitlines() if not any(l.startswith(k) or l.startswith('  err ' + k) for k in known)]
+    if g == e:
+        print(f'PASS {label}')
+        return True
+    print(f'FAIL {label}')
+    import difflib
+    for l in list(difflib.unified_diff(e, g, 'VB6', 'LinBASIC', lineterm=''))[:30]:
+        print('   ', l)
+    return False
+
+
+def t_ra(td):
+    """Phase 65 part 2 - Remote Automation on Linux (no Wine): the runtime's client (runtime/racli.c) against what
+    VB6's Automation Manager answered to VB6's client (rafake.py, ra65b/replay.json: VB-TESTS/DEV-65B ra2); against
+    our Automation Manager of Linux (runtime/lbautmgr.c, lbvc --automation-manager) with the server's classes as a
+    plug-in, NTLM at the levels Connect, Packet Integrity and Packet Privacy; the errors of VB6's client (DEV-65/w64:
+    a class without AllowRemoteActivation, no Automation Manager, a protocol that is not there, an unknown computer)"""
+    if not sys.platform.startswith('linux'):
+        print('SKIP ra (Linux)')
+        return True
+    import time
+    old_reg = os.environ.get('LBVC_REGISTRY')
+    os.environ['LBVC_REGISTRY'] = os.path.join(td, 'components-ra.json')   # (the user's list stays as it is)
+    ok = True
+    procs = []
+    try:
+        cdir, cexe = _ra_build(td, os.path.join(RA65, 'racli2'), 'RaCli65b.vbp', 'racli2')
+        exp = open(os.path.join(HERE, 'expected', 'ra65b', 'out-ra2.txt'), encoding='cp1253').read().replace('\r', '')
+        base_env = dict(os.environ, VBRT_LCID='1032')
+        # 1. the replay of VB6's Automation Manager
+        pf, log = os.path.join(td, 'ra-port'), os.path.join(td, 'rafake.log')
+        p = subprocess.Popen([sys.executable, os.path.join(HERE, 'rafake.py'), pf, os.path.join(RA65, 'replay.json'), log,
+                              '--once'])
+        procs.append(p)
+        port = (_wait_file(pf) or ['0'])[0]
+        reg = os.path.join(td, 'ra-cli.reg')
+        _ra_client_reg(reg, 'RaSrv65.CCalc65', CL_CALC, f'127.0.0.1[{port}]', 1)
+        r = subprocess.run([cexe, 'local', 'x', 'rp'], cwd=cdir, env=dict(base_env, LBVC_REMOTE_REGISTRY=reg),
+                           capture_output=True, text=True, timeout=120)
+        p.wait(timeout=30)
+        ok &= _ra_compare('ra replay: the output of VB6\'s client', _ra_out(cdir, 'rp'), exp, ['RefTyped'])
+        # the requests VB6's client sent otherwise: only an array held in a Variant ByRef parameter (Bk's v), which
+        # VB6 passes as VT_BYREF | VT_ARRAY of the caller's array, we as VT_BYREF | VT_VARIANT
+        diffs = [l for l in open(log).read().splitlines() if l.startswith('call ')]
+        bad = [l for l in diffs if 'beyond' in l]
+        good = len(diffs) <= 6 and not bad and 'calls 128 of 128' in open(log).read()
+        print(('PASS' if good else 'FAIL') + f' ra replay: the requests ({len(diffs)} differ: arrays through a Variant '
+              'ByRef parameter)')
+        ok &= good
+        # 2. our Automation Manager, its plug-in, NTLM
+        plug = os.path.join(td, 'plug')
+        os.makedirs(plug)
+        shutil.copytree(os.path.join(RA65, 'rasrv2'), os.path.join(td, 'rasrv2'))
+        rc = driver.main(['--plugin', os.path.join(td, 'rasrv2', 'RaSrv65.vbp'), '-o', os.path.join(plug, 'RaSrv65.so')])
+        mgr = driver.build_automgr(os.path.join(td, 'lbautmgr'))
+        ok &= rc == 0 and os.path.exists(mgr)
+        sreg = os.path.join(td, 'ra-srv.reg')
+        _ra_reg(sreg, [(f'HKEY_CLASSES_ROOT\\CLSID\\{CL_CALC}\\ProgID', 'RaSrv65.CCalc65'),
+                       (f'HKEY_CLASSES_ROOT\\CLSID\\{CL_CALC}\\AllowRemoteActivation', 'Y'),
+                       (f'HKEY_CLASSES_ROOT\\CLSID\\{CL_DENY}\\ProgID', 'RaSrv65.CDeny65')])
+        users = os.path.join(td, 'users')
+        with open(users, 'w') as f:
+            f.write('tester:' + TEST_PW + '\n')
+        os.chmod(users, 0o600)
+        cred = os.path.join(td, 'cred')
+        with open(cred, 'w') as f:
+            f.write('user=tester\npass' + 'word=' + TEST_PW + '\ndomain=\n')
+        os.chmod(cred, 0o600)
+        badcred = os.path.join(td, 'badcred')
+        with open(badcred, 'w') as f:
+            f.write('user=tester\npass' + 'word=' + TEST_PW[::-1] + '\ndomain=\n')
+        os.chmod(badcred, 0o600)
+        mpf = os.path.join(td, 'mgr-port')
+        m = subprocess.Popen([mgr, '--port-file', mpf, '--path', plug, '--users', users, '--log', os.path.join(td, 'mgr.log'),
+                              '--epmap-port', '0'], env=dict(base_env, LBVC_REMOTE_REGISTRY=sreg))
+        procs.append(m)
+        mport = (_wait_file(mpf) or ['0'])[0]
+        for level in (2, 5, 6):
+            _ra_client_reg(reg, 'RaSrv65.CCalc65', CL_CALC, f'127.0.0.1[{mport}]', level)
+            t0 = time.time()
+            r = subprocess.run([cexe, 'local', 'x', f'lb{level}'], cwd=cdir, timeout=120, capture_output=True, text=True,
+                               env=dict(base_env, LBVC_REMOTE_REGISTRY=reg, LBVC_RA_CREDENTIALS=cred))
+            ok &= _ra_compare(f'ra lbautmgr level {level} ({time.time() - t0:.1f}s): the output of VB6\'s client with '
+                              'AUTMGR32', _ra_out(cdir, f'lb{level}'), exp, ['RefTyped', 'Twice v', 'Fail3', 'Fail5'])
+        # 3. the errors, with the client of part 1 (RaCli65) against VB6's outputs
+        edir, eexe = _ra_build(td, os.path.join(HERE, 'rsf65', 'racli'), 'RaCli65.vbp', 'racli')
+        E = os.path.join(HERE, 'expected', 'ra65b')
+
+        def err_case(label, tag, mode, entries_reg, env_more, expfile):
+            r = subprocess.run([eexe, mode, 'x', tag], cwd=edir, timeout=120, capture_output=True, text=True,
+                               env=dict(base_env, LBVC_REMOTE_REGISTRY=entries_reg, **env_more))
+            got = _ra_out(edir, tag)
+            want = open(os.path.join(E, expfile), encoding='cp1253').read().replace('\r', '') if expfile else None
+            return _ra_compare('ra error: ' + label, got, want) if want is not None else got
+        _ra_client_reg(reg, 'RaSrv65.CDeny65', CL_DENY, f'127.0.0.1[{mport}]', 2)
+        ok &= err_case('a class without AllowRemoteActivation (70)', 'deny', 'deny', reg,
+                       {'LBVC_RA_CREDENTIALS': cred}, 'out-radeny1.txt')
+        epf = os.path.join(td, 'ep-port')
+        ep = subprocess.Popen([sys.executable, os.path.join(HERE, 'rafake.py'), epf, '-', os.path.join(td, 'ep.log'),
+                               '--epmap-none'])
+        procs.append(ep)
+        eport = (_wait_file(epf) or ['0'])[0]
+        _ra_client_reg(reg, 'RaSrv65.CCalc65', CL_CALC, '127.0.0.1', 2)
+        ok &= err_case('no Automation Manager on the server (800706D9)', 'nosrv', 'local', reg,
+                       {'LBVC_RA_CREDENTIALS': cred, 'LBVC_RPC_EPMAP_PORT': eport}, 'out-ranosrv.txt')
+        _ra_client_reg(reg, 'RaSrv65.CCalc65', CL_CALC, f'127.0.0.1[{mport}]', 2, 'ncacn_spx')
+        ok &= err_case('a protocol that is not there (800706A7)', 'badproto', 'local', reg,
+                       {'LBVC_RA_CREDENTIALS': cred}, 'out-rabadproto.txt')
+        _ra_client_reg(reg, 'RaSrv65.CCalc65', CL_CALC, 'no-such-computer.invalid', 2)
+        ok &= err_case('an unknown computer (462)', 'badhost', 'local', reg, {'LBVC_RA_CREDENTIALS': cred},
+                       'out-rabadhost.txt')
+        # a wrong password: the server refuses the call (access denied), as a class without permission
+        _ra_client_reg(reg, 'RaSrv65.CCalc65', CL_CALC, f'127.0.0.1[{mport}]', 2)
+        got = err_case('', 'badpw', 'local', reg, {'LBVC_RA_CREDENTIALS': badcred}, None)
+        good = 'create: 70 (46)' in got
+        print(('PASS' if good else 'FAIL') + ' ra error: a wrong password (70)' + ('' if good else '\n    ' + got))
+        ok &= good
+        # the endpoint mapper of our Automation Manager (a port 135 redirected to it): NetworkAddress without a port
+        _ra_client_reg(reg, 'RaSrv65.CCalc65', CL_CALC, '127.0.0.1', 2)
+        mlog = open(os.path.join(td, 'mgr.log')).read()
+        import re as _re
+        mm = _re.search(r'the endpoint mapper on (\d+)', mlog)
+        got = err_case('', 'epm', 'local', reg, {'LBVC_RA_CREDENTIALS': cred, 'LBVC_RPC_EPMAP_PORT': mm.group(1) if mm
+                                                  else '1'}, None)
+        good = 'TypeName Object' in got and 'Add 5 = 5' in got
+        print(('PASS' if good else 'FAIL') + ' ra lbautmgr: the endpoint mapper (NetworkAddress without a port)' +
+              ('' if good else '\n    ' + got))
+        ok &= good
+    finally:
+        for p in procs:
+            if p.poll() is None:
+                p.terminate()
+                try:
+                    p.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+        if old_reg is None:
+            os.environ.pop('LBVC_REGISTRY', None)
+        else:
+            os.environ['LBVC_REGISTRY'] = old_reg
+    return ok
+
+
+def t_dcom(td):
+    """Phase 65 part 2 - DCOM on Linux (no Wine): the runtime's client (runtime/dcomcli.c) against what Windows
+    answered to VB6's client (dcomfake.c, ra65b/dcom-replay.json: VB-TESTS/DEV-65B dcom2, Packet Integrity): the
+    activation, the type's name, every type both ways, ByRef, arrays, errors; NTLM with signatures"""
+    if not sys.platform.startswith('linux'):
+        print('SKIP dcom (Linux)')
+        return True
+    import json
+    old_reg = os.environ.get('LBVC_REGISTRY')
+    os.environ['LBVC_REGISTRY'] = os.path.join(td, 'components-dc.json')
+    procs = []
+    try:
+        rt = os.path.join(HERE, '..', '..', 'runtime')
+        fake = os.path.join(td, 'dcomfake')
+        r = subprocess.run(['gcc', '-O1', '-w', '-D_GNU_SOURCE', '-I', rt, os.path.join(HERE, 'dcomfake.c'),
+                            os.path.join(rt, 'rpcnt.c'), '-o', fake], capture_output=True, text=True)
+        if r.returncode:
+            print('FAIL dcom: dcomfake.c\n' + r.stderr[-2000:])
+            return False
+        d = json.load(open(os.path.join(RA65, 'dcom-replay.json')))
+        rp = os.path.join(td, 'dcom-replay.txt')
+        with open(rp, 'w') as f:
+            f.write(f"P {d['port']}\nA {d['act']}\n")
+            for c in d['calls']:
+                f.write(f"C {c['obj']} {c['op']} F {c['fault']}\n" if 'fault' in c else
+                        f"C {c['obj']} {c['op']} R {c['req']} {c['resp'] or '00'}\n")
+        cdir = os.path.join(td, 'racli2')
+        if os.path.exists(os.path.join(cdir, 'RaCli65b')):
+            cexe = os.path.join(cdir, 'RaCli65b')
+        else:
+            cdir, cexe = _ra_build(td, os.path.join(RA65, 'racli2'), 'RaCli65b.vbp', 'racli2')
+        pf, log = os.path.join(td, 'dc-port'), os.path.join(td, 'dcomfake.log')
+        p = subprocess.Popen([fake, pf, rp, log, 'tester', TEST_PW])
+        procs.append(p)
+        ep, _xp = _wait_file(pf) or ['0', '0']
+        reg = os.path.join(td, 'dc.reg')
+        _ra_reg(reg, [('HKEY_CLASSES_ROOT\\RaSrv65.CCalc65\\CLSID', CL_CALC)])
+        cred = os.path.join(td, 'dc-cred')
+        with open(cred, 'w') as f:
+            f.write('user=tester\npass' + 'word=' + TEST_PW + '\ndomain=\n')
+        os.chmod(cred, 0o600)
+        r = subprocess.run([cexe, 'dcom', '127.0.0.1', 'dc'], cwd=cdir, timeout=180, capture_output=True, text=True,
+                           env=dict(os.environ, VBRT_LCID='1032', LBVC_REMOTE_REGISTRY=reg, LBVC_RA_CREDENTIALS=cred,
+                                    LBVC_RPC_EPMAP_PORT=ep))
+        p.terminate()
+        p.wait(timeout=10)
+        exp = open(os.path.join(HERE, 'expected', 'ra65b', 'out-dc2.txt'), encoding='cp1253').read().replace('\r', '')
+        ok = _ra_compare("dcom replay: the output of VB6's client", _ra_out(cdir, 'dc'), exp, ['RefTyped'])
+        lines = open(log).read().splitlines()
+        # VB6's client's Obj(New Collection) went to the server (and failed there with 70, its callback refused);
+        # ours refuses an object argument itself (70): that one call is not made
+        nocall = [l for l in lines if l.startswith('no call') or l.startswith('cannot')]
+        notmade = [l for l in lines if l.startswith("VB6's client's call")]
+        good = not nocall and len(notmade) <= 1
+        print(('PASS' if good else 'FAIL') + " dcom replay: every call answered as Windows answered VB6's client" +
+              ''.join('\n    ' + l[:200] for l in (nocall + notmade)[:8]))
+        ok &= good
+    finally:
+        for p in procs:
+            if p.poll() is None:
+                p.kill()
+        if old_reg is None:
+            os.environ.pop('LBVC_REGISTRY', None)
+        else:
+            os.environ['LBVC_REGISTRY'] = old_reg
+    return ok
+
+
 _prefix_ready = set()
 
 
@@ -797,7 +1067,7 @@ def main(argv):
     if argv[:1] == ['--dump']:
         sys.stdout.write(dump(open(argv[1], 'rb').read()))
         return 0
-    what = argv or ['tlb', 'compat', 'rsf', 'clireg', 'racmgr', 'rsfpkg', 'win32', 'win64']
+    what = argv or ['tlb', 'compat', 'rsf', 'clireg', 'racmgr', 'rsfpkg', 'ra', 'dcom', 'win32', 'win64']
     ok = True
     with tempfile.TemporaryDirectory() as td:
         if 'tlb' in what:
@@ -812,6 +1082,10 @@ def main(argv):
             ok &= t_rsfpkg(td)
         if 'racmgr' in what:
             ok &= t_racmgr(td)
+        if 'ra' in what:
+            ok &= t_ra(td)
+        if 'dcom' in what:
+            ok &= t_dcom(td)
     for t in ('win32', 'win64'):
         if t in what:
             ok &= t_wine(t)
@@ -831,6 +1105,9 @@ def main(argv):
             ok &= t_frm(t)
     for k, v in KNOWN.items():
         print(f"    KNOWN {k}: {v}")
+    if 'ra' in what or 'dcom' in what:
+        for k, v in RA_KNOWN.items():
+            print(f"    KNOWN {k}: {v}")
     print('comsrv: ' + ('all passed' if ok else 'FAILED'))
     return 0 if ok else 1
 

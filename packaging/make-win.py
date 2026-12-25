@@ -282,6 +282,11 @@ def main():
         if os.path.exists(sd):
             os.makedirs(os.path.join(r, "win32"), exist_ok=True)
             shutil.copy(sd, os.path.join(r, "win32"))
+        # the Automation Manager (Phase 65 part 2, Tools > Automation Manager...): the 32-bit one, as AUTMGR32
+        am = os.path.join(SRC, "runtime", "win32", "lbautmgr.exe")
+        if os.path.exists(am):
+            os.makedirs(os.path.join(r, "win32"), exist_ok=True)
+            shutil.copy(am, os.path.join(r, "win32"))
         # the host of the add-ins compiled by VB6 (Phase 63): the package's own bitness, and the 32-bit one for the
         # 32-bit add-ins (all VB6 ones) in the 64-bit package
         for b in dict.fromkeys((t, "win32")):

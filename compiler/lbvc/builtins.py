@@ -477,6 +477,8 @@ def conversion(name, t):
         x = pg.expr(a)
         if x.t == t:
             return x.__class__(pg.conv(x, t, node), t)    # (an extended value: rounded)
+        if name == 'CStr' and x.t == 'Variant':      # (Phase 65 part 2) CStr(CVErr(5)): "Error 5", as VB6
+            return _E()(f"vb_v_cstr({x.code})", 'String')
         if t == 'Single' and x.t in ('Double', 'Date') or (t == 'Single' and getattr(x, 'ext', False)):
             # CSng: error 6 when too big; P-code stores Inf first (vb_rf), native code does not (vb_csng)
             c = f"({x.code})" if getattr(x, 'ext', False) else f"((vb_ld){pg.conv(x, 'Double', node)})"

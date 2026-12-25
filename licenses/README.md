@@ -92,6 +92,10 @@ terms of your choice, open or closed source; only a changed runtime must be give
 * the cryptography of Windows on Linux (CryptoAPI of advapi32, crypt32, bcrypt, ncrypt, SChannel of secur32,
   libsodium's functions): OpenSSL 3 (Apache-2.0, `OpenSSL-Apache-2.0.txt`), loaded as shared libraries; the
   package for Linux carries `lib/libcrypto.so.3`, `lib/libssl.so.3`, `lib/ossl-modules/legacy.so`;
+* Remote Automation and DCOM on Linux (`runtime/rpcnt.c`, `racli.c`, `dcomcli.c`) and the Automation Manager
+  (`runtime/lbautmgr.c`): LinBASIC Studio's own code, part of the runtime - DCE/RPC, NTLMv2 and its MD4, MD5,
+  HMAC-MD5 and RC4 written from the published specifications (RFC 1320, 1321, 2104, MS-RPCE, MS-NLMP, MS-DCOM,
+  MS-OAUT), no code of other authors; no file of Microsoft is carried (VB6's `autprx32.dll` is the user's own);
 * Direct3D 11 on Linux (`d3d11.dll`, `dxgi.dll`, `d3dcompiler_*.dll` of the program's Declares or of the type
   library VBD3D11): DXVK (zlib, with MIT and Apache-2.0 parts) and vkd3d (LGPL-2.1-or-later), loaded as shared
   libraries that can be replaced; the package for Linux carries them in `lib/` and their licenses in

@@ -5976,10 +5976,23 @@ class ProcGen:
             call = f"{callfn}({b.code}, \"{lname}\", {kind}, {argv})"
         elif is_obj(b.t) and getattr(b.t, 'ext_progid', None):   # As Comp.Class: perhaps an interface (vb_late_as)
             call = f"vb_late_as({b.code}, \"{c_utf8(b.t.ext_progid)}\", \"{sname}\", {kind}, {argv})"
-        elif is_obj(b.t):
-            call = f"vb_late_o({b.code}, \"{sname}\", {kind}, {argv})"
         else:
-            call = f"vb_late({b.code}, \"{sname}\", {kind}, {argv})"
+            # (Phase 65 part 2) the arguments that are variables: an object of another computer (Remote Automation,
+            # DCOM on Linux) passes them by reference as VB6 does (VT_BYREF of their type, a Variant's VT_VARIANT)
+            refs = vars_ = 0
+            for i, x, a in back:
+                if i < 32:
+                    refs |= 1 << i
+                    if x.t == 'Variant' and x.arr is None:
+                        vars_ |= 1 << i
+            if refs and is_obj(b.t):
+                call = f"vb_late_or({refs}u, {vars_}u, {b.code}, \"{sname}\", {kind}, {argv})"
+            elif refs:
+                call = f"vb_late_r({refs}u, {vars_}u, {b.code}, \"{sname}\", {kind}, {argv})"
+            elif is_obj(b.t):
+                call = f"vb_late_o({b.code}, \"{sname}\", {kind}, {argv})"
+            else:
+                call = f"vb_late({b.code}, \"{sname}\", {kind}, {argv})"
         if backs:
             self.ntmp += 1
             r = f"t{self.ntmp}"

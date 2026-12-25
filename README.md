@@ -16,7 +16,19 @@
 > server into the package with a **Remote Servers** page and a `register.cmd` that does what VB6's setup does with
 > CLIREG32. On Windows the programs and servers of LinBASIC Studio talk to VB6's across computers through Remote
 > Automation and DCOM with VB6's results (Windows 7 32 and 64-bit; `CreateObject(class, "SERVER")` now always asks that
-> computer). Also fixed: Binary Compatibility of a win64 build against VB6's (win32) component. See
+> computer). Also fixed: Binary Compatibility of a win64 build against VB6's (win32) component.
+> **On Linux too** (Phase 65 part 2): a program is a client of Remote Automation and of DCOM - `CreateObject` of a
+> class registered for another computer (Client Registration, the Connection Manager) or `CreateObject(class,
+> "SERVER")` reaches VB6's servers on Windows, with our own DCE/RPC, NTLMv2 (signing and sealing) and the packing of
+> VB6's Automation proxy, and VB6's results; the account comes from a file of yours (see
+> [Credentials on Linux](#credentials-on-linux)). New tool **Automation Manager** (Tools menu, `python3 -m
+> lbstudio.automgr`): our own server of Remote Automation, as VB6's AUTMGR32 - on Windows `lbautmgr.exe` serves VB6's
+> clients and ours with the COM classes of the computer, as the Connection Manager's policy allows; on Linux it serves
+> the components of LinBASIC Studio. `/regserver` and `regsvr32` of a server of LinBASIC Studio now give a class's
+> ProgID and CLSID its description (`VB_Description`), as VB6. On Windows, late-bound calls now pass their arguments
+> as VB6 does (a variable by reference with its own type, a Variant variable as a Variant, anything else by value; an
+> array never dimensioned as no array), and the classes of a server of LinBASIC Studio take named arguments, give
+> the help file and context of an error and check the number of arguments as VB6's (errors 449, 450, 451). See
 > [Remote Server Files and Remote Automation](#remote-server-files-and-remote-automation).
 >
 > **2.1.12: DHTML Applications** (Phase 61): File → New Project → DHTML Application and Project → Add DHTML
@@ -4698,6 +4710,72 @@ server computer whose Automation Manager does not run is the RPC error "no more 
 computer error 462. `CreateObject(class, "SERVER")` always creates the object on that computer, even when the
 program has the component compiled in.
 
+**On Linux.** A program of LinBASIC Studio on Linux is a client of both transports too, without Wine: the runtime has
+its own DCE/RPC over TCP, the endpoint mapper, NTLMv2 (with signing and sealing: the authentication levels Connect to
+Packet Privacy), the Remote Automation tunnel with the packing of VB6's Automation proxy, and DCOM (activation, OXID
+resolution, `IRemUnknown`, pings, the marshaling of `VARIANT`s, strings and arrays of OLE Automation).
+
+* `CreateObject("RaSrv65.CCalc65")` of a class that Client Registration or the Remote Automation Connection Manager
+  registered for Remote Automation (`InprocServer32` = `autprx32.dll`, `NetworkAddress`, `ProtocolSequence`,
+  `AuthenticationLevel` in `~/.config/linbasic-studio/registry.reg`) goes to the Automation Manager of that
+  computer; registered for DCOM (`AppID` with `RemoteServerName`), to DCOM. `CreateObject(class, "SERVER")` is DCOM,
+  as in VB6 (the class's CLSID from the registry file).
+* Through Remote Automation the results are VB6's: `TypeName` is `Object`, an object a method returns is `Nothing`
+  (error 91 on its use), a class without permission error 70, no Automation Manager &H800706D9, a protocol other than
+  TCP/IP (`ncacn_ip_tcp`) &H800706A7, an unknown computer 462; the server's `Err.Raise` reaches the program with its
+  number, source, description, help file and context; ByRef arguments come back.
+* Through DCOM `TypeName` is the class's name and returned objects work (on the same computer's object exporter, or
+  another one found by OXID resolution).
+* `NetworkAddress` may name a port, `SERVER[port]`: the client then asks no endpoint mapper (the Automation Manager of
+  Linux has a port of its own). `LBVC_RA_TRACE=1` writes the calls on stderr.
+
+#### Credentials on Linux
+
+Windows gives the account of the logged-on user to the server; on Linux the account comes from a file only you may
+read: `~/.config/linbasic-studio/ra-credentials` (or the file `LBVC_RA_CREDENTIALS` names), `chmod 600` - a file
+others may read is not used. Its lines are `user=`, `password=` and `domain=` (or `user=DOMAIN\name`); a section
+`[SERVER]` (the name or address as the program gives it) has its own lines for that computer:
+
+```ini
+user=user
+password=...
+domain=
+[server2]
+user=OFFICE\clerk
+password=...
+```
+
+The account must be one the server computer knows (an account of that computer, or of its domain). The file is read
+when an object is created and its contents are kept no longer than the connection needs them; nothing of it is
+written anywhere.
+
+**The Automation Manager** (Tools → Automation Manager..., or `python3 -m lbstudio.automgr`) is our own server of
+Remote Automation, as VB6's `AUTMGR32.EXE`.
+
+* **On Windows** it is `lbautmgr.exe` (the 32-bit one, as AUTMGR32, so that it can make the 32-bit classes of VB6 in
+  its process too), with a small window of its own (`/min` minimized, `/log:FILE`). It serves VB6's clients
+  (`autprx32.dll`) and those of LinBASIC Studio with the COM classes of the computer, as the System Security Policy of
+  the Connection Manager's Client Access allows (Disallow All, Allow by Key - the class's *Allow Remote Activation* -,
+  Allow by ACL - the client may open the class's key -, Allow All); the protocols its key enables, NTLM and the
+  endpoint mapper of Windows; objects given back and not taken are dropped after `DisconnectedObjectCleanupAge`. Run
+  it instead of AUTMGR32 (not both). With VB6's client it gives AUTMGR32's results (VB6's client and server on two
+  Windows 7 computers: the same output, every policy).
+* **On Linux** it serves the components of LinBASIC Studio: ActiveX EXE and DLL projects made as plug-ins (`lbvc
+  --plugin MyServer.vbp`) in the folders of components and the folders given to it; a class's CLSID gives its ProgID
+  through the registry file (`HKEY_CLASSES_ROOT\CLSID\{...}\ProgID`, as Client Registration of the `.VBR` writes it)
+  or the `.VBR` beside the plug-in. The policy is the Connection Manager's in the registry file (by ACL is by Key
+  there). The accounts that may connect are in `~/.config/linbasic-studio/automation-manager-users` (lines
+  `user:password`, `chmod 600`); *Clients without authentication* lets AuthenticationLevel 1 in. Its window starts
+  and stops it and shows its log; the program itself is built the first time (`lbvc --automation-manager`, in the
+  cache folder). A port of its own - the window shows it - which clients of LinBASIC Studio name
+  (`NetworkAddress` = `computer[port]`); VB6's clients always ask the endpoint mapper on port 135, which only a
+  program with that right may answer: `lbautmgr --epmap` (or `--epmap-port N`, with port 135 redirected to N by
+  the administrator).
+
+```sh
+python3 -m lbstudio.automgr --port 4900 --users ~/.config/linbasic-studio/automation-manager-users --path ~/servers
+```
+
 ### MTS and COM+
 
 The classes of an ActiveX DLL can be components of Microsoft Transaction Server and COM+, as in VB6: a class's
@@ -6326,10 +6404,22 @@ network and no access to your desktop session or your screen.
   * Remote Server Files: the earlier event interfaces of a component made with Binary Compatibility against a
     LinBASIC Studio component (VB6 keeps them in its own file, where lbvc reads them from a VB6 component) are not in
     the `.VBR`; the `Version` of a class in the `.VBR` is that of the library, as VB6 writes it
-  * on Linux a program cannot yet be a client of Remote Automation or DCOM (a class registered for another computer
-    is not reached); the programs for Windows can
-  * `/regserver` of a server made by LinBASIC Studio gives a class's CLSID its name as the default value; VB6 gives it
-    the class's description (`VB_Description`) when it has one
+  * DCOM on Linux: a program on Linux is no DCOM server, so no callbacks reach it - no events of a DCOM object
+    (`WithEvents`), and an object of the program passed as an argument is error 70 (VB6 passes it and the server
+    calls it back)
+  * Remote Automation on Linux: an array held in a Variant ByRef parameter goes to the server as a Variant by
+    reference (VB6 passes a reference to the caller's array itself): the results are the same
+  * a program that has a component compiled into it (one of your component projects it uses) creates that
+    component's classes itself, even when the registry sends the class to another computer through Remote
+    Automation or DCOM; `CreateObject(class, "SERVER")` always goes to that computer
+  * the Automation Manager of Linux: one call at a time (AUTMGR32 one thread for each client); a ByRef argument is
+    converted to the parameter's type (AUTMGR32 with VB6's server gives error 13 when the types differ); the policy
+    *by ACL* works as *by Key*; VB6's clients reach it only through the endpoint mapper's port 135 (`--epmap`), which
+    needs a right Linux gives to the administrator; its texts and window are our own
+  * late binding: the values of ByRef arguments come back right after the call; VB6 writes them back after the whole
+    statement's expression (`x = o.F(a) + a` sees the old `a` in VB6)
+  * `Err.Raise` with a number alone: VB6 keeps the description and help context of an earlier error that was not
+    cleared, LinBASIC gives those of the new number
   * the texts of Client Registration and of the Remote Automation Connection Manager are our own; a package's
     `register.cmd` registers the remote servers with `reg.exe` instead of CLIREG32 (the same keys)
   * on Linux, ActiveX controls of other `.ocx` files and the OLE container control: they are a box with the

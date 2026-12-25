@@ -1,0 +1,3 @@
+mode local
+create: -2147023143 (800706D9) RaCli65: Automation error
+There are no more endpoints available from the endpoint mapper. 

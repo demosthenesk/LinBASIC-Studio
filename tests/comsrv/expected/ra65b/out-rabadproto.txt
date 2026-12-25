@@ -1,0 +1,3 @@
+mode local
+create: -2147023193 (800706A7) RaCli65: Automation error
+The RPC protocol sequence is not supported. 

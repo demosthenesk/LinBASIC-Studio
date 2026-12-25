@@ -72,6 +72,33 @@ void vb_com_raise_disp(int kind, vb_i32 num, vbs src, vbs desc, vbs sys, vbs hfi
     vb_release(m);
 }
 
+#ifndef _WIN32
+/* the system's text of an HRESULT (English; Windows: the language of the user interface), with the blank of
+   MAX_WIDTH_MASK; 0 when there is none here. Phase 65 part 2: the errors of RPC that Remote Automation and DCOM give */
+const char *vb_hr_systext(vb_u32 hr)
+{
+    static const struct { vb_u32 hr; const char *t; } sys[] = {
+        { 0x80004005, "Unspecified error " }, { 0x8000FFFF, "Catastrophic failure " }, { 0x80004003, "Invalid pointer " },
+        { 0x80070006, "The handle is invalid. " }, { 0x80004004, "Operation aborted " },
+        { 0x80070005, "Access is denied. " }, { 0x8007000E, "Not enough storage is available to complete this operation. " },
+        { 0x80070015, "The device is not ready. " }, { 0x800700AA, "The requested resource is in use. " },
+        { 0x8007000C, "The access code is invalid. " },
+        { 0x80040207, "The owner SID on a per-user subscription doesn't exist " },
+        { 0x800706D9, "There are no more endpoints available from the endpoint mapper. " },
+        { 0x800706A7, "The RPC protocol sequence is not supported. " },
+        { 0x800706BE, "The remote procedure call failed. " },
+        { 0x800706BF, "The remote procedure call failed and did not execute. " },
+        { 0x800706B5, "The interface is unknown. " },
+        { 0x800706D1, "The procedure number is out of range. " },
+        { 0x800706F7, "The stub received bad data. " },
+        { 0x800706C0, "A remote procedure call (RPC) protocol error occurred. " },
+        { 0x80070721, "A security package specific error occurred. " },
+        { 0x8007052E, "Logon failure: unknown user name or bad password. " },
+    };
+    for (size_t i = 0; i < sizeof sys / sizeof sys[0]; i++) if (sys[i].hr == hr) return sys[i].t;
+    return 0;
+}
+#endif
 /* the error of a failed HRESULT with no IErrorInfo (the objects of the runtime: DirectX 7 for VB): its number, and for
    an HRESULT VB has no number for "Automation error", a line feed and the system's text (Windows) */
 void vb_com_raise_hr(vb_i32 hr)
@@ -85,18 +112,8 @@ void vb_com_raise_hr(vb_i32 hr)
     WCHAR buf[512]; DWORD n = FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS |
                                              FORMAT_MESSAGE_MAX_WIDTH_MASK, 0, (DWORD)hr, 0, buf, 512, 0);
 #else
-    /* the system's text (English; Windows: the language of the user interface), with the blank of MAX_WIDTH_MASK */
-    static const struct { vb_u32 hr; const char *t; } sys[] = {
-        { 0x80004005, "Unspecified error " }, { 0x8000FFFF, "Catastrophic failure " }, { 0x80004003, "Invalid pointer " },
-        { 0x80070006, "The handle is invalid. " }, { 0x80004004, "Operation aborted " },
-        { 0x80070005, "Access is denied. " }, { 0x8007000E, "Not enough storage is available to complete this operation. " },
-        { 0x80070015, "The device is not ready. " }, { 0x800700AA, "The requested resource is in use. " },
-        { 0x8007000C, "The access code is invalid. " },
-        { 0x80040207, "The owner SID on a per-user subscription doesn't exist " },
-    };
     vb_wchar buf[96]; vb_i32 n = 0;
-    for (size_t i = 0; i < sizeof sys / sizeof sys[0]; i++)
-        if (sys[i].hr == (vb_u32)hr) { for (const char *p = sys[i].t; *p && n < 95; p++) buf[n++] = (vb_wchar)*p; break; }
+    { const char *t = vb_hr_systext((vb_u32)hr); for (const char *p = t; p && *p && n < 95; p++) buf[n++] = (vb_wchar)*p; }
 #endif
     vbs d = vb_stmp((vb_i32)(16 + (n ? 1 + n : 0)));
     memcpy(d.p, ae, sizeof ae);
@@ -670,7 +687,12 @@ static SAFEARRAY *sa_of(vbarr *a, vb_i32 elemvt)
 /* a SAFEARRAY as a Variant of the program holding a copy (a temporary) */
 static vbvar arr_of(SAFEARRAY *sa, VARTYPE et)
 {
-    if (!sa) return vb_v_empty();
+    if (!sa) {                                  /* an array without dimensions (VB6: String() whose UBound is error 9) */
+        vbvar r = vb_v_empty();
+        if (et == VT_UNKNOWN) et = VT_DISPATCH;
+        if (et == VT_VARIANT || et == VT_BSTR || et == VT_DISPATCH || vt_esz(et)) { r.vt = (vb_u16)(VT_ARRAY | et); r.u.a = vb_atmp(); }
+        return r;
+    }
     UINT nd = ole.SafeArrayGetDim(sa);
     if (nd < 1 || nd > 8) { vb_raise(458); return vb_v_empty(); }
     if (et == VT_UNKNOWN) et = VT_DISPATCH;
@@ -724,6 +746,10 @@ static int to_variant(vbvar v, VARIANT *out)
 {
     ole.VariantInit(out);
     if (v.vt & VT_ARRAY) {
+        if (!v.u.a || !v.u.a->nd) {             /* (Dim a() As Long never ReDim'd: no SAFEARRAY, as VB6 passes it) */
+            out->vt = (VARTYPE)(VT_ARRAY | (v.vt & ~VT_ARRAY)); out->parray = 0;
+            return 1;
+        }
         SAFEARRAY *sa = sa_of(v.u.a, v.vt & ~VT_ARRAY);
         if (!sa) return 0;
         out->vt = (VARTYPE)(VT_ARRAY | (v.vt & ~VT_ARRAY)); out->parray = sa;
@@ -1095,7 +1121,16 @@ static vbvar com_invoke(comobj *c, DISPID id, WORD flags, vb_i32 argc, vbvar *ar
     unsigned vmask = 0;
     VARTYPE pt[32];
     memset(pt, 0, sizeof pt);
-    unsigned mask = byref ? byref_mask(c, id, flags, argc, &vmask, pt) : 0;
+    /* (Phase 65 part 2) a late-bound call of the program's code with variables among its arguments (cgen: vb_late_or,
+       bit i of refs - argument i is a variable, of vars - a Variant variable): VB6's rule, whatever the type
+       information says - a variable by reference with its own type (VT_BYREF | VT_VARIANT for a Variant, an Empty
+       one too), anything else by value; a variable gets back what the server left in it (oracle DEV-65B: RaCli65b
+       against VB6's server through Remote Automation and DCOM) */
+    extern vb_u32 vb_late_refmask, vb_late_varmask;
+    vb_u32 lrefs = 0, lvars = 0;
+    if (argc > 0 && vb_late_refmask) { lrefs = vb_late_refmask; lvars = vb_late_varmask; vb_late_refmask = vb_late_varmask = 0; }
+    int vb6rule = byref && lrefs && !early;
+    unsigned mask = byref && !vb6rule ? byref_mask(c, id, flags, argc, &vmask, pt) : 0;
     VARIANT *vals = (VARIANT *)calloc((size_t)(argc ? argc : 1), sizeof(VARIANT));
     VARIANT *args = (VARIANT *)calloc((size_t)(argc ? argc : 1), sizeof(VARIANT));
     VARIANT *before = (VARIANT *)calloc((size_t)(argc ? argc : 1), sizeof(VARIANT));
@@ -1105,6 +1140,19 @@ static vbvar com_invoke(comobj *c, DISPID id, WORD flags, vb_i32 argc, vbvar *ar
         VARIANT *a = &args[argc - 1 - i], *v = &vals[i];
         ok = to_variant(argv[i], v);
         if (!ok) break;
+        if (vb6rule) {
+            int isval = (flags & (DISPATCH_PROPERTYPUT | DISPATCH_PROPERTYPUTREF)) && i == argc - 1;
+            int isref = !isval && i < 32 && ((lrefs >> i) & 1), isvar = isref && ((lvars >> i) & 1);
+            before[i] = *v;
+            ole.VariantInit(a);
+            if (isvar) { a->vt = VT_BYREF | VT_VARIANT; a->pvarVal = v; }
+            else if (isref) {
+                a->vt = (VARTYPE)(VT_BYREF | v->vt);
+                if (v->vt == VT_DECIMAL) a->pdecVal = &v->decVal; else a->byref = &v->lVal;
+            }
+            else *a = *v;
+            continue;
+        }
         int pass_ref = byref && !(flags & (DISPATCH_PROPERTYPUT | DISPATCH_PROPERTYPUTREF) && i == argc - 1) &&
                        v->vt != VT_EMPTY && v->vt != VT_NULL && v->vt != VT_ERROR &&
                        (mask == (unsigned)-1 || (i < 32 && (mask >> i) & 1));
@@ -1181,7 +1229,12 @@ static vbvar com_invoke(comobj *c, DISPID id, WORD flags, vb_i32 argc, vbvar *ar
         r = from_variant(&res);
         /* ByRef: a value the server changed goes back into the argument (the caller copies it into the variable
            it came from); an argument left as it was is not touched (it may be a temporary of the caller) */
-        if (byref)
+        if (vb6rule)                            /* (a variable: what the server left in it - a BSTR may be rewritten
+                                                   in place, so not by its bits) */
+            for (vb_i32 i = 0; i < argc && !vb_errpend; i++) {
+                if (args[argc - 1 - i].vt & VT_BYREF) vb_vset(&argv[i], from_variant(&vals[i]));
+            }
+        else if (byref)
             for (vb_i32 i = 0; i < argc && !vb_errpend; i++)
                 if ((args[argc - 1 - i].vt & VT_BYREF) && memcmp(&before[i], &vals[i], sizeof(VARIANT)))
                     vb_vset(&argv[i], from_variant(&vals[i]));
@@ -1281,7 +1334,9 @@ static vbvar com_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
         /* (Phase 62b) lvw.Columns(1) / ListItems("K3") of vbaListView6: a property of no parameters, the arguments
            for the default member of what it gives - as VB6 binds it from the type library */
         vbvar r = com_invoke(c, id, flags, 0, 0, 1);
-        if (vb_errpend || r.vt != VT_DISPATCH || !r.u.o) return r;
+        if (vb_errpend) return r;
+        if (r.vt != VT_DISPATCH) { vb_raise(451); return vb_v_empty(); }   /* (VB6: RaCli65b Total(1), oracle DEV-65B) */
+        if (!r.u.o) return r;
         return vb_late_o(r.u.o, "", kind, argc, argv);   /* (r: a temporary of the statement) */
     }
     return com_invoke(c, id, flags, argc, argv, 1);
@@ -1649,13 +1704,31 @@ static HRESULT STDMETHODCALLTYPE ccw_ids(IDispatch *This, REFIID riid, LPOLESTR 
         int len = WideCharToMultiByte(CP_UTF8, 0, names[k], -1, nm, sizeof nm, 0, 0);
         if (len <= 0) { ids[k] = DISPID_UNKNOWN; hr = DISP_E_UNKNOWNNAME; continue; }
         for (char *p = nm; *p; p++) *p = (char)tolower((unsigned char)*p);
-        if (k) { ids[k] = DISPID_UNKNOWN; hr = DISP_E_UNKNOWNNAME; continue; }   /* (named arguments: none) */
-        int found = 0;
         const vb_class *cls = w->obj->cls;
+        if (k) {                                /* a named argument (Phase 65 part 2): a parameter of the member, a
+                                                   DISPID of its own the call gives back by name (vb_late_on) */
+            char m0[256];
+            int ok = WideCharToMultiByte(CP_UTF8, 0, names[0], -1, m0, sizeof m0, 0, 0) > 0, known = 0, listed = 0;
+            for (char *p = m0; ok && *p; p++) *p = (char)tolower((unsigned char)*p);
+            for (vb_i32 i = 0; ok && i < cls->nmembers; i++) {
+                const vb_member *mb = &cls->members[i];
+                if (strcmp(mb->name, m0) || !mb->pnames) continue;
+                listed = 1;
+                size_t l = strlen(nm);
+                for (const char *q = mb->pnames; *q; ) {
+                    const char *e = strchr(q, ','); size_t ql = e ? (size_t)(e - q) : strlen(q);
+                    if (ql == l && !strncmp(q, nm, l)) known = 1;
+                    q += ql + (e ? 1 : 0);
+                }
+            }
+            if (listed && !known) { ids[k] = DISPID_UNKNOWN; hr = DISP_E_UNKNOWNNAME; continue; }
+        } else {
+        int found = 0;
         DISPID sid;
         if (std_dispid(cls, nm, &sid)) { ids[k] = sid; continue; }
         for (vb_i32 i = 0; i < cls->nmembers; i++) if (!strcmp(cls->members[i].name, nm)) { found = 1; break; }
         if (!found && !cls->fallback) { ids[k] = DISPID_UNKNOWN; hr = DISP_E_UNKNOWNNAME; continue; }
+        }
         int i;
         for (i = 0; i < w->nnames; i++) if (!strcmp(w->names[i].name, nm)) break;
         if (i == w->nnames) {
@@ -1765,32 +1838,73 @@ static HRESULT STDMETHODCALLTYPE ccw_invoke(IDispatch *This, DISPID id, REFIID r
     vbvar *argv = (vbvar *)calloc((size_t)(argc ? argc : 1), sizeof(vbvar));
     if (!argv) { vb_com_stack_leave(slim, stid); vb_err_unstash(stash); return E_OUTOFMEMORY; }
     vbvar *orig = (vbvar *)calloc((size_t)(argc ? argc : 1), sizeof(vbvar));
-    for (vb_i32 i = 0; i < argc && !vb_errpend; i++) {
-        vb_vset(&argv[i], from_variant(&dp->rgvarg[argc - 1 - i]));
+    /* (Phase 65 part 2) the arguments in the program's order: the positional ones from the last of rgvarg, then the
+       named ones (the first cNamedArgs of rgvarg) by their names - map[i]: the rgvarg of argv[i] */
+    int put = (flags & (DISPATCH_PROPERTYPUT | DISPATCH_PROPERTYPUTREF)) != 0;
+    vb_i32 named = dp && !put ? (vb_i32)dp->cNamedArgs : 0;
+    if (named > argc) named = argc;
+    vb_i32 *map = (vb_i32 *)calloc((size_t)(argc ? argc : 1), sizeof(vb_i32));
+    const char **pn = (const char **)calloc((size_t)(named ? named : 1), sizeof(char *));
+    vb_i32 n = 0, nn = 0;
+    for (vb_i32 k = argc - 1; k >= named && map; k--) map[n++] = k;
+    for (vb_i32 k = named - 1; k >= 0 && map && pn; k--) {
+        DISPID nd = dp->rgdispidNamedArgs[k];
+        map[n++] = k;
+        pn[nn++] = nd >= base + 1 && nd <= base + w->nnames ? w->names[nd - base - 1].name : "";
+    }
+    for (vb_i32 i = 0; i < argc && !vb_errpend && map; i++) {
+        vb_vset(&argv[i], from_variant(&dp->rgvarg[map[i]]));
         if (orig) vb_vset(&orig[i], argv[i]);
+    }
+    /* the number of arguments, as VB6's IDispatch checks it for a member of a class of the program: too few
+       DISP_E_PARAMNOTOPTIONAL (the client's 449), arguments to a property without parameters DISP_E_NOTACOLLECTION
+       (451), too many DISP_E_BADPARAMCOUNT (450) - errors of the call (oracle DEV-65B: VB6's client, out-ra2) */
+    HRESULT hr = S_OK;
+    const vb_class *cl = w->obj->cls;
+    vb_i32 want = kind == VBM_GET || kind == VBM_METHOD ? (VBM_GET | VBM_METHOD) : kind;
+    for (vb_i32 i = 0; cl && *name && i < cl->nmembers; i++) {
+        const vb_member *mb = &cl->members[i];
+        if (!(mb->kind & want) || strcmp(mb->name, name) || !mb->pname) continue;
+        vb_i32 need = mb->nparams - mb->nopt;
+        if (argc < need && !nn) hr = DISP_E_PARAMNOTOPTIONAL;
+        else if (argc > 0 && mb->nparams == 0 && (mb->kind & VBM_GET)) hr = DISP_E_NOTACOLLECTION;
+        else if (argc > mb->nparams && mb->nopt == 0) hr = DISP_E_BADPARAMCOUNT;
+        break;
     }
     vbvar r = vb_v_empty();
     vbobj was = ccw_self_now;
     ccw_self_now = w->obj;
-    if (!vb_errpend) r = vb_late_o(w->obj, name, kind, argc, argv);
+    if (!vb_errpend && !hr && map) r = nn ? vb_late_on(w->obj, name, kind, argc, argv, nn, pn) : vb_late_o(w->obj, name, kind, argc, argv);
     ccw_self_now = was;
-    HRESULT hr = S_OK;
-    if (!vb_errpend) {
-        dispatch_byref_back(dp, argc, orig, argv);
+    if (!vb_errpend && !hr && map) {
+        if (named) {                            /* ByRef: the new values into rgvarg by the map */
+            VARIANT *tmp = (VARIANT *)calloc((size_t)argc, sizeof(VARIANT));
+            if (tmp) {
+                DISPPARAMS d2 = { tmp, 0, (UINT)argc, 0 };
+                for (vb_i32 i = 0; i < argc; i++) tmp[argc - 1 - i] = dp->rgvarg[map[i]];
+                dispatch_byref_back(&d2, argc, orig, argv);
+                free(tmp);
+            }
+        } else dispatch_byref_back(dp, argc, orig, argv);
         if (res && !vb_errpend) { if (!to_variant(r, res)) ole.VariantInit(res); }
     }
-    if (vb_errpend) {                           /* our error: DISP_E_EXCEPTION with its number and text */
-        vb_i32 num; vbs src = { 0, 0, 0 }, desc = { 0, 0, 0 };
+    if (vb_errpend) {                           /* our error: DISP_E_EXCEPTION with its number, texts and help */
+        extern void vb_err_pending_helpinfo(vbs *hfile, vb_i32 *ctx);
+        vb_i32 num, ctx = 0; vbs src = { 0, 0, 0 }, desc = { 0, 0, 0 }, hf = { 0, 0, 0 };
         vb_err_pending_parts(&num, &src, &desc);
+        vb_err_pending_helpinfo(&hf, &ctx);
         vb_err_clear_pending();
         if (ei) {
             memset(ei, 0, sizeof *ei);
             ei->scode = num > 0 && num < 65536 ? (SCODE)(0x800A0000u | (vb_u32)num) : (SCODE)num;
             ei->bstrSource = bstr_of(src);
             ei->bstrDescription = bstr_of(desc);
+            if (hf.len) ei->bstrHelpFile = bstr_of(hf);
+            ei->dwHelpContext = (DWORD)ctx;
         }
         hr = DISP_E_EXCEPTION;
     }
+    free(map); free(pn);
     for (vb_i32 i = 0; i < argc; i++) { vb_vfree(&argv[i]); if (orig) vb_vfree(&orig[i]); }
     free(argv); free(orig);
     vb_release(m);
@@ -2286,18 +2400,46 @@ static const vb_comslot *slot_named(const vb_comvt *cv, const char *nm)
     return 0;
 }
 
+/* (Phase 65 part 2) the member of the class of the program behind a slot: its parameters (names, Optional ones) */
+static const vb_member *slot_member(vbobj o, const char *name, vb_i32 kind)
+{
+    const vb_class *cl = o ? o->cls : 0;
+    vb_i32 want = kind & (VBM_LET | VBM_SET) ? (kind & (VBM_LET | VBM_SET)) : (VBM_GET | VBM_METHOD);
+    for (vb_i32 i = 0; cl && i < cl->nmembers; i++)
+        if ((cl->members[i].kind & want) && !strcmp(cl->members[i].name, name) && cl->members[i].pname) return &cl->members[i];
+    return 0;
+}
+static int param_index(const char *pnames, const char *nm, char *out, size_t outn)   /* the n-th name (out: by index) */
+{
+    int idx = 0;
+    size_t l = nm ? strlen(nm) : 0;
+    for (const char *q = pnames ? pnames : ""; *q; idx++) {
+        const char *e = strchr(q, ','); size_t ql = e ? (size_t)(e - q) : strlen(q);
+        if (nm && ql == l && !strncmp(q, nm, l)) return idx;
+        if (out && (size_t)idx == outn) { size_t c = ql < 255 ? ql : 255; memcpy(out, q, c); out[c] = 0; return idx; }
+        q += ql + (e ? 1 : 0);
+    }
+    return -1;
+}
 vb_i32 VB_STDCALL vb_comvt_ids(void *t, const void *riid, vb_wchar **names, vb_u32 n, vb_u32 lcid, vb_i32 *ids)
 {
     (void)riid; (void)lcid;
     const vb_comvt *cv = ((tearoff *)t)->cv;
     HRESULT hr = S_OK;
+    const vb_member *mb = 0;
     for (vb_u32 k = 0; k < n; k++) {
         char nm[256];
         ids[k] = DISPID_UNKNOWN;
-        if (k || WideCharToMultiByte(CP_UTF8, 0, (LPCWSTR)names[k], -1, nm, sizeof nm, 0, 0) <= 0) { hr = DISP_E_UNKNOWNNAME; continue; }
+        if (WideCharToMultiByte(CP_UTF8, 0, (LPCWSTR)names[k], -1, nm, sizeof nm, 0, 0) <= 0) { hr = DISP_E_UNKNOWNNAME; continue; }
         for (char *p = nm; *p; p++) *p = (char)tolower((unsigned char)*p);
+        if (k) {                                /* a named argument: the position of the parameter (as DispGetIDsOfNames) */
+            int i = mb ? param_index(mb->pnames, nm, 0, 0) : -1;
+            if (i >= 0) ids[k] = i; else hr = DISP_E_UNKNOWNNAME;
+            continue;
+        }
         const vb_comslot *sl = slot_named(cv, nm);
-        if (sl) ids[k] = sl->memid; else hr = DISP_E_UNKNOWNNAME;
+        if (sl) { ids[k] = sl->memid; mb = slot_member(((tearoff *)t)->owner->obj, nm, sl->kind); }
+        else hr = DISP_E_UNKNOWNNAME;
     }
     return hr;
 }
@@ -2667,8 +2809,59 @@ vb_i32 VB_STDCALL vb_comvt_invoke(void *t, vb_i32 id, const void *riid, vb_u32 l
     if (!sl) return DISP_E_MEMBERNOTFOUND;
     vbobj o = to->owner->obj;
     vb_i32 argc = dp ? (vb_i32)dp->cArgs : 0;
-    if (dp && dp->cNamedArgs && !(dp->cNamedArgs == 1 && dp->rgdispidNamedArgs[0] == DISPID_PROPERTYPUT))
-        return DISP_E_NONAMEDARGS;
+    int put = (flags & (DISPATCH_PROPERTYPUT | DISPATCH_PROPERTYPUTREF)) != 0;
+    const vb_member *mb = slot_member(o, sl->name, sl->kind);
+    vb_i32 named = dp && !put ? (vb_i32)dp->cNamedArgs : 0;
+    if (named > argc) named = argc;
+    if (named && (!mb || !mb->pnames)) return DISP_E_NONAMEDARGS;
+    if (named) {                                /* (Phase 65 part 2) named arguments: by the names of the parameters */
+        char pn[32][256]; const char *pp[32]; vbvar av[64];
+        if (argc > 64 || named > 32) return DISP_E_BADPARAMCOUNT;
+        for (vb_i32 k = 0; k < named; k++) {
+            if (param_index(mb->pnames, 0, pn[k], (size_t)dp->rgdispidNamedArgs[k]) < 0) return DISP_E_PARAMNOTFOUND;
+            pp[k] = pn[k];
+        }
+        void *stash = vb_err_stash();
+        unsigned long stid; char *slim = vb_com_stack_enter(&stid);
+        vb_i32 m = vb_mark(), n = 0;
+        const char *names[32]; vb_i32 nn = 0;
+        for (vb_i32 k = argc - 1; k >= named; k--) av[n++] = from_variant(&dp->rgvarg[k]);
+        for (vb_i32 k = named - 1; k >= 0; k--) { av[n++] = from_variant(&dp->rgvarg[k]); names[nn++] = pp[k]; }
+        vb_oaddref(o);
+        vbvar r = vb_errpend ? vb_v_empty() : vb_late_on(o, sl->name, (flags & DISPATCH_PROPERTYGET) && !(flags & DISPATCH_METHOD)
+                                                      ? VBM_GET : VBM_METHOD, n, av, nn, names);
+        HRESULT hr = S_OK;
+        if (!vb_errpend && res) { if (!to_variant(r, res)) ole.VariantInit(res); }
+        if (vb_errpend) {
+            extern void vb_err_pending_helpinfo(vbs *hfile, vb_i32 *ctx);
+            vb_i32 num, ctx = 0; vbs src = { 0, 0, 0 }, desc = { 0, 0, 0 }, hf = { 0, 0, 0 };
+            vb_err_pending_parts(&num, &src, &desc);
+            vb_err_pending_helpinfo(&hf, &ctx);
+            vb_err_clear_pending();
+            if (ei) {
+                memset(ei, 0, sizeof *ei);
+                ei->scode = num > 0 && num < 65536 ? (SCODE)(0x800A0000u | (vb_u32)num) : (SCODE)num;
+                ei->bstrSource = bstr_of(src); ei->bstrDescription = bstr_of(desc);
+                if (hf.len) ei->bstrHelpFile = bstr_of(hf);
+                ei->dwHelpContext = (DWORD)ctx;
+            }
+            hr = DISP_E_EXCEPTION;
+        }
+        vb_release(m);
+        vb_orelease(o);
+        vb_com_stack_leave(slim, stid);
+        vb_err_unstash(stash);
+        return hr;
+    }
+    /* the number of arguments, as VB6's IDispatch checks it: too few DISP_E_PARAMNOTOPTIONAL (the client's 449),
+       arguments to a property without parameters DISP_E_NOTACOLLECTION (451), too many DISP_E_BADPARAMCOUNT (450)
+       (oracle DEV-65B: VB6's client against VB6's server, out-ra2 / out-dc2) */
+    if (mb) {
+        vb_i32 given = argc, need = mb->nparams - mb->nopt;
+        if (given < need) return DISP_E_PARAMNOTOPTIONAL;
+        if (given > 0 && mb->nparams == 0 && (mb->kind & VBM_GET) && !put) return DISP_E_NOTACOLLECTION;
+        if (given > mb->nparams && mb->nopt == 0) return DISP_E_BADPARAMCOUNT;
+    }
     /* a parameter ByRef of a type (Long *): what DispInvoke takes, a VT_BYREF of that type, or Type mismatch (VB6:
        a Variant of VBScript given to ByRef n As Long, oracle DEV-21 vbs.txt "byref: 13") */
     for (vb_i32 i = 0; i < argc && sl->kinds[i]; i++) {
@@ -2697,13 +2890,17 @@ vb_i32 VB_STDCALL vb_comvt_invoke(void *t, vb_i32 id, const void *riid, vb_u32 l
     free(orig);
     if (!vb_errpend && res) { if (!to_variant(r, res)) ole.VariantInit(res); }
     if (vb_errpend) {
-        vb_i32 num; vbs src = { 0, 0, 0 }, desc = { 0, 0, 0 };
+        extern void vb_err_pending_helpinfo(vbs *hfile, vb_i32 *ctx);
+        vb_i32 num, ctx = 0; vbs src = { 0, 0, 0 }, desc = { 0, 0, 0 }, hf = { 0, 0, 0 };
         vb_err_pending_parts(&num, &src, &desc);
+        vb_err_pending_helpinfo(&hf, &ctx);     /* (the help file and context: VB6's EXCEPINFO, oracle DEV-65B Fail1) */
         vb_err_clear_pending();
         if (ei) {
             memset(ei, 0, sizeof *ei);
             ei->scode = num > 0 && num < 65536 ? (SCODE)(0x800A0000u | (vb_u32)num) : (SCODE)num;
             ei->bstrSource = bstr_of(src); ei->bstrDescription = bstr_of(desc);
+            if (hf.len) ei->bstrHelpFile = bstr_of(hf);
+            ei->dwHelpContext = (DWORD)ctx;
         }
         hr = DISP_E_EXCEPTION;
     }

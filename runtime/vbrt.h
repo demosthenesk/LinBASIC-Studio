@@ -322,6 +322,9 @@ vbs vb_otypename(vbobj o);
 extern VB_IMPORT const char *(*vb_otypename_hook)(vbobj o);   /* 0, or a name of the object's own */
 vbvar vb_late(vbvar target, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv);  /* name "" = default member */
 vbvar vb_late_o(vbobj target, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv);
+/* (Phase 65 part 2) the same with the arguments that are variables of the program (bit i: refs ByRef, vars a Variant) */
+vbvar vb_late_or(vb_u32 refs, vb_u32 vars, vbobj target, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv);
+vbvar vb_late_r(vb_u32 refs, vb_u32 vars, vbvar target, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv);
 /* a member through a variable As Comp.Class ("comp.class"): an object of another class that implements it, its
    implementation ("class.member"), as VB6 calls through an interface; else as vb_late_o */
 vbvar vb_late_as(vbobj target, const char *progid, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv);
@@ -781,6 +784,7 @@ vb_cy vb_v2c(vbvar v);
 vb_bool vb_v2bool(vbvar v);
 vb_u8 vb_v2byte(vbvar v);
 vbs vb_v2s(vbvar v);
+vbs vb_v_cstr(vbvar v);                        /* CStr: an Error gives "Error n" */
 vb_date vb_v2date(vbvar v);
 
 vbvar vb_v_add(vbvar a, vbvar b);

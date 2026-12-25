@@ -130,6 +130,17 @@ vbs vb_v2s(vbvar v)
     default: vb_raise(13); return vb_stmp(0);
     }
 }
+/* CStr of a Variant: an Error gives "Error n" (VB6: CStr(CVErr(5)) - oracle DEV-65B out-ra2 "Back Error: Error 5") */
+vbs vb_v_cstr(vbvar v)
+{
+    if (v.vt == VT_ERROR) {
+        char b[32];
+        vb_u32 sc = (vb_u32)v.u.l;
+        snprintf(b, sizeof b, "Error %ld", (sc & 0xFFFF0000u) == 0x800A0000u ? (long)(sc & 0xFFFF) : (long)(vb_i32)sc);
+        return vb_sascii(b);
+    }
+    return vb_v2s(v);
+}
 
 /* ---------------------------------------------------------------- operators */
 /* numeric rank: 1 Byte, 2 Integer, 3 Long, 4 Single, 5 Currency, 6 Double, 7 Date */

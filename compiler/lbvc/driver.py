@@ -1873,7 +1873,7 @@ def main(argv=None):
         from . import complus
         return complus.main(args[1:])
     ap = argparse.ArgumentParser(prog='lbvc', description='LinBASIC Studio VB6 compiler')
-    ap.add_argument('inputs', nargs='+', help='a .vbp project (or a .MAK of VB3), or .bas modules')
+    ap.add_argument('inputs', nargs='*', help='a .vbp project (or a .MAK of VB3), or .bas modules')
     ap.add_argument('-o', '--output', help='executable to write')
     ap.add_argument('-C', '--emit-c', action='store_true', help='write the generated C and stop')
     ap.add_argument('--codepage', default='cp1252', help='code page of the source files (default cp1252)')
@@ -1921,6 +1921,10 @@ def main(argv=None):
     ap.add_argument('--plugin-host', action='store_true',
                     help='Linux: a program that loads plug-ins (lbvc --plugin) from its folders of components: its '
                          'runtime is exported to them (the .vbp: [LinBASIC] PluginHost=1)')
+    ap.add_argument('--automation-manager', action='store_true',
+                    help='Linux: build the Automation Manager (lbautmgr), the server of Remote Automation for the '
+                         'components of LinBASIC Studio (plug-ins of lbvc --plugin) (-o: the program; default: the '
+                         'one the IDE uses, in the cache folder of LinBASIC Studio); lbautmgr --help for its options')
     ap.add_argument('--temp', default=None, metavar='FOLDER',
                     help='the folder of the temporary files of lbvc and of the C compiler it runs (default: TMPDIR, '
                          'TEMP or TMP, else the folder of the system); one folder an antivirus can leave alone')
@@ -1937,6 +1941,8 @@ def main(argv=None):
                     help='make the program again: auto (when a source is newer than it, or there is none), yes, no')
     pk.add_argument('--script', default=None, metavar='NAME', help='the name of the settings (<project>.lbpkg)')
     a = ap.parse_args(argv)
+    if not a.inputs and not a.automation_manager:
+        ap.error('the following arguments are required: inputs')
     if a.temp:                                  # --temp: tempfile here, TMPDIR / TEMP / TMP for tcc, gcc, mingw
         t = os.path.abspath(os.path.expanduser(a.temp))
         try:
@@ -1952,6 +1958,11 @@ def main(argv=None):
         except Exception as e:                  # noqa: BLE001 - a .MAK that cannot be read
             sys.stderr.write(f'{a.inputs[0]}: {e}\n')
             return 1
+    if a.automation_manager:
+        if a.target != 'linux':
+            ap.error('--automation-manager: Linux (on Windows: runtime/win32/lbautmgr.exe, runtime/build-win.sh)')
+        sys.stderr.write(f"lbvc: Automation Manager {build_automgr(a.output)} made\n")   # (as it was, when up to date)
+        return 0
     if a.rdsd:
         return build_rdsd(a, ap)
     if a.plugin:
@@ -2280,6 +2291,58 @@ def build_rdsd(a, ap):
     sys.stderr.write(f"lbvc: server of RDS {out} made; business objects: {', '.join(progids) or '(none)'}\n"
                      f"      {os.path.basename(out)} -p 8080 [-s 8443 -c cert.pem -k key.pem] [-m 'C:\\data=/srv/data'] ...\n")
     return 0
+
+
+def automgr_path():
+    """where the IDE keeps the Automation Manager of Linux it builds (lbvc --automation-manager)"""
+    base = os.environ.get('XDG_CACHE_HOME') or os.path.join(os.path.expanduser('~'), '.cache')
+    return os.path.join(base, 'linbasic-studio', 'automgr', 'lbautmgr')
+
+
+def build_automgr(out=None, rt=None, cc=None, force=False):
+    """the Automation Manager of Linux (Phase 65 part 2, runtime/lbautmgr.c): the server of Remote Automation for the
+    components of LinBASIC Studio, which it loads as plug-ins (lbvc --plugin) from the folders of components - so it
+    is linked as a program that loads plug-ins: all of the runtime exported (the language, the data, the forms when
+    the forms runtime is there). Built again when a source of the runtime is newer; returns its path."""
+    import glob
+    rt = rt or find_runtime()
+    out = os.path.abspath(out or automgr_path())
+    src = os.path.join(rt, 'lbautmgr.c')
+    if not os.path.exists(src):
+        raise SystemExit(f"lbvc: {src} not found")
+    tcc = None if (cc or os.environ.get('CC')) else linux_tcc()
+    cc = cc or os.environ.get('CC') or shutil.which('gcc') or shutil.which('cc')
+    if not tcc:
+        if not cc:
+            raise SystemExit("lbvc: no C compiler (gcc) on this computer: sudo apt install gcc")
+        ensure_runtime(rt)
+    deps = [src, os.path.join(rt, 'libvbrt.a'), os.path.join(rt, 'libvbdb.a'), os.path.join(rt, 'forms', 'libvbforms.a')]
+    deps += glob.glob(os.path.join(rt, '*.h'))
+    if not force and not _stale(out, deps):
+        return out
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    whole = lambda lib: ['-Wl,--whole-archive', lib, '-Wl,--no-whole-archive']
+    libs = []
+    fl = os.path.join(rt, 'forms', 'libvbforms.a')
+    qt = qt_link_flags() if (not tcc and os.path.exists(fl)) else []
+    if qt:                                      # components with forms: the Qt runtime, as a program with forms
+        libs += whole(fl)
+    dl = os.path.join(rt, 'libvbdb.a')
+    if os.path.exists(dl):
+        libs += whole(dl)
+    libs += whole(os.path.join(rt, 'libvbrt.a')) + ['-lm', '-ldl', '-lpthread']
+    if qt:
+        libs += ['-Wl,--disable-new-dtags', '-Wl,-rpath,' + PACKAGE_LIBDIR] + qt + ['-lstdc++']
+    if tcc:
+        cmd = tcc + ['-w', '-D_GNU_SOURCE', '-I', rt, '-rdynamic', src] + libs + ['-o', out + '.tmp']
+    else:
+        cmd = [cc, '-O1', '-w', '-fPIC', '-D_GNU_SOURCE', '-I', rt, '-rdynamic', src] + libs + ['-o', out + '.tmp']
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.stderr.write(r.stderr[-4000:])
+        raise SystemExit("lbvc: the Automation Manager could not be built")
+    os.replace(out + '.tmp', out)
+    return out
 
 
 PLUGIN_REG = """/* lbvc --plugin: the registration of the components of the plug-in (component.c loads it) */

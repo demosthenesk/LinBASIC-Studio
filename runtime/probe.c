@@ -179,6 +179,8 @@ int vb_probe_count(void) { load(); return pc.n; }
 const char *vb_probe_folder(int i) { load(); return i >= 0 && i < pc.n ? pc.paths[i] : 0; }
 int vb_probe_files_first(void) { load(); return pc.files_first; }
 unsigned vb_probe_gen(void) { load(); return pc.gen; }
+/* a folder of components more (the Automation Manager of Linux: --path; as the object's AddPath) */
+void vb_probe_add(const char *dir, int first) { load(); add_path(dir, first); }
 
 void vb_probe_trace(const char *fmt, ...)
 {

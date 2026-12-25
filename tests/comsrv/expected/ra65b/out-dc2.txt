@@ -1,0 +1,68 @@
+mode dcom
+TypeName CCalc65
+Back Integer: Integer -5
+Back Long: Long 123456789
+Back Single: Single 1.5
+Back Double: Double -2.25
+Back Currency: Currency 123456
+Back Date: Date 2026-12-25 10:30:00
+Back Date0: Date 1899-12-30 00:00:00
+Back String: String "abc"
+Back StringU: String "p\u03C0\u20AC"
+Back StringE: String ""
+Back StringN: String ""
+Back BooleanT: Boolean True
+Back BooleanF: Boolean False
+Back Byte: Byte 200
+Back Empty: Empty
+Back Null: Null
+Back Decimal: Decimal 1234500
+Back Error: Error 5
+Back LongArr: Long() dims 1 (0 to 2) Long 1 Long -2 Long 3
+Back StrArr: String() dims 1 (1 to 2) String "one" String ""
+Back Dbl2D: Double() dims 2 (0 to 1, 0 to 1) Double 1 Double 2 Double 3 Double 4.5
+Back ByteArr: Byte() dims 1 (0 to 2) Byte 120 Byte 121 Byte 122
+Back EmptyArr: Long() dims 0
+Back VarArr: Variant() dims 1 (0 to 3) Integer 1 String "a" Null Date 2001-02-03 00:00:00
+Back Nested: Variant() dims 1 (0 to 1) Variant() dims 1 (0 to 1) Integer 1 Integer 2 String "in"
+Back Nothing: Nothing
+Arr 1: Long() dims 1 (1 to 3) Long 10 Long 20 Long 30
+Arr 2: String() dims 1 (0 to 2) String "x" String "" String "zz\u03C0"
+Arr 3: Double() dims 2 (0 to 1, 0 to 2) Double .5 Double 1.5 Double 2.5 Double 10.5 Double 11.5 Double 12.5
+Arr 4: Variant() dims 1 (0 to 7) Long 1 String "two" Date 2026-12-25 08:15:00 Null Empty Boolean True Currency 2.5 Byte 7
+Arr 5: Byte() dims 1 (0 to 1) Byte 65 Byte 66
+Arr 6: String() dims 0
+Arr 7: String() dims 1 (0 to -1)
+SetRef: String "now a string"
+SetRef date: Date 2026-01-02 00:00:00
+SetRef arr: Variant() dims 1 (0 to 1) Integer 5 Integer 6
+SetStr: String "str!\u03C0"
+RefTyped 6: Integer 3 Double 1.25 Date 2026-06-30 23:00:00 Boolean True Currency 1 Byte 9
+Twice: 42
+Twice v: Integer 21
+  err Twice v: 13 (D) RaCli65b: Type mismatch [|1000013]
+Many: 1|2|3|4,5|5,25|6,75|2026-12-25 01:02:03|True|s
+Many coerced: 7|9|9|1|2|3|2026-02-03 00:00:00|True|42
+Opt(): missing 7
+Opt(1): Integer:1 7
+Opt(,3): missing 3
+Opt(b:=4): missing 4
+Opt(b:=5, a:="q"): String:q 5
+Count: 0: 
+Count: 3: Integer String Null 
+Item(3): three
+  err Fail1: -2147220504 (800403E8) CCalc65.Fail: custom failure [calc.hlp|1234]
+  err Fail2: 11 (B) RaSrv65: Division by zero [|1000011]
+  err Fail3: 5 (5) RaSrv65: Division by zero [|1000011]
+  err Fail4: 91 (5B) RaSrv65: Object variable or With block variable not set [|1000091]
+  err Fail5: 1001 (3E9) RaSrv65: plain number [|1000091]
+Echo(Array): array(0 to 3) Integer:1 String:two Double:3,5 Boolean:True 
+Obj(Nothing): Nothing
+  err Obj1: 70 (46) RaCli65b: Permission denied [|1000070]
+Big: 9003 xend
+Echo big: 9007
+  err NoSuch: 438 (1B6) RaCli65b: Object doesn't support this property or method [|1000438]
+  err Add0: 449 (1C1) RaCli65b: Argument not optional [|1000449]
+  err Add2: 450 (1C2) RaCli65b: Wrong number of arguments or invalid property assignment [|1000450]
+  err Total1: 451 (1C3) RaCli65b: Property let procedure not defined and property get procedure did not return an object [|1000451]
+end

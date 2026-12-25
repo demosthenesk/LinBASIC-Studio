@@ -493,6 +493,29 @@ vbvar vb_late_o(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv
     return vb_v_empty();
 }
 
+/* (Phase 65 part 2) a late-bound call whose arguments include variables of the program (cgen: vb_late_or / vb_late_r):
+   bit i of refs - argument i is a variable (VB6 passes it by reference, VT_BYREF of its type), of vars - a Variant
+   variable (VT_BYREF | VT_VARIANT). Only the objects of other computers look at them (Remote Automation, DCOM on
+   Linux: racli.c, dcomcli.c); every other member takes the values as before (the caller copies changed values back) */
+vb_u32 vb_late_refmask, vb_late_varmask;
+vbvar vb_late_or(vb_u32 refs, vb_u32 vars, vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv)
+{
+    vb_late_refmask = refs; vb_late_varmask = vars;
+    vbvar r = vb_late_o(o, name, kind, argc, argv);
+    vb_late_refmask = vb_late_varmask = 0;
+    return r;
+}
+vbvar vb_late_r(vb_u32 refs, vb_u32 vars, vbvar target, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv)
+{
+    vb_late_refmask = refs; vb_late_varmask = vars;
+    vbvar r = vb_late(target, name, kind, argc, argv);
+    vb_late_refmask = vb_late_varmask = 0;
+    return r;
+}
+/* named arguments of an object of another computer (racli.c, dcomcli.c on Linux) */
+vbvar (*vb_remote_named)(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, vb_i32 nn,
+                         const char *const *names, int *done);
+
 vbvar vb_late_as(vbobj o, const char *progid, const char *name0, vb_i32 kind, vb_i32 argc, vbvar *argv)
 {
     const char *name = vb_late_name(name0, 0);
@@ -527,6 +550,11 @@ vbvar vb_late_on(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *arg
     const char *orig;
     name = vb_late_name(name, &orig);
     if (vb_is_com(o)) return vb_com_named(o, orig, kind, argc, argv, nnamed, names);
+    if (vb_remote_named) {                      /* (an object of Remote Automation / DCOM, Linux) */
+        int done = 0;
+        vbvar r = vb_remote_named(o, orig, kind, argc, argv, nnamed, names, &done);
+        if (done) return r;
+    }
     /* a member of a class of the program: the named arguments go to the places of their parameters, those not given
        are missing (the Optional ones take their defaults) */
     if (nnamed > 0 && nnamed <= argc && kind != VBM_LET && kind != VBM_SET) {

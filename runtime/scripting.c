@@ -1039,6 +1039,15 @@ vbobj vb_createobject(vbs progid, vbvar server)
     found = 0;
     if (!remote) o = vb_component_create(low, &found);  /* a component compiled into the program */
     if (found || vb_errpend) return o;
+#ifndef _WIN32
+    {   /* (Phase 65 part 2) Linux: a class the registry file of the Remote Automation tools registers for Remote
+           Automation or DCOM, or CreateObject(class, "SERVER") of a class it knows: our own clients (racli.c,
+           dcomcli.c), no Wine */
+        extern vbobj vb_remote_create(const char *progid, vbvar server, int *found);
+        o = vb_remote_create(p, server, &found);
+        if (found || vb_errpend) return o;
+    }
+#endif
     o = vb_com_create(p, server, &found);       /* a class of COM (com.c, Windows; Phase 15.2) */
     if (found || vb_errpend) return o;
     vb_raise(429);                              /* ActiveX component can't create object */
