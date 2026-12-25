@@ -1,0 +1,132 @@
+
+HKEY_CLASSES_ROOT\RaSrv65.CCalc65
+    (Default)    REG_SZ    A calculator that runs on another computer
+
+HKEY_CLASSES_ROOT\RaSrv65.CCalc65\CLSID
+    (Default)    REG_SZ    {8FADDAFE-D48D-4B36-89A0-C5E5984A9892}
+
+
+HKEY_CLASSES_ROOT\RaSrv65.CItem65\CLSID
+    (Default)    REG_SZ    {49A98C75-749A-46FB-903E-99FDF8274F47}
+
+
+HKEY_CLASSES_ROOT\RaSrv65.CDeny65\CLSID
+    (Default)    REG_SZ    {F60D794D-0DCD-4678-8BAB-9497C82F14BE}
+
+ERROR: The system was unable to find the specified registry key or value.
+
+HKEY_CLASSES_ROOT\CLSID\{8FADDAFE-D48D-4B36-89A0-C5E5984A9892}
+    (Default)    REG_SZ    A calculator that runs on another computer
+    AppID    REG_SZ    {8FADDAFE-D48D-4B36-89A0-C5E5984A9892}
+
+HKEY_CLASSES_ROOT\CLSID\{8FADDAFE-D48D-4B36-89A0-C5E5984A9892}\ProgID
+    (Default)    REG_SZ    RaSrv65.CCalc65
+
+HKEY_CLASSES_ROOT\CLSID\{8FADDAFE-D48D-4B36-89A0-C5E5984A9892}\Typelib
+    (Default)    REG_SZ    {C4A60808-4262-4100-8C28-7B48434A7DBA}
+
+HKEY_CLASSES_ROOT\CLSID\{8FADDAFE-D48D-4B36-89A0-C5E5984A9892}\Version
+    (Default)    REG_SZ    1.0
+
+
+HKEY_CLASSES_ROOT\AppID\{8FADDAFE-D48D-4B36-89A0-C5E5984A9892}
+    RemoteServerName    REG_SZ    SRV65
+
+
+HKEY_CLASSES_ROOT\CLSID\{49A98C75-749A-46FB-903E-99FDF8274F47}\ProgID
+    (Default)    REG_SZ    RaSrv65.CItem65
+
+HKEY_CLASSES_ROOT\CLSID\{49A98C75-749A-46FB-903E-99FDF8274F47}\Typelib
+    (Default)    REG_SZ    {C4A60808-4262-4100-8C28-7B48434A7DBA}
+
+HKEY_CLASSES_ROOT\CLSID\{49A98C75-749A-46FB-903E-99FDF8274F47}\Version
+    (Default)    REG_SZ    1.0
+
+ERROR: The system was unable to find the specified registry key or value.
+
+HKEY_CLASSES_ROOT\CLSID\{F60D794D-0DCD-4678-8BAB-9497C82F14BE}
+    AppID    REG_SZ    {F60D794D-0DCD-4678-8BAB-9497C82F14BE}
+
+HKEY_CLASSES_ROOT\CLSID\{F60D794D-0DCD-4678-8BAB-9497C82F14BE}\ProgID
+    (Default)    REG_SZ    RaSrv65.CDeny65
+
+HKEY_CLASSES_ROOT\CLSID\{F60D794D-0DCD-4678-8BAB-9497C82F14BE}\Typelib
+    (Default)    REG_SZ    {C4A60808-4262-4100-8C28-7B48434A7DBA}
+
+HKEY_CLASSES_ROOT\CLSID\{F60D794D-0DCD-4678-8BAB-9497C82F14BE}\Version
+    (Default)    REG_SZ    1.0
+
+
+HKEY_CLASSES_ROOT\AppID\{F60D794D-0DCD-4678-8BAB-9497C82F14BE}
+    RemoteServerName    REG_SZ    SRV65
+
+ERROR: The system was unable to find the specified registry key or value.
+
+HKEY_CLASSES_ROOT\AppID\{ED72F508-2CC6-4A0A-90AE-A95B92A8FAB8}
+    AppID    REG_SZ    {ED72F508-2CC6-4A0A-90AE-A95B92A8FAB8}
+    RunAs    REG_SZ    Interactive User
+
+
+HKEY_CLASSES_ROOT\Interface\{0B5F5B53-E74E-452B-8F8E-E18063423535}\ProxyStubClsid
+    (Default)    REG_SZ    {00020420-0000-0000-C000-000000000046}
+
+HKEY_CLASSES_ROOT\Interface\{0B5F5B53-E74E-452B-8F8E-E18063423535}\ProxyStubClsid32
+    (Default)    REG_SZ    {00020420-0000-0000-C000-000000000046}
+
+HKEY_CLASSES_ROOT\Interface\{0B5F5B53-E74E-452B-8F8E-E18063423535}\Typelib
+    (Default)    REG_SZ    {C4A60808-4262-4100-8C28-7B48434A7DBA}
+    version    REG_SZ    1.0
+
+
+HKEY_CLASSES_ROOT\Interface\{F5018730-C679-4FE4-8BB5-5D308C37FDAF}\ProxyStubClsid
+    (Default)    REG_SZ    {00020420-0000-0000-C000-000000000046}
+
+HKEY_CLASSES_ROOT\Interface\{F5018730-C679-4FE4-8BB5-5D308C37FDAF}\ProxyStubClsid32
+    (Default)    REG_SZ    {00020420-0000-0000-C000-000000000046}
+
+HKEY_CLASSES_ROOT\Interface\{F5018730-C679-4FE4-8BB5-5D308C37FDAF}\Typelib
+    (Default)    REG_SZ    {C4A60808-4262-4100-8C28-7B48434A7DBA}
+    version    REG_SZ    1.0
+
+
+HKEY_CLASSES_ROOT\Interface\{0DC367A7-5725-401E-BC09-94784BECAC80}\ProxyStubClsid
+    (Default)    REG_SZ    {00020420-0000-0000-C000-000000000046}
+
+HKEY_CLASSES_ROOT\Interface\{0DC367A7-5725-401E-BC09-94784BECAC80}\ProxyStubClsid32
+    (Default)    REG_SZ    {00020420-0000-0000-C000-000000000046}
+
+HKEY_CLASSES_ROOT\Interface\{0DC367A7-5725-401E-BC09-94784BECAC80}\Typelib
+    (Default)    REG_SZ    {C4A60808-4262-4100-8C28-7B48434A7DBA}
+    version    REG_SZ    1.0
+
+
+HKEY_CLASSES_ROOT\Interface\{A815EE67-39F7-4BBB-B1D4-3AC304F8BA52}\ProxyStubClsid
+    (Default)    REG_SZ    {00020420-0000-0000-C000-000000000046}
+
+HKEY_CLASSES_ROOT\Interface\{A815EE67-39F7-4BBB-B1D4-3AC304F8BA52}\ProxyStubClsid32
+    (Default)    REG_SZ    {00020420-0000-0000-C000-000000000046}
+
+HKEY_CLASSES_ROOT\Interface\{A815EE67-39F7-4BBB-B1D4-3AC304F8BA52}\Typelib
+    (Default)    REG_SZ    {C4A60808-4262-4100-8C28-7B48434A7DBA}
+    version    REG_SZ    1.0
+
+ERROR: The system was unable to find the specified registry key or value.
+ERROR: The system was unable to find the specified registry key or value.
+ERROR: The system was unable to find the specified registry key or value.
+
+HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Automation Manager
+    CallTimeout    REG_DWORD    0xffffffff
+    RemoteActivationPolicy    REG_DWORD    0x2
+    Max16BitReturnSize    REG_DWORD    0xf000
+    OleServerBusyTimeout    REG_DWORD    0x1388
+    DisconectedObjectCleanupPeriod    REG_DWORD    0xe10
+    DisconnectedObjectCleanupAge    REG_DWORD    0x258
+    ncacn_np    REG_DWORD    0x1
+    ncacn_ip_tcp    REG_DWORD    0x1
+    ncadg_ip_udp    REG_DWORD    0x1
+    ncacn_http    REG_DWORD    0x1
+    ncadg_cluster    REG_DWORD    0x1
+
+ERROR: The system was unable to find the specified registry key or value.
+ERROR: The system was unable to find the specified registry key or value.
+ERROR: The system was unable to find the specified registry key or value.

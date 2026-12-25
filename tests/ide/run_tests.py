@@ -14490,13 +14490,92 @@ def t_tsql64e(d):
         c.close()
 
 
+def t_remote65(d):
+    """Phase 65: Tools > Client Registration... and Remote Automation Connection Manager... (after Spy...), the
+    clireg dialog through the IDE (the keys in the registry file of LinBASIC Studio), the racmgr window, and the
+    Package and Deployment Wizard's Remote Servers page (only when the package has a .vbr; its settings kept)"""
+    from PyQt6.QtWidgets import QDialog
+    from lbstudio import clireg, pdwizard as PW
+    from lbvc import package as P
+    regf = os.path.join(d, "registry.reg")
+    os.environ["LBVC_REMOTE_REGISTRY"] = regf
+    w = MainWindow()
+    w.show()
+    try:
+        from PyQt6.QtWidgets import QMenu
+        acts = next(m for m in w.menuBar().findChildren(QMenu) if w.a_spy in m.actions()).actions()
+        i = acts.index(w.a_spy)
+        assert acts[i + 1] is w.a_clireg and acts[i + 2] is w.a_racmgr
+        assert w.a_clireg.text() == "Client Re&gistration..." and \
+            w.a_racmgr.text() == "Remote Automation Co&nnection Manager..."
+        src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "comsrv", "expected")
+        vbr = os.path.join(d, "RaSrv65.VBR")
+        shutil.copy(os.path.join(src, "rsf65-rasrv.VBR"), vbr)
+        open(os.path.join(d, "RaSrv65.TLB"), "wb").write(
+            bytes.fromhex(open(os.path.join(src, "rsf65-rasrv.tlb.hex")).read().replace("\n", "")))
+        real_exec = QDialog.exec
+
+        def fake_exec(dlg):
+            if hasattr(dlg, "addr"):            # the Remote Transport dialog: an address typed, OK
+                dlg.addr.setText("SRV65")
+                i = dlg.proto.findText("ncacn_ip_tcp")
+                dlg.proto.setCurrentIndex(i)
+                return 1
+            return real_exec(dlg)
+        QDialog.exec = fake_exec
+        try:
+            o = w.client_registration(vbr)
+        finally:
+            QDialog.exec = real_exec
+        assert o is not None and o.server == "SRV65" and not o.dcom
+        text = open(regf, encoding="utf-8").read()
+        assert "[HKEY_CLASSES_ROOT\\CLSID\\{8FADDAFE-D48D-4B36-89A0-C5E5984A9892}\\NetworkAddress]" in text, text[:400]
+        assert '@="SRV65"' in text and "autprx32.dll" in text and "TypeLib\\{C4A60808" in text
+        rw = w.remote_connection_manager()
+        names = [rw.list.item(k).text() for k in range(rw.list.count())]
+        assert "RaSrv65.CCalc65" in names, names[:10]
+        rw.list.setCurrentRow(names.index("RaSrv65.CCalc65"))
+        assert rw.state_label.text() == "Remote:  Remote Automation" and rw.addr.currentText() == "SRV65"
+        rw.close()
+        # the wizard: no .vbr - the Remote Servers page is passed over
+        w.project.path = os.path.join(d, "Project1.vbp")
+        pw = PW.PackageWizard(w, w.project)
+        pw.files = [P.PackageFile("/x/Project1", "Project1", "program")]
+        assert not pw.remote_files()
+        pw.go(2)
+        pw.leave_files = lambda: None
+        pw.next()
+        assert pw.stack.currentIndex() == 4 and pw.windowTitle().endswith("Package Format")
+        pw.back()
+        assert pw.stack.currentIndex() == 2
+        # with RaSrv65.VBR: the page, its settings
+        pw.files.append(P.PackageFile(vbr, "RaSrv65.VBR", "added"))
+        pw.next()
+        assert pw.stack.currentIndex() == 3 and pw.windowTitle().endswith("Remote Servers")
+        t = pw.rtable
+        assert t.rowCount() == 1 and t.item(0, 0).text() == "RaSrv65.VBR"
+        assert [t.horizontalHeaderItem(k).text() for k in range(5)] == ["Name", "Net Address", "Connection Type",
+                                                                         "Protocol", "Authentication"]
+        t.item(0, 1).setText("SERVER9")
+        t.cellWidget(0, 2).setCurrentText("DCOM")
+        assert not t.cellWidget(0, 3).isEnabled()
+        pw.next()
+        assert pw.remote == {"rasrv65.vbr": ("RaSrv65.VBR", "SERVER9", "DCOM", "ncacn_ip_tcp", 1)}, pw.remote
+        assert P.format_remote(pw.remote["rasrv65.vbr"]) == "RaSrv65.VBR|SERVER9|DCOM|ncacn_ip_tcp|1"
+        assert P.parse_remote("RaSrv65.VBR|SERVER9|DCOM|ncacn_ip_tcp|1") == pw.remote["rasrv65.vbr"]
+        pw.reject()
+    finally:
+        os.environ.pop("LBVC_REMOTE_REGISTRY", None)
+        done(w)
+
+
 TESTS = {"t_tsql64": t_tsql64, "t_tsql64s": t_tsql64s, "t_tsql64d": t_tsql64d, "t_tsql64r": t_tsql64r, "t_tsql64e": t_tsql64e, "t_cmdbars3p": t_cmdbars3p, "t_smartind3pw": t_smartind3pw, "t_codewin63c": t_codewin63c, "t_vb4ev63cw": t_vb4ev63cw, "t_dispid63c": t_dispid63c, "t_vb4tpl63c": t_vb4tpl63c, "t_comaddin63bw": t_comaddin63bw, "t_codemodule63b": t_codemodule63b, "t_addins63b": t_addins63b, "t_comaddin63": t_comaddin63, "t_members63": t_members63, "t_comaddin63w": t_comaddin63w, "t_msaddins63w": t_msaddins63w, "t_frx62": t_frx62, "t_ax62w": t_ax62w, "t_axreg62w": t_axreg62w, "t_dhtml61": t_dhtml61, "t_dhtml61w": t_dhtml61w, "t_udoc61w": t_udoc61w, "t_dhtml61w64": t_dhtml61w64, "t_vcm60": t_vcm60, "t_vcm60b": t_vcm60b, "t_vmod60": t_vmod60, "t_vmod60b": t_vmod60b, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir,
          "t_spy45": t_spy45, "t_testcont45": t_testcont45, "t_errlook45": t_errlook45, "t_imgedit45": t_imgedit45,
          "t_appicon47": t_appicon47, "t_diskwatch": t_diskwatch, "t_paths_mr": t_paths_mr,
-         "t_lickey": t_lickey}
+         "t_lickey": t_lickey, "t_remote65": t_remote65}
 
 
 def main():

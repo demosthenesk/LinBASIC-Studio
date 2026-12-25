@@ -142,6 +142,11 @@ class Settings:
                 cur['added'].append(v)
             elif k.startswith('Removed') and k[7:].isdigit():
                 cur['removed'].append(v)
+            elif k.startswith('Remote') and k[6:].isdigit():     # (Phase 65: a remote server's connection)
+                cur.setdefault('remote', {})
+                r = parse_remote(v)
+                if r:
+                    cur['remote'][r[0].lower()] = r
             else:
                 cur[k] = v
         return s
@@ -162,8 +167,75 @@ class Settings:
                     out.append(f'{k}={v[k]}')
             out += [f'Added{i}={a}' for i, a in enumerate(v.get('added', []), 1)]
             out += [f'Removed{i}={r}' for i, r in enumerate(v.get('removed', []), 1)]
+            out += [f'Remote{i}={format_remote(r)}' for i, r in enumerate(v.get('remote', {}).values(), 1)]
         with open(self.path, 'w', encoding='utf-8', newline='\r\n') as f:
             f.write('\n'.join(out) + '\n')
+
+
+# ---------------------------------------------------------------- remote servers (Phase 65)
+# the connection of a remote server of the package, as VB6's "Remote Servers" page asks it (Net Address, Connection
+# Type RA / DCOM, Protocol, Authentication) and as its Setup.lst keeps it (RemoteN="address","protocol",level,RA|DCOM)
+REMOTE_DEFAULT = ('', 'RA', 'ncacn_ip_tcp', 1)
+
+
+def parse_remote(v):
+    """'X.VBR|address|RA|ncacn_ip_tcp|1' -> (name, address, 'RA' | 'DCOM', protocol, level)"""
+    p = (v.split('|') + [''] * 5)[:5]
+    if not p[0]:
+        return None
+    try:
+        level = int(p[4]) if p[4] != '' else 1
+    except ValueError:
+        level = 1
+    return (p[0], p[1], 'DCOM' if p[2].upper() == 'DCOM' else 'RA', p[3] or 'ncacn_ip_tcp', level)
+
+
+def format_remote(r):
+    return '|'.join(str(x) for x in r)
+
+
+def reference_vbrs(project):
+    """the Remote Server Files of the components the project refers to: X.VBR beside a referenced X.exe / .dll /
+    .tlb (Make wrote them there with Remote Server Files) -> [(path of the .VBR, path of the .TLB or None)]"""
+    out = []
+    for r in project.references():
+        path = (getattr(r, 'path', '') or '').replace('\\', '/')
+        if not path:
+            continue
+        full = project.resolve(path)
+        base = os.path.splitext(full)[0]
+        for ext in ('.VBR', '.vbr'):
+            if os.path.exists(base + ext):
+                tlb = next((base + e for e in ('.TLB', '.tlb') if os.path.exists(base + e)), None)
+                out.append((base + ext, tlb))
+                break
+    return out
+
+
+def remote_scripts(files, settings_remote, server_lines=None):
+    """register.cmd / unregister.cmd of a package with remote servers: what VB6's setup does with CLIREG32
+    (/s /p /a /nologo /t X.TLB [/d] X.VBR) as lines of reg.exe (clireg.cmd_lines); a server of the package first"""
+    import sys as _sys
+    from .driver import SRC_ROOT
+    _sys.path.insert(0, os.path.join(SRC_ROOT, 'ide'))
+    from lbstudio import clireg
+    vbrs = [f for f in files if f.checked and f.kind in ('remote', 'added') and f.name.lower().endswith('.vbr')]
+    tlbs = {os.path.splitext(f.name)[0].lower(): f for f in files if f.checked and f.name.lower().endswith('.tlb')}
+    head = ('@echo off\r\nrem {what} the remote servers of this program for this computer (made with LinBASIC Studio),\r\n'
+            'rem as VB6\'s setup registers them with CLIREG32\r\ncd /d "%~dp0"\r\nset R32=\r\n'
+            'if defined ProgramFiles(x86) set R32=/reg:32\r\n')
+    reg, unreg = [], []
+    if server_lines:
+        reg.append(server_lines[0])
+        unreg.append(server_lines[1])
+    for n, f in enumerate(vbrs, 1):
+        name, addr, conn, proto, level = settings_remote.get(f.name.lower()) or ((f.name,) + REMOTE_DEFAULT)
+        t = tlbs.get(os.path.splitext(f.name)[0].lower())
+        tsrc = (t.source if t is not None else None)
+        reg += clireg.cmd_lines(f.source, tsrc, conn, addr, proto, level, n)
+        unreg += clireg.cmd_lines(f.source, tsrc, conn, addr, proto, level, n, uninstall=True)
+    return [PackageFile(None, 'register.cmd', 'added', data=(head.format(what='Registers') + '\r\n'.join(reg) + '\r\n').encode('cp1252', 'replace')),
+            PackageFile(None, 'unregister.cmd', 'added', data=(head.format(what='Unregisters') + '\r\n'.join(unreg) + '\r\n').encode('cp1252', 'replace'))]
 
 
 def rel_to(path, folder):
@@ -297,6 +369,23 @@ def package_files(vbp, target, csrc, exe, added=(), removed=(), fmt=None):
     for a in added:
         p = a if os.path.isabs(a) else os.path.join(folder, a)
         files.append(PackageFile(os.path.normpath(p), os.path.basename(p), 'added'))
+    # Remote Server Files (Phase 65): the .VBR of a referenced component and its .TLB (VB6 puts both in the package
+    # and registers them with CLIREG32 /t); an added .VBR brings its .TLB
+    have = {f.name.lower() for f in files}
+    pairs = []
+    try:
+        pairs = reference_vbrs(load_project(vbp))
+    except Exception:                           # noqa: BLE001 - a project without references
+        pairs = []
+    for f in list(files):
+        if f.kind == 'added' and f.name.lower().endswith('.vbr'):
+            base = os.path.splitext(f.source)[0]
+            pairs.append((None, next((base + e for e in ('.TLB', '.tlb') if os.path.exists(base + e)), None)))
+    for vbr, tlb in pairs:
+        for p in (vbr, tlb):
+            if p and os.path.basename(p).lower() not in have:
+                files.append(PackageFile(p, os.path.basename(p), 'remote'))
+                have.add(os.path.basename(p).lower())
     gone = {r.lower() for r in removed}
     for f in files:
         if f.name.lower() in gone and f.kind != 'program':
@@ -759,11 +848,19 @@ def run(vbp, target, folder=None, fmt=None, add=(), remove=(), recompile='auto',
     files = package_files(vbp, target, csrc, exe, added, removed, fmt)
     if server:                                  # (the runtime is linked into the server: no vbrt.dll ...)
         files = [f for f in files if not (f.kind == 'runtime' and f.name.lower() in ('vbrt.dll', 'vbdb.dll', 'vbforms.dll'))]
+    vbrs = [f for f in files if f.checked and f.name.lower().endswith('.vbr')]
+    if vbrs and target != 'linux':              # (Phase 65: the remote servers registered by register.cmd)
+        srv = None
+        if server:                              # (the server of the package registered first)
+            r, u = register_scripts(exe)
+            srv = (r.data.decode().split('\r\n')[3], u.data.decode().split('\r\n')[3])
+        files += remote_scripts(files, dict(old.get('remote', {})), srv)
+    elif server:
         files += register_scripts(exe)
     title = project.get('Title') or project.name
     app, archive, rep = build_package(vbp, target, folder, fmt, files, csrc, title)
     settings.put(script, {'Target': target, 'Format': fmt, 'PackageFolder': rel_to(folder, pdir),
-                          'added': added, 'removed': removed})
+                          'added': added, 'removed': removed, 'remote': dict(old.get('remote', {}))})
     settings.save()
     return rep
 

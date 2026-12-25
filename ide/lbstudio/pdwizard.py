@@ -126,7 +126,7 @@ class Wizard(QDialog):
 
 class PackageWizard(QDialog):
     """Package: the pages of the wizard and the build (lbvc --package)"""
-    PAGES = ("Package Type", "Package Folder", "Included Files", "Package Format", "Finished!")
+    PAGES = ("Package Type", "Package Folder", "Included Files", "Remote Servers", "Package Format", "Finished!")
 
     def __init__(self, main, project):
         super().__init__(main)
@@ -142,6 +142,7 @@ class PackageWizard(QDialog):
         self.added = list(old.get("added", []))
         self.removed = list(old.get("removed", []))
         self.old = old
+        self.remote = dict(old.get("remote", {}))   # (Phase 65: the connections of the remote servers)
         self.files = []
         self.csrc = None
         self.report = None
@@ -171,13 +172,14 @@ class PackageWizard(QDialog):
         for b in (self.b_cancel, self.b_back, self.b_next, self.b_finish):
             row.addWidget(b)
         self.b_cancel.clicked.connect(self.reject)
-        self.b_back.clicked.connect(lambda: self.go(self.stack.currentIndex() - 1))
+        self.b_back.clicked.connect(self.back)
         self.b_next.clicked.connect(self.next)
         self.b_finish.clicked.connect(self.finish)
         outer.addLayout(row)
         self._type_page()
         self._folder_page()
         self._files_page()
+        self._remote_page()
         self._format_page()
         self._finished_page()
         self.resize(680, 440)
@@ -277,6 +279,66 @@ class PackageWizard(QDialog):
         row.addLayout(col)
         lay.addLayout(row, 1)
 
+    def _remote_page(self):
+        """VB6's "Remote Servers" (the package has .vbr files): for each, Net Address, Connection Type (RA / DCOM),
+        Protocol and Authentication; a blank address is asked when register.cmd runs, as VB6's setup asks"""
+        lay = self._page("This package includes the following remote servers. Each of them can be reached through "
+                         "Remote Automation (RA) or Distributed COM (DCOM). Choose the connection of each file and "
+                         "its settings.")
+        lab = QLabel("Remote &servers:")
+        lay.addWidget(lab)
+        from PyQt6.QtWidgets import QTableWidget
+        self.rtable = QTableWidget(0, 5)
+        lab.setBuddy(self.rtable)
+        self.rtable.setHorizontalHeaderLabels(["Name", "Net Address", "Connection Type", "Protocol", "Authentication"])
+        self.rtable.verticalHeader().setVisible(False)
+        lay.addWidget(self.rtable, 1)
+
+    def remote_files(self):
+        return [f for f in self.files if f.checked and f.name.lower().endswith(".vbr")]
+
+    def fill_remote(self):
+        from PyQt6.QtWidgets import QTableWidgetItem, QComboBox
+        from .racmgr import PROTOCOLS, AUTH_LEVELS
+        vbrs = self.remote_files()
+        self.rtable.setRowCount(len(vbrs))
+        for i, f in enumerate(vbrs):
+            name, addr, conn, proto, level = self.remote.get(f.name.lower()) or ((f.name,) + self.P.REMOTE_DEFAULT)
+            it = QTableWidgetItem(f.name)
+            it.setFlags(it.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            it.setToolTip(f.source or "")
+            self.rtable.setItem(i, 0, it)
+            self.rtable.setItem(i, 1, QTableWidgetItem(addr))
+            c = QComboBox()
+            c.addItems(["RA", "DCOM"])
+            c.setCurrentText(conn)
+            self.rtable.setCellWidget(i, 2, c)
+            p = QComboBox()
+            for t, v in PROTOCOLS[1:]:
+                p.addItem(t, v)
+            j = p.findData(proto)
+            p.setCurrentIndex(j if j >= 0 else 0)
+            self.rtable.setCellWidget(i, 3, p)
+            a = QComboBox()
+            for t, v in AUTH_LEVELS[1:]:
+                a.addItem(t, v)
+            j = a.findData(level)
+            a.setCurrentIndex(j if j >= 0 else 1)
+            self.rtable.setCellWidget(i, 4, a)
+            c.currentTextChanged.connect(lambda t, p=p, a=a: (p.setEnabled(t == "RA"), a.setEnabled(t == "RA")))
+            p.setEnabled(conn == "RA")
+            a.setEnabled(conn == "RA")
+        self.rtable.resizeColumnsToContents()
+
+    def leave_remote(self):
+        for i in range(self.rtable.rowCount()):
+            name = self.rtable.item(i, 0).text()
+            addr = (self.rtable.item(i, 1).text() if self.rtable.item(i, 1) else "").strip()
+            conn = self.rtable.cellWidget(i, 2).currentText()
+            proto = self.rtable.cellWidget(i, 3).currentData()
+            level = self.rtable.cellWidget(i, 4).currentData()
+            self.remote[name.lower()] = (name, addr, conn, proto, level)
+
     def _format_page(self):
         lay = self._page("You can make the package one archive file, to give to others as it is, or keep it as a "
                          "folder. Choose the appropriate option below.")
@@ -312,13 +374,19 @@ class PackageWizard(QDialog):
         self.stack.setCurrentIndex(i)
         self.setWindowTitle(f"{TITLE} - {self.PAGES[i]}")
         icons = (QStyle.StandardPixmap.SP_FileDialogDetailedView, QStyle.StandardPixmap.SP_DirIcon,
-                 QStyle.StandardPixmap.SP_FileIcon, QStyle.StandardPixmap.SP_DriveHDIcon,
-                 QStyle.StandardPixmap.SP_DialogApplyButton)
+                 QStyle.StandardPixmap.SP_FileIcon, QStyle.StandardPixmap.SP_DriveNetIcon,
+                 QStyle.StandardPixmap.SP_DriveHDIcon, QStyle.StandardPixmap.SP_DialogApplyButton)
         self.picture.setPixmap(self.style().standardIcon(icons[i]).pixmap(64, 64))
         self.b_back.setEnabled(i > 0)
         self.b_next.setEnabled(i < len(self.PAGES) - 1)
         self.b_finish.setEnabled(i == len(self.PAGES) - 1)
         (self.b_finish if i == len(self.PAGES) - 1 else self.b_next).setDefault(True)
+
+    def back(self):
+        i = self.stack.currentIndex() - 1
+        if i == 3 and not self.remote_files():      # (no .vbr: no Remote Servers page)
+            i = 2
+        self.go(i)
 
     def next(self):
         i = self.stack.currentIndex()
@@ -328,12 +396,19 @@ class PackageWizard(QDialog):
             return
         if i == 2:
             self.leave_files()
-        self.go(i + 1)
-        if i + 1 == 1:
+        if i == 3:
+            self.leave_remote()
+        j = i + 1
+        if j == 3 and not self.remote_files():      # (VB6: the page only when the package has .vbr files)
+            j = 4
+        self.go(j)
+        if j == 1:
             self.show_folder()
-        if i + 1 == 2:
+        if j == 2:
             self.fill_files()
-        if i + 1 == 3:
+        if j == 3:
+            self.fill_remote()
+        if j == 4:
             self.fill_formats()
 
     def ask(self, text, buttons):
@@ -513,7 +588,8 @@ class PackageWizard(QDialog):
         folder = self.folder.text().strip()
         self.settings.put(name, {"Target": self.target(), "Format": self.format(),
                                  "PackageFolder": P.rel_to(folder, self.pdir),
-                                 "added": list(self.added), "removed": list(self.removed)})
+                                 "added": list(self.added), "removed": list(self.removed),
+                                 "remote": dict(self.remote)})
         self.settings.save()
         args = [self.vbp, "--package", "--script", name, "--recompile", "no", "--target", self.target(),
                 "--codepage", self.main.codepage()]

@@ -4,6 +4,21 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **Since 2.1.12: Remote Server Files and Remote Automation** (Phase 65, VB6 Enterprise on Windows 7 the oracle).
+> Project → Properties → Component → **Remote Server Files** now works: File → Make of an ActiveX EXE, DLL or control
+> writes the `.VBR` and the `.TLB` next to the component, byte for byte as VB6 writes them (the same GUIDs given -
+> Binary Compatibility against VB6's file - on Linux and Windows, 32 and 64-bit). The type libraries of all COM servers
+> are now VB6's byte for byte too: the order of VB6's names, GUIDs and strings, VB6's custom data, `VB_HelpID`, the help
+> file and context, the Enums and Types class by class (and no Enums of standard modules, which VB6 keeps private).
+> New tools in the Tools menu (and on their own): **Client Registration** (`python3 -m lbstudio.clireg`, as VB6's
+> CLIREG32, the same switches and the same registry) and the **Remote Automation Connection Manager**
+> (`python3 -m lbstudio.racmgr`, as RACMGR32). The Package and Deployment Wizard puts the `.VBR` and `.TLB` of a remote
+> server into the package with a **Remote Servers** page and a `register.cmd` that does what VB6's setup does with
+> CLIREG32. On Windows the programs and servers of LinBASIC Studio talk to VB6's across computers through Remote
+> Automation and DCOM with VB6's results (Windows 7 32 and 64-bit; `CreateObject(class, "SERVER")` now always asks that
+> computer). Also fixed: Binary Compatibility of a win64 build against VB6's (win32) component. See
+> [Remote Server Files and Remote Automation](#remote-server-files-and-remote-automation).
+>
 > **2.1.12: DHTML Applications** (Phase 61): File → New Project → DHTML Application and Project → Add DHTML
 > Page, the DHTML Page Designer of VB6 - the page edited where it is shown (Qt WebEngine in design mode), the tree of
 > its elements, VB6's toolbars and the 16 tools of the HTML tab with an ID of their own, the Properties window of the
@@ -1310,6 +1325,8 @@ VB6 writes, so the projects go on working in VB6.
   * **Spy** (`spy`, as Spy++): the tree of the windows of the program the IDE runs (or of one it starts:
     `python3 -m lbstudio.spy <program>`), the Properties of a window (General, and those of VB), the log of its
     messages with the names of Windows (WM_LBUTTONDOWN, WM_SIZE ...) and of the events the program fires
+  * **Client Registration** (`clireg`, as CLIREG32) and the **Remote Automation Connection Manager** (`racmgr`, as
+    RACMGR32) of VB6 Enterprise (see [Remote Server Files and Remote Automation](#remote-server-files-and-remote-automation))
   * the files are read and written in the layout of VB6: a file you did not change is saved byte
     for byte, in the code page of your system or the one set in Tools → Options
 * **The form designer:**
@@ -4614,6 +4631,73 @@ Step by step, for the `MyLib` above and a program that uses it:
    Stack the procedure, the Immediate window answers `? m_Total`. F8 steps, F5 goes on.
 5. Run → End (or the end of the started program) ends the run and gives the registry back.
 
+### Remote Server Files and Remote Automation
+
+A component of VB6 Enterprise can run on another computer: its clients reach it through **DCOM** or through VB6's
+own **Remote Automation** (the Automation Manager on the server, the Automation proxy `autprx32.dll` on the
+client). What the client computer needs is in the component's **Remote Server Files**.
+
+**Make.** With Project → Properties → Component → *Remote Server Files* checked (`ServerSupportFiles=1` in the
+`.vbp`), File → Make of an ActiveX EXE, DLL or control writes, next to the component, `<name>.VBR` (the registry
+entries of its classes and interfaces, as text) and `<name>.TLB` (its type library), as VB6 writes them - the same
+bytes when the GUIDs are the same (Binary Compatibility against the file VB6 made). A win64 build writes the win32
+files, VB6's, for the 32-bit clients. `lbvc --target win32 MyExe.vbp` writes them too.
+
+```text
+VB5SERVERINFO
+VERSION=1.2.3
+APPDESCRIPTION=Phase 65 remote server
+HKEY_CLASSES_ROOT\Typelib\{C4A60808-...}\1.0 = Phase 65 remote server
+HKEY_CLASSES_ROOT\Typelib\{C4A60808-...}\1.0\0\win32 = RaSrv65.exe
+...
+HKEY_CLASSES_ROOT\CLSID\{8FADDAFE-...}\LocalServer32 = RaSrv65.exe
+```
+
+**Client Registration** (Tools → Client Registration..., or `python3 -m lbstudio.clireg` from the `ide` folder) is
+VB6's CLIREG32: it registers the classes of a `.VBR` on the client computer, with the same switches and the same
+keys in the registry:
+
+```sh
+python3 -m lbstudio.clireg RaSrv65.VBR -s SERVER1 -p ncacn_ip_tcp -a 2 -t RaSrv65.TLB -q   # Remote Automation
+python3 -m lbstudio.clireg RaSrv65.VBR -d -s SERVER1 -q                                    # DCOM
+python3 -m lbstudio.clireg RaSrv65.VBR -u -t RaSrv65.TLB -q                                 # uninstall
+```
+
+`-s` the server, `-p` the RPC protocol, `-a` the authentication level (0 to 6), `-t` the type library to register,
+`-d` DCOM, `-u` uninstall, `-q` no dialogs, `-l` the error into `CLIREG.LOG`, `-nologo`; without `-q` the
+*Remote Transport* dialog asks for the transport, the address and the protocol. For Remote Automation a class gets
+`InprocServer32` = `autprx32.dll` with `NetworkAddress`, `ProtocolSequence` and `AuthenticationLevel` (a server
+registered on the same computer is kept as `_LocalServer32`); for DCOM its `AppID` with `RemoteServerName`. The exit
+codes and what `-u` leaves behind are CLIREG32's.
+
+**Remote Automation Connection Manager** (Tools → Remote Automation Connection Manager..., or
+`python3 -m lbstudio.racmgr`) is VB6's RACMGR32: the COM classes of the computer; *Server Connection* switches a
+class between Local, Remote Automation and Distributed COM (Register → Remote / Local, Apply) with the network
+address, protocol and authentication level, writing what RACMGR32 writes (the settings of the other state kept as
+`_NetworkAddress`, `_LocalServer32` ...); *Client Access* has the Automation Manager's System Security Policy and a
+class's *Allow Remote Activation*.
+
+On Windows both tools write the registry of Windows; on Linux they keep the same keys in
+`~/.config/linbasic-studio/registry.reg` (REGEDIT4 text; `LBVC_REMOTE_REGISTRY` names another file).
+
+**Packages.** When the package of a client has `.VBR` files - those of the components its references point to, or
+ones you add - the Package and Deployment Wizard puts each `.VBR` with its `.TLB` into the package and shows VB6's
+**Remote Servers** page: Net Address, Connection Type (RA or DCOM), Protocol and Authentication for each. The
+package's `register.cmd` then registers them as VB6's setup does with `CLIREG32 /s /p /a /nologo /t`, with the
+`reg.exe` of Windows (a blank address is asked when it runs); `unregister.cmd` removes them. The settings are kept in
+the project's `.lbpkg` (`Remote1=RaSrv65.VBR|SERVER1|RA|ncacn_ip_tcp|1`). Remote Automation needs VB6's Automation
+proxy (`autprx32.dll`) on the client, which the package does not carry (a file of Microsoft).
+
+**The calls.** On Windows a client of LinBASIC Studio and a server of LinBASIC Studio work with VB6's through both
+transports, with VB6's results: a client against VB6's ActiveX EXE on another computer and VB6's client against the
+server LinBASIC Studio made, through Remote Automation (the server computer runs VB6's Automation Manager,
+`AUTMGR32.EXE`, and lets the class be created: Client Access → Allow Remote Activation) and through DCOM (the
+server's AppID gives the client's account Launch and Access). As in VB6, through Remote Automation an object a method
+returns does not reach the client (`Nothing`), `TypeName` is `Object`, a class without permission is error 70, a
+server computer whose Automation Manager does not run is the RPC error "no more endpoints" (&H800706D9) and an unknown
+computer error 462. `CreateObject(class, "SERVER")` always creates the object on that computer, even when the
+program has the component compiled in.
+
 ### MTS and COM+
 
 The classes of an ActiveX DLL can be components of Microsoft Transaction Server and COM+, as in VB6: a class's
@@ -6239,6 +6323,15 @@ network and no access to your desktop session or your screen.
 ## Known differences
 
 * **Not available:**
+  * Remote Server Files: the earlier event interfaces of a component made with Binary Compatibility against a
+    LinBASIC Studio component (VB6 keeps them in its own file, where lbvc reads them from a VB6 component) are not in
+    the `.VBR`; the `Version` of a class in the `.VBR` is that of the library, as VB6 writes it
+  * on Linux a program cannot yet be a client of Remote Automation or DCOM (a class registered for another computer
+    is not reached); the programs for Windows can
+  * `/regserver` of a server made by LinBASIC Studio gives a class's CLSID its name as the default value; VB6 gives it
+    the class's description (`VB_Description`) when it has one
+  * the texts of Client Registration and of the Remote Automation Connection Manager are our own; a package's
+    `register.cmd` registers the remote servers with `reg.exe` instead of CLIREG32 (the same keys)
   * on Linux, ActiveX controls of other `.ocx` files and the OLE container control: they are a box with the
     control's name (a placeholder) and are not run; their data in the `.frx` is kept unchanged. Build the program
     for Windows to use them (the COM objects without a window run in Wine, see [COM and OLE](#com-and-ole))

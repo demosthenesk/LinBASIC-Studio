@@ -1619,6 +1619,7 @@ def build_server_windows_tcc(csrc, out, rt, target, ec=False):
     windows_dlls(kit, target, out, forms)
     if exe:
         pe_low_addresses(out, target)
+    comsrv.remote_server_files(model, getattr(csrc, 'project', None), out)   # (Remote Server Files: .VBR, .TLB)
     return out
 
 
@@ -1695,6 +1696,7 @@ def build_server_windows(csrc, out, rt, target, ec=False):
     windows_dlls(kit, target, out, forms)
     if exe:
         pe_low_addresses(out, target)
+    comsrv.remote_server_files(model, getattr(csrc, 'project', None), out)   # (Remote Server Files: .VBR, .TLB)
     return out
 
 

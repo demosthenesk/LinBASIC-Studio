@@ -1,0 +1,40 @@
+ERROR: The system was unable to find the specified registry key or value.
+ERROR: The system was unable to find the specified registry key or value.
+ERROR: The system was unable to find the specified registry key or value.
+ERROR: The system was unable to find the specified registry key or value.
+ERROR: The system was unable to find the specified registry key or value.
+ERROR: The system was unable to find the specified registry key or value.
+ERROR: The system was unable to find the specified registry key or value.
+ERROR: The system was unable to find the specified registry key or value.
+ERROR: The system was unable to find the specified registry key or value.
+ERROR: The system was unable to find the specified registry key or value.
+ERROR: The system was unable to find the specified registry key or value.
+
+HKEY_CLASSES_ROOT\AppID\{ED72F508-2CC6-4A0A-90AE-A95B92A8FAB8}
+    AppID    REG_SZ    {ED72F508-2CC6-4A0A-90AE-A95B92A8FAB8}
+    RunAs    REG_SZ    Interactive User
+
+ERROR: The system was unable to find the specified registry key or value.
+ERROR: The system was unable to find the specified registry key or value.
+ERROR: The system was unable to find the specified registry key or value.
+ERROR: The system was unable to find the specified registry key or value.
+ERROR: The system was unable to find the specified registry key or value.
+ERROR: The system was unable to find the specified registry key or value.
+ERROR: The system was unable to find the specified registry key or value.
+
+HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Automation Manager
+    CallTimeout    REG_DWORD    0xffffffff
+    RemoteActivationPolicy    REG_DWORD    0x2
+    Max16BitReturnSize    REG_DWORD    0xf000
+    OleServerBusyTimeout    REG_DWORD    0x1388
+    DisconectedObjectCleanupPeriod    REG_DWORD    0xe10
+    DisconnectedObjectCleanupAge    REG_DWORD    0x258
+    ncacn_np    REG_DWORD    0x1
+    ncacn_ip_tcp    REG_DWORD    0x1
+    ncadg_ip_udp    REG_DWORD    0x1
+    ncacn_http    REG_DWORD    0x1
+    ncadg_cluster    REG_DWORD    0x1
+
+ERROR: The system was unable to find the specified registry key or value.
+ERROR: The system was unable to find the specified registry key or value.
+ERROR: The system was unable to find the specified registry key or value.

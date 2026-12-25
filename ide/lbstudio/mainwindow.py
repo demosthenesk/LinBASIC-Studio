@@ -655,6 +655,9 @@ class MainWindow(QMainWindow):
         self.a_testcont = self._act(m, "Act&iveX Control Test Container...", self.test_container)
         self.a_errlook = self._act(m, "E&rror Lookup...", self.error_lookup)
         self.a_spy = self._act(m, "&Spy...", self.spy_window, icon=spy_icon(16))
+        # the Remote Automation tools of VB6 Enterprise, our own (Phase 65): CLIREG32 and RACMGR32
+        self.a_clireg = self._act(m, "Client Re&gistration...", self.client_registration)
+        self.a_racmgr = self._act(m, "Remote Automation Co&nnection Manager...", self.remote_connection_manager)
 
         m = mb.addMenu("&Add-Ins")             # VB6 (DEV-8/me1, picture 23)
         self.m_addins = m                       # (the add-ins of the user add their commands to it, phase 12.5)
@@ -3462,6 +3465,45 @@ class MainWindow(QMainWindow):
         w.show()
         if w.project_controls():
             w.insert_dialog()
+        return w
+
+    def client_registration(self, path=None):
+        """Tools > Client Registration...: a .VBR (the Remote Server Files of a component), then the Remote Transport
+        dialog of clireg - the classes registered for Remote Automation or DCOM"""
+        from PyQt6.QtWidgets import QFileDialog, QMessageBox
+        from . import clireg
+        if not path:
+            path, _ = QFileDialog.getOpenFileName(self, clireg.TITLE, os.path.dirname(getattr(self.project, "path", "") or ""),
+                                                  "Remote Server Files (*.vbr *.VBR);;All Files (*)")
+        if not path:
+            return None
+        o = clireg.Options()
+        o.vbr = path
+        tlb = os.path.splitext(path)[0] + ".TLB"
+        if not os.path.exists(tlb):
+            tlb = os.path.splitext(path)[0] + ".tlb"
+        o.typelib = tlb if os.path.exists(tlb) else None
+        d = clireg.TransportDialog(o, self)
+        if not d.exec():
+            return None
+        d.apply(o)
+        o.quiet = True
+        try:
+            clireg.run(o)
+        except clireg.CliregError as e:
+            QMessageBox.critical(self, clireg.TITLE, e.msg)
+            return None
+        self.statusBar().showMessage(f"{os.path.basename(path)}: registered for "
+                                     f"{'DCOM' if o.dcom else 'Remote Automation'} ({o.server})", 5000)
+        return o
+
+    def remote_connection_manager(self):
+        """Tools > Remote Automation Connection Manager..."""
+        from .racmgr import make_window
+        w = make_window(self)
+        w.resize(520, 440)
+        self._tool_windows = [x for x in getattr(self, "_tool_windows", []) if x.isVisible()] + [w]
+        w.show()
         return w
 
     def error_lookup(self):

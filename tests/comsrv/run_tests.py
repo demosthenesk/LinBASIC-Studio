@@ -10,7 +10,11 @@
 #     test.vbs (VBScript, IDispatch) -> expected/vbs-wine.txt, VB6's vbs.txt but for what Wine's VBScript does
 #     otherwise (KNOWN).
 # Copyright (C) 2026 Demosthenes Koptsis. GPL-3.0-or-later.
-#   python3 tests/comsrv/run_tests.py [tlb] [compat] [win32] [win64]     (LBVC_COMSRV_PREFIX: the Wine prefix)
+#   - Remote Server Files (Phase 65, rsf): the .VBR and .TLB of VB6 (VB-TESTS/DEV-65) byte for byte (no Wine);
+#   - the Client Registration utility (Phase 65, clireg): CLIREG32's registry, state by state (no Wine);
+#   - the Remote Automation Connection Manager (Phase 65, racmgr): RACMGR32's registry, step by step (no Wine);
+#   - the packages of a client of a remote server (Phase 65, rsfpkg: mingw-w64, no Wine);
+#   python3 tests/comsrv/run_tests.py [tlb] [compat] [rsf] [clireg] [racmgr] [rsfpkg] [win32] [win64]     (LBVC_COMSRV_PREFIX: the Wine prefix)
 #   python3 tests/comsrv/run_tests.py --dump <dll or tlb>                 (the dump the expected files hold)
 import os, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -104,6 +108,327 @@ def t_compat(td):
         good = "'Fail'" in e.msg and 'binary compatibility' in e.msg
         print(('PASS' if good else 'FAIL') + f" compat broken ({e.msg[:70]}...)")
         return ok and not bad and good
+
+
+RSF65 = (('rasrv', 'RaSrv65.vbp', 'RaSrv65.exe'), ('radll', 'RaDll65.vbp', 'RaDll65.dll'),
+         ('tlbord', 'TlbOrd65.vbp', 'TlbOrd65.dll'), ('tlbord2', 'TlbOrd65.vbp', 'TlbOrd65.dll'),
+         ('raocx', 'RaOcx65.vbp', 'RaOcx65.ocx'))
+# the earlier event interface of tlbord2's CAlpha: VB6 keeps it in the registration data of its .dll (comsrv.vb6_reg_iids),
+# not in the type library the test has
+RSF65_OLD_EVT = {('tlbord2', 'calpha'): ['{FD7D1FA3-91A9-4573-85A2-577DA3689F99}']}
+
+
+def t_rsf(td):
+    """Phase 65 - Remote Server Files: the .VBR and .TLB VB6's Make wrote (VB-TESTS/DEV-65: RaSrv65 ActiveX EXE,
+    RaDll65 DLL, TlbOrd65 DLL with help file, Enums, a Type, Implements, GlobalMultiUse, a private class, and its
+    Binary Compatibility build with an added member, RaOcx65 control) against the ones lbvc writes of the same projects
+    with VB6's GUIDs (Binary Compatibility against VB6's type library): byte for byte"""
+    ok = True
+    for name, vbp, exe in RSF65:
+        vb_tlb = bytes.fromhex(open(os.path.join(HERE, 'expected', f'rsf65-{name}.tlb.hex')).read().replace('\n', ''))
+        vb_vbr = open(os.path.join(HERE, 'expected', f'rsf65-{name}.VBR'), 'rb').read()
+        old = typelib.TypeLib(vb_tlb)
+        old.binary = None
+        guids = {t.name.lower(): t.guid for t in old.types}
+        csrc, _ = driver.compile_project([os.path.join(HERE, 'rsf65', name, vbp)], 'cp1252', com_syskind=1)
+        m = comsrv.build(csrc.comp, csrc.project, 1, (comsrv.COMPAT_BINARY, (old.guid, tuple(old.version)), guids, old))
+        for cm in m.classes:
+            for g in RSF65_OLD_EVT.get((name, cm.name.lower()), []):
+                if g not in cm.old_evt_iids:
+                    cm.old_evt_iids.insert(0, g)
+        out = os.path.join(td, f'rsf-{name}', exe)
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        files = comsrv.remote_server_files(m, csrc.project, out)
+        base = os.path.splitext(exe)[0]
+        want = [os.path.join(os.path.dirname(out), base + '.VBR'), os.path.join(os.path.dirname(out), base + '.TLB')]
+        bad = []
+        if files != want:
+            bad.append(f'files {files}')
+        else:
+            if open(want[1], 'rb').read() != vb_tlb:
+                bad.append('the .TLB differs from VB6\'s')
+            got = open(want[0], 'rb').read()
+            if got != vb_vbr:
+                import difflib
+                bad.append('the .VBR differs from VB6\'s:\n' + '\n'.join(list(difflib.unified_diff(
+                    vb_vbr.decode('cp1252').splitlines(), got.decode('cp1252').splitlines(), 'VB6', 'LinBASIC',
+                    lineterm=''))[:12]))
+        print(('PASS' if not bad else 'FAIL') + f' rsf {name}' + ''.join('\n    ' + b for b in bad))
+        ok &= not bad
+    # no Remote Server Files: nothing written
+    csrc, _ = driver.compile_project([os.path.join(HERE, 'lbsrv1', 'LbSrv1.vbp')], 'cp1252', com_syskind=1)
+    m = comsrv.build(csrc.comp, csrc.project, 1)
+    out = os.path.join(td, 'rsf-none', 'LbSrv1.dll')
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    r = comsrv.remote_server_files(m, csrc.project, out)
+    good = r == [] and not os.listdir(os.path.dirname(out))
+    print(('PASS' if good else 'FAIL') + ' rsf off (ServerSupportFiles=0: no .VBR / .TLB)')
+    ok &= good
+    # a win64 build: the same win32 files (VB6's), its own library stays win64
+    csrc, _ = driver.compile_project([os.path.join(HERE, 'rsf65', 'rasrv', 'RaSrv65.vbp')], 'cp1252', com_syskind=3)
+    vb_tlb = bytes.fromhex(open(os.path.join(HERE, 'expected', 'rsf65-rasrv.tlb.hex')).read().replace('\n', ''))
+    old = typelib.TypeLib(vb_tlb)
+    old.binary = None
+    m = comsrv.build(csrc.comp, csrc.project, 3, (comsrv.COMPAT_BINARY, (old.guid, tuple(old.version)),
+                                                  {t.name.lower(): t.guid for t in old.types}, old))
+    out = os.path.join(td, 'rsf-w64', 'RaSrv65.exe')
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    comsrv.remote_server_files(m, csrc.project, out)
+    good = open(os.path.join(td, 'rsf-w64', 'RaSrv65.TLB'), 'rb').read() == vb_tlb and m.lib.syskind == 3 and \
+        open(os.path.join(td, 'rsf-w64', 'RaSrv65.VBR'), 'rb').read() == \
+        open(os.path.join(HERE, 'expected', 'rsf65-rasrv.VBR'), 'rb').read()
+    print(('PASS' if good else 'FAIL') + ' rsf win64 (the win32 .TLB and .VBR of VB6)')
+    ok &= good
+    return ok
+
+
+def t_rsfpkg(td):
+    """Phase 65 - the Package and Deployment Wizard with a remote server: a client (RaCli65, a Standard EXE for
+    win32) and the RaSrv65.VBR added: the package has the .VBR, its .TLB and a register.cmd / unregister.cmd that do
+    what VB6's setup does with CLIREG32 /s /p /a /nologo /t X.TLB X.VBR (the settings of the Remote Servers page in
+    the .lbpkg); the lines of reg.exe as clireg.cmd_lines makes them (their effect on Windows: the Windows checks)"""
+    import shutil as _sh
+    if not shutil.which('i686-w64-mingw32-gcc'):
+        print('skip rsfpkg: no mingw-w64')
+        return True
+    from lbvc import package as P
+    sys.path.insert(0, os.path.join(HERE, '..', '..', 'ide'))
+    from lbstudio import clireg
+    d = os.path.join(td, 'pkg')
+    _sh.copytree(os.path.join(HERE, 'rsf65', 'racli'), d)
+    open(os.path.join(d, 'RaSrv65.VBR'), 'wb').write(open(os.path.join(HERE, 'expected', 'rsf65-rasrv.VBR'), 'rb').read())
+    open(os.path.join(d, 'RaSrv65.TLB'), 'wb').write(
+        bytes.fromhex(open(os.path.join(HERE, 'expected', 'rsf65-rasrv.tlb.hex')).read().replace('\n', '')))
+    vbp = os.path.join(d, 'RaCli65.vbp')
+    s = P.Settings.load(vbp)
+    s.put(P.DEFAULT_SCRIPT, {'Target': 'win32', 'Format': 'folder', 'PackageFolder': 'Package',
+                             'added': ['RaSrv65.VBR'], 'removed': [],
+                             'remote': {'rasrv65.vbr': ('RaSrv65.VBR', 'SRV65', 'RA', 'ncacn_ip_tcp', 1)}})
+    s.save()
+    bad = []
+    try:
+        rep = P.run(vbp, 'win32', recompile='yes', log=lambda *a: None)
+    except SystemExit as e:
+        print(f'FAIL rsfpkg: {e}')
+        return False
+    app = os.path.join(d, 'Package', 'RaCli65-win32')
+    for n in ('RaCli65.exe', 'RaSrv65.VBR', 'RaSrv65.TLB', 'register.cmd', 'unregister.cmd'):
+        if not os.path.exists(os.path.join(app, n)):
+            bad.append('missing ' + n)
+    if not bad:
+        reg = open(os.path.join(app, 'register.cmd'), 'rb').read().decode('cp1252')
+        want = clireg.cmd_lines(os.path.join(d, 'RaSrv65.VBR'), os.path.join(d, 'RaSrv65.TLB'), 'RA', 'SRV65',
+                                'ncacn_ip_tcp', 1, 1)
+        if not all(l in reg for l in want):
+            bad.append('register.cmd: not the lines of clireg')
+        for l in ('set SRV1=SRV65', 'set R32=', 'if defined ProgramFiles(x86) set R32=/reg:32',
+                  'reg add "HKCR\\CLSID\\{8FADDAFE-D48D-4B36-89A0-C5E5984A9892}\\InprocServer32" /ve /d '
+                  '"%SystemRoot%\\system32\\autprx32.dll" /f %R32% >nul',
+                  'reg add "HKCR\\TypeLib\\{C4A60808-4262-4100-8C28-7B48434A7DBA}\\1.0\\0\\win32" /ve /d '
+                  '"%~dp0RaSrv65.TLB" /f %R32% >nul'):
+            if l not in reg:
+                bad.append('register.cmd lacks: ' + l)
+        un = open(os.path.join(app, 'unregister.cmd'), 'rb').read().decode('cp1252')
+        if 'reg delete "HKCR\\RaSrv65.CCalc65" /f %R32% >nul 2>&1' not in un or \
+                'reg delete "HKCR\\TypeLib\\{C4A60808-4262-4100-8C28-7B48434A7DBA}\\1.0" /f %R32% >nul 2>&1' not in un:
+            bad.append('unregister.cmd')
+        if 'Remote1=RaSrv65.VBR|SRV65|RA|ncacn_ip_tcp|1' not in open(os.path.join(d, 'RaCli65.lbpkg')).read():
+            bad.append('the settings: no Remote1')
+    print(('PASS' if not bad else 'FAIL') + ' rsfpkg (a client package with RaSrv65.VBR: .TLB, register.cmd)' +
+          ''.join('\n    ' + b for b in bad))
+    return not bad
+
+
+CLIREG_ROOTS = (['HKEY_CLASSES_ROOT\\' + p for p in ('RaSrv65.CCalc65', 'RaSrv65.CItem65', 'RaSrv65.CDeny65', 'RaDll65.CDll65')] +
+                [f'HKEY_CLASSES_ROOT\\{k}\\{c}' for c in ('{8FADDAFE-D48D-4B36-89A0-C5E5984A9892}',
+                                                          '{49A98C75-749A-46FB-903E-99FDF8274F47}',
+                                                          '{F60D794D-0DCD-4678-8BAB-9497C82F14BE}')
+                 for k in ('CLSID', 'AppID')] +
+                ['HKEY_CLASSES_ROOT\\Interface\\' + i for i in ('{0B5F5B53-E74E-452B-8F8E-E18063423535}',
+                                                                '{F5018730-C679-4FE4-8BB5-5D308C37FDAF}',
+                                                                '{0DC367A7-5725-401E-BC09-94784BECAC80}',
+                                                                '{A815EE67-39F7-4BBB-B1D4-3AC304F8BA52}')] +
+                ['HKEY_CLASSES_ROOT\\TypeLib\\{C4A60808-4262-4100-8C28-7B48434A7DBA}'])
+CLIREG_TLB = 'C:\\p65\\rasrv\\out\\RaSrv65.TLB'      # (where the oracle's -t file was: the value of TypeLib\...\win32)
+
+
+def _regquery(path):
+    """{(key lower, value name lower): value} of a "reg query /s" output (VB-TESTS/DEV-65/reg, regsnap.cmd)"""
+    out, cur = {}, None
+    for ln in open(path, encoding='cp1252', errors='replace').read().splitlines():
+        if ln.startswith('HKEY_'):
+            cur = ln.strip()
+            out[(cur.lower(), None)] = None             # (the key itself)
+        elif cur and ln.startswith('    ') and '    REG_' in ln:
+            name, _, rest = ln.strip().partition('    REG_')
+            typ, _, val = rest.partition('    ')
+            name = '' if name == '(Default)' else name
+            out[(cur.lower(), name.lower())] = int(val, 16) if typ.startswith('DWORD') else val
+    return out
+
+
+def _in_roots(key):
+    return any(key == r.lower() or key.startswith(r.lower() + '\\') for r in CLIREG_ROOTS)
+
+
+def _store_dump(reg):
+    out = {}
+    for low, (spell, vals) in reg.keys.items():
+        if not _in_roots(low):
+            continue
+        out[(low, None)] = None
+        for vl, (n, v) in vals.items():
+            out[(low, vl)] = v
+    return out
+
+
+def t_clireg(td):
+    """Phase 65 - the Client Registration utility (ide/lbstudio/clireg.py) against CLIREG32's registry: the oracle
+    sequence of VB-TESTS/DEV-65/reg (Remote Automation -s -p -a, -u, DCOM -d, -u, -t, -u -t; a computer where the
+    server is registered: Remote Automation, -u), each state compared with VB6's snapshot of the same keys"""
+    sys.path.insert(0, os.path.join(HERE, '..', '..', 'ide'))
+    from lbstudio import clireg, regstore
+    E = os.path.join(HERE, 'expected', 'clireg65')
+    vbr = os.path.join(td, 'RaSrv65.VBR')
+    open(vbr, 'wb').write(open(os.path.join(HERE, 'expected', 'rsf65-rasrv.VBR'), 'rb').read())
+    tlb = os.path.join(td, 'RaSrv65.TLB')
+    open(tlb, 'wb').write(bytes.fromhex(open(os.path.join(HERE, 'expected', 'rsf65-rasrv.tlb.hex')).read().replace('\n', '')))
+
+    def start(snapshot):
+        reg = regstore.FileRegistry(os.path.join(td, 'reg-' + snapshot + '.reg'))
+        reg.keys = {}
+        for (k, n), v in _regquery(os.path.join(E, snapshot + '.txt')).items():
+            if not _in_roots(k):
+                continue
+            spell = k                           # (the spelling does not matter: compared without case)
+            if n is None:
+                reg._key(spell, create=True)
+            else:
+                reg.set(spell, n, v)
+        return reg
+
+    def check(reg, snapshot, label):
+        want = {kv: v for kv, v in _regquery(os.path.join(E, snapshot + '.txt')).items() if _in_roots(kv[0])}
+        got = _store_dump(reg)
+        got = {kv: (CLIREG_TLB if v == tlb else v) for kv, v in got.items()}
+        # (a key the oracle's "reg query" shows only through its values; parents the file makes)
+        got = {kv: v for kv, v in got.items() if kv[1] is not None or kv in want or
+               any(w[0] == kv[0] for w in want)}
+        bad = [f"+ {k} {n}={v!r}" for (k, n), v in sorted(got.items(), key=str) if (k, n) not in want] + \
+              [f"- {k} {n}={v!r}" for (k, n), v in sorted(want.items(), key=str) if (k, n) not in got] + \
+              [f"! {k} {n}: {got[(k, n)]!r} / VB6 {v!r}" for (k, n), v in sorted(want.items(), key=str)
+               if (k, n) in got and got[(k, n)] != v]
+        print(('PASS' if not bad else 'FAIL') + f' clireg {label}' + ''.join('\n    ' + b for b in bad[:12]))
+        return not bad
+    ok = True
+    reg = start('01-unregistered')
+    steps = (('02-clireg-ra', ['-s', 'SRV65', '-p', 'ncacn_ip_tcp', '-a', '1', '-q', '-nologo'], 'RA -s -p -a'),
+             ('03-clireg-ra-u', ['-u', '-q', '-nologo'], 'RA -u'),
+             ('04-clireg-dcom', ['-d', '-s', 'SRV65', '-q', '-nologo'], 'DCOM -d -s'),
+             ('05-clireg-dcom-u', ['-u', '-q', '-nologo'], 'DCOM -u'),
+             ('06-clireg-ra-t', ['-s', 'SRV65', '-p', 'ncacn_ip_tcp', '-a', '1', '-q', '-nologo', '-t', tlb], 'RA -t'),
+             ('07-clireg-ra-t-u', ['-u', '-q', '-nologo', '-t', tlb], '-u -t'))
+    for snap, args, label in steps:
+        code = clireg.main([vbr] + args, reg=reg)
+        ok &= check(reg, snap, label) and code == 0
+    reg = start('10-regserver')
+    code = clireg.main([vbr, '-s', 'SRV65', '-p', 'ncacn_ip_tcp', '-a', '2', '-q', '-nologo'], reg=reg)
+    ok &= check(reg, '11-regserver-then-ra', 'RA over a registered server (_LocalServer32)') and code == 0
+    code = clireg.main([vbr, '-u', '-q', '-nologo'], reg=reg)
+    ok &= check(reg, '12-then-u', 'its -u') and code == 0
+    # the errors: exit codes and CLIREG.LOG (-l) as CLIREG32's (oracle job of 10:39)
+    cwd = os.getcwd()
+    os.chdir(td)
+    bad = []
+    try:
+        open('bad.VBR', 'w').write('NOT A VBR\r\n')
+        for args, code, what in ((['-s', 'X', '-p', 'ncacn_ip_tcp', '-a', '7'], 1, clireg.E_AUTH),
+                                 (['-s', 'X'], 1, clireg.E_PROTOCOL), (['-p', 'ncacn_ip_tcp'], 1, clireg.E_ADDRESS),
+                                 (['-x'], 1, clireg.E_UNKNOWN), (['-sX'], 1, clireg.E_SWITCH % 's')):
+            r = clireg.main([vbr] + args + ['-q', '-nologo', '-l'], reg=start('01-unregistered'))
+            log = open('CLIREG.LOG', encoding='cp1252').read().strip() if os.path.exists('CLIREG.LOG') else None
+            if r != code or log != what:
+                bad.append(f"{args}: {r} {log!r}")
+            if os.path.exists('CLIREG.LOG'):
+                os.remove('CLIREG.LOG')
+        for argv, code, what in ((['-s', 'X', '-p', 'ncacn_ip_tcp'], 0, clireg.E_NO_VBR),
+                                 (['nosuch.VBR', '-s', 'X', '-p', 'ncacn_ip_tcp'], 0, clireg.E_OPEN),
+                                 (['bad.VBR', '-s', 'X', '-p', 'ncacn_ip_tcp'], 0, clireg.E_NOT_VBR),
+                                 (['bad.VBR', vbr], 1, clireg.E_TOO_MANY)):
+            r = clireg.main(argv + ['-q', '-nologo', '-l'], reg=start('01-unregistered'))
+            log = open('CLIREG.LOG', encoding='cp1252').read().strip() if os.path.exists('CLIREG.LOG') else None
+            if r != code or log != what:
+                bad.append(f"{argv}: {r} {log!r}")
+            if os.path.exists('CLIREG.LOG'):
+                os.remove('CLIREG.LOG')
+        r = clireg.main([vbr, '/s', 'SRV66', '/p', 'ncacn_np', '/a', '2', '/q', '/nologo'], reg=start('01-unregistered'))
+        if r != 0 or os.path.exists('CLIREG.LOG'):
+            bad.append('/ switches')
+    finally:
+        os.chdir(cwd)
+    print(('PASS' if not bad else 'FAIL') + ' clireg errors (exit codes, CLIREG.LOG)' + ''.join('\n    ' + b for b in bad))
+    return ok and not bad
+
+
+def t_racmgr(td):
+    """Phase 65 - the Remote Automation Connection Manager (ide/lbstudio/racmgr.py, its model) against RACMGR32's
+    registry: Apply while Local, Register > Remote, Apply with DCOM, Register > Local (VB-TESTS/DEV-65/reg/20..26);
+    and its window offscreen"""
+    sys.path.insert(0, os.path.join(HERE, '..', '..', 'ide'))
+    from lbstudio import racmgr, regstore
+    E = os.path.join(HERE, 'expected', 'racmgr65')
+    reg = regstore.FileRegistry(os.path.join(td, 'rac.reg'))
+    reg.keys = {}
+    for (k, n), v in _regquery(os.path.join(E, '20-rac-before.txt')).items():
+        if _in_roots(k):
+            if n is None:
+                reg._key(k, create=True)
+            else:
+                reg.set(k, n, v)
+    m = racmgr.Manager(reg)
+    c = '{8FADDAFE-D48D-4B36-89A0-C5E5984A9892}'
+    ok = True
+
+    def check(snapshot, label):
+        want = {kv: v for kv, v in _regquery(os.path.join(E, snapshot + '.txt')).items() if _in_roots(kv[0])}
+        got = _store_dump(reg)
+        got = {kv: v for kv, v in got.items() if kv[1] is not None or kv in want or any(w[0] == kv[0] for w in want)}
+        bad = [f"+ {k} {n}={v!r}" for (k, n), v in sorted(got.items(), key=str) if (k, n) not in want] + \
+              [f"- {k} {n}={v!r}" for (k, n), v in sorted(want.items(), key=str) if (k, n) not in got] + \
+              [f"! {k} {n}: {got[(k, n)]!r} / VB6 {v!r}" for (k, n), v in sorted(want.items(), key=str)
+               if (k, n) in got and got[(k, n)] != v]
+        print(('PASS' if not bad else 'FAIL') + f' racmgr {label}' + ''.join('\n    ' + b for b in bad[:12]))
+        return not bad
+    ok &= m.state(c) == racmgr.LOCAL
+    m.apply(c, 'ra', 'SRV65', 'ncacn_ip_tcp', 2)
+    ok &= check('22-rac-apply', 'Apply while Local (kept aside)')
+    m.set_remote(c, 'ra')
+    ok &= check('23-rac-remote', 'Register > Remote (Remote Automation)') and m.state(c) == racmgr.REMOTE_RA
+    s = m.settings(c)
+    ok &= (s['address'], s['protocol'], s['auth']) == ('SRV65', 'ncacn_ip_tcp', '2')
+    m.apply(c, 'dcom', 'SRV65', 'ncacn_ip_tcp', 2)
+    ok &= check('25-rac-dcom-apply', 'Apply with Distributed COM') and m.state(c) == racmgr.REMOTE_DCOM
+    m.set_local(c)
+    ok &= check('26-rac-local', 'Register > Local') and m.state(c) == racmgr.LOCAL
+    # the window: its list, tabs and menus
+    from PyQt6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])
+    old_env = os.environ.get('LBVC_REGISTRY')
+    os.environ['LBVC_REGISTRY'] = os.path.join(td, 'no-components.json')     # (the list: the classes of reg alone)
+    w = racmgr.make_window(reg=reg)
+    if old_env is None:
+        os.environ.pop('LBVC_REGISTRY', None)
+    else:
+        os.environ['LBVC_REGISTRY'] = old_env
+    names = [w.list.item(i).text().lower() for i in range(w.list.count())]
+    good = 'rasrv65.ccalc65' in names and w.tabs.count() == 2 and w.tabs.tabText(1) == '&Server Connection' and \
+        [w.proto.itemText(i) for i in range(w.proto.count())][:3] == ['(None)', 'TCP/IP', 'SPX'] and \
+        w.auth.count() == 8
+    w.list.setCurrentRow(names.index('rasrv65.ccalc65'))
+    good &= w.state_label.text() == 'Local' and w.addr.currentText() == 'SRV65'
+    w.close()
+    print(('PASS' if good else 'FAIL') + ' racmgr window (COM Classes, the two tabs, the protocols, the levels)')
+    return ok and good
 
 
 _prefix_ready = set()
@@ -472,13 +797,21 @@ def main(argv):
     if argv[:1] == ['--dump']:
         sys.stdout.write(dump(open(argv[1], 'rb').read()))
         return 0
-    what = argv or ['tlb', 'compat', 'win32', 'win64']
+    what = argv or ['tlb', 'compat', 'rsf', 'clireg', 'racmgr', 'rsfpkg', 'win32', 'win64']
     ok = True
     with tempfile.TemporaryDirectory() as td:
         if 'tlb' in what:
             ok &= t_tlb(td)
         if 'compat' in what:
             ok &= t_compat(td)
+        if 'rsf' in what:
+            ok &= t_rsf(td)
+        if 'clireg' in what:
+            ok &= t_clireg(td)
+        if 'rsfpkg' in what:
+            ok &= t_rsfpkg(td)
+        if 'racmgr' in what:
+            ok &= t_racmgr(td)
     for t in ('win32', 'win64'):
         if t in what:
             ok &= t_wine(t)

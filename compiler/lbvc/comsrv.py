@@ -73,10 +73,11 @@ def compat_guids(pr, mode=None):
         return mode, None, {}, None
     from . import typelib
     try:
-        data = open(p, 'rb').read()
+        raw = data = open(p, 'rb').read()
         if data[:2] == b'MZ':
             data = typelib.extract_typelib_resource(data, 1)
         lib = typelib.TypeLib(data)
+        lib.binary = raw if raw[:2] == b'MZ' else None
     except Exception:                           # noqa: BLE001 - not a component with a type library: new GUIDs
         return mode, None, {}, None
     if mode == COMPAT_BINARY:
@@ -84,6 +85,41 @@ def compat_guids(pr, mode=None):
     else:                                       # Project Compatibility: the classes keep their CLSIDs
         guids = {t.name.lower(): t.guid for t in lib.types if t.kind == 'coclass'}
     return mode, (lib.guid, tuple(lib.version)), guids, lib
+
+
+def vb6_reg_iids(binary, clsid, cur_iid, cur_evt):
+    """(the earlier default IIDs, the earlier event IIDs) of a class of a component VB6 made, from the COM registration
+    data it keeps in the file (its type library has aliases for the earlier _Class IIDs only): after the class's
+    CLSID the number of its interfaces, the places of the two lists and the number of its event interfaces, the
+    current one last in each (oracle VB-TESTS/DEV-65/w7/make2/tlbord2: the .VBR forwards both)"""
+    import struct
+    import uuid
+    if not binary or not clsid or not cur_iid:
+        return [], []
+
+    def gb(g):
+        return uuid.UUID(g.strip('{}')).bytes_le
+
+    def fmt(b):
+        return '{' + str(uuid.UUID(bytes_le=bytes(b))).upper() + '}'
+    cb, ib = gb(clsid), gb(cur_iid)
+    eb = gb(cur_evt) if cur_evt else None
+    pos = binary.find(cb)
+    while pos >= 0:
+        if pos + 32 <= len(binary):
+            n, o1, o2, m = struct.unpack_from('<4I', binary, pos + 16)
+            if 0 < n < 64 and m < 64:
+                j = binary.find(ib)
+                while j >= 0:
+                    base = j - 16 * (n - 1) - o1
+                    if base >= 0 and base + o2 + 16 * m <= len(binary):
+                        iids = [binary[base + o1 + 16 * k: base + o1 + 16 * k + 16] for k in range(n)]
+                        evs = [binary[base + o2 + 16 * k: base + o2 + 16 * k + 16] for k in range(m)]
+                        if iids[-1] == ib and (eb is None or (evs and evs[-1] == eb)):
+                            return [fmt(x) for x in iids[:-1]], [fmt(x) for x in evs[:-1]]
+                    j = binary.find(ib, j + 1)
+        pos = binary.find(cb, pos + 1)
+    return [], []
 
 
 def _sig(m):
@@ -114,7 +150,8 @@ def _binary_merge(cm, new_ti, old_ti):
         s = slots_by[key]
         s.memid = s.func.memid = om.memid
         if om.vtoffset is not None and om.vtoffset >= 0:
-            s.vtindex = s.func.vtindex = om.vtoffset // (8 if new_ti.lib.syskind == 3 else 4) - 7
+            # (the place in the compatible interface: its own pointer size - a win64 build against VB6's win32 file)
+            s.vtindex = s.func.vtindex = om.vtoffset // (8 if old_ti.lib.syskind == 3 else 4) - 7
         order.append(s)
     added = [s for s in cm.slots if s not in order]
     if not added:
@@ -323,24 +360,32 @@ def build(comp, pr=None, syskind=1, compat=None):
         return made[low]
 
     desc = (pr.get('Description', '') if pr is not None else '') or ''
+    # the help file (its name only, as VB6 keeps it in the library; HELPDIR is the folder) and HelpContextID
+    hf = ((pr.get('HelpFile', '') if pr is not None else '') or '').strip('"')
+    m.helpfile = hf.replace('/', '\\').rpartition('\\')[2]
+    try:
+        m.helpcontext = int(((pr.get('HelpContextID', '0') if pr is not None else '0') or '0').strip('"'))
+    except ValueError:
+        m.helpcontext = 0
     lib_guid = libinfo[0] if libinfo else new_guid()
     version = libinfo[1] if libinfo else (1, 0)
     m.lib_guid, m.version = lib_guid, version
-    # the public Enums: of the public classes and of the standard modules
-    m.enums = []                                # [(name, [(member, value)], helpstring)]
+    # the public Enums of the public classes (those of the standard modules are not in VB6's type library: they are
+    # private to the component, oracle DEV-65/tlbord - "Private Enum ... cannot be used as parameters ...")
+    m.enums = []                                # [(name, [(member, value)], helpstring, module, item)]
     for mn, ast in comp.modules:
         mk = mn.lower()
         ci = comp.classes.get(mk)
-        if ci is not None and (not ci.exposed or (ci.is_form and not ci.is_uctl and not getattr(ci, 'is_ppg', False))):
+        if ci is None or not ci.exposed or (ci.is_form and not ci.is_uctl and not getattr(ci, 'is_ppg', False)):
             continue
-        hs = (getattr(ast, 'vb_attrs_raw', {}) or {}).get('vb_description', '') if ci is not None else ''
+        hs = (getattr(ast, 'vb_attrs_raw', {}) or {}).get('vb_description', '')
         for it in ast.items:
             if it.kind == 'enum' and it.scope in ('public', 'global'):
                 vals = []
                 for mem in it.members:
                     s = comp.mscopes.get(mk, {}).get(mem.name.lower())
                     vals.append((mem.name, int(getattr(s, 'value', 0) or 0)))
-                m.enums.append((it.name, vals, hs))
+                m.enums.append((it.name, vals, hs, mk, it))
     types = _Types(comp, m)
     for mn, ast in comp.modules:
         mk = mn.lower()
@@ -380,6 +425,9 @@ def build(comp, pr=None, syskind=1, compat=None):
                 r = _binary_merge(cm, nti, oti)
                 ov = tuple(old.by_name[cm.name.lower()].version) if cm.name.lower() in old.by_name else (1, 0)
                 cm.version = ov
+                # the earlier event interfaces of a VB6 component (not in its type library: its registration data)
+                _oi, oe = vb6_reg_iids(getattr(old, 'binary', None), cm.clsid, cm.iid, cm.evt_iid)
+                cm.old_evt_iids = list(oe)
                 if r == 'added':
                     changed = True
                     cm.old_iids.append(cm.iid)
@@ -414,16 +462,124 @@ def build(comp, pr=None, syskind=1, compat=None):
             m.version = version = (old.version[0], old.version[1] + 1)
     m.lib = _make_lib(comp, m, types, asts, guid, version, desc, syskind)
     m.lib_guid = m.lib.guid
+    m.ptype = getattr(comp, 'ptype', '')
+    m.project_name = comp.project_name
+
+    def lib_for(sk):                            # the same library for another syskind (the GUIDs of this build)
+        if sk == m.lib.syskind:
+            return m.lib
+        known = {t.name.lower(): t.guid for t in m.lib.types}
+        return _make_lib(comp, m, types, asts, lambda n: known.get(n.lower()) or guid(n), m.version, desc, sk)
+    m.lib_for = lib_for
     return m
+
+
+# ---------------------------------------------------------------- Remote Server Files (Phase 65)
+def vbr_text(model, exe_name, app_version):
+    """the .VBR VB6's Make writes next to an ActiveX component with Remote Server Files (Project Properties ->
+    Component): the registry entries a client computer needs (CLIREG32 reads them). As VB6 writes it (oracle
+    VB-TESTS/DEV-65: RaSrv65, RaDll65, TlbOrd65 and its Binary Compatibility build, RaOcx65): the library; then the
+    public classes from the last to the first - the ProgID (with the class's description as its value when it has
+    one), the CLSID, LocalServer32 = the file (a DLL's too) for a class that can be created; each interface of the
+    class (the class's name without the underscores), the earlier ones of Binary Compatibility forwarded to the
+    current one. An .ocx has the library alone. app_version: (major, minor, revision) of the project"""
+    lib = model.lib
+    lg = lib.guid.upper()
+    lv = '%x.%x' % tuple(lib.version)
+    hk = 'HKEY_CLASSES_ROOT\\'
+    out = ['VB5SERVERINFO', 'VERSION=%d.%d.%d' % tuple(app_version)]
+    if lib.helpstring:
+        out.append(f'APPDESCRIPTION={lib.helpstring}')
+        out.append(f'{hk}Typelib\\{lg}\\{lv} = {lib.helpstring}')
+    out.append(f'{hk}Typelib\\{lg}\\{lv}\\0\\win32 = {exe_name}')
+    out.append(f'{hk}Typelib\\{lg}\\{lv}\\FLAGS = {lib.flags}')
+    if getattr(model, 'ptype', '') != 'control':
+        cls = {t.name.lower(): t for t in lib.types if t.kind == tw.TKIND_COCLASS}
+        proj = getattr(model, 'project_name', lib.name)
+        for cm in reversed(model.classes):
+            co = cls.get(cm.name.lower())
+            if co is None:
+                continue
+            clsid = co.guid.upper()
+            desc = co.helpstring
+            if desc:
+                out.append(f'{hk}{proj}.{cm.name} = {desc}')
+            out.append(f'{hk}{proj}.{cm.name}\\CLSID = {clsid}')
+            if desc:
+                out.append(f'{hk}CLSID\\{clsid} = {desc}')
+            out.append(f'{hk}CLSID\\{clsid}\\ProgID = {proj}.{cm.name}')
+            out.append(f'{hk}CLSID\\{clsid}\\Version = {lv}')
+            out.append(f'{hk}CLSID\\{clsid}\\Typelib = {lg}')
+            if co.flags & tw.TYPEFLAG_FCANCREATE:
+                out.append(f'{hk}CLSID\\{clsid}\\LocalServer32 = {exe_name}')
+            for cur, olds in ((cm.iid, getattr(cm, 'old_iids', [])), (cm.evt_iid, getattr(cm, 'old_evt_iids', []))):
+                if not cur:
+                    continue
+                cur = cur.upper()
+                for o in olds:
+                    o = o.upper()
+                    out.append(f'{hk}INTERFACE\\{o} = {cm.name}')
+                    out.append(f'{hk}INTERFACE\\{o}\\ProxyStubClsid = {PSDISPATCH}')
+                    out.append(f'{hk}INTERFACE\\{o}\\ProxyStubClsid32 = {PSDISPATCH}')
+                    out.append(f'{hk}INTERFACE\\{o}\\Forward = {cur}')
+                out.append(f'{hk}INTERFACE\\{cur} = {cm.name}')
+                out.append(f'{hk}INTERFACE\\{cur}\\ProxyStubClsid = {PSDISPATCH}')
+                out.append(f'{hk}INTERFACE\\{cur}\\ProxyStubClsid32 = {PSDISPATCH}')
+                out.append(f'{hk}INTERFACE\\{cur}\\Typelib = {lg}')
+                out.append(f'{hk}INTERFACE\\{cur}\\Typelib\\"version" = {lv}')
+    return ''.join(l + '\r\n' for l in out)
+
+
+PSDISPATCH = '{00020420-0000-0000-C000-000000000046}'
+
+
+def app_version(pr):
+    """(MajorVer, MinorVer, RevisionVer) of a .vbp"""
+    def num(k):
+        try:
+            return int(str(pr.get(k, '0') or '0').strip('"'))
+        except ValueError:
+            return 0
+    return (num('MajorVer'), num('MinorVer'), num('RevisionVer')) if pr is not None else (1, 0, 0)
+
+
+def remote_server_files(model, pr, out):
+    """Remote Server Files (ServerSupportFiles=1 of the .vbp): <name>.VBR and <name>.TLB next to the component out,
+    as VB6's Make writes them. The .TLB is the type library of the component (VB6's TYPELIB 1), as a 32-bit client
+    reads it - a win64 build writes the win32 form, VB6's. Returns the two paths, or [] when the project has no
+    Remote Server Files"""
+    if pr is None or str(pr.get('ServerSupportFiles', '0') or '0').strip('"') != '1':
+        return []
+    base = os.path.splitext(out)[0]
+    lib = model.lib_for(1) if hasattr(model, 'lib_for') else model.lib
+    canon_names(lib)
+    tlb = base + '.TLB'
+    vbr = base + '.VBR'
+    with open(tlb, 'wb') as f:
+        f.write(tw.write_typelib(lib))
+    saved = model.lib
+    model.lib = lib
+    try:
+        text = vbr_text(model, os.path.basename(out), app_version(pr))
+    finally:
+        model.lib = saved
+    with open(vbr, 'wb') as f:
+        f.write(text.encode('cp1252', 'replace'))
+    return [vbr, tlb]
 
 
 def _make_lib(comp, m, types, asts, guid, version, desc, syskind):
     """the type library: _Class and Class of each public class, its earlier interfaces (aliases), the event
     interfaces, the Enums, the Types (the order of VB6)"""
-    lib = TypeLibDesc(comp.project_name, m.lib_guid, version, desc.strip('"'), syskind=syskind,
-                      flags=2 if getattr(comp, 'ptype', '') == 'control' else 0)   # (LIBFLAG_FCONTROL of an .ocx)
+    ctl = getattr(comp, 'ptype', '') == 'control'
+    # (an .ocx without a Description: the name of the project, as VB6 - oracle DEV-65/raocx, its .VBR alike)
+    lib = TypeLibDesc(comp.project_name, m.lib_guid, version, desc.strip('"') or (comp.project_name if ctl else ''),
+                      syskind=syskind, flags=2 if ctl else 0,   # (LIBFLAG_FCONTROL of an .ocx)
+                      helpfile=getattr(m, 'helpfile', ''), helpcontext=getattr(m, 'helpcontext', 0))
+    group = {mn.lower(): i for i, (mn, _) in enumerate(comp.modules)}
     for cm in m.classes:
         ci = cm.ci
+        lib.group = group.get(cm.key)
         ver = getattr(cm, 'version', (1, 0))
         lib.dispatch('_' + ci.name, cm.iid, [s.func for s in cm.slots], helpstring=cm.helpstring, version=ver)
         impls = [('_' + ci.name, tw.IMPLTYPEFLAG_FDEFAULT)]
@@ -454,21 +610,30 @@ def _make_lib(comp, m, types, asts, guid, version, desc, syskind):
             if of.lower() == '_' + ci.name.lower():
                 lib.alias(an, ag, of)
     for cm in m.classes:
+        lib.group = group.get(cm.key)
         if cm.events or cm.ci.is_uctl:
             lib.dispatch('__' + cm.ci.name, cm.evt_iid, cm.events, dual=False, helpstring=cm.helpstring,
                          version=getattr(cm, 'version', (1, 0)))
-    for name, vals, hs in m.enums:
-        lib.enum(name, guid(name), vals, helpstring=hs)
-    for key in comp.udt_order:
-        it = comp.udts[key]
-        if not getattr(it, 'public_obj', False) or getattr(it, 'imported', False) or getattr(it, 'tlb_rec', False):
-            continue
-        ci = comp.classes.get(it.mk)
-        if ci is None or not ci.exposed:
-            continue
-        hs = (getattr(asts.get(it.mk), 'vb_attrs_raw', {}) or {}).get('vb_description', '')
-        fields = [(f.name, types.of(f.t, f.type, it.mk, array=f.dims is not None, ret=True)[0]) for f in it.fields]
-        lib.record(it.name, guid(it.name), fields, helpstring=hs)
+    # the Enums and the Types of each public class, in the order of its source (oracle DEV-65/tlbord: EAlpha, TMod of
+    # CAlpha, then EBeta of CBeta)
+    enums = {id(e[4]): e for e in m.enums}
+    for mn, ast in comp.modules:
+        mk = mn.lower()
+        lib.group = group[mk]
+        for it in ast.items:
+            if it.kind == 'enum' and id(it) in enums:
+                name, vals, hs = enums[id(it)][:3]
+                lib.enum(name, guid(name), vals, helpstring=hs)
+            elif it.kind == 'type' and getattr(it, 'key', None) in comp.udts:
+                if not getattr(it, 'public_obj', False) or getattr(it, 'imported', False) or getattr(it, 'tlb_rec', False):
+                    continue
+                ci = comp.classes.get(it.mk)
+                if ci is None or not ci.exposed:
+                    continue
+                hs = (getattr(asts.get(it.mk), 'vb_attrs_raw', {}) or {}).get('vb_description', '')
+                fields = [(f.name, types.of(f.t, f.type, it.mk, array=f.dims is not None, ret=True)[0]) for f in it.fields]
+                lib.record(it.name, guid(it.name), fields, helpstring=hs)
+    lib.group = None
     return lib
 
 
@@ -481,6 +646,13 @@ def _class_slots(comp, types, cm, ast):
     def user_memid(low):
         v = attrs.get(low, {}).get('vb_usermemid')
         return int(v) if isinstance(v, (int, float)) else None
+
+    def helpid(low):
+        v = attrs.get(low, {}).get('vb_helpid')
+        try:
+            return int(v)
+        except (TypeError, ValueError):
+            return 0
 
     def extras(low):
         a = attrs.get(low, {})
@@ -591,6 +763,7 @@ def _class_slots(comp, types, cm, ast):
             cm.slots.append(Slot(s.name, memid, 'func', ('proc', s), f, kinds, rl, uds))
         for x in cm.slots[first:]:
             x.vtindex = x.func.vtindex = vti
+            x.func.helpcontext = helpid(low[5:] if low.startswith('lbif_') else low)   # (VB_HelpID)
             vti += 1
     # the events: a dispinterface of their own (DISPIDs 1, 2 ...)
     for low, ev in ci.events.items():

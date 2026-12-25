@@ -1032,7 +1032,12 @@ vbobj vb_createobject(vbs progid, vbvar server)
         }
     }
 #endif
-    vbobj o = vb_component_create(low, &found);  /* a component compiled into the program */
+    /* CreateObject(class, "SERVER"): the object of that computer, never a component compiled into the program
+       (Phase 65: DCOM, as VB6) */
+    int remote = (server.vt == VT_BSTR && vb_len(server.u.s) > 0);
+    vbobj o = 0;
+    found = 0;
+    if (!remote) o = vb_component_create(low, &found);  /* a component compiled into the program */
     if (found || vb_errpend) return o;
     o = vb_com_create(p, server, &found);       /* a class of COM (com.c, Windows; Phase 15.2) */
     if (found || vb_errpend) return o;

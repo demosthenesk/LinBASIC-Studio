@@ -110,11 +110,13 @@ class Param:
 
 class Func:
     def __init__(self, name, memid, invkind='func', params=(), ret=None, helpstring='', funcflags=0, nopt=0,
-                 retval_name=None):
-        """ret: the type of the [out, retval] parameter (None: none); nopt: cParamsOpt (-1 for a ParamArray)"""
+                 retval_name=None, helpcontext=0):
+        """ret: the type of the [out, retval] parameter (None: none); nopt: cParamsOpt (-1 for a ParamArray);
+        helpcontext: the member's VB_HelpID"""
         self.name, self.memid, self.invkind = name, memid, invkind
         self.params, self.ret, self.helpstring = list(params), ret, helpstring
         self.funcflags, self.nopt, self.retval_name = funcflags, nopt, retval_name
+        self.helpcontext = helpcontext
 
 
 class Var:
@@ -131,15 +133,26 @@ class Type:
         self.custdata = []               # [(GUID, small integer)]: the custom data of the type (MTSTransactionMode)
         self.dual = False
         self.size = 4
+        self.group = None                # the module it comes from (VB6 writes the members module by module)
+
+
+# the custom data VB6 gives its type libraries: {50867B00-BB69-11D0-A8FF-00A0C9110059} = the build of VB6 (9782,
+# SP6), a VT_I4 (oracle VB-TESTS/DEV-65: every .TLB of the Remote Server Files, the TYPELIB of the server alike)
+VB6_BUILD_GUID, VB6_BUILD = '{50867B00-BB69-11D0-A8FF-00A0C9110059}', 9782
 
 
 class TypeLibDesc:
-    def __init__(self, name, guid, version=(1, 0), helpstring='', lcid=0x409, syskind=1, flags=0, helpfile=''):
+    def __init__(self, name, guid, version=(1, 0), helpstring='', lcid=0x409, syskind=1, flags=0, helpfile='',
+                 helpcontext=0, custdata=None):
         self.name, self.guid, self.version, self.helpstring = name, guid, version, helpstring
         self.lcid, self.syskind, self.flags, self.helpfile = lcid, syskind, flags, helpfile
+        self.helpcontext = helpcontext
+        self.custdata = [(VB6_BUILD_GUID, VB6_BUILD)] if custdata is None else list(custdata)
         self.types = []
+        self.group = None                # the group the next types get (_make_lib: one for each module)
 
     def _add(self, t):
+        t.group = self.group
         self.types.append(t)
         return t
 
@@ -222,21 +235,31 @@ class _Writer:
         self.nchars = 0
 
     # -- names, strings, GUIDs
-    def name(self, s, href=-1):
+    def name(self, s, href=-1, kind='param'):
+        """the offset of a name in the name table (one entry for each name, without case: the first spelling stays).
+        As oleaut32's ICreateTypeLib2 keeps them for VB6 (oracle DEV-65): a type's name has its typeinfo and the
+        flags 0x38; a member's name gets the typeinfo of the first member that has it (a parameter's name none),
+        a variable's the flag 0x10 with it, an Enum member's 0x20 too"""
         k = s.lower()
-        if k in self.names:
-            off = self.names[k]
-            if href != -1:
-                struct.pack_into('<I', self.seg[7], off, href & 0xFFFFFFFF)
-            return off
-        h = lhash(s, self.lib.syskind)
-        b = s.encode('cp1252', 'replace')
-        off = len(self.seg[7])
-        bucket = h & 0x7F
-        self.seg[7] += _i32(href, self.namehash[bucket], len(b) | ((h & 0xFFFF) << 16)) + _pad57(b)
-        self.namehash[bucket] = off
-        self.names[k] = off
-        self.nchars += len(b)
+        if k not in self.names:
+            h = lhash(s, self.lib.syskind)
+            b = s.encode('cp1252', 'replace')
+            off = len(self.seg[7])
+            bucket = h & 0x7F
+            self.seg[7] += _i32(-1, self.namehash[bucket], len(b) | ((h & 0xFFFF) << 16)) + _pad57(b)
+            self.namehash[bucket] = off
+            self.names[k] = off
+            self.nchars += len(b)
+        off = self.names[k]
+        if kind == 'type':
+            struct.pack_into('<I', self.seg[7], off, href & 0xFFFFFFFF)
+            self.seg[7][off + 9] = 0x38
+        elif kind in ('func', 'var', 'enum') and href != -1 and struct.unpack_from('<i', self.seg[7], off)[0] == -1:
+            struct.pack_into('<I', self.seg[7], off, href & 0xFFFFFFFF)
+            if kind != 'func':
+                self.seg[7][off + 9] |= 0x10
+        if kind == 'enum':
+            self.seg[7][off + 9] |= 0x20
         return off
 
     def string(self, s):
@@ -377,7 +400,7 @@ class _Writer:
         return off
 
     # -- the members of a type
-    def member_block(self, t):
+    def member_block(self, t, href=-1):
         recs, memids, names = [], [], []
         funcs = t.funcs
         # FKCCIC bits 16-31: the next function with the same DISPID (accessors of a property in a ring)
@@ -389,6 +412,7 @@ class _Writer:
             nxt = same[(same.index(i) + 1) % len(same)]
             params = list(f.params)
             has_def = any(p.flags & PARAMFLAG_FHASDEFAULT for p in params)
+            fname = self.name(f.name, href, 'func')     # (the member's name, then its parameters', as VB6)
             pinfo, extra = [], 0
             allp = params + ([Param(f.retval_name, ('ptr', f.ret), PARAMFLAG_FOUT | PARAMFLAG_FRETVAL)] if f.ret is not None else [])
             for p in allp:
@@ -406,8 +430,11 @@ class _Writer:
             fkccic = funckind | (INVOKE[f.invkind] << 3) | (CC_STDCALL << 8) | (0x1000 if has_def else 0) | \
                 (0x4000 if f.ret is not None else 0) | (nxt << 16)
             opt = []
+            hc = getattr(f, 'helpcontext', 0) or 0
             if f.helpstring:
-                opt = [0, self.string(f.helpstring)]
+                opt = [hc, self.string(f.helpstring)]
+            elif hc:
+                opt = [hc]
             defs = []
             if has_def:
                 for p in allp:
@@ -422,9 +449,10 @@ class _Writer:
             body = _i32((i << 16) | len(body)) + body[4:]
             recs.append(body)
             memids.append(f.memid)
-            names.append(self.name(f.name))
+            names.append(fname)
         for j, v in enumerate(t.vars):
             const = t.kind == TKIND_ENUM
+            vname = self.name(v.name, href, 'enum' if const else 'var')
             dtype = self.tdesc(v.type, enum_const=const)
             opt = [0, self.string(v.helpstring)] if v.helpstring else []
             if const:
@@ -437,7 +465,7 @@ class _Writer:
             body = _i32((j << 16) | len(body)) + body[4:]
             recs.append(body)
             memids.append(v.memid)
-            names.append(self.name(v.name))
+            names.append(vname)
         if not recs:
             return None
         offs, p = [], 0
@@ -450,19 +478,74 @@ class _Writer:
         blob += b''.join(_i32(x) for x in offs)
         return blob
 
+    def _custdata_chain(self, entries):
+        """the entries of custom data (GUID, small integer) in the CDGuids segment, the values inline (as VB6): the
+        offset of the first one, or -1"""
+        cdoff = -1
+        for g, v in reversed(entries):
+            go = self.guid(g, -1)
+            do = self.value(v, 'i4')
+            off = len(self.seg[12])
+            self.seg[12] += _i32(go, do, cdoff)
+            cdoff = off
+        return cdoff
+
     def build(self):
+        """the order of VB6's calls of ICreateTypeLib2 (oracle DEV-65: RaSrv65, TlbOrd65 and its Binary Compatibility
+        build), which decides where each name, GUID and string goes: the library (its custom data, name, GUID,
+        strings), the names and help strings of all the types; the GUIDs class by class (the coclass, stdole2's
+        IDispatch when it is first needed, the interface, its aliases), then those of the other types; the members
+        module by module (the class's interface, its events, its Enums and Types in the order of the source)"""
         lib = self.lib
+        n = len(lib.types)
+        lib_cd = self._custdata_chain(getattr(lib, 'custdata', []))
         name_off = self.name(lib.name)
         libguid = self.guid(lib.guid, -2)
         helpstring = self.string(lib.helpstring)
         helpfile = self.string(lib.helpfile)
-        dispatch_href = self.import_href(IID_IDISPATCH) if any(t.kind == TKIND_DISPATCH and t.dual for t in lib.types) else -1
-        tinfos, blocks = [], []
         for i, t in enumerate(lib.types):
-            self.name(t.name, i * 0x64)
-            pg = self.guid(t.guid, i * 0x64) if t.guid else -1
-            doc = self.string(t.helpstring)
-            blocks.append(self.member_block(t))
+            self.name(t.name, i * 0x64, 'type')
+        docs = [self.string(t.helpstring) for t in lib.types]
+        pgs = [-1] * n
+        alias_td = {}
+        dispatch_href = -1
+
+        def tguid(i):
+            nonlocal dispatch_href
+            t = lib.types[i]
+            if t.kind == TKIND_DISPATCH and t.dual and dispatch_href == -1:
+                dispatch_href = self.import_href(IID_IDISPATCH)
+            if t.guid and pgs[i] == -1:
+                pgs[i] = self.guid(t.guid, i * 0x64)
+            if t.kind == TKIND_ALIAS and i not in alias_td:     # (its TYPEDESC with it, before the members: VB6)
+                alias_td[i] = self.tdesc(('user', t.alias_of))
+        done = set()
+        for i, t in enumerate(lib.types):
+            if t.kind != TKIND_COCLASS:
+                continue
+            block = [i]
+            if i > 0 and lib.types[i - 1].kind == TKIND_DISPATCH and lib.types[i - 1].dual and \
+                    lib.types[i - 1].group == t.group and i - 1 not in done:
+                block.append(i - 1)
+            j = i + 1
+            while j < n and lib.types[j].kind == TKIND_ALIAS and lib.types[j].group == t.group:
+                block.append(j)
+                j += 1
+            for k in block:
+                tguid(k)
+                done.add(k)
+        for i in range(n):
+            if i not in done:
+                tguid(i)
+        if dispatch_href == -1 and any(t.kind == TKIND_DISPATCH and t.dual for t in lib.types):
+            dispatch_href = self.import_href(IID_IDISPATCH)
+        blocks = [None] * n
+        order = sorted(range(n), key=lambda i: (lib.types[i].group if lib.types[i].group is not None else 10 ** 6 + i, i))
+        for i in order:
+            blocks[i] = self.member_block(lib.types[i], i * 0x64)
+        tinfos = []
+        for i, t in enumerate(lib.types):
+            pg, doc = pgs[i], docs[i]
             cimpl, vft, dt1, dt2 = 0, 0, -1, 0
             if t.kind == TKIND_DISPATCH:
                 if t.dual:
@@ -472,20 +555,14 @@ class _Writer:
                 else:
                     cimpl, vft = 1, len(t.funcs) * self.ptr
             elif t.kind == TKIND_ALIAS:
-                dt1 = self.tdesc(('user', t.alias_of))
+                dt1 = alias_td[i] if i in alias_td else self.tdesc(('user', t.alias_of))
             elif t.kind == TKIND_COCLASS:
                 cimpl = len(t.impls)
                 dt1 = len(self.seg[3])
                 for j, (iname, iflags) in enumerate(t.impls):
                     last = j == len(t.impls) - 1
                     self.seg[3] += _i32(self.href(iname), iflags, -1, -1 if last else len(self.seg[3]) + 16)
-            cdoff = -1                    # its custom data: entries of the CDGuids segment, the values inline (VB6)
-            for g, v in reversed(t.custdata):
-                go = self.guid(g, -1)
-                do = self.value(v, 'i4')
-                off = len(self.seg[12])
-                self.seg[12] += _i32(go, do, cdoff)
-                cdoff = off
+            cdoff = self._custdata_chain(t.custdata)   # its custom data (MTSTransactionMode)
             kind = t.kind | 0x2120 | (0x10 if t.kind == TKIND_DISPATCH and t.dual else 0) | (i << 16)
             if self.ptr == 8:
                 kind = (kind & ~0xF800) | (8 << 11)
@@ -498,7 +575,7 @@ class _Writer:
         self.seg[4] = bytearray(_i32(*self.guidhash))
         self.seg[6] = bytearray(_i32(*self.namehash))
         order = [0, 4, 5, 3, 1, 2, 6, 7, 8, 9, 10, 11, 12, 13, 14]
-        varflags = lib.syskind | 0x40
+        varflags = lib.syskind | 0x40 | (0x10 if helpfile != -1 else 0)
         hdr_len = 0x54 + 4 * ntypes + 15 * 16
         pos = hdr_len
         segdir = {}
@@ -518,8 +595,9 @@ class _Writer:
             ti[1] = blk_pos[i]
             struct.pack_into('<I', self.seg[0], i * 0x64 + 4, blk_pos[i] & 0xFFFFFFFF)
         hdr = _i32(0x5446534D, 0x00010002, libguid, lib.lcid, 0, varflags,
-                          lib.version[0] | (lib.version[1] << 16), lib.flags, ntypes, helpstring, 0, 0,
-                          len(self.names), self.nchars, name_off, helpfile, -1, 0x20, 0x80, dispatch_href,
+                          lib.version[0] | (lib.version[1] << 16), lib.flags, ntypes, helpstring, 0,
+                          getattr(lib, 'helpcontext', 0) or 0,
+                          len(self.names), self.nchars, name_off, helpfile, lib_cd, 0x20, 0x80, dispatch_href,
                           len(self.impinfos))
         out = bytearray(hdr)
         out += b''.join(_i32(i * 0x64) for i in range(ntypes))
