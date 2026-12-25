@@ -1,0 +1,696 @@
+RB b: Byte:7 / Byte 7
+RB i: err 13
+RB l: err 13
+RB sg: err 13
+RB d: err 13
+RB cu: err 13
+RB dt: err 13
+RB bo: err 13
+RB s: err 13
+RB s2: err 13
+RB vEmpty: err 13
+RB vNull: err 13
+RB vB: err 13
+RB vI: err 13
+RB vL: err 13
+RB vS: err 13
+RB vD: err 13
+RB vC: err 13
+RB vT: err 13
+RB vO: err 13
+RB vStr: err 13
+RB vStr2: err 13
+RB vDec: err 13
+RB vErr: err 13
+RB 7: Byte:7
+RB 70000: err 6
+RB 2.5: Byte:2
+RB "7": Byte:7
+RB True: Byte:255
+RB Null: err 13
+RB (i): Byte:7
+RB (s2): err 13
+VB b: Byte:7 / Byte 7
+VB i: Byte:7 / Integer 7
+VB l: Byte:7 / Long 7
+VB sg: Byte:2 / Single 1,5
+VB d: Byte:2 / Double 2,5
+VB cu: Byte:4 / Currency 3,5
+VB dt: err 6
+VB bo: Byte:255 / Boolean True
+VB s: Byte:7 / String 7
+VB s2: err 13
+VB vEmpty: Byte:0 / Empty 
+VB vNull: err 13
+VB vB: Byte:7 / Byte 7
+VB vI: Byte:7 / Integer 7
+VB vL: Byte:7 / Long 7
+VB vS: Byte:2 / Single 1,5
+VB vD: Byte:2 / Double 2,5
+VB vC: Byte:4 / Currency 3,5
+VB vT: err 6
+VB vO: Byte:255 / Boolean True
+VB vStr: Byte:7 / String 7
+VB vStr2: err 13
+VB vDec: Byte:7 / Decimal 7
+VB vErr: err 13
+VB 7: Byte:7
+VB 70000: err 6
+VB 2.5: Byte:2
+VB "7": Byte:7
+VB True: Byte:255
+VB Null: err 13
+VB (i): Byte:7
+VB (s2): err 13
+RI b: err 13
+RI i: Integer:7 / Integer 7
+RI l: err 13
+RI sg: err 13
+RI d: err 13
+RI cu: err 13
+RI dt: err 13
+RI bo: err 13
+RI s: err 13
+RI s2: err 13
+RI vEmpty: err 13
+RI vNull: err 13
+RI vB: err 13
+RI vI: err 13
+RI vL: err 13
+RI vS: err 13
+RI vD: err 13
+RI vC: err 13
+RI vT: err 13
+RI vO: err 13
+RI vStr: err 13
+RI vStr2: err 13
+RI vDec: err 13
+RI vErr: err 13
+RI 7: Integer:7
+RI 70000: err 6
+RI 2.5: Integer:2
+RI "7": Integer:7
+RI True: Integer:-1
+RI Null: err 13
+RI (i): Integer:7
+RI (s2): err 13
+VI b: Integer:7 / Byte 7
+VI i: Integer:7 / Integer 7
+VI l: Integer:7 / Long 7
+VI sg: Integer:2 / Single 1,5
+VI d: Integer:2 / Double 2,5
+VI cu: Integer:4 / Currency 3,5
+VI dt: err 6
+VI bo: Integer:-1 / Boolean True
+VI s: Integer:7 / String 7
+VI s2: err 13
+VI vEmpty: Integer:0 / Empty 
+VI vNull: err 13
+VI vB: Integer:7 / Byte 7
+VI vI: Integer:7 / Integer 7
+VI vL: Integer:7 / Long 7
+VI vS: Integer:2 / Single 1,5
+VI vD: Integer:2 / Double 2,5
+VI vC: Integer:4 / Currency 3,5
+VI vT: err 6
+VI vO: Integer:-1 / Boolean True
+VI vStr: Integer:7 / String 7
+VI vStr2: err 13
+VI vDec: Integer:7 / Decimal 7
+VI vErr: err 13
+VI 7: Integer:7
+VI 70000: err 6
+VI 2.5: Integer:2
+VI "7": Integer:7
+VI True: Integer:-1
+VI Null: err 13
+VI (i): Integer:7
+VI (s2): err 13
+RL b: err 13
+RL i: err 13
+RL l: Long:7 / Long 7
+RL sg: err 13
+RL d: err 13
+RL cu: err 13
+RL dt: err 13
+RL bo: err 13
+RL s: err 13
+RL s2: err 13
+RL vEmpty: err 13
+RL vNull: err 13
+RL vB: err 13
+RL vI: err 13
+RL vL: err 13
+RL vS: err 13
+RL vD: err 13
+RL vC: err 13
+RL vT: err 13
+RL vO: err 13
+RL vStr: err 13
+RL vStr2: err 13
+RL vDec: err 13
+RL vErr: err 13
+RL 7: Long:7
+RL 70000: Long:70000
+RL 2.5: Long:2
+RL "7": Long:7
+RL True: Long:-1
+RL Null: err 13
+RL (i): Long:7
+RL (s2): err 13
+VL b: Long:7 / Byte 7
+VL i: Long:7 / Integer 7
+VL l: Long:7 / Long 7
+VL sg: Long:2 / Single 1,5
+VL d: Long:2 / Double 2,5
+VL cu: Long:4 / Currency 3,5
+VL dt: Long:46024 / Date 2/1/2026
+VL bo: Long:-1 / Boolean True
+VL s: Long:7 / String 7
+VL s2: err 13
+VL vEmpty: Long:0 / Empty 
+VL vNull: err 13
+VL vB: Long:7 / Byte 7
+VL vI: Long:7 / Integer 7
+VL vL: Long:7 / Long 7
+VL vS: Long:2 / Single 1,5
+VL vD: Long:2 / Double 2,5
+VL vC: Long:4 / Currency 3,5
+VL vT: Long:46024 / Date 2/1/2026
+VL vO: Long:-1 / Boolean True
+VL vStr: Long:7 / String 7
+VL vStr2: err 13
+VL vDec: Long:7 / Decimal 7
+VL vErr: err 13
+VL 7: Long:7
+VL 70000: Long:70000
+VL 2.5: Long:2
+VL "7": Long:7
+VL True: Long:-1
+VL Null: err 13
+VL (i): Long:7
+VL (s2): err 13
+RS b: err 13
+RS i: err 13
+RS l: err 13
+RS sg: Single:1,5 / Single 1,5
+RS d: err 13
+RS cu: err 13
+RS dt: err 13
+RS bo: err 13
+RS s: err 13
+RS s2: err 13
+RS vEmpty: err 13
+RS vNull: err 13
+RS vB: err 13
+RS vI: err 13
+RS vL: err 13
+RS vS: err 13
+RS vD: err 13
+RS vC: err 13
+RS vT: err 13
+RS vO: err 13
+RS vStr: err 13
+RS vStr2: err 13
+RS vDec: err 13
+RS vErr: err 13
+RS 7: Single:7
+RS 70000: Single:70000
+RS 2.5: Single:2,5
+RS "7": Single:7
+RS True: Single:-1
+RS Null: err 13
+RS (i): Single:7
+RS (s2): err 13
+VS b: Single:7 / Byte 7
+VS i: Single:7 / Integer 7
+VS l: Single:7 / Long 7
+VS sg: Single:1,5 / Single 1,5
+VS d: Single:2,5 / Double 2,5
+VS cu: Single:3,5 / Currency 3,5
+VS dt: Single:46024 / Date 2/1/2026
+VS bo: Single:-1 / Boolean True
+VS s: Single:7 / String 7
+VS s2: err 13
+VS vEmpty: Single:0 / Empty 
+VS vNull: err 13
+VS vB: Single:7 / Byte 7
+VS vI: Single:7 / Integer 7
+VS vL: Single:7 / Long 7
+VS vS: Single:1,5 / Single 1,5
+VS vD: Single:2,5 / Double 2,5
+VS vC: Single:3,5 / Currency 3,5
+VS vT: Single:46024 / Date 2/1/2026
+VS vO: Single:-1 / Boolean True
+VS vStr: Single:7 / String 7
+VS vStr2: err 13
+VS vDec: Single:7 / Decimal 7
+VS vErr: err 13
+VS 7: Single:7
+VS 70000: Single:70000
+VS 2.5: Single:2,5
+VS "7": Single:7
+VS True: Single:-1
+VS Null: err 13
+VS (i): Single:7
+VS (s2): err 13
+RD b: err 13
+RD i: err 13
+RD l: err 13
+RD sg: err 13
+RD d: Double:2,5 / Double 2,5
+RD cu: err 13
+RD dt: err 13
+RD bo: err 13
+RD s: err 13
+RD s2: err 13
+RD vEmpty: err 13
+RD vNull: err 13
+RD vB: err 13
+RD vI: err 13
+RD vL: err 13
+RD vS: err 13
+RD vD: err 13
+RD vC: err 13
+RD vT: err 13
+RD vO: err 13
+RD vStr: err 13
+RD vStr2: err 13
+RD vDec: err 13
+RD vErr: err 13
+RD 7: Double:7
+RD 70000: Double:70000
+RD 2.5: Double:2,5
+RD "7": Double:7
+RD True: Double:-1
+RD Null: err 13
+RD (i): Double:7
+RD (s2): err 13
+VD b: Double:7 / Byte 7
+VD i: Double:7 / Integer 7
+VD l: Double:7 / Long 7
+VD sg: Double:1,5 / Single 1,5
+VD d: Double:2,5 / Double 2,5
+VD cu: Double:3,5 / Currency 3,5
+VD dt: Double:46024 / Date 2/1/2026
+VD bo: Double:-1 / Boolean True
+VD s: Double:7 / String 7
+VD s2: err 13
+VD vEmpty: Double:0 / Empty 
+VD vNull: err 13
+VD vB: Double:7 / Byte 7
+VD vI: Double:7 / Integer 7
+VD vL: Double:7 / Long 7
+VD vS: Double:1,5 / Single 1,5
+VD vD: Double:2,5 / Double 2,5
+VD vC: Double:3,5 / Currency 3,5
+VD vT: Double:46024 / Date 2/1/2026
+VD vO: Double:-1 / Boolean True
+VD vStr: Double:7 / String 7
+VD vStr2: err 13
+VD vDec: Double:7 / Decimal 7
+VD vErr: err 13
+VD 7: Double:7
+VD 70000: Double:70000
+VD 2.5: Double:2,5
+VD "7": Double:7
+VD True: Double:-1
+VD Null: err 13
+VD (i): Double:7
+VD (s2): err 13
+RC b: err 13
+RC i: err 13
+RC l: err 13
+RC sg: err 13
+RC d: err 13
+RC cu: Currency:3,5 / Currency 3,5
+RC dt: err 13
+RC bo: err 13
+RC s: err 13
+RC s2: err 13
+RC vEmpty: err 13
+RC vNull: err 13
+RC vB: err 13
+RC vI: err 13
+RC vL: err 13
+RC vS: err 13
+RC vD: err 13
+RC vC: err 13
+RC vT: err 13
+RC vO: err 13
+RC vStr: err 13
+RC vStr2: err 13
+RC vDec: err 13
+RC vErr: err 13
+RC 7: Currency:7
+RC 70000: Currency:70000
+RC 2.5: Currency:2,5
+RC "7": Currency:7
+RC True: Currency:-1
+RC Null: err 13
+RC (i): Currency:7
+RC (s2): err 13
+VC b: Currency:7 / Byte 7
+VC i: Currency:7 / Integer 7
+VC l: Currency:7 / Long 7
+VC sg: Currency:1,5 / Single 1,5
+VC d: Currency:2,5 / Double 2,5
+VC cu: Currency:3,5 / Currency 3,5
+VC dt: Currency:46024 / Date 2/1/2026
+VC bo: Currency:-1 / Boolean True
+VC s: Currency:7 / String 7
+VC s2: err 13
+VC vEmpty: Currency:0 / Empty 
+VC vNull: err 13
+VC vB: Currency:7 / Byte 7
+VC vI: Currency:7 / Integer 7
+VC vL: Currency:7 / Long 7
+VC vS: Currency:1,5 / Single 1,5
+VC vD: Currency:2,5 / Double 2,5
+VC vC: Currency:3,5 / Currency 3,5
+VC vT: Currency:46024 / Date 2/1/2026
+VC vO: Currency:-1 / Boolean True
+VC vStr: Currency:7 / String 7
+VC vStr2: err 13
+VC vDec: Currency:7 / Decimal 7
+VC vErr: err 13
+VC 7: Currency:7
+VC 70000: Currency:70000
+VC 2.5: Currency:2,5
+VC "7": Currency:7
+VC True: Currency:-1
+VC Null: err 13
+VC (i): Currency:7
+VC (s2): err 13
+RT b: err 13
+RT i: err 13
+RT l: err 13
+RT sg: err 13
+RT d: err 13
+RT cu: err 13
+RT dt: Date:2/1/2026 / Date 2/1/2026
+RT bo: err 13
+RT s: err 13
+RT s2: err 13
+RT vEmpty: err 13
+RT vNull: err 13
+RT vB: err 13
+RT vI: err 13
+RT vL: err 13
+RT vS: err 13
+RT vD: err 13
+RT vC: err 13
+RT vT: err 13
+RT vO: err 13
+RT vStr: err 13
+RT vStr2: err 13
+RT vDec: err 13
+RT vErr: err 13
+RT 7: Date:6/1/1900
+RT 70000: Date:25/8/2091
+RT 2.5: Date:1/1/1900 12:00:00 לל
+RT "7": err 13
+RT True: Date:29/12/1899
+RT Null: err 13
+RT (i): Date:6/1/1900
+RT (s2): err 13
+VT b: Date:6/1/1900 / Byte 7
+VT i: Date:6/1/1900 / Integer 7
+VT l: Date:6/1/1900 / Long 7
+VT sg: Date:31/12/1899 12:00:00 לל / Single 1,5
+VT d: Date:1/1/1900 12:00:00 לל / Double 2,5
+VT cu: Date:2/1/1900 12:00:00 לל / Currency 3,5
+VT dt: Date:2/1/2026 / Date 2/1/2026
+VT bo: Date:29/12/1899 / Boolean True
+VT s: err 13
+VT s2: err 13
+VT vEmpty: Date:12:00:00 נל / Empty 
+VT vNull: err 13
+VT vB: Date:6/1/1900 / Byte 7
+VT vI: Date:6/1/1900 / Integer 7
+VT vL: Date:6/1/1900 / Long 7
+VT vS: Date:31/12/1899 12:00:00 לל / Single 1,5
+VT vD: Date:1/1/1900 12:00:00 לל / Double 2,5
+VT vC: Date:2/1/1900 12:00:00 לל / Currency 3,5
+VT vT: Date:2/1/2026 / Date 2/1/2026
+VT vO: Date:29/12/1899 / Boolean True
+VT vStr: err 13
+VT vStr2: err 13
+VT vDec: Date:6/1/1900 / Decimal 7
+VT vErr: err 13
+VT 7: Date:6/1/1900
+VT 70000: Date:25/8/2091
+VT 2.5: Date:1/1/1900 12:00:00 לל
+VT "7": err 13
+VT True: Date:29/12/1899
+VT Null: err 13
+VT (i): Date:6/1/1900
+VT (s2): err 13
+RO b: err 13
+RO i: err 13
+RO l: err 13
+RO sg: err 13
+RO d: err 13
+RO cu: err 13
+RO dt: err 13
+RO bo: Boolean:True / Boolean True
+RO s: err 13
+RO s2: err 13
+RO vEmpty: err 13
+RO vNull: err 13
+RO vB: err 13
+RO vI: err 13
+RO vL: err 13
+RO vS: err 13
+RO vD: err 13
+RO vC: err 13
+RO vT: err 13
+RO vO: err 13
+RO vStr: err 13
+RO vStr2: err 13
+RO vDec: err 13
+RO vErr: err 13
+RO 7: Boolean:True
+RO 70000: Boolean:True
+RO 2.5: Boolean:True
+RO "7": Boolean:True
+RO True: Boolean:True
+RO Null: err 13
+RO (i): Boolean:True
+RO (s2): err 13
+VO b: Boolean:True / Byte 7
+VO i: Boolean:True / Integer 7
+VO l: Boolean:True / Long 7
+VO sg: Boolean:True / Single 1,5
+VO d: Boolean:True / Double 2,5
+VO cu: Boolean:True / Currency 3,5
+VO dt: Boolean:True / Date 2/1/2026
+VO bo: Boolean:True / Boolean True
+VO s: Boolean:True / String 7
+VO s2: err 13
+VO vEmpty: Boolean:False / Empty 
+VO vNull: err 13
+VO vB: Boolean:True / Byte 7
+VO vI: Boolean:True / Integer 7
+VO vL: Boolean:True / Long 7
+VO vS: Boolean:True / Single 1,5
+VO vD: Boolean:True / Double 2,5
+VO vC: Boolean:True / Currency 3,5
+VO vT: Boolean:True / Date 2/1/2026
+VO vO: Boolean:True / Boolean True
+VO vStr: Boolean:True / String 7
+VO vStr2: err 13
+VO vDec: Boolean:True / Decimal 7
+VO vErr: err 13
+VO 7: Boolean:True
+VO 70000: Boolean:True
+VO 2.5: Boolean:True
+VO "7": Boolean:True
+VO True: Boolean:True
+VO Null: err 13
+VO (i): Boolean:True
+VO (s2): err 13
+RStr b: err 13
+RStr i: err 13
+RStr l: err 13
+RStr sg: err 13
+RStr d: err 13
+RStr cu: err 13
+RStr dt: err 13
+RStr bo: err 13
+RStr s: String:7 / String 7
+RStr s2: String:abc / String abc
+RStr vEmpty: err 13
+RStr vNull: err 13
+RStr vB: err 13
+RStr vI: err 13
+RStr vL: err 13
+RStr vS: err 13
+RStr vD: err 13
+RStr vC: err 13
+RStr vT: err 13
+RStr vO: err 13
+RStr vStr: err 13
+RStr vStr2: err 13
+RStr vDec: err 13
+RStr vErr: err 13
+RStr 7: String:7
+RStr 70000: String:70000
+RStr 2.5: String:2,5
+RStr "7": String:7
+RStr True: String:True
+RStr Null: err 13
+RStr (i): String:7
+RStr (s2): String:abc
+VStr b: String:7 / Byte 7
+VStr i: String:7 / Integer 7
+VStr l: String:7 / Long 7
+VStr sg: String:1,5 / Single 1,5
+VStr d: String:2,5 / Double 2,5
+VStr cu: String:3,5 / Currency 3,5
+VStr dt: String:2/1/2026 / Date 2/1/2026
+VStr bo: String:True / Boolean True
+VStr s: String:7 / String 7
+VStr s2: String:abc / String abc
+VStr vEmpty: String: / Empty 
+VStr vNull: err 13
+VStr vB: String:7 / Byte 7
+VStr vI: String:7 / Integer 7
+VStr vL: String:7 / Long 7
+VStr vS: String:1,5 / Single 1,5
+VStr vD: String:2,5 / Double 2,5
+VStr vC: String:3,5 / Currency 3,5
+VStr vT: String:2/1/2026 / Date 2/1/2026
+VStr vO: String:True / Boolean True
+VStr vStr: String:7 / String 7
+VStr vStr2: String:abc / String abc
+VStr vDec: String:7 / Decimal 7
+VStr vErr: err 13
+VStr 7: String:7
+VStr 70000: String:70000
+VStr 2.5: String:2,5
+VStr "7": String:7
+VStr True: String:True
+VStr Null: err 13
+VStr (i): String:7
+VStr (s2): String:abc
+RV b: Byte:7 / Byte 7
+RV i: Integer:7 / Integer 7
+RV l: Long:7 / Long 7
+RV sg: Single:1,5 / Single 1,5
+RV d: Double:2,5 / Double 2,5
+RV cu: Currency:3,5 / Currency 3,5
+RV dt: Date:2/1/2026 / Date 2/1/2026
+RV bo: Boolean:True / Boolean True
+RV s: String:7 / String 7
+RV s2: String:abc / String abc
+RV vEmpty: Empty: / Empty 
+RV vNull: Null: / Null
+RV vB: Byte:7 / Byte 7
+RV vI: Integer:7 / Integer 7
+RV vL: Long:7 / Long 7
+RV vS: Single:1,5 / Single 1,5
+RV vD: Double:2,5 / Double 2,5
+RV vC: Currency:3,5 / Currency 3,5
+RV vT: Date:2/1/2026 / Date 2/1/2026
+RV vO: Boolean:True / Boolean True
+RV vStr: String:7 / String 7
+RV vStr2: String:abc / String abc
+RV vDec: Decimal:7 / Decimal 7
+RV vErr: err 13
+RV 7: Integer:7
+RV 70000: Long:70000
+RV 2.5: Double:2,5
+RV "7": String:7
+RV True: Boolean:True
+RV Null: Null:
+RV (i): Integer:7
+RV (s2): String:abc
+VV b: Byte:7 / Byte 7
+VV i: Integer:7 / Integer 7
+VV l: Long:7 / Long 7
+VV sg: Single:1,5 / Single 1,5
+VV d: Double:2,5 / Double 2,5
+VV cu: Currency:3,5 / Currency 3,5
+VV dt: Date:2/1/2026 / Date 2/1/2026
+VV bo: Boolean:True / Boolean True
+VV s: String:7 / String 7
+VV s2: String:abc / String abc
+VV vEmpty: Empty: / Empty 
+VV vNull: Null: / Null
+VV vB: Byte:7 / Byte 7
+VV vI: Integer:7 / Integer 7
+VV vL: Long:7 / Long 7
+VV vS: Single:1,5 / Single 1,5
+VV vD: Double:2,5 / Double 2,5
+VV vC: Currency:3,5 / Currency 3,5
+VV vT: Date:2/1/2026 / Date 2/1/2026
+VV vO: Boolean:True / Boolean True
+VV vStr: String:7 / String 7
+VV vStr2: String:abc / String abc
+VV vDec: Decimal:7 / Decimal 7
+VV vErr: err 13
+VV 7: Integer:7
+VV 70000: Long:70000
+VV 2.5: Double:2,5
+VV "7": String:7
+VV True: Boolean:True
+VV Null: Null:
+VV (i): Integer:7
+VV (s2): String:abc
+RObj oNothing: Nothing
+RObj oSelf: CTypeT
+RObj cSelf: CTypeT
+RObj vSelf: err 13
+RObj col: Collection
+RObj vCol: err 13
+RObj i: err 13
+RObj vEmpty: err 13
+RObj Nothing: Nothing
+RObj (oSelf): err 438
+RCls oNothing: Nothing
+RCls oSelf: CTypeT
+RCls cSelf: CTypeT
+RCls vSelf: err 13
+RCls col: err 13
+RCls vCol: err 13
+RCls i: err 13
+RCls vEmpty: err 13
+RCls Nothing: Nothing
+RCls (oSelf): err 438
+VObj oNothing: Nothing
+VObj oSelf: CTypeT
+VObj cSelf: CTypeT
+VObj vSelf: CTypeT
+VObj col: Collection
+VObj vCol: Collection
+VObj i: err 13
+VObj vEmpty: err 13
+VObj Nothing: Nothing
+VObj (oSelf): err 438
+VCls oNothing: Nothing
+VCls oSelf: CTypeT
+VCls cSelf: CTypeT
+VCls vSelf: CTypeT
+VCls col: err 13
+VCls vCol: err 13
+VCls i: err 13
+VCls vEmpty: err 13
+VCls Nothing: Nothing
+VCls (oSelf): err 438
+RArr la: Long() 2
+RArr ia: err 13
+RArr vla: err 13
+SetI i: Integer 99
+SetI l: err 13
+SetI vI: err 13
+SetI vL: err 13
+SetI vStr: err 13
+SetI vEmpty: err 13
+SetI d: err 13
+SetV i: err 13
+SetV l: err 13
+SetV s: String set
+SetV vI: String set
+SetV vEmpty: String set
+SetV d: err 13

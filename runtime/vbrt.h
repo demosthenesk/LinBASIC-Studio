@@ -82,6 +82,7 @@ void vb_err_set_helpcontext(vb_i32 n);
 vbs vb_err_helpfile(void);
 void vb_err_set_helpfile(vbs s);
 void vb_err_take(vb_i32 erl);                  /* the pending error goes into Err */
+void vb_err_leave_pending(void);               /* an error leaving a server for its client: it stays in Err (VB6) */
 void vb_err_clear(void);
 vb_i32 vb_err_number(void);
 vbs vb_err_description(void);
@@ -325,6 +326,21 @@ vbvar vb_late_o(vbobj target, const char *name, vb_i32 kind, vb_i32 argc, vbvar 
 /* (Phase 65 part 2) the same with the arguments that are variables of the program (bit i: refs ByRef, vars a Variant) */
 vbvar vb_late_or(vb_u32 refs, vb_u32 vars, vbobj target, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv);
 vbvar vb_late_r(vb_u32 refs, vb_u32 vars, vbvar target, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv);
+/* (Phase 65 part 3) a late-bound call of the program: refs / vars as above, xrefs / xvars every argument that is a
+   variable (array elements and object variables too), ptrs their addresses (or 0): a member of a class of the program
+   takes a variable of its own type by reference, as VB6 (vb_lateref_take in its entry point) */
+vbvar vb_late_ox(vb_u32 refs, vb_u32 vars, vb_u32 xrefs, vb_u32 xvars, void *const *ptrs, vbobj target, const char *name,
+                 vb_i32 kind, vb_i32 argc, vbvar *argv);
+vbvar vb_late_rx(vb_u32 refs, vb_u32 vars, vb_u32 xrefs, vb_u32 xvars, void *const *ptrs, vbvar target, const char *name,
+                 vb_i32 kind, vb_i32 argc, vbvar *argv);
+/* the entry point of a member: was argv given by a late-bound call (or a client of COM / the Automation Manager)?
+   1 and the masks / addresses then (once) */
+int vb_lateref_take(vbvar *argv, vb_u32 *refs, vb_u32 *vars, void *const **ptrs);
+void vb_lateref_set(vbvar *argv, vb_u32 refs, vb_u32 vars, void *const *ptrs);
+vb_i32 vb_lateref_vt(vbvar v, vb_i32 vt);   /* a value for a parameter of type vt (late binding): 0 ok, else the error */
+vbvar vb_lateref_fail(vb_i32 n);           /* an argument the entry point cannot take: error n (0: the pending one) */
+extern VB_IMPORT vb_i32 vb_lateref_failed; /* ... its number, for the COM / Automation Manager server (then 0 again) */
+extern VB_IMPORT const char *vb_command_override;   /* Command$ of a hosted component (the Automation Manager) */
 /* a member through a variable As Comp.Class ("comp.class"): an object of another class that implements it, its
    implementation ("class.member"), as VB6 calls through an interface; else as vb_late_o */
 vbvar vb_late_as(vbobj target, const char *progid, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv);

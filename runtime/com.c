@@ -1874,7 +1874,22 @@ static HRESULT STDMETHODCALLTYPE ccw_invoke(IDispatch *This, DISPID id, REFIID r
     vbvar r = vb_v_empty();
     vbobj was = ccw_self_now;
     ccw_self_now = w->obj;
+    if (!nn && map && argc > 0) {               /* (Phase 65 part 3) the client's variables (VT_BYREF): VB6's rules */
+        vb_u32 lr = 0, lv = 0;
+        for (vb_i32 i = 0; i < argc && i < 32; i++) {
+            VARTYPE t = dp->rgvarg[map[i]].vt;
+            if (t & VT_BYREF) { lr |= 1u << i; if ((t & ~VT_BYREF) == VT_VARIANT) lv |= 1u << i; }
+        }
+        vb_lateref_set(argv, lr, lv, 0);
+    }
+    vb_lateref_failed = 0;
     if (!vb_errpend && !hr && map) r = nn ? vb_late_on(w->obj, name, kind, argc, argv, nn, pn) : vb_late_o(w->obj, name, kind, argc, argv);
+    vb_lateref_set(0, 0, 0, 0);
+    if (vb_errpend && vb_lateref_failed) {      /* (an argument refused: DispInvoke's HRESULT, as VB6's server) */
+        hr = vb_lateref_failed == 6 ? DISP_E_OVERFLOW : DISP_E_TYPEMISMATCH;
+        vb_err_clear_pending();
+    }
+    vb_lateref_failed = 0;
     ccw_self_now = was;
     if (!vb_errpend && !hr && map) {
         if (named) {                            /* ByRef: the new values into rgvarg by the map */
@@ -1893,7 +1908,7 @@ static HRESULT STDMETHODCALLTYPE ccw_invoke(IDispatch *This, DISPID id, REFIID r
         vb_i32 num, ctx = 0; vbs src = { 0, 0, 0 }, desc = { 0, 0, 0 }, hf = { 0, 0, 0 };
         vb_err_pending_parts(&num, &src, &desc);
         vb_err_pending_helpinfo(&hf, &ctx);
-        vb_err_clear_pending();
+        vb_err_leave_pending();                 /* (Phase 65 part 3: it stays in the server's Err, as VB6's) */
         if (ei) {
             memset(ei, 0, sizeof *ei);
             ei->scode = num > 0 && num < 65536 ? (SCODE)(0x800A0000u | (vb_u32)num) : (SCODE)num;
@@ -2837,7 +2852,7 @@ vb_i32 VB_STDCALL vb_comvt_invoke(void *t, vb_i32 id, const void *riid, vb_u32 l
             vb_i32 num, ctx = 0; vbs src = { 0, 0, 0 }, desc = { 0, 0, 0 }, hf = { 0, 0, 0 };
             vb_err_pending_parts(&num, &src, &desc);
             vb_err_pending_helpinfo(&hf, &ctx);
-            vb_err_clear_pending();
+            vb_err_leave_pending();             /* (Phase 65 part 3: it stays in the server's Err, as VB6's) */
             if (ei) {
                 memset(ei, 0, sizeof *ei);
                 ei->scode = num > 0 && num < 65536 ? (SCODE)(0x800A0000u | (vb_u32)num) : (SCODE)num;
@@ -2883,8 +2898,23 @@ vb_i32 VB_STDCALL vb_comvt_invoke(void *t, vb_i32 id, const void *riid, vb_u32 l
     }
     vbvar r = vb_v_empty();
     vb_oaddref(o);
+    if (argc > 0) {                             /* (Phase 65 part 3) the client's variables (VT_BYREF): VB6's rules */
+        vb_u32 lr = 0, lv = 0;
+        for (vb_i32 i = 0; i < argc && i < 32; i++) {
+            VARTYPE t = dp->rgvarg[argc - 1 - i].vt;
+            if (t & VT_BYREF) { lr |= 1u << i; if ((t & ~VT_BYREF) == VT_VARIANT) lv |= 1u << i; }
+        }
+        vb_lateref_set(argv, lr, lv, 0);
+    }
+    vb_lateref_failed = 0;
     if (!vb_errpend) r = sl->fn(o, argc, argv);
+    vb_lateref_set(0, 0, 0, 0);
     HRESULT hr = S_OK;
+    if (vb_errpend && vb_lateref_failed) {      /* (an argument refused: DispInvoke's HRESULT, as VB6's server) */
+        hr = vb_lateref_failed == 6 ? DISP_E_OVERFLOW : DISP_E_TYPEMISMATCH;
+        vb_err_clear_pending();
+    }
+    vb_lateref_failed = 0;
     if (!vb_errpend) dispatch_byref_back(dp, argc, orig, argv);
     for (vb_i32 i = 0; i < argc; i++) vb_vfree(&orig[i]);
     free(orig);
@@ -2894,7 +2924,7 @@ vb_i32 VB_STDCALL vb_comvt_invoke(void *t, vb_i32 id, const void *riid, vb_u32 l
         vb_i32 num, ctx = 0; vbs src = { 0, 0, 0 }, desc = { 0, 0, 0 }, hf = { 0, 0, 0 };
         vb_err_pending_parts(&num, &src, &desc);
         vb_err_pending_helpinfo(&hf, &ctx);     /* (the help file and context: VB6's EXCEPINFO, oracle DEV-65B Fail1) */
-        vb_err_clear_pending();
+        vb_err_leave_pending();                 /* (Phase 65 part 3: it stays in the server's Err, as VB6's) */
         if (ei) {
             memset(ei, 0, sizeof *ei);
             ei->scode = num > 0 && num < 65536 ? (SCODE)(0x800A0000u | (vb_u32)num) : (SCODE)num;

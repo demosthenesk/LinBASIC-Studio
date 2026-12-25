@@ -1,0 +1,63 @@
+clean5 5|<app>|Invalid procedure call or argument||1000005
+clean1001 1001|<app>|Application-defined or object-defined error||1000095
+cleanobj -2147221497|<app>|Automation error
+Uninitialized object ||1000440
+clean11 11|<app>|Division by zero||1000011
+rt5 5|<app>|Division by zero||1000011
+rt1001 1001|<app>|Division by zero||1000011
+rtobj -2147221497|<app>|Division by zero||1000011
+rt11 11|<app>|Division by zero||1000011
+rtdesc 6|<app>|given||1000011
+rtsrc 6|GSrc|Division by zero||1000011
+rthf 6|<app>|Division by zero|g.hlp|1000011
+rtctx 6|<app>|Division by zero||5
+rtempty 6|<app>|||1000011
+rtctx0 6|<app>|Division by zero||1000006
+rtsrc0 6||Division by zero||1000011
+full 1234|MySrc|MyDesc|my.hlp|77
+full5 5|MySrc|MyDesc|my.hlp|77
+full1001 1001|MySrc|MyDesc|my.hlp|77
+fullobj -2147221497|MySrc|MyDesc|my.hlp|77
+full1234 1234|MySrc|MyDesc|my.hlp|77
+fulldesc 6|MySrc|given|my.hlp|77
+fullsrc 6|GSrc|MyDesc|my.hlp|77
+fullhf 6|MySrc|MyDesc|g.hlp|77
+fullctx 6|MySrc|MyDesc|my.hlp|5
+fullrt 11|<app>|Division by zero||1000011
+fullerrorstmt 5|<app>|Invalid procedure call or argument||1000005
+fullsetnum 7|MySrc|MyDesc|my.hlp|77
+full56 6|MySrc|MyDesc|my.hlp|77
+predesc 5|<app>|pre||1000005
+presrc 5|PSrc|Invalid procedure call or argument||1000005
+prehf 5|<app>|Invalid procedure call or argument|p.hlp|1000005
+prectx 5|<app>|Invalid procedure call or argument||55
+prenum 5|<app>|Invalid procedure call or argument||1000005
+predesc1001 1001|<app>|pre||1001001
+predescrt 11|<app>|Division by zero||1000011
+clear5 5|<app>|Invalid procedure call or argument||1000005
+onresume5 5|<app>|Invalid procedure call or argument||1000005
+div0 11|<app>|Division by zero||1000011
+div0then5 5|<app>|Division by zero||1000011
+sub5 5|MySrc|MyDesc|my.hlp|77
+sub1001 1001|MySrc|MyDesc|my.hlp|77
+resnextend 11|<app>|Division by zero||1000011
+handlerend 0||||0
+handlerexit 0||||0
+  after resume next: 0||||0
+handlerresumenext 0||||0
+nohandlerseterr 11|MySrc|MyDesc|my.hlp|77
+reraise 11|<app>|Division by zero||1000011
+reraiseother 1001|MySrc|MyDesc|my.hlp|77
+reraiseobj -2147221495|MySrc|MyDesc|my.hlp|77
+cls1 -2147220504|CErrK.Fail|custom failure|calc.hlp|1234
+cls2 11|<app>|Division by zero||1000011
+cls3 5|<app>|Division by zero||1000011
+cls4 91|<app>|Object variable or With block variable not set||1000091
+cls5 1001|<app>|plain number||1000091
+cls6 1002|<app>|plain number||1000091
+cls3clean 5|<app>|Invalid procedure call or argument||1000005
+cls3cleared 5|<app>|Invalid procedure call or argument||1000005
+clskeep 5|<app>|Invalid procedure call or argument||1000005
+clshandler 1003|<app>|Division by zero||1000011
+in h1 1234|MySrc|MyDesc|my.hlp|77
+UNHANDLED 5 Invalid procedure call or argument

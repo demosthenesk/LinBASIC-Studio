@@ -1,0 +1,59 @@
+e1 6 4
+e2 3 6 4
+e3 10 4
+e4 12 5
+e5 64 4
+nest 604 4
+nest2 406 4
+  P2 6 4 g=0
+p2 4
+  P2 6 0 g=4
+p2g 4
+  P2R 6 4 g=4
+p2r 104
+f2 64 4
+selfexpr 10
+self 6
+assign 4
+stmt 4
+call 4
+sub 4
+if new 4
+select new 4
+do 4
+do end 5
+for 11 4
+print 6  4 
+print2 4  6  4 
+chain 6 5
+set 4
+propget 9 4
+proplet 13
+with 6 4
+arr 6 4
+arrsub 4
+udt 6 4
+udtsub 4
+propsub 3
+var 8 4
+varsub 4
+udtvar 4
+both 1414 14
+two 6 6 4 4
+readg 6 4 4
+readg2 4
+fn 10 4
+q 6 4
+q 4
+iif 4 4
+lhs 0 6 2
+long 7 4
+cstr 64
+len 5
+err 5 0 4
+variant obj 6 4
+early 6 4
+early self 6
+early nest 604 4
+early late 604 4
+late early 604 4

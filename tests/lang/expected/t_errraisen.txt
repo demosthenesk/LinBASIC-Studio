@@ -1,0 +1,44 @@
+e1 6|<app>|||1000006
+e2 1001|<app>|given||1001001
+e3 60000|<app>|x||1060000
+e4 5|<app>|x||1000005
+e5 -2147221497|<app>|x||1000440
+e6 1001|S|Application-defined or object-defined error||1000095
+e7 1001|<app>|Application-defined or object-defined error|h.hlp|1000095
+e8 1001|<app>|Application-defined or object-defined error||1000095
+e9 1001|<app>|Application-defined or object-defined error||5
+e10 -2147221497|<app>|pre||1000440
+e11 60000|<app>|pre||1060000
+e12 1001|<app>|Division by zero||1001001
+e13 1001|<app>|Application-defined or object-defined error||55
+e14 -2147221497|S|Automation error
+Uninitialized object ||1000440
+e15 1001|<app>|Application-defined or object-defined error||1000095
+e16 5|<app>|||1000011
+e17 5|MySrc|x|my.hlp|77
+e18 5|MySrc|MyDesc|my.hlp|77
+e19 5|MySrc|MyDesc|my.hlp|77
+e20 -5|MySrc|MyDesc|my.hlp|77
+e21 5|MySrc|MyDesc|my.hlp|77
+e22 5|<app>|Invalid procedure call or argument||1000005
+e23 -2147467259|<app>|Automation error
+Unspecified error ||1000440
+e24 -2147467259|MySrc|MyDesc|my.hlp|77
+e25 1001|<app>|Application-defined or object-defined error||-1
+e26 5|<app>|Invalid procedure call or argument||1000005
+e27 1001|<app>|Application-defined or object-defined error||1000095
+e28 1001|MySrc|MyDesc||77
+e29 440|<app>|Automation error||1000440
+e30 746|<app>|Replacements too long||1000746
+e31 747|<app>|d||1000747
+e32 32767|<app>|d||1032767
+e33 65535|<app>|d||1065535
+e34 -2147220991|<app>|d||1000440
+e35 5|<app>|d||1000005
+e36 5|<app>|Invalid procedure call or argument||1000005
+e37 4097|<app>|Application-defined or object-defined error||1000095
+e38 1001|<app>|pre||1000005
+e39 5|<app>|Application-defined or object-defined error||1000095
+e40 1001|<app>|Invalid procedure call or argument||1000005
+e41 5|<app>|Automation error
+Uninitialized object ||1000440

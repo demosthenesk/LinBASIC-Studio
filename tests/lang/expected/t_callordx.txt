@@ -1,0 +1,19 @@
+c1 FB
+c2 LB
+c3 FLB
+c4 FLB
+c5 FB
+c6 FB
+c7 FB
+c8 FBX
+c9 LB
+c10 LF
+c11 FB
+c12 FB
+c13 LB
+c14 LB
+c15 SB
+c16 SB
+c17 FB 664
+c18 666
+c18 LFB

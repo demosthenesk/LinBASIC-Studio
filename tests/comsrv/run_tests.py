@@ -438,14 +438,10 @@ def t_racmgr(td):
 RA65 = os.path.join(HERE, 'ra65b')
 TEST_PW = 'Secret#65'                           # (the account of the tests' own servers, made in a temporary folder)
 CL_CALC, CL_DENY = '{8FADDAFE-D48D-4B36-89A0-C5E5984A9892}', '{F60D794D-0DCD-4678-8BAB-9497C82F14BE}'
-# the lines our runtime gives otherwise than VB6, for reasons of the whole language, not of Remote Automation
-RA_KNOWN = {
-    'RefTyped': "late-bound ByRef arguments: VB6 writes them back after the whole expression, LinBASIC right after the "
-                "call (the RefTyped line shows the new values; VB6 the old ones)",
-    'Twice v': "our Automation Manager on Linux converts a ByRef argument to the parameter's type; VB6's server "
-               "gives error 13 for a Variant holding an Integer passed to a ByRef Long",
-    'Fail3/Fail5': "Err.Raise in VB6 keeps the description / help context of an earlier error that was not cleared",
-}
+# the lines our runtime gives otherwise than VB6 (Phase 65 part 3: none left - the RefTyped line (late-bound ByRef
+# arguments in native code), Twice v (a ByRef parameter of another type: 13) and Fail3 / Fail5 (Err.Raise keeps what
+# Err has) are VB6's now)
+RA_KNOWN = {}
 
 
 def _ra_build(td, src_dir, vbp, name):
@@ -530,7 +526,7 @@ def t_ra(td):
         r = subprocess.run([cexe, 'local', 'x', 'rp'], cwd=cdir, env=dict(base_env, LBVC_REMOTE_REGISTRY=reg),
                            capture_output=True, text=True, timeout=120)
         p.wait(timeout=30)
-        ok &= _ra_compare('ra replay: the output of VB6\'s client', _ra_out(cdir, 'rp'), exp, ['RefTyped'])
+        ok &= _ra_compare('ra replay: the output of VB6\'s client', _ra_out(cdir, 'rp'), exp)
         # the requests VB6's client sent otherwise: only an array held in a Variant ByRef parameter (Bk's v), which
         # VB6 passes as VT_BYREF | VT_ARRAY of the caller's array, we as VT_BYREF | VT_VARIANT
         diffs = [l for l in open(log).read().splitlines() if l.startswith('call ')]
@@ -573,7 +569,7 @@ def t_ra(td):
             r = subprocess.run([cexe, 'local', 'x', f'lb{level}'], cwd=cdir, timeout=120, capture_output=True, text=True,
                                env=dict(base_env, LBVC_REMOTE_REGISTRY=reg, LBVC_RA_CREDENTIALS=cred))
             ok &= _ra_compare(f'ra lbautmgr level {level} ({time.time() - t0:.1f}s): the output of VB6\'s client with '
-                              'AUTMGR32', _ra_out(cdir, f'lb{level}'), exp, ['RefTyped', 'Twice v', 'Fail3', 'Fail5'])
+                              'AUTMGR32', _ra_out(cdir, f'lb{level}'), exp)
         # 3. the errors, with the client of part 1 (RaCli65) against VB6's outputs
         edir, eexe = _ra_build(td, os.path.join(HERE, 'rsf65', 'racli'), 'RaCli65.vbp', 'racli')
         E = os.path.join(HERE, 'expected', 'ra65b')
@@ -680,7 +676,7 @@ def t_dcom(td):
         p.terminate()
         p.wait(timeout=10)
         exp = open(os.path.join(HERE, 'expected', 'ra65b', 'out-dc2.txt'), encoding='cp1253').read().replace('\r', '')
-        ok = _ra_compare("dcom replay: the output of VB6's client", _ra_out(cdir, 'dc'), exp, ['RefTyped'])
+        ok = _ra_compare("dcom replay: the output of VB6's client", _ra_out(cdir, 'dc'), exp)
         lines = open(log).read().splitlines()
         # VB6's client's Obj(New Collection) went to the server (and failed there with 70, its callback refused);
         # ours refuses an object argument itself (70): that one call is not made

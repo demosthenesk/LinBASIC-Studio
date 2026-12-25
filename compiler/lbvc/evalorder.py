@@ -25,10 +25,20 @@ code with every optimization setting) and predicts every case of those experimen
 The tree is made of tuples:
     ('leaf', ev, node, method)            a call that is an event of its own (ev: its index)
     ('const', node) / ('var', node)       no event
+    ('rd', ev, node)                      a read of a variable that is an event of its own (Phase 65 part 3: in an
+                                          expression with a late-bound call; weighs as a variable)
     ('neg', e) / ('not', e)
     ('call', name, args, node, ev, method) a call with arguments; ev: its own event (or None)
     ('bin', op, l, r)                     op one of + - * / \\ Mod ^ & = Like And Or Xor
 The types of leaves, constants, variables and calls come from the callback tyof(node).
+
+(Phase 65 part 3, VB6 oracles VB-TESTS/DEV-65C o1-o4) late-bound calls (`late`: their events):
+* every mode: a Variant read (a read event of type Variant) operand of an operator is read when the operator runs,
+  after its other operand (`gv + o.Bump()` sees what Bump left; `gv + FL()` too, o4 r14).
+* native code: in a tree of Variant operators holding a late-bound call (with the late calls and their arguments) every
+  operand that is not such an operator, a late call or a Variant read - reads of typed variables, early-bound calls of
+  any type, non-Variant subtrees - is evaluated first, left to right; then the late calls in order (o3 b1-b50, o4
+  c1-c18). P-code: left to right.
 """
 
 FLOAT = {'Single', 'Double', 'Date'}
@@ -41,20 +51,21 @@ WIDEN = {('Integer', 'Long'), ('Byte', 'Integer'), ('Byte', 'Long'), ('Boolean',
 
 
 class Model:
-    def __init__(self, mode, handler, tyof, dll=(), builtins=(), reads=()):
+    def __init__(self, mode, handler, tyof, dll=(), builtins=(), reads=(), late=(), rds=()):
         """mode: 'pcode', 'noopt', 'fast' or 'adv' (Fast/Small with the overflow checks removed);
         handler: the procedure has an On Error statement; dll: the events that are calls of Declares; builtins: the
         id() of the nodes of calls of VBA's functions; reads: the events that are reads of variables"""
         self.mode, self.handler, self.tyof = mode, handler, tyof
         self.dll, self.builtins, self.reads = set(dll), set(builtins), set(reads)
+        self.late, self.rds = set(late), set(rds)
         self.su = mode in ('fast', 'adv') and not handler
         self.cache = {}
 
     # ------------------------------------------------------------ types
     def typ(self, e):
         k = e[0]
-        if k in ('leaf', 'const', 'var'):
-            return self.tyof(e[2] if k == 'leaf' else e[1])
+        if k in ('leaf', 'const', 'var', 'rd'):
+            return self.tyof(e[2] if k in ('leaf', 'rd') else e[1])
         if k == 'call':
             n = e[1]
             if n in CONV:
@@ -131,7 +142,7 @@ class Model:
         k = e[0]
         if k in ('leaf', 'const'):
             return 1
-        if k == 'var':                              # (VB6 exp1: Long k + Integer call + Integer call)
+        if k in ('var', 'rd'):                      # (VB6 exp1: Long k + Integer call + Integer call)
             return 2
         if k in ('neg', 'not'):
             return self.weight(e[1])
@@ -178,7 +189,7 @@ class Model:
     def leaves(self, e):
         """the events of e from left to right"""
         k = e[0]
-        if k == 'leaf':
+        if k in ('leaf', 'rd'):
             return [e[1]]
         if k == 'call':
             return [x for a in e[2] for x in self.leaves(a)] + ([e[4]] if e[4] is not None else [])
@@ -196,8 +207,10 @@ class Model:
         """(phase 1, Declares, phase 2): phase 1 is evaluated first (into temporaries), then the calls of Declares,
         then phase 2"""
         k = e[0]
-        if k == 'leaf':
-            return ([], [e[1]], []) if e[1] in self.dll else ([], [], [e[1]])
+        if self.late and self.mode != 'pcode' and self.is_vnode(e) and self.has_late(e):
+            return [], [], self.region(e)
+        if k in ('leaf', 'rd'):
+            return ([], [e[1]], []) if k == 'leaf' and e[1] in self.dll else ([], [], [e[1]])
         if k in ('const', 'var'):
             return [], [], []
         if k in ('neg', 'not'):
@@ -205,10 +218,14 @@ class Model:
         if k == 'call':
             if e[1] in TRANSPARENT and len(e[2]) == 1 and e[4] is None:
                 return self.order(e[2][0])
+            if self.mode == 'pcode' and e[4] is not None and e[4] in self.late:
+                # a late-bound call in P-code: its arguments in their place, from left to right (o4 c14)
+                return [], [], [x for a in e[2] for x in self.events(a)] + [e[4]]
             p1, pd, p2 = [], [], []
             for i, a in enumerate(e[2]):
                 if i < len(e[2]) - 1:
-                    lv = self.leaves(a)
+                    lv = self.region(a) if self.late and self.mode != 'pcode' and self.is_vnode(a) and \
+                        self.has_late(a) else self.leaves(a)
                     if id(e[3]) in self.builtins:   # a function of VBA reads a variable in its place (VB6 oracle
                         p1 += [x for x in lv if x not in self.reads]   # DEV-36 vas: o.F(p) & IIf(p > 0, ...) - p after F)
                         p2 += [x for x in lv if x in self.reads]
@@ -224,10 +241,16 @@ class Model:
             if e[4] is not None:
                 p2.append(e[4])
             return p1, pd, p2
+        if self.is_vread(e[2]) or self.is_vread(e[3]):   # a Variant read: when the operator runs
+            other = e[3] if self.is_vread(e[2]) else e[2]
+            a1, ad, a2 = ([], [], []) if self.is_vread(other) else self.order(other)
+            rs = [x[1] for x in (e[2], e[3]) if self.is_vread(x)]
+            return a1, ad, a2 + rs
         kd = self.kind(e)
         if kd == 'float':
             l1, ld, l2 = self.order(e[2])
-            return l1 + self.leaves(e[3]), ld, l2
+            rl = self.leaves(e[3])              # (the reads of the right operand: after the calls - o4 r3, r11, r21)
+            return l1 + [x for x in rl if x not in self.rds], ld, l2 + [x for x in rl if x in self.rds]
         native = self.mode != 'pcode'
         L, R = e[2], e[3]
         if kd == 'cy' and native and not (self.mode == 'adv' and not self.handler):
@@ -260,3 +283,52 @@ class Model:
         a1, ad, a2 = self.order(first)
         b1, bd, b2 = self.order(second)
         return a1 + b1, ad + bd, a2 + b2
+
+    # ------------------------------------------------------------ late-bound calls (Phase 65 part 3)
+    def is_late(self, e):
+        return (e[0] == 'leaf' and e[1] in self.late) or (e[0] == 'call' and e[4] is not None and e[4] in self.late)
+
+    def is_vread(self, e):
+        return e[0] == 'rd' and self.typ(e) == 'Variant'
+
+    def is_vop(self, e):
+        return (e[0] == 'bin' and self.typ(e) == 'Variant') or (e[0] in ('neg', 'not') and self.typ(e[1]) == 'Variant')
+
+    def is_vnode(self, e):
+        return self.is_vop(e) or self.is_late(e)
+
+    def has_late(self, e):
+        if self.is_late(e):
+            return True
+        if e[0] == 'bin' and self.is_vop(e):
+            return any(self.is_vnode(c) and self.has_late(c) for c in (e[2], e[3]))
+        if e[0] in ('neg', 'not') and self.is_vop(e):
+            return self.is_vnode(e[1]) and self.has_late(e[1])
+        return False
+
+    def region(self, e):
+        """native code: the events of a Variant tree with a late-bound call - its other operands first, left to right,
+        then the late calls and the Variant reads in the order the operators run"""
+        first, seq = [], []
+
+        def operand(c):
+            if self.is_vnode(c):
+                walk(c)
+            elif not self.is_vread(c):
+                first.extend(self.events(c))
+
+        def walk(x):
+            if self.is_late(x):
+                if x[0] == 'call':
+                    for a in x[2]:
+                        operand(a)
+                    seq.extend(a[1] for a in x[2] if self.is_vread(a))
+                seq.append(x[1] if x[0] == 'leaf' else x[4])
+                return
+            kids = (x[2], x[3]) if x[0] == 'bin' else (x[1],)
+            for c in kids:
+                operand(c)
+            seq.extend(c[1] for c in kids if self.is_vread(c))
+
+        walk(e)
+        return first + seq

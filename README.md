@@ -28,8 +28,18 @@
 > ProgID and CLSID its description (`VB_Description`), as VB6. On Windows, late-bound calls now pass their arguments
 > as VB6 does (a variable by reference with its own type, a Variant variable as a Variant, anything else by value; an
 > array never dimensioned as no array), and the classes of a server of LinBASIC Studio take named arguments, give
-> the help file and context of an error and check the number of arguments as VB6's (errors 449, 450, 451). See
-> [Remote Server Files and Remote Automation](#remote-server-files-and-remote-automation).
+> the help file and context of an error and check the number of arguments as VB6's (errors 449, 450, 451).
+> **Late binding and `Err.Raise` as VB6** (Phase 65 part 3, on every target): a variable given to a late-bound call
+> (an element of an array and a field of a Type too) is passed by reference - the member writes into it at once, the
+> same variable given twice is one, and what the member wrote stays when it fails; a ByRef parameter given a variable
+> of another type, or a Variant variable, is error 13, and a value is converted as VB6's late binding converts it
+> (Null is 13, `(obj)` is the object's default member). In native code the other operands of an expression with a
+> late-bound call are evaluated before the call, as VB6's native code does (`x = o.F(a) + a` adds the old `a`); in
+> P-code everything goes from left to right, and a variable is read in its place (also after an early-bound function
+> that changes it). `Err.Raise` takes what it leaves out from `Err` when that was not cleared (the description,
+> source, help file and context of an earlier error), and an error a server's member raises stays in the server's
+> `Err`. The Automation Manager of Linux and the servers of LinBASIC Studio give VB6's error 13 for a ByRef argument of
+> another type. See [Remote Server Files and Remote Automation](#remote-server-files-and-remote-automation).
 >
 > **2.1.12: DHTML Applications** (Phase 61): File → New Project → DHTML Application and Project → Add DHTML
 > Page, the DHTML Page Designer of VB6 - the page edited where it is shown (Qt WebEngine in design mode), the tree of
@@ -1797,6 +1807,10 @@ The whole VB6 language is compiled:
     or object-defined error".
   * `Err.Raise 0` (or a number above 65535) is error 5. An HRESULT becomes its VB error (`&H80070005`
     is 70) or "Automation error".
+  * `Err.Raise` takes the arguments it leaves out from `Err` when it was not cleared (by `Err.Clear`, an `On Error`
+    statement or leaving a handler): the description and source (also set to ""), the help file and a help context
+    other than 0 - `Err.Raise Err.Number` in a handler, or `Err.Raise 5` after an error, keeps the earlier texts. The
+    `Error` statement keeps nothing.
   * An endless recursion is a trappable "Out of stack space" (28).
   * ReDim / Erase of an array whose element was passed ByRef to the running procedure gives error 10.
   * A file already open can be opened again only in the same Input, Binary or Random mode. Kill or Name
@@ -4770,7 +4784,13 @@ Remote Automation, as VB6's `AUTMGR32.EXE`.
   cache folder). A port of its own - the window shows it - which clients of LinBASIC Studio name
   (`NetworkAddress` = `computer[port]`); VB6's clients always ask the endpoint mapper on port 135, which only a
   program with that right may answer: `lbautmgr --epmap` (or `--epmap-port N`, with port 135 redirected to N by
-  the administrator).
+  the administrator). The administrator can give that right to the manager's program alone:
+  `sudo setcap cap_net_bind_service=+ep <the lbautmgr program>` (`sudo setcap -r` takes it back; building the program
+  again drops it). VB6's client on Windows 7 64-bit reaches the Linux manager that way (tested): its results were
+  those it gets from VB6's own AUTMGR32 but for two lines - the Source of an argument of the wrong type, `Command$` of
+  the server - which the manager now gives as AUTMGR32 does (checked with LinBASIC Studio's client; the run with VB6's
+  client again is still to be done). The components it serves see `-Embedding` in `Command$`, as VB6's ActiveX EXE
+  started by COM.
 
 ```sh
 python3 -m lbstudio.automgr --port 4900 --users ~/.config/linbasic-studio/automation-manager-users --path ~/servers
@@ -6412,14 +6432,15 @@ network and no access to your desktop session or your screen.
   * a program that has a component compiled into it (one of your component projects it uses) creates that
     component's classes itself, even when the registry sends the class to another computer through Remote
     Automation or DCOM; `CreateObject(class, "SERVER")` always goes to that computer
-  * the Automation Manager of Linux: one call at a time (AUTMGR32 one thread for each client); a ByRef argument is
-    converted to the parameter's type (AUTMGR32 with VB6's server gives error 13 when the types differ); the policy
+  * the Automation Manager of Linux: one call at a time (AUTMGR32 one thread for each client); the policy
     *by ACL* works as *by Key*; VB6's clients reach it only through the endpoint mapper's port 135 (`--epmap`), which
-    needs a right Linux gives to the administrator; its texts and window are our own
-  * late binding: the values of ByRef arguments come back right after the call; VB6 writes them back after the whole
-    statement's expression (`x = o.F(a) + a` sees the old `a` in VB6)
-  * `Err.Raise` with a number alone: VB6 keeps the description and help context of an earlier error that was not
-    cleared, LinBASIC gives those of the new number
+    needs a right only the administrator can give (`setcap cap_net_bind_service`); its texts and window are our own
+  * native code: a String variable given to a late-bound call and read again in the same expression (`s & o.F(s)`
+    where F changes `s`, or a module String a late-bound member changes): VB6's native code reads the string the call
+    freed (garbage, often the call's own result); LinBASIC reads the value it had before the call
+  * native code without late binding: where a function changes a module variable that the same expression reads, the
+    moment VB6's native code reads it depends on its registers (Integer or Long, the optimization, On Error in the
+    procedure); LinBASIC may read it before or after the call where VB6 does the other (P-code: as VB6)
   * the texts of Client Registration and of the Remote Automation Connection Manager are our own; a package's
     `register.cmd` registers the remote servers with `reg.exe` instead of CLIREG32 (the same keys)
   * on Linux, ActiveX controls of other `.ocx` files and the OLE container control: they are a box with the

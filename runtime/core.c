@@ -443,6 +443,9 @@ static vbs pend_src, pend_desc, err_src, err_desc;
 static int pend_has_desc;
 static vb_i32 pend_ctx, err_ctx; static int pend_has_ctx;
 static vbs pend_hfile, err_hfile; static int pend_has_hfile;   /* Err.HelpFile: what Err.Raise gave, or "" */
+/* (Phase 65 part 3) Err's Description / Source set (by an error or the program) and not cleared since: Err.Raise
+   keeps them where its arguments are left out; pend_src_given: the pending error's Source as it is, "" too */
+static int err_desc_set, err_src_set, pend_src_given;
 
 #include "errors.inc"
 const char *vb_errtext(int n)
@@ -498,6 +501,7 @@ void vb_raise(vb_i32 number)
     if (!vb_errpend) trace_raise(number, __builtin_return_address(0));
     if (vb_errpend) return;                     /* the first error of a statement wins */
     vb_errpend = 1; pend_num = number; pend_has_desc = 0; pend_has_ctx = 0; pend_has_hfile = 0; vb_fpstore = 0;
+    pend_src_given = 0;
 }
 
 void vb_fpraise(vb_i32 number)
@@ -511,7 +515,7 @@ void vb_raise_full(vb_i32 number, vbs source, vbs description)
 {
     if (!vb_errpend) trace_raise(number, __builtin_return_address(0));
     if (vb_errpend) return;
-    vb_errpend = 1; pend_num = number; vb_fpstore = 0; pend_has_ctx = 0;
+    vb_errpend = 1; pend_num = number; vb_fpstore = 0; pend_has_ctx = 0; pend_src_given = 0;
     persist(&pend_src, source);
     persist(&pend_desc, description);
     pend_has_desc = 1;
@@ -598,7 +602,13 @@ static const char *hresult_text(vb_u32 h)
 }
 
 /* Err.Raise / the Error statement. flags: 1 Source given, 2 Description given, 4 HelpContext given,
- * 8 HelpFile given (vb_err_raise_hf) */
+ * 8 HelpFile given (vb_err_raise_hf), 16 the Error statement (a new error: nothing of Err is kept).
+ * (Phase 65 part 3) What Err.Raise leaves out comes from Err when it was not cleared (VB6 oracle VB-TESTS/DEV-65C o1
+ * t_errkeep, o3 e1-e41; the same in P-code and native code): the Description and the Source set since the last
+ * Err.Clear / On Error / Exit from a handler (by an error or the program; "" too), the HelpFile, a HelpContext other
+ * than 0. A Description or Source given ("" too) stays as it is. The HelpContext left 0: 1000440 for an HRESULT, else
+ * 1000000 + the number - but the default of the number (1000095 above VBA's) when the Description is the number's own
+ * text. A number 0 or above 65535 is error 5 and the arguments given are dropped (what Err has stays) */
 void vb_err_raise(vb_i32 number, vbs source, vbs description, vb_i32 ctx, vb_i32 flags)
 {
     vb_err_raise_hf(number, source, description, vb_stmp(0), ctx, flags & ~8);
@@ -607,27 +617,39 @@ void vb_err_raise_hf(vb_i32 number, vbs source, vbs description, vbs helpfile, v
 {
     if (vb_errpend) return;
     vb_i32 m = vb_mark();
+    int keep = !(flags & 16), autod = 0;
+    flags &= 15;
     vbs desc = description;
     if (number == 0 || number > 65535) {        /* not an error number: "Invalid procedure call" */
-        number = 5; flags &= ~2;
+        number = 5; flags = 0;
     } else if (number < 0) {
         vb_i32 v = hresult_vb((vb_u32)number);
         if (v) number = v;
-        else if (!(flags & 2)) {                /* "Automation error" and the system's text */
-            const char *t = hresult_text((vb_u32)number);
-            char buf[512];
-            snprintf(buf, sizeof buf, t ? "Automation error\n%s " : "Automation error", t ? t : "");
-            desc = vb_sfromutf8(buf); flags |= 2;
-        }
     }
+    vbs src = (flags & 1) ? source : keep && err_src_set ? vb_scopy(err_src) : vb_stmp(0);
+    int src_given = (flags & 1) || (keep && err_src_set);
+    if (flags & 2) desc = description;
+    else if (keep && err_desc_set) desc = vb_scopy(err_desc);
+    else if (number < 0) {                      /* "Automation error" and the system's text */
+        const char *t = hresult_text((vb_u32)number);
+        char buf[512];
+        snprintf(buf, sizeof buf, t ? "Automation error\n%s " : "Automation error", t ? t : "");
+        desc = vb_sfromutf8(buf);
+    } else {
+        desc = vb_sascii(errtext_pub(number)); autod = 1;
+    }
+    vbs hf = (flags & 8) ? helpfile : keep ? vb_scopy(err_hfile) : vb_stmp(0);
+    vb_i32 c = (flags & 4) ? ctx : keep ? err_ctx : 0;
+    if (!c) c = number < 0 ? 1000440 : autod ? vb_err_help_default(number) : 1000000 + number;
     vb_errpend = 1; pend_num = number; vb_fpstore = 0;
-    vb_sset(&pend_src, (flags & 1) ? source : vb_stmp(0));
-    vb_sset(&pend_desc, (flags & 2) ? desc : vb_sascii(errtext_pub(number)));
-    pend_has_desc = 1;
-    pend_ctx = (flags & 4) ? ctx : number < 0 ? 0 : vb_err_help_default(number);
+    vb_sset(&pend_src, src);
+    pend_src_given = src_given;
+    vb_sset(&pend_desc, desc);
+    pend_has_desc = 2;                          /* (an empty one stays empty) */
+    pend_ctx = c;
     pend_has_ctx = 1;
-    vb_sset(&pend_hfile, (flags & 8) ? helpfile : vb_stmp(0));
-    pend_has_hfile = (flags & 8) != 0;
+    vb_sset(&pend_hfile, hf);
+    pend_has_hfile = pend_hfile.len != 0 || (flags & 8);
     vb_release(m);
 }
 
@@ -727,14 +749,19 @@ void vb_err_take(vb_i32 erl)
     err_num = pend_num; err_erl = erl;
     if (pend_has_desc && (pend_desc.len || pend_has_desc == 2)) vb_sset(&err_desc, pend_desc);
     else vb_set_error_text(&err_desc, err_num);
-    if (pend_has_desc && pend_src.len) vb_sset(&err_src, pend_src);
+    if (pend_has_desc && (pend_src.len || pend_src_given)) vb_sset(&err_src, pend_src);
     else if (vb_project_title) { vb_i32 m = vb_mark(); vb_sset(&err_src, vb_sfromutf8(vb_project_title)); vb_release(m); }
     else { vb_i32 m = vb_mark(); vb_sset(&err_src, vb_app_exename()); vb_release(m); }
     err_ctx = pend_has_ctx ? pend_ctx : help_context(err_num);
     if (pend_has_hfile) vb_sset(&err_hfile, pend_hfile);
     else vb_sfree(&err_hfile);
-    pend_has_desc = 0; pend_has_ctx = 0; pend_has_hfile = 0;
+    pend_has_desc = 0; pend_has_ctx = 0; pend_has_hfile = 0; pend_src_given = 0;
+    err_desc_set = err_src_set = 1;
 }
+/* (Phase 65 part 3) an error leaving a component's member for its client (COM, the Automation Manager): it stays in
+   Err, as in VB6's server (VB6 RaSrv65: Fail(3)'s Err.Raise 5 keeps Fail(2)'s "Division by zero" - oracle
+   VB-TESTS/DEV-65B out-ra2) */
+void vb_err_leave_pending(void) { if (vb_errpend) vb_err_take(0); }
 vb_i32 vb_err_helpcontext(void) { return err_ctx; }
 void vb_err_set_helpcontext(vb_i32 n) { err_ctx = n; }
 vbs vb_err_helpfile(void) { vbs r = vb_stmp(err_hfile.len); if (err_hfile.len) memcpy(r.p, err_hfile.p, 2 * err_hfile.len); return r; }
@@ -748,14 +775,15 @@ void vb_err_clear(void)
 {
     err_num = 0; err_erl = 0; err_ctx = 0;
     vb_sfree(&err_desc); vb_sfree(&err_src); vb_sfree(&err_hfile);
+    err_desc_set = err_src_set = 0;
 }
 
 vb_i32 vb_err_number(void) { return err_num; }
 vbs vb_err_description(void) { vbs r = vb_stmp(err_desc.len); if (err_desc.len) memcpy(r.p, err_desc.p, 2 * err_desc.len); return r; }
 vbs vb_err_source(void) { vbs r = vb_stmp(err_src.len); if (err_src.len) memcpy(r.p, err_src.p, 2 * err_src.len); return r; }
 void vb_err_set_number(vb_i32 n) { err_num = n; }
-void vb_err_set_description(vbs s) { vb_sset(&err_desc, s); }
-void vb_err_set_source(vbs s) { vb_sset(&err_src, s); }
+void vb_err_set_description(vbs s) { vb_sset(&err_desc, s); err_desc_set = 1; }
+void vb_err_set_source(vbs s) { vb_sset(&err_src, s); err_src_set = 1; }
 vb_i32 vb_erl(void) { return err_erl; }
 
 /* the forms runtime: an error box like VB6 (a program started on its own), or the test robot,
@@ -1156,9 +1184,13 @@ void vb_project_theme(int t) { g_theme = t; }
 int vb_project_theme_get(void) { return g_theme; }
 const char *vb_argv0(void) { return g_argc > 0 ? g_argv[0] : "program"; }
 int vb_main_args(char ***argv) { *argv = g_argv; return g_argc; }   /* (the command line as main got it: lbvc --rdsd) */
+/* (Phase 65 part 3) Command$ of the components a host loads (the Automation Manager of Linux: "-Embedding", as COM
+   starts VB6's ActiveX EXE - oracle DEV-65 out-ra1 "Info: ..., [-Embedding]") */
+const char *vb_command_override;
 vbs vb_command(void)
 {
     char buf[4096]; size_t k = 0; buf[0] = 0;
+    if (vb_command_override) return vb_sfromutf8(vb_command_override);
     if (vbos_command_line(buf, (int)sizeof buf)) return vb_sfromutf8(buf);
     for (int i = 1; i < g_argc && k < sizeof buf - 2; i++) {
         if (i > 1) buf[k++] = ' ';

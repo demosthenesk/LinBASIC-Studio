@@ -78,5 +78,110 @@
  "t_arymove": "T_AryMove",
  "t_varptrudt": "T_VarPtrUdt",
  "t_vararg": "T_Vararg",
- "t_fpexpr": "T_FpExpr"
+ "t_fpexpr": "T_FpExpr",
+ "t_lateref": {
+  "sub": "T_LateRef",
+  "files": [
+   "CRefT.cls"
+  ]
+ },
+ "t_laterefn": {
+  "sub": "T_LateRef",
+  "file": "t_lateref.bas",
+  "files": [
+   "CRefT.cls"
+  ],
+  "order": "fast"
+ },
+ "t_laterefs": {
+  "sub": "T_LateRefS",
+  "files": [
+   "CRefT.cls",
+   "t_lateref.bas"
+  ]
+ },
+ "t_lateord": {
+  "sub": "T_LateOrd",
+  "files": [
+   "CLateOrd.cls"
+  ]
+ },
+ "t_lateordn": {
+  "sub": "T_LateOrd",
+  "file": "t_lateord.bas",
+  "files": [
+   "CLateOrd.cls"
+  ],
+  "order": "fast"
+ },
+ "t_lateordh": {
+  "sub": "T_LateOrdH",
+  "file": "t_lateord.bas",
+  "files": [
+   "CLateOrd.cls"
+  ],
+  "order": "fast"
+ },
+ "t_lateordx": {
+  "sub": "T_LateOrd",
+  "file": "t_lateord.bas",
+  "files": [
+   "CLateOrd.cls"
+  ],
+  "order": "noopt"
+ },
+ "t_callord": {
+  "sub": "T_CallOrd",
+  "files": [
+   "CCallOrd.cls"
+  ]
+ },
+ "t_callordn": {
+  "sub": "T_CallOrdL",
+  "file": "t_callord.bas",
+  "files": [
+   "CCallOrd.cls"
+  ],
+  "order": "fast"
+ },
+ "t_callordh": {
+  "sub": "T_CallOrdLH",
+  "file": "t_callord.bas",
+  "files": [
+   "CCallOrd.cls"
+  ],
+  "order": "fast"
+ },
+ "t_callordx": {
+  "sub": "T_CallOrdL",
+  "file": "t_callord.bas",
+  "files": [
+   "CCallOrd.cls"
+  ],
+  "order": "noopt"
+ },
+ "t_rdord": {
+  "sub": "T_RdOrd",
+  "files": [
+   "CRdOrd.cls"
+  ]
+ },
+ "t_errkeep": {
+  "sub": "T_ErrKeep",
+  "files": [
+   "CErrK.cls"
+  ]
+ },
+ "t_errraise": "T_ErrRaise",
+ "t_errraisen": {
+  "sub": "T_ErrRaise",
+  "file": "t_errraise.bas",
+  "order": "fast"
+ },
+ "t_latetype": {
+  "sub": "T_LateType",
+  "files": [
+   "CTypeT.cls"
+  ]
+ }
 }

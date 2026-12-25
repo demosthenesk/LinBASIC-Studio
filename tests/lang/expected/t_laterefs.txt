@@ -1,0 +1,3 @@
+str r a!
+strself ra!
+strafter r 2 a!

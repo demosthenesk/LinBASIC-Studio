@@ -899,9 +899,17 @@ static void invoke(entry *e, rn_rd *r, rn_buf *o)
     if (r->bad || !name) hr = r->bad ? 0x80070057u : 0x80020003u;   /* DISP_E_MEMBERNOTFOUND */
     else {
         /* the arguments in the program's order: the positional ones from the last of rgvarg, the named last */
-        for (uint32_t k = argc; k-- > (put ? 1u : named);) argv[n++] = wire[k];
+        /* (Phase 65 part 3) the arguments the client sent by reference (VT_BYREF: its variables; of a Variant:
+           VT_BYREF | VT_VARIANT) - a member of a class of the program applies VB6's rules to them (a ByRef parameter
+           of another type: 13 - VB6's server, "Twice v", oracle VB-TESTS/DEV-65B out-ra2) */
+        vb_u32 lrefs = 0, lvars = 0;
+        for (uint32_t k = argc; k-- > (put ? 1u : named);) {
+            if (n < 32 && (sent[k] & 0x4000)) { lrefs |= 1u << n; if ((sent[k] & 0xFFF) == VT_VARIANT) lvars |= 1u << n; }
+            argv[n++] = wire[k];
+        }
         if (!put) for (uint32_t k = named; k-- > 0;) { argv[n++] = wire[k]; names[nn++] = name_of(e, nid[k]) ? name_of(e, nid[k]) : ""; }
         if (put) argv[n++] = wire[0];
+        if (!nn) vb_lateref_set(n ? argv : 0, lrefs, lvars, 0);
         vb_i32 kind = (flags & 8) ? VBM_SET : (flags & 4) ? VBM_LET : (flags & 2) ? VBM_GET : VBM_METHOD;
         /* the number of arguments, as the IDispatch of VB6's server checks it (a member of a class of the program:
            its parameters): too few 449 (DISP_E_PARAMNOTOPTIONAL), arguments to a property without parameters 451
@@ -919,9 +927,15 @@ static void invoke(entry *e, rn_rd *r, rn_buf *o)
         }
         if (!hr) {
             cur_conn = e->conn;
+            vb_lateref_failed = 0;
             res = nn ? vb_late_on(e->o, name, kind, n, argv, nn, names) : vb_late_o(e->o, name, kind, n, argv);
-            if (vb_errpend) hr = 0x80020009u;
+            if (vb_errpend && vb_lateref_failed) {  /* (an argument refused: DispInvoke's HRESULT, as VB6's server) */
+                hr = vb_lateref_failed == 6 ? 0x8002000Au : 0x80020005u;
+                vb_err_clear_pending(); res = vb_v_empty();
+            } else if (vb_errpend) hr = 0x80020009u;
+            vb_lateref_failed = 0;
         }
+        vb_lateref_set(0, 0, 0, 0);
     }
     /* the EXCEPINFO of the error the member raised */
     vbs src = { 0, 0, 0 }, desc = { 0, 0, 0 }, hf = { 0, 0, 0 }; vb_i32 num = 0, ctx = 0;
@@ -929,7 +943,7 @@ static void invoke(entry *e, rn_rd *r, rn_buf *o)
     if (hr == 0x80020009u) {
         vb_err_pending_parts(&num, &src, &desc);
         vb_err_pending_helpinfo(&hf, &ctx);
-        vb_err_clear_pending();
+        vb_err_leave_pending();                 /* (it stays in the server's Err, as VB6's: Err.Raise keeps it) */
         has = 1;
         res = vb_v_empty();
     }
@@ -1114,6 +1128,7 @@ extern int vb_remote_off;
 int main(int argc, char **argv)
 {
     vb_init(argc, argv);
+    vb_command_override = "-Embedding";       /* (Command$ of the components: as COM starts VB6's ActiveX EXE) */
     vb_remote_off = 1;
     int port = 0, epmap = 0, epmap_port = 135;
     const char *portfile = 0;

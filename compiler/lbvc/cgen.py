@@ -2209,6 +2209,7 @@ class Compiler:
                         sym.autonew = self.autonew_of(t, v.type) if (v.type is not None and v.type.new) else None
                         sym.ext = self.ext_of(t, v.type)
                         sym.com_t = self.com_t_of(t, v.type)
+                        sym.decl_tname = (getattr(v.type, 'name', '') or '') if v.type is not None else ''
                         sym.std_t = std_t_of(t, v.type)
                         sym.withevents = getattr(v, 'withevents', False)
                         if sym.withevents:
@@ -4017,6 +4018,7 @@ class ProcGen:
         self.cls = getattr(sym, 'cls', None)
         self.handler = has_onerror(self.node.body)   # On Error in the procedure: the optimizer of VB6 keeps the order
         self.sched = {}               # id(node) -> [node, E, uses]: calls evaluated before (evalorder.py)
+        self._lread, self._rdevs, self._lateevs = False, set(), set()   # (Phase 65 part 3: late calls, ev_tree)
         self._brv = set()             # variables given to a call of the expression (ByRef): their reads are events
         self.xdepth = 0               # depth of expr(): 0 for an expression of the statement itself
         self.sched_ok = not os.environ.get('LBVC_ORDER_OFF')   # (to find a bug of the scheduler)
@@ -4140,7 +4142,7 @@ class ProcGen:
                                                   array=False, byref=False, storage='param')
                 self.locals[p.name.lower()].ismissing_ok = False
                 self.locals[p.name.lower()].ext = getattr(p, 'ext', None)
-                self.locals[p.name.lower()].com_t = getattr(p, 'com_t', None)
+                self.locals[p.name.lower()].com_t = getattr(p, 'com_t', None); self.locals[p.name.lower()].decl_tname = getattr(p, 'decl_tname', None)
                 self.locals[p.name.lower()].std_t = getattr(p, 'std_t', None)
                 continue
             if p.array:
@@ -4164,7 +4166,7 @@ class ProcGen:
                                                   storage='param', optional=p.optional)
             self.locals[p.name.lower()].ismissing_ok = p.optional and p.t == 'Variant'
             self.locals[p.name.lower()].ext = getattr(p, 'ext', None)
-            self.locals[p.name.lower()].com_t = getattr(p, 'com_t', None)
+            self.locals[p.name.lower()].com_t = getattr(p, 'com_t', None); self.locals[p.name.lower()].decl_tname = getattr(p, 'decl_tname', None)
             self.locals[p.name.lower()].std_t = getattr(p, 'std_t', None)
         # Out of stack space (28): an endless recursion is an error the program can trap, as in VB6
         prologue.append("{ char vb_sc; if ((char *)&vb_sc < vb_stack_lim) { vb_raise(28); goto vb_exit; } }")
@@ -4678,6 +4680,7 @@ class ProcGen:
                'inputb$', 'freefile', 'shell', 'doevents', 'createobject', 'getobject', 'loadpicture', 'timer',
                'now', 'getsetting', 'getallsettings', 'callbyname', 'curdir', 'curdir$', 'filelen', 'filedatetime',
                'getattr', 'err', 'erl', 'environ', 'environ$', 'loadresstring', 'loadresdata', 'loadrespicture'}
+    BYREF_FUNCS = {'strptr', 'varptr', 'objptr', 'varptrarray', 'varptrstringarray', 'callbyname', 'ismissing'}
     ORDER_OPS = {'=': '=', '<>': '=', '<': '=', '>': '=', '<=': '=', '>=': '=', 'LIKE': 'Like', 'IS': 'Like',
                  'AND': 'And', 'OR': 'Or', 'XOR': 'Xor', 'EQV': 'Xor', 'IMP': 'Xor', 'MOD': 'Mod'}
     CONST_KINDS = ('num', 'str', 'date', 'bool', 'empty', 'null', 'nothing', 'pre', 'addressof', 'filenum')
@@ -4690,8 +4693,11 @@ class ProcGen:
                 sy = self._lookup_quiet(n)
                 if sy is not None and sy.kind == 'var':
                     reads.append(i)
+        rd = getattr(self, '_rdevs', set())
+        reads += [i for i in sorted(rd) if i not in reads]
         return OrderModel('adv' if mode == 'fast' and noovf else mode, self.handler, self.otype,
-                          [i for i, n in enumerate(evs) if self.is_dll_call(n)], getattr(self, '_bcalls', ()), reads)
+                          [i for i, n in enumerate(evs) if self.is_dll_call(n)], getattr(self, '_bcalls', ()), reads,
+                          getattr(self, '_lateevs', ()), rd)
 
     def is_dll_call(self, node):
         """a call of a Declare (or of a type library's module): VB6 makes those first (evalorder.py)"""
@@ -4752,6 +4758,104 @@ class ProcGen:
         evs.append(node)
         return ('leaf', len(evs) - 1, node, method)
 
+    # (Phase 65 part 3) an expression with a late-bound call: its calls on Object / Variant (_lateevs) and the reads of
+    # its variables, elements of arrays and fields of Types as events of their own (_rdevs; evalorder.py, 'rd')
+    def _late_base(self, b, depth=0):
+        """is b an object VB6 calls late bound (As Object / Variant, what such a call gives)? A control of a form
+        (its type library: MSComm1.Input), a variable As Comp.Class of a component of the group (ext_progid) are
+        early bound in VB6"""
+        if b is None or depth > 8:
+            return False
+        if b.kind == 'withref':
+            wn = getattr(self, 'with_nodes', [])
+            return bool(wn) and self._late_base(wn[-1], depth + 1)
+        if b.kind == 'paren':
+            return self._late_base(b.e, depth + 1)
+        t = self.dry_type(b)
+        if t not in ('Object', 'Variant') or getattr(t, 'ext_progid', None):
+            return False
+        # what a control gives (MSRDC1.Resultset.RowCount: the control's type library types it) is early bound too
+        nm = b
+        for _ in range(12):
+            nm = nm.base if nm.kind == 'apply' else nm
+            if nm.kind == 'name':
+                # a variable As Object / Variant (not one As an interface of a type library: com_t - pa As
+                # Direct3DRMPickArray), a function giving one; the runtime's objects (Screen, App ...) are typed
+                # (a variable As CodeModule / As a class of a type library the runtime provides: early bound in VB6 -
+                # cm.Find(s, sl, ...) & sl reads the new sl, the add-in test t_addin125)
+                sy = self._lookup_quiet(nm)
+                dt = getattr(sy, 'decl_tname', None) if sy is not None and sy.kind == 'var' else None
+                if dt is not None and dt.lower().replace('vba.', '').replace('stdole.', '') not in ('', 'object', 'variant'):
+                    return False
+                return sy is not None and sy.kind != 'ctl' and not getattr(sy, 'com_t', None)
+            if nm.kind != 'member':
+                return True
+            u = self.unqual(nm)
+            if u.kind != 'member':
+                return True
+            bt = self.dry_type(u.base)
+            ci = self.c.classes.get(bt[2:]) if bt and is_obj(bt) and bt != 'Object' else None
+            if ci is not None and ci.is_form and u.name.lower() in ci.controls:
+                return False                     # (Form1.Text1, Me.MSComm1)
+            nm = u.base
+        return True
+
+    def _late_node_base(self, node):
+        """the object of a call node (o.M args, o.M(a), o(a)), or None"""
+        n = node
+        if n is not None and n.kind == 'call':
+            n = getattr(n, 'target', None)
+        if n is None or not hasattr(n, 'kind'):
+            return None
+        if n.kind == 'apply':
+            return n.base.base if n.base.kind == 'member' else n.base
+        if n.kind == 'member':
+            return n.base
+        return None
+
+    def _lleaf(self, node, evs, base):
+        r = self._leaf(node, evs, True)
+        if base is not None and self._late_base(base):
+            self.__dict__.setdefault('_lateevs', set()).add(r[1])
+        return r
+
+    def has_late_call(self, e):
+        """does e call a member of an Object / a Variant (late bound)?"""
+        evs = []
+        saved = (self._lread, self._rdevs, self._lateevs, self._brv)
+        self._lread, self._rdevs, self._lateevs, self._brv = False, set(), set(), set()
+        try:
+            self.ev_tree(e, evs)
+            return bool(self._lateevs)
+        finally:
+            self._lread, self._rdevs, self._lateevs, self._brv = saved
+
+    @staticmethod
+    def pure_const(a):
+        return a.kind in ('num', 'str', 'date', 'bool')
+
+    def lvalue_arg(self, x):
+        """an argument that is an element of an array or a field of a Type (the call gets it by reference)"""
+        if x.kind == 'apply' and x.base.kind == 'name' and x.args:
+            sy = self._lookup_quiet(x.base)
+            return sy is not None and sy.kind == 'var' and bool(sy.array)
+        if x.kind == 'member':
+            u = self.unqual(x)
+            if u.kind != 'member':
+                return False
+            if u.base.kind == 'withref':
+                return bool(self.withs) and is_udt(self.withs[-1].t)
+            bt = self.dry_type(u.base)
+            return bt is not None and is_udt(bt)
+        return False
+
+    def _rd(self, node, evs):
+        if self.otype(node) not in self.ORDER_TYPES or self.dry_type(node) not in self.ORDER_TYPES:
+            return ('var', node)
+        evs.append(node)
+        self.__dict__.setdefault('_rdevs', set()).add(len(evs) - 1)
+        return ('rd', len(evs) - 1, node)
+
     def _lookup_quiet(self, nm):
         try:
             return self.lookup(nm.name, nm, create=False)
@@ -4782,21 +4886,25 @@ class ProcGen:
             if u.kind == 'name':
                 return self.ev_name(e, u, evs)
             if u.base.kind == 'withref':
-                return ('var', e) if self.withs and is_udt(self.withs[-1].t) else self._leaf(e, evs, True)
+                if self.withs and is_udt(self.withs[-1].t):
+                    return self._rd(e, evs) if self._lread else ('var', e)
+                return self._lleaf(e, evs, u.base)
             if self.ev_count(u.base):
-                return self._leaf(e, evs, True)     # a.b().c: the whole chain is one event
+                return self._lleaf(e, evs, u.base)  # a.b().c: the whole chain is one event
             if u.base.kind == 'name' and self._lookup_quiet(u.base) is None:
                 if u.base.name.lower() == 'err':  # Err.Number ...: what the calls around it change, in its place
                     return self._leaf(e, evs, True)   # (VB6 oracle DEV-15/l_errord, native code)
                 return ('var', e)                # App.Path, an Enum's member
             bt = self.dry_type(u.base)
+            if bt is not None and is_udt(bt) and self._lread:
+                return self._rd(e, evs)          # (a field of a Type, read)
             if bt is None or is_udt(bt):         # Enum.Member, a field of a Type
                 return ('var', e)
-            return self._leaf(e, evs, True)
+            return self._lleaf(e, evs, u.base)
         if k == 'apply':
             return self.ev_apply(e, evs)
         if k == 'withref':
-            return ('var', e) if self.withs and is_udt(self.withs[-1].t) else self._leaf(e, evs, True)
+            return ('var', e) if self.withs and is_udt(self.withs[-1].t) else self._lleaf(e, evs, e)
         if k == 'new':
             return self._leaf(e, evs, False)
         if k == 'typeof':
@@ -4805,7 +4913,12 @@ class ProcGen:
 
     def ev_count(self, e):
         evs = []
-        self.ev_tree(e, evs)
+        saved = (self._lread, self._rdevs, self._lateevs)    # (the calls only, not part of the statement's tree)
+        self._lread, self._rdevs, self._lateevs = False, set(), set()
+        try:
+            self.ev_tree(e, evs)
+        finally:
+            self._lread, self._rdevs, self._lateevs = saved
         return len(evs)
 
     def ev_name(self, e, nm, evs):
@@ -4823,7 +4936,10 @@ class ProcGen:
         if sy.kind == 'const':
             return ('const', e)
         if self._brv and e is nm and sy.kind == 'var' and not sy.array and nm.name.lower() in self._brv:
-            return self._leaf(e, evs, False)     # a call may write it: its read is in VB6's order
+            # a call may write it: its read is in VB6's order
+            return self._rd(e, evs) if self._lread else self._leaf(e, evs, False)
+        if self._lread and e is nm and sy.kind == 'var' and not sy.array:
+            return self._rd(e, evs)
         return ('var', e)
 
     def byref_vars(self, e, out):
@@ -4850,49 +4966,58 @@ class ProcGen:
         u = self.unqual(e)
         base = u.base
         args = list(u.args or [])
-        def arg_tree(a):                         # a variable given to the call: the call's own (ByRef)
+        def arg_tree(a, byval=False):            # a variable given to the call: the call's own (ByRef)
             x = a.e if a is not None and a.kind == 'named' else a
+            if byval and self._lread:            # (a function of VBA: it reads the value - Phase 65 part 3)
+                return self.ev_tree(a, evs)
             if self._brv and x is not None and x.kind == 'name' and x.name.lower() in self._brv:
                 return ('var', a)
+            if self._lread and x is not None and self.lvalue_arg(x):
+                return ('var', a)                # (an element of an array, a field of a Type: ByRef too)
             return self.ev_tree(a, evs)
-        def call(name, ev, method):
-            ts = [arg_tree(a) for a in args]
-            return ('call', name, ts, e, self._leaf(e, evs, method)[1] if ev else None, method)
+        def call(name, ev, method, lbase=None, byval=False):
+            ts = [arg_tree(a, byval) for a in args]
+            return ('call', name, ts, e, (self._lleaf(e, evs, lbase) if lbase is not None else
+                                          self._leaf(e, evs, method))[1] if ev else None, method)
         if base.kind == 'name':
             sy = self._lookup_quiet(base)
             if sy is not None and sy.kind == 'var' and sy.array:
+                if args and self._lread:         # (an element read)
+                    return self._rd(e, evs)
                 return call('()', False, False) if args else ('var', e)
             if sy is not None and sy.kind == 'var' and sy.storage == 'ret':
                 return call(base.name.lower(), True, False)
             if sy is not None and sy.kind in ('proc', 'prop'):
                 return call(base.name.lower(), True, False)
             if sy is not None and sy.kind in ('var', 'me', 'formdefault') and is_obj(sy.t):
-                return call(base.name.lower(), True, True)
+                return call(base.name.lower(), True, True, base)
             if sy is not None:                   # a Variant holding an array, a control array, ...
                 return call('()', False, False)
             low = base.name.lower()
             if B.lookup(base.name, base.suffix) is not None:
                 if low in ('abs', 'cdbl', 'clng', 'cint', 'cdate', 'len') and len(args) == 1:
-                    return call(low, False, False)
+                    return call(low, False, False, byval=True)
                 self.__dict__.setdefault('_bcalls', set()).add(id(e))   # (evalorder.py: a function of VBA)
-                return call(low, low in self.SIDE_FX or low + '$' in self.SIDE_FX, False)
+                # (StrPtr(s), VarPtr(x): the variable itself; CallByName passes its arguments ByRef)
+                return call(low, low in self.SIDE_FX or low + '$' in self.SIDE_FX, False,
+                            byval=low not in self.BYREF_FUNCS)
             if self.form_builtin(base.name, base) or self.comp_global(base.name) is not None:
                 return call(low, True, True)
             return ('var', e)
         if base.kind == 'member':
             if self.ev_count(base.base) if base.base.kind != 'withref' else False:
-                return self._leaf(e, evs, True)
+                return self._lleaf(e, evs, base.base)
             bb = base.base
             if bb.kind == 'withref':
                 if self.withs and is_udt(self.withs[-1].t):
                     return call('()', False, False)
-                return call(base.name.lower(), True, True)
+                return call(base.name.lower(), True, True, bb)
             if bb.kind == 'name' and self._lookup_quiet(bb) is None:
                 return call(base.name.lower(), True, True)  # Printer.TextWidth(s), Clipboard.GetText()
             bt = self.dry_type(bb)
             if bt is not None and is_udt(bt):    # t.Arr(i): an element of an array in a Type
                 return call('()', False, False)
-            return call(base.name.lower(), True, True)
+            return call(base.name.lower(), True, True, bb)
         return self._leaf(e, evs, True)
 
     def hoistable(self, x):
@@ -4930,10 +5055,17 @@ class ProcGen:
         evs = []
         self._brv = self.byref_vars(e, set())
         self._bcalls = set()
+        self._lread, self._rdevs, self._lateevs = False, set(), set()
         try:
             tree = self.ev_tree(e, evs)
+            # a late-bound call, or a call in P-code: the reads are events too, in VB6's order (Phase 65 part 3: VB6
+            # P-code reads a variable in its place, from left to right - oracle VB-TESTS/DEV-65C o2, o4)
+            if self._lateevs or (evs and not self.native):
+                evs, self._bcalls, self._lread, self._rdevs, self._lateevs = [], set(), True, set(), set()
+                tree = self.ev_tree(e, evs)
         finally:
             self._brv = set()
+            self._lread = False
         if len(evs) < 2:
             return None
         self._dtc = {}
@@ -4964,8 +5096,16 @@ class ProcGen:
         rest of the statement"""
         evs = []
         self._bcalls = set()
-        tree = ('call', '()', [self.ev_tree(a, evs) for a in args], None, None, False) if args is not None \
-            else self.ev_tree(e, evs)
+        self._lread, self._rdevs, self._lateevs = False, set(), set()
+        try:
+            tree = ('call', '()', [self.ev_tree(a, evs) for a in args], None, None, False) if args is not None \
+                else self.ev_tree(e, evs)
+            if self._lateevs or (evs and not self.native):   # (Phase 65 part 3, as scheduled)
+                evs, self._bcalls, self._lread, self._rdevs, self._lateevs = [], set(), True, set(), set()
+                tree = ('call', '()', [self.ev_tree(a, evs) for a in args], None, None, False) if args is not None \
+                    else self.ev_tree(e, evs)
+        finally:
+            self._lread = False
         if not evs:
             return True
         self._dtc = {}
@@ -5861,6 +6001,17 @@ class ProcGen:
             return sy is not None and sy.kind == 'var' and not sy.array
         return self.late_byref_field(a, x)
 
+    def late_elem(self, a, x):
+        """an element of an array of the program, a(i) (not of a Type, an object or a fixed-length String), given to a
+        late-bound call: VB6 passes it by reference"""
+        if a is None or a.kind != 'apply' or a.base.kind != 'name' or not a.args or x.ptr is None or x.prop \
+                or x.fix or x.arr is not None or is_obj(x.t) or is_udt(x.t) or is_arr(x.t):
+            return False
+        if any(g is None or g.kind == 'named' for g in a.args):
+            return False
+        sy = self._lookup_quiet(a.base)
+        return sy is not None and sy.kind == 'var' and bool(sy.array)
+
     def late(self, b, name, args, node, kind, value=None, callfn=None):
         """late-bound call (Object, Variant, Collection)"""
         vals = []
@@ -5885,12 +6036,17 @@ class ProcGen:
             else:
                 args = self.order_named(b.t, name, args, node)
         back = []                                # ByRef: plain variables get the callee's value back
+        xelem = set()                            # (the arguments that are elements of arrays)
         owned = False                            # an object among the arguments: the callee may write a ByRef
         for i, a in enumerate(args):             # value over it (Solve(Text1)), so the arguments are copies
             if a is None:
                 vals.append('vb_v_missing()')
                 continue
             x = self.expr(a)
+            if a.kind == 'paren' and is_obj(x.t) and not callfn and not names:
+                # o.M((obj)): the value of the object, its default member (VB6: 438 if it has none - oracle
+                # VB-TESTS/DEV-65C o1 t_latetype)
+                x = E(f"vb_late_o({x.code}, \"\", VBM_GET, 0, 0)", 'Variant')
             vals.append(self.conv(x, 'Variant', a))
             if is_obj(x.t):
                 owned = True
@@ -5909,6 +6065,11 @@ class ProcGen:
                     back.append((i, x, a))
             elif self.late_byref_field(a, x):
                 back.append((i, x, a))
+            elif not callfn and self.late_elem(a, x):
+                # (Phase 65 part 3) an element of an array: VB6 passes it by reference too (o.RefSub a(1) changes a(1),
+                # oracle VB-TESTS/DEV-65C o1)
+                back.append((i, x, a))
+                xelem.add(i)
             elif x.arr is not None and (a.kind == 'name' or (callfn and a.kind == 'apply' and not a.args and
                                                              a.base.kind == 'name')):
                 # a dynamic array: the callee may give another one back (Winsock GetData b, vbArray + vbByte)
@@ -5979,20 +6140,43 @@ class ProcGen:
         else:
             # (Phase 65 part 2) the arguments that are variables: an object of another computer (Remote Automation,
             # DCOM on Linux) passes them by reference as VB6 does (VT_BYREF of their type, a Variant's VT_VARIANT)
-            refs = vars_ = 0
+            refs = vars_ = xr = xv = 0
+            ptrs = []
             for i, x, a in back:
                 if i < 32:
-                    refs |= 1 << i
+                    if i not in xelem:           # (the masks of Phase 65 part 2: objects of other computers)
+                        refs |= 1 << i
+                        if x.t == 'Variant' and x.arr is None:
+                            vars_ |= 1 << i
+                    # (Phase 65 part 3) every variable, and its address: a member of a class of the program takes it by
+                    # reference (an element of an array whose index has no call: its address once more)
+                    xr |= 1 << i
                     if x.t == 'Variant' and x.arr is None:
-                        vars_ |= 1 << i
-            if refs and is_obj(b.t):
-                call = f"vb_late_or({refs}u, {vars_}u, {b.code}, \"{sname}\", {kind}, {argv})"
-            elif refs:
-                call = f"vb_late_r({refs}u, {vars_}u, {b.code}, \"{sname}\", {kind}, {argv})"
+                        xv |= 1 << i
+                    if x.arr is None and not is_udt(x.t) and x.ptr is not None and (i not in xelem or self.pure(a)):
+                        ptrs.append((i, x.ptr))
+            pv = '0'
+            if ptrs:
+                self.ntmp += 1
+                pv = f"t{self.ntmp}"
+                self.decls.append(f"void *{pv}[{len(vals)}] = {{ 0 }};")
+                for i, p in ptrs:
+                    self.pre.append(f"{pv}[{i}] = (void *)({p});")
+            bn = self._late_node_base(node) if not self.dry else None
+            if bn is not None and not self._late_base(bn):
+                # (an object VB6 calls early bound - a control of a form: as before, no late-binding rules)
+                if refs and is_obj(b.t):
+                    call = f"vb_late_or({refs}u, {vars_}u, {b.code}, \"{sname}\", {kind}, {argv})"
+                elif refs:
+                    call = f"vb_late_r({refs}u, {vars_}u, {b.code}, \"{sname}\", {kind}, {argv})"
+                elif is_obj(b.t):
+                    call = f"vb_late_o({b.code}, \"{sname}\", {kind}, {argv})"
+                else:
+                    call = f"vb_late({b.code}, \"{sname}\", {kind}, {argv})"
             elif is_obj(b.t):
-                call = f"vb_late_o({b.code}, \"{sname}\", {kind}, {argv})"
+                call = f"vb_late_ox({refs}u, {vars_}u, {xr}u, {xv}u, {pv}, {b.code}, \"{sname}\", {kind}, {argv})"
             else:
-                call = f"vb_late({b.code}, \"{sname}\", {kind}, {argv})"
+                call = f"vb_late_rx({refs}u, {vars_}u, {xr}u, {xv}u, {pv}, {b.code}, \"{sname}\", {kind}, {argv})"
         if backs:
             self.ntmp += 1
             r = f"t{self.ntmp}"
@@ -7457,7 +7641,27 @@ class ProcGen:
         if sy is None or sy.kind != 'var' or not sy.array:
             return False
         if all(self.ev_count(a) == 0 for a in tg.args if a is not None):
-            return False
+            # (Phase 65 part 3) native code with a late-bound call in v: the indices first (a2(i) = o.RefT(i) stores
+            # into a2(1) - oracle VB-TESTS/DEV-65C o1n "lhs"; P-code: a2(2))
+            idx = [a for a in tg.args if a is not None and not self.pure_const(a)]
+            if not (self.native and idx and self.has_late_call(st.value)):
+                return False
+            snap, keys = self.snapshot(), []
+            try:
+                if self.hoist_events(idx, range(len(idx)), keys):
+                    target = self.lvalue(tg)
+                    value = self.expr(st.value)
+                    if target is not None:
+                        self.assign_to(target, value, st)
+                        return True
+                self.rollback(snap)
+                return False
+            except BaseException:
+                self.rollback(snap)
+                raise
+            finally:
+                for k in keys:
+                    self.sched.pop(k, None)
         mode, nobounds = self.c.order[0], self.c.order[2]
         snap, keys = self.snapshot(), []
         try:
@@ -7688,6 +7892,7 @@ class ProcGen:
                 sym = self.new_local(v.name, t, v, static=static)
                 sym.ext = self.c.ext_of(t, v.type)
                 sym.com_t = self.c.com_t_of(t, v.type)
+                sym.decl_tname = (getattr(v.type, 'name', '') or '') if v.type is not None else ''
                 sym.std_t = std_t_of(t, v.type)
                 if v.type is not None and v.type.new:
                     sym.autonew = self.c.autonew_of(t, v.type)
@@ -7703,6 +7908,7 @@ class ProcGen:
             sym = self.new_local(v.name, t, v, array=True, ndims=len(v.dims) if v.dims else None, static=static)
             sym.fixlen = fixlen
             sym.com_t = self.c.com_t_of(t, v.type)       # (Dim s(9) As DirectDrawSurface7: s(i).Blt early bound)
+            sym.decl_tname = (getattr(v.type, 'name', '') or '') if v.type is not None else ''
             if v.type is not None and v.type.new:
                 sym.autonew = self.c.autonew_of(t, v.type)   # Dim a(3) As New C: each element is made when it is used
             sym.fixed_local = bool(v.dims)
@@ -8352,7 +8558,7 @@ class ProcGen:
         self.emit("vb_dbg_stop(&vb_dbgf); if (vb_dbgf.jump < 0) goto vb_ec_swap;" if self.c.debug else "vb_stop();")
 
     def s_errorstmt(self, st):
-        self.emit(f"vb_err_raise({self.conv(self.expr(st.number), 'Long', st)}, vb_stmp(0), vb_stmp(0), 0, 0);")
+        self.emit(f"vb_err_raise({self.conv(self.expr(st.number), 'Long', st)}, vb_stmp(0), vb_stmp(0), 0, 16);")   # (16: nothing of Err kept)
 
     def s_randomize(self, st):
         if st.seed is None:
@@ -8658,14 +8864,23 @@ class ThunkGen:
         if pa:                                      # ParamArray: the arguments from there on, as an array
             params = params[:-1]
         nreq = sum(1 for p in params if not p.optional)
+        if params:
+            # (Phase 65 part 3) a late-bound call (or a client of COM / of the Automation Manager): which arguments are
+            # variables (lr_r; lr_v: Variant variables) and their addresses (lr_p) - VB6's rules for them below
+            decls.append("vb_u32 lr_r = 0, lr_v = 0; void *const *lr_p = 0; "
+                         "int lr = vb_lateref_take(argv, &lr_r, &lr_v, &lr_p); (void)lr_p;")
         for i, p in enumerate(params):
             et = p.t[2:] if p.array and is_arr(p.t) else p.t
+            bit = f"{1 << i if i < 32 else 0}u"
             if p.array and not is_udt(et) and not is_obj(et) and not (is_udt(m.rt or '') and not self.c.rec_ok(m.rt)):
                 # an array (ByRef a() As Byte, late bound: With ucScreen: .UpdatePalette(GetGlobalPalette()) - fafalone's
                 # Lems64 was error 13): the Variant's own array (ByRef: what the member does to it stays there); an
                 # array of another type is converted (a copy)
                 t, vt = f"a{i}", vt_of(et)
                 decls.append(f"vbarr {t} = {{ 0 }}; vbarr *{t}p = &{t};")
+                # a variable of the program (late binding): an array of this very type, not one in a Variant (VB6: 13)
+                pre.append(f"if (lr && argc > {i} && (lr_r & {bit}) && ((lr_v & {bit}) || !((argv[{i}].vt & VT_ARRAY) "
+                           f"&& (argv[{i}].vt & 0xFFF) == {vt}))) return vb_lateref_fail(13);")
                 pre.append(f"if (argc > {i} && (argv[{i}].vt & VT_ARRAY) && (argv[{i}].vt & 0xFFF) == {vt} && "
                            f"argv[{i}].u.a) {t}p = argv[{i}].u.a; "
                            f"else if (argc > {i} && vb_isarray(argv[{i}])) vb_v2arr(argv[{i}], &{t}, {vt}); "
@@ -8694,27 +8909,52 @@ class ThunkGen:
                 v, dflt_t = default_of(p.t)
                 dflt = '((vbobj)0)' if is_obj(p.t) else self.c.const_code(v, dflt_t)
             dv = pg.conv(E(dflt, dflt_t), p.t) if not is_obj(p.t) else dflt
-            val = f"({present} ? {pg.conv(E(f'argv[{i}]', 'Variant'), p.t)} : {dv})"
+            conv = pg.conv(E(f'argv[{i}]', 'Variant'), p.t)
+            if p.t == 'Byte':                    # (late binding: VariantChangeType makes True 255)
+                conv = f"((lr && argv[{i}].vt == VT_BOOL) ? (vb_u8)(vb_v2l(argv[{i}]) & 255) : {conv})"
+            val = f"({present} ? {conv} : {dv})"
+            vt = vt_of(p.t)
+            # a value given by late binding to a typed parameter: Null, an Error value - VB6's 13; an object parameter
+            # takes only an object (Nothing too)
+            latechk = ""
+            if p.t != 'Variant':
+                latechk = (f"if (lr && {present}) {{ vb_i32 lre = vb_lateref_vt(argv[{i}], {vt}); "
+                           + (f"if (!lre && argv[{i}].vt != VT_DISPATCH && argv[{i}].vt != 13) lre = 13; "
+                              if is_obj(p.t) else "")
+                           + "if (lre) return vb_lateref_fail(lre); }")
             if p.byval:
+                if latechk:
+                    pre.append(latechk)
                 cargs.append(val)
             elif p.t == 'Variant':
                 t = f"a{i}"
                 decls.append(f"vbvar {t} = {{0}};")
                 dfv = pg.conv(E(dflt, dflt_t), 'Variant')
                 pre.append(f"if ({present}) {t}p = &argv[{i}]; else {{ vb_vset(&{t}, {dfv}); {t}p = &{t}; }}")
+                # a Variant variable of the program: the variable itself (VB6: VT_BYREF | VT_VARIANT)
+                pre.append(f"if (lr && argc > {i} && (lr_r & {bit}) && (lr_v & {bit}) && lr_p && lr_p[{i}]) "
+                           f"{t}p = (vbvar *)lr_p[{i}];")
                 decls.append(f"vbvar *{t}p;")
+                post.append(f"if (argc > {i} && {t}p != &argv[{i}] && {t}p != &{t}) vb_vset(&argv[{i}], *{t}p);")
                 post.append(f"vb_vfree(&{t});")
                 cargs.append(f"{t}p")
             else:
                 t = f"a{i}"
-                decls.append(f"{ctype(p.t)} {t} = {zero(p.t)};")
-                pre.append(pg.store_code(E(t, p.t, ptr=f"&{t}"), E(val, p.t), None))
+                decls.append(f"{ctype(p.t)} {t} = {zero(p.t)}; {ctype(p.t)} *{t}p = &{t};")
+                own = pg.store_code(E(t, p.t, ptr=f"&{t}"), E(val, p.t), None)
+                # a variable of the program given by late binding: one of this very type (not a Variant, VB6: 13),
+                # by reference - the member writes into it (an element of a class: of that class)
+                cls_chk = f"(void){conv}; if (vb_errpend) return vb_lateref_fail(0); " if is_obj(p.t) and p.t != 'Object' else ""
+                pre.append(f"if (lr && argc > {i} && (lr_r & {bit})) {{ if ((lr_v & {bit}) || argv[{i}].vt != {vt}) "
+                           f"return vb_lateref_fail(13); {cls_chk}"
+                           f"if (lr_p && lr_p[{i}]) {t}p = ({ctype(p.t)} *)lr_p[{i}]; else {{ {own} }} }} "
+                           f"else {{ {latechk} {own} }}")
                 # ByRef: the new value goes back to the caller's argument (Cancel = True in an event)
-                post.append(f"if (argc > {i}) vb_vset(&argv[{i}], {pg.conv(E(t, p.t), 'Variant')});")
+                post.append(f"if (argc > {i}) vb_vset(&argv[{i}], {pg.conv(E(f'(*{t}p)', p.t), 'Variant')});")
                 c = udt_free_code(p.t, '&' + t)
                 if c:
                     post.append(c)
-                cargs.append(f"&{t}")
+                cargs.append(f"{t}p")
         if pa:
             n = len(params)
             decls.append("vbarr pa = { 0 };")
@@ -8723,11 +8963,15 @@ class ThunkGen:
             cargs.append("&pa")
         call = f"{m.cname}({', '.join(cargs)})"
         too_many = "" if pa else f" || argc > {len(params)}"
+        if params:                              # (late binding: an argument that could not be converted - VB6's
+            pre.append("if (lr && vb_errpend) return vb_lateref_fail(0);")   # DispInvoke does not call the member)
         body = decls + [f"if (argc < {nreq}{too_many}) {{ vb_raise(450); return vb_v_empty(); }}"] + pre
         if self.c.ctx and not self.ci.is_form:   # the call runs in the copy of the server the object belongs to
             body.insert(len(decls), "void *lb_sv = vb_ctx_enter(self, &LB_CTX);")
             body[len(decls) + 1] = body[len(decls) + 1].replace("{ vb_raise(450); return vb_v_empty(); }",
                                                                   "{ vb_raise(450); vb_ctx_end(&LB_CTX, lb_sv); return vb_v_empty(); }")
+            for k in range(len(decls) + 2, len(body)):   # (an argument refused: out of the copy too)
+                body[k] = body[k].replace("return vb_lateref_fail(", "return vb_ctx_end(&LB_CTX, lb_sv), vb_lateref_fail(")
             post = post + ["vb_ctx_end(&LB_CTX, lb_sv);"]
         if not params and not pa and m.rt and (is_obj(m.rt) or m.rt in ('Object', 'Variant')) and not self.c.ctx:
             # x.Items(1) late bound, Items without parameters: its object's default member gets them, as VB6

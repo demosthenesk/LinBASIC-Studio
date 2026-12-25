@@ -512,6 +512,60 @@ vbvar vb_late_r(vb_u32 refs, vb_u32 vars, vbvar target, const char *name, vb_i32
     vb_late_refmask = vb_late_varmask = 0;
     return r;
 }
+/* (Phase 65 part 3) VB6 passes a variable to a late-bound call by reference (VT_BYREF of its own type, a Variant's
+   VT_BYREF | VT_VARIANT, an element of an array and a field of a Type too): the member of a class of VB6 writes into
+   the variable itself - at once, the same variable twice is one, and what it wrote stays there when it fails (oracle
+   VB-TESTS/DEV-65C o1). A ByRef parameter of another type than the variable's, or any typed one given a Variant
+   variable, is error 13. The entry point of a member of a class of the program (cgen ThunkGen) takes what the call
+   says about argv here (vb_lateref_take), once: the addresses of the variables (ptrs: the program's own calls; 0 for a
+   client of COM / of the Automation Manager, whose values come back in argv) */
+static struct { vbvar *argv; vb_u32 refs, vars; void *const *ptrs; } lateref;
+void vb_lateref_set(vbvar *argv, vb_u32 refs, vb_u32 vars, void *const *ptrs)
+{
+    lateref.argv = argv; lateref.refs = refs; lateref.vars = vars; lateref.ptrs = ptrs;
+}
+int vb_lateref_take(vbvar *argv, vb_u32 *refs, vb_u32 *vars, void *const **ptrs)
+{
+    if (!argv || lateref.argv != argv) { *refs = *vars = 0; *ptrs = 0; return 0; }
+    *refs = lateref.refs; *vars = lateref.vars; *ptrs = lateref.ptrs;
+    lateref.argv = 0;
+    return 1;
+}
+/* a value given to a parameter of type vt by late binding (VB6's class: VariantChangeType): Null and an Error value
+   are error 13 (not 94); 0: it can be converted as usual */
+vb_i32 vb_lateref_vt(vbvar v, vb_i32 vt)
+{
+    if (vt == VT_VARIANT) return 0;
+    if (v.vt == VT_NULL) return 13;
+    if (v.vt == VT_ERROR && !vb_ismissing(v)) return 13;
+    return 0;
+}
+/* an argument a member's entry point cannot take (the checks above, or its conversion failed): VB6's DispInvoke fails
+   before the member runs - DISP_E_TYPEMISMATCH / DISP_E_OVERFLOW to a client of COM or of the Automation Manager, which
+   raises the error itself (its own Source: VB6 RaCli65b "Twice v: 13 RaCli65b"); n 0: the error pending */
+vb_i32 vb_lateref_failed;
+vbvar vb_lateref_fail(vb_i32 n)
+{
+    if (n) vb_raise(n);
+    vb_lateref_failed = vb_err_number_pending();
+    return vb_v_empty();
+}
+vbvar vb_late_ox(vb_u32 refs, vb_u32 vars, vb_u32 xrefs, vb_u32 xvars, void *const *ptrs, vbobj o, const char *name,
+                 vb_i32 kind, vb_i32 argc, vbvar *argv)
+{
+    vb_lateref_set(argc > 0 ? argv : 0, xrefs, xvars, ptrs);
+    vbvar r = vb_late_or(refs, vars, o, name, kind, argc, argv);
+    lateref.argv = 0;
+    return r;
+}
+vbvar vb_late_rx(vb_u32 refs, vb_u32 vars, vb_u32 xrefs, vb_u32 xvars, void *const *ptrs, vbvar target, const char *name,
+                 vb_i32 kind, vb_i32 argc, vbvar *argv)
+{
+    vb_lateref_set(argc > 0 ? argv : 0, xrefs, xvars, ptrs);
+    vbvar r = vb_late_r(refs, vars, target, name, kind, argc, argv);
+    lateref.argv = 0;
+    return r;
+}
 /* named arguments of an object of another computer (racli.c, dcomcli.c on Linux) */
 vbvar (*vb_remote_named)(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, vb_i32 nn,
                          const char *const *names, int *done);
