@@ -1,0 +1,47 @@
+start
+== open: DataMember, DataSource
+  before state=0
+  getdatamember []
+  ! datasource: -2147352567 [Provider] Exception occurred.
+  after set: state=0 listeners=0
+  (closed)
+  close
+  ! close: 3704 [ADODB.Recordset] Operation is not allowed when the object is closed.
+  closed: listeners=0
+== open: member adors (an ADO Recordset)
+  getdatamember [adors]
+  state=1
+  row 1: String:one
+  row 2: String:two
+== open: member main
+  getdatamember [main]
+  ! datasource main: -2147352567 [Provider] Exception occurred.
+  ! first: 3704 [ADODB.Recordset] Operation is not allowed when the object is closed.
+  released: listeners=0
+== errors
+-- member raise
+  getdatamember [raise]
+  ! datasource: 5001 [CSrc] no such member
+  state=0
+-- member nothing
+  getdatamember [nothing]
+  state=0
+-- member string
+  getdatamember [string]
+  ! datasource: -2147352567 [Provider] Exception occurred.
+  state=0
+-- member nosuch
+  getdatamember [nosuch]
+  state=0
+== BindingCollection
+  getdatamember []
+  t=/
+  let name Annie
+  t=Annie osp=3: [1|Anna|1/5/1990] [2|Bill|23/11/1985] [3|Cleo|14/2/2001]
+    osp.poke 1,2 String:Ann
+    osp.poke done
+  poked t=Annie
+  getdatamember [fresh]
+  fresh t=Annie
+  released listeners=0
+end

@@ -1,0 +1,83 @@
+start
+form load
+  (src1 made)
+  src1 getdatamember [main]
+    (osp1 made)
+    osp1.addOLEDBSimpleProviderListener False
+  willmove 10 [||] changed=False/False
+  movecomplete 10 [||]
+  willmove 10 [||] changed=False/False
+  movecomplete 10 [||]
+refreshed [Anna|1/5/1990|1] rs=Recordset count=3 cursor=2
+DataGrid1 cols=3 ID=1 Name=Anna Born=1/5/1990 row=0 approx=3
+flex 4x4: [ID|Name|Born] [1|Anna|1/5/1990] [2|Bill|23/11/1985] [3|Cleo|14/2/2001]
+list text=[] bound=[]
+step 1 [Anna|1/5/1990|1]
+  willmove 13 [Anna|1/5/1990|1] changed=False/False
+  movecomplete 13 [Anna|1/5/1990|1]
+after movenext [Bill|23/11/1985|2] DataGrid1 cols=3 ID=2 Name=Bill Born=23/11/1985 row=1 approx=3
+flex 4x4: [ID|Name|Born] [1|Anna|1/5/1990] [2|Bill|23/11/1985] [3|Cleo|14/2/2001]
+step 2 [Bill|23/11/1985|2]
+edited changed=True editmode=0
+  willmove 13 [Billy|23/11/1985|2] changed=True/False
+    osp1.setVariant 2,2,0 String:Billy
+  movecomplete 13 [Billy|23/11/1985|2]
+after movenext [Cleo|14/2/2001|3]
+  willmove 14 [Cleo|14/2/2001|3] changed=False/False
+  movecomplete 14 [Cleo|14/2/2001|3]
+back [Billy|23/11/1985|2] osp=3: [1|Anna|1/5/1990] [2|Billy|23/11/1985] [3|Cleo|14/2/2001]
+DataGrid1 cols=3 ID=2 Name=Billy Born=23/11/1985 row=1 approx=3
+step 3 [Billy|23/11/1985|2]
+  willmove 10 [Billy|23/11/1985|2] changed=False/False
+    osp1.insertRows 4,1
+  willchangerecord 1 [Billy|23/11/1985|2]
+  recordchangecomplete 1 [Billy|23/11/1985|2]
+  movecomplete 10 [Billy|23/11/1985|2]
+addnew [||] editmode=0
+update [Dora||] count=4 osp=4: [1|Anna|1/5/1990] [2|Billy|23/11/1985] [3|Cleo|14/2/2001] [||]
+DataGrid1 cols=3 ID= Name= Born= row=3 approx=4
+step 4 [Dora||]
+  willmove 12 [Dora||] changed=True/False
+    osp1.setVariant 4,2,0 String:Dora
+  movecomplete 12 [Dora||]
+    osp1.deleteRows 1,1
+  willchangerecord 2 [Anna|1/5/1990|1]
+  recordchangecomplete 2 [Anna|1/5/1990|1]
+deleted [Anna|1/5/1990|1]
+  willmove 13 [Anna|1/5/1990|1] changed=False/False
+  movecomplete 13 [Anna|1/5/1990|1]
+  willmove 13 [Billy|23/11/1985|2] changed=False/False
+  movecomplete 13 [Billy|23/11/1985|2]
+next [Billy|23/11/1985|2] osp=3: [2|Billy|23/11/1985] [3|Cleo|14/2/2001] [|Dora|]
+DataGrid1 cols=3 ID=2 Name=Billy Born=23/11/1985 row=0 approx=3
+step 5 [Billy|23/11/1985|2]
+    osp1.poke 1,2 String:Zed
+    osp1.poke done
+poked [Zed|23/11/1985|2] DataGrid1 cols=3 ID=2 Name=Zed Born=23/11/1985 row=0 approx=3
+  willmove 12 [Zed|23/11/1985|2] changed=False/False
+  movecomplete 12 [Zed|23/11/1985|2]
+first [Zed|23/11/1985|2] DataGrid1 cols=3 ID=2 Name=Zed Born=23/11/1985 row=0 approx=3
+flex 4x4: [ID|Name|Born] [1|Anna|1/5/1990] [2|Bill|23/11/1985] [3|Cleo|14/2/2001]
+list text=[] bound=[]
+step 6 [Zed|23/11/1985|2]
+  (src2 made)
+  src2 getdatamember [main]
+    (osp2 made)
+class bound DataGrid2 cols=1 ! 7005 Rowset not available
+  ! 7005 Rowset not available
+step 7 [Zed|23/11/1985|2]
+  (src3 made)
+  src3 getdatamember [main]
+    (osp3 made)
+    osp3.addOLEDBSimpleProviderListener False
+text3 [Anna]
+text3 moved [Bill]
+    osp3.setVariant 2,2,0 String:Bob
+text3 back [Anna] osp=3: [1|Anna|1/5/1990] [2|Bob|23/11/1985] [3|Cleo|14/2/2001]
+step 8 [Zed|23/11/1985|2]
+form unload [Zed|23/11/1985|2]
+    osp1.removeOLEDBSimpleProviderListener False
+  (src1 ends)
+  (src2 ends)
+    osp3.removeOLEDBSimpleProviderListener False
+  (src3 ends)

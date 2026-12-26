@@ -1,0 +1,1406 @@
+start
+== connection
+  (src1 made)
+  state=1 provider=MSDAOSP.1 mode=0 loc=2
+  src1 getdatamember [main]
+    (osp1 made)
+    osp1.getRowCount -> 3
+    osp1.getColumnCount -> 3
+    osp1.isAsync -> 0
+    osp1.addOLEDBSimpleProviderListener False
+    osp1.getColumnCount -> 3
+    osp1.getRWStatus -1,1 -> 0
+    osp1.getVariant 0,1,1 -> String:ID
+    osp1.getRWStatus -1,2 -> 1
+    osp1.getVariant 0,2,1 -> String:Name
+    osp1.getRWStatus -1,3 -> 1
+    osp1.getVariant 0,3,1 -> String:Born
+    osp1.getRWStatus -1,1 -> 0
+    osp1.getRWStatus -1,2 -> 1
+    osp1.getRWStatus -1,3 -> 1
+    osp1.getRWStatus -1,1 -> 0
+    osp1.getVariant 0,1,1 -> String:ID
+    osp1.getRWStatus -1,2 -> 1
+    osp1.getVariant 0,2,1 -> String:Name
+    osp1.getRWStatus -1,3 -> 1
+    osp1.getVariant 0,3,1 -> String:Born
+    osp1.getRWStatus -1,1 -> 0
+    osp1.getVariant 0,1,1 -> String:ID
+    osp1.getRWStatus -1,2 -> 1
+    osp1.getVariant 0,2,1 -> String:Name
+    osp1.getRWStatus -1,3 -> 1
+    osp1.getVariant 0,3,1 -> String:Born
+  source=main active=False
+    osp1.getRWStatus -1,1 -> 0
+    osp1.getVariant 0,1,1 -> String:ID
+    osp1.getRWStatus -1,2 -> 1
+    osp1.getVariant 0,2,1 -> String:Name
+    osp1.getRWStatus -1,3 -> 1
+    osp1.getVariant 0,3,1 -> String:Born
+  state=1 cursor=2 lock=3 loc=2 count=3 fields=3
+  field ID type=12 size=16 attr=72 prec=255 scale=255
+  field Name type=12 size=16 attr=76 prec=255 scale=255
+  field Born type=12 size=16 attr=76 prec=255 scale=255
+  supports addnew=True delete=True update=True bookmark=True find=True movep=True approx=True resync=False index=False batch=False holdrec=True notify=True
+    osp1.getVariant 1,1,0 -> Long:1
+    osp1.getVariant 1,2,0 -> String:Anna
+    osp1.getVariant 1,3,0 -> Date:1/5/1990
+  row 1: Long:1 String:Anna Date:1/5/1990
+    osp1.getVariant 2,1,0 -> Long:2
+    osp1.getVariant 2,2,0 -> String:Bill
+    osp1.getVariant 2,3,0 -> Date:23/11/1985
+  row 2: Long:2 String:Bill Date:23/11/1985
+    osp1.getVariant 3,1,0 -> Long:3
+    osp1.getVariant 3,2,0 -> String:Cleo
+    osp1.getVariant 3,3,0 -> Date:14/2/2001
+  row 3: Long:3 String:Cleo Date:14/2/2001
+    osp1.removeOLEDBSimpleProviderListener False
+  -- the same connection again: member main
+    osp1.getRowCount -> 3
+    osp1.getColumnCount -> 3
+    osp1.isAsync -> 0
+    osp1.addOLEDBSimpleProviderListener False
+    osp1.getColumnCount -> 3
+    osp1.getRWStatus -1,1 -> 0
+    osp1.getVariant 0,1,1 -> String:ID
+    osp1.getRWStatus -1,2 -> 1
+    osp1.getVariant 0,2,1 -> String:Name
+    osp1.getRWStatus -1,3 -> 1
+    osp1.getVariant 0,3,1 -> String:Born
+    osp1.getRWStatus -1,1 -> 0
+    osp1.getRWStatus -1,2 -> 1
+    osp1.getRWStatus -1,3 -> 1
+    osp1.getRWStatus -1,1 -> 0
+    osp1.getVariant 0,1,1 -> String:ID
+    osp1.getRWStatus -1,2 -> 1
+    osp1.getVariant 0,2,1 -> String:Name
+    osp1.getRWStatus -1,3 -> 1
+    osp1.getVariant 0,3,1 -> String:Born
+    osp1.getRWStatus -1,1 -> 0
+    osp1.getVariant 0,1,1 -> String:ID
+    osp1.getRWStatus -1,2 -> 1
+    osp1.getVariant 0,2,1 -> String:Name
+    osp1.getRWStatus -1,3 -> 1
+    osp1.getVariant 0,3,1 -> String:Born
+    osp1.getRWStatus -1,1 -> 0
+    osp1.getVariant 0,1,1 -> String:ID
+    osp1.getRWStatus -1,2 -> 1
+    osp1.getVariant 0,2,1 -> String:Name
+    osp1.getRWStatus -1,3 -> 1
+    osp1.getVariant 0,3,1 -> String:Born
+  state=1 cursor=2 lock=3 loc=2 count=3 fields=3
+  field ID type=12 size=16 attr=72 prec=255 scale=255
+  field Name type=12 size=16 attr=76 prec=255 scale=255
+  field Born type=12 size=16 attr=76 prec=255 scale=255
+  supports addnew=True delete=True update=True bookmark=True find=True movep=True approx=True resync=False index=False batch=False holdrec=True notify=True
+    osp1.removeOLEDBSimpleProviderListener False
+  -- cn.Execute main
+    osp1.getRowCount -> 3
+    osp1.getColumnCount -> 3
+    osp1.isAsync -> 0
+    osp1.addOLEDBSimpleProviderListener False
+    osp1.getColumnCount -> 3
+    osp1.getRWStatus -1,1 -> 0
+    osp1.getVariant 0,1,1 -> String:ID
+    osp1.getRWStatus -1,2 -> 1
+    osp1.getVariant 0,2,1 -> String:Name
+    osp1.getRWStatus -1,3 -> 1
+    osp1.getVariant 0,3,1 -> String:Born
+    osp1.getRWStatus -1,1 -> 0
+    osp1.getRWStatus -1,2 -> 1
+    osp1.getRWStatus -1,3 -> 1
+    osp1.getRWStatus -1,1 -> 0
+    osp1.getVariant 0,1,1 -> String:ID
+    osp1.getRWStatus -1,2 -> 1
+    osp1.getVariant 0,2,1 -> String:Name
+    osp1.getRWStatus -1,3 -> 1
+    osp1.getVariant 0,3,1 -> String:Born
+    osp1.getRWStatus -1,1 -> 0
+    osp1.getVariant 0,1,1 -> String:ID
+    osp1.getRWStatus -1,2 -> 1
+    osp1.getVariant 0,2,1 -> String:Name
+    osp1.getRWStatus -1,3 -> 1
+    osp1.getVariant 0,3,1 -> String:Born
+  state=1 count=3
+    osp1.removeOLEDBSimpleProviderListener False
+  -- command text, table
+    osp1.getRowCount -> 3
+    osp1.getColumnCount -> 3
+    osp1.isAsync -> 0
+    osp1.addOLEDBSimpleProviderListener False
+    osp1.getColumnCount -> 3
+    osp1.getRWStatus -1,1 -> 0
+    osp1.getVariant 0,1,1 -> String:ID
+    osp1.getRWStatus -1,2 -> 1
+    osp1.getVariant 0,2,1 -> String:Name
+    osp1.getRWStatus -1,3 -> 1
+    osp1.getVariant 0,3,1 -> String:Born
+    osp1.getRWStatus -1,1 -> 0
+    osp1.getRWStatus -1,2 -> 1
+    osp1.getRWStatus -1,3 -> 1
+    osp1.getRWStatus -1,1 -> 0
+    osp1.getVariant 0,1,1 -> String:ID
+    osp1.getRWStatus -1,2 -> 1
+    osp1.getVariant 0,2,1 -> String:Name
+    osp1.getRWStatus -1,3 -> 1
+    osp1.getVariant 0,3,1 -> String:Born
+    osp1.getRWStatus -1,1 -> 0
+    osp1.getVariant 0,1,1 -> String:ID
+    osp1.getRWStatus -1,2 -> 1
+    osp1.getVariant 0,2,1 -> String:Name
+    osp1.getRWStatus -1,3 -> 1
+    osp1.getVariant 0,3,1 -> String:Born
+  state=1
+    osp1.removeOLEDBSimpleProviderListener False
+  src1 getdatamember []
+    osp1.getRowCount -> 3
+    osp1.getColumnCount -> 3
+    osp1.isAsync -> 0
+    osp1.addOLEDBSimpleProviderListener False
+    osp1.getColumnCount -> 3
+    osp1.getRWStatus -1,1 -> 0
+    osp1.getVariant 0,1,1 -> String:ID
+    osp1.getRWStatus -1,2 -> 1
+    osp1.getVariant 0,2,1 -> String:Name
+    osp1.getRWStatus -1,3 -> 1
+    osp1.getVariant 0,3,1 -> String:Born
+    osp1.getRWStatus -1,1 -> 0
+    osp1.getRWStatus -1,2 -> 1
+    osp1.getRWStatus -1,3 -> 1
+    osp1.getRWStatus -1,1 -> 0
+    osp1.getVariant 0,1,1 -> String:ID
+    osp1.getRWStatus -1,2 -> 1
+    osp1.getVariant 0,2,1 -> String:Name
+    osp1.getRWStatus -1,3 -> 1
+    osp1.getVariant 0,3,1 -> String:Born
+    osp1.getRWStatus -1,1 -> 0
+    osp1.getVariant 0,1,1 -> String:ID
+    osp1.getRWStatus -1,2 -> 1
+    osp1.getVariant 0,2,1 -> String:Name
+    osp1.getRWStatus -1,3 -> 1
+    osp1.getVariant 0,3,1 -> String:Born
+  state=1
+    osp1.removeOLEDBSimpleProviderListener False
+  (src1 ends)
+  -- Data Source = the provider class itself
+    (osp2 made)
+  ! rs.open osp: -2147217887 [Provider] Multiple-step OLE DB operation generated errors. Check each OLE DB status value, if available. No work was done.
+  state=0
+  -- Data Source = no such class
+  ! cn.open nosuch: -2147217887 [Provider] Multiple-step OLE DB operation generated errors. Check each OLE DB status value, if available. No work was done.
+  ! rs.open nosuch: 3709 [ADODB.Recordset] The connection cannot be used to perform this operation. It is either closed or invalid in this context.
+  ! close: 3704 [ADODB.Connection] Operation is not allowed when the object is closed.
+== open with the connection string
+  (src2 made)
+  src2 getdatamember [main]
+    (osp3 made)
+    osp3.getRowCount -> 3
+    osp3.getColumnCount -> 3
+    osp3.isAsync -> 0
+    osp3.addOLEDBSimpleProviderListener False
+    osp3.getColumnCount -> 3
+    osp3.getRWStatus -1,1 -> 0
+    osp3.getVariant 0,1,1 -> String:ID
+    osp3.getRWStatus -1,2 -> 1
+    osp3.getVariant 0,2,1 -> String:Name
+    osp3.getRWStatus -1,3 -> 1
+    osp3.getVariant 0,3,1 -> String:Born
+    osp3.getRWStatus -1,1 -> 0
+    osp3.getRWStatus -1,2 -> 1
+    osp3.getRWStatus -1,3 -> 1
+    osp3.getRWStatus -1,1 -> 0
+    osp3.getVariant 0,1,1 -> String:ID
+    osp3.getRWStatus -1,2 -> 1
+    osp3.getVariant 0,2,1 -> String:Name
+    osp3.getRWStatus -1,3 -> 1
+    osp3.getVariant 0,3,1 -> String:Born
+    osp3.getRWStatus -1,1 -> 0
+    osp3.getVariant 0,1,1 -> String:ID
+    osp3.getRWStatus -1,2 -> 1
+    osp3.getVariant 0,2,1 -> String:Name
+    osp3.getRWStatus -1,3 -> 1
+    osp3.getVariant 0,3,1 -> String:Born
+    osp3.getRWStatus -1,1 -> 0
+    osp3.getVariant 0,1,1 -> String:ID
+    osp3.getRWStatus -1,2 -> 1
+    osp3.getVariant 0,2,1 -> String:Name
+    osp3.getRWStatus -1,3 -> 1
+    osp3.getVariant 0,3,1 -> String:Born
+  state=1 cursor=2 lock=3 loc=2 count=3 fields=3
+  field ID type=12 size=16 attr=72 prec=255 scale=255
+  field Name type=12 size=16 attr=76 prec=255 scale=255
+  field Born type=12 size=16 attr=76 prec=255 scale=255
+  supports addnew=True delete=True update=True bookmark=True find=True movep=True approx=True resync=False index=False batch=False holdrec=True notify=True
+    osp3.getVariant 1,1,0 -> Long:1
+    osp3.getVariant 1,2,0 -> String:Anna
+    osp3.getVariant 1,3,0 -> Date:1/5/1990
+  row 1: Long:1 String:Anna Date:1/5/1990
+    osp3.getVariant 2,1,0 -> Long:2
+    osp3.getVariant 2,2,0 -> String:Bill
+    osp3.getVariant 2,3,0 -> Date:23/11/1985
+  row 2: Long:2 String:Bill Date:23/11/1985
+    osp3.getVariant 3,1,0 -> Long:3
+    osp3.getVariant 3,2,0 -> String:Cleo
+    osp3.getVariant 3,3,0 -> Date:14/2/2001
+  row 3: Long:3 String:Cleo Date:14/2/2001
+  listeners=1
+  close
+    osp3.removeOLEDBSimpleProviderListener False
+  closed: listeners=0
+  (src2 ends)
+== open: member adors (an ADO Recordset)
+  (src3 made)
+  src3 getdatamember [adors]
+  ! open adors: -2147217887 [Provider] Multiple-step OLE DB operation generated errors. Check each OLE DB status value, if available. No work was done.
+  state=0
+  (closed)
+== open: client cursor
+  (src4 made)
+  src4 getdatamember [main]
+    (osp4 made)
+    osp4.getRowCount -> 3
+    osp4.getColumnCount -> 3
+    osp4.isAsync -> 0
+    osp4.addOLEDBSimpleProviderListener False
+    osp4.getColumnCount -> 3
+    osp4.getRWStatus -1,1 -> 0
+    osp4.getVariant 0,1,1 -> String:ID
+    osp4.getRWStatus -1,2 -> 1
+    osp4.getVariant 0,2,1 -> String:Name
+    osp4.getRWStatus -1,3 -> 1
+    osp4.getVariant 0,3,1 -> String:Born
+    osp4.getRWStatus -1,1 -> 0
+    osp4.getRWStatus -1,2 -> 1
+    osp4.getRWStatus -1,3 -> 1
+    osp4.getRWStatus -1,1 -> 0
+    osp4.getVariant 0,1,1 -> String:ID
+    osp4.getRWStatus -1,2 -> 1
+    osp4.getVariant 0,2,1 -> String:Name
+    osp4.getRWStatus -1,3 -> 1
+    osp4.getVariant 0,3,1 -> String:Born
+    osp4.getVariant 1,1,0 -> Long:1
+    osp4.getVariant 1,2,0 -> String:Anna
+    osp4.getVariant 1,3,0 -> Date:1/5/1990
+    osp4.getVariant 2,1,0 -> Long:2
+    osp4.getVariant 2,2,0 -> String:Bill
+    osp4.getVariant 2,3,0 -> Date:23/11/1985
+    osp4.getVariant 3,1,0 -> Long:3
+    osp4.getVariant 3,2,0 -> String:Cleo
+    osp4.getVariant 3,3,0 -> Date:14/2/2001
+    osp4.removeOLEDBSimpleProviderListener False
+  (src3 ends)
+  state=1 cursor=3 lock=3 loc=3 count=3 fields=3
+  field ID type=12 size=16 attr=72 prec=255 scale=255
+  field Name type=12 size=16 attr=76 prec=255 scale=255
+  field Born type=12 size=16 attr=76 prec=255 scale=255
+  supports addnew=True delete=True update=True bookmark=True find=True movep=True approx=True resync=True index=False batch=True holdrec=True notify=True
+  listeners=0
+  closed: listeners=0
+== open: keyset, optimistic
+  (src5 made)
+  src5 getdatamember [main]
+    (osp5 made)
+    osp5.getRowCount -> 3
+    osp5.getColumnCount -> 3
+    osp5.isAsync -> 0
+    osp5.addOLEDBSimpleProviderListener False
+    osp5.getColumnCount -> 3
+    osp5.getRWStatus -1,1 -> 0
+    osp5.getVariant 0,1,1 -> String:ID
+    osp5.getRWStatus -1,2 -> 1
+    osp5.getVariant 0,2,1 -> String:Name
+    osp5.getRWStatus -1,3 -> 1
+    osp5.getVariant 0,3,1 -> String:Born
+    osp5.getRWStatus -1,1 -> 0
+    osp5.getRWStatus -1,2 -> 1
+    osp5.getRWStatus -1,3 -> 1
+    osp5.getRWStatus -1,1 -> 0
+    osp5.getVariant 0,1,1 -> String:ID
+    osp5.getRWStatus -1,2 -> 1
+    osp5.getVariant 0,2,1 -> String:Name
+    osp5.getRWStatus -1,3 -> 1
+    osp5.getVariant 0,3,1 -> String:Born
+    osp5.getRWStatus -1,1 -> 0
+    osp5.getVariant 0,1,1 -> String:ID
+    osp5.getRWStatus -1,2 -> 1
+    osp5.getVariant 0,2,1 -> String:Name
+    osp5.getRWStatus -1,3 -> 1
+    osp5.getVariant 0,3,1 -> String:Born
+  (src4 ends)
+    osp5.getRWStatus -1,1 -> 0
+    osp5.getVariant 0,1,1 -> String:ID
+    osp5.getRWStatus -1,2 -> 1
+    osp5.getVariant 0,2,1 -> String:Name
+    osp5.getRWStatus -1,3 -> 1
+    osp5.getVariant 0,3,1 -> String:Born
+  state=1 cursor=2 lock=3 loc=2 count=3 fields=3
+  field ID type=12 size=16 attr=72 prec=255 scale=255
+  field Name type=12 size=16 attr=76 prec=255 scale=255
+  field Born type=12 size=16 attr=76 prec=255 scale=255
+  supports addnew=True delete=True update=True bookmark=True find=True movep=True approx=True resync=False index=False batch=False holdrec=True notify=True
+    osp5.removeOLEDBSimpleProviderListener False
+== open: dynamic, pessimistic
+  (src6 made)
+  src6 getdatamember [main]
+    (osp6 made)
+    osp6.getRowCount -> 3
+    osp6.getColumnCount -> 3
+    osp6.isAsync -> 0
+    osp6.addOLEDBSimpleProviderListener False
+    osp6.getColumnCount -> 3
+    osp6.getRWStatus -1,1 -> 0
+    osp6.getVariant 0,1,1 -> String:ID
+    osp6.getRWStatus -1,2 -> 1
+    osp6.getVariant 0,2,1 -> String:Name
+    osp6.getRWStatus -1,3 -> 1
+    osp6.getVariant 0,3,1 -> String:Born
+    osp6.getRWStatus -1,1 -> 0
+    osp6.getRWStatus -1,2 -> 1
+    osp6.getRWStatus -1,3 -> 1
+    osp6.getRWStatus -1,1 -> 0
+    osp6.getVariant 0,1,1 -> String:ID
+    osp6.getRWStatus -1,2 -> 1
+    osp6.getVariant 0,2,1 -> String:Name
+    osp6.getRWStatus -1,3 -> 1
+    osp6.getVariant 0,3,1 -> String:Born
+    osp6.getRWStatus -1,1 -> 0
+    osp6.getVariant 0,1,1 -> String:ID
+    osp6.getRWStatus -1,2 -> 1
+    osp6.getVariant 0,2,1 -> String:Name
+    osp6.getRWStatus -1,3 -> 1
+    osp6.getVariant 0,3,1 -> String:Born
+  (src5 ends)
+    osp6.getRWStatus -1,1 -> 0
+    osp6.getVariant 0,1,1 -> String:ID
+    osp6.getRWStatus -1,2 -> 1
+    osp6.getVariant 0,2,1 -> String:Name
+    osp6.getRWStatus -1,3 -> 1
+    osp6.getVariant 0,3,1 -> String:Born
+  state=1 cursor=2 lock=3 loc=2 count=3 fields=3
+  field ID type=12 size=16 attr=72 prec=255 scale=255
+  field Name type=12 size=16 attr=76 prec=255 scale=255
+  field Born type=12 size=16 attr=76 prec=255 scale=255
+  supports addnew=True delete=True update=True bookmark=True find=True movep=True approx=True resync=False index=False batch=False holdrec=True notify=True
+    osp6.removeOLEDBSimpleProviderListener False
+== open: batch optimistic
+  (src7 made)
+  src7 getdatamember [main]
+    (osp7 made)
+    osp7.getRowCount -> 3
+    osp7.getColumnCount -> 3
+    osp7.isAsync -> 0
+    osp7.addOLEDBSimpleProviderListener False
+    osp7.getColumnCount -> 3
+    osp7.getRWStatus -1,1 -> 0
+    osp7.getVariant 0,1,1 -> String:ID
+    osp7.getRWStatus -1,2 -> 1
+    osp7.getVariant 0,2,1 -> String:Name
+    osp7.getRWStatus -1,3 -> 1
+    osp7.getVariant 0,3,1 -> String:Born
+    osp7.getRWStatus -1,1 -> 0
+    osp7.getRWStatus -1,2 -> 1
+    osp7.getRWStatus -1,3 -> 1
+    osp7.getRWStatus -1,1 -> 0
+    osp7.getVariant 0,1,1 -> String:ID
+    osp7.getRWStatus -1,2 -> 1
+    osp7.getVariant 0,2,1 -> String:Name
+    osp7.getRWStatus -1,3 -> 1
+    osp7.getVariant 0,3,1 -> String:Born
+    osp7.getRWStatus -1,1 -> 0
+    osp7.getVariant 0,1,1 -> String:ID
+    osp7.getRWStatus -1,2 -> 1
+    osp7.getVariant 0,2,1 -> String:Name
+    osp7.getRWStatus -1,3 -> 1
+    osp7.getVariant 0,3,1 -> String:Born
+  (src6 ends)
+    osp7.getRWStatus -1,1 -> 0
+    osp7.getVariant 0,1,1 -> String:ID
+    osp7.getRWStatus -1,2 -> 1
+    osp7.getVariant 0,2,1 -> String:Name
+    osp7.getRWStatus -1,3 -> 1
+    osp7.getVariant 0,3,1 -> String:Born
+  state=1 cursor=2 lock=3 loc=2 count=3 fields=3
+  field ID type=12 size=16 attr=72 prec=255 scale=255
+  field Name type=12 size=16 attr=76 prec=255 scale=255
+  field Born type=12 size=16 attr=76 prec=255 scale=255
+  supports addnew=True delete=True update=True bookmark=True find=True movep=True approx=True resync=False index=False batch=False holdrec=True notify=True
+    osp7.removeOLEDBSimpleProviderListener False
+  (src7 ends)
+== operations, cursor location 2
+  (src8 made)
+  src8 getdatamember [main]
+    (osp8 made)
+    osp8.getRowCount -> 3
+    osp8.getColumnCount -> 3
+    osp8.isAsync -> 0
+    osp8.addOLEDBSimpleProviderListener False
+    osp8.getColumnCount -> 3
+    osp8.getRWStatus -1,1 -> 0
+    osp8.getVariant 0,1,1 -> String:ID
+    osp8.getRWStatus -1,2 -> 1
+    osp8.getVariant 0,2,1 -> String:Name
+    osp8.getRWStatus -1,3 -> 1
+    osp8.getVariant 0,3,1 -> String:Born
+    osp8.getRWStatus -1,1 -> 0
+    osp8.getRWStatus -1,2 -> 1
+    osp8.getRWStatus -1,3 -> 1
+    osp8.getRWStatus -1,1 -> 0
+    osp8.getVariant 0,1,1 -> String:ID
+    osp8.getRWStatus -1,2 -> 1
+    osp8.getVariant 0,2,1 -> String:Name
+    osp8.getRWStatus -1,3 -> 1
+    osp8.getVariant 0,3,1 -> String:Born
+    osp8.getRWStatus -1,1 -> 0
+    osp8.getVariant 0,1,1 -> String:ID
+    osp8.getRWStatus -1,2 -> 1
+    osp8.getVariant 0,2,1 -> String:Name
+    osp8.getRWStatus -1,3 -> 1
+    osp8.getVariant 0,3,1 -> String:Born
+  osp=3: [1|Anna|1/5/1990] [2|Bill|23/11/1985] [3|Cleo|14/2/2001]
+-- edit Name of row 1
+    osp8.getRWStatus -1,1 -> 0
+    osp8.getVariant 0,1,1 -> String:ID
+    osp8.getRWStatus -1,2 -> 1
+    osp8.getVariant 0,2,1 -> String:Name
+    osp8.getRWStatus -1,3 -> 1
+    osp8.getVariant 0,3,1 -> String:Born
+    osp8.setVariant 1,2,0 String:Anne
+    osp8.getVariant 1,2,0 -> String:Anne
+  editmode=0 value=String:Anne osp=String:Anne
+  updated editmode=0 osp=3: [1|Anne|1/5/1990] [2|Bill|23/11/1985] [3|Cleo|14/2/2001]
+-- edit the read-only ID
+  ! let id: -2147217887 [Provider] Multiple-step OLE DB operation generated errors. Check each OLE DB status value, if available. No work was done.
+    osp8.getVariant 1,1,0 -> Long:1
+  id=Long:1 osp=3: [1|Anne|1/5/1990] [2|Bill|23/11/1985] [3|Cleo|14/2/2001]
+-- edit and move
+    osp8.setVariant 2,3,0 Date:2/1/1986
+  osp=3: [1|Anne|1/5/1990] [2|Bill|2/1/1986] [3|Cleo|14/2/2001]
+-- addnew
+    osp8.insertRows 4,1
+  editmode=0 count=4
+    osp8.setVariant 4,2,0 String:Dora
+    osp8.setVariant 4,3,0 Date:7/7/1977
+    osp8.getVariant 4,2,0 -> String:Dora
+    osp8.getVariant 4,1,0 -> Empty
+  added count=4 pos=4 name=String:Dora id=Empty
+  osp=4: [1|Anne|1/5/1990] [2|Bill|2/1/1986] [3|Cleo|14/2/2001] [|Dora|7/7/1977]
+-- addnew with values
+    osp8.insertRows 5,1
+    osp8.setVariant 5,2,0 String:Eve
+    osp8.setVariant 5,3,0 Date:8/8/1988
+  count=5 osp=5: [1|Anne|1/5/1990] [2|Bill|2/1/1986] [3|Cleo|14/2/2001] [|Dora|7/7/1977] [|Eve|8/8/1988]
+-- delete row 2
+    osp8.deleteRows 2,1
+  count=4 osp=4: [1|Anne|1/5/1990] [3|Cleo|14/2/2001] [|Dora|7/7/1977] [|Eve|8/8/1988]
+    osp8.getVariant 2,2,0 -> String:Cleo
+  pos=2 name=String:Cleo
+    osp8.getVariant 1,1,0 -> Long:1
+    osp8.getVariant 1,2,0 -> String:Anne
+    osp8.getVariant 1,3,0 -> Date:1/5/1990
+  row 1: Long:1 String:Anne Date:1/5/1990
+    osp8.getVariant 2,1,0 -> Long:3
+    osp8.getVariant 2,2,0 -> String:Cleo
+    osp8.getVariant 2,3,0 -> Date:14/2/2001
+  row 2: Long:3 String:Cleo Date:14/2/2001
+    osp8.getVariant 3,1,0 -> Empty
+    osp8.getVariant 3,2,0 -> String:Dora
+    osp8.getVariant 3,3,0 -> Date:7/7/1977
+  row 3: Empty String:Dora Date:7/7/1977
+    osp8.getVariant 4,1,0 -> Empty
+    osp8.getVariant 4,2,0 -> String:Eve
+    osp8.getVariant 4,3,0 -> Date:8/8/1988
+  row 4: Empty String:Eve Date:8/8/1988
+-- find
+    osp8.find 1,2,String:Cleo,0,1 -> 2
+  eof=False pos=2
+    osp8.find 2,2,String:D,0,4 -> 3
+    osp8.getVariant 3,2,1 -> String:Dora
+  eof=False pos=3
+    osp8.find 1,1,String:2,0,5 -> 2
+  eof=False pos=2
+-- bookmark
+    osp8.getVariant 2,2,0 -> String:Cleo
+  back to String:Cleo
+-- sort
+  ! sort: 3251 [ADODB.Recordset] Current provider does not support the necessary interfaces for sorting or filtering.
+    osp8.getVariant 1,1,0 -> Long:1
+    osp8.getVariant 1,2,0 -> String:Anne
+    osp8.getVariant 1,3,0 -> Date:1/5/1990
+  row 1: Long:1 String:Anne Date:1/5/1990
+    osp8.getVariant 2,1,0 -> Long:3
+    osp8.getVariant 2,2,0 -> String:Cleo
+    osp8.getVariant 2,3,0 -> Date:14/2/2001
+  row 2: Long:3 String:Cleo Date:14/2/2001
+    osp8.getVariant 3,1,0 -> Empty
+    osp8.getVariant 3,2,0 -> String:Dora
+    osp8.getVariant 3,3,0 -> Date:7/7/1977
+  row 3: Empty String:Dora Date:7/7/1977
+    osp8.getVariant 4,1,0 -> Empty
+    osp8.getVariant 4,2,0 -> String:Eve
+    osp8.getVariant 4,3,0 -> Date:8/8/1988
+  row 4: Empty String:Eve Date:8/8/1988
+-- filter
+    osp8.getVariant 1,2,0 -> String:Anne
+    osp8.getVariant 2,2,0 -> String:Cleo
+    osp8.getVariant 1,2,0 -> String:Anne
+    osp8.getVariant 2,2,0 -> String:Cleo
+    osp8.getVariant 3,2,0 -> String:Dora
+    osp8.getVariant 4,2,0 -> String:Eve
+    osp8.getVariant 4,2,0 -> String:Eve
+  count=3
+    osp8.getVariant 1,2,0 -> String:Anne
+    osp8.getVariant 2,2,0 -> String:Cleo
+    osp8.getVariant 2,1,0 -> Long:3
+    osp8.getVariant 2,2,0 -> String:Cleo
+    osp8.getVariant 2,3,0 -> Date:14/2/2001
+  row 2: Long:3 String:Cleo Date:14/2/2001
+    osp8.getVariant 2,2,0 -> String:Cleo
+    osp8.getVariant 3,2,0 -> String:Dora
+    osp8.getVariant 3,1,0 -> Empty
+    osp8.getVariant 3,2,0 -> String:Dora
+    osp8.getVariant 3,3,0 -> Date:7/7/1977
+  row 3: Empty String:Dora Date:7/7/1977
+    osp8.getVariant 3,2,0 -> String:Dora
+    osp8.getVariant 4,2,0 -> String:Eve
+    osp8.getVariant 4,1,0 -> Empty
+    osp8.getVariant 4,2,0 -> String:Eve
+    osp8.getVariant 4,3,0 -> Date:8/8/1988
+  row 4: Empty String:Eve Date:8/8/1988
+    osp8.getVariant 4,2,0 -> String:Eve
+  count=4
+-- requery
+    osp8.removeOLEDBSimpleProviderListener False
+    osp8.getRowCount -> 4
+    osp8.getColumnCount -> 3
+    osp8.isAsync -> 0
+    osp8.addOLEDBSimpleProviderListener False
+    osp8.getColumnCount -> 3
+    osp8.getRWStatus -1,1 -> 0
+    osp8.getVariant 0,1,1 -> String:ID
+    osp8.getRWStatus -1,2 -> 1
+    osp8.getVariant 0,2,1 -> String:Name
+    osp8.getRWStatus -1,3 -> 1
+    osp8.getVariant 0,3,1 -> String:Born
+    osp8.getRWStatus -1,1 -> 0
+    osp8.getRWStatus -1,2 -> 1
+    osp8.getRWStatus -1,3 -> 1
+    osp8.getRWStatus -1,1 -> 0
+    osp8.getVariant 0,1,1 -> String:ID
+    osp8.getRWStatus -1,2 -> 1
+    osp8.getVariant 0,2,1 -> String:Name
+    osp8.getRWStatus -1,3 -> 1
+    osp8.getVariant 0,3,1 -> String:Born
+    osp8.getRWStatus -1,1 -> 0
+    osp8.getVariant 0,1,1 -> String:ID
+    osp8.getRWStatus -1,2 -> 1
+    osp8.getVariant 0,2,1 -> String:Name
+    osp8.getRWStatus -1,3 -> 1
+    osp8.getVariant 0,3,1 -> String:Born
+  count=4
+    osp8.getRWStatus -1,1 -> 0
+    osp8.getVariant 0,1,1 -> String:ID
+    osp8.getRWStatus -1,2 -> 1
+    osp8.getVariant 0,2,1 -> String:Name
+    osp8.getRWStatus -1,3 -> 1
+    osp8.getVariant 0,3,1 -> String:Born
+    osp8.getVariant 1,1,0 -> Long:1
+    osp8.getVariant 1,2,0 -> String:Anya
+    osp8.getVariant 1,3,0 -> Date:1/5/1990
+  row 1: Long:1 String:Anya Date:1/5/1990
+    osp8.getVariant 2,1,0 -> Long:3
+    osp8.getVariant 2,2,0 -> String:Cleo
+    osp8.getVariant 2,3,0 -> Date:14/2/2001
+  row 2: Long:3 String:Cleo Date:14/2/2001
+    osp8.getVariant 3,1,0 -> Empty
+    osp8.getVariant 3,2,0 -> String:Dora
+    osp8.getVariant 3,3,0 -> Date:7/7/1977
+  row 3: Empty String:Dora Date:7/7/1977
+    osp8.getVariant 4,1,0 -> Empty
+    osp8.getVariant 4,2,0 -> String:Eve
+    osp8.getVariant 4,3,0 -> Date:8/8/1988
+  row 4: Empty String:Eve Date:8/8/1988
+-- resync
+  ! resync: 3251 [ADODB.Recordset] Current provider does not support refreshing underlying values.
+-- save
+    osp8.getRWStatus -1,1 -> 0
+    osp8.getVariant 0,1,1 -> String:ID
+    osp8.getRWStatus -1,2 -> 1
+    osp8.getVariant 0,2,1 -> String:Name
+    osp8.getRWStatus -1,3 -> 1
+    osp8.getVariant 0,3,1 -> String:Born
+    osp8.getVariant 1,1,0 -> Long:1
+    osp8.getVariant 1,2,0 -> String:Anya
+    osp8.getVariant 1,3,0 -> Date:1/5/1990
+    osp8.getVariant 2,1,0 -> Long:3
+    osp8.getVariant 2,2,0 -> String:Cleo
+    osp8.getVariant 2,3,0 -> Date:14/2/2001
+    osp8.getVariant 3,1,0 -> Empty
+    osp8.getVariant 3,2,0 -> String:Dora
+    osp8.getVariant 3,3,0 -> Date:7/7/1977
+    osp8.getVariant 4,1,0 -> Empty
+    osp8.getVariant 4,2,0 -> String:Eve
+    osp8.getVariant 4,3,0 -> Date:8/8/1988
+  saved True
+-- clone
+    osp8.getRWStatus -1,1 -> 0
+    osp8.getVariant 0,1,1 -> String:ID
+    osp8.getRWStatus -1,2 -> 1
+    osp8.getVariant 0,2,1 -> String:Name
+    osp8.getRWStatus -1,3 -> 1
+    osp8.getVariant 0,3,1 -> String:Born
+  clone count=4
+    osp8.removeOLEDBSimpleProviderListener False
+  (src8 ends)
+== operations, cursor location 3
+  (src9 made)
+  src9 getdatamember [main]
+    (osp9 made)
+    osp9.getRowCount -> 3
+    osp9.getColumnCount -> 3
+    osp9.isAsync -> 0
+    osp9.addOLEDBSimpleProviderListener False
+    osp9.getColumnCount -> 3
+    osp9.getRWStatus -1,1 -> 0
+    osp9.getVariant 0,1,1 -> String:ID
+    osp9.getRWStatus -1,2 -> 1
+    osp9.getVariant 0,2,1 -> String:Name
+    osp9.getRWStatus -1,3 -> 1
+    osp9.getVariant 0,3,1 -> String:Born
+    osp9.getRWStatus -1,1 -> 0
+    osp9.getRWStatus -1,2 -> 1
+    osp9.getRWStatus -1,3 -> 1
+    osp9.getRWStatus -1,1 -> 0
+    osp9.getVariant 0,1,1 -> String:ID
+    osp9.getRWStatus -1,2 -> 1
+    osp9.getVariant 0,2,1 -> String:Name
+    osp9.getRWStatus -1,3 -> 1
+    osp9.getVariant 0,3,1 -> String:Born
+    osp9.getVariant 1,1,0 -> Long:1
+    osp9.getVariant 1,2,0 -> String:Anna
+    osp9.getVariant 1,3,0 -> Date:1/5/1990
+    osp9.getVariant 2,1,0 -> Long:2
+    osp9.getVariant 2,2,0 -> String:Bill
+    osp9.getVariant 2,3,0 -> Date:23/11/1985
+    osp9.getVariant 3,1,0 -> Long:3
+    osp9.getVariant 3,2,0 -> String:Cleo
+    osp9.getVariant 3,3,0 -> Date:14/2/2001
+    osp9.removeOLEDBSimpleProviderListener False
+  osp=3: [1|Anna|1/5/1990] [2|Bill|23/11/1985] [3|Cleo|14/2/2001]
+-- edit Name of row 1
+  editmode=1 value=String:Anne osp=String:Anna
+  updated editmode=0 osp=3: [1|Anna|1/5/1990] [2|Bill|23/11/1985] [3|Cleo|14/2/2001]
+-- edit the read-only ID
+  ! let id: -2147217887 [Microsoft Cursor Engine] Multiple-step operation generated errors. Check each status value.
+  id=Long:1 osp=3: [1|Anna|1/5/1990] [2|Bill|23/11/1985] [3|Cleo|14/2/2001]
+-- edit and move
+  osp=3: [1|Anna|1/5/1990] [2|Bill|23/11/1985] [3|Cleo|14/2/2001]
+-- addnew
+  editmode=2 count=4
+  added count=4 pos=4 name=String:Dora id=Null
+  osp=3: [1|Anna|1/5/1990] [2|Bill|23/11/1985] [3|Cleo|14/2/2001]
+-- addnew with values
+  count=5 osp=3: [1|Anna|1/5/1990] [2|Bill|23/11/1985] [3|Cleo|14/2/2001]
+-- delete row 2
+  count=4 osp=3: [1|Anna|1/5/1990] [2|Bill|23/11/1985] [3|Cleo|14/2/2001]
+  pos=2 name=String:Cleo
+  row 1: Long:1 String:Anne Date:1/5/1990
+  row 2: Long:3 String:Cleo Date:14/2/2001
+  row 3: Null String:Dora Date:7/7/1977
+  row 4: Null String:Eve Date:8/8/1988
+-- find
+  ! find: -2147217881 [Microsoft Cursor Engine] Find cannot be performed over the specified column, or compare operator is invalid.
+  eof=False pos=1
+  ! find like: -2147217881 [Microsoft Cursor Engine] Find cannot be performed over the specified column, or compare operator is invalid.
+  eof=False pos=1
+  ! find id: -2147217881 [Microsoft Cursor Engine] Find cannot be performed over the specified column, or compare operator is invalid.
+  eof=False pos=1
+-- bookmark
+  back to String:Cleo
+-- sort
+  ! sort: -2147217824 [Microsoft Cursor Engine] Sort order cannot be applied.
+  row 1: Long:1 String:Anne Date:1/5/1990
+  row 2: Long:3 String:Cleo Date:14/2/2001
+  row 3: Null String:Dora Date:7/7/1977
+  row 4: Null String:Eve Date:8/8/1988
+-- filter
+  ! filter: -2147217825 [Provider] Filter cannot be opened.
+  count=4
+  row 1: Long:1 String:Anne Date:1/5/1990
+  row 2: Long:3 String:Cleo Date:14/2/2001
+  row 3: Null String:Dora Date:7/7/1977
+  row 4: Null String:Eve Date:8/8/1988
+  count=4
+-- requery
+    osp9.getRowCount -> 3
+    osp9.getColumnCount -> 3
+    osp9.isAsync -> 0
+    osp9.addOLEDBSimpleProviderListener False
+    osp9.getColumnCount -> 3
+    osp9.getRWStatus -1,1 -> 0
+    osp9.getVariant 0,1,1 -> String:ID
+    osp9.getRWStatus -1,2 -> 1
+    osp9.getVariant 0,2,1 -> String:Name
+    osp9.getRWStatus -1,3 -> 1
+    osp9.getVariant 0,3,1 -> String:Born
+    osp9.getRWStatus -1,1 -> 0
+    osp9.getRWStatus -1,2 -> 1
+    osp9.getRWStatus -1,3 -> 1
+    osp9.getRWStatus -1,1 -> 0
+    osp9.getVariant 0,1,1 -> String:ID
+    osp9.getRWStatus -1,2 -> 1
+    osp9.getVariant 0,2,1 -> String:Name
+    osp9.getRWStatus -1,3 -> 1
+    osp9.getVariant 0,3,1 -> String:Born
+    osp9.getVariant 1,1,0 -> Long:1
+    osp9.getVariant 1,2,0 -> String:Anya
+    osp9.getVariant 1,3,0 -> Date:1/5/1990
+    osp9.getVariant 2,1,0 -> Long:2
+    osp9.getVariant 2,2,0 -> String:Bill
+    osp9.getVariant 2,3,0 -> Date:23/11/1985
+    osp9.getVariant 3,1,0 -> Long:3
+    osp9.getVariant 3,2,0 -> String:Cleo
+    osp9.getVariant 3,3,0 -> Date:14/2/2001
+    osp9.removeOLEDBSimpleProviderListener False
+  count=3
+  row 1: Long:1 String:Anya Date:1/5/1990
+  row 2: Long:2 String:Bill Date:23/11/1985
+  row 3: Long:3 String:Cleo Date:14/2/2001
+-- resync
+  ! resync: -2147467259 [Microsoft Cursor Engine] Insufficient base table information for updating or refreshing.
+-- save
+  saved True
+-- clone
+  clone count=3
+  (src9 ends)
+== the provider's own changes, cursor location 2
+  (src10 made)
+  src10 getdatamember [main]
+    (osp10 made)
+    osp10.getRowCount -> 3
+    osp10.getColumnCount -> 3
+    osp10.isAsync -> 0
+    osp10.addOLEDBSimpleProviderListener False
+    osp10.getColumnCount -> 3
+    osp10.getRWStatus -1,1 -> 0
+    osp10.getVariant 0,1,1 -> String:ID
+    osp10.getRWStatus -1,2 -> 1
+    osp10.getVariant 0,2,1 -> String:Name
+    osp10.getRWStatus -1,3 -> 1
+    osp10.getVariant 0,3,1 -> String:Born
+    osp10.getRWStatus -1,1 -> 0
+    osp10.getRWStatus -1,2 -> 1
+    osp10.getRWStatus -1,3 -> 1
+    osp10.getRWStatus -1,1 -> 0
+    osp10.getVariant 0,1,1 -> String:ID
+    osp10.getRWStatus -1,2 -> 1
+    osp10.getVariant 0,2,1 -> String:Name
+    osp10.getRWStatus -1,3 -> 1
+    osp10.getVariant 0,3,1 -> String:Born
+    osp10.getRWStatus -1,1 -> 0
+    osp10.getVariant 0,1,1 -> String:ID
+    osp10.getRWStatus -1,2 -> 1
+    osp10.getVariant 0,2,1 -> String:Name
+    osp10.getRWStatus -1,3 -> 1
+    osp10.getVariant 0,3,1 -> String:Born
+    osp10.getRWStatus -1,1 -> 0
+    osp10.getVariant 0,1,1 -> String:ID
+    osp10.getRWStatus -1,2 -> 1
+    osp10.getVariant 0,2,1 -> String:Name
+    osp10.getRWStatus -1,3 -> 1
+    osp10.getVariant 0,3,1 -> String:Born
+    osp10.getVariant 2,2,0 -> String:Bill
+  at String:Bill
+    osp10.poke 2,2 String:Bert
+    osp10.poke done
+    osp10.getVariant 2,2,0 -> String:Bert
+  now String:Bert
+  ! resync: 3251 [ADODB.Recordset] Current provider does not support refreshing underlying values.
+    osp10.getVariant 2,2,0 -> String:Bert
+  resync String:Bert
+    osp10.getVariant 2,2,0 -> String:Bert
+  moved String:Bert
+    osp10.pokedelete 1
+    osp10.pokedelete done
+  count=2
+    osp10.getVariant 1,1,0 -> Long:2
+    osp10.getVariant 1,2,0 -> String:Bert
+    osp10.getVariant 1,3,0 -> Date:23/11/1985
+  row 1: Long:2 String:Bert Date:23/11/1985
+    osp10.getVariant 2,1,0 -> Long:3
+    osp10.getVariant 2,2,0 -> String:Cleo
+    osp10.getVariant 2,3,0 -> Date:14/2/2001
+  row 2: Long:3 String:Cleo Date:14/2/2001
+    osp10.arrive 1 rows=3
+    osp10.getEstimatedRows -> 3
+    osp10.arrive done
+  count=2
+    osp10.getVariant 1,1,0 -> Long:2
+    osp10.getVariant 1,2,0 -> String:Bert
+    osp10.getVariant 1,3,0 -> Date:23/11/1985
+  row 1: Long:2 String:Bert Date:23/11/1985
+    osp10.getVariant 2,1,0 -> Long:3
+    osp10.getVariant 2,2,0 -> String:Cleo
+    osp10.getVariant 2,3,0 -> Date:14/2/2001
+  row 2: Long:3 String:Cleo Date:14/2/2001
+    osp10.getVariant 3,1,0 -> Long:3
+    osp10.getVariant 3,2,0 -> String:Row3
+    osp10.getVariant 3,3,0 -> Date:3/1/2000
+  row 3: Long:3 String:Row3 Date:3/1/2000
+    osp10.getVariant 4,1,0 -> out of range
+    osp10.getVariant 4,2,0 -> out of range
+    osp10.getVariant 4,3,0 -> out of range
+  row 4: Empty Empty Empty
+  ! row: 9 [OspLib66] Subscript out of range
+    osp10.removeOLEDBSimpleProviderListener False
+  (src10 ends)
+== the provider's own changes, cursor location 3
+  (src11 made)
+  src11 getdatamember [main]
+    (osp11 made)
+    osp11.getRowCount -> 3
+    osp11.getColumnCount -> 3
+    osp11.isAsync -> 0
+    osp11.addOLEDBSimpleProviderListener False
+    osp11.getColumnCount -> 3
+    osp11.getRWStatus -1,1 -> 0
+    osp11.getVariant 0,1,1 -> String:ID
+    osp11.getRWStatus -1,2 -> 1
+    osp11.getVariant 0,2,1 -> String:Name
+    osp11.getRWStatus -1,3 -> 1
+    osp11.getVariant 0,3,1 -> String:Born
+    osp11.getRWStatus -1,1 -> 0
+    osp11.getRWStatus -1,2 -> 1
+    osp11.getRWStatus -1,3 -> 1
+    osp11.getRWStatus -1,1 -> 0
+    osp11.getVariant 0,1,1 -> String:ID
+    osp11.getRWStatus -1,2 -> 1
+    osp11.getVariant 0,2,1 -> String:Name
+    osp11.getRWStatus -1,3 -> 1
+    osp11.getVariant 0,3,1 -> String:Born
+    osp11.getVariant 1,1,0 -> Long:1
+    osp11.getVariant 1,2,0 -> String:Anna
+    osp11.getVariant 1,3,0 -> Date:1/5/1990
+    osp11.getVariant 2,1,0 -> Long:2
+    osp11.getVariant 2,2,0 -> String:Bill
+    osp11.getVariant 2,3,0 -> Date:23/11/1985
+    osp11.getVariant 3,1,0 -> Long:3
+    osp11.getVariant 3,2,0 -> String:Cleo
+    osp11.getVariant 3,3,0 -> Date:14/2/2001
+    osp11.removeOLEDBSimpleProviderListener False
+  at String:Bill
+    osp11.poke 2,2 String:Bert
+    osp11.poke done
+  now String:Bill
+  ! resync: -2147467259 [Microsoft Cursor Engine] Insufficient base table information for updating or refreshing.
+  resync String:Bill
+  moved String:Bill
+    osp11.pokedelete 1
+    osp11.pokedelete done
+  count=3
+  row 1: Long:1 String:Anna Date:1/5/1990
+  row 2: Long:2 String:Bill Date:23/11/1985
+  row 3: Long:3 String:Cleo Date:14/2/2001
+    osp11.arrive 1 rows=3
+    osp11.arrive done
+  count=3
+  row 1: Long:1 String:Anna Date:1/5/1990
+  row 2: Long:2 String:Bill Date:23/11/1985
+  row 3: Long:3 String:Cleo Date:14/2/2001
+  (src11 ends)
+== asynchronous provider, cursor location 2
+  (src12 made)
+  src12 getdatamember [async]
+    (osp12 made)
+    osp12.getRowCount -> 3
+    osp12.getColumnCount -> 3
+    osp12.isAsync -> -1
+    osp12.getEstimatedRows -> 10
+    osp12.addOLEDBSimpleProviderListener False
+    osp12.getColumnCount -> 3
+    osp12.getRWStatus -1,1 -> 0
+    osp12.getVariant 0,1,1 -> String:ID
+    osp12.getRWStatus -1,2 -> 1
+    osp12.getVariant 0,2,1 -> String:Name
+    osp12.getRWStatus -1,3 -> 1
+    osp12.getVariant 0,3,1 -> String:Born
+    osp12.getRWStatus -1,1 -> 0
+    osp12.getRWStatus -1,2 -> 1
+    osp12.getRWStatus -1,3 -> 1
+    osp12.getRowCount -> 3
+    osp12.getEstimatedRows -> 10
+    osp12.grow 1 rows=4
+    osp12.getEstimatedRows -> 10
+    osp12.grow done
+    osp12.getRowCount -> 4
+    osp12.getEstimatedRows -> 10
+    osp12.getRowCount -> 4
+    osp12.getEstimatedRows -> 10
+    osp12.getRowCount -> 4
+    osp12.getEstimatedRows -> 10
+    osp12.grow 1 rows=5
+    osp12.getEstimatedRows -> 10
+    osp12.grow done
+    osp12.getRowCount -> 5
+    osp12.getEstimatedRows -> 10
+    osp12.getRowCount -> 5
+    osp12.getEstimatedRows -> 10
+    osp12.getRowCount -> 5
+    osp12.getEstimatedRows -> 10
+    osp12.grow 1 rows=6
+    osp12.getEstimatedRows -> 10
+    osp12.grow done
+    osp12.complete 0
+    osp12.getRowCount -> 6
+    osp12.complete done
+    osp12.getRowCount -> 6
+    osp12.getEstimatedRows -> 6
+    osp12.getRWStatus -1,1 -> 0
+    osp12.getVariant 0,1,1 -> String:ID
+    osp12.getRWStatus -1,2 -> 1
+    osp12.getVariant 0,2,1 -> String:Name
+    osp12.getRWStatus -1,3 -> 1
+    osp12.getVariant 0,3,1 -> String:Born
+    osp12.getRWStatus -1,1 -> 0
+    osp12.getVariant 0,1,1 -> String:ID
+    osp12.getRWStatus -1,2 -> 1
+    osp12.getVariant 0,2,1 -> String:Name
+    osp12.getRWStatus -1,3 -> 1
+    osp12.getVariant 0,3,1 -> String:Born
+  state=1 count=6
+    osp12.getRWStatus -1,1 -> 0
+    osp12.getVariant 0,1,1 -> String:ID
+    osp12.getRWStatus -1,2 -> 1
+    osp12.getVariant 0,2,1 -> String:Name
+    osp12.getRWStatus -1,3 -> 1
+    osp12.getVariant 0,3,1 -> String:Born
+    osp12.getVariant 1,1,0 -> Long:1
+    osp12.getVariant 1,2,0 -> String:Anna
+    osp12.getVariant 1,3,0 -> Date:1/5/1990
+  row 1: Long:1 String:Anna Date:1/5/1990
+    osp12.getVariant 2,1,0 -> Long:2
+    osp12.getVariant 2,2,0 -> String:Bill
+    osp12.getVariant 2,3,0 -> Date:23/11/1985
+  row 2: Long:2 String:Bill Date:23/11/1985
+    osp12.getVariant 3,1,0 -> Long:3
+    osp12.getVariant 3,2,0 -> String:Cleo
+    osp12.getVariant 3,3,0 -> Date:14/2/2001
+  row 3: Long:3 String:Cleo Date:14/2/2001
+    osp12.getVariant 4,1,0 -> Long:4
+    osp12.getVariant 4,2,0 -> String:Row4
+    osp12.getVariant 4,3,0 -> Date:4/1/2000
+  row 4: Long:4 String:Row4 Date:4/1/2000
+    osp12.getVariant 5,1,0 -> Long:5
+    osp12.getVariant 5,2,0 -> String:Row5
+    osp12.getVariant 5,3,0 -> Date:5/1/2000
+  row 5: Long:5 String:Row5 Date:5/1/2000
+    osp12.getVariant 6,1,0 -> Long:6
+    osp12.getVariant 6,2,0 -> String:Row6
+    osp12.getVariant 6,3,0 -> Date:6/1/2000
+  row 6: Long:6 String:Row6 Date:6/1/2000
+    osp12.arrive 2 rows=8
+    osp12.getEstimatedRows -> 8
+    osp12.arrive done
+  count=6
+    osp12.getVariant 1,1,0 -> Long:1
+    osp12.getVariant 1,2,0 -> String:Anna
+    osp12.getVariant 1,3,0 -> Date:1/5/1990
+  row 1: Long:1 String:Anna Date:1/5/1990
+    osp12.getVariant 2,1,0 -> Long:2
+    osp12.getVariant 2,2,0 -> String:Bill
+    osp12.getVariant 2,3,0 -> Date:23/11/1985
+  row 2: Long:2 String:Bill Date:23/11/1985
+    osp12.getVariant 3,1,0 -> Long:3
+    osp12.getVariant 3,2,0 -> String:Cleo
+    osp12.getVariant 3,3,0 -> Date:14/2/2001
+  row 3: Long:3 String:Cleo Date:14/2/2001
+    osp12.getVariant 4,1,0 -> Long:4
+    osp12.getVariant 4,2,0 -> String:Row4
+    osp12.getVariant 4,3,0 -> Date:4/1/2000
+  row 4: Long:4 String:Row4 Date:4/1/2000
+    osp12.getVariant 5,1,0 -> Long:5
+    osp12.getVariant 5,2,0 -> String:Row5
+    osp12.getVariant 5,3,0 -> Date:5/1/2000
+  row 5: Long:5 String:Row5 Date:5/1/2000
+    osp12.getVariant 6,1,0 -> Long:6
+    osp12.getVariant 6,2,0 -> String:Row6
+    osp12.getVariant 6,3,0 -> Date:6/1/2000
+  row 6: Long:6 String:Row6 Date:6/1/2000
+    osp12.getVariant 7,1,0 -> Long:7
+    osp12.getVariant 7,2,0 -> String:Row7
+    osp12.getVariant 7,3,0 -> Date:7/1/2000
+  row 7: Long:7 String:Row7 Date:7/1/2000
+    osp12.getVariant 8,1,0 -> Long:8
+    osp12.getVariant 8,2,0 -> String:Row8
+    osp12.getVariant 8,3,0 -> Date:8/1/2000
+  row 8: Long:8 String:Row8 Date:8/1/2000
+    osp12.getVariant 9,1,0 -> out of range
+    osp12.getVariant 9,2,0 -> out of range
+    osp12.getVariant 9,3,0 -> out of range
+  row 9: Empty Empty Empty
+  ! row: 9 [OspLib66] Subscript out of range
+    osp12.getVariant 10,1,0 -> out of range
+    osp12.getVariant 10,2,0 -> out of range
+    osp12.getVariant 10,3,0 -> out of range
+  row 10: Empty Empty Empty
+  ! row: 9 [OspLib66] Subscript out of range
+    osp12.complete 0
+    osp12.getRowCount -> 8
+    osp12.complete done
+  count=6 state=1
+    osp12.getVariant 1,1,0 -> Long:1
+    osp12.getVariant 1,2,0 -> String:Anna
+    osp12.getVariant 1,3,0 -> Date:1/5/1990
+  row 1: Long:1 String:Anna Date:1/5/1990
+    osp12.getVariant 2,1,0 -> Long:2
+    osp12.getVariant 2,2,0 -> String:Bill
+    osp12.getVariant 2,3,0 -> Date:23/11/1985
+  row 2: Long:2 String:Bill Date:23/11/1985
+    osp12.getVariant 3,1,0 -> Long:3
+    osp12.getVariant 3,2,0 -> String:Cleo
+    osp12.getVariant 3,3,0 -> Date:14/2/2001
+  row 3: Long:3 String:Cleo Date:14/2/2001
+    osp12.getVariant 4,1,0 -> Long:4
+    osp12.getVariant 4,2,0 -> String:Row4
+    osp12.getVariant 4,3,0 -> Date:4/1/2000
+  row 4: Long:4 String:Row4 Date:4/1/2000
+    osp12.getVariant 5,1,0 -> Long:5
+    osp12.getVariant 5,2,0 -> String:Row5
+    osp12.getVariant 5,3,0 -> Date:5/1/2000
+  row 5: Long:5 String:Row5 Date:5/1/2000
+    osp12.getVariant 6,1,0 -> Long:6
+    osp12.getVariant 6,2,0 -> String:Row6
+    osp12.getVariant 6,3,0 -> Date:6/1/2000
+  row 6: Long:6 String:Row6 Date:6/1/2000
+    osp12.getVariant 7,1,0 -> Long:7
+    osp12.getVariant 7,2,0 -> String:Row7
+    osp12.getVariant 7,3,0 -> Date:7/1/2000
+  row 7: Long:7 String:Row7 Date:7/1/2000
+    osp12.getVariant 8,1,0 -> Long:8
+    osp12.getVariant 8,2,0 -> String:Row8
+    osp12.getVariant 8,3,0 -> Date:8/1/2000
+  row 8: Long:8 String:Row8 Date:8/1/2000
+    osp12.removeOLEDBSimpleProviderListener False
+  (src12 ends)
+== asynchronous provider, cursor location 3
+  (src13 made)
+  src13 getdatamember [async]
+    (osp13 made)
+    osp13.getRowCount -> 3
+    osp13.getColumnCount -> 3
+    osp13.isAsync -> -1
+    osp13.getEstimatedRows -> 10
+    osp13.addOLEDBSimpleProviderListener False
+    osp13.getColumnCount -> 3
+    osp13.getRWStatus -1,1 -> 0
+    osp13.getVariant 0,1,1 -> String:ID
+    osp13.getRWStatus -1,2 -> 1
+    osp13.getVariant 0,2,1 -> String:Name
+    osp13.getRWStatus -1,3 -> 1
+    osp13.getVariant 0,3,1 -> String:Born
+    osp13.getRWStatus -1,1 -> 0
+    osp13.getRWStatus -1,2 -> 1
+    osp13.getRWStatus -1,3 -> 1
+    osp13.getRowCount -> 3
+    osp13.getEstimatedRows -> 10
+    osp13.grow 1 rows=4
+    osp13.getEstimatedRows -> 10
+    osp13.grow done
+    osp13.getRowCount -> 4
+    osp13.getEstimatedRows -> 10
+    osp13.getRowCount -> 4
+    osp13.getEstimatedRows -> 10
+    osp13.getRowCount -> 4
+    osp13.getEstimatedRows -> 10
+    osp13.grow 1 rows=5
+    osp13.getEstimatedRows -> 10
+    osp13.grow done
+    osp13.getRowCount -> 5
+    osp13.getEstimatedRows -> 10
+    osp13.getRowCount -> 5
+    osp13.getEstimatedRows -> 10
+    osp13.getRowCount -> 5
+    osp13.getEstimatedRows -> 10
+    osp13.grow 1 rows=6
+    osp13.getEstimatedRows -> 10
+    osp13.grow done
+    osp13.complete 0
+    osp13.getRowCount -> 6
+    osp13.complete done
+    osp13.getRowCount -> 6
+    osp13.getEstimatedRows -> 6
+    osp13.getRWStatus -1,1 -> 0
+    osp13.getVariant 0,1,1 -> String:ID
+    osp13.getRWStatus -1,2 -> 1
+    osp13.getVariant 0,2,1 -> String:Name
+    osp13.getRWStatus -1,3 -> 1
+    osp13.getVariant 0,3,1 -> String:Born
+    osp13.getVariant 1,1,0 -> Long:1
+    osp13.getVariant 1,2,0 -> String:Anna
+    osp13.getVariant 1,3,0 -> Date:1/5/1990
+    osp13.getVariant 2,1,0 -> Long:2
+    osp13.getVariant 2,2,0 -> String:Bill
+    osp13.getVariant 2,3,0 -> Date:23/11/1985
+    osp13.getVariant 3,1,0 -> Long:3
+    osp13.getVariant 3,2,0 -> String:Cleo
+    osp13.getVariant 3,3,0 -> Date:14/2/2001
+    osp13.getVariant 4,1,0 -> Long:4
+    osp13.getVariant 4,2,0 -> String:Row4
+    osp13.getVariant 4,3,0 -> Date:4/1/2000
+    osp13.getVariant 5,1,0 -> Long:5
+    osp13.getVariant 5,2,0 -> String:Row5
+    osp13.getVariant 5,3,0 -> Date:5/1/2000
+    osp13.getVariant 6,1,0 -> Long:6
+    osp13.getVariant 6,2,0 -> String:Row6
+    osp13.getVariant 6,3,0 -> Date:6/1/2000
+    osp13.removeOLEDBSimpleProviderListener False
+  state=1 count=6
+  row 1: Long:1 String:Anna Date:1/5/1990
+  row 2: Long:2 String:Bill Date:23/11/1985
+  row 3: Long:3 String:Cleo Date:14/2/2001
+  row 4: Long:4 String:Row4 Date:4/1/2000
+  row 5: Long:5 String:Row5 Date:5/1/2000
+  row 6: Long:6 String:Row6 Date:6/1/2000
+    osp13.arrive 2 rows=8
+    osp13.arrive done
+  count=6
+  row 1: Long:1 String:Anna Date:1/5/1990
+  row 2: Long:2 String:Bill Date:23/11/1985
+  row 3: Long:3 String:Cleo Date:14/2/2001
+  row 4: Long:4 String:Row4 Date:4/1/2000
+  row 5: Long:5 String:Row5 Date:5/1/2000
+  row 6: Long:6 String:Row6 Date:6/1/2000
+    osp13.complete 0
+    osp13.complete done
+  count=6 state=1
+  row 1: Long:1 String:Anna Date:1/5/1990
+  row 2: Long:2 String:Bill Date:23/11/1985
+  row 3: Long:3 String:Cleo Date:14/2/2001
+  row 4: Long:4 String:Row4 Date:4/1/2000
+  row 5: Long:5 String:Row5 Date:5/1/2000
+  row 6: Long:6 String:Row6 Date:6/1/2000
+  (src13 ends)
+== errors
+-- member raise
+  (src14 made)
+  src14 getdatamember [raise]
+  src14 getdatamember [raise]
+  src14 getdatamember [raise]
+  src14 getdatamember [raise]
+  ! open raise: -2147217887 [CSrc] no such member
+  state=0
+-- member nothing
+  (src15 made)
+  src15 getdatamember [nothing]
+  src15 getdatamember [nothing]
+  src15 getdatamember [nothing]
+  src15 getdatamember [nothing]
+  ! open nothing: -2147217887 [Provider] Multiple-step OLE DB operation generated errors. Check each OLE DB status value, if available. No work was done.
+  (src14 ends)
+  state=0
+-- member string
+  (src16 made)
+  src16 getdatamember [string]
+  ! open string: -2147217887 [Provider] Multiple-step OLE DB operation generated errors. Check each OLE DB status value, if available. No work was done.
+  (src15 ends)
+  state=0
+-- member nosuch
+  (src17 made)
+  src17 getdatamember [nosuch]
+  src17 getdatamember [nosuch]
+  src17 getdatamember [nosuch]
+  src17 getdatamember [nosuch]
+  ! open nosuch: -2147217887 [Provider] Multiple-step OLE DB operation generated errors. Check each OLE DB status value, if available. No work was done.
+  (src16 ends)
+  state=0
+-- provider fails in getRowCount
+  (src18 made)
+  src18 getdatamember [bad]
+    (osp14 made)
+    osp14.getRowCount raises 5000
+    osp14.removeOLEDBSimpleProviderListener False
+  ! open bad: 5000 [Provider] Method '~' of object '~' failed
+  (src17 ends)
+  state=0
+-- provider fails in getColumnCount
+  (src19 made)
+  src19 getdatamember [bad]
+    (osp15 made)
+    osp15.getRowCount -> 3
+    osp15.getColumnCount raises 5000
+    osp15.removeOLEDBSimpleProviderListener False
+  ! open bad: 5000 [Provider] Method '~' of object '~' failed
+  (src18 ends)
+  state=0
+-- provider fails in addOLEDBSimpleProviderListener
+  (src20 made)
+  src20 getdatamember [bad]
+    (osp16 made)
+    osp16.getRowCount -> 3
+    osp16.getColumnCount -> 3
+    osp16.isAsync -> 0
+    osp16.addOLEDBSimpleProviderListener False
+    osp16.addOLEDBSimpleProviderListener raises 5000
+    osp16.removeOLEDBSimpleProviderListener False
+  ! open bad: -2147217915 [Provider] Object was open.
+  (src19 ends)
+  state=0
+-- provider fails in getVariant
+  (src21 made)
+  src21 getdatamember [bad]
+    (osp17 made)
+    osp17.getRowCount -> 3
+    osp17.getColumnCount -> 3
+    osp17.isAsync -> 0
+    osp17.addOLEDBSimpleProviderListener False
+    osp17.getColumnCount -> 3
+    osp17.getRWStatus -1,1 -> 0
+    osp17.getVariant raises 5000
+    osp17.removeOLEDBSimpleProviderListener False
+  ! open bad: -2147467259 [COsp] provider failed in getVariant
+  (src20 ends)
+  state=0
+-- provider fails in setVariant
+  (src22 made)
+  src22 getdatamember [bad]
+    (osp18 made)
+    osp18.getRowCount -> 3
+    osp18.getColumnCount -> 3
+    osp18.isAsync -> 0
+    osp18.addOLEDBSimpleProviderListener False
+    osp18.getColumnCount -> 3
+    osp18.getRWStatus -1,1 -> 0
+    osp18.getVariant 0,1,1 -> String:ID
+    osp18.getRWStatus -1,2 -> 1
+    osp18.getVariant 0,2,1 -> String:Name
+    osp18.getRWStatus -1,3 -> 1
+    osp18.getVariant 0,3,1 -> String:Born
+    osp18.getRWStatus -1,1 -> 0
+    osp18.getRWStatus -1,2 -> 1
+    osp18.getRWStatus -1,3 -> 1
+    osp18.getRWStatus -1,1 -> 0
+    osp18.getVariant 0,1,1 -> String:ID
+    osp18.getRWStatus -1,2 -> 1
+    osp18.getVariant 0,2,1 -> String:Name
+    osp18.getRWStatus -1,3 -> 1
+    osp18.getVariant 0,3,1 -> String:Born
+    osp18.getRWStatus -1,1 -> 0
+    osp18.getVariant 0,1,1 -> String:ID
+    osp18.getRWStatus -1,2 -> 1
+    osp18.getVariant 0,2,1 -> String:Name
+    osp18.getRWStatus -1,3 -> 1
+    osp18.getVariant 0,3,1 -> String:Born
+  (src21 ends)
+  state=1
+    osp18.getRWStatus -1,1 -> 0
+    osp18.getVariant 0,1,1 -> String:ID
+    osp18.getRWStatus -1,2 -> 1
+    osp18.getVariant 0,2,1 -> String:Name
+    osp18.getRWStatus -1,3 -> 1
+    osp18.getVariant 0,3,1 -> String:Born
+    osp18.getVariant 1,2,0 -> String:Anna
+  name=String:Anna
+    osp18.setVariant 1,2,0 String:X
+    osp18.setVariant raises 5000
+  ! let: -2147217887 [COsp] provider failed in setVariant
+    osp18.insertRows 4,1
+    osp18.setVariant 4,2,0 String:Y
+    osp18.setVariant raises 5000
+    osp18.deleteRows 4,1
+  ! addnew: -2147217887 [COsp] provider failed in setVariant
+    osp18.deleteRows 1,1
+    osp18.removeOLEDBSimpleProviderListener False
+-- provider fails in insertRows
+  (src23 made)
+  src23 getdatamember [bad]
+    (osp19 made)
+    osp19.getRowCount -> 3
+    osp19.getColumnCount -> 3
+    osp19.isAsync -> 0
+    osp19.addOLEDBSimpleProviderListener False
+    osp19.getColumnCount -> 3
+    osp19.getRWStatus -1,1 -> 0
+    osp19.getVariant 0,1,1 -> String:ID
+    osp19.getRWStatus -1,2 -> 1
+    osp19.getVariant 0,2,1 -> String:Name
+    osp19.getRWStatus -1,3 -> 1
+    osp19.getVariant 0,3,1 -> String:Born
+    osp19.getRWStatus -1,1 -> 0
+    osp19.getRWStatus -1,2 -> 1
+    osp19.getRWStatus -1,3 -> 1
+    osp19.getRWStatus -1,1 -> 0
+    osp19.getVariant 0,1,1 -> String:ID
+    osp19.getRWStatus -1,2 -> 1
+    osp19.getVariant 0,2,1 -> String:Name
+    osp19.getRWStatus -1,3 -> 1
+    osp19.getVariant 0,3,1 -> String:Born
+    osp19.getRWStatus -1,1 -> 0
+    osp19.getVariant 0,1,1 -> String:ID
+    osp19.getRWStatus -1,2 -> 1
+    osp19.getVariant 0,2,1 -> String:Name
+    osp19.getRWStatus -1,3 -> 1
+    osp19.getVariant 0,3,1 -> String:Born
+  (src22 ends)
+  state=1
+    osp19.getRWStatus -1,1 -> 0
+    osp19.getVariant 0,1,1 -> String:ID
+    osp19.getRWStatus -1,2 -> 1
+    osp19.getVariant 0,2,1 -> String:Name
+    osp19.getRWStatus -1,3 -> 1
+    osp19.getVariant 0,3,1 -> String:Born
+    osp19.getVariant 1,2,0 -> String:Anna
+  name=String:Anna
+    osp19.setVariant 1,2,0 String:X
+    osp19.insertRows 4,1
+    osp19.insertRows raises 5000
+  ! addnew: -2147467259 [COsp] provider failed in insertRows
+    osp19.deleteRows 1,1
+    osp19.removeOLEDBSimpleProviderListener False
+-- provider fails in deleteRows
+  (src24 made)
+  src24 getdatamember [bad]
+    (osp20 made)
+    osp20.getRowCount -> 3
+    osp20.getColumnCount -> 3
+    osp20.isAsync -> 0
+    osp20.addOLEDBSimpleProviderListener False
+    osp20.getColumnCount -> 3
+    osp20.getRWStatus -1,1 -> 0
+    osp20.getVariant 0,1,1 -> String:ID
+    osp20.getRWStatus -1,2 -> 1
+    osp20.getVariant 0,2,1 -> String:Name
+    osp20.getRWStatus -1,3 -> 1
+    osp20.getVariant 0,3,1 -> String:Born
+    osp20.getRWStatus -1,1 -> 0
+    osp20.getRWStatus -1,2 -> 1
+    osp20.getRWStatus -1,3 -> 1
+    osp20.getRWStatus -1,1 -> 0
+    osp20.getVariant 0,1,1 -> String:ID
+    osp20.getRWStatus -1,2 -> 1
+    osp20.getVariant 0,2,1 -> String:Name
+    osp20.getRWStatus -1,3 -> 1
+    osp20.getVariant 0,3,1 -> String:Born
+    osp20.getRWStatus -1,1 -> 0
+    osp20.getVariant 0,1,1 -> String:ID
+    osp20.getRWStatus -1,2 -> 1
+    osp20.getVariant 0,2,1 -> String:Name
+    osp20.getRWStatus -1,3 -> 1
+    osp20.getVariant 0,3,1 -> String:Born
+  (src23 ends)
+  state=1
+    osp20.getRWStatus -1,1 -> 0
+    osp20.getVariant 0,1,1 -> String:ID
+    osp20.getRWStatus -1,2 -> 1
+    osp20.getVariant 0,2,1 -> String:Name
+    osp20.getRWStatus -1,3 -> 1
+    osp20.getVariant 0,3,1 -> String:Born
+    osp20.getVariant 1,2,0 -> String:Anna
+  name=String:Anna
+    osp20.setVariant 1,2,0 String:X
+    osp20.insertRows 4,1
+    osp20.setVariant 4,2,0 String:Y
+    osp20.deleteRows 1,1
+    osp20.deleteRows raises 5000
+  ! delete: -2147217887 [COsp] provider failed in deleteRows
+    osp20.removeOLEDBSimpleProviderListener False
+  (src24 ends)
+end

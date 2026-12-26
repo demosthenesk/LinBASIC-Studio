@@ -137,6 +137,10 @@ vb_i32 VB_STDCALL vb_comvt_invoke(void *t, vb_i32 id, const void *riid, vb_u32 l
                                   void *ei, vb_u32 *argerr)
 { (void)t; (void)id; (void)riid; (void)lcid; (void)flags; (void)dp; (void)res; (void)ei; (void)argerr; return (vb_i32)0x80004001; }
 vb_i32 vb_comvt_call(void *t, vb_i32 slot, void **args) { (void)t; (void)slot; (void)args; return (vb_i32)0x80004001; }
+/* (Phase 66) the data member of an object of COM through its DataSource interface (msdatsrc): none here - the objects
+   of the programs of Linux are their own (the ADO of the runtime calls their GetDataMember) */
+vbobj vb_com_datamember(vbobj dso, const char *member, const char *iid, int *done)
+{ (void)dso; (void)member; (void)iid; *done = 0; return 0; }
 /* a vtable call as a Declare (void *, records ...): the objects are in Wine, in another process, so no vtable is
    reachable from here: error 430 (Class does not support Automation or does not support expected interface) */
 int (*vb_ownif_nslots)(void *iface);
@@ -1478,6 +1482,14 @@ static void StringFromGUID2_lb(REFIID g, WCHAR *out)
     swprintf(out, 64, L"{%08lX-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X}", (unsigned long)g->Data1, g->Data2, g->Data3,
              g->Data4[0], g->Data4[1], g->Data4[2], g->Data4[3], g->Data4[4], g->Data4[5], g->Data4[6], g->Data4[7]);
 }
+static const vb_comvt dsrc_cv;                  /* (Phase 66: msdatsrc's DataSource of a data source class, below) */
+static void dsrc_forget(vbobj o);
+static int has_datamember(vbobj o)
+{
+    const vb_class *cl = o ? o->cls : 0;
+    for (vb_i32 i = 0; cl && i < cl->nmembers; i++) if (!strcmp(cl->members[i].name, "lb_getdatamember")) return 1;
+    return 0;
+}
 static HRESULT STDMETHODCALLTYPE ccw_qi(IDispatch *This, REFIID riid, void **pv)
 {
     ccw *w = (ccw *)This;                       /* an interface of a type library the class Implements */
@@ -1521,6 +1533,8 @@ static HRESULT STDMETHODCALLTYPE ccw_qi(IDispatch *This, REFIID riid, void **pv)
     static const IID iid_app6 = { 0x33AD4F79, 0x6699, 0x11CF, { 0xB7, 0x0C, 0x00, 0xAA, 0x00, 0x60, 0xD3, 0x93 } };
     if (!found && IsEqualGUID(riid, &iid_app6) && w->obj == vb_oid(vb_app_obj())) found = app_iface();
 #endif
+    static const IID iid_dsrc = { 0x7C0FFAB3, 0xCD84, 0x11D0, { 0x94, 0x9A, 0x00, 0xA0, 0xC9, 0x11, 0x10, 0xED } };
+    if (!found && IsEqualGUID(riid, &iid_dsrc) && has_datamember(w->obj)) found = &dsrc_cv;   /* (Phase 66) */
     static const IID iid_enumv = { 0x00020404, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
     if (IsEqualGUID(riid, &iid_enumv)) {        /* For Each of a client over a Collection of ours */
         *pv = ccw_enum(w->obj);
@@ -1582,6 +1596,7 @@ static ULONG STDMETHODCALLTYPE ccw_release(IDispatch *This)
     while (w->tears) { tearoff *t = w->tears; w->tears = t->next; free(t); }
     vbobj o = w->obj;
     free(w);
+    dsrc_forget(o);                             /* (the data members it gave: Phase 66) */
     if (vb_com_ccw_gone_hook) vb_com_ccw_gone_hook(o);   /* (an .ocx: the OLE state of the control goes) */
     vb_orelease(o);                             /* may run Class_Terminate */
     if (vb_com_ccw_count_hook) vb_com_ccw_count_hook(-1);
@@ -3192,6 +3207,59 @@ static IUnknown *obj_as(vbvar v, const char *iid)
     return p;
 }
 
+/* (Phase 66) the DataSource interface of msdatsrc.tlb on an object of a data source class of the program
+   (DataSourceBehavior = vbDataSource): what a consumer of Windows asks it - Microsoft's MSDAOSP with Data Source=Proj.Class
+   of an ActiveX DLL of LinBASIC Studio, a control of VB6: getDataMember gives what Class_GetDataMember gives, as the
+   interface riid (an OLE DB Simple Provider of the program: its OLEDBSimpleProvider) */
+/* VB6 asks the class once for each data member: what it gave, again (oracle d_osp2 with an ActiveX DLL of LinBASIC) */
+typedef struct dsrc_kept { vbobj obj, got; char *member; struct dsrc_kept *next; } dsrc_kept;
+static dsrc_kept *dsrc_list;
+static void dsrc_forget(vbobj o)
+{
+    for (dsrc_kept **pp = &dsrc_list; *pp; ) {
+        dsrc_kept *k = *pp;
+        if (k->obj != o) { pp = &k->next; continue; }
+        *pp = k->next;
+        vb_orelease(k->got); free(k->member); free(k);
+    }
+}
+static HRESULT STDMETHODCALLTYPE dsrc_getdatamember(void *t, BSTR dm, REFIID riid, IUnknown **pp)
+{
+    if (!pp) return E_POINTER;
+    *pp = 0;
+    vbobj o = ((tearoff *)t)->owner->obj;
+    void *stash = vb_err_stash();
+    vb_i32 m = vb_mark();
+    vbvar a[2] = { vb_v_s(vbs_of(dm)), vb_v_obj(0) };
+    char *key = strdup(vb_stoutf8(a[0].u.s));
+    dsrc_kept *kept = 0;
+    for (dsrc_kept *k = dsrc_list; k; k = k->next) if (k->obj == o && !strcmp(k->member, key)) { kept = k; break; }
+    if (kept) a[1] = vb_v_obj(kept->got);
+    else vb_late_o(o, "lb_getdatamember", VBM_METHOD, 2, a);
+    HRESULT hr = S_OK;
+    if (vb_errpend) hr = error_out();
+    else if (a[1].vt == VT_DISPATCH && a[1].u.o) {
+        if (!kept) {
+            dsrc_kept *k = (dsrc_kept *)calloc(1, sizeof *k);
+            if (k) { k->obj = o; k->got = vb_oid(a[1].u.o); vb_oaddref(k->got); k->member = key; key = 0; k->next = dsrc_list; dsrc_list = k; }
+        }
+        IUnknown *u = obj_as(a[1], 0);
+        if (vb_errpend) { vb_err_clear_pending(); u = 0; }
+        if (u) { hr = IUnknown_QueryInterface(u, riid, (void **)pp); IUnknown_Release(u); }
+        else hr = E_NOINTERFACE;
+    }
+    free(key);
+    vb_release(m);
+    vb_err_unstash(stash);
+    return hr;
+}
+static HRESULT STDMETHODCALLTYPE dsrc_getname(void *t, LONG i, BSTR *pb) { (void)t; (void)i; if (pb) *pb = 0; return E_NOTIMPL; }
+static HRESULT STDMETHODCALLTYPE dsrc_getcount(void *t, LONG *pn) { (void)t; if (!pn) return E_POINTER; *pn = 0; return S_OK; }
+static HRESULT STDMETHODCALLTYPE dsrc_listener(void *t, IUnknown *l) { (void)t; (void)l; return S_OK; }
+static void *const dsrc_vtbl[] = { (void *)vb_comvt_qi, (void *)vb_comvt_addref, (void *)vb_comvt_release,
+    (void *)dsrc_getdatamember, (void *)dsrc_getname, (void *)dsrc_getcount, (void *)dsrc_listener, (void *)dsrc_listener };
+static const vb_comvt dsrc_cv = { "{7C0FFAB3-CD84-11D0-949A-00A0C91110ED}", 0, 0, 0, dsrc_vtbl };
+
 /* x.Member of x As Lib.IFace whose parameters only a Declare can pass (void *, a record, LPSTR ...): VB6 calls the
    slot of the vtable as a Declare, the interface pointer first (issue #2: IClassFactory.CreateInstance of Win32API.tlb) */
 /* (64-bit Windows, Phase 58b: Direct3D 11 of the forms runtime - d3d11.inc - as on Linux: the slots of its vtables,
@@ -3271,6 +3339,46 @@ void *vb_com_unk_of(vbobj o, const char *iid)   /* (the Variant only lends the o
     return o ? (void *)obj_as(vb_v_obj(o), iid) : 0;
 }
 void vb_com_unref(void *p) { if (p) IUnknown_Release((IUnknown *)p); }
+
+/* (Phase 66) the data member of an object of COM - a data source class of an ActiveX DLL of VB6 (DataSourceBehavior =
+   vbDataSource) - through its DataSource interface of msdatsrc.tlb: getDataMember(member, iid); the object (counted),
+   or 0: *done 1 the class gave none, 2 not such an object (E_NOINTERFACE ...), 3 an error of the class (pending);
+   *done 0: an object without that interface */
+vbobj vb_com_datamember(vbobj dso, const char *member, const char *iid, int *done)
+{
+    static const char *const DSRC = "{7C0FFAB3-CD84-11D0-949A-00A0C91110ED}";
+    *done = 0;
+    dso = vb_oid(dso);
+    if (!dso || !vb_is_com(dso)) return 0;
+    IUnknown *p = com_iface_of((comobj *)dso, DSRC);
+    if (!p) return 0;
+    *done = 1;
+    WCHAR w[64]; IID g;
+    if (MultiByteToWideChar(CP_UTF8, 0, iid, -1, w, 64) <= 0 || FAILED(ole.CLSIDFromString(w, &g))) return 0;
+    typedef HRESULT (STDMETHODCALLTYPE *gdm_t)(IUnknown *, BSTR, REFIID, IUnknown **);
+    gdm_t f = (gdm_t)(*(void ***)p)[3];
+    vb_i32 m = vb_mark();
+    BSTR b = bstr_of(vb_sfromutf8(member ? member : ""));
+    IUnknown *u = 0;
+    HRESULT hr = f(p, b, &g, &u);
+    ole.SysFreeString(b);
+    vb_release(m);
+    if (FAILED(hr)) {                           /* an error of the class (VB: 0x800A.... with its error info - Err.Raise
+                                                 * in Class_GetDataMember): pending, *done 3; another (E_NOINTERFACE, or
+                                                 * Windows 7 64-bit's VB6 runtime: 713 without error info, a member
+                                                 * that is no provider) *done 2, none raised */
+        if (u) IUnknown_Release(u);
+        IErrorInfo *e = 0;
+        int info = ((vb_u32)hr & 0xFFFF0000u) == 0x800A0000u && ole.GetErrorInfo(0, &e) == S_OK && e;
+        if (info) { ole.SetErrorInfo(0, e); IErrorInfo_Release(e); RAISE_COM_AT(hr, 0); *done = 3; }
+        else { if (e) IErrorInfo_Release(e); ole.SetErrorInfo(0, 0); *done = 2; }
+        return 0;
+    }
+    if (!u) return 0;
+    vbobj r = vb_com_from_unk(u);
+    if (r) vb_oaddref(r);
+    return r;
+}
 
 vbvar vb_com_call(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 argc, vbvar *argv)
 {

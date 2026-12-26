@@ -40,6 +40,22 @@
 > source, help file and context of an earlier error), and an error a server's member raises stays in the server's
 > `Err`. The Automation Manager of Linux and the servers of LinBASIC Studio give VB6's error 13 for a ByRef argument of
 > another type. See [Remote Server Files and Remote Automation](#remote-server-files-and-remote-automation).
+> **The OLE DB Simple Provider** (Phase 66, VB6 and Microsoft's MSDAOSP on Windows 7 the oracle): a class that does
+> `Implements OLEDBSimpleProvider` (Project → References → Microsoft OLE DB Simple Provider 1.5 Library, now the
+> runtime's own - no file of it is needed - and the OLE DB Errors Type Library for `E_FAIL` ...) gives its data to ADO
+> with `Provider=MSDAOSP;Data Source=Project.Class` - a data source class (`DataSourceBehavior = vbDataSource`) whose
+> `GetDataMember` returns the provider - and through it to the ADO Data control and the bound controls (TextBox,
+> DataGrid, MSHFlexGrid, DataList ...). The recordset asks the provider what Microsoft's MSDAOSP asks, in the same
+> order (`getRowCount`, `getColumnCount`, `isAsync`, `addOLEDBSimpleProviderListener`, the columns, `getVariant` for
+> each value read, `setVariant` at once, `insertRows` / `deleteRows` for AddNew / Delete, the provider's `find` for Find,
+> `getEstimatedRows` and `transferComplete` of an asynchronous provider ...), with VB6's cursor types, field types and
+> errors; the provider's listener events (`cellChanged`, `deletedRows`, `insertedRows`, `rowsAvailable`,
+> `transferComplete`) reach the recordset and its bound controls. On Windows an ActiveX DLL of LinBASIC Studio is
+> such a provider for VB6's programs and Microsoft's ADO (its data source classes answer msdatsrc's `DataSource`), and
+> VB6's ActiveX DLLs are providers for the programs of LinBASIC Studio. The code window lists an implemented
+> interface in its Object box and its members in the Procedure box, and writes the procedure VB6 writes. The new tests
+> `tests/db` `d_osp1`, `d_osp2`, `f_osp` give VB6's output on Linux and on Windows 7 32 and 64-bit; `tests/ide`
+> `t_osp66`. See [The OLE DB Simple Provider (MSDAOSP)](#the-ole-db-simple-provider-msdaosp).
 >
 > **2.1.12: DHTML Applications** (Phase 61): File → New Project → DHTML Application and Project → Add DHTML
 > Page, the DHTML Page Designer of VB6 - the page edited where it is shown (Qt WebEngine in design mode), the tree of
@@ -1937,6 +1953,7 @@ Access, VB6 and other programs can still open it.
 * [One database, several programs](#one-database-several-programs)
 * [Remote Data Services (RDS)](#remote-data-services-rds)
 * [Saved recordsets (Recordset.Save and MSPersist)](#saved-recordsets-recordsetsave-and-mspersist)
+* [The OLE DB Simple Provider (MSDAOSP)](#the-ole-db-simple-provider-msdaosp)
 * [Text, dBASE, FoxPro, Excel and Paradox files](#text-dbase-foxpro-excel-and-paradox-files)
 * [Databases in the IDE](#databases-in-the-ide)
 * [The T-SQL Debugger](#the-t-sql-debugger)
@@ -2367,6 +2384,57 @@ stm.Open: rs.Save stm, adPersistXML: stm.Position = 0: r2.Open stm
   fields give -2147217885 "Row handle referred to a deleted row or a row marked for deletion." (Microsoft Cursor
   Engine). Deleting the last row the view shows leaves the recordset on that deleted row (neither BOF nor EOF) and
   `MoveFirst` then goes to EOF without an error.
+
+### The OLE DB Simple Provider (MSDAOSP)
+
+An OLE DB Simple Provider is a class that gives a table of values: it does `Implements OLEDBSimpleProvider`
+(reference: *Microsoft OLE DB Simple Provider 1.5 Library*; LinBASIC Studio has the library itself, so the reference
+is never MISSING) and answers `getRowCount`, `getColumnCount`, `getVariant(row, column, format)` (row 0 gives the
+column names), `setVariant`, `getRWStatus`, `insertRows`, `deleteRows`, `find`, `isAsync`, `getEstimatedRows`,
+`stopTransfer`, `getLocale` and keeps the listener `addOLEDBSimpleProviderListener` gives it, to tell it about its own
+changes (`aboutToChangeCell` / `cellChanged`, `aboutToDeleteRows` / `deletedRows`, `aboutToInsertRows` /
+`insertedRows`, `rowsAvailable`, `transferComplete`). A data source class (`DataSourceBehavior = vbDataSource`) gives
+providers in `Class_GetDataMember`, and ADO opens them with the provider MSDAOSP:
+
+```vb
+Dim rs As New ADODB.Recordset
+rs.Open "customers", "Provider=MSDAOSP;Data Source=MyData.CDataSource", adOpenKeyset, adLockOptimistic
+' Source is the DataMember; MyData.CDataSource a public class of an ActiveX DLL project
+```
+
+As with Microsoft's MSDAOSP (VB6 oracles `tests/db/d_osp2` and `f_osp`, the calls written by the provider itself):
+
+* **a server cursor** (the default) reads a value from the provider each time the program reads a field
+  (`getVariant`), writes a value at once (`setVariant`; EditMode stays adEditNone, `Update` has nothing to do),
+  `AddNew` is `insertRows(count + 1, 1)`, `Delete` is `deleteRows(row, 1)`, `Find` is the provider's `find` from the
+  current row (the value as a string; `LIKE 'x*'` finds from "x" and checks the row), a Filter reads the column it
+  needs; the recordset is adOpenDynamic and adLockOptimistic whatever was asked, the fields are Variants (adVariant,
+  DefinedSize 16), read-only where `getRWStatus(-1, column)` says so; Sort and Resync are not supported (3251);
+* **a client cursor** (adUseClient) reads every value at Open, gives the listener back and keeps the rows: its changes
+  stay in the recordset, and Find, Sort, a Filter of criteria and Resync fail as in VB6 (the Cursor Engine has no base
+  table);
+* **an asynchronous provider** (`isAsync` True): Open asks `getRowCount` and `getEstimatedRows` until the provider calls
+  `transferComplete` - a provider that never completes keeps Open waiting, as in VB6;
+* the provider's own changes reach the recordset through the listener: a changed cell is shown again by the bound
+  controls, deleted rows leave the count, inserted rows are counted as MSDAOSP counts them;
+* **errors** are VB6's: a `GetDataMember` that raises (asked four times), returns Nothing or an object that is no
+  provider, a provider that fails in `getRowCount` / `getColumnCount` (its number, "Method '~' of object '~'
+  failed"), in `addOLEDBSimpleProviderListener` ("Object was open."), in `getVariant` while opening (E_FAIL with its
+  Source and Description), in `setVariant` / `deleteRows` (-2147217887) or `insertRows` (E_FAIL; a new row whose value
+  could not be set is deleted again); a value the provider cannot give reads as Empty with its error in `Err`;
+* a data member is asked of the class once for each connection, as VB6 does.
+
+The classes of the program itself work the same way through MSDAOSP when they are in an ActiveX DLL project of the
+program (as every component on Linux, it is compiled into the program; on Windows also a registered COM DLL - of
+LinBASIC Studio or of VB6). As in VB6, a provider given directly to `Recordset.DataSource` is refused
+(-2147352567 "Exception occurred."), a BindingCollection and a DataGrid bound to the data source class get no rows
+(the DataGrid: 7005 "Rowset not available"); a Recordset `GetDataMember` returns is used as it is. On Windows the data
+source classes of an ActiveX DLL of LinBASIC Studio answer msdatsrc's `DataSource` interface, so Microsoft's
+MSDAOSP and VB6's programs use them (Windows 7 32 and 64-bit: VB6's client `d_osp2` gives the same calls with our
+DLL as with VB6's; for its errors see [Known differences](#known-differences)). The code window of a class with `Implements OLEDBSimpleProvider` (or any interface) lists the
+interface in the Object box and its members in the Procedure box, and a member chosen gets the procedure VB6 writes
+(`Private Function OLEDBSimpleProvider_getRWStatus(ByVal iRow As Long, ByVal iColumn As Long) As MSDAOSP.OSPRW`).
+The MSDN sample of VB6 (`SAMPLES\VB98\AxData`, MyOSPObj.cls) compiles and gives VB6's results.
 
 ### Replication
 
@@ -6419,6 +6487,14 @@ network and no access to your desktop session or your screen.
 ## Known differences
 
 * **Not available:**
+  * the OLE DB Simple Provider: OLE DB's pooling of data source objects (a connection string without
+    `OLE DB Services=-2` makes Microsoft's ADO reuse a data source object released a moment before); a new object
+    each time here. A Filter of a server cursor takes one comparison (no AND / OR). `Recordset.Save` of a provider's
+    recordset writes its fields as text. A LinBASIC ActiveX DLL as the provider of a VB6 program through Microsoft's
+    ADO and MSDAOSP: an error the provider raises in a member MSDAOSP calls is not in that program's `Err` (a VB6 DLL
+    shares msvbvm60's `Err` with its program; the runtimes of LinBASIC and VB6 are two), and when `getRowCount`,
+    `getColumnCount` or `addOLEDBSimpleProviderListener` fails while the recordset opens, the program gets the
+    provider's own Source and Description (with VB6's DLL: "Method '~' of object '~' failed" / "Object was open.")
   * Remote Server Files: the earlier event interfaces of a component made with Binary Compatibility against a
     LinBASIC Studio component (VB6 keeps them in its own file, where lbvc reads them from a VB6 component) are not in
     the `.VBR`; the `Version` of a class in the `.VBR` is that of the library, as VB6 writes it

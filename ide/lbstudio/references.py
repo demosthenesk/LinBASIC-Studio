@@ -19,7 +19,11 @@ FIXED = [("Visual Basic For Applications", "VBA", "msvbvm60.dll"),
 # dialog on every system, though no file of theirs is on the computer
 OWN_LIBS = [("{2A005C00-A5DE-11CF-9E66-00AA00A3F464}", "1.0", "comsvcs.dll", "COM+ Services Type Library"),
             ("{E1211242-8E94-11D1-8808-00C04FC2C602}", "1.0", "dx7vb.dll", "DirectX 7 for Visual Basic Type Library"),
-            ("{E1211242-8E94-11D1-8808-00C04FC2C603}", "1.0", "dx8vb.dll", "DirectX 8 for Visual Basic Type Library")]
+            ("{E1211242-8E94-11D1-8808-00C04FC2C603}", "1.0", "dx8vb.dll", "DirectX 8 for Visual Basic Type Library"),
+            # Phase 66: OLEDBSimpleProvider for Implements, the provider MSDAOSP of the runtime's ADO
+            ("{E0E270C2-C0BE-11D0-8FE4-00A0C90A6341}", "1.5", "simpdata.tlb", "Microsoft OLE DB Simple Provider 1.5 Library"),
+            ("{C8B522D5-5CF3-11CE-ADE5-00AA0044773D}", "1.0", "oledb32.dll", "OLE DB Errors Type Library")]
+OWN_LCID = {"{E0E270C2-C0BE-11D0-8FE4-00A0C90A6341}": "409"}   # (the lcid VB6 writes in the Reference line)
 
 OWN_GUIDS = {g for g, _v, _f, _d in OWN_LIBS} | {"{74C08640-CEDB-11CF-8B49-00AA00B8A790}",
                                                   "{7999FC20-D3C6-11CF-ACAB-00A024A55AEF}"}   # (MTS, TxCtx: comsvcs)
@@ -255,7 +259,7 @@ class ReferencesDialog(_dialog_base()):
                             "checked": False, "location": e.get("file", "")}
         for g, ver, f, desc in OWN_LIBS:        # the libraries the runtime has itself (lbvc's OWN_TYPELIBS)
             if g not in have and g not in avail:
-                avail[g] = {"kind": "G", "guid": g, "version": ver, "lcid": "0", "path": f, "desc": desc,
+                avail[g] = {"kind": "G", "guid": g, "version": ver, "lcid": OWN_LCID.get(g, "0"), "path": f, "desc": desc,
                             "checked": False, "location": f}
         rest = sorted(avail.values(), key=lambda x: x["desc"].lower())
         # the ActiveX projects of the group and those Make registered: Reference=*\A<the .vbp>

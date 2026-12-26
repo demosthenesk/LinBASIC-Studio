@@ -263,6 +263,8 @@ def find_components(pr, vbp_path, encoding):
         text = re.sub(r"'[^\n]*", '', text)
         # "Proj.Class" in any string (CreateObject("..."), a constant with the ProgID ...)
         names |= {a.lower() for a in re.findall(r'"\s*([A-Za-z_]\w*)\.[A-Za-z_]\w*\s*"', text)}
+        # the Data Source of Provider=MSDAOSP in a connection string (Phase 66): "...;Data Source=Proj.Class;..."
+        names |= {a.lower() for a in re.findall(r'(?i)Data\s+Source\s*=\s*([A-Za-z_]\w*)\.[A-Za-z_]\w*\s*[;"]', text)}
         names |= {a.lower() for a in re.findall(r'(?i)\b(?:new|as)\s+([A-Za-z_]\w*)\.\w+', text)}
         # a class named without its project (As CoffeeMonitor): a component that has it
         bare |= {a.lower() for a in re.findall(r'(?i)\b(?:new|as|implements)\s+([A-Za-z_]\w*)\b(?!\.)', text)}
@@ -370,6 +372,11 @@ OWN_TYPELIBS = {
     # by name, late bound: Internet Explorer's objects on Windows, the bridge's of Qt WebEngine on Linux
     '{3050f1c5-98b5-11cf-bb82-00aa00bdce0b}': ('mshtml', 'MSHTML'),
     '{90290cca-f27d-11d0-8031-00c04fb6c701}': ('dhtmlpagelib', 'DHTMLPageLib'),
+    # Phase 66: the Microsoft OLE DB Simple Provider 1.5 Library (simpdata.tlb): OLEDBSimpleProvider and its listener,
+    # Implements of a class of the program; the provider MSDAOSP of the ADO of the runtime (runtime/db/ado_osp.inc)
+    '{e0e270c2-c0be-11d0-8fe4-00a0c90a6341}': ('msdaosp', 'MSDAOSP'),
+    # ... and the OLE DB Errors Type Library (msdaer.dll, oledb32.dll on Windows 7): its HRESULT constants (E_FAIL ...)
+    '{c8b522d5-5cf3-11ce-ade5-00aa0044773d}': ('oledberror', 'OLEDBError'),
 }
 _OWN_DOCS = {}
 

@@ -16,6 +16,90 @@ from . import vbmodel, vbtypes, attrlines
 
 GENERAL = "(General)"
 DECLARATIONS = "(Declarations)"
+IMPL = "Implements:"     # the data of an interface the module Implements in the Object box (Phase 66)
+_IMPL_RE = re.compile(r"^[ \t]*Implements[ \t]+([A-Za-z_][\w.]*)[ \t]*(?:'.*)?$", re.I | re.M)
+_VB_PLAIN = {"Long", "Integer", "String", "Variant", "Boolean", "Byte", "Single", "Double", "Currency", "Date",
+             "Object", "Decimal", "LongLong"}
+
+
+def implemented(text):
+    """the interfaces a module Implements (Implements Name / Lib.Name lines), as written"""
+    return [m.group(1) for m in _IMPL_RE.finditer(text)]
+
+
+def _tl_type(doc, t):
+    if not t or t in ("HRESULT", "void"):
+        return None
+    if t in _VB_PLAIN:
+        return t
+    if t == "IDispatch":
+        return "Object"
+    if t == "IUnknown":
+        return "stdole.IUnknown"
+    return t if "." in t else f"{doc.get('library', '')}.{t}"
+
+
+def implements_members(project, name):
+    """[(label, header, end)] of the members of an interface a module Implements, as VB6 writes the procedures that
+    implement them: a class of the project (its Public procedures) or an interface of a referenced type library
+    (Phase 66: MSDAOSP.OLEDBSimpleProvider - Private Function OLEDBSimpleProvider_getRowCount() As Long ...)"""
+    short = name.split(".")[-1]
+    out = []
+    mod = project.module(short) if project is not None and "." not in name else None
+    if mod is not None and getattr(mod, "kind", "") == "Class":
+        rx = re.compile(r"^[ \t]*(?:(Public|Private|Friend)[ \t]+)?(Sub|Function|Property[ \t]+(?:Get|Let|Set))[ \t]+"
+                        r"(\w+)[ \t]*\(([^)]*)\)(?:[ \t]+As[ \t]+([\w.]+))?", re.I | re.M)
+        for m in rx.finditer(mod.code_text()):
+            if (m.group(1) or "Public").lower() != "public":
+                continue
+            kind = " ".join(m.group(2).split())
+            k = kind.split()[-1].capitalize() if kind.lower().startswith("property") else kind.capitalize()
+            label = m.group(3) + (f" [Property{k}]" if kind.lower().startswith("property") else "")
+            head = f"Private {kind.title()} {short}_{m.group(3)}({m.group(4).strip()})" + \
+                (f" As {m.group(5)}" if m.group(5) else "")
+            out.append((label, head, "Property" if kind.lower().startswith("property") else kind.title()))
+        return out
+    try:
+        from .references import project_references
+        docs = [doc for _r, _s, doc in project_references(project) if doc is not None]
+    except Exception:                           # noqa: BLE001 - no references: nothing to implement
+        docs = []
+    lib = name.split(".")[0].lower() if "." in name else None
+    for doc in docs:
+        if lib and doc.get("library", "").lower() != lib:
+            continue
+        t = next((t for t in doc.get("types", []) if t.get("name", "").lower() == short.lower() and
+                  t.get("kind") in ("interface", "dispatch")), None)
+        if t is None:
+            continue
+        for mem in t.get("members", []):
+            if mem.get("kind") != "func" or "restricted" in (mem.get("flags") or []):
+                continue
+            inv = mem.get("invoke", "func")
+            params, ret = [], None
+            for prm in mem.get("params", []):
+                fl = prm.get("flags") or []
+                ty = _tl_type(doc, prm.get("type")) or "Variant"
+                if "retval" in fl:
+                    ret = ty
+                    continue
+                tn = prm.get("type")              # (an [in] interface pointer: ByVal, as VB6 writes it)
+                obj = tn in ("IUnknown", "IDispatch") or any(x.get("name") == tn and x.get("kind") in (
+                    "interface", "dispatch", "coclass") for x in doc.get("types", []))
+                byref = prm.get("byref") and not (obj and not prm.get("byref2"))
+                params.append(("Optional " if "optional" in fl else "") + ("" if byref else "ByVal ") +
+                              f"{prm.get('name') or 'p'} As {ty}")
+            if ret is None and mem.get("returns") not in (None, "HRESULT", "void"):
+                ret = _tl_type(doc, mem.get("returns"))
+            if inv == "func":
+                kind, label = ("Function" if ret else "Sub"), mem["name"]
+            else:
+                kind = "Property " + inv.capitalize()
+                label = f"{mem['name']} [Property{inv.capitalize()}]"
+            head = f"Private {kind} {short}_{mem['name']}({', '.join(params)})" + (f" As {ret}" if ret else "")
+            out.append((label, head, "Property" if inv != "func" else kind))
+        break
+    return out
 MARK_ATTR = 14          # the line a group of hidden member Attribute lines follows (no margin shows it, Phase 63c)
 
 # ------------------------------------------------------------ file numbers in the colours of the code
@@ -391,6 +475,9 @@ class CodeWindow(QWidget):
                 self.obj_box.addItem(name, (tname, arr))
         elif m.kind == "Class":
             self.obj_box.addItem("Class")
+        if m.kind in ("Class", "Form", "UserControl", "PropertyPage") or m.is_form:
+            for name in implemented(self.shown_text()):   # Implements X: X and its members (VB6)
+                self.obj_box.addItem(name.split(".")[-1], (IMPL + name, False))
         elif m.kind == "Designer" and m.sf is not None and m.sf.root is not None:
             from . import dsrmodel
             k = dsrmodel.kind_of(m.sf)
@@ -445,6 +532,14 @@ class CodeWindow(QWidget):
                 if "_" in name and head in objs:
                     continue                    # event procedures are under their object
                 self.proc_box.addItem(name)
+        elif (self._object_type(obj)[0] or "").startswith(IMPL):   # an interface it Implements (Phase 66)
+            tname = self._object_type(obj)[0]
+            for label, head, end in sorted(implements_members(getattr(self.main, "project", None), tname[len(IMPL):]),
+                                           key=lambda x: x[0].lower()):
+                self.proc_box.addItem(label, (IMPL, head, end))
+                pname = head.split("(")[0].split()[-1].lower()
+                if pname in have:
+                    self.proc_box.setItemData(self.proc_box.count() - 1, bold, Qt.ItemDataRole.FontRole)
         else:
             tname, _ = self._object_type(obj)
             evs = [("Initialize", ""), ("Terminate", "")] if tname == "Class" else vbtypes.events(tname or "")
@@ -481,6 +576,8 @@ class CodeWindow(QWidget):
                        "WebItem:") else "Click")
         if (tname or "").startswith("DHTML:"):
             default = {"page": "Load", "window": "onload"}.get(tname.split(":")[1], "onclick")
+        if (tname or "").startswith(IMPL):      # an interface it Implements: its first member (VB6)
+            default = self.proc_box.itemText(0) if self.proc_box.count() else ""
         j = self.proc_box.findText(default)
         if j >= 0:
             self.proc_box.setCurrentIndex(j)
@@ -501,6 +598,15 @@ class CodeWindow(QWidget):
             self.editor.setFocus()
             return
         tname, arr = self._object_type(obj)
+        data = self.proc_box.itemData(i)
+        if (tname or "").startswith(IMPL) and isinstance(data, tuple) and data and data[0] == IMPL:
+            _, head, end = data
+            line = self._existing().get(head.split("(")[0].split()[-1].lower())
+            if line is None:
+                line = self._insert_proc(head, end)
+            self._goto_body(line)
+            self.editor.setFocus()
+            return
         prefix = "Class" if tname == "Class" else obj
         name = f"{prefix}_{proc}"
         line = self._existing().get(name.lower())

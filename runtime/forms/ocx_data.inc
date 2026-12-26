@@ -211,12 +211,21 @@ struct OcxDataGrid : Ocx {
         listen(false);
         if (rs) { vb_orelease(rs); rs = nullptr; }
         vbobj r = source_rs(src, dmember);
+        norowset = !r && source_other;
         if (r) { rs = r; vb_oaddref(rs); listen(true); }
         if (r && vb_dbhooks.ado_consumer) vb_dbhooks.ado_consumer(r);   /* the kept MoveComplete of a client cursor
                                                                          * (a data source class's, f_dfw) */
         make_columns();
+        if (norowset) {                         /* the class gave no Recordset (an OLE DB Simple Provider): one column,
+                                                 * "Rowset not available" (VB6 oracle f_osp, Phase 66) */
+            for (auto &g : cols) gcol_free(g);
+            cols.clear();
+            GridColumn g; g.col = -1; g.him = grid_px(101); cols.push_back(g);
+        }
         rebuild();
+        if (norowset) vb_raise_full(7005, vs(QString("DataGrid")), vs(QString("Rowset not available")));
     }
+    bool norowset = false;
     /* the columns for the rowset: one for each field, or the held ones (HoldFields) on their fields */
     void make_columns()
     {
@@ -451,6 +460,10 @@ struct OcxDataGrid : Ocx {
             if (k < 0) { vb_raise_full(6147, vs(QString("DataGrid")), vs(QString("Column not found"))); return vb_v_empty(); }
             return retobj(column(k));
         }
+        if (norowset && (n == "row" || n == "approxcount" || n == "text" || n == "bookmark")) {
+            vb_raise_full(7005, vs(QString("DataGrid")), vs(QString("Rowset not available")));
+            return vb_v_empty();
+        }
         if (n == "row") {
             if (set) { int r = vb_v2l(val); if (rs && !rs_is_dao(rs)) { vb_dbhooks.ado_goto(rs, r); } return vb_v_empty(); }
             return vb_v_i((vb_i16)current_row());
@@ -602,6 +615,7 @@ static vbvar gcol_fallback(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, 
         return vstr(c.field);
     }
     if (n == "text" || n.empty() || n == "value") {
+        if (g->norowset) { vb_raise_full(7005, vs(QString("DataGrid")), vs(QString("Rowset not available"))); return vb_v_empty(); }
         if (g->no_rowset()) return vb_v_empty();
         if (set) { g->col_set(k, val); return vb_v_empty(); }
         if (g->rs && c.col >= 0 && rsx_shape(g->rs, nullptr, nullptr) == 0) {   /* no rows (VB6 oracle f_dfw) */

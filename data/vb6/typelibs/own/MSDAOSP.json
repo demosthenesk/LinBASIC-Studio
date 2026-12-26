@@ -1,0 +1,1326 @@
+{
+ "library": "MSDAOSP",
+ "short": "MSDAOSP",
+ "guid": "{E0E270C2-C0BE-11D0-8FE4-00A0C90A6341}",
+ "version": "1.5",
+ "lcid": 1033,
+ "helpfile": "",
+ "file": "simpdata.tlb",
+ "types": [
+  {
+   "name": "OSPFORMAT",
+   "kind": "enum",
+   "guid": null,
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "OSPFORMAT_RAW",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "OSPFORMAT_DEFAULT",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "OSPFORMAT_FORMATTED",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "OSPFORMAT_HTML",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "name": "OSPRW",
+   "kind": "enum",
+   "guid": null,
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "OSPRW_DEFAULT",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "OSPRW_READONLY",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "OSPRW_READWRITE",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "OSPRW_MIXED",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "name": "OSPFIND",
+   "kind": "enum",
+   "guid": null,
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "OSPFIND_DEFAULT",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "OSPFIND_UP",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "OSPFIND_CASESENSITIVE",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "OSPFIND_UPCASESENSITIVE",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "name": "OSPCOMP",
+   "kind": "enum",
+   "guid": null,
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "OSPCOMP_EQ",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "OSPCOMP_DEFAULT",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "OSPCOMP_LT",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    },
+    {
+     "name": "OSPCOMP_LE",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": 3
+    },
+    {
+     "name": "OSPCOMP_GE",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": 4
+    },
+    {
+     "name": "OSPCOMP_GT",
+     "memid": 1073741829,
+     "kind": "const",
+     "type": "Long",
+     "value": 5
+    },
+    {
+     "name": "OSPCOMP_NE",
+     "memid": 1073741830,
+     "kind": "const",
+     "type": "Long",
+     "value": 6
+    }
+   ]
+  },
+  {
+   "name": "OSPXFER",
+   "kind": "enum",
+   "guid": null,
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "OSPXFER_COMPLETE",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "OSPXFER_ABORT",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "OSPXFER_ERROR",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "name": "OLEDBSimpleProviderListener",
+   "kind": "interface",
+   "guid": "{E0E270C1-C0BE-11D0-8FE4-00A0C90A6341}",
+   "flags": [
+    "oleautomation"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "STDOLE2.TLB:{00000000-0000-0000-C000-000000000046}",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "aboutToChangeCell",
+     "memid": 1610678272,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "iRow",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "iColumn",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 12,
+     "sig": {
+      "slot": 3,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "cellChanged",
+     "memid": 1610678273,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "iRow",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "iColumn",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 16,
+     "sig": {
+      "slot": 4,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "aboutToDeleteRows",
+     "memid": 1610678274,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "iRow",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "cRows",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 20,
+     "sig": {
+      "slot": 5,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "deletedRows",
+     "memid": 1610678275,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "iRow",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "cRows",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 24,
+     "sig": {
+      "slot": 6,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "aboutToInsertRows",
+     "memid": 1610678276,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "iRow",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "cRows",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 28,
+     "sig": {
+      "slot": 7,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "insertedRows",
+     "memid": 1610678277,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "iRow",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "cRows",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 32,
+     "sig": {
+      "slot": 8,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "rowsAvailable",
+     "memid": 1610678278,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "iRow",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "cRows",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 36,
+     "sig": {
+      "slot": 9,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "transferComplete",
+     "memid": 1610678279,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "xfer",
+       "type": "OSPXFER",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 40,
+     "sig": {
+      "slot": 10,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        0,
+        "OSPXFER",
+        1
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "OLEDBSimpleProvider",
+   "kind": "interface",
+   "guid": "{E0E270C0-C0BE-11D0-8FE4-00A0C90A6341}",
+   "flags": [
+    "oleautomation"
+   ],
+   "helpcontext": 0,
+   "implements": [
+    {
+     "name": "STDOLE2.TLB:{00000000-0000-0000-C000-000000000046}",
+     "default": false,
+     "source": false
+    }
+   ],
+   "members": [
+    {
+     "name": "getRowCount",
+     "memid": 1610678272,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "pcRows",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 12,
+     "sig": {
+      "slot": 3,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "getColumnCount",
+     "memid": 1610678273,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "pcColumns",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 16,
+     "sig": {
+      "slot": 4,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "getRWStatus",
+     "memid": 1610678274,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "OSPRW",
+     "params": [
+      {
+       "name": "iRow",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "iColumn",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "prwStatus",
+       "type": "OSPRW",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 20,
+     "sig": {
+      "slot": 5,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        1,
+        "OSPRW",
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "getVariant",
+     "memid": 1610678275,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Variant",
+     "params": [
+      {
+       "name": "iRow",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "iColumn",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "format",
+       "type": "OSPFORMAT",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "pVar",
+       "type": "Variant",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 24,
+     "sig": {
+      "slot": 6,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        0,
+        "OSPFORMAT",
+        1
+       ],
+       [
+        12,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "setVariant",
+     "memid": 1610678276,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "iRow",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "iColumn",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "format",
+       "type": "OSPFORMAT",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "Var",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 28,
+     "sig": {
+      "slot": 7,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        0,
+        "OSPFORMAT",
+        1
+       ],
+       [
+        12,
+        0,
+        null,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "getLocale",
+     "memid": 1610678277,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "String",
+     "params": [
+      {
+       "name": "pbstrLocale",
+       "type": "String",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 32,
+     "sig": {
+      "slot": 8,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        8,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "deleteRows",
+     "memid": 1610678278,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "iRow",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "cRows",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "pcRowsDeleted",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 36,
+     "sig": {
+      "slot": 9,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "insertRows",
+     "memid": 1610678279,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "iRow",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "cRows",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "pcRowsInserted",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 40,
+     "sig": {
+      "slot": 10,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "find",
+     "memid": 1610678280,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "iRowStart",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "iColumn",
+       "type": "Long",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "val",
+       "type": "Variant",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "findFlags",
+       "type": "OSPFIND",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "compType",
+       "type": "OSPCOMP",
+       "byref": false,
+       "flags": [
+        "in"
+       ]
+      },
+      {
+       "name": "piRowFound",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 44,
+     "sig": {
+      "slot": 11,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        3,
+        0,
+        null,
+        1
+       ],
+       [
+        12,
+        0,
+        null,
+        1
+       ],
+       [
+        29,
+        0,
+        "OSPFIND",
+        1
+       ],
+       [
+        29,
+        0,
+        "OSPCOMP",
+        1
+       ],
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "addOLEDBSimpleProviderListener",
+     "memid": 1610678281,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "pospIListener",
+       "type": "OLEDBSimpleProviderListener",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 48,
+     "sig": {
+      "slot": 12,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        1,
+        "OLEDBSimpleProviderListener",
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "removeOLEDBSimpleProviderListener",
+     "memid": 1610678282,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [
+      {
+       "name": "pospIListener",
+       "type": "OLEDBSimpleProviderListener",
+       "byref": true,
+       "flags": [
+        "in"
+       ]
+      }
+     ],
+     "vtoffset": 52,
+     "sig": {
+      "slot": 13,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        29,
+        1,
+        "OLEDBSimpleProviderListener",
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "name": "isAsync",
+     "memid": 1610678283,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "pbAsynch",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 56,
+     "sig": {
+      "slot": 14,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "getEstimatedRows",
+     "memid": 1610678284,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "Long",
+     "params": [
+      {
+       "name": "piRows",
+       "type": "Long",
+       "byref": true,
+       "flags": [
+        "out",
+        "retval"
+       ]
+      }
+     ],
+     "vtoffset": 60,
+     "sig": {
+      "slot": 15,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": [
+       [
+        3,
+        1,
+        null,
+        10
+       ]
+      ]
+     }
+    },
+    {
+     "name": "stopTransfer",
+     "memid": 1610678285,
+     "kind": "func",
+     "invoke": "func",
+     "returns": "HRESULT",
+     "params": [],
+     "vtoffset": 64,
+     "sig": {
+      "slot": 16,
+      "ret": [
+       25,
+       0,
+       null
+      ],
+      "params": []
+     }
+    }
+   ]
+  }
+ ],
+ "lbdoc": 8,
+ "libflags": 0
+}

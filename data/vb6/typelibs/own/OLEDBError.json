@@ -1,0 +1,1394 @@
+{
+ "library": "OLEDBError",
+ "short": "OLEDBError",
+ "guid": "{C8B522D5-5CF3-11CE-ADE5-00AA0044773D}",
+ "version": "1.0",
+ "lcid": 1033,
+ "helpfile": "",
+ "file": "oledb32.dll",
+ "types": [
+  {
+   "name": "OLEDBErr",
+   "kind": "enum",
+   "guid": null,
+   "flags": [],
+   "helpcontext": 0,
+   "members": [
+    {
+     "name": "S_OK",
+     "memid": 1073741824,
+     "kind": "const",
+     "type": "Long",
+     "value": 0
+    },
+    {
+     "name": "S_FALSE",
+     "memid": 1073741825,
+     "kind": "const",
+     "type": "Long",
+     "value": 1
+    },
+    {
+     "name": "E_FAIL",
+     "memid": 1073741826,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147467259
+    },
+    {
+     "name": "E_NOTIMPL",
+     "memid": 1073741827,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147467263
+    },
+    {
+     "name": "E_UNEXPECTED",
+     "memid": 1073741828,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147418113
+    },
+    {
+     "name": "E_INVALIDARG",
+     "memid": 1073741829,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147024809
+    },
+    {
+     "name": "E_OUTOFMEMORY",
+     "memid": 1073741830,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147024882
+    },
+    {
+     "name": "E_NOINTERFACE",
+     "memid": 1073741831,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147467262
+    },
+    {
+     "name": "DB_E_BADACCESSORHANDLE",
+     "memid": 1073741832,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217920
+    },
+    {
+     "name": "DB_E_ROWLIMITEXCEEDED",
+     "memid": 1073741833,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217919
+    },
+    {
+     "name": "DB_E_READONLYACCESSOR",
+     "memid": 1073741834,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217918
+    },
+    {
+     "name": "DB_E_SCHEMAVIOLATION",
+     "memid": 1073741835,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217917
+    },
+    {
+     "name": "DB_E_BADROWHANDLE",
+     "memid": 1073741836,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217916
+    },
+    {
+     "name": "DB_E_OBJECTOPEN",
+     "memid": 1073741837,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217915
+    },
+    {
+     "name": "DB_E_BADCHAPTER",
+     "memid": 1073741838,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217914
+    },
+    {
+     "name": "DB_E_CANTCONVERTVALUE",
+     "memid": 1073741839,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217913
+    },
+    {
+     "name": "DB_E_BADBINDINFO",
+     "memid": 1073741840,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217912
+    },
+    {
+     "name": "DB_SEC_E_PERMISSIONDENIED",
+     "memid": 1073741841,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217911
+    },
+    {
+     "name": "DB_E_NOTAREFERENCECOLUMN",
+     "memid": 1073741842,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217910
+    },
+    {
+     "name": "DB_E_LIMITREJECTED",
+     "memid": 1073741843,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217909
+    },
+    {
+     "name": "DB_E_NOCOMMAND",
+     "memid": 1073741844,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217908
+    },
+    {
+     "name": "DB_E_COSTLIMIT",
+     "memid": 1073741845,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217907
+    },
+    {
+     "name": "DB_E_BADBOOKMARK",
+     "memid": 1073741846,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217906
+    },
+    {
+     "name": "DB_E_BADLOCKMODE",
+     "memid": 1073741847,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217905
+    },
+    {
+     "name": "DB_E_PARAMNOTOPTIONAL",
+     "memid": 1073741848,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217904
+    },
+    {
+     "name": "DB_E_BADCOLUMNID",
+     "memid": 1073741849,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217903
+    },
+    {
+     "name": "DB_E_BADRATIO",
+     "memid": 1073741850,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217902
+    },
+    {
+     "name": "DB_E_BADVALUES",
+     "memid": 1073741851,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217901
+    },
+    {
+     "name": "DB_E_ERRORSINCOMMAND",
+     "memid": 1073741852,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217900
+    },
+    {
+     "name": "DB_E_CANTCANCEL",
+     "memid": 1073741853,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217899
+    },
+    {
+     "name": "DB_E_DIALECTNOTSUPPORTED",
+     "memid": 1073741854,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217898
+    },
+    {
+     "name": "DB_E_DUPLICATEDATASOURCE",
+     "memid": 1073741855,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217897
+    },
+    {
+     "name": "DB_E_CANNOTRESTART",
+     "memid": 1073741856,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217896
+    },
+    {
+     "name": "DB_E_NOTFOUND",
+     "memid": 1073741857,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217895
+    },
+    {
+     "name": "DB_E_NEWLYINSERTED",
+     "memid": 1073741858,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217893
+    },
+    {
+     "name": "DB_E_CANNOTFREE",
+     "memid": 1073741859,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217894
+    },
+    {
+     "name": "DB_E_GOALREJECTED",
+     "memid": 1073741860,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217892
+    },
+    {
+     "name": "DB_E_UNSUPPORTEDCONVERSION",
+     "memid": 1073741861,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217891
+    },
+    {
+     "name": "DB_E_BADSTARTPOSITION",
+     "memid": 1073741862,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217890
+    },
+    {
+     "name": "DB_E_NOQUERY",
+     "memid": 1073741863,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217889
+    },
+    {
+     "name": "DB_E_NOTREENTRANT",
+     "memid": 1073741864,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217888
+    },
+    {
+     "name": "DB_E_ERRORSOCCURRED",
+     "memid": 1073741865,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217887
+    },
+    {
+     "name": "DB_E_NOAGGREGATION",
+     "memid": 1073741866,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217886
+    },
+    {
+     "name": "DB_E_DELETEDROW",
+     "memid": 1073741867,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217885
+    },
+    {
+     "name": "DB_E_CANTFETCHBACKWARDS",
+     "memid": 1073741868,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217884
+    },
+    {
+     "name": "DB_E_ROWSNOTRELEASED",
+     "memid": 1073741869,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217883
+    },
+    {
+     "name": "DB_E_BADSTORAGEFLAG",
+     "memid": 1073741870,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217882
+    },
+    {
+     "name": "DB_E_BADCOMPAREOP",
+     "memid": 1073741871,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217881
+    },
+    {
+     "name": "DB_E_BADSTATUSVALUE",
+     "memid": 1073741872,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217880
+    },
+    {
+     "name": "DB_E_CANTSCROLLBACKWARDS",
+     "memid": 1073741873,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217879
+    },
+    {
+     "name": "DB_E_BADREGIONHANDLE",
+     "memid": 1073741874,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217878
+    },
+    {
+     "name": "DB_E_NONCONTIGUOUSRANGE",
+     "memid": 1073741875,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217877
+    },
+    {
+     "name": "DB_E_INVALIDTRANSITION",
+     "memid": 1073741876,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217876
+    },
+    {
+     "name": "DB_E_NOTASUBREGION",
+     "memid": 1073741877,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217875
+    },
+    {
+     "name": "DB_E_MULTIPLESTATEMENTS",
+     "memid": 1073741878,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217874
+    },
+    {
+     "name": "DB_E_INTEGRITYVIOLATION",
+     "memid": 1073741879,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217873
+    },
+    {
+     "name": "DB_E_BADTYPENAME",
+     "memid": 1073741880,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217872
+    },
+    {
+     "name": "DB_E_ABORTLIMITREACHED",
+     "memid": 1073741881,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217871
+    },
+    {
+     "name": "DB_E_ROWSETINCOMMAND",
+     "memid": 1073741882,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217870
+    },
+    {
+     "name": "DB_E_CANTTRANSLATE",
+     "memid": 1073741883,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217869
+    },
+    {
+     "name": "DB_E_DUPLICATEINDEXID",
+     "memid": 1073741884,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217868
+    },
+    {
+     "name": "DB_E_NOINDEX",
+     "memid": 1073741885,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217867
+    },
+    {
+     "name": "DB_E_INDEXINUSE",
+     "memid": 1073741886,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217866
+    },
+    {
+     "name": "DB_E_NOTABLE",
+     "memid": 1073741887,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217865
+    },
+    {
+     "name": "DB_E_CONCURRENCYVIOLATION",
+     "memid": 1073741888,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217864
+    },
+    {
+     "name": "DB_E_BADCOPY",
+     "memid": 1073741889,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217863
+    },
+    {
+     "name": "DB_E_BADPRECISION",
+     "memid": 1073741890,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217862
+    },
+    {
+     "name": "DB_E_BADSCALE",
+     "memid": 1073741891,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217861
+    },
+    {
+     "name": "DB_E_BADTABLEID",
+     "memid": 1073741892,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217860
+    },
+    {
+     "name": "DB_E_BADTYPE",
+     "memid": 1073741893,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217859
+    },
+    {
+     "name": "DB_E_DUPLICATECOLUMNID",
+     "memid": 1073741894,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217858
+    },
+    {
+     "name": "DB_E_DUPLICATETABLEID",
+     "memid": 1073741895,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217857
+    },
+    {
+     "name": "DB_E_TABLEINUSE",
+     "memid": 1073741896,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217856
+    },
+    {
+     "name": "DB_E_NOLOCALE",
+     "memid": 1073741897,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217855
+    },
+    {
+     "name": "DB_E_BADRECORDNUM",
+     "memid": 1073741898,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217854
+    },
+    {
+     "name": "DB_E_BOOKMARKSKIPPED",
+     "memid": 1073741899,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217853
+    },
+    {
+     "name": "DB_E_BADPROPERTYVALUE",
+     "memid": 1073741900,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217852
+    },
+    {
+     "name": "DB_E_INVALID",
+     "memid": 1073741901,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217851
+    },
+    {
+     "name": "DB_E_BADACCESSORFLAGS",
+     "memid": 1073741902,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217850
+    },
+    {
+     "name": "DB_E_BADSTORAGEFLAGS",
+     "memid": 1073741903,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217849
+    },
+    {
+     "name": "DB_E_BYREFACCESSORNOTSUPPORTED",
+     "memid": 1073741904,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217848
+    },
+    {
+     "name": "DB_E_NULLACCESSORNOTSUPPORTED",
+     "memid": 1073741905,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217847
+    },
+    {
+     "name": "DB_E_NOTPREPARED",
+     "memid": 1073741906,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217846
+    },
+    {
+     "name": "DB_E_BADACCESSORTYPE",
+     "memid": 1073741907,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217845
+    },
+    {
+     "name": "DB_E_WRITEONLYACCESSOR",
+     "memid": 1073741908,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217844
+    },
+    {
+     "name": "DB_SEC_E_AUTH_FAILED",
+     "memid": 1073741909,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217843
+    },
+    {
+     "name": "DB_E_CANCELED",
+     "memid": 1073741910,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217842
+    },
+    {
+     "name": "DB_E_CHAPTERNOTRELEASED",
+     "memid": 1073741911,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217841
+    },
+    {
+     "name": "DB_E_BADSOURCEHANDLE",
+     "memid": 1073741912,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217840
+    },
+    {
+     "name": "DB_E_PARAMUNAVAILABLE",
+     "memid": 1073741913,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217839
+    },
+    {
+     "name": "DB_E_ALREADYINITIALIZED",
+     "memid": 1073741914,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217838
+    },
+    {
+     "name": "DB_E_NOTSUPPORTED",
+     "memid": 1073741915,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217837
+    },
+    {
+     "name": "DB_E_MAXPENDCHANGESEXCEEDED",
+     "memid": 1073741916,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217836
+    },
+    {
+     "name": "DB_E_BADORDINAL",
+     "memid": 1073741917,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217835
+    },
+    {
+     "name": "DB_E_PENDINGCHANGES",
+     "memid": 1073741918,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217834
+    },
+    {
+     "name": "DB_E_DATAOVERFLOW",
+     "memid": 1073741919,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217833
+    },
+    {
+     "name": "DB_E_BADHRESULT",
+     "memid": 1073741920,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217832
+    },
+    {
+     "name": "DB_E_BADLOOKUPID",
+     "memid": 1073741921,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217831
+    },
+    {
+     "name": "DB_E_BADDYNAMICERRORID",
+     "memid": 1073741922,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217830
+    },
+    {
+     "name": "DB_E_PENDINGINSERT",
+     "memid": 1073741923,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217829
+    },
+    {
+     "name": "DB_E_BADCONVERTFLAG",
+     "memid": 1073741924,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217828
+    },
+    {
+     "name": "DB_E_BADPARAMETERNAME",
+     "memid": 1073741925,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217827
+    },
+    {
+     "name": "DB_E_MULTIPLESTORAGE",
+     "memid": 1073741926,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217826
+    },
+    {
+     "name": "DB_E_CANTFILTER",
+     "memid": 1073741927,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217825
+    },
+    {
+     "name": "DB_E_CANTORDER",
+     "memid": 1073741928,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217824
+    },
+    {
+     "name": "DB_E_NOCOLUMN",
+     "memid": 1073741929,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217819
+    },
+    {
+     "name": "DB_E_COMMANDNOTPERSISTED",
+     "memid": 1073741930,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217817
+    },
+    {
+     "name": "DB_E_DUPLICATEID",
+     "memid": 1073741931,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217816
+    },
+    {
+     "name": "DB_E_OBJECTCREATIONLIMITREACHED",
+     "memid": 1073741932,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217815
+    },
+    {
+     "name": "DB_E_BADINDEXID",
+     "memid": 1073741933,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217806
+    },
+    {
+     "name": "DB_E_BADINITSTRING",
+     "memid": 1073741934,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217805
+    },
+    {
+     "name": "DB_E_NOPROVIDERSREGISTERED",
+     "memid": 1073741935,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217804
+    },
+    {
+     "name": "DB_E_MISMATCHEDPROVIDER",
+     "memid": 1073741936,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217803
+    },
+    {
+     "name": "DB_E_BADCOMMANDID",
+     "memid": 1073741937,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217802
+    },
+    {
+     "name": "SEC_E_BADTRUSTEEID",
+     "memid": 1073741938,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217814
+    },
+    {
+     "name": "SEC_E_NOTRUSTEEID",
+     "memid": 1073741939,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217813
+    },
+    {
+     "name": "SEC_E_NOMEMBERSHIPSUPPORT",
+     "memid": 1073741940,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217812
+    },
+    {
+     "name": "SEC_E_INVALIDOBJECT",
+     "memid": 1073741941,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217811
+    },
+    {
+     "name": "SEC_E_NOOWNER",
+     "memid": 1073741942,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217810
+    },
+    {
+     "name": "SEC_E_INVALIDACCESSENTRYLIST",
+     "memid": 1073741943,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217809
+    },
+    {
+     "name": "SEC_E_INVALIDOWNER",
+     "memid": 1073741944,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217808
+    },
+    {
+     "name": "SEC_E_INVALIDACCESSENTRY",
+     "memid": 1073741945,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217807
+    },
+    {
+     "name": "DB_E_BADCONSTRAINTTYPE",
+     "memid": 1073741946,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217801
+    },
+    {
+     "name": "DB_E_BADCONSTRAINTFORM",
+     "memid": 1073741947,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217800
+    },
+    {
+     "name": "DB_E_BADDEFERRABILITY",
+     "memid": 1073741948,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217799
+    },
+    {
+     "name": "DB_E_BADMATCHTYPE",
+     "memid": 1073741949,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217792
+    },
+    {
+     "name": "DB_E_BADUPDATEDELETERULE",
+     "memid": 1073741950,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217782
+    },
+    {
+     "name": "DB_E_BADCONSTRAINTID",
+     "memid": 1073741951,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217781
+    },
+    {
+     "name": "DB_E_BADCOMMANDFLAGS",
+     "memid": 1073741952,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217780
+    },
+    {
+     "name": "DB_E_OBJECTMISMATCH",
+     "memid": 1073741953,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217779
+    },
+    {
+     "name": "DB_E_NOSOURCEOBJECT",
+     "memid": 1073741954,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217775
+    },
+    {
+     "name": "DB_E_RESOURCELOCKED",
+     "memid": 1073741955,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217774
+    },
+    {
+     "name": "DB_E_NOTCOLLECTION",
+     "memid": 1073741956,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217773
+    },
+    {
+     "name": "DB_E_READONLY",
+     "memid": 1073741957,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217772
+    },
+    {
+     "name": "DB_E_ASYNCNOTSUPPORTED",
+     "memid": 1073741958,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217771
+    },
+    {
+     "name": "DB_E_CANNOTCONNECT",
+     "memid": 1073741959,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217770
+    },
+    {
+     "name": "DB_E_TIMEOUT",
+     "memid": 1073741960,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217769
+    },
+    {
+     "name": "DB_E_RESOURCEEXISTS",
+     "memid": 1073741961,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217768
+    },
+    {
+     "name": "DB_E_RESOURCEOUTOFSCOPE",
+     "memid": 1073741962,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217778
+    },
+    {
+     "name": "DB_E_DROPRESTRICTED",
+     "memid": 1073741963,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217776
+    },
+    {
+     "name": "DB_E_DUPLICATECONSTRAINTID",
+     "memid": 1073741964,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217767
+    },
+    {
+     "name": "DB_E_OUTOFSPACE",
+     "memid": 1073741965,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217766
+    },
+    {
+     "name": "DB_SEC_E_SAFEMODE_DENIED",
+     "memid": 1073741966,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217765
+    },
+    {
+     "name": "DB_E_NOSTATISTIC",
+     "memid": 1073741967,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217764
+    },
+    {
+     "name": "DB_E_ALTERRESTRICTED",
+     "memid": 1073741968,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217763
+    },
+    {
+     "name": "DB_E_RESOURCENOTSUPPORTED",
+     "memid": 1073741969,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217762
+    },
+    {
+     "name": "DB_E_NOCONSTRAINT",
+     "memid": 1073741970,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217761
+    },
+    {
+     "name": "DB_E_COLUMNUNAVAILABLE",
+     "memid": 1073741971,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147217760
+    },
+    {
+     "name": "DB_S_ROWLIMITEXCEEDED",
+     "memid": 1073741972,
+     "kind": "const",
+     "type": "Long",
+     "value": 265920
+    },
+    {
+     "name": "DB_S_COLUMNTYPEMISMATCH",
+     "memid": 1073741973,
+     "kind": "const",
+     "type": "Long",
+     "value": 265921
+    },
+    {
+     "name": "DB_S_TYPEINFOOVERRIDDEN",
+     "memid": 1073741974,
+     "kind": "const",
+     "type": "Long",
+     "value": 265922
+    },
+    {
+     "name": "DB_S_BOOKMARKSKIPPED",
+     "memid": 1073741975,
+     "kind": "const",
+     "type": "Long",
+     "value": 265923
+    },
+    {
+     "name": "DB_S_NONEXTROWSET",
+     "memid": 1073741976,
+     "kind": "const",
+     "type": "Long",
+     "value": 265925
+    },
+    {
+     "name": "DB_S_ENDOFROWSET",
+     "memid": 1073741977,
+     "kind": "const",
+     "type": "Long",
+     "value": 265926
+    },
+    {
+     "name": "DB_S_COMMANDREEXECUTED",
+     "memid": 1073741978,
+     "kind": "const",
+     "type": "Long",
+     "value": 265927
+    },
+    {
+     "name": "DB_S_BUFFERFULL",
+     "memid": 1073741979,
+     "kind": "const",
+     "type": "Long",
+     "value": 265928
+    },
+    {
+     "name": "DB_S_NORESULT",
+     "memid": 1073741980,
+     "kind": "const",
+     "type": "Long",
+     "value": 265929
+    },
+    {
+     "name": "DB_S_CANTRELEASE",
+     "memid": 1073741981,
+     "kind": "const",
+     "type": "Long",
+     "value": 265930
+    },
+    {
+     "name": "DB_S_GOALCHANGED",
+     "memid": 1073741982,
+     "kind": "const",
+     "type": "Long",
+     "value": 265931
+    },
+    {
+     "name": "DB_S_UNWANTEDOPERATION",
+     "memid": 1073741983,
+     "kind": "const",
+     "type": "Long",
+     "value": 265932
+    },
+    {
+     "name": "DB_S_DIALECTIGNORED",
+     "memid": 1073741984,
+     "kind": "const",
+     "type": "Long",
+     "value": 265933
+    },
+    {
+     "name": "DB_S_UNWANTEDPHASE",
+     "memid": 1073741985,
+     "kind": "const",
+     "type": "Long",
+     "value": 265934
+    },
+    {
+     "name": "DB_S_UNWANTEDREASON",
+     "memid": 1073741986,
+     "kind": "const",
+     "type": "Long",
+     "value": 265935
+    },
+    {
+     "name": "DB_S_ASYNCHRONOUS",
+     "memid": 1073741987,
+     "kind": "const",
+     "type": "Long",
+     "value": 265936
+    },
+    {
+     "name": "DB_S_COLUMNSCHANGED",
+     "memid": 1073741988,
+     "kind": "const",
+     "type": "Long",
+     "value": 265937
+    },
+    {
+     "name": "DB_S_ERRORSRETURNED",
+     "memid": 1073741989,
+     "kind": "const",
+     "type": "Long",
+     "value": 265938
+    },
+    {
+     "name": "DB_S_BADROWHANDLE",
+     "memid": 1073741990,
+     "kind": "const",
+     "type": "Long",
+     "value": 265939
+    },
+    {
+     "name": "DB_S_DELETEDROW",
+     "memid": 1073741991,
+     "kind": "const",
+     "type": "Long",
+     "value": 265940
+    },
+    {
+     "name": "DB_S_TOOMANYCHANGES",
+     "memid": 1073741992,
+     "kind": "const",
+     "type": "Long",
+     "value": 265941
+    },
+    {
+     "name": "DB_S_STOPLIMITREACHED",
+     "memid": 1073741993,
+     "kind": "const",
+     "type": "Long",
+     "value": 265942
+    },
+    {
+     "name": "DB_S_LOCKUPGRADED",
+     "memid": 1073741994,
+     "kind": "const",
+     "type": "Long",
+     "value": 265944
+    },
+    {
+     "name": "DB_S_PROPERTIESCHANGED",
+     "memid": 1073741995,
+     "kind": "const",
+     "type": "Long",
+     "value": 265945
+    },
+    {
+     "name": "DB_S_ERRORSOCCURRED",
+     "memid": 1073741996,
+     "kind": "const",
+     "type": "Long",
+     "value": 265946
+    },
+    {
+     "name": "DB_S_PARAMUNAVAILABLE",
+     "memid": 1073741997,
+     "kind": "const",
+     "type": "Long",
+     "value": 265947
+    },
+    {
+     "name": "DB_S_MULTIPLECHANGES",
+     "memid": 1073741998,
+     "kind": "const",
+     "type": "Long",
+     "value": 265948
+    },
+    {
+     "name": "DB_S_NOTSINGLETON",
+     "memid": 1073741999,
+     "kind": "const",
+     "type": "Long",
+     "value": 265943
+    },
+    {
+     "name": "DB_S_NOROWSPECIFICCOLUMNS",
+     "memid": 1073742000,
+     "kind": "const",
+     "type": "Long",
+     "value": 265949
+    },
+    {
+     "name": "XACT_S_ASYNC",
+     "memid": 1073742001,
+     "kind": "const",
+     "type": "Long",
+     "value": 315392
+    },
+    {
+     "name": "XACT_S_ABORTING",
+     "memid": 1073742002,
+     "kind": "const",
+     "type": "Long",
+     "value": 315400
+    },
+    {
+     "name": "XACT_E_CANTRETAIN",
+     "memid": 1073742003,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147168255
+    },
+    {
+     "name": "XACT_E_COMMITFAILED",
+     "memid": 1073742004,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147168254
+    },
+    {
+     "name": "XACT_E_ISOLATIONLEVEL",
+     "memid": 1073742005,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147168248
+    },
+    {
+     "name": "XACT_E_NOENLIST",
+     "memid": 1073742006,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147168246
+    },
+    {
+     "name": "XACT_E_NOISORETAIN",
+     "memid": 1073742007,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147168245
+    },
+    {
+     "name": "XACT_E_NOTRANSACTION",
+     "memid": 1073742008,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147168242
+    },
+    {
+     "name": "XACT_E_NOTSUPPORTED",
+     "memid": 1073742009,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147168241
+    },
+    {
+     "name": "XACT_E_XTIONEXISTS",
+     "memid": 1073742010,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147168237
+    },
+    {
+     "name": "XACT_E_INDOUBT",
+     "memid": 1073742011,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147168234
+    },
+    {
+     "name": "XACT_E_NOTIMEOUT",
+     "memid": 1073742012,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147168233
+    },
+    {
+     "name": "XACT_E_ALREADYINPROGRESS",
+     "memid": 1073742013,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147168232
+    },
+    {
+     "name": "XACT_E_ABORTED",
+     "memid": 1073742014,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147168231
+    },
+    {
+     "name": "XACT_E_LOGFULL",
+     "memid": 1073742015,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147168230
+    },
+    {
+     "name": "XACT_E_TMNOTAVAILABLE",
+     "memid": 1073742016,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147168229
+    },
+    {
+     "name": "XACT_E_CONNECTION_DOWN",
+     "memid": 1073742017,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147168228
+    },
+    {
+     "name": "XACT_E_CONNECTION_DENIED",
+     "memid": 1073742018,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147168227
+    },
+    {
+     "name": "XACT_E_CONNECTION_REQUEST_DENIED",
+     "memid": 1073742019,
+     "kind": "const",
+     "type": "Long",
+     "value": -2147168000
+    }
+   ]
+  }
+ ],
+ "lbdoc": 8,
+ "libflags": 0
+}

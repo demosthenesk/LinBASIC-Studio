@@ -1,0 +1,12 @@
+Tests του OLE DB Simple Provider (LinBASIC Studio, Φάση 66)
+
+d_osp1: κλάσεις του ίδιου του προγράμματος (Standard EXE): μια κλάση με DataSourceBehavior = vbDataSource
+        δίνει providers (Implements OLEDBSimpleProvider) στο Recordset.DataSource και σε BindingCollection.
+d_osp2: ActiveX DLL (OspLib66) με providers και πελάτης (OspCli66) με ADO:
+        Provider=MSDAOSP;Data Source=OspLib66.CSrc - η σειρά των κλήσεων προς τον provider (τη γράφει ο ίδιος),
+        server και client cursor, αλλαγές, Find, Filter, Requery, ασύγχρονος provider, σφάλματα.
+f_osp:  φόρμα με ADO Data control πάνω στο MSDAOSP, TextBox, Label, DataGrid, MSHFlexGrid, DataList,
+        DataGrid δεμένο στην ίδια την κλάση. Τρέχει μόνη της και κλείνει.
+
+Στο VB6 (Win7-32): πρώτα Make το OspLib66.vbp (καταχωρείται), μετά Make και εκτέλεση του EXE δίπλα του.
+Η έξοδος γράφεται στο expected\<όνομα>.txt. Στο τέλος regsvr32 /u OspLib66.dll.

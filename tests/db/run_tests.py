@@ -214,7 +214,9 @@ def main():
     passed = failed = pending = known = 0
     for n in names:
         src = os.path.join(HERE, n)
-        vbp = glob.glob(os.path.join(src, '*.vbp'))[0]
+        vbps = sorted(glob.glob(os.path.join(src, '*.vbp')))
+        # several projects (an ActiveX DLL and its client, Phase 66 d_osp2): the program is the Standard EXE
+        vbp = next((v for v in vbps if re.search(r'(?im)^Type=Exe\s*$', open(v, encoding='latin-1').read())), vbps[0])
         work = os.path.join(HERE, 'work', n)
         shutil.rmtree(work, ignore_errors=True)
         os.makedirs(os.path.join(work, 'expected'))

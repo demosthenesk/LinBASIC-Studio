@@ -635,9 +635,12 @@ static Ctl *named_source(Ctl *c)
 }
 
 /* the ADO Recordset of a data source object: a Recordset, an ADO Data control, an object of a class
- * that is a data source (DataSourceBehavior: its GetDataMember gives it) */
+ * that is a data source (DataSourceBehavior: its GetDataMember gives it); source_other: the class gave an object that is
+ * no Recordset (an OLE DB Simple Provider: VB6's DataGrid has no rowset then, Phase 66 oracle f_osp) */
+static bool source_other;
 static vbobj source_rs(vbobj src, const QString &member)
 {
+    source_other = false;
     if (src && is_ctl_obj(src) && C(src)->kind == K_DATA) return C(src)->data ? C(src)->data->rs : nullptr;   /* DAO (DBList) */
     if (!src || !vb_dbhooks.is_ado_rs) return nullptr;
     if (vb_dbhooks.is_ado_rs(src)) return vb_oid(src);
@@ -652,6 +655,7 @@ static vbobj source_rs(vbobj src, const QString &member)
     vb_late_o(inner, "lb_getdatamember", VBM_METHOD, 2, a);
     if (vb_errpend && !save) { vb_err_clear_pending(); return nullptr; }
     vbobj o = a[1].vt == VT_DISPATCH ? a[1].u.o : nullptr;
+    if (o && !vb_dbhooks.is_ado_rs(o)) source_other = true;
     return o && vb_dbhooks.is_ado_rs(o) ? vb_oid(o) : nullptr;
 }
 

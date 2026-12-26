@@ -14615,13 +14615,86 @@ def t_automgr65(d):
         done(w)
 
 
+def t_osp66(d):
+    """Phase 66: the Microsoft OLE DB Simple Provider 1.5 Library - the runtime's own (no file of it on the computer):
+    in References (not MISSING, VB6's lcid 409 in the line it adds), IntelliSense and the Object Browser have
+    OLEDBSimpleProvider and its listener; the code window of a class that Implements it lists the interface in the
+    Object box and its members in the Procedure box, and a member chosen gets the procedure VB6 writes (the headers of
+    the MSDN sample MyOSPObj.cls); the ones the class has are bold"""
+    pdir = os.path.join(d, "p")
+    os.makedirs(pdir)
+    vbp = os.path.join(pdir, "Osp.vbp")
+    with open(vbp, "w", encoding="cp1252", newline="\r\n") as f:
+        f.write("Type=OleDll\nReference=*\\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\\Windows\\system32\\"
+                "stdole2.tlb#OLE Automation\nReference=*\\G{E0E270C2-C0BE-11D0-8FE4-00A0C90A6341}#1.5#409#C:\\Windows\\"
+                "system32\\simpdata.tlb#Microsoft OLE DB Simple Provider 1.5 Library\nClass=COsp; COsp.cls\n"
+                "Startup=\"(None)\"\nName=\"OspIde\"\n")
+    with open(os.path.join(pdir, "COsp.cls"), "w", encoding="cp1252", newline="\r\n") as f:
+        f.write("VERSION 1.0 CLASS\nBEGIN\n  MultiUse = -1  'True\nEND\nAttribute VB_Name = \"COsp\"\n"
+                "Attribute VB_Exposed = True\nOption Explicit\nImplements OLEDBSimpleProvider\n")
+    w = MainWindow()
+    w.open_project(vbp)
+    from lbstudio.references import ReferencesDialog
+    dlg = ReferencesDialog(w, w.project, w.group)
+    x = next(i for i in dlg.items if i["desc"] == "Microsoft OLE DB Simple Provider 1.5 Library")
+    assert x["checked"] and not x.get("missing"), x
+    from lbstudio.intellisense import IntelliSense
+    eng = IntelliSense(w.project)
+    assert "MSDAOSP" in eng.tl.libs, sorted(eng.tl.libs)
+    names = [m.name for m in eng.tl.members("MSDAOSP.OLEDBSimpleProvider")]
+    assert {"getRowCount", "getColumnCount", "getRWStatus", "getVariant", "setVariant", "getLocale", "deleteRows",
+            "insertRows", "find", "isAsync", "getEstimatedRows", "stopTransfer", "addOLEDBSimpleProviderListener",
+            "removeOLEDBSimpleProviderListener"} <= set(names), names
+    names = [m.name for m in eng.tl.members("MSDAOSP.OLEDBSimpleProviderListener")]
+    assert {"aboutToChangeCell", "cellChanged", "aboutToDeleteRows", "deletedRows", "aboutToInsertRows",
+            "insertedRows", "rowsAvailable", "transferComplete"} <= set(names), names
+    ob = w.object_browser()
+    assert "MSDAOSP" in ob.library_names(), ob.library_names()
+    assert ob.set_library("MSDAOSP")
+    assert {"OLEDBSimpleProvider", "OLEDBSimpleProviderListener", "OSPFORMAT", "OSPRW", "OSPFIND", "OSPCOMP",
+            "OSPXFER"} <= set(ob.class_names()), ob.class_names()
+    assert ob.select_class("OLEDBSimpleProvider") and ob.select_member("getVariant"), ob.member_names()
+    t = ob.details_text().replace("\xa0", " ").splitlines()
+    assert t[0] == "Function getVariant(iRow As Long, iColumn As Long, format As OSPFORMAT)" and \
+        t[1].strip() == "Member of MSDAOSP.OLEDBSimpleProvider", t
+    assert ob.select_class("OSPFIND") and ob.select_member("OSPFIND_UPCASESENSITIVE")
+    assert ob.details_text().replace("\xa0", " ").splitlines()[0] == "Const OSPFIND_UPCASESENSITIVE = 3"
+    cw = w.open_code(w.project.module("COsp"))
+    objs = [cw.obj_box.itemText(i) for i in range(cw.obj_box.count())]
+    assert objs == ["(General)", "Class", "OLEDBSimpleProvider"], objs
+    cw._fill_procs("OLEDBSimpleProvider")
+    procs = [cw.proc_box.itemText(k) for k in range(cw.proc_box.count())]
+    assert procs[0] == "addOLEDBSimpleProviderListener" and len(procs) == 14, procs
+    cw.obj_box.setCurrentIndex(2)
+    cw._object_chosen(2)                        # VB6: the first member
+    for mem in ("getRWStatus", "setVariant", "isAsync", "find"):
+        cw._proc_chosen(procs.index(mem))
+    text = cw.shown_text()
+    for head in ("Private Sub OLEDBSimpleProvider_addOLEDBSimpleProviderListener(ByVal pospIListener As "
+                 "MSDAOSP.OLEDBSimpleProviderListener)",
+                 "Private Function OLEDBSimpleProvider_getRWStatus(ByVal iRow As Long, ByVal iColumn As Long) As "
+                 "MSDAOSP.OSPRW",
+                 "Private Sub OLEDBSimpleProvider_setVariant(ByVal iRow As Long, ByVal iColumn As Long, ByVal format As "
+                 "MSDAOSP.OSPFORMAT, ByVal Var As Variant)",
+                 "Private Function OLEDBSimpleProvider_isAsync() As Long",
+                 "Private Function OLEDBSimpleProvider_find(ByVal iRowStart As Long, ByVal iColumn As Long, ByVal val As "
+                 "Variant, ByVal findFlags As MSDAOSP.OSPFIND, ByVal compType As MSDAOSP.OSPCOMP) As Long"):
+        assert head in text, (head, text)
+    cw._fill_procs("OLEDBSimpleProvider")      # the ones it has: bold
+    from PyQt6.QtCore import Qt as _Qt
+    k = [cw.proc_box.itemText(i) for i in range(cw.proc_box.count())].index("setVariant")
+    f = cw.proc_box.itemData(k, _Qt.ItemDataRole.FontRole)
+    assert f is not None and f.bold()
+    done(w)
+
+
 TESTS = {"t_tsql64": t_tsql64, "t_tsql64s": t_tsql64s, "t_tsql64d": t_tsql64d, "t_tsql64r": t_tsql64r, "t_tsql64e": t_tsql64e, "t_cmdbars3p": t_cmdbars3p, "t_smartind3pw": t_smartind3pw, "t_codewin63c": t_codewin63c, "t_vb4ev63cw": t_vb4ev63cw, "t_dispid63c": t_dispid63c, "t_vb4tpl63c": t_vb4tpl63c, "t_comaddin63bw": t_comaddin63bw, "t_codemodule63b": t_codemodule63b, "t_addins63b": t_addins63b, "t_comaddin63": t_comaddin63, "t_members63": t_members63, "t_comaddin63w": t_comaddin63w, "t_msaddins63w": t_msaddins63w, "t_frx62": t_frx62, "t_ax62w": t_ax62w, "t_axreg62w": t_axreg62w, "t_dhtml61": t_dhtml61, "t_dhtml61w": t_dhtml61w, "t_udoc61w": t_udoc61w, "t_dhtml61w64": t_dhtml61w64, "t_vcm60": t_vcm60, "t_vcm60b": t_vcm60b, "t_vmod60": t_vmod60, "t_vmod60b": t_vmod60b, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir,
          "t_spy45": t_spy45, "t_testcont45": t_testcont45, "t_errlook45": t_errlook45, "t_imgedit45": t_imgedit45,
          "t_appicon47": t_appicon47, "t_diskwatch": t_diskwatch, "t_paths_mr": t_paths_mr,
-         "t_lickey": t_lickey, "t_remote65": t_remote65, "t_automgr65": t_automgr65}
+         "t_lickey": t_lickey, "t_remote65": t_remote65, "t_automgr65": t_automgr65, "t_osp66": t_osp66}
 
 
 def main():

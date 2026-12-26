@@ -112,6 +112,8 @@ typedef struct acn {
                                          * sp_sdidebug 'on'): sp_sdidebug 'off' once its results are read (ado_odbc.inc) */
     int mspersist;                      /* Phase 64 part 4: the ActiveConnection of a recordset opened with Provider=MSPersist
                                          * (no database behind it: UpdateBatch takes the changes, VB6 oracle d_save64b) */
+    vbobj ospdso;                       /* Phase 66: Provider=MSDAOSP - the object of its Data Source (counted), the */
+    vbobj *ospm; char **ospmn; int nospm;   /* providers of the data members it gave (counted) */
 } acn;
 
 typedef struct odtxrm { acn *c; int closed; } odtxrm;   /* (ado_odbc.inc) */
@@ -173,12 +175,27 @@ typedef struct ars {
     int appended;                       /* ... defs: of Fields.Append (not of a provider's rows) */
     int fab;                            /* ... a recordset of the program (Fields.Append, Open) or of a saved file: the
                                          * fields' Precision, NumericScale, Attributes as defs has them (VB6 oracle d_save64) */
+    struct aospv *osp;                  /* Phase 66: open over an OLE DB Simple Provider (ado_osp.inc): no DAO rows */
 } ars;
 static vbvar rs_save(ars *r, vb_i32 argc, vbvar *argv);                  /* (persist.inc) */
 static int persist_wanted(ars *r, vb_i32 argc, vbvar *argv);
 static vbvar rs_open_persist(ars *r, vb_i32 argc, vbvar *argv);
 static int fab_hold(void *ctx, struct drs *d, int op);
 static int rds_hold(void *ctx, struct drs *d, int op);  /* (rds.inc) */
+
+/* Phase 66: the OLE DB Simple Provider, Provider=MSDAOSP (ado_osp.inc) */
+static int osp_cn_open(acn *c);
+static void osp_cn_close(acn *c);
+static vbvar rs_open_osp(ars *r, acn *c, const char *member);
+static void ov_free(ars *r);
+static int osp_col_of(ars *r, vbvar key, const char *src);
+static vbvar rs_member_osp(ars *r, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found);
+static vbvar fld_member_osp(ars *r, int c, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found);
+static int osp_ncols(ars *r);
+static int ov_shape(ars *r, int *ncols, int *cur);
+static vbvar ov_cellv(ars *r, int row, int col);
+static const char *ov_colname(ars *r, int col);
+static int ov_goto(ars *r, int row);
 
 typedef struct aflds { vbobjh h; vbobj rs; } aflds;
 typedef struct afld { vbobjh h; vbobj rs; int col; int def; } afld;   /* def: a field appended, not open yet */
@@ -457,6 +474,7 @@ static int bat_op(ars *r, drs *v, int i) { int k = bat_find(r, v, i); return k <
 static int is_open(ars *r)
 {
     if (r->state != 1) return 0;
+    if (r->osp) return 1;                       /* (over an OLE DB Simple Provider: no DAO rows, ado_osp.inc) */
     drs *v = VW(r);
     if (!v || v->closed) { r->state = 0; return 0; }
     return 1;
@@ -552,6 +570,7 @@ static vbvar ado_value(vbvar v)
 
 static int col_of(ars *r, vbvar key, const char *src)
 {
+    if (r->osp) return osp_col_of(r, key, src);
     drs *v = VW(r);
     vbvar k = vb_v_letval(key);
     if (k.vt == VT_BSTR) {
@@ -1034,6 +1053,7 @@ static int cn_open(acn *c)
             return 0;
         }
     }
+    if (osp_cn_open(c)) return c->state ? 0 : -1;   /* Provider=MSDAOSP (Phase 66, ado_osp.inc) */
     /* the Provider property (cn.Provider = "Microsoft.Jet.OLEDB.4.0": cn.Open App.Path & "\db.mdb", PSC): a string
        without "=" is the Data Source of that provider, of MSDASQL (no provider) the DSN; a string without Provider
        gets the property's (VB6 oracle DEV-48/adojet) */
@@ -1154,6 +1174,7 @@ static void cn_close(acn *c)
         return;
     }
     c->shape = 0;
+    if (c->ospdso) osp_cn_close(c);
     if (c->odbc) { odbc_close(c); c->trans = 0; }
     if (c->db) {
         ddb *d = DB(c->db);
@@ -1194,6 +1215,16 @@ static vbvar cn_execute(acn *c, vb_i32 argc, vbvar *argv)
     char *text = strdup(vb_stoutf8(vb_v2s(argv[0])));
     int opts = along(argc, argv, 2, -1);
     if (opts == -1) opts = adCmdUnknown;
+    if (c->ospdso) {                            /* Provider=MSDAOSP: a server cursor over the data member (Phase 66) */
+        ars *r = (ars *)rs_new_for(c);
+        rs_open_osp(r, c, text);
+        free(text);
+        if (vb_errpend) { vb_orelease((vbobj)r); return vb_v_empty(); }
+        if (argc > 1 && !vb_ismissing(argv[1])) vb_vset(&argv[1], vb_v_l(-1));
+        vbvar v = retobj((vbobj)r);
+        vb_orelease((vbobj)r);
+        return v;
+    }
     if (c->shape) {
         const char *q = text; while (isspace((unsigned char)*q)) q++;
         if (starts_word(q, "shape")) {
@@ -1362,6 +1393,7 @@ static vbvar cn_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbva
 /* ---------------------------------------------------------------- Recordset */
 static void rs_drop_rows(ars *r)
 {
+    if (r->osp) ov_free(r);
     if (r->view && r->view != r->base) { rs_close((drs *)vb_oid(r->view)); vb_orelease(r->view); }
     else if (r->view) vb_orelease(r->view);
     if (r->base) { rs_close((drs *)vb_oid(r->base)); vb_orelease(r->base); }
@@ -2111,6 +2143,12 @@ static vbvar rs_open_core(ars *r, vb_i32 argc, vbvar *argv, acn **execd, acmd **
         *execd = c; vb_oaddref((vbobj)c); *execcmd = cmd;
         if (vb_errpend) return vb_v_empty();
     }
+    if (c->ospdso) {                            /* Provider=MSDAOSP: the Source is the data member (ado_osp.inc) */
+        char *t = strdup(cmd ? (cmd->text ? cmd->text : "") : vb_stoutf8(vb_v2s(src)));
+        vbvar ov = rs_open_osp(r, c, t);
+        free(t);
+        return ov;
+    }
     if (c->shape) {
         const char *t = cmd ? (cmd->text ? cmd->text : "") : vb_stoutf8(vb_v2s(src));
         const char *q = t; while (isspace((unsigned char)*q)) q++;
@@ -2573,10 +2611,16 @@ static vbvar field_obj(ars *r, int col)
     return retobj((vbobj)f);
 }
 
+#include "ado_osp.inc"                  /* Phase 66: Provider=MSDAOSP, the OLE DB Simple Provider */
+
 static vbvar rs_member2(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbvar *argv, int *found)
 {
     ars *r = (ars *)vb_oid(o);
     if (r->alias) return rs_member2(r->alias, name, kind, argc, argv, found);   /* (DataControl.Recordset: rds.inc) */
+    if (r->osp && r->state == 1) {              /* over an OLE DB Simple Provider (Phase 66, ado_osp.inc) */
+        vbvar ov = rs_member_osp(r, name, kind, argc, argv, found);
+        if (*found) return ov;
+    }
     if (r->chparent) chap_sync(r);
     if (r->ost && !odbc_stream_member(name)) odbc_stream_finish(r);   /* what needs the rest of the rows: all of them */
     if (r->pendmove && (!strcmp(name, "bof") || !strcmp(name, "eof") || !strncmp(name, "move", 4) || !strcmp(name, "collect") ||
@@ -2616,6 +2660,23 @@ static vbvar rs_member2(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
             if (n) vb_oaddref(n);
             if (r->datasource) vb_orelease(r->datasource);
             r->datasource = n;
+            if (n && r->state != 1 && n->cls != &vb_cls_ado_recordset) {
+                /* a data source class (DataSourceBehavior = vbDataSource): its GetDataMember for DataMember - a
+                 * Recordset is this one's rows; anything else, an OLE DB Simple Provider too, VB6 refuses (Phase 66,
+                 * VB6 oracle d_osp1) */
+                vbvar a[2] = { vstr(r->datamember ? r->datamember : ""), vb_v_obj(0) };
+                vb_late_o(n, "lb_getdatamember", VBM_METHOD, 2, a);
+                if (vb_errpend) {
+                    if (vb_err_number_pending() == 438) vb_err_clear_pending();   /* (not a data source class) */
+                    return vb_v_empty();
+                }
+                vbobj got = a[1].vt == VT_DISPATCH && a[1].u.o ? vb_oid(a[1].u.o) : 0;
+                if (got && got->cls == &vb_cls_ado_recordset) {
+                    vb_oaddref(got);
+                    if (r->alias) vb_orelease(r->alias);
+                    r->alias = got;
+                } else if (got) raise(-2147352567, "Provider", "Exception occurred.");
+            }
             return vb_v_empty();
         }
         return retobj(r->datasource);
@@ -2748,6 +2809,7 @@ static vbvar rs_member2(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
         return v;
     }
     /* the members of an open recordset */
+    if (r->osp) { *found = 0; return vb_v_empty(); }
     if (need_open(r, SRC_RS)) return vb_v_empty();
     drs *v = VW(r);
     if (!strcmp(name, "bof")) return vb_v_bool(is_bof(v) ? -1 : 0);
@@ -2899,6 +2961,7 @@ static vbvar rs_member2(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
 static void flds_clear(vbobj o) { aflds *f = (aflds *)o; if (f->rs) vb_orelease(f->rs); }
 static vb_i32 flds_count(ars *r)
 {
+    if (r->osp) return osp_ncols(r);
     if (is_open(r)) return VW(r)->ncols;
     return r->ndefs;
 }
@@ -2907,6 +2970,7 @@ static vbvar flds_each_item(vbobj o, vb_i32 i)
 {
     aflds *f = (aflds *)vb_oid(o);
     ars *r = ARS(f->rs);
+    if (r->osp) return field_obj(r, i);
     if (!is_open(r)) return vb_v_empty();
     return field_obj(r, i);
 }
@@ -2925,6 +2989,12 @@ static vbvar flds_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vb
             vbvar fv = field_obj(r, c);
             ((afld *)vb_oid(vb_v2obj(fv)))->def = 1;
             return fv;
+        }
+        if (r->osp) {                           /* (Phase 66, ado_osp.inc) */
+            int c = col_of(r, argv[0], SRC_FLDS);
+            if (c < 0) return vb_v_empty();
+            if (is_set(kind)) { int f2; return fld_member_osp(r, c, "value", kind, argc, argv, &f2); }
+            return field_obj(r, c);
         }
         if (!is_open(r)) { raise(3265, SRC_FLDS, MSG_NOTFOUND); return vb_v_empty(); }
         int c = col_of(r, argv[0], SRC_FLDS);
@@ -2983,6 +3053,7 @@ static vbvar fld_member(vbobj o, const char *name, vb_i32 kind, vb_i32 argc, vbv
         if (!strcmp(name, "attributes")) return vb_v_l(d->attrs);
         raise(3704, SRC_FLD, MSG_CLOSED); return vb_v_empty();
     }
+    if (r->osp && r->state == 1) return fld_member_osp(r, f->col, name, kind, argc, argv, found);   /* (Phase 66) */
     if (!is_open(r)) { raise(3704, SRC_FLD, MSG_CLOSED); return vb_v_empty(); }
     drs *v = VW(r);
     int c = f->col;
@@ -3522,6 +3593,7 @@ static ars *grid_rs(vbobj o)
 /* the rows as the recordset has them now (Filter, Sort): their number, the column count, the current one */
 int ado_shape(vbobj o, int *ncols, int *cur)
 {
+    { vbobj x = o ? vb_oid(o) : 0; if (x && x->cls == &vb_cls_ado_recordset && ((ars *)x)->osp && ((ars *)x)->state == 1) return ov_shape((ars *)x, ncols, cur); }
     ars *r = grid_rs(o);
     if (!r) { if (ncols) *ncols = 0; if (cur) *cur = -1; return -1; }
     drs *v = VW(r);
@@ -3542,6 +3614,7 @@ static int nth_row(drs *v, int n)
 }
 vbvar ado_cell(vbobj o, int row, int col)
 {
+    { vbobj x = o ? vb_oid(o) : 0; if (x && x->cls == &vb_cls_ado_recordset && ((ars *)x)->osp && ((ars *)x)->state == 1) return ov_cellv((ars *)x, row, col); }
     ars *r = grid_rs(o);
     if (!r) return vb_v_empty();
     drs *v = VW(r);
@@ -3553,6 +3626,7 @@ vbvar ado_cell(vbobj o, int row, int col)
 }
 const char *ado_colname(vbobj o, int col)
 {
+    { vbobj x = o ? vb_oid(o) : 0; if (x && x->cls == &vb_cls_ado_recordset && ((ars *)x)->osp && ((ars *)x)->state == 1) return ov_colname((ars *)x, col); }
     ars *r = grid_rs(o);
     if (!r) return "";
     drs *v = VW(r);
@@ -3560,12 +3634,14 @@ const char *ado_colname(vbobj o, int col)
 }
 int ado_coltype(vbobj o, int col)
 {
+    { vbobj x = o ? vb_oid(o) : 0; if (x && x->cls == &vb_cls_ado_recordset && ((ars *)x)->osp && ((ars *)x)->state == 1) return adVariant; }
     ars *r = grid_rs(o);
     return r && col >= 0 && col < VW(r)->ncols ? ado_type(r, col) : 0;
 }
 /* the Bookmark of a row (as ado_shape counts them), Null for none; the row of a Bookmark, -1 for none (the DataRepeater) */
 vbvar ado_bookmark(vbobj o, int row)
 {
+    { vbobj x = o ? vb_oid(o) : 0; if (x && x->cls == &vb_cls_ado_recordset && ((ars *)x)->osp && ((ars *)x)->state == 1) return vb_v_d(row + 1); }
     ars *r = grid_rs(o);
     if (!r || r->cursortype == adOpenForwardOnly) return vb_v_null();
     int i = nth_row(VW(r), row);
@@ -3573,6 +3649,10 @@ vbvar ado_bookmark(vbobj o, int row)
 }
 int ado_bmrow(vbobj o, vbvar bm)
 {
+    { vbobj x = o ? vb_oid(o) : 0; if (x && x->cls == &vb_cls_ado_recordset && ((ars *)x)->osp && ((ars *)x)->state == 1) {
+        if (bm.vt == VT_NULL || bm.vt == VT_EMPTY || bm.vt == VT_DISPATCH) return -1;
+        int i = (int)vb_v2d(bm) - 1; if (vb_errpend) { vb_err_clear_pending(); return -1; }
+        int n; ov_shape((ars *)x, 0, 0); n = ov_shape((ars *)x, 0, 0); return i >= 0 && i < n ? i : -1; } }
     ars *r = grid_rs(o);
     if (!r || bm.vt == VT_NULL || bm.vt == VT_EMPTY || bm.vt == VT_DISPATCH) return -1;
     vb_i32 save = vb_errpend;
@@ -3599,6 +3679,7 @@ void ado_consumer(vbobj o)
 
 int ado_goto(vbobj o, int row)
 {
+    { vbobj x = o ? vb_oid(o) : 0; if (x && x->cls == &vb_cls_ado_recordset && ((ars *)x)->osp && ((ars *)x)->state == 1) return ov_goto((ars *)x, row); }
     ars *r = grid_rs(o);
     if (!r) return -1;
     drs *v = VW(r);
