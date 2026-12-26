@@ -81,14 +81,14 @@ Sub Main()
     E "jro ReplicaType"
     r.Synchronize "WIN7-32B-DEVEL", 3, 1
     E "jro indirect"
-    r.Synchronize "http://192.168.1.12/repdrop/s.mdb", 3, 3
+    r.Synchronize "http://myserver/repdrop/s.mdb", 3, 3
     E "jro internet"
     r.Synchronize P & "r3.mdb", 3, 2
     E "jro direct m3 r3"
     Set r = Nothing
     Set db = DBEngine.OpenDatabase(P & "m3.mdb")
     E "dao36 open m3"
-    db.Synchronize "http://192.168.1.12/repdrop/s.mdb", dbRepImpExpChanges + dbRepSyncInternet
+    db.Synchronize "http://myserver/repdrop/s.mdb", dbRepImpExpChanges + dbRepSyncInternet
     E "dao36 internet"
     db.Synchronize P & "r3.mdb", dbRepImpExpChanges
     E "dao36 direct"
@@ -97,7 +97,7 @@ Sub Main()
     E "DBEngine.35"
     Set d35 = e35.OpenDatabase(P & "m3.mdb")
     E "dao351 open m3"
-    d35.Synchronize "http://192.168.1.12/repdrop/s.mdb", 4 + 16
+    d35.Synchronize "http://myserver/repdrop/s.mdb", 4 + 16
     E "dao351 internet"
     d35.Synchronize "http://nosuch53/repdrop/s.mdb", 4 + 16
     E "dao351 internet other server"
