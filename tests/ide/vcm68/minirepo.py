@@ -49,6 +49,41 @@ TABLES = {
                                   [("RDexVcmComponentContainerFile", PK3, True)]),
     "VcmComponentContainer": (STD + [("Busy", Y, 0), ("Cabinet", X, 0)], [("RDexVcmComponentContainer", PK3, True)]),
 }
+# the tables of the Type Information Model (a published COM component, Phase 68 part 2) and of a registered library
+_TIM = {
+    "GenNamedVersion": [("MajorVersion", T, 255), ("MinorVersion", T, 255), ("Revision", T, 255)],
+    "VcmClassVersionPair": [("ClassId", T, 255), ("Version", T, 255)],
+    "CdeTypeLibrary": [("TypeLibID", T, 255), ("LocaleID", L, 0), ("IsControl", Y, 0)],
+    "CdeInterface": [("IsDual", Y, 0), ("InterfaceID", T, 255), ("IsAutomationCompatible", Y, 0), ("IsExtensible", Y, 0)],
+    "CdeInterfaceSupport": [("IsDefault", Y, 0), ("IsAlwaysSupported", Y, 0)],
+    "CdeModelElement": [("IsHidden", Y, 0), ("IsRestricted", Y, 0), ("IsExpert", Y, 0)],
+    "CdeSourcedEvent": [("IsDefault", Y, 0), ("EventModel", L, 0), ("IsDefaultVTBL", Y, 0)],
+    "DtmCollectionType": [("LowerBound", L, 0), ("UpperBound", L, 0), ("IsSequenced", Y, 0), ("IsNamed", Y, 0)],
+    "DtmFloat": [("FloatPrecision", I, 0)],
+    "DtmNumeric": [("NumericScale", I, 0), ("NumericPrecision", I, 0), ("IsSigned", Y, 0)],
+    "DtmString": [("IsVariable", Y, 0), ("Length", L, 0), ("IsCaseSensitive", Y, 0), ("CharacterType", L, 0)],
+    "UmlAttribute": [("InitialValue", T, 255), ("TypeExpression", T, 255), ("IsNullable", Y, 0), ("IsReadOnly", Y, 0),
+                     ("IsConstant", Y, 0), ("AverageLength", L, 0), ("MinimumLength", L, 0), ("Offset", L, 0),
+                     ("MemberCase", T, 255), ("IsDefault", Y, 0), ("IsBrowsable", Y, 0), ("IsDefaultCollElem", Y, 0),
+                     ("IsBindable", Y, 0), ("IsDisplayBind", Y, 0), ("SupportsOnRequestEdit", Y, 0),
+                     ("IsDefaultBind", Y, 0), ("SupportsImmediateBind", Y, 0)],
+    "UmlComponent": [("InstallationDetails", M, 0), ("ResourcesNeeded", M, 0), ("IsLicensed", Y, 0),
+                     ("ClassID", T, 255), ("ProgID", T, 255)],
+    "UmlMember": [("IsTypeScope", Y, 0), ("Visibility", T, 25), ("Direction", T, 25), ("IsUIDefault", Y, 0),
+                  ("ExecutionPerformance", M, 0), ("ResourcesNeeded", M, 0), ("ExecutionDetails", M, 0),
+                  ("IsEventSource", Y, 0), ("IsReplaceable", Y, 0), ("MemberID", L, 0)],
+    "UmlOperation": [("Concurrency", T, 25), ("IsPolymorphic", Y, 0), ("IsQuery", Y, 0), ("IsAbstract", Y, 0),
+                     ("Body", M, 0), ("EntryIDString", T, 255), ("EntryIDOrdinal", L, 0), ("IsAccessor", Y, 0),
+                     ("AccessorKind", L, 0), ("Signature", M, 0), ("IsVarArg", Y, 0), ("IsIdempotent", Y, 0),
+                     ("CallingConvention", L, 0), ("VTBLOffset", L, 0)],
+    "UmlParameter": [("DefaultValue", T, 255), ("Kind", T, 25), ("TypeExpression", T, 255), ("IsOptional", Y, 0),
+                     ("IsReturnValue", Y, 0), ("IsLocaleID", Y, 0)],
+    "UmlType": [("IsTemplate", Y, 0), ("Visibility", T, 255), ("Multiplicity", T, 255), ("Details", T, 255),
+                ("IsIndependentlyCreatable", Y, 0), ("IsInterfaceSetOpen", Y, 0), ("IsAggregatable", Y, 0),
+                ("ThreadingModel", L, 0), ("TypeID", T, 255)],
+}
+for _n, _cols in _TIM.items():
+    TABLES[_n] = (STD + _cols, [("RDex" + _n, PK3, True)])
 FOLDER, KEYWORD, ROOTCLS = "05000000c10f0000", "05000000bf0f0000", "0100000002000000"
 TOP, CONTAINS = "010000001e000000", "0100000022000000"
 

@@ -73,10 +73,11 @@ class TypeDesc:
 
 
 class Param:
-    __slots__ = ("name", "type", "flags", "default")
+    __slots__ = ("name", "type", "flags", "default", "named")
 
-    def __init__(self, name, type_, flags, default=None):
+    def __init__(self, name, type_, flags, default=None, named=True):
         self.name, self.type, self.flags, self.default = name, type_, flags, default
+        self.named = named                      # False: no name in the library ('argN' made up here)
 
     @property
     def optional(self):
@@ -410,7 +411,8 @@ class TypeLib:
                 ptd = self.tdesc(pt)
                 if ptd.vt in (9, 13):
                     dv = None                     # an object's default is Nothing (HASDEFAULT stays in the flags)
-                params.append(Param(self.name_at(pname) or f"arg{a + 1}", ptd, pfl, dv))
+                pn = self.name_at(pname)
+                params.append(Param(pn or f"arg{a + 1}", ptd, pfl, dv, named=bool(pn)))
             memid = self.i32(tbl + 4 * i)
             name = self.name_at(self.i32(tbl + 4 * (n + i)))
             dllentry = None

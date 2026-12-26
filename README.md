@@ -94,8 +94,14 @@
 > Before the first change of each session the file is copied to `vcm-backups` in the folder of the IDE's settings.
 > VB6's VCM shows what LinBASIC Studio wrote, adds it to a project, and Jet's CompactDatabase accepts the file; the
 > rows of ten actions (folders, publish, properties, rename, copy, cut and paste, delete) are VB6's VCM's row for row.
-> Without the option the `VCM.MDB` stays read-only, as before. `tests/ide` `t_vcm68`. See the Visual Component
-> Manager in [Add-Ins and wizards](#add-ins-and-wizards).
+> A COM component (ActiveX Control, COM Server Library or Application: a LinBASIC Studio server or anyone's `.dll`,
+> `.ocx`, `.exe`, `.tlb`) is published with the model of its type library that VB6's VCM adds - the library, its
+> interfaces, coclasses, enums and records, every member, property, parameter and type, in the Repository's Type
+> Information Model, numbered and related as VB6 does it -, so VB6's Browse Item Details shows it and VB6's Add to
+> project extracts, registers and references the server from LinBASIC Studio's file; Republish and Cut / Paste of a
+> folder are VB6's too (the publish of four servers, a republish and a folder moved: VB6's rows, but two values VB6's
+> importer leaves unset). Without the option the `VCM.MDB` stays read-only, as before. `tests/ide` `t_vcm68`,
+> `t_vcm68b`. See the Visual Component Manager in [Add-Ins and wizards](#add-ins-and-wizards).
 >
 > **2.1.12: DHTML Applications** (Phase 61): File → New Project → DHTML Application and Project → Add DHTML
 > Page, the DHTML Page Designer of VB6 - the page edited where it is shown (Qt WebEngine in design mode), the tree of
@@ -1667,7 +1673,10 @@ pictures are LinBASIC Studio's own.
   unless Tools → Options → "Visual Component Manager: write to VB6's VCM.MDB" is checked (Phase 68). Then the VCM
   writes it as VB6's VCM does: New Folder, Rename, Delete (a folder with everything in it), Publish and Republish,
   the Properties of an item, Cut / Copy / Paste (also between a `.lbvcm` and the `VCM.MDB`, both ways) and the Usage
-  Count of Add to project; VB6's VCM shows and uses what was written. Each change is one transaction of the runtime's
+  Count of Add to project; VB6's VCM shows and uses what was written. The publish of a COM component (ActiveX Control,
+  COM Server Library / Application) writes the model of its primary file's type library as VB6's VCM does (Browse
+  Item Details in VB6 shows its interfaces and members), and a registered file gets the class id and version of its
+  library. Each change is one transaction of the runtime's
   Jet engine (`lbdbinfo -jet-edit FILE.mdb OPERATIONS`): the new file is written next to the old one, read back and
   checked, then renamed over it; if anything fails, or another program has the file open (VB6, Access, a program of
   LinBASIC Studio), nothing is written and the message says why ("Could not use '...'; file already in use."). The
@@ -6776,13 +6785,17 @@ network and no access to your desktop session or your screen.
   before and after (the clipboard is the system's: another program can take it in between).
 * **Visual Component Manager and Visual Modeler (Phase 60):** the repository of the VCM is a SQLite file of LinBASIC
   Studio (`.lbvcm`), not a Microsoft Repository database; VB6 does not open a `.lbvcm` (copy its items into a
-  `VCM.MDB`). Writing into VB6's `VCM.MDB` (Phase 68) is off until Tools → Options allows it, and then: the Publish of
-  a COM server or an ActiveX control does not write the model of its type library that VB6's VCM adds (CdeTypeLibrary,
-  CdeInterface, Uml* rows: the classes and members of the server, used by nothing the VCM shows or does with the item);
-  the class of an item whose type was not seen in the oracle (Active Document, Design-Time Control, Java, Standard
-  Binary, VB ActiveX Designer Template) is the Repository's class of that name or a document's; Republish and Cut /
-  Paste of a folder were not seen in the oracle (Republish writes the new files and the dates, a folder moves with its
-  relationship); a keyword added in the Item Keywords dialog is written with the first item that has it; the whole
+  `VCM.MDB`). Writing into VB6's `VCM.MDB` (Phase 68) is off until Tools → Options allows it, and then: VB6's VCM
+  writes two values of the model of a type library it does not compute (IsAccessor 1 for some methods, IsBrowsable 1
+  for enum constants, in later publishes of one session of VB6): LinBASIC Studio writes 0 (VB6's value of the first
+  publish); a type of a type library VB6 cannot declare (VT_I1, VT_UI2/UI4, VT_I8, VT_DECIMAL, VT_ERROR, C
+  strings) gets no type object, a C array the bounds of its first dimension, a dispinterface's properties and a
+  module are not imported (none of them seen in VB6's output); the subfolders of a folder that is cut and pasted are
+  copied before its items (VB6 copies the items by name; a folder with subfolders was not seen); the class of an item
+  whose type was not seen in the oracle (Active Document, Design-Time Control, Java, Standard Binary, VB ActiveX
+  Designer Template) is the Repository's class of that name or a document's; other repositories VB6's VCM can use
+  (Microsoft Repository on SQL Server, or in a Jet 4 file) are not supported - only VB6's own `VCM.MDB` (Jet 3) was
+  checked against VB6; a keyword added in the Item Keywords dialog is written with the first item that has it; the whole
   file is written again for each change (a few hundred milliseconds for VB6's 3 MB `VCM.MDB`, compacted as Jet's
   CompactDatabase would), and the file is held only while it is written, not while the VCM window shows it (VB6's VCM
   keeps it open); on Linux a program of Windows (VB6 in a virtual machine, on a shared folder) cannot see that the

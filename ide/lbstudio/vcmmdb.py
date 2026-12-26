@@ -24,7 +24,12 @@ The Repository's model as VB6's VCM uses it:
     (VcmComponentContainer: the cabinet of the files, MSZIP)
   - delete: the rows of the item and every relationship of it (VB6 leaves its type object, container, files and link
     in the file); a keyword no item uses any longer is deleted with it; Cut / Paste of an item: a copy, then the delete;
-    Copy: the files without SourcePath / SourceFileName, RepublishedByAuthor "" (as VB6)."""
+    Copy: the files without SourcePath / SourceFileName, RepublishedByAuthor "" (as VB6).
+  - a COM component (part 2, VB-TESTS/DEV-68 b01..b06): the type library of its primary file in the Type Information
+    Model (vcmtim.py), the item's GenSurrogate (the library's GUID) and GenNamedVersion (its version, when the file is
+    registered), a VcmClassVersionPair for a registered file; Republish: the item's relationships to its library,
+    files and link deleted, its container and link deleted, a new import and new files; Cut / Paste of a folder: a new
+    folder with copies of its items (without the model), then the old folder deleted with its items."""
 import datetime
 import os
 import struct
@@ -32,6 +37,8 @@ import subprocess
 import tempfile
 import uuid
 import zlib
+
+from . import vcmtim as TIM
 
 ROOT = "1000000003000000"               # VisualComponentManager98: the top folders hang from it
 ROOT_CLASS = "0100000002000000"
@@ -56,7 +63,7 @@ VE = 0x7FFFFFFF
 TYPE_CLASS = {
     "Active Document": "0d00000079270000",          # VcmDocumentLibrary
     "Active Server Page": "0d00000085270000",       # VcmVidActiveServerPage
-    "ActiveX Control": "0d00000052270000",          # VcmActiveXControl
+    "ActiveX Control": "0d0000005f270000",          # (VB6's publish of an .ocx, DEV-68 b03)
     "COM Server Application": "0d00000053270000",   # VcmServerApplication
     "COM Server Library": "0d00000054270000",       # VcmServerLibrary
     "Design-Time Control": "0d00000084270000",      # VcmVidDesignTimeControl
@@ -184,6 +191,32 @@ COLS = {
     "VcmComponentContainerFile": dict(_STD, InstallationType="t", SourcePath="t", SourceFileName="t", TargetPath="t",
                                       TargetFileName="t"),
     "VcmComponentContainer": dict(_STD, Busy="y", Cabinet="x"),
+    # the Type Information Model of a COM component (vcmtim.py) and the files of a registered library
+    "GenNamedVersion": dict(_STD, MajorVersion="t", MinorVersion="t", Revision="t"),
+    "VcmClassVersionPair": dict(_STD, ClassId="t", Version="t"),
+    "CdeTypeLibrary": dict(_STD, TypeLibID="t", LocaleID="l", IsControl="y"),
+    "CdeInterface": dict(_STD, IsDual="y", InterfaceID="t", IsAutomationCompatible="y", IsExtensible="y"),
+    "CdeInterfaceSupport": dict(_STD, IsDefault="y", IsAlwaysSupported="y"),
+    "CdeModelElement": dict(_STD, IsHidden="y", IsRestricted="y", IsExpert="y"),
+    "CdeSourcedEvent": dict(_STD, IsDefault="y", EventModel="l", IsDefaultVTBL="y"),
+    "DtmCollectionType": dict(_STD, LowerBound="l", UpperBound="l", IsSequenced="y", IsNamed="y"),
+    "DtmFloat": dict(_STD, FloatPrecision="i"),
+    "DtmNumeric": dict(_STD, NumericScale="i", NumericPrecision="i", IsSigned="y"),
+    "DtmString": dict(_STD, IsVariable="y", Length="l", IsCaseSensitive="y", CharacterType="l"),
+    "UmlAttribute": dict(_STD, InitialValue="t", TypeExpression="t", IsNullable="y", IsReadOnly="y", IsConstant="y",
+                         AverageLength="l", MinimumLength="l", Offset="l", MemberCase="t", IsDefault="y",
+                         IsBrowsable="y", IsDefaultCollElem="y", IsBindable="y", IsDisplayBind="y",
+                         SupportsOnRequestEdit="y", IsDefaultBind="y", SupportsImmediateBind="y"),
+    "UmlComponent": dict(_STD, InstallationDetails="t", ResourcesNeeded="t", IsLicensed="y", ClassID="t", ProgID="t"),
+    "UmlMember": dict(_STD, IsTypeScope="y", Visibility="t", Direction="t", IsUIDefault="y", ExecutionPerformance="t",
+                      ResourcesNeeded="t", ExecutionDetails="t", IsEventSource="y", IsReplaceable="y", MemberID="l"),
+    "UmlOperation": dict(_STD, Concurrency="t", IsPolymorphic="y", IsQuery="y", IsAbstract="y", Body="t",
+                         EntryIDString="t", EntryIDOrdinal="l", IsAccessor="y", AccessorKind="l", Signature="t",
+                         IsVarArg="y", IsIdempotent="y", CallingConvention="l", VTBLOffset="l"),
+    "UmlParameter": dict(_STD, DefaultValue="t", Kind="t", TypeExpression="t", IsOptional="y", IsReturnValue="y",
+                         IsLocaleID="y"),
+    "UmlType": dict(_STD, IsTemplate="y", Visibility="t", Multiplicity="t", Details="t", IsIndependentlyCreatable="y",
+                    IsInterfaceSetOpen="y", IsAggregatable="y", ThreadingModel="l", TypeID="t"),
 }
 TEXT_MAX = {"Name": 200, "DstName": 200}
 
@@ -361,6 +394,17 @@ class VcmMdb:
                  DstTypeID=self.types.get(dst, ""), PrevDstID=(prev or NONE8) if order else None, DstName=name,
                  DstNameLong=None, Z_RelFlags_Z=1 if order else 2)
         self.ops.insert("RTblRelships", **d)
+        self.rels.append({"OrgID": org, "RelTypeID": rel, "DstID": dst, "DstName": name,
+                          "Z_RelFlags_Z": d["Z_RelFlags_Z"], "PrevDstID": d["PrevDstID"]})
+
+    def _insert(self, table, oid, **d):
+        self.ops.insert(table, IntID=oid, Z_BranchID_Z=0, Z_VS_Z=0, Z_VE_Z=VE, **d)
+
+    def _container_of(self, link):
+        for r in self.rels:
+            if r["DstID"] == link and r["RelTypeID"] == R_CONTLINK:
+                return r["OrgID"]
+        return None
 
     def _commit(self):
         t = tool()
@@ -431,7 +475,9 @@ class VcmMdb:
 
     def _delete_object(self, oid, item=True):
         ops = self.ops
-        for t in ("RTblNamedObj",) + (("RTblSumInfo", "VcmPublish") if item else ()):
+        for t in ("RTblNamedObj",) + (("RTblSumInfo", "VcmPublish", "GenSurrogate", "GenNamedVersion") if item else ()):
+            if t in ("GenSurrogate", "GenNamedVersion") and self.row(t, oid) is None:
+                continue
             ops.delete(t, None, IntID=oid)
         ops.delete("RTblVersions", 1, IntID=oid)
         gone_kw = []
@@ -467,16 +513,28 @@ class VcmMdb:
         self._delete_tree(oid)
         self._commit()
 
+    def _copy_folder(self, oid, parent, mapping):
+        name = self.names.get(oid) or ""
+        new = self._named(FOLDER, name)
+        self._rel(parent, R_TOP if parent == ROOT else R_CONTAINS, new, name)
+        mapping[oid] = new
+        kids = self.out(oid, R_CONTAINS)
+        key = (lambda k: (self.names.get(k) or "").lower())
+        for f in sorted((k for k in kids if self.types.get(k) == FOLDER), key=key):
+            self._copy_folder(f, new, mapping)
+        for i in sorted((k for k in kids if self.types.get(k) not in (FOLDER, None)), key=key):
+            mapping[i] = self._copy(i, new, None)
+        return new
+
     def move_folder(self, oid, parent):
-        """Cut / Paste of a folder: its relationship from the new folder"""
+        """Cut / Paste of a folder, as VB6's VCM (DEV-68 b06): a new folder in the folder, a copy of every item of it
+        (by name; its subfolders first, decided) and the folder deleted with its items. {old id: new id}"""
         self._begin()
-        name = self.names.get(oid)
-        old = self.parent_of(oid)
-        for r in self.rels:
-            if r["DstID"] == oid and r["OrgID"] == old and r["RelTypeID"] in (R_CONTAINS, R_TOP):
-                self.ops.delete("RTblRelships", 1, OrgID=old, RelTypeID=r["RelTypeID"], DstID=oid)
-        self._rel(parent, R_TOP if parent == ROOT else R_CONTAINS, oid, name)
+        mapping = {}
+        self._copy_folder(oid, parent, mapping)
+        self._delete_tree(oid)
         self._commit()
+        return mapping
 
     # ------------------------------------------------------------ items
     def _keywords(self, item, keywords):
@@ -486,23 +544,24 @@ class VcmMdb:
             if kid is None:
                 kid = self._named(KEYWORD, k)
                 self._rel(kf, R_CONTAINS, kid, k)
-                self.rels.append({"OrgID": kf, "RelTypeID": R_CONTAINS, "DstID": kid, "DstName": k,
-                                  "Z_RelFlags_Z": 2, "PrevDstID": None})
             self._rel(item, R_KEYWORD, kid, self.names.get(kid, k))
-            self.rels.append({"OrgID": item, "RelTypeID": R_KEYWORD, "DstID": kid, "Z_RelFlags_Z": 2,
-                              "DstName": k, "PrevDstID": None})
 
     def _files(self, item, files, cab):
-        """the container (its cabinet), the files [(name, source path or None, install type)], the link"""
+        """the container (its cabinet), the files [(name, source path or None, install type, (class id, version)
+        of a registered library or None)], the link"""
         cont = self._new(CONTAINER)
         self.ops.insert("VcmComponentContainer", IntID=cont, Z_BranchID_Z=0, Z_VS_Z=0, Z_VE_Z=VE, Busy=0,
                         Cabinet=cab)
         prev = None
-        for name, src, inst in files:
+        for name, src, inst, *pair in files:
             fid = self._new(FILE)
             self.ops.insert("GenSurrogate", IntID=fid, Z_BranchID_Z=0, Z_VS_Z=0, Z_VE_Z=VE, URL=name)
             self.ops.insert("VcmComponentContainerFile", IntID=fid, Z_BranchID_Z=0, Z_VS_Z=0, Z_VE_Z=VE,
                             InstallationType=inst, SourcePath=src, SourceFileName=name if src is not None else None)
+            if pair and pair[0]:                # a registered library: the class id and version of its type library
+                po = self._new(TIM.PAIR)
+                self._insert("VcmClassVersionPair", po, ClassId=pair[0][0], Version=pair[0][1])
+                self._rel(fid, TIM.R_FILE_PAIR, po)
             self._rel(item, R_FILE, fid, "", prev, order=True)
             self._rel(item, R_FILE, fid, "")
             prev = fid
@@ -510,22 +569,59 @@ class VcmMdb:
         self._rel(item, R_LINK, link)
         self._rel(cont, R_CONTLINK, link)
 
+    def _com(self, type_, files, registered, src):
+        """the type library of a COM component's primary file (or None) and the (class id, version) of each
+        registered file that has a type library"""
+        lib = None
+        if type_ in TIM.COM_TYPES and files:
+            lib = TIM.load_typelib(files[0][1])
+        pairs = {}
+        for i, (n, data, _) in enumerate(files):
+            if n.lower() in registered:
+                fl = lib if i == 0 and lib is not None else TIM.load_typelib(data)
+                if fl is not None:
+                    pairs[n] = (fl.guid, TIM.tlb_version(fl))
+        return lib, pairs
+
+    def _import(self, item, lib, files, src, pairs, had=None):
+        """the type library imported (TIM, vcmtim.py) and the rows of the item VB6 writes with it: GenSurrogate (the
+        library's GUID) and, when its file is registered, GenNamedVersion (the library's version)"""
+        if lib is None:
+            return
+        primary = files[0][0]
+        TIM.TimWriter(self, lib, src.get(primary, primary)).run(item)
+        had = had or {}
+        if had.get("GenSurrogate") is None:
+            self._insert("GenSurrogate", item, URL=lib.guid)
+        elif had["GenSurrogate"].get("URL") != lib.guid:
+            self.ops.update("GenSurrogate", {"IntID": item}, 1, URL=lib.guid)
+        if primary in pairs:
+            ver = dict(MajorVersion=str(lib.version[0]), MinorVersion=str(lib.version[1]))
+            g = had.get("GenNamedVersion")
+            if g is None:
+                self._insert("GenNamedVersion", item, Revision=None, **ver)
+            elif (g.get("MajorVersion"), g.get("MinorVersion")) != (ver["MajorVersion"], ver["MinorVersion"]):
+                self.ops.update("GenNamedVersion", {"IntID": item}, 1, **ver)
+
     def publish(self, folder, name, type_, files, author="", description="", keywords=(), annotations="",
                 has_source=False, has_doc=False, has_help=False, has_sample=False, registered=(), source_paths=None):
-        """a new item in a folder; files [(name, bytes, mtime)] the primary first: its id"""
+        """a new item in a folder; files [(name, bytes, mtime)] the primary first: its id. A COM component (ActiveX
+        Control, COM Server Library / Application): its type library imported as VB6 imports it (vcmtim.py)"""
         if folder == ROOT:
             raise MdbError("Components cannot be published to the top of the repository: select a folder.")
+        reg = {r.lower() for r in registered}
+        src = source_paths or {}
+        lib, pairs = self._com(type_, files, reg, src)
         self._begin()
         cls = TYPE_CLASS.get(type_, DOCUMENT_CLASS)
         item = self._named(cls, name)
+        self._import(item, lib, files, src, pairs)
         tobj = self._named(TYPEOBJ, type_)
         self._rel(item, R_TYPE, tobj)
         self._rel(folder, R_CONTAINS, item, name)
         self._keywords(item, list(keywords))
-        reg = {r.lower() for r in registered}
-        src = source_paths or {}
-        self._files(item, [(n, src.get(n, n), "Register" if n.lower() in reg else "") for n, _, _ in files],
-                    cabinet(files))
+        self._files(item, [(n, src.get(n, n), "Register" if n.lower() in reg else "", pairs.get(n))
+                           for n, _, _ in files], cabinet(files))
         self.ops.insert("RTblSumInfo", IntID=item, Z_BranchID_Z=0, Z_VS_Z=0, Z_VE_Z=VE, ShortDesc=description,
                         Author=author)
         self.ops.insert("VcmPublish", IntID=item, Z_BranchID_Z=0, Z_VS_Z=0, Z_VE_Z=VE,
@@ -538,32 +634,56 @@ class VcmMdb:
 
     def republish(self, item, name, type_, files, author="", description="", keywords=(), annotations="",
                   has_source=False, has_doc=False, has_help=False, has_sample=False, registered=(), source_paths=None):
-        """the item published again: new files (the old ones are left as VB6's delete leaves them), the dates"""
+        """Republish, as VB6's VCM (DEV-68 b05): the name stays; the item's relationships to its type library, files
+        and link deleted, its old container and link deleted (the old files stay, without their relationships), a new
+        import of the type library of a COM component, new files, Description, Date Last Republished and Republished
+        by Author (the Author stays)"""
+        reg = {r.lower() for r in registered}
+        src = source_paths or {}
+        lib, pairs = self._com(type_, files, reg, src)
         self._begin()
-        old = self.names.get(item)
-        if name != old:
-            self.ops.update("RTblNamedObj", {"IntID": item}, 1, Name=name)
-            for r in self.rels:
-                if r["DstID"] == item and r["DstName"] == old:
-                    self.ops.update("RTblRelships", {"OrgID": r["OrgID"], "RelTypeID": r["RelTypeID"], "DstID": item},
-                                    None, DstName=name)
-        for rel in (R_FILE, R_LINK, R_KEYWORD):
+        old_files = self.out(item, R_FILE)
+        links = self.out(item, R_LINK)
+        conts = [c for c in (self._container_of(l) for l in links) if c]
+        self.ops.delete("RTblRelships", None, OrgID=item, RelTypeID=TIM.R_ITEM_TLB)
+        for rel in (R_FILE, R_LINK):
             self.ops.delete("RTblRelships", None, OrgID=item, RelTypeID=rel)
-        self.rels = [r for r in self.rels if not (r["OrgID"] == item and r["RelTypeID"] in (R_FILE, R_LINK, R_KEYWORD))]
+        for f in old_files:
+            if any(r["OrgID"] == f for r in self.rels):
+                self.ops.delete("RTblRelships", None, OrgID=f)
+        for c in conts:
+            self.ops.delete("RTblRelships", None, OrgID=c, RelTypeID=R_CONTLINK)
+            self.ops.delete("VcmComponentContainer", None, IntID=c)
+            self.ops.delete("RTblVersions", 1, IntID=c)
+        for l in links:
+            self.ops.delete("RTblVersions", 1, IntID=l)
+        gone = set(old_files) | set(conts)
+        self.rels = [r for r in self.rels if not ((r["OrgID"] == item and r["RelTypeID"] in
+                                                   (TIM.R_ITEM_TLB, R_FILE, R_LINK)) or r["OrgID"] in gone)]
         tnames = [self.names.get(t) for t in self.out(item, R_TYPE)]
         if type_ not in tnames:
             for t in self.out(item, R_TYPE):
                 self.ops.delete("RTblRelships", None, OrgID=item, RelTypeID=R_TYPE, DstID=t)
+            self.rels = [r for r in self.rels if not (r["OrgID"] == item and r["RelTypeID"] == R_TYPE)]
+        had = {t: self.row(t, item) for t in ("GenSurrogate", "GenNamedVersion")}
+        self._import(item, lib, files, src, pairs, had)
+        if type_ not in tnames:
             self._rel(item, R_TYPE, self._named(TYPEOBJ, type_))
-        self._keywords(item, list(keywords))
-        reg = {r.lower() for r in registered}
-        src = source_paths or {}
-        self._files(item, [(n, src.get(n, n), "Register" if n.lower() in reg else "") for n, _, _ in files],
-                    cabinet(files))
+        have = {(self.names.get(k) or "").lower(): k for k in self.out(item, R_KEYWORD)}
+        want = {w.lower() for w in keywords}
+        for low, kid in have.items():
+            if low not in want:
+                self.ops.delete("RTblRelships", 1, OrgID=item, RelTypeID=R_KEYWORD, DstID=kid)
+                self.rels = [r for r in self.rels if not (r["OrgID"] == item and r["RelTypeID"] == R_KEYWORD and
+                                                          r["DstID"] == kid)]
+                if not any(r["DstID"] == kid and r["RelTypeID"] == R_KEYWORD for r in self.rels):
+                    self._delete_keyword(kid)
+        self._keywords(item, [w for w in keywords if w.lower() not in have])
+        self._files(item, [(n, src.get(n, n), "Register" if n.lower() in reg else "", pairs.get(n))
+                           for n, _, _ in files], cabinet(files))
         self.ops.update("RTblSumInfo", {"IntID": item}, None, ShortDesc=description)
         self.ops.update("VcmPublish", {"IntID": item}, 1, DateLastRepublished=ole_date(self.today),
-                        RepublishedByAuthor=author,
-                        UserAnnotations=annotations or None, HasSourceCode=int(bool(has_source)),
+                        RepublishedByAuthor=author, HasSourceCode=int(bool(has_source)),
                         HasDocumentation=int(bool(has_doc)), HasHelpFile=int(bool(has_help)),
                         HasSampleCode=int(bool(has_sample)))
         self._commit()
@@ -617,7 +737,12 @@ class VcmMdb:
         for f in self.out(item, R_FILE):
             g = self.row("GenSurrogate", f) or {}
             c = self.row("VcmComponentContainerFile", f) or {}
-            files.append((g.get("URL") or c.get("SourceFileName") or "", None, c.get("InstallationType")))
+            pair = None
+            for po in self.out(f, TIM.R_FILE_PAIR):
+                pr = self.row("VcmClassVersionPair", po)
+                if pr is not None:
+                    pair = (pr.get("ClassId"), pr.get("Version"))
+            files.append((g.get("URL") or c.get("SourceFileName") or "", None, c.get("InstallationType"), pair))
         cab = b""
         for link in self.out(item, R_LINK):
             for r in self.rels:
@@ -626,6 +751,11 @@ class VcmMdb:
                     if row is not None and row.get("Cabinet"):
                         cab = bytes(row["Cabinet"])
         self._files(new, files, cab)
+        for t in ("GenSurrogate", "GenNamedVersion"):          # (a COM component: its library's GUID, version)
+            g = self.row(t, item)
+            if g is not None:
+                cols = [c for c in COLS[t] if c not in ("IntID", "Z_BranchID_Z", "Z_VS_Z", "Z_VE_Z")]
+                self._insert(t, new, **{c: g.get(c) for c in cols})
         s = self.row("RTblSumInfo", item) or {}
         self.ops.insert("RTblSumInfo", IntID=new, Z_BranchID_Z=0, Z_VS_Z=0, Z_VE_Z=VE, Comments=s.get("Comments"),
                         ShortDesc=s.get("ShortDesc"), HelpContext=s.get("HelpContext"),
@@ -635,7 +765,7 @@ class VcmMdb:
         self.ops.insert("VcmPublish", IntID=new, Z_BranchID_Z=0, Z_VS_Z=0, Z_VE_Z=VE,
                         DatePublished=p.get("DatePublished"), DateLastRepublished=p.get("DateLastRepublished"),
                         RepublishedByAuthor=p.get("RepublishedByAuthor") or "", UsageCount=p.get("UsageCount") or 0,
-                        UserAnnotations=p.get("UserAnnotations"), HasSourceCode=p.get("HasSourceCode") or 0,
+                        UserAnnotations=p.get("UserAnnotations") or "", HasSourceCode=p.get("HasSourceCode") or 0,
                         HasDocumentation=p.get("HasDocumentation") or 0, HasHelpFile=p.get("HasHelpFile") or 0,
                         HasSampleCode=p.get("HasSampleCode") or 0, StartupItem=p.get("StartupItem") or "",
                         SystemDependencies=p.get("SystemDependencies") or "")

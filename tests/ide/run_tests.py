@@ -14977,13 +14977,248 @@ def t_vcm68(d):
         assert diff(po, co) == diff(pv, cv), (name, diff(po, co), diff(pv, cv))
         po, pv = co, cv
 
+
+def t_vcm68b(d):
+    """Phase 68 part 2: VB6's VCM.MDB gets a COM component as VB6's VCM publishes it: the type library of its primary
+    file in the Repository's Type Information Model (ide/lbstudio/vcmtim.py: the library, interfaces, coclasses,
+    members, accessors and properties, parameters, types, enum constants, record fields, the support / events of the
+    coclasses), the item's GenSurrogate / GenNamedVersion, the VcmClassVersionPair of a registered file; Republish
+    (the old container and link deleted, a new import, the dates); Cut / Paste of a folder (a new folder, copies of its
+    items, the old one deleted). Our own servers: LinBASIC's compiler makes the type libraries of tests/ide/vcm68/srv
+    and typ; with the oracle there (VB-TESTS/DEV-68 b00..b06), the rows of VB6's six actions = ours"""
+    import shutil
+    import datetime
+    import re
+    from collections import Counter
+    sys.path.insert(0, os.path.join(HERE, "vcm68"))
+    import minirepo
+    from lbstudio import vcmrepo as R, vcmmdb as M, vcmtim as TIM, rtobj
+    from lbstudio.jetlite import JetFile
+    sys.path.insert(0, os.path.join(HERE, "..", "..", "compiler"))
+    from lbvc import driver, comsrv
+    tl = {}
+    for sub, vbp in (("srv", "P68Srv.vbp"), ("typ", "P68Typ.vbp")):
+        w = os.path.join(d, sub)
+        shutil.copytree(os.path.join(HERE, "vcm68", sub), w)
+        csrc, _ = driver.compile_project([os.path.join(w, vbp)], "cp1252", com_syskind=1)
+        tl[sub] = os.path.join(d, vbp[:-4] + ".tlb")
+        comsrv.write_tlb(comsrv.build(csrc.comp, csrc.project, 1), tl[sub])
+    mdb = os.path.join(d, "VCM.MDB")
+    minirepo.make(mdb)
+    for x in (mdb + ".lbdb", mdb + ".lbdb-journal"):
+        if os.path.exists(x):
+            os.remove(x)
+    old_dec = TIM.DECIMAL
+    TIM.DECIMAL = ","                           # (VB6's defaults in the regional settings: the VM's decimal comma)
+    try:
+        fl = lambda p: (os.path.basename(p), open(p, "rb").read(), os.path.getmtime(p))
+        m = M.VcmMdb(mdb, backup_dir=os.path.join(d, "bk"))
+        m.today = datetime.date(2026, 12, 26)
+        m.load()
+        folder = lambda n: next(o for o, x in m.load().names.items() if x == n and m.types.get(o) == M.FOLDER)
+        com, html = folder("COM Servers"), folder("HTML")
+        # ---- Publish of a COM Server Library: the objects VB6 makes for the same server (DEV-68 b01), by class
+        srv = m.publish(com, "P68Srv", "COM Server Library", [fl(tl["srv"])], "LinBASIC", "Server 68",
+                        registered=["P68Srv.tlb"], source_paths={"P68Srv.tlb": "C:\\p68\\P68Srv.tlb"})
+        m.load()
+        site = srv[:8]
+        got = dict(Counter(t for o, t in m.types.items() if o[:8] == site))
+        exp = {'05000000c00f0000': 1, '0700000005080000': 1, '0700000024080000': 4, '0700000026080000': 3,
+               '07000000ff070000': 9, '0b0000009e170000': 9, '0b0000009f170000': 4, '0b000000a0170000': 3,
+               '0b000000a1170000': 1, '0b000000a2170000': 2, '0b000000a3170000': 22, '0b000000a5170000': 1,
+               '0b000000b1170000': 2, '0b000000d4170000': 4, '0b000000db170000': 1, '0b000000dd170000': 2,
+               '0b000000de170000': 8, '0b000000e1170000': 1, '0d00000017270000': 1, '0d00000044270000': 1,
+               '0d00000054270000': 1, '0d00000065270000': 1, '0f00000065000000': 1}
+        assert got == exp, got
+        lib = TIM.load_typelib(open(tl["srv"], "rb").read())
+        tlb = m.out(srv, TIM.R_ITEM_TLB)
+        assert len(tlb) == 1 and m.names[tlb[0]] == "P68Srv"
+        row = m.row("CdeTypeLibrary", tlb[0])
+        assert (row["TypeLibID"], row["LocaleID"], row["IsControl"]) == (lib.guid, 0, 0), row
+        assert m.row("GenSurrogate", tlb[0])["URL"] == "C:\\p68\\P68Srv.tlb"
+        assert m.row("RTblSumInfo", tlb[0])["HelpContext"] == "0"
+        assert m.row("GenSurrogate", srv)["URL"] == lib.guid
+        g = m.row("GenNamedVersion", srv)
+        assert (g["MajorVersion"], g["MinorVersion"]) == ("1", "0")
+        f0 = m.out(srv, M.R_FILE)[0]
+        pr = m.row("VcmClassVersionPair", m.out(f0, TIM.R_FILE_PAIR)[0])
+        assert (pr["ClassId"], pr["Version"]) == (lib.guid, "1.0")
+        types = {m.names[o]: o for o in m.out(tlb[0], TIM.R_CONTAINS)}
+        assert sorted(types) == ["AccMode", "CAcc", "CNoCreate", "_CAcc", "_CNoCreate", "__CAcc"], sorted(types)
+        mem = [m.names[o] for o in m.out(types["_CAcc"], TIM.R_MEMBER)]
+        assert mem == ["Get_Total", "Total", "Put_Total", "Add", "Get_Name", "Name", "Put_Name", "DoIt", "Child"], mem
+        ops = dict(zip(mem, m.out(types["_CAcc"], TIM.R_MEMBER)))
+        assert [m.names[p] for p in m.out(ops["Add"], TIM.R_PARAM)] == ["A", "B", "<unnamed parameter>", "Add"]
+        assert [m.names[p] for p in m.out(ops["Put_Total"], TIM.R_PARAM)] == ["Total", "Total"]   # (GetNames)
+        assert [m.names[p] for p in m.out(ops["Put_Name"], TIM.R_PARAM)] == ["<unnamed parameter>", "Name"]
+        b = m.row("UmlParameter", m.out(ops["Add"], TIM.R_PARAM)[1])
+        assert (b["DefaultValue"], b["Kind"], b["IsOptional"]) == ("5", "in", 1), b
+        o = m.row("UmlOperation", ops["Get_Name"])
+        assert (o["IsAccessor"], o["AccessorKind"], o["VTBLOffset"]) == (1, 2, 0x28), o
+        assert m.row("UmlAttribute", ops["Name"])["IsReadOnly"] == 0
+        assert m.row("UmlOperation", ops["DoIt"])["IsVarArg"] == 1
+        co = m.out(types["CAcc"], TIM.R_CO_SUPPORT)
+        assert [m.names[x] for x in co] == ["CAcc supports _CAcc"] and m.row("CdeInterfaceSupport", co[0])["IsDefault"] == 1
+        ev = m.out(types["CAcc"], TIM.R_CO_RAISES)
+        assert m.out(ev[0], TIM.R_RAISES_IF) == [types["__CAcc"]]
+        assert m.row("UmlType", types["CNoCreate"]) is None and m.row("UmlType", types["CAcc"])["IsIndependentlyCreatable"] == 1
+        assert [m.row("UmlAttribute", c)["InitialValue"] for c in m.out(types["AccMode"], TIM.R_MEMBER)] == ["0", "1"]
+        # ---- every type of VB6 (DEV-68's P68Typ): the type objects, a record, Property Set, read-only, a default
+        typ = m.publish(com, "P68Typ", "COM Server Library", [fl(tl["typ"])], "LinBASIC", "Types 68", ["Basic"],
+                        registered=["P68Typ.tlb"])
+        m.load()
+        ttl = m.out(typ, TIM.R_ITEM_TLB)[0]
+        types = {m.names[o]: o for o in m.out(ttl, TIM.R_CONTAINS)}
+        mem = dict((m.names[o], o) for o in m.out(types["_CTyp"], TIM.R_MEMBER))
+        assert "PutRef_Obj" in mem and m.row("UmlAttribute", mem["RO"])["IsReadOnly"] == 1
+        assert m.row("CdeModelElement", mem["Secret"])["IsHidden"] == 1
+        dflt = {m.names[p]: m.row("UmlParameter", p)["DefaultValue"] for p in m.out(mem["F3"], TIM.R_PARAM)}
+        assert (dflt["s"], dflt["dd"], dflt["bb"], dflt["o"]) == ("x", "1,5", "True", ""), dflt
+        f1 = {m.names[p]: m.types[m.out(p, TIM.R_PARAMTYPE)[0]] for p in m.out(mem["F1"], TIM.R_PARAM)}
+        assert (f1["a"], f1["b"], f1["c"], f1["d"], f1["e"], f1["f"], f1["G"], f1["j"]) == (
+            "0700000022080000", "0700000023080000", "0700000027080000", "0b000000d1170000", "0b000000d7170000",
+            "0b000000da170000", TIM.POINTER, "0b000000dd170000"), f1
+        hp = m.out(m.out(mem["F1"], TIM.R_PARAM)[7], TIM.R_PARAMTYPE)[0]          # (h As TRec: ByRef, the record)
+        assert m.out(hp, TIM.R_POINTEE) == [types["TRec"]]
+        assert [m.names[x] for x in m.out(types["TRec"], TIM.R_MEMBER)] == ["a", "s"]
+        assert [r["RelTypeID"] for r in m.rels if r["OrgID"] == ttl and r["DstID"] == types["CGlob"]].count(
+            TIM.R_APPOBJECT[0]) == 1
+        # ---- the file through the runtime's DAO (what VB6's DAO 3.51 reads): every new table, every row
+        srvd = rtobj.Server()
+        try:
+            db = srvd.create("DAO.DBEngine.36").call("OpenDatabase", mdb, False, True)
+            for t in ("CdeTypeLibrary", "CdeInterface", "UmlOperation", "UmlParameter", "UmlAttribute", "DtmNumeric",
+                      "VcmClassVersionPair", "GenNamedVersion"):
+                rs = db.call("OpenRecordset", t, 4)
+                n = 0
+                while not rs.get("EOF"):
+                    n += 1
+                    rs.call("MoveNext")
+                rs.call("Close")
+                assert n == len(list(JetFile(mdb).rows(t))) and n > 0, (t, n)
+            db.call("Close")
+        finally:
+            srvd.close()
+        for x in (mdb + ".lbdb", mdb + ".lbdb-journal"):
+            if os.path.exists(x):
+                os.remove(x)
+        # ---- Republish: the old container and link deleted, the old files without relationships, a new import
+        old_files, old_tlb = m.out(srv, M.R_FILE), m.out(srv, TIM.R_ITEM_TLB)
+        old_cont = m._container_of(m.out(srv, M.R_LINK)[0])
+        txt = os.path.join(d, "Notes68.txt")
+        with open(txt, "wb") as fh:
+            fh.write(b"Notes of Phase 68\r\n")
+        m.republish(srv, "P68Srv", "COM Server Library", [fl(tl["srv"]), fl(txt)], "Repub", "Server 68 v2", ["Basic"],
+                    registered=["P68Srv.tlb"])
+        m.load()
+        assert old_cont not in m.types and m.row("VcmComponentContainer", old_cont) is None
+        assert old_files[0] in m.types and not m.out(old_files[0], TIM.R_FILE_PAIR)
+        new_tlb = m.out(srv, TIM.R_ITEM_TLB)
+        assert len(new_tlb) == 1 and new_tlb != old_tlb and old_tlb[0] in m.types
+        assert [m.row("GenSurrogate", x)["URL"] for x in m.out(srv, M.R_FILE)] == ["P68Srv.tlb", "Notes68.txt"]
+        p = m.row("VcmPublish", srv)
+        assert (p["DateLastRepublished"], p["RepublishedByAuthor"]) == (M.ole_date(m.today), "Repub")
+        assert m.row("RTblSumInfo", srv)["Author"] == "LinBASIC" and m.row("RTblSumInfo", srv)["ShortDesc"] == "Server 68 v2"
+        # ---- Cut / Paste of the folder (MdbRepository: its folder and item ids follow the new objects)
+        r = R.open_repository(mdb, True, os.path.join(d, "bk2"))
+        cf, hf = r.find_folder("COM Servers"), r.find_folder("HTML")
+        before = {it.name: r.ioid[it.id] for it in r.items(cf)}
+        r.move_folder(cf, hf)
+        m.load()
+        assert com not in m.types and r.foid[cf] != com and m.parent_of(r.foid[cf]) == html
+        after = {it.name: r.ioid[it.id] for it in r.items(cf)}
+        assert sorted(after) == ["P68Srv", "P68Typ"] and not set(after.values()) & set(before.values())
+        assert all(not m.out(x, TIM.R_ITEM_TLB) and m.row("GenSurrogate", x) for x in after.values())
+        assert [m.row("VcmClassVersionPair", m.out(f, TIM.R_FILE_PAIR)[0])["Version"]
+                for f in m.out(after["P68Srv"], M.R_FILE)[:1]] == ["1.0"]
+        r.update_item([it.id for it in r.items(cf) if it.name == "P68Typ"][0], description="Moved")
+        assert M.VcmMdb(mdb).load().row("RTblSumInfo", after["P68Typ"])["ShortDesc"] == "Moved"
+        r2 = R.open_repository(mdb)
+        assert [i.name for i in r2.items(r2.find_folder("HTML", "COM Servers"))] == ["P68Srv", "P68Typ"]
+        r.close()
+        r2.close()
+        # ---- the oracle (VB-TESTS/DEV-68: VB6's VCM.MDB before / after each action, VB6's servers; not part of
+        # LinBASIC Studio): the rows VB6 changed = ours, but for the values VB6 does not compute (IsAccessor of a
+        # method, IsBrowsable of an enum constant: garbage of VB6's importer, seen 0 and 1)
+        snap, bin_ = "/mnt/STORE/VMShared/VB-TESTS/DEV-68/snap", "/mnt/STORE/VMShared/VB-TESTS/DEV-68/oracle/bin"
+        if not os.path.isfile(os.path.join(snap, "b06-cutfolder.MDB")):
+            return
+        tables = list(M.COLS)
+
+        def table_rows(path, norm=None):
+            db = JetFile(path)
+            out = {}
+            for t in tables:
+                if not db.has_table(t):
+                    continue
+                rs = []
+                for x in db.rows(t):
+                    x = {k: ("<x>" if k in ("SiteGuid", "Cabinet") else (v.hex() if isinstance(v, bytes) else v))
+                         for k, v in x.items()}
+                    if t == "UmlOperation" and x.get("AccessorKind") is None:
+                        x["IsAccessor"] = "?"
+                    if t == "UmlAttribute" and x.get("IsConstant") == 1:
+                        x["IsBrowsable"] = "?"
+                    s = repr(sorted(x.items()))
+                    rs.append(norm(s) if norm else s)
+                out[t] = sorted(rs)
+            return out
+
+        def diff(a, b):
+            return {t: (sorted((Counter(b[t]) - Counter(a[t])).elements()),
+                        sorted((Counter(a[t]) - Counter(b[t])).elements())) for t in a if a[t] != b.get(t)}
+        ours = os.path.join(d, "ours.mdb")
+        shutil.copy(os.path.join(snap, "b00-vcmopen.MDB"), ours)
+        o = M.VcmMdb(ours)
+        o.today = datetime.date(2026, 12, 26)
+        bf = lambda n: fl(os.path.join(bin_, n))
+        sp = lambda *ns: {n: "C:\\p68\\" + p + "\\" + n for n, p in ns}
+        st = {}
+        steps = [("b01-pubdll", lambda: st.update(s=o.publish(
+                     "1000000037000000", "P68Srv", "COM Server Library", [bf("P68Srv.dll")], "userP68Author",
+                     "Server 68", registered=["P68Srv.dll"], source_paths=sp(("P68Srv.dll", "srvdll"))))),
+                 ("b02-pubtyp", lambda: o.publish("1000000037000000", "P68Typ", "COM Server Library", [bf("P68Typ.dll")],
+                                                  "P68Author", "Types 68", ["ActiveX"], registered=["P68Typ.dll"],
+                                                  source_paths=sp(("P68Typ.dll", "srvtyp")))),
+                 ("b03-pubocx", lambda: o.publish("1000000037000000", "P68Ctl", "ActiveX Control", [bf("P68Ctl.ocx")],
+                                                  "P68Author", "", registered=["P68Ctl.ocx"],
+                                                  source_paths=sp(("P68Ctl.ocx", "srvocx")))),
+                 ("b04-pubexe", lambda: o.publish("1000000037000000", "P68Exe", "COM Server Application",
+                                                  [bf("P68Exe.exe")], "P68Author", "",
+                                                  source_paths=sp(("P68Exe.exe", "srvexe")))),
+                 ("b05-repub", lambda: o.republish(
+                     st["s"], "P68Srv", "COM Server Library",
+                     [bf("P68Srv.dll"), fl("/mnt/STORE/VMShared/VB-TESTS/DEV-68/src/p1/Notes68.txt")], "P68Repub",
+                     "Server 68 v2", ["ActiveX"], registered=["P68Srv.dll"],
+                     source_paths=sp(("P68Srv.dll", "srvdll"), ("Notes68.txt", "p1")))),
+                 ("b06-cutfolder", lambda: o.move_folder("1000000037000000", "1000000039000000"))]
+        po = pv = table_rows(ours)
+        for name, fn in steps:
+            fn()
+            co, cv = table_rows(ours), table_rows(os.path.join(snap, name + ".MDB"))
+            assert diff(po, co) == diff(pv, cv), (name, diff(po, co), diff(pv, cv))
+            po, pv = co, cv
+        # ---- LinBASIC's own P68Srv (the type library its compiler makes) published = VB6's P68Srv.dll published,
+        # but for the GUIDs (new in each build) and the name of the file
+        norm = lambda s: re.sub(r"\{[0-9A-F-]{36}\}", "{G}", s.replace("P68Srv.tlb", "P68Srv.dll"))
+        shutil.copy(os.path.join(snap, "b00-vcmopen.MDB"), ours)
+        o = M.VcmMdb(ours)
+        o.today = datetime.date(2026, 12, 26)
+        base = table_rows(ours, norm)
+        o.publish("1000000037000000", "P68Srv", "COM Server Library", [fl(tl["srv"])], "userP68Author", "Server 68",
+                  registered=["P68Srv.tlb"], source_paths={"P68Srv.tlb": "C:\\p68\\srvdll\\P68Srv.dll"})
+        assert diff(base, table_rows(ours, norm)) == diff(table_rows(os.path.join(snap, "b00-vcmopen.MDB"), norm),
+                                                        table_rows(os.path.join(snap, "b01-pubdll.MDB"), norm))
+    finally:
+        TIM.DECIMAL = old_dec
+
 TESTS = {"t_tsql64": t_tsql64, "t_tsql64s": t_tsql64s, "t_tsql64d": t_tsql64d, "t_tsql64r": t_tsql64r, "t_tsql64e": t_tsql64e, "t_cmdbars3p": t_cmdbars3p, "t_smartind3pw": t_smartind3pw, "t_codewin63c": t_codewin63c, "t_vb4ev63cw": t_vb4ev63cw, "t_dispid63c": t_dispid63c, "t_vb4tpl63c": t_vb4tpl63c, "t_comaddin63bw": t_comaddin63bw, "t_codemodule63b": t_codemodule63b, "t_addins63b": t_addins63b, "t_comaddin63": t_comaddin63, "t_members63": t_members63, "t_comaddin63w": t_comaddin63w, "t_msaddins63w": t_msaddins63w, "t_frx62": t_frx62, "t_ax62w": t_ax62w, "t_axreg62w": t_axreg62w, "t_dhtml61": t_dhtml61, "t_dhtml61w": t_dhtml61w, "t_udoc61w": t_udoc61w, "t_dhtml61w64": t_dhtml61w64, "t_vcm60": t_vcm60, "t_vcm60b": t_vcm60b, "t_vmod60": t_vmod60, "t_vmod60b": t_vmod60b, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir,
          "t_spy45": t_spy45, "t_testcont45": t_testcont45, "t_errlook45": t_errlook45, "t_imgedit45": t_imgedit45,
          "t_appicon47": t_appicon47, "t_diskwatch": t_diskwatch, "t_paths_mr": t_paths_mr,
-         "t_lickey": t_lickey, "t_remote65": t_remote65, "t_automgr65": t_automgr65, "t_osp66": t_osp66, "t_msmq67": t_msmq67, "t_vcm68": t_vcm68}
+         "t_lickey": t_lickey, "t_remote65": t_remote65, "t_automgr65": t_automgr65, "t_osp66": t_osp66, "t_msmq67": t_msmq67, "t_vcm68": t_vcm68, "t_vcm68b": t_vcm68b}
 
 
 def main():

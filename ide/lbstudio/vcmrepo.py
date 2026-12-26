@@ -620,8 +620,15 @@ class MdbRepository(Repository):
                 raise RepoError(f"Cannot Paste '{self.folder_name(fid)}': The destination Folder is a subfolder of "
                                 "the source folder.")
             p = self.parent(p)
-        self._mdb("move_folder", self.foid[fid], self.foid[parent])
+        mapping = self._mdb("move_folder", self.foid[fid], self.foid[parent])
         self._mirror(super().move_folder, fid, parent)
+        if mapping:                             # (VB6's Cut / Paste: a new folder, copies of the items: new objects)
+            for f in self.all_folders(fid):
+                if self.foid.get(f) in mapping:
+                    self.foid[f] = mapping[self.foid[f]]
+                for it in self.items(f):
+                    if self.ioid.get(it.id) in mapping:
+                        self.ioid[it.id] = mapping[self.ioid[it.id]]
 
     def publish(self, folder, name, type_, files, author="", description="", keywords=(), annotations="",
                 primary=None, has_source=False, has_doc=False, has_help=False, has_sample=False, registered=(),
