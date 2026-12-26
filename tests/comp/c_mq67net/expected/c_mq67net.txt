@@ -1,0 +1,54 @@
+open send: <IMSMQQueue4> DIRECT=TCP:<A>\private$\lbn67
+sent
+got n1 ελ prio=1 app=1007 body=String:κεimeno xxx len=22
+  class=0 delivery=0 corr=[20] 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 id=id({guid},n)
+  src={guid} txfirst=0 txlast=0 journal=0 ack=0
+  dest=<here>\private$\lbn67
+got n2 ελ prio=2 app=2007 body=Long:-123456789 len=4
+  class=0 delivery=1 corr=[20] 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 id=id({guid},n)
+  src={guid} txfirst=0 txlast=0 journal=0 ack=0
+  dest=<here>\private$\lbn67
+got n3 ελ prio=3 app=3007 body=Byte()[6] 00 01 7F 80 FE FF len=6
+  class=0 delivery=0 corr=[20] 09 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 08 id=id({guid},n)
+  src={guid} txfirst=0 txlast=0 journal=0 ack=0
+  dest=<here>\private$\lbn67
+got n4 ελ prio=4 app=4007 body=Double:-1,25 len=8
+  class=0 delivery=0 corr=[20] 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 id=id({guid},n)
+  src={guid} txfirst=0 txlast=0 journal=0 ack=0
+  dest=<here>\private$\lbn67
+  resp=<here>\private$\lbn67r
+got n5 ελ prio=5 app=5007 body=Integer:-7 len=2
+  class=0 delivery=0 corr=[20] 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 id=id({guid},n)
+  src={guid} txfirst=0 txlast=0 journal=2 ack=0
+  dest=<here>\private$\lbn67
+got n6 ελ prio=6 app=6007 body=Currency:12345,6789 len=8
+  class=0 delivery=0 corr=[20] 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 id=id({guid},n)
+  src={guid} txfirst=0 txlast=0 journal=0 ack=0
+  dest=<here>\private$\lbn67
+got n7 ελ prio=7 app=7007 body=Date:2025-03-04 22:20:30 len=8
+  class=0 delivery=0 corr=[20] 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 id=id({guid},n)
+  src={guid} txfirst=0 txlast=0 journal=0 ack=0
+  dest=<here>\private$\lbn67
+got n8 ελ prio=0 app=8007 body=Boolean:True len=2
+  class=0 delivery=0 corr=[20] 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 id=id({guid},n)
+  src={guid} txfirst=0 txlast=0 journal=0 ack=0
+  dest=<here>\private$\lbn67
+got n9 ελ prio=1 app=9007 body=Single:0,5 len=4
+  class=0 delivery=0 corr=[20] 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 id=id({guid},n)
+  src={guid} txfirst=0 txlast=0 journal=0 ack=0
+  dest=<here>\private$\lbn67
+received 9 from .\private$\lbn67
+got t1 prio=0 app=0 body=String:tx 1 len=8
+  class=0 delivery=1 corr=[20] 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 id=id({guid},n)
+  src={guid} txfirst=1 txlast=0 journal=0 ack=0
+  dest=<here>\private$\lbn67t
+got t2 prio=0 app=0 body=String:tx 2 len=8
+  class=0 delivery=1 corr=[20] 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 id=id({guid},n)
+  src={guid} txfirst=0 txlast=1 journal=0 ack=0
+  dest=<here>\private$\lbn67t
+got t3 prio=0 app=0 body=Long:3 len=4
+  class=0 delivery=1 corr=[20] 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 id=id({guid},n)
+  src={guid} txfirst=1 txlast=1 journal=0 ack=0
+  dest=<here>\private$\lbn67t
+received 3 from .\private$\lbn67t
+done

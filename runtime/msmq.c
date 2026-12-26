@@ -271,6 +271,8 @@ static int write_file_atomic(const char *dir_tmp, const char *path, const void *
     return 0;
 }
 
+static void net_listen_kick(void);
+static void net_kick(void);
 static const char *mq_root(void)
 {
     if (root[0]) return root;
@@ -306,6 +308,7 @@ static const char *mq_root(void)
     gethostname(machine_name, sizeof machine_name - 1);
     char *dot = strchr(machine_name, '.');
     if (dot) *dot = 0;
+    net_listen_kick();                          /* (LINBASIC_MSMQ_LISTEN: msmqnet.inc) */
     return root;
 }
 static const char *mq_machine(void) { mq_root(); return machine_name; }
@@ -817,7 +820,12 @@ static void send_ack(const mqmsg *m, int cls, int with_body)
 {
     if (!m->admin || !*m->admin) return;
     qtarget t;
-    if (resolve_format(m->admin, &t) || t.kind != QT_QUEUE || !target_exists(&t)) return;
+    if (resolve_format(m->admin, &t)) return;
+    if (t.kind == QT_REMOTE) {                  /* (Phase 67 part 2: the admin queue of another computer) */
+        char k[700];
+        queue_key(t.fmt, k, sizeof k);
+        snprintf(t.box, sizeof t.box, "%s/q/.out/%s", mq_root(), k);
+    } else if (t.kind != QT_QUEUE || !target_exists(&t)) return;
     mqmsg a;
     msg_init(&a);
     a.cls = cls; a.msgclass = cls; a.prio = m->prio; a.received = 0;
@@ -832,6 +840,7 @@ static void send_ack(const mqmsg *m, int cls, int with_body)
     if (with_body && m->nbody) { a.bodyvt = m->bodyvt; a.body = malloc((size_t)m->nbody); memcpy(a.body, m->body, (size_t)m->nbody); a.nbody = m->nbody; }
     deliver_box(t.box, &a);
     msg_free(&a);
+    if (t.kind == QT_REMOTE) net_kick();
 }
 /* m did not reach its receiver in time: the dead-letter queue (MQMSG_DEADLETTER), a negative acknowledgement */
 static void msg_expired(mqmsg *m)
@@ -892,6 +901,9 @@ static void box_expire(const char *box, int is_queue)
     names_free(v, n);
 }
 
+/* ---------------------------------------------------------------- other computers: MS-MQQB (Phase 67 part 2) */
+#include "msmqnet.inc"
+
 /* ---------------------------------------------------------------- transactions */
 enum { OP_SEND, OP_RECV };
 typedef struct mqop { int kind; char box[3600]; char file[200]; char qdir[3600]; int qjournal; } mqop;
@@ -929,6 +941,7 @@ static void tx_addop(mqtx *t, int kind, const char *box, const char *file, const
 static void after_receive(mqmsg *m, const char *qdir, int qjournal);
 static void tx_commit_mq(mqtx *t)
 {
+    int remote = 0;
     for (int i = 0; i < t->nops; i++) {
         mqop *o = &t->ops[i];
         char p[4400];
@@ -946,7 +959,8 @@ static void tx_commit_mq(mqtx *t)
                 box_put(o->box, &m, 0);
                 unlink(p);
                 file_unlock(lk);
-                if (m.ack & 1) send_ack(&m, 2, 0);
+                if (strstr(o->box, "/q/.out/")) remote = 1;     /* (another computer's queue: acknowledged there) */
+                else if (m.ack & 1) send_ack(&m, 2, 0);
                 msg_free(&m);
             } else unlink(p);
         } else {
@@ -957,6 +971,7 @@ static void tx_commit_mq(mqtx *t)
             if (ok) { if (*o->qdir) after_receive(&m, o->qdir, o->qjournal); msg_free(&m); }
         }
     }
+    if (remote) net_kick();
     free(t->ops); t->ops = 0; t->nops = 0;
     t->state = 1;
 }
@@ -2027,6 +2042,7 @@ M(m_send)
             }
             deliver_box(q->t.box, &m);
             if (q->t.kind == QT_QUEUE && (m.ack & 1)) send_ack(&m, 2, 0);
+            if (q->t.kind == QT_REMOTE) net_kick();     /* (the delivery process: msmqnet.inc) */
         }
     }
     msg_free(&m);

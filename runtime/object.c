@@ -30,10 +30,20 @@ static void persist_init(vbobj o)
     if (vb_errpend) vb_unhandled();
     vb_orelease(o);
 }
+/* (Phase 67 part 2) a COM server's class factory makes the object without it: VB6 fires Class_InitProperties of an
+   object made by COM on its first call (or IPersistStreamInit::InitNew), not before IPersistStream::Load (com.c) */
+int (*vb_ps_save_hook)(vbobj o, unsigned char **bytes, int *n);   /* (set by the forms runtime: propstream.inc) */
+int (*vb_ps_into_hook)(vbobj o, const unsigned char *bytes, int n);
+static char persist_deferred[128];
+void vb_persist_defer(const char *cls) { snprintf(persist_deferred, sizeof persist_deferred, "%s", cls ? cls : ""); }
+void vb_persist_init(vbobj o) { persist_init(o); }
 vbobj vb_onew(const vb_class *c)
 {
     vbobj o = vb_onew_bare(c);
-    if (o && c->persist) persist_init(o);
+    if (o && c->persist) {
+        if (persist_deferred[0] && c->name && !strcasecmp(c->name, persist_deferred)) persist_deferred[0] = 0;
+        else persist_init(o);
+    }
     return o;
 }
 /* the Persistable classes of the program, by their CLSIDs (PropertyBag.ReadProperty makes their objects) */

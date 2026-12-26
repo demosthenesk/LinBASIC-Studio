@@ -305,6 +305,13 @@ vbobj vb_onew(const vb_class *c);              /* New c: a temporary reference (
 vbobj vb_onew_bare(const vb_class *c);         /* the object ReadProperty makes: no Class_InitProperties */
 void vb_persist_register(const vb_class *c);   /* a Persistable class of the program (cgen) */
 const vb_class *vb_persist_find(const unsigned char *clsid);   /* the class of a CLSID, or 0 */
+void vb_persist_init(vbobj o);   /* its Class_InitProperties now (Phase 67 part 2: COM, IPersistStreamInit) */
+void vb_persist_defer(const char *cls);   /* the next new object of that class: no Class_InitProperties (comserver.c) */
+void vb_com_persist_pending(vbobj o);   /* com.c: Class_InitProperties on its first call from COM */
+/* (Phase 67 part 2) the property stream of an object of a Persistable class - the forms runtime's (propstream.inc)
+   sets them: its stream with its CLSID first / Class_ReadProperties of an object from a stream (IPersistStream, com.c) */
+extern VB_IMPORT int (*vb_ps_save_hook)(vbobj o, unsigned char **bytes, int *n);
+extern VB_IMPORT int (*vb_ps_into_hook)(vbobj o, const unsigned char *bytes, int n);
 void vb_class_private(const vb_class *c);       /* a private class of the program (cgen): its objects stay inside */
 int vb_obj_private(vbobj o);                    /* an object of such a class: COM may not have it elsewhere */
 void vb_oaddref(vbobj o);

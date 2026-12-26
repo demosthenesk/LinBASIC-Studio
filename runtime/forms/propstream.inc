@@ -405,6 +405,20 @@ extern "C" vbvar vbf_ps_load_object(const unsigned char *bytes, int n)
 {
     return ps_obj_load(QByteArray((const char *)bytes, n));
 }
+/* (Phase 67 part 2) IPersistStream::Load of an object COM made (runtime/com.c, Windows): its Class_ReadProperties
+   from the stream (the bytes after the CLSID) */
+extern "C" int vbf_ps_load_into(vbobj o, const unsigned char *bytes, int n)
+{
+    if (!o || !o->cls->persist) return -1;
+    vb_i32 m = vb_mark();
+    PropBag *pb = nullptr;
+    vbobj bag = ps_new_bag(&pb);
+    if (n > 0) ps_read(pb, bytes, n);
+    ps_event(o, o->cls->persist->readp, bag);
+    vb_release(m);
+    return 0;
+}
+static struct ps_hooks { ps_hooks() { vb_ps_save_hook = vbf_ps_save_object; vb_ps_into_hook = vbf_ps_load_into; } } ps_hooks_set;
 /* an object of a BeginProperty block of the .frm (P.X, P.Child.X ... after "P" = "c{CLSID}") */
 static vbvar ps_obj_frm(const char *const *props, const QByteArray &key, const char *guid)
 {

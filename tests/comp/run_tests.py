@@ -57,6 +57,10 @@ def main():
         env = oracle_env()
         env.setdefault('LINBASIC_DTC_LOG', os.path.join(work, 'dtc'))   # (Phase 54: the coordinator's log, not the user's)
         env.setdefault('LINBASIC_MSMQ_DIR', os.path.join(work, 'msmq'))   # (Phase 67: the queues of the test, not the user's)
+        if n.startswith('c_mq67net'):           # (Phase 67 part 2: MSMQ's protocol through the listener of the test's
+            port = str(18000 + os.getpid() % 1000)  #  store on 127.0.0.2, a port of its own)
+            env.update(LBMQ_NETADDR='127.0.0.2', LINBASIC_MSMQ_LISTEN='127.0.0.2:' + port, LINBASIC_MSMQ_PORT=port,
+                       LINBASIC_MSMQ_LISTEN_IDLE='15')
         cmd = [exe]
         if target != 'linux':
             cmd = ['xvfb-run', '-a', '-s', '-screen 0 1024x768x24', 'wine', exe]

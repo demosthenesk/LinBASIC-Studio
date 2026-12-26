@@ -656,7 +656,9 @@ static HRESULT cf_make(factory *f, REFIID riid, void **pv)
     /* (the new object is a temporary of its own statement: given back here, not to the statement of whatever code
        made it - COM+ makes an object from the server's own call, ObjectContext.CreateInstance, Phase 40) */
     vb_i32 mk = vb_mark();
+    vb_persist_defer(f->cls->name);             /* (Phase 67 part 2: its Class_InitProperties on its first call) */
     vbobj o = vb_component_create(low, &found);
+    vb_persist_defer(0);
     if (vb_errpend) {                           /* Class_Initialize or Sub Main failed: the error is the client's */
         HRESULT hr = vb_com_error_out();
         vb_release(mk);
@@ -664,6 +666,7 @@ static HRESULT cf_make(factory *f, REFIID riid, void **pv)
     }
     if (!o) { vb_release(mk); return found ? E_FAIL : CLASS_E_CLASSNOTAVAILABLE; }
     HRESULT hr = vb_com_server_qi(o, riid, pv);
+    if (SUCCEEDED(hr) && o->cls->persist) vb_com_persist_pending(o);
     vb_release(mk);
     return hr;
 }

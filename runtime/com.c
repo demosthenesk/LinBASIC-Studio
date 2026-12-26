@@ -1249,6 +1249,12 @@ static vbvar com_invoke(comobj *c, DISPID id, WORD flags, vb_i32 argc, vbvar *ar
     }
     else {
         r = from_variant(&res);
+        if (res.vt == VT_I8) {                  /* (Phase 67 part 2) MSMQ's byte counts: VB6 cannot hold a VT_I8 - its
+                                                   error 458 on their use (oracle DEV-67 m_late); others: LongLong */
+            WCHAR mn[96] = L"", on[96] = L"";
+            com_names(c, id, mn, on, 96);
+            if (!_wcsnicmp(mn, L"BytesIn", 7) && !_wcsnicmp(on, L"IMSMQ", 5)) r.vt = VT_UI8;
+        }
         /* ByRef: a value the server changed goes back into the argument (the caller copies it into the variable
            it came from); an argument left as it was is not touched (it may be a temporary of the caller) */
         if (vb6rule)                            /* (a variable: what the server left in it - a BSTR may be rewritten
@@ -1487,6 +1493,7 @@ typedef struct ccw {
     tearoff *tears;
     IDispatch **sinks; int nsinks;              /* a COM server's: the clients connected to its events (cookie i + 1) */
     int pinned;                                 /* ObjPtr gave it out: it lives as long as the object (vb_objptr_own) */
+    int pinit;                                  /* (Phase 67 part 2) Class_InitProperties not yet: below */
 } ccw;
 static ccw *ccws;                               /* one wrapper for each object */
 #ifndef _WIN64
@@ -1501,6 +1508,9 @@ static void StringFromGUID2_lb(REFIID g, WCHAR *out)
              g->Data4[0], g->Data4[1], g->Data4[2], g->Data4[3], g->Data4[4], g->Data4[5], g->Data4[6], g->Data4[7]);
 }
 static const vb_comvt dsrc_cv;                  /* (Phase 66: msdatsrc's DataSource of a data source class, below) */
+static const vb_comvt pstm_cv;                  /* (Phase 67 part 2: IPersistStream, below) */
+static int pstm_wanted(vbobj o, REFIID riid);
+static void pinit_fire(struct ccw *w);
 static void dsrc_forget(vbobj o);
 static int has_datamember(vbobj o)
 {
@@ -1553,6 +1563,7 @@ static HRESULT STDMETHODCALLTYPE ccw_qi(IDispatch *This, REFIID riid, void **pv)
 #endif
     static const IID iid_dsrc = { 0x7C0FFAB3, 0xCD84, 0x11D0, { 0x94, 0x9A, 0x00, 0xA0, 0xC9, 0x11, 0x10, 0xED } };
     if (!found && IsEqualGUID(riid, &iid_dsrc) && has_datamember(w->obj)) found = &dsrc_cv;   /* (Phase 66) */
+    if (!found && pstm_wanted(w->obj, riid)) found = &pstm_cv;     /* (Phase 67 part 2: MSMQ's Body) */
     static const IID iid_enumv = { 0x00020404, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
     if (IsEqualGUID(riid, &iid_enumv)) {        /* For Each of a client over a Collection of ours */
         *pv = ccw_enum(w->obj);
@@ -1848,6 +1859,7 @@ static HRESULT STDMETHODCALLTYPE ccw_invoke(IDispatch *This, DISPID id, REFIID r
 {
     (void)riid; (void)lcid; (void)argerr;
     ccw *w = (ccw *)This;
+    if (w->pinit) pinit_fire(w);                /* (Phase 67 part 2: Class_InitProperties on the first call) */
     const char *name;
     int base = std_dispid_name(w->obj->cls, 2) ? CCW_DYN : 0;   /* a Font / Picture: stdole's DISPIDs first */
     const char *sn = base ? std_dispid_name(w->obj->cls, id) : 0;
@@ -2747,6 +2759,7 @@ vb_i32 vb_comvt_call(void *t, vb_i32 slot, void **args)
 {
     tearoff *to = (tearoff *)t;
     const vb_comslot *sl = &to->cv->slots[slot];
+    if (to->owner->pinit) pinit_fire(to->owner);
     vbobj o = to->owner->obj;
     if (getenv("VBRT_TRACE")) fprintf(stderr, "com: %s.%s (vtable %s)\n", o->cls->name, sl->name, to->cv->iid ? to->cv->iid : "?");
     { extern void vb_mts_trace(const char *fmt, ...); vb_mts_trace("vtable call %s.%s", o->cls->name, sl->name); }
@@ -2855,6 +2868,7 @@ vb_i32 VB_STDCALL vb_comvt_invoke(void *t, vb_i32 id, const void *riid, vb_u32 l
         if (put == ((x->kind & (VBM_LET | VBM_SET)) != 0)) { sl = x; break; }
     }
     if (!sl) return DISP_E_MEMBERNOTFOUND;
+    if (to->owner->pinit) pinit_fire(to->owner);
     vbobj o = to->owner->obj;
     vb_i32 argc = dp ? (vb_i32)dp->cArgs : 0;
     int put = (flags & (DISPATCH_PROPERTYPUT | DISPATCH_PROPERTYPUTREF)) != 0;
@@ -3278,6 +3292,148 @@ static void *const dsrc_vtbl[] = { (void *)vb_comvt_qi, (void *)vb_comvt_addref,
     (void *)dsrc_getdatamember, (void *)dsrc_getname, (void *)dsrc_getcount, (void *)dsrc_listener, (void *)dsrc_listener };
 static const vb_comvt dsrc_cv = { "{7C0FFAB3-CD84-11D0-949A-00A0C91110ED}", 0, 0, 0, dsrc_vtbl };
 
+/* (Phase 67 part 2) IPersistStream / IPersistStreamInit / IPersist of an object of a Persistable class of the program
+   (GetClassID: its class's CLSID; Save: the stream of its Class_WriteProperties - the forms runtime's PropertyBag
+   stream, the same bytes as VB6's -; Load: Class_ReadProperties from it) and of the runtime's ADO Recordset (its
+   CLSID; Save: the ADTG of Recordset.Save, as ADO's own Recordset writes it): what MSMQ's Body asks
+   (OleSaveToStream; on receiving, OleLoadFromStream makes the object with CoCreateInstance - the class factory of a
+   COM server of the program - and loads it). VB6 fires Class_InitProperties of such an object only on its first call
+   or InitNew, not when it is loaded (oracle DEV-67 m_obj: "read;" only): the class factory leaves it (pinit) */
+static const IID iid_persist_lb = { 0x0000010C, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
+static const IID iid_pstm_lb = { 0x00000109, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
+static const IID iid_pstmi_lb = { 0x7FD52380, 0x4E07, 0x101B, { 0xAE, 0x2D, 0x08, 0x00, 0x2B, 0x2E, 0xC7, 0x13 } };
+static const unsigned char clsid_rs_lb[16] = { 0x35, 0x05, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xAA, 0, 0x6D, 0x2E, 0xA4 };
+static const unsigned char clsid_adtg_lb[16] = { 0xB6, 0x92, 0xF2, 0x3F, 0x04, 0xB2, 0xCF, 0x11, 0x8D, 0x23, 0x00, 0xAA, 0x00, 0x5F, 0xFE, 0x58 };
+static int pstm_is_rs(vbobj o)
+{
+    if (!o || o->cls->persist || vb_is_com(o)) return 0;
+    vb_i32 m = vb_mark();                       /* (the runtime's Recordset - libvbdb's: TypeName Recordset) */
+    int r = !strcmp(vb_stoutf8(vb_otypename(o)), "Recordset");
+    vb_release(m);
+    return r;
+}
+static int pstm_wanted(vbobj o, REFIID riid)
+{
+    if (!IsEqualGUID(riid, &iid_pstm_lb) && !IsEqualGUID(riid, &iid_pstmi_lb) && !IsEqualGUID(riid, &iid_persist_lb)) return 0;
+    return (o && o->cls->persist) || pstm_is_rs(o);
+}
+/* the hooks of the forms runtime (propstream.inc); a program of the runtime's DLLs that did not load vbforms.dll
+   (tcc's link of the IDE of Windows): loaded now, its start sets them */
+static int ps_hooks_ready(void)
+{
+    if (!vb_ps_save_hook && !GetModuleHandleA("vbforms.dll")) LoadLibraryA("vbforms.dll");
+    return vb_ps_save_hook && vb_ps_into_hook;
+}
+static void pinit_fire(ccw *w)
+{
+    w->pinit = 0;
+    void *stash = vb_err_stash();
+    unsigned long stid; char *slim = vb_com_stack_enter(&stid);
+    vb_persist_init(w->obj);
+    vb_com_stack_leave(slim, stid);
+    vb_err_unstash(stash);
+}
+void vb_com_persist_pending(vbobj o)            /* (comserver.c: a new object of a Persistable class) */
+{
+    for (ccw *w = ccws; w; w = w->next) if (w->obj == o) { w->pinit = 1; return; }
+}
+static HRESULT STDMETHODCALLTYPE pstm_classid(void *t, CLSID *c)
+{
+    if (!c) return E_POINTER;
+    vbobj o = ((tearoff *)t)->owner->obj;
+    memcpy(c, o->cls->persist ? o->cls->persist->clsid : clsid_rs_lb, 16);
+    return S_OK;
+}
+static HRESULT STDMETHODCALLTYPE pstm_dirty(void *t) { (void)t; return S_OK; }
+/* the bytes of the object's stream (without the CLSID) */
+static int pstm_bytes(vbobj o, unsigned char **out, int *n)
+{
+    *out = 0; *n = 0;
+    if (o->cls->persist) {
+        int (*save)(vbobj, unsigned char **, int *) = ps_hooks_ready() ? vb_ps_save_hook : 0;
+        unsigned char *b = 0; int k = 0;
+        if (!save || save(o, &b, &k) || vb_errpend || k < 16) { free(b); return -1; }
+        memmove(b, b + 16, (size_t)(k - 16));
+        *out = b; *n = k - 16;
+        return 0;
+    }
+    /* the Recordset: Save into a file (ADTG), its bytes after ADTG's CLSID */
+    char dir[MAX_PATH], path[MAX_PATH];
+    if (!GetTempPathA(sizeof dir, dir) || !GetTempFileNameA(dir, "lbr", 0, path)) return -1;
+    DeleteFileA(path);
+    vb_i32 m = vb_mark();
+    vbvar a[2] = { vb_v_s(vb_sfromutf8(path)), vb_v_l(0) };
+    vb_late_o(o, "save", VBM_METHOD, 2, a);
+    vb_release(m);
+    if (vb_errpend) { DeleteFileA(path); return -1; }
+    FILE *f = fopen(path, "rb");
+    if (!f) return -1;
+    fseek(f, 0, SEEK_END); long len = ftell(f); fseek(f, 0, SEEK_SET);
+    unsigned char *b = (unsigned char *)malloc((size_t)len + 16);
+    memcpy(b, clsid_adtg_lb, 16);
+    int ok = b && fread(b + 16, 1, (size_t)len, f) == (size_t)len;
+    fclose(f);
+    DeleteFileA(path);
+    if (!ok) { free(b); return -1; }
+    *out = b; *n = (int)len + 16;
+    return 0;
+}
+static HRESULT STDMETHODCALLTYPE pstm_save(void *t, IStream *st, BOOL clear)
+{
+    (void)clear;
+    if (!st) return E_POINTER;
+    ccw *w = ((tearoff *)t)->owner;
+    if (w->pinit) pinit_fire(w);
+    void *stash = vb_err_stash();
+    unsigned long stid; char *slim = vb_com_stack_enter(&stid);
+    unsigned char *b = 0; int n = 0;
+    HRESULT hr = pstm_bytes(w->obj, &b, &n) ? (vb_errpend ? error_out() : E_FAIL) : S_OK;
+    if (vb_errpend) vb_err_clear_pending();
+    vb_com_stack_leave(slim, stid);
+    vb_err_unstash(stash);
+    if (SUCCEEDED(hr) && n) { ULONG wr = 0; hr = IStream_Write(st, b, (ULONG)n, &wr); if (SUCCEEDED(hr) && wr != (ULONG)n) hr = STG_E_WRITEFAULT; }
+    free(b);
+    return hr;
+}
+static HRESULT STDMETHODCALLTYPE pstm_load(void *t, IStream *st)
+{
+    if (!st) return E_POINTER;
+    ccw *w = ((tearoff *)t)->owner;
+    vbobj o = w->obj;
+    if (!o->cls->persist) return E_NOTIMPL;    /* (a Recordset: ADO's own is the one MSMQ makes) */
+    w->pinit = 0;
+    unsigned char *b = 0; size_t n = 0, cap = 0;
+    for (;;) {
+        if (n + 4096 > cap) { cap = cap * 2 + 8192; unsigned char *nb = (unsigned char *)realloc(b, cap); if (!nb) { free(b); return E_OUTOFMEMORY; } b = nb; }
+        ULONG got = 0;
+        HRESULT hr = IStream_Read(st, b + n, 4096, &got);
+        if (FAILED(hr)) { free(b); return hr; }
+        n += got;
+        if (got == 0 || hr == S_FALSE) break;
+    }
+    int (*into)(vbobj, const unsigned char *, int) = ps_hooks_ready() ? vb_ps_into_hook : 0;
+    if (!into) { free(b); return E_FAIL; }
+    void *stash = vb_err_stash();
+    unsigned long stid; char *slim = vb_com_stack_enter(&stid);
+    into(o, b, (int)n);
+    HRESULT hr = vb_errpend ? error_out() : S_OK;
+    if (vb_errpend) vb_err_clear_pending();
+    vb_com_stack_leave(slim, stid);
+    vb_err_unstash(stash);
+    free(b);
+    return hr;
+}
+static HRESULT STDMETHODCALLTYPE pstm_sizemax(void *t, ULARGE_INTEGER *p) { (void)t; if (p) p->QuadPart = 0; return E_NOTIMPL; }
+static HRESULT STDMETHODCALLTYPE pstm_initnew(void *t)
+{
+    ccw *w = ((tearoff *)t)->owner;
+    if (w->pinit) pinit_fire(w);
+    return S_OK;
+}
+static void *const pstm_vtbl[] = { (void *)vb_comvt_qi, (void *)vb_comvt_addref, (void *)vb_comvt_release,
+    (void *)pstm_classid, (void *)pstm_dirty, (void *)pstm_load, (void *)pstm_save, (void *)pstm_sizemax, (void *)pstm_initnew };
+static const vb_comvt pstm_cv = { "{00000109-0000-0000-C000-000000000046}", 0, 0, 0, pstm_vtbl };
+
 /* x.Member of x As Lib.IFace whose parameters only a Declare can pass (void *, a record, LPSTR ...): VB6 calls the
    slot of the vtable as a Declare, the interface pointer first (issue #2: IClassFactory.CreateInstance of Win32API.tlb) */
 /* (64-bit Windows, Phase 58b: Direct3D 11 of the forms runtime - d3d11.inc - as on Linux: the slots of its vtables,
@@ -3542,7 +3698,11 @@ vbvar vb_com_call(vbobj o, const vb_comcall *d, vb_i32 kind, vb_i32 argc, vbvar 
                 if ((d->ret | 0x20) == 'o') {
                     IUnknown *u = store[n].punkVal;
                     r = vb_v_obj(u ? rcw_of(u) : 0);
-                } else r = from_variant(&store[n]);
+                } else {
+                    r = from_variant(&store[n]);
+                    /* (Phase 67 part 2: MSMQ's byte counts, as above) */
+                    if (store[n].vt == VT_I8 && d->name && !_strnicmp(d->name, "BytesIn", 7)) r.vt = VT_UI8;
+                }
             }
         }
     }

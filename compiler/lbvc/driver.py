@@ -1118,6 +1118,15 @@ def msmq_persist(csrc):
     return any('/* lbvc:msmq */' in t for t in texts) and any('/* lbvc:persist */' in t for t in texts)
 
 
+def persist_keep(csrc, target):
+    """(Phase 67 part 2) Persistable classes on Windows: the object of the forms runtime that has their property stream
+    linked in (propstream.inc sets the hooks of com.c's IPersistStream when the program starts)"""
+    texts = [csrc] + [u for _, u in getattr(csrc, 'units', ())]
+    if target not in TARGETS or not any('/* lbvc:persist */' in t for t in texts):
+        return []
+    return ['-Wl,-u,' + ('_' if target == 'win32' else '') + 'vbf_ps_save_object']
+
+
 def uses_forms(csrc, target='linux'):
     """the program needs the forms runtime (Qt): forms, Screen, Clipboard ...; on Linux also the Declares of window
     classes (lbvc:wingui: RegisterClassEx, CreateWindowEx, GetMessage ... of winapi_wnd.inc), which Windows has; on
@@ -1128,6 +1137,8 @@ def uses_forms(csrc, target='linux'):
     texts = [csrc] + [u for _, u in getattr(csrc, 'units', ())]
     if target not in TARGETS and msmq_persist(csrc):
         return True                             # (Phase 67: Body = a Persistable object - propstream.inc of the forms)
+    if target in TARGETS and any('/* lbvc:persist */' in t for t in texts):
+        return True                             # (Phase 67 part 2: their IPersistStream - com.c - is that property stream)
     return any(m in t for m in marks for t in texts)
 
 
@@ -1473,7 +1484,7 @@ def build_exe_windows(csrc, out, rt, target, ec=False):
                 objs.append(obj)
             # (a program of Sub Main with Direct3D 11 alone calls nothing of the forms runtime: its Init - the hooks of
             # d3d11.inc - linked in all the same, Phase 58b)
-            keep = ['-Wl,-u,vbf_forms'] if target == 'win64' else []
+            keep = (['-Wl,-u,vbf_forms'] if target == 'win64' else []) + persist_keep(csrc, target)
             cmd = [mingw_cc(target, cxx=True)] + objs + windows_res_object(csrc, target, td) + static_objects(csrc, target, td) + keep + [fl] + dblibs + [os.path.join(kit, 'libvbrt.a'), '-lwinmm', '-lws2_32', '-lwininet', '-L', qt,
                    f'-lQt{qt_major(kit)}Widgets', f'-lQt{qt_major(kit)}Gui', f'-lQt{qt_major(kit)}Core', '-lwinspool',
                    '-mconsole' if getattr(csrc, 'console', False) else '-mwindows'] + \
@@ -1701,7 +1712,7 @@ def build_server_windows(csrc, out, rt, target, ec=False):
                     raise SystemExit("lbvc: C compiler failed (this is a bug in lbvc)")
                 objs.append(obj)
             cmd = [mingw_cc(target, cxx=True)] + link + objs + [res] + ([] if exe else [df]) + static_objects(csrc, target, td) + \
-                [os.path.join(kit, 'libvbforms.a')] + dblibs + [os.path.join(kit, 'libvbrt.a')] + syslibs + \
+                persist_keep(csrc, target) + [os.path.join(kit, 'libvbforms.a')] + dblibs + [os.path.join(kit, 'libvbrt.a')] + syslibs + \
                 ['-L', qt, f'-lQt{qt_major(kit)}Widgets', f'-lQt{qt_major(kit)}Gui', f'-lQt{qt_major(kit)}Core'] + \
                 ([] if os.environ.get('LBVC_NOSTRIP') else ['-s']) + ['-o', out]
         else:

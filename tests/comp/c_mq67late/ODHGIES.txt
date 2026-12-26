@@ -16,7 +16,15 @@ c_mq67late:  οι κλάσεις με τα ProgID τους (CreateObject), late 
              MSMQApplication, MSMQManagement.
 c_mq67obj:   ActiveX DLL (MqObj67) με Persistable κλάση και πελάτης: Body = αντικείμενο (IPersistStream), Body =
              ADO Recordset (ADTG).
+c_mq67net:   μηνύματα σε ουρές αυτού του υπολογιστή με τη διεύθυνση δικτύου του (DIRECT=TCP:<διεύθυνση>), ώστε να
+             περνούν από το πρωτόκολλο του MSMQ (MS-MQQB): express, recoverable, κάθε τύπος Body, CorrelationId,
+             ResponseQueueInfo, Journal, συναλλαγή δύο μηνυμάτων, MQ_SINGLE_MESSAGE, λάθος είδος ουράς.
 
 Στο VB6 (Win7-32, MSMQ ενεργό, workgroup): Make και εκτέλεση του EXE (για το c_mq67obj πρώτα Make του MqObj67.vbp).
 Η έξοδος γράφεται στο expected\<όνομα>.txt, με το όνομα του υπολογιστή ως <M>. Στο Linux οι ουρές είναι αρχεία του
 χρήστη (ο runner τις βάζει στο work/<όνομα>/msmq).
+
+c_mq67net: η διεύθυνση έρχεται από τη μεταβλητή περιβάλλοντος LBMQ_NETADDR (στο VB6: η IPv4 διεύθυνση του
+υπολογιστή, set LBMQ_NETADDR=... πριν από το EXE). Στο Linux ο runner ξεκινά τον listener της ουράς του test
+(LINBASIC_MSMQ_LISTEN=127.0.0.2:<port>) και στέλνει στο 127.0.0.2: τα μηνύματα περνούν πραγματικά από το δίκτυο.
+Τα μηνύματα γράφονται ταξινομημένα κατά label (η σειρά άφιξης από το δίκτυο δεν είναι η σειρά αποστολής).
