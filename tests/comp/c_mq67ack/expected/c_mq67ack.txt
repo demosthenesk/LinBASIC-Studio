@@ -1,0 +1,51 @@
+srcguid len=37 last=0
+machine guid: {guid}
+journal(probe): label=probe class=0 corr=id(zero,0) bodylen=26 body=String:body of probe ack=0 journal=0
+  dest=DIRECT=OS:<M>\private$\lbq67k
+journal(probe): 1 message(s)
+== full reach queue + receive acks
+a1 id=id({guid},n)
+admin after send: label=a1 class=2 corr=id({guid},n) bodylen=0 body=Byte()[0] ack=0 journal=0
+  dest=DIRECT=OS:<M>\private$\lbq67adm
+  resp=DIRECT=OS:<M>\private$\lbq67k
+admin after send: 1 message(s)
+received a1 admin=DIRECT=OS:<M>\private$\lbq67adm ack=15
+admin after receive: label=a1 class=2 corr=id({guid},n) bodylen=0 body=Byte()[0] ack=0 journal=0
+  dest=DIRECT=OS:<M>\private$\lbq67adm
+  resp=DIRECT=OS:<M>\private$\lbq67k
+admin after receive: label=a1 class=4000 corr=id({guid},n) bodylen=0 body=Byte()[0] ack=0 journal=0
+  dest=DIRECT=OS:<M>\private$\lbq67adm
+  resp=DIRECT=OS:<M>\private$\lbq67k
+admin after receive: 2 message(s)
+== receive timeout, negative ack, dead letter
+after 2.5 s: Nothing
+admin: label=t1 class=C002 corr=id({guid},n) bodylen=20 body=String:body of t1 ack=0 journal=0
+  dest=DIRECT=OS:<M>\private$\lbq67adm
+  resp=DIRECT=OS:<M>\private$\lbq67k
+admin: 1 message(s)
+  ! deadletter (braces) open: -1072824290 (&HC00E001E) [MSMQQueueInfo] The format name specified is invalid. 
+deadletter: label=t1 class=C002 corr=id(zero,0) bodylen=20 body=String:body of t1 ack=12 journal=1
+  dest=DIRECT=OS:<M>\private$\lbq67k
+  admin=DIRECT=OS:<M>\private$\lbq67adm
+deadletter: 1 message(s)
+== message journal
+machine journal: 0 message(s)
+queue journal: label=a1 class=0 corr=id(zero,0) bodylen=20 body=String:body of a1 ack=15 journal=0
+  dest=DIRECT=OS:<M>\private$\lbq67k
+  admin=DIRECT=OS:<M>\private$\lbq67adm
+queue journal: label=j1 class=0 corr=id(zero,0) bodylen=20 body=String:body of j1 ack=0 journal=2
+  dest=DIRECT=OS:<M>\private$\lbq67k
+queue journal: 2 message(s)
+queue journal again: 0 message(s)
+== response queue, correlation
+response: label=reply class=0 corr=id({guid},n) bodylen=0 body=Byte()[0] ack=0 journal=0
+  dest=DIRECT=OS:<M>\private$\lbq67adm
+response: 1 message(s)
+corr = id: True
+== journal formats
+  ! open journal for send: -1072824288 (&HC00E0020) [MSMQQueueInfo] Operations of the type requested (for example, deleting a queue using a direct format name) are not supported for the format name specified. 
+  ! refresh journal: -1072824288 (&HC00E0020) [MSMQQueueInfo] Operations of the type requested (for example, deleting a queue using a direct format name) are not supported for the format name specified. 
+journal path= label=
+deadxact: 0 message(s)
+  ! open MACHINE= without suffix: -1072824290 (&HC00E001E) [MSMQQueueInfo] The format name specified is invalid. 
+done

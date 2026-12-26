@@ -56,6 +56,24 @@
 > interface in its Object box and its members in the Procedure box, and writes the procedure VB6 writes. The new tests
 > `tests/db` `d_osp1`, `d_osp2`, `f_osp` give VB6's output on Linux and on Windows 7 32 and 64-bit; `tests/ide`
 > `t_osp66`. See [The OLE DB Simple Provider (MSDAOSP)](#the-ole-db-simple-provider-msdaosp).
+> **Message Queuing - MSMQ** (Phase 67, VB6 and MSMQ of Windows 7 32 and 64-bit the oracle): Project → References →
+> Microsoft Message Queue 4.0 Object Library is now the runtime's own (no file of it is needed; References, the
+> Object Browser and IntelliSense have its classes, members and constants). On Windows the programs use the
+> system's MSMQ through COM - early and late bound, the events of `MSMQEvent` (DoEvents of a program without forms
+> now dispatches the messages of the thread, as VB6's), the errors as VB6 gets them. On Linux the runtime has the
+> library itself: private queues of the computer in files of the user (several programs at once, every change
+> atomic), transactional queues and transactions (`MSMQTransactionDispenser`, `MSMQCoordinatedTransactionDispenser`,
+> `MQ_SINGLE_MESSAGE`, and the transaction of COM+ with `MQ_MTS_TRANSACTION`), `Send`, `Receive`, `Peek`,
+> `PeekNext`, `PeekCurrent`, `ReceiveCurrent` and the cursor as MSMQ moves it, timeouts, `EnableNotification` with
+> `Arrived` / `ArrivedError`, acknowledgements to an administration queue, `MaxTimeToReceive`, the dead-letter queue
+> and the journals, `MSMQApplication`, `MSMQManagement`; a message's `Body` of every type MSMQ takes (a String, the
+> numbers, a Byte array, an object of a Persistable class, an ADO Recordset) in MSMQ's own bytes; the errors with
+> MSMQ's numbers, sources and texts; public queues and `MSMQQuery.LookupQueue` give the errors of an MSMQ of a
+> workgroup. Error Lookup knows the MQ_ERROR_* values. The new tests `tests/comp` `c_mq67basic`, `c_mq67msg`,
+> `c_mq67tx`, `c_mq67evt`, `c_mq67ack`, `c_mq67late`, `c_mq67obj` give VB6's output on Linux and (all but the objects
+> in a Body) on Windows 7 32 and 64-bit; `tests/ide` `t_msmq67`. The code window now lists the WithEvents variables
+> of a module in its Object box with their events (also those of a class of a type library). See
+> [Message Queuing (MSMQ)](#message-queuing-msmq).
 >
 > **2.1.12: DHTML Applications** (Phase 61): File → New Project → DHTML Application and Project → Add DHTML
 > Page, the DHTML Page Designer of VB6 - the page edited where it is shown (Qt WebEngine in design mode), the tree of
@@ -3867,6 +3885,7 @@ LinBASIC Studio uses them on Windows directly, and on Linux through [Wine](https
 * [The OLE container control](#the-ole-container-control)
 * [COM servers: ActiveX DLL, EXE and OCX](#com-servers-activex-dll-exe-and-ocx)
 * [MTS and COM+](#mts-and-com)
+* [Message Queuing (MSMQ)](#message-queuing-msmq)
 * [What LinBASIC Studio has itself](#what-linbasic-studio-has-itself)
 * [COM on Linux: Wine](#com-on-linux-wine)
 * [What is not supported](#what-is-not-supported)
@@ -5016,6 +5035,77 @@ script also makes its roles, their members and the settings of its classes:
 ```sh
 lbvc --target win32 --complus Orders Orders.vbp     # Orders.dll and Orders.complus.vbs
 ```
+
+### Message Queuing (MSMQ)
+
+Project → References → **Microsoft Message Queue 4.0 Object Library** (`mqoa.dll`; versions 1.0 to 3.0 of the
+library have the same GUID and are the same reference) is the runtime's own: the reference is never MISSING, and
+References, the Object Browser and IntelliSense show its classes (`MSMQQueueInfo`, `MSMQQueue`, `MSMQMessage`,
+`MSMQEvent`, `MSMQQuery`, `MSMQTransaction`, the dispensers, `MSMQApplication`, `MSMQManagement` ...), their members
+and the constants (`MQ_RECEIVE_ACCESS`, `MQ_DENY_NONE`, `MQMSG_FIRST`, `MQ_ERROR_IO_TIMEOUT` ...).
+
+```vb
+Private WithEvents qev As MSMQEvent
+Private q As MSMQQueue
+
+Private Sub Form_Load()
+    Dim qi As New MSMQQueueInfo, m As New MSMQMessage
+    qi.PathName = ".\private$\orders"
+    On Error Resume Next
+    qi.Create IsTransactional:=False             ' MQ_ERROR_QUEUE_EXISTS the next time
+    On Error GoTo 0
+    m.Label = "order 1"
+    m.Body = "2 x Widget"
+    m.Send qi.Open(MQ_SEND_ACCESS, MQ_DENY_NONE)
+    Set q = qi.Open(MQ_RECEIVE_ACCESS, MQ_DENY_NONE)
+    Set qev = New MSMQEvent
+    q.EnableNotification qev, MQMSG_FIRST, 10000
+End Sub
+
+Private Sub qev_Arrived(ByVal Queue As Object, ByVal Cursor As Long)
+    Dim m As MSMQMessage
+    Set m = Queue.Receive(ReceiveTimeout:=0)
+    Debug.Print m.Label, m.Body
+    Queue.EnableNotification qev, MQMSG_FIRST, 10000
+End Sub
+```
+
+* **Windows**: the program uses the MSMQ of Windows (Control Panel → Programs → Turn Windows features on or off →
+  Microsoft Message Queue (MSMQ) Server) through COM, early and late bound, with its events; what it does and the
+  errors it gives are MSMQ's (VB6 oracles VB-TESTS/DEV-67 on Windows 7 32 and 64-bit). DoEvents of a program without
+  forms dispatches the messages of its thread, as VB6's DoEvents does: `MSMQEvent` fires `Arrived` and `ArrivedError`
+  there.
+* **Linux**: the runtime is the queue manager. The private queues of the computer are files of the user, in
+  `$LINBASIC_MSMQ_DIR` or `~/.local/share/linbasic-studio/msmq` (a folder for each queue, a file for each message,
+  a lock for every change: several programs use a queue at once, and a message is either all there or not at all;
+  what a program that ended left in a transaction is undone the next time the queue is used). As MSMQ of a
+  computer in a workgroup:
+  * path names `.\private$\name` (or the computer's name), format names `DIRECT=OS:`, `DIRECT=TCP:` (this
+    computer), `PRIVATE=`, `MACHINE=guid;JOURNAL`, `;DEADLETTER`, `;DEADXACT` and `queue;JOURNAL`; public queues,
+    `PUBLIC=` and `MSMQQuery.LookupQueue` give the errors of such an MSMQ (MQ_ERROR_UNSUPPORTED_OPERATION ...);
+  * `Create`, `Delete`, `Refresh`, `Update`, `Open` with the access and share modes (`MQ_DENY_RECEIVE_SHARE`
+    across programs), `Close`, `Purge`;
+  * `Send`, `Receive`, `Peek`, `PeekNext`, `PeekCurrent`, `ReceiveCurrent`, `Reset`: the order of priority and
+    arrival, the cursor as MSMQ moves it (and its errors), `ReceiveTimeout`, `WantBody`, `WantDestinationQueue`;
+  * transactional queues: `MSMQTransactionDispenser` and `MSMQCoordinatedTransactionDispenser` (Commit, Abort),
+    `MQ_SINGLE_MESSAGE`, `MQ_MTS_TRANSACTION` in a transaction of COM+ (the queues are one of its resource managers,
+    see [MTS and COM+](#mts-and-com)), `IsFirstInTransaction` / `IsLastInTransaction`, `TransactionId`; a message
+    sent with the wrong kind of transaction does not arrive, without an error, as with MSMQ;
+  * `EnableNotification` with `MQMSG_FIRST`, `MQMSG_CURRENT`, `MQMSG_NEXT` and a timeout: `Arrived` and
+    `ArrivedError` fire in DoEvents and the event loop of the forms, once for each call;
+  * `Ack` and `AdminQueueInfo` (the acknowledgements of reaching the queue and of being received, the negative one
+    of `MaxTimeToReceive`), `Journal` (`MQMSG_DEADLETTER`: the dead-letter queue) and the journal of a queue,
+    `ResponseQueueInfo`, `CorrelationId`, `AppSpecific`, `Priority`, `Delivery`, `Label` ...;
+  * `Body`: a String (UTF-16), Integer, Long, Single, Double, Currency, Date, Boolean, Byte, a Byte array (other arrays
+    as their bytes), an object of a Persistable class (its CLSID and its property stream - the bytes VB6's object
+    writes) and an ADO Recordset (its ADTG), each in the bytes MSMQ keeps; `Body` of a received object makes a new
+    object each time (`Class_ReadProperties`);
+  * `MSMQApplication` (`Machine`, `PrivateQueues`, `ActiveQueues`, `IsDsEnabled` False ...), `MSMQManagement`.
+
+  A queue of another computer can be opened for sending (the messages wait in an outgoing queue of the user); the
+  native protocol of MSMQ to deliver them, and reading a queue of another computer, are not there yet.
+* The errors are MSMQ's: the number (an HRESULT, `&HC00E0003` ...), the class as Source, MSMQ's text (as mqoa.dll
+  formats it, on one line); Tools → Error Lookup knows the MQ_ERROR_* values and their names.
 
 ### ActiveX Documents
 
@@ -6487,6 +6577,14 @@ network and no access to your desktop session or your screen.
 ## Known differences
 
 * **Not available:**
+  * MSMQ on Linux: queues of other computers - sending to them waits in an outgoing queue (no native protocol of
+    MSMQ yet), reading them is error MQ_ERROR_REMOTE_MACHINE_NOT_AVAILABLE; message authentication, encryption and
+    certificates (`SenderId` and `Signature` are empty), multicast and HTTP / SRMP queues, `LookupId` and the
+    `...ByLookupId` methods. MSMQ of Windows: an object of a Persistable class of LinBASIC Studio or an ADO Recordset of
+    its runtime as a message's `Body` (error E_NOINTERFACE: its COM object gives MSMQ no `IPersistStream`; VB6's
+    persistable objects and Microsoft's ADO Recordsets are taken); `MSMQApplication.BytesInAllQueues` (a VT_I8)
+    is a LongLong where VB6 gives error 458; a 64-bit program: an array of Variants as a `Body` is MSMQ's 24 bytes a
+    Variant (VB6, 32-bit: 16) and `MSMQTransaction.Transaction` is MSMQ's E_NOTIMPL.
   * the OLE DB Simple Provider: OLE DB's pooling of data source objects (a connection string without
     `OLE DB Services=-2` makes Microsoft's ADO reuse a data source object released a moment before); a new object
     each time here. A Filter of a server cursor takes one comparison (no AND / OR). `Recordset.Save` of a provider's

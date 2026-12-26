@@ -136,7 +136,9 @@ vbs vb_v_cstr(vbvar v)
     if (v.vt == VT_ERROR) {
         char b[32];
         vb_u32 sc = (vb_u32)v.u.l;
-        snprintf(b, sizeof b, "Error %ld", (sc & 0xFFFF0000u) == 0x800A0000u ? (long)(sc & 0xFFFF) : (long)(vb_i32)sc);
+        snprintf(b, sizeof b, "Error %ld", (sc & 0xFFFF0000u) == 0x800A0000u ? (long)(sc & 0xFFFF) :
+                 (vb_i32)sc >= 0 ? 0L : (long)(vb_i32)sc);   /* (an SCODE that is no failure: "Error 0" - mqoa.dll's 13
+                                                               of SentTime, VB-TESTS/DEV-67 m_scode) */
         return vb_sascii(b);
     }
     return vb_v2s(v);
@@ -452,6 +454,7 @@ vbs vb_typename(vbvar v)
             vbs t = e.vt == VT_VARIANT ? vb_sascii("Variant") : e.vt == VT_DISPATCH ? vb_sascii("Object") : vb_typename(e);
             return vb_scat(t, vb_sascii("()"));
         }
+        if (vb_vt_raw(v.vt)) { vb_raise(458); return vb_sascii(""); }   /* (VT_UI8 of MSMQ's BytesInQueue ...: VB6's 458, Phase 67) */
         n = "Unknown";
     }
     return vb_sascii(n);

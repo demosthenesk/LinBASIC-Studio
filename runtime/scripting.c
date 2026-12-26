@@ -1008,6 +1008,9 @@ vbobj vb_createobject(vbs progid, vbvar server)
         extern const vb_class *vb_xmlsax_progid(const char *low);     /* SAX (xmlsax.c) */
         if (!xc && !(mode && !strcmp(mode, "com"))) xc = vb_xmlsax_progid(low);
         if (xc) return vb_onew(xc);
+        extern const vb_class *vb_msmq_progid(const char *low);   /* MSMQ.*: the runtime's queues (msmq.c) */
+        const vb_class *mc = vb_msmq_progid(low);
+        if (mc) return vb_onew(mc);
     }
 #endif
     if (vb_dbhooks.createobject) {              /* DAO.DBEngine.36 ... (libvbdb) */
@@ -1047,6 +1050,9 @@ vbobj vb_createobject(vbs progid, vbvar server)
         o = vb_remote_create(p, server, &found);
         if (found || vb_errpend) return o;
     }
+    /* (Phase 67) MSMQ.* that msmq.c does not make (MSMQ.MSMQQueueManagement, MSMQ.MSMQCollection ...: no ProgID
+       of their own in Windows either): 429 here, never Windows' COM through Wine */
+    if (!remote && !strncmp(low, "msmq.", 5)) { vb_raise(429); return 0; }
 #endif
     o = vb_com_create(p, server, &found);       /* a class of COM (com.c, Windows; Phase 15.2) */
     if (found || vb_errpend) return o;

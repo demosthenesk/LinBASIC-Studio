@@ -400,8 +400,26 @@ OWN_COCLASSES = {
     # MSScriptControl.ScriptControl: the runtime's own with its VBScript (runtime/vbscript.c, task #57); a 32-bit
     # program of Windows keeps Microsoft's msscript.ocx, as VB6 (own_coclass)
     '{0E59F1D5-1FBE-11D0-8FF2-00A0D10038BC}': 'vb_vbs_sc_class',
+    # Phase 67: the Microsoft Message Queue Object Library (mqoa.dll) - the runtime's own queues on Linux
+    # (runtime/msmq.c); on Windows the system's MSMQ by COM (MSMQ_COCLASSES)
+    '{D7D6E07C-DCCD-11D0-AA4B-0060970DEBAE}': 'vb_msmq_qinfo_class',      # MSMQQueueInfo
+    '{D7D6E07E-DCCD-11D0-AA4B-0060970DEBAE}': 'vb_msmq_qinfos_class',     # MSMQQueueInfos
+    '{D7D6E073-DCCD-11D0-AA4B-0060970DEBAE}': 'vb_msmq_query_class',      # MSMQQuery
+    '{D7D6E079-DCCD-11D0-AA4B-0060970DEBAE}': 'vb_msmq_queue_class',      # MSMQQueue
+    '{D7D6E075-DCCD-11D0-AA4B-0060970DEBAE}': 'vb_msmq_msg_class',        # MSMQMessage
+    '{D7D6E07A-DCCD-11D0-AA4B-0060970DEBAE}': 'vb_msmq_event_class',      # MSMQEvent
+    '{D7D6E080-DCCD-11D0-AA4B-0060970DEBAE}': 'vb_msmq_tx_class',         # MSMQTransaction
+    '{D7D6E084-DCCD-11D0-AA4B-0060970DEBAE}': 'vb_msmq_disp_class',       # MSMQTransactionDispenser
+    '{D7D6E082-DCCD-11D0-AA4B-0060970DEBAE}': 'vb_msmq_cdisp_class',      # MSMQCoordinatedTransactionDispenser
+    '{D7D6E086-DCCD-11D0-AA4B-0060970DEBAE}': 'vb_msmq_app_class',        # MSMQApplication
+    '{39CE96FE-F4C5-4484-A143-4C2D5D324229}': 'vb_msmq_mgmt_class',       # MSMQManagement
+    '{EBA96B18-2168-11D3-898C-00E02C074F6B}': 'vb_msmq_dest_class',       # MSMQDestination
+    '{33B6D07E-F27D-42FA-B2D7-BF82E11E9374}': 'vb_msmq_nocreate_class',   # MSMQQueueManagement (429, as mqoa.dll)
+    '{0188401C-247A-4FED-99C6-BF14119D7055}': 'vb_msmq_nocreate_class',   # MSMQOutgoingQueueManagement
+    '{F72B9031-2F0C-43E8-924E-E6052CDC493F}': 'vb_msmq_nocreate_class',   # MSMQCollection
 }
 WIN32_COM_COCLASSES = {'{0E59F1D5-1FBE-11D0-8FF2-00A0D10038BC}'}
+MSMQ_COCLASSES = {c for c, f in OWN_COCLASSES.items() if f.startswith('vb_msmq_')}
 
 
 def own_coclass(clsid):
@@ -411,6 +429,10 @@ def own_coclass(clsid):
         from . import ocxlic as _ocxlic
         if _ocxlic.TARGET == 'win32' and os.environ.get('LINBASIC_SCRIPT') != 'native':
             return None
+    if c in MSMQ_COCLASSES:
+        from . import ocxlic as _ocxlic
+        if _ocxlic.TARGET in ('win32', 'win64'):
+            return None                         # (Windows: MSMQ of the system, by COM)
     return OWN_COCLASSES.get(c)
 
 
@@ -426,7 +448,7 @@ def ptr_param_name(name):
 
 def own_uses_forms(fn):
     """a class of OWN_COCLASSES the forms runtime has (DirectX); the others are libvbrt's"""
-    return not fn.startswith('vb_mts_') and not fn.startswith('vb_vbs_')
+    return not fn.startswith('vb_mts_') and not fn.startswith('vb_vbs_') and not fn.startswith('vb_msmq_')
 
 class Compiler:
     def __init__(self, modules, project_name='Project1', startup='Sub Main', app=None, debug=False,
@@ -2812,6 +2834,12 @@ class Compiler:
             head.insert(1, '/* lbvc:wingui */')
         if self.needs_db():
             head.insert(1, '/* lbvc:db */')
+        # (Phase 67) MSMQ on Linux and Persistable classes in the program (or a component of it): the IPersistStream of
+        # such an object, a message's Body, is the property stream of the forms runtime (driver.uses_forms)
+        if 'msmq' in self.typelibs:
+            head.insert(1, '/* lbvc:msmq */')
+        if any(getattr(ci, 'persistable', False) for ci in self.classes.values()):
+            head.insert(1, '/* lbvc:persist */')
         if self.uses_d3d11:
             head.insert(1, '/* lbvc:d3d11 */')
         if self.uses_com:

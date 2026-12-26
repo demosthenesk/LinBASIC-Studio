@@ -1,5 +1,5 @@
 {
-"source": "tools/p45/mkerrlook.py (Phase 45): VB6's errors (runtime_errors.json), the runtime's DAO / Jet and ADO messages, FormatMessage of Windows 7 (English)",
+"source": "tools/p45/mkerrlook.py (Phase 45): VB6's errors (runtime_errors.json), the runtime's DAO / Jet and ADO messages, FormatMessage of Windows 7 (English); Phase 67: the errors of MSMQ (the names of mqoa.dll's type library, the texts of mqutil.dll of Windows 7)",
 "vb": {
 "3": "Return without GoSub",
 "5": "Invalid procedure call or argument",
@@ -5371,5 +5371,567 @@
 "80110822": "The specified SAFER level is invalid.",
 "80110823": "The specified user cannot write to the system registry",
 "80110824": "COM+ partitions are currently disabled."
+},
+"msmq": {
+"400E0001": [
+"MQ_INFORMATION_PROPERTY",
+"One or more of the properties passed resulted in a warning, but the function completed."
+],
+"400E0002": [
+"MQ_INFORMATION_ILLEGAL_PROPERTY",
+"The property ID is invalid."
+],
+"400E0003": [
+"MQ_INFORMATION_PROPERTY_IGNORED",
+"The property specified was ignored for this operation (this occurs, for example, when PROPID_M_SENDERID is passed to SendMessage())."
+],
+"400E0004": [
+"MQ_INFORMATION_UNSUPPORTED_PROPERTY",
+"The property specified is not supported and was ignored for this operation."
+],
+"400E0005": [
+"MQ_INFORMATION_DUPLICATE_PROPERTY",
+"The property specified is already in the property identifier array. The duplicate was ignored for this operation."
+],
+"400E0006": [
+"MQ_INFORMATION_OPERATION_PENDING",
+"An asynchronous operation is currently pending."
+],
+"400E0009": [
+"MQ_INFORMATION_FORMATNAME_BUFFER_TOO_SMALL",
+"The format name buffer supplied to MQCreateQueue was too small to hold the format name, however the queue was created successfully."
+],
+"400E000A": [
+"MQ_INFORMATION_INTERNAL_USER_CERT_EXIST",
+"An internal Message Queuing certificate already exists for this user."
+],
+"400E000B": [
+"MQ_INFORMATION_OWNER_IGNORED",
+"The queue owner was not set during the processing of this call to MQSetQueueSecurity()."
+],
+"C00E0001": [
+"MQ_ERROR",
+"Generic error code."
+],
+"C00E0002": [
+"MQ_ERROR_PROPERTY",
+"One or more of the properties passed are invalid."
+],
+"C00E0003": [
+"MQ_ERROR_QUEUE_NOT_FOUND",
+"The queue does not exist or you do not have sufficient permissions to perform the operation."
+],
+"C00E0004": [
+"MQ_ERROR_QUEUE_NOT_ACTIVE",
+"The queue is not open or may not exist."
+],
+"C00E0005": [
+"MQ_ERROR_QUEUE_EXISTS",
+"A queue with the same path name already exists."
+],
+"C00E0006": [
+"MQ_ERROR_INVALID_PARAMETER",
+"An invalid parameter was passed to a function."
+],
+"C00E0007": [
+"MQ_ERROR_INVALID_HANDLE",
+"An invalid handle was passed to a function."
+],
+"C00E0008": [
+"MQ_ERROR_OPERATION_CANCELLED",
+"The operation was canceled before it could be completed."
+],
+"C00E0009": [
+"MQ_ERROR_SHARING_VIOLATION",
+"There is a sharing violation. The queue is already open for exclusive retrieval."
+],
+"C00E000B": [
+"MQ_ERROR_SERVICE_NOT_AVAILABLE",
+"The Message Queuing service is not available"
+],
+"C00E000D": [
+"MQ_ERROR_MACHINE_NOT_FOUND",
+"The computer specified cannot be found."
+],
+"C00E0010": [
+"MQ_ERROR_ILLEGAL_SORT",
+"The sort operation specified in MQLocateBegin is invalid (for example, there are duplicate columns)."
+],
+"C00E0011": [
+"MQ_ERROR_ILLEGAL_USER",
+"The user specified is not a valid user."
+],
+"C00E0013": [
+"MQ_ERROR_NO_DS",
+"A connection with Active Directory Domain Services cannot be established. Verify that there are sufficient permissions to perform this operation."
+],
+"C00E0014": [
+"MQ_ERROR_ILLEGAL_QUEUE_PATHNAME",
+"The queue path name specified is invalid."
+],
+"C00E0018": [
+"MQ_ERROR_ILLEGAL_PROPERTY_VALUE",
+"The property value specified is invalid."
+],
+"C00E0019": [
+"MQ_ERROR_ILLEGAL_PROPERTY_VT",
+"The VARTYPE value specified is invalid."
+],
+"C00E001A": [
+"MQ_ERROR_BUFFER_OVERFLOW",
+"The buffer supplied to MQReceiveMessage for message property retrieval is too small. The message was not removed from the queue, but the part of the message property that was in the buffer was copied."
+],
+"C00E001B": [
+"MQ_ERROR_IO_TIMEOUT",
+"The time specified for MQReceiveMessage to wait for the message elapsed."
+],
+"C00E001C": [
+"MQ_ERROR_ILLEGAL_CURSOR_ACTION",
+"The MQ_ACTION_PEEK_NEXT value specified for MQReceiveMessage cannot be used with the current cursor position."
+],
+"C00E001D": [
+"MQ_ERROR_MESSAGE_ALREADY_RECEIVED",
+"The message at which the cursor is currently pointing was removed from the queue by another process or by another call to MQReceiveMessage without the use of this cursor."
+],
+"C00E001E": [
+"MQ_ERROR_ILLEGAL_FORMATNAME",
+"The format name specified is invalid."
+],
+"C00E001F": [
+"MQ_ERROR_FORMATNAME_BUFFER_TOO_SMALL",
+"The format name buffer supplied to the API was too small to hold the format name."
+],
+"C00E0020": [
+"MQ_ERROR_UNSUPPORTED_FORMATNAME_OPERATION",
+"Operations of the type requested (for example, deleting a queue using a direct format name) are not supported for the format name specified."
+],
+"C00E0021": [
+"MQ_ERROR_ILLEGAL_SECURITY_DESCRIPTOR",
+"The specified security descriptor is invalid."
+],
+"C00E0022": [
+"MQ_ERROR_SENDERID_BUFFER_TOO_SMALL",
+"The size of the buffer for the user ID property is too small."
+],
+"C00E0023": [
+"MQ_ERROR_SECURITY_DESCRIPTOR_TOO_SMALL",
+"The size of the buffer passed to MQGetQueueSecurity is too small."
+],
+"C00E0024": [
+"MQ_ERROR_CANNOT_IMPERSONATE_CLIENT",
+"The security credentials cannot be verified because the RPC server cannot impersonate the client application."
+],
+"C00E0025": [
+"MQ_ERROR_ACCESS_DENIED",
+"Access is denied."
+],
+"C00E0026": [
+"MQ_ERROR_PRIVILEGE_NOT_HELD",
+"The client does not have sufficient security privileges to perform the operation."
+],
+"C00E0027": [
+"MQ_ERROR_INSUFFICIENT_RESOURCES",
+"There are insufficient resources to perform this operation."
+],
+"C00E0028": [
+"MQ_ERROR_USER_BUFFER_TOO_SMALL",
+"The request failed because the user buffer is too small to hold the information returned."
+],
+"C00E002A": [
+"MQ_ERROR_MESSAGE_STORAGE_FAILED",
+"A recoverable or journal message could not be stored. The message was not sent."
+],
+"C00E002B": [
+"MQ_ERROR_SENDER_CERT_BUFFER_TOO_SMALL",
+"The buffer for the user certificate property is too small."
+],
+"C00E002C": [
+"MQ_ERROR_INVALID_CERTIFICATE",
+"The user certificate is invalid."
+],
+"C00E002D": [
+"MQ_ERROR_CORRUPTED_INTERNAL_CERTIFICATE",
+"The internal Message Queuing certificate is corrupted."
+],
+"C00E002E": [
+"MQ_ERROR_INTERNAL_USER_CERT_EXIST",
+"An internal Message Queuing certificate already exists for this user."
+],
+"C00E002F": [
+"MQ_ERROR_NO_INTERNAL_USER_CERT",
+"No internal Message Queuing certificate exists for the user."
+],
+"C00E0030": [
+"MQ_ERROR_CORRUPTED_SECURITY_DATA",
+"A cryptographic function failed."
+],
+"C00E0031": [
+"MQ_ERROR_CORRUPTED_PERSONAL_CERT_STORE",
+"The personal certificate store is corrupted."
+],
+"C00E0033": [
+"MQ_ERROR_COMPUTER_DOES_NOT_SUPPORT_ENCRYPTION",
+"The computer does not support encryption operations."
+],
+"C00E0035": [
+"MQ_ERROR_BAD_SECURITY_CONTEXT",
+"The security context is invalid."
+],
+"C00E0036": [
+"MQ_ERROR_COULD_NOT_GET_USER_SID",
+"The SID cannot be obtained from the thread token."
+],
+"C00E0037": [
+"MQ_ERROR_COULD_NOT_GET_ACCOUNT_INFO",
+"The account information for the user cannot be obtained."
+],
+"C00E0038": [
+"MQ_ERROR_ILLEGAL_MQCOLUMNS",
+"The MQCOLUMNS parameter is invalid."
+],
+"C00E0039": [
+"MQ_ERROR_ILLEGAL_PROPID",
+"A property identifier is invalid."
+],
+"C00E003A": [
+"MQ_ERROR_ILLEGAL_RELATION",
+"A relationship parameter is invalid."
+],
+"C00E003B": [
+"MQ_ERROR_ILLEGAL_PROPERTY_SIZE",
+"The size of the buffer for the message identifier or correlation identifier is invalid."
+],
+"C00E003C": [
+"MQ_ERROR_ILLEGAL_RESTRICTION_PROPID",
+"A property identifier specified in MQRESTRICTION is invalid."
+],
+"C00E003D": [
+"MQ_ERROR_ILLEGAL_MQQUEUEPROPS",
+"Either the pointer to the MQQUEUEPROPS structure has a null value, or no properties are specified in it."
+],
+"C00E003E": [
+"MQ_ERROR_PROPERTY_NOTALLOWED",
+"The property identifier specified (for example, PROPID_Q_INSTANCE in MQSetQueueProperties) is invalid for the operation requested."
+],
+"C00E003F": [
+"MQ_ERROR_INSUFFICIENT_PROPERTIES",
+"Not all the properties required for the operation were specified for the input parameters."
+],
+"C00E0040": [
+"MQ_ERROR_MACHINE_EXISTS",
+"The MSMQ Configuration (msmq) object already exists in Active Directory Domain Services."
+],
+"C00E0041": [
+"MQ_ERROR_ILLEGAL_MQQMPROPS",
+"Either the pointer to the MQQMROPS structure has a null value, or no properties are specified in it."
+],
+"C00E0042": [
+"MQ_ERROR_DS_IS_FULL",
+"Obsolete, kept for backward compatibility"
+],
+"C00E0043": [
+"MQ_ERROR_DS_ERROR",
+"There is an internal Active Directory Domain Services error."
+],
+"C00E0044": [
+"MQ_ERROR_INVALID_OWNER",
+"The object owner is invalid (for example, MQCreateQueue failed because the QM object is invalid)."
+],
+"C00E0045": [
+"MQ_ERROR_UNSUPPORTED_ACCESS_MODE",
+"The access mode specified is unsupported."
+],
+"C00E0046": [
+"MQ_ERROR_RESULT_BUFFER_TOO_SMALL",
+"The result buffer specified is too small."
+],
+"C00E0048": [
+"MQ_ERROR_DELETE_CN_IN_USE",
+"Obsolete, kept for backward compatibility"
+],
+"C00E0049": [
+"MQ_ERROR_NO_RESPONSE_FROM_OBJECT_SERVER",
+"There was no response from the object owner."
+],
+"C00E004A": [
+"MQ_ERROR_OBJECT_SERVER_NOT_AVAILABLE",
+"The object owner is not available."
+],
+"C00E004B": [
+"MQ_ERROR_QUEUE_NOT_AVAILABLE",
+"An error occurred while reading from a queue located on a remote computer."
+],
+"C00E004C": [
+"MQ_ERROR_DTC_CONNECT",
+"A connection cannot be established with the Distributed Transaction Coordinator."
+],
+"C00E004E": [
+"MQ_ERROR_TRANSACTION_IMPORT",
+"The transaction specified cannot be imported."
+],
+"C00E0050": [
+"MQ_ERROR_TRANSACTION_USAGE",
+"An attempted action cannot be performed within a transaction."
+],
+"C00E0051": [
+"MQ_ERROR_TRANSACTION_SEQUENCE",
+"The transaction's operation sequence is incorrect."
+],
+"C00E0055": [
+"MQ_ERROR_MISSING_CONNECTOR_TYPE",
+"The connector type message property is not specified. This property is required for sending an acknowledgment message or a secure message."
+],
+"C00E0056": [
+"MQ_ERROR_STALE_HANDLE",
+"The Message Queuing service was restarted. Any open queue handles should be closed."
+],
+"C00E0058": [
+"MQ_ERROR_TRANSACTION_ENLIST",
+"The transaction specified cannot be enlisted."
+],
+"C00E005A": [
+"MQ_ERROR_QUEUE_DELETED",
+"The queue was deleted. Messages cannot be received anymore using this queue handle. The handle should be closed."
+],
+"C00E005B": [
+"MQ_ERROR_ILLEGAL_CONTEXT",
+"The context parameter for MQLocateBegin is invalid."
+],
+"C00E005C": [
+"MQ_ERROR_ILLEGAL_SORT_PROPID",
+"An invalid property identifier is specified in MQSORTSET."
+],
+"C00E005D": [
+"MQ_ERROR_LABEL_TOO_LONG",
+"The message label is too long. Its length should be less than or equal to MQ_MAX_MSG_LABEL_LEN."
+],
+"C00E005E": [
+"MQ_ERROR_LABEL_BUFFER_TOO_SMALL",
+"The label buffer supplied to the API is too small."
+],
+"C00E005F": [
+"MQ_ERROR_MQIS_SERVER_EMPTY",
+"Obsolete, kept for backward compatibility"
+],
+"C00E0060": [
+"MQ_ERROR_MQIS_READONLY_MODE",
+"Obsolete, kept for backward compatibility"
+],
+"C00E0061": [
+"MQ_ERROR_SYMM_KEY_BUFFER_TOO_SMALL",
+"The buffer passed for the symmetric key is too small."
+],
+"C00E0062": [
+"MQ_ERROR_SIGNATURE_BUFFER_TOO_SMALL",
+"The buffer passed for the signature property is too small."
+],
+"C00E0063": [
+"MQ_ERROR_PROV_NAME_BUFFER_TOO_SMALL",
+"The buffer passed for the provider name property is too small."
+],
+"C00E0064": [
+"MQ_ERROR_ILLEGAL_OPERATION",
+"The operation is invalid for a foreign message queuing system."
+],
+"C00E0065": [
+"MQ_ERROR_WRITE_NOT_ALLOWED",
+"Obsolete; another MQIS server is being installed. Write operations to the database are not allowed at this stage."
+],
+"C00E0066": [
+"MQ_ERROR_WKS_CANT_SERVE_CLIENT",
+"Independent clients cannot support dependent clients. A Message Queuing server is required."
+],
+"C00E0067": [
+"MQ_ERROR_DEPEND_WKS_LICENSE_OVERFLOW",
+"The number of dependent clients served by the Message Queuing server reached its upper limit."
+],
+"C00E0068": [
+"MQ_CORRUPTED_QUEUE_WAS_DELETED",
+"The file %1 for the queue %2 in the Lqs folder was deleted because it was corrupted."
+],
+"C00E0069": [
+"MQ_ERROR_REMOTE_MACHINE_NOT_AVAILABLE",
+"The remote computer is not available."
+],
+"C00E006A": [
+"MQ_ERROR_UNSUPPORTED_OPERATION",
+"This operation is not supported for Message Queuing installed in workgroup mode."
+],
+"C00E006B": [
+"MQ_ERROR_ENCRYPTION_PROVIDER_NOT_SUPPORTED",
+"The cryptographic service provider %1 is not supported by Message Queuing."
+],
+"C00E006C": [
+"MQ_ERROR_CANNOT_SET_CRYPTO_SEC_DESCR",
+"The security descriptors for the cryptographic keys cannot be set."
+],
+"C00E006D": [
+"MQ_ERROR_CERTIFICATE_NOT_PROVIDED",
+"A user attempted to send an authenticated message without a certificate."
+],
+"C00E006E": [
+"MQ_ERROR_Q_DNS_PROPERTY_NOT_SUPPORTED",
+"The column PROPID_Q_PATHNAME_DNS is not supported for the MQLocateBegin API."
+],
+"C00E006F": [
+"MQ_ERROR_CANT_CREATE_CERT_STORE",
+"A certificate store cannot be created for the internal certificate."
+],
+"C00E0070": [
+"MQ_ERROR_CANT_OPEN_CERT_STORE",
+"The certificate store for the internal certificate cannot be opened."
+],
+"C00E0071": [
+"MQ_ERROR_ILLEGAL_ENTERPRISE_OPERATION",
+"This operation is invalid for an MsmqServices object."
+],
+"C00E0072": [
+"MQ_ERROR_CANNOT_GRANT_ADD_GUID",
+"The Add GUID permission cannot be granted to the current user."
+],
+"C00E0073": [
+"MQ_ERROR_CANNOT_LOAD_MSMQOCM",
+"Obsolete: The dynamic-link library Msmqocm.dll cannot be loaded."
+],
+"C00E0074": [
+"MQ_ERROR_NO_ENTRY_POINT_MSMQOCM",
+"An entry point cannot be located in Msmqocm.dll."
+],
+"C00E0075": [
+"MQ_ERROR_NO_MSMQ_SERVERS_ON_DC",
+"Message Queuing servers cannot be found on domain controllers."
+],
+"C00E0076": [
+"MQ_ERROR_CANNOT_JOIN_DOMAIN",
+"The computer joined the domain, but Message Queuing will continue to run in workgroup mode because it failed to register itself in Active Directory Domain Services."
+],
+"C00E0077": [
+"MQ_ERROR_CANNOT_CREATE_ON_GC",
+"The object was not created on the Global Catalog server specified."
+],
+"C00E0078": [
+"MQ_ERROR_GUID_NOT_MATCHING",
+"Obsolete, kept for backward compatibility"
+],
+"C00E0079": [
+"MQ_ERROR_PUBLIC_KEY_NOT_FOUND",
+"The public key for the computer %1 cannot be found."
+],
+"C00E007A": [
+"MQ_ERROR_PUBLIC_KEY_DOES_NOT_EXIST",
+"The public key for the computer %1 does not exist."
+],
+"C00E007B": [
+"MQ_ERROR_ILLEGAL_MQPRIVATEPROPS",
+"The parameters in MQPRIVATEPROPS are invalid. Either the pointer to the MQPRIVATEPROPS structure has a null value, or no properties are specified in it."
+],
+"C00E007C": [
+"MQ_ERROR_NO_GC_IN_DOMAIN",
+"Global Catalog servers cannot be found in the domain specified."
+],
+"C00E007D": [
+"MQ_ERROR_NO_MSMQ_SERVERS_ON_GC",
+"No Message Queuing servers were found on Global Catalog servers."
+],
+"C00E007E": [
+"MQ_ERROR_CANNOT_GET_DN",
+"Obsolete, kept for backward compatibility"
+],
+"C00E007F": [
+"MQ_ERROR_CANNOT_HASH_DATA_EX",
+"Data for an authenticated message cannot be hashed."
+],
+"C00E0080": [
+"MQ_ERROR_CANNOT_SIGN_DATA_EX",
+"Data cannot be signed before sending an authenticated message."
+],
+"C00E0081": [
+"MQ_ERROR_CANNOT_CREATE_HASH_EX",
+"A hash object cannot be created for an authenticated message."
+],
+"C00E0082": [
+"MQ_ERROR_FAIL_VERIFY_SIGNATURE_EX",
+"The signature of the message received is not valid."
+],
+"C00E0083": [
+"MQ_ERROR_CANNOT_DELETE_PSC_OBJECTS",
+"The object that will be deleted is owned by a primary site controller. The operation cannot be performed."
+],
+"C00E0084": [
+"MQ_ERROR_NO_MQUSER_OU",
+"There is no MSMQ Users organizational unit object in Active Directory Domain Services for the domain. Please create one manually."
+],
+"C00E0085": [
+"MQ_ERROR_CANNOT_LOAD_MQAD",
+"The dynamic-link library Mqad.dll cannot be loaded."
+],
+"C00E0086": [
+"MQ_ERROR_CANNOT_LOAD_MQDSSRV",
+"Obsolete, kept for backward compatibility"
+],
+"C00E0087": [
+"MQ_ERROR_PROPERTIES_CONFLICT",
+"Two or more of the properties passed cannot co-exist. For example, you cannot set both PROPID_M_RESP_QUEUE and PROPID_M_RESP_FORMAT_NAME when sending a message."
+],
+"C00E0088": [
+"MQ_ERROR_MESSAGE_NOT_FOUND",
+"The message does not exist or was removed from the queue."
+],
+"C00E0089": [
+"MQ_ERROR_CANT_RESOLVE_SITES",
+"The sites where the computer resides cannot be resolved. Check that the subnets in your network are configured correctly in Active Directory Domain Services and that each site is configured with the appropriate subnet."
+],
+"C00E008A": [
+"MQ_ERROR_NOT_SUPPORTED_BY_DEPENDENT_CLIENTS",
+"This operation is not supported by dependent clients."
+],
+"C00E008B": [
+"MQ_ERROR_OPERATION_NOT_SUPPORTED_BY_REMOTE_COMPUTER",
+"This operation is not supported by the remote Message Queuing service. For example, MQReceiveMessageByLookupId is not supported by MSMQ 1.0/2.0."
+],
+"C00E008C": [
+"MQ_ERROR_NOT_A_CORRECT_OBJECT_CLASS",
+"The object whose properties are being retrieved from Active Directory Domain Services does not belong to the class requested."
+],
+"C00E008D": [
+"MQ_ERROR_MULTI_SORT_KEYS",
+"The value of cCol in MQSORTSET cannot be greater than 1. Active Directory Domain Services supports only a single sort key."
+],
+"C00E008E": [
+"MQ_ERROR_GC_NEEDED",
+"An MSMQ Configuration (msmq) object with the GUID supplied cannot be created. By default, an Active Directory Domain Services forest does not support adding an object with a supplied GUID."
+],
+"C00E008F": [
+"MQ_ERROR_DS_BIND_ROOT_FOREST",
+"Binding to the forest root failed. This error usually indicates a problem in the DNS configuration."
+],
+"C00E0090": [
+"MQ_ERROR_DS_LOCAL_USER",
+"A local user is authenticated as an anonymous user and cannot access Active Directory Domain Services. You need to log on as a domain user to access Active Directory Domain Services."
+],
+"C00E0091": [
+"MQ_ERROR_Q_ADS_PROPERTY_NOT_SUPPORTED",
+"The column PROPID_Q_ADS_PATH is not supported for the MQLocateBegin API."
+],
+"C00E0092": [
+"MQ_ERROR_BAD_XML_FORMAT",
+"The given property is not a valid XML document."
+],
+"C00E0093": [
+"MQ_ERROR_UNSUPPORTED_CLASS",
+"The Active Directory Domain Services object specified is not an instance of a supported class."
+],
+"C00E0094": [
+"MQ_ERROR_UNINITIALIZED_OBJECT",
+"The MSMQManagement object must be initialized before it is used."
+],
+"C00E0095": [
+"MQ_ERROR_CANNOT_CREATE_PSC_OBJECTS",
+"The object that will be created should be owned by a primary site controller. The operation cannot be performed."
+],
+"C00E0096": [
+"MQ_ERROR_CANNOT_UPDATE_PSC_OBJECTS",
+"The object that will be updated is owned by a primary site controller. The operation cannot be performed."
+]
 }
 }

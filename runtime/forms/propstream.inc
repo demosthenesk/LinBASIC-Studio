@@ -387,6 +387,24 @@ static vbvar ps_obj_load(const QByteArray &blob)
     ps_event(o, o->cls->persist->readp, bag);
     return vb_vtmp(r);
 }
+/* (Phase 67) MSMQMessage.Body = an object of a Persistable class (runtime/msmq.c): its CLSID and its IPersistStream,
+   the bytes MSMQ keeps (VT_STREAMED_OBJECT); and the object again from them */
+extern "C" int vbf_ps_save_object(vbobj o, unsigned char **bytes, int *n)
+{
+    *bytes = nullptr; *n = 0;
+    if (!o || !o->cls->persist) return -1;
+    QByteArray b;
+    int err = ps_obj_save(o, &b);
+    if (err) { vb_raise(err); return err; }
+    *bytes = (unsigned char *)malloc((size_t)b.size() + 1);
+    memcpy(*bytes, b.constData(), (size_t)b.size());
+    *n = (int)b.size();
+    return 0;
+}
+extern "C" vbvar vbf_ps_load_object(const unsigned char *bytes, int n)
+{
+    return ps_obj_load(QByteArray((const char *)bytes, n));
+}
 /* an object of a BeginProperty block of the .frm (P.X, P.Child.X ... after "P" = "c{CLSID}") */
 static vbvar ps_obj_frm(const char *const *props, const QByteArray &key, const char *guid)
 {

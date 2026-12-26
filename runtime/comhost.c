@@ -25,7 +25,8 @@
 
 #ifdef _WIN32
 
-void vb_comhost_poll(void) { }                  /* Windows: COM itself (com.c) */
+void vb_com_pump(void);
+void vb_comhost_poll(void) { vb_com_pump(); }   /* Windows: COM itself (com.c) - DoEvents dispatches its messages */
 
 #else
 
@@ -917,6 +918,7 @@ vb_bool vb_typeof_iid(vbobj o, const char *iid)
     { extern int vb_xml_iid(vbobj o, const char *iid); if (vb_xml_iid(o, iid)) return -1; }   /* (xmlsax.c) */
     { extern int vb_tli_iid(vbobj o, const char *iid); if (vb_tli_iid(o, iid)) return -1; }   /* (tli.c) */
     { extern int vb_mts_iid(vbobj o, const char *iid); if (vb_mts_iid(o, iid)) return -1; }   /* (mts.c) */
+    { extern int vb_msmq_iid(vbobj o, const char *iid); if (vb_msmq_iid(o, iid)) return -1; }   /* (msmq.c) */
     { extern int vb_coll_iid(vbobj o, const char *iid); if (vb_coll_iid(o, iid)) return -1; }   /* (dll.c: _Collection) */
     if (!vb_is_com(o)) {
         const vb_comvt *const *cvs = o->cls->comvts;

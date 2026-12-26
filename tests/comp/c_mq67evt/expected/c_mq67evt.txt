@@ -1,0 +1,38 @@
+typename: MSMQEvent
+== first, message already there
+before DoEvents: fired=0
+  Arrived(q1, cursor=0) typename=IMSMQQueue4
+    message e1
+after: fired=1
+== first, message comes later
+nothing yet: fired=1
+  Arrived(q1, cursor=0) typename=IMSMQQueue4
+    message e2
+after: fired=2
+not armed again: fired=2
+== timeout
+drained e3
+  ArrivedError(code=-1072824293 &HC00E001B, cursor=0)
+after: fired=3
+== current / next
+  Arrived(q1, cursor=1) typename=IMSMQQueue4
+    message n1
+  Arrived(q1, cursor=2) typename=IMSMQQueue4
+    message n2
+  Arrived(q1, cursor=2) typename=IMSMQQueue4
+    message n3
+  ArrivedError(code=-1072824293 &HC00E001B, cursor=2)
+after: fired=7
+== two queues, one event
+  Arrived(q1, cursor=0) typename=IMSMQQueue4
+    message n1
+  Arrived(q2, cursor=0) typename=IMSMQQueue4
+    message f1
+after: fired=9
+== bad arguments
+  ! enable Nothing: -2147024809 (&H80070057) [MSMQQueue] The parameter is incorrect. 
+  ! enable cursor 5: -2147024809 (&H80070057) [MSMQQueue] The parameter is incorrect. 
+  ! enable on a send handle: -1072824283 (&HC00E0025) [MSMQQueue] Access is denied. 
+== close while armed
+after: fired=9
+done

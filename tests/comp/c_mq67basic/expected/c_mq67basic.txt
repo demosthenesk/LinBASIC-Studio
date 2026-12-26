@@ -1,0 +1,103 @@
+typename: IMSMQQueueInfo4
+new: path= fmt= label=
+  ! trans/wr: -2147024809 (&H80070057) [MSMQQueueInfo] The parameter is incorrect. 
+  journal=Long:0 quota=Long:-1 jquota=Long:-1 priv=Long:1 auth=Long:0
+  guid={zero} stype={zero} ctime=Date:1970-01-01 02:00:00 mtime=Date:1970-01-01 02:00:00
+  dns=
+  mcast=
+  adspath=
+== create without a path
+  ! create no path: -1072824314 (&HC00E0006) [MSMQQueueInfo] An invalid parameter was passed to a function. 
+  ! open no path: -2147024809 (&H80070057) [MSMQQueueInfo] The parameter is incorrect. 
+== bad path names
+  ! create 'lbq67a': -1072824300 (&HC00E0014) [MSMQQueueInfo] The queue path name specified is invalid. 
+  ! create '.\private$\': -1072824300 (&HC00E0014) [MSMQQueueInfo] The queue path name specified is invalid. 
+  ! create a\b: -1072824300 (&HC00E0014) [MSMQQueueInfo] The queue path name specified is invalid. 
+== public queue (workgroup)
+  ! create public: -1072824214 (&HC00E006A) [MSMQQueueInfo] This operation is not supported for Message Queuing installed in workgroup mode. 
+== create private
+after create: path=<M>\private$\lbq67a fmt=DIRECT=OS:<M>\private$\lbq67a label=Queue A
+  trans=Integer:0 trans2=Boolean:False wr=Integer:0 wr2=Boolean:False
+  journal=Long:0 quota=Long:-1 jquota=Long:-1 priv=Long:1 auth=Long:0
+  guid={zero} stype={zero} ctime=Date:now mtime=Date:now
+  dns=<M>\private$\lbq67a
+  mcast=
+  adspath=
+  ! create again: -1072824315 (&HC00E0005) [MSMQQueueInfo] A queue with the same path name already exists. 
+refreshed: path=<M>\private$\lbq67a fmt=DIRECT=OS:<M>\PRIVATE$\LBQ67A label=Queue A
+  trans=Integer:0 trans2=Boolean:False wr=Integer:0 wr2=Boolean:False
+  journal=Long:0 quota=Long:-1 jquota=Long:-1 priv=Long:1 auth=Long:0
+  guid={zero} stype={zero} ctime=Date:now mtime=Date:now
+  dns=<M>\private$\lbq67a
+  mcast=
+  adspath=
+by format: path=<M>\private$\lbq67a fmt=DIRECT=OS:<M>\private$\lbq67a label=Queue A
+  trans=Integer:0 trans2=Boolean:False wr=Integer:0 wr2=Boolean:False
+  journal=Long:0 quota=Long:-1 jquota=Long:-1 priv=Long:1 auth=Long:0
+  guid={zero} stype={zero} ctime=Date:now mtime=Date:now
+  dns=<M>\private$\lbq67a
+  mcast=
+  adspath=
+direct . label=Queue A
+direct name label=Queue A path=<M>\private$\lbq67a
+== update
+after update: path=<M>\private$\lbq67a fmt=DIRECT=OS:<M>\private$\lbq67a label=Queue A2
+  trans=Integer:0 trans2=Boolean:False wr=Integer:0 wr2=Boolean:False
+  journal=Long:1 quota=Long:1000 jquota=Long:2000 priv=Long:0 auth=Long:0
+  guid={zero} stype={zero} ctime=Date:now mtime=Date:now
+  dns=<M>\private$\lbq67a
+  mcast=
+  adspath=
+  ! basepriority 40000: -1072824296 (&HC00E0018) [MSMQQueueInfo] The property value specified is invalid. 
+  ! update long label: -1072824318 (&HC00E0002) [MSMQQueueInfo] One or more of the properties passed are invalid. 
+== transactional
+tx: path=<M>\private$\lbq67b fmt=DIRECT=OS:<M>\private$\lbq67b label=
+  trans=Integer:1 trans2=Boolean:True wr=Integer:1 wr2=Boolean:True
+  journal=Long:0 quota=Long:-1 jquota=Long:-1 priv=Long:1 auth=Long:0
+  guid={zero} stype={zero} ctime=Date:now mtime=Date:now
+  dns=<M>\private$\lbq67b
+  mcast=
+  adspath=
+== open
+typename: IMSMQQueue4
+send: access=2 share=0 isopen=Integer:1 isopen2=Boolean:True handle<>0=True
+  qinfo.path=<M>\private$\lbq67a qinfo.fmt=DIRECT=OS:<M>\private$\lbq67a same=True
+closed: access=2 share=0 isopen=Integer:0 isopen2=Boolean:False handle<>0=True
+  qinfo.path=<M>\private$\lbq67a qinfo.fmt=DIRECT=OS:<M>\private$\lbq67a same=True
+peek: access=32 share=0 isopen=Integer:1 isopen2=Boolean:True handle<>0=True
+  qinfo.path=<M>\private$\lbq67a qinfo.fmt=DIRECT=OS:<M>\private$\lbq67a same=True
+receive deny: access=1 share=1 isopen=Integer:1 isopen2=Boolean:True handle<>0=True
+  qinfo.path=<M>\private$\lbq67a qinfo.fmt=DIRECT=OS:<M>\private$\lbq67a same=True
+  ! open receive while denied: -1072824311 (&HC00E0009) [MSMQQueueInfo] There is a sharing violation. The queue is already open for exclusive retrieval. 
+  ! open deny while open: -1072824311 (&HC00E0009) [MSMQQueueInfo] There is a sharing violation. The queue is already open for exclusive retrieval. 
+  ! open send deny: -1072824251 (&HC00E0045) [MSMQQueueInfo] The access mode specified is unsupported. 
+  ! open access 3: -2147024809 (&H80070057) [MSMQQueueInfo] The parameter is incorrect. 
+  ! open access 0: -2147024809 (&H80070057) [MSMQQueueInfo] The parameter is incorrect. 
+receive+admin: access=129 share=0 isopen=Integer:1 isopen2=Boolean:True handle<>0=True
+  qinfo.path=<M>\private$\lbq67a qinfo.fmt=DIRECT=OS:<M>\private$\lbq67a same=True
+  ! open share 5: -2147024809 (&H80070057) [MSMQQueueInfo] The parameter is incorrect. 
+== missing queues
+  ! open send missing: -1072824317 (&HC00E0003) [MSMQQueueInfo] The queue does not exist or you do not have sufficient permissions to perform the operation. 
+  ! open receive missing: -1072824317 (&HC00E0003) [MSMQQueueInfo] The queue does not exist or you do not have sufficient permissions to perform the operation. 
+  ! refresh missing: -1072824317 (&HC00E0003) [MSMQQueueInfo] The queue does not exist or you do not have sufficient permissions to perform the operation. 
+  ! delete missing: -1072824317 (&HC00E0003) [MSMQQueueInfo] The queue does not exist or you do not have sufficient permissions to perform the operation. 
+  ! open send direct missing: -1072824317 (&HC00E0003) [MSMQQueueInfo] The queue does not exist or you do not have sufficient permissions to perform the operation. 
+  isopen=1
+  ! open receive direct missing: -1072824317 (&HC00E0003) [MSMQQueueInfo] The queue does not exist or you do not have sufficient permissions to perform the operation. 
+  ! open bad format: -1072824290 (&HC00E001E) [MSMQQueueInfo] The format name specified is invalid. 
+  ! open public format: -1072824290 (&HC00E001E) [MSMQQueueInfo] The format name specified is invalid. 
+== query (workgroup)
+typename: IMSMQQuery4
+  ! next: -1072824214 (&HC00E006A) [MSMQQueueInfos] This operation is not supported for Message Queuing installed in workgroup mode. 
+  first: <IMSMQQueueInfo4>
+== delete
+  ! open after delete: -1072824317 (&HC00E0003) [MSMQQueueInfo] The queue does not exist or you do not have sufficient permissions to perform the operation. 
+deleted: path=.\private$\lbq67a fmt=DIRECT=OS:<M>\private$\lbq67a label=
+  ! trans/wr: -1072824317 (&HC00E0003) [MSMQQueueInfo] The queue does not exist or you do not have sufficient permissions to perform the operation. 
+  journal=Long:0 quota=Long:-1 jquota=Long:-1 priv=Long:1 auth=Long:0
+  guid={zero} stype={zero} ctime=Date:1970-01-01 02:00:00 mtime=Date:1970-01-01 02:00:00
+  dns=
+  mcast=
+  adspath=
+  ! delete again: -1072824317 (&HC00E0003) [MSMQQueueInfo] The queue does not exist or you do not have sufficient permissions to perform the operation. 
+done

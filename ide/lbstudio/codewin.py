@@ -100,6 +100,60 @@ def implements_members(project, name):
             out.append((label, head, "Property" if inv != "func" else kind))
         break
     return out
+WEV = "\x01wev:"      # (the data of an object of the Object box that is a WithEvents variable, Phase 67)
+
+
+def withevents_vars(text):
+    """[(name, type)] of the WithEvents variables of a module's declarations (VB6 lists them in the Object box)"""
+    out = []
+    rx = re.compile(r"^[ \t]*(?:Private|Public|Dim)[ \t]+WithEvents[ \t]+(\w+)[ \t]+As[ \t]+(?:New[ \t]+)?([\w.]+)", re.I | re.M)
+    for m in rx.finditer(text):
+        out.append((m.group(1), m.group(2)))
+    return out
+
+
+def typelib_events(project, name):
+    """[(event, parameters)] of a class of a referenced type library (its source interface), as VB6 writes the event
+    procedures: Private Sub qevent_Arrived(ByVal Queue As Object, ByVal Cursor As Long) of MSMQEvent (Phase 67)"""
+    short = name.split(".")[-1].lower()
+    lib = name.split(".")[0].lower() if "." in name else None
+    try:
+        from .references import project_references
+        docs = [doc for _r, _s, doc in project_references(project) if doc is not None]
+    except Exception:                           # noqa: BLE001 - no references: no events
+        return []
+    for doc in docs:
+        if lib and doc.get("library", "").lower() != lib:
+            continue
+        types = doc.get("types", [])
+        co = next((t for t in types if t.get("name", "").lower() == short and t.get("kind") == "coclass"), None)
+        if co is None:
+            continue
+        src = next((i["name"] for i in co.get("implements", []) if i.get("source") and i.get("default")), None) or \
+            next((i["name"] for i in co.get("implements", []) if i.get("source")), None)
+        if not src:
+            return []
+        src = src.split(".")[-1].lower()
+        it = next((t for t in types if t.get("name", "").lower() == src), None)
+        if it is None:
+            return []
+        evs = []
+        for mem in it.get("members", []):
+            if mem.get("kind") != "func" or "restricted" in (mem.get("flags") or []):
+                continue
+            params = []
+            for prm in mem.get("params", []):
+                ty = _tl_type(doc, prm.get("type")) or "Variant"
+                tn = prm.get("type")
+                obj = tn in ("IUnknown", "IDispatch", "Object") or any(x.get("name") == tn and x.get("kind") in (
+                    "interface", "dispatch", "coclass") for x in types)
+                byref = prm.get("byref") and not (obj and not prm.get("byref2"))
+                params.append(("" if byref else "ByVal ") + f"{prm.get('name') or 'p'} As {ty}")
+            evs.append((mem["name"], ", ".join(params)))
+        return evs
+    return []
+
+
 MARK_ATTR = 14          # the line a group of hidden member Attribute lines follows (no margin shows it, Phase 63c)
 
 # ------------------------------------------------------------ file numbers in the colours of the code
@@ -476,6 +530,9 @@ class CodeWindow(QWidget):
         elif m.kind == "Class":
             self.obj_box.addItem("Class")
         if m.kind in ("Class", "Form", "UserControl", "PropertyPage") or m.is_form:
+            for name, tname in withevents_vars(self.shown_text()):   # WithEvents x As T: x and T's events (VB6)
+                if self.obj_box.findText(name) < 0:
+                    self.obj_box.addItem(name, (WEV + tname, False))
             for name in implemented(self.shown_text()):   # Implements X: X and its members (VB6)
                 self.obj_box.addItem(name.split(".")[-1], (IMPL + name, False))
         elif m.kind == "Designer" and m.sf is not None and m.sf.root is not None:
@@ -551,6 +608,10 @@ class CodeWindow(QWidget):
                 from . import dhtmlmodel
                 _, kind, tag = tname.split(":", 2)
                 evs = dhtmlmodel.events(kind, tag)
+            if tname and tname.startswith(WEV):         # a WithEvents variable (Phase 67)
+                t = tname[len(WEV):]
+                evs = vbtypes.events(t) or vbtypes.events(t.split(".")[-1]) or \
+                    typelib_events(getattr(self.main, "project", None), t)
             if not evs and tname:
                 evs = uctl_events(tname)
             for ev, params in sorted(evs, key=lambda e: e[0].lower()):
@@ -576,6 +637,8 @@ class CodeWindow(QWidget):
                        "WebItem:") else "Click")
         if (tname or "").startswith("DHTML:"):
             default = {"page": "Load", "window": "onload"}.get(tname.split(":")[1], "onclick")
+        if (tname or "").startswith(WEV) and self.proc_box.findText(default) < 0:   # (its first event)
+            default = self.proc_box.itemText(0) if self.proc_box.count() else ""
         if (tname or "").startswith(IMPL):      # an interface it Implements: its first member (VB6)
             default = self.proc_box.itemText(0) if self.proc_box.count() else ""
         j = self.proc_box.findText(default)

@@ -377,6 +377,9 @@ OWN_TYPELIBS = {
     '{e0e270c2-c0be-11d0-8fe4-00a0c90a6341}': ('msdaosp', 'MSDAOSP'),
     # ... and the OLE DB Errors Type Library (msdaer.dll, oledb32.dll on Windows 7): its HRESULT constants (E_FAIL ...)
     '{c8b522d5-5cf3-11ce-ade5-00aa0044773d}': ('oledberror', 'OLEDBError'),
+    # Phase 67: the Microsoft Message Queue Object Library (mqoa.dll, versions 1.0 to 4.0 share the GUID): Windows'
+    # MSMQ by COM on Windows, the runtime's own queues on Linux (runtime/msmq.c)
+    '{d7d6e071-dccd-11d0-aa4b-0060970debae}': ('msmq', 'MSMQ'),
 }
 _OWN_DOCS = {}
 
@@ -1108,6 +1111,13 @@ def web_so(rt):
     return p if os.path.exists(p) else None
 
 
+def msmq_persist(csrc):
+    """(Phase 67) a program of MSMQ with Persistable classes: MSMQMessage.Body of such an object (runtime/msmq.c) needs
+    the property stream of the forms runtime"""
+    texts = [csrc] + [u for _, u in getattr(csrc, 'units', ())]
+    return any('/* lbvc:msmq */' in t for t in texts) and any('/* lbvc:persist */' in t for t in texts)
+
+
 def uses_forms(csrc, target='linux'):
     """the program needs the forms runtime (Qt): forms, Screen, Clipboard ...; on Linux also the Declares of window
     classes (lbvc:wingui: RegisterClassEx, CreateWindowEx, GetMessage ... of winapi_wnd.inc), which Windows has; on
@@ -1116,6 +1126,8 @@ def uses_forms(csrc, target='linux'):
     marks = ('/* lbvc:forms */', '/* lbvc:d3d11 */') if target == 'win64' else \
         ('/* lbvc:forms */',) if target in TARGETS else ('/* lbvc:forms */', '/* lbvc:wingui */')
     texts = [csrc] + [u for _, u in getattr(csrc, 'units', ())]
+    if target not in TARGETS and msmq_persist(csrc):
+        return True                             # (Phase 67: Body = a Persistable object - propstream.inc of the forms)
     return any(m in t for m in marks for t in texts)
 
 
@@ -1772,6 +1784,8 @@ def build_exe(csrc, out, rt, cc=None, optimize=True, debug_build=False, target='
             else:
                 libs = [fl] + libs + ['-Wl,--disable-new-dtags', '-Wl,-rpath,' + PACKAGE_LIBDIR] + qt_link_flags() + \
                     ['-lstdc++']
+                if msmq_persist(csrc):          # (Phase 67: msmq.c's weak references, made strong for the archive)
+                    libs = ['-Wl,-u,vbf_ps_save_object', '-Wl,-u,vbf_ps_load_object'] + libs
         plugin_host = getattr(csrc, 'plugin_host', False) and not tcc
         if plugin_host:                         # a program that loads plug-ins (probe.c, component.c): all of the
             dl = os.path.join(rt, 'libvbdb.a')  # runtime exported to them - the language, the data, the forms it has

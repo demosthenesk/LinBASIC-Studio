@@ -1,0 +1,145 @@
+typename: IMSMQMessage4
+new message: label= class=-1 prio=3 deliv=0 app=0 ack=0 journal=0 trace=0
+  bodylen=0 body=Byte()[0]
+  id=[0] corr=[0] srcguid={zero}
+  reach=-1 recv=-1 priv=0 auth=0 isauth=Integer:0 isauth2=Boolean:False hash=800E enc=6801
+  senttype=10 sent=Error:Error 0 arrived=Error:Error 0 sidtype=1 sid=array sver=0 msgclass=-1
+  dest=Nothing resp=Nothing admin=Nothing
+  txid=[0] first=Integer:0 last=Integer:0 ext=Byte()[0] conn={zero}
+  lookup=8 sig=Byte()[0] cert=Byte()[0] symkey=Byte()[0] provtype=0 provname=
+== property values
+  ! priority 8: -1072824296 (&HC00E0018) [MSMQMessage] The property value specified is invalid. 
+  ! priority -1: -1072824296 (&HC00E0018) [MSMQMessage] The property value specified is invalid. 
+  ! delivery 2: -1072824296 (&HC00E0018) [MSMQMessage] The property value specified is invalid. 
+  ! label 250: -1072824227 (&HC00E005D) [MSMQMessage] The message label is too long. Its length should be less than or equal to MQ_MAX_MSG_LABEL_LEN. 
+  label len=249
+  corr=[20] 31 32 33 34 35 36 37 38 39 30 31 32 33 34 35 36 37 38 39 30
+  ! corr 10: -1072824296 (&HC00E0018) [MSMQMessage] The property value specified is invalid. 
+  ! corr string: -2147024809 (&H80070057) [MSMQMessage] The parameter is incorrect. 
+  ! ack 99: -1072824296 (&HC00E0018) [MSMQMessage] The property value specified is invalid. 
+  ! journal 7: -1072824296 (&HC00E0018) [MSMQMessage] The property value specified is invalid. 
+  recv=-2
+  resp is qri=True fmt=DIRECT=OS:<M>\private$\lbq67r
+== bodies
+send string: bodylen=26 back=String:Hello MSMQ ст
+send empty string: bodylen=0 back=String:
+send integer: bodylen=2 back=Integer:-2
+send long: bodylen=4 back=Long:70000
+send single: bodylen=4 back=Single:1,5
+send double: bodylen=8 back=Double:-2,25
+send currency: bodylen=8 back=Currency:12,3456
+send date: bodylen=8 back=Date:2025-03-04 13:14:15
+send boolean: bodylen=2 back=Boolean:True
+send byte: bodylen=1 back=Byte:200
+send bytes: bodylen=5 back=Byte()[5] 00 32 64 96 C8
+send no bytes: bodylen=0 back=Byte()[0]
+  ! body= decimal: -2147024809 (&H80070057) [MSMQMessage] The parameter is incorrect. 
+send decimal: bodylen=0 back=Byte()[0]
+send variant array: bodylen=32 back=Byte()[32] 02 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00 02 00 00 00 00 00 00 00 02 00 00 00 00 00 00 00
+send integer array: bodylen=6 back=Byte()[6] 00 00 00 00 00 00
+  ! body= empty: -2147024809 (&H80070057) [MSMQMessage] The parameter is incorrect. 
+send empty: bodylen=0 back=Byte()[0]
+  ! body= null: -2147024809 (&H80070057) [MSMQMessage] The parameter is incorrect. 
+send null: bodylen=0 back=Byte()[0]
+  ! body= collection: -2147467262 (&H80004002) [MSMQMessage] No such interface supported 
+send collection: bodylen=0 back=Byte()[0]
+  ! body= nothing: -2147024809 (&H80070057) [MSMQMessage] The parameter is incorrect. 
+send nothing: bodylen=0 back=Byte()[0]
+  ! body= error: -2147024809 (&H80070057) [MSMQMessage] The parameter is incorrect. 
+send error: bodylen=0 back=Byte()[0]
+== receive the bodies
+got string: bodylen=26 body=String:Hello MSMQ ст vartype=8
+got empty string: bodylen=0 body=String: vartype=8
+got integer: bodylen=2 body=Integer:-2 vartype=2
+got long: bodylen=4 body=Long:70000 vartype=3
+got single: bodylen=4 body=Single:1,5 vartype=4
+got double: bodylen=8 body=Double:-2,25 vartype=5
+got currency: bodylen=8 body=Currency:12,3456 vartype=6
+got date: bodylen=8 body=Date:2025-03-04 13:14:15 vartype=7
+got boolean: bodylen=2 body=Boolean:True vartype=11
+got byte: bodylen=1 body=Byte:200 vartype=17
+got bytes: bodylen=5 body=Byte()[5] 00 32 64 96 C8 vartype=8209
+got no bytes: bodylen=0 body=Byte()[0] vartype=8209
+got decimal: bodylen=0 body=Byte()[0] vartype=8209
+got variant array: bodylen=32 body=Byte()[32] 02 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00 02 00 00 00 00 00 00 00 02 00 00 00 00 00 00 00 vartype=8209
+got integer array: bodylen=6 body=Byte()[6] 00 00 00 00 00 00 vartype=8209
+got empty: bodylen=0 body=Byte()[0] vartype=8209
+got null: bodylen=0 body=Byte()[0] vartype=8209
+got collection: bodylen=0 body=Byte()[0] vartype=8209
+got nothing: bodylen=0 body=Byte()[0] vartype=8209
+got error: bodylen=0 body=Byte()[0] vartype=8209
+empty queue: Nothing
+== all the properties
+after send: label=props class=-1 prio=6 deliv=1 app=1234 ack=0 journal=1 trace=0
+  bodylen=2 body=String:x
+  id=id({guid},n) corr=id({guid},n) srcguid={zero}
+  reach=1800 recv=3600 priv=0 auth=0 isauth=Integer:0 isauth2=Boolean:False hash=800E enc=6801
+  senttype=10 sent=Error:Error 0 arrived=Error:Error 0 sidtype=1 sid=array sver=0 msgclass=-1
+  dest=Nothing resp= admin=Nothing
+  resp.fmt=DIRECT=OS:<M>\private$\lbq67r
+  txid=[0] first=Integer:0 last=Integer:0 ext=Byte()[3] 45 58 54 conn={zero}
+  lookup=8 sig=Byte()[0] cert=Byte()[0] symkey=Byte()[0] provtype=0 provname=
+peeked: label=props class=0 prio=6 deliv=1 app=1234 ack=0 journal=1 trace=0
+  bodylen=2 body=String:x
+  id=id({guid},n) corr=id({guid},n) srcguid={guid}
+  reach=1800 recv=3600 priv=0 auth=0 isauth=Integer:0 isauth2=Boolean:False hash=800E enc=6801
+  senttype=7 sent=Date:now arrived=Date:now sidtype=0 sid=array sver=16 msgclass=0
+  dest=Nothing resp= admin=Nothing
+  resp.fmt=DIRECT=OS:<M>\private$\lbq67r
+  txid=id(zero,0) first=Integer:0 last=Integer:0 ext=Byte()[3] 45 58 54 conn={zero}
+  lookup=8 sig=Byte()[0] cert=Byte()[0] symkey=Byte()[0] provtype=0 provname=
+  corr=[20] 41 42 43 44 45 46 47 48 49 4A 4B 4C 4D 4E 4F 50 51 52 53 54 ext=[3] 45 58 54
+received (dest, no body): label=props class=0 prio=6 deliv=1 app=1234 ack=0 journal=1 trace=0
+  bodylen=0 body=String:
+  id=id({guid},n) corr=id({guid},n) srcguid={guid}
+  reach=1800 recv=3600 priv=0 auth=0 isauth=Integer:0 isauth2=Boolean:False hash=800E enc=6801
+  senttype=7 sent=Date:now arrived=Date:now sidtype=0 sid=array sver=16 msgclass=0
+  dest= resp= admin=Nothing
+  dest.fmt=DIRECT=OS:<M>\private$\lbq67m dest.path=<M>\private$\lbq67m
+  resp.fmt=DIRECT=OS:<M>\private$\lbq67r
+  txid=id(zero,0) first=Integer:0 last=Integer:0 ext=Byte()[3] 45 58 54 conn={zero}
+  lookup=8 sig=Byte()[0] cert=Byte()[0] symkey=Byte()[0] provtype=0 provname=
+== order and cursor
+  ! fresh handle peeknext: -1072824292 (&HC00E001C) [MSMQQueue] The MQ_ACTION_PEEK_NEXT value specified for MQReceiveMessage cannot be used with the current cursor position. 
+fresh handle peeknext: Nothing
+  ! fresh handle peeknext 2: -1072824292 (&HC00E001C) [MSMQQueue] The MQ_ACTION_PEEK_NEXT value specified for MQReceiveMessage cannot be used with the current cursor position. 
+fresh handle receivecurrent: m6
+peek: m6
+peekcurrent (first): m6
+peeknext: m3
+peekcurrent: m3
+receivecurrent: m3
+peekcurrent after receivecurrent: m5
+peeknext: m1
+peeknext after reset: <IMSMQMessage4> m1
+peekcurrent after reset: m6
+receivecurrent: m6
+other handle peekcurrent: m5
+receive: m5
+  ! other handle peekcurrent of a received message: -1072824291 (&HC00E001D) [MSMQQueue] The message at which the cursor is currently pointing was removed from the queue by another process or by another call to MQReceiveMessage without the use of this cursor. 
+  ! other handle receivecurrent of a received message: -1072824291 (&HC00E001D) [MSMQQueue] The message at which the cursor is currently pointing was removed from the queue by another process or by another call to MQReceiveMessage without the use of this cursor. 
+  -> <IMSMQMessage4>
+  -> label: m1
+  ! walk: -1072824292 (&HC00E001C) [MSMQQueue] The MQ_ACTION_PEEK_NEXT value specified for MQReceiveMessage cannot be used with the current cursor position. 
+  ! peeknext at end: -1072824292 (&HC00E001C) [MSMQQueue] The MQ_ACTION_PEEK_NEXT value specified for MQReceiveMessage cannot be used with the current cursor position. 
+  at end: Nothing
+  at end: <IMSMQMessage4>
+  at end label: m1
+drain: m1
+drain: m2
+drain: m4
+== timeouts
+receive 700: Nothing waited>=0.6s=True
+  ! receive 'abc': 13 (&HD) [MMsg67] Type mismatch
+== access
+  ! receive from a send handle: -1072824283 (&HC00E0025) [MSMQQueue] Access is denied. 
+  ! peek from a send handle: -1072824283 (&HC00E0025) [MSMQQueue] Access is denied. 
+  ! send to a receive handle: -1072824283 (&HC00E0025) [MSMQMessage] Access is denied. 
+  ! receive from a peek handle: -1072824283 (&HC00E0025) [MSMQQueue] Access is denied. 
+peek handle peek: x
+  ! send to a closed queue: -1072824313 (&HC00E0007) [MSMQMessage] An invalid handle was passed to a function. 
+  ! receive from a closed queue: -1072824313 (&HC00E0007) [MSMQQueue] An invalid handle was passed to a function. 
+  ! send to Nothing: -2147024809 (&H80070057) [MSMQMessage] The parameter is incorrect. 
+  ! send to a queueinfo: -2147024809 (&H80070057) [MSMQMessage] The parameter is incorrect. 
+  ! send to a collection: -2147024809 (&H80070057) [MSMQMessage] The parameter is incorrect. 
+done

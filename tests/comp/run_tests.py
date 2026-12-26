@@ -56,6 +56,7 @@ def main():
         exe = build_exe(csrc, os.path.join(exe_dir, 'prog'), rt, target=target) or os.path.join(exe_dir, 'prog')
         env = oracle_env()
         env.setdefault('LINBASIC_DTC_LOG', os.path.join(work, 'dtc'))   # (Phase 54: the coordinator's log, not the user's)
+        env.setdefault('LINBASIC_MSMQ_DIR', os.path.join(work, 'msmq'))   # (Phase 67: the queues of the test, not the user's)
         cmd = [exe]
         if target != 'linux':
             cmd = ['xvfb-run', '-a', '-s', '-screen 0 1024x768x24', 'wine', exe]

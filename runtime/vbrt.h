@@ -1222,6 +1222,20 @@ const vb_class *vb_dx_class(void);         /* DxVBLib.DirectX7 (forms runtime) *
 const vb_class *vb_dx8_class(void);        /* DxVBLibA.DirectX8 (forms runtime, Phase 20) */
 const vb_class *vb_d3dx8_class(void);      /* DxVBLibA.D3DX8 */
 const vb_class *vb_vbs_sc_class(void);     /* MSScriptControl.ScriptControl: the runtime's own (vbscript.c, task #57) */
+/* Phase 67: the Microsoft Message Queue Object Library of the runtime on Linux (msmq.c; Windows: MSMQ by COM) */
+const vb_class *vb_msmq_qinfo_class(void);
+const vb_class *vb_msmq_qinfos_class(void);
+const vb_class *vb_msmq_query_class(void);
+const vb_class *vb_msmq_queue_class(void);
+const vb_class *vb_msmq_msg_class(void);
+const vb_class *vb_msmq_event_class(void);
+const vb_class *vb_msmq_tx_class(void);
+const vb_class *vb_msmq_disp_class(void);
+const vb_class *vb_msmq_cdisp_class(void);
+const vb_class *vb_msmq_app_class(void);
+const vb_class *vb_msmq_mgmt_class(void);
+const vb_class *vb_msmq_dest_class(void);
+const vb_class *vb_msmq_nocreate_class(void);
 vb_i32 vb_com_err_of_hr(vb_i32 hr);        /* the number of Err for an HRESULT (E_INVALIDARG: 5 ...), as VB6 */
 void vb_com_raise_hr(vb_i32 hr);           /* the error of VB6 for a failed HRESULT, without IErrorInfo */
 extern VB_IMPORT vb_i32 vb_lastdllerr;                     /* Err.LastDllError */

@@ -1,0 +1,40 @@
+== sends without a dispenser
+  ! tx queue, 7: -2147024809 (&H80070057) [MSMQMessage] The parameter is incorrect. 
+  ! tx queue, 'abc': -2147024809 (&H80070057) [MSMQMessage] The parameter is incorrect. 
+tx queue: 1 tx single
+non-tx queue: 1 nt default
+== dispenser
+typename: IMSMQTransactionDispenser3
+typename: IMSMQTransaction3 transaction<>0=True
+before abort: 1 tx single
+after abort: 1 tx single
+  ! commit after abort: -1072824239 (&HC00E0051) [MSMQTransaction] The transaction's operation sequence is incorrect. 
+  ! abort again: -1072824239 (&HC00E0051) [MSMQTransaction] The transaction's operation sequence is incorrect. 
+  ! send in an ended transaction: -1072824239 (&HC00E0051) [MSMQMessage] The transaction's operation sequence is incorrect. 
+after commit: 4 tx single c1 c2 c3
+  ! commit again: -1072824239 (&HC00E0051) [MSMQTransaction] The transaction's operation sequence is incorrect. 
+== two transactions
+x/y: 7 tx single c1 c2 c3 y1 x1 x2
+== receive
+first: tx single first=Integer:1 last=Integer:1 first2=Boolean:True txid=id({guid},n)
+received: <IMSMQMessage4>
+  tx single
+  c1
+  c2 first=0 last=0
+left: 4 c3 y1 x1 x2
+  in t: c3 first=0 last=1
+  in t: y1 first=1 last=1
+during t: 2 x1 x2
+after abort: 4 c3 y1 x1 x2
+  in t: c3 first=0 last=1
+  in t: y1 first=1 last=1
+  in t: x1 first=1 last=0
+after commit: 1 x2
+  current in t: x2
+== non-transactional queue
+  ! receive from non-tx in t: -1072824240 (&HC00E0050) [MSMQQueue] An attempted action cannot be performed within a transaction. 
+  nt default txid=id(zero,0) first=0
+== coordinated dispenser
+typename: IMSMQCoordinatedTransactionDispenser3
+after dtc commit: 2 x2 dtc1
+done

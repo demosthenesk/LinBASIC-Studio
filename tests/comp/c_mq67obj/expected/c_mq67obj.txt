@@ -1,0 +1,13 @@
+log before: init;
+log after Body=: init;write; bodylen=116 body is p=False
+log after send: init;write;
+got point bodylen=116 vartype=9 typename=CPoint
+  X=7 Y=2,5 Name=first point log=read;
+  again: log=read; same=False
+  ! body = not persistable: -2147467262 (&H80004002) [MSMQMessage] No such interface supported 
+  bodylen=0
+recordset bodylen>0=True
+recordset back: Recordset count=2
+  1 one
+  2 two
+done

@@ -60,10 +60,16 @@ def lookup(v):
             txt = t[key].get(str(v))
             if txt:
                 out.append((name, str(v), txt))
+        if "%08X" % v in t.get("msmq", {}):     # (MQ_INFORMATION_*: 0x400Exxxx)
+            name, txt = t["msmq"]["%08X" % v]
+            out.append(("MSMQ", "0x%08X (%s)" % (v, name), txt))
         return out
     h = "%08X" % v
     if h in t["hresult"]:
         out.append(("HRESULT", "0x" + h, t["hresult"][h]))
+    if h in t.get("msmq", {}):                  # (Phase 67) MQ_ERROR_* of the Message Queue Object Library
+        name, txt = t["msmq"][h]
+        out.append(("MSMQ", "0x%s (%s)" % (h, name), txt))
     fac, code = (v >> 16) & 0x1FFF, v & 0xFFFF
     if fac == 7:
         txt = t["win32"].get(str(code))

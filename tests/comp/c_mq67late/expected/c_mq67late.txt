@@ -1,0 +1,33 @@
+MSMQ.MSMQQueueInfo: IMSMQQueueInfo4
+MSMQ.MSMQQueueInfo.1: IMSMQQueueInfo4
+MSMQ.MSMQMessage: IMSMQMessage4
+MSMQ.MSMQQuery: IMSMQQuery4
+MSMQ.MSMQEvent: MSMQEvent
+MSMQ.MSMQQueue: IMSMQQueue4
+MSMQ.MSMQQueueInfos: IMSMQQueueInfos4
+MSMQ.MSMQTransaction: IMSMQTransaction3
+MSMQ.MSMQTransactionDispenser: IMSMQTransactionDispenser3
+MSMQ.MSMQCoordinatedTransactionDispenser: IMSMQCoordinatedTransactionDispenser3
+MSMQ.MSMQApplication: IMSMQApplication3
+MSMQ.MSMQManagement: IMSMQOutgoingQueueManagement
+  ! CreateObject MSMQ.MSMQQueueManagement: 429 (&H1AD) [MLate67] ActiveX component can't create object
+  ! CreateObject MSMQ.MSMQOutgoingQueueManagement: 429 (&H1AD) [MLate67] ActiveX component can't create object
+MSMQ.MSMQDestination: IMSMQDestination
+  ! CreateObject MSMQ.MSMQCollection: 429 (&H1AD) [MLate67] ActiveX component can't create object
+typeof MSMQQueueInfo=True IMSMQQueueInfo=True IMSMQQueueInfo3=True MSMQMessage=False
+got l1 Integer:42 default member=<IMSMQMessage4>
+  ! receive bogus named: 448 (&H1C0) [MLate67] Named argument not found
+got l1
+q default member: True
+app: version 4.1 build>0=True ds=Boolean:False connected=Boolean:True machine=<M>
+private queues: Variant()
+  <M>\private$\lbq67l
+active queues: Variant()
+dss=
+  ! DirectoryServiceServer: 458 (&H1CA) [MLate67] Variable uses an Automation type not supported in Visual Basic
+  ! MachineNameOfMachineId: -1072824214 (&HC00E006A) [MSMQApplication] This operation is not supported for Message Queuing installed in workgroup mode. 
+  ! RegisterCertificate: -1072824214 (&HC00E006A) [MSMQApplication] This operation is not supported for Message Queuing installed in workgroup mode. 
+  ! count before init: -1072824172 (&HC00E0094) [MSMQManagement] The MSMQManagement object must be initialized before it is used. 
+mgmt: count=0 type=1 local=Boolean:True tx=1 foreign=1 bytes=(VS error 458) fmt=DIRECT=OS:<M>\private$\lbq67l
+qmgmt: count=0 jcount=0 jbytes=(VS error 458)
+done

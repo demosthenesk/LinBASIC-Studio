@@ -586,6 +586,10 @@ static void raise_com(HRESULT hr, EXCEPINFO *ei)
             b = 0;
             if (SUCCEEDED(IErrorInfo_GetSource(e, &b)) && b) { src = vbs_of(b); ole.SysFreeString(b); has = 1; }
             IErrorInfo_Release(e);
+            /* (Phase 67) an HRESULT of Windows with the server's error information keeps its number, as with an
+               EXCEPINFO: mqoa.dll's E_INVALIDARG / E_NOINTERFACE are -2147024809 / -2147467262 in VB6 (oracle
+               VB-TESTS/DEV-67 m_msg), not 5 / 430; VB's own numbers (FACILITY_CONTROL) are their low word */
+            if (has && desc.len) num = ((vb_u32)hr & 0xFFFF0000u) == 0x800A0000u ? (vb_i32)(hr & 0xFFFF) : (vb_i32)hr;
         }
     }
     if (!has && num == (vb_i32)eff && method_txt) {   /* an Invoke: "Method '..' of object '..' failed" */
@@ -610,6 +614,19 @@ static void raise_com(HRESULT hr, EXCEPINFO *ei)
     if (has) vb_raise_full_keep(num, src, desc);
     else vb_raise(num);
     vb_release(m);
+}
+
+/* (Phase 67) DoEvents of a program without forms: the messages of the thread's windows, as VB6's DoEvents - the hidden
+   window of mqoa.dll's MSMQEvent (Arrived / ArrivedError) and of other COM objects of the apartment; the forms runtime
+   pumps them in its own loop first */
+void vb_com_pump(void)
+{
+    MSG m;
+    for (int n = 0; n < 256 && PeekMessageW(&m, 0, 0, 0, PM_REMOVE); n++) {
+        if (m.message == WM_QUIT) { PostQuitMessage((int)m.wParam); break; }
+        TranslateMessage(&m);
+        DispatchMessageW(&m);
+    }
 }
 
 /* the error of a late-bound call (IDispatch::GetIDsOfNames / Invoke) as VB6 makes it: comerr.inc (vb6_disp_err),
@@ -825,7 +842,8 @@ static vbvar from_variant(VARIANT *in)
     case VT_UI2: return vb_v_l(in->uiVal);
     case VT_UI4: case VT_UINT: return in->ulVal <= 0x7FFFFFFFu ? vb_v_l((vb_i32)in->ulVal) : vb_v_d((double)in->ulVal);
     case VT_I8: return vb_v_ll(in->llVal);   /* (a LongLong: Phase 20.14) */
-    case VT_UI8: return in->ullVal <= 0x7FFFFFFFull ? vb_v_l((vb_i32)in->ullVal) : vb_v_d((double)in->ullVal);
+    case VT_UI8: { vbvar r = vb_v_empty(); r.vt = VT_UI8; r.u.ll = (vb_i64)in->ullVal; return r; }   /* (kept: a use is
+                                                 458, as VB6 - MSMQ's BytesInQueue, Phase 67) */
     case VT_ERROR: { vbvar r = vb_v_empty(); r.vt = VT_ERROR; r.u.l = in->scode; return r; }
     case VT_BSTR: return vb_v_s(vbs_of(in->bstrVal));
     case VT_DECIMAL: {

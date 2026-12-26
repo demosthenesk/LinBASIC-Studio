@@ -14688,13 +14688,71 @@ def t_osp66(d):
     done(w)
 
 
+def t_msmq67(d):
+    """Phase 67: the Microsoft Message Queue 4.0 Object Library - the runtime's own (no file of it on the computer):
+    in References (not MISSING), IntelliSense and the Object Browser have its classes, members and constants; the code
+    window of a class with WithEvents ev As MSMQEvent lists Arrived / ArrivedError and writes VB6's headers"""
+    pdir = os.path.join(d, "p")
+    os.makedirs(pdir)
+    vbp = os.path.join(pdir, "Mq.vbp")
+    with open(vbp, "w", encoding="cp1252", newline="\r\n") as f:
+        f.write("Type=Exe\nReference=*\\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\\Windows\\system32\\"
+                "stdole2.tlb#OLE Automation\nReference=*\\G{D7D6E071-DCCD-11D0-AA4B-0060970DEBAE}#4.0#0#C:\\Windows\\"
+                "system32\\mqoa.tlb#Microsoft Message Queue 4.0 Object Library\nClass=CListen; CListen.cls\n"
+                "Startup=\"Sub Main\"\nName=\"MqIde\"\n")
+    with open(os.path.join(pdir, "CListen.cls"), "w", encoding="cp1252", newline="\r\n") as f:
+        f.write("VERSION 1.0 CLASS\nBEGIN\n  MultiUse = -1  'True\nEND\nAttribute VB_Name = \"CListen\"\n"
+                "Option Explicit\nPrivate WithEvents ev As MSMQEvent\n")
+    w = MainWindow()
+    w.open_project(vbp)
+    from lbstudio.references import ReferencesDialog
+    dlg = ReferencesDialog(w, w.project, w.group)
+    x = next(i for i in dlg.items if i["desc"] == "Microsoft Message Queue 4.0 Object Library")
+    assert x["checked"] and not x.get("missing"), x
+    from lbstudio.intellisense import IntelliSense
+    eng = IntelliSense(w.project)
+    assert "MSMQ" in eng.tl.libs, sorted(eng.tl.libs)
+    names = {m.name for m in eng.tl.members("MSMQ.MSMQQueue")}
+    assert {"Receive", "Peek", "PeekNext", "PeekCurrent", "ReceiveCurrent", "EnableNotification", "Reset", "Close",
+            "IsOpen2", "Handle", "Purge"} <= names and "IsOpen" not in names, sorted(names)
+    names = {m.name for m in eng.tl.members("MSMQ.MSMQMessage")}
+    assert {"Body", "Label", "Priority", "Delivery", "AppSpecific", "CorrelationId", "ResponseQueueInfo", "Ack",
+            "Journal", "MaxTimeToReachQueue", "MaxTimeToReceive", "Send"} <= names, sorted(names)
+    ob = w.object_browser()
+    assert "MSMQ" in ob.library_names(), ob.library_names()
+    assert ob.set_library("MSMQ")
+    assert {"MSMQQueueInfo", "MSMQQueue", "MSMQMessage", "MSMQEvent", "MSMQQuery", "MSMQTransactionDispenser",
+            "MSMQCoordinatedTransactionDispenser", "MSMQApplication", "MQACCESS", "MQSHARE", "MQERROR",
+            "MQMSGCURSOR"} <= set(ob.class_names()), ob.class_names()
+    assert ob.select_class("MQERROR") and ob.select_member("MQ_ERROR_IO_TIMEOUT"), ob.member_names()
+    assert ob.details_text().replace("\xa0", " ").splitlines()[0] == "Const MQ_ERROR_IO_TIMEOUT = -1072824293 (&HC00E001B)" \
+        or ob.details_text().replace("\xa0", " ").splitlines()[0].startswith("Const MQ_ERROR_IO_TIMEOUT = "), ob.details_text()
+    assert ob.select_class("MQACCESS") and ob.select_member("MQ_PEEK_ACCESS")
+    assert ob.details_text().replace("\xa0", " ").splitlines()[0] == "Const MQ_PEEK_ACCESS = 32 (&H20)" or \
+        ob.details_text().replace("\xa0", " ").splitlines()[0].startswith("Const MQ_PEEK_ACCESS = 32"), ob.details_text()
+    cw = w.open_code(w.project.module("CListen"))
+    objs = [cw.obj_box.itemText(i) for i in range(cw.obj_box.count())]
+    assert "ev" in objs, objs
+    cw._fill_procs("ev")
+    procs = [cw.proc_box.itemText(k) for k in range(cw.proc_box.count())]
+    assert procs == ["Arrived", "ArrivedError"], procs
+    cw.obj_box.setCurrentIndex(objs.index("ev"))
+    cw._object_chosen(objs.index("ev"))         # VB6: the first event
+    cw._proc_chosen(procs.index("ArrivedError"))
+    text = cw.shown_text()
+    for head in ("Private Sub ev_Arrived(ByVal Queue As Object, ByVal Cursor As Long)",
+                 "Private Sub ev_ArrivedError(ByVal Queue As Object, ByVal ErrorCode As Long, ByVal Cursor As Long)"):
+        assert head in text, (head, text)
+    done(w)
+
+
 TESTS = {"t_tsql64": t_tsql64, "t_tsql64s": t_tsql64s, "t_tsql64d": t_tsql64d, "t_tsql64r": t_tsql64r, "t_tsql64e": t_tsql64e, "t_cmdbars3p": t_cmdbars3p, "t_smartind3pw": t_smartind3pw, "t_codewin63c": t_codewin63c, "t_vb4ev63cw": t_vb4ev63cw, "t_dispid63c": t_dispid63c, "t_vb4tpl63c": t_vb4tpl63c, "t_comaddin63bw": t_comaddin63bw, "t_codemodule63b": t_codemodule63b, "t_addins63b": t_addins63b, "t_comaddin63": t_comaddin63, "t_members63": t_members63, "t_comaddin63w": t_comaddin63w, "t_msaddins63w": t_msaddins63w, "t_frx62": t_frx62, "t_ax62w": t_ax62w, "t_axreg62w": t_axreg62w, "t_dhtml61": t_dhtml61, "t_dhtml61w": t_dhtml61w, "t_udoc61w": t_udoc61w, "t_dhtml61w64": t_dhtml61w64, "t_vcm60": t_vcm60, "t_vcm60b": t_vcm60b, "t_vmod60": t_vmod60, "t_vmod60b": t_vmod60b, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir,
          "t_spy45": t_spy45, "t_testcont45": t_testcont45, "t_errlook45": t_errlook45, "t_imgedit45": t_imgedit45,
          "t_appicon47": t_appicon47, "t_diskwatch": t_diskwatch, "t_paths_mr": t_paths_mr,
-         "t_lickey": t_lickey, "t_remote65": t_remote65, "t_automgr65": t_automgr65, "t_osp66": t_osp66}
+         "t_lickey": t_lickey, "t_remote65": t_remote65, "t_automgr65": t_automgr65, "t_osp66": t_osp66, "t_msmq67": t_msmq67}
 
 
 def main():

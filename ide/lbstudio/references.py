@@ -22,7 +22,10 @@ OWN_LIBS = [("{2A005C00-A5DE-11CF-9E66-00AA00A3F464}", "1.0", "comsvcs.dll", "CO
             ("{E1211242-8E94-11D1-8808-00C04FC2C603}", "1.0", "dx8vb.dll", "DirectX 8 for Visual Basic Type Library"),
             # Phase 66: OLEDBSimpleProvider for Implements, the provider MSDAOSP of the runtime's ADO
             ("{E0E270C2-C0BE-11D0-8FE4-00A0C90A6341}", "1.5", "simpdata.tlb", "Microsoft OLE DB Simple Provider 1.5 Library"),
-            ("{C8B522D5-5CF3-11CE-ADE5-00AA0044773D}", "1.0", "oledb32.dll", "OLE DB Errors Type Library")]
+            ("{C8B522D5-5CF3-11CE-ADE5-00AA0044773D}", "1.0", "oledb32.dll", "OLE DB Errors Type Library"),
+            # Phase 67: the Message Queue Object Library - the runtime's queues on Linux, Windows' MSMQ by COM (the
+            # file Windows 7 registers for version 4.0)
+            ("{D7D6E071-DCCD-11D0-AA4B-0060970DEBAE}", "4.0", "mqoa.tlb", "Microsoft Message Queue 4.0 Object Library")]
 OWN_LCID = {"{E0E270C2-C0BE-11D0-8FE4-00A0C90A6341}": "409"}   # (the lcid VB6 writes in the Reference line)
 
 OWN_GUIDS = {g for g, _v, _f, _d in OWN_LIBS} | {"{74C08640-CEDB-11CF-8B49-00AA00B8A790}",
