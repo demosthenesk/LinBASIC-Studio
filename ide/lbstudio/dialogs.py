@@ -280,6 +280,15 @@ class OptionsDialog(QDialog):
         self.dhtml_ie.setToolTip("The pages of DHTML Applications are saved, and their elements' properties listed, as "
                                  "VB6's DHTML Page Designer does with this Internet Explorer on the computer")
         f.addRow("DHTML Page Designer:", self.dhtml_ie)
+        # Phase 68: the Visual Component Manager writes VB6's own repository only when this allows it
+        self.vcm_mdb_write = QCheckBox("Visual Component Manager: write to VB6's VCM.MDB")
+        self.vcm_mdb_write.setChecked(bool(S["vcm_mdb_write"]))
+        self.vcm_mdb_write.setToolTip("Off: a VB6 repository (VCM.MDB) opened in the Visual Component Manager is "
+                                      "read-only. On: it is written as VB6's VCM writes it, each change as one "
+                                      "transaction, with a copy of the file in the folder vcm-backups of the "
+                                      "settings before the first change of each session. Repositories already "
+                                      "open follow the setting when they are opened again.")
+        f.addRow(self.vcm_mdb_write)
         self.theme = QComboBox()
         self.theme.addItems(["system", "light", "dark"])     # system: as Ubuntu / Windows is
         self.theme.setCurrentText(S["dark_mode"] if S["dark_mode"] in ("system", "light", "dark") else "system")
@@ -425,6 +434,7 @@ class OptionsDialog(QDialog):
         S["run_save"] = next(n for n, rb in enumerate(self.run_save) if rb.isChecked())
         S["watch_files"] = self.watch_files.isChecked()
         S["dhtml_ie"] = self.dhtml_ie.currentData()
+        S["vcm_mdb_write"] = self.vcm_mdb_write.isChecked()
         from .templdlg import KINDS
         for kind, cb in self.show_tpl.items():
             S[KINDS[kind][5]] = not cb.isChecked()

@@ -14746,13 +14746,244 @@ def t_msmq67(d):
     done(w)
 
 
+
+def t_vcm68(d):
+    """Phase 68: the Visual Component Manager writes VB6's VCM.MDB (a repository of our own in its shape, made by the
+    runtime's DAO: tests/ide/vcm68/minirepo.py): read-only by default; with Tools > Options' setting each action is one
+    transaction of the runtime's Jet (lbdbinfo -jet-edit) with a backup before the first write: New Folder, Rename,
+    Publish (rows, cabinet), Properties (a keyword no item has deleted), Copy / Cut / Paste, Add to project (Usage
+    Count), Delete, Delete Folder; a file another program has open exclusively is not written; a failed transaction
+    leaves the file as it was; items go .lbvcm -> VCM.MDB and back through the VCM window; with the oracle there
+    (VB-TESTS/DEV-68), the rows of its ten actions = VB6's VCM's"""
+    import shutil
+    import subprocess
+    sys.path.insert(0, os.path.join(HERE, "vcm68"))
+    import minirepo
+    from lbstudio import vcmrepo as R, vcmmdb as M, rtobj
+    from lbstudio.jetlite import JetFile
+    mdb = os.path.join(d, "VCM.MDB")
+    minirepo.make(mdb)
+    for x in (mdb + ".lbdb", mdb + ".lbdb-journal"):
+        if os.path.exists(x):
+            os.remove(x)
+    orig = open(mdb, "rb").read()
+    rows = lambda t: list(JetFile(mdb).rows(t))
+    # ---- read-only by default (as Phase 60)
+    r = R.open_repository(mdb)
+    assert r.read_only and [r.folder_name(f) for f in r.subfolders(r.root())] == ["COM Servers", "HTML", "Visual Basic"]
+    assert r.keywords() == ["Basic", "Project"], r.keywords()
+    try:
+        r.new_folder(r.root(), "x")
+        raise AssertionError("a read-only VCM.MDB was written")
+    except R.RepoError:
+        pass
+    assert open(mdb, "rb").read() == orig
+    # ---- writable: New Folder (a new site, numbers 1, 3 ...; the top folder hangs from VisualComponentManager98)
+    bdir = os.path.join(d, "backups")
+    r = R.open_repository(mdb, True, bdir)
+    assert not r.read_only
+    fid = r.new_folder(r.root(), "LinBASIC 68")
+    assert r.backup and os.path.dirname(r.backup) == bdir and open(r.backup, "rb").read() == orig
+    sites = rows("RTblSites")
+    assert len(sites) == 18 and max(s["SiteID"] for s in sites) == 0x11
+    fo = r.foid[fid]
+    assert fo == "1100000001000000", fo
+    rel = [x for x in rows("RTblRelships") if x["DstID"].hex() == fo]
+    assert len(rel) == 1 and rel[0]["OrgID"].hex() == M.ROOT and rel[0]["RelTypeID"].hex() == M.R_TOP
+    assert rel[0]["DstName"] == "LinBASIC 68" and rel[0]["Z_RelFlags_Z"] == 2
+    ver = [x for x in rows("RTblVersions") if x["IntID"].hex() == fo][0]
+    assert ver["VerIntID"].hex() == "1100000002000000" and ver["TypeID"].hex() == M.FOLDER
+    assert not [x for x in os.listdir(d) if x.endswith((".lbnew", ".lbdb-lock"))], os.listdir(d)
+    # ---- Publish: the item, its own type object, a new keyword, the files (ordered), the container and its cabinet
+    src = os.path.join(d, "src")
+    os.makedirs(src)
+    bas, txt = os.path.join(src, "Module1.bas"), os.path.join(src, "Notes68.txt")
+    with open(bas, "wb") as f:
+        f.write(b'Attribute VB_Name = "Module1"\r\nOption Explicit\r\n\r\nPublic Sub Hello68()\r\nEnd Sub\r\n')
+    with open(txt, "wb") as f:
+        f.write(b"Notes of Phase 68\r\n" * 3000)            # (more than one block of 32 KB)
+    iid = r.publish(fid, "LBModule", "VB Module Template", [bas, txt], "LinBASIC", "A module of Phase 68.",
+                    ["Basic", "LB68"], has_source=True)
+    m = M.VcmMdb(mdb).load()
+    io = r.ioid[iid]
+    assert io == "1100000003000000" and m.types[io] == "0d0000003d270000", (io, m.types.get(io))
+    tobj = m.out(io, M.R_TYPE)
+    assert len(tobj) == 1 and m.names[tobj[0]] == "VB Module Template" and m.types[tobj[0]] == M.TYPEOBJ
+    files = m.out(io, M.R_FILE)
+    assert [m.row("GenSurrogate", f)["URL"] for f in files] == ["Module1.bas", "Notes68.txt"]
+    assert [x["Z_RelFlags_Z"] for x in m.rels if x["OrgID"] == io and x["RelTypeID"] == M.R_FILE] .count(1) == 2
+    cf = m.row("VcmComponentContainerFile", files[0])
+    assert cf["SourceFileName"] == "Module1.bas" and cf["SourcePath"] == os.path.abspath(bas) and cf["InstallationType"] == ""
+    pub = m.row("VcmPublish", io)
+    assert pub["DatePublished"] == M.ole_date() and pub["UsageCount"] == 0 and pub["HasSourceCode"] == 1
+    assert m.row("RTblSumInfo", io)["ShortDesc"] == "A module of Phase 68." and m.row("RTblSumInfo", io)["Author"] == "LinBASIC"
+    kw = m.keyword_id("LB68")
+    assert kw and kw in m.out(m.keyword_folder(), "0100000022000000") and kw in m.out(io, M.R_KEYWORD)
+    r2 = R.open_repository(mdb)
+    it = r2.items(r2.find_folder("LinBASIC 68"))[0]
+    assert (it.name, it.type, it.keywords, it.files, it.author, it.description, it.has_source) == (
+        "LBModule", "VB Module Template", ["Basic", "LB68"], ["Module1.bas", "Notes68.txt"], "LinBASIC",
+        "A module of Phase 68.", 1), vars(it)
+    out = r2.extract(it.id, os.path.join(d, "out1"))
+    assert [open(p, "rb").read() for p in out] == [open(bas, "rb").read(), open(txt, "rb").read()]
+    # ---- Properties: the description, a keyword taken away (no other item has it: deleted), Rename
+    r.update_item(iid, description="Edited.", keywords=["Basic"], annotations="26/12/2026:LinBASIC\r\nNote\r\n")
+    m = M.VcmMdb(mdb).load()
+    assert m.keyword_id("LB68") is None and "LB68" not in m.names.values()
+    assert m.row("RTblSumInfo", io)["ShortDesc"] == "Edited."
+    assert m.row("VcmPublish", io)["UserAnnotations"] == "26/12/2026:LinBASIC\r\nNote\r\n"
+    r.update_item(iid, name="LBMod2")
+    assert [x["DstName"] for x in rows("RTblRelships") if x["DstID"].hex() == io and x["DstName"]] == ["LBMod2"]
+    # ---- Copy / Paste (VB6: no SourcePath, RepublishedByAuthor ""), Cut / Paste (a copy, then the delete), Usage Count
+    html, com = r.find_folder("HTML"), r.find_folder("COM Servers")
+    nid = r.copy_item(iid, html)
+    m = M.VcmMdb(mdb).load()
+    no = r.ioid[nid]
+    assert m.row("VcmComponentContainerFile", m.out(no, M.R_FILE)[0])["SourcePath"] is None
+    assert m.row("VcmPublish", no)["RepublishedByAuthor"] == ""
+    old = no
+    r.move_item(nid, com)
+    m = M.VcmMdb(mdb).load()
+    assert r.ioid[nid] != old and old not in m.names and m.parent_of(r.ioid[nid]) == r.foid[com]
+    r2 = R.open_repository(mdb)
+    assert [i.name for i in r2.items(r2.find_folder("COM Servers"))] == ["LBMod2"] and not r2.items(r2.find_folder("HTML"))
+    it2 = r2.items(r2.find_folder("COM Servers"))[0]
+    assert it2.files == ["Module1.bas", "Notes68.txt"] and it2.description == "Edited."
+    r.used(iid)
+    assert M.VcmMdb(mdb).load().row("VcmPublish", io)["UsageCount"] == 1
+    r.delete_item(nid)
+    r2 = R.open_repository(mdb)
+    assert not r2.items(r2.find_folder("COM Servers"))
+    # ---- held by another program (the exclusive Open of the runtime's DAO): not written, the file unchanged
+    before = open(mdb, "rb").read()
+    srv = rtobj.Server()
+    try:
+        db = srv.create("DAO.DBEngine.36").call("OpenDatabase", mdb, True)
+        try:
+            r.new_folder(r.root(), "Not written")
+            raise AssertionError("written while another program had it exclusively")
+        except R.RepoError as e:
+            assert "exclusively" in str(e) or "already in use" in str(e), str(e)
+        db.call("Close")
+    finally:
+        srv.close()
+    for x in (mdb + ".lbdb", mdb + ".lbdb-journal"):
+        if os.path.exists(x):
+            os.remove(x)
+    assert open(mdb, "rb").read() == before
+    assert "Not written" not in [r.folder_name(f) for f in r.subfolders(r.root())]
+    # ---- a transaction that fails (a row that is not there) leaves the file as it was
+    ops = os.path.join(d, "bad.ops")
+    with open(ops, "w") as f:
+        f.write("T RTblNamedObj\nU #1 IntID=x%s | Name=t%s\nD #1 IntID=x0000000000000000\n" % (io, "x".encode().hex()))
+    p = subprocess.run([M.tool(), "-jet-edit", mdb, ops], capture_output=True, text=True)
+    assert p.returncode == 1 and "0 rows of RTblNamedObj match, not 1" in p.stderr, p.stderr
+    assert open(mdb, "rb").read() == before
+    # ---- Rename / Delete of the folder (with its item)
+    r.rename_folder(fid, "LB 68")
+    assert M.VcmMdb(mdb).load().names[fo] == "LB 68"
+    r.delete_folder(fid)
+    m = M.VcmMdb(mdb).load()
+    assert fo not in m.names and io not in m.names and not m.row("VcmPublish", io)
+    # ---- the VCM window: Tools > Options allows it; items .lbvcm -> VCM.MDB and back
+    from lbstudio import paths
+    lpath = os.path.join(paths.config_dir(), "vcm.lbvcm")
+    had_local = os.path.exists(lpath)
+    w = MainWindow()
+    w._vcm_quiet = True
+    saved = {k: w.S[k] for k in ("vcm_templates_asked", "vcm_repositories", "vcm_mdb_write")}
+    from lbstudio.dialogs import OptionsDialog
+    od = OptionsDialog(w)                       # Tools > Options: the setting (off by default)
+    assert od.vcm_mdb_write.text() == "Visual Component Manager: write to VB6's VCM.MDB"
+    assert not od.vcm_mdb_write.isChecked()
+    od.vcm_mdb_write.setChecked(True)
+    od._ok()
+    assert w.S["vcm_mdb_write"] is True
+    v = w.show_vcm()
+    rr = v.open_repository(mdb)
+    assert rr is not None and not rr.read_only
+    local = v.repos[0]
+    lf = local.find_folder("Visual Basic", "Templates", "Modules")
+    lid = local.publish(lf, "LocalMod68", "VB Module Template", [bas], "me", "From the Local Database.", ["Basic"],
+                        has_source=True)
+    v.clip = ("copy", local, "item", lid)
+    assert v.select_folder("Visual Basic", "Projects", repo=rr)
+    v.paste()
+    r2 = R.open_repository(mdb)
+    it = r2.items(r2.find_folder("Visual Basic", "Projects"))[0]
+    assert (it.name, it.type, it.files, it.description) == ("LocalMod68", "VB Module Template", ["Module1.bas"],
+                                                            "From the Local Database."), vars(it)
+    back = rr.items(rr.find_folder("Visual Basic", "Projects"))[0]
+    v.clip = ("copy", rr, "item", back.id)
+    assert v.select_folder("Visual Basic", "Templates", "Classes", repo=local)
+    v.paste()
+    got = local.item_by_name(local.find_folder("Visual Basic", "Templates", "Classes"), "LocalMod68")
+    assert got is not None and local.file_data(got.id)[0][1] == open(bas, "rb").read()
+    for k, x in saved.items():                  # (t_vcm60 expects the first time of the VCM)
+        w.S[k] = x
+    if hasattr(w.S, "save"):
+        w.S.save()
+    for r_ in v.repos:
+        r_.close()
+    if not had_local and os.path.exists(lpath):
+        os.remove(lpath)
+    done(w)
+    # ---- the oracle (VB-TESTS/DEV-68: VB6's VCM.MDB before / after each action; not part of LinBASIC Studio)
+    snap = "/mnt/STORE/VMShared/VB-TESTS/DEV-68/snap"
+    if not os.path.isfile(os.path.join(snap, "s11-subfolder.MDB")):
+        return
+
+    def table_rows(path):
+        db = JetFile(path)
+        out = {}
+        for t in ("RTblNamedObj", "RTblVersions", "RTblRelships", "RTblSites", "RTblSumInfo", "VcmPublish",
+                  "GenSurrogate", "VcmComponentContainerFile", "VcmComponentContainer"):
+            out[t] = sorted(repr(sorted((k, "<x>" if k in ("SiteGuid", "Cabinet") else
+                                         (v.hex() if isinstance(v, bytes) else v)) for k, v in x.items()))
+                            for x in db.rows(t))
+        return out
+
+    def diff(a, b):
+        from collections import Counter
+        return {t: (sorted((Counter(b[t]) - Counter(a[t])).elements()), sorted((Counter(a[t]) - Counter(b[t])).elements()))
+                for t in a if a[t] != b[t]}
+    ours = os.path.join(d, "ours.mdb")
+    shutil.copy(os.path.join(snap, "s01-vcmopen.MDB"), ours)
+    o = M.VcmMdb(ours)
+    import datetime
+    o.today = datetime.date(2026, 12, 26)      # (the day of the oracle)
+    fl = [(n, open(p, "rb").read(), os.path.getmtime(p)) for n, p in
+          (("Module1.bas", "/mnt/STORE/VMShared/VB-TESTS/DEV-68/src/p1/Module1.bas"),
+           ("Notes68.txt", "/mnt/STORE/VMShared/VB-TESTS/DEV-68/src/p1/Notes68.txt"))]
+    st = {}
+    named = lambda n: next(k for k, x in o.load().names.items() if x == n and o.types.get(k) == M.FOLDER)
+    steps = [("s02-newfolder", lambda: st.update(f=o.new_folder(M.ROOT, "New Folder"))),
+             ("s03-renamefolder", lambda: o.rename(st["f"], "P68Folder")),
+             ("s04-publish", lambda: st.update(i=o.publish(st["f"], "P68Module", "VB Module Template", fl, "user",
+                                                           "Phase 68 test module.", ["Basic", "P68Key"], has_source=True,
+                                                           source_paths={n: "C:\\p68\\p1\\" + n for n, _, _ in fl}))),
+             ("s05-props", lambda: o.update_item(st["i"], description="Phase 68 test module. Edited.", keywords=["Basic"],
+                                                 annotations="26/12/2026:user\r\nAnnotation 68\r\n" + "-" * 60)),
+             ("s06-renameitem", lambda: o.update_item(st["i"], name="P68Mod2")),
+             ("s07-copy", lambda: st.update(c=o.copy_item(st["i"], named("HTML")))),
+             ("s08-move", lambda: st.update(c=o.move_item(st["c"], named("Visual Models")))),
+             ("s09-delitem", lambda: o.delete_item(st["c"])),
+             ("s10-delfolder", lambda: o.delete_folder(st["f"])),
+             ("s11-subfolder", lambda: o.new_folder(named("Documents/Misc. Files"), "New Folder"))]
+    po = pv = table_rows(ours)
+    for name, fn in steps:
+        fn()
+        co, cv = table_rows(ours), table_rows(os.path.join(snap, name + ".MDB"))
+        assert diff(po, co) == diff(pv, cv), (name, diff(po, co), diff(pv, cv))
+        po, pv = co, cv
+
 TESTS = {"t_tsql64": t_tsql64, "t_tsql64s": t_tsql64s, "t_tsql64d": t_tsql64d, "t_tsql64r": t_tsql64r, "t_tsql64e": t_tsql64e, "t_cmdbars3p": t_cmdbars3p, "t_smartind3pw": t_smartind3pw, "t_codewin63c": t_codewin63c, "t_vb4ev63cw": t_vb4ev63cw, "t_dispid63c": t_dispid63c, "t_vb4tpl63c": t_vb4tpl63c, "t_comaddin63bw": t_comaddin63bw, "t_codemodule63b": t_codemodule63b, "t_addins63b": t_addins63b, "t_comaddin63": t_comaddin63, "t_members63": t_members63, "t_comaddin63w": t_comaddin63w, "t_msaddins63w": t_msaddins63w, "t_frx62": t_frx62, "t_ax62w": t_ax62w, "t_axreg62w": t_axreg62w, "t_dhtml61": t_dhtml61, "t_dhtml61w": t_dhtml61w, "t_udoc61w": t_udoc61w, "t_dhtml61w64": t_dhtml61w64, "t_vcm60": t_vcm60, "t_vcm60b": t_vcm60b, "t_vmod60": t_vmod60, "t_vmod60b": t_vmod60b, "t_theme27": t_theme27, "t_ucont26": t_ucont26, "t_webclass57": t_webclass57, "t_udoc56": t_udoc56, "t_marks_lbw": t_marks_lbw, "t_vb343": t_vb343, "t_vdt32": t_vdt32, "t_vdt32ui": t_vdt32ui, "t_vdt32my": t_vdt32my, "t_uc31": t_uc31, "t_old30": t_old30, "t_wless29": t_wless29, "t_xtab26": t_xtab26, "t_wizmgr22": t_wizmgr22, "t_tempmgr22": t_tempmgr22, "t_aitool22": t_aitool22, "t_fontsize13": t_fontsize13, "t_gbutton13": t_gbutton13, "t_menuframe13": t_menuframe13, "t_addin125": t_addin125, "t_visdata12": t_visdata12, "t_dataview12": t_dataview12, "t_querydesign12": t_querydesign12, "t_customize12": t_customize12, "t_ppages11": t_ppages11, "t_api94": t_api94, "t_dowiz92": t_dowiz92, "t_ppwiz92": t_ppwiz92, "t_axwiz92": t_axwiz92, "t_classbuilder92": t_classbuilder92, "t_cwbreak92": t_cwbreak92, "t_dfwiz92": t_dfwiz92, "t_appwiz92": t_appwiz92, "t_appwizgen92": t_appwizgen92, "t_web92": t_web92, "t_pdw95": t_pdw95, "t_formname9": t_formname9, "t_ctlarray87": t_ctlarray87, "t_ctxmenu87": t_ctxmenu87, "t_zoom87": t_zoom87, "t_tb87": t_tb87, "t_pe87": t_pe87, "t_menus87": t_menus87, "t_help87": t_help87, "t_dock87": t_dock87, "t_theme": t_theme, "t_resedit86": t_resedit86, "t_formdesign84": t_formdesign84, "t_projprops85": t_projprops85, "t_print83": t_print83, "t_procattr83": t_procattr83, "t_editor83": t_editor83, "t_debug82": t_debug82, "t_ec46": t_ec46, "t_ec49": t_ec49, "t_ec49c": t_ec49c, "t_objbrowser": t_objbrowser, "t_mapi": t_mapi, "t_agent17": t_agent17, "t_drep": t_drep, "t_rdc": t_rdc, "t_coolbar": t_coolbar, "t_dgcols": t_dgcols, "t_dfmt": t_dfmt, "t_dbgrid": t_dbgrid, "t_ondemand": t_ondemand, "t_resize": t_resize, "t_refactor": t_refactor, "t_types": t_types, "t_uctl": t_uctl, "t_group": t_group, "t_dsr": t_dsr,
          "t_dsr2": t_dsr2, "t_refs15": t_refs15, "t_ocx15": t_ocx15, "t_wine15": t_wine15, "t_pastelink16": t_pastelink16,
          "t_ucdesign21": t_ucdesign21, "t_persist24": t_persist24,
          "t_templates25": t_templates25, "t_tempdir": t_tempdir,
          "t_spy45": t_spy45, "t_testcont45": t_testcont45, "t_errlook45": t_errlook45, "t_imgedit45": t_imgedit45,
          "t_appicon47": t_appicon47, "t_diskwatch": t_diskwatch, "t_paths_mr": t_paths_mr,
-         "t_lickey": t_lickey, "t_remote65": t_remote65, "t_automgr65": t_automgr65, "t_osp66": t_osp66, "t_msmq67": t_msmq67}
+         "t_lickey": t_lickey, "t_remote65": t_remote65, "t_automgr65": t_automgr65, "t_osp66": t_osp66, "t_msmq67": t_msmq67, "t_vcm68": t_vcm68}
 
 
 def main():

@@ -11,9 +11,12 @@ with VB6's folders (Local Database > Active Documents, ActiveX Controls, COM Ser
 Standard Binaries, Visual Basic > ActiveX Designer Templates, Projects, Templates > Classes, Forms ...; Visual C++,
 Visual InterDev, Visual J++, Visual Models) and its keywords.
 
-VB6's own repository (VCM.MDB: a Microsoft Repository 2.0 database, VB-TESTS/DEV-60 vcm1) opens read-only: its
-folders (the Contains relationship of the folder objects), items (VcmPublish, RTblNamedObj, RTblSumInfo), keywords
-and types (their relationships), and the files of each item from its cabinet (VcmComponentContainer.Cabinet)."""
+VB6's own repository (VCM.MDB: a Microsoft Repository 2.0 database, VB-TESTS/DEV-60 vcm1) is read: its folders (the
+Contains relationship of the folder objects), items (VcmPublish, RTblNamedObj, RTblSumInfo), keywords and types
+(their relationships), and the files of each item from its cabinet (VcmComponentContainer.Cabinet). Phase 68: it is
+written too when Tools > Options allows it (MdbRepository, vcmmdb.py: the rows as VB6's VCM writes them, written by
+the runtime's Jet as one transaction, a backup of the file before the first write of the session); otherwise it
+stays read-only."""
 import datetime
 import os
 import sqlite3
@@ -443,58 +446,55 @@ def _int(v):
     return int(v or 0)
 
 
-def open_vcm_mdb(path):
-    """VB6's repository (VCM.MDB) as a read-only Repository in memory"""
-    from .jetlite import JetFile, JetError
+def open_vcm_mdb(path, writable=False, backup_dir=None, author=None):
+    """VB6's repository (VCM.MDB) in memory: read-only, or written through the runtime's Jet (writable: Tools >
+    Options "vcm_mdb_write"; vcmmdb.py) with a backup in backup_dir before the first write of the session"""
+    from . import vcmmdb as M
     from .cabread import files as cab_files, CabError
+    mdb = M.VcmMdb(path, backup_dir=backup_dir, author=author)
     try:
-        db = JetFile(path)
-    except (OSError, JetError) as e:
-        raise RepoError(f"'{path}' is not a valid Repository Database!") from e
-    if not db.has_table("VcmPublish") or not db.has_table("RTblRelships"):
-        raise RepoError(f"'{os.path.basename(path)}' is not a valid Repository Database!")
+        mdb.load()
+    except M.MdbError as e:
+        raise RepoError(str(e)) from e
+    db = mdb.db
+    names, types = mdb.names, mdb.types
     h = lambda b: bytes(b).hex() if isinstance(b, (bytes, bytearray)) else ""
-    names = {h(r["IntID"]): r["Name"] for r in db.rows("RTblNamedObj")}
-    types = {h(r["IntID"]): h(r["TypeID"]) for r in db.rows("RTblVersions")}
-    rels = {}
-    seen = set()
-    for r in db.rows("RTblRelships"):
-        key = (h(r["OrgID"]), h(r["RelTypeID"]), h(r["DstID"]))
-        if key in seen:                         # (a relationship of two versions: once)
-            continue
-        seen.add(key)
-        rels.setdefault((key[0], key[1]), []).append(key[2])
     pub = {h(r["IntID"]): r for r in db.rows("VcmPublish")}
     summ = {h(r["IntID"]): r for r in db.rows("RTblSumInfo")}
     files_of = {h(r["IntID"]): r for r in db.rows("VcmComponentContainerFile")}
+    urls = {h(r["IntID"]): r["URL"] for r in db.rows("GenSurrogate")}
     cabs = {h(r["IntID"]): r["Cabinet"] for r in db.rows("VcmComponentContainer")}
     link_to_cab = {}
-    for (org, rt), dsts in rels.items():
-        if rt == _CONT_LINK:
-            for d in dsts:
-                link_to_cab[d] = org
-    repo = Repository(None, title=os.path.basename(path))
+    for r in mdb.rels:
+        if r["RelTypeID"] == _CONT_LINK:
+            link_to_cab[r["DstID"]] = r["OrgID"]
+    repo = MdbRepository(None, title=os.path.basename(path))
+    repo.mdb = mdb
     cur = repo.db.cursor()
     cur.execute("DELETE FROM folders")
     cur.execute("DELETE FROM keywords")
     cur.execute("INSERT INTO folders (parent, name) VALUES (NULL, ?)", (LOCAL,))
     root = cur.lastrowid
+    repo.foid[root] = M.ROOT
     folders = {o for o, t in types.items() if t == _FOLDER}
-    children = {o: rels.get((o, _CONTAINS), []) for o in folders}
-    contained = {d for ds in children.values() for d in ds}
-    tops = [f for f in folders if f not in contained and names.get(f) not in (None, "VCMKeywords")]
-    # the folders under the top one that holds them (VCM shows them under Local Database)
-    start = [f for t in tops for f in children.get(t, []) if f in folders] if len(tops) == 1 else tops
-    for k in rels.get((next((f for f in folders if names.get(f) == "VCMKeywords"), ""), _CONTAINS), []):
+    kwf = mdb.keyword_folder()
+    for k in mdb.out(kwf, _CONTAINS):
         if names.get(k):
             cur.execute("INSERT OR IGNORE INTO keywords (name) VALUES (?)", (names[k],))
+    # the top folders: the folders of VisualComponentManager98 (else, as Phase 60: the folders no folder contains)
+    start = [d for d in mdb.out(M.ROOT, M.R_TOP) if d in folders and d != kwf]
+    if not start:
+        contained = {r["DstID"] for r in mdb.rels if r["RelTypeID"] == _CONTAINS}
+        tops = [f for f in folders if f not in contained and names.get(f) not in (None, "VCMKeywords")]
+        start = [f for t in tops for f in mdb.out(t, _CONTAINS) if f in folders] if len(tops) == 1 else tops
 
     def add_folder(obj, parent, depth=0):
         if depth > 30:
             return
         cur.execute("INSERT INTO folders (parent, name) VALUES (?, ?)", (parent, names.get(obj, "?")))
         fid = cur.lastrowid
-        for d in children.get(obj, []):
+        repo.foid[fid] = obj
+        for d in mdb.out(obj, _CONTAINS):
             if d in folders:
                 add_folder(d, fid, depth + 1)
             elif d in pub:
@@ -502,7 +502,7 @@ def open_vcm_mdb(path):
 
     def add_item(obj, fid):
         p, s = pub[obj], summ.get(obj, {})
-        tid = rels.get((obj, _ITEM_TYPE), [None])[0]
+        tid = (mdb.out(obj, _ITEM_TYPE) or [None])[0]
         cur.execute("INSERT INTO items (folder, name, type, author, description, annotations, date_published, "
                     "date_republished, republished_by, usage_count, has_source, has_doc, has_help, has_sample) VALUES "
                     "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -511,14 +511,20 @@ def open_vcm_mdb(path):
                      p.get("RepublishedByAuthor") or "", _int(p.get("UsageCount")), _int(p.get("HasSourceCode")),
                      _int(p.get("HasDocumentation")), _int(p.get("HasHelpFile")), _int(p.get("HasSampleCode"))))
         iid = cur.lastrowid
-        for k in rels.get((obj, _ITEM_KEYWORD), []):
+        repo.ioid[iid] = obj
+        for k in mdb.out(obj, _ITEM_KEYWORD):
             if names.get(k):
                 cur.execute("INSERT INTO item_keywords (item, keyword) VALUES (?, ?)", (iid, names[k]))
-        order = [files_of[f]["SourceFileName"] for f in rels.get((obj, _ITEM_FILE), []) if f in files_of]
-        reg = {(files_of[f]["SourceFileName"] or "").lower() for f in rels.get((obj, _ITEM_FILE), [])
-               if f in files_of and (files_of[f].get("InstallationType") or "").lower() == "register"}
+        # the files in the order of the ordered relationship; their names: GenSurrogate.URL (a copy of VB6's VCM has
+        # no SourceFileName)
+        fobjs = mdb.out(obj, _ITEM_FILE)
+        fname = {f: (urls.get(f) or (files_of.get(f) or {}).get("SourceFileName") or "") for f in fobjs}
+        order = [fname[f] for f in fobjs if fname[f]]
+        reg = {fname[f].lower() for f in fobjs
+               if ((files_of.get(f) or {}).get("InstallationType") or "").lower() == "register"}
+        srcs = {fname[f].lower(): (files_of.get(f) or {}).get("SourcePath") or "" for f in fobjs}
         data = {}
-        for link in rels.get((obj, _ITEM_LINK), []):
+        for link in mdb.out(obj, _ITEM_LINK):
             blob = cabs.get(link_to_cab.get(link, ""))
             if blob:
                 try:
@@ -534,7 +540,8 @@ def open_vcm_mdb(path):
             names_done.add(n.lower())
             name, b, dt = data.get(n.lower(), (n, b"", None))
             cur.execute("INSERT INTO files (item, seq, name, source_path, data, registered, mtime) "
-                        "VALUES (?, ?, ?, ?, ?, ?, ?)", (iid, seq, name, "", b, int(name.lower() in reg), _dos_time(dt)))
+                        "VALUES (?, ?, ?, ?, ?, ?, ?)", (iid, seq, name, srcs.get(name.lower(), ""), b,
+                                                         int(name.lower() in reg), _dos_time(dt)))
             seq += 1
         if order:
             cur.execute("UPDATE items SET primary_file = ? WHERE id = ?", (order[0], iid))
@@ -543,9 +550,153 @@ def open_vcm_mdb(path):
         if names.get(f) != "VCMKeywords":
             add_folder(f, root)
     repo.db.commit()
-    repo.read_only = True
+    repo.read_only = not writable
     repo.path = path
     return repo
+
+
+class MdbRepository(Repository):
+    """VB6's VCM.MDB in memory (the tree of folders and items as our Repository shows them); when writable, every
+    change is written to the file first (vcmmdb.VcmMdb: one transaction of the runtime's Jet), then to the memory"""
+
+    def __init__(self, path=None, read_only=False, title=None):
+        self.mdb = None
+        self.foid = {}                          # our folder id -> the object of the Repository
+        self.ioid = {}                          # our item id -> its object
+        self._local = 0
+        super().__init__(path, read_only, title)
+
+    def _mdb(self, what, *args, **kw):
+        if self._local:
+            return None
+        from . import vcmmdb as M
+        try:
+            return getattr(self.mdb, what)(*args, **kw)
+        except M.MdbError as e:
+            raise RepoError(str(e)) from e
+
+    def _mirror(self, fn, *args, **kw):
+        self._local += 1
+        try:
+            return fn(*args, **kw)
+        finally:
+            self._local -= 1
+
+    @property
+    def backup(self):
+        return self.mdb.backed_up if self.mdb is not None else None
+
+    def new_folder(self, parent, name):
+        self._w()
+        if not name.strip():
+            raise RepoError("You must enter an Folder Name.")
+        if any(self.folder_name(f).lower() == name.lower() for f in self.subfolders(parent)):
+            raise RepoError(f"'{name}' already exists as a folder.")
+        oid = self._mdb("new_folder", self.foid[parent], name)
+        fid = self._mirror(super().new_folder, parent, name)
+        if oid:
+            self.foid[fid] = oid
+        return fid
+
+    def rename_folder(self, fid, name):
+        self._w()
+        if fid == self.root():
+            raise RepoError("Folder is locked and cannot be renamed!")
+        self._mdb("rename", self.foid[fid], name)
+        self._mirror(super().rename_folder, fid, name)
+
+    def delete_folder(self, fid):
+        self._w()
+        if fid == self.root():
+            raise RepoError("Folder is locked and cannot be deleted!")
+        self._mdb("delete_folder", self.foid[fid])
+        self._mirror(super().delete_folder, fid)
+
+    def move_folder(self, fid, parent):
+        self._w()
+        p = parent
+        while p is not None:
+            if p == fid:
+                raise RepoError(f"Cannot Paste '{self.folder_name(fid)}': The destination Folder is a subfolder of "
+                                "the source folder.")
+            p = self.parent(p)
+        self._mdb("move_folder", self.foid[fid], self.foid[parent])
+        self._mirror(super().move_folder, fid, parent)
+
+    def publish(self, folder, name, type_, files, author="", description="", keywords=(), annotations="",
+                primary=None, has_source=False, has_doc=False, has_help=False, has_sample=False, registered=(),
+                republish=None):
+        self._w()
+        if not name.strip():
+            raise RepoError("You must supply a Component Name.")
+        if not files:
+            raise RepoError("You must enter a Primary File Name.")
+        primary = primary or files[0]
+        if not os.path.isfile(primary):
+            raise RepoError("Primary File does not exist.")
+        order = [primary] + [f for f in files if os.path.abspath(f) != os.path.abspath(primary)]
+        data = []
+        for p in order:
+            with open(p, "rb") as fh:
+                data.append((os.path.basename(p), fh.read(), os.path.getmtime(p)))
+        src = {os.path.basename(p): os.path.abspath(p) for p in order}
+        reg = [os.path.basename(r) for r in registered]
+        args = dict(author=author or "", description=description or "", keywords=list(keywords),
+                    annotations=annotations or "", has_source=has_source, has_doc=has_doc, has_help=has_help,
+                    has_sample=has_sample, registered=reg, source_paths=src)
+        if republish is not None:
+            self._mdb("republish", self.ioid[republish], name, type_, data, **args)
+            oid = None
+        else:
+            oid = self._mdb("publish", self.foid[folder], name, type_, data, **args)
+        iid = self._mirror(super().publish, folder, name, type_, files, author, description, keywords, annotations,
+                           primary, has_source, has_doc, has_help, has_sample, registered, republish)
+        if oid:
+            self.ioid[iid] = oid
+        return iid
+
+    def update_item(self, iid, **kw):
+        self._w()
+        mk = {k: kw[k] for k in ("name", "description", "keywords", "annotations") if k in kw}
+        if mk:
+            self._mdb("update_item", self.ioid[iid], **mk)
+        self._mirror(super().update_item, iid, **kw)
+
+    def delete_item(self, iid, commit=True):
+        self._w()
+        self._mdb("delete_item", self.ioid[iid])
+        self._mirror(super().delete_item, iid, commit)
+        if not self._local:
+            self.ioid.pop(iid, None)
+
+    def move_item(self, iid, folder):
+        self._w()
+        new = self._mdb("move_item", self.ioid[iid], self.foid[folder])
+        self._mirror(super().move_item, iid, folder)
+        if new:
+            self.ioid[iid] = new
+
+    def copy_item(self, iid, folder, name=None):
+        self._w()
+        new = self._mdb("copy_item", self.ioid[iid], self.foid[folder], name)
+        nid = self._mirror(super().copy_item, iid, folder, name)
+        if new:
+            self.ioid[nid] = new
+        return nid
+
+    def used(self, iid):
+        """Usage Count + 1 (not written when the file cannot be written now: the item was added anyway)"""
+        if not self.read_only:
+            try:
+                self._mdb("used", self.ioid[iid])
+            except RepoError:
+                return
+        super().used(iid)
+
+    def add_keyword(self, name):
+        """(in memory: VB6's VCM.MDB gets a keyword with the first item that has it)"""
+        self._w()
+        self._mirror(super().add_keyword, name)
 
 
 def _dos_time(dt):
@@ -559,10 +710,10 @@ def _dos_time(dt):
         return None
 
 
-def open_repository(path):
-    """a repository by its file: our .lbvcm, or VB6's .mdb (read-only)"""
+def open_repository(path, writable_mdb=False, backup_dir=None, author=None):
+    """a repository by its file: our .lbvcm, or VB6's .mdb (read-only unless writable_mdb: Tools > Options)"""
     if path.lower().endswith(".mdb"):
-        return open_vcm_mdb(path)
+        return open_vcm_mdb(path, writable_mdb, backup_dir, author)
     if not os.path.isfile(path):
         raise RepoError(f"Unable to open '{path}' '{path}' no longer exists!")
     with open(path, "rb") as f:

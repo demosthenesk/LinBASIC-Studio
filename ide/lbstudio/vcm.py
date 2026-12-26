@@ -19,7 +19,9 @@ on startup, as VB6 6.0 Enterprise installs it). As VB6's (oracle VB-TESTS/DEV-60
     '<x>' is already loaded."); of a form, class, module ...: its file into the project's folder and the project; of a
     COM server / ActiveX control (Phase 60b, DEV-60b p60b_c*): its files into a folder, the files of the COM
     registration page registered (register_file), the reference / the control added with VB6's messages.
-The repository is ours (vcmrepo: SQLite, .lbvcm); VB6's VCM.MDB opens read-only (Open Repository...)."""
+The repository is ours (vcmrepo: SQLite, .lbvcm); VB6's VCM.MDB opens read-only (Open Repository...), or written
+as VB6's VCM writes it when Tools > Options allows it (Phase 68: vcmmdb.py; a backup of the file in the folder
+vcm-backups of the settings before the first write of a session)."""
 import os
 
 from PyQt6.QtCore import Qt, QSize
@@ -230,7 +232,7 @@ class VCMWindow(QWidget):
         self.open_local()
         for p in self._settings().get("vcm_repositories", []) or []:
             try:
-                self.add_repo(R.open_repository(p))
+                self.add_repo(self._open_repo(p))
             except R.RepoError:
                 pass
         self.fill()
@@ -283,12 +285,21 @@ class VCMWindow(QWidget):
             if self.ask(IMPORT_Q):
                 self.import_templates(repo)
 
+    def _open_repo(self, path):
+        """a repository by its file; VB6's VCM.MDB writable when Tools > Options allows it (Phase 68), the backup of
+        the file before the first write of the session in vcm-backups of the folder of the settings"""
+        from . import paths
+        S = self._settings()
+        return R.open_repository(path, bool(S.get("vcm_mdb_write", False)),
+                                 os.path.join(paths.config_dir(), "vcm-backups"))
+
     def add_repo(self, repo):
         self.repos.append(repo)
         return repo
 
     def open_repository(self, path=None):
-        """the context menu of VCM: Open Repository... - one of ours (.lbvcm) or VB6's VCM.MDB (read-only)"""
+        """the context menu of VCM: Open Repository... - one of ours (.lbvcm) or VB6's VCM.MDB (read-only, or
+        written when Tools > Options allows it)"""
         if path is None:
             if self.quiet:
                 return None
@@ -300,7 +311,7 @@ class VCMWindow(QWidget):
             self.message(f"'{os.path.basename(path)}' is Already Open!")
             return None
         try:
-            repo = R.open_repository(path)
+            repo = self._open_repo(path)
         except R.RepoError as e:
             self.message(str(e))
             return None
@@ -619,7 +630,10 @@ class VCMWindow(QWidget):
             if not ok:
                 return
         if name:
-            repo.rename_folder(fid, name)
+            try:
+                repo.rename_folder(fid, name)
+            except R.RepoError as e:             # (VB6's VCM.MDB that cannot be written now)
+                self.message(str(e))
             self.fill()
 
     # ------------------------------------------------------------ items
@@ -627,7 +641,10 @@ class VCMWindow(QWidget):
         it = repo.item(iid)
         if not self.ask(f"Are you sure you want to delete '{it.name}'?"):
             return
-        repo.delete_item(iid)
+        try:
+            repo.delete_item(iid)
+        except R.RepoError as e:
+            self.message(str(e))
         self._folder_selected()
 
     def rename_item(self, repo, iid, name=None):
@@ -636,7 +653,10 @@ class VCMWindow(QWidget):
             if not ok:
                 return
         if name:
-            repo.update_item(iid, name=name)
+            try:
+                repo.update_item(iid, name=name)
+            except R.RepoError as e:
+                self.message(str(e))
             self._folder_selected()
 
     def cut_copy(self, cut):
@@ -684,7 +704,7 @@ class VCMWindow(QWidget):
         paths = src.extract(iid, d)
         return dst.publish(fid, it.name, it.type, paths, it.author or "", it.description or "", it.keywords,
                            it.annotations or "", paths[0] if paths else None, bool(it.has_source), bool(it.has_doc),
-                           bool(it.has_help), bool(it.has_sample))
+                           bool(it.has_help), bool(it.has_sample), src.registered(iid))
 
     def properties(self, repo=None, iid=None):
         if repo is None:
@@ -1750,6 +1770,9 @@ class ItemProperties(QDialog):
     def apply(self):
         if self.repo.read_only:
             return
-        self.repo.update_item(self.iid, description=self.description.toPlainText(),
-                              annotations=self.annotations.toPlainText(),
-                              keywords=[k.strip() for k in self.keywords.text().split(",") if k.strip()])
+        try:
+            self.repo.update_item(self.iid, description=self.description.toPlainText(),
+                                  annotations=self.annotations.toPlainText(),
+                                  keywords=[k.strip() for k in self.keywords.text().split(",") if k.strip()])
+        except R.RepoError as e:                 # (VB6's VCM.MDB that cannot be written now)
+            self.vcm.message(str(e))

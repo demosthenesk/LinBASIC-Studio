@@ -64,6 +64,7 @@ DEFAULTS = {
     "vcm_repositories": [],  # Visual Component Manager: the repositories opened besides the Local Database (paths)
     "vcm_skip_intro": False,  # its Publish Wizard: "Skip this screen in the future."
     "vcm_templates_asked": False,  # "Do you want to Import the VB Templates on your system now?" asked once
+    "vcm_mdb_write": False,  # Tools > Options: VCM writes VB6's VCM.MDB (Phase 68); off: it stays read-only
     "addin_vmodeler_startup": False,  # Add-In Manager: Visual Modeler Add-In, Load on Startup (Phase 60)
     "addin_vmmenus_startup": False,  # Add-In Manager: Visual Modeler Menus Add-In, Load on Startup (Phase 60)
     "addin_tsql_startup": False,  # Add-In Manager: VB T-SQL Debugger, Load on Startup (Phase 64)

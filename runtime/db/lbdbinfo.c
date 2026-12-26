@@ -7,6 +7,9 @@
  *                            the fields of an ADO command, as the programs' ADO opens it
  *                            ("F name<TAB>type<TAB>defined size<TAB>precision"): the DataEnvironment
  *                            designer's field lists
+ *   lbdbinfo -jet-edit FILE.mdb OPS [BACKUP]
+ *                            rows of a Jet file added / changed / deleted as one transaction (jetedit.c; the
+ *                            Visual Component Manager writing VB6's VCM.MDB, Phase 68)
  * A Jet .mdb is read through its SQLite copy FILE.lbdb, made as the programs make it.
  * Copyright (C) 2026 Demosthenes Koptsis.
  * GPL-3.0-or-later WITH the LinBASIC Studio Runtime Library Exception (RUNTIME-EXCEPTION). */
@@ -18,6 +21,9 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+
+int mdb_codepage(void);
+int jet_edit_file(const char *mdb, const char *ops, const char *backup, int codepage, char *err, int cap);
 
 static int has_meta(sqlite3 *db)
 {
@@ -486,6 +492,14 @@ int main(int argc, char **argv)
         char err[512] = "";
         if (mdb_import(argv[2], argv[3], err, sizeof err)) { fprintf(stderr, "%s\n", err); return 1; }
         if (*err) fprintf(stderr, "warning: %s\n", err);
+        return 0;
+    }
+    if (argc >= 4 && !strcmp(argv[1], "-jet-edit")) {   /* Phase 68: -jet-edit FILE.mdb OPS [BACKUP] (jetedit.c) */
+        vb_init(1, argv);
+        char err[1024] = "";
+        int r = jet_edit_file(argv[2], argv[3], argc >= 5 ? argv[4] : 0, mdb_codepage(), err, sizeof err);
+        if (r) { fprintf(stderr, "%d %s\n", r, *err ? err : "the file was not written"); return 1; }
+        printf("ok\n");
         return 0;
     }
     if (argc >= 4 && !strcmp(argv[1], "-export")) {   /* a LinBASIC database as a Jet file: -export DB FILE.mdb */
