@@ -1145,7 +1145,16 @@ class Compiler:
             else:
                 fn = th.proc(s.target[1])
             ret = f"'{s.ret}'" if s.ret else '0'
-            slots.append(f'{{ "{c_utf8(s.name.lower())}", {kd}, {fn}, {s.memid}, "{s.kinds}", {ret}, {udn} }}')
+            # an object typed with a public class of the server: given as that class's interface (vtable phase:
+            # Public G As J1 of VtB B05 - VB6's client calls _J1's vtable on it)
+            oiid = ''
+            if s.ret == 'o':
+                ot = getattr(s.target[1], 't', None) if s.target[0] == 'field' else getattr(s.target[1], 'rt', None)
+                ocm = self.com_model.by_key.get(ot[2:].lower()) if isinstance(ot, str) and ot.startswith('O:') and \
+                    getattr(self, 'com_model', None) else None
+                if ocm is not None and ocm.iid:
+                    oiid = f', "{ocm.iid}"'
+            slots.append(f'{{ "{c_utf8(s.name.lower())}", {kd}, {fn}, {s.memid}, "{s.kinds}", {ret}, {udn}{oiid} }}')
         base = ['(void *)vb_comvt_qi', '(void *)vb_comvt_addref', '(void *)vb_comvt_release', '(void *)vb_comvt_tic',
                 '(void *)vb_comvt_ti', '(void *)vb_comvt_ids', '(void *)vb_comvt_invoke']
         places = [s.vtindex if getattr(s, 'vtindex', None) is not None else i for i, s in enumerate(cm.slots)]

@@ -1,0 +1,10 @@
+lib VtX syskind=1 doc='vtable oracle X'
+== _XI kind=dispatch flags=0x11d0 impl=['stdole2.tlb']
+   0x001c func M1 memid=0x60030000 flags=0x0 nopt=0 ret=HRESULT [-:String*:0xa:None]
+== XI kind=coclass flags=0x0 impl=['_XI']
+== _X1 kind=dispatch flags=0x11d0 impl=['stdole2.tlb']
+   0x001c get O memid=0x40030000 flags=0x0 nopt=0 ret=HRESULT [O:Object*:0xa:None]
+   0x0024 set O memid=0x40030000 flags=0x0 nopt=0 ret=HRESULT [-:Object:0x1:None]
+   0x0034 func A memid=0x60030000 flags=0x0 nopt=0 ret=HRESULT [-:String*:0xa:None]
+   0x0038 func Z memid=0x60030001 flags=0x0 nopt=0 ret=HRESULT [-:String*:0xa:None]
+== X1 kind=coclass flags=0x2 impl=['_X1', '_XI']

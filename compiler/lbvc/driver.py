@@ -52,6 +52,7 @@ def load_module(path, encoding, consts=None):
         code = preprocess(code, consts or {}, hl + 1, path)
     text = '\n' * hl + '\n'.join(code)    # keep the line numbers of the file
     ast = parse_module(text, path, name)
+    ast.raw_code = list(sf.code)          # (every line, #If branches too: the spelling of names, comsrv.vb_spelling)
     ast.is_class = sf.kind in ('Class', 'Form', 'UserControl', 'PropertyPage', 'UserDocument')
     ast.vb_attrs = {n.lower(): v.strip('"').strip().lower() for n, v, _ in sf.attributes}
     ast.vb_attrs_raw = {n.lower(): v.strip().strip('"') for n, v, _ in sf.attributes}   # (VB_Description: its case)

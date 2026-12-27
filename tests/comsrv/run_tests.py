@@ -17,8 +17,11 @@
 #   - Remote Automation on Linux (Phase 65 part 2, ra): the runtime's client against VB6's Automation Manager's answers
 #     (rafake.py) and against our Automation Manager (lbautmgr), the errors of VB6's client (no Wine);
 #   - DCOM on Linux (Phase 65 part 2, dcom): the runtime's client against Windows' answers (dcomfake.c) (no Wine);
-#   python3 tests/comsrv/run_tests.py [tlb] [compat] [rsf] [clireg] [racmgr] [rsfpkg] [ra] [dcom] [win32] [win64]     (LBVC_COMSRV_PREFIX: the Wine prefix)
+#   python3 tests/comsrv/run_tests.py [tlb] [vt] [compat] [rsf] [clireg] [racmgr] [rsfpkg] [ra] [dcom] [win32] [win64]     (LBVC_COMSRV_PREFIX: the Wine prefix)
 #   python3 tests/comsrv/run_tests.py --dump <dll or tlb>                 (the dump the expected files hold)
+#   python3 tests/comsrv/run_tests.py --vtdump <dll or tlb>               (the dump of expected/vt-*.txt)
+#   - the vtable of a class's default interface (vtable phase, vt): vt/* (our sources) against the dumps of the type
+#     libraries VB6 made of them (VB-TESTS/DEV-VT) and the places of the runtime's vtables in the C of the server;
 import os, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'compiler'))
@@ -111,6 +114,95 @@ def t_compat(td):
         good = "'Fail'" in e.msg and 'binary compatibility' in e.msg
         print(('PASS' if good else 'FAIL') + f" compat broken ({e.msg[:70]}...)")
         return ok and not bad and good
+
+
+def _vt_type(t):
+    """a type with its pointers (VARIANT and VARIANT * apart)"""
+    if t is None:
+        return 'None'
+    if t.vt == 26:
+        return _vt_type(t.inner) + '*'
+    if t.vt == 27:
+        return 'SA(' + _vt_type(t.inner) + ')'
+    return t.vb() if not str(t.vb()).startswith('{') else '?'
+
+
+def vt_dump(data):
+    """the type library as the vtable tests compare it: every type and member with its place in the vtable, DISPID,
+    flags, parameters with their pointers; no GUIDs; the interfaces of a coclass: the default one first, then the
+    others sorted (VB6's order of several Implements is a known difference: README)"""
+    if data[:2] == b'MZ':
+        data = typelib.extract_typelib_resource(data, 1)
+    lib = typelib.TypeLib(data)
+    out = [f"lib {lib.name} syskind={lib.syskind} doc={lib.helpstring!r}"]
+    for t in lib.types:
+        impl = [(n if not n.startswith('{') else '?', f) for n, f in (t.impl or [])]
+        impl = [n.split(':')[0] if ':' in n else n for n, _ in impl[:1]] + sorted(
+            (n.split(':')[0] if ':' in n else n) for n, _ in impl[1:])
+        out.append(f"== {t.name} kind={t.kind} flags={t.flags:#x} impl={impl}")
+        for m in t.members:
+            if m.kind in ('var', 'const'):
+                out.append(f"   {m.name} {m.kind} memid={m.memid & 0xFFFFFFFF:#x} type={_vt_type(m.type)} "
+                           f"value={m.value!r}")
+                continue
+            ps = ' '.join(f"[{p.name if p.named else '-'}:{_vt_type(p.type)}:{p.flags:#x}:{p.default!r}]"
+                          for p in (m.params or []))
+            out.append(f"   {m.vtoffset if m.vtoffset is not None else -1:#06x} {m.invkind} {m.name} "
+                       f"memid={m.memid & 0xFFFFFFFF:#x} flags={m.flags:#x} nopt={m.nopt} ret={_vt_type(m.type)} {ps}")
+    return '\n'.join(out) + '\n'
+
+
+VT_PROJECTS = (('vta', 'VtA.vbp'), ('vtb', 'VtB.vbp'), ('vtc', 'VtC.vbp'), ('vtd', 'VtD.vbp'), ('vte', 'VtE.vbp'),
+               ('vtf', 'VtF.vbp'), ('vtx', 'VtX.vbp'))
+
+
+def t_vt(td):
+    """the vtable of a class's default interface (vtable phase, oracle VB-TESTS/DEV-VT: our sources vt/*, built by VB6;
+    expected/vt-*.txt the dump of VB6's type libraries): after IDispatch's the Public variables (Get, Let / a hidden
+    place / Set), 3 places per Implements, the Public procedures in the order of the source; the DISPIDs, the names'
+    spelling, the VARIANT * of a Variant variable's Let / Set. And the vtable the runtime builds (cgen own_vtable,
+    the C of the server) has each member at the place of VB6's type library. (vt/cli, vt/clic: VB6 clients early
+    bound to VtA / VtB and to VtC's controls; expected/vt-client*-vb6.txt their output with VB6's servers - the same,
+    line for line, with LinBASIC's on Windows 7 32 and 64-bit; not run here)"""
+    import re
+    ok = True
+    for d, vbp in VT_PROJECTS:
+        m, csrc = model(os.path.join(HERE, 'vt', d, vbp))
+        p = os.path.join(td, 'vt.tlb')
+        comsrv.write_tlb(m, p)
+        exp_file = f'vt-{d}.txt'
+        got = vt_dump(open(p, 'rb').read())
+        ok &= compare(f"vt tlb {d}", got, exp_file)
+        # the runtime's vtables: CVT_<class>_own[place] = CVF_<class>_own_<member index>, at VB6's offset / 4
+        exp = open(os.path.join(HERE, 'expected', exp_file), encoding='utf-8').read()
+        places, cur = {}, None
+        for ln in exp.splitlines():
+            mm = re.match(r'== _([A-Za-z]\w*) kind=dispatch', ln)        # (not the events' __Class)
+            if mm:
+                cur = mm.group(1).lower()
+                places[cur] = []
+                continue
+            if ln.startswith('== '):
+                cur = None
+            elif cur is not None:
+                places[cur].append(int(ln.split()[0], 16) // 4)
+        bad = []
+        for cls, want in places.items():
+            mt = re.search(r'static void \*const CVT_' + re.escape(cls) + r'_own\[\] = \{ ([^}]*) \};', csrc)
+            if not mt:
+                if want:
+                    bad.append(f"{cls}: no vtable in the C")
+                continue
+            tbl = [x.strip() for x in mt.group(1).split(',')]
+            for i, pl in enumerate(want):
+                name = f"(void *)CVF_{cls}_own_{i}"
+                if pl >= len(tbl) or tbl[pl] != name:
+                    bad.append(f"{cls}: member {i} not at place {pl}")
+                    break
+        print(('PASS' if not bad else 'FAIL') + f" vt vtables {d} ({len(places)} interfaces)" +
+              ''.join('\n    ' + b for b in bad[:10]))
+        ok &= not bad
+    return ok
 
 
 RSF65 = (('rasrv', 'RaSrv65.vbp', 'RaSrv65.exe'), ('radll', 'RaDll65.vbp', 'RaDll65.dll'),
@@ -1063,11 +1155,16 @@ def main(argv):
     if argv[:1] == ['--dump']:
         sys.stdout.write(dump(open(argv[1], 'rb').read()))
         return 0
-    what = argv or ['tlb', 'compat', 'rsf', 'clireg', 'racmgr', 'rsfpkg', 'ra', 'dcom', 'win32', 'win64']
+    if argv[:1] == ['--vtdump']:
+        sys.stdout.write(vt_dump(open(argv[1], 'rb').read()))
+        return 0
+    what = argv or ['tlb', 'vt', 'compat', 'rsf', 'clireg', 'racmgr', 'rsfpkg', 'ra', 'dcom', 'win32', 'win64']
     ok = True
     with tempfile.TemporaryDirectory() as td:
         if 'tlb' in what:
             ok &= t_tlb(td)
+        if 'vt' in what:
+            ok &= t_vt(td)
         if 'compat' in what:
             ok &= t_compat(td)
         if 'rsf' in what:

@@ -601,7 +601,9 @@ extern const vb_class *(*vb_com_class_hook)(const char *clsid);   /* (Linux) cla
 #endif
 typedef struct vb_VARIANT { vb_u16 vt, r1, r2, r3; union { vb_i64 ll; double d; void *p; struct { void *pv, *rec; } br; } u; } vb_VARIANT;
 typedef struct vb_comslot { const char *name; vb_i32 kind; vb_thunk fn; vb_i32 memid; const char *kinds; char ret;
-                            const void *const *udts; } vb_comslot;   /* udts: the vb_udt of each record parameter ('r'/'R'), else 0 */
+                            const void *const *udts;   /* udts: the vb_udt of each record parameter ('r'/'R'), else 0 */
+                            const char *oiid; } vb_comslot;   /* oiid: the interface of an object it gives (ret 'o',
+                                                                 typed with a class of the server), else 0 */
 typedef struct vb_comvt {
     const char *iid; vb_i32 dual;      /* dual: IDispatch's four functions after IUnknown's three */
     vb_i32 nslots; const vb_comslot *slots;

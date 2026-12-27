@@ -103,6 +103,24 @@
 > importer leaves unset). Without the option the `VCM.MDB` stays read-only, as before. `tests/ide` `t_vcm68`,
 > `t_vcm68b`. See the Visual Component Manager in [Add-Ins and wizards](#add-ins-and-wizards).
 >
+> **The vtables of the classes of a COM server are VB6's** (VB6 on Windows 7 the oracle): a class of an ActiveX DLL,
+> EXE or control now lays out its interface exactly as VB6 does - after IDispatch's (a user control's own) functions
+> the Public variables in the order of their declarations (Get and Let; a Variant also Set; an object Get, an unused
+> place, Set), then three places for each `Implements` line, then every Public procedure in the order of the source,
+> each Property Get / Let / Set at its own place (Friend, Private and the procedures that implement an interface take
+> none). Before, a class with `Implements`, an object variable or Property procedures not side by side put its members
+> at other places than VB6, so a client compiled against VB6's type library of the same component (an early-bound
+> VB6 client of a server rebuilt with LinBASIC Studio, a `.tlb` from VB6) called the wrong functions. The type
+> library also takes VB6's DISPIDs of an empty `Class_Initialize` / `Class_Terminate` (not numbered), the spelling of
+> each name VB6 keeps (the last one written in the project's code), a Variant variable's Let / Set taking a
+> `VARIANT *`, and a referenced library's interface a class implements in its coclass. Two things a client of a server
+> gets are VB6's now too: a `Collection` (`Public C As New Collection`) is VBA's `_Collection` (`Item`, `Add`,
+> `Count`, `Remove`, `_NewEnum` by its vtable), and an object typed with a class of the server (`Public G As IShape`)
+> is that interface. VB6 clients built by VB6 against VB6's servers of some 30 test classes give line for line the same
+> output with LinBASIC Studio's servers on Windows 7 32-bit and 64-bit (32-bit servers), and a 64-bit client finds the
+> same places in a 64-bit server. Binary Compatibility with a component an earlier LinBASIC Studio made keeps its
+> places. `tests/comsrv` `vt`.
+>
 > **2.1.12: DHTML Applications** (Phase 61): File → New Project → DHTML Application and Project → Add DHTML
 > Page, the DHTML Page Designer of VB6 - the page edited where it is shown (Qt WebEngine in design mode), the tree of
 > its elements, VB6's toolbars and the 16 tools of the HTML tab with an ID of their own, the Properties window of the
@@ -6735,6 +6753,11 @@ network and no access to your desktop session or your screen.
   * the add-ins DTC Framework Registrar, Source Code Control and T-SQL Debugger of LinBASIC Studio's own (on Windows
     with VB6 installed, VB6's compiled ones load); on Linux, add-ins compiled for VB6 (COM DLLs: they need Windows -
     use the add-ins of LinBASIC Studio, written in BASIC; see [Add-Ins and wizards](#add-ins-and-wizards))
+* **The type library of a COM server:** a class with two or more `Implements` lists its interfaces in its coclass in
+  another order than VB6 (VB6's order depends neither on the order of the lines nor on that of the modules - the
+  same interfaces come in another order in another class - and was not found; it decides nothing for a client:
+  the places in the vtables are VB6's). The Public variables `WithEvents` of an add-in's designer (`.Dsr`) are not
+  in VB6's order.
 * **Add-ins compiled by VB6 in the Windows IDE (Phase 63):** the add-ins run in `lbaddinhost.exe` (all of one bitness
   in one process), not inside the IDE: their forms and tool windows are windows of that process (on top of the IDE,
   docked in it) and `VBE.MainWindow.hWnd` is the IDE's window. What cannot work out of the IDE's process: subclassing

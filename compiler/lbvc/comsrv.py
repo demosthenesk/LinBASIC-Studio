@@ -149,6 +149,13 @@ def _binary_merge(cm, new_ti, old_ti):
             raise CompatError(f"the declaration of '{om.name}' of the class {cm.name} was changed")
         s = slots_by[key]
         s.memid = s.func.memid = om.memid
+        # (a Let / Set of a Public Variant variable in a component an earlier LinBASIC made: its VARIANT by value
+        #  stays - its clients pass it so; VB6's own and ours now take a VARIANT *)
+        if s.invkind in ('let', 'set') and om.params and nm.params and om.params[0].type is not None and \
+                om.params[0].type.vt == 12 and nm.params[0].type is not None and nm.params[0].type.is_ptr() and \
+                s.func.params and isinstance(s.func.params[0].type, tuple) and s.func.params[0].type[0] == 'ptr':
+            s.func.params[0].type = s.func.params[0].type[1]
+            s.kinds = s.kinds.lower()
         if om.vtoffset is not None and om.vtoffset >= 0:
             # (the place in the compatible interface: its own pointer size - a win64 build against VB6's win32 file)
             s.vtindex = s.func.vtindex = om.vtoffset // (8 if old_ti.lib.syskind == 3 else 4) - 7
@@ -576,6 +583,7 @@ def _make_lib(comp, m, types, asts, guid, version, desc, syskind):
     lib = TypeLibDesc(comp.project_name, m.lib_guid, version, desc.strip('"') or (comp.project_name if ctl else ''),
                       syskind=syskind, flags=2 if ctl else 0,   # (LIBFLAG_FCONTROL of an .ocx)
                       helpfile=getattr(m, 'helpfile', ''), helpcontext=getattr(m, 'helpcontext', 0))
+    lib.spell = vb_spelling(comp)               # (the spelling of the names: canon_names)
     group = {mn.lower(): i for i, (mn, _) in enumerate(comp.modules)}
     for cm in m.classes:
         ci = cm.ci
@@ -587,6 +595,10 @@ def _make_lib(comp, m, types, asts, guid, version, desc, syskind):
             ic = comp.classes.get(ik)
             if ic is not None and ic.exposed:
                 impls.append(('_' + ic.name, 0))
+        for iface, _ in ci.com_impls:            # Implements Lib.IFace of a referenced library: it too, imported
+            r = _ext_ref(iface.get('lib'), iface['name'])   # (oracle DEV-40 Mts40: comsvcs.dll's ObjectControl)
+            if r is not None:
+                impls.append((r, 0))
         if ci.events or ci.is_uctl:
             impls.append(('__' + ci.name, tw.IMPLTYPEFLAG_FDEFAULT | tw.IMPLTYPEFLAG_FSOURCE))
         if ci.is_uctl and not getattr(ci, 'is_udoc', False):   # (oracle DEV-21/axocx: FCONTROL alone)
@@ -676,13 +688,20 @@ def _class_slots(comp, types, cm, ast):
     # type library it stays the variable (oracle DEV-21/impl: IAnimal's Name, 0x40030000, first)
     synth = {low for low, s in ci.members.items() if s.kind == 'prop' and f"lbif_{low}" in field_index}
     props = [low for low, s in ci.members.items() if s.kind == 'prop' and user_memid(low) is None and low not in synth]
+    # (an empty Class_Initialize / Class_Terminate - no statement - is not numbered, an empty Private Sub is: oracle
+    #  VB-TESTS/DEV-VT VtD D04..D08, VtA K18)
     procs = [low for low, s in ci.members.items() if s.kind == 'proc' and not getattr(s, 'dll', False)
-             and user_memid(low) is None]
+             and user_memid(low) is None
+             and not (low in ('class_initialize', 'class_terminate') and not getattr(getattr(s, 'node', None), 'body', [1]))]
     nprops = len(props)
     prop_index = {low: nprops - 1 - i for i, low in enumerate(props)}
     proc_index = {low: nprops + i for i, low in enumerate(procs)}
-    # the procedures that implement a member of an interface (Implements): a place each in the vtable, not in the
-    # type library (oracle DEV-21/impl: CDog's Fetch at 40, after IAnimal_Name, IAnimal_Speak, IAnimal_Legs)
+    # the vtable of _Class (oracle VB-TESTS/DEV-VT, VB6's VtA / VtB / VtC): after IDispatch's (a user control's own
+    # vtable first: its members at 0x7A4, a page's at 0x710) the Public variables in the order of their declarations
+    # (Get, Let, and Set of a Variant; Get, a place left for a Let, Set of an object type), then three places for
+    # each Implements line (wherever it stands, whatever the interface: an empty one too), then every Public
+    # procedure in the order of the source, each Property Get / Let / Set at its own place; the procedures that
+    # implement an interface's members, Friend and Private ones: no place
     impl_members = set()
     for ik, _ in ci.implements:
         ic = comp.classes.get(ik)
@@ -690,12 +709,12 @@ def _class_slots(comp, types, cm, ast):
             impl_members |= {f"{ic.name.lower()}_{n}" for n in ic.members}
     for iface, _ in ci.com_impls:
         impl_members |= {f"{iface['name'].lower()}_{m['name'].lower()}" for m in iface['members']}
-    vti = 482 if ci.is_uctl else 445 if getattr(ci, 'is_ppg', False) else 0   # (VB6's own vtable first: a user control's members at 0x7A4, a page's at 0x710)
+    vti = 482 if ci.is_uctl else 445 if getattr(ci, 'is_ppg', False) else 0
+    procs_at = []          # (line, order, the slots of a procedure): placed after the variables and the Implements
     for low, s in ci.members.items():
         hs, ff = extras(low)
         um = user_memid(low)
         if low in impl_members and s.kind in ('proc', 'prop'):
-            vti += 1
             continue
         first = len(cm.slots)
         if s.kind == 'prop' and low in synth:
@@ -709,11 +728,14 @@ def _class_slots(comp, types, cm, ast):
             hs, ff = extras(low[5:])
             cm.slots.append(Slot(name, memid, 'get', ('proc', g), Func(name, memid, 'get', [], ty, hs, ff,
                                                                          retval_name=name), '', letter, []))
+            pty, pk = ty, letter
+            if letter == 'v':                   # (a Variant variable: its Let / Set take a VARIANT *, as VB6's)
+                pty, pk = types.of(g.rt, getattr(g.node, 'rtype', None), mk, byref=True)[0], 'V'
             for sl in ('let', 'set'):
                 p = getattr(ps, sl)
                 if p is not None:
-                    cm.slots.append(Slot(name, memid, sl, ('proc', p), Func(name, memid, sl, [Param(None, ty)], None,
-                                                                              hs, ff), letter, None, []))
+                    cm.slots.append(Slot(name, memid, sl, ('proc', p), Func(name, memid, sl, [Param(None, pty)], None,
+                                                                              hs, ff), pk, None, []))
         elif s.kind == 'var':
             if not s.public:
                 continue
@@ -724,11 +746,14 @@ def _class_slots(comp, types, cm, ast):
             cm.slots.append(Slot(s.name, memid, 'get', ('field', s, 'get'),
                                  Func(s.name, memid, 'get', [], ty, hs, ff, retval_name=s.name), '', letter, uds))
             put = 'set' if letter == 'o' else 'let'
+            pty, pk = ty, letter
+            if s.t == 'Variant':                # (its Let and Set take a VARIANT *: oracle DEV-VT VtA K09.V, VtB B08.E)
+                pty, pk = types.of(s.t, tnode, mk, byref=True)[0], 'V'
             cm.slots.append(Slot(s.name, memid, put, ('field', s, put),
-                                 Func(s.name, memid, put, [Param(None, ty)], None, hs, ff), letter, None, uds))
+                                 Func(s.name, memid, put, [Param(None, pty)], None, hs, ff), pk, None, uds))
             if s.t == 'Variant':
                 cm.slots.append(Slot(s.name, memid, 'set', ('field', s, 'set'),
-                                     Func(s.name, memid, 'set', [Param(None, ty)], None, hs, ff), letter, None, []))
+                                     Func(s.name, memid, 'set', [Param(None, pty)], None, hs, ff), pk, None, []))
         elif s.kind == 'prop':
             if not _prop_public(s):
                 continue
@@ -761,10 +786,25 @@ def _class_slots(comp, types, cm, ast):
                     uds = uds + [rud]
             f = Func(s.name, memid, 'func', params, rty, hs, ff, nopt)
             cm.slots.append(Slot(s.name, memid, 'func', ('proc', s), f, kinds, rl, uds))
-        for x in cm.slots[first:]:
-            x.vtindex = x.func.vtindex = vti
+        new = cm.slots[first:]
+        for x in new:
             x.func.helpcontext = helpid(low[5:] if low.startswith('lbif_') else low)   # (VB_HelpID)
-            vti += 1
+        if s.kind == 'var':                     # a variable: its places now
+            has_let = any(x.invkind == 'let' for x in new)
+            for x in new:
+                if x.invkind == 'set' and not has_let:
+                    vti += 1                    # (the place VB6 leaves for a Let of an object variable)
+                x.vtindex = x.func.vtindex = vti
+                vti += 1
+        else:                                   # a procedure: after the variables and the Implements
+            del cm.slots[first:]
+            for x in new:
+                procs_at.append((getattr(getattr(x.target[1], 'node', None), 'line', 0) or 0, len(procs_at), x))
+    vti += 3 * (len(ci.implements) + len(ci.com_impls))
+    for _, _, x in sorted(procs_at, key=lambda e: (e[0], e[1])):
+        x.vtindex = x.func.vtindex = vti
+        vti += 1
+        cm.slots.append(x)
     # the events: a dispinterface of their own (DISPIDs 1, 2 ...)
     for low, ev in ci.events.items():
         params = []
@@ -782,12 +822,39 @@ def _prop_public(s):
                for sl in ('get', 'let', 'set'))
 
 
+def vb_spelling(comp):
+    """the spelling VB6's project keeps of each name (its name table has one spelling for a name, whatever the case):
+    the spelling of the last occurrence of the identifier in the code of the modules, in the order of the project,
+    a name after a "." or "!" (a member of something else) aside - oracle VB-TESTS/DEV-VT (VtA: Public V of K09 is
+    "v" as the ParamArray v() of K13 after it; the parameter x of K13's Op is "X" as the X of K19's event after it)
+    and every VB6 server of VB-TESTS with its sources (tools/vt/casescan.sh: 47 projects, no name otherwise)"""
+    sp = getattr(comp, '_vb_spelling', None)
+    if sp is not None:
+        return sp
+    from .lexer import tokenize
+    sp = {}
+    for _mn, ast in comp.modules:
+        code = getattr(ast, 'raw_code', None)
+        if not code:
+            continue
+        try:
+            toks = tokenize('\n'.join(code))
+        except Exception:                       # (what the lexer refuses was refused when it was compiled)
+            continue
+        prev = None
+        for t in toks:
+            if t.kind == 'id' and t.text and not (prev is not None and prev.kind == 'op' and prev.value in ('.', '!')):
+                sp[t.text.lower()] = t.text
+            prev = t
+    comp._vb_spelling = sp
+    return sp
+
+
 def canon_names(lib):
-    """one spelling for each name of the library (its name table is shared, without case), the one VB6 keeps: of the
-    types and members first, then of the parameters, then of the fields and Enum members (oracle: the ParamArray
-    items() of Sum is "Items", as the Function Items after it; the fields A, B of CalcPair "a", "b" as the
-    parameters of Add)"""
-    spell = {}
+    """one spelling for each name of the library (its name table is shared, without case), the one VB6 keeps: the
+    spelling of the project's code (vb_spelling, lib.spell); a name not in the code: of the types and members first,
+    then of the parameters, then of the fields and Enum members"""
+    spell = dict(getattr(lib, 'spell', None) or {})
     for t in lib.types:
         spell.setdefault(t.name.lower(), t.name)
     for t in lib.types:

@@ -820,7 +820,14 @@ static vbvar from_variant(VARIANT *in)
         return in->pvarVal ? from_variant(in->pvarVal) : vb_v_empty();   /* VariantCopyInd refuses it) */
     VARIANT tmp; ole.VariantInit(&tmp);
     if (in->vt & VT_BYREF) {
-        if (FAILED(ole.VariantCopyInd(&tmp, in))) { vb_raise(458); return vb_v_empty(); }
+        HRESULT chr = ole.VariantCopyInd(&tmp, in);
+        if (FAILED(chr)) {
+            if (getenv("VBRT_TRACE"))
+                fprintf(stderr, "com: VariantCopyInd of a VARIANT of type %#x (%04x %04x %04x) %p: %#lx (458)\n",
+                        (unsigned)in->vt, (unsigned)in->wReserved1, (unsigned)in->wReserved2, (unsigned)in->wReserved3,
+                        in->byref, (unsigned long)chr);
+            vb_raise(458); return vb_v_empty();
+        }
         vbvar r = from_variant(&tmp);
         ole.VariantClear(&tmp);
         return r;
@@ -1508,6 +1515,12 @@ static void StringFromGUID2_lb(REFIID g, WCHAR *out)
              g->Data4[0], g->Data4[1], g->Data4[2], g->Data4[3], g->Data4[4], g->Data4[5], g->Data4[6], g->Data4[7]);
 }
 static const vb_comvt dsrc_cv;                  /* (Phase 66: msdatsrc's DataSource of a data source class, below) */
+static const vb_comvt coll6_cv;                 /* (vtable phase: a Collection as VBA's _Collection, below) */
+static int is_coll6(vbobj o, REFIID riid)
+{
+    static const IID iid = { 0xA4C46780, 0x499F, 0x101B, { 0xBB, 0x78, 0x00, 0xAA, 0x00, 0x38, 0x3C, 0xBB } };
+    return o && vb_typeof(o, &vb_cls_collection) && (!riid || IsEqualGUID(riid, &iid));
+}
 static const vb_comvt pstm_cv;                  /* (Phase 67 part 2: IPersistStream, below) */
 static int pstm_wanted(vbobj o, REFIID riid);
 static void pinit_fire(struct ccw *w);
@@ -1563,6 +1576,7 @@ static HRESULT STDMETHODCALLTYPE ccw_qi(IDispatch *This, REFIID riid, void **pv)
 #endif
     static const IID iid_dsrc = { 0x7C0FFAB3, 0xCD84, 0x11D0, { 0x94, 0x9A, 0x00, 0xA0, 0xC9, 0x11, 0x10, 0xED } };
     if (!found && IsEqualGUID(riid, &iid_dsrc) && has_datamember(w->obj)) found = &dsrc_cv;   /* (Phase 66) */
+    if (!found && is_coll6(w->obj, riid)) found = &coll6_cv;   /* (vtable phase: a Collection as _Collection) */
     if (!found && pstm_wanted(w->obj, riid)) found = &pstm_cv;     /* (Phase 67 part 2: MSMQ's Body) */
     static const IID iid_enumv = { 0x00020404, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
     if (IsEqualGUID(riid, &iid_enumv)) {        /* For Each of a client over a Collection of ours */
@@ -2052,6 +2066,12 @@ static IDispatch *ccw_default(vbobj o)
 {
     IDispatch *d = ccw_of(o);
     const vb_comvt *const *cvs = o->cls->comvts;
+    if (d && vb_com_own_default && is_coll6(o, 0)) {   /* (a server's Collection: its _Collection, as VB6's) */
+        static const IID ic = { 0xA4C46780, 0x499F, 0x101B, { 0xBB, 0x78, 0x00, 0xAA, 0x00, 0x38, 0x3C, 0xBB } };
+        void *p = 0;
+        if (SUCCEEDED(ccw_qi(d, &ic, &p)) && p) { IDispatch_Release(d); return (IDispatch *)p; }
+        return d;
+    }
     if (!d || !vb_com_own_default || !cvs || !cvs[0] || !cvs[0]->dual) return d;
     WCHAR iw[64]; IID iid; void *p = 0;
     if (MultiByteToWideChar(CP_UTF8, 0, cvs[0]->iid, -1, iw, 64) > 0 && SUCCEEDED(ole.CLSIDFromString(iw, &iid)) &&
@@ -2604,6 +2624,25 @@ static void nat_out(char k, void *q, vbvar v, int fresh)
     }
     ole.VariantClear(&cv);
 }
+/* (vtable phase) an object a member of a server gives, typed with a class of the server (Public G As IShape, Function
+   F() As IShape): the interface of that class, as VB6 gives it - the client calls its vtable (an object of the
+   program: its tearoff, not its own _Class; oracle VB-TESTS/DEV-VT VtB B05.G). q: the fresh [out, retval] */
+static void nat_out_iface(void *q, vbvar v, const char *iid)
+{
+    VARIANT nv;
+    *(IUnknown **)q = 0;
+    if (!to_variant(v, &nv)) return;
+    IUnknown *u = (nv.vt == VT_DISPATCH || nv.vt == VT_UNKNOWN) ? nv.punkVal : 0;
+    WCHAR iw[64]; IID g; void *p = 0;
+    if (u && MultiByteToWideChar(CP_UTF8, 0, iid, -1, iw, 64) > 0 && ole_load() &&
+        SUCCEEDED(ole.CLSIDFromString(iw, &g)) && SUCCEEDED(IUnknown_QueryInterface(u, &g, &p)) && p) {
+        *(IUnknown **)q = (IUnknown *)p;
+        ole.VariantClear(&nv);
+        return;
+    }
+    if (u) *(IUnknown **)q = u;                 /* (not that interface: the object as it is, as before) */
+    else ole.VariantClear(&nv);
+}
 
 /* ---------------------------------------------------------------- records of a COM server (Phase 21)
  * A Public Type of the server's type library in COM's memory: the fields in order, each aligned to min(its size, 4)
@@ -2836,7 +2875,9 @@ vb_i32 vb_comvt_call(void *t, vb_i32 slot, void **args)
                 if (rru->free) rru->free(mem);
                 free(mem);
             }
-        } else if (sl->ret && !vb_errpend && *(void **)args[ri]) nat_out(sl->ret, *(void **)args[ri], r, 1);
+        } else if ((sl->ret | 0x20) == 'o' && sl->oiid && !vb_errpend && *(void **)args[ri])
+            nat_out_iface(*(void **)args[ri], r, sl->oiid);
+        else if (sl->ret && !vb_errpend && *(void **)args[ri]) nat_out(sl->ret, *(void **)args[ri], r, 1);
     }
     if (vb_errpend) hr = error_out();
     /* (r: a temporary of the thunk, freed by vb_release as in ccw_invoke) */
@@ -3291,6 +3332,129 @@ static HRESULT STDMETHODCALLTYPE dsrc_listener(void *t, IUnknown *l) { (void)t; 
 static void *const dsrc_vtbl[] = { (void *)vb_comvt_qi, (void *)vb_comvt_addref, (void *)vb_comvt_release,
     (void *)dsrc_getdatamember, (void *)dsrc_getname, (void *)dsrc_getcount, (void *)dsrc_listener, (void *)dsrc_listener };
 static const vb_comvt dsrc_cv = { "{7C0FFAB3-CD84-11D0-949A-00A0C91110ED}", 0, 0, 0, dsrc_vtbl };
+
+/* (vtable phase) a Collection of a server given to its client as VBA's _Collection ({A4C46780-499F-101B-BB78-
+   00AA00383CBB}, dual: Item 7, Add 8, Count 9, Remove 10, _NewEnum 11; DISPIDs 0, 1, 2, 3, -4), as VB6 gives its
+   Collections: a client compiled against a type library that types it _Collection (Public C As New Collection of a
+   class: oracle VB-TESTS/DEV-VT VtB B05) calls these places of its vtable. Errors as the server's (error_out) */
+static int coll6_missing(const VARIANT *v)
+{
+    return !v || (v->vt == VT_ERROR && (vb_u32)v->scode == 0x80020004u);
+}
+/* the Collection's own member, its arguments from the client's VARIANTs (trailing missing ones left out) */
+static HRESULT coll6_call(void *t, const char *name, vb_i32 kind, VARIANT **in, int nin, VARIANT *res, LONG *count)
+{
+    vbobj o = ((tearoff *)t)->owner->obj;
+    while (nin > 1 && coll6_missing(in[nin - 1])) nin--;
+    void *stash = vb_err_stash();
+    unsigned long stid; char *slim = vb_com_stack_enter(&stid);
+    vb_i32 m = vb_mark();
+    vbvar a[4];
+    for (int i = 0; i < nin && !vb_errpend; i++) a[i] = in[i] ? from_variant(in[i]) : vb_v_empty();
+    vbvar r = vb_v_empty();
+    vb_oaddref(o);
+    if (!vb_errpend) r = vb_late_o(o, name, kind, nin, a);
+    HRESULT hr = S_OK;
+    if (!vb_errpend && res && !to_variant(r, res)) ole.VariantInit(res);
+    if (!vb_errpend && count) *count = (LONG)vb_v2l(r);
+    if (vb_errpend) hr = error_out();
+    vb_release(m);
+    vb_orelease(o);
+    vb_com_stack_leave(slim, stid);
+    vb_err_unstash(stash);
+    return hr;
+}
+static HRESULT STDMETHODCALLTYPE coll6_item(void *t, VARIANT *ix, VARIANT *ret)
+{
+    if (!ret) return E_POINTER;
+    ole.VariantInit(ret);
+    VARIANT *in[1] = { ix };
+    return coll6_call(t, "item", VBM_METHOD | VBM_GET, in, 1, ret, 0);
+}
+static HRESULT STDMETHODCALLTYPE coll6_add(void *t, VARIANT *item, VARIANT *key, VARIANT *before, VARIANT *after)
+{
+    VARIANT *in[4] = { item, key, before, after };
+    return coll6_call(t, "add", VBM_METHOD, in, 4, 0, 0);
+}
+static HRESULT STDMETHODCALLTYPE coll6_count(void *t, LONG *n)
+{
+    if (!n) return E_POINTER;
+    *n = 0;
+    return coll6_call(t, "count", VBM_GET, 0, 0, 0, n);
+}
+static HRESULT STDMETHODCALLTYPE coll6_remove(void *t, VARIANT *ix)
+{
+    VARIANT *in[1] = { ix };
+    return coll6_call(t, "remove", VBM_METHOD, in, 1, 0, 0);
+}
+static HRESULT STDMETHODCALLTYPE coll6_newenum(void *t, IUnknown **pp)
+{
+    if (!pp) return E_POINTER;
+    *pp = (IUnknown *)ccw_enum(((tearoff *)t)->owner->obj);
+    return *pp ? S_OK : E_FAIL;
+}
+/* its IDispatch: the DISPIDs of _Collection; the type information that of the object (ccw_tic / ccw_ti) */
+static HRESULT STDMETHODCALLTYPE coll6_tic(void *t, UINT *n) { return ccw_tic((IDispatch *)((tearoff *)t)->owner, n); }
+static HRESULT STDMETHODCALLTYPE coll6_ti(void *t, UINT i, LCID l, ITypeInfo **ti)
+{
+    return ccw_ti((IDispatch *)((tearoff *)t)->owner, i, l, ti);
+}
+static HRESULT STDMETHODCALLTYPE coll6_ids(void *t, REFIID riid, LPOLESTR *names, UINT n, LCID lcid, DISPID *ids)
+{
+    (void)t; (void)riid; (void)lcid;
+    static const struct { const WCHAR *n; DISPID id; } tab[] = { { L"item", 0 }, { L"add", 1 }, { L"count", 2 },
+                                                              { L"remove", 3 }, { L"_newenum", -4 } };
+    HRESULT hr = S_OK;
+    for (UINT i = 0; i < n; i++) {
+        ids[i] = DISPID_UNKNOWN;
+        if (i) { hr = DISP_E_UNKNOWNNAME; continue; }          /* (no named arguments) */
+        for (size_t k = 0; k < sizeof tab / sizeof tab[0]; k++) if (names[i] && !_wcsicmp(names[i], tab[k].n)) ids[i] = tab[k].id;
+        if (ids[i] == DISPID_UNKNOWN) hr = DISP_E_UNKNOWNNAME;
+    }
+    return hr;
+}
+static HRESULT STDMETHODCALLTYPE coll6_invoke(void *t, DISPID id, REFIID riid, LCID lcid, WORD flags, DISPPARAMS *dp,
+                                              VARIANT *res, EXCEPINFO *ei, UINT *argerr)
+{
+    (void)riid; (void)lcid; (void)ei; (void)argerr;
+    UINT n = dp ? dp->cArgs : 0;
+    if (dp && dp->cNamedArgs) return DISP_E_NONAMEDARGS;
+    VARIANT *in[4] = { 0, 0, 0, 0 };
+    for (UINT i = 0; i < n && i < 4; i++) in[i] = &dp->rgvarg[n - 1 - i];   /* (rgvarg: the last argument first) */
+    VARIANT tmp; ole.VariantInit(&tmp);
+    switch (id) {
+    case 0: {                                   /* Item (the default member) */
+        if (n != 1) return DISP_E_BADPARAMCOUNT;
+        HRESULT hr = coll6_item(t, in[0], res ? res : &tmp);
+        if (!res) ole.VariantClear(&tmp);
+        return hr;
+    }
+    case 1: if (n < 1 || n > 4) return DISP_E_BADPARAMCOUNT;
+            return coll6_call(t, "add", VBM_METHOD, in, (int)n, 0, 0);
+    case 2: {
+        if (n) return DISP_E_BADPARAMCOUNT;
+        LONG c = 0;
+        HRESULT hr = coll6_count(t, &c);
+        if (SUCCEEDED(hr) && res) { ole.VariantInit(res); res->vt = VT_I4; res->lVal = c; }
+        return hr;
+    }
+    case 3: if (n != 1) return DISP_E_BADPARAMCOUNT;
+            return coll6_remove(t, in[0]);
+    case -4: {
+        IUnknown *u = 0;
+        HRESULT hr = coll6_newenum(t, &u);
+        if (SUCCEEDED(hr) && res) { ole.VariantInit(res); res->vt = VT_UNKNOWN; res->punkVal = u; }
+        else if (u) IUnknown_Release(u);
+        return hr;
+    }
+    }
+    (void)flags;
+    return DISP_E_MEMBERNOTFOUND;
+}
+static void *const coll6_vtbl[] = { (void *)vb_comvt_qi, (void *)vb_comvt_addref, (void *)vb_comvt_release,
+    (void *)coll6_tic, (void *)coll6_ti, (void *)coll6_ids, (void *)coll6_invoke,
+    (void *)coll6_item, (void *)coll6_add, (void *)coll6_count, (void *)coll6_remove, (void *)coll6_newenum };
+static const vb_comvt coll6_cv = { "{A4C46780-499F-101B-BB78-00AA00383CBB}", 1, 0, 0, coll6_vtbl };
 
 /* (Phase 67 part 2) IPersistStream / IPersistStreamInit / IPersist of an object of a Persistable class of the program
    (GetClassID: its class's CLSID; Save: the stream of its Class_WriteProperties - the forms runtime's PropertyBag
