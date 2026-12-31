@@ -4,7 +4,7 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
-> **`TypeOf … Is` of a Variant that holds no object** (a Discord user's project, Kinex's Visia Compiler): as in VB6,
+> **2.1.14: `TypeOf … Is` of a Variant that holds no object** (a Discord user's project, Kinex's Visia Compiler): as in VB6,
 > `If TypeOf arg Is cString Then` with `arg As Variant` holding a String, a number, Empty, Null, an Error value or an
 > array is False (it was run-time error 424 "Object required"), so a method that takes either a string or an object
 > of its own class works - also `Not TypeOf`, a `ByVal` Variant, an element of a Variant array, `Is Object`, `Is
@@ -1230,10 +1230,10 @@ Each zip also has `README.md`, `LICENSE` and `licenses/`, the licenses of the th
 it carries. The AppImage runs on Ubuntu 24.04 and other current x86-64 Linux distributions:
 
 ```sh
-unzip LinBASIC-Studio-2.1.13-linux-x86_64.zip
-cd LinBASIC-Studio-2.1.13-linux-x86_64
-chmod +x LinBASIC-Studio-2.1.13-x86_64.AppImage
-./LinBASIC-Studio-2.1.13-x86_64.AppImage
+unzip LinBASIC-Studio-2.1.14-linux-x86_64.zip
+cd LinBASIC-Studio-2.1.14-linux-x86_64
+chmod +x LinBASIC-Studio-2.1.14-x86_64.AppImage
+./LinBASIC-Studio-2.1.14-x86_64.AppImage
 ```
 
 ## Quick start
@@ -1250,9 +1250,9 @@ chmod +x LinBASIC-Studio-2.1.13-x86_64.AppImage
 **On the command line**
 
 ```sh
-./LinBASIC-Studio-2.1.13-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
+./LinBASIC-Studio-2.1.14-x86_64.AppImage --lbvc examples/Hello/Hello.vbp -o hello                        # Linux
 ./hello
-./LinBASIC-Studio-2.1.13-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
+./LinBASIC-Studio-2.1.14-x86_64.AppImage --lbvc examples/Notepad/Notepad.vbp --target win64 -o out/Notepad.exe   # Windows
 ```
 
 A program with forms gets `libvbforms.so` next to it and uses the Qt 6 of the computer when it runs on
@@ -1265,7 +1265,7 @@ Documents folder or a USB stick (not *Program Files*), and start `LinBASIC Studi
 installed, and the settings stay in the `settings` folder next to it.
 
 ```
-LinBASIC-Studio-2.1.13-win64\
+LinBASIC-Studio-2.1.14-win64\
   LinBASIC Studio.exe   the IDE
   lbvc.cmd              the compiler:  lbvc MyProject.vbp -o MyProject.exe
   python\               Python 3.8 with PyQt5 and QScintilla (the IDE)
@@ -2397,7 +2397,7 @@ df.SubmitChanges "Provider=Microsoft.Jet.OLEDB.4.0;Data Source=C:\data\shop.mdb"
 * **The wire:** the RDS Transport Protocol of Microsoft (`[MS-ADTG]`): `POST /msadc/msadcs.dll/ProgID.Method`
   with the arguments as `application/x-varg` MIME parts, a recordset as an *Advanced Data TableGram*. A LinBASIC
   program works with the `msadcs.dll` of an IIS on Windows, and VB6 programs work with LinBASIC's server.
-* **The server `lbrdsd`** (`runtime/db/lbrdsd`; on Linux the AppImage has it: `LinBASIC-Studio-2.1.13-x86_64.AppImage
+* **The server `lbrdsd`** (`runtime/db/lbrdsd`; on Linux the AppImage has it: `LinBASIC-Studio-2.1.14-x86_64.AppImage
   --lbrdsd`): `lbrdsd -p 8080 -m 'C:\data=/srv/data'` answers
   `RDSServer.DataFactory` (`Query`, `SubmitChanges`, `CreateRecordSet`) and `AdvancedDataFactory` (`Execute`,
   `Synchronize`) over the ADO of LinBASIC Studio, so it opens `.mdb` files and ODBC data sources; `-m` puts a folder
