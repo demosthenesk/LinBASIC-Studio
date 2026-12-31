@@ -6517,6 +6517,21 @@ class ProcGen:
 
     def x_typeof(self, e):
         x = self.expr(e.e)
+        tv = None
+        if x.t == 'Variant':
+            # TypeOf v Is <any type> of a Variant that holds no object (a String, a number, Empty, Null, an Error, an
+            # array) is False, not error 424; Nothing is error 91 (VB6 oracle VB-TESTS/DEV-TYPEOFV; Kinex's
+            # cString.Append(arg As Variant): If TypeOf arg Is cString ... Else Len(arg))
+            tv, x0 = self.tmp('Variant'), x.code
+            x = E(tv, 'Variant')
+        elif not is_obj(x.t) and x.t != 'Object':
+            self.err("type mismatch", e)                # TypeOf s Is ... of a String / a number: VB6's compile error
+        r = self.x_typeof_obj(x, e)
+        if tv is None:
+            return r
+        return E(f"(({tv} = {x0}), vb_isobject({tv}) ? {r.code} : 0)", 'Boolean')
+
+    def x_typeof_obj(self, x, e):
         low = e.cls.lower()
         low = low[3:] if low.startswith('vb.') else low
         if low in VB_OBJECT_TYPES and low not in self.c.classes:

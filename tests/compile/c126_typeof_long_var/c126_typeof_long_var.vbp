@@ -1,0 +1,6 @@
+Type=Exe
+Module=M; M.bas
+Startup="Sub Main"
+ExeName32="c126_typeof_long_var.exe"
+Name="c126_typeof_long_var"
+CompatibleMode="0"

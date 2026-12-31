@@ -964,3 +964,45 @@ items terminate
 released 2
 done
 
+
+==== c124_typeof_variant 
+
+Build of 'c124_typeof_variant.exe' succeeded.
+String: cls=F other=F obj=F col=F not=T byval=F case=F
+EmptyString: cls=F other=F obj=F col=F not=T byval=F case=F
+Integer: cls=F other=F obj=F col=F not=T byval=F case=F
+Long: cls=F other=F obj=F col=F not=T byval=F case=F
+Double: cls=F other=F obj=F col=F not=T byval=F case=F
+Boolean: cls=F other=F obj=F col=F not=T byval=F case=F
+Currency: cls=F other=F obj=F col=F not=T byval=F case=F
+Date: cls=F other=F obj=F col=F not=T byval=F case=F
+Byte: cls=F other=F obj=F col=F not=T byval=F case=F
+Empty: cls=F other=F obj=F col=F not=T byval=F case=F
+Null: cls=F other=F obj=F col=F not=T byval=F case=F
+Nothing: cls=E91 other=E91 obj=E91 col=E91 not=E91 byval=E91 case=E91
+Error: cls=F other=F obj=F col=F not=T byval=F case=F
+VarArray: cls=F other=F obj=F col=F not=T byval=F case=F
+LongArray: cls=F other=F obj=F col=F not=T byval=F case=F
+cString: cls=T other=F obj=T col=F not=F byval=T case=F
+cOther: cls=F other=T obj=T col=F not=T byval=F case=T
+Collection: cls=F other=F obj=T col=T not=T byval=F case=F
+Dictionary: cls=F other=F obj=T col=F not=T byval=F case=F
+LiteralStr: cls=F other=F obj=F col=F not=T byval=F case=F
+Literal5: cls=F other=F obj=F col=F not=T byval=F case=F
+ArrElemStr: cls=F other=F obj=F col=F not=T byval=F case=F
+ArrElemObj: cls=T other=F obj=T col=F not=F byval=T case=F
+ObjNothing: cls=E91
+ObjNothing: obj=E91
+ObjOther: cls,other=FT
+cStringNothing: cls=E91
+Append: abc(3)5(1)Q(1)(4)1,5(3) len=23
+
+==== c125_typeof_string_var 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\DEV-TYPEOFV\c125_typeof_string_var\M.bas', Line 3 : Type mismatch
+Build of 'c125_typeof_string_var.exe' failed.
+
+==== c126_typeof_long_var 
+
+Compile Error in File '\\VBoxSvr\VMShared\VB-TESTS\DEV-TYPEOFV\c126_typeof_long_var\M.bas', Line 3 : Type mismatch
+Build of 'c126_typeof_long_var.exe' failed.

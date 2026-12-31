@@ -1,0 +1,6 @@
+Type=Exe
+Module=M; M.bas
+Startup="Sub Main"
+ExeName32="c125_typeof_string_var.exe"
+Name="c125_typeof_string_var"
+CompatibleMode="0"

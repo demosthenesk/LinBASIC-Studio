@@ -4,6 +4,15 @@
 
 **A Visual Basic 6 compatible development environment for Linux and Windows.**
 
+> **`TypeOf … Is` of a Variant that holds no object** (a Discord user's project, Kinex's Visia Compiler): as in VB6,
+> `If TypeOf arg Is cString Then` with `arg As Variant` holding a String, a number, Empty, Null, an Error value or an
+> array is False (it was run-time error 424 "Object required"), so a method that takes either a string or an object
+> of its own class works - also `Not TypeOf`, a `ByVal` Variant, an element of a Variant array, `Is Object`, `Is
+> Collection`. A Variant or an object variable that holds Nothing is error 91, as in VB6, and `TypeOf` of a String or
+> a numeric variable is VB6's compile error "Type mismatch". Also: the [Windows](#windows) notes now name the Visual
+> C++ 2015 runtime and KB3063858 for Windows 7 SP1 (how a Discord user got the IDE running there). New tests
+> `tests/compile/c124`-`c126` (VB6 oracle).
+>
 > **2.1.13: Remote Server Files and Remote Automation** (Phase 65, VB6 Enterprise on Windows 7 the oracle).
 > Project → Properties → Component → **Remote Server Files** now works: File → Make of an ActiveX EXE, DLL or control
 > writes the `.VBR` and the `.TLB` next to the component, byte for byte as VB6 writes them (the same GUIDs given -
@@ -1290,6 +1299,10 @@ LinBASIC-Studio-2.1.13-win64\
   `DispatchMessage`, `PostMessage`, `BeginPaint` with the GDI procedures on the window, `SetWindowLong`
   subclassing with `CallWindowProc`).
 * Windows 7 needs SP1 with the Universal C Runtime update KB2999226, which Windows Update installs.
+  A Windows 7 SP1 that does not get its updates needs two installs from Microsoft's downloads: the
+  **Visual C++ 2015 Redistributable** (`vc_redist.x86.exe` for the 32-bit edition, `vc_redist.x64.exe` for the
+  64-bit one) and the update **KB3063858** (`Windows6.1-KB3063858-x86.msu` or `-x64.msu`, the update of the
+  loading of DLLs that Python 3.8 asks for); then the IDE starts (reported by a Discord user).
 * When `LinBASIC Studio.exe` cannot start the IDE it shows why, and what Python wrote is in
   `LinBASIC Studio.log` next to it (or in `%TEMP%` when that folder cannot be written).
 * **Antivirus:** F5 builds a new `.exe` and runs it from the temporary folder of LinBASIC Studio
@@ -1892,7 +1905,7 @@ The whole VB6 language is compiled:
   * Class_Initialize / Class_Terminate at the same moment as in VB6 (objects are reference counted)
   * default members, `For Each` over your own collections, the Collection object
   * Implements, Event / RaiseEvent / WithEvents (also of forms and controls)
-  * late binding of Object and Variant, `CallByName`, `TypeOf … Is`
+  * late binding of Object and Variant, `CallByName`, `TypeOf … Is` (False for a Variant that holds no object, as in VB6)
 * **Errors:** On Error GoTo / Resume / Resume Next, Err.Raise, Err.Number / Description / Source /
   HelpContext, with the error numbers and messages of VB6 (measured on VB6 SP6). Some details:
   * `Error$(n)` and `Err.Raise n` know only the 87 texts of VBA. Other numbers get "Application-defined

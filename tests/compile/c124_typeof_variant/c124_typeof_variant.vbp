@@ -1,0 +1,8 @@
+Type=Exe
+Module=M; M.bas
+Class=cString; cString.cls
+Class=cOther; cOther.cls
+Startup="Sub Main"
+ExeName32="c124_typeof_variant.exe"
+Name="c124_typeof_variant"
+CompatibleMode="0"
